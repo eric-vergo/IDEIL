@@ -392,6 +392,8 @@ link, a special file, a folder too deep), each with why. -/
 structure Walk where
   /-- The regular files, relative to the walked folder, in path order. -/
   files : Array String := #[]
+  /-- The regular files' sizes, in all. -/
+  bytes : Nat := 0
   /-- The paths not read, with why. -/
   odd : Array (String × String) := #[]
 
@@ -408,7 +410,8 @@ partial def walk (root : System.FilePath) (skip : String → Bool) (rel : String
       throw (IO.userError s!"the app holds more than {maxFiles} files")
     let st ← try some <$> lstat (root / r) catch _ => pure none
     match (st.map (·.kind) : Option Kind) with
-    | some .file => acc := { acc with files := acc.files.push r }
+    | some .file =>
+      acc := { acc with files := acc.files.push r, bytes := acc.bytes + ((st.map (·.size)).getD 0) }
     | some .dir =>
       if depth + 1 > maxWalkDepth then
         acc := { acc with odd := acc.odd.push (r, "a folder nested too deep (not read)") }
@@ -539,7 +542,8 @@ def check (app : System.FilePath) (onProgress : OnProgress := fun _ => pure ())
   let mw ← if ← isRealDir manualDir then some <$> walk manualDir (fun _ => false) else pure none
   let extraPaths := outputs.extra.map fun (n, _) => (app.parent.getD ".") / n
   let total := toHash.size + (mw.map (·.files.size)).getD 0 + extraPaths.size
-  let bytesTotal := toHash.foldl (fun n p => n + ((outputs.files.get? p).map (·.bytes)).getD 0) 0
+  let bytesTotal := toHash.foldl (fun n p => n + ((outputs.files.get? p).map (·.bytes)).getD 0)
+    ((mw.map (·.bytes)).getD 0 + outputs.extra.foldl (fun n (_, e) => n + e.bytes) 0)
   let mut prog : Progress := { total, bytesTotal }
   onProgress prog
   -- hash the listed files

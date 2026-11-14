@@ -213,7 +213,9 @@ end Report
 /-- The dialog's body while the check runs, each line at most `w` characters. -/
 def Progress.lines (p : Progress) (w : Nat := 76) : Array String :=
   #["Checking this app against its build manifests…",
-    clipEnd s!"Checking {p.phase}: {commas p.done} of {files p.total} · \
+    if p.total == 0 then "Reading the build manifests…"
+    else if p.phase != "the files" then s!"Checking {p.phase}…"
+    else clipEnd s!"Checking the files: {commas p.done} of {files p.total} · \
       {mb p.bytesDone} of {mb p.bytesTotal}" w,
     ""] ++ wrap runtimeLine w
 
