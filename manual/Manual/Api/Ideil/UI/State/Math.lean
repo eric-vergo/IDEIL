@@ -82,6 +82,8 @@ tag := "api-Ideil.UI.State.Math-defs"
 
 {apiDecl Ideil.UI.State.mathOverRow}
 
+{apiDecl Ideil.UI.State.mathOverAbove}
+
 {apiDecl Ideil.UI.State.texWants}
 
 {apiDecl Ideil.UI.State.texMeasured}
