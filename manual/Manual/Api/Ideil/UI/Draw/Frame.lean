@@ -36,4 +36,6 @@ tag := "api-Ideil.UI.Draw.Frame-defs"
 
 {apiDecl Ideil.UI.Draw.frame}
 
+{apiDecl Ideil.UI.Draw.storeUse}
+
 {apiDecl Ideil.UI.Draw.poolBytes}

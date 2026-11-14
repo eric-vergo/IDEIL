@@ -91,6 +91,12 @@ tag := "api-Ideil.Project.Setup-defs"
 
 {apiDecl Ideil.Project.notBuiltFor}
 
+{apiDecl Ideil.Project.lookupTimeoutLead}
+
+{apiDecl Ideil.Project.lookupTimeoutMessage}
+
+{apiDecl Ideil.Project.isLookupTimeout}
+
 {apiDecl Ideil.Project.runSetupFile}
 
 {apiDecl Ideil.Project.lakefilePrecompiles}

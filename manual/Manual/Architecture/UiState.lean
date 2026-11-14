@@ -30,11 +30,11 @@ tag := "arch-ui-state-record"
 sit side by side under a comment that names the subsystem and the module of its reducer: the open
 documents and the active one, the window size, the mode and the overlay, the layout preferences,
 the focus, the engine's labels, the build panel, the find bar, the panel's tabs, the file tree,
-the navigation requests, the theme, git, the split editor, the session, the web tabs, the math
-preview's bitmaps. A flat record is deliberate: a reducer step is a function `State → State`,
-and a record update touches only the fields it names, so features do not need to agree on a
-nesting, and one feature's step cannot break another's invariants by restructuring a shared
-sub-record.
+the navigation requests, the theme, git, the split editor, the session, the web tabs, the
+formulas laid out for the math preview. A flat record is deliberate: a reducer step is a function
+`State → State`, and a record update touches only the fields it names, so features do not need to
+agree on a nesting, and one feature's step cannot break another's invariants by restructuring a
+shared sub-record.
 
 Three kinds of field need a word.
 

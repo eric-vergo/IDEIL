@@ -34,12 +34,26 @@ tag := "api-Ideil.Lang.MarkdownLex-types"
 
 {apiDecl Ideil.Lang.MarkdownLex.Tok}
 
+{apiDecl Ideil.Lang.MarkdownLex.Closers}
+
 # Definitions
 %%%
 tag := "api-Ideil.Lang.MarkdownLex-defs"
 %%%
 
 {apiDecl Ideil.Lang.MarkdownLex.isAutolink}
+
+{apiDecl Ideil.Lang.MarkdownLex.closers}
+
+{apiDecl Ideil.Lang.MarkdownLex.linkAt?}
+
+{apiDecl Ideil.Lang.MarkdownLex.emphCloses}
+
+{apiDecl Ideil.Lang.MarkdownLex.emphClosers}
+
+{apiDecl Ideil.Lang.MarkdownLex.emphCloseIn}
+
+{apiDecl Ideil.Lang.MarkdownLex.tickRuns}
 
 {apiDecl Ideil.Lang.MarkdownLex.inlineToks}
 

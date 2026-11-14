@@ -83,6 +83,8 @@ tag := "api-Ideil.Rt.IO-defs"
 
 {apiDecl Ideil.Rt.IO.sysListDir}
 
+{apiDecl Ideil.Rt.IO.sysRemoveTree}
+
 {apiDecl Ideil.Rt.IO.sysPipe}
 
 {apiDecl Ideil.Rt.IO.sysSpawn}
@@ -175,6 +177,8 @@ tag := "api-Ideil.Rt.IO-defs"
 
 {apiDecl Ideil.Rt.IO.getEnv}
 
+{apiDecl Ideil.Rt.IO.homeDir?}
+
 {apiDecl Ideil.Rt.IO.createTempDir}
 
 {apiDecl Ideil.Rt.IO.SpawnQos.code}
@@ -204,3 +208,7 @@ tag := "api-Ideil.Rt.IO-defs"
 {apiDecl Ideil.Rt.IO.descendants}
 
 {apiDecl Ideil.Rt.IO.killAll}
+
+{apiDecl Ideil.Rt.IO.stopTree}
+
+{apiDecl Ideil.Rt.IO.killTree}

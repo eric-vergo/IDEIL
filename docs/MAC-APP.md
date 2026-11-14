@@ -47,6 +47,7 @@ drafting letters), so no font is involved. Icons sit at (170, 168) and (470, 168
 | `Contents/Resources/IDEiL.icns` | `mac/IDEiL.icns` (`CFBundleIconFile`; the Dock, Finder and the About panel show it), drawn by `scripts/mac-icon.py`: a turnstile in a gold gradient on a teal-to-navy tile (the values: `IDEIL_BACKGROUND` and `IDEIL_TURNSTILE` in the script, `docs/decisions/WP7-LG1-logo.md`); `python3 scripts/mac-icon.py` redraws it, `--check` (the `icon-sync` stage of `scripts/qa.sh`) fails when the committed file is not what the script draws |
 | `Contents/Resources/logo.png` | `mac/logo.png` (the icon at 256 px, `python3 scripts/mac-icon.py --logo mac/logo.png`; also the manual's logo), the mark above the title on the Welcome page; `IdeilGui.Raylib.logoPath` finds it next to the executable or in the source tree (`IDEIL_LOGO=<file>\|off` overrides; without it the page shows the title alone) |
 | `Contents/Resources/codicon.ttf` | round 5 V1: `vendor/codicons/codicon.ttf` (Codicons 0.0.46-24, © Microsoft, CC BY 4.0), the pixel chrome's icons; `IdeilGui.Raylib.codiconPath` finds it next to the executable (`IDEIL_CODICONS=<file>\|off` overrides; without it the status bar shows its text glyphs) |
+| `Contents/Resources/katex/` | `vendor/katex/`: KaTeX's twenty font files and its `LICENSE` (MIT), the fonts the formulas are drawn in; the formulas themselves are laid out in Lean by LeAnTeX, so no KaTeX page, script or style sheet is shipped |
 | `Contents/Resources/Credits.html` | round 5 V1: `mac/Credits.html`, the credits About IDEiL shows (the Codicons attribution) |
 | `Contents/Info.plist` | `mac/Info.plist` with the version from `Ideil/Core/Version.lean`; declares the `.lean` document type so the app appears under Open With |
 | `Contents/Resources/BUILD-INPUTS.json`, `BUILD-OUTPUTS.json` | `scripts/build-manifest.py` (`docs/decisions/WP7-PV3-build-manifests.md`): what went into the build (flavour, commit, tree, dirty flag, source hash, toolchain and its key files' hashes, vendored dependencies, raylib as pinned in `lakefile.lean`, compilers, linkers, SDK, settings, host) and the hash of every file that came out (executables with the signature cut off and the identity slot reset); the identity's `inputs` field is the hash of the first; `bundle-app.sh` checks the signed bundle against both and refuses a binary holding a `/Users/` path other than the Lean toolchain's own |
@@ -426,6 +427,10 @@ were none, so the default stays ad hoc. Keeping projects outside the protected f
   Cmd-Alt-F, since Cmd-H hides the app.
 - The dialog path (no document) was exercised by hand only; `--test` covers the document and
   argument paths.
+- raylib is pinned: `lakefile.lean` takes it from `RAYLIB_PREFIX` (Homebrew's prefix by default)
+  and Lake keeps the link arguments it worked out when the package was configured. A build whose
+  `RAYLIB_PREFIX` is not the prefix that configuration holds is refused, naming both; after changing
+  `RAYLIB_PREFIX` run `lake build -R` to configure again.
 - macOS 26 or later (`LSMinimumSystemVersion`): Homebrew's static `libraylib.a` is built for
   26.0, and the binary is linked with `-mmacosx-version-min=26.0` (WP3-U3b).
 - The link uses Lean 4.35's bundled `ld64.lld`, which cannot read the TAPI stubs of the macOS 27

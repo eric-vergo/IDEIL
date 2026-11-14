@@ -63,7 +63,7 @@ tag := "arch-gui-backend"
 
   The menu bar and its choices, the Open dialogs, documents sent to the running app, the web views
   (show, hide, holes, load, navigate, detach, dock, snapshot, run a script, their events), the
-  math renderer (render, poll) and the palette.
+  directory of KaTeX's fonts that formulas are drawn in, and the palette.
 
 : Waiting and live frames
 
@@ -123,8 +123,8 @@ tag := "arch-gui-loop"
 %%%
 
 {name}`IdeilGui.run` sets the state up for the GUI (the file tree shown, the GUI's key names,
-the command bar and the chrome, the theme, whether KaTeX is available), opens the window, sends the
-menu bar, installs the live-resize hook and repeats {name}`IdeilGui.step`, one iteration of
+the command bar and the chrome, the theme, KaTeX's fonts as glyph faces), opens the window, sends
+the menu bar, installs the live-resize hook and repeats {name}`IdeilGui.step`, one iteration of
 the shared loop per frame:
 
 * the window system's event poll (`Backend.gatherInput`, raylib's `PollInputEvents` in
@@ -138,8 +138,8 @@ the shared loop per frame:
   and the grid that the composed layout fits, which may be a resize), then the mouse events with
   their points turned into cells through the frame's hit map
   ({ref "arch-ui-chrome-hit"}[The Hit Map]), the keys, scripted steps, the pointer for the
-  chrome's hover states, the menu-bar choices, documents sent to the app, web events, the close
-  button, and the math renderer's answers;
+  chrome's hover states, the menu-bar choices, documents sent to the app, web events and the close
+  button;
 * {name}`IdeilGui.zoomEvents`: the zoom keys and menu items are the GUI's own — they reload the
   font and become a resize — except in an image tab, whose zoom is the reducer's;
 * the shared `tickOnce`, with the engine polled every 100 ms, the terminal editor's tick, and the
@@ -171,18 +171,20 @@ ProMotion display, 60 on a 60 Hz one), asked again on the first frame half a sec
 query, so a window moved to another display takes its rate; `IDEIL_GUI_REFRESH=<hz>` fixes it for
 tests. The wait is a one-shot kqueue timer marked critical, which the kernel does not coalesce (a
 plain sleep woke more than a millisecond late in an app that is not frontmost, enough to miss a
-refresh at 120 Hz); a frame that took longer than its slot waits for the next one, and after a
-pause the grid starts again at the next frame, which therefore never waits. So a moving view (a
-scroll, a drag, a fade) draws at the display's rate and a still one draws nothing. Taking the call
-apart also lets the frame trace stamp the end of the frame's work and the swap. With
-`IDEIL_GUI_TRACE=1` every drawn frame logs an `ft` line ({name}`IdeilGui.FrameTrace.line`: its
-step's start, the idle wait's wake, the Lean side's end and the backend's, the layout as drawn, the
-wheel events) and the C side an `ftc` line (the work's end, the swap, the step's poll and the one
-before it, the arrival of the frame's first input at its GLFW callback, the pace) and an `fwh`
-line per scroll event; C and Lean read the
-same monotonic clock. `scripts/trace-stats.py` turns such a log into frame rates, input to swap,
-scroll distances and the layout's movement during a resize, the figures the Feel gates read (the
-line format is in the module docstring of `IdeilGui.FrameTrace`).
+refresh at 120 Hz); a frame that took longer than its slot waits for the next one, and after a pause
+the grid starts again at the next frame, which therefore never waits. So a moving view (a scroll, a
+drag, a fade) draws at the display's rate and a still one draws nothing. Taking the call apart also
+lets the frame trace stamp the end of the frame's work and the swap. With `IDEIL_GUI_TRACE=1` every
+drawn frame logs an `ft` line ({name}`IdeilGui.FrameTrace.line`: its step's start, the idle wait's
+wake, the Lean side's end and the backend's, the layout as drawn, the wheel events, the editor's
+scroll position `sp`, the scrolled pane's `lp` (the panes and lists that scroll by points, the
+OUTLINE section, the Key Reference and the scratchpad included) and the editor groups' width `gw` in
+points) and the C side an `ftc` line (the work's end, the swap, the step's poll and the one before
+it, the arrival of the frame's first input at its GLFW callback, the pace) and an `fwh` line per
+scroll event; C and Lean read the same monotonic clock. `scripts/trace-stats.py` turns such a log
+into frame rates, input to swap, scroll distances, the layout's movement during a resize and the
+editor groups' width when the side bar first changes, the figures the Feel gates read (the line
+format is in the module docstring of `IdeilGui.FrameTrace`).
 
 Scroll events reach the reducer one by one, each with its own size: `c/ideil_gui_mbtn.c` queues
 every GLFW scroll callback with its offsets, `IdeilGui.Mouse.decode` makes one mouse event of each
@@ -249,17 +251,17 @@ so the product's binary does not contain them. Started as `ideil-gui --viewer <u
 web view, which the terminal editor uses to show a site
 ({ref "arch-sites-viewer"}[The Viewer for the Terminal Editor]).
 
-Before any Lean code, the app's start-up code (`c/ideil_gui_cocoa.m`) receives the documents
-macOS opens it with and puts the real toolchain's `bin` on `PATH` (so the bundled kernel checkers
-and the tools find their Lean), asking elan for the prefix after changing to the document's folder
-— a document in a project pins its toolchain, and the call needs no network — and giving up after
-two seconds. Documents sent to the running app later (`open -a IDEiL x`, a drop on the Dock icon,
-*Open With*) are queued by the native side and arrive as `AppMsg.openPaths`. With
-`IDEIL_GUI_TRACE=1` the launch logs its phases, from `main` to the first frame.
+Before any Lean code, the app's start-up code (`c/ideil_gui_cocoa.m`) receives the documents macOS
+opens it with and puts IDEiL's own toolchain's `bin` on `PATH` when that toolchain is installed (so
+the bundled kernel checkers and the tools find their Lean); it runs nothing to find it, and in
+particular never runs elan in the opened folder. Documents sent to the running app later
+(`open -a IDEiL x`, a drop on the Dock icon, *Open With*) are queued by the native side and arrive
+as `AppMsg.openPaths`. With `IDEIL_GUI_TRACE=1` the launch logs its phases, from `main` to the first
+frame.
 
 `IDEiL.app` is assembled by `scripts/bundle-app.sh` (the product by default; `--flavour test` the
 test build, into `dist/test/`): the executable, the icon and the Welcome
-page's logo, the Codicons font, the Credits, KaTeX for the math renderer, the built manual for
+page's logo, the Codicons font, the Credits, KaTeX's fonts for the formulas, the built manual for
 *Help: Documentation*, and the app's own Lean source with a manifest
 ({ref "own-source"}[Reading IDEiL's Own Source]). The bundle's identity is stamped into the
 Credits and the manual's pages, and the script checks that every resource is in place and that a

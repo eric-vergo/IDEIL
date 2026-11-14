@@ -76,6 +76,10 @@ tag := "api-Ideil.UI.ThemeEditor.Keys-defs"
 
 {apiDecl Ideil.UI.State.openThemeEditor}
 
+{apiDecl Ideil.UI.State.setFilter}
+
+{apiDecl Ideil.UI.State.filterKey}
+
 {apiDecl Ideil.UI.State.themeEditorKey}
 
 {apiDecl Ideil.UI.State.setComp}

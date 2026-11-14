@@ -87,10 +87,9 @@ layers that the terminal ignores and the GUI draws, in this order, over the cell
 
 : Images (`images`)
 
-  {name}`Ideil.Term.ImageDraw`: a picture placed in a rectangle of cells (or of window points),
-  fitted or scaled, optionally clipped. Its source ({name}`Ideil.Term.ImageSrc`) is a file — an
-  image tab — or a key into the GUI's in-memory store, which is how a rendered formula reaches the
-  screen.
+  {name}`Ideil.Term.ImageDraw`: an image file (an image tab) placed in a rectangle of cells (or
+  of window points), fitted or scaled. Formulas do not come this way: their paths are masks drawn
+  by chrome operations (below).
 
 : Web views (`webs`)
 
@@ -166,7 +165,10 @@ open Ideil.Term in
 Only a conservative subset of escape sequences is emitted: cursor position, SGR 0/1/3/4/7 with the
 16 colours, the 256-colour and 24-bit forms when the terminal supports them, erase to end of line,
 the alternate screen, cursor visibility, bracketed paste, mouse (SGR 1006) and focus reporting,
-OSC 52 for the clipboard (base64, {api}`Ideil.Term.Base64`) and OSC 2 for the title.
+OSC 52 for the clipboard (base64, {api}`Ideil.Term.Base64`) and OSC 2 for the title, whose text
+goes through {name}`Ideil.Term.Screen.safeText` ({name}`Ideil.Term.Ansi.osc2`: bidirectional and
+invisible characters shown as markers, a control as its Control Pictures glyph,
+{name}`Ideil.Core.Invisible.controlShown`).
 {name}`Ideil.Term.Ansi.Caps` describes what the terminal can show; it comes from
 `IDEIL_COLORS`, else `COLORTERM`, else `TERM` ({name}`Ideil.Term.Ansi.Caps.ofEnv`), and colours a
 terminal cannot show are quantised to the nearest one it can, so themes written in 24-bit colour
@@ -185,9 +187,13 @@ one `paste` key.
 
 The decoder ({name}`Ideil.Term.Input.Decoder`) is fed chunks as they arrive. A sequence that is
 incomplete at the end of a chunk is kept and completed by the next one; a read that times out with
-no new bytes flushes it, so a lone Esc is delivered as Esc rather than waiting forever to become
-Alt-something. A paste whose end marker has not arrived yet is accumulated in a byte array and only
-the new bytes are searched for the marker, so a multi-megabyte paste is decoded in linear time.
+no new bytes flushes it ({name}`Ideil.Term.Input.Decoder.timeout`, the main loop's read-timeout
+entry; feeding an empty chunk flushes everything, the end of input), so a lone Esc is delivered as
+Esc rather than waiting forever to become Alt-something. A paste whose end marker has not arrived
+yet is accumulated in a byte array and only the new bytes are searched for the marker, so a
+multi-megabyte paste is decoded in linear time; it stays open across timeouts until
+{name}`Ideil.Term.Input.pasteQuietMs` of silence, so a terminal that pauses in the middle of a paste
+still delivers one paste rather than the rest as typed keys.
 
 The decoder also takes the terminal's answers out of the input. At start-up the terminal shell
 asks the terminal for its colours ({api}`Ideil.Term.ColorQuery`): `OSC 10 ; ?` and `OSC 11 ; ?`

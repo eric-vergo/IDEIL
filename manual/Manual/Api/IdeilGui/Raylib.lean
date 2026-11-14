@@ -82,9 +82,13 @@ tag := "api-IdeilGui.Raylib-defs"
 
 {apiDecl IdeilGui.Raylib.rlPxClear}
 
+{apiDecl IdeilGui.Raylib.rlPxStats}
+
 {apiDecl IdeilGui.Raylib.rlPxOp}
 
 {apiDecl IdeilGui.Raylib.rlGlyphFace}
+
+{apiDecl IdeilGui.Raylib.rlGlyphAdvance}
 
 {apiDecl IdeilGui.Raylib.rlTileShift}
 
@@ -202,29 +206,7 @@ tag := "api-IdeilGui.Raylib-defs"
 
 {apiDecl IdeilGui.Raylib.logoPath}
 
-{apiDecl IdeilGui.Raylib.rlMathInit}
-
-{apiDecl IdeilGui.Raylib.rlMathRender}
-
-{apiDecl IdeilGui.Raylib.rlMathPoll}
-
-{apiDecl IdeilGui.Raylib.rlImageMemClear}
-
-{apiDecl IdeilGui.Raylib.rlImageMem}
-
-{apiDecl IdeilGui.Raylib.katexDir}
-
 {apiDecl IdeilGui.Raylib.mathFontsDir}
-
-{apiDecl IdeilGui.Raylib.mathStarted}
-
-{apiDecl IdeilGui.Raylib.mathAsked}
-
-{apiDecl IdeilGui.Raylib.mathTrace}
-
-{apiDecl IdeilGui.Raylib.mathRender}
-
-{apiDecl IdeilGui.Raylib.mathPoll}
 
 {apiDecl IdeilGui.Raylib.webTrace}
 

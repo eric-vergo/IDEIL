@@ -14,6 +14,7 @@ import Ideil.Project.OwnSource
 import Ideil.Project.Viewer
 import Ideil.Project.BookLinks
 import Ideil.Project.AutoBlueprint
+import Ideil.Project.CodeSite
 import Ideil.UI.RunAutoBlueprint
 import Ideil.Project.Library
 import Ideil.UI.RunLibrary
@@ -147,7 +148,7 @@ time and the number of files read, which the tests and the real-project checks a
 
 After a rebuild the editor reloads only the open pages whose content changed
 ({name}`Ideil.Project.BlueprintCache.pageHashes`,
-{name}`Ideil.Project.BlueprintCache.changedPages`).
+{name}`Ideil.Project.BlueprintCache.changedPages`); neither reads a linked page outside the site.
 
 # Serving Sites
 %%%
@@ -188,6 +189,17 @@ dependency, loopback only. {name}`Ideil.Project.Serve.listen` serves the files u
   closed.
 * `Range` requests (`bytes=a-b`, `a-`, `-n`) give 206 with `Content-Range`, or 416 when
   unsatisfiable; content types come from the file extension.
+* What a page may do. Every response carries a content security policy
+  ({name}`Ideil.Project.Serve.contentPolicy`, set in {name}`Ideil.Project.Serve.head`), as defence
+  in depth for the manual, the books, blueprint sites and generated sites: everything from the site
+  itself; scripts from the site's files and, for an HTML page, its own inline script elements by
+  their hashes ({name}`Ideil.Project.Serve.inlineScriptHashes`,
+  {name}`Ideil.Project.Serve.policyFor`), with WebAssembly allowed; no script in attributes, no
+  plugins, no frames in or around the page, no form submissions, the base address fixed to the
+  site. The served pages work under it; two things a page did otherwise are left out in IDEiL: a
+  click on the backdrop behind Verso's contents panel in a narrow window no longer closes the panel
+  (its toggle does), and the Language Reference's "Live" links do nothing (its Open in Scratchpad
+  links remain). The measured choices are in the decision records.
 
 The request parsing and the path resolution are pure, so their edge cases are unit-tested rather
 than discovered:
@@ -406,26 +418,35 @@ the fork's `doc/schemas/code-site.schema.json`) and turns it into the same Bluep
 render model a written blueprint gives its generator, so the site has the fork's chapters, node
 cards, dependency graph, node views, summary and Project Stats page with nothing drawn twice.
 
-{api}`Ideil.Project.CodeSite` joins the two: `generate` runs the extraction (trust first), writes
+{api}`Ideil.Project.CodeSite` joins the two. The project a folder belongs to is decided once
+({name}`Ideil.Project.AutoBlueprint.projectRoot`: a path package of a Lake workspace belongs to the
+workspace), and `run`, `check`, `generate` and the lookups of an existing site all use it.
+`generate` holds `generating.lock` in the project's cache folder
+({name}`Ideil.Project.CodeSite.withGenerationLock`), so two generations of one project never run at
+once; it builds the Comparator challenge first ({name}`Ideil.Project.CodeSite.buildChallenge`:
+`lake build` of its module, trusted folders only), then runs the extraction (trust first), writes
 the data in the fork's format beside the auto-blueprint's cache (`code-site.json`), runs the
-generator under the project's root at utility class into `<cache>/<project>/site/`, and records the
-module keys it read and a fingerprint of the files the Project Stats page reads (`site.json`).
-`check` compares the current keys (Lake's `.hash` files, nothing imported) and that fingerprint with
-the record. The data carries each declaration's informal statement when the project has one
+generator under the project's root at utility class into `<cache>/<project>/site/` (with
+`--no-comparator` and the headline replaced by {name}`Ideil.Project.CodeSite.notComparedHtml` when
+the challenge did not build), and records the module keys it read, a fingerprint of the files the
+Project Stats page reads, the files the informal statements were read from with their stamps, and
+the generator's identity ({name}`Ideil.Project.CodeSite.generatorId`) in `site.json` (format
+`ideil-code-site-2`). `check` compares the current keys (Lake's `.hash` files, nothing imported),
+that fingerprint, the statements' files and the generator with the record, and names the first that
+changed. The data carries each declaration's informal statement when the project has one
 ({api}`Ideil.Project.CodeSiteStatements`), taken from the first of four sources, in this order of
 trust: a built Verso blueprint's manifest (the statement's HTML read back to Markdown with its
 formulas), a leanblueprint folder's TeX ({api}`Ideil.Project.CodeSiteTex`: the statement
 environments by their `\lean{…}` names, the macros as the KaTeX prelude, the prose as Markdown;
 `\input` followed only inside the blueprint folder, real paths compared), LeanArchitect's
 `@[blueprint (statement := …)]` docstrings read from the declaration's source, and a docstring with
-math. Everything read is the project's text: the readers are linear with bounded nesting and
-sizes, escape every Markdown-active character of the prose, keep links only to web and mail
-addresses and never put a `$` inside a formula (fuzz targets `tex-statement`, `attr-statement`,
-`html-statement`); the generator reads the Markdown with raw HTML as text and renders the formulas
-as Blueprint math after the prelude, so the graph's node view shows them too.
-`generator?` finds the generator through {api}`Ideil.Project.SiteGenerator`:
-`IDEIL_BLUEPRINT_GENERATOR`; else the generator shipped in the app; else the project's own
-VersoBlueprint build.
+math. Everything read is the project's text: the readers are linear with bounded nesting and sizes,
+escape every Markdown-active character of the prose, keep links only to web and mail addresses and
+never put a `$` inside a formula (fuzz targets `tex-statement`, `attr-statement`, `html-statement`);
+the generator reads the Markdown with raw HTML as text and renders the formulas as Blueprint math
+after the prelude, so the graph's node view shows them too. `generator?` finds the generator through
+{api}`Ideil.Project.SiteGenerator`: in the test build `IDEIL_BLUEPRINT_GENERATOR`; else the
+generator shipped in the app; else the project's own VersoBlueprint build.
 
 The app's generator is built by the Lake package `generator/` (beside `manual/` and `proofs/`, so
 IDEiL's own library depends on no Verso): it requires verso-blueprint, verso and subverso from the
@@ -465,7 +486,8 @@ old answer.
 The Verso blueprint's own fingerprint ({ref "arch-sites-fresh"}[Freshness]) also counts, when the
 site has the Project Stats page, the files the page reads and no chapter imports:
 {name}`Ideil.Project.BlueprintCache.statsInputs` (README, licence, `comparator.json`, every Lean
-file under the root) as one more chapter entry, `statsChapter`.
+file under the root, following no link, at most 20,000 files and 12 levels) as one more chapter
+entry, `statsChapter`.
 
 # The Viewer for the Terminal Editor
 %%%
@@ -473,15 +495,15 @@ tag := "arch-sites-viewer"
 %%%
 
 The terminal editor has no web view of its own. {api}`Ideil.Project.Viewer` starts the GUI binary as
-a
-viewer — `ideil-gui --viewer <url>`: one native window, one web view, no editor — with a pipe on its
-standard output, and hands the lines it prints to the terminal editor's shell, one job per line.
+a viewer — `ideil-gui --viewer <url>`: one native window, one web view, no editor — with a pipe on
+its standard output, and hands the lines it prints to the terminal editor's shell, one job per line.
 Each line is an event, `kind<TAB>id<TAB>arg`: `jump` for a Lean link (the terminal editor then opens
 the declaration), `closed` when the window closes. {name}`Ideil.Project.Viewer.available` decides
 whether a window can appear at all — `IDEIL_VIEWER` is not `off`, there is no `SSH_CONNECTION`,
-`launchctl managername` reports a GUI login session, and a binary exists (`IDEIL_GUI_BIN`, else
-beside the running executable, else the installed app) — and the caller falls back to the system
-browser otherwise. Help ▸ Documentation in the terminal editor takes the same path.
+`launchctl managername` reports a GUI login session, and a binary exists (in the test build
+`IDEIL_GUI_BIN`; else beside the running executable, else the installed app) — and the caller falls
+back to the system browser otherwise. Help ▸ Documentation in the terminal editor takes the same
+path.
 
 # Testing
 %%%

@@ -23,13 +23,6 @@ shortTitle := "UI.State.Math"
 
 {apiModule Ideil.UI.State.Math}
 
-# Types
-%%%
-tag := "api-Ideil.UI.State.Math-types"
-%%%
-
-{apiDecl Ideil.UI.State.MathShown}
-
 # Definitions
 %%%
 tag := "api-Ideil.UI.State.Math-defs"
@@ -40,20 +33,6 @@ tag := "api-Ideil.UI.State.Math-defs"
 {apiDecl Ideil.UI.State.mathTouch}
 
 {apiDecl Ideil.UI.State.revealed}
-
-{apiDecl Ideil.UI.State.mathBitmaps}
-
-{apiDecl Ideil.UI.State.mathKeyOf}
-
-{apiDecl Ideil.UI.State.mathKeyAnyInk}
-
-{apiDecl Ideil.UI.State.mathImgKeyOf?}
-
-{apiDecl Ideil.UI.State.mathImgKey?}
-
-{apiDecl Ideil.UI.State.mathImg?}
-
-{apiDecl Ideil.UI.State.mathTooTall}
 
 {apiDecl Ideil.UI.State.mathErrorText}
 
@@ -73,9 +52,9 @@ tag := "api-Ideil.UI.State.Math-defs"
 
 {apiDecl Ideil.UI.State.texEmFor}
 
-{apiDecl Ideil.UI.State.mathShown?}
+{apiDecl Ideil.UI.State.mathTooTall}
 
-{apiDecl Ideil.UI.State.mathReadyKey?}
+{apiDecl Ideil.UI.State.mathShown?}
 
 {apiDecl Ideil.UI.State.mathError?}
 
@@ -89,6 +68,8 @@ tag := "api-Ideil.UI.State.Math-defs"
 
 {apiDecl Ideil.UI.State.texSized?}
 
+{apiDecl Ideil.UI.State.breakCells}
+
 {apiDecl Ideil.UI.State.mathLook?}
 
 {apiDecl Ideil.UI.State.mathSig}
@@ -96,6 +77,10 @@ tag := "api-Ideil.UI.State.Math-defs"
 {apiDecl Ideil.UI.State.texDraw}
 
 {apiDecl Ideil.UI.State.mathOverRow}
+
+{apiDecl Ideil.UI.State.texWants}
+
+{apiDecl Ideil.UI.State.texMeasured}
 
 {apiDecl Ideil.UI.State.lineMapAt}
 

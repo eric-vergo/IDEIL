@@ -105,6 +105,14 @@ tag := "api-Ideil.UI.ThemeEditor.Edit-defs"
 
 {apiDecl Ideil.UI.State.recipeMsg}
 
+{apiDecl Ideil.UI.State.contrastNow}
+
+{apiDecl Ideil.UI.State.contrastHigh}
+
+{apiDecl Ideil.UI.ThemeRules.Contrast.label}
+
+{apiDecl Ideil.UI.State.stepContrast}
+
 {apiDecl Ideil.UI.State.switchMode}
 
 {apiDecl Ideil.UI.State.generateOther}

@@ -30,8 +30,6 @@ tag := "api-Ideil.UI.HoverFlow-types"
 
 {apiDecl Ideil.UI.PxHover.Run}
 
-{apiDecl Ideil.UI.PxHover.Shape}
-
 {apiDecl Ideil.UI.PxHover.LineAcc}
 
 # Definitions
@@ -72,8 +70,6 @@ tag := "api-Ideil.UI.HoverFlow-defs"
 {apiDecl Ideil.UI.PxHover.words}
 
 {apiDecl Ideil.UI.PxHover.shapeOf?}
-
-{apiDecl Ideil.UI.PxHover.Shape.extents}
 
 {apiDecl Ideil.UI.PxHover.LineAcc.place}
 

@@ -93,8 +93,8 @@ table; how to read it: "Reading accept.sh" below).
   (NSApplication's activation methods do nothing, the policy is Accessory: no Dock tile, no menu bar), every
   window is transparent, click-through and parked at x, y < -20000 before it is ordered in (AppKit's
   constraint to a screen off), the general pasteboard is a private one, App Nap is held off. The scripted
-  steps, shots (the offscreen frame), probes, web tabs (WKWebView snapshots), the math view and the
-  in-process servers work as before: every golden 0 px, the same expects and probes (the decision file has
+  steps, shots (the offscreen frame), probes, web tabs (WKWebView snapshots) and the in-process servers
+  work as in a visible window: every golden 0 px, the same expects and probes (the decision file has
   the comparison). So scripted runs from any number of worktrees go side by side, and next to another
   agent's real-input run, without taking its focus, keys, pasteboard or window place.
   `GUI_FOREGROUND=1` gives the visible, frontmost window of before (take the lock then).
@@ -520,7 +520,10 @@ mouse <kind> @chrome:<s>            press on the first pixel chrome label contai
 Probe keys (`IdeilGui/Probe.lean`): `tab title file kind cursor line lines dirty readonly diags progress tabs
 tabs2 group docs focus mode overlay message clipboard panel sidebar infoview prefs pinned paused
 goals webtabs freshness screen chrome targets site picksel` (round 6 F-2: the blueprint server's URL, the
-quick pick's selected row), `target <name>`, `filecount <path|$VAR> <text>`,
+quick pick's selected row), `math` (`ready R failed F drawn D`: the formulas laid out and rejected, and the
+ones drawn in the frame), `store` (`ops N pool B dropped D cut C`: the frame's pixel-chrome store, ops dropped
+for want of room, formulas left out), `themeslot` (the theme designer's selection, as its probe line names
+it), `target <name>`, `filecount <path|$VAR> <text>`,
 `log <text>` (a web event line seen), `page <id> url|title|scrolly|win|findcount`, `page <id> text
 <css>`, `count <css>`, `attr <name> <css>`, `js <expr>`. `expect` reads the frame after the steps
 before it (it waits for a frame without injected events), so most `wait` guesses can go: write
@@ -542,7 +545,22 @@ the runner checks the record and the worker) and `tr7_trust_site` (a built bluep
 Open serves nothing and opens no web tab, only the prompt; after Trust the site is served and shown);
 `tr8_trust_fsmonitor_restricted` / `tr8_trust_fsmonitor_trusted` (flow `trust-fsmonitor`, an `accept.sh` row, not in
 the default list: a repository whose `core.fsmonitor` program writes a marker; restricted, no git call and no
-marker; trusted, git runs and the marker is still not written).
+marker; trusted, git runs and the marker is still not written); `policy` (in the default list: the site
+server's content policy on a served page); `docs` (not in the default list: the built manual and books in
+web tabs under the policy; `T1B_DOCS`, default `manual/_out/html-multi`, and `T1B_BOOKS`, default
+`.lake/books/site`).
+
+Other flows of the smoke list that later work added: `math_store_mouse` (a frame of many formulas: the
+chrome never gives way, the formulas past the store's room are left out whole), `th18_header` (the theme
+designer's header at narrow widths, the filter and the Contrast control by presses). `tests/gui/math_parity.sh`
+compares formulas of every path kind, at 1x and 2x, with stored shots of KaTeX in a browser
+(`tests/fixtures/math/katex-ref/`, with `SOURCE.txt`; the fixture `Unicode.lean` covers characters KaTeX's
+fonts lack); `--regen` refuses, since new references need KaTeX 0.19.1 in a browser.
+
+The frame trace (`IDEIL_GUI_TRACE=1`, `IdeilGui/FrameTrace.lean`) ends each `ft` line with `sp=` (the
+editor's scroll position), `lp=` (the scrolled pane's, the OUTLINE section, the Key Reference and the
+scratchpad included) and `gw=` (the editor groups' width in points, `-` without pixel chrome);
+`scripts/trace-stats.py` reads `gw` for the side bar's parity row.
 Limits: patterns lose repeated spaces (`2 goals` for `Tactic state  2 goals`); key routing into a
 focused page (Cmd-F, Cmd-C) is native and stays real-input QA.
 

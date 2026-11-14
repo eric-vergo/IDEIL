@@ -176,12 +176,33 @@ preview and in every other tab.
 The theme designer: the current page's values on the left, the preview of the app on the right.
 :::
 
+: The header
+
+  The toolbar's first row holds {menu}[Undo], {menu}[Redo], {menu}[Cancel] and {menu}[Save], the
+  theme's name with `● edited` once you changed it, the {menu}[Mode] switch, {menu}[Follow macOS]
+  (in the window), the Contrast control and the theme's counts (`12 seeds · 3 overrides · 2 ✗`).
+  When the tab is narrow the row keeps to one line by dropping and shortening items in a fixed
+  order, never cutting a word in half: first the seeds and overrides counts, then Undo, Redo, Cancel
+  and Follow macOS (their keys {kbd}[z], {kbd}[Shift-Z] and {kbd}[Shift-M] still work), then the
+  Contrast control ({kbd}[Shift-C] still works) and the word Mode; at the very narrowest
+  `● edited` becomes `●` and the theme's name loses words from its end. The second row starts with
+  the filter, then the page pills.
+
 : Pages
 
   {kbd}[1] to {kbd}[9] (or the bracket keys `[` and `]`) show the pages: Palette (the seeds),
   Editor, Syntax, Workbench, Widgets, Status and Git, Info and Panel, Terminal, and Check. Each
   page's pill shows how many contrast problems it has (`✗3`; `…` while the scenes are being
   measured) and how many of its values the last edit changed (`●2`).
+
+: Finding a value
+
+  {kbd}[/] (or a click on the filter at the start of the pills row) takes typed text: every page
+  then lists only the rows that contain it, ignoring case — a value's key (`token.keyword`), its
+  heading or group, its VS Code key (`editorCursor.foreground`), a seed's name, and on the Check
+  page a problem's colour, surface or place. The pills count what the filter keeps; the toolbar's
+  total stays the whole theme's. {kbd}[Enter] or an arrow key ends the typing and keeps the filter;
+  {kbd}[Esc] or the filter's `×` clears it.
 
 : Choosing a value
 
@@ -219,7 +240,7 @@ The theme designer: the current page's values on the left, the preview of the ap
 : Fixing contrast
 
   {kbd}[f] fixes the selected value's worst contrast problem by changing its lightness only, until
-  it meets its target (4.5 for text, 3 for marks); a pinned value never moves. When the value
+  it meets its target; a pinned value never moves. When the value
   cannot reach the target on its own side of the surface (black text on a dark background), Fix
   moves it to the other side and says so; when no lightness reaches the target on that surface,
   the bottom row says so and what white and black would reach. {kbd}[a] fixes every problem on the
@@ -248,6 +269,16 @@ The theme designer: the current page's values on the left, the preview of the ap
   colours"), which IDEiL cannot measure. IDEiL Dark and IDEiL Light have no problem on this page.
   There is no colour-blindness view; {kbd}[c] says so.
 
+: The contrast level
+
+  The toolbar's Contrast control (`Contrast ◂ Normal ▸`, or {kbd}[Shift-C]) chooses the targets the
+  theme is held to, from WCAG 2.2: *Normal* asks 4.5:1 for text and 3:1 for large text and marks
+  (lines, borders, guides, icons, the caret); *High* asks 7:1 for text and 4.5:1 for large text
+  and marks. A press switches between them. The theme's rules solve for the level you choose, so
+  IDEiL Dark and IDEiL Light become higher-contrast themes at once, and the counts, the Check page,
+  {kbd}[f], {kbd}[a] and the card judge against it; Fit keeps it. Save writes it as
+  `#@ contrast = high`.
+
 : Colour depth
 
   {kbd}[q] (or the {menu}[q 24-bit] control on the Check page) shows the preview as a terminal
@@ -270,8 +301,8 @@ The theme designer: the current page's values on the left, the preview of the ap
   {kbd}[z] and {kbd}[Shift-Z] (or {menu}[Undo] and {menu}[Redo]) undo and redo, {menu}[Cancel]
   returns to the theme you opened the designer with. {menu}[Save] (or {kbd}[Cmd-S] in the tab, or
   {cmd}[Preferences: Save Theme]) writes the theme to `~/.config/ideil/theme.conf`; nothing is
-  written before. It writes every colour, as before, and the design they were made from: the
-  seeds, the overrides, the pins and the links. When IDEiL starts again with that file, the
+  written before. It writes every colour and the design they were made from: the seeds, the
+  contrast level, the overrides, the pins and the links. When IDEiL starts again with that file, the
   designer shows them as you left them. An edited theme is called `<theme> (edited)`. The
   designer's messages appear on its bottom row.
 
@@ -301,6 +332,15 @@ The theme designer: the current page's values on the left, the preview of the ap
   which one you are editing. Pointing and the outlines work on that one; the other shows what an
   edit does to the other mode. {kbd}[Shift-P] again shows one preview. The previews need the
   window to be wide enough for two; below that one preview is shown.
+
+: The tray
+
+  Along the bottom, the tray shows the theme's seed colours as chips (a click selects the seed;
+  Palette lists them too) and its *ladder*: the neutral surfaces from the background `S0` through
+  the side bar and panels (`S1`), popups (`S2`), the current line (`S3`), hovered and selected rows
+  (`S4`, `S5`) to the scrollbar's steps and the shadows, each with its contrast against the
+  background underneath. The ladder is made from the background seed: change the background and
+  every surface follows at the same distances. At the tray's end is the {menu}[Pair] control.
 
 : The preview's size
 
@@ -349,17 +389,17 @@ a colour alone for the foreground, `fg:` and `bg:` for both, and any of the flag
 not mention keep Dark+'s colours; a line IDEiL cannot read is skipped, and IDEiL says once at
 start which line was the first one skipped.
 
-A theme file can also hold the theme's recipe (the seeds, controls, overrides, pins and links it
-was made from, for both the light and the dark mode), as lines that start with `#@` after the
-colour lines. The designer's Save writes them; {cmd}[Preferences: Save Theme] outside the designer
-writes the colours only, and keeps the recipe that is already in the file when the colours are the
-file's own. Older versions of IDEiL skip them as comments and still read every colour. The colour
-lines win: if you edit one by hand, IDEiL keeps your value as an override of the recipe, and the
-designer says so on its bottom row the next time it opens. A `#@` line that is damaged, too long or
-holds control characters is skipped and counted in the start-up message; the rest of the theme
-still loads. A theme made as a light and dark pair says so with `#@ pair = on`, and one that
-follows the macOS appearance with `#@ follow = on`; the colour lines are those of the mode you
-saved in. A file without these lines is read exactly as before.
+A theme file can also hold the theme's recipe (the seeds, controls, overrides, pins and links it was
+made from, for both the light and the dark mode), as lines that start with `#@` after the colour
+lines. The designer's Save writes them; {cmd}[Preferences: Save Theme] outside the designer writes
+the colours only, and keeps the recipe that is already in the file when the colours are the file's
+own. A program that does not know these lines reads them as comments and still gets every colour.
+The colour lines win: if you edit one by hand, IDEiL keeps your value as an override of the recipe,
+and the designer says so on its bottom row the next time it opens. A `#@` line that is damaged, too
+long or holds control characters is skipped and counted in the start-up message; the rest of the
+theme still loads. A theme made as a light and dark pair says so with `#@ pair = on`, and one that
+follows the macOS appearance with `#@ follow = on`; the colour lines are those of the mode you saved
+in. A file without these lines holds a theme's colours only.
 
 `IDEIL_THEME` chooses the theme at start: unset, the theme file if there is one; `light` for
 Light+; `dark` for the default dark theme; a path for another theme file (read at start, written

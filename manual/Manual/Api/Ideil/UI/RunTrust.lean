@@ -40,6 +40,8 @@ tag := "api-Ideil.UI.RunTrust-defs"
 
 {apiDecl Ideil.UI.State.trustManage}
 
+{apiDecl Ideil.UI.State.trustRevokedMsg}
+
 {apiDecl Ideil.UI.State.trustBannerMouse}
 
 {apiDecl Ideil.UI.RunTrust.handle}

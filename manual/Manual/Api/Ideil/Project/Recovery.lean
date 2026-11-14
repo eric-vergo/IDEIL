@@ -70,11 +70,19 @@ tag := "api-Ideil.Project.Recovery-defs"
 
 {apiDecl Ideil.Project.Recovery.write}
 
+{apiDecl Ideil.Project.Recovery.writeChecked}
+
+{apiDecl Ideil.Project.Recovery.probe}
+
 {apiDecl Ideil.Project.Recovery.untitledName}
 
 {apiDecl Ideil.Project.Recovery.scratchName}
 
 {apiDecl Ideil.Project.Recovery.isCopyName}
+
+{apiDecl Ideil.Project.Recovery.readHead}
+
+{apiDecl Ideil.Project.Recovery.readCopy}
 
 {apiDecl Ideil.Project.Recovery.scan}
 
@@ -83,5 +91,7 @@ tag := "api-Ideil.Project.Recovery-defs"
 {apiDecl Ideil.Project.Recovery.nowSeconds}
 
 {apiDecl Ideil.Project.Recovery.stampOf}
+
+{apiDecl Ideil.Project.Recovery.orphan?}
 
 {apiDecl Ideil.Project.Recovery.loadFor}

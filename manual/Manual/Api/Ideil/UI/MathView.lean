@@ -28,18 +28,6 @@ shortTitle := "UI.MathView"
 tag := "api-Ideil.UI.MathView-defs"
 %%%
 
-{apiDecl Ideil.UI.State.mathKeep}
-
-{apiDecl Ideil.UI.State.mathVisible}
-
-{apiDecl Ideil.UI.State.mathPreviewTab}
-
-{apiDecl Ideil.UI.State.mathPanes}
-
-{apiDecl Ideil.UI.State.mathRequests}
-
-{apiDecl Ideil.UI.State.mathResults}
-
 {apiDecl Ideil.UI.State.mathSpanAtCell?}
 
 {apiDecl Ideil.UI.State.mathSource}
