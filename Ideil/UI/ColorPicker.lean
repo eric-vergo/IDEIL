@@ -356,6 +356,9 @@ structure ThemeEditorState where
   /-- The map job issued and not answered (`AppJob.themeMap`): the digest of what it decodes
   (`ThemePreview.mapDigest`). -/
   mapWant? : Option UInt64 := none
+  /-- A press on the preview while its map was being decoded (scene cell, background side): the
+  selection it asks for, made when the map arrives. -/
+  pickWant? : Option (Nat × Nat × Bool) := none
   /-- The owner job issued and not answered: its owner key, scene and shape. -/
   ownerWant? : Option (UInt64 × Scene.Id × UInt64) := none
   /-- The pair job issued and not answered: its keys. -/

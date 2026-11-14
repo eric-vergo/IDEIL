@@ -177,18 +177,32 @@ def stepPreview (s : State) (d : Int) : State :=
     s.setThemeEd { te with step? := some i, probe? := some (b.x, b.y), probeBg := false,
                            hint := s!"Region {i + 1} of {n}" }
 
-/-- Select what paints scene cell (`x`, `y`) of the preview (`bgSide`: its background). -/
+/-- Select what paints scene cell (`x`, `y`) of the preview (`bgSide`: its background). While the
+preview's map is being decoded (the map job) the press is kept and made when it arrives
+(`pickPending`). -/
 def selectAtCell (s : State) (x y : Nat) (bgSide : Bool := false) : State :=
   let te := s.cur.themeEd
-  let s := s.setThemeEd { te with probe? := some (x, y), probeBg := bgSide, step? := none }
+  let s := s.setThemeEd { te with probe? := some (x, y), probeBg := bgSide, step? := none,
+                                  pickWant? := none }
   match markAt? s x y with
-  | none => s
+  | none =>
+    if (cache? s).any (·.mapPending) then
+      s.setThemeEd { s.cur.themeEd with pickWant? := some (x, y, bgSide) } else s
   | some mark =>
     match pick? mark bgSide with
     | some sel =>
       let s := s.select sel
       s.hintMsg s!"{sel.name} — from the preview"
     | none => s.hintMsg s!"{probeText s x y}: not part of the theme"
+
+/-- The press on the preview kept while its map was being decoded, made now that the map has
+arrived (`AppMsg.themeMap`); nothing while the map is still pending. -/
+def pickPending (s : State) : State :=
+  match s.cur.themeEd.pickWant? with
+  | some (x, y, b) =>
+    if s.cur.kind != .themeEditor || (cache? s).any (·.mapPending) then s else
+    s.selectAtCell x y b
+  | none => s
 
 /-- The value the selection follows: the value drawn where the probed element is drawn in its
 colour, else the recipe's or the rule's link, else the editor's colour for a default one. -/

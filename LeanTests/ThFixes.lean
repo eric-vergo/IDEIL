@@ -362,6 +362,19 @@ def jobChecks (ck : Check) : IO Unit := do
   ck "jobs: s to a scene not shown yet draws it at once, its map pending until the map job answers"
     (pend && mev.isSome && !(cacheOf g2).mapPending && (cacheOf g2).map.paints.size > 0 &&
       (cacheOf g1).frame.cols > 0) s!"pending {pend}"
+  -- a press on the preview while its map is pending is made when the map arrives
+  let m2 := (cacheOf g2).map
+  let cell := ((Array.range (m2.cols * m2.rows)).find? fun j => m2.ink.getD j false).map
+    fun j => (j % m2.cols, j / m2.cols)
+  match cell, mev with
+  | some (x, y), some ev =>
+    let want := (g2.selectAtCell x y).cur.themeEd.sel
+    let p1 := g1.selectAtCell x y
+    let p2 := (update p1 ev).1
+    ck "jobs: a press on the preview while its map is pending is made when the map arrives"
+      ((ted p1).pickWant?.isSome && (ted p2).sel == want && (ted p2).pickWant?.isNone)
+      s!"{repr want} {repr (ted p2).sel}"
+  | _, _ => ck "jobs: a cell to press" false ""
   let (g3, _) := stepOnly g1 [k 's']
   let (g3, _) := match mev with | some ev => update g3 ev | none => (g3, #[])
   ck "jobs: a map made for a scene no longer shown is dropped"
