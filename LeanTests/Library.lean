@@ -242,14 +242,36 @@ def reducer (check : Check) : IO Unit := do
     (u.dialog?.any (·.title == "Update Mathematics in Lean?") &&
       hasJob cs (· == .libraryFetch mil "v4.35.0" true) &&
       (u2.library.busy?.map (·.op)) == some .update) s!"{repr cs}"
+  -- the dialogs say what happens to the copy: the Trash, or deleted for good without one
+  let body (s : State) := (s.dialog?.map (·.body)).getD #[]
+  let (ut, _) := keys { i with trashOn := true } [.right, .enter]
+  check "Library Update, no Trash: the dialog says the current copy is deleted for good"
+    ((body u).any (·.contains "is then permanently deleted") &&
+      (body u).any (·.contains "irreversible") && !(body u).any (·.contains "Trash") &&
+      u.dialog?.any (·.sel == 1)) s!"{body u}"
+  check "Library Update, with a Trash: the dialog says the copy goes there and can be restored"
+    ((body ut).any (·.contains "goes to the Trash; you can restore it") &&
+      !(body ut).any (·.contains "permanently") && ut.dialog?.any (·.sel == 1)) s!"{body ut}"
   let (rm, _) := keys i [.right, .right, .enter]
-  let (rm2, cs) := pressButton rm "Remove"
-  let (rm3, _) := evs rm2 [.app (.libraryDone "mil" .remove true "moved to the Trash")]
-  check "LB3 Remove: asks first; the folder to the Trash; the row is Get again"
+  let (rm2, cs) := pressButton rm "Delete"
+  let (rm3, _) := evs rm2 [.app (.libraryDone "mil" .remove true "deleted")]
+  check "LB3 Remove: asks first; the folder deleted (no Trash); the row is Get again"
     (rm.dialog?.any (·.title == "Remove Mathematics in Lean?") &&
       hasJob cs (· == .libraryRemove "mil" "/lib/mil") && (rm3.library.installed? "mil").isNone &&
-      rm3.message == "Removed Mathematics in Lean from the Library (moved to the Trash)")
+      rm3.message == "Removed Mathematics in Lean from the Library (deleted)")
     s!"{repr cs} {rm3.message}"
+  check "Library Remove, no Trash: VS Code's permanent delete: Delete, irreversible, Cancel selected"
+    ((rm.dialog?.map (·.buttons.map (·.1))) == some #["Delete", "Cancel"] &&
+      (body rm).any (·.contains "permanently delete 'mil' and its contents") &&
+      (body rm).any (·.contains "irreversible") && !(body rm).any (·.contains "Trash") &&
+      rm.dialog?.any (·.sel == 1)) s!"{body rm}"
+  let (rt, _) := keys { i with trashOn := true } [.right, .right, .enter]
+  let (_, cst) := pressButton rt "Move to Trash"
+  check "Library Remove, with a Trash: Move to Trash, restorable, Cancel selected"
+    ((rt.dialog?.map (·.buttons.map (·.1))) == some #["Move to Trash", "Cancel"] &&
+      (body rt).any (·.contains "restore this folder from the Trash") &&
+      rt.dialog?.any (·.sel == 1) && hasJob cst (· == .libraryRemove "mil" "/lib/mil"))
+    s!"{body rt}"
   -- a link opens the browser; a bundled book is Help: Documentation
   let nng := (items.findIdx? (·.id == "nng")).getD 0
   let (l, cs) := keys (s.librarySelect nng 0) [.enter]
@@ -440,6 +462,202 @@ def shell (check : Check) : IO Unit := withTempDir fun tmp => do
        (m.splitOn "IDEIL_LIBRARY=off").length == 2
      | _ => false) s!"{repr out}"
 
+/-- The record: hostile values never reach it or the page, a line added after IDEiL's own changes
+nothing, and a `lean-toolchain` with a second line cannot rewrite it (the fetched repository's own
+file, read bounded, its first line only). -/
+def record (check : Check) : IO Unit := withTempDir fun tmp => do
+  let tmp ← IO.FS.realPath tmp
+  let c := String.ofList (List.replicate 40 'a')
+  let i : LibraryInstalled :=
+    { id := "book", path := "/l/book", commit := c, ref := "v4.35.0",
+      toolchain := "leanprover/lean4:v4.35.0", bytes := 1234 }
+  let back := Ideil.Project.Library.parseRecord "book" "/l/book"
+    (Ideil.Project.Library.recordText i)
+  check "Library record: a valid record reads back as written" (back == i) s!"{repr back}"
+  let hostile : LibraryInstalled :=
+    { i with toolchain := "x\ncommit = " ++ String.ofList (List.replicate 40 'b'),
+             ref := "a\rb", commit := "zz" }
+  let t := Ideil.Project.Library.recordText hostile
+  let hb := Ideil.Project.Library.parseRecord "book" "/l/book" t
+  check "Library record: hostile values are written empty; the text has its five lines"
+    ((t.splitOn "\n").length == 6 && hb.commit == "" && hb.ref == "" && hb.toolchain == "") t
+  let later := Ideil.Project.Library.recordText i ++ s!"commit = {String.ofList
+    (List.replicate 40 'b')}\ntoolchain = other\n"
+  let lb := Ideil.Project.Library.parseRecord "book" "/l/book" later
+  check "Library record: a repeated key is unambiguous: the first line counts"
+    (lb.commit == c && lb.toolchain == i.toolchain) s!"{repr lb}"
+  let bad := Ideil.Project.Library.parseRecord "book" "/l/book"
+    "commit = 1234\ntoolchain = a\u202eb\nref = --upload-pack=x\nbytes = 999999999999999999999999\n"
+  check "Library record: values that break their rules read as empty (commit 40 hex digits)"
+    (bad.commit == "" && bad.toolchain == "" && bad.ref == "" && bad.bytes == 0) s!"{repr bad}"
+  -- the reviewer's scenario: a lean-toolchain whose second line is a commit line
+  let src := tmp / "src"
+  let (c1, _) ← fixture src Lean.versionStringCore
+  IO.FS.writeFile (src / "lean-toolchain")
+    s!"leanprover/lean4:v4.34.0\ncommit = {String.ofList (List.replicate 40 '2')}\n"
+  discard <| git src #["commit", "-qam", "toolchain"]
+  let c3 ← git src #["rev-parse", "HEAD"]
+  let item : LibraryItem :=
+    { id := "book", title := "The Book", kind := .get, licence := "MIT", source := s!"file://{src}" }
+  let lib := tmp / "lib"
+  let (ok, msg, inst?) ← Ideil.Project.Library.fetchInto lib item "" false none
+  let found ← Ideil.Project.Library.installedIn lib #[item]
+  check "Library record: a lean-toolchain with a commit line keeps the fetched commit"
+    (ok && c3 != c1 && (inst?.map (·.commit)) == some c3 && (found.map (·.commit)) == #[c3] &&
+      (found.map (·.toolchain)) == #["leanprover/lean4:v4.34.0"]) s!"{msg} {repr found}"
+
+/-- Partial folders: one that no running fetch owns is removed by the next scan, by the pattern's
+exact names only and never through a link; a fetch in progress keeps its own; Quit during a fetch
+ends git and leaves no partial folder. -/
+def partials (check : Check) : IO Unit := withTempDir fun tmp => do
+  let tmp ← IO.FS.realPath tmp
+  let lean := Lean.versionStringCore
+  let (c1, _) ← fixture (tmp / "src") lean
+  let lib := tmp / "lib"
+  IO.FS.createDirAll lib
+  let item : LibraryItem :=
+    { id := "book", title := "The Book", kind := .get, licence := "MIT",
+      source := s!"file://{tmp / "src"}", ref := "start", commit := c1 }
+  let owner := Ideil.Project.Library.ownerName
+  -- planted: a stale partial folder naming a process that is gone, one naming none (old), one
+  -- naming a living process, and names outside the pattern; a link with the pattern's name
+  let plant (n : String) (pid? : Option String) : IO System.FilePath := do
+    let p := lib / n
+    IO.FS.createDirAll (p / ".git")
+    IO.FS.writeFile (p / "big") "x"
+    if let some pid := pid? then IO.FS.writeFile (p / ".git" / owner) s!"{pid}\n"
+    return p
+  let sleeper ← IO.Process.spawn { cmd := "sleep", args := #["30"] }
+  try
+    let dead ← plant ".book.partial-111" (some "999999")
+    let unnamed ← plant ".book.partial-222" none
+    discard <| IO.Process.output { cmd := "touch", args := #["-t", "202001010000", unnamed.toString] }
+    let alive ← plant ".book.partial-333" (some (toString sleeper.pid))
+    let others ← ["book.partial-1", ".book.partial-1x", ".Book.partial-1", ".book.partial-",
+      ".book.partial-4.partial-5", ".other"].mapM (plant · (some "999999"))
+    let outside := tmp / "outside"
+    IO.FS.createDirAll outside
+    IO.FS.writeFile (outside / "keep.txt") "keep\n"
+    discard <| IO.Process.output
+      { cmd := "ln", args := #["-s", outside.toString, (lib / ".book.partial-444").toString] }
+    let fresh ← plant ".book.partial-555" none
+    discard <| Ideil.Project.Library.scanDir lib #[item]
+    check "Library partial: the next scan removes partial folders no running fetch owns"
+      (!(← dead.pathExists) && !(← unnamed.pathExists)) ""
+    check "Library partial: a partial folder of a living process, or just made, is left alone"
+      ((← alive.pathExists) && (← fresh.pathExists)) ""
+    check "Library partial: names outside the pattern and a link are not touched, not followed"
+      ((← others.allM (·.pathExists)) && (← (outside / "keep.txt").pathExists) &&
+        (← (lib / ".book.partial-444").pathExists)) ""
+    check "Library partial: the pattern's names only"
+      ((Ideil.Project.Library.partialId? ".book.partial-12") == some "book" &&
+        (Ideil.Project.Library.partialId? ".book.partial-1x").isNone &&
+        (Ideil.Project.Library.partialId? ".Book.partial-1").isNone &&
+        (Ideil.Project.Library.partialId? "book.partial-1").isNone &&
+        (Ideil.Project.Library.partialId? ".a.b.partial-1").isNone) ""
+  finally
+    sleeper.kill
+    discard sleeper.wait
+  -- a fetch in progress: a scan meanwhile (from git's progress) leaves its partial folder
+  let mine (d : System.FilePath) : IO (Array String) := do
+    return ((← d.readDir).map (·.fileName)).filter (·.startsWith ".book.partial-")
+  let seen ← IO.mkRef (none : Option (Array String × Array String × Array String))
+  let emit (_ : String) (_ : Nat) : IO Unit := do
+    if (← seen.get).isNone then
+      let before ← mine lib
+      let gone ← Ideil.Project.Library.sweepPartials lib
+      seen.set (some (before, gone, ← mine lib))
+  for p in ← mine lib do discard <| IO.Process.output { cmd := "rm", args := #["-rf", (lib / p).toString] }
+  let (ok, msg, _) ← Ideil.Project.Library.fetchInto lib item "start" false none emit
+  check "Library partial: a scan during a fetch leaves the fetch's partial folder alone"
+    (ok && match ← seen.get with
+      | some (before, gone, after) => before.size == 1 && gone.isEmpty && after == before
+      | none => false) s!"{msg} {repr (← seen.get)}"
+  IO.FS.removeDirAll (lib / "book")
+  -- Quit during a fetch (`stopAll`, what the quit command runs): git ends, no partial folder
+  let started ← IO.Promise.new
+  let emit2 (_ : String) (_ : Nat) : IO Unit := do
+    started.resolve ()
+    let deadline := (← IO.monoMsNow) + 20000
+    while !(← Ideil.Project.Library.isCancelled "book") && (← IO.monoMsNow) < deadline do
+      IO.sleep 10
+  let t ← IO.asTask (prio := .dedicated) do
+    Ideil.Project.Library.fetchInto lib item "start" false none emit2
+  let deadline := (← IO.monoMsNow) + 60000
+  while !(← IO.hasFinished started.result?) && (← IO.monoMsNow) < deadline do IO.sleep 10
+  let during ← mine lib
+  Ideil.Project.Library.stopAll
+  let r ← IO.wait t
+  Ideil.Project.Library.cancelled.set #[]
+  let gits ← IO.Process.output { cmd := "pgrep", args := #["-f", (tmp / "src").toString] }
+  check "Library quit during a fetch: cancelled, no partial folder, no git process left"
+    (during.size == 1 && (match r with | .ok (false, "Cancelled", none) => true | _ => false) &&
+      (← mine lib).isEmpty && !(← (lib / "book").pathExists) && gits.stdout.trimAscii.isEmpty &&
+      (← Ideil.Project.Library.running.get).isEmpty)
+    s!"{during} {repr (r.toOption.map (·.2.1))} {gits.stdout}"
+
+/-- Update and Remove drop the trust record only after the old copy has gone; a move that fails
+keeps it and says so truthfully. -/
+def trustAfterMove (check : Check) : IO Unit := withTempDir fun tmp => do
+  let tmp ← IO.FS.realPath tmp
+  let lean := Lean.versionStringCore
+  let (c1, _) ← fixture (tmp / "src") lean
+  let lib := tmp / "lib"
+  let item : LibraryItem :=
+    { id := "book", title := "The Book", kind := .get, licence := "MIT",
+      source := s!"file://{tmp / "src"}", ref := "start", commit := c1, updateTag := "v{lean}" }
+  let (ok, _, _) ← Ideil.Project.Library.fetchInto lib item "start" false none
+  let dest := lib / "book"
+  IO.FS.writeFile (dest / "mine.lean") "-- the user's own work\n"
+  let tf := tmp / "trust"
+  IO.FS.writeFile tf s!"{dest}\n"
+  let noTrash := (tmp / "no-such-trash").toString  -- a Trash the move into fails
+  let (uok, umsg, _) ← withMode (.store (some tf)) do
+    Ideil.Project.Library.fetchInto lib item s!"v{lean}" true (some noTrash)
+  check "Library Update, the move to the Trash fails: nothing changed, the trust record kept"
+    (ok && !uok && (umsg.splitOn "to the Trash: ").length == 2 &&
+      (umsg.splitOn "nothing changed").length == 2 && (← (dest / "mine.lean").pathExists) &&
+      ((← IO.FS.readFile tf).splitOn (toString dest)).length == 2) umsg
+  let (rok, rmsg) ← withMode (.store (some tf)) do
+    Ideil.Project.Library.removeIn lib (some noTrash) "book" dest
+  check "Library Remove, the move to the Trash fails: the folder and its trust record kept"
+    (!rok && (← (dest / "mine.lean").pathExists) &&
+      ((← IO.FS.readFile tf).splitOn (toString dest)).length == 2) rmsg
+  -- without a Trash: the old copy deleted, then the record dropped; the message says deleted
+  let (u2, m2, _) ← withMode (.store (some tf)) do
+    Ideil.Project.Library.fetchInto lib item s!"v{lean}" true (some "off")
+  check "Library Update, no Trash: the old copy deleted, then its trust record dropped"
+    (u2 && !(← (dest / "mine.lean").pathExists) &&
+      ((← IO.FS.readFile tf).splitOn (toString dest)).length == 1) m2
+
+/-- IDEiL's own git calls and the Library's fetches share one read of the repository's filters
+and one rule: when the read fails, no call is made. -/
+def filterRead (check : Check) : IO Unit := withTempDir fun tmp => do
+  let repo := tmp / "repo"
+  IO.FS.createDirAll (repo / ".git")
+  discard <| git repo #["init", "-q"]
+  -- a configuration git cannot read: the filter read fails (exit 3)
+  IO.FS.writeFile (repo / ".git" / "config") "[core\n\tbare = false\n[[[\n"
+  let g ← Ideil.Project.Git.git repo #["status", "--porcelain=v1"]
+  let l ← Ideil.Project.Library.guardedGit repo "file:///x" #["status"] "filters"
+  check "git filters: a failed read refuses IDEiL's own git call"
+    g.isNone s!"{(g.map (·.exitCode))}"
+  check "git filters: a failed read refuses the Library's git call (git does not run)"
+    (match l with | .failed _ => true | _ => false) s!"{repr l}"
+  -- the rule itself, with a runner that fails, reports no filter, or names one
+  let ran ← IO.mkRef 0
+  let reader (r : Option (Nat × String)) (a : Array String) : IO (Option (Nat × String)) := do
+    ran.modify (· + 1)
+    return if a == Ideil.Project.Git.filterReadArgs then r else none
+  let none_ ← Ideil.Project.Git.guardedArgv (reader none) #["status"]
+  let three ← Ideil.Project.Git.guardedArgv (reader (some (3, ""))) #["status"]
+  let one ← Ideil.Project.Git.guardedArgv (reader (some (1, ""))) #["status"]
+  let zero ← Ideil.Project.Git.guardedArgv (reader (some (0, "local\x00filter.lfs.clean\x00")))
+    #["status"]
+  check "git filters: no call unless the read succeeded; exit 1 is no filter; a filter switched off"
+    (none_.isNone && three.isNone && one.isSome &&
+      (zero.map (·.any (·.startsWith "filter.lfs"))) == some true) s!"{one} {zero}"
+
 /-- Cancel's latency (a timing unit: the timing stage runs it under the timing lock, where a
 failure above the core-count load is reported not comparable): git and its running child ended
 within a second of the cancel. -/
@@ -456,5 +674,9 @@ def run (check : Check) : IO Unit := do
   folder check
   reducer check
   shell check
+  record check
+  partials check
+  trustAfterMove check
+  filterRead check
 
 end LeanTests.Library

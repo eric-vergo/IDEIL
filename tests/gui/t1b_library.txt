@@ -3,7 +3,8 @@
 # Help ▸ Library; Get opens the licence dialog and Cancel fetches nothing; Get, Accept and Get downloads the
 # pinned tag (git's progress on the row), then the trust prompt names the new folder and Trust records it;
 # Update asks, downloads the toolchain's tag and asks about the folder again (Stay restricted); Remove asks
-# and removes it; a link-only item has no Get and opens the browser. The runner checks the folders, the
+# and removes it (no Trash here, IDEIL_TRASH=off: both dialogs say the copy is deleted for good, Remove's
+# button is Delete); a link-only item has no Get and opens the browser. The runner checks the folders, the
 # trust file and the browser log. @C1@ / @C2@ are the two commits, @LIB@ the Library's folder.
 resize 1280 800 pt
 wait 800
@@ -36,6 +37,7 @@ expect 5000 library ~ book in @C1@ [Open Folder, Update, Remove, Website]
 mouse press @library:book:Update
 mouse release @library:book:Update
 expect overlay ~ dialog Update The Book? [Update, Cancel]
+expect screen ~ irreversible
 mouse press @dialog.button:Update
 mouse release @dialog.button:Update
 expect 60000 overlay ~ dialog Trust this folder?
@@ -46,9 +48,10 @@ mouse release @dialog.button:Stay_restricted
 expect overlay = none
 mouse press @library:book:Remove
 mouse release @library:book:Remove
-expect overlay ~ dialog Remove The Book? [Remove, Cancel]
-mouse press @dialog.button:Remove
-mouse release @dialog.button:Remove
+expect overlay ~ dialog Remove The Book? [Delete, Cancel]
+expect screen ~ irreversible
+mouse press @dialog.button:Delete
+mouse release @dialog.button:Delete
 expect 20000 library ~ book out [Get, Website]
 expect screen ~ Removed The Book from the Library
 mouse press @library:notes:Open_in_Browser
