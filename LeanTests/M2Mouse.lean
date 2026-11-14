@@ -150,10 +150,13 @@ private def part1 (check : Check) : IO Unit := do
     (g0.scrollThumbs.find? (·.1 == .editor)).map (fun (_, _, off, len) => (off, len)) ==
     some (0, 6)) s!"{repr (g0.scrollThumbs.map fun (p, _, o, l) => (p, o, l))}"
   let (gb, _) := evs g0 (click track.x (track.y + track.h - 1))
-  check "M2 state: a press below the thumb pages down"
-      (gb.scrollLine == lg.text.h && gb.buf.cur == g0.buf.cur) s!"{gb.scrollLine}"
+  -- VS Code's default (no paging): the thumb centred on the press, here clamped to the end
+  check "M2 state: a press below the thumb jumps there (the last row: the end)"
+      (gb.scrollLine == g0.buf.lineCount - lg.text.h && gb.buf.cur == g0.buf.cur)
+      s!"{gb.scrollLine}"
   let (ga, _) := evs gb (click track.x track.y)
-  check "M2 state: a press above the thumb pages up" (ga.scrollLine == 0) s!"{ga.scrollLine}"
+  check "M2 state: a press above the thumb jumps there (the first row: the top)"
+      (ga.scrollLine == 0) s!"{ga.scrollLine}"
   let (gd1, _) := evs g0 [mouse .press track.x (track.y + 1)]
   check "M2 state: a press on the thumb starts the drag (grab 1)"
       (gd1.drag == some (.scrollbar .editor) && gd1.sbGrab? == some 1) ""
@@ -197,10 +200,10 @@ private def part1 (check : Check) : IO Unit := do
   let gp : State := { g0 with build := { g0.build with visible := true, data := gpData } }
   let ptrack := (gp.scrollTrack? .panel).getD {}
   let (gpb, _) := evs gp (click ptrack.x (ptrack.y + ptrack.h - 1))
-  check "M2 panel: the Build tab's output has a thumb (at the tail); a press above pages up"
+  check "M2 panel: the Build tab's output has a thumb (at the tail); a press above jumps there"
       ((gp.scrollThumbs.any (·.1 == .panel)) &&
     ((gp.scrollInfo .panel).map (·.top)) == some (50 - gp.panelBody) &&
-    (evs gp (click ptrack.x ptrack.y)).1.build.scroll == some (50 - 2 * gp.panelBody) &&
+    (evs gp (click ptrack.x ptrack.y)).1.build.scroll == some 0 &&
     gpb.build.scroll.isNone)
     s!"{repr (gp.scrollInfo .panel)} {repr gpb.build.scroll}"
   -- 4. the stub: `deco fill` for the thumb, again after a change, the hand over it
@@ -221,8 +224,9 @@ private def part1 (check : Check) : IO Unit := do
   let log2 ← Stub.take pr
   check "M2 stub: the thumb moved → one new deco fill at the new offset"
       ((log2.filter (·.startsWith "deco fill")).size == 1 &&
-    log2.any (·.startsWith s!"deco fill {track.x} {track.y + 6} 1 6") && sh2.st.scrollLine ==
-    lg.text.h) s!"{log2.filter (·.startsWith "deco")} {sh2.st.scrollLine}"
+    log2.any (·.startsWith s!"deco fill {track.x} {track.y + track.h - 6} 1 6") &&
+    sh2.st.scrollLine == g0.buf.lineCount - lg.text.h)
+    s!"{log2.filter (·.startsWith "deco")} {sh2.st.scrollLine}"
 
 private def part2 (check : Check) : IO Unit := do
   -- 5. the gutter: the hit table and the presses
@@ -729,7 +733,8 @@ private def part6 (check : Check) : IO Unit := do
       (x1.scrollLine == 92 && x1.scrollLine ==
         Scrollbar.topFor x0.buf.lineCount lx.text.h lx.text.h 16) s!"{x1.scrollLine}"
   let (x2, _) := evs x1 (click etrack.x (etrack.y + etrack.h - 1))
-  check "M2 script: a page down" (x2.scrollLine == 92 + lx.text.h) s!"{x2.scrollLine}"
+  check "M2 script: a press below the thumb jumps there (the end)"
+    (x2.scrollLine == x0.buf.lineCount - lx.text.h) s!"{x2.scrollLine}"
   -- the type_error tab, the E mark on its first line (the engine's diagnostic; faked here)
   let (_, _, itemsX) := x2.tabBarItems lx.tabBar.w
   let teTab := (itemsX.find? (·.1 == 1)).map (fun (_, dx, _) => lx.tabBar.x + dx + 2) |>.getD 0

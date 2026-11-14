@@ -191,6 +191,44 @@ def outlineStays (check : Check) : IO Unit := do
     (k > 0 && Chrome.outlineScroll s3 body == k && Chrome.outlineScroll s4 body == k)
     s!"{k} {Chrome.outlineScroll s3 body} {Chrome.outlineScroll s4 body}"
 
+/-- Mouse events at named targets through the stub shell (pixel chrome, `w × h` points), one
+frame each; the state after them. -/
+def mouseAt (w h : Nat) (st : State) (evs : List (MouseKind × String)) : IO (Option State) := do
+  let (r, b) ← V3Chrome.pxShell w h
+  let some sh ← IdeilGui.step b {} { st := st } | return none
+  let mut sh := sh
+  for (k, t) in evs do
+    r.events.set #[.mouse { kind := k, button := .left, col := 0, row := 0, target := t }]
+    let some sh' ← IdeilGui.step b {} sh | return none
+    sh := sh'
+  return some sh.st
+
+/-- A press in the editor scroll bar's track off the thumb jumps there, as VS Code's default
+(`editor.scrollbar.scrollByPage` off): the thumb centred on the press, not one page on; the pointer
+then holds the thumb, so a drag goes on from there. -/
+def trackJump (check : Check) : IO Unit := do
+  let s := V3Chrome.guiDocs 1280 800 #["/w/long.lean"]
+  let text := String.intercalate "\n" ((List.range 400).map fun i => s!"def d{i} := {i}")
+  let s := s.modifyDoc fun d => { d with buf := Buffer.ofString text }
+  let some i := s.scrollInfo .editor | check "track: the editor scrolls" false ""; return
+  let some s1 ← mouseAt 1280 800 s [(.press, "scroll.track:editor"), (.release, "scroll.track:editor")]
+    | check "track shell" false ""; return
+  let want := (i.total - i.visible) / 2
+  let got := s1.scrollLine
+  check "track: a press at the track's middle centres the thumb there (about half way), not a page"
+    -- within one track row's worth of lines (the track is in rows)
+    (let tol := i.total / i.visible + 1; got + tol ≥ want && got ≤ want + tol && got != i.visible)
+    s!"{got} want {want} page {i.visible}"
+  let some s2 ← mouseAt 1280 800 s [(.press, "scroll.track:editor by 0 -100"),
+      (.drag, "scroll.track:editor by 0 100"), (.release, "scroll.track:editor by 0 100")]
+    | check "track shell" false ""; return
+  let some s3 ← mouseAt 1280 800 s [(.press, "scroll.track:editor by 0 -100"),
+      (.release, "scroll.track:editor by 0 -100")]
+    | check "track shell" false ""; return
+  check "track: the press holds the thumb: a drag from it scrolls on, the release ends it"
+    (s2.scrollLine > s3.scrollLine && s3.scrollLine > 0 && s2.drag.isNone)
+    s!"{s3.scrollLine} → {s2.scrollLine}"
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   allMessagesPress check
@@ -198,5 +236,6 @@ def run (check : Check) : IO Unit := do
   findNarrow check
   lineOutline check
   outlineStays check
+  trackJump check
 
 end LeanTests.VisibleDefects
