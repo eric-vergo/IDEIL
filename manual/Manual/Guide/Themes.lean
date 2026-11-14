@@ -122,8 +122,8 @@ imported theme, and the designer's toolbar says what the import found:
 * *slots set*: the colour roles the file coloured; *at default*: the roles it leaves unset, which
   keep the default colour (in the terminal, the terminal's own colours) rather than one IDEiL
   invents;
-* *contrast problems*: the pairs of the imported theme below their contrast target (the
-  designer's Check page lists them).
+* *contrast problems*: the pairs the Check page lists for the imported theme, measured on its
+  scenes; the count reads `contrast problems …` until they are measured.
 
 {kbd}[Enter] or {menu}[Accept] makes it the theme you are editing (its seeds and rules are fitted
 in the background, so the designer's tools work on it); {kbd}[Esc] or {menu}[Cancel] puts back the
@@ -148,11 +148,15 @@ and a damaged file gives one message and changes nothing.
 {cmd}[Preferences: Export Color Theme for VS Code…] ({menu}[View ▸ Export Color Theme for VS
 Code…], or {kbd}[Shift-E] in the designer) writes the theme in use as a VS Code colour theme file:
 the path prompt offers a name made from the theme's (`dark-2026-color-theme.json`), and you can type
-another path. The file has VS Code's `colors` and `tokenColors`; where VS Code has no key for one of
-IDEiL's roles, or two of IDEiL's roles share one key with different colours, the role's exact style
-goes into an `ideil` section that VS Code ignores, so importing the file again gives back the same
-theme. Export writes only the file you name: never your theme file, and an existing file only when
-it is a colour theme already.
+another path. The offered name is selected, so typing replaces it, and an absolute path typed after
+it replaces the whole text. The file has VS Code's `colors` and `tokenColors`; where VS Code has no
+key for one of IDEiL's roles, or two of IDEiL's roles share one key with different colours, the
+role's exact style goes into an `ideil` section that VS Code ignores, so importing the file again
+gives back the same theme. Export writes only the file you name: never your theme file, and an
+existing file only when it is a colour theme already, and only after you answer the question
+"`<name>` already exists. Replace it?" with {menu}[Replace] ({menu}[Cancel] is selected). When the
+path is a symbolic link, the link is replaced by the new file and the file it points to is left as
+it is; the question says so.
 
 :::callout "note"
 The colours of an imported theme are its author's; check the theme's licence before you pass on
@@ -201,8 +205,10 @@ The theme designer: the current page's values on the left, the preview of the ap
   then lists only the rows that contain it, ignoring case — a value's key (`token.keyword`), its
   heading or group, its VS Code key (`editorCursor.foreground`), a seed's name, and on the Check
   page a problem's colour, surface or place. The pills count what the filter keeps; the toolbar's
-  total stays the whole theme's. {kbd}[Enter] or an arrow key ends the typing and keeps the filter;
-  {kbd}[Esc] or the filter's `×` clears it.
+  total stays the whole theme's. When the filter hides the selected value, the selection moves to
+  the first value it keeps on the page (and the line under the preview follows), so the keys act on
+  a row you see. {kbd}[Enter] or an arrow key ends the typing and keeps the filter; {kbd}[Esc] or
+  the filter's `×` clears it.
 
 : Choosing a value
 
@@ -214,7 +220,11 @@ The theme designer: the current page's values on the left, the preview of the ap
   goes to the value it follows. {kbd}[t] and {kbd}[Shift-T] step through the preview's regions in
   reading order, {kbd}[Enter] selects the one stepped to, {kbd}[b] switches between its text and
   its background. {kbd}[s] and {kbd}[Shift-S] show the next or previous scene. Where the selection
-  paints, the preview underlines it, and in the window outlines it too.
+  paints, the preview underlines it, and in the window outlines it too; the outline also covers
+  the values that follow the selection through a link (the interpolation braces follow the
+  keyword colour, for instance), since an edit of the selection changes them as well. A scene not
+  shown before, and the preview after a mode switch, are drawn at once; pointing works when their
+  map of what paints where arrives a moment later, and a click made meanwhile selects then.
 
 : The card
 
@@ -276,8 +286,8 @@ The theme designer: the current page's values on the left, the preview of the ap
   (lines, borders, guides, icons, the caret); *High* asks 7:1 for text and 4.5:1 for large text
   and marks. A press switches between them. The theme's rules solve for the level you choose, so
   IDEiL Dark and IDEiL Light become higher-contrast themes at once, and the counts, the Check page,
-  {kbd}[f], {kbd}[a] and the card judge against it; Fit keeps it. Save writes it as
-  `#@ contrast = high`.
+  {kbd}[f], {kbd}[a] and the card judge against it; Fit keeps it. IDEiL Dark and IDEiL Light have
+  no contrast problem at High either. Save writes it as `#@ contrast = high`.
 
 : Colour depth
 
@@ -298,7 +308,8 @@ The theme designer: the current page's values on the left, the preview of the ap
 
 : Undo, Cancel, Save
 
-  {kbd}[z] and {kbd}[Shift-Z] (or {menu}[Undo] and {menu}[Redo]) undo and redo, {menu}[Cancel]
+  {kbd}[z] and {kbd}[Shift-Z] (or {menu}[Undo] and {menu}[Redo]) undo and redo, one edit at a
+  time: a pin, and a link that changes no colour, are steps of their own. {menu}[Cancel]
   returns to the theme you opened the designer with. {menu}[Save] (or {kbd}[Cmd-S] in the tab, or
   {cmd}[Preferences: Save Theme]) writes the theme to `~/.config/ideil/theme.conf`; nothing is
   written before. It writes every colour and the design they were made from: the seeds, the
@@ -312,6 +323,12 @@ The theme designer: the current page's values on the left, the preview of the ap
   overrides that give exactly the same colours. That takes a moment and happens in the background
   as the designer opens; until it is done the list's source column says `preset`. Edits and a
   Save you make meanwhile are kept and applied, in order, as soon as it is ready.
+
+  The edits that change the whole theme are prepared in the background too: the {menu}[Mode]
+  switch, {kbd}[o], {kbd}[Shift-C] and {menu}[Follow macOS] generate the other mode or derive the
+  theme again off the main thread. Until the theme changes, the bottom row says
+  `<edit>: being prepared…`; keys pressed meanwhile are applied after it, in order, and {kbd}[z]
+  before it is done takes the edit back.
 
 : Dark and light
 
@@ -331,7 +348,9 @@ The theme designer: the current page's values on the left, the preview of the ap
   left and the light mode on the right, each in its own colours; the line under the previews says
   which one you are editing. Pointing and the outlines work on that one; the other shows what an
   edit does to the other mode. {kbd}[Shift-P] again shows one preview. The previews need the
-  window to be wide enough for two; below that one preview is shown.
+  window to be wide enough for two; below that one preview is shown and the bottom row says "Pair:
+  needs a wider window to show the scene in both modes (P again: one preview)": the view stays on
+  and shows both once the window is wide enough.
 
 : The tray
 
@@ -391,15 +410,30 @@ start which line was the first one skipped.
 
 A theme file can also hold the theme's recipe (the seeds, controls, overrides, pins and links it was
 made from, for both the light and the dark mode), as lines that start with `#@` after the colour
-lines. The designer's Save writes them; {cmd}[Preferences: Save Theme] outside the designer writes
-the colours only, and keeps the recipe that is already in the file when the colours are the file's
-own. A program that does not know these lines reads them as comments and still gets every colour.
-The colour lines win: if you edit one by hand, IDEiL keeps your value as an override of the recipe,
-and the designer says so on its bottom row the next time it opens. A `#@` line that is damaged, too
-long or holds control characters is skipped and counted in the start-up message; the rest of the
-theme still loads. A theme made as a light and dark pair says so with `#@ pair = on`, and one that
+lines. The designer's Save writes them, and {cmd}[Preferences: Save Theme] outside the designer
+writes the same recipe as the designer's Save would. A program that does not know these lines reads
+them as comments and still gets every colour.
+
+The last `#@` line, `#@ digest = <slots> <recipe>`, holds two digests: one of the colour lines and
+one of the recipe lines, as Save wrote them. At the next start they tell IDEiL which side you
+edited by hand:
+
+- you edited only a recipe line (a seed, the contrast level, a tint): the recipe wins and the
+  theme is derived from it; nothing becomes an override;
+- you edited a colour line: the colour lines win, IDEiL keeps your value as an override of the
+  recipe, and the designer says so on its bottom row the next time it opens;
+- you edited both: the colour lines win, as above, and the start-up message says that both were
+  edited.
+
+A file without the digest line is read as if a colour line had been edited. A `#@` line that is
+damaged, too long or holds control characters is skipped and counted in the start-up message; the
+rest of the theme still loads. A theme made as a light and dark pair says so with `#@ pair = on`, and one that
 follows the macOS appearance with `#@ follow = on`; the colour lines are those of the mode you saved
 in. A file without these lines holds a theme's colours only.
+
+Buttons, the lit segment of the {menu}[Mode] switch, badges and the quick pick's selected row
+draw their text white or black, whichever reads better, when the theme gives no text colour for
+them.
 
 `IDEIL_THEME` chooses the theme at start: unset, the theme file if there is one; `light` for
 Light+; `dark` for the default dark theme; a path for another theme file (read at start, written
