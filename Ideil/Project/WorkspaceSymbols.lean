@@ -57,14 +57,14 @@ def endsWithBytes (b t : ByteArray) : Bool := Id.run do
   if b.size < t.size then return false
   let o := b.size - t.size
   for i in [0:t.size] do
-    if b[o + i]! != t[i]! then return false
+    if b[o + i]? != t[i]? then return false
   return true
 
 /-- `b` holds `t` at byte `i`. -/
 def bytesAt (b t : ByteArray) (i : Nat) : Bool := Id.run do
   if b.size < i + t.size then return false
   for k in [0:t.size] do
-    if b[i + k]! != t[k]! then return false
+    if b[i + k]? != t[k]? then return false
   return true
 
 /-- The start of a file whose first object is its declarations. -/
@@ -77,8 +77,9 @@ def stringAt? (b : ByteArray) (i : Nat) : Option (String × Nat) := Id.run do
   if b[i]? != some 34 then return none
   let mut j := i + 1
   let mut esc := false
-  while j < b.size do
-    let c := b[j]!
+  -- each step moves on by at least one byte
+  for _ in [0:b.size] do
+    let some c := b[j]? | break
     if c == 92 then
       esc := true
       j := j + 2
@@ -99,8 +100,10 @@ def stringAt? (b : ByteArray) (i : Nat) : Option (String × Nat) := Id.run do
 def natAt? (b : ByteArray) (i : Nat) : Option (Nat × Nat) := Id.run do
   let mut j := i
   let mut n := 0
-  while j < b.size && 48 ≤ b[j]! && b[j]! ≤ 57 do
-    n := n * 10 + (b[j]! - 48).toNat
+  for _ in [i:b.size] do
+    let some c := b[j]? | break
+    if c < 48 || c > 57 then break
+    n := n * 10 + (c - 48).toNat
     j := j + 1
   if j == i then return none
   return some (n, j)
@@ -113,7 +116,9 @@ def declsOfBytes? (b : ByteArray) : Option (Array (String × Nat × Nat)) := Id.
   let mut i := declsHead.size
   let mut out : Array (String × Nat × Nat) := #[]
   if b[i]? == some 125 then return some out
-  while i < b.size do
+  -- each declaration moves on by at least one byte
+  for _ in [0:b.size] do
+    if i ≥ b.size then break
     let some (name, j) := stringAt? b i | return none
     if b[j]? != some 58 || b[j + 1]? != some 91 then return none
     let mut k := j + 2
@@ -124,7 +129,8 @@ def declsOfBytes? (b : ByteArray) : Option (Array (String × Nat × Nat)) := Id.
       k := k'
       if b[k]? == some 44 then k := k + 1
     if b[k]? != some 93 then return none
-    out := out.push (name, nums[4]!, nums[5]!)
+    let (some line, some col) := (nums[4]?, nums[5]?) | return none
+    out := out.push (name, line, col)
     k := k + 1
     match b[k]? with
     | some 44 => i := k + 1

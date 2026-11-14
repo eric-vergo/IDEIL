@@ -224,15 +224,19 @@ def bytesContain (hay pat : ByteArray) : Bool := Id.run do
   if m == 0 then return true
   if n < m then return false
   let mut shift : Array Nat := Array.replicate 256 m
-  for i in [0:m - 1] do
-    shift := shift.set! pat[i]!.toNat (m - 1 - i)
+  for k in [0:m - 1] do
+    shift := shift.setIfInBounds (pat[k]?.getD 0).toNat (m - 1 - k)
+  -- every shift is at least 1, so the window moves at most `n` times
   let mut i := 0
-  while i + m ≤ n do
+  for _ in [0:n] do
+    if i + m > n then break
+    -- the window compared from its end
     let mut j := m
-    while j > 0 && hay[i + j - 1]! == pat[j - 1]! do
+    for _ in [0:m] do
+      if j == 0 || hay[i + j - 1]? != pat[j - 1]? then break
       j := j - 1
     if j == 0 then return true
-    i := i + shift[hay[i + m - 1]!.toNat]!
+    i := i + shift.getD (hay[i + m - 1]?.getD 0).toNat m
   return false
 
 /-- `f`'s `.ilean` text mentions `id` (a byte search for `keyText id`; false when unreadable). -/
