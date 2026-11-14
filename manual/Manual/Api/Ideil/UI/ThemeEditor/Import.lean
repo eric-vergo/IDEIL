@@ -47,3 +47,7 @@ tag := "api-Ideil.UI.ThemeEditor.Import-defs"
 {apiDecl Ideil.UI.State.exportThemePrompt}
 
 {apiDecl Ideil.UI.State.themeExportedMsg}
+
+{apiDecl Ideil.UI.State.themeExportAskDialog}
+
+{apiDecl Ideil.UI.State.themeExportAskMsg}
