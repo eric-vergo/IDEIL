@@ -1562,10 +1562,11 @@ file := "Test-suites-and-harness"
 
   The VS Code side of the hot-exit observations (session `hotexit` of metrics.mjs, through run.sh):
   unsaved buffers after a hard kill, a quit, a file changed or deleted on disk, a damaged backup,
-  twenty buffers, closing one unsaved tab; records the tabs, notifications, dialogs and backup
-  files. Why not Lean: Node, not Lean: it is the Playwright side of the harness, which drives an
-  Electron app over the DevTools protocol (drive.mjs). Licence: Apache-2.0. Defines `tabs`,
-  `shown`, `typeInto`, `kill`, `backups`, `start`, `hotexit`.
+  twenty buffers, closing one unsaved tab; and (session `quitdialog`) a quit while a modal dialog
+  is open, in-page and native; records the tabs, notifications, dialogs and backup files. Why not
+  Lean: Node, not Lean: it is the Playwright side of the harness, which drives an Electron app over
+  the DevTools protocol (drive.mjs). Licence: Apache-2.0. Defines `tabs`, `shown`, `typeInto`,
+  `kill`, `backups`, `start`, `hotexit`, `quitDialog`.
 
 : `tests/parity/vscode/run.sh` (code)
 

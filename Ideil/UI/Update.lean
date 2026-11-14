@@ -348,9 +348,15 @@ def revealAfterKey (s before : State) : State :=
 /-- The key reducer with modifiers. Clears the transient message on every key, then
 dispatches on mode. -/
 def keyEvent (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
-  -- an open dialog takes every key (its own keys, Enter / Esc / arrows), before the modes
+  -- an open dialog takes every key (its own keys, Enter / Esc / arrows), before the modes; the
+  -- quit key it has no answer for closes it unanswered and quits (VS Code quits from its dialogs),
+  -- so the quit is never swallowed: at once while copies are kept, else through the quit question
   match s.dialog? with
   | some d =>
+    if k == .ctrl 'q' && (d.keyButton? (.ctrl 'q')).isNone then
+      let (s', cmds) := Command.quit.run s.closeRequestDialog
+      (s'.normalizeFocus, cmds)
+    else
     let (s', cmds) := { s with centerJump := false }.dialogKey Command.run d k m
     (s'.normalizeFocus.findRefresh.ensureVisible.dropStaleAbbrev, cmds)
   | none =>

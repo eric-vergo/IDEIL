@@ -332,10 +332,19 @@ structure Driver where
   /-- A new `expect` step or a page action begins (page answers asked before are stale). -/
   stepBegins : IO Unit := pure ()
 
+/-- How many frames apart the quit's confirmation is pressed again while the app still runs. -/
+def reconfirmFrames : Nat := 30
+
+/-- How often the quit's confirmation is pressed at most. -/
+def reconfirmTimes : Nat := 10
+
 /-- Wrap `b`: run `steps`; also `shotEnv = some (png, ms)` takes one shot after
 `ms`, and `quitMs > 0` presses the close button after `quitMs`. A close the script or the timer
 pressed is confirmed with Ctrl-Q `confirmFrames` frames later when the app is still running (the
-dirty-buffer question), as a user would. -/
+dirty-buffer question), as a user would, and again every `reconfirmFrames` frames while it runs (at
+most `reconfirmTimes` times: a question that came after the first). The quit key ends every dialog
+(`State.keyEvent`: one without an answer for it closes unanswered and the app quits), so a `quit`
+step with a dialog open ends the run. -/
 def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
     (shotEnv : Option (String × Nat) := none)
     (quitMs : Nat := 0) (confirmFrames : Nat := 5) : IO Backend := do
@@ -362,8 +371,12 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
       let n ← frames.modifyGet fun n => (n, n + 1)
       let real ← b.pollInput
       let mut evs : Array Event := #[]
-      if (← closedAt.get) == some (n - confirmFrames) && n ≥ confirmFrames then
-        evs := evs.push (.key (.ctrl 'q') {})
+      -- the confirmation, again every `reconfirmFrames` frames while the app still runs (a
+      -- question that came after the first one), at most `reconfirmTimes` times
+      if let some c ← closedAt.get then
+        if n ≥ c + confirmFrames && (n - c - confirmFrames) % reconfirmFrames == 0 &&
+            n - c - confirmFrames < reconfirmFrames * reconfirmTimes then
+          evs := evs.push (.key (.ctrl 'q') {})
       let now ← d.now
       let mut injected := false
       repeat
