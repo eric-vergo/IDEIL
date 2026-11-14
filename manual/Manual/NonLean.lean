@@ -587,7 +587,7 @@ file := "Build-bundle-and-gate-scripts"
   depends on `elan default`; sourced by home-isolate.sh. `ideil_toolchain_dir` finds another
   installed toolchain by name. Why not Lean: Shell, not Lean: it sets the environment variables of
   the calling shell, which only sourcing can do, before any Lean program can be located. Licence:
-  Apache-2.0. Defines `ideil_toolchain_dir`.
+  Apache-2.0. Defines `ideil_toolchain_dir`, `ideil_drop_elan_bins`.
 
 : `scripts/feature-coverage.py` (code)
 
@@ -679,7 +679,8 @@ file := "Build-bundle-and-gate-scripts"
   directory, name the suites' workspace trust and pin the checkout's toolchain first on PATH (the
   twin of env.sh) before they start anything. Why not Lean: Python, not Lean: the pty and QA suites
   are Python and must set their own process environment before they spawn anything. Licence:
-  Apache-2.0. Defines `isolate`, `toolchain_name`, `toolchain_dir`, `pin_toolchain`, `trust`.
+  Apache-2.0. Defines `isolate`, `toolchain_name`, `toolchain_dir`, `drop_elan_bins`,
+  `pin_toolchain`, `trust`.
 
 : `scripts/identity.sh` (code)
 
@@ -866,7 +867,7 @@ file := "Build-bundle-and-gate-scripts"
   Why not Lean: Python, not Lean: a gate over plain source text and three shell probes that must
   run without a build. Licence: Apache-2.0. Defines `strip_comment`, `code_lines`, `bare_calls`,
   `scripts`, `script_findings`, `fixture_findings`, `default_findings`, `write`, `setup_findings`,
-  `check`, `selftest`, `main`.
+  `fail_closed_findings`, `check`, `selftest`, `main`.
 
 : `scripts/elan-default-check.sh` (code)
 
@@ -1127,10 +1128,12 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 : `c/ideil_gui_webview5.m` (code)
 
   The web tabs' navigation delegate: lean: / ideil: links the user follows become jumps (a page
-  script's are only reported), links to other origins open in the system browser, navigations,
-  loads, history and titles are reported to Lean. Why not Lean: Objective-C (ARC): WebKit's
-  delegate protocols. Licence: Apache-2.0. Defines `originOf`, `ideil_webview_set_home`,
-  `external`, `userNav`, `ideil_webview_delegate`, `IdeilTabDelegate`, `superseded`.
+  script's are only reported), a main-frame navigation to another origin (link, form, script,
+  refresh, redirect) and every new window are cancelled and handed to Lean, which opens http, https
+  and mailto in the system browser and refuses the rest; navigations, loads, history and titles are
+  reported to Lean. Why not Lean: Objective-C (ARC): WebKit's delegate protocols. Licence:
+  Apache-2.0. Defines `originOf`, `ideil_webview_set_home`, `external`, `userNav`,
+  `ideil_webview_delegate`, `IdeilTabDelegate`, `superseded`.
 
 
 # macOS app shell
@@ -1486,7 +1489,7 @@ file := "Test-suites-and-harness"
   app exits 3 with the step and the value it saw when one fails), so this runner only prepares the
   files, runs `scripts/gui-drive.sh` and reports. Why not Lean: Shell, not Lean: it is the suite
   runner that prepares fixture projects and runs the built app from outside through gui-drive.sh.
-  Licence: Apache-2.0. Defines `run`, `bpproj`, `bpenv`, `books_page`.
+  Licence: Apache-2.0. Defines `run`, `bpproj`, `bpenv`, `books_page`, `books_refused`.
 
 : `tests/gui/nodeview_flow.py` (code)
 

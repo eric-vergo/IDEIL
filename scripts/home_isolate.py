@@ -66,20 +66,31 @@ def toolchain_name():
 def toolchain_dir(name=None):
     """The folder of toolchain `name` (default: `toolchain_name()`; the short `v4.34.1` form too) in
     elan's toolchains under ELAN_HOME (else ~/.elan), or None when it is not installed there: a test of
-    a fixture on another toolchain then skips and names it (the twin of `ideil_toolchain_dir`)."""
+    a fixture on another toolchain then skips and names it (the twin of `ideil_toolchain_dir`); without
+    ELAN_HOME, the real home's .elan (IDEIL_REAL_HOME, else the home)."""
     t = name or toolchain_name()
     if ":" not in t:
         t = "leanprover/lean4:" + t
-    home = os.environ.get("ELAN_HOME") or os.path.join(os.path.expanduser("~"), ".elan")
+    home = os.environ.get("ELAN_HOME") or os.path.join(
+        os.environ.get("IDEIL_REAL_HOME") or os.path.expanduser("~"), ".elan")
     d = os.path.join(home, "toolchains", t.replace("/", "--").replace(":", "---"))
     return d if os.access(os.path.join(d, "bin", "lean"), os.X_OK) else None
+
+
+def drop_elan_bins(path, elan_home):
+    """`path` (a list of folders) without `elan_home`/bin and any folder that holds an `elan`: elan's
+    proxies, wherever they are (the twin of `ideil_drop_elan_bins` in scripts/env.sh)."""
+    own = os.path.join(elan_home, "bin")
+    return [p for p in path if p and p != own and not os.access(os.path.join(p, "elan"), os.X_OK)]
 
 
 def pin_toolchain():
     """On macOS, put the bin of the checkout's toolchain first on PATH (elan's proxies after it) and
     export IDEIL_SUITE_TOOLCHAIN and IDEIL_SUITE_TOOLCHAIN_DIR, as scripts/env.sh does; elan is never
     asked, so neither its default nor a folder's lean-toolchain picks a suite's `lean` or `lake`.
-    Returns the toolchain's folder (None, with a note on stderr, when it is not installed)."""
+    ELAN_HOME defaults to the real home's .elan (IDEIL_REAL_HOME, else the home). Returns the
+    toolchain's folder. When it is not installed it fails closed, as env.sh does: elan's proxies are
+    taken off PATH (they would download it) and RuntimeError says so."""
     env = os.environ
     if sys.platform != "darwin":
         return env.get("IDEIL_TOOLCHAIN")
@@ -92,12 +103,13 @@ def pin_toolchain():
     d = toolchain_dir()
     if d is None:
         env.pop("IDEIL_SUITE_TOOLCHAIN_DIR", None)
-        print(f"home_isolate: {env['IDEIL_SUITE_TOOLCHAIN']} is not installed in {env['ELAN_HOME']}/toolchains",
-              file=sys.stderr)
-    else:
-        env["IDEIL_SUITE_TOOLCHAIN_DIR"] = d
-        if path[0] != os.path.join(d, "bin"):
-            path.insert(0, os.path.join(d, "bin"))
+        env["PATH"] = os.pathsep.join(drop_elan_bins(path, env["ELAN_HOME"]))
+        raise RuntimeError(f"home_isolate: {env['IDEIL_SUITE_TOOLCHAIN']} is not installed in "
+                           f"{env['ELAN_HOME']}/toolchains; elan's proxies are off PATH, so nothing is "
+                           f"downloaded (install it: elan toolchain install {env['IDEIL_SUITE_TOOLCHAIN']})")
+    env["IDEIL_SUITE_TOOLCHAIN_DIR"] = d
+    if path[0] != os.path.join(d, "bin"):
+        path.insert(0, os.path.join(d, "bin"))
     env["PATH"] = os.pathsep.join(path)
     return d
 
