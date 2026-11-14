@@ -219,7 +219,9 @@ def trackJump (check : Check) : IO Unit := do
   let some s1 ← mouseAt 1280 800 s
       [(.press, "scroll.track:editor"), (.release, "scroll.track:editor")]
     | check "track shell" false ""; return
-  let want := (i.total - i.visible) / 2
+  -- the slider spans the whole scroll range, to the last line at the top (VS Code's
+  -- `editor.scrollBeyondLastLine`)
+  let want := (i.total - 1) / 2
   let got := s1.scrollLine
   check "track: a press at the track's middle centres the thumb there (about half way), not a page"
     -- within one track row's worth of lines (the track is in rows)

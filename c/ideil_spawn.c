@@ -1,13 +1,16 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * posix_spawnp for Ideil/Rt/IO.lean, with the child's spawn attributes: its quality-of-service clamp (the
- * class a build runs at) and, under a terminal's crash reporter, crash exception ports reset so that a child
- * that aborts leaves the host's small report instead of the reporter's memory dump. Policy (which class for
- * which child) is Lean's; errno -> IO.Error as in c/ideil_sys.c.
- * C: posix_spawnattr_set_qos_class_np, posix_spawnattr_setexceptionports_np and task_get_exception_ports are
- * Darwin C APIs the toolchain's IO.Process does not reach. */
+ * posix_spawnp for Ideil/Rt/IO.lean, with the child's spawn attributes: only descriptors 0-2 reach it (every
+ * other one is closed at exec, whatever its close-on-exec flag), every signal at its default action and none
+ * blocked, optionally a process group, its quality-of-service clamp (the class a build runs at) and, under a
+ * terminal's crash reporter, crash exception ports reset so that a child that aborts leaves the host's small
+ * report instead of the reporter's memory dump. Policy (which class, which group) is Lean's; errno -> IO.Error
+ * as in c/ideil_sys.c.
+ * C: POSIX_SPAWN_CLOEXEC_DEFAULT, posix_spawnattr_set_qos_class_np, posix_spawnattr_setexceptionports_np and
+ * task_get_exception_ports are Darwin C APIs the toolchain's IO.Process does not reach. */
 #include <lean/lean.h>
 #include <errno.h>
+#include <signal.h>
 #include <spawn.h>
 #include <stdlib.h>
 #ifdef __APPLE__
@@ -15,6 +18,10 @@
 #include <pthread/spawn.h>
 #endif
 extern char **environ;
+#ifndef POSIX_SPAWN_CLOEXEC_DEFAULT  /* not Darwin: descriptors without close-on-exec still reach the child */
+#define POSIX_SPAWN_CLOEXEC_DEFAULT 0
+#define posix_spawn_file_actions_addinherit_np(fa, i) 0
+#endif
 #define S(o) lean_string_cstr(o)
 #ifdef __APPLE__
 /* Whether this task has a task-level EXC_CRASH handler. A terminal's crash reporter (VS Code's Crashpad)
@@ -41,19 +48,27 @@ static void child_attrs(posix_spawnattr_t *at, uint32_t qos) {
 #else
 static void child_attrs(posix_spawnattr_t *at, uint32_t qos) { (void)at; (void)qos; }  /* no classes here */
 #endif
-/* posix_spawnp: argv (argv[0] looked up on PATH), envp (empty: inherit), cwd ("": inherit), child fds 0/1/2,
- * qos (0 inherit, 1 utility, 2 background); the pid */
+/* posix_spawnp: argv (argv[0] looked up on PATH), envp (empty: inherit), cwd ("": inherit), child fds 0/1/2
+ * (f_i == i: this process's own stream i, inherited as itself), qos (0 inherit, 1 utility, 2 background),
+ * pg (0 this process's group, 1 a new group of its own, else the group pg); the pid */
 LEAN_EXPORT lean_obj_res ideil_sys_spawn(b_lean_obj_arg argv, b_lean_obj_arg envp, b_lean_obj_arg cwd,
-    uint32_t f0, uint32_t f1, uint32_t f2, uint32_t qos, lean_obj_arg w) {
+    uint32_t f0, uint32_t f1, uint32_t f2, uint32_t qos, uint64_t pg, lean_obj_arg w) {
   size_t n = lean_array_size(argv), m = lean_array_size(envp);
   char **av = calloc(n + 1, sizeof(char *)), **ev = calloc(m + 1, sizeof(char *));
   for (size_t i = 0; i < n; i++) av[i] = (char *)S(lean_array_get_core(argv, i));
   for (size_t i = 0; i < m; i++) ev[i] = (char *)S(lean_array_get_core(envp, i));
   posix_spawn_file_actions_t fa; posix_spawn_file_actions_init(&fa);
-  posix_spawn_file_actions_adddup2(&fa, f0, 0); posix_spawn_file_actions_adddup2(&fa, f1, 1);
-  posix_spawn_file_actions_adddup2(&fa, f2, 2);
+  uint32_t fs[3] = {f0, f1, f2};
+  for (int i = 0; i < 3; i++)  /* dup2 onto itself would not clear close-on-exec, nor count as a file action */
+    if (fs[i] == (uint32_t)i) posix_spawn_file_actions_addinherit_np(&fa, i);
+    else posix_spawn_file_actions_adddup2(&fa, (int)fs[i], i);
   if (lean_string_size(cwd) > 1) posix_spawn_file_actions_addchdir_np(&fa, S(cwd));
   posix_spawnattr_t at; posix_spawnattr_init(&at); child_attrs(&at, qos);
+  sigset_t all, none; sigfillset(&all); sigemptyset(&none);
+  posix_spawnattr_setsigdefault(&at, &all); posix_spawnattr_setsigmask(&at, &none);
+  short fl = POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_CLOEXEC_DEFAULT;
+  if (pg) { fl |= POSIX_SPAWN_SETPGROUP; posix_spawnattr_setpgroup(&at, pg == 1 ? 0 : (pid_t)pg); }
+  posix_spawnattr_setflags(&at, fl);
   pid_t pid; int e = n ? posix_spawnp(&pid, av[0], &fa, &at, av, m ? ev : environ) : EINVAL;
   posix_spawnattr_destroy(&at); posix_spawn_file_actions_destroy(&fa); free(av); free(ev);
   if (e) { errno = e; return lean_io_result_mk_error(lean_decode_io_error(errno, n ? lean_array_get_core(argv, 0) : NULL)); }

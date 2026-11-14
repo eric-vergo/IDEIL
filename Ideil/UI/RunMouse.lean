@@ -45,9 +45,35 @@ namespace State
 def sbDrag? (s : State) : Option Layout.ScrollPane :=
   match s.drag with | some (.scrollbar p) => some p | _ => none
 
-/-- Scrollbar presses and drags; `none`: not on a scrollbar. -/
+/-- Scrollbar presses and drags in points, with pixel chrome and an event that carries its point:
+a press on a slider's thumb grabs it at that point, a press in its track off the thumb centres the
+thumb there and holds it (`PxScroll.press`), a drag keeps the grabbed point of the thumb under the
+pointer (`PxScroll.dragTo`), as VS Code's scroll bars do; `none`: not such an event. -/
+def scrollbarMousePt (s : State) (m : Mouse) : Option (State × Array Cmd) := do
+  let (_, y) ← m.pt
+  let l := layout s
+  let _ ← l.px
+  let slider (p : Layout.ScrollPane) := (PxScroll.sliders s l).find? (·.pane == p)
+  match m.kind, s.sbDrag?, s.sbGrabPt? with
+  | .drag, some p, some grab =>
+    match slider p with
+    | some sl => return (PxScroll.dragTo s l sl (y - min y grab), #[])
+    | none => return (s, #[])
+  | .press, _, _ =>
+    if m.button != .left then none
+    -- the hit map put the press on the slider's track cell (nothing is drawn over it there)
+    let (p, _, _) ← s.scrollbarAt m.col m.row
+    let sl ← slider p
+    let (s, grab) := PxScroll.press s sl y
+    return ({ s with drag := some (.scrollbar p), sbGrab? := none, sbGrabPt? := some grab }, #[])
+  | _, _, _ => none
+
+/-- Scrollbar presses and drags; `none`: not on a scrollbar. In cells (the terminal UI, a scripted
+cell event): the thumb by track rows (`Scrollbar.topFor`, `Scrollbar.jump`); with pixel chrome and
+a point, by points (`scrollbarMousePt`). -/
 def scrollbarMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome || !s.scrollbarsOn then none else
+  s.scrollbarMousePt m <|>
   match m.kind, s.sbDrag? with
   | .drag, some p =>
     match s.scrollTrack? p, s.scrollInfo p with
@@ -56,19 +82,19 @@ def scrollbarMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
       let off := row - min row (s.sbGrab?.getD 0)
       some (s.setScrollTop p (Scrollbar.topFor i.total i.visible r.h off), #[])
     | _, _ => some (s, #[])
-  | .release, some _ => some ({ s with drag := none, sbGrab? := none }, #[])
+  | .release, some _ => some ({ s with drag := none, sbGrab? := none, sbGrabPt? := none }, #[])
   | .press, _ =>
     if m.button != .left then none else
     match s.scrollbarAt m.col m.row with
     | some (p, _, .thumb grab) =>
-      some ({ s with drag := some (.scrollbar p), sbGrab? := some grab }, #[])
+      some ({ s with drag := some (.scrollbar p), sbGrab? := some grab, sbGrabPt? := none }, #[])
     | some (p, r, _) =>
       -- off the thumb: VS Code's default (no paging) centres the thumb on the press and holds it
       match s.scrollInfo p with
       | some i =>
         let (top, grab) := Scrollbar.jump i.total i.visible r.h (m.row - min m.row r.y)
-        some ({ s.setScrollTop p top with drag := some (.scrollbar p), sbGrab? := some grab },
-          #[])
+        some ({ s.setScrollTop p top with
+                  drag := some (.scrollbar p), sbGrab? := some grab, sbGrabPt? := none }, #[])
       | none => none
     | none => none
   | _, _ => none
@@ -153,7 +179,7 @@ def declMarkPress (s : State) (line : Nat) : State × Array Cmd :=
       match ps.findIdx?
         (fun p => s.absPath p.path == path && d.sel.line ≤ p.pos.line && p.pos.line ≤
           d.stop.line) with
-      | some k => ({ s with panel := s.panel.select k ps.size s.panelBody }, #[])
+      | some k => ({ s with panel := s.panelSelect k ps.size s.panelBody (part := false) }, #[])
       | none => (s, #[])
     else (s, #[])
 

@@ -28,7 +28,7 @@ LEAN_EXPORT lean_obj_res ideil_pty_spawn(b_lean_obj_arg prog, b_lean_obj_arg arg
   if (m < 0) goto fail;
   fcntl(m, F_SETFD, FD_CLOEXEC); fcntl(m, F_SETFL, O_NONBLOCK); /* a blocking write > 1 byte can block */
   if (grantpt(m) || unlockpt(m) || ptsname_r(m, buf, sizeof buf)) goto fail;
-  if ((s = open(buf, O_RDWR | O_NOCTTY)) < 0) goto fail;
+  if ((s = open(buf, O_RDWR | O_NOCTTY | O_CLOEXEC)) < 0) goto fail;  /* dup2 below clears it on 0-2 */
   ioctl(s, TIOCSWINSZ, &ws);
   struct termios t;
   if (tcgetattr(s, &t) == 0) { t.c_iflag |= IUTF8; t.c_cc[VERASE] = 0x7f; tcsetattr(s, TCSANOW, &t); }

@@ -156,6 +156,18 @@ def formulasShown (s : State) (hg : HoverGeo) (fg : Color) : Array ChromeOp × A
   let dev (n : Nat) : Int := (n * dpi / 100 : Nat)
   return TexMath.fitShown ops masks dpi (dev v.x, dev v.y, dev (v.x + v.w), dev (v.y + v.h))
 
+/-- The hover's slider while its contents are taller than its view: the band (the view's height at
+the box's right edge, 8 points wide) and the thumb (at least 20 high) at the share of the contents'
+position (`HoverGeo.off`); `none` while the contents fit. -/
+def hoverSlider? (hg : HoverGeo) : Option (PxRect × PxRect) := do
+  let v := hg.view
+  let b := hg.box
+  let total := hg.flow.y
+  if total ≤ v.h || v.h == 0 then none
+  let sh := min v.h (max 20 (v.h * v.h / total))
+  let x := b.x + b.w - min (b.x + b.w) 10
+  return (⟨x, v.y, 8, v.h⟩, ⟨x, v.y + (v.h - min v.h sh) * hg.off / (total - v.h), 8, sh⟩)
+
 /-- The painter of the hover: shadow, box, border, the scrolled contents, the slider and the
 status row, in points; empty without a hover. -/
 def hoverOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
@@ -185,12 +197,9 @@ def hoverOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   out := out.push .unclip
   -- the slider (the pointer over the box, contents taller than the view)
   let hov := s.hoverPt.any fun (x, y) => b.contains x y
-  if hov && hg.flow.y > v.h && v.h > 0 then
-    let th' := hg.flow.y
-    let sh := max 20 (v.h * v.h / th')
-    let sy := v.y + (v.h - min v.h sh) * hg.off / max 1 (th' - min th' v.h)
-    out := out.push
-      (.rect (b.x + b.w - min (b.x + b.w) 10) sy 8 sh (s.theme.bgOr .scrollbarSliderBg th.dim.fg) 4)
+  if hov then
+    if let some (_, t) := hoverSlider? hg then
+      out := out.push (.rect t.x t.y t.w t.h (s.theme.bgOr .scrollbarSliderBg th.dim.fg) 4)
   if let some r := hg.status? then
     -- the status row in the box's bottom corners (rounded with it)
     out := out.push (.rect r.x r.y r.w r.h (lighten20 bg) (VsM.radius - 1))
@@ -282,6 +291,23 @@ def suggestGeo? (s : State) (l : Layout := layout s) : Option SuggestGeo := do
   let details? := det.bind fun _ =>
     if box.x + box.w + detailsW ≤ a.x + a.w then some ⟨box.x + box.w, box.y, detailsW, 0⟩ else none
   return { box, itemH := ih, rows, details?, cells := rc }
+
+/-- The suggest list's slider while the list is longer than its rows: the band (inside the box's
+border at its right edge, 6 points wide), the thumb (at least 16 high) at the share of the list's
+position in points (its first row and the part of it scrolled out, `CompletionState.scrollSub`),
+that position and the deepest (the first row of the last page), in points; `none` while every row
+fits. -/
+def suggestSlider? (sg : SuggestGeo) (c : CompletionState) : Option (PxRect × PxRect × Nat × Nat) :=
+  do
+  let n := c.filtered.size
+  if n ≤ sg.rows || sg.rows == 0 then none
+  let b := sg.box
+  let ih := b.h - min b.h 2
+  let sh := min ih (max 16 (ih * sg.rows / n))
+  let mx := (n - sg.rows) * sg.itemH
+  let pos := min mx (c.scroll * sg.itemH + c.scrollSub)
+  let x := b.x + b.w - min (b.x + b.w) 9
+  return (⟨x, b.y + 1, 6, ih⟩, ⟨x, b.y + 1 + (ih - min ih sh) * pos / max 1 mx, 6, sh⟩, pos, mx)
 
 /-- The positions of `pre`'s characters in `label`: a prefix match (ignoring case), else the fuzzy
 match's (`PxPick.matchIdx`, contiguous first). -/
@@ -378,13 +404,8 @@ def suggestOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run d
             dsz fg (mono + 400))
   out := out.push .unclip
   -- a slider when the list is longer than its rows
-  let n := c.filtered.size
-  if n > sg.rows && sg.rows > 0 then
-    let ih := b.h - min b.h 2
-    let sh := max 16 (ih * sg.rows / n)
-    let sy := b.y + 1 + (ih - min ih sh) * c.scroll / max 1 (n - sg.rows)
-    out := out.push
-      (.rect (b.x + b.w - min (b.x + b.w) 9) sy 6 sh (s.theme.bgOr .scrollbarSliderBg th.dim.fg) 3)
+  if let some (_, t, _, _) := suggestSlider? sg c then
+    out := out.push (.rect t.x t.y t.w t.h (s.theme.bgOr .scrollbarSliderBg th.dim.fg) 3)
   out := out.push (.stroke b.x b.y b.w b.h border 1 VsM.radius)
   -- the details panel
   if let some d0 := sg.details? then

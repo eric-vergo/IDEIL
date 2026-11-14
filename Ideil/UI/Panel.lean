@@ -234,7 +234,7 @@ def listPos (p : PanelState) : Option (Nat × Nat) :=
   | .build | .terminal | .scratch => none  -- the scratchpad has no list
 
 /-- Move the list tab's selection to `sel` (clamped to `n` rows), keeping it inside a body
-of `body` rows. -/
+of `body` rows (the wheel's view is dropped; `State.panelSelect` keeps it for a row in view). -/
 def select (p : PanelState) (sel n body : Nat) : PanelState :=
   let sel := min sel (n - 1)
   let (_, sc) := p.listPos.getD (0, 0)
@@ -247,6 +247,18 @@ def select (p : PanelState) (sel n body : Nat) : PanelState :=
   | .search => { p with searchSel := sel, searchScroll := sc }
   | .audit => { p with auditSel := sel, auditScroll := sc }
   | .sorries => { p with sorrySel := sel, sorryScroll := sc }
+  | .build | .terminal | .scratch => p
+
+/-- Only the list tab's selection moved to `sel` (clamped to `n` rows): its first row shown and the
+wheel's view stay (the row is in view; `State.panelSelect`). -/
+def setSel (p : PanelState) (sel n : Nat) : PanelState :=
+  let sel := min sel (n - 1)
+  match p.tab with
+  | .problems => { p with probSel := sel }
+  | .references => { p with refSel := sel }
+  | .search => { p with searchSel := sel }
+  | .audit => { p with auditSel := sel }
+  | .sorries => { p with sorrySel := sel }
   | .build | .terminal | .scratch => p
 
 /-- The wheel: the list tab's first row moved by `d` rows (clamped to `n` rows in a body of

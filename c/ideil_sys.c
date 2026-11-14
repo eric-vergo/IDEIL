@@ -65,7 +65,10 @@ LEAN_EXPORT lean_obj_res ideil_sys_list_dir(b_lean_obj_arg p, lean_obj_arg w) { 
     if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) a = lean_array_push(a, lean_mk_string(e->d_name));
   closedir(d); return OK(a);
 }
-LEAN_EXPORT lean_obj_res ideil_sys_pipe(lean_obj_arg w) {  /* pipe(2): (read end << 32) | write end, both close-on-exec */
+/* pipe(2): (read end << 32) | write end, both close-on-exec. Darwin has no pipe2, so another thread's spawn may
+ * fall between pipe and fcntl; its child still gets none of the two (c/ideil_spawn.c passes only 0-2, and the
+ * pty child closes everything above 2). */
+LEAN_EXPORT lean_obj_res ideil_sys_pipe(lean_obj_arg w) {
   int p[2]; if (pipe(p) < 0) return ERR(NULL);
   fcntl(p[0], F_SETFD, FD_CLOEXEC); fcntl(p[1], F_SETFD, FD_CLOEXEC);
   return OK(lean_box_uint64(((uint64_t)p[0] << 32) | (uint32_t)p[1]));

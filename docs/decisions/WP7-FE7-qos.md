@@ -72,8 +72,13 @@ worker spawn for an idle thread's priority.
 The plan says "told to lower its own class over its protocol". The worker's request loop is in
 `Ideil/Engine/Worker.lean`, which EN5 owned while FE7 ran; and a request there waits behind a
 mutation (`openDoc` and `update` run inline on the reader thread), while a tab switch should
-lower the worker at once. SIGUSR1 / SIGUSR2 are handled by `c/ideil_qos.c` (a flag), read by the
-same 100 ms loop that re-applies the priority, need no answer and arrive while the reader is busy.
+change the worker's level without waiting for the file's work. SIGUSR1 / SIGUSR2 are handled by
+`c/ideil_qos.c` (a flag), read by the same 100 ms loop that re-applies the priority, need no answer
+and arrive while the reader is busy. The flag is set at once; the level follows on that loop's next
+turn. Measured by the independent QA pass of the Feel track (from the press to every thread of the
+newly shown worker at the active priority): 86 to 241 ms beside 32 default-class burners, 79 to 180
+ms without them, so the loop thread, which runs at the parked priority itself, is not starved by
+the load; the old worker is parked 185 to 418 ms after the press.
 The parent sends them only after the worker's `hello` (before its handler is installed a SIGUSR1
 would end it) and keeps the level, so a worker replaced while parked is parked from its `hello`.
 EN6, which parks kept workers, calls `Engine.setParked`.

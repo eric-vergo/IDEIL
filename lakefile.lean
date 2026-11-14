@@ -990,9 +990,15 @@ test_libs
   -- FX-FE2 begin
   | ViewConsistencyTests ViewConsistency  -- a changed view drawn in its normal form, presses on it
   -- FX-FE2 end
+  -- FX-FE2b begin
+  | ScrollbarPointsTests ScrollbarPoints  -- scroll bars by points; presses against what is drawn
+  -- FX-FE2b end
   -- FX3 begin
   | GoalTimingTests GoalTiming  -- when the infoview asks for the goals after cursor moves
   -- FX3 end
+  -- FX-FE1a begin
+  | SpawnHygieneTests SpawnHygiene  -- what spawned children get; a failed spawn; builds' groups
+  -- FX-FE1a end
   -- FX-FE1b begin
   | SmartCaseTests SmartCase  -- smart case and the capitals outside ASCII
   | SymbolTimingTests SymbolTiming  -- when Go to Symbol in Workspace asks and shows

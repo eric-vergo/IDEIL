@@ -1417,6 +1417,14 @@ file := "Test-suites-and-harness"
   it from outside with screencapture and a probe. Licence: Apache-2.0. Defines `frame`, `count`,
   `zpt`, `zdir`, `near`, `drag1`, `zone`, `shots`.
 
+: `tests/gui/child_fds_check.sh` (code)
+
+  What a hidden GUI instance's children hold: the supervised worker and a build's grandchild hold
+  none of the app's files that lack close-on-exec (Metal's libraries and shader cache among them);
+  SIGKILL of the app ends the build's process group within a second (gui-smoke flow `child_fds`).
+  Why not Lean: Shell, not Lean: it launches the built app and reads its children from outside with
+  lsof and ps. Licence: Apache-2.0. Defines `fail`, `kids`, `members`, `loose`, `names`.
+
 : `tests/gui/a4_probe.py` (code)
 
   Decoder of IDEiL's window-size probe in window captures, for the live-resize check. Why not Lean:
@@ -1560,16 +1568,18 @@ file := "Test-suites-and-harness"
 
   The VS Code side of the parity harness, library part: launches the pinned scratch copy of VS Code
   inside a seatbelt fence (no defaults writes, no file writes under the real \~`/Library`,
-  \~`/.vscode`, `/Applications`) with its own profile clone, extensions folder and a loopback
-  DevTools port, connects Playwright over CDP, and offers page probes (editor geometry,
-  animation-frame timing), Chromium tracing with EventLatency and frame statistics, keys, Quick
-  Open, process-tree memory and CPU, the fixtures; samples the tree's open files for the guard. Why
-  not Lean: Node, not Lean: it drives an Electron app through Playwright, an npm package already
-  installed under `tests/harness/node_modules`; nothing of it ships in IDEiL. Licence: Apache-2.0.
-  Defines `sleep`, `now`, `options`, `stats`, `freePort`, `psTable`, `tree`, `role`, `checkHome`,
-  `settings`, `fence`, `launch`, `workbenchPage`, `sampleOpenFiles`, `quit`, `inPage`, `waitText`,
-  `geometry`, `rafDuring`, `traceStart`, `traceStop`, `traceStats`, `key`, `quickOpen`, `gotoLine`,
-  `treeUsage`, `fixtures`.
+  \~`/.vscode`, `/Applications`, no outbound connection but to loopback; the real home from the
+  account database, scratch and output folders refused inside it) with its own profile clone,
+  extensions folder and a loopback DevTools port, connects Playwright over CDP, and offers page
+  probes (editor geometry, animation-frame timing), Chromium tracing with EventLatency and frame
+  statistics, keys, Quick Open, process-tree memory and CPU, the fixtures; samples the tree's open
+  files for the guard and ends only the processes its session started. Why not Lean: Node, not
+  Lean: it drives an Electron app through Playwright, an npm package already installed under
+  `tests/harness/node_modules`; nothing of it ships in IDEiL. Licence: Apache-2.0. Defines `sleep`,
+  `now`, `options`, `stats`, `freePort`, `psTable`, `tree`, `role`, `realHome`, `under`,
+  `checkPaths`, `checkHome`, `settings`, `fence`, `launch`, `workbenchPage`, `noteTree`, `strays`,
+  `endTree`, `sampleOpenFiles`, `quit`, `inPage`, `waitText`, `geometry`, `rafDuring`,
+  `traceStart`, `traceStop`, `traceStats`, `key`, `quickOpen`, `gotoLine`, `treeUsage`, `fixtures`.
 
 : `tests/parity/vscode/metrics.mjs` (code)
 
@@ -1616,9 +1626,10 @@ file := "Test-suites-and-harness"
 : `tests/parity/vscode/isolate.sh` (code)
 
   Sourced by the VS Code harness: removes `VSCODE_*`, `ELECTRON_*`, `GIT_ASKPASS` and
-  `TERM_PROGRAM` (the links to the owner's running VS Code) and sets the scratch folder path. Why
-  not Lean: Shell, not Lean: it changes the calling shell's environment before the copy starts.
-  Licence: Apache-2.0. Defines `vscode_isolate_env`.
+  `TERM_PROGRAM` (the links to the owner's running VS Code) and sets the scratch folder path,
+  refused inside the account's home. Why not Lean: Shell, not Lean: it changes the calling shell's
+  environment before the copy starts. Licence: Apache-2.0. Defines `vscode_isolate_env`,
+  `vscode_outside_home`.
 
 : `tests/parity/vscode/vscode_guard.py` (code)
 
@@ -1629,6 +1640,13 @@ file := "Test-suites-and-harness"
   harness from outside both apps and must work without a build. Licence: Apache-2.0. Defines
   `guard_home`, `roots`, `stat_entry`, `walk`, `app_entries`, `app_processes`, `scan`, `markers`,
   `own_crash_report`, `lsof_paths`, `compare`, `write`, `read`, `report`, `selftest`, `main`.
+
+: `tests/parity/vscode/test_drive.mjs` (code)
+
+  Tests of the VS Code harness's own safety without launching VS Code: the fence refuses an
+  outbound connection and allows loopback, folders inside the home are refused (drive.mjs,
+  isolate.sh), and ending a stand-in session ends its tree only. Why not Lean: Node, not Lean: it
+  tests the Node driver's functions directly. Licence: Apache-2.0. Defines `check`, `alive`.
 
 : `tests/parity/ideil/parity.py` (code)
 
@@ -1653,8 +1671,16 @@ file := "Test-suites-and-harness"
 : `tests/parity/ideil/test_qa2_pid.sh` (code)
 
   Test of `qa2_cpu.sh`: two runs under one name each sample and stop their own launch, never a pid
-  file's earlier process. Why not Lean: Shell, not Lean: it checks a shell tool from outside with
-  processes it starts itself. Licence: Apache-2.0. Defines `mine`.
+  file's earlier process; a pid that runs something else by the first or the last check is never
+  signalled. Why not Lean: Shell, not Lean: it checks a shell tool from outside with processes it
+  starts itself. Licence: Apache-2.0. Defines `mine`.
+
+: `tests/parity/ideil/test_burners.sh` (code)
+
+  Test of the M10 burners of `scripts/parity.sh`: after SIGKILL of the runner none of its burners
+  is left, and burners whose time is up end by themselves. Why not Lean: Shell, not Lean: it checks
+  a shell tool from outside with processes it starts itself. Licence: Apache-2.0. Defines `alive`,
+  `started`.
 
 : `tests/harness/keys.mjs` (code)
 
@@ -1771,6 +1797,15 @@ file := "Test-suites-and-harness"
   does (the control). Why not Lean: Python because the check owns a Mach exception port through
   ctypes from outside the processes under test, as `scripts/crashpad_off.py` does for the suites.
   Licence: Apache-2.0. Defines `CrashCatcher`, `CrashPortsTest`.
+
+: `tests/pty/test_child_fds.py` (code)
+
+  What the terminal UI's children hold: the supervised worker and a build's grandchild have neither
+  the UI's terminal nor a descriptor the UI holds without close-on-exec (the harness hands it one);
+  SIGKILL of the UI during a build leaves no process of the build's process group a second later.
+  Why not Lean: Python because the tests drive the real `ideil` binary through a pseudo-terminal
+  from outside the process under test and read the children's descriptors with lsof. Licence:
+  Apache-2.0. Defines `open_files`, `group_pids`, `pgid_of`, `ChildFdsTest`.
 
 : `tests/pty/test_editor.py` (code)
 
@@ -2005,8 +2040,8 @@ file := "QA-and-review-tools"
   under the machine-wide timing lock, then the table and the gate of
   `tests/parity/ideil/parity.py`. Why not Lean: Shell, not Lean: it launches the built app and
   engine as black boxes from outside, around the locks. Licence: Apache-2.0. Defines
-  `stop_burners`, `drop_lock`, `take_lock`, `loadavg`, `meta`, `want`, `drive`, `gui_pid`,
-  `m7steps`, `part`.
+  `stop_burners`, `start_burners`, `drop_lock`, `take_lock`, `loadavg`, `meta`, `want`, `drive`,
+  `gui_pid`, `m7steps`, `part`.
 
 : `docs/qa/round7/tools/q.sh` (code)
 
@@ -2060,9 +2095,10 @@ file := "QA-and-review-tools"
 
 : `docs/qa/round7/tools/qa2_cpu.sh` (code)
 
-  Regression QA: CPU of an idle background instance, sampled with ps over a fixed time. Why not
-  Lean: Shell, not Lean: it samples another process from outside with ps. Licence: Apache-2.0.
-  Defines `cpums`.
+  Regression QA: CPU of an idle background instance, sampled with ps over a fixed time; it signals
+  only its own launch, checked to run the measured executable just before. Why not Lean: Shell, not
+  Lean: it samples another process from outside with ps. Licence: Apache-2.0. Defines `ours`,
+  `cpums`.
 
 : `docs/qa/round8/feel-baseline/run.sh` (code)
 

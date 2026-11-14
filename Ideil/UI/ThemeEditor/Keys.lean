@@ -593,6 +593,15 @@ def listRowAt (s : State) (rg : Regions) (col row : Nat) (pt? : Option (Nat × N
 def listPressRow (s : State) (rg : Regions) (m : Mouse) (l : Layout) : Nat :=
   listRowAt s rg m.col m.row m.pt l
 
+/-- `s` after a press on the list of `te` (the designer before the press): the wheel's view is kept
+where it is drawn (the pressed row is drawn, and VS Code's lists do not scroll on a press) while
+the page stays and no card opened; a card that opens, or another page, is shown from its follow
+rule (`listTop`). -/
+def holdListView (s : State) (te : ThemeEditorState) : State :=
+  let te' := s.cur.themeEd
+  if te.wheelTop?.isNone || te'.page != te.page || (te'.cardOpen && !te.cardOpen) then s else
+  s.setThemeEd { te' with wheelTop? := te.wheelTop?, wheelSub := te.wheelSub }
+
 /-- A press on the designer outside the picker (`pre`: the commands of closing it). -/
 def themeEditorPress (s : State) (m : Mouse) (pre : Array Cmd) : State × Array Cmd :=
   let l := layout s
@@ -644,7 +653,7 @@ def themeEditorPress (s : State) (m : Mouse) (pre : Array Cmd) : State × Array 
   else if inList && te.page == .check then
     let (s, c) := s.checkPress ((pageRows te te.page)[listTop s rg + (lrow - rg.list.y)]?)
       (m.col - rg.list.x) rg.list.w m.clicks
-    (s, pre ++ c)
+    (s.holdListView te, pre ++ c)
   else if inList then
     match (pageRows te te.page)[listTop s rg + (lrow - rg.list.y)]? >>= Row.sel? with
     | some sel =>
@@ -654,7 +663,7 @@ def themeEditorPress (s : State) (m : Mouse) (pre : Array Cmd) : State × Array 
       let s := s.setThemeEd
         { te' with step? := none, probe? := none,
                    cardOpen := te'.cardOpen || (m.clicks ≥ 2 && same) }
-      (s, pre)
+      (s.holdListView te, pre)
     | none => (s, pre)
   else if rg.tray.contains m.col m.row then
     let dx := m.col - rg.tray.x
