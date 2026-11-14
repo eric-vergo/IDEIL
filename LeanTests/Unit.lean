@@ -3176,7 +3176,7 @@ def run (r : IO.Ref Result) : IO Unit := do
     (s.docs[0]!.buf.lines == #["y one", "y"] && s.docs[1]!.buf.lines == #["two y"] && s.active == 1)
   check r "U5: one undo step per doc" (s.docs.map (·.undo.past.length) == undo0.map (· + 1))
   check r s!"U5: the disk job gets c.lean only {repr cR}" (match replaceJobs cR with
-    | #[.io (.replaceInFiles 3 es "y" _)] => es.size == 2 && es.all (·.path == "/r/c.lean")
+    | #[.io (.replaceInFiles 3 _ es "y" _)] => es.size == 2 && es.all (·.path == "/r/c.lean")
     | _ => false)
   let (sD, cD) := evs s [.app (.replacedOnDisk 9 1 2)]
   check r "U5: stale replace answer dropped" (cD.isEmpty && sD.search.pendingReplace.isSome)
@@ -3213,14 +3213,14 @@ def run (r : IO.Ref Result) : IO Unit := do
     check r "U5: searchFiles cap" (h2.size == 2 && cut2)
     let (_, stopped) ← Ideil.Project.Search.searchFiles root "needle" (live := pure false)
     check r "U5: a dead search stops" (!stopped)
-    let (nf, nh) ← Ideil.Project.Search.replaceOnDisk hits "pin"
+    let (nf, nh) ← Ideil.Project.Search.replaceOnDisk root hits "pin"
     check r s!"U5: replaceOnDisk counts {nf} {nh}" (nf == 2 && nh == 3)
     let crlf ← Ideil.Rt.IO.readFile (root / "crlf.lean")
     let nonl ← Ideil.Rt.IO.readFile (root / "src" / "nonl.lean")
     check r s!"U5: CRLF and final newline kept {repr crlf} {repr nonl}"
       (crlf == "a pin\r\npin b\r\n" && nonl == "pin")
     -- a hit whose line changed since the search is skipped
-    let (nf2, _) ← Ideil.Project.Search.replaceOnDisk hits "pin"
+    let (nf2, _) ← Ideil.Project.Search.replaceOnDisk root hits "pin"
     check r "U5: changed lines skipped" (nf2 == 0)
   finally
     try Ideil.Rt.IO.removeAll root catch _ => pure ()

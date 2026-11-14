@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Term.Width
+import Ideil.Term.Screen
 import Ideil.Core.Text
 
 /-!
@@ -14,7 +15,9 @@ reducer runs them), so the widths come from a table the GUI shell asks the backe
 character of `UiMetrics.chars`, in hundredths of a point. The real backend draws text with
 exactly these advances (no kerning), so a width computed here is the drawn width. A character
 outside the table, or a face not in the table (the terminal, the stub, the tests), gets the
-fixed rule `defaultAdvance` (0.55 em, a wide character 1 em) and a line box of 1.2 em.
+fixed rule `defaultAdvance` (0.55 em, a wide character 1 em) and a line box of 1.2 em. A
+character is measured as the GUI draws it (`Ideil.Term.Screen.safeChar`: a bidirectional control or
+an invisible character as its marker, a control character as a space or U+FFFD).
 
 ## References
 
@@ -58,7 +61,8 @@ lists drawn in the UI font (search and reference rows, the outline): Greek, sub-
 superscripts, the common operators. A character outside the table is measured by
 `defaultAdvance` but drawn with its real advance, so every character a row can hold should be
 here (a missing `₄` left a gap before a search hit). -/
-def extraChars : String := "…•·⑂⊗⚠▤✓✗◦×‹›↑↓←→▸▾▴◂⟳⤢‖⌖⊢∀∃λ→↦≤≥≠∧∨¬ℕℤℝ⟨⟩▶◀▯▭─│" ++ leanChars
+def extraChars : String := "…•·⑂⊗⚠▤✓✗◦×‹›↑↓←→▸▾▴◂⟳⤢‖⌖⊢∀∃λ→↦≤≥≠∧∨¬ℕℤℝ⟨⟩▶◀▯▭─│" ++ leanChars ++
+  "⇄\uFFFD"
 
 where
   /-- Greek, sub- and superscripts and the operators of Lean and Mathlib source. -/
@@ -89,16 +93,18 @@ when not measured. -/
 def face? (m : UiMetrics) (size weight : Nat) : Option UiFace :=
   m.faces.find? fun f => f.size == size && (f.weight ≥ 600) == (weight ≥ 600)
 
-/-- Advance of `c`, points × 100. -/
+/-- Advance of `c` as drawn (`Screen.safeChar`), points × 100. -/
 def advance (m : UiMetrics) (size weight : Nat) (c : Char) : Nat :=
+  let c := Ideil.Term.Screen.safeChar c
   match m.face? size weight, indexOf c with
   | some f, some i => f.adv.getD i (defaultAdvance size c)
   | _, _ => defaultAdvance size c
 
-/-- Width of `s`, points × 100. -/
+/-- Width of `s` as drawn (each character as `Screen.safeChar` shows it), points × 100. -/
 def width (m : UiMetrics) (size weight : Nat) (s : String) : Nat :=
   let f := m.face? size weight
-  s.foldl (init := 0) fun acc c => acc + match f, indexOf c with
+  s.foldl (init := 0) fun acc c => acc + let c := Ideil.Term.Screen.safeChar c
+    match f, indexOf c with
     | some f, some i => f.adv.getD i (defaultAdvance size c)
     | _, _ => defaultAdvance size c
 

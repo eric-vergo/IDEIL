@@ -365,9 +365,17 @@ with a Verso blueprint too.
   theorems are numbered as theorems, everything else as definitions. Each node shows its Lean side:
   the signature, the docstring (as Markdown), the source (folded) highlighted with a hover on each
   constant (its signature and docstring), where it is defined (a link to GitHub when the project is
-  a GitHub checkout), a *Neighbourhood* link and whether it is proved. There is no informal
-  statement, so the cards and the graph's node views show Lean at full width. Local variables have
-  no hover and there are no tactic states: those need the file elaborated again.
+  a GitHub checkout), a *Neighbourhood* link and whether it is proved. Local variables have no
+  hover and there are no tactic states: those need the file elaborated again.
+- A declaration's *informal statement*, when the project has one, is shown beside its Lean side,
+  in its card and in the graph's node view, as on a written blueprint: its formulas typeset, its
+  proof below it, its title in bold. IDEiL takes it from the first place that has one: a built
+  Verso blueprint of the project, a leanblueprint folder's TeX (the environment whose `\lean{…}`
+  names the declaration; the folder's `\newcommand` macros are used in every formula), a
+  LeanArchitect `@[blueprint (statement := /-- … -/)]` attribute on the declaration, or a docstring
+  with math (`$…$`). A declaration without one shows Lean at full width. The message line after
+  generating counts the statements per source. The project's text is shown as text: HTML in it is
+  not run, and links go only to web and mail addresses.
 - *Dependency Graph*: the nodes in a box per module, coloured as on any blueprint, laid out when the
   site is generated so the graph is drawn at once; a click opens the node view with the
   declarations it uses and is used by and the axioms it rests on. With more than 300 declarations it
@@ -379,7 +387,8 @@ with a Verso blueprint too.
   blueprint (generating then takes longer: the solution is loaded from the build); without a
   challenge there is no card, and when the comparison cannot be made the card says why.
 - The `lean:` links open the declaration in the editor, the toolbar's `Lean` button lists the
-  page's declarations, and {cmd}[Blueprint: Reveal in Blueprint] goes from the cursor to the node.
+  page's declarations (read again whenever the site is rebuilt), and
+  {cmd}[Blueprint: Reveal in Blueprint] goes from the cursor to the node.
 
 The site follows the build: when a Lake build ends while it is shown, IDEiL checks it, and when a
 module was built again (or the README, the licence or a Lean file the Project Stats page counts
@@ -397,8 +406,17 @@ beside the declarations it was drawn from. Generating it reads the project's bui
 project's code, so like the site of a Verso blueprint it is generated and shown only in a folder you
 trust ({ref "workspace-trust"}[Workspace Trust]); in restricted mode {cmd}[Blueprint: Open] opens
 the trust prompt first. The generator is the verso-blueprint fork's `vbp` (its `code-site`
-command): IDEiL uses the one named by `IDEIL_BLUEPRINT_GENERATOR`, else one beside its own
-executable, else the project's own VersoBlueprint build; without one the message line says so.
+command), and the app ships one: IDEiL uses the one named by `IDEIL_BLUEPRINT_GENERATOR`, else its
+own, else the project's own VersoBlueprint build; without one the message line says so. The app's
+generator runs on the Lean toolchain IDEiL itself uses (4.35.0) once that toolchain's runtime
+passed the check the engine worker makes; when it does not, the message line says what is wrong.
+
+When Graphviz is installed (its `dot` on the `PATH`; the app also looks in Homebrew's and
+`/usr/local`'s `bin`), the dependency graph is laid out while the site is generated and the page
+draws it at once; otherwise the page lays it out when it opens. The message line says which, once
+the site is open: it ends with `the graph was laid out with Graphviz (/opt/homebrew/bin/dot)`,
+naming the `dot` that ran, or with `the graph is laid out in the page`, followed by the reason.
+IDEiL does not bundle Graphviz.
 
 # Web Tabs
 %%%

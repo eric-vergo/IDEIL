@@ -1,0 +1,45 @@
+# The Explorer's permanent Delete (no Trash: the harness's IDEIL_TRASH=off) in VS Code's words, and
+# VS Code's Retry when it fails: a folder holding a write-protected folder cannot be deleted; the
+# failure asks with [Retry] [Cancel], Cancel selected (Enter deletes nothing); once the folder can
+# be written, Retry deletes it.
+env IDEIL_ENGINE=off
+write $TMP/proj/lakefile.lean import Lake\nopen Lake DSL\npackage proj\n
+write $TMP/proj/Main.lean def main : IO Unit := pure ()\n
+write $TMP/proj/sub/locked/x.txt x\n
+run chmod 555 proj/sub/locked
+open $TMP/proj/Main.lean 120x40
+key C-b
+expect_row 0 ^ ▾ proj
+expect_row 1 ^   ▸ sub
+key F6
+key Home
+key Down
+key C-p
+type >Explorer: Delete
+key Enter
+expect Are you sure you want to permanently delete 'sub' and its contents\?
+expect This action is irreversible!
+expect \[Delete\] \[Cancel\]
+key Left
+key Enter
+expect Could not delete 'sub': .*
+expect \[Retry\] \[Cancel\]
+# Cancel is selected: Enter closes the dialog and deletes nothing more
+key Enter
+expect_not \[Retry\]
+run test -f proj/sub/locked/x.txt
+key C-p
+type >Explorer: Delete
+key Enter
+expect Are you sure you want to permanently delete 'sub' and its contents\?
+key Left
+key Enter
+expect \[Retry\] \[Cancel\]
+run chmod 755 proj/sub/locked
+key Left
+key Enter
+expect Deleted sub
+run test ! -e proj/sub
+assert_file $TMP/proj/Main.lean def main : IO Unit := pure ()\n
+key C-q
+wait_exit 0

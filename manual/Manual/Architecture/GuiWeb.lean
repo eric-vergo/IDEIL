@@ -114,9 +114,11 @@ tab remembers the base of the site it was opened on, `http://127.0.0.1:<port>/<t
 server's token never appears there; the tab keeps the real address for history, reload and Open in
 Browser, and any other page shows its whole address. The path and the fragment are shown
 percent-decoded (`WebLocation.forDisplay`), each part raw when its escapes are malformed, are not
-UTF-8 or would show a control or direction-changing character; the escapes of `/`, `?`, `#` and
-`%` stay, so the text names the same page. The status messages about these pages (opening,
-failed loads, the served blueprint, the terminal's viewer) go through the same function
+UTF-8 or would show a control, direction-changing or invisible formatting character (the
+zero-width space and joiners, the word joiner and U+2061 to U+2064, the byte-order mark, the soft
+hyphen); the escapes of `/`, `?`, `#` and `%` stay, so the text names the same page. The status
+messages about these pages (opening, failed loads, the served blueprint, the terminal's viewer)
+go through the same function
 (`State.siteShown`, which knows the served blueprint and every tab's site).
 
 The native side reports back as web events — a load finished (with the URL actually shown), the
