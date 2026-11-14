@@ -271,7 +271,17 @@ def reducer (check : Check) : IO Unit := do
     (Library.dirtyLine #["a", "b", "c", "d"] ==
       some "Unsaved changes in a, b, c and 1 more: the tabs keep them, and Save asks before it \
         writes over the new copy." && Library.dirtyLine #[] == none) ""
+  let (rd, _) := keys id [.right, .right, .enter]
+  check "Library Remove: the open tabs of the book with unsaved changes are named, as Update does"
+    ((body rd).any
+        (·.startsWith "Unsaved changes in C01.lean: the tab keeps them, but its file goes with") &&
+      !(body rd).any (·.contains "C02.lean") && !(body rd).any (·.contains "C03.lean") &&
+      Library.dirtyLine #["a", "b"] true ==
+        some "Unsaved changes in a, b: the tabs keep them, but their files go with the folder.")
+    s!"{body rd}"
   let (rmt, _) := keys { i with trashOn := true } [.right, .right, .enter]
+  check "Library Remove: no line about unsaved changes when no tab of the book has any"
+    (!(body rmt).any (·.startsWith "Unsaved changes")) s!"{body rmt}"
   let (rmt2, cs) := pressButton rmt "Move to Trash"
   let (rmt3, _) := evs rmt2 [.app (.libraryDone "mil" .remove true "moved to the Trash")]
   check "LB3 Remove: asks first; the folder to the Trash; the row is Get again"
