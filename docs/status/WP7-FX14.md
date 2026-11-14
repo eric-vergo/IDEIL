@@ -49,10 +49,19 @@ Scratch `/tmp/fx14-*`. Light gate (build `--wfail`, own tests, fast static check
 - [x] Stub units with pixel states (78 units): 2022 passed, 1 failed (TH14 frame digests: the GUI
       frames changed as intended, re-baselined in `tests/th/frame-digests.txt`, 90 GUI lines only).
 - [x] Decision file `docs/decisions/WP7-FX14-open-defects.md`.
-- [ ] Main merged, rebuilt, own tests again.
+- [x] Main `3e0ddb44` merged (`5ca4fc37`; conflicts in `Poll.lean` (main's workspace-symbol poll and
+      the build marks, both kept), `FrameTrace.lean` (both docstring additions), `hit-digests.txt`
+      (regenerated on the merged head: the same 8 scenes)). Rebuilt `--wfail` with `ideil`, `ideil-gui`,
+      `ideil-product`, `ideil-gui-product`, `ideil-test`, `ideil-gui-test`, `ideil-engine-test`,
+      `ideil-fuzz`. Again: stub units 2397/0 (the 78 pixel units and every FX14 module), `ideil-test`
+      1078/0, `ideil-engine-test` 580/0 plus `--header-diags` 5/5, `--document-pool` 27/27,
+      `--embedded-refusal` 8/8, `ideil-fuzz` default PASS (48 targets, 94,000 inputs, extremes ok),
+      `test_nohome.py` 6/6, `t1b.sh recover-off recover-nohome` PASS, goldens PASS (`v3_6_find` 18 px:
+      the stray caret gone; `pane_math` 4 px), proofs PASS; static checks PASS.
 
-Scratch outside the repo: `/tmp/pnt7-fx14` (copy of `/tmp/pnt7`, with runs), `/tmp/fx14-zeta/`,
-`/tmp/fx14-plug`, `/tmp/fx14-*.log`; all removed at the end.
+Scratch outside the repo (`/tmp/pnt7-fx14`, `/tmp/fx14-*`, the plugin fixture copy, shots, logs, the
+two failed `t1b` run folders) removed. The GUI's diagnostics list came from a temporary probe that was
+never committed.
 
 ## Docs to write
 
