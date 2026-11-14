@@ -43,17 +43,19 @@ tag := "api-Ideil.UI.EngineBridge.Ops-defs"
 
 {apiDecl Ideil.UI.EngineBridge.poolRoot}
 
-{apiDecl Ideil.UI.EngineBridge.noteText}
+{apiDecl Ideil.UI.EngineBridge.noteActive}
 
 {apiDecl Ideil.UI.EngineBridge.detach}
+
+{apiDecl Ideil.UI.EngineBridge.closeMember}
+
+{apiDecl Ideil.UI.EngineBridge.closeOtherKinds}
 
 {apiDecl Ideil.UI.EngineBridge.openOp}
 
 {apiDecl Ideil.UI.EngineBridge.switchKeepsDoc}
 
 {apiDecl Ideil.UI.EngineBridge.switchOp}
-
-{apiDecl Ideil.UI.EngineBridge.closeMember}
 
 {apiDecl Ideil.UI.EngineBridge.new}
 
@@ -72,6 +74,8 @@ tag := "api-Ideil.UI.EngineBridge.Ops-defs"
 {apiDecl Ideil.UI.EngineBridge.initialKernelLabel}
 
 {apiDecl Ideil.UI.EngineBridge.onSaved}
+
+{apiDecl Ideil.UI.EngineBridge.stopRefused}
 
 {apiDecl Ideil.UI.EngineBridge.onRestart}
 

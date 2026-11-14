@@ -113,14 +113,21 @@ def pure' (check : Check) : IO Unit := do
   let s : State := { engineWorkers := ws, tree := { root := "/w" }, engineLabel := "supervised ✓" }
   let hov := (EngineWorkers.hoverText s).getD ""
   check "hover: the workers, their files and memory, and the total"
-    (hov.startsWith "3 engine workers, 6004 MB in total\nsrc/A.lean  3104 MB\nB.lean  2900 MB \
-       (parked)\nC.lean  … (parked)" &&
+    (hov.startsWith "3 engine workers, 6004 MB resident in total\nsrc/A.lean  3104 MB\nB.lean  \
+       2900 MB (parked)\nC.lean  … (parked)\nPages the workers share" &&
      (EngineWorkers.hoverText { s with engineWorkers := #[] }).isNone) hov
   check "command: Lean: Show Engine Workers lists them on the message line"
-    (EngineWorkers.message s == "3 engine workers, 6004 MB in total: src/A.lean  3104 MB, \
-       B.lean  2900 MB (parked), C.lean  … (parked)" &&
+    (EngineWorkers.message s == "3 engine workers, 6004 MB resident in total: src/A.lean  \
+       3104 MB, B.lean  2900 MB (parked), C.lean  … (parked)" &&
      EngineWorkers.message { s with engineWorkers := #[] } ==
        "No engine workers are kept (supervised engine)") (EngineWorkers.message s)
+  let srv : State := { s with engineWorkers := #[{ file := "/w", mb? := some 1200, parked := false,
+                                                   server := true }] }
+  check "hover: a project's Lean server is named as such, one worker without the shared note"
+    (EngineWorkers.hoverText srv ==
+      some "1 engine worker, 1200 MB resident in total\nLean server: w  1200 MB\n\
+        Click: Restart Engine")
+    (toString (EngineWorkers.hoverText srv))
 
 /-! ## 2. The bridge -/
 

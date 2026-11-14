@@ -36,6 +36,8 @@ tag := "api-Ideil.UI.EngineWorkers-defs"
 
 {apiDecl Ideil.UI.EngineWorkers.heading}
 
+{apiDecl Ideil.UI.EngineWorkers.sharedNote}
+
 {apiDecl Ideil.UI.EngineWorkers.lines}
 
 {apiDecl Ideil.UI.EngineWorkers.hoverText}

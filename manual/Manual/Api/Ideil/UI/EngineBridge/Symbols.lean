@@ -34,6 +34,8 @@ tag := "api-Ideil.UI.EngineBridge.Symbols-defs"
 
 {apiDecl Ideil.UI.EngineBridge.wsLiveDoc}
 
+{apiDecl Ideil.UI.EngineBridge.wsStaleFiles}
+
 {apiDecl Ideil.UI.EngineBridge.startWsSymbols}
 
 {apiDecl Ideil.UI.EngineBridge.pollWsSymbols}

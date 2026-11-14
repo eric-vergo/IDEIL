@@ -187,34 +187,72 @@ def memoryPollMs : Nat := 2000
 /-- How often (ms) the bridge checks the pool against the open tabs (`poolUpkeep`). -/
 def upkeepMs : Nat := 250
 
-/-- The documents of the open tabs of both editor groups that would use an engine (absolute
-paths), and those shown in a group (each group's active tab). -/
-def openEngineDocs (s : State) : IO (Array String × Array String) := do
-  let need (d : EditorDoc) := d.kind == .text && d.lang.hasEngine && !d.readOnly &&
-    d.doc.loadError.isNone && !d.isUntitled
+/-- Whether tab `d` would use an engine (a Lean text tab, writable, read, saved once). -/
+def needsEngine (d : EditorDoc) : Bool :=
+  d.kind == .text && d.lang.hasEngine && !d.readOnly && d.doc.loadError.isNone && !d.isUntitled
+
+/-- The documents of the open tabs of both editor groups that would use an engine (their keys,
+`docKey`), and those shown in a group (each group's active tab). The keys of paths no tab holds any
+more are dropped from `Shared.keys`. -/
+def openEngineDocs (br : Bridge) (s : State) : IO (Array String × Array String) := do
   let groups := #[(s.docs, s.active)] ++ (s.other?.map fun g => #[(g.docs, g.active)]).getD #[]
   let mut held := #[]
   let mut shown := #[]
+  let mut paths : Array String := #[]
   for (docs, active) in groups do
     for h : i in [0:docs.size] do
       let d := docs[i]
-      if need d then
-        let k := (← docKey d.doc.path).toString
+      paths := paths.push (← Project.absolutize d.doc.path).toString
+      if needsEngine d then
+        let k := (← docKey br d.doc.path).toString
         held := held.push k
         if i == active then shown := shown.push k
+  br.sh.keys.modify fun m => m.filter fun p _ => paths.contains p
   return (held, shown)
+
+/-- The kept engines of the open tabs other than the focused one (`focus`, its key) whose text is
+not the one their engine holds (a tab reloaded from the disk while hidden, after a git checkout in a
+terminal; an edit not sent before the tab was left): each gets the tab's text as an `update`, in one
+op, at the version after the one its tab's view state holds, and the view state forgets its kernel
+results (they describe the older text). A tab's `EditorDoc.editGen` is compared first, so an
+unchanged tab costs nothing. -/
+def sendHidden (br : Bridge) (s : State) (focus : Option String) : IO Unit := do
+  let mut sends : Array (String × Engine.Engine × Nat × String × Nat) := #[]
+  for d in s.allDocs do
+    if !needsEngine d then continue
+    let k := (← docKey br d.doc.path).toString
+    if focus == some k || sends.any (·.1 == k) then continue
+    let some m := (← br.sh.pool.get).find? k | continue
+    if m.state.gen == some d.editGen then continue
+    let text := textOf d.buf d.doc.finalNewline
+    if text == m.state.text then
+      br.sh.pool.modify (·.modifyState k fun st => { st with gen := some d.editGen })
+      continue
+    let some sn := m.state.snap | continue
+    let v := sn.version + 1
+    sends := sends.push (k, m.engine, v, text, d.editGen)
+    br.sh.pool.modify (·.modifyState k fun st =>
+      { st with snap := some { sn with version := v, lastVerdict? := none, lastRoute? := none,
+                                       kernelDiags := #[], lastDecl? := none } })
+  if sends.isEmpty then return
+  runOp br fun _ => do
+    for (k, e, v, text, gen) in sends do
+      e.update v text
+      br.sh.pool.modify (·.modifyState k fun st => { st with text, gen := some gen })
 
 /-- The pool against the open tabs, at most every `upkeepMs`: the engine of a document no tab
 holds any more is shut down (closing a tab stops its worker; a per-project engine closes that
-document, and is shut down with its project's last tab), and each kept engine gets its level:
-active while its document is shown in an editor group, parked otherwise (`Engine.setParked`).
+document, and is shut down with its project's last tab), each kept engine gets its level:
+active while its document is shown in an editor group, parked otherwise (`Engine.setParked`), and
+the kept engine of a tab other than the focused one gets its tab's text when it changed
+(`sendHidden`).
 Nothing while an op is in flight, so the active engine is never taken from under it. -/
 def poolUpkeep (br : Bridge) (s : State) (loc : Local) (now : Nat) : IO Local := do
   if now < loc.lastUpkeepMs + upkeepMs || (← br.sh.opBusy.get) then return loc
   let loc := { loc with lastUpkeepMs := now }
   let pool ← br.sh.pool.get
   if pool.size == 0 then return loc
-  let (held, shown) ← openEngineDocs s
+  let (held, shown) ← openEngineDocs br s
   for key in pool.unheld held do closeMember br key
   -- a per-project engine closes the documents of its project no tab holds any more
   for m in (← br.sh.pool.get).members do
@@ -227,6 +265,9 @@ def poolUpkeep (br : Bridge) (s : State) (loc : Local) (now : Nat) : IO Local :=
     if let some m := (← br.sh.pool.get).find? key then
       m.engine.setParked parked
       br.sh.pool.modify (·.setLevel key parked)
+  -- the kept engines of the other tabs get the text their tab holds now
+  let focus ← if loc.noEngine then pure none else pure (some (← docKey br loc.path).toString)
+  sendHidden br s focus
   return loc
 
 /-- The kept workers and their memory (`EngineUpdate.workers`), when they changed since `loc`
@@ -238,10 +279,14 @@ def poolMemory (br : Bridge) (loc : Local) (now : Nat) :
   let us ← pool.usage
   let loc := { loc with lastMemMs := now }
   if us == loc.workersSent then return (loc, none)
-  -- each worker under the path its tab shows (the key is the canonical one)
+  -- each worker under the path its tab shows (the key is the canonical one); a project's server
+  -- under its project's folder
   let shown (k : String) := ((pool.find? k).map (·.state.shown)).getD k
   return ({ loc with workersSent := us },
-    some (us.map fun u => { file := shown u.key, mb? := u.mb?, parked := u.parked }))
+    some (us.map fun u =>
+      if u.key.startsWith "project:" then
+        { file := (u.key.drop 8).toString, mb? := u.mb?, parked := u.parked, server := true }
+      else { file := shown u.key, mb? := u.mb?, parked := u.parked }))
 
 /-- How long (ms) a supervised engine may take to start before the status says it
 is not responding. -/
@@ -289,7 +334,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     if firstDone then
       if let some r ← br.sh.build.get then
         Project.invalidate r.root
-        markRestartAfterBuild br r.root (← docKey loc1.path).toString
+        markRestartAfterBuild br r.root (← docKey br loc1.path).toString
     let msg? := if firstDone then d?.map fun d => s!"Build: {d.summary}" else none
     return base ++
       (if d?.isSome || bp?.isSome then #[{ build := d?, blueprint := bp?, message := msg? }] else
@@ -308,11 +353,12 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     let epoch ← br.sh.opEpoch.get
     -- the document's kept engine, if the pool has one, and its view state from when it was left
     -- (a per-document key needs no workspace root)
-    let key ← docKey loc.path
+    let key ← docKey br loc.path
     let pool ← br.sh.pool.get
     let kept? := (poolKey loc.kind key none).bind pool.find?
     let kept? := kept?.filter (·.state.kind == loc.kind)
     let text := stateText s
+    let gen := some s.cur.editGen
     match kept?.bind (·.state.snap) with
     | some snap =>
       -- the kept engine holds the text it had: the switch sends nothing (`switchOp`)
@@ -325,7 +371,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
         { loc with switchWanted := false, pending := false, version := 0, switchEpoch := epoch + 1,
                         sentLines := s.buf.lines }
     if !loc.switchMsg.isEmpty then out := { out with message := some loc.switchMsg }
-    runOp br (switchOp br loc.kind loc.path text (version := loc.version))
+    runOp br (switchOp br loc.kind loc.path text (version := loc.version) (gen := gen))
   loc ← poolUpkeep br s loc now
   let switching := loc.switchWanted || (← br.sh.opEpoch.get) < loc.switchEpoch
   -- 1. scheduled or forced restart
@@ -337,7 +383,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       let root ← poolRoot loc.path
       for m in (← br.sh.pool.get).members do
         if root.isSome && m.state.root == root then closeMember br m.key
-      closeMember br (← docKey loc.path).toString
+      closeMember br (← docKey br loc.path).toString
       runOp br fun eng? => do
         if let some e := eng? then e.shutdown
         detach br
@@ -356,6 +402,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       loc := { loc with restartAt := none, pending := false, version := v, sentLines := s.buf.lines,
                         staleUntilIdle := loc.staleUntilIdle || died }
       let text := stateText s
+      let gen := some s.cur.editGen
       -- after Lake's lookup took longer than its limit, a restart looks the file up again: a new
       -- engine (a pooled one replaces the document's member, which is shut down)
       let relookup := (← br.sh.project.get).any (·.warning?.any Project.isLookupTimeout)
@@ -363,14 +410,23 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       runOp br fun eng? => do
         match eng? with
         | some e =>
-          if relookup then
-            if (poolSharing loc.kind).isNone then e.shutdown
+          -- a pooled engine that is no longer in the pool was stopped: a new one takes its place
+          -- (restarting it would start a worker no rule of the pool reaches)
+          let pooled := (← br.sh.engineTag.get).any fun (k, _) => (poolSharing k).isSome
+          let kept ← match ← br.sh.activeKey.get with
+            | some k => pure ((← br.sh.pool.get).contains k)
+            | none => pure false
+          let orphan := pooled && !kept
+          if relookup || orphan then
+            if (poolSharing loc.kind).isNone || orphan then e.shutdown
             detach br
-            openOp br loc.kind loc.path text none
+            openOp br loc.kind loc.path text gen none
           else
             e.restart
-            if edited then e.update v text
-        | none => openOp br loc.kind loc.path text none
+            if edited then
+              e.update v text
+              noteActive br text gen
+        | none => openOp br loc.kind loc.path text gen none
   -- 1b. the file's own Lake answer, late: its engine started from the project record
   if !(← br.sh.opBusy.get) && !switching then
     if let some info ← br.sh.project.get then
@@ -387,12 +443,20 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
           out := { out with message := some s!"project: {why}" }
           let epoch ← br.sh.opEpoch.get
           loc := { loc with pending := false, version := 0, switchEpoch := epoch + 1,
-                            sentLines := s.buf.lines }
+                            sentLines := s.buf.lines,
+                            -- nothing of the old engine's check stays current: the labels are sent
+                            -- afresh (`check: -`), the kernel results go, and the check after open
+                            -- runs again on the new engine
+                            openCheckDone := false, checkWanted := false, routeWanted := false,
+                            kernelLabelSent := false, lastKernelLabel := none,
+                            lastCheckLabel := none, lastVerdict? := none, lastRoute? := none,
+                            kernelDiags := #[], lastDecl? := none, kernelRetries := 0 }
           let text := stateText s
+          let gen := some s.cur.editGen
           runOp br fun eng? => do
             if let some e := eng? then e.shutdown
             br.sh.engine.set none
-            openOp br loc.kind loc.path text none
+            openOp br loc.kind loc.path text gen none
   -- 2. debounced edit
   let eng? ← br.sh.engine.get
   if loc.pending then
@@ -401,7 +465,11 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
         let v := loc.version + 1
         loc := { loc with pending := false, version := v, sentLines := s.buf.lines }
         let text := stateText s
-        runOp br fun _ => eng.update v text
+        let gen := some s.cur.editGen
+        runOp br fun _ => do
+          eng.update v text
+          -- what the engine holds now, for a return to this tab
+          noteActive br text gen
   -- the supervised engine could not be started; this tab runs embedded
   if let some (some m) ← br.sh.supervisedFailed.get then
     br.sh.supervisedFailed.set (some none)
@@ -632,7 +700,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
         Project.invalidate r.root
         if needsRestartAfterBuild loc && eng?.isSome && loc.restartAt.isNone then
           loc := { loc with projectWarning := false, restartAt := some now }
-        markRestartAfterBuild br r.root (← docKey loc.path).toString
+        markRestartAfterBuild br r.root (← docKey br loc.path).toString
   -- the blueprint mirror
   let (loc', bp?) ← pollBlueprint br s loc
   loc := loc'
@@ -668,7 +736,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
         else if ready && !(← br.sh.navBusy.get).contains r.kind.tag then
           if let some eng := eng? then
             loc := { loc with navSeen := r.id }
-            startNav br eng r (← br.sh.opEpoch.get) (goalWidth := gwidth)
+            startNav br eng r (← br.sh.opEpoch.get) loc.sentLines busy (goalWidth := gwidth)
   -- 6b. the references request kept while the file was checked starts once it is (dropped when
   -- the tab changed)
   if let some r := loc.refsWaiting then
@@ -676,7 +744,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     else if !busy && err.isNone && !(← br.sh.navBusy.get).contains r.kind.tag then
       if let some eng := eng? then
         loc := { loc with refsWaiting := none }
-        startNav br eng r (← br.sh.opEpoch.get) (goalWidth := gwidth)
+        startNav br eng r (← br.sh.opEpoch.get) loc.sentLines false (goalWidth := gwidth)
   let mut navOut : Array EngineUpdate := navOut0.map ({ · with path := some loc.path })
   for (epoch, u) in ← br.sh.navAnswers.swap #[] do
     -- rename edits are positions in the text they were computed for

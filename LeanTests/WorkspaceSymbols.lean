@@ -351,6 +351,73 @@ def bridgeTests (ck : Check) (root : System.FilePath) : IO Unit := do
   ck "workspace symbols bridge: a server that lacks the request says so in the picker"
     (rows st3 == #[("Go to Symbol in Workspace is not available", "")]) s!"{rows st3}"
 
+/-- The answer the bridge leaves for request `r` (no engine of its own index), at most about 4 s. -/
+def answerFor (br : EngineBridge.Bridge) (r : WsRequest) : IO (Option WsAnswer) := do
+  EngineBridge.startWsSymbols br none r
+  for _ in [0:400] do
+    if let some a := (← br.sh.wsAnswers.swap #[]).back? then return some a
+    IO.sleep 10
+  return none
+
+/-- An open document named through a symbolic link replaces its file's declarations as the
+index's spelling would (no row twice); the index's rows of a file edited since its build, on the
+disk or unsaved in its tab, say so. -/
+def freshTests (ck : Check) (root : System.FilePath) : IO Unit := do
+  let link : System.FilePath := s!"{root}-link"
+  discard <| Ideil.Rt.IO.run { cmd := "/bin/ln", args := #["-s", root.toString, link.toString] }
+  try
+    let br ← EngineBridge.new {} (root / "W" / "B.lean")
+    WorkspaceSymbols.current.set none
+    let live : WsLive := { path := link / "W" / "A.lean", decls := #[("W.fooNew", 7, 2)] }
+    let a? ← answerFor br { id := 1, root, query := "foo", refresh := true, live := #[live] }
+    let names := ((a?.map (·.rows)).getD #[]).map (·.name)
+    ck "workspace symbols: an open document through a link replaces its file's rows (none twice)"
+      (names == #["W.fooNew"]) s!"{names}"
+    -- the source saved after its build: its index rows say so
+    IO.sleep 1100
+    IO.FS.writeFile (root / "W" / "A.lean") ((← IO.FS.readFile (root / "W" / "A.lean")) ++ "\n")
+    let a? ← answerFor br { id := 2, root, query := "foo" }
+    let details := ((a?.map (·.rows)).getD #[]).map (·.detail)
+    ck "workspace symbols: a file saved since its build: its rows are marked"
+      (details == #[s!"W/A.lean {RefEntry.staleMark}"]) s!"{details}"
+    -- unsaved changes in an open tab, through the link: marked too
+    let lib := link / ".lake" / "packages" / "P" / "P" / "Lib.lean"
+    let a? ← answerFor br { id := 3, root, query := "bar", edited := #[lib] }
+    let details := ((a?.map (·.rows)).getD #[]).map (·.detail)
+    ck "workspace symbols: a file with unsaved changes in its tab: its rows are marked"
+      (details.all (·.endsWith RefEntry.staleMark) && details.size == 1) s!"{details}"
+  finally
+    try IO.FS.removeFile link catch _ => pure ()
+
+/-- A large paste into the pickers: the workspace-symbol picker reads a query only up to
+`FuzzyScore.maxQueryLen` characters, prepared once for all its rows, and ranks as it would the
+query's first part; Go to File's scorer gives up on a query longer than the candidate at once.
+Both answer 1,000 rows for a 300,000-character paste well inside a second (the bound is reported
+not comparable above the core-count load). -/
+def pasteTests (ck : Check) : IO Unit := do
+  let items : Array PickItem := (Array.range 1000).map fun i =>
+    { label := s!"Complex.weierstrassFactor_lemma_{i}",
+      detail := s!"P/Analysis/File{i % 37}.lean" }
+  -- built at run time (a constant paste would be computed once, before the measurement)
+  let salt := (← IO.monoMsNow) % 2
+  let paste := String.join (List.replicate (30000 + salt) "zeta bound")
+  let cut := (paste.take FuzzyScore.maxQueryLen).toString
+  ck "picker paste: a long query ranks as its first part"
+    (QuickPick.wsRank paste items == QuickPick.wsRank cut items &&
+     (FuzzyScore.symbolQuery paste).whole.original.length == FuzzyScore.maxQueryLen) ""
+  let (n, ms, _) ← LeanTests.Support.timedPure fun _ => (QuickPick.wsRank paste items).size
+  LeanTests.Support.loadBoundCheck ck
+    "picker paste: 1,000 workspace symbols ranked for a 300,000-character paste within 1 s"
+    (ms ≤ 1000) s!"{ms} ms, {n} rows"
+  let paths := (Array.range 1000).map fun i => s!"PrimeNumberTheoremAnd/Mathlib/File{i}.lean"
+  let (m, ms2, _) ← LeanTests.Support.timedPure fun _ => (Fuzzy.rank paste paths true).size +
+    (Fuzzy.rank paste paths).size
+  ck "picker paste: Go to File's scorer matches no path shorter than the query"
+    (m == 0 && (Fuzzy.rank "File7.lean" paths true).size > 0) s!"{m}"
+  LeanTests.Support.loadBoundCheck ck
+    "picker paste: 1,000 paths ranked for a 300,000-character paste within 1 s"
+    (ms2 ≤ 1000) s!"{ms2} ms"
+
 /-- The main thread's part of an answer: ranking the server's 1,000 rows for a query with VS Code's
 scorer (`QuickPick.wsRank`, run on every key typed while the picker is open) stays under 16 ms (a
 frame at 60 Hz). The process's CPU time is read in centiseconds, so each measurement ranks the
@@ -389,6 +456,8 @@ def run (ck : Check) : IO Unit := do
     indexTests ck root
     reducerTests ck root
     bridgeTests ck root
+    freshTests ck root
+  pasteTests ck
   WorkspaceSymbols.current.set none
 
 end WorkspaceSymbols

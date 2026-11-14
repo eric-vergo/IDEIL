@@ -32,6 +32,8 @@ tag := "api-Ideil.UI.FuzzyScore-types"
 
 {apiDecl Ideil.UI.FuzzyScore.Query}
 
+{apiDecl Ideil.UI.FuzzyScore.SymbolQuery}
+
 # Definitions
 %%%
 tag := "api-Ideil.UI.FuzzyScore-defs"
@@ -56,6 +58,12 @@ tag := "api-Ideil.UI.FuzzyScore-defs"
 {apiDecl Ideil.UI.FuzzyScore.query}
 
 {apiDecl Ideil.UI.FuzzyScore.scoreQuery?}
+
+{apiDecl Ideil.UI.FuzzyScore.maxQueryLen}
+
+{apiDecl Ideil.UI.FuzzyScore.symbolQuery}
+
+{apiDecl Ideil.UI.FuzzyScore.symbolScoreIn?}
 
 {apiDecl Ideil.UI.FuzzyScore.symbolScore?}
 

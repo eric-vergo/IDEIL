@@ -41,6 +41,9 @@ structure WsRequest where
   refresh : Bool := false
   /-- The open documents whose outline replaces the index's declarations of their file. -/
   live : Array WsLive := #[]
+  /-- The open Lean documents with unsaved changes: the index's rows of their files are marked as
+  edited since their build. -/
+  edited : Array System.FilePath := #[]
 deriving Repr, BEq, Inhabited
 
 /-- One declaration found. -/

@@ -8,6 +8,7 @@ import Ideil.Project.CodeSiteTex
 import Ideil.Project.Workspace
 import Ideil.Project.BlueprintManifest
 import Ideil.Core.Hex
+import Ideil.Project.JsonCap
 
 /-!
 # The informal statements of a generated blueprint site
@@ -556,7 +557,7 @@ declaration: each statement node (`facet = "statement"`, a kind, not code alone)
 declarations (`BlueprintManifest.declNames`), its statement and its proof read back from the
 cache's HTML. -/
 def fromManifest (manifest cache : String) : Array (String × Statement) := Id.run do
-  let (.ok m, .ok c) := (Json.parse manifest, Json.parse cache) | return #[]
+  let (.ok m, .ok c) := (JsonCap.parse manifest, JsonCap.parse cache) | return #[]
   let mut bodies : Std.HashMap String String := {}
   for e in arr c "entries" do
     bodies := bodies.insert (str e "key") (str e "html")
@@ -580,7 +581,7 @@ def versoPrelude (indexHtml : String) : String := Id.run do
   let parts := indexHtml.splitOn marker
   let some rest := parts[1]? | return ""
   let some obj := (rest.splitOn ");").head? | return ""
-  match Json.parse obj with
+  match JsonCap.parse obj with
   | .ok j => return str j "default"
   | .error _ => return ""
 

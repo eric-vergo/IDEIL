@@ -184,6 +184,9 @@ structure State where
 
 /-- Appended to the status label while the worker has not said `hello`. -/
 def noAnswerTag : String := " [no answer]"
+/-- The error a shut-down engine reports (`status`), and why it starts no worker any more: its
+document is never shown as checked. -/
+def stoppedError : String := "worker shut down: this engine checks nothing any more"
 /-- The status detail for a worker that has not said `hello`. -/
 def noAnswerNote : String := "worker not responding"
 /-- The one-shot note for a worker that has not said `hello` and has used almost no CPU since it
@@ -370,8 +373,14 @@ partial def spawn (st : State) : IO Unit := do
   Client.background do
     stderrLoop st c (← LineReader.new stderr) stderr
 
-/-- New worker with the current document. Call under `mutLock`. -/
+/-- New worker with the current document. Call under `mutLock`. Once the engine was shut down
+(`stopped`) nothing starts: the engine reports `stoppedError` instead, so a stopped engine that is
+still asked to elaborate (an `openDoc`, an `update` that changes the header, a restart) never runs a
+worker that nothing would stop. -/
 partial def respawn (st : State) : IO Unit := do
+  if ← st.stopped.get then
+    st.lastError.set (some stoppedError)
+    return
   st.lastError.set none
   try
     spawn st
@@ -764,7 +773,9 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
         | some c => pure (s!" (pid {← c.pid.get})", ← c.alive.get)
         | none => pure ("", false)
       let rss := match ← st.rssMb.get with | some mb => s!" rss={mb}M" | none => ""
-      let lastError := (← st.lastError.get) <|> (← st.workerError.get)
+      -- a shut-down engine holds no worker: never idle and clean
+      let err := (← st.lastError.get) <|> (← st.workerError.get)
+      let lastError := if ← st.stopped.get then some stoppedError else err
       let note? ← st.note.modifyGet fun n => (n, none)
       -- a worker that never said `hello` (blocked before it started, e.g. by a
       -- macOS permission prompt, or slow under load): the label says so, the note once, which

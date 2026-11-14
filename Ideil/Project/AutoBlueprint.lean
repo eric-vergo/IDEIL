@@ -10,6 +10,7 @@ import Ideil.Engine.Supervised
 import Ideil.Engine.Worker
 import Ideil.Engine.SharedRuntime
 import Ideil.Project.Setup
+import Ideil.Project.JsonCap
 
 /-!
 # Auto-blueprint: a project's declarations and their dependencies, from its build
@@ -90,7 +91,7 @@ structure Package where
 /-- The path packages of `lake-manifest.json`'s text (`type` `path`), directories relative to
 `root`. -/
 def pathPackages (root : FilePath) (manifest : String) : Array Package := Id.run do
-  let some j := (Json.parse manifest).toOption | return #[]
+  let some j := (JsonCap.parse manifest).toOption | return #[]
   let some ps := (j.getObjValAs? (Array Json) "packages").toOption | return #[]
   let mut out := #[]
   for p in ps do
@@ -523,7 +524,7 @@ def run (root : FilePath) (opts : Options := {}) (cacheDir? : Option (Option Fil
     if opts.force then continue
     let some d := cache? | continue
     let some text ← ConfigDir.readText? (d / "modules" / moduleFileName m.file.module) | continue
-    if let .ok e := (Json.parse text >>= fromJson? : Except String Entry) then
+    if let .ok e := (JsonCap.parse text >>= fromJson? : Except String Entry) then
       if e.key == k then entries := entries.insert m.file.module e
   let todo := p.code.filter fun m => !entries.contains m.file.module
   let own := p.code.map (·.file.module)
@@ -557,7 +558,7 @@ def run (root : FilePath) (opts : Options := {}) (cacheDir? : Option (Option Fil
         match r with
         | .ok () => do
           let text ← readFile out
-          pure (Json.parse text >>= fromJson? : Except String Result)
+          pure (JsonCap.parse text >>= fromJson? : Except String Result)
         | .error e => pure (.error e)
       finally
         try removeAll work catch _ => pure ()
