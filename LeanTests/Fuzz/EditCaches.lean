@@ -156,10 +156,10 @@ private def reopen (s : State) (q : Pending) (c : Nat) : State × Pending := Id.
   let g := (q.back?.map (·.2.gen)).getD s.cur.hl.gen
   let closed := q.size
   let d := s.cur
-  let fresh : EditorDoc :=
-    ({ buf := Buffer.ofLines (d.buf.lines.modify 0 ("/-" ++ ·)), doc := d.doc } : EditorDoc).withLang
-  let fresh := { fresh with hl := { HighlightCache.forLang fresh.lang with far := d.hl.far,
-                                                                           gen := g - 1 } }
+  let buf := Buffer.ofLines (d.buf.lines.modify 0 ("/-" ++ ·))
+  let fresh : EditorDoc := ({ buf, doc := d.doc } : EditorDoc).withLang
+  let fresh :=
+    { fresh with hl := { HighlightCache.forLang fresh.lang with far := d.hl.far, gen := g - 1 } }
   let s := (s.modifyDoc fun _ => fresh).setScrollLine (c % fresh.buf.lines.size)
   let (s, q) := kickInto s.prepareFrame q
   let mut (s, q) := (s, q)

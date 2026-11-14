@@ -115,7 +115,8 @@ def mathDiffers (d : EditorDoc) (lo hi : Nat) : Bool :=
   let built := Ideil.Lang.Scan.Cache.build d.lang d.buf.lines
   let fresh := Ideil.Lang.MathScan.Cache.ensure {} d.math.kind d.hl.gen d.buf.lines
     (fun l => built.starts.getD l default) hi
-  (List.range (hi - lo)).any fun k => d.math.valid > lo + k && d.math.on (lo + k) != fresh.on (lo + k)
+  (List.range (hi - lo)).any fun k =>
+    d.math.valid > lo + k && d.math.on (lo + k) != fresh.on (lo + k)
 
 /-- Two tabs of one path: background answers go to the tab that asked. -/
 def sameFileJobs (check : Check) : IO Unit := do
