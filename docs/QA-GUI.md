@@ -289,6 +289,11 @@ or `ideil-engine` on purpose) would get a full dump of 1–2 GiB in
    `tests/pty/harness_py.py` detaches itself: crashes then go to macOS's own ReportCrash (a ~40 KB
    `.ips` in `~/Library/Logs/DiagnosticReports`, as for an app started from Finder). A new test entry
    script gets the same line; a one-off command: `python3 -I scripts/crashpad_off.py <cmd> ...`.
+   A test whose own child crashes on purpose starts it under `crashpad_off.QuietCrashes` (a handler
+   that answers the crash as handled: no report, no "quit unexpectedly" dialog; the terminal harness:
+   `App(quiet_crash=True)`); the children IDEiL starts itself (workers, Lean's server) are not
+   covered, since IDEiL resets their crash ports under any inherited handler, and still leave a report.
+   Never use an app bundle (Python is one) as a child that crashes on purpose: macOS shows a dialog.
 2. `scripts/qa.sh` ends with the `crashdump` stage: it fails when the run added a dump that names this
    checkout and prints `<size> <executable> <dump>` for each. Any other suite:
    `scripts/crashdump-check.sh run <cmd> ...`; `scripts/crashdump-check.sh status` lists the folders.
@@ -459,7 +464,11 @@ A stage of `qa.sh` (`gui-flows`), from the flows' text alone, with a self-test (
 - `scripts/docs-shots.sh` without names takes no mouse-only flow (its `--list` is read);
 - no page the flows serve from `tests/fixtures/web/` has an inline script in its body (the server's
   content policy runs only a page's head's inline scripts, so such a script never runs and its flow
-  waits for nothing); `served-policy.html` keeps one there on purpose.
+  waits for nothing); `served-policy.html` keeps one there on purpose;
+- no flow, served page under `tests/fixtures/` or runner source under `tests/gui/` pins a line number
+  of IDEiL's own source (`Ideil/…/X.lean:<line>`, `IdeilGui/…`), and no flow expects a cursor line
+  (`expect cursor = <line>:…`) in such a file: the line moves whenever the file changes, so the runner
+  computes it from the file it copies (`@LINE@` in the flow and the page, `tests/gui/t1b.sh ownsrc`).
 
 Its allow-lists name the few files that must keep a position or may go without an `expect`, each with
 its reason.

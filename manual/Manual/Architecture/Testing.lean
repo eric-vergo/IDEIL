@@ -328,7 +328,11 @@ tag := "arch-testing-gates"
   suite runs this way, below); and a QA run must
   leave no new crash dumps behind (`scripts/crashdump-check.sh`, which only reads the crash
   folders). Test scripts detach from an inherited crash reporter first, so a child that aborts
-  writes a small report instead of a full memory dump.
+  writes a small report instead of a full memory dump. A test whose own child crashes on purpose
+  starts it under a handler of the test's own that answers the crash as handled
+  (`QuietCrashes` in `scripts/crashpad_off.py`; `App(quiet_crash=True)` in the terminal harness), so
+  the system writes no report and shows no dialog for it; the children IDEiL starts itself still
+  reach the system's reporter, since IDEiL resets their crash ports under any inherited handler.
 
 : `toolchain-suites`, `elan-default`
 
@@ -359,7 +363,10 @@ tag := "arch-testing-gates"
   Scratchpad checks that Enter is refused and runs it with the Run button before it expects result
   rows, `docs-shots.sh --list` takes no mouse-only flow, and no page served from
   `tests/fixtures/web/` has an inline script in its body, which the content policy would never run
-  (`served-policy.html` keeps one on purpose). Both have allow-lists with a reason per entry and a
+  (`served-policy.html` keeps one on purpose); and no flow, served page or runner source pins a line
+  number of IDEiL's own source (`Ideil/…/X.lean:<line>`, or `expect cursor = <line>:…` in such a
+  file), which moves whenever the file changes: the runner computes the line from the file it
+  copies. Both have allow-lists with a reason per entry and a
   self-test.
 
 : `par-selftest`, `fuzz`, `trust-suites`, `auto-blueprint`, `provenance`, `th-provenance`
