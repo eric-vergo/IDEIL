@@ -70,6 +70,78 @@ private theorem cur_bounds (b : Buffer) (h : 1 ≤ b.lines.size) :
   simp only [Buffer.cur, Buffer.clamp, Buffer.lineCount, Buffer.lineLen]
   omega
 
+/-- An array is its part before `L`, its element at `L` and its part after. -/
+private theorem extract_split {α : Type} (a : Array α) (L : Nat) (h : L < a.size) :
+    a.extract 0 L ++ #[a[L]] ++ a.extract (L + 1) a.size = a := by
+  apply Array.toList_inj.mp
+  simp only [Array.toList_append, Array.toList_extract, List.extract_eq_take_drop, List.drop_zero,
+    Nat.sub_zero]
+  rw [List.take_of_length_le (l := List.drop (L + 1) a.toList) (by simp)]
+  rw [List.append_assoc, List.singleton_append,
+    show a[L] = a.toList[L]'(by simpa using h) from (Array.getElem_toList ..).symm,
+    ← List.drop_eq_getElem_cons, List.take_append_drop]
+
+/-- Clamping a position that is already in range changes nothing. -/
+private theorem clamp_of_le (b : Buffer) (p : Pos) (hl : p.line < b.lines.size)
+    (hc : p.col ≤ (b.getLine p.line).length) : b.clamp p = p := by
+  obtain ⟨l, c⟩ := p
+  simp only at hl hc
+  simp only [Buffer.clamp, Buffer.lineCount, Buffer.lineLen]
+  have : min l (b.lines.size - 1) = l := by omega
+  rw [this]
+  simp only [Pos.mk.injEq, true_and]
+  omega
+
+/-- Enter, as the definition computes it (the private `splitAt` unfolded). -/
+private theorem insertNewline_eq (b : Buffer) :
+    b.insertNewline =
+      ({ b with
+          lines := (b.lines.extract 0 b.cur.line ++
+            #[String.ofList ((b.getLine b.cur.line).toList.take b.cur.col),
+              String.ofList ((b.getLine b.cur.line).toList.drop b.cur.col)] ++
+            b.lines.extract (b.cur.line + 1) b.lines.size) } : Buffer).setCursor
+        ⟨b.cur.line + 1, 0⟩ := rfl
+
+/-- An insertion without a line break, as the definition computes it. -/
+private theorem insertInline_eq (b : Buffer) (t : String) :
+    b.insertInline t =
+      ({ b with
+          lines := (b.lines.set! b.cur.line
+            (String.ofList ((b.getLine b.cur.line).toList.take b.cur.col) ++ t ++
+              String.ofList ((b.getLine b.cur.line).toList.drop b.cur.col))) } : Buffer).setCursor
+        ⟨b.cur.line, b.cur.col + t.length⟩ := rfl
+
+/-- A position is before the same position further right on its line. -/
+private theorem pos_le (p : Pos) (k : Nat) : decide (p ≤ ⟨p.line, p.col + k⟩) = true := by
+  obtain ⟨L, C⟩ := p
+  show (compare (⟨L, C⟩ : Pos) ⟨L, C + k⟩).isLE = true
+  show (match compare L L with
+    | .eq => compare C (C + k)
+    | o => o).isLE = true
+  rw [Nat.compare_eq_eq.mpr rfl]
+  simp only [Ordering.isLE_iff_ne_gt, Nat.compare_eq_gt]
+  omega
+
+/-- Setting element `L` does not change the part before it. -/
+private theorem extract_set_left {α : Type} (a : Array α) (L : Nat) (v : α) :
+    (a.set! L v).extract 0 L = a.extract 0 L := by
+  apply Array.ext
+  · simp
+  · intro i h1 h2
+    simp at h1 h2
+    simp only [Array.getElem_extract, Array.set!_eq_setIfInBounds]
+    rw [Array.getElem_setIfInBounds_ne _ (by omega)]
+
+/-- Setting element `L` does not change the part after it. -/
+private theorem extract_set_right {α : Type} (a : Array α) (L : Nat) (v : α) :
+    (a.set! L v).extract (L + 1) (a.set! L v).size = a.extract (L + 1) a.size := by
+  apply Array.ext
+  · simp
+  · intro i h1 h2
+    simp at h1 h2
+    simp only [Array.getElem_extract, Array.set!_eq_setIfInBounds]
+    rw [Array.getElem_setIfInBounds_ne _ (by omega)]
+
 /-- The buffer's invariant: it has a line, and its stored cursor is in range (clamping it changes
 nothing), so the cursor the app draws is the one it stores. -/
 def Valid (b : Buffer) : Prop := 1 ≤ b.lines.size ∧ b.cur = b.cursor
@@ -229,36 +301,223 @@ theorem valid_move (b : Buffer) (n page : Nat) (h : 1 ≤ b.lines.size) :
     · exact valid_setCursor b _ h
 
 /-- Inserting text without a line break keeps the line count. -/
-theorem lineCount_insertInline (b : Buffer) (t : String) (h : 1 ≤ b.lines.size) :
+theorem lineCount_insertInline (b : Buffer) (t : String) :
     (b.insertInline t).lineCount = b.lineCount := by
-  sorry
+  simp [Buffer.insertInline, Buffer.lineCount, Buffer.setCursor]
 
 /-- Enter adds exactly one line. -/
 theorem lineCount_insertNewline (b : Buffer) (h : 1 ≤ b.lines.size) :
     b.insertNewline.lineCount = b.lineCount + 1 := by
-  sorry
+  have := (cur_bounds b h).1
+  simp only [Buffer.insertNewline, Buffer.lineCount, Buffer.setCursor, Array.size_append,
+    List.size_toArray, List.length_cons, List.length_nil, Array.size_extract]
+  omega
 
 /-- Inserting text adds one line for each line break in it: the pieces of `t` between its line
 breaks, less one. -/
 theorem lineCount_insertText (b : Buffer) (t : String) (h : 1 ≤ b.lines.size) :
     (b.insertText t).lineCount = b.lineCount + ((t.splitOn "\n").length - 1) := by
-  sorry
+  have := (cur_bounds b h).1
+  unfold Buffer.insertText
+  split
+  · rename_i heq; simp [heq]
+  · rename_i heq; rw [heq, lineCount_insertInline b _]; rfl
+  · rename_i first rest hne heq
+    have hr : rest ≠ [] := fun h0 => hne (by rw [h0])
+    have hl : rest.length ≠ 0 := by simpa using hr
+    rw [heq]
+    simp only [Buffer.lineCount, Buffer.setCursor, Array.size_append, List.size_toArray,
+      List.length_cons, List.length_nil, Array.size_extract, List.length_dropLast]
+    omega
 
 /-- Typing a character and then pressing Backspace gives back the lines and the cursor. -/
 theorem insertChar_backspace (b : Buffer) (c : Char) (h : 1 ≤ b.lines.size) :
     (b.insertChar c).backspace.lines = b.lines ∧ (b.insertChar c).backspace.cur = b.cur := by
-  sorry
+  obtain ⟨hl, hc⟩ := cur_bounds b h
+  generalize hp : b.cur = p at hl hc
+  generalize hL : b.getLine p.line = line at hc
+  have hget : b.lines[p.line]'hl = line := by
+    rw [← hL]; simp [Buffer.getLine, Array.getD, hl]
+  let line' := String.ofList (line.toList.take p.col) ++ String.singleton c ++
+    String.ofList (line.toList.drop p.col)
+  have hlen' : line'.length = line.length + 1 := by
+    simp [line', ← String.length_toList]; omega
+  let b1 : Buffer := { b with lines := b.lines.set! p.line line' }
+  have hb1 : b.insertChar c = b1.setCursor ⟨p.line, p.col + 1⟩ := by
+    simp [Buffer.insertChar, insertInline_eq, hp, hL, b1, line']
+  have hb1l : b1.lines.size = b.lines.size := by simp [b1]
+  have hb1g : b1.getLine p.line = line' := by simp [b1, Buffer.getLine, hl]
+  have hcur1 : (b.insertChar c).cur = ⟨p.line, p.col + 1⟩ := by
+    rw [hb1]
+    show b1.clamp (b1.clamp _) = _
+    have e := clamp_of_le b1 ⟨p.line, p.col + 1⟩ (by simp [hb1l, hl]) (by simp [hb1g, hlen']; omega)
+    rw [e, e]
+  have hBl : (b.insertChar c).lines = b1.lines := by rw [hb1]; rfl
+  have hBg : (b.insertChar c).getLine p.line = line' := by
+    rw [← hb1g]; simp only [Buffer.getLine, hBl]
+  have hcs : line.toList.length = line.length := String.length_toList
+  have hs : String.ofList (List.take p.col line'.toList ++ List.drop (p.col + 1) line'.toList) =
+      line := by
+    have hcs1 : line'.toList = line.toList.take p.col ++ (c :: line.toList.drop p.col) := by
+      simp [line']
+    have hlt : (line.toList.take p.col).length = p.col := by simp; omega
+    have hd : List.drop (p.col + 1) (line.toList.take p.col ++ c :: line.toList.drop p.col) =
+        line.toList.drop p.col := by
+      rw [List.drop_append, hlt, List.drop_of_length_le (by omega)]
+      simp
+    rw [hcs1, List.take_left' hlt, hd, List.take_append_drop, String.ofList_toList]
+  unfold Buffer.backspace
+  dsimp only
+  rw [hcur1]
+  simp only [Nat.add_sub_cancel, show p.col + 1 > 0 from Nat.succ_pos _, ↓reduceIte, hBg, hs]
+  have hlines : (b.insertChar c).lines.set! p.line line = b.lines := by
+    rw [hBl]
+    apply Array.ext
+    · simp [b1]
+    · intro i h1 h2
+      by_cases hi : p.line = i
+      · subst hi; simp [b1, hget]
+      · simp only [b1, Array.set!_eq_setIfInBounds]; rw [Array.getElem_setIfInBounds_ne _ hi, Array.getElem_setIfInBounds_ne _ hi]; simpa using h2
+  refine ⟨hlines, ?_⟩
+  let b2 : Buffer := { b.insertChar c with lines := (b.insertChar c).lines.set! p.line line }
+  have hb2l : b2.lines = b.lines := hlines
+  have e := clamp_of_le b2 ⟨p.line, p.col⟩ (by simp [hb2l, hl])
+    (by simp only [Buffer.getLine, hb2l]; simp only [Buffer.getLine] at hL; rw [hL]; exact hc)
+  show b2.clamp (b2.clamp _) = _
+  rw [e, e]
 
 /-- Pressing Enter and then Backspace gives back the lines and the cursor. -/
 theorem insertNewline_backspace (b : Buffer) (h : 1 ≤ b.lines.size) :
     b.insertNewline.backspace.lines = b.lines ∧ b.insertNewline.backspace.cur = b.cur := by
-  sorry
+  obtain ⟨hl, hc⟩ := cur_bounds b h
+  generalize hp : b.cur = p at hl hc
+  generalize hL : b.getLine p.line = line at hc
+  have hget : b.lines[p.line]'hl = line := by
+    rw [← hL]; simp [Buffer.getLine, Array.getD, hl]
+  have hcs : line.toList.length = line.length := String.length_toList
+  let l := String.ofList (line.toList.take p.col)
+  let r := String.ofList (line.toList.drop p.col)
+  have hlr : l ++ r = line := by
+    simp only [l, r, ← String.ofList_append, List.take_append_drop, String.ofList_toList]
+  have hll : l.length = p.col := by simp [l]; omega
+  let L1 := b.lines.extract 0 p.line ++ #[l, r] ++ b.lines.extract (p.line + 1) b.lines.size
+  have hL1s : L1.size = b.lines.size + 1 := by simp [L1]; omega
+  have hm : min p.line b.lines.size = p.line := by omega
+  have hL1a : L1.getD p.line "" = l := by
+    simp [L1, Array.getD, hm]
+  have hL1b : L1.getD (p.line + 1) "" = r := by
+    simp [L1, Array.getD, hm]
+    intro; omega
+  have htake : (b.lines.toList.take p.line).length = p.line := by simp; omega
+  have hL1l : L1.toList = b.lines.toList.take p.line ++ [l, r] ++ b.lines.toList.drop (p.line + 1) := by
+    simp only [L1, Array.toList_append, Array.toList_extract, List.extract_eq_take_drop,
+      List.drop_zero, Nat.sub_zero, List.append_assoc]
+    rw [List.take_of_length_le (l := List.drop (p.line + 1) b.lines.toList) (by simp)]
+  have hbefore : L1.extract 0 p.line = b.lines.extract 0 p.line := by
+    apply Array.toList_inj.mp
+    simp only [Array.toList_extract, List.extract_eq_take_drop, List.drop_zero, Nat.sub_zero, hL1l,
+      List.append_assoc]
+    rw [List.take_left' htake]
+  have hafter : L1.extract (p.line + 2) L1.size = b.lines.extract (p.line + 1) b.lines.size := by
+    apply Array.toList_inj.mp
+    simp only [Array.toList_extract, List.extract_eq_take_drop]
+    rw [List.take_of_length_le (by simp), List.take_of_length_le (by simp), hL1l,
+      List.drop_append]
+    simp [htake]
+  have hB : b.insertNewline = ({ b with lines := L1 } : Buffer).setCursor ⟨p.line + 1, 0⟩ := by
+    rw [insertNewline_eq, hp, hL]
+  have hBcur : b.insertNewline.cur = ⟨p.line + 1, 0⟩ := by
+    rw [hB]
+    let B0 : Buffer := { b with lines := L1 }
+    have e := clamp_of_le B0 ⟨p.line + 1, 0⟩ (by simp [B0, hL1s]; omega) (by simp)
+    show B0.clamp (B0.clamp _) = _
+    rw [e, e]
+  have hBl : b.insertNewline.lines = L1 := by rw [hB]; rfl
+  unfold Buffer.backspace
+  dsimp only
+  rw [hBcur]
+  simp only [Nat.lt_irrefl, ↓reduceIte, show p.line + 1 > 0 from Nat.succ_pos _,
+    Nat.add_sub_cancel, Buffer.getLine, hBl, hL1a, hL1b, hlr, hbefore,
+    show p.line + 1 + 1 = p.line + 2 from rfl, hafter, Buffer.lineLen, hll]
+  have hlines : b.lines.extract 0 p.line ++ #[line] ++ b.lines.extract (p.line + 1) b.lines.size =
+      b.lines := by
+    rw [← hget]; exact extract_split b.lines p.line hl
+  rw [hlines]
+  refine ⟨rfl, ?_⟩
+  let B2 : Buffer := { b.insertNewline with lines := b.lines }
+  have e := clamp_of_le B2 ⟨p.line, p.col⟩ (by simp [B2, hl])
+    (by simp only [B2, Buffer.getLine] at hL ⊢; rw [hL]; exact hc)
+  show B2.clamp (B2.clamp _) = _
+  rw [e, e]
 
 /-- Deleting the range an insertion without a line break just filled (from the old cursor to the
 new one) gives back the lines. -/
 theorem insertInline_deleteRange (b : Buffer) (t : String) (h : 1 ≤ b.lines.size) :
     ((b.insertInline t).deleteRange b.cur (b.insertInline t).cur).lines = b.lines := by
-  sorry
+  obtain ⟨hl, hc⟩ := cur_bounds b h
+  generalize hp : b.cur = p at hl hc
+  generalize hL : b.getLine p.line = line at hc
+  have hget : b.lines[p.line]'hl = line := by
+    rw [← hL]; simp [Buffer.getLine, Array.getD, hl]
+  have hcs : line.toList.length = line.length := String.length_toList
+  let l := String.ofList (line.toList.take p.col)
+  let r := String.ofList (line.toList.drop p.col)
+  have hlr : l ++ r = line := by
+    simp only [l, r, ← String.ofList_append, List.take_append_drop, String.ofList_toList]
+  have hll : l.toList.length = p.col := by simp [l]; omega
+  let line' := l ++ t ++ r
+  have hlen' : line'.length = line.length + t.length := by
+    simp only [line', String.length_append, ← hlr]; omega
+  let B0 : Buffer := { b with lines := b.lines.set! p.line line' }
+  have hB : b.insertInline t = B0.setCursor ⟨p.line, p.col + t.length⟩ := by
+    rw [insertInline_eq, hp, hL]
+  have hB0l : B0.lines.size = b.lines.size := by simp [B0]
+  have hB0g : B0.getLine p.line = line' := by simp [B0, Buffer.getLine, hl]
+  have eB0 := clamp_of_le B0 ⟨p.line, p.col + t.length⟩ (by simp [hB0l, hl])
+    (by simp only [hB0g, hlen']; omega)
+  have hBcur : (b.insertInline t).cur = ⟨p.line, p.col + t.length⟩ := by
+    rw [hB]; show B0.clamp (B0.clamp _) = _; rw [eB0, eB0]
+  have hBl : (b.insertInline t).lines = B0.lines := by rw [hB]; rfl
+  let B := b.insertInline t
+  have hBg : B.getLine p.line = line' := by
+    simp only [B, Buffer.getLine, hBl]; exact hB0g
+  have ea : B.clamp p = p := clamp_of_le B p (by simp [B, hBl, hB0l, hl])
+    (by rw [hBg, hlen']; omega)
+  have ec : B.clamp ⟨p.line, p.col + t.length⟩ = ⟨p.line, p.col + t.length⟩ :=
+    clamp_of_le B _ (by simp [B, hBl, hB0l, hl]) (by simp only [hBg, hlen']; omega)
+  have hset : b.lines.set! p.line line = b.lines := by
+    apply Array.ext
+    · simp
+    · intro i h1 h2
+      by_cases hi : p.line = i
+      · subst hi; simp [hget]
+      · simp only [Array.set!_eq_setIfInBounds]; rw [Array.getElem_setIfInBounds_ne _ hi]
+  rw [hBcur]
+  show (B.deleteRange p ⟨p.line, p.col + t.length⟩).lines = b.lines
+  unfold Buffer.deleteRange Buffer.ordered
+  simp only [ea, ec, pos_le, ↓reduceIte]
+  split
+  · rename_i heq
+    obtain ⟨L, C⟩ := p
+    simp [BEq.beq, Ideil.Core.instBEqPos.beq] at heq
+    have ht : t = "" := heq
+    show B.lines = b.lines
+    have hBl' : B.lines = b.lines.set! L line' := hBl
+    rw [hBl']
+    simp only [line', ht, String.append_empty, hlr, hset]
+  · have hl2 : String.ofList ((B.getLine p.line).toList.take p.col) = l := by
+      rw [hBg]
+      simp only [line', String.toList_append, List.append_assoc]
+      rw [List.take_left' hll, String.ofList_toList]
+    have hr2 : String.ofList ((B.getLine p.line).toList.drop (p.col + t.length)) = r := by
+      rw [hBg]
+      simp only [line', String.toList_append, List.append_assoc]
+      rw [← List.append_assoc, List.drop_left' (by simp [hll, String.length_toList]),
+        String.ofList_toList]
+    simp only [Buffer.setCursor, hl2, hr2, hlr]
+    have hBl' : B.lines = b.lines.set! p.line line' := hBl
+    rw [hBl', extract_set_left, extract_set_right, ← hget]
+    exact extract_split b.lines p.line hl
 
 -- The statements are not vacuous: a buffer of two lines, edited, keeps the invariant, and the
 -- round trips hold on it (evaluated).
