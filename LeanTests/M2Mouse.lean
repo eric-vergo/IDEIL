@@ -556,7 +556,7 @@ private def part4 (check : Check) : IO Unit := do
   let gO := (gui #[doc "/w/scroll.lean" scrollText]).modifyDoc fun d =>
       { d with symbols := syms, symbolsGot := some d.editGen }
   let orc := Chrome.outlineRect gO (layout gO)
-  check "M2 outline: the section is shown, scroll follows the cursor"
+  check "M2 outline: the section is shown, at its first symbol"
       (!orc.isEmpty && Chrome.outlineScroll gO (orc.h - 1) == 0) s!"{repr orc}"
   let (gO1, _) := evs gO [mouse .wheelDown (orc.x + 3) (orc.y + 2)]
   check "M2 outline: the wheel scrolls the symbols"

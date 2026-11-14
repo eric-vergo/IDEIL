@@ -166,11 +166,37 @@ def lineOutline (check : Check) : IO Unit := do
     check s!"outline {key}: the edges' colours (the cells' under an unset border, else the border)"
       ok s!"{reprStr colours} border {reprStr border}"
 
+/-- The OUTLINE section does not follow the cursor, as VS Code's Outline view by default (Follow
+Cursor off): the cursor moved to the last symbol leaves it at the top, and the cursor moved after a
+wheel leaves it where the wheel put it. -/
+def outlineStays (check : Check) : IO Unit := do
+  let text := String.intercalate "\n" ((List.range 60).map fun i => s!"def d{i} := {i}")
+  let syms := (List.range 60).toArray.map fun i =>
+    ({ name := s!"d{i}", kind := "def", depth := 0, range := (⟨i, 0⟩, ⟨i, 12⟩),
+       selection := (⟨i, 4⟩, ⟨i, 6⟩) } : UISymbol)
+  let s := (LeanTests.Support.guiDoc "/w/o.lean" text).modifyDoc fun d =>
+    { d with symbols := syms, symbolsGot := some d.editGen }
+  let orc := Chrome.outlineRect s (layout s)
+  let body := orc.h - min orc.h 1
+  let (s1, _) := LeanTests.Support.keys s [.ctrlEnd]
+  check "outline: the cursor at the last symbol leaves the section at its top"
+    (!orc.isEmpty && body < 60 && s1.buf.cur.line ≥ 59 && Chrome.outlineScroll s1 body == 0)
+    s!"{body} {s1.buf.cur.line} {Chrome.outlineScroll s1 body}"
+  let wheel := Event.mouse { kind := .wheelDown, button := .none, col := orc.x + 3, row := orc.y + 2 }
+  let (s2, _) := LeanTests.Support.evs s [wheel]
+  let k := Chrome.outlineScroll s2 body
+  let (s3, _) := LeanTests.Support.keys s2 [.ctrlEnd]
+  let (s4, _) := LeanTests.Support.keys s3 [.ctrlHome]
+  check "outline: after the wheel the cursor's moves leave the section where the wheel put it"
+    (k > 0 && Chrome.outlineScroll s3 body == k && Chrome.outlineScroll s4 body == k)
+    s!"{k} {Chrome.outlineScroll s3 body} {Chrome.outlineScroll s4 body}"
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   allMessagesPress check
   promptOutsidePress check
   findNarrow check
   lineOutline check
+  outlineStays check
 
 end LeanTests.VisibleDefects
