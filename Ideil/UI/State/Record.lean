@@ -151,8 +151,11 @@ structure CodeSiteView where
   dir : String := ""
   /-- A generation runs. -/
   generating : Bool := false
-  /-- A generation is wanted once the running one ends (a check found the site stale). -/
+  /-- A generation is wanted once the running one ends (a check found the site stale, or a
+  Build or Rebuild (force) came while it ran). -/
   again : Bool := false
+  /-- The wanted generation reads every module again (a Rebuild (force) came while one ran). -/
+  againForce : Bool := false
   /-- An open waiting for the check, the generation or the server. -/
   pending? : Option SiteOpen := none
   /-- An open refused in restricted mode, run once the folder is trusted. -/
