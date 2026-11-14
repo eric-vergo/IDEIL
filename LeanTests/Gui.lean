@@ -402,6 +402,9 @@ def fxFe1cOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option U
   SessionPoints.run ck
   LeanTests.DialogLayout.run ck
   ThDraw.runAll ck
+  -- the recorded frame digests (TH14, TH15) and the hit digests (`R6B5aHit` above)
+  ThCompose.runAll ck
+  ThProv.run ck
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
