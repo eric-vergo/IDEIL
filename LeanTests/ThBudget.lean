@@ -257,13 +257,53 @@ def pairedDiffs (n : Nat) (f g : Nat → Nat) : IO (Array Float) := do
   if sink == 0xFFFFFFFFFFFF then IO.println ""
   return out
 
+/-- The answer of the job `pick` finds among the commands of the step that feeds `es` to `s`
+(the job's work done here, as the job does it off the main thread), and the state after that step;
+`none` when the step asks no such job. -/
+def askedJob (s : State) (es : List Event) (pick : Cmd → Option Event) : State × Option Event :=
+  let (s1, cs) := feed s es
+  (s1, cs.findSome? pick)
+
+/-- The recipe job's answer (`AppJob.themeWork`) to a command. -/
+def workAnswer : Cmd → Option Event
+  | .io (.themeWork r ed l key) =>
+    some (.app (.themeWork key (r.work l ThemeEditor.takenNames ed)))
+  | _ => none
+
+/-- The map job's answer (`AppJob.themeMap`) to a command. -/
+def mapAnswer : Cmd → Option Event
+  | .io (.themeMap sc size fe sp m key) =>
+    let (mp, shape) := runMap sc size fe sp m
+    some (.app (.themeMap key mp shape))
+  | _ => none
+
+/-- The step that takes the answer of the job `pick` finds after the step that feeds `es` to `s`,
+ready to time (`i` keeps each run apart); the job's work and the first step done before. -/
+def answerStep (s : State) (es : List Event) (pick : Cmd → Option Event) : IO (Nat → Nat) := do
+  let (s1, ev?) ← pure (askedJob s es pick)
+  let some ev := ev? | return fun i => i
+  if s1.cols == 0 then IO.println ""
+  return fun i => (ted (update s1 ev).1).hint.length + i
+
+/-- The step that takes the map job's answer after the recipe job's answer to the step that feeds
+`es` to `s` (a mode switch: the theme shown changes, then its scene's map is decoded again). -/
+def mapAfterWork (s : State) (es : List Event) : IO (Nat → Nat) := do
+  let (s1, ev?) ← pure (askedJob s es workAnswer)
+  let some ev := ev? | return fun i => i
+  let (s2, cs) ← pure (update s1 ev)
+  let some mev := cs.findSome? mapAnswer | return fun i => i
+  if s2.cols == 0 then IO.println ""
+  return fun i => (ted (update s2 mev).1).hint.length + i
+
 /-- The designer's budgets at 1440 × 900 and 2560 × 1440 points, compiled, under the timing lock
 with the load (the record's section 10): a colour edit (a seed nudge, with one preview and with
 the Pair view; the light mode's own background, which derives every slot) 4 ms; the probes when
 the value key changes 10 ms; the selection's reach 4 ms; a live resize's frame 4 ms; what the
 embedded preview adds to a pointer move's frame 0.5 ms (the median of paired differences,
 `pairedDiffs`); on the Check page a move to a
-failure and Fix in a scene shown before 4 ms, a move to a scene not shown yet 10 ms (its probes).
+failure and Fix in a scene shown before 4 ms, a move to a scene not shown yet 10 ms (its probes);
+the keys whose work the recipe and map jobs do (`m` making the other mode, `z` after it, `o`, `C`,
+`M`, `s` to a scene not shown yet): the key's step and the step of each job's answer 4 ms.
 Every p95 within its budget is a check; the timing stage reports a failure above its load limit as
 not comparable. -/
 def timing (ck : Check) : IO Unit := do
@@ -317,6 +357,17 @@ def timing (ck : Check) : IO Unit := do
       (ted s1).hint.length + i
     -- a scene not shown yet: from a designer that has shown none but its first
     let fresh := ThCheck.go ck0 []
+    -- the keys the recipe and map jobs work for: from IDEiL Dark, not a pair yet, the system dark
+    let k0 := { s0 with sysLight? := some false }
+    let afterM := feedG k0 [.key (.char 'm')]
+    let key (c : Char) : List Event := [.key (.char c)]
+    let mWork ← answerStep k0 (key 'm') workAnswer
+    let mMap ← mapAfterWork k0 (key 'm')
+    let oWork ← answerStep afterM (key 'o') workAnswer
+    let cWork ← answerStep k0 (key 'C') workAnswer
+    let fWork ← answerStep k0 (key 'M') workAnswer
+    let sMap ← answerStep k0 (key 's') mapAnswer
+    let zMap ← answerStep afterM (key 'z') mapAnswer
     let (load', r) ← ThProv.withTimingLock (owner := "TH18 (LeanTests/ThBudget.lean timing)") do
       let _ ← ThProv.timeRuns 5 (nudge s0)
       let mut out : Array Row := #[]
@@ -324,7 +375,8 @@ def timing (ck : Check) : IO Unit := do
       out := out.push ⟨"seed nudge, Pair view", 4, ← ThProv.timeRuns 30 (nudge two)⟩
       out := out.push ⟨"light background, one preview", 4, ← ThProv.timeRuns 30 (bgEdit lightOne)⟩
       out := out.push ⟨"light background, Pair view", 4, ← ThProv.timeRuns 30 (bgEdit lightTwo)⟩
-      out := out.push ⟨"probes on a value-key change", 10, ← ThProv.timeRuns 30 probes⟩
+      out := out.push ⟨"probes on a value-key change (the step: the map job decodes)", 4,
+        ← ThProv.timeRuns 30 probes⟩
       out := out.push ⟨"reach", 4, ← ThProv.timeRuns 40 reach⟩
       out := out.push ⟨"live resize, one preview", 4, ← ThProv.timeRuns 30 (live s0)⟩
       out := out.push ⟨"live resize, Pair view", 4, ← ThProv.timeRuns 30 (live two)⟩
@@ -338,6 +390,20 @@ def timing (ck : Check) : IO Unit := do
         ← ThProv.timeRuns 20 (step at0 [.key (.char 'f')])⟩
       out := out.push ⟨"Check ↓ to a scene not shown yet", 10,
         ← ThProv.timeRuns 20 (step (fresh.selectCheck 0) [.key .down])⟩
+      out := out.push ⟨"m (the other mode made): the key", 4,
+        ← ThProv.timeRuns 20 (step k0 (key 'm'))⟩
+      out := out.push ⟨"m: the recipe job's answer", 4, ← ThProv.timeRuns 20 mWork⟩
+      out := out.push ⟨"m: the map job's answer", 4, ← ThProv.timeRuns 20 mMap⟩
+      out := out.push ⟨"z after m", 4, ← ThProv.timeRuns 20 (step afterM (key 'z'))⟩
+      out := out.push ⟨"z after m: the map job's answer", 4, ← ThProv.timeRuns 20 zMap⟩
+      out := out.push ⟨"o: the key", 4, ← ThProv.timeRuns 20 (step afterM (key 'o'))⟩
+      out := out.push ⟨"o: the recipe job's answer", 4, ← ThProv.timeRuns 20 oWork⟩
+      out := out.push ⟨"C: the key", 4, ← ThProv.timeRuns 20 (step k0 (key 'C'))⟩
+      out := out.push ⟨"C: the recipe job's answer", 4, ← ThProv.timeRuns 20 cWork⟩
+      out := out.push ⟨"M: the key", 4, ← ThProv.timeRuns 20 (step k0 (key 'M'))⟩
+      out := out.push ⟨"M: the recipe job's answer", 4, ← ThProv.timeRuns 20 fWork⟩
+      out := out.push ⟨"s to a scene not shown yet", 4, ← ThProv.timeRuns 20 (step k0 (key 's'))⟩
+      out := out.push ⟨"s: the map job's answer", 4, ← ThProv.timeRuns 20 sMap⟩
       return (← ThProv.loadAvg, out)
     load := max load load'
     rows := rows ++ r.map fun x => (w, h, x)

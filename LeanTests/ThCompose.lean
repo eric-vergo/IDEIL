@@ -302,9 +302,10 @@ def runLive (ck : Check) : IO Unit := do
       c.shown.cols > 0 && c.key.size != (cacheOf sh.st).key.size)
     s!"{repr (p.map (·.w))} {repr shownSize}"
   let (k, cmds) := kick lv.st
-  ck "TH15 live: the next step decodes the scene at its size"
+  let k := ThDesigner.mapsOnly k cmds
+  ck "TH15 live: the next step decodes the scene at its size (the map job's answer)"
     ((cacheOf k).mapKeys.1 == Paint.valueKey k.themeSpec {} && (cacheOf k).map.paints.size > 0 &&
-      cmds.size ≥ 0) ""
+      !(cacheOf k).mapPending) ""
 
 /-! ## The list's pointing hand -/
 

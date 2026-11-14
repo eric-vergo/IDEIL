@@ -211,6 +211,10 @@ inductive AppJob where
   | themeProbe (ids : Array Scene.Id) (size : Scene.Size) (fe : ThemeSlot.FrontEnd)
       (spec : ThemeSpec) (caps : Ideil.Term.Ansi.Caps) (metrics : UiMetrics)
       (keys : UInt64 × UInt64)
+  /-- The value probe of scene `scene` built for front end `fe` at `size` under `spec`, decoded
+  (`ThemePreview.runMap`; answer: `AppMsg.themeMap`, made for `key`). -/
+  | themeMap (scene : Scene.Id) (size : Scene.Size) (fe : ThemeSlot.FrontEnd) (spec : ThemeSpec)
+      (metrics : UiMetrics) (key : UInt64)
   /-- The reach of the designer's selection in scene `scene` built for front end `fe` at `size`:
   what differs between `spec` and `nudged` (`spec` with the selection alone nudged), made for
   `key` (`ThemePreview.runReach`; answer: `AppMsg.themeReach`). -/

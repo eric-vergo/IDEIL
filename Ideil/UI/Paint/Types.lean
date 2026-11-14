@@ -277,7 +277,7 @@ structure SlotMap where
   index : Array (Array Nat) := #[]
   /-- Whether the owner column is merged. -/
   owned : Bool := false
-deriving Inhabited
+deriving Inhabited, BEq, Repr
 
 /-- What a cell's ink is for, from the slot whose colour it is (its owner, else the slot whose
 value is drawn): a mark slot's foreground (a border, a guide, a box-drawing line) is a line, judged

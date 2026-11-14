@@ -200,6 +200,9 @@ inductive AppMsg where
   /-- `AppJob.themeReach`: the merged boxes of the selection's reach, made for `key`
   (`ThemePreview.ReachKey.digest`). -/
   | themeReach (key : UInt64) (boxes : Array Paint.Box)
+  /-- `AppJob.themeMap`: the decoded value probe of the visible scene and its frame's shape digest,
+  made for `key` (`ThemePreview.mapDigest`). -/
+  | themeMap (key : UInt64) (map : Paint.SlotMap) (shape : UInt64)
   -- the theme designer's recipe begin
   /-- `AppJob.themeRecipe`: the designer's recipe for the theme of digest `key`, and the slots
   whose line in the theme file was edited outside the designer (now overrides). -/

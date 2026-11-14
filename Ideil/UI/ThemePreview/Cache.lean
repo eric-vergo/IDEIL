@@ -144,6 +144,9 @@ structure Cache where
   map : Paint.SlotMap
   /-- The value-probe and owner-probe keys `map` was decoded for. -/
   mapKeys : UInt64 × UInt64
+  /-- Whether `map` is being decoded by the map job (`AppJob.themeMap`): it is empty meanwhile,
+  so nothing is pointed at in the preview until it arrives. -/
+  mapPending : Bool := false
   /-- The visible frame's shape digest (`Paint.shapeDigest`): an owner column is merged only into a
   map of this shape. -/
   shape : UInt64

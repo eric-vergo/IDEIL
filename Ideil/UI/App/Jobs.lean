@@ -476,6 +476,11 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     let t ← IO.asTask (prio := .dedicated) do
       return Event.app (.themePairs keys (ThemePreview.runProbe ids size fe sp caps m))
     sh := { sh with jobs := sh.jobs.push t }
+  | .themeMap sc size fe sp m key =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let (mp, shape) := ThemePreview.runMap sc size fe sp m
+      return Event.app (.themeMap key mp shape)
+    sh := { sh with jobs := sh.jobs.push t }
   | .themeReach sc size fe sp nsp m key =>
     let t ← IO.asTask (prio := .dedicated) do
       return Event.app (.themeReach key (ThemePreview.runReach sc size fe sp nsp m))

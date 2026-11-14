@@ -353,6 +353,9 @@ structure ThemeEditorState where
   parked : Array (ThemePreview.Port × ThemePreview.Cache) := #[]
   /-- The reach job issued and not answered (`AppJob.themeReach`): what it was made for. -/
   reachWant? : Option ThemePreview.ReachKey := none
+  /-- The map job issued and not answered (`AppJob.themeMap`): the digest of what it decodes
+  (`ThemePreview.mapDigest`). -/
+  mapWant? : Option UInt64 := none
   /-- The owner job issued and not answered: its owner key, scene and shape. -/
   ownerWant? : Option (UInt64 × Scene.Id × UInt64) := none
   /-- The pair job issued and not answered: its keys. -/

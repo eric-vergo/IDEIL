@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.ThHeader
+import LeanTests.ThBudget
 
 /-!
 # The theme designer's fixes from its review and QA pass
@@ -26,7 +27,11 @@ Run from `LeanTests/Gui.lean`'s `main` (and alone with `IDEIL_THFIX_ONLY=1`):
 6. an import's line counts the contrast problems the Check page lists (measured on the imported
    theme's scenes), `…` until they are measured, never the import's own count of declared pairs;
 7. small things: `P` in a window too narrow for two previews says that it needs a wider window;
-   the colour picker opened on a seed is named after the seed.
+   the colour picker opened on a seed is named after the seed;
+8. the slow keys: `m` making the other mode, `o`, `C` and `M` ask the recipe job and show the
+   pending state at once; edits made meanwhile are kept and applied in order after the answer; a
+   stale answer is dropped (the theme set from outside, or `z` taking the edit back); a scene not
+   shown yet, and a mode switch, leave the preview's map to the map job, a stale map is dropped.
 -/
 
 namespace ThFixes
@@ -302,6 +307,66 @@ def smallChecks (ck : Check) : IO Unit := do
     ((ted s).picker.isSome && (ted s).hint.startsWith "Background seed: pick a colour")
     (ted s).hint
 
+/-! ## The slow keys behind the jobs -/
+
+/-- The commands of one step, with the jobs left unanswered. -/
+def stepOnly (s : State) (es : List Event) : State × Array Cmd := ThDesigner.feed s es
+
+/-- The recipe job's answer to the first `AppJob.themeWork` among `cs`, fed to `s`. -/
+def answerWork (s : State) (cs : Array Cmd) : State × Array Cmd :=
+  match cs.findSome? ThBudget.workAnswer with
+  | some ev => update s ev
+  | none => (s, #[])
+
+/-- `m`, `o`, `C`, `M` and `s` behind the recipe and map jobs: the pending state at once, edits
+made meanwhile applied in order, stale answers dropped. -/
+def jobChecks (ck : Check) : IO Unit := do
+  let s := go (designer .ideilDark) [k '3']
+  -- `m`: nothing derived yet, the hint says so; `i` meanwhile waits
+  let (s1, c1) := stepOnly s [k 'm']
+  let (s2, c2) := stepOnly s1 [k 'i']
+  ck "jobs: m asks the recipe job; the theme stays as it is meanwhile and the hint says so"
+    ((ted s1).work?.isSome && s1.themeSpec == s.themeSpec &&
+      (ted s1).hint.endsWith ThemeEditor.preparing && (c1.findSome? ThBudget.workAnswer).isSome)
+    (ted s1).hint
+  ck "jobs: an edit made meanwhile waits" ((ted s2).pending.size == 1 && c2.isEmpty) (ted s2).hint
+  let (s3, c3) := answerWork s2 c1
+  let s3 := go s3 []
+  let kw := s3.selectedSlot
+  ck "jobs: the answer shows the light mode, then applies the edit that waited"
+    ((recipeOf s3).mode == .light && (recipeOf s3).paired && (s3.themeSpec.get kw).italic &&
+      (ted s3).pending.isEmpty && (ted s3).work?.isNone && !(ted s3).hint.endsWith
+        ThemeEditor.preparing && c3.size ≥ 0)
+    s!"{repr (recipeOf s3).mode} {kw.key} {(s3.themeSpec.get kw).italic}"
+  -- a stale answer: the theme set from outside meanwhile
+  let (sx, _) := (s1.applyTheme s1.darkPreset)
+  let (sx, _) := answerWork (go sx []) c1
+  ck "jobs: an answer for a theme no longer in use is dropped"
+    (sx.themeSpec.name != "IDEiL Light (edited)" && (ted sx).work?.isNone) sx.themeSpec.name
+  -- `z` takes back the edit being prepared; its answer is dropped
+  let (sz, _) := stepOnly s1 [k 'z']
+  let (sz, _) := answerWork sz c1
+  ck "jobs: z before the answer takes the edit back; the answer is dropped"
+    ((recipeOf sz).mode == .dark && sz.themeSpec == s.themeSpec) (ted sz).hint
+  -- `C`, `o`, `M` ask the job too
+  let asks (t : State) (c : Char) := ((stepOnly t [k c]).2.findSome? ThBudget.workAnswer).isSome
+  let sp := go s [k 'm']
+  ck "jobs: C, o and M ask the recipe job"
+    (asks s 'C' && asks sp 'o' && asks s 'M') ""
+  -- the map job: a scene not shown yet, its map pending until the answer; a stale map dropped
+  let g := ThPixel.openAt 1440 900 .ideilDark
+  let (g1, gc) := stepOnly g [k 's']
+  let pend := (cacheOf g1).mapPending && (cacheOf g1).map.paints.isEmpty
+  let mev := gc.findSome? ThBudget.mapAnswer
+  let (g2, _) := match mev with | some ev => update g1 ev | none => (g1, #[])
+  ck "jobs: s to a scene not shown yet draws it at once, its map pending until the map job answers"
+    (pend && mev.isSome && !(cacheOf g2).mapPending && (cacheOf g2).map.paints.size > 0 &&
+      (cacheOf g1).frame.cols > 0) s!"pending {pend}"
+  let (g3, _) := stepOnly g1 [k 's']
+  let (g3, _) := match mev with | some ev => update g3 ev | none => (g3, #[])
+  ck "jobs: a map made for a scene no longer shown is dropped"
+    ((cacheOf g3).mapPending && (cacheOf g3).map.paints.isEmpty) ""
+
 /-! ## What the slow keys cost -/
 
 /-- What each part of the slow keys' steps costs, printed (`IDEIL_THFIX_BREAKDOWN=1`, under the
@@ -358,6 +423,17 @@ def breakdown (_ck : Check) : IO Unit := do
       out := out.push ("M, the key", ← ThProv.timeRuns 8 (step s0 [k 'M']))
       out := out.push ("M, the answer", ← ThProv.timeRuns 8 fAns)
       out := out.push ("s, a scene not shown yet", ← ThProv.timeRuns 8 (step s0 [k 's']))
+      let sz := previewSize s0
+      let nextId := (ted (ThDesigner.feed s0 [k 's']).1).scene
+      out := out.push ("  portOf", ← ThProv.timeRuns 8 fun i =>
+        (portOf nextId sz .gui s0.uiMetrics).regions.size + i)
+      let pt := portOf nextId sz .gui s0.uiMetrics
+      out := out.push ("  frame", ← ThProv.timeRuns 8 fun i => (pt.frame s0.themeSpec).cols + i)
+      let fr := pt.frame s0.themeSpec
+      out := out.push ("  shown", ← ThProv.timeRuns 8 fun i =>
+        (fr.resolve (pt.pal s0.themeSpec)).cols + i)
+      out := out.push ("  ThemeCheck.kick", ← ThProv.timeRuns 8 fun i =>
+        (ThemeCheck.kick (ThDesigner.feed s0 [k 's']).1).1.cols + i)
       return (← ThProv.loadAvg, out)
     for (n, xs) in rows do
       let (m, p) := ThProv.stats xs
@@ -372,5 +448,6 @@ def run (ck : Check) : IO Unit := do
   highChecks ck
   importCountChecks ck
   smallChecks ck
+  jobChecks ck
 
 end ThFixes

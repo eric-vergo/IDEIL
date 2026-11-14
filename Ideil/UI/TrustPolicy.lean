@@ -116,7 +116,7 @@ def AppJob.effect : AppJob → Effect
   | .themeProbe ..
   | .themeReach ..
   | .leanOutline .. | .themeRecipe .. | .themeDepth .. => .inProcess
-  | .themeWork .. => .inProcess
+  | .themeWork .. | .themeMap .. => .inProcess
   | .lexAhead .. => .inProcess
   | .outlineMerge .. => .inProcess
   | .codeSiteCheck .. => .inProcess

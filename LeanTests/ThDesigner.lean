@@ -76,6 +76,11 @@ def runJobs (s : State) (cmds : Array Cmd) (rounds : Nat := 3) : State := Id.run
         let (s', c') := update s (.app (.themeReach key (runReach sc size fe sp nsp m)))
         s := s'
         next := next ++ c'
+      | .io (.themeMap sc size fe sp m key) =>
+        let (mp, shape) := runMap sc size fe sp m
+        let (s', c') := update s (.app (.themeMap key mp shape))
+        s := s'
+        next := next ++ c'
       | .io (.themeRecipe sp _ key c?) =>
         let (s', c') := update s (.app (.themeRecipe key (sp.designRecipe c?) #[]))
         s := s'
@@ -87,6 +92,16 @@ def runJobs (s : State) (cmds : Array Cmd) (rounds : Nat := 3) : State := Id.run
       | _ => pure ()
     cmds := next
   return s
+
+/-- The map jobs among `cmds` alone answered (`AppJob.themeMap`: the visible scene's decoded value
+probe), the other jobs left unanswered. -/
+def mapsOnly (s : State) (cmds : Array Cmd) : State :=
+  cmds.foldl (init := s) fun s c =>
+    match c with
+    | .io (.themeMap sc size fe sp m key) =>
+      let (mp, shape) := runMap sc size fe sp m
+      (update s (.app (.themeMap key mp shape))).1
+    | _ => s
 
 /-- `LeanTests.Support.withRecipe`: the designer's recipe for the theme in use, as its job answers.
 -/
@@ -187,7 +202,8 @@ def runPointing (ck : Check) : IO Unit := do
     ck "TH5: darkPlus: the probe line says the bar is reversed"
       ((line.splitOn "reversed").length > 1) line
   -- 3. before the owner job: the drawn value (the GUI drawn in cells: explicit editor text)
-  let (s, _) := openD (base 140 40 .dark2026 (gui := true))
+  let (s, cs) := openD (base 140 40 .dark2026 (gui := true))
+  let s := mapsOnly s cs
   let c := cacheOf s
   let idents := (Array.range (c.map.cols * c.map.rows)).filter fun j =>
     c.map.ink.getD j false && (c.map.paints.getD (2 * j + 1) default).drawn == .slot .editor .fg
