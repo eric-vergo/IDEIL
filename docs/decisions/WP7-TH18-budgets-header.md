@@ -24,9 +24,12 @@ the misses were not the scene's drawing:
   luminance with three powers per test (four tests per step, 32 steps), recomputed the hue's cosine
   and sine and the background's luminance on every step, and rebuilt four colour records per step;
   a derive solved the same rule on the same surfaces for many slots, and recomputed every slot's tint
-  the environment already held. With a luminance table, the hue and the background computed once, an
-  allocation-free in-gamut path, a memo of the distinct solves and the environment's tints: 2.1 ms;
-  with the distinct solves shared out over four tasks, 1.3 ms.
+  the environment already held. With a luminance table, the hue's cosine and sine once per gamut
+  mapping, a memo of the distinct solves and the environment's tints: about 2.3 ms; with the distinct
+  solves shared out over four tasks, about 1.5 ms. `solveL` itself keeps its written form (the
+  `proofs` package proves its answers from that loop, TR13); a faster loop inside it (the background's
+  luminance once, the in-gamut colour without records) saved a further 0.1 ms of a derive and was
+  taken out again so that the proofs stand.
 - The Check page's moves to a failure in another scene rebuilt and probed that scene each time.
 
 ## 2. Choices between real alternatives

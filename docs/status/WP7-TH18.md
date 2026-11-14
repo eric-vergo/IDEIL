@@ -23,7 +23,17 @@ TH15, FX12. Decision file: `docs/decisions/WP7-TH18-budgets-header.md`.
       `tests/scenarios/TH18_theme_header.txt`, `tests/gui/th18_header.txt` (hidden run passes; in
       `scripts/gui-smoke.sh`). Golden `theme_designer` re-baselined in its own commit (`f4e6d78a`:
       the header only); hit digest row `theme-editor` in its own commit (`f3f97270`).
-- [ ] 5. Gate (light); main merged.
+- [x] 5. Gate (light); main `6588a273` merged at `d0fb80ab` (conflicts only in `LeanTests/Gui.lean`
+      and `lakefile.lean`, both sides kept). TR13's proofs of `solveL` came with main: the solver's
+      own loop is back to its written form (the luminance table, the gamut mapping's trig and the
+      derive's memo stay), `proofs-check` PASS. On the merged head: `lake build --wfail` of `Ideil`,
+      `IdeilGui`, `ideil`, `ideil-gui`, `ideil-test`, `ideil-gui-test`, `ideil-engine-test`,
+      `ideil-fuzz`, `ideil-product`, `ideil-gui-product`; `IDEIL_TH_ONLY=1` 228 / 1 and the related
+      units 952 / 1 (the one failure each: the `key-reference` scene's recorded digests, which main
+      changed with FE16's key map and did not re-record; it passed on this branch before the merge);
+      `ThBudget.timing` every budget met at load 13.8; unit 1078 / 0; fuzz PASS; theme scenarios 9 / 9;
+      `test_th16.py` 8 / 8; hidden `th18_header`, `theme_mouse`, `check_mouse` pass; goldens PASS;
+      style, brand, purity, layer, local headers, trust-suites, proofs PASS.
 
 ## Measurements (compiled, timing lock; median / p95 ms)
 
