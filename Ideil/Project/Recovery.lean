@@ -216,23 +216,49 @@ set aside as unreadable). -/
 def isCopyName (n : String) : Bool :=
   !n.startsWith "." && !n.endsWith ".tmp" && !n.endsWith ".bad"
 
-/-- The copies in `d`, each read and decoded (`Backup.decode`), or the reason it is refused: a
-link, something that is not a regular file, a file larger than a copy can be, a read error, or a
-text `decode` refuses. Never throws. -/
+/-- The first bytes of the file `p`, up to a copy's header and the blank line after it
+(`Backup.maxHeaderBytes` and two more). -/
+def readHead (p : System.FilePath) : IO ByteArray :=
+  Ideil.Rt.IO.withFd (Ideil.Rt.IO.Fd.openRead p) fun f => do
+    let want := Ideil.UI.Backup.maxHeaderBytes + 2
+    let mut acc := ByteArray.empty
+    for _ in [0:64] do
+      if acc.size ≥ want then break
+      let chunk ← f.readSome (want - acc.size)
+      if chunk.isEmpty then break
+      acc := acc ++ chunk
+    return acc
+
+/-- The copy `p` read back, or the reason it is refused: a link, something that is not a regular
+file, a file larger than a copy can be, a read error, a header (`Backup.headerRoot`) or a text
+(`Backup.decode`) refused. With `root? = some r` only the header of a copy of another workspace
+root is read, and the answer is `.ok none`. Never throws. -/
+def readCopy (p : System.FilePath) (root? : Option String := none) :
+    IO (Except String (Option Ideil.UI.Backup)) := do
+  try
+    let st ← Ideil.Rt.IO.lstat p
+    if st.kind != .file then return .error "not a regular file"
+    if st.size > Ideil.UI.Backup.maxHeaderBytes + Ideil.UI.Backup.maxTextBytes then
+      return .error "larger than a recovery copy can be"
+    if let some root := root? then
+      match Ideil.UI.Backup.headerRoot (← readHead p) with
+      | .error why => return .error why
+      | .ok r => if r != root then return .ok none
+    return (Ideil.UI.Backup.decode (← Ideil.Rt.IO.readBytes p)).map some
+  catch e => return .error s!"cannot be read: {e}"
+
+/-- The copies in `d`, each read and decoded (`readCopy`), or the reason it is refused. Never
+throws. -/
 def scan (d : System.FilePath) : IO (Array (System.FilePath × Except String Ideil.UI.Backup)) := do
   let names ← try Ideil.Rt.IO.listDir d catch _ => return #[]
   let mut out := #[]
   for n in names do
     unless isCopyName n do continue
     let p := d / n
-    let r ← try
-        let st ← Ideil.Rt.IO.lstat p
-        if st.kind != .file then pure (.error "not a regular file")
-        else if st.size > Ideil.UI.Backup.maxHeaderBytes + Ideil.UI.Backup.maxTextBytes then
-          pure (.error "larger than a recovery copy can be")
-        else pure (Ideil.UI.Backup.decode (← Ideil.Rt.IO.readBytes p))
-      catch e => pure (.error s!"cannot be read: {e}")
-    out := out.push (p, r)
+    let r ← readCopy p
+    out := out.push (p, r.bind fun b? => match b? with
+      | some b => .ok b
+      | none => .error "no copy")
   return out
 
 /-- Set the copy `p` aside as `<p>.bad` (it is kept for the user to look at, and not read
@@ -266,20 +292,26 @@ def stampOf (t now : Nat) : IO String := do
 
 /-- The copies of the workspace root `root` (canonical; `""`: no folder) in this process's recovery
 directory, ready to restore (`State.applyBackups`): each with its file as it is on disk now, and
-the copies refused (`scan`), set aside (`setAside`), with their reasons. -/
+the copies refused (`readCopy`), set aside (`setAside`), with their reasons. Of a copy of another
+root only the header is read (`readCopy` with the root), so a start does not read the texts of the
+copies other workspaces keep. -/
 def loadFor (root : String) : IO (Array Ideil.UI.RestoreItem × Array String) := do
   let some d ← dir | return (#[], #[])
   let temp ← inTemp d
   let now ← nowSeconds
   let mut items := #[]
   let mut refused := #[]
-  for (p, r) in ← scan d do
-    match r with
+  let names ← try Ideil.Rt.IO.listDir d catch _ => return (#[], #[])
+  for n in names do
+    unless isCopyName n do continue
+    let p := d / n
+    -- the header alone first: a copy of another workspace is not read further
+    match ← readCopy p (some root) with
     | .error why =>
       setAside p
-      refused := refused.push s!"{p.fileName.getD ""}: {why}"
-    | .ok b =>
-      if b.root != root then continue
+      refused := refused.push s!"{n}: {why}"
+    | .ok none => continue
+    | .ok (some b) =>
       let (disk, diskMtime) ← if b.kind != .file then pure (none, none) else
         try
           if !(← Ideil.Rt.IO.fileExists b.path) then pure (none, none) else

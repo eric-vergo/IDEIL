@@ -255,6 +255,18 @@ def decode (raw : ByteArray) : Except String Backup := do
   unless group ≤ 1 do throw "a bad `tab`"
   return b
 
+/-- The workspace root a copy's header names (`""`: none), read from the copy's first bytes `raw`
+(at least its header and blank line, at most `maxHeaderBytes` of them are looked at), or why the
+header is refused, as `decode` would refuse it: no blank line within the limit, not UTF-8, not the
+first line, a bad line. A start reads only this much of a copy of another workspace. -/
+def headerRoot (raw : ByteArray) : Except String String := do
+  let some e := headerEnd? raw maxHeaderBytes | throw "no header"
+  let some head := String.fromUTF8? (raw.extract 0 e) | throw "a header that is not UTF-8"
+  let ls := (head.splitOn "\n").toArray
+  if ls[0]? != some magic then throw "not a recovery copy (the first line)"
+  let h ← (ls.extract 1 ls.size).foldlM readLine {}
+  return h.root.getD ""
+
 /-- `decode` of a string's bytes. -/
 def ofText (t : String) : Except String Backup := decode t.toUTF8
 

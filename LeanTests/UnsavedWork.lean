@@ -27,6 +27,7 @@ Run from `LeanTests/Gui.lean`'s `main` (alone: `IDEIL_UNSAVED_ONLY=1`):
    succeeds again brings the quit without a prompt back; a file whose name cannot name a copy is
    named once and the quit asks about it alone, its neighbour's copy kept; a start on a file that
    no longer reads as text keeps that file's copy.
+5. **A start** (`Recovery.loadFor`) reads a copy of another workspace no further than its header.
 
 The terminal UI's runs (a recovery folder that cannot be written, a file in its place, a name with
 a trailing blank, a text over the copy limit, the restore cases, the Explorer delete) are
@@ -256,11 +257,38 @@ def shellChecks (check : Check) : IO Unit := withTempDir fun tmp => do
     Ideil.Rt.TestHooks.durableStandIn.set none
     Ideil.Project.Recovery.dirOverride.set saved
 
+/-! ## 5. A start reads the headers of other workspaces' copies only -/
+
+/-- `Recovery.loadFor` reads a copy of another root no further than its header; a copy without a
+header is still refused and set aside. -/
+def loadChecks (check : Check) : IO Unit := withTempDir fun tmp => do
+  let saved ← Ideil.Project.Recovery.dirOverride.get
+  let rdir := tmp / "recover"
+  Ideil.Project.Recovery.dirOverride.set (some rdir)
+  try
+    IO.FS.createDirAll rdir
+    let mine : Backup := { kind := .scratch, root := "/p", text := "#eval 1" }
+    let other : Backup := { kind := .scratch, root := "/elsewhere", text := "#eval 2" }
+    -- another root's copy whose text is cut short: only a full read would notice
+    IO.FS.writeFile (rdir / "1-other") (other.encode.dropEnd 2).toString
+    IO.FS.writeFile (rdir / "2-mine") mine.encode
+    IO.FS.writeFile (rdir / "3-junk") "no header at all"
+    check "load: the header names the root"
+      ((Backup.headerRoot other.encode.toUTF8).toOption == some "/elsewhere") ""
+    let (items, bad) ← Ideil.Project.Recovery.loadFor "/p"
+    let names := ((← rdir.readDir).map (·.fileName)).qsort (· < ·)
+    check "load: the root's copy is read, another root's is left alone, junk is set aside"
+      (items.map (·.backup.text) == #["#eval 1"] && bad.size == 1 &&
+        names == #["1-other", "2-mine", "3-junk.bad"]) s!"{names} {bad}"
+  finally
+    Ideil.Project.Recovery.dirOverride.set saved
+
 /-- Every check of this file. -/
 def run (check : Check) : IO Unit := do
   quitChecks check
   restoreChecks check
   deleteChecks check
   shellChecks check
+  loadChecks check
 
 end LeanTests.UnsavedWork
