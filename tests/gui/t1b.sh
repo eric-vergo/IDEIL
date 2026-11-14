@@ -46,26 +46,40 @@ bpproj() {
 # bpenv <dir>: print the app settings for a fake blueprint project made by mkproj.sh in <dir>: the
 # embedded engine, ELAN_HOME, the URL opener and the tag of the fake server.
 bpenv() { echo "IDEIL_ENGINE=embedded ELAN_HOME=$1/elan IDEIL_OPEN_URL=$1/open.sh IDEIL_B1_TAG=ideil-b1-$(basename "$1")"; }
-# books_page <tag> <page> <result>: the flow t1b_books on <page> (a file), its first Open in Scratchpad link;
-# <result>: text of an output row after Enter. The template gets the page's title and the start of its code.
+# books_page <tag> <book> <page> <result>: the flow t1b_books on the book folder <book> served as the bundled
+# Reference by the documentation server (a stand-in manual beside it), on its page <page> (a path in the book, its
+# first Open in Scratchpad link); <result>: text of an output row after Run. The template gets the page's title, its
+# path and the start of its code. The fill from the book in its own window must raise no window (`go <id> main` in
+# the log).
 books_page() {
   local w; w="$(mktemp -d "/tmp/ideil-t1b-books-$1.XXXXXX")"
-  python3 -I - tests/gui/t1b_books.txt "$2" "$3" "$1" >"$w/t1b_books.txt" <<'PY' || { echo "t1b: FAIL (books $1: no link on $2)"; fail=1; return 1; }
+  mkdir -p "$w/docs" "$w/books"; cp -c -R "$2" "$w/books/reference"
+  printf '<!doctype html><title>Manual stand-in</title><p>Manual stand-in.</p>\n' > "$w/docs/index.html"
+  local html="$w/books/reference/${3}index.html"
+  python3 -I - tests/gui/t1b_books.txt "$html" "$3" "$4" "$1" >"$w/t1b_books.txt" <<'PY' || { echo "t1b: FAIL (books $1: no link on $html)"; fail=1; return 1; }
 import re, sys, urllib.parse
-"""Fill in the books flow's template from the page: its title, the start of its first link's code."""
-tpl, page, result, tag = sys.argv[1:5]
+"""Fill in the books flow's template from the page: its title, its path, the start of its first link's code."""
+tpl, page, path, result, tag = sys.argv[1:6]
 html = open(page, encoding="utf-8").read()
 title = re.search(r"<title>([^<]*)</title>", html).group(1)
 code = urllib.parse.unquote(re.search(r'href="lean:scratch/([^"]*)"', html).group(1))
 shown = code.replace("\n", "⏎").replace("\t", " ")[:30]
 out = open(tpl, encoding="utf-8").read()
-for k, v in (("@TITLE@", title), ("@CODE@", shown), ("@RESULT@", result), ("@TAG@", tag)):
+for k, v in (("@TITLE@", title), ("@PAGE@", path), ("@CODE@", shown), ("@RESULT@", result), ("@TAG@", tag)):
     out = out.replace(k, v)
 sys.stdout.write(out)
 PY
-  if run t1b_books "$w" "IDEIL_ENGINE=supervised IDEIL_SCRATCH_HISTORY=off IDEIL_WEB_TEST_URL=file://$2" tests/fixtures/ok.lean; then
-    summary="$summary($1)"; rm -rf "$w"
+  if run t1b_books "$w" "IDEIL_ENGINE=supervised IDEIL_SCRATCH_HISTORY=off IDEIL_DOCS=$w/docs IDEIL_BOOKS=$w/books" tests/fixtures/ok.lean; then
+    if grep -q "go	1	main" "$w/gui.log"; then
+      echo "t1b: FAIL (books $1: a fill from the book's own window raised the main window; $w/gui.log)"; fail=1
+    else summary="$summary($1)"; rm -rf "$w"; fi
   fi
+}
+# books_refused: the Open in Scratchpad link of the book fixture opened as a file (not served by IDEiL as a bundled
+# book): a press on it leaves the Scratchpad empty and the message says why (tests/gui/t1b_books_refused.txt).
+books_refused() {
+  local w; w="$(mktemp -d /tmp/ideil-t1b-books-refused.XXXXXX)"; cp tests/fixtures/web/book-page.html "$w/"
+  run t1b_books_refused "$w" "IDEIL_ENGINE=off IDEIL_SCRATCH_HISTORY=off IDEIL_WEB_TEST_URL=file://$w/book-page.html" tests/fixtures/ok.lean && rm -rf "$w"
 }
 for f in $flows; do
   case "$f" in
@@ -77,14 +91,14 @@ for f in $flows; do
       pkill -f "ideil-b1-$(basename "$w")" 2>/dev/null ;;
     # TR3 begin
     gate)  # SECURITY S-5, S-6: a page's lean: links and links to other sites act only after a press in the page
-      w="$(mktemp -d /tmp/ideil-t1b-gate.XXXXXX)"; cp tests/fixtures/web/web-gate.html "$w/"; : >"$w/inject"
+      w="$(mktemp -d /tmp/ideil-t1b-gate.XXXXXX)"; mkdir -p "$w/docs"; cp tests/fixtures/web/web-gate.html "$w/docs/index.html"; : >"$w/inject"
       printf '#!/bin/sh\necho "$1" >> "%s/opened.txt"\n' "$w" > "$w/open.sh"; chmod +x "$w/open.sh"; : >"$w/opened.txt"
       # the tap: once the address's place is in the log, at its middle, 200 points lower (in the page)
       ( for _ in $(seq 1 600); do
           xy="$(sed -n 's/^probe target web:url	\([0-9]*\) \([0-9]*\) \([0-9]*\) .*/\1 \2 \3/p' "$w/gui.log" 2>/dev/null | tail -1)"
           if [ -n "$xy" ]; then set -- $xy; echo "tap $(( $1 + $3 / 2 )) $(( $2 + 200 )) 30" >>"$w/inject"; break; fi
           sleep 0.1; done ) &
-      if run t1b_web_gate "$w" "IDEIL_ENGINE=off IDEIL_WEB_TEST_URL=file://$w/web-gate.html IDEIL_OPEN_URL=$w/open.sh IDEIL_GUI_INJECT=$w/inject" "$w"; then
+      if run t1b_web_gate "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$w/docs IDEIL_OPEN_URL=$w/open.sh IDEIL_GUI_INJECT=$w/inject" "$w"; then
         np="$(grep -c pressed "$w/opened.txt")"; ns="$(grep -c script "$w/opened.txt")"
         if [ "$np" -ge 1 ] && [ "$np" -le 3 ] && [ "$ns" = 0 ]; then summary="$summary gate:opens=$np"; rm -rf "$w"
         else echo "t1b: FAIL (gate: browser opens: $np pressed (want 1 to 3), $ns by the page's script (want 0); $w/opened.txt)"; fail=1; fi
@@ -112,11 +126,13 @@ for f in $flows; do
       w="$(mktemp -d /tmp/ideil-t1b-ownsrc.XXXXXX)"; mkdir -p "$w/src/Ideil/Core" "$w/src/c" "$w/proj"
       cp Ideil.lean lakefile.lean "$w/src/"; cp Ideil/Core/Buffer.lean "$w/src/Ideil/Core/"; cp c/ideil_sys.c "$w/src/c/"
       printf 'x\n' > "$w/src/MANIFEST.lean.txt"; printf -- '-- outside\n' > "$w/outside.lean"
-      run d4_source "$w/proj" "IDEIL_ENGINE=off IDEIL_SOURCE=$w/src IDEIL_WEB_TEST_URL=file://$root/tests/fixtures/web/d4-source.html" "$w/proj" && rm -rf "$w" ;;
+      mkdir -p "$w/docs"; cp tests/fixtures/web/d4-source.html "$w/docs/index.html"
+      run d4_source "$w/proj" "IDEIL_ENGINE=off IDEIL_SOURCE=$w/src IDEIL_DOCS=$w/docs" "$w/proj" && rm -rf "$w" ;;
     gesture)  # round 6 F-2: lean: links act only when followed by the user; lean:source stays in the folder (QA9-204)
       w="$(mktemp -d /tmp/ideil-t1b-gesture.XXXXXX)"; mkdir -p "$w/F2"; cp tests/fixtures/web/f2-gesture.html "$w/"
       printf 'namespace F2\n\ntheorem gesture : True := trivial\n\nend F2\n' > "$w/F2/Gesture.lean"
-      run f2_web_gesture "$w" "IDEIL_ENGINE=off IDEIL_WEB_TEST_URL=file://$w/f2-gesture.html" "$w" && rm -rf "$w" ;;
+      mkdir -p "$w/docs"; cp tests/fixtures/web/f2-gesture.html "$w/docs/index.html"
+      run f2_web_gesture "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$w/docs" "$w" && rm -rf "$w" ;;
     noper)  # the real Noperthedron site when built: theme switch persistence, lean:decl, Reveal, Ready to Prove, graph
       if [ -f /tmp/noper5/_out/site/html-multi/index.html ] && [ -f /tmp/noper5/lakefile.lean ]; then
         w="$(mktemp -d /tmp/ideil-t1b-noper.XXXXXX)"; rsync -a --exclude .lake --exclude .git /tmp/noper5/ "$w/noper/"
@@ -348,12 +364,16 @@ PY
       fi ;;
     # TR4 end
     # LB1 begin
-    books)  # Open in Scratchpad: a book page's code block into the Scratchpad beside a Lean file, then Enter runs
-      # it; on tests/fixtures/web/book-page.html, and on a page of the built Theorem Proving in Lean when
-      # scripts/books-build.sh has built it (IDEIL_BOOKS_DIR, default .lake/books)
-      tpil="${IDEIL_BOOKS_DIR:-$root/.lake/books}/site/tpil/Dependent-Type-Theory/index.html"
-      books_page "fixture" "$root/tests/fixtures/web/book-page.html" "42"
-      if [ -s "$tpil" ]; then books_page "tpil" "$tpil" "ok: "; else summary="$summary books-tpil:skipped(not built)"; fi ;;
+    books)  # Open in Scratchpad: a bundled book's code block into the Scratchpad beside a Lean file, then its Run
+      # button runs it (Enter does not); on tests/fixtures/web/book-page.html, and on a page of the built Theorem
+      # Proving in Lean when scripts/books-build.sh has built it (IDEIL_BOOKS_DIR, default .lake/books), each served
+      # as the bundled book; then the fixture as a file, whose link is refused
+      tpil="${IDEIL_BOOKS_DIR:-$root/.lake/books}/site/tpil"
+      fx="$(mktemp -d /tmp/ideil-t1b-books-fx.XXXXXX)"; cp tests/fixtures/web/book-page.html "$fx/index.html"
+      books_page "fixture" "$fx" "" "42"; rm -rf "$fx"
+      if [ -s "$tpil/Dependent-Type-Theory/index.html" ]; then books_page "tpil" "$tpil" "Dependent-Type-Theory/" "ok: "
+      else summary="$summary books-tpil:skipped(not built)"; fi
+      books_refused ;;
     # LB1 end
     # LB3 begin
     library)  # the Library on a local file:// source (nothing from the network): Get (licence refused, then

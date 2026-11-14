@@ -3,9 +3,9 @@
  * The web tabs' navigation delegate (shared by every tab); it only reports, Lean decides (Ideil.UI.WebGate):
  * - lean: / ideil: links are cancelled and pushed as `jump <url>` when WebKit says the user followed them
  *   (`userNav`), else as `blocked <url>` (a page script's navigation; Lean counts it);
- * - a link or form in the main frame, or a target=_blank window, to an http(s) origin other than the tab's
- *   own (the origin of the last page IDEiL loaded) is cancelled and pushed as `open <url>`: Lean opens it in
- *   the system browser (IDEIL_WEB_EXTERNAL=tab: in the tab) after a press in the page, a few at a time;
+ * - a main-frame navigation (a link, a form, a script, a refresh, a redirect) to an http(s) origin other than
+ *   the tab's own (the origin of the last page IDEiL loaded), and every new window, is cancelled and pushed as
+ *   `open <url>`: Lean decides (Ideil.UI.WebScheme: the browser for http, https, mailto; refused otherwise);
  * - other main-frame navigations are pushed as `nav <url>`; `done <url>` when a load finishes, then `hist
  *   <b><f>` (1 / 0: back / forward history exists) and `title <t>`; a failed provisional load goes to
  *   ideil_webview_failed unless a newer load superseded it (cancelled or interrupted). Main thread. Objective-C (ARC): WebKit's delegate protocols. */
@@ -47,10 +47,9 @@ static BOOL userNav(WKNavigationAction *a) {
     decisionHandler:(void (^)(WKNavigationActionPolicy))h {
   NSURL *u = a.request.URL; NSString *s = u.scheme.lowercaseString; long i = ideil_webview_id(v);
   BOOL main = !a.targetFrame || a.targetFrame.isMainFrame;
-  BOOL link = a.navigationType == WKNavigationTypeLinkActivated || a.navigationType == WKNavigationTypeFormSubmitted;
   if ([s isEqualToString:@"lean"] || [s isEqualToString:@"ideil"]) {
     ideil_webview_push(userNav(a) ? @"jump" : @"blocked", i, u.absoluteString); h(WKNavigationActionPolicyCancel); return; }
-  if (main && link && external(v, u)) {
+  if (main && external(v, u)) {
     ideil_webview_push(@"open", i, u.absoluteString); h(WKNavigationActionPolicyCancel); return; }
   if (main) ideil_webview_push(@"nav", i, u.absoluteString);
   h(WKNavigationActionPolicyAllow);
@@ -72,13 +71,12 @@ static BOOL superseded(NSError *e) {
   if (getenv("IDEIL_WEB_TRACE")) NSLog(@"ideil web provisional fail %@ %ld", e.domain, (long)e.code);
   if (!superseded(e)) ideil_webview_failed(v, ideil_webview_id(v), e);
 }
-- (WKWebView *)webView:(WKWebView *)v createWebViewWithConfiguration:(WKWebViewConfiguration *)c  /* target=_blank: open, or load in place */
+- (WKWebView *)webView:(WKWebView *)v createWebViewWithConfiguration:(WKWebViewConfiguration *)c  /* target=_blank: open */
     forNavigationAction:(WKNavigationAction *)a windowFeatures:(WKWindowFeatures *)f {
   NSString *s = a.request.URL.scheme.lowercaseString;  /* a lean: / ideil: window: as a link in place */
   if ([s isEqualToString:@"lean"] || [s isEqualToString:@"ideil"])
     ideil_webview_push(userNav(a) ? @"jump" : @"blocked", ideil_webview_id(v), a.request.URL.absoluteString);
-  else if (external(v, a.request.URL)) ideil_webview_push(@"open", ideil_webview_id(v), a.request.URL.absoluteString);
-  else [v loadRequest:a.request];
+  else ideil_webview_push(@"open", ideil_webview_id(v), a.request.URL.absoluteString);
   return nil;
 }
 @end
