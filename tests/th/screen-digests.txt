@@ -26,7 +26,7 @@ theme-editor d2f9abed6f14f7a1
 markdown 75f3dd7c4dbc0303
 search-side 924c3cd7c1c74745
 tree-new-file 8c1873e088f5f8e0
-math a55c1bd8f9139c30
+math 713f47ea9f3418fe
 zoom-in 601b1590c6de855d
 zoom-out 76ec259c35a9898b
 min-window b0671a385346f6d7
