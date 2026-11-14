@@ -744,6 +744,8 @@ def main : IO UInt32 := units% do
     LeanTests.FX8.run ck
     LeanTests.TrustRecords.run ck
     LocalHardening.run ck
+    R6B5aHit.run ck
+    V3Chrome.run ck
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1

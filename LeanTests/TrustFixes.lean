@@ -38,6 +38,9 @@ with the other modules of the same fixes).
    other sites and the documentation site are hooks: a test build's table gives them, the
    product's absence of one leaves IDEiL's own checker (its toolchain's `bin`), and the names are
    among those `scripts/product-check.sh static` looks for in the shipped binaries.
+6. **The panel's toolbar never covers a tab** (`PxPanel.pills`): in a 700 × 450 point window, on
+   every panel tab, each drawn tab ends left of the header's buttons and the active tab is drawn;
+   in a wide window every tab is drawn where it was.
 -/
 
 namespace LeanTests.TrustFixes
@@ -216,8 +219,43 @@ def hooks (check : Check) : IO Unit := do
     (["IDEIL_TOOLCHAIN", "IDEIL_GUI_NO_DIALOGS", "IDEIL_WEB_TEST_URL", "IDEIL_WEB_EXTERNAL",
       "IDEIL_DOCS_BASE"].all ns.contains) s!"{ns}"
 
+/-! ## 6. The panel's tabs and its toolbar -/
+
+/-- `s` with the panel open on tab `t`, settled. -/
+def onTab (s : State) (t : PanelTab) : State :=
+  R6B5aHit.settle { s with build := { s.build with visible := true },
+                           panel := { s.panel with tab := t } }
+
+/-- In a small window no drawn tab reaches the toolbar and the active tab is drawn. -/
+def panelTabs (check : Check) : IO Unit := do
+  let small := R6B5aHit.scene 700 450 #["/w/a.lean"]
+  for t in #[PanelTab.build, .problems, .references, .terminal, .search, .scratch] do
+    let s := onTab small t
+    let l := layout s
+    match l.px with
+    | none => check s!"panel at 700 x 450 ({repr t}): a pixel layout" false ""
+    | some p =>
+      let ps := PxPanel.pills s p l
+      let right := PxPanel.toolbarLeft s p l
+      check s!"panel at 700 x 450 ({repr t}): no tab under the toolbar, the active tab drawn"
+        (ps.all (fun pl => pl.box.x + pl.box.w ≤ right) && ps.any (·.tab == t))
+        s!"{ps.map fun pl => (pl.label, pl.box.x + pl.box.w)} right {right}"
+      if t == .search then
+        check "panel at 700 x 450 (Search): the case under test (all tabs would reach the toolbar)"
+          ((PxPanel.allPills s p).any fun pl => pl.box.x + pl.box.w > right) ""
+  let wide := onTab (R6B5aHit.scene 1440 900 #["/w/a.lean"]) .search
+  let l := layout wide
+  match l.px with
+  | some p =>
+    let ps := PxPanel.pills wide p l
+    let all := PxPanel.allPills wide p
+    check "panel at 1440 x 900: every tab drawn where it was"
+      (ps.size == all.size && (ps.zip all).all fun (a, b) => a.box.x == b.box.x) ""
+  | none => check "panel at 1440 x 900: a pixel layout" false ""
+
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
+  panelTabs check
   hooks check
   banner check
   closeRequest check
