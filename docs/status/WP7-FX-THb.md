@@ -100,6 +100,12 @@ Preconditions on main: TH4, TH8, TH16, FX-ENa (markers in `/tmp/ideil-merged/`).
 - Static: style, brand, purity (with the regenerated Non-Lean chapter), layer, local headers:
   PASS. `gui-flow-check.py` fails on `tests/gui/math_masks_mouse.txt:30`, a flow from main.
 
+After merging main (`94a73b00`, merge commit `97b6facc`): the build with `--wfail` of the
+default targets and every executable above passes; the package selector 288/0, `ideil-test`
+1082/0, the eight fuzz targets, the pty scenarios 129, 131-135, TH5b, TH7, TH8, TH9, TH18, 20, 84,
+112, `test_settings_files.py`, `test_th16.py`, the hidden GUI flow `th8_export`, and style,
+brand, purity, layer, local headers, trust-suites and toolchain-suites checks pass again.
+
 ## Notes
 
 - Failing on main's own binary (`/Users/eric/Github/IDEIL/.lake/build/bin/ideil-gui-test`, run
