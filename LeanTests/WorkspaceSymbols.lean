@@ -39,8 +39,11 @@ column of its name is one more than its codepoint column. -/
 def textE : String := "-- E\n/- 𝔽 -/ def W.emoji : Nat := 2\n"
 
 /-- Add module `W.E` (its name at UTF-16 column 13, codepoint column 12) and a private
-declaration to the workspace. -/
+declaration to the workspace, and a `lean-toolchain` naming a toolchain that is not installed:
+without the file the workspace would take elan's default toolchain on this machine, and the index
+would read that toolchain's modules too. -/
 def writeMore (root : System.FilePath) : IO Unit := do
+  IO.FS.writeFile (root / "lean-toolchain") "leanprover/lean4:v4.0.0-not-installed\n"
   IO.FS.writeFile (root / "W" / "E.lean") textE
   IO.sleep 20
   let i := FindReferences.mkIlean `W.E []

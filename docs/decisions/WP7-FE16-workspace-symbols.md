@@ -44,7 +44,7 @@ Checked in the source of Lean 4.35's server (the toolchain's `src/lean/Lean/Serv
   older ones) the server's own `workspace/symbol` answers (`Engine.workspaceSymbols`, new; the external client
   in `Ideil/Engine/External/Nav.lean`). A server that lacks it ("method not found") switches the feature off
   once with a note, as every other request of that client (`Limits.serverLacks`): "Go to Symbol in Workspace
-  is not available: the Lean server of v… does not answer workspace/symbol", shown in the picker.
+  is not available on Lean v…: its server does not answer workspace/symbol", shown in the picker.
 - **Off the main thread.** The bridge runs one search at a time on a dedicated task; keys typed meanwhile are
   answered once, for the newest query. The main thread only re-ranks the rows it has (VS Code's scorer over at
   most 1,000 rows, under 16 ms: the timing unit `WorkspaceSymbols.timing`).

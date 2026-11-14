@@ -49,3 +49,14 @@ done). Scratch `/tmp/fe16-*`.
       47/0; `ideil-test` 1078/0; `ideil-engine-test --external` 84/0; scenarios 04, 20, 44, 45, 95 OK;
       style, brand, purity, layer, headers, docs-coverage, feature-coverage, api, trust-suites,
       toolchain-suites PASS; manual chapters CommandReference, NonLean, Guide.Lean, Architecture.Project built.
+- [x] 10. Main `dd5b737c` merged (`14b9f3ac`; `LeanTests/Engine.lean`, `tests/engine/run.sh`, PURITY: both
+      sides kept, NonLean regenerated). EN4 resolves a project without `lean-toolchain` to elan's default, so
+      the hand-made fixture of `LeanTests/WorkspaceSymbols.lean` read the machine's toolchain modules too:
+      the fixture now names a toolchain that is not installed. EN4's `Limits.serverLacks` wording taken in
+      the engine check and the decision file. After the merge: `--wfail` build with every test and product
+      executable; gui units 277/0, timing shard 47/0; `ideil-test` 1078/0; `ideil-engine-test --external`
+      120/0; lanes beam436 27/1 and oldtclsp 27/2 (the workspace-symbol rows pass; the failures, "recovered:
+      checked again, the goal is back" and "pool: Back shows the first file's diagnostics again", fail the
+      same way on main `dd5b737c` built alone); scenarios 04, 20, 44, 45 OK, 95 OK on re-run (it timed out
+      three times under load, also once on main); static checks PASS; manual chapters built.
+

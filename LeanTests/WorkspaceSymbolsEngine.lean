@@ -127,7 +127,7 @@ def run (check : Check) : IO Unit := do
     let note2 := (← eng.status).note?
     let second ← attempt
     let asked := (← LeanTests.R6B3Client.logLines log).filter (· == "workspace/symbol")
-    let want := "Go to Symbol in Workspace is not available: the Lean server of v4.0.0 does \
+    let want := "Go to Symbol in Workspace is not available on Lean v4.0.0: its server does \
       not answer workspace/symbol"
     check "workspace symbols, external: a server without the request switches the search off"
       (first == want && second == want) s!"{first} / {second}"
