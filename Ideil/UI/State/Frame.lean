@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.State.Layout
 import Ideil.UI.State.Engine
 import Ideil.UI.HoverFlow
+import Ideil.UI.PanelRows
 
 /-!
 # Frame preparation
@@ -247,12 +248,13 @@ def prepareInfoLay (s : State) : State := Id.run do
   return s.modifyDoc fun d => { d with info := { d.info with lay? := some lay } }
 
 /-- `prepareFrameGroup` and `prepareTexGroup` for the focused group and the other group's visible
-tab, every text tab's `refreshInvisible`, the infoview's layout (`prepareInfoLay`) and the hover's
-(`PxHover.prepareHoverFlow`). -/
+tab, every text tab's `refreshInvisible`, the infoview's layout (`prepareInfoLay`), the hover's
+(`PxHover.prepareHoverFlow`) and the panel list's wheel view in its normal form against the list
+shown (`panelViewNorm`). -/
 def prepareFrame (s : State) : State :=
   let s := s.prepareFrameGroup.prepareTexGroup
   let s := if s.isSplit then s.swapped.prepareFrameGroup.prepareTexGroup.swapped else s
-  PxHover.prepareHoverFlow s.refreshInvisible.prepareInfoLay
+  PxHover.prepareHoverFlow s.refreshInvisible.prepareInfoLay.panelViewNorm
 
 end State
 

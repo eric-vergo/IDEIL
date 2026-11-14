@@ -977,6 +977,9 @@ test_libs
   -- FX7 begin
   | FarJumpTests FarJump  -- far jumps in very large files: the frame, the catch-up, the outline
   -- FX7 end
+  -- FX-FE2 begin
+  | ViewConsistencyTests ViewConsistency  -- a changed view drawn in its normal form, presses on it
+  -- FX-FE2 end
   -- FX3 begin
   | GoalTimingTests GoalTiming  -- when the infoview asks for the goals after cursor moves
   -- FX3 end
