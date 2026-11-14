@@ -21,7 +21,8 @@ the text on screen, the named targets) instead of on pixels.
 
 * `tab`, `title`, `file`, `kind`: the active tab's name, the window title (`name • — IDEiL`), its
   path, its kind.
-* `cursor`, `line`, `lines`: `line:col` (1-based), the cursor line's text, the line count.
+* `cursor`, `line`, `lines`, `scroll`: `line:col` (1-based), the cursor line's text, the line count,
+  the first line the focused editor shows (1-based).
 * `dirty`, `readonly`, `diags`: `true` / `false`, the diagnostics count.
 * `progress`: `line <n>` while the engine elaborates line n of the file (1-based), `idle`
   otherwise (also before the file's worker reported anything).
@@ -180,6 +181,7 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   | ["cursor"] => s!"{cur.line + 1}:{cur.col + 1}"
   | ["line"] => s.cur.buf.lines.getD cur.line ""
   | ["lines"] => toString s.cur.buf.lines.size
+  | ["scroll"] => toString (s.scrollLine + 1)
   | ["dirty"] => b2s s.doc.dirty
   | ["readonly"] => b2s s.readOnly
   | ["diags"] => toString s.diagnostics.size
