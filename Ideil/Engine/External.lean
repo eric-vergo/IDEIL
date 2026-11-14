@@ -625,7 +625,7 @@ def readerLoop (st : State) (c : Conn) (stdout : Fd) : IO Unit := do
           st.lastError.set (some (Client.exitReport st.cfg.label code tail))
           st.docs.modify fun m =>
             m.fold (init := m) fun m u d => m.insert u { d with busy := false })
-        s!"{st.cfg.label} exited")
+        s!"{st.cfg.label} exited" (recheck := true))
 
 /-- The server's stderr into the tail, until it ends. -/
 def stderrLoop (st : State) (fd : Fd) : IO Unit := do

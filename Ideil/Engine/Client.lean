@@ -356,17 +356,19 @@ def tailText (cl : Client Id Resp) : IO String :=
 
 /-- The reader's epilogue when the child's output ended: the child is no longer alive; when it is
 still the `current` one, wait up to `ms` for its exit code (with `stderr` also for the end of its
-stderr), give `report` the code and the stderr tail, and fail every pending request with `why`.
+stderr), give `report` the code and the stderr tail, and fail every pending request with `why`;
+with `recheck` only when it is still the current one after that wait.
 The output of a replaced or detached child ends silently. -/
 def endOfOutput (cl : Client Id Resp) (l : Link) (current : IO Bool) (ms : Nat)
-    (report : Option UInt32 → String → IO Unit) (why : String) (stderr : Bool := false) :
-    IO Unit := do
+    (report : Option UInt32 → String → IO Unit) (why : String) (stderr : Bool := false)
+    (recheck : Bool := false) : IO Unit := do
   l.alive.set false
   if ← current then
     l.awaitExit ms stderr
-    -- a restart while the exit code was awaited made another child current: its requests and
-    -- its error state are not this child's to end
-    if ← current then
+    -- with `recheck`, a restart while the exit code was awaited made another child current: its
+    -- requests and its error state are not this child's to end (the supervised engine's report
+    -- itself may switch to its fallback, so it always reports)
+    if !recheck || (← current) then
       report (← l.exitCode.get) (← cl.tailText)
       cl.failPending why
 
