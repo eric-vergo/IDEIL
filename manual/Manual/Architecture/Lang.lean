@@ -101,7 +101,9 @@ open Ideil.Lang in
 {name}`Ideil.Lang.Scan.scanLine` dispatches to the language's scanner with its carried state
 ({name}`Ideil.Lang.Scan.LineState` is the sum of the languages' states), and every scanner
 reuses the same small character-array helpers ({api}`Ideil.Lang.Chars`, re-exported with a few more
-by {api}`Ideil.Lang.ScanUtil`).
+by {api}`Ideil.Lang.ScanUtil`). A line of {name}`Ideil.Core.Text.tokenLimit` codepoints or more is
+not scanned: every `scanLine` returns no spans and its state unchanged, and so do the math scanner's
+`scanLine` and `inMathAt`, so a very long line costs nothing to colour.
 
 # The Lean Lexer
 %%%

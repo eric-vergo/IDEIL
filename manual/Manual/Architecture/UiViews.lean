@@ -356,7 +356,10 @@ the tab; the views only read it.
 : The math spans and the enclosing symbols
 
   The formulas of the lines down to the bottom of the screen, and the outline symbols around the
-  caret (the breadcrumbs), each recomputed only when the text or the caret moved. The math cache
+  caret (the breadcrumbs), each recomputed only when the text or the caret moved; the symbols'
+  cache (`EditorDoc.encCache`) also holds the innermost symbol's index (`EditorDoc.currentSymIdx?`,
+  `enclosingIdx`, `encEntry`), which the outline's highlight reads (`Chrome.currentSymbol?`)
+  instead of searching the outline every frame. The math cache
   also lists the lines that end display math, so the editor's scrollbar adds up the block rows of
   those lines only, not of every line above the view.
 

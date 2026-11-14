@@ -167,7 +167,8 @@ state at the start of each line (`startOf`); the editor has these cached for eve
 drawn, so a backward scan never re-lexes from the top of the file, and a forward scan carries the
 state along from the cursor's line. The scan stops after {lean}`Ideil.Edit.Brackets.maxLines` lines
 either way, which bounds the cost of a lone bracket in a long file. Only brackets of the same pair
-are counted, as in VS Code.
+are counted, as in VS Code. On a line too long to tokenise every bracket counts, and the scan reads
+at most {name}`Ideil.Core.Text.tokenLimit` codepoints of it (`Brackets.readFrom`).
 
 # Line Diff
 %%%

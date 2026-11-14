@@ -263,8 +263,13 @@ including the places where two similar-looking functions must stay different.
 
   Padding, `takeWithin` (the longest prefix whose widths fit a budget, with the width function
   passed in, so the same code measures terminal cells and GUI points),
-  {name}`Ideil.Core.Text.plural`, `leadingSpaces`, `oneLine`. Lengths are codepoints unless a width
-  function is given.
+  {name}`Ideil.Core.Text.plural`, `leadingSpaces` (which reads only the leading blanks), `oneLine`.
+  Lengths are codepoints unless a width function is given. The limits for very long lines live
+  here: {name}`Ideil.Core.Text.renderLimit` (10,000 codepoints drawn, VS Code's
+  `editor.stopRenderingLineAfter`) and {name}`Ideil.Core.Text.tokenLimit` (20,000: not tokenised,
+  `tooLongToLex`), with the helpers that read only what is shown: `shownPart`, `cutForView`,
+  `window` (by bytes on an ASCII line), `lineEndFrom`, `cutLongLines`, `overflowCount` (the
+  marker's size text).
 
 : {api}`Ideil.Core.Hex` — hexadecimal digits
 
