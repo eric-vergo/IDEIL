@@ -36,8 +36,9 @@ open Ideil.Core
 
 namespace EngineBridge
 
-/-- Ends the frame loop's idle wait from any thread: the GUI installs its wake (`IdeilGui.Raylib.rlWake`);
-the terminal, whose loop reads its input with a short timeout, and the tests leave it a no-op. -/
+/-- Ends the frame loop's idle wait from any thread: the GUI installs its wake
+(`IdeilGui.Raylib.rlWake`); the terminal, whose loop reads its input with a short timeout, and the
+tests leave it a no-op. -/
 initialize answerWake : IO.Ref (IO Unit) ← IO.mkRef (pure ())
 
 /-- The goals of the last answer that woke the frame loop (`startGoals`). -/

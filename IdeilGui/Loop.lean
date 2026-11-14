@@ -521,9 +521,10 @@ structure TickIn where
 backend wants none: the loop then waits for input, 16 ms while input is recent (in the last
 second, and a frame drawn in the last 500 ms), else `bgIdleMs`. A frame that only background work
 wants (no input for `bgQuietMs`, nothing fading or due, no engine answer that changed the goals)
-is held until `bgFrameMs` after the last one. Otherwise the frame is drawn now; frames that follow each other are spaced by the display's
-refresh interval in the backend (`Backend.endFrame`), so a moving view draws at the display's
-rate and a still one draws nothing. -/
+is held until `bgFrameMs` after the last one. Otherwise the frame is drawn now; frames that
+follow each other are spaced by the display's refresh interval in the backend
+(`Backend.endFrame`), so a moving view draws at the display's rate and a still one draws
+nothing. -/
 def tickPlan (i : TickIn) : Tick :=
   if !i.needFrame && !i.due && i.drawn && !i.wanted then
     .idle (if i.now < i.activeUntil && i.now < i.inputAt + 1000 then 16 else bgIdleMs)
