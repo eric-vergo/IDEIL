@@ -23,9 +23,9 @@ for real, with the shell's trust chokepoint) on a small project on disk, with wo
    URL (`#node=<label>`), a press on the toolbar's `Lean` reads the node's declarations from the
    site's manifest and opens the file at the line too;
 2. **a restricted folder**: Blueprint: Open serves nothing and opens the trust prompt instead;
-   with the prompt answered Stay restricted, the same links from a page of IDEiL's own manual (served
-   in any mode) still open the file at the line (reading a file and finding a declaration run none
-   of the folder's code), and a `lean:scratch/` link from a bundled book's page fills the
+   with the prompt answered Stay restricted, the same links from a page of IDEiL's own manual
+   (served in any mode) still open the file at the line (reading a file and finding a declaration
+   run none of the folder's code), and a `lean:scratch/` link from a bundled book's page fills the
    Scratchpad; the same links from a file's page are refused, with the reason;
 3. **the GUI flows' copy of a real site** (`tests/gui/site-copy.sh`, the `nodeview` and `stats`
    flows of `tests/gui/t1b.sh`): a project whose `lake-manifest.json` is newer than its built

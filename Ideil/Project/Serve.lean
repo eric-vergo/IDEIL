@@ -568,7 +568,8 @@ partial def readHead (c : Fd) (ms : Nat := deadlineMs) : IO (Option ByteArray) :
 its end, 400 when it is not UTF-8 or not a request, else `respond`'s. -/
 def answerHead (site : Site) (raw : ByteArray) : IO ByteArray := do
   let some stop := findBytes raw "\r\n\r\n" 0
-    | if raw.size > maxHeadBytes then return textResponse 431 "Request Header Fields Too Large" "GET"
+    | if raw.size > maxHeadBytes then
+        return textResponse 431 "Request Header Fields Too Large" "GET"
       else return textResponse 400 "Bad Request" "GET"
   let some headTxt := String.fromUTF8? (raw.extract 0 stop)
     | return textResponse 400 "Bad Request" "GET"

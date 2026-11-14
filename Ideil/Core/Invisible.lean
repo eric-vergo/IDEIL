@@ -188,7 +188,8 @@ termination_by s.utf8ByteSize - i
 U+034F; `D8 9C` U+061C; `E1 85 9F`, `E1 85 A0`, `E1 9E B4`, `E1 9E B5`, `E1 A0 8B`–`8F`;
 `E2 80 8B`–`8F`, `E2 80 A8`–`AE`, `E2 81 A0`–`A4`, `E2 81 A6`–`AF`; `E3 85 A4` U+3164; `EF BB BF`
 U+FEFF, `EF BE A0` U+FFA0, `EF B8 80`–`8F` the variation selectors; `F3 A0 80`, `F3 A0 81` the
-tags, `F3 A0 84`–`87` the supplementary variation selectors): a loop over the bytes with no allocation, so a line
+tags, `F3 A0 84`–`87` the supplementary variation selectors): a loop over the bytes with no
+allocation, so a line
 without any (nearly every line, Unicode notation included) costs one pass over its bytes. -/
 def mayHold (line : String) : Bool := holdsFrom line 0
 

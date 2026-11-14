@@ -82,9 +82,7 @@ import LeanTests.HotExit
 import LeanTests.UnsavedWork
 import LeanTests.WorkspaceTrust
 import LeanTests.WebJumpTrust
--- FX-TR1 begin
 import LeanTests.WebLinkSource
--- FX-TR1 end
 import LeanTests.TrustPrompt
 import LeanTests.InvisibleChars
 import LeanTests.ProductBuild

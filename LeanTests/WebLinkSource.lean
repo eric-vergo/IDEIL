@@ -51,7 +51,7 @@ def pressEv (id : Nat := 1) : Event := ev "focus" "page" id
 
 /-- A book's code: two commands over three lines, the first one long. -/
 def code : String :=
-  "#eval IO.println \"first command of the page\" -- a long first line that the row starts with\n" ++
+  "#eval IO.println \"first command of the page\" -- a long first line the row starts with\n" ++
   "theorem t : True := by\n  trivial"
 
 /-- `lean:scratch/` with `code`. -/
@@ -139,7 +139,8 @@ def scratch (check : Check) : IO Unit := do
     let (r, c) := evs s [pressEv, ev "jump" scratchLink]
     check s!"A1 a pressed scratch link from {what}: the input stays empty and the message says why"
       (r.scratch.input.isEmpty && !r.scratch.fromPage && r.navReq?.isNone &&
-        r.message.startsWith "Only the books that come with IDEiL can put code") s!"{r.message} {c.size}"
+        r.message.startsWith "Only the books that come with IDEiL can put code")
+      s!"{r.message} {c.size}"
   -- from a book: filled, the focus kept
   let s := withTab bookPage
   let (r, c) := evs s [pressEv, ev "jump" scratchLink]

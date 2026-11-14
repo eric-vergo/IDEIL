@@ -232,7 +232,8 @@ def messageOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run d
     (s.theme.fgOr .panel s.theme.editor.fg)]
 
 /-- The Scratchpad's chrome over its cells (VS Code's Debug Console as the model): the
-hint in the UI font (none over a page's code), the rows' marks (`›` `✓` `✗`) as codicons (`chevron-right`, `check`, `error`),
+hint in the UI font (none over a page's code), the rows' marks (`›` `✓` `✗`) as codicons
+(`chevron-right`, `check`, `error`),
 the input line under a 1 point rule with a `chevron-right` in place of `λ>`. The text stays cells
 (the editor font). -/
 def scratchOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do

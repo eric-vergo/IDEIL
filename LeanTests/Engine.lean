@@ -825,7 +825,8 @@ def bigMessageTests (r : IO.Ref Result) : IO Unit := do
   let _ ← eng.waitIdle 120000
   let ds2 ← eng.diagnostics
   check r "A3 an error added after it is shown (the push is not lost)"
-    (ds2.any fun d => d.severity == .error && d.range.start.line == 1) s!"{repr (ds2.map (·.range))}"
+    (ds2.any fun d => d.severity == .error && d.range.start.line == 1)
+    s!"{repr (ds2.map (·.range))}"
   let sc ← eng.evalScratch "#eval \"\".pushn 'b' 17500000"
   check r "A3 a scratch answer of that size arrives, cut with its marker"
     (sc.any fun d => (d.message.splitOn "more bytes of this message not shown").length == 2)
