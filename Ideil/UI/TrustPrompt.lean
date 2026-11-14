@@ -74,6 +74,35 @@ def trustDialog (ts : Array TrustSubject) (why : Array String := #[]) : Dialog :
   { title, body := body ts why, sel := 1,
     buttons := #[(trustLabel, .run .trustGrant), (stayLabel, .cancel)] }
 
+/-- The title of `Workspace: Manage Trust…`'s dialog for a trusted folder. -/
+def manageTitle : String := "Workspace Trust"
+
+/-- The **Stop Trusting** button's label. -/
+def stopLabel : String := "Stop Trusting"
+
+/-- The trust records that cover subjects `ts`, each once, in order. -/
+def records (ts : Array TrustSubject) : Array String :=
+  ts.foldl (fun acc t => t.records.foldl (fun a r => if a.contains r then a else a.push r) acc) #[]
+
+/-- The body of `Workspace: Manage Trust…` for trusted subjects `ts`: their state, the trusted
+folders that cover them (VS Code's Manage Workspace Trust lists the trusted folders), and what
+**Stop Trusting** does. A record shown is a folder `/` stands for every folder. -/
+def manageBody (ts : Array TrustSubject) : Array String :=
+  let rs := records ts
+  #["Trusted: Lean, Lake, Git and the blueprint site are on for"] ++
+    ts.map (fun t => s!"  {t.kind.noun}: {t.path}") ++
+    #["", if rs.size == 1 then "The trusted folder that covers it:"
+      else "The trusted folders that cover it:"] ++
+    rs.map (fun r => s!"  {if r.isEmpty then "/" else r}") ++
+    #["", "Stop Trusting removes these records: the folder's engines,",
+      "builds and sites stop, and it is in restricted mode."]
+
+/-- `Workspace: Manage Trust…` for trusted subjects `ts`: their state and records, with **Stop
+Trusting** (it removes `records ts`) and **Close**, selected, so Enter alone changes nothing. -/
+def manageDialog (ts : Array TrustSubject) : Dialog :=
+  { title := manageTitle, body := manageBody ts, sel := 1,
+    buttons := #[(stopLabel, .revokeTrust (records ts)), ("Close", .cancel)] }
+
 /-- The message line while the prompt is up (the terminal UI reads it as the question). -/
 def question (ts : Array TrustSubject) : String :=
   s!"Trust {names ts}? Its code runs when IDEiL checks it ({trustLabel} / {stayLabel})"

@@ -52,6 +52,8 @@ inductive DialogAction where
   /-- Delete `p` (the file tree's `Delete…`): to the Trash when `toTrash`, else for good (only
   from a dialog that says so: no Trash, or VS Code's question after the Trash failed). -/
   | deletePath (p : System.FilePath) (toTrash : Bool)
+  /-- Remove the trust `records` (**Stop Trusting** in `Workspace: Manage Trust…`). -/
+  | revokeTrust (records : Array String)
 deriving Repr, BEq, Inhabited
 
 /-- A modal dialog: title, body lines, buttons `(label, action)`, the selected button. -/

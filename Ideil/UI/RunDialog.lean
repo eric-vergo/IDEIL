@@ -66,6 +66,8 @@ def dialogRun (run : Command → State → State × Array Cmd) (s : State) (a : 
   | .replaceAll => (s0.setSearch fun st => { st with phase := .idle }).doReplace
   | .run c => run c s0
   -- the shell deletes, `treeMsg` answers
+  -- the shell removes the records, `trustRevokedMsg` answers
+  | .revokeTrust rs => (s0.withMessage "Stopping trust…", #[.io (.revokeTrust rs)])
   | .deletePath p toTrash =>
     (s0.withMessage s!"Deleting {p.fileName.getD p.toString}…", #[.io (.deletePath p toTrash)])
 

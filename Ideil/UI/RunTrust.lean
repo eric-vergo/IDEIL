@@ -25,7 +25,15 @@ The reducer side of the trust prompt and banner (`Ideil/UI/TrustPrompt.lean`). W
   (`gitKick` asks for one after a `docSwitched`), and runs a blueprint open or an extraction the
   refusal kept (`SiteState.afterTrust?`, `SiteState.extractAfterTrust`).
 * **Stay restricted** closes the prompt and writes nothing.
-* `Workspace: Manage Trust…` (`trustManage`) opens the prompt for the restricted subjects.
+* `Workspace: Manage Trust…` (`trustManage`) opens the prompt for the restricted subjects; when
+  everything here is trusted it shows the folder's state and the trusted folders that cover it
+  (`TrustPrompt.manageDialog`), with **Stop Trusting**, as VS Code's Manage Workspace Trust can
+  take trust back.
+* **Stop Trusting** (`AppJob.revokeTrust`): the shell removes the records; the answer
+  (`trustRevokedMsg`) puts the subjects in restricted mode at once (the banner shows, the prompt is
+  not opened again by itself), stops the served site and a running build, restarts the engine
+  (whose start path now refuses: the tab's engine and the folder's kept engines stop) and checks
+  the root and the file again.
 * **The banner's mouse** (`trustBannerMouse`): **Trust…** opens the prompt, `×` closes the banner.
 
 With trust off nothing here runs: no check is sent, no prompt or banner is shown.
@@ -123,7 +131,37 @@ def trustManage (s : State) : State × Array Cmd :=
     let ts := ((s.trust.root?.map (·.subjects)).getD #[]) ++
       ((s.trust.doc?.map (·.subjects)).getD #[])
     if ts.isEmpty then s.say "Nothing here runs code of its own: there is nothing to trust" else
-    s.say s!"Trusted: {TrustPrompt.names ts}"
+    if (TrustPrompt.records ts).isEmpty then s.say s!"Trusted: {TrustPrompt.names ts}" else
+    ({ s.openDialog (TrustPrompt.manageDialog ts) with
+       message := s!"Trusted: {TrustPrompt.names ts}" }, #[])
+
+/-- `AppMsg.trustRevoked`: **Stop Trusting** was recorded. The subjects the records covered are in
+restricted mode at once and count as asked (the banner shows; the prompt does not open by itself,
+as VS Code's window after Don't Trust); the served site stops, a running build is cancelled, the
+engine restarts (its start path refuses now, so the tab's engine and the folder's kept engines
+stop) and the root and the file are checked again. -/
+def trustRevokedMsg (s : State) (rs : Array String) (ok : Bool) : State × Array Cmd :=
+  if !ok then
+    s.say "Could not remove the trust: no trust file is set, or it cannot be written"
+  else
+  let covered (t : TrustSubject) : Bool := t.records.any rs.contains
+  let down (i : TrustInfo) : TrustInfo :=
+    { i with subjects := i.subjects.map fun t =>
+               if covered t then { t with level := .restricted, records := #[] } else t }
+  let v := s.trust
+  let gone := ((v.root?.map (·.subjects)).getD #[] ++ (v.doc?.map (·.subjects)).getD #[]).filter
+    covered |>.map (·.path)
+  let s := { s with trust := { v with root? := v.root?.map down, doc? := v.doc?.map down,
+                                      asked := v.asked ++ gone.filter (!v.asked.contains ·),
+                                      hidden := v.hidden.filter (!gone.contains ·) } }
+  let names := ", ".intercalate (gone.map fun p => (System.FilePath.mk p).fileName.getD p).toList
+  let (s, site) := s.stopSite
+  let build : Array Cmd := if s.build.data.running then #[.blueprint .cancelBuild] else #[]
+  let again : Array Cmd :=
+    (if v.rootAsked.isEmpty then #[] else #[.io (.checkTrust v.rootAsked false)]) ++
+    (if v.docAsked.isEmpty then #[] else #[.io (.checkTrust v.docAsked true)])
+  (s.withMessage s!"Stopped trusting {names}: restricted mode",
+    site ++ build ++ #[.restartEngine] ++ again ++ #[.redraw])
 
 /-- The mouse on the banner: a left press on **Trust…** opens the prompt, on `×` closes the banner
 for its subjects (this session); elsewhere on the row nothing. `none`: not on the banner. -/

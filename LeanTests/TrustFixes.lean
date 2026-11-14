@@ -47,6 +47,12 @@ with the other modules of the same fixes).
    workspace root no longer exists, with its notice, as VS Code restores the backups of a missing
    folder in an empty window; a start in another folder leaves it alone, and a copy of a root that
    still exists is never taken.
+8. **Stop Trusting** (`Workspace: Manage Trust…` on a trusted folder): the dialog shows the
+   folder's state and the trusted folders that cover it, with **Stop Trusting** and **Close**
+   (Close selected); Stop Trusting removes exactly those records; its answer puts the folder in
+   restricted mode at once with its banner, without the prompt, stops the site and a build,
+   restarts the engine (whose start path then refuses) and checks again. With the real store a
+   parent folder's record is listed and removed too.
 -/
 
 namespace LeanTests.TrustFixes
@@ -295,8 +301,69 @@ def orphanCopies (check : Check) : IO Unit := LeanTests.Support.withTempDir fun 
   finally
     Ideil.Project.Recovery.dirOverride.set saved
 
+/-! ## 8. Stop Trusting -/
+
+/-- A trusted Lake project subject at `p`, covered by `records`. -/
+def trustedSubject (p : String) (records : Array String) : TrustSubject :=
+  { path := p, kind := .lakeRoot, level := .trusted, records }
+
+/-- The manage dialog, its button, the answer; the records with the real store. -/
+def stopTrusting (check : Check) : IO Unit := do
+  let s0 := base
+  let (s, _) := evs s0 [.focus false]
+  let sub := trustedSubject "/w/proj" #["/w"]
+  let (s, _) := evs s [.app (.trustChecked { path := "/w/proj", subjects := #[sub] }),
+    .app (.trustChecked { path := "/w/proj/A.lean", subjects := #[sub] })]
+  check "manage: a trusted folder opens no prompt and shows no banner"
+    (s.dialog?.isNone && (layout s).banner.isEmpty) ""
+  let (s1, _) := cmd s .trustManage
+  check "manage: Manage Trust on a trusted folder shows its state and the folder covering it"
+    (match s1.dialog? with
+     | some d => d.title == TrustPrompt.manageTitle &&
+       d.body.any (·.contains "Lake project: /w/proj") && d.body.any (· == "  /w") &&
+       (d.buttons.map (·.1)) == #["Stop Trusting", "Close"] && d.sel == 1
+     | none => false) s!"{repr (s1.dialog?.map (·.body))}"
+  let (sc, cc) := pressButton s1 "Close"
+  check "manage: Close changes nothing"
+    (sc.dialog?.isNone && !hasJob cc (· matches .revokeTrust ..)) ""
+  let (s2, c2) := pressButton s1 "Stop Trusting"
+  check "manage: Stop Trusting removes exactly the records that cover the folder"
+    (hasJob c2 (· == .revokeTrust #["/w"])) s!"{repr c2}"
+  let s2 := { s2 with build := { s2.build with data := { s2.build.data with running := true } } }
+  let (s3, c3) := evs s2 [.app (.trustRevoked #["/w"] true)]
+  let (s3, c4) := evs s3 [.focus false, .focus false]
+  check "manage: after Stop Trusting the folder is in restricted mode with its banner, no prompt"
+    (!(layout s3).banner.isEmpty && s3.dialog?.isNone && s3.trust.restricted.size == 1)
+    s!"{repr s3.trust.restricted}"
+  check "manage: … the engine restarts (its start path refuses now), a running build is cancelled"
+    (c3.contains .restartEngine && c3.contains (.blueprint .cancelBuild)) s!"{repr c3}"
+  check "manage: … and the root and the file are checked again"
+    (hasJob (c3 ++ c4) (· == .checkTrust "/w/proj" false) &&
+      hasJob (c3 ++ c4) (· == .checkTrust "/w/proj/A.lean" true)) ""
+  let (s5, _) := evs s2 [.app (.trustRevoked #["/w"] false)]
+  check "manage: a record that could not be removed is said, and nothing changes"
+    (s5.message.startsWith "Could not remove the trust" && (layout s5).banner.isEmpty) s5.message
+  -- the real store: a parent's record covers the folder, and both go
+  LeanTests.Support.withTempDir fun tmp => do
+    let tmp ← IO.FS.realPath tmp
+    let f := tmp / "trust"
+    let proj := tmp / "work" / "proj"
+    IO.FS.createDirAll proj
+    IO.FS.writeFile (proj / "lakefile.toml") "name = \"proj\"\n"
+    IO.FS.writeFile f s!"{tmp / "work"}\n{proj}\n{tmp / "other"}\n"
+    LeanTests.WorkspaceTrust.withMode (.store (some f)) do
+      let subs ← Ideil.Project.Trust.subjectsOf proj false
+      let rs := TrustPrompt.records subs
+      check "manage, real store: the records covering the folder, its own and its parent's"
+        (rs == #[(tmp / "work").toString, proj.toString]) s!"{rs}"
+      for r in rs do discard <| Ideil.Project.Trust.revoke r
+      check "manage, real store: Stop Trusting leaves the folder restricted and other records"
+        ((← Ideil.Project.Trust.levelOf proj) == .restricted &&
+          (← IO.FS.readFile f) == s!"{tmp / "other"}\n") (← IO.FS.readFile f)
+
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
+  stopTrusting check
   orphanCopies check
   panelTabs check
   hooks check

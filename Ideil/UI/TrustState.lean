@@ -72,6 +72,9 @@ structure TrustSubject where
   kind : TrustSubjectKind
   /-- Its trust level when it was checked. -/
   level : Trust
+  /-- The trust records that cover it when it is trusted (its own path, or a folder above it), as
+  `Workspace: Manage Trust…` lists them and **Stop Trusting** removes them. -/
+  records : Array String := #[]
 deriving Repr, BEq, Inhabited
 
 namespace TrustSubject

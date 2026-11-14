@@ -329,6 +329,10 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     -- workspace trust asked again first, the path made canonical now: a trusted folder replaced
     -- by a link to an untrusted one is in restricted mode at the restart, as at a fresh open
     if now ≥ t && !(← br.sh.opBusy.get) && !switching && !(← engineAllowed loc.path) then
+      -- the document's engine and every kept engine of its workspace stop
+      let root ← poolRoot loc.path
+      for m in (← br.sh.pool.get).members do
+        if root.isSome && m.state.root == root then closeMember br m.key
       closeMember br (← docKey loc.path).toString
       runOp br fun eng? => do
         if let some e := eng? then e.shutdown

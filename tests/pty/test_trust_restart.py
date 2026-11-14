@@ -10,6 +10,10 @@ moment, is the untrusted folder's, as it would be at a fresh open, so the tab go
 the restart and the prompt names the new folder. The same with each engine that runs a project's code:
 the supervised worker (a new process) and the built-in engine (in IDEiL's own process).
 
+Stop Trusting, as a user takes trust back: Workspace: Manage Trust… on the trusted project shows the
+folder's state and the record that covers it; Stop Trusting removes the record, the engine's worker
+ends, the window shows the restricted-mode banner, and a later change of the file runs nothing.
+
 Each test starts the real `ideil` under the pty harness with a scratch trust file that records only the
 first folder. Python because the tests drive the app from outside as a black box through a
 pseudo-terminal (harness_py.py); Lean has no pty test stack here.
@@ -93,6 +97,38 @@ class TrustAtRestartTest(unittest.TestCase):
     def test_supervised_restart_rechecks_trust(self):
         """The supervised engine: no new worker elaborates the untrusted folder."""
         self.swap_then_restart("supervised")
+
+    def test_stop_trusting(self):
+        """Manage Trust's Stop Trusting: the record goes, the worker ends, nothing runs after."""
+        self.app = a = App([self.proj, os.path.join(self.proj, "A.lean")], 160, 30,
+                           env={"IDEIL_TRUST": self.trust, "IDEIL_ENGINE": "supervised",
+                                "IDEIL_HOME": os.path.join(self.tmp, "home")})
+        a.wait_start(r"IDEiL")
+        a.wait_until(lambda _app: os.path.exists(os.path.join(self.marks, "eval-good")),
+                     "the trusted project's #eval", timeout=180)
+        a.wait_until(lambda app: app.engine_workers(), "a worker", timeout=30)
+        a.send_keys("<F1>")
+        time.sleep(0.5)
+        a.send_keys("Manage Trust")
+        time.sleep(0.5)
+        a.send_keys("<Enter>")
+        a.wait_for(r"Workspace Trust", timeout=10)
+        self.assertIn(self.proj, a.text())
+        # Close is selected: Left moves to Stop Trusting
+        a.send_keys("<Left>")
+        a.send_keys("<Enter>")
+        a.wait_for(r"Restricted mode: Lean, Lake, Git and the blueprint site are off", timeout=15)
+        with open(self.trust) as f:
+            self.assertEqual(f.read().strip(), "", "the record is still there")
+        a.wait_until(lambda app: not app.engine_workers(), "the worker to end", timeout=30)
+        self.assertNotIn("Trust this folder?", a.text(), "the prompt opened by itself")
+        # a later change of the file runs nothing
+        with open(os.path.join(self.proj, "A.lean"), "w") as f:
+            f.write('#eval (IO.FS.writeFile "%s/eval-after" "x" : IO Unit)\n' % self.marks)
+        time.sleep(10)
+        self.assertFalse(os.path.exists(os.path.join(self.marks, "eval-after")),
+                         "the file's code ran after Stop Trusting")
+        self.assertFalse(a.engine_workers(), "a worker started after Stop Trusting")
 
     def test_embedded_restart_rechecks_trust(self):
         """The built-in engine: IDEiL's own process does not elaborate the untrusted folder."""
