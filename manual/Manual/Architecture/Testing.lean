@@ -341,7 +341,7 @@ tag := "arch-testing-gates"
 
   Two static checks of the code's shape. `scripts/walk-check.py` names every place in the code that
   lists a directory and fails on one it does not know, so every tree walk goes through
-  {name}`Ideil.Project.Tree.walkWith` and its link rules ({ref "arch-project-files"}[Files, Quick
+  `Ideil.Project.Tree.walkWith` and its link rules ({ref "arch-project-files"}[Files, Quick
   Open and Search]). `scripts/gui-flow-check.py` keeps the scripted GUI flows honest from their text:
   no step aims at a window position (a named target, with an offset if needed), a flow that acts has
   at least one `expect`, an `expect` pattern has no run of spaces (the parser joins a step's words

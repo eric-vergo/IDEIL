@@ -295,7 +295,7 @@ parent died) ends the worker.
 
 A message's text is cut before it goes on the wire, in diagnostics pushes and in the scratchpad's
 answers: each message to {name}`Ideil.Engine.Worker.msgMaxBytes` (256 KiB, its tail kept,
-`msgTailBytes`) with a line "… [n more bytes of this message not shown: N in all]", and one push to
+`msgTailBytes`) with a line `… [n more bytes of this message not shown: N in all]`, and one push to
 {name}`Ideil.Engine.Worker.pushMaxBytes` (2 MiB). A line that still reaches the parent's cap
 (16 MiB) is cut there; the file's diagnostics then show
 {name}`Ideil.Engine.Supervised.lostMessagesDiag`, so no message is lost without a trace, and the busy
