@@ -114,6 +114,9 @@ import LeanTests.Library
 import LeanTests.DocsBooks
 import LeanTests.FX5Links
 import LeanTests.FX8
+-- FX-TR2b begin
+import LeanTests.TreeWalks
+-- FX-TR2b end
 import LeanTests.MessageCaret
 import LeanTests.EngineStartMessages
 import LeanTests.NoSettingsFolder
@@ -699,6 +702,14 @@ def main : IO UInt32 := units% do
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
   -- FX8 end
+  -- FX-TR2b begin
+  -- `IDEIL_WALKS_ONLY=1`: the tree walks' rules and the repository's `.git` behind a link alone
+  if (← IO.getEnv "IDEIL_WALKS_ONLY").isSome then
+    LeanTests.TreeWalks.run ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
+  -- FX-TR2b end
   coreChecks r  -- the checks of this file
   -- GUI layer checks (LeanTests/GuiFeatures.lean)
   GuiFeatures.run ck
@@ -863,6 +874,9 @@ def main : IO UInt32 := units% do
   -- TR9 begin
   LeanTests.ProductBuild.run ck  -- the product honours no test hook; the test build does
   -- TR9 end
+  -- FX-TR2b begin
+  LeanTests.TreeWalks.run ck  -- one set of rules for every tree walk; .git never reached
+  -- FX-TR2b end
   R6B2Helpers.run ck  -- the shared production helpers
   R6F6Home.run ck  -- one settings directory for every per-user file
   R6F6Fixes.run ck  -- the second QA pass's fixes

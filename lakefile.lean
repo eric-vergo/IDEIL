@@ -910,6 +910,9 @@ test_libs
   -- FX8 begin
   | FX8Tests FX8  -- links in the workspace scan, shown names, delete dialogs
   -- FX8 end
+  -- FX-TR2b begin
+  | TreeWalksTests TreeWalks  -- one set of rules for every tree walk; the repository's .git
+  -- FX-TR2b end
   -- FX14 begin
   | MessageCaretTests MessageCaret  -- the message and the caret drawn once
   | EngineStartMessagesTests EngineStartMessages  -- what an engine says while it starts
