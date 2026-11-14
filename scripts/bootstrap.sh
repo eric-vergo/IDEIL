@@ -2,32 +2,46 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Bootstrap IDEiL: the Lean toolchain, the test tooling and the vendored kernel checker.
-#   bash scripts/bootstrap.sh
-# macOS: installs elan when missing, then Lean 4.35.0 as the default toolchain; needs Node 22;
-# installs the Python test dependencies (pexpect, pyte). Linux x86_64 containers where lean-lang.org
-# is blocked: downloads the Lean tarball from GitHub into /opt/lean. Both: npm packages of
-# tests/harness (and the exec bit of node-pty's spawn-helper), Playwright with Chromium on macOS
-# when missing, and vendor/lean4lean cloned at a pinned commit with vendor/patches/lean4lean.patch
-# applied.
-# Exit status: 0 when every step succeeded; 1 when Node is missing; otherwise the status of the
-# first failing step (set -e).
+#   bash scripts/bootstrap.sh                   everything below
+#   bash scripts/bootstrap.sh --toolchain-only  only elan and the pinned toolchain
+# macOS: installs elan when missing, then the toolchain the checkout's lean-toolchain pins; elan's
+# default toolchain is left as it was (the checkout picks its own from lean-toolchain), and the
+# command that makes it the default is printed for those who want it. Needs Node 22; installs the
+# Python test dependencies (pexpect, pyte). Linux x86_64 containers where lean-lang.org is blocked:
+# downloads the Lean tarball from GitHub into /opt/lean. Both: npm packages of tests/harness (and
+# the exec bit of node-pty's spawn-helper), Playwright with Chromium on macOS when missing, and
+# vendor/lean4lean cloned at a pinned commit with vendor/patches/lean4lean.patch applied.
+# scripts/toolchain-suites-check.py (rule G) checks that no script runs `elan default` and runs
+# the toolchain step under a scratch ELAN_HOME.
+# Exit status: 0 when every step succeeded; 1 when Node is missing; 2 on a bad option; otherwise
+# the status of the first failing step (set -e).
 # Shell, not Lean: it runs before anything of IDEiL can be built and only orchestrates installers
 # (elan, pip, npm, curl, git).
 set -euo pipefail
-VER=4.35.0
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
+TOOLCHAIN="$(tr -d '[:space:]' <"$HERE/lean-toolchain")"
+VER="${TOOLCHAIN##*:v}"
 OS="$(uname -s)"
+toolchain_only=0
+for a in "$@"; do
+  case "$a" in
+    --toolchain-only) toolchain_only=1 ;;
+    *) echo "usage: bootstrap.sh [--toolchain-only]" >&2; exit 2 ;;
+  esac
+done
 
 if [ "$OS" = "Darwin" ]; then
   if ! command -v elan >/dev/null 2>&1; then
     curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
     export PATH="${ELAN_HOME:-$HOME/.elan}/bin:$PATH"
   fi
-  elan toolchain install "leanprover/lean4:v$VER" || true
-  # The external engine spawns `lean --server` in the edited file's directory; outside a Lake
-  # project elan's proxy needs a default toolchain or it exits with "no default toolchain configured".
-  elan default "leanprover/lean4:v$VER"
-  # lean-toolchain in the repo pins the version; elan picks it up automatically.
+  elan toolchain install "$TOOLCHAIN" || true
+  # lean-toolchain in the checkout pins the version and elan picks it up there, so the machine's
+  # default stays as it was. Outside a Lake project elan's proxy uses the default: IDEiL's external
+  # engine on a loose file needs one, which the owner of the machine chooses.
+  echo "Installed $TOOLCHAIN; elan's default toolchain was left as it was."
+  echo "To make it the default too (lean outside a Lake project uses it): elan default $TOOLCHAIN"
+  [ "$toolchain_only" = 0 ] || exit 0
   command -v node >/dev/null 2>&1 || { echo "install Node 22 (brew install node@22)"; exit 1; }
   # system Python accepts --user; Homebrew's Python (PEP 668) needs --break-system-packages too
   python3 -m pip install -q --user pexpect pyte \
@@ -49,6 +63,7 @@ with open(f"{dest}/lean-{ver}-linux.tar.zst", "rb") as f:
         t.extractall(dest)
 PY
   fi
+  [ "$toolchain_only" = 0 ] || exit 0
   pip3 install -q pexpect pyte
 fi
 

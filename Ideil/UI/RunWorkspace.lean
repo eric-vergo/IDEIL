@@ -149,6 +149,10 @@ def dirText (d : System.FilePath) : String :=
 def pathTitle : PickKind → String
   | .folder => "Open folder (a click or Tab descends, Enter opens, Esc cancels)"
   | .file => "Open file (a click or Tab descends, Enter opens, Esc cancels)"
+  | .themeImport =>
+    "Import VS Code Color Theme (a click or Tab descends, Enter imports, Esc cancels)"
+  | .themeExport =>
+    "Export Color Theme for VS Code: the .json file to write (Enter writes, Esc cancels)"
 
 /-- Show the path prompt `q` on directory `d` (rows filled when the listing arrives). -/
 def pathShow (s : State) (q : QuickPickState) (d : System.FilePath) (query : String) :
@@ -220,7 +224,20 @@ def pathPicked (k : PickKind) (r : PickResult) (s : State) : State × Array Cmd 
   | .picked p, .file =>
     if s.tree.root.toString.isEmpty then
       (s, #[.io (.checkPath .file (s.absPath p))]) else s.openPath (s.absPath p)
+  -- a VS Code colour theme: read off the main thread, shown in the designer's preview
+  | .picked p, .themeImport => (s, #[.io (.importTheme (s.absPath p))])
+  | .picked p, .themeExport => (s.withMessage "Exporting theme…",
+      #[.io (.exportTheme s.themeSpec (s.absPath p))])
   | .cancelled, _ => (s, #[])
+  -- the export's prompt starts with a file name made from the theme's name
+  | .unsupported, .themeExport =>
+    let (s, c) := s.pathPrompt .themeExport
+    match s.overlay with
+    | some (.quickPick q) =>
+      let q := { q with query := q.query ++ themeExportFileName s.themeSpec.name,
+                        selectAll := false }.refresh
+      ({ s with overlay := some (.quickPick q) }, c)
+    | _ => (s, c)
   | .unsupported, k => s.pathPrompt k
 
 /-- `AppMsg.openPaths`, in order: a folder becomes the workspace, a file opens. -/
@@ -266,7 +283,8 @@ def workspacePickAccept? (s : State) (q : QuickPickState) : Option (State × Arr
   match (q.selected?.map (·.action) : Option PickAction) with
   | some (.openFolder p) => some (s.pathPicked .folder (.picked p))
   | some (.descend d) => some (s.pathDescend q d)
-  | some (.openPath p) => if q.pathDir?.isSome then some (s.pathPicked .file (.picked p)) else none
+  | some (.openPath p) =>
+    if q.pathDir?.isSome then some (s.pathPicked s.pathPickKind (.picked p)) else none
   | some (.forgetRecent p project) =>
     let (s, c) := if project then s.forgetProject p else s.forgetRecent p
     let (s', c2) := s.openRecentPick q.sel
@@ -296,7 +314,7 @@ def acceptTypedPath (s : State) : State × Array Cmd :=
     let p := Path.normPath (s.absPath t)
     -- a typed folder must exist (`AppJob.checkPath`; `pathMissing` otherwise)
     if s.pathPickKind == .folder then
-      (s, #[.io (.checkPath .folder p)]) else s.pathPicked .file (.picked p)
+      (s, #[.io (.checkPath .folder p)]) else s.pathPicked s.pathPickKind (.picked p)
 
 /-- The workspace shell answers: the dialog's answer, the projects file written, a listing for the
 path prompt (the tree gets every listing too). -/

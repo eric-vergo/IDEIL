@@ -19,8 +19,8 @@ key Down
 key C-p
 type >Explorer: Delete
 key Enter
-expect Delete sub and everything in it\?
-expect This cannot be undone\.
+expect Are you sure you want to permanently delete 'sub' and its contents\?
+expect This action is irreversible!
 key Left
 key Enter
 expect Deleted sub

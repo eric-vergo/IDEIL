@@ -32,11 +32,18 @@ inductive Tool
   | cancel
   /-- Save the theme file. -/
   | save
+  /-- Accept the imported VS Code colour theme shown in the preview. -/
+  | accept
 deriving BEq, Repr, Inhabited
 
-/-- The toolbar's buttons that fit a row of `w` cells: (x offset, label, tool). -/
-def tools (w : Nat) : Array (Nat × String × Tool) :=
-  if w ≥ 100 then #[(1, "[Undo]", .undo), (8, "[Redo]", .redo), (15, "[Cancel]", .cancel),
+/-- Whether the designer shows an imported VS Code colour theme not yet accepted. -/
+def importing (s : State) : Bool := s.cur.themeEd.importing?.isSome
+
+/-- The toolbar's buttons that fit a row of `w` cells: (x offset, label, tool); while an imported
+theme is shown (`imp`), Accept and Cancel. -/
+def tools (w : Nat) (imp : Bool := false) : Array (Nat × String × Tool) :=
+  if imp then #[(1, "[Accept]", .accept), (10, "[Cancel]", .cancel)]
+  else if w ≥ 100 then #[(1, "[Undo]", .undo), (8, "[Redo]", .redo), (15, "[Cancel]", .cancel),
     (24, "[Save]", .save)]
   else #[(1, "[Save]", .save)]
 
@@ -118,6 +125,11 @@ terminal's answered colours. -/
 def toolbarParts (s : State) (w : Nat)
     (fs? : Option (Array ThemeCheck.Failure) := failuresNow? s) :
     Array (String × Option HeaderCtl) :=
+  -- an imported theme in the preview: its name, its file and what the import counted
+  if let some v := s.cur.themeEd.importing? then
+    let r := v.report
+    if w ≥ 100 then #[(s!"Import \"{r.name}\" ({r.file}): {r.summary}", none)]
+    else #[(s!"Import \"{r.name}\": {r.contrast} ✗", none)] else
   let sp := s.themeSpec
   let edited := s.cur.themeEd.undo.size > 0 || sp.name.endsWith " (edited)"
   let name := if sp.name.endsWith " (edited)" then (sp.name.dropEnd 9).toString else sp.name
@@ -141,14 +153,16 @@ def toolbarInfo (s : State) (w : Nat)
     (fs? : Option (Array ThemeCheck.Failure) := failuresNow? s) : String :=
   String.join ((toolbarParts s w fs?).toList.map (·.1))
 
-/-- Where the toolbar's text starts in the toolbar row of `w` cells: after the buttons. -/
-def infoX (w : Nat) : Nat := ((tools w).back?.map fun (x, l, _) => x + l.length + 2).getD 1
+/-- Where the toolbar's text starts in the toolbar row of `w` cells: after the buttons (`imp`:
+an imported theme's). -/
+def infoX (w : Nat) (imp : Bool := false) : Nat :=
+  ((tools w imp).back?.map fun (x, l, _) => x + l.length + 2).getD 1
 
 /-- The toolbar's controls in a row of `w` cells: (x offset, width, control). -/
 def headerCtls (s : State) (w : Nat)
     (fs? : Option (Array ThemeCheck.Failure) := failuresNow? s) :
     Array (Nat × Nat × HeaderCtl) := Id.run do
-  let mut x := infoX w
+  let mut x := infoX w (importing s)
   let mut out := #[]
   for (t, c?) in toolbarParts s w fs? do
     if let some c := c? then out := out.push (x, t.length, c)
@@ -164,11 +178,11 @@ def drawHeader (scr : Screen) (s : State) (rg : Regions) : Screen := Id.run do
   let t := rg.toolbar
   if !t.isEmpty then
     scr := scr.fill t.y t.x t.w { ch := ' ', style := th.editor }
-    let ts := tools t.w
+    let ts := tools t.w (importing s)
     for (x, label, _) in ts do
       scr := scr.putStr t.y (t.x + x) label { th.accent with bg := th.editor.bg, bold := true }
         (t.w - min t.w x)
-    let mut ix := infoX t.w
+    let mut ix := infoX t.w (importing s)
     let mode := shownMode s
     for (txt, c?) in toolbarParts s t.w fs? do
       let st : Style := match c? with

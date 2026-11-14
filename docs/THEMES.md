@@ -404,6 +404,25 @@ outside the original 74, which older `theme.conf` files do not list:
 | `terminal.brightWhite` (extra) | `terminal.ansiBrightWhite` / — | `#E5E5E5` | — | — | reg / — |
 <!-- dark2026 table end -->
 
+
+## Importing and exporting VS Code colour themes
+
+`Preferences: Import VS Code Color Theme…` (View menu; `I` in the designer) reads a VS Code colour
+theme file through the same slot map the presets were generated with (`ThemeVsCode.keyMap`, emitted
+by `scripts/gen-theme-vscode.py`; `Ideil/Project/ThemeImport.lean`): comments and trailing commas
+are allowed; `include` is followed only to `.json` files below the theme's folder (no absolute
+path, no `..`, no link, at most four deep, 2 MiB per file, nesting at most 64 levels); `#RRGGBBAA`
+colours are blended onto the slot's `base` as in the tables above; `tokenColors` rules are matched
+to the Lean scopes as VS Code matches them, then to generic fallbacks (`tokenAlt`); a key the file
+leaves unset leaves the slot `default`. The theme is shown in the designer's preview with the counts
+(keys read and ignored, slots set and at default, contrast problems) until it is accepted (Enter,
+Accept: its recipe is fitted by the recipe job) or cancelled (Esc, Cancel: nothing changed).
+
+`Preferences: Export Color Theme for VS Code…` (`E` in the designer) writes the theme in use with
+`colors` and `tokenColors`, and an `ideil` object (`radius`, `styles`: slot key to a style in this
+file's format) for the slots VS Code's keys cannot carry exactly; VS Code ignores it, and IDEiL's
+import reads it, so an export imports back slot for slot (Dark 2026 needs no `ideil` object). The
+colours of an imported theme belong to its author. Decision: `docs/decisions/WP7-TH8-vscode-import.md`.
 ## Keys
 
 ### Editor

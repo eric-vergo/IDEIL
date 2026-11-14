@@ -459,6 +459,11 @@ pending	Generated blueprint site's build message says how the dependency graph w
 # LB2 begin
 pending	The Lean Language Reference (4.35.0) bundled and read offline	help-menu
 # LB2 end
+# BP5 begin
+pending	Generated blueprint site's informal statements	blueprint-generated-site
+pending	Auto-blueprint extraction on the shared-runtime worker	arch-sites-autobp
+pending	Web tab's page declarations read again	blueprint-generated-site
+# BP5 end
 # LB3 begin
 command	libraryOpen	library
 command	libraryAccept	library
@@ -473,6 +478,11 @@ pending	Delete for good never follows a symbolic link	explorer-files
 pending	Explorer Delete when the Trash fails	explorer-files
 pending	Workspace scan (Go to File, Find and Replace in Files, the sorry scan)	arch-project-files
 # FX5 end
+# FX8 begin
+pending	Workspace scan (Go to File, Find and Replace in Files, the sorry scan) follows	explorer-files
+pending	Names drawn by the macOS app outside the cells	abbreviations
+pending	Explorer permanent Delete in VS Code's words	explorer-files
+# FX8 end
 # FE9 begin
 mouse	19 Point layout (FE9)	window-layout
 # FE9 end
@@ -506,6 +516,12 @@ pending	Sessions in points	sessions
 # PV3 begin
 pending	Build manifests in every bundle	arch-gui-launch
 # PV3 end
+# TH8 begin
+command	importVsCodeTheme	theme-vscode
+command	exportVsCodeTheme	theme-vscode
+pending	VS Code colour theme import	theme-vscode
+pending	VS Code colour theme export	theme-vscode
+# TH8 end
 # PV4 begin
 command	helpVerifyBuild	verify-this-build
 pending	Verify This Build	verify-this-build

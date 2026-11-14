@@ -19,7 +19,8 @@ tag := "api-Ideil.UI.RunWebJump"
 shortTitle := "UI.RunWebJump"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-workspace"}[Around the Editor]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-sites"}[Blueprints and Sites],
+{ref "arch-ui-workspace"}[Around the Editor]
 
 {apiModule Ideil.UI.RunWebJump}
 
@@ -68,6 +69,8 @@ tag := "api-Ideil.UI.RunWebJump-defs"
 {apiDecl Ideil.UI.State.webDeclsAsk}
 
 {apiDecl Ideil.UI.State.webLean}
+
+{apiDecl Ideil.UI.State.webDeclsRefresh}
 
 {apiDecl Ideil.UI.State.webDeclsMsg}
 

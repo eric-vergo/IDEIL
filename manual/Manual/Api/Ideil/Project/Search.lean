@@ -51,6 +51,8 @@ tag := "api-Ideil.Project.Search-defs"
 
 {apiDecl Ideil.Project.Search.filesMentioning}
 
+{apiDecl Ideil.Project.Search.insideWorkspace}
+
 {apiDecl Ideil.Project.Search.replaceOnDisk}
 
 {apiDecl Ideil.Project.Search.findDecl}

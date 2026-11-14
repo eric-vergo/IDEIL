@@ -30,6 +30,8 @@ tag := "api-Ideil.UI.ThemeVsCode-types"
 
 {apiDecl Ideil.UI.ThemeVsCode.Row}
 
+{apiDecl Ideil.UI.ThemeVsCode.KeyRow}
+
 # Definitions
 %%%
 tag := "api-Ideil.UI.ThemeVsCode-defs"
@@ -46,3 +48,7 @@ tag := "api-Ideil.UI.ThemeVsCode-defs"
 {apiDecl Ideil.UI.ThemeVsCode.darkPlusVsRows}
 
 {apiDecl Ideil.UI.ThemeVsCode.lightPlusVsRows}
+
+{apiDecl Ideil.UI.ThemeVsCode.keyMap}
+
+{apiDecl Ideil.UI.ThemeVsCode.nullFallbacks}

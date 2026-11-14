@@ -50,7 +50,7 @@ def jobTable : List (AppJob × Effect) :=
    (.saveConfig default, .inProcess), (.spawnShell 1 p 80 24, .terminal),
    (.ptyInput 1 default, .terminal), (.ptyResize 1 80 24, .terminal), (.ptyKill 1, .terminal),
    (.searchFiles 1 p {}, .inProcess), (.countMentions p "x" p "", .inProcess),
-   (.replaceInFiles 1 #[] "y", .inProcess), (.gitStatus 1 p, .git), (.gitDiff 1 p p, .git),
+   (.replaceInFiles 1 p #[] "y", .inProcess), (.gitStatus 1 p, .git), (.gitDiff 1 p p, .git),
    (.gitShow p p, .git), (.gitRun p #["commit"] "commit", .git), (.readFile p, .inProcess),
    (.saveThemeHome default (some ThemeRecipe.ideil), .inProcess), (.pickPath .folder p, .inProcess),
    (.checkPath .file p, .inProcess), (.recordProject p, .inProcess),
@@ -77,8 +77,11 @@ def jobTable : List (AppJob × Effect) :=
    (.themeOwner .workbench (.cells 1 1) .terminal {} {} {} 0, .inProcess),
    (.themeProbe #[] (.cells 1 1) .gui {} {} {} (0, 0), .inProcess),
    -- the theme designer's recipe begin
-   (.themeRecipe {} true 0, .inProcess)
+   (.themeRecipe {} true 0, .inProcess),
    -- the theme designer's recipe end
+   -- TH8 begin
+   (.importTheme p, .inProcess), (.exportTheme {} p, .inProcess)
+   -- TH8 end
    ]
 
 /-- A blueprint operation of every `BlueprintOp` constructor with its effect. -/

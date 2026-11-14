@@ -62,9 +62,10 @@ inductive AppJob where
   (answer: `AppMsg.mentions msg name n`; `msg` is the message the count completes). -/
   | countMentions (root : System.FilePath) (name : String) (exclude : System.FilePath)
       (msg : String)
-  /-- Replace the hits `edits` (in files not open in a tab) by `r` on disk
-  (answer: `AppMsg.replacedOnDisk id`). -/
-  | replaceInFiles (id : Nat) (edits : Array SearchHit) (r : String) (q : SearchQuery := {})
+  /-- Replace the hits `edits` (in files not open in a tab) by `r` on disk, only in files whose
+  real path is inside the workspace `root` (answer: `AppMsg.replacedOnDisk id`). -/
+  | replaceInFiles (id : Nat) (root : System.FilePath) (edits : Array SearchHit) (r : String)
+      (q : SearchQuery := {})
   /-- `git status` in `root` (answer: `AppMsg.gitStatus id`). -/
   | gitStatus (id : Nat) (root : System.FilePath)
   /-- `git diff -U0 HEAD -- path` (answer: `AppMsg.gitDiff id path`). -/
@@ -223,6 +224,14 @@ inductive AppJob where
       (caps : Ideil.Term.Ansi.Caps) (metrics : UiMetrics) (term? : Option (Array UInt32))
       (key : UInt64)
   -- the theme designer's Check page end
+  -- TH8 begin
+  /-- Import the VS Code colour theme file `path` and the files it includes, read and mapped off
+  the main thread (`Project.ThemeImport.load`; answer: `AppMsg.themeImported`). -/
+  | importTheme (path : System.FilePath)
+  /-- Write `spec` as a VS Code colour theme file to `path` (`Project.ThemeImport.save`; answer:
+  `AppMsg.themeExported`). -/
+  | exportTheme (spec : ThemeSpec) (path : System.FilePath)
+  -- TH8 end
   -- the Library (`Ideil/UI/RunLibrary.lean`)
   /-- Read the Library's catalogue, its folder and the downloads in it (`Project.Library.scan`;
   answer: `AppMsg.libraryScanned`). -/

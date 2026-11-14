@@ -116,6 +116,8 @@ def AppJob.effect : AppJob → Effect
   | .lexAhead .. => .inProcess
   | .outlineMerge .. => .inProcess
   | .codeSiteCheck .. => .inProcess
+  -- a VS Code colour theme read or written: data only, nothing in it is run
+  | .importTheme .. | .exportTheme .. => .inProcess
   | .verifyCancel .. => .inProcess
 
 /-- What running blueprint operation `op` can start: a build, a serve run, or a file sent to a

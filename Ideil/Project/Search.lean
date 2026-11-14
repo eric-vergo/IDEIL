@@ -141,19 +141,31 @@ def filesMentioning (root : System.FilePath) (name : String) (exclude : System.F
     if lines.any (Search.mentionsWord · name) then n := n + 1
   return n
 
-/-- Replace the hits by `r` in their files on disk (each file loaded and saved once; `$1` / `$&`
-expanded when `q` is a regular expression). A hit whose line changed since the search is skipped.
-Returns the number of files changed and of hits replaced. -/
-def replaceOnDisk (edits : Array SearchHit) (r : String) (q : SearchQuery := {}) :
-    IO (Nat × Nat) := do
+/-- Whether the file `p` is, fully resolved, inside the workspace whose real path is `rootReal`
+(`Tree.insideReal`); `false` when it cannot be resolved (gone, a dangling link, a link cycle). -/
+def insideWorkspace (rootReal : String) (p : System.FilePath) : IO Bool := do
+  let some real ← Ideil.Project.ConfigDir.realPath? p.toString | return false
+  return Ideil.Project.Tree.insideReal rootReal real
+
+/-- Replace the hits by `r` in their files on disk under the workspace `root` (each file loaded
+and saved once; `$1` / `$&` expanded when `q` is a regular expression). A hit whose line changed
+since the search is skipped. A file whose real path is not inside `root`'s real path is neither
+read nor written: the check runs before the file is loaded and again immediately before it is
+written, so a symbolic link swapped in after the search cannot send a write outside the
+workspace. Returns the number of files changed and of hits replaced. -/
+def replaceOnDisk (root : System.FilePath) (edits : Array SearchHit) (r : String)
+    (q : SearchQuery := {}) : IO (Nat × Nat) := do
+  let rootReal ← Ideil.Project.ConfigDir.canonical root.toString
   let mut files := 0
   let mut hits := 0
   for (p, hs) in Search.byFile edits do
     try
+      unless ← insideWorkspace rootReal p do continue
       let (d, b) ← Document.load p
       if d.loadError.isSome then continue
       let (lines, n) := Search.replaceHits b.lines hs r q
       if n == 0 then continue
+      unless ← insideWorkspace rootReal p do continue
       match ← Document.save d { b with lines } with
       | .saved _ => files := files + 1; hits := hits + n
       | .changedOnDisk => pure ()

@@ -144,8 +144,12 @@ bidirectional and invisible characters of {name}`Ideil.Core.Invisible.kind?` the
 marker), so no text in a cell, whoever wrote it, can send a control sequence to the terminal or
 change the direction of the row. {name}`Ideil.Term.charWidth` gives those characters one cell, and
 the VT emulator of the terminal panel drops them, as terminals that give them no width do. The
-shell writes that string with a single `putStr` and a flush
-({name}`Ideil.Term.Ansi.write`), so a frame never appears half-drawn.
+GUI draws the texts outside the cells the same way: {name}`Ideil.Term.Screen.safeText` maps a
+string through `safeChar`, and the GUI applies it to every text op of the pixel chrome as it draws
+it, to the window's title and to a detached web window's title, while the UI font's metrics
+(`UiMetrics.advance`, `UiMetrics.width`) measure each character as `safeChar` shows it, so a
+measured width stays the drawn width. The shell writes that string with a single `putStr` and a
+flush ({name}`Ideil.Term.Ansi.write`), so a frame never appears half-drawn.
 
 ```lean (name := termAnsiEx)
 open Ideil.Term in

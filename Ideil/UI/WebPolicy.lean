@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Core.Path
 import Ideil.Core.Url
+import Ideil.Core.Invisible
 
 /-!
 # What a web tab's page may make IDEiL do, and how its location is shown
@@ -28,8 +29,9 @@ by `Ideil.Project.Serve` at `http://127.0.0.1:<port>/<token>/`) show the page's 
 (`/`, `/Chapter-One/#intro`), its path and fragment percent-decoded for display
 (`WebLocation.forDisplay`: `/It's ü dir/` for `/It%27s%20%C3%BC%20dir/`); any other page shows its
 whole address as it is. The toolbar, the tab name and the status messages about these pages all
-show it. A part whose decoding fails, or would show a control character or one that changes the
-text's direction (which could make a path read as another), is shown raw; the escapes of `/`,
+show it. A part whose decoding fails, or would show a control character, one that changes the
+text's direction or an invisible formatting character (any of which could make a path read as
+another), is shown raw; the escapes of `/`,
 `?`, `#` and `%` stay, so the decoded text names the same page. The tab keeps the real address:
 Open in Browser and the history use it.
 
@@ -128,12 +130,15 @@ namespace WebLocation
 open Ideil.Core.Path (withSlash)
 
 /-- A character a decoded location never shows: a control character (C0, DEL, C1), a line or
-paragraph separator, or one that changes the text's direction (the Arabic letter mark, the
-left-to-right and right-to-left marks, the embeddings, overrides and isolates). -/
+paragraph separator, the soft hyphen U+00AD, or a character the editor marks
+(`Ideil.Core.Invisible.isFlagged`): one that changes the text's direction (the Arabic letter mark,
+the left-to-right and right-to-left marks, the embeddings, overrides and isolates) or an
+invisible formatting character (the zero-width space, non-joiner and joiner, the word joiner and
+the invisible mathematical operators U+2060 to U+2064, the byte-order mark U+FEFF). -/
 def unsafeChar (c : Char) : Bool :=
   let n := c.toNat
-  n < 0x20 || (0x7F ≤ n && n ≤ 0x9F) || n == 0x061C || n == 0x200E || n == 0x200F ||
-    n == 0x2028 || n == 0x2029 || (0x202A ≤ n && n ≤ 0x202E) || (0x2066 ≤ n && n ≤ 0x2069)
+  n < 0x20 || (0x7F ≤ n && n ≤ 0x9F) || n == 0xAD || n == 0x2028 || n == 0x2029 ||
+    Ideil.Core.Invisible.isFlagged c
 
 /-- A byte whose escape stays as it is in a decoded location: `/`, `?`, `#` and `%` would make the
 text name another page (as browsers' address bars keep them). -/

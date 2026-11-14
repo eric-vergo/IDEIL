@@ -1,0 +1,46 @@
+# A VS Code colour theme imported, previewed, cancelled, imported again, accepted, saved and found
+# after a restart; then exported for VS Code (140x40, truecolour, the theme file an explicit
+# IDEIL_THEME path in the scenario's folder). The fixture is tests/fixtures/theme-import
+# (synthetic; it includes base/sample-base.json); its counts are in LeanTests/ThImport.lean.
+env IDEIL_COLORS=24
+env IDEIL_THEME=$TMP/theme.conf
+write $TMP/te.lean theorem t : True := trivial\n
+write $TMP/base/keep x\n
+copy $FIXTURES/theme-import/sample-color-theme.json $TMP/sample-color-theme.json
+copy $FIXTURES/theme-import/base/sample-base.json $TMP/base/sample-base.json
+open $TMP/te.lean 140x40
+# the import shown in the designer's preview before it is accepted; Esc leaves the theme as it was
+type <F1>Import VS Code Color Theme<Enter>
+expect Import VS Code Color Theme \(a click or Tab descends
+type $TMP/sample-color-theme.json<Enter>
+expect \[Accept\] \[Cancel\] +Import "Sample Night" \(sample-color-theme\.json\): 12 keys read · 4 ignored · 17 slots set · 171 at default
+expect Previewing "Sample Night" from sample-color-theme\.json: Enter accepts, Esc cancels
+shot theme_import_preview
+key Esc
+expect Import of "Sample Night" cancelled: the theme is as it was
+expect \[Undo\] \[Redo\] \[Cancel\] \[Save\] +Dark 2026
+# imported again, accepted, saved (the recipe is fitted first)
+type I
+expect Import VS Code Color Theme \(a click or Tab descends
+type $TMP/sample-color-theme.json<Enter>
+expect Import "Sample Night" \(sample-color-theme\.json\)
+type <Enter>
+expect Imported "Sample Night": its recipe is being fitted
+expect \[Undo\] \[Redo\] \[Cancel\] \[Save\] +Sample Night
+key C-s
+expect Theme saved to
+run grep -q '^name = Sample Night$' theme.conf
+run grep -q '^#@ recipe 1$' theme.conf
+# a restart: the saved theme is the theme in use, and the designer's
+open $TMP/te.lean 140x40
+type <F1>Color Theme Editor<Enter>
+expect \[Save\] +Sample Night
+shot theme_import_restarted
+# exported for VS Code: the prompt names the file after the theme; a path typed after it is used
+type E
+expect Export Color Theme for VS Code: the \.json file to write
+expect sample-night-color-theme\.json
+type /$TMP/exported.json<Enter>
+expect Exported for VS Code to
+run grep -q '"name": "Sample Night"' exported.json
+run grep -q '"editor.background": "#101820"' exported.json

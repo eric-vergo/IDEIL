@@ -216,7 +216,11 @@ the text after it, shows as `⇄`, and an invisible character (U+200B to U+200D,
 U+FEFF) as `▯`, each in a cell of its own, in the warning colour and, in the macOS app, boxed. The
 cursor steps over a marker as over any character. A file that holds any gets one warning in the
 Problems tab, at the first of them, with their number and the first one's name: such text can
-read differently from what Lean reads.
+read differently from what Lean reads. The same markers stand in for these characters wherever the
+app shows a file name or another text it did not write: the tabs, the Explorer, the Problems tab,
+the breadcrumbs, the title bar and the window's title, so a name holding U+202E cannot pass for
+another name. A web tab's page path is shown percent-decoded only when the decoded text holds none
+of these characters, nor a control character or a soft hyphen; otherwise it is shown as encoded.
 
 # Languages and Highlighting
 %%%
