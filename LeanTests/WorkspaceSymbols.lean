@@ -381,8 +381,8 @@ def freshTests (ck : Check) (root : System.FilePath) : IO Unit := do
     ck "workspace symbols: a file saved since its build: its rows are marked"
       (details == #[s!"W/A.lean {RefEntry.staleMark}"]) s!"{details}"
     -- unsaved changes in an open tab, through the link: marked too
-    let a? ← answerFor br
-      { id := 3, root, query := "bar", edited := #[link / ".lake" / "packages" / "P" / "P" / "Lib.lean"] }
+    let lib := link / ".lake" / "packages" / "P" / "P" / "Lib.lean"
+    let a? ← answerFor br { id := 3, root, query := "bar", edited := #[lib] }
     let details := ((a?.map (·.rows)).getD #[]).map (·.detail)
     ck "workspace symbols: a file with unsaved changes in its tab: its rows are marked"
       (details.all (·.endsWith RefEntry.staleMark) && details.size == 1) s!"{details}"
