@@ -46,11 +46,15 @@ tag := "api-Ideil.UI.PxPanel-defs"
 
 {apiDecl Ideil.UI.PxPanel.splitCount}
 
-{apiDecl Ideil.UI.PxPanel.pills}
+{apiDecl Ideil.UI.PxPanel.allPills}
 
 {apiDecl Ideil.UI.PxPanel.actions}
 
 {apiDecl Ideil.UI.PxPanel.bodyButtons}
+
+{apiDecl Ideil.UI.PxPanel.toolbarLeft}
+
+{apiDecl Ideil.UI.PxPanel.pills}
 
 {apiDecl Ideil.UI.PxPanel.emptyOps}
 

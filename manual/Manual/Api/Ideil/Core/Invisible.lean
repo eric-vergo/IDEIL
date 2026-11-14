@@ -22,8 +22,8 @@ shortTitle := "Core.Invisible"
 *Layer:* {ref "api-layer-core"}[Core] · *Architecture:* {ref "arch-core"}[The Text Core]
 
 *Proved properties:*
-{ref "proved-IdeilProofs.Core.Invisible"}[Bidirectional and invisible characters]: `isFlagged_iff`,
-`markerOf_not_flagged`;
+{ref "proved-IdeilProofs.Core.Invisible"}[Bidirectional and invisible characters]:
+`controlShown_safe`, `isFlagged_iff`, `markerOf_not_flagged`;
 {ref "proved-IdeilProofs.Term.Screen"}[Characters of the terminal editor's cells, and moved chrome]:
 `safeChar_safe`
 
@@ -52,6 +52,8 @@ tag := "api-Ideil.Core.Invisible-defs"
 {apiDecl Ideil.Core.Invisible.marker}
 
 {apiDecl Ideil.Core.Invisible.markerOf}
+
+{apiDecl Ideil.Core.Invisible.controlShown}
 
 {apiDecl Ideil.Core.Invisible.name}
 

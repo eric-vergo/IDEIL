@@ -25,7 +25,7 @@ shortTitle := "Term.Screen"
 
 *Proved properties:*
 {ref "proved-IdeilProofs.Term.Screen"}[Characters of the terminal editor's cells, and moved chrome]:
-`safeChar_safe`, `translate_zero`
+`safeChar_blank`, `safeChar_safe`, `translate_zero`
 
 {apiModule Ideil.Term.Screen}
 

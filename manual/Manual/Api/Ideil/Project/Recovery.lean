@@ -92,4 +92,6 @@ tag := "api-Ideil.Project.Recovery-defs"
 
 {apiDecl Ideil.Project.Recovery.stampOf}
 
+{apiDecl Ideil.Project.Recovery.orphan?}
+
 {apiDecl Ideil.Project.Recovery.loadFor}

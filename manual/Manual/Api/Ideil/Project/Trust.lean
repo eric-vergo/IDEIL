@@ -54,6 +54,8 @@ tag := "api-Ideil.Project.Trust-defs"
 
 {apiDecl Ideil.Project.Trust.gitTop?}
 
+{apiDecl Ideil.Project.Trust.recordsFor}
+
 {apiDecl Ideil.Project.Trust.subjectsOf}
 
 {apiDecl Ideil.Project.Trust.file?}
