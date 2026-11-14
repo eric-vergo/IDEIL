@@ -29,23 +29,27 @@ open Ideil.UI
 `[y, y + h)`. -/
 theorem contains_iff (r : Rect) (col row : Nat) :
     r.contains col row = true ↔ r.x ≤ col ∧ col < r.x + r.w ∧ r.y ≤ row ∧ row < r.y + r.h := by
-  sorry
+  simp [Rect.contains, and_assoc]
 
 /-- An empty rectangle (no width or no height, as a hidden pane's) contains no cell. -/
 theorem contains_of_isEmpty (r : Rect) (h : r.isEmpty = true) (col row : Nat) :
     r.contains col row = false := by
-  sorry
+  simp only [Rect.isEmpty, Bool.or_eq_true, beq_iff_eq] at h
+  simp only [Rect.contains, Bool.and_eq_false_iff, decide_eq_false_iff_not]
+  omega
 
 /-- A point is in a rectangle in points exactly when it is between its edges (left and top
 included, right and bottom excluded). -/
 theorem pxContains_iff (r : PxRect) (x y : Nat) :
     r.contains x y = true ↔ r.x ≤ x ∧ x < r.x + r.w ∧ r.y ≤ y ∧ y < r.y + r.h := by
-  sorry
+  simp [PxRect.contains, and_assoc]
 
 /-- An empty rectangle in points contains no point. -/
 theorem pxContains_of_isEmpty (r : PxRect) (h : r.isEmpty = true) (x y : Nat) :
     r.contains x y = false := by
-  sorry
+  simp only [PxRect.isEmpty, Bool.or_eq_true, beq_iff_eq] at h
+  simp only [PxRect.contains, Bool.and_eq_false_iff, decide_eq_false_iff_not]
+  omega
 
 -- The statements are not vacuous: a 3 × 2 rectangle at (1, 1) holds (3, 2) and not (4, 2), and
 -- a rectangle of width 0 is empty.

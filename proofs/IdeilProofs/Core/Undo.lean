@@ -84,22 +84,45 @@ theorem keepWithin_length (l b : Nat) (xs : List (Buffer × Pos)) :
 /-- Undo right after a redo gives back the buffer that was current before the redo. -/
 theorem undo_redo (u u' : Undo) (cur b : Buffer) (h : u.redo cur = some (u', b)) :
     ∃ u'', u'.undo b = some (u'', cur) := by
-  sorry
+  unfold Undo.redo at h
+  split at h
+  · simp at h
+  · simp only [Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    simp [Undo.undo]
 
 /-- After an edit is recorded there is nothing to redo: the snapshots undone before it are
 dropped. -/
 theorem redo_record (u : Undo) (before : Buffer) (after : Pos) (cur : Buffer) :
     (u.record before after).redo cur = none := by
-  sorry
+  simp [Undo.record, Undo.redo]
 
 /-- Undo does nothing (`none`) exactly when the history holds no snapshot. -/
 theorem undo_eq_none_iff (u : Undo) (cur : Buffer) : u.undo cur = none ↔ u.past = [] := by
-  sorry
+  unfold Undo.undo
+  split <;> simp_all
+
+/-- The trimming loop keeps a prefix of what it is given. -/
+private theorem go_prefix (n b : Nat) (xs : List (Buffer × Pos)) : keepWithin.go n b xs <+: xs := by
+  induction n generalizing b xs with
+  | zero => simp [keepWithin.go]
+  | succ n ih =>
+    cases xs with
+    | nil => simp [keepWithin.go]
+    | cons y ys =>
+      simp only [keepWithin.go]
+      split
+      · exact (List.prefix_cons_inj y).mpr (ih _ ys)
+      · exact List.nil_prefix
 
 /-- Trimming keeps a prefix of the history: the newest snapshots, in their order; it never
 reorders or invents one. -/
 theorem keepWithin_prefix (l b : Nat) (xs : List (Buffer × Pos)) : keepWithin l b xs <+: xs := by
-  sorry
+  cases xs with
+  | nil => exact List.nil_prefix
+  | cons x rest =>
+    simp only [keepWithin]
+    exact List.prefix_cons_inj x |>.mpr (go_prefix _ _ rest)
 
 /-- An edit that continues the open group (`Undo.continues`) records no snapshot of its own: the
 snapshot taken before the group's first edit stays the newest, and only the cursor a redo will put
@@ -110,7 +133,7 @@ theorem recordGrouped_past (u : Undo) (before : Buffer) (after : Pos) (kind : Ed
     (hc : Undo.continues u.group before.cur after kind nowMs gapMs = true)
     (hp : u.past = (b0, a0) :: rest) :
     (u.recordGrouped before after kind nowMs gapMs).past = (b0, after) :: rest := by
-  sorry
+  simp [Undo.recordGrouped, hc, hp]
 
 /-- The history is within its limit: the snapshots to undo and the snapshots to redo number at
 most `max limit 1` together. -/
@@ -119,25 +142,49 @@ def Bounded (u : Undo) : Prop := u.past.length + u.future.length ≤ max u.limit
 /-- After `record` the history is within its limit, whatever it held before. -/
 theorem bounded_record (u : Undo) (before : Buffer) (after : Pos) :
     Bounded (u.record before after) := by
-  sorry
+  have := keepWithin_length u.limit u.lineBudget ((before, after) :: u.past)
+  simp only [Bounded, Undo.record, List.length_nil]
+  omega
 
 /-- A grouped edit keeps the history within its limit. -/
 theorem bounded_recordGrouped (u : Undo) (h : Bounded u) (before : Buffer) (after : Pos)
     (kind : EditKind) (nowMs gapMs : Nat) :
     Bounded (u.recordGrouped before after kind nowMs gapMs) := by
-  sorry
+  unfold Undo.recordGrouped
+  split
+  · split
+    · rename_i hp
+      simp only [Bounded, hp] at h ⊢
+      simp only [List.length_cons, List.length_nil] at h ⊢
+      omega
+    · exact bounded_record u before after
+  · exact bounded_record u before after
 
 /-- An undo keeps the history within its limit: one snapshot moves from the past to the
 future. -/
 theorem bounded_undo (u u' : Undo) (cur b : Buffer) (h : Bounded u)
     (hu : u.undo cur = some (u', b)) : Bounded u' := by
-  sorry
+  unfold Undo.undo at hu
+  split at hu
+  · simp at hu
+  · rename_i b0 a0 rest hp
+    simp only [Option.some.injEq, Prod.mk.injEq] at hu
+    obtain ⟨rfl, rfl⟩ := hu
+    simp only [Bounded, hp, List.length_cons] at h ⊢
+    omega
 
 /-- A redo keeps the history within its limit: one snapshot moves from the future back to the
 past. -/
 theorem bounded_redo (u u' : Undo) (cur b : Buffer) (h : Bounded u)
     (hu : u.redo cur = some (u', b)) : Bounded u' := by
-  sorry
+  unfold Undo.redo at hu
+  split at hu
+  · simp at hu
+  · rename_i b0 rest hf
+    simp only [Option.some.injEq, Prod.mk.injEq] at hu
+    obtain ⟨rfl, rfl⟩ := hu
+    simp only [Bounded, hf, List.length_cons] at h ⊢
+    omega
 
 -- The statements are not vacuous: the default history is bounded, and an edit, its undo and the
 -- redo give the buffers back.

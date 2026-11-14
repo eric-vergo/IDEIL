@@ -34,7 +34,38 @@ whole rows of the total move, and an event that would move none moves one row in
 with the overshoot carried. -/
 theorem advance_remainder_lt (acc d : Int) (lineU : Nat) :
     (Wheel.advance acc d lineU).2.natAbs < max lineU 1 := by
-  sorry
+  simp only [Wheel.advance]
+  have hl : (0 : Int) < max (lineU : Int) 1 := by omega
+  have hcast : ((max lineU 1 : Nat) : Int) = max (lineU : Int) 1 := by omega
+  generalize max (lineU : Int) 1 = l at hl hcast ⊢
+  generalize acc + d = t
+  have hlo := Int.lt_tmod_of_pos t hl
+  have hhi := Int.tmod_lt_of_pos t hl
+  have hdef := Int.tmod_def t l
+  have hz := @Int.tdiv_eq_zero_iff_natAbs_lt_or_eq_zero t l
+  split
+  · rename_i hc
+    simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hc
+    obtain ⟨h0, hp⟩ := hc
+    have ht : t.natAbs < l.natAbs := by
+      rcases hz.mp h0 with h | h
+      · exact h
+      · omega
+    split
+    · rename_i hd
+      have : 0 < t := by
+        rcases Int.lt_or_le 0 t with h | h
+        · exact h
+        · have := Int.mul_nonpos_of_nonpos_of_nonneg h (by omega : (0:Int) ≤ d); omega
+      omega
+    · rename_i hd
+      have : t < 0 := by
+        rcases Int.lt_or_le t 0 with h | h
+        · exact h
+        · have := Int.mul_nonpos_of_nonneg_of_nonpos h (by omega : d ≤ 0); omega
+      omega
+  · rw [Int.mul_comm] at hdef
+    omega
 
 /-- One event taken by surface `sf`: the rows times the row height plus the new remainder is the
 remainder carried for that surface (none when the last event went to another surface) plus the
@@ -43,7 +74,19 @@ theorem take_total (w : WheelState) (sf : Wheel.Surface) (m : Mouse) (lineU : Na
     (w.take sf m lineU fast).1 * max (lineU : Int) 1 + (w.take sf m lineU fast).2.acc =
         (if w.at? == some sf then w.acc else 0) + w.distance m fast ∧
       (w.take sf m lineU fast).2.at? = some sf := by
-  sorry
+  have := Wheel.advance_total (if w.at? == some sf then w.acc else 0) (w.distance m fast) lineU
+  exact ⟨this, rfl⟩
+
+/-- A surface is the surface it is (`Surface`'s equality test is derived, not known lawful). -/
+private theorem some_beq_self (sf : Wheel.Surface) : (some sf == some sf) = true := by
+  show (sf == sf) = true
+  cases sf <;> simp only [BEq.beq, Wheel.instBEqSurface.beq] <;> rfl
+
+/-- The classifier keeps the remainder and the surface it belongs to. -/
+private theorem accept_acc (w : WheelState) (m : Mouse) :
+    (w.accept m).acc = w.acc ∧ (w.accept m).at? = w.at? := by
+  unfold WheelState.accept
+  split <;> exact ⟨rfl, rfl⟩
 
 /-- A run of wheel events on surface `sf`, as the reducer handles each one (the classifier takes
 it, then the surface): the rows moved in all, the state after, and the events' distances in all. -/
@@ -64,14 +107,36 @@ theorem wheelRun_total (sf : Wheel.Surface) (lineU : Nat) (fast : Bool) (w : Whe
     (ms : List Mouse) (h : ms ≠ []) :
     (wheelRun sf lineU fast w ms).1 * max (lineU : Int) 1 + (wheelRun sf lineU fast w ms).2.1.acc =
       (if w.at? == some sf then w.acc else 0) + (wheelRun sf lineU fast w ms).2.2 := by
-  sorry
+  induction ms generalizing w with
+  | nil => exact absurd rfl h
+  | cons m ms ih =>
+    have ha := accept_acc w m
+    have ht := take_total (w.accept m) sf m lineU fast
+    simp only [ha.1, ha.2] at ht
+    obtain ⟨ht, hat⟩ := ht
+    simp only [wheelRun]
+    generalize (w.accept m).take sf m lineU fast = p at ht hat ⊢
+    obtain ⟨n, w2⟩ := p
+    cases ms with
+    | nil => simp only [wheelRun, Int.add_zero] at ht ⊢; omega
+    | cons m' ms' =>
+      have := ih w2 (List.cons_ne_nil m' ms')
+      simp only at hat
+      simp only [hat, some_beq_self, ↓reduceIte] at this
+      generalize wheelRun sf lineU fast w2 (m' :: ms') = r at this ⊢
+      obtain ⟨rows, w', total⟩ := r
+      simp only at this ht ⊢
+      rw [Int.add_mul]
+      omega
 
 /-- A notch of a mouse wheel (an event of unknown size, `amount` 0) without Option scrolls 50
 points (`notchU` wheel units), up or down. -/
 theorem distance_notch (w : WheelState) (m : Mouse) (fast : Bool) (h0 : m.amount = 0)
     (he : m.easedPt = 0) (hf : (fast && m.mods.alt) = false) :
     (w.distance m fast).natAbs = Wheel.notchU ∧ Wheel.notchU = 50 * Wheel.unitsPerPt := by
-  sorry
+  refine ⟨?_, rfl⟩
+  simp only [WheelState.distance, he, h0, Wheel.distanceU, hf]
+  split <;> simp
 
 -- The statements are not vacuous: three slow trackpad events of a third of a row each move one
 -- row on the first (rounded away from zero) and none on the next two, ending with no remainder.
