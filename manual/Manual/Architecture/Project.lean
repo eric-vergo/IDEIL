@@ -362,7 +362,12 @@ answers a refused one at once ({name}`Ideil.UI.AppJob.refusedAnswer`). The engin
 path checks before an engine exists: {name}`Ideil.UI.EngineBridge.createEngine` throws
 {name}`Ideil.UI.Trust.refusal` in restricted mode, `openOp` never falls back to another engine on
 that refusal, the document hooks show the tab as having no engine (`engine: - (restricted)`), and
-`onBuild` and `onBlueprint` put the refusal in the Build panel instead of starting Lake.
+`onBuild` and `onBlueprint` put the refusal in the Build panel instead of starting Lake. The check
+is not made once per folder: {name}`Ideil.UI.EngineBridge.engineGate` asks again, by the folder's
+real path at that moment, at every engine process start (`createEngine`, the supervised engine's
+`gate`, the external engine's), at every restart and for every text an engine is given to check,
+so a trusted folder replaced by a link to an untrusted one turns restricted at once; the bridge's
+restart path then closes the workspace's pool members.
 
 The user answers in a dialog IDEiL draws itself, in both front ends ({api}`Ideil.UI.TrustPrompt`,
 {api}`Ideil.UI.RunTrust`). With trust on ({name}`Ideil.UI.TrustView`, set at start), an update hook
@@ -377,7 +382,16 @@ While a subject is restricted a banner row sits under the title bar (`Layout.ban
 {api}`Ideil.UI.PxTrust`, VS Code's 26 point banner part), with *Trust…* and a close button. The
 blueprint's entry points (`openSite`, `buildAndServe`) refuse before anything is served and open
 the prompt, keeping the open for after *Trust*; the shell's refusal of
-{name}`Ideil.UI.AppJob.serveSite` leads to the same prompt.
+{name}`Ideil.UI.AppJob.serveSite` leads to the same prompt. The banner's colours are the list
+selection's, VS Code's banner defaults, with a fallback that keeps its text at 4.5:1 in every
+preset (`PxTrust.colors`, `PxTrust.minContrast`).
+
+*Workspace: Manage Trust…* on a trusted subject shows the records that cover it
+(`TrustSubject.records`, {name}`Ideil.Project.Trust.recordsFor`) in `TrustPrompt.manageDialog`,
+with *Stop Trusting* and *Close* (selected). *Stop Trusting* is `AppJob.revokeTrust`: the shell
+removes the records and answers `AppMsg.trustRevoked`; `State.trustRevokedMsg` then stops the
+subjects' engines, cancels a running build, stops the served site and shows the banner, without
+the prompt.
 
 # Settings Files
 %%%
@@ -452,7 +466,10 @@ whose numbers (times, tab, cursor) fit the header's digits ({name}`Ideil.UI.Back
 and decodes back unchanged. The terminal editor's crash handler writes `<copy>.crash.tmp` and
 renames it over the copy, so a crash during the write leaves the last good copy. Without a settings
 folder (`IDEIL_HOME=off`, no `HOME`) the folder is `ideil-recover/` in the per-user temporary folder
-({name}`Ideil.Project.Recovery.tempDir`): {name}`Ideil.Project.Recovery.userTempDir` takes `$TMPDIR`
+({name}`Ideil.Project.Recovery.tempDir`). Started without a folder,
+{name}`Ideil.Project.Recovery.loadFor` with an empty root restores the copies whose folder no longer
+exists ({name}`Ideil.Project.Recovery.orphan?`), as VS Code's empty window does, instead of keeping
+them for good. For the temporary folder, {name}`Ideil.Project.Recovery.userTempDir` takes `$TMPDIR`
 when it is a directory of this user nobody else may write, else the folder `confstr` names, never
 the shared `/tmp` (`c/ideil_errlog.c`, which finds the stderr logs' folder the same way), and
 {name}`Ideil.Project.Recovery.privateDir` checks the folder is this user's own directory and not a

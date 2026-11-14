@@ -219,7 +219,10 @@ theme colours (the theme's slots name VS Code's keys, {ref "arch-ui-themes"}[The
 
 : The panes and pages
 
-  {api}`Ideil.UI.PxPanel` and {api}`Ideil.UI.PxPanelList` (the panel's title and its list tabs),
+  {api}`Ideil.UI.PxPanel` and {api}`Ideil.UI.PxPanelList` (the panel's title and its list tabs;
+  the tabs that would reach the toolbar's buttons are left out, the active one kept:
+  {name}`Ideil.UI.PxPanel.allPills`, {name}`Ideil.UI.PxPanel.pills`,
+  {name}`Ideil.UI.PxPanel.toolbarLeft`),
   {api}`Ideil.UI.PxInfo` and {api}`Ideil.UI.PxInfoBody` (the infoview's strip and the prose rows of
   its body), {api}`Ideil.UI.PxWelcome`, {api}`Ideil.UI.PxWeb` (a web tab's toolbar),
   {api}`Ideil.UI.PxImage` and {api}`Ideil.UI.PxDiff` (the image and diff tabs' chrome).

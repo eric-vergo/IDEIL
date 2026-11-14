@@ -167,7 +167,8 @@ Only a conservative subset of escape sequences is emitted: cursor position, SGR 
 the alternate screen, cursor visibility, bracketed paste, mouse (SGR 1006) and focus reporting,
 OSC 52 for the clipboard (base64, {api}`Ideil.Term.Base64`) and OSC 2 for the title, whose text
 goes through {name}`Ideil.Term.Screen.safeText` ({name}`Ideil.Term.Ansi.osc2`: bidirectional and
-invisible characters shown as markers, controls as spaces).
+invisible characters shown as markers, a control as its Control Pictures glyph,
+{name}`Ideil.Core.Invisible.controlShown`).
 {name}`Ideil.Term.Ansi.Caps` describes what the terminal can show; it comes from
 `IDEIL_COLORS`, else `COLORTERM`, else `TERM` ({name}`Ideil.Term.Ansi.Caps.ofEnv`), and colours a
 terminal cannot show are quantised to the nearest one it can, so themes written in 24-bit colour

@@ -108,7 +108,20 @@ asks the same question.
   {menu}[Trust…] asks again, its {kbd}[×] hides it for this session. IDEiL asks again the next
   time you start it.
 
-{cmd}[Workspace: Manage Trust…] asks again at any time. In restricted mode IDEiL serves and shows
+{cmd}[Workspace: Manage Trust…] on a restricted folder asks again. On a trusted one it opens the
+*Workspace Trust* dialog: what is on for the folder, the trusted folders that cover it (a parent
+folder's record included), and {menu}[Stop Trusting] and {menu}[Close] (Close is selected).
+{menu}[Stop Trusting] removes those records and says "Stopped trusting <name>: restricted mode":
+the folder's engines stop, a running build is cancelled, its site stops, and the banner shows
+(without the prompt). If the trust file cannot be written the message line says "Could not remove
+the trust: no trust file is set, or it cannot be written".
+
+Trust is checked again whenever an engine starts, restarts (by {cmd}[Lean: Restart Engine] or by
+itself) and is given a text to check, by the folder's real path at that moment: a trusted folder
+that is replaced by a link to an untrusted one is in restricted mode from then on, and the prompt
+names the link's target. {menu}[Blueprint ▸ Build] in restricted mode, on a project whose site is
+generated from its build, opens the trust prompt. The banner takes VS Code's banner colours (the
+list selection's), readable in every theme. In restricted mode IDEiL serves and shows
 no blueprint site built inside the folder: {menu}[Blueprint ▸ Open], Reveal in Blueprint and the
 other ways to the site lead to the trust dialog, and the site opens once you trust the folder.
 IDEiL's own manual is not the folder's and opens in any mode. Deleting to the Trash, opening a link
@@ -305,7 +318,8 @@ To be asked about every unsaved file on quit instead, set `askToSaveOnQuit = on`
 settings file ({ref "settings"}[Settings]): {kbd}[Cmd-Q] then shows a dialog that names the files
 and offers {menu}[Save All], {menu}[Discard] (which also drops their recovery copies) and
 {menu}[Cancel]. When IDEiL keeps no recovery copies (`IDEIL_RECOVERY=off`), quitting with unsaved
-files always asks.
+files always asks; the window's close button then closes a dialog that is open (the trust prompt, a
+delete question) unanswered and quits, asking first only about unsaved files.
 
 # When a File Changes on Disk
 %%%
@@ -370,10 +384,11 @@ instead (`ideil-recover/` in `$TMPDIR`, or in the per-user temporary folder macO
 the shared `/tmp`): they survive a crash of IDEiL, but macOS empties that folder at a restart, so
 they do not survive a restart or a power cut.
 
-*Opening a copy by hand.* A copy written while another folder was open is restored when that
-folder is opened. Opening its file from elsewhere says that a recovery copy is there and where it
-is kept; {cmd}[File: Restore from Recovery Copy] then puts its text into the tab, as one unsaved
-change.
+*Opening a copy by hand.* A copy written while another folder was open is restored when that folder
+is opened. When that folder no longer exists, the copies of its files come back when IDEiL starts
+without a folder (from the Dock or the Finder), with the usual notice. Opening its file from
+elsewhere says that a recovery copy is there and where it is kept;
+{cmd}[File: Restore from Recovery Copy] then puts its text into the tab, as one unsaved change.
 
 *Switching it off.* `IDEIL_RECOVERY=off` keeps no copies (and restores none); quitting with
 unsaved files then asks. A file in a folder you have not trusted is restored like any

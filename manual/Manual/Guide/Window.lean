@@ -175,8 +175,10 @@ The panel below the editor has a tab for each tool:
 Click a tab to show it. In a list tab, {kbd}[Up] and {kbd}[Down] move the selection and
 {kbd}[Enter] (or a click on a row) jumps to the place it names. The buttons at the right of the
 panel's header maximise the panel (the editor gets out of the way) and close it; a tab's own
-buttons, such as the Terminal's {menu}[+] and the Build tab's {menu}[⟳], sit there too. A right
-click on the status bar lists every tab of the panel.
+buttons, such as the Terminal's {menu}[+] and the Build tab's {menu}[⟳], sit there too. In a
+narrow window the tabs that would run into those buttons are not shown (the active one always is);
+a right click on the status bar lists every tab of the panel. VS Code puts the hidden tabs in an
+overflow menu, which IDEiL does not have.
 
 {kbd}[Cmd-J] hides the panel, or shows it again on the tab it showed last.
 

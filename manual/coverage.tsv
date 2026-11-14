@@ -577,3 +577,10 @@ pending	The app's start-up runs nothing in the opened folder	arch-gui-launch
 pending	The site server's content policy	arch-project-serve
 pending	A generated site's headline compares	blueprint-generated-site
 pending	A generated site is stale when	blueprint-generated-site
+pending	Workspace: Manage Trust… on a trusted folder	workspace-trust
+pending	Workspace trust is asked again at every engine start	workspace-trust
+pending	The restricted-mode banner is readable	workspace-trust
+pending	Names and texts IDEiL did not write show markers	abbreviations
+pending	The window's close button with recovery off	quitting
+pending	A start without a folder restores the recovery copies	recovery
+pending	In a narrow window the panel leaves out the tabs	panel

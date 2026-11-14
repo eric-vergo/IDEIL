@@ -49,7 +49,8 @@ How Lean is run. `--engine`, `--kernel` and `--checker` on the command line win 
   * `con-leche` (default), `leanchecker` or `off`: the independent checker that re-verifies a file's
     declarations after a save ({ref "decl-status"}[Declaration Marks]).
 * * `IDEIL_TOOLCHAIN`
-  * A toolchain directory whose `bin` holds the checkers; by default the Lean installation's own.
+  * Test build only: a toolchain directory whose `bin` holds the checkers. The app as shipped, and
+    by default the test build, run IDEiL's own toolchain's checkers.
 * * `IDEIL_DEBOUNCE_MS`
   * Milliseconds to wait after the last keystroke before Lean checks the text again (default 200).
 * * `IDEIL_EMBEDDED_MAX_LINES`
@@ -310,8 +311,9 @@ interface. Those that drive the app or run a program in its place — the step s
 shots, the timed close, the unfocused look, injected input, background instances, the two
 sub-point drawing tests (`IDEIL_GUI_TILE_SHIFT`, `IDEIL_GUI_SUBPT_SAMPLE`), the Library's test
 catalogue (`IDEIL_LIBRARY_CATALOGUE`), and from other tables `IDEIL_OPEN_URL`, `IDEIL_SHELL`,
-`IDEIL_SHELL_ARGS`, `IDEIL_WORKER_EXE`, `IDEIL_BLUEPRINT_GENERATOR`, `IDEIL_GUI_BIN` and
-`IDEIL_TRUST` — are *test hooks*:
+`IDEIL_SHELL_ARGS`, `IDEIL_WORKER_EXE`, `IDEIL_BLUEPRINT_GENERATOR`, `IDEIL_GUI_BIN`, `IDEIL_TRUST`,
+`IDEIL_TOOLCHAIN`, `IDEIL_GUI_NO_DIALOGS`, `IDEIL_WEB_TEST_URL`, `IDEIL_WEB_EXTERNAL` and
+`IDEIL_DOCS_BASE` — are *test hooks*:
 only the test build honours them (`lake build ideil ideil-gui`, `scripts/bundle-app.sh --flavour
 test`), and its window and terminal titles then end with "test mode". The app as shipped (`dist/`,
 `lake build ideil-product ideil-gui-product`) ignores them, so a program that can change your
@@ -342,7 +344,7 @@ window's state matches, else fail), `probe`, `web <tab> <action>` and `quit`. Th
 * * `IDEIL_GUI_DEMO`
   * App: `1` plays a built-in demonstration.
 * * `IDEIL_GUI_NO_DIALOGS`
-  * App: `1` uses the path prompt instead of the macOS file dialogs.
+  * App, test build only: `1` uses the path prompt instead of the macOS file dialogs.
 * * `IDEIL_GUI_UNFOCUSED`
   * App: `1` draws a scripted run's window as inactive (by default it counts as focused, for
     repeatable screenshots).
@@ -396,12 +398,12 @@ window's state matches, else fail), `probe`, `web <tab> <action>` and `quit`. Th
 * * `IDEIL_WEB_TRACE`
   * App: `1` logs the web views' calls and page events.
 * * `IDEIL_WEB_TEST_URL`
-  * App: the address {cmd}[View: Open URL in Web View…] starts with.
+  * App, test build only: the address {cmd}[View: Open URL in Web View…] starts with.
 * * `IDEIL_WEB_EXTERNAL`
-  * App: `tab` keeps links to other sites in the web tab instead of the browser.
+  * App, test build only: `tab` keeps links to other sites in the web tab instead of the browser.
 * * `IDEIL_DOCS_BASE`
-  * The documentation site {cmd}[Go: Open Documentation] opens pages of, instead of Mathlib's (tests
-    point it at a local copy).
+  * Test build only: the documentation site {cmd}[Go: Open Documentation] opens pages of, instead
+    of Mathlib's (tests point it at a local copy).
 * * `IDEIL_BUILD_TRACE`
   * Set: log the processes a build cancellation stops.
 * * `IDEIL_INTERP_DEBUG`

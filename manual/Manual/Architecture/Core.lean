@@ -298,9 +298,13 @@ including the places where two similar-looking functions must stay different.
   {name}`Ideil.Core.Invisible.kind?` classes the characters that make text read differently from
   what Lean reads: the bidirectional controls and the invisible format characters. The screen draws
   each as its one-cell marker ({name}`Ideil.Core.Invisible.markerOf`; `Ideil.Term.charWidth` gives
-  them one cell), and {name}`Ideil.Core.Invisible.Scan` keeps a document's per-line counts, read
-  again only for the lines that changed, for the Problems row of a file that holds any. A byte
-  check ({name}`Ideil.Core.Invisible.mayHold`) passes over lines without any at the cost of a copy.
+  them one cell, U+034F, U+115F and U+3164 included), and {name}`Ideil.Core.Invisible.Scan` keeps a
+  document's per-line counts, read again only for the lines that changed, for the Problems row of a
+  file that holds any. A byte check ({name}`Ideil.Core.Invisible.mayHold`, on the lead bytes `C2 CD
+  D8 E1 E2 E3 EF F3`) passes over lines without any at the cost of a copy. A C0 control or DEL is
+  shown as its glyph from Unicode's Control Pictures ({name}`Ideil.Core.Invisible.controlShown`; a
+  tab as a blank), as VS Code's `editor.renderControlCharacters` draws them; `Screen.safeChar`
+  combines the two for every cell and every text the app did not write.
 
 : {api}`Ideil.Core.Color` — colour science
 
