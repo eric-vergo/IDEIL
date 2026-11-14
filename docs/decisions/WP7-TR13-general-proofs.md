@@ -1,5 +1,10 @@
 # The first general proof tranche
 
+> Later: some reasons below no longer hold (functions that are now terminating definitions, theorems
+> restated about what the product calls). `docs/decisions/WP7-FX-PF-proofs-gate.md` and the status file
+> `docs/status/WP7-FX-PF.md` (its table of every theorem and its call site) have the current state.
+
+
 Context: `docs/PLAN-7.md` TR13; the owner's decisions 57 (the three standard axioms only, no
 `native_decide`, no `bv_decide`) and 58 (the "Proved Properties" part lists every public theorem);
 `docs/research/round7/PROVABLE-PROPERTIES.md` §4; the notes FE5, FE8, TH1, TH2, TH3, TH4 and TR12

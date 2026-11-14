@@ -38,7 +38,7 @@ where noted.
 | `run <shell command>` | runs the command with `sh` in `$TMP` (`$TMP`/`$ROOT`/`$FIXTURES` substituted), waits for it; fails on a non-zero exit (WP3-U6) |
 | `assert_alive` | the app is still running |
 | `wait_exit [code]` | wait for the app to exit, optionally check the status |
-| `sleep <ms>` | use rarely; prefer `expect` |
+| `sleep <ms>` | milliseconds, a whole number (a fraction is refused); use rarely; prefer `expect` |
 
 Writing robust steps:
 - After an action, wait for its effect, usually the status bar `Ln L, Col C` or the `*` dirty mark.

@@ -407,8 +407,8 @@ lexers, parsers, layout, reducers, the request handling of `Ideil/Project/Serve.
 so that theorems can be stated and proved about the definition the app runs:
 
 * loops are `for` over a range or a collection, or structural recursion (or well-founded
-  recursion with a `termination_by`); no `while` and no `repeat`, whose loop Lean cannot unfold
-  in a proof;
+  recursion with a `termination_by`), which are the easiest to reason about; a `while` or a
+  `repeat` can be unfolded in a proof (`Lean.Loop.forIn_eq_of_monadTail`) but costs more there;
 * no `partial def`: a partial function is opaque to proofs; give it fuel or a measure instead;
 * the IO is passed in rather than called (a record of functions, as `Serve.FS` is), so a model
   can stand in for the disk or the clock.
@@ -433,11 +433,25 @@ theorems is one new file and nothing else:
   Properties"), says what the theorems are about and lists them under `## Main statements`;
 * every theorem has a docstring that says in words what the statement proves and where the
   property stops (what it does not cover);
-* only Lean's three standard axioms: no `sorry`, no `axiom`, no `native_decide` or `bv_decide`
-  (each trusts compiled code); widening the allow-list in `proofs/ProofsCheck.lean` needs a
-  decision file.
+* only Lean's three standard axioms: no `sorry`, no `axiom`, no `native_decide` (it trusts
+  compiled code) and no `bv_decide` (kernel-checked on 4.35, but the package's rule asks for proofs
+  by hand or by `decide`); widening the allow-list or the rule in `proofs/ProofsCheck.lean` needs a
+  decision file;
+* no theorem about a definition the compiler replaces (`implemented_by`, `extern`, `csimp`): the
+  proof would be about code that does not run;
+* lemmas several modules share live in `IdeilProofs.Support` (built, replayed and checked like every
+  module, not listed in the chapter); IDEiL's own modules hold no `theorem` (a proof a product
+  definition needs is written inside that definition).
 
-`bash scripts/proofs-check.sh` is the gate (the `proofs` stage of `scripts/qa.sh`);
+`bash scripts/proofs-check.sh` is the gate (the `proofs` stage of `scripts/qa.sh`), with the pinned
+toolchain's `lake` and `leanchecker` by full path (it fails when the toolchain is missing, and never
+calls elan's proxies): it builds the package with warnings as errors, replays every built module
+through the kernel (`leanchecker`), runs its self-test on planted faults (`tests/fixtures/proofs/`:
+the replay must refuse a declaration the kernel never checked and pass a clean one), checks every
+declaration's axioms and every theorem's docstring, and scans the sources, examples included, for
+what the rule bans (`sorry`, `native_decide`, `bv_decide`, `warn.sorry`, `debug.` options, `addDecl`
+and the metaprogram commands). The chapter's theorems are chosen by kind and origin (a theorem
+written in the source, not private, not an instance), not by name;
 `bash scripts/proofs-check.sh --update` rewrites the chapter (`manual/Manual/ProvedProperties.lean`)
 and the index the API pages link from (`manual/proved.tsv`), then `bash scripts/api-coverage.sh
 --update` rewrites the API pages. The files follow every rule of this guide; the style gate

@@ -665,8 +665,9 @@ source, the revision Get fetches and the commit it must arrive at, the toolchain
 Proving in Lean among them, with a note that it will be bundled when a revision for IDEiL's Lean
 version exists) and `waiting` (opened in the browser only). The parser turns a `get` row without
 a stated licence, or with a source that is not `https://`, into a link, and the buttons of a row
-({name}`Ideil.UI.Library.actions`) never include Get for any other kind, which
-`IdeilProofs.UI.Library.actions_get_only` proves.
+({name}`Ideil.UI.Library.actions`) never include Get for any other kind, which the theorem
+`IdeilProofs.UI.Library.actions_get_only` proves
+({ref "proved-IdeilProofs.UI.Library"}[Proved Properties: the Library]).
 
 Get and Update run git as a call of IDEiL's own in IDEiL's own folder, so workspace trust classes
 them as a program IDEiL chooses ({name}`Ideil.UI.Effect.tool`): an empty repository made with no

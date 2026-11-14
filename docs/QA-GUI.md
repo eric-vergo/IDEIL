@@ -437,7 +437,7 @@ a right press on the status bar opens the panel menu (Problems … Scratchpad, K
 (`tests/gui/menus_mouse.txt`).
 
 pty scenarios (`tests/pty/harness_py.py`): key `<C-Backslash>` sends `\x1c`, `open - 80x24` (a lone `-`
-path) launches `ideil` with no file argument, and `sleep <ms>` is in milliseconds. Scenario numbers in `tests/scenarios/` are unique: the pty stage fails on a duplicate. The stub
+path) launches `ideil` with no file argument, and `sleep <ms>` is in whole milliseconds (a fraction is refused). Scenario numbers in `tests/scenarios/` are unique: the pty stage fails on a duplicate. The stub
 tests (`LeanTests/GuiFeatures.lean`, `LeanTests/GuiFlowHarness.lean`) run the same parser and driver on
 the recording backend with a fake clock.
 

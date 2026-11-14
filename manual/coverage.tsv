@@ -660,4 +660,5 @@ pending	Goals show while the file is checked	infoview-goals
 pending	The find bar in a very large document	find-bar
 pending	Keystrokes in a large file of declarations	long-lines
 pending	A build ends with the editor	lake-build
+pending	Library Remove names the book's open tabs	library
 # DOC6 end

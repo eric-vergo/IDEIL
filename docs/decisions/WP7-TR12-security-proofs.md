@@ -1,5 +1,10 @@
 # The security proof tranche
 
+> Later: some reasons below no longer hold (functions that are now terminating definitions, theorems
+> restated about what the product calls). `docs/decisions/WP7-FX-PF-proofs-gate.md` and the status file
+> `docs/status/WP7-FX-PF.md` (its table of every theorem and its call site) have the current state.
+
+
 Context: `docs/PLAN-7.md` TR12; the owner's decision 57 (the three standard axioms only);
 `docs/research/round7/PROVABLE-PROPERTIES.md`; `docs/research/round7/SECURITY.md`. The tranche
 proves properties of the security-relevant definitions the app runs, unchanged, in

@@ -375,7 +375,8 @@ ask.
   Both end "IDEiL also forgets that you trusted it."; the trust record is dropped only after the
   old copy has gone. When tabs of the book hold unsaved changes, Update names them ("Unsaved
   changes in a, b, c and 2 more: the tabs keep them, and Save asks before it writes over the new
-  copy.").
+  copy."), and so does Remove: the tabs stay open and keep their changes, while their files go with
+  the folder.
 - A download interrupted by a quit or a crash leaves no hidden folder behind: quitting cancels a
   running download (git and every process it started end), and the next scan of the Library, or
   the next *Get*, removes a partial folder (`.<id>.partial-<digits>`) that no running download

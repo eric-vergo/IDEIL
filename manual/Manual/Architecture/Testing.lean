@@ -286,10 +286,16 @@ tag := "arch-testing-gates"
 : `proofs` — `scripts/proofs-check.sh`
 
   The theorems about IDEiL's code, in the separate Lake package `proofs/`, build with warnings as
-  errors; every declaration there rests only on `propext`, `Classical.choice` and `Quot.sound`
-  (no `sorry`, no axiom of its own, no `native_decide`), every theorem has a docstring, and the
-  chapter {ref "proved-properties"}[Proved Properties] and the API pages' links to it are current.
-  The check is a Lean program (`proofs/ProofsCheck.lean`) with a self-test on planted faults.
+  errors with the pinned toolchain by full path (the stage fails when it is missing; elan's
+  proxies are never called); every built module is replayed through the kernel by the
+  toolchain's `leanchecker`, so a declaration the kernel never checked fails the stage; every
+  declaration rests only on `propext`, `Classical.choice` and `Quot.sound`; the sources,
+  examples included, are scanned for what the rule bans (`sorry`, `native_decide`, `bv_decide`,
+  `warn.sorry`, `debug.` options, `addDecl`, metaprogram commands), and no theorem may be about a
+  definition the compiler replaces; every theorem has a docstring; and the chapter
+  {ref "proved-properties"}[Proved Properties] (its theorems chosen by kind and origin, not by
+  name) and the API pages' links to it are current. The check is a Lean program
+  (`proofs/ProofsCheck.lean`) with a self-test on planted faults (`tests/fixtures/proofs/`).
 
 : `abbrev-sync`, `theme-sync`, `icon-sync`, `dmg-art-sync`
 
@@ -334,7 +340,8 @@ tag := "arch-testing-gates"
   `scripts/toolchain-suites-check.py` fails on a bare `lean`, `lake` or `elan` that could reach
   elan's choice, on a Lake project among the fixtures without a `lean-toolchain` and on elan's
   proxies ahead of the pinned toolchain, and probes the set-up under a fake elan whose default is
-  another toolchain. `scripts/elan-default-check.sh` (a row of `scripts/accept.sh`) runs
+  another toolchain; its rule H requires `proofs/` and `manual/` to name the root's toolchain and
+  checks their pins of shared packages. `scripts/elan-default-check.sh` (a row of `scripts/accept.sh`) runs
   `qa.sh --quick` and the engine suite under a scratch `ELAN_HOME` whose default is the 4.36
   toolchain, with the installed toolchains linked in read-only folders.
 
@@ -368,7 +375,8 @@ tag := "arch-testing-gates"
   `SKIPPED` row with its reason, never a silent pass, and the last line counts it as not passed:
   `ACCEPT FAIL (N of M checks not passed: F failed (…), S skipped (…))`; `ACCEPT PASS` only when
   every check passed. `bash scripts/accept.sh --selftest` checks those rows and the last line on
-  made-up rows, and the hand-over between the bundle checks, without running a check.
+  made-up rows, and the hand-over between the bundle checks, without running a check (the
+  `accept-selftest` stage of `qa.sh`).
   `scripts/elan-default-check.sh` denies the network except the loopback names (`NO_PROXY`).
 
 The gates are shell or Python, not Lean, on purpose: each must run before anything is built, or
