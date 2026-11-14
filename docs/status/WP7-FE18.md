@@ -62,9 +62,24 @@ Model: Opus. Spec: the task brief (no block in `docs/PLAN-7.md`); decisions 48, 
 - Static: style-check, brand-check, purity-check (after the ledger row and `purity-doc.py chapter`), layer-check,
   local_headers: PASS.
 
+## Gate on the merged head (main `6588a273` merged, `a1548206`; digest commit `f0fbd5df`)
+
+- Merge clean (no conflicts). `proofs/.lake` APFS-cloned from the main checkout (it was missing; LeAnTeX at the
+  pinned `370b7f8` in all three).
+- `LEAN_NUM_THREADS=8 lake build --wfail` and `ideil-test ideil-gui-test ideil-engine-test ideil-fuzz ideil-product
+  ideil-gui-product ideil-gui`: built.
+- `IDEIL_FE18_ONLY=1 ideil-gui-test`: first 917 passed, 1 failed: `R6B5a hit and frame digest unchanged:
+  key-reference` (digest `2ec4098b…`, file `ecb5c686…`). Cause: main's Go to Symbol in Workspace (FE16) added a key
+  reference row after the digests were written; main's own key reference painter, put in this tree, gives the same
+  `2ec4098b…` (so main itself fails that row). Re-baselined that one row in its own commit (`f0fbd5df`), the 32
+  others unchanged; then 918 passed, 0 failed.
+- `ideil-test`: 1078 passed, 0 failed. pty -k test_b6, 04_help, 44_outline, 95_outline: OK.
+- Goldens (hidden): PASS, eleven at 0 px, `pane_math` 4 px as on main.
+- Static: style, brand, purity, layer, local headers PASS; `proofs-check.sh` PASS (118 theorems, 0 faults).
+
 ## State
 
-Gate passed before the merge; main merge next.
+Done; handed back for landing.
 
 ## Docs to write
 
