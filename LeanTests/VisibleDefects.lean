@@ -83,9 +83,53 @@ def promptOutsidePress (check : Check) : IO Unit := do
   check "status bar: a press on its empty middle closes the command palette" p1.overlay.isNone
     (Probe.overlayText p1)
 
+/-- Every target of the open find widget inside its box, and the box inside the editor's tile. -/
+def findInside (s : State) : Bool :=
+  match PxFind.frame? s, (layout s).px with
+  | some (_, hs), some p =>
+    let ed := (p.tiles.find? (·.name == "editor")).map p.tileRect |>.getD p.editor
+    let inR (a b : PxRect) := b.x ≤ a.x && a.x + a.w ≤ b.x + b.w && b.y ≤ a.y && a.y + a.h ≤ b.y + b.h
+    match hs.get? .box with
+    | some box => inR box ed && hs.all fun (_, r) => inR r box
+    | none => false
+  | _, _ => false
+
+/-- The find widget in a narrow editor group: VS Code's rules (`PxFind.fit`), every button inside
+the widget and the widget inside its group; its `×` closes it (two groups and the infoview at
+1280 × 800 points, as `tests/gui/chrome_v3_mouse.txt`). -/
+def findNarrow (check : Check) : IO Unit := do
+  check "find: VS Code's widths (419; less the 43 points; 257; 170 without the controls)"
+    (PxFind.fit 1000 == { w := 419, count := true, controls := true } &&
+      PxFind.fit 455 == { w := 412, count := true, controls := true } &&
+      PxFind.fit 447 == { w := 404, count := false, controls := true } &&
+      PxFind.fit 378 == { w := 257, count := false, controls := true } &&
+      PxFind.fit 329 == { w := 257, count := false, controls := true } &&
+      PxFind.fit 328 == { w := 170, count := false, controls := false } &&
+      PxFind.fit 150 == { w := 136, count := false, controls := false }) ""
+  -- one group at every width from 300 to 1440 points: the widget and its buttons inside the editor
+  let mut bad : Array Nat := #[]
+  for i in [0:58] do
+    let w := 300 + 20 * i
+    let s := V3Chrome.guiDocs w 800 #["/w/a.lean"]
+    let (s1, _) := update s (.app (.command .findReplace))
+    if !findInside s1 then bad := bad.push w
+  check "find: the widget and its buttons inside the editor at every window width (find and replace)"
+    bad.isEmpty s!"{bad}"
+  -- the flow's case: two groups and the infoview at 1280 × 800, the right group focused
+  let base := V3Chrome.guiDocs 1280 800 #["/w/a.lean", "/w/b.lean", "/w/c.lean"]
+  let s := R6B5aHit.run1 (R6B5aHit.run1 base .toggleInfoview) .splitEditor
+  let (s1, _) := update s (.app (.command .find))
+  let ed := ((layout s1).px.bind fun p => (p.tiles.find? (·.name == "editor")).map p.tileRect)
+  check "find: two groups and the infoview: the widget and its × inside the focused group"
+    (s1.find?.isSome && findInside s1)
+    s!"{ed.map fun r => (r.x, r.w)} {(PxFind.frame? s1).map fun (_, hs) => hs.map fun (p : VM.Find.Target × PxRect) => (p.2.x, p.2.w)}"
+  let some s2 ← tap 1280 800 s1 "find.close" | check "tap shell" false ""; return
+  check "find: a press on the widget's × in the narrow group closes it" s2.find?.isNone ""
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   allMessagesPress check
   promptOutsidePress check
+  findNarrow check
 
 end LeanTests.VisibleDefects

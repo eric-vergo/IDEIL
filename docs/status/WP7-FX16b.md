@@ -17,7 +17,14 @@ brief (no PLAN-7 block). Preconditions FX13, FX-FE2, FX-TR2c, FX11 merged (marke
       and the item's command opened Go to Line again (VS Code does the same: the quick input hides on the
       blur, the item's command shows it). A press on the bar's empty middle closes the prompt
       (`promptOutsidePress`); `chrome_v3_mouse` presses `@card:status by -200 0` again.
-- [ ] 2. QA10-FX1306 find widget in a narrow group.
+- [x] 2. QA10-FX1306 (find widget past a narrow group): the widget's box narrowed but its input and buttons
+      kept their full-width places, so ↑ ↓ × ran past the box and the group (× at x 1002-1022 in a group ending
+      at 983), and the hit map gave that × to the infoview. Fixed by VS Code's rules read from the pinned copy
+      (1.145.3, `FindWidget._tryUpdateWidgetWidth` and the `narrow-` / `collapsed-` / `reduced-find-widget`
+      CSS): `PxFind.fit` (419, at most the editor less 43; count gone at ≤ 447; 257 at ≤ 378; 170 without ↑ ↓,
+      toggles and replace buttons at ≤ 328), buttons from the box's right, the input takes the rest.
+      `findNarrow` (widths 300-1440, the flow's split case, the × press); `chrome_v3_mouse` shows the
+      infoview first and expects the × to close the widget (hidden run PASS).
 - [ ] 4. Cursor-line outline under the text; pane_math re-baseline.
 - [ ] 5. Outline follows the cursor after the wheel.
 - [ ] 6. Scroll bar track press jumps.

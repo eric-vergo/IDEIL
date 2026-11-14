@@ -45,6 +45,10 @@ shot chrome_v3_split.png
 mouse press @tab.close:2:c.lean
 mouse release @tab.close:2:c.lean
 expect tabs2 !~ c.lean
+# the infoview beside the two groups narrows the right group to about 360 points
+mouse press @title.infoview
+mouse release @title.infoview
+expect targets ~ infoview
 menu Edit Find
 expect targets ~ find.toggle
 mouse press @find.toggle
@@ -52,11 +56,10 @@ mouse release @find.toggle
 expect targets ~ find.replaceInput
 wait 300
 shot chrome_v3_find.png
-# the find widget runs past the narrow group into the infoview and its × there does not close it
-# (docs/qa/BUGS.md QA10-FX1306, open): probed, not expected, until it is fixed
+# in the narrow group the widget keeps inside the group (VS Code's narrow find widget); its × closes it
 mouse press @find.close
 mouse release @find.close
-probe target find.close
+expect targets !~ find.toggle
 wait 300
 shot chrome_v3_end.png
 quit
