@@ -42,12 +42,14 @@
 #             packages)
 #   --no-engine  leave out tests/engine/run.sh
 #   --only    run just these checks (names as in the table)
-#   --selftest  the rows of skipped checks and the last line, on made-up rows (runs no check)
+#   --selftest  the rows of skipped checks and the last line, on made-up rows, and the stop when the pinned
+#             toolchain is missing (runs no check)
 # Environment: IDEIL_TEST_JOBS (workers per suite; default min(8, cores / 3)), IDEIL_MATHLIB_DIR (default
 # /tmp/ideil-preflight-mathlib when it exists), IDEIL_GUI_LOCK_WAIT (seconds to wait for the lock).
 # Logs: .lake/accept/<date-time>/ (.lake/accept/latest links the last run).
 # Exit status: 0 when every wanted check ran and passed, 1 when any failed or was skipped (the table names
-# it and its log), 2 on a bad argument; --selftest: 0 when its cases pass.
+# it and its log) or when the pinned toolchain is missing (scripts/env.sh: no check runs), 2 on a bad
+# argument; --selftest: 0 when its cases pass.
 # Shell, not Lean: it is the suite runner around lake and the other test runners.
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
@@ -55,7 +57,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
 # shellcheck source=env.sh
-source "$root/scripts/env.sh"
+source "$root/scripts/env.sh" || {
+  echo "accept: FAIL (the pinned toolchain is missing; scripts/env.sh)"
+  echo "ACCEPT FAIL (the pinned toolchain is missing: no check ran)"; exit 1; }
 force=0; serial=0; mac=1; engine=1; only=""; selftest=0
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -145,6 +149,16 @@ accept_selftest() {
   tail=(mac-locked); row bundle-test PASS 0 "reused" /r/bt.log 0 0; handover
   [ "$bt" = "bt=PASS; bl=/r/bt.log;" ] || { echo "accept selftest: a reused bundle test: bt '$bt'"; bad=1; }
   NAMES=(); RES=(); SECS=(); NOTE=(); LOGS=(); T_A=(); T_B=()
+  # the pinned toolchain missing (an empty elan folder): the run stops before its arguments are
+  # read, with the FAIL line and status 1 (--help, which would print the usage and exit 0, never
+  # runs a check either way)
+  local noelan; noelan="$(mktemp -d "${TMPDIR:-/tmp}/accept-noelan.XXXXXX")"
+  got="$(ELAN_HOME="$noelan" bash "$root/scripts/accept.sh" --help 2>/dev/null)"; local st=$?
+  rm -rf "$noelan"
+  case "$st|$got" in
+    "1|accept: FAIL (the pinned toolchain is missing; scripts/env.sh)"*) ;;
+    *) echo "accept selftest: missing toolchain: exit $st, got '${got%%$'\n'*}'"; bad=1 ;;
+  esac
   echo "accept selftest: $([ $bad = 0 ] && echo PASS || echo FAIL)"
   return $bad
 }
