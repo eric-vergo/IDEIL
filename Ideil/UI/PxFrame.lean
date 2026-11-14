@@ -412,7 +412,10 @@ def screen (s : State) (scr : Screen) (l : Layout := layout s) (embeds : Array E
   -- embedded frames' own and the hover's
   let formulas := scr.formulas ++ placed.flatMap (fun (e, _) => e.frame.formulas) ++
     PxHover.formulaMasks s l
-  let cursor := if termCaret then none else scr.cursor
+  -- the cell cursor only beside its point: a renderer that finds no point draws the cell
+  -- cursor at its canvas cell, where the tiles no longer are (a UI input's caret, the partly
+  -- shown row's caret, the terminal's block and a cursor under a menu have no point)
+  let cursor := if cursorPt.isNone then none else scr.cursor
   return { scr with tiles := tileNums, chrome, decos := #[], images, cursor, cursorPt, formulas }
 
 /-- A web view's rectangle in points (the tile showing its top-left cell). -/

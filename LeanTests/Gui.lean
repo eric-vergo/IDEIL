@@ -112,6 +112,7 @@ import LeanTests.Library
 import LeanTests.DocsBooks
 import LeanTests.FX5Links
 import LeanTests.FX8
+import LeanTests.MessageCaret
 import LeanTests.GoalTiming
 import LeanTests.ThColor
 import LeanTests.ThRecipe
@@ -929,6 +930,9 @@ def main : IO UInt32 := units% do
   -- PV4 begin
   BuildVerifyTests.run ck  -- Help: Verify This Build: the command, the dialog, the check
   -- PV4 end
+  -- FX14 begin
+  LeanTests.MessageCaret.run ck  -- the message and the caret drawn once
+  -- FX14 end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed{← notComparableNote}"
   return if res.failed == 0 then 0 else 1

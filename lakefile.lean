@@ -907,6 +907,9 @@ test_libs
   -- FX8 begin
   | FX8Tests FX8  -- links in the workspace scan, shown names, delete dialogs
   -- FX8 end
+  -- FX14 begin
+  | MessageCaretTests MessageCaret  -- the message and the caret drawn once
+  -- FX14 end
   -- TH1 begin
   | ThColorTests ThColor  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   -- TH1 end
