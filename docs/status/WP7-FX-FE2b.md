@@ -45,7 +45,14 @@ brief (no PLAN-7 block). Preconditions FE13, FE13b, FX16b, FX-FE2: merged (`/tmp
       IDEIL_TH_NO_TIMING=1` 229/0 (TH14, TH15 digests); `IDEIL_TEST_UNITS=W5ThemeMouse.run,ThCheck.runAll`
       59/0; pty scenarios 86, 78, 92, 62 and `test_f3r4.py` OK; style, brand, purity, layer,
       local_headers, walk-check, gui-flow-check PASS.
-- [ ] 9. Merge main; rebuild; re-run.
+- [x] 9. `1be722e1`: main merged (conflicts in `LeanTests/Gui.lean` and `docs/qa/BUGS.md`, both sides
+      kept). On the merged head: `lake build --wfail` and the six executables; `IDEIL_FXFE2B_ONLY=1`
+      460/0; `IDEIL_TH_ONLY=1 IDEIL_TH_NO_TIMING=1` 229/0 (TH14, TH15 digests unchanged; the hit
+      digests run in `R6B5aHit.run`, in the selector); `IDEIL_FXFE1B_ONLY=1` 1582/0 (`SmartCase` drives
+      `applyEvents`); pty scenarios 86, 78, 92, 62 and `test_f3r4.py` OK; gui-smoke `scrollbar_points`
+      and `targets` PASS (hidden); the seven static checks PASS. `W5ThemeMouse.run` fails 4 checks on
+      the merged head, all presses on the designer's preview (main's failure, as FX-FE1b recorded; it
+      passed 59/0 on this branch before the merge, with this package's change).
 
 ## For the report (not fixed; no VS Code record decides them)
 
