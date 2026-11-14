@@ -28,7 +28,7 @@ ft v=1 n=<frame> k=main|live t0=<step start> tw=<idle wake> tl=<Lean side done> 
    win=<w>x<h> grid=<cols>x<rows> cell=<w>x<h> tx=<text x> ed=<card x>:<card w>
    side=<side bar w> info=<infoview w> sl=<scrollLine> sc=<scrollCol> cl=<caret line>
    cc=<caret col> ev=<events> wv=<vertical wheel events> wh=<horizontal> wrem=<remainder>
-   sp=<scroll position> lp=<pane scroll position>
+   sp=<scroll position> lp=<pane scroll position> gw=<editor groups' width>
 ```
 
 `wv` and `wh` list the frame's wheel events as signed hundredths of a step (`+` down / right;
@@ -39,7 +39,10 @@ position in hundredths of a point (`State.scrollPos`: `sl` rows of the cell heig
 a row below them, which a text tab with pixel chrome scrolls by); `lp` is the scroll position in
 hundredths of a point of the pane or list the last wheel event scrolled (`paneField`: the tree, a
 panel list, the quick pick, the hover, the infoview, Welcome, the completion list, the build
-output, the Library page), `-` when that was the editor or nothing. A main frame's `ftc` line
+output, the Library page), `-` when that was the editor or nothing; `gw` is the width in points of
+the editor groups (the left group's, `groupsField`): the editor card less its border points, the
+width Code-OSS gives its editor part and holds at 220 before the side bar shrinks (`-` without
+pixel chrome). A main frame's `ftc` line
 comes right before its `ft` line. A main frame's `t0` is taken right after its step's event poll
 (`Backend.gatherInput`), so the live frames of a resize inside that poll are not counted as the
 frame's work.
@@ -170,13 +173,20 @@ def paneField (st : State) : String :=
     | _ => none
   (pos.map toString).getD "-"
 
+/-- The editor groups' width in points (the left group's when the editor is split): the editor
+card less its border points (`Layout.Points.panes`); `-` without pixel chrome. -/
+def groupsField (st : State) : String :=
+  match st.pxGeom with
+  | some g => toString (Layout.Points.panes (st.pointInput st.layoutPrefs g)).left
+  | none => "-"
+
 /-- One frame's `ft` line (frame `n`, `live` or main, the gathered `p`, the Lean side's end `tl`,
 the backend's `te`, the layout fields `g`, the wheel's remainder `wrem`, the editor's scroll
-position `sp`, the pane's `lp`). -/
+position `sp`, the pane's `lp`, the editor groups' width `gw`). -/
 def line (n : Nat) (live : Bool) (p : Pending) (tl te : Nat) (g : String) (wrem := "-")
-    (sp := "-") (lp := "-") : String :=
+    (sp := "-") (lp := "-") (gw := "-") : String :=
   s!"ft v=1 n={n} k={if live then "live" else "main"} t0={p.t0} tw={p.wake} tl={tl} te={te} {g} \
-    ev={p.events} wv={listField p.wv} wh={listField p.wh} wrem={wrem} sp={sp} lp={lp}"
+    ev={p.events} wv={listField p.wv} wh={listField p.wh} wrem={wrem} sp={sp} lp={lp} gw={gw}"
 
 /-- The trace clock when main frames are traced, else 0. -/
 def stamp : IO Nat := if mainOn then IO.monoNanosNow else pure 0
@@ -198,7 +208,8 @@ def emitMain (st : State) (l : Layout) (tl : Nat) : IO Unit := do
   let p ← pending.modifyGet (·, {})
   let n ← frameNo.modifyGet fun n => (n + 1, n + 1)
   IO.eprintln
-    (line n false p tl te (geom st l) (remField st) (toString st.scrollPos) (paneField st))
+    (line n false p tl te (geom st l) (remField st) (toString st.scrollPos) (paneField st)
+      (groupsField st))
 
 /-- A live frame of `st` (layout `l`) was drawn, started at `t0`, handed over at `tl`. -/
 def emitLive (st : State) (l : Layout) (t0 tl : Nat) : IO Unit := do
@@ -206,7 +217,8 @@ def emitLive (st : State) (l : Layout) (t0 tl : Nat) : IO Unit := do
   let te ← IO.monoNanosNow
   let n ← frameNo.modifyGet fun n => (n + 1, n + 1)
   IO.eprintln
-    (line n true { t0 } tl te (geom st l) (remField st) (toString st.scrollPos) (paneField st))
+    (line n true { t0 } tl te (geom st l) (remField st) (toString st.scrollPos) (paneField st)
+      (groupsField st))
 
 /-- The trace clock when live frames are traced, else 0. -/
 def liveStamp : IO Nat := if liveOn then IO.monoNanosNow else pure 0
