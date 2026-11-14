@@ -4,15 +4,19 @@ resize 1440 900 pt
 wait 1500
 key C-p
 type Basic.lean
-wait 1000
+expect overlay ~ Basic.lean
 key Enter
-wait 6000
+expect 30000 tab = Basic.lean
+expect 120000 progress = idle
+wait 1000
 key C-g
 type 18
 key Enter
 key End
-wait 3000
-key s-S-m
+expect cursor ~ 18:
 wait 2000
+key s-S-m
+expect panel ~ problems
+wait 1500
 shot window.png
 quit

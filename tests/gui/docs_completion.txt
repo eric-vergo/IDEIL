@@ -3,13 +3,16 @@ resize 1440 900 pt
 wait 1500
 key C-p
 type Basic.lean
-wait 1000
+expect overlay ~ Basic.lean
 key Enter
-wait 6000
+expect 30000 tab = Basic.lean
+expect 120000 progress = idle
+wait 1000
 key C-End
 key Enter
 key Enter
 type #check Nat.su
-wait 3000
+expect 20000 targets ~ suggest.row:1
+wait 500
 shot completion.png
 quit

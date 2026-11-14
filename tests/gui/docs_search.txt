@@ -4,18 +4,23 @@ resize 1440 900 pt
 wait 1500
 key C-p
 type Basic.lean
-wait 1000
+expect overlay ~ Basic.lean
 key Enter
-wait 4000
+expect 30000 tab = Basic.lean
+wait 1000
 key C-f
+expect targets ~ find.next
 key C-A-r
 type oddSum\w*
-wait 800
+expect chrome ~ oddSum\w*
+wait 500
 shot find.png
 key Esc
+expect targets !~ find.next
 key C-S-f
 type omega
 key Enter
-wait 2500
+expect 20000 chrome ~ omega
+wait 1500
 shot search-files.png
 quit
