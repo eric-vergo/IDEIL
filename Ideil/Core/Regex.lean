@@ -56,6 +56,13 @@ def foldCase (c : Char) : Char :=
   else if 0x391 ≤ v && v ≤ 0x3A9 && v != 0x3A2 then Char.ofNat (v + 32)
   else c
 
+/-- A capital as smart case counts it: a character that `foldCase` changes. Smart case and the
+case-insensitive matcher then agree: a query that holds a character the matcher would have
+matched with another case is searched case-sensitively, and only such a query. Characters outside
+the folded ranges (Cyrillic, accented Greek capitals, the mathematical alphabets `𝔸`, `ℝ`) have
+no case here: they never make a query case-sensitive and are always matched exactly. -/
+def isCapital (c : Char) : Bool := foldCase c != c
+
 /-- Upper case, the inverse of `foldCase` on the letters it folds. -/
 def upperCase (c : Char) : Char :=
   let v := c.val.toNat
@@ -519,8 +526,8 @@ def compile (src : String) (caseSensitive : Bool) (wholeWord : Bool := false) :
   return { src, prog := p, ngroups := st.ngroups, caseSensitive,
            lit := requiredLit caseSensitive n }
 
-/-- Whether `src` names an uppercase letter outside an escape (smart case for patterns: `\W`
-or `ꯍ` do not count). -/
+/-- Whether `src` names a capital (`isCapital`) outside an escape (smart case for patterns:
+`\W` or `\u00C9` do not count). -/
 def hasUpperLiteral (src : String) : Bool := Id.run do
   let cs := src.toList.toArray
   let mut i := 0
@@ -529,7 +536,7 @@ def hasUpperLiteral (src : String) : Bool := Id.run do
     if c == '\\' then
       let e := cs[i + 1]?
       i := i + (if e == some 'x' then 4 else if e == some 'u' then 6 else 2)
-    else if c.isUpper then return true
+    else if isCapital c then return true
     else i := i + 1
   return false
 

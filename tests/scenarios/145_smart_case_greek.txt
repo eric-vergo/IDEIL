@@ -1,0 +1,52 @@
+# Smart case and capitals outside ASCII: a query whose only capital is Greek or Latin-1 (`Γ`, `É`)
+# is case-sensitive, because smart case counts as a capital every character the matcher's case
+# folding changes (`Ideil.Core.isCapital`). Find in Files for `Γ` lists the capitals only; Replace
+# in Files `Γ` → `G` and `É` → `E` on files that are not open changes only the capitals.
+env IDEIL_ENGINE=off
+write $TMP/proj/a.lean -- Γ and γ\n-- Ω ω Δ δ\n
+write $TMP/proj/b.txt É é Γγ ΓΓ\n
+write $TMP/proj/main.lean -- nothing here\n
+open $TMP/proj/main.lean 100x30
+expect_row -1 Ln 1, Col 1
+key A-F
+expect Find in Files \(Enter searches, Esc cancels\)
+type Γ<Enter>
+expect \[Search \(4\)\]
+expect a\.lean:1:4  -- Γ and γ
+expect_not a\.lean:1:10
+# the lowercase query matches both cases
+key A-F
+type γ<Enter>
+expect \[Search \(6\)\]
+# Replace in Files: Γ → G
+key F1
+type replace in files
+expect Search: Replace in Files…
+key Enter
+expect Replace in Files: find \(Enter continues, Esc cancels\)
+type Γ<Enter>
+expect Replace Γ in files with
+# the new query's search ends first (the count grows while it runs; the tree has three files)
+expect \[Search \(4\)\]
+sleep 1
+type G<Enter>
+expect Replace "Γ" → "G": 4 matches in 2 files\?
+key Enter
+expect Replaced 4 matches in 2 files
+assert_file $TMP/proj/a.lean -- G and γ\n-- Ω ω Δ δ\n
+assert_file $TMP/proj/b.txt É é Gγ GG\n
+# Replace in Files: É → E
+key F1
+type replace in files
+key Enter
+expect Replace in Files: find \(Enter continues, Esc cancels\)
+type É<Enter>
+expect Replace É in files with
+expect \[Search \(1\)\]
+sleep 1
+type E<Enter>
+expect Replace "É" → "E": 1 match in 1 file\?
+key Enter
+expect Replaced 1 match in 1 file
+assert_file $TMP/proj/b.txt E é Gγ GG\n
+assert_file $TMP/proj/a.lean -- G and γ\n-- Ω ω Δ δ\n
