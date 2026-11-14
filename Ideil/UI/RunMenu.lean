@@ -114,7 +114,7 @@ def openContextMenu (s : State) (col row : Nat) (textRow : Option Nat := none) :
         if k < s.panelListSize then some k else none
       | none => none
     let s := match row? with
-      | some k => { s with panel := s.panel.select k s.panelListSize s.panelBody, focus := .panel }
+      | some k => { s with panel := s.panelSelect k s.panelListSize s.panelBody, focus := .panel }
       | none => { s with focus := .panel }
     s.showMenu
       (if s.panel.tab ==

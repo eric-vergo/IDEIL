@@ -22,6 +22,7 @@ first item follows (the press and Enter keep their cell rules).
 * `windowStart`, `problemStart`: the first display row of a window of `n` rows.
 * `State.panelWheelPt`: the wheel by points.
 * `State.panelViewNorm`: the wheel's view brought back within the list shown (`State.prepareFrame`).
+* `State.panelSelect`: a selection that keeps the wheel's view while its row is drawn.
 -/
 
 namespace Ideil.UI.PxPanel
@@ -160,6 +161,32 @@ def panelWheelPt (s : State) (d : Int) (n : Nat) (view : Nat := 0) : PanelState 
   let sc := if probs then st else ((ds[st]?.bind DRow.item?).getD 0)
   let pn := { pn with listWheel := true, listView := some (pn.tab, st, sub) }
   pn.withListScroll sc
+
+open PxPanelList in
+/-- The list tab's selection moved to item `k` (of `n`; a body of `body` cell rows): with the wheel's
+view (`view?`) and the item's row drawn in it, any part of it with `part` (a press, which may also be
+on the row of the item's file) or the whole row otherwise (a key), only the selection moves and the list stays where it is drawn, as VS Code's lists
+keep their scroll position when a row in view is selected; otherwise `PanelState.select` (the window
+moved to hold it, the view dropped). -/
+def panelSelect (s : State) (k n body : Nat) (part : Bool := true) : PanelState :=
+  match view? s, (layout s).px with
+  | some (st, sub), some p =>
+    let viewH : Int := (PxPanel.bodyRect p).h
+    let k' := min k (n - 1)
+    -- the item's rows: its own and, for a press, its file's row (a press there selects the file's
+    -- first item)
+    let ds := if s.panel.tab == .problems then #[] else drows s
+    let rows : List Nat := if s.panel.tab == .problems then [k'] else
+      (List.range ds.size).filter fun d => match ds[d]? with
+        | some (.item i) | some (.more i) => i == k'
+        | some (.file _ _ f) => part && f == k'
+        | none => false
+    let h : Int := VsM.rowH
+    let drawn := rows.any fun d =>
+      let top : Int := (Int.ofNat d - st) * h - sub
+      if part then top + h > 0 && top < viewH else top ≥ 0 && top + h ≤ viewH
+    if drawn then s.panel.setSel k n else s.panel.select k n body
+  | _, _ => s.panel.select k n body
 
 open PxPanelList in
 /-- The wheel's view of the shown list tab (`PxPanelList.view?`) in its normal form against the

@@ -179,7 +179,7 @@ def declMarkPress (s : State) (line : Nat) : State × Array Cmd :=
       match ps.findIdx?
         (fun p => s.absPath p.path == path && d.sel.line ≤ p.pos.line && p.pos.line ≤
           d.stop.line) with
-      | some k => ({ s with panel := s.panel.select k ps.size s.panelBody }, #[])
+      | some k => ({ s with panel := s.panelSelect k ps.size s.panelBody (part := false) }, #[])
       | none => (s, #[])
     else (s, #[])
 

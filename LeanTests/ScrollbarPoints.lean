@@ -179,8 +179,72 @@ def sliders (check : Check) : IO Unit := do
   slider check "Search" (PaneScroll.panelScene .search) .panel
   slider check "Build output" buildScene .panel
 
+/-- The panel list's drawn position in points: its first row and the part of it scrolled out. -/
+def listPos (s : State) : Option Nat := do
+  let p ← (layout s).px
+  let (_, (st, sub), _) := PxScroll.listWindow s p
+  return st * VsM.rowH + sub
+
+/-- The item of the panel list's row drawn at height `y` (the list's display rows moved up by its
+position, `listPos`). -/
+def itemAt (s : State) (y : Nat) : Option Nat := do
+  let p ← (layout s).px
+  let b := PxPanel.bodyRect p
+  let pos ← listPos s
+  let d := (y - min y b.y + pos) / VsM.rowH
+  if s.panel.tab == .problems then
+    if d < s.problems.size then some d else none
+  else (PxPanelList.drows s)[d]? >>= PxPanelList.DRow.item?
+
+/-- The list tab's selected item. -/
+def selOf (s : State) : Nat := ((s.panel.listPos).map (·.1)).getD 0
+
+/-- A press on a Problems or Search row after the wheel moved the list by part of a row selects the
+row drawn under it and leaves the list where it is drawn (VS Code's lists; the trace's `lp` too),
+on the row shown in part at the top, a whole row and the row shown in part at the bottom; a key
+that selects a row in view keeps the view, one that selects a row out of view reveals it whole. -/
+def listPress (check : Check) : IO Unit := do
+  for tab in [PanelTab.problems, .search] do
+    let s0 := PaneScroll.panelScene tab
+    let some p := (layout s0).px | check "list press: geometry" false ""; continue
+    let b := PxPanel.bodyRect p
+    let x := b.x + 120
+    let s1 := PaneScroll.wheel s0 x (b.y + 30)
+    let pos1 := listPos s1
+    let mut bad : Array String := #[]
+    for y in [b.y + 2, b.y + 4 * VsM.rowH, b.y + b.h - 3] do
+      let want := itemAt s1 y
+      let s2 := ev s1 .press x y
+      let s2 := R6B5aHit.settle (update s2 (.mouse (at_ s2 .release x y))).1
+      if some (selOf s2) != want || listPos s2 != pos1 ||
+          IdeilGui.FrameTrace.paneField s2 != toString (pos1.getD 0 * 100) then
+        bad := bad.push s!"y {y}: item {selOf s2} want {want}, at {listPos s2} want {pos1} \
+          lp {IdeilGui.FrameTrace.paneField s2}"
+    check s!"list press {repr tab}: after a notch a press selects the row drawn and the list stays \
+      where it is drawn (lp too)" (bad.isEmpty && pos1 == some 50) s!"{pos1} {bad}"
+    -- keys: the panel focused on the second whole row; Down to the next keeps the view, End
+    -- reveals the last row whole (the view moves; the row ends at the body's bottom)
+    let s2 := ev s1 .press x (b.y + VsM.rowH + 10)
+    let s2 := { s2 with focus := .panel }
+    let (s3, _) := LeanTests.Support.keys s2 [.down]
+    let s3 := R6B5aHit.settle s3
+    let (s4, _) := LeanTests.Support.keys s3 [.endKey]
+    let s4 := R6B5aHit.settle s4
+    let last := if tab == .problems then 79 else 59
+    -- the last item's row drawn whole
+    let shown := match listPos s4 with
+      | some pos =>
+        let d := if tab == .problems then some last else
+          (PxPanelList.drows s4).findIdx? (· == .item last)
+        d.any fun d => d * VsM.rowH ≥ pos && d * VsM.rowH + VsM.rowH ≤ pos + b.h
+      | none => false
+    check s!"list press {repr tab}: a key to a row in view keeps the view; one to a row out of view \
+      reveals it" (listPos s3 == pos1 && selOf s3 == selOf s2 + 1 && selOf s4 == last && shown &&
+        listPos s4 != pos1) s!"{listPos s3} {selOf s3} {selOf s2} {selOf s4} {listPos s4}"
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   sliders check
+  listPress check
 
 end ScrollbarPoints

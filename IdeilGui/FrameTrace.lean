@@ -145,10 +145,13 @@ def paneField (st : State) : String :=
       some (((List.range st.tree.scroll).foldl (fun a i => a + FileTree.rowPt rs i) 0 +
         PxSide.treeSub st) * 100)
     | some .panelList =>
-      match PxPanelList.view? st, st.panel.listPos with
-      | some (t, sub), _ => some ((t * VsM.rowH + sub) * 100)
-      | none, some (_, sc) => some (sc * VsM.rowH * 100)
-      | none, none => none
+      -- the window drawn (the wheel's view, else the one that holds the selection), counted in
+      -- display rows: a Search or References list's file rows count too
+      match (layout st).px, st.panel.listPos with
+      | some p, some _ =>
+        let (_, (t, sub), _) := PxScroll.listWindow st p
+        some ((t * VsM.rowH + sub) * 100)
+      | _, _ => none
     | some .pick => pick
     | some .completion => st.completion?.map fun c =>
       (c.scroll * max 1 ((st.pxGeom.map (·.cellH)).getD 100 / 100) + c.scrollSub) * 100
