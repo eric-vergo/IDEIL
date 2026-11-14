@@ -275,10 +275,14 @@ def poolMemory (br : Bridge) (loc : Local) (now : Nat) :
   let us ← pool.usage
   let loc := { loc with lastMemMs := now }
   if us == loc.workersSent then return (loc, none)
-  -- each worker under the path its tab shows (the key is the canonical one)
+  -- each worker under the path its tab shows (the key is the canonical one); a project's server
+  -- under its project's folder
   let shown (k : String) := ((pool.find? k).map (·.state.shown)).getD k
   return ({ loc with workersSent := us },
-    some (us.map fun u => { file := shown u.key, mb? := u.mb?, parked := u.parked }))
+    some (us.map fun u =>
+      if u.key.startsWith "project:" then
+        { file := (u.key.drop 8).toString, mb? := u.mb?, parked := u.parked, server := true }
+      else { file := shown u.key, mb? := u.mb?, parked := u.parked }))
 
 /-- How long (ms) a supervised engine may take to start before the status says it
 is not responding. -/

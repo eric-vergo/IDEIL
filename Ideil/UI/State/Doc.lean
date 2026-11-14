@@ -40,6 +40,9 @@ structure EngineWorker where
   mb? : Option Nat
   /-- The document is not shown in an editor group: the worker is parked (lower priority). -/
   parked : Bool
+  /-- A project's Lean server (one for all its open files, the external engine), named by the
+  project's folder in `file`, not one document's worker. -/
+  server : Bool := false
 deriving BEq, Repr, Inhabited
 
 /-- Partial update from the engine; `none` fields are left unchanged. -/
