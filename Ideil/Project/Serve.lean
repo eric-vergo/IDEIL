@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Rt.Net
 import Std.Data.HashMap
+import Std.Data.HashSet
 import Ideil.Core.Hex
 import Ideil.Core.Url
 import Ideil.Core.Path
@@ -70,6 +71,8 @@ of the root, `Host`, `Origin`, the token, the connection cap); `LeanTests/B8Web.
 ## References
 
 * `docs/research/round7/SECURITY.md` S-2 and S-3; `docs/decisions/WP7-TR1-path-token.md`.
+* `docs/decisions/WP7-FX-BP-content-policy.md`: the content policy, measured directive by
+  directive.
 -/
 
 namespace Ideil.Project.Serve
@@ -251,8 +254,8 @@ site IDEiL serves (the manual, the books, blueprint sites, sites generated from 
 * `form-action 'none'`: no form is sent anywhere;
 * `frame-src 'none'`, `frame-ancestors 'none'`: no frame in a page, and no page in a frame.
 
-The choice of each directive, measured on every kind of site in IDEiL's web view, is
-`docs/decisions/WP7-FX-BP-content-policy.md`. -/
+Each directive was chosen by measuring every kind of site in IDEiL's web view (the module
+docstring's references). -/
 def contentPolicy (scriptHashes : List String := []) : String :=
   let scripts := " ".intercalate (["'self'", "'wasm-unsafe-eval'"] ++ scriptHashes)
   s!"default-src 'self'; script-src {scripts}; script-src-attr 'none'; \
@@ -336,8 +339,8 @@ def hexBytes (h : String) : ByteArray := Id.run do
   let cs := h.toList.toArray
   let mut out := ByteArray.empty
   for i in [0:cs.size / 2] do
-    match Ideil.Core.Hex.hexVal? (cs[2 * i]?.getD ' '), Ideil.Core.Hex.hexVal? (cs[2 * i + 1]?.getD ' ')
-    with
+    let digit (k : Nat) : Option Nat := Ideil.Core.Hex.hexVal? (cs[k]?.getD ' ')
+    match digit (2 * i), digit (2 * i + 1) with
     | some a, some b => out := out.push (a * 16 + b).toUInt8
     | _, _ => pure ()
   return out
@@ -351,6 +354,7 @@ each once, in the order they first appear: the text from the end of a `<script â
 (quotes in its attributes honoured) to the next `</script`. -/
 def inlineScriptHashes (html : ByteArray) : List String := Id.run do
   let mut out : Array String := #[]
+  let mut seen : Std.HashSet String := {}
   let mut pos := 0
   for _ in [0:html.size] do
     let some i := findBytes html "<script" pos | break
@@ -377,7 +381,9 @@ def inlineScriptHashes (html : ByteArray) : List String := Id.run do
     let stop := (findBytes html "</script" start).getD html.size
     if runsInline attrs then
       let h := scriptHash (html.extract start stop)
-      unless out.contains h do out := out.push h
+      unless seen.contains h do
+        seen := seen.insert h
+        out := out.push h
     pos := stop
   return out.toList
 

@@ -90,7 +90,8 @@ private def kindChecks (check : Check) : IO Unit := do
   let cases : List (String × (String × List String) × String) := [
     ("a page", ask "/tok/", "200"), ("a page by HEAD", ask "/tok/" (method := "HEAD"), "200"),
     ("a part of a page", ask "/tok/index.html" (range? := some "bytes=0-9"), "206"),
-    ("another file", ask "/tok/a.css", "200"), ("a link out of the site", ask "/tok/out.txt", "403"),
+    ("another file", ask "/tok/a.css", "200"),
+    ("a link out of the site", ask "/tok/out.txt", "403"),
     ("an unsatisfiable range", ask "/tok/index.html" (range? := some "bytes=999999-"), "416"),
     ("a redirect", ask "/tok/sub", "301"), ("a foreign Host", ask "/tok/" (host := "e:7"), "403"),
     ("no token", ask "/index.html", "403"), ("a .. segment", ask "/tok/a/../b", "403"),

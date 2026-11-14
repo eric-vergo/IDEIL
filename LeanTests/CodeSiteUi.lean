@@ -18,8 +18,9 @@ Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`):
 3. **The shell's helpers**: a Verso blueprint is a generator file or `VersoBlueprint` in the
    manifest, not a `blueprint/` folder alone; the freshness record: fresh, stale when the stats
    page's files change, the built modules do, a file the statements were read from or the
-   generator does, missing with no site or with a record of the earlier format; a path package inside a
-   workspace has the workspace's site (one root, one cache folder, its keys and inputs).
+   generator does, missing with no site or with a record of the earlier format; a path package
+   inside a workspace has the workspace's site (one root, one cache folder, its keys and inputs);
+   one generation at a time per project (the lock in its cache folder).
 4. **The reducer**: Blueprint: Open on a project without a Verso blueprint looks for a generated
    site, generates one, serves and opens it; a generated site is shown at once and generated
    again when stale (only while shown), its pages get the banner meanwhile, and the tabs reload
@@ -243,6 +244,38 @@ private def nested (check : Check) : IO Unit := withTempDir fun tmp => do
     (fresh == none && stale == some "rebuilt: Root" && rec_.keys.size == 2)
     s!"{fresh} {stale} {rec_.keys}"
 
+/-- One generation at a time per project: the lock is taken and given back, a lock held makes the
+next one wait and then give up, a lock left behind is taken over, two at once never overlap. -/
+private def lock (check : Check) : IO Unit := withTempDir fun tmp => do
+  let tmp ← IO.FS.realPath tmp
+  let folder := tmp / "proj-cache"
+  let lockDir := folder / Ideil.Project.CodeSite.lockName
+  let ran ← IO.mkRef 0
+  let act : IO Ideil.Project.CodeSite.Result := do
+    ran.modify (· + 1); return { ok := true, message := "done" }
+  let r1 ← Ideil.Project.CodeSite.withGenerationLock folder act (some 400)
+  let free := r1.ok && !(← lockDir.pathExists)
+  IO.FS.createDirAll lockDir
+  let r2 ← Ideil.Project.CodeSite.withGenerationLock folder act (some 400)
+  discard <| IO.Process.output { cmd := "touch", args := #["-t", "202001010000", lockDir.toString] }
+  let r3 ← Ideil.Project.CodeSite.withGenerationLock folder act (some 400)
+  check "codesite generation lock: taken and given back; a held one waits, then gives up; an old       one is taken over"
+    (free && !r2.ok && (r2.message.splitOn "still running").length == 2 && r3.ok &&
+      (← ran.get) == 2 && !(← lockDir.pathExists)) s!"{repr r2} {repr r3} {← ran.get}"
+  let inside ← IO.mkRef 0
+  let most ← IO.mkRef 0
+  let slow : IO Ideil.Project.CodeSite.Result := do
+    let n ← inside.modifyGet fun n => (n + 1, n + 1)
+    most.modify (max · n)
+    IO.sleep 300
+    inside.modify (· - 1)
+    return { ok := true, message := "slow" }
+  let t1 ← IO.asTask (Ideil.Project.CodeSite.withGenerationLock folder slow (some 5000))
+  let t2 ← IO.asTask (Ideil.Project.CodeSite.withGenerationLock folder slow (some 5000))
+  let both := [← IO.wait t1, ← IO.wait t2].all fun | .ok r => r.ok | .error _ => false
+  check "codesite generation lock: two generations of one project never run at once"
+    (both && (← most.get) == 1) s!"{← most.get}"
+
 private def reducer (check : Check) : IO Unit := do
   -- Open: look for a site, generate it, serve it, open it
   let (s1, c1) := cmd plain .blueprintOpen
@@ -391,6 +424,7 @@ def run (check : Check) : IO Unit := do
   notCompared check
   helpers check
   nested check
+  lock check
   reducer check
   shell check
   -- Verso and LaTeX blueprint folders, honest build messages (LeanTests/BlueprintFolders.lean)

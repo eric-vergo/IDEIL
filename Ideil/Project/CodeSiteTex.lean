@@ -42,6 +42,10 @@ def maxDepth : Nat := 32
 /-- At most this many mac definitions go into the prelude. -/
 def maxMacros : Nat := 2000
 
+/-- The parameter text of a `\def` (`#1#2…`, at most nine) is looked for within this many
+characters after its name; a `\def` whose body does not start there is left out. -/
+def maxDefParams : Nat := 40
+
 /-- The environments leanblueprint's templates declare for statements. -/
 def theoremEnvs : Array String :=
   #["theorem", "lemma", "proposition", "corollary", "definition", "sublemma", "remark",
@@ -376,7 +380,8 @@ def prelude (text : String) : Array String := Id.run do
       let k := skipWs cs j
       if cs[k]? == some '\\' then
         let (m, k2) := cmdAt cs k
-        let b := findFrom cs k2 "{"
+        -- the body's brace near the name only: a `\def` without one scans no further
+        let b := findFrom cs k2 "{" (stop := k2 + maxDefParams)
         let params := (slice cs k2 b).trimAscii.toString
         match groupAt t b with
         | some (body, k3) =>

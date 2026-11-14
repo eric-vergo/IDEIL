@@ -13,6 +13,8 @@ import Ideil.Term.Input
 import Ideil.Edit.Diff
 import Ideil.Engine.Protocol
 import Ideil.Project.ThemeImport
+import Ideil.Project.CodeSiteTex
+import Ideil.Project.Serve
 import LeanTests.Fuzz.Harness
 
 /-!
@@ -121,6 +123,16 @@ private def cases : List Case := [
         ((Array.range 3000).map (s!"x{·}"))).rows.size },
   { name := "import key: 100,000 nested `/-`", run := fun _ =>
       (Engine.Protocol.importKey (rep "/-" 100000)).length },
+  -- the TeX macros of a leanblueprint folder (`Project.CodeSiteTex.prelude`)
+  { name := "TeX prelude: 20,000 `\\def\\x` without a body", limitMs := strictMs,
+    run := fun _ => (Project.CodeSiteTex.prelude (rep "\\def\\x " 20000)).size },
+  -- the inline scripts of a served page (`Project.Serve.inlineScriptHashes`)
+  { name := "site server: 20,000 distinct inline scripts", limitMs := strictMs,
+    run := fun _ => (Project.Serve.inlineScriptHashes
+      (String.join ((List.range 20000).map fun k => s!"<script>x{k}</script>")).toUTF8).length },
+  { name := "site server: 100,000 `<script` and an unclosed quote", limitMs := strictMs,
+    run := fun _ => (Project.Serve.inlineScriptHashes
+      (rep "<scripts>" 100000 ++ "<script a=\"" ++ rep "<script>" 100000).toUTF8).length },
   -- a VS Code colour theme file (`Project.ThemeImport`)
   { name := "theme import: 100,000 nested `[`", limitMs := 500, run := fun _ =>
       (Project.ThemeImport.ofTexts (rep "[" 100000 ++ rep "]" 100000)).toOption.isSome.toNat },

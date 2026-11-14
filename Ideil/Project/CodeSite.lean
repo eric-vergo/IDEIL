@@ -338,10 +338,53 @@ def loadRecord (folder : FilePath) : IO (Option Record) := do
   | .ok r => return if r.format == recordTag then some r else none
   | .error _ => return none
 
+/-! ### One generation at a time per project -/
+
+/-- The lock a generation holds in its project's cache folder: a folder, created atomically. -/
+def lockName : String := "generating.lock"
+
+/-- The age in seconds of the file or folder `p`, measured against a file written beside it now
+(the file system's own clock); `none` when `p` is gone. -/
+def ageOf? (p : FilePath) : IO (Option Nat) := do
+  let some (s, _) ← mtime? p | return none
+  let probe := (p.parent.getD ".") / s!"{lockName}.now"
+  try writeFile probe "" catch _ => return none
+  let now? ← mtime? probe
+  try remove probe catch _ => pure ()
+  return now?.map fun (n, _) => n - s
+
+/-- How long a generation may hold its lock (ms): the challenge's build and the generator, each
+within `timeoutMs`, and the extraction within `AutoBlueprint.timeoutMs`, with a minute to spare.
+A lock older than this was left by a process that ended. -/
+def lockLimitMs : IO Nat := return 2 * (← timeoutMs) + (← AutoBlueprint.timeoutMs) + 60000
+
+/-- Run `act` holding the generation lock of the cache folder `folder` (`lockName`), so that two
+generations of one project (two jobs of this process, another window, `ideil-engine --code-site`)
+never write its site at once: while another generation holds it, wait; a lock older than
+`limitMs` (default `lockLimitMs`) is taken over; after waiting that long, give up with a message. -/
+def withGenerationLock (folder : FilePath) (act : IO Result) (limitMs? : Option Nat := none) :
+    IO Result := do
+  let limit ← match limitMs? with | some l => pure l | none => lockLimitMs
+  let lock := folder / lockName
+  try mkdirAll folder catch _ => pure ()
+  let t0 ← IO.monoMsNow
+  repeat
+    if ← (try mkdir lock; pure true catch _ => pure false) then break
+    if let some age ← ageOf? lock then
+      if age * 1000 > limit then
+        try removeAll lock catch _ => pure ()
+        continue
+    if (← IO.monoMsNow) - t0 > limit then
+      return { ok := false, message :=
+        "Blueprint: another generation of this project's site is still running" }
+    IO.sleep 250
+  try act finally (try removeAll lock catch _ => pure ())
+
 /-- The site of the project `root` belongs to (`AutoBlueprint.projectRoot`), generated (see the
-module docstring): trust first, then the Comparator challenge built (`buildChallenge`), the data,
-the generator. `gen?` replaces the generator (`generator?`) and `cache?` the auto-blueprint's
-cache directory (the tests). -/
+module docstring): trust first, then, holding the project's generation lock
+(`withGenerationLock`), the Comparator challenge built (`buildChallenge`), the data, the
+generator. `gen?` replaces the generator (`generator?`) and `cache?` the auto-blueprint's cache
+directory (the tests). -/
 def generate (root : FilePath) (force : Bool := false)
     (gen? : Option SiteGenerator.Generator := none) (cache? : Option FilePath := none) :
     IO Result := do
@@ -349,48 +392,59 @@ def generate (root : FilePath) (force : Bool := false)
   -- the challenge's build runs the folder's lakefile: nothing before the trust check
   unless (← Trust.forWorkspace root).permits .blueprint do
     return { ok := false, refused := true, message := Ideil.UI.Trust.refusal .blueprint }
-  let challenge ← buildChallenge root
-  let (s, entries) ← AutoBlueprint.run root { force } (cache?.map some)
-  if s.refused then return { ok := false, refused := true, message := s.message }
-  if entries.isEmpty then return { ok := false, message := s.message }
-  let root := s.root
-  let some folder := s.dir | return { ok := false, message :=
-    "Blueprint: no cache folder for the generated site (IDEIL_AUTOBP is off)" }
-  let data := folder / "code-site.json"
-  let g ← CodeSiteStatements.gather root entries
-  discard <| ConfigDir.writeText data (dataJson (← toolchainOf root) s entries g).compress
-  let exe ← match gen? with
-    | some e => pure e
-    | none => match ← generator? root with
-      | .ok e => pure e
-      | .error why => return { ok := false, counts := g.counts, message := why }
-  let inputs ← inputsOf root
-  let notBuilt? := match challenge with
-    | .notBuilt m why => some (m, why)
-    | _ => none
-  match ← runGenerator exe root data (folder / "site") (compare := notBuilt?.isNone) with
-  | .error e => return { ok := false, counts := g.counts,
-                         message := s!"Blueprint: generating the site failed: {e}" }
-  | .ok layout =>
-    -- the headline without a comparison says why
-    let headline ← match notBuilt? with
-      | some (m, why) => do
-        let page := statsPage (folder / "site")
-        if let some html ← ConfigDir.readText? page then
-          if let some html' := notComparedHtml html m why then
-            discard <| ConfigDir.writeText page html'
-        pure s!"; the headline was not compared ({m.toString (escape := false)}: {why})"
-      | none => pure ""
-    let statements ← g.read.mapM fun p => return (p.toString, ← stampOf p)
-    let rec_ : Record := { keys := entries.map fun e => (e.module.toString, e.key), inputs,
-                           statements, generator := ← generatorId exe }
-    discard <| ConfigDir.writeText (folder / "site.json") (toJson rec_).compress
-    let unbuilt := if s.unbuilt.isEmpty then "" else s!", {s.unbuilt.size} modules not built"
-    let note := (s.note?.map (· ++ "; ")).getD ""
-    return { ok := true, dir? := some (siteDir folder), counts := g.counts,
-             message := s!"{note}Blueprint generated from the code: {s.declarations} \
-               declarations in {entries.size} modules{unbuilt}; {g.counts.line}; \
-               {layout}{headline}" }
+  let cache ← match cache? with | some d => pure (some d) | none => AutoBlueprint.dir
+  match cache with
+  | some d => withGenerationLock (← folderIn d root) (generateHeld root force gen? cache?)
+  | none => generateHeld root force gen? cache?
+where
+  /-- `generate` once the lock is held. -/
+  generateHeld (root : FilePath) (force : Bool) (gen? : Option SiteGenerator.Generator)
+      (cache? : Option FilePath) : IO Result := do
+    let challenge ← buildChallenge root
+    let (s, entries) ← AutoBlueprint.run root { force } (cache?.map some)
+    if s.refused then return { ok := false, refused := true, message := s.message }
+    if entries.isEmpty then return { ok := false, message := s.message }
+    let root := s.root
+    let some folder := s.dir | return { ok := false, message :=
+      "Blueprint: no cache folder for the generated site (IDEIL_AUTOBP is off)" }
+    let data := folder / "code-site.json"
+    let g ← CodeSiteStatements.gather root entries
+    -- the generator must never run on an earlier generation's data
+    unless ← ConfigDir.writeText data (dataJson (← toolchainOf root) s entries g).compress do
+      return { ok := false, counts := g.counts,
+               message := s!"Blueprint: the generator's data could not be written to {data}" }
+    let exe ← match gen? with
+      | some e => pure e
+      | none => match ← generator? root with
+        | .ok e => pure e
+        | .error why => return { ok := false, counts := g.counts, message := why }
+    let inputs ← inputsOf root
+    let notBuilt? := match challenge with
+      | .notBuilt m why => some (m, why)
+      | _ => none
+    match ← runGenerator exe root data (folder / "site") (compare := notBuilt?.isNone) with
+    | .error e => return { ok := false, counts := g.counts,
+                           message := s!"Blueprint: generating the site failed: {e}" }
+    | .ok layout =>
+      -- the headline without a comparison says why
+      let headline ← match notBuilt? with
+        | some (m, why) => do
+          let page := statsPage (folder / "site")
+          if let some html ← ConfigDir.readText? page then
+            if let some html' := notComparedHtml html m why then
+              discard <| ConfigDir.writeText page html'
+          pure s!"; the headline was not compared ({m.toString (escape := false)}: {why})"
+        | none => pure ""
+      let statements ← g.read.mapM fun p => return (p.toString, ← stampOf p)
+      let rec_ : Record := { keys := entries.map fun e => (e.module.toString, e.key), inputs,
+                             statements, generator := ← generatorId exe }
+      discard <| ConfigDir.writeText (folder / "site.json") (toJson rec_).compress
+      let unbuilt := if s.unbuilt.isEmpty then "" else s!", {s.unbuilt.size} modules not built"
+      let note := (s.note?.map (· ++ "; ")).getD ""
+      return { ok := true, dir? := some (siteDir folder), counts := g.counts,
+               message := s!"{note}Blueprint generated from the code: {s.declarations} \
+                 declarations in {entries.size} modules{unbuilt}; {g.counts.line}; \
+                 {layout}{headline}" }
 
 /-- Freshness of the generated site of the project `root` belongs to
 (`AutoBlueprint.projectRoot`): `none` when it is up to date, else why not (no site yet or no record

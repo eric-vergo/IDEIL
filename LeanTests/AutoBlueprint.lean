@@ -41,7 +41,8 @@ Run from `LeanTests/Engine.lean`'s `main` (`ideil-engine-test`):
    `tests/fixtures/codesite-challenge`, whose challenge library is not a default target, with a
    stand-in generator: the challenge statement edited after the theorem's name and the default
    targets built, generation builds the challenge before the generator compares it; a challenge
-   that does not build is not compared and the page says why; a restricted folder builds nothing.
+   that does not build is not compared and the page says why; a data file that cannot be written
+   stops the generation; a restricted folder builds nothing.
 -/
 
 namespace LeanTests.AutoBlueprint
@@ -285,14 +286,17 @@ def standInGenerator (dir : System.FilePath) : IO Ideil.Project.SiteGenerator.Ge
   IO.FS.writeFile sh s!"#!/bin/sh
 echo \"$*\" > '{dir}/args.txt'
 out=''; root=''
-while [ $# -gt 0 ]; do case \"$1\" in --output) out=\"$2\"; shift;; --root) root=\"$2\"; shift;; esac; shift; done
+while [ $# -gt 0 ]; do
+  case \"$1\" in --output) out=\"$2\"; shift;; --root) root=\"$2\"; shift;; esac; shift
+done
 mkdir -p \"$out/html-multi/Project-Stats\"
 echo '<html></html>' > \"$out/html-multi/index.html\"
 case \"$(cat '{dir}/args.txt')\" in
 *--no-comparator*) card='<p class=\"bp_stats_headline_hint\">No headline result.</p>' ;;
 *) st=\"$(grep '^theorem' \"$root/Comparator/Challenge.lean\")\"
    h=\"$(cat \"$root/.lake/build/lib/lean/Comparator/Challenge.olean.hash\" 2>/dev/null)\"
-   card=\"<div class=\\\"bp_stats_theorem\\\" data-bp-verdict=\\\"proved\\\" data-olean=\\\"$h\\\"><pre>$st</pre></div>\" ;;
+   card=\"<div class=\\\"bp_stats_theorem\\\" data-bp-verdict=\\\"proved\\\"\"
+   card=\"$card data-olean=\\\"$h\\\"><pre>$st</pre></div>\" ;;
 esac
 echo \"<html><body>$card</body></html>\" > \"$out/html-multi/Project-Stats/index.html\"
 "
@@ -418,6 +422,13 @@ def challenge (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp
       (args2.splitOn "--no-comparator").length == 2 &&
       (page2.splitOn "Not compared: the challenge module could not be built").length == 2 &&
       (page2.splitOn "proved").length == 1) s!"{repr r2} {page2}"
+  -- the generator's data cannot be written: no generation on an earlier one's data
+  let folder ← CodeSite.folderIn cache proj
+  IO.FS.removeFile (folder / "code-site.json")
+  IO.FS.createDirAll (folder / "code-site.json" / "x")
+  let r3 ← CodeSite.generate proj (gen? := some gen) (cache? := some cache)
+  ck check "challenge: a data file that cannot be written stops the generation"
+    (!r3.ok && (r3.message.splitOn "could not be written").length == 2) s!"{repr r3}"
   -- restricted: nothing is built
   let old ← Trust.override.get
   let empty := tmp / "trust-empty"

@@ -526,33 +526,37 @@ def run (root : FilePath) (opts : Options := {}) (cacheDir? : Option (Option Fil
   let mut s := { base with cached := p.code.size - todo.size, extracted := todo.size,
                            route := "cache" }
   if !todo.isEmpty then
+    -- the request, the extractor's source and its answer live in a work folder removed on every
+    -- path out, an exception from a spawn or a read included
     let work ← createTempDir
-    let out := work / "result.json"
-    let req : Request := { modules := todo.map (·.file.module), own, out := out.toString,
-                           compat := opts.compat }
-    let foreign := toolchain != ideilToolchain
-    let bin? ← match ws? with
-      | some ws => toolchainBin? ws
-      | none => pure none
-    let r ← if foreign then
-        match bin? with
-        | some bin => do
-          s := { s with route := s!"lean --run ({toolchain})" }
-          viaScript bin p.searchPath req work
-        | none => pure (.error s!"the project's toolchain {toolchain} is not installed")
-      else do
-        let plugins ← match ws? with
-          | some ws => pluginsFor ws req.modules work
-          | none => pure #[]
-        let (r, route, note?) ← viaWorker p.searchPath req plugins
-        s := { s with route, note? }
-        pure r
-    let res ← match r with
-      | .ok () => do
-        let text ← try readFile out catch e => do removeAll work; throw e
-        pure (Json.parse text >>= fromJson? : Except String Result)
-      | .error e => pure (.error e)
-    removeAll work
+    let res ← try
+        let out := work / "result.json"
+        let req : Request := { modules := todo.map (·.file.module), own, out := out.toString,
+                               compat := opts.compat }
+        let foreign := toolchain != ideilToolchain
+        let bin? ← match ws? with
+          | some ws => toolchainBin? ws
+          | none => pure none
+        let r ← if foreign then
+            match bin? with
+            | some bin => do
+              s := { s with route := s!"lean --run ({toolchain})" }
+              viaScript bin p.searchPath req work
+            | none => pure (.error s!"the project's toolchain {toolchain} is not installed")
+          else do
+            let plugins ← match ws? with
+              | some ws => pluginsFor ws req.modules work
+              | none => pure #[]
+            let (r, route, note?) ← viaWorker p.searchPath req plugins
+            s := { s with route, note? }
+            pure r
+        match r with
+        | .ok () => do
+          let text ← readFile out
+          pure (Json.parse text >>= fromJson? : Except String Result)
+        | .error e => pure (.error e)
+      finally
+        try removeAll work catch _ => pure ()
     match res with
     | .error e =>
       let ms := (← IO.monoMsNow) - t0
