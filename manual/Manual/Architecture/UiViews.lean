@@ -100,7 +100,9 @@ first and to the Low views last, each clamped to its limits, so in the workbench
 bar fixed, side bar Low with 170 points and snap, editor High with 220, infoview Low with 170) a
 window resize moves only the editor's right edge until the editor is at its minimum. A
 proportional split view (the editor groups) keeps each view's saved share instead, so a split's
-ratio survives any window size. A dragged sash ({name}`Ideil.UI.SplitView.dragTo`) moves the views
+ratio survives any window size; the shares of views that are all zero in size are an even split
+(`SplitView.proportionalOf`), so the layout does not depend on the order it was reached in. A
+dragged sash ({name}`Ideil.UI.SplitView.dragTo`) moves the views
 on both sides of it, and dragging a snap view more than half its minimum below that minimum hides
 it with its size remembered; {name}`Ideil.UI.SplitView.setViewVisible` hides and shows a view at
 the size it had. As in Code-OSS, a container smaller than the views' minimums is overflowed, not

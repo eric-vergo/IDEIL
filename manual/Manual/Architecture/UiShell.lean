@@ -98,7 +98,23 @@ ones at the start of each iteration. A job that fails answers nothing rather tha
 The synchronous jobs — the small writes that must be on disk before a quit, the native dialogs —
 run before the next command, and their answer is queued the same way. Directory listings, the
 workspace scan, searches, git, file operations, sessions, the site server, page queries: all of
-them reach the reducer only as events.
+them reach the reducer only as events. A job's work is done inside its task: what the task is given
+is the state's values, never a computation of them on the main thread, and a large answer is marked
+shared in its task (`App.sharedHere`), so a job's starting frame costs what any frame costs.
+
+Some of the jobs, by what they keep off the main thread:
+
+* The find bar in a document of more than `Find.bigLines` (20,000) lines: `AppJob.findSearch`
+  searches `Find.batchLines` lines per answer (`AppMsg.findBatch`, `Find.searchRange`,
+  `Find.literalInLine`), a newer search stops an older one through `findLatest`, and
+  `AppJob.findCancel` stops it; the find state records what was asked and how far it got
+  (`FindState.searchWanted`, `searchJob`, `searchedTo`, `searchNear`, `showWhenFound`,
+  `pendingStep`; `State.findTask`), and an edit during the search moves it (`FindState.followEdit`).
+  Replace All replaces every match of the document as one undo step (`Find.replaceEvery`), not only
+  the 10,000 the highlight keeps.
+* `AppJob.releaseSymbols` frees a replaced large outline on a job thread.
+* The theme designer's `themeWork` and `themeMap` ({ref "arch-ui-themes"}[Themes]).
+* A large file's catch-up lexing and outline merge ({ref "arch-ui-views-caches"}[Frame Caches]).
 
 The shell also does the file work the reducer cannot: the bytes a save writes (line endings and
 the final newline as the document recorded them), the recovery copies of every unsaved buffer
@@ -126,7 +142,9 @@ write (`noteCopyResults`), so a folder that becomes unwritable or a full disk tu
 message. A quit that keeps the unsaved buffers (`State.quitKeeps`: the quit key with copies kept,
 the close button, a quit request from the system, a quit signal) runs `Files.quitKeeping`: it writes
 every copy that is not current yet, waits for the chain, and asks `Files.uncopied` which unsaved
-tabs have no copy of their current text (a tab that can have none, or whose last write failed). When
+tabs have no copy of their current text (a tab that can have none, or whose last write failed),
+naming the Scratchpad's input after them when its copy is not current (`State.scratchInputName`,
+`State.scratchUnkept`, `State.quitNames`; `quitAsks` asks then even with no unsaved tab). When
 there are none the process ends; otherwise the state's `uncopiedQuit` shows the quit dialog for
 those tabs (`State.quitUncopiedAsked`), so the close button and a quit from the system wait on a
 dialog only then. A quit through the dialog's {menu}[Discard] removes the copies of the tabs it
@@ -168,7 +186,9 @@ The bridge keeps the engines of the open documents (with the supervised engine, 
 the loop's
 {name}`Ideil.UI.Hooks`: called on open, on every change, save, switch and restart, on a build or
 blueprint command, once per engine tick (every 100 ms) to *poll*, and on every tick of the loop for
-the goals at the caret (`pollGoals`). Its rule is that no hook blocks. An engine call that
+the goals at the caret (`pollGoals`) and then for the workspace symbol search (`Hooks.pollSymbols`,
+`EngineBridge.pollWsTick`); an answer of either marks the frame an answer's (`Shell.answerFrame`), so
+the background pacing never holds the frame that shows it. Its rule is that no hook blocks. An engine call that
 can wait — opening a document, sending an edit, a restart, asking for goals, any request — runs on a
 task of its own, and the hooks only record what is wanted and look at what the tasks have left.
 

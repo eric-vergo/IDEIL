@@ -53,9 +53,11 @@ writes the settings and the session first.
   key reference and the two confirmations capture keys); in `normal` mode the message line is
   cleared and {name}`Ideil.UI.State.dispatchKey` runs. After the key, the hooks of a key event
   run: the completion and hover pop-ups follow the edit, the focus is normalised (a hidden pane
-  cannot keep it), the find matches follow the text, and the editor scrolls to its caret unless
-  the key was meant for another pane and left the editor as it was
-  ({name}`Ideil.UI.State.revealAfterKey`).
+  cannot keep it) and the find matches follow the text. Every key, menu command and dialog answer
+  ends with {name}`Ideil.UI.State.revealAfterKey` (with {name}`Ideil.UI.State.revealWanted`): the
+  editor scrolls to its caret only when the caret, the text (`Cmd.docChanged`), the tab or the group
+  changed, or a jump asked for it; otherwise its scroll is only clamped (`clampScroll`), so a
+  toggle of a pane, Esc or a copy leaves it where it was, as a pane-size change does.
 
 : Mouse events
 
@@ -66,7 +68,9 @@ writes the settings and the session first.
   the context menu of the region under it; the command bar, the chrome's items and the pane
   borders; the special tabs' toolbars; the Welcome page; Ctrl-click and the resting pointer; the
   terminal panel, the scratchpad, the panel's lists, the file tree, the infoview; and last
-  {name}`Ideil.UI.State.mouseEvent`, the editor text's own presses, drags and wheel.
+  {name}`Ideil.UI.State.mouseEvent`, the editor text's own presses, drags and wheel. A wheel turn
+  during a drag selection extends the selection to the text under the pointer
+  (`State.dragAfterWheel`, from the drag kept in `State.dragMouse?`).
 
 : `resize`, `tick`, `closeRequest`, `focus`
 
