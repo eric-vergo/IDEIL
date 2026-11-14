@@ -5,6 +5,9 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Project.Tree
 import Ideil.Project.Search
 import Ideil.Project.BlueprintCache
+import Ideil.Project.BlueprintAnchors
+import Ideil.Project.Ilean
+import Ideil.Project.DefaultTarget
 import LeanTests.Support
 
 /-!
@@ -21,6 +24,11 @@ it.
 2. **The repository's `.git` behind a link** (`x -> .git`): the workspace scan lists no `x/` path,
    Find in Files has no hit there, and Replace in Files leaves `.git/HEAD` byte-identical, also for
    a hit that names `x/HEAD` directly.
+3. **The one tree walk's rules** (`Tree.walkWith`): each link rule (`inside`, `files`, `none`) on one
+   tree with a link cycle, a link out, a linked file and a linked folder; a real `.git` never
+   entered whatever the rules; the caps; `underGit` and `depthFirstLt`; and every walk that goes
+   through it (the site's pages for freshness and anchors, the reference index's `.ilean` and
+   `.lean` walks, a glob's modules) ends on a cycle and lists nothing outside.
 -/
 
 namespace LeanTests.TreeWalks
@@ -103,9 +111,72 @@ def gitLink (check : Check) : IO Unit := withRtTempDir fun tmp => do
   check "Replace in Files: the workspace's own file is rewritten"
     ((← IO.FS.readFile (w / "Main.lean")) == "def other := 1\n") ""
 
+/-- The tree of the rule checks: `A.lean`, `Sub/B.lean`, a real `.git/config.lean`, a linked file
+inside (`L.lean -> Sub/B.lean`), a linked folder inside (`ln -> Sub`), a link out (`out -> ../o`),
+a link cycle (`c1 -> c2`, `c2 -> c1`) and a link to the root (`self -> .`). -/
+def rulesFixture (tmp : System.FilePath) : IO System.FilePath := do
+  let w := tmp / "w"
+  IO.FS.createDirAll (w / "Sub")
+  IO.FS.createDirAll (w / ".git")
+  IO.FS.createDirAll (tmp / "o")
+  IO.FS.writeFile (w / "A.lean") "a\n"
+  IO.FS.writeFile (w / "Sub" / "B.lean") "b\n"
+  IO.FS.writeFile (w / ".git" / "config.lean") "g\n"
+  IO.FS.writeFile (tmp / "o" / "O.lean") "o\n"
+  sh w "ln -s Sub/B.lean L.lean && ln -s Sub ln && ln -s ../o out && ln -s c2 c1 && ln -s c1 c2 && \
+    ln -s . self"
+  return w
+
+/-- 3. The one tree walk's rules, and the walks that go through it. -/
+def rules (check : Check) : IO Unit := withRtTempDir fun tmp => do
+  let w ← rulesFixture tmp
+  let open_ (l : Ideil.Project.Tree.WalkLinks) : IO (Option (Array String)) := do
+    let r? ← within10s (Ideil.Project.Tree.walkWith w { links := l })
+    return r?.map fun (fs, _) => fs.qsort (· < ·)
+  let inside ← open_ .inside
+  check "walkWith inside: a linked file and folder inside, nothing outside, no .git, cycles end"
+    (inside == some #["A.lean", "L.lean", "Sub/B.lean"]) s!"{inside}"
+  let files ← open_ .files
+  check "walkWith files: a linked file inside is listed, no linked folder is entered"
+    (files == some #["A.lean", "L.lean", "Sub/B.lean"]) s!"{files}"
+  let none_ ← open_ .none
+  check "walkWith none: every link left out" (none_ == some #["A.lean", "Sub/B.lean"]) s!"{none_}"
+  -- a link straight to the root's .git, with rules that name nothing
+  sh w "ln -s .git g && ln -s .git/config.lean gc.lean"
+  let g ← open_ .inside
+  check "walkWith: a link to .git or a file in it is never followed, whatever the rules"
+    (g == some #["A.lean", "L.lean", "Sub/B.lean"]) s!"{g}"
+  let (capped, cut) ← Ideil.Project.Tree.walkWith w { cap := 1 }
+  check "walkWith: the file cap stops the walk and says so" (capped.size == 1 && cut) s!"{capped}"
+  let (shallow, _) ← Ideil.Project.Tree.walkWith w { depthCap := 0 }
+  check "walkWith: the depth cap keeps out deeper folders"
+    (!shallow.contains "Sub/B.lean" && shallow.contains "A.lean") s!"{shallow}"
+  let ug := Ideil.Project.Tree.underGit
+  check "underGit: a component .git below the root, not the root itself, not a .github"
+    (ug "/r" "/r/.git/HEAD" && ug "/r" "/r/a/.git" && !ug "/r" "/r" && !ug "/r" "/r/.github/x" &&
+      !ug "/r/.git" "/r/.git/HEAD") ""
+  let lt := Ideil.Project.Tree.depthFirstLt
+  check "depthFirstLt: a folder's files and folders by name, component by component"
+    (#["b", "a.html", "a/x.html"].qsort lt == #["a/x.html", "a.html", "b"]) ""
+  -- the walks that go through walkWith end on the fixture and list nothing outside
+  let ph? ← within10s (Ideil.Project.BlueprintCache.pageHashes w)
+  check "pageHashes over walkWith: ends, no page" ((ph?.map (·.size)) == some 0) s!"{ph?.map (·.size)}"
+  sh w "printf x > Sub/p.html && ln -s ../o/O.lean out.html && printf y > top.html"
+  let ps? ← within10s (Ideil.Project.BlueprintAnchors.pages w)
+  check "BlueprintAnchors.pages over walkWith: ends, depth-first by name, no page outside"
+    (ps? == some #["Sub/p.html", "top.html"]) s!"{ps?}"
+  let il? ← within10s (Ideil.Project.Ilean.walkLean w)
+  let il := (il?.getD #[]).map (fun (r, _) => "/".intercalate r) |>.qsort (· < ·)
+  check "Ilean.walkLean over walkWith: ends, a linked file inside, nothing outside"
+    (il?.isSome && il == #["A.lean", "L.lean", "Sub/B.lean"]) s!"{il}"
+  let mb? ← within10s (Ideil.Project.DefaultTarget.modulesBelow w "Sub")
+  check "DefaultTarget.modulesBelow over walkWith: the modules under the folder"
+    (mb? == some #["Sub.B"]) s!"{mb?}"
+
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
   stats check
   gitLink check
+  rules check
 
 end LeanTests.TreeWalks
