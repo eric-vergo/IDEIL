@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Lean.Data.FuzzyMatching
+import Ideil.Project.ConfigDir
 import Ideil.Project.Ilean
 import Ideil.Project.Workspace
 
@@ -169,6 +170,9 @@ structure FileEntry where
   decls : Array (String × Nat × Nat)
   /-- Not read: another format version, or unreadable. -/
   skipped : Bool := false
+  /-- `source`'s canonical spelling (`ConfigDir.canonicalPath`; `""` without a source), which an
+  open document's is compared with. -/
+  canon : String := ""
 deriving Inhabited
 
 /-- The declarations of a workspace's built modules. -/
@@ -219,11 +223,12 @@ def moduleFiles (root : FilePath) : IO (Array Ilean.ModuleFile) := do
 def readFile (m : Ilean.ModuleFile) : IO FileEntry := do
   let mtime ← Ilean.mtimeNs m.ilean
   let source ← m.findSource
+  let canon ← if source.toString.isEmpty then pure "" else ConfigDir.canonicalPath source
   let bytes ← try Ideil.Rt.IO.readBytes m.ilean catch _ =>
-    return { mod := m, source, mtime, decls := #[], skipped := true }
+    return { mod := m, source, mtime, decls := #[], skipped := true, canon }
   match declsOf? bytes with
-  | some ds => return { mod := m, source, mtime, decls := ds }
-  | none => return { mod := m, source, mtime, decls := #[], skipped := true }
+  | some ds => return { mod := m, source, mtime, decls := ds, canon }
+  | none => return { mod := m, source, mtime, decls := #[], skipped := true, canon }
 
 /-- Read `ms` in `tasks` background tasks side by side (`reuse` gives an entry already read). -/
 def readAll (ms : Array Ilean.ModuleFile) (reuse : Ilean.ModuleFile → IO (Option FileEntry))
@@ -323,6 +328,9 @@ structure LiveDoc where
   path : FilePath
   /-- Its declarations. -/
   decls : Array (String × Nat × Nat)
+  /-- Its canonical spelling (`ConfigDir.canonicalPath`), compared with the index's
+  `FileEntry.canon` beside `path` itself; `""`: none. -/
+  key : String := ""
 deriving Inhabited
 
 /-- Lean's server's order: the higher score first, then the shorter name. -/
@@ -330,7 +338,8 @@ def better (a b : Hit) : Bool :=
   if a.score == b.score then a.name.length < b.name.length else a.score > b.score
 
 /-- The best `limit` hits of query `q` among the index's declarations, in `tasks` parallel
-parts; the files whose source is in `skip` are left out. -/
+parts; the files whose source, as spelled or canonical (`FileEntry.canon`), is in `skip` are
+left out. -/
 def queryIndex (ix : Index) (q : String) (skip : Std.HashSet String) (limit : Nat)
     (tasks : Nat := 8) : Array Hit := Id.run do
   let n := ix.entries.size
@@ -342,7 +351,7 @@ def queryIndex (ix : Index) (q : String) (skip : Std.HashSet String) (limit : Na
       let f := ix.files[fi]!
       let (name, line, col) := f.decls[di]!
       if let some sc := FuzzyMatching.fuzzyMatchScoreWithThreshold? q name then
-        if skip.contains f.source.toString then continue
+        if skip.contains f.source.toString || skip.contains f.canon then continue
         out := out.push { name, path := f.source, module := f.mod.module,
                           package := f.mod.package, line, col, score := sc }
     return out
@@ -356,7 +365,8 @@ nothing, as with the server. -/
 def query (ix : Index) (q : String) (live : Array LiveDoc := #[]) (limit : Nat := 1000) :
     Array Hit :=
   if q.isEmpty then #[] else
-  let skip : Std.HashSet String := live.foldl (init := {}) fun s d => s.insert d.path.toString
+  let skip : Std.HashSet String := live.foldl (init := {}) fun s d =>
+    (s.insert d.path.toString).insert (if d.key.isEmpty then d.path.toString else d.key)
   let fromIndex := queryIndex ix q skip limit
   let fromLive := live.foldl (init := #[]) fun acc d =>
     d.decls.foldl (init := acc) fun acc (name, line, col) =>

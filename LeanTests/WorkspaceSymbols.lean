@@ -351,6 +351,44 @@ def bridgeTests (ck : Check) (root : System.FilePath) : IO Unit := do
   ck "workspace symbols bridge: a server that lacks the request says so in the picker"
     (rows st3 == #[("Go to Symbol in Workspace is not available", "")]) s!"{rows st3}"
 
+/-- The answer the bridge leaves for request `r` (no engine of its own index), at most about 4 s. -/
+def answerFor (br : EngineBridge.Bridge) (r : WsRequest) : IO (Option WsAnswer) := do
+  EngineBridge.startWsSymbols br none r
+  for _ in [0:400] do
+    if let some a := (← br.sh.wsAnswers.swap #[]).back? then return some a
+    IO.sleep 10
+  return none
+
+/-- An open document named through a symbolic link replaces its file's declarations as the
+index's spelling would (no row twice); the index's rows of a file edited since its build, on the
+disk or unsaved in its tab, say so. -/
+def freshTests (ck : Check) (root : System.FilePath) : IO Unit := do
+  let link : System.FilePath := s!"{root}-link"
+  discard <| Ideil.Rt.IO.run { cmd := "/bin/ln", args := #["-s", root.toString, link.toString] }
+  try
+    let br ← EngineBridge.new {} (root / "W" / "B.lean")
+    WorkspaceSymbols.current.set none
+    let live : WsLive := { path := link / "W" / "A.lean", decls := #[("W.fooNew", 7, 2)] }
+    let a? ← answerFor br { id := 1, root, query := "foo", refresh := true, live := #[live] }
+    let names := ((a?.map (·.rows)).getD #[]).map (·.name)
+    ck "workspace symbols: an open document through a link replaces its file's rows (none twice)"
+      (names == #["W.fooNew"]) s!"{names}"
+    -- the source saved after its build: its index rows say so
+    IO.sleep 1100
+    IO.FS.writeFile (root / "W" / "A.lean") ((← IO.FS.readFile (root / "W" / "A.lean")) ++ "\n")
+    let a? ← answerFor br { id := 2, root, query := "foo" }
+    let details := ((a?.map (·.rows)).getD #[]).map (·.detail)
+    ck "workspace symbols: a file saved since its build: its rows are marked"
+      (details == #[s!"W/A.lean {RefEntry.staleMark}"]) s!"{details}"
+    -- unsaved changes in an open tab, through the link: marked too
+    let a? ← answerFor br
+      { id := 3, root, query := "bar", edited := #[link / ".lake" / "packages" / "P" / "P" / "Lib.lean"] }
+    let details := ((a?.map (·.rows)).getD #[]).map (·.detail)
+    ck "workspace symbols: a file with unsaved changes in its tab: its rows are marked"
+      (details.all (·.endsWith RefEntry.staleMark) && details.size == 1) s!"{details}"
+  finally
+    try IO.FS.removeFile link catch _ => pure ()
+
 /-- The main thread's part of an answer: ranking the server's 1,000 rows for a query with VS Code's
 scorer (`QuickPick.wsRank`, run on every key typed while the picker is open) stays under 16 ms (a
 frame at 60 Hz). The process's CPU time is read in centiseconds, so each measurement ranks the
@@ -389,6 +427,7 @@ def run (ck : Check) : IO Unit := do
     indexTests ck root
     reducerTests ck root
     bridgeTests ck root
+    freshTests ck root
   WorkspaceSymbols.current.set none
 
 end WorkspaceSymbols
