@@ -314,6 +314,23 @@ def workspaceSymbols (st : State) (query : String) : IO (Option (Array Workspace
     return some #[]
   | .timeout | .failed _ => return some #[]
 
+/-- Whether the LSP range `r` lies in the text `raw` (lines split at `\n`): its start is not after
+its end, each end is on a line of the text at a UTF-16 column within that line, or just past the
+last line at column 0. A server's position outside the text is refused, never clamped onto it. -/
+def lspRangeIn (raw : String) (r : Lsp.Range) : Bool :=
+  let lines := (raw.splitOn "\n").toArray
+  let posOk (p : Lsp.Position) : Bool :=
+    match lines[p.line]? with
+    | some l => p.character ≤ l.utf16Length
+    | none => p.line == lines.size && p.character == 0
+  posOk r.start && posOk r.end && !(r.end < r.start)
+
+/-- Whether a completion item's edit range `r` may be applied for a request at `lp` in the text
+`raw`: in the text (`lspRangeIn`), on one line, holding the position. -/
+def completionEditFits (raw : String) (lp : Lsp.Position) (r : Lsp.Range) : Bool :=
+  lspRangeIn raw r && r.start.line == r.end.line && r.start.line == lp.line &&
+    r.start.character ≤ lp.character && lp.character ≤ r.end.character
+
 /-- One completion item of the server's answer, as the embedded engine's ranking and kinds read
 it (`data?` dropped: the raw item is kept for `completionItem/resolve`), and its edit: the range
 it replaces and the text it inserts (`InsertReplaceEdit` or a plain `TextEdit`). -/
@@ -341,8 +358,8 @@ def completionItemsOf (j : Json) : Array Json × Bool :=
 
 /-- `Engine.completionsAt`: `textDocument/completion`, ranked as the embedded engine ranks
 (`Embedded.sortCompletions`), truncated to `maxItems`; the first `resolveTop` that carry `data`
-get their type from `completionItem/resolve`. An item without an edit replaces the identifier
-component around `pos`. -/
+get their type from `completionItem/resolve`. An item without an edit, or whose edit is not one
+line of the text holding `pos`, replaces the identifier component around `pos`. -/
 def completionsAt (st : State) (pos : Pos) (maxItems resolveTop : Nat) :
     IO (Option Completions) := do
   let some (j, d) ← askWith st "Completion" "textDocument/completion" (docPosParams · pos)
@@ -368,16 +385,24 @@ def completionsAt (st : State) (pos : Pos) (maxItems resolveTop : Nat) :
     if items.size < resolveTop && detail?.isNone && (x.getObjVal? "data").isOk && left > 0 then
       if let some r ← askExtra st "completionItem/resolve" x left then
         detail? := (r.getObjValAs? String "detail").toOption
+    -- the server's edit only when it is one line that holds the position (else the identifier
+    -- around it is replaced, as for an item without an edit)
+    let lp := pos.toLsp d.text
     let (replace?, insertText?) := match e? with
-      | some (r, t) => (some (Range.ofLsp d.text r), if t != i.label then some t else none)
+      | some (r, t) =>
+        if completionEditFits d.raw lp r then (some (Range.ofLsp d.text r), if t != i.label then some t else none)
+        else (some fallback, if t != i.label then some t else none)
       | none => (some fallback, none)
     items := items.push { label := i.label, kind := Embedded.completionKindOf i, detail?,
                           insertText?, replace?, sortText? := i.sortText? }
   return some { items, isIncomplete }
 
-/-- The edits of a `WorkspaceEdit` for the document `uri` (both `changes` and `documentChanges`),
-in `text`, sorted descending (apply in order). -/
-def editsFor (uri : String) (text : FileMap) (we : Lsp.WorkspaceEdit) : Array TextEdit :=
+/-- The edits of a `WorkspaceEdit` for the document `uri` (both `changes` and `documentChanges`,
+an edit listed in both taken once), in `text` (`raw` the same text as a string), sorted descending
+(apply in order); `none` when an edit lies outside the text (`lspRangeIn`) or two edits overlap
+(`Embedded.sortEditsDesc`): such an answer is not applied in part. -/
+def editsFor (uri : String) (text : FileMap) (raw : String) (we : Lsp.WorkspaceEdit) :
+    Option (Array TextEdit) := do
   let fromChanges : Array Lsp.TextEdit := match we.changes? with
     | some m => m.toList.foldl (init := #[]) fun acc (u, es) =>
       let es : Array Lsp.TextEdit := es
@@ -389,24 +414,31 @@ def editsFor (uri : String) (text : FileMap) (we : Lsp.WorkspaceEdit) : Array Te
         let es : Array Lsp.TextEdit := te.edits
         if te.textDocument.uri == uri then acc ++ es else acc
       | _ => acc) #[]
-  let es : Array TextEdit := (fromChanges ++ fromDocs).map fun (e : Lsp.TextEdit) =>
-    { range := Range.ofLsp text e.range, newText := e.newText }
-  es.qsort fun a b => compare a.range b.range == Ordering.gt
+  let all := (fromChanges ++ fromDocs).foldl (init := #[]) fun (acc : Array Lsp.TextEdit) e =>
+    if acc.any (fun x => x.range == e.range && x.newText == e.newText) then acc else acc.push e
+  guard (all.all fun e => lspRangeIn raw e.range)
+  let (es, overlap) := Embedded.sortEditsDesc (all.map fun (e : Lsp.TextEdit) =>
+    { range := Range.ofLsp text e.range, newText := e.newText })
+  guard !overlap
+  return es
 
 /-- `Engine.renameAt`: `textDocument/rename`, this document's edits (the editor renames in the
 open file and counts the other files that still name it). `none` when `newName` is not one
-identifier component, the identifier is defined in another file (as the embedded engine), or
-the server renames nothing. -/
+identifier component, the identifier is defined in another file (as the embedded engine), the
+server renames nothing, the answer is for a version that is no longer the current one, or its
+edits do not fit the text they were computed for (`editsFor`). -/
 def renameAt (st : State) (pos : Pos) (newName : String) : IO (Option (Array TextEdit)) := do
   unless Embedded.isIdentComponent newName do return none
   let some d ← currentDoc? st | return none
   if let some l := (← definitionAt st pos)[0]? then
     if l.path != d.path then return none
-  let some j ← ask st "Rename" "textDocument/rename" (fun d =>
+  let some (j, d) ← askWith st "Rename" "textDocument/rename" (fun d =>
       json% {textDocument: {uri: $(d.uri)}, position: $(pos.toLsp d.text), newName: $newName})
     | return none
+  -- edits are positions in the version they were computed for: a newer text gets none
+  unless (← currentDoc? st).any (·.version == d.version) do return none
   let .ok (we : Lsp.WorkspaceEdit) := fromJson? j | return none
-  let es := editsFor d.uri d.text we
+  let some es := editsFor d.uri d.text d.raw we | return none
   return if es.isEmpty then none else some es
 
 /-- The diagnostics the server published for `d` that meet `range` (the code action request's
