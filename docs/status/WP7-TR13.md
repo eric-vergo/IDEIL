@@ -21,8 +21,16 @@ Strict axioms (decisions 57, 58): `propext`, `Classical.choice`, `Quot.sound` on
       `370b7f88` in all three; baseline `proofs-check.sh` PASS (56 theorems, 19 modules)
 - [x] 1. survey (targets in the decision file once written)
 - [x] 2. statements: `319dea55` (13 files, every proof `sorry`)
-- [ ] 3. proofs: done for undo, rect, wheel, mouse and key words, colour, recipe Fix and seeds,
-      translate identity, split helpers, buffer (validity, line counts, three round trips);
-      open: scroll position, split view
-- [ ] 4. chapter, API pages, docs
+- [x] 3. proofs: 62 new theorems (118 in 30 modules), no `sorry`, the three axioms only; a proved
+      example or `#guard` beside each main statement, the hypotheses checked where they are not
+      trivially met. Undo, buffer (validity of every edit and movement, line counts, three round
+      trips), `Rect` and the split helpers, the packed mouse and key words (by hand over the bits),
+      the wheel, the split view (limits, filling the container, proportional path independence),
+      `translate`'s identity, the scroll position's normal form, `solveL` and `Rgb.hex`, the
+      recipe's Fix and seeds, theme modes, rules and the slot table
+- [x] 4. chapter and API pages regenerated (`proofs-check.sh --update`, `api-coverage.sh
+      --update`); `Manual.ProvedProperties` and the 17 changed API pages built; decision file
+      `docs/decisions/WP7-TR13-general-proofs.md` (every target: proved, not proved, dropped, why);
+      `docs/STYLE.md` "Proofs" (the `Gui/` path, private helpers through `rfl` equations, models of
+      C packing). No defect found, so no BUGS row; no product code changed
 - [ ] 5. gate, main merged

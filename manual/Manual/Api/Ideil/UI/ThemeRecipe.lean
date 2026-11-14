@@ -21,6 +21,9 @@ shortTitle := "UI.ThemeRecipe"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-themes"}[Themes]
 
+*Proved properties:* {ref "proved-IdeilProofs.UI.ThemeRecipe"}[The theme recipe's Fix and seeds]:
+`fixPairIn_fixed`, `fixPair_pinned`, `get_set`, `get_set_of_ne`
+
 {apiModule Ideil.UI.ThemeRecipe}
 
 # Types

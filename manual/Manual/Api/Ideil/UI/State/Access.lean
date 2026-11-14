@@ -21,6 +21,9 @@ shortTitle := "UI.State.Access"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-state"}[State and Events]
 
+*Proved properties:* {ref "proved-IdeilProofs.UI.State.Layout"}[The editor's scroll position]:
+`scrollByPt_normal`
+
 {apiModule Ideil.UI.State.Access}
 
 # Definitions

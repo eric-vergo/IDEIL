@@ -24,7 +24,8 @@ shortTitle := "Core.Invisible"
 *Proved properties:*
 {ref "proved-IdeilProofs.Core.Invisible"}[Bidirectional and invisible characters]: `isFlagged_iff`,
 `markerOf_not_flagged`;
-{ref "proved-IdeilProofs.Term.Screen"}[Characters of the terminal editor's cells]: `safeChar_safe`
+{ref "proved-IdeilProofs.Term.Screen"}[Characters of the terminal editor's cells, and moved chrome]:
+`safeChar_safe`
 
 {apiModule Ideil.Core.Invisible}
 
