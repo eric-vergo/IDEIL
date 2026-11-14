@@ -297,12 +297,14 @@ def pxEvents (st : State) (ms : Array Ideil.Term.Mouse) : State × Array Ideil.T
   let (st, ms) := PxHover.wheelEvents st ms
   PxDialog.toastEvents st ms
 
-/-- Whether `pxEvents` changed nothing drawn between `a` and `b`. -/
+/-- Whether `pxEvents` changed nothing between `a` and `b` that the shell must keep: what is drawn,
+and the hover's scroll range (which the reducer scrolls the hover by). -/
 def pxSame (a b : State) : Bool :=
   a.tabThumbDrag? == b.tabThumbDrag? && a.tabScrollPx? == b.tabScrollPx? &&
   (a.other?.map (·.tabScrollPx?)) == (b.other?.map (·.tabScrollPx?)) && a.message == b.message &&
   a.toastStack.size == b.toastStack.size && a.listCollapsed == b.listCollapsed &&
-  a.panel.searchScroll == b.panel.searchScroll && a.panel.refScroll == b.panel.refScroll
+  a.panel.searchScroll == b.panel.searchScroll && a.panel.refScroll == b.panel.refScroll &&
+  (a.hover?.map (·.maxPt)) == (b.hover?.map (·.maxPt))
 
 /-- Scripted mouse events at `@text:<s>` (a cell showing `s` in the last frame:
 `Probe.findText?`) or `@chrome:<s>` (a pixel chrome label: `Probe.findChrome?`) get that cell and,

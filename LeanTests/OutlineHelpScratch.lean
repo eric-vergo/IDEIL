@@ -28,7 +28,9 @@ for each surface:
    place); the slider follows the part of a row;
 4. **keys and jumps** move by whole rows; the frame trace's `lp` is the surface's position;
 5. **smooth scrolling** eases a notch over each to the same 50 points;
-6. **terminal**: the terminal UI still scrolls them by rows.
+6. **terminal**: the terminal UI still scrolls them by rows;
+7. **the hover through the shell**: a notch over the hover through one step of the GUI shell's loop
+   scrolls it (the range the shell's point pass sets is kept for the reducer).
 -/
 
 namespace OutlineHelpScratch
@@ -392,10 +394,30 @@ def scratchpad (check : Check) : IO Unit := do
   check "points scratch: the terminal UI scrolls the rows by rows, no part of a row"
     (t1.scratch.scroll == 3 && t1.scratch.scrollSub == 0) s!"{t1.scratch.scroll}"
 
+/-! ### The hover through the GUI shell -/
+
+/-- The hover's wheel through one step of the GUI shell's loop (`IdeilGui.step` on the stub
+backend): the shell's point pass gives the hover its scroll range (`PxHover.wheelEvents`), and the
+shell must keep that state for the reducer to scroll the hover by. -/
+def hoverShell (check : Check) : IO Unit := do
+  let doc := "\n\n".intercalate ((List.range 30).map fun i =>
+    s!"Paragraph {i} of the docstring, long enough to take a row of the box.")
+  let h := Hover.ofAnswer { signature := "double (n : Nat) : Nat", doc } ⟨0, 4⟩
+  let s0 := R6B5aHit.settle { PaneScroll.base with hover? := some h }
+  let some hg := PxHover.hoverGeo? s0 | check "points hover: geometry" false ""; return
+  let (x, y) := hg.box.centre
+  let r ← Stub.new 140 40
+  r.mouseRef.set #[{ kind := .wheelDown, col := 0, row := 0, pt := some (x, y) }]
+  let some sh ← step (Stub.backend r) {} { st := s0 } | check "points hover: a step" false ""
+  check "points hover: a notch over the hover through the GUI shell's loop step scrolls it 50 \
+      points (the scroll range the shell's point pass sets is kept)"
+    (sh.st.hover?.any (·.scrollPt == 50)) s!"{repr (sh.st.hover?.map (·.scrollPt))}"
+
 /-- Every check. -/
 def run (check : Check) : IO Unit := do
   outline check
   keyReference check
   scratchpad check
+  hoverShell check
 
 end OutlineHelpScratch
