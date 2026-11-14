@@ -23,10 +23,10 @@ Run from `LeanTests/Gui.lean`'s `main` (alone: `IDEIL_UNSAVED_ONLY=1`):
 3. **Delete in the Explorer** (`State.treeDeleteDialog`): a file or folder with unsaved tabs under
    it gets VS Code's question, with Cancel selected; a clean one the usual question.
 4. **The shell** (the GUI loop on the stub backend): a copy write that fails (the stand-in
-   `TestHooks.durableStandIn`) is said once, `backupsOn` goes off and the quit key asks; a write that
-   succeeds again brings the quit without a prompt back; a file whose name cannot name a copy is
-   named once and the quit asks about it alone, its neighbour's copy kept; a start on a file that
-   no longer reads as text keeps that file's copy.
+   `TestHooks.durableStandIn`) is said once, `backupsOn` goes off and the quit key asks; a write
+   that succeeds again brings the quit without a prompt back; a file whose name cannot name a
+   copy is named once and the quit asks about it alone, its neighbour's copy kept; a start on a
+   file that no longer reads as text keeps that file's copy.
 5. **A start** (`Recovery.loadFor`) reads a copy of another workspace no further than its header.
 
 The terminal UI's runs (a recovery folder that cannot be written, a file in its place, a name with

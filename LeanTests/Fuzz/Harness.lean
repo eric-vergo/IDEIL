@@ -195,8 +195,9 @@ structure Target where
   package that fixes the defect removes its case here. -/
   knownOpen : ByteArray → Option String := fun _ => none
   /-- Whether an input reaches the oracle's real check rather than a refusal the oracle passes
-  (a decoder's `.error`, a parser's `none`); `none`: the target does not count it. A target whose
-  oracle only checks what its parser accepts sets it, so a run shows how many inputs were checked. -/
+  (a decoder's `.error`, a parser's `none`); `none`: the target does not count it. A target
+  whose oracle only checks what its parser accepts sets it, so a run shows how many inputs were
+  checked. -/
   reaches : Option (ByteArray → Bool) := none
   /-- The smallest share of a run's inputs, in percent, that must reach the oracle (`reaches`): a
   generator that stops producing accepted inputs fails the run instead of passing everything. -/

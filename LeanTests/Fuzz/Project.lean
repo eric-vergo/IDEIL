@@ -199,7 +199,8 @@ private def copyValue : Gen Backup := do
   let kind := #[BackupKind.file, .untitled, .scratch][← Gen.below 3]!
   let path ← match kind with
     | .file => copyPath
-    | .untitled => mostly #["untitled-1.lean", "notes", "x y.lean", "é.lean"] #["a/b", " t", "", ".."]
+    | .untitled =>
+      mostly #["untitled-1.lean", "notes", "x y.lean", "é.lean"] #["a/b", " t", "", ".."]
     | .scratch => do
       let odd ← Gen.below 8
       pure (if odd == 0 then "x" else "")

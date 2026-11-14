@@ -78,9 +78,7 @@ import LeanTests.RepoHardening
 import LeanTests.WebGate
 import LeanTests.LocalHardening
 import LeanTests.HotExit
--- FX-TR2a begin
 import LeanTests.UnsavedWork
--- FX-TR2a end
 import LeanTests.WorkspaceTrust
 import LeanTests.WebJumpTrust
 import LeanTests.TrustPrompt
