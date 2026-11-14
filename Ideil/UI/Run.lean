@@ -40,6 +40,7 @@ import Ideil.UI.RunLibrary
 import Ideil.UI.RunVerify
 import Ideil.UI.RunCodeSite
 import Ideil.UI.RunLexAhead
+import Ideil.UI.RunSymbols
 
 /-!
 # Running a command
@@ -77,6 +78,7 @@ def handlers : List CommandHandler := [
   RunGit.handle,  -- git commands; F5 refreshes git too (before RunTree)
   RunTree.handle,  -- quick open, the sidebar's commands, F6 reveal (before core)
   RunNav.handle,  -- definition, hover, references, rename, outline (before core), completion
+  RunSymbols.handle,  -- Go to Symbol in Workspace…
   RunMenu.handle,  -- the context menu (Shift-F10), Close Other Tabs, Copy Path
   ThemeEditor.handle,  -- the theme editor tab (its Save before RunTheme's)
   RunTheme.handle,  -- Color Theme…, Save Theme, the presets

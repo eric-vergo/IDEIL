@@ -256,6 +256,10 @@ structure State where
   chord? : Option Ideil.Term.Key := none
   /-- First row of the key reference (`Mode.help`) shown. -/
   helpScroll : Nat := 0
+  /-- (GUI) The points of the key reference's first row shown that the wheel scrolled out above
+  its list (below a row's 22 points): the pixel page scrolls by points, as VS Code's Keyboard
+  Shortcuts list; 0 in the terminal and after a key. -/
+  helpSub : Nat := 0
   -- Find bar, panel tabs, diagnostics navigation, back and forward
   /-- The find / replace bar, when open (`Ideil/UI/Find.lean`). -/
   find? : Option FindState := none
@@ -362,6 +366,10 @@ structure State where
   /-- The latest Find All References request: its answer is taken even after automatic requests
   took the slot, since the bridge keeps a references request until the file is checked. -/
   refsReqId : Nat := 0
+  -- Go to Symbol in Workspace (`Ideil/UI/RunSymbols.lean`)
+  /-- The newest workspace symbol search; the bridge answers each id once (the newest when
+  several came while one ran) through `EngineUpdate.wsSymbols`. -/
+  wsSymReq? : Option WsRequest := none
   /-- The sidebar's OUTLINE section is unfolded (`prefs.chrome.outlineSection`). -/
   outlineOpen : Bool := true
   /-- A single press on this file's Explorer row opened it: when it arrives the keyboard focus
@@ -452,6 +460,10 @@ structure State where
   tabFirst? : Option (Nat × Nat) := none
   /-- The OUTLINE section scrolled by the wheel (first symbol row); `none`: follows the cursor. -/
   outlineScroll? : Option Nat := none
+  /-- (GUI) The points of the OUTLINE section's first symbol row that the wheel scrolled out above
+  its rows (below a row's 22 points), while `outlineScroll?` is set: VS Code's Outline view
+  scrolls by pixels. Read through `Chrome.outlineSub`; 0 in the terminal. -/
+  outlineSub : Nat := 0
   /-- The tree operation whose name prompt is open (`treeOpAccept` reads it). -/
   treeOp? : Option TreeOp := none
   /-- A `Revert hunk` waiting for the file's HEAD text (`AppMsg.gitShown`): the file and the

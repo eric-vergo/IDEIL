@@ -43,3 +43,5 @@ tag := "api-Ideil.Core.Text-defs"
 {apiDecl Ideil.Core.Text.oneLine}
 
 {apiDecl Ideil.Core.Text.prefixOf}
+
+{apiDecl Ideil.Core.Text.colOfUtf16}

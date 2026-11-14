@@ -180,7 +180,10 @@ def nextRow (h : Map) (x y : Nat) (strict : Bool := false) : Nat :=
   | some .pick => if PxPick.nextRow? h.s x y h.l then 1 else 0
   | some .side => PxSide.nextRow? h.s x y h.l
   | some .hover => PxHover.suggestNextRow h.s x y h.l
-  | some .canvas => (h.l.px.map fun p => p.nextRowAt (PxFrame.tiles h.s (l := h.l)) x y).getD 0
+  | some .canvas =>
+    -- the scratchpad's rows moved up by part of a row are drawn over its tile at rest
+    PxPanel.scratchNextRow h.s x y h.l +
+      (h.l.px.map fun p => p.nextRowAt (PxFrame.tiles h.s (l := h.l)) x y).getD 0
   | _ => 0
 
 /-- The grid cell a pointer at (x, y) stands for (`strict`: a press). No cell: `none` in a gap,

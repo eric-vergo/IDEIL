@@ -19,7 +19,8 @@ every other Ctrl chord the input does not use, so Ctrl-R still restarts the engi
   request (tag 10); the bridge answers `EngineUpdate.scratch (id, diags)` →
   `RunNav.handleAnswer` → `State.scratchAnswer` → `✓` / `✗` rows (`ScratchState.answer`);
 * Up / Down browse the history, Ctrl-L / `[Clear]` clears the rows, Esc gives the keys back to
-  the editor, PgUp / PgDn and the wheel scroll the rows;
+  the editor, PgUp / PgDn and the wheel scroll the rows (with pixel chrome the wheel by points,
+  `ScratchState.scrollByHund`; PgUp / PgDn by whole rows);
 * `[History]` (`Command.scratchHistory`) opens a quick pick of the past commands, newest first;
   a row (`Command.scratchFill t`) fills the input; a click on an output row runs its command
   again; a click on the input row focuses the panel.
@@ -192,12 +193,18 @@ def scratchMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   let body := b.h - 1
   match m.kind with
   | .wheelUp | .wheelDown =>
-    -- `scroll` counts rows up from the newest
+    -- `scroll` counts rows up from the newest; with pixel chrome by points over rows of the cell
+    -- height (as the build output, VS Code's Output view), in the terminal by rows
+    if s.pxGeom.isSome then
+      let (d, s) := s.wheelRows .scratch m Wheel.unitsPerPt
+      some ({ s with scratch := s.scratch.scrollByHund (-d * 100) body s.rowHund }, #[])
+    else
     let (d, s) := s.wheelRows .scratch m s.wheelUnit
     some ({ s with scratch := s.scratch.scrollBy (-d) body }, #[])
   | .press =>
     if m.button != .left then none else
-    match s.scratch.rowAt (layout s).panel (Panel.buttonRows .scratch) m.row with
+    -- the drawn row (the window's last row shown in part over the input line: `Mouse.nextRow`)
+    match s.scratch.rowAt (layout s).panel (Panel.buttonRows .scratch) m.row m.nextRow with
     | some none => some ({ s with focus := .panel }, #[])
     | some (some i) =>
       if m.clicks ≤ 1 then some (s.scratchRerun i) else some ({ s with focus := .panel }, #[])

@@ -39,10 +39,10 @@ position in hundredths of a point (`State.scrollPos`: `sl` rows of the cell heig
 a row below them, which a text tab with pixel chrome scrolls by); `lp` is the scroll position in
 hundredths of a point of the pane or list the last wheel event scrolled (`paneField`: the tree, a
 panel list, the quick pick, the hover, the infoview, Welcome, the completion list, the build
-output, the Library page), `-` when that was the editor or nothing; `gw` is the width in points of
-the editor groups (the left group's, `groupsField`): the editor card less its border points, the
-width Code-OSS gives its editor part and holds at 220 before the side bar shrinks (`-` without
-pixel chrome). A main frame's `ftc` line
+output, the Library page, the OUTLINE section, the key reference, the scratchpad), `-` when that
+was the editor or nothing; `gw` is the width in points of the editor groups (the left group's,
+`groupsField`): the editor card less its border points, the width Code-OSS gives its editor part and
+holds at 220 before the side bar shrinks (`-` without pixel chrome). A main frame's `ftc` line
 comes right before its `ft` line. A main frame's `t0` is taken right after its step's event poll
 (`Backend.gatherInput`), so the live frames of a resize inside that poll are not counted as the
 frame's work.
@@ -162,6 +162,19 @@ def paneField (st : State) : String :=
       some (((List.range t).foldl (fun a j => a + PxLibrary.scrollH rs j) 0 +
         Library.subShown st h) * 100)
     | some .hover => st.hover?.map (·.scrollPt * 100)
+    | some .help => some ((st.helpScroll * Wheel.helpRowPt + st.helpSub) * 100)
+    | some .scratch =>
+      -- counted down from the oldest row, as the other surfaces' (the scratchpad keeps its
+      -- position up from the newest)
+      let b := ScratchState.bodyRect (layout st).panel (Panel.buttonRows .scratch)
+      let n := b.h - min b.h 1
+      let sc := st.scratch
+      some (sc.maxScroll n * st.rowHund - min (sc.maxScroll n * st.rowHund)
+        (sc.scroll * st.rowHund + sc.subShown n))
+    | some .outline =>
+      let l := layout st
+      let body := (Chrome.outlineRect st l).h - 1
+      some ((Chrome.outlineScroll st body * VsM.rowH + PxSide.outlineSub st l) * 100)
     | some .infoview => some (st.cur.info.scroll * st.rowHund + st.cur.info.subShown)
     | some .welcome =>
       let l := layout st

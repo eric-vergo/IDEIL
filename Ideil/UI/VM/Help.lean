@@ -12,8 +12,11 @@ import Ideil.UI.VM.Types
 What the key reference (`Mode.help`, F1, Help ▸ Key Reference) shows, for both painters
 (`docs/decisions/WP6-B5-view-models.md`): its title, one row per bound command (generated from
 `KeyMap`, so it cannot drift from the dispatch), then the legend rows; the reducer's scroll
-(`State.helpScroll`, in terminal rows) and its largest useful value. No geometry: the terminal's box
-(`CellHelp`) and the GUI's page (`PxHelp`) lay the rows out in their own units.
+(`State.helpScroll`, in terminal rows) and its largest useful value. The terminal's box
+(`CellHelp`) and the GUI's page (`PxHelp`) lay the rows out in their own units; the pixel page's
+box and scroll range are here (`pxBox`, `pxMax`), so that the reducer's wheel and keys keep the
+page's position in points (`State.helpScroll` rows of 22 points and `State.helpSub` points), as VS
+Code's Keyboard Shortcuts list scrolls by pixels.
 
 The two views differ on purpose in how a row reads: the terminal shows its text line (`keys`
 padded to 22 columns, then the title; a legend line as written), the GUI a title on the left and the
@@ -56,6 +59,9 @@ structure HelpVM where
   rows : Array Row
   /-- The first row shown (`State.helpScroll`). -/
   scroll : Nat
+  /-- The points of the first row scrolled out above the pixel page's list (`State.helpSub`; 0 in
+  the terminal). -/
+  sub : Nat := 0
   /-- The largest useful scroll (`KeyMap.helpMaxScroll`). -/
   maxScroll : Nat
 deriving Repr, Inhabited
@@ -92,11 +98,42 @@ def tuiRows : Array Row := rowsOf false
 /-- The title line (computed once). -/
 def titleLine : String := (KeyMap.helpLines false).getD 0 ""
 
+/-! ### The pixel page's geometry -/
+
+/-- The height of a pixel row (points). -/
+def pxRowH : Nat := 22
+/-- The height of the pixel page's header (points). -/
+def pxHeadH : Nat := 35
+/-- The width of the pixel page (points). -/
+def pxWidth : Nat := 620
+/-- The points above the first row inside the list's view. -/
+def pxPad : Nat := 4
+
+/-- The pixel page's box for `n` rows in layout `p`: centred between the title bar and the status
+area, as high as its rows need within them. -/
+def pxBox (p : PxLayout) (n : Nat) : PxRect :=
+  let top := p.title.y + p.title.h + 8
+  let bottom := p.status.y - min p.status.y 8
+  let room := bottom - min bottom top
+  let h := min room (pxHeadH + n * pxRowH + 8 + 2)
+  let w := min pxWidth (p.window.w - min p.window.w 32)
+  ⟨(p.window.w - min p.window.w w) / 2, top + (room - min room h) / 2, w, h⟩
+
+/-- The list's view of a page in `box`: under the header, inside the border. -/
+def pxView (box : PxRect) : PxRect :=
+  ⟨box.x + 1, box.y + 1 + pxHeadH, box.w - min box.w 2, box.h - min box.h (pxHeadH + 2 + 4)⟩
+
+/-- The deepest position of the pixel list of `n` rows in layout `p`, as (row, points into it):
+the last row ends at the view's bottom (`RowScroll.maxOf`); `(0, 0)` when the rows fit. -/
+def pxMax (p : PxLayout) (n : Nat) : Nat × Nat :=
+  let v := pxView (pxBox p n)
+  RowScroll.maxOf (fun _ => pxRowH) n (v.h - min v.h pxPad)
+
 /-- The key reference of state `s` (`none`: not open). -/
 def compute (s : State) : Option HelpVM :=
   if s.mode != .help then none else
   let rows := if s.isGui then guiRows else tuiRows
-  some { title := titleLine, rows, scroll := s.helpScroll,
+  some { title := titleLine, rows, scroll := s.helpScroll, sub := s.helpSub,
          maxScroll := KeyMap.helpMaxScrollOf (rows.size + 1) s.rows }
 
 end Ideil.UI.VM.Help

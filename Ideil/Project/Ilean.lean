@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Lean.Server.References
 import Ideil.Rt.IO
+import Ideil.Core.Text
 
 /-!
 # Built modules' `.ilean` files
@@ -280,14 +281,7 @@ def usesOf (files : Array ModuleFile) (id : RefIdent) : IO (Array Use) := do
 
 /-- The codepoint column of UTF-16 column `c` of `line` (past the end: the line's length plus the
 rest). -/
-def colOfUtf16 (line : String) (c : Nat) : Nat := Id.run do
-  let mut u := 0
-  let mut k := 0
-  for ch in line.toList do
-    if u ≥ c then return k
-    u := u + (if ch.val > 0xFFFF then 2 else 1)
-    k := k + 1
-  return k + (c - min c u)
+def colOfUtf16 (line : String) (c : Nat) : Nat := Ideil.Core.Text.colOfUtf16 line c
 
 /-- The UTF-16 column of codepoint column `c` of `line` (past the end: the line's UTF-16 length
 plus the rest). -/

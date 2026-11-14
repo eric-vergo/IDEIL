@@ -88,6 +88,11 @@ structure ScratchState where
   pending? : Option (Nat × String) := none
   /-- Rows scrolled up from the bottom. -/
   scroll : Nat := 0
+  /-- (GUI) The hundredths of a point scrolled further up than `scroll` rows (below a row's
+  height), read through `subShown`: with pixel chrome the wheel scrolls the rows by points, so the
+  window is moved down by this much, the row above it shown in part at the top and its last row
+  cut by the input line. 0 in the terminal and after a key, a run or a clear. -/
+  scrollSub : Nat := 0
   /-- The history file is in use (`IDEIL_SCRATCH_HISTORY` not `off`; off in the tests). -/
   on : Bool := false
   /-- The history file was read (`AppJob.loadScratchHistory` answered). -/
@@ -197,7 +202,7 @@ def submit (st : ScratchState) (id : Nat) : ScratchState :=
     | none => st.rows
   { (st.pushHistory cmd) with
     rows := rows.push { text := cmd, kind := .cmd }, pending? := some (id, cmd),
-    input := "", cursor := 0, histIdx := none, draft := "", scroll := 0 }
+    input := "", cursor := 0, histIdx := none, draft := "", scroll := 0, scrollSub := 0 }
 
 /-- The rows of one message: the first line with the mark's kind, the rest as plain lines. -/
 def rowsOfDiag (d : Diag) : Array ScratchRow :=
@@ -216,11 +221,12 @@ def answer (st : ScratchState) (id : Nat) (ds : Array Diag) : ScratchState :=
     if pid != id then st else
     let rows := if ds.isEmpty then #[({ text := "(no output)", kind := .ok } : ScratchRow)]
       else ds.foldl (fun acc d => acc ++ rowsOfDiag d) #[]
-    { st with rows := st.rows ++ rows, pending? := none, scroll := 0 }
+    { st with rows := st.rows ++ rows, pending? := none, scroll := 0, scrollSub := 0 }
   | none => st
 
 /-- Ctrl-L / `[Clear]`. -/
-def clear (st : ScratchState) : ScratchState := { st with rows := #[], scroll := 0 }
+def clear (st : ScratchState) : ScratchState :=
+  { st with rows := #[], scroll := 0, scrollSub := 0 }
 
 /-- The command of output row `i` (the nearest `›` row at or above it), for a click. -/
 def commandAt (st : ScratchState) (i : Nat) : Option String := Id.run do
@@ -255,10 +261,25 @@ def maxScroll (st : ScratchState) (n : Nat) : Nat :=
   let total := st.rows.size + (if st.pending?.isSome then 1 else 0)
   total - min total n
 
-/-- Scroll by `d` rows (positive: up, to older rows), clamped, in a body of `n` output rows. -/
+/-- Scroll by `d` rows (positive: up, to older rows), clamped, in a body of `n` output rows; whole
+rows after it. -/
 def scrollBy (st : ScratchState) (d : Int) (n : Nat) : ScratchState :=
   let s := Int.toNat (max 0 (Int.ofNat st.scroll + d))
-  { st with scroll := min s (st.maxScroll n) }
+  { st with scroll := min s (st.maxScroll n), scrollSub := 0 }
+
+/-- The hundredths of a point the window is moved down by in a body of `n` output rows:
+`scrollSub` short of the oldest position (where the rows are whole), 0 otherwise. -/
+def subShown (st : ScratchState) (n : Nat) : Nat :=
+  if st.scroll < st.maxScroll n then st.scrollSub else 0
+
+/-- Scroll by `d` hundredths of a point (positive: up, to older rows) over rows `ch` hundredths
+high, in a body of `n` output rows: the position counted up from the newest rows (`scroll` rows
+and `scrollSub`), kept between the newest rows and the oldest whole page. -/
+def scrollByHund (st : ScratchState) (d : Int) (n ch : Nat) : ScratchState :=
+  let ch := max ch 1
+  let mx := st.maxScroll n * ch
+  let p := min mx (Int.toNat (max 0 (Int.ofNat (st.scroll * ch + st.subShown n) + d)))
+  { st with scroll := p / ch, scrollSub := p % ch }
 
 /-- Columns the input is scrolled by so that the cursor fits in `w` columns after the prompt. -/
 def inputScroll (st : ScratchState) (w : Nat) : Nat :=
@@ -316,16 +337,21 @@ def cursor? (st : ScratchState) (rc : Rect) (bRows : Nat) : Option (Nat × Nat) 
   if cx < b.w then some (b.y + b.h - 1, b.x + cx) else none
 
 /-- What screen row `row` of the body is: `some (some i)` the output row with absolute index `i`
-(into `rows`, the pending row excluded), `some none` the input line, `none` outside. -/
-def rowAt (st : ScratchState) (rc : Rect) (bRows : Nat) (row : Nat) : Option (Option Nat) :=
+(into `rows`, the pending row excluded), `some none` the input line, `none` outside. With the
+window moved down by part of a row (`subShown`, pixel chrome) the rows drawn start one row earlier,
+and `next` (`Mouse.nextRow`) says the point is on the row after the one `row` stands for (the
+window's last row, shown in part over the input line). -/
+def rowAt (st : ScratchState) (rc : Rect) (bRows : Nat) (row : Nat) (next : Nat := 0) :
+    Option (Option Nat) :=
   let b := bodyRect rc bRows
   if b.h == 0 || row < b.y || row ≥ b.y + b.h then none else
   if row == b.y + b.h - 1 then some none else
   let n := b.h - 1
   let all := st.rows.size + (if st.pending?.isSome then 1 else 0)
+  let part := st.subShown n > 0
   let endIdx := all - min all st.scroll
-  let startIdx := endIdx - min endIdx n
-  let k := startIdx + (row - b.y)
+  let startIdx := endIdx - min endIdx (if part then n + 1 else n)
+  let k := startIdx + (row - b.y) + (if part then next else 0)
   if k < endIdx && k < st.rows.size then some (some k) else none
 
 end ScratchState

@@ -217,6 +217,43 @@ def problemOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   out := out.push .unclip
   return out
 
+/-- The scratchpad's window of rows in points while it is scrolled by part of a row
+(`scratchSub`, hundredths of a point; the cells were drawn one row taller, `View.renderCells`):
+the output's top-left point, the rows' height (hundredths) and the output's rows (whole rows over
+the input line); `none` at rest. -/
+def scratchView? (s : State) (p : PxLayout) (l : Layout := layout s) :
+    Option ((Nat × Nat) × Nat × Nat) := do
+  let sub := scratchSub s l
+  if sub == 0 then none
+  let b := ScratchState.bodyRect l.panel (Panel.buttonRows .scratch)
+  return (p.cellPt p.tiles b.x b.y, p.geom.cellH, b.h - 1)
+
+/-- The scratchpad scrolled by part of a row (`scratchView?`): its rows, drawn one row taller into
+the cells (the window's rows over the body and the input line's row), moved up so that the window
+is moved down by the part of a row scrolled (`scratchSub`), cut at the output's whole rows;
+the input line from the row under the panel at its place. Empty at rest. -/
+def scratchOps (s : State) (p : PxLayout) (l : Layout := layout s) : Array ChromeOp := Id.run do
+  let some ((x, y), ch, n) := scratchView? s p l | return #[]
+  let b := ScratchState.bodyRect l.panel (Panel.buttonRows .scratch)
+  let up : Int := Int.ofNat (ch - min ch (scratchSub s l))
+  let w := b.w * p.geom.cellW / 100
+  #[.clip x y w (n * ch / 100),
+    .tile b.x b.y b.w (n + 1) (x * 100) (Int.ofNat (y * 100) - up), .unclip,
+    .tile b.x (l.panel.y + l.panel.h) b.w 1 (x * 100) (y * 100 + n * ch)]
+
+/-- Which row after the one a point's cell stands for (0 or 1, `Mouse.nextRow`) the scratchpad
+draws under the point while it is scrolled by part of a row (`scratchOps`): the rows are moved
+up, so the lower part of each cell's band shows the next row. 0 at rest and off its rows. -/
+def scratchNextRow (s : State) (x y : Nat) (l : Layout := layout s) : Nat := Id.run do
+  let some p := l.px | return 0
+  let some ((x0, y0), ch, n) := scratchView? s p l | return 0
+  let b := ScratchState.bodyRect l.panel (Panel.buttonRows .scratch)
+  if x < x0 || x ≥ x0 + b.w * p.geom.cellW / 100 || y < y0 || (y - y0) * 100 ≥ n * ch then
+    return 0
+  let up := ch - min ch (scratchSub s l)
+  let ch := max ch 1
+  return ((y - y0) * 100 + up) / ch - (y - y0) * 100 / ch
+
 /-- The painter of the panel in points: the header with its pills, badges and action icons, the
 body's background and the Problems list; empty without a panel. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
@@ -267,6 +304,8 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
         out := out.push
           (.rect b.x b.y b.w b.h (s.theme.bgOr .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
       out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (s.theme.fgOr .iconFg fgI))
+  -- the scratchpad's rows scrolled by part of a row, under the blank body row 0
+  out := out ++ scratchOps s p l
   -- the body buttons in the header; body row 0 (their cells) is blank
   let bb := bodyButtons s p l
   if !bb.isEmpty then

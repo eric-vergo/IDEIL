@@ -1,0 +1,21 @@
+# Go to Symbol in Workspace with a Lean file of PrimeNumberTheoremAnd open (its engine running): the menu entry, a
+# query, the missing-modules row under the results, Esc leaves the cursor where it was, then Cmd-T and a declaration
+# of a never-opened file of the project.
+resize 1440 900 pt
+expect 60000 tab = Auxiliary.lean
+menu Go Go to Symbol in Workspace…
+expect 10000 overlay ~ pick
+type zeta
+expect 60000 screen ~ 104 modules not built: their symbols are missing
+shot unbuilt.png
+key Escape
+expect 5000 overlay = none
+expect 5000 cursor = 1:1
+key s-t
+type RectangleBorder
+expect 30000 picksel = RectangleBorder
+key Enter
+expect 30000 tab = Rectangle.lean
+probe cursor
+probe line
+quit

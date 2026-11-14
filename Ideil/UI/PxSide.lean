@@ -288,16 +288,35 @@ def rows (s : State) (l : Layout) : Array Row := Id.run do
         let sc := Chrome.outlineScroll s body
         for k in [0:body] do
           match ss[sc + k]? with
-          | some x =>
-            let ic := match x.kind with
-              | "namespace" => (cpNamespace, s.theme.fgOr .iconFg th.dim.fg)
-              | "section" => (cpSection, s.theme.fgOr .iconFg th.dim.fg)
-              | _ => (cpFunction, PxIcons.purple)
-            out := out.push
-              { depth := x.depth, icon := some ic, label := x.name, fg,
-                active := cur == some (sc + k) }
+          | some x => out := out.push (outlineRow s x (cur == some (sc + k)))
           | none => out := out.push { depth := 0, label := "", fg }
   return out
+where
+  /-- A symbol's row of the OUTLINE section (`active`: the symbol the cursor is in). -/
+  outlineRow (s : State) (x : UISymbol) (active : Bool) : Row :=
+    let th := s.theme
+    let ic := match x.kind with
+      | "namespace" => (cpNamespace, s.theme.fgOr .iconFg th.dim.fg)
+      | "section" => (cpSection, s.theme.fgOr .iconFg th.dim.fg)
+      | _ => (cpFunction, PxIcons.purple)
+    let fg := s.theme.fgOr .sidebarFg th.editor.fg
+    { depth := x.depth, icon := some ic, label := x.name, fg, active }
+
+/-- The points of the OUTLINE section's first symbol row scrolled out above its rows
+(`Chrome.outlineSub`): 0 while the section is folded, empty, too short or in the terminal. -/
+def outlineSub (s : State) (l : Layout) : Nat :=
+  let orc := Chrome.outlineRect s l
+  if orc.h < 2 || !s.outlineOpen || s.cur.symbols.isEmpty then 0 else
+  Chrome.outlineSub s (orc.h - 1)
+
+/-- The symbol row after the OUTLINE section's shown rows, shown in part under them while the
+section is scrolled by part of a row (`outlineSub`); `none` at rest. -/
+def outlineAfter? (s : State) (l : Layout) : Option Row := do
+  if outlineSub s l == 0 then none
+  let body := (Chrome.outlineRect s l).h - 1
+  let k := Chrome.outlineScroll s body + body
+  let x ← s.cur.symbols[k]?
+  return rows.outlineRow s x (Chrome.currentSymbol? s == some k)
 
 /-- Modern UI's pane headers are 28 high (`applyPaneHeaderSize`), list rows 22. -/
 def headerH : Nat := FileTree.headerPt
@@ -349,6 +368,39 @@ def treeAfterCount (s : State) (l : Layout) (p : PxLayout) (hdr : Array Bool) : 
     y := y + (if (rs[k]?.any (·.header)) then headerH else VsM.rowH)
     k := k + 1
   return k
+
+/-- The OUTLINE section's symbol rows in points (under its header, which sits under the tree's
+tail): its whole rows, to which its rows are clipped while it is scrolled by part of a row. -/
+def outlineBody (s : State) (l : Layout) (p : PxLayout) (hdr : Array Bool) : PxRect :=
+  let orc := Chrome.outlineRect s l
+  let r := rowRectH p hdr (treeRows s l + 1)
+  ⟨p.sidebar.x, r.y + treeTail s l p hdr, p.sidebar.w, (orc.h - min orc.h 1) * VsM.rowH⟩
+
+/-- The OUTLINE section's drawn row under a point while it is scrolled by part of a row
+(`outlineSub`): its index from 0 (the first symbol row shown; the section's row count for the row
+after them, shown in part); `none` at rest or outside its rows. -/
+def outlineRowAt? (s : State) (l : Layout) (p : PxLayout) (hdr : Array Bool) (x y : Nat) :
+    Option Nat :=
+  let sub := outlineSub s l
+  let b := outlineBody s l p hdr
+  if sub == 0 || !b.contains x y then none else some (RowScroll.rowAt b.y VsM.rowH sub y)
+
+/-- The OUTLINE section's slider thumb, as VS Code's Outline view has one (8 points wide at the
+side bar card's right edge, over the section's rows, at least 20 high): at the exact share of the
+section's position in points (its first row and the part of it scrolled out), so it follows the
+part of a row; `none` while every symbol row fits or the section is folded. -/
+def outlineThumb? (s : State) (l : Layout) (p : PxLayout) (hdr : Array Bool) : Option PxRect := do
+  let orc := Chrome.outlineRect s l
+  if orc.h < 2 || !s.outlineOpen then none
+  let body := orc.h - 1
+  let n := s.cur.symbols.size
+  if n ≤ body then none
+  let b := outlineBody s l p hdr
+  let th := max 20 (b.h * body / n)
+  let mx := (n - body) * VsM.rowH
+  let pos := min mx (Chrome.outlineScroll s body * VsM.rowH + outlineSub s l)
+  let right := p.sidebar.x + p.sidebar.w - min (p.sidebar.x + p.sidebar.w) 1
+  return ⟨right - min right 8, b.y + (b.h - min b.h th) * pos / mx, 8, th⟩
 
 /-- The rows' header flags of the frame. -/
 def headerFlags (s : State) (l : Layout := layout s) : Array Bool := (rows s l).map (·.header)
@@ -500,10 +552,19 @@ def sidebarOps (s : State) (p : PxLayout) (l : Layout := layout s) : Array Chrom
       out := out.push (r, ({ rowRectH p hdr n with y, h } : PxRect))
       y := y + h
     return out
+  -- the OUTLINE section's symbol rows moved up by the part of a row it is scrolled by, the row
+  -- after them shown in part, cut at its rows
+  let osub := outlineSub s l
+  let oAfter : Array (Row × PxRect) := match outlineAfter? s l with
+    | some r =>
+      let q := rowRectH p hdr rs.size
+      #[(r, { q with y := q.y + tail - min (q.y + tail) osub, h := VsM.rowH })]
+    | none => #[]
   let drawn : Array (Row × PxRect) :=
     (rs.extract 0 n).mapIdx (fun k r => (r, drawnRect p hdr n sub k)) ++ after ++
-      (rs.extract n rs.size).mapIdx fun k r =>
-        (r, let q := rowRectH p hdr (n + k); { q with y := q.y + tail })
+      (rs.extract n rs.size).mapIdx (fun k r =>
+        (r, let q := rowRectH p hdr (n + k)
+          { q with y := q.y + tail - (if k > 0 then min (q.y + tail) osub else 0) })) ++ oAfter
   let nt := n + after.size
   let part := sub > 0 || na > 0
   for k in [0:drawn.size] do
@@ -512,6 +573,9 @@ def sidebarOps (s : State) (p : PxLayout) (l : Layout := layout s) : Array Chrom
       let tc := treeRect p hdr n tail
       out := out.push (.clip tc.x tc.y tc.w tc.h)
     if part && k == nt then out := out.push .unclip
+    if osub > 0 && k == nt + 1 then
+      let ob := outlineBody s l p hdr
+      out := out.push (.clip ob.x ob.y ob.w ob.h)
     let rowHov := PxIcons.hovered s rr && !r.label.isEmpty
     -- a header on `sideBarSectionHeader.background`; its top line inset 4 each side
     -- (`.pane-header:before`), its hover r4
@@ -594,6 +658,17 @@ def sidebarOps (s : State) (p : PxLayout) (l : Layout := layout s) : Array Chrom
         (.text (rr.x + rr.w - rightW) (rr.y + (rr.h - min rr.h (m.lineBox 12)) / 2) r.right 12
           r.rightFg)
   if sub > 0 && nt == drawn.size then out := out.push .unclip
+  if osub > 0 && nt + 1 < drawn.size then out := out.push .unclip
+  -- the OUTLINE section's slider while the pointer is over the section (VS Code's `auto`)
+  let orc := outlineBody s l p hdr
+  let overOutline := s.hoverPt.any fun (x, y) =>
+    orc.contains x y || (rowRectH p hdr n).contains x (y - min y tail)
+  if overOutline then
+    if let some t := outlineThumb? s l p hdr then
+      out := out.push
+        (.rect t.x t.y t.w t.h
+          (PxIcons.sliderUnblend (s.theme.bgOr .scrollbarSliderBg th.dim.fg) th.editor.bg)
+          VsM.radiusSmall 133)
   -- the input's validation message over the rows under it
   if let some k := rs.findIdx? (·.input) then
     let rr := rowRectH p hdr k
@@ -659,6 +734,11 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (hdr : Array Bool :
   -- under its whole rows stands for the last one's cell, `nextRow?`)
   if let some k := treeRowAt? s l p hdr x y then
     return (sideCol l p x, l.sidebar.y + min k (treeRows s l - min (treeRows s l) 1))
+  -- the OUTLINE section scrolled by part of a row: the drawn symbol row under the point (the row
+  -- shown in part under its whole rows stands for the last one's cell, `nextRow?`)
+  if let some j := outlineRowAt? s l p hdr x y then
+    let body := (Chrome.outlineRect s l).h - 1
+    return (sideCol l p x, l.sidebar.y + treeRows s l + 1 + min j (body - min body 1))
   -- the rows' heights (headers 28); the OUTLINE section under the tree's tail
   let n := treeRows s l
   let tail := treeTail s l p hdr
@@ -673,15 +753,21 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (hdr : Array Bool :
   if k ≥ l.sidebar.h then return nowhere
   return (sideCol l p x, l.sidebar.y + k)
 
-/-- Whether a point is on the row after the tree's whole rows, shown in part while the tree is
-scrolled by part of a row (the event stands for the row after the cell `cellAt?` gives). -/
+/-- Which row after the tree's whole rows (or the OUTLINE section's) a point is on, of those shown
+in part while it is scrolled by part of a row (the event stands for the row this many after the
+cell `cellAt?` gives; 0: none). -/
 def nextRow? (s : State) (x y : Nat) (l : Layout := layout s)
     (hdr : Array Bool := headerFlags s l) : Nat :=
   match l.px with
   | some p =>
     match treeRowAt? s l p hdr x y with
     | some k => if k ≥ treeRows s l then k + 1 - treeRows s l else 0
-    | none => 0
+    | none =>
+      match outlineRowAt? s l p hdr x y with
+      | some j =>
+        let body := (Chrome.outlineRect s l).h - 1
+        if j ≥ body then j + 1 - body else 0
+      | none => 0
   | none => 0
 
 /-- What a press at a point of the activity bar or the side bar's title does. -/
@@ -738,8 +824,11 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
     if r.label.isEmpty then continue
     let n := r.label.map fun c => if c == ' ' then '_' else c
     let kind := if k < treeH then "tree" else if r.header then "section" else "outline"
-    -- the OUTLINE section's rows under the tree's tail
-    let below (q : PxRect) : PxRect := { q with y := q.y + treeTail s l p hdr }
+    -- the OUTLINE section's rows under the tree's tail, its symbol rows moved up by the part of a
+    -- row it is scrolled by
+    let below (q : PxRect) : PxRect :=
+      let y := q.y + treeTail s l p hdr
+      { q with y := if kind == "outline" then y - min y (outlineSub s l) else y }
     out := out.push
       (if kind ==
         "section" then

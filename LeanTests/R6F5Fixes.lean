@@ -169,7 +169,7 @@ private def keyChecks (check : Check) : IO Unit := do
     ("Cmd-L (expand line selection): none", app .editor (cmdK (.ctrl 'l')), none),
     ("Cmd-E (selection to find): none", app .editor (cmdK (.ctrl 'e')), none),
     ("Cmd-D (add next match): none", app .editor (cmdK (.ctrl 'd')), none),
-    ("Cmd-T (workspace symbols): none", app .editor (cmdK (.ctrl 't')), none),
+    ("Cmd-T Go to Symbol in Workspace", app .editor (cmdK (.ctrl 't')), some .workspaceSymbols),
     ("Cmd-0 (focus side bar): none", app .editor (cmdK (.char '0')), none),
     ("Cmd-Shift-D (Run and Debug): none", app .editor (cmdK (.ctrl 'd') (shift := true)), none),
     ("Control-H (delete left): none", app .editor (ctlK (.ctrl 'h')), none),

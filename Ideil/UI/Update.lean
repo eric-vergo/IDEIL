@@ -96,6 +96,8 @@ def quickPickAccept (s : State) (q : QuickPickState) : State × Array Cmd :=
       (s0.withMessage s!"Looking for {n} in the project…", #[.io (.findDecl root n)])
     | some (.openAt p pos ro) =>  -- a definition target
       s0.gotoLocation { path := p, selection := (pos, pos), readOnly := ro }
+    | some (.openSymbol p l c u ro) =>  -- a workspace symbol
+      (s0.restorePreview q).openSymbol p l c u ro
     | some (.jump p) =>
       -- go to line (and other quick-pick jumps) can be undone with Go Back
       let s0 := { s0 with nav := s0.nav.push ⟨s0.doc.path, q.previewOrigin?.getD s0.buf.cur⟩,
@@ -281,8 +283,9 @@ def dispatchKey (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
   match s.overlay with
   | some (.quickPick q) =>
     let (s', c) := s.quickPickKey q k m
-    -- the `@` outline asks for symbols; a directory typed in the path prompt is listed
-    let (s', c2) := s'.kickSymbols.pathKick
+    -- the `@` outline asks for symbols, `#` for the workspace's; a directory typed in the path
+    -- prompt is listed
+    let (s', c2) := s'.kickSymbols.wsSync.pathKick
     (s', c ++ c2)
   | some (.prompt d) => s.dialogKey Command.run d k m  -- (normally taken in `keyEvent` first)
   -- the context menu; a key it does not take closes it and acts as usual
@@ -310,14 +313,20 @@ def dispatchKey (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
       else s.commandKey k m
     | none => s.commandKey k m
 
-/-- Keys in the key reference (`Mode.help`): Esc / F1 close it, the movement keys scroll it,
-Ctrl-Q still quits; other keys are swallowed. -/
+/-- Keys in the key reference (`Mode.help`): Esc / F1 close it, the movement keys scroll it by
+whole rows (the pixel page's last position is its end in points, `VM.Help.pxMax`), Ctrl-Q still
+quits; other keys are swallowed. -/
 def helpKey (s : State) (k : Key) : State × Array Cmd :=
   let page := max 1 (s.rows / 2)
   let scrollTo (n : Nat) : State × Array Cmd :=
-    ({ s with helpScroll := min n (KeyMap.helpMaxScroll s.rows s.isGui) }, #[])
+    match (layout s).px with
+    | some p =>
+      let (mx, mxSub) := VM.Help.pxMax p VM.Help.guiRows.size
+      let (t, sub) := if n < mx || (n == mx && mxSub == 0) then (n, 0) else (mx, mxSub)
+      ({ s with helpScroll := t, helpSub := sub }, #[])
+    | none => ({ s with helpScroll := min n (KeyMap.helpMaxScroll s.rows s.isGui) }, #[])
   match k with
-  | .esc | .fn 1 => ({ s with mode := .normal, helpScroll := 0 }, #[])
+  | .esc | .fn 1 => ({ s with mode := .normal, helpScroll := 0, helpSub := 0 }, #[])
   | .ctrl 'q' => Command.quit.run { s with mode := .normal }
   | .down => scrollTo (s.helpScroll + 1)
   | .up => scrollTo (s.helpScroll - 1)
@@ -532,6 +541,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   -- the sorry scan's answer
   | .app (.sorriesScanned root hits) => s.sorriesMsg root hits
   | .app (.declFound n l) => s.declFoundMsg n l  -- a jump's declaration
+  | .app (.symbolTarget p pos ro) => s.symbolTargetMsg p pos ro  -- a workspace symbol's column
   -- workspace trust: a check's answer, the prompt's Trust recorded
   | .app (.trustChecked i) =>  -- a finished Library download's check opens the prompt for it
     match s.libraryTrustChecked i with

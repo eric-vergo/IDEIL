@@ -14,8 +14,11 @@ chrome's style (`docs/decisions/WP5-V5-pages.md`): a centred widget like the qui
 (`quickInput` background, a 1 point `widget.border`, radius 8, `shadow-xl`), a 35 point header (the
 title 13 semibold, a 22 point `close` action), 22 point rows in the UI font: each command's title on
 the left, its keys as VS Code's key caps (`PxPick`'s `.monaco-keybinding-key`) on the right; the
-legend rows at the end dim. The reducer's cell box and scroll (`helpScroll`, the wheel, Up / Down)
-stay the truth: the rows scroll by the same fraction of their height.
+legend rows at the end dim. The reducer keeps the page's position in points (`helpScroll` rows of
+22 points and `helpSub` points, `VM.Help.pxMax` its end): the wheel and the trackpad move it by
+their distance, as VS Code's Keyboard Shortcuts list scrolls by pixels; the keys by whole rows. The
+rows are drawn moved up by it, cut at the list's view, the slider at its exact share; the row under
+the pointer (`rowAt?`) is the hovered one.
 
 The pixel painter of `VM.Help.HelpVM`: `hits` places the box and the close action, `ops` draws over
 them. The layer is modal (`hitOf`): a press on the close action is the cell box's `[×]`, a press
@@ -27,29 +30,40 @@ namespace Ideil.UI.PxHelp
 open Ideil.Term Ideil.UI.VM Ideil.UI.VM.Help
 
 /-- The height of a key reference row (points). -/
-def rowH : Nat := 22
+def rowH : Nat := VM.Help.pxRowH
 /-- The height of the key reference header (points). -/
-def headH : Nat := 35
+def headH : Nat := VM.Help.pxHeadH
 /-- The width of the key reference box (points). -/
-def width : Nat := 620
+def width : Nat := VM.Help.pxWidth
 
 /-- The page's targets in points (the close action on top of the box); empty while the reference is
 closed or without pixel geometry. -/
 def hits (vm : HelpVM) (l : Layout) : Hits Target := Id.run do
   let some p := l.px | return #[]
-  let top := p.title.y + p.title.h + 8
-  let bottom := p.status.y - min p.status.y 8
-  let room := bottom - min bottom top
-  let h := min room (headH + vm.rows.size * rowH + 8 + 2)
-  let w := min width (p.window.w - min p.window.w 32)
-  let box : PxRect := ⟨(p.window.w - min p.window.w w) / 2, top + (room - min room h) / 2, w, h⟩
+  let box := VM.Help.pxBox p vm.rows.size
   let close : PxRect :=
     ⟨box.x + box.w - min (box.x + box.w) (8 + 22), box.y + (headH - 22) / 2 + 1, 22, 22⟩
   return #[(.box, box), (.close, close)]
 
 /-- The rows' viewport of a page in `box`. -/
-private def viewOf (box : PxRect) : PxRect :=
-  ⟨box.x + 1, box.y + 1 + headH, box.w - min box.w 2, box.h - min box.h (headH + 2 + 4)⟩
+private def viewOf (box : PxRect) : PxRect := VM.Help.pxView box
+
+/-- The list's position in points (`HelpVM.scroll` rows and `HelpVM.sub` points) and its largest
+value for a page in `box`: the last row ends at the view's bottom. -/
+def offsets (vm : HelpVM) (box : PxRect) : Nat × Nat :=
+  let v := viewOf box
+  let total := VM.Help.pxPad + vm.rows.size * rowH
+  let maxOff := total - min total v.h
+  (min maxOff (vm.scroll * rowH + vm.sub), maxOff)
+
+/-- The drawn row under point `y` of a page in `box` (its index into `HelpVM.rows`): the rows moved
+up by the list's position (`offsets`); `none` outside the view or past the last row. -/
+def rowAt? (vm : HelpVM) (box : PxRect) (x y : Nat) : Option Nat :=
+  let v := viewOf box
+  let off := (offsets vm box).1
+  if !v.contains x y || y + off < v.y + VM.Help.pxPad then none else
+  let i := (y + off - (v.y + VM.Help.pxPad)) / rowH
+  if i < vm.rows.size then some i else none
 
 /-- The page's ops over its targets `hs` (`hits`). -/
 def ops (vm : HelpVM) (s : State) (hs : Hits Target) : Array ChromeOp := Id.run do
@@ -62,10 +76,9 @@ def ops (vm : HelpVM) (s : State) (hs : Hits Target) : Array ChromeOp := Id.run 
   let dim := th.dim.fg
   let border := s.theme.fgOr .widgetBorder th.borderLine
   let v := viewOf b
-  -- the scroll in points: the reducer's row scroll as a fraction of its largest value
-  let total := vm.rows.size * rowH
-  let maxOff := total - min total v.h
-  let off := if vm.maxScroll == 0 then 0 else min maxOff (vm.scroll * maxOff / vm.maxScroll)
+  -- the position in points (the rows above the first shown and the part of it scrolled out)
+  let (off, maxOff) := offsets vm b
+  let hovRow := s.hoverPt.bind fun (x, y) => rowAt? vm b x y
   let mut out : Array ChromeOp := #[.shadow b.x b.y b.w b.h (.rgb 0 0 0) VsM.radius 20 38,
     .rect b.x b.y b.w b.h bg VsM.radius]
   out := out.push
@@ -89,7 +102,7 @@ def ops (vm : HelpVM) (s : State) (hs : Hits Target) : Array ChromeOp := Id.run 
     let row := vm.rows[i]!
     if row.keys.isEmpty && row.title.isEmpty then continue
     -- a row is not a target (a press on it stays inside the box): its hover is the painter's own
-    if s.hoverPt.any (fun (x, yy) => r.contains x yy) && !row.legend then
+    if hovRow == some i && !row.legend then
       out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .listHover bg) VsM.radiusSmall)
     let ty := r.y + (rowH - min rowH (m.lineBox 13)) / 2
     if row.legend then
@@ -104,11 +117,12 @@ def ops (vm : HelpVM) (s : State) (hs : Hits Target) : Array ChromeOp := Id.run 
       out :=
         out.push (.text (r.x + 12) ty (m.ellipsize 13 400 row.title (kx - min kx (r.x + 24))) 13 fg)
   out := out.push .unclip
-  -- a slider while the rows are longer than the view
-  let total := total + 8
-  if total > v.h && v.h > 0 then
+  -- a slider while the rows are longer than the view, at the exact share of the position (it
+  -- follows the part of a row)
+  let total := VM.Help.pxPad + vm.rows.size * rowH
+  if maxOff > 0 && v.h > 0 then
     let sh := max 20 (v.h * v.h / total)
-    let sy := v.y + (v.h - min v.h sh) * off / max 1 (total - min total v.h)
+    let sy := v.y + (v.h - min v.h sh) * off / maxOff
     out := out.push
       (.rect (b.x + b.w - min (b.x + b.w) 10) sy 8 sh (s.theme.bgOr .scrollbarSliderBg dim)
         VsM.radiusSmall)
