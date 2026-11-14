@@ -27,7 +27,16 @@ here, through the reducer's `.resize` event (the path the GUI's main and live fr
 6. the terminal (cells): 100 → 99 → 100 columns keeps `scrollCol`;
 7. events that do not move the caret keep the view where the wheel put it: a navigation
    answer that leaves the caret (a hover), build output; an answer that moves the caret (a
-   definition in the same file) still scrolls to it.
+   definition in the same file) still scrolls to it;
+8. keys and commands that leave the caret, the text, the tab and the group as they were keep the
+   view where the wheel put it (`State.revealAfterKey`): Toggle Panel, Toggle Sidebar, Toggle
+   Infoview and Problems from the menu, Ctrl-J, Esc, the palette and Esc, Copy without a
+   selection, a divider drag in cells; at the document's end Toggle Panel keeps the scroll too; a
+   typed character, Down and Enter in the find bar (its only match under the caret) still bring
+   the caret back into view;
+9. the sweep, from the command table (`Command.all`, so a new command is covered): every menu
+   command and every palette command that leaves the caret, the text, the tab and the group as
+   they were leaves the scroll as it was, with pixel chrome and in cells.
 -/
 
 namespace ResizeScroll
@@ -199,9 +208,122 @@ def runMore (check : Check) : IO Unit := do
   check "build output (the panel opening) keeps the editor's scroll"
     (b1.build.visible && b1.scrollLine == 45) s!"{b1.scrollLine}"
 
+/-- 5000 short lines (as the QA pass's `big5k.lean`). -/
+def bigText : String :=
+  String.intercalate "\n" ((List.range 5000).map fun i => s!"theorem t{i} : {i} = {i} := rfl")
+
+/-- A 5000-line tab at `w × h` points with pixel chrome (`px`) or in cells (100 × 30), the caret
+at `line`, the view scrolled to it, then `n` wheel notches down over the text. -/
+def wheeled (px : Bool) (line n : Nat) : State := Id.run do
+  let s := V3Chrome.guiDocs 1440 900 #["/w/big.lean"] (dpi := 100)
+  let s := if px then s else { s with pxGeom := none, cols := 100, rows := 30 }
+  let mut s := (s.setBuf ((Buffer.ofString bigText).setCursor ⟨line, 0⟩)).ensureVisible
+  let t := (layout s).text
+  for _ in [0:n] do
+    s := (update s (.mouse { kind := .wheelDown, col := t.x + 5, row := t.y + 5 })).1
+  return s
+
+/-- The editor's scroll: (`scrollLine`, `scrollSub`, `scrollCol`). -/
+def scrollOf (s : State) : Nat × Nat × Nat := (s.scrollLine, s.scrollSub, s.scrollCol)
+
+/-- The step from `a` to `b` left the caret, the text, the tab and the group as they were, and
+asked for no jump. -/
+def leftAlone (a b : State) : Bool :=
+  b.active == a.active && b.activeGroup == a.activeGroup && b.docs.size == a.docs.size &&
+    b.buf.cur == a.buf.cur && Ideil.Core.sameLines b.buf.lines a.buf.lines && !b.centerJump &&
+    b.cur.kind == a.cur.kind
+
+/-- Check 8: the named keys and commands keep the wheel's scroll; a typed character and Down
+reveal the caret. -/
+def runKept (check : Check) : IO Unit := do
+  for px in [true, false] do
+    let shell := if px then "pixel chrome" else "cells"
+    let w := wheeled px 0 40
+    check s!"scroll kept ({shell}): forty notches take the view away from the caret"
+      (w.scrollLine > 50 && w.buf.cur.line == 0) s!"{scrollOf w}"
+    let viaMenu : List (String × Command) := [("Toggle Panel", .togglePanel),
+      ("Toggle Sidebar", .toggleSidebar), ("Toggle Infoview", .toggleInfoview),
+      ("Problems", .problems), ("Copy without a selection", .copy)]
+    for (name, c) in viaMenu do
+      let (w1, _) := w.menuCommand c
+      check s!"scroll kept ({shell}): {name} from the menu keeps the first shown line"
+        (scrollOf w1 == scrollOf w) s!"{scrollOf w} → {scrollOf w1}"
+    let viaKeys : List (String × List (Key × Mods)) := [("Ctrl-J", [(.ctrl 'j', {})]),
+      ("Ctrl-B", [(.ctrl 'b', {})]), ("Esc", [(.esc, {})]),
+      ("the palette, then Esc", [(.fn 1, {}), (.esc, {})])]
+    for (name, ks) in viaKeys do
+      let w1 := ks.foldl (fun s (k, m) => (update s (.key k m)).1) w
+      check s!"scroll kept ({shell}): {name} keeps the first shown line"
+        (scrollOf w1 == scrollOf w && w1.overlay.isNone) s!"{scrollOf w} → {scrollOf w1}"
+    let (ty, _) := update w (.key (.char 'x') {})
+    check s!"scroll kept ({shell}): a typed character still brings the caret into view"
+      (ty.scrollLine == 0 && (ty.buf.getLine 0).startsWith "x") s!"{scrollOf ty}"
+    let (dn, _) := update w (.key .down {})
+    check s!"scroll kept ({shell}): Down still brings the caret into view"
+      (dn.buf.cur.line == 1 && dn.scrollLine ≤ 1) s!"{scrollOf dn}"
+    -- the find bar's Enter on its only match, the caret on it already: the match is revealed
+    let f := LeanTests.Support.typed (update (wheeled px 0 0) (.key (.ctrl 'f') {})).1 "theorem t0 "
+    let t := (layout f).text
+    let f := (List.range 40).foldl (fun s _ =>
+      (update s (.mouse { kind := .wheelDown, col := t.x + 5, row := t.y + 5 })).1) f
+    let (f1, _) := update f (.key .enter {})
+    check s!"scroll kept ({shell}): Enter in the find bar reveals its match (the caret on it)"
+      (f.scrollLine > 50 && f.buf.cur == ⟨0, 0⟩ && f1.buf.cur == ⟨0, 0⟩ && f1.scrollLine == 0)
+      s!"{scrollOf f} → {scrollOf f1} {repr f1.buf.cur}"
+    -- at the document's end: the panel opening keeps the scroll (it does not follow the caret)
+    let e := wheeled px 4999 0
+    let e := e.setScrollLine (e.scrollLine - 30)
+    let (e1, _) := e.menuCommand .togglePanel
+    check s!"scroll kept ({shell}): Toggle Panel with the caret on the last line"
+      (scrollOf e1 == scrollOf e) s!"{scrollOf e} → {scrollOf e1}"
+  -- the cell path's divider drags (side bar, infoview, panel border) keep it too
+  let c := wheeled false 0 10
+  let c := { c with prefs := { c.prefs with infoview := true } }
+  let l := layout c
+  let drags : List (String × Nat × Nat) := [("the side bar's border", l.sidebar.w, l.text.y + 2),
+    ("the infoview's border", l.infoview.x, l.text.y + 2)]
+  for (name, col, row) in drags do
+    let (c1, _) := update c (.mouse { kind := .press, button := .left, col, row })
+    let (c2, _) := update c1 (.mouse { kind := .drag, button := .left, col := col - 3, row })
+    check s!"scroll kept (cells): a drag of {name} keeps the first shown line"
+      (scrollOf c2 == scrollOf c) s!"{scrollOf c} → {scrollOf c2} drag {repr c1.drag}"
+
+/-- Check 9: every command of the command table, from the menu and from the palette. -/
+def runSweep (check : Check) : IO Unit := do
+  for px in [true, false] do
+    let shell := if px then "pixel chrome" else "cells"
+    let w := wheeled px 0 40
+    let mut menuBad : Array String := #[]
+    let mut menuLeft := 0
+    for c in Command.all do
+      let (w1, _) := w.menuCommand c
+      if leftAlone w w1 then
+        menuLeft := menuLeft + 1
+        if scrollOf w1 != scrollOf w then menuBad := menuBad.push s!"{c.key} {scrollOf w1}"
+    check s!"scroll kept ({shell}): every menu command that leaves the caret keeps the scroll"
+      (menuBad.isEmpty && menuLeft > 50) s!"{menuLeft} left the caret; moved: {menuBad}"
+    -- the palette: open it, select the command's row, Enter
+    let (p, _) := w.menuCommand .palette
+    let mut palBad : Array String := #[]
+    let mut palLeft := 0
+    if let some (.quickPick q) := p.overlay then
+      for (i, _) in q.filtered do
+        let some it := q.items[i]? | continue
+        let .command c := it.action | continue
+        let some k := q.filtered.findIdx? (·.1 == i) | continue
+        let p1 := { p with overlay := some (.quickPick { q with sel := k }) }
+        let (w1, _) := update p1 (.key .enter {})
+        if leftAlone w w1 then
+          palLeft := palLeft + 1
+          if scrollOf w1 != scrollOf w then palBad := palBad.push s!"{c.key} {scrollOf w1}"
+    check s!"scroll kept ({shell}): every palette command that leaves the caret keeps the scroll"
+      (palBad.isEmpty && palLeft > 50) s!"{palLeft} left the caret; moved: {palBad}"
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   runOne check
   runMore check
+  runKept check
+  runSweep check
 
 end ResizeScroll

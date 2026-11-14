@@ -169,7 +169,7 @@ def boundaryMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   | .press =>
     if m.button != .left || m.mods.ctrl || m.mods.shift then none else
     let reset (p : LayoutPrefs) : State × Array Cmd :=
-      ({ s with prefs := p, drag := none }.ensureVisible, #[.redraw])
+      ({ s with prefs := p, drag := none }.clampScroll, #[.redraw])
     match s.hitAt m.col m.row with
     | some .sidebarBorder =>
       some (if m.clicks ≥ 2 then reset { s.prefs with sidebarWidth := defaultSidebarWidth }

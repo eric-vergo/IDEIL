@@ -82,10 +82,11 @@ instance : Coe String SearchQuery := ⟨fun t => { text := t }⟩
 
 namespace SearchQuery
 
-/-- The effective case rule: forced, else smart case (for a pattern, capitals outside escapes). -/
+/-- The effective case rule: forced, else smart case: the query holds a capital as the matcher's
+folding sees it (`Ideil.Core.isCapital`; for a pattern, outside escapes). -/
 def caseOn (q : SearchQuery) : Bool :=
   q.matchCase.getD
-    (if q.regex then Ideil.Core.Regex.hasUpperLiteral q.text else q.text.any Char.isUpper)
+    (if q.regex then Ideil.Core.Regex.hasUpperLiteral q.text else q.text.any Ideil.Core.isCapital)
 
 /-- The compiled pattern (regex mode only). -/
 def compiled? (q : SearchQuery) : Option (Except String Ideil.Core.Regex) :=

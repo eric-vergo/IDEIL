@@ -159,6 +159,8 @@ import LeanTests.BuildVerify
 import LeanTests.FolderArg
 import LeanTests.StringSequences
 import LeanTests.SettingsFiles
+import LeanTests.SmartCase
+import LeanTests.SymbolTiming
 import LeanTests.DialogLayout
 -- FX-FE1c begin
 import LeanTests.LongLine
@@ -285,6 +287,53 @@ def fxFe2Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UI
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
 -- FX-FE2 end
+
+-- FX-FE1b begin
+/-- `IDEIL_FXFE1B_ONLY=1`: the editor-behaviour fixes (smart case, the scroll kept by commands
+that leave the caret, the workspace symbol search's timing, the wheel during a drag selection)
+with the code they touch (find and project search, the wheel, menus, dialogs, the mouse), alone,
+with the exit code; `none` otherwise. -/
+def fxFe1bOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
+  if (← IO.getEnv "IDEIL_FXFE1B_ONLY").isNone then return none
+  LeanTests.SmartCase.run ck
+  LeanTests.SymbolTiming.run ck
+  WorkspaceSymbols.run ck
+  LeanTests.GoalTiming.run ck
+  ResizeScroll.run ck
+  WheelTests.run ck
+  R6A3Regex.run ck
+  R6A3Find.run ck
+  M1Dialogs.run ck
+  M2Mouse.run ck
+  -- the modules that check the editor's scroll after keys, commands, drags and panes
+  M3Menus.run ck
+  U3Menus.run ck
+  C4Split.run ck
+  B4Docs.run ck
+  F5Fixes.run ck
+  R6F5Fixes.run ck
+  F1Round4.run ck
+  F3Round4.run ck
+  R6F1Fixes.run ck
+  FarJump.run ck
+  PixelScroll.run ck
+  PointLayout.run ck
+  PaneScroll.run ck
+  SmoothScrollTests.run ck
+  ViewConsistency.run ck
+  OutlineHelpScratch.run ck
+  W2Session.run ck
+  ThDraw.runAll ck
+  R6M1Math.run ck
+  LeanTests.MathCost.run ck
+  LeanTests.MathEdges.run ck
+  LeanTests.PaneMath.run ck
+  LeanTests.MessageCaret.run ck
+  LeanTests.VisibleDefects.run ck
+  let res ← r.get
+  IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+  return some (if res.failed == 0 then 0 else 1)
+-- FX-FE1b end
 
 /-- `IDEIL_TX6_ONLY=1`: the checks of formulas in hovers and the infoview, the panes' layout cache
 and the pane scrolling they touch, alone, with the exit code; `none` otherwise. -/
@@ -757,6 +806,9 @@ def main : IO UInt32 := units% do
   if let some code ← fe17Only r ck then return code  -- FE17: the scrolling checks alone
   if let some code ← fe18Only r ck then return code  -- FE18: the last surfaces by points alone
   if let some code ← fxFe2Only r ck then return code  -- FX-FE2: changed views and presses alone
+  -- FX-FE1b begin
+  if let some code ← fxFe1bOnly r ck then return code  -- FX-FE1b: the editor-behaviour fixes alone
+  -- FX-FE1b end
   -- TR15 begin
   -- `IDEIL_TR15_ONLY=1`: the recovery-copy and hot-exit checks alone
   if (← IO.getEnv "IDEIL_TR15_ONLY").isSome then
@@ -1164,6 +1216,10 @@ def main : IO UInt32 := units% do
   -- FE16 begin
   WorkspaceSymbols.run ck  -- Go to Symbol in Workspace: the index, the picker, the bridge
   WorkspaceSymbols.timing ck  -- a timing unit: ranking an answer on the main thread
+  -- FX-FE1b begin
+  LeanTests.SmartCase.run ck  -- smart case and the capitals outside ASCII
+  LeanTests.SymbolTiming.run ck  -- when Go to Symbol in Workspace asks and shows
+  -- FX-FE1b end
   -- FE16 end
   -- PV4 begin
   BuildVerifyTests.run ck  -- Help: Verify This Build: the command, the dialog, the check

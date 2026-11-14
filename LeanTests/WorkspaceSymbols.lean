@@ -284,12 +284,13 @@ def fakeEngine (ws : String → IO (Option (Array Ideil.Engine.WorkspaceSymbol))
     diagnostics := pure #[], goalsAt := fun _ => pure none, waitIdle := fun _ => pure true,
     restart := pure (), shutdown := pure (), workspaceSymbols := ws }
 
-/-- Poll the bridge (`st` the reducer's state) until a workspace symbol answer arrives (at most
-about 4 s); the state with the answers applied, and the answer. -/
+/-- Poll the bridge (`st` the reducer's state) as a tick does, the engine poll and the workspace
+symbol step, until a workspace symbol answer arrives (at most about 4 s); the state with the
+answers applied, and the answer. -/
 def pollAnswer (br : EngineBridge.Bridge) (st : State) : IO (State × Option WsAnswer) := do
   let mut st := st
   for _ in [0:400] do
-    for u in ← EngineBridge.poll br st do
+    for u in (← EngineBridge.poll br st) ++ (← EngineBridge.pollWsTick br st) do
       st := st.applyEngineUpdate u
       if let some a := u.wsSymbols then return (st, some a)
     IO.sleep 10

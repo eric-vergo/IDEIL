@@ -62,6 +62,8 @@ tag := "api-Ideil.Project.Library-defs"
 
 {apiDecl Ideil.Project.Library.parseRecord}
 
+{apiDecl Ideil.Project.Library.installedScan}
+
 {apiDecl Ideil.Project.Library.installedIn}
 
 {apiDecl Ideil.Project.Library.partialId?}
@@ -81,6 +83,8 @@ tag := "api-Ideil.Project.Library-defs"
 {apiDecl Ideil.Project.Library.sweepPartials}
 
 {apiDecl Ideil.Project.Library.scanDir}
+
+{apiDecl Ideil.Project.Library.unreadableCatalogue}
 
 {apiDecl Ideil.Project.Library.scan}
 

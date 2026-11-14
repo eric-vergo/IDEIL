@@ -65,6 +65,12 @@ tag := "api-Ideil.UI.ThemeEditor.Edit-defs"
 
 {apiDecl Ideil.UI.ThemeEditor.anchorRgb?}
 
+{apiDecl Ideil.UI.ThemeEditor.design}
+
+{apiDecl Ideil.UI.ThemeEditor.pushUndo}
+
+{apiDecl Ideil.UI.ThemeEditor.preparing}
+
 {apiDecl Ideil.UI.State.setThemeEd}
 
 {apiDecl Ideil.UI.State.hintMsg}
@@ -79,9 +85,17 @@ tag := "api-Ideil.UI.ThemeEditor.Edit-defs"
 
 {apiDecl Ideil.UI.State.applyRecipe}
 
+{apiDecl Ideil.UI.State.applyWork}
+
 {apiDecl Ideil.UI.State.showMode}
 
 {apiDecl Ideil.UI.State.applyEdit}
+
+{apiDecl Ideil.UI.State.workKey}
+
+{apiDecl Ideil.UI.State.startWork}
+
+{apiDecl Ideil.UI.State.drainPending}
 
 {apiDecl Ideil.UI.State.designEdit}
 
@@ -104,6 +118,8 @@ tag := "api-Ideil.UI.ThemeEditor.Edit-defs"
 {apiDecl Ideil.UI.State.outsideNote}
 
 {apiDecl Ideil.UI.State.recipeMsg}
+
+{apiDecl Ideil.UI.State.workMsg}
 
 {apiDecl Ideil.UI.State.contrastNow}
 
