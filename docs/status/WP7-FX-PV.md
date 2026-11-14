@@ -43,7 +43,12 @@ PV1: merged (`/tmp/ideil-merged/`). Source: the review RV-PV (`/tmp/ideil-review
       `Git.git` and `Library.guardedGit`; `filterRead` checks (a config git cannot read refuses both).
 - [x] 10. Light gate; main (`f5a895b5`) merged (`02d7a589`; BUGS.md both sides kept; LeAnTeX
       clones replaced by main's at the new pin `856cb93b`); rebuilt and re-run (see below).
-- [ ] 11. The whole manual on the merged head (`scripts/docs-build.sh`, gate slot 2).
+- [x] 11. The whole manual on the merged head (`scripts/docs-build.sh`, gate slot 2, log
+      `/tmp/fx-pv-docs-build.log`): highlighted sources, the manual's Lake build and
+      `ideil-manual --output _out` (364 s) built; role checks 6 broken uses, 6 errors, each as
+      expected; docs-ratchet PASS. The script ends FAIL only in docs-coverage, for three modules
+      of other packages that no Architecture chapter names yet (`Ideil.Core.JsonDepth`,
+      `Ideil.Project.JsonCap`, `IdeilGui.MaskStore`): the documentation package's.
 
 ## Notes
 
