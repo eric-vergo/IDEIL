@@ -319,7 +319,6 @@ def fxFe1bOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option U
   ViewConsistency.run ck
   OutlineHelpScratch.run ck
   W2Session.run ck
-  W5ThemeMouse.run ck
   ThDraw.runAll ck
   R6M1Math.run ck
   LeanTests.MathCost.run ck

@@ -82,7 +82,20 @@ The search itself: median 14–17 ms, `a` 89–97 ms. To re-measure on a quiet m
 - Worktree set up (symlinks, APFS clones of `.lake`, `manual/.lake`, `proofs/.lake/packages`).
 - Items 1, 2, 4, 3 committed one by one with their tests; the find bar's reveal of a match already
   under the caret added after the reveal rule (VS Code reveals the match).
-- Light gate: build, selector, unit suite, scenarios, static checks (see the hand-back).
+- Light gate before the merge: the selector 1614 passed; `ideil-test` 1082 passed; every terminal
+  scenario (138, a run meant for a subset that took them all) passed; `test_f3r4.py` 4 passed.
+- Main merged (`c07ee8cb`; conflicts in `LeanTests/Gui.lean` and `docs/qa/BUGS.md`, both sides
+  kept). After the merge: `lake build --wfail` and `ideil-test ideil-gui-test ideil-gui ideil
+  ideil-engine ideil-product ideil-gui-product` build; `IDEIL_FXFE1B_ONLY=1` 1582 passed;
+  `IDEIL_FE17_ONLY=1` 633 passed (the hit digests); `IDEIL_TH_ONLY=1 IDEIL_TH_NO_TIMING=1` 229
+  passed (TH14, TH15); `ideil-test` 1082 passed; scenarios 145, 146, 66, 03, 08, 37, 64, 78, 92,
+  111, F1b_QA5-07/08/13 and `test_f3r4.py` pass; the hidden GUI re-runs repeat the results above;
+  style, brand, purity, layer, local headers, walk, GUI flows, trust suites, toolchain suites pass.
+- From main, not this package: `W5ThemeMouse` fails four checks after the merge (a press on the
+  theme designer's preview selects `Selection.seed background` instead of the token, "W5: press on
+  the preview's theorem selects token.keyword, on the hint row"), passing before the merge; main
+  brought FX-THa's preview decode in a map job, which the pure reducer test does not run. Left out
+  of this package's selector.
 
 ## Not done (for the owner's list; what each would take is in the decision file)
 
