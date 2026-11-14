@@ -435,12 +435,12 @@ to know the option gets `--no-comparator`; {name}`Ideil.Project.CodeSite.Compari
 {name}`Ideil.Project.CodeSite.generatorArgs`), and records the module keys it read, a fingerprint
 of the files the Project Stats page reads, the files the informal statements were read from with
 their stamps, and the generator's identity ({name}`Ideil.Project.CodeSite.generatorId`) in
-`site.json` (format `ideil-code-site-2`). `check` compares the current keys (Lake's `.hash` files, nothing imported),
-that fingerprint, the statements' files and the generator with the record, and names the first that
-changed. The data carries each declaration's informal statement when the project has one
-({api}`Ideil.Project.CodeSiteStatements`), taken from the first of four sources, in this order of
-trust: a built Verso blueprint's manifest (the statement's HTML read back to Markdown with its
-formulas), a leanblueprint folder's TeX ({api}`Ideil.Project.CodeSiteTex`: the statement
+`site.json` (format `ideil-code-site-2`). `check` compares the current keys (Lake's `.hash` files,
+nothing imported), that fingerprint, the statements' files and the generator with the record, and
+names the first that changed. The data carries each declaration's informal statement when the
+project has one ({api}`Ideil.Project.CodeSiteStatements`), taken from the first of four sources, in
+this order of trust: a built Verso blueprint's manifest (the statement's HTML read back to Markdown
+with its formulas), a leanblueprint folder's TeX ({api}`Ideil.Project.CodeSiteTex`: the statement
 environments by their `\lean{…}` names, the macros as the KaTeX prelude, the prose as Markdown;
 `\input` followed only inside the blueprint folder, real paths compared), LeanArchitect's
 `@[blueprint (statement := …)]` docstrings read from the declaration's source, and a docstring with
