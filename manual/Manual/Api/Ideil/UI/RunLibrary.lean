@@ -30,6 +30,10 @@ tag := "api-Ideil.UI.RunLibrary-defs"
 
 {apiDecl Ideil.UI.Library.getDialog}
 
+{apiDecl Ideil.UI.Library.dirtyShown}
+
+{apiDecl Ideil.UI.Library.dirtyLine}
+
 {apiDecl Ideil.UI.Library.updateDialog}
 
 {apiDecl Ideil.UI.Library.removeDialog}

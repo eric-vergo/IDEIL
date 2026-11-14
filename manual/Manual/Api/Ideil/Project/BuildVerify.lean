@@ -115,6 +115,14 @@ tag := "api-Ideil.Project.BuildVerify-defs"
 
 {apiDecl Ideil.Project.BuildVerify.normalise}
 
+{apiDecl Ideil.Project.BuildVerify.signatureSpan}
+
+{apiDecl Ideil.Project.BuildVerify.stampedSlot}
+
+{apiDecl Ideil.Project.BuildVerify.shownBytes}
+
+{apiDecl Ideil.Project.BuildVerify.editorProblems}
+
 {apiDecl Ideil.Project.BuildVerify.entryOf}
 
 {apiDecl Ideil.Project.BuildVerify.walk}
