@@ -150,6 +150,10 @@ def afterTick (hooks : Hooks) (pf : Platform) (sh : Shell) (pollMs : Nat := 0) :
   -- the copy writes that ended: `backupsOn` follows them, a failure is said once
   sh ← noteCopyResults sh
   sh ← syncRecovery sh now
+  -- a settings file read after launch that the bounded reader refused says why, once
+  let notes ← Ideil.Project.ConfigDir.takeNotes
+  unless notes.isEmpty do
+    sh := { sh with st := sh.st.withMessage ("  ".intercalate notes.toList), needFrame := true }
   -- the active tab changed, or `RunDisk.pollMs` passed: compare it with the disk
   if sh.diskCheckFor != (sh.st.active, sh.st.doc.path.toString) ||
     now ≥ sh.diskCheckAt + RunDisk.pollMs then

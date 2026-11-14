@@ -156,28 +156,31 @@ def runDecoder (ck : Check) : IO Unit := do
   let (d, es) := feedAll [other.toUTF8] true
   ck "TH16: an OSC string that is not a colour answer is dropped"
     (charsOf es == "x" && es.size == 1 && d.colors.known == 0) s!"{repr es}"
-  -- a too-long string is dropped up to the bound; decoding resumes after it
+  -- a too-long string is dropped whole, up to its terminator; decoding resumes after it
   let long := "\x1b]11;" ++ String.ofList (List.replicate 100 '1') ++ "\x1b\\"
-  let (d, _) := feedAll [long.toUTF8] true
-  ck "TH16: an over-long OSC string stores nothing" (d.colors.known == 0) ""
+  let (d, es) := feedAll [(long ++ "q").toUTF8] true
+  ck "TH16: an over-long OSC string stores nothing and types nothing"
+    (d.colors.known == 0 && es == #[.key (.char 'q')]) s!"{repr es}"
   -- Alt-] and Esc are still keys
   let altB : InputEvent := .key (.char ']') { alt := true }
   let (_, es) := (({} : Input.Decoder).feedEvents "\x1b]".toUTF8)
   let (_, es2) := (({} : Input.Decoder).feedEvents "\x1b]".toUTF8).1.feedEvents .empty
   ck "TH16: a bare ESC ] is Alt-] after a timeout when no answer is outstanding"
     (es.isEmpty && es2 == #[altB]) s!"{repr es2}"
-  let (_, es) := (({} : Input.Decoder).feedEvents "\x1b]x".toUTF8)
-  ck "TH16: ESC ] and a non-digit is Alt-] and the key" (es == #[altB, .key (.char 'x')])
-    s!"{repr es}"
+  let (d, es) := (({} : Input.Decoder).feedEvents "\x1b]x".toUTF8)
+  ck "TH16: ESC ] and a non-digit starts an OSC string: nothing is typed"
+    (es.isEmpty && d.str?.isSome) s!"{repr es}"
   let (_, es) := (({} : Input.Decoder).feedEvents "\x1b".toUTF8).1.feedEvents .empty
   ck "TH16: a lone Esc is still Esc" (es == #[.key .esc]) s!"{repr es}"
-  -- an unfinished answer is kept across a timeout; a later byte that cannot continue drops it
+  -- an unfinished answer is kept across a timeout; later bytes that cannot continue it belong to
+  -- the string, up to its terminator
   let (d, es) := feedAll ["\x1b]11;rgb:12".toUTF8] true
   ck "TH16: an unfinished answer is kept across a read timeout" (es.isEmpty && !d.pending.isEmpty)
     s!"{repr es}"
-  let (_, es) := (d.feedEvents "\rz".toUTF8)
-  ck "TH16: a control after an unfinished answer drops it and decodes on"
-    (es == #[.key .enter, .key (.char 'z')]) s!"{repr es}"
+  let (d2, es) := (d.feedEvents "\rz".toUTF8)
+  let (_, es2) := (d2.feedEvents "\x07y".toUTF8)
+  ck "TH16: bytes after an unfinished answer that cannot continue it belong to the string"
+    (es.isEmpty && es2 == #[.key (.char 'y')] && d2.colors.known == 0) s!"{repr es} {repr es2}"
   -- the attributes answer alone
   let (d, es) := feedAll ["\x1b[?1;2c".toUTF8] true
   ck "TH16: the device attributes answer gives no event and ends the hold"

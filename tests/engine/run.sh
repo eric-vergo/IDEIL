@@ -288,7 +288,7 @@ fi  # status
 if lane scratch; then  # round 6 X3 lane
 # round 4 B6: the scratchpad. <b>.scratch.in holds the commands evaluated after <b>.lean's last
 # command (`--scratch "$(cat in)"`), <b>.scratch.expected the `L:C severity: message` lines; the
-# embedded and supervised engines must agree, the external engine prints `unavailable`.
+# embedded and supervised engines must agree, the external engine prints `unavailable: <why>`.
 for g in "$fx"/*.scratch.in; do
   [ -e "$g" ] || continue
   b="$(basename "$g" .scratch.in)"; exp="$fx/$b.scratch.expected"
@@ -304,10 +304,13 @@ for g in "$fx"/*.scratch.in; do
   check "$b.scratch [embedded vs supervised]" "$out/$b.scratch.embedded" "$out/$b.scratch.supervised"
 done
 "$bin" --engine external --scratch "#eval 1" "$fx/scratch.lean" >"$out/external-scratch.out" 2>"$out/external-scratch.err"; rc=$?
-if [ $rc -eq 0 ] && [ "$(cat "$out/external-scratch.out")" = "unavailable" ]; then
+# a feature the route's server does not offer prints `unavailable: <why>` (the external engine on
+# plain `lean --server`: the scratchpad needs lean-beam), one line, exit 0
+if [ $rc -eq 0 ] && [ "$(wc -l <"$out/external-scratch.out" | tr -d ' ')" = 1 ] &&
+    grep -Eq '^unavailable: The scratchpad needs lean-beam \(a project on Lean [0-9.]+ or newer\)' "$out/external-scratch.out"; then
   pass=$((pass+1))
 else
-  fail=$((fail+1)); echo "FAIL external --scratch prints unavailable: exit $rc"
+  fail=$((fail+1)); echo "FAIL external --scratch prints unavailable with its reason: exit $rc"
   sed 's/^/    /' "$out/external-scratch.out" "$out/external-scratch.err"
 fi
 fi  # scratch

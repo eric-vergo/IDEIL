@@ -20,12 +20,24 @@ The key-only API (`decodeOne`, `decodeAll`, `Decoder.feed`, `decodeString`) is k
 through `InputEvent.toKey?`.
 
 The decoder also recognises what the terminal says back to IDEiL's own queries
-(`Ideil.Term.ColorQuery`): an OSC string (`ESC ]` and a digit, up to BEL or ST) and a device
-attributes answer (`CSI ? … c`, `CSI > … c`). Neither ever becomes an event: a colour answer is
-stored in the decoder while the query window is open (`Decoder.accept`), everything else is
-dropped. An unterminated OSC string that may still become a colour answer is kept across a read
-timeout instead of being flushed as keys, so an answer split across reads never arrives as typed
-text; with `Decoder.hold` (the attributes answer is outstanding) a bare `ESC ]` is kept too.
+(`Ideil.Term.ColorQuery`): a colour answer (an OSC string, `ESC ]` and a digit, of at most
+`ColorQuery.maxBody` bytes up to BEL or ST) and a device attributes answer (`CSI ? … c`,
+`CSI > … c`). Neither ever becomes an event: a colour answer is stored in the decoder while the
+query window is open (`Decoder.accept`), everything else is dropped. An unterminated OSC string
+that may still become a colour answer is kept across a read timeout instead of being flushed as
+keys, so an answer split across reads never arrives as typed text; with `Decoder.hold` (the
+attributes answer is outstanding) a bare `ESC ]` is kept too.
+
+**String control sequences are never keys.** Every string control sequence (OSC `ESC ]`, DCS
+`ESC P`, APC `ESC _`, PM `ESC ^`, SOS `ESC X`) is swallowed whole, whatever its first byte and its
+length, up to its terminator: BEL, ST (`ESC \`), CAN or SUB. Inside one, every other byte
+(controls, `ESC` followed by anything but `\`, bytes above `0x7f`) belongs to it. Its bytes are
+discarded as they arrive (`Decoder.str?` keeps one flag, not the bytes), so an endless one costs
+no memory, and it stays open across reads and across read timeouts until `stringQuietMs` of
+stdin silence, after which it is dropped and decoding starts afresh: the same rule as an
+unfinished bracketed paste. The one ambiguity left is a read timeout right after an introducer
+with nothing after it: `ESC ]`, `ESC P`, `ESC _`, `ESC ^` and `ESC X` alone are then the Alt
+chords they also are (`ESC ]` is kept while an answer is outstanding, as above).
 -/
 
 namespace Ideil.Term
@@ -211,6 +223,9 @@ inductive StepEv where
   | reply (r : Reply) (rest : List UInt8)
   /-- The input ends inside a sequence; more bytes are needed. -/
   | incomplete
+  /-- The input ends inside a string control sequence: every byte of it was consumed and
+  discarded; `esc` when its last byte was an `ESC` (the first half of ST). -/
+  | str (esc : Bool)
 
 private def isParam (b : UInt8) : Bool := b ≥ 0x20 && b ≤ 0x3f
 private def isFinal (b : UInt8) : Bool := b ≥ 0x40 && b ≤ 0x7e
@@ -300,10 +315,28 @@ private def utf8Len (b : UInt8) : Nat :=
   if b < 0x80 then 1 else if b &&& 0xe0 == 0xc0 then 2
   else if b &&& 0xf0 == 0xe0 then 3 else if b &&& 0xf8 == 0xf0 then 4 else 1
 
+/-- Whether `b` ends a string control sequence by itself: BEL, CAN or SUB. -/
+def endsString (b : UInt8) : Bool := b == 0x07 || b == 0x18 || b == 0x1a
+
+/-- The second byte of a string control sequence's introducer (after `ESC`): `]` (OSC), `P`
+(DCS), `X` (SOS), `^` (PM) or `_` (APC). -/
+def isStringIntro (b : UInt8) : Bool :=
+  b == 0x5d || b == 0x50 || b == 0x58 || b == 0x5e || b == 0x5f
+
+/-- Skip the body of a string control sequence, `bs` being what follows the bytes already
+skipped (`esc`: the last of those was an `ESC`): `.inl rest`, the input after its terminator
+(BEL, CAN, SUB, or ST, `ESC \`, possibly split across reads), or `.inr esc'` when the input ends
+first (`esc'`: it ends with an `ESC`). Nothing is kept. -/
+def skipString : Bool → List UInt8 → List UInt8 ⊕ Bool
+  | true, 0x5c :: rest => .inl rest
+  | _, b :: rest => if endsString b then .inl rest else skipString (b == 0x1b) rest
+  | esc, [] => .inr esc
+
 /-- The bytes of an OSC string after `ESC ]`, up to its terminator: BEL or ST (`ESC \`), or the
-first byte that cannot be in one (a control, DEL, a byte above `0x7f`, an `ESC` not followed by
-`\`), at which decoding resumes; at most `ColorQuery.maxBody + 1` bytes are read. `none` when
-the input ends inside it. Returns (body, terminated, rest). -/
+first byte that cannot be in a colour answer (a control, DEL, a byte above `0x7f`, an `ESC` not
+followed by `\`), where the rest of the string is skipped (`skipString`); at most
+`ColorQuery.maxBody + 1` bytes are read. `none` when the input ends inside it. Returns (body,
+terminated, rest). -/
 private def scanOsc : List UInt8 → List UInt8 → Option (List UInt8 × Bool × List UInt8)
   | acc, 0x07 :: rest => some (acc.reverse, true, rest)
   | acc, 0x1b :: 0x5c :: rest => some (acc.reverse, true, rest)
@@ -320,21 +353,28 @@ private def isAttrsPrefix : List UInt8 → Bool
   | b :: rest => (b == 0x3f || b == 0x3e) && rest.all fun c => (c ≥ 0x30 && c ≤ 0x39) || c == 0x3b
   | [] => true
 
+/-- The rest of a string control sequence whose body (after its introducer) is `body`: dropped up
+to its terminator (`skipString`), or `str` when the input ends inside it. -/
+private def stringStep (body : List UInt8) : StepEv :=
+  match skipString false body with
+  | .inl rest => .reply .dropped rest
+  | .inr esc => .str esc
+
 /-- Decode an OSC string, `ESC ]` followed by a digit (`body` starts after the `]`). A terminated
-colour answer is a `reply`; anything else is dropped. When the input ends inside the string it
-is `incomplete`, also with `force` while it may still become a colour answer (so a split answer is
-never flushed as keys); with `force` and a body that cannot, it is dropped. -/
-private def oscStep (force : Bool) (body : List UInt8) : StepEv :=
+colour answer is a `reply`; anything else is dropped whole, up to its terminator (`stringStep`).
+When the input ends inside the string it is `incomplete` while it may still become a colour answer
+(also with `force`, so a split answer is never flushed as keys), else `str`. -/
+private def oscStep (body : List UInt8) : StepEv :=
   match scanOsc [] body with
   | some (b, true, rest) => .reply (ColorQuery.reply b) rest
-  | some (_, false, rest) => .reply .dropped rest
+  | some (_, false, rest) => stringStep rest
   | none =>
-    if !force then .incomplete else
-    let b := body.filter (· != 0x1b)
-    if ColorQuery.isPrefix b then .incomplete else .reply .dropped []
+    if ColorQuery.isPrefix (body.filter (· != 0x1b)) then .incomplete
+    else .str (body.getLast? == some 0x1b)
 
 /-- Decode one event. With `force`, never report `incomplete` (timeout flush), except for an
-unfinished OSC string that may still become a colour answer and, with `hold`, a bare `ESC ]`. -/
+unfinished OSC string that may still become a colour answer and, with `hold`, a bare `ESC ]`. A
+string control sequence gives `str` when the input ends inside it (module doc). -/
 def decodeOneEv (force : Bool) (bs : List UInt8) (hold : Bool := false) : StepEv :=
   match bs with
   | [] => .incomplete
@@ -345,8 +385,7 @@ def decodeOneEv (force : Bool) (bs : List UInt8) (hold : Bool := false) : StepEv
     -- the next byte, so that an answer split right after it is still recognised
     | [0x5d] => if force && !hold then .ev (.key (.char ']') { alt := true }) [] else .incomplete
     | 0x5d :: b :: body =>
-      if b ≥ 0x30 && b ≤ 0x39 then oscStep force (b :: body)
-      else .ev (.key (.char ']') { alt := true }) (b :: body)
+      if b ≥ 0x30 && b ≤ 0x39 then oscStep (b :: body) else stringStep (b :: body)
     | 0x5b :: body =>
       match splitCsi [] body with
       | none =>
@@ -371,7 +410,11 @@ def decodeOneEv (force : Bool) (bs : List UInt8) (hold : Bool := false) : StepEv
     | 0x7f :: after => .ev (.key .backspace { alt := true }) after
     | 0x0d :: after => .ev (.key .enter { alt := true }) after
     | b :: after =>
-      if b ≥ 0x20 && b ≤ 0x7e then .ev (.key (.char (Char.ofNat b.toNat)) { alt := true }) after
+      let alt := InputEvent.key (.char (Char.ofNat b.toNat)) { alt := true }
+      -- the other string control sequences (DCS, SOS, PM, APC); alone at a timeout, the Alt chord
+      if isStringIntro b then
+        if !after.isEmpty then stringStep after else if force then .ev alt [] else .incomplete
+      else if b ≥ 0x20 && b ≤ 0x7e then .ev alt after
       else .ev (.key .esc) rest
   | b :: rest =>
     if b == 0x0d || b == 0x0a then .ev (.key .enter) rest
@@ -397,10 +440,11 @@ def decodeOneEv (force : Bool) (bs : List UInt8) (hold : Bool := false) : StepEv
         | some s => .ev (.key (.char (s.toList.headD '�'))) (all.drop n)
         | none => .ev (.key .unknown) rest
 
-/-- Decode as many events as possible; returns the events, the terminal's answers and the
-undecoded tail (`hold`: as for `decodeOneEv`). -/
-def decodeAllRep (force : Bool) (bs : List UInt8) (hold : Bool := false) :
-    Array InputEvent × Array Reply × List UInt8 := Id.run do
+/-- Decode as many events as possible; returns the events, the terminal's answers, the undecoded
+tail and, when the input ends inside a string control sequence, `some esc` (`StepEv.str`; the
+tail is then empty) (`hold`: as for `decodeOneEv`). -/
+def decodeAllSt (force : Bool) (bs : List UInt8) (hold : Bool := false) :
+    Array InputEvent × Array Reply × List UInt8 × Option Bool := Id.run do
   let mut evs := #[]
   let mut reps := #[]
   let mut cur := bs
@@ -412,7 +456,16 @@ def decodeAllRep (force : Bool) (bs : List UInt8) (hold : Bool := false) :
     | .skip rest => cur := rest
     | .reply r rest => reps := reps.push r; cur := rest
     | .incomplete => break
-  return (evs, reps, cur)
+    | .str esc => return (evs, reps, [], some esc)
+  return (evs, reps, cur, none)
+
+/-- Decode as many events as possible; returns the events, the terminal's answers and the
+undecoded tail (`hold`: as for `decodeOneEv`); an unterminated string control sequence at the end
+is consumed (`decodeAllSt`). -/
+def decodeAllRep (force : Bool) (bs : List UInt8) (hold : Bool := false) :
+    Array InputEvent × Array Reply × List UInt8 :=
+  let (evs, reps, rest, _) := decodeAllSt force bs hold
+  (evs, reps, rest)
 
 /-- Decode as many events as possible; returns events and the undecoded tail (the terminal's
 answers are consumed and left out). -/
@@ -425,6 +478,7 @@ def decodeOne (force : Bool) (bs : List UInt8) : Step :=
   match decodeOneEv force bs with
   | .ev e rest => .key (e.toKey?.getD .unknown) rest
   | .skip rest | .reply _ rest => .key .unknown rest
+  | .str _ => .key .unknown []
   | .incomplete => .incomplete
 
 /-- Decode as many keys as possible; returns keys and the undecoded tail. -/
@@ -457,6 +511,9 @@ structure Decoder where
   only completes an answer of the terminal, and is dropped when the bytes turn out to be anything
   else. -/
   virtEsc : Bool := false
+  /-- Inside a string control sequence whose terminator has not arrived (module doc): `some esc`,
+  `esc` when the last byte was an `ESC` (the first half of ST). Its bytes are not kept. -/
+  str? : Option Bool := none
 deriving Inhabited
 
 /-- The decoder after the terminal's answers `rs`: colour answers stored while `accept` is on, an
@@ -489,8 +546,18 @@ private def startsAnswer : List UInt8 → Bool
   | _ => false
 
 /-- Feed a chunk read from stdin. An empty chunk means the read timed out,
-which flushes any pending partial sequence (e.g. a bare `Esc`). -/
+which flushes any pending partial sequence (e.g. a bare `Esc`); inside a string control sequence it
+drops the sequence (`Decoder.timeout` sends it only after `stringQuietMs` of silence). -/
 partial def Decoder.feedEvents (d : Decoder) (chunk : ByteArray) : Decoder × Array InputEvent :=
+  match d.str? with
+  | some esc =>
+    if chunk.isEmpty then ({ d with str? := none }, #[]) else
+    match skipString esc chunk.toList with
+    | .inr esc' => ({ d with str? := some esc' }, #[])
+    | .inl rest =>
+      let d := { d with str? := none }
+      if rest.isEmpty then (d, #[]) else d.feedEvents (ByteArray.mk rest.toArray)
+  | none =>
   match d.paste? with
   | some buf =>
     if chunk.isEmpty then
@@ -520,9 +587,11 @@ partial def Decoder.feedEvents (d : Decoder) (chunk : ByteArray) : Decoder × Ar
     | .reply .dropped _ => (d, vs.drop 1, false)
     | .reply r rest => (d.withReplies #[r], rest, false)
     | .incomplete => ({ d with pending := vs, virtEsc := true }, [], true)
+    | .str esc => ({ d with str? := some esc }, [], true)
     | _ => (d, vs.drop 1, false)
   if held || bs.isEmpty then (d, #[]) else
-  let (es, rs, rest) := decodeAllRep force bs d.hold
+  let (es, rs, rest, str?) := decodeAllSt force bs d.hold
+  if str?.isSome then ({ d.withReplies rs with pending := [], str? }, es) else
   if force then
     -- a bare `ESC` flushed as Esc while an answer is outstanding
     let flushedEsc := d.hold && bs.getLast? == some 0x1b && es.back? == some (.key .esc)
@@ -544,13 +613,32 @@ delivered and the decoder leaves the paste (ms): long enough that a writer that 
 middle of a paste (a terminal or a process starved of the processor) still delivers one paste. -/
 def pasteQuietMs : Nat := 5000
 
+/-- How long stdin may stay silent inside a string control sequence (or an unfinished colour
+answer) before it is dropped and decoding starts afresh (ms): the paste's rule and number
+(`pasteQuietMs`), for the same reason: a terminal or a process starved of the processor may pause
+in the middle of a long reply, and the rest must not arrive as typed keys. A broken sender that
+never ends a string costs this much silence before typing works again. -/
+def stringQuietMs : Nat := pasteQuietMs
+
+/-- Whether `pending` holds an unfinished OSC string that may still become a colour answer (kept
+across short silences, `oscStep`). -/
+private def Decoder.oscPending (d : Decoder) : Bool :=
+  match d.pending with
+  | 0x1b :: 0x5d :: b :: _ => b ≥ 0x30 && b ≤ 0x39
+  | _ => false
+
 /-- A read timeout after `silentMs` of stdin silence (the main loop's tick): `feedEvents` with an
 empty chunk, which flushes a pending bare `Esc` or partial sequence; but a bracketed paste whose end
-marker has not arrived stays open until `pasteQuietMs` of silence. Ending it at the first timeout
-delivered the rest of a paste that paused for a moment as typed keys: slow for a large paste, and
-not the pasted text (typed keys expand abbreviations and close brackets). -/
+marker has not arrived stays open until `pasteQuietMs` of silence, and a string control sequence
+(or an unfinished colour answer) until `stringQuietMs`, after which it is dropped. Ending a paste
+at the first timeout delivered the rest of a paste that paused for a moment as typed keys: slow for
+a large paste, and not the pasted text (typed keys expand abbreviations and close brackets). -/
 def Decoder.timeout (d : Decoder) (silentMs : Nat) : Decoder × Array InputEvent :=
-  if d.paste?.isSome && silentMs < pasteQuietMs then (d, #[]) else d.feedEvents .empty
+  if d.paste?.isSome && silentMs < pasteQuietMs then (d, #[])
+  else if d.str?.isSome && silentMs < stringQuietMs then (d, #[])
+  else if d.oscPending && silentMs ≥ stringQuietMs then
+    ({ d with pending := [], virtEsc := false }, #[])
+  else d.feedEvents .empty
 
 /-- Convenience for tests: decode a string's UTF-8 bytes completely. -/
 def decodeString (s : String) : Array Key :=

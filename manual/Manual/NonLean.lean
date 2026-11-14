@@ -499,8 +499,8 @@ file := "Build-bundle-and-gate-scripts"
   The whole acceptance of a package for this checkout, in the fastest valid order: one build, every
   lock-free check at once, the short locked real-input tail, the crash-dump check, one table. Why
   not Lean: Shell, not Lean: it is the suite runner around lake and the other test runners.
-  Licence: Apache-2.0. Defines `now`, `row`, `want`, `reused`, `summary`, `watchnote`, `job`,
-  `add_rows`, `tjob`, `handover`.
+  Licence: Apache-2.0. Defines `now`, `row`, `want`, `skip`, `verdict`, `accept_selftest`,
+  `reused`, `summary`, `watchnote`, `job`, `add_rows`, `tjob`, `handover`.
 
 : `scripts/api-coverage.sh` (code)
 
@@ -1970,6 +1970,15 @@ file := "Test-suites-and-harness"
   the real `ideil` binary through a pseudo-terminal from outside the process under test, and
   Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository. Licence:
   Apache-2.0. Defines `files_under`, `NoSettingsFolderTest`.
+
+: `tests/pty/test_settings_files.py` (code)
+
+  Terminal tests of the settings folder's bounded reader on the theme file: a FIFO, a link to
+  `/dev/zero`, a 60 MB file, binary bytes and one invalid byte each reach the first screen in
+  normal time with bounded memory and a message; a link to a regular theme file is still read. Why
+  not Lean: Python because the tests drive the real `ideil` binary through a pseudo-terminal from
+  outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
+  equivalent in this repository. Licence: Apache-2.0. Defines `rss_mb`, `BoundedThemeReadTest`.
 
 
 # QA and review tools

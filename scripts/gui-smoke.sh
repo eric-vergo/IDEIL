@@ -50,7 +50,7 @@ done
 out="${out:-/tmp/ideil-gui-smoke.$(basename "$root")}"
 mkdir -p "$out"
 # the flows in report order (the serial run's order); FIRST: the longest, started first
-FLOWS="qa_smoke quickpick image lang m1_math math_store math_masks m2_math m2_markdown m2_verso m2_error a4_resize welcome palette_mru markdown session theme th12_slots split chrome_v3 web_view blueprint_build open_docs scratchpad dialogs targets menus input_picks sorry_tracker outline_external web_tab split_blueprint web_fail blueprint_fresh v5_popups v5_tabs v5_zoom v5_pages v6_infoview v6_pages v6_1x v7_tree v7_split v7_image v7_theme th9_pair th8_import a3_find a3_web d1_help docs_button point_layout nav_external other_toolchain worker_kill toolchain_back"
+FLOWS="qa_smoke quickpick image lang m1_math math_store math_masks m2_math m2_markdown m2_verso m2_error a4_resize welcome palette_mru markdown session theme th12_slots split chrome_v3 web_view blueprint_build open_docs scratchpad dialogs targets menus input_picks sorry_tracker outline_external web_tab split_blueprint web_fail blueprint_fresh v5_popups v5_tabs v5_zoom v5_pages v6_infoview v6_pages v6_1x v7_tree v7_split v7_image v7_theme th9_pair th8_import th8_export a3_find a3_web d1_help docs_button point_layout nav_external other_toolchain worker_kill toolchain_back"
 T1B="$(sed -n 's/^flows="\${\*:-\(.*\)}"$/\1/p' tests/gui/t1b.sh)"
 FIRST="t1b_web t1b_fresh t1b_infoview t1b_chrome t1b_noper blueprint_fresh t1b_outline web_tab d1_help"
 
@@ -144,6 +144,9 @@ w13="$(mktemp -d /tmp/ideil-th9-pair.XXXXXX)"; cp tests/fixtures/web/*.html "$w1
 ;;
 th8_import)  # TH8: a VS Code colour theme imported into the designer's preview, cancelled, accepted, saved, found after a restart
 w14="$(mktemp -d /tmp/ideil-th8-import.XXXXXX)"; cp -R tests/fixtures/theme-import/. "$w14/"; for f14 in th8_import th8_import_restart; do r14="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w14" GUI_DRIVE_CWD="$w14" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_THEME=$w14/theme.conf" bash scripts/gui-drive.sh "tests/gui/$f14.txt")" && ! echo "$r14" | grep -q "^shot missing" && res="$res"$'\n'"$r14" || { echo "$r14"; echo "gui-smoke: FAIL (tests/gui/$f14.txt)"; exit 1; }; done; rm -rf "$w14"
+;;
+th8_export)  # export for VS Code over an existing file: the selected file name, the question with Cancel selected, Replace
+wtx="$(mktemp -d /tmp/ideil-th8-export.XXXXXX)"; rtx="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wtx" GUI_DRIVE_CWD="$wtx" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_THEME=$wtx/theme.conf" bash scripts/gui-drive.sh tests/gui/th8_export.txt)" && ! echo "$rtx" | grep -q "^shot missing" && res="$res"$'\n'"$rtx" || { echo "$rtx"; echo "gui-smoke: FAIL (tests/gui/th8_export.txt)"; exit 1; }; rm -rf "$wtx"
 ;;
 web_view)  # round 4 B3 / round 5 B8: the web view in a tab
 # round 4 B3: the web window by mouse (the fixture copied to /tmp: never a page under ~/Documents);

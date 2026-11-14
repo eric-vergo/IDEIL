@@ -288,7 +288,8 @@ def isTempPath (tmpdir : Option String) (p : System.FilePath) : Bool :=
 def readRecent : IO (Array System.FilePath) := do
   let some f ← recentFile | return #[]
   try
-    let t ← Ideil.Rt.IO.readFile f
+    let some t ← ConfigDir.readText? f ConfigDir.smallCap "the recent files start empty"
+      | return #[]
     let tmp ← IO.getEnv "TMPDIR"
     let xs := ((t.splitOn "\n").filter (!·.isEmpty)).toArray.map System.FilePath.mk
     let xs ← xs.filterM fun p => do
@@ -334,7 +335,8 @@ most `recentMax`. -/
 def readProjects : IO (Array System.FilePath) := do
   let some f ← projectsFile | return #[]
   try
-    let t ← Ideil.Rt.IO.readFile f
+    let some t ← ConfigDir.readText? f ConfigDir.smallCap "the recent projects start empty"
+      | return #[]
     let tmp ← IO.getEnv "TMPDIR"
     let xs := ((t.splitOn "\n").filter (!·.isEmpty)).toArray.map System.FilePath.mk
     let xs ← xs.filterM fun p => do

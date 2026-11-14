@@ -53,6 +53,8 @@ tag := "api-Ideil.UI.ThemePalette-defs"
 
 {apiDecl Ideil.UI.ThemePalette.colorOf}
 
+{apiDecl Ideil.UI.ThemePalette.solidBg}
+
 {apiDecl Ideil.UI.ThemePalette.resolveColor}
 
 {apiDecl Ideil.UI.ThemePalette.resolveOp}

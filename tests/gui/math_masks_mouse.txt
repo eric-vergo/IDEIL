@@ -6,7 +6,8 @@
 # of 40,000 bytes (the byte cap reached while entries are free), 2,048 of 20,000 bytes then masks needing
 # many evictions, 5,000 of 20,000 bytes, a mask of 3,388,028 x 36 pixels then a small one, ten masks of 16
 # MB. Each put returns (a put that did not would stop the run: the flow's timeout), the store stays within
-# its caps; the formulas' masks, evicted by then, are filled again for the next frame.
+# its caps; the formulas' masks, evicted by then, are filled again for the frame after a click on the
+# text.
 wait 1500
 expect 30000 math ~ failed 2
 expect 10000 masks ~ within caps
@@ -27,7 +28,7 @@ expect 5000 masks ~ within caps
 masks 10 2000 2000
 expect 5000 masks ~ within caps
 probe masks
-mouse click 30 12
+mouse click @text:Delimiters
 wait 800
 expect 5000 masks ~ within caps
 expect 5000 math ~ failed 2

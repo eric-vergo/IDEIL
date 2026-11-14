@@ -48,7 +48,8 @@ def path : IO (Option System.FilePath) := do
 /-- `none`: no config file in use (`off`); `some none`: in use but absent or unreadable. -/
 def load : IO (Option (Option UIConfig)) := do
   let some f ← path | return none
-  return some ((← ConfigDir.readText? f).map UIConfig.ofText)
+  return some ((← ConfigDir.readText? f ConfigDir.smallCap "the default layout is used").map
+    UIConfig.ofText)
 
 /-- Write `c`; `false` when there is no file (`off`) or the write failed. Also returns the path it
 used (for the message), `""` with `off`. -/
@@ -82,7 +83,8 @@ def parseCommands (text : String) : Array String := Id.run do
 
 /-- The list saved in `f` (`#[]` when absent or unreadable). -/
 def loadCommandsFrom (f : System.FilePath) : IO (Array String) := do
-  return ((← ConfigDir.readText? f).map parseCommands).getD #[]
+  let t? ← ConfigDir.readText? f ConfigDir.smallCap "the palette lists no recent commands"
+  return (t?.map parseCommands).getD #[]
 
 /-- Write `keys` to `f`, one per line; `false` when the write failed. -/
 def saveCommandsTo (f : System.FilePath) (keys : Array String) : IO Bool := do

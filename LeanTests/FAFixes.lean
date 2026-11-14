@@ -83,10 +83,15 @@ def run (check : Check) : IO Unit := do
     let some sh ← step rb {} sh | check "A12 step 2" false ""; return
     let some _ ← step rb {} sh | check "A12 step 3" false ""; return
     let log1 ← Stub.take rec_
+    -- the side bar's edge: the vertical line down its last column, as long as the side bar; the
+    -- cursor line's outline keeps its own two one-row edges
+    let sb := (layout ns.prepareFrame).sidebar
+    let edgeCol := s!"deco vline {sb.x + sb.w - 1} "
     check "Ctrl-B clears the sidebar's edge line (QA6-A12)"
-      (log0.any (·.startsWith "deco vline") && log1.contains "deco clear" &&
-       !log1.any (·.startsWith "deco vline"))
-         s!"{log0.filter (·.startsWith "deco")} / {log1.filter (·.startsWith "deco")}"
+      (sb.w > 0 && sb.h > 1 && log0.any (·.startsWith s!"{edgeCol}{sb.y} {sb.h} ") &&
+       log1.contains "deco clear" && !log1.any (·.startsWith edgeCol))
+         s!"{sb.x} {sb.w} {sb.h} / {log0.filter (·.startsWith "deco")} / \
+           {log1.filter (·.startsWith "deco")}"
     -- the quit prompt names the dirty files (two, then a count) and Ctrl-S saves all;
     -- the GUI on macOS names Cmd keys
     let mk (n : String) : EditorDoc :=

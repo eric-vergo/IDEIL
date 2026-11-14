@@ -69,13 +69,18 @@ initialize lastIgnored : IO.Ref String ← IO.mkRef ""
 def takeIgnored : IO String := lastIgnored.modifyGet fun r => (r, "")
 
 /-- The session in `f` for `root` (`none`: absent, unreadable, another version, another root;
-the same folder spelled another way is the same root, `canonical`). An unreadable file or another
+the same folder spelled another way is the same root, `canonical`), read through the bounded
+reader (`ConfigDir.read`, at most `ConfigDir.sessionCap` bytes). An unreadable file or another
 version is moved aside to `<file>.bad` (so the next save does not overwrite it and the message
-comes once) and its reason kept in `lastIgnored`. -/
+comes once) and its reason kept in `lastIgnored`; what is not a regular file or is over the cap is
+left where it is, with its reason. -/
 def loadFrom (f : System.FilePath) (root : String) : IO (Option Session) := do
   try
-    unless ← Ideil.Rt.IO.fileExists f do return none
-    let t ← try Ideil.Rt.IO.readFile f catch _ => pure "\x00"
+    let t ← match ← ConfigDir.read f ConfigDir.sessionCap with
+      | .absent => return none
+      | .refused why => lastIgnored.set why; return none
+      | .notText _ => pure "\x00"
+      | .ok t => pure t
     let some s := Session.ofText t | do
       try Ideil.Rt.IO.rename f (f.toString ++ ".bad") catch _ => pure ()
       lastIgnored.set s!"{Session.ignoreReason t} (kept as {f.fileName.getD ""}.bad)"

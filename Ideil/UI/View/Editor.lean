@@ -425,12 +425,13 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (fr : EditorF
   -- presets that give the line a background) draws it in the colour of the cells under each edge.
   -- VS Code draws it under the text; the cells here are drawn opaque, so it keeps off the glyphs
   -- instead: its left edge is the gutter's last point, its other edges the line's outer points
+  -- A background left at `.default` is resolved to the colour the backend draws there first: a
+  -- decoration at `.default` would be painted in the decoration line's colour instead
   if s.isGui && line == cur.line && s.selection?.isNone && !s.drawingOther && w > 0 then
-    let edge := th.fgOr .currentLineBorder base.bg
+    let edge := th.fgOr .currentLineBorder (ThemePalette.solidBg th base.bg)
     let left : Deco :=
       if l.gutter.w > 0 && l.gutter.x + l.gutter.w == l.text.x then
-        let gbg := match (scr.get y (l.text.x - 1)).style.bg with
-          | .default => th.editor.bg | c => c
+        let gbg := ThemePalette.solidBg th (scr.get y (l.text.x - 1)).style.bg
         .vline (l.text.x - 1) y 1 .right (th.fgOr .currentLineBorder gbg)
       else .vline l.text.x y 1 .left edge
     scr := { scr with decos := scr.decos ++ #[.hline y l.text.x w .top edge,

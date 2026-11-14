@@ -773,26 +773,43 @@ def exportText (sp : ThemeSpec) : String := Id.run do
   o := o.push "}"
   return "\n".intercalate o.toList ++ "\n"
 
+/-- What an export to a path did (`save`). -/
+inductive ExportResult where
+  /-- The file was written; the message to show. -/
+  | written (msg : String)
+  /-- Nothing was written; the message says why. -/
+  | refused (msg : String)
+  /-- A colour theme is already at the path (`link`: the path is a symbolic link to one): nothing
+  was written, the user is asked first (`save` again with `replace`). -/
+  | ask (link : Bool)
+  deriving Repr, BEq, Inhabited
+
 /-- Write the export of `sp` to `p`: refused when `p` does not end in `.json`, is the theme file
 in use (`ThemeFile.path`), or is an existing file that is not a colour theme (a file is replaced
-only when it is one already). The message to show. -/
-def save (sp : ThemeSpec) (p : System.FilePath) : IO (Bool × String) := do
+only when it is one already, and only with `replace`: else `ask`). The text is written to a fresh
+temporary file beside `p`, flushed and renamed over it (`Rt.IO.writeDurable`), so a failed write
+leaves the old file whole, and a symbolic link at `p` is replaced by the new file while the file
+it points to is left as it is. -/
+def save (sp : ThemeSpec) (p : System.FilePath) (replace : Bool := false) : IO ExportResult := do
   let name := p.fileName.getD p.toString
   if !p.toString.endsWith ".json" then
-    return (false, s!"Not exported: {shown name} is not a .json file")
+    return .refused s!"Not exported: {shown name} is not a .json file"
   if (← ThemeFile.path).any (·.toString == p.toString) then
-    return (false, s!"Not exported: {shown name} is the theme file")
+    return .refused s!"Not exported: {shown name} is the theme file"
+  let link ← Ideil.Rt.IO.isLink p
   if ← Ideil.Rt.IO.fileExists p then
     match ← readCapped p with
     | .ok t =>
       match parse t >>= docOf with
       | .ok d => if d.colors.isEmpty && d.rules.isEmpty then
-          return (false, s!"Not exported: {shown name} exists and is not a colour theme")
-      | .error _ => return (false, s!"Not exported: {shown name} exists and is not a colour theme")
-    | .error _ => return (false, s!"Not exported: {shown name} exists and cannot be read")
+          return .refused s!"Not exported: {shown name} exists and is not a colour theme"
+      | .error _ => return .refused s!"Not exported: {shown name} exists and is not a colour theme"
+    | .error _ => return .refused s!"Not exported: {shown name} exists and cannot be read"
+    unless replace do return .ask link
   try
-    Ideil.Rt.IO.writeFile p (exportText sp)
-    return (true, s!"Exported for VS Code to {p}")
-  catch _ => return (false, s!"Not exported: could not write {p}")
+    Ideil.Rt.IO.writeDurable p (exportText sp).toUTF8 (← ConfigDir.tempFor p)
+    return .written <| s!"Exported for VS Code to {p}" ++
+      (if link then " (the link there was replaced; the file it pointed to is unchanged)" else "")
+  catch _ => return .refused s!"Not exported: could not write {p}"
 
 end Ideil.Project.ThemeImport

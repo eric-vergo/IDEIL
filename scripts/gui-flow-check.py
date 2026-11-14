@@ -15,6 +15,10 @@ flows, which asserted nothing, still passed. This check keeps them honest, from 
   * an `expect` pattern has no run of spaces (the parser joins the words of a step with one space,
     so such a pattern never matches as written);
   * a flow named `*_mouse.txt` is mouse-only: no `key` or `type` step;
+  * a flow that puts a page's code into the Scratchpad (`web <n> click .ideil-scratch-link a`) and
+    then expects result rows checks first that Enter alone is refused (`expect message ~ came from
+    a page`) and runs it with the Scratchpad's Run button (`mouse click @panel.button:Run`): code a
+    page put there runs only on that press, and the books flows once drifted apart on it;
   * `scripts/docs-shots.sh` without names takes no mouse-only flow (`docs_*_mouse.txt` are
     `scripts/gui-smoke.sh`'s flows, not pictures of the manual): its `--list` is read.
   * no page the flows serve from `tests/fixtures/web/` has an inline script that would run in its
@@ -40,6 +44,13 @@ import tempfile
 RAW = re.compile(r"\b(?:mouse (?:press|release|click|drag|wheel|hwheel) \d+ \d+|move \d+ \d+)\b")
 # A step that acts on the app.
 ACTION = ("key", "type", "mouse", "move", "menu", "web")
+
+# A step that puts a page's code into the Scratchpad; the step that shows Enter alone refused; the
+# press that runs it; an expect of the Scratchpad's result rows (not `=` empty, not `!~`).
+PAGE_FILL = re.compile(r"^web \d+ click \.ideil-scratch-link a$")
+PAGE_REFUSED = re.compile(r"^expect (?:\d+ )?message ~ came from a page")
+PAGE_RUN = re.compile(r"^mouse (?:click|press) @panel\.button:Run$")
+ROWS = re.compile(r"^expect (?:\d+ )?scratchrows ~ \S")
 
 # The served test pages, and the pages that keep a body script on purpose, with the reason.
 WEB_FIXTURES = "tests/fixtures/web"
@@ -78,11 +89,25 @@ def flow_errors(rel, text):
     acts = False
     expects = 0
     mouse_only = os.path.basename(rel).endswith("_mouse.txt")
+    # after a page's fill: whether the refusal of Enter was checked and the Run button pressed
+    page = None
     for n, line in enumerate(text.splitlines(), 1):
         t = line.strip()
         if not t or t.startswith("#"):
             continue
         w = t.split(" ", 1)[0]
+        if PAGE_FILL.match(t):
+            page = {"refused": False, "run": False}
+        elif page is not None and PAGE_REFUSED.match(t):
+            page["refused"] = True
+        elif page is not None and PAGE_RUN.match(t):
+            page["run"] = page["refused"]
+        elif page is not None and ROWS.match(t):
+            if not page["run"]:
+                errs.append("%s:%d: code a page put into the Scratchpad expects result rows without "
+                            "first checking that Enter is refused (expect message ~ came from a page) "
+                            "and pressing @panel.button:Run: %s" % (rel, n, t))
+            page = None
         if w in ACTION:
             acts = True
         if w == "expect":
@@ -215,6 +240,11 @@ def selftest():
         "clean_mouse.txt": ("mouse press @tab:a.lean\nmouse drag @sash:sidebar by 56 0\n"
                             "expect tab = a.lean\nquit\n", None),
         "idle.txt": ("resize 140 40\nwait 800\nquit\n", None),
+        "page_enter.txt": ("web 1 click .ideil-scratch-link a\nkey Enter\n"
+                           "expect 5000 scratchrows ~ cmd:\n", "came from a page"),
+        "page_run.txt": ("web 1 click .ideil-scratch-link a\nexpect scratchrows =\nkey Enter\n"
+                         "expect message ~ came from a page\nmouse click @panel.button:Run\n"
+                         "expect 5000 scratchrows ~ cmd:\n", None),
     }
     bad = []
     with tempfile.TemporaryDirectory(prefix="gui-flow-check.") as t:
