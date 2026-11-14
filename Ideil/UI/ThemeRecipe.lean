@@ -540,9 +540,8 @@ def readsOf (r : ThemeRecipe) (sl : ThemeSlot) : List ThemeSlot :=
 def dependsOn (r : ThemeRecipe) (sl : ThemeSlot) : Array Bool := Id.run do
   let mut set := ThemeSlot.all.map (· == sl)
   let mut todo := [sl]
-  let mut fuel := fuelSlots * fuelSlots
-  while fuel > 0 do
-    fuel := fuel - 1
+  -- each slot enters the work list at most once
+  for _ in [0:fuelSlots * fuelSlots] do
     match todo with
     | [] => break
     | x :: rest =>

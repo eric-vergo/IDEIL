@@ -182,7 +182,6 @@ def runRows (log : Array String) : List Nat :=
 private def stateOf (text : String) (cols rows : Nat) : State :=
   (State.ofDoc { buf := Buffer.ofString text } cols rows).ensureVisible
 
--- TH7 begin
 /-- `IDEIL_TH7_ONLY=1`: the Check page's checks alone, with the exit code; `none` otherwise. -/
 def th7Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
   if (← IO.getEnv "IDEIL_TH7_ONLY").isNone then return none
@@ -192,7 +191,6 @@ def th7Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
--- TH7 end
 
 -- FE17 begin
 /-- `IDEIL_FE17_ONLY=1`: the scrolling checks alone (the wheel, the point layout, the editor's and
@@ -281,7 +279,6 @@ def fxFe2Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UI
   return some (if res.failed == 0 then 0 else 1)
 -- FX-FE2 end
 
--- TX6 begin
 /-- `IDEIL_TX6_ONLY=1`: the checks of formulas in hovers and the infoview, the panes' layout cache
 and the pane scrolling they touch, alone, with the exit code; `none` otherwise. -/
 def tx6Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
@@ -293,9 +290,7 @@ def tx6Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
--- TX6 end
 
--- FX-TX begin
 /-- `IDEIL_MATH_EDGES_ONLY=1`: the math preview at its edges (the op store, wide and cut formulas,
 glyph advances, rejected formulas, the partly shown row) with the math back end's and the panes'
 formula checks, alone, with the exit code; `none` otherwise. -/
@@ -308,7 +303,6 @@ def mathEdgesOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Optio
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
--- FX-TX end
 -- FX-TX2 begin
 /-- `IDEIL_MATH_COST_ONLY=1`: what looking at a formula may cost (the mask store, masks, rows and
 ops bounded in every place a formula is drawn, the per-frame work), with the math edges and the
@@ -351,7 +345,6 @@ private def thFixOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) :
 /-- The theme designer's suites alone (`IDEIL_TH_ONLY=1`, `IDEIL_TH15_ONLY=1`, `IDEIL_TH6_ONLY=1`):
 their exit code, `none` when none is asked for. -/
 private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
-  -- TH14 begin
   -- `IDEIL_TH_ONLY=1`: the paint provenance and the designer's suites alone (the th-provenance row
   -- of scripts/accept.sh; the shards run the same lines as units)
   -- (`IDEIL_TH15_ONLY=1`: the composed preview's checks alone)
@@ -365,49 +358,29 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
       return some (if res.failed == 0 then 0 else 1)
     ThProv.runAll ck
     if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThProv.runTiming ck
-    -- TH16 begin
     ThTermColors.runAll ck  -- dark16 measured against the terminal's answered colours
-    -- TH16 end
-    -- TH5 begin
     ThDesigner.runAll ck  -- the designer: pointing, reach, counts, Fix
     if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThDesigner.runTiming ck
-    -- TH5 end
-    -- TH5b begin
     ThRecipeJobs.runScenes ck  -- f on terminal.black, a on every page
     if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThRecipeJobs.runTiming ck
-    -- TH5b end
-    -- TH6 begin
     ThPixel.runAll ck  -- the designer's pixel chrome: pointing, hover, outlines, mouse
     if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPixel.runTiming ck
-    -- TH6 end
-    -- TH7 begin
     ThCheck.runAll ck  -- the Check page: the list, Fix, Fix all, depth, the presets, the mouse
     if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThCheck.runTiming ck
-    -- TH7 end
-    -- TH15 begin
     ThCompose.runAll ck  -- the preview composed into the window: embed, guard, caps, palette
     if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThCompose.runTiming ck
-    -- TH15 end
-    -- TH12 begin
     ThDraw.runAll ck  -- the slots the views started drawing
-    -- TH12 end
-    -- TH9 begin
     ThPair.runAll ck  -- the Pair view and following the macOS appearance, on the scenes
     if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPair.runTiming ck
-    -- TH9 end
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return some (if res.failed == 0 then 0 else 1)
-  -- TH14 end
-  -- TH12 begin
   -- `IDEIL_TH12_ONLY=1`: the newly drawn slots' checks alone
   if (← IO.getEnv "IDEIL_TH12_ONLY").isSome then
     ThDraw.runAll ck
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return some (if res.failed == 0 then 0 else 1)
-  -- TH12 end
-  -- TH9 begin
   -- `IDEIL_TH9_ONLY=1`: the light and dark pair's checks alone
   if (← IO.getEnv "IDEIL_TH9_ONLY").isSome then
     ThPair.run ck
@@ -416,8 +389,6 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return some (if res.failed == 0 then 0 else 1)
-  -- TH9 end
-  -- TH6 begin
   -- `IDEIL_TH6_ONLY=1`: the designer's pixel chrome checks alone
   if (← IO.getEnv "IDEIL_TH6_ONLY").isSome then
     ThPixel.runAll ck
@@ -425,14 +396,8 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return some (if res.failed == 0 then 0 else 1)
-  -- TH6 end
-  -- TH7 begin
   if let some code ← th7Only r ck then return some code
-  -- TH7 end
-  -- TX6 begin
   if let some code ← tx6Only r ck then return some code
-  -- TX6 end
-  -- TH18 begin
   -- `IDEIL_TH18_ONLY=1`: the designer's budgets at every size, its header, Filter and Contrast
   if (← IO.getEnv "IDEIL_TH18_ONLY").isSome then
     ThHeader.run ck
@@ -442,13 +407,10 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return some (if res.failed == 0 then 0 else 1)
-  -- TH18 end
-  -- FX-TX begin
   if let some code ← mathEdgesOnly r ck then return some code
   -- FX-TX2 begin
   if let some code ← mathCostOnly r ck then return some code
   -- FX-TX2 end
-  -- FX-TX end
   return none
 
 /-- The checks of this file: the stub backend, the loop and the shell's jobs (a failed step ends
@@ -1096,13 +1058,9 @@ def main : IO UInt32 := units% do
   AttrMath.run ck  -- comments inside attributes: colour and the math preview
   LeanTests.TexBackend.run ck  -- the math preview drawn by LeAnTeX
   -- TX9 end
-  -- TX6 begin
   LeanTests.PaneMath.run ck  -- formulas in hovers and the infoview, the panes' layout cache
   LeanTests.PaneMath.scrollTiming ck  -- a timing unit: a scrolled frame's cost and the length
-  -- TX6 end
-  -- FX-TX begin
   LeanTests.MathEdges.run ck  -- the math preview at its edges (the TeX QA pass's findings)
-  -- FX-TX end
   -- FX-TX2 begin
   LeanTests.MathCost.run ck  -- what looking at a formula may cost
   -- FX-TX2 end
@@ -1132,34 +1090,23 @@ def main : IO UInt32 := units% do
   -- FX3 begin
   LeanTests.GoalTiming.run ck  -- when the infoview asks for the goals after cursor moves
   -- FX3 end
-  -- TH1 begin
   ThColor.run ck  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   ThRecipe.run ck  -- theme rules and recipes: derive, Fit, the #@ lines, the IDEiL presets
   ThFile.run ck  -- the recipe in theme.conf: reader, writer, hostile #@ lines
-  -- TH1 end
-  -- TH13 begin
   ThScenes.run ck  -- the theme designer's sample scenes
-  -- TH13 end
-  -- TH14 begin
   ThProv.runAll ck  -- paint provenance: guards, codes and the quick presets' probes
   ThProv.runTiming ck  -- a timing unit (IDEIL_TH_NO_TIMING=1 leaves it out)
-  -- TH14 end
   -- FX4 begin
   LeanTests.WebJumpTrust.run ck  -- jumps out of web tabs into files, trusted and restricted
   -- FX-TR1 begin
   LeanTests.WebLinkSource.run ck  -- where a page comes from: its links, Open in Scratchpad, schemes
   -- FX-TR1 end
   -- FX4 end
-  -- TH5 begin
   ThDesigner.run ck  -- the preview-first theme designer in cells
   ThDesigner.runAll ck  -- the designer: pointing, reach, counts, Fix
   ThDesigner.runTiming ck  -- a timing unit (IDEIL_TH_NO_TIMING=1 leaves it out)
-  -- TH5 end
-  -- TH16 begin
   ThTermColors.run ck  -- the terminal's colours: query, parser, decoder, scoring
   ThTermColors.runAll ck  -- dark16 measured against the terminal's answered colours
-  -- TH16 end
-  -- TH5b begin
   ThRecipeJobs.run ck  -- the designer's recipe: its job, the theme file, Fix
   ThRecipeJobs.runScenes ck  -- f on terminal.black, a on every page
   ThPixel.runAll ck  -- the designer's pixel chrome: pointing, hover, outlines, mouse
@@ -1168,27 +1115,18 @@ def main : IO UInt32 := units% do
   ThRecipeJobs.runTiming ck  -- a timing unit (IDEIL_TH_NO_TIMING=1 leaves it out)
   ThPixel.runTiming ck  -- a timing unit (IDEIL_TH_NO_TIMING=1 leaves it out)
   ThCompose.runTiming ck  -- a timing unit (IDEIL_TH_NO_TIMING=1 leaves it out)
-  -- TH7 begin
   ThCheck.run ck  -- the Check page's keys, depth steps, no colour-blindness simulation
   ThCheck.runAll ck  -- the Check page: the list, Fix, Fix all, depth, the presets, the mouse
   ThCheck.runTiming ck  -- a timing unit (IDEIL_TH_NO_TIMING=1 leaves it out)
-  -- TH7 end
-  -- TH9 begin
   ThPair.run ck  -- the light and dark pair: generation, the #@ lines, the Mode switch
   ThPair.runAll ck  -- the Pair view and following the macOS appearance, on the scenes
   ThPair.runTiming ck  -- a timing unit (IDEIL_TH_NO_TIMING=1 leaves it out)
-  -- TH9 end
-  -- TH5b end
   -- BP5 begin
   LeanTests.CodeSiteStatements.run ck  -- generated sites' statements; declarations after a rebuild
   -- BP5 end
-  -- TH8 begin
   ThImport.run ck  -- VS Code colour theme import and export, the import preview
-  -- TH8 end
-  -- TH18 begin
   ThHeader.run ck  -- the designer's header at every width, Filter, Contrast, exactness
   ThBudget.timing ck  -- a timing unit: the designer's budgets at both window sizes
-  -- TH18 end
   -- FE16 begin
   WorkspaceSymbols.run ck  -- Go to Symbol in Workspace: the index, the picker, the bridge
   WorkspaceSymbols.timing ck  -- a timing unit: ranking an answer on the main thread
@@ -1205,9 +1143,7 @@ def main : IO UInt32 := units% do
   -- FX16b begin
   LeanTests.VisibleDefects.run ck  -- small visible defects: presses, outlines, scroll bars, marks
   -- FX16b end
-  -- FX-TX begin
   LeanTests.MathEdges.noDrops ck  -- no frame of the run dropped an op from the op store
-  -- FX-TX end
   -- FX-SC begin
   LeanTests.JsonNesting.run ck  -- IDEiL's nesting cap on the JSON it reads from a project
   -- FX-SC end

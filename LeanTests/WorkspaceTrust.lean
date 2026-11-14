@@ -81,9 +81,7 @@ def jobTable : List (AppJob × Effect) :=
    -- the theme designer's recipe begin
    (.themeRecipe {} true 0 none, .inProcess),
    -- the theme designer's recipe end
-   -- TH8 begin
    (.importTheme p, .inProcess), (.exportTheme {} p, .inProcess)
-   -- TH8 end
    ]
 
 /-- A blueprint operation of every `BlueprintOp` constructor with its effect. -/

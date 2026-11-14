@@ -54,16 +54,15 @@ the slots in `start` change. -/
 def closure (r : ThemeRecipe) (start : Array Bool) : Array Bool := Id.run do
   let deps := ThemeSlot.all.map (readsFrom r)
   let mut set := start
-  let mut more := true
-  let mut fuel := fuelSlots
-  while more && fuel > 0 do
-    more := false
-    fuel := fuel - 1
+  -- each pass adds the slots one step further on; a chain is at most `fuelSlots` long
+  for _ in [0:fuelSlots] do
+    let mut more := false
     for i in [0:ThemeSlot.all.size] do
       if set.getD i false then continue
       if (deps.getD i []).any fun d => set.getD d.index false then
         set := set.set! i true
         more := true
+    if !more then break
   return set
 
 /-- The slots whose rules use seed `sd`, by index. -/

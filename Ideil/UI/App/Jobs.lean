@@ -491,7 +491,6 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
       return Event.app (.themeRecipe key r outside)
     sh := { sh with jobs := sh.jobs.push t }
   -- the theme designer's recipe end
-  -- TH8 begin
   -- a VS Code colour theme: read with its includes and mapped (data only), or written
   | .importTheme p =>
     let t ← IO.asTask do
@@ -505,7 +504,6 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
       let (ok, m) ← Ideil.Project.ThemeImport.save sp p
       return Event.app (.themeExported ok m)
     sh := { sh with jobs := sh.jobs.push t }
-  -- TH8 end
   -- the theme designer's Check page begin
   -- every scene at a reduced colour depth: pure work, the scenes rebuilt from the job's plain data
   | .themeDepth ids size sp caps m term? key =>
