@@ -93,7 +93,9 @@ a small C or Objective-C file:
 * *Images* are of two kinds: files (an image tab), kept as textures in a small cache; and the masks
   of the formulas' paths, filled in Lean and held in memory under a key (`c/ideil_gui_imgmem.c`),
   uploaded as textures on their first draw and evicted, least recently used, past 64 MB or 2048
-  entries; a mask over 16 MB is refused. {api}`IdeilGui.MaskStore` is that store as a Lean model,
+  entries; a mask over 16 MB is refused; keys are found through a hash index, and the store's
+  counts are read with `Backend.memStats` (the probe `masks`). {api}`IdeilGui.MaskStore` is that
+  store as a Lean model,
   read off the C source, which the stub backend keeps its masks in. A mask is drawn tinted in
   operation order (chrome op 14, `ChromeOp.bitmap`) at its own pixel size, its top-left corner on
   the nearest device pixel.

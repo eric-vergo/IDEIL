@@ -132,8 +132,23 @@ render. A formula is laid out once per source and display mode
 ({name}`Ideil.UI.TexMath.layout`); its drawing operations are made once per size and backing scale
 ({name}`Ideil.UI.TexMath.Laid.at`) and kept beside it in the state's cache, which holds at most
 {name}`Ideil.UI.State.texKeep` formulas. The work is the lines on screen, whatever the document's
-length, and a new formula is drawn in the frame that shows it: no pending state, no placeholder,
-no late re-layout.
+length, and a new formula is laid out in the frame that shows it; only a path's mask over 65,536
+pixels is filled in a background task and drawn from the first frame after (below). The panes'
+formulas on screen are made sure of every frame (`texEnsureRows`), and a hover's formulas are laid
+out into the same cache.
+
+Looking at a formula costs a bounded amount, whatever its source holds
+({name}`Ideil.UI.TexMath.layout`; the reasons are IDEiL's, `IDEiL: formula too large to draw (…)`,
+{name}`Ideil.UI.TexMath.tooLarge`): every size the formula writes is cut to
+{name}`Ideil.UI.TexMath.maxSizeEm` (100 em, KaTeX's `maxSize`, LeAnTeX's `Settings.maxSize`); a source
+longer than {name}`Ideil.UI.TexMath.maxSourceChars` (10,000 characters) or macros expanding past
+{name}`Ideil.UI.TexMath.maxTokens` (20,000 tokens, `Settings.maxTokens`) is rejected; so is a layout
+wider or higher than {name}`Ideil.UI.TexMath.maxExtentEm` (1,000 em, the lines stacked as
+`stackExtent` stacks them) or with more than {name}`Ideil.UI.TexMath.maxItems` (10,000) items. A
+display formula taller than `State.mathRowsMax` (200) rows is cut there (`cutRows`) in the editor's
+block rows, the Markdown preview and the infoview (`Infoview.Lay.refresh?`; `Infoview.wrapItems` is
+a terminating definition). A hover draws formulas until `PxHover.opsMax` (32,768) operations
+(`formulasShown`, `withinBudget`, `Mark`); the formulas after that show their source.
 
 A formula on screen is either laid out ({name}`Ideil.UI.State.texDrawn?`) or rejected
 ({name}`Ideil.UI.State.texError?`, with KaTeX's message: LeAnTeX rejects exactly the formulas
@@ -185,7 +200,12 @@ hundredths of a point at an em of the editor font's size × 1.21:
   exact along sixteen sample lines per pixel row) in its rectangle snapped to device pixels, as a
   browser snaps an element's box, and cut by its clip; the shell fills a mask the backend does not
   hold before it draws the frame, and a bitmap operation draws the stored mask tinted, in
-  operation order.
+  operation order. The shell fills the masks a frame draws itself up to `fillFramePx` pixels in
+  all, each at most `fillSyncPx` (65,536) pixels; a larger one is filled by a background task (at
+  most `fillTasksMax` at once) and drawn from the first frame after it; a mask over
+  {name}`Ideil.UI.TexMath.maskClipPx` pixels is cut to the part shown
+  ({name}`Ideil.UI.TexMath.fitShown`, called from `PxFrame.formulaOps`, which returns the masks
+  too), and `Render.frame` says when another frame is wanted because masks are not filled yet.
 
 An item without a colour of its own takes the ink when the frame is placed
 ({name}`Ideil.UI.PxFrame.formulaOps`), so a theme change, or each step of a colour drag in the
@@ -276,6 +296,11 @@ path kind at 1x and 2x and compares their pixels with stored shots of KaTeX in a
 refuses); `LeanTests/TexBackend.lean` checks the fill, the operations, recolouring and the cost of
 a frame, and `LeanTests/MathEdges.lean` the wide formulas in the panes, the rejected ones, the
 fallback advances and the operation store (`IDEIL_MATH_EDGES_ONLY=1` runs only it).
+`LeanTests/MathCost.lean` (`IDEIL_MATH_COST_ONLY=1`) checks that a formula costs a bounded amount
+in the editor, the preview, a hover and the infoview and that one too large to draw shows its
+source with the reason, and the smoke flow `math_masks` fills masks in a real window.
+`tests/gui/math_parity.sh` refuses an output folder it did not make (it marks its own with
+`.math-parity-out`).
 
 # Modules
 %%%
