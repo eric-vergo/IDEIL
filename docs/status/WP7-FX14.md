@@ -59,6 +59,11 @@ Scratch `/tmp/fx14-*`. Light gate (build `--wfail`, own tests, fast static check
       `test_nohome.py` 6/6, `t1b.sh recover-off recover-nohome` PASS, goldens PASS (`v3_6_find` 18 px:
       the stray caret gone; `pane_math` 4 px), proofs PASS; static checks PASS.
 
+- [x] Main `4cb0d9fe` (TH18) merged again (`0953df2f`; BUGS.md: both blocks kept; hit digests
+      regenerated, the same 8 scenes). Rebuilt `--wfail` (defaults and every test and product
+      executable); stub units 817/0, `--header-diags` 5/5, `--document-pool` 27/27,
+      `--embedded-refusal` 8/8, `ideil-fuzz` PASS, `test_nohome.py` OK, static checks PASS.
+
 Scratch outside the repo (`/tmp/pnt7-fx14`, `/tmp/fx14-*`, the plugin fixture copy, shots, logs, the
 two failed `t1b` run folders) removed. The GUI's diagnostics list came from a temporary probe that was
 never committed.
