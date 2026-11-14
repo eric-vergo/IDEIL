@@ -24,7 +24,7 @@ mode; a pinned slot is never moved. Setting a seed changes that seed and no othe
 
 namespace IdeilProofs.UI.ThemeRecipe
 
-open Ideil.UI Ideil.UI.ThemeRules Ideil.Core.Color
+open Ideil.UI Ideil.UI.ThemeRules Ideil.Core.Color IdeilProofs.Core.Color
 
 /-- When the one-click Fix moves a pair's foreground (`fixed r' l flipped`), the slot had an
 explicit foreground `f` drawn on an explicit surface `b`, and the new colour `x`: is on one side of
@@ -39,23 +39,53 @@ theorem fixPairIn_fixed (r : ThemeRecipe) (sp : Ideil.UI.ThemeSpec) (fg bg : The
       meets dir b target x = true ∧
       (x = Rgb.ofOkLch ⟨l, f.toOkLch.c, f.toOkLch.h⟩ ∨ x = dir.extreme) ∧
       r' = r.setOverride r.mode fg { sp.get fg with fg := ofRgb x } := by
-  sorry
+  unfold ThemeRecipe.fixPairIn at h
+  split at h
+  · simp at h
+  · split at h
+    · rename_i f b hf hb
+      split at h
+      · simp at h
+      · dsimp only at h
+        obtain ⟨own, hown⟩ : ∃ own : Dir, own = if relLum f ≥ relLum b then .lighter else .darker :=
+          ⟨_, rfl⟩
+        rw [← hown] at h
+        have done (x : Rgb) (l0 : Float) (d : Dir) (fl : Bool)
+            (hx : solveL f.toOkLch.h f.toOkLch.c b target d = .ok l0 x)
+            (he : ThemeRecipe.FixResult.fixed (r.setOverride r.mode fg
+              { sp.get fg with fg := ofRgb x }) l0 fl = .fixed r' l flipped) :
+            ∃ f' b' x dir, drawnFg? sp fg = some f' ∧ ThemeRecipe.surfaceIn sp bg onFg = some b' ∧
+              meets dir b' target x = true ∧
+              (x = Rgb.ofOkLch ⟨l, f'.toOkLch.c, f'.toOkLch.h⟩ ∨ x = dir.extreme) ∧
+              r' = r.setOverride r.mode fg { sp.get fg with fg := ofRgb x } := by
+          simp only [ThemeRecipe.FixResult.fixed.injEq] at he
+          obtain ⟨rfl, rfl, -⟩ := he
+          exact ⟨f, b, x, d, hf, hb, solveL_ok_meets _ _ _ _ _ _ _ hx,
+            solveL_ok_colour _ _ _ _ _ _ _ hx, rfl⟩
+        split at h
+        · rename_i l0 x hx
+          exact done x l0 own false hx h
+        · split at h
+          · rename_i l0 x hx
+            exact done x l0 _ true hx h
+          · simp at h
+    · simp at h
 
 /-- Fix never moves a pinned slot: the recipe comes back unchanged. -/
 theorem fixPair_pinned (r : ThemeRecipe) (fg bg : ThemeSlot) (target : Float)
     (h : r.isPinned fg = true) : r.fixPair fg bg target = r := by
-  sorry
+  simp [ThemeRecipe.fixPair, ThemeRecipe.fixPairIn, h]
 
 /-- A seed set (for the background, in mode `m`) reads back as the colour set. -/
 theorem get_set (ss : Seeds) (s : Seed) (m : ThemeMode) (c : Rgb) :
     (ss.set s m c).get s m = c := by
-  sorry
+  cases s <;> cases m <;> rfl
 
 /-- Setting a seed leaves every other seed as it was (the background of either mode counts as one
 seed here: the background's two modes are covered by `get_set` and the definitions). -/
 theorem get_set_of_ne (ss : Seeds) (s s' : Seed) (m m' : ThemeMode) (c : Rgb) (h : s' ≠ s) :
     (ss.set s m c).get s' m' = ss.get s' m' := by
-  sorry
+  cases s <;> cases s' <;> cases m <;> first | exact absurd rfl h | rfl
 
 -- The statements are not vacuous: pinning the editor's slot makes Fix leave the recipe alone,
 -- and a seed set reads back (evaluated).
