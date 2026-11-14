@@ -74,8 +74,7 @@ def drawLens (scr : Screen) (s : State) (line y x right : Nat) (bg : Ideil.Term.
   if lx + 6 > right then return scr
   -- a diagnostic whose first rows are all cut (`»`) shows its lens on its first
   -- row that is not
-  let rowCut (l : Nat) : Bool :=
-    w > 1 && Ideil.Term.listWidth ((s.buf.getLine l).toList.drop s.scrollCol) > w
+  let rowCut (l : Nat) : Bool := w > 1 && (s.lineMap l).cells > w
   let ds := s.diagsOnLine line
   let some d := ds.find? (·.start.line == line) <|>
       ds.find? (fun d => d.start.line < line &&
@@ -142,7 +141,7 @@ def occurrences (cs needle : Array Char) : Array Nat := Id.run do
 def EditorFrame.of (s : State) (top bot : Nat) : EditorFrame :=
   let selText? := s.selection?.bind fun (a, b) =>
     if a.line != b.line || b.col ≤ a.col || b.col - a.col > 200 then none else
-    let cs := ((s.buf.getLine a.line).toList.drop a.col |>.take (b.col - a.col)).toArray
+    let cs := (Text.window (s.buf.getLine a.line) a.col (b.col - a.col)).toList.toArray
     if cs.all (fun c => c == ' ' || c == '\t') then none else some cs
   let hoverWord? := s.hover?.bind fun h =>
     if h.infoAt?.isSome then none else
@@ -223,10 +222,11 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (fr : EditorF
   -- layers 3-4: lexer spans with the semantic overlay (frame data from `prepareFrame`)
   let spans : Array Ideil.Lang.Lex.Span := (s.cur.hl.spansFor? line).getD #[]
   let mut si := 0
-  -- layer 5: trailing whitespace from column `trail` (not on the cursor line)
+  -- layer 5: trailing whitespace from column `trail` (not on the cursor line); the blanks are
+  -- one byte each, so their bytes count them without reading the rest of a long line
   let len := lineText.length
   let trail := if line == cur.line then len + 1
-    else len - (lineText.toList.reverse.takeWhile fun c => c == ' ' || c == '\t').length
+    else len - (lineText.takeEndWhile fun c => c == ' ' || c == '\t').utf8ByteSize
   -- layer 6: selected columns of this line: [selFrom, selTo); a selected line break shows as
   -- one cell
   let (selFrom, selTo) : Nat × Nat := match s.selection? with
@@ -243,7 +243,7 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (fr : EditorF
     | some (hl, a, b) => if hl == line then (a, b) else (0, 0)
     | none => (0, 0)
   let occ : Array Nat := match fr.selText? with
-    | some cs => occurrences lineText.toList.toArray cs
+    | some cs => occurrences m.chars cs
     | none => #[]
   let occN := (fr.selText?.map (·.size)).getD 0
   -- layer 8: find matches touching this line
@@ -386,8 +386,15 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (fr : EditorF
           scr := scr.set y x { ch, style }
         col := col + 1
         x := x + cw
-  -- the selected line break after the text
-  if selFrom ≤ col && col < selTo && x < right then
+  -- a line longer than the editor draws ends with VS Code's marker (`LineMap.overflowMark`), in the
+  -- primary button's colours; otherwise the selected line break after the text
+  if m.isCut then
+    let bbg := th.bgOr .button th.accent.fg
+    let mst : Style := { fg := ThemePalette.controlText th .button bbg, bg := bbg }
+    let mark := " " ++ overflowMark m.len ++ " "
+    if x < right then scr := scr.putStr y x mark mst (right - x)
+    x := x + m.markCells
+  else if selFrom ≤ col && col < selTo && x < right then
     scr :=
       scr.set y x { ch := ' ', style := { base with bg := selBg, reverse := th.selection.reverse } }
   -- `»` in the last column of a line cut on the right, `«` in the first when the
@@ -477,17 +484,19 @@ private def drawMathBlockRow (scr : Screen) (s : State) (l : Layout) (r line k :
       drawMathCells scr (l.text.y + r) x (min n (right - x)) sp.tex s.theme.editor
 
 /-- The changed columns of a changed diff row's two lines: `[a, b)` of the left and `[a, c)` of
-the right, between their common start and their common end. -/
+the right, between their common start and their common end, of the lines' drawn parts
+(`Ideil.Core.Text.shownPart`: a diff row stops where the editor's lines stop). -/
 def diffChange (l r : String) : (Nat × Nat) × (Nat × Nat) :=
-  let a := l.toList.toArray
-  let b := r.toList.toArray
+  let a := (Text.shownPart l).toList.toArray
+  let b := (Text.shownPart r).toList.toArray
   let pre := ((List.range (min a.size b.size)).takeWhile fun i => a[i]! == b[i]!).length
   let suf := ((List.range (min a.size b.size - pre)).takeWhile fun i =>
     a[a.size - 1 - i]! == b[b.size - 1 - i]!).length
   ((pre, a.size - suf), (pre, b.size - suf))
 
 /-- One half of a diff row: `text` from `scrollCol` in `[x0, x0 + w)` on `bg`, its columns
-`hl.1` to `hl.2` on `hl.3` (the changed text). -/
+`hl.1` to `hl.2` on `hl.3` (the changed text). Only the columns that fit are read, and none past
+the line's drawn part (`Ideil.Core.Text.shownPart`). -/
 private def drawDiffHalf (scr : Screen) (s : State) (y x0 w : Nat) (text : Option String)
     (bg : Option Color) (hl : Option (Nat × Nat × Color) := none) : Screen := Id.run do
   let base : Style := match bg with
@@ -495,11 +504,11 @@ private def drawDiffHalf (scr : Screen) (s : State) (y x0 w : Nat) (text : Optio
     | none => s.theme.editor
   let mut scr := scr
   if bg.isSome then scr := scr.fill y x0 w { ch := ' ', style := base }
-  let some t := text | return scr
+  let some t := text.map Text.shownPart | return scr
   let right := x0 + w
   let mut x := x0
   let mut col := s.scrollCol
-  for ch in t.toList.drop s.scrollCol do
+  for ch in (Text.window t s.scrollCol (w + 1)).toList do
     let ch := Screen.safeChar ch
     let cw := charWidth ch
     if x + cw > right then break
@@ -512,7 +521,7 @@ private def drawDiffHalf (scr : Screen) (s : State) (y x0 w : Nat) (text : Optio
     else if cw == 1 then scr := scr.set y x { ch, style }
     x := x + cw
     col := col + 1
-  if w > 1 && listWidth (t.toList.drop s.scrollCol) > w then
+  if w > 1 && listWidth (Text.window t s.scrollCol (w + 1)).toList > w then
     scr := scr.set y (right - 1) { ch := '»', style := { s.theme.dim with bg := base.bg } }
   return scr
 

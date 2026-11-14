@@ -67,8 +67,11 @@ def StaleLines.index? (text : Array String) (n line : Nat) (cur : String) : Opti
   if text[j]? == some cur then some j else none
 
 /-- The tokens for current line `line` (text `cur`, `n` lines in the buffer), or none when the
-line changed since (`StaleLines.index?`). -/
+line changed since (`StaleLines.index?`). None either on a line too long to tokenise
+(`Ideil.Core.Text.tooLongToLex`): it is drawn in the text colour, so that laying a long line's
+tokens over its spans never costs a frame. -/
 def SemLines.forLine (t : SemLines) (n line : Nat) (cur : String) : Array Lex.SemTok :=
+  if Ideil.Core.Text.tooLongToLex cur then #[] else
   match StaleLines.index? t.text n line cur with
   | some j => t.toks.getD j #[]
   | none => #[]

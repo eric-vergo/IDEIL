@@ -289,15 +289,19 @@ def wordRight (b : Buffer) : Buffer :=
     | c :: _ => let k := charClass c; (rest.takeWhile (charClass · == k)).length
   b.setCursor ⟨p.line, p.col + blanks + n⟩
 
-/-- The word (identifier run, or symbol run) around column `p.col`: `(start, stop)` columns. -/
+/-- The word (identifier run, or symbol run) around column `p.col`: `(start, stop)` columns. The
+line is read from the column outwards over the run only (and walked to the column without
+copying), so a word on a very long line costs what the run costs. -/
 def wordAt (b : Buffer) (p : Pos) : Nat × Nat :=
   let p := b.clamp p
-  let cs := (b.getLine p.line).toList
-  let k := match cs[p.col]? with
+  let line := b.getLine p.line
+  let before := line.take p.col
+  let after := line.drop p.col
+  let k := match after.front? with
     | some c => charClass c
-    | none => match cs[p.col - 1]? with | some c => charClass c | none => 0
-  let leftN := ((cs.take p.col).reverse.takeWhile (charClass · == k)).length
-  let rightN := ((cs.drop p.col).takeWhile (charClass · == k)).length
+    | none => match before.back? with | some c => charClass c | none => 0
+  let leftN := (before.takeEndWhile (charClass · == k)).toString.length
+  let rightN := (after.takeWhile (charClass · == k)).toString.length
   (p.col - leftN, p.col + rightN)
 
 /-- Select-all: the anchor is the document start, the cursor the document end. -/

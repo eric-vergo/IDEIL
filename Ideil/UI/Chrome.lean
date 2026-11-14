@@ -207,14 +207,16 @@ def symbolRow (x : UISymbol) : String :=
 /-! ### Indent guides -/
 
 /-- The indent (leading spaces) of buffer line `line`; a blank line takes the indent of the next
-non-blank line within 200 lines (0 when there is none). -/
+non-blank line within 200 lines (0 when there is none). Each line is read in its drawn part only
+(`Ideil.Core.Text.shownPart`), so a long line costs no more than its first
+`Ideil.Core.Text.renderLimit` codepoints. -/
 def indentOf (b : Buffer) (line : Nat) : Nat := Id.run do
-  let lead (t : String) : Nat := (t.toList.takeWhile (· == ' ')).length
-  let t := b.getLine line
+  let lead (t : String) : Nat := Text.leadingSpaces t
+  let t := Text.shownPart (b.getLine line)
   if t.trimAscii.isEmpty then
     let mut ind := 0
     for l in [line + 1:min b.lineCount (line + 200)] do
-      let u := b.getLine l
+      let u := Text.shownPart (b.getLine l)
       if !u.trimAscii.isEmpty then ind := lead u; break
     return ind
   else return lead t

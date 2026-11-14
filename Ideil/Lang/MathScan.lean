@@ -389,9 +389,11 @@ private def scanMarkdown (cs : Array Char) (ln : Nat) (st : MState) (mdSt : Mark
   return (out, { st with open? })
 
 /-- Scan line `ln` (text `text`) of a document of kind `k`, starting in math state `st` and
-editor-scanner state `lexSt`: the spans that end on this line and the next line's state. -/
+editor-scanner state `lexSt`: the spans that end on this line and the next line's state. A line
+too long to tokenise (`Ideil.Core.Text.tooLongToLex`) holds no span and keeps the state. -/
 def scanLine (k : DocLang) (lexSt : Scan.LineState) (st : MState) (ln : Nat) (text : String) :
     Array MathSpan × MState :=
+  if Ideil.Core.Text.tooLongToLex text then (#[], st) else
   let cs := chars text
   match k with
   | .none => (#[], st)
@@ -479,10 +481,11 @@ private def tailOpen (k : DocLang) (lexSt : Scan.LineState) (st : MState) (ln : 
 inside a formula, so that a typed `\` is TeX and not a Unicode abbreviation: inside a span of the
 line, or after an opener of any delimiter not closed before `col` (the formula the user is typing,
 on one line or the inner lines of an open display block). With `typed := "\\("` (or `"\\["`) it
-answers whether that opener starts a formula here. -/
+answers whether that opener starts a formula here. Never on a line too long to tokenise
+(`Ideil.Core.Text.tooLongToLex`), which holds no formula. -/
 def inMathAt (k : DocLang) (lexSt : Scan.LineState) (st : MState) (ln : Nat) (text : String)
     (col : Nat) (typed : String := "\\") : Bool :=
-  if k == .none then false else
+  if k == .none || Ideil.Core.Text.tooLongToLex text then false else
   let pre := (chars text).extract 0 col ++ chars typed
   tailOpen k lexSt st ln pre (String.ofList pre.toList) ||
   (scanLine k lexSt st ln text).1.any fun sp =>

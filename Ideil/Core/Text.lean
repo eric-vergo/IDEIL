@@ -44,8 +44,9 @@ def takeWithin (adv : Char → Nat) (cs : List Char) (budget : Nat) : List Char 
 def plural (n : Nat) (one : String) (many : String := one ++ "s") : String :=
   s!"{n} {if n == 1 then one else many}"
 
-/-- The number of leading spaces (tabs do not count: Lean source indents with spaces). -/
-def leadingSpaces (l : String) : Nat := (l.toList.takeWhile (· == ' ')).length
+/-- The number of leading spaces (tabs do not count: Lean source indents with spaces), in time
+proportional to that number (the rest of a long line is not read). -/
+def leadingSpaces (l : String) : Nat := (l.takeWhile (· == ' ')).utf8ByteSize
 
 /-- Newlines replaced by spaces (one display row). -/
 def oneLine (s : String) : String := s.map fun c => if c == '\n' then ' ' else c
@@ -53,6 +54,47 @@ def oneLine (s : String) : String := s.map fun c => if c == '\n' then ' ' else c
 /-- The first `n` codepoints of `s` (all of it when shorter), in time proportional to `n` (a row
 that shows a message's start never reads the rest of a long one). -/
 def prefixOf (s : String) (n : Nat) : String := (s.take n).toString
+
+/-- Codepoints `[a, a + n)` of `s` (fewer at its end), in time proportional to `a + n`: the rest
+of a long line is not read. -/
+def window (s : String) (a n : Nat) : String := ((s.drop a).take n).toString
+
+/-! ### Very long lines
+
+The limits VS Code puts on a long line, so that showing one costs what showing its start costs:
+the editor draws the first `renderLimit` codepoints of a line (`shownPart`) and tokenises no line
+of `tokenLimit` codepoints or more (`tooLongToLex`). The text itself is never cut: editing,
+selection, search, copy and save see the whole line. `String.length` is a stored count, so each
+test here is constant time. -/
+
+/-- The codepoints of a line the editor draws: VS Code's `editor.stopRenderingLineAfter`
+(10,000). A longer line ends there with a marker (`overflowCount`). -/
+def renderLimit : Nat := 10000
+
+/-- VS Code's `editor.maxTokenizationLineLength` (20,000): a line of this many codepoints or more
+is not tokenised. It is drawn in the text colour, and the lexer's state passes over it unchanged
+(VS Code's `nullTokenize`). -/
+def tokenLimit : Nat := 20000
+
+/-- Whether line `l` is too long to tokenise (`tokenLimit`), in constant time. -/
+def tooLongToLex (l : String) : Bool := l.length ≥ tokenLimit
+
+/-- Whether line `l` is longer than the editor draws (`renderLimit`), in constant time. -/
+def cutForView (l : String) : Bool := l.length > renderLimit
+
+/-- The part of line `l` the editor draws: all of it up to `renderLimit` codepoints, else its
+first `renderLimit`, in time proportional to `renderLimit` whatever the line's length. -/
+def shownPart (l : String) : String := if cutForView l then prefixOf l renderLimit else l
+
+/-- VS Code's size of the part of a line it does not draw (`renderOverflowingCharCount`): `n`
+characters as `"N chars"` below 1024, else in tenths of a KB or MB (1024 characters a KB). -/
+def overflowCount (n : Nat) : String :=
+  let tenths (unit : Nat) : String :=
+    let t := (n * 10 + unit / 2) / unit
+    s!"{t / 10}.{t % 10}"
+  if n < 1024 then s!"{n} chars"
+  else if n < 1024 * 1024 then s!"{tenths 1024} KB"
+  else s!"{tenths (1024 * 1024)} MB"
 
 /-- The codepoint column of UTF-16 column `c` (LSP's columns) of `line`; past the end, the line's
 length plus the rest. -/
