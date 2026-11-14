@@ -83,10 +83,11 @@ a small C or Objective-C file:
   from a second CoreText atlas, drawn glyph by glyph on whole device pixels with exactly the
   advances that were measured for the layout ({ref "arch-ui-chrome-ops"}[The Chrome as
   Operations]). Icons are glyphs of the Codicons font.
-* *Images* are of two kinds: files (an image tab), kept as textures in a small cache; and bitmaps
-  held in memory under a key (the rendered formulas), uploaded as textures on their first draw and
-  evicted, least recently used, past 64 MB or 2048 entries. A formula's bitmap is drawn at its own
-  pixel size, its baseline on the editor row's text baseline.
+* *Images* are of two kinds: files (an image tab), kept as textures in a small cache; and the masks
+  of the formulas' paths, filled in Lean and held in memory under a key (`c/ideil_gui_imgmem.c`),
+  uploaded as textures on their first draw and evicted, least recently used, past 64 MB or 2048
+  entries. A mask is drawn tinted in operation order (chrome op 14, `ChromeOp.bitmap`) at its own
+  pixel size, its top-left corner on the nearest device pixel.
 
 # The Palette and the Title Bar
 %%%
@@ -120,8 +121,8 @@ rasterised at one pixel per point does not match text rendered at two. For scrip
 display, `IDEIL_GUI_SCALE=2` makes the backend behave as on a Retina display: the fonts, the glyph
 atlases and the cell size are made at twice the scale, the frame is composed into a render target
 of twice the window's points, a pending screenshot is read from that target, and the target is
-drawn onto the window at half size. The math renderer is told the same scale, so formula bitmaps
-match too. The scripted launchers set it; a real launch never does.
+drawn onto the window at half size; formulas, whose masks are filled at the backing scale, follow
+it. The scripted launchers set it; a real launch never does.
 
 # Keys and Characters
 %%%

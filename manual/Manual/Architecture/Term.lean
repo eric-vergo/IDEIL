@@ -87,10 +87,9 @@ layers that the terminal ignores and the GUI draws, in this order, over the cell
 
 : Images (`images`)
 
-  {name}`Ideil.Term.ImageDraw`: a picture placed in a rectangle of cells (or of window points),
-  fitted or scaled, optionally clipped. Its source ({name}`Ideil.Term.ImageSrc`) is a file — an
-  image tab — or a key into the GUI's in-memory store, which is how a rendered formula reaches the
-  screen.
+  {name}`Ideil.Term.ImageDraw`: an image file (an image tab) placed in a rectangle of cells (or
+  of window points), fitted or scaled. Formulas do not come this way: their paths are masks drawn
+  by chrome operations (below).
 
 : Web views (`webs`)
 

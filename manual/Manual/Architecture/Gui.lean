@@ -63,7 +63,7 @@ tag := "arch-gui-backend"
 
   The menu bar and its choices, the Open dialogs, documents sent to the running app, the web views
   (show, hide, holes, load, navigate, detach, dock, snapshot, run a script, their events), the
-  math renderer (render, poll) and the palette.
+  directory of KaTeX's fonts that formulas are drawn in, and the palette.
 
 : Waiting and live frames
 
@@ -123,8 +123,8 @@ tag := "arch-gui-loop"
 %%%
 
 {name}`IdeilGui.run` sets the state up for the GUI (the file tree shown, the GUI's key names,
-the command bar and the chrome, the theme, whether KaTeX is available), opens the window, sends the
-menu bar, installs the live-resize hook and repeats {name}`IdeilGui.step`, one iteration of
+the command bar and the chrome, the theme, KaTeX's fonts as glyph faces), opens the window, sends
+the menu bar, installs the live-resize hook and repeats {name}`IdeilGui.step`, one iteration of
 the shared loop per frame:
 
 * the window system's event poll (`Backend.gatherInput`, raylib's `PollInputEvents` in
@@ -138,8 +138,8 @@ the shared loop per frame:
   and the grid that the composed layout fits, which may be a resize), then the mouse events with
   their points turned into cells through the frame's hit map
   ({ref "arch-ui-chrome-hit"}[The Hit Map]), the keys, scripted steps, the pointer for the
-  chrome's hover states, the menu-bar choices, documents sent to the app, web events, the close
-  button, and the math renderer's answers;
+  chrome's hover states, the menu-bar choices, documents sent to the app, web events and the close
+  button;
 * {name}`IdeilGui.zoomEvents`: the zoom keys and menu items are the GUI's own — they reload the
   font and become a resize — except in an image tab, whose zoom is the reducer's;
 * the shared `tickOnce`, with the engine polled every 100 ms, the terminal editor's tick, and the
@@ -259,7 +259,7 @@ two seconds. Documents sent to the running app later (`open -a IDEiL x`, a drop 
 
 `IDEiL.app` is assembled by `scripts/bundle-app.sh` (the product by default; `--flavour test` the
 test build, into `dist/test/`): the executable, the icon and the Welcome
-page's logo, the Codicons font, the Credits, KaTeX for the math renderer, the built manual for
+page's logo, the Codicons font, the Credits, KaTeX's fonts for the formulas, the built manual for
 *Help: Documentation*, and the app's own Lean source with a manifest
 ({ref "own-source"}[Reading IDEiL's Own Source]). The bundle's identity is stamped into the
 Credits and the manual's pages, and the script checks that every resource is in place and that a
