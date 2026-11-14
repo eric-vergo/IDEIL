@@ -95,6 +95,33 @@ def rgbOf (w : UInt32) : Ideil.Core.Color.Rgb :=
 /-- An 8-bit colour as a theme colour. -/
 def colorOf (c : Ideil.Core.Color.Rgb) : Color := .rgb c.r c.g c.b
 
+/-! ### Controls on a themed fill -/
+
+/-- The contrast a control's text needs on its fill: WCAG's 4.5 : 1 for text. -/
+def controlMin : Float := 4.5
+
+/-- A control's fill and text with the text readable on the fill: both resolved to the colours the
+GUI draws with theme `t` (`ofTheme`: a default fill is the window's background, a default text the
+editor's text, an ANSI colour the theme's), the text kept when it reaches `controlMin` on the fill,
+else white or black, whichever contrasts more (an explicit colour). The fill is drawn as given.
+Every control drawn on a themed fill (the buttons, the Mode switch's lit segment, badges, the
+selected row of a menu or a list of choices) takes its colours from here, so that a theme that
+leaves a control's colours unset, a light theme or a mid-grey one never gives text that cannot be
+read. -/
+def controlColours (t : Theme) (fill text : Color) : Color × Color :=
+  let pal := ofTheme t
+  let f := rgbOf (wordIn pal fill defaultBg)
+  let x := rgbOf (wordIn pal text defaultFg)
+  let c := Ideil.Core.Color.contrast
+  let w := Ideil.Core.Color.Rgb.white
+  let b := Ideil.Core.Color.Rgb.black
+  (fill, if c x f ≥ controlMin then text else colorOf (if c w f ≥ c b f then w else b))
+
+/-- The contrast of a control's text on its fill as the GUI draws them with theme `t`. -/
+def controlRatio (t : Theme) (fill text : Color) : Float :=
+  let pal := ofTheme t
+  Ideil.Core.Color.contrast (rgbOf (wordIn pal text defaultFg)) (rgbOf (wordIn pal fill defaultBg))
+
 /-- `c` made `.rgb` under `pal` for a role whose default is entry `dflt`, then mapped by `f`. -/
 def resolveColor (pal : Array UInt32) (f : Ideil.Core.Color.Rgb → Ideil.Core.Color.Rgb)
     (c : Color) (dflt : Nat) : Color :=

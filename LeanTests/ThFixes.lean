@@ -16,6 +16,10 @@ Run from `LeanTests/Gui.lean`'s `main` (and alone with `IDEIL_THFIX_ONLY=1`):
 3. the reach: every element a real edit of the selection changes (the values that follow it
    through a link of the rules or of the recipe included) lies inside the reach, for IDEiL Dark's
    token.keyword, token.string, token.comment and editor.text, in cells and in pixels;
+4. controls on a themed fill: for the eight presets of the View menu and three synthetic themes
+   (button and accent unset, light and dark; a mid-grey background) the designer's primary buttons
+   (Save; Accept in an import's preview) and the Mode switch's lit segment draw their text at
+   4.5 : 1 or more on their fill, and so do the dialogs', the Library's and the badges' colours;
 -/
 
 namespace ThFixes
@@ -149,10 +153,84 @@ def reachChecks (ck : Check) : IO Unit := do
     (!(reachChannels (some ro) (.slot .tokKeyword .fg)).contains (.tokInterp, .fg) &&
       (reachChannels (some rl) (.slot .tokKeyword .fg)).contains (.tokNumber, .fg)) ""
 
+/-! ## Controls on a themed fill -/
+
+/-- `sp` with slots `sls` left at the default colours. -/
+def unset (sp : ThemeSpec) (sls : List ThemeSlot) : ThemeSpec :=
+  { sp with styles := sp.styles.map fun (k, st) => if sls.contains k then (k, {}) else (k, st) }
+
+/-- The themes the control checks run on: the View menu's eight presets and three synthetic
+themes. -/
+def controlThemes : List (String × ThemeSpec) :=
+  let bare := [ThemeSlot.button, .buttonHoverBg, .accent, .badge]
+  [("Dark 2026", .dark2026), ("Dark Modern", .darkModern), ("Dark+", .darkPlusGui),
+   ("Dark 16", .dark16), ("Light+", .light), ("Light 2026", .light2026),
+   ("IDEiL Dark", .ideilDark), ("IDEiL Light", .ideilLight),
+   ("light, no button or accent", unset .light2026 bare),
+   ("dark, no button or accent", unset .dark2026 bare),
+   ("mid grey", (unset .dark2026 bare).set .editor
+      { (ThemeSpec.dark2026.get .editor) with bg := .rgb 0x77 0x77 0x77 })]
+
+/-- The ratios of the primary controls' text on their fill in the designer's header ops: the
+labels in `labels`, each measured on the last fill drawn under it. -/
+def headerRatios (s : State) (labels : List String) : Array (String × Float) := Id.run do
+  let some G := PxThemeEd.geo? s | return #[]
+  let mut out : Array (String × Float) := #[]
+  let mut fill? : Option (Nat × Nat × Nat × Nat × Color) := none
+  for op in PxThemeEd.headerOps s G do
+    match op with
+    | .rect x y w h c _ _ => fill? := some (x, y, w, h, c)
+    | .text x y t _ c _ =>
+      if labels.contains t then
+        if let some (fx, fy, fw, fh, fc) := fill? then
+          if fx ≤ x && x < fx + fw && fy ≤ y && y < fy + fh then
+            out := out.push (t, ThemePalette.controlRatio s.theme fc c)
+    | _ => pure ()
+  return out
+
+/-- For every theme of `controlThemes`, in the pixel GUI at 1440 × 900: Save and the lit Mode
+segment, and Accept while the theme is shown as an imported one, reach 4.5 : 1; the colours the
+dialogs' primary button, the Library's, the badges and a menu's selected row are drawn with reach it
+too. -/
+def controlChecks (ck : Check) : IO Unit := do
+  let mut bad : Array String := #[]
+  let mut seen : Nat := 0
+  for (nm, sp) in controlThemes do
+    let s := ThPixel.openAt 1440 900 sp
+    let lit := if ThemeEditor.shownMode s == .light then "Light" else "Dark"
+    let rs := headerRatios s ["Save", lit]
+    -- the same theme shown as an imported one: its preview's Accept
+    let (si, _) := ThPixel.openAt 1440 900 .dark2026 |>.startImport sp {}
+    let si := ThPixel.feedG si []
+    let ri := headerRatios si ["Accept"]
+    if rs.size < 2 || ri.size < 1 then bad := bad.push s!"{nm}: controls not found {rs} {ri}"
+    for (l, r) in rs ++ ri do
+      seen := seen + 1
+      if r < 4.5 then bad := bad.push s!"{nm}: {l} {ThemeCheck.ratioStr r}"
+    let th := s.theme
+    let white : Color := .rgb 255 255 255
+    for (l, f, t) in [("dialog button", th.bgOr .button th.accent.fg, th.fgOr .button white),
+        ("badge", th.bgOr .badge th.accent.fg, th.fgOr .badge white),
+        ("menu row", th.bgOr .menuSel th.accent.fg, th.fgOr .menuSel th.editor.fg),
+        ("pick row", th.bgOr .popupSel th.accent.fg, th.fgOr .popupSel white)] do
+      let (f', t') := ThemePalette.controlColours th f t
+      let r := ThemePalette.controlRatio th f' t'
+      if r < 4.5 then bad := bad.push s!"{nm}: {l} {ThemeCheck.ratioStr r}"
+  ck "controls: every primary button's text reaches 4.5:1 on its fill, in every theme"
+    (bad.isEmpty && seen ≥ 3 * controlThemes.length) s!"{seen} measured; {bad}"
+  -- without the rule the light theme's Accept was white on its near-white fill
+  let light := unset .light2026 [.button, .buttonHoverBg, .accent, .badge]
+  let th := (ThPixel.openAt 1440 900 light).theme
+  let raw := ThemePalette.controlRatio th (th.bgOr .button th.accent.fg)
+    (th.fgOr .button (.rgb 255 255 255))
+  ck "controls: a light theme without button colours draws white on a near-white fill unhelped"
+    (raw < 1.5) (ThemeCheck.ratioStr raw)
+
 /-- Every check of this module that needs no timing. -/
 def run (ck : Check) : IO Unit := do
   undoChecks ck
   filterChecks ck
   reachChecks ck
+  controlChecks ck
 
 end ThFixes
