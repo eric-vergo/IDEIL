@@ -252,10 +252,19 @@ def reducer (check : Check) : IO Unit := do
   check "Library Update, with a Trash: the dialog says the copy goes there and can be restored"
     ((body ut).any (·.contains "goes to the Trash; you can restore it") &&
       !(body ut).any (·.contains "permanently") && ut.dialog?.any (·.sel == 1)) s!"{body ut}"
+  let (rmt, _) := keys { i with trashOn := true } [.right, .right, .enter]
+  let (rmt2, cs) := pressButton rmt "Move to Trash"
+  let (rmt3, _) := evs rmt2 [.app (.libraryDone "mil" .remove true "moved to the Trash")]
+  check "LB3 Remove: asks first; the folder to the Trash; the row is Get again"
+    (rmt.dialog?.any (·.title == "Remove Mathematics in Lean?") &&
+      hasJob cs (· == .libraryRemove "mil" "/lib/mil") &&
+      (rmt3.library.installed? "mil").isNone &&
+      rmt3.message == "Removed Mathematics in Lean from the Library (moved to the Trash)")
+    s!"{repr cs} {rmt3.message}"
   let (rm, _) := keys i [.right, .right, .enter]
   let (rm2, cs) := pressButton rm "Delete"
   let (rm3, _) := evs rm2 [.app (.libraryDone "mil" .remove true "deleted")]
-  check "LB3 Remove: asks first; the folder deleted (no Trash); the row is Get again"
+  check "Library Remove, no Trash: Delete asks first; the folder deleted; the row is Get again"
     (rm.dialog?.any (·.title == "Remove Mathematics in Lean?") &&
       hasJob cs (· == .libraryRemove "mil" "/lib/mil") && (rm3.library.installed? "mil").isNone &&
       rm3.message == "Removed Mathematics in Lean from the Library (deleted)")

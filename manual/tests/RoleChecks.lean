@@ -12,8 +12,8 @@ import Ideil.Core.Buffer
 `scripts/docs-build.sh` elaborates this file with `lake env lean` (in `manual/`, after the manual's
 build) and passes only when the elaboration reports exactly one error for each `expect:` line
 below, containing its text, and no other error. The `#guard`s check the pure parts
-(`Manual.Meta.Checks`), `staleOnRealData` the excerpt's staleness check on a real command; the document at the end uses each element with a name that does not exist,
-as a rename would leave it:
+(`Manual.Meta.Checks`), `staleOnRealData` the excerpt's staleness check on a real command; the
+document at the end uses each element with a name that does not exist, as a rename would leave it:
 
 expect: `c/ideil_no_such_file.c` is not tracked by git
 expect: `IDEIL_NO_SUCH_VARIABLE` is not an environment variable of the registry
