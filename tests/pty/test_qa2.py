@@ -2,7 +2,8 @@
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 """Terminal tests that need more than the scenario step language: resize timing and the stderr log.
 
-Covers a shrink and a grow back inside one tick, and the per-process stderr log file.
+Covers a shrink and a grow back inside one tick, and the per-process stderr log file: a fresh file
+in the private per-user folder, never in a shared folder and never an existing file.
 
     python3 -m unittest discover -s tests/pty -p test_qa2.py -v
 
@@ -83,6 +84,52 @@ class QA2Test(unittest.TestCase):
             b.pump()
             time.sleep(0.05)
         self.assertFalse(os.path.exists(log), "empty log left behind after SIGTERM")
+
+    def test_stderr_log_never_in_a_shared_folder(self):
+        """With TMPDIR a folder others may write (mode 1777, as /tmp) holding hard links named as the
+        logs of the next processes, pointing at a file of the user's: the log goes to the private
+        per-user folder instead, nothing new appears in the shared one and the linked file is
+        unchanged."""
+        shared = os.path.join(self.tmp, "shared")
+        os.mkdir(shared)
+        os.chmod(shared, 0o1777)
+        victim = os.path.join(self.tmp, "victim.txt")
+        with open(victim, "w") as f:
+            f.write("mine\n")
+        nxt = os.getpid()
+        for p in range(nxt, nxt + 400):
+            os.link(victim, os.path.join(shared, "ideil-stderr-%d.log" % p))
+        before = sorted(os.listdir(shared))
+        a = self.open(TMPDIR=shared, IDEIL_GUI_TRACE="1")
+        a.send_keys("<C-End><C-Home>")
+        time.sleep(0.5)
+        a.send_keys("<C-q>")
+        a.wait_exit()
+        with open(victim) as f:
+            self.assertEqual(f.read(), "mine\n", "the linked file was written")
+        self.assertEqual(sorted(os.listdir(shared)), before, "a log appeared in the shared folder")
+
+    def test_stderr_log_never_an_existing_file(self):
+        """In a private TMPDIR whose `ideil-stderr-<pid>.log` names are taken (hard links to a file of
+        the user's) for the next processes, the app creates a fresh `-<pid>-1.log` and never writes
+        the existing file."""
+        victim = os.path.join(self.tmp, "victim.txt")
+        with open(victim, "w") as f:
+            f.write("mine\n")
+        priv = os.path.join(self.tmp, "priv")
+        os.mkdir(priv, 0o700)
+        nxt = os.getpid()
+        for p in range(nxt, nxt + 400):
+            os.link(victim, os.path.join(priv, "ideil-stderr-%d.log" % p))
+        a = self.open(TMPDIR=priv)
+        if not nxt <= a.pid < nxt + 400:
+            self.skipTest("the app's pid %d is outside the planted names" % a.pid)
+        self.assertTrue(os.path.exists(os.path.join(priv, "ideil-stderr-%d-1.log" % a.pid)),
+                        "no fresh log beside the taken name")
+        a.send_keys("<C-q>")
+        a.wait_exit()
+        with open(victim) as f:
+            self.assertEqual(f.read(), "mine\n", "the existing file was written")
 
 
 if __name__ == "__main__":

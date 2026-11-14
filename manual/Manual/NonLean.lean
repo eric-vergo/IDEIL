@@ -111,15 +111,17 @@ file := "Terminal-and-system-shims-C"
 : `c/ideil_errlog.c` (code)
 
   The per-user temporary folder and what lives there. The stderr log files of the GUI (a Finder
-  launch) and of the terminal UI (while the screen is raw): `<name>-<pid>.log` in \$TMPDIR, else
-  the per-user temporary folder, never the shared `/tmp`; opened appending, created 0600, never
-  through a symbolic link, kept only when it is a regular file of this user. For
-  `Ideil.Project.Recovery` (the recovery copies when there is no settings folder): the folder (only
-  when it is this user's alone), and a directory made private to this user (0700, not a link). Why
-  not Lean: C: it runs before any Lean code (the GUI's entry, `c/ideil_gui_main.c`) and from the
-  tty layer's C (`c/ideil_term.c`), and needs confstr, opens that do not follow a link and fchmod,
-  which Lean's runtime does not offer. Licence: Apache-2.0. Defines `temp_candidate`, `log_dir`,
-  `ideil_errlog_open`, `ideil_user_temp_dir`, `ideil_private_dir`.
+  launch) and of the terminal UI (while the screen is raw): a fresh `<name>-<pid>.log`
+  (`-<pid>-<k>.log` when that name is taken) in the per-user temporary folder (\$TMPDIR, else
+  confstr's folder, whichever is a directory of this user that its group and others cannot write;
+  never a shared folder such as `/tmp`), created 0600 with `O_EXCL`, never through a link and never
+  an existing file. For `Ideil.Project.Recovery` (the recovery copies when there is no settings
+  folder): the folder (only when it is this user's alone), and a directory made private to this
+  user (0700, not a link). Why not Lean: C: it runs before any Lean code (the GUI's entry,
+  `c/ideil_gui_main.c`) and from the tty layer's C (`c/ideil_term.c`), and needs confstr, opens
+  that do not follow a link and fchmod, which Lean's runtime does not offer. Licence: Apache-2.0.
+  Defines `temp_candidate`, `user_temp`, `ideil_errlog_open`, `ideil_user_temp_dir`,
+  `ideil_private_dir`.
 
 : `c/ideil_flush.c` (code)
 
