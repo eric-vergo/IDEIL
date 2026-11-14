@@ -52,7 +52,8 @@ def parseArgs : List String → Option (Option String × List String)
     if paths.any (·.startsWith "--") then none else some (some e, paths)
   | paths => if paths.any (·.startsWith "--") then none else some (none, paths)
 
-/-- `ideil-gui --viewer <url>`: the terminal `ideil`'s blueprint viewer. No editor and no raylib
+/-- `ideil-gui --viewer <url>` (`-`: the address is the first line of the standard input, as the
+terminal starts it): the terminal `ideil`'s blueprint viewer. No editor and no raylib
 window: one native window with the page (`webViewDetach` of tab 1, the same window a detached web
 tab gets: `◀ ▶ ⟳ Lean`), a menu bar with Quit and Close. Its events go to stdout as
 `kind\tid\targ` lines (`jump` from a `lean:` link or the `Lean` button, `closed`), read by the
@@ -105,7 +106,11 @@ def main (args : List String) (extraUsage : String := "") : IO UInt32 := do
   if args == ["--help"] then IO.println usage; return 0
   -- this thread runs the editor's loop: it draws and answers input (`Ideil.Rt.Qos`)
   discard <| Ideil.Rt.Qos.setSelf .userInteractive
-  if let "--viewer" :: url :: _ := args then IO.Process.exit (← viewerMain url).toUInt8
+  -- the address on the standard input (`-`: never on the command line, `Project.Viewer.launch`)
+  if let "--viewer" :: url :: _ := args then
+    let url ← if url == "-" then
+        pure ((← (← IO.getStdin).getLine).trimAscii.toString) else pure url
+    IO.Process.exit (← viewerMain url).toUInt8
   launchTrace "main"  -- the launch's phases with IDEIL_GUI_TRACE=1
   Launch.cleanStale  -- per-process files of killed instances, a day old
   let some (engine?, args) := parseArgs args

@@ -5,8 +5,9 @@
 `IDEIL_VIEWER=force` (tests only) skips the window-server checks and `IDEIL_GUI_BIN` names a fake
 `ideil-gui` (a shell script) that records its arguments, prints a `jump` line for
 `lean:decl/Test.thm_a` the way `ideil-gui --viewer` reports a click on a node's Lean link, then
-`closed`, and exits. The terminal must start it with `--viewer <served URL>`, read the line, jump to
-the declaration (A.lean line 3) and say the viewer closed.
+`closed`, and exits. The terminal must start it with `--viewer -` and the served URL on its standard
+input (never on its command line), read the line, jump to the declaration (A.lean line 3), answer
+the window's Lean button without showing the site's token, and say the viewer closed.
 
     python3 -m unittest discover -s tests/pty -p test_b8.py -v
 
@@ -32,9 +33,13 @@ MKPROJ = os.path.join(ROOT, "tests", "fixtures", "blueprint", "mkproj.sh")
 # 0.5 s can come and go between two reads of the screen.
 FAKE_VIEWER = """#!/bin/sh
 d="%s"
+read url
 echo "$@" > "$d/viewer-args.txt"
+echo "$url" > "$d/viewer-url.txt"
 while [ ! -e "$d/go" ]; do sleep 0.05; done
-printf 'jump\\t1\\tlean:decl/Test.thm_a\\n'
+printf 'jump\\t1\\tlean:decl/Test.thm_a\\t%%s\\t\\n' "$url"
+while [ ! -e "$d/lean" ]; do sleep 0.05; done
+printf 'jump\\t1\\t%%s\\n' "$url"
 while [ ! -e "$d/close" ]; do sleep 0.05; done
 printf 'closed\\t1\\t\\n'
 """
@@ -93,11 +98,20 @@ class B8ViewerTest(unittest.TestCase):
         # 30 s: in the first seconds of three accept runs at once the viewer's shell took over the
         # default 10 s to start (all three copies); the condition, not a sleep, ends the wait
         a.wait_until(lambda x: os.path.exists(args), "the fake viewer ran", timeout=30)
-        self.assertRegex(open(args).read(), r"^--viewer http://127\.0\.0\.1:\d+/[0-9a-f]{32}/\s*$")
-        # the jump line: the declaration's file and line
+        # the address with its token on the viewer's standard input, not on its command line
+        self.assertRegex(open(args).read(), r"^--viewer -\s*$")
+        url = open(os.path.join(self.tmp, "viewer-url.txt")).read().strip()
+        self.assertRegex(url, r"^http://127\.0\.0\.1:\d+/[0-9a-f]{32}/$")
+        token = url.rstrip("/").rsplit("/", 1)[-1]
+        # the jump line, with the page it came from: the declaration's file and line
         open(os.path.join(self.tmp, "go"), "w").close()
         a.wait_for(r"Ln 3, Col 1", timeout=15)
         a.wait_for(r"theorem thm_a")
+        # the window's Lean button (the page's own address): the page's declarations, no token shown
+        open(os.path.join(self.tmp, "lean"), "w").close()
+        a.wait_until(lambda x: "Lean declaration" in x.text() or "thm_a" in x.row(29),
+                     "the Lean button's answer", timeout=15)
+        self.assertNotIn(token, a.text(), "the site's token on screen")
         open(os.path.join(self.tmp, "close"), "w").close()
         a.wait_for(r"Blueprint viewer closed", timeout=10)
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "opened.txt")), "no browser fallback")
