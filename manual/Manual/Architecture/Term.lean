@@ -320,6 +320,9 @@ serialized by a task and handed over when ready, so the handler may hold the tex
 few milliseconds older.
 While raw, standard error goes to `ideil-stderr-<pid>.log` in `$TMPDIR` or the per-user temporary
 folder, opened by `c/ideil_errlog.c` (mode 0600, never through a link, never in the shared `/tmp`).
+The file is always created new (`O_EXCL`): when the name is taken, the next free
+`ideil-stderr-<pid>-<k>.log` is used, and the clean-up of a killed run's files reads the process id
+of either form (`Launch.processFilePid?`).
 
 # Testing
 %%%

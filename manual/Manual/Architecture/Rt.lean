@@ -83,9 +83,21 @@ appending), `readSome`, `readToEnd`, `writeAll` (looping over short writes), `se
   {name}`Ideil.Rt.IO.removeAll`, `rename`, and {name}`Ideil.Rt.IO.createTempDir` (a fresh
   directory under `$TMPDIR`).
 
-Settings files are written whole to a temporary file and renamed over the target (see
-{ref "arch-project-config"}[Settings Files]); that policy lives with the settings code, built from
-`writeFile` and `rename`. Editor documents are written in place, after the check that the file did
+: Control files
+
+  A file IDEiL must read before a folder is trusted — a `lean-toolchain`, a lakefile probe,
+  elan's settings, a settings file — is read with {name}`Ideil.Rt.IO.readControl` (bytes, a
+  {name}`Ideil.Rt.IO.ControlRead`: absent, refused with the reason, or the bytes) or
+  {name}`Ideil.Rt.IO.readControlText`: only a regular file is read, decided without following a
+  link and again on the open descriptor, opened without blocking
+  ({name}`Ideil.Rt.IO.Fd.openNoFollow`, `O_NONBLOCK | O_NOFOLLOW`, open kind 4 of
+  `c/ideil_sys.c`), and at most a cap ({name}`Ideil.Rt.IO.controlFileMax`, 4 KiB, by default), so
+  a FIFO, a device, a link or a huge file cannot stall the editor. `Fd.readToEnd` keeps a file
+  read whole in one read as it is, without a copy.
+
+Settings files are written whole to a temporary file of their own, flushed to the disk and renamed
+over the target (see {ref "arch-project-config"}[Settings Files]); that policy lives with the
+settings code, built from `Rt.IO.writeDurable`. Editor documents are written in place, after the check that the file did
 not change on disk ({ref "arch-core-document"}[Files on Disk]).
 
 # Processes
@@ -100,6 +112,15 @@ tag := "arch-rt-proc"
 reference that records the exit status once the child is reaped, so
 {name}`Ideil.Rt.IO.Child.kill` can never signal a recycled process id.
 {name}`Ideil.Rt.IO.Child.tryWait` never blocks; `wait` does.
+
+A child gets exactly the descriptors 0, 1 and 2 that its `SpawnArgs` name: every other descriptor
+is close-on-exec, `Stdio.inherit` hands on the parent's stream as itself, every signal is at its
+default action and none is blocked, and `spawn` closes every descriptor it opened when any step
+fails. With `SpawnArgs.ownGroup` (builds and the resident blueprint session) the child runs in a
+process group of its own, led by a stopped `/bin/sleep` placeholder (`Child.guard?`): when the
+editor ends in any way, the group is orphaned with a stopped member, and the system sends it SIGHUP
+and SIGCONT, which ends the child and everything it started; the placeholder is killed when the
+child is reaped.
 
 {name}`Ideil.Rt.IO.run` is the common case — run to completion, capture both streams — with an
 optional timeout after which the child is killed and reaped. Its readers are dedicated threads, so
