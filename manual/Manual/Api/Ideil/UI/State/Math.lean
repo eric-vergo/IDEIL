@@ -60,6 +60,10 @@ tag := "api-Ideil.UI.State.Math-defs"
 
 {apiDecl Ideil.UI.State.cellsOfPt100}
 
+{apiDecl Ideil.UI.State.mathRowsMax}
+
+{apiDecl Ideil.UI.State.cutRows}
+
 {apiDecl Ideil.UI.State.mathCells}
 
 {apiDecl Ideil.UI.State.mathBlockRows}

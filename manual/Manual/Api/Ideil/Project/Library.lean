@@ -52,11 +52,35 @@ tag := "api-Ideil.Project.Library-defs"
 
 {apiDecl Ideil.Project.Library.recordName}
 
+{apiDecl Ideil.Project.Library.recordValueOk}
+
+{apiDecl Ideil.Project.Library.commitOk}
+
+{apiDecl Ideil.Project.Library.recordSafe}
+
 {apiDecl Ideil.Project.Library.recordText}
 
 {apiDecl Ideil.Project.Library.parseRecord}
 
 {apiDecl Ideil.Project.Library.installedIn}
+
+{apiDecl Ideil.Project.Library.partialId?}
+
+{apiDecl Ideil.Project.Library.partialDir}
+
+{apiDecl Ideil.Project.Library.ownerName}
+
+{apiDecl Ideil.Project.Library.selfPid}
+
+{apiDecl Ideil.Project.Library.running}
+
+{apiDecl Ideil.Project.Library.unnamedGraceS}
+
+{apiDecl Ideil.Project.Library.partialOwned}
+
+{apiDecl Ideil.Project.Library.sweepPartials}
+
+{apiDecl Ideil.Project.Library.scanDir}
 
 {apiDecl Ideil.Project.Library.scan}
 
@@ -82,14 +106,16 @@ tag := "api-Ideil.Project.Library-defs"
 
 {apiDecl Ideil.Project.Library.trashOrRemove}
 
-{apiDecl Ideil.Project.Library.partialDir}
-
 {apiDecl Ideil.Project.Library.failure}
+
+{apiDecl Ideil.Project.Library.trustRecorded}
 
 {apiDecl Ideil.Project.Library.fetchInto}
 
 {apiDecl Ideil.Project.Library.fetch}
 
 {apiDecl Ideil.Project.Library.removeIn}
+
+{apiDecl Ideil.Project.Library.stopAll}
 
 {apiDecl Ideil.Project.Library.remove}
