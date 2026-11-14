@@ -1,60 +1,62 @@
 # WP4-P1: the quick pick by mouse only (scripts/gui-smoke.sh, GUI_DRIVE_ENV="IDEIL_CHROME=on",
-# on a copy of tests/fixtures/ok.lean). Mouse-only: wait move mouse menu resize shot quit.
-# Every cell below is pinned by LeanTests/P1PickMouse.lean (`ScriptCells`, layout at 140x40 with
-# the sidebar, the command bar and the chrome on): the bar's centre box is x 40..99 on row 0; a
-# quick pick hangs under it (input on row 0, items from row 1, 12 rows); the text starts at x 34.
+# on a copy of tests/fixtures/ok.lean). Mouse-only: wait move mouse menu resize shot quit steps on named
+# targets (the title bar's centre box `title.centre`, the pick's list `pick` and rows `pick.item:<label>`,
+# the menu's rows `menu.item:<label>`, the editor `tile:editor`), each checked by an `expect`.
 resize 140 40
 wait 1500
 # the bar's centre box opens quick open; the wheel over its list; a press in the text closes it
-mouse press 70 0
-mouse release 70 0
-wait 400
-mouse wheel 70 1 1
-mouse wheel 70 1 1
+mouse press @title.centre
+mouse release @title.centre
+expect overlay ~ pick
+mouse wheel @pick 1
+mouse wheel @pick 1
 wait 200
 shot quickpick_mouse_open.png
-mouse press 36 8
-mouse release 36 8
-wait 400
-# right press on the bar box: Command Palette… (menu row 0 at row 1) opens the palette
-mouse press 70 0 right
-mouse release 70 0 right
-wait 400
-mouse press 72 1
-mouse release 72 1
-wait 400
-# 18 wheel steps of 3 rows: scroll 54, `Preferences: Color Theme…` (index 62) on row 9
-mouse wheel 70 6 18
-wait 200
-move 70 9
+mouse press @tile:editor
+mouse release @tile:editor
+expect overlay = none
+# right press on the bar box: Command Palette… opens the palette
+mouse press @title.centre right
+mouse release @title.centre right
+expect overlay ~ Command Palette
+mouse press @menu.item:Command_Palette…
+mouse release @menu.item:Command_Palette…
+expect overlay ~ pick
+# 26 wheel steps of 3 rows bring `Preferences: Color Theme…` into the list
+mouse wheel @pick 26
+expect targets ~ pick.item:Preferences:_Color_Theme…
+move @pick.item:Preferences:_Color_Theme…
 wait 300
 shot quickpick_mouse_palette.png
-mouse press 70 9
-mouse release 70 9
-wait 400
-# the Color Theme pick: Dark 2026, Dark Modern, Dark+, Dark (16 colours), Light+ (row 5; round 5 V2)
-mouse press 70 5
-mouse release 70 5
-wait 600
+mouse press @pick.item:Preferences:_Color_Theme…
+mouse release @pick.item:Preferences:_Color_Theme…
+expect targets ~ pick.item:Light+
+# the Color Theme pick: Dark 2026, Dark Modern, Dark+, Dark (16 colours), Light+ (round 5 V2)
+mouse press @pick.item:Light+
+mouse release @pick.item:Light+
+expect theme = Light+
+wait 300
 shot quickpick_mouse_light.png
-# back to the default: bar menu → palette → wheel → `Preferences: Dark 2026 Theme (Reset)` (index 64, row 11)
-mouse press 70 0 right
-mouse release 70 0 right
-wait 400
-mouse press 72 1
-mouse release 72 1
-wait 400
-mouse wheel 70 6 18
-wait 200
-mouse press 70 11
-mouse release 70 11
-wait 600
+# back to the default: bar menu → palette → wheel → `Preferences: Dark 2026 Theme (Reset)`
+mouse press @title.centre right
+mouse release @title.centre right
+expect overlay ~ Command Palette
+mouse press @menu.item:Command_Palette…
+mouse release @menu.item:Command_Palette…
+expect overlay ~ pick
+mouse wheel @pick 26
+expect targets ~ pick.item:Preferences:_Dark_2026_Theme_(Reset)
+mouse press @pick.item:Preferences:_Dark_2026_Theme_(Reset)
+mouse release @pick.item:Preferences:_Dark_2026_Theme_(Reset)
+expect theme = Dark 2026
+wait 300
 shot quickpick_mouse_dark.png
 # the menu-bar step: View > Command Palette…, then a press outside closes it
 menu View Command Palette…
-wait 400
-shot quickpick_mouse_menu.png
-mouse press 36 8
-mouse release 36 8
+expect overlay ~ pick
 wait 300
+shot quickpick_mouse_menu.png
+mouse press @tile:editor
+mouse release @tile:editor
+expect overlay = none
 quit

@@ -22,7 +22,11 @@ a stub engine and a clock the test sets, so every time below is exact:
    position the cursor rests at, `goalsRestMs` after it stopped.
 5. **A burst while a request is in flight** (an engine that takes 200 ms): the position the
    cursor rests at replaces the ones it passed, and is asked for as soon as the flight ends.
-6. **The shared loop**: `afterTick` runs the goals step on a tick without an engine poll.
+6. **The shared loop**: `afterTick` runs the goals step on a tick without an engine poll; an answer
+   that changes the infoview's goals marks the next frame as an answer's (`Shell.answerFrame`:
+   drawn at once, not paced as background work), one that changes nothing does not.
+7. **The wake**: an answer whose goals differ from the last one ends the frame loop's idle wait
+   (`answerWake`) once; an answer with the same goals does not.
 -/
 
 namespace LeanTests.GoalTiming
@@ -227,11 +231,49 @@ def loopChecks (check : Check) : IO Unit := do
   settle br
   check "goals: the shared loop asks for the goals on a tick without an engine poll"
     ((← st.asked.get).toList == [33]) s!"{← st.asked.get}"
+  -- the answer: shown on the next tick, the frame an answer's; the same goals again: not
+  let sh1 ← afterTick (EngineBridge.hooks br) {} sh (pollMs := 100)
+  check "goals: an answer that changes the infoview's goals marks the frame as an answer's"
+    (sh1.answerFrame && sh1.st.cur.info.goals.goals.size == 1) s!"{sh1.answerFrame}"
+  let sh2 ← afterTick (EngineBridge.hooks br) {} { sh1 with answerFrame := false } (pollMs := 100)
+  check "goals: a tick that shows nothing new leaves the frame unmarked" (!sh2.answerFrame) ""
+
+/-- An engine whose goals are `⊢ True` at every position. -/
+def sameEngine (st : Stub) : Ideil.Engine.Engine :=
+  { stubEngine st with goalsAt := fun p => do
+      st.asked.modify (·.push p.line)
+      return some { goals := #["⊢ True"] } }
+
+/-- 7. The frame loop's wake on an answer that changes the goals. -/
+def wakeChecks (check : Check) : IO Unit := do
+  let wakes ← IO.mkRef 0
+  let saved ← answerWake.get
+  answerWake.set (wakes.modify (· + 1))
+  answerWoke.set none
+  let st ← Stub.new
+  let br ← bridge st
+  let log ← ticks br st {} 0 20 5 fun _ => 10
+  let log ← ticks br st log 1000 1040 5 fun _ => 11
+  let log ← ticks br st log 2000 2040 5 fun _ => 10
+  check "goals: each answer with other goals than the last wakes the frame loop once"
+    ((← wakes.get) == 3 && log.shown.size == 3) s!"{← wakes.get} {repr log}"
+  wakes.set 0
+  answerWoke.set none
+  let br ← EngineBridge.new { kind := .supervised } path
+  br.sh.engine.set (some (sameEngine st))
+  br.loc.modify fun l => { l with noEngine := false, wasBusy := false, autoShow? := some false }
+  let log ← ticks br st {} 0 20 5 fun _ => 10
+  let _ ← ticks br st log 1000 1040 5 fun _ => 11
+  check "goals: an answer with the same goals as the last does not wake it"
+    ((← wakes.get) == 1) s!"{← wakes.get}"
+  answerWake.set saved
+  answerWoke.set none
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   paceChecks check
   moveChecks check
   loopChecks check
+  wakeChecks check
 
 end LeanTests.GoalTiming

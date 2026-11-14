@@ -331,8 +331,12 @@ def lineHeightPt (pt : Nat) : Nat := (pt * 3 + 1) / 2
 def statusBarPt : Nat := 22
 
 /-- A signed number as a 32-bit word in two's complement: how the raylib backend passes the
-sub-point ops' coordinates to C, which reads them back as `int32_t`. -/
-def subWord (v : Int) : UInt32 := UInt32.ofNat (v % 4294967296).toNat
+sub-point ops' coordinates to C, which reads them back as `int32_t`. A number outside the word's
+range is held at its nearest end (never wrapped back into the window; `ChromeOp.fitSub` keeps the
+coordinates well within it before they get here). -/
+def subWord (v : Int) : UInt32 :=
+  let v := max (-2147483648) (min 2147483647 v)
+  UInt32.ofNat (v % 4294967296).toNat
 
 /-- Whole pixels from metrics × 100 (`fontMetrics`), rounded up so glyphs never overlap. -/
 def cellOf (m : Nat × Nat) : Nat × Nat := (max 1 ((m.1 + 99) / 100), max 1 ((m.2 + 99) / 100))

@@ -113,6 +113,10 @@ tag := "api-Ideil.Term.Screen-defs"
 
 {apiDecl Ideil.Term.ChromeOp.wholePt}
 
+{apiDecl Ideil.Term.ChromeOp.subBound}
+
+{apiDecl Ideil.Term.ChromeOp.fitSub}
+
 {apiDecl Ideil.Term.ChromeOp.storeEntries}
 
 {apiDecl Ideil.Term.Screen.blank}

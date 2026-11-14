@@ -4,6 +4,7 @@ wait 1500
 key C-End
 key Enter
 type -- 漢字 ₖ pₖ かな 한글 ∀ ⟨x⟩
+expect line = -- 漢字 ₖ pₖ かな 한글 ∀ ⟨x⟩
 wait 500
 shot qa6_a01_glyphs.png
 quit

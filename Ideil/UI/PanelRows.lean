@@ -2,7 +2,8 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import Ideil.UI.State
+import Ideil.UI.State.Layout
+import Ideil.UI.State.Problems
 
 /-!
 # The panel lists' display rows
@@ -20,6 +21,7 @@ first item follows (the press and Enter keep their cell rules).
 * `DRow`, `drows`, `itemCount`, `isList`: the display rows of the shown tab.
 * `windowStart`, `problemStart`: the first display row of a window of `n` rows.
 * `State.panelWheelPt`: the wheel by points.
+* `State.panelViewNorm`: the wheel's view brought back within the list shown (`State.prepareFrame`).
 -/
 
 namespace Ideil.UI.PxPanel
@@ -157,12 +159,33 @@ def panelWheelPt (s : State) (d : Int) (n : Nat) (view : Nat := 0) : PanelState 
   let (st, sub) := RowScroll.move (fun _ => VsM.rowH) mx st sub d mxSub
   let sc := if probs then st else ((ds[st]?.bind DRow.item?).getD 0)
   let pn := { pn with listWheel := true, listView := some (pn.tab, st, sub) }
-  match pn.tab with
-  | .problems => { pn with probScroll := sc }
-  | .references => { pn with refScroll := sc }
-  | .search => { pn with searchScroll := sc }
-  | .audit => { pn with auditScroll := sc }
-  | .sorries => { pn with sorryScroll := sc }
-  | .build | .terminal | .scratch => pn
+  pn.withListScroll sc
+
+open PxPanelList in
+/-- The wheel's view of the shown list tab (`PxPanelList.view?`) in its normal form against the
+list as it is now: kept between the top and the deepest position of the body (the last row at its
+bottom, `RowScroll.maxOf`), and the tab's cell scroll at the item of its first row, so that the
+rows drawn and the rows a press selects (`PxPanel.cellAt?`, the cell list from the cell scroll)
+are the same. A list that shrinks under a scrolled view (problems fixed, references answered
+again) is shown from a whole row; one that only grows keeps its view. `s` itself when there is no
+such view or nothing changes. Run before every frame (`State.prepareFrame`). -/
+def panelViewNorm (s : State) : State :=
+  match view? s with
+  | none => s
+  | some (st, sub) =>
+  match (layout s).px with
+  | none => s
+  | some p =>
+  let view := (PxPanel.bodyRect p).h
+  if view == 0 then s else
+  let pn := s.panel
+  let probs := pn.tab == .problems
+  let ds := if probs then #[] else drows s
+  let total := if probs then s.problems.size else ds.size
+  let (mx, mxSub) := RowScroll.maxOf (fun _ => VsM.rowH) total view
+  let (st', sub') := RowScroll.move (fun _ => VsM.rowH) mx st sub 0 mxSub
+  let sc := if probs then st' else ((ds[st']?.bind DRow.item?).getD 0)
+  if st' == st && sub' == sub && (pn.listPos.map (·.2)) == some sc then s else
+  { s with panel := { pn with listView := some (pn.tab, st', sub') }.withListScroll sc }
 
 end Ideil.UI.State

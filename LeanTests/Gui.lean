@@ -58,6 +58,7 @@ import LeanTests.R6M1Math
 import LeanTests.R6M2Math
 import LeanTests.LargeFileKeys
 import LeanTests.FarJump
+import LeanTests.ViewConsistency
 import LeanTests.R6F1Fixes
 import LeanTests.R6F5Fixes
 import LeanTests.R6F2Keys
@@ -122,6 +123,8 @@ import LeanTests.FX8
 import LeanTests.TreeWalks
 import LeanTests.TrustRecords
 import LeanTests.TrustFixes
+import LeanTests.QuitFromDialog  -- FX13
+import LeanTests.GuiFlowHarness  -- FX13
 import LeanTests.MessageCaret
 import LeanTests.EngineStartMessages
 import LeanTests.NoSettingsFolder
@@ -249,6 +252,31 @@ def fe18Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UIn
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
 -- FE18 end
+
+-- FX-FE2 begin
+/-- `IDEIL_FXFE2_ONLY=1`: the checks that a view changed under the user is drawn in its normal form
+and that a press lands on what is drawn, with the code they touch (the wheel, the panes' and the
+editor's pixel scrolling, smooth scrolling, far jumps, the hit path and frame digests, sessions,
+the outline), alone, with the exit code; `none` otherwise. -/
+def fxFe2Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
+  if (← IO.getEnv "IDEIL_FXFE2_ONLY").isNone then return none
+  ViewConsistency.run ck
+  LeanTests.SubPoint.run ck
+  LeanTests.InvisibleChars.run ck
+  WheelTests.run ck
+  PixelScroll.run ck
+  PaneScroll.run ck
+  SmoothScrollTests.run ck
+  FarJump.run ck
+  OutlineHelpScratch.run ck
+  R6B5aHit.run ck
+  PxEmbed.run ck
+  SessionPoints.run ck
+  O1Outline.run ck
+  let res ← r.get
+  IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+  return some (if res.failed == 0 then 0 else 1)
+-- FX-FE2 end
 
 -- TX6 begin
 /-- `IDEIL_TX6_ONLY=1`: the checks of formulas in hovers and the infoview, the panes' layout cache
@@ -702,6 +730,7 @@ def main : IO UInt32 := units% do
   if let some code ← thSuites r ck then return code
   if let some code ← fe17Only r ck then return code  -- FE17: the scrolling checks alone
   if let some code ← fe18Only r ck then return code  -- FE18: the last surfaces by points alone
+  if let some code ← fxFe2Only r ck then return code  -- FX-FE2: changed views and presses alone
   -- TR15 begin
   -- `IDEIL_TR15_ONLY=1`: the recovery-copy and hot-exit checks alone
   if (← IO.getEnv "IDEIL_TR15_ONLY").isSome then
@@ -968,6 +997,10 @@ def main : IO UInt32 := units% do
   -- FX-TR2b end
   -- FX-TR2c begin
   LeanTests.TrustFixes.run ck  -- the banner's colours, the close request, Stop Trusting, names
+  -- FX13 begin
+  QuitFromDialog.run ck  -- the quit key while a dialog is open quits
+  GuiFlowHarness.run ck  -- the flows' harness: target offsets, a quit step with a dialog open
+  -- FX13 end
   -- FX-TR2c end
   R6B2Helpers.run ck  -- the shared production helpers
   R6F6Home.run ck  -- one settings directory for every per-user file
@@ -1002,6 +1035,7 @@ def main : IO UInt32 := units% do
   PaneScroll.run ck  -- pixel scrolling in the panes, the lists and the other tab kinds
   -- FE13 end
   SmoothScrollTests.run ck  -- FE17: the smooth-scrolling setting and its eases
+  ViewConsistency.run ck  -- FX-FE2: a changed view drawn in its normal form, presses on it
   OutlineHelpScratch.run ck  -- FE18: the outline, the key reference, the scratchpad by points
   -- FE10 begin
   CellLayoutTests.run ck  -- the terminal's layout on the split views, in cells

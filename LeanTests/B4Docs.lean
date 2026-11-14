@@ -25,6 +25,7 @@ namespace B4Docs
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check evs cmd hasJob guiDoc)
+open LeanTests.Support (Flow.mouseOnly Flow.presses Flow.hasStep Flow.expects)
 open LeanTests.Support.Mouse (click)
 
 /-- The GUI state of the script (140×40, sidebar, command bar and chrome on) on `text`. -/
@@ -205,12 +206,9 @@ def run (check : Check) : IO Unit := do
     (m2.overlay.isNone && m2.navReq?.any (·.kind == .docs)) s!"{repr m2.navReq?}"
   let script ← IO.FS.readFile "tests/gui/open_docs_mouse.txt"
   let steps := (Script.parse script).toOption.getD #[]
-  check "B4 script: mouse-only steps" (steps.size > 4 && (script.splitOn "\n").all fun ln =>
-    let w := (ln.trimAscii.toString.splitOn " ").head!
-    w.isEmpty || w.startsWith "#" || ["wait", "move", "mouse", "menu", "resize", "shot",
-      "quit"].contains w) ""
-  check "B4 script: presses at the pinned cells"
-    ((script.splitOn s!"mouse press {sc.nat.1} {sc.nat.2} right").length > 1 &&
-    (script.splitOn s!"mouse press {sc.docsRow.1} {sc.docsRow.2}").length > 1) ""
+  check "B4 script: mouse-only steps" (steps.size > 4 && Flow.mouseOnly script) ""
+  check "B4 script: presses `Nat` and the menu's row by name, each step checked"
+    (Flow.hasStep script "mouse press @text:Nat)_: right" &&
+      Flow.presses script ["menu.item:Open_Documentation"] && Flow.expects script ≥ 3) ""
 
 end B4Docs

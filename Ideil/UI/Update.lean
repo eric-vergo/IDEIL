@@ -348,9 +348,15 @@ def revealAfterKey (s before : State) : State :=
 /-- The key reducer with modifiers. Clears the transient message on every key, then
 dispatches on mode. -/
 def keyEvent (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
-  -- an open dialog takes every key (its own keys, Enter / Esc / arrows), before the modes
+  -- an open dialog takes every key (its own keys, Enter / Esc / arrows), before the modes; the
+  -- quit key it has no answer for closes it unanswered and quits (VS Code quits from its dialogs),
+  -- so the quit is never swallowed: at once while copies are kept, else through the quit question
   match s.dialog? with
   | some d =>
+    if k == .ctrl 'q' && (d.keyButton? (.ctrl 'q')).isNone then
+      let (s', cmds) := Command.quit.run s.closeRequestDialog
+      (s'.normalizeFocus, cmds)
+    else
     let (s', cmds) := { s with centerJump := false }.dialogKey Command.run d k m
     (s'.normalizeFocus.findRefresh.ensureVisible.dropStaleAbbrev, cmds)
   | none =>
@@ -565,10 +571,10 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app m =>
     -- a large file's syntactic outline, from its task
     match m with
-    | .leanOutline p g ss => (RunChrome.outlineAnswer s p g ss, #[])
+    | .leanOutline p g j ss => (RunChrome.outlineAnswer s p g j ss, #[])
     -- the lexer's catch-up; a large file's merged outline
     | .lexAhead p a => RunLexAhead.answer s p a
-    | .outlineMerge p g ss => (s.outlineMergeAnswer p g ss, #[])
+    | .outlineMerge p _ j ss => (s.outlineMergeAnswer p j ss, #[])
     | _ =>
     -- a pending Revert hunk's HEAD text, the tree operations' answers
     match s.hunkTreeMsg m with
@@ -630,6 +636,15 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   let (s', cmds) := let (s'', c) := ThemePreview.kick s'; (s'', cmds ++ c)
   -- the designer's Check page: its report, the colour depth's job and view
   let (s', cmds) := let (s'', c) := ThemeCheck.kick s'; (s'', cmds ++ c)
+  if s'.title != s.title then (s', cmds.push (.setTitle s'.title)) else (s', cmds)
+
+/-- The step after a batch of events has been through `update` (both shells call it once per batch,
+after the batch's tick and events): the smooth-scrolling eases advanced to the batch's tick
+(`State.easeFrame`), so a press in the batch met the state that was drawn; `s` itself when no ease
+is due. -/
+def afterEvents (s : State) : State × Array Cmd :=
+  if s.smooth.due.isNone then (s, #[]) else
+  let (s', cmds) := s.easeFrame (fun s e => s.updateCore e)
   if s'.title != s.title then (s', cmds.push (.setTitle s'.title)) else (s', cmds)
 
 end State

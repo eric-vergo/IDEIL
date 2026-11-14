@@ -1,50 +1,65 @@
 # Round 4 C4 mouse-only proof (scripts/gui-smoke.sh): gui-drive.sh runs ideil-gui at 140 x 36 with
-# IDEIL_CHROME=on on tests/fixtures/split/{a,b,c}.lean. View > Split Editor Right opens the right
-# group (a blank tab, G2); a right press on b.lean in the left group focuses it (G1) and opens the
-# tab menu; `Open to the Side` moves b.lean to the right group; a click in the left group focuses
-# it (G1); the split border is dragged 10 cells left; tab a.lean is dragged into the right group;
-# the right group's `×` on a.lean, then on its last tab b.lean, closes the group (join). Only
-# wait/move/mouse/menu/resize/shot/quit steps. The cells are pinned (and the whole script replayed
-# through the reducer) by LeanTests/C4Split.lean ("script").
+# IDEIL_CHROME=on (the engine and the infoview's automatic opening off) on tests/fixtures/split/{a,b,c}.lean.
+# View > Split Editor Right opens the right group (a blank tab, G2); a right press on b.lean in the left
+# group (`tab:2:b.lean`: the other group's tabs carry `2:`) focuses it (G1) and opens the tab menu; `Open to
+# the Side` moves b.lean to the right group; a click in the left group (`tile:editor2`) focuses it (G1); the
+# split's sash is dragged 70 points left; tab a.lean is dragged into the right group; the right group's `×`
+# on a.lean, then on its last tab b.lean, closes the group (join). Only wait/move/mouse/menu/resize/shot/quit
+# steps on named targets, each checked by an `expect`. The same presses on the cell GUI's cells are replayed
+# through the reducer by LeanTests/C4Split.lean ("script").
 resize 140 36
 wait 1500
 menu View Split Editor Right
-wait 600
+expect group = 1
+expect tabs2 = a.lean | b.lean | c.lean
+wait 300
 shot split_mouse_split.png
-move 40 1
-mouse press 40 1 right
-mouse release 40 1 right
-wait 400
+move @tab:2:b.lean
+mouse press @tab:2:b.lean right
+mouse release @tab:2:b.lean right
+expect group = 0
+expect overlay ~ Open to the Side
+wait 300
 shot split_mouse_tabmenu.png
-mouse press 44 5
-mouse release 44 5
-wait 600
+mouse press @menu.item:Open_to_the_Side
+mouse release @menu.item:Open_to_the_Side
+expect group = 1
+expect tabs = b.lean
+expect tabs2 = a.lean | c.lean
+wait 300
 shot split_mouse_side.png
-mouse press 60 10
-mouse release 60 10
-wait 400
+mouse press @tile:editor2
+mouse release @tile:editor2
+expect group = 0
+expect tabs = a.lean | c.lean
+wait 300
 shot split_mouse_focus_left.png
-move 84 10
-mouse press 84 10
-mouse drag 79 10
-mouse drag 74 10
-mouse release 74 10
-wait 400
+expect target split.sash = 642 32 4 624
+move @split.sash
+mouse press @split.sash
+mouse drag @split.sash by -70 0
+mouse release @split.sash
+expect target split.sash = 572 32 4 624
+wait 300
 shot split_mouse_border.png
-mouse press 30 1
-mouse drag 60 6
-mouse drag 100 12
+mouse press @tab:a.lean
+mouse drag @tile:editor2
 wait 300
 shot split_mouse_tabdrag.png
-mouse release 100 12
-wait 600
+mouse release @tile:editor2
+expect tabs = b.lean | a.lean
+expect tabs2 = c.lean
+wait 300
 shot split_mouse_moved.png
-mouse press 93 1
-mouse release 93 1
-wait 400
+mouse press @tab.close:a.lean
+mouse release @tab.close:a.lean
+expect tabs = b.lean
+wait 300
 shot split_mouse_closed_a.png
-mouse press 83 1
-mouse release 83 1
-wait 600
+mouse press @tab.close:b.lean
+mouse release @tab.close:b.lean
+expect targets !~ split.sash
+expect tabs = c.lean
+wait 300
 shot split_mouse.png
 quit

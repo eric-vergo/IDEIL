@@ -9,6 +9,7 @@ import LeanTests.Support.Fixtures
 import LeanTests.Support.TempDir
 import LeanTests.Support.Timing
 import LeanTests.Support.Units
+import LeanTests.Support.Flow
 
 /-!
 # Test support library

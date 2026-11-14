@@ -444,19 +444,20 @@ private def part3 (check : Check) : IO Unit := do
       (menuTitles u1 != menuTitles p1) ""
 
 private def part4 (check : Check) : IO Unit := do
-  -- 7. the GUI script `tests/gui/menus_mouse.txt` (140×40): its cells, replayed through `update`
+  -- 7. the GUI script `tests/gui/menus_mouse.txt` (140×40): its named targets, and the same
+  -- presses on the cell GUI's cells replayed through `update`
   let script ← IO.FS.readFile "tests/gui/menus_mouse.txt"
   let has (step : String) : Bool := (script.splitOn ("\n" ++ step ++ "\n")).length > 1
   let pin (name : String) (step : String) : IO Unit :=
       check s!"M3 script: {name}: `{step}`" (has step) "not in tests/gui/menus_mouse.txt"
   let g := gui
-  pin "≡" "mouse press 6 0"
+  pin "≡" "mouse press @title.menu"
   let (g1, _) := evs g (click 6 0)
   let leanCell := menuCell g1 "Lean"
-  pin "the Lean row" s!"mouse press {leanCell.1} {leanCell.2}"
+  pin "the Lean row" "mouse press @menu.item:Lean"
   let (g2, _) := evs g1 (click leanCell.1 leanCell.2)
   let reCell := menuCell g2 "Restart Engine"
-  pin "Restart Engine" s!"mouse press {reCell.1} {reCell.2}"
+  pin "Restart Engine" "mouse press @menu.item:Restart_Engine"
   let (g3, c3) := evs g2 (click reCell.1 reCell.2)
   check "M3 script: ≡ → Lean → Restart Engine restarts"
       (g3.overlay.isNone && c3.contains .restartEngine) ""
@@ -466,10 +467,10 @@ private def part4 (check : Check) : IO Unit := do
   check "M3 script: Terminal ▸ New Shell shows the terminal tab and spawns"
       (g4.panel.tab == .terminal && g4.build.visible && c4.any fun c =>
         match c with | .io (.spawnShell ..) => true | _ => false) s!"{repr c4}"
-  pin "status bar right press" "mouse press 60 39 right"
+  pin "status bar right press" "mouse press @status:problems right"
   let (g5, _) := evs g4 (click 60 39 .right)
   let buildCell := menuCell g5 "Build"
-  pin "Build" s!"mouse press {buildCell.1} {buildCell.2}"
+  pin "Build" "mouse press @menu.item:Build"
   let (g6, _) := evs g5 (click buildCell.1 buildCell.2)
   check "M3 script: the panel menu's Build shows the Build tab"
       (g6.panel.tab == .build && g6.build.visible && g6.overlay.isNone) ""

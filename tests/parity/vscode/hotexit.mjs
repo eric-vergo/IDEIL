@@ -3,7 +3,8 @@
 // The hot-exit observations on the VS Code side (docs/decisions/WP7-TR15-hot-exit.md): what VS Code does
 // with its default `files.hotExit: onExit` to unsaved buffers after a hard kill (SIGKILL), on a save of a file
 // changed on disk since, for a file deleted meanwhile, on closing one unsaved tab, on a quit, with a damaged
-// backup, and with twenty unsaved buffers. One session (`node metrics.mjs hotexit`, through run.sh), several
+// backup, and with twenty unsaved buffers; and (session `quitdialog`, `quitDialog`) a quit while a modal
+// dialog is open, with VS Code's dialogs drawn in the page and with its native ones. One session (`node metrics.mjs hotexit`, through run.sh), several
 // launches of the pinned copy on one profile (drive.mjs `keepData`); it records what the window shows and the
 // backup files, and judges nothing. Workspace trust stays off (the harness's launch flags), so the restricted
 // case is not observed here.
@@ -145,4 +146,32 @@ export async function hotexit(o, res) {
   r.twenty.after = t20.filter((t) => t.dirty).length;
   r.twenty.labels = t20.map((t) => t.label);
   await d.quit(o, s);
+}
+
+// The session `quitdialog`: a quit (Cmd-Q) while the question of closing an unsaved tab is open, with the
+// dialog drawn in the page (`window.dialogStyle: custom`) and as a native sheet (`native`, the macOS default);
+// for each, whether the copy exited, how long it took, what was shown and the backups it left.
+export async function quitDialog(o, res) {
+  const r = (res.quitdialog = {});
+  const proj = path.join(o.out, 'fixtures', 'quitdialog');
+  fs.rmSync(proj, { recursive: true, force: true });
+  fs.mkdirSync(proj, { recursive: true });
+  fs.writeFileSync(path.join(proj, 'a.lean'), 'def a := 1\n');
+  for (const style of ['custom', 'native']) {
+    fs.rmSync(path.join(o.out, 'runs', 'hotexit'), { recursive: true, force: true });
+    const s = await d.launch({ ...o, keepData: true, extraSettings: { ...extra, 'window.dialogStyle': style } },
+      'hotexit', [proj]);
+    await sleep(6000);
+    await typeInto(s, path.join(proj, 'a.lean'), '-- unsaved ');
+    await sleep(1500);
+    await d.key(s, 'Meta+W');
+    await sleep(1500);
+    const before = await shown(s);
+    const tq = Date.now();
+    await d.key(s, 'Meta+Q');
+    for (let i = 0; i < 300 && !s.exited; i++) await sleep(50);
+    r[style] = { dialog: before.dialog, exited: s.exited, ms: Date.now() - tq,
+      shown: s.exited ? null : await shown(s).catch(() => null), backups: backups(o) };
+    await kill(o, s);
+  }
 }

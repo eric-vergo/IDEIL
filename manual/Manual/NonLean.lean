@@ -372,10 +372,12 @@ file := "GUI-shims-C-raylib"
   The frame's pace and the loop's event poll: frames that follow each other end on a grid one
   refresh interval of the window's display apart (the rate from GLFW, asked again every half second
   of drawing; `IDEIL_GUI_REFRESH` fixes it), the wait on a critical kqueue timer;
-  `ideil_gui_poll_events`, raylib's PollInputEvents at the start of every loop step. Why not Lean:
-  C: raylib's and GLFW's calls are C API, the timer is the kernel's; no new Objective-C is wanted.
-  Licence: Apache-2.0. Defines `now_ns`, `refresh_hz`, `ideil_gui_pace_interval`, `wait_until`,
-  `ideil_gui_pace_wait`, `ideil_gui_poll_events`.
+  `ideil_gui_poll_events`, raylib's PollInputEvents at the start of every loop step;
+  `ideil_gui_wake_loop`, Lean's way to end the loop's idle wait from any thread (an engine answer).
+  Why not Lean: C: raylib's and GLFW's calls are C API, the timer is the kernel's; no new
+  Objective-C is wanted. Licence: Apache-2.0. Defines `now_ns`, `refresh_hz`,
+  `ideil_gui_pace_interval`, `wait_until`, `ideil_gui_pace_wait`, `ideil_gui_poll_events`,
+  `ideil_gui_wake_loop`.
 
 : `c/ideil_gui_webq.c` (code)
 
@@ -848,6 +850,15 @@ file := "Build-bundle-and-gate-scripts"
   longer lists fails. Why not Lean: Python, not Lean: a gate over plain source text that must run
   without a build. Licence: Apache-2.0. Defines `strip_lean`, `lean_decls`, `lean_sites`,
   `c_sites`, `recursive`, `scan`, `check`, `selftest`, `main`.
+
+: `scripts/gui-flow-check.py` (code)
+
+  GUI flow gate: no scripted GUI flow (`tests/gui/*.txt`, the step lines the runners print) aims at
+  a window position, every flow that acts has an `expect`, no `expect` pattern holds a run of
+  spaces, and a `*_mouse.txt` flow has no `key` or `type` step; an allow-list names the few
+  exceptions with reasons. Why not Lean: Python, not Lean: a gate over plain text that must run
+  without a build. Licence: Apache-2.0. Defines `flow_errors`, `embed_errors`, `check`, `selftest`,
+  `main`.
 
 : `scripts/product-check.sh` (code)
 
@@ -1567,10 +1578,11 @@ file := "Test-suites-and-harness"
 
   The VS Code side of the hot-exit observations (session `hotexit` of metrics.mjs, through run.sh):
   unsaved buffers after a hard kill, a quit, a file changed or deleted on disk, a damaged backup,
-  twenty buffers, closing one unsaved tab; records the tabs, notifications, dialogs and backup
-  files. Why not Lean: Node, not Lean: it is the Playwright side of the harness, which drives an
-  Electron app over the DevTools protocol (drive.mjs). Licence: Apache-2.0. Defines `tabs`,
-  `shown`, `typeInto`, `kill`, `backups`, `start`, `hotexit`.
+  twenty buffers, closing one unsaved tab; and (session `quitdialog`) a quit while a modal dialog
+  is open, in-page and native; records the tabs, notifications, dialogs and backup files. Why not
+  Lean: Node, not Lean: it is the Playwright side of the harness, which drives an Electron app over
+  the DevTools protocol (drive.mjs). Licence: Apache-2.0. Defines `tabs`, `shown`, `typeInto`,
+  `kill`, `backups`, `start`, `hotexit`, `quitDialog`.
 
 : `tests/parity/vscode/run.sh` (code)
 
@@ -1616,7 +1628,8 @@ file := "Test-suites-and-harness"
   `kv`, `num`, `read_log`, `far_jump_frame`, `far_jumps`, `find_line`, `frame_after`,
   `frame_before`, `step_latency`, `stats`, `cpu_percent`, `row`, `m1`, `m2`, `m3`, `m4`, `m6`,
   `goal_parts`, `m7`, `m5m7m8`, `m9`, `m10`, `m11`, `m12`, `collect`, `fmt`, `verdict`, `markdown`,
-  `gate`, `write`, `m7_log`, `selftest`, `ps_table`, `tree`, `sample_tree`, `series`, `main`.
+  `gate`, `write`, `m7_log`, `selftest`, `ps_table`, `tree`, `sample_tree`, `series`, `main`,
+  `parts_of`.
 
 : `tests/parity/ideil/launch_stamp.py` (code)
 
@@ -1971,7 +1984,7 @@ file := "QA-and-review-tools"
   `tests/parity/ideil/parity.py`. Why not Lean: Shell, not Lean: it launches the built app and
   engine as black boxes from outside, around the locks. Licence: Apache-2.0. Defines
   `stop_burners`, `drop_lock`, `take_lock`, `loadavg`, `meta`, `want`, `drive`, `gui_pid`,
-  `m7steps`.
+  `m7steps`, `part`.
 
 : `docs/qa/round7/tools/q.sh` (code)
 

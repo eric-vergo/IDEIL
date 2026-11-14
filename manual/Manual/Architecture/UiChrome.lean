@@ -169,10 +169,11 @@ scrolled by part of a row its cells are drawn one row taller ({name}`Ideil.UI.sc
 window over the body one row longer and the input line in the row under the panel), and
 {name}`Ideil.UI.PxPanel.scratchOps` draws the window moved and the input line in place over the
 panel's tile at rest; {name}`Ideil.UI.PxPanel.scratchNextRow` feeds the hit map's `nextRow`. The GUI
-shell keeps the point pass's state when only a hover's scroll range changed (`IdeilGui.pxEvents`,
-`IdeilGui.pxSame`), so a wheel over a hover scrolls it. The terminal UI scrolls by rows and its
-frames are unchanged; the terminal panel, the menus, an image tab (where the wheel zooms) and the
-theme designer's lists in the terminal keep their own rules.
+shell runs the point pass (`IdeilGui.pxEvents`) through `IdeilGui.pxPass`, which returns the whole
+state, the events left for the reducer and whether anything changed, and keeps the whole returned
+state, so a wheel over a hover scrolls it and no list of fields has to be kept up to date. The
+terminal UI scrolls by rows and its frames are unchanged; the terminal panel, the menus, an image
+tab (where the wheel zooms) and the theme designer's lists in the terminal keep their own rules.
 
 # Smooth Scrolling
 %%%
@@ -191,10 +192,16 @@ that scroll by points get their notch's points posted frame by frame through the
 ({name}`Ideil.UI.SmoothScroll.WheelRun`, {name}`Ideil.Term.Mouse`'s `easedPt`;
 {name}`Ideil.UI.State.easedSurface` names them, the OUTLINE section, the Key Reference and the
 scratchpad included), so each keeps its clamp and its rows, and the posted points add up to the
-notch's distance exactly. The shell's tick advances the eases; while one runs the loop draws every
-refresh through the frame pacing and idles again once it is over. A trackpad's precise deltas, a
-press on the scroll bar, a resize and the terminal are not eased; the observations behind each rule
-are in the decision record.
+notch's distance exactly. The shell's tick marks the eases due and they advance after the batch's
+events ({name}`Ideil.UI.State.easeFrame`, through {name}`Ideil.UI.State.afterEvents`, which the
+shell calls once per batch), so a press in the batch meets the state that was drawn; while an ease
+runs the loop draws every refresh through the frame pacing and idles again once it is over. An ease
+belongs to one surface and one document: the editor's ease is keyed by group and path and ends at
+its target on its own document when another is shown, and a wheel run is posted only while the
+reducer routes its point to its surface and the surface shows what it showed at the notch
+({name}`Ideil.UI.State.postRun`, {name}`Ideil.UI.State.surfaceOwner`). A trackpad's precise deltas,
+a press on the scroll bar, a resize and the terminal are not eased; the observations behind each
+rule are in the decision record.
 
 # The Chrome as Operations
 %%%

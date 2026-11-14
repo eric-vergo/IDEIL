@@ -15,7 +15,7 @@ Run from `LeanTests/Gui.lean`'s `main`. The display-rate pace itself is the back
 (`docs/decisions/WP7-FE6-pacing.md`):
 
 1. `tickPlan`, pure: when a tick draws, when it waits for input and how long, when a frame only
-   background work wants is held back;
+   background work wants is held back (never one that shows an engine answer's new goals);
 2. the step's event poll (`Backend.gatherInput`) comes before the step reads any input, so input
    the poll delivers is drawn in that step's frame, not the next one;
 3. an idle wait that an event ended does not by itself draw a frame: an event that changes
@@ -72,6 +72,8 @@ def run (check : Check) : IO Unit := do
     (tickPlan { bg with fading := true } == .draw) ""
   check "pace: a change within bgQuietMs of input is never held"
     (tickPlan { bg with inputAt := 9800 } == .draw) ""
+  check "pace: an engine answer that changed the goals, long after input: drawn now, not held"
+    (tickPlan { bg with answer := true } == .draw) s!"{repr (tickPlan { bg with answer := true })}"
   -- 2. the poll first; what it delivers is drawn in the same step
   let (r, b) ← V3Chrome.pxShell 1440 900
   let log ← IO.mkRef #[]

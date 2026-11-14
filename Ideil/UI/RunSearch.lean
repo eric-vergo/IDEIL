@@ -76,7 +76,8 @@ def startSearch (s : State) (q : String) : State × Array Cmd :=
     { st with query := q, hits := #[], truncated := false, running := some id, nextId := id + 1,
               root := root, openPaths := docs.map (·.1), pendingOpen, filesDone := 0,
               filesTotal := 0 }
-  let s := { s with panel := { s.panel with searchSel := 0, searchScroll := 0 } }
+  let pn := s.panel.dropView .search
+  let s := { s with panel := { pn with searchSel := 0, searchScroll := 0 } }
   (s.showSearchTab, #[.io (.searchFiles id root sq)])
 
 /-! ### The Search tab's toggles -/

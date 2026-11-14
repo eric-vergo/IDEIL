@@ -556,17 +556,16 @@ def run (check : Check) : IO Unit := do
   let script ← IO.FS.readFile "tests/gui/dialogs_mouse.txt"
   let steps := (Script.parse script).toOption.getD #[]
   check "M1 script: parses, mouse-only steps"
-      (steps.size > 10 && (script.splitOn "\n").all fun ln =>
-    let w := (ln.trimAscii.toString.splitOn " ").head!
-    w.isEmpty || w.startsWith "#" ||
-    ["wait", "move", "mouse", "menu", "resize", "shot", "quit"].contains w) ""
-  check "M1 script: the menu items and the pinned cells"
+      (steps.size > 10 && LeanTests.Support.Flow.mouseOnly script) ""
+  check "M1 script: the menu items and the named targets, each step checked by an expect"
       (["menu IDEiL Quit IDEiL", "menu File Close Tab", "menu Edit Find", "menu Help Key Reference",
           "menu Edit Toggle Line Comment"].all
       (fun m => (script.splitOn m).length > 1) &&
-    [sc.quitCancel, sc.closeCancel, sc.findNext, sc.findCase, sc.findClose, sc.helpClose,
-      sc.hoverLink].all (fun (c, rw) => (script.splitOn s!"mouse press {c} {rw}").length > 1) &&
-    (script.splitOn s!"mouse press {sc.wordP.1} {sc.wordP.2} left 2").length > 1 &&
-    (script.splitOn s!"move {sc.hoverAnchor.1} {sc.hoverAnchor.2}").length > 1) ""
+    LeanTests.Support.Flow.presses script ["dialog.button:Cancel", "find.next", "find.case",
+      "find.close", "help.close", "hover.link", "text:#eval_double"] &&
+    LeanTests.Support.Flow.hasStep script "mouse press @text:p_q_: left 2" &&
+    LeanTests.Support.Flow.hasStep script "move @text:hp_:_p" &&
+    LeanTests.Support.Flow.expects script ≥ 20)
+    s!"{sc.quitCancel} {sc.wordP}"
 
 end M1Dialogs

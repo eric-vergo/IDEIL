@@ -86,8 +86,10 @@ def edPt (s : State) : Nat × Nat :=
     | none => (600, 300)
   | none => (600, 300)
 
-/-- `s` after a tick at `now` (the shell's clock). -/
-def tick (s : State) (now : Nat) : State := R6B5aHit.settle (update s (.tick now)).1
+/-- `s` after a tick at `now` (the shell's clock) and the step after the batch
+(`State.afterEvents`, which advances the eases). -/
+def tick (s : State) (now : Nat) : State :=
+  R6B5aHit.settle (update s (.tick now)).1.afterEvents.1
 
 /-- `s` after ticks at `ts`, with the editor's position after each. -/
 def ticks (s : State) (ts : List Nat) (pos : State → Nat) : State × List Nat :=
@@ -216,7 +218,7 @@ def setting (check : Check) : IO Unit := do
 /-- A wheel event `up` or down at (`x`, `y`) through the shell's point events and the reducer,
 settled (`amount`: hundredths of a step, 0 a notch). -/
 def wheelAt (s : State) (x y : Nat) (up : Bool) (amount : Nat := 0) : State :=
-  let (s, ms) := pxEvents s #[PaneScroll.at_ s (if up then .wheelUp else .wheelDown) x y amount]
+  let (s, ms, _) := pxPass s #[PaneScroll.at_ s (if up then .wheelUp else .wheelDown) x y amount]
   R6B5aHit.settle (ms.foldl (fun s m => (update s (.mouse m)).1) s)
 
 /-- The build output by points (VS Code's Output view scrolls by pixels). -/

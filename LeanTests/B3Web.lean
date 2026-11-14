@@ -28,6 +28,7 @@ namespace B3Web
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check evs guiDoc)
+open LeanTests.Support (Flow.mouseOnly Flow.presses Flow.hasStep Flow.expects)
 
 private def key (k : Key) (m : Mods := {}) : Event := .key k m
 
@@ -117,11 +118,8 @@ def run (check : Check) : IO Unit := do
     ((Script.parse "menu View Close Web View\n").toOption.any (·.size == 1)) ""
   let script ← IO.FS.readFile "tests/gui/web_view_mouse.txt"
   let steps := (Script.parse script).toOption.getD #[]
-  check "B3 script: mouse-only steps" (steps.size > 4 && (script.splitOn "\n").all fun ln =>
-    let w := (ln.trimAscii.toString.splitOn " ").head!
-    w.isEmpty || w.startsWith "#" || ["wait", "move", "mouse", "menu", "resize", "shot",
-      "quit"].contains w) ""
-  check "B3 script: clicks the pinned row"
-    ((script.splitOn s!"mouse press {scriptRow.1} {scriptRow.2}").length > 1) ""
+  check "B3 script: mouse-only steps" (steps.size > 4 && Flow.mouseOnly script) ""
+  check "B3 script: presses the prompt's row by name, each step checked"
+    (Flow.presses script ["pick.row:0"] && Flow.expects script ≥ 3) s!"{scriptRow}"
 
 end B3Web

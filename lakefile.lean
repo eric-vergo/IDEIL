@@ -977,6 +977,9 @@ test_libs
   -- FX7 begin
   | FarJumpTests FarJump  -- far jumps in very large files: the frame, the catch-up, the outline
   -- FX7 end
+  -- FX-FE2 begin
+  | ViewConsistencyTests ViewConsistency  -- a changed view drawn in its normal form, presses on it
+  -- FX-FE2 end
   -- FX3 begin
   | GoalTimingTests GoalTiming  -- when the infoview asks for the goals after cursor moves
   -- FX3 end
@@ -1032,6 +1035,10 @@ test_libs
   -- FX-BP begin
   | ServePolicyTests ServePolicy  -- the content policy of every response of the site server
   -- FX-BP end
+  -- FX13 begin
+  | QuitFromDialogTests QuitFromDialog  -- the quit key while a dialog is open quits
+  | GuiFlowHarnessTests GuiFlowHarness  -- the flows' harness: target offsets, quit with a dialog
+  -- FX13 end
   -- FX-TR1 begin
   | WebLinkSourceTests WebLinkSource  -- where a web page comes from: its links, schemes, Scratchpad
   -- FX-TR1 end

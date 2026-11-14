@@ -46,6 +46,8 @@ tag := "api-IdeilGui.Raylib-defs"
 
 {apiDecl IdeilGui.Raylib.rlIdle}
 
+{apiDecl IdeilGui.Raylib.rlWake}
+
 {apiDecl IdeilGui.Raylib.rlSetAppearance}
 
 {apiDecl IdeilGui.Raylib.rlSystemLight}

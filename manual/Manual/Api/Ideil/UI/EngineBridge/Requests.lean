@@ -29,6 +29,10 @@ shortTitle := "UI.EngineBridge.Requests"
 tag := "api-Ideil.UI.EngineBridge.Requests-defs"
 %%%
 
+{apiDecl Ideil.UI.EngineBridge.answerWake}
+
+{apiDecl Ideil.UI.EngineBridge.answerWoke}
+
 {apiDecl Ideil.UI.EngineBridge.startGoals}
 
 {apiDecl Ideil.UI.EngineBridge.startSemTokens}

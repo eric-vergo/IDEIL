@@ -158,6 +158,8 @@ def main (args : List String) (extraUsage : String := "") : IO UInt32 := do
       (← Script.fromEnv) (← Raylib.driver)
       ((← Ideil.Rt.TestHooks.get .guiShot).map (·, shotMs))
       (← Ideil.Rt.TestHooks.nat .guiQuitMs 0)
+  -- an engine answer that changes the goals ends the loop's idle wait (`EngineBridge.startGoals`)
+  EngineBridge.answerWake.set Raylib.rlWake
   -- a test build with a hook set says so in the window title
   let mark ← Ideil.Rt.TestHooks.titleMark
   let b := if mark.isEmpty then b else { b with setTitle := fun t => b.setTitle (t ++ mark) }

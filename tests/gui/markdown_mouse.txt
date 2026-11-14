@@ -2,28 +2,36 @@
 # copy of tests/fixtures/md/basic.md (one tab). View > Markdown: Open Preview opens the preview tab;
 # a click on its H1 row folds the heading; [Edit source] switches back to the source tab; a right
 # press on the source tab and a click on the tab menu's `Open Preview to the Side` brings the
-# preview back. Only wait/move/mouse/menu/resize/shot/quit steps. The cells are pinned by
-# LeanTests/C2Markdown.lean ("script cells").
+# preview back. Only wait/move/mouse/menu/resize/shot/quit steps on named and text targets (`@text:` the
+# heading's row and `[Edit source]`, `@tab:`, `menu.item:` the menu row `menu.item:`), each checked by an `expect`.
 resize 100 32
 wait 1500
 menu View Markdown: Open Preview
-wait 600
+expect tab = Preview: basic.md
+expect screen ~ A formalization
+wait 300
 shot markdown_mouse_preview.png
-move 40 3
-mouse press 40 3
-mouse release 40 3
-wait 400
+move @text:▾_Rokicki's_Constant
+mouse press @text:▾_Rokicki's_Constant
+mouse release @text:▾_Rokicki's_Constant
+expect screen !~ A formalization
+wait 300
 shot markdown_mouse_folded.png
-mouse press 55 2
-mouse release 55 2
-wait 400
+mouse press @text:[Edit_source]
+mouse release @text:[Edit_source]
+expect tab = basic.md
+wait 300
 shot markdown_mouse_source.png
-mouse press 33 1 right
-mouse release 33 1 right
-wait 400
+mouse press @tab:basic.md right
+mouse release @tab:basic.md right
+expect overlay ~ menu
+wait 300
 shot markdown_mouse_tabmenu.png
-mouse press 38 6
-mouse release 38 6
-wait 600
+mouse press @menu.item:Open_Preview_to_the_Side
+mouse release @menu.item:Open_Preview_to_the_Side
+expect overlay = none
+expect tab = Preview: basic.md
+expect tabs2 = basic.md
+wait 300
 shot markdown_mouse.png
 quit

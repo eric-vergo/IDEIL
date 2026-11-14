@@ -1,26 +1,26 @@
 # Round 4 W2, run 1 of scripts/gui-session-check.sh: launched on the folder proj/ (A.lean,
 # B.lean) with IDEIL_SESSION in the check's out dir, IDEIL_CHROME=on, IDEIL_ENGINE=off. Two tree
 # rows open two tabs, the command bar's infoview glyph shows the infoview, the sidebar border is
-# dragged from 28 to 36 columns; the close button quits (clean buffers: no prompt) and the quit
-# saves the session. Mouse-only: wait move mouse menu resize shot quit. Cells pinned by
-# LeanTests/W2Session.lean (`ScriptCells`, 140x40, the command bar and the chrome on).
+# dragged 56 points wider (from 196 to 252 points: 28 to 36 cells of 7 points); the close button quits
+# (clean buffers: no prompt) and the quit saves the session. Mouse-only: wait move mouse menu resize shot quit
+# steps on named targets, each checked by an `expect`.
 resize 140 40
 wait 1500
-# the tree: the root row 1, A.lean row 2 (takes the Welcome tab's place), B.lean row 3
-mouse press 5 2
-mouse release 5 2
-wait 800
-mouse press 5 3
-mouse release 5 3
-wait 800
-# the bar's infoview glyph (cols - 2)
-mouse press 138 0
-mouse release 138 0
-wait 500
-# the sidebar border (column 27) to column 35
-mouse press 27 12
-mouse drag 35 12
-mouse release 35 12
-wait 500
+expect target card:sidebar ~ 196
+mouse press @tree:A.lean
+mouse release @tree:A.lean
+expect tab = A.lean
+mouse press @tree:B.lean
+mouse release @tree:B.lean
+expect tab = B.lean
+expect tabs ~ A.lean
+mouse press @title.infoview
+mouse release @title.infoview
+expect infoview = true
+mouse press @sash:sidebar
+mouse drag @sash:sidebar by 56 0
+mouse release @sash:sidebar
+expect target card:sidebar ~ 252
+wait 300
 shot session_mouse_1.png
 quit

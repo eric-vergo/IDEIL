@@ -6,6 +6,7 @@ wait 1500
 key C-End
 key Enter
 type -- 2ᵏ⁺¹ αᵒᵈ xᵢ Aᵀ fᵐᵒᵖ dₖ 2⁻⁽ᵏ⁺¹⁾ 𝓝 ᴬᴮᶜ
+expect line = -- 2ᵏ⁺¹ αᵒᵈ xᵢ Aᵀ fᵐᵒᵖ dₖ 2⁻⁽ᵏ⁺¹⁾ 𝓝 ᴬᴮᶜ
 wait 800
 shot qa7_403_modifiers.png
 quit

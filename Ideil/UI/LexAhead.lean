@@ -41,6 +41,8 @@ structure Seed where
   gen : Nat
   /-- The change from `hl.snap` to `lines`, when they differ. -/
   diff? : Option LineDiff := none
+  /-- The job's number (`State.nextJob`): the answer is taken only by the tab that asked for it. -/
+  job : Nat := 0
 deriving Inhabited
 
 instance : BEq Seed := ⟨fun a b => a.gen == b.gen && a.hl.gen == b.hl.gen && a.kind == b.kind⟩
@@ -58,6 +60,8 @@ structure Answer where
   math : MathScan.Cache
   /-- The lines lexed and scanned by the task. -/
   work : Nat := 0
+  /-- The number of the job it answers (`Seed.job`). -/
+  job : Nat := 0
 deriving Inhabited
 
 instance : BEq Answer := ⟨fun a b => a.gen == b.gen && a.hl.valid == b.hl.valid &&
@@ -79,14 +83,15 @@ def run (s : Seed) : Answer :=
           d₀.andThen d s.hl.snap.size s.lines.size
     -- (its `gen` is the answer's version number: the reducer compares it with the tab's)
     s.math.ensure s.kind s.gen s.lines hl.startState s.lines.size d?
-  { gen := s.gen, hl, math, work := hl.lastLexed + (math.valid - min math.valid s.math.valid) }
+  { gen := s.gen, hl, math, work := hl.lastLexed + (math.valid - min math.valid s.math.valid),
+    job := s.job }
 
 /-- The seed of the next task when the tab's text moved on from the answer's version to the
 cache `cur` describes (version `cur.gen`): the change is `cur.diffSince a.gen` while the log holds
 it, else found by the task's own comparison of the two texts. -/
-def rebase (a : Answer) (cur : HighlightCache) (kind : MathScan.DocLang) : Seed :=
+def rebase (a : Answer) (cur : HighlightCache) (kind : MathScan.DocLang) (job : Nat) : Seed :=
   -- the answer's caches describe version `a.gen`: numbered so, the change applies to them
   { hl := { a.hl with gen := a.gen, log := cur.log }, math := a.math, kind, lines := cur.snap,
-    gen := cur.gen, diff? := cur.diffSince a.gen }
+    gen := cur.gen, diff? := cur.diffSince a.gen, job }
 
 end Ideil.UI.LexAhead

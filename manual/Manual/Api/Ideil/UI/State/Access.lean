@@ -39,6 +39,8 @@ tag := "api-Ideil.UI.State.Access-defs"
 
 {apiDecl Ideil.UI.State.cur}
 
+{apiDecl Ideil.UI.State.nextJob}
+
 {apiDecl Ideil.UI.State.modifyDoc}
 
 {apiDecl Ideil.UI.State.buf}

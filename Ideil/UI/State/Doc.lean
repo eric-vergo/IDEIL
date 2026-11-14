@@ -208,14 +208,14 @@ structure EditorDoc where
   symbolsSyn : Bool := false
   /-- The `editGen` the syntactic outline was computed for, and when (ms). -/
   symbolsSynAt : Option (Nat × Nat) := none
-  /-- A large file's syntactic outline being computed in a task (`AppJob.leanOutline`): the
-  `editGen` it is for, and when it was asked for (ms). -/
+  /-- A large file's syntactic outline being computed in a task (`AppJob.leanOutline`): the job's
+  number (`State.nextJob`, which its answer names), and when it was asked for (ms). -/
   symbolsSynJob : Option (Nat × Nat) := none
-  /-- The lexer's catch-up being computed in a task (`AppJob.lexAhead`): the highlight `gen` it
-  is for, and when it was asked for (ms). -/
+  /-- The lexer's catch-up being computed in a task (`AppJob.lexAhead`): the job's number
+  (`State.nextJob`, which its answer names), and when it was asked for (ms). -/
   lexAhead? : Option (Nat × Nat) := none
   /-- A large file's engine outline being merged with the syntactic one in a task
-  (`AppJob.outlineMerge`): the `editGen` it is for. -/
+  (`AppJob.outlineMerge`): the job's number (`State.nextJob`, which its answer names). -/
   outlineMerge? : Option Nat := none
   /-- The symbols around the cursor (`enclosingSyms`), for (cursor, a fingerprint of `symbols`):
   refreshed once per frame by `prepareFrame` instead of a scan of every symbol each time the

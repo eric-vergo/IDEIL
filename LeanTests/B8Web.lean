@@ -399,12 +399,11 @@ private def scriptPart (check : Check) : IO Unit := do
   check "B8 reloadCell is the ⟳ button" (hasJob c (· == .webTabGo 1 "reload")) s!"{reloadCell}"
   let script ← IO.FS.readFile "tests/gui/web_tab_mouse.txt"
   let steps := (Script.parse script).toOption.getD #[]
-  check "B8 script: mouse-only steps" (steps.size > 10 && (script.splitOn "\n").all fun ln =>
-    let w := (ln.trimAscii.toString.splitOn " ").head!
-    w.isEmpty || w.startsWith "#" || ["wait", "move", "mouse", "menu", "resize", "shot",
-      "quit"].contains w) ""
-  check "B8 script: clicks the pinned ⟳ cell"
-    ((script.splitOn s!"mouse press {reloadCell.1} {reloadCell.2}").length > 1) s!"{reloadCell}"
+  check "B8 script: mouse-only steps"
+    (steps.size > 10 && LeanTests.Support.Flow.mouseOnly script) ""
+  check "B8 script: presses ⟳ and the prompt's row by name, each step checked"
+    (LeanTests.Support.Flow.presses script ["web:reload", "pick.row:0"] &&
+      LeanTests.Support.Flow.expects script ≥ 10) s!"{reloadCell}"
   check "B8 script: the menu rows exist"
     (["Move Web Page to New Window", "Dock Web Page", "Close Web View",
     "Move Tab to Other Group"].all fun t =>

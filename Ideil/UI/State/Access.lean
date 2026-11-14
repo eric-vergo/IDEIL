@@ -43,6 +43,9 @@ def dialog? (s : State) : Option Dialog :=
 
 /-- The active document (the default `EditorDoc` if `active` is out of range). -/
 def cur (s : State) : EditorDoc := s.docs.getD s.active default
+/-- A new number for a tab's background job (`State.jobSeq`, never given twice in a run), and the
+state that has given it. -/
+def nextJob (s : State) : State × Nat := ({ s with jobSeq := s.jobSeq + 1 }, s.jobSeq + 1)
 /-- `s` with `f` applied to the active document. -/
 def modifyDoc (s : State) (f : EditorDoc → EditorDoc) : State :=
   { s with docs := s.docs.modify s.active f }

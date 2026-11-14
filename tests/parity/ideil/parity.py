@@ -15,10 +15,13 @@ The run directory (scripts/parity.sh): feel/<scenario>.json (scripts/trace-stats
 docs/qa/round8/feel-baseline/run.sh's scenarios) and feel/idle-*.cpu; launch/launch-<k>.log (M4); big/big.log
 (M6); rok/rok.log and rok.mem (M5, M7, M8, M9 with a Lean file); m7/m7.log (M7 alone, when rok/rok.log is not
 there); m10/goals.txt and m10/type-{idle,burn}.json
-(M10); m11/elab.txt (scripts/elab-parity.sh --server, M11); meta.json (commit, binary, load averages).
+(M10); m11/elab.txt (scripts/elab-parity.sh --server, M11); meta.json (commit, binary, load averages, and
+`parts`: the parts of the runner that ran, from its `--only` and the project copies it was given).
 
 Each row has a mode: `fail` rows fail the gate when IDEiL misses the target or the probe produced nothing;
-`report` rows are shown and never fail it. A metric becomes `fail` when the package that owns it has landed and
+`report` rows are shown and never fail it; `not run` rows belong to a part of the runner that did not run (not
+selected with `--only`, or without its project copy), so they neither pass nor fail (a run directory without
+`parts` in its meta.json counts every part as run). A metric becomes `fail` when the package that owns it has landed and
 it passed with margin in five consecutive runs on this machine (docs/decisions/WP7-FE2-parity.md); MODES below
 is the one place that says which.
 
@@ -490,12 +493,34 @@ def m12(rows, d):
         "ms", "median %s" % (get(stats(lat), "median")))
 
 
+# The runner's part (scripts/parity.sh --only) that measures each metric's rows: M7 comes from `rok` or from `m7`
+# alone; M9's first two rows are the feel runner's, its row with the file checked is `rok`'s.
+PARTS = {"M1": ("feel",), "M2": ("feel",), "M3": ("feel",), "M4": ("launch",), "M5": ("rok",), "M6": ("big",),
+         "M7": ("rok", "m7"), "M8": ("rok",), "M9": ("feel",), "M10": ("m10",), "M11": ("m11",), "M12": ("rok",)}
+
+
+def parts_of(f, r):
+    """The parts that measure row r, which collect function f appended."""
+    if f is m5m7m8 and r["metric"] == "M9":
+        return ("rok",)
+    return PARTS.get(r["metric"], ())
+
+
 def collect(d):
-    """Every metric's rows for run directory d, with the run's metadata."""
+    """Every metric's rows for run directory d, with the run's metadata; the rows of parts that did not run
+    (meta.json's `parts`) are marked `not run`."""
     rows = []
+    meta = load(os.path.join(d, "meta.json")) or {}
+    ran = meta.get("parts")
     for f in (m1, m2, m3, m4, m5m7m8, m6, m9, m10, m11, m12):
+        n = len(rows)
         f(rows, d)
-    return {"meta": load(os.path.join(d, "meta.json")) or {}, "rows": rows}
+        for r in rows[n:]:
+            ps = parts_of(f, r)
+            if ran is not None and ps and not set(ps) & set(ran):
+                r["mode"], r["pass"] = "not run", None
+                r["note"] = "not run (part %s not selected)" % " or ".join(ps)
+    return {"meta": meta, "rows": rows}
 
 
 def fmt(v):
@@ -509,6 +534,8 @@ def fmt(v):
 
 def verdict(r):
     """PASS / FAIL for a failing row (a missing figure fails), else the comparison's result in lower case."""
+    if r["mode"] == "not run":
+        return "not run"
     if r["mode"] == "fail":
         return "PASS" if r["pass"] else "FAIL"
     return {True: "pass (report)", False: "miss (report)", None: "report"}[r["pass"]]
@@ -624,6 +651,26 @@ def selftest():
             f = [x for x in gate(collect(t)) if x.startswith("M7 goals")]
             if bool(f) != want:
                 errs.append("M7 at %s ms: the gate %s" % (ms, "passed" if want else "failed: %s" % f))
+        # `--only m7`: the feel runner's rows (M1, M2 fail when their figures are missing in a full run) are not run,
+        # the gate checks M7 alone; a part that was selected and left no figure still fails
+        for p in os.listdir(os.path.join(t, "feel")):
+            os.remove(os.path.join(t, "feel", p))
+        write(os.path.join(t, "m7", "m7.log"), m7_log(40))
+        write(os.path.join(t, "meta.json"), {"parts": ["m7"]})
+        res7 = collect(t)
+        if gate(res7):
+            errs.append("--only m7 fails rows of parts not selected: %s" % gate(res7))
+        if [r for r in res7["rows"] if r["metric"] in ("M1", "M2") and r["mode"] != "not run"]:
+            errs.append("--only m7: M1 or M2 rows not marked not run")
+        if "| not run |" not in markdown(res7):
+            errs.append("--only m7: the table does not say not run")
+        if [r for r in res7["rows"] if r["key"] == "M7 goals" and (r["mode"] != "fail" or not r["pass"])]:
+            errs.append("--only m7: the M7 row is not checked")
+        write(os.path.join(t, "meta.json"), {"parts": ["m7", "feel"]})
+        if not [x for x in gate(collect(t)) if x.startswith("M2 ")]:
+            errs.append("feel selected without its figures does not fail M2")
+        os.remove(os.path.join(t, "meta.json"))
+        put(good)
         os.remove(os.path.join(t, "m7", "m7.log"))
         # a report row never fails the gate, however far it misses
         bad = json.loads(json.dumps(good))
@@ -716,7 +763,9 @@ def main(argv):
     for x in f:
         print("parity gate: FAIL %s" % x)
     n = sum(1 for r in res["rows"] if r["mode"] == "fail")
-    print("parity: %s (%d failing rows checked, %d reported)" % ("FAIL" if f else "PASS", n, len(res["rows"]) - n))
+    k = sum(1 for r in res["rows"] if r["mode"] == "not run")
+    print("parity: %s (%d failing rows checked, %d reported, %d not run)" % (
+        "FAIL" if f else "PASS", n, len(res["rows"]) - n - k, k))
     return 1 if f else 0
 
 

@@ -11,7 +11,8 @@ of injected input, a program that receives the URLs IDEiL opens, the terminal pa
 screenshot and a timed close, the programs IDEiL runs as its engine worker, its viewer window, its
 blueprint site generator and its kernel checkers, the trust store (a file that may trust every
 folder, or trust switched off), the native file dialogs, and the web tab's test page, its handling
-of other sites and the documentation site Open in Docs links to. In a shipped app those same
+of other sites, the documentation site Open in Docs links to, and a delay of the infoview's goals
+answer. In a shipped app those same
 variables would let any process of the user that can set the environment of a later launch
 (`launchctl setenv`) run a program of its choice whenever IDEiL opens a link or a Lean file, or
 drive the UI from a file. So IDEiL is built in two flavours from one tree:
@@ -96,6 +97,9 @@ inductive Hook where
   | webExternal
   /-- The documentation site Open in Docs links to, in place of Mathlib's online docs. -/
   | docsBase
+  /-- Milliseconds the infoview's goals answer is held back after the engine gave it (a slow
+  answer, for the frame loop's pacing tests). -/
+  | goalsDelayMs
 deriving BEq, Inhabited
 
 /-- Every hook, in declaration order. -/
@@ -103,7 +107,8 @@ def Hook.all : Array Hook :=
   #[.guiScript, .guiDemo, .guiShot, .guiShotMs, .guiShotDir, .guiShotCanvas, .guiQuitMs,
     .guiUnfocused, .guiInject, .guiBackground, .openUrl, .shell, .shellArgs, .guiTileShift,
     .guiSubptSample, .libraryCatalogue, .workerExe, .guiBin, .blueprintGenerator, .trust,
-    .toolchain, .guiNoDialogs, .webTestUrl, .webExternal, .docsBase]
+    .toolchain, .guiNoDialogs, .webTestUrl, .webExternal, .docsBase,
+    .goalsDelayMs]
 
 /-- What a build reads its hooks through: the value of each hook and the variable names to keep
 out of the terminal panel's environment. -/

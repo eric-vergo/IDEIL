@@ -6,6 +6,7 @@
 # Sessions (metrics.mjs): prepare, probe, launch (M4), feel (M1 M2 M3), large (M6), lean (M5 M7 M8
 # M9 M10; --project an APFS copy of /tmp/rok5), load (M10 alone; same), pnt (M11 M12; --project a
 # copy of /tmp/pnt7), hotexit (no measurement, no timing lock: VS Code's hot exit observed, hotexit.mjs),
+# quitdialog (as hotexit: a quit while a modal dialog is open),
 # scrollobs and smoothobs (observations of scrolling; no timing lock).
 # Order of what it does:
 #   1. crashpad-off, a scratch HOME (scripts/home-isolate.sh), the owner's VS Code environment removed
@@ -82,7 +83,7 @@ forget_copy() {
 
 if [ "$inner" = 1 ]; then
   # Inside the GUI lock: the timing lock for measuring sessions, then the driver.
-  case "$session" in prepare|probe|hotexit|scrollobs|smoothobs) ;; *) take_lock ;; esac
+  case "$session" in prepare|probe|hotexit|quitdialog|scrollobs|smoothobs) ;; *) take_lock ;; esac
   trap 'drop_lock' EXIT
   trap 'drop_lock; exit 143' TERM INT
   node "$here/metrics.mjs" "$session" --exe "$exe" --scratch "$scratch" --out "$out" ${args[@]+"${args[@]}"}
