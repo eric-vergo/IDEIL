@@ -350,7 +350,10 @@ def bridgeTests (ck : Check) (root : System.FilePath) : IO Unit := do
 
 /-- The main thread's part of an answer: ranking the server's 1,000 rows for a query with VS Code's
 scorer (`QuickPick.wsRank`, run on every key typed while the picker is open) stays under 16 ms (a
-frame at 60 Hz). A timing unit (`gui-timing`, under the timing lock). -/
+frame at 60 Hz). The process's CPU time is read in centiseconds, so each measurement ranks the
+query ten times and counts a tenth; of three measurements the fastest counts, so one that the
+scheduler interrupts does not fail the check, while a slower ranker slows all three. A timing unit
+(`gui-timing`, under the timing lock). -/
 def timing (ck : Check) : IO Unit := do
   let items : Array PickItem := (Array.range 1000).map fun i =>
     { label := s!"Complex.weierstrassFactor_lemma_{i}_of_zeta_bound",
@@ -360,13 +363,17 @@ def timing (ck : Check) : IO Unit := do
     let load ← LeanTests.Support.loadAvg
     let mut worst := 0
     for q in ["w", "weier", "wfz", "zeta bound", "Complex.weierstrassFactor_lemma_999"] do
+      let mut best := 1000000
       for _ in [0:3] do
-        let (r, ms, _) ← LeanTests.Support.timedPure fun _ => QuickPick.wsRank q items
-        if r.size > 1000 then worst := worst + 1000
-        worst := max worst ms
+        -- ten rankings in one reading (the query passed in each time, so none is shared)
+        let (n, ms, _) ← LeanTests.Support.timedPure fun _ =>
+          (List.replicate 10 q).foldl (fun acc q => acc + (QuickPick.wsRank q items).size) 0
+        if n > 10 * 1000 then worst := worst + 1000
+        best := min best ((ms + 9) / 10)
+      worst := max worst best
     return (worst, load)
   ck s!"workspace symbols timing: 1,000 rows ranked in at most 16 ms \
-    (worst {worst} ms, load {load})"
+    (slowest query's best of 3: {worst} ms, load {load})"
     (worst ≤ 16) ""
 
 /-- Every check of this module. -/

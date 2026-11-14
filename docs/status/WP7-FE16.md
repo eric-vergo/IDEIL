@@ -40,3 +40,12 @@ done). Scratch `/tmp/fe16-*`.
       trust-suites, toolchain-suites, proofs PASS; manual chapters Guide.Lean, Architecture.Project, the two
       references and the new API pages built.
 - [x] 8. `/tmp/pnt7-fe16` and `/tmp/fe16-*` removed.
+- [x] 9. Landing round 1: main `ec05db82` merged (`a36d3f7a`; `AppMsg.lean`, `TrustPolicy.lean`, `Gui.lean`,
+      FEATURES, coverage: both sides kept). `WorkspaceSymbols.timing` read the process's CPU time in
+      centiseconds on one ranking (10 or 20 ms), so it failed about one run in three on a quiet machine; it
+      now ranks each query ten times per reading (4-10 ms per ranking over five runs, load 5-9). After the
+      merge: `--wfail` build with every test and product executable; `ideil-gui-test` units coreChecks,
+      WorkspaceSymbols.run, BuildVerifyTests.run 145/0, U3Menus, M3Menus, R6D1Help 132/0, timing shard
+      47/0; `ideil-test` 1078/0; `ideil-engine-test --external` 84/0; scenarios 04, 20, 44, 45, 95 OK;
+      style, brand, purity, layer, headers, docs-coverage, feature-coverage, api, trust-suites,
+      toolchain-suites PASS; manual chapters CommandReference, NonLean, Guide.Lean, Architecture.Project built.
