@@ -1161,7 +1161,9 @@ a clean-build comparison reported.
 
 **CL2**: the full acceptance on merged main (both builds), the fork suites, the journeys on Rokicki and
 Noperthedron, the 4.36 fixture, the parity table against VS Code with every M-row, `docs/NIGHT-REPORT-7.md`,
-`docs/HANDOFF.md`. No install unless Eric asks (section 5).
+`docs/HANDOFF.md`. No install unless Eric asks (section 5). **As run**: the final acceptance (run 2) and the
+quiet-machine measurements ran before it as an agent of their own; CL2 fixed what that run found, wrote the
+records, the time-spent report, the owner's list, the round's report and the hand-off (section 3.13).
 
 **CL3** is the round's last step: the agent definitions and `docs/AGENT-RULES.md` gain the new gates (parity, proofs,
 fuzz, trust rows, product bundle, elan-default check, excerpt ratchet), the trust opt-in for test projects, the
@@ -1702,7 +1704,25 @@ product calls, and the round's small leftovers.
 engine docs-bundle th-provenance elan-default)`, each failure re-run alone and classified (stale tests and
 recorded digests, one product defect, the documentation coverage owed), fixed by FX-ACC; run 1b on `94a73b00`, the
 bundle checks run 1 could not reach, `ACCEPT FAIL (2 of 12 checks failed: bundle-test mac-locked)` (a stale books
-flow, a fixture whose script the content policy no longer runs), fixed by FX-ACC and FX-BN. The final run is CL2's.
+flow, a fixture whose script the content policy no longer runs), fixed by FX-ACC and FX-BN. **Run 2, the final run**
+on `b15e8c45` on a quiet machine: `ACCEPT FAIL (2 of 24 checks not passed: 2 failed (gui-smoke mac-locked))`, both
+one stale fixture (the `ownsrc` flow pinned a line of `Ideil/Core/Buffer.lean` that a later change moved), fixed by
+CL2; its figures of record (parity at both display scales, elaboration parity 0.86–0.99 × on the three large files,
+the designer's budgets, the two-folder rebuild identical) and the scale re-measure (`docs/qa/round8/PASS-SC1.md`, in
+part) followed it.
+
+**The closing re-check** (QA-CLOSE, on `a20bda25`): every confirmed finding of the reviews and QA passes re-run on the
+final head and found closed; four new defects (the stub suite red on main, a trust table missing job kinds, a
+display formula vanishing once its first row scrolled out of the preview, a test module in no gate), fixed by
+**FX-END — merged**, which also measured the keystroke frame at both display scales (about 10.7 ms whole frame on a
+small file with the chrome on, against 8).
+
+**The close.** **CL2 — this package**: the stale fixture fixed and the flow gate refusing a pinned line of IDEiL's own
+source, the "Python quit unexpectedly" dialogs of test runs removed (a test's own crashing child is answered by a
+handler of its own, `crashpad_off.QuietCrashes`), the engine item's stale check mark in the first frame after a tab
+switch fixed, FX-END's manual passages, the acceptance and SC1 records, the time-spent report
+(`docs/TIME-SPENT-ROUND-7.md`, final figures), the owner's list of defaults (`docs/qa/round8/OWNER-LIST.md`),
+`docs/NIGHT-REPORT-7.md` and `docs/HANDOFF.md`.
 
 **This documentation.** **DOC5 — merged**: the first documentation pass (the "Docs to write" lists up to FX-TR2c,
 the theme designer's documentation, the screenshots but the blueprint ones). **DOC5b, DOC5c, DOC5d — merged**
@@ -1756,6 +1776,21 @@ Candidates collected during the run (nothing here is decided):
   the background lexing, and the end batch's list in section 6.
 - The forks' own tests: two `SorryImport` tests of verso-blueprint need GNU coreutils and bash 4 or later first on
   `PATH`.
+- Performance, from the final measurements: the whole-frame keystroke with the chrome on (about 10.7 ms on a small
+  file against 8; a quarter of the Lean side is the named-targets file written on every changed frame, in the
+  product too); typing on a 2,000,000-character line (about 29 ms a key); the first key of an undo step in a
+  500,001-line file (11–13 ms); the parity rows reported as misses (M3 medians and woken input, M5, M6 at the file's
+  start, M9, M10, M11 on small files).
+- SC1's rest on a quiet machine (`docs/qa/round8/PASS-SC1.md` names what was not re-measured).
+- The Markdown preview re-lays its rows every frame while its width differs by one column from the text area's.
+- A pressed `mailto:` link reloads the tab's page first (a one-condition Objective-C change: the owner's call).
+- Fork follow-ups: the contents backdrop's click bound from the page's script file (the content policy blocks the
+  inline handler); a `vbp code-site` option for the reason a headline was not compared.
+- The crash reports that children IDEiL starts itself leave in the user's DiagnosticReports during the suites (a
+  test-build switch in the C spawn would let a test's own handler answer them).
+- The research probes under `docs/research/round7/c/probe/` have 15 style violations: move them out or fix them.
+- The owner's list of the round's defaults (`docs/qa/round8/OWNER-LIST.md`) and the hand checks of
+  `docs/NIGHT-REPORT-7.md` (g).
 
 
 ---
@@ -2011,14 +2046,14 @@ section 2.
 | Feel | M1–M12 measured on IDEiL and VS Code on the same Mac, file and window; every IDEiL gate at or within its target in `accept.sh`; FE13b and FE17 merged; FX-FE2 merged; Eric's hand checks (wheel, trackpad, momentum, resize, smooth scrolling) listed with results | Merged: FE1–FE15, FE9b, FU1, FX2, FX7. FE2's table (`WP7-FE2.md`, shared machine): launch 324–536 ms (VS Code 800), M3 median 4.1–8.0 ms, M12 0 re-elaborations, idle CPU 0.9 %; M2's distance rows and M1's text x (0 pt, FE9 and FE10) are failing-mode gates. Frames: 110–118 a second back to back (FE6, load 3–18), 117.5–118.8 while panes scroll (FE13, load 25–41), 99 against 110 while the editor scrolls (FE12, not met). Large files (500,001 lines): a key 4.9–5.1 ms median, open 95–115 ms (FX2, load 14–15); far jumps 2.6–3.9 ms (FX7, load 7–8). Open: M7 197 ms against VS Code's 91 (FX3); M5 13.0 s against 7.8 s on PartialSums (FE2, before EN9 made the shared-runtime worker the default) |
 | Trust | TR1–TR4 findings closed with tests; workspace trust on by default with the prompt; every suite migrated; the product bundle without hooks; TR12's theorems in the `proofs` stage; the fuzz stage green; recovery like VS Code (TR15); SECURITY.md rows updated with "fixed in" and "proved by" | Merged: TR1–TR11, TR14, TR4b, FX5. Trust on by default since TR8, every suite through one set-up; the product build has none of the 16 hook names (TR9); fuzz 35 targets at seed 7 (TR10, FX1). Open: TR12, TR13, TR15, FX8 |
 | Engine | elaboration within 1.1 × `lean` (run with the language server's options, decision 55) on the large PrimeNumberTheoremAnd files (M11) and worker memory within 1.1 × (EN5, EN7); a worker per open file kept for every open tab, its memory shown (M12, EN6); references never "none" while checking and project-wide (EN8); the 4.36 fixture has diagnostics, goals and every request lean-beam answers; older toolchains get the language server's requests through plain `lean --server` with clear messages for what only IDEiL's engines offer (EN4); a project without `lean-toolchain` on elan's default; the shared-runtime worker with its fallback (EN9); 4.35 unchanged; IDEiL's toolchain files untouched | Merged: EN1, EN2, EN3, EN5, EN5b, EN6, EN7, EN8, EN9. Large files 1.0–1.1 × `lean` with the server's options, 0.99–1.25 × plain `lean` (EN5's decision file, campaign 2, load 2.5–20.9); worker memory 1.00 × and wall 0.78–1.05 × against `lean` with the server's and the project's options on Wiener, Erdos392, ZetaAppendix (EN7, load 13–45); Back to a checked file 0.3 s, tab switches 150–220 ms (EN6, load 8.9–11.4 for the jump run); a blueprint chapter 1.16 × `lean` with its plugins (EN9, load 9–20); a later file's engine starts 20–43 ms after the open (EN5b); external routes: engine lanes beam436, 4.34.1, 4.8.0 and 4.3.0 green (EN2, EN3). Not met under load: the 1.1 × wall-time gate of `elab-parity.sh` (EN7, EN9); EN2's 1.2 × on the tiny 4.36 fixture (2.2 ×, the server's fixed start cost). Open: EN4 |
-| Scale | SC1's re-run marks every SCALE-PNT row fixed, improved with its number, or open with a reason; FX-SC merged | SC1 not run (it runs on a quiet machine in the end batch) |
+| Scale | SC1's re-run marks every SCALE-PNT row fixed, improved with its number, or open with a reason; FX-SC merged | FX-SC merged. SC1 in part after the final acceptance (`docs/qa/round8/PASS-SC1.md`, load 1.5–11): elaboration 0.86–0.99 × `lean` with the server's options on the three large files, memory 1.00 ×; Back to a checked file 0.25 s with the same worker; workspace symbols load 0.9 s warm, 2.1 s cold, queries 5–93 ms; 7.3 / 14.2 / 29.9 GB with 5 / 10 / 20 tabs (decision 33); the rest of the catalogue not re-measured |
 | Blueprint | the black box gone in IDEiL's web view; node pages on both real blueprints; any built project gets a generated site behind trust; the scaffold builds; the Project Stats page on every site | Merged: BP1, BP2, BP3, the stats chain (BP8–BP11, BP13, BP16). Extraction reproduces the research's counts (81 / 232 Rokicki, 180 / 489 Noperthedron in the compatible view; BP3); the stats page on both test sites (BP13). Running: BP4. Open: BP5, BP6, BP7 |
 | TeX | LeAnTeX parity reports at every stage; the editor, preview, hovers and infoview draw math without the web view (`auto`), within the performance budget, paths by a real renderer; docstrings inside attributes previewed (TX9); the web-view renderer removed; TX7 pushed if the owner made LeAnTeX public, else on local branches | Merged: TX1, TX2 (with TX3's layout scope), TX5, TX9; all 11,242 claimed formulas laid out as KaTeX does (TX5). Running: TX4. Open: TX6, TX7, TX8 |
 | Library | the Reference opens offline from the bundle; Theorem Proving in Lean a Library link (decision 86); the Library page gets, updates and removes on a local source with licence gating and trust; Mathematics in Lean's flow works | Merged: LB1 (both books build offline: Reference 235 pages, TPIL 15), LB3. Open: LB2, LB4 |
 | Provenance | excerpts and checked roles in every Architecture chapter with the ratchet; manifests in the bundle; Verify This Build reports "matches"; the two-folder GUI rebuild compared; the source link points at the private repository at the build's commit | Merged: PV1, PV3, PV5. Open: PV2, PV4 |
 | Theme | the "Preview first" designer in both UIs with the preview drawn by the app's own code (TH15); the Check page; VS Code import and export; the light and dark pair following macOS; the terminal asked for its colours; the 41 slots drawn; designer timing within section 10 of the record on a quiet machine; the docs and screenshots | Merged: TH1–TH6, TH5b, TH13, TH14. Provenance 3.59 ms median (TH14, load 12); a seed nudge 1.21 ms (TH5, load 14), 1.96 ms with 587 pairs re-scored in the GUI (TH6, load 12); designer keys 1.3–4.7 ms median, worst p95 4.9 ms against 4 ms (TH5b, load 10.8). Running: TH15. Open: TH7, TH8, TH9, TH12, TH16, TH10 |
 | Disk image | the image opens in the Blueprint window; read back independently (DM4); the owner's hand check | Open: DM1–DM4 |
-| Close | imports narrowed and tests renamed with behaviour unchanged; CL2's full run green; the report and hand-off written; agent definitions and AGENT-RULES current | Open: CL1–CL3 |
+| Close | imports narrowed and tests renamed with behaviour unchanged; CL2's full run green; the report and hand-off written; agent definitions and AGENT-RULES current | CL1 moved to round 8 (decision 100); CL3 done by DOC6; the final acceptance 22 of 24, its one stale fixture fixed by CL2 and the GUI smoke suite then green (92 / 0); `docs/NIGHT-REPORT-7.md`, `docs/HANDOFF.md`, `docs/TIME-SPENT-ROUND-7.md` written (CL2) |
 
 Every timing above was taken on the shared machine at the load shown. The end batch re-measures on a quiet
 machine at least: M10 and M11, the 1.1 × gate of `elab-parity.sh` on the three large files, M5 in the GUI with the
@@ -2117,7 +2152,7 @@ No open point blocks a package. To be put to the owner later:
 - LeAnTeX: TX1, TX2 and TX5 are merged in its repository (head `370b7f8`), TX3's scope was covered by TX2 and TX5;
   the repository stays private until the owner decides after the end-of-round review.
 - **Merged on main at the end of the round** (each with `docs/status/WP7-<ID>.md` and the marker
-  `/tmp/ideil-merged/<ID>`; 143 markers when this was written): BP1, BP2, BP3, BP4, BP4b, BP4c, BP5, BP7, BP8, BP9,
+  `/tmp/ideil-merged/<ID>`; 143 before DOC6 and FX-END): BP1, BP2, BP3, BP4, BP4b, BP4c, BP5, BP7, BP8, BP9,
   BP10, BP11, BP13, BP16, DM1, DM2, DM3, DOC1, DOC2, DOC3, DOC4, DOC5, DOC5b, DOC5c, DOC5d, EN1, EN2, EN3, EN4, EN5,
   EN5b, EN6, EN7, EN8, EN9, FE1, FE2, FE3, FE4, FE5, FE6, FE7, FE8, FE9, FE9b, FE10, FE11, FE12, FE13, FE13b, FE14,
   FE15, FE16, FE17, FE18, FU1, FX1, FX2, FX3, FX4, FX5, FX6, FX7, FX8, FX9, FX10, FX11, FX12, FX13, FX14, FX15, FX16a,
@@ -2125,9 +2160,9 @@ No open point blocks a package. To be put to the owner later:
   FX-PV, FX-SC, FX-THa, FX-THb, FX-TR1, FX-TR2a, FX-TR2b, FX-TR2c, FX-TX, FX-TX2, LB1, LB2, LB3, LG1, P7, P7b, P7c,
   PV1, PV3, PV4, PV5, TH1, TH2, TH3, TH4, TH5, TH5b, TH6, TH7, TH8, TH9, TH12, TH13, TH14, TH15, TH16, TH18, TR1, TR2,
   TR3, TR4, TR4b, TR5, TR6, TR7, TR8, TR9, TR10, TR11, TR12, TR13, TR14, TR15, TX4, TX6, TX8, TX9.
-- **Running when this was written**: DOC6 (this pass) and the time-spent analysis. LeAnTeX's TX1, TX2 (with TX3's
-  scope) and TX5 are merged in its own repository. **Then**: the closing re-check of the documentation against a running app, CL2 (the final
-  regression, `docs/NIGHT-REPORT-7.md`, `docs/HANDOFF.md`, the time-spent report) and the final acceptance run.
+- **At the close**: DOC6 and FX-END (145 markers in all), then the closing re-check, the
+  final acceptance run with its quiet-machine measurements, and CL2, which closed the round
+  (`docs/status/WP7-CL2.md`). LeAnTeX's TX1, TX2 (with TX3's scope) and TX5 are merged in its own repository.
 - **Moved to round 8** (decision 100): PV2, CL1, TX7, LB4, BP6 (section 3.14). **Covered otherwise**: SC1 and DM4
   (section 3.13). **Dropped**: TH17 (decision 81); the stats discovery's BP12, BP14, BP15. CL3 was done by DOC6.
 - The test projects `/tmp/rok5`, `/tmp/noper5`, `/tmp/pnt7` and `/tmp/ideil-preflight-mathlib` are recreated from
