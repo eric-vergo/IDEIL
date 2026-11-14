@@ -256,8 +256,8 @@ def tx6Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt
 their exit code, `none` when none is asked for. -/
 private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
   -- TH14 begin
-  -- `IDEIL_TH_ONLY=1`: the paint provenance checks alone (the th-provenance stage and row of
-  -- scripts/qa.sh and scripts/accept.sh)
+  -- `IDEIL_TH_ONLY=1`: the paint provenance and the designer's suites alone (the th-provenance row
+  -- of scripts/accept.sh; the shards run the same lines as units)
   -- (`IDEIL_TH15_ONLY=1`: the composed preview's checks alone)
   let th15 := (← IO.getEnv "IDEIL_TH15_ONLY").isSome
   if (← IO.getEnv "IDEIL_TH_ONLY").isSome || th15 then
@@ -945,31 +945,39 @@ def main : IO UInt32 := units% do
   ThScenes.run ck  -- the theme designer's sample scenes
   -- TH13 end
   -- TH14 begin
-  ThProv.run ck  -- paint provenance's guards and codes (the rest: IDEIL_TH_ONLY=1)
-  ThProv.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
+  ThProv.runAll ck  -- paint provenance: guards, codes and the quick presets' probes
+  ThProv.runTiming ck  -- a timing unit (IDEIL_TH_NO_TIMING=1 leaves it out)
   -- TH14 end
   -- FX4 begin
   LeanTests.WebJumpTrust.run ck  -- jumps out of web tabs into files, trusted and restricted
   -- FX4 end
   -- TH5 begin
   ThDesigner.run ck  -- the preview-first theme designer in cells
-  ThDesigner.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
+  ThDesigner.runAll ck  -- the designer: pointing, reach, counts, Fix
+  ThDesigner.runTiming ck  -- a timing unit (IDEIL_TH_NO_TIMING=1 leaves it out)
   -- TH5 end
   -- TH16 begin
   ThTermColors.run ck  -- the terminal's colours: query, parser, decoder, scoring
+  ThTermColors.runAll ck  -- dark16 measured against the terminal's answered colours
   -- TH16 end
   -- TH5b begin
   ThRecipeJobs.run ck  -- the designer's recipe: its job, the theme file, Fix
-  ThRecipeJobs.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
-  ThPixel.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
-  ThCompose.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
+  ThRecipeJobs.runScenes ck  -- f on terminal.black, a on every page
+  ThPixel.runAll ck  -- the designer's pixel chrome: pointing, hover, outlines, mouse
+  ThCompose.runAll ck  -- the preview composed into the window: embed, guard, caps, palette
+  ThDraw.runAll ck  -- the slots the views started drawing
+  ThRecipeJobs.runTiming ck  -- a timing unit (IDEIL_TH_NO_TIMING=1 leaves it out)
+  ThPixel.runTiming ck  -- a timing unit (IDEIL_TH_NO_TIMING=1 leaves it out)
+  ThCompose.runTiming ck  -- a timing unit (IDEIL_TH_NO_TIMING=1 leaves it out)
   -- TH7 begin
   ThCheck.run ck  -- the Check page's keys, depth steps, no colour-blindness simulation
-  ThCheck.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
+  ThCheck.runAll ck  -- the Check page: the list, Fix, Fix all, depth, the presets, the mouse
+  ThCheck.runTiming ck  -- a timing unit (IDEIL_TH_NO_TIMING=1 leaves it out)
   -- TH7 end
   -- TH9 begin
   ThPair.run ck  -- the light and dark pair: generation, the #@ lines, the Mode switch
-  ThPair.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
+  ThPair.runAll ck  -- the Pair view and following the macOS appearance, on the scenes
+  ThPair.runTiming ck  -- a timing unit (IDEIL_TH_NO_TIMING=1 leaves it out)
   -- TH9 end
   -- TH5b end
   -- BP5 begin

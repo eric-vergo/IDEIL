@@ -30,7 +30,7 @@ sample scenes:
 5. the cost of the visible scene's probes and of the owner job, under the machine-wide timing lock.
 
 The stub suite runs the guards and the codes (`run`). The rest runs alone (`runAll`, with
-`IDEIL_TH_ONLY=1`): the quick run, the `th-provenance` stage of `scripts/qa.sh`, takes each test's
+`IDEIL_TH_ONLY=1`): the quick run, a unit of the stub suite's shards (`runAll`), takes each test's
 quick-gate presets and the ten scenes; `IDEIL_TH_FULL=1` runs every preset of `Paint.presetMatrix`
 on the ten scenes and on the pure whole-window states of `LeanTests/R6B5aHit.lean` (the
 `th-provenance` row of `scripts/accept.sh`).
@@ -927,7 +927,7 @@ def run (ck : Check) : IO Unit := do
   runGuards ck
   runCodes ck
 
-/-- Every check, alone (`IDEIL_TH_ONLY=1`, the `th-provenance` stage of `scripts/qa.sh`): the quick
+/-- Every check (a unit of the stub suite's shards; alone with `IDEIL_TH_ONLY=1`): the quick
 run, or with `IDEIL_TH_FULL=1` every preset on the ten scenes and the whole-window states (the
 `th-provenance` row of `scripts/accept.sh`). -/
 def runAll (ck : Check) : IO Unit := do

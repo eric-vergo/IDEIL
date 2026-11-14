@@ -384,8 +384,8 @@ def runModel (ck : Check) : IO Unit := do
 /-- The stub suite's checks: the model (the rest probes scenes: `runAll`). -/
 def run (ck : Check) : IO Unit := runModel ck
 
-/-- The checks that probe scenes and run the jobs, alone (`IDEIL_TH_ONLY=1`, the `th-provenance`
-stage of `scripts/qa.sh`): pointing, the reach, stepping, the counts and Fix; then the timing. -/
+/-- The checks that probe scenes and run the jobs (a unit of the stub suite's shards; alone with
+`IDEIL_TH_ONLY=1`): pointing, the reach, stepping, the counts and Fix; then the timing. -/
 def runAll (ck : Check) : IO Unit := do
   runPointing ck
   runReach ck

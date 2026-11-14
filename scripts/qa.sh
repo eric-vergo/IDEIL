@@ -10,7 +10,7 @@
 # Round 6 X3 (docs/decisions/WP6-X3-parallel-tests.md): the build stages run first, one after the other;
 # then every test stage at once (scripts/par.py, IDEIL_TEST_JOBS workers; logs as before), the pty suite
 # sharded (tests/pty/run_par.py: same verbose lines and `Ran N tests` / `OK` lines); a failed `unit`
-# stage, or a stub-suite shard `gui-<k>`, `gui-timing`, `engine-unit`, `th-provenance` (the test binaries' waits are
+# stage, or a stub-suite shard `gui-<k>`, `gui-timing`, `unit-timing`, `engine-unit` (the test binaries' waits are
 # load-sensitive), is run once more alone and reported `<stage>=ok(retried)` when it then passes; their stdout and
 # stderr go to `<stage>.log` and `<stage>.stderr.log` (a child's stderr cannot split a PASS / FAIL line).
 # The stub suite runs as IDEIL_GUI_SHARDS (4) shards `gui-<k>` that share out its units, and its timing checks in
@@ -111,10 +111,10 @@ if [ $FAILED -eq 0 ]; then
   done
   tstage gui-timing 300 bash scripts/home-leak-check.sh env IDEIL_TEST_SHARD=timing IDEIL_TEST_UNIT_TIMES=1 \
     ./.lake/build/bin/ideil-gui-test
-  # TH14 begin: the theme designer's paint provenance on its quick-gate presets (LeanTests/ThProv.lean alone; the
-  # stub suite runs its guards only; its timing checks are units of gui-timing); scripts/accept.sh's
-  # th-provenance row runs every preset
-  tstage th-provenance 120 env IDEIL_TH_ONLY=1 IDEIL_TH_NO_TIMING=1 ./.lake/build/bin/ideil-gui-test
+  # TH14 begin: the theme designer's paint provenance on its quick-gate presets and the designer's other suites run
+  # as units of the shards above (LeanTests/Gui.lean: ThProv.runAll and the Th*.runAll lines; their timing checks
+  # are units of gui-timing); IDEIL_TH_ONLY=1 runs them alone, and scripts/accept.sh's th-provenance row runs every
+  # preset
   # TH14 end
   tstage purity 60 bash scripts/purity-check.sh
   tstage local-headers 60 bash tests/build/local_headers.sh  # the lakefile's header tracking
@@ -222,7 +222,7 @@ if [ ${#T[@]} -gt 0 ]; then
   for n in "${names[@]}"; do
     st="$(awk -F'\t' -v f="$n" '$1 == f { print $2 }' "$LOG_DIR/par/summary.tsv")"
     log="$LOG_DIR/$n.log"
-    case "$n" in unit|unit-timing|gui-[0-9]*|gui-timing|engine-unit|th-provenance) retry=1 ;; *) retry=0 ;; esac  # TH14: th-provenance
+    case "$n" in unit|unit-timing|gui-[0-9]*|gui-timing|engine-unit) retry=1 ;; *) retry=0 ;; esac
     if [ "$st" != ok ] && [ $retry = 1 ]; then  # the test binaries' timing checks are load-sensitive: once more, alone
       echo "== $n: failed under load ($st), once more alone"; cp "$log" "$LOG_DIR/$n.first.log"
       # round 6 F-6: the first attempt's stderr (the test binaries' FAIL lines) is kept too, and the
@@ -262,7 +262,7 @@ fi
 stage crashdump 300 bash scripts/crashdump-check.sh compare "$LOG_DIR/crashdump.before"  # round 6 X1
 
 # the results in the serial run's order (the build stages ran before the parallel test stages)
-ORD=(build unit-build unit unit-timing gui-test-build $(for k in $(seq 1 "$GUI_SHARDS"); do echo "gui-$k"; done) gui-timing th-provenance purity brand-selftest brand crashdump-selftest home-guard-selftest qa-retry-selftest par-selftest docs-selftest
+ORD=(build unit-build unit unit-timing gui-test-build $(for k in $(seq 1 "$GUI_SHARDS"); do echo "gui-$k"; done) gui-timing purity brand-selftest brand crashdump-selftest home-guard-selftest qa-retry-selftest par-selftest docs-selftest
   engine-unit-build engine-unit style doc-check abbrev-sync theme-sync icon-sync dmg-art-sync dmg-layout dmg-build menu-check-guard feature-coverage pty docs crashdump)
 SORTED=()
 for o in "${ORD[@]}"; do for r in "${RESULTS[@]}"; do [ "${r%%=*}" = "$o" ] && SORTED+=("$r"); done; done
