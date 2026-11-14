@@ -56,7 +56,17 @@ FX-TR2b: merged (`/tmp/ideil-merged/`). Record: `/tmp/ideil-qa/QA-TR2-result.jso
       `test_trust_restart.test_stop_trusting`.
 - [x] Real test bundle rebuilt with the fixes: `IDEIL_BUNDLE_APP=/tmp/fx-tr2c-bundle/IDEiL.app
       t1b.sh launch-elan` PASS.
-- [ ] 9. Main merged; gate after the merge.
+- [x] 9. Main (`82cd5d4f`, FX-BP) merged (conflict in `docs/qa/BUGS.md`: both blocks kept). Light
+      gate after the merge: `lake build --wfail` (ideil, ideil-gui, ideil-engine, ideil-test,
+      ideil-gui-test, ideil-engine-test, ideil-fuzz, ideil-product, ideil-gui-product) PASS;
+      `IDEIL_FXTR2C_ONLY=1 ideil-gui-test` 379/0; `ideil-test` 1081/0; fuzz seed 7 PASS (48
+      targets); pty `test_trust_restart` 3/3, scenarios 112, 113 OK; `t1b.sh trust launch-elan`
+      PASS; style, brand, purity, layer, local_headers, trust-suites, toolchain-suites, walk-check,
+      product-check static (+selftest), proofs-check: PASS. Before the merge also: pty
+      `test_hot_exit`, `test_crash`, `test_unsaved_work` 39/0, `test_engine_ui` 23/0, scenario 69;
+      t1b recover, recover-off, hotexit, hotexit-quit, bidi, trust-fsmonitor PASS; the real test
+      bundle under `launch-elan` PASS. Banner contrast per preset: Dark 2026 9.9, Dark Modern /
+      Dark+ / Dark 16 12.0, Light+ 6.1, Light 2026 11.2, IDEiL Dark 11.3, IDEiL Light 12.0 (: 1).
 
 ## Decision
 
