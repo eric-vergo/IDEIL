@@ -398,6 +398,12 @@ pending	Navigation over the external engine, on both routes	engines
 pending	A request the project's server does not answer	arch-engine-external-nav
 pending	lean-beam's own requests on the Beam route	arch-engine-external-nav
 # EN3 end
+# EN4 begin
+pending	A project on another toolchain than IDEiL's	toolchains
+pending	What a project on another toolchain lacks says so plainly	toolchains
+pending	A Lake project without `lean-toolchain` uses the toolchain elan picks	toolchains
+pending	The external engine when the server's worker for a file stops	arch-engine-external-nav
+# EN4 end
 # TH3 begin
 command	themeIdeilDark	theme-presets
 command	themeIdeilLight	theme-presets

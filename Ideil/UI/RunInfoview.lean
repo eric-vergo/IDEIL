@@ -98,8 +98,9 @@ def cursorSpan? (s : State) : Option (Nat × Nat × SpanRef) :=
 
 /-- F4 / Ctrl-K Ctrl-I with the infoview focused: the hover of `cursorSpan?`. -/
 def hoverCmd (s : State) : State × Array Cmd :=
-  if s.engineLabel.startsWith "external" then
-    s.say "Not available with the external engine" else
+  match s.engineRefusal? "Hover in the goals" with
+  | some m => s.say m
+  | none =>
   match cursorSpan? s with
   | some (c0, _, r) => (requestGoalHover s s.infoState.sel c0 r, #[])
   | none => s.say "No term on this infoview row (Left/Right select one on a goal row)"

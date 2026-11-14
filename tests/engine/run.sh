@@ -48,6 +48,7 @@ if [ -z "${ENGINE_LANE:-}" ] && [ $update = 0 ] && [ $serial = 0 ]; then  # roun
   lanes+=(rename hovergoal symbols tokens status scratch misc lakeproj nested rok oldtc overflow watchdog)
   lanes+=(beam436 oldtclsp oldtc48)  # EN2: the external engine on lean-beam and on older toolchains
   lanes+=(oldtc43)  # EN3: a server that lacks a request (4.3.0 has no rename)
+  lanes+=(elandefault oldtcstop)  # EN4: no lean-toolchain (elan's choice); a worker that stops
   lanes+=(plugins runtime)  # EN9: Lake's plugins in the shared-runtime worker; its check and fallback
   for l in "${lanes[@]}"; do printf '%s\tENGINE_LANE=%s bash %q\n' "${l/:/_}" "$l" "$here/run.sh" >>"$jobs"; done
   python3 -I "$root/scripts/par.py" --logs "$out/par" --title engine --first rok,beam436,oldtclsp,oldtc48,misc,watchdog,lakeproj,status,feat_complete,feat_actions "$jobs" >"$out/par/par.out" 2>&1
@@ -643,6 +644,65 @@ for l in oldtc48 oldtc43; do
   fi
 done
 # EN3 end
+# EN4 begin
+# A Lake project without `lean-toolchain` takes the toolchain elan picks for its folder (the owner's
+# decision 88), read from three scratch elan homes whose toolchains are links to the installed ones
+# (read only; the real ELAN_HOME is never written), on a project in /tmp: the default is IDEiL's version (`stable`, the
+# newest release installed), another installed version (4.34.1: the plain server, its diagnostics,
+# its lake for the builds), or none (no engine, no build, one message). Then a file whose imports
+# do not build on the old toolchains: their server stops the file's worker (a `fatalError`); the
+# requests answer at once, the engine reports no error (LeanTests/OtherToolchains.lean).
+# route_rows <name> <file> <line>...: each line must be one of the probe's output lines.
+route_rows() {
+  local n="$1" f="$2"; shift 2
+  for w in "$@"; do
+    if grep -qxF -- "$w" "$f"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL $n (want '$w')"; sed 's/^/    /' "$f"; fi
+  done
+}
+if lane elandefault; then
+  # outside the checkout: elan would take the checkout's own lean-toolchain, above the project
+  ed="$(mktemp -d /tmp/ideil-elandefault.XXXXXX)"; mkdir -p "$ed/p/P"
+  own="$(cat "$root/lean-toolchain")"; old="leanprover/lean4:v4.34.1"
+  if ! ideil_toolchain_dir "$old" >/dev/null; then echo "SKIP elandefault ($old not installed)"; else
+    printf 'name = "p"\ndefaultTargets = ["P"]\n\n[[lean_lib]]\nname = "P"\n' >"$ed/p/lakefile.toml"
+    printf 'def wrong : Nat := "not a number"\n' >"$ed/p/P/Basic.lean"
+    # elan_home <dir> <default or -> <toolchain>...: settings and links to the installed toolchains
+    elan_home() {
+      local h="$1" d="$2" t s; shift 2; mkdir -p "$h/toolchains"
+      if [ "$d" = - ]; then printf 'version = "12"\n' >"$h/settings.toml"
+      else printf 'default_toolchain = "%s"\nversion = "12"\n' "$d" >"$h/settings.toml"; fi
+      for t in "$@"; do s="$(ideil_toolchain_dir "$t")" && ln -s "$s" "$h/toolchains/$(basename "$s")"; done
+    }
+    elan_home "$ed/own" "leanprover/lean4:stable" "$own"
+    elan_home "$ed/old" "$old" "$own" "$old"
+    elan_home "$ed/none" - "$own" "$old"
+    for c in own old none; do ELAN_HOME="$ed/$c" "$tbin" --toolchain-route "$ed/p" >"$ed/$c.route" 2>&1; done
+    route_rows "elan default is IDEiL's version" "$ed/own.route" "route own" "toolchain $own" "origin elan elan's default" "refusal none"
+    route_rows "elan default is another installed version" "$ed/old.route" "route plain" "toolchain $old" \
+      "origin elan elan's default" "lake $ed/old/toolchains/leanprover--lean4---v4.34.1/bin/lake" "problem none" "refusal none"
+    route_rows "elan has no default" "$ed/none.route" "route unresolved" "toolchain none" "origin unresolved elan has no default toolchain"
+    expect_line "elan has no default: no engine, no build" '^refusal No lean-toolchain file, and elan has no default toolchain: no engine or build' "$ed/none.route"
+    expect_line "elan has no default: builds refuse" '^problem No lean-toolchain file' "$ed/none.route"
+    # the old toolchain's own server checks the file
+    ELAN_HOME="$ed/old" "$bin" --engine external --timeout 180000 --diags "$ed/p/P/Basic.lean" >"$ed/old.diags" 2>&1
+    expect_line "elan default 4.34.1: its server's diagnostics [external, plain]" '^1:20-.* error: [Tt]ype mismatch' "$ed/old.diags"
+    cp "$ed"/*.route "$ed/old.diags" "$out/" 2>/dev/null
+  fi
+  rm -rf "$ed"
+fi
+if lane oldtcstop; then
+  for tc in leanprover/lean4:v4.34.1 leanprover/lean4:v4.8.0 leanprover/lean4:v4.3.0; do
+    t="$(ideil_toolchain_dir "$tc")" || { echo "SKIP oldtcstop ($tc not installed)"; continue; }
+    d="$out/oldtcstop-${tc##*:}"; rm -rf "$d"; cp -R "$root/tests/fixtures/oldtc48" "$d"; printf '%s\n' "$tc" >"$d/lean-toolchain"
+    printf 'import Oldtc48.Basic\n\ntheorem e (n : Nat) (h : 0 < n) : 0 < n + n := by\n  exact?\n' >"$d/Oldtc48/Stop.lean"
+    (cd "$d" && "$t/bin/lake" build >"$d.build.log" 2>&1) || true  # Basic.lean has an error: its build fails
+    "$tbin" --toolchain-crash "$d/Oldtc48/Stop.lean" 3:8 >"$d.crash" 2>&1
+    p=$(grep -c '^PASS ' "$d.crash"); f=$(grep -c '^FAIL ' "$d.crash"); pass=$((pass + p)); fail=$((fail + f)); grep '^FAIL ' "$d.crash"
+    if ! grep -q '^toolchain-crash: ' "$d.crash"; then fail=$((fail + 1)); echo "FAIL oldtcstop ${tc##*:}: no result line"; tail -5 "$d.crash" | sed 's/^/    /'; fi
+    expect_line "oldtcstop ${tc##*:}: the stopped worker is said once" 'stopped with a fatal error' "$d.crash"
+  done
+fi
+# EN4 end
 if lane lakeproj; then
 # control: the same file outside the package cannot import Lakeproj.A
 mkdir -p "$out/noproj"; cp "$proj/Lakeproj/B.lean" "$out/noproj/B.lean"

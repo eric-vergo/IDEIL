@@ -83,8 +83,6 @@ tag := "api-Ideil.Engine.External-defs"
 
 {apiDecl Ideil.Engine.External.handleDiagnostics}
 
-{apiDecl Ideil.Engine.External.workerCrashedMsg}
-
 {apiDecl Ideil.Engine.External.handleProgressOf}
 
 {apiDecl Ideil.Engine.External.handleProgress}

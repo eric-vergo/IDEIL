@@ -34,12 +34,42 @@ tag := "api-Ideil.Engine.External.Limits-defs"
 
 {apiDecl Ideil.Engine.External.Limits.unavailableText?}
 
+{apiDecl Ideil.Engine.External.Limits.ownVersion}
+
+{apiDecl Ideil.Engine.External.Limits.beamVersion}
+
+{apiDecl Ideil.Engine.External.Limits.leanOf}
+
 {apiDecl Ideil.Engine.External.Limits.serverName}
 
+{apiDecl Ideil.Engine.External.Limits.workerName}
+
 {apiDecl Ideil.Engine.External.Limits.serverLacks}
+
+{apiDecl Ideil.Engine.External.Limits.crashedOn}
+
+{apiDecl Ideil.Engine.External.Limits.workerCrashed}
 
 {apiDecl Ideil.Engine.External.Limits.ownEngineOnly}
 
 {apiDecl Ideil.Engine.External.Limits.needsOwnEngine}
 
 {apiDecl Ideil.Engine.External.Limits.needsBeam}
+
+{apiDecl Ideil.Engine.External.Limits.ownEngineRefusals}
+
+{apiDecl Ideil.Engine.External.Limits.kernelLabel}
+
+{apiDecl Ideil.Engine.External.Limits.checkLabel}
+
+{apiDecl Ideil.Engine.External.Limits.routeTag}
+
+{apiDecl Ideil.Engine.External.Limits.originNote}
+
+{apiDecl Ideil.Engine.External.Limits.banner}
+
+{apiDecl Ideil.Engine.External.Limits.notInstalled}
+
+{apiDecl Ideil.Engine.External.Limits.noToolchain}
+
+{apiDecl Ideil.Engine.External.Limits.elanNotInstalled}

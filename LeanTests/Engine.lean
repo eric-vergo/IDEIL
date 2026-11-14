@@ -21,6 +21,7 @@ import LeanTests.SharedRuntime
 import LeanTests.ExternalEngine
 import LeanTests.ExternalProbe
 import LeanTests.ExternalNav
+import LeanTests.OtherToolchains
 import LeanTests.AutoBlueprint
 
 /-!
@@ -1018,8 +1019,11 @@ the checks of what Lake's file setup gives the engines (`LeanTests.LakeServerSet
 only the external engine's and the client's (`LeanTests.ExternalEngine`, `LeanTests.R6B3Client`);
 `--external-suite FILE …` the external engine against a real server and `--external-pool DIR` its
 pool membership through the bridge (`LeanTests.ExternalProbe`); `--external-nav FILE …` its
-navigation requests against a real server (`LeanTests.ExternalNav`); `--auto-blueprint` only the
-auto-blueprint extractor's, with its fixture builds (`LeanTests.AutoBlueprint`). -/
+navigation requests against a real server (`LeanTests.ExternalNav`); `--toolchain-route DIR` the
+route of a project under this process's elan home and `--toolchain-crash FILE L:C` code actions
+that may crash an old server's worker (`LeanTests.OtherToolchains`);
+`--auto-blueprint` only the auto-blueprint extractor's, with its fixture builds
+(`LeanTests.AutoBlueprint`). -/
 def main (args : List String) : IO UInt32 := do
   if let "--lake-reuse-probe" :: "--late" :: "--serve-precompiled" :: v :: files := args then
     return ← LeanTests.LakeReuseProbe.runLate (some (v == "true")) files
@@ -1028,6 +1032,12 @@ def main (args : List String) : IO UInt32 := do
   if let "--lake-reuse-probe" :: files := args then return ← LeanTests.LakeReuseProbe.run files
   if let "--external-suite" :: rest := args then return ← LeanTests.ExternalProbe.run rest
   if let "--external-pool" :: rest := args then return ← LeanTests.ExternalProbe.runPool rest
+  if let "--toolchain-crash" :: rest := args then
+    LeanTests.Support.trustFixtureRoots
+    return ← LeanTests.OtherToolchains.crashProbe rest
+  if let "--toolchain-route" :: rest := args then
+    LeanTests.Support.trustFixtureRoots
+    return ← LeanTests.OtherToolchains.probe rest
   if let "--external-nav" :: rest := args then
     LeanTests.Support.trustFixtureRoots
     return ← LeanTests.ExternalNav.probe rest
@@ -1071,6 +1081,7 @@ def main (args : List String) : IO UInt32 := do
     LeanTests.ExternalEngine.run (fun n ok d => check r n ok d)
     LeanTests.R6B3Client.run (fun n ok d => check r n ok d)
     LeanTests.ExternalNav.run (fun n ok d => check r n ok d)
+    LeanTests.OtherToolchains.run (fun n ok d => check r n ok d)
     let res ← r.get
     IO.println s!"external: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
@@ -1106,6 +1117,7 @@ def main (args : List String) : IO UInt32 := do
   LeanTests.LakeServerSetup.run (fun n ok d => check r n ok d)  -- Lake's options, plugins
   LeanTests.ExternalEngine.run (fun n ok d => check r n ok d)  -- routing, framing, Beam, trust
   LeanTests.ExternalNav.run (fun n ok d => check r n ok d)  -- navigation over the LSP client
+  LeanTests.OtherToolchains.run (fun n ok d => check r n ok d)  -- other toolchains, elan, hardening
   LeanTests.DocumentPool.run (fun n ok d => check r n ok d)  -- a worker per open tab
   -- the shared-runtime worker (last: it switches the run's worker choice and restores it)
   LeanTests.SharedRuntime.runAll (fun n ok d => check r n ok d)

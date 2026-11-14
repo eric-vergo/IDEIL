@@ -1265,7 +1265,7 @@ file := "Test-suites-and-harness"
   `ideil-engine --serve` worker, so it must agree everywhere). Why not Lean: Shell, not Lean: it is
   the suite runner around the built `ideil-engine` binary and diff. Licence: Apache-2.0. Defines
   `lane`, `norm`, `check`, `run_one`, `expect_line`, `expect_proj`, `feature_flag`, `suite_rows`,
-  `probe_lane`, `nav_rows`, `nav_copy`, `standin`.
+  `probe_lane`, `nav_rows`, `nav_copy`, `route_rows`, `standin`.
 
 : `tests/build/provenance.sh` (code)
 
@@ -1773,6 +1773,14 @@ file := "Test-suites-and-harness"
   the tests drive the real `ideil` binary through a pseudo-terminal from outside the process under
   test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository.
   Licence: Apache-2.0. Defines `_Timeout`, `_alarm`, `log`, `_Mathlib`, `TestMathlibWatchdog`.
+
+: `tests/pty/test_other_toolchains.py` (code)
+
+  Terminal tests of a project on another toolchain than IDEiL's (the external engine's routes). Why
+  not Lean: Python because the tests drive the real `ideil` binary through a pseudo-terminal from
+  outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
+  equivalent in this repository. Licence: Apache-2.0. Defines `_Timeout`, `_alarm`,
+  `TestOtherToolchains`.
 
 : `tests/pty/test_project.py` (code)
 
