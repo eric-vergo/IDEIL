@@ -1,0 +1,26 @@
+# A display formula scrolled partly out of the Markdown preview stays drawn (scripts/gui-smoke.sh,
+# GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_MATH_PREVIEW=on", on a copy of
+# tests/fixtures/math/Scrolled.md: a 10 em formula after a heading and a paragraph, 60 paragraphs
+# after it): View > Markdown: Open Preview, then one, two and three wheel notches over the preview,
+# each leaving the formula drawn while its lower rows are in view; gui-smoke measures its ink in each
+# shot.
+resize 1440 900 pt
+wait 2000
+menu View Markdown: Open Preview
+expect 10000 kind = markdown
+wait 1500
+expect math ~ drawn 1
+shot math_scrolled_0.png
+mouse wheel @tile:editor by 0 0 1
+wait 800
+expect math ~ drawn 1
+shot math_scrolled_1.png
+mouse wheel @tile:editor by 0 0 1
+wait 800
+expect math ~ drawn 1
+shot math_scrolled_2.png
+mouse wheel @tile:editor by 0 0 1
+wait 800
+expect math ~ drawn 1
+shot math_scrolled_3.png
+quit

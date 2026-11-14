@@ -422,9 +422,12 @@ deriving Repr, BEq, Inhabited
 
 /-- GUI-only: a formula laid out by the TeX renderer, drawn in the cell rectangle `x y w h`
 (`place` 1 inline on the row's text baseline, centred in its cells, 5 flush right, 9 flush left;
-2 a display block at the left, centred vertically) and cut at `clip` (cells). `ops` draw it with
-its baseline origin at (0, 0), in hundredths of a point; an op in the colour `Color.default` takes
-`color`. The GUI places it (`Ideil.UI.PxFrame`); the terminal ignores it. -/
+2 a display block at the left, centred vertically) and cut at `clip` (cells). A display block
+whose top rows are scrolled out of its pane is drawn with `y` its first shown row and `above` the
+rows of its rectangle over `y`: it is placed as in the whole rectangle, rows `y - above` to
+`y + h`, and only what `clip` shows of it is drawn. `ops` draw it with its baseline origin at
+(0, 0), in hundredths of a point; an op in the colour `Color.default` takes `color`. The GUI places
+it (`Ideil.UI.PxFrame`); the terminal ignores it. -/
 structure FormulaDraw where
   /-- The rectangle's left column. -/
   x : Nat
@@ -455,6 +458,9 @@ structure FormulaDraw where
   not measured yet, as (face name, character): the shell measures them in the font that draws
   them (`IdeilGui.Backend.glyphAdvance`) and lays the formula out again before the frame. -/
   wants : Array (String × Char) := #[]
+  /-- The rows of the rectangle above `y`, scrolled out of the pane (a display block, `place` 2):
+  the rectangle is rows `y - above` to `y + h`. -/
+  above : Nat := 0
 deriving Repr, BEq, Inhabited
 
 /-- A frame: a grid of cells, the cursor, and the GUI-only drawing hints. -/

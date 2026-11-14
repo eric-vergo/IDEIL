@@ -50,7 +50,7 @@ done
 out="${out:-/tmp/ideil-gui-smoke.$(basename "$root")}"
 mkdir -p "$out"
 # the flows in report order (the serial run's order); FIRST: the longest, started first
-FLOWS="qa_smoke quickpick image lang m1_math math_store math_masks m2_math m2_markdown m2_verso m2_error a4_resize welcome palette_mru markdown session theme th12_slots split chrome_v3 web_view blueprint_build open_docs scratchpad dialogs targets menus input_picks sorry_tracker outline_external web_tab split_blueprint web_fail blueprint_fresh v5_popups v5_tabs v5_zoom v5_pages v6_infoview v6_pages v6_1x v7_tree v7_split v7_image v7_theme th9_pair th8_import th8_export a3_find a3_web d1_help docs_button point_layout nav_external other_toolchain worker_kill toolchain_back scrollbar_points child_fds"
+FLOWS="qa_smoke quickpick image lang m1_math math_store math_masks math_scrolled m2_math m2_markdown m2_verso m2_error a4_resize welcome palette_mru markdown session theme th12_slots split chrome_v3 web_view blueprint_build open_docs scratchpad dialogs targets menus input_picks sorry_tracker outline_external web_tab split_blueprint web_fail blueprint_fresh v5_popups v5_tabs v5_zoom v5_pages v6_infoview v6_pages v6_1x v7_tree v7_split v7_image v7_theme th9_pair th8_import th8_export a3_find a3_web d1_help docs_button point_layout nav_external other_toolchain worker_kill toolchain_back scrollbar_points child_fds"
 T1B="$(sed -n 's/^flows="\${\*:-\(.*\)}"$/\1/p' tests/gui/t1b.sh)"
 FIRST="t1b_web t1b_fresh t1b_infoview t1b_chrome t1b_noper blueprint_fresh t1b_outline web_tab d1_help"
 
@@ -96,6 +96,16 @@ ie="$(python3 tests/gui/png_probe.py inkpt "$out/math_store.png" 2560 1700 400 2
 ;;
 math_masks)  # the mask store's eviction and the formulas whose masks once had no bound
 rmm="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_MATH_PREVIEW=on" bash scripts/gui-drive.sh tests/gui/math_masks_mouse.txt tests/fixtures/math/Cost.lean)" && ! echo "$rmm" | grep -q "^shot missing" && res="$res"$'\n'"$rmm" || { echo "$rmm"; echo "gui-smoke: FAIL (tests/gui/math_masks_mouse.txt)"; exit 1; }
+;;
+math_scrolled)  # a display formula scrolled partly out of the Markdown preview stays drawn (QA10-QACLOSE-03)
+rmsc="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_MATH_PREVIEW=on" bash scripts/gui-drive.sh tests/gui/math_scrolled_mouse.txt tests/fixtures/math/Scrolled.md)" && ! echo "$rmsc" | grep -q "^shot missing" && res="$res"$'\n'"$rmsc" || { echo "$rmsc"; echo "gui-smoke: FAIL (tests/gui/math_scrolled_mouse.txt)"; exit 1; }
+# ink (pixels unlike the area's most common colour) in the formula's column, between the preview's
+# toolbar and the paragraph after the formula, before and after each notch: none once the formula
+# vanished
+for k in 0 1 2 3; do
+  ik="$(python3 tests/gui/png_probe.py inkpt "$out/math_scrolled_$k.png" 1440 290 110 360 380)"
+  [ "${ik:-0}" -ge 1000 ] || { echo "gui-smoke: FAIL (math_scrolled: formula ink $ik after $k notches)"; exit 1; }
+done
 ;;
 m2_math)  # round 6 M2: KaTeX bitmaps in Lean
 rm2a="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_MATH_PREVIEW=on" bash scripts/gui-drive.sh tests/gui/m2_math_mouse.txt tests/fixtures/math/Doc.lean)" && ! echo "$rm2a" | grep -q "^shot missing" && res="$res"$'\n'"$rm2a" || { echo "$rm2a"; echo "gui-smoke: FAIL (tests/gui/m2_math_mouse.txt)"; exit 1; }  # round 6 M2: KaTeX bitmaps

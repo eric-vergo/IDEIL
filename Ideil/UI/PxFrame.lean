@@ -305,17 +305,20 @@ def inked (ink : Color) : ChromeOp → ChromeOp := TexMath.inked ink
 def snapPt (dpi : Nat) (v : Int) : Int := TexMath.snapPt dpi v
 
 /-- The baseline origin of formula `d` in the window, in hundredths of a point, its cell rectangle
-at `a` (points): a display block (`place` 2) at the rectangle's left, centred vertically; an
-inline formula (`place` 1, 5, 9) on the row's text baseline (`PxGeom.monoBase`), centred in its
-cells, flush right (5) or flush left (9), kept within a quarter row above and below the row; on a
-whole device pixel. -/
+at `a` (points): a display block (`place` 2) at the rectangle's left, centred vertically in the
+rectangle with its `above` rows over `a` (`FormulaDraw.above`); an inline formula (`place` 1, 5,
+9) on the row's text baseline (`PxGeom.monoBase`), centred in its cells, flush right (5) or flush
+left (9), kept within a quarter row above and below the row; on a whole device pixel. -/
 def formulaOrigin (g : PxGeom) (a : PxRect) (d : FormulaDraw) : Int × Int :=
   let ch : Int := g.cellH
   let base : Int := if g.monoBase > 0 then g.monoBase else g.cellH / 2 + g.fontPt * 35
   let (ax, ay, aw, ah) : Int × Int × Int × Int := (a.x * 100, a.y * 100, a.w * 100, a.h * 100)
   let (w, asc, desc) : Int × Int × Int := (d.width, d.ascent, d.descent)
   let (ox, oy) :=
-    if d.place == 2 then (ax, ay + max 0 ((ah - asc - desc) / 2) + asc)
+    if d.place == 2 then
+      -- the whole block's rectangle: its rows scrolled out above the pane included
+      let up : Int := d.above * ch
+      (ax, ay - up + max 0 ((ah + up - asc - desc) / 2) + asc)
     else
       let (top, bot) := (ay - ch / 4, ay + ah + ch / 4)
       let al := d.place % 16 / 4

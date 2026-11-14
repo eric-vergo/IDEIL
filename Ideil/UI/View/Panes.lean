@@ -47,6 +47,10 @@ def drawInfoview (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   if let some row := rows[0]? then scr := put scr rc.y 0 row
   let body := rows.size - min rows.size 1
   let first := 1 + min st.scroll (body - min body (rc.h - 1))
+  -- the messages' display formulas whose head row is scrolled out above the first shown row (row
+  -- 0, the header, stays)
+  scr := s.mathOverAbove scr (b.spans.getD · #[]) first 1 (left + 1) (rc.y + 1) w
+    (some (left + 1, rc.y + 1, w, rc.h - 1))
   for i in [0:rc.h - 1] do
     if let some row := rows[first + i]? then
       scr := put scr (rc.y + 1 + i) (first + i) row

@@ -24,7 +24,11 @@ Run from `LeanTests/Gui.lean`'s `main` (`IDEIL_TX6_ONLY=1`: these checks alone;
    widths and themes; the preview at every width; the hover); an unchanged pane hands the frame
    the very layout it kept; scrolling the infoview, the preview or the hover lays nothing out, so
    a frame's layout cost does not grow with the content's length while it is only scrolled.
-5. **timing** (`scrollTiming`, a timing unit): a scrolled frame's cost against the content's length;
+5. **a block scrolled partly out**: a display formula whose head row is scrolled above the first
+   shown row of the Markdown preview or the infoview is still drawn, once, placed in its whole
+   block (`FormulaDraw.above`) and cut at the pane, at every offset into its rows; a formula taller
+   than the view keeps the pane drawn; once all its rows are out it is not drawn.
+6. **timing** (`scrollTiming`, a timing unit): a scrolled frame's cost against the content's length;
    with `IDEIL_TX6_TIMING=1` printed: opening a hover with ten formulas and an infoview
    update with fifty, against the same contents without formulas.
 -/
@@ -347,6 +351,91 @@ private def scrollChecks (check : Check) : IO Unit := do
     ((sv.hover?.any (·.scrollPt > 0)) && match sv.hoverFlow, f0 with
       | some (_, a), some (_, b) => samePtr a b | _, _ => false) ""
 
+/-! ## A block scrolled partly out of its pane -/
+
+/-- The fixture of the preview's scrolled formula: a heading, a paragraph, a display formula of
+`em` ems, a paragraph and `fill` paragraphs after it. -/
+def blockDoc (em fill : Nat) : String :=
+  "\n\n".intercalate (["# T", "line a", s!"$$\\left(\\rule\{1pt}\{{em}em}\\right)$$", "line b"] ++
+    (List.range fill).map fun i => s!"filler {i}")
+
+/-- The display formulas a frame of `s` draws whose rectangle starts in the pane whose first shown
+row is screen row `top` and which spans columns `x0` to `x0 + w`: `(above, clip, origin y)`. -/
+def blocksIn (s : State) (top x0 w : Nat) : Array (Nat × Option (Nat × Nat × Nat × Nat) × Int) :=
+  let l := layout s
+  let scr := render s s.cols s.rows
+  (scr.formulas.filter fun d => d.place == 2 && d.y ≥ top && x0 ≤ d.x && d.x < x0 + w).map fun d =>
+    let a := PxFrame.rectPt l.px.get! (PxFrame.tiles s) ⟨d.x, d.y, d.w, d.h⟩
+    (d.above, d.clip, (PxFrame.formulaOrigin s.pxGeom.get! a d).2)
+
+/-- The head row of the first display formula among a pane's rows' spans, and its rows. -/
+def blockHead? (spans : Array (Array (Nat × Nat × SpanRef))) : Option (Nat × Nat) := Id.run do
+  for h : i in [0:spans.size] do
+    for (_, _, ref) in spans[i] do
+      if ref.kind == "mathBlock" then return some (i, ref.line)
+  return none
+
+/-- At every offset `k` from 0 to `rows`, `at k` (the pane scrolled `k` rows past the block's head
+row) draws the block once with `above = k` (none at `rows`), cut at the pane's top, and its origin
+`k` rows higher than at offset 0 (within a point of snapping); the offsets that fail. -/
+def offsetsFailing (rows cellH top : Nat)
+    (at_ : Nat → Array (Nat × Option (Nat × Nat × Nat × Nat) × Int)) : List Nat := Id.run do
+  let y0 := ((at_ 0)[0]?.map (·.2.2)).getD 0
+  let mut bad := []
+  for k in [0:rows + 1] do
+    let fs := at_ k
+    let ok := if k == rows then fs.isEmpty else
+      fs.size == 1 && fs.all fun (ab, cl, oy) =>
+        ab == k && (cl.any fun (_, cy, _, _) => cy == top) &&
+          (oy - (y0 - (k * cellH : Nat))).natAbs ≤ 100
+    if !ok then bad := bad ++ [k]
+  return bad
+
+private def scrolledBlockChecks (check : Check) : IO Unit := do
+  -- the preview: the re-check's fixture, a 10 em formula
+  let sp := LeanTests.TexBackend.lean (blockDoc 10 60) "/w/t2.md"
+  let sp := R6B5aHit.settle (sp.openPreview false).1
+  let l := layout sp
+  let a := RunMarkdown.area l
+  let tx := l.text
+  let cellH := sp.pxGeom.get!.cellH
+  let b := RunMarkdown.layoutAt sp.cur tx.w
+  let some (head, rows) := blockHead? b.spans
+    | check "scrolled block: the preview has the display formula" false ""; return
+  let at_ (k : Nat) := blocksIn ((sp.modifyDoc fun d => { d with scrollLine := head + k })
+    |>.prepareFrame) (a.y + 1) tx.x tx.w
+  let bad := offsetsFailing rows cellH (a.y + 1) at_
+  check s!"scrolled block: the preview draws a display formula scrolled 0 to {rows - 1} rows past \
+      its head row, once, in its whole block cut at the pane, and not once all its {rows} rows \
+      are out"
+    (rows ≥ 3 && bad.isEmpty) s!"failing offsets {bad} of {rows} rows (head {head})"
+  -- taller than the view: some of it is drawn at every offset while its rows fill the pane
+  let tall := LeanTests.TexBackend.lean (blockDoc 100 60) "/w/t3.md"
+  let tall := R6B5aHit.settle (tall.openPreview false).1
+  let bt := RunMarkdown.layoutAt tall.cur tx.w
+  let some (th, tr) := blockHead? bt.spans
+    | check "scrolled block: the tall formula's preview" false ""; return
+  let blank := (List.range tr).filter fun k =>
+    (blocksIn ((tall.modifyDoc fun d => { d with scrollLine := th + k }) |>.prepareFrame)
+      (a.y + 1) tx.x tx.w).size != 1
+  check s!"scrolled block: a formula taller than the preview ({tr} rows, the pane {a.h - 1}) is \
+      drawn at every offset into it"
+    (tr > a.h && blank.isEmpty) s!"not drawn at offsets {blank.take 10}"
+  -- the infoview: a message holding the same formula and lines after it
+  let msg := "\n".intercalate (["a", s!"$$\\left(\\rule\{1pt}\{10em}\\right)$$", "b"] ++
+    (List.range 60).map fun i => s!"filler {i}")
+  let si := (infoState #[msg]).prepareFrame
+  let rc := (layout si).infoview
+  let bi := Infoview.buildAll si.infoState si.theme si.infoWidth
+  let some (ih, ir) := blockHead? bi.spans
+    | check "scrolled block: the infoview has the display formula" false ""; return
+  let atI (k : Nat) := blocksIn ((si.modifyDoc fun d =>
+    { d with info := { d.info with scroll := ih - 1 + k } }).prepareFrame) (rc.y + 1) rc.x rc.w
+  let badI := offsetsFailing ir cellH (rc.y + 1) atI
+  check s!"scrolled block: the infoview draws a message's display formula scrolled 0 to {ir - 1} \
+      rows past its head row, once, in its whole block cut at the pane"
+    (ir ≥ 3 && ih ≥ 1 && badI.isEmpty) s!"failing offsets {badI} of {ir} rows (head {ih})"
+
 /-! ## Timing -/
 
 /-- The median of `xs`. -/
@@ -422,5 +511,6 @@ def run (check : Check) : IO Unit := do
   linkChecks check
   cacheChecks check
   scrollChecks check
+  scrolledBlockChecks check
 
 end LeanTests.PaneMath

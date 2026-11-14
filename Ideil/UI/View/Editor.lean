@@ -635,6 +635,9 @@ def drawMarkdown (scr : Screen) (s : State) (l : Layout) (src : System.FilePath)
     if bx + label.length ≤ w then
       scr := scr.putStr a.y (x0 + bx) label { th.accent with bg := th.editor.bg, bold := true }
   let b := RunMarkdown.layoutAt s.cur w
+  -- the display formulas whose head row is scrolled out above the first shown row
+  scr := s.mathOverAbove scr (b.spans.getD · #[]) s.scrollLine 0 x0 (a.y + 1) w
+    (some (x0, a.y + 1, w, a.h - 1))
   for r in [0:a.h - 1] do
     let i := s.scrollLine + r
     let some row := b.rows[i]? | break

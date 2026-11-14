@@ -215,17 +215,23 @@ def texDraw (s : State) (z : TexMath.Sized) (x y w h place : Nat)
 formula broken over rows draws on each row the piece between its breaks
 (`TexMath.Sized.piece`; the span's `col` is the piece's first cell in the formula), flush left;
 a formula wider than what the row shows of it starts at its first cell (flush left), cut at the
-row's end and at `clip`. -/
+row's end and at `clip`. With `above` > 0 the row is that many rows above screen row `y`, out of
+the pane (`mathOverAbove`): only its display formulas are drawn, from row `y` on, placed in their
+whole block (`FormulaDraw.above`). -/
 def mathOverRow (s : State) (scr : Ideil.Term.Screen) (spans : Array (Nat × Nat × SpanRef))
-    (x0 y w : Nat) (clip : Option (Nat × Nat × Nat × Nat)) : Ideil.Term.Screen := Id.run do
+    (x0 y w : Nat) (clip : Option (Nat × Nat × Nat × Nat)) (above : Nat := 0) :
+    Ideil.Term.Screen := Id.run do
   let mut scr := scr
   let cellW := (s.pxGeom.map (·.cellW)).getD 1
   for (c0, c1, ref) in spans do
     if let some key := ref.name? then
-      if ref.isMath && c0 < w then
-        let inl := ref.kind == "math"
+      let inl := ref.kind == "math"
+      -- a row above the pane shows only the display blocks that reach into it
+      if ref.isMath && c0 < w && (above == 0 || (!inl && ref.line > above)) then
         let (dx, dw) := (x0 + c0, min c1 w - c0)
-        let dh := if inl then 1 else max ref.line 1
+        -- the block's rows, and those of them from row `y` on
+        let full := if inl then 1 else max ref.line 1
+        let dh := full - min full above
         -- the row's end and the pane: what a formula wider than its cells there is cut at
         let rowClip := clip.map fun (cx, cy, cw, ch) =>
           (cx, cy, min cw (x0 + w - min (x0 + w) cx), ch)
@@ -246,11 +252,30 @@ def mathOverRow (s : State) (scr : Ideil.Term.Screen) (spans : Array (Nat × Nat
             let cl := if wide || !whole then rowClip else clip
             -- a display formula taller than its rows (`mathRowsMax`) is cut at them
             let cellH := (s.pxGeom.map (·.cellH)).getD 1
-            let cl := if !inl && z.ascent + z.descent > dh * cellH then cutRows cl y dh else cl
-            let d := s.texDraw z dx y dw dh place cl
+            let cl := if !inl && z.ascent + z.descent > full * cellH then cutRows cl y dh else cl
+            let d := { s.texDraw z dx y dw dh place cl with above }
             scr := { scr with formulas := scr.formulas.push d }
           | none => pure ()
         | none => pure ()
+  return scr
+
+/-- `scr` with the display formulas of a pane of cells whose head row lies above its first shown
+row but whose block reaches into the view: the rows `first - k` for `k` from 1 to
+`mathRowsMax - 1`, not below row `lowest` (a pane's own rows start there), each by
+`mathOverRow` with `above := k`, its spans `spansAt` (the pane's spans by row), the first shown
+row on screen row `y` and cut at `clip`. A block's span sits on its head row only (`mathBlock`,
+`line` its rows), so without this a formula vanishes once its head row scrolls out though its
+lower rows are still shown. At most `mathRowsMax - 1` rows are looked at, whatever the pane's
+length. -/
+def mathOverAbove (s : State) (scr : Ideil.Term.Screen)
+    (spansAt : Nat → Array (Nat × Nat × SpanRef)) (first lowest x0 y w : Nat)
+    (clip : Option (Nat × Nat × Nat × Nat)) : Ideil.Term.Screen := Id.run do
+  let mut scr := scr
+  for k in [1:mathRowsMax] do
+    if first < lowest + k then break
+    let sp := spansAt (first - k)
+    if sp.any fun (_, _, ref) => ref.isMath && ref.kind != "math" && ref.line > k then
+      scr := s.mathOverRow scr sp x0 y w clip (above := k)
   return scr
 
 /-! ### Advances of other fonts' glyphs -/
