@@ -288,6 +288,7 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
       IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
       return some (if res.failed == 0 then 0 else 1)
     ThProv.runAll ck
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThProv.runTiming ck
     -- TH16 begin
     ThTermColors.runAll ck  -- dark16 measured against the terminal's answered colours
     -- TH16 end

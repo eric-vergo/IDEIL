@@ -927,9 +927,9 @@ def run (ck : Check) : IO Unit := do
   runGuards ck
   runCodes ck
 
-/-- Every check (a unit of the stub suite's shards; alone with `IDEIL_TH_ONLY=1`): the quick
-run, or with `IDEIL_TH_FULL=1` every preset on the ten scenes and the whole-window states (the
-`th-provenance` row of `scripts/accept.sh`). -/
+/-- Every check but the timing (a unit of the stub suite's shards; alone with `IDEIL_TH_ONLY=1`,
+which adds `runTiming`): the quick run, or with `IDEIL_TH_FULL=1` every preset on the ten scenes
+and the whole-window states (the `th-provenance` row of `scripts/accept.sh`). -/
 def runAll (ck : Check) : IO Unit := do
   runGuards ck
   runCodes ck
@@ -950,6 +950,5 @@ def runAll (ck : Check) : IO Unit := do
     (over kw substitutionFailures)
   ckList ck "TH14 8.2.2: perturbation holds on a theme whose keywords are coloured as the text"
     (over kw perturbationFailures)
-  if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then runTiming ck
 
 end ThProv
