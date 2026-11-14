@@ -289,6 +289,20 @@ private def headChecks (check : Check) : IO Unit := withTempDir fun t => do
     let (l2, _) ← rawAnswer srv.port long
     check "B11 serve: a head longer than 64 KiB without its end gets 431"
       (l2.startsWith "HTTP/1.1 431") l2
+    -- a head a little over 64 KiB whose end arrives in the same reads: 431 too
+    let host := s!"GET /{tok}/ HTTP/1.1\r\nHost: 127.0.0.1:{srv.port}\r\nX: "
+    let pad (n : Nat) : ByteArray :=
+      (host ++ String.ofList (List.replicate (n - host.length - 4) 'a') ++ "\r\n\r\n").toUTF8
+    let (l4, _) ← rawAnswer srv.port (pad (maxHeadBytes + 100))
+    check "serve: a head a little over 64 KiB with its end is 431, not answered"
+      (l4.startsWith "HTTP/1.1 431") l4
+    let st : Site := { root := ← IO.FS.realPath site, port := srv.port, token := tok }
+    let atLimit ← answerHead st (pad maxHeadBytes)
+    let over ← answerHead st (pad (maxHeadBytes + 1))
+    let first (b : ByteArray) : String := ((Ideil.Rt.IO.decodeLossy b).splitOn "\r\n").headD ""
+    check "serve: a head of exactly 64 KiB, its blank line included, is read; one byte more is 431"
+      (!(first atLimit).startsWith "HTTP/1.1 431" && (first over).startsWith "HTTP/1.1 431")
+      s!"{first atLimit} / {first over}"
     let (l3, _) ← rawAnswer srv.port
       s!"GET /{tok}/ HTTP/1.1\r\nHost: 127.0.0.1:{srv.port}\r\n\r\n".toUTF8
     check "B11 serve: a good head is still answered" (l3.startsWith "HTTP/1.1 200") l3
