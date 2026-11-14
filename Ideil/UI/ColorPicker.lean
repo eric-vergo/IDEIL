@@ -364,6 +364,10 @@ structure ThemeEditorState where
   pending : Array ThemeRecipe.Edit := #[]
   /-- A Save asked for before the recipe arrived: made, with the recipe, when it does. -/
   saveWanted : Bool := false
+  /-- The edit the recipe job is preparing (`AppJob.themeWork`: a mode switch, the other mode
+  generated, following the macOS appearance, a contrast level) and the digest it was asked
+  with; edits made meanwhile wait in `pending`. -/
+  work? : Option (UInt64 × ThemeRecipe.Edit) := none
   /-- The failing pairs the counts and the header show (`ThemeEditor.failuresNow?`), with the
 digest of what they were judged from (`ThemeEditor.failuresKey`): worked out once per step, read
 by every frame. -/

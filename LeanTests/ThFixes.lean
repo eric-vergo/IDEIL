@@ -302,6 +302,67 @@ def smallChecks (ck : Check) : IO Unit := do
     ((ted s).picker.isSome && (ted s).hint.startsWith "Background seed: pick a colour")
     (ted s).hint
 
+/-! ## What the slow keys cost -/
+
+/-- What each part of the slow keys' steps costs, printed (`IDEIL_THFIX_BREAKDOWN=1`, under the
+timing lock): the whole step (`update` and `kick`) of `m` on a recipe that is not a pair yet, `z`
+after it, `o`, `C`, `M` and `s` to a scene not shown yet, and the parts of `m`. -/
+def breakdown (_ck : Check) : IO Unit := do
+  if (← IO.getEnv "IDEIL_THFIX_BREAKDOWN").isNone then return
+  for (w, h) in #[(1440, 900), (2560, 1440)] do
+    let s0 := ThDesigner.withRecipe (ThPixel.openAt w h .ideilDark)
+    let s0 := { s0 with sysLight? := some false }
+    let afterM := ThPixel.feedG s0 [k 'm']
+    let step (s : State) (es : List Event) (i : Nat) : Nat :=
+      let (s1, _) := ThDesigner.feed s es
+      (ted s1).hint.length + i
+    let r := (ted s0).recipe?.getD default
+    let pairUp (i : Nat) : Nat := (r.pairUp r.mode ThemeEditor.takenNames).overDark.size + i
+    let r1 := r.pairUp r.mode ThemeEditor.takenNames
+    let apply (i : Nat) : Nat :=
+      (s0.applyRecipe r1 { r1 with mode := .light } .all).1.themeSpec.styles.size + i
+    let sLight := (s0.applyRecipe r1 { r1 with mode := .light } .all).1
+    let kickOnly (i : Nat) : Nat := (kick sLight).1.cols + i
+    -- a key's step, and the step of the recipe job's answer it asked for (the job's work done
+    -- before the timing, as the job does it off the main thread)
+    let answered (s : State) (es : List Event) : State × Option Event :=
+      let (s1, cs) := ThDesigner.feed s es
+      let ev := cs.findSome? fun
+        | .io (.themeWork r ed l key) =>
+          some (Event.app (.themeWork key (r.work l ThemeEditor.takenNames ed)))
+        | _ => none
+      (s1, ev)
+    -- the answer step alone: the key's step and the job's work done before the timing
+    let answerOf (s : State) (es : List Event) : IO (Nat → Nat) := do
+      let (s1, ev?) ← pure (answered s es)
+      let some ev := ev? | return fun i => i
+      if (ted s1).work?.isNone then IO.println "THFIX breakdown: no work asked"
+      return fun i => (ted (update s1 ev).1).hint.length + i
+    let mAns ← answerOf s0 [k 'm']
+    let oAns ← answerOf afterM [k 'o']
+    let cAns ← answerOf s0 [k 'C']
+    let fAns ← answerOf s0 [k 'M']
+    let (load, rows) ← ThProv.withTimingLock (owner := "FX-THa (LeanTests/ThFixes.lean)") do
+      let _ ← ThProv.timeRuns 3 (step s0 [k 'C'])
+      let mut out : Array (String × Array Float) := #[]
+      out := out.push ("m, the key", ← ThProv.timeRuns 8 (step s0 [k 'm']))
+      out := out.push ("m, the answer", ← ThProv.timeRuns 8 mAns)
+      out := out.push ("  pairUp", ← ThProv.timeRuns 8 pairUp)
+      out := out.push ("  applyRecipe .all", ← ThProv.timeRuns 8 apply)
+      out := out.push ("  kick after it", ← ThProv.timeRuns 8 kickOnly)
+      out := out.push ("z after m", ← ThProv.timeRuns 8 (step afterM [k 'z']))
+      out := out.push ("o, the key", ← ThProv.timeRuns 8 (step afterM [k 'o']))
+      out := out.push ("o, the answer", ← ThProv.timeRuns 8 oAns)
+      out := out.push ("C, the key", ← ThProv.timeRuns 8 (step s0 [k 'C']))
+      out := out.push ("C, the answer", ← ThProv.timeRuns 8 cAns)
+      out := out.push ("M, the key", ← ThProv.timeRuns 8 (step s0 [k 'M']))
+      out := out.push ("M, the answer", ← ThProv.timeRuns 8 fAns)
+      out := out.push ("s, a scene not shown yet", ← ThProv.timeRuns 8 (step s0 [k 's']))
+      return (← ThProv.loadAvg, out)
+    for (n, xs) in rows do
+      let (m, p) := ThProv.stats xs
+      IO.println s!"THFIX breakdown {w} × {h}: {n} {m} / {p} ms (load {load})"
+
 /-- Every check of this module that needs no timing. -/
 def run (ck : Check) : IO Unit := do
   undoChecks ck

@@ -73,12 +73,7 @@ def usersOf (sd : Seed) : Array Bool :=
 def only (sl : ThemeSlot) : Array Bool := ThemeSlot.all.map (· == sl)
 
 /-- The spec of recipe `r` in its mode, with its environment: a whole `derive`. -/
-def deriveAll (r : ThemeRecipe) : ThemeSpec × ThemeRecipe.Env :=
-  let e := ThemeRecipe.env r r.mode
-  let bgs := ThemeRecipe.bgTable e
-  let memo := ThemeRecipe.memoOf e bgs
-  ({ name := r.name r.mode, radiusPx := r.radiusPx,
-     styles := ThemeSlot.all.map fun sl => (sl, ThemeRecipe.styleIn e bgs sl memo) }, e)
+def deriveAll (r : ThemeRecipe) : ThemeSpec × ThemeRecipe.Env := r.deriveEnv
 
 /-- What an edit changed in the recipe, for `rederive`. -/
 inductive Touch
@@ -206,6 +201,9 @@ def pushUndo (te : ThemeEditorState) (now : ThemeSnap) : Array ThemeSnap × Arra
   if te.picker.isSome then (te.undo, te.redo) else
   ((if te.undo.size ≥ 100 then te.undo.extract 1 te.undo.size else te.undo).push now, #[])
 
+/-- What the hint row says after an edit's name while the recipe job works it. -/
+def preparing : String := "being prepared…"
+
 end ThemeEditor
 
 namespace State
@@ -227,15 +225,17 @@ def recipeNow? (s : State) : Option ThemeRecipe :=
   | some r, some _ => if te.recipeFor == ThemePreview.specHash s.themeSpec then some r else none
   | _, _ => none
 
-/-- Keep edit `ed` until the recipe arrives (replacing the previous one when it is the same slot's
-or seed's colour, as a picker drag makes them), saying so on the hint row. -/
+/-- Keep edit `ed` until the recipe arrives, or until the recipe job has worked the edit before
+it (replacing the previous one when it is the same slot's or seed's colour, as a picker drag makes
+them), saying so on the hint row. -/
 def queueEdit (s : State) (ed : ThemeRecipe.Edit) (what : String) : State :=
   let te := s.cur.themeEd
   let pending := match te.pending.back? with
     | some last => if last.supersedes ed then te.pending.pop.push ed else te.pending.push ed
     | none => te.pending.push ed
-  (s.setThemeEd { te with pending }).hintMsg
-    s!"{what}: applied when the recipe is ready (it is being prepared)"
+  (s.setThemeEd { te with pending }).hintMsg (if te.work?.isSome then
+    s!"{what}: applied after the edit being prepared" else
+    s!"{what}: applied when the recipe is ready (it is being prepared)")
 
 /-- The theme now, for undo. -/
 def themeSnap (s : State) : ThemeSnap := { spec := s.themeSpec, recipe? := s.cur.themeEd.recipe? }
@@ -273,6 +273,27 @@ def applyRecipe (s : State) (r0 r' : ThemeRecipe) (t : Touch) : State × Array C
     | none => deriveAll r'
   s.applyDerived r0 r' sp e
 
+/-- The main thread's part of a heavier edit `ed` of the designer's recipe, given the recipe job's
+work `w` (`ThemeRecipe.work`): the recipe it made, and the theme it derived when the theme shown
+changes, made the theme live (`applyDerived`, nothing derived here). -/
+def applyWork (s : State) (ed : ThemeRecipe.Edit) (w : ThemeRecipe.Work) : State × Array Cmd :=
+  let shown (s : State) (dflt : Array Cmd) : State × Array Cmd :=
+    match w.shown? with
+    | some (r0, r', sp, e) => s.applyDerived r0 r' sp e
+    | none => (s, dflt)
+  match ed with
+  | .generate =>
+    let te := s.cur.themeEd
+    let s := if s.themeFollow.on && s.themeFollow.ofRecipe then
+      { s with themeFollow := s.themeFollow.withRecipe w.recipe } else s
+    let (undo, redo) := pushUndo te s.themeSnap
+    (s.setThemeEd { te with recipe? := some w.recipe, undo, redo }, #[.redraw])
+  | .follow on =>
+    let s := { s with themeFollow := if on then ThemeFollow.ofPair w.recipe
+                                     else { s.themeFollow with on := false } }
+    shown (s.setThemeEd { s.cur.themeEd with recipe? := some w.recipe }) #[.redraw]
+  | _ => shown s #[]
+
 /-- Show and edit mode `m` of the designer's recipe `r`, live (the Mode switch): the other mode is
 generated first when the recipe is not a pair yet (`ThemeRecipe.pairUp`). -/
 def showMode (s : State) (r : ThemeRecipe) (m : ThemeMode) : State × Array Cmd :=
@@ -307,32 +328,50 @@ def applyEdit (s : State) (r : ThemeRecipe) (ed : ThemeRecipe.Edit) : State × A
     match res with
     | .fixed r' _ _ => s.applyRecipe r r' (.slot fg)
     | _ => (s, #[])
-  | .mode m => s.showMode r m
-  | .generate =>
-    let r' := r.pairUp r.mode takenNames
-    let te := s.cur.themeEd
-    let s := if s.themeFollow.on && s.themeFollow.ofRecipe then
-      { s with themeFollow := s.themeFollow.withRecipe r' } else s
-    (s.setThemeEd { te with recipe? := some r', undo := te.undo.push s.themeSnap, redo := #[] },
-      #[.redraw])
-  | .follow on =>
-    -- a recipe that follows is a pair
-    let r' := { (if on && !r.paired then r.pairUp r.mode takenNames else r) with follow := on }
-    let s := { s with themeFollow := if on then ThemeFollow.ofPair r'
-                                     else { s.themeFollow with on := false } }
-    let s := s.setThemeEd { s.cur.themeEd with recipe? := some r' }
-    -- following starts at once when the system's appearance is known
-    match on, s.sysLight? with
-    | true, some light => s.showMode r' (if light then .light else .dark)
-    | _, _ => (s, #[.redraw])
-  | .contrast c =>
-    if r.contrast == c then (s, #[]) else s.applyRecipe r { r with contrast := c } .all
+  -- the heavier edits: the recipe job's work, done here (`designEdit` issues the job instead)
+  | .mode _ | .generate | .follow _ | .contrast _ =>
+    s.applyWork ed (r.work s.sysLight? takenNames ed)
 
-/-- Apply edit `ed` now when the recipe is ready, else keep it until it is (`queueEdit`, with
-`what` for the hint row). -/
+/-- The digest the recipe job is asked with for edit `ed` on the theme in use: an answer is taken
+only while the theme and the edit are still these. -/
+def workKey (s : State) (ed : ThemeRecipe.Edit) : UInt64 :=
+  mixHash (ThemePreview.specHash s.themeSpec) (hash (reprStr ed))
+
+/-- Ask the recipe job for the work of the heavier edit `ed` of recipe `r` (`ThemeRecipe.heavy`):
+the frame shows the theme as it is until it answers (`workMsg`); the edits made meanwhile wait in
+order. -/
+def startWork (s : State) (r : ThemeRecipe) (ed : ThemeRecipe.Edit) (what : String) :
+    State × Array Cmd :=
+  let key := s.workKey ed
+  (s.setThemeEd { s.cur.themeEd with work? := some (key, ed), hint := s!"{what}: {preparing}" },
+    #[.io (.themeWork r ed s.sysLight? key)])
+
+/-- Apply the edits waiting in `pending`, in order, with the recipe the designer holds, until one
+is a heavier edit: that one is asked of the recipe job (`startWork`) and the rest keep waiting. -/
+def drainPending (s : State) : State × Array Cmd := Id.run do
+  let mut s := s
+  let mut cmds : Array Cmd := #[]
+  for _ in [0:s.cur.themeEd.pending.size] do
+    let te := s.cur.themeEd
+    if te.work?.isSome then break
+    let some ed := te.pending[0]? | break
+    let some r := s.recipeNow? | break
+    s := s.setThemeEd { te with pending := te.pending.extract 1 te.pending.size }
+    let (s', c) := if r.heavy s.sysLight? ed then s.startWork r ed "An edit" else s.applyEdit r ed
+    s := s'
+    cmds := cmds ++ c
+  return (s, cmds)
+
+/-- Apply edit `ed` now when the recipe is ready (a heavier edit: asked of the recipe job,
+`startWork`), else keep it until it is, or until the edit being prepared is done (`queueEdit`,
+with `what` for the hint row). -/
 def designEdit (s : State) (ed : ThemeRecipe.Edit) (what : String) : State × Array Cmd :=
   match s.recipeNow? with
-  | some r => if s.cur.themeEd.pending.isEmpty then s.applyEdit r ed else (s.queueEdit ed what, #[])
+  | some r =>
+    let te := s.cur.themeEd
+    if !te.pending.isEmpty || te.work?.isSome then (s.queueEdit ed what, #[])
+    else if r.heavy s.sysLight? ed then s.startWork r ed what
+    else s.applyEdit r ed
   | none => (s.queueEdit ed what, #[])
 
 /-- Give slot `sl` style `st`, live, as an override of the recipe. -/
@@ -374,6 +413,8 @@ def undoTheme (s : State) : State × Array Cmd :=
   if !te.pending.isEmpty then
     (s.setThemeEd { te with pending := te.pending.pop, hint := "Undone (it was not applied yet)" },
       #[]) else
+  if te.work?.isSome then
+    (s.setThemeEd { te with work? := none, hint := "Undone (it was not applied yet)" }, #[]) else
   match te.undo.back? with
   | none => (s.hintMsg "Nothing to undo", #[])
   | some sn =>
@@ -445,13 +486,14 @@ def recipeMsg (s : State) (key : UInt64) (r : ThemeRecipe) (outside : Array Them
   if key != ThemePreview.specHash s.themeSpec || s.recipeNow?.isSome then (s, #[]) else
   let s := s.setThemeEd
     { te with recipe? := some r, env? := some (ThemeRecipe.env r r.mode), recipeFor := key,
-              pending := #[], saveWanted := false }
-  -- the edits made while it was prepared, in order
-  let (s, cmds) := te.pending.foldl (init := (s, #[])) fun (s, cs) ed =>
-    match s.recipeNow? with
-    | some r => let (s, c) := s.applyEdit r ed; (s, cs ++ c)
-    | none => (s, cs)
-  let (s, cmds) := if te.saveWanted then
+              saveWanted := false }
+  -- the edits made while it was prepared, in order (a heavier one through the recipe job, the
+  -- rest after it)
+  let (s, cmds) := s.drainPending
+  let waiting := s.cur.themeEd.work?.isSome
+  let (s, cmds) := if te.saveWanted && waiting then
+      (s.setThemeEd { s.cur.themeEd with saveWanted := true }, cmds)
+    else if te.saveWanted then
       let (s, c) := s.saveThemeEd; (s, cmds ++ c) else (s, cmds)
   let n := te.pending.size
   let parts := #[outsideNote outside,
@@ -459,6 +501,32 @@ def recipeMsg (s : State) (key : UInt64) (r : ThemeRecipe) (outside : Array Them
     if te.saveWanted then "saving theme…" else ""]
   let note := " · ".intercalate (parts.filter (!·.isEmpty)).toList
   (if note.isEmpty then s else s.hintMsg note, cmds)
+
+/-- `AppMsg.themeWork`: the recipe job's work of the edit asked for with `key`. It is taken while
+that edit is still the one being prepared and the theme is still the one in use (else dropped;
+a theme set from outside the designer drops the edits waiting with it); then the edits made
+meanwhile are applied in order (`drainPending`), and a Save asked for before the recipe arrived is
+made once nothing waits any more. -/
+def workMsg (s : State) (key : UInt64) (w : ThemeRecipe.Work) : State × Array Cmd :=
+  if s.cur.kind != .themeEditor then (s, #[]) else
+  let te := s.cur.themeEd
+  match te.work? with
+  | some (k, ed) =>
+    if k != key then (s, #[]) else
+    -- the hint that said the edit was being prepared goes with it
+    let hint := if te.hint.endsWith preparing then "" else te.hint
+    let s := s.setThemeEd { te with work? := none, hint }
+    if s.recipeNow?.isNone || s.workKey ed != key then
+      ((s.setThemeEd { s.cur.themeEd with pending := #[] }).hintMsg
+        "The theme changed: the edits waiting for the edit being prepared were dropped", #[]) else
+    let (s, c) := s.applyWork ed w
+    let (s, c2) := s.drainPending
+    let te := s.cur.themeEd
+    if te.saveWanted && te.pending.isEmpty && te.work?.isNone then
+      let (s, c3) := (s.setThemeEd { te with saveWanted := false }).saveThemeEd
+      (s, c ++ c2 ++ c3) else
+    (s, c ++ c2)
+  | none => (s, #[])
 
 /-! ### The contrast control -/
 

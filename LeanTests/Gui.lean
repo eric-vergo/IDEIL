@@ -327,6 +327,10 @@ The exit code, `none` when not asked for. -/
 private def thFixOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) :
     IO (Option UInt32) := do
   if (← IO.getEnv "IDEIL_THFIX_ONLY").isNone then return none
+  -- `IDEIL_THFIX_BREAKDOWN=1`: what the slow keys cost, alone
+  if (← IO.getEnv "IDEIL_THFIX_BREAKDOWN").isSome then
+    ThFixes.breakdown ck
+    return some 0
   ThFixes.run ck
   ThRecipe.run ck
   ThRecipeJobs.run ck

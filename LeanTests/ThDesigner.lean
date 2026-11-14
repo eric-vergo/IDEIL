@@ -80,6 +80,10 @@ def runJobs (s : State) (cmds : Array Cmd) (rounds : Nat := 3) : State := Id.run
         let (s', c') := update s (.app (.themeRecipe key (sp.designRecipe c?) #[]))
         s := s'
         next := next ++ c'
+      | .io (.themeWork r ed l key) =>
+        let (s', c') := update s (.app (.themeWork key (r.work l ThemeEditor.takenNames ed)))
+        s := s'
+        next := next ++ c'
       | _ => pure ()
     cmds := next
   return s

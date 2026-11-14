@@ -236,6 +236,7 @@ structure Env where
   /-- For each slot whose background rule is a tint (by `index`): that tint, and the neutral text
   is solved against while the slot shows it (`solveSurface`). -/
   tints : Array (Option (Rgb × Rgb))
+deriving Repr, BEq, Inhabited
 
 /-- The background of the mode (`S0`). -/
 def Env.s0 (e : Env) : Rgb := e.r.seeds.get .background e.m
@@ -502,6 +503,14 @@ def derive (r : ThemeRecipe) (m : ThemeMode := r.mode) : ThemeSpec :=
   let memo := memoOf e bgs
   { name := r.name m, radiusPx := r.radiusPx,
     styles := ThemeSlot.all.map fun sl => (sl, styleIn e bgs sl memo) }
+
+/-- The spec of the recipe in its mode (`derive`) with the environment it was evaluated in. -/
+def deriveEnv (r : ThemeRecipe) : ThemeSpec × Env :=
+  let e := env r r.mode
+  let bgs := bgTable e
+  let memo := memoOf e bgs
+  ({ name := r.name r.mode, radiusPx := r.radiusPx,
+     styles := ThemeSlot.all.map fun sl => (sl, styleIn e bgs sl memo) }, e)
 
 /-- The rule's style of a slot in mode `m`, ignoring its own override and link (what reset gives,
 with the other slots as they are). -/
@@ -1225,5 +1234,62 @@ def ofRecipe (f : ThemeFollow) : Bool :=
   (f.dark matches .recipe _) || (f.light matches .recipe _)
 
 end ThemeFollow
+
+/-! ### The designer's heavier edits, worked off the main thread -/
+
+namespace ThemeRecipe
+
+/-- What the recipe job's work gives for one of the designer's heavier edits (`work`). -/
+structure Work where
+  /-- The recipe after the work (made a pair, following or not), in the mode it was shown in. -/
+  recipe : ThemeRecipe
+  /-- When the theme shown changes: the recipe the edited theme's name is made from, the recipe
+  shown, and its spec and environment, derived whole. -/
+  shown? : Option (ThemeRecipe × ThemeRecipe × ThemeSpec × Env) := none
+deriving Repr, BEq, Inhabited
+
+/-- Whether edit `ed` of recipe `r` is one of the heavier edits the recipe job works (`work`): a
+mode switch, the other mode generated, following the macOS appearance (`light?`: the system is
+light) when that generates the other mode or switches it, and a contrast level; each derives the
+whole theme or generates the other mode (several derives). -/
+def heavy (r : ThemeRecipe) (light? : Option Bool) : Edit → Bool
+  | .mode m => r.mode != m
+  | .generate => true
+  | .follow on =>
+    on && (!r.paired || light?.any fun l => r.mode != (if l then .light else .dark))
+  | .contrast c => r.contrast != c
+  | _ => false
+
+/-- The work of edit `ed` of recipe `r`, pure, as the recipe job does it: the other mode generated
+when the edit needs a pair (`pairUp`, its name never one of `taken`), and the theme then shown
+derived whole (`deriveEnv`). A mode switch shows the other mode; following the macOS appearance
+(`light?`: the system is light) shows the system's mode; a contrast level derives the theme for
+its targets. Other edits give the recipe back. -/
+def work (r : ThemeRecipe) (light? : Option Bool) (taken : Array String) : Edit → Work
+  | .mode m =>
+    if r.mode == m then { recipe := r } else
+    let r1 := if r.paired then r else r.pairUp r.mode taken
+    let r2 := { r1 with mode := m }
+    let (sp, e) := r2.deriveEnv
+    { recipe := r1, shown? := some (r1, r2, sp, e) }
+  | .generate => { recipe := r.pairUp r.mode taken }
+  | .follow on =>
+    let r1 := { (if on && !r.paired then r.pairUp r.mode taken else r) with follow := on }
+    match on, light? with
+    | true, some l =>
+      let m : ThemeMode := if l then .light else .dark
+      if r1.mode == m then { recipe := r1 } else
+      let r2 := { r1 with mode := m }
+      let (sp, e) := r2.deriveEnv
+      { recipe := r1, shown? := some (r1, r2, sp, e) }
+    | _, _ => { recipe := r1 }
+  | .contrast c =>
+    if r.contrast == c then { recipe := r } else
+    let r1 := { r with contrast := c }
+    let (sp, e) := r1.deriveEnv
+    { recipe := r, shown? := some (r, r1, sp, e) }
+  | _ => { recipe := r }
+
+end ThemeRecipe
 
 end Ideil.UI

@@ -222,6 +222,12 @@ inductive AppJob where
   150 ms), off the main thread (answer: `AppMsg.themeRecipe`). -/
   | themeRecipe (spec : ThemeSpec) (fromFile : Bool) (key : UInt64)
       (contrast? : Option ThemeRules.Contrast)
+  /-- The work of the designer's edit `edit` of `recipe` (a mode switch, the other mode generated,
+  following the macOS appearance with the system light when `light?` says so, a contrast level):
+  the other mode generated and the theme shown derived whole, off the main thread
+  (`ThemeEditor.work`; answer: `AppMsg.themeWork`, made for `key`). -/
+  | themeWork (recipe : ThemeRecipe) (edit : ThemeRecipe.Edit) (light? : Option Bool)
+      (key : UInt64)
   -- the theme designer's recipe end
   -- the theme designer's Check page begin
   /-- The pairs of scenes `ids` built for the terminal at `size` under `spec`, as a terminal of

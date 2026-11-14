@@ -204,6 +204,8 @@ inductive AppMsg where
   /-- `AppJob.themeRecipe`: the designer's recipe for the theme of digest `key`, and the slots
   whose line in the theme file was edited outside the designer (now overrides). -/
   | themeRecipe (key : UInt64) (recipe : ThemeRecipe) (editedOutside : Array ThemeSlot)
+  /-- `AppJob.themeWork`: the work of the designer's edit asked for with `key`. -/
+  | themeWork (key : UInt64) (work : ThemeRecipe.Work)
   -- the theme designer's recipe end
   -- the theme designer's Check page begin
   /-- `AppJob.themeDepth`: every scene's pairs at a reduced colour depth, made for `key`

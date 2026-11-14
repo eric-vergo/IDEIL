@@ -80,6 +80,7 @@ def jobTable : List (AppJob × Effect) :=
    (.themeReach .workbench (.cells 1 1) .gui {} {} {} 0, .inProcess),
    -- the theme designer's recipe begin
    (.themeRecipe {} true 0 none, .inProcess),
+   (.themeWork {} .generate none 0, .inProcess),
    -- the theme designer's recipe end
    (.importTheme p, .inProcess), (.exportTheme {} p, .inProcess)
    ]
