@@ -204,8 +204,8 @@ def fe17Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UIn
 -- FE18 begin
 /-- `IDEIL_FE18_ONLY=1`: the checks of the OUTLINE section, the key reference and the scratchpad by
 points, with the code they touch (the wheel, the panes' and the side bar's scrolling, smooth
-scrolling, the hit path and frame digests, the mouse on those surfaces), alone, with the exit code;
-`none` otherwise. -/
+scrolling, the hit path and frame digests, the mouse on those surfaces, the scratchpad's and the
+outline's suites, the shell's loop step), alone, with the exit code; `none` otherwise. -/
 def fe18Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
   if (← IO.getEnv "IDEIL_FE18_ONLY").isNone then return none
   OutlineHelpScratch.run ck
@@ -217,6 +217,19 @@ def fe18Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UIn
   R6B5bVM.run ck
   M1Dialogs.run ck
   M2Mouse.run ck
+  -- the scratchpad, the outline, the side bar's and the panel's frames, the shell's loop step
+  B6Scratch.run ck
+  Books.run ck
+  O1Outline.run ck
+  T1Coverage.run ck
+  PxEmbed.run ck
+  V5Polish.run ck
+  V7Polish.run ck
+  F1Round4.run ck
+  W2Session.run ck
+  U3Menus.run ck
+  LeanTests.WebJumpTrust.run ck
+  LeanTests.HotExit.run ck
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
