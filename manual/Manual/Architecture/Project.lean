@@ -58,7 +58,10 @@ take the editor down with it.
 : Finding the workspace
 
   {name}`Ideil.Project.find?` walks up from a file to the nearest directory with a
-  `lakefile.lean` or `lakefile.toml` and reads its `lean-toolchain`.
+  `lakefile.lean` or `lakefile.toml` and reads its `lean-toolchain`; without one, the toolchain
+  elan picks for the folder (`Ideil.Project.ElanToolchain`,
+{name}`Ideil.Project.ElanToolchain.forDir`:
+  elan's settings and toolchains are read, never changed).
   {name}`Ideil.Project.engineWorkspace?` then climbs further while the enclosing workspace includes
   the one found as a package (a path dependency, or a package under `.lake/packages`): that is the
   workspace Lake and the Lean server use from the root, so a nested package's own manifest is never

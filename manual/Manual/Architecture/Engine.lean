@@ -484,11 +484,22 @@ Which server it starts is the workspace's *route* ({name}`Ideil.Project.route`),
 
 * IDEiL's 4.35.0 (route `own`): IDEiL's engines by default; the external engine runs
   `lean --server`.
-* No toolchain named (`own`): IDEiL's own `lean`, by full path, never elan's default.
 * 4.36 or newer, with lean-beam's plugin in the toolchain (`beam`): that toolchain's
   `lean --server --plugin=…/libbeam_Beam_LSP.dylib -Dexperimental.module=true`.
 * Any other installed toolchain (`plain`): that toolchain's `lean --server`.
-* A toolchain that is not installed (`missing`): IDEiL's own `lean`, with a warning.
+* A toolchain the project's `lean-toolchain` names but that is not installed (`missing`): IDEiL's
+  own `lean`, with a warning.
+* No `lean-toolchain`, and elan names no toolchain for the folder or one that is not installed
+  (`unresolved`): nothing starts, and no build runs ({name}`Ideil.Project.noEngineWhy?`).
+
+A Lake project without `lean-toolchain` takes the toolchain elan would use for its folder, as
+`lake build` in a terminal and VS Code do ({name}`Ideil.Project.ElanToolchain.forDir`): the
+`ELAN_TOOLCHAIN` variable, then from the folder up an override in elan's settings or a
+`lean-toolchain` file, then elan's default. IDEiL only reads elan's settings file and its
+`toolchains/` folder; it never runs `elan` and never asks the network, so a channel (`stable`,
+`beta`, `nightly`) is the newest release of it that is installed. The workspace records where its
+toolchain came from ({name}`Ideil.Project.Workspace.origin`), and that toolchain is routed like one
+the project names itself; the build commands run its `lake` too.
 
 On the `beam` and `plain` routes the server starts by full path in the project root with Lake's
 search paths (`LEAN_PATH`, `LEAN_SRC_PATH` from one `lake env printenv`), as `lake serve` gives them
@@ -572,6 +583,25 @@ automatic request. Every message about what the external engine cannot answer, t
 IDEiL's own engines have included, is worded in one module, `Ideil.Engine.External.Limits`
 ({name}`Ideil.Engine.External.Limits.serverLacks`,
 {name}`Ideil.Engine.External.Limits.needsOwnEngine`).
+
+A worker that stops is hardened against too. The server reports a crashed file worker, and on
+older servers also imports that `lake setup-file` could not build, with a `fatalError` progress:
+the document is marked, one note says so ({name}`Ideil.Engine.External.Limits.workerCrashed`),
+requests about it answer nothing at once instead of waiting for their deadline, and
+{name}`Ideil.Engine.External.waitIdle` returns, since the server will not answer more about it; the
+server runs on, so this is no engine error and no restart. A request during which the worker
+crashes switches its feature off until the engine restarts
+({name}`Ideil.Engine.External.Limits.crashedOn`), so an automatic request cannot crash it over and
+over. A request the server never answers ends at its deadline; a server that exits answers every
+pending and later request at once and its exit is the engine error, which restarts it once.
+
+The editor's other words about such a project come from the same module: the status bar's tag
+after the engine item, naming the toolchain and the route
+({name}`Ideil.Engine.External.Limits.routeTag`: `[v4.34.1 · Lean server]`,
+`[v4.36.0 · lean-beam]`), the kernel and check items, and the message on the first open of the
+project in a run ({name}`Ideil.Engine.External.Limits.banner`). The UI core cannot import the engine
+layer, so the bridge hands it the refusals it shows itself (the Comparator audit, the hover inside
+the goals) as {name}`Ideil.UI.State.engineRefusals`.
 
 Further requests are added as functions over the engine's state that build their parameters with
 {name}`Ideil.Engine.External.docPosParams` and send them with

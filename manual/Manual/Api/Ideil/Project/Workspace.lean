@@ -31,6 +31,8 @@ shortTitle := "Project.Workspace"
 tag := "api-Ideil.Project.Workspace-types"
 %%%
 
+{apiDecl Ideil.Project.ToolchainOrigin}
+
 {apiDecl Ideil.Project.Workspace}
 
 {apiDecl Ideil.Project.BlueprintInfo}
@@ -49,6 +51,8 @@ tag := "api-Ideil.Project.Workspace-defs"
 {apiDecl Ideil.Project.Workspace.foreignToolchain?}
 
 {apiDecl Ideil.Project.Workspace.shortToolchain}
+
+{apiDecl Ideil.Project.Workspace.elanReason}
 
 {apiDecl Ideil.Project.absolutize}
 
