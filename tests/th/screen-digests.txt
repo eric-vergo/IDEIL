@@ -13,7 +13,7 @@ palette 18495aef0f5f2ea9
 quick-open 52c55c2b4edc4da4
 context-menu 5988dbb6dc88721a
 dialog 79572f362938d57d
-key-reference 0b5c724506c57d87
+key-reference a5d4cabe0375fed3
 hover e4e83a8beea18f16
 completion bb450f2f345013a6
 toast c5ac308e24fe80a8
@@ -22,7 +22,7 @@ web-side 7a73cfe2a2ee4ca4
 image 21f369c39381bb46
 diff dcf992580f0fa2f9
 welcome 42ae06410c6cb40a
-theme-editor 76a2233884872e4f
+theme-editor d78e1a8d316dae9d
 markdown b84facd15cd058eb
 search-side 992d82f2089ffacb
 tree-new-file d7551e04c8964ca6
