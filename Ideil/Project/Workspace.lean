@@ -273,8 +273,8 @@ def toolchainVars : Array String :=
 root (the folder holding `bin/` and `lib/lean/`) is `root`: `LEAN_SYSROOT` is `root`, so Lean's
 server starts its file workers and their `lake setup-file` from that toolchain, and every other
 of `toolchainVars` is unset, so nothing inherited from IDEiL's environment points the process,
-or a worker it starts, at another toolchain. A caller adds `LEAN_PATH` and `LEAN_SRC_PATH` after
-these when it has the project's (later entries win). -/
+or a worker it starts, at another toolchain. A caller adds `LEAN_PATH` and `LEAN_SRC_PATH` when it
+has the project's (in `Ideil.Rt.IO.SpawnArgs.env` a value that is set wins over an unset). -/
 def toolchainEnv (root : System.FilePath) : Array (String × Option String) :=
   toolchainVars.map fun k => (k, if k == "LEAN_SYSROOT" then some root.toString else none)
 

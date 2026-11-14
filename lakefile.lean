@@ -948,6 +948,9 @@ test_libs
   | TreeWalksTests TreeWalks  -- one set of rules for every tree walk; the repository's .git
   | TrustRecordsTests TrustRecords  -- trust records as agreed, git's subject, the terminal title
   -- FX-TR2b end
+  -- FX-ENa begin
+  | ProjectToolchainTests ProjectToolchain  -- which program runs for a project; reads before trust
+  -- FX-ENa end
   -- FX-TR2c begin
   | TrustFixesTests TrustFixes  -- the banner's colours, the close request, Stop Trusting, names
   -- FX-TR2c end
