@@ -67,8 +67,9 @@ private def themeGen : Gen ByteArray := do
     body := body ++ s!"\"{← Gen.pick keys}\": \"{← Gen.pick values}\", "
   body := body ++ "}, \"tokenColors\": [ "
   for _ in [0:(← Gen.len 5)] do
+    let fs ← Gen.pick #["", "bold", "italic underline"]
     body := body ++ s!"\{\"scope\": \"{← Gen.pick scopes}\", \"settings\": \{\"foreground\": \
-      \"{← Gen.pick values}\", \"fontStyle\": \"{← Gen.pick #["", "bold", "italic underline"]}\"}}, "
+      \"{← Gen.pick values}\", \"fontStyle\": \"{fs}\"}}, "
   body := body ++ "], \"ideil\": {\"radius\": " ++ (← Gen.pick #["6", "3", "99", "\"x\""]) ++
     ", \"styles\": {\"" ++ (← Gen.pick #["chrome.header", "editor.text", "nope"]) ++ "\": \"" ++
     (← Gen.pick #["#010203 bold", "reverse", "fg:default bg:#102030", "junk"]) ++ "\"}} }"
