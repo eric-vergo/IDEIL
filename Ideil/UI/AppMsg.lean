@@ -180,7 +180,6 @@ inductive AppMsg where
   /-- `AppJob.autoBlueprint root` finished (`ok = false`: refused or failed); `message` is the
   message line's text. -/
   | autoBlueprintDone (root : System.FilePath) (ok : Bool) (message : String)
-  -- BP4 begin
   -- the generated blueprint site (`Ideil/UI/RunCodeSite.lean`)
   /-- `AppJob.codeSite root` finished: `ok`, refused by workspace trust, the message line's text,
   and the site's pages when it was generated. -/
@@ -190,7 +189,6 @@ inductive AppMsg where
   site's pages when there is one, and why it is out of date (`none`: up to date). -/
   | codeSiteChecked (root : System.FilePath) (verso : Bool) (dir? : Option System.FilePath)
       (stale? : Option String)
-  -- BP4 end
   -- the theme designer's preview (`Ideil/UI/ThemePreview/Kick.lean`)
   /-- `AppJob.themeOwner`: the owner column of the visible scene `scene`, made for owner key
   `ownerKey`, with the real frame's shape digest `shape` (merged only into a map of that shape). -/

@@ -4,9 +4,10 @@
 # Scripted GUI flows that assert on behaviour: every check is an
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances, round 6 X3).
-# Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate ownsrc noper nodeview stats fresh
+# Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate policy ownsrc noper nodeview stats fresh
 #        infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off
-#        recover-nohome hotexit hotexit-quit bidi books library launch-elan (default: all); trust-fsmonitor (not in the default: its
+#        recover-nohome hotexit hotexit-quit bidi books library launch-elan (default: all); docs (not in the default:
+#        the built manual and books, T1B_DOCS and T1B_BOOKS); trust-fsmonitor (not in the default: its
 #        row in scripts/accept.sh); codesite (not in the default: it clones real built projects; its row in
 #        scripts/accept.sh); bundle-books (not in the default: it runs a built bundle, IDEIL_BUNDLE_APP, default
 #        dist/test/IDEiL.app; scripts/bundle-app.sh --test runs it); bundle-codesite (likewise: the generated
@@ -21,7 +22,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "t1b: SKIP (not macOS)"; exit 0; }
 out="${1:-/tmp/ideil-t1b}"; shift 2>/dev/null
-flows="${*:-web lean gesture gate ownsrc noper nodeview stats fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off recover-nohome hotexit hotexit-quit bidi books library launch-elan}"
+flows="${*:-web lean gesture gate policy ownsrc noper nodeview stats fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off recover-nohome hotexit hotexit-quit bidi books library launch-elan}"
 fail=0; summary=""
 # run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0
 run() {
@@ -90,6 +91,23 @@ for f in $flows; do
       fi
       wait ;;
     # TR3 end
+    # FX-BP begin
+    policy)  # the site server's content policy: a served page's inline handlers, script address, loads from another
+      # origin, plug-in content, frames, later scripts, base address and form post neither run nor load
+      w="$(bpproj)"; rm -rf "$w/proj/_out/site/html-multi"; mkdir -p "$w/proj/_out/site/html-multi"
+      cp tests/fixtures/web/served-policy.html "$w/proj/_out/site/html-multi/index.html"
+      run t1b_served_policy "$w/proj" "$(bpenv "$w")" tests/fixtures/blueprint/A.lean && rm -rf "$w" ;;
+    docs)  # the manual and the books under the site server's policy (not in the default: it needs the built manual,
+      # T1B_DOCS, default manual/_out/html-multi, and built books with the Reference, T1B_BOOKS, default
+      # .lake/books/site): search pages, a hover, formulas, nothing fetched from elsewhere, the Library's Open
+      d="${T1B_DOCS:-$root/manual/_out/html-multi}"; b="${T1B_BOOKS:-$root/.lake/books/site}"
+      if [ ! -f "$d/search/index.html" ] || [ ! -f "$b/reference/index.html" ]; then
+        echo "t1b: docs SKIP (no built manual at $d or no Reference at $b)"
+      else
+        w="$(mktemp -d /tmp/ideil-t1b-docs.XXXXXX)"
+        run t1b_docs_sites "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$d IDEIL_BOOKS=$b" tests/fixtures/ok.lean && rm -rf "$w"
+      fi ;;
+    # FX-BP end
     ownsrc)  # the manual's source links: IDEiL's own source opened read-only, its bounds
       w="$(mktemp -d /tmp/ideil-t1b-ownsrc.XXXXXX)"; mkdir -p "$w/src/Ideil/Core" "$w/src/c" "$w/proj"
       cp Ideil.lean lakefile.lean "$w/src/"; cp Ideil/Core/Buffer.lean "$w/src/Ideil/Core/"; cp c/ideil_sys.c "$w/src/c/"

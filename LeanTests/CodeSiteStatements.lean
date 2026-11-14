@@ -115,6 +115,11 @@ private def manifest (check : Check) : IO Unit := do
     inline\\\">x</code>.</p>\"},{\"key\":\"n--proof\",\"html\":\"<p>Proved.</p>\"},{\"key\":\
     \"c--statement\",\"html\":\"<p>code</p>\"}]}"
   let sts := CodeSiteStatements.fromManifest m c
+  check "statements manifest: character references, decimal and hexadecimal, checked code points"
+    (CodeSiteStatements.decodeEntities "&#x3c;&#X3E;&#60;&#0000060;&amp;&nbsp;" == "<><<& " &&
+      CodeSiteStatements.decodeEntities "&#x0;&#xD800;&#x110000;&#xZZ;&bogus;&amp" ==
+        "&#x0;&#xD800;&#x110000;&#xZZ;&bogus;&amp")
+    (CodeSiteStatements.decodeEntities "&#x3c;&#X3E;&#60;&#0000060;&amp;&nbsp;")
   check "statements manifest: a node's statement and proof by its declarations; code alone skipped"
     (sts.size == 1 && sts[0]!.1 == "A.b" && sts[0]!.2.text == "Stated $x$." &&
       sts[0]!.2.proof == some "Proved." && sts[0]!.2.source == .manifest) s!"{repr sts}"

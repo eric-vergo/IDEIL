@@ -28,8 +28,11 @@ workspace takes these commands, and they say first that IDEiL does not build it
   for the generation (`AppJob.codeSite`).
 * **Freshness**: the site follows the build. When a Lake build ends while the site is shown, the
   shell checks it (`codeSiteKick`); out of date → the pages get the blueprint banner
-  (`RunBlueprintFresh.bannerJs`) and the site is generated again; when that ends the site's tabs
-  reload where they were (`RunBlueprintFresh.keepReloadJs`).
+  (`RunBlueprintFresh.bannerJs`, also on a page of it that loads while it is generated again) and
+  the site is generated again; when that ends the site's tabs reload where they were
+  (`RunBlueprintFresh.keepReloadJs`). A check's answer regenerates in the background only while the
+  site is shown. A Build or Rebuild (force) during a generation runs once it ends (forced if any of
+  them was), also when it failed.
 * **Workspace trust**: generating reads the project's environment, which runs its code, and no site
   of a restricted folder is served or shown: in a folder known to be restricted the open waits for
   the trust prompt (`CodeSiteView.afterTrust?`, resumed by `codeSiteAfterTrust` from
@@ -115,11 +118,17 @@ def serveCodeSite (s : State) (dir : String) (o : SiteOpen) : State × Array Cmd
               message := "Serving the generated blueprint…" },
       #[.io (.serveCodeSite s.codeRoot dir)])
 
-/-- Generate the site (`force`: every module read again), unless a generation runs. -/
+/-- Generate the site (`force`: every module read again); while a generation runs, the request
+is kept (a forced one stays forced) and runs once that one ends. -/
 def generateCodeSite (s : State) (force : Bool) (msg : String) : State × Array Cmd :=
   let v := s.codeView
-  if v.generating then (s.withCode { v with again := true }, #[]) else
-  ((s.withCode { v with generating := true, again := false }).withMessage msg,
+  if v.generating then
+    let s := s.withCode { v with again := true, againForce := v.againForce || force }
+    if force then
+      (s.withMessage "Blueprint: Rebuild (force) runs once the running generation ends", #[.redraw])
+    else (s, #[])
+  else
+  ((s.withCode { v with generating := true, again := false, againForce := false }).withMessage msg,
     #[.io (.codeSite s.codeRoot force), .redraw])
 
 /-- Blueprint: Open (and its forms) on a project without a Verso blueprint. -/
@@ -165,13 +174,15 @@ def codeSiteCheckedMsg (s : State) (root : System.FilePath) (verso : Bool)
         (s.withCode { s.codeSite with stale? := some why }, cs ++ c2)
       | none => (s, cs)
   | none =>
-    match stale?, v.dir.isEmpty with
-    | some why, false =>
+    -- regenerated in the background only while the site is shown (a check to learn whether the
+    -- detected blueprint is a Verso one regenerates nothing nobody asked for)
+    match stale?, v.dir.isEmpty, s.codeSiteTabs.isEmpty with
+    | some why, false, false =>
       let (s, cs) := s.generateCodeSite false s!"Blueprint out of date ({why}): regenerating…"
       let s := s.withCode { s.codeSite with stale? := some why }
       (s, cs ++ s.codeSiteBanner "building"
         s!"⟳ Regenerating the blueprint ({why}): the pages reload when it is done")
-    | _, _ => (s, #[])
+    | _, _, _ => (s, #[])
 
 /-- `AppMsg.codeSiteDone`. -/
 def codeSiteDoneMsg (s : State) (root : System.FilePath) (ok refused : Bool) (message : String)
@@ -180,14 +191,19 @@ def codeSiteDoneMsg (s : State) (root : System.FilePath) (ok refused : Bool) (me
   let v := { s.codeView with generating := false }
   if refused then s.withCode v |>.codeSiteTrustRefused (v.pending?.getD {}) else
   if !ok then
-    let s := (s.withCode { v with pending? := none, again := false }).withMessage message
-    (s, #[.redraw] ++ s.codeSiteBanner "failed" s!"Blueprint generation failed: {message}")
+    let s := (s.withCode { v with pending? := none }).withMessage message
+    let failed := s.codeSiteBanner "failed" s!"Blueprint generation failed: {message}"
+    -- a Build or Rebuild (force) asked for while this ran still runs
+    if v.again then
+      let (s, cs) := s.generateCodeSite v.againForce message
+      (s, cs ++ failed)
+    else (s, #[.redraw] ++ failed)
   else
   let dir := (dir?.map (·.toString)).getD v.dir
   let v := { v with dir, stale? := none }
   let s := (s.withCode v).withMessage message
-  -- a check found it stale while this ran: once more
-  if v.again then s.generateCodeSite false message else
+  -- a check found it stale, or a Build or Rebuild (force) came, while this ran: once more
+  if v.again then s.generateCodeSite v.againForce message else
   match v.pending? with
   | some o =>
     -- the build message (the declarations, how the graph was laid out) is shown once it is open
@@ -249,11 +265,16 @@ def codeSiteKick (s : State) (e : Ideil.Term.Event) : State × Array Cmd := Id.r
     out := out.push (.io (.codeSiteCheck s.codeRoot))
   if s.codeSite.buildSeen != running then
     s := s.withCode { s.codeView with buildSeen := running }
-  -- a tab reloaded after a generation: back to where it was
+  -- a tab reloaded after a generation: back to where it was; a page of a stale site loaded while
+  -- it is generated again: the banner says so
   if let .app (.webEvent "done" id _) := e then
     if s.codeSite.restore.contains id then
       s := s.withCode { s.codeSite with restore := s.codeSite.restore.filter (· != id) }
       out := out.push (.io (.webTabEval id "restore-scroll" RunBlueprintFresh.restoreJs))
+    else if let some why := s.codeSite.stale? then
+      if s.codeSite.generating && s.codeSiteTabs.any (·.id == id) then
+        out := out.push (.io (.webTabEval id "banner-building" (RunBlueprintFresh.bannerJs
+          "building" s!"⟳ Regenerating the blueprint ({why}): the pages reload when it is done")))
   return (s, out)
 
 end State

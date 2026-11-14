@@ -52,6 +52,7 @@ harness sets `IDEIL_AUTOBP=off`.
 ## Main definitions
 
 * `run`: the whole request; `Summary` its answer, `Entry` one module's data.
+* `projectRoot`: the project a folder belongs to (the enclosing Lake workspace's root).
 * `plan`: the modules, the documents, the skipped and the unbuilt ones.
 * `coreSource`: the extractor's text, for the script route.
 -/
@@ -133,18 +134,19 @@ VersoBlueprint, …). -/
 def isVersoModule (m : Name) : Bool := (m.getRoot.toString (escape := false)).startsWith "Verso"
 
 /-- The modules whose imports reach a module `seed` holds, through `mods`, plus `seed`'s own
-(a fixpoint over the direct imports). -/
+(a fixpoint over the direct imports: each pass adds a module or ends it, so `mods.size + 1`
+passes reach it). -/
 def closeOver (mods : Array Mod) (seed : Name → Bool) : NameSet := Id.run do
   let mut out : NameSet := {}
-  let mut changed := true
-  while changed do
-    changed := false
+  for _ in [0:mods.size + 1] do
+    let mut changed := false
     for m in mods do
       let n := m.file.module
       if out.contains n then continue
       if seed n || m.imports.any fun i => out.contains i || seed i then
         out := out.insert n
         changed := true
+    if !changed then break
   return out
 
 /-- The modules of the project at `root` (see the module docstring). -/
@@ -478,14 +480,22 @@ def Summary.line (s : Summary) : String :=
   s!"Auto-blueprint: {s.declarations} declarations, {s.statementEdges + s.proofEdges} \
     dependencies in {s.extracted + s.cached} modules{unbuilt}"
 
-/-- The auto-blueprint data of the project at `root` (see the module docstring): the summary
-and one `Entry` per module. `cacheDir?` replaces `dir` (`some none`: memory only). -/
+/-- The project a folder belongs to: the root of the Lake workspace whose code runs for it
+(`engineWorkspace?`: a path package with its own lakefile inside a workspace is that workspace's),
+else the folder itself, absolute. Every answer about a project's data, its generated site and
+the site's freshness is about this root and the cache folder named after it. -/
+def projectRoot (root : FilePath) : IO FilePath := do
+  match ← (try engineWorkspace? root catch _ => pure none) with
+  | some ws => return ws.root
+  | none => absolutize root
+
+/-- The auto-blueprint data of the project at `root` (see the module docstring; `root` is
+resolved by `projectRoot`): the summary and one `Entry` per module. `cacheDir?` replaces `dir`
+(`some none`: memory only). -/
 def run (root : FilePath) (opts : Options := {}) (cacheDir? : Option (Option FilePath) := none) :
     IO (Summary × Array Entry) := do
   let t0 ← IO.monoMsNow
-  let root ← match ← (try engineWorkspace? root catch _ => pure none) with
-    | some ws => pure ws.root
-    | none => absolutize root
+  let root ← projectRoot root
   let base : Summary := { ok := false, message := "", root }
   let trust ← Trust.forWorkspace root
   unless trust.permits .blueprint do
@@ -517,33 +527,37 @@ def run (root : FilePath) (opts : Options := {}) (cacheDir? : Option (Option Fil
   let mut s := { base with cached := p.code.size - todo.size, extracted := todo.size,
                            route := "cache" }
   if !todo.isEmpty then
+    -- the request, the extractor's source and its answer live in a work folder removed on every
+    -- path out, an exception from a spawn or a read included
     let work ← createTempDir
-    let out := work / "result.json"
-    let req : Request := { modules := todo.map (·.file.module), own, out := out.toString,
-                           compat := opts.compat }
-    let foreign := toolchain != ideilToolchain
-    let bin? ← match ws? with
-      | some ws => toolchainBin? ws
-      | none => pure none
-    let r ← if foreign then
-        match bin? with
-        | some bin => do
-          s := { s with route := s!"lean --run ({toolchain})" }
-          viaScript bin p.searchPath req work
-        | none => pure (.error s!"the project's toolchain {toolchain} is not installed")
-      else do
-        let plugins ← match ws? with
-          | some ws => pluginsFor ws req.modules work
-          | none => pure #[]
-        let (r, route, note?) ← viaWorker p.searchPath req plugins
-        s := { s with route, note? }
-        pure r
-    let res ← match r with
-      | .ok () => do
-        let text ← try readFile out catch e => do removeAll work; throw e
-        pure (Json.parse text >>= fromJson? : Except String Result)
-      | .error e => pure (.error e)
-    removeAll work
+    let res ← try
+        let out := work / "result.json"
+        let req : Request := { modules := todo.map (·.file.module), own, out := out.toString,
+                               compat := opts.compat }
+        let foreign := toolchain != ideilToolchain
+        let bin? ← match ws? with
+          | some ws => toolchainBin? ws
+          | none => pure none
+        let r ← if foreign then
+            match bin? with
+            | some bin => do
+              s := { s with route := s!"lean --run ({toolchain})" }
+              viaScript bin p.searchPath req work
+            | none => pure (.error s!"the project's toolchain {toolchain} is not installed")
+          else do
+            let plugins ← match ws? with
+              | some ws => pluginsFor ws req.modules work
+              | none => pure #[]
+            let (r, route, note?) ← viaWorker p.searchPath req plugins
+            s := { s with route, note? }
+            pure r
+        match r with
+        | .ok () => do
+          let text ← readFile out
+          pure (Json.parse text >>= fromJson? : Except String Result)
+        | .error e => pure (.error e)
+      finally
+        try removeAll work catch _ => pure ()
     match res with
     | .error e =>
       let ms := (← IO.monoMsNow) - t0

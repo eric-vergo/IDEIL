@@ -74,6 +74,7 @@ import LeanTests.R6A4Resize
 import LeanTests.R6A1bLogo
 import LeanTests.R6D1Help
 import LeanTests.ServeHardening
+import LeanTests.ServePolicy
 import LeanTests.RepoHardening
 import LeanTests.WebGate
 import LeanTests.LocalHardening
@@ -913,6 +914,7 @@ def main : IO UInt32 := units% do
   R6D1Help.run ck  -- keyed servers, the Help menu
   -- TR1 begin
   ServeHardening.run ck  -- who may read through the site server (LeanTests/ServeHardening.lean)
+  ServePolicy.run ck  -- the content policy of every response of the site server
   -- TR1 end
   -- TR2 begin
   RepoHardening.run ck  -- an opened folder's git config, toolchain name, .gitignore

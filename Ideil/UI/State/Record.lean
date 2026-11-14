@@ -136,7 +136,6 @@ structure SiteState where
   docsPage : String := ""
 deriving Repr, BEq, Inhabited
 
--- BP4 begin
 /-- The generated blueprint site of a project without a Verso blueprint
 (`Ideil/UI/RunCodeSite.lean`). -/
 structure CodeSiteView where
@@ -150,8 +149,11 @@ structure CodeSiteView where
   dir : String := ""
   /-- A generation runs. -/
   generating : Bool := false
-  /-- A generation is wanted once the running one ends (a check found the site stale). -/
+  /-- A generation is wanted once the running one ends (a check found the site stale, or a
+  Build or Rebuild (force) came while it ran). -/
   again : Bool := false
+  /-- The wanted generation reads every module again (a Rebuild (force) came while one ran). -/
+  againForce : Bool := false
   /-- An open waiting for the check, the generation or the server. -/
   pending? : Option SiteOpen := none
   /-- An open refused in restricted mode, run once the folder is trusted. -/
@@ -167,7 +169,6 @@ structure CodeSiteView where
   /-- Tabs reloaded after a generation whose scroll position is put back on their next load. -/
   restore : Array Nat := #[]
 deriving Repr, BEq, Inhabited
--- BP4 end
 
 /-- A tree operation that asks for a name first (`Explorer: New File… / New Folder… /
 Rename…`). -/
@@ -492,12 +493,10 @@ structure State where
   -- The Library (`Ideil/UI/RunLibrary.lean`)
   /-- The Library page's catalogue, downloads, running fetch and selection. -/
   library : LibraryView := {}
-  -- BP4 begin
   -- The generated blueprint site (`Ideil/UI/RunCodeSite.lean`)
   /-- The generated site of a project without a Verso blueprint: its pages, a running generation,
   an open waiting for it. -/
   codeSite : CodeSiteView := {}
-  -- BP4 end
   -- Pixel chrome
   /-- The window's pixel geometry (the GUI shell sets it every frame); `none`: cells
   only (the terminal, the stub tests that do not ask for pixel chrome). -/

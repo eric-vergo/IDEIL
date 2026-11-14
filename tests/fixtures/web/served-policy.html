@@ -1,0 +1,35 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>policy pending</title>
+<script>
+window.v = []; window.h = 0; window.j = 0; window.ext = 0; window.ins = 0;
+document.addEventListener('securitypolicyviolation', e => v.push(e.effectiveDirective || e.violatedDirective));
+</script>
+</head>
+<body style="font:16px -apple-system,sans-serif;margin:24px">
+<h1>Content policy</h1>
+<p>Fixture of <code>tests/gui/t1b_served_policy.txt</code> (<code>tests/gui/t1b.sh</code> flow <code>policy</code>):
+served by IDEiL's site server, this page tries what its content policy forbids and records what ran.</p>
+<img id="hi" src="missing.png" onerror="window.h = 1" alt="">
+<div id="hc" onclick="window.h = 2">an element with an inline handler</div>
+<a id="j" href="javascript:window.j=1;void 0">a script address</a>
+<img id="xi" src="http://127.0.0.2:9/x.png" alt="">
+<script src="http://127.0.0.2:9/x.js"></script>
+<object id="o" data="http://127.0.0.2:9/x.png"></object>
+<iframe id="fr" src="index.html"></iframe>
+<form id="f" action="http://127.0.0.2:9/post" method="post"><input name="a" value="b"></form>
+<div id="later"></div>
+<script>
+document.getElementById('xi').addEventListener('load', () => { window.ext |= 1; });
+window.addEventListener('load', () => {
+  document.getElementById('hc').click();
+  document.getElementById('j').click();
+  document.getElementById('later').innerHTML = '<img src="missing2.png" onerror="window.h = 3">';
+  const s = document.createElement('script'); s.textContent = 'window.ins = 1;'; document.body.appendChild(s);
+  const b = document.createElement('base'); b.href = 'http://127.0.0.2:9/'; document.head.appendChild(b);
+  setTimeout(() => {
+    document.title = 'policy done h=' + h + ' j=' + j + ' ext=' + ext + ' ins=' + ins;
+    try { document.getElementById('f').submit(); } catch (e) {}
+  }, 1500);
+});
+</script>
+</body></html>

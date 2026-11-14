@@ -7,6 +7,7 @@ import Ideil.Project.AutoBlueprint
 import Ideil.Project.CodeSiteTex
 import Ideil.Project.Workspace
 import Ideil.Project.BlueprintManifest
+import Ideil.Core.Hex
 
 /-!
 # The informal statements of a generated blueprint site
@@ -23,9 +24,10 @@ places, in this order of trust, and takes the first that has a statement for a d
    is read from its front page.
 2. **A leanblueprint folder** (`latexBlueprintAt?`): the statement environments of its TeX files
    (`CodeSiteTex.nodes`, matched to declarations by their `\lean{…}` names), with the TeX macros
-   of those files as the prelude (`CodeSiteTex.prelude`). The files are those BP7's detection
-   lists (`texFilesIn`) and the files they `\input` or `\include`, but only inside the blueprint
-   folder (real paths compared, symbolic links resolved).
+   of those files as the prelude (`CodeSiteTex.prelude`). The files are those the LaTeX blueprint
+   detection lists (`texFilesIn`) and the files they `\input` or `\include`, but only inside the
+   blueprint folder (real paths compared, symbolic links resolved). What was read is recorded
+   (`Gathered.read`), so a generated site is stale once one of these files changes.
 3. **A docstring inside an attribute**: LeanArchitect's `@[blueprint (statement := /-- … -/)]`
    (with its `proof` and `title`), read from the declaration's source text (`attrStatement?`).
 4. **A docstring with math**: the declaration's own docstring when it has a formula (`$…$`,
@@ -33,10 +35,15 @@ places, in this order of trust, and takes the first that has a statement for a d
 
 Everything read here is the project's text and therefore untrusted: it is data for the site
 generator, which reads it as Markdown with raw HTML shown as text; nothing is run or followed
-outside the project, and every file and text has a size limit.
+outside the project, and every file and text has a size limit. Indexing is checked (`a[i]?`);
+the scanners are `while` loops over an index that every pass advances, so each ends within its
+input's length (`decodeEntities` is a `for` loop); they are not in the structural form
+`docs/STYLE.md` ("Pure code") asks of new pure code, which a proof about them would need first.
 -/
 
 namespace Ideil.Project.CodeSiteStatements
+
+open Ideil.Project.CodeSiteTex (chAt)
 
 open Lean (Json)
 open Ideil.Project.AutoBlueprint (Entry)
@@ -131,8 +138,8 @@ def skipBlockComment (cs : Array Char) (i : Nat) : Nat := Id.run do
   let mut depth := 0
   let mut j := i
   while j + 1 < cs.size do
-    if cs[j]! == '/' && cs[j + 1]! == '-' then depth := depth + 1; j := j + 2; continue
-    if cs[j]! == '-' && cs[j + 1]! == '/' then
+    if chAt cs j == '/' && chAt cs (j + 1) == '-' then depth := depth + 1; j := j + 2; continue
+    if chAt cs j == '-' && chAt cs (j + 1) == '/' then
       depth := depth - 1
       j := j + 2
       if depth == 0 then return j
@@ -178,7 +185,7 @@ def namedArgs (cs : Array Char) (i stop : Nat) : Array (String × String) := Id.
   let mut j := i
   let mut depth := 0
   while j < stop do
-    let c := cs[j]!
+    let c := chAt cs j
     if c == '"' then j := (readString cs j).1; continue
     if c == '/' && cs[j + 1]? == some '-' then j := skipBlockComment cs j; continue
     if c == '-' && cs[j + 1]? == some '-' then j := skipLine cs j; continue
@@ -187,20 +194,21 @@ def namedArgs (cs : Array Char) (i stop : Nat) : Array (String × String) := Id.
       if c == '(' && depth == 1 then
         -- `(name := value)`
         let mut k := j + 1
-        while k < stop && cs[k]!.isWhitespace do k := k + 1
+        while k < stop && (chAt cs k).isWhitespace do k := k + 1
         let mut name := ""
-        while k < stop && identChar cs[k]! do name := name.push cs[k]!; k := k + 1
-        while k < stop && cs[k]!.isWhitespace do k := k + 1
-        if !name.isEmpty && k + 1 < stop && cs[k]! == ':' && cs[k + 1]! == '=' then
+        while k < stop && identChar (chAt cs k) do name := name.push (chAt cs k); k := k + 1
+        while k < stop && (chAt cs k).isWhitespace do k := k + 1
+        if !name.isEmpty && k + 1 < stop && chAt cs k == ':' && chAt cs (k + 1) == '=' then
           k := k + 2
-          while k < stop && cs[k]!.isWhitespace do k := k + 1
-          if k + 2 < stop && cs[k]! == '/' && cs[k + 1]! == '-' && cs[k + 2]! == '-' then
+          while k < stop && (chAt cs k).isWhitespace do k := k + 1
+          if k + 2 < stop && chAt cs k == '/' && chAt cs (k + 1) == '-' &&
+              chAt cs (k + 2) == '-' then
             let e := skipBlockComment cs k
             let body := String.ofList (cs.extract (k + 3) (if e ≥ 2 then e - 2 else e)).toList
             out := out.push (name, body)
             j := e
             continue
-          if k < stop && cs[k]! == '"' then
+          if k < stop && chAt cs k == '"' then
             let (e, str) := readString cs k
             out := out.push (name, str)
             j := e
@@ -218,7 +226,7 @@ def attrStatement? (src : String) : Option AttrStatement := Id.run do
   let cs := src.toList.toArray
   let mut j := 0
   while j < cs.size do
-    let c := cs[j]!
+    let c := chAt cs j
     if c == '"' then j := (readString cs j).1; continue
     if c == '/' && cs[j + 1]? == some '-' then j := skipBlockComment cs j; continue
     if c == '-' && cs[j + 1]? == some '-' then j := skipLine cs j; continue
@@ -229,7 +237,7 @@ def attrStatement? (src : String) : Option AttrStatement := Id.run do
       let mut items : Array (Nat × Nat) := #[]
       let mut itemStart := k
       while k < cs.size do
-        let d := cs[k]!
+        let d := chAt cs k
         if d == '"' then k := (readString cs k).1; continue
         if d == '/' && cs[k + 1]? == some '-' then k := skipBlockComment cs k; continue
         if d == '(' || d == '[' || d == '{' then depth := depth + 1
@@ -241,9 +249,9 @@ def attrStatement? (src : String) : Option AttrStatement := Id.run do
         k := k + 1
       for (a, b) in items do
         let mut p := a
-        while p < b && cs[p]!.isWhitespace do p := p + 1
+        while p < b && (chAt cs p).isWhitespace do p := p + 1
         let mut word := ""
-        while p < b && identChar cs[p]! do word := word.push cs[p]!; p := p + 1
+        while p < b && identChar (chAt cs p) do word := word.push (chAt cs p); p := p + 1
         unless word == "blueprint" do continue
         let args := namedArgs cs p b
         let get (n : String) : Option String := (args.find? (·.1 == n)).map (·.2)
@@ -278,7 +286,7 @@ def docMath (doc : String) : Bool := Id.run do
     if c == '`' then
       -- code spans hold no math
       let mut k := j + 1
-      while k < cs.size && cs[k]! != '`' do k := k + 1
+      while k < cs.size && chAt cs k != '`' do k := k + 1
       j := k + 1
       continue
     if c == '$' then
@@ -305,33 +313,58 @@ def blockElements : Array String :=
   #["p", "div", "br", "ul", "ol", "li", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre",
     "table", "tr", "section", "article", "details", "summary", "dl", "dt", "dd", "hr"]
 
-/-- The text of HTML character references: the named ones of HTML's core (`&amp;`, `&lt;`, `&gt;`,
-`&quot;`, `&apos;`, `&nbsp;`) and numeric ones; anything else stays as written. -/
+/-- The character of a numeric character reference to the code point `n`, when it names one (not
+0, not a surrogate, at most U+10FFFF). -/
+def refChar? (n : Nat) : Option String :=
+  if n > 0 && n < 0x110000 && !(n ≥ 0xD800 && n < 0xE000) then
+    some (String.singleton (Char.ofNat n))
+  else none
+
+/-- The value of the hexadecimal digits `s` (one to eight of them; `none` otherwise). -/
+def hexValue? (s : String) : Option Nat :=
+  if s.isEmpty || s.length > 8 then none else
+  s.foldl (fun acc c => acc.bind fun a => (Ideil.Core.Hex.hexVal? c).map (a * 16 + ·)) (some 0)
+
+/-- The text of one character reference's name (between `&` and `;`): the named ones of HTML's
+core (`amp`, `lt`, `gt`, `quot`, `apos`, `nbsp`), decimal (`#60`) and hexadecimal (`#x3c`, `#X3C`)
+numeric ones (`refChar?`); `none` for any other. -/
+def entityText? (name : String) : Option String :=
+  match name with
+  | "amp" => some "&" | "lt" => some "<" | "gt" => some ">" | "quot" => some "\""
+  | "apos" => some "'" | "nbsp" => some " "
+  | _ =>
+    if name.startsWith "#x" || name.startsWith "#X" then
+      (hexValue? (name.drop 2).toString).bind refChar?
+    else if name.startsWith "#" then
+      let ds := (name.drop 1).toString
+      if ds.isEmpty || ds.length > 9 then none else ds.toNat?.bind refChar?
+    else none
+
+/-- The text of HTML character references (`entityText?`: the core named ones, decimal and
+hexadecimal numeric ones); a reference it does not know, or one without its `;` within 12
+characters, stays as written. -/
 def decodeEntities (s : String) : String := Id.run do
   let cs := s.toList.toArray
   let mut out := ""
-  let mut j := 0
-  while h : j < cs.size do
-    if cs[j] != '&' then out := out.push cs[j]; j := j + 1; continue
-    let mut k := j + 1
-    while k < cs.size && k < j + 12 && cs[k]! != ';' do k := k + 1
-    let name := String.ofList (cs.extract (j + 1) k).toList
-    let rep : Option String :=
-      if cs[k]? != some ';' then none else
-      match name with
-      | "amp" => some "&" | "lt" => some "<" | "gt" => some ">" | "quot" => some "\""
-      | "apos" => some "'" | "nbsp" => some " "
-      | _ =>
-        if name.startsWith "#x" || name.startsWith "#X" then
-          (String.toNat? ("0x" ++ (name.drop 2).toString)).bind fun _ => none
-        else if name.startsWith "#" then
-          ((name.drop 1).toString.toNat?).bind fun n =>
-            if n > 0 && n < 0x110000 && !(n ≥ 0xD800 && n < 0xE000) && n != 0 then
-              some (String.singleton (Char.ofNat n)) else none
-        else none
-    match rep with
-    | some r => out := out ++ r; j := k + 1
-    | none => out := out.push '&'; j := j + 1
+  -- the first character not yet consumed (a reference consumes up to its `;`)
+  let mut next := 0
+  for j in [0:cs.size] do
+    if j < next then continue
+    let c := cs[j]?.getD ' '
+    next := j + 1
+    if c != '&' then
+      out := out.push c
+      continue
+    let semi? := (List.range (min 11 (cs.size - (j + 1)))).find? fun d =>
+      cs[j + 1 + d]? == some ';'
+    match semi? with
+    | some d =>
+      match entityText? (String.ofList (cs.extract (j + 1) (j + 1 + d)).toList) with
+      | some r =>
+        out := out ++ r
+        next := j + d + 2
+      | none => out := out.push '&'
+    | none => out := out.push '&'
   return out
 
 /-- The value of attribute `name` in a tag's attribute text, decoded. -/
@@ -339,22 +372,22 @@ def attrValue? (attrs name : String) : Option String := Id.run do
   let cs := attrs.toList.toArray
   let mut j := 0
   while j < cs.size do
-    while j < cs.size && cs[j]!.isWhitespace do j := j + 1
+    while j < cs.size && (chAt cs j).isWhitespace do j := j + 1
     let mut n := ""
-    while j < cs.size && !cs[j]!.isWhitespace && cs[j]! != '=' && cs[j]! != '>' do
-      n := n.push cs[j]!.toLower; j := j + 1
-    while j < cs.size && cs[j]!.isWhitespace do j := j + 1
-    if j < cs.size && cs[j]! == '=' then
+    while j < cs.size && !(chAt cs j).isWhitespace && chAt cs j != '=' && chAt cs j != '>' do
+      n := n.push (chAt cs j).toLower; j := j + 1
+    while j < cs.size && (chAt cs j).isWhitespace do j := j + 1
+    if j < cs.size && chAt cs j == '=' then
       j := j + 1
-      while j < cs.size && cs[j]!.isWhitespace do j := j + 1
+      while j < cs.size && (chAt cs j).isWhitespace do j := j + 1
       let mut v := ""
-      if j < cs.size && (cs[j]! == '"' || cs[j]! == '\'') then
-        let q := cs[j]!
+      if j < cs.size && (cs[j]?.getD default == '"' || chAt cs j == '\'') then
+        let q := chAt cs j
         j := j + 1
-        while j < cs.size && cs[j]! != q do v := v.push cs[j]!; j := j + 1
+        while j < cs.size && chAt cs j != q do v := v.push (chAt cs j); j := j + 1
         j := j + 1
       else
-        while j < cs.size && !cs[j]!.isWhitespace do v := v.push cs[j]!; j := j + 1
+        while j < cs.size && !(chAt cs j).isWhitespace do v := v.push (chAt cs j); j := j + 1
       if n == name then return some (decodeEntities v)
     else if n.isEmpty then j := j + 1
   return none
@@ -372,8 +405,8 @@ def tagAt (cs : Array Char) (i : Nat) : Option (String × Bool × String × Nat)
   let closing := cs[j]? == some '/'
   if closing then j := j + 1
   let mut name := ""
-  while j < cs.size && (cs[j]!.isAlphanum || cs[j]! == '-') do
-    name := name.push cs[j]!.toLower; j := j + 1
+  while j < cs.size && ((chAt cs j).isAlphanum || chAt cs j == '-') do
+    name := name.push (chAt cs j).toLower; j := j + 1
   if name.isEmpty then
     -- a comment or a declaration: up to `>`
     if cs[i + 1]? == some '!' then
@@ -383,7 +416,7 @@ def tagAt (cs : Array Char) (i : Nat) : Option (String × Bool × String × Nat)
   let start := j
   let mut q : Option Char := none
   while j < cs.size do
-    let c := cs[j]!
+    let c := chAt cs j
     match q with
     | some qc => if c == qc then q := none
     | none =>
@@ -396,7 +429,7 @@ def tagAt (cs : Array Char) (i : Nat) : Option (String × Bool × String × Nat)
 def closingTag (cs : Array Char) (i : Nat) (name : String) : Nat := Id.run do
   let mut j := i
   while j + 1 < cs.size do
-    if cs[j]! == '<' && cs[j + 1]! == '/' then
+    if chAt cs j == '<' && chAt cs (j + 1) == '/' then
       let n := String.ofList ((cs.extract (j + 2) (j + 2 + name.length)).toList.map Char.toLower)
       if n == name then return j
     j := j + 1
@@ -407,11 +440,11 @@ def textOf (cs : Array Char) (i stop : Nat) : String := Id.run do
   let mut out := ""
   let mut j := i
   while j < stop do
-    if cs[j]! == '<' then
+    if chAt cs j == '<' then
       match tagAt cs j with
       | some (_, _, _, k) => j := k; continue
       | none => pure ()
-    out := out.push cs[j]!
+    out := out.push (chAt cs j)
     j := j + 1
   return decodeEntities out
 
@@ -448,7 +481,7 @@ def htmlToMarkdown (html : String) : String := Id.run do
     return o
   while j < cs.size do
     if o.full then break
-    let c := cs[j]!
+    let c := chAt cs j
     if c != '<' then text := text.push c; j := j + 1; continue
     let some (name, closing, attrs, k) := tagAt cs j | text := text.push c; j := j + 1; continue
     o := flush o text
@@ -589,10 +622,11 @@ def inputsOf (text : String) : Array String := Id.run do
     else i := j
   return out
 
-/-- The TeX texts of the leanblueprint folder `b`: the files BP7's detection lists and those they
-read, only inside the blueprint folder (real paths: a link out of it is not followed), at most
-`maxTexFiles` files of at most `maxFileBytes`, `maxTexBytes` in all. -/
-def texTexts (b : LatexBlueprint) : IO (Array String) := do
+/-- The TeX files of the leanblueprint folder `b` with their texts: the files its detection
+lists (`LatexBlueprint.texFiles`) and those they read, only inside the blueprint folder (real
+paths: a link out of it is not followed), at most `maxTexFiles` files of at most `maxFileBytes`,
+`maxTexBytes` in all; each by its real path. -/
+def texFilesRead (b : LatexBlueprint) : IO (Array (String × String)) := do
   let top := (← ConfigDir.canonical b.dir.toString) ++ "/"
   let mut queue := (← b.texFiles)
   let mut seen : Std.HashSet String := {}
@@ -600,7 +634,7 @@ def texTexts (b : LatexBlueprint) : IO (Array String) := do
   let mut total := 0
   let mut i := 0
   while i < queue.size do
-    let f := queue[i]!
+    let f := (queue[i]?.getD default)
     i := i + 1
     if out.size ≥ maxTexFiles then break
     let real ← ConfigDir.canonical f.toString
@@ -609,7 +643,7 @@ def texTexts (b : LatexBlueprint) : IO (Array String) := do
     let some text ← readBounded? real maxFileBytes | continue
     if total + text.utf8ByteSize > maxTexBytes then break
     total := total + text.utf8ByteSize
-    out := out.push text
+    out := out.push (real, text)
     for n in inputsOf text do
       let n := if n.endsWith ".tex" then n else n ++ ".tex"
       if (n : System.FilePath).isAbsolute then continue
@@ -617,6 +651,10 @@ def texTexts (b : LatexBlueprint) : IO (Array String) := do
       for cand in #[b.srcDir / n, dir / n] do
         if ← Ideil.Rt.IO.fileExists cand then queue := queue.push cand
   return out
+
+/-- The TeX texts of the leanblueprint folder `b` (`texFilesRead`). -/
+def texTexts (b : LatexBlueprint) : IO (Array String) :=
+  return (← texFilesRead b).map (·.2)
 
 /-- The statements of TeX texts by `\lean{…}` name, and their macro prelude. -/
 def fromTex (texts : Array String) : Array (String × Statement) × Array String := Id.run do
@@ -650,6 +688,9 @@ structure Gathered where
   prelude : String := ""
   /-- How many declarations got a statement from each source. -/
   counts : Counts := {}
+  /-- The files the statements are read from besides the Lean sources: the Verso blueprint's
+  manifest, HTML cache and front page (looked for, present or not) and the TeX files read. -/
+  read : Array System.FilePath := #[]
   deriving Inhabited
 
 /-- The informal statements of the declarations of `entries` in the project at `root`, from the
@@ -669,15 +710,19 @@ def gather (root : System.FilePath) (entries : Array Entry)
     if let some idx ← readBounded? (site / "index.html") maxFileBytes then
       let p := versoPrelude idx
       unless p.trimAscii.isEmpty do prelude := prelude.push p
+  let mut read : Array System.FilePath :=
+    #[data / "blueprint-manifest.json", data / "blueprint-html-cache.json", site / "index.html"]
   -- 2. a leanblueprint folder
   let mut tex : Std.HashMap String Statement := {}
   if let some b ← latexBlueprintAt? root then
-    let (sts, pre) := fromTex (← texTexts b)
+    let files ← texFilesRead b
+    read := read ++ files.map (System.FilePath.mk ·.1)
+    let (sts, pre) := fromTex (files.map (·.2))
     for (d, st) in sts do
       unless tex.contains d do tex := tex.insert d st
     prelude := prelude ++ pre
   -- 3 and 4, per declaration
-  let mut g : Gathered := { prelude := "\n".intercalate prelude.toList }
+  let mut g : Gathered := { prelude := "\n".intercalate prelude.toList, read }
   for e in entries do
     let lines? : Option (Array String) ← if e.source.isEmpty then pure none else do
       let t ← readBounded? (root / e.source) maxFileBytes
@@ -700,7 +745,8 @@ def gather (root : System.FilePath) (entries : Array Entry)
           if docMath d then return some { text := bound d, source := .docstring }
         return none
       g := { g with counts := g.counts.add (found.map (·.source)) }
-      if let some st := found then g := { g with statements := g.statements.insert keys[0]! st }
+      if let some st := found then
+        g := { g with statements := g.statements.insert (keys[0]?.getD default) st }
   return g
 
 end Ideil.Project.CodeSiteStatements
