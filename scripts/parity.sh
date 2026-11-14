@@ -8,7 +8,8 @@
 #     M3 keystroke to swap (40 keys 60 ms apart, as VS Code's figure) and input to swap (40 taps woken from idle,
 #     the second rows), M9 idle CPU (inside an `idle` step, no script, a plain wait):
 #     docs/qa/round8/feel-baseline/run.sh's scenarios; M4 launch (exec to the first swap, 3 launches) and M6 the
-#     500,001-line file (Go to File Enter to its text, 30 keys at its end), driven here.
+#     500,001-line file (Go to File Enter to its text, 30 keys at its end) and a file of 500,001 declarations (keys at
+#     its start, middle and end, a far jump), driven here.
 #   --rok DIR   M5 file open and elaboration, M7 goals after a cursor move, M8 memory and M9 with the file checked,
 #     on DIR, an APFS copy of /tmp/rok5 (RokickiConstant/PartialSums.lean, the infoview open).
 #   --pfm DIR   M10: FE7's goal-latency probe (ideil-engine --engine supervised --goals 13:4 on Check/Sched.lean,
@@ -173,7 +174,28 @@ with open(sys.argv[1], "w") as f:
       echo "probe tab"; echo "mouse drag @status:gotoLine"; echo "wait 200"; echo "mouse release @status:gotoLine"
       echo "wait 1500"; echo "quit"
     } > "$scratch/big.txt"
-    TIMEOUT=150 GUI_DRIVE_CWD="$scratch/big" GUI_DRIVE_NOFILE=1 drive "$out/big" big "$scratch/big.txt" "$scratch/big"
+    TIMEOUT=150 GUI_DRIVE_CWD="$scratch/big" GUI_DRIVE_NOFILE=1 RUN_ENV="IDEIL_RECOVERY=on" \
+      drive "$out/big" big "$scratch/big.txt" "$scratch/big"
+    # M6 on a file of 500,001 declarations (the side bar's OUTLINE section, the breadcrumbs and the current symbol
+    # have something to show): keys at its start, its middle and its end, and a far jump; recovery copies on, as in
+    # the product (docs/decisions/WP7-FX-FE2c-large-files.md)
+    mkdir -p "$scratch/decls"
+    python3 -I -c '
+import sys
+with open(sys.argv[1], "w") as f:
+    for i in range(500001):
+        f.write("def f%d : Nat := %d -- n\n" % (i, i))' "$scratch/decls/decls500k.lean"
+    { echo "resize 1440 900 pt"; echo "wait 1500"; echo "key s-p"; echo "expect 10000 overlay ~ pick"
+      echo "type decls500k.lean"; echo "key Enter"; echo "expect 60000 tab = decls500k.lean"; echo "wait 1500"
+      for at in 1:6 250000:6 500001:6; do
+        echo "key C-g"; echo "expect 5000 overlay ~ pick"; echo "type $at"; echo "key Enter"; echo "wait 1500"
+        echo "probe cursor"; for i in $(seq 1 15); do echo "type x"; echo "wait 60"; done; echo "wait 300"; echo "probe lines"
+      done
+      echo "key C-g"; echo "expect 5000 overlay ~ pick"; echo "type 375000"; echo "wait 300"; echo "probe tab"
+      echo "key Enter"; echo "expect 5000 cursor = 375000:1"; echo "wait 1500"; echo "quit"
+    } > "$scratch/decls.txt"
+    TIMEOUT=150 GUI_DRIVE_CWD="$scratch/decls" GUI_DRIVE_NOFILE=1 RUN_ENV="IDEIL_RECOVERY=on" \
+      drive "$out/big" decls "$scratch/decls.txt" "$scratch/decls"
   fi
   loadavg launch-big-end; drop_lock; meta
 fi

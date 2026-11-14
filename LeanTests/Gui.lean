@@ -159,6 +159,9 @@ import LeanTests.BuildVerify
 import LeanTests.FolderArg
 import LeanTests.StringSequences
 import LeanTests.SettingsFiles
+import LeanTests.LargeFileChrome  -- FX-FE2c
+import LeanTests.FindLarge  -- FX-FE2c
+import LeanTests.GoalsWhileChecking  -- FX-FE2c
 import LeanTests.ScrollbarPoints  -- FX-FE2b
 import LeanTests.SmartCase
 import LeanTests.SymbolTiming
@@ -288,6 +291,25 @@ def fxFe2Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UI
   return some (if res.failed == 0 then 0 else 1)
 -- FX-FE2 end
 
+-- FX-FE2c begin
+/-- `IDEIL_FXFE2C_ONLY=1`: the checks of goals while a file is checked, the find bar and Replace All
+in very large files and the keystrokes in a large file of declarations, with the find and
+large-file checks they touch, alone, with the exit code; `none` otherwise. -/
+def fxFe2cOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
+  if (← IO.getEnv "IDEIL_FXFE2C_ONLY").isNone then return none
+  LargeFileChrome.run ck
+  FindLarge.run ck
+  R6A3Find.run ck
+  LeanTests.GoalTiming.run ck
+  LeanTests.GoalsWhileChecking.runAll ck
+  if (← IO.getEnv "IDEIL_FXFE2C_NO_TIMING").isNone then
+    LargeFileChrome.timing ck
+    FindLarge.timing ck
+    LargeFileKeys.timing ck
+  let res ← r.get
+  IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+  return some (if res.failed == 0 then 0 else 1)
+-- FX-FE2c end
 -- FX-FE2b begin
 /-- `IDEIL_FXFE2B_ONLY=1`: the checks that every scroll bar is dragged and pressed in points and
 that a press acts on the row drawn, with the code they touch (the panes' and lists' scrolling, the
@@ -410,6 +432,7 @@ def fxFe1cOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option U
   return some (if res.failed == 0 then 0 else 1)
 -- FX-FE1c end
 
+-- TX6 begin
 /-- `IDEIL_TX6_ONLY=1`: the checks of formulas in hovers and the infoview, the panes' layout cache
 and the pane scrolling they touch, alone, with the exit code; `none` otherwise. -/
 def tx6Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
@@ -874,6 +897,12 @@ def main : IO UInt32 := units% do
   -- FX-FE1c begin
   if ← LongLine.benchAsked then return 0  -- the long-line table only
   -- FX-FE1c end
+  -- FX-FE2c begin
+  -- the phase table of the large file of declarations only (`LeanTests/LargeFileChrome.lean`)
+  if (← IO.getEnv "IDEIL_LARGE_FILE_CHROME_BENCH") == some "1" then
+    LargeFileChrome.bench
+    return 0
+  -- FX-FE2c end
   -- what each test module's `run` gets
   let ck : LeanTests.Support.Check := fun n ok d => check r n ok d
   if let some code ← thSuites r ck then return code
@@ -881,6 +910,8 @@ def main : IO UInt32 := units% do
   if let some code ← fe17Only r ck then return code  -- FE17: the scrolling checks alone
   if let some code ← fe18Only r ck then return code  -- FE18: the last surfaces by points alone
   if let some code ← fxFe2Only r ck then return code  -- FX-FE2: changed views and presses alone
+  -- FX-FE2c: goals while checking, find and keys in large files alone
+  if let some code ← fxFe2cOnly r ck then return code
   if let some code ← fxFe2bOnly r ck then return code  -- FX-FE2b: scroll bars, presses alone
   -- FX-FE1c begin
   if let some code ← fxFe1cOnly r ck then return code  -- FX-FE1c: long lines and zoom alone
@@ -1110,6 +1141,13 @@ def main : IO UInt32 := units% do
   R6M2Math.timing ck  -- a timing unit
   -- a timing unit: a 500,001-line file against a 5,001-line one, its keystrokes and far jumps
   FarJump.timingWithKeys ck
+  -- FX-FE2c begin
+  -- a timing unit: a 500,001-line file of declarations with the chrome on, by the caret's line
+  LargeFileChrome.run ck
+  LargeFileChrome.timing ck
+  FindLarge.run ck
+  FindLarge.timing ck  -- a timing unit: keys into the find bar over 500,001 lines
+  -- FX-FE2c end
   -- resident blueprint builds (LeanTests/R6S5Resident.lean)
   R6S5Resident.run ck
   -- the scripted-GUI assertion harness (LeanTests/T1bHarness.lean)
@@ -1259,6 +1297,7 @@ def main : IO UInt32 := units% do
   -- FX8 end
   -- FX3 begin
   LeanTests.GoalTiming.run ck  -- when the infoview asks for the goals after cursor moves
+  LeanTests.GoalsWhileChecking.runAll ck  -- goals while the file is checked
   -- FX3 end
   ThColor.run ck  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   ThRecipe.run ck  -- theme rules and recipes: derive, Fit, the #@ lines, the IDEiL presets

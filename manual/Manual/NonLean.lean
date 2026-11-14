@@ -1658,9 +1658,9 @@ file := "Test-suites-and-harness"
   `scripts/trace-stats.py`; none of it ships. Licence: Apache-2.0. Defines `load`, `get`, `pct`,
   `kv`, `num`, `read_log`, `far_jump_frame`, `far_jumps`, `find_line`, `frame_after`,
   `frame_before`, `step_latency`, `stats`, `cpu_percent`, `row`, `m1`, `m2`, `m3`, `m4`, `m6`,
-  `goal_parts`, `m7`, `m5m7m8`, `m9`, `m10`, `m11`, `m12`, `collect`, `fmt`, `verdict`, `markdown`,
-  `gate`, `write`, `m7_log`, `selftest`, `ps_table`, `tree`, `sample_tree`, `series`, `main`,
-  `parts_of`.
+  `m6_decls`, `goal_parts`, `m7`, `m5m7m8`, `m9`, `m10`, `m11`, `m12`, `collect`, `fmt`, `verdict`,
+  `markdown`, `gate`, `write`, `m7_log`, `selftest`, `ps_table`, `tree`, `sample_tree`, `series`,
+  `main`, `parts_of`.
 
 : `tests/parity/ideil/launch_stamp.py` (code)
 

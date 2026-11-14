@@ -278,6 +278,9 @@ structure State where
   find? : Option FindState := none
   /-- The last query, for F3 with the bar closed and for the next Ctrl-F. -/
   findLast : String := ""
+  /-- The find bar's search running in a task (`AppJob.findSearch`), by its job number, so that
+  `findKick` stops it when the bar closes or a newer search replaces it. -/
+  findTask : Option Nat := none
   /-- Bottom panel tabs and their selections (`Ideil/UI/Panel.lean`; `build` keeps the
   output, the visibility and the height). -/
   panel : PanelState := {}

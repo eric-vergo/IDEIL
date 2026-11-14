@@ -65,13 +65,13 @@ def symbolsFp (ss : Array UISymbol) : UInt64 := Id.run do
         (mixHash (hash x.range.1.line) (mixHash (hash x.range.2.line) (hash x.depth))))
   return h
 
-/-- The symbols around `p`, outermost first: the innermost symbol (preorder: the last one)
-whose range contains `p`, and its ancestors (earlier symbols of smaller depth containing it).
-The symbols are in preorder, so sorted by their start: a binary search finds the
-last one starting at or before `p`, the walk goes back from there and stops at a top-level
+/-- The indices into `ss` of the symbols around `p`, outermost first: the innermost symbol
+(preorder: the last one) whose range contains `p`, and its ancestors (earlier symbols of smaller
+depth containing it). The symbols are in preorder, so sorted by their start: a binary search finds
+the last one starting at or before `p`, the walk goes back from there and stops at a top-level
 symbol that ends before `p` (no earlier symbol can contain it then). -/
-def enclosingScan (ss : Array UISymbol) (p : Pos) : Array UISymbol := Id.run do
-  let mut out : Array UISymbol := #[]
+def enclosingIdx (ss : Array UISymbol) (p : Pos) : Array Nat := Id.run do
+  let mut out : Array Nat := #[]
   let mut depth : Option Nat := none
   let mut lo := 0
   let mut hi := ss.size
@@ -86,26 +86,46 @@ def enclosingScan (ss : Array UISymbol) (p : Pos) : Array UISymbol := Id.run do
       if x.depth == 0 && decide (x.range.2 ≤ p) then break
       continue
     match depth with
-    | none => out := out.push x; depth := some x.depth
-    | some d => if x.depth < d then out := out.push x; depth := some x.depth
+    | none => out := out.push i; depth := some x.depth
+    | some d => if x.depth < d then out := out.push i; depth := some x.depth
     if depth == some 0 then break
   return out.reverse
+
+/-- The symbols around `p`, outermost first (`enclosingIdx`'s symbols). -/
+def enclosingScan (ss : Array UISymbol) (p : Pos) : Array UISymbol :=
+  (enclosingIdx ss p).map (ss[·]!)
+
+/-- The cache entry for the cursor `p` and the symbols `ss` of fingerprint `fp`: the enclosing
+symbols and the innermost one's index. -/
+def encEntry (ss : Array UISymbol) (fp : UInt64) (p : Pos) :
+    Pos × UInt64 × Array UISymbol × Option Nat :=
+  let ix := enclosingIdx ss p
+  (p, fp, ix.map (ss[·]!), ix.back?)
 
 /-- `enclosingScan` of the cursor, from the frame's cache when it is current. -/
 def _root_.Ideil.UI.EditorDoc.enclosingSyms (d : EditorDoc) : Array UISymbol :=
   match d.encCache with
-  | some (p, fp, xs) =>
+  | some (p, fp, xs, _) =>
     if p == d.buf.cur && fp == symbolsFp d.symbols then xs else enclosingScan d.symbols d.buf.cur
   | none => enclosingScan d.symbols d.buf.cur
+
+/-- The index into `symbols` of the innermost symbol the cursor is in, from the frame's cache when
+it is current (a binary search otherwise, never a scan of the symbols before it). -/
+def _root_.Ideil.UI.EditorDoc.currentSymIdx? (d : EditorDoc) : Option Nat :=
+  match d.encCache with
+  | some (p, fp, _, i?) =>
+    if p == d.buf.cur && fp == symbolsFp d.symbols then i?
+    else (enclosingIdx d.symbols d.buf.cur).back?
+  | none => (enclosingIdx d.symbols d.buf.cur).back?
 
 /-- Recompute the cache when the cursor or the symbols changed. -/
 def _root_.Ideil.UI.EditorDoc.refreshEnc (d : EditorDoc) : EditorDoc :=
   let fp := symbolsFp d.symbols
   match d.encCache with
-  | some (p, f, _) =>
+  | some (p, f, _, _) =>
     if p == d.buf.cur && f == fp then d
-    else { d with encCache := some (d.buf.cur, fp, enclosingScan d.symbols d.buf.cur) }
-  | none => { d with encCache := some (d.buf.cur, fp, enclosingScan d.symbols d.buf.cur) }
+    else { d with encCache := some (encEntry d.symbols fp d.buf.cur) }
+  | none => { d with encCache := some (encEntry d.symbols fp d.buf.cur) }
 
 /-! ### The frame step -/
 

@@ -18,9 +18,14 @@ same step with the status it has just read.
 ## Implementation notes
 
 `pollGoals` reads no engine: the engine's status is `poll`'s to read (reading it takes the
-supervised engine's one-shot note). It decides from what the last `poll` saw (`Local.wasBusy`,
-`Local.shownError`) and the refs that change between polls (an op in flight, an unsent edit, a
-tab switch), so it never asks while `poll` would not.
+supervised engine's one-shot note). It decides from what the last `poll` saw (`Local.elaborating`,
+`Local.progressAt`, `Local.shownError`) and the refs that change between polls (an op in flight, an
+unsent edit, a tab switch), so it never asks while `poll` would not.
+
+While the engine elaborates, the goals of a position it has passed (`goalsReached`: its progress
+line is below the position's line) are asked for and shown at once, as Lean's infoview shows them
+in VS Code; a position not reached yet keeps the infoview's `(updating…)` mark and is asked for when
+the progress passes it. A request made while elaborating is made once more when the engine is idle.
 
 With `IDEIL_GUI_TRACE=1` each step of a request logs one line on stderr,
 `fgo v=1 k=req|ans|shown id=<request> t=<ns> l=<line> c=<column>` (times of the clock the frame
@@ -51,21 +56,32 @@ def askGoals (br : Bridge) (eng : Engine.Engine) (id : Nat) (p : Pos) (width : N
   goalsTrace "req" id p
   startGoals br eng id p width (onAnswer := goalsTrace "ans" id p)
 
+/-- Whether the engine has elaborated line `line`: it is not elaborating (`elaborating` false), or
+its progress (`progress?`, the 0-based line it is elaborating) is past that line. A position not
+reached yet waits, as Lean's infoview waits for the position's snapshot. -/
+def goalsReached (elaborating : Bool) (progress? : Option Nat) (line : Nat) : Bool :=
+  !elaborating || progress?.any (line < ·)
+
 /-- The goals step of a tick: a fresh answer for the current key is shown, then the goals are
-asked for when the key moved, the pace says the request is due, no request is in flight and the
-engine holds the current text (`busy` false, no error `err`). The position is the pinned one when
-the infoview is pinned; the width is the infoview's text width (the engine prints each part at
-that width less its row's lead). While the pane is hidden the goals are still asked for until the
-document's auto-show fired. -/
-def goalsStep (br : Bridge) (s : State) (loc : Local) (busy : Bool) (err : Option String)
-    (eng? : Option Engine.Engine) (now : Nat) : IO (Local × Option (UIGoals × Pos)) := do
+asked for when the key moved, the pace says the request is due, no request is in flight, the
+engine holds the current text (`stale` false: no op in flight, no unsent edit, no switch), no
+error `err`, and the engine has elaborated the position (`goalsReached`: while it elaborates the
+rest of the file, the goals of the lines it has passed are asked for, as VS Code shows them). The
+position is the pinned one when the infoview is pinned; the width is the infoview's text width (the
+engine prints each part at that width less its row's lead). While the pane is hidden the goals are
+still asked for until the document's auto-show fired. The third result is `true` once for a key
+that has to wait (its position not reached, or the text not held): the infoview then shows
+`(updating…)` over the goals it has. -/
+def goalsStep (br : Bridge) (s : State) (loc : Local) (stale elaborating : Bool)
+    (progress? : Option Nat) (err : Option String) (eng? : Option Engine.Engine) (now : Nat) :
+    IO (Local × Option (UIGoals × Pos) × Bool) := do
   let gpos := s.cur.info.pinned.getD s.buf.cur
   let gwidth := max 28 s.infoWidth
   let key := (gpos, ← br.sh.opEpoch.get, gwidth)
   let mut loc := { loc with goalsPace := loc.goalsPace.observe key now }
   let mut shown := none
   if let some (id, g) ← br.sh.goalsAnswer.swap none then
-    if id == loc.goalsReq && loc.goalsKey == some key && !busy then
+    if id == loc.goalsReq && loc.goalsKey == some key && !stale then
       shown := some (g, gpos)
       goalsTrace "shown" id gpos
   let autoShow ← match loc.autoShow? with
@@ -77,36 +93,45 @@ def goalsStep (br : Bridge) (s : State) (loc : Local) (busy : Bool) (err : Optio
   let wanted := (s.showGoals ||
     -- not while the infoview is paused (‖)
     (autoShow && !s.cur.info.autoShown && Layout.infoFits s.prefs s.cols)) && s.goalsAllowed
+  let reached := goalsReached elaborating progress? gpos.line
+  let mut waiting := false
   if let some eng := eng? then
-    if wanted && !busy && err.isNone && loc.goalsKey != some key && loc.goalsPace.due now
-        && !(← br.sh.goalsBusy.get) then
+    if wanted && !stale && reached && err.isNone && loc.goalsKey != some key &&
+        loc.goalsPace.due now && !(← br.sh.goalsBusy.get) then
       let id := loc.goalsReq + 1
-      loc := { loc with goalsReq := id, goalsKey := some key }
+      loc := { loc with goalsReq := id, goalsKey := some key, goalsWhileBusy := elaborating }
       askGoals br eng id gpos gwidth
-  return (loc, shown)
+    else if wanted && err.isNone && (stale || !reached) && loc.goalsKey != some key &&
+        loc.goalsWaitKey != some key then
+      loc := { loc with goalsWaitKey := some key }
+      waiting := true
+  return (loc, shown, waiting)
 
 /-- What the goals step reads as an error while the document's worker is stopped
 (`Local.stopped`): no goals are asked then. -/
 def stoppedErr (loc : Local) : Option String :=
   if loc.stopped then some "stopped" else none
 
-/-- `Hooks.pollGoals`: the goals step (`goalsStep`) on every tick, between the engine polls;
-`busy` and the error are those the last `poll` saw, joined by an op in flight, an unsent edit or
-a tab switch since. `now?` stands for the clock (tests); without it the monotonic clock is read. -/
+/-- `Hooks.pollGoals`: the goals step (`goalsStep`) on every tick, between the engine polls; the
+text held is read from the refs that change between polls (an op in flight, an unsent edit, a tab
+switch), the elaboration's progress and the error from what the last `poll` saw. `now?` stands for
+the clock (tests); without it the monotonic clock is read. -/
 def pollGoals (br : Bridge) (s : State) (now? : Option Nat := none) : IO (Array EngineUpdate) := do
   let loc ← br.loc.get
   if loc.noEngine then return #[]
   let switching := loc.switchWanted || (← br.sh.opEpoch.get) < loc.switchEpoch
-  let busy := loc.wasBusy || switching || loc.pending || (← br.sh.opBusy.get)
+  let stale := switching || loc.pending || (← br.sh.opBusy.get)
   let err := loc.shownError <|> (← br.sh.opError.get) <|> stoppedErr loc
   let now ← match now? with
     | some t => pure t
     | none => IO.monoMsNow
-  let (loc', shown) ← goalsStep br s loc busy err (← br.sh.engine.get) now
+  let (loc', shown, waiting) ←
+    goalsStep br s loc stale loc.elaborating loc.progressAt err (← br.sh.engine.get) now
   br.loc.set loc'
-  return match shown with
-    | some g => #[{ goals := some g, path := some loc.path }]
-    | none => #[]
+  let mut out : Array EngineUpdate := #[]
+  if waiting then out := out.push { infoStale := some true, path := some loc.path }
+  if let some g := shown then out := out.push { goals := some g, path := some loc.path }
+  return out
 
 end EngineBridge
 

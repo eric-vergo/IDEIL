@@ -47,13 +47,26 @@ def matchAt (cs : Array Char) (i : Nat) (pat : String) : Bool := Id.run do
 after line `ln`: the new entries are `fill`. -/
 def insertAfter {α : Type} (starts : Array α) (ln k : Nat) (fill : α) : Array α := Id.run do
   let p := min (ln + 1) starts.size
-  let mut s := starts.extract 0 p
+  let n := starts.size
+  -- in place: the fills pushed at the end (one copy of a shared array at most), then the entries
+  -- after `p` moved up by `k`, each swapped with the fill `k` places above it
+  let mut s := starts
   for _ in [0:k] do s := s.push fill
-  return s ++ starts.extract p starts.size
+  let mut i := n
+  while i > p do
+    i := i - 1
+    s := s.swapIfInBounds i (i + k)
+  return s
 
 /-- A per-line cache after `k` lines were deleted starting at line `ln`. -/
-def deleteAt {α : Type} (starts : Array α) (ln k : Nat) : Array α :=
+def deleteAt {α : Type} (starts : Array α) (ln k : Nat) : Array α := Id.run do
   let p := min (ln + 1) starts.size
-  starts.extract 0 p ++ starts.extract (p + k) starts.size
+  let k := min k (starts.size - p)
+  -- in place: the entries after the deleted ones moved down by `k`, then the last `k` popped
+  let mut s := starts
+  for i in [p + k:starts.size] do
+    s := s.swapIfInBounds (i - k) i
+  for _ in [0:k] do s := s.pop
+  return s
 
 end Ideil.Lang.Chars

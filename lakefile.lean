@@ -1073,6 +1073,11 @@ test_libs
   | StringSequencesTests StringSequences  -- string control sequences in the input are never keys
   | SettingsFilesTests SettingsFiles  -- the settings folder's bounded reader and safe writer
   -- FX-THb end
+  -- FX-FE2c begin
+  | LargeFileChromeTests LargeFileChrome  -- keystrokes in a large file of declarations, chrome on
+  | FindLargeTests FindLarge  -- the find bar in a very large file: batches, Replace All, edits
+  | GoalsWhileCheckingTests GoalsWhileChecking GoalsSlowTail  -- goals while the file is checked
+  -- FX-FE2c end
   | ThFixesTests ThFixes  -- the theme designer's fixes from its review and QA pass
   -- FX-BN begin
   | DialogLayoutTests DialogLayout  -- every pixel dialog's body wrapped whole, at both sizes
