@@ -21,3 +21,14 @@ Scratch `/tmp/fx14-*`. Light gate (build `--wfail`, own tests, fast static check
 
 - [x] 0. Worktree, symlinks, `.lake` clones (root, manual; `proofs/.lake` has no leantex package in
       the main checkout either).
+- [x] 1. `d6b6beb1` Markdown tokenizer linear: `closers` (one pass for every `[`), one `>` search per
+      line, and (found on the way, QA10-FX1401) `emphClosers` and `tickRuns`; fuzz target
+      `markdown-inline` against the old scan from each opener (90,000 inputs, 3 seeds, a planted
+      fault caught); extreme cases strict (0-37 ms against 50).
+- [x] 2+10. `3d6d28e2` `PxFrame.screen` drops the cell cursor without a point; `View.render` leaves
+      the message to the toast with pixel chrome; `LeanTests/MessageCaret.lean` (GUI and terminal);
+      `tests/b5/hit-digests.txt` re-baselined (8 scenes: the message row's cells).
+- [x] 3a/3b. `1ad3623c` `markRestartAfterBuild`, `restoreDoc` carries `restartAt`; `restoreKernel`
+      and the leave-time filter; `DocumentPool` 27/27 (5 new; a planted fault fails 2).
+- [x] 3c. `f3793be8` the 25th diagnostic is the header's deprecated-import warning: Lean's processor
+      drops a reused header's messages; `Embedded.headerAgain`; `--header-diags` 5/5 (3 fail without).
