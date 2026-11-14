@@ -176,7 +176,7 @@ def readyPage (dir : System.FilePath) : IO (Option String) := do
 def within (base p : System.FilePath) : IO Bool := do
   let b ← Ideil.Project.ConfigDir.canonical base.toString
   let q ← Ideil.Project.ConfigDir.canonical p.toString
-  return q != b && Ideil.Core.Path.within b q
+  return q.startsWith (Ideil.Core.Path.withSlash b)
 
 /-- Whether `rel` is a `lean:source` path IDEiL may open: relative, no `..` part, not starting
 with `~`, no backslash or NUL, a `.lean` file. -/
