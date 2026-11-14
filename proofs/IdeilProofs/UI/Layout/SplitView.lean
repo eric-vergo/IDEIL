@@ -293,37 +293,6 @@ private theorem distribute_ok (sv : SplitView) (lpi : Option Nat) (h : ∀ it �
   · exact Or.inl rfl
   · exact Or.inr ⟨_, rfl⟩
 
-/-- After a layout to any size every view is within its limits, from any start of `Starts`: the
-views within their limits, a row or a column without saved proportions, or a split view with a
-proportion for every view (sizes outside the limits included). -/
-theorem layout_inLimits (sv : SplitView) (size : Nat) (h : Starts sv) :
-    ∀ it ∈ (sv.layout size).items, InLimits it := by
-  sorry
-
-/-- The former form of `layout_inLimits`, from a start within the limits; the proofs below use it. -/
-private theorem layout_inLimits_of_ok (sv : SplitView) (size : Nat)
-    (h : ∀ it ∈ sv.items, Sane it ∧ InLimits it) : ∀ it ∈ (sv.layout size).items, InLimits it := by
-  have hok : ∀ it ∈ sv.items, OK it := h
-  have hS : ∀ i, Sane (itemAt sv.items i) := fun i => ((all_ok_iff _).mp hok i).1
-  suffices ∀ it ∈ (sv.layout size).items, OK it from fun it hit => (this it hit).2
-  unfold layout
-  dsimp only
-  apply distribute_ok
-  split
-  · rw [all_ok_iff]
-    intro j
-    exact resizeCore_ok _ hS _ _ _ _ _ _ _ j (Or.inl ((all_ok_iff _).mp hok j))
-  · intro it hit
-    simp only [List.mem_map] at hit
-    obtain ⟨⟨i, it0⟩, hmem, rfl⟩ := hit
-    have h0 := hok it0 (List.of_mem_zip hmem).2
-    dsimp only
-    split
-    · split
-      · exact ok_clamp it0 h0.1 _
-      · exact h0
-    · exact h0
-
 /-- `pushToStart` reorders a list. -/
 private theorem pushToStart_perm (l : List Nat) (v : Nat) : List.Perm (pushToStart l v) l := by
   unfold pushToStart
@@ -665,30 +634,92 @@ private theorem resizeCore_shape (items : List Item) (index : Nat) (delta : Int)
   · rfl
   · rw [fold_shape _ (fun _ _ _ => Or.inr ⟨_, rfl⟩), fold_shape _ (fun _ _ _ => Or.inr ⟨_, rfl⟩)]
 
-/-- The views a layout hands to `distributeEmptySpace`: fine, of the same shapes, in a container of
-the new size. -/
-private theorem layout_pre (sv : SplitView) (size : Nat) (hok : ∀ it ∈ sv.items, OK it) :
+/-- A member of a list of numbers is at most their sum. -/
+private theorem le_sum_of_mem (l : List Nat) (a : Nat) (h : a ∈ l) : a ≤ l.sum := by
+  induction l with
+  | nil => simp at h
+  | cons x l ih =>
+    rcases List.mem_cons.mp h with rfl | h
+    · simp
+    · have := ih h; simp; omega
+
+/-- A view of a list is in it, below its length. -/
+private theorem itemAt_mem (xs : List Item) (j : Nat) (h : j < xs.length) : itemAt xs j ∈ xs := by
+  simp only [itemAt, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h, Option.getD_some]
+  exact List.getElem_mem h
+
+/-- Past the end of a list, `itemAt` is the default view. -/
+private theorem itemAt_of_le (xs : List Item) (j : Nat) (h : xs.length ≤ j) :
+    itemAt xs j = default := by
+  simp [itemAt, List.getD_eq_getElem?_getD, List.getElem?_eq_none h]
+
+/-- Every view of a list of consistent views, and the default one past its end, is consistent. -/
+private theorem all_sane (xs : List Item) (h : ∀ it ∈ xs, Sane it) (i : Nat) :
+    Sane (itemAt xs i) := by
+  by_cases hi : i < xs.length
+  · exact h _ (itemAt_mem xs i hi)
+  · rw [itemAt_of_le xs i (by omega)]; exact ok_default.1
+
+/-- The saved proportions of a `Proportioned` split view add up to more than 0. -/
+private theorem proportioned_total (sv : SplitView) (ps : List (Option Nat))
+    (hw : ∃ i w, i < sv.items.length ∧ ps.getD i none = some w ∧ 0 < w) :
+    0 < (List.filterMap (fun i => ps.getD i none) (List.range sv.items.length)).sum := by
+  obtain ⟨i, w, hi, hwi, hw0⟩ := hw
+  have hm : w ∈ List.filterMap (fun i => ps.getD i none) (List.range sv.items.length) :=
+    List.mem_filterMap.mpr ⟨i, List.mem_range.mpr hi, hwi⟩
+  have := le_sum_of_mem _ _ hm
+  omega
+
+/-- What a layout does before it hands out the empty space, from any start of `Starts`: it sets
+the container's size and leaves every view within its limits (without saved proportions every
+view goes through `resizeCore`'s clamp; with a proportion for every view and a positive total
+every view is clamped to its share), and every view's shape as it was. -/
+private theorem layout_pre (sv : SplitView) (size : Nat) (h : Starts sv) :
     ∃ sv' : SplitView, sv.layout size = sv'.distributeEmptySpace ∧ sv'.size = size ∧
       (∀ it ∈ sv'.items, OK it) ∧ sv'.items.map shape = sv.items.map shape := by
-  have hS : ∀ i, Sane (itemAt sv.items i) := fun i => ((all_ok_iff _).mp hok i).1
+  obtain ⟨hS0, hstart⟩ := h
+  have hS : ∀ i, Sane (itemAt sv.items i) := all_sane _ hS0
   unfold layout
   dsimp only
   refine ⟨_, rfl, ?_, ?_, ?_⟩
   · split <;> rfl
   · split
-    · rw [all_ok_iff]
+    · rename_i hnone
+      rw [all_ok_iff]
       intro j
-      exact resizeCore_ok _ hS _ _ _ _ _ _ _ j (Or.inl ((all_ok_iff _).mp hok j))
-    · intro it hit
+      apply resizeCore_ok _ hS _ _ _ _ _ _ _ j
+      by_cases hj : j < sv.items.length
+      · rcases hstart with hin | -
+        · exact Or.inl ⟨hS j, hin _ (itemAt_mem _ j hj)⟩
+        · refine Or.inr ⟨by omega, ?_⟩
+          rw [(priorityOrder_perm _ _ _).mem_iff, List.mem_reverse, List.mem_range]
+          omega
+      · exact Or.inl (by rw [itemAt_of_le _ j (by omega)]; exact ok_default)
+    · rename_i ps hps
+      intro it hit
       simp only [List.mem_map] at hit
       obtain ⟨⟨i, it0⟩, hmem, rfl⟩ := hit
-      have h0 := hok it0 (List.of_mem_zip hmem).2
+      have hi : i < sv.items.length := List.mem_range.mp (List.of_mem_zip hmem).1
+      have hS1 : Sane it0 := hS0 it0 (List.of_mem_zip hmem).2
       dsimp only
-      split
-      · split
-        · exact ok_clamp it0 h0.1 _
+      rcases hstart with hin | hnone | ⟨ps', hps', hs, hw⟩
+      · have h0 : OK it0 := ⟨hS1, hin it0 (List.of_mem_zip hmem).2⟩
+        split
+        · split
+          · exact ok_clamp it0 hS1 _
+          · exact h0
         · exact h0
-      · exact h0
+      · rw [hps] at hnone; cases hnone
+      · rw [hps] at hps'
+        cases hps'
+        have htot := proportioned_total sv ps hw
+        split
+        · simp only [htot, ↓reduceIte]
+          exact ok_clamp it0 hS1 _
+        · rename_i hn
+          have := hs i hi
+          rw [hn] at this
+          cases this
   · split
     · exact resizeCore_shape _ _ _ _ _ _ _ _
     · rw [List.map_map]
@@ -700,6 +731,15 @@ private theorem layout_pre (sv : SplitView) (size : Nat) (hok : ∀ it ∈ sv.it
         · rfl
       · rw [← List.map_map, List.map_snd_zip (by simp)]
 
+/-- After a layout to any size every view is within its limits, from any start of `Starts`: the
+views within their limits, a row or a column without saved proportions, or a split view with a
+proportion for every view (sizes outside the limits included). -/
+theorem layout_inLimits (sv : SplitView) (size : Nat) (h : Starts sv) :
+    ∀ it ∈ (sv.layout size).items, InLimits it := by
+  obtain ⟨sv', he, -, hok', -⟩ := layout_pre sv size h
+  rw [he]
+  exact fun it hit => (distribute_ok sv' none hok' it hit).2
+
 /-- The views fill the container exactly: after a layout to `size`, from any start of `Starts`, the
 views' sizes add up to it whenever it is at least the sum of the views' minimums and at most the
 sum of their maximums (the limits allow it). Below the minimums the views overflow the container;
@@ -707,12 +747,6 @@ that case is not covered. -/
 theorem layout_contentSize (sv : SplitView) (size : Nat) (h : Starts sv)
     (hmin : sv.minimumSize ≤ size) (hmax : ∀ m, sv.maximumSize = some m → size ≤ m) :
     (sv.layout size).contentSize = size := by
-  sorry
-
-/-- The former form of `layout_contentSize`, from a start within the limits. -/
-private theorem layout_contentSize_of_ok (sv : SplitView) (size : Nat)
-    (h : ∀ it ∈ sv.items, Sane it ∧ InLimits it) (hmin : sv.minimumSize ≤ size)
-    (hmax : ∀ m, sv.maximumSize = some m → size ≤ m) : (sv.layout size).contentSize = size := by
   obtain ⟨sv', he, hs, hok', hsh⟩ := layout_pre sv size h
   rw [he]
   apply (distribute_content sv' none hok' _ _).trans hs
@@ -753,15 +787,6 @@ private theorem layout_fields (sv : SplitView) (s : Nat) :
         · split <;> rfl
         · rfl
       · rw [← List.map_map, List.map_snd_zip (by simp)]
-
-/-- A member of a list of numbers is at most their sum. -/
-private theorem le_sum_of_mem (l : List Nat) (a : Nat) (h : a ∈ l) : a ≤ l.sum := by
-  induction l with
-  | nil => simp at h
-  | cons x l ih =>
-    rcases List.mem_cons.mp h with rfl | h
-    · simp
-    · have := ih h; simp; omega
 
 /-- A proportional split view in which every view has a saved proportion and one of them is not 0
 (the editor groups), laid out to one size and then to another, has the sizes it gets when laid out
@@ -814,33 +839,86 @@ theorem layout_layout_proportional (sv : SplitView) (ps : List (Option Nat)) (s1
     dsimp only
     rw [hmn, hmx, hv, hvis, hc]
 
+/-- What `laidOut` returns: the layout, or the split view as it stands when it fills `size` and
+every shown view is within its limits. -/
+private theorem laidOut_cases (sv : SplitView) (size : Nat) :
+    sv.laidOut size = sv.layout size ∨
+      (sv.laidOut size = sv ∧ sv.contentSize = size ∧ ∀ it ∈ sv.items, (!it.visible ||
+        (decide (it.view.minimumSize ≤ it.size) &&
+          it.view.maximumSize.all fun x => decide (it.size ≤ x))) = true) := by
+  unfold laidOut
+  dsimp only
+  split <;> split
+  all_goals first
+    | exact Or.inl rfl
+    | (rename_i hc
+       simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at hc
+       exact Or.inr ⟨rfl, hc.1.1.2, hc.2⟩)
+
 /-- `laidOut`, the layout every split view of the app goes through, leaves every view within its
 limits, from any start of `Starts` in which a hidden view has size 0 (as `SplitView.item` and
 `fixedItem` hide one): it either keeps a split view that is laid out already, or lays it out. -/
 theorem laidOut_inLimits (sv : SplitView) (size : Nat) (h : Starts sv)
     (hhid : ∀ it ∈ sv.items, it.visible = false → it.size = 0) :
     ∀ it ∈ (sv.laidOut size).items, InLimits it := by
-  sorry
+  rcases laidOut_cases sv size with he | ⟨he, -, hw⟩
+  · rw [he]; exact layout_inLimits sv size h
+  · rw [he]
+    intro it hit
+    have hwi := hw it hit
+    cases hv : it.visible
+    · have h0 := hhid it hit hv
+      simp [InLimits, Item.minimum, Item.maximum, hv, h0]
+    · simp only [hv, Bool.not_true, Bool.false_or, Bool.and_eq_true, decide_eq_true_eq] at hwi
+      refine ⟨by simpa [Item.minimum, hv] using hwi.1, fun m hm => ?_⟩
+      simp only [Item.maximum, hv, ↓reduceIte] at hm
+      simpa [hm] using hwi.2
 
 /-- After `laidOut`, from any start of `Starts`, the views fill the container whenever the limits
 allow it. -/
 theorem laidOut_contentSize (sv : SplitView) (size : Nat) (h : Starts sv)
     (hmin : sv.minimumSize ≤ size) (hmax : ∀ m, sv.maximumSize = some m → size ≤ m) :
     (sv.laidOut size).contentSize = size := by
-  sorry
+  rcases laidOut_cases sv size with he | ⟨he, hc, -⟩
+  · rw [he]; exact layout_contentSize sv size h hmin hmax
+  · rw [he]; exact hc
 
 /-- A split view built by `proportionalOf` from at least one view saves a proportion for every
 view, and not all of them are 0: the sizes when one is not 0, else 1 for each. -/
 theorem proportionalOf_proportioned (views : List (View × Nat)) (h : views ≠ []) :
     Proportioned (proportionalOf views) := by
-  sorry
+  unfold proportionalOf
+  dsimp only
+  refine ⟨_, rfl, fun i hi => ?_, ?_⟩
+  · simp only [List.length_map] at hi
+    simp [List.getD_eq_getElem?_getD, hi]
+  · split
+    · rename_i heven
+      obtain ⟨v, rest, rfl⟩ := List.exists_cons_of_ne_nil h
+      exact ⟨0, 1, by simp, by simp, Nat.one_pos⟩
+    · rename_i heven
+      simp only [Bool.not_eq_true, List.all_eq_false, beq_iff_eq] at heven
+      obtain ⟨it, hit, hne⟩ := heven
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hit
+      refine ⟨i, _, by simpa using hi, ?_, Nat.pos_of_ne_zero hne⟩
+      simp only [List.length_map] at hi
+      simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
 
 /-- The GUI's two editor groups (`Points.groups`, each at least 220 points) are within their
 limits after every layout, whatever the saved proportions `l`, `r` and the room (`Points.groupsOf`
 builds the start with `proportionalOf`). -/
 theorem groups_inLimits (l r room : Nat) :
     ∀ it ∈ (Layout.Points.groups l r room).items, InLimits it := by
-  sorry
+  apply laidOut_inLimits
+  · refine ⟨?_, Or.inr (Or.inr (proportionalOf_proportioned _ (by simp)))⟩
+    intro it hit
+    simp only [Layout.Points.groupsOf, proportionalOf, List.map_cons, List.map_nil,
+      List.mem_cons, List.not_mem_nil, or_false] at hit
+    rcases hit with rfl | rfl <;> intro m hm <;> simp [Part.editorGroup] at hm
+  · intro it hit hv
+    simp only [Layout.Points.groupsOf, proportionalOf, List.map_cons, List.map_nil,
+      List.mem_cons, List.not_mem_nil, or_false] at hit
+    rcases hit with rfl | rfl <;> simp at hv
 
 -- The app's start is not within the limits: the terminal's two editor groups in a 100-column
 -- editor, as `Cells.cellGroups 0 100` builds them, start at one cell each, below the minimum of
