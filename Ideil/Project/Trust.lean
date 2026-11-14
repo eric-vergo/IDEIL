@@ -78,17 +78,7 @@ def entries (m : TrustMode) : IO (Array String) := do
 `/tmp/x` and `/private/tmp/x` are one path. A path that does not exist yet (a new file not saved)
 is its nearest existing ancestor's canonical spelling followed by the rest, so a record of a folder
 covers a new file in it whichever spelling opened it. -/
-def canonical (p : System.FilePath) : IO String := do
-  let abs ← absolutize p
-  let mut d := abs
-  let mut rest : List String := []
-  for _ in [0:64] do
-    if ← d.pathExists then break
-    match d.parent, d.fileName with
-    | some up, some name => if up == d then break else rest := name :: rest; d := up
-    | _, _ => break
-  let base ← ConfigDir.canonical d.toString
-  return rest.foldl (fun (acc n : String) => (System.FilePath.mk acc / n).toString) base
+def canonical (p : System.FilePath) : IO String := ConfigDir.canonicalPath p
 
 /-- The trust of path `p` (a folder or a file), from the store. -/
 def levelOf (p : System.FilePath) : IO Trust := do
@@ -103,10 +93,12 @@ def workspaceSubject (path : System.FilePath) : IO System.FilePath := do
   | some ws => return ws.root
   | none => return path
 
-/-- The directory whose configuration git reads in `root`: the nearest one at or above `root`
-with a `.git` (a directory, or a file for a worktree or submodule), else `root`. -/
+/-- The directory whose configuration git reads in `root`: the nearest one at or above `root`'s
+real path (`canonical`: git finds the repository from the physical folder, so through a link it
+walks the target's parents, not the link's) with a `.git` (a directory, or a file for a worktree or
+submodule), else that real path. -/
 def gitSubject (root : System.FilePath) : IO System.FilePath := do
-  let abs ← absolutize root
+  let abs := System.FilePath.mk (← canonical root)
   let mut d := abs
   for _ in [0:64] do
     if ← (d / ".git").pathExists then return d
@@ -158,8 +150,11 @@ def file? : IO (Option System.FilePath) := do
   | _ => return none
 
 /-- Record `p` (a folder or a loose file) as trusted, by its canonical path (in `sessionGrants`
-when `sessionOnly`); `false` when there is no store file or it could not be written. -/
+when `sessionOnly`); `false` when there is no store file, it could not be written, or the path
+cannot be recorded as itself (`TrustStore.recordable`: a line break, a control character or a
+blank at an edge in it). -/
 def grant (p : System.FilePath) : IO Bool := do
+  unless TrustStore.recordable (← canonical p) do return false
   let some f ← file? | do
     if !(← sessionOnly (← mode)) then return false
     let c := TrustStore.dropSlashes (← canonical p)

@@ -83,7 +83,8 @@ def trustGrant (s : State) : State × Array Cmd :=
 /-- `AppMsg.trustGranted`: check again, start the engine and git, run a kept blueprint open. -/
 def trustGrantedMsg (s : State) (ps : Array String) (ok : Bool) : State × Array Cmd :=
   if !ok then
-    s.say "Could not record the trust: no trust file is set or it cannot be written"
+    s.say "Could not record the trust: no trust file is set, it cannot be written, or the \
+      folder's name holds a line break, a control character or a blank at its end"
   else
   let names := ", ".intercalate (ps.map fun p => (System.FilePath.mk p).fileName.getD p).toList
   -- the answers are asked for again (`trustKick`); until they come the subjects count as trusted

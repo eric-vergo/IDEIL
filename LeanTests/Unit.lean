@@ -4153,7 +4153,7 @@ def main : IO UInt32 := do
   check r "base64" (Base64.encode "".toUTF8 == "" && Base64.encode "f".toUTF8 == "Zg==" &&
     Base64.encode "fo".toUTF8 == "Zm8=" && Base64.encode "foo".toUTF8 == "Zm9v" &&
     Base64.encode "foobar".toUTF8 == "Zm9vYmFy" && Base64.encode "é".toUTF8 == "w6k=")
-  check r "osc52" (Ansi.osc52 "hi" == "\x1b]52;c;aGk=\x07" && Ansi.osc2 "a\x07b" == "\x1b]2;ab\x07")
+  check r "osc52" (Ansi.osc52 "hi" == "\x1b]52;c;aGk=\x07" && Ansi.osc2 "a\x07b" == "\x1b]2;a b\x07")
   -- the event reducer
   let sd0 := typeStr s0 "x"
   let (sc1, cc1) := update sd0 .closeRequest

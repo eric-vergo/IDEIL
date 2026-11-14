@@ -918,6 +918,7 @@ test_libs
   -- FX8 end
   -- FX-TR2b begin
   | TreeWalksTests TreeWalks  -- one set of rules for every tree walk; the repository's .git
+  | TrustRecordsTests TrustRecords  -- trust records as agreed, git's subject, the terminal title
   -- FX-TR2b end
   -- FX14 begin
   | MessageCaretTests MessageCaret  -- the message and the caret drawn once

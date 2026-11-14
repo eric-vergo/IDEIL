@@ -116,6 +116,7 @@ import LeanTests.FX5Links
 import LeanTests.FX8
 -- FX-TR2b begin
 import LeanTests.TreeWalks
+import LeanTests.TrustRecords
 -- FX-TR2b end
 import LeanTests.MessageCaret
 import LeanTests.EngineStartMessages
@@ -710,6 +711,7 @@ def main : IO UInt32 := units% do
   if (← IO.getEnv "IDEIL_WALKS_ONLY").isSome || fxtr2b then
     LeanTests.TreeWalks.run ck
     if fxtr2b then
+      LeanTests.TrustRecords.run ck
       LeanTests.ProductBuild.run ck
       LeanTests.WorkspaceTrust.run ck
       LeanTests.TrustPrompt.run ck
@@ -891,6 +893,7 @@ def main : IO UInt32 := units% do
   -- TR9 end
   -- FX-TR2b begin
   LeanTests.TreeWalks.run ck  -- one set of rules for every tree walk; .git never reached
+  LeanTests.TrustRecords.run ck  -- trust records as agreed, git's subject, the terminal title
   -- FX-TR2b end
   R6B2Helpers.run ck  -- the shared production helpers
   R6F6Home.run ck  -- one settings directory for every per-user file

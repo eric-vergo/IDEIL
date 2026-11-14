@@ -231,13 +231,31 @@ def decide (mode : TrustMode) (entries : Array String) (p : String) : Trust :=
   | .off => .unchecked
   | .store _ => if covers entries p then .trusted else .restricted
 
-/-- The file's text with record `p` added (unchanged when a record is already exactly `p`). -/
+/-- The line that records `p`: `p` without its trailing `/`s, and `/` for the root (which reads
+back as the record `""` that covers every absolute path, as a hand-written `/` line does). -/
+def lineOf (p : String) : String :=
+  let q := dropSlashes p
+  if q.isEmpty then "/" else q
+
+/-- Whether path `p` can be recorded so that its line reads back as exactly its record: absolute,
+no control character (C0, DEL or C1: a line break would make two records of it) and no blank at an
+edge (`entry?` trims those, which would record a sibling). A path that is not recordable is never
+written (`add`), so a record never names a folder the user did not agree to. -/
+def recordable (p : String) : Bool :=
+  p.startsWith "/" &&
+    !p.any (fun c => c.toNat < 0x20 || (c.toNat ≥ 0x7f && c.toNat < 0xa0)) &&
+    entry? (lineOf p) == some (dropSlashes p)
+
+/-- The file's text with record `p` added (unchanged when a record is already exactly `p`, and
+when `p` is not `recordable`). -/
 def add (text p : String) : String :=
+  if !recordable p then text else
+  let line := lineOf p
   let p := dropSlashes p
   if (parse text).contains p then text
   else
     let base := if text.isEmpty || text.endsWith "\n" then text else text ++ "\n"
-    base ++ p ++ "\n"
+    base ++ line ++ "\n"
 
 /-- The file's text without the record lines that are exactly `p`; other lines are kept. -/
 def remove (text p : String) : String :=
