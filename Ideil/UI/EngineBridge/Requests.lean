@@ -135,9 +135,12 @@ def unavailableUpdate (r : NavRequest) (empty : EngineUpdate) (why : String) : E
     { u with scratch := some (r.id, #[convertDiag (Engine.scratchError why)]) } else u
 
 /-- Run request `r` on the engine in a background task (single-flight per kind); the answer
-goes to `navAnswers` with the op epoch it was asked at. -/
+goes to `navAnswers` with the op epoch it was asked at. `lines` (the text the engine holds,
+`Local.sentLines`) and `busy` (whether the engine was elaborating) are read by `poll` on the UI
+thread when it starts the request: the task reads no UI-thread state, and asks the engine nothing
+that would take the one-shot note of its status (`EngineStatus.note?`), which belongs to `poll`. -/
 def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch : Nat)
-    (goalWidth : Nat := 120) : IO Unit := do
+    (lines : Array String) (busy : Bool) (goalWidth : Nat := 120) : IO Unit := do
   let tag := r.kind.tag
   br.sh.navBusy.modify (·.push tag)
   let docPath := r.path
@@ -174,7 +177,6 @@ def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch : Nat)
             let rs ← (← locs.filterM fun l => return (← realOr l.path) == me).mapM
               (pure ·.range)
             let rs := (rs.qsort fun a b => compare a b == .lt).toList.eraseDups.toArray
-            let lines := (← br.loc.get).sentLines
             let name := match rs[0]? with
               | some a => if a.start.line == a.stop.line then
                   String.ofList (((lines[a.start.line]?.getD "").toList.drop a.start.col).take
@@ -188,7 +190,6 @@ def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch : Nat)
           -- the other built modules' uses, from their `.ilean` files, through the definition
           let others ← if rs.isEmpty then pure {} else do
             let loc? := (← eng.definitionAt ep)[0]?
-            let lines := (← br.loc.get).sentLines
             try Ideil.Project.IleanRefs.find docPath lines loc? rs catch _ => pure {}
           pure { references := some (r.id, rs.map uiRange),
                  referencesElsewhere := some (r.id, others) }
@@ -196,7 +197,7 @@ def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch : Nat)
           -- while the engine elaborates its outline is partial (embedded: the finished
           -- prefix) or not there (external: the server waits for the whole file); answer
           -- "none yet" (asked again in `RunChrome.retryMs`) and keep the syntactic outline
-          let ss ← if (← eng.status).busy then pure #[] else eng.symbols
+          let ss ← if busy then pure #[] else eng.symbols
           pure { symbols := some (r.id, ss.map fun x =>
             { name := x.name, kind := symbolKindName x.kind, selection := uiRange x.selection,
               depth := x.depth, range := uiRange x.range }) }
