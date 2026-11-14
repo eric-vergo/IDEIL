@@ -256,7 +256,10 @@ A question that needs an answer opens a dialog in the middle of the window: clos
 unsaved changes, quitting with unsaved tabs, saving over a file that changed on disk, replacing
 in many files, deleting a file. {kbd}[Left], {kbd}[Right] and {kbd}[Tab] move between the
 buttons, {kbd}[Enter] presses the selected one, {kbd}[Esc] cancels, and a click presses a
-button. While a dialog is open the rest of the window does not react.
+button. While a dialog is open the rest of the window does not react. In the app a dialog wraps
+its text to its width (a word too long for a line is broken between its characters) and grows
+with it, up to the window's height less 20 points above and below; a longer text scrolls with the
+wheel and shows a slider. Tables in a dialog (Verify This Build's groups) keep their columns.
 
 # Overlays
 %%%
@@ -383,7 +386,13 @@ tag := "scrollbars"
 %%%
 
 The editor, the file tree, the infoview and the panel have overlay scrollbars at their right
-edge, as in VS Code: drag the slider, or click above or below it to move by a page. The wheel
+edge, as in VS Code. A dragged slider follows the pointer exactly, point by point. A press in the
+track above or below the slider scrolls so that the slider is centred on the press, and holding
+the button then drags it, as VS Code does by default (`editor.scrollbar.scrollByPage` off); it
+does not move by a page. This holds for every scroll bar of the app: the editor groups, the
+Explorer, the infoview, the Problems, Search and References tabs, the build output, a Markdown
+preview, the OUTLINE section, the Key Reference, a hover and the completion list. In the terminal
+editor the sliders move by rows. The wheel
 scrolls everything, including the lists of the overlays; with a trackpad or a wheel that tilts,
 the editor also scrolls sideways. As in VS Code, a wheel notch scrolls 50 points and a trackpad
 1.25 points for each point your fingers move, every notch counts however fast you turn the wheel,
@@ -398,9 +407,18 @@ pages, the scratchpad's {kbd}[Page Up] and {kbd}[Page Down]). The build output a
 page scroll point by point too; the terminal panel scrolls a line at a time. The wheel
 scrolls the part of the window under the pointer, also the editor group without the focus, and
 leaves the focus where it is. In a list (the
-panel's, the quick pick's, the Welcome page) the wheel moves the view and leaves the selected row
-where it is; a key brings it back into view. {cmd}[View: Toggle Scrollbars]
-({menu}[View ▸ Scrollbars]) hides or shows them.
+panel's, the quick pick's, the Welcome page, the theme designer's, the Library page) the wheel
+moves the view and leaves the selected row where it is; a press on a row selects it without moving
+the list, and a key that selects a row out of view brings it into view. A press that arrives
+together with wheel turns acts on the row that was drawn under the pointer. Turning the wheel
+while you drag a selection in the editor extends the selection to the text under the pointer.
+{cmd}[View: Toggle Scrollbars] ({menu}[View ▸ Scrollbars]) hides or shows them.
+
+The editor keeps its scroll position for everything that neither moves the cursor nor changes the
+text: showing or hiding the side bar, the panel, the infoview or the Problems tab, {kbd}[Esc],
+Copy without a selection, dragging a divider, resizing the window. A typed character, a cursor
+move, a switch of tab or group and a jump bring the cursor into view; the find bar always shows
+the match it goes to.
 
 # Smooth Scrolling
 %%%
@@ -412,6 +430,8 @@ Code does with `editor.smoothScrolling`: a mouse-wheel notch, and in the editor 
 {kbd}[Page Down], a jump (Go to Line, a search hit, the end of the file) and any key that moves
 the view, glide there in an eighth of a second, quickly at first and slowing at the end. A notch
 during the glide adds to it without a jump back. Scrolling with a trackpad, a click on a scroll
-bar and the terminal panel are never eased (your fingers already move the view smoothly). It is
+bar and the terminal panel are never eased (your fingers already move the view smoothly). A click
+during a glide lands on what is drawn under the pointer, and a glide ends with its pane or
+document: closing a popup or switching tabs during one leaves no position nobody chose. It is
 off unless you switch it on: {cmd}[View: Toggle Smooth Scrolling] in the command palette switches
 it, and the choice is kept (`smoothScrolling` in {ref "settings"}[the settings file]).

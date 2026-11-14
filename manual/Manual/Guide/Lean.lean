@@ -218,7 +218,10 @@ tag := "outline"
 
 The *Outline* section under the Explorer lists the active file's namespaces, sections and
 declarations, indented by nesting, each with an icon for its kind. A click jumps to a
-declaration; the wheel scrolls the list. {kbd}[Cmd-Shift-O] ({cmd}[Go to Symbol in File…];
+declaration; the wheel scrolls the list. The section does not follow the cursor (as VS Code's
+Outline view with *Follow Cursor* off, its default): it starts at the first symbol and stays where
+the wheel leaves it, while the symbol the cursor is in stays highlighted.
+{kbd}[Cmd-Shift-O] ({cmd}[Go to Symbol in File…];
 {kbd}[Ctrl-T] in the terminal) shows the same list in a quick pick, filtered as you type.
 
 The outline is there as soon as the file opens: IDEiL reads the declarations from the text itself,

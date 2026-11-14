@@ -80,9 +80,32 @@ With the mouse:
   scrolls);
 * {kbd}[Shift] and a click extends the selection to the click;
 * a double click selects the word, a triple click the line;
-* the wheel scrolls; a horizontal wheel or trackpad swipe scrolls long lines sideways.
+* the wheel scrolls; a horizontal wheel or trackpad swipe scrolls long lines sideways; turning the
+  wheel while you drag a selection extends it to the text under the pointer.
 
 {kbd}[Esc] clears the selection.
+
+In the app the line with the cursor has a thin outline (the theme's `editor.currentLineBorder`)
+that never covers the text: its left edge is the gutter's last point. A theme that leaves that
+colour unset draws no visible outline.
+
+## Very Long Lines
+%%%
+tag := "long-lines"
+%%%
+
+A line longer than 10,000 characters is drawn up to there and ends with a `Show more (1.9 MB)`
+marker that gives the size of the rest, as VS Code's `editor.stopRenderingLineAfter` does. The
+cursor past that point is drawn after the marker, a click after the marker puts the cursor at the
+line's end, and sideways scrolling stops where the marker fits. Everything else works on the whole
+line: typing, selection, find, brackets, copy and save. A line of 20,000 characters or more is
+drawn in the text colour, without syntax or semantic colours (VS Code's
+`editor.maxTokenizationLineLength`). Neither limit is a setting in IDEiL.
+
+The other places that quote a line read only what they show: a Search row keeps about 30
+characters before its match and 250 after it; the infoview's messages, hovers and Problems rows cut
+a line past 10,000 characters with `…`; a diff tab draws each half of a line up to 10,000
+characters.
 
 # The Gutter
 %%%
@@ -216,8 +239,10 @@ Characters that change how text reads without being seen are shown instead of hi
 bidirectional control (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069), which reorders
 the text after it, shows as `⇄`, and an invisible character (U+200B to U+200D, U+2060 to U+2064,
 U+FEFF, the soft hyphen U+00AD, U+034F, the Hangul fillers U+115F, U+1160, U+3164 and U+FFA0,
-U+17B4, U+17B5, U+180E, the line and paragraph separators U+2028 and U+2029, and the tag characters
-U+E0000 to U+E007F) as `▯`, each in a cell of its own, in the warning colour and, in the macOS app,
+U+17B4, U+17B5, U+180B to U+180F, the line and paragraph separators U+2028 and U+2029, the
+deprecated format characters U+206A to U+206F, the variation selectors U+FE00 to U+FE0F and
+U+E0100 to U+E01EF, and the tag characters U+E0000 to U+E007F) as `▯`, each in a cell of its own,
+in the warning colour and, in the macOS app,
 boxed. The cursor steps over a marker as over any character. A file that holds any gets one warning
 in the Problems tab, at the first of them, with their number and the first one's name: such text can
 read differently from what Lean reads. The same markers stand in for these characters wherever the
@@ -225,7 +250,12 @@ app shows a file name or another text it did not write: the tabs, the Explorer, 
 the breadcrumbs, the title bar and the window's title, so a name holding U+202E cannot pass for
 another name. A control character (U+0000 to U+001F, and DEL) shows as its picture from Unicode's
 Control Pictures (`␇` for BEL, `␛` for ESC, `␡` for DEL), as VS Code draws them, in names, titles,
-the editor and the terminal editor's cells; a tab character is a blank. A web tab's page path is
+the editor and the terminal editor's cells; a tab character is a blank. A C1 control (U+0080 to
+U+009F) in the editor shows as `�` (U+FFFD), in the app as in the terminal editor. In the app's
+file names, titles and every other text of its own chrome, and in the window's title, the spaces
+other than the plain space that VS Code's invisible-character highlight boxes (U+00A0, U+2000 to
+U+200A, U+202F, U+205F, U+3000) show as `␣`; the editor and the terminal editor show them as
+blanks. A web tab's page path is
 shown percent-decoded only when the decoded text holds none of these characters, nor a control
 character or a soft hyphen; otherwise it is shown as encoded.
 
