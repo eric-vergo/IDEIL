@@ -18,11 +18,11 @@ inside it, the match count (`1/3`), then ↑ ↓ × as 20 point icon buttons; th
 Replace and Replace All. The find input holds VS Code's three toggles at its right,
 `case-sensitive`, `whole-word` and `regex`.
 
-In a narrow editor the widget follows VS Code's `FindWidget._tryUpdateWidgetWidth` (`fit`): at most
-the editor's width less 43; the match count goes when the editor is at most 447 wide, the widget is
-257 wide at most 378, and 170 at most 328, where ↑ ↓, the option toggles and the replace row's buttons
-go too. The find input takes what the parts right of it leave (`flex: 1`), so the buttons stay inside
-the box and the box inside its editor group.
+In a narrow editor the widget follows VS Code's `FindWidget._tryUpdateWidgetWidth` (`fit`): at
+most the editor's width less 43; the match count goes when the editor is at most 447 wide, the
+widget is 257 wide at most 378, and 170 at most 328, where ↑ ↓, the option toggles and the replace
+row's buttons go too. The find input takes what the parts right of it leave (`flex: 1`), so the
+buttons stay inside the box and the box inside its editor group.
 
 The pixel painter of `VM.Find.FindVM`: `hits` places the widget's targets, `ops` draws over them.
 The reducer's find bar stays (`Layout.find`, rows without a band): every field and button stands for

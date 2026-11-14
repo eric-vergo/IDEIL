@@ -1154,7 +1154,7 @@ def main : IO UInt32 := units% do
   LeanTests.LibraryPointer.run ck  -- the pointer over the Library page
   -- FX14 end
   -- FX16b begin
-  LeanTests.VisibleDefects.run ck  -- small visible defects: presses, outlines, the scroll bar, marks
+  LeanTests.VisibleDefects.run ck  -- small visible defects: presses, outlines, scroll bars, marks
   -- FX16b end
   -- FX-TX begin
   LeanTests.MathEdges.noDrops ck  -- no frame of the run dropped an op from the op store

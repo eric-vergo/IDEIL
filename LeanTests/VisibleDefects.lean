@@ -70,7 +70,8 @@ prompt open. -/
 def promptOutsidePress (check : Check) : IO Unit := do
   let base := V3Chrome.guiDocs 1280 800 #["/w/a.lean", "/w/b.lean"]
   let some s1 ← tap 1280 800 base "status:gotoLine" | check "tap shell" false ""; return
-  check "status bar: a press on Ln, Col opens Go to Line" ((Probe.overlayText s1).startsWith "pick line")
+  check "status bar: a press on Ln, Col opens Go to Line"
+    ((Probe.overlayText s1).startsWith "pick line")
     (Probe.overlayText s1)
   let some s2 ← tap 1280 800 s1 "card:status by -200 0" | check "tap shell" false ""; return
   check "status bar: a press on its empty middle closes the Go to Line prompt"
@@ -89,7 +90,8 @@ def findInside (s : State) : Bool :=
   match PxFind.frame? s, (layout s).px with
   | some (_, hs), some p =>
     let ed := (p.tiles.find? (·.name == "editor")).map p.tileRect |>.getD p.editor
-    let inR (a b : PxRect) := b.x ≤ a.x && a.x + a.w ≤ b.x + b.w && b.y ≤ a.y && a.y + a.h ≤ b.y + b.h
+    let inR (a b : PxRect) :=
+      b.x ≤ a.x && a.x + a.w ≤ b.x + b.w && b.y ≤ a.y && a.y + a.h ≤ b.y + b.h
     match hs.get? .box with
     | some box => inR box ed && hs.all fun (_, r) => inR r box
     | none => false
@@ -114,7 +116,7 @@ def findNarrow (check : Check) : IO Unit := do
     let s := V3Chrome.guiDocs w 800 #["/w/a.lean"]
     let (s1, _) := update s (.app (.command .findReplace))
     if !findInside s1 then bad := bad.push w
-  check "find: the widget and its buttons inside the editor at every window width (find and replace)"
+  check "find: the widget and its buttons inside the editor at every window width (with replace)"
     bad.isEmpty s!"{bad}"
   -- the flow's case: two groups and the infoview at 1280 × 800, the right group focused
   let base := V3Chrome.guiDocs 1280 800 #["/w/a.lean", "/w/b.lean", "/w/c.lean"]
@@ -123,7 +125,8 @@ def findNarrow (check : Check) : IO Unit := do
   let ed := ((layout s1).px.bind fun p => (p.tiles.find? (·.name == "editor")).map p.tileRect)
   check "find: two groups and the infoview: the widget and its × inside the focused group"
     (s1.find?.isSome && findInside s1)
-    s!"{ed.map fun r => (r.x, r.w)} {(PxFind.frame? s1).map fun (_, hs) => hs.map fun (p : VM.Find.Target × PxRect) => (p.2.x, p.2.w)}"
+    s!"{ed.map fun r => (r.x, r.w)} {(PxFind.frame? s1).map fun (_, hs) =>
+      hs.map fun (p : VM.Find.Target × PxRect) => (p.2.x, p.2.w)}"
   let some s2 ← tap 1280 800 s1 "find.close" | check "tap shell" false ""; return
   check "find: a press on the widget's × in the narrow group closes it" s2.find?.isNone ""
 
@@ -183,7 +186,8 @@ def outlineStays (check : Check) : IO Unit := do
   check "outline: the cursor at the last symbol leaves the section at its top"
     (!orc.isEmpty && body < 60 && s1.buf.cur.line ≥ 59 && Chrome.outlineScroll s1 body == 0)
     s!"{body} {s1.buf.cur.line} {Chrome.outlineScroll s1 body}"
-  let wheel := Event.mouse { kind := .wheelDown, button := .none, col := orc.x + 3, row := orc.y + 2 }
+  let wheel :=
+    Event.mouse { kind := .wheelDown, button := .none, col := orc.x + 3, row := orc.y + 2 }
   let (s2, _) := LeanTests.Support.evs s [wheel]
   let k := Chrome.outlineScroll s2 body
   let (s3, _) := LeanTests.Support.keys s2 [.ctrlEnd]
@@ -212,7 +216,8 @@ def trackJump (check : Check) : IO Unit := do
   let text := String.intercalate "\n" ((List.range 400).map fun i => s!"def d{i} := {i}")
   let s := s.modifyDoc fun d => { d with buf := Buffer.ofString text }
   let some i := s.scrollInfo .editor | check "track: the editor scrolls" false ""; return
-  let some s1 ← mouseAt 1280 800 s [(.press, "scroll.track:editor"), (.release, "scroll.track:editor")]
+  let some s1 ← mouseAt 1280 800 s
+      [(.press, "scroll.track:editor"), (.release, "scroll.track:editor")]
     | check "track shell" false ""; return
   let want := (i.total - i.visible) / 2
   let got := s1.scrollLine
@@ -230,8 +235,8 @@ def trackJump (check : Check) : IO Unit := do
     (s2.scrollLine > s3.scrollLine && s3.scrollLine > 0 && s2.drag.isNone)
     s!"{s3.scrollLine} → {s2.scrollLine}"
 
-/-- A C1 control character (U+0080 to U+009F) in the editor's text shows as U+FFFD, as in the terminal
-UI and in names (`Screen.safeChar`), in the GUI's cells and in the diff's halves' painter alike. -/
+/-- A C1 control character (U+0080 to U+009F) in the editor's text shows as U+FFFD, as in the
+terminal UI and in names (`Screen.safeChar`), in the GUI editor's cells. -/
 def c1InText (check : Check) : IO Unit := do
   let line := "def s_c1 : String := \"a\u0080b\u0085c\u009Bd\u009Fe\""
   let s := V3Chrome.guiDocs 1280 800 #["/w/c1.lean"]

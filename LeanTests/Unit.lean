@@ -866,8 +866,9 @@ def timing (res : IO.Ref Result) : IO Unit := do
     s!"highlight: 50k lines, cursor at end: first frame {f1} ms CPU ({w1} ms wall){again}, lexed \
     {sBig.cur.hl.lastLexed}, frame after a keystroke {f2} ms CPU ({t3 - t2} ms wall)"
   -- the first frame lexes at most the frame's budget past the exact states (`FarLex.budget`, 1,000
-  -- lines; the rest in a task) and the 24 rows it shows: 0–20 ms CPU (`cpuMs` counts in steps of 10 ms) where lexing all 50k
-  -- lines took 118–126 ms on the M2 Ultra, so 50 ms guards the budget with room for the load
+  -- lines; the rest in a task) and the 24 rows it shows: 0–20 ms CPU (`cpuMs` counts in steps of
+  -- 10 ms) where lexing all 50k lines took 118–126 ms on the M2 Ultra, so 50 ms guards the budget
+  -- with room for the load
   let budget := ({} : Ideil.UI.FarLex).budget
   checkH "50k first frame lexes within the frame's budget, < 50 ms"
     (f1 < 50 && sBig.cur.hl.lastLexed ≤ budget + 24 && (scrBig.get 0 0).ch != '\x00')
