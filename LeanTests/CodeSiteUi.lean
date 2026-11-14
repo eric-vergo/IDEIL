@@ -13,7 +13,8 @@ Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`):
 
 1. **The model**: generating is a blueprint run (it reads the project's environment), serving a
    site; both are refused in restricted mode with an answer; the check runs nothing.
-2. **The data**: the auto-blueprint's entries in the verso-blueprint fork's input format.
+2. **The data**: the auto-blueprint's entries in the verso-blueprint fork's input format; a Project
+   Stats page whose challenge was not built says the headline was not compared.
 3. **The shell's helpers**: a Verso blueprint is a generator file or `VersoBlueprint` in the
    manifest, not a `blueprint/` folder alone; the freshness record: fresh, stale when the stats
    page's files change or the built modules do, missing with no site; a path package inside a
@@ -105,6 +106,22 @@ private def data (check : Check) : IO Unit := do
       ((decl2.getObjValAs? (Array Json) "occurrences").toOption.map (·.size)) == some 1 &&
       (((decl2.getObjValD "occurrences").getArrVal? 0).toOption.bind
         (·.getObjValAs? String "name" |>.toOption)) == some "True") j2.compress
+
+private def notCompared (check : Check) : IO Unit := do
+  let band := "<p>a</p><section class=\"bp_stats_band bp_stats_headline\"><h2>Headline result</h2>\
+    <div class=\"bp_stats_theorem\" data-bp-verdict=\"proved\">Proved</div></section><p>b</p>"
+  let hint := "<p>a</p><p class=\"bp_stats_headline_hint\">No headline result.</p><p>b</p>"
+  let why := "lake build failed: error: <x> & y"
+  let nb := Ideil.Project.CodeSite.notComparedHtml band `Comparator.Challenge why
+  let nh := Ideil.Project.CodeSite.notComparedHtml hint `Comparator.Challenge why
+  let says (s : String) := (s.splitOn "Not compared: the challenge module could not be built. \
+    (Comparator.Challenge: lake build failed: error: &lt;x&gt; &amp; y)").length == 2
+  check "codesite headline not compared: the band or the hint replaced, the reason escaped"
+    ((nb.any fun s => says s && (s.splitOn "proved").length == 1 && s.startsWith "<p>a</p>" &&
+        s.endsWith "<p>b</p>") &&
+      (nh.any fun s => says s && (s.splitOn "headline_hint").length == 1 &&
+        s.endsWith "<p>b</p>") &&
+      Ideil.Project.CodeSite.notComparedHtml "<p>x</p>" `C why == none) s!"{nb} {nh}"
 
 private def helpers (check : Check) : IO Unit := withTempDir fun tmp => do
   let tmp ← IO.FS.realPath tmp
@@ -312,6 +329,7 @@ private def shell (check : Check) : IO Unit := withTempDir fun tmp => do
 def run (check : Check) : IO Unit := do
   model check
   data check
+  notCompared check
   helpers check
   nested check
   reducer check

@@ -36,6 +36,11 @@ Run from `LeanTests/Engine.lean`'s `main` (`ideil-engine-test`):
    with math; the TeX macros as the prelude; TeX outside the blueprint folder (an `\input` and a
    symbolic link) never read; a hostile statement's HTML escaped; the data's `statement` and
    `texPrelude` fields.
+5. **The Comparator challenge** (`challenge`, in the same lane): a copy of
+   `tests/fixtures/codesite-challenge`, whose challenge library is not a default target, with a
+   stand-in generator: the challenge statement edited after the theorem's name and the default
+   targets built, generation builds the challenge before the generator compares it; a challenge
+   that does not build is not compared and the page says why; a restricted folder builds nothing.
 -/
 
 namespace LeanTests.AutoBlueprint
@@ -314,5 +319,92 @@ def statements (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tm
   ck check "statements: the generator's data has the statement and the prelude"
     ((data.splitOn "\"source\":\"tex\"").length == 2 &&
       (data.splitOn "\"texPrelude\":\"\\\\def\\\\R").length == 2) ""
+
+/-! ## 5. The Comparator challenge -/
+
+/-- `lake build <args>` in `dir` with IDEiL's toolchain's own Lake; whether it succeeded. -/
+def lakeIn (dir : System.FilePath) (args : Array String) : IO Bool := do
+  let lake := (← elanHome) / "toolchains" / elanDirName ideilToolchain / "bin" / "lake"
+  let o ← IO.Process.output { cmd := lake.toString, args := #["build"] ++ args, cwd := some dir }
+  return o.exitCode == 0
+
+/-- A stand-in for the site generator: it writes a Project Stats page whose headline, when it
+compares (no `--no-comparator`), shows the challenge's statement as its source states it now and
+the `.hash` Lake recorded for the compiled challenge it would compare; without the comparison, the
+paragraph a page without a headline shows. Its arguments go to `args.txt` beside it. -/
+def standInGenerator (dir : System.FilePath) : IO Ideil.Project.SiteGenerator.Generator := do
+  let sh := dir / "gen.sh"
+  IO.FS.writeFile sh s!"#!/bin/sh
+echo \"$*\" > '{dir}/args.txt'
+out=''; root=''
+while [ $# -gt 0 ]; do case \"$1\" in --output) out=\"$2\"; shift;; --root) root=\"$2\"; shift;; esac; shift; done
+mkdir -p \"$out/html-multi/Project-Stats\"
+echo '<html></html>' > \"$out/html-multi/index.html\"
+case \"$(cat '{dir}/args.txt')\" in
+*--no-comparator*) card='<p class=\"bp_stats_headline_hint\">No headline result.</p>' ;;
+*) st=\"$(grep '^theorem' \"$root/Comparator/Challenge.lean\")\"
+   h=\"$(cat \"$root/.lake/build/lib/lean/Comparator/Challenge.olean.hash\" 2>/dev/null)\"
+   card=\"<div class=\\\"bp_stats_theorem\\\" data-bp-verdict=\\\"proved\\\" data-olean=\\\"$h\\\"><pre>$st</pre></div>\" ;;
+esac
+echo \"<html><body>$card</body></html>\" > \"$out/html-multi/Project-Stats/index.html\"
+"
+  discard <| IO.Process.output { cmd := "chmod", args := #["+x", sh.toString] }
+  return { cmd := sh, origin := .variable }
+
+/-- The Project Stats page of the site `r` generated (`""` when there is none). -/
+def statsOf (r : CodeSite.Result) : IO String := do
+  let some d := r.dir? | return ""
+  try IO.FS.readFile (d / "Project-Stats" / "index.html") catch _ => return ""
+
+/-- The checks on a built copy of the challenge fixture (see the module docstring). -/
+def challenge (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp => do
+  let tmp ← IO.FS.realPath tmp
+  let proj := tmp / "chal"
+  IO.FS.createDirAll proj
+  copyFixture proj ideilToolchain "codesite-challenge"
+  let built := (← lakeIn proj #[]) && (← lakeIn proj #["Comparator.Challenge"])
+  ck check "challenge: the fixture and its challenge built" built
+  unless built do return
+  let gen ← standInGenerator tmp
+  let cache := tmp / "cache"
+  let src := proj / "Comparator" / "Challenge.lean"
+  let hashFile := proj / ".lake" / "build" / "lib" / "lean" / "Comparator" / "Challenge.olean.hash"
+  ck check "challenge: the module comparator.json names, else Comparator.Challenge"
+    (CodeSite.challengeModuleOf none == some `Comparator.Challenge &&
+      CodeSite.challengeModuleOf (some "{\"challenge_module\": \"My.Chal\"}") == some `My.Chal &&
+      CodeSite.challengeModuleOf (some "{}") == none &&
+      (← CodeSite.challengeModule? proj) == some `Comparator.Challenge)
+  -- the statement edited after the theorem's name; the default build leaves the challenge as it was
+  let h1 ← IO.FS.readFile hashFile
+  IO.FS.writeFile src ((← IO.FS.readFile src).replace "chal_thm : 1 = 1" "chal_thm : 2 = 2")
+  let defaultBuilt ← lakeIn proj #[]
+  let h1' ← IO.FS.readFile hashFile
+  let r ← CodeSite.generate proj (gen? := some gen) (cache? := some cache)
+  let h2 ← IO.FS.readFile hashFile
+  let page ← statsOf r
+  let args ← IO.FS.readFile (tmp / "args.txt")
+  ck check "challenge: generating builds the edited challenge before the generator compares it"
+    (defaultBuilt && h1' == h1 && r.ok && h2 != h1 &&
+      (page.splitOn s!"data-olean=\"{h2}\"").length == 2 &&
+      (page.splitOn "chal_thm : 2 = 2").length == 2 && (args.splitOn "--no-comparator").length == 1)
+    s!"{repr r} {page} {args}"
+  -- a challenge that does not build: no comparison, and the page says so
+  IO.FS.writeFile src ((← IO.FS.readFile src).replace "chal_thm : 2 = 2" "chal_thm : 2 = = 2")
+  let r2 ← CodeSite.generate proj (gen? := some gen) (cache? := some cache)
+  let page2 ← statsOf r2
+  let args2 ← IO.FS.readFile (tmp / "args.txt")
+  ck check "challenge: a challenge that does not build is not compared, and the page says why"
+    (r2.ok && (r2.message.splitOn "the headline was not compared").length == 2 &&
+      (args2.splitOn "--no-comparator").length == 2 &&
+      (page2.splitOn "Not compared: the challenge module could not be built").length == 2 &&
+      (page2.splitOn "proved").length == 1) s!"{repr r2} {page2}"
+  -- restricted: nothing is built
+  let old ← Trust.override.get
+  let empty := tmp / "trust-empty"
+  IO.FS.writeFile empty ""
+  Trust.override.set (some (.store (some empty)))
+  let rr ← try CodeSite.buildChallenge proj finally Trust.override.set old
+  ck check "challenge: in a restricted folder the challenge is not built"
+    (rr matches .notBuilt `Comparator.Challenge _) s!"{repr rr}"
 
 end LeanTests.AutoBlueprint

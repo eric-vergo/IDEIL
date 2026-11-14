@@ -6,6 +6,8 @@ import Ideil.Project.AutoBlueprint
 import Ideil.Project.CodeSiteStatements
 import Ideil.Project.BlueprintCache
 import Ideil.Project.SiteGenerator
+import Ideil.Project.Build
+import Ideil.Project.Docs
 
 /-!
 # The generated blueprint site of a project without one
@@ -32,13 +34,18 @@ folder for the project, `<AutoBlueprint.dir>/<projectDir>/`.
   `feat/code-site`); an older one is reported as such. The build message ends with how the graph
   was laid out (`SiteGenerator.layoutNote`: with Graphviz's `dot` from the `PATH`, or in the
   page).
+* **The project** (`AutoBlueprint.projectRoot`): the folder's Lake workspace root (a path
+  package with its own lakefile inside a workspace is the workspace's); generation, `folder?`,
+  `existing?` and `check` all answer for it and for the cache folder named after it.
 * **Generation** (`generate`): trust first (the extraction runs the project's code, so
-  `AutoBlueprint.run` refuses in restricted mode), the data, the generator under the project's
-  root at utility class, then the record (`site.json`): the module keys the data was read with and
-  the fingerprint of the files the stats page reads (`BlueprintCache.statsInputs`). The
-  generator gets the project's Lean installation as `LEAN_SYSROOT`: for a project with a
-  Comparator challenge it imports the solution from the project's build to compare it, as a
-  Verso blueprint site does.
+  `AutoBlueprint.run` refuses in restricted mode), the Comparator challenge built from its
+  current source (`buildChallenge`), the data, the generator under the project's root at utility
+  class, then the record (`site.json`): the module keys the data was read with and the
+  fingerprint of the files the stats page reads (`BlueprintCache.statsInputs`). The generator gets
+  the project's Lean installation as `LEAN_SYSROOT`: for a project with a Comparator challenge it
+  imports the solution from the project's build to compare it, as a Verso blueprint site does;
+  when the challenge did not build, it leaves the comparison out and the page says why
+  (`notComparedHtml`).
 * **Freshness** (`check`): the current module keys (the `.hash` files Lake writes, no import) and
   the stats inputs against the record: fresh, or stale with the reason. The site follows the
   build: an edit is seen once it is built.
@@ -167,9 +174,10 @@ def sysrootOf? (root : FilePath) : IO (Option FilePath) := do
 
 /-- Run `g`'s `code-site` for the data `data` of the project at `root` into `out`: the build
 message's clause on the graph's layout (`SiteGenerator.layoutNote`), or the error text. `path?`
-replaces the `PATH` the generator gets (the tests; default IDEiL's own). -/
+replaces the `PATH` the generator gets (the tests; default IDEiL's own). Without `compare` the
+generator leaves the headline's comparison out (`--no-comparator`). -/
 def runGenerator (g : SiteGenerator.Generator) (root data out : FilePath)
-    (path? : Option String := none) : IO (Except String String) := do
+    (path? : Option String := none) (compare : Bool := true) : IO (Except String String) := do
   let exe := g.cmd
   let sysroot? ← sysrootOf? root
   let path ← match path? with | some p => pure p | none => pure ((← IO.getEnv "PATH").getD "")
@@ -177,7 +185,8 @@ def runGenerator (g : SiteGenerator.Generator) (root data out : FilePath)
   let child ← spawn {
     cmd := exe.toString, cwd := some root, stdin := .null, stdout := .piped, stderr := .piped
     args := g.pre ++ #["code-site", "--data", data.toString, "--root", root.toString,
-              "--output", out.toString, "--reproducible"]
+              "--output", out.toString, "--reproducible"] ++
+              (if compare then #[] else #["--no-comparator"])
     env := (sysroot?.map fun d => #[("LEAN_SYSROOT", some d.toString)]).getD #[] ++
       (path?.map fun p => #[("PATH", some p)]).getD #[]
     qos := .utility }
@@ -201,6 +210,99 @@ def runGenerator (g : SiteGenerator.Generator) (root data out : FilePath)
     child.kill
     return .error s!"the generator did not finish within {(← timeoutMs) / 1000} s"
 
+/-! ### The Comparator challenge
+
+The Project Stats page's headline compares the project's Comparator challenge, compiled, with its
+solution, and shows each theorem's statement as the challenge's source states it now. A Lake
+build of the default targets does not build a challenge library that is not one of them, so before
+the generator runs the challenge is built from its current source; when that build fails or cannot
+run, the generator leaves the comparison out and the page says the headline was not compared
+(`notComparedHtml`): a verdict is never shown beside a statement it was not computed for. -/
+
+/-- What building the project's Comparator challenge gave. -/
+inductive Challenge where
+  /-- The project has no Comparator challenge (no `comparator.json` and no
+  `Comparator/Challenge.lean`, or the module's source is missing). -/
+  | absent
+  /-- The challenge module was built from its current source. -/
+  | built (module : Name)
+  /-- It could not be built (why): the headline is not compared. -/
+  | notBuilt (module : Name) (why : String)
+  deriving Inhabited, Repr, BEq
+
+/-- The challenge module `comparator.json`'s text `text?` names (`challenge_module`), else
+`Comparator.Challenge` when there is no such file; `none` when the file names no module. -/
+def challengeModuleOf (text? : Option String) : Option Name :=
+  match text? with
+  | none => some `Comparator.Challenge
+  | some text =>
+    match (Json.parse text).toOption.bind (·.getObjValAs? String "challenge_module" |>.toOption)
+    with
+    | some m => if m.toName.isAnonymous then none else some m.toName
+    | none => none
+
+/-- The Comparator challenge module of the project at `root`, the module `comparator.json` names
+or `Comparator.Challenge` (`challengeModuleOf`), when its source exists under the root or one of
+the lakefile's `srcDir`s. -/
+def challengeModule? (root : FilePath) : IO (Option Name) := do
+  let some m := challengeModuleOf (← ConfigDir.readText? (root / "comparator.json"))
+    | return none
+  let lakefile ← match ← (try find? root catch _ => pure none) with
+    | some ws => pure ((← ConfigDir.readText? ws.lakefile).getD "")
+    | none => pure ""
+  for dir in #["."] ++ BlueprintCache.srcDirs lakefile do
+    if ← fileExists (modToFilePath (root / dir) m "lean") then return some m
+  return none
+
+/-- Build the Comparator challenge of the project at `root` (`challengeModule?`) with the
+project's own Lake, `lake build <module>`, within `timeoutMs`. Only in a trusted folder (Lake
+elaborates the folder's lakefile): in a restricted one the answer is `notBuilt` without a build. -/
+def buildChallenge (root : FilePath) : IO Challenge := do
+  let some m ← challengeModule? root | return .absent
+  unless (← Trust.forWorkspace root).permits .lake do
+    return .notBuilt m (Ideil.UI.Trust.refusal .lake)
+  let some ws ← (try find? root catch _ => pure none)
+    | return .notBuilt m "no Lake workspace"
+  let r ← Ideil.Project.start ws #[m.toString (escape := false)]
+  let deadline := (← IO.monoMsNow) + (← timeoutMs)
+  repeat
+    if (← r.exitCode.get).isSome then break
+    if (← IO.monoMsNow) ≥ deadline then
+      r.cancel
+      return .notBuilt m s!"lake build did not finish within {(← timeoutMs) / 1000} s"
+    IO.sleep 100
+  match ← r.exitCode.get with
+  | some 0 => return .built m
+  | some c =>
+    let why := (Ideil.Project.lastErrorLine? (← r.lines.get)).getD s!"exit {c}"
+    return .notBuilt m s!"lake build failed: {why}"
+  | none => return .notBuilt m "lake build did not finish"
+
+/-- The element `html` holds from its first `opening` to the first `closing` after it replaced
+by `new`; `none` when there is no such element. -/
+def replaceElement (html opening closing new : String) : Option String := do
+  let (before, rest) ← match html.splitOn opening with
+    | b :: r@(_ :: _) => some (b, opening.intercalate r)
+    | _ => none
+  match rest.splitOn closing with
+  | _ :: a@(_ :: _) => some (before ++ new ++ closing.intercalate a)
+  | _ => none
+
+/-- The Project Stats page `html` of a site generated without the comparison: its headline (the
+band, or the paragraph a page without a headline shows) replaced by a headline band that says the
+challenge `module` was not compared and why; `none` when the page has neither. -/
+def notComparedHtml (html : String) (module : Name) (why : String) : Option String :=
+  let text := Docs.htmlText s!"Not compared: the challenge module could not be built. \
+    ({module.toString (escape := false)}: {why})"
+  let band := "<section class=\"bp_stats_band bp_stats_headline\">" ++
+    "<h2 class=\"bp_stats_band_title\">Headline result</h2>" ++
+    s!"<p class=\"bp_stats_headline_unavailable\">{text}</p></section>"
+  (replaceElement html "<section class=\"bp_stats_band bp_stats_headline\">" "</section>" band)
+    <|> replaceElement html "<p class=\"bp_stats_headline_hint\">" "</p>" band
+
+/-- The Project Stats page of a generated site written to `out`. -/
+def statsPage (out : FilePath) : FilePath := out / "html-multi" / "Project-Stats" / "index.html"
+
 /-- The record of the last generation in `folder`, if any. -/
 def loadRecord (folder : FilePath) : IO (Option Record) := do
   let some text ← ConfigDir.readText? (folder / "site.json") | return none
@@ -208,9 +310,19 @@ def loadRecord (folder : FilePath) : IO (Option Record) := do
   | .ok r => return if r.format == recordTag then some r else none
   | .error _ => return none
 
-/-- The site of the project at `root`, generated (see the module docstring). -/
-def generate (root : FilePath) (force : Bool := false) : IO Result := do
-  let (s, entries) ← AutoBlueprint.run root { force }
+/-- The site of the project `root` belongs to (`AutoBlueprint.projectRoot`), generated (see the
+module docstring): trust first, then the Comparator challenge built (`buildChallenge`), the data,
+the generator. `gen?` replaces the generator (`generator?`) and `cache?` the auto-blueprint's
+cache directory (the tests). -/
+def generate (root : FilePath) (force : Bool := false)
+    (gen? : Option SiteGenerator.Generator := none) (cache? : Option FilePath := none) :
+    IO Result := do
+  let root ← AutoBlueprint.projectRoot root
+  -- the challenge's build runs the folder's lakefile: nothing before the trust check
+  unless (← Trust.forWorkspace root).permits .blueprint do
+    return { ok := false, refused := true, message := Ideil.UI.Trust.refusal .blueprint }
+  let challenge ← buildChallenge root
+  let (s, entries) ← AutoBlueprint.run root { force } (cache?.map some)
   if s.refused then return { ok := false, refused := true, message := s.message }
   if entries.isEmpty then return { ok := false, message := s.message }
   let root := s.root
@@ -219,21 +331,36 @@ def generate (root : FilePath) (force : Bool := false) : IO Result := do
   let data := folder / "code-site.json"
   let g ← CodeSiteStatements.gather root entries
   discard <| ConfigDir.writeText data (dataJson (← toolchainOf root) s entries g).compress
-  let exe ← match ← generator? root with
-    | .ok e => pure e
-    | .error why => return { ok := false, counts := g.counts, message := why }
+  let exe ← match gen? with
+    | some e => pure e
+    | none => match ← generator? root with
+      | .ok e => pure e
+      | .error why => return { ok := false, counts := g.counts, message := why }
   let inputs ← inputsOf root
-  match ← runGenerator exe root data (folder / "site") with
+  let notBuilt? := match challenge with
+    | .notBuilt m why => some (m, why)
+    | _ => none
+  match ← runGenerator exe root data (folder / "site") (compare := notBuilt?.isNone) with
   | .error e => return { ok := false, counts := g.counts,
                          message := s!"Blueprint: generating the site failed: {e}" }
   | .ok layout =>
+    -- the headline without a comparison says why
+    let headline ← match notBuilt? with
+      | some (m, why) => do
+        let page := statsPage (folder / "site")
+        if let some html ← ConfigDir.readText? page then
+          if let some html' := notComparedHtml html m why then
+            discard <| ConfigDir.writeText page html'
+        pure s!"; the headline was not compared ({m.toString (escape := false)}: {why})"
+      | none => pure ""
     let rec_ : Record := { keys := entries.map fun e => (e.module.toString, e.key), inputs }
     discard <| ConfigDir.writeText (folder / "site.json") (toJson rec_).compress
     let unbuilt := if s.unbuilt.isEmpty then "" else s!", {s.unbuilt.size} modules not built"
     let note := (s.note?.map (· ++ "; ")).getD ""
     return { ok := true, dir? := some (siteDir folder), counts := g.counts,
              message := s!"{note}Blueprint generated from the code: {s.declarations} \
-               declarations in {entries.size} modules{unbuilt}; {g.counts.line}; {layout}" }
+               declarations in {entries.size} modules{unbuilt}; {g.counts.line}; \
+               {layout}{headline}" }
 
 /-- Freshness of the generated site of the project `root` belongs to
 (`AutoBlueprint.projectRoot`): `none` when it is up to date, else why not (no site yet, a module
