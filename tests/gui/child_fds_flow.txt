@@ -1,0 +1,12 @@
+# What a hidden GUI instance's children hold (tests/gui/child_fds_check.sh, gui-smoke flow `child_fds`): gui-drive.sh
+# runs ideil-gui on A.lean of the fake blueprint project of tests/fixtures/blueprint/mkproj.sh with the supervised
+# engine; Blueprint > Build starts the fake `lake`, whose first build leaves a python3 grandchild sleeping. The runner
+# reads the worker's and the grandchild's descriptors with lsof while the flow waits, then kills the app with SIGKILL
+# and checks that the build's process group is gone a second later; the flow never reaches its quit.
+resize 140 40
+wait 2500
+menu Blueprint Build
+expect 20000 freshness ~ building
+probe message
+wait 60000
+quit

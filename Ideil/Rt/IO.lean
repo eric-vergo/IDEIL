@@ -37,7 +37,20 @@ This module uses none of the toolchain's file, process or async modules (the
 
 ## Spawn attributes
 
-Every child is started with two attributes (`c/ideil_spawn.c`). Its quality-of-service class
+Every child gets this process's descriptors 0, 1 and 2 as `SpawnArgs` says and no other: every
+other descriptor is closed when it starts, whether or not it was marked close-on-exec (the
+system's libraries, Metal's shader cache among them, open files that are not). It starts with
+every signal at its default action and none blocked.
+
+A child with `SpawnArgs.ownGroup` (a build) runs in a process group of its own that also holds a
+stopped placeholder (`/bin/sleep`, the group's leader, a child of this process). When this process
+ends, however it ends (also by `SIGKILL`), the group loses its last parent in the session while it
+has a stopped member; the system then sends `SIGHUP` and `SIGCONT` to every process in it (POSIX's
+orphaned process group rule), so the build and everything it started end with this process. The
+placeholder keeps the group's number from being reused while the child runs and is killed when
+the child is reaped.
+
+Every child is also started with two attributes. Its quality-of-service class
 (`SpawnArgs.qos`): `inherit` leaves it to the system, and `utility` and `background` clamp the child
 and everything it starts, which is how builds stay off the cores the active file's worker and the UI
 need. And, when this
@@ -98,11 +111,14 @@ directory, else emptied relative to its open descriptor (`openat` with `O_NOFOLL
 /-- The C binding of `pipe(2)`: `(read end << 32) | write end`, both close-on-exec. -/
 @[extern "ideil_sys_pipe"] opaque sysPipe : IO UInt64
 /-- The C binding of `posix_spawnp` (`c/ideil_spawn.c`): `argv` (`argv[0]` looked up on `PATH`),
-`envp` (empty: inherit), `cwd` (`""`: inherit), the descriptors the child gets as 0, 1 and 2 and
-its class `qos` (`SpawnQos.code`); the pid. Under a terminal's crash reporter the child's crash
-exception ports are reset (module docstring). -/
+`envp` (empty: inherit), `cwd` (`""`: inherit), the descriptors the child gets as 0, 1 and 2 (`i`
+for stream `i`: this process's own, inherited as itself; no other descriptor reaches the child),
+its class `qos` (`SpawnQos.code`) and its process group `pg` (`0`: this process's, `1`: a new
+group led by the child, else the existing group `pg`); the pid. Every signal starts at its
+default action and none is blocked; under a terminal's crash reporter the child's crash exception
+ports are reset (module docstring). -/
 @[extern "ideil_sys_spawn"] opaque sysSpawn (argv envp : @& Array String) (cwd : @& String)
-    (f0 f1 f2 qos : UInt32) : IO UInt64
+    (f0 f1 f2 qos : UInt32) (pg : UInt64) : IO UInt64
 /-- The C binding of `waitpid`: 0 while the child runs, else 1 plus its exit status (128 + signal
 when killed); `nohang` returns at once instead of waiting. -/
 @[extern "ideil_sys_wait"] opaque sysWait (pid : UInt64) (nohang : Bool) : IO UInt64
@@ -504,6 +520,10 @@ structure SpawnArgs where
   stderr : Stdio := .piped
   /-- The child's quality-of-service class. -/
   qos : SpawnQos := .inherit
+  /-- Run the child in a process group of its own that the system ends when this process ends,
+  also by `SIGKILL` (module docstring): for builds, whose `lean` processes would otherwise run on,
+  and write into the project, after the editor died. -/
+  ownGroup : Bool := false
   deriving Inhabited
 
 /-- A running (or finished) child process. -/
@@ -518,6 +538,9 @@ structure Child where
   stderr? : Option Fd
   /-- Exit status once reaped (so `kill` never hits a recycled pid). -/
   status : IO.Ref (Option UInt32)
+  /-- With `SpawnArgs.ownGroup`: the stopped placeholder that leads the child's process group (its
+  pid is the group's number); killed and reaped when the child is reaped. -/
+  guard? : Option UInt64 := none
 
 private def mergedEnv (ov : Array (String × Option String)) : IO (Array String) := do
   if ov.isEmpty then return #[]
@@ -529,41 +552,72 @@ private def pipe : IO (Fd × Fd) := do
   let p ← sysPipe
   return (⟨p >>> 32⟩, ⟨p &&& 0xFFFFFFFF⟩)
 
-/-- Start a child, with its class `a.qos` and, under a terminal's crash reporter, its crash
-exception ports reset (module docstring). For each `.piped` stream the parent's end is in the
-`Child`; reading it incrementally (`Fd.readSome`, `LineReader`) is how a
-streaming consumer such as the build panel follows the output. -/
+/-- SIGSTOP (17 on macOS, 19 on Linux). -/
+private def sigStopNum : UInt32 := if System.Platform.isOSX then 17 else 19
+
+/-- End `ownGroup`'s placeholder `g`: killed and reaped, so its pid is free again. -/
+private def endGuard (g : UInt64) : IO Unit := do
+  try discard <| sysKill g 9; discard <| sysWait g false catch _ => pure ()
+  Ideil.Rt.Signal.untrack g
+
+/-- The placeholder of an `ownGroup` child (module docstring): `/bin/sleep`, its streams on
+`null`, as the leader of a new process group, then stopped (a stopped process does not sleep its
+time out; it ends when the child is reaped or with this process). -/
+private def startGuard (null : UInt32) : IO UInt64 := do
+  let g ← sysSpawn #["/bin/sleep", "86400"] #[] "" null null null 0 1
+  Ideil.Rt.Signal.track g
+  try discard <| sysKill g sigStopNum catch e => endGuard g; throw e
+  return g
+
+/-- Start a child, with its class `a.qos`, only the streams `a` names and, under a terminal's crash
+reporter, its crash exception ports reset (module docstring). For each `.piped` stream the parent's
+end is in the `Child`; reading it incrementally (`Fd.readSome`, `LineReader`) is how a streaming
+consumer such as the build panel follows the output. When any step fails (a pipe that cannot be
+made, the spawn itself), every descriptor the set-up opened is closed and the placeholder of
+`a.ownGroup` ended before the error is thrown. -/
 def spawn (a : SpawnArgs) : IO Child := do
-  let devnull ← (Fd.openRead "/dev/null")
-  let mut toClose : Array Fd := #[devnull]
-  let mut childFds : Array UInt32 := #[]
-  let mut parent : Array (Option Fd) := #[]
-  for (i, s) in [(0, a.stdin), (1, a.stdout), (2, a.stderr)] do
-    match s with
-    | .null => childFds := childFds.push devnull.fd.toUInt32; parent := parent.push none
-    | .inherit => childFds := childFds.push (UInt32.ofNat i); parent := parent.push none
-    | .piped =>
-      let (r, w) ← pipe
-      let (mine, theirs) := if i == 0 then (w, r) else (r, w)
-      childFds := childFds.push theirs.fd.toUInt32
-      toClose := toClose.push theirs
-      parent := parent.push (some mine)
-  let env ← mergedEnv a.env
-  let cwd := (a.cwd.map (·.toString)).getD ""
-  let pid ← try
-      sysSpawn (#[a.cmd] ++ a.args) env cwd childFds[0]! childFds[1]! childFds[2]! a.qos.code
-    catch e =>
-      for f in toClose do f.close
-      for p in parent do if let some f := p then f.close
-      throw e
-  for f in toClose do f.close
-  Ideil.Rt.Signal.track pid  -- ended with this process (`Ideil.Rt.Signal`)
-  return { pid, stdin? := parent[0]!, stdout? := parent[1]!, stderr? := parent[2]!,
-           status := ← IO.mkRef none }
+  let opened ← IO.mkRef (#[] : Array Fd)  -- every descriptor opened here: closed on any failure
+  let guard ← IO.mkRef (none : Option UInt64)
+  try
+    let devnull ← Fd.openRead "/dev/null"
+    opened.modify (·.push devnull)
+    let mut childFds : Array UInt32 := #[]
+    let mut parent : Array (Option Fd) := #[]
+    for (i, s) in [(0, a.stdin), (1, a.stdout), (2, a.stderr)] do
+      match s with
+      | .null => childFds := childFds.push devnull.fd.toUInt32; parent := parent.push none
+      | .inherit => childFds := childFds.push (UInt32.ofNat i); parent := parent.push none
+      | .piped =>
+        let (r, w) ← pipe
+        opened.modify (·.push r |>.push w)
+        let (mine, theirs) := if i == 0 then (w, r) else (r, w)
+        childFds := childFds.push theirs.fd.toUInt32
+        parent := parent.push (some mine)
+    let env ← mergedEnv a.env
+    let cwd := (a.cwd.map (·.toString)).getD ""
+    let pg ← if a.ownGroup then do
+        let g ← startGuard devnull.fd.toUInt32
+        guard.set (some g)
+        pure g
+      else pure 0
+    let pid ← sysSpawn (#[a.cmd] ++ a.args) env cwd childFds[0]! childFds[1]! childFds[2]!
+      a.qos.code pg
+    -- the child has its copies: only the parent's ends stay open here
+    for f in ← opened.get do
+      unless parent.contains (some f) do f.close
+    Ideil.Rt.Signal.track pid  -- ended with this process (`Ideil.Rt.Signal`)
+    return { pid, stdin? := parent[0]!, stdout? := parent[1]!, stderr? := parent[2]!,
+             status := ← IO.mkRef none, guard? := ← guard.get }
+  catch e =>
+    for f in ← opened.get do
+      try f.close catch _ => pure ()
+    if let some g ← guard.get then endGuard g
+    throw e
 
 namespace Child
 
-/-- Exit code (or 128 + signal) if the child has exited; never blocks. -/
+/-- Exit code (or 128 + signal) if the child has exited; never blocks. Reaping the child also ends
+its `guard?`. -/
 def tryWait (c : Child) : IO (Option UInt32) := do
   if let some s ← c.status.get then return some s
   let r ← sysWait c.pid true
@@ -571,14 +625,17 @@ def tryWait (c : Child) : IO (Option UInt32) := do
   let s := (r - 1).toUInt32
   c.status.set (some s)
   Ideil.Rt.Signal.untrack c.pid
+  if let some g := c.guard? then endGuard g
   return some s
 
-/-- Wait for the child to exit; its exit code (128 + signal when killed). -/
+/-- Wait for the child to exit; its exit code (128 + signal when killed). Reaping the child also
+ends its `guard?`. -/
 def wait (c : Child) : IO UInt32 := do
   if let some s ← c.status.get then return s
   let s := ((← sysWait c.pid false) - 1).toUInt32
   c.status.set (some s)
   Ideil.Rt.Signal.untrack c.pid
+  if let some g := c.guard? then endGuard g
   return s
 
 /-- Send `sig` (default SIGKILL) unless the child was already reaped. -/

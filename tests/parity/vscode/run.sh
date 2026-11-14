@@ -10,7 +10,8 @@
 # scrollobs and smoothobs (observations of scrolling; no timing lock).
 # Order of what it does:
 #   1. crashpad-off, a scratch HOME (scripts/home-isolate.sh), the owner's VS Code environment removed
-#      (isolate.sh); refuses when the pinned copy is missing (run fetch.sh) or HOME is the real one;
+#      (isolate.sh); refuses when the pinned copy is missing (run fetch.sh), HOME is the real one, or the
+#      scratch folder or --out is inside the account's home;
 #   2. vscode_guard.py snapshot of the installed VS Code, its data folders and processes;
 #   3. the GUI lock (scripts/gui-lock.sh run: the copy's window is visible), and inside it (run.sh
 #      --inner) for every measuring session (not prepare, probe) the machine-wide timing lock
@@ -46,6 +47,7 @@ while [ $# -gt 0 ]; do
     *) args+=("$1"); shift ;;
   esac
 done
+vscode_outside_home "$out" --out || exit 2
 mkdir -p "$out"
 lock=/tmp/ideil-timing.lock
 lsreg=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister

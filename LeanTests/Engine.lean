@@ -1092,7 +1092,8 @@ def embeddedScratchGuardTests (r : IO.Ref Result) : IO Unit := do
 
 /-- Runs every engine test group and prints the totals; the exit code is 1 on any failure.
 `--lake-reuse-probe FILE…` runs the open-to-engine probe instead (`LeanTests.LakeReuseProbe`);
-`--scratch` only the scratchpad's checks; `--document-pool` only the document pool's checks
+`--scratch` only the scratchpad's checks; `--spawn-class` only the scheduling classes'
+(`LeanTests.SpawnClass`); `--document-pool` only the document pool's checks
 (`LeanTests.DocumentPool`); `--kept-engines` only the kept tabs' checks (`LeanTests.KeptEngines`);
 `--lake-reuse` only the reused Lake lookup's (`LeanTests.LakeReuse`); `--header-diags` only the
 header's diagnostics across edits (`LeanTests.HeaderDiags`); `--goals-slow-tail` only the goals
@@ -1202,6 +1203,13 @@ def main (args : List String) : IO UInt32 := do
     LeanTests.EmbeddedRefusal.run (fun n ok d => check r n ok d)
     let res ← r.get
     IO.println s!"embedded-refusal: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
+  if args == ["--spawn-class"] then
+    -- the scheduling classes of children and threads alone
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.SpawnClass.run (fun n ok d => check r n ok d)
+    let res ← r.get
+    IO.println s!"spawn-class: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
   if args == ["--document-pool"] then
     -- the document pool's checks alone
