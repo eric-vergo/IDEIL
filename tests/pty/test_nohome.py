@@ -27,7 +27,7 @@ import pexpect
 import pyte
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from harness_py import BIN  # noqa: E402
+from harness_py import BIN, ROOT  # noqa: E402
 
 # The harness's per-file overrides: removed, so each file takes its default path.
 OVERRIDES = ["IDEIL_HOME", "IDEIL_CONFIG", "IDEIL_THEME", "IDEIL_RECENT", "IDEIL_SESSION",
@@ -153,6 +153,8 @@ class NoSettingsFolderTest(unittest.TestCase):
             f.write('name = "proj"\n')
         with open(os.path.join(proj, "A.lean"), "w") as f:
             f.write("def a := 1\n")
+        # the checkout's toolchain, never elan's default
+        shutil.copy(os.path.join(ROOT, "lean-toolchain"), os.path.join(proj, "lean-toolchain"))
         self.file = os.path.join(proj, "A.lean")
         proc, screen, stream = self.launch({"HOME": ""})
         try:
