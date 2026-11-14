@@ -246,7 +246,8 @@ def new (cfg : Config) (path : System.FilePath) : IO Bridge := do
     verdictAnswer := ← IO.mkRef none
     supervisedFailed := ← IO.mkRef none
     blueprintInfo := ← IO.mkRef none, blueprintRoot := ← IO.mkRef none, serve := ← IO.mkRef none
-    bpSeq := ← IO.mkRef 0, bpRun := ← IO.mkRef none, pool := ← IO.mkRef {},
+    bpSeq := ← IO.mkRef 0, bpStarting := ← IO.mkRef false, bpRun := ← IO.mkRef none,
+    pool := ← IO.mkRef {},
     bannerShown := ← IO.mkRef #[] }
   return { cfg, sh, loc := ← IO.mkRef { path, kind := cfg.kind } }
 

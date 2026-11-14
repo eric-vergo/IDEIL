@@ -17,7 +17,8 @@ package `generator/` as a library on the Lean toolchain's shared runtime,
 after the runtime libraries passed the same check (`Ideil.Engine.SharedRuntime.check`: the sizes
 and sha256 compiled into IDEiL). `locate` chooses, in this order:
 
-1. `IDEIL_BLUEPRINT_GENERATOR=<program>`: that program (`off` or empty: none);
+1. the test build's `blueprintGenerator` hook (`IDEIL_BLUEPRINT_GENERATOR=<program>`,
+   `Ideil.Rt.TestHooks`; the product reads none): that program (`off` or empty: none);
 2. the generator in the app: the launcher beside IDEiL's executable with `libideil_vbp.dylib` in
    `../Frameworks` (the bundle) or `../lib`, on IDEiL's own toolchain's runtime when that passes
    the check; else a `vbp` beside the executable;
@@ -88,8 +89,7 @@ def projectGenerator (root : FilePath) : FilePath :=
 
 /-- The message when no generator is found; `why?` says what kept the app's from running. -/
 def missingMessage (why? : Option String) : String :=
-  let base := "Blueprint: no site generator (verso-blueprint's vbp with code-site; \
-    IDEIL_BLUEPRINT_GENERATOR names one)"
+  let base := "Blueprint: no site generator (verso-blueprint's vbp with code-site)"
   match why? with
   | some why => s!"{base}: IDEiL's own generator cannot run: {why}"
   | none => base
@@ -108,8 +108,8 @@ def appGenerator (dir libDir : FilePath) : IO (Option (Except String Generator))
   if ← fileExists vbp then return some (.ok { cmd := vbp, origin := .app })
   return none
 
-/-- The generator for the project at `root` (the order of the module docstring) when
-`IDEIL_BLUEPRINT_GENERATOR` is `var?`, or the message saying why there is none. `appDir?` and
+/-- The generator for the project at `root` (the order of the module docstring) when the
+`blueprintGenerator` hook is `var?`, or the message saying why there is none. `appDir?` and
 `libDir?` replace IDEiL's executable's folder and its toolchain's runtime folder
 (`Ideil.Rt.sysroot`'s `lib/lean`; the tests). -/
 def locateWith (var? : Option String) (root : FilePath)
@@ -138,9 +138,10 @@ def locateWith (var? : Option String) (root : FilePath)
   if ← fileExists own then return .ok { cmd := own, origin := .project }
   return .error (missingMessage why?)
 
-/-- `locateWith` with the process's `IDEIL_BLUEPRINT_GENERATOR`. -/
+/-- `locateWith` with the test build's `blueprintGenerator` hook (`IDEIL_BLUEPRINT_GENERATOR`;
+none in the product). -/
 def locate (root : FilePath) : IO (Except String Generator) := do
-  locateWith (← getEnv "IDEIL_BLUEPRINT_GENERATOR") root
+  locateWith (← Ideil.Rt.TestHooks.get .blueprintGenerator) root
 
 /-- Graphviz's `dot` on the search path `path` (a `PATH` value), as the generator finds it: the
 first `dot` that is a file; `none` when there is none. -/

@@ -4,6 +4,9 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Script
 import Ideil.Project.Trust
+import Ideil.Project.Viewer
+import Ideil.Project.SiteGenerator
+import Ideil.Engine.SharedRuntime
 import Ideil.Rt.TestBuild
 import Ideil.UI.App
 import LeanTests.Support
@@ -21,6 +24,11 @@ These checks set the table themselves and put it back as they found it:
 2. **The test build** (a table): the hooks read through it, `off` switches trust off, the title
    says "test mode" while a hook is set, the hooks' variables stay out of the panel's shell.
 3. **The names**: `Ideil.Rt.TestBuild.envName` names every hook, once, with an `IDEIL_` variable.
+4. **The programs IDEiL runs and the trust store**: the engine worker (`IDEIL_WORKER_EXE`), the
+   terminal's viewer window (`IDEIL_GUI_BIN`), the blueprint site generator
+   (`IDEIL_BLUEPRINT_GENERATOR`) and the trust store (`IDEIL_TRUST`) come from the hook table: a
+   test build's table names them, the product's absence of one leaves IDEiL's own choices (the
+   worker beside it, the settings folder's trust records).
 
 That the product's binaries contain none of the names and none of the C test objects is checked
 on the binaries themselves (`scripts/product-check.sh static`), and that a launch of the product
@@ -110,10 +118,58 @@ def envNames (check : Check) : IO Unit := do
     (["IDEIL_GUI_SCRIPT", "IDEIL_GUI_INJECT", "IDEIL_OPEN_URL", "IDEIL_SHELL",
       "IDEIL_GUI_BACKGROUND"].all ns.contains) ""
 
+/-! ## 4. The programs IDEiL runs and the trust store -/
+
+/-- A test build's table that names a worker, a viewer, a generator and a trust file. -/
+def programs (viewer : String) : Table where
+  read
+    | .workerExe => pure (some "/fx/worker")
+    | .guiBin => pure (some viewer)
+    | .blueprintGenerator => pure (some "/fx/generator")
+    | .trust => pure (some "/fx/trust")
+    | _ => pure none
+  names := #[]
+
+/-- The worker, the viewer, the generator and the trust store follow the table, and only it. -/
+def programHooks (check : Check) : IO Unit := LeanTests.Support.withRtTempDir fun tmp => do
+  let viewer := tmp / "viewer"
+  IO.FS.writeFile viewer "#!/bin/sh\n"
+  let worker ← (try some <$> Ideil.Engine.Supervised.findWorker catch _ => pure none)
+  let gen ← Ideil.Project.SiteGenerator.locate tmp
+  let saved ← Ideil.Project.Trust.override.get
+  Ideil.Project.Trust.override.set none
+  try
+    withTable (some (programs viewer.toString)) do
+      check "test build: the worker hook names the engine worker"
+        ((← Ideil.Engine.Supervised.findWorker) == "/fx/worker" &&
+          (← Ideil.Engine.SharedRuntime.workerCommand).exe == "/fx/worker") ""
+      check "test build: the viewer hook names the viewer window's program"
+        ((← Ideil.Project.Viewer.binary?) == some viewer) ""
+      check "test build: the generator hook names the site generator"
+        (match ← Ideil.Project.SiteGenerator.locate tmp with
+          | .ok g => g.cmd == "/fx/generator" | .error _ => false) ""
+      check "test build: the trust hook names the trust store"
+        ((← Ideil.Project.Trust.mode) == .store (some "/fx/trust")) ""
+    withTable none do
+      let w ← (try some <$> Ideil.Engine.Supervised.findWorker catch _ => pure none)
+      check "product: the engine worker is IDEiL's own, whatever the environment"
+        (w == worker && w != some "/fx/worker") s!"{w}"
+      let g ← Ideil.Project.SiteGenerator.locate tmp
+      check "product: the site generator is the app's or the project's, never a variable's"
+        ((match g, gen with
+          | .ok a, .ok b => a.cmd == b.cmd && a.origin != .variable
+          | .error _, _ => true
+          | _, _ => false)) ""
+      let dir ← Ideil.Project.ConfigDir.dir
+      check "product: the trust records are the settings folder's own"
+        ((← Ideil.Project.Trust.mode) == .store (dir.map (· / "trust"))) ""
+  finally Ideil.Project.Trust.override.set saved
+
 /-- All of the above. -/
 def run (check : Check) : IO Unit := do
   product check
   testBuild check
   envNames check
+  programHooks check
 
 end LeanTests.ProductBuild

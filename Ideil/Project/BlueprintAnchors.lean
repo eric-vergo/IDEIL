@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Project.BlueprintManifest
 import Ideil.Project.ConfigDir
 import Ideil.Core.Path
+import Ideil.Project.Tree
 
 /-!
 # Blueprint node of a declaration
@@ -125,16 +126,14 @@ def pageDecls (path : System.FilePath) : IO (Array (String × Array String)) := 
   let m ← try readFile (site / "-verso-data" / "blueprint-manifest.json") catch _ => pure ""
   return own ++ Ideil.Project.BlueprintManifest.graphNodeDecls m
 
-/-- The `.html` pages under `dir` (relative, `/`-separated), sorted; a symbolic link to a
-directory is not followed (`isRealDir`), so a link cycle cannot trap the walk. -/
-partial def pages (dir : System.FilePath) (rel : String := "") : IO (Array String) := do
-  let mut out : Array String := #[]
-  for n in (← listDir dir).qsort (· < ·) do
-    let p := dir / n
-    let r := if rel.isEmpty then n else rel ++ "/" ++ n
-    if ← isRealDir p then out := out ++ (← pages p r)
-    else if n.endsWith ".html" then out := out.push r
-  return out
+/-- The `.html` pages under `dir` (relative, `/`-separated), in the order of a depth-first walk by
+name (`Tree.depthFirstLt`). The walk is `Tree.walkWith`: a symbolic link to a directory is not
+followed and a linked page is listed only when it lies inside `dir`, so a link cycle cannot trap
+the walk; at most 200000 pages and 64 levels. -/
+def pages (dir : System.FilePath) : IO (Array String) := do
+  let (ps, _) ← Ideil.Project.Tree.walkWith dir
+    { keepFile := (·.endsWith ".html"), links := .files, cap := 200000, depthCap := 64 }
+  return ps.qsort Ideil.Project.Tree.depthFirstLt
 
 /-- Whether any page carries the anchors (a site built with the fork). -/
 def hasAnchors (dir : System.FilePath) (ps : Array String) : IO Bool := do

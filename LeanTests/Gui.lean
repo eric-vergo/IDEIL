@@ -79,6 +79,7 @@ import LeanTests.RepoHardening
 import LeanTests.WebGate
 import LeanTests.LocalHardening
 import LeanTests.HotExit
+import LeanTests.UnsavedWork
 import LeanTests.WorkspaceTrust
 import LeanTests.WebJumpTrust
 import LeanTests.TrustPrompt
@@ -116,6 +117,8 @@ import LeanTests.Library
 import LeanTests.DocsBooks
 import LeanTests.FX5Links
 import LeanTests.FX8
+import LeanTests.TreeWalks
+import LeanTests.TrustRecords
 import LeanTests.MessageCaret
 import LeanTests.EngineStartMessages
 import LeanTests.NoSettingsFolder
@@ -277,8 +280,8 @@ def mathEdgesOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Optio
 their exit code, `none` when none is asked for. -/
 private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
   -- TH14 begin
-  -- `IDEIL_TH_ONLY=1`: the paint provenance checks alone (the th-provenance stage and row of
-  -- scripts/qa.sh and scripts/accept.sh)
+  -- `IDEIL_TH_ONLY=1`: the paint provenance and the designer's suites alone (the th-provenance row
+  -- of scripts/accept.sh; the shards run the same lines as units)
   -- (`IDEIL_TH15_ONLY=1`: the composed preview's checks alone)
   let th15 := (← IO.getEnv "IDEIL_TH15_ONLY").isSome
   if (← IO.getEnv "IDEIL_TH_ONLY").isSome || th15 then
@@ -289,6 +292,7 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
       IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
       return some (if res.failed == 0 then 0 else 1)
     ThProv.runAll ck
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThProv.runTiming ck
     -- TH16 begin
     ThTermColors.runAll ck  -- dark16 measured against the terminal's answered colours
     -- TH16 end
@@ -703,6 +707,14 @@ def main : IO UInt32 := units% do
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
   -- TR15 end
+  -- FX-TR2a begin
+  -- `IDEIL_UNSAVED_ONLY=1`: the checks that unsaved work is never lost without a word, alone
+  if (← IO.getEnv "IDEIL_UNSAVED_ONLY").isSome then
+    LeanTests.UnsavedWork.run ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
+  -- FX-TR2a end
   -- FX5 begin
   -- `IDEIL_FX5_ONLY=1`: the symbolic-link checks alone
   if (← IO.getEnv "IDEIL_FX5_ONLY").isSome then
@@ -719,6 +731,30 @@ def main : IO UInt32 := units% do
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
   -- FX8 end
+  -- FX-TR2b begin
+  -- `IDEIL_WALKS_ONLY=1`: the tree walks' rules and the repository's `.git` behind a link alone;
+  -- `IDEIL_FXTR2B_ONLY=1`: those and the modules over the code they share (the walks, the trust
+  -- store and its hooks, the blueprint build's start, the product's hooks)
+  let fxtr2b := (← IO.getEnv "IDEIL_FXTR2B_ONLY").isSome
+  if (← IO.getEnv "IDEIL_WALKS_ONLY").isSome || fxtr2b then
+    LeanTests.TreeWalks.run ck
+    if fxtr2b then
+      LeanTests.TrustRecords.run ck
+      LeanTests.ProductBuild.run ck
+      LeanTests.WorkspaceTrust.run ck
+      LeanTests.TrustPrompt.run ck
+      LeanTests.FX8.run ck
+      LeanTests.FX5Links.run ck
+      B1Blueprint.run ck
+      B7Ready.run ck
+      B9Fresh.run ck
+      R6S5Resident.run ck
+      LeanTests.CodeSiteUi.run ck
+      LeanTests.SiteGenerator.run ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
+  -- FX-TR2b end
   coreChecks r  -- the checks of this file
   -- GUI layer checks (LeanTests/GuiFeatures.lean)
   GuiFeatures.run ck
@@ -871,6 +907,7 @@ def main : IO UInt32 := units% do
   -- TR4 end
   -- TR15 begin
   LeanTests.HotExit.run ck  -- durable recovery copies, the restore at start, quit without a prompt
+  LeanTests.UnsavedWork.run ck  -- quit asks about tabs without a copy; dirty deletes ask
   -- TR15 end
   -- TR6 begin
   LeanTests.WorkspaceTrust.run ck  -- what an opened folder may make IDEiL run (workspace trust)
@@ -884,6 +921,10 @@ def main : IO UInt32 := units% do
   -- TR9 begin
   LeanTests.ProductBuild.run ck  -- the product honours no test hook; the test build does
   -- TR9 end
+  -- FX-TR2b begin
+  LeanTests.TreeWalks.run ck  -- one set of rules for every tree walk; .git never reached
+  LeanTests.TrustRecords.run ck  -- trust records as agreed, git's subject, the terminal title
+  -- FX-TR2b end
   R6B2Helpers.run ck  -- the shared production helpers
   R6F6Home.run ck  -- one settings directory for every per-user file
   R6F6Fixes.run ck  -- the second QA pass's fixes
@@ -950,6 +991,7 @@ def main : IO UInt32 := units% do
   -- BP4c end
   -- LB3 begin
   LeanTests.Library.run ck  -- the Library: catalogue, page, Get / Update / Remove, trust on Get
+  LeanTests.Library.cancelTiming ck  -- a timing unit: Cancel's latency
   -- LB3 end
   -- LB2 begin
   LeanTests.DocsBooks.run ck  -- the bundled books in Help: Documentation and the Library
@@ -972,31 +1014,39 @@ def main : IO UInt32 := units% do
   ThScenes.run ck  -- the theme designer's sample scenes
   -- TH13 end
   -- TH14 begin
-  ThProv.run ck  -- paint provenance's guards and codes (the rest: IDEIL_TH_ONLY=1)
-  ThProv.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
+  ThProv.runAll ck  -- paint provenance: guards, codes and the quick presets' probes
+  ThProv.runTiming ck  -- a timing unit (IDEIL_TH_NO_TIMING=1 leaves it out)
   -- TH14 end
   -- FX4 begin
   LeanTests.WebJumpTrust.run ck  -- jumps out of web tabs into files, trusted and restricted
   -- FX4 end
   -- TH5 begin
   ThDesigner.run ck  -- the preview-first theme designer in cells
-  ThDesigner.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
+  ThDesigner.runAll ck  -- the designer: pointing, reach, counts, Fix
+  ThDesigner.runTiming ck  -- a timing unit (IDEIL_TH_NO_TIMING=1 leaves it out)
   -- TH5 end
   -- TH16 begin
   ThTermColors.run ck  -- the terminal's colours: query, parser, decoder, scoring
+  ThTermColors.runAll ck  -- dark16 measured against the terminal's answered colours
   -- TH16 end
   -- TH5b begin
   ThRecipeJobs.run ck  -- the designer's recipe: its job, the theme file, Fix
-  ThRecipeJobs.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
-  ThPixel.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
-  ThCompose.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
+  ThRecipeJobs.runScenes ck  -- f on terminal.black, a on every page
+  ThPixel.runAll ck  -- the designer's pixel chrome: pointing, hover, outlines, mouse
+  ThCompose.runAll ck  -- the preview composed into the window: embed, guard, caps, palette
+  ThDraw.runAll ck  -- the slots the views started drawing
+  ThRecipeJobs.runTiming ck  -- a timing unit (IDEIL_TH_NO_TIMING=1 leaves it out)
+  ThPixel.runTiming ck  -- a timing unit (IDEIL_TH_NO_TIMING=1 leaves it out)
+  ThCompose.runTiming ck  -- a timing unit (IDEIL_TH_NO_TIMING=1 leaves it out)
   -- TH7 begin
   ThCheck.run ck  -- the Check page's keys, depth steps, no colour-blindness simulation
-  ThCheck.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
+  ThCheck.runAll ck  -- the Check page: the list, Fix, Fix all, depth, the presets, the mouse
+  ThCheck.runTiming ck  -- a timing unit (IDEIL_TH_NO_TIMING=1 leaves it out)
   -- TH7 end
   -- TH9 begin
   ThPair.run ck  -- the light and dark pair: generation, the #@ lines, the Mode switch
-  ThPair.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
+  ThPair.runAll ck  -- the Pair view and following the macOS appearance, on the scenes
+  ThPair.runTiming ck  -- a timing unit (IDEIL_TH_NO_TIMING=1 leaves it out)
   -- TH9 end
   -- TH5b end
   -- BP5 begin

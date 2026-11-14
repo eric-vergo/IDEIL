@@ -166,11 +166,6 @@ def hoverOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
       let ox := TexMath.snapPt s.mathDpi ((v.x : Int) * 100 + x + cx)
       let oy := TexMath.snapPt s.mathDpi (top + z.ascent)
       out := out ++ z.ops.filterMap fun op => (TexMath.inked fg op).translateSub ox oy
-    | .image x y k w h center =>
-      if y + h < hg.off || y > hg.off + v.h then continue
-      let cx := if center then (v.w - min v.w w) / 2 else 0
-      out := out.push (.bitmap k ((v.x + x + cx : Nat) * 100)
-        ((v.y + y - min (v.y + y) hg.off : Nat) * 100) (w * 100) (h * 100) (.rgb 255 255 255))
   out := out.push .unclip
   -- the slider (the pointer over the box, contents taller than the view)
   let hov := s.hoverPt.any fun (x, y) => b.contains x y

@@ -72,9 +72,11 @@ def blueprintWs (s : State) : IO (Option Project.Workspace) := do
     if let some ws ← Project.find? s.tree.root then return some ws
   Project.find? s.doc.path
 
-/-- Start a blueprint build in the build slot. The fingerprint of the inputs is
-taken first (`BlueprintCache.compute`, a few ms: an mtime + size prefilter, nothing read when
-nothing changed); when the site is up to date with it and `force` is off, no `vbp` runs: the
+/-- Start a blueprint build in the build slot (`onBlueprint` runs it on a thread of its own, so
+the UI loop never waits for it). The fingerprint of the inputs is taken first
+(`BlueprintCache.compute`: an mtime + size prefilter, nothing read when nothing changed; on a first
+build every input is read and hashed); when the site is up to date with it and `force` is off, no
+`vbp` runs: the
 Build panel says so (a finished run, exit 0, `skipped`). Otherwise `lake exe vbp build --verbose`
 (+ the generic `--reproducible` when the project's VersoBlueprint has it) runs; the fingerprint
 and the site's page hashes are kept in `bpRun` for `pollBlueprint`. -/
@@ -120,7 +122,6 @@ def startBlueprintBuild (br : Bridge) (ws : Project.Workspace) (force : Bool) : 
         {" ".intercalate (Project.vbpArgs .blueprint ++ flags).toList} \
         ({(← Ideil.Rt.IO.monoMs) - t0} ms before the spawn, {pages.size} pages) \
         mode {mode}"
-  br.loc.modify fun l => { l with buildSent := none }
 
 /-- The last blueprint build's report once it ended (computed once: the commit of its
 fingerprint on exit 0, the pages whose bytes changed). -/
@@ -185,7 +186,14 @@ def onBlueprint (br : Bridge) (s : State) (op : BlueprintOp) : IO Unit := do
     | none => noProject .blueprint
     | some ws =>
       if ← noVerso ws .blueprint then return
-      startBlueprintBuild br ws (force := op == .buildForce)
+      -- the fingerprint reads and hashes the project's files: off the UI loop, one at a time
+      if ← br.sh.bpStarting.modifyGet fun b => (b, true) then return
+      -- the poll that sees the start finished sends the new run (`Local.bpWasStarting`)
+      br.loc.modify fun l => { l with bpWasStarting := true }
+      discard <| IO.asTask (prio := .dedicated) do
+        try startBlueprintBuild br ws (force := op == .buildForce)
+        catch e => Project.BlueprintCache.trace s!"build start failed: {e}"
+        finally br.sh.bpStarting.set false
   | .serve =>
     if let some r ← br.sh.serve.get then
       if ← r.running then return
@@ -255,6 +263,10 @@ def buildData (s : State) (r : Project.Run) (snap : Project.Snapshot) : IO Build
 (`buildSent`); `firstDone` on the poll that sees the run end. A serving run with its URL known
 no longer changes with the clock (no repaint every tick). -/
 def pollBuild (br : Bridge) (s : State) (loc : Local) : IO (Local × Option BuildData × Bool) := do
+  -- a blueprint build started off the UI loop since the last poll: its run is sent afresh
+  let starting ← br.sh.bpStarting.get
+  let loc := if loc.bpWasStarting && !starting then { loc with buildSent := none } else loc
+  let loc := { loc with bpWasStarting := starting }
   let some r ← br.sh.build.get | return (loc, none, false)
   let snap ← r.snapshot
   let done := snap.exitCode?.isSome
@@ -294,7 +306,10 @@ def pollBlueprint (br : Bridge) (s : State) (loc : Local) : IO (Local × Option 
       let snap ← r.snapshot
       pure (if snap.exitCode?.isNone then (true, snap.url?) else (false, none))
     | none => pure (false, none)
-  let (building, exit?) ← match ← br.sh.build.get with
+  -- a build being started off the UI loop (`bpStarting`, read before the slot: the start sets the
+  -- slot first and clears the flag last) counts as building
+  let starting ← br.sh.bpStarting.get
+  let (building, exit?) ← if starting then pure (true, none) else match ← br.sh.build.get with
     | some r =>
       if r.kind == .lake then pure (false, none) else do
         let snap ← r.snapshot

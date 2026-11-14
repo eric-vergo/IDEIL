@@ -243,7 +243,7 @@ def prepareInfoLay (s : State) : State := Id.run do
   if s.mathLeanOn then
     for (t, d) in fs do s := s.texEnsure t d
   let st := s.infoState
-  let lay := Infoview.Lay.make st s.theme w s.diagnostics l fs
+  let lay := Infoview.Lay.make st s.theme w s.diagnostics l
   return s.modifyDoc fun d => { d with info := { d.info with lay? := some lay } }
 
 /-- `prepareFrameGroup` and `prepareTexGroup` for the focused group and the other group's visible

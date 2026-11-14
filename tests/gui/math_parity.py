@@ -3,8 +3,8 @@
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 """Compare formulas drawn by LeAnTeX with the same formulas drawn by KaTeX in WebKit.
 
-Two shots of the same editor (tests/gui/math_parity.sh: IDEIL_MATH_ENGINE=katex and =lean, the
-same fixture, window and scale) are cut into the horizontal bands that hold ink right of a given
+Two shots of the same editor (tests/gui/math_parity.sh: a stored shot of KaTeX in WebKit and one of
+IDEiL's LeAnTeX, the same fixture, window and scale) are cut into the horizontal bands that hold ink right of a given
 x (the display formulas, indented past the comment's own text). Each pair of bands is aligned
 (the shift that best matches the ink's column and row profiles: the formula's place in its cells
 is each renderer's choice) and compared in tiles of 32 × 32 device pixels, each at its best shift

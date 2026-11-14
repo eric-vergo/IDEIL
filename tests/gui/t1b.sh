@@ -6,8 +6,8 @@
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances, round 6 X3).
 # Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate policy ownsrc noper nodeview stats fresh
 #        infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off
-#        recover-nohome hotexit hotexit-quit bidi books library (default: all); docs (not in the default: the built
-#        manual and books, T1B_DOCS and T1B_BOOKS); trust-fsmonitor (not in the default: its
+#        recover-nohome hotexit hotexit-quit bidi books library launch-elan (default: all); docs (not in the default:
+#        the built manual and books, T1B_DOCS and T1B_BOOKS); trust-fsmonitor (not in the default: its
 #        row in scripts/accept.sh); codesite (not in the default: it clones real built projects; its row in
 #        scripts/accept.sh); bundle-books (not in the default: it runs a built bundle, IDEIL_BUNDLE_APP, default
 #        dist/test/IDEiL.app; scripts/bundle-app.sh --test runs it); bundle-codesite (likewise: the generated
@@ -22,7 +22,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "t1b: SKIP (not macOS)"; exit 0; }
 out="${1:-/tmp/ideil-t1b}"; shift 2>/dev/null
-flows="${*:-web lean gesture gate policy ownsrc noper nodeview stats fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off recover-nohome hotexit hotexit-quit bidi books library}"
+flows="${*:-web lean gesture gate policy ownsrc noper nodeview stats fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off recover-nohome hotexit hotexit-quit bidi books library launch-elan}"
 fail=0; summary=""
 # run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0
 run() {
@@ -428,7 +428,28 @@ PY
         echo "t1b: FAIL ($f: $n copies, pid '$pid', file '$(head -1 "$w/proj/ok.lean")', log $w/proj/gui.log)"; fail=1
       elif run tr15_hotexit_restore "$w/proj" "$renv" tests/fixtures/ok.lean; then
         summary="$summary $f:ok"; rm -rf "$w"
-      fi ;;
+      fi
+      # FX-TR2a begin
+      # hotexit-quit also: the close button and the menu's Quit ask when a copy could not be written (a recovery
+      # folder at mode 0500; a file whose name ends in a blank), and the files on disk stay as they were
+      if [ "$f" = hotexit-quit ]; then
+        w="$(mktemp -d /tmp/ideil-t1b-hotexit-nocopy.XXXXXX)"; mkdir -p "$w/proj" "$w/home/recover"
+        chmod 500 "$w/home/recover"; renv="IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_HOME=$w/home"
+        if run tr15_hotexit_nocopy "$w/proj" "$renv" tests/fixtures/ok.lean; then
+          if ! cmp -s tests/fixtures/ok.lean "$w/proj/ok.lean"; then
+            echo "t1b: FAIL ($f nocopy: the file changed)"; fail=1
+          else summary="$summary $f-nocopy:ok"; chmod 700 "$w/home/recover"; rm -rf "$w"; fi
+        else chmod 700 "$w/home/recover"; fi
+        w="$(mktemp -d /tmp/ideil-t1b-hotexit-noname.XXXXXX)"; mkdir -p "$w/proj" "$w/src"
+        cp tests/fixtures/ok.lean "$w/src/notes.lean "; renv="IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_HOME=$w/home"
+        if run tr15_hotexit_noname "$w/proj" "$renv" "$w/src/notes.lean "; then
+          if [ -n "$(ls -A "$w/home/recover" 2>/dev/null)" ]; then
+            echo "t1b: FAIL ($f noname: copies '$(ls -A "$w/home/recover")')"; fail=1
+          else summary="$summary $f-noname:ok"; rm -rf "$w"; fi
+        fi
+      fi
+      # FX-TR2a end
+      ;;
     # TR15 end
     # TR6 begin
     trust)  # SECURITY S-1: a Lake project whose lakefile and Marker.lean write markers when elaborated, in a git
@@ -549,6 +570,36 @@ PY
         unset GUI_DRIVE_BIN
       fi ;;
     # LB2 end
+    # FX-TR2b begin
+    launch-elan)  # IDEiL.app opened on a folder whose lean-toolchain names a toolchain that is not installed: the
+      # start-up never runs elan's tools there (its proxy would read that file and may download what it names). A
+      # fake bundle around the test build; a scratch ELAN_HOME whose bin/lean, bin/lake and bin/elan are stubs that
+      # log their working directory and arguments (nothing can be downloaded), whose own toolchain is a link to the
+      # checkout's; a PATH without elan's; the folder untrusted
+      w="$(mktemp -d /tmp/ideil-t1b-launch-elan.XXXXXX)"; w="$(cd "$w" && pwd -P)"
+      app="$w/Launch.app"; mkdir -p "$app/Contents/MacOS" "$w/elan/bin" "$w/elan/toolchains" "$w/proj" "$w/work"
+      cp -c .lake/build/bin/ideil-gui "$app/Contents/MacOS/IDEiL"
+      printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<plist version="1.0"><dict>' \
+        '<key>CFBundleExecutable</key><string>IDEiL</string>' \
+        '<key>CFBundleIdentifier</key><string>org.ideil.test.launch-elan</string>' \
+        '<key>CFBundlePackageType</key><string>APPL</string></dict></plist>' > "$app/Contents/Info.plist"
+      own="$(sed 's|/|--|g; s|:|---|g' lean-toolchain)"
+      ln -s "${IDEIL_SUITE_TOOLCHAIN_DIR:-$HOME/.elan/toolchains/$own}" "$w/elan/toolchains/$own"
+      for t in lean lake elan; do
+        printf '#!/bin/sh\necho "%s $(pwd -P) $*" >> "%s/calls.log"\nexit 1\n' "$t" "$w" > "$w/elan/bin/$t"
+        chmod +x "$w/elan/bin/$t"
+      done
+      : > "$w/calls.log"; : > "$w/trust-empty"
+      echo 'leanprover/lean4:v4.0.0-ideil-not-installed' > "$w/proj/lean-toolchain"
+      printf 'def a := 1\n' > "$w/proj/A.lean"
+      export GUI_DRIVE_BIN="$app/Contents/MacOS/IDEiL"
+      if run t1b_launch_elan "$w/work" "ELAN_HOME=$w/elan IDEIL_TRUST=$w/trust-empty PATH=/usr/bin:/bin:/usr/sbin:/sbin" "$w/proj"; then
+        inproj="$(grep -c " $w/proj" "$w/calls.log")"
+        if [ "$inproj" = 0 ]; then summary="$summary(no elan call in the folder; $(wc -l < "$w/calls.log" | tr -d ' ') elsewhere)"; rm -rf "$w"
+        else echo "t1b: FAIL (launch-elan: elan's tools ran in the opened folder:"; sed 's/^/    /' "$w/calls.log"; echo ")"; fail=1; fi
+      fi
+      unset GUI_DRIVE_BIN ;;
+    # FX-TR2b end
     # BP4c begin
     bundle-codesite)  # the generated blueprint site from a bundle's own generator: a built copy of the autobp
       # fixture (no VersoBlueprint), trusted, no IDEIL_BLUEPRINT_GENERATOR. Three runs: the bundle as it is (an

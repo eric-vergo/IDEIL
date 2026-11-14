@@ -32,7 +32,7 @@ The parts, bottom first:
 * `State/Doc.lean`: `EngineUpdate`, `EditorDoc`, `EditorGroup`.
 * `State/Record.lean`: the `State` record and the modes and small records it holds.
 * `State/Access.lean`: the active document's accessors and setters, the message line.
-* `State/Math.lean`: the math preview's spans, bitmaps and display map.
+* `State/Math.lean`: the math preview's spans, the formulas LeAnTeX lays out, the display map.
 * `State/Groups.lean`: the split editor's groups, tab names, the window title.
 * `State/TabStrip.lean`: tab labels and widths, cells and points.
 * `State/Layout.lean`: `layout`, hit-testing, scrolling, `resize`.

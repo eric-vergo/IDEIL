@@ -37,6 +37,10 @@ def envName : Hook → String
   | .guiTileShift => "IDEIL_GUI_TILE_SHIFT"
   | .guiSubptSample => "IDEIL_GUI_SUBPT_SAMPLE"
   | .libraryCatalogue => "IDEIL_LIBRARY_CATALOGUE"
+  | .workerExe => "IDEIL_WORKER_EXE"
+  | .guiBin => "IDEIL_GUI_BIN"
+  | .blueprintGenerator => "IDEIL_BLUEPRINT_GENERATOR"
+  | .trust => "IDEIL_TRUST"
 
 /-- The table that reads the real variables. -/
 def table : Table where

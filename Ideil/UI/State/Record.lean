@@ -4,7 +4,6 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.ContextMenu
 import Ideil.UI.Dialog
-import Ideil.UI.MathImg
 import Ideil.UI.TexMath
 import Ideil.UI.HoverItems
 import Ideil.UI.QuickPick
@@ -413,11 +412,18 @@ structure State where
   /-- A dragged tab (`Drag.tab`) is over the other group (the drop target is highlighted). -/
   splitDropHover : Bool := false
   -- Recovery copies and quitting without the save prompt (`Ideil/UI/RunBackup.lean`)
-  /-- The shell keeps recovery copies of the unsaved buffers (a recovery folder, `IDEIL_RECOVERY`
-  not `off`): a quit then keeps them instead of asking (`quitAsks`). -/
+  /-- Recovery copies are kept at all (a recovery folder is named, `IDEIL_RECOVERY` not `off`): a
+  start and an Open Folder restore the root's copies. -/
+  recoveryOn : Bool := false
+  /-- Recovery copies can be written now (`recoveryOn`, the folder could be written at the start
+  and the last copy write succeeded; the shell keeps it current): a quit then keeps them instead of
+  asking (`quitAsks`). -/
   backupsOn : Bool := false
   /-- The quit that ran keeps the unsaved buffers' copies for the next start (no save prompt). -/
   quitKeeps : Bool := false
+  /-- The quit dialog for unsaved tabs that got no recovery copy is up, or was answered: a quit
+  from it goes on without checking the copies again (`State.uncopiedQuit`). -/
+  quitUncopiedAsked : Bool := false
   /-- Copies this state restored, for the shell to take as its own (removed on save, close, a
   quit that discards). -/
   restoredCopies : Array String := #[]
@@ -551,24 +557,14 @@ structure State where
   comments, Markdown and Verso text drawn rendered while the caret is outside it. The app starts
   with `State.mathPreviewDefault` (on); a bare `State` (the tests' states) has it off. -/
   mathPreview : Bool := false
-  /-- The GUI draws formulas as KaTeX bitmaps (`IdeilGui.Loop` sets it when the backend has the
-  renderer; with pixel geometry only); otherwise the text approximation everywhere. -/
-  mathRender : Bool := false
-  /-- What the reducer knows of each formula's bitmap, by key (`MathImg.key`). -/
-  mathImgs : Std.HashMap String MathImg := {}
-  /-- The bitmaps last asked for each formula, newest first (at most four), by its key without the
-  colour (`State.mathKeyAnyInk`): the newest drawn one is shown while the bitmap for a new ink
-  colour is on its way. -/
-  mathPrev : Std.HashMap String (Array String) := {}
-  /-- Who draws formulas in the GUI (`IDEIL_MATH_ENGINE`; `IdeilGui.Loop` sets it). -/
-  mathEngine : MathEngine := .auto
   /-- The formulas LeAnTeX laid out, by `TexMath.key`: filled by `prepareFrame` for the formulas on
   screen and the Markdown previews', at most `State.texKeep` of them. -/
   texCache : Std.HashMap String TexMath.Entry := {}
   /-- The advances of characters KaTeX's faces do not have, measured by the shell in the font
   that draws them (`State.texMeasured`); the formulas are laid out with them. -/
   texAdv : TexMath.Advances := {}
-  /-- Bumped when bitmaps arrive (a Markdown preview lays its rows out again). -/
+  /-- Bumped when the formulas are laid out again (advances measured, `State.texMeasured`): the
+  Markdown preview, the infoview and the hover lay their rows out again. -/
   mathGen : Nat := 0
   -- The hover's layout cache (`Ideil/UI/HoverFlow.lean`)
   /-- (GUI) The open hover's laid-out contents and what they were laid out for (`prepareFrame`;

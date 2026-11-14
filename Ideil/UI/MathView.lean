@@ -6,24 +6,21 @@ import Ideil.UI.State
 import Ideil.UI.Markdown
 
 /-!
-# Rendered math: requests, answers, hovers
+# Rendered math: hovers, targets and counts
 
-Pure; the GUI shell (`IdeilGui.Loop`) calls `mathRequests` before each frame it draws (the
-formulas on screen without a bitmap, which it hands to `Backend.mathRender`) and `mathResults`
-with what `Backend.mathPoll` returned. A keystroke that changes no formula on screen asks for
-nothing; a key already known is never asked again (the backend's cache answers a key it still
-holds without rendering).
+Pure. What the editor's drawn formulas answer outside the frame itself: the formula under a
+screen cell and the hover a resting mouse shows over it, the cell rectangles of the drawn
+formulas (the scripted GUI's `math:<i>` targets) and the counts of the formulas LeAnTeX laid out
+and rejected (its `math` probe).
 
-* `mathRequests`: the editor's visible formulas (both groups) and the Markdown previews'
-  (`md.math`).
-* `mathResults`: `ready`, `failed`, or forgotten (`lost`).
 * `mathSpanAtCell?` / `mathHover?`: the formula under a screen cell, and the hover a resting mouse
-  shows over it (its source; KaTeX's message when it failed).
-* `mathCounts`: ready / pending / failed (the scripted GUI's `math` probe).
+  shows over it (its source; KaTeX's message for a formula LeAnTeX rejects).
+* `mathCellRects`: the drawn formulas' cell rectangles.
+* `mathCounts`: laid out / rejected.
 
 ## References
 
-* `docs/decisions/WP6-M2-renderer.md`: the math renderer.
+* `docs/decisions/WP7-TX4-lean-math.md`: the formulas LeAnTeX lays out.
 -/
 
 namespace Ideil.UI
@@ -33,80 +30,8 @@ open Ideil.Lang.MathScan (MathSpan)
 
 namespace State
 
-/-- At most this many keys are remembered; past it only the formulas on screen are kept. -/
-def mathKeep : Nat := 4096
-
-/-- The formulas of the editor rows on screen (this group): every display span, and the one-line
-inline spans (revealed ones too, so leaving one shows its bitmap at once). -/
-def mathVisible (s : State) : Array (String × Bool) := Id.run do
-  if !s.mathActive then return #[]
-  let rows := s.viewRows (layout s).text.h
-  let mut out := #[]
-  for (line, k) in rows.rows do
-    if k != 0 then continue
-    for sp in s.cur.math.on line do
-      if sp.display || sp.singleLine then out := out.push (sp.tex, sp.display)
-  return out
-
-/-- The formulas of a Markdown preview tab, when it is the active tab. -/
-def mathPreviewTab (s : State) : Array (String × Bool) :=
-  if s.mathPreview && s.cur.kind.isMarkdown then s.cur.md.math else #[]
-
-/-- The formulas of the infoview's messages and of the open hover (as last laid out), with the math
-preview on. -/
-def mathPanes (s : State) : Array (String × Bool) :=
-  if !s.mathPreview then #[] else
-  ((s.cur.info.lay?.map (·.formulas)).getD #[]) ++ ((s.hoverFlow.map (·.2.formulas)).getD #[])
-
-/-- The formulas to render now (marked `pending`), with the state that knows they are asked: those
-on screen that LeAnTeX does not draw (none with the engine `lean`) and whose key is unknown. Each
-key asked is remembered by its formula (`mathPrev`), so that the bitmap drawn in the old ink is
-shown while the one in a new ink is on its way. -/
-def mathRequests (s : State) : State × Array MathReq := Id.run do
-  if !s.mathBitmaps then return (s, #[])
-  let mut want := s.mathVisible ++ s.mathPreviewTab ++ s.mathPanes
-  if s.isSplit then
-    let s2 := s.inactiveLook
-    want := want ++ s2.mathVisible ++ s2.mathPreviewTab
-  want := if s.mathLeanOn && s.mathEngine == .lean then #[] else
-    want.filter fun (t, d) => (s.texDrawn? t d).isNone
-  if want.isEmpty then return (s, #[])
-  let size := (s.pxGeom.map (·.fontPt)).getD 12
-  let mut imgs := s.mathImgs
-  let mut prev := s.mathPrev
-  if imgs.size > mathKeep then
-    let keys := want.map fun (t, d) => s.mathKeyOf t d
-    imgs := imgs.filter fun k _ => keys.contains k
-    prev := prev.filter fun _ ks => ks.any keys.contains
-  let mut reqs : Array MathReq := #[]
-  for (tex, display) in want do
-    let key := s.mathKeyOf tex display
-    if imgs.contains key then continue
-    imgs := imgs.insert key (.pending s.nowMs)
-    let ak := s.mathKeyAnyInk tex display
-    prev := prev.insert ak (#[key] ++ ((prev[ak]?.getD #[]).filter (· != key)).extract 0 3)
-    reqs := reqs.push { key, tex, display, sizePt := size, color := s.theme.editor.fg }
-  if reqs.isEmpty && imgs.size == s.mathImgs.size then return (s, #[])
-  return ({ s with mathImgs := imgs, mathPrev := prev }, reqs)
-
-/-- Take the renderer's answers. -/
-def mathResults (s : State) (rs : Array MathResult) : State := Id.run do
-  if rs.isEmpty then return s
-  let mut imgs := s.mathImgs
-  for r in rs do
-    imgs := if r.lost then imgs.erase r.key
-      else imgs.insert r.key (if r.ok then .ready r.w r.h else .failed r.err)
-  let s' := { s with mathImgs := imgs, mathGen := s.mathGen + 1 }
-  -- taller blocks above the caret can push it off the screen: keep it there (as `prepareFrame`)
-  if !s'.mathActive then return s'
-  let p := s'.buf.cur
-  let h := (layout s').text.h
-  if p.line < s'.scrollLine || p.line ≥ s'.scrollLine + h ||
-      ((s'.viewRows h).rowOf? p.line).isSome then s'
-  else s'.ensureVisible
-
-/-- The formula under screen cell (`col`, `row`) of the editor: a concealed one, one KaTeX failed
-on (its source), or the display block a block row shows. -/
+/-- The formula under screen cell (`col`, `row`) of the editor: a concealed one, one LeAnTeX
+rejects (its source), or the display block a block row shows. -/
 def mathSpanAtCell? (s : State) (col row : Nat) : Option MathSpan := do
   if !s.mathActive then none
   let t := (layout s).text
@@ -141,7 +66,7 @@ def mathSource (s : State) (sp : MathSpan) : String :=
     "\n".intercalate (first :: mid ++ [last])
 
 /-- The hover a resting mouse shows over the formula at (`col`, `row`): its source, and KaTeX's
-message when it failed. -/
+message for a formula LeAnTeX rejects. -/
 def mathHover? (s : State) (col row : Nat) : Option HoverState := do
   let sp ← s.mathSpanAtCell? col row
   let doc := match s.mathError? sp with
@@ -150,9 +75,9 @@ def mathHover? (s : State) (col row : Nat) : Option HoverState := do
   let h : UIHover := { signature := s.mathSource sp, doc }
   return Hover.ofAnswer h ⟨sp.line, sp.start⟩ (byMouse := true) (layout s).text.w
 
-/-- The Markdown preview's formulas (`Markdown.render`): `none` with the math preview off; else a
-formula's (key, cells, rows): at once for one LeAnTeX draws, once its bitmap is drawn for the
-others (the approximation until then, and always in the terminal). -/
+/-- The Markdown preview's formulas (`Markdown.render`): `none` with the math preview off; else how
+each is drawn (`mathLook?`: LeAnTeX's layout, its message, or in the terminal the
+approximation). -/
 def mdLook (s : State) : Option Markdown.MathLook := s.mathLook?
 
 /-- The cell rectangles (x, y, w, h) of the drawn formulas of the editor, in screen order:
@@ -180,18 +105,13 @@ def mathCellRects (s : State) : Array (Nat × Nat × Nat × Nat) := Id.run do
           (t.x + lead - s.scrollCol, t.y + r, t.w - (lead - s.scrollCol), s.mathBlockRows sp)
   return out
 
-/-- Formulas known: ready (bitmaps drawn, and formulas LeAnTeX laid out), pending (bitmaps), failed
-(bitmaps, and formulas LeAnTeX rejects with the engine `lean`). -/
-def mathCounts (s : State) : Nat × Nat × Nat :=
-  let b := s.mathImgs.fold (init := (0, 0, 0)) fun (r, p, f) _ v => match v with
-    | .ready .. => (r + 1, p, f)
-    | .pending _ => (r, p + 1, f)
-    | .failed _ => (r, p, f + 1)
-  if !s.mathLeanOn then b else
-  s.texCache.fold (init := b) fun (r, p, f) k e =>
-    match e, TexMath.ofKey? k with
-    | .ok l, _ => if s.mathEngine == .lean || l.exact then (r + 1, p, f) else (r, p, f)
-    | .error _, _ => if s.mathEngine == .lean then (r, p, f + 1) else (r, p, f)
+/-- The formulas LeAnTeX knows in the GUI (`texCache`): laid out and rejected (the scripted GUI's
+`math` probe); none in the terminal. -/
+def mathCounts (s : State) : Nat × Nat :=
+  if !s.mathLeanOn then (0, 0) else
+  s.texCache.fold (init := (0, 0)) fun (r, f) _ e => match e with
+    | .ok _ => (r + 1, f)
+    | .error _ => (r, f + 1)
 
 end State
 

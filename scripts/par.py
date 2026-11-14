@@ -30,12 +30,19 @@ free at once (the kernel drops its locks). `--no-slot A,B,...`: jobs that only c
 own jobs take slots) start without one; `--no-slot '*'`: none takes a slot. Exit status: 0 when every job exited 0, else 1; 2 on a bad
 job file.
 
+A job's process group is ended with it: when the job's own process exits (its command ended, or a `timeout` inside
+it killed the command it ran), every process still in the job's process group gets SIGKILL before the job counts as
+done, so a test binary whose wrapper was killed cannot run on as an orphan. Only that group is signalled, never a
+process chosen by name. On macOS the exit is seen through kqueue before the job's process is reaped, so its group id
+cannot have been reused; elsewhere the group is signalled right after the reap.
+
 Python, not Lean: a small process pool for the shell test runners (bash 3.2 on macOS has no `wait -n`).
 """
 
 import argparse
 import fcntl
 import os
+import select
 import signal
 import subprocess
 import sys
@@ -100,6 +107,56 @@ def load_avg():
         return 0.0
 
 
+def end_group(pgid):
+    """SIGKILL every process left in process group `pgid` (a job's: its leader is the job's own process, started
+    by this runner in a new session); nothing when the group is empty."""
+    try:
+        os.killpg(pgid, signal.SIGKILL)
+    except OSError:
+        pass
+
+
+class Reaper:
+    """Waits for the jobs' processes and ends each one's process group before it is reaped (`end_group`): with
+    kqueue's exit notes where there are (macOS; the exited process stays unreaped, so its group id is still
+    reserved), else by `waitpid` first."""
+
+    def __init__(self):
+        """A kqueue when the platform has one."""
+        self.kq = select.kqueue() if hasattr(select, "kqueue") else None
+        self.exited = []
+
+    def watch(self, pid):
+        """Ask for the exit note of job process `pid` (one that has already exited is noted at once)."""
+        if self.kq is None:
+            return
+        ev = select.kevent(pid, filter=select.KQ_FILTER_PROC, flags=select.KQ_EV_ADD | select.KQ_EV_ONESHOT,
+                           fflags=select.KQ_NOTE_EXIT)
+        try:
+            self.kq.control([ev], 0, 0)
+        except OSError:
+            self.exited.append(pid)
+
+    def reap(self, timeout):
+        """One exited job process, its group ended and the process reaped: `(pid, status)`, or None when none
+        exited within `timeout` seconds."""
+        if self.kq is None:
+            pid, status = os.waitpid(-1, os.WNOHANG)
+            if pid == 0:
+                time.sleep(timeout)
+                return None
+            end_group(pid)
+            return pid, status
+        if not self.exited:
+            self.exited.extend(e.ident for e in self.kq.control(None, 16, timeout))
+        if not self.exited:
+            return None
+        pid = self.exited.pop(0)
+        end_group(pid)
+        _pid, status = os.waitpid(pid, 0)
+        return pid, status
+
+
 def allowed_jobs(n, load, cores):
     """How many jobs may run at once with N workers at this load: N up to one per core of load, then
     N x cores / load, at least 2 (and at most N)."""
@@ -159,6 +216,8 @@ def main(argv):
                 pass
         sys.exit(130 if sig == signal.SIGINT else 143)
 
+    reaper = Reaper()
+
     signal.signal(signal.SIGINT, kill_all)
     signal.signal(signal.SIGTERM, kill_all)
     sys.stderr.write("%s: %d jobs on %d worker(s), logs in %s\n" % (a.title, len(jobs), n, a.logs))
@@ -209,11 +268,15 @@ def main(argv):
             p = subprocess.Popen(["bash", "-c", cmd], stdin=subprocess.DEVNULL,
                                  stdout=open(log, "w"), stderr=subprocess.STDOUT, start_new_session=True)
             running[p.pid] = (p, i, time.time(), slot)
+            reaper.watch(p.pid)
             started[i] = time.time() - t_all
-        pid, status = os.waitpid(-1, os.WNOHANG) if running else (0, 0)
-        if pid == 0:
+        if not running:
             time.sleep(0.2)
             continue
+        got = reaper.reap(0.2)
+        if got is None:
+            continue
+        pid, status = got
         if pid not in running:
             continue
         p, i, t0, slot = running.pop(pid)

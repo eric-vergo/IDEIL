@@ -91,6 +91,10 @@ link itself, not what it names). -/
 @[extern "ideil_sys_rename"] opaque sysRename (src dst : @& String) : IO UInt64
 /-- The C binding of directory listing: the entry names, without `.` and `..`. -/
 @[extern "ideil_sys_list_dir"] opaque sysListDir (path : @& String) : IO (Array String)
+/-- The C binding of `removeAll` (`c/ideil_rmtree.c`): `path` unlinked when it is not a real
+directory, else emptied relative to its open descriptor (`openat` with `O_NOFOLLOW`, `fstatat`,
+`unlinkat`) and removed; at most 100 levels of folders. -/
+@[extern "ideil_sys_remove_tree"] opaque sysRemoveTree (path : @& String) : IO Unit
 /-- The C binding of `pipe(2)`: `(read end << 32) | write end`, both close-on-exec. -/
 @[extern "ideil_sys_pipe"] opaque sysPipe : IO UInt64
 /-- The C binding of `posix_spawnp` (`c/ideil_spawn.c`): `argv` (`argv[0]` looked up on `PATH`),
@@ -321,13 +325,11 @@ def remove (p : System.FilePath) : IO Unit := do
 
 /-- `rm -r` that never follows a symbolic link: a link anywhere in the tree, `p` itself included,
 is unlinked and nothing behind it is touched (a link to a folder outside `p`, to a file, a
-dangling link, a link cycle). Only a real directory (`lstat`) is listed and descended into, so
-the removal never leaves `p`. -/
-partial def removeAll (p : System.FilePath) : IO Unit := do
-  if (← lstat p).kind == .dir then
-    for e in ← listDir p do removeAll (p / e)
-    discard <| sysRmdir p.toString
-  else discard <| sysUnlink p.toString
+dangling link, a link cycle). Every step below `p` is taken relative to the open descriptor of
+the folder it is in (`sysRemoveTree`), never by a path from the top, so a folder another process
+swaps for a link while the removal runs cannot send it out of `p`: only `p`'s own path is resolved.
+Folders nested more than 100 levels deep are refused (the error names `p`). -/
+def removeAll (p : System.FilePath) : IO Unit := sysRemoveTree p.toString
 
 /-- Rename `src` to `dst`. -/
 def rename (src dst : System.FilePath) : IO Unit :=
@@ -697,5 +699,32 @@ ours. Pass 15 (SIGTERM) for a gentler first pass. -/
 def killAll (pids : Array Nat) (sig : UInt32 := 9) : IO Unit := do
   for p in pids do
     try discard <| sysKill p.toUInt64 sig catch _ => pure ()
+
+/-- Stop process `pid` (SIGSTOP, 17 on macOS), then each of its descendants the same way, a
+process before its children are listed (`pgrep -P`), at most `depth` levels; every process
+stopped, `pid` first. A stopped process cannot start another, so the list is the whole tree. -/
+partial def stopTree (pid : Nat) (depth : Nat := 6) : IO (Array Nat) := do
+  try discard <| sysKill pid.toUInt64 17 catch _ => pure ()
+  if depth == 0 then return #[pid]
+  -- the process is stopped, so its children stay as they are: `pgrep` may take its time (a
+  -- loaded machine took more than 2 s), and one that did not answer is asked once more
+  let ask : IO (Option Output) :=
+    try run { cmd := "pgrep", args := #["-P", toString pid] } (some 30000) catch _ => pure none
+  let o? ← match ← ask with
+    | some o => pure (some o)
+    | none => ask
+  let kids : Array Nat := match o? with
+    | some o => ((o.stdout.splitOn "\n").filterMap (·.trimAscii.toString.toNat?)).toArray
+    | none => #[]
+  let mut out := #[pid]
+  for k in kids do out := out ++ (← stopTree k (depth - 1))
+  return out
+
+/-- End process `pid` and every process under it, also one it starts while this runs: the tree is
+stopped (`stopTree`), then each member gets SIGKILL, which a stopped process takes. Listing the
+children first and signalling them after (`descendants`, `killAll`) misses a child started in
+between, which then runs on, holding the parent's pipes open. -/
+def killTree (pid : Nat) (depth : Nat := 6) : IO Unit := do
+  killAll (← stopTree pid depth)
 
 end Ideil.Rt.IO

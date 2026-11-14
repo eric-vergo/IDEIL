@@ -32,8 +32,6 @@ inductive Item where
   /-- A formula LeAnTeX laid out (`z`), its baseline origin at (`x`, `y`) hundredths of a point;
   `center`: a display formula, centred in the contents' width when drawn. -/
   | formula (x y : Nat) (z : TexMath.Sized) (center : Bool := false)
-  /-- A formula's bitmap (KaTeX's), its top-left at (`x`, `y`), `w × h` points. -/
-  | image (x y : Nat) (key : String) (w h : Nat) (center : Bool := false)
 deriving Inhabited
 
 /-- The contents laid out so far: the items, the next block's top and the widest line. -/
@@ -46,8 +44,6 @@ structure Flow where
   w : Nat := 0
   /-- A block has been placed (the next one gets `blockGap` above it). -/
   any : Bool := false
-  /-- The formulas of the contents (TeX, display), as the shell asks for their bitmaps. -/
-  formulas : Array (String × Bool) := #[]
 deriving Inhabited
 
 /-- What the hover's laid-out contents depend on: the answer and its rows, the width, the theme

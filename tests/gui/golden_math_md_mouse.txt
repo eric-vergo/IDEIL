@@ -4,7 +4,7 @@ wait 2000
 menu View Markdown: Open Preview
 wait 500
 expect 10000 kind = markdown
-expect 10000 math ~ pending 0 failed 0
+expect 10000 math ~ failed 0
 wait 500
 probe cursorpt
 probe targetrects

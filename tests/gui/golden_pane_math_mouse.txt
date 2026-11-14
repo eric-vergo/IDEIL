@@ -27,7 +27,7 @@ key Right
 key s-k
 key s-i
 expect 20000 hovertext ~ odd numbers
-expect 10000 math ~ pending 0
+expect 10000 math ~ ready
 wait 800
 probe cursorpt
 probe targetrects

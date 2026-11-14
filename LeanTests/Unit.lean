@@ -6,6 +6,7 @@ import Ideil.UI.Update
 import LeanTests.Support.Check
 import LeanTests.Support.TempDir
 import LeanTests.Support.Timing
+import LeanTests.Support.Units
 import Ideil.Project.Config
 import Ideil.Project.Session
 import Ideil.UI.View
@@ -31,8 +32,11 @@ The `ideil-test` executable: unit tests of the pure editor, UI, terminal and pro
 grouped in sections by subject (abbreviations, selection and clipboard, commands, editing, highlight
 cache, find and navigation, infoview, file tree, engine navigation, terminal, themes, git, diff,
 chrome, layout). Each section is a `def` taking the result counter; `main` runs them in order and
-prints the totals. The embedded-engine helpers that need `Lean.*` are in `LeanTests/Engine.lean`.
-Run it with `lake exe ideil-test`.
+prints the totals. Every line of `main` is a test unit (`LeanTests/Support/Units.lean`); the checks
+that bound a measured time are in timing units (`lexTiming`, `abbrevTiming`, `pasteTiming`,
+`VtT.timing`, `HighlightTests.timing`), which `scripts/qa.sh` runs in its `unit-timing` stage
+under the machine-wide timing lock, apart from the `unit` stage. The embedded-engine helpers that
+need `Lean.*` are in `LeanTests/Engine.lean`. Run it with `lake exe ideil-test`.
 -/
 
 open Ideil.Core Ideil.Term Ideil.UI
@@ -43,7 +47,7 @@ private def feed (s : State) (ks : List Key) : State × Array Cmd :=
 private def typeStr (s : State) (t : String) : State := (feed s (t.toList.map Key.char)).1
 
 open LeanTests.Support (Result count countPair failIndented disableHomeFiles withTempDir
-  withRtTempDir)
+  withRtTempDir notComparableNote)
 
 /-- One check; a failure prints `FAIL: <name>`. -/
 def check (r : IO.Ref Result) (name : String) (ok : Bool) : IO Unit :=
@@ -159,7 +163,11 @@ def lexTests (r : IO.Ref Result) : IO Unit := do
     overlay (lexSpans "a.b c") #[⟨2, 1, .property⟩, ⟨3, 2, .function⟩] ==
       #[⟨0, 1, .ident⟩, ⟨2, 3, .property⟩, ⟨3, 4, .function⟩, ⟨4, 5, .function⟩] &&
     overlay sp #[⟨0, 3, .other⟩] == sp)
-  -- timing: 10k mixed lines
+
+open Ideil.Lang in
+/-- The lexer's time on 10k mixed lines (a timing unit: the `unit-timing` stage runs it under the
+timing lock). -/
+def lexTiming (r : IO.Ref Result) : IO Unit := do
   let t := (← IO.monoMsNow) % 2   -- keeps the buffer a runtime value
   let tmpl : Array String := #[
     "theorem foo_bar (h h' : Nat) : h + h' = h' + h := by simp [Nat.add_comm] -- done",
@@ -255,7 +263,10 @@ def abbrevTests (r : IO.Ref Result) : IO Unit := do
   let (bv, pv) := run (keys "ab\\to")
   check r "abbrev pending valid" (pv.any fun p => p.valid bv && textOf bv p == "to" &&
     p.start == ⟨0, 2⟩)
-  -- timing: 10k lookups, a fifth of them misses
+
+open Ideil.Edit.Abbrev Ideil.Lang.Abbrev in
+/-- The abbreviation table's time on 10k lookups, a fifth of them misses (a timing unit). -/
+def abbrevTiming (r : IO.Ref Result) : IO Unit := do
   let n := table.size
   let t := (← IO.monoMsNow) % 2
   let ks := (Array.range (10000 + t)).map fun i =>
@@ -684,7 +695,7 @@ def cacheExact (s : State) : Bool :=
 private def typeStr (s : State) (t : String) : State :=
   t.toList.foldl (fun s c => (updateKey s (.char c)).1) s
 
-/-- The checks of the highlight cache, the layered row drawing and frame timing. -/
+/-- The checks of the highlight cache and the layered row drawing (the frame timing is `timing`). -/
 def run (res : IO.Ref (Nat × Nat)) : IO Unit := do
   let r := res
   let kw := (Theme.dark.token .keyword)
@@ -803,7 +814,16 @@ def run (res : IO.Ref (Nat × Nat)) : IO Unit := do
   let up2 := ss.applyEngineUpdate { path := some ss.doc.path, semTokens := some (sem "foo x y") }
   checkH r "semTokens for another path dropped"
     (up.cur.semTokens.isNone && up2.cur.semTokens.isSome)
-  -- 8. timing: 50k lines, cursor at the end
+where
+  feed' (s : State) (ks : List Key) : State := ks.foldl (fun s k => (updateKey s k).1) s
+
+/-- The frame timing on 50k lines, cursor at the end: the first frame and the frame after a
+keystroke (a timing unit: the `unit-timing` stage runs it under the timing lock, where a failure
+above the core-count load is reported not comparable). Its checks go through `count`, which holds
+them back while the unit runs there. -/
+def timing (res : IO.Ref Result) : IO Unit := do
+  let checkH (name : String) (ok : Bool) (detail : String) : IO Unit :=
+    count res name ok fun _ => failIndented name detail
   let t := (← IO.monoMsNow) % 2   -- keeps the buffer a runtime value
   let tmpl : Array String := #[
     "theorem foo_bar (h h' : Nat) : h + h' = h' + h := by",
@@ -847,13 +867,11 @@ def run (res : IO.Ref (Nat × Nat)) : IO Unit := do
     frame after a keystroke {f2} ms CPU ({t3 - t2} ms wall)"
   -- 150 ms: 85 ms on an M4 Pro, 118–126 ms on the M2 Ultra
   -- (docs/decisions/mac-m2-ultra-timing.md)
-  checkH r "50k first frame < 150 ms" (f1 < 150 && (scrBig.get 0 0).ch != '\x00')
+  checkH "50k first frame < 150 ms" (f1 < 150 && (scrBig.get 0 0).ch != '\x00')
     s!"{f1} ms CPU, {w1} ms wall{again}"
-  checkH r "50k keystroke frame < 100 ms" (f2 < 100 && sBig2.cur.hl.lastLexed ≤ 2 &&
+  checkH "50k keystroke frame < 100 ms" (f2 < 100 && sBig2.cur.hl.lastLexed ≤ 2 &&
     (scrBig2.get 0 0).ch != '\x00')
     s!"{f2} ms CPU, {t3 - t2} ms wall, lexed {sBig2.cur.hl.lastLexed}"
-where
-  feed' (s : State) (ks : List Key) : State := ks.foldl (fun s k => (updateKey s k).1) s
 
 end HighlightTests
 
@@ -2006,22 +2024,6 @@ def semanticTests (r : IO.Ref Result) : IO Unit := do
   check r "vt grow pulls rows back from scrollback (QA6-104)"
     (gr.rowText 0 == "line1" && gr.rowText 7 == "line8" && gr.rowText 8 == "$" && gr.cur.row == 8 &&
      gr.scrollback.size == 0)
-  -- emulator throughput: `seq 1 300000` (about 2 MB) in 64 KB chunks under 1 s
-  let seqOut := Id.run do
-    let mut b := ByteArray.empty
-    for i in [1:300001] do b := b ++ (toString i ++ "\r\n").toUTF8
-    return b
-  let feedAll (_ : Unit) : VtScreen := Id.run do
-    let mut vtp := VtScreen.new 120 12
-    let mut off := 0
-    while off < seqOut.size do
-      vtp := (vtp.feed (seqOut.extract off (off + 65536))).takeReplies.1
-      off := off + 65536
-    return vtp
-  let (vtp, dt, wall) ← LeanTests.Support.timedPure feedAll
-  IO.println s!"vt throughput: {seqOut.size} bytes in {dt} ms CPU ({wall} ms wall)"
-  check r "vt feeds 2 MB of seq output under 1 s (QA6-108)"
-    (dt < 1000 && vtp.rowText 10 == "300000")
   let few := (vfeed (VtScreen.new 10 5) "ab").resize 10 2
   check r "vt shrink with the cursor on top drops blank bottom rows"
     (few.rowText 0 == "ab" && few.scrollback.size == 0)
@@ -2048,10 +2050,30 @@ private def throughput (r : IO.Ref Result) : IO Unit := do
   IO.println s!"vt: {b.size} bytes fed in {ms} ms CPU ({wall} ms wall)"
   check r "vt 1 MB < 500 ms" (ms < 500 && n ≥ 2000 && n ≤ 2256)
 
-/-- The VT emulator checks. -/
+/-- The VT emulator checks (its throughput is `timing`). -/
 def run (r : IO.Ref Result) : IO Unit := do
   fixtureTests r
   semanticTests r
+
+/-- The VT emulator's throughput (a timing unit: the `unit-timing` stage runs it under the timing
+lock): `seq` output and SGR-heavy text. -/
+def timing (r : IO.Ref Result) : IO Unit := do
+  -- emulator throughput: `seq 1 300000` (about 2 MB) in 64 KB chunks under 1 s
+  let seqOut := Id.run do
+    let mut b := ByteArray.empty
+    for i in [1:300001] do b := b ++ (toString i ++ "\r\n").toUTF8
+    return b
+  let feedAll (_ : Unit) : VtScreen := Id.run do
+    let mut vtp := VtScreen.new 120 12
+    let mut off := 0
+    while off < seqOut.size do
+      vtp := (vtp.feed (seqOut.extract off (off + 65536))).takeReplies.1
+      off := off + 65536
+    return vtp
+  let (vtp, dt, wall) ← LeanTests.Support.timedPure feedAll
+  IO.println s!"vt throughput: {seqOut.size} bytes in {dt} ms CPU ({wall} ms wall)"
+  check r "vt feeds 2 MB of seq output under 1 s (QA6-108)"
+    (dt < 1000 && vtp.rowText 10 == "300000")
   throughput r
 
 end VtT
@@ -4039,10 +4061,10 @@ def run (r : IO.Ref Result) : IO Unit := do
 
 end ChromeT
 
-/-- Runs every unit test group and prints the totals; the exit code is 1 on any failure. -/
-def main : IO UInt32 := do
-  let r ← IO.mkRef ({} : Result)
-  disableHomeFiles  -- never the user's ~/.config/ideil/ files (Support.Check)
+/-- The checks written in this file's `main` before it was split into units: editing, undo, quit,
+paste, paging, the key reference, the input decoder, the event reducer, diagnostics, build output,
+layout, colour, panes, overlays and wide characters. -/
+def coreChecks (r : IO.Ref Result) : IO Unit := do
   let s0 : State := {}
   -- typing, newline, backspace, delete
   let s := typeStr s0 "héllo"
@@ -4103,28 +4125,19 @@ def main : IO UInt32 := do
   let (d, k3) := ({} : Input.Decoder).feed "\x1b[200~x\ny".toUTF8
   let (_, k4) := d.feed "\x1b[201~z".toUTF8
   check r "paste across chunks" (k3.isEmpty && k4 == #[.paste "x\ny", .char 'z'])
-  -- a 2 MB (40 000-line) bracketed paste in 4 KB chunks, decoded, applied and
-  -- rendered < 1 s
-  let bigPaste := String.join
-    ((List.range 40000).map fun i => s!"def p{i} := {i} -- padding padding padding\n")
-  let bytes := ("\x1b[200~" ++ bigPaste ++ "\x1b[201~").toUTF8
-  let t0 ← IO.monoMsNow
-  let mut pd : Input.Decoder := {}
-  let mut pevs : Array Event := #[]
-  for i in [0:(bytes.size + 4095) / 4096] do
-    let (d', es) := pd.feedEvents (bytes.extract (i * 4096) ((i + 1) * 4096))
-    pd := d'; pevs := pevs ++ es.map Event.ofInput
-  let t1 ← IO.monoMsNow
-  let ps := pevs.foldl (fun s e => (update s e).1) ({ cols := 100, rows := 24 } : State)
-  let lines := ps.buf.lines.size
-  let t2 ← IO.monoMsNow
-  let scr := render ps 100 24
-  let t3 ← IO.monoMsNow
-  let ok := pevs.size == 1 && lines == 40001 && scr.rows == 24
-  IO.println s!"QA6-A10 2 MB paste: decode {t1 - t0} ms, apply {t2 - t1} ms, render {t3 - t2} ms"
-  check r
-    s!"2 MB paste < 1 s (QA6-A10): decode {t1 - t0} ms, apply {t2 - t1} ms, render {t3 - t2} ms"
-    (ok && t3 - t0 < 1000)
+  -- a read timeout inside a paste (the writer paused): the paste stays open, so its rest is pasted,
+  -- not typed; it is delivered after `pasteQuietMs` of silence; outside a paste a timeout flushes
+  let (pd1, pe1) := ({} : Input.Decoder).feedEvents "\x1b[200~x\ny".toUTF8
+  let (pd2, pe2) := pd1.timeout 60
+  let (_, pe3) := pd2.feedEvents "z \\alpha (\x1b[201~a".toUTF8
+  check r "a paste that pauses for a read timeout stays one paste (its rest is not typed)"
+    (pe1.isEmpty && pe2.isEmpty && pd2.paste?.isSome &&
+      pe3 == #[.key (.paste "x\nyz \\alpha ("), .key (.char 'a')])
+  let (pd4, pe4) := pd1.timeout Input.pasteQuietMs
+  check r "a paste silent for pasteQuietMs is delivered and ends"
+    (pe4 == #[.key (.paste "x\ny")] && pd4.paste?.isNone && Input.pasteQuietMs == 5000)
+  check r "a read timeout outside a paste flushes a bare Esc"
+    (((({} : Input.Decoder).feedEvents "\x1b".toUTF8).1.timeout 60).2 == #[InputEvent.key .esc])
   -- events with modifiers, SGR mouse, focus, Alt; the key view is unchanged
   let evs (t : String) : Array InputEvent := (({} : Input.Decoder).feedEvents t.toUTF8).2
   check r "shift-up: key view" (Input.decodeString "\x1b[1;2A" == #[.up])
@@ -4153,7 +4166,8 @@ def main : IO UInt32 := do
   check r "base64" (Base64.encode "".toUTF8 == "" && Base64.encode "f".toUTF8 == "Zg==" &&
     Base64.encode "fo".toUTF8 == "Zm8=" && Base64.encode "foo".toUTF8 == "Zm9v" &&
     Base64.encode "foobar".toUTF8 == "Zm9vYmFy" && Base64.encode "é".toUTF8 == "w6k=")
-  check r "osc52" (Ansi.osc52 "hi" == "\x1b]52;c;aGk=\x07" && Ansi.osc2 "a\x07b" == "\x1b]2;ab\x07")
+  check r "osc52"
+    (Ansi.osc52 "hi" == "\x1b]52;c;aGk=\x07" && Ansi.osc2 "a\x07b" == "\x1b]2;a b\x07")
   -- the event reducer
   let sd0 := typeStr s0 "x"
   let (sc1, cc1) := update sd0 .closeRequest
@@ -4472,8 +4486,57 @@ def main : IO UInt32 := do
     (update sWide
     (.mouse { kind := .press, button := .left, col := State.textLeft + 2, row := 0 })).1
   check r "click on wide glyph" (sClick.buf.cur.col == 0 && sClick2.buf.cur.col == 1)
+
+/-- A 2 MB (40,000-line) bracketed paste in 4 KB chunks, decoded, applied and rendered in under a
+second (a timing unit: the `unit-timing` stage runs it under the timing lock). -/
+def pasteTiming (r : IO.Ref Result) : IO Unit := do
+  let bigPaste := String.join
+    ((List.range 40000).map fun i => s!"def p{i} := {i} -- padding padding padding\n")
+  let bytes := ("\x1b[200~" ++ bigPaste ++ "\x1b[201~").toUTF8
+  let t0 ← IO.monoMsNow
+  let mut pd : Input.Decoder := {}
+  let mut pevs : Array Event := #[]
+  for i in [0:(bytes.size + 4095) / 4096] do
+    let (d', es) := pd.feedEvents (bytes.extract (i * 4096) ((i + 1) * 4096))
+    pd := d'; pevs := pevs ++ es.map Event.ofInput
+  let t1 ← IO.monoMsNow
+  let ps := pevs.foldl (fun s e => (update s e).1) ({ cols := 100, rows := 24 } : State)
+  let lines := ps.buf.lines.size
+  let t2 ← IO.monoMsNow
+  let scr := render ps 100 24
+  let t3 ← IO.monoMsNow
+  let ok := pevs.size == 1 && lines == 40001 && scr.rows == 24
+  IO.println s!"QA6-A10 2 MB paste: decode {t1 - t0} ms, apply {t2 - t1} ms, render {t3 - t2} ms"
+  check r
+    s!"2 MB paste < 1 s (QA6-A10): decode {t1 - t0} ms, apply {t2 - t1} ms, render {t3 - t2} ms"
+    (ok && t3 - t0 < 1000)
+
+/-- The theme data's checks (`ThemeTests.run` counts its own pair), added to `r`. -/
+def themeTests (r : IO.Ref Result) : IO Unit := do
+  let (tp, tf) ← ThemeTests.run
+  r.modify fun x => { x with passed := x.passed + tp, failed := x.failed + tf }
+
+/-- The highlighting and decoration checks (`HighlightTests.run` counts a pair), added to `r`. -/
+def highlightTests (r : IO.Ref Result) : IO Unit := do
+  let hr ← IO.mkRef ((0, 0) : Nat × Nat)
+  HighlightTests.run hr
+  let (hp, hf) ← hr.get
+  r.modify fun x => { x with passed := x.passed + hp, failed := x.failed + hf }
+
+/-- Runs every unit test group and prints the totals; the exit code is 1 on any failure. Each line
+`f … r` below is a test unit (`LeanTests/Support/Units.lean`): `IDEIL_TEST_SHARD=1/1` runs the
+untimed ones (the `unit` stage of `scripts/qa.sh`), `IDEIL_TEST_SHARD=timing` the timing units one
+after the other under the timing lock (the `unit-timing` stage); nothing set runs them all in
+order. -/
+def main : IO UInt32 := units% do
+  let r ← IO.mkRef ({} : Result)
+  disableHomeFiles  -- never the user's ~/.config/ideil/ files (Support.Check)
+  coreChecks r
+  pasteTiming r  -- a timing unit
   lexTests r
+  lexTiming r  -- a timing unit
   abbrevTests r
+  abbrevTiming r  -- a timing unit
   multiDocTests r
   p1Tests r
   p4Tests r
@@ -4488,10 +4551,9 @@ def main : IO UInt32 := do
   e1bTests r
   u4Tests r
   VtT.run r
+  VtT.timing r  -- a timing unit
   EncodeT.run r
-  -- theme data
-  let (tp, tf) ← ThemeTests.run
-  r.modify fun x => { x with passed := x.passed + tp, failed := x.failed + tf }
+  themeTests r  -- theme data
   TermT.run r
   SearchT.run r
   GitT.run r
@@ -4499,15 +4561,11 @@ def main : IO UInt32 := do
   ThemeEdT.run r
   CodeActionsT.run r
   ChromeT.run r
-
-  -- highlighting and decorations
-  let hr ← IO.mkRef ((0, 0) : Nat × Nat)
-  HighlightTests.run hr
-  let (hp, hf) ← hr.get
-  r.modify fun x => { x with passed := x.passed + hp, failed := x.failed + hf }
+  highlightTests r  -- highlighting and decorations
+  HighlightTests.timing r  -- a timing unit
   -- last: fork()ing children leaves the parent's pages copy-on-write for a while, which
   -- slowed the 50k-line first-frame timing above by ~15 ms
   PtyT.run r
   let res ← r.get
-  IO.println s!"unit: {res.passed} passed, {res.failed} failed"
+  IO.println s!"unit: {res.passed} passed, {res.failed} failed{← notComparableNote}"
   return if res.failed == 0 then 0 else 1

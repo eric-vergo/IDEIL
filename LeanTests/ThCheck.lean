@@ -9,9 +9,9 @@ import LeanTests.ThPixel
 # The theme designer's Check page
 
 Run from `LeanTests/Gui.lean`'s `main`: the model's checks in the stub suite (`run`); the checks
-that probe scenes with `IDEIL_TH_ONLY=1` (the `th-provenance` stage of `scripts/qa.sh`) or alone
-with `IDEIL_TH7_ONLY=1` (`runAll`, `runTiming`), in the terminal, the GUI drawn in cells and the
-pixel GUI (1440 × 900):
+that probe scenes as a unit of the stub suite's shards (with the designer's other suites alone:
+`IDEIL_TH_ONLY=1`) or alone with `IDEIL_TH7_ONLY=1` (`runAll`, `runTiming`), in the terminal, the
+GUI drawn in cells and the pixel GUI (1440 × 900):
 
 1. the Check list equals the judged failing measured pairs, distinct and worst first, then the
    declared pairs of the slots no front end draws; each failure has its two rows;

@@ -11,11 +11,13 @@ import Ideil.UI.TrustPolicy
 # Workspace trust: the store on disk
 
 The trust records (`Ideil.UI.TrustStore`: one canonical real path per line, a record covering
-everything below it) live in `IDEIL_HOME/trust`, the settings directory's `trust` file. The
-variable `IDEIL_TRUST` overrides it: `off` switches trust off (in the test build only,
-`Ideil.Rt.TestHooks.trustOffAllowed`; the product ignores it), an absolute path names another
-file (the test suites' fixture roots, or an empty file for the tests of trust itself); see
-`Ideil.UI.TrustMode.of`. Trust is on by default (`onByDefault`): an unset `IDEIL_TRUST` means the
+everything below it) live in `IDEIL_HOME/trust`, the settings directory's `trust` file. In the
+test build the variable `IDEIL_TRUST` (the `trust` hook, `Ideil.Rt.TestHooks`) overrides it: `off`
+switches trust off, an absolute path names another file (the test suites' fixture roots, or an
+empty file for the tests of trust itself); see `Ideil.UI.TrustMode.of`. The product reads no such
+variable: its records are the settings folder's own, so no setting of the environment can name a
+file that trusts every folder. Trust is on by default (`onByDefault`): an unset `IDEIL_TRUST` means
+the
 settings directory's `trust` file. When there is no settings directory (`IDEIL_HOME=off`, no
 `HOME` or not an absolute one) and `IDEIL_TRUST` is unset, **Trust** records in memory for this run
 (`sessionGrants`), and the editor says once that the trust is kept until it quits. The test suites
@@ -48,10 +50,11 @@ def onByDefault : Bool := true
 /-- A mode set by a test main in place of `IDEIL_TRUST` (`none`: the environment decides). -/
 initialize override : IO.Ref (Option TrustMode) ← IO.mkRef none
 
-/-- The trust mode of this process: `override`, else `IDEIL_TRUST` in the settings directory. -/
+/-- The trust mode of this process: `override`, else the test build's `trust` hook
+(`IDEIL_TRUST`), else the settings directory's file. -/
 def mode : IO TrustMode := do
   if let some m ← override.get then return m
-  return TrustMode.of (← IO.getEnv "IDEIL_TRUST") (← ConfigDir.dir) onByDefault
+  return TrustMode.of (← Ideil.Rt.TestHooks.get .trust) (← ConfigDir.dir) onByDefault
     (← Ideil.Rt.TestHooks.trustOffAllowed)
 
 /-- The records made in this run while trust has no store file only because there is no
@@ -63,7 +66,7 @@ unset or empty): records are then kept in memory for this run (`sessionGrants`).
 of `IDEIL_TRUST` that names no file fails closed, with no records. -/
 def sessionOnly (m : TrustMode) : IO Bool := do
   if m != .store none || (← override.get).isSome then return false
-  return ((← IO.getEnv "IDEIL_TRUST").getD "").isEmpty && (← ConfigDir.dir).isNone
+  return ((← Ideil.Rt.TestHooks.get .trust).getD "").isEmpty && (← ConfigDir.dir).isNone
 
 /-- The records of `m` (none when trust is off, there is no file, or it cannot be read; this
 run's `sessionGrants` when `sessionOnly`). -/
@@ -76,17 +79,7 @@ def entries (m : TrustMode) : IO (Array String) := do
 `/tmp/x` and `/private/tmp/x` are one path. A path that does not exist yet (a new file not saved)
 is its nearest existing ancestor's canonical spelling followed by the rest, so a record of a folder
 covers a new file in it whichever spelling opened it. -/
-def canonical (p : System.FilePath) : IO String := do
-  let abs ← absolutize p
-  let mut d := abs
-  let mut rest : List String := []
-  for _ in [0:64] do
-    if ← d.pathExists then break
-    match d.parent, d.fileName with
-    | some up, some name => if up == d then break else rest := name :: rest; d := up
-    | _, _ => break
-  let base ← ConfigDir.canonical d.toString
-  return rest.foldl (fun (acc n : String) => (System.FilePath.mk acc / n).toString) base
+def canonical (p : System.FilePath) : IO String := ConfigDir.canonicalPath p
 
 /-- The trust of path `p` (a folder or a file), from the store. -/
 def levelOf (p : System.FilePath) : IO Trust := do
@@ -101,10 +94,12 @@ def workspaceSubject (path : System.FilePath) : IO System.FilePath := do
   | some ws => return ws.root
   | none => return path
 
-/-- The directory whose configuration git reads in `root`: the nearest one at or above `root`
-with a `.git` (a directory, or a file for a worktree or submodule), else `root`. -/
+/-- The directory whose configuration git reads in `root`: the nearest one at or above `root`'s
+real path (`canonical`: git finds the repository from the physical folder, so through a link it
+walks the target's parents, not the link's) with a `.git` (a directory, or a file for a worktree or
+submodule), else that real path. -/
 def gitSubject (root : System.FilePath) : IO System.FilePath := do
-  let abs ← absolutize root
+  let abs := System.FilePath.mk (← canonical root)
   let mut d := abs
   for _ in [0:64] do
     if ← (d / ".git").pathExists then return d
@@ -156,8 +151,11 @@ def file? : IO (Option System.FilePath) := do
   | _ => return none
 
 /-- Record `p` (a folder or a loose file) as trusted, by its canonical path (in `sessionGrants`
-when `sessionOnly`); `false` when there is no store file or it could not be written. -/
+when `sessionOnly`); `false` when there is no store file, it could not be written, or the path
+cannot be recorded as itself (`TrustStore.recordable`: a line break, a control character or a
+blank at an edge in it). -/
 def grant (p : System.FilePath) : IO Bool := do
+  unless TrustStore.recordable (← canonical p) do return false
   let some f ← file? | do
     if !(← sessionOnly (← mode)) then return false
     let c := TrustStore.dropSlashes (← canonical p)

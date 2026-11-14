@@ -242,6 +242,23 @@ def runQueued : IO Unit := do
       runUnitNow p name i act
   IO.println s!"units: {mine} claimed here of {qs.size} untimed"
 
+/-- A latency check outside the timing stage (a suite without timing units, such as the engine
+suite, whose bound is on a round trip between processes): it counts as `check` would, except that
+a failure while the 1-minute load average is above `timingMaxLoad` prints
+`NOT COMPARABLE: <name> (load <l> > <max>)` on stderr and counts as not comparable instead of
+failed, as the timing stage reports a timing unit's failure. The check's own condition is unchanged:
+the functional half of such a property belongs in a check of its own, with a wait that does not
+measure the machine. -/
+def loadBoundCheck (check : String → Bool → String → IO Unit) (name : String) (ok : Bool)
+    (detail : String) : IO Unit := do
+  if ok then return ← check name ok detail
+  let load ← loadAvg
+  let maxLoad ← timingMaxLoad
+  if load > maxLoad then
+    IO.eprintln s!"NOT COMPARABLE: {name} (load {load} > {maxLoad}; {detail})"
+    notComparable.modify (· + 1)
+  else check name ok detail
+
 /-- `, <n> not comparable` when timing checks were reported not comparable, else `""` (for a test
 main's totals line). -/
 def notComparableNote : IO String := do

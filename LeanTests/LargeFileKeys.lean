@@ -49,8 +49,7 @@ def bigState (n : Nat) : State :=
   let s := V1Pixel.guiPx 1440 900 (m := { icons := true })
   let d : EditorDoc :=
     ({ buf := Buffer.ofLines (bigLines n), doc := { path := "/w/big.lean" } } : EditorDoc).withLang
-  let s := { s with docs := #[d], active := 0, mathPreview := State.mathPreviewDefault,
-                    mathRender := true }
+  let s := { s with docs := #[d], active := 0, mathPreview := State.mathPreviewDefault }
   let s := s.withChrome (some "on")
   let (cols, rows) := PxFrame.gridFor s s.pxGeom.get!
   ({ s with cols, rows }.ensureVisible).prepareFrame

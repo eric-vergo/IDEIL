@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Project.Serve
 import Ideil.Core.Url
 import LeanTests.Fuzz.Harness
+import LeanTests.Fuzz.Project
 
 /-!
 # Fuzz runner
@@ -24,7 +25,9 @@ into its log folder, so a stage never changes the tree).
 
 **The self-test** plants bugs in copies of two real parsers (the static server's range header,
 the percent-encoding round trip) and one panic, and checks that the runner finds each, shrinks
-it to the smallest failing input, catches the panic, and replays a written case.
+it to the smallest failing input, catches the panic, and replays a written case. It also plants a
+writer bug in the recovery copy's and the session's round trips and checks that the targets'
+own generators (`Project.copyGen`, `Project.sessionGen`) find it at the fixed seed.
 -/
 
 namespace LeanTests.Fuzz
@@ -57,6 +60,10 @@ structure Outcome where
   ms : Nat
   /-- The first failure, shrunk: the input, the input before shrinking, the message. -/
   failure : Option (ByteArray × ByteArray × String) := none
+  /-- Inputs that reached the oracle (`Target.reaches`; 0 when the target does not count). -/
+  reached : Nat := 0
+  /-- Too few inputs reached the oracle (`Target.minReachPct`): why. -/
+  reachFail : Option String := none
 
 /-- Write `b` as a case of `t` under `dir`; the path. -/
 def writeCase (dir : System.FilePath) (t : String) (b : ByteArray) : IO System.FilePath := do
@@ -67,7 +74,8 @@ def writeCase (dir : System.FilePath) (t : String) (b : ByteArray) : IO System.F
   return p
 
 /-- Run `t` on `cfg.count` (times its weight) inputs; stop at the first failure, shrink it, and
-write it (when `cfg.write`). Prints one line, and the failure. -/
+write it (when `cfg.write`). Counts the inputs that reach the oracle (`Target.reaches`) and fails a
+run where they are fewer than `Target.minReachPct` percent. Prints one line, and the failure. -/
 def runTarget (cfg : RunCfg) (t : Target) : IO Outcome := do
   let n := cfg.count * t.weight / 4
   let mut st := startState cfg t.name
@@ -75,10 +83,13 @@ def runTarget (cfg : RunCfg) (t : Target) : IO Outcome := do
   let mut done := 0
   let mut failure := none
   let mut known : List String := []
+  let mut reached := 0
   for _ in [0:n] do
     let (b, st') := t.gen.run st
     st := st'
     done := done + 1
+    if let some r := t.reaches then
+      if r b then reached := reached + 1
     if let some msg ← runCheck t b then
       if let some bug := t.knownOpen b then
         if !known.contains bug then known := known ++ [bug]
@@ -90,17 +101,27 @@ def runTarget (cfg : RunCfg) (t : Target) : IO Outcome := do
   let ms := (← IO.monoMsNow) - t0
   let say (s : String) : IO Unit := unless cfg.quiet do IO.println s
   let open_ := if known.isEmpty then "" else s!" (known open: {", ".intercalate known})"
+  -- how many inputs the oracle really checked, for the targets that count it
+  let pct := reached * 100 / max done 1
+  let reach := if t.reaches.isNone then "" else s!", oracle reached on {reached} ({pct} %)"
+  let reachFail := if t.reaches.isSome && failure.isNone && pct < t.minReachPct then
+    some s!"the oracle was reached on {pct} % of the inputs, below {t.minReachPct} %" else none
   match failure with
-  | none => say s!"{t.name}: {done} inputs, {ms} ms, ok{open_}"
+  | none =>
+    match reachFail with
+    | none => say s!"{t.name}: {done} inputs, {ms} ms, ok{reach}{open_}"
+    | some why =>
+      say s!"{t.name}: {done} inputs, {ms} ms, FAILED{reach}"
+      say s!"FAIL: {t.name}: {why}"
   | some (small, orig, msg) =>
-    say s!"{t.name}: {done} inputs, {ms} ms, FAILED"
+    say s!"{t.name}: {done} inputs, {ms} ms, FAILED{reach}"
     say s!"FAIL: {t.name}: {msg}"
     say s!"  input ({small.size} bytes, shrunk from {orig.size}): {showInput small}"
     if cfg.write then
       let p ← writeCase cfg.found t.name small
       say s!"  written to {p}"
   (← IO.getStdout).flush
-  return { inputs := done, ms, failure }
+  return { inputs := done, ms, failure, reached, reachFail }
 
 /-- What replaying the stored cases found. -/
 structure ReplayResult where
@@ -179,6 +200,16 @@ private def plantedPanicTarget : Target := .pure "planted-panic" "a planted pani
     let i := if b.toList.contains 35 then b.size + 3 else 0
     expect (xs[i]! < 10) fun _ => "unreachable"
 
+/-- The recovery copy round trip (the `recovery-copy` target's generator and oracle) against a
+writer with a planted bug: the root gets an extra `x`. -/
+private def plantedCopyTarget : Target := .pure "planted-copy" "a planted copy writer bug"
+  Project.copyGen (Project.copyOracle fun c => { c with root := c.root ++ "x" }.encode)
+
+/-- The session round trip (the `settings-session` target's generator and oracle) against a writer
+with a planted bug: the root gets an extra `x`. -/
+private def plantedSessionTarget : Target := .pure "planted-session" "a planted session writer bug"
+  Project.sessionGen (Project.sessionOracle fun s => { s with root := s.root ++ "x" }.toText)
+
 /-- Whether every input of `b` with one byte fewer passes `t`: the shrunk input is 1-minimal. -/
 private def minimal (t : Target) (b : ByteArray) : IO Bool := do
   for i in [0:b.size] do
@@ -186,7 +217,8 @@ private def minimal (t : Target) (b : ByteArray) : IO Bool := do
   return true
 
 /-- The self-test: each planted bug found at the fixed seed and shrunk to a 1-minimal input (the
-encoding bug to the single byte `%`), the planted panic caught, a written case replayed. The
+encoding bug to the single byte `%`), the planted panic caught, the planted writer bugs of the
+copy and session round trips found, a written case replayed. The
 number of failed checks (each printed as `FAIL: selftest …`). -/
 def selftest (scratch : System.FilePath) : IO Nat := do
   let cfg : RunCfg := { found := scratch, count := 2000, quiet := true }
@@ -212,6 +244,11 @@ def selftest (scratch : System.FilePath) : IO Nat := do
   | some (b, _, msg) =>
     failed := failed + (← check "panic caught" ((msg.splitOn "index out of bounds").length > 1) msg)
     failed := failed + (← check "panic shrunk to #" (b == "#".toUTF8) (showInput b))
+  -- the round trips whose generators once never reached their oracle find a planted writer bug
+  for (name, t) in [("copy", plantedCopyTarget), ("session", plantedSessionTarget)] do
+    let o ← runTarget { cfg with write := false } t
+    failed := failed + (← check s!"{name} round trip found" o.failure.isSome
+      s!"the planted {name} writer bug was missed in {o.inputs} inputs")
   let rr ← replay scratch [plantedRangeTarget, plantedUrlTarget, plantedPanicTarget] (quiet := true)
   failed := failed + (← check "cases replayed" (rr.cases == 3 && rr.failed == 3)
     s!"{rr.cases} cases, {rr.failed} failed")

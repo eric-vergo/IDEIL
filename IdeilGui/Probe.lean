@@ -58,8 +58,8 @@ the text on screen, the named targets) instead of on pixels.
   (`Dark Light IDEiL Light`), `<shown> pending` before it is drawn, `off`.
 * `themeslot`: the theme designer's selection as the probe line names it (`chrome.status bg`,
   `token.keyword`, `seed keyword`; `none` on another tab).
-* `math`: `ready R pending P failed F drawn D` (formulas known: bitmaps and LeAnTeX's layouts;
-  drawn this frame: bitmaps and formulas LeAnTeX laid out).
+* `math`: `ready R failed F drawn D` (the formulas LeAnTeX laid out and rejected; the formulas
+  drawn this frame).
 * `store`: `ops N pool B dropped D cut C`: the GUI's op store after the last frame that sent its
   chrome (its entries, its pool bytes, the ops it dropped for want of room: always 0 unless memory
   ran out) and the formulas that frame left out so that its chrome fits (0 unless it held hundreds
@@ -237,11 +237,9 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   | ["picksel"] => match s.overlay with  -- the quick pick's selected row
     | some (.quickPick q) => (q.selected?.map (·.label)).getD "none"
     | _ => "none"
-  | ["math"] =>  -- the formulas known and the ones drawn this frame
-    let (r, p, f) := s.mathCounts
-    let drawn := (scr.images.filter fun d => match d.src with | .mem _ => true | _ => false).size +
-      scr.formulas.size
-    s!"ready {r} pending {p} failed {f} drawn {drawn}"
+  | ["math"] =>  -- the formulas laid out and rejected, and the ones drawn this frame
+    let (r, f) := s.mathCounts
+    s!"ready {r} failed {f} drawn {scr.formulas.size}"
   | ["cursorpt"] => match scr.cursorPt with
     | some (x, y) => s!"{x} {y}"
     | none => "none"

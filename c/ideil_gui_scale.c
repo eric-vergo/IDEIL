@@ -8,8 +8,6 @@
 #include "ideil_gui.h"
 #include <rlgl.h>
 #include <string.h>
-#include <objc/message.h>
-#include <objc/runtime.h>
 static RenderTexture2D g_big; static int g_bw = 0, g_bh = 0, g_on = -1, g_active = 0;
 int ideil_gui_offscreen(void) {  /* 1 when IDEIL_GUI_SCALE=2 and the backing is 1x */
   if (g_on < 0) { const char *e = getenv("IDEIL_GUI_SCALE"); g_on = e && !strcmp(e, "2"); }
@@ -51,15 +49,4 @@ int ideil_gui_target_end(void) {
   return 1;
 }
 void ideil_gui_target_unload(void) { if (g_bw) UnloadRenderTexture(g_big); g_bw = g_bh = 0; }  /* the 2x texture freed */
-/* The math view (c/ideil_gui_math.m) typesets at the window's device scale; offscreen it is told 2x
- * (WebKit's `_setOverrideDeviceScaleFactor:`, the hook of WebKit's own tests) so the formula bitmaps
- * are drawn at 2x, not a 1x rendering scaled up. Without that method nothing is set. */
-static int g_wk2 = 0;  /* 1: the math view renders at 2x */
-void ideil_gui_wk_scale(void *view) {
-  if (!view || !ideil_gui_offscreen()) return;
-  SEL s = sel_registerName("_setOverrideDeviceScaleFactor:"), r = sel_registerName("respondsToSelector:");
-  if (((BOOL (*)(void *, SEL, SEL))objc_msgSend)(view, r, s)) { ((void (*)(void *, SEL, double))objc_msgSend)(view, s, 2.0); g_wk2 = 1; }
-}
-/* The device scale the math view's snapshots are rendered at (the snapshot width is in its points). */
-double ideil_gui_wk_div(double screen) { return g_wk2 ? 2.0 : screen; }
 #endif

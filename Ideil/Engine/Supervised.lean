@@ -92,7 +92,8 @@ structure Conn extends Client.Link where
   /-- The worker said `hello` (it started). -/
   hello : IO.Ref Bool
   /-- The worker's process id: the spawned child's until `hello`, then the one `hello` reports.
-  They differ when `IDEIL_WORKER_EXE` is a wrapper that starts the worker as its own child, and
+  They differ when a test's worker (`findWorker`) is a wrapper that starts the worker as its own
+  child, and
   the watchdog must sample the worker, not the wrapper. -/
   pid : IO.Ref Nat
 
@@ -636,10 +637,11 @@ partial def watchdog (st : State) (pollMs : Nat) (cfg : WatchCfg) : IO Unit := d
         return false
       if killed then lastKill? := some now
 
-/-- The worker executable: `IDEIL_WORKER_EXE`, else `ideil-engine` next to this program, else
-on `PATH`. Throws when none exists. -/
+/-- The worker executable: the test build's `workerExe` hook (`IDEIL_WORKER_EXE`,
+`Ideil.Rt.TestHooks`; the product reads none), else `ideil-engine` next to this program, else on
+`PATH`. Throws when none exists. -/
 def findWorker : IO String := do
-  if let some e ← IO.getEnv "IDEIL_WORKER_EXE" then
+  if let some e ← Ideil.Rt.TestHooks.get .workerExe then
     if !e.isEmpty then return e
   if let some d := (← IO.appPath).parent then
     let p := d / "ideil-engine"
@@ -649,7 +651,7 @@ def findWorker : IO String := do
     let p := System.FilePath.mk dir / "ideil-engine"
     if ← fileExists p then return p.toString
   throw <|
-    .userError "ideil-engine (the engine worker) not found: build it or set IDEIL_WORKER_EXE"
+    .userError "ideil-engine (the engine worker) not found beside this program or on the PATH"
 
 /-- `IDEIL_SCRATCH_RSS_MB`: the growth cap of a scratch evaluation in MB
 (default 8192); `off` or `0` disables it. -/

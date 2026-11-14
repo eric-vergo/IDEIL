@@ -24,8 +24,9 @@ engine library on the installed toolchain's shared runtime:
 absolute paths given here, then the engine library, and runs the engine; its plugins later bind
 to the same copies. `workerCommand` chooses:
 
-1. `IDEIL_WORKER_EXE` set: that program, as before (tests, wrappers); it hosts plugins when it
-   links the shared runtime itself (`Embedded.linksSharedLean`).
+1. The test build's `workerExe` hook set (`IDEIL_WORKER_EXE`, `Ideil.Rt.TestHooks`; the product
+   reads none): that program (tests, wrappers); it hosts plugins when it links the shared runtime
+   itself (`Embedded.linksSharedLean`).
 2. `IDEIL_WORKER_RUNTIME=builtin`: the built-in engine, `ideil-engine` (no message: the user
    chose it).
 3. Not macOS, or the build recorded no runtime pins: the built-in engine.
@@ -200,7 +201,7 @@ finds the built-in engine (default `Supervised.findWorker`); `libDir?` is the fo
 toolchain's runtime libraries (default: IDEiL's toolchain's `lib/lean`, `Ideil.Rt.sysroot`). -/
 def workerCommand (static : IO String := Supervised.findWorker)
     (libDir? : Option System.FilePath := none) : IO WorkerCmd := do
-  if let some e ← IO.getEnv "IDEIL_WORKER_EXE" then
+  if let some e ← Ideil.Rt.TestHooks.get .workerExe then
     if !e.isEmpty then return { exe := e, shared := ← Embedded.linksSharedLean ⟨e⟩ }
   let builtin (note? : Option String) : IO WorkerCmd := do
     return { exe := ← static, note? }

@@ -48,10 +48,11 @@ def focusOff : String := s!"{esc}?1004l"
 
 /-- OSC 52: put `text` on the system clipboard (terminals that allow it). -/
 def osc52 (text : String) : String := "\x1b]52;c;" ++ Base64.encode text.toUTF8 ++ "\x07"
-/-- OSC 2: window title. Control characters are dropped so the title cannot end the sequence. -/
+/-- OSC 2: window title, every character as a cell shows it (`Screen.safeText`): a bidirectional
+or invisible character shows as its marker, as in the editor and the GUI's title, and no control
+character (C0, DEL or C1, any of which a terminal may take as the end of the sequence) is sent. -/
 def osc2 (title : String) : String :=
-  "\x1b]2;" ++ String.ofList (title.toList.filter fun c => c.toNat ≥ 0x20 && c.toNat != 0x7f) ++
-    "\x07"
+  "\x1b]2;" ++ Ideil.Term.Screen.safeText title ++ "\x07"
 
 /-- What the terminal can show: 24-bit colour, the xterm 256 palette, or only the 16 ANSI
 colours. `idx`/`rgb` are quantised down to `colors`; `std`/`bright` always pass through. -/

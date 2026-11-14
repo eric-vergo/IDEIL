@@ -10,12 +10,13 @@
 # Round 6 X3 (docs/decisions/WP6-X3-parallel-tests.md): the build stages run first, one after the other;
 # then every test stage at once (scripts/par.py, IDEIL_TEST_JOBS workers; logs as before), the pty suite
 # sharded (tests/pty/run_par.py: same verbose lines and `Ran N tests` / `OK` lines); a failed `unit`
-# stage, or a stub-suite shard `gui-<k>`, `gui-timing`, `engine-unit`, `th-provenance` (the test binaries' waits are
+# stage, or a stub-suite shard `gui-<k>`, `gui-timing`, `unit-timing`, `engine-unit` (the test binaries' waits are
 # load-sensitive), is run once more alone and reported `<stage>=ok(retried)` when it then passes; their stdout and
 # stderr go to `<stage>.log` and `<stage>.stderr.log` (a child's stderr cannot split a PASS / FAIL line).
 # The stub suite runs as IDEIL_GUI_SHARDS (4) shards `gui-<k>` that share out its units, and its timing checks in
 # `gui-timing` under the machine-wide timing lock: a failure there while the load stays above IDEIL_TIMING_MAX_LOAD
-# (default: the core count) is `gui-timing=ok(not comparable: <checks>)` (docs/decisions/WP7-FX9-gate-speed.md).
+# (default: the core count) is `gui-timing=ok(not comparable: <checks>)` (docs/decisions/WP7-FX9-gate-speed.md);
+# the unit suite's timing checks likewise in `unit-timing`.
 # A retry covers a failed check that depends on timing (a wait that ran out under load), not a stage that ran past its
 # limit for lack of headroom: every limit is at least 1.5 times the longest run seen beside other gates
 # (docs/decisions/WP7-FX6-stage-limits.md, WP7-FX9-gate-speed.md), so `ok(retried)` means a check failed. The
@@ -93,7 +94,10 @@ T=()
 # tstage <name> <secs> <cmd...>: queue a test stage (the serial run runs it at once).
 tstage() { if [ $SERIAL = 1 ]; then stage "$@"; else T+=("$(printf '%q ' "$@")"); fi; }
 if [ $FAILED -eq 0 ]; then
-  tstage unit 120 ./.lake/build/bin/ideil-test
+  # the unit suite (LeanTests/Unit.lean, units as the stub suite's): its untimed units, then its timing units in
+  # unit-timing, one after the other under the machine-wide timing lock, not comparable above IDEIL_TIMING_MAX_LOAD
+  tstage unit 120 env IDEIL_TEST_SHARD=1/1 ./.lake/build/bin/ideil-test
+  tstage unit-timing 120 env IDEIL_TEST_SHARD=timing ./.lake/build/bin/ideil-test
   stage gui-test-build 600 lake build --wfail ideil-gui-test
   # the stub suite (docs/decisions/WP7-FX9-gate-speed.md): GUI_SHARDS shards that share out its untimed units
   # as they go (LeanTests/Support/Units.lean: each unit runs in the shard that claims it first, the costliest
@@ -107,10 +111,10 @@ if [ $FAILED -eq 0 ]; then
   done
   tstage gui-timing 300 bash scripts/home-leak-check.sh env IDEIL_TEST_SHARD=timing IDEIL_TEST_UNIT_TIMES=1 \
     ./.lake/build/bin/ideil-gui-test
-  # TH14 begin: the theme designer's paint provenance on its quick-gate presets (LeanTests/ThProv.lean alone; the
-  # stub suite runs its guards only; its timing checks are units of gui-timing); scripts/accept.sh's
-  # th-provenance row runs every preset
-  tstage th-provenance 120 env IDEIL_TH_ONLY=1 IDEIL_TH_NO_TIMING=1 ./.lake/build/bin/ideil-gui-test
+  # TH14 begin: the theme designer's paint provenance on its quick-gate presets and the designer's other suites run
+  # as units of the shards above (LeanTests/Gui.lean: ThProv.runAll and the Th*.runAll lines; their timing checks
+  # are units of gui-timing); IDEIL_TH_ONLY=1 runs them alone, and scripts/accept.sh's th-provenance row runs every
+  # preset
   # TH14 end
   tstage purity 60 bash scripts/purity-check.sh
   tstage local-headers 60 bash tests/build/local_headers.sh  # the lakefile's header tracking
@@ -123,6 +127,10 @@ if [ $FAILED -eq 0 ]; then
   # toolchain for every suite): the self-test on planted cases, then the scan and the probe of the set-up
   tstage toolchain-suites 60 bash -c 'python3 -I scripts/toolchain-suites-check.py --selftest && python3 -I scripts/toolchain-suites-check.py'
   # TR5 end
+  # FX-TR2b begin: every recursive walk of the product goes through Tree.walkWith (link cycles end, nothing
+  # outside the root, no .git, bounded): the self-test on a planted walk, then every listing site named
+  tstage walk 60 bash -c 'python3 -I scripts/walk-check.py --selftest && python3 -I scripts/walk-check.py'
+  # FX-TR2b end
   # PV3 begin: a bundle's provenance without building one (tests/build/provenance.sh): the manifests' self-test,
   # the raylib pin on fake prefixes, the identity and the manual's Source links in a scratch clone, no home path
   # in the built binaries
@@ -134,6 +142,7 @@ if [ $FAILED -eq 0 ]; then
   tstage crashdump-selftest 60 bash scripts/crashdump-check.sh selftest  # round 6 X1
   tstage home-guard-selftest 60 python3 -I scripts/home_guard.py selftest  # round 6 F-6: a planted write fails
   tstage qa-retry-selftest 60 bash tests/build/qa_first_failures.sh  # round 6 F-6: a retry names the failed checks
+  tstage par-selftest 60 bash tests/build/par_groups.sh  # par.py ends each job's process group with the job
   tstage docs-selftest 60 bash scripts/docs-build.sh --selftest  # an unresolved {ref}, an example's warning
   stage engine-unit-build 600 lake build --wfail ideil-engine-test
   # proofs stage begin: the theorems about IDEiL's code (proofs/, its own Lake package): built with
@@ -207,7 +216,7 @@ if [ ${#T[@]} -gt 0 ]; then
   # the long stages first; the heavy ones (several processes or builds each) at most IDEIL_TEST_HEAVY at once; gui-timing
   # once every other stage has started and few still run (scripts/par.py)
   python3 -I scripts/par.py --logs "$LOG_DIR/par" --title qa --first pty,docs,auto-blueprint,engine-unit,provenance,doc-check,feature-coverage \
-    --heavy pty,docs,auto-blueprint,engine-unit,provenance --late gui-timing --no-slot pty "$jobs" >"$LOG_DIR/par.out" 2>&1
+    --heavy pty,docs,auto-blueprint,engine-unit,provenance --late gui-timing,unit-timing --no-slot pty "$jobs" >"$LOG_DIR/par.out" 2>&1
   # every untimed unit of the stub suite ran in a shard (the shards claimed them all), and the unit times for the
   # next run's order
   gui_logs=(); for k in $(seq 1 "$GUI_SHARDS"); do gui_logs+=("$LOG_DIR/gui-$k.log"); done
@@ -217,7 +226,7 @@ if [ ${#T[@]} -gt 0 ]; then
   for n in "${names[@]}"; do
     st="$(awk -F'\t' -v f="$n" '$1 == f { print $2 }' "$LOG_DIR/par/summary.tsv")"
     log="$LOG_DIR/$n.log"
-    case "$n" in unit|gui-[0-9]*|gui-timing|engine-unit|th-provenance) retry=1 ;; *) retry=0 ;; esac  # TH14: th-provenance
+    case "$n" in unit|unit-timing|gui-[0-9]*|gui-timing|engine-unit) retry=1 ;; *) retry=0 ;; esac
     if [ "$st" != ok ] && [ $retry = 1 ]; then  # the test binaries' timing checks are load-sensitive: once more, alone
       echo "== $n: failed under load ($st), once more alone"; cp "$log" "$LOG_DIR/$n.first.log"
       # round 6 F-6: the first attempt's stderr (the test binaries' FAIL lines) is kept too, and the
@@ -225,12 +234,14 @@ if [ ${#T[@]} -gt 0 ]; then
       cp "$LOG_DIR/$n.stderr.log" "$LOG_DIR/$n.first.stderr.log" 2>/dev/null
       firstfail="$(first_failures "$LOG_DIR/$n.first.log" "$LOG_DIR/$n.first.stderr.log")"
       [ -n "$firstfail" ] && echo "   first attempt failed: $firstfail (logs $n.first.log, $n.first.stderr.log)"
-      # a shard runs again exactly the units it claimed (IDEIL_TEST_RERUN)
-      if IDEIL_TEST_RERUN=1 bash -c "$(cat "$LOG_DIR/$n.cmd")" >"$log" 2>"$LOG_DIR/$n.stderr.log"; then
-        st="ok(retried${firstfail:+; first run failed: $firstfail})"
-      else
-        st="FAIL($?)"
-      fi
+      # a shard runs again exactly the units it claimed (IDEIL_TEST_RERUN); through scripts/par.py, so the retry's
+      # process group ends with it as the first attempt's did
+      printf '%s\tIDEIL_TEST_RERUN=1 %s >%q 2>%q\n' "$n" "$(cat "$LOG_DIR/$n.cmd")" "$log" "$LOG_DIR/$n.stderr.log" \
+        >"$LOG_DIR/$n.retry.tsv"
+      python3 -I scripts/par.py -j 1 --no-slot '*' --logs "$LOG_DIR/par-retry" --title retry "$LOG_DIR/$n.retry.tsv" \
+        >>"$LOG_DIR/par.out" 2>&1
+      rst="$(awk -F'\t' -v f="$n" '$1 == f { print $2 }' "$LOG_DIR/par-retry/summary.tsv" 2>/dev/null)"
+      if [ "$rst" = ok ]; then st="ok(retried${firstfail:+; first run failed: $firstfail})"; else st="${rst:-FAIL(2)}"; fi
     fi
     # a failed test binary's result names the checks that failed (its FAIL lines)
     if [ "${st%%(*}" = FAIL ]; then
@@ -255,7 +266,7 @@ fi
 stage crashdump 300 bash scripts/crashdump-check.sh compare "$LOG_DIR/crashdump.before"  # round 6 X1
 
 # the results in the serial run's order (the build stages ran before the parallel test stages)
-ORD=(build unit-build unit gui-test-build $(for k in $(seq 1 "$GUI_SHARDS"); do echo "gui-$k"; done) gui-timing th-provenance purity brand-selftest brand crashdump-selftest home-guard-selftest qa-retry-selftest docs-selftest
+ORD=(build unit-build unit unit-timing gui-test-build $(for k in $(seq 1 "$GUI_SHARDS"); do echo "gui-$k"; done) gui-timing purity brand-selftest brand crashdump-selftest home-guard-selftest qa-retry-selftest par-selftest docs-selftest
   engine-unit-build engine-unit style doc-check abbrev-sync theme-sync icon-sync dmg-art-sync dmg-layout dmg-build menu-check-guard feature-coverage pty docs crashdump)
 SORTED=()
 for o in "${ORD[@]}"; do for r in "${RESULTS[@]}"; do [ "${r%%=*}" = "$o" ] && SORTED+=("$r"); done; done

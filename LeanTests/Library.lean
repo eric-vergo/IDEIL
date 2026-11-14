@@ -311,6 +311,31 @@ def fixture (dir : System.FilePath) (lean : String) : IO (String × String) := d
   discard <| git dir #["tag", s!"v{lean}"]
   return (c1, ← git dir #["rev-parse", "HEAD"])
 
+/-- Start the git call of item `id` (an alias running `sleep 30.<n>`, `n` this run's own number) in
+`tmp`; with `started`, wait until its child runs (at most 60 s); cancel it. The call's result, the
+milliseconds from the cancel to its return, and the processes left that carry the child's command
+line 500 ms after (killed then, by pid: they are this run's own). -/
+def cancelRun (tmp : System.FilePath) (id : String) (started : Bool) :
+    IO (Except IO.Error Ideil.Project.Library.Ran × Nat × Array String) := do
+  let marker := s!"sleep 30.{(← IO.monoNanosNow) % 1000000007}"
+  let children : IO (Array String) := do
+    let o ← IO.Process.output { cmd := "pgrep", args := #["-f", marker] }
+    return ((o.stdout.splitOn "\n").filter (!·.isEmpty)).toArray
+  let t ← IO.asTask do
+    Ideil.Project.Library.runGit tmp #["-c", s!"alias.lb3wait=!{marker}", "lb3wait"] id
+  if started then
+    let deadline := (← IO.monoMsNow) + 60000
+    while (← children).isEmpty && (← IO.monoMsNow) < deadline do IO.sleep 20
+  let t0 ← IO.monoMsNow
+  Ideil.Project.Library.cancel id
+  let r ← IO.wait t
+  let dt := (← IO.monoMsNow) - t0
+  Ideil.Project.Library.cancelled.set #[]
+  IO.sleep 500
+  let left ← children
+  for p in left do discard <| IO.Process.output { cmd := "kill", args := #["-9", p] }
+  return (r, dt, left)
+
 /-- 5. The shell on a local repository. -/
 def shell (check : Check) : IO Unit := withTempDir fun tmp => do
   let tmp ← IO.FS.realPath tmp
@@ -393,17 +418,17 @@ def shell (check : Check) : IO Unit := withTempDir fun tmp => do
   check "LB3 shell Remove, no Trash: deleted, a symbolic link out of it removed, not followed"
     (dok && dmsg == "deleted" && !(← dest.pathExists) &&
       (← (outside / "precious.txt").pathExists)) dmsg
-  -- Cancel ends git and what it started
-  let t ← IO.asTask do
-    Ideil.Project.Library.runGit tmp #["-c", "alias.lb3wait=!sleep 30", "lb3wait"] "slow"
-  IO.sleep 300
-  let t0 ← IO.monoMsNow
-  Ideil.Project.Library.cancel "slow"
-  let r ← IO.wait t
-  let dt := (← IO.monoMsNow) - t0
-  Ideil.Project.Library.cancelled.set #[]
-  check "LB3 shell runGit: Cancel ends git and its child within a second"
-    ((match r with | .ok .cancelled => true | _ => false) && dt < 1000) s!"{dt} ms"
+  -- Cancel ends git and what it started: once git's child runs, and while git is still starting
+  -- (its child may start during the cancel); the call returns (an orphan holding git's pipes kept
+  -- it 30 s); its latency is `cancelTiming`'s
+  let (r, dt, left) ← cancelRun tmp "slow" true
+  check "LB3 shell runGit: Cancel ends git and its child (the call returns, no child left)"
+    ((match r with | .ok .cancelled => true | _ => false) && dt < 10000 && left.isEmpty)
+    s!"{dt} ms; left {left}"
+  let (r2, dt2, left2) ← cancelRun tmp "early" false
+  check "LB3 shell runGit: Cancel while git is starting ends it and leaves no child"
+    ((match r2 with | .ok .cancelled => true | _ => false) && dt2 < 10000 && left2.isEmpty)
+    s!"{dt2} ms; left {left2}"
   -- the job with downloads off answers at once, nothing fetched
   let mut sh : Shell := { st := {} }
   sh ← runJob {} sh (.libraryFetch item "start" false)
@@ -414,6 +439,15 @@ def shell (check : Check) : IO Unit := withTempDir fun tmp => do
      | #[.app (.libraryDone "book" .get false m none)] =>
        (m.splitOn "IDEIL_LIBRARY=off").length == 2
      | _ => false) s!"{repr out}"
+
+/-- Cancel's latency (a timing unit: the timing stage runs it under the timing lock, where a
+failure above the core-count load is reported not comparable): git and its running child ended
+within a second of the cancel. -/
+def cancelTiming (check : Check) : IO Unit := withTempDir fun tmp => do
+  let (r, dt, left) ← cancelRun tmp "timed" true
+  check "LB3 shell runGit: Cancel ends git and its child within a second"
+    ((match r with | .ok .cancelled => true | _ => false) && dt < 1000 && left.isEmpty)
+    s!"{dt} ms; left {left}"
 
 /-- Every check of the module. -/
 def run (check : Check) : IO Unit := do

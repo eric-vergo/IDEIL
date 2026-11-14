@@ -121,6 +121,25 @@ exist). -/
 def canonical (p : String) : IO String := do
   return (← realPath? p).getD p
 
+/-- The canonical spelling of a path that may not exist yet: absolute (a relative `p` taken from
+the current directory), every symbolic link resolved (`realpath(3)`), so `/tmp/x` and
+`/private/tmp/x` are one path; a path that does not exist (a new file not saved) is its nearest
+existing ancestor's real path followed by the rest, so a folder's spelling is a prefix of its new
+files' whichever spelling named them. The one such spelling for the trust records
+(`Ideil.Project.Trust.canonical`). -/
+def canonicalPath (p : System.FilePath) : IO String := do
+  let cwd ← IO.currentDir
+  let abs := if p.isAbsolute then p else cwd / p
+  let mut d := abs
+  let mut rest : List String := []
+  for _ in [0:64] do
+    if ← d.pathExists then break
+    match d.parent, d.fileName with
+    | some up, some name => if up == d then break else rest := name :: rest; d := up
+    | _, _ => break
+  let base ← canonical d.toString
+  return rest.foldl (fun (acc n : String) => (System.FilePath.mk acc / n).toString) base
+
 /-- The text of `f`; `none` when it does not exist or cannot be read. -/
 def readText? (f : System.FilePath) : IO (Option String) := do
   try

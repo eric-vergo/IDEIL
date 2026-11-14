@@ -25,8 +25,8 @@ painters of their own (`Ideil.UI.ThemeEditor`, `Ideil.UI.Welcome`, `Ideil.UI.Run
 
 A text row is drawn in one pass over the line's display map (`State.lineMap`): text segments
 cell by cell with the decoration layers applied in order (a later layer wins), concealed math
-spans as their bitmap (an `ImageDraw` the GUI places over blank cells) or their Unicode
-approximation. Display math takes block rows of its own below its line (`State.viewRows`).
+spans as the formula LeAnTeX laid out (a `FormulaDraw` the GUI places over blank cells) or their
+Unicode approximation. Display math takes block rows of its own below its line (`State.viewRows`).
 
 ## References
 
@@ -258,9 +258,9 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (fr : EditorF
   -- layer 9: pending abbreviation
   let abbrev? := s.pendingAbbrev?.bind fun (p, n) =>
     if p.line == line then some (p.col, p.col + n) else none
-  -- formulas KaTeX failed on show their source, squiggled while the caret is outside (with the
-  -- bitmaps or LeAnTeX drawing formulas: an engine that tells a rejected formula)
-  let mathBad : Array (Nat × Nat) := if !(s.mathBitmaps || s.mathLeanOn) || !s.mathActive then #[]
+  -- formulas LeAnTeX rejects show their source, squiggled while the caret is outside (in the
+  -- GUI, where a formula is drawn or rejected)
+  let mathBad : Array (Nat × Nat) := if !s.mathLeanOn || !s.mathActive then #[]
     else
     (s.cur.math.on line).filterMap fun sp =>
       if sp.singleLine && (s.mathError? sp).isSome &&
@@ -272,13 +272,13 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (fr : EditorF
     if x ≥ right then break
     match seg with
     | .conceal sp cells =>
-      -- math preview: the formula's cells (the approximation until its bitmap is drawn; blank
-      -- cells under the bitmap)
+      -- math preview: the formula's cells (blank under the formula LeAnTeX draws; the
+      -- approximation in the terminal)
       let n := min cells (right - x)
-      match (if n == 0 then none else s.mathReadyKey? sp) with
-      | some key =>
+      match (if n == 0 then none else s.mathSized? sp) with
+      | some z =>
         scr := scr.fill y x n { ch := ' ', style := base }
-        -- the bitmap is narrower than its cells: the slack goes next to a blank neighbour, so
+        -- the formula is narrower than its cells: the slack goes next to a blank neighbour, so
         -- `$\mathbb{R}$.` reads `ℝ.`: flush right (5) before text after a blank,
         -- flush left (9) after text before a blank, else centred (1)
         let blank (c? : Option Char) : Bool := c?.all fun c => c == ' ' || c == '\t'
@@ -290,12 +290,7 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (fr : EditorF
           else 1
         let clipW := if cut && w > 1 && m.cells > w then l.text.w - 1 else l.text.w
         let clip := some (l.text.x, l.text.y, clipW, l.text.h)
-        match s.mathSized? sp with
-        | some z =>
-          scr := { scr with formulas := scr.formulas.push (s.texDraw z x y n 1 place clip) }
-        | none =>
-          let d : ImageDraw := { src := .mem key, x, y, w := n, h := 1, place, clip }
-          scr := { scr with images := scr.images.push d }
+        scr := { scr with formulas := scr.formulas.push (s.texDraw z x y n 1 place clip) }
       | none => scr := drawMathCells scr y x n sp.tex base
       x := x + cells
       col := sp.stop
@@ -454,16 +449,12 @@ private def drawMathBlockRow (scr : Screen) (s : State) (l : Layout) (r line k :
     let x := l.text.x + (lead - s.scrollCol)
     let right := l.text.x + l.text.w
     if x ≥ right || sub > 0 then scr else
-    -- the bitmap over the block's rows (clipped to the text area), or KaTeX's message
-    match s.mathReadyKey? sp, s.mathError? sp with
-    | some key, _ =>
+    -- the formula over the block's rows (clipped to the text area), or KaTeX's message
+    match s.mathSized? sp, s.mathError? sp with
+    | some z, _ =>
       let clip := some (l.text.x, l.text.y, l.text.w, l.text.h)
       let (y, w, h) := (l.text.y + r, right - x, s.mathBlockRows sp)
-      match s.mathSized? sp with
-      | some z => { scr with formulas := scr.formulas.push (s.texDraw z x y w h 2 clip) }
-      | none =>
-        let d : ImageDraw := { src := .mem key, x, y, w, h, place := 2, clip }
-        { scr with images := scr.images.push d }
+      { scr with formulas := scr.formulas.push (s.texDraw z x y w h 2 clip) }
     | none, some e =>
       scr.putStr (l.text.y + r) x (State.mathErrorText e)
         { s.theme.dim with fg := (s.theme.diag .error).fg } (right - x)
@@ -596,7 +587,7 @@ def images (s : State) (l : Layout) : Array ImageDraw :=
   if !s.isGui || l.tooSmall || s.overlay.isSome || s.mode != .normal then #[] else
   let r := RunImage.imageRect l
   if !s.cur.kind.isImage || r.isEmpty then #[] else
-  #[{ src := .file s.doc.path.toString, x := r.x, y := r.y, w := r.w, h := r.h,
+  #[{ path := s.doc.path.toString, x := r.x, y := r.y, w := r.w, h := r.h,
       scalePct := s.cur.img.scalePct }]
 
 /-- The other editor group's image tab. -/

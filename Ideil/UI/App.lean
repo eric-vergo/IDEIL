@@ -96,11 +96,18 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
     | none =>
       if !paths.isEmpty then Ideil.Project.Tree.rootFor paths[0]?
       else pure (if cwd.toString == "/" then "" else cwd)
-  -- the root's unsaved buffers kept as recovery copies (`State.applyBackups`, below)
-  let backupsOn := !(← recoveryOff) && (← Ideil.Project.Recovery.dir).isSome
+  -- the root's unsaved buffers kept as recovery copies (`State.applyBackups`, below); a quit
+  -- keeps them without asking only while copies can be written (`backupsOn`; the shell keeps it
+  -- current as copies are written)
+  let rdir ← if ← recoveryOff then pure none else Ideil.Project.Recovery.dir
+  let recoveryOn := rdir.isSome
+  let probeWhy ← match rdir with
+    | some d => Ideil.Project.Recovery.probe d
+    | none => pure none
+  let backupsOn := recoveryOn && probeWhy.isNone
   let canonRoot ←
     if root.toString.isEmpty then pure "" else Ideil.Project.ConfigDir.canonical root.toString
-  let (backups, badCopies) ← if !backupsOn then pure (#[], #[]) else
+  let (backups, badCopies) ← if !recoveryOn then pure (#[], #[]) else
     try Ideil.Project.Recovery.loadFor canonRoot catch _ => pure (#[], #[])
   let restoring := backups.map (·.copy)
   -- the root's session (missing files dropped)
@@ -211,7 +218,7 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
     let st := { st with docs := #[Welcome.doc st], active := 0 }
     if root.toString.isEmpty then st else { st with prefs := { st.prefs with sidebar := true } }
   -- the unsaved buffers of the last run, each in its tab with its notice
-  let st := { st with backupsOn }
+  let st := { st with backupsOn, recoveryOn }
   let st := if backups.isEmpty && badCopies.isEmpty then st else st.applyBackups backups badCopies
   -- with no size yet (the GUI passes 0 × 0) a one-cell view would scroll a
   -- restored cursor's column (and line) to the edge; the GUI makes it visible at its real size
@@ -262,10 +269,11 @@ def run (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String
       let now ← Ideil.Rt.IO.monoMs
       let evs ← dec.modifyGet fun (d, last) =>
         if !chunk.isEmpty then let (d', es) := d.feedEvents chunk; (es.map Event.ofInput, (d', now))
-        -- an empty chunk flushes a pending bare Esc; only after 50 ms of stdin silence, so a
-        -- wake fd firing between the two writes of a split `ESC [ A` does not flush it early
+        -- a read timeout flushes a pending bare Esc; only after 50 ms of stdin silence, so a
+        -- wake fd firing between the two writes of a split `ESC [ A` does not flush it early (a
+        -- bracketed paste stays open longer: `Decoder.timeout`)
         else if now ≥ last + 50 then
-          let (d', es) := d.feedEvents chunk; (es.map Event.ofInput, (d', last))
+          let (d', es) := d.timeout (now - last); (es.map Event.ofInput, (d', last))
         else (#[], (d, last))
       -- the colour query's window closes at the attributes answer or the time limit; what was
       -- answered by then goes to the state, later answers are dropped by the decoder

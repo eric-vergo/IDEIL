@@ -13,8 +13,8 @@ What ships, checked against a built `dist/IDEiL.app` (`otool -L`, `nm`, `find Co
   only for a build linked to raylib's dylib); the Lean runtime and libraries, mimalloc, libuv, GMP,
   lean4lean, raylib with GLFW, stb, QOI, sdefl, sinfl and rprand are compiled in (sections below);
 - `Contents/Resources/`: `IDEiL.icns` and `logo.png` (IDEiL's own), `codicon.ttf` (Codicons),
-  `Credits.html` (the About panel, IDEiL's text naming every component), `katex/` (KaTeX and IDEiL's
-  `page.html`), `licenses/` (the licence texts: `vendor/licenses/`, see its `README.md`),
+  `Credits.html` (the About panel, IDEiL's text naming every component), `katex/` (KaTeX's fonts and its
+  licence), `licenses/` (the licence texts: `vendor/licenses/`, see its `README.md`),
   `docs/html-multi/` (the manual: IDEiL's text and Verso's assets; it carries `licenses/` too),
   `books/reference/` (the Lean Language Reference, see below), `library/catalogue.txt` (the
   Library's catalogue, IDEiL's data),
@@ -335,24 +335,24 @@ To update: see `vendor/codicons/README.md` (`npm pack @vscode/codicons@<ver>`, c
 `python3 -I scripts/gen-codicons.py vendor/codicons/codicon.css > Ideil/UI/Codicon.lean`), and update the version,
 date and sha256 above.
 
-## KaTeX (math typesetting in the GUI)
+## KaTeX (the fonts the GUI draws math in)
 
-- Files: `vendor/katex/katex.min.js`, `vendor/katex/katex.min.css`, `vendor/katex/fonts/*.woff2` (20 fonts; the
-  `.woff`/`.ttf` copies of the release are not vendored: WebKit loads the woff2 first) and `vendor/katex/LICENSE`,
-  unchanged copies. `vendor/katex/page.html` is IDEiL's (not part of KaTeX).
+- Files: `vendor/katex/fonts/*.woff2` (20 fonts; the `.woff`/`.ttf` copies of the release are not vendored) and
+  `vendor/katex/LICENSE`, unchanged copies. The GUI's formulas are laid out by LeAnTeX (TeX in Lean, a port of
+  KaTeX's layout algorithms and metric tables under KaTeX's MIT licence) and drawn in these fonts; no KaTeX code
+  ships.
 - Source: KaTeX **v0.19.1** (released 2026-10-23), the release asset
   <https://github.com/KaTeX/KaTeX/releases/download/v0.19.1/katex.tar.gz>, downloaded 2026-11-11; sha256 of the
   archive `751e29ffb0c5bc184f08692a0aa905ff86a59ced07f635a27e72a7b7bc53036c` (= the digest GitHub lists for the
   asset). The licence text from the `v0.19.1` tag (`LICENSE`).
 - sha256 of the vendored files:
-  - `katex.min.js` `fa140498b8cfc8302cbe5e7cb1bdbc1f952bc38b3fa258ede09e73edbf9a74bc`
-  - `katex.min.css` `00e0b094171b07f58422075f469b4feac2b2f7bce1aeec943c08da4d697f4dcf`
   - `LICENSE` `766ccc1f306c885aa45542a9846bbd0a505b27a0374f146778171c2254ce18e3`
   - the fonts: `shasum -a 256 vendor/katex/fonts/*.woff2` (e.g. `KaTeX_Main-Regular.woff2`
     `c2342cd8b869e01752a9321dc17213fc40d4d04c79688c1d43f2cf316abd7866`); the full list is in
     `docs/decisions/WP6-M2-renderer.md`.
-- Copyright and licence, two parts. KaTeX's code (`katex.min.js`, `katex.min.css`): Khan Academy and other
-  contributors, MIT (text in `vendor/katex/LICENSE`, identical to the `v0.19.1` tag's `LICENSE`). KaTeX's fonts
+- Copyright and licence, two parts. KaTeX's code: Khan Academy and other contributors, MIT (text in
+  `vendor/katex/LICENSE`, identical to the `v0.19.1` tag's `LICENSE`); it covers the KaTeX-derived layout compiled
+  into the app. KaTeX's fonts
   (`vendor/katex/fonts/*.woff2`): the licence description in each font's own name table (name ID 13) states the
   SIL Open Font License, Version 1.1, "Copyright (c) 2009-2010, Design Science, Inc. (<www.mathjax.org>)
   Copyright (c) 2014-2018 Khan Academy (<www.khanacademy.org>), with Reserved Font Name KaTeX_<Family>."
@@ -364,7 +364,7 @@ date and sha256 above.
   License" and its `fonts/` folder holds only font files (no separate font licence file), so the OFL statement
   rests on the fonts' own metadata, which is where the OFL lets a notice live. The fonts of KaTeX 0.16.22 that the
   manual ships (Verso's `-verso-data/katex/fonts`) state the same notice (checked on `KaTeX_Main-Regular`).
-- Required attribution: the MIT notice for the code; for the fonts the copyright notice and the OFL text with
+- Required attribution: the MIT notice for the derived layout; for the fonts the copyright notice and the OFL text with
   the fonts (the notice stays in each font's metadata; the text is in `Contents/Resources/licenses/`). Credits
   names "KaTeX © Khan Academy and other contributors, MIT; KaTeX fonts © Design Science, Inc. and Khan
   Academy, SIL Open Font License 1.1".
@@ -375,14 +375,14 @@ date and sha256 above.
   permission; the licence does not apply to documents made with the fonts. IDEiL ships the fonts unmodified
   (no subsetting, no renaming, no format conversion by IDEiL: the woff2 files are the release's own).
 - Modifications: none.
-- Ships in: the GUI app bundle as `IDEiL.app/Contents/Resources/katex/` (with `LICENSE`), the attribution in
-  `Contents/Resources/Credits.html`, the font licence text in `Contents/Resources/licenses/KaTeX-fonts-OFL-1.1.txt`.
-  Size: about 600 KB (JS 273 KB, CSS 25 KB, fonts 296 KB).
+- Ships in: the GUI app bundle as `IDEiL.app/Contents/Resources/katex/` (the fonts with `LICENSE`), the attribution
+  in `Contents/Resources/Credits.html`, the font licence text in
+  `Contents/Resources/licenses/KaTeX-fonts-OFL-1.1.txt`. Size: about 300 KB (fonts 296 KB).
 
-To update: download the release's `katex.tar.gz`, check its sha256 against the release page, copy
-`katex.min.js`, `katex.min.css`, `fonts/*.woff2` and the tag's `LICENSE` into `vendor/katex/`, keep `page.html`,
-check the class names `page.html` measures (`.katex-html`, `.katex-base`: 0.19 renamed `.base`), run
-`tests/gui/m2_*_mouse.txt`, and update the version, date and hashes here.
+To update: download the release's `katex.tar.gz`, check its sha256 against the release page, copy `fonts/*.woff2`
+and the tag's `LICENSE` into `vendor/katex/`, move LeAnTeX to the same release (its metric tables are generated
+from it), run `tests/gui/m2_*_mouse.txt` and `tests/gui/math_parity.sh`, and update the version, date and hashes
+here.
 
 ## Lean 4 runtime and libraries (statically linked)
 

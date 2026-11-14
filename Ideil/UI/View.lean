@@ -233,8 +233,7 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
       -- the formulas' clip stays the area
       let cut (c : Option (Nat × Nat × Nat × Nat)) := c.map fun (x, y, w, h) =>
         (x, y, w, if y + h > l.text.y + l.text.h then h - min h n else h)
-      { scr' with images := scr'.images.map fun d => { d with clip := cut d.clip },
-                  formulas := scr'.formulas.map fun d => { d with clip := cut d.clip } }
+      { scr' with formulas := scr'.formulas.map fun d => { d with clip := cut d.clip } }
     else drawEditor scr s l
   scr := drawSplit scr s l
   let rc := l.infoview
@@ -242,16 +241,13 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   scr := if px && ni > 0 && !rc.isEmpty && rc.h ≥ 2 then
     withRowsAfter scr (rc.y + rc.h) ni rc.x (rc.x + rc.w) fun scr =>
       let n0 := scr.formulas.size
-      let n1 := scr.images.size
       let scr' := drawInfoview scr s { l with infoview := { rc with h := rc.h + ni } }
       -- the messages' formulas' clip stays the pane
       let cut (c : Option (Nat × Nat × Nat × Nat)) := c.map fun (x, y, w, h) =>
         (x, y, w, if y + h > rc.y + rc.h then h - min h ni else h)
       { scr' with
         formulas := scr'.formulas.mapIdx fun i d =>
-          if i < n0 then d else { d with clip := cut d.clip }
-        images := scr'.images.mapIdx fun i d =>
-          if i < n1 then d else { d with clip := cut d.clip } }
+          if i < n0 then d else { d with clip := cut d.clip } }
     else drawInfoview scr s l
   -- the build output scrolled by part of a line shows the line after its body too
   let rp := l.panel
@@ -317,25 +313,23 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
 /-- The rows after an editor group's text area while its tile shows them in part (with pixel
 chrome: scrolled by part of a row, `EditorDoc.scrollSub`, or a pane taller than its whole rows,
 `PxTile.tail`): `drawEditorAfter`'s gutter and text cells from the gutter's column, each at the
-canvas row `afterRows` names, with the formula images, the formulas LeAnTeX draws and the
-decorations drawn on those rows (at the screen rows under the text area); none otherwise. `s`
+canvas row `afterRows` names, with the formulas LeAnTeX draws and the decorations drawn on those
+rows (at the screen rows under the text area); none otherwise. `s`
 draws the group (the other group: `inactiveLook`), `l` is its layout. -/
 def afterText? (s : State) (l : Layout) (others : Bool := true) :
-    Option (Array (Nat × Nat × Array Cell) × (Array ImageDraw × Array FormulaDraw) ×
-      Array Deco) := do
+    Option (Array (Nat × Nat × Array Cell) × Array FormulaDraw × Array Deco) := do
   let n := s.textRowsAfter l
   if s.pxGeom.isNone || n == 0 || l.text.isEmpty || l.tooSmall then none
   if !others && s.cur.kind != .text then none
   let y := l.text.y + l.text.h
   -- a text tab draws the rows; a diff or Markdown preview tab its area that much taller, of which
-  -- the last rows, their images and decorations are kept
+  -- the last rows, their formulas and decorations are kept
   let inAfter (r : Nat) : Bool := y ≤ r && r < y + n
   let scr := if s.cur.kind == .text then drawEditorAfter (Screen.blank s.cols (y + n)) s l n else
     let taller := { l with text := { l.text with h := l.text.h + n },
                            gutter := { l.gutter with h := l.gutter.h + n } }
     let scr := drawEditor (Screen.blank s.cols (y + n)) s taller
-    { scr with images := scr.images.filter (inAfter ·.y),
-               formulas := scr.formulas.filter (inAfter ·.y),
+    { scr with formulas := scr.formulas.filter (inAfter ·.y),
                decos := scr.decos.filter fun
                  | .hline r .. => inAfter r | .vline _ r k .. => r < y + n && y < r + k
                  | .box _ r _ h .. => r < y + n && y < r + h
@@ -346,7 +340,7 @@ def afterText? (s : State) (l : Layout) (others : Bool := true) :
     let row := (({ cols := row.size, rows := 1, cells := #[row] } : Screen).fillDefaults
       s.theme.editor).cells.getD 0 row
     (dest.getD i y, l.gutter.x, row)
-  return (rows, (scr.images, scr.formulas), scr.decos)
+  return (rows, scr.formulas, scr.decos)
 
 /-- The caret on a row after the text area (`afterText?`), when the focused group's tab is
 scrolled by part of a row and the caret's line is the one shown there: its cell (row, column). -/
@@ -361,7 +355,7 @@ def afterTextCursor? (s : State) (l : Layout) : Option (Nat × Nat) := do
 
 /-- Draw the whole UI for a terminal of `cols × rows`; every cell is placed by `layout`; in the
 GUI the screen also carries `decorations`. An editor group scrolled by part of a row (pixel chrome)
-adds the row after its text (`afterText?`) as `Screen.extra`, its images and decorations, and the
+adds the row after its text (`afterText?`) as `Screen.extra`, its formulas and decorations, and the
 caret there. -/
 def render (s : State) (cols rows : Nat) : Screen :=
   let s := { s with cols, rows }
@@ -378,8 +372,7 @@ def render (s : State) (cols rows : Nat) : Screen :=
       s.theme.editor).cells.getD 0 row) }
   let c := if afters.isEmpty then c else
     { c with extra := c.extra ++ afters.flatMap (·.1),
-             images := c.images ++ afters.flatMap (·.2.1.1),
-             formulas := c.formulas ++ afters.flatMap (·.2.1.2),
+             formulas := c.formulas ++ afters.flatMap (·.2.1),
              decos := c.decos ++ afters.flatMap (·.2.2),
              cursor := c.cursor.orElse fun _ => afterTextCursor? s l }
   -- the cells' own decorations (the pixel indent guides) first, none under the hover
@@ -389,8 +382,8 @@ def render (s : State) (cols rows : Nat) : Screen :=
     (s.hover?.map (hoverRect s l)).toArray ++ (s.completion?.map (completionRect s l)).toArray
   let own := c.decos.filter fun | .vline x y _ _ _ _ => !pops.any (·.contains x y) | _ => true
   { c.fillDefaults s.theme.editor with
-    -- the images: the cells' own (the formulas), the image tabs', the other group's
-    decos := own ++ decorations s l, images := c.images ++ images s l ++ splitImages s l,
+    -- the images: the image tabs', the other group's
+    decos := own ++ decorations s l, images := images s l ++ splitImages s l,
     -- the native web views of both groups
     webs := s.webDrawsGroup l ++
       (if l.splitBorder.isEmpty then #[] else

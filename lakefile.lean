@@ -16,8 +16,8 @@ e.g. `lake build ideil-gui ideil-test ideil-gui-test`.
 
 * `Ideil` (library): the editor, the runtime layer, the kernel and engine, projects. Its C shims
   (`c/ideil_term.c`, `c/ideil_pty.c`, `c/ideil_net.c`, `c/ideil_sys.c`, `c/ideil_signal.c`,
-  `c/ideil_errlog.c`, `c/ideil_flush.c`) form the static library `libideil_c`, which Lake links
-  into every executable of the package.
+  `c/ideil_errlog.c`, `c/ideil_flush.c`, `c/ideil_rmtree.c`) form the static library `libideil_c`,
+  which Lake links into every executable of the package.
 * `ideil`: the terminal editor and command line (`Main.lean`), the test build.
 * `ideil-engine`: the elaboration engine; the editor also starts it as a supervised worker
   (`--serve`).
@@ -158,6 +158,24 @@ def raylibCheck (pfx : String) : IO Unit := do
       s!"`raylibPin` set the version to \"{found}\" (RAYLIB_VERSION in {header}) and each " ++
       s!"file's sha256 to what\n  shasum -a 256 {quoted}\nprints, then check the pin with " ++
       s!"`lake build raylib_pin` (scripts/build-manifest.py reads the same lines)."
+
+/-- The raylib prefix Lake's configuration was elaborated with. The GUI's link arguments
+(`guiLinkArgs`, through `run_io`) hold it, and Lake keeps the elaborated configuration whatever
+`RAYLIB_PREFIX` says later, until `lake build -R` elaborates it again. -/
+def configuredRaylibPrefix : String := run_io raylibPrefix
+
+/-- `none` when the raylib prefix a build runs with (`now`, read when it runs) is the one Lake's
+configuration holds (`configured`), else the refusal: the two prefixes and the reset. Without it a
+build after a change of `RAYLIB_PREFIX` checked the headers of one raylib and linked another. -/
+def raylibPrefixDrift (now configured : String) : Option String :=
+  if now == configured then none else
+    some <| s!"raylib: RAYLIB_PREFIX names {now}, but Lake's configuration was elaborated with " ++
+      s!"{configured}, and the GUI's link arguments still name that raylib (Lake keeps its " ++
+      s!"configuration). Run `lake build -R` (with RAYLIB_PREFIX as wanted) to elaborate it again."
+
+/-- Fails with `raylibPrefixDrift`'s refusal unless raylib prefix `now` is the configured one. -/
+def raylibPrefixCheck (now : String) : IO Unit := do
+  if let some m := raylibPrefixDrift now configuredRaylibPrefix then throw <| IO.userError m
 -- PV3 end
 
 /-- The headers that `file` includes with `#include "…"`, transitively. Each name is resolved as
@@ -209,6 +227,7 @@ def leanInc : FetchM (Array String) := return #["-I", (← getLeanIncludeDir).to
 def raylib : FetchM (Array String) := do
   let pfx ← raylibPrefix
   raylibCheck pfx
+  raylibPrefixCheck pfx
   return #["-I", pfx ++ "/include"]
 /-- Lean's and raylib's headers. -/
 def leanRaylib : FetchM (Array String) := return (← leanInc) ++ (← raylib)
@@ -228,7 +247,8 @@ def objcDepr : FetchM (Array String) := return (← objc) ++ #["-Wno-deprecated-
 def objcDeprLean : FetchM (Array String) := return (← objcDepr) ++ (← leanInc)
 /-- `objcDepr` and the elan directory name of the toolchain IDEiL is built with
 (`IDEIL_TOOLCHAIN_DIR`, e.g. `leanprover--lean4---v4.35.0`): the app's start-up puts that
-toolchain on `PATH` without asking elan when no `lean-toolchain` governs the folder. -/
+toolchain on `PATH` without asking elan (never in the opened document's folder, whose
+`lean-toolchain` elan's proxy would act on before any trust check). -/
 def objcDeprToolchain : FetchM (Array String) :=
   let dir := s!"leanprover--lean4---v{Lean.versionStringCore}"
   return (← objcDepr) ++ #[s!"-DIDEIL_TOOLCHAIN_DIR=\"{dir}\""]
@@ -262,6 +282,10 @@ c_objects leanInc
   -- a file's data, or a folder's entries, flushed to the disk itself (the recovery copies)
   | ideil_flush_o "ideil_flush.c"
   -- TR15 end
+  -- FX-TR2b begin
+  -- rm -r relative to open folder descriptors (`Ideil.Rt.IO.removeAll`)
+  | ideil_rmtree_o "ideil_rmtree.c"
+  -- FX-TR2b end
 
 c_objects leanDepr
   | ideil_sys_o "ideil_sys.c"  -- POSIX file, process and clock wrappers (`Ideil.Rt.IO`)
@@ -300,7 +324,8 @@ extern_lib libideil_c pkg := do
   let o8 ← ideil_qos_o.fetch
   let o9 ← ideil_rtcheck_o.fetch
   let o10 ← ideil_flush_o.fetch
-  buildStaticLib (pkg.staticLibDir / name) #[o, o2, o3, o4, o5, o6, o7, o8, o9, o10]
+  let o11 ← ideil_rmtree_o.fetch
+  buildStaticLib (pkg.staticLibDir / name) #[o, o2, o3, o4, o5, o6, o7, o8, o9, o10, o11]
 
 /-! ## Lean libraries and executables -/
 
@@ -483,9 +508,13 @@ c_objects raylib
 
 -- PV3 begin
 /-- The raylib pin checked on its own (`lake build raylib_pin`), as the GUI's objects check it:
-`tests/build/provenance.sh` runs it on the installed raylib and on a fake prefix. -/
+the raylib `RAYLIB_PREFIX` names when it runs, then that it is the one Lake's configuration holds
+(`raylibPrefixDrift`). `tests/build/provenance.sh` checks both on the installed raylib and on fake
+prefixes. -/
 target raylib_pin : Unit := do
-  raylibCheck (← raylibPrefix)
+  let pfx ← raylibPrefix
+  raylibCheck pfx
+  raylibPrefixCheck pfx
   return Job.nil
 -- PV3 end
 
@@ -520,8 +549,6 @@ c_objects objcLean
   | ideil_gui_webeval_o "ideil_gui_webeval.m"
   -- a test hook: the scripted GUI's page queries
   | ideil_gui_webtest_o "ideil_gui_webtest.m"
-  -- the math renderer: an offscreen WKWebView running KaTeX
-  | ideil_gui_math_o "ideil_gui_math.m"
   -- a test hook: `IDEIL_GUI_BACKGROUND=1`, a never-active, off-screen instance
   | ideil_gui_bg_o "ideil_gui_bg.m"
   -- a test hook: `IDEIL_GUI_BACKGROUND=watch`, that instance shown on the display, captioned
@@ -539,14 +566,14 @@ c_objects objcDeprToolchain
   -- IDEiL.app's start-up before the Lean thread: the document Apple Event, the toolchain on PATH
   | ideil_gui_cocoa_o "ideil_gui_cocoa.m"
 
-/-- Eleven of the GUI's objects in one static archive, linked into both builds (the math renderer
-and its in-memory images, the web navigation delegate and the web tabs' event queue, the live
+/-- Ten of the GUI's objects in one static archive, linked into both builds (the in-memory masks
+of the formulas' paths, the web navigation delegate and the web tabs' event queue, the live
 resize, the cell run queue, the frame's end with the frame trace, the frame's pace and event poll,
 the pointer, the system's appearance, the chrome op store's replay). `moreLinkObjs` takes a `#[…]`
 literal of targets, which stops elaborating past 32 entries; the executables' literals hold 32, so
 further objects go in here. -/
 target ideil_gui_extra_a pkg : System.FilePath := do
-  let os := #[← ideil_gui_math_o.fetch, ← ideil_gui_imgmem_o.fetch, ← ideil_gui_webview5_o.fetch,
+  let os := #[← ideil_gui_imgmem_o.fetch, ← ideil_gui_webview5_o.fetch,
     ← ideil_gui_live_o.fetch, ← ideil_gui_runq_o.fetch, ← ideil_gui_trace_o.fetch,
     ← ideil_gui_webq_o.fetch, ← ideil_gui_pace_o.fetch, ← ideil_gui_pointer_o.fetch,
     ← ideil_gui_appear_o.fetch, ← ideil_gui_pxplay_o.fetch]
@@ -766,7 +793,7 @@ test_libs
   | R6RTests R6RFixes  -- the final regression's fixes
   | R6F7Tests R6F7Resize  -- window resizing: the title row's drag area, in-place cell writes
   | R6M1Tests R6M1Math  -- inline math preview model
-  | R6M2Tests R6M2Math  -- rendered math (KaTeX bitmaps)
+  | R6M2Tests R6M2Math  -- rendered math in the editor and the Markdown preview
   | R6S5Tests R6S5Resident  -- resident blueprint build
   | R6B2Tests R6B2Helpers  -- the shared production helpers
   | R6B3Tests R6B3Client  -- the engine client (run by `ideil-engine-test`)
@@ -917,6 +944,13 @@ test_libs
   -- FX8 begin
   | FX8Tests FX8  -- links in the workspace scan, shown names, delete dialogs
   -- FX8 end
+  -- FX-TR2b begin
+  | TreeWalksTests TreeWalks  -- one set of rules for every tree walk; the repository's .git
+  | TrustRecordsTests TrustRecords  -- trust records as agreed, git's subject, the terminal title
+  -- FX-TR2b end
+  -- FX-TR2a begin
+  | UnsavedWorkTests UnsavedWork  -- unsaved work never lost without a word: quit, restore, delete
+  -- FX-TR2a end
   -- FX14 begin
   | MessageCaretTests MessageCaret  -- the message and the caret drawn once
   | EngineStartMessagesTests EngineStartMessages  -- what an engine says while it starts

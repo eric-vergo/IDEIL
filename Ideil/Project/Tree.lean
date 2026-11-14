@@ -23,6 +23,8 @@ answers back as `Event.app`.
 
 * `listEntries`, `walk`, `walkCapped`, `walkEntry`, `insideReal`, `quickOpenRules`: the tree and
   quick open.
+* `walkWith` (`WalkRules`, `WalkLinks`, `walkEntryWith`, `underGit`, `depthFirstLt`): the one tree
+  walk every recursive walk of the product goes through.
 * `rootFor`, `rootOfDir`: the tree root of a file or folder.
 * `readRecent`, `addRecent`, `readProjects`, `addProject`: the recent lists, saved under
   `~/.config/ideil/` (`recent`, `projects`).
@@ -48,9 +50,17 @@ def listEntries (dir : System.FilePath) : IO (Array (String × Bool)) := do
   return FileTree.sortEntries out
 
 /-- Whether the real path `real` is the workspace's real path `rootReal` or lies below it (a
-textual test on fully resolved paths, so `..` and links cannot appear in either). -/
-def insideReal (rootReal real : String) : Bool :=
-  real == rootReal || real.startsWith (Ideil.Core.Path.withSlash rootReal)
+textual test on fully resolved paths, so `..` and links cannot appear in either;
+`Ideil.Core.Path.within`). -/
+def insideReal (rootReal real : String) : Bool := Ideil.Core.Path.within rootReal real
+
+/-- Whether the real path `real`, inside the workspace's real path `rootReal`, lies in a
+repository's `.git` folder there: a component of `real` below `rootReal` is `.git`. Git's own
+files are never listed, searched or rewritten through a link (`walkEntry`, `Search.replaceOnDisk`);
+a link into `.lake` (a package) is followed as any other. -/
+def underGit (rootReal real : String) : Bool :=
+  real != rootReal &&
+    ((real.drop (Ideil.Core.Path.withSlash rootReal).length).toString.splitOn "/").contains ".git"
 
 /-- What the workspace scan does with one entry of a listed directory (`walkEntry`). -/
 inductive WalkEntry where
@@ -62,14 +72,16 @@ inductive WalkEntry where
   /-- A symbolic link whose target, fully resolved, is the directory `real` inside the workspace:
   descend into it under the link's path, unless that real directory was walked already. -/
   | linkDir (real : String)
-  /-- Leave it out: a link whose target is outside the workspace, dangling or part of a link
-  cycle, and anything that is neither a file nor a directory. -/
+  /-- Leave it out: a link whose target is outside the workspace, in a repository's `.git` folder
+  inside it (`underGit`), dangling or part of a link cycle, and anything that is neither a file
+  nor a directory. -/
   | skip
   deriving BEq, Repr, Inhabited
 
 /-- How the workspace scan treats the entry `p` (`WalkEntry`): a real file or directory by
 `lstat`; a symbolic link by its target's real path at the time of the call (every link along it
-resolved), which must be `rootReal` or lie below it. -/
+resolved), which must be `rootReal` or lie below it, and not in a repository's `.git` folder there
+(`underGit`). -/
 def walkEntry (rootReal : String) (p : System.FilePath) : IO WalkEntry := do
   match ← (try some <$> Ideil.Rt.IO.lstat p catch _ => pure none) with
   | none => pure .skip
@@ -82,25 +94,71 @@ def walkEntry (rootReal : String) (p : System.FilePath) : IO WalkEntry := do
       match ← ConfigDir.realPath? p.toString with
       | none => pure .skip
       | some real =>
-        if insideReal rootReal real then
+        if insideReal rootReal real && !underGit rootReal real then
           match ← (try some <$> Ideil.Rt.IO.stat real catch _ => pure none) with
           | some { kind := .dir, .. } => pure (.linkDir real)
           | some { kind := .file, .. } => pure .file
           | _ => pure .skip
         else pure .skip
 
-/-- Files under `root` as paths relative to it, skipping `ignore` names; at most `cap` files and
-`depthCap` directory levels. The second component says whether the cap was hit.
+/-- What a walk does with symbolic links (`WalkRules.links`). -/
+inductive WalkLinks where
+  /-- Follow a link whose target, fully resolved, lies inside the root (`walkEntry`): a linked
+  folder is walked under the link's path unless its real folder was walked already, a linked file
+  is listed. The workspace scan's rule. -/
+  | inside
+  /-- List a link to a file inside the root (`walkEntry`); never descend into a link to a
+  folder. -/
+  | files
+  /-- Leave every link out (`lstat` only). -/
+  | none
+  deriving BEq, Repr, Inhabited
 
-The real directories come first, depth-first in listing order; then the symbolic links to
-directories found on the way, in the order found (a folder reached through one may hold more).
-A link is followed only when its target, fully resolved, lies inside the workspace
-(`walkEntry`), and each real directory is walked once (the set of real paths walked), so a link
-cycle, a link to an ancestor and two links to one folder all end, and a folder that is walked
-for real is not listed again under a link's path. A link to a file inside is listed under its
-own path. Nothing outside the workspace is listed. -/
-partial def walkCapped (root : System.FilePath) (ignore : List String := FileTree.ignored)
-    (cap : Nat := 20000) (depthCap : Nat := 12) (rules : Array Ignore.Rule := #[]) :
+/-- The rules of one tree walk (`walkWith`). Whatever they say, an entry named `.git` is never
+entered, nothing outside the root is listed, a link cycle ends and the walk is bounded. -/
+structure WalkRules where
+  /-- Entries with this name are left out before anything is read about them. -/
+  skipName : String → Bool := fun _ => false
+  /-- Entries left out by their path relative to the root and whether they are a folder (the
+  ignore files' rules), after their kind is known. -/
+  skip : String → Bool → Bool := fun _ _ => false
+  /-- Files listed, by name. -/
+  keepFile : String → Bool := fun _ => true
+  /-- What is done with symbolic links. -/
+  links : WalkLinks := .inside
+  /-- At most this many files are listed (the walk then stops and says so). -/
+  cap : Nat := 20000
+  /-- Folders deeper than this many levels below the root are not entered. -/
+  depthCap : Nat := 12
+
+/-- How `walkWith` treats the entry `p` under the link rule `links`: `walkEntry` for `inside`;
+for the others a real file or directory by `lstat`, and a link as `walkEntry` says when `files`
+lists a linked file, else left out. -/
+def walkEntryWith (links : WalkLinks) (rootReal : String) (p : System.FilePath) :
+    IO WalkEntry := do
+  if links == .inside then return ← walkEntry rootReal p
+  match ← (try some <$> Ideil.Rt.IO.lstat p catch _ => pure none) with
+  | some { kind := .dir, .. } => pure .dir
+  | some { kind := .file, .. } => pure .file
+  | some { kind := .link, .. } =>
+    if links == .files then
+      return if (← walkEntry rootReal p) == .file then .file else .skip
+    pure .skip
+  | _ => pure .skip
+
+/-- **The one tree walk of the product**: the files under `root` as paths relative to it, by the
+rules `r`; the second component says whether the cap was hit. Every recursive walk of IDEiL's
+folders goes through it (`scripts/walk-check.py` fails on any other).
+
+The real directories come first, depth-first in listing order (a folder's files before its
+subfolders); then the symbolic links to directories found on the way, in the order found (a
+folder reached through one may hold more). A link is followed only when its target, fully
+resolved, lies inside the root and not in a repository's `.git` there (`walkEntry`), and each
+real directory is walked once (the set of real paths walked), so a link cycle, a link to an
+ancestor and two links to one folder all end, and a folder that is walked for real is not listed
+again under a link's path. An entry named `.git` is never entered. Nothing outside the root is
+listed. -/
+partial def walkWith (root : System.FilePath) (r : WalkRules := {}) :
     IO (Array String × Bool) := do
   let acc ← IO.mkRef (#[] : Array String)
   let truncated ← IO.mkRef false
@@ -109,37 +167,60 @@ partial def walkCapped (root : System.FilePath) (ignore : List String := FileTre
   let links ← IO.mkRef (#[] : Array (System.FilePath × String × String × Nat))
   let rootReal ← ConfigDir.canonical root.toString
   let rec go (dir : System.FilePath) (rel real : String) (depth : Nat) : IO Unit := do
-    if depth > depthCap || (← truncated.get) || (← walked.get).contains real then return
+    if depth > r.depthCap || (← truncated.get) || (← walked.get).contains real then return
     walked.modify (·.insert real)
     let names ← try Ideil.Rt.IO.listDir dir catch _ => pure #[]
     let mut dirs : Array String := #[]
     for n in names do
-      if ignore.contains n then continue
-      let r := if rel.isEmpty then n else rel ++ "/" ++ n
-      let e ← walkEntry rootReal (dir / n)
+      if n == ".git" || r.skipName n then continue
+      let rp := if rel.isEmpty then n else rel ++ "/" ++ n
+      let e ← walkEntryWith r.links rootReal (dir / n)
       if e == .skip then continue
-      let isDir := e != .file
-      if !rules.isEmpty && Ignore.ignored rules r isDir then continue
+      if r.skip rp (e != .file) then continue
       match e with
       | .dir => dirs := dirs.push n
-      | .linkDir t => links.modify (·.push (dir / n, r, t, depth + 1))
+      | .linkDir t => links.modify (·.push (dir / n, rp, t, depth + 1))
       | _ =>
-        if FileTree.hiddenFile n then continue  -- quick open skips hidden files too
-        if (← acc.get).size ≥ cap then
+        if !r.keepFile n then continue
+        if (← acc.get).size ≥ r.cap then
           truncated.set true
           return
-        acc.modify (·.push r)
+        acc.modify (·.push rp)
     for n in dirs do
-      let r := if rel.isEmpty then n else rel ++ "/" ++ n
-      go (dir / n) r (Ideil.Core.Path.withSlash real ++ n) (depth + 1)
+      let rp := if rel.isEmpty then n else rel ++ "/" ++ n
+      go (dir / n) rp (Ideil.Core.Path.withSlash real ++ n) (depth + 1)
   go root "" rootReal 0
   -- the links, in the order found; `go` may add more while this runs
   let rec follow (i : Nat) : IO Unit := do
-    let some (p, r, t, d) := (← links.get)[i]? | return
-    go p r t d
+    let some (p, rp, t, d) := (← links.get)[i]? | return
+    go p rp t d
     follow (i + 1)
   follow 0
   return (← acc.get, ← truncated.get)
+
+/-- The order of a depth-first walk that visits each folder's entries by name, files and folders
+interleaved: `a/x` before `a.html` before `b` (component by component). For callers whose answer
+kept that order before they went through `walkWith`. -/
+def depthFirstLt (a b : String) : Bool :=
+  let rec go : List String → List String → Bool
+    | [], [] => false
+    | [], _ :: _ => true
+    | _ :: _, [] => false
+    | x :: xs, y :: ys => if x == y then go xs ys else x < y
+  go (a.splitOn "/") (b.splitOn "/")
+
+/-- Files under `root` as paths relative to it, skipping `ignore` names; at most `cap` files and
+`depthCap` directory levels. The second component says whether the cap was hit. The workspace
+scan (Go to File, Find and Replace in Files, the sorry scan): `walkWith` following links inside
+the workspace, hidden files left out, `rules` (the ignore files) applied. -/
+def walkCapped (root : System.FilePath) (ignore : List String := FileTree.ignored)
+    (cap : Nat := 20000) (depthCap : Nat := 12) (rules : Array Ignore.Rule := #[]) :
+    IO (Array String × Bool) :=
+  walkWith root
+    { skipName := (ignore.contains ·)
+      skip := fun rp isDir => !rules.isEmpty && Ignore.ignored rules rp isDir
+      keepFile := (!FileTree.hiddenFile ·)  -- quick open skips hidden files too
+      links := .inside, cap, depthCap }
 
 /-- `walkCapped` without the truncation flag. -/
 def walk (root : System.FilePath) (ignore : List String := FileTree.ignored) (cap : Nat := 20000)

@@ -24,8 +24,8 @@ extern char g_shot[1024];
 void ideil_gui_replay_decos(float k);
 /* c/ideil_gui_image.c: draw the stored images (inside ideil_gui_end's MAIN); unload. */
 void ideil_gui_replay_images(float k); void ideil_gui_images_unload(void);
-/* c/ideil_gui_imgmem.c: the keyed bitmaps (math), replayed and unloaded by the above. */
-void ideil_gui_replay_mem(float k); void ideil_gui_imgmem_unload(void);
+/* c/ideil_gui_imgmem.c: the formulas' path masks, unloaded by the above. */
+void ideil_gui_imgmem_unload(void);
 void ideil_imgmem_draw_sub(const char *key, float x, float y, Color c, float kp);  /* chrome op 14 */
 /* c/ideil_gui_font.c */
 void ideil_gui_load_font(const char *path, int size);
@@ -90,7 +90,7 @@ void ideil_gui_mono_font(const char *path, int em);
  * so 1x rendering can be captured on a Retina display), =2 forces 2; else raylib's DPI scale. */
 int ideil_gui_offscreen(void); int ideil_gui_render_w(void); int ideil_gui_render_h(void); int ideil_gui_target_h(void);
 void ideil_gui_scissor(int x, int y, int w, int h); void ideil_gui_target_begin(void); int ideil_gui_target_end(void);
-void ideil_gui_target_unload(void); void ideil_gui_wk_scale(void *view); double ideil_gui_wk_div(double screen);
+void ideil_gui_target_unload(void);
 static inline float ideil_gui_dpi(void) { const char *e = getenv("IDEIL_GUI_SCALE"); if (e && e[0] == '1' && !e[1]) return 1.0f;
   if (e && e[0] == '2' && !e[1]) return 2.0f;
   float k = GetWindowScaleDPI().x; return k > 0 ? k : 1.0f; }

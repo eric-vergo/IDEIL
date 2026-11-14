@@ -2,34 +2,27 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import IdeilGui.Stub
 import IdeilGui.Loop
 import Ideil.UI.MathView
 import LeanTests.V1Pixel
-import LeanTests.V3Chrome
 import LeanTests.Support
 
 /-!
 # Rendered math in the GUI
 
-Rendered math in the GUI (`docs/decisions/WP6-M2-renderer.md`; run from
-`LeanTests/Gui.lean`'s `main`), on the stub backend (its renderer answers deterministically,
-`Stub.stubMath`):
+Rendered math in the editor and the Markdown preview (`docs/decisions/WP7-TX4-lean-math.md`;
+run from `LeanTests/Gui.lean`'s `main`), on states the stub backend draws: the formulas LeAnTeX
+lays out in the frame that shows them.
 
-1. `MathImg`: the key (stable, one per TeX / display / size / colour / scale), the result lines,
-   cells and rows from points.
-2. The reducer with bitmaps: requests once per distinct key (none on a keystroke that changes no
-   formula), answers → the bitmap's cells (blank) and an `image mem` draw at the span, display
-   blocks of the bitmap's rows, a theme change → new keys, `lost` → asked again; an error → the
-   source with the error squiggle (not while the caret is inside) and KaTeX's message in the hover
-   and the block row; the hover over a concealed span shows its source.
-3. The stub shell (`Loop.step`): `math render` lines once per key, `image mem` lines after the
-   answers.
-4. The Markdown preview: bitmaps in its rows (`math` / `mathBlock` spans), the approximation
-   before.
-5. `IDEIL_MATH_PREVIEW` is a run override (the config keeps the stored value); up / down landing
+1. The reducer: a formula's cells (blank) and its `FormulaDraw` at the span, display blocks of
+   their laid-out rows; a keystroke lays out only the formula it changed; a rejected formula shows
+   its source with the error squiggle (not while the caret is inside) and KaTeX's message in the
+   hover and the block row; the hover over a concealed span shows its source; the counts.
+2. The Markdown preview: formulas in its rows (`math` / `mathBlock` spans), the approximation
+   where a formula is not drawn.
+3. `IDEIL_MATH_PREVIEW` is a run override (the config keeps the stored value); up / down landing
    on a formula keep the column of its source; Page Down counts block rows.
-6. The keystroke frame with 50 drawn formulas (printed; ≤ 9 ms).
+4. The keystroke frame with 50 drawn formulas (printed; ≤ 9 ms).
 -/
 
 namespace R6M2Math
@@ -40,28 +33,17 @@ open Ideil.Lang.MathScan
 
 private def has (s sub : String) : Bool := (s.splitOn sub).length > 1
 
-/-- A pixel-chrome GUI state on one Lean file `txt` with the preview and the bitmap renderer on
-(`MathEngine.katex`: the KaTeX bitmaps these checks are about; `engine` another). -/
-def gui (txt : String) (path : String := "/w/M.lean") (on : Bool := true) (render : Bool := true)
-    (engine : MathEngine := .katex) : State :=
+/-- A pixel-chrome GUI state on one Lean file `txt` with the math preview on (`on`), prepared for
+its first frame (the formulas on screen laid out). -/
+def gui (txt : String) (path : String := "/w/M.lean") (on : Bool := true) : State :=
   let s := V1Pixel.guiPx 1200 800
   let d : EditorDoc :=
       ({ buf := Buffer.ofString txt, doc := { path := path } } : EditorDoc).withLang
-  let s := { s with docs := #[d], active := 0, mathPreview := on, mathRender := render,
-                    mathEngine := engine }
+  let s := { s with docs := #[d], active := 0, mathPreview := on }
   s.prepareFrame
-
-/-- Answer every request the way the stub renderer does. -/
-def answer (s : State) : State × Array MathReq :=
-  let (s, rq) := s.mathRequests
-  (s.mathResults (rq.map fun q => Stub.stubMath q.key q.tex q.display), rq)
 
 /-- The composed frame. -/
 def frame (s : State) : Screen := PxFrame.screen s (render s s.cols s.rows)
-
-/-- The in-memory image draws of a screen. -/
-def mems (scr : Screen) : Array ImageDraw := scr.images.filter fun d =>
-    match d.src with | .mem _ => true | _ => false
 
 private def textRow (s : State) (scr : Screen) (r : Nat) : String :=
   let t := (layout s).text
@@ -72,65 +54,36 @@ private def at' (s : State) (p : Pos) : State := (s.setBuf (s.buf.setCursor p)).
 private def key (s : State) (k : Key) (m : Mods := {}) : State :=
     ((update s (.key k m)).1).prepareFrame
 
-private def keyChecks (check : Check) : IO Unit := do
-  let k := MathImg.key "x^2" false 12 (.rgb 1 2 3) 200
-  check "R6M2 key: stable and 17 characters"
-      (k == MathImg.key "x^2" false 12 (.rgb 1 2 3) 200 && k.length == 17 && k.startsWith "m") k
-  let others := #[MathImg.key "x^3" false 12 (.rgb 1 2 3) 200,
-      MathImg.key "x^2" true 12 (.rgb 1 2 3) 200,
-    MathImg.key "x^2" false 13 (.rgb 1 2 3) 200, MathImg.key "x^2" false 12 (.rgb 1 2 4) 200,
-    MathImg.key "x^2" false 12 (.rgb 1 2 3) 100]
-  check "R6M2 key: TeX, display, size, colour and scale each change it"
-      (others.all (· != k) && (others.toList.eraseDups.length == 5)) ""
-  check "R6M2 result lines"
-      (MathImg.parseLine "mabc\t1\t40\t14\t" ==
-        some { key := "mabc", ok := true, w := 40, h := 14 } &&
-    MathImg.parseLine "mabc\t0\t0\t0\tKaTeX parse error: x" ==
-    some { key := "mabc", ok := false, err := "KaTeX parse error: x" } &&
-    (MathImg.parseLine "mabc\t2\t0\t0\t").map (·.lost) == some true && MathImg.parseLine "junk" ==
-    none) ""
-  check "R6M2 cells and rows from points (7.22 × 18 pt cells)"
-    (MathImg.cellsFor 40 722 == 6 && MathImg.cellsFor 1 722 == 1 && MathImg.rowsFor 36 1800 == 2 &&
-        MathImg.rowsFor 37 1800 == 3) ""
-
 private def src : String :=
     "def a := 1\n-- the square $x^2$ here\n/-- $$\\sum_i i$$ -/\ndef b := 2\n-- bad $\\frac{1$ \
           end\n"
 
 private def reducerChecks (check : Check) : IO Unit := do
-  let s := gui src
-  let (s1, rq) := s.mathRequests
-  check "R6M2 requests: one per formula on screen, marked pending" (rq.size == 3 &&
-    rq.all (fun q => s1.mathImgs[q.key]? matches some (.pending _)) && rq.any (·.display) &&
-    rq.all (·.sizePt == 12)) s!"{rq.map (·.tex)}"
-  let (_, rq2) := s1.mathRequests
-  check "R6M2 requests: a pending key is not asked again" rq2.isEmpty s!"{rq2.size}"
-  let (off, rqOff) := (gui src (render := false)).mathRequests
-  check "R6M2 requests: none without the renderer (terminal, IDEIL_KATEX=off)"
-      (rqOff.isEmpty && off.mathImgs.isEmpty) ""
-  check "R6M2 requests: none with the preview off" ((gui src (on := false)).mathRequests.2.isEmpty)
-      ""
-  let (s2, _) := answer s
-  let scr := frame s2
-  let ims := mems scr
+  let s2 := gui src
   let t := (layout s2).text
-  -- `$x^2$` (3 characters): 5 × 3 + 4 = 19 pt → 3 cells of 7.22 pt; the block: 36 pt → 2 rows
-  check "R6M2 view: the concealed span's cells are blank, the bitmap drawn over them"
-    ((textRow s2 (render s2 s2.cols s2.rows) 1).startsWith "-- the square     here")
-        (textRow s2 (render s2 s2.cols s2.rows) 1)
+  let sq := (s2.cur.math.on 1)[0]!
+  let n := s2.mathCells sq
+  let scr0 := render s2 s2.cols s2.rows
+  let fs := scr0.formulas
+  check "R6M2 view: the concealed span's cells are blank, the formula drawn over them"
+    (n < "$x^2$".length && (textRow s2 scr0 1).startsWith
+      ("-- the square " ++ String.ofList (List.replicate n ' ') ++ " here"))
+    s!"{n} {textRow s2 scr0 1}"
+  let comp := (frame s2).formulas
   check
-      "R6M2 view: an inline image (place 1) and a display block image (place 2), clipped to the \
+      "R6M2 view: an inline formula (place 1) and a display block (place 2), clipped to the \
             text area"
-    (ims.size == 2 && ims.any (·.place == 1) && ims.any (·.place == 2) && ims.all (·.pt) &&
-        ims.all (·.clip.isSome)) s!"{repr ims}"
-  let raw := (render s2 s2.cols s2.rows).images
+    (comp.size == 2 && comp.any (·.place == 1) && comp.any (·.place == 2) &&
+        comp.all (·.clip.isSome)) s!"{comp.map (·.place)}"
+  let rows := s2.mathExtraRows 2
   check
-      "R6M2 view: the inline image covers the span's 3 cells on its row, the block 2 rows below \
-            line 3"
-    (raw.any (fun d => d.place == 1 && d.x == t.x + 14 && d.y == t.y + 1 && d.w == 3 && d.h == 1) &&
-     raw.any (fun d => d.place == 2 && d.y == t.y + 3 && d.h == 2)) s!"{repr raw}"
-  check "R6M2 rows: the block takes its bitmap's rows (line 4 two rows further down)"
-    ((s2.viewRows t.h).rowOf? 3 == some 5 && s2.mathExtraRows 2 == 2)
+      "R6M2 view: the inline formula covers the span's cells on its row, the block its rows \
+            below line 3"
+    (fs.any (fun d => d.place == 1 && d.x == t.x + 14 && d.y == t.y + 1 && d.w == n && d.h == 1) &&
+     fs.any (fun d => d.place == 2 && d.y == t.y + 3 && d.h == rows))
+    s!"{fs.map fun d => (d.place, d.x, d.y, d.w, d.h)}"
+  check "R6M2 rows: the block takes its laid-out rows (line 4 two rows further down)"
+    ((s2.viewRows t.h).rowOf? 3 == some 5 && rows == 2)
         s!"{(s2.viewRows t.h).rowOf? 3}"
   -- the error: the source, squiggled, KaTeX's message in the hover
   let bad := (s2.cur.math.on 4)[0]!
@@ -192,58 +145,15 @@ private def reducerChecks (check : Check) : IO Unit := do
     (mf3.hover?.any (·.sig == "$x^2$"))
         s!"req {me2.navReq?.isSome} rest {mf.mouseRest?} asked {mf3.mouseHoverAsked} hover \
               {mf3.hover?.map (·.sig)}"
-  -- keystrokes in code ask for nothing; typing in a formula asks for the new one
-  let (k1, rk1) := (key (at' s2 ⟨0, 10⟩) (.char '2')).mathRequests
-  check "R6M2 keystroke: an edit outside the formulas asks for none" rk1.isEmpty
-      s!"{rk1.map (·.tex)}"
-  let (_, rk2) := (key (at' k1 ⟨1, 18⟩) (.char '3')).mathRequests
-  check "R6M2 keystroke: an edit in a formula asks for its new TeX only"
-      (rk2.map (·.tex) == #["x^23"]) s!"{rk2.map (·.tex)}"
-  -- a theme change: new keys
-  let light := s2.setTheme ThemeSpec.light2026
-  let (_, rl) := light.mathRequests
-  check "R6M2 theme change: the formulas are asked again (new colour, new keys)"
-      (rl.size == 3 && rl.all (fun q => !s2.mathImgs.contains q.key)) s!"{rl.size}"
-  -- lost: forgotten, asked again
-  let k0 := (s2.mathRequests.1.mathImgs.toList.find? fun (_, v) => v matches .ready ..).map (·.1)
-  let lost := s2.mathResults #[{ key := k0.getD "", ok := false, lost := true }]
-  check "R6M2 lost: an evicted bitmap is forgotten and asked again"
-      (!lost.mathImgs.contains (k0.getD "") && lost.mathRequests.2.size == 1) ""
-  -- placeholder until the answer: M1's approximation and one block row
-  check "R6M2 placeholder: the approximation while pending"
-      ((textRow s1 (render s1 s1.cols s1.rows) 1).startsWith "-- the square x² here") ""
-  check "R6M2 counts" (s2.mathCounts == (2, 0, 1)) s!"{s2.mathCounts}"
-
-private def shellChecks (check : Check) : IO Unit := do
-  let (r, b0) ← V3Chrome.pxShell 1200 800
-  r.mathOn.set true
-  let b := b0
-  let st := { gui src with mathRender := ← b.mathAvailable }
-  let some sh ← step b {} { st } | check "R6M2 shell step" false ""; return
-  let log ← Stub.take r
-  let renders := log.filter (·.startsWith "math render")
-  check "R6M2 stub: one `math render` per formula on screen"
-      (renders.size == 3 && renders.any (·.endsWith " true 12")) s!"{renders}"
-  let some sh ← step b {} sh | check "R6M2 shell step 2" false ""; return
-  let log2 ← Stub.take r
-  check "R6M2 stub: the answers drawn as `image mem` (no render asked again)"
-    (!log2.any (·.startsWith "math render") && (log2.filter (·.startsWith "image mem")).size == 2)
-        s!"{log2.filter (·.startsWith "image")}"
-  r.keys.set #[.char 'z']
-  let some sh ← step b {}
-      (sh.st |> fun st => { sh with st := (st.setBuf (st.buf.setCursor ⟨0, 0⟩)) })
-    | check "R6M2 shell step 3" false ""; return
-  let log3 ← Stub.take r
-  check "R6M2 stub: a keystroke frame renders nothing" (!log3.any (·.startsWith "math render"))
-      s!"{log3.filter (·.startsWith "math")}"
-  let _ := sh
-  -- without the renderer: no requests at all
-  let (r2, b2) ← V3Chrome.pxShell 1200 800
-  let st2 := { gui src with mathRender := ← b2.mathAvailable }
-  let some _ ← step b2 {} { st := st2 } | check "R6M2 shell step 4" false ""; return
-  let log4 ← Stub.take r2
-  check "R6M2 stub: the renderer off → no `math` lines, M1's placeholder"
-      (!log4.any (·.startsWith "math") && !log4.any (·.startsWith "image mem")) ""
+  -- keystrokes in code lay out nothing; typing in a formula lays out the new one only
+  let k1 := key (at' s2 ⟨0, 10⟩) (.char '2')
+  check "R6M2 keystroke: an edit outside the formulas lays out none"
+      (k1.texCache.size == s2.texCache.size) s!"{k1.texCache.size} {s2.texCache.size}"
+  let k2 := key (at' k1 ⟨1, 18⟩) (.char '3')
+  let added := k2.texCache.toList.filter fun (k, _) => !k1.texCache.contains k
+  check "R6M2 keystroke: an edit in a formula lays out its new TeX only"
+      (added.map (·.1) == [TexMath.key "x^23" false]) s!"{added.map (·.1)}"
+  check "R6M2 counts" (s2.mathCounts == (2, 1)) s!"{s2.mathCounts}"
 
 private def markdownChecks (check : Check) : IO Unit := do
   let th := Theme.gui
@@ -253,7 +163,7 @@ private def markdownChecks (check : Check) : IO Unit := do
   let ls := Markdown.render md 60 th {} (some look)
   let b := Infoview.layoutLines ls 60
   let spans := b.spans.flatMap id
-  check "R6M2 preview: an inline bitmap's no-break spaces under a `math` span"
+  check "R6M2 preview: an inline formula's no-break spaces under a `math` span"
     (spans.any (fun (a, z, r) => r.kind == "math" && z - a == 4) &&
         has (Infoview.rowStrings b.rows)[0]! "Inline      here.") s!"{Infoview.rowStrings b.rows}"
   check "R6M2 preview: a display paragraph → a block of its rows (`mathBlock`, 3 rows)"
@@ -261,13 +171,13 @@ private def markdownChecks (check : Check) : IO Unit := do
   check "R6M2 preview: code spans keep their `$`"
       (has ("\n".intercalate (Infoview.rowStrings b.rows).toList) "$x$") ""
   let ls0 := Markdown.render md 60 th {} (some fun _ _ => .pending)
-  check "R6M2 preview: the approximation before the bitmaps"
+  check "R6M2 preview: the approximation where a formula is not drawn (the terminal)"
       (has ("\n".intercalate (Infoview.rowStrings (Infoview.layoutLines ls0 60).rows).toList) "∑")
       ""
   let plain := Markdown.render md 60 th
   check "R6M2 preview: math off → unchanged rows"
       ((Infoview.rowStrings (Infoview.layoutLines plain 60).rows).any (has · "$e^{i\\pi}$")) ""
-  check "R6M2 preview: formulas listed for the requests"
+  check "R6M2 preview: formulas listed for the layout"
       ((Markdown.formulas (md.splitOn "\n").toArray).size == 2) ""
 
 private def miscChecks (check : Check) : IO Unit := do
@@ -285,13 +195,12 @@ private def miscChecks (check : Check) : IO Unit := do
   check "R6M2 config: with no stored value nothing is written" (none0.uiConfig.mathPreview == none)
       ""
   -- vertical moves landing on a formula: the column of its source
-  let (s2, _) := answer (gui "-- abcdefghijklmnopqrst\n-- the square $x^2$ here\n")
+  let s2 := gui "-- abcdefghijklmnopqrst\n-- the square $x^2$ here\n"
   let d0 := at' s2 ⟨0, 16⟩
   let d1 := key d0 .down
   check "R6M2 down onto a formula: the caret keeps its column in the revealed source"
       (d1.buf.cur == ⟨1, 16⟩) s!"{repr d1.buf.cur}"
   let one := gui "# T\n$$a + b$$\nafter\n" (path := "/w/N.md")
-  let (one, _) := answer one
   let o1 := key (at' one ⟨0, 2⟩) .down
   check "R6M2 down onto a line holding only a display formula: into its source at the column"
       (o1.buf.cur == ⟨1, 2⟩) s!"{repr o1.buf.cur}"
@@ -315,7 +224,7 @@ private def miscChecks (check : Check) : IO Unit := do
   -- Page Down counts the block rows
   let many := "\n".intercalate
       ((List.range 80).map fun i => if i % 4 == 0 then s!"-- $$x_\{{i}}$$" else s!"def d{i} := {i}")
-  let (pm, _) := answer (gui many)
+  let pm := gui many
   let h := (layout pm).text.h
   let pd := key pm .pageDown
   let rows := (List.range pd.buf.cur.line).foldl (fun n l => n + 1 + pm.mathExtraRows l) 0
@@ -323,7 +232,7 @@ private def miscChecks (check : Check) : IO Unit := do
       (pd.buf.cur.line < h && rows ≤ h && rows + 3 > h)
     s!"line {pd.buf.cur.line} rows {rows} h {h}"
 
-/-- The keystroke frame with the bitmaps drawn, timed (a timing unit: the timing stage of
+/-- The keystroke frame with the formulas drawn, timed (a timing unit: the timing stage of
 `scripts/qa.sh` runs it). -/
 def timing (check : Check) : IO Unit := do
   let body := (List.range 2000).map fun i =>
@@ -333,10 +242,8 @@ def timing (check : Check) : IO Unit := do
   let mut res : Array String := #[]
   let mut times : Array Nat := #[]
   for on in [false, true] do
-    let s := gui txt (on := on)
-    let (s, _) := answer s
-    let s := at' s ⟨21, 5⟩
-    let drawn := (mems (frame s)).size
+    let s := at' (gui txt (on := on)) ⟨21, 5⟩
+    let drawn := (frame s).formulas.size
     let mut st := s
     let t0 ← IO.monoNanosNow
     let n := 40
@@ -344,35 +251,30 @@ def timing (check : Check) : IO Unit := do
     for _ in [0:n] do
       st := (update st (.key (.char 'x') {})).1
       st := st.prepareFrame
-      let (st', _) := st.mathRequests
-      st := st'
       let scr := frame st
-      k := k + scr.images.size
+      k := k + scr.formulas.size
     let t1 ← IO.monoNanosNow
     let us := (t1 - t0) / n / 1000
     times := times.push us
-    res := res.push s!"{if on then "on" else "off"} {us} µs ({drawn} bitmaps)"
+    res := res.push s!"{if on then "on" else "off"} {us} µs ({drawn} formulas)"
   -- the named targets (set every frame, `Backend.setTargets`) with the formulas' `math:<i>` among
   -- them
   for on in [false, true] do
-    let (s, _) := answer (gui txt (on := on))
-    let s := at' s ⟨21, 5⟩
+    let s := at' (gui txt (on := on)) ⟨21, 5⟩
     let t0 ← IO.monoNanosNow
     let mut n := 0
     for _ in [0:20] do n := n + (PxTargets.lines s).size
     let t1 ← IO.monoNanosNow
     res := res.push s!"targets {if on then "on" else "off"} {(t1 - t0) / 20 / 1000} µs"
   IO.println
-      s!"R6M2 keystroke frame (update + prepareFrame + requests + render + composition, 1200×800 \
+      s!"R6M2 keystroke frame (update + prepareFrame + render + composition, 1200×800 \
             pt, 2000 lines, drawn formulas): {", ".intercalate res.toList}"
-  check "R6M2 timing: a keystroke frame with the bitmaps drawn stays under 9 ms"
+  check "R6M2 timing: a keystroke frame with the formulas drawn stays under 9 ms"
       (times.getD 1 0 < 9000) s!"{res}"
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
-  keyChecks check
   reducerChecks check
-  shellChecks check
   markdownChecks check
   miscChecks check
 
