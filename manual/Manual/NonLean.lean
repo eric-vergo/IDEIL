@@ -1568,16 +1568,18 @@ file := "Test-suites-and-harness"
 
   The VS Code side of the parity harness, library part: launches the pinned scratch copy of VS Code
   inside a seatbelt fence (no defaults writes, no file writes under the real \~`/Library`,
-  \~`/.vscode`, `/Applications`) with its own profile clone, extensions folder and a loopback
-  DevTools port, connects Playwright over CDP, and offers page probes (editor geometry,
-  animation-frame timing), Chromium tracing with EventLatency and frame statistics, keys, Quick
-  Open, process-tree memory and CPU, the fixtures; samples the tree's open files for the guard. Why
-  not Lean: Node, not Lean: it drives an Electron app through Playwright, an npm package already
-  installed under `tests/harness/node_modules`; nothing of it ships in IDEiL. Licence: Apache-2.0.
-  Defines `sleep`, `now`, `options`, `stats`, `freePort`, `psTable`, `tree`, `role`, `checkHome`,
-  `settings`, `fence`, `launch`, `workbenchPage`, `sampleOpenFiles`, `quit`, `inPage`, `waitText`,
-  `geometry`, `rafDuring`, `traceStart`, `traceStop`, `traceStats`, `key`, `quickOpen`, `gotoLine`,
-  `treeUsage`, `fixtures`.
+  \~`/.vscode`, `/Applications`, no outbound connection but to loopback; the real home from the
+  account database, scratch and output folders refused inside it) with its own profile clone,
+  extensions folder and a loopback DevTools port, connects Playwright over CDP, and offers page
+  probes (editor geometry, animation-frame timing), Chromium tracing with EventLatency and frame
+  statistics, keys, Quick Open, process-tree memory and CPU, the fixtures; samples the tree's open
+  files for the guard and ends only the processes its session started. Why not Lean: Node, not
+  Lean: it drives an Electron app through Playwright, an npm package already installed under
+  `tests/harness/node_modules`; nothing of it ships in IDEiL. Licence: Apache-2.0. Defines `sleep`,
+  `now`, `options`, `stats`, `freePort`, `psTable`, `tree`, `role`, `realHome`, `under`,
+  `checkPaths`, `checkHome`, `settings`, `fence`, `launch`, `workbenchPage`, `noteTree`, `strays`,
+  `endTree`, `sampleOpenFiles`, `quit`, `inPage`, `waitText`, `geometry`, `rafDuring`,
+  `traceStart`, `traceStop`, `traceStats`, `key`, `quickOpen`, `gotoLine`, `treeUsage`, `fixtures`.
 
 : `tests/parity/vscode/metrics.mjs` (code)
 
@@ -1624,9 +1626,10 @@ file := "Test-suites-and-harness"
 : `tests/parity/vscode/isolate.sh` (code)
 
   Sourced by the VS Code harness: removes `VSCODE_*`, `ELECTRON_*`, `GIT_ASKPASS` and
-  `TERM_PROGRAM` (the links to the owner's running VS Code) and sets the scratch folder path. Why
-  not Lean: Shell, not Lean: it changes the calling shell's environment before the copy starts.
-  Licence: Apache-2.0. Defines `vscode_isolate_env`.
+  `TERM_PROGRAM` (the links to the owner's running VS Code) and sets the scratch folder path,
+  refused inside the account's home. Why not Lean: Shell, not Lean: it changes the calling shell's
+  environment before the copy starts. Licence: Apache-2.0. Defines `vscode_isolate_env`,
+  `vscode_outside_home`.
 
 : `tests/parity/vscode/vscode_guard.py` (code)
 
@@ -1637,6 +1640,13 @@ file := "Test-suites-and-harness"
   harness from outside both apps and must work without a build. Licence: Apache-2.0. Defines
   `guard_home`, `roots`, `stat_entry`, `walk`, `app_entries`, `app_processes`, `scan`, `markers`,
   `own_crash_report`, `lsof_paths`, `compare`, `write`, `read`, `report`, `selftest`, `main`.
+
+: `tests/parity/vscode/test_drive.mjs` (code)
+
+  Tests of the VS Code harness's own safety without launching VS Code: the fence refuses an
+  outbound connection and allows loopback, folders inside the home are refused (drive.mjs,
+  isolate.sh), and ending a stand-in session ends its tree only. Why not Lean: Node, not Lean: it
+  tests the Node driver's functions directly. Licence: Apache-2.0. Defines `check`, `alive`.
 
 : `tests/parity/ideil/parity.py` (code)
 

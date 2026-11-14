@@ -10,9 +10,18 @@
 // - every launch uses a fresh APFS clone of the prepared profile (<scratch>/data-template) as
 //   --user-data-dir, the scratch --extensions-dir, --disable-workspace-trust, --skip-welcome,
 //   --use-mock-keychain (never the login keychain) and --remote-debugging-port on 127.0.0.1;
-// - HOME must be a scratch home (/tmp/ideil-home.*), else the run refuses to start;
-// - only processes this script started are signalled (its own process group); every few seconds
-//   the open files of that tree are checked against the owner's VS Code folders (vscode_guard.py);
+// - HOME must be a scratch home (/tmp/ideil-home.*), and the scratch folder and --out must lie outside
+//   the account's home (read from the account database, not from a variable), else it refuses to start;
+// - the copy runs in a seatbelt fence (fence()): no preferences writes, no writes under the real
+//   ~/Library, ~/.vscode and /Applications, and no outbound connection except to the loopback
+//   interface, so it cannot fetch or update even when a setting is wrong;
+// - only processes this script started are signalled: the copy's process group and the processes seen
+//   in its tree during the session that still run a program of the copy; every few seconds the open
+//   files of that tree are checked against the owner's VS Code folders (vscode_guard.py);
+// - not fenced, because the system writes them outside the copy's processes: a crash report of the
+//   copy (ReportCrash writes ~/Library/Logs/DiagnosticReports and the shared CrashReporter plists) and
+//   recent-items changes (sharedfilelistd); vscode_guard.py's comparison after the session finds them
+//   and fails the session;
 // - times are wall-clock ms (performance.timeOrigin + performance.now() in the page, Date.now() here)
 //   and Chromium trace microseconds; lengths are CSS px, which are points at zoom 0.
 // Node, not Lean: it drives an Electron app through Playwright, an npm package already installed
@@ -21,6 +30,7 @@ import { createRequire } from 'node:module';
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -99,6 +109,32 @@ function role(p) {
   return path.basename(c);
 }
 
+// The account's home from the account database (getpwuid), whatever HOME or IDEIL_REAL_HOME say; refuses
+// to go on when IDEIL_REAL_HOME names another folder.
+function realHome() {
+  const h = fs.realpathSync(os.userInfo().homedir);
+  const v = process.env.IDEIL_REAL_HOME;
+  if (v && fs.existsSync(v) && fs.realpathSync(v) !== h) throw new Error(`IDEIL_REAL_HOME ${v} is not the account's home ${h}`);
+  return h;
+}
+
+// Whether `p` is `home` or lies under it (both resolved; a path not created yet by its nearest existing parent).
+function under(p, home) {
+  let q = path.resolve(p);
+  const rest = [];
+  while (!fs.existsSync(q) && path.dirname(q) !== q) { rest.unshift(path.basename(q)); q = path.dirname(q); }
+  const r = path.join(fs.realpathSync(q), ...rest);
+  return r === home || r.startsWith(home + path.sep);
+}
+
+// Refuses a scratch folder (`o.scratch`) or an output folder (`o.out`) inside the account's home.
+function checkPaths(o) {
+  const h = realHome();
+  for (const k of ['scratch', 'out']) {
+    if (o[k] && under(o[k], h)) throw new Error(`--${k} ${o[k]} is inside the home ${h}: use a folder under /tmp`);
+  }
+}
+
 // Refuses to run outside a scratch HOME, so nothing below can write the owner's home.
 function checkHome() {
   const h = process.env.HOME || '';
@@ -132,15 +168,17 @@ function settings(o, leanLog) {
 // The seatbelt profile every process of the copy runs in (sandbox-exec; children inherit it): all
 // allowed except (1) any preferences write (cfprefsd writes the real ~/Library/Preferences whatever
 // HOME and CFFIXED_USER_HOME say, so a defaults write is refused at its source), (2) any file write
-// under the real ~/Library, ~/.vscode, ~/.vscode-shared and /Applications, and (3) any read of the
-// owner's VS Code data and app. The scratch HOME, the scratch folder and /tmp stay writable.
+// under the real ~/Library, ~/.vscode, ~/.vscode-shared and /Applications, (3) any read of the
+// owner's VS Code data and app and (4) any outbound IP connection except to the loopback interface
+// (the DevTools port, the lean server's pipes are not IP). The scratch HOME, the scratch folder and
+// /tmp stay writable. The real home is the account database's (realHome).
 // macOS refuses a second seatbelt profile inside this one, so Chromium's own per-process sandbox is
 // off (--no-sandbox): its helpers run inside this fence instead.
 function fence() {
-  const h = process.env.IDEIL_REAL_HOME;
-  if (!h || !h.startsWith('/Users/')) throw new Error('IDEIL_REAL_HOME unset: run through run.sh');
+  const h = realHome();
   const q = (p) => JSON.stringify(p);
   return ['(version 1)', '(allow default)', '(deny user-preference-write)',
+    '(deny network-outbound (remote ip "*:*"))', '(allow network-outbound (remote ip "localhost:*"))',
     `(deny file-write* (subpath ${q(h + '/Library')}) (subpath ${q(h + '/.vscode')}) (subpath ${q(h + '/.vscode-shared')}) (subpath "/Applications"))`,
     `(deny file-read* (subpath ${q(h + '/Library/Application Support/Code')}) (subpath ${q(h + '/.vscode')}) (subpath ${q(h + '/.vscode-shared')}) (subpath "/Applications/Visual Studio Code.app"))`,
   ].join('\n');
@@ -151,6 +189,7 @@ function fence() {
 // spawns the copy, connects over CDP and returns { browser, page, pid, t0, dir, port, ... }.
 async function launch(o, name, args) {
   checkHome();
+  checkPaths(o);
   const scratch = o.scratch;
   const dir = path.join(o.out, 'runs', name);
   const data = path.join(dir, 'data');
@@ -177,7 +216,7 @@ async function launch(o, name, args) {
   const t0 = now();
   const child = spawn('/usr/bin/sandbox-exec', ['-p', fence(), o.exe, ...argv],
     { detached: true, stdio: ['ignore', log, log], env: process.env });
-  const s = { child, pid: child.pid, t0, dir, port, leanLog, name, hits: [], exited: null };
+  const s = { child, pid: child.pid, t0, dir, port, leanLog, name, hits: [], exited: null, seen: new Set([child.pid]) };
   child.on('exit', (code, sig) => { s.exited = `exit ${code} ${sig || ''}`; });
   s.guard = setInterval(() => sampleOpenFiles(o, s), 5000);
   let up = false;
@@ -205,9 +244,31 @@ async function workbenchPage(browser) {
   throw new Error('no workbench page');
 }
 
+// Adds the session's process tree as it is now to `s.seen` (the processes quit may end).
+function noteTree(s) {
+  for (const p of tree(s.pid)) s.seen.add(p.pid);
+}
+
+// The processes of `table` that were seen in the session's tree and still run a program under `appDir` (a pid
+// reused since by another program is left alone).
+function strays(seen, table, appDir) {
+  return table.filter((p) => seen.has(p.pid) && p.comm.startsWith(appDir + '/'));
+}
+
+// Ends the processes of session `s`: SIGTERM to the copy, then SIGKILL to its process group, then to the
+// processes seen in its tree that left the group and still run a program under `appDir`.
+async function endTree(s, appDir) {
+  noteTree(s);
+  try { process.kill(s.pid, 'SIGTERM'); } catch { /* gone */ }
+  for (let i = 0; i < 100 && tree(s.pid).length; i++) await sleep(50);
+  try { process.kill(-s.pid, 'SIGKILL'); } catch { /* group gone */ }
+  for (const p of strays(s.seen, psTable(), appDir)) { try { process.kill(p.pid, 'SIGKILL'); } catch { /* gone */ } }
+}
+
 // Records open files of the session's process tree under the owner's VS Code folders.
 function sampleOpenFiles(o, s) {
   try {
+    noteTree(s);
     const pids = tree(s.pid).map((p) => String(p.pid));
     if (!pids.length) return;
     const out = execFileSync('python3', ['-I', path.join(here, 'vscode_guard.py'), 'lsof', ...pids],
@@ -216,16 +277,12 @@ function sampleOpenFiles(o, s) {
   } catch { /* a sample may race with exiting processes */ }
 }
 
-// Ends a session: SIGTERM to the copy, then SIGKILL to its process group; writes the lsof hits.
+// Ends a session (endTree: only the processes it started) and writes the lsof hits.
 async function quit(o, s) {
   clearInterval(s.guard);
   sampleOpenFiles(o, s);
   try { await s.browser.close(); } catch { /* already gone */ }
-  try { process.kill(s.pid, 'SIGTERM'); } catch { /* gone */ }
-  for (let i = 0; i < 100 && tree(s.pid).length; i++) await sleep(50);
-  try { process.kill(-s.pid, 'SIGKILL'); } catch { /* group gone */ }
-  const left = psTable().filter((p) => p.comm.startsWith(path.dirname(path.dirname(o.exe))));
-  for (const p of left) { try { process.kill(p.pid, 'SIGKILL'); } catch { /* gone */ } }
+  await endTree(s, path.dirname(path.dirname(o.exe)));
   fs.appendFileSync(path.join(o.out, 'lsof-hits.txt'), s.hits.map((h) => h + '\n').join(''));
 }
 
@@ -409,6 +466,6 @@ function fixtures(o) {
   return dir;
 }
 
-export { fence, options, stats, freePort, psTable, tree, role, checkHome, settings, launch, workbenchPage,
-  sampleOpenFiles, quit, inPage, waitText, geometry, rafDuring, traceStart, traceStop, traceStats,
+export { fence, options, stats, freePort, psTable, tree, role, checkHome, realHome, under, checkPaths, settings,
+  launch, workbenchPage, noteTree, strays, endTree, sampleOpenFiles, quit, inPage, waitText, geometry, rafDuring, traceStart, traceStop, traceStats,
   key, quickOpen, gotoLine, treeUsage, fixtures, sleep, now };
