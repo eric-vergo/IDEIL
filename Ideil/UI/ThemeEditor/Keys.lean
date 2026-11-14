@@ -127,6 +127,10 @@ def checkPress (s : State) (row? : Option Row) (dx w clicks : Nat) : State × Ar
     | none => (s, #[])
   | _ => (s, #[])
 
+/-- The first row of page `tb` the filter keeps that holds a selection. -/
+def firstKept? (te : ThemeEditorState) (tb : ThemeSlot.Tab) : Option Selection :=
+  (selectableIn te tb)[0]? >>= fun i => (pageRows te tb)[i]? >>= Row.sel?
+
 /-- Show page `tb`, selecting its first row (of those the filter keeps) unless the selection is
 on it and shown. -/
 def showPage (s : State) (tb : ThemeSlot.Tab) : State :=
@@ -135,7 +139,7 @@ def showPage (s : State) (tb : ThemeSlot.Tab) : State :=
   let te := s.cur.themeEd
   if tb == .check then s.setThemeEd { te with checkSel := 0 } else
   if pageOf te.sel == tb && (selRow? te tb).isSome then s else
-  match (selectableIn te tb)[0]? >>= fun i => (pageRows te tb)[i]? >>= Row.sel? with
+  match firstKept? te tb with
   | some sel => s.select sel
   | none => s
 
@@ -380,11 +384,21 @@ def openThemeEditor (s : State) : State × Array Cmd :=
     (s.selectSlotOf (Selection.seed .background).slotOf, #[.docSwitched])
 
 /-- The filter set to `q`, live: every page lists the rows it keeps (`pageRows`), the pills count
-them; the list goes back to the selection (or its top). -/
+them; the list goes back to the selection (or its top). A selection the filter hides moves to the
+first row it keeps on the page (when it keeps one), so that the keys act on a row the user sees;
+the probe line follows it. -/
 def setFilter (s : State) (q : String) (typing : Bool) : State :=
   let te := s.cur.themeEd
-  s.setThemeEd { te with filter := q, filtering := typing, wheelTop? := none, cardOpen := false,
-                         hint := if q.isEmpty && !typing then "Filter cleared" else "" }
+  let s := s.setThemeEd
+    { te with filter := q, filtering := typing, wheelTop? := none, cardOpen := false,
+              hint := if q.isEmpty && !typing then "Filter cleared" else "" }
+  let te := s.cur.themeEd
+  if te.page == .check || (selRow? te te.page).isSome then s else
+  match firstKept? te te.page with
+  | some sel =>
+    let s := s.select sel
+    s.setThemeEd { s.cur.themeEd with step? := none, probe? := none }
+  | none => s
 
 /-- A key while the filter takes typing: text is added and Backspace removes it, Esc clears the
 filter, Enter and the arrows end the typing (the filter stays; an arrow moves on the list). -/
