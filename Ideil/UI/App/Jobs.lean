@@ -15,6 +15,7 @@ import Ideil.Project.ScratchFile
 import Ideil.Project.Search
 import Ideil.Project.Serve
 import Ideil.Project.ThemeFile
+import Ideil.Project.ThemeImport
 import Ideil.Project.Trust
 import Ideil.Project.Viewer
 import Ideil.UI.App.Files
@@ -270,6 +271,8 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     | .file =>
       let root ← Ideil.Project.Tree.rootOfDir (p.parent.getD "/")
       sh := pushEvent sh (.app (.openPaths #[(root, true), (p, false)]))
+    -- a theme file is never checked: its pick answers at once
+    | .themeImport | .themeExport => pure ()
   | .recordProject _ =>
     -- the reducer already put `root` first in `recentProjects`; this writes the list
     let ok ← try Ideil.Project.Tree.writeProjects sh.st.recentProjects; pure true catch _ =>
@@ -472,6 +475,21 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
       return Event.app (.themeRecipe key r outside)
     sh := { sh with jobs := sh.jobs.push t }
   -- the theme designer's recipe end
+  -- TH8 begin
+  -- a VS Code colour theme: read with its includes and mapped (data only), or written
+  | .importTheme p =>
+    let t ← IO.asTask do
+      let r ← try Ideil.Project.ThemeImport.load p catch _ => pure (.error "it cannot be read")
+      return match r with
+        | .ok (sp, _, rep) => Event.app (.themeImported p (some (sp, rep)) "")
+        | .error e => Event.app (.themeImported p none e)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .exportTheme sp p =>
+    let t ← IO.asTask do
+      let (ok, m) ← Ideil.Project.ThemeImport.save sp p
+      return Event.app (.themeExported ok m)
+    sh := { sh with jobs := sh.jobs.push t }
+  -- TH8 end
   -- the theme designer's Check page begin
   -- every scene at a reduced colour depth: pure work, the scenes rebuilt from the job's plain data
   | .themeDepth ids size sp caps m term? key =>

@@ -164,7 +164,8 @@ def platformOf (b : Backend) : Platform where
     return some (← b.size)
   -- The native panel; without dialogs, the reducer's path prompt.
   pickPath k dir := do
-    if !(← b.hasDialogs) then return .unsupported
+    -- there is no native save panel: the export's path is typed in the path prompt
+    if !(← b.hasDialogs) || k == .themeExport then return .unsupported
     match ← b.pickPath (k == .folder) dir.toString with
     | some p => return if p.isEmpty then .cancelled else .picked p
     | none => return .cancelled

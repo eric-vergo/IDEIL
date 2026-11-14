@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.ThemeSpec
+import Ideil.UI.ThemeImportReport
 import Ideil.UI.ThemePreview.Cache
 import Ideil.UI.ThemeCheck
 import Ideil.Term.Input
@@ -374,6 +375,9 @@ structure ThemeEditorState where
   otherFor? : Option (ThemeRecipe × ThemeSpec × ThemeRecipe.Env) := none
   /-- The Pair view's second preview (`ThemePreview.kick` fills it). -/
   other? : Option ThemePreview.OtherView := none
+  /-- An imported VS Code colour theme shown in the preview (and the window) until it is accepted
+  (`Enter`) or cancelled (`Esc`); the recipe of the theme it replaced is kept meanwhile. -/
+  importing? : Option ThemeImportView := none
 deriving Inhabited
 
 namespace Picker

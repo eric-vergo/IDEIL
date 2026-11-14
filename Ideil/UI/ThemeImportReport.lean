@@ -60,6 +60,14 @@ def summary (r : ThemeImportReport) : String :=
 
 end ThemeImportReport
 
+/-- A file name for the export of a theme named `name`: its letters and digits in lower case,
+words joined by `-`, then `-color-theme.json` (as VS Code's theme files are named). -/
+def themeExportFileName (name : String) : String :=
+  let words := name.toList.map fun c => if c.isAlphanum then c.toLower else ' '
+  let parts := (String.ofList words).splitOn " " |>.filter (!·.isEmpty)
+  let stem := if parts.isEmpty then "theme" else "-".intercalate (parts.take 8)
+  s!"{stem}-color-theme.json"
+
 /-- An import the theme designer shows in its preview before it is accepted: the imported theme
 (the theme in use meanwhile), what the import counted, and the theme it replaced, which Cancel
 restores. -/

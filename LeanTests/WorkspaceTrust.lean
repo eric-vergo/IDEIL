@@ -77,8 +77,11 @@ def jobTable : List (AppJob × Effect) :=
    (.themeOwner .workbench (.cells 1 1) .terminal {} {} {} 0, .inProcess),
    (.themeProbe #[] (.cells 1 1) .gui {} {} {} (0, 0), .inProcess),
    -- the theme designer's recipe begin
-   (.themeRecipe {} true 0, .inProcess)
+   (.themeRecipe {} true 0, .inProcess),
    -- the theme designer's recipe end
+   -- TH8 begin
+   (.importTheme p, .inProcess), (.exportTheme {} p, .inProcess)
+   -- TH8 end
    ]
 
 /-- A blueprint operation of every `BlueprintOp` constructor with its effect. -/

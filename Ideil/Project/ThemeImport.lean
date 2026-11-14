@@ -132,7 +132,8 @@ def flushNum (s : Scan) : Scan :=
   { s with out := s.out ++ n, num := "", numExp := false }
 
 /-- Whether `c` continues a number. -/
-def numChar (c : Char) : Bool := c.isDigit || c == '.' || c == '-' || c == '+' || c == 'e' || c == 'E'
+def numChar (c : Char) : Bool :=
+  c.isDigit || c == '.' || c == '-' || c == '+' || c == 'e' || c == 'E'
 
 /-- One character outside strings and comments that is not a `/`. -/
 def normalChar (s : Scan) (c : Char) : Scan :=
@@ -771,14 +772,6 @@ def exportText (sp : ThemeSpec) : String := Id.run do
     o := o.push "  }"
   o := o.push "}"
   return "\n".intercalate o.toList ++ "\n"
-
-/-- A file name for the export of a theme named `name`: its letters and digits in lower case,
-words joined by `-`, then `-color-theme.json` (as VS Code's theme files are named). -/
-def exportFileName (name : String) : String :=
-  let words := (name.toList.map fun c => if c.isAlphanum then c.toLower else ' ')
-  let parts := (String.ofList words).splitOn " " |>.filter (!·.isEmpty)
-  let stem := if parts.isEmpty then "theme" else "-".intercalate (parts.take 8)
-  s!"{stem}-color-theme.json"
 
 /-- Write the export of `sp` to `p`: refused when `p` does not end in `.json`, is the theme file
 in use (`ThemeFile.path`), or is an existing file that is not a colour theme (a file is replaced

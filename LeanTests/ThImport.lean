@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.ThemeImport
 import LeanTests.Support
+import LeanTests.ThDesigner
 
 /-!
 # VS Code colour theme import and export
@@ -21,7 +22,12 @@ the commands and the designer's import preview:
 4. hostile files: absolute, `~`, `..` and non-`.json` includes, links, cycles, chains deeper than
    four files, files over the size limit, deep nesting, invalid colours; each refused with one
    message or read without effect, nothing outside the theme's folder read;
-5. the export's refusals: a name that is not `.json`, an existing file that is not a colour theme.
+5. the export's refusals: a name that is not `.json`, an existing file that is not a colour theme;
+6. the commands (palette, View menu, the designer's `I` and `E`) and the path picks they make;
+7. the import preview: the imported theme is the preview's (and the window's) before it is
+   accepted, no recipe job runs meanwhile, only viewing keys act; Esc, Cancel, closing the tab or
+   a theme picked elsewhere leave everything as it was; Enter makes it the edited theme, the theme
+   it replaced on the undo history, its recipe fitted by the recipe job (exact).
 -/
 
 namespace ThImport
@@ -42,7 +48,8 @@ def errOf {α : Type} (e : Except String α) : String :=
   match e with | .error m => m | .ok _ => ""
 
 /-- `#RRGGBB` as a colour. -/
-def rgb (v : Nat) : Color := .rgb (v / 65536 % 256).toUInt8 (v / 256 % 256).toUInt8 (v % 256).toUInt8
+def rgb (v : Nat) : Color :=
+  .rgb (v / 65536 % 256).toUInt8 (v / 256 % 256).toUInt8 (v % 256).toUInt8
 
 /-- The JSON-with-comments reader. -/
 def stripChecks (ck : Check) : IO Unit := do
@@ -130,8 +137,8 @@ def roundChecks (ck : Check) : IO Unit := do
     (ex.isEmpty && !(ThemeImport.ideilStyles .darkPlus).isEmpty &&
       !(ThemeImport.exportText d).contains "\"ideil\"") s!"{ex.size}: {ex.map (·.1.key)}"
   ck "TH8: the export names its file as VS Code's themes are named"
-    (ThemeImport.exportFileName "Dark 2026" == "dark-2026-color-theme.json" &&
-      ThemeImport.exportFileName "<>" == "theme-color-theme.json") ""
+    (themeExportFileName "Dark 2026" == "dark-2026-color-theme.json" &&
+      themeExportFileName "<>" == "theme-color-theme.json") ""
 
 /-- Hostile includes and files, pure. -/
 def hostileChecks (ck : Check) : IO Unit := do
@@ -199,12 +206,126 @@ def diskChecks (ck : Check) : IO Unit := withRtTempDir fun dir => do
       (back.toOption.map fun (sp, _, _) => sp.name) == some "Light+")
     m3
 
-/-- Every check of the import and export core. -/
+/-! ## The commands and the import preview -/
+
+open ThDesigner (base openD feed key runJobs ted cacheOf)
+open ThemePreview (specHash)
+
+/-- The fixture imported, as the job answers it. -/
+def fixture : IO (ThemeSpec × ThemeImportReport) := do
+  match ← ThemeImport.load (fixtureDir / "sample-color-theme.json") with
+  | .ok (sp, _, r) => return (sp, r)
+  | .error e => throw (IO.userError e)
+
+/-- The recipe jobs among `cmds`. -/
+def recipeJobs (cmds : Array Cmd) : Array (ThemeSpec × Bool × UInt64) :=
+  cmds.filterMap fun | .io (.themeRecipe sp f k) => some (sp, f, k) | _ => none
+
+/-- The commands, the menu and the path picks. -/
+def commandChecks (ck : Check) : IO Unit := do
+  let s := base 140 40 .dark2026Term
+  let (_, c1) := Command.run .importVsCodeTheme s
+  let (_, c2) := Command.run .exportVsCodeTheme s
+  ck "TH8: Import asks for a theme file, Export for the file to write (path picks)"
+    (c1.any (fun | .io (.pickPath .themeImport _) => true | _ => false) &&
+      c2.any (fun | .io (.pickPath .themeExport _) => true | _ => false)) s!"{c1.size} {c2.size}"
+  let view := (MenuTree.guiEntries "View").map (·.title)
+  ck "TH8: both commands are in the View menu, after Save Theme, and in the palette"
+    (view.contains "Import VS Code Color Theme…" && view.contains "Export Color Theme for VS Code…"
+      && (view.findIdx? (· == "Import VS Code Color Theme…")) ==
+        (view.findIdx? (· == "Save Theme")).map (· + 1) &&
+      Command.all.contains .importVsCodeTheme && Command.all.contains .exportVsCodeTheme &&
+      Command.importVsCodeTheme.title == "Preferences: Import VS Code Color Theme…" &&
+      Command.exportVsCodeTheme.title == "Preferences: Export Color Theme for VS Code…") s!"{view}"
+  let p : System.FilePath := "/tmp/th8/x.json"
+  let (_, c3) := update s (.app (.pathPicked .themeImport (.picked p)))
+  ck "TH8: a picked theme file is imported off the main thread"
+    (c3.any fun | .io (.importTheme q) => q == p | _ => false) ""
+  -- no native save panel: the path prompt, its query a file name from the theme's name
+  let (s4, _) := update s (.app (.pathPicked .themeExport .unsupported))
+  let q? := match s4.overlay with | some (.quickPick q) => some q | _ => none
+  ck "TH8: Export's path prompt starts with the theme's file name"
+    (q?.any fun q => q.query.endsWith "/dark-2026-color-theme.json" && q.pathKind == .themeExport)
+    s!"{q?.map (·.query)}"
+  let (_, c5) := update s (.app (.pathPicked .themeExport (.picked p)))
+  ck "TH8: Enter on the prompt writes the theme in use there"
+    (c5.any fun | .io (.exportTheme sp q) => q == p && sp == s.themeSpec | _ => false) ""
+  let (s6, _) := openD s
+  let (_, c6) := update s6 (key (.char 'I'))
+  let (_, c7) := update s6 (key (.char 'E'))
+  ck "TH8: I and E in the designer import and export"
+    (c6.any (fun | .io (.pickPath .themeImport _) => true | _ => false) &&
+      c7.any (fun | .io (.pickPath .themeExport _) => true | _ => false)) ""
+  let (s8, _) := update s (.app (.themeImported p none "nested deeper than 64 levels"))
+  ck "TH8: a file that cannot be imported gives one message and changes nothing"
+    (s8.message == "Cannot import x.json: nested deeper than 64 levels" &&
+      s8.themeSpec == s.themeSpec && s8.docs.size == s.docs.size) s8.message
+
+/-- The import preview, accepted and cancelled. -/
+def previewChecks (ck : Check) : IO Unit := do
+  let (sp, rep) ← fixture
+  let p := fixtureDir / "sample-color-theme.json"
+  -- the designer open on Dark 2026 with its recipe
+  let (s0, c0) := openD (base 140 40 .dark2026Term)
+  let s0 := runJobs s0 c0
+  let prev := s0.themeSpec
+  let r0 := (ted s0).recipe?
+  let frame0 := (cacheOf s0).frame
+  let (s1, c1) := update s0 (.app (.themeImported p (some (sp, rep)) ""))
+  let c := cacheOf s1
+  ck "TH8: the imported theme is in the preview before it is accepted (the window shows it too)"
+    (s1.themeSpec == sp && (ted s1).importing?.isSome && c.key.spec == specHash sp &&
+      c.frame.cols > 0 && c.frame.cells != frame0.cells) s!"{c.key.spec} {specHash sp}"
+  ck "TH8: the header shows Accept, Cancel and the counts; no recipe job runs meanwhile"
+    (ThemeEditor.tools 140 true == #[(1, "[Accept]", .accept), (10, "[Cancel]", .cancel)] &&
+      (ThemeEditor.toolbarInfo s1 120).startsWith
+        s!"Import \"Sample Night\" (sample-color-theme.json): {rep.summary}" &&
+      (recipeJobs c1).isEmpty && (ted s1).recipe? == r0)
+    (ThemeEditor.toolbarInfo s1 120)
+  -- an edit key is refused, a viewing key acts
+  let (s2, _) := update s1 (key (.char 'r'))
+  let (s3, _) := update s2 (key (.char 's'))
+  ck "TH8: while it is shown edit keys only say what to do; viewing keys act"
+    (s2.themeSpec == sp && (ted s2).hint.startsWith "Enter accepts" &&
+      (ted s3).scene != (ted s2).scene) (ted s2).hint
+  -- Esc: everything as it was
+  let (s4, _) := update s1 (key .esc)
+  ck "TH8: Esc cancels: the theme, the recipe and the undo history as they were"
+    (s4.themeSpec == prev && (ted s4).importing?.isNone && (ted s4).recipe? == r0 &&
+      (ted s4).undo.size == (ted s0).undo.size && s4.cur.kind == .themeEditor) (ted s4).hint
+  -- closing the designer's tab cancels too; a theme picked meanwhile ends the import
+  let (s5, _) := Command.run .closeTab s1
+  ck "TH8: closing the designer while an import is shown cancels it"
+    (s5.themeSpec == prev) s5.themeSpec.name
+  let (s6, _) := Command.run .themeLight s1
+  let (s6, _) := update s6 (.focus true)
+  ck "TH8: a theme picked elsewhere meanwhile ends the import (that theme stays)"
+    (s6.themeSpec == ThemeSpec.light && (ted s6).importing?.isNone) ""
+  -- Enter: the edited theme, its recipe fitted by the recipe job
+  let (s7, c7) := update s1 (key .enter)
+  let jobs := recipeJobs c7
+  ck "TH8: Enter accepts: the edited theme, the previous on the undo history, its fit asked"
+    (s7.themeSpec == sp && (ted s7).importing?.isNone && (ted s7).undo.size ==
+      (ted s0).undo.size + 1 && jobs.size == 1 && jobs.all fun (q, f, _) => q == sp && !f)
+    s!"{jobs.size}"
+  let s8 := runJobs s7 c7
+  ck "TH8: the fitted recipe derives the imported theme exactly"
+    ((ted s8).recipe?.any fun r => (r.derive r.mode).complete == sp.complete) ""
+  let (s9, _) := update s8 (key (.char 'z'))
+  ck "TH8: z undoes the import" (s9.themeSpec == prev) s9.themeSpec.name
+  -- Save during the preview is refused
+  let (_, c10) := Command.run .saveTheme s1
+  ck "TH8: Save during the preview writes nothing"
+    (c10.all fun | .io (.saveThemeHome ..) => false | .io (.saveTheme ..) => false | _ => true) ""
+
+/-- Every check of the import and export, with the import preview. -/
 def run (ck : Check) : IO Unit := do
   stripChecks ck
   fixtureChecks ck
   roundChecks ck
   hostileChecks ck
   diskChecks ck
+  commandChecks ck
+  previewChecks ck
 
 end ThImport
