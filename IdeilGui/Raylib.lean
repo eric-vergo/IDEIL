@@ -621,7 +621,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
   pickPath folder dir := do
     let p ← rlPickPath folder dir
     return if p.isEmpty then none else some p
-  hasDialogs := return (← IO.getEnv "IDEIL_GUI_NO_DIALOGS") != some "1"
+  hasDialogs := return !(← Ideil.Rt.TestHooks.flag .guiNoDialogs)
   pollOpen := rlOpenPoll
   imageClear := rlImageClear
   drawImage d := rlImage d.path d.x.toUInt32 d.y.toUInt32 d.w.toUInt32 d.h.toUInt32

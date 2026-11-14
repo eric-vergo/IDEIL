@@ -785,12 +785,13 @@ def run (b : Backend) (paths : Array System.FilePath) (hooks : Hooks := {})
   let st :=
     (st.withBar (← IO.getEnv "IDEIL_COMMAND_BAR")).ensureVisible
   let st := (st.withChrome (← IO.getEnv "IDEIL_CHROME")).ensureVisible
-  -- Test overrides: a web tab's test URL, other sites in the tab instead of the browser, a local
-  -- docs site.
-  let st := { st with web := { st.web with testUrl := (← IO.getEnv "IDEIL_WEB_TEST_URL").getD "" } }
-  let ext := (← IO.getEnv "IDEIL_WEB_EXTERNAL") == some "tab"
+  -- Test hooks (the test build only, `Ideil.Rt.TestHooks`): a web tab's test URL, other sites in
+  -- the tab instead of the browser, a local docs site.
+  let testUrl := (← Ideil.Rt.TestHooks.get .webTestUrl).getD ""
+  let st := { st with web := { st.web with testUrl } }
+  let ext := (← Ideil.Rt.TestHooks.get .webExternal) == some "tab"
   let st := { st with web := { st.web with externalInTab := ext } }
-  let st := { st with docsBase := (← IO.getEnv "IDEIL_DOCS_BASE").getD "" }
+  let st := { st with docsBase := (← Ideil.Rt.TestHooks.get .docsBase).getD "" }
   -- The theme: Dark 2026 (`dark2026`) unless `IDEIL_THEME` or `theme.conf` names another.
   let st := st.initTheme {}
   -- formulas LeAnTeX lays out, in KaTeX's fonts

@@ -7,6 +7,8 @@ import Ideil.UI.PxTrust
 import LeanTests.TrustPrompt
 import LeanTests.R6B5aHit
 import LeanTests.FX8
+import LeanTests.ProductBuild
+import Ideil.Kernel.Verify
 import LeanTests.Support
 
 /-!
@@ -31,6 +33,11 @@ with the other modules of the same fixes).
    breadcrumbs and the terminal UI's cells, never the character itself and never a plain blank (a
    tab stays a blank, as in VS Code); the editor's text marks the same set; the Problems scan
    finds the new characters through its byte check.
+5. **The product ignores the remaining test variables** (`Ideil.Rt.TestHooks`): the kernel checker
+   folder (`IDEIL_TOOLCHAIN`), the native dialogs' switch, the web tab's test page, its handling of
+   other sites and the documentation site are hooks: a test build's table gives them, the
+   product's absence of one leaves IDEiL's own checker (its toolchain's `bin`), and the names are
+   among those `scripts/product-check.sh static` looks for in the shipped binaries.
 -/
 
 namespace LeanTests.TrustFixes
@@ -173,8 +180,45 @@ def names (check : Check) : IO Unit := do
   check "names: the byte check and the character test agree on every code point"
     bad.isEmpty s!"{bad.extract 0 8}"
 
+/-! ## 5. The remaining test variables are hooks -/
+
+/-- A test build's table naming a checker folder and the GUI's test switches. -/
+def hookTable : Ideil.Rt.TestHooks.Table where
+  read
+    | .toolchain => pure (some "/fx/tc")
+    | .guiNoDialogs => pure (some "1")
+    | .webTestUrl => pure (some "file:///fx/page.html")
+    | .webExternal => pure (some "tab")
+    | .docsBase => pure (some "file:///fx/docs/")
+    | _ => pure none
+  names := #[]
+
+/-- The checker folder and the GUI's test switches follow the table, and only it. -/
+def hooks (check : Check) : IO Unit := do
+  let fake : System.FilePath := "/fx/tc/bin/con-leche"
+  let hs := #[Ideil.Rt.TestHooks.Hook.toolchain, .guiNoDialogs, .webTestUrl, .webExternal,
+    .docsBase]
+  LeanTests.ProductBuild.withTable none do
+    let vals ← hs.mapM Ideil.Rt.TestHooks.get
+    check "hooks, product: the checker folder and the GUI's test switches read nothing"
+      (vals.all (·.isNone)) ""
+    let p ← try Ideil.Kernel.Verify.checkerPath "con-leche" catch _ => pure "(no toolchain)"
+    check "hooks, product: the kernel checker is IDEiL's own toolchain's, never a named folder's"
+      (p != fake) p.toString
+  LeanTests.ProductBuild.withTable (some hookTable) do
+    let p ← Ideil.Kernel.Verify.checkerPath "con-leche"
+    check "hooks, test build: the toolchain hook names the checker folder" (p == fake) p.toString
+    check "hooks, test build: the GUI's test switches read through the table"
+      ((← Ideil.Rt.TestHooks.flag .guiNoDialogs) &&
+        (← Ideil.Rt.TestHooks.get .webExternal) == some "tab") ""
+  let ns := Ideil.Rt.TestHooks.Hook.all.map Ideil.Rt.TestBuild.envName
+  check "hooks: their variables are among the names the product check looks for"
+    (["IDEIL_TOOLCHAIN", "IDEIL_GUI_NO_DIALOGS", "IDEIL_WEB_TEST_URL", "IDEIL_WEB_EXTERNAL",
+      "IDEIL_DOCS_BASE"].all ns.contains) s!"{ns}"
+
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
+  hooks check
   banner check
   closeRequest check
   afterMenu check
