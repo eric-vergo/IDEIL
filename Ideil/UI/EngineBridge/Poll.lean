@@ -121,7 +121,41 @@ def restoreDoc (cur snap : Local) : Local :=
     projectShown := snap.projectShown, toolchainTag := snap.toolchainTag,
     toolchain := snap.toolchain,
     projectWarning := snap.projectWarning, lastKernelLabel := snap.lastKernelLabel,
-    lastCheckLabel := snap.lastCheckLabel }
+    lastCheckLabel := snap.lastCheckLabel, restartAt := snap.restartAt }
+
+/-- `cur` with the kernel results of `snap` (the same document's `Local` when its tab was left:
+the checker's verdict, the lean4lean replay and its errors, each kept only when it described the
+text of that moment), moved to op epoch `epoch`, the epoch of the switch that showed the document
+again, when its kept engine still holds that text (`sameText`: nothing was sent on the return);
+else `cur` unchanged. The declaration statuses asked for after the return then merge them, so a
+return shows the kernel marks the document had, without a new check. -/
+def restoreKernel (cur snap : Local) (epoch : Nat) (sameText : Bool) : Local :=
+  if !sameText then cur else
+  { cur with lastVerdict? := snap.lastVerdict?.map fun (_, v) => (epoch, v),
+             lastRoute? := snap.lastRoute?.map fun (_, o) => (epoch, o),
+             kernelDiags := if snap.lastRoute?.isSome then snap.kernelDiags else #[] }
+
+/-- Whether a document's worker should start again once a build of its workspace has finished:
+its last check failed at the imports (an error on the first line) or its project warned (an
+import not built). -/
+def needsRestartAfterBuild (l : Local) : Bool :=
+  l.projectWarning || l.lastDiags.any fun d => d.severity == .error && d.range.start.line == 0
+
+/-- After a build of the workspace at `root` finished: every kept engine of a document of that
+workspace other than the shown one (`activeKey`) whose view state `needsRestartAfterBuild` gets a
+restart marked in it, which runs when its tab is shown again (`restoreDoc` carries `restartAt`); a
+hidden tab's worker is not restarted at once, so a build does not start every kept worker's
+elaboration side by side. -/
+def markRestartAfterBuild (br : Bridge) (root : System.FilePath) (activeKey : String) :
+    IO Unit := do
+  let rootR ← realOr root
+  for m in (← br.sh.pool.get).members do
+    if m.key == activeKey then continue
+    let some r := m.state.root | continue
+    let some sn := m.state.snap | continue
+    if !needsRestartAfterBuild sn || (← realOr r) != rootR then continue
+    br.sh.pool.modify (·.modifyState m.key fun st =>
+      { st with snap := some { sn with restartAt := some 0, projectWarning := false } })
 
 /-- The engine label's tail with several kept workers: the active worker's pid, how many workers
 are kept and their memory together, ` (pid N, K workers) rss=TM`; `single` (the active worker's own
@@ -230,7 +264,10 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     let (loc1, d?, firstDone) ← pollBuild br s loc0
     let (loc2, bp?) ← pollBlueprint br s loc1
     br.loc.set loc2
-    if firstDone then if let some r ← br.sh.build.get then Project.invalidate r.root
+    if firstDone then
+      if let some r ← br.sh.build.get then
+        Project.invalidate r.root
+        markRestartAfterBuild br r.root (← docKey loc1.path).toString
     let msg? := if firstDone then d?.map fun d => s!"Build: {d.summary}" else none
     return base ++
       (if d?.isSome || bp?.isSome then #[{ build := d?, blueprint := bp?, message := msg? }] else
@@ -253,17 +290,20 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     let pool ← br.sh.pool.get
     let kept? := (poolKey loc.kind key none).bind pool.find?
     let kept? := kept?.filter (·.state.kind == loc.kind)
+    let text := stateText s
     match kept?.bind (·.state.snap) with
     | some snap =>
-      loc := { restoreDoc loc snap with switchWanted := false, pending := false,
-                                        version := snap.version + 1, switchEpoch := epoch + 1,
-                                        sentLines := s.buf.lines }
+      -- the kept engine holds the text it had: the switch sends nothing (`switchOp`)
+      let sameText := kept?.any (·.state.text == text)
+      loc := { restoreKernel (restoreDoc loc snap) snap (epoch + 1) sameText with
+                switchWanted := false, pending := false, version := snap.version + 1,
+                switchEpoch := epoch + 1, sentLines := s.buf.lines }
     | none =>
       loc :=
         { loc with switchWanted := false, pending := false, version := 0, switchEpoch := epoch + 1,
                         sentLines := s.buf.lines }
     if !loc.switchMsg.isEmpty then out := { out with message := some loc.switchMsg }
-    runOp br (switchOp br loc.kind loc.path (stateText s) (version := loc.version))
+    runOp br (switchOp br loc.kind loc.path text (version := loc.version))
   loc ← poolUpkeep br s loc now
   let switching := loc.switchWanted || (← br.sh.opEpoch.get) < loc.switchEpoch
   -- 1. scheduled or forced restart
@@ -536,9 +576,9 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       if firstDone then
         if out.message.isNone then out := { out with message := some s!"Build: {d.summary}" }
         Project.invalidate r.root
-        let importErr := loc.lastDiags.any fun d => d.severity == .error && d.range.start.line == 0
-        if (loc.projectWarning || importErr) && eng?.isSome && loc.restartAt.isNone then
+        if needsRestartAfterBuild loc && eng?.isSome && loc.restartAt.isNone then
           loc := { loc with projectWarning := false, restartAt := some now }
+        markRestartAfterBuild br r.root (← docKey loc.path).toString
   -- the blueprint mirror
   let (loc', bp?) ← pollBlueprint br s loc
   loc := loc'

@@ -296,7 +296,14 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
   -- the document left keeps its view state beside its pooled engine, for the return
   if !l0.noEngine && (poolSharing l0.kind).isSome then
     let key := (← docKey l0.path).toString
-    br.sh.pool.modify (·.modifyState key fun m => { m with snap := some l0 })
+    -- its kernel results only when they describe the text it leaves (no op since they ran):
+    -- `restoreKernel` shows them again on the return
+    -- (an edit not sent yet, or an op in flight, makes them describe an older text)
+    let ep ← br.sh.opEpoch.get
+    let current := !l0.pending && !(← br.sh.opBusy.get)
+    let snap := { l0 with lastVerdict? := l0.lastVerdict?.filter (current && ·.1 == ep),
+                          lastRoute? := l0.lastRoute?.filter (current && ·.1 == ep) }
+    br.sh.pool.modify (·.modifyState key fun m => { m with snap := some snap })
   -- a document now in restricted mode loses the engine it had
   if restricted then closeMember br (← docKey path).toString
   let (kind, msg) ← if noEngine then pure (l0.kind, "") else
