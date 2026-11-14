@@ -1,0 +1,124 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.UI.App
+import Ideil.UI.PxTrust
+import LeanTests.TrustPrompt
+import LeanTests.R6B5aHit
+import LeanTests.Support
+
+/-!
+# Workspace trust as a user meets it: the banner, the close request, the prompt after a menu
+
+Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`; `IDEIL_FXTR2C_ONLY=1` runs this module
+with the other modules of the same fixes).
+
+1. **The banner is readable in every shipped theme** (`PxTrust.colors`): its text on its
+   background reaches 4.5:1 (WCAG's figure for text) in each of `ThemeSpec.presets`, IDEiL Light
+   included, and the colours the painter draws are those; a theme whose list selection pairs
+   badly still gets a readable foreground.
+2. **The close request is never swallowed** (`State.closeRequestDialog`): with recovery copies
+   off and the trust prompt up, the window's close button quits (the prompt closes unanswered,
+   nothing is recorded); with an unsaved buffer it asks the quit question instead; the quit
+   question itself still quits on a second close request.
+3. **The prompt after a menu command**: a menu command closes the trust prompt without an
+   answer; the banner's **Trust…** then opens it again, and its **Trust** records the folder.
+-/
+
+namespace LeanTests.TrustFixes
+
+open LeanTests.Support (Check evs hasJob cmd)
+open LeanTests.Support.Mouse (press)
+open LeanTests.TrustPrompt (base answered pressButton)
+open Ideil.Core Ideil.Term Ideil.UI
+
+/-- An explicit colour's 8-bit value. -/
+def rgb? : Color → Option Ideil.Core.Color.Rgb
+  | .rgb r g b => some ⟨r, g, b⟩
+  | _ => none
+
+/-- The contrast of two explicit colours (`0` when either is not one). -/
+def ratio (a b : Color) : Float :=
+  match rgb? a, rgb? b with
+  | some x, some y => Ideil.Core.Color.contrast x y
+  | _, _ => 0
+
+/-! ## 1. The banner's colours -/
+
+/-- The banner's pair in every shipped preset, and in a theme whose selection pairs badly. -/
+def banner (check : Check) : IO Unit := do
+  for sp in ThemeSpec.presets do
+    let th := Theme.ofSpec sp {}
+    let (bg, fg) := PxTrust.colors th
+    let r := ratio fg bg
+    check s!"banner: text on background at least 4.5:1 in {sp.name}"
+      (r ≥ 4.5) s!"{repr fg} on {repr bg}: {r}"
+  -- the painter draws exactly that pair (the band and the notice), in IDEiL Light
+  let s0 := R6B5aHit.scene 1280 800 #["/w/proj/A.lean"]
+  let s0 := { s0 with tree := FileTree.ofRoot "/w/proj" "/", trust := { enabled := true } }
+  let (s, _) := answered (R6B5aHit.settle (evs s0 [.focus false]).1)
+  let (s, _) := pressButton s "Stay restricted"
+  let s := R6B5aHit.settle (s.setTheme ThemeSpec.ideilLight)
+  let (bg, fg) := PxTrust.colors s.theme
+  let ops := PxTrust.ops s
+  let band := ops.any fun | .rect _ _ _ _ c .. => c == bg | _ => false
+  let text := ops.any fun | .text _ _ t _ c .. => c == fg && t.startsWith "Restricted" | _ => false
+  check "banner: the painter draws its band and notice in that pair (IDEiL Light)"
+    (!ops.isEmpty && band && text) s!"{ops.size} ops"
+  -- a selection whose own foreground is unreadable on it: white or black instead
+  let bad := ThemeSpec.ideilLight.set .listActiveSel
+    { fg := .rgb 0x40 0x40 0x40, bg := .rgb 0x00 0x69 0x90 }
+  let (bg, fg) := PxTrust.colors (Theme.ofSpec bad {})
+  check "banner: a theme whose selection pairs badly still gets a readable foreground"
+    (ratio fg bg ≥ 4.5) s!"{repr fg} on {repr bg}"
+
+/-! ## 2. The close request -/
+
+/-- The window's close button with recovery copies off. -/
+def closeRequest (check : Check) : IO Unit := do
+  let (s, _) := answered (base)
+  let s := { s with backupsOn := false }
+  check "close request: the trust prompt is up (the case under test)"
+    ((s.dialog?.map (·.title)) == some TrustPrompt.title) ""
+  let (s1, c1) := update s .closeRequest
+  check "close request, recovery off, trust prompt up: the app quits, nothing is recorded"
+    (c1.contains .quit && s1.dialog?.isNone && !hasJob c1 (· matches .grantTrust ..)) s!"{repr c1}"
+  -- an unsaved buffer: the quit question, not a silent quit
+  let (d, _) := evs (base) [.key (.char 'x') {}]
+  let (d, _) := answered d
+  let d := { d with backupsOn := false }
+  let (d1, c2) := update d .closeRequest
+  check "close request, recovery off, unsaved buffer: the quit question replaces the prompt"
+    (!c2.contains .quit && d1.mode == .confirmQuit &&
+      (d1.dialog?.map (·.title)) != some TrustPrompt.title) s!"{repr d1.mode}"
+  let (_, c3) := update d1 .closeRequest
+  check "close request on the quit question: quits without saving" (c3.contains .quit) ""
+
+/-! ## 3. The prompt after a menu command -/
+
+/-- A menu command closes the prompt; the banner's Trust… opens it again. -/
+def afterMenu (check : Check) : IO Unit := do
+  let (s, _) := answered (base)
+  let (s1, c1) := cmd s .toggleTerminal
+  check "menu command: the trust prompt closes without an answer"
+    (s1.dialog?.isNone && !hasJob c1 (· matches .grantTrust ..)) ""
+  let (s1, _) := evs s1 [.focus false, .focus false]
+  check "menu command: the prompt is not shown again by itself in this session"
+    (s1.dialog?.isNone) ""
+  let lb := (layout s1).banner
+  let (tx, _, _) := Banner.cols lb
+  let (s2, _) := evs s1 [press (tx + 1) lb.y]
+  check "menu command: the banner's Trust… still opens the prompt"
+    ((s2.dialog?.map (·.title)) == some TrustPrompt.title) ""
+  let (_, c3) := pressButton s2 "Trust"
+  check "menu command: Trust in the reopened prompt records the folder"
+    (hasJob c3 (· == .grantTrust #["/w/proj"])) s!"{repr c3}"
+
+/-- Every check of this module. -/
+def run (check : Check) : IO Unit := do
+  banner check
+  closeRequest check
+  afterMenu check
+
+end LeanTests.TrustFixes
