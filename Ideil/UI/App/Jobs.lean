@@ -466,24 +466,27 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
         pure (Event.app (.siteServed dir (some srv.url) ""))
       catch e => pure (Event.app (.siteServed dir none s!"{e}"))
     sh := pushEvent sh ev
-  -- the theme designer's preview: pure work, the scenes rebuilt from the job's plain data
+  -- the theme designer's preview: pure work, the scenes rebuilt from the job's plain data (each
+  -- through `lazyPure`, so that the work runs in the task, not while the task is made)
   | .themeOwner sc size fe sp caps m key =>
     let t ← IO.asTask (prio := .dedicated) do
-      let (shape, col) := ThemePreview.runOwner sc size fe sp caps m
+      let (shape, col) ← IO.lazyPure fun _ => ThemePreview.runOwner sc size fe sp caps m
       return Event.app (.themeOwner key sc shape col)
     sh := { sh with jobs := sh.jobs.push t }
   | .themeProbe ids size fe sp caps m keys =>
     let t ← IO.asTask (prio := .dedicated) do
-      return Event.app (.themePairs keys (ThemePreview.runProbe ids size fe sp caps m))
+      return Event.app
+        (.themePairs keys (← IO.lazyPure fun _ => ThemePreview.runProbe ids size fe sp caps m))
     sh := { sh with jobs := sh.jobs.push t }
   | .themeMap sc size fe sp m key =>
     let t ← IO.asTask (prio := .dedicated) do
-      let (mp, shape) := ThemePreview.runMap sc size fe sp m
+      let (mp, shape) ← IO.lazyPure fun _ => ThemePreview.runMap sc size fe sp m
       return Event.app (.themeMap key mp shape)
     sh := { sh with jobs := sh.jobs.push t }
   | .themeReach sc size fe sp nsp m key =>
     let t ← IO.asTask (prio := .dedicated) do
-      return Event.app (.themeReach key (ThemePreview.runReach sc size fe sp nsp m))
+      return Event.app
+        (.themeReach key (← IO.lazyPure fun _ => ThemePreview.runReach sc size fe sp nsp m))
     sh := { sh with jobs := sh.jobs.push t }
   -- the theme designer's recipe begin
   -- the theme designer's recipe: the theme file's (read and reconciled: one derive) or a fit
@@ -492,13 +495,15 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     let t ← IO.asTask (prio := .dedicated) do
       let c? ← if fromFile then (try Ideil.Project.ThemeFile.loadContents catch _ => pure none)
         else pure none
-      let (r, outside) := Ideil.Project.ThemeFile.designerRecipe sp c? contrast?
+      let (r, outside) ← IO.lazyPure fun _ =>
+        Ideil.Project.ThemeFile.designerRecipe sp c? contrast?
       return Event.app (.themeRecipe key r outside)
     sh := { sh with jobs := sh.jobs.push t }
   -- a heavier designer edit: the other mode generated, the theme shown derived whole
   | .themeWork r ed light? key =>
     let t ← IO.asTask (prio := .dedicated) do
-      return Event.app (.themeWork key (r.work light? ThemeEditor.takenNames ed))
+      return Event.app
+        (.themeWork key (← IO.lazyPure fun _ => r.work light? ThemeEditor.takenNames ed))
     sh := { sh with jobs := sh.jobs.push t }
   -- the theme designer's recipe end
   -- a VS Code colour theme: read with its includes and mapped (data only), or written
@@ -518,7 +523,8 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
   -- every scene at a reduced colour depth: pure work, the scenes rebuilt from the job's plain data
   | .themeDepth ids size sp caps m term? key =>
     let t ← IO.asTask (prio := .dedicated) do
-      return Event.app (.themeDepth key (ThemeCheck.runDepth ids size sp caps m term?))
+      return Event.app
+        (.themeDepth key (← IO.lazyPure fun _ => ThemeCheck.runDepth ids size sp caps m term?))
     sh := { sh with jobs := sh.jobs.push t }
   -- the theme designer's Check page end
   -- the Library begin: the page's scan, Get / Update with git's progress, Cancel, Remove
