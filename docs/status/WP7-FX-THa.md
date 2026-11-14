@@ -30,7 +30,19 @@ Branch `wt-fx-tha` in `../IDEIL-wt-fx-tha`, from main `f5a895b5`. Model: Opus. S
 - [x] 8. The import line counts the measured failures (`…` until measured). `3d1e7f56`.
 - [x] 9. `while` loops (dependsOn, closure, specificity?, allocateCodes); TH/TX6/FX-TX markers. `04526513`.
 - [x] 10. `P` at a narrow window; picker hint on a seed. `50c7ec26`.
-- [ ] 11. Gate (light); main merged.
+- [x] 11. Gate (light); main `5746ce81` merged at `e44cf46e` (conflicts in `AppMsg.lean`,
+      `State/Cmd.lean`: main's export question kept, the package markers left out; `ThemePalette.lean`,
+      `lakefile.lean`, `docs/qa/BUGS.md`: both sides; a generated API page: main's). Three TH14 frame
+      digests re-recorded in their own commit (`6fcb2760`: the quick pick's selected row in Dark+).
+      On the merged head: `lake build --wfail` (default targets, `ideil`, `ideil-gui`, `ideil-test`,
+      `ideil-gui-test`, `ideil-engine-test`, `ideil-fuzz`, `ideil-product`, `ideil-gui-product`);
+      `IDEIL_THFIX_ONLY=1` 331 / 0 with the timing (load 5.8: every row within its budget);
+      `IDEIL_TH_ONLY=1` 229 / 0; `IDEIL_TH9/TH7/TH18/TH6/TH12/TH15_ONLY` 84, 31, 30, 34, 53, 27 / 0;
+      `IDEIL_FXTR2C_ONLY=1` 383 / 0; unit 1082 / 0; fuzz `theme-import`, `settings-recipe`,
+      `settings-theme-file` PASS; theme scenarios (62, 72, 86, 129, TH5b, TH7, TH8, TH9, TH18,
+      THFIX) 11 / 11; `test_th16.py` OK; hidden flows `theme` (theme_mouse, check_mouse,
+      th18_header), `th12_slots`, `th9_pair`, `th8_import`, `v7_theme` pass; goldens PASS (0 px);
+      style, brand, purity, layer, local headers, trust-suites, theme-sync, proofs PASS.
 
 Decision file: `docs/decisions/WP7-FX-THa-designer-fixes.md`. Bug rows: `docs/qa/BUGS.md` (RV-TH-AB2,
 AB3, AB7, QA10-QATH-01, 02, 03, 06, 08).
