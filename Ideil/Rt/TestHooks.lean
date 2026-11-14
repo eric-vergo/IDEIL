@@ -8,14 +8,17 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 
 IDEiL's suites drive the real app through environment variables: a step script for the GUI, a
 file of injected input, a program that receives the URLs IDEiL opens, the terminal panel's shell,
-a screenshot and a timed close, and workspace trust switched off. In a shipped app those same
-variables would let any process of the user that can set the environment of a later launch
-(`launchctl setenv`) run a program of its choice whenever IDEiL opens a link, or drive the UI
-from a file. So IDEiL is built in two flavours from one tree:
+a screenshot and a timed close, the programs IDEiL runs as its engine worker, its viewer window
+and its blueprint site generator, and the trust store (a file that may trust every folder, or
+trust switched off). In a shipped app those same variables would let any process of the user that
+can set the environment of a later launch (`launchctl setenv`) run a program of its choice whenever
+IDEiL opens a link or a Lean file, or drive the UI from a file. So IDEiL is built in two flavours
+from one tree:
 
-* the **product** (`ideil-product`, `ideil-gui-product`; what `scripts/bundle-app.sh` ships)
-  honours none of them: every `get` below is `none`, `trustOffAllowed` is false, and the
-  variables' names are not even in the binary;
+* the **product** (`ideil-product`, `ideil-gui-product`, and the `ideil-engine` the bundle
+  ships; what `scripts/bundle-app.sh` ships) honours none of them: every `get` below is `none`,
+  `trustOffAllowed` is false, the trust records are the settings folder's own, and the variables'
+  names are not even in the binary;
 * the **test build** (`ideil`, `ideil-gui`: the executables every suite and harness runs) has
   its root module call `Ideil.Rt.TestBuild.install` before anything else, which fills `table`
   with the reads of the real variables. Its window and terminal titles then say "test mode"
@@ -70,13 +73,24 @@ inductive Hook where
   /-- A Library catalogue file read in place of the one shipped with IDEiL (its items can then
   name a local `file://` source). -/
   | libraryCatalogue
+  /-- The program run as the supervised engine's worker, in place of the one beside IDEiL. -/
+  | workerExe
+  /-- The terminal editor's viewer window program, in place of the one beside it or the installed
+  app. -/
+  | guiBin
+  /-- The blueprint site generator, in place of the one in the app or the project's own (`off`:
+  none). -/
+  | blueprintGenerator
+  /-- The workspace trust store: a file of trust records in place of the settings folder's, or
+  `off` (trust switched off). -/
+  | trust
 deriving BEq, Inhabited
 
 /-- Every hook, in declaration order. -/
 def Hook.all : Array Hook :=
   #[.guiScript, .guiDemo, .guiShot, .guiShotMs, .guiShotDir, .guiShotCanvas, .guiQuitMs,
     .guiUnfocused, .guiInject, .guiBackground, .openUrl, .shell, .shellArgs, .guiTileShift,
-    .guiSubptSample, .libraryCatalogue]
+    .guiSubptSample, .libraryCatalogue, .workerExe, .guiBin, .blueprintGenerator, .trust]
 
 /-- What a build reads its hooks through: the value of each hook and the variable names to keep
 out of the terminal panel's environment. -/
@@ -110,20 +124,21 @@ name (`"data"`, `"rename"`, `"dir"`) before it runs, it may throw to stand for a
 cut there. Set by the unit tests only (it is no environment variable); `none` in the apps. -/
 initialize durableStandIn : IO.Ref (Option (String → IO Unit)) ← IO.mkRef none
 
-/-- Whether `IDEIL_TRUST=off` (workspace trust switched off, every folder runs everything) is
-honoured: in the test build only. The product treats `off` as unset: the records in the settings
-folder decide. -/
+/-- Whether the trust hook's `off` (workspace trust switched off, every folder runs everything) is
+honoured: in the test build only. The product reads no trust hook at all: the records in the
+settings folder decide. -/
 def trustOffAllowed : IO Bool := isTestBuild
 
 /-- The variables the terminal panel's shell must not inherit (none in the product, which reads
 none of them). -/
 def names : IO (Array String) := return ((← table.get).map (·.names)).getD #[]
 
-/-- Whether a test build has a hook set, or trust switched off: the run is a test, not a user's. -/
+/-- Whether a test build has a hook set, or trust switched off: the run is a test, not a user's.
+The trust hook counts only when it is `off` (every suite names a trust file). -/
 def active : IO Bool := do
   unless ← isTestBuild do return false
-  if (← IO.getEnv "IDEIL_TRUST") == some "off" then return true
-  Hook.all.anyM fun h => return (← get h).isSome
+  if (← get .trust) == some "off" then return true
+  Hook.all.anyM fun h => if h == .trust then pure false else return (← get h).isSome
 
 /-- What a test build's window and terminal titles end with while `active`: ` — test mode`
 (else nothing). -/

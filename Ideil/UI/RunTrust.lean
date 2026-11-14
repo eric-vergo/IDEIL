@@ -10,7 +10,7 @@ import Ideil.UI.RunCodeSite
 # Workspace trust: the checks, the prompt's answers, the banner's mouse
 
 The reducer side of the trust prompt and banner (`Ideil/UI/TrustPrompt.lean`). With trust on
-(`TrustView.enabled`, set by the shell at start from `IDEIL_TRUST`):
+(`TrustView.enabled`, set by the shell at start from the trust mode, `Ideil.Project.Trust.mode`):
 
 * **The checks** (`trustKick`, an update hook): every new workspace root (an opened folder, Open
   Recent, the folder IDEiL started in) and every new active Lean file asks the shell for its
@@ -83,7 +83,7 @@ def trustGrant (s : State) : State × Array Cmd :=
 /-- `AppMsg.trustGranted`: check again, start the engine and git, run a kept blueprint open. -/
 def trustGrantedMsg (s : State) (ps : Array String) (ok : Bool) : State × Array Cmd :=
   if !ok then
-    s.say "Could not record the trust: no trust file is set (IDEIL_TRUST) or it cannot be written"
+    s.say "Could not record the trust: no trust file is set or it cannot be written"
   else
   let names := ", ".intercalate (ps.map fun p => (System.FilePath.mk p).fileName.getD p).toList
   -- the answers are asked for again (`trustKick`); until they come the subjects count as trusted
@@ -115,7 +115,7 @@ def trustGrantedMsg (s : State) (ps : Array String) (ok : Bool) : State × Array
 
 /-- `Workspace: Manage Trust…`: the prompt for the restricted subjects. -/
 def trustManage (s : State) : State × Array Cmd :=
-  if !s.trust.enabled then s.say "Workspace trust is off (IDEIL_TRUST=off): everything runs" else
+  if !s.trust.enabled then s.say "Workspace trust is off (a test run): everything runs" else
   match s.openTrustPrompt? with
   | some s => (s, #[])
   | none =>

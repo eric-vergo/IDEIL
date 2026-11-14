@@ -14,8 +14,8 @@ bridge's start path), so that properties of them can be stated and proved on the
 
 **The state** (`Trust`, in `Ideil.UI.TrustState`). A folder (or a loose file) is `trusted` when
 the user said so (a record in the trust store), `restricted` when trust is switched on and there
-is no record, and `unchecked` when trust is switched off (`IDEIL_TRUST=off`): everything then runs
-as it did before trust existed.
+is no record, and `unchecked` when trust is switched off (`IDEIL_TRUST=off`, honoured by the test
+build only): everything then runs as it did before trust existed.
 
 **The effects** (`Effect`, `Cmd.effect`, `AppJob.effect`). Every command the reducer can emit is
 classified by the most a run of it can start. Five effects run code the folder chooses: `git`
@@ -36,9 +36,10 @@ tree, the editor, highlighting, search, Markdown, images, the text outline and t
 
 **The store** (`TrustStore`). One canonical real path per line; a record covers that path and
 everything below it (`TrustStore.covers`), so a folder record covers its files and a file record
-covers only that file. `TrustMode.of` reads `IDEIL_TRUST`: `off`, an absolute file, or unset (the
-default). A value that is neither `off` nor an absolute path is not ignored: trust is then on
-with no record at all, so a mistyped setting never trusts everything.
+covers only that file. `TrustMode.of` reads the test build's `IDEIL_TRUST` (the product passes
+none): `off`, an absolute file, or unset (the default, the settings folder's file). A value that
+is neither `off` nor an absolute path is not ignored: trust is then on with no record at all, so
+a mistyped setting never trusts everything.
 
 ## References
 
@@ -176,7 +177,7 @@ def AppJob.refusedAnswer : AppJob → Option AppMsg
 
 /-! ## The store -/
 
-/-- Where the trust records are, from `IDEIL_TRUST`. -/
+/-- Where the trust records are (`TrustMode.of`). -/
 inductive TrustMode where
   /-- Trust is switched off: every folder is `unchecked`. -/
   | off
@@ -184,13 +185,14 @@ inductive TrustMode where
   | store (file? : Option System.FilePath)
 deriving Repr, BEq, Inhabited
 
-/-- The mode for `IDEIL_TRUST` = `env?`, the settings directory `dir?` and the default `onByDefault`
-(whether trust is on when the variable is unset or empty): `off` when `offAllowed` (the test
-build, `Ideil.Rt.TestHooks.trustOffAllowed`), else as unset; an absolute path, that file; unset
-or empty, `<dir>/trust` when on by default, else `off`; any other value, on with no file (fail
-closed). -/
+/-- The mode for the test build's `IDEIL_TRUST` = `env?` (`none` in the product), the settings
+directory `dir?` and the default `onByDefault` (whether trust is on when the variable is unset or
+empty): `off` only when `offAllowed` (the test build, `Ideil.Rt.TestHooks.trustOffAllowed`), else
+as unset; an absolute path, that file; unset or empty, `<dir>/trust` when on by default, else
+`off`; any other value, on with no file (fail closed). `offAllowed` defaults to `false`, so a
+caller that does not pass it never switches trust off. -/
 def TrustMode.of (env? : Option String) (dir? : Option System.FilePath) (onByDefault : Bool)
-    (offAllowed : Bool := true) : TrustMode :=
+    (offAllowed : Bool := false) : TrustMode :=
   match env? with
   | some "off" => if offAllowed then .off else byDefault
   | some v =>

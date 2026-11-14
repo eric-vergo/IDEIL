@@ -432,8 +432,11 @@ if [ $rc -eq 2 ] && grep -q "worker exited (exit code 3)" "$out/worker-crash.err
 else
   fail=$((fail+1)); echo "FAIL worker crash handling: exit $rc"; sed 's/^/    /' "$out/worker-crash.err"
 fi
-# E4a: a missing worker executable is an engine failure (exit 2), not a hang
-IDEIL_WORKER_EXE="$out/no-such-worker" "$bin" --engine supervised --diags "$fx/ok.lean" \
+# E4a: a missing worker executable is an engine failure (exit 2), not a hang: a copy of ideil-engine alone in a
+# folder, with no worker beside it and none on the PATH (IDEIL_WORKER_EXE is a test-build hook the shipped
+# ideil-engine does not read)
+mkdir -p "$out/alone"; rm -f "$out/alone/engine-alone"; cp -c "$bin" "$out/alone/engine-alone"
+PATH=/usr/bin:/bin "$out/alone/engine-alone" --engine supervised --diags "$fx/ok.lean" \
   >"$out/worker-missing.out" 2>"$out/worker-missing.err"
 rc=$?
 if [ $rc -eq 2 ]; then

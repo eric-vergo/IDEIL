@@ -703,9 +703,24 @@ def main : IO UInt32 := units% do
     return if res.failed == 0 then 0 else 1
   -- FX8 end
   -- FX-TR2b begin
-  -- `IDEIL_WALKS_ONLY=1`: the tree walks' rules and the repository's `.git` behind a link alone
-  if (← IO.getEnv "IDEIL_WALKS_ONLY").isSome then
+  -- `IDEIL_WALKS_ONLY=1`: the tree walks' rules and the repository's `.git` behind a link alone;
+  -- `IDEIL_FXTR2B_ONLY=1`: those and the modules over the code they share (the walks, the trust
+  -- store and its hooks, the blueprint build's start, the product's hooks)
+  let fxtr2b := (← IO.getEnv "IDEIL_FXTR2B_ONLY").isSome
+  if (← IO.getEnv "IDEIL_WALKS_ONLY").isSome || fxtr2b then
     LeanTests.TreeWalks.run ck
+    if fxtr2b then
+      LeanTests.ProductBuild.run ck
+      LeanTests.WorkspaceTrust.run ck
+      LeanTests.TrustPrompt.run ck
+      LeanTests.FX8.run ck
+      LeanTests.FX5Links.run ck
+      B1Blueprint.run ck
+      B7Ready.run ck
+      B9Fresh.run ck
+      R6S5Resident.run ck
+      LeanTests.CodeSiteUi.run ck
+      LeanTests.SiteGenerator.run ck
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1

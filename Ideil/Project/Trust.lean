@@ -11,11 +11,12 @@ import Ideil.UI.TrustPolicy
 # Workspace trust: the store on disk
 
 The trust records (`Ideil.UI.TrustStore`: one canonical real path per line, a record covering
-everything below it) live in `IDEIL_HOME/trust`, the settings directory's `trust` file. The
-variable `IDEIL_TRUST` overrides it: `off` switches trust off (in the test build only,
-`Ideil.Rt.TestHooks.trustOffAllowed`; the product ignores it), an absolute path names another
-file (the test suites' fixture roots, or an empty file for the tests of trust itself); see
-`Ideil.UI.TrustMode.of`. Trust is on by default (`onByDefault`): an unset `IDEIL_TRUST` means the
+everything below it) live in `IDEIL_HOME/trust`, the settings directory's `trust` file. In the
+test build the variable `IDEIL_TRUST` (the `trust` hook, `Ideil.Rt.TestHooks`) overrides it: `off`
+switches trust off, an absolute path names another file (the test suites' fixture roots, or an
+empty file for the tests of trust itself); see `Ideil.UI.TrustMode.of`. The product reads no such
+variable: its records are the settings folder's own, so no setting of the environment can name a
+file that trusts every folder. Trust is on by default (`onByDefault`): an unset `IDEIL_TRUST` means the
 settings directory's `trust` file. When there is no settings directory (`IDEIL_HOME=off`, no
 `HOME` or not an absolute one) and `IDEIL_TRUST` is unset, **Trust** records in memory for this run
 (`sessionGrants`), and the editor says once that the trust is kept until it quits. The test suites
@@ -48,10 +49,11 @@ def onByDefault : Bool := true
 /-- A mode set by a test main in place of `IDEIL_TRUST` (`none`: the environment decides). -/
 initialize override : IO.Ref (Option TrustMode) ← IO.mkRef none
 
-/-- The trust mode of this process: `override`, else `IDEIL_TRUST` in the settings directory. -/
+/-- The trust mode of this process: `override`, else the test build's `trust` hook
+(`IDEIL_TRUST`), else the settings directory's file. -/
 def mode : IO TrustMode := do
   if let some m ← override.get then return m
-  return TrustMode.of (← IO.getEnv "IDEIL_TRUST") (← ConfigDir.dir) onByDefault
+  return TrustMode.of (← Ideil.Rt.TestHooks.get .trust) (← ConfigDir.dir) onByDefault
     (← Ideil.Rt.TestHooks.trustOffAllowed)
 
 /-- The records made in this run while trust has no store file only because there is no
@@ -63,7 +65,7 @@ unset or empty): records are then kept in memory for this run (`sessionGrants`).
 of `IDEIL_TRUST` that names no file fails closed, with no records. -/
 def sessionOnly (m : TrustMode) : IO Bool := do
   if m != .store none || (← override.get).isSome then return false
-  return ((← IO.getEnv "IDEIL_TRUST").getD "").isEmpty && (← ConfigDir.dir).isNone
+  return ((← Ideil.Rt.TestHooks.get .trust).getD "").isEmpty && (← ConfigDir.dir).isNone
 
 /-- The records of `m` (none when trust is off, there is no file, or it cannot be read; this
 run's `sessionGrants` when `sessionOnly`). -/

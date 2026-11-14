@@ -300,7 +300,10 @@ def pollBlueprint (br : Bridge) (s : State) (loc : Local) : IO (Local × Option 
       let snap ← r.snapshot
       pure (if snap.exitCode?.isNone then (true, snap.url?) else (false, none))
     | none => pure (false, none)
-  let (building, exit?) ← match ← br.sh.build.get with
+  -- a build being started off the UI loop (`bpStarting`, read before the slot: the start sets the
+  -- slot first and clears the flag last) counts as building
+  let starting ← br.sh.bpStarting.get
+  let (building, exit?) ← if starting then pure (true, none) else match ← br.sh.build.get with
     | some r =>
       if r.kind == .lake then pure (false, none) else do
         let snap ← r.snapshot
