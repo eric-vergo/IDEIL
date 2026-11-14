@@ -157,7 +157,8 @@ private theorem hexVal?_toNat (c : Char) (x : Nat) (h : Ideil.Core.Hex.hexVal? c
 private theorem safe_of (c : Char) (h1 : 0x20 ≤ c.toNat) (h2 : c.toNat < 0x7F) :
     WebLocation.unsafeChar c = false := by
   have : c.toNat < 0xAD := by omega
-  simp only [WebLocation.unsafeChar, Ideil.Core.Invisible.isFlagged, Ideil.Core.Invisible.kind?, this, ↓reduceIte, Option.isSome_none, Bool.or_false]
+  simp only [WebLocation.unsafeChar, Ideil.Core.Invisible.isFlagged, Ideil.Core.Invisible.kind?,
+    this, ↓reduceIte, Option.isSome_none, Bool.or_false]
   have h3 : ¬ 127 ≤ c.toNat := by omega
   simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not, h3, decide_false, Bool.false_and,
     and_true]

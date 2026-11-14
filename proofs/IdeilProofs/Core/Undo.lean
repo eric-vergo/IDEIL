@@ -21,7 +21,7 @@ allows, across any sequence of edits, undos and redos.
 * `IdeilProofs.Core.Undo.redo_record`: after an edit there is nothing to redo.
 * `IdeilProofs.Core.Undo.undo_eq_none_iff`: undo does nothing exactly when there is no snapshot.
 * `IdeilProofs.Core.Undo.keepWithin_prefix`: trimming keeps the newest snapshots, in order.
-* `IdeilProofs.Core.Undo.keepWithin_length`: the trimmed history has at most `max limit 1`
+* `IdeilProofs.Core.Undo.keepWithin_length_le`: the trimmed history has at most `max limit 1`
   entries.
 * `IdeilProofs.Core.Undo.recordGrouped_past`: an edit that continues the open group keeps the
   group's first snapshot.
@@ -52,13 +52,14 @@ theorem redo_undo (u u' : Undo) (cur b : Buffer) (h : u.undo cur = some (u', b))
   split at h
   · simp at h
   · rename_i b0 after rest heq
-    simp at h
+    simp only [Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
-    simp [Undo.redo]
+    simp only [Undo.redo, Option.some.injEq, Prod.mk.injEq, exists_and_left, exists_and_right,
+      exists_eq', true_and]
     exact ⟨after, rfl⟩
 
 /-- The trimming loop keeps at most as many snapshots as its count allows. -/
-theorem keepWithin_go_length (n b : Nat) (xs : List (Buffer × Pos)) :
+theorem keepWithin_go_length_le (n b : Nat) (xs : List (Buffer × Pos)) :
     (keepWithin.go n b xs).length ≤ n := by
   induction n generalizing b xs with
   | zero => simp [keepWithin.go]
@@ -72,13 +73,13 @@ theorem keepWithin_go_length (n b : Nat) (xs : List (Buffer × Pos)) :
       · simp
 
 /-- The history never holds more than `max limit 1` snapshots, whatever the line budget. -/
-theorem keepWithin_length (l b : Nat) (xs : List (Buffer × Pos)) :
+theorem keepWithin_length_le (l b : Nat) (xs : List (Buffer × Pos)) :
     (keepWithin l b xs).length ≤ max l 1 := by
   cases xs with
   | nil => simp [keepWithin]
   | cons x rest =>
     simp only [keepWithin, List.length_cons]
-    have := keepWithin_go_length (l - 1) (b - min b x.1.lineCount) rest
+    have := keepWithin_go_length_le (l - 1) (b - min b x.1.lineCount) rest
     omega
 
 /-- Undo right after a redo gives back the buffer that was current before the redo. -/
@@ -142,7 +143,7 @@ def Bounded (u : Undo) : Prop := u.past.length + u.future.length ≤ max u.limit
 /-- After `record` the history is within its limit, whatever it held before. -/
 theorem bounded_record (u : Undo) (before : Buffer) (after : Pos) :
     Bounded (u.record before after) := by
-  have := keepWithin_length u.limit u.lineBudget ((before, after) :: u.past)
+  have := keepWithin_length_le u.limit u.lineBudget ((before, after) :: u.past)
   simp only [Bounded, Undo.record, List.length_nil]
   omega
 

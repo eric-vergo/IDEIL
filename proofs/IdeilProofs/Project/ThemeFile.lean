@@ -15,7 +15,7 @@ character, and it is at most `maxName` characters long.
 ## Main statements
 
 * `IdeilProofs.Project.ThemeFile.cleanName_no_hostile`: a cleaned name holds no `hostileChar`.
-* `IdeilProofs.Project.ThemeFile.cleanName_length`: a cleaned name is at most `maxName`
+* `IdeilProofs.Project.ThemeFile.cleanName_length_le`: a cleaned name is at most `maxName`
   characters.
 -/
 
@@ -50,7 +50,7 @@ theorem cleanName_no_hostile (n : String) : (cleanName n).any hostileChar = fals
   simpa using this
 
 /-- A cleaned theme name is at most `maxName` characters long. -/
-theorem cleanName_length (n : String) : (cleanName n).length ≤ maxName := by
+theorem cleanName_length_le (n : String) : (cleanName n).length ≤ maxName := by
   obtain ⟨a, b, hab⟩ :=
     trim_infix (String.ofList ((n.toList.filter (!hostileChar ·)).take maxName))
   have hl := congrArg List.length hab

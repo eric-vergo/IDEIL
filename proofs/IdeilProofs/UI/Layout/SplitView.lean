@@ -78,7 +78,9 @@ least `lo` when there is no maximum. -/
 theorem clampSize_mem (v : Int) (lo : Nat) (hi : Option Nat) (h : ∀ m, hi = some m → lo ≤ m) :
     lo ≤ clampSize v lo hi ∧ ∀ m, hi = some m → clampSize v lo hi ≤ m := by
   cases hi with
-  | none => simp [clampSize]; omega
+  | none =>
+    simp only [clampSize, reduceCtorEq, Int.toNat_le, false_implies, implies_true, and_true]
+    omega
   | some m =>
     have := h m rfl
     simp only [clampSize, Option.some.injEq, forall_eq']

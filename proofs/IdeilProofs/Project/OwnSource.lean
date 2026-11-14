@@ -68,8 +68,8 @@ theorem resolve_within (root : System.FilePath) (rel : String) (p : System.FileP
           · rename_i q w4 hq
             simp only [EST.Out.ok.injEq] at hc
             obtain ⟨rfl, -⟩ := hc
-            exact ⟨by simpa using hr, rfl, _, b, w3, q, w4, by rw [hand.1] at hfe; exact hfe, hb, hq,
-              hand.2⟩
+            exact ⟨by simpa using hr, rfl, _, b, w3, q, w4,
+              by rw [hand.1] at hfe; exact hfe, hb, hq, hand.2⟩
           · simp at hc
         · simp at hc
       · simp [runIO_pure] at h

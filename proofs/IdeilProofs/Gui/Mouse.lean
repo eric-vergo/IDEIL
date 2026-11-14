@@ -17,8 +17,8 @@ kind, the button (none for a motion), the modifiers, the wheel size, and the cel
 in; the two words of one scroll event over both axes become one event on the larger axis with the
 other in `cross`; a "pointer left" word is taken out and reported.
 
-The proofs are by hand, over the bits of `UInt32` (no `bv_decide`, whose proofs trust compiled
-code). That the C code computes what `header` states is read off the source, not proved; the
+The proofs are by hand, over the bits of `UInt32` (the package's rule bans `bv_decide`). That the
+C code computes what `header` states is read off the source, not proved; the
 floating-point size the C side rounds (`hund`) is taken as given.
 
 ## Main statements

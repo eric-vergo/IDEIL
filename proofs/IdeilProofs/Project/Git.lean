@@ -103,7 +103,18 @@ example : guardedArgs #["lfs"] #["status", "-z"] =
     some #["-c", "core.fsmonitor=false", "-c", "filter.lfs.clean=", "-c", "filter.lfs.smudge=",
       "-c", "filter.lfs.process=", "-c", "filter.lfs.required=false", "status",
       "--ignore-submodules=dirty", "-z"] := by
-  simp [guardedArgs, filterNameOk, filterOffArgs, baseArgs]
+  simp only [guardedArgs, filterNameOk, ↓Char.isValue, String.all_bool_eq, ge_iff_le,
+    List.size_toArray, List.length_cons, List.length_nil, Nat.zero_add, List.all_toArray',
+    List.all_cons, String.reduceToList, Char.reduceBNe, Char.reduceToNat, Nat.reduceLeDiff,
+    decide_true, Bool.and_self, Nat.reduceBNe, List.all_nil, Bool.not_true, Bool.false_eq_true,
+    ↓reduceIte, baseArgs, List.flatMap_toArray, filterOffArgs, List.flatMap_cons, List.flatMap_nil,
+    List.append_nil, List.append_toArray, List.cons_append, List.nil_append, List.isEmpty_toArray,
+    List.isEmpty_cons, Array.getD_eq_getD_getElem?, Nat.reduceAdd, Nat.zero_lt_succ, getElem?_pos,
+    List.getElem_toArray, List.getElem_cons_zero, Option.getD_some, String.reduceBEq, Bool.or_self,
+    BEq.rfl, Bool.not_false, Array.append_singleton, List.push_toArray, List.extract_toArray,
+    List.extract_eq_take_drop, Nat.add_one_sub_one, List.drop_succ_cons, List.drop_zero,
+    List.take_succ_cons, List.take_nil, Option.some.injEq, Array.mk.injEq, List.cons.injEq,
+    and_true, true_and]
   refine ⟨rfl, rfl, rfl, rfl⟩
 
 end IdeilProofs.Project.Git

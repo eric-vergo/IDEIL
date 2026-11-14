@@ -1,9 +1,16 @@
 # IDEiL module, proofs module, its title, theorem: written by `bash scripts/proofs-check.sh --update`; scripts/api-coverage.sh reads it.
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	clamp_clamp
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	clamp_line_lt
+Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	clamp_of_le
+Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	cur_bounds
+Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	cur_insertChar
+Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	cur_insertNewline
+Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	getLine_insertChar
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	insertChar_backspace
+Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	insertInline_def
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	insertInline_deleteRange
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	insertNewline_backspace
+Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	insertNewline_def
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	lineCount_insertInline
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	lineCount_insertNewline
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	lineCount_insertText
@@ -19,6 +26,10 @@ Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	valid_ofString
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	valid_setCursor
 Ideil.Core.Buffer	IdeilProofs.Core.Undo	The undo history	recordGrouped_past
 Ideil.Core.Buffer	IdeilProofs.Core.Undo	The undo history	redo_undo
+Ideil.Core.Buffer	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	insertChar_backspace
+Ideil.Core.Buffer	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	insertNewline_backspace
+Ideil.Core.Buffer	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	insertNewline_eq
+Ideil.Core.Buffer	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	lineCount_insertNewline
 Ideil.Core.Buffer	IdeilProofs.UI.State.Layout	The editor's scroll position	scrollByPt_normal
 Ideil.Core.Color	IdeilProofs.Core.Color	The contrast solver and hex colours	hex_toList
 Ideil.Core.Color	IdeilProofs.Core.Color	The contrast solver and hex colours	solveL_ok_colour
@@ -32,13 +43,16 @@ Ideil.Core.Invisible	IdeilProofs.Core.Invisible	Bidirectional and invisible char
 Ideil.Core.Invisible	IdeilProofs.Term.Screen	Characters of the terminal editor's cells, and moved chrome	safeChar_safe
 Ideil.Core.Path	IdeilProofs.Project.OwnSource	Links into IDEiL's own source	resolve_within
 Ideil.Core.Path	IdeilProofs.Project.Tree	Workspace walks and symbolic links	insideReal_iff
+Ideil.Core.Path	IdeilProofs.UI.WebPolicy	The web tabs' gate	under?_eq_some
+Ideil.Core.Text	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	insertNewline_backspace
+Ideil.Core.Text	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	insertNewline_eq
 Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	bounded_record
 Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	bounded_recordGrouped
 Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	bounded_redo
 Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	bounded_undo
 Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	keepWithin_cons
-Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	keepWithin_go_length
-Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	keepWithin_length
+Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	keepWithin_go_length_le
+Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	keepWithin_length_le
 Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	keepWithin_prefix
 Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	recordGrouped_past
 Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	redo_record
@@ -47,8 +61,16 @@ Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	undo_eq_none_iff
 Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	undo_record
 Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	undo_redo
 Ideil.Core.Url	IdeilProofs.Project.Serve	The static site server	resolvePath_nul
+Ideil.Core.Url	IdeilProofs.UI.WebPolicy	The web tabs' gate	of_book
+Ideil.Edit.Indent	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	insertChar_backspace
+Ideil.Edit.Indent	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	insertNewline_backspace
+Ideil.Edit.Indent	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	insertNewline_eq
+Ideil.Edit.Indent	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	lineCount_insertNewline
+Ideil.Edit.Indent	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	valid_backspace
+Ideil.Edit.Indent	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	valid_insertNewline
 Ideil.Project.BlueprintAnchors	IdeilProofs.Project.BlueprintAnchors	Source links of blueprint pages	sourceRelOk_join
 Ideil.Project.ConfigDir	IdeilProofs.Project.OwnSource	Links into IDEiL's own source	resolve_within
+Ideil.Project.ConfigDir	IdeilProofs.Project.Recovery	Recovery copy places	dir_some
 Ideil.Project.ConfigDir	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_follow
 Ideil.Project.ConfigDir	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_list
 Ideil.Project.Git	IdeilProofs.Project.Git	Git calls	guardedArgs_bad_filter
@@ -60,8 +82,8 @@ Ideil.Project.Ignore	IdeilProofs.Project.Ignore	Glob matching of `.gitignore` na
 Ideil.Project.Ignore	IdeilProofs.Project.Ignore	Glob matching of `.gitignore` names	globStep_length
 Ideil.Project.OwnSource	IdeilProofs.Project.OwnSource	Links into IDEiL's own source	relOk_join
 Ideil.Project.OwnSource	IdeilProofs.Project.OwnSource	Links into IDEiL's own source	resolve_within
-Ideil.Project.Recovery	IdeilProofs.Project.Recovery	Recovery copy places	dirFrom_eq_some
-Ideil.Project.Recovery	IdeilProofs.Project.Recovery	Recovery copy places	dirFrom_none
+Ideil.Project.Recovery	IdeilProofs.Project.Recovery	Recovery copy places	dirFrom_eq_some_iff
+Ideil.Project.Recovery	IdeilProofs.Project.Recovery	Recovery copy places	dir_some
 Ideil.Project.Recovery	IdeilProofs.Project.Recovery	Recovery copy places	fileName_one_component
 Ideil.Project.Serve	IdeilProofs.Project.Serve	The static site server	encodeSegment_wellEncoded
 Ideil.Project.Serve	IdeilProofs.Project.Serve	The static site server	resolvePath_no_dotdot
@@ -70,7 +92,7 @@ Ideil.Project.Serve	IdeilProofs.Project.Serve	The static site server	resolvePath
 Ideil.Project.Serve	IdeilProofs.Project.Serve	The static site server	respond_reads_inside
 Ideil.Project.Serve	IdeilProofs.Project.Serve	The static site server	respond_unadmitted
 Ideil.Project.Serve	IdeilProofs.Project.Serve	The static site server	stripToken_empty
-Ideil.Project.ThemeFile	IdeilProofs.Project.ThemeFile	Theme names in theme files	cleanName_length
+Ideil.Project.ThemeFile	IdeilProofs.Project.ThemeFile	Theme names in theme files	cleanName_length_le
 Ideil.Project.ThemeFile	IdeilProofs.Project.ThemeFile	Theme names in theme files	cleanName_no_hostile
 Ideil.Project.Tree	IdeilProofs.Project.Tree	Workspace walks and symbolic links	insideReal_iff
 Ideil.Project.Tree	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_descend
@@ -78,6 +100,8 @@ Ideil.Project.Tree	IdeilProofs.Project.Tree	Workspace walks and symbolic links	w
 Ideil.Project.Tree	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_list
 Ideil.Project.Workspace	IdeilProofs.Project.Workspace	Toolchain names	parseToolchain_no_dot
 Ideil.Project.Workspace	IdeilProofs.Project.Workspace	Toolchain names	toolchainDir_one_component
+Ideil.Rt.IO	IdeilProofs.Project.OwnSource	Links into IDEiL's own source	resolve_within
+Ideil.Rt.IO	IdeilProofs.Project.Recovery	Recovery copy places	dir_some
 Ideil.Rt.IO	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_descend
 Ideil.Rt.IO	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_follow
 Ideil.Rt.IO	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_list
@@ -89,15 +113,19 @@ Ideil.UI.BackupText	IdeilProofs.UI.BackupText	Reading recovery copies back	decod
 Ideil.UI.Layout.Cells	IdeilProofs.UI.Layout.Cells	The split of the editor in cells	place_split_columns
 Ideil.UI.Layout.Cells	IdeilProofs.UI.Layout.Cells	The split of the editor in cells	place_split_gutter
 Ideil.UI.Layout.Cells	IdeilProofs.UI.Layout.Cells	The split of the editor in cells	place_split_text_disjoint
+Ideil.UI.Layout.Points	IdeilProofs.UI.Layout.SplitView	The split view	groups_inLimits
 Ideil.UI.Layout.Rect	IdeilProofs.UI.Layout.Cells	The split of the editor in cells	place_split_text_disjoint
 Ideil.UI.Layout.Rect	IdeilProofs.UI.Layout.Rect	Rectangles	contains_iff
 Ideil.UI.Layout.Rect	IdeilProofs.UI.Layout.Rect	Rectangles	contains_of_isEmpty
 Ideil.UI.Layout.Rect	IdeilProofs.UI.Layout.Rect	Rectangles	pxContains_iff
 Ideil.UI.Layout.Rect	IdeilProofs.UI.Layout.Rect	Rectangles	pxContains_of_isEmpty
 Ideil.UI.Layout.SplitView	IdeilProofs.UI.Layout.SplitView	The split view	clampSize_mem
+Ideil.UI.Layout.SplitView	IdeilProofs.UI.Layout.SplitView	The split view	laidOut_contentSize
+Ideil.UI.Layout.SplitView	IdeilProofs.UI.Layout.SplitView	The split view	laidOut_inLimits
 Ideil.UI.Layout.SplitView	IdeilProofs.UI.Layout.SplitView	The split view	layout_contentSize
 Ideil.UI.Layout.SplitView	IdeilProofs.UI.Layout.SplitView	The split view	layout_inLimits
 Ideil.UI.Layout.SplitView	IdeilProofs.UI.Layout.SplitView	The split view	layout_layout_proportional
+Ideil.UI.Layout.SplitView	IdeilProofs.UI.Layout.SplitView	The split view	proportionalOf_proportioned
 Ideil.UI.Layout.SplitView	IdeilProofs.UI.Layout.SplitView	The split view	resizeView_inLimits
 Ideil.UI.Layout.SplitView	IdeilProofs.UI.Layout.SplitView	The split view	setViewVisible_inLimits
 Ideil.UI.Library	IdeilProofs.UI.Library	The Library page	actions_get_only
@@ -138,6 +166,9 @@ Ideil.UI.WebPolicy	IdeilProofs.UI.WebPolicy	The web tabs' gate	allows_elsewhere
 Ideil.UI.WebPolicy	IdeilProofs.UI.WebPolicy	The web tabs' gate	allows_scratch_book
 Ideil.UI.WebPolicy	IdeilProofs.UI.WebPolicy	The web tabs' gate	bounded_empty
 Ideil.UI.WebPolicy	IdeilProofs.UI.WebPolicy	The web tabs' gate	bounded_press
+Ideil.UI.WebPolicy	IdeilProofs.UI.WebPolicy	The web tabs' gate	decodePart_safe
+Ideil.UI.WebPolicy	IdeilProofs.UI.WebPolicy	The web tabs' gate	of_book
+Ideil.UI.WebPolicy	IdeilProofs.UI.WebPolicy	The web tabs' gate	under?_eq_some
 Ideil.UI.Wheel	IdeilProofs.UI.Wheel	The wheel's distance	advance_remainder_lt
 Ideil.UI.Wheel	IdeilProofs.UI.Wheel	The wheel's distance	advance_total
 Ideil.UI.Wheel	IdeilProofs.UI.Wheel	The wheel's distance	distance_notch

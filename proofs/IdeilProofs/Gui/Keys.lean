@@ -17,8 +17,8 @@ gives the key `ofKeyCode` names with the modifiers that were packed (Shift dropp
 key); decoding a packed character gives it as typed text, without Alt (Option composes text on
 macOS), and nothing while Ctrl or Cmd is held or for a control character.
 
-The proofs are by hand, over the bits of `UInt32` (no `bv_decide`). That the C code computes what
-`keyWord` and `charWord` state is read off the source, not proved.
+The proofs are by hand, over the bits of `UInt32` (the package's rule bans `bv_decide`). That the
+C code computes what `keyWord` and `charWord` state is read off the source, not proved.
 
 ## Main statements
 
