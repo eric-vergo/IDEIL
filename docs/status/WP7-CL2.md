@@ -57,8 +57,51 @@ present). Documentation is this package's own (the documentation pass has landed
       EngineItemSwitch.run`: 3 / 0) through the shared loop on the stub engine. BUGS CL2-01..03.
 - [x] 5. `docs/qa/round8/accept/` (run 2's table, result, parity tables, elab-parity, theme timing,
       rebuild-compare; README with the summary and the figures of record); `PASS-SC1.md`.
-- [ ] 6. The time-spent report.
-- [ ] 7. `docs/NIGHT-REPORT-7.md`.
-- [ ] 8. `docs/qa/round8/OWNER-LIST.md`.
-- [ ] 9. `docs/HANDOFF.md`, `docs/PLAN-7.md` end sections.
-- [ ] 10. Documentation checks, static checks, suites, proofs; main merged.
+- [x] 6. `bash /tmp/ideil-time/scripts/run_all.sh "2026-11-14 18:13"` (read-only on the repository; 15 s);
+      the report's totals brought to the final figures and committed as `docs/TIME-SPENT-ROUND-7.md` with a
+      one-page summary first (the verdict in its first paragraph: the slowdown was real by the calendar and
+      by effort, not per package or per landed change) and its 20 tables in `docs/qa/round8/time/`; a copy
+      back in `/tmp/ideil-time/TIME-SPENT-ROUND-7.md`. The scripts stay outside the repository.
+- [x] 7. `docs/NIGHT-REPORT-7.md`: verdict, delivered by track, the numbers, the end batch, forks and LeAnTeX,
+      incidents, not done or not verified, twelve hand-check recipes, round 8.
+- [x] 8. `docs/qa/round8/OWNER-LIST.md`: 23 differences from VS Code, 7 flagged defaults, 7 licence and
+      release questions, then 516 small defaults by track (generated from the ledger export with the
+      curated and the already-decided ones left out), and the questions later decisions answered.
+- [x] 9. `docs/HANDOFF.md` rewritten for round 8 (state, the fixtures after a reboot with the built
+      Reference and the generator sources, the rules, the first items, "Carried to round 8");
+      `docs/PLAN-7.md` 3.10, 3.13, 3.14, section 6's Scale and Close rows, the inputs; `docs/AGENT-RULES.md`
+      gains the pinned-line and quiet-crash rules. The DM2 records' citation of the reference mock-ups
+      (not in the repository: QA pictures are ignored) corrected.
+- [x] 10. Checks on the head (main has not moved since `b15e8c45`: nothing to merge). Build `--wfail`: the
+      default targets (889 jobs) and `ideil ideil-gui ideil-test ideil-gui-test ideil-engine-test ideil-fuzz
+      ideil-product ideil-gui-product` (1404 jobs). In a gate place: the stub suite in four claiming shards
+      1687 + 1665 + 1122 + 1375 = 5849 passed, 0 failed (181 units claimed), its timing units 74 / 0; unit
+      1083 / 0, timing 7 / 0 (load 2.0-5.1); the terminal suite (`run_par.py`) 326 tests OK, 5 skipped (load
+      1.7-2.9), new crash reports during it: 2 `ideil-engine-rt`, 4 `lean`, no `ideil`, no `Python`;
+      `gui-smoke.sh` 92 / 0 (step 1). Static: style, brand (after one allow-list row for a recorded agent
+      label in the time tables), purity, layer, local headers, walk-check, gui-flow-check and its self-test,
+      trust-suites, toolchain-suites PASS; `proofs-check.sh` PASS (152 theorems in 33 modules, 0 faults).
+      Documentation: docs-coverage (after the guide's line and the coverage row for the new FEATURES row),
+      feature-coverage, api-coverage PASS; `docs-build.sh`: see below.
+
+Decision file: `docs/decisions/WP7-CL2-close.md`. Bug rows: `docs/qa/BUGS.md` CL2-01 to CL2-03.
+
+## Tests and what each would catch
+
+- `gui-flow-check.py` pinned-line rule (self-test: a pinned cursor line after an `expect file ~` of an
+  `Ideil/` file, a pinned `ideil:source/IdeilGui/…:40` link, a served page, a runner source; and a clean
+  flow with `@LINE@`): a flow, page or runner that pins a line of IDEiL's own source.
+- `tests/gui/t1b.sh ownsrc`: the link and the cursor no longer at the declaration after the file changes.
+- `test_spawn_attrs.py`: an aborting worker reaching a terminal's reporter; now with a control that is no
+  app (no dialog) and is answered (no report).
+- `test_crash.test_embedded_stack_overflow_recovers`, `test_unsaved_work.test_crash_handler_replaces_the_
+  copy_whole` with `quiet_crash=True`: their crash leaving a system report again.
+- `LeanTests/EngineItemSwitch.lean` (3 checks): the left tab's `✓` in the first frame after a switch to a
+  tab without an engine, or to a Lean file without a worker.
+
+## Docs to write
+
+None outstanding: this package wrote its own documentation (the testing and shell chapters, the guide's
+engine status section, `docs/QA-GUI.md`, `docs/AGENT-RULES.md`, FEATURES and coverage rows) and FX-END's
+list. Outside this package's scope and left for round 8: the research probes' style violations under
+`docs/research/round7/c/probe/`.
