@@ -247,6 +247,16 @@ operator at its top level, as a browser breaks KaTeX's output: the line wrapping
 one piece together, and each piece is drawn from its own first cell. A display formula wider than
 the pane is drawn once, flush left, and cut at the pane's edge.
 
+A display formula's span sits on its head row only. When that row is scrolled above the first row
+a pane shows while the formula's lower rows are still in view, the preview and the infoview draw it
+from there: {name}`Ideil.UI.State.mathOverAbove` looks back at most
+{name}`Ideil.UI.State.mathRowsMax` rows for such a head, and the formula is placed in its whole
+block ({name}`Ideil.Term.FormulaDraw.above`, the rows above the first shown one, honoured by
+{name}`Ideil.UI.PxFrame.formulaOrigin`) and cut at the pane, so a block scrolls out row by row and
+a formula taller than the view keeps the pane drawn. The smoke flow `math_scrolled`
+(`tests/gui/math_scrolled_mouse.txt` on `tests/fixtures/math/Scrolled.md`) checks the ink in the
+formula's column after zero to three wheel notches.
+
 The three panes keep their layout across frames, keyed by what it depends on and laid out again only
 when that changes: the infoview's in the tab ({name}`Ideil.UI.Infoview.Lay`: the goals, the
 messages, the collapsed parts, the title's fields, the width, the theme and the formulas' drawing,

@@ -413,10 +413,17 @@ guard covers every check while the suite runs once. The unit suite is written in
 way: the stage `unit` runs its untimed units (`IDEIL_TEST_SHARD=1/1`) and `unit-timing` its timing
 units, one after the other under the timing lock, late in the run. A timing unit picked by name
 (`IDEIL_TEST_UNITS`), or run in a run of every unit, is judged by the timing stage's rule below
-(the lock, one retry, *not comparable* above `IDEIL_TIMING_MAX_LOAD`), wherever it runs. Single
+(the lock, one retry, *not comparable* above `IDEIL_TIMING_MAX_LOAD`), wherever it runs. A unit
+that throws is one failed check (`FAIL: unit <name> ended with an error`, `guardUnit` in
+`LeanTests/Support/Units.lean`) and the units after it run; a name in `IDEIL_TEST_UNITS` that
+matches no unit is a failed check. The stub main installs a hook table that reads no hook, so the
+frame loop keeps frames for the probes and the `@text:` targets as the test build does. Single
 test modules have selectors of their own for a package's own runs (`IDEIL_FXFE1C_ONLY=1`,
 `IDEIL_FXENA_ONLY=1`, `IDEIL_MATH_COST_ONLY=1`, `IDEIL_TH12_ONLY=1`, …), and the long-line bench
 runs with `IDEIL_LONG_LINE_BENCH=1` (`IDEIL_LONG_LINE_PROFILE=<kind>`, `IDEIL_LONG_LINE_N`).
+Selectors are for a package's own runs only: the stub check `TestEntryPoints` names every `run` or
+timing entry point under `LeanTests/` that no main's unit lines reach, so a module only a selector
+runs fails the gate.
 
 A unit whose function's last name component contains `timing` bounds a measured time. These run
 in one stage of their own, `gui-timing`, one after the other, each under the machine-wide timing
@@ -443,7 +450,9 @@ tag := "arch-testing-modules"
 
 The test code lives outside the `Ideil` library: `LeanTests/` (the test executables' mains and
 modules, and `LeanTests/Support`, the shared helpers: the check callback and counter, event
-builders, mouse helpers, GUI fixtures, temporary directories; `LeanTests/Fuzz`, the fuzz harness
+builders, mouse helpers, GUI fixtures, temporary directories, and `ctorNames%`
+(`LeanTests/Support/Ctors.lean`: the constructors of an inductive type read from the type, for the
+tables that must cover every constructor); `LeanTests/Fuzz`, the fuzz harness
 and its targets), `tests/` (fixtures, scenarios, the
 pty suite, the engine and kernel suites, the GUI scripts and goldens, the terminal harness) and
 `scripts/` (the gates and the suite runners). The two production modules written for the tests are
