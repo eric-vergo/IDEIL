@@ -38,8 +38,28 @@ block in `docs/PLAN-7.md`); the record QA-CLOSE (`/tmp/ideil-qa/QA-CLOSE-result.
       runs it under an empty elan folder (`--help` as the probe, so a regression prints the usage and
       runs no check). Planted: without the stop the self-test fails.
 - [x] 6b. Scale-1 key frame measured (below).
-- [ ] 5. The stub suite (four shards and gui-timing) and the terminal suite on the merged head.
-- [ ] 7. Gate (light), main merged.
+- [x] 5. In a gate place, on the head (main had not moved: `43983b84` is in the branch): the stub suite
+      as `qa.sh` runs it, four claiming shards at once then `gui-timing`: 1945 / 1, 1712 / 0, 1228 / 0,
+      960 / 0 (180 of 180 untimed units claimed), timing 74 / 0 (`ThFixes.shellTiming` among them).
+      The one failure: TH15's guard on the `math` scene, whose frame digest prints the formulas and so
+      the new `FormulaDraw.above` field (0 for all 20 of its formulas; what it draws is unchanged):
+      re-recorded in its own commit, then `R6B5aHit.run`, `ThProv.runAll`, `ThCompose.runAll` 107 / 0.
+      Terminal suite (`tests/pty/run_par.py`): 326 tests OK, 5 skipped. Unit suite 1083 / 0.
+      `api-coverage.sh --update` for `State.mathOverAbove` (its own commit); `docs-coverage`,
+      `feature-coverage`, `api-coverage` PASS; `proofs-check` PASS (152 theorems).
+- [x] 7. Gate (light): `lake build --wfail` (default targets, `ideil`, `ideil-gui`, `ideil-test`,
+      `ideil-gui-test`, `ideil-engine-test`, `ideil-fuzz`, `ideil-product`, `ideil-gui-product`);
+      style, brand, purity, layer, local headers, walk-check, gui-flow-check, trust-suites,
+      toolchain-suites PASS; `accept.sh --selftest` PASS.
+
+Decision file: `docs/decisions/WP7-FX-END-gate-coverage.md`. Bug rows: `docs/qa/BUGS.md`
+(QA10-QACLOSE-01 to 04, FX-END-01).
+
+## Not done here
+
+- The two manual passages below: the brief asked for them now that DOC6 has landed, but the edit of
+  the hand-written chapters was refused by this session's permission check, so they are listed under
+  Docs to write. `docs-build.sh` was not run (the chapters are unchanged, the API pages regenerated).
 
 ## Key frames at both display scales (for the overseer, not fixed)
 
@@ -77,3 +97,30 @@ thing, so reported; the targets file (written on every changed frame in the prod
   infoview), a formula taller than the view blanking the pane, a block drawn at the wrong height.
 - gui-smoke `math_scrolled`: the same in the real app, by its ink and `probe math`.
 - `accept.sh --selftest` "missing toolchain": accept carrying on after `env.sh` failed.
+
+## Docs to write
+
+1. `manual/Manual/Architecture/UiMath.lean`, section on formulas in the panes (after "A display formula
+   wider than the pane is drawn once, flush left, and cut at the pane's edge."): a display formula's
+   span sits on its head row only; when the head row is scrolled above the first shown row while its
+   lower rows are in view, the preview and the infoview draw it from there
+   (`Ideil.UI.State.mathOverAbove`, looking back at most `Ideil.UI.State.mathRowsMax` rows), placed
+   in its whole block (`Ideil.Term.FormulaDraw.above`, honoured by `Ideil.UI.PxFrame.formulaOrigin`)
+   and cut at the pane; a formula taller than the view keeps the pane drawn.
+2. `manual/Manual/Architecture/Testing.lean`, the paragraph on the stub suite's units (after the timing
+   rule for units picked by name): a unit that throws is one failed check (`FAIL: unit <name> ended
+   with an error`, `LeanTests.Support.guardUnit`) and the units after it run; a name in
+   `IDEIL_TEST_UNITS` that matches no unit is a failed check; selectors are for a package's own runs
+   only: the stub check `TestEntryPoints` names every `run` / timing entry point under `LeanTests/`
+   that no main's unit lines reach; the stub main installs a hook table that reads no hook, so the
+   loop keeps frames for the stub's probes and `@text:` targets as in the test build.
+3. `manual/Manual/Architecture/GuiTesting.lean` (or wherever the smoke flows are listed): the flow
+   `math_scrolled` (`tests/gui/math_scrolled_mouse.txt` on `tests/fixtures/math/Scrolled.md`, ink in
+   the formula's column after 0-3 notches).
+4. FEATURES: the Markdown preview's and the infoview's display formulas row: covered also by
+   `PaneMath` "scrolled block" (3 checks) and gui-smoke `math_scrolled`.
+5. The user guide's Markdown preview section needs no change (it does not describe scrolling past a
+   formula); no screenshot shows a formula scrolled partly out.
+6. A test-support line where the support library is described (`LeanTests/Support/Ctors.lean`,
+   `ctorNames%`: the constructors of an inductive type read from the type, for tables that must
+   cover every constructor).
