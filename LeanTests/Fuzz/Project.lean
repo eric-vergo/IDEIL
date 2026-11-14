@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.Ignore
+import Ideil.Project.Library
 import Ideil.Project.Workspace
 import Ideil.Project.Recovery
 import Ideil.Project.Build
@@ -44,6 +45,11 @@ settings files are read back after any edit by hand.
   trip (`Target.reaches`).
 * `settings-theme-file`: a whole theme file with a recipe (`ThemeFile.ofText`, `toText`) read,
   written and read again gives the same slot lines and recipe, with nothing reported.
+* `library-record`: the Library's record of a download (`Library.parseRecord`, `recordText`): any
+  text reads as values within their rules (a commit of 40 hex digits or none, no control,
+  bidirectional or invisible character in any value), and what it reads writes five lines and
+  reads back the same; a download with hostile values (line breaks, a second `commit = …` line in
+  its toolchain) still writes exactly five lines.
 * `image-probe`: the image header probe is total and never gives a zero size.
 * `diff`: every line of both sides is in the side-by-side rows once, in order; equal rows hold
   equal lines; without the cap the equal rows are a longest common subsequence.
@@ -286,6 +292,30 @@ private def settingsConfig : Target := .pure "settings-config"
     let c := UIConfig.ofText (text b)
     expect (UIConfig.ofText c.toText == c) fun _ => s!"config {c.toText.quote}"
 
+/-- Lines, keys and values of the Library's record, good and hostile. -/
+private def recordToks : Array String :=
+  #["commit = ", "ref = ", "toolchain = ", "bytes = ", "id = ", "\n", "\r", " = ", "=",
+    String.ofList (List.replicate 40 'a'), String.ofList (List.replicate 40 'B'), "1234",
+    "v4.35.0", "leanprover/lean4:v4.35.0", "--upload-pack=x", "a..b", "\u202e", "\u200b", "\x1b",
+    "\x00", "\t", " ", "#", "é", "99999999999999999999999", "\u0085"]
+
+/-- The Library's record: within its rules, five lines, a round trip. -/
+private def libraryRecord : Target := .pure "library-record"
+  "Library.parseRecord: values within their rules; recordText five lines; a round trip"
+  (Gen.tokens recordToks 40) fun b =>
+    let t := text b
+    let i := Ideil.Project.Library.parseRecord "book" "/l/book" t
+    let ok (v : String) := v.isEmpty || Ideil.Project.Library.recordValueOk v
+    let inRules := (i.commit.isEmpty || Ideil.Project.Library.commitOk i.commit) &&
+      ok i.commit && ok i.ref && ok i.toolchain && Catalogue.refOk i.ref
+    let r := Ideil.Project.Library.recordText i
+    let back := Ideil.Project.Library.parseRecord "book" "/l/book" r
+    -- the same text as values of a download: still five lines
+    let h := Ideil.Project.Library.recordText { i with toolchain := t, ref := t, commit := t }
+    expect (inRules && back == i && (r.splitOn "\n").length == 6 &&
+        (h.splitOn "\n").length == 6) fun _ =>
+      s!"text {t.quote}: read {repr i}, written {r.quote}, hostile {h.quote}"
+
 /-- Session values, good and odd: numbers, words, paths with blanks, `=`, `#`, tabs. -/
 private def sessionVals : Array String :=
   #["0", "1", "7", "223", "999999999999999999999", "-1", "on", "off", "true", "auto", "x", "",
@@ -508,6 +538,6 @@ def targets : List Target :=
   [ignoreGlob, gitStatus, gitHunks, toolchain, recoveryName, recoveryCopy, buildOutput,
     settingsConfig,
     settingsSession, settingsTheme, settingsRecipe, settingsThemeFile,
-    imageProbe, diff]
+    libraryRecord, imageProbe, diff]
 
 end LeanTests.Fuzz.Project
