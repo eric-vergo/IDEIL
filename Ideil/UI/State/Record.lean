@@ -472,6 +472,9 @@ structure State where
   -- Dialogs, popups, find bar (`Ideil/UI/RunDialog.lean`)
   /-- The cell of the last `Drag.select` motion (drag-select auto-scroll on the tick). -/
   dragAt? : Option (Nat × Nat) := none
+  /-- The pointer of a selection drag: the press, then its last motion (its point and the part of
+  its cell). A wheel turn during the drag places the caret under it again (`dragAfterWheel`). -/
+  dragMouse? : Option Ideil.Term.Mouse := none
   -- Scrollbars, gutter, status, tabs, panel, tree (`Ideil/UI/RunMouse.lean`, `RunTreeOps.lean`)
   /-- The row offset inside the thumb where a scrollbar drag grabbed it. -/
   sbGrab? : Option Nat := none

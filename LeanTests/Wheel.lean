@@ -25,6 +25,10 @@ Run from `LeanTests/Gui.lean`'s `main` (`docs/decisions/WP7-FE5-wheel.md`).
 4. Every consumer: N notches move the surface N × 50 points' worth (rows × its row height plus the
    remainder, nothing dropped; a text tab with pixel chrome by whole points), and the selection
    (caret, list selection, Welcome item, menu row, completion row, theme slot) does not move.
+5. The wheel during a selection drag (`dragAfterWheel`): after a press, a drag one row down and
+   five notches, the caret is on the line now under the pointer with the anchor at the press and
+   the view where the wheel put it; a release without a move keeps both; the wheel right after the
+   press (no motion yet) extends the selection the same way; with pixel chrome and in cells.
 -/
 
 namespace WheelTests
@@ -347,6 +351,40 @@ def choices (check : Check) : IO Unit := do
   check "trackpad: a hundred 0.1-step precise events travel 10 steps = 125 pt"
     (rp * lineU + ap == pt 125) s!"{rp} {ap}"
 
+/-- Part 5: the wheel during a selection drag. -/
+def dragChecks (check : Check) : IO Unit := do
+  for px in [true, false] do
+    let shell := if px then "pixel chrome" else "cells"
+    let s := ResizeScroll.wheeled px 0 0
+    let t := (layout s).text
+    let (c, r) := (t.x + 10, t.y + 8)
+    let ev (kind : MouseKind) (row : Nat) : Event :=
+      .mouse { kind, button := .left, col := c, row }
+    let (s1, _) := update s (ev .press r)
+    let (s2, _) := update s1 (ev .drag (r + 1))
+    let (s3, _) := LeanTests.Support.evs s2 (notches 5 c (r + 1))
+    let (w3, _) := LeanTests.Support.evs s (notches 5 c (r + 1))
+    let want := s3.scrollLine + 9
+    check s!"wheel during a drag ({shell}): the caret follows to the line under the pointer"
+      (s3.scrollLine > 0 && s3.buf.cur == ⟨want, 10⟩ && s3.anchor == some ⟨8, 10⟩)
+      s!"{s3.scrollLine} {repr s3.buf.cur} {repr s3.anchor} {repr s2.buf.cur}"
+    check s!"wheel during a drag ({shell}): the view stays where the wheel put it"
+      ((s3.scrollLine, s3.scrollSub) == (w3.scrollLine, w3.scrollSub))
+      s!"{(s3.scrollLine, s3.scrollSub)} {(w3.scrollLine, w3.scrollSub)}"
+    let (s4, _) := update s3 (ev .release (r + 1))
+    check s!"wheel during a drag ({shell}): a release without a move keeps selection and scroll"
+      (s4.drag.isNone && s4.buf.cur == s3.buf.cur && s4.anchor == s3.anchor &&
+        (s4.scrollLine, s4.scrollSub) == (s3.scrollLine, s3.scrollSub))
+      s!"{repr s4.buf.cur} {repr s4.anchor} {s4.scrollLine}"
+    -- the wheel right after the press: the selection grows from the press
+    let (p3, _) := LeanTests.Support.evs s1 (notches 5 c r)
+    check s!"wheel during a drag ({shell}): right after the press, the selection grows too"
+      (p3.buf.cur == ⟨p3.scrollLine + 8, 10⟩ && p3.anchor == some ⟨8, 10⟩)
+      s!"{repr p3.buf.cur} {repr p3.anchor}"
+    -- no drag: the wheel leaves the caret where it was
+    check s!"wheel without a drag ({shell}): the caret stays"
+      (w3.buf.cur == ⟨0, 0⟩ && w3.anchor.isNone) s!"{repr w3.buf.cur}"
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   pure check
@@ -354,5 +392,6 @@ def run (check : Check) : IO Unit := do
   words check
   consumers check
   choices check
+  dragChecks check
 
 end WheelTests
