@@ -51,7 +51,20 @@ logs). Decisions: `docs/decisions/WP7-FX-BP2-generated-sites.md`.
       page: it passes `--challenge-not-built "<module>: <why>"` (an older generator gets
       `--no-comparator`). `scripts/generator-build.sh` never takes a partial clone as a source and
       sets `GIT_NO_LAZY_FETCH`.
-- [ ] 10. Light gate; main merged.
+- [x] 10. Light gate; main merged (`f5a895b5`; one conflict in `LeanTests/AutoBlueprint.lean`'s
+      plugin case, which FX16a fixed the same way: main's side taken; `leantex` moved to `856cb93b`
+      on main, its three package folders cloned from the main checkout at that revision). On the
+      merged tree: `LEAN_NUM_THREADS=8 lake build --wfail` (889 jobs) and `--wfail ideil-test
+      ideil-gui-test ideil-engine-test ideil-fuzz ideil-product ideil-gui-product ideil-gui
+      ideil-engine` (1368 jobs); stub units `CodeSiteUi`, `ServePolicy`, `B7Ready`, `JsonNesting`,
+      `B8Web`, `CodeSiteStatements`, `WebLinkSource`, `ServeHardening`, `DocsBooks`,
+      `AutoBlueprintUi`, `SiteGenerator`, `WebJumpTrust`: 400 passed, 0 failed; engine lane
+      `--auto-blueprint` 54 passed, 0 failed; `ideil-fuzz --seed 7 --count 2000` PASS; static checks
+      style, brand, purity, layer, local headers, trust-suites, toolchain-suites, proofs: PASS; GUI
+      flows `t1b.sh policy gate gesture` PASS. Before the merge: `codesite` on the Rokicki copy
+      (44 expects, with "100% fully proved" and no `$$<code>`) and its restricted case (8),
+      `codesite` on the statements fixture, `nodeview` (both sites), `stats` (both sites), `docs`,
+      `noper`, `web`, `holes`, `lean` PASS.
 
 ## The content policy: what the served sites carry
 
