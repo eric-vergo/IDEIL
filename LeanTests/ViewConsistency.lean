@@ -22,6 +22,9 @@ in its normal form and that a press lands on what is drawn:
   under the pointer (the shell's order: a tick, then the press mapped with the frame drawn last); a
   run over a popup that closes scrolls nothing under it; a press on another tab during the editor's
   ease leaves the first tab at the ease's target.
+* `zoomOut`: a zoom out while the editor, the infoview, the build output and the completion list are
+  scrolled by part of a row leaves each with less than a row scrolled out, the editor's first line
+  the one drawn at the top.
 -/
 
 namespace ViewConsistency
@@ -328,10 +331,37 @@ def easeOwnership (check : Check) : IO Unit := do
         !m3.smooth.active)
       s!"{m2.docs.size} tabs, easing {m2.smooth.editor?.isSome}, {posOf m3 "/w/a.lean"} vs {offM}"
 
+/-- A zoom out (18 to 15 point rows) while every surface is scrolled by part of a row. -/
+def zoomOut (check : Check) : IO Unit := do
+  let s0 := complOpen false
+  let some g := s0.pxGeom | check "view consistency zoom: geometry" false ""; return
+  -- the editor at line 10 and 17 points; the infoview, the build output and the list likewise
+  let s1 := (s0.setScrollPos 10 1700).modifyDoc fun d =>
+    { d with info := { d.info with scroll := 4, scrollSub := 1700, subAt := 4 } }
+  let c1 : Option CompletionState :=
+    s1.completion?.map fun c => { c with scroll := 2, scrollSub := 17 }
+  let s1 := { s1 with build := { s1.build with scroll := some 3, scrollSub := 1700 },
+                      completion? := c1 }
+  -- the shell's new cell, then the resize it posts, then the frame
+  let s2 := { s1 with pxGeom := some { g with cellH := 1500 } }
+  let s3 := R6B5aHit.settle (update s2 (.resize s2.cols s2.rows)).1
+  let rh := s3.rowHund
+  let i := s3.cur.info
+  let dy := ((layout s3).px.bind fun p => (p.tiles.find? (·.name == "editor")).map (·.dy)).getD 0
+  check "view consistency zoom: after a zoom out every part of a row is below the new row height"
+    (rh == 1500 && s3.scrollSub < rh && s3.scrollLine == 11 && dy == s3.scrollSub &&
+      Infoview.InfoviewState.subShown i < rh && i.scroll == 5 &&
+      s3.build.scrollSub < rh && s3.build.scroll == some 4 &&
+      (s3.completion?.all fun c => c.scrollSub < 15 && c.scroll == 3))
+    s!"editor ({s3.scrollLine}, {s3.scrollSub}) dy {dy}, infoview ({i.scroll}, {i.scrollSub}), \
+      build ({s3.build.scroll}, {s3.build.scrollSub}), list \
+      {s3.completion?.map fun c => (c.scroll, c.scrollSub)}"
+
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
   panelShrink check
   sameFileJobs check
   easeOwnership check
+  zoomOut check
 
 end ViewConsistency

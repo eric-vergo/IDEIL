@@ -247,12 +247,55 @@ def prepareInfoLay (s : State) : State := Id.run do
   let lay := Infoview.Lay.make st s.theme w s.diagnostics l
   return s.modifyDoc fun d => { d with info := { d.info with lay? := some lay } }
 
+/-- `(top, sub)` over rows of `h`: `sub` brought below `h` by moving `top` on by the whole rows in
+it (the normal form of a position whose row height shrank under it). -/
+def resplit (top sub h : Nat) : Nat × Nat := (top + sub / max h 1, sub % max h 1)
+
+/-- The positions kept as a row and the part of it scrolled out, in their normal form (the part
+below the row's height) after the row height changed (a zoom changes the cell): every tab's
+editor position (a text tab's kept at or above its last line's top) and its infoview's, the build
+output's and the completion list's. `s` itself when every one is in its normal form already (the
+check reads a few numbers per tab). -/
+def normRowSubs (s : State) : State :=
+  if s.pxGeom.isNone then s else
+  let rh := s.rowHund
+  let bad (d : EditorDoc) : Bool :=
+    d.scrollSub ≥ rh || Infoview.InfoviewState.subShown d.info ≥ rh
+  let fix (d : EditorDoc) : EditorDoc := Id.run do
+    let mut d := d
+    if d.scrollSub ≥ rh then
+      let (l, sub) := resplit d.scrollLine d.scrollSub rh
+      let last := d.buf.lineCount - min d.buf.lineCount 1
+      d := if d.kind == .text && l ≥ last then { d with scrollLine := last, scrollSub := 0 }
+        else { d with scrollLine := l, scrollSub := sub }
+    let i := d.info
+    if Infoview.InfoviewState.subShown i ≥ rh then
+      let (t, sub) := resplit i.scroll i.scrollSub rh
+      d := { d with info := { i with scroll := t, scrollSub := sub, subAt := t } }
+    return d
+  let s := if s.docs.any bad || s.other?.any (·.docs.any bad) then s.mapAllDocs fix else s
+  let b := s.build
+  let s := match b.scroll with
+    | some f =>
+      if b.scrollSub < rh then s else
+      let (f, sub) := resplit f b.scrollSub rh
+      { s with build := { b with scroll := some f, scrollSub := sub } }
+    | none => s
+  match s.completion? with
+  | some c =>
+    let h := max 1 (rh / 100)
+    if c.scrollSub < h then s else
+    let (t, sub) := resplit c.scroll c.scrollSub h
+    { s with completion? := some { c with scroll := t, scrollSub := sub } }
+  | none => s
+
 /-- `prepareFrameGroup` and `prepareTexGroup` for the focused group and the other group's visible
 tab, every text tab's `refreshInvisible`, the infoview's layout (`prepareInfoLay`), the hover's
 (`PxHover.prepareHoverFlow`) and the panel list's wheel view in its normal form against the list
-shown (`panelViewNorm`). -/
+shown (`panelViewNorm`); first every position kept as a row and a part of it in its normal form
+(`normRowSubs`: a zoom changes the row height). -/
 def prepareFrame (s : State) : State :=
-  let s := s.prepareFrameGroup.prepareTexGroup
+  let s := s.normRowSubs.prepareFrameGroup.prepareTexGroup
   let s := if s.isSplit then s.swapped.prepareFrameGroup.prepareTexGroup.swapped else s
   PxHover.prepareHoverFlow s.refreshInvisible.prepareInfoLay.panelViewNorm
 
