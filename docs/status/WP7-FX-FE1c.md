@@ -25,4 +25,15 @@ downloaded: VS Code's rules are taken from its source as known for the pinned li
 
 ## Steps
 
-- [x] 0. worktree (already set up: symlinks, `.lake` clones); status file
+- [x] 0. worktree (already set up: symlinks, `.lake` clones); status file; main merged early (`562124db`)
+- [x] 1. bench `LeanTests/LongLine.lean` (`IDEIL_LONG_LINE_BENCH=1 ideil-gui-test`; profile mode
+  `IDEIL_LONG_LINE_PROFILE=<kind>`); before figures in `/tmp/fx-fe1c-prof/bench-before.txt`
+- [x] 2. render limit (`Text.renderLimit`, `shownPart`, `LineMap` cut with `overflowMark`), token limit
+  (`Text.tokenLimit` in every lexer's `scanLine`, `MathScan`, semantic tokens), scroll clamp
+  (`fitFrom`), brackets (`readFrom`), indent guides, words, completion prefix (commit `3705e2e6`)
+- [x] 4. Search / References / Problems rows, infoview messages, hovers (`Text.cutLongLines`) (`b11ec833`)
+- [ ] 5. AB3 part-row after a zoom
+- [ ] 6. jobs audit
+- [ ] 7. tests (timing units, correctness, fuzz extremes)
+- [ ] 3b. buffer edit with slices (proofs in `proofs/IdeilProofs/Core/Buffer.lean` to follow) - optional
+- [ ] 8. gate, main merged, Docs to write
