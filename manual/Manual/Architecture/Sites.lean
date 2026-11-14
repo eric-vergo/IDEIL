@@ -184,19 +184,25 @@ dependency, loopback only. {name}`Ideil.Project.Serve.listen` serves the files u
 * How much at once. One accept loop — a dedicated task polling the listening socket every 200 ms,
   so a stop takes effect within that time — and one dedicated task per connection, at most
   {name}`Ideil.Project.Serve.maxConns` (32) at a time: the next connection is answered 503 and
-  closed at once. A connection has {name}`Ideil.Project.Serve.deadlineMs` (ten seconds) in all to
-  deliver its request head (at most 64 KiB), however slowly it trickles in; then it is answered and
-  closed.
+  closed at once. The loop goes on after an error of one accept, and `start` and `get?` replace a
+  server whose loop has ended. A connection has {name}`Ideil.Project.Serve.deadlineMs` (ten
+  seconds) in all to deliver its request head, however slowly it trickles in; then it is answered
+  and closed. The head's end is found in its bytes ({name}`Ideil.Project.Serve.answerHead`): a head
+  that is not UTF-8 is answered 400, and one longer than
+  {name}`Ideil.Project.Serve.maxHeadBytes` (64 KiB, its blank line included) is answered 431,
+  whether or not its end has arrived.
 * `Range` requests (`bytes=a-b`, `a-`, `-n`) give 206 with `Content-Range`, or 416 when
   unsatisfiable; content types come from the file extension.
 * What a page may do. Every response carries a content security policy
   ({name}`Ideil.Project.Serve.contentPolicy`, set in {name}`Ideil.Project.Serve.head`), as defence
   in depth for the manual, the books, blueprint sites and generated sites: everything from the site
-  itself; scripts from the site's files and, for an HTML page, its own inline script elements by
-  their hashes ({name}`Ideil.Project.Serve.inlineScriptHashes`,
-  {name}`Ideil.Project.Serve.policyFor`), with WebAssembly allowed; no script in attributes, no
+  itself; scripts from the site's files and, for an HTML page, the inline script elements of its
+  head by their hashes ({name}`Ideil.Project.Serve.inlineScriptHashes`, which finds the head's end
+  with `Serve.headEndIn` and `Serve.endsTagName`; {name}`Ideil.Project.Serve.policyFor`), so an
+  inline script in a page's body never runs, with WebAssembly allowed; no script in attributes, no
   plugins, no frames in or around the page, no form submissions, the base address fixed to the
-  site. The served pages work under it; two things a page did otherwise are left out in IDEiL: a
+  site. Every response also carries `X-Content-Type-Options: nosniff`, so a file is never run as
+  another type than its extension names. The served pages work under it; two things a page did otherwise are left out in IDEiL: a
   click on the backdrop behind Verso's contents panel in a narrow window no longer closes the panel
   (its toggle does), and the Language Reference's "Live" links do nothing (its Open in Scratchpad
   links remain). The measured choices are in the decision records.
@@ -255,7 +261,10 @@ tag := "arch-sites-links"
 every node with Lean references) and returns the page and the element's `id`. For a site built by
 an upstream verso-blueprint, whose pages carry no such attribute, it falls back to the site's
 manifest ({name}`Ideil.Project.BlueprintManifest.findNode`), whose entries know their declarations,
-page and anchor; the manifest is read tolerantly, for both of the schema versions in use.
+page and anchor; the manifest is read tolerantly, for both of the schema versions in use. It is
+read pruned (`JsonCap.parsePruned`, `BlueprintManifest.readKeys`): only the members the lookups use
+are built, the others stepped over, and the graph's node declarations of a page are kept per site
+(`BlueprintAnchors.graphNodeDeclsOf`, `graphDeclsCache`, from `BlueprintManifest.graphNodeDeclsIn`).
 
 ```lean (name := sitesAnchorEx)
 open Ideil.Project.BlueprintAnchors in
@@ -395,9 +404,12 @@ type), and records its kind, ranges, signature, docstring, status, axioms (class
 verso-blueprint fork classifies them) and the declarations its type and value use, walking through
 auxiliary lemmas and matchers to the next declaration. {name}`Ideil.Project.AutoBlueprint.plan`
 chooses the modules (the root package's and its path packages'; a module that imports Verso is a
-document; of two modules that declare one name, the later is skipped) and lists the source modules
+document; of two modules that declare one name, the later is skipped, except that the project's
+Comparator challenge is the module left out of such a clash, also when its solution module is
+present: `challengeModuleOf`, `solutionModuleOf`, `comparatorModuleOf`) and lists the source modules
 without build output; the `.ilean` files ({ref "arch-project-ilean"}[Built Modules]) add the uses of
-each declaration.
+each declaration. The challenge's `sorry`s are there by design, so it is listed on the front page as
+skipped, and its solution is counted.
 
 *The cache.* One JSON file per module, keyed by the `.hash` files Lake writes beside the module's
 `.olean`, `.olean.server`, `.olean.private` and `.ilean`, under
@@ -424,8 +436,13 @@ workspace), and `run`, `check`, `generate` and the lookups of an existing site a
 `generate` holds an exclusive file lock (`generation.lock`) in the project's cache folder
 ({name}`Ideil.Project.CodeSite.withGenerationLock`), so two generations of one project never run at
 once: the system gives the lock back when its holder ends, however it ends, and the holder is named
-in `generation.owner` ({name}`Ideil.Project.CodeSite.Owner`: process id, start time, program), so a
-generation that has to wait can say for whom. It builds the Comparator challenge first
+in `generation.owner` ({name}`Ideil.Project.CodeSite.Owner`: process id, start time, program;
+`selfOwner`, `ownerOf?`, `Owner.alive`), so a generation that has to wait can say for whom. A busy
+lock is answered through `withGenerationLock`'s `onBusy` as `Result.busy?` and, in the editor,
+`AppMsg.codeSiteBusy`: the view waits (`CodeSiteView.waiting?`, `retryAt`, `genForce` kept for a
+forced build) and Build: Cancel ends the wait. Names on the generated pages are shown with a word
+joiner after each `<` (`CodeSite.shownName`), so a declaration's name can never read as a tag, while
+ids and `lean:` targets keep the real name. It builds the Comparator challenge first
 ({name}`Ideil.Project.CodeSite.buildChallenge`: `lake build` of its module, trusted folders only),
 then runs the extraction (trust first), writes the data in the fork's format beside the
 auto-blueprint's cache (`code-site.json`), runs the generator under the project's root at utility
@@ -479,8 +496,10 @@ Code in any workspace. The jobs are `AppJob.codeSite` (a `blueprint` effect: it 
 project), `codeSiteCheck` (in process) and `serveCodeSite`, whose trust subject is the project, not
 the cache folder that holds the site; the server is the project's in-process one, so the web tab's
 toolbar, its `Lean` button and the `lean:` links work as on any site. Freshness follows the build:
-the end of a Lake build while the site is shown asks for a check, a stale site is regenerated in the
-background under the freshness banner, and its tabs reload in place. When a blueprint build or a
+the end of a Lake build while the site is shown asks for a check, and so does a saved file of the
+project that is not a Lean file (a TeX statement, the README, the licence), two seconds after the
+last save; a stale site is regenerated in the background under the freshness banner, and its tabs
+reload in place. When a blueprint build or a
 regeneration ends, the site's web tabs also forget the page declarations they read
 (`State.webDeclsRefresh` in `Ideil.UI.RunWebJump`) and ask again: a rebuild can change only the
 manifest, from
@@ -574,9 +593,27 @@ The code is the block's text without what Verso puts inside a block that is not 
 ({name}`Ideil.Project.BookLinks.hiddenClasses`: an example's messages, the tactic states). The links
 show only in IDEiL's web view: the page's style hides them unless the root element has
 `data-lean-links`, which the web view sets. A press on one puts the code into the Scratchpad's
-input with its newlines and keeps the focus where it was (`RunWebJump`, `Jump.scratch`); the
-Scratchpad's Run button runs it after the last command of the Lean file beside the book, and Enter
-does not; a page cannot run code by itself.
+input with its newlines and keeps the focus where it was, raising no window (`RunWebJump`,
+`Jump.scratch`, `State.scratchFillFromPage`, `showScratchPanel`): the input is marked as a page's
+(`ScratchState.fromPage`, set by `setPageInput`; the panel's head row and the code's lines,
+`pageRows`) until it is `edited`. The Scratchpad's Run button runs it after the last command of the
+Lean file in the other group, which it focuses (`scratchRun`), and Enter does not; a page's code
+gets no recovery copy (`copyPlan` skips it); a page cannot run code by itself.
+
+Which links act depends on where their page comes from ({name}`Ideil.UI.WebSource`, from the
+documentation server's base, the bundled books it serves, `SiteState.docsBooks` from
+`AppMsg.docsServed`, and the blueprint's or generated site's server): `WebSource.allows` lets
+`lean:scratch/…` act only on the bundled books' pages, and `lean:decl`, `lean:source` and IDEiL's
+source links on IDEiL's own pages (the manual, the books, blueprint and generated sites); on an
+internet page or a file neither acts (`State.webLinkRefusal?`). A tab's link may come from the page
+shown or the one a navigation under way is going to (`WebTab.navTo`, `WebTab.loading`). Addresses
+are judged by `WebScheme`: `outsideOk` (http, https and mailto go to the system), `navOk` (what a
+page may load in the tab itself: http, https, `about:`, and from a local file another local file)
+and `verdict`. The native delegate reports every navigation to another origin and every new window
+as an `open`, which `State.webAskOutside` passes through the press gate and `WebScheme.verdict`; a
+`mailto:` navigation goes the same way, and its `fail` changes nothing. The terminal editor's viewer
+window reports a press on a link as `jump\t1\t<link>\t<page>\t<next>` and reads its address from
+standard input with `--viewer -`.
 
 ```
   pinned source ─▶ patched copy ─▶ lake build ─▶ generate ─▶ ideil-book-links ─▶ checks ─▶ site
@@ -637,10 +674,26 @@ Each call has the guarded arguments of IDEiL's own git calls
 ({name}`Ideil.Project.Git.guardedArgs`) and more ({name}`Ideil.Project.Library.fetchGuards`): only
 the source's protocol, no hooks, no submodules, symbolic links checked out as plain files, and the
 source and the ref after `--end-of-options`. The processes start at utility class, their progress
-lines go to the item's row, and Cancel ends git and every process it started. Only a complete
-fetch replaces anything: the partial folder is renamed into place; Update first moves the old copy
-to the Trash and drops its trust record. Remove moves the folder to the Trash and drops the
-record.
+lines go to the item's row, and Cancel ends git and every process it started. Every git call goes
+through `Git.guardedArgv` with the Library's runner (`Library.guardedGit`), so it is made only after
+the repository's filter drivers were read. Only a complete fetch replaces anything: the partial
+folder is renamed into place; Update first moves the old copy to the Trash (or deletes it with
+`IDEIL_TRASH=off`, which its dialog then says, `Library.updateDialog`'s `trash`) and drops its trust
+record only after the copy has gone (`trustRecorded`). Remove (`removeDialog`) does the same with
+the folder. A partial folder `.<id>.partial-<digits>` (`partialId?`) holds an owner file
+(`.git/ideil-library-owner`, the fetching process); `running` lists the fetches of this process,
+`stopAll` (the quit command) cancels them, and `sweepPartials`, run by every scan (`scanDir`) and at
+the start of a fetch, removes the partial folders no running fetch owns.
+
+The record a download leaves (`ideil-library`) and the catalogue are read as untrusted text:
+{name}`Ideil.Project.Library.recordSafe` keeps only values within their rules
+(`recordValueOk`: at most 256 characters, no control, bidirectional or invisible character, the
+first line of a key counting; `commitOk`: 40 lowercase hexadecimal digits), when the record is
+written and when it is read; `lean-toolchain` and the record are read with
+`Rt.IO.readControlText`. A catalogue that cannot be read is an error on the page
+(`Library.unreadableCatalogue`), a record that cannot be read a folder error
+(`LibraryScan.folderErrors`, `Library.installedScan`), and Update names the book's open tabs with
+unsaved changes (`Library.dirtyLine`, at most `dirtyShown` names).
 
 The downloaded folder is someone else's code, so the reducer ({api}`Ideil.UI.RunLibrary`) asks for
 its trust when a download ends and opens the trust prompt for exactly its subjects
