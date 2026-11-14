@@ -1089,3 +1089,6 @@ test_libs
   | LongLineTests LongLine  -- very long lines: frames bounded by what is shown
   | JobStartTests JobStart  -- the frame that starts a background job does not do its work
   -- FX-FE1c end
+  -- CL2 begin
+  | EngineItemSwitchTests EngineItemSwitch  -- the engine item in the tick of a tab switch
+  -- CL2 end

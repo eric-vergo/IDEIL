@@ -1,0 +1,81 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import LeanTests.GoalTiming
+import LeanTests.Support.TempDir
+
+/-!
+# The engine item after a tab switch
+
+The status bar's engine item belongs to the active tab. After a switch it must not show the left
+tab's state for a frame: the engine poll runs in the tick of the switch (`App.runCmds`, then
+`afterTick`), even when it ran just before. Through the shared loop (`App.applyEvents`,
+`afterTick`) with the engine bridge on the stub engine of `GoalTiming`, no engine is started:
+
+1. **To a tab without an engine** (a Markdown file): the item says `engine: -` in the tick of the
+   switch, not the Lean tab's `supervised ✓`.
+2. **To a Lean file that has no worker yet**, while the left file's engine is busy with an op:
+   `supervised ⟳` in the tick of the switch.
+-/
+
+namespace LeanTests.EngineItemSwitch
+
+open Ideil.Core Ideil.UI Ideil.UI.EngineBridge LeanTests.GoalTiming
+open LeanTests.Support (Check withRtTempDir)
+
+/-- A tab on `path` with `text`, its language from the extension. -/
+def tab (path : System.FilePath) (text : String) : EditorDoc :=
+  ({ buf := Buffer.ofString text, doc := { path } } : EditorDoc).withLang
+
+/-- A shell on `s` whose engine poll has just run (not due again for `pollMs`), the disk
+compared just now. -/
+def freshShell (s : State) (now : Nat) : Shell :=
+  { st := s, lastPoll := now, diskCheckFor := (s.active, s.doc.path.toString), diskCheckAt := now }
+
+/-- A bridge following `path` on the stub engine `st`, idle (as after a finished check). -/
+def idleBridge (st : Stub) (path : System.FilePath) : IO Bridge := do
+  let br ← EngineBridge.new { kind := .supervised } path
+  br.sh.engine.set (some (stubEngine st))
+  br.loc.modify fun l =>
+    { l with noEngine := false, wasBusy := false, elaborating := false, autoShow? := some false }
+  return br
+
+/-- The Lean tab `lean` active with the bridge's first poll done (the stub engine idle, so its item
+reads `supervised ✓`), `other` open beside it; then Next Tab, through the shared loop, in the tick
+the poll last ran (`busy`: with an op of the engine in flight meanwhile, so no engine starts for
+`other`): the engine item before and after, and the active path after. -/
+def switchFrom (br : Bridge) (lean other : EditorDoc) (busy := false) :
+    IO (String × String × System.FilePath) := do
+  let s := (State.ofDoc other 160 40).openDoc lean
+  let hooks := EngineBridge.hooks br
+  let sh ← afterTick hooks {} (freshShell s 0) (pollMs := 100)
+  let before := sh.st.engineLabel
+  if busy then br.sh.opBusy.set true
+  let sh ← applyEvents hooks {} (freshShell sh.st (← IO.monoMsNow)) #[.app (.command .nextTab)]
+  let sh ← afterTick hooks {} sh (pollMs := 100)
+  br.sh.opBusy.set false
+  return (before, sh.st.engineLabel, sh.st.doc.path)
+
+/-- The checks (see the module docstring). -/
+def run (check : Check) : IO Unit := withRtTempDir fun dir => do
+  let a := dir / "A.lean"
+  let c := dir / "C.lean"
+  IO.FS.writeFile a "-- a\n"
+  IO.FS.writeFile c "-- c\n"
+  let st ← Stub.new
+  -- 1. to a Markdown tab
+  let (b1, a1, _) ← switchFrom (← idleBridge st a) (tab a "-- a\n") (tab (dir / "B.md") "# b\n")
+  check "engine item: the Lean tab's item is the checked one before the switch"
+    (b1.startsWith "supervised ✓") b1
+  check "engine item: a switch to a tab without an engine says so in the tick of the switch"
+    (a1 == "engine: -") a1
+  -- 2. to a Lean file without a worker, the left file's op still in flight
+  let (b2, a2, p2) ←
+    switchFrom (← idleBridge st a) (tab a "-- a\n") (tab c "-- c\n") (busy := true)
+  check "engine item: a switch to a Lean file without a worker shows it starting in the tick of \
+    the switch, not the left file's check mark"
+    (b2.startsWith "supervised ✓" && p2 == c && a2.startsWith "supervised ⟳")
+    s!"{b2} → {a2} ({p2})"
+
+end LeanTests.EngineItemSwitch

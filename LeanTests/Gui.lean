@@ -169,6 +169,7 @@ import LeanTests.LongLine  -- FX-FE1c
 import LeanTests.JobStart  -- FX-FE1c
 import LeanTests.DialogLayout
 import LeanTests.TestEntryPoints
+import LeanTests.EngineItemSwitch  -- CL2
 
 /-!
 # GUI slice tests
@@ -1380,6 +1381,9 @@ def main : IO UInt32 := units% do
   -- FX-BN begin
   LeanTests.DialogLayout.run ck  -- every pixel dialog's body wrapped whole, at both window sizes
   -- FX-BN end
+  -- CL2 begin
+  LeanTests.EngineItemSwitch.run ck  -- the engine item in the tick of a tab switch
+  -- CL2 end
   LeanTests.TestEntryPoints.run ck  -- every test module's run / timing is run by a gate
   let res ← r.get
   let failed := res.failed + (← LeanTests.Support.unitErrors.get)  -- the units that threw

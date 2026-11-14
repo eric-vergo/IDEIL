@@ -17,6 +17,13 @@ namespace Ideil.UI
 
 open Ideil.Core Ideil.Term
 
+/-- The active tab changed: tell the engine (`Hooks.onDocSwitched`) and make its poll due in this
+tick (`afterTick`), so the frame after the switch shows the new tab's engine item and not the
+left tab's (a `✓` for a file that has no worker yet). -/
+private def docSwitched (hooks : Hooks) (sh : Shell) : IO Shell := do
+  hooks.onDocSwitched sh.st
+  return { sh with lastPoll := 0 }
+
 /-- Run one command, except `requestPaste` (see `runCmds`). -/
 private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO Shell := do
   let mut sh := sh
@@ -41,7 +48,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
         -- the Close Tab dialog's `[Save]` closes the tab once saved
         let (st, cs) := sh.st.closeAfterSaved
         sh := { sh with st }
-        if cs.contains .docSwitched then hooks.onDocSwitched sh.st
+        if cs.contains .docSwitched then sh ← docSwitched hooks sh
       | .changedOnDisk =>
         -- `[Overwrite] [Revert] [Cancel]`
         let st :=
@@ -146,9 +153,9 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
       else { st with treeFocusFor := none }
     let st := st.ensureVisible
     sh := { sh with st, needFrame := true }
-    hooks.onDocSwitched sh.st
+    sh ← docSwitched hooks sh
     if sh.st.title != before then pf.setTitle sh.st.title
-  | .docSwitched => hooks.onDocSwitched sh.st
+  | .docSwitched => sh ← docSwitched hooks sh
   | .checkDisk all force => sh ← checkDisk hooks sh all force
   | .openUrl url => openUrl url  -- a Markdown preview's http(s)/mailto link
   | .quit =>
