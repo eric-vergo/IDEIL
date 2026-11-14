@@ -1,19 +1,21 @@
 # Round 5 F-12 (QA8-107) mouse-only proof (scripts/gui-smoke.sh rF12b): ideil-gui at 140 x 40 (chrome on) on ok.lean,
 # View ▸ Open URL in Web View… prefilled by IDEIL_WEB_TEST_URL with an unreachable URL (127.0.0.1:9, nothing listens),
 # its row clicked (port 9 is one WebKit refuses: it answers with an empty page, the QA8-107 case): the tab keeps the URL
-# and says it could not load it; the toolbar's ⟳ (cell 35 3, as web_tab_mouse.txt) loads the URL again. gui-smoke checks
+# and says it could not load it; the toolbar's ⟳ (`web:reload`) loads the URL again. gui-smoke checks
 # the trace (a `load` of the URL after ⟳) and that nothing was written under ~/Library/WebKit/ideil-gui or
 # ~/Library/Caches/ideil-gui (QA8-109).
 resize 140 40
 wait 2000
 menu View Open URL in Web View…
-wait 400
+expect overlay ~ pick
 mouse press @pick.row:0
 mouse release @pick.row:0
-wait 2500
+expect 15000 webtabs ~ failed
+wait 500
 shot web_fail_page.png
-mouse press 35 3
-mouse release 35 3
-wait 2000
+mouse press @web:reload
+mouse release @web:reload
+wait 1500
+expect 15000 webtabs ~ failed
 shot web_fail_retry.png
 quit

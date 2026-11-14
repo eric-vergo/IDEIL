@@ -8,9 +8,9 @@
 resize 140 40
 wait 1500
 menu View Open URL in Web View…
-wait 400
-mouse press 70 3
-mouse release 70 3
+expect overlay ~ pick
+mouse press @pick.row:0
+mouse release @pick.row:0
 expect 15000 page 1 title = Web gate ready
 expect kind = web 1
 # a page script, no press: no jump, no browser

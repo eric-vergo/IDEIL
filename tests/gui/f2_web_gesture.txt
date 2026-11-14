@@ -7,9 +7,9 @@
 resize 140 40
 wait 1500
 menu View Open URL in Web View…
-wait 400
-mouse press 70 3
-mouse release 70 3
+expect overlay ~ pick
+mouse press @pick.row:0
+mouse release @pick.row:0
 expect 15000 page 1 title = F2 gesture ready
 expect 5000 log F2.scriptLocation = true
 expect 5000 log F2.scriptClick = true
@@ -26,9 +26,9 @@ expect 15000 file ~ F2/Gesture.lean
 expect line ~ theorem gesture
 # outside the folder: `..` and an absolute path are refused (no file opens)
 menu View Open URL in Web View…
-wait 400
-mouse press 70 3
-mouse release 70 3
+expect overlay ~ pick
+mouse press @pick.row:0
+mouse release @pick.row:0
 expect 15000 page 1 title = F2 gesture ready
 web 1 click #up
 expect 15000 message ~ ../outside.lean was not found
