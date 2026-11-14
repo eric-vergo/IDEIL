@@ -217,7 +217,8 @@ private def pure_ (check : Check) : IO Unit := do
     (forged.size == 1 && forged[0]!.startsWith "its identity is not this build's (it says \"0.0.1")
     s!"{forged}"
   check "Verify editor: an unstamped editor, and one without a signature, are problems"
-    (editorProblems (fakeMacho code 40) ident == #["its identity is not this build's (it says \"\")"] &&
+    (editorProblems (fakeMacho code 40) ident ==
+        #["its identity is not this build's (it says \"\")"] &&
       (editorProblems (fakeMacho code 40 |>.extract 0 (32 + 72 + 16 + code.size)) ident).contains
         "its code signature runs past the end of the file") ""
   check "Verify editor: a file that is not a program has none of these parts"

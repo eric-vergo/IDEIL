@@ -32,7 +32,8 @@ open Ideil.Core Ideil.Term Ideil.UI
 
 /-- A long path, for the bodies that name one. -/
 def longPath : String :=
-  "/Users/someone/Library/Caches/ideil/library/mathematics_in_lean/MIL/C02_Basics/S01_Calculating.lean"
+  "/Users/someone/Library/Caches/ideil/library/mathematics_in_lean/MIL/C02_Basics/\
+    S01_Calculating.lean"
 
 /-- A report as a real bundle's check gives one: a long identity, two groups that differ (one
 with a long path), a matching table. -/
@@ -49,7 +50,8 @@ def report (differs : Bool) : VerifyBuild.Report :=
     identity := "0.0.1 (commit 91db8396d5ef, source 42bbadc34835, inputs e9b2834a391a, \
       Lean 4.35.0, 2026-11-14)",
     groups := #[g "Source" "1,234 files, source 42bbadc34835",
-      g "Build record" "inputs e9b2834a391a, the test build of 91db8396d5ef, with uncommitted changes",
+      g "Build record"
+        "inputs e9b2834a391a, the test build of 91db8396d5ef, with uncommitted changes",
       g "Programs" "6 files", other, g "Manual" "935 files", term,
       { name := "Signature", verdict := .notChecked, detail := "codesign is not on this system" }] }
 

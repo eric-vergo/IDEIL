@@ -262,7 +262,8 @@ def reducer (check : Check) : IO Unit := do
     tab "/lib/mil/C02.lean" false, tab "/lib/milk/C03.lean" true] }
   let (ud, _) := keys id [.right, .enter]
   check "Library Update: the open tabs of the book with unsaved changes are named"
-    ((body ud).any (·.startsWith "Unsaved changes in C01.lean: the tab keeps them, and Save asks") &&
+    ((body ud).any
+        (·.startsWith "Unsaved changes in C01.lean: the tab keeps them, and Save asks") &&
       !(body ud).any (·.contains "C02.lean") && !(body ud).any (·.contains "C03.lean") &&
       !(body ut).any (·.startsWith "Unsaved changes")) s!"{body ud}"
   check "Library Update: four such tabs, three named and a count"
@@ -721,7 +722,8 @@ def unreadable (check : Check) : IO Unit := withTempDir fun tmp => do
       (sc.errors[0]!.splitOn bad.toString).length ≥ 2 &&
       rows.any (·.startsWith "Catalogue: The Library catalogue")) s!"{repr sc.errors} {rows}"
   let ok ← withCatalogue ("mac/library/catalogue.txt" : System.FilePath) Ideil.Project.Library.scan
-  check "Library scan: the shipped catalogue reads with no error" (ok.errors.isEmpty && ok.items.size > 0)
+  check "Library scan: the shipped catalogue reads with no error"
+    (ok.errors.isEmpty && ok.items.size > 0)
     s!"{repr ok.errors}"
   -- a record that is a symbolic link, and one larger than a control file
   let item (id : String) : LibraryItem :=
@@ -735,7 +737,8 @@ def unreadable (check : Check) : IO Unit := withTempDir fun tmp => do
   IO.FS.writeFile (lib / "b" / ".git" / Ideil.Project.Library.recordName)
     (String.ofList (List.replicate 5000 'x'))
   IO.FS.writeFile (lib / "c" / ".git" / Ideil.Project.Library.recordName) "ref = v1\n"
-  let (inst, errs) ← Ideil.Project.Library.installedScan lib #[item "a", item "b", item "c", item "d"]
+  let (inst, errs) ←
+    Ideil.Project.Library.installedScan lib #[item "a", item "b", item "c", item "d"]
   let sc2 : LibraryScan := { items := #[item "a"], installed := inst, folderErrors := errs }
   let rows := (Library.rows { loaded := true, scan := sc2 }).filterMap fun
     | .note t => some t | _ => none

@@ -173,7 +173,9 @@ runAs "$tmp/fresh" "$tmp/fresh/IDEiL.app/" "$tmp/fresh-slash"
 ok "a fresh test app named with a trailing slash: the terminal editor matches" \
   bash -c "[ \"\$(cat '$tmp/fresh-slash.code')\" = 0 ] && grep -qE '^Terminal editor +matches ' '$tmp/fresh-slash.out'"
 # the terminal editor lies outside the app's seal: the parts its normalised hash leaves out
+# slotat FILE: the offset of the first byte of FILE's identity slot (after its marker)
 slotat() { python3 -I -c 'import sys; print(open(sys.argv[1], "rb").read().index(b"@ideil-identity@") + 16)' "$1"; }
+# sigat FILE: an offset in the middle of FILE's code signature (LC_CODE_SIGNATURE's dataoff + datasize / 2)
 sigat() { python3 -I -c 'import struct, sys
 d = open(sys.argv[1], "rb").read(); off = 32
 for _ in range(struct.unpack_from("<I", d, 16)[0]):

@@ -21,8 +21,8 @@ The reducer side of the Library page (`Ideil/UI/Library.lean`):
   (`Command.libraryAccept`) starts the download (`AppJob.libraryFetch`); **Cancel** sends nothing,
   so a refused licence fetches nothing. **Update** and **Remove** ask first too
   (`Library.updateDialog`, `removeDialog`); Update names the open tabs of the book with unsaved
-  changes (`State.dirtyUnder`), as the Explorer's delete question does. One download runs at a time; its progress
-  (`AppMsg.libraryProgress`) is on the item's row, with **Cancel**.
+  changes (`State.dirtyUnder`), as the Explorer's delete question does. One download runs at a time;
+  its progress (`AppMsg.libraryProgress`) is on the item's row, with **Cancel**.
 * **The download's trust**: a finished Get asks for the trust of the new folder
   (`AppJob.checkTrust`); when it is restricted the trust prompt opens for exactly its subjects
   (`State.openTrustPromptFor`), so the user's answer records it or leaves it restricted. The

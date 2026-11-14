@@ -103,7 +103,7 @@ class MountWatch:
         self.thread = threading.Thread(target=self.loop, daemon=True)
 
     def look(self):
-        """One sample."""
+        """Take one sample of `/Volumes` and of the build's attached images."""
         self.new |= set(os.listdir("/Volumes")) - self.before
         for img, mnt in attachments():
             if img and os.path.realpath(img).startswith(self.mine + "/") and \
@@ -112,18 +112,18 @@ class MountWatch:
         self.samples += 1
 
     def loop(self):
-        """Sample until stopped."""
+        """Take a sample every 50 ms until the watch stops."""
         while not self.stop.is_set():
             self.look()
             time.sleep(0.05)
 
     def __enter__(self):
-        """Start sampling."""
+        """Start the sampling thread; the watch itself."""
         self.thread.start()
         return self
 
     def __exit__(self, *exc):
-        """Stop, then one sample after the build."""
+        """Stop the sampling thread, then take one sample after the build."""
         self.stop.set()
         self.thread.join()
         self.look()
