@@ -28,22 +28,26 @@
 #      ~/.config/ideil and ~/Library/*/*ideil* must be exactly as before the run (names, sizes, mtimes,
 #      hashes; round 6 F-6). Every check runs with HOME a scratch directory (scripts/home-isolate.sh).
 # Then one table: check, result, seconds, crash dumps that appeared while it ran, its summary line and log.
+# A check this run wants that cannot run (the build failed; no bundle of this tree because docs-bundle failed)
+# gets a row SKIPPED with the reason, and the last line counts it as not passed: ACCEPT PASS only when every
+# wanted check ran and passed.
 # Round 6 W1: the owner's watch toggle (scripts/watch.sh, off by default) shows one GUI suite on the display;
 # its row then starts with `(watched)` (or `(watch slot busy: hidden)`), and a retry of a failed check here
 # runs hidden (IDEIL_WATCH=off).
 # A check that passed on exactly this tree state (scripts/tree-stamp.sh: tree, diff, untracked files,
 # binaries) is not run again: its row says `PASS (reused <time>)`; --force runs everything.
-# Usage: bash scripts/accept.sh [--force] [--serial] [--no-mac] [--no-engine] [--only CHECK,...]
+# Usage: bash scripts/accept.sh [--force] [--serial] [--no-mac] [--no-engine] [--only CHECK,...] | --selftest
 #   --serial  every check one after the other, each suite serial (the run before X3, for debugging)
 #   --no-mac  leave out the bundles, the product checks, mac-menu-check, mac-smoke and idle-cpu (non-GUI
 #             packages)
 #   --no-engine  leave out tests/engine/run.sh
 #   --only    run just these checks (names as in the table)
+#   --selftest  the rows of skipped checks and the last line, on made-up rows (runs no check)
 # Environment: IDEIL_TEST_JOBS (workers per suite; default min(8, cores / 3)), IDEIL_MATHLIB_DIR (default
 # /tmp/ideil-preflight-mathlib when it exists), IDEIL_GUI_LOCK_WAIT (seconds to wait for the lock).
 # Logs: .lake/accept/<date-time>/ (.lake/accept/latest links the last run).
-# Exit status: 0 when every check passed, 1 when any failed (the table names it and its log), 2 on a
-# bad argument.
+# Exit status: 0 when every wanted check ran and passed, 1 when any failed or was skipped (the table names
+# it and its log), 2 on a bad argument; --selftest: 0 when its cases pass.
 # Shell, not Lean: it is the suite runner around lake and the other test runners.
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
@@ -52,16 +56,75 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
 # shellcheck source=env.sh
 source "$root/scripts/env.sh"
-force=0; serial=0; mac=1; engine=1; only=""
+force=0; serial=0; mac=1; engine=1; only=""; selftest=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --force) force=1 ;; --serial) serial=1 ;; --no-mac) mac=0 ;; --no-engine) engine=0 ;;
     --only) only=",$2,"; shift ;;
-    -h|--help) sed -n '5,36p' "$0"; exit 0 ;;
+    --selftest) selftest=1 ;;
+    -h|--help) sed -n '5,/^# Shell, not Lean/p' "$0"; exit 0 ;;
     *) echo "accept: unknown argument $1 (--help)" >&2; exit 2 ;;
   esac
   shift
 done
+
+NAMES=(); RES=(); SECS=(); NOTE=(); LOGS=(); T_A=(); T_B=()
+# row <name> <result> <secs> <note> <log> <start> <end>: one line of the final table.
+row() { NAMES+=("$1"); RES+=("$2"); SECS+=("$3"); NOTE+=("$4"); LOGS+=("$5"); T_A+=("$6"); T_B+=("$7"); }
+# want <check>: succeed when the check is part of this run (--only, --no-mac, --no-engine).
+want() {
+  [ -n "$only" ] && { case "$only" in *",$1,"*) ;; *) return 1 ;; esac; }
+  case "$1" in engine) [ "$engine" = 1 ] ;; bundle|bundle-test|menu-check|mac-free|mac-locked|idle-cpu|parity|product-static|product-launch|provenance|verify-build) [ "$mac" = 1 ] ;; *) return 0 ;; esac
+}
+# skip <why> <check...>: a SKIPPED row, with the reason, for each check this run wants but cannot run.
+skip() {
+  local why=$1 c; shift
+  for c in "$@"; do want "$c" && row "$c" SKIPPED 0 "($why)" "-" 0 0; done
+  return 0
+}
+# The checks that need a bundle of this tree (docs-bundle's), and the locked tail's.
+BUNDLE_CHECKS=(product-static provenance verify-build)
+TAIL_CHECKS=(bundle-test product-launch menu-check mac-locked idle-cpu)
+# verdict: the last line; a SKIPPED row counts as not passed. Exit status 0 only for ACCEPT PASS.
+verdict() {
+  local f=() k=() i
+  for i in "${!NAMES[@]}"; do
+    case "${RES[$i]}" in FAIL) f+=("${NAMES[$i]}") ;; SKIPPED) k+=("${NAMES[$i]}") ;; esac
+  done
+  if [ ${#f[@]} -eq 0 ] && [ ${#k[@]} -eq 0 ]; then echo "ACCEPT PASS (${#NAMES[@]} checks)"; return 0; fi
+  echo "ACCEPT FAIL ($(( ${#f[@]} + ${#k[@]} )) of ${#NAMES[@]} checks not passed: ${#f[@]} failed${f[*]:+ (${f[*]})}, ${#k[@]} skipped${k[*]:+ (${k[*]})})"
+  return 1
+}
+# accept_selftest: made-up rows through skip and verdict; exit 0 iff each case gives the expected line.
+accept_selftest() {
+  local bad=0 got
+  # expect_verdict <case> <status> <line>: the verdict of the rows so far, then clear them
+  expect_verdict() {
+    local st; got="$(verdict)"; st=$?
+    if [ "$st" != "$2" ] || [ "$got" != "$3" ]; then
+      echo "accept selftest: $1: got '$got' (exit $st), want '$3' (exit $2)"; bad=1
+    fi
+    NAMES=(); RES=(); SECS=(); NOTE=(); LOGS=(); T_A=(); T_B=()
+  }
+  row build PASS 1 "" - 0 0; row qa PASS 1 "" - 0 0
+  expect_verdict "all passed" 0 "ACCEPT PASS (2 checks)"
+  row build PASS 1 "" - 0 0; row docs-bundle FAIL 1 "" - 0 0
+  skip "docs-bundle failed: no bundle of this tree" "${BUNDLE_CHECKS[@]}" "${TAIL_CHECKS[@]}"
+  [ "${#NAMES[@]}" = 10 ] && [ "${NOTE[2]}" = "(docs-bundle failed: no bundle of this tree)" ] \
+    || { echo "accept selftest: docs-bundle failed: ${#NAMES[@]} rows (${NAMES[*]}), want 10"; bad=1; }
+  expect_verdict "docs-bundle failed" 1 "ACCEPT FAIL (9 of 10 checks not passed: 1 failed (docs-bundle), 8 skipped (product-static provenance verify-build bundle-test product-launch menu-check mac-locked idle-cpu))"
+  row build PASS 1 "" - 0 0; skip "the build failed" idle-cpu
+  expect_verdict "only skipped" 1 "ACCEPT FAIL (1 of 2 checks not passed: 0 failed, 1 skipped (idle-cpu))"
+  # a check this run does not want gets no row: --no-mac leaves the bundle checks out
+  mac=0; row build PASS 1 "" - 0 0; skip "the build failed" "${BUNDLE_CHECKS[@]}" "${TAIL_CHECKS[@]}"
+  expect_verdict "--no-mac" 0 "ACCEPT PASS (1 checks)"
+  mac=1; only=",qa,"; skip "the build failed" qa pty engine
+  expect_verdict "--only qa" 1 "ACCEPT FAIL (1 of 1 checks not passed: 0 failed, 1 skipped (qa))"
+  only=""
+  echo "accept selftest: $([ $bad = 0 ] && echo PASS || echo FAIL)"
+  return $bad
+}
+if [ "$selftest" = 1 ]; then accept_selftest; exit $?; fi
 [ -z "${IDEIL_MATHLIB_DIR:-}" ] && [ -f /tmp/ideil-preflight-mathlib/lake-manifest.json ] && export IDEIL_MATHLIB_DIR=/tmp/ideil-preflight-mathlib
 jobs="${IDEIL_TEST_JOBS:-$(python3 -c 'import os; print(max(1, min(8, (os.cpu_count() or 3) // 3)))')}"
 [ "$serial" = 1 ] && jobs=1
@@ -74,14 +137,6 @@ python3 -I scripts/home_guard.py snapshot "$L/home.before" >"$L/home-guard.log" 
 dirty=""; git diff --quiet HEAD 2>/dev/null || dirty=" + uncommitted changes"
 echo "accept: $root at $(git rev-parse --short HEAD)$dirty; IDEIL_TEST_JOBS=$jobs; logs $L"
 
-NAMES=(); RES=(); SECS=(); NOTE=(); LOGS=(); T_A=(); T_B=()
-# row <name> <result> <secs> <note> <log> <start> <end>: one line of the final table.
-row() { NAMES+=("$1"); RES+=("$2"); SECS+=("$3"); NOTE+=("$4"); LOGS+=("$5"); T_A+=("$6"); T_B+=("$7"); }
-# want <check>: succeed when the check is part of this run (--only, --no-mac, --no-engine).
-want() {
-  [ -n "$only" ] && { case "$only" in *",$1,"*) ;; *) return 1 ;; esac; }
-  case "$1" in engine) [ "$engine" = 1 ] ;; bundle|bundle-test|menu-check|mac-free|mac-locked|idle-cpu|parity|product-static|product-launch) [ "$mac" = 1 ] ;; *) return 0 ;; esac
-}
 # reused <check>: succeed (and add its row) when <check> passed on this tree state and --force is off.
 reused() {
   local st; [ "$force" = 1 ] && return 1
@@ -174,6 +229,8 @@ if [ "$built" = 1 ]; then
       done
     fi
   fi
+else
+  skip "the build failed" qa pty engine docs-bundle gui-smoke gui-regress mac-free trust-marker trust-fsmonitor codesite
 fi
 # add_rows <dir> <checks...>: the table rows of finished par.py jobs (stamping each pass).
 add_rows() {
@@ -199,6 +256,7 @@ if [ "$built" = 1 ] && want parity && ! reused parity; then
   row parity "$pr" "$(python3 -c "print(round($(now) - $ta))")" "$(summary parity "$L/parity.log")" "$L/parity.log" "$ta" "$(now)"
   [ "$pr" = PASS ] && IDEIL_STAMP_KEY="$KEY" bash scripts/tree-stamp.sh write accept-parity "$L/parity.log"
 fi
+[ "$built" = 1 ] || skip "the build failed" parity
 # FE2 end
 # TH14 begin: paint provenance on every preset of the matrix, the ten sample scenes and the hit-path matrix's
 # whole windows (LeanTests/ThProv.lean with IDEIL_TH_FULL=1, alone), after the lock-free checks so its timing
@@ -211,9 +269,13 @@ if [ "$built" = 1 ] && want th-provenance && ! reused th-provenance; then
   row th-provenance "$thr" "$(python3 -c "print(round($(now) - $ta))")" "$(summary th-provenance "$L/th-provenance.log")" "$L/th-provenance.log" "$ta" "$(now)"
   [ "$thr" = PASS ] && IDEIL_STAMP_KEY="$KEY" bash scripts/tree-stamp.sh write accept-th-provenance "$L/th-provenance.log"
 fi
+[ "$built" = 1 ] || skip "the build failed" th-provenance
 # TH14 end
 # the bundle test and mac-smoke's locked part need a bundle of this tree: assembled above, or reused
 for i in "${!NAMES[@]}"; do [ "${NAMES[$i]}" = docs-bundle ] && [ "${RES[$i]}" = FAIL ] && bundle_bad=1; done
+# the checks that need that bundle cannot run without it (each still gets its row)
+if [ "$built" != 1 ]; then skip "the build failed" "${BUNDLE_CHECKS[@]}" "${TAIL_CHECKS[@]}"
+elif [ -n "${bundle_bad:-}" ]; then skip "docs-bundle failed: no bundle of this tree" "${BUNDLE_CHECKS[@]}" "${TAIL_CHECKS[@]}"; fi
 
 # TR9 begin: the product bundle holds no test hook: no hook variable's name in its binaries, no symbol of the
 # test build's Lean module or of the C test objects (scripts/product-check.sh static, with its self-test on the
@@ -274,6 +336,7 @@ if [ "$built" = 1 ] && want elan-default && ! reused elan-default; then
     row elan-default FAIL "$(python3 -c "print(round($(now) - $ta))")" "$(summary elan-default "$L/elan-default.log")" "$L/elan-default.log" "$ta" "$(now)"
   fi
 fi
+[ "$built" = 1 ] || skip "the build failed" elan-default
 # TR5 end
 
 # ------------------------------------------------------------------ 3. the locked tail
@@ -323,7 +386,6 @@ python3 -I scripts/home_guard.py compare "$L/home.before" >>"$L/home-guard.log" 
 row home-guard "$([ $hg = 0 ] && echo PASS || echo FAIL)" 1 "$(tail -1 "$L/home-guard.log" | cut -c1-150)" "$L/home-guard.log" 0 0
 
 # ------------------------------------------------------------------ the table
-fails=0
 printf '\n| %-12s | %-6s | %7s | %5s | %s\n' check result seconds dumps "summary (log)"
 printf '|%s|%s|%s|%s|%s\n' "--------------" "--------" "---------" "-------" "--------"
 for i in "${!NAMES[@]}"; do
@@ -334,11 +396,8 @@ for i in "${!NAMES[@]}"; do
   [ "${NAMES[$i]}" = home-guard ] && n=0
   printf '| %-12s | %-6s | %7s | %5s | %s\n' "${NAMES[$i]}" "${RES[$i]}" "${SECS[$i]}" "$n" "${NOTE[$i]}"
   printf '| %-12s | %-6s | %7s | %5s |   %s\n' "" "" "" "" "${LOGS[$i]}"
-  [ "${RES[$i]}" = FAIL ] && fails=$((fails + 1))
-done
+  done
 wall="$(python3 -c "print(round($(now) - $T0))")"
 echo
 echo "accept: wall ${wall} s; GUI lock held ${lockheld} s, waited ${lockwait} s for it; IDEIL_TEST_JOBS=$jobs; logs $L"
-if [ "$fails" = 0 ]; then echo "ACCEPT PASS (${#NAMES[@]} checks)"; exit 0; fi
-echo "ACCEPT FAIL ($fails of ${#NAMES[@]} checks failed: $(for i in "${!NAMES[@]}"; do [ "${RES[$i]}" = FAIL ] && printf '%s ' "${NAMES[$i]}"; done))"
-exit 1
+verdict
