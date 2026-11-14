@@ -1,0 +1,18 @@
+# Hot exit when the copy cannot be written (tests/gui/t1b.sh flow hotexit-quit, second part): the recovery
+# folder cannot be written (mode 0500). The failed copy is said while typing; the close button (the quit a log-out
+# or a restart of macOS also sends) and the menu's Quit ask about the unsaved buffer instead of quitting; Discard
+# then quits.
+resize 140 40
+wait 500
+type -- not kept
+expect dirty = true
+expect 15000 message ~ Recovery copies cannot be written
+quit
+expect overlay = dialog Quit [Save All, Discard, Cancel]
+expect message ~ Unsaved changes in ok.lean
+key Esc
+expect overlay = none
+expect dirty = true
+menu IDEiL Quit IDEiL
+expect overlay = dialog Quit [Save All, Discard, Cancel]
+key C-q
