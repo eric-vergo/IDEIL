@@ -11,6 +11,7 @@ import Ideil.Project.Document
 import Ideil.Core.Path
 import Ideil.Core.Text
 import Ideil.Core.Hex
+import Ideil.Core.JsonDepth
 import Ideil.Core.Invisible
 import Ideil.Core.Url
 import Ideil.Core.KeyValue

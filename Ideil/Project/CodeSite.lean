@@ -228,8 +228,8 @@ inductive Comparison where
   deriving Inhabited, Repr, BEq
 
 /-- The generator's arguments after its own leading ones: `code-site` for the data `data` of the
-project at `root` into `out`, reproducible, with the comparison `c` (`--challenge-not-built
-<why>`, `--no-comparator`, or neither). -/
+project at `root` into `out`, reproducible, with the comparison `c`: `--challenge-not-built why`
+(the reason follows as its own argument), `--no-comparator`, or neither. -/
 def generatorArgs (root data out : FilePath) (c : Comparison) : Array String :=
   #["code-site", "--data", data.toString, "--root", root.toString, "--output", out.toString,
     "--reproducible"] ++
