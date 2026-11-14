@@ -43,9 +43,74 @@ the Rokicki copy `/tmp/rok5-fx-bp`.
       no request leaving the server, the Library's Open: 21 expects). Existing flows under the
       policy: `web lean gate noper nodeview stats fresh holes library books` PASS. Proofs gate
       PASS (118 theorems, the server's unchanged).
-- [ ] 6. The minor findings.
+- [x] 6. The minor findings, each reproduced by reading or running first (none dropped):
+      A4 (regenerate in the background only while shown), A5 (`maxDefParams`; extreme case 66 ms
+      on 20,000 `\def\x`), A8 (`withGenerationLock`), B6 (`againForce`), B7 (the banner on pages
+      loaded while regenerating), B8 (`finally` for the work folder; a failed data write stops the
+      generation), B10 (hexadecimal references), B11 (dead helpers removed), A6 with B9 (checked
+      indexing via `CodeSiteTex.chAt`, `conv` with fuel, `closeOver` and `decodeEntities` as
+      bounded `for` loops, the rest documented as index-advancing `while` scanners), A7 (package ids
+      out of product comments; the style gate not taught two-letter ids: about 520 hits in 19
+      files, mostly the lakefile's and the stub suite's per-package ledger blocks). BUGS rows
+      `QA10-RVBP-*`.
 - [ ] 7. Light gate; main merged.
 
 ## Docs to write
 
-(filled in as the steps land)
+1. **Guide, Blueprint ▸ generated sites, the headline** (`manual/Manual/Guide/Blueprint.lean`, the
+   Project Stats section): on a site generated from code, IDEiL first builds the Comparator
+   challenge (`lake build <module>`: the module `comparator.json` names, else
+   `Comparator.Challenge`, when its source exists; trusted folders only). When that build fails
+   or cannot run, the headline band reads "Not compared: the challenge module could not be built.
+   (<module>: <why>)" and the build message ends with "; the headline was not compared (<module>:
+   <why>)". Covered by `ideil-engine-test --auto-blueprint` (`challenge: …`).
+2. **Guide, generated sites, freshness**: a generated site is now also stale when a file its
+   informal statements were read from changes (a leanblueprint TeX file, a Verso blueprint's
+   manifest, HTML cache or front page) or the generator changes (an app update, the project's
+   VersoBlueprint rebuilt); the reasons read "the informal statements' source changed: <file>"
+   and "the site generator changed". A TeX edit counts as soon as it is saved (no build needed).
+   A folder that is a path package of a workspace (Noperthedron's `Noperthedron/`) shows the
+   workspace's generated site.
+3. **Guide, generated sites, Build and Rebuild (force)**: a Rebuild (force) during a running
+   generation says "Blueprint: Rebuild (force) runs once the running generation ends" and runs
+   forced afterwards, also when the running one failed; a stale site opened by Blueprint: Open
+   shows the regenerating banner on its pages; a check's answer regenerates in the background
+   only while the site is shown. Two generations of one project never run at once (the second
+   waits for the first).
+4. **Architecture, sites and the server** (`manual/Manual/Architecture/` chapter on Serve / the
+   web tabs): every response of `Ideil.Project.Serve` carries a Content-Security-Policy
+   (`Serve.contentPolicy`, set in `Serve.head`): `default-src 'self'; script-src 'self'
+   'wasm-unsafe-eval' <hashes>; script-src-attr 'none'; style-src 'self' 'unsafe-inline';
+   object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'; frame-ancestors
+   'none'`, the hashes those of the page's inline script elements (`inlineScriptHashes`,
+   `policyFor`). Defence in depth for the manual, the books, blueprint sites and generated sites;
+   the measured choices are in `docs/decisions/WP7-FX-BP-content-policy.md`. User-visible
+   consequences to mention: the backdrop behind Verso's contents panel in narrow windows no longer
+   closes it on a click (its toggle does); the Language Reference's "Live" links do nothing in
+   IDEiL (Open in Scratchpad remains).
+5. **Architecture, generated sites** (the chapter on `Ideil.Project.CodeSite`):
+   `AutoBlueprint.projectRoot` decides a folder's project once (used by `run`, `folder?`/
+   `folderIn`, `existing?`, `check`, `generate`); `generate` holds `generating.lock` in the
+   project's cache folder (`withGenerationLock`), builds the challenge (`buildChallenge`), then
+   extracts and runs the generator (`--no-comparator` and `notComparedHtml` when the challenge did
+   not build); the record `site.json` is format `ideil-code-site-2` with `statements` (file,
+   stamp) and `generator` (`generatorId`); `CodeSiteStatements.Gathered.read` lists the files read.
+6. **API pages**: new public declarations in `Ideil.Project.Serve` (`contentPolicy`, `lowerByte`,
+   `bytesAt`, `findBytes`, `tagAttrs`, `runsInline`, `normalizeNewlines`, `hexBytes`,
+   `scriptHash`, `inlineScriptHashes`, `policyFor`; `head` takes the policy), `Ideil.Project.
+   CodeSite` (`folderIn`, `stampOf`, `generatorId`, `currentGenerator`, `Challenge`,
+   `challengeModuleOf`, `challengeModule?`, `buildChallenge`, `replaceElement`, `notComparedHtml`,
+   `statsPage`, `lockName`, `ageMsOf?`, `lockLimitMs`, `withGenerationLock`; `Record.statements`,
+   `Record.generator`; `generate`'s `gen?`/`cache?`, `check`'s `gen?`),
+   `Ideil.Project.AutoBlueprint.projectRoot`, `Ideil.Project.CodeSiteStatements` (`texFilesRead`,
+   `Gathered.read`, `refChar?`, `hexValue?`, `entityText?`), `Ideil.Project.CodeSiteTex`
+   (`maxDefParams`, `chAt`; `conv`'s `fuel`), `Ideil.UI.CodeSiteView.againForce`. Removed:
+   `Ideil.Project.BlueprintManifest.uriComponent` and `nodeFragment`: their entries in
+   `manual/Manual/Api/Ideil/Project/BlueprintManifest.lean` (lines 40 and 42) are now wrong.
+7. **FEATURES rows**: the site server's content policy (tests: `LeanTests/ServePolicy.lean`,
+   `t1b.sh policy`); a generated site's headline compares a freshly built challenge or says it was
+   not compared (`ideil-engine-test --auto-blueprint`, `challenge`); a generated site is stale
+   when its statements' sources or its generator change (`CodeSiteUi`, lane `statements`); a
+   path package's folder shows the workspace's generated site (`CodeSiteUi` `nested`).
+8. **`docs/QA-GUI.md` / the flow list**: `tests/gui/t1b.sh` gained `policy` (in the default list)
+   and `docs` (not in the default: the built manual and books, `T1B_DOCS`, `T1B_BOOKS`).
