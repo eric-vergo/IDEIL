@@ -310,8 +310,23 @@ def deafServer (check : Check) : IO Unit := do
   finally
     discard <| (IO.FS.removeDirAll dir).toBaseIO
 
+/-- The server's memory from one process table: the server, its workers and their children,
+nothing else. -/
+def treeRss (check : Check) : IO Unit := do
+  let table := "  1     0  100\n 50     1  1000\n 51    50  2000\n 52    51  300\n 60     1  9999\n" ++
+    " 53    50  4000\n"
+  check "memory: the server's tree from one process table"
+    (External.treeRssKb 50 table == 7300 && External.treeRssKb 52 table == 300 &&
+     External.treeRssKb 77 table == 0) s!"{External.treeRssKb 50 table}"
+  -- this process: its own line at least
+  let some o ← Ideil.Rt.IO.run { cmd := "/bin/ps", args := #["-ax", "-o", "pid=,ppid=,rss="] }
+      (some 2000) | check "memory: /bin/ps runs" false ""; return
+  check "memory: this process's own resident memory is read"
+    (External.treeRssKb (← IO.Process.getPID).toNat o.stdout > 0) ""
+
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
+  treeRss check
   fake check
   deafServer check
   realMissingRoute check

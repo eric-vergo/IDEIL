@@ -895,13 +895,35 @@ def restart (st : State) : IO Unit := do
 /-- How often (ms) at most the server's memory is sampled (`memoryMb`). -/
 def memorySampleMs : Nat := 3000
 
-/-- The resident memory (MB) of process `pid` and its descendants (the file workers), by `ps`. -/
+/-- The resident memory (KB) of process `pid` and all its descendants in a process table `table`
+as `ps -ax -o pid=,ppid=,rss=` prints it (one process per line); 0 when `pid` is not in it. -/
+def treeRssKb (pid : Nat) (table : String) : Nat := Id.run do
+  let rows := (table.splitOn "\n").toArray.filterMap fun l =>
+    match (l.splitOn " ").filter (!·.isEmpty) with
+    | [p, pp, r] => do return (← p.toNat?, ← pp.toNat?, ← r.toNat?)
+    | _ => none
+  let mut tree : Array Nat := if rows.any (·.1 == pid) then #[pid] else #[]
+  let mut kb := 0
+  let mut i := 0
+  -- breadth first over the children (a pid is taken once, so a cycle cannot loop)
+  for _ in [0:rows.size + 1] do
+    if h : i < tree.size then
+      let p := tree[i]
+      i := i + 1
+      for (c, pp, r) in rows do
+        if c == p then kb := kb + r
+        if pp == p && !tree.contains c then tree := tree.push c
+    else break
+  return kb
+
+/-- The resident memory (MB) of process `pid` and its descendants (the file workers): one
+`/bin/ps` over the whole process table per sample, its tree taken from the parent ids
+(`treeRssKb`). -/
 def sampleRss (pid : Nat) : IO (Option Nat) := do
-  let pids := #[pid] ++ (← Ideil.Rt.IO.descendants pid)
-  let some o ← Ideil.Rt.IO.run { cmd := "ps", args := #["-o", "rss=", "-p",
-      ",".intercalate (pids.map toString).toList] } (some 2000)
+  let some o ← Ideil.Rt.IO.run { cmd := "/bin/ps", args := #["-ax", "-o", "pid=,ppid=,rss="] }
+      (some 2000)
     | return none
-  let kb := (o.stdout.splitOn "\n").foldl (fun n l => n + (l.trimAscii.toString.toNat?.getD 0)) 0
+  let kb := treeRssKb pid o.stdout
   return if kb == 0 then none else some (kb / 1024)
 
 /-- `Engine.memoryMb`: the server's and its workers' resident memory, sampled on a dedicated
