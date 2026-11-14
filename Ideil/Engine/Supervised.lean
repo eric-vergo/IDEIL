@@ -413,7 +413,9 @@ partial def relaunchAfter (st : State) (c : Conn) : IO Unit := do
 /-- The worker's stdout, one message per line, until it ends; then the exit report (Lean's
 stack overflow report is followed by a backtrace that would fill the tail, so it is reported by
 name). Lines that are not messages are stray output of the worker and go to the tail; a message cut
-at the line cap replaces the diagnostics with `lostMessagesDiag`. -/
+at the line cap replaces the diagnostics with `lostMessagesDiag` and ends the busy state: the status
+it may have carried (the worker's last, when the check had ended) is lost with it, and a worker
+still checking sends its next status anyway. -/
 partial def readerLoop (st : State) (c : Conn) (rd : LineReader) (fd : Fd) : IO Unit :=
   Client.readLoop rd.next (s := ()) (fun () line => do
       if ← isCurrent st c then
@@ -421,7 +423,10 @@ partial def readerLoop (st : State) (c : Conn) (rd : LineReader) (fd : Fd) : IO 
           match decodeLine (α := Msg) line with
           | .ok m => try handleMsg st c m catch e => st.client.pushTail s!"bad message: {e}"
           | .error _ =>
-            if line.endsWith (truncationMarker rd.maxLine) then st.diags.set #[lostMessagesDiag]
+            if line.endsWith (truncationMarker rd.maxLine) then
+              st.diags.set #[lostMessagesDiag]
+              st.busy.set false
+              st.progressLine.set none
             st.client.pushTail (line.take 200).copy)
     (do
       c.alive.set false

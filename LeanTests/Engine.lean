@@ -833,6 +833,24 @@ def bigMessageTests (r : IO.Ref Result) : IO Unit := do
     (sc.any fun d => (d.message.splitOn "more bytes of this message not shown").length == 2)
     s!"{repr (sc.map (·.message.length))}"
   eng.shutdown
+  -- a child of the `#eval` writing 20 MB into the worker's output (no line break): the report that
+  -- line swallowed is lost, the file says so, and the status is not left busy
+  let eng2 ← Supervised.create exe ({} : Worker.Args).toList 60000
+  eng2.openDoc "/tmp/ideil-fx16a-flood.lean"
+    "def flood : IO Unit := do\n  let c ← IO.Process.spawn { cmd := \"/bin/sh\", args := #[\"-c\", \
+      \"head -c 20000000 /dev/zero | tr '\\\\000' a\"], stdout := .inherit }\n  discard c.wait\n\n\
+      #eval flood\n"
+  -- no `waitIdle`: its answer may be the message the long line swallows
+  let mut st2 ← eng2.status
+  let mut ds3 ← eng2.diagnostics
+  for _ in [0:900] do
+    if ds3 == #[Supervised.lostMessagesDiag] && !st2.busy then break
+    IO.sleep 100
+    st2 ← eng2.status
+    ds3 ← eng2.diagnostics
+  check r "A3 a line over the cap: the file shows the lost report and the status is not busy"
+    (ds3 == #[Supervised.lostMessagesDiag] && !st2.busy) s!"busy={st2.busy} {ds3.size}"
+  eng2.shutdown
   check r "A3 the diagnostic shown when a report was lost all the same says so"
     (Supervised.lostMessagesDiag.severity == .error &&
       Supervised.lostMessagesDiag.message.startsWith "The engine's report for this file was larger \
