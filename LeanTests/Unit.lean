@@ -19,6 +19,7 @@ import Ideil.Project.Tree
 import Ideil.Term.Vt
 import Ideil.Term.Encode
 import Ideil.Rt.Pty
+import LeanTests.SpawnHygiene
 import Ideil.Project.ThemeFile
 import Ideil.Project.ScratchFile
 import Ideil.Project.BlueprintCache
@@ -4539,6 +4540,8 @@ untimed ones (the `unit` stage of `scripts/qa.sh`), `IDEIL_TEST_SHARD=timing` th
 after the other under the timing lock (the `unit-timing` stage); nothing set runs them all in
 order. -/
 def main : IO UInt32 := units% do
+  -- run as `LeanTests.SpawnHygiene`'s probe: that check's part, nothing else
+  if let some code ← LeanTests.SpawnHygiene.probe? then return code
   let r ← IO.mkRef ({} : Result)
   disableHomeFiles  -- never the user's ~/.config/ideil/ files (Support.Check)
   coreChecks r
@@ -4575,6 +4578,7 @@ def main : IO UInt32 := units% do
   HighlightTests.timing r  -- a timing unit
   -- last: fork()ing children leaves the parent's pages copy-on-write for a while, which
   -- slowed the 50k-line first-frame timing above by ~15 ms
+  LeanTests.SpawnHygiene.run r  -- what spawned children get (probes of this executable)
   PtyT.run r
   let res ← r.get
   IO.println s!"unit: {res.passed} passed, {res.failed} failed{← notComparableNote}"

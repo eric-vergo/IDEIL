@@ -293,7 +293,8 @@ private def pumpFd (fd? : Option Ideil.Rt.IO.Fd) (lines : IO.Ref (Array String))
 and the editor keep the performance cores while a build fills the others (`Ideil.Rt.Qos`). -/
 def buildQos : Ideil.Rt.IO.SpawnQos := .utility
 
-/-- Start `<binDir>/lake <sub>` in the workspace root as a run of `kind`, at `buildQos`. -/
+/-- Start `<binDir>/lake <sub>` in the workspace root as a run of `kind`, at `buildQos`, in a process
+group that ends with the editor (`Ideil.Rt.IO.SpawnArgs.ownGroup`). -/
 def startWith (ws : Workspace) (kind : BuildKind) (sub : Array String) : IO Run := do
   -- a malformed or missing toolchain: the reason, and no build with another toolchain
   if let some why ← ws.toolchainProblem? then
@@ -309,7 +310,7 @@ def startWith (ws : Workspace) (kind : BuildKind) (sub : Array String) : IO Run 
   let child? ← try
       some <$> Ideil.Rt.IO.spawn {
         cmd := lake.toString, args := sub, cwd := some ws.root
-        stdin := .null, stdout := .piped, stderr := .piped, qos := buildQos }
+        stdin := .null, stdout := .piped, stderr := .piped, qos := buildQos, ownGroup := true }
     catch e =>
       lines.modify (·.push s!"cannot run {lake}: {e}")
       endMs.set (← Ideil.Rt.IO.monoMs)
@@ -494,13 +495,15 @@ private partial def residentWatch (s : ResidentSession) (idle : Nat) : IO Unit :
     return
   residentWatch s idle
 
-/-- Start a session whose first build is `r`'s, at `buildQos`. -/
+/-- Start a session whose first build is `r`'s, at `buildQos`, in a process group that ends with
+the editor (`Ideil.Rt.IO.SpawnArgs.ownGroup`). -/
 partial def spawnResident (root lake : System.FilePath) (args : Array String) (r : Run) :
     IO (Option ResidentSession) := do
   let child ← try
       some <$> Ideil.Rt.IO.spawn {
         cmd := lake.toString, args, cwd := some root
-        stdin := .piped, stdout := .piped, stderr := .piped, qos := buildQos }
+        stdin := .piped, stdout := .piped, stderr := .piped, qos := buildQos,
+        ownGroup := true }
     catch e =>
       finishRun r 127 s!"cannot run {lake}: {e}"
       pure none
