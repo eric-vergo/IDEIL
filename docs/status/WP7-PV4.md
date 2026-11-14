@@ -21,4 +21,17 @@ Preconditions PV3, PV1, TR9, EN9, LB2: markers present. Scratch `/tmp/pv4-*`.
 ## Steps
 
 - [x] 0. Worktree, symlinks, `.lake` clones; main `bcb115b9` fast-forwarded.
-- [ ] 1. Checker and report types (builds).
+- [x] 1. Checker and report types; `sha256Bytes`, `bytesFind` (memmem) in `c/ideil_rtcheck.c`.
+- [x] 2. Command in both UIs (dialog, progress, Cancel), `ideil --verify-build`; Help menu entry.
+- [x] 3. Tests: `LeanTests/BuildVerify.lean` (47 checks), `tests/build/verify-build.sh` (33 checks),
+      `tests/pty/test_verify_build.py` (3 tests), fuzz `build-manifest`, `build-normalise` (planted faults:
+      the path rule and the name rule dropped each fail the target); R6D1Help's Help pins updated.
+- [x] 4. `tests/build/rebuild-compare.sh` (`--compare` self-checked; the full run is for the end batch).
+- [x] 5. Measured on a real test bundle and a full-size one (decision file). Docs: This Build page, Help
+      menu, architecture (Gui chapter), FEATURES, coverage, PURITY, API pages, decision file, accept.sh row.
+- [ ] 6. Gate (build --wfail with the test and product executables, own tests, static checks); main merged.
+
+## Resume notes
+
+- Scratch: `/tmp/pv4-scratch`, `/tmp/pv4-dist` (test bundle), `/tmp/pv4-full` (full-size copy),
+  `/tmp/pv4-syn*` (test apps), logs `/tmp/pv4-*.log`; remove at the end.

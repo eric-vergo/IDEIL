@@ -566,7 +566,8 @@ def check (app : System.FilePath) (onProgress : OnProgress := fun _ => pure ())
   for p in all do
     let recd := outputs.files.get? p
     let cur := now.get? p
-    let macho := (recd.map (·.macho)).getD false || (match cur with | some (.ok e) => e.macho | _ => false)
+    let macho := (recd.map (·.macho)).getD false ||
+      (match cur with | some (.ok e) => e.macho | _ => false)
     let g := groupOf p macho
     counts := counts.modify g (· + 1)
     let problem? : Option String := match recd, onDisk.contains p, cur with
@@ -606,14 +607,16 @@ def check (app : System.FilePath) (onProgress : OnProgress := fun _ => pure ())
   -- the build record: the inputs' hash in the outputs and in the identity
   let ih := Ideil.Rt.sha256Bytes inB
   if ih != outputs.inputsSha then
-    gs := gs.modify 1 (·.add "BUILD-OUTPUTS.json: inputs_sha256 is not the hash of BUILD-INPUTS.json")
+    gs := gs.modify 1
+      (·.add "BUILD-OUTPUTS.json: inputs_sha256 is not the hash of BUILD-INPUTS.json")
   if identity.isEmpty then
     gs := gs.modify 1 (·.add "Info.plist: names no build identity")
   else if (identity.splitOn s!"inputs {h12 ih},").length ≤ 1 then
     gs := gs.modify 1 (·.add s!"Info.plist: the identity does not name inputs {h12 ih}")
   let dirty := if inputs.dirty then ", with uncommitted changes" else ""
   gs := gs.modify 1 fun g =>
-    { g with detail := s!"inputs {h12 ih}, the {inputs.flavour} build of {h12 inputs.commit}{dirty}" }
+    { g with
+      detail := s!"inputs {h12 ih}, the {inputs.flavour} build of {h12 inputs.commit}{dirty}" }
   gs := gs.modify 2 fun g => { g with detail := files counts[2]! }
   gs := gs.modify 3 fun g => { g with detail := files counts[3]! }
   -- the manual

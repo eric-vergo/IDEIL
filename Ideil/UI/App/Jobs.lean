@@ -515,7 +515,8 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
           last.set now
           pushStreamed (.app (.verifyProgress run p))
       let r ← match ← Ideil.Project.BuildVerify.locate with
-        | some app => Ideil.Project.BuildVerify.check app emit (Ideil.Project.BuildVerify.isCancelled run)
+        | some app =>
+          Ideil.Project.BuildVerify.check app emit (Ideil.Project.BuildVerify.isCancelled run)
         | none => pure { error? := some Ideil.Project.BuildVerify.noApp }
       return Event.app (.verifyDone run r)
     sh := { sh with jobs := sh.jobs.push t }

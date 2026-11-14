@@ -134,6 +134,7 @@ import Manual.Api.Ideil.UI.RunTheme
 import Manual.Api.Ideil.UI.RunTree
 import Manual.Api.Ideil.UI.RunTreeOps
 import Manual.Api.Ideil.UI.RunTrust
+import Manual.Api.Ideil.UI.RunVerify
 import Manual.Api.Ideil.UI.RunWeb
 import Manual.Api.Ideil.UI.RunWebJump
 import Manual.Api.Ideil.UI.RunWebTab
@@ -207,6 +208,7 @@ import Manual.Api.Ideil.UI.VM.Find
 import Manual.Api.Ideil.UI.VM.Help
 import Manual.Api.Ideil.UI.VM.Hit
 import Manual.Api.Ideil.UI.VM.Types
+import Manual.Api.Ideil.UI.VerifyBuild
 import Manual.Api.Ideil.UI.View
 import Manual.Api.Ideil.UI.View.Bars
 import Manual.Api.Ideil.UI.View.Editor
@@ -389,6 +391,7 @@ modules, with the title of each module's docstring:
   Rename… / Delete…
 * {ref "api-Ideil.UI.RunTrust"}[`Ideil.UI.RunTrust`] — Workspace trust: the checks, the prompt's
   answers, the banner's mouse
+* {ref "api-Ideil.UI.RunVerify"}[`Ideil.UI.RunVerify`] — Help: Verify This Build, the reducer's side
 * {ref "api-Ideil.UI.RunWeb"}[`Ideil.UI.RunWeb`] — Open URL in Web View
 * {ref "api-Ideil.UI.RunWebJump"}[`Ideil.UI.RunWebJump`] — Web tab jumps, the blueprint in a web
   tab, Reveal in Blueprint
@@ -479,6 +482,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.VM.Help"}[`Ideil.UI.VM.Help`] — The key reference's view model
 * {ref "api-Ideil.UI.VM.Hit"}[`Ideil.UI.VM.Hit`] — The GUI's hit map
 * {ref "api-Ideil.UI.VM.Types"}[`Ideil.UI.VM.Types`] — View-model types
+* {ref "api-Ideil.UI.VerifyBuild"}[`Ideil.UI.VerifyBuild`] — Verify This Build: the report and its
+  text
 * {ref "api-Ideil.UI.View"}[`Ideil.UI.View`] — View
 * {ref "api-Ideil.UI.View.Bars"}[`Ideil.UI.View.Bars`] — Tab bar, breadcrumbs and command bar
 * {ref "api-Ideil.UI.View.Editor"}[`Ideil.UI.View.Editor`] — Editor area
@@ -751,6 +756,8 @@ modules, with the title of each module's docstring:
 
 {include 1 Manual.Api.Ideil.UI.RunTrust}
 
+{include 1 Manual.Api.Ideil.UI.RunVerify}
+
 {include 1 Manual.Api.Ideil.UI.RunWeb}
 
 {include 1 Manual.Api.Ideil.UI.RunWebJump}
@@ -896,6 +903,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.VM.Hit}
 
 {include 1 Manual.Api.Ideil.UI.VM.Types}
+
+{include 1 Manual.Api.Ideil.UI.VerifyBuild}
 
 {include 1 Manual.Api.Ideil.UI.View}
 

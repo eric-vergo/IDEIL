@@ -149,7 +149,8 @@ private def menus (check : Check) : IO Unit := do
       ""
   let tuiRows := (MenuTree.items false "Help").map (·.title)
   check "D1 terminal ≡ menu: Help with its five commands"
-      (tuiRows == #["Documentation", "Library", "Key Reference", "Verify This Build", "About IDEiL"])
+      (tuiRows ==
+        #["Documentation", "Library", "Key Reference", "Verify This Build", "About IDEiL"])
       s!"{tuiRows}"
   let script ← IO.FS.readFile "tests/gui/d1_help_mouse.txt"
   let steps := (Script.parse script).toOption.getD #[]

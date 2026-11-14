@@ -19,8 +19,8 @@
 #include <dlfcn.h>
 #endif
 
-/* hex : the lowercase hex of a finished digest, as a Lean string. */
 #ifdef __APPLE__
+/* hex : the lowercase hex of a finished digest, as a Lean string. */
 static lean_obj_res hex(const unsigned char *d) {
   char out[2 * CC_SHA256_DIGEST_LENGTH + 1];
   for (int i = 0; i < CC_SHA256_DIGEST_LENGTH; i++) snprintf(out + 2 * i, 3, "%02x", d[i]);

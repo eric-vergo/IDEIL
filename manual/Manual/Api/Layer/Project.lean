@@ -12,6 +12,7 @@ import Manual.Api.Ideil.Project.BlueprintCache
 import Manual.Api.Ideil.Project.BlueprintManifest
 import Manual.Api.Ideil.Project.BookLinks
 import Manual.Api.Ideil.Project.Build
+import Manual.Api.Ideil.Project.BuildVerify
 import Manual.Api.Ideil.Project.CacheDir
 import Manual.Api.Ideil.Project.CodeSite
 import Manual.Api.Ideil.Project.Config
@@ -69,6 +70,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.Project.BookLinks"}[`Ideil.Project.BookLinks`] — Open in Scratchpad links for the
   bundled books
 * {ref "api-Ideil.Project.Build"}[`Ideil.Project.Build`] — `lake build` runner
+* {ref "api-Ideil.Project.BuildVerify"}[`Ideil.Project.BuildVerify`] — Verify This Build: an app
+  checked against its build manifests
 * {ref "api-Ideil.Project.CacheDir"}[`Ideil.Project.CacheDir`] — Where IDEiL keeps a cache
 * {ref "api-Ideil.Project.CodeSite"}[`Ideil.Project.CodeSite`] — The generated blueprint site of a
   project without one
@@ -120,6 +123,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.Project.BookLinks}
 
 {include 1 Manual.Api.Ideil.Project.Build}
+
+{include 1 Manual.Api.Ideil.Project.BuildVerify}
 
 {include 1 Manual.Api.Ideil.Project.CacheDir}
 

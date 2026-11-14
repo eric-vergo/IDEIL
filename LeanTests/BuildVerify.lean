@@ -75,7 +75,7 @@ private def command (check : Check) : IO Unit := do
 private def reducer (check : Check) (ui : String) (s0 : State) : IO Unit := do
   let (s1, c1) := cmd s0 .helpVerifyBuild
   let d1 := s1.dialog?
-  check s!"PV4 {ui}: the command opens the dialog with Cancel and asks for check 1"
+  check s!"PV4 reducer: the command opens the dialog with Cancel and asks for check 1 ({ui})"
     ((d1.map (·.title)) == some VerifyBuild.title && c1.contains (.io (.verifyBuild 1)) &&
       !c1.any (· matches .io (.verifyCancel _)) &&
       (d1.map (·.buttons.map (·.1))) == some #["Cancel"] && s1.verify.active &&
@@ -83,45 +83,47 @@ private def reducer (check : Check) (ui : String) (s0 : State) : IO Unit := do
   let p : Progress := { done := 3, total := 1200, bytesDone := 5000000, bytesTotal := 700000000 }
   let (s2, _) := evs s1 [.app (.verifyProgress 1 p)]
   let body2 := (s2.dialog?.map (·.body)).getD #[]
-  check s!"PV4 {ui}: progress shows files and megabytes in the dialog"
+  check s!"PV4 reducer: progress shows files and megabytes in the dialog ({ui})"
     (body2.contains "Checking the files: 3 of 1,200 files · 5 MB of 700 MB" &&
       body2.any (·.startsWith "The Lean toolchain's runtime")) s!"{body2}"
   let (s2b, _) := evs s2 [.app (.verifyProgress 7 { p with done := 9 })]
-  check s!"PV4 {ui}: progress of another check is dropped"
+  check s!"PV4 reducer: progress of another check is dropped ({ui})"
     ((s2b.dialog?.map (·.body)) == some body2) ""
   let (s3, _) := evs s2 [.app (.verifyDone 1 okReport)]
   let body3 := (s3.dialog?.map (·.body)).getD #[]
-  check s!"PV4 {ui}: the report replaces it: the verdict, the identity, the group, Close"
+  check s!"PV4 reducer: the report replaces it: the verdict, the identity, the group, Close ({ui})"
     (body3[0]? == some "This build matches its build manifests." &&
       body3[1]? == some "Identity: 0.0.1 (x)" &&
       body3.any (·.startsWith "Source          matches     1 file") &&
-      body3.any (·.startsWith "The Lean toolchain's runtime") && (s3.dialog?.map (·.buttons.map (·.1))) == some #["Close"] &&
+      body3.any (·.startsWith "The Lean toolchain's runtime") &&
+      (s3.dialog?.map (·.buttons.map (·.1))) == some #["Close"] &&
       !s3.verify.active && s3.message == "Verify This Build: matches") s!"{body3}"
   let (s4, c4) := keys s3 [.esc]
-  check s!"PV4 {ui}: Esc closes the report, nothing to cancel"
+  check s!"PV4 reducer: Esc closes the report, nothing to cancel ({ui})"
     (s4.dialog?.isNone && c4.isEmpty) s!"{repr c4}"
   let (s5, _) := evs s1 [.app (.verifyDone 1 differs)]
   let body5 := (s5.dialog?.map (·.body)).getD #[]
-  check s!"PV4 {ui}: a report that differs names the first problem of its group"
+  check s!"PV4 reducer: a report that differs names the first problem of its group ({ui})"
     (body5[0]? == some "This build differs from its build manifests: 2 problems." &&
       body5.contains "  first: Contents/Resources/other.css: changed (and 1 more)" &&
       s5.message == "Verify This Build: differs (2)") s!"{body5}"
   let (c, cc) := keys s1 [.esc]
-  check s!"PV4 {ui}: Esc on the running dialog cancels check 1"
+  check s!"PV4 reducer: Esc on the running dialog cancels check 1 ({ui})"
     (c.dialog?.isNone && cc == #[.io (.verifyCancel 1)] && !c.verify.active &&
       c.message == "Verify This Build: cancelled") s!"{repr cc}"
   let (c2, _) := evs c [.app (.verifyDone 1 { cancelled := true })]
-  check s!"PV4 {ui}: the cancelled check's answer is dropped" (c2.dialog?.isNone) ""
+  check s!"PV4 reducer: the cancelled check's answer is dropped ({ui})" (c2.dialog?.isNone) ""
   let (r2, rc) := cmd s1 .helpVerifyBuild
-  check s!"PV4 {ui}: a second start cancels the first"
+  check s!"PV4 reducer: a second start cancels the first ({ui})"
     (rc.contains (.io (.verifyCancel 1)) && rc.contains (.io (.verifyBuild 2)) &&
       r2.verify.run == 2) s!"{repr rc}"
   let (r3, _) := evs r2 [.app (.verifyDone 1 okReport)]
-  check s!"PV4 {ui}: the first check's late answer is dropped"
+  check s!"PV4 reducer: the first check's late answer is dropped ({ui})"
     (r3.verify.active && (r3.dialog?.map (·.buttons.map (·.1))) == some #["Cancel"]) ""
   let w := s5.verifyWidth
-  check s!"PV4 {ui}: the dialog fits the window ({s0.cols} columns)"
-    (body5.all (·.length ≤ w) && (s5.dialog?.map fun d => decide ((d.rect s5.cols s5.rows).w ≤ s5.cols))
+  check s!"PV4 reducer: the dialog fits the window ({s0.cols} columns) ({ui})"
+    (body5.all (·.length ≤ w) &&
+      (s5.dialog?.map fun d => decide ((d.rect s5.cols s5.rows).w ≤ s5.cols))
       == some true) s!"{w}"
 
 /-- A thin 64-bit Mach-O as `scripts/build-manifest.py`'s self-test makes one: a header, a
@@ -138,7 +140,8 @@ private def fakeMacho (code : ByteArray) (sig : Nat) : ByteArray := Id.run do
   let lk := u32 0x19 ++ u32 seg ++ name ++ u64 0 ++ u64 (0x4000 + sig) ++ u64 0 ++
     u64 (code.size + sig) ++ u32 1 ++ u32 1 ++ u32 0 ++ u32 0
   let cs := u32 0x1D ++ u32 sc ++ u32 dataoff ++ u32 sig
-  return ByteArray.mk (hdr ++ lk ++ cs).toArray ++ code ++ ByteArray.mk (List.replicate sig 83).toArray
+  return ByteArray.mk (hdr ++ lk ++ cs).toArray ++ code ++
+    ByteArray.mk (List.replicate sig 83).toArray
 
 open Ideil.Project.BuildVerify in
 /-- The checks of the pure parts. -/
