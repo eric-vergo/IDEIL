@@ -913,6 +913,7 @@ test_libs
   | NoSettingsFolderTests NoSettingsFolder  -- a launch without a settings folder
   | LibraryPointerTests LibraryPointer  -- the pointer over the Library page
   | HeaderDiagsTests HeaderDiags  -- the header's diagnostics across edits (`ideil-engine-test`)
+  | EmbeddedRefusalTests EmbeddedRefusal  -- the embedded engine and precompiled code
   -- FX14 end
   -- TH1 begin
   | ThColorTests ThColor  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
