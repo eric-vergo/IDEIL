@@ -82,7 +82,8 @@ present). Documentation is this package's own (the documentation pass has landed
       label in the time tables), purity, layer, local headers, walk-check, gui-flow-check and its self-test,
       trust-suites, toolchain-suites PASS; `proofs-check.sh` PASS (152 theorems in 33 modules, 0 faults).
       Documentation: docs-coverage (after the guide's line and the coverage row for the new FEATURES row),
-      feature-coverage, api-coverage PASS; `docs-build.sh`: see below.
+      feature-coverage, api-coverage PASS; `docs-build.sh` PASS (514 pages, 165M, load 1.4-7.2), in the
+      gate place.
 
 Decision file: `docs/decisions/WP7-CL2-close.md`. Bug rows: `docs/qa/BUGS.md` CL2-01 to CL2-03.
 
