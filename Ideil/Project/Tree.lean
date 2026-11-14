@@ -71,19 +71,23 @@ inductive WalkEntry where
 `lstat`; a symbolic link by its target's real path at the time of the call (every link along it
 resolved), which must be `rootReal` or lie below it. -/
 def walkEntry (rootReal : String) (p : System.FilePath) : IO WalkEntry := do
-  let st ← try Ideil.Rt.IO.lstat p catch _ => return .skip
-  match st.kind with
-  | .dir => return .dir
-  | .file => return .file
-  | .other => return .skip
-  | .link =>
-    let some real ← ConfigDir.realPath? p.toString | return .skip
-    unless insideReal rootReal real do return .skip
-    let some t ← (try some <$> Ideil.Rt.IO.stat real catch _ => pure none) | return .skip
-    return match t.kind with
-      | .dir => .linkDir real
-      | .file => .file
-      | _ => .skip
+  match ← (try some <$> Ideil.Rt.IO.lstat p catch _ => pure none) with
+  | none => pure .skip
+  | some st =>
+    match st.kind with
+    | .dir => pure .dir
+    | .file => pure .file
+    | .other => pure .skip
+    | .link =>
+      match ← ConfigDir.realPath? p.toString with
+      | none => pure .skip
+      | some real =>
+        if insideReal rootReal real then
+          match ← (try some <$> Ideil.Rt.IO.stat real catch _ => pure none) with
+          | some { kind := .dir, .. } => pure (.linkDir real)
+          | some { kind := .file, .. } => pure .file
+          | _ => pure .skip
+        else pure .skip
 
 /-- Files under `root` as paths relative to it, skipping `ignore` names; at most `cap` files and
 `depthCap` directory levels. The second component says whether the cap was hit.

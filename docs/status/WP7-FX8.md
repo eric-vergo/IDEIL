@@ -34,4 +34,7 @@ Scratch `/tmp/fx8-*`. Tests: `LeanTests/FX8.lean`, run alone by `IDEIL_FX8_ONLY=
 - [x] 5. raylib (`e3abb368`): the refusal names the update step; provenance.sh checks it.
 - [x] 6. Docs: decision file, BUGS QA10-FX801..806, FEATURES rows, coverage, guide (Files, Search,
       Editing), architecture (Project, Term, GuiWeb), API pages.
-- [ ] 7. Merge main, rebuild, re-run own tests.
+- [x] 7. Main merged (77 commits; Gui.lean and BUGS.md conflicts kept both sides). TR12 had landed
+      proofs about the old `walkEntry`: `walkEntry` rewritten without early returns (same behaviour)
+      and `proofs/IdeilProofs/Project/Tree.lean` restated (`walkEntry_descend`, `walkEntry_follow`,
+      `walkEntry_list`, `insideReal_iff`); proofs-check PASS. Build, own tests, static checks pass.
