@@ -333,6 +333,7 @@ def fill (b : ByteArray) (o n : Nat) (v : UInt8) : ByteArray := Id.run do
 /-- The first index at or after `start` where `needle` occurs in `hay` (`Ideil.Rt.bytesFind`). -/
 def find? (hay needle : ByteArray) (start : Nat := 0) : Option Nat :=
   if start + needle.size > hay.size then none else
+  if needle.size == 0 then some start else
   let i := (Ideil.Rt.bytesFind hay needle start.toUSize).toNat
   if i + needle.size ≤ hay.size then some i else none
 

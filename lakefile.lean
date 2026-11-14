@@ -888,6 +888,9 @@ test_libs
   -- LB2 begin
   | DocsBooksTests DocsBooks  -- the bundled books in Help: Documentation and the Library
   -- LB2 end
+  -- PV4 begin
+  | BuildVerifyTests BuildVerify  -- Help: Verify This Build: the command, the dialog, the check
+  -- PV4 end
   -- FX5 begin
   | FX5LinksTests FX5Links  -- symbolic links in removal, the Trash fallback and the tree walks
   -- FX5 end

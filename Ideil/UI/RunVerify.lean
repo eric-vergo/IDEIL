@@ -25,12 +25,12 @@ open VerifyBuild
 
 namespace State
 
-/-- The dialog while check is running, at `p`. -/
-def verifyRunningDialog (p : Progress) : Dialog :=
-  { title := VerifyBuild.title, body := p.lines, buttons := #[("Cancel", .cancel)] }
-
 /-- The widest line the report dialog shows in `s`'s window. -/
 def verifyWidth (s : State) : Nat := max 40 (min 96 (s.cols - min s.cols 8))
+
+/-- The dialog while the check is running, at `p`. -/
+def verifyRunningDialog (s : State) (p : Progress) : Dialog :=
+  { title := VerifyBuild.title, body := p.lines s.verifyWidth, buttons := #[("Cancel", .cancel)] }
 
 /-- The dialog with report `r`. -/
 def verifyResultDialog (s : State) (r : Report) : Dialog :=
@@ -44,13 +44,13 @@ def helpVerifyBuild (s : State) : State × Array Cmd :=
   let stop := if s.verify.active then #[Cmd.io (.verifyCancel s.verify.run)] else #[]
   let run := s.verify.run + 1
   let s := { s with verify := { run, active := true } }
-  ((s.openDialog (verifyRunningDialog {})).withMessage "Verifying this build…",
+  ((s.openDialog (s.verifyRunningDialog {})).withMessage "Verifying this build…",
     stop.push (.io (.verifyBuild run)))
 
 /-- `AppMsg.verifyProgress`: the running check's dialog shows how far it is. -/
 def verifyProgressMsg (run : Nat) (p : Progress) (s : State) : State × Array Cmd :=
   if run != s.verify.run || !s.verify.active || !s.verifyDialogUp then (s, #[]) else
-  (s.openDialog { verifyRunningDialog p with sel := 0 }, #[])
+  (s.openDialog (s.verifyRunningDialog p), #[])
 
 /-- `AppMsg.verifyDone`: the report replaces the running dialog (when it is still up, or no other
 overlay is), and the message line says the verdict. -/

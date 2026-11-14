@@ -118,7 +118,7 @@ def commas (n : Nat) : String :=
   let cs := s.toList.reverse
   let rec go : List Char → Nat → List Char
     | [], _ => []
-    | c :: rest, i => (if i > 0 && i % 3 == 0 then [c, ','] else [c]) ++ go rest (i + 1)
+    | c :: rest, i => (if i > 0 && i % 3 == 0 then [',', c] else [c]) ++ go rest (i + 1)
   String.ofList (go cs 0).reverse
 
 /-- `n` files, singular for one. -/
@@ -130,6 +130,19 @@ def mb (b : Nat) : String := s!"{commas (b / 1000000)} MB"
 /-- `p` cut to at most `w` characters, keeping its end (the file name) after a leading `…`. -/
 def clip (p : String) (w : Nat) : String :=
   if p.length ≤ w then p else "…" ++ (p.drop (p.length - (w - min w 1))).toString
+
+/-- `s` as lines of at most `w` characters, broken between words (a word longer than `w` is cut
+by `clip`). -/
+def wrap (s : String) (w : Nat) : Array String := Id.run do
+  let mut out := #[]
+  let mut line := ""
+  for word in (s.splitOn " ").filter (!·.isEmpty) do
+    if line.isEmpty then line := word
+    else if line.length + 1 + word.length ≤ w then line := line ++ " " ++ word
+    else
+      out := out.push (clip line w)
+      line := word
+  return out.push (clip line w)
 
 namespace Report
 
@@ -166,8 +179,8 @@ def groupLine (g : Group) : String :=
 /-- The dialog's body, each line at most `w` characters: the verdict, the identity, one line per
 group (and under a group that differs, its first problem), the runtime line, where to read more. -/
 def lines (r : Report) (w : Nat := 76) : Array String := Id.run do
-  let mut out := #[clip r.headline w]
-  if !r.identity.isEmpty then out := out.push (clip s!"Identity: {r.identity}" w)
+  let mut out := wrap r.headline w
+  if !r.identity.isEmpty then out := out ++ wrap s!"Identity: {r.identity}" w
   if r.error?.isNone && !r.cancelled then
     out := out.push ""
     for g in r.groups do
@@ -175,10 +188,7 @@ def lines (r : Report) (w : Nat := 76) : Array String := Id.run do
       if let some p := g.problems[0]? then
         let more := if g.count > 1 then s!" (and {commas (g.count - 1)} more)" else ""
         out := out.push (clip s!"  first: {p}{more}" w)
-  out := out.push ""
-  out := out.push (clip runtimeLine w)
-  out := out.push (clip manualLine w)
-  return out
+  return out.push "" ++ wrap runtimeLine w ++ wrap manualLine w
 
 /-- The whole report as text (`ideil --verify-build`): the verdict, the app and its identity, every
 group with every problem it kept, and the runtime line. -/
@@ -196,11 +206,11 @@ def text (r : Report) : String := Id.run do
 
 end Report
 
-/-- The dialog's body while the check runs. -/
-def Progress.lines (p : Progress) : Array String :=
+/-- The dialog's body while the check runs, each line at most `w` characters. -/
+def Progress.lines (p : Progress) (w : Nat := 76) : Array String :=
   #["Checking this app against its build manifests…",
-    s!"Checking {p.phase}: {commas p.done} of {files p.total} · {mb p.bytesDone} of {mb p.bytesTotal}",
-    "",
-    runtimeLine]
+    clip s!"Checking {p.phase}: {commas p.done} of {files p.total} · \
+      {mb p.bytesDone} of {mb p.bytesTotal}" w,
+    ""] ++ wrap runtimeLine w
 
 end Ideil.UI.VerifyBuild

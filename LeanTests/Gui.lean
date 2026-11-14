@@ -130,6 +130,7 @@ import LeanTests.AttrMath
 import LeanTests.TexBackend
 import LeanTests.R6B5aHit
 import LeanTests.R6B5bVM
+import LeanTests.BuildVerify
 
 /-!
 # GUI slice tests
@@ -905,6 +906,9 @@ def main : IO UInt32 := units% do
   ThPair.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
   -- TH9 end
   -- TH5b end
+  -- PV4 begin
+  BuildVerifyTests.run ck  -- Help: Verify This Build: the command, the dialog, the check
+  -- PV4 end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed{← notComparableNote}"
   return if res.failed == 0 then 0 else 1
