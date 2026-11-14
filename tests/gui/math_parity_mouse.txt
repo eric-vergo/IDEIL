@@ -2,7 +2,7 @@
 # (MATH_N of them, from the script's environment), one shot.
 resize 900 560 pt
 wait 1500
-expect 15000 math ~ ready MATH_N pending 0 failed 0
+expect 15000 math ~ ready MATH_N failed 0
 wait 500
 shot parity.png
 quit

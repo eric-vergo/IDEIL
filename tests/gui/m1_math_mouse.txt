@@ -1,15 +1,16 @@
 # Inline math preview, mouse only (round 6 M1; scripts/gui-smoke.sh, GUI_DRIVE_ENV="IDEIL_CHROME=on
-# IDEIL_MATH_PREVIEW=on IDEIL_KATEX=off IDEIL_MATH_ENGINE=katex": no renderer at all), on a copy of tests/fixtures/math/Doc.lean). The module doc's `$\alpha + \beta$` shows
-# its placeholder (M1's Unicode approximation, which M2's KaTeX bitmap replaces) and the one-line `$$…$$` a
-# block row below its line; a press on the placeholder puts the caret in the span, which shows its source.
+# IDEIL_ENGINE=off IDEIL_MATH_PREVIEW=on", on a copy of tests/fixtures/math/Doc.lean). LeAnTeX draws the module
+# doc's `$\alpha + \beta$` over blank cells and the one-line `$$…$$` on a block row below its line (the source
+# of neither shows); a press on the inline formula (`@math:0`) puts the caret in the span, which shows its source.
 resize 140 40
 wait 1500
-expect screen ~ inline math α + β and
-expect screen ~ ∑ᵢ₌₀ⁿ i² = (n(n+1)(2n+1))⁄6
+expect math ~ failed 0
+expect screen ~ inline math
 expect screen !~ inline math $\alpha
+expect screen !~ \sum_{i=0}^n i^2 = \frac
 shot m1_math_placeholder.png
-mouse press @text:α_+_β
-mouse release @text:α_+_β
+mouse press @math:0
+mouse release @math:0
 wait 400
 expect screen ~ inline math $\alpha + \beta$ and
 shot m1_math_revealed.png

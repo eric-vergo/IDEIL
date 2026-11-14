@@ -395,9 +395,9 @@ deriving Repr, BEq, Inhabited
 
 /-- GUI-only: a formula laid out by the TeX renderer, drawn in the cell rectangle `x y w h`
 (`place` 1 inline on the row's text baseline, centred in its cells, 5 flush right, 9 flush left;
-2 a display block at the left, centred vertically) and cut at `clip` (cells). `ops` draw it with its baseline origin at (0, 0), in hundredths of a point; an op
-in the colour `Color.default` takes `color`. The GUI places it (`Ideil.UI.PxFrame`); the terminal
-ignores it. -/
+2 a display block at the left, centred vertically) and cut at `clip` (cells). `ops` draw it with
+its baseline origin at (0, 0), in hundredths of a point; an op in the colour `Color.default` takes
+`color`. The GUI places it (`Ideil.UI.PxFrame`); the terminal ignores it. -/
 structure FormulaDraw where
   /-- The rectangle's left column. -/
   x : Nat

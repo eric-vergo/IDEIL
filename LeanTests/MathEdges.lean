@@ -20,9 +20,9 @@ and the panes' formula checks). The fixtures are the pass's, in `tests/fixtures/
    the caret are never lost to content.
 2. **editor**: an inline formula cut by the text area's right edge starts at its own first cell,
    flush left, and is clipped before the `»` mark (`Long.lean` at 1100 × 640 points); formulas
-   LeAnTeX rejects (KaTeX rejects them too) keep their red, squiggled source (`Bad.lean`); the partly visible row under the last whole one shows its
-   formulas, not their source (`Dense.lean` at heights that leave such a row, and scrolled by part
-   of a row).
+   LeAnTeX rejects (KaTeX rejects them too) keep their red, squiggled source (`Bad.lean`); the
+   partly visible row under the last whole one shows its formulas, not their source (`Dense.lean` at
+   heights that leave such a row, and scrolled by part of a row).
 3. **panes**: in the Markdown preview and the infoview a formula wider than its row is drawn once:
    an inline one broken between its parts (each of its ops drawn exactly once, on the rows its
    pieces take), a display one whole on its row, flush left, cut at the pane; no text is drawn in a

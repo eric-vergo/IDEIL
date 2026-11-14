@@ -40,9 +40,10 @@
 #                           codicon.ttf (vendor/codicons, CC BY 4.0; the pixel chrome's icons,
 #                           found by IdeilGui.Raylib.codiconPath) and Credits.html (mac/, the About
 #                           panel's credits with the Codicons attribution);
-#                           katex/ (vendor/katex: KaTeX 0.19.1, code MIT, fonts OFL 1.1, and
-#                           IDEiL's page.html; the math renderer's page, found by
-#                           IdeilGui.Raylib.katexDir);
+#                           katex/ (vendor/katex: KaTeX 0.19.1's fonts, OFL 1.1, and KaTeX's
+#                           MIT licence, which also covers the KaTeX-derived layout LeAnTeX
+#                           compiles into the app; LeAnTeX draws the formulas in these fonts,
+#                           found by IdeilGui.Raylib.mathFontsDir);
 #                           licenses/ (vendor/licenses: the licence texts of IDEiL and of every
 #                           third-party component the bundle contains, with its README index);
 #                           docs/html-multi (the IDEiL manual, manual/ built by
@@ -497,14 +498,18 @@ if [ "$test" = 1 ]; then
   icon="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$app/Contents/Info.plist")"
   [ "$icon" = IDEiL.icns ] || { echo "   FAIL: CFBundleIconFile is '$icon', not IDEiL.icns"; exit 1; }
   echo "   resources: PASS (codicon.ttf, Credits.html with the Codicons attribution, IDEiL.icns = CFBundleIconFile, logo.png)"
-  # round 6 M2: KaTeX, its licence and its attribution
-  for f in katex/page.html katex/katex.min.js katex/katex.min.css katex/LICENSE katex/fonts/KaTeX_Main-Regular.woff2; do
+  # KaTeX's fonts (LeAnTeX draws the formulas in them), its licence and its attribution; no
+  # web-view renderer (LeAnTeX is the only math engine)
+  for f in katex/LICENSE katex/fonts/KaTeX_Main-Regular.woff2; do
     [ -s "$app/Contents/Resources/$f" ] || { echo "   FAIL: Contents/Resources/$f missing"; exit 1; }
+  done
+  for f in katex/page.html katex/katex.min.js katex/katex.min.css; do
+    [ ! -e "$app/Contents/Resources/$f" ] || { echo "   FAIL: Contents/Resources/$f is there (the web-view math renderer was removed)"; exit 1; }
   done
   grep -q "KaTeX" "$app/Contents/Resources/Credits.html" || { echo "   FAIL: Credits.html lacks KaTeX"; exit 1; }
   grep -q "SIL Open Font License" "$app/Contents/Resources/Credits.html" \
     || { echo "   FAIL: Credits.html does not name the SIL Open Font License of KaTeX's fonts"; exit 1; }
-  echo "   resources: PASS (katex/ with its MIT licence, Credits.html names KaTeX and its fonts' SIL Open Font License)"
+  echo "   resources: PASS (katex/: KaTeX's fonts with its MIT licence, no web-view renderer; Credits.html names KaTeX and its fonts' SIL Open Font License)"
   lp="$(licence_problems "$app" "$docs")"
   [ -z "$lp" ] || { echo "$lp" | sed 's/^/   FAIL: /'; exit 1; }
   echo "   licences: PASS ($(ls vendor/licenses | wc -l | tr -d ' ') files in Contents/Resources/licenses$([ "$docs" = 1 ] && echo ' and the manual'), every component named in Credits.html)"

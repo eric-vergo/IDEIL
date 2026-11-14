@@ -1,25 +1,25 @@
 # Rendered math in a Markdown file and its preview, mouse only (round 6 M2; scripts/gui-smoke.sh,
 # GUI_DRIVE_ENV="IDEIL_MATH_PREVIEW=on", on a copy of tests/fixtures/math/Notes.md): the file's formulas are
-# bitmaps (code spans and fences keep their `$`); View > Markdown: Open Preview draws the same renderer's
-# bitmaps in the preview's rows; then both in Light 2026.
+# drawn by LeAnTeX (code spans and fences keep their `$`); View > Markdown: Open Preview draws the same
+# formulas in the preview's rows; then both in Light 2026.
 resize 140 40
 wait 2000
-expect math ~ pending 0 failed 0
+expect math ~ failed 0
 expect screen ~ `$not math$`
 shot m2_md_dark.png
 menu View Markdown: Open Preview
 wait 1500
 expect kind = markdown
-expect math ~ pending 0
+expect math ~ ready
 expect screen !~ e^{i\pi}
 shot m2_preview_dark.png
 menu View Light 2026 Theme
 wait 1500
-expect math ~ pending 0
+expect math ~ ready
 shot m2_preview_light.png
 mouse press @text:[Edit_source]
 mouse release @text:[Edit_source]
 wait 1000
-expect math ~ pending 0
+expect math ~ ready
 shot m2_md_light.png
 quit

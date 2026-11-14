@@ -10,7 +10,7 @@ menu View Zoom Out
 wait 300
 menu View Zoom Out
 wait 1500
-expect 30000 math ~ pending 0
+expect 30000 math ~ ready
 menu View Command Palette…
 wait 800
 expect 5000 overlay ~ pick

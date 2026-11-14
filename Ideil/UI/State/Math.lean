@@ -197,7 +197,8 @@ def texDraw (s : State) (z : TexMath.Sized) (x y w h place : Nat)
 
 /-- `scr` with the formulas of one row of a pane of cells (its `math` and `mathBlock` spans,
 `Markdown.LB.math`, `Infoview.messageLines`): the row on screen row `y`, its cell 0 at column `x0`,
-`w` cells wide, cut at `clip`; each drawn once, by LeAnTeX over its no-break spaces. An inline formula broken over rows draws on each row the piece between its breaks
+`w` cells wide, cut at `clip`; each drawn once, by LeAnTeX over its no-break spaces. An inline
+formula broken over rows draws on each row the piece between its breaks
 (`TexMath.Sized.piece`; the span's `col` is the piece's first cell in the formula), flush left;
 a formula wider than what the row shows of it starts at its first cell (flush left), cut at the
 row's end and at `clip`. -/
@@ -258,7 +259,8 @@ def texMeasured (s : State) (got : Array ((String × Char) × Option Nat)) : Sta
 
 /-- The display map of buffer line `line` shown from buffer column `origin`: the identity unless
 the math preview is active and the line ends spans. A span LeAnTeX rejects shows its source; a
-drawn one takes the cells of its laid-out width. `also` is revealed too (a vertical move landing in it). -/
+drawn one takes the cells of its laid-out width. `also` is revealed too (a vertical move landing in
+it). -/
 def lineMapAt (s : State) (line origin : Nat) (also : Option Ideil.Lang.MathScan.MathSpan := none) :
     LineMap :=
   let text := s.buf.getLine line

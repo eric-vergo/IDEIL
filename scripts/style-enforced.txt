@@ -232,7 +232,6 @@ Ideil/UI/IconGap.lean
 Ideil/UI/Image.lean
 Ideil/UI/Markdown.lean
 Ideil/UI/MarkdownState.lean
-Ideil/UI/MathImg.lean
 Ideil/UI/MathView.lean
 Ideil/UI/MenuTree.lean
 Ideil/UI/Nav.lean

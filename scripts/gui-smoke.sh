@@ -78,8 +78,8 @@ r2="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" bash scr
 lang)  # round 4 C1: languages
 r3="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh tests/gui/lang_mouse.txt tests/fixtures/lang/sample.md)" && ! echo "$r3" | grep -q "^shot missing" && res="$res"$'\n'"$r3" || { echo "$r3"; echo "gui-smoke: FAIL (tests/gui/lang_mouse.txt)"; exit 1; }  # round 4 C1
 ;;
-m1_math)  # round 6 M1: the math preview without KaTeX
-rm1="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_MATH_PREVIEW=on IDEIL_KATEX=off IDEIL_MATH_ENGINE=katex" bash scripts/gui-drive.sh tests/gui/m1_math_mouse.txt tests/fixtures/math/Doc.lean)" && ! echo "$rm1" | grep -q "^shot missing" && res="$res"$'\n'"$rm1" || { echo "$rm1"; echo "gui-smoke: FAIL (tests/gui/m1_math_mouse.txt)"; exit 1; }  # math preview
+m1_math)  # round 6 M1: the math preview with the engine off
+rm1="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_MATH_PREVIEW=on" bash scripts/gui-drive.sh tests/gui/m1_math_mouse.txt tests/fixtures/math/Doc.lean)" && ! echo "$rm1" | grep -q "^shot missing" && res="$res"$'\n'"$rm1" || { echo "$rm1"; echo "gui-smoke: FAIL (tests/gui/m1_math_mouse.txt)"; exit 1; }  # math preview
 ;;
 math_store)  # the op store under a formula-dense window (QA10-QATX-01)
 wk="$out/math_store.work"; rm -rf "$wk"

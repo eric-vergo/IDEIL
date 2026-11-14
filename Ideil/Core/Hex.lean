@@ -11,8 +11,8 @@ entities, regex escapes, percent-decoding, cache keys and stub logs.
 
 Output **case is per caller and must not change**: theme files, the colour picker, GUI palette
 logs and percent-encoding print upper case (`hexByteUpper`, `rgbHexUpper`); cache keys
-(`TexMath`'s mask keys, `BlueprintCache` file names) and the stub's `ui …` log lines print lower case
-(`hexLower`). Both are compared byte-wise by tests and name files on disk.
+(`TexMath`'s mask keys, `BlueprintCache` file names) and the stub's `ui …` log lines print lower
+case (`hexLower`). Both are compared byte-wise by tests and name files on disk.
 -/
 
 namespace Ideil.Core.Hex
