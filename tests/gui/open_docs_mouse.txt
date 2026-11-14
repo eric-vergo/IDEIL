@@ -1,24 +1,26 @@
 # Round 4 B4: Open Documentation by mouse only (scripts/gui-smoke.sh r12, GUI_DRIVE_ENV="IDEIL_CHROME=on
 # IDEIL_WEB_TRACE=1 IDEIL_DOCS_BASE=file://<work>/docs/", on a copy of tests/fixtures/ok.lean, the
-# embedded engine on). Mouse-only: wait move mouse menu resize shot quit. A right press on `Nat` in
-# `def double (n : Nat) : Nat := 2 * n` (line 6, cell 50 7 at 140x40 with the sidebar, bar and chrome on)
-# opens the text menu; its `Open Documentation` row (cell 52 13) asks the engine, which resolves `Nat` to
+# embedded engine on). Mouse-only: wait move mouse menu resize shot quit, on text targets, each checked by an
+# `expect`. A right press on `Nat` in `def double (n : Nat) : Nat := 2 * n` (`@text:Nat)_:`)
+# opens the text menu; its `Open Documentation` row (`@chrome:`) asks the engine, which resolves `Nat` to
 # the toolchain's Init/Prelude.lean, so the web window opens <IDEIL_DOCS_BASE>Init/Prelude.html#Nat
 # (the smoke script serves a local page there and checks the trace; the real site is
-# https://leanprover-community.github.io/mathlib4_docs/Init/Prelude.html#Nat). The cells are pinned by
-# LeanTests/B4Docs.lean (`ScriptCells`). The web window is a separate NSWindow: the shots show the
-# main window.
+# https://leanprover-community.github.io/mathlib4_docs/Init/Prelude.html#Nat).
 resize 140 40
-wait 3000
-mouse press 50 7 right
-mouse release 50 7 right
-wait 400
+wait 1500
+expect 60000 progress = idle
+mouse press @text:Nat)_: right
+mouse release @text:Nat)_: right
+expect overlay ~ Open Documentation
+wait 300
 shot open_docs_menu.png
-mouse press 52 13
-mouse release 52 13
-wait 3500
+mouse press @chrome:Open_Documentation
+mouse release @chrome:Open_Documentation
+expect 20000 webtabs ~ Init/Prelude.html#Nat
+wait 1500
 shot open_docs_open.png
 menu View Close Web View
-wait 600
+expect webtabs !~ Prelude.html
+wait 300
 shot open_docs_closed.png
 quit

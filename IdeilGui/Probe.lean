@@ -36,6 +36,8 @@ the text on screen, the named targets) instead of on pixels.
   row of a file edited since its build), `; `-joined; their number.
 * `panel`, `sidebar`, `infoview`, `prefs`: the panel's tab and height (`hidden`), the side bar /
   infoview shown, the layout preferences.
+* `image`: the active image tab's zoom as its toolbar names it (`fit`, `300%`; `none` on another
+  tab).
 * `pinned`, `paused`, `goals`: the infoview's pin and pause, the goal lines.
 * `scratch`, `scratchrows`: the Scratchpad's input (a newline as `⏎`), its output rows
   (`cmd|ok|err|info: text`, ` / `-joined).
@@ -202,6 +204,7 @@ def value (s : State) (scr : Screen) (key : String) : String :=
     if !s.build.visible then "hidden" else
     s!"{(reprStr s.panel.tab).replace "Ideil.UI.PanelTab." ""} {(layout s).panel.h}"
   | ["sidebar"] => b2s s.prefs.sidebar
+  | ["image"] => if s.cur.kind.isImage then Image.scaleText s.cur.img.scalePct else "none"
   | ["infoview"] => b2s s.prefs.infoview
   | ["prefs"] => reprStr s.prefs
   | ["pinned"] => b2s s.infoState.pinned.isSome
