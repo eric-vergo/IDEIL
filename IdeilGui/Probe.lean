@@ -50,9 +50,9 @@ the text on screen, the named targets) instead of on pixels.
   texts; only the chrome's texts.
 * `targets`, `target <name>`, `targetrects`: every named target (`Ideil.UI.PxTargets`), one's
   `x y w h` (`none`), every target as `name x y w h` (`; `-joined; the golden masks).
-* `cursorpt`, `hover`, `window`: the text cursor's point, the pointer's hover point `x y` (both in
-  window points, `none`), the window the frame was laid out for (points; `cells <cols> <rows>`
-  without pixel chrome).
+* `cursorpt`, `hover`, `window`, `cell`: the text cursor's point, the pointer's hover point `x y`
+  (both in window points, `none`), the window the frame was laid out for (points; `cells <cols>
+  <rows>` without pixel chrome), the editor font's cell `w h` in hundredths of a point (`none`).
 * `hovertext`: the hover box's signature and doc (`none`).
 * `theme`, `follow`, `appearance`: the theme's name; following the macOS appearance (`on` / `off`)
   and the system's appearance last read (`light`, `dark`, `unread`); the window's appearance last
@@ -261,6 +261,9 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   | ["window"] => match s.pxGeom with  -- the window the frame was laid out for (points)
     | some g => s!"{g.winW} {g.winH}"
     | none => s!"cells {s.cols} {s.rows}"
+  | ["cell"] => match s.pxGeom with  -- the editor font's cell, hundredths of a point
+    | some g => s!"{g.cellW} {g.cellH}"
+    | none => "none"
   -- the theme designer's selection: `chrome.status bg`, `token.keyword`, `seed keyword`
   | ["theme"] => s.themeSpec.name
   | ["follow"] =>
