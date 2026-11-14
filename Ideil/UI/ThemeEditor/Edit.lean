@@ -197,6 +197,16 @@ def anchorRgb? (sp : ThemeSpec) (sd : Seed) : Option Rgb :=
   let st := sp.get sl
   rgbOf? (if ch == .fg then st.fg else st.bg)
 
+/-- The recipe as a design: without the names, which an edit changes to `<name> (edited)`. -/
+def design (r : ThemeRecipe) : ThemeRecipe := { r with nameDark := "", nameLight := "" }
+
+/-- The undo and redo histories after an edit of the theme `now` (the state before the edit): `now`
+pushed on undo (at most 100 entries kept) and redo cleared, unless the colour picker is open (its
+edits share the entry pushed when it opened). -/
+def pushUndo (te : ThemeEditorState) (now : ThemeSnap) : Array ThemeSnap × Array ThemeSnap :=
+  if te.picker.isSome then (te.undo, te.redo) else
+  ((if te.undo.size ≥ 100 then te.undo.extract 1 te.undo.size else te.undo).push now, #[])
+
 end ThemeEditor
 
 namespace State
@@ -234,7 +244,8 @@ def themeSnap (s : State) : ThemeSnap := { spec := s.themeSpec, recipe? := s.cur
 /-- Make recipe `r'` (an edit of the designer's recipe `r0`), whose spec in its mode is `sp` and
 environment `e`, the theme, live: the theme is renamed `<name> (edited)`, the previous theme goes
 on the undo history, and the slots whose style changed are remembered for the page pills' `●`
-counts. -/
+counts. An edit that changes the design but no style (a pin, a link to an equal colour) is an undo
+step of its own too. -/
 def applyDerived (s : State) (r0 r' : ThemeRecipe) (sp : ThemeSpec) (e : ThemeRecipe.Env) :
     State × Array Cmd :=
   let te := s.cur.themeEd
@@ -245,13 +256,13 @@ def applyDerived (s : State) (r0 r' : ThemeRecipe) (sp : ThemeSpec) (e : ThemeRe
   let s := if s.themeFollow.on && s.themeFollow.ofRecipe then
     { s with themeFollow := s.themeFollow.withRecipe r' } else s
   if sp.styles == old.styles then
-    (s.setThemeEd { te with recipe? := some r', env? := some e }, #[]) else
+    if te.recipe?.map design == some (design r') then
+      (s.setThemeEd { te with recipe? := some r', env? := some e }, #[]) else
+    let (undo, redo) := pushUndo te s.themeSnap
+    (s.setThemeEd { te with recipe? := some r', env? := some e, undo, redo }, #[.redraw]) else
   let changed := (sp.styles.zip old.styles).zipIdx.filterMap fun (((_, a), (_, b)), i) =>
     if a != b then some i else none
-  -- an open picker's edits share the entry pushed when it opened
-  let undo := if te.picker.isSome then te.undo else
-    (if te.undo.size ≥ 100 then te.undo.extract 1 te.undo.size else te.undo).push s.themeSnap
-  let redo := if te.picker.isSome then te.redo else #[]
+  let (undo, redo) := pushUndo te s.themeSnap
   let s := s.setTheme sp
   (s.setThemeEd { te with recipe? := some r', env? := some e, undo, redo, lastChanged := changed,
                           recipeFor := ThemePreview.specHash sp }, #[.redraw])

@@ -147,6 +147,7 @@ import LeanTests.ThPair
 import LeanTests.ThImport
 import LeanTests.ThBudget
 import LeanTests.ThHeader
+import LeanTests.ThFixes
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
@@ -332,6 +333,7 @@ The exit code, `none` when not asked for. -/
 private def thFixOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) :
     IO (Option UInt32) := do
   if (← IO.getEnv "IDEIL_THFIX_ONLY").isNone then return none
+  ThFixes.run ck
   ThRecipe.run ck
   ThRecipeJobs.run ck
   ThRecipeJobs.runScenes ck
