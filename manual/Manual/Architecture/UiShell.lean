@@ -211,7 +211,14 @@ task of its own, and the hooks only record what is wanted and look at what the t
   the answer is drawn in the first frame after it came. A caret that keeps moving (a held arrow key)
   is asked for once it has rested for 50 ms, VS Code's infoview delay, and only at the position it
   rests at; with one request in flight, a newer position replaces any that waited
-  ({name}`Ideil.UI.EngineBridge.GoalsPace`).
+  ({name}`Ideil.UI.EngineBridge.GoalsPace`). Goals are asked for while the file is still being
+  checked, as soon as the check has passed the caret's line: `goalsStep` takes apart whether the
+  bridge holds the current text (`stale`), whether the engine is elaborating, and its progress line
+  (`goalsReached`; `Local.elaborating`, `Local.progressAt`, counted only from a poll that holds the
+  current text), keeps the last goals marked `(updating…)` before that (`Local.goalsWhileBusy`), and
+  asks once more when the check ends (`Local.goalsWaitKey`). The document's text for an update, an
+  open or a restart is made in the operation's task (`EngineBridge.stateTextLater`), not on the main
+  thread.
 
 : The debounce
 

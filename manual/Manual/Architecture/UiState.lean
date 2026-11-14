@@ -252,7 +252,9 @@ Two files are the user interface's own formats, read and written by the project 
   (text tabs with a path inside the root; diff, theme, image, preview and web tabs never), and
   {name}`Ideil.UI.State.applySession` restores it as one `Cmd.openFile` per tab, the active tab
   last. A file of another version, or without a root, reads as nothing, so the editor opens empty
-  rather than with another project's tabs.
+  rather than with another project's tabs. `applySessionPrefs` notes the cell size it derived the
+  panes' cells at also before the window's size is known, so the first frame does not lay them out
+  again.
 
 Neither is written on every change. After every event the reducer compares the current value with
 the saved one ({name}`Ideil.UI.State.configKick`, {name}`Ideil.UI.State.sessionKick`), and one

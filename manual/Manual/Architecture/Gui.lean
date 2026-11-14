@@ -156,11 +156,16 @@ tab changes nothing: the wait itself runs the main run loop, where WebKit does i
 event a page sends (a navigation, a title, a click) ends the wait, so an idle page costs what an
 idle editor costs. Frames that only follow background work, such as the
 engine's progress, come at most twice a second once the user has not typed for 300 ms, so a long
-elaboration does not keep the app drawing at the display's rate. Before a frame, `present` sends
+elaboration does not keep the app drawing at the display's rate. An engine answer that brings new
+goals or workspace symbols is never held by that pacing: the bridge wakes the loop when it marks
+the answer finished (`EngineBridge.answerWake`, `answerWoke`; `Raylib.rlWake`, through
+`ideil_gui_wake_loop`), and the frame that shows it is an answer's frame (`Shell.answerFrame`,
+`TickIn.answer`). Before a frame, `present` sends
 what changed of the window's title, appearance (light or dark, from the theme), palette and pointer
 shape; it builds the frame's hit map, composes the screen ({name}`IdeilGui.screenOf`, the
 window's pure frame `Draw.frame`: the cells, the pixel chrome with the theme designer's preview
-embedded, a tooltip), draws it, records it for the scripted runs' probes, and makes the native web
+embedded, a tooltip), draws it, records it for the scripted runs' probes (in the test build only: `IdeilGui.Probe`
+keeps presented frames only when `Probe.wanted`; the product keeps none), and makes the native web
 views follow ({ref "arch-gui-web"}[Web Tabs]).
 
 The frame ends in `c/ideil_gui_trace.c`, which does raylib's `EndDrawing` in its steps, less the
@@ -178,7 +183,8 @@ lets the frame trace stamp the end of the frame's work and the swap. With `IDEIL
 drawn frame logs an `ft` line ({name}`IdeilGui.FrameTrace.line`: its step's start, the idle wait's
 wake, the Lean side's end and the backend's, the layout as drawn, the wheel events, the editor's
 scroll position `sp`, the scrolled pane's `lp` (the panes and lists that scroll by points, the
-OUTLINE section, the Key Reference and the scratchpad included) and the editor groups' width `gw` in
+OUTLINE section, the Key Reference and the scratchpad included; for a panel list, display rows,
+`PxScroll.listWindow`) and the editor groups' width `gw` in
 points) and the C side an `ftc` line (the work's end, the swap, the step's poll and the one before
 it, the arrival of the frame's first input at its GLFW callback, the pace) and an `fwh` line per
 scroll event; C and Lean read the same monotonic clock. `scripts/trace-stats.py` turns such a log
@@ -187,7 +193,8 @@ editor groups' width when the side bar first changes, the figures the Feel gates
 format is in the module docstring of `IdeilGui.FrameTrace`).
 
 Scroll events reach the reducer one by one, each with its own size: `c/ideil_gui_mbtn.c` queues
-every GLFW scroll callback with its offsets, `IdeilGui.Mouse.decode` makes one mouse event of each
+every GLFW scroll callback with its offsets (in hundredths, `hund`, whose Lean model is
+`IdeilGui.Mouse.wheelHund`: a NaN offset is no step), `IdeilGui.Mouse.decode` makes one mouse event of each
 (an event over both axes on its larger axis, the other kept as `Mouse.cross`), `Ideil.UI.update`
 gives it to the wheel's notch-or-trackpad classifier first, and every scrollable surface turns it
 into rows through `State.wheelRows` (`Ideil.UI.Wheel`: VS Code's 50 points a notch, a
