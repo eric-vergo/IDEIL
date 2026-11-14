@@ -15,7 +15,7 @@ Not merged on purpose (same name, different meaning): `isBlank` (`Comment`: spac
 (`EngineBridge`: up to the first newline; `RunGit`: the first non-blank line, trimmed;
 `BuildPanel`: a scroll position) and the two `ellipsize` rules (`Layout.ellipsize` keeps one cell
 for `…`, `UiMetrics.ellipsize` reserves the real advance of `…` and gives `""` when nothing else
-fits); both ellipsize rules share `takeWithin`.
+fits); both keep `takeWithin`'s prefix, in one pass over the text's start.
 -/
 
 namespace Ideil.Core.Text

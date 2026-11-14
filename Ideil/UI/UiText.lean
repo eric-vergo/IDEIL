@@ -118,12 +118,22 @@ def lineBox (m : UiMetrics) (size weight : Nat := 400) : Nat :=
     (if ((m.face? size weight).map (·.lineBox)).getD (size * 120) % 100 ≥ 50 then 1 else 0)
 
 /-- `s` cut to at most `w` points; a cut text ends in `…`, whose real advance is reserved — when
-no room is left besides it the result is `""` (unlike the cell rule `Layout.ellipsize`). -/
-def ellipsize (m : UiMetrics) (size weight : Nat) (s : String) (w : Nat) : String :=
-  if m.width size weight s ≤ w * 100 then s else
+no room is left besides it the result is `""` (unlike the cell rule `Layout.ellipsize`). One pass
+over the text's start, ended by the first character past `w` points (the kept part is
+`Ideil.Core.Text.takeWithin`'s prefix), so a row cut from a very long text reads only what it
+shows. -/
+def ellipsize (m : UiMetrics) (size weight : Nat) (s : String) (w : Nat) : String := Id.run do
   let budget := w * 100 - min (w * 100) (m.advance size weight '…')
-  let out := Ideil.Core.Text.takeWithin (m.advance size weight) s.toList budget
-  if out.isEmpty && budget == 0 then "" else String.ofList out ++ "…"
+  let mut used := 0
+  let mut kept : Array Char := #[]
+  let mut full := false
+  for ch in s.toSlice.chars do
+    let a := m.advance size weight ch
+    if used + a > w * 100 then
+      return if kept.isEmpty && budget == 0 then "" else String.ofList kept.toList ++ "…"
+    used := used + a
+    if !full && used ≤ budget then kept := kept.push ch else full := true
+  return s
 
 /-- A table from `Backend.uiAdvances`' answer for one face (line box first, then `chars`). -/
 def faceOf (size weight : Nat) (ans : Array Nat) : UiFace :=
