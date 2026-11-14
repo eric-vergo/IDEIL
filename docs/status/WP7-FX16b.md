@@ -74,6 +74,9 @@ brief (no PLAN-7 block). Preconditions FX13, FX-FE2, FX-TR2c, FX11 merged (marke
 - Static: style (0 enforced violations; the 15 left are in `docs/research/round7/c/probe/`, on main), brand,
   purity, layer, local_headers, gui-flow-check, proofs-check (122 theorems): PASS.
 - Not run: `qa.sh`, `accept.sh` (rule), the whole pty and GUI suites, the engine suite (untouched).
+- After merging main (`211584e2`, FX16a and FX-SC; BUGS.md: both blocks kept): the same build (889 and 1364
+  jobs) and the same stub, unit, fuzz, pty and static checks pass (FXTR2C 383/0, units 504/0); the flows
+  infoview_click, chrome_v3, targets PASS; goldens: all twelve 0 px (FX16a re-baselined `v3_6_find`).
 
 ## Docs to write
 
