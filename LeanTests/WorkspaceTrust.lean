@@ -8,6 +8,7 @@ import Ideil.UI.App.Commands
 import Ideil.UI.EngineBridge
 import LeanTests.RepoHardening
 import LeanTests.Support
+import LeanTests.Support.Ctors
 
 /-!
 # Workspace trust
@@ -37,7 +38,7 @@ The same marker project in the real app, restricted and then trusted, is the `tr
 
 namespace LeanTests.WorkspaceTrust
 
-open LeanTests.Support (Check withTempDir)
+open LeanTests.Support (Check withTempDir uncovered)
 open Ideil.Core Ideil.Term Ideil.UI
 
 /-! ## 1. The predicate over every command -/
@@ -83,7 +84,17 @@ def jobTable : List (AppJob × Effect) :=
    (.themeWork {} .generate none 0, .inProcess),
    (.themeMap .workbench (.cells 1 1) .gui {} {} 0, .inProcess),
    -- the theme designer's recipe end
-   (.importTheme p, .inProcess), (.exportTheme {} p, .inProcess)
+   (.importTheme p, .inProcess), (.exportTheme {} p, .inProcess),
+   -- the find bar's search over the buffer's lines and the symbols handed back, in process
+   (.findSearch 1 #["x"] {}, .inProcess), (.findCancel, .inProcess),
+   (.releaseSymbols #[], .inProcess),
+   (.themeDepth #[] (.cells 1 1) {} default {} none 0, .inProcess),
+   -- Help: Verify This Build checks IDEiL's own bundle with codesign
+   (.verifyBuild 1, .tool), (.verifyCancel 1, .inProcess),
+   (.leanOutline p 1 1 #[], .inProcess),
+   (.lexAhead p { hl := default, math := default, kind := .none, lines := #[], gen := 0 },
+     .inProcess),
+   (.outlineMerge p 1 1 #[] none true #[], .inProcess), (.symbolAt p 0 0 false, .inProcess)
    ]
 
 /-- A blueprint operation of every `BlueprintOp` constructor with its effect. -/
@@ -101,14 +112,18 @@ def cmdTable : List (Cmd × Effect) :=
    (.openUrl "https://example.invalid", .tool)] ++
   jobTable.map (fun (j, e) => (.io j, e)) ++ blueprintTable.map (fun (o, e) => (.blueprint o, e))
 
-/-- The indices `0 … n - 1` all occur in `xs`. -/
-private def coversCtors (xs : List Nat) (n : Nat) : Bool := (List.range n).all xs.contains
-
 /-- The predicate and the classification against the tables. -/
 def predicate (check : Check) : IO Unit := do
-  check "TR6 tables: a sample of every constructor (Cmd 16, AppJob 60, BlueprintOp 6)"
-    (coversCtors (cmdTable.map (·.1.ctorIdx)) 16 && coversCtors (jobTable.map (·.1.ctorIdx)) 60 &&
-     coversCtors (blueprintTable.map (·.1.ctorIdx)) 6) ""
+  -- the constructors read from the types: one added without a row fails here by name
+  let cmds := ctorNames% Cmd
+  let jobs := ctorNames% AppJob
+  let ops := ctorNames% BlueprintOp
+  let missing := uncovered cmds (cmdTable.map (·.1.ctorIdx)) ++
+    uncovered jobs (jobTable.map (·.1.ctorIdx)) ++ uncovered ops (blueprintTable.map (·.1.ctorIdx))
+  check s!"TR6 tables: a sample of every constructor (Cmd {cmds.size}, AppJob {jobs.size}, \
+      BlueprintOp {ops.size})"
+    (missing.isEmpty && cmds.size ≥ 16 && jobs.size ≥ 79 && ops.size ≥ 6)
+    s!"no row for {missing}"
   let wrong := cmdTable.filter fun (c, e) => c.effect != e
   check "TR6 Cmd.effect: every command classified as the table says" wrong.isEmpty
     s!"{wrong.map fun (c, e) => (repr c, repr c.effect, repr e)}"
