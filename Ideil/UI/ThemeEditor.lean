@@ -127,12 +127,13 @@ def clickable (s : State) (col row : Nat) : Bool :=
     let lrow := s.listRowAt rg col row s.hoverPt l
     if rg.toolbar.contains col row then
       let dx := col - rg.toolbar.x
-      (tools rg.toolbar.w).any (fun (x, label, _) => x ≤ dx && dx < x + label.length) ||
+      (tools s rg.toolbar.w).any (fun (x, label, _) => x ≤ dx && dx < x + label.length) ||
         (headerCtls s rg.toolbar.w).any fun (x, w, c) =>
           x ≤ dx && dx < x + w && c != .mode (shownMode s)
     else if rg.pages.contains col row then
       let dx := col - rg.pages.x
-      (pills s rg.pages.w).any fun (x, w, _) => x ≤ dx && dx < x + w
+      (1 ≤ dx && dx < 1 + (filterField s rg.pages.w).1) ||
+        (pills s rg.pages.w).any fun (x, w, _) => x ≤ dx && dx < x + w
     else if rg.list.contains col row then
       !((cardRect? s rg).any (·.contains col lrow)) &&
         match (pageRows s.cur.themeEd s.cur.themeEd.page)[listTop s rg + (lrow - rg.list.y)]? with

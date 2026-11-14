@@ -533,6 +533,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.themeRead sp? p) => s.themeReadMsg sp? p
   | .app (.themeOwner k sc sh o) => ThemePreview.ownerMsg s k sc sh o  -- the designer's preview
   | .app (.themePairs k ps) => ThemePreview.pairsMsg s k ps
+  | .app (.themeReach k bs) => ThemePreview.reachMsg s k bs
   | .app (.themeRecipe k r o) => s.recipeMsg k r o  -- the designer's recipe
   | .app (.themeDepth k ps) => ThemeCheck.depthMsg s k ps  -- the Check page at a reduced depth
   -- a VS Code colour theme imported (shown in the designer's preview) or exported

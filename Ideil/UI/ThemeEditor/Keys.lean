@@ -127,26 +127,30 @@ def checkPress (s : State) (row? : Option Row) (dx w clicks : Nat) : State × Ar
     | none => (s, #[])
   | _ => (s, #[])
 
-/-- Show page `tb`, selecting its first row unless the selection is on it. -/
+/-- Show page `tb`, selecting its first row (of those the filter keeps) unless the selection is
+on it and shown. -/
 def showPage (s : State) (tb : ThemeSlot.Tab) : State :=
   let te := s.cur.themeEd
   let s := s.setThemeEd { te with page := tb, cardOpen := false, wheelTop? := none, hint := "" }
-  if tb == .check then s.setThemeEd { s.cur.themeEd with checkSel := 0 } else
-  if pageOf te.sel == tb then s else
-  match (selectable tb)[0]? >>= fun i => (ThemeEditor.rows tb)[i]? >>= Row.sel? with
+  let te := s.cur.themeEd
+  if tb == .check then s.setThemeEd { te with checkSel := 0 } else
+  if pageOf te.sel == tb && (selRow? te tb).isSome then s else
+  match (selectableIn te tb)[0]? >>= fun i => (pageRows te tb)[i]? >>= Row.sel? with
   | some sel => s.select sel
   | none => s
 
-/-- Move the selection `d` selectable rows on the page. -/
+/-- Move the selection `d` selectable rows on the page (of those the filter keeps; from a
+selection the filter hides, to the first row going down, the last going up). -/
 def moveRow (s : State) (d : Int) : State :=
   let te := s.cur.themeEd
   if te.page == .check then s.moveCheck d else
-  let idx := selectable te.page
+  let idx := selectableIn te te.page
   if idx.isEmpty then s else
-  let cur := ((rowOf? te.page te.sel).bind fun r => idx.findIdx? (· == r)).getD 0
   let n := Int.ofNat idx.size
-  let j := (max 0 (min (n - 1) (Int.ofNat cur + d))).toNat
-  match (ThemeEditor.rows te.page)[idx[j]!]? >>= Row.sel? with
+  let j := match (selRow? te te.page).bind fun r => idx.findIdx? (· == r) with
+    | some cur => (max 0 (min (n - 1) (Int.ofNat cur + d))).toNat
+    | none => if d > 0 then 0 else idx.size - 1
+  match (pageRows te te.page)[idx[j]!]? >>= Row.sel? with
   | some sel =>
     let s := s.select sel
     s.setThemeEd { s.cur.themeEd with step? := none, probe? := none, hint := "" }
@@ -375,6 +379,28 @@ def openThemeEditor (s : State) : State × Array Cmd :=
     let s := { s with docs := s.docs.push doc, active := s.docs.size, focus := .editor }
     (s.selectSlotOf (Selection.seed .background).slotOf, #[.docSwitched])
 
+/-- The filter set to `q`, live: every page lists the rows it keeps (`pageRows`), the pills count
+them; the list goes back to the selection (or its top). -/
+def setFilter (s : State) (q : String) (typing : Bool) : State :=
+  let te := s.cur.themeEd
+  s.setThemeEd { te with filter := q, filtering := typing, wheelTop? := none, cardOpen := false,
+                         hint := if q.isEmpty && !typing then "Filter cleared" else "" }
+
+/-- A key while the filter takes typing: text is added and Backspace removes it, Esc clears the
+filter, Enter and the arrows end the typing (the filter stays; an arrow moves on the list). -/
+def filterKey (s : State) (k : Key) (m : Mods) : State :=
+  let te := s.cur.themeEd
+  match k with
+  | .char c => if m.ctrl || m.alt || c.toNat < 32 then s else s.setFilter (te.filter.push c) true
+  | .paste t =>
+    s.setFilter (te.filter ++ String.ofList (t.toList.filter fun c => c.toNat ≥ 32)) true
+  | .backspace => s.setFilter (te.filter.dropEnd 1).toString true
+  | .esc => s.setFilter "" false
+  | .enter | .tab => s.setThemeEd { te with filtering := false }
+  | .up | .down =>
+    (s.setThemeEd { te with filtering := false }).moveRow (if k == .up then -1 else 1)
+  | _ => s
+
 /-- Keys of the theme designer (before the key map). `none`: not the designer, or a key it leaves
 to the usual handling (Ctrl chords, function keys). -/
 def themeEditorKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
@@ -388,6 +414,8 @@ def themeEditorKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd
   | none =>
     -- an imported theme in the preview: Enter accepts, Esc cancels, viewing keys only
     if let some r := s.importKey? k m then some r else
+    -- the filter takes the typed text (Ctrl-S still saves)
+    if te.filtering && k != .ctrl 's' then some (s.filterKey k m, #[]) else
     let plain := !m.ctrl && !m.alt
     let s := s.setThemeEd { te with hint := "" }
     let te := s.cur.themeEd
@@ -397,6 +425,7 @@ def themeEditorKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd
     | .esc =>
       if te.step?.isSome then pure' (s.setThemeEd { te with step? := none })
       else if te.cardOpen then pure' (s.setThemeEd { te with cardOpen := false })
+      else if !te.filter.isEmpty then pure' (s.setFilter "" false)
       else some (s.closeTabNow s.active)
     | .enter =>
       match te.step?, te.probe? with
@@ -439,6 +468,8 @@ def themeEditorKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd
       | 's' => pure' (s.stepScene 1)
       | 'S' => pure' (s.stepScene (-1))
       | 'c' => pure' (s.hintMsg "c: the colour-blindness view is not available")
+      | 'C' => some s.stepContrast
+      | '/' => pure' (s.setFilter te.filter true)
       | 'q' => pure' s.stepDepth
       | 'F' => some s.fitToTheme
       | 'm' => some s.switchMode
@@ -547,7 +578,7 @@ def themeEditorPress (s : State) (m : Mouse) (pre : Array Cmd) : State × Array 
   | none =>
   if rg.toolbar.contains m.col m.row then
     let dx := m.col - rg.toolbar.x
-    match (tools rg.toolbar.w (importing s)).find? fun (x, label, _) =>
+    match (tools s rg.toolbar.w).find? fun (x, label, _) =>
         x ≤ dx && dx < x + label.length with
     | some (_, _, .undo) => let (s, c) := s.undoTheme; (s, pre ++ c)
     | some (_, _, .redo) => let (s, c) := s.redoTheme; (s, pre ++ c)
@@ -560,11 +591,17 @@ def themeEditorPress (s : State) (m : Mouse) (pre : Array Cmd) : State × Array 
       | some (_, _, .mode md) =>
         if md == shownMode s then (s, pre) else let (s, c) := s.switchMode; (s, pre ++ c)
       | some (_, _, .follow) => let (s, c) := s.toggleFollow; (s, pre ++ c)
+      | some (_, _, .contrast) => let (s, c) := s.stepContrast; (s, pre ++ c)
       | none => (s, pre)
   -- an imported theme in the preview: only the toolbar and the page pills act
   else if importing s && !rg.pages.contains m.col m.row then (s.importPressHint, pre)
   else if rg.pages.contains m.col m.row then
     let dx := m.col - rg.pages.x
+    let (fw, ft) := filterField s rg.pages.w
+    -- the filter (from the row's second cell): its `×` clears it, the rest takes typing
+    if 1 ≤ dx && dx < 1 + fw && !importing s then
+      if ft.endsWith " ×" && dx + filterClearW s ≥ 1 + fw then (s.setFilter "" false, pre)
+      else (s.setFilter te.filter true, pre) else
     match (pills s rg.pages.w).find? fun (x, w, _) => x ≤ dx && dx < x + w with
     | some (_, _, tb) => (s.showPage tb, pre)
     | none => (s, pre)
@@ -576,7 +613,7 @@ def themeEditorPress (s : State) (m : Mouse) (pre : Array Cmd) : State × Array 
       (m.col - rg.list.x) rg.list.w m.clicks
     (s, pre ++ c)
   else if inList then
-    match (ThemeEditor.rows te.page)[listTop s rg + (lrow - rg.list.y)]? >>= Row.sel? with
+    match (pageRows te te.page)[listTop s rg + (lrow - rg.list.y)]? >>= Row.sel? with
     | some sel =>
       let same := sel == te.sel
       let s := s.select sel

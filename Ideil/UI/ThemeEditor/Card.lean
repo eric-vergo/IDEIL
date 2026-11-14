@@ -39,7 +39,8 @@ deriving Inhabited
 
 /-- The measured pairs of slot channel `k`/`ch`, grouped by the other side, worst first; then the
 pairs whose drawn value is this channel but whose owner is another slot (the "via" rows). -/
-def cardPairs (c : Cache) (k : ThemeSlot) (ch : Paint.Channel) : Array CardPair := Id.run do
+def cardPairs (c : Cache) (k : ThemeSlot) (ch : Paint.Channel) (high : Bool := false) :
+    Array CardPair := Id.run do
   let mut own : Array CardPair := #[]
   let mut via : Array CardPair := #[]
   for (p, r?) in c.scoredPairs do
@@ -48,7 +49,8 @@ def cardPairs (c : Cache) (k : ThemeSlot) (ch : Paint.Channel) : Array CardPair 
     let mine := if ch == .fg then p.fg else p.bg
     let other := if ch == .fg then p.bg else p.fg
     let place := if p.where_.isEmpty then p.scene.key else s!"{p.where_}"
-    let row : CardPair := { other := paintText other, ratio := r, target := p.role.target, place }
+    let row : CardPair :=
+      { other := paintText other, ratio := r, target := p.role.target high, place }
     if paintSlot? mine == some (k, ch) then
       match own.findIdx? (·.other == row.other) with
       | some i => if r < own[i]!.ratio then own := own.set! i row
@@ -197,7 +199,7 @@ def cardLines (s : State) : Array String := Id.run do
       | some _ =>
         if notDrawn c k then out := out.push "  not drawn in the window with this theme"
         else
-          let ps := cardPairs c k ch
+          let ps := cardPairs c k ch s.contrastHigh
           if ps.isEmpty then out := out.push "  no measurable pair in the scenes"
           for p in ps do
             let side := if ch == .fg then "on" else "under"

@@ -191,7 +191,8 @@ def probeText (s : State) (x y : Nat) : String :=
         p.termMeasured s.themeSpec (renditionPal s) (renditionTerm s)
       let r := match markRatio? s mk with
         | some r =>
-          s!" · {verdict r mk.role.target} target {ratioText mk.role.target}" ++
+          let t := mk.role.target s.contrastHigh
+          s!" · {verdict r t} target {ratioText t}" ++
             (if viaTerm then s!" · {termMark}" else "")
         | none => " · not measurable"
       s!"{paintText fg}{rev}{on}{r} · {region}"

@@ -33,7 +33,15 @@ runner rebuilds the scenes, which is exact because scenes are pure and independe
 - `runProbe` (`AppJob.themeProbe`): the measured pairs of every scene at the reference size of the
   front end in use (GUI pairs from the composed GUI scene, `guiCells` pairs from the cell rendition
   under the GUI palette, terminal pairs otherwise); kept while its keys are current
-  (`pairsMsg`).
+  (`pairsMsg`);
+- `runReach` (`AppJob.themeReach`): the selection's reach when the step already drew the visible
+  frame again (a colour edit, another scene, a map decoded again), so that no step pays for both;
+  until it answers the outlines are pending (none drawn, never another slot's); kept while it is
+  what the visible cache needs (`reachMsg`).
+
+The scenes shown before at the visible size stay parked with their port and cache
+(`ThemeEditorState.parked`): showing one again draws it under the theme of the moment and keeps
+its map, owners and reach while their keys hold.
 
 ## References
 
@@ -152,37 +160,69 @@ def reachOf (p : Port) (sp : ThemeSpec) (real : Screen) (sel : Selection) : Arra
   | .ok bs => bs
   | .error _ => #[]
 
-/-- The visible frame and its map for `key`: the port rebuilt when the scene, its size or the
-rendition changed; the previous map kept when the value-probe key is unchanged (only colours
-changed), else the value probe decoded again, with the owner column merged again when the owner key
-and the shape are unchanged. -/
+/-- Whether a port (or a cache) was made for the scene, size and front end of `key`. -/
+def Port.fits (p : Port) (key : Key) : Bool := p.scene == key.scene && p.size == key.size &&
+  p.fe == key.fe
+
+/-- The most scenes kept parked (`ThemeEditorState.parked`): every scene. -/
+def parkedMax : Nat := Scene.Id.all.size
+
+/-- The designer state with the visible scene's port and cache parked when `key` shows another
+scene (or size, or rendition): parked entries of another size are dropped, and so is the one
+for `key`, which becomes the visible scene's. Returns that entry, when there was one. -/
+def park (te : ThemeEditorState) (key : Key) :
+    ThemeEditorState × Option (Port × Cache) :=
+  let out : Array (Port × Cache) := match te.port, te.preview with
+    | some p, some c => if p.fits key || c.frame.cols == 0 then #[] else #[(p, c)]
+    | _, _ => #[]
+  let rest := te.parked.filter fun (p, _) => p.size == key.size && !p.fits key &&
+    !out.any (fun (q, _) => q.scene == p.scene && q.fe == p.fe)
+  let back := te.parked.find? fun (p, c) => p.fits key && c.key.size == key.size
+  let kept := (out ++ rest).filter fun (p, _) => p.size == key.size
+  ({ te with parked := kept.extract 0 parkedMax }, back)
+
+/-- The visible frame and its map for `key`: the port taken from the visible scene, else from a
+parked one (`park`), else built; the scene's previous map kept when the value-probe key is
+unchanged (only colours changed), else the value probe decoded again, with the owner column merged
+again when the owner key and the shape are unchanged. The measured pairs and their scores are the
+visible cache's (they are every scene's). The flag says whether the frame changed in more than
+its colours (another scene, size or rendition, or a map decoded again). -/
 def refresh (te : ThemeEditorState) (key : Key) (sp : ThemeSpec) (vk ok : UInt64)
-    (m : UiMetrics) (live : Bool := false) : ThemeEditorState × Cache :=
+    (m : UiMetrics) (live : Bool := false) : ThemeEditorState × Cache × Bool :=
   let rfe := key.fe
-  let old? := te.preview
   let keep (c : Cache) : Cache :=
     { key, frame := Screen.blank 0 0, map := default, mapKeys := (vk, ok), shape := 0,
       owners := c.owners, pairs := c.pairs, pairsKeys := c.pairsKeys, ratios := c.ratios,
       scored := c.scored, termMeasured := c.termMeasured, reach := none }
   match key.size with
-  | .cells 0 _ | .cells _ 0 => (te, keep (old?.getD default))
+  | .cells 0 _ | .cells _ 0 => (te, keep (te.preview.getD default), true)
   | _ =>
-    let port := match te.port with
-      | some p => if p.scene == key.scene && p.size == key.size && p.fe == rfe then p
-          else portOf key.scene key.size rfe m
-      | none => portOf key.scene key.size rfe m
+    let cur := te.preview.getD default
+    let (te, back?) := park te key
+    -- the scene's own previous cache: the visible one, or the parked one
+    let (port, old?) := match te.port, back? with
+      | some p, _ =>
+        if p.fits key then (p, te.preview) else
+        match back? with
+        | some (q, c) => (q, some c)
+        | none => (portOf key.scene key.size rfe m, none)
+      | none, some (q, c) => (q, some c)
+      | none, none => (portOf key.scene key.size rfe m, none)
+    let moved := !(te.port.any (·.fits key))
     let frame := port.frame sp
     let realPal := port.pal sp
     let shown := if rfe == .gui then frame.resolve realPal else Screen.blank 0 0
-    let base := old?.getD default
+    -- every scene's pairs and scores: the visible cache's
+    let base := cur
     -- a live resize: the scene at its new size, its map and reach after the resize
     if live then
       ({ te with port := some port },
         { key, frame, shown, map := default, mapKeys := (0, ok), shape := 0, owners := base.owners,
           pairs := base.pairs, pairsKeys := base.pairsKeys, ratios := base.ratios,
-          scored := base.scored, termMeasured := base.termMeasured, reach := none }) else
+          scored := base.scored, termMeasured := base.termMeasured, reach := none }, true) else
     let same := old?.any fun c => c.key.scene == key.scene && c.key.size == key.size &&
       c.key.fe == key.fe && c.mapKeys.1 == vk && c.frame.cols > 0
+    let own := old?.getD default
     let (map, shape) := match old?, same with
       | some c, true => (c.map, c.shape)
       | _, _ =>
@@ -197,10 +237,10 @@ def refresh (te : ThemeEditorState) (key : Key) (sp : ThemeSpec) (vk ok : UInt64
           | none => mp
         (mp, shape)
     ({ te with port := some port },
-      { key, frame, shown, map, mapKeys := (vk, ok), shape, owners := base.owners,
+      { key, frame, shown, map, mapKeys := (vk, ok), shape, owners := own.owners,
         pairs := base.pairs, pairsKeys := base.pairsKeys, ratios := base.ratios,
         scored := base.scored, termMeasured := base.termMeasured,
-        reach := if same then base.reach else none })
+        reach := if same then own.reach else none }, moved || !same)
 
 /-- The size the visible scene is laid out at: in the GUI with pixel chrome the preview's points
 with the window's cell metrics (its geometry otherwise, in focus: a scene is frozen), else the
@@ -251,11 +291,13 @@ def kick (s : State) (live : Bool := false) : State × Array Cmd := Id.run do
   let ok := Paint.ownerKey sp {}
   if live then
     if te.preview.any (·.key == key) then return (s, #[])
-    let (te, c) := refresh te key sp vk ok s.uiMetrics (live := true)
+    let (te, c, _) := refresh te key sp vk ok s.uiMetrics (live := true)
     return (s.setThemeEd (otherStep s { te with preview := some c } key), #[])
-  let (te, c) := match te.preview with
+  -- `redrawn`: the visible frame was drawn again this step
+  let (te, c, redrawn) := match te.preview with
     | some c =>
-      if c.key == key && c.mapKeys.1 == vk then (te, c) else refresh te key sp vk ok s.uiMetrics
+      if c.key == key && c.mapKeys.1 == vk then (te, c, false)
+      else refresh te key sp vk ok s.uiMetrics
     | none => refresh te key sp vk ok s.uiMetrics
   let mut te := te
   let mut c := c
@@ -277,13 +319,24 @@ def kick (s : State) (live : Bool := false) : State × Array Cmd := Id.run do
                         hint := "The theme changed: the edits waiting for its recipe were dropped" }
       te := { te with recipeWant? := some key.spec }
       -- (`F` asks for a fit of the theme as it is, never the theme file's recipe)
-      cmds := cmds.push (.io (.themeRecipe sp (s.themeCustom? == some sp && !te.fitAsked) key.spec))
+      -- (`F` keeps the Contrast control's level it was pressed at)
+      cmds := cmds.push (.io (.themeRecipe sp (s.themeCustom? == some sp && !te.fitAsked) key.spec
+        (if te.fitAsked then te.fitContrast? else none)))
   -- the theme designer's recipe end
-  -- the reach of the selection
+  -- the reach of the selection: drawn now when the visible frame is the one already shown, else
+  -- (another scene, a map decoded again, a colour edit) by the reach job, its outlines pending
+  -- until it answers, so that one step never pays for both
   if c.frame.cols > 0 then
     let rk : ReachKey := { sel := te.sel, scene := te.scene, size, valueKey := vk, ownerKey := ok }
     if (c.reach.map (·.1)) != some rk then
-      if let some p := te.port then c := { c with reach := some (rk, reachOf p sp c.frame te.sel) }
+      c := { c with reach := none }
+      if !redrawn then
+        if let some p := te.port then
+          c := { c with reach := some (rk, reachOf p sp c.frame te.sel) }
+      else if te.reachWant? != some rk then
+        te := { te with reachWant? := some rk }
+        cmds := cmds.push (.io (.themeReach te.scene size rfe sp (nudged sp te.sel) s.uiMetrics
+          rk.digest))
     -- the owner column of the visible scene
     if !c.map.owned && te.ownerWant? != some (ok, te.scene, c.shape) && c.map.paints.size > 0 then
       te := { te with ownerWant? := some (ok, te.scene, c.shape) }
@@ -323,6 +376,36 @@ def ownerMsg (s : State) (ownerKey : UInt64) (scene : Scene.Id) (shape : UInt64)
             map := c.map.withOwners owners, owners := some (ownerKey, shape, owners) } } }
       else { d with themeEd := te }
     | none => { d with themeEd := te }, #[])
+
+/-- The reach job's work: the scene built for `fe` at `size`, drawn under `sp` and under `nudged`
+(`sp` with the selection alone nudged), and the merged boxes of what differs (`reachOf`). -/
+def runReach (scene : Scene.Id) (size : Size) (fe : ThemeSlot.FrontEnd) (sp nudged : ThemeSpec)
+    (m : UiMetrics) : Array Paint.Box :=
+  let p := portOf scene size fe m
+  match Paint.diffBoxes (p.frame sp) (p.frame nudged) (p.pal sp) (p.pal nudged) p.placement with
+  | .ok bs => bs
+  | .error _ => #[]
+
+/-- `AppMsg.themeReach`: keep the selection's reach when it was made for what the visible cache
+needs now (`key`, `ReachKey.digest`); drop it otherwise (the next step asks again). -/
+def reachMsg (s : State) (key : UInt64) (boxes : Array Paint.Box) : State × Array Cmd :=
+  (s.mapAllDocs fun d =>
+    if d.kind != .themeEditor then d else
+    let te := d.themeEd
+    match te.reachWant? with
+    | none => d
+    | some rk =>
+      if rk.digest != key then d else
+      let te := { te with reachWant? := none }
+      match te.preview with
+      | some c =>
+        let now : ReachKey :=
+          { sel := te.sel, scene := te.scene, size := c.key.size, valueKey := c.mapKeys.1,
+            ownerKey := c.mapKeys.2 }
+        if now == rk && c.key.scene == rk.scene && c.frame.cols > 0 then
+          { d with themeEd := { te with preview := some { c with reach := some (rk, boxes) } } }
+        else { d with themeEd := te }
+      | none => { d with themeEd := te }, #[])
 
 /-- `AppMsg.themePairs`: keep the measured pairs when their keys are the edited theme's; drop them
 otherwise (the theme changed while the job ran: the next step issues a new one). -/

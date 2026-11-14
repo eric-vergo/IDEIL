@@ -38,7 +38,7 @@ open ThDesigner (base openD feed key runJobs ted cacheOf)
 
 /-- The recipe jobs among `cmds`. -/
 def recipeJobs (cmds : Array Cmd) : Array (ThemeSpec × Bool × UInt64) :=
-  cmds.filterMap fun | .io (.themeRecipe sp f k) => some (sp, f, k) | _ => none
+  cmds.filterMap fun | .io (.themeRecipe sp f k _) => some (sp, f, k) | _ => none
 
 /-- The answer to recipe job (`sp`, `key`) as the runner gives it for the file contents `c?`. -/
 def answer (s : State) (sp : ThemeSpec) (key : UInt64) (c? : Option ThemeFile.Contents := none) :
