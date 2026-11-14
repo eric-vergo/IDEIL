@@ -35,8 +35,18 @@ DM3, FX-PV: merged (`/tmp/ideil-merged/`). Sources: `/tmp/ideil-qa/QA-BN-result.
       (`LibraryScan.folderErrors`). The settings-folder readers (config, commands, session,
       theme) are FX-THb's bounded reader. Tests: Library `unreadable` (3 checks; 73/0), pty
       scenario 141 (TUI).
-- [ ] 5. (item 2) `ideil --verify-build` output made safe.
-- [ ] 6. (item 1) the terminal editor: identity slot, nothing after the signature, its signature.
+- [x] 5. (item 2) `Report.text`: every line through `VerifyBuild.safeLine`
+      (`Ideil.Term.Screen.safeChar`: C0/DEL as pictures, C1 as U+FFFD, bidi and invisible as
+      markers). Tests: BuildVerifyTests (planted ESC, BEL, CSI, C1, U+202E), verify-build.sh (planted
+      name: no control byte, the name reads), pty `test_planted_name_prints_no_control_sequence`.
+- [x] 6. (item 1) the terminal editor beside the app: `editorProblems` (slot = `stampedSlot`
+      identity, nothing after the signature, a signature at all) and `codesign --verify --strict` on
+      the editor (`verifySignature … (deep := false)`); the reference `build-manifest.py check` the
+      same (`editor_problems`, `codesign_problem`, selftest +4). `scopeLine` in the dialog and the
+      printed report. The fixture stamps and signs its editor after the manifest, as the bundle
+      step does (default editor: the engine library, a small program with a slot). Tests:
+      verify-build.sh the four cases + the re-signed control + fresh "its signature valid" (PASS);
+      BuildVerifyTests 67/0 (+10); pty test_verify_build 4 OK.
 - [ ] 7. (item 4) dmg-build without /Volumes; the `.DS_Store` race.
 - [ ] 8. (item 3) dialog bodies wrapped by measured width; the Verify table.
 - [ ] 9. (item 7) Update dialog names tabs with unsaved changes.

@@ -13,6 +13,7 @@ this repository.
 """
 
 import os
+import pty
 import re
 import shutil
 import subprocess
@@ -123,6 +124,36 @@ class VerifyBuildTest(unittest.TestCase):
         a.wait_for_not(r"Verify This Build")
         a.send_keys("x")
         a.wait_for(r"xdef a")
+
+    def test_planted_name_prints_no_control_sequence(self):
+        """A file name planted in the app with escape sequences (retitle the terminal, clear the
+        screen, change the colour): `ideil --verify-build` run in a pseudo-terminal sends no escape
+        or bell byte, and the name still reads, its controls as pictures, under Other files."""
+        name = "x\x1b]0;PWNED\x07\x1b[2J\x1b[31mred"
+        with open(os.path.join(self.dir, "IDEiL.app/Contents/Resources", name), "w"):
+            pass
+        pid, fd = pty.fork()
+        if pid == 0:
+            os.environ["IDEIL_CONFIG"] = "off"
+            os.execv(self.bin, [self.bin, "--verify-build"])
+        out = bytearray()
+        while True:
+            try:
+                chunk = os.read(fd, 65536)
+            except OSError:
+                break
+            if not chunk:
+                break
+            out += chunk
+        _, status = os.waitpid(pid, 0)
+        os.close(fd)
+        self.assertEqual(os.waitstatus_to_exitcode(status), 1, out)
+        self.assertNotIn(b"\x1b", out)
+        self.assertNotIn(b"\x07", out)
+        text = out.decode("utf-8", "replace")
+        self.assertIn("Contents/Resources/x\u241b]0;PWNED\u2407\u241b[2J\u241b[31mred: not in "
+                      "BUILD-OUTPUTS.json", text)
+        self.assertRegex(text, r"Other files +differs")
 
 
 if __name__ == "__main__":
