@@ -768,10 +768,11 @@ file := "Build-bundle-and-gate-scripts"
 : `scripts/par.py` (code)
 
   Run a list of shell jobs on N workers, one log per job, and report them in list order; fewer at
-  once under load, at most a few heavy ones together, late ones last. Why not Lean: Python, not
-  Lean: a small process pool for the shell test runners (bash 3.2 on macOS has no `wait -n`).
-  Licence: Apache-2.0. Defines `default_jobs`, `slot_count`, `try_slot`, `give_slot`, `heavy_cap`,
-  `load_avg`, `allowed_jobs`, `read_jobs`, `main`.
+  once under load, at most a few heavy ones together, late ones last; each job's process group
+  ended with the job. Why not Lean: Python, not Lean: a small process pool for the shell test
+  runners (bash 3.2 on macOS has no `wait -n`). Licence: Apache-2.0. Defines `default_jobs`,
+  `slot_count`, `try_slot`, `give_slot`, `heavy_cap`, `load_avg`, `end_group`, `Reaper`,
+  `allowed_jobs`, `read_jobs`, `main`.
 
 : `scripts/trace-stats.py` (code)
 
@@ -1324,6 +1325,14 @@ file := "Test-suites-and-harness"
   `scripts/qa.sh` names the checks a retried stage failed on its first attempt: its
   `first_failures` function on planted logs. Why not Lean: Shell, not Lean: it tests a shell
   function of a shell script on files. Licence: Apache-2.0. Defines `names`.
+
+: `tests/build/par_groups.sh` (code)
+
+  `scripts/par.py` ends each job's process group with the job: a job's background child and the
+  grandchild of a wrapper that `timeout --foreground` killed are gone when it returns; a process
+  outside the jobs' groups is untouched. Why not Lean: Shell, not Lean: it drives a Python runner
+  with shell jobs and watches their processes. Licence: Apache-2.0. Defines `cleanup`, `alive`,
+  `report`.
 
 : `tests/engine/watchdog.sh` (code)
 

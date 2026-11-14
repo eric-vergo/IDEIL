@@ -138,6 +138,7 @@ if [ $FAILED -eq 0 ]; then
   tstage crashdump-selftest 60 bash scripts/crashdump-check.sh selftest  # round 6 X1
   tstage home-guard-selftest 60 python3 -I scripts/home_guard.py selftest  # round 6 F-6: a planted write fails
   tstage qa-retry-selftest 60 bash tests/build/qa_first_failures.sh  # round 6 F-6: a retry names the failed checks
+  tstage par-selftest 60 bash tests/build/par_groups.sh  # par.py ends each job's process group with the job
   tstage docs-selftest 60 bash scripts/docs-build.sh --selftest  # an unresolved {ref}, an example's warning
   stage engine-unit-build 600 lake build --wfail ideil-engine-test
   # proofs stage begin: the theorems about IDEiL's code (proofs/, its own Lake package): built with
@@ -229,12 +230,14 @@ if [ ${#T[@]} -gt 0 ]; then
       cp "$LOG_DIR/$n.stderr.log" "$LOG_DIR/$n.first.stderr.log" 2>/dev/null
       firstfail="$(first_failures "$LOG_DIR/$n.first.log" "$LOG_DIR/$n.first.stderr.log")"
       [ -n "$firstfail" ] && echo "   first attempt failed: $firstfail (logs $n.first.log, $n.first.stderr.log)"
-      # a shard runs again exactly the units it claimed (IDEIL_TEST_RERUN)
-      if IDEIL_TEST_RERUN=1 bash -c "$(cat "$LOG_DIR/$n.cmd")" >"$log" 2>"$LOG_DIR/$n.stderr.log"; then
-        st="ok(retried${firstfail:+; first run failed: $firstfail})"
-      else
-        st="FAIL($?)"
-      fi
+      # a shard runs again exactly the units it claimed (IDEIL_TEST_RERUN); through scripts/par.py, so the retry's
+      # process group ends with it as the first attempt's did
+      printf '%s\tIDEIL_TEST_RERUN=1 %s >%q 2>%q\n' "$n" "$(cat "$LOG_DIR/$n.cmd")" "$log" "$LOG_DIR/$n.stderr.log" \
+        >"$LOG_DIR/$n.retry.tsv"
+      python3 -I scripts/par.py -j 1 --no-slot '*' --logs "$LOG_DIR/par-retry" --title retry "$LOG_DIR/$n.retry.tsv" \
+        >>"$LOG_DIR/par.out" 2>&1
+      rst="$(awk -F'\t' -v f="$n" '$1 == f { print $2 }' "$LOG_DIR/par-retry/summary.tsv" 2>/dev/null)"
+      if [ "$rst" = ok ]; then st="ok(retried${firstfail:+; first run failed: $firstfail})"; else st="${rst:-FAIL(2)}"; fi
     fi
     # a failed test binary's result names the checks that failed (its FAIL lines)
     if [ "${st%%(*}" = FAIL ]; then
@@ -259,7 +262,7 @@ fi
 stage crashdump 300 bash scripts/crashdump-check.sh compare "$LOG_DIR/crashdump.before"  # round 6 X1
 
 # the results in the serial run's order (the build stages ran before the parallel test stages)
-ORD=(build unit-build unit unit-timing gui-test-build $(for k in $(seq 1 "$GUI_SHARDS"); do echo "gui-$k"; done) gui-timing th-provenance purity brand-selftest brand crashdump-selftest home-guard-selftest qa-retry-selftest docs-selftest
+ORD=(build unit-build unit unit-timing gui-test-build $(for k in $(seq 1 "$GUI_SHARDS"); do echo "gui-$k"; done) gui-timing th-provenance purity brand-selftest brand crashdump-selftest home-guard-selftest qa-retry-selftest par-selftest docs-selftest
   engine-unit-build engine-unit style doc-check abbrev-sync theme-sync icon-sync dmg-art-sync dmg-layout dmg-build menu-check-guard feature-coverage pty docs crashdump)
 SORTED=()
 for o in "${ORD[@]}"; do for r in "${RESULTS[@]}"; do [ "${r%%=*}" = "$o" ] && SORTED+=("$r"); done; done
