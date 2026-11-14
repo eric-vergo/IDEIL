@@ -71,6 +71,11 @@ tag := "tui-differences"
   panel, {kbd}[Alt-Enter] for Quick Fix, and {kbd}[F9] for the infoview. {kbd}[Alt] keys arrive as
   {kbd}[Esc] followed by the key, so {kbd}[Esc] then {kbd}[b] is also a word left.
 
+  The string control sequences a terminal sends (OSC, DCS, APC, PM and SOS: answers to queries,
+  for instance) are never typed into the text, whatever their length; one that never ends is
+  dropped after 5 s of silence. `ESC ]`, `ESC P`, `ESC X`, `ESC ^` and `ESC _` alone become their
+  {kbd}[Alt] chords after 50 ms.
+
 : Menus
 
   The {kbd}[≡] at the top left opens the menus; the terminal's menus add {menu}[File ▸ Quit]
@@ -85,7 +90,9 @@ tag := "tui-differences"
 
   The side bar starts hidden (it also hides below 100 columns), and the chrome is simpler: the
   panes are drawn with box characters, the status bar shows its items as text. All panes still
-  work, and {kbd}[Ctrl-B], {kbd}[F9], {kbd}[F10] and {kbd}[Alt-\`] show them.
+  work, and {kbd}[Ctrl-B], {kbd}[F9], {kbd}[F10] and {kbd}[Alt-\`] show them. A long message
+  wraps onto up to three rows over the editor, right of the side bar, so the side bar's last rows
+  stay visible.
 
 : Mouse
 

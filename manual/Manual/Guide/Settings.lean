@@ -122,6 +122,15 @@ file. Each file can still be moved or turned off on its own with an environment 
 {ref "environment"}[Environment Variables]. With `IDEIL_THEME=off` the theme editor's {menu}[Save]
 writes nothing and says so. Deleting a file resets what it held.
 
+Each of these files is read only when it is a regular file (a symbolic link to one is followed),
+holds UTF-8 text and is within its size: 1 MiB for `config`, `commands`, `scratch`, `recent`,
+`projects` and `trust`, 4 MiB for a session and for `theme.conf`. Otherwise the message line says
+once what was not read, why, and what is used instead (`theme.conf not read: it is larger than 4
+MiB; the default theme is used`), and the default is used. IDEiL writes each file to a temporary
+file beside it (`<file>.<pid>-<n>.tmp`), flushes it to the disk and renames it into place, so a
+crash or a power cut leaves the old file or the new one, never a part; files it creates can be read
+by you only (mode 0600). Temporary files left by an IDEiL that is gone are removed.
+
 # Without a Settings Folder
 %%%
 tag := "no-settings-folder"
