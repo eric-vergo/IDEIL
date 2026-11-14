@@ -236,6 +236,13 @@ inductive AppJob where
   /-- **Remove** item `id`'s folder `path` to the Trash and drop its trust record
   (`Project.Library.remove`; answer: `AppMsg.libraryDone`). -/
   | libraryRemove (id : String) (path : System.FilePath)
+  -- Verify This Build (`Ideil/UI/RunVerify.lean`)
+  /-- Check the app this program belongs to against its build manifests
+  (`Project.BuildVerify.check`; answers: `AppMsg.verifyProgress` while it runs, then
+  `AppMsg.verifyDone`). -/
+  | verifyBuild (run : Nat)
+  /-- Cancel check `run` (no answer of its own: the check answers that it was cancelled). -/
+  | verifyCancel (run : Nat)
   /-- The syntactic outline (`Outline.symbols .lean`) of `lines`, text version `gen` of the tab of
   `path`, computed in a task: a large file's scan does not hold up a frame (answer:
   `AppMsg.leanOutline`). -/

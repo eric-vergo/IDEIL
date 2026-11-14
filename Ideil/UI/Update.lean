@@ -539,6 +539,8 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.libraryScanned sc) => s.libraryScannedMsg sc
   | .app (.libraryProgress id ph p) => s.libraryProgressMsg id ph p
   | .app (.libraryDone id op ok msg inst?) => s.libraryDoneMsg id op ok msg inst?
+  | .app (.verifyProgress run p) => s.verifyProgressMsg run p
+  | .app (.verifyDone run r) => s.verifyDoneMsg run r
   | .app (.autoBlueprintDone r ok m) => s.autoBlueprintDoneMsg r ok m  -- Extract from Code
   -- the generated blueprint site
   | .app (.codeSiteDone r ok refused m d) => s.codeSiteDoneMsg r ok refused m d

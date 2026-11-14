@@ -19,7 +19,8 @@ Two system calls the engine's shared-runtime worker needs (`Ideil.Engine.SharedR
   (`runtimeIsShared`).
 
 Verify This Build (`Ideil.Project.BuildVerify`) hashes the app's files with `sha256File` too, and a
-program's normalised bytes with `sha256Bytes`.
+program's normalised bytes with `sha256Bytes`, and finds the identity slot in a program with
+`bytesFind`.
 -/
 
 namespace Ideil.Rt
@@ -30,6 +31,11 @@ or read. -/
 
 /-- The lowercase hex sha256 of `b` (`""` on a system without CommonCrypto). -/
 @[extern "ideil_sha256_bytes"] opaque sha256Bytes (b : @& ByteArray) : String
+
+/-- The first index at or after `start` where `needle` occurs in `hay`, else `hay.size` (the C
+library's `memmem`: a Lean loop over a 200 MB program took seconds). -/
+@[extern "ideil_bytes_find"]
+opaque bytesFind (hay needle : @& ByteArray) (start : USize) : USize
 
 /-- The path of the loaded image (executable or library) that defines the Lean runtime; `""` when
 the system does not say. -/

@@ -7,6 +7,7 @@ import Ideil.UI.App
 import Ideil.UI.EngineBridge
 import Ideil.UI.Launch
 import Ideil.Project.BlueprintCache
+import Ideil.Project.BuildVerify
 
 /-!
 # The `ideil` terminal editor
@@ -14,7 +15,9 @@ import Ideil.Project.BlueprintCache
 The entry point of `ideil`, IDEiL's terminal UI: parses the command line, picks the engine,
 kernel route and checker (flag, then `IDEIL_ENGINE` / `IDEIL_KERNEL` / `IDEIL_CHECKER`, then the
 default), creates the engine bridge and runs the shared shell loop (`Ideil.UI.App`) on the
-terminal. `ideil --blueprint-status DIR` prints the blueprint's freshness without the editor.
+terminal. `ideil --blueprint-status DIR` prints the blueprint's freshness without the editor, and
+`ideil --verify-build [APP]` checks the app this program belongs to (or `APP`) against its build
+manifests, as Help: Verify This Build does (`Ideil.Project.BuildVerify`).
 
 Two roots call `Ideil.Cli.main`: `ProductMain.lean` (the product, `ideil-product`, shipped as
 `ideil`) and `Main.lean` (the test build `ideil`, which honours the test hooks of
@@ -29,6 +32,7 @@ open Ideil.UI
 def usage : String :=
   s!"IDEiL {Ideil.version}\nusage: ideil [--engine embedded|supervised|external|off] \
      [--kernel cpp|lean4lean|skip] [--checker con-leche|leanchecker|off] [folder] [file.lean...]\n\
+     or: ideil --verify-build [IDEiL.app]  (Help: Verify This Build, printed)\n\
      env: IDEIL_ENGINE (default supervised), IDEIL_KERNEL (default cpp), \
      IDEIL_CHECKER (default con-leche), IDEIL_DEBOUNCE_MS (default 200),\n\
      IDEIL_EVAL_GUARD (warn|external|off, default warn), \
@@ -64,6 +68,17 @@ def main (args : List String) : IO UInt32 := do
     let (text, code) ← Ideil.Project.BlueprintCache.statusReport dir
     IO.println text
     return code
+  -- Verify This Build without the editor: the app around this program, or the one named
+  if args.head? == some "--verify-build" then
+    let app? ← match args with
+      | [_] => Ideil.Project.BuildVerify.locate
+      | [_, a] => pure (some (System.FilePath.mk a))
+      | _ => IO.eprintln usage; return 2
+    let r ← match app? with
+      | some a => Ideil.Project.BuildVerify.check a
+      | none => pure { error? := some Ideil.Project.BuildVerify.noApp }
+    IO.println r.text
+    return if r.ok then 0 else 1
   let some (flags, args) := parseArgs {} args
     | IO.eprintln usage; return 2
   Launch.cleanStale  -- per-process files of killed instances, a day old

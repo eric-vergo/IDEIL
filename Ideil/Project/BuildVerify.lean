@@ -330,16 +330,20 @@ def fill (b : ByteArray) (o n : Nat) (v : UInt8) : ByteArray := Id.run do
   for i in [o:min (o + n) b.size] do b := b.set! i v
   return b
 
-/-- The first index at or after `start` where `needle` occurs in `hay`. -/
-def find? (hay needle : ByteArray) (start : Nat := 0) : Option Nat := Id.run do
-  if needle.size == 0 then return some start
-  let first := needle[0]!
+/-- The first index at or after `start` where `needle` occurs in `hay` (`Ideil.Rt.bytesFind`). -/
+def find? (hay needle : ByteArray) (start : Nat := 0) : Option Nat :=
+  if start + needle.size > hay.size then none else
+  let i := (Ideil.Rt.bytesFind hay needle start.toUSize).toNat
+  if i + needle.size ≤ hay.size then some i else none
+
+/-- The same search as `find?`, in Lean: the specification `find?` is tested against. -/
+def findSpec? (hay needle : ByteArray) (start : Nat := 0) : Option Nat := Id.run do
+  if needle.size == 0 then return (if start ≤ hay.size then some start else none)
   let mut i := start
   while i + needle.size ≤ hay.size do
-    if hay[i]! == first then
-      let mut j := 1
-      while j < needle.size && hay[i + j]! == needle[j]! do j := j + 1
-      if j == needle.size then return some i
+    let mut j := 0
+    while j < needle.size && hay[i + j]! == needle[j]! do j := j + 1
+    if j == needle.size then return some i
     i := i + 1
   return none
 
@@ -432,12 +436,26 @@ def appOf (exe : System.FilePath) : IO (Option System.FilePath) := do
   if ← isRealDir beside then return some beside
   return none
 
+/-- What the check says when this program is not part of an app. -/
+def noApp : String :=
+  "this program is not part of an app (a development build has no build manifests)"
+
 /-- The app this program belongs to (`appOf` the running executable), if any. -/
 def locate : IO (Option System.FilePath) := do
   let some exe ← (try some <$> IO.appPath catch _ => pure none) | return none
   appOf exe
 
 /-! ## The check -/
+
+/-- The ids of the checks that were cancelled (`cancel`). -/
+initialize cancelled : IO.Ref (Array Nat) ← IO.mkRef #[]
+
+/-- Cancel check `run` (it ends at its next file). -/
+def cancel (run : Nat) : IO Unit :=
+  cancelled.modify fun a => if a.contains run then a else a.push run
+
+/-- Whether check `run` was cancelled. -/
+def isCancelled (run : Nat) : IO Bool := return (← cancelled.get).contains run
 
 /-- The group a path of BUILD-OUTPUTS.json belongs to: 0 source, 1 build record, 2 programs,
 3 other files. -/

@@ -17,6 +17,7 @@ import Ideil.UI.ThemeCheck
 import Ideil.UI.LibraryState
 import Ideil.UI.Nav
 import Ideil.UI.LexAhead
+import Ideil.UI.VerifyBuild
 
 /-!
 # Async shell answers
@@ -221,6 +222,11 @@ inductive AppMsg where
   /-- `AppJob.outlineMerge path gen`: the engine outline of the tab of `path` merged with the
   syntactic one, for text version `gen`. -/
   | outlineMerge (path : System.FilePath) (gen : Nat) (symbols : Array UISymbol)
+  -- Verify This Build (`Ideil/UI/RunVerify.lean`)
+  /-- A running `AppJob.verifyBuild run`: how far it is. -/
+  | verifyProgress (run : Nat) (p : VerifyBuild.Progress)
+  /-- `AppJob.verifyBuild run` ended: its report (cancelled, could not run, or the groups). -/
+  | verifyDone (run : Nat) (r : VerifyBuild.Report)
 
 deriving Repr, BEq, Inhabited
 
