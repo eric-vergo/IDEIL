@@ -11,6 +11,7 @@ import Ideil.UI.BlueprintFresh
 import Ideil.Core.Hex
 import Ideil.Project.ConfigDir
 import Ideil.Project.Tree
+import Ideil.Project.JsonCap
 
 /-!
 # Blueprint freshness: the fingerprint and its cache
@@ -147,7 +148,7 @@ def srcDirs (lakefile : String) : Array String := Id.run do
 
 /-- The `dir` of every `"type": "path"` package in a `lake-manifest.json`. -/
 def pathPackages (manifest : String) : Array String := Id.run do
-  let some j := (Json.parse manifest).toOption | return #[]
+  let some j := (JsonCap.parse manifest).toOption | return #[]
   let some ps := (j.getObjVal? "packages").toOption.bind (·.getArr?.toOption) | return #[]
   let mut out := #[]
   for p in ps do
@@ -506,7 +507,7 @@ def loadIn (d? : Option System.FilePath) (root : System.FilePath) : IO (Option R
   try
     let f := fileIn d canon
     unless ← Ideil.Rt.IO.fileExists f do return none
-    let j ← IO.ofExcept (Json.parse (← Ideil.Rt.IO.readFile f))
+    let j ← IO.ofExcept (JsonCap.parse (← Ideil.Rt.IO.readFile f))
     if (j.getObjValAs? String "format").toOption != some formatTag then return none
     let some rj := (j.getObjVal? "record").toOption | return none
     let r ← IO.ofExcept (FromJson.fromJson? rj : Except String Record)

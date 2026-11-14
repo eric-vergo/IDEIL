@@ -15,6 +15,7 @@ import LeanTests.R6B3Client
 import LeanTests.SpawnClass
 import LeanTests.LakeReuse
 import LeanTests.DocumentPool
+import LeanTests.KeptEngines
 import LeanTests.HeaderDiags
 import LeanTests.EmbeddedRefusal
 import LeanTests.LakeReuseProbe
@@ -835,6 +836,24 @@ def bigMessageTests (r : IO.Ref Result) : IO Unit := do
     (sc.any fun d => (d.message.splitOn "more bytes of this message not shown").length == 2)
     s!"{repr (sc.map (·.message.length))}"
   eng.shutdown
+  -- a child of the `#eval` writing 20 MB into the worker's output (no line break): the report that
+  -- line swallowed is lost, the file says so, and the status is not left busy
+  let eng2 ← Supervised.create exe ({} : Worker.Args).toList 60000
+  eng2.openDoc "/tmp/ideil-fx16a-flood.lean"
+    "def flood : IO Unit := do\n  let c ← IO.Process.spawn { cmd := \"/bin/sh\", args := #[\"-c\", \
+      \"head -c 20000000 /dev/zero | tr '\\\\000' a\"], stdout := .inherit }\n  discard c.wait\n\n\
+      #eval flood\n"
+  -- no `waitIdle`: its answer may be the message the long line swallows
+  let mut st2 ← eng2.status
+  let mut ds3 ← eng2.diagnostics
+  for _ in [0:900] do
+    if ds3 == #[Supervised.lostMessagesDiag] && !st2.busy then break
+    IO.sleep 100
+    st2 ← eng2.status
+    ds3 ← eng2.diagnostics
+  check r "A3 a line over the cap: the file shows the lost report and the status is not busy"
+    (ds3 == #[Supervised.lostMessagesDiag] && !st2.busy) s!"busy={st2.busy} {ds3.size}"
+  eng2.shutdown
   check r "A3 the diagnostic shown when a report was lost all the same says so"
     (Supervised.lostMessagesDiag.severity == .error &&
       Supervised.lostMessagesDiag.message.startsWith "The engine's report for this file was larger \
@@ -1073,9 +1092,10 @@ def embeddedScratchGuardTests (r : IO.Ref Result) : IO Unit := do
 /-- Runs every engine test group and prints the totals; the exit code is 1 on any failure.
 `--lake-reuse-probe FILE…` runs the open-to-engine probe instead (`LeanTests.LakeReuseProbe`);
 `--scratch` only the scratchpad's checks; `--document-pool` only the document pool's checks
-(`LeanTests.DocumentPool`); `--header-diags` only the header's diagnostics across edits
-(`LeanTests.HeaderDiags`); `--embedded-refusal` only the embedded engine's refusal of precompiled
-code (`LeanTests.EmbeddedRefusal`); `--shared-runtime`
+(`LeanTests.DocumentPool`); `--kept-engines` only the kept tabs' checks (`LeanTests.KeptEngines`);
+`--lake-reuse` only the reused Lake lookup's (`LeanTests.LakeReuse`); `--header-diags` only the
+header's diagnostics across edits (`LeanTests.HeaderDiags`); `--embedded-refusal` only the embedded
+engine's refusal of precompiled code (`LeanTests.EmbeddedRefusal`); `--shared-runtime`
 only the shared-runtime worker's (`LeanTests.SharedRuntime`); `--lake-setup` only
 the checks of what Lake's file setup gives the engines (`LeanTests.LakeServerSetup`); `--external`
 only the external engine's and the client's (`LeanTests.ExternalEngine`, `LeanTests.R6B3Client`);
@@ -1178,6 +1198,22 @@ def main (args : List String) : IO UInt32 := do
     IO.println s!"document-pool: {res.passed} passed, {res.failed} failed\
       {← LeanTests.Support.notComparableNote}"
     return if res.failed == 0 then 0 else 1
+  if args == ["--lake-reuse"] then
+    -- the Lake lookup reused across a project's files alone
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.Support.trustFixtureRoots
+    LeanTests.LakeReuse.run (fun n ok d => check r n ok d)
+    let res ← r.get
+    IO.println s!"lake-reuse: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
+  if args == ["--kept-engines"] then
+    -- a kept tab's text, key, kind and trust alone
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.Support.trustFixtureRoots
+    LeanTests.KeptEngines.run (fun n ok d => check r n ok d)
+    let res ← r.get
+    IO.println s!"kept-engines: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
   if args == ["--project-toolchain"] then
     -- which program runs for a project, and its control files read before trust, alone
     let r ← IO.mkRef ({} : Result)
@@ -1248,6 +1284,7 @@ def main (args : List String) : IO UInt32 := do
   LeanTests.ToolchainSources.run (fun n ok d => check r n ok d)  -- toolchain sources: no question
   LeanTests.ProjectToolchain.run (fun n ok d => check r n ok d)  -- the project's toolchain only
   LeanTests.DocumentPool.run (fun n ok d => check r n ok d)  -- a worker per open tab
+  LeanTests.KeptEngines.run (fun n ok d => check r n ok d)  -- a kept tab's text, key, kind, trust
   LeanTests.HeaderDiags.run (fun n ok d => check r n ok d)  -- the header's diagnostics
   LeanTests.EmbeddedRefusal.run (fun n ok d => check r n ok d)  -- embedded and precompiled code
   -- the shared-runtime worker (last: it switches the run's worker choice and restores it)

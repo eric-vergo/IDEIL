@@ -14,7 +14,9 @@ flows, which asserted nothing, still passed. This check keeps them honest, from 
   * a flow that acts (`key`, `type`, `mouse`, `move`, `menu`, `web`) has at least one `expect`;
   * an `expect` pattern has no run of spaces (the parser joins the words of a step with one space,
     so such a pattern never matches as written);
-  * a flow named `*_mouse.txt` is mouse-only: no `key` or `type` step.
+  * a flow named `*_mouse.txt` is mouse-only: no `key` or `type` step;
+  * `scripts/docs-shots.sh` without names takes no mouse-only flow (`docs_*_mouse.txt` are
+    `scripts/gui-smoke.sh`'s flows, not pictures of the manual): its `--list` is read.
 
 The allow-lists below name the few files that must keep a position or may go without an `expect`,
 each with its reason.
@@ -26,6 +28,7 @@ Python, not Lean: a gate over plain text that must run without a build; it write
 """
 import os
 import re
+import subprocess
 import sys
 import tempfile
 
@@ -98,6 +101,20 @@ def embed_errors(rel, text):
     return errs
 
 
+def docs_shots_errors(root):
+    """The mouse-only flows `scripts/docs-shots.sh` under `root` would take without names (none when
+    the script is absent)."""
+    sh = os.path.join(root, "scripts", "docs-shots.sh")
+    if not os.path.exists(sh):
+        return []
+    r = subprocess.run(["bash", sh, "--list"], capture_output=True, text=True, timeout=60)
+    if r.returncode != 0:
+        return ["scripts/docs-shots.sh --list: exit %d %s" % (r.returncode, r.stderr.strip())]
+    return ["scripts/docs-shots.sh: a run without names takes tests/gui/docs_%s.txt, a mouse-only "
+            "flow of scripts/gui-smoke.sh, not a picture of the manual" % n
+            for n in r.stdout.split() if n.endswith("_mouse")]
+
+
 def check(root):
     """Every fault under `root`, and the number of flows and runner sources read."""
     errs = []
@@ -125,6 +142,7 @@ def check(root):
     stale = [k for k in list(ALLOW_POSITIONS) + list(ALLOW_NO_EXPECT)
              if not os.path.exists(os.path.join(root, k))]
     errs += ["%s: on an allow-list but missing (remove its row)" % k for k in stale]
+    errs += docs_shots_errors(root)
     return errs, len(flows), srcs
 
 
@@ -159,6 +177,22 @@ def selftest():
         runner = [e for e in errs if e.startswith("scripts/runner.sh")]
         if len(runner) != 1 or "70 3" not in runner[0]:
             bad.append("the printed step of a runner: %s" % runner)
+        # docs-shots: a stand-in that lists a mouse-only flow, and the real script on the plants
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(t, "scripts", "docs-shots.sh"), "w") as h:
+            h.write('[ "$1" = --list ] && printf "welcome\\nbutton_mouse\\n"\n')
+        if not any("docs_button_mouse.txt" in e for e in docs_shots_errors(t)):
+            bad.append("docs-shots: a listed mouse-only flow not caught")
+        with open(os.path.join(here, "docs-shots.sh")) as src:
+            real = src.read()
+        with open(os.path.join(t, "scripts", "docs-shots.sh"), "w") as h:
+            h.write(real)
+        for f in ("docs_x_mouse.txt", "docs_y.txt"):
+            with open(os.path.join(t, "tests", "gui", f), "w") as h:
+                h.write("shot y.png\n")
+        got = docs_shots_errors(t)
+        if got:
+            bad.append("docs-shots: the real script takes a mouse-only flow: %s" % got)
     for b in bad:
         print("gui-flow-check selftest:", b)
     print("gui-flow-check selftest: %s" % ("FAIL" if bad else "PASS"))

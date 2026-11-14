@@ -1,8 +1,8 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The product's stand-ins for the GUI's C test objects (lakefile.lean's ideil_gui_hooks_a: in-process input,
- * background and watched instances, the scripted GUI's page queries, the size probe, whether a step script
- * runs), so that IDEiL.app links none of them: each does nothing, and reads no environment variable. The
+ * background and watched instances, the scripted GUI's page queries and queue flood, the size probe, whether a
+ * step script runs), so that IDEiL.app links none of them: each does nothing, and reads no environment variable. The
  * shared code calls them as in the test build (c/ideil_gui_keys.c, c/ideil_gui_mbtn.c, c/ideil_gui_menu.m,
  * c/ideil_gui.c, c/ideil_gui_input.c, IdeilGui.Raylib). C: they replace C and Objective-C entry points. */
 #ifdef __APPLE__
@@ -23,6 +23,12 @@ int ideil_gui_scripted(void) { return 0; }
 LEAN_EXPORT lean_obj_res ideil_gui_webview_query(uint32_t i, b_lean_obj_arg tag, b_lean_obj_arg js,
     lean_obj_arg w) {
   (void)i; (void)tag; (void)js; (void)w;
+  return lean_io_result_mk_ok(lean_box(0));
+}
+/* No queue flood (c/ideil_gui_testhooks.c): the product runs no script that asks it. */
+LEAN_EXPORT lean_obj_res ideil_gui_webview_flood(uint32_t i, uint32_t n, b_lean_obj_arg link,
+    lean_obj_arg w) {
+  (void)i; (void)n; (void)link; (void)w;
   return lean_io_result_mk_ok(lean_box(0));
 }
 #endif

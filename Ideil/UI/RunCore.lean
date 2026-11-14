@@ -101,9 +101,10 @@ def deleteWord (s : State) (f : Buffer → Buffer) : State × Array Cmd :=
   s.editDelete fun b => b.deleteRange (f b).cur b.cur
 
 /-- Whether a quit asks first: a command runs in the terminal panel, or there are unsaved buffers
-and either no copies are kept (`backupsOn` off) or the setting `askToSaveOnQuit` is on. -/
+and either no copies are kept (`backupsOn` off) or the setting `askToSaveOnQuit` is on, or the
+quit would lose the Scratchpad's input (`scratchUnkept`: copies are on but cannot be written). -/
 def quitAsks (s : State) : Bool :=
-  (s.term.busy && s.term.alive) ||
+  (s.term.busy && s.term.alive) || s.scratchUnkept ||
     (s.anyDirty && (!s.backupsOn || s.configSaved.askToSaveOnQuit.getD false))
 
 /-- The quit command (`Command.quit`, the menu, the key): ask first when `quitAsks`, else quit,

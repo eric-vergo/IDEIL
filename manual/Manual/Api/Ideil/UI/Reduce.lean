@@ -33,6 +33,12 @@ tag := "api-Ideil.UI.Reduce-defs"
 
 {apiDecl Ideil.UI.State.keyOf}
 
+{apiDecl Ideil.UI.State.scratchInputName}
+
+{apiDecl Ideil.UI.State.scratchUnkept}
+
+{apiDecl Ideil.UI.State.quitNames}
+
 {apiDecl Ideil.UI.State.quitPromptFor}
 
 {apiDecl Ideil.UI.State.quitDialog}

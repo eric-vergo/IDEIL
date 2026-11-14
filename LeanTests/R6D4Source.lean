@@ -43,8 +43,9 @@ private def jumpChecks (check : Check) : IO Unit := do
      RunWebJump.parse? "ideil:source/%2Fetc%2Fhosts:1:1" == some (.ownSource "/etc/hosts" 1 1) &&
      RunWebJump.parse? "ideil:source/no-line" == none &&
      RunWebJump.parse? "lean:source/A/B.lean:3:0" == some (.source "A/B.lean" 3 0)) ""
-  -- the link from a web tab (the manual) asks for the file
-  let (s1, _) := state.openWebTab "http://127.0.0.1:9/API-Reference/" "IDEiL Documentation"
+  -- the link from a web tab (the manual, served by the documentation server) asks for the file
+  let docs := { state with site := { state.site with docsUrl? := some "http://127.0.0.1:9/" } }
+  let (s1, _) := docs.openWebTab "http://127.0.0.1:9/API-Reference/" "IDEiL Documentation"
   let id := (s1.curWeb?.map (·.id)).getD 0
   let (_, c2) := evs s1 [.app (.webEvent "focus" id "page"),
       .app (.webEvent "jump" id "ideil:source/Ideil/Core/Buffer.lean:23:1")]

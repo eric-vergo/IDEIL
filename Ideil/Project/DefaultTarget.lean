@@ -158,8 +158,11 @@ def parseLean (text : String) : Option (Array Pat) := Id.run do
   let mut out := #[]
   let mut found := false
   let mut i := 0
-  while i < ls.size do
-    let t := ls[i]!.trimAscii.toString
+  -- each step moves on by at least one line
+  for _ in [0:ls.size] do
+    if i ≥ ls.size then break
+    let t := (ls[i]?.getD "").trimAscii.toString
+    let mut next := i + 1
     if t.startsWith "@[default_target]" then
       -- the declaration: on the same line after the attribute, or on the next line
       let rest := (t.drop "@[default_target]".length).trimAscii.toString
@@ -172,8 +175,8 @@ def parseLean (text : String) : Option (Array Pat) := Id.run do
           found := true
           let mut tgt : Target := { name := unquote name }
           let mut k := j
-          while k < ls.size do
-            let b := ls[k]!.trimAscii.toString
+          for _ in [j:ls.size] do
+            let b := (ls[k]?.getD "").trimAscii.toString
             if b.startsWith "@[" || b.startsWith "lean_lib" || b.startsWith "lean_exe" ||
                 b.startsWith "require" || b.startsWith "package" || b.startsWith "target" ||
                 b.startsWith "extern_lib" || b.startsWith "script" then break
@@ -187,10 +190,9 @@ def parseLean (text : String) : Option (Array Pat) := Id.run do
               tgt := { tgt with pats? := some ps }
             k := k + 1
           out := out ++ tgt.pats
-          i := k
-          continue
+          next := k
       | _ => pure ()
-    i := i + 1
+    i := next
   return if found then some out else none
 
 /-- The default targets' patterns of the workspace's lakefile (`none`: not readable or not

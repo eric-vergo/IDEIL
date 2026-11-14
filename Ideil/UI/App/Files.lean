@@ -296,17 +296,19 @@ def copyCurrent (outs : Std.HashMap String (UInt64 × CopyResult)) (w : WantedCo
 
 /-- The unsaved tabs of `st` whose current text is in no copy written durably and read back
 (`copyOutcomes`), with why: the tabs that can have no copy (`copyPlan`), and those whose last copy
-write failed, was refused or wrote an older text. The scratchpad's input line is not among them.
+write failed, was refused or wrote an older text; the Scratchpad's input too, by
+`State.scratchInputName`, when its copy is not current (a page's code has none and is not named).
 Call it after the writes were waited for (`keepCopies`). -/
 def uncopied (st : State) : IO (Array Uncopied) := do
   let plan ← copyPlan st
   let outs ← copyOutcomes.get
   let mut out := plan.skipped
   for (w, name) in plan.wanted do
-    if w.head.kind == .scratch || copyCurrent outs w then continue
+    if copyCurrent outs w then continue
     let why := match outs[w.path.toString]? with
       | some (_, .written) | none => "no copy of its current text was written"
       | some (_, r) => r.why
+    let name := if w.head.kind == .scratch then State.scratchInputName else name
     out := out.push { name, why, copy := some w.path }
   return out
 

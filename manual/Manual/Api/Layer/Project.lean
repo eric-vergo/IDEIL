@@ -28,6 +28,7 @@ import Manual.Api.Ideil.Project.Git
 import Manual.Api.Ideil.Project.Ignore
 import Manual.Api.Ideil.Project.Ilean
 import Manual.Api.Ideil.Project.IleanRefs
+import Manual.Api.Ideil.Project.JsonCap
 import Manual.Api.Ideil.Project.Library
 import Manual.Api.Ideil.Project.OwnSource
 import Manual.Api.Ideil.Project.Recovery
@@ -98,6 +99,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.Project.Ilean"}[`Ideil.Project.Ilean`] — Built modules' `.ilean` files
 * {ref "api-Ideil.Project.IleanRefs"}[`Ideil.Project.IleanRefs`] — Find All References across the
   built modules
+* {ref "api-Ideil.Project.JsonCap"}[`Ideil.Project.JsonCap`] — JSON read from a project
 * {ref "api-Ideil.Project.Library"}[`Ideil.Project.Library`] — The Library on disk: its folder, the
   catalogue, Get, Update and Remove
 * {ref "api-Ideil.Project.OwnSource"}[`Ideil.Project.OwnSource`] — IDEiL's own source
@@ -170,6 +172,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.Project.Ilean}
 
 {include 1 Manual.Api.Ideil.Project.IleanRefs}
+
+{include 1 Manual.Api.Ideil.Project.JsonCap}
 
 {include 1 Manual.Api.Ideil.Project.Library}
 
