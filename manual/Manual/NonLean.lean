@@ -136,9 +136,11 @@ file := "Terminal-and-system-shims-C"
   1 MiB at a time (the toolchain's 170 MB runtime library in a tenth of a second), and the file of
   the loaded image that holds the Lean runtime (the executable when linked statically,
   libleanshared.dylib on the shared runtime), from which the worker knows it may load Lake's
-  plugins. Why not Lean: C: CommonCrypto's digest and dladdr are system C APIs the toolchain does
-  not reach; a sha256 in Lean over 170 MB would cost seconds. Licence: Apache-2.0. Defines
-  `ideil_sha256_file`, `ideil_runtime_image`.
+  plugins; for Verify This Build (Ideil.Project.BuildVerify) the same digest over bytes in memory
+  (a program normalised before it is hashed) and memmem to find the identity slot in a 200 MB
+  program. Why not Lean: C: CommonCrypto's digest and dladdr are system C APIs the toolchain does
+  not reach; a sha256 in Lean over 170 MB would cost seconds. Licence: Apache-2.0. Defines `hex`,
+  `ideil_sha256_file`, `ideil_sha256_bytes`, `ideil_bytes_find`, `ideil_runtime_image`.
 
 : `c/ideil_engine_rt.c` (code)
 
@@ -1280,6 +1282,35 @@ file := "Test-suites-and-harness"
   origin set, built), a package at another revision or changed (replaced), --pins, and the real
   pins equal to the shared test projects'. Why not Lean: Shell, not Lean: it drives a shell script,
   git and lake on scratch trees. Licence: Apache-2.0. Defines `ok`, `has`.
+
+: `tests/build/verify-build.sh` (code)
+
+  Verify This Build through `ideil --verify-build` on a small test app it makes (`fixture`: a
+  program, the stamped engine library, the source with its MANIFEST, a manual, Info.plist,
+  BUILD-INPUTS.json, BUILD-OUTPUTS.json written by the reference, signed ad hoc, the terminal
+  editor beside it): a fresh app matches and the reference agrees; flipped bytes in a resource, a
+  program, the source and the manual, a missing and an extra file, a link, a changed terminal
+  editor, damaged manifests and a path out of the app are each reported. Why not Lean: Shell, not
+  Lean: it builds the test app with the bundle step's own tools (codesign, the reference script,
+  identity.sh) and runs the built `ideil` as a user would. Licence: Apache-2.0. Defines `fixture`,
+  `flip`, `ok`, `run`, `ref`, `variant`, `says`.
+
+: `tests/build/rebuild-compare.sh` (code)
+
+  The second-folder rebuild: the shipped programs built from this commit in another folder under a
+  scratch home, compared with this checkout's build after the manifests' normalisation, each
+  difference named; `--compare A B` compares two build folders only. Why not Lean: Shell, not Lean:
+  it drives git, Lake and the bundle step's normalisation from outside the build. Licence:
+  Apache-2.0. Defines `compare`.
+
+: `tests/pty/test_verify_build.py` (code)
+
+  Terminal tests of Help: Verify This Build: the terminal editor beside a test app runs the command
+  from the palette, shows the report in a dialog (matches; a flipped byte named) and gives the same
+  result as `ideil --verify-build`; Esc closes it. Why not Lean: Python because the tests drive the
+  real binary through a pseudo-terminal from outside the process under test, and Python's
+  `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository. Licence: Apache-2.0.
+  Defines `VerifyBuildTest`.
 
 : `tests/build/local_headers.sh` (code)
 

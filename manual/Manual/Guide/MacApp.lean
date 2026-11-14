@@ -108,6 +108,11 @@ tag := "help-menu"
   {kbd}[Down] and the wheel scroll it, {kbd}[Esc] or a click outside closes it. The
   {ref "key-reference"}[Key Reference] chapter has the same table for the app and the terminal.
 
+: {menu}[Help ▸ Verify This Build] — {cmd}[Help: Verify This Build]
+
+  Checks the app against the records of what went into it and what came out, file by file, and
+  says whether it matches ({ref "verify-this-build"}[Verify This Build]).
+
 : {menu}[Help ▸ About IDEiL] — {cmd}[Help: About IDEiL]
 
   The version. In the app's menu it is macOS's About panel, with the credits.

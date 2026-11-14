@@ -11,6 +11,7 @@ import Ideil.Project.Docs
 import Ideil.Project.OwnSource
 import Ideil.Project.Git
 import Ideil.Project.Library
+import Ideil.Project.BuildVerify
 import Ideil.Project.ScratchFile
 import Ideil.Project.Search
 import Ideil.Project.Serve
@@ -522,6 +523,23 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
       return Event.app (.libraryDone id .remove ok msg)
     sh := { sh with jobs := sh.jobs.push t }
   -- the Library end
+  -- Verify This Build begin: the check off the frame, its progress at most every 100 ms, Cancel
+  | .verifyBuild run =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let last ← IO.mkRef 0
+      let emit (p : VerifyBuild.Progress) : IO Unit := do
+        let now ← IO.monoMsNow
+        if now ≥ (← last.get) + 100 || p.done == p.total then
+          last.set now
+          pushStreamed (.app (.verifyProgress run p))
+      let r ← match ← Ideil.Project.BuildVerify.locate with
+        | some app =>
+          Ideil.Project.BuildVerify.check app emit (Ideil.Project.BuildVerify.isCancelled run)
+        | none => pure { error? := some Ideil.Project.BuildVerify.noApp }
+      return Event.app (.verifyDone run r)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .verifyCancel run => Ideil.Project.BuildVerify.cancel run
+  -- Verify This Build end
   return sh
 
 end Ideil.UI

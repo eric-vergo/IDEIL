@@ -1,0 +1,173 @@
+#!/usr/bin/env bash
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Verify This Build (Ideil.Project.BuildVerify; docs/decisions/WP7-PV4-verify-this-build.md) on small
+# test apps, through `ideil --verify-build`, the command's printed form:
+#   bash tests/build/verify-build.sh fixture DIR [TERMINAL]
+#       make DIR/IDEiL.app, a small app as scripts/bundle-app.sh lays one out (a program, the engine
+#       library stamped with an identity, the source with its MANIFEST, a manual, other files,
+#       Info.plist naming the identity, BUILD-INPUTS.json), DIR/ideil (a copy of TERMINAL, default
+#       .lake/build/bin/ideil-engine-rt) beside it, BUILD-OUTPUTS.json written by the reference
+#       (scripts/build-manifest.py outputs), then signed ad hoc as the bundle step signs;
+#   bash tests/build/verify-build.sh
+#       the checks: a fresh test app matches (and the reference's check agrees); a flipped byte in a
+#       resource, in a program, in the shipped source and in the manual, a missing file, an extra
+#       file, a symbolic link, a changed terminal editor, a damaged manifest and a manifest naming a
+#       path outside the app are each reported, naming the file or the rule; a restamped identity is
+#       not a difference of the program (the signature check names it); the reference's check fails
+#       on each changed copy too.
+# Exit status: 0 when every check passes, 1 otherwise (each failure named), 2 on bad usage.
+# Shell, not Lean: it builds the test app with the bundle step's own tools (codesign, the reference
+# script, identity.sh) and runs the built `ideil` as a user would.
+set -u
+source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/crashpad-off.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # HOME is a scratch directory
+root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root" || exit 1
+
+# fixture DIR [TERMINAL]: the test app (see the header)
+fixture() {
+  local t="$1" term="${2:-$root/.lake/build/bin/ideil-engine-rt}"
+  local a="$t/IDEiL.app" r="$t/IDEiL.app/Contents/Resources"
+  rm -rf "$t"; mkdir -p "$a/Contents/MacOS" "$a/Contents/Frameworks" "$r/src/Ideil" "$r/docs/html-multi/x" || return 1
+  cp "$root/.lake/build/bin/ideil-engine-rt" "$a/Contents/MacOS/IDEiL" || return 1
+  cp "$root/.lake/build/lib/libideil_engine.dylib" "$a/Contents/Frameworks/libideil_engine.dylib" || return 1
+  cp -c "$term" "$t/ideil" 2>/dev/null || cp "$term" "$t/ideil" || return 1
+  printf 'def a := 1\n' >"$r/src/Ideil/A.lean"
+  printf 'int b;\n' >"$r/src/b.c"
+  printf 'body { }\n' >"$r/other.css"
+  printf '<html>manual</html>\n' >"$r/docs/html-multi/index.html"
+  printf 'x { }\n' >"$r/docs/html-multi/x/y.css"
+  local body sh ih id
+  body="$(cd "$r/src" && python3 -I -c 'import hashlib, sys
+for f in sys.argv[1:]:
+    d = open(f, "rb").read()
+    print(f"{hashlib.sha256(d).hexdigest()}  {len(d)}  {f}")' Ideil/A.lean b.c)"
+  sh="$(printf '%s\n' "$body" | shasum -a 256 | cut -d' ' -f1)"
+  cat >"$r/BUILD-INPUTS.json" <<J
+{
+  "compiler": {}, "flavour": "test", "raylib": {"pinned": true}, "schema": "ideil-build-inputs/1",
+  "sdk": {}, "settings": {}, "toolchain": {"name": "leanprover/lean4:v4.35.0"}, "vendored": {},
+  "source": {"commit": "0123456789abcdef0123456789abcdef01234567", "dirty": false, "manifest_sha256": "$sh"}
+}
+J
+  ih="$(shasum -a 256 "$r/BUILD-INPUTS.json" | cut -c1-12)"
+  id="0.0.1 (commit 0123456789ab, source ${sh:0:12}, inputs $ih, Lean 4.35.0, 2026-11-13)"
+  { printf '# identity: %s\n' "$id"; printf '%s\n' "$body"; } >"$r/src/MANIFEST"
+  cat >"$a/Contents/Info.plist" <<P
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleExecutable</key>
+	<string>IDEiL</string>
+	<key>CFBundleIdentifier</key>
+	<string>org.ideil.verify-build-test</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>IDEiLBuildIdentity</key>
+	<string>$id</string>
+</dict>
+</plist>
+P
+  bash scripts/identity.sh stamp "$a/Contents/Frameworks/libideil_engine.dylib" "$id" || return 1
+  python3 -I scripts/build-manifest.py outputs "$a" "$r/BUILD-OUTPUTS.json" --extra "ideil=$t/ideil" || return 1
+  codesign --force --sign - "$a/Contents/Frameworks/libideil_engine.dylib" 2>/dev/null || return 1
+  codesign --force --sign - "$a" 2>/dev/null || return 1
+}
+
+# flip FILE OFFSET: change one bit of the byte at OFFSET (from the end when negative)
+flip() {
+  python3 -I -c 'import sys
+p, o = sys.argv[1], int(sys.argv[2])
+b = bytearray(open(p, "rb").read())
+b[o] ^= 1
+open(p, "wb").write(b)' "$1" "$2"
+}
+
+case "${1:-}" in
+  fixture) [ $# -ge 2 ] || { echo "usage: $0 fixture DIR [TERMINAL]" >&2; exit 2; }
+           fixture "$2" "${3:-}"; exit $? ;;
+  "") ;;
+  *) echo "usage: $0 [fixture DIR [TERMINAL]]" >&2; exit 2 ;;
+esac
+
+bin="$root/.lake/build/bin/ideil"
+[ -x "$bin" ] || { echo "verify-build: build ideil first ($bin)" >&2; exit 1; }
+tmp="$(mktemp -d /tmp/ideil-verify-build.XXXXXX)"; trap 'rm -rf "$tmp"' EXIT
+fail=0
+# ok NAME COND...: run COND; print the result line; remember a failure
+ok() { local n="$1"; shift; if "$@"; then echo "  ok   $n"; else echo "  FAIL $n"; fail=1; fi; }
+# run DIR: `ideil --verify-build` of DIR/IDEiL.app into DIR.out, its exit status into DIR.code
+run() { IDEIL_CONFIG=off "$bin" --verify-build "$1/IDEiL.app" >"$1.out" 2>&1; echo $? >"$1.code"; }
+# ref DIR: the reference's check of DIR/IDEiL.app (0 when it passes)
+ref() { python3 -I scripts/build-manifest.py check "$1/IDEiL.app" --extra "ideil=$1/ideil" >/dev/null 2>&1; }
+# variant NAME: a copy of the fresh test app (APFS clone)
+variant() { cp -c -R "$tmp/fresh" "$tmp/$1"; }
+# says DIR TEXT: DIR's report holds TEXT (a fixed string) and it exited 1
+says() { [ "$(cat "$1.code")" = 1 ] && grep -qF -- "$2" "$1.out"; }
+
+echo "== the fresh test app"
+fixture "$tmp/fresh" || { echo "  FAIL the test app could not be made"; exit 1; }
+run "$tmp/fresh"
+ok "a fresh test app matches (exit 0)" test "$(cat "$tmp/fresh.code")" = 0
+ok "  its report says so" grep -q '^This build matches its build manifests\.$' "$tmp/fresh.out"
+for g in Source "Build record" Programs "Other files" Manual "Terminal editor" Signature; do
+  ok "  $g matches" grep -qE "^$g +matches " "$tmp/fresh.out"
+done
+ok "  and names the toolchain's runtime check" grep -q "engine checks it each time it starts" "$tmp/fresh.out"
+ok "the reference's check agrees" ref "$tmp/fresh"
+[ "$fail" = 0 ] || { sed 's/^/       /' "$tmp/fresh.out"; }
+
+echo "== changed copies"
+R=IDEiL.app/Contents/Resources
+variant flip-res; flip "$tmp/flip-res/$R/other.css" 2; run "$tmp/flip-res"
+ok "a flipped byte in a resource names the file" says "$tmp/flip-res" "Contents/Resources/other.css: changed"
+ok "  under Other files" grep -qE "^Other files +differs " "$tmp/flip-res.out"
+ok "  and the signature no longer holds" grep -qE "^Signature +differs " "$tmp/flip-res.out"
+ok "  the reference fails too" bash -c "! python3 -I scripts/build-manifest.py check '$tmp/flip-res/IDEiL.app' --extra 'ideil=$tmp/flip-res/ideil' >/dev/null 2>&1"
+variant flip-prog; flip "$tmp/flip-prog/IDEiL.app/Contents/Frameworks/libideil_engine.dylib" 20000; run "$tmp/flip-prog"
+ok "a flipped byte in a program names it" says "$tmp/flip-prog" "Contents/Frameworks/libideil_engine.dylib: changed"
+ok "  under Programs" grep -qE "^Programs +differs " "$tmp/flip-prog.out"
+variant restamp
+bash scripts/identity.sh stamp "$tmp/restamp/IDEiL.app/Contents/Frameworks/libideil_engine.dylib" "another identity" >/dev/null
+run "$tmp/restamp"
+ok "a restamped identity is not a difference of the program" grep -qE "^Programs +matches " "$tmp/restamp.out"
+ok "  but the signature names it" says "$tmp/restamp" "the signature: "
+variant src; printf 'def a := 2\n' >"$tmp/src/$R/src/Ideil/A.lean"; run "$tmp/src"
+ok "a changed source file is named under Source" says "$tmp/src" "Contents/Resources/src/Ideil/A.lean: changed"
+variant manual; flip "$tmp/manual/$R/docs/html-multi/x/y.css" 0; run "$tmp/manual"
+ok "a changed page of the manual is reported" says "$tmp/manual" "Contents/Resources/docs/html-multi: differs"
+variant missing; rm "$tmp/missing/$R/other.css"; run "$tmp/missing"
+ok "a missing file is reported" says "$tmp/missing" "Contents/Resources/other.css: missing from the app"
+variant extra; printf 'new\n' >"$tmp/extra/$R/added.txt"; run "$tmp/extra"
+ok "an extra file is reported" says "$tmp/extra" "Contents/Resources/added.txt: not in BUILD-OUTPUTS.json"
+variant link; ln -s /etc/hosts "$tmp/link/$R/hosts"; run "$tmp/link"
+ok "a symbolic link is reported, not followed" says "$tmp/link" "Contents/Resources/hosts: a symbolic link (not followed)"
+variant term; flip "$tmp/term/ideil" 20000; run "$tmp/term"
+ok "a changed terminal editor beside the app is reported" says "$tmp/term" "ideil (beside the app): changed"
+variant noterm; rm "$tmp/noterm/ideil"; run "$tmp/noterm"
+ok "no terminal editor beside the app is not a difference" grep -qE "^Terminal editor +absent +ideil is not beside" "$tmp/noterm.out"
+
+echo "== damaged manifests"
+variant cut; python3 -I -c 'import sys; p = sys.argv[1]; d = open(p, "rb").read(); open(p, "wb").write(d[:len(d) // 2])' \
+  "$tmp/cut/$R/BUILD-OUTPUTS.json"; run "$tmp/cut"
+ok "a truncated BUILD-OUTPUTS.json is a clear message" says "$tmp/cut" "This build could not be verified: BUILD-OUTPUTS.json is damaged: "
+variant escape
+python3 -I -c 'import json, sys
+p = sys.argv[1]; d = json.load(open(p))
+d["files"]["../../outside"] = next(iter(d["files"].values()))
+open(p, "w").write(json.dumps(d))' "$tmp/escape/$R/BUILD-OUTPUTS.json"
+run "$tmp/escape"
+ok "a path outside the app is refused by name" says "$tmp/escape" "it names a path that leaves the app or is malformed: \"../../outside\""
+variant deep; python3 -I -c 'import sys; open(sys.argv[1], "w").write("[" * 100000 + "]" * 100000)' \
+  "$tmp/deep/$R/BUILD-OUTPUTS.json"; run "$tmp/deep"
+ok "a manifest nested 100,000 deep is refused" says "$tmp/deep" "nested more than 16 levels deep"
+variant noinputs; rm "$tmp/noinputs/$R/BUILD-INPUTS.json"; run "$tmp/noinputs"
+ok "a missing BUILD-INPUTS.json is a clear message" says "$tmp/noinputs" "BUILD-INPUTS.json is damaged: missing"
+
+echo "== not an app"
+IDEIL_CONFIG=off "$bin" --verify-build >"$tmp/dev.out" 2>&1; code=$?
+ok "a development build says it has no manifests (exit 1)" bash -c "[ $code = 1 ] && grep -q 'not part of an app' '$tmp/dev.out'"
+
+if [ "$fail" = 0 ]; then echo "verify-build: PASS"; else echo "verify-build: FAIL"; fi
+exit "$fail"

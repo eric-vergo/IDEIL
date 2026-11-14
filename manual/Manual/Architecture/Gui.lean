@@ -277,6 +277,24 @@ toolchain's own, and points the bundled manual's *Source* links at the commit th
 from (`main` when the tree had uncommitted changes). The GUI builds only against the raylib that
 `lakefile.lean` pins by version and hash (`raylibPin`).
 
+*Help: Verify This Build* ({ref "verify-this-build"}[Verify This Build]) checks the running app
+against these manifests in Lean, by the same rules as `scripts/build-manifest.py check`
+({api}`Ideil.Project.BuildVerify`): the app is found from the running program (`X.app` around
+`Contents/MacOS`, or an `IDEiL.app` beside the terminal editor); the manifests are read with bounds
+(size, nesting, whole numbers, entry count) and every path in them must stay inside the app; the app
+is walked without following a link, and only walked files are opened, each looked up in the
+manifest, so a manifest cannot make the check read outside the app. A program is normalised as the
+manifest's writer does (the signature cut off by its load commands, the identity slot reset, the
+slot found with the C library's `memmem` and hashed with CommonCrypto through
+{file}`c/ideil_rtcheck.c`); the result is grouped (source, build record, programs, other files,
+manual, terminal editor, signature) with every problem kept for the printed form. The shell runs it
+as a job on its own thread with progress at most every 100 ms and a cancel flag checked between
+files (`AppJob.verifyBuild`, `verifyCancel`); the reducer's side, a dialog that shows the progress
+and then the report, is {api}`Ideil.UI.RunVerify`, and the report's types and text, shared with
+`ideil --verify-build`, are {api}`Ideil.UI.VerifyBuild`. The Lean toolchain's runtime libraries are
+not in the bundle and not part of this check: the engine checks them when it starts
+({ref "arch-engine-shared-runtime"}[The Shared-Runtime Worker]).
+
 # Modules
 %%%
 tag := "arch-gui-modules"
