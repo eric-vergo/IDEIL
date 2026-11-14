@@ -939,3 +939,6 @@ test_libs
   -- TH12 begin
   | ThDrawTests ThDraw  -- the slots the views started drawing: clicks, looks, contrast, groups
   -- TH12 end
+  -- TH8 begin
+  | ThImportTests ThImport  -- VS Code colour theme import and export
+  -- TH8 end
