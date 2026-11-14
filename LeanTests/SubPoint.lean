@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Lean
 import IdeilGui.Render
 import IdeilGui.Stub
+import Ideil.UI.TexMath
 import LeanTests.Support.Check
 
 /-!
@@ -26,6 +27,10 @@ Run from `LeanTests/Gui.lean`'s `main`. The sub-point chrome ops (`ChromeOp.rule
    expressed in these ops, as the editor back end for LeAnTeX maps one.
 4. **The terminal** (`terminal`): a screen's chrome, sub-point ops included, leaves the cell diff
    unchanged.
+5. **The 32-bit limits** (`limits`): a sub-point coordinate past what the back end's signed 32-bit
+   words hold never wraps back into the window: `ChromeOp.fitSub` at the bound and one past it, a
+   rule cut to it, `subWord` held at the word's ends, and formulas from an opened file with a kern
+   or a raise of millions of points drawn through `drawChrome` without the far glyph.
 -/
 
 namespace LeanTests.SubPoint
@@ -251,11 +256,57 @@ def terminal (check : Check) : IO Unit := do
   check "terminal: chrome ops change no cell update"
     ((Screen.diff a b).size == 0 && (Screen.full a).size == (Screen.full b).size) ""
 
+/-! ## 5. The 32-bit limits -/
+
+/-- Coordinates past the back end's signed 32-bit words are dropped or cut, never wrapped. -/
+def limits (check : Check) : IO Unit := do
+  let b := ChromeOp.subBound
+  let g (x y : Int) : ChromeOp := .glyph x y 'b' 0 1452 red
+  check "limits: a glyph at the bound is kept, one hundredth past it dropped, either side"
+    ((ChromeOp.fitSub (g b (-b))).isSome && (ChromeOp.fitSub (g (b + 1) 0)).isNone &&
+      (ChromeOp.fitSub (g 0 (-b - 1))).isNone && (ChromeOp.fitSub (g 4294968852 0)).isNone) ""
+  check "limits: a rule across the whole range is cut to the bound; one wholly past it dropped"
+    (ChromeOp.fitSub (.rule (-3 * b) 100 (6 * b).toNat 50 red) ==
+        some (.rule (-b) 100 (2 * b).toNat 50 red) &&
+      (ChromeOp.fitSub (.rule (b + 5) 0 10 10 red)).isNone &&
+      (ChromeOp.fitSub (.rule 0 (-b - 20) 10 10 red)).isNone) ""
+  check "limits: a tile, a mask and a shift past the bound are dropped; near ops are kept"
+    ((ChromeOp.fitSub (.tile 0 0 1 1 (b + 1) 0)).isNone &&
+      (ChromeOp.fitSub (.bitmap "k" 0 (2 * b) 10 10 red)).isNone &&
+      (ChromeOp.fitSub (.shift (3 * b) 0 (.rect 0 0 1 1 red))).isNone &&
+      (ChromeOp.fitSub (.shift 50 50 (.rule 0 0 100 100 red))).isSome &&
+      ChromeOp.fitSub (.rect 1 2 3 4 red) == some (.rect 1 2 3 4 red)) ""
+  check "limits: subWord holds a number past the word at its nearest end"
+    (subWord 2147483648 == 0x7FFFFFFF && subWord 4294968852 == 0x7FFFFFFF &&
+      subWord (-2147483649) == 0x80000000 && subWord (-2147483648) == 0x80000000 &&
+      subWord 2147483647 == 0x7FFFFFFF) ""
+  -- formulas an opened file may hold: a kern and a raise of millions of points
+  let mut bad : Array String := #[]
+  let mut far := 0
+  for tex in ["a\\kern 2957967em b", "\\raisebox{-2957967em}{b}", "a\\kern -2957967em b"] do
+    match Ideil.UI.TexMath.layout tex false with
+    | .error _ => pure ()  -- refused: nothing drawn
+    | .ok l =>
+      let ops := (l.sizedAt 1452 200).ops
+      -- (the layout does put a glyph that far: what the check is about)
+      if ops.any (fun | .glyph x y .. => x.natAbs > b.toNat || y.natAbs > b.toNat | _ => false) then
+        far := far + 1
+      let log ← drawLog ops
+      -- the far `b` (code point 62 in the log) never reaches the back end
+      if log.any (fun e => e.startsWith "ui glyph " && (e.splitOn " ")[4]? == some "62") then
+        bad := bad.push s!"{tex}: {log}"
+  check "limits: a glyph millions of points away is not drawn (no wrapped coordinate)"
+    (far == 3 && bad.isEmpty) s!"{far} formulas with a far glyph; {bad}"
+  -- a shifted rule moved past the bound in its own fields is dropped too
+  let l ← drawLog #[.shift (b - 10) 0 (.rule 100 0 50 50 red)]
+  check "limits: a sub-point op moved past the bound by its shift is dropped" (l.isEmpty) s!"{l}"
+
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
   stubCalls check
   translateEach check
   displayList check
   terminal check
+  limits check
 
 end LeanTests.SubPoint

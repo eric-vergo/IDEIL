@@ -4,9 +4,11 @@ resize 1440 900 pt
 wait 1500
 key C-p
 type Basic.lean
-wait 1000
+expect overlay ~ Basic.lean
 key Enter
-wait 4000
+expect 30000 tab = Basic.lean
+expect 20000 targets ~ math:1
+wait 1000
 shot math.png
 mouse press @math:1
 mouse release @math:1

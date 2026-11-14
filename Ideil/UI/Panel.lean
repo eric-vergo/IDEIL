@@ -149,20 +149,39 @@ def RefEntry.row (r : RefEntry) : String :=
 
 namespace PanelState
 
+/-- The list tab's first row shown (its cell scroll) set to `sc`; the selection stays. -/
+def withListScroll (p : PanelState) (sc : Nat) : PanelState :=
+  match p.tab with
+  | .problems => { p with probScroll := sc }
+  | .references => { p with refScroll := sc }
+  | .search => { p with searchScroll := sc }
+  | .audit => { p with auditScroll := sc }
+  | .sorries => { p with sorryScroll := sc }
+  | .build | .terminal | .scratch => p
+
+/-- `p` without the wheel's view of list tab `t` (`listView`): a list replaced by a new one is
+shown from its top, as VS Code shows new results. -/
+def dropView (p : PanelState) (t : PanelTab) : PanelState :=
+  if p.listView.any (·.1 == t) then { p with listView := none } else p
+
 /-- Show a references list (Shift-F12) in the References tab: this file's rows `refs`, then the
 other files' rows `others`. -/
 def setReferences (p : PanelState) (refs : Array (System.FilePath × Pos × String))
     (others : Array RefEntry := #[]) : PanelState :=
+  let p := p.dropView .references
   { p with tab := .references, refSel := 0, refScroll := 0,
            refs := refs.map (fun (path, pos, text) => { path, pos, text }) ++ others }
 
 /-- Show a list in a list tab (the Audit tab; a generalisation of `setReferences`). -/
 def setList (p : PanelState) (t : PanelTab) (rows : Array AuditRow) : PanelState :=
   match t with
-  | .audit => { p with tab := .audit, auditRows := rows, auditSel := 0, auditScroll := 0 }
+  | .audit =>
+    let p := p.dropView .audit
+    { p with tab := .audit, auditRows := rows, auditSel := 0, auditScroll := 0 }
   | .references => p.setReferences (rows.map fun r => (r.path, r.pos.getD ⟨0, 0⟩, r.text))
   -- the Sorries tab
   | .sorries =>
+    let p := p.dropView .sorries
     { p with tab := .sorries, sorryRows := rows, sorrySel := min p.sorrySel (rows.size - 1),
              sorryScroll := 0, sorriesUsed := true }
   | _ => p

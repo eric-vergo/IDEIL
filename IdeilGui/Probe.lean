@@ -21,7 +21,8 @@ the text on screen, the named targets) instead of on pixels.
 
 * `tab`, `title`, `file`, `kind`: the active tab's name, the window title (`name • — IDEiL`), its
   path, its kind.
-* `cursor`, `line`, `lines`: `line:col` (1-based), the cursor line's text, the line count.
+* `cursor`, `line`, `lines`, `scroll`: `line:col` (1-based), the cursor line's text, the line count,
+  the first line the focused editor shows (1-based).
 * `dirty`, `readonly`, `diags`: `true` / `false`, the diagnostics count.
 * `progress`: `line <n>` while the engine elaborates line n of the file (1-based), `idle`
   otherwise (also before the file's worker reported anything).
@@ -36,6 +37,8 @@ the text on screen, the named targets) instead of on pixels.
   row of a file edited since its build), `; `-joined; their number.
 * `panel`, `sidebar`, `infoview`, `prefs`: the panel's tab and height (`hidden`), the side bar /
   infoview shown, the layout preferences.
+* `image`: the active image tab's zoom as its toolbar names it (`fit`, `300%`; `none` on another
+  tab).
 * `pinned`, `paused`, `goals`: the infoview's pin and pause, the goal lines.
 * `scratch`, `scratchrows`: the Scratchpad's input (a newline as `⏎`), its output rows
   (`cmd|ok|err|info: text`, ` / `-joined).
@@ -47,9 +50,9 @@ the text on screen, the named targets) instead of on pixels.
   texts; only the chrome's texts.
 * `targets`, `target <name>`, `targetrects`: every named target (`Ideil.UI.PxTargets`), one's
   `x y w h` (`none`), every target as `name x y w h` (`; `-joined; the golden masks).
-* `cursorpt`, `hover`, `window`: the text cursor's point, the pointer's hover point `x y` (both in
-  window points, `none`), the window the frame was laid out for (points; `cells <cols> <rows>`
-  without pixel chrome).
+* `cursorpt`, `hover`, `window`, `cell`: the text cursor's point, the pointer's hover point `x y`
+  (both in window points, `none`), the window the frame was laid out for (points; `cells <cols>
+  <rows>` without pixel chrome), the editor font's cell `w h` in hundredths of a point (`none`).
 * `hovertext`: the hover box's signature and doc (`none`).
 * `theme`, `follow`, `appearance`: the theme's name; following the macOS appearance (`on` / `off`)
   and the system's appearance last read (`light`, `dark`, `unread`); the window's appearance last
@@ -178,6 +181,7 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   | ["cursor"] => s!"{cur.line + 1}:{cur.col + 1}"
   | ["line"] => s.cur.buf.lines.getD cur.line ""
   | ["lines"] => toString s.cur.buf.lines.size
+  | ["scroll"] => toString (s.scrollLine + 1)
   | ["dirty"] => b2s s.doc.dirty
   | ["readonly"] => b2s s.readOnly
   | ["diags"] => toString s.diagnostics.size
@@ -202,6 +206,7 @@ def value (s : State) (scr : Screen) (key : String) : String :=
     if !s.build.visible then "hidden" else
     s!"{(reprStr s.panel.tab).replace "Ideil.UI.PanelTab." ""} {(layout s).panel.h}"
   | ["sidebar"] => b2s s.prefs.sidebar
+  | ["image"] => if s.cur.kind.isImage then Image.scaleText s.cur.img.scalePct else "none"
   | ["infoview"] => b2s s.prefs.infoview
   | ["prefs"] => reprStr s.prefs
   | ["pinned"] => b2s s.infoState.pinned.isSome
@@ -256,6 +261,9 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   | ["window"] => match s.pxGeom with  -- the window the frame was laid out for (points)
     | some g => s!"{g.winW} {g.winH}"
     | none => s!"cells {s.cols} {s.rows}"
+  | ["cell"] => match s.pxGeom with  -- the editor font's cell, hundredths of a point
+    | some g => s!"{g.cellW} {g.cellH}"
+    | none => "none"
   -- the theme designer's selection: `chrome.status bg`, `token.keyword`, `seed keyword`
   | ["theme"] => s.themeSpec.name
   | ["follow"] =>

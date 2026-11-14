@@ -340,12 +340,10 @@ def run (check : Check) : IO Unit := do
   let (g2, _) := evs g1 [press scriptToml.1 scriptToml.2, release scriptToml.1 scriptToml.2]
   check "C1 script: TOML applied" (g2.cur.lang == .toml && g2.overlay.isNone) g2.cur.lang.name
   let script ← IO.FS.readFile "tests/gui/lang_mouse.txt"
-  check "C1 script: mouse-only steps, clicks at the pinned cells"
-    ((Script.parse script).toOption.any (·.size > 3) && (script.splitOn "\n").all (fun ln =>
-      let w := (ln.trimAscii.toString.splitOn " ").head!
-      w.isEmpty || w.startsWith "#" || ["wait", "move", "mouse", "menu", "resize", "shot",
-        "quit"].contains w) &&
-     [scriptLang, scriptToml].all fun (c, r) => (script.splitOn s!"mouse press {c} {r}").length > 1)
-       ""
+  check "C1 script: mouse-only steps, the status item and the TOML row pressed by name"
+    ((Script.parse script).toOption.any (·.size > 3) &&
+      LeanTests.Support.Flow.mouseOnly script &&
+      LeanTests.Support.Flow.presses script ["status:lang", "pick.item:TOML"] &&
+      LeanTests.Support.Flow.expects script ≥ 3) ""
 
 end C1Lang

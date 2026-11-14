@@ -8,9 +8,11 @@ resize 1200 800 pt
 wait 3000
 shot v2_editor.png
 menu View Problems
+expect panel ~ problems
 wait 800
 shot v2_panel.png
 menu View Command Palette…
+expect overlay ~ pick
 wait 800
 shot v2_palette.png
 quit

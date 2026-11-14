@@ -86,4 +86,24 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
     if !s.uiMetrics.icons then #[] else
     groupOps s p ++ (if l.splitBorder.isEmpty then #[] else groupOps s.inactiveLook p)
 
+/-- The named targets of the focused group's diagnostic marks: `gutter.mark:<line>` (1-based) on the
+marker cell of each shown line with a diagnostic, where a press puts the cursor on its first
+diagnostic. -/
+def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
+  let some p := l.px | return #[]
+  if l.gutter.isEmpty || s.cur.kind != .text then return #[]
+  let col := l.gutter.x + (l.gutter.w - min l.gutter.w 2) + 1
+  let tile? := p.tiles.find? fun t => t.inPart && t.src.contains l.gutter.x l.gutter.y
+  let rows := s.viewRows l.gutter.h
+  let mut out := #[]
+  for r in [0:l.gutter.h] do
+    let some (line, sub) := rows.rowAt r | break
+    if sub > 0 || (s.diagsOnLine line).isEmpty then continue
+    let (x, y) := match tile? with
+      | some t => p.tilePt t col (l.gutter.y + r)
+      | none => p.cellPt p.tiles col (l.gutter.y + r)
+    out := out.push (s!"gutter.mark:{line + 1}",
+      (⟨x, y, max 1 (p.geom.cellW / 100), max 1 (p.geom.cellH / 100)⟩ : PxRect))
+  return out
+
 end Ideil.UI.PxGutter

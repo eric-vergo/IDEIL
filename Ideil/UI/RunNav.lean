@@ -148,13 +148,14 @@ def outlinePick (s : State) (ss syms : Array UISymbol) : State :=
     { s with overlay := some (.quickPick q') }
   | _ => s
 
-/-- A large file's merged outline `syms` for text version `g` arrived (`AppMsg.outlineMerge`):
-shown by the tab of `path` that asked for it (an answer for an older text is shown as an older
-engine answer is: the next kick re-anchors it), and by the quick pick when it lists the outline of
-that tab. An answer nobody waits for is dropped. -/
-def outlineMergeAnswer (s : State) (path : System.FilePath) (g : Nat) (syms : Array UISymbol) :
-    State :=
-  let waits (d : EditorDoc) := d.doc.path == path && d.outlineMerge? == some g
+/-- A large file's merged outline `syms` for job `job` arrived (`AppMsg.outlineMerge`, asked for
+by the tab of `path`): shown by the tab that asked for it as that job, whatever its path is now
+(never another tab of the same path: a job number is never given twice; an answer for an older
+text is shown as an older engine answer is: the next kick re-anchors it), and by the quick pick
+when it lists the outline of that tab. An answer nobody waits for is dropped. -/
+def outlineMergeAnswer (s : State) (_path : System.FilePath) (job : Nat)
+    (syms : Array UISymbol) : State :=
+  let waits (d : EditorDoc) := d.outlineMerge? == some job
   let active := waits s.cur
   let s := s.mapAllDocs fun d =>
     if !waits d then d else
@@ -403,9 +404,10 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
     -- (`AppJob.outlineMerge`); the rows shown stay until it answers
     if mine && !ss.isEmpty && d.lang == .lean && d.buf.lines.size > Outline.bigLines then
       let (syn?, current) := engineOutline.engineOutlineArgs d id
+      let (s, job) := s.nextJob
       let s := s.modifyDoc fun d =>
-        { d with symbolsGot := some d.editGen, outlineMerge? := some d.editGen }
-      (s, #[.io (.outlineMerge d.doc.path d.editGen ss syn? current d.buf.lines)])
+        { d with symbolsGot := some d.editGen, outlineMerge? := some job }
+      (s, #[.io (.outlineMerge d.doc.path d.editGen job ss syn? current d.buf.lines)])
     else
     let s := if mine then
         -- none yet (elaborating): asked again; an answer replaces the syntactic outline

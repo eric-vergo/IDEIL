@@ -46,6 +46,7 @@ def envName : Hook → String
   | .webTestUrl => "IDEIL_WEB_TEST_URL"
   | .webExternal => "IDEIL_WEB_EXTERNAL"
   | .docsBase => "IDEIL_DOCS_BASE"
+  | .goalsDelayMs => "IDEIL_GOALS_DELAY_MS"
 
 /-- The table that reads the real variables. -/
 def table : Table where

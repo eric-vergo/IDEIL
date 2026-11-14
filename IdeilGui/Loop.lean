@@ -269,10 +269,23 @@ def legacyCell (st : State) (m : Ideil.Term.Mouse) (anchoredShifted : Bool := fa
   let y1 := legacy.gutter.y + legacy.gutter.h
   if x0 ≤ m.col && m.col < x1 && y0 ≤ m.row && m.row < y1 then { m with row := m.row + 1 } else m
 
+/-- A scripted target with an offset, `<name> by <dx> <dy>` (`IdeilGui.Script`: `mouse drag
+@sash:sidebar by 56 0`), as the name and the offset in points from its centre; a target without
+one has offset `(0, 0)`. -/
+def targetOffset (t : String) : String × Int × Int :=
+  match t.splitOn " by " with
+  | [n, d] =>
+    match (d.splitOn " ").map fun s => match s.toList with
+        | '-' :: ds => (String.ofList ds).toNat?.map fun k => -(k : Int)
+        | _ => s.toNat?.map Int.ofNat with
+    | [some dx, some dy] => (n, dx, dy)
+    | _ => (t, 0, 0)
+  | _ => (t, 0, 0)
+
 /-- Scripted mouse events at a named target (`Mouse.target`, `PxTargets`) get the target's centre
-as their point and the cell it stands for; the names not found are returned (their events
-dropped). Motion to a target also moves `hoverPt`. The hit map of `st` is built on the first named
-target. -/
+(moved by the target's offset, `targetOffset`) as their point and the cell it stands for; the names
+not found are returned (their events dropped). Motion to a target also moves `hoverPt`. The hit map
+of `st` is built on the first named target. -/
 def resolveTargets (st : State) (evs : Array Event) (anchoredShifted : Bool := false) :
     Array Event × Array String :=
   let h := Thunk.mk fun _ => VM.Hit.Map.of st
@@ -280,9 +293,12 @@ def resolveTargets (st : State) (evs : Array Event) (anchoredShifted : Bool := f
     match e with
     | .mouse m =>
       if m.target.isEmpty then (out.push (.mouse (legacyCell st m anchoredShifted)), bad) else
-      match h.get.find? m.target with
+      let (name, dx, dy) := targetOffset m.target
+      match h.get.find? name with
       | some r =>
-        let m := remapMouse h.get { m with pt := some r.centre }
+        let (cx, cy) := r.centre
+        let pt := ((cx + dx).toNat, (cy + dy).toNat)
+        let m := remapMouse h.get { m with pt := some pt }
         (out.push ((pixelAction h.get m).getD (.mouse m)), bad)
       -- a release whose target went with the press (a tab's close button) is dropped
       | none => if m.kind == .release then (out, bad) else (out, bad.push m.target)
@@ -297,14 +313,15 @@ def pxEvents (st : State) (ms : Array Ideil.Term.Mouse) : State × Array Ideil.T
   let (st, ms) := PxHover.wheelEvents st ms
   PxDialog.toastEvents st ms
 
-/-- Whether `pxEvents` changed nothing between `a` and `b` that the shell must keep: what is drawn,
-and the hover's scroll range (which the reducer scrolls the hover by). -/
-def pxSame (a b : State) : Bool :=
-  a.tabThumbDrag? == b.tabThumbDrag? && a.tabScrollPx? == b.tabScrollPx? &&
-  (a.other?.map (·.tabScrollPx?)) == (b.other?.map (·.tabScrollPx?)) && a.message == b.message &&
-  a.toastStack.size == b.toastStack.size && a.listCollapsed == b.listCollapsed &&
-  a.panel.searchScroll == b.panel.searchScroll && a.panel.refScroll == b.panel.refScroll &&
-  (a.hover?.map (·.maxPt)) == (b.hover?.map (·.maxPt))
+/-- The GUI shell's point pass as one step (`pxEvents`), the one the shell runs and the stub tests
+drive: the whole state it returns, the events it leaves for the reducer, and whether it changed
+anything (it took an event, or its state is not the very state it was given: each step hands back
+the state it got when an event is not its own), which asks for a frame. The shell keeps the whole
+returned state, so whatever field a step changes reaches the reducer and the frame: there is no
+list of fields to keep up to date. -/
+def pxPass (st : State) (ms : Array Ideil.Term.Mouse) : State × Array Ideil.Term.Mouse × Bool :=
+  let (st', ms') := pxEvents st ms
+  (st', ms', ms'.size != ms.size || !Ideil.Core.samePtr st st')
 
 /-- Scripted mouse events at `@text:<s>` (a cell showing `s` in the last frame:
 `Probe.findText?`) or `@chrome:<s>` (a pixel chrome label: `Probe.findChrome?`) get that cell and,
@@ -360,8 +377,8 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   let (ms, lastMotion) := IdeilGui.Mouse.dedupMotion sh.lastMotion (← b.pollMouse)
   -- The tab strip's scrollbar thumb, dragged in points, and the toasts' close buttons: their
   -- events never reach the reducer.
-  let (st1, ms) := if sh.st.pxGeom.isSome then pxEvents sh.st ms else (sh.st, ms)
-  let sh := if pxSame st1 sh.st then sh else { sh with st := st1, needFrame := true }
+  let (st1, ms, moved) := if sh.st.pxGeom.isSome then pxPass sh.st ms else (sh.st, ms, false)
+  let sh := { sh with st := st1, needFrame := sh.needFrame || moved }
   -- The points as cells, a press on a pixel action (the tab strips' split / more) as its
   -- command: one hit map for the frame's pointer events.
   let (actEvs, ms) := if ms.isEmpty then (#[], ms) else
@@ -381,13 +398,13 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   let keys ← textTargets sh.st keys  -- `@text:` / `@chrome:`
   let (keys, named) := resolveTargets sh.st keys anch
   -- A scripted press / drag / release at `@tabs.thumb` (points) drags the thumb too.
-  let (st2, keys) := if sh.st.pxGeom.isNone then (sh.st, keys) else
-    keys.foldl (init := (sh.st, #[])) fun (st, out) e => match e with
-      | .mouse m => if m.pt.isNone then (st, out.push e) else
-        let (st', kept) := pxEvents st #[m]
-        (st', out ++ kept.map Event.mouse)
-      | e => (st, out.push e)
-  let sh := if pxSame st2 sh.st then sh else { sh with st := st2, needFrame := true }
+  let (st2, keys, moved2) := if sh.st.pxGeom.isNone then (sh.st, keys, false) else
+    keys.foldl (init := (sh.st, #[], false)) fun (st, out, mv) e => match e with
+      | .mouse m => if m.pt.isNone then (st, out.push e, mv) else
+        let (st', kept, mv') := pxPass st #[m]
+        (st', out ++ kept.map Event.mouse, mv || mv')
+      | e => (st, out.push e, mv)
+  let sh := { sh with st := st2, needFrame := sh.needFrame || moved2 }
   if sh.st.overlay.isNone && keys.any (fun e => match e with
       | .mouse m => m.kind == .press && m.button == .right && m.pt.isNone && m.target.isEmpty &&
           (legacyCell sh.st m).row != m.row
@@ -489,6 +506,9 @@ structure TickIn where
   wanted : Bool := false
   /-- A scrollbar slider or the tab strip's scrollbar is fading out, or a smooth scroll eases. -/
   fading : Bool := false
+  /-- An engine answer changed what the infoview shows (`Shell.answerFrame`): it answers the user's
+  move, so it is drawn at once. -/
+  answer : Bool := false
   /-- The time now, in ms of the monotonic clock. -/
   now : Nat
   /-- Short idle waits until then (`Shell.activeUntil`, 500 ms after the last drawn frame). -/
@@ -501,15 +521,16 @@ structure TickIn where
 /-- The pacing decision of one tick, pure. No frame when nothing changed, nothing is due and the
 backend wants none: the loop then waits for input, 16 ms while input is recent (in the last
 second, and a frame drawn in the last 500 ms), else `bgIdleMs`. A frame that only background work
-wants (no input for `bgQuietMs`, nothing fading or due) is held until `bgFrameMs` after the last
-one. Otherwise the frame is drawn now; frames that follow each other are spaced by the display's
-refresh interval in the backend (`Backend.endFrame`), so a moving view draws at the display's
-rate and a still one draws nothing. -/
+wants (no input for `bgQuietMs`, nothing fading or due, no engine answer that changed the goals)
+is held until `bgFrameMs` after the last one. Otherwise the frame is drawn now; frames that
+follow each other are spaced by the display's refresh interval in the backend
+(`Backend.endFrame`), so a moving view draws at the display's rate and a still one draws
+nothing. -/
 def tickPlan (i : TickIn) : Tick :=
   if !i.needFrame && !i.due && i.drawn && !i.wanted then
     .idle (if i.now < i.activeUntil && i.now < i.inputAt + 1000 then 16 else bgIdleMs)
-  else if i.drawn && !i.due && !i.wanted && !i.fading && i.now ≥ i.inputAt + bgQuietMs &&
-      i.now < i.frameAt + bgFrameMs then
+  else if i.drawn && !i.due && !i.wanted && !i.fading && !i.answer &&
+      i.now ≥ i.inputAt + bgQuietMs && i.now < i.frameAt + bgFrameMs then
     .hold (i.frameAt + bgFrameMs - i.now)
   else .draw
 
@@ -545,7 +566,7 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   let plan := tickPlan
     { needFrame := sh.needFrame, due := expired, drawn := sh.prev.isSome,
       wanted := ← b.frameWanted, fading := !sh.st.sliderFades.isEmpty || sh.st.tabBarFade?.isSome ||
-        sh.st.smooth.active,
+        sh.st.smooth.active, answer := sh.answerFrame,
       now, activeUntil := sh.activeUntil, inputAt := sh.inputAt, frameAt := sh.frameAt }
   match plan with
   | .idle ms | .hold ms =>
@@ -558,7 +579,7 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
     pollDue.set (woke || plan matches .hold _)
     return sh
   | .draw => pollDue.set true
-  let mut sh := { sh with activeUntil := now + 500, frameAt := now }
+  let mut sh := { sh with activeUntil := now + 500, frameAt := now, answerFrame := false }
   -- With pixel chrome: the tab strips' scroll as shown (the active tab revealed from there), the
   -- panes' sizes in points,
   if sh.st.pxGeom.isSome then sh := { sh with st := sh.st.syncTabScroll.syncPanePts }

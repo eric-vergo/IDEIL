@@ -3,16 +3,19 @@
 resize 720 480 pt
 wait 2500
 menu View Problems
-wait 500
+expect panel ~ problems
+wait 300
 shot v5_small_0.png
 menu View Command Palette…
-wait 600
-shot v5_small_palette.png
-mouse press @card:status
-mouse release @card:status
+expect overlay ~ pick
 wait 300
+shot v5_small_palette.png
+mouse press @tile:editor
+mouse release @tile:editor
+expect overlay = none
 mouse press @tabs.more
 mouse release @tabs.more
-wait 400
+expect overlay ~ menu
+wait 300
 shot v5_small_menu.png
 quit

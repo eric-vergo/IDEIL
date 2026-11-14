@@ -3,11 +3,14 @@
 resize 1440 900 pt
 wait 2500
 menu View Problems
-wait 500
+expect panel ~ problems
+expect cell = 700 1800
+wait 300
 shot v5_zoom_0.png
 menu View Zoom In
 menu View Zoom In
 menu View Zoom In
+expect cell != 700 1800
 wait 800
 shot v5_zoom_p3.png
 menu View Zoom Out
@@ -15,6 +18,7 @@ menu View Zoom Out
 menu View Zoom Out
 menu View Zoom Out
 menu View Zoom Out
+expect cell != 700 1800
 wait 800
 shot v5_zoom_m2.png
 quit

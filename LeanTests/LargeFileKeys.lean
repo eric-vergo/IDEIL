@@ -334,11 +334,11 @@ def outlineChecks (check : Check) : IO Unit := do
     let t0 ← IO.monoNanosNow
     let syms ← IO.lazyPure fun _ => Outline.symbols .lean lines
     let t1 ← IO.monoNanosNow
-    let sh ← runJob {} { st := State.ofDoc {} } (.leanOutline "/w/big.lean" 3 lines)
+    let sh ← runJob {} { st := State.ofDoc {} } (.leanOutline "/w/big.lean" 3 1 lines)
     let t2 ← IO.monoNanosNow
     let got ← match sh.jobs.back? with
       | some t => pure (match t.get with
-          | .ok (.app (.leanOutline _ 3 ss)) => ss.size == syms.size
+          | .ok (.app (.leanOutline _ 3 1 ss)) => ss.size == syms.size
           | _ => false)
       | none => pure false
     return (got && 4 * (t2 - t1) ≤ t1 - t0, s!"scan {(t1 - t0) / 1000} µs, runJob \

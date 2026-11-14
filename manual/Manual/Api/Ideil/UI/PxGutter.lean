@@ -32,3 +32,5 @@ tag := "api-Ideil.UI.PxGutter-defs"
 {apiDecl Ideil.UI.PxGutter.groupOps}
 
 {apiDecl Ideil.UI.PxGutter.ops}
+
+{apiDecl Ideil.UI.PxGutter.targets}

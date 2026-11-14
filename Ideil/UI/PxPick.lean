@@ -366,7 +366,8 @@ def nextRow? (s : State) (x y : Nat) (l : Layout := layout s) (G? : Option Geo :
   | none => false
 
 /-- The named targets in points: `pick`, `pick.input`, and `pick.row:<k>` and `pick.item:<label>`
-per visible row. -/
+per visible row, and `pick.close:<k>` for the close button `×` of a row that has one (drawn on the
+focused or hovered row, pressed anywhere in its last 22 points, `cellAt?`). -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let some G := geo? s l | return #[]
   let mut out := #[("pick", G.box), ("pick.input", G.input)]
@@ -376,6 +377,9 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
     | some (i, _) =>
       let l := (G.q.items.getD i default).label.map fun c => if c == ' ' then '_' else c
       out := out.push (s!"pick.item:{l}", G.rows[k]!)
+      if (G.q.items.getD i default).closeAction.isSome then
+        let r := G.rows[k]!
+        out := out.push (s!"pick.close:{k}", ⟨r.x + r.w - min (r.x + r.w) 20, r.y + 3, 16, 16⟩)
     | none => pure ()
   return out
 

@@ -26,7 +26,8 @@
 #        bash scripts/parity.sh --selftest      (the gate on synthetic runs with planted regressions)
 #   --out: the run directory (default .lake/parity/<date-time>; .lake/parity/latest links it).
 #   --gate: exit 1 when a failing row fails (tests/parity/ideil/parity.py MODES); without it the exit is 0 unless
-#     the runner itself broke. PARITY_OWNER names the lock's owner (default parity).
+#     the runner itself broke. Rows of parts that did not run (not in --only, or --rok / --pfm / --pnt not given)
+#     are reported "not run", never failed. PARITY_OWNER names the lock's owner (default parity).
 # Shell, not Lean: it launches the built app and the engine as black boxes from outside, around the locks.
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # no crash dumps from test children
@@ -42,7 +43,7 @@ while [ $# -gt 0 ]; do
     --bin) bin="$2"; shift ;; --engine) eng="$2"; shift ;;
     --m10-runs) m10runs="$2"; shift ;; --m11-runs) m11runs="$2"; shift ;; --m11-files) m11files="$2"; shift ;;
     --selftest) exec python3 -I "$here/parity.py" --selftest ;;
-    -h|--help) sed -n '4,30p' "$0"; exit 0 ;;
+    -h|--help) sed -n '4,31p' "$0"; exit 0 ;;
     *) echo "parity: unknown argument $1 (--help)" >&2; exit 2 ;;
   esac
   shift
@@ -73,14 +74,17 @@ take_lock() {
   done
   held=1; echo "$owner $$ parity $(date +%s)" > "$lock/owner"
 }
-loads=()
+loads=(); ran=()
 # loadavg <label>: append the 1-minute load average under <label> to the run's load list.
 loadavg() { loads+=("$1 $(sysctl -n vm.loadavg | awk '{print $2}')"); }
-# meta: write meta.json (commit, binary, date, the load averages so far).
+# meta: write meta.json (commit, binary, date, the parts that ran, the load averages so far).
 meta() {
-  python3 -I -c 'import json, sys; print(json.dumps({"commit": sys.argv[1], "bin": sys.argv[2], "date": sys.argv[3], "load": [x.split(" ", 1) for x in sys.argv[4:]]}))' \
-    "$(git -C "$root" rev-parse --short HEAD)$(git -C "$root" diff --quiet HEAD 2>/dev/null || echo +)" "$bin" "$(date '+%Y-%m-%d %H:%M')" ${loads[@]+"${loads[@]}"} > "$out/meta.json"
+  python3 -I -c 'import json, sys; print(json.dumps({"commit": sys.argv[1], "bin": sys.argv[2], "date": sys.argv[3], "parts": [p for p in sys.argv[4].split(",") if p], "load": [x.split(" ", 1) for x in sys.argv[5:]]}))' \
+    "$(git -C "$root" rev-parse --short HEAD)$(git -C "$root" diff --quiet HEAD 2>/dev/null || echo +)" "$bin" "$(date '+%Y-%m-%d %H:%M')" \
+    "$(IFS=,; echo "${ran[*]+"${ran[*]}"}")" ${loads[@]+"${loads[@]}"} > "$out/meta.json"
 }
+# part <name>: note that part <name> runs (the gate then checks its rows; rows of parts not run are "not run").
+part() { ran+=("$1"); }
 want() { case ",$only," in *",$1,"*) return 0 ;; esac; return 1; }  # want <part>: the part is in --only
 # drive <dir> <name> <script> <files...>: one hidden instance under the trace, its log to <dir>/<name>.log.
 drive() {
@@ -100,6 +104,7 @@ loadavg start; meta
 
 # ---------------------------------------------------------------- M1, M2, M3, M9: the feel runner's scenarios
 if want feel; then
+  part feel
   FEEL_PKG="$owner" FEEL_BIN="$bin" bash "$root/docs/qa/round8/feel-baseline/run.sh" "$out/feel" \
     resize-c5 resize-c200 wheel-notch wheel-burst wheel-precise wheel-stream wheel-trackpad wheel-trackpad-60 \
     taps-long idle-step idle-none idle-wait \
@@ -111,6 +116,7 @@ fi
 if want launch || want big; then
   take_lock; loadavg launch-big
   if want launch; then
+    part launch
     printf 'wait 1500\nquit\n' > "$scratch/launch.txt"
     for k in 1 2 3; do
       DRIVE_BIN="$here/launch_stamp.py" RUN_ENV="PARITY_EXEC=$bin IDEIL_DOCS=off" TIMEOUT=60 \
@@ -118,6 +124,7 @@ if want launch || want big; then
     done
   fi
   if want big; then
+    part big
     mkdir -p "$scratch/big"
     python3 -I -c '
 import sys
@@ -163,6 +170,7 @@ m7steps() {
 }
 if want m7 && ! want rok && [ -n "$rok" ]; then
   [ -f "$rok/RokickiConstant/PartialSums.lean" ] || { echo "parity: $rok has no RokickiConstant/PartialSums.lean" >&2; exit 2; }
+  part m7
   { m7steps; echo "quit"; } > "$scratch/m7.txt"
   take_lock; loadavg m7
   TIMEOUT=1900 GUI_DRIVE_CWD="$rok" GUI_DRIVE_NOFILE=1 drive "$out/m7" m7 "$scratch/m7.txt" "$rok"
@@ -170,6 +178,7 @@ if want m7 && ! want rok && [ -n "$rok" ]; then
 fi
 if want rok && [ -n "$rok" ]; then
   [ -f "$rok/RokickiConstant/PartialSums.lean" ] || { echo "parity: $rok has no RokickiConstant/PartialSums.lean" >&2; exit 2; }
+  part rok
   m7steps > "$scratch/rok.txt"
   {
     # M12: a second file checked, then four switches between the two through Go to File, the progress probed
@@ -201,6 +210,7 @@ fi
 
 # ---------------------------------------------------------------- M10 beside 24 default-class burners
 if want m10 && [ -n "$pfm" ]; then
+  part m10
   mkdir -p "$pfm/Check" "$out/m10"
   cat > "$pfm/Check/Sched.lean" <<'EOF'
 import Mathlib.Analysis.SpecialFunctions.Pow.Real
@@ -247,6 +257,7 @@ fi
 
 # ---------------------------------------------------------------- M11 against lean with the server's options
 if want m11 && [ -n "$pnt" ]; then
+  part m11
   mkdir -p "$out/m11"; loadavg m11
   # shellcheck disable=SC2086
   ELAB_PARITY_OWNER="$owner" ELAB_PARITY_OUT="$out/m11/runs" bash "$root/scripts/elab-parity.sh" --server --runs "$m11runs" \

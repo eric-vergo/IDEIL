@@ -21,7 +21,10 @@ The caches a frame brings up to the text after an edit, by the change since thei
   lines from the guessed windows and the lexer's catch-up runs (asked for after a frame, answered
   after further edits, rebased): the guessed windows are lex chains of the current text, and once
   the catch-up has run to the end every line's state, every visible line's frame spans and every
-  line's math spans equal a scan from nothing.
+  line's math spans equal a scan from nothing. With the small budget the tab is also closed and
+  its file opened again (more than one document of the path in a case, each counting its text
+  versions from 0) while catch-ups asked for by the closed one are still to be answered: none of
+  them may be taken by the new document.
 -/
 
 namespace LeanTests.Fuzz.EditCaches
@@ -141,6 +144,29 @@ private def op (s : State) (a b : Nat) (tok : String) : State :=
   | 6 => s.doRedo.1
   | _ => (at_.setScrollLine (line - min line 3)).prepareFrame
 
+/-- The tab closed and its file opened again with other text (its lines, the first behind an
+opened comment) while a catch-up asked for the closed one is still to be answered (asked for here
+when the frame wants one), the view at line `c` (modulo the length): a new document of the same
+path counts its versions from 0, so it can ask at the very version the closed one asked at (here
+it does, the worst case: its first frame takes its text as that version). The closed document's
+tasks then answer first; none may be taken by the new document. -/
+private def reopen (s : State) (q : Pending) (c : Nat) : State × Pending := Id.run do
+  let (s, q) := kickInto s.prepareFrame q
+  -- (the version of the closed one's latest task still to be answered)
+  let g := (q.back?.map (·.2.gen)).getD s.cur.hl.gen
+  let closed := q.size
+  let d := s.cur
+  let buf := Buffer.ofLines (d.buf.lines.modify 0 ("/-" ++ ·))
+  let fresh : EditorDoc := ({ buf, doc := d.doc } : EditorDoc).withLang
+  let fresh :=
+    { fresh with hl := { HighlightCache.forLang fresh.lang with far := d.hl.far, gen := g - 1 } }
+  let s := (s.modifyDoc fun _ => fresh).setScrollLine (c % fresh.buf.lines.size)
+  let (s, q) := kickInto s.prepareFrame q
+  let mut (s, q) := (s, q)
+  for _ in [0:closed] do
+    (s, q) := deliver s q
+  return (s.prepareFrame, q)
+
 /-- A line budget of a few lines: frames show guessed lines and ask for the catch-up. -/
 private def smallFar : FarLex := { budget := 2, lookback := 1, mathLookback := 1, windowMax := 6 }
 
@@ -168,12 +194,14 @@ private def editCaches : Target := .pure "edit-caches"
         let c := (opsText.getD (2 * i + 1) 'b').toNat
         s := op s a c (toks.getD ((a + c) % toks.size) "x")
         if a % 8 == 7 then
-          -- with the small budget: ask for the catch-up, or answer the oldest one asked for
+          -- with the small budget: ask for the catch-up, answer the oldest one asked for, or
+          -- close the tab and open the file again while a catch-up is still to be answered
           if small then
-            match a / 8 % 3 with
-            | 1 => (s, q) := kickInto s q
-            | 2 => (s, q) := deliver s q; s := s.prepareFrame
-            | _ => pure ()
+            match a / 8 % 3, c % 5 with
+            | 1, 0 => (s, q) := reopen s q c
+            | 1, _ => (s, q) := kickInto s q
+            | 2, _ => (s, q) := deliver s q; s := s.prepareFrame
+            | _, _ => pure ()
           if let some e := cachesBad s then return some s!"after op {i} (small budget {small}): {e}"
       if let some e := cachesBad s.prepareFrame then
         return some s!"at the end (small budget {small}): {e}"

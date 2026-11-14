@@ -57,3 +57,5 @@ tag := "api-Ideil.UI.PanelRows-defs"
 {apiDecl Ideil.UI.PxPanelList.viewSub}
 
 {apiDecl Ideil.UI.State.panelWheelPt}
+
+{apiDecl Ideil.UI.State.panelViewNorm}

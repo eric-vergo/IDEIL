@@ -14,19 +14,22 @@ key Left
 key Left
 key s-k
 key s-i
-wait 3000
+expect 20000 hovertext != none
+wait 300
 shot v5_hover.png
 key Esc
-wait 300
+expect hovertext = none
 key C-End
 key Enter
 type #check Nat.su
-wait 3500
+expect 20000 targets ~ suggest.row:1
+wait 300
 shot v5_completion.png
 key Down
 key Down
+expect targets ~ suggest.row:0
 wait 300
 shot v5_completion_sel.png
 key Esc
-wait 300
+expect targets !~ suggest.row:0
 quit

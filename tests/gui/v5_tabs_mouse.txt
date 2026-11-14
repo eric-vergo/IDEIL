@@ -17,21 +17,25 @@ mouse press @tree:Measure_theory_intro.lean
 mouse release @tree:Measure_theory_intro.lean
 mouse press @tree:README.md
 mouse release @tree:README.md
-wait 400
+expect tab = README.md
+expect tabs ~ Measure_theory_intro.lean
 move @tabs.split
 wait 300
 shot v5_tabs_end.png
-mouse wheel @tab:README.md -6
-move @tab:README.md
+mouse wheel @tab:README.md -20
+expect targets ~ tab:Basic.lean
+move @tab:Basic.lean
 wait 300
 shot v5_tabs_wheel.png
 mouse press @tab:Basic.lean
 mouse release @tab:Basic.lean
+expect tab = Basic.lean
 wait 300
 shot v5_tabs_first.png
 mouse press @tree:Measure_theory_intro.lean
 mouse release @tree:Measure_theory_intro.lean
-wait 300
+expect tab = Measure_theory_intro.lean
+expect targets ~ tab:Measure_theory_intro.lean
 move @tabs.more
 wait 200
 shot v5_tabs_reveal.png

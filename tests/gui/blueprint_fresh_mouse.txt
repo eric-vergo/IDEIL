@@ -8,11 +8,17 @@
 resize 140 40
 wait 3000
 menu Blueprint Open
-wait 1800
+expect 20000 webtabs ~ http://127.0.0.1:
+expect 10000 freshness ~ building
+wait 300
 shot bp_fresh_stale.png
-wait 6000
+expect 30000 freshness ~ fresh
+expect freshness !~ building
+wait 1500
 shot bp_fresh_reloaded.png
 menu Blueprint Open
+expect 10000 kind = web 1
+expect freshness ~ fresh
 wait 2500
 shot bp_fresh_again.png
 quit

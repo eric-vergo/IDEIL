@@ -31,3 +31,4 @@ zoom-in eb729f25447e4396 37764
 zoom-out 5ba285a776beb64f 38452
 min-window 2f931bd1e406c9f0 9164
 min-window-find 7c52bb6b9affaa37 9194
+dialog-chrome-off bfdef93f0792aff1 37662

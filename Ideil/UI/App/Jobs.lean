@@ -78,10 +78,10 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
       return Event.app (.dirLoaded p (← Ideil.Project.Tree.listEntries p))
     sh := { sh with jobs := sh.jobs.push t }
   -- a large file's syntactic outline, off the frame
-  | .leanOutline p g lines =>
+  | .leanOutline p g j lines =>
     -- (`lazyPure`: the scan runs in the task, not while the task is made)
     let t ← IO.asTask do
-      return Event.app (.leanOutline p g (← IO.lazyPure fun _ => Outline.symbols .lean lines))
+      return Event.app (.leanOutline p g j (← IO.lazyPure fun _ => Outline.symbols .lean lines))
     sh := { sh with jobs := sh.jobs.push t }
   -- the lexer's catch-up, off the frame (a dedicated thread: it may take a second)
   | .lexAhead p seed =>
@@ -96,10 +96,10 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
       return Event.app (.lexAhead p a)
     sh := { sh with jobs := sh.jobs.push t }
   -- a large file's engine outline merged with the syntactic one, off the frame
-  | .outlineMerge p g eng syn? current lines =>
+  | .outlineMerge p g j eng syn? current lines =>
     let t ← IO.asTask do
       return Event.app
-        (.outlineMerge p g (← IO.lazyPure fun _ => Outline.engineMerge eng syn? current lines))
+        (.outlineMerge p g j (← IO.lazyPure fun _ => Outline.engineMerge eng syn? current lines))
     sh := { sh with jobs := sh.jobs.push t }
   -- a workspace symbol's UTF-16 column, with its line's text from the disk
   | .symbolAt p line col ro =>

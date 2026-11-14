@@ -217,12 +217,12 @@ def part4 (check : Check) : IO Unit := do
   let line := scr.rowText row
   let col := ((line.splitOn "theorem t (p")[0]!).length + 8
   let ls := (script.splitOn "\n").map (·.trimAscii.toString)
-  let iPress := ls.findIdx? (· == s!"mouse press {col} {row}")
+  let iPress := ls.findIdx? (· == "mouse press @text:t_(p_q")
   let iMenu := ls.findIdx? (· == "menu Lean Rename Symbol")
-  check "F QA7-407 script: the press on `t` is pinned, before Rename Symbol"
-    (hasL s!"mouse release {col} {row}" && match iPress,
+  check "F QA7-407 script: the press on `t` (a text target), before Rename Symbol"
+    (hasL "mouse release @text:t_(p_q" && hasL "expect cursor = 1:9" && match iPress,
       iMenu with | some a, some b => a < b | _, _ => false)
-    s!"expected `mouse press {col} {row}` before `menu Lean Rename Symbol`"
+    s!"expected `mouse press @text:t_(p_q` before `menu Lean Rename Symbol` ({col} {row})"
   let (g1, _) := evs g (click col row)
   check "F QA7-407 script: the press puts the cursor on `t`" (g1.buf.cur == ⟨0, 8⟩)
     s!"{repr g1.buf.cur}"

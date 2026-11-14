@@ -161,15 +161,20 @@ def drawOp (b : Backend) : ChromeOp → IO Unit
   | .bitmap k x y _ _ col a => do b.drawBitmapSub k x y (← b.resolveColor col a true)
   | .shift .. => pure ()
 
-/-- One chrome op as backend calls. A `shift` of a whole-point drawing op becomes `shiftPx` before
-it; any other op under a `shift` is moved in its own fields (`ChromeOp.translateSub`), and dropped
+/-- One chrome op as backend calls, its sub-point coordinates first brought where the back end's
+signed 32-bit words hold them (`ChromeOp.fitSub`: an op past them draws nothing anywhere and is
+dropped). A `shift` of a whole-point drawing op becomes `shiftPx` before it; any other op under a
+`shift` is moved in its own fields (`ChromeOp.translateSub`, then `fitSub` again), and dropped
 when that leaves it wholly outside the window. -/
 def drawChrome (b : Backend) (op : ChromeOp) : IO Unit :=
+  match ChromeOp.fitSub op with
+  | none => pure ()
+  | some op =>
   match ChromeOp.unshift op with
   | (0, 0, o) => drawOp b o
   | (dx, dy, o) =>
     if o.wholePt then do b.shiftPx dx dy; drawOp b o
-    else (ChromeOp.translateSub dx dy o).forM (drawOp b)
+    else ((ChromeOp.translateSub dx dy o).bind ChromeOp.fitSub).forM (drawOp b)
 
 /-- A sample of the sub-point ops at half points, in the empty lower part of the editor of a
 1440 × 900 point window: rules one and three device pixels thick at 2x, glyphs of the UI font

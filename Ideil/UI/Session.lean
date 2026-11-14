@@ -131,10 +131,11 @@ def Session.ofState (s : State) : Option Session :=
 namespace State
 
 /-- The session's layout over the current one (unset fields keep theirs). The points become the
-panes' sizes and the cells are derived from them: at the window's cell with pixel chrome (the cell
-they were derived at is noted, so the first layout at another cell size keeps the points and
-derives the cells again, `syncPanePts`), at the default editor font's cell in the terminal; the
-cells are clamped as the UI config's are. A split with proportions comes back with them (the GUI;
+panes' sizes and the cells are derived from them: at the window's cell with pixel chrome, at the
+default editor font's cell in the terminal and in a GUI whose window is not known yet (read at
+start, before the first frame). The cell they were derived at is noted, so the first layout at
+another cell size keeps the points and derives the cells again (`syncPanePts`); the cells are
+clamped as the UI config's are. A split with proportions comes back with them (the GUI;
 the terminal, whose split is its right group's width, takes the right group's). -/
 def applySessionPrefs (s : State) (sess : Session) : State :=
   let p := s.prefs
@@ -164,7 +165,7 @@ def applySessionPrefs (s : State) (sess : Session) : State :=
     | none => { p with splitPt := 0, splitWidth := 0, splitProp := none }
   let s := { s with prefs := { p with sidebar := sess.sidebar.getD p.sidebar,
                                       infoview := sess.infoview.getD p.infoview },
-                    paneCell := if s.pxGeom.isSome then (cw, ch) else s.paneCell,
+                    paneCell := (cw, ch),
                     build := { s.build with visible := sess.panelVisible },
                     panel := { s.panel with tab := (panelTabOf? sess.panelTab).getD s.panel.tab } }
   let s := { s with windowWant := sess.window }  -- the GUI shell sizes the window

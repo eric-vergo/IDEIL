@@ -7,13 +7,16 @@
 resize 140 40
 wait 1500
 menu View Open URL in Web View…
-wait 400
+expect overlay ~ pick
 shot web_view_prompt.png
-mouse press 70 3
-mouse release 70 3
-wait 2500
+mouse press @pick.row:0
+mouse release @pick.row:0
+expect 15000 webtabs ~ hello.html
+expect kind = web 1
+wait 1000
 shot web_view_open.png
 menu View Close Web View
-wait 600
+expect webtabs !~ hello.html
+wait 300
 shot web_view_closed.png
 quit

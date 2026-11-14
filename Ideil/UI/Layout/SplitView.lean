@@ -359,11 +359,14 @@ def ofViews (views : List (View × Nat)) (size : Nat) (proportional : Bool := fa
 
 /-- A proportional split view of `views` (each with its size) whose saved proportions are those
 sizes, before it is laid out: laid out in any container, the views keep their ratio (each clamped to
-its limits). -/
+its limits). Sizes that are all 0 give no ratio (`layout` would leave the sizes wherever the last
+layout put them, so the result would depend on the path): they are saved as equal proportions, as
+an even split. -/
 def proportionalOf (views : List (View × Nat)) : SplitView :=
   let items := views.map fun (v, s) => ({ view := v, size := s } : Item)
+  let even := items.all (·.size == 0)
   { items, size := (items.map (·.size)).sum, proportionalLayout := true,
-    proportions := some (items.map fun it => some it.size) }
+    proportions := some (items.map fun it => some (if even then 1 else it.size)) }
 
 /-- `sv` laid out in a container of `size` (Code-OSS `layout`: no view is hidden; below the
 minimums the views overflow). When `sv` is that size already, its views add up to it, each shown

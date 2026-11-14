@@ -1,56 +1,66 @@
 # Round 4 W3: recently used commands in the palette, by mouse only (scripts/gui-smoke.sh,
 # GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_CONFIG=<work>/config", on a copy of tests/fixtures/ok.lean).
-# Mouse-only: wait move mouse menu resize shot quit. Every cell is pinned by LeanTests/W3Mru.lean
-# (`ScriptCells`, 140x40, chrome on): the palette hangs under the command bar, item k on row 1+k,
-# the `×` of a row at x 97; a right press on row 1 opens the menu with row 0 at y 2.
+# Mouse-only: wait move mouse menu resize shot quit steps on named targets (`pick.item:<label>`, a row's
+# `×` `pick.close:<k>`, the right-press menu's `menu.item:<label>`), each checked by an `expect`. The same
+# presses on the cell GUI's cells are replayed by LeanTests/W3Mru.lean.
 resize 140 40
 wait 1500
-# File: Save (row 0) from the palette: recorded
+# File: Save from the palette: recorded
 menu View Command Palette…
-wait 400
-mouse press 70 1
-mouse release 70 1
-wait 400
+expect overlay ~ pick
+expect chrome !~ recently used
+mouse press @pick.item:File:_Save
+mouse release @pick.item:File:_Save
+expect overlay = none
 # reopened: File: Save first, "recently used", with its ×
 menu View Command Palette…
-wait 400
-move 70 1
+expect overlay ~ pick
+expect chrome ~ recently used
+move @pick.row:0
+expect targets ~ pick.close:0
 wait 300
 shot palette_mru_recent.png
 # its ×: the pick stays open, the section label gone
-mouse press 97 1
-mouse release 97 1
-wait 400
+mouse press @pick.close:0
+mouse release @pick.close:0
+expect overlay ~ pick
+expect chrome !~ recently used
+wait 300
 shot palette_mru_forgot.png
-# Redraw Screen (row 4) runs and is recorded
-mouse press 70 5
-mouse release 70 5
-wait 400
-# right press on the MRU row: Forget "Redraw Screen" (menu row 1) reopens the palette empty
+# Redraw Screen runs and is recorded
+mouse press @pick.item:Redraw_Screen
+mouse release @pick.item:Redraw_Screen
+expect overlay = none
+# right press on the MRU row: Forget "Redraw Screen" reopens the palette empty
 menu View Command Palette…
-wait 400
-mouse press 70 1 right
-mouse release 70 1 right
-wait 400
+expect chrome ~ recently used
+expect targets ~ pick.item:Redraw_Screen
+mouse press @pick.row:0 right
+mouse release @pick.row:0 right
+expect overlay ~ Forget "Redraw Screen"
+wait 300
 shot palette_mru_menu.png
-mouse press 72 3
-mouse release 72 3
-wait 400
-# Redraw Screen again, then the right-press menu's Clear recently used (menu row 0)
-mouse press 70 5
-mouse release 70 5
-wait 400
+mouse press @menu.item:Forget_"Redraw_Screen"
+mouse release @menu.item:Forget_"Redraw_Screen"
+expect overlay ~ pick
+expect chrome !~ recently used
+# Redraw Screen again, then the right-press menu's Clear recently used
+mouse press @pick.item:Redraw_Screen
+mouse release @pick.item:Redraw_Screen
+expect overlay = none
 menu View Command Palette…
-wait 400
-mouse press 70 1 right
-mouse release 70 1 right
-wait 400
-mouse press 72 2
-mouse release 72 2
-wait 400
+expect chrome ~ recently used
+mouse press @pick.row:0 right
+mouse release @pick.row:0 right
+expect overlay ~ Clear recently used
+mouse press @menu.item:Clear_recently_used
+mouse release @menu.item:Clear_recently_used
+expect overlay ~ pick
+expect chrome !~ recently used
+wait 300
 shot palette_mru_cleared.png
 # a press outside closes the palette
-mouse press 36 30
-mouse release 36 30
-wait 300
+mouse press @card:status
+mouse release @card:status
+expect overlay = none
 quit

@@ -657,7 +657,8 @@ def sidebarOps (s : State) (p : PxLayout) (l : Layout := layout s) : Array Chrom
       out := out.push
         (.text (rr.x + rr.w - rightW) (rr.y + (rr.h - min rr.h (m.lineBox 12)) / 2) r.right 12
           r.rightFg)
-  if sub > 0 && nt == drawn.size then out := out.push .unclip
+  -- the tree's clip ends with its rows also when nothing comes after them
+  if part && nt == drawn.size then out := out.push .unclip
   if osub > 0 && nt + 1 < drawn.size then out := out.push .unclip
   -- the OUTLINE section's slider while the pointer is over the section (VS Code's `auto`)
   let orc := outlineBody s l p hdr

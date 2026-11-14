@@ -104,6 +104,9 @@ is waiting. The wait runs on the main thread (`ideil_gui_on_main`); another thre
 call, a web view's event and a live-resize request (`ideil_gui_wake`) end
 it early. -/
 @[extern "ideil_gui_idle"] opaque rlIdle (ms : UInt32) : IO Bool
+/-- Ends a running `rlIdle` at once (`c/ideil_gui_pace.c`, `ideil_gui_wake`), so the loop's next
+step polls and draws what changed: an engine answer that came while the loop idled. Any thread. -/
+@[extern "ideil_gui_wake_loop"] opaque rlWake : IO Unit
 /-- The application's appearance, light (Aqua) or dark (Dark Aqua), so the title bar follows the
 theme (`c/ideil_gui_idle.m`). Main thread. -/
 @[extern "ideil_gui_set_appearance"] opaque rlSetAppearance (light : Bool) : IO Unit
