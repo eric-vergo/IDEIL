@@ -102,6 +102,8 @@ tag := "api-IdeilGui.Raylib-defs"
 
 {apiDecl IdeilGui.Raylib.rlImageMemHas}
 
+{apiDecl IdeilGui.Raylib.rlImageMemStats}
+
 {apiDecl IdeilGui.Raylib.rlMonoBase}
 
 {apiDecl IdeilGui.Raylib.rlUiMeasure}

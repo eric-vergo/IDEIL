@@ -49,6 +49,32 @@ tag := "api-Ideil.UI.TexMath-defs"
 
 {apiDecl Ideil.UI.TexMath.ofKey?}
 
+{apiDecl Ideil.UI.TexMath.maxSourceChars}
+
+{apiDecl Ideil.UI.TexMath.maxTokens}
+
+{apiDecl Ideil.UI.TexMath.maxSizeEm}
+
+{apiDecl Ideil.UI.TexMath.maxExtentEm}
+
+{apiDecl Ideil.UI.TexMath.maxItems}
+
+{apiDecl Ideil.UI.TexMath.maskMaxPx}
+
+{apiDecl Ideil.UI.TexMath.maskMaxSide}
+
+{apiDecl Ideil.UI.TexMath.maskClipPx}
+
+{apiDecl Ideil.UI.TexMath.maskClipGrid}
+
+{apiDecl Ideil.UI.TexMath.tooLarge}
+
+{apiDecl Ideil.UI.TexMath.lineStack}
+
+{apiDecl Ideil.UI.TexMath.stackExtent}
+
+{apiDecl Ideil.UI.TexMath.overLimits?}
+
 {apiDecl Ideil.UI.TexMath.layout}
 
 {apiDecl Ideil.UI.TexMath.scale}
@@ -68,6 +94,10 @@ tag := "api-Ideil.UI.TexMath-defs"
 {apiDecl Ideil.UI.TexMath.Laid.extent}
 
 {apiDecl Ideil.UI.TexMath.Laid.widthAt}
+
+{apiDecl Ideil.UI.TexMath.fitShown}
+
+{apiDecl Ideil.UI.TexMath.fillable}
 
 {apiDecl Ideil.UI.TexMath.inked}
 

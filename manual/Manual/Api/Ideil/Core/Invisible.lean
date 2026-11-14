@@ -55,6 +55,10 @@ tag := "api-Ideil.Core.Invisible-defs"
 
 {apiDecl Ideil.Core.Invisible.controlShown}
 
+{apiDecl Ideil.Core.Invisible.isOtherSpace}
+
+{apiDecl Ideil.Core.Invisible.spaceMarker}
+
 {apiDecl Ideil.Core.Invisible.name}
 
 {apiDecl Ideil.Core.Invisible.describe}

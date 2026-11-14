@@ -30,6 +30,8 @@ tag := "api-Ideil.UI.HoverFlow-types"
 
 {apiDecl Ideil.UI.PxHover.Run}
 
+{apiDecl Ideil.UI.PxHover.Mark}
+
 {apiDecl Ideil.UI.PxHover.LineAcc}
 
 # Definitions
@@ -80,6 +82,10 @@ tag := "api-Ideil.UI.HoverFlow-defs"
 {apiDecl Ideil.UI.PxHover.Flow.add}
 
 {apiDecl Ideil.UI.PxHover.markDoc}
+
+{apiDecl Ideil.UI.PxHover.opsMax}
+
+{apiDecl Ideil.UI.PxHover.withinBudget}
 
 {apiDecl Ideil.UI.PxHover.contents}
 

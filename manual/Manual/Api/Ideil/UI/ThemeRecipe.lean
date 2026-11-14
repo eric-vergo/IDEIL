@@ -21,8 +21,10 @@ shortTitle := "UI.ThemeRecipe"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-themes"}[Themes]
 
-*Proved properties:* {ref "proved-IdeilProofs.UI.ThemeRecipe"}[The theme recipe's Fix and seeds]:
-`fixPairIn_fixed`, `fixPair_pinned`, `get_set`, `get_set_of_ne`
+*Proved properties:*
+{ref "proved-IdeilProofs.UI.ThemeRecipe"}[The theme designer's Fix and the recipe's seeds]:
+`fixJointOn_fixed`, `fixJointOn_keeps_pins`, `fixJointOn_pinned`, `fixOn_fixed`, `fixOn_keeps_pins`,
+`fixOn_pinned`, `setInk_override_of_ne`, `setInk_override_self`, `setInk_rest`
 
 {apiModule Ideil.UI.ThemeRecipe}
 
@@ -168,8 +170,6 @@ tag := "api-Ideil.UI.ThemeRecipe-defs"
 
 {apiDecl Ideil.UI.ThemeRecipe.surfaceIn}
 
-{apiDecl Ideil.UI.ThemeRecipe.fixPairIn}
-
 {apiDecl Ideil.UI.ThemeRecipe.fixJointIn}
 
 {apiDecl Ideil.UI.ThemeRecipe.inkIn}
@@ -179,8 +179,6 @@ tag := "api-Ideil.UI.ThemeRecipe-defs"
 {apiDecl Ideil.UI.ThemeRecipe.fixOn}
 
 {apiDecl Ideil.UI.ThemeRecipe.fixJointOn}
-
-{apiDecl Ideil.UI.ThemeRecipe.fixPair}
 
 {apiDecl Ideil.UI.ThemeRecipe.tintGrid}
 

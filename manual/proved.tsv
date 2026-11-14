@@ -24,7 +24,8 @@ Ideil.Core.Color	IdeilProofs.Core.Color	The contrast solver and hex colours	hex_
 Ideil.Core.Color	IdeilProofs.Core.Color	The contrast solver and hex colours	solveL_ok_colour
 Ideil.Core.Color	IdeilProofs.Core.Color	The contrast solver and hex colours	solveL_ok_meets
 Ideil.Core.Color	IdeilProofs.Core.Color	The contrast solver and hex colours	solveL_unreachable
-Ideil.Core.Color	IdeilProofs.UI.ThemeRecipe	The theme recipe's Fix and seeds	fixPairIn_fixed
+Ideil.Core.Color	IdeilProofs.UI.ThemeRecipe	The theme designer's Fix and the recipe's seeds	fixJointOn_fixed
+Ideil.Core.Color	IdeilProofs.UI.ThemeRecipe	The theme designer's Fix and the recipe's seeds	fixOn_fixed
 Ideil.Core.Invisible	IdeilProofs.Core.Invisible	Bidirectional and invisible characters	controlShown_safe
 Ideil.Core.Invisible	IdeilProofs.Core.Invisible	Bidirectional and invisible characters	isFlagged_iff
 Ideil.Core.Invisible	IdeilProofs.Core.Invisible	Bidirectional and invisible characters	markerOf_not_flagged
@@ -104,17 +105,20 @@ Ideil.UI.RunBlueprintFresh	IdeilProofs.UI.RunBlueprintFresh	The script string es
 Ideil.UI.RunBlueprintFresh	IdeilProofs.UI.RunBlueprintFresh	The script string escaper	jsStr_reads_back
 Ideil.UI.State.Access	IdeilProofs.UI.State.Layout	The editor's scroll position	scrollByPt_normal
 Ideil.UI.State.Layout	IdeilProofs.UI.State.Layout	The editor's scroll position	scrollByPt_normal
-Ideil.UI.ThemeRecipe	IdeilProofs.UI.ThemeRecipe	The theme recipe's Fix and seeds	fixPairIn_fixed
-Ideil.UI.ThemeRecipe	IdeilProofs.UI.ThemeRecipe	The theme recipe's Fix and seeds	fixPair_pinned
-Ideil.UI.ThemeRecipe	IdeilProofs.UI.ThemeRecipe	The theme recipe's Fix and seeds	get_set
-Ideil.UI.ThemeRecipe	IdeilProofs.UI.ThemeRecipe	The theme recipe's Fix and seeds	get_set_of_ne
-Ideil.UI.ThemeRules	IdeilProofs.UI.ThemeRecipe	The theme recipe's Fix and seeds	fixPairIn_fixed
+Ideil.UI.ThemeRecipe	IdeilProofs.UI.ThemeRecipe	The theme designer's Fix and the recipe's seeds	fixJointOn_fixed
+Ideil.UI.ThemeRecipe	IdeilProofs.UI.ThemeRecipe	The theme designer's Fix and the recipe's seeds	fixJointOn_keeps_pins
+Ideil.UI.ThemeRecipe	IdeilProofs.UI.ThemeRecipe	The theme designer's Fix and the recipe's seeds	fixJointOn_pinned
+Ideil.UI.ThemeRecipe	IdeilProofs.UI.ThemeRecipe	The theme designer's Fix and the recipe's seeds	fixOn_fixed
+Ideil.UI.ThemeRecipe	IdeilProofs.UI.ThemeRecipe	The theme designer's Fix and the recipe's seeds	fixOn_keeps_pins
+Ideil.UI.ThemeRecipe	IdeilProofs.UI.ThemeRecipe	The theme designer's Fix and the recipe's seeds	fixOn_pinned
+Ideil.UI.ThemeRecipe	IdeilProofs.UI.ThemeRecipe	The theme designer's Fix and the recipe's seeds	setInk_override_of_ne
+Ideil.UI.ThemeRecipe	IdeilProofs.UI.ThemeRecipe	The theme designer's Fix and the recipe's seeds	setInk_override_self
+Ideil.UI.ThemeRecipe	IdeilProofs.UI.ThemeRecipe	The theme designer's Fix and the recipe's seeds	setInk_rest
 Ideil.UI.ThemeRules	IdeilProofs.UI.ThemeRules	Theme modes and mode-dependent rules	inMode_inMode
 Ideil.UI.ThemeRules	IdeilProofs.UI.ThemeRules	Theme modes and mode-dependent rules	inMode_ne_dual
 Ideil.UI.ThemeRules	IdeilProofs.UI.ThemeRules	Theme modes and mode-dependent rules	other_other
 Ideil.UI.ThemeSlot	IdeilProofs.UI.ThemeSlot	The theme slot table	surface_of_usesFg
 Ideil.UI.ThemeSlot	IdeilProofs.UI.ThemeSlot	The theme slot table	tab_not_virtual
-Ideil.UI.ThemeSpec	IdeilProofs.UI.ThemeRecipe	The theme recipe's Fix and seeds	fixPairIn_fixed
 Ideil.UI.TrustPolicy	IdeilProofs.UI.TrustPolicy	Workspace trust	allowed_restricted_iff
 Ideil.UI.TrustPolicy	IdeilProofs.UI.TrustPolicy	Workspace trust	allowed_restricted_serveSite
 Ideil.UI.TrustPolicy	IdeilProofs.UI.TrustPolicy	Workspace trust	coversOne_iff

@@ -143,6 +143,8 @@ tag := "api-Ideil.UI.Infoview-defs"
 
 {apiDecl Ideil.UI.Infoview.layFits}
 
+{apiDecl Ideil.UI.Infoview.Lay.refresh?}
+
 {apiDecl Ideil.UI.Infoview.Lay.make}
 
 {apiDecl Ideil.UI.Infoview.messageFormulas}

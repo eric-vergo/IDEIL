@@ -43,6 +43,8 @@ tag := "api-Ideil.UI.Scrollbar-defs"
 
 {apiDecl Ideil.UI.Scrollbar.hit}
 
+{apiDecl Ideil.UI.Scrollbar.jump}
+
 {apiDecl Ideil.UI.Scrollbar.page}
 
 {apiDecl Ideil.UI.State.mathRowsBefore}

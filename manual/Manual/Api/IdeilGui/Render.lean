@@ -52,9 +52,25 @@ tag := "api-IdeilGui.Render-defs"
 
 {apiDecl IdeilGui.withSample}
 
+{apiDecl IdeilGui.fillFramePx}
+
+{apiDecl IdeilGui.fillSyncPx}
+
+{apiDecl IdeilGui.fillTasksMax}
+
+{apiDecl IdeilGui.frameMaskBytes}
+
+{apiDecl IdeilGui.frameMasks}
+
 {apiDecl IdeilGui.masksShown}
 
+{apiDecl IdeilGui.maskTasks}
+
+{apiDecl IdeilGui.fillMask}
+
 {apiDecl IdeilGui.fillMasks}
+
+{apiDecl IdeilGui.waitMaskTasks}
 
 {apiDecl IdeilGui.poolUse}
 
