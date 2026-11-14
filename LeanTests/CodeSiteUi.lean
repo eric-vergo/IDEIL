@@ -17,7 +17,8 @@ Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`):
    Stats page whose challenge was not built says the headline was not compared.
 3. **The shell's helpers**: a Verso blueprint is a generator file or `VersoBlueprint` in the
    manifest, not a `blueprint/` folder alone; the freshness record: fresh, stale when the stats
-   page's files change or the built modules do, missing with no site; a path package inside a
+   page's files change, the built modules do, a file the statements were read from or the
+   generator does, missing with no site or with a record of the earlier format; a path package inside a
    workspace has the workspace's site (one root, one cache folder, its keys and inputs).
 4. **The reducer**: Blueprint: Open on a project without a Verso blueprint looks for a generated
    site, generates one, serves and opens it; a generated site is shown at once and generated
@@ -146,15 +147,16 @@ private def helpers (check : Check) : IO Unit := withTempDir fun tmp => do
   let site := Ideil.Project.CodeSite.siteDir folder
   IO.FS.createDirAll site
   IO.FS.writeFile (site / "index.html") "<html></html>"
+  let generator ← Ideil.Project.CodeSite.currentGenerator root
   let rec_ : Ideil.Project.CodeSite.Record :=
-    { keys := #[], inputs := ← Ideil.Project.CodeSite.inputsOf root }
+    { keys := #[], inputs := ← Ideil.Project.CodeSite.inputsOf root, generator }
   IO.FS.writeFile (folder / "site.json") (toJson rec_).compress
   let fresh ← Ideil.Project.CodeSite.check root (some folder)
   IO.sleep 20
   IO.FS.writeFile (root / "README.md") "# Demo, described\n"
   let readme ← Ideil.Project.CodeSite.check root (some folder)
   let rec2 : Ideil.Project.CodeSite.Record :=
-    { keys := #[("A", "k")], inputs := ← Ideil.Project.CodeSite.inputsOf root }
+    { keys := #[("A", "k")], inputs := ← Ideil.Project.CodeSite.inputsOf root, generator }
   IO.FS.writeFile (folder / "site.json") (toJson rec2).compress
   let mods ← Ideil.Project.CodeSite.check root (some folder)
   check "codesite check: no site, fresh, the stats page's files, the built modules"
@@ -163,6 +165,39 @@ private def helpers (check : Check) : IO Unit := withTempDir fun tmp => do
       mods == some "the built modules changed" &&
       (← Ideil.Project.CodeSite.existing? root (some folder)) == some site)
     s!"{none1} {fresh} {readme} {mods}"
+  -- the statements' sources and the generator: a TeX statement edited, a Verso blueprint built
+  -- since, another generator; a record of the earlier format
+  let tex := root / "content.tex"
+  IO.FS.writeFile tex "\\lean{t} old\n"
+  let manifest := root / "blueprint-manifest.json"
+  let stamps (ps : Array System.FilePath) : IO (Array (String × String)) :=
+    ps.mapM fun p => return (p.toString, ← Ideil.Project.CodeSite.stampOf p)
+  let rec3 : Ideil.Project.CodeSite.Record :=
+    { keys := #[], inputs := ← Ideil.Project.CodeSite.inputsOf root, generator,
+      statements := ← stamps #[tex, manifest] }
+  IO.FS.writeFile (folder / "site.json") (toJson rec3).compress
+  let fresh3 ← Ideil.Project.CodeSite.check root (some folder)
+  IO.sleep 20
+  IO.FS.writeFile tex "\\lean{t} new\n"
+  let texEdit ← Ideil.Project.CodeSite.check root (some folder)
+  let rec4 := { rec3 with statements := ← stamps #[tex, manifest] }
+  IO.FS.writeFile (folder / "site.json") (toJson rec4).compress
+  IO.FS.writeFile manifest "{}"
+  let built ← Ideil.Project.CodeSite.check root (some folder)
+  let rec5 := { rec4 with statements := ← stamps #[tex, manifest] }
+  IO.FS.writeFile (folder / "site.json") (toJson rec5).compress
+  let other : Ideil.Project.SiteGenerator.Generator := { cmd := root / "vbp", origin := .project }
+  let gen ← Ideil.Project.CodeSite.check root (some folder) (gen? := some other)
+  IO.FS.writeFile (folder / "site.json")
+    ((toJson rec5).compress.replace Ideil.Project.CodeSite.recordTag "ideil-code-site-1")
+  let oldTag ← Ideil.Project.CodeSite.check root (some folder)
+  check "codesite check: the statements' sources and the generator; an older record"
+    (fresh3 == none &&
+      texEdit == some "the informal statements' source changed: content.tex" &&
+      built == some "the informal statements' source changed: blueprint-manifest.json" &&
+      gen == some "the site generator changed" &&
+      oldTag == some "no record of the last generation")
+    s!"{fresh3} {texEdit} {built} {gen} {oldTag}"
 
 /-- Fake build output for module `m` of the package at `pkg`: an `.ilean` file and the `.hash`
 file of its `.olean` holding `key` (what `AutoBlueprint.keyOf` reads). -/
@@ -196,7 +231,8 @@ private def nested (check : Check) : IO Unit := withTempDir fun tmp => do
   IO.FS.writeFile (site / "index.html") "<html></html>"
   let rec_ : Ideil.Project.CodeSite.Record :=
     { keys := ← Ideil.Project.CodeSite.keysOf root,
-      inputs := ← Ideil.Project.CodeSite.inputsOf root }
+      inputs := ← Ideil.Project.CodeSite.inputsOf root,
+      generator := ← Ideil.Project.CodeSite.currentGenerator root }
   IO.FS.writeFile (fRoot / "site.json") (toJson rec_).compress
   let fresh ← Ideil.Project.CodeSite.check sub (some fSub)
   fakeBuilt root "Root" "3"

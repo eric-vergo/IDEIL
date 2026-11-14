@@ -46,9 +46,11 @@ folder for the project, `<AutoBlueprint.dir>/<projectDir>/`.
   imports the solution from the project's build to compare it, as a Verso blueprint site does;
   when the challenge did not build, it leaves the comparison out and the page says why
   (`notComparedHtml`).
-* **Freshness** (`check`): the current module keys (the `.hash` files Lake writes, no import) and
-  the stats inputs against the record: fresh, or stale with the reason. The site follows the
-  build: an edit is seen once it is built.
+* **Freshness** (`check`): the current module keys (the `.hash` files Lake writes, no import), the
+  stats inputs, the files the informal statements were read from (a Verso blueprint's manifest,
+  HTML cache and front page, a leanblueprint folder's TeX) and the generator's identity
+  (`generatorId`) against the record: fresh, or stale with the reason. The site follows the build:
+  a Lean edit is seen once it is built, a TeX statement as soon as it is saved.
 -/
 
 namespace Ideil.Project.CodeSite
@@ -59,8 +61,9 @@ open Ideil.Project.AutoBlueprint (Entry Summary)
 /-- The fork's input format tag. -/
 def formatTag : String := "verso-blueprint-code-1"
 
-/-- The format tag of the record. -/
-def recordTag : String := "ideil-code-site-1"
+/-- The format tag of the record (a record of another format counts as no record: the site is
+generated again). -/
+def recordTag : String := "ideil-code-site-2"
 
 /-- The hovers of `entries`, each constant once (the first module's). -/
 def hoversOf (entries : Array Entry) : Array AutoBlueprintCore.Hover := Id.run do
@@ -119,6 +122,11 @@ structure Record where
   keys : Array (String × String)
   /-- The fingerprint of the files the Project Stats page reads. -/
   inputs : String
+  /-- The files the informal statements were read from (`CodeSiteStatements.Gathered.read`), each
+  with its `stampOf`. -/
+  statements : Array (String × String) := #[]
+  /-- The generator that wrote the site (`generatorId`). -/
+  generator : String := ""
   deriving ToJson, FromJson, Inhabited, BEq
 
 /-- The fingerprint of the files the Project Stats page reads (`BlueprintCache.statsInputs`):
@@ -130,6 +138,12 @@ def inputsOf (root : FilePath) : IO String := do
     let some st ← (try some <$> stat (root / rel) catch _ => pure none) | continue
     pairs := pairs.push (rel, hash s!"{st.size}:{st.mtimeSec}.{st.mtimeNsec}")
   return BlueprintCache.hex (BlueprintCache.combine pairs)
+
+/-- The size and modification time of the file at `p` (`absent` when there is none). -/
+def stampOf (p : FilePath) : IO String := do
+  match ← (try some <$> stat p catch _ => pure none) with
+  | some st => return s!"{st.size}:{st.mtimeSec}.{st.mtimeNsec}"
+  | none => return "absent"
 
 /-- The project's toolchain as the auto-blueprint keys its modules. -/
 def toolchainOf (root : FilePath) : IO String := do
@@ -147,6 +161,20 @@ def keysOf (root : FilePath) : IO (Array (String × String)) := do
 project's own VersoBlueprint build (`SiteGenerator.locate`); the message when there is none. -/
 def generator? (root : FilePath) : IO (Except String SiteGenerator.Generator) :=
   SiteGenerator.locate root
+
+/-- The identity of the generator `g`: its program and the files given before its own arguments
+(the app's generator library), each with its `stampOf`, so an update of the app or of the
+project's VersoBlueprint build makes a different identity. -/
+def generatorId (g : SiteGenerator.Generator) : IO String := do
+  let parts ← (#[g.cmd.toString] ++ g.pre).mapM fun (p : String) => return s!"{p}@{← stampOf p}"
+  return " ".intercalate parts.toList
+
+/-- The identity of the generator a generation of the project at `root` would run now
+(`generatorId` of `generator?`; the message when there is none). -/
+def currentGenerator (root : FilePath) : IO String := do
+  match ← generator? root with
+  | .ok g => generatorId g
+  | .error why => return s!"none: {why}"
 
 /-- What `generate` answers. -/
 structure Result where
@@ -353,7 +381,9 @@ def generate (root : FilePath) (force : Bool := false)
             discard <| ConfigDir.writeText page html'
         pure s!"; the headline was not compared ({m.toString (escape := false)}: {why})"
       | none => pure ""
-    let rec_ : Record := { keys := entries.map fun e => (e.module.toString, e.key), inputs }
+    let statements ← g.read.mapM fun p => return (p.toString, ← stampOf p)
+    let rec_ : Record := { keys := entries.map fun e => (e.module.toString, e.key), inputs,
+                           statements, generator := ← generatorId exe }
     discard <| ConfigDir.writeText (folder / "site.json") (toJson rec_).compress
     let unbuilt := if s.unbuilt.isEmpty then "" else s!", {s.unbuilt.size} modules not built"
     let note := (s.note?.map (· ++ "; ")).getD ""
@@ -363,10 +393,12 @@ def generate (root : FilePath) (force : Bool := false)
                {layout}{headline}" }
 
 /-- Freshness of the generated site of the project `root` belongs to
-(`AutoBlueprint.projectRoot`): `none` when it is up to date, else why not (no site yet, a module
-built again, a module built or gone, the files of the stats page). `folder?` replaces the cache
-folder (`folder?`, the tests). -/
-def check (root : FilePath) (folder? : Option FilePath := none) : IO (Option String) := do
+(`AutoBlueprint.projectRoot`): `none` when it is up to date, else why not (no site yet or no record
+of this format, a module built again, a module built or gone, the files of the stats page, the
+files the informal statements were read from, the generator). `folder?` replaces the cache folder
+(`folder?`, the tests) and `gen?` the generator found now (`generator?`, the tests). -/
+def check (root : FilePath) (folder? : Option FilePath := none)
+    (gen? : Option SiteGenerator.Generator := none) : IO (Option String) := do
   let some folder ← (match folder? with | some f => pure (some f) | none => CodeSite.folder? root)
     | return some "no cache folder"
   let root ← AutoBlueprint.projectRoot root
@@ -380,6 +412,13 @@ def check (root : FilePath) (folder? : Option FilePath := none) : IO (Option Str
     return some s!"rebuilt: {", ".intercalate names.toList}\
       {if changed.size > 3 then s!" +{changed.size - 3}" else ""}"
   if (← inputsOf root) != r.inputs then return some "the README, licence or Lean files changed"
+  for (p, s) in r.statements do
+    if (← stampOf p) != s then
+      return some s!"the informal statements' source changed: {(p : FilePath).fileName.getD p}"
+  let now ← match gen? with
+    | some g => generatorId g
+    | none => currentGenerator root
+  if now != r.generator then return some "the site generator changed"
   return none
 
 /-- Whether the project at `root` has a Verso blueprint (`Ideil.Project.versoMarker?`: a

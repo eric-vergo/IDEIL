@@ -589,10 +589,11 @@ def inputsOf (text : String) : Array String := Id.run do
     else i := j
   return out
 
-/-- The TeX texts of the leanblueprint folder `b`: the files BP7's detection lists and those they
-read, only inside the blueprint folder (real paths: a link out of it is not followed), at most
-`maxTexFiles` files of at most `maxFileBytes`, `maxTexBytes` in all. -/
-def texTexts (b : LatexBlueprint) : IO (Array String) := do
+/-- The TeX files of the leanblueprint folder `b` with their texts: the files its detection
+lists (`LatexBlueprint.texFiles`) and those they read, only inside the blueprint folder (real
+paths: a link out of it is not followed), at most `maxTexFiles` files of at most `maxFileBytes`,
+`maxTexBytes` in all; each by its real path. -/
+def texFilesRead (b : LatexBlueprint) : IO (Array (String × String)) := do
   let top := (← ConfigDir.canonical b.dir.toString) ++ "/"
   let mut queue := (← b.texFiles)
   let mut seen : Std.HashSet String := {}
@@ -609,7 +610,7 @@ def texTexts (b : LatexBlueprint) : IO (Array String) := do
     let some text ← readBounded? real maxFileBytes | continue
     if total + text.utf8ByteSize > maxTexBytes then break
     total := total + text.utf8ByteSize
-    out := out.push text
+    out := out.push (real, text)
     for n in inputsOf text do
       let n := if n.endsWith ".tex" then n else n ++ ".tex"
       if (n : System.FilePath).isAbsolute then continue
@@ -617,6 +618,10 @@ def texTexts (b : LatexBlueprint) : IO (Array String) := do
       for cand in #[b.srcDir / n, dir / n] do
         if ← Ideil.Rt.IO.fileExists cand then queue := queue.push cand
   return out
+
+/-- The TeX texts of the leanblueprint folder `b` (`texFilesRead`). -/
+def texTexts (b : LatexBlueprint) : IO (Array String) :=
+  return (← texFilesRead b).map (·.2)
 
 /-- The statements of TeX texts by `\lean{…}` name, and their macro prelude. -/
 def fromTex (texts : Array String) : Array (String × Statement) × Array String := Id.run do
@@ -650,6 +655,9 @@ structure Gathered where
   prelude : String := ""
   /-- How many declarations got a statement from each source. -/
   counts : Counts := {}
+  /-- The files the statements are read from besides the Lean sources: the Verso blueprint's
+  manifest, HTML cache and front page (looked for, present or not) and the TeX files read. -/
+  read : Array System.FilePath := #[]
   deriving Inhabited
 
 /-- The informal statements of the declarations of `entries` in the project at `root`, from the
@@ -669,15 +677,19 @@ def gather (root : System.FilePath) (entries : Array Entry)
     if let some idx ← readBounded? (site / "index.html") maxFileBytes then
       let p := versoPrelude idx
       unless p.trimAscii.isEmpty do prelude := prelude.push p
+  let mut read : Array System.FilePath :=
+    #[data / "blueprint-manifest.json", data / "blueprint-html-cache.json", site / "index.html"]
   -- 2. a leanblueprint folder
   let mut tex : Std.HashMap String Statement := {}
   if let some b ← latexBlueprintAt? root then
-    let (sts, pre) := fromTex (← texTexts b)
+    let files ← texFilesRead b
+    read := read ++ files.map (System.FilePath.mk ·.1)
+    let (sts, pre) := fromTex (files.map (·.2))
     for (d, st) in sts do
       unless tex.contains d do tex := tex.insert d st
     prelude := prelude ++ pre
   -- 3 and 4, per declaration
-  let mut g : Gathered := { prelude := "\n".intercalate prelude.toList }
+  let mut g : Gathered := { prelude := "\n".intercalate prelude.toList, read }
   for e in entries do
     let lines? : Option (Array String) ← if e.source.isEmpty then pure none else do
       let t ← readBounded? (root / e.source) maxFileBytes
