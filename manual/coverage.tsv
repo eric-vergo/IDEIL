@@ -552,3 +552,28 @@ pending	Go to Symbol in Workspace	workspace-symbols
 # DM3 begin
 pending	Disk image's designed window	install-dmg-window
 # DM3 end
+pending	The OUTLINE section, the Key Reference and the scratchpad scroll by points	scrollbars
+pending	A hover scrolls with the wheel	scrollbars
+pending	Theme designer's filter	theme-editor
+pending	Theme designer's Contrast control	theme-editor
+pending	Theme designer's header at narrow widths	theme-editor
+pending	Theme designer's budgets	arch-ui-themes-editor
+pending	A formula wider than its pane is drawn once	math-panes
+pending	A rejected formula is marked	math-errors
+pending	Characters KaTeX's fonts lack in a formula	math-errors
+pending	The chrome never gives way to formulas	arch-gui-render-draw
+pending	A slow Lake lookup says what runs	engine-status
+pending	Without a settings folder	no-settings-folder
+pending	The editor's embedded engine refuses	arch-engine-embedded
+pending	A deprecated import's warning stays	arch-engine-embedded
+pending	After a Lake build a hidden tab	engine-workers
+pending	The Library's buttons show the pointing hand	library
+pending	A quit asks about unsaved tabs	quitting
+pending	Restoring a copy of a file that no longer reads as text	recovery
+pending	Explorer delete with unsaved changes	explorer-files
+pending	Go to File, Find in Files and Replace in Files never	explorer-files
+pending	One tree walk with rules	arch-project-files
+pending	The app's start-up runs nothing in the opened folder	arch-gui-launch
+pending	The site server's content policy	arch-project-serve
+pending	A generated site's headline compares	blueprint-generated-site
+pending	A generated site is stale when	blueprint-generated-site
