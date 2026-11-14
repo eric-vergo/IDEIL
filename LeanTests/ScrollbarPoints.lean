@@ -19,8 +19,8 @@ reducer on a 1440 × 900 point scene, on the drawn sliders (`PxScroll.sliders`):
 1. **drag**: the thumb is grabbed and dragged in 1 point steps down past the track's end and back
    up past its top; at every step the drawn thumb's top is within 1 point of where the pointer put
    it (the grab offset kept, clamped to the track) and never moves against the pointer;
-2. **track**: a press at seven heights of the track leaves the drawn thumb's centre within 1 point of
-   the press (clamped at the ends); a drag from there moves the thumb with the pointer; the same
+2. **track**: a press at seven heights of the track leaves the drawn thumb's centre within 1 point
+   of the press (clamped at the ends); a drag from there moves the thumb with the pointer; the same
    on the Markdown preview (the editor's slider) and, through the shell's point pass
    (`PxScroll.overlayEvents`), on the sliders over the OUTLINE section, the key reference, the
    hover and the completion list;
@@ -155,8 +155,8 @@ def slider (check : Check) (name : String) (s : State) (pane : Layout.ScrollPane
     let why := s!"drawn: {(PxScroll.sliders s).map (fun sl => repr sl.pane)}"
     check s!"scroll bar {name}: a slider is drawn" false why
   | some bad =>
-    check s!"scroll bar {name}: a drag in 1 point steps keeps the thumb under the pointer (within 1 \
-      point), never against it" bad.isEmpty s!"{bad.size}: {bad.extract 0 5}"
+    check s!"scroll bar {name}: a drag in 1 point steps keeps the thumb under the pointer \
+      (within 1 point), never against it" bad.isEmpty s!"{bad.size}: {bad.extract 0 5}"
   match trackPresses s pane with
   | none => pure ()
   | some bad =>
@@ -263,9 +263,9 @@ def listPress (check : Check) : IO Unit := do
           (PxPanelList.drows s4).findIdx? (· == .item last)
         d.any fun d => d * VsM.rowH ≥ pos && d * VsM.rowH + VsM.rowH ≤ pos + b.h
       | none => false
-    check s!"list press {repr tab}: a key to a row in view keeps the view; one to a row out of view \
-      reveals it" (listPos s3 == pos1 && selOf s3 == selOf s2 + 1 && selOf s4 == last && shown &&
-        listPos s4 != pos1) s!"{listPos s3} {selOf s3} {selOf s2} {selOf s4} {listPos s4}"
+    check s!"list press {repr tab}: a key to a row in view keeps the view; one to a row out of \
+      view reveals it" (listPos s3 == pos1 && selOf s3 == selOf s2 + 1 && selOf s4 == last &&
+        shown && listPos s4 != pos1) s!"{listPos s3} {selOf s3} {selOf s2} {selOf s4} {listPos s4}"
 
 /-- A pointer event of `kind` at window point (`x`, `y`) as the back end hands it over (the shell
 maps it with the frame drawn last). -/
@@ -321,7 +321,8 @@ def batches (check : Check) : IO Unit := do
   let got := pointerFirst #[w 1, key, w 2, pr .press, w 3, pr .release, w 4]
   check "batch order: pointer button events before the wheel events held since the last other event"
     (got == #[w 1, key, pr .press, pr .release, w 2, w 3, w 4] &&
-      pointerFirst #[w 1, w 2] == #[w 1, w 2] && pointerFirst #[pr .press, key] == #[pr .press, key])
+      pointerFirst #[w 1, w 2] == #[w 1, w 2] &&
+      pointerFirst #[pr .press, key] == #[pr .press, key])
     s!"{got.size}"
   let s := editorScene
   if let some r := (ViewConsistency.edRect s) then
@@ -353,7 +354,8 @@ def pickAfterNotch (check : Check) : IO Unit := do
   let mut clicks := 0
   for notches in [1, 2] do
     let wheel := (List.range notches).map fun _ => (MouseKind.wheelDown, "pick.row:3")
-    let some s1 ← LeanTests.VisibleDefects.mouseAt 1440 900 s0 wheel | bad := bad.push "shell"; continue
+    let some s1 ← LeanTests.VisibleDefects.mouseAt 1440 900 s0 wheel
+      | bad := bad.push "shell"; continue
     let some G := PxPick.geo? s1 | bad := bad.push "no pick"; continue
     let pos := G.q.scroll * 22 + G.q.scrollSub
     let (_, cy) := G.box.centre
@@ -394,8 +396,8 @@ def overlay (check : Check) (name : String) (s : State) (k : PxScroll.Overlay) :
     let why := s!"drawn: {(PxScroll.overlaySliders s).map (fun sl => repr sl.kind)}"
     check s!"scroll bar {name}: a slider is drawn" false why
   | some bad =>
-    check s!"scroll bar {name}: a drag in 1 point steps keeps the thumb under the pointer (within 1 \
-      point), never against it" bad.isEmpty s!"{bad.size}: {bad.extract 0 5}"
+    check s!"scroll bar {name}: a drag in 1 point steps keeps the thumb under the pointer \
+      (within 1 point), never against it" bad.isEmpty s!"{bad.size}: {bad.extract 0 5}"
   match trackPressesBy (overlayLook k) ovEv s with
   | none => pure ()
   | some bad =>

@@ -163,11 +163,12 @@ def panelWheelPt (s : State) (d : Int) (n : Nat) (view : Nat := 0) : PanelState 
   pn.withListScroll sc
 
 open PxPanelList in
-/-- The list tab's selection moved to item `k` (of `n`; a body of `body` cell rows): with the wheel's
-view (`view?`) and the item's row drawn in it, any part of it with `part` (a press, which may also be
-on the row of the item's file) or the whole row otherwise (a key), only the selection moves and the list stays where it is drawn, as VS Code's lists
-keep their scroll position when a row in view is selected; otherwise `PanelState.select` (the window
-moved to hold it, the view dropped). -/
+/-- The list tab's selection moved to item `k` (of `n`; a body of `body` cell rows): with the
+wheel's view (`view?`) and the item's row drawn in it, any part of it with `part` (a press, which
+may also be on the row of the item's file) or the whole row otherwise (a key), only the selection
+moves and the list stays where it is drawn, as VS Code's lists keep their scroll position when a
+row in view is selected; otherwise `PanelState.select` (the window moved to hold it, the view
+dropped). -/
 def panelSelect (s : State) (k n body : Nat) (part : Bool := true) : PanelState :=
   match view? s, (layout s).px with
   | some (st, sub), some p =>

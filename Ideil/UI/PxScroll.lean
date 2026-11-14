@@ -137,10 +137,10 @@ def posAt (room mx t : Nat) : Nat :=
 
 /-- `s` with `pane` scrolled to `pos` hundredths of a point (`position?`'s units), each pane by its
 own rules: the editor's line and the part of it (whole rows on a tab that does not scroll by points
-and inside a display formula's rows, `setScrollTop`); the tree and a panel list from their top by `RowScroll.move`
-(a list keeps the result as the wheel's view, `PanelState.listView`); the infoview and the build
-output likewise over their rows; the terminal to the nearest row. A position past the last whole
-point is rounded up, so the thumb is drawn no higher than asked. -/
+and inside a display formula's rows, `setScrollTop`); the tree and a panel list from their top by
+`RowScroll.move` (a list keeps the result as the wheel's view, `PanelState.listView`); the
+infoview and the build output likewise over their rows; the terminal to the nearest row. A position
+past the last whole point is rounded up, so the thumb is drawn no higher than asked. -/
 def setPos (s : State) (l : Layout) (pane : Layout.ScrollPane) (pos : Nat) : State := Id.run do
   let some p := l.px | return s
   let u := max p.geom.cellH 1
@@ -302,7 +302,8 @@ def overlaySliders (s : State) (l : Layout := layout s) : Array OverlaySlider :=
       let mx := (n - min n body) * VsM.rowH
       let pos := min mx (Chrome.outlineScroll s body * VsM.rowH + PxSide.outlineSub s l)
       if mx > 0 then
-        out := out.push { kind := .outline, band := { t with y := b.y, h := b.h }, thumb := t, pos, mx }
+        out := out.push
+          { kind := .outline, band := { t with y := b.y, h := b.h }, thumb := t, pos, mx }
   if let some (vm, hs) := PxHelp.frame? s l then
     if let some b := hs.get? .box then
       if let some (band, thumb) := PxHelp.slider? vm b then
