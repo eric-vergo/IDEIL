@@ -391,30 +391,8 @@ def saveWith (sp : ThemeSpec) (r? : Option ThemeRecipe) : IO (Bool × String) :=
   let some f ← path | return (false, "")
   return (← ConfigDir.writeText f (toText sp r?), f.toString)
 
-/-- The recipe a save of `sp` keeps from the file's contents `c?`: the file's recipe when the file
-has one and its slot lines are `sp`'s (a theme saved unchanged keeps its design), else none. -/
-def keptRecipe (sp : ThemeSpec) (c? : Option Contents) : Option ThemeRecipe :=
-  c?.bind fun c => if c.spec.complete.styles == sp.complete.styles then c.recipe else none
-
-/-- Write `sp` to the theme file (`saveWith`), keeping the file's recipe only when its slot lines
-are already `sp`'s (`keptRecipe`): a theme never edited in the designer gets no recipe, and saving
-the file's own theme again does not lose the design it was made with. -/
-def save (sp : ThemeSpec) : IO (Bool × String) := do
-  let some f ← path | return (false, "")
-  let c? ← try readContents? f catch _ => pure none
-  return (← ConfigDir.writeText f (toText sp (keptRecipe sp c?)), f.toString)
-
 /-- Write `sp` and its recipe `r` to the theme file (`saveWith`). -/
 def saveRecipe (sp : ThemeSpec) (r : ThemeRecipe) : IO (Bool × String) := saveWith sp (some r)
-
-/-- The theme designer's Save: `sp` with the designer's recipe (`saveRecipe`), or, without one,
-exactly `save` (the file of `path`; with `IDEIL_THEME=off`, or while `disabled`, nothing is written
-and the answer is `(false, "")`, which the hint row reports as "Theme not saved (no theme file
-…)"). -/
-def saveHome (sp : ThemeSpec) (r? : Option ThemeRecipe := none) : IO (Bool × String) :=
-  match r? with
-  | some r => saveRecipe sp r
-  | none => save sp
 
 /-- The recipe the theme designer edits for the theme in use `sp`, and the slots edited outside
 it: the theme file's (its contents `c?`) when the file has a recipe and its slot lines are `sp`'s,
@@ -434,6 +412,29 @@ def designerRecipe (sp : ThemeSpec) (c? : Option Contents)
       else (sp.designRecipe contrast?, #[])
     | none => (sp.designRecipe contrast?, #[])
   | none => (sp.designRecipe contrast?, #[])
+
+/-- The recipe a save of `sp` from outside the designer writes, from the file's contents `c?`:
+the one the designer would open with and save (`designerRecipe`), so that every save of the theme
+writes what the designer's Save writes. -/
+def saveRecipeFor (sp : ThemeSpec) (c? : Option Contents) : ThemeRecipe :=
+  (designerRecipe sp c?).1
+
+/-- Preferences: Save Theme when no designer tab holds the recipe of `sp`: `sp` and the recipe the
+designer would save (`saveRecipeFor`, from the file as it is: its own recipe when its slot lines
+are `sp`'s, else a fit, off the main thread); `(false, "")` with no theme file. -/
+def save (sp : ThemeSpec) : IO (Bool × String) := do
+  let some f ← path | return (false, "")
+  let c? ← try readContents? f catch _ => pure none
+  return (← ConfigDir.writeText f (toText sp (some (saveRecipeFor sp c?))), f.toString)
+
+/-- The theme designer's Save: `sp` with the designer's recipe (`saveRecipe`), or, without one,
+exactly `save` (the file of `path`; with `IDEIL_THEME=off`, or while `disabled`, nothing is written
+and the answer is `(false, "")`, which the hint row reports as "Theme not saved (no theme file
+…)"). -/
+def saveHome (sp : ThemeSpec) (r? : Option ThemeRecipe := none) : IO (Bool × String) :=
+  match r? with
+  | some r => saveRecipe sp r
+  | none => save sp
 
 /-- Following the macOS appearance at launch, from the theme file's contents `c?` and the start
 theme `start?`: on with the file's pair when the file is the start theme and its recipe is a pair

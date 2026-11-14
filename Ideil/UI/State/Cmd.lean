@@ -41,8 +41,8 @@ inductive AppJob where
   | setFontSize (px : Nat)
   /-- Read the recovery copy of `path` (answer: `AppMsg.recoveryLoaded`). -/
   | readRecovery (path : System.FilePath)
-  /-- Write the theme file, `theme.conf` in the settings directory (answer:
-  `AppMsg.themeSaved`). -/
+  /-- Write the theme file, `theme.conf` in the settings directory, with the recipe the theme
+  designer would save for `spec` (`ThemeFile.saveRecipeFor`; answer: `AppMsg.themeSaved`). -/
   | saveTheme (spec : ThemeSpec)
   /-- Write the UI config, `~/.config/ideil/config` (synchronous; answer: `AppMsg.configSaved`). -/
   | saveConfig (cfg : UIConfig)

@@ -238,14 +238,15 @@ def fileChecks (ck : Check) : IO Unit := do
     ((ThemeFile.designerRecipe ThemeSpec.dark2026Term (some cp)).2.isEmpty &&
       (ThemeFile.designerRecipe ThemeSpec.dark2026Term (some cp)).1 ==
         ThemeSpec.dark2026Term.designRecipe) ""
-  ck "TH5b: saving a theme never opened in the designer adds no recipe"
-    (ThemeFile.keptRecipe ThemeSpec.dark2026Term (some cp) == none &&
-      ThemeFile.toText ThemeSpec.dark2026Term
-          (ThemeFile.keptRecipe ThemeSpec.dark2026Term (some cp)) == plain) ""
+  ck "Save Theme outside the designer writes the designer's recipe: for a plain file, the fit"
+    (ThemeFile.saveRecipeFor ThemeSpec.dark2026Term (some cp) ==
+      ThemeSpec.dark2026Term.designRecipe) ""
   let withR := ThemeFile.ofText (ThemeFile.toText ThemeSpec.ideilDark (some ThemeRecipe.ideil))
-  ck "TH5b: saving the file's own theme again keeps its recipe; another theme drops it"
-    (ThemeFile.keptRecipe ThemeSpec.ideilDark (some withR) == withR.recipe &&
-      withR.recipe.isSome && ThemeFile.keptRecipe ThemeSpec.dark2026 (some withR) == none) ""
+  ck "Save Theme outside the designer keeps the file's own recipe; another theme gets its own"
+    (some (ThemeFile.saveRecipeFor ThemeSpec.ideilDark (some withR)) == withR.recipe &&
+      withR.recipe.isSome &&
+      ThemeFile.saveRecipeFor ThemeSpec.dark2026 (some withR) == ThemeSpec.dark2026.designRecipe)
+    ""
   -- hostile #@ lines stay rejected one by one; the rest of the recipe loads
   let hostile := ThemeFile.toText ThemeSpec.ideilDark (some ThemeRecipe.ideil) ++
     "#@seed.keyword.dark=#FF0000‮\n#@" ++ "".pushn 'x' 600 ++ "\n"
