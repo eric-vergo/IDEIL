@@ -51,6 +51,9 @@ open LeanTests.Support (Check)
 open Ideil.Project Ideil.Project.AutoBlueprint
 open Ideil.Project.AutoBlueprintCore (Node)
 
+/-- elan's home (`Ideil.Rt.elanHome?`), or a folder that does not exist. -/
+def elanHome : IO System.FilePath := return (← Ideil.Rt.elanHome?).getD "/nonexistent-elan"
+
 /-- `check` with an empty detail by default. -/
 def ck (check : Check) (name : String) (ok : Bool) (detail : String := "") : IO Unit :=
   check name ok detail

@@ -176,6 +176,11 @@ def lookupEnv : IO (Array (String × Option String)) := do
   if (← IO.getEnv "LEAN_NUM_THREADS").isSome then return #[]
   return #[("LEAN_NUM_THREADS", some (toString lookupThreads))]
 
+/-- The environment of a Lake run of the lookups with the `lake` at `lake`: its toolchain's
+(`toolchainEnvFor`: nothing inherited points it at another Lean) and `lookupEnv`. -/
+def lakeRunEnv (lake : System.FilePath) : IO (Array (String × Option String)) :=
+  return toolchainEnvFor lake ++ (← lookupEnv)
+
 /-- Lake's view of the whole workspace, from one `lake env printenv`: `LEAN_PATH` (every package's
 library directory, built or not, minus the toolchain's own `lib/lean`) and `LEAN_SRC_PATH` (the
 package and dependency source directories, for go-to-definition). `none` when Lake fails. -/
@@ -183,7 +188,7 @@ def lakeEnv (ws : Workspace) (lake : System.FilePath) (timeoutMs : Nat) :
     IO (Option (Array System.FilePath × Array System.FilePath)) := do
   let some (0, out, _) ← runWithTimeout
       { cmd := lake.toString, args := #["env", "printenv"], cwd := some ws.root,
-        env := ← lookupEnv }
+        env := ← lakeRunEnv lake }
       timeoutMs
     | return none
   return parseEnvDump out ((← Ideil.Rt.sysroot) / "lib" / "lean")
@@ -256,16 +261,21 @@ def lakefilePathRequires (root : System.FilePath) (text : String) :
         out := out.push (if dp.isAbsolute then dp else root / dp)
   return out
 
+/-- At most this many bytes of a `lake-manifest.json` are read by `includesPackage` (which runs
+before the folder is trusted); a larger manifest counts as none there. -/
+def manifestProbeBytes : Nat := 1024 * 1024
+
 /-- Whether the workspace `outer` already includes the package rooted at `inner`: a path
-package of its manifest or lakefile, or a package under its `packagesDir` (`.lake/packages`). -/
+package of its manifest or lakefile, or a package under its `packagesDir` (`.lake/packages`). Both
+files are read with `Ideil.Rt.IO.readControl` (bounded, never a FIFO or a link). -/
 def includesPackage (outer : Workspace) (inner : System.FilePath) : IO Bool := do
-  let manifest ← try Ideil.Rt.IO.readFile outer.manifest catch _ => pure ""
+  let manifest ← Ideil.Rt.IO.readControlText outer.manifest manifestProbeBytes
   -- the packages directory only (`.lake/packages`), not all of `.lake` (build output, test copies)
   let pkgDir : System.FilePath :=
     match Json.parse manifest >>= (·.getObjValAs? String "packagesDir") with
     | .ok d => d | .error _ => ".lake/packages"
   if Ideil.Core.Path.isUnder inner (outer.root / pkgDir) then return true
-  let lakefile ← try Ideil.Rt.IO.readFile outer.lakefile catch _ => pure ""
+  let lakefile ← Ideil.Rt.IO.readControlText outer.lakefile lakefileProbeBytes (truncate := true)
   let dirs := manifestPackageDirs outer.root manifest ++ lakefilePathRequires outer.root lakefile
   return dirs.any fun d => Ideil.Core.Path.normPathRooted d == Ideil.Core.Path.normPathRooted inner
 
@@ -274,16 +284,23 @@ workspace (`find?`), replaced by an enclosing one as long as that one includes i
 (`includesPackage`: a path dependency such as Noperthedron's `Noperthedron/`, or a package under
 its `.lake/packages`). This is the workspace `lake env` / the Lean server use from the root, so the
 nested package's own manifest is never resolved (no second `.lake/packages`). A nested project
-the enclosing one does not include keeps its own workspace. -/
-partial def engineWorkspace? (file : System.FilePath) : IO (Option Workspace) := do
-  let some ws ← (try find? file catch _ => pure none) | return none
+the enclosing one does not include keeps its own workspace. With `toolchain := false` the
+toolchain of the workspace found is not looked up (`find?`): for callers that need only the root
+(the trust check). -/
+partial def engineWorkspace? (file : System.FilePath) (toolchain : Bool := true) :
+    IO (Option Workspace) := do
+  let some ws ← (try find? file toolchain catch _ => pure none) | return none
   let rec up (ws : Workspace) (fuel : Nat) : IO Workspace := do
     if fuel == 0 then return ws
     let some parent := ws.root.parent | return ws
     if parent == ws.root then return ws
-    let some outer ← (try find? parent catch _ => pure none) | return ws
+    let some outer ← (try find? parent (toolchain := false) catch _ => pure none) | return ws
     if ← includesPackage outer ws.root then up outer (fuel - 1) else return ws
-  return some (← up ws 16)
+  let top ← up ws 16
+  if !toolchain || top.root == ws.root then return some top
+  -- the enclosing workspace was found without its toolchain: look it up now
+  let (toolchain?, origin) ← toolchainAt top.root
+  return some { top with toolchain?, origin }
 
 /-- The dependencies Lake would have to download before it can answer for `ws`: the manifest's
 packages whose directory is missing, or `lake-manifest.json` itself when the lakefile has a
@@ -330,8 +347,11 @@ def appendNew (ps extra : Array System.FilePath) : Array System.FilePath :=
 builtin_initialize lakeOverride : IO.Ref (Option System.FilePath) ← IO.mkRef none
 
 /-- The `lake` that answers for `ws`: `lakeOverride`, else the workspace toolchain's
-(`binDir`, never elan's default channel). -/
+(`binDir`, never elan's default channel). Throws `Workspace.toolchainProblem?`'s message when the
+workspace's toolchain cannot be used: Lake never runs under another toolchain than the project's
+(it would rebuild the project, and its packages, with that Lean). -/
 def lakeFor (ws : Workspace) : IO System.FilePath := do
+  if let some why ← ws.toolchainProblem? then throw (IO.userError why)
   if let some l ← lakeOverride.get then return l
   return (← binDir (some ws)) / "lake"
 
@@ -413,7 +433,7 @@ def runSetupFile (ws : Workspace) (lake file : System.FilePath) (timeoutMs : Nat
     (qos : Ideil.Rt.IO.SpawnQos := .inherit) : IO SetupResult := do
   let r? ← runWithTimeout
     { cmd := lake.toString, args := #["--no-build", "setup-file", file.toString],
-      cwd := some ws.root, qos, env := ← lookupEnv }
+      cwd := some ws.root, qos, env := ← lakeRunEnv lake }
     timeoutMs
   match r? with
   | some (0, out, _) =>

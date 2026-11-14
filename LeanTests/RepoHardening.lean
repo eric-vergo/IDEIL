@@ -138,7 +138,7 @@ def toolchainNames (check : Check) : IO Unit := do
   check "TR2 parseToolchain: elan's forms still accepted" (good.all (!refused ·)) ""
   let ws (t : String) : Workspace :=
     { root := "/w", lakefile := "/w/lakefile.toml", name := "w", toolchain? := some t }
-  let elan ← elanHome
+  let elan := (← Ideil.Rt.elanHome?).getD "/nonexistent-elan"
   let own := (← Ideil.Rt.sysroot) / "bin"
   for t in [".", ".."] do
     let why ← (ws t).toolchainProblem?

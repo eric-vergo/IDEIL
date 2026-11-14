@@ -24,9 +24,11 @@ extern char **environ;
 #define OKU(e, p) ({ long v_ = (e); v_ < 0 ? ERR(p) : OK(lean_box_uint64((uint64_t)v_)); }) /* e once */
 #define S(o) lean_string_cstr(o)
 #define RETRY(e) ({ long r_; do r_ = (e); while (r_ < 0 && errno == EINTR); r_; })
-/* open(2) close-on-exec; kind: 0 read, 1 write (create, truncate), 2 append (create), 3 as 1 but 0600 and never through a symlink */
+/* open(2) close-on-exec; kind: 0 read, 1 write (create, truncate), 2 append (create), 3 as 1 but 0600 and never through a symlink,
+ * 4 read without blocking (a FIFO opens at once) and never through a symlink */
 LEAN_EXPORT lean_obj_res ideil_sys_open(b_lean_obj_arg p, uint32_t kind, lean_obj_arg w) {
-  int f = kind == 0 ? O_RDONLY : O_WRONLY | O_CREAT | (kind == 2 ? O_APPEND : O_TRUNC) | (kind == 3 ? O_NOFOLLOW : 0);
+  int f = kind == 4 ? O_RDONLY | O_NONBLOCK | O_NOFOLLOW
+        : kind == 0 ? O_RDONLY : O_WRONLY | O_CREAT | (kind == 2 ? O_APPEND : O_TRUNC) | (kind == 3 ? O_NOFOLLOW : 0);
   return OKU(RETRY(open(S(p), f | O_CLOEXEC, kind == 3 ? 0600 : 0644)), p);
 }
 LEAN_EXPORT lean_obj_res ideil_sys_close(uint64_t fd, lean_obj_arg w) { return OKU(close((int)fd), NULL); }  /* close(2) of fd */

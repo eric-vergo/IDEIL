@@ -12,10 +12,18 @@ import Ideil.Engine.External.Limits
 # Lake workspace detection
 
 `find? file` walks up from the file's directory to the nearest directory that
-holds `lakefile.lean` or `lakefile.toml` and reads `lean-toolchain` there. A workspace without
-that file takes the toolchain elan would use for its folder (`Ideil.Project.ElanToolchain.forDir`:
-elan's default, an override, a `lean-toolchain` above it), as `lake build` in a terminal and VS Code
-do; `Workspace.origin` records where the toolchain came from.
+holds `lakefile.lean` or `lakefile.toml` and reads `lean-toolchain` there. Its name is resolved as
+elan resolves it (`ElanToolchain.resolveName`: the short form `v4.34.1`, a channel such as
+`stable`). A workspace without that file takes the toolchain elan would use for its folder
+(`Ideil.Project.ElanToolchain.forDir`: elan's default, an override, a `lean-toolchain` above it), as
+`lake build` in a terminal and VS Code do; `Workspace.origin` records where the toolchain came from.
+A caller that needs only the root (the trust check) passes `toolchain := false` and gets none of
+that.
+
+Every file `find?` reads is read with `Ideil.Rt.IO.readControl` (a regular file, never through a
+symbolic link, without blocking, bounded): it runs on the UI thread before the folder is trusted,
+so a crafted `lean-toolchain` or lakefile (a FIFO, a link to a device, a huge file) cannot stall
+or exhaust it.
 
 Lake itself is not linked: everything Lake-specific goes through the `lake`
 subprocess (`Ideil.Project.Setup`, `Ideil.Project.Build`).
@@ -40,7 +48,10 @@ project's toolchain to elan's toolchain directory
 external engine and `lake` run the project's own toolchain explicitly, by full path. When that
 directory does not exist we fall back to the toolchain this process runs on (`Ideil.Rt.sysroot`),
 except for a workspace without `lean-toolchain` whose toolchain from elan is missing or unnamed:
-nothing runs there (`Workspace.toolchainProblem?`).
+nothing runs there (`Workspace.toolchainProblem?`). Lake never runs on that fallback: the Lake
+lookups and the builds refuse a workspace with a toolchain problem (`Ideil.Project.lakeFor`,
+`Ideil.Project.Build.startWith`), and the external engine runs its server outside the project
+(`Ideil.Project.createExternal`).
 
 ## References
 
@@ -61,6 +72,12 @@ inductive ToolchainOrigin where
   | elan (reason : String)
   /-- No `lean-toolchain`, and elan names no toolchain for the folder (`why`). -/
   | unresolved (why : String)
+  /-- The workspace's `lean-toolchain` is there but is not read (`why`: not a regular file, larger
+  than `Ideil.Rt.IO.controlFileMax`). -/
+  | unreadable (why : String)
+  /-- The toolchain was not looked up (`find? (toolchain := false)`, for callers that need only the
+  root): every use of it refuses (`Workspace.toolchainProblem?`). -/
+  | notRead
   deriving Repr, Inhabited, BEq
 
 /-- A Lake workspace: the directory holding a lakefile and what was read there. -/
@@ -71,8 +88,10 @@ structure Workspace where
   lakefile : System.FilePath
   /-- Package name from the lakefile (best effort; the directory name otherwise). -/
   name : String
-  /-- Contents of `lean-toolchain`, trimmed; without the file, the toolchain elan picks for the
-  folder (`origin`); `none` when there is neither. -/
+  /-- The toolchain `lean-toolchain` names, resolved as elan resolves it
+  (`ElanToolchain.resolveName`; a text that names no toolchain is kept as written, trimmed);
+  without the file, the toolchain elan picks for the folder (`origin`); `none` when there is
+  neither, or when it is not read (`origin`). -/
   toolchain? : Option String
   /-- Where `toolchain?` comes from. -/
   origin : ToolchainOrigin := .file
@@ -128,41 +147,6 @@ def parsePackageName (lakefile : System.FilePath) (text : String) : Option Strin
       return some (unq (l.drop 8).toString)
   return none
 
-/-- Nearest enclosing Lake workspace of `file` (a directory: itself or an ancestor), or `none`. -/
-partial def find? (file : System.FilePath) : IO (Option Workspace) := do
-  let abs ← absolutize file
-  let rec go (dir : System.FilePath) (fuel : Nat) : IO (Option Workspace) := do
-    if fuel == 0 then return none
-    for lf in ["lakefile.lean", "lakefile.toml"] do
-      let p := dir / lf
-      if ← p.pathExists then
-        let text ← try IO.FS.readFile p catch _ => pure ""
-        let tc := dir / "lean-toolchain"
-        -- read lossily: a file of any bytes is a (malformed) toolchain, never an exception
-        let (toolchain?, origin) ← if ← tc.pathExists then do
-            let b ← try Ideil.Rt.IO.readBytes tc catch _ => pure .empty
-            pure (some (Ideil.Rt.IO.decodeLossy b).trimAscii.toString, ToolchainOrigin.file)
-          else
-            -- no `lean-toolchain`: the toolchain elan picks for the folder, as `lake build` in a
-            -- terminal uses it (read only: elan is never run)
-            match ← ElanToolchain.forDir dir with
-            | .ok (t, reason) => pure (some t, .elan reason)
-            | .error why => pure (none, .unresolved why)
-        let dirName := (dir.fileName.getD "")
-        return some { root := dir, lakefile := p, toolchain?, origin,
-                      name := (parsePackageName p text).getD dirName }
-    match dir.parent with
-    | some d => if d == dir then return none else go d (fuel - 1)
-    | none => return none
-  -- a directory is searched from itself (a folder with its own lakefile is its root)
-  let start ← if (← abs.isDir) then pure abs else pure (abs.parent.getD (← IO.currentDir))
-  go start 64
-
-/-- elan's home directory: `ELAN_HOME`, else `~/.elan`. -/
-def elanHome : IO System.FilePath := do
-  if let some h ← IO.getEnv "ELAN_HOME" then return h
-  return (((← Ideil.Rt.IO.homeDir?).getD "") : System.FilePath) / ".elan"
-
 /-- elan's directory name for a toolchain spec. -/
 def elanDirName (t : String) : String :=
   (t.replace "/" "--").replace ":" "---"
@@ -196,22 +180,74 @@ def toolchainDir? (text : String) : Option String :=
     let d := elanDirName t
     if isOneComponent d then some d else none
 
+/-- At most this many bytes of a lakefile are read for the package name (`parsePackageName`; the
+name comes before the first table or declaration). -/
+def lakefileProbeBytes : Nat := 64 * 1024
+
+/-- The toolchain of the workspace at `dir` and where it comes from (`Workspace.toolchain?`,
+`Workspace.origin`): its `lean-toolchain` read with `Ideil.Rt.IO.readControl` and resolved as elan
+resolves it, else elan's choice for the folder. -/
+def toolchainAt (dir : System.FilePath) : IO (Option String × ToolchainOrigin) := do
+  match ← Ideil.Rt.IO.readControl (dir / "lean-toolchain") with
+  | .ok b =>
+    -- read lossily: a file of any bytes is a (malformed) toolchain, never an exception
+    let text := (Ideil.Rt.IO.decodeLossy b).trimAscii.toString
+    match parseToolchain text with
+    | .ok t => return (some (← ElanToolchain.resolveName t), .file)
+    | .error _ => return (some text, .file)
+  | .refused why => return (none, .unreadable why)
+  | .absent =>
+    -- no `lean-toolchain`: the toolchain elan picks for the folder, as `lake build` in a
+    -- terminal uses it (read only: elan is never run)
+    match ← ElanToolchain.forDir dir with
+    | .ok (t, reason) => return (some t, .elan reason)
+    | .error why => return (none, .unresolved why)
+
+/-- Nearest enclosing Lake workspace of `file` (a directory: itself or an ancestor), or `none`.
+With `toolchain := false` the toolchain is not looked up (`ToolchainOrigin.notRead`): for callers
+that need only the root. -/
+partial def find? (file : System.FilePath) (toolchain : Bool := true) :
+    IO (Option Workspace) := do
+  let abs ← absolutize file
+  let rec go (dir : System.FilePath) (fuel : Nat) : IO (Option Workspace) := do
+    if fuel == 0 then return none
+    for lf in ["lakefile.lean", "lakefile.toml"] do
+      let p := dir / lf
+      if ← p.pathExists then
+        let text ← Ideil.Rt.IO.readControlText p lakefileProbeBytes (truncate := true)
+        let (toolchain?, origin) ← if toolchain then toolchainAt dir
+          else pure (none, ToolchainOrigin.notRead)
+        let dirName := (dir.fileName.getD "")
+        return some { root := dir, lakefile := p, toolchain?, origin,
+                      name := (parsePackageName p text).getD dirName }
+    match dir.parent with
+    | some d => if d == dir then return none else go d (fuel - 1)
+    | none => return none
+  -- a directory is searched from itself (a folder with its own lakefile is its root)
+  let start ← if (← abs.isDir) then pure abs else pure (abs.parent.getD (← IO.currentDir))
+  go start 64
+
 /-- `bin/` of the toolchain the workspace asks for, if its `lean-toolchain` names one
 (`toolchainDir?`) and it is installed. -/
 def toolchainBin? (w : Workspace) : IO (Option System.FilePath) := do
   let some t := w.toolchain? | return none
   let some d := toolchainDir? t | return none
-  let bin := (← elanHome) / "toolchains" / d / "bin"
+  let some home ← Ideil.Rt.elanHome? | return none
+  let bin := home / "toolchains" / d / "bin"
   if ← (bin / "lean").pathExists then return some bin
   return none
 
 /-- Why the workspace's toolchain cannot be used (`none`: it can: IDEiL's own, or installed under
-elan): the file is malformed, or names a toolchain that is not installed; without the file, elan
-names no toolchain for the folder or one that is not installed. Builds and Lake lookups refuse to
-run on another toolchain than the project's (which would rebuild every package with it). -/
+elan): the file is malformed or not read, or names a toolchain that is not installed; without the
+file, elan names no toolchain for the folder or one that is not installed; a workspace found
+without its toolchain (`ToolchainOrigin.notRead`) always. Builds and Lake lookups refuse to run on
+another toolchain than the project's (which would rebuild every package with it). -/
 def Workspace.toolchainProblem? (w : Workspace) : IO (Option String) := do
-  if let .unresolved why := w.origin then
-    return some (Ideil.Engine.External.Limits.noToolchain why)
+  match w.origin with
+  | .unresolved why => return some (Ideil.Engine.External.Limits.noToolchain why)
+  | .unreadable why => return some s!"cannot resolve the toolchain of {w.root}: {why}"
+  | .notRead => return some s!"the toolchain of {w.root} was not looked up"
+  | _ => pure ()
   let some text := w.toolchain? | return none
   if let .elan reason := w.origin then
     if text == ideilToolchain || (← toolchainBin? w).isSome then return none
@@ -225,7 +261,30 @@ def Workspace.toolchainProblem? (w : Workspace) : IO (Option String) := do
     return some s!"cannot resolve the toolchain `{t}` of {w.root}: not installed \
       (elan toolchain install {t})"
 
-/-- `bin/` used for this workspace: the project's toolchain if installed, else ours. -/
+/-- The variables through which Lean's server and Lake pick a toolchain, a worker, a `lake` or
+search paths other than their own (`LEAN_SYSROOT`, `LEAN_WORKER_PATH`, `LAKE`, `LAKE_HOME`,
+`LAKE_OVERRIDE_LEAN`, `LEAN`, `LEAN_GITHASH`, `LEAN_PATH`, `LEAN_SRC_PATH`): `toolchainEnv` keeps
+every one of them from IDEiL's environment away from a process run for a project. -/
+def toolchainVars : Array String :=
+  #["LEAN_SYSROOT", "LEAN_WORKER_PATH", "LAKE", "LAKE_HOME", "LAKE_OVERRIDE_LEAN", "LEAN",
+    "LEAN_GITHASH", "LEAN_PATH", "LEAN_SRC_PATH"]
+
+/-- The environment overrides of a Lean or Lake process run for a project on the toolchain whose
+root (the folder holding `bin/` and `lib/lean/`) is `root`: `LEAN_SYSROOT` is `root`, so Lean's
+server starts its file workers and their `lake setup-file` from that toolchain, and every other
+of `toolchainVars` is unset, so nothing inherited from IDEiL's environment points the process,
+or a worker it starts, at another toolchain. A caller adds `LEAN_PATH` and `LEAN_SRC_PATH` after
+these when it has the project's (later entries win). -/
+def toolchainEnv (root : System.FilePath) : Array (String × Option String) :=
+  toolchainVars.map fun k => (k, if k == "LEAN_SYSROOT" then some root.toString else none)
+
+/-- `toolchainEnv` for the toolchain of the program `exe` (`<root>/bin/lean`, `<root>/bin/lake`). -/
+def toolchainEnvFor (exe : System.FilePath) : Array (String × Option String) :=
+  toolchainEnv ((exe.parent.bind (·.parent)).getD "/")
+
+/-- `bin/` used for this workspace: the project's toolchain if installed, else ours. Lake is never
+run from the fallback: `Ideil.Project.lakeFor` and the builds refuse a workspace with a
+`Workspace.toolchainProblem?`. -/
 def binDir (w? : Option Workspace) : IO System.FilePath := do
   if let some w := w? then
     if let some b ← toolchainBin? w then return b

@@ -88,9 +88,9 @@ def levelOf (p : System.FilePath) : IO Trust := do
   return TrustStore.decide m (← entries m) (← canonical p)
 
 /-- The directory whose code an elaboration or a build of `path` runs: its Lake workspace's root
-(`engineWorkspace?`), else `path` itself (a loose file). -/
+(`engineWorkspace?`, without looking up its toolchain), else `path` itself (a loose file). -/
 def workspaceSubject (path : System.FilePath) : IO System.FilePath := do
-  match ← (try engineWorkspace? path catch _ => pure none) with
+  match ← (try engineWorkspace? path (toolchain := false) catch _ => pure none) with
   | some ws => return ws.root
   | none => return path
 
@@ -138,7 +138,7 @@ a file its Lake workspace's root, else the file itself. One subject per canonica
 root that is also the repository's top is named once, as the Lake project), each with its level
 (`levelOf`) and the records that cover it (`recordsFor`). -/
 def subjectsOf (path : System.FilePath) (file : Bool) : IO (Array TrustSubject) := do
-  let lake? ← (try engineWorkspace? path catch _ => pure none)
+  let lake? ← (try engineWorkspace? path (toolchain := false) catch _ => pure none)
   let mut cands : Array (System.FilePath × TrustSubjectKind) := #[]
   match lake? with
   | some ws => cands := cands.push (ws.root, .lakeRoot)

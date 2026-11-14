@@ -19,7 +19,9 @@ if [ -z "${bin:-}" ]; then
   cd "$root" || exit 1
   # shellcheck source=/dev/null
   source scripts/env.sh
-  lake build ideil-engine ideil-engine-lib ideil-engine-rt >/dev/null 2>&1 || exit 1  # the supervised default too
+  # the suite's toolchain by full path, never elan's proxy (scripts/env.sh)
+  [ -n "${IDEIL_SUITE_TOOLCHAIN_DIR:-}" ] || { echo "watchdog: the suite's toolchain is not installed"; exit 1; }
+  "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-engine ideil-engine-lib ideil-engine-rt >/dev/null 2>&1 || exit 1  # the supervised default too
   bin="$root/.lake/build/bin/ideil-engine"; fx="$here/fixtures"; out="$root/.lake/engine-test-out"
   mkdir -p "$out"; pass=0; fail=0; standalone=1
 fi
