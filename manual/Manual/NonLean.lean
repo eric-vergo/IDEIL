@@ -1417,6 +1417,14 @@ file := "Test-suites-and-harness"
   it from outside with screencapture and a probe. Licence: Apache-2.0. Defines `frame`, `count`,
   `zpt`, `zdir`, `near`, `drag1`, `zone`, `shots`.
 
+: `tests/gui/child_fds_check.sh` (code)
+
+  What a hidden GUI instance's children hold: the supervised worker and a build's grandchild hold
+  none of the app's files that lack close-on-exec (Metal's libraries and shader cache among them);
+  SIGKILL of the app ends the build's process group within a second (gui-smoke flow `child_fds`).
+  Why not Lean: Shell, not Lean: it launches the built app and reads its children from outside with
+  lsof and ps. Licence: Apache-2.0. Defines `fail`, `kids`, `members`, `loose`, `names`.
+
 : `tests/gui/a4_probe.py` (code)
 
   Decoder of IDEiL's window-size probe in window captures, for the live-resize check. Why not Lean:
@@ -1771,6 +1779,15 @@ file := "Test-suites-and-harness"
   does (the control). Why not Lean: Python because the check owns a Mach exception port through
   ctypes from outside the processes under test, as `scripts/crashpad_off.py` does for the suites.
   Licence: Apache-2.0. Defines `CrashCatcher`, `CrashPortsTest`.
+
+: `tests/pty/test_child_fds.py` (code)
+
+  What the terminal UI's children hold: the supervised worker and a build's grandchild have neither
+  the UI's terminal nor a descriptor the UI holds without close-on-exec (the harness hands it one);
+  SIGKILL of the UI during a build leaves no process of the build's process group a second later.
+  Why not Lean: Python because the tests drive the real `ideil` binary through a pseudo-terminal
+  from outside the process under test and read the children's descriptors with lsof. Licence:
+  Apache-2.0. Defines `open_files`, `group_pids`, `pgid_of`, `ChildFdsTest`.
 
 : `tests/pty/test_editor.py` (code)
 

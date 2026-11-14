@@ -50,7 +50,7 @@ done
 out="${out:-/tmp/ideil-gui-smoke.$(basename "$root")}"
 mkdir -p "$out"
 # the flows in report order (the serial run's order); FIRST: the longest, started first
-FLOWS="qa_smoke quickpick image lang m1_math math_store math_masks m2_math m2_markdown m2_verso m2_error a4_resize welcome palette_mru markdown session theme th12_slots split chrome_v3 web_view blueprint_build open_docs scratchpad dialogs targets menus input_picks sorry_tracker outline_external web_tab split_blueprint web_fail blueprint_fresh v5_popups v5_tabs v5_zoom v5_pages v6_infoview v6_pages v6_1x v7_tree v7_split v7_image v7_theme th9_pair th8_import th8_export a3_find a3_web d1_help docs_button point_layout nav_external other_toolchain worker_kill toolchain_back"
+FLOWS="qa_smoke quickpick image lang m1_math math_store math_masks m2_math m2_markdown m2_verso m2_error a4_resize welcome palette_mru markdown session theme th12_slots split chrome_v3 web_view blueprint_build open_docs scratchpad dialogs targets menus input_picks sorry_tracker outline_external web_tab split_blueprint web_fail blueprint_fresh v5_popups v5_tabs v5_zoom v5_pages v6_infoview v6_pages v6_1x v7_tree v7_split v7_image v7_theme th9_pair th8_import th8_export a3_find a3_web d1_help docs_button point_layout nav_external other_toolchain worker_kill toolchain_back child_fds"
 T1B="$(sed -n 's/^flows="\${\*:-\(.*\)}"$/\1/p' tests/gui/t1b.sh)"
 FIRST="t1b_web t1b_fresh t1b_infoview t1b_chrome t1b_noper blueprint_fresh t1b_outline web_tab d1_help"
 
@@ -484,6 +484,12 @@ for wv in check goals; do
   rm -rf "$wW"
 done
 # FX-ENb end
+;;
+child_fds)  # what the app's children hold, and a build after SIGKILL of the app
+# FX-FE1a begin: tests/gui/child_fds_check.sh: the supervised worker and a build's grandchild hold none of the
+# app's descriptors that lack close-on-exec (Metal's files among them); SIGKILL of the app ends the build's group
+rCf="$(GUI_DRIVE_NOBUILD=1 bash tests/gui/child_fds_check.sh 2>&1)" && res="$res"$'\n'"$rCf" || { echo "$rCf"; echo "gui-smoke: FAIL (tests/gui/child_fds_check.sh)"; exit 1; }
+# FX-FE1a end
 ;;
 toolchain_back)  # Go to Definition into the toolchain's sources: no trust question, Go Back at once
 # FX-ENb begin: tests/gui/toolchain_back.txt on a copy of tests/fixtures/oldtc (4.34.1); skipped with the toolchain's name
