@@ -3,5 +3,321 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.WorkspaceSymbols
+import Ideil.UI.EngineBridge
+import Ideil.UI.Update
+import LeanTests.FindReferences
 
-/-! # Go to Symbol in Workspace (placeholder while the module is written) -/
+/-!
+# Go to Symbol in Workspace
+
+Run from `LeanTests/Gui.lean`'s `main` (`docs/decisions/WP7-FE16-workspace-symbols.md`), on the
+small workspace `FindReferences.writeWorkspace` writes (package `W` with `W.foo`, package `P` with
+`P.bar`, the unbuilt `W/D.lean`), its `.ilean` files written by Lean's own `ToJson`.
+
+1. The reader: the `decls` object read straight from the bytes equals Lean's parser's answer; a
+   private name as the user wrote it; an escaped name; a file of another format version skipped; a
+   file that does not start with its declarations read through Lean's parser.
+2. The index: its modules, declarations and unbuilt modules; the query as Lean's server answers
+   it (nothing for the empty query, the best score first); an open document's outline in place of
+   its file's declarations; a refresh reads only the `.ilean` file that changed.
+3. The reducer: the command opens quick open with `#` and asks at once; typing asks again; an
+   answer becomes the rows (name, relative path) sorted as VS Code sorts them, with the
+   missing-modules row under them; Enter opens the declaration at its name (the UTF-16 column
+   converted with the line's text, from the open tab or from the disk); Esc closes; the keys.
+4. The bridge: with an engine without its own index the `.ilean` index answers off the main
+   thread; with the external engine's index its answer; a server that lacks the request leaves its
+   message in the note row.
+-/
+
+namespace WorkspaceSymbols
+
+open Lean Ideil.Core Ideil.Term Ideil.UI Ideil.Project
+open LeanTests.Support (Check withTempDir)
+
+/-- `W/E.lean`: a declaration after a character outside the BMP (two UTF-16 units), so the UTF-16
+column of its name is one more than its codepoint column. -/
+def textE : String := "-- E\n/- 𝔽 -/ def W.emoji : Nat := 2\n"
+
+/-- Add module `W.E` (its name at UTF-16 column 13, codepoint column 12) and a private
+declaration to the workspace. -/
+def writeMore (root : System.FilePath) : IO Unit := do
+  IO.FS.writeFile (root / "W" / "E.lean") textE
+  IO.sleep 20
+  let i := FindReferences.mkIlean `W.E []
+    [("W.emoji", FindReferences.dinfo 1 13 20 30),
+     ("_private.W.E.0.W.secret", FindReferences.dinfo 1 0 3 30)]
+  IO.FS.writeFile (Ilean.libDir root / "W" / "E.ilean") (toJson i).compress
+
+/-- The reader on Lean's own output and on hand-made files. -/
+def readerTests (ck : Check) (root : System.FilePath) : IO Unit := do
+  let f := Ilean.libDir root / "W" / "E.ilean"
+  let bytes ← IO.FS.readBinFile f
+  let fast := WorkspaceSymbols.declsOfBytes? bytes
+  let slow := (Ilean.parse (String.fromUTF8! bytes)).toOption.map fun i =>
+    (Ilean.decls i).map fun d => (d.name, d.selection.start.line, d.selection.start.character)
+  let sortD (xs : Array (String × Nat × Nat)) := xs.qsort (·.1 < ·.1)
+  ck "workspace symbols: the decls read from the bytes equal Lean's parser's"
+    (fast.map sortD == slow.map sortD && fast.isSome) s!"{fast} / {slow}"
+  ck "workspace symbols: Lean's own writer starts the file with its decls"
+    (WorkspaceSymbols.bytesAt bytes WorkspaceSymbols.declsHead 0 &&
+      WorkspaceSymbols.endsWithBytes bytes WorkspaceSymbols.versionTail) ""
+  ck "workspace symbols: a private name as the user wrote it"
+    ((WorkspaceSymbols.declsOf? bytes).any (·.any (·.1 == "W.secret"))) ""
+  let esc := "{\"decls\":{\"a\\\"b\":[0,0,0,1,0,0,0,1],\"c\\u00e9\":[2,0,2,1,2,3,2,4]},\
+    \"version\":" ++ toString WorkspaceSymbols.formatVersion ++ "}"
+  ck "workspace symbols: escaped names decoded"
+    (WorkspaceSymbols.declsOf? esc.toUTF8 == some #[("a\"b", 0, 0), ("cé", 2, 3)])
+    s!"{WorkspaceSymbols.declsOf? esc.toUTF8}"
+  let other := "{\"decls\":{\"x\":[0,0,0,1,0,0,0,1]},\"version\":4}"
+  ck "workspace symbols: a file of another format version is skipped"
+    (WorkspaceSymbols.declsOf? other.toUTF8).isNone ""
+  ck "workspace symbols: malformed decls are refused, not misread"
+    ((WorkspaceSymbols.declsOfBytes? "{\"decls\":{\"x\":[0,0]}}".toUTF8).isNone &&
+     (WorkspaceSymbols.declsOfBytes? "{\"module\":1}".toUTF8).isNone) ""
+  -- a file whose first object is not its declarations: through Lean's parser
+  let reordered := "{\"module\":\"W.Z\",\"decls\":{\"W.zed\":[4,0,4,9,4,4,4,7]},\
+    \"directImports\":[],\"references\":{},\"version\":" ++
+    toString WorkspaceSymbols.formatVersion ++ "}"
+  ck "workspace symbols: a file in another key order read through Lean's parser"
+    (WorkspaceSymbols.declsOf? reordered.toUTF8 == some #[("W.zed", 4, 4)])
+    s!"{WorkspaceSymbols.declsOf? reordered.toUTF8}"
+
+/-- The index on the workspace. -/
+def indexTests (ck : Check) (root : System.FilePath) : IO Unit := do
+  WorkspaceSymbols.current.set none
+  let (ix, read) ← WorkspaceSymbols.get root
+  ck "workspace symbols: the index reads every built module"
+    (read && ix.files.size == 6 && ix.size == 4 && ix.skipped == 0)
+    s!"{ix.files.size} files, {ix.size} decls, {ix.skipped} skipped"
+  ck "workspace symbols: the unbuilt module named"
+    (ix.unbuilt == #[`W.D]) s!"{ix.unbuilt}"
+  ck "workspace symbols: the empty query finds nothing (as Lean's server)"
+    (WorkspaceSymbols.query ix "").isEmpty ""
+  let hs := WorkspaceSymbols.query ix "foo"
+  ck "workspace symbols: a declaration of the workspace, at its name"
+    (hs.map (fun h => (h.name, h.path, h.line, h.col)) ==
+      #[("W.foo", root / "W" / "A.lean", 1, 4)])
+    s!"{hs.map (·.name)}"
+  let hs := WorkspaceSymbols.query ix "bar"
+  ck "workspace symbols: a package's declaration, with its package"
+    (hs.map (fun h => (h.name, h.package)) == #[("P.bar", "P")]) ""
+  let hs := WorkspaceSymbols.query ix "W."
+  let ordered := (hs.toList.zip (hs.toList.drop 1)).all fun (a, b) =>
+    a.score > b.score || (a.score == b.score && a.name.length ≤ b.name.length)
+  ck "workspace symbols: best score first, then the shorter name"
+    (hs.size == 3 && ordered) s!"{hs.map fun h => (h.name, h.score)}"
+  let live : WorkspaceSymbols.LiveDoc :=
+    { path := root / "W" / "A.lean", decls := #[("W.fooNew", 7, 2)] }
+  let hs := WorkspaceSymbols.query ix "foo" #[live]
+  ck "workspace symbols: an open document's outline replaces its file's declarations"
+    (hs.map (fun h => (h.name, h.line, h.col, h.utf16)) == #[("W.fooNew", 7, 2, false)])
+    s!"{hs.map (·.name)}"
+  -- a rebuilt module: only its file is read again
+  IO.sleep 20
+  let i := FindReferences.mkIlean `W.C [] [("W.cee", FindReferences.dinfo 0 4 7 9)]
+  IO.FS.writeFile (Ilean.libDir root / "W" / "C.ilean") (toJson i).compress
+  let (ix2, changed) ← WorkspaceSymbols.get root (refresh := true)
+  ck "workspace symbols: a refresh reads only the rebuilt module"
+    (changed && ix2.read == 1 && (WorkspaceSymbols.query ix2 "cee").size == 1)
+    s!"read {ix2.read}"
+  let (_, again) ← WorkspaceSymbols.get root (refresh := true)
+  ck "workspace symbols: nothing read when nothing changed" (!again) ""
+
+/-- A state on file `path` of the workspace at `root`. -/
+def stateAt (root : System.FilePath) (path : System.FilePath) (text : String) : State :=
+  let doc : EditorDoc := { buf := Buffer.ofString text, doc := { path } }
+  { State.ofDoc doc 100 30 with tree := { root, cwd := root } }
+
+/-- The picker's rows (label and detail). -/
+def rows (s : State) : Array (String × String) :=
+  match s.overlay with
+  | some (.quickPick q) => q.filtered.filterMap fun (i, _) => q.items[i]?.map fun it =>
+      (it.label, it.detail)
+  | _ => #[]
+
+/-- The reducer. -/
+def reducerTests (ck : Check) (root : System.FilePath) : IO Unit := do
+  let s0 := stateAt root (root / "W" / "B.lean") FindReferences.textB
+  let (s, cs) := Command.workspaceSymbols.run s0
+  let q? := match s.overlay with | some (.quickPick q) => some q | _ => none
+  ck "workspace symbols: the command opens quick open with #"
+    ((q?.map fun q => (q.query, q.effMode == .wsSymbols, q.title)) ==
+      some ("#", true, "Go to symbol in workspace") && cs.isEmpty)
+    s!"{q?.map (·.query)}"
+  ck "workspace symbols: the index is asked for at once, to be read again"
+    ((s.wsSymReq?.map fun r => (r.id, r.query, r.refresh, r.root)) == some (1, "", true, root))
+    s!"{repr s.wsSymReq?}"
+  ck "workspace symbols: nothing typed: the hint"
+    ((q?.map (·.emptyText)) == some "Type a name to search the workspace's declarations") ""
+  let (s, _) := s.update (.key (.char 'f'))
+  let (s, _) := s.update (.key (.char 'o'))
+  ck "workspace symbols: each new query is asked for"
+    ((s.wsSymReq?.map fun r => (r.id, r.query, r.refresh)) == some (3, "fo", false)) ""
+  ck "workspace symbols: searching until the answer comes"
+    (match s.overlay with
+      | some (.quickPick q) => q.emptyText == "Searching the workspace's declarations…"
+      | _ => false) ""
+  -- an answer to an older request is shown until the newest one's arrives
+  let row (n : String) (p : String) (l c : Nat) (u : Bool := true) : WsRow :=
+    { name := n, path := root / p, detail := p, line := l, col := c, utf16 := u }
+  let a2 : WsAnswer := { id := 2, rows := #[row "W.foo" "W/A.lean" 1 4], unbuilt := 1 }
+  let s := s.applyEngineUpdate { wsSymbols := some a2 }
+  ck "workspace symbols: an older answer shown, filtered by the query, with the unbuilt row"
+    (rows s == #[("W.foo", "W/A.lean"), ("1 module not built: its symbols are missing", "")])
+    s!"{rows s}"
+  let a3 : WsAnswer :=
+    { id := 3, rows := #[row "fo" "W/Z.lean" 0 0, row "W.foo" "W/A.lean" 1 4,
+        row "W.emoji" "W/E.lean" 1 13, row "Fo" "W/Y.lean" 0 0], unbuilt := 1 }
+  let s := s.applyEngineUpdate { wsSymbols := some a3 }
+  ck "workspace symbols: VS Code's order: score, then the name, then the server's order"
+    ((rows s).map (·.1) == #["fo", "Fo", "W.foo", "1 module not built: its symbols are missing"])
+    s!"{rows s}"
+  let stale := s.applyEngineUpdate { wsSymbols := some a2 }
+  ck "workspace symbols: an answer older than the one shown is dropped" (rows stale == rows s) ""
+  -- Enter on `W.foo`: a file not open, its column read from the disk
+  let s := { s with overlay := match s.overlay with
+    | some (.quickPick q) => some (.quickPick { q with sel := 2 })
+    | o => o }
+  let (s1, c1) := s.update (.key .enter)
+  ck "workspace symbols: Enter on a file not open reads its line from the disk"
+    (s1.overlay.isNone && c1 == #[.io (.symbolAt (root / "W" / "A.lean") 1 4 false)]) s!"{c1.size}"
+  let (_, c2) := s1.update (.app (.symbolTarget (root / "W" / "A.lean") ⟨1, 4⟩ false))
+  ck "workspace symbols: then opens it at the declaration's name"
+    (c2 == #[.openFile (root / "W" / "A.lean") false (some ⟨1, 4⟩)]) s!"{c2.size}"
+  -- Enter on a declaration of the open tab: the UTF-16 column converted with the tab's line
+  let sE := stateAt root (root / "W" / "E.lean") textE
+  let (sE, _) := Command.workspaceSymbols.run sE
+  let (sE, _) := sE.update (.key (.char 'e'))
+  let idE := (sE.wsSymReq?.map (·.id)).getD 0
+  let sE := sE.applyEngineUpdate
+    { wsSymbols := some { id := idE, rows := #[row "W.emoji" "W/E.lean" 1 13] } }
+  let (sE1, cE) := sE.update (.key .enter)
+  ck "workspace symbols: Enter in the open tab lands on the name (UTF-16 column converted)"
+    (sE1.buf.cur == ⟨1, 12⟩ && cE.isEmpty && sE1.overlay.isNone) s!"{repr sE1.buf.cur} {cE.size}"
+  let (sB, _) := sE1.update (.app (.command .back))
+  ck "workspace symbols: Go Back returns" (sB.buf.cur == ⟨0, 0⟩) s!"{repr sB.buf.cur}"
+  -- Esc: closed, the cursor where it was
+  let (sX, _) := sE.update (.key .esc)
+  ck "workspace symbols: Esc closes where it was"
+    (sX.overlay.isNone && sX.buf.cur == sE.buf.cur) ""
+  -- `#` typed in Go to File
+  let (sQ, _) := Command.quickOpen.run s0
+  let (sQ, _) := sQ.update (.key (.char '#'))
+  ck "workspace symbols: # typed in Go to File switches to the workspace's symbols"
+    ((sQ.wsSymReq?.map (·.query)) == some "" &&
+      match sQ.overlay with | some (.quickPick q) => q.effMode == .wsSymbols | _ => false) ""
+  -- the open documents' outlines go with the request
+  let syms : Array UISymbol := #[
+    { name := "W", kind := "namespace", selection := (⟨0, 10⟩, ⟨0, 11⟩), depth := 0 },
+    { name := "inner", kind := "declaration", selection := (⟨1, 4⟩, ⟨1, 9⟩), depth := 1 },
+    { name := "", kind := "section", selection := (⟨2, 0⟩, ⟨2, 0⟩), depth := 1 },
+    { name := "deep", kind := "declaration", selection := (⟨3, 4⟩, ⟨3, 8⟩), depth := 2 },
+    { name := "_root_.top", kind := "declaration", selection := (⟨4, 4⟩, ⟨4, 8⟩), depth := 1 },
+    { name := "after", kind := "declaration", selection := (⟨6, 4⟩, ⟨6, 9⟩), depth := 0 }]
+  ck "workspace symbols: an outline's full names (namespaces, sections, _root_)"
+    (State.liveDecls syms ==
+      #[("W.inner", 1, 4), ("W.deep", 3, 4), ("top", 4, 4), ("after", 6, 4)])
+    s!"{State.liveDecls syms}"
+  let sL := s0.modifyDoc fun d => { d with symbols := syms }
+  let (sL, _) := Command.workspaceSymbols.run sL
+  ck "workspace symbols: the request carries the open documents' outlines"
+    ((sL.wsSymReq?.map (·.live.map (·.path))) == some #[root / "W" / "B.lean"]) ""
+  -- the keys, the menu, the palette
+  let cmdT : Event := .key (.ctrl 't') { ctrl := true, cmd := true }
+  ck "workspace symbols: Cmd-T in the macOS app; Ctrl-T stays Go to Symbol in File in the terminal"
+    (KeyMap.lookup .editor cmdT true == some .workspaceSymbols &&
+     KeyMap.lookup .editor (.key (.ctrl 't')) false == some .outline) ""
+  ck "workspace symbols: in the Go menu and the palette"
+    ((MenuTree.menus.find? (·.1 == "Go")).any (fun (_, its) =>
+        its.any (·.cmd == some .workspaceSymbols)) &&
+     Command.all.contains .workspaceSymbols &&
+     Command.workspaceSymbols.title == "Go to Symbol in Workspace…") ""
+
+/-! ### The bridge -/
+
+/-- A fake engine that is idle at once; `ws` is its own workspace index (`none`: it has none). -/
+def fakeEngine (ws : String → IO (Option (Array Ideil.Engine.WorkspaceSymbol))) :
+    Ideil.Engine.Engine :=
+  { openDoc := fun _ _ => pure (), update := fun _ _ => pure (),
+    status := return { busy := false, label := "embedded", progressLine := none, lastError := none },
+    diagnostics := pure #[], goalsAt := fun _ => pure none, waitIdle := fun _ => pure true,
+    restart := pure (), shutdown := pure (), workspaceSymbols := ws }
+
+/-- Poll the bridge (`st` the reducer's state) until a workspace symbol answer arrives (at most
+about 4 s); the state with the answers applied, and the answer. -/
+def pollAnswer (br : EngineBridge.Bridge) (st : State) : IO (State × Option WsAnswer) := do
+  let mut st := st
+  for _ in [0:400] do
+    for u in ← EngineBridge.poll br st do
+      st := st.applyEngineUpdate u
+      if let some a := u.wsSymbols then return (st, some a)
+    IO.sleep 10
+  return (st, none)
+
+/-- Poll until the answer to the newest request arrived (at most three answers). -/
+def pollNewest (br : EngineBridge.Bridge) (st : State) : IO (State × Option WsAnswer) := do
+  let newest := (st.wsSymReq?.map (·.id)).getD 0
+  let mut st := st
+  let mut last := none
+  for _ in [0:3] do
+    let (st', a?) ← pollAnswer br st
+    st := st'
+    last := a?
+    if a?.all (·.id == newest) then break
+  return (st, last)
+
+/-- The bridge with fake engines. -/
+def bridgeTests (ck : Check) (root : System.FilePath) : IO Unit := do
+  let path := root / "W" / "B.lean"
+  let s0 := stateAt root path FindReferences.textB
+  -- no index of its own: the built modules' `.ilean` files
+  let br ← EngineBridge.new {} path
+  br.sh.engine.set (some (fakeEngine fun _ => pure none))
+  WorkspaceSymbols.current.set none
+  let (s, _) := Command.workspaceSymbols.run s0
+  let (s, _) := s.update (.key (.char 'f'))
+  let (s, _) := s.update (.key (.char 'o'))
+  let (s, _) := s.update (.key (.char 'o'))
+  let (st, a?) ← pollAnswer br s
+  ck "workspace symbols bridge: the index answers off the main thread, read on the first request"
+    ((a?.map fun a => (a.unbuilt, decide (a.modules > 0), a.loadMs?.isSome)) == some (1, true, true))
+    s!"{repr a?}"
+  let (st, a?) ← if a?.any (·.id == 4) then pure (st, a?) else pollNewest br st
+  ck "workspace symbols bridge: a burst of queries answered for the newest"
+    ((a?.map (·.id)) == some 4 && rows st == #[("W.foo", "W/A.lean"),
+      ("1 module not built: its symbols are missing", "")]) s!"{rows st}"
+  -- the external engine's own index
+  let br2 ← EngineBridge.new {} path
+  let asked ← IO.mkRef ([] : List String)
+  br2.sh.engine.set (some (fakeEngine fun q => do
+    asked.modify (· ++ [q])
+    return some #[{ name := "Mathlib.foo", path := root / ".lake" / "packages" / "M" / "F.lean",
+                    line := 2, character := 6 }]))
+  let (s2, _) := Command.workspaceSymbols.run s0
+  let (s2, _) := s2.update (.key (.char 'f'))
+  let (st2, _) ← pollNewest br2 s2
+  ck "workspace symbols bridge: the language server's own index on the external engine"
+    (rows st2 == #[("Mathlib.foo", ".lake/packages/M/F.lean")] &&
+      (← asked.get).contains "f") s!"{rows st2} {← asked.get}"
+  -- a server without the request: its message in the note row
+  let br3 ← EngineBridge.new {} path
+  br3.sh.engine.set (some (fakeEngine fun _ =>
+    throw (Ideil.Engine.External.Limits.unavailable "Go to Symbol in Workspace is not available")))
+  let (s3, _) := Command.workspaceSymbols.run s0
+  let (s3, _) := s3.update (.key (.char 'x'))
+  let (st3, _) ← pollNewest br3 s3
+  ck "workspace symbols bridge: a server that lacks the request says so in the picker"
+    (rows st3 == #[("Go to Symbol in Workspace is not available", "")]) s!"{rows st3}"
+
+/-- Every check of this module. -/
+def run (ck : Check) : IO Unit := do
+  withTempDir fun root => do
+    FindReferences.writeWorkspace root
+    writeMore root
+    readerTests ck root
+    indexTests ck root
+    reducerTests ck root
+    bridgeTests ck root
+  WorkspaceSymbols.current.set none
+
+end WorkspaceSymbols

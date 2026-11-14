@@ -90,6 +90,7 @@ import LeanTests.R6F7Resize
 import LeanTests.FrameTrace
 import LeanTests.ResizeScroll
 import LeanTests.FindReferences
+import LeanTests.WorkspaceSymbols
 import LeanTests.Wheel
 import LeanTests.SplitView
 import LeanTests.PointLayout
@@ -905,6 +906,9 @@ def main : IO UInt32 := units% do
   ThPair.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
   -- TH9 end
   -- TH5b end
+  -- FE16 begin
+  WorkspaceSymbols.run ck  -- Go to Symbol in Workspace: the index, the picker, the bridge
+  -- FE16 end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed{← notComparableNote}"
   return if res.failed == 0 then 0 else 1
