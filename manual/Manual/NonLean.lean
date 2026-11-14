@@ -1271,10 +1271,11 @@ file := "Test-suites-and-harness"
 : `tests/build/provenance.sh` (code)
 
   A bundle's provenance without building one: the manifests' self-test, the raylib pin on fake
-  prefixes, the identity and the manual's Source links in a scratch clone (clean, a changed file,
-  an untracked shipped file), no home path in the built binaries. Why not Lean: Shell, not Lean: it
-  drives the shell and Python tools of the bundle step and git, and the lakefile's functions, which
-  no Lean module can import. Licence: Apache-2.0. Defines `ok`, `pin_check`, `mkfake`, `site`.
+  prefixes (and a prefix other than the one Lake's configuration holds), the identity and the
+  manual's Source links in a scratch clone (clean, a changed file, an untracked shipped file), no
+  home path in the built binaries. Why not Lean: Shell, not Lean: it drives the shell and Python
+  tools of the bundle step and git, and the lakefile's functions, which no Lean module can import.
+  Licence: Apache-2.0. Defines `ok`, `pin_check`, `mkfake`, `drift`, `site`.
 
 : `tests/build/generator_build.sh` (code)
 
