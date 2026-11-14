@@ -964,8 +964,7 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   IDEiL.app's start-up, on the main thread before the Lean thread (from `ideil_gui_entry`,
   `c/ideil_gui_main.c`). Why not Lean: Objective-C (ARC): the open-document event and the alert are
   Cocoa API, and LaunchServices delivers the document to the process it started. Licence:
-  Apache-2.0. Defines `output`, `governed`, `setupPath`, `noToolchain`,
-  `ideil_gui_cocoa_prelaunch`, `IdeilLaunch`.
+  Apache-2.0. Defines `setupPath`, `noToolchain`, `ideil_gui_cocoa_prelaunch`, `IdeilLaunch`.
 
 : `c/ideil_gui_ct.m` (code)
 
