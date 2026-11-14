@@ -50,6 +50,8 @@ SITES = {
     "Ideil/Project/Library.lean:sizeOf": (
         "own-rules", "a downloaded book's disk use: by lstat, never follows a link, depth 64, "
         "and counts its .git on purpose"),
+    "Ideil/Project/Library.lean:sweepPartials": (
+        "one-level", "the Library folder's own partial folders, by their exact name pattern"),
     "Ideil/Project/Recovery.lean:scan": (
         "one-level", "the recovery copies in IDEiL's own recovery folder"),
     "Ideil/Project/Recovery.lean:loadFor": (

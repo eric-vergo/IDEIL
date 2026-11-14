@@ -260,7 +260,7 @@ def reducer (check : Check) : IO Unit := do
       hasJob cs (· == .libraryRemove "mil" "/lib/mil") && (rm3.library.installed? "mil").isNone &&
       rm3.message == "Removed Mathematics in Lean from the Library (deleted)")
     s!"{repr cs} {rm3.message}"
-  check "Library Remove, no Trash: VS Code's permanent delete: Delete, irreversible, Cancel selected"
+  check "Library Remove, no Trash: VS Code's permanent delete, irreversible, Cancel selected"
     ((rm.dialog?.map (·.buttons.map (·.1))) == some #["Delete", "Cancel"] &&
       (body rm).any (·.contains "permanently delete 'mil' and its contents") &&
       (body rm).any (·.contains "irreversible") && !(body rm).any (·.contains "Trash") &&
@@ -498,7 +498,8 @@ def record (check : Check) : IO Unit := withTempDir fun tmp => do
   discard <| git src #["commit", "-qam", "toolchain"]
   let c3 ← git src #["rev-parse", "HEAD"]
   let item : LibraryItem :=
-    { id := "book", title := "The Book", kind := .get, licence := "MIT", source := s!"file://{src}" }
+    { id := "book", title := "The Book", kind := .get, licence := "MIT",
+      source := s!"file://{src}" }
   let lib := tmp / "lib"
   let (ok, msg, inst?) ← Ideil.Project.Library.fetchInto lib item "" false none
   let found ← Ideil.Project.Library.installedIn lib #[item]
@@ -531,7 +532,8 @@ def partials (check : Check) : IO Unit := withTempDir fun tmp => do
   try
     let dead ← plant ".book.partial-111" (some "999999")
     let unnamed ← plant ".book.partial-222" none
-    discard <| IO.Process.output { cmd := "touch", args := #["-t", "202001010000", unnamed.toString] }
+    discard <| IO.Process.output
+      { cmd := "touch", args := #["-t", "202001010000", unnamed.toString] }
     let alive ← plant ".book.partial-333" (some (toString sleeper.pid))
     let others ← ["book.partial-1", ".book.partial-1x", ".Book.partial-1", ".book.partial-",
       ".book.partial-4.partial-5", ".other"].mapM (plant · (some "999999"))
@@ -567,7 +569,8 @@ def partials (check : Check) : IO Unit := withTempDir fun tmp => do
       let before ← mine lib
       let gone ← Ideil.Project.Library.sweepPartials lib
       seen.set (some (before, gone, ← mine lib))
-  for p in ← mine lib do discard <| IO.Process.output { cmd := "rm", args := #["-rf", (lib / p).toString] }
+  for p in ← mine lib do
+    discard <| IO.Process.output { cmd := "rm", args := #["-rf", (lib / p).toString] }
   let (ok, msg, _) ← Ideil.Project.Library.fetchInto lib item "start" false none emit
   check "Library partial: a scan during a fetch leaves the fetch's partial folder alone"
     (ok && match ← seen.get with
