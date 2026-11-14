@@ -30,8 +30,12 @@ Branch `wt-fx13` in `/Users/eric/Github/IDEIL-wt-fx13`, from main `2afb5fbd`. Mo
 - [x] 4. The frame loop's wake: `ideil_gui_wake_loop` (plain C, `c/ideil_gui_pace.c`), `EngineBridge.answerWake`
       called when a goals answer's goals differ from the last one; `Shell.answerFrame` (never held by `tickPlan`).
 - [x] 5. `parity.sh --only`: meta.json `parts`; rows of parts not run are `not run` (selftest planted).
-- [ ] 6. Main merged (`06690a52`); rebuild; own tests again; one full hidden `gui-smoke.sh` and `gui-regress.sh`
-      under a gate slot.
+- [x] 6. Main merged (`06690a52`; t1b_books_refused, new on main, pressed a cell: converted); rebuilt with `--wfail`
+      (default targets, ideil-test, ideil-gui-test, ideil-engine-test, ideil-fuzz, ideil-gui, ideil-product,
+      ideil-gui-product, ideil); own tests again; under a gate slot one full `gui-smoke.sh` (84 jobs, 0 failed, no
+      retry, no skip; load 6-8) and one full `gui-regress.sh` (9 flows PASS: golden watched by the owner's toggle, all
+      goldens 0 px but v3_6_find 18 px, from main; dialog_shot box ink 35,641 with the chrome off and on, status bar
+      11,233 / 14,602; idle_cpu 0.4 % editor and web tab, under the GUI lock).
 
 ## Measurements (timing lock, hidden instance, embedded engine, Goals.lean lines 4/5, 12 moves each)
 
