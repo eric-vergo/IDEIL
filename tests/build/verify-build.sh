@@ -7,13 +7,17 @@
 #       make DIR/IDEiL.app, a small app as scripts/bundle-app.sh lays one out (a program, the engine
 #       library stamped with an identity, the source with its MANIFEST, a manual, other files,
 #       Info.plist naming the identity, BUILD-INPUTS.json), DIR/ideil (a copy of TERMINAL, default
-#       .lake/build/bin/ideil-engine-rt) beside it, BUILD-OUTPUTS.json written by the reference
-#       (scripts/build-manifest.py outputs), then signed ad hoc as the bundle step signs;
+#       the engine library, a small program with an identity slot) beside it, BUILD-OUTPUTS.json
+#       written by the reference (scripts/build-manifest.py outputs), then signed ad hoc as the
+#       bundle step signs, and the terminal editor stamped with the identity and signed after that,
+#       as the bundle step does;
 #   bash tests/build/verify-build.sh
 #       the checks: a fresh test app matches (and the reference's check agrees); a flipped byte in a
 #       resource, in a program, in the shipped source and in the manual, a missing file, an extra
 #       file, a symbolic link, a changed terminal editor (also with the app named `IDEiL.app/`,
-#       `IDEiL.app/.`, `IDEiL.app//`, `.` from inside it, or through a symbolic link), a folder that
+#       `IDEiL.app/.`, `IDEiL.app//`, `.` from inside it, or through a symbolic link), a terminal
+#       editor whose identity was overwritten and signed again, with bytes after its signature, with
+#       one byte of its identity or of its signature flipped (each with the rule it breaks), a folder that
 #       cannot be read, a damaged manifest and a manifest naming a path outside the app are each
 #       reported, naming the file or the rule; a restamped identity is not a difference of the
 #       program (the signature check names it); the reference's check fails on each changed copy too.
@@ -27,7 +31,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root" || exit 1
 
 # fixture DIR [TERMINAL]: the test app (see the header)
 fixture() {
-  local t="$1" term="${2:-$root/.lake/build/bin/ideil-engine-rt}"
+  local t="$1" term="${2:-$root/.lake/build/lib/libideil_engine.dylib}"
   local a="$t/IDEiL.app" r="$t/IDEiL.app/Contents/Resources"
   rm -rf "$t"; mkdir -p "$a/Contents/MacOS" "$a/Contents/Frameworks" "$r/src/Ideil" "$r/docs/html-multi/x" || return 1
   cp "$root/.lake/build/bin/ideil-engine-rt" "$a/Contents/MacOS/IDEiL" || return 1
@@ -74,6 +78,8 @@ P
   python3 -I scripts/build-manifest.py outputs "$a" "$r/BUILD-OUTPUTS.json" --extra "ideil=$t/ideil" || return 1
   codesign --force --sign - "$a/Contents/Frameworks/libideil_engine.dylib" 2>/dev/null || return 1
   codesign --force --sign - "$a" 2>/dev/null || return 1
+  bash scripts/identity.sh stamp "$t/ideil" "$id" || return 1
+  codesign --force --sign - "$t/ideil" 2>/dev/null || return 1
 }
 
 # flip FILE OFFSET: change one bit of the byte at OFFSET (from the end when negative)
@@ -166,6 +172,45 @@ ok "  also through a symbolic link to the app (its real path is checked and name
 runAs "$tmp/fresh" "$tmp/fresh/IDEiL.app/" "$tmp/fresh-slash"
 ok "a fresh test app named with a trailing slash: the terminal editor matches" \
   bash -c "[ \"\$(cat '$tmp/fresh-slash.code')\" = 0 ] && grep -qE '^Terminal editor +matches ' '$tmp/fresh-slash.out'"
+# the terminal editor lies outside the app's seal: the parts its normalised hash leaves out
+# slotat FILE: the offset of the first byte of FILE's identity slot (after its marker)
+slotat() { python3 -I -c 'import sys; print(open(sys.argv[1], "rb").read().index(b"@ideil-identity@") + 16)' "$1"; }
+# sigat FILE: an offset in the middle of FILE's code signature (LC_CODE_SIGNATURE's dataoff + datasize / 2)
+sigat() { python3 -I -c 'import struct, sys
+d = open(sys.argv[1], "rb").read(); off = 32
+for _ in range(struct.unpack_from("<I", d, 16)[0]):
+    c, n = struct.unpack_from("<II", d, off)
+    if c == 0x1D: print(struct.unpack_from("<II", d, off + 8)[0] + struct.unpack_from("<II", d, off + 8)[1] // 2)
+    off += n' "$1"; }
+variant forged; python3 -I -c 'import sys
+p, o = sys.argv[1], int(sys.argv[2]); b = bytearray(open(p, "rb").read())
+b[o:o + 12] = b"0.0.9-FORGED"; open(p, "wb").write(b)' "$tmp/forged/ideil" "$(slotat "$tmp/forged/ideil")"
+codesign --force --sign - "$tmp/forged/ideil" 2>/dev/null; run "$tmp/forged"
+ok "a terminal editor whose identity was overwritten and signed again is reported" \
+  says "$tmp/forged" "ideil (beside the app): its identity is not this build's"
+ok "  under Terminal editor" grep -qE "^Terminal editor +differs " "$tmp/forged.out"
+ok "  the reference fails too" bash -c "! python3 -I scripts/build-manifest.py check '$tmp/forged/IDEiL.app' --extra 'ideil=$tmp/forged/ideil' >/dev/null 2>&1"
+variant appended; printf '\0\0\0\0\0\0\0\0' >>"$tmp/appended/ideil"; run "$tmp/appended"
+ok "bytes appended after the terminal editor's signature are reported" \
+  says "$tmp/appended" "ideil (beside the app): 8 bytes follow its code signature"
+ok "  and its own signature no longer holds" says "$tmp/appended" "ideil (beside the app): its signature: "
+variant slotflip; flip "$tmp/slotflip/ideil" "$(slotat "$tmp/slotflip/ideil")"; run "$tmp/slotflip"
+ok "one byte of the terminal editor's identity flipped is reported" \
+  says "$tmp/slotflip" "ideil (beside the app): its identity is not this build's"
+ok "  and its own signature no longer holds" says "$tmp/slotflip" "ideil (beside the app): its signature: "
+variant sigflip; flip "$tmp/sigflip/ideil" "$(sigat "$tmp/sigflip/ideil")"; run "$tmp/sigflip"
+ok "one byte flipped inside the terminal editor's signature is reported" \
+  says "$tmp/sigflip" "ideil (beside the app): its signature: "
+variant resigned; flip "$tmp/resigned/ideil" 20000; codesign --force --sign - "$tmp/resigned/ideil" 2>/dev/null
+run "$tmp/resigned"
+ok "a flipped byte of the terminal editor's program, signed again, is still a change" \
+  says "$tmp/resigned" "ideil (beside the app): changed"
+ok "a fresh test app's terminal editor: identity, end and signature hold" \
+  grep -qE "^Terminal editor +matches +ideil beside the app, its signature valid" "$tmp/fresh.out"
+# a planted file name with control sequences: the printed report carries no escape byte
+variant planted; : >"$tmp/planted/$R/$(printf 'x\033]0;PWNED\007\033[2J\033[31mred')"; run "$tmp/planted"
+ok "a planted file name with escape sequences prints no control byte, and still reads" \
+  bash -c "! LC_ALL=C grep -q \$'[\\x01-\\x08\\x0b-\\x1f\\x7f]' '$tmp/planted.out' && grep -qF 'Contents/Resources/x␛]0;PWNED␇␛[2J␛[31mred: not in BUILD-OUTPUTS.json' '$tmp/planted.out'"
 variant noterm; rm "$tmp/noterm/ideil"; run "$tmp/noterm"
 ok "no terminal editor beside the app is not a difference" grep -qE "^Terminal editor +absent +ideil is not beside" "$tmp/noterm.out"
 

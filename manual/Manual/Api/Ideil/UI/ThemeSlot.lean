@@ -13,6 +13,8 @@ import Ideil.UI.ThemeSlot
 open Verso.Genre Manual
 open IdeilManual
 
+set_option maxRecDepth 32768
+
 #doc (Manual) "Ideil.UI.ThemeSlot" =>
 %%%
 tag := "api-Ideil.UI.ThemeSlot"

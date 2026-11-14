@@ -313,10 +313,11 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
     if !pl.badge.isEmpty then
       let bx := pl.box.x + 8 + m.widthPt font 400 pl.label + 6
       let bw := m.widthPt 11 600 pl.badge + 8
-      out := out.push (.rect bx (pl.box.y + 4) bw 16 (s.theme.bgOr .badge th.accent.fg) 8)
+      let bbg := s.theme.bgOr .badge th.accent.fg
+      let bfg := ThemePalette.controlText th .badge bbg
+      out := out.push (.rect bx (pl.box.y + 4) bw 16 bbg 8)
       out := out.push
-        (.text (bx + 4) (pl.box.y + 4 + (16 - min 16 (m.lineBox 11)) / 2) pl.badge 11
-          (s.theme.fgOr .badge (.rgb 255 255 255)) 600)
+        (.text (bx + 4) (pl.box.y + 4 + (16 - min 16 (m.lineBox 11)) / 2) pl.badge 11 bfg 600)
   if m.icons then
     for (cp, b, a) in actions s p l do
       -- a Search toggle that is on has `inputOption.activeBackground`

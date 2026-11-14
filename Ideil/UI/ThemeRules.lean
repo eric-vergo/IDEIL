@@ -454,7 +454,7 @@ def rule : ThemeSlot → SlotRule
   | .promptBorder => mk
   | .helpBorder => mk
   | .commandBar => tf .text .s1
-  | .accent => sd .accent .mark
+  | .accent => sd .accent .syntax  -- drawn as text (a find widget's, a hover's links)
   | .breadcrumbFg => tx .muted
   | .success => sd .success .syntax
   | .sidebar => fl .s1

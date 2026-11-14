@@ -27,6 +27,13 @@ shortTitle := "Project.ConfigDir"
 
 {apiModule Ideil.Project.ConfigDir}
 
+# Types
+%%%
+tag := "api-Ideil.Project.ConfigDir-types"
+%%%
+
+{apiDecl Ideil.Project.ConfigDir.Found}
+
 # Definitions
 %%%
 tag := "api-Ideil.Project.ConfigDir-defs"
@@ -50,6 +57,38 @@ tag := "api-Ideil.Project.ConfigDir-defs"
 
 {apiDecl Ideil.Project.ConfigDir.canonicalPath}
 
+{apiDecl Ideil.Project.ConfigDir.smallCap}
+
+{apiDecl Ideil.Project.ConfigDir.sessionCap}
+
+{apiDecl Ideil.Project.ConfigDir.themeCap}
+
+{apiDecl Ideil.Project.ConfigDir.dataCap}
+
+{apiDecl Ideil.Project.ConfigDir.sizeText}
+
+{apiDecl Ideil.Project.ConfigDir.read}
+
+{apiDecl Ideil.Project.ConfigDir.notes}
+
+{apiDecl Ideil.Project.ConfigDir.note}
+
+{apiDecl Ideil.Project.ConfigDir.takeNotes}
+
+{apiDecl Ideil.Project.ConfigDir.notReadMessage}
+
 {apiDecl Ideil.Project.ConfigDir.readText?}
+
+{apiDecl Ideil.Project.ConfigDir.writeLock}
+
+{apiDecl Ideil.Project.ConfigDir.selfPid}
+
+{apiDecl Ideil.Project.ConfigDir.tempSeq}
+
+{apiDecl Ideil.Project.ConfigDir.tempFor}
+
+{apiDecl Ideil.Project.ConfigDir.tempPid?}
+
+{apiDecl Ideil.Project.ConfigDir.sweepTemps}
 
 {apiDecl Ideil.Project.ConfigDir.writeText}

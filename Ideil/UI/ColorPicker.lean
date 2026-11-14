@@ -354,6 +354,12 @@ structure ThemeEditorState where
   parked : Array (ThemePreview.Port × ThemePreview.Cache) := #[]
   /-- The reach job issued and not answered (`AppJob.themeReach`): what it was made for. -/
   reachWant? : Option ThemePreview.ReachKey := none
+  /-- The map job issued and not answered (`AppJob.themeMap`): the digest of what it decodes
+  (`ThemePreview.mapDigest`). -/
+  mapWant? : Option UInt64 := none
+  /-- A press on the preview while its map was being decoded (scene cell, background side): the
+  selection it asks for, made when the map arrives. -/
+  pickWant? : Option (Nat × Nat × Bool) := none
   /-- The owner job issued and not answered: its owner key, scene and shape. -/
   ownerWant? : Option (UInt64 × Scene.Id × UInt64) := none
   /-- The pair job issued and not answered: its keys. -/
@@ -365,6 +371,10 @@ structure ThemeEditorState where
   pending : Array ThemeRecipe.Edit := #[]
   /-- A Save asked for before the recipe arrived: made, with the recipe, when it does. -/
   saveWanted : Bool := false
+  /-- The edit the recipe job is preparing (`AppJob.themeWork`: a mode switch, the other mode
+  generated, following the macOS appearance, a contrast level) and the digest it was asked
+  with; edits made meanwhile wait in `pending`. -/
+  work? : Option (UInt64 × ThemeRecipe.Edit) := none
   /-- The failing pairs the counts and the header show (`ThemeEditor.failuresNow?`), with the
 digest of what they were judged from (`ThemeEditor.failuresKey`): worked out once per step, read
 by every frame. -/

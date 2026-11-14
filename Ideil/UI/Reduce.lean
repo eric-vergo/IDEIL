@@ -729,12 +729,25 @@ def dragAutoScroll (s : State) : State :=
     else s
   | _, _ => s
 
+/-- After a wheel turn during a selection drag, the caret goes to the text now under the drag's
+pointer (`State.dragMouse?`), the anchor kept and the view left where the wheel put it, as VS
+Code extends a selection while the view scrolls under a held button. Without a selection drag the
+state is unchanged. -/
+def dragAfterWheel (s : State) : State :=
+  match s.drag, s.dragMouse? with
+  | some .select, some m =>
+    let t := (layout s).text
+    let a := s.anchor.getD s.buf.cur
+    (s.placeCursor (max m.col t.x) (s.textRowOf m) (if m.col < t.x then 0 else m.frac)).setAnchor
+      (some a)
+  | _, _ => s
+
 private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
   let l := layout s
   let region := l.hit m.col m.row
   match m.kind with
   -- auto-scroll and a sash drag end
-  | .release => ({ s with drag := none, dragAt? := none, sash? := none }, #[])
+  | .release => ({ s with drag := none, dragAt? := none, dragMouse? := none, sash? := none }, #[])
   | .drag =>
     match s.drag with
     | some .sidebarBorder =>
@@ -745,7 +758,7 @@ private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
       | _, _ =>
       let hi := s.cols - l.infoview.w - Layout.gutterCols - 20
       let w := max Layout.minSidebarWidth (min (m.col + 1) hi)
-      ({ s with prefs := { s.prefs with sidebarWidth := w } }.ensureVisible, #[])
+      ({ s with prefs := { s.prefs with sidebarWidth := w } }.clampScroll, #[])
     | some .infoBorder =>
       match s.pxGeom, m.pt with
       | some _, some (x, _) => (s.sashDragTo .infoBorder x, #[])
@@ -753,19 +766,19 @@ private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
       -- stops where the shown sidebar still fits
       let w :=
         max Layout.minInfoWidth (min (s.cols - m.col) (Layout.maxInfoWidth s.cols l.sidebar.w))
-      ({ s with prefs := { s.prefs with infoWidth := w } }.ensureVisible, #[])
+      ({ s with prefs := { s.prefs with infoWidth := w } }.clampScroll, #[])
     | some .panelHeader =>
       match s.pxGeom, m.pt with
       | some _, some (_, y) => (s.sashDragTo .panelHeader y, #[])
       | _, _ =>
-      ({ s with prefs := { s.prefs with panelRows := some (s.rows - 2 - m.row) } }.ensureVisible,
+      ({ s with prefs := { s.prefs with panelRows := some (s.rows - 2 - m.row) } }.clampScroll,
         #[])
     | some .select =>
       let a := s.anchor.getD s.buf.cur
       -- the cell is kept; past the text's edge the tick keeps scrolling (`dragAutoScroll`)
       ({ ((s.placeCursor (max m.col l.text.x) (s.textRowOf m) (if m.col < l.text.x then 0 else
         m.frac)).setAnchor (some a)).ensureVisible with
-         dragAt? := some (m.col, m.row) }, #[])
+         dragAt? := some (m.col, m.row), dragMouse? := some m }, #[])
     | _ => (s, #[])  -- `splitBorder` / `tab` are `RunSplit.splitMouse`'s
   -- the horizontal wheel (GUI x-offset; SGR 66/67) and Shift-wheel scroll the editor sideways
   | .wheelLeft | .wheelRight =>
@@ -787,13 +800,14 @@ private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
       | _ => none
     match pane? with
     -- a text tab with pixel chrome scrolls by whole points (VS Code's integer scroll position)
+    -- (a selection drag in progress follows the scroll: `dragAfterWheel`)
     | some (.editor, sf) =>
       if s.pixelScroll then
         let (d, s) := s.wheelRows sf m Wheel.unitsPerPt
-        (s.scrollByPt d, #[])
+        ((s.scrollByPt d).dragAfterWheel, #[])
       else
         let (d, s) := s.wheelRows sf m s.wheelUnit
-        (s.scrollPaneBy .editor fun cur mx => wheelTo cur d mx, #[])
+        ((s.scrollPaneBy .editor fun cur mx => wheelTo cur d mx).dragAfterWheel, #[])
     -- the infoview with pixel chrome by points (its tile drawn moved up by the part of a row)
     | some (.infoview, sf) =>
       if s.pxGeom.isSome then
@@ -820,8 +834,8 @@ private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
   | .press =>
     if m.button != .left then (s, #[]) else
     match region with
-    | some .text => (s.pressText m m.col, #[])
-    | some .gutter => (s.pressText m l.text.x, #[])
+    | some .text => ({ s.pressText m m.col with dragMouse? := some m }, #[])
+    | some .gutter => ({ s.pressText m l.text.x with dragMouse? := some m }, #[])
     | some .tabBar =>
       match s.tabAt l.tabBar.x m.col with
       | some (i, close) =>

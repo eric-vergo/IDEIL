@@ -71,7 +71,8 @@ def Geo.ptL (G : Geo) (r : Rect) : PxRect :=
   { q with y := q.y - min q.y G.up }
 
 /-- The ops of a button in `r` labelled `t` in points: `primary` the primary style, else
-secondary; `dim` greys it, `on` marks a set flag, `size` is the text size. -/
+secondary; `dim` greys it, `on` marks a set flag, `size` is the text size. A primary button's text
+is `ThemePalette.controlText`: readable on its fill when the theme sets no button text. -/
 def button (s : State) (r : PxRect) (t : String) (primary : Bool) (size : Nat := 13)
     (dim : Bool := false) (on : Bool := false) : Array ChromeOp :=
   let th := s.theme
@@ -80,7 +81,8 @@ def button (s : State) (r : PxRect) (t : String) (primary : Bool) (size : Nat :=
   let (bg, fg) := if primary then
     (if hov then
       s.theme.bgOr .buttonHoverBg (s.theme.bgOr .button th.accent.fg) else
-        s.theme.bgOr .button th.accent.fg, s.theme.fgOr .button (.rgb 255 255 255))
+        s.theme.bgOr .button th.accent.fg,
+      ThemePalette.controlText th .button (s.theme.bgOr .button th.accent.fg))
     else
       (if hov then
         s.theme.bgOr .toolbarHoverBg th.editor.bg else
@@ -153,11 +155,13 @@ def headerOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
       | some (.mode md) =>
         let r := inset ir 0 1
         let on := md == mode
-        out := out.push (.rect r.x r.y r.w r.h (if on then
-          s.theme.bgOr .button th.accent.fg else if hovered s r then
+        -- the lit segment is a primary button: its text readable on its fill
+        let litBg := s.theme.bgOr .button th.accent.fg
+        let litFg := ThemePalette.controlText th .button litBg
+        out := out.push (.rect r.x r.y r.w r.h (if on then litBg else if hovered s r then
             s.theme.bgOr .toolbarHoverBg th.editor.bg else
             s.theme.bgOr .buttonSecondary th.editor.bg) 4)
-        let fg := if on then s.theme.fgOr .button (.rgb 255 255 255) else th.dim.fg
+        let fg := if on then litFg else th.dim.fg
         out := out.push (.text (r.x + (r.w - min r.w (m.widthPt 12 600 txt)) / 2) (mid s r 12 600)
           txt 12 fg 600)
       | some .follow =>

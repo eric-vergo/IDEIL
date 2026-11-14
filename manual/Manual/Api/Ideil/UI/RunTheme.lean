@@ -50,4 +50,6 @@ tag := "api-Ideil.UI.RunTheme-defs"
 
 {apiDecl Ideil.UI.State.themeSavedMsg}
 
+{apiDecl Ideil.UI.State.designerRecipe?}
+
 {apiDecl Ideil.UI.RunTheme.handle}

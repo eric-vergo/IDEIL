@@ -348,7 +348,7 @@ def runParkedReach (ck : Check) : IO Unit := do
   let s2 := runJobs s1 cs
   let c2 := cacheOf s2
   let fresh := match (ted s2).port with
-    | some p => reachOf p s2.themeSpec c2.frame (ted s2).sel
+    | some p => reachOf p s2.themeSpec c2.frame (reachChannels (ted s2).recipe? (ted s2).sel)
     | none => #[]
   ck "TH18 reach: the job's answer is the reach drawn in place"
     (c2.reach.any (·.2 == fresh) && !fresh.isEmpty) s!"{fresh.size} boxes"

@@ -12,8 +12,9 @@ import Ideil.UI.Paint.Pairs
 nothing unless the active tab is the theme designer; then, when the visible scene's key is stale,
 it re-themes the built scene, draws it, and decodes it with the value probe (`Paint.valueProbe`,
 `Paint.decode`), keeping the previous map when the probe keys are unchanged (a colour edit). It
-draws the selection's reach (the elements that change when it alone is nudged) when the selection
-or the keys changed, and re-scores the measured pairs from their provenance (`Paint.Pair.ratio`)
+draws the selection's reach (the elements that change when it, and the values that follow it
+through a link, are nudged: where an edit of it shows) when the selection or the keys changed,
+and re-scores the measured pairs from their provenance (`Paint.Pair.ratio`)
 after a colour edit. In a live resize (`live`) it only draws the scene at the new size; the probes,
 the reach and the jobs wait for the reducer's next step. With the Pair view it also draws the scene
 in the recipe's other mode at the same size (`otherStep`), for display only.
@@ -147,18 +148,50 @@ def seedChannels (sd : ThemeRules.Seed) : Array (ThemeSlot × Paint.Channel) :=
     (if (ThemeRules.carries ThemeRules.fuelSlots sl .fg).contains sd then #[(sl, .fg)] else #[]) ++
     (if (ThemeRules.carries ThemeRules.fuelSlots sl .bg).contains sd then #[(sl, .bg)] else #[])
 
-/-- The spec with the selection alone nudged (`Paint.nudge`; every channel a seed feeds). -/
-def nudged (sp : ThemeSpec) : Selection → ThemeSpec
-  | .slot k ch => Paint.nudge sp k ch
-  | .seed sd => Paint.nudgeAll sp (seedChannels sd)
+/-- The recipe whose links the reach follows: the designer's, unless an imported theme is in the
+preview (the recipe is the replaced theme's then). -/
+def reachRecipe? (te : ThemeEditorState) : Option ThemeRecipe :=
+  if te.importing?.isSome then none else te.recipe?
 
-/-- The selection's reach in the visible scene: the merged boxes of the elements that change when it
-alone is nudged. -/
-def reachOf (p : Port) (sp : ThemeSpec) (real : Screen) (sel : Selection) : Array Paint.Box :=
-  let n := nudged sp sel
+/-- The slot channels an edit of the selection changes: its own (every channel a seed feeds, for a
+seed) and, with the designer's recipe `r?`, every channel that follows one of them through a link
+of the recipe or of the rules (`ThemeRecipe.followers`). Without a recipe (while it is prepared, or
+for an imported theme in the preview) the selection's own channels. -/
+def reachChannels (r? : Option ThemeRecipe) (sel : Selection) :
+    Array (ThemeSlot × Paint.Channel) :=
+  let start := match sel with
+    | .slot k ch => #[(k, ch)]
+    | .seed sd => seedChannels sd
+  let toCh (ch : Paint.Channel) : ThemeRules.Ch := if ch == .fg then .fg else .bg
+  match r? with
+  | none => start
+  | some r =>
+    (r.followers r.mode (start.map fun (k, ch) => (k, toCh ch))).map fun (k, c) =>
+      (k, if c == .fg then Paint.Channel.fg else .bg)
+
+/-- A digest of the channels a reach nudges (`ReachKey.follow`). -/
+def channelsKey (chs : Array (ThemeSlot × Paint.Channel)) : UInt64 :=
+  chs.foldl (init := 7) fun h (k, ch) =>
+    mixHash h (hash (2 * k.index + (if ch == .fg then 0 else 1)))
+
+/-- The spec with the slot channels `chs` alone nudged (`Paint.nudgeAll`). -/
+def nudged (sp : ThemeSpec) (chs : Array (ThemeSlot × Paint.Channel)) : ThemeSpec :=
+  Paint.nudgeAll sp chs
+
+/-- The reach of the slot channels `chs` (`reachChannels`) in the visible scene: the merged boxes
+of the elements that change when they alone are nudged. -/
+def reachOf (p : Port) (sp : ThemeSpec) (real : Screen) (chs : Array (ThemeSlot × Paint.Channel)) :
+    Array Paint.Box :=
+  let n := nudged sp chs
   match Paint.diffBoxes real (p.frame n) (p.pal sp) (p.pal n) p.placement with
   | .ok bs => bs
   | .error _ => #[]
+
+/-- What a map job decodes: the scene, its size, the front end, the spec's digest and its
+value-probe key (`AppJob.themeMap`, `mapMsg`). -/
+def mapDigest (scene : Scene.Id) (size : Size) (fe : ThemeSlot.FrontEnd) (spec vk : UInt64) :
+    UInt64 :=
+  mixHash (mixHash (hash scene) (hash size)) (mixHash (hash (reprStr fe)) (mixHash spec vk))
 
 /-- Whether a port (or a cache) was made for the scene, size and front end of `key`. -/
 def Port.fits (p : Port) (key : Key) : Bool := p.scene == key.scene && p.size == key.size &&
@@ -184,11 +217,13 @@ def park (te : ThemeEditorState) (key : Key) :
 /-- The visible frame and its map for `key`: the port taken from the visible scene, else from a
 parked one (`park`), else built; the scene's previous map kept when the value-probe key is
 unchanged (only colours changed), else the value probe decoded again, with the owner column merged
-again when the owner key and the shape are unchanged. The measured pairs and their scores are the
-visible cache's (they are every scene's). The flag says whether the frame changed in more than
+again when the owner key and the shape are unchanged; with `defer` the decode is left to the map
+job (`runMap`: the map pending, empty, until it answers). The measured pairs and their scores are
+the visible cache's (they are every scene's). The flag says whether the frame changed in more than
 its colours (another scene, size or rendition, or a map decoded again). -/
 def refresh (te : ThemeEditorState) (key : Key) (sp : ThemeSpec) (vk ok : UInt64)
-    (m : UiMetrics) (live : Bool := false) : ThemeEditorState × Cache × Bool :=
+    (m : UiMetrics) (live : Bool := false) (defer : Bool := false) :
+    ThemeEditorState × Cache × Bool :=
   let rfe := key.fe
   let keep (c : Cache) : Cache :=
     { key, frame := Screen.blank 0 0, map := default, mapKeys := (vk, ok), shape := 0,
@@ -221,11 +256,13 @@ def refresh (te : ThemeEditorState) (key : Key) (sp : ThemeSpec) (vk ok : UInt64
           pairs := base.pairs, pairsKeys := base.pairsKeys, ratios := base.ratios,
           scored := base.scored, termMeasured := base.termMeasured, reach := none }, true) else
     let same := old?.any fun c => c.key.scene == key.scene && c.key.size == key.size &&
-      c.key.fe == key.fe && c.mapKeys.1 == vk && c.frame.cols > 0
+      c.key.fe == key.fe && c.mapKeys.1 == vk && c.frame.cols > 0 && !c.mapPending
     let own := old?.getD default
     let (map, shape) := match old?, same with
       | some c, true => (c.map, c.shape)
       | _, _ =>
+        -- (the job gives the frame's shape digest with the map)
+        if defer then (default, 0) else
         let (vsp, vb) := Paint.valueProbe sp
         let shape := Paint.shapeDigest frame
         let mp := match Paint.decode frame (port.frame vsp) vb realPal (port.pal vsp)
@@ -238,6 +275,7 @@ def refresh (te : ThemeEditorState) (key : Key) (sp : ThemeSpec) (vk ok : UInt64
         (mp, shape)
     ({ te with port := some port },
       { key, frame, shown, map, mapKeys := (vk, ok), shape, owners := own.owners,
+        mapPending := !same && defer,
         pairs := base.pairs, pairsKeys := base.pairsKeys, ratios := base.ratios,
         scored := base.scored, termMeasured := base.termMeasured,
         reach := if same then own.reach else none }, moved || !same)
@@ -294,11 +332,12 @@ def kick (s : State) (live : Bool := false) : State × Array Cmd := Id.run do
     let (te, c, _) := refresh te key sp vk ok s.uiMetrics (live := true)
     return (s.setThemeEd (otherStep s { te with preview := some c } key), #[])
   -- `redrawn`: the visible frame was drawn again this step
+  -- a map that must be decoded again (another scene, or a value-key change) is the map job's
   let (te, c, redrawn) := match te.preview with
     | some c =>
       if c.key == key && c.mapKeys.1 == vk then (te, c, false)
-      else refresh te key sp vk ok s.uiMetrics
-    | none => refresh te key sp vk ok s.uiMetrics
+      else refresh te key sp vk ok s.uiMetrics (defer := true)
+    | none => refresh te key sp vk ok s.uiMetrics (defer := true)
   let mut te := te
   let mut c := c
   let mut cmds : Array Cmd := #[]
@@ -327,20 +366,28 @@ def kick (s : State) (live : Bool := false) : State × Array Cmd := Id.run do
   -- (another scene, a map decoded again, a colour edit) by the reach job, its outlines pending
   -- until it answers, so that one step never pays for both
   if c.frame.cols > 0 then
-    let rk : ReachKey := { sel := te.sel, scene := te.scene, size, valueKey := vk, ownerKey := ok }
+    let chs := reachChannels (reachRecipe? te) te.sel
+    let rk : ReachKey := { sel := te.sel, scene := te.scene, size, valueKey := vk, ownerKey := ok,
+                           follow := channelsKey chs }
     if (c.reach.map (·.1)) != some rk then
       c := { c with reach := none }
       if !redrawn then
         if let some p := te.port then
-          c := { c with reach := some (rk, reachOf p sp c.frame te.sel) }
+          c := { c with reach := some (rk, reachOf p sp c.frame chs) }
       else if te.reachWant? != some rk then
         te := { te with reachWant? := some rk }
-        cmds := cmds.push (.io (.themeReach te.scene size rfe sp (nudged sp te.sel) s.uiMetrics
+        cmds := cmds.push (.io (.themeReach te.scene size rfe sp (nudged sp chs) s.uiMetrics
           rk.digest))
     -- the owner column of the visible scene
     if !c.map.owned && te.ownerWant? != some (ok, te.scene, c.shape) && c.map.paints.size > 0 then
       te := { te with ownerWant? := some (ok, te.scene, c.shape) }
       cmds := cmds.push (.io (.themeOwner te.scene size rfe sp {} s.uiMetrics ok))
+  -- the visible scene's map, decoded off the main thread; pointing waits for it
+  if c.mapPending && c.frame.cols > 0 then
+    let mk := mapDigest te.scene size rfe key.spec vk
+    if te.mapWant? != some mk then
+      te := { te with mapWant? := some mk }
+      cmds := cmds.push (.io (.themeMap te.scene size rfe sp s.uiMetrics mk))
   -- the measured pairs of every scene
   if c.pairsKeys != (vk, ok) then c := { c with pairs := none, ratios := #[], scored := 0 }
   if c.pairs.isNone && te.pairsWant? != some (vk, ok) then
@@ -377,8 +424,42 @@ def ownerMsg (s : State) (ownerKey : UInt64) (scene : Scene.Id) (shape : UInt64)
       else { d with themeEd := te }
     | none => { d with themeEd := te }, #[])
 
+/-- The map job's work: the scene built for `fe` at `size`, drawn under `sp` and under its value
+probe, decoded (`Paint.decode`), with the real frame's shape digest. -/
+def runMap (scene : Scene.Id) (size : Size) (fe : ThemeSlot.FrontEnd) (sp : ThemeSpec)
+    (m : UiMetrics) : Paint.SlotMap × UInt64 :=
+  let p := portOf scene size fe m
+  let frame := p.frame sp
+  let (vsp, vb) := Paint.valueProbe sp
+  let mp := match Paint.decode frame (p.frame vsp) vb (p.pal sp) (p.pal vsp) p.placement with
+    | .ok mp => mp
+    | .error _ => default
+  (mp, Paint.shapeDigest frame)
+
+/-- `AppMsg.themeMap`: the visible scene's decoded map and its frame's shape digest, taken when the
+visible cache still waits for the map it was made for (`mapDigest`), with the owner column merged
+again when it was made for the same owner key and shape; dropped otherwise (the next step asks
+again). -/
+def mapMsg (s : State) (key : UInt64) (map : Paint.SlotMap) (shape : UInt64) :
+    State × Array Cmd :=
+  (s.mapAllDocs fun d =>
+    if d.kind != .themeEditor then d else
+    let te := d.themeEd
+    let te := if te.mapWant? == some key then { te with mapWant? := none } else te
+    match te.preview with
+    | some c =>
+      let now := mapDigest c.key.scene c.key.size c.key.fe c.key.spec c.mapKeys.1
+      if !c.mapPending || now != key then { d with themeEd := te } else
+      let map := match c.owners with
+        | some (ok', sh', col) => if ok' == c.mapKeys.2 && sh' == shape then map.withOwners col
+            else map
+        | none => map
+      { d with themeEd := { te with preview := some { c with map, shape, mapPending := false } } }
+    | none => { d with themeEd := te }, #[])
+
 /-- The reach job's work: the scene built for `fe` at `size`, drawn under `sp` and under `nudged`
-(`sp` with the selection alone nudged), and the merged boxes of what differs (`reachOf`). -/
+(`sp` with the reach's channels nudged, `reachChannels`), and the merged boxes of what differs
+(`reachOf`). -/
 def runReach (scene : Scene.Id) (size : Size) (fe : ThemeSlot.FrontEnd) (sp nudged : ThemeSpec)
     (m : UiMetrics) : Array Paint.Box :=
   let p := portOf scene size fe m
@@ -401,7 +482,8 @@ def reachMsg (s : State) (key : UInt64) (boxes : Array Paint.Box) : State × Arr
       | some c =>
         let now : ReachKey :=
           { sel := te.sel, scene := te.scene, size := c.key.size, valueKey := c.mapKeys.1,
-            ownerKey := c.mapKeys.2 }
+            ownerKey := c.mapKeys.2,
+            follow := channelsKey (reachChannels (reachRecipe? te) te.sel) }
         if now == rk && c.key.scene == rk.scene && c.frame.cols > 0 then
           { d with themeEd := { te with preview := some { c with reach := some (rk, boxes) } } }
         else { d with themeEd := te }

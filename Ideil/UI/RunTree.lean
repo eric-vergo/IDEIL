@@ -286,7 +286,7 @@ def treeWidthBy (s : State) (d : Int) (word : Buffer → Buffer) : State × Arra
   if (layout s).sidebar.w == 0 then s.sidebarWidthBy d word else
   let cur := Layout.sidebarWidthFor s.prefs s.cols
   let w := max Layout.minSidebarWidth (min (s.cols / 2) (Int.toNat (Int.ofNat cur + d)))
-  ({ s with prefs := { s.prefs with sidebarWidth := w } }.ensureVisible, #[.redraw])
+  ({ s with prefs := { s.prefs with sidebarWidth := w } }.clampScroll, #[.redraw])
 
 end State
 

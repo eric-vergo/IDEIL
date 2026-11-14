@@ -21,8 +21,10 @@ shortTitle := "UI.ThemeRecipe"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-themes"}[Themes]
 
-*Proved properties:* {ref "proved-IdeilProofs.UI.ThemeRecipe"}[The theme recipe's Fix and seeds]:
-`fixPairIn_fixed`, `fixPair_pinned`, `get_set`, `get_set_of_ne`
+*Proved properties:*
+{ref "proved-IdeilProofs.UI.ThemeRecipe"}[The theme designer's Fix and the recipe's seeds]:
+`fixJointOn_fixed`, `fixJointOn_keeps_pins`, `fixJointOn_pinned`, `fixOn_fixed`, `fixOn_keeps_pins`,
+`fixOn_pinned`, `setInk_override_of_ne`, `setInk_override_self`, `setInk_rest`
 
 {apiModule Ideil.UI.ThemeRecipe}
 
@@ -44,6 +46,8 @@ tag := "api-Ideil.UI.ThemeRecipe-types"
 {apiDecl Ideil.UI.ThemeChoice}
 
 {apiDecl Ideil.UI.ThemeFollow}
+
+{apiDecl Ideil.UI.ThemeRecipe.Work}
 
 # Definitions
 %%%
@@ -136,6 +140,8 @@ tag := "api-Ideil.UI.ThemeRecipe-defs"
 
 {apiDecl Ideil.UI.ThemeRecipe.derive}
 
+{apiDecl Ideil.UI.ThemeRecipe.deriveEnv}
+
 {apiDecl Ideil.UI.ThemeRecipe.ruleStyle}
 
 {apiDecl Ideil.UI.ThemeRecipe.setOverride}
@@ -156,6 +162,10 @@ tag := "api-Ideil.UI.ThemeRecipe-defs"
 
 {apiDecl Ideil.UI.ThemeRecipe.follows}
 
+{apiDecl Ideil.UI.ThemeRecipe.readsCh}
+
+{apiDecl Ideil.UI.ThemeRecipe.followers}
+
 {apiDecl Ideil.UI.ThemeRecipe.reaches}
 
 {apiDecl Ideil.UI.ThemeRecipe.link?}
@@ -168,8 +178,6 @@ tag := "api-Ideil.UI.ThemeRecipe-defs"
 
 {apiDecl Ideil.UI.ThemeRecipe.surfaceIn}
 
-{apiDecl Ideil.UI.ThemeRecipe.fixPairIn}
-
 {apiDecl Ideil.UI.ThemeRecipe.fixJointIn}
 
 {apiDecl Ideil.UI.ThemeRecipe.inkIn}
@@ -179,8 +187,6 @@ tag := "api-Ideil.UI.ThemeRecipe-defs"
 {apiDecl Ideil.UI.ThemeRecipe.fixOn}
 
 {apiDecl Ideil.UI.ThemeRecipe.fixJointOn}
-
-{apiDecl Ideil.UI.ThemeRecipe.fixPair}
 
 {apiDecl Ideil.UI.ThemeRecipe.tintGrid}
 
@@ -253,3 +259,7 @@ tag := "api-Ideil.UI.ThemeRecipe-defs"
 {apiDecl Ideil.UI.ThemeFollow.withRecipe}
 
 {apiDecl Ideil.UI.ThemeFollow.ofRecipe}
+
+{apiDecl Ideil.UI.ThemeRecipe.heavy}
+
+{apiDecl Ideil.UI.ThemeRecipe.work}

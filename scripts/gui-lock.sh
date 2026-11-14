@@ -5,9 +5,11 @@
 # holder at a time for everything that activates an app, posts real input or needs the frontmost window
 # (mac-menu-check, the lights / first-click / live-resize / tap checks, bundle-app --test's launches,
 # idle-cpu, mac-drive.sh stretches). Scripted runs (IDEIL_GUI_BACKGROUND=1) do not take it.
-#   bash scripts/gui-lock.sh run [--wait SECS] [--why TEXT] <cmd> [args...]
+#   bash scripts/gui-lock.sh run [--wait SECS] [--why TEXT] [--waited FILE] <cmd> [args...]
 #        take the lock (waiting up to SECS, default IDEIL_GUI_LOCK_WAIT or 5400), run the command,
 #        release it (also on Ctrl-C / kill); exit status: the command's, or 75 when the wait ran out.
+#        --waited FILE: write the whole seconds spent waiting for the lock into FILE (0 when it was free),
+#        before the command runs; the time the command holds the lock is not in it.
 #        Re-entrant: inside a `run` (IDEIL_GUI_LOCK_TOKEN matches the holder) it just runs the command.
 #   bash scripts/gui-lock.sh status     who holds it (pid, start, worktree, command) and whether alive
 #   bash scripts/gui-lock.sh selftest   the stale / foreign / re-entrant cases on a private lock path
@@ -76,23 +78,29 @@ acquire() {
 cmd="${1:-}"; shift 2>/dev/null
 case "$cmd" in
   run)
-    wait="${IDEIL_GUI_LOCK_WAIT:-5400}"; why=""
+    wait="${IDEIL_GUI_LOCK_WAIT:-5400}"; why=""; waited=""
     while [ $# -gt 0 ]; do
       case "$1" in
         --wait) wait="$2"; shift 2 ;;
         --why) why="$2"; shift 2 ;;
+        --waited) waited="$2"; shift 2 ;;
         --) shift; break ;;
         *) break ;;
       esac
     done
-    [ $# -ge 1 ] || { echo "usage: gui-lock.sh run [--wait SECS] [--why TEXT] <cmd> [args...]" >&2; exit 2; }
+    [ $# -ge 1 ] || { echo "usage: gui-lock.sh run [--wait SECS] [--why TEXT] [--waited FILE] <cmd> [args...]" >&2; exit 2; }
     [ -n "$why" ] || why="$*"
-    if [ -n "${IDEIL_GUI_LOCK_TOKEN:-}" ] && [ "$(field token)" = "$IDEIL_GUI_LOCK_TOKEN" ]; then "$@"; exit $?; fi
+    if [ -n "${IDEIL_GUI_LOCK_TOKEN:-}" ] && [ "$(field token)" = "$IDEIL_GUI_LOCK_TOKEN" ]; then
+      [ -n "$waited" ] && echo 0 >"$waited"
+      "$@"; exit $?
+    fi
     TOKEN=""
     trap 'release' EXIT
     trap 'release; exit 130' INT
     trap 'release; exit 143' TERM
+    w0=$(date +%s)
     acquire "$wait" "$why" || exit $?
+    [ -n "$waited" ] && echo $(( $(date +%s) - w0 )) >"$waited"
     IDEIL_GUI_LOCK_TOKEN="$TOKEN" "$@"; rc=$?
     release; exit $rc ;;
   status) echo "gui-lock: $LOCK: $(holder)"; exit 0 ;;
@@ -115,6 +123,14 @@ case "$cmd" in
     rmdir "$d/lock"
     bash "$me" run bash "$me" run --wait 6 true 2>/dev/null; check re-entrant 0 $?
     bash "$me" run bash -c 'exit 7'; check exit-status-passed 7 $?
+    # --waited: 0 for a free lock; for a held one, at least the time until its holder let go, and never
+    # the time the command itself holds it
+    bash "$me" run --waited "$d/w0" sleep 2 2>/dev/null
+    w0="$(cat "$d/w0" 2>/dev/null)"; [ -n "$w0" ] && [ "$w0" -le 1 ]; check waited-free 0 $?
+    mkdir "$d/lock"; printf 'pid=%s\npidstart=%s\ntoken=x\nwhy=live\n' "$$" "$(started $$)" >"$d/lock/owner"
+    (sleep 3; rm -f "$d/lock/owner"; rmdir "$d/lock") &
+    bash "$me" run --wait 30 --waited "$d/w1" sleep 2 2>/dev/null; wait
+    w1="$(cat "$d/w1" 2>/dev/null)"; [ -n "$w1" ] && [ "$w1" -ge 3 ] && [ "$w1" -le 12 ]; check waited-held 0 $?
     rm -rf "$d"; [ $bad = 0 ] && echo "gui-lock selftest: PASS" || echo "gui-lock selftest: FAIL"; exit $bad ;;
   *) sed -n '5,22p' "$0"; exit 2 ;;
 esac

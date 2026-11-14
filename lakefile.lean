@@ -996,6 +996,10 @@ test_libs
   -- FX3 begin
   | GoalTimingTests GoalTiming  -- when the infoview asks for the goals after cursor moves
   -- FX3 end
+  -- FX-FE1b begin
+  | SmartCaseTests SmartCase  -- smart case and the capitals outside ASCII
+  | SymbolTimingTests SymbolTiming  -- when Go to Symbol in Workspace asks and shows
+  -- FX-FE1b end
   -- TH4 begin
   | ThFileTests ThFile  -- the recipe in theme.conf: reader, writer, hostile #@ lines
   -- TH4 end
@@ -1066,3 +1070,7 @@ test_libs
   | StringSequencesTests StringSequences  -- string control sequences in the input are never keys
   | SettingsFilesTests SettingsFiles  -- the settings folder's bounded reader and safe writer
   -- FX-THb end
+  | ThFixesTests ThFixes  -- the theme designer's fixes from its review and QA pass
+  -- FX-BN begin
+  | DialogLayoutTests DialogLayout  -- every pixel dialog's body wrapped whole, at both sizes
+  -- FX-BN end

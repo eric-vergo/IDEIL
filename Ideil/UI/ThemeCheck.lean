@@ -21,7 +21,7 @@ What the theme designer's Check page lists, as pure data over the measured pairs
   terminal's own colours, which IDEiL does not know unless the terminal reports them. Those are
   information, never counted and never fixed.
 - **The list** (`failuresOf`): the judged pairs below their target, distinct, worst first; then the
-  declared pairs (TH2's `surfaces`) below their target of the slots no scene draws.
+  declared pairs (the slot table's `surfaces`) below their target of the slots no scene draws.
 - **Fix** (`preview`): the one-click Fix of a failure, as `ThemeRecipe.fixOn` makes it: the ink's
   lightness only, on the channel actually drawn (a reversed cell's ink is its slot's background),
   starting from the colour measured; never a pin; a slot whose colour was the default becomes an

@@ -95,7 +95,19 @@ verdict() {
   echo "ACCEPT FAIL ($(( ${#f[@]} + ${#k[@]} )) of ${#NAMES[@]} checks not passed: ${#f[@]} failed${f[*]:+ (${f[*]})}, ${#k[@]} skipped${k[*]:+ (${k[*]})})"
   return 1
 }
-# accept_selftest: made-up rows through skip and verdict; exit 0 iff each case gives the expected line.
+# handover: set `bl`, `bt` and `given`, the shell text that hands mac-smoke this run's gui-smoke and bundle
+# test results (phase 2 above, the tail's bundle-test before it, or their reused rows). The bundle test's
+# result is handed over only when this run has one; otherwise mac-smoke decides (its own stamp, or a run).
+handover() {
+  local i c
+  given=""; for i in "${!NAMES[@]}"; do [ "${NAMES[$i]}" = gui-smoke ] && given="MAC_SMOKE_GIVEN_gui_smoke=$(printf %q "${RES[$i]} ${LOGS[$i]}") "; done
+  bl="$L/tail/bundle-test.log"; bt=""
+  for c in ${tail[@]+"${tail[@]}"}; do [ "$c" = bundle-test ] && bt="if grep -q 'worker: PASS' $(printf %q "$bl"); then bt=PASS; else bt=FAIL; fi;"; done
+  for i in "${!NAMES[@]}"; do [ "${NAMES[$i]}" = bundle-test ] && bt="bt=PASS; bl=$(printf %q "${LOGS[$i]}");"; done  # reused
+  [ -n "$bt" ] && given="${given}MAC_SMOKE_GIVEN_bundle_test=\"\$bt \$bl\" "
+  return 0
+}
+# accept_selftest: made-up rows through skip, verdict and handover; exit 0 iff each case gives the expected line.
 accept_selftest() {
   local bad=0 got
   # expect_verdict <case> <status> <line>: the verdict of the rows so far, then clear them
@@ -121,6 +133,18 @@ accept_selftest() {
   mac=1; only=",qa,"; skip "the build failed" qa pty engine
   expect_verdict "--only qa" 1 "ACCEPT FAIL (1 of 1 checks not passed: 0 failed, 1 skipped (qa))"
   only=""
+  # the bundle test's result goes to mac-smoke only when this run has one: in the tail, or reused
+  local L=/x tail=(mac-locked) given bt bl
+  handover
+  [ -z "$given" ] && [ -z "$bt" ] || { echo "accept selftest: --only mac-locked handed over '$given'"; bad=1; }
+  tail=(bundle-test mac-locked); handover
+  case "$given|$bt" in
+    "MAC_SMOKE_GIVEN_bundle_test=\"\$bt \$bl\" |if grep -q 'worker: PASS' /x/tail/bundle-test.log;"*) ;;
+    *) echo "accept selftest: with bundle-test in the tail: given '$given', bt '$bt'"; bad=1 ;;
+  esac
+  tail=(mac-locked); row bundle-test PASS 0 "reused" /r/bt.log 0 0; handover
+  [ "$bt" = "bt=PASS; bl=/r/bt.log;" ] || { echo "accept selftest: a reused bundle test: bt '$bt'"; bad=1; }
+  NAMES=(); RES=(); SECS=(); NOTE=(); LOGS=(); T_A=(); T_B=()
   echo "accept selftest: $([ $bad = 0 ] && echo PASS || echo FAIL)"
   return $bad
 }
@@ -349,31 +373,28 @@ if [ "$built" = 1 ] && [ -z "${bundle_bad:-}" ]; then
   tjob product-launch "bash scripts/product-check.sh launch dist/IDEiL.app"
   # TR9 end
   tjob menu-check "bash scripts/mac-menu-check.sh dist/test/IDEiL.app $(printf %q "$L/menu-shots")"
-  # mac-smoke's gui-smoke and bundle test are this run's (phase 2 above, the tail's bundle-test before it)
-  given=""; for i in "${!NAMES[@]}"; do [ "${NAMES[$i]}" = gui-smoke ] && given="MAC_SMOKE_GIVEN_gui_smoke=$(printf %q "${RES[$i]} ${LOGS[$i]}") "; done
-  bl="$L/tail/bundle-test.log"; bt="if grep -q 'worker: PASS' $(printf %q "$bl"); then bt=PASS; else bt=FAIL; fi;"
-  for i in "${!NAMES[@]}"; do [ "${NAMES[$i]}" = bundle-test ] && bt="bt=PASS; bl=$(printf %q "${LOGS[$i]}");"; done  # reused
-  tjob mac-locked "bl=$(printf %q "$bl"); $bt ${given}MAC_SMOKE_GIVEN_bundle_test=\"\$bt \$bl\" MAC_SMOKE_LOG=$(printf %q "$L/mac-locked") bash scripts/mac-smoke.sh --part locked"
+  handover
+  tjob mac-locked "bl=$(printf %q "$bl"); $bt ${given}MAC_SMOKE_LOG=$(printf %q "$L/mac-locked") bash scripts/mac-smoke.sh --part locked"
   tjob idle-cpu "bash tests/gui/idle_cpu.sh"
 fi
 lockwait=0; lockheld=0
 if [ ${#tail[@]} -gt 0 ]; then
   echo "accept: locked tail under the GUI lock: ${tail[*]} ($(bash scripts/gui-lock.sh status | sed 's/^gui-lock: //'))"
-  tl0=$(now)
-  bash scripts/gui-lock.sh run --why "accept.sh locked tail ($root)" python3 -I scripts/par.py --serial --no-slot '*' --logs "$TL" --title tail "$TJ" >"$TL/par.out" 2>&1
+  # the wait is measured by gui-lock.sh around taking the lock (--waited), for the tail and each retry
+  bash scripts/gui-lock.sh run --why "accept.sh locked tail ($root)" --waited "$TL/waited.tail" python3 -I scripts/par.py --serial --no-slot '*' --logs "$TL" --title tail "$TJ" >"$TL/par.out" 2>&1
   # a locked check that failed: once more, under the lock again (load-sensitive AX timings), reported
   for c in "${tail[@]}"; do
     [ "$(awk -F'\t' -v f="$c" '$1 == f { print $2 }' "$TL/summary.tsv")" = ok ] && continue
     echo "accept: $c failed in the locked tail; once more (first log $TL/$c.first.log)"
     mv "$TL/$c.log" "$TL/$c.first.log"; cmd="$(awk -F'\t' -v f="$c" '$1 == f { print $2 }' "$TJ")"; t=$(now)
-    if bash scripts/gui-lock.sh run --why "accept.sh: $c once more ($root)" bash -c "$cmd" >"$TL/$c.log" 2>&1; then
+    if bash scripts/gui-lock.sh run --why "accept.sh: $c once more ($root)" --waited "$TL/waited.$c" bash -c "$cmd" >"$TL/$c.log" 2>&1; then
       RETRIED="${RETRIED:-} $c"; secs="$(python3 -c "print(round($(now) - $t, 1))")"
       awk -F'\t' -v OFS='\t' -v f="$c" -v s="$secs" '$1 == f { $2 = "ok"; $3 = s } { print }' "$TL/summary.tsv" >"$TL/summary.tmp" && mv "$TL/summary.tmp" "$TL/summary.tsv"
     fi
   done
-  tl1=$(now)
   sum="$(awk -F'\t' '{ s += $3 } END { print s + 0 }' "$TL/summary.tsv" 2>/dev/null)"
-  lockheld="$(python3 -c "print(round($sum))")"; lockwait="$(python3 -c "print(max(0, round($tl1 - $tl0 - $sum)))")"
+  lockheld="$(python3 -c "print(round($sum))")"
+  lockwait="$(cat "$TL"/waited.* 2>/dev/null | awk '{ s += $1 } END { print s + 0 }')"
   add_rows "$TL" "${tail[@]}"
 fi
 

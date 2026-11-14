@@ -19,7 +19,9 @@ The counts:
   is not one, a rule no slot's scopes match), and the entries of `semanticTokenColors`;
 * slots set: the slots that got a colour from the file; slots left at default: the others, which
   keep the default colour (the terminal's own colours in the terminal);
-* contrast problems: the declared pairs of the imported theme below their target
+* contrast problems: shown by the theme designer as the pairs its Check page lists, measured on
+  the imported theme's scenes (the count the page pills and the Check page show), `…` while they are
+  measured; the report itself keeps the import's own count of the declared pairs below their target
   (`ThemeRules.failures`).
 -/
 
@@ -41,7 +43,8 @@ structure ThemeImportReport where
   slotsSet : Nat := 0
   /-- The slots left at the default colour. -/
   slotsDefault : Nat := 0
-  /-- The declared pairs below their target. -/
+  /-- The declared pairs below their target (the import's own count; the designer shows the
+  measured count instead, `summary`). -/
   contrast : Nat := 0
 deriving Repr, BEq, Inhabited
 
@@ -52,11 +55,14 @@ private def count (n : Nat) (one many : String) : String :=
   s!"{n} {if n == 1 then one else many}"
 
 /-- The counts in one line: `120 keys read · 3 ignored · 150 slots set · 38 at default · 2
-contrast problems`. -/
-def summary (r : ThemeImportReport) : String :=
+contrast problems`, the contrast problems being `measured?` (the Check page's count of the
+imported theme), or `contrast problems …` while they are measured. -/
+def summary (r : ThemeImportReport) (measured? : Option Nat) : String :=
   " · ".intercalate [count r.keysRead "key read" "keys read", s!"{r.keysIgnored} ignored",
     count r.slotsSet "slot set" "slots set", s!"{r.slotsDefault} at default",
-    count r.contrast "contrast problem" "contrast problems"]
+    match measured? with
+    | some n => count n "contrast problem" "contrast problems"
+    | none => "contrast problems …"]
 
 end ThemeImportReport
 

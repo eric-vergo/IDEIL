@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.ThemeFile
 import LeanTests.ThDesigner
+import LeanTests.ThRecipe
 
 /-!
 # The theme designer's recipe: its job, the theme file, Fix
@@ -267,14 +268,14 @@ def fixChecks (ck : Check) : IO Unit := do
   let r := ThemeRecipe.fit .dark2026 .dark
   let sp := r.derive .dark
   let before := (ratioIn sp .ansiBlack .terminal).getD 0
-  let res := r.fixPairIn sp .ansiBlack .terminal 3
+  let res := ThRecipe.fixLive r sp .ansiBlack .terminal 3
   match res with
   | .fixed r' _ flipped =>
     let after := (ratioIn (r'.derive .dark) .ansiBlack .terminal).getD 0
     ck "TH5b: terminal.black on Dark 2026's terminal goes to the lighter side and meets 3:1"
       (before < 1.25 && flipped && after ≥ 3) s!"{before} → {after}, flipped {flipped}"
   | other => ck "TH5b: terminal.black on Dark 2026's terminal is fixed" false s!"{repr other}"
-  ck "TH5b: fixPair agrees with fixPairIn" (r.fixPair .ansiBlack .terminal 3 != r) ""
+  ck "TH5b: the recipe of a moved pair differs" (ThRecipe.fixLiveR r .ansiBlack .terminal 3 != r) ""
   -- a light foreground on a light surface: to the darker side
   let rl := ThemeRecipe.fit .light2026 .light
   -- (the editor a light grey, the keyword lighter still: its own side cannot reach 4.5:1)
@@ -283,7 +284,7 @@ def fixChecks (ck : Check) : IO Unit := do
   let rl := rl.setOverride .light .tokKeyword { (rl.derive .light).get .tokKeyword with
     fg := .rgb 0xFA 0xFA 0xFA }
   let spl := rl.derive .light
-  match rl.fixPairIn spl .tokKeyword .editor 4.5 with
+  match ThRecipe.fixLive rl spl .tokKeyword .editor 4.5 with
   | .fixed r' _ flipped =>
     let after := (ratioIn (r'.derive .light) .tokKeyword .editor).getD 0
     ck "TH5b: a light keyword on Light 2026's editor goes to the darker side and meets 4.5:1"
@@ -292,15 +293,15 @@ def fixChecks (ck : Check) : IO Unit := do
   -- no lightness reaches 7:1 on a mid grey: reported, nothing moved
   let rg := r.setOverride .dark .selection { bg := .rgb 0x77 0x77 0x77 }
   let spg := rg.derive .dark
-  match rg.fixPairIn spg .editor .selection 7 with
+  match ThRecipe.fixLive rg spg .editor .selection 7 with
   | .unreachable w b =>
     let note := (ThemeCheck.reason? (.unreachable w b)).getD ""
     ck "TH5b: a pair no lightness can fix is reported with the best white and black give"
-      (w < 7 && b < 7 && rg.fixPair .editor .selection 7 == rg &&
+      (w < 7 && b < 7 && ThRecipe.fixLiveR rg .editor .selection 7 == rg &&
         (note.splitOn "no lightness of its hue reaches").length > 1) note
   | other => ck "TH5b: the mid-grey pair is out of reach" false s!"{repr other}"
   ck "TH5b: Fix never moves a pin"
-    ((r.pin .ansiBlack).fixPairIn sp .ansiBlack .terminal 3 == .pinned) ""
+    (ThRecipe.fixLive (r.pin .ansiBlack) sp .ansiBlack .terminal 3 == .pinned) ""
   -- the property over seeded pairs
   let fgs : Array ThemeSlot := ThemeSlot.all.filter (·.paints.usesFg)
   let bgs : Array ThemeSlot := ThemeSlot.all.filter (·.paints.usesBg)
@@ -330,7 +331,7 @@ def fixChecks (ck : Check) : IO Unit := do
     let rr := if pin == 0 then rr.pin fg else rr
     let spr := rr.derive m
     let tgt := targets[t]!
-    match rr.fixPairIn spr fg bg tgt with
+    match ThRecipe.fixLive rr spr fg bg tgt with
     | .fixed r' l _ =>
       counts := (counts.1 + 1, counts.2)
       let sp' := r'.derive m

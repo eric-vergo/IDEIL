@@ -21,8 +21,7 @@ shortTitle := "UI.ThemeRules"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-themes"}[Themes]
 
-*Proved properties:* {ref "proved-IdeilProofs.UI.ThemeRecipe"}[The theme recipe's Fix and seeds]:
-`fixPairIn_fixed`; {ref "proved-IdeilProofs.UI.ThemeRules"}[Theme modes and mode-dependent rules]:
+*Proved properties:* {ref "proved-IdeilProofs.UI.ThemeRules"}[Theme modes and mode-dependent rules]:
 `inMode_inMode`, `inMode_ne_dual`, `other_other`
 
 {apiModule Ideil.UI.ThemeRules}

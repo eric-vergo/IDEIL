@@ -127,6 +127,10 @@ def checkPress (s : State) (row? : Option Row) (dx w clicks : Nat) : State × Ar
     | none => (s, #[])
   | _ => (s, #[])
 
+/-- The first row of page `tb` the filter keeps that holds a selection. -/
+def firstKept? (te : ThemeEditorState) (tb : ThemeSlot.Tab) : Option Selection :=
+  (selectableIn te tb)[0]? >>= fun i => (pageRows te tb)[i]? >>= Row.sel?
+
 /-- Show page `tb`, selecting its first row (of those the filter keeps) unless the selection is
 on it and shown. -/
 def showPage (s : State) (tb : ThemeSlot.Tab) : State :=
@@ -135,7 +139,7 @@ def showPage (s : State) (tb : ThemeSlot.Tab) : State :=
   let te := s.cur.themeEd
   if tb == .check then s.setThemeEd { te with checkSel := 0 } else
   if pageOf te.sel == tb && (selRow? te tb).isSome then s else
-  match (selectableIn te tb)[0]? >>= fun i => (pageRows te tb)[i]? >>= Row.sel? with
+  match firstKept? te tb with
   | some sel => s.select sel
   | none => s
 
@@ -173,18 +177,32 @@ def stepPreview (s : State) (d : Int) : State :=
     s.setThemeEd { te with step? := some i, probe? := some (b.x, b.y), probeBg := false,
                            hint := s!"Region {i + 1} of {n}" }
 
-/-- Select what paints scene cell (`x`, `y`) of the preview (`bgSide`: its background). -/
+/-- Select what paints scene cell (`x`, `y`) of the preview (`bgSide`: its background). While the
+preview's map is being decoded (the map job) the press is kept and made when it arrives
+(`pickPending`). -/
 def selectAtCell (s : State) (x y : Nat) (bgSide : Bool := false) : State :=
   let te := s.cur.themeEd
-  let s := s.setThemeEd { te with probe? := some (x, y), probeBg := bgSide, step? := none }
+  let s := s.setThemeEd { te with probe? := some (x, y), probeBg := bgSide, step? := none,
+                                  pickWant? := none }
   match markAt? s x y with
-  | none => s
+  | none =>
+    if (cache? s).any (·.mapPending) then
+      s.setThemeEd { s.cur.themeEd with pickWant? := some (x, y, bgSide) } else s
   | some mark =>
     match pick? mark bgSide with
     | some sel =>
       let s := s.select sel
       s.hintMsg s!"{sel.name} — from the preview"
     | none => s.hintMsg s!"{probeText s x y}: not part of the theme"
+
+/-- The press on the preview kept while its map was being decoded, made now that the map has
+arrived (`AppMsg.themeMap`); nothing while the map is still pending. -/
+def pickPending (s : State) : State :=
+  match s.cur.themeEd.pickWant? with
+  | some (x, y, b) =>
+    if s.cur.kind != .themeEditor || (cache? s).any (·.mapPending) then s else
+    s.selectAtCell x y b
+  | none => s
 
 /-- The value the selection follows: the value drawn where the probed element is drawn in its
 colour, else the recipe's or the rule's link, else the editor's colour for a default one. -/
@@ -312,9 +330,11 @@ def openPicker (s : State) (f : PickField) : State × Array Cmd :=
         | .fg => ColorPicker.rgbOfColor s.theme.editor.fg (212, 212, 212)
         | .bg => ColorPicker.rgbOfColor s.theme.editor.bg (30, 30, 30)
       Picker.ofColor sl f (s.themeSpec.get sl) dflt
+  -- a seed's picker is named after the seed, not the slot it is read from
+  let name := if p.label.isEmpty then p.slot.key else p.label
   (s.setThemeEd { te with picker := some p, specAtOpen? := some s.themeSpec,
                           undo := te.undo.push snap, redo := #[],
-                          hint := s!"{p.slot.key}: pick a colour (Tab next field, Enter applies, \
+                          hint := s!"{name}: pick a colour (Tab next field, Enter applies, \
                             Esc restores)" }, #[])
 
 /-- Apply one picker step: the colour live, and on closing with the theme as it was, the theme's
@@ -323,6 +343,9 @@ def pickerStep (s : State) (st : Picker.Step) (dragging : Bool := false) : State
   let te := s.cur.themeEd
   let sel := te.sel
   let sl := (te.picker.map (·.slot)).getD s.selectedSlot
+  let name := match te.picker with
+    | some p => if p.label.isEmpty then sl.key else p.label
+    | none => sl.key
   -- the colour first, while the picker is open (its edits share the entry it opened)
   let (s, c) := match st.style?, sel with
     | some style, .seed sd =>
@@ -350,7 +373,7 @@ def pickerStep (s : State) (st : Picker.Step) (dragging : Bool := false) : State
       | some sn =>
         let s := s.restoreSnap sn
         let te := s.cur.themeEd
-        (s.setThemeEd { te with undo := te.undo.pop, hint := s!"{sl.key}: unchanged" },
+        (s.setThemeEd { te with undo := te.undo.pop, hint := s!"{name}: unchanged" },
           c.push .redraw)
       | none => (s, c)
     else (s.hintMsg "", c)
@@ -380,11 +403,21 @@ def openThemeEditor (s : State) : State × Array Cmd :=
     (s.selectSlotOf (Selection.seed .background).slotOf, #[.docSwitched])
 
 /-- The filter set to `q`, live: every page lists the rows it keeps (`pageRows`), the pills count
-them; the list goes back to the selection (or its top). -/
+them; the list goes back to the selection (or its top). A selection the filter hides moves to the
+first row it keeps on the page (when it keeps one), so that the keys act on a row the user sees;
+the probe line follows it. -/
 def setFilter (s : State) (q : String) (typing : Bool) : State :=
   let te := s.cur.themeEd
-  s.setThemeEd { te with filter := q, filtering := typing, wheelTop? := none, cardOpen := false,
-                         hint := if q.isEmpty && !typing then "Filter cleared" else "" }
+  let s := s.setThemeEd
+    { te with filter := q, filtering := typing, wheelTop? := none, cardOpen := false,
+              hint := if q.isEmpty && !typing then "Filter cleared" else "" }
+  let te := s.cur.themeEd
+  if te.page == .check || (selRow? te te.page).isSome then s else
+  match firstKept? te te.page with
+  | some sel =>
+    let s := s.select sel
+    s.setThemeEd { s.cur.themeEd with step? := none, probe? := none }
+  | none => s
 
 /-- A key while the filter takes typing: text is added and Backspace removes it, Esc clears the
 filter, Enter and the arrows end the typing (the filter stays; an arrow moves on the list). -/

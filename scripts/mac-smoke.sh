@@ -22,7 +22,10 @@
 # row says `PASS (reused ...)`; MAC_SMOKE_FORCE=1 runs them anyway; MAC_SMOKE_GIVEN_gui_smoke /
 # MAC_SMOKE_GIVEN_bundle_test="PASS|FAIL <log>" (scripts/accept.sh) give the result of this run's own check. mathlib-check holds
 # /tmp/ideil-mathlib.lock (the shared /tmp/ideil-preflight-mathlib project, one run at a time).
-# Usage: bash scripts/mac-smoke.sh [--part all|free|locked]
+# The row `bundle ships ideil-engine` passes only when the bundle test passed (run here, or given as PASS):
+# a bundle test that failed may have stopped before its worker step.
+# Usage: bash scripts/mac-smoke.sh [--part all|free|locked] | --selftest
+#   --selftest  the rows a given or reused bundle test leads to, on made-up results (runs no check)
 # Full logs: $MAC_SMOKE_LOG (default /tmp/ideil-mac-smoke.<checkout name>). mathlib-check rewrites
 # docs/qa/deps/shots/*.txt with fresh timings; if that directory was clean before the run it is
 # restored with `git checkout` afterwards (MAC_SMOKE_KEEP_SHOTS=1 keeps the new files).
@@ -37,6 +40,7 @@ cd "$ROOT" || exit 99
 source scripts/env.sh
 PART=all
 [ "${1:-}" = --part ] && { PART="${2:-}"; case "$PART" in all|free|locked) ;; *) echo "mac-smoke: --part all|free|locked" >&2; exit 99 ;; esac; }
+[ "${1:-}" = --selftest ] && PART=selftest
 LOG="${MAC_SMOKE_LOG:-/tmp/ideil-mac-smoke.$(basename "$ROOT")}"
 mkdir -p "$LOG"
 H=(node "$ROOT/tests/harness/cli.mjs")
@@ -59,8 +63,8 @@ have() { command -v "$1" >/dev/null 2>&1; }
 section() { printf '\n== %s\n' "$*"; }
 
 # free / locked: succeed when this run includes the lock-free / the locked steps.
-free() { [ "$PART" != locked ]; }
-locked() { [ "$PART" != free ]; }
+free() { [ "$PART" = all ] || [ "$PART" = free ]; }
+locked() { [ "$PART" = all ] || [ "$PART" = locked ]; }
 if free; then
 # ------------------------------------------------------------------ 1. environment
 section "environment"
@@ -152,11 +156,35 @@ reuse() {
   section "$2"; echo "   reused: $1 passed on this tree state at $st"
   record "$2" PASS 0 "reused (passed $st)"
 }
+# last_passed: succeed when the row recorded last is a PASS.
+last_passed() { [ "${#RESULTS[@]}" -gt 0 ] && [ "${RESULTS[${#RESULTS[@]}-1]}" = PASS ]; }
+# reuse_bundle: the bundle test's row from a given or reused result; status 0 when it passed, 1 when it
+# was given but did not pass (it may have stopped before its worker step), 2 when it must run here.
+reuse_bundle() { reuse bundle-test "bundle-app --test (IDEiL.app)" || return 2; last_passed; }
+# mac_selftest: a bundle test given as PASS, given as FAIL, and neither given nor reused; the bundle is
+# taken as tested (the worker row's condition) only for the PASS. Exit 0 iff every case holds.
+mac_selftest() {
+  local bad=0 c want got
+  for c in "PASS 1" "FAIL 0" "- 0"; do
+    want="${c#* }"; bundled=0; NAMES=(); RESULTS=(); SECS=(); NOTES=()
+    if [ "${c%% *}" = - ]; then unset MAC_SMOKE_GIVEN_bundle_test
+    else MAC_SMOKE_GIVEN_bundle_test="${c%% *} /nonexistent/bundle-test.log"; fi
+    MAC_SMOKE_FORCE=1 reuse_bundle >/dev/null; got=$?
+    [ "$got" = 0 ] && got=1 || got=0
+    [ "$got" = "$want" ] || { echo "mac-smoke selftest: given '${c%% *}': bundle tested $got, want $want"; bad=1; }
+  done
+  unset MAC_SMOKE_GIVEN_bundle_test
+  echo "mac-smoke selftest: $([ $bad = 0 ] && echo PASS || echo FAIL)"
+  return $bad
+}
+[ "$PART" = selftest ] && { mac_selftest; exit $?; }
 lock=(bash scripts/gui-lock.sh run --why "mac-smoke ($ROOT)")
 if locked; then
 reuse gui-smoke "gui-smoke (raylib window)" ||
   TAIL=1 KEY='^gui-smoke' step "gui-smoke (raylib window)" "$LOG/gui.log" bash scripts/gui-smoke.sh
-if reuse bundle-test "bundle-app --test (IDEiL.app)"; then bundled=1; else
+# a given or reused bundle test counts as tested only when it passed
+reuse_bundle; rb=$?
+if [ "$rb" != 2 ]; then bundled=0; [ "$rb" = 0 ] && bundled=1; else
   TAIL=4 KEY='^bundle-app' step "bundle-app --test (IDEiL.app)" "$LOG/bundle.log" bash scripts/bundle-app.sh --test
   bundled=0; grep -q 'worker: PASS' "$LOG/bundle.log" && bundled=1
 fi

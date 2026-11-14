@@ -95,6 +95,37 @@ def rgbOf (w : UInt32) : Ideil.Core.Color.Rgb :=
 /-- An 8-bit colour as a theme colour. -/
 def colorOf (c : Ideil.Core.Color.Rgb) : Color := .rgb c.r c.g c.b
 
+/-! ### Controls on a themed fill -/
+
+/-- The contrast a control's text needs on its fill: WCAG's 4.5 : 1 for text. -/
+def controlMin : Float := 4.5
+
+/-- Whichever of white and black contrasts more with colour `fill` as the GUI draws it with theme
+`t` (`ofTheme`: a default fill is the window's background, an ANSI colour the theme's). -/
+def readableOn (t : Theme) (fill : Color) : Color :=
+  let f := rgbOf (wordIn (ofTheme t) fill defaultBg)
+  let c := Ideil.Core.Color.contrast
+  if c Ideil.Core.Color.Rgb.white f ≥ c Ideil.Core.Color.Rgb.black f then .rgb 255 255 255
+  else .rgb 0 0 0
+
+/-- The text colour of a control whose text slot `sl` sits on colour `fill`: the slot's own
+foreground when the theme sets one, else (where the drawing code would fall back to a fixed white)
+white or black, whichever reads on the fill (`readableOn`). Every control drawn on a themed fill
+with a fixed fallback for its text (the primary buttons, the Mode switch's lit segment, badges, the
+selected row of a list of choices) takes its text colour from here, so that a theme that leaves the
+control's colours unset (an imported light theme, a mid-grey one) never gets white text on a light
+fill. The choice never depends on the slot's own value, so paint provenance still names the slot
+wherever the theme sets it. -/
+def controlText (t : Theme) (sl : ThemeSlot) (fill : Color) : Color :=
+  match (t.get sl).fg with
+  | .default => readableOn t fill
+  | c => c
+
+/-- The contrast of text colour `text` on fill `fill` as the GUI draws them with theme `t`. -/
+def controlRatio (t : Theme) (fill text : Color) : Float :=
+  let pal := ofTheme t
+  Ideil.Core.Color.contrast (rgbOf (wordIn pal text defaultFg)) (rgbOf (wordIn pal fill defaultBg))
+
 /-- Background `c` as theme `t`'s palette draws it, never `.default`: `.default` becomes the
 palette's background (`editor.bg`, else the built-in `#1E1E1E`) as `.rgb`; any other colour is
 returned unchanged. A decoration left at `.default` is drawn in the decoration line's colour, so a

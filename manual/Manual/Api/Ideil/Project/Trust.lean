@@ -38,6 +38,8 @@ tag := "api-Ideil.Project.Trust-defs"
 
 {apiDecl Ideil.Project.Trust.sessionOnly}
 
+{apiDecl Ideil.Project.Trust.unreadNote}
+
 {apiDecl Ideil.Project.Trust.entries}
 
 {apiDecl Ideil.Project.Trust.canonical}
