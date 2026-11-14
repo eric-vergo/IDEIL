@@ -21,7 +21,8 @@ acceptance run 1: `/tmp/ideil-accept/run1/result.json`. Decision file:
       `default`), main's `ideil-gui` (06:19 build, FX16b in) against this branch's:
       `/tmp/fx-acc-shot-before/fx_acc_bare.png` (a grey `#474747` box around line 1) and
       `/tmp/fx-acc-shot-after/fx_acc_bare.png` (no outline); crops `/tmp/fx-acc-scratch/crop-before.png`,
-      `crop-after.png`.
+      `crop-after.png`. (The before shot's breadcrumb lacks its icons: that binary ran from a copy outside the
+      checkout; the outline is the difference that matters.)
 - [x] 2. `tests/th/frame-digests.txt` re-recorded (120 of 300 frames: those with a cursor line) and
       `tests/th/screen-digests.txt` (27 of 34 scenes: the same), each in its own commit. The preset frames do
       not change with item 1 (every preset sets the border or gives concrete backgrounds), so the counts equal
@@ -47,7 +48,9 @@ acceptance run 1: `/tmp/ideil-accept/run1/result.json`. Decision file:
       failed; docs-bundle failed: no bundle of this tree), `verdict` counts skipped as not passed
       (`ACCEPT FAIL (9 of 10 checks not passed: 1 failed (docs-bundle), 8 skipped (...))`); `--selftest`.
 - [x] 11. Load-bound flakes: test_b8 made robust; dmg-build diagnosed (notes for FX-BN below).
-- [ ] 12. Merge main, rebuild, the checks on the merged head; engine suite; elan-default; the bundle flows.
+- [x] 12. Main (`52c59dee`, FX-THb) merged; rebuilt; every item's check re-run on the merged head (below). The
+      merge brought `ConfigDir.sweepTemps` (FX-THb), a directory listing walk-check did not name: named (one level
+      beside a settings file). The digests did not change with the merge (TH14 and TH15 pass unchanged).
 
 ## Item 11
 
@@ -74,9 +77,30 @@ drop the entry. `scripts/dmg-build.sh`'s own `detach` has the same fall-back (`d
 Suggested: fsync the layout file (and `sync` the volume) before detaching; retry the plain detach a few times
 with a short pause before forcing; print the first detach's error, so the next failure says which it was.
 
-## Gate (light)
+## Gate (light), on the merged head
 
-(Filled in on the merged head.)
+- Build: `lake build --wfail` (889 jobs) and `--wfail ideil-test ideil-gui-test ideil-engine-test ideil-fuzz
+  ideil-gui ideil-engine ideil-product ideil-gui-product` (1374 jobs): pass.
+- Units (`IDEIL_TEST_UNITS`): GuiFeatures 82/0, FAFixes 20/0, LeanTests.SubPoint 85/0, R6B5aHit (hit digests)
+  35/0, ServeHardening 31/0; `IDEIL_TH_ONLY=1` (TH14 digests) 229/0, `IDEIL_TH15_ONLY=1` 27/0. Before the merge:
+  the whole th-provenance row as accept.sh runs it (`IDEIL_TH_FULL=1 IDEIL_TH_ONLY=1`, timing included, load
+  4.9-5.8 while measured): 237/0, exit 0.
+- pty: `test_b8` OK (three runs before the merge, one after).
+- GUI, hidden: `gui-smoke --flow math_masks` PASS (before and after the merge); test bundle
+  (`IDEIL_BOOKS_DIR=/tmp/lb2-books bash scripts/bundle-app.sh --flavour test --out /tmp/fx-acc-bundle`: docs-build
+  PASS 511 pages, provenance PASS, `bundle-app: OK`), then `IDEIL_BUNDLE_APP=<it> tests/gui/t1b.sh <out>
+  bundle-books`: `t1b: PASS (t1b_bundle_books:47/10s)`; `bundle-codesite`: `t1b: PASS (t1b_bundle_codesite:7/6s
+  7/9s 7/5s)`.
+- Engine suite, whole, once (gate slot): `engine tests: 456 passed, 0 failed` (load 4.9-12.2; before the merge).
+- elan-default (gate slot), once before and once after the merge. After: `elan-default: FAIL (... qa=FAIL
+  engine=ok)`; qa --quick's only failures are `feature-coverage` (FEATURES.md:197, 996 name a ThImport check
+  FX-THb renamed) and `api` (seven API pages of FX-THb's modules not regenerated): documentation, expected red
+  under rule 8. Every stage items 1-7 repair is ok (gui-1..4, gui-timing, unit, walk, gui-flows, engine; the 21
+  serve checks pass with the network denied). The first run also failed `proofs` (this worktree's
+  `proofs/.lake/packages/leantex` was missing and the denied network stopped its fetch, as it should: cloned
+  from the main checkout at the pinned 856cb93b) and `api` (this package's `solidBg`: page regenerated).
+- Static: style, brand, purity, layer, local_headers, walk-check (+ self-test), gui-flow-check (+ self-test),
+  `accept.sh --selftest`, trust-suites-check, toolchain-suites-check: pass.
 
 ## Docs to write
 
