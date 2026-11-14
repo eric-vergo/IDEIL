@@ -104,7 +104,8 @@ private def cResults : Array (Nat × Nat × Nat × Nat × Nat) :=
 private def storeChecks (check : Check) : IO Unit := do
   let defs := (← ThCompose.cDefine cFile "NENT", ← ThCompose.cDefine cFile "CAP",
     ← ThCompose.cDefine cFile "MASKMAX")
-  check "store: the model's sizes are the C store's (NENT, CAP, MASKMAX), a mask's cap 4 bytes a pixel"
+  check "store: the model's sizes are the C store's (NENT, CAP, MASKMAX), a mask's cap 4 bytes \
+      a pixel"
     (defs == (some MaskStore.entries, some MaskStore.capBytes, some MaskStore.maskMaxBytes) &&
       TexMath.maskMaxPx * 4 == MaskStore.maskMaxBytes &&
       MaskStore.maskMaxBytes < MaskStore.capBytes) s!"{defs}"
@@ -288,7 +289,8 @@ private def placeChecks (check : Check) : IO Unit := do
   let (first, key, mem) ← shellCost sp 1440 900
   IO.println s!"math cost: preview with the review's formulas: first frame {first} ms, keystroke \
     frame {key} ms, resident set +{mem} MiB"
-  check "preview: through the stub shell a keystroke frame under 25 ms and under 200 MiB more memory"
+  check "preview: through the stub shell a keystroke frame under 25 ms and under 200 MiB more \
+      memory"
     (key < 25 && mem < 200) s!"{first} {key} {mem}"
   -- a hover
   let doc := s!"Wide ${wide}$, tall $${tall}$$ and too wide ${tooWide}$."
@@ -314,7 +316,8 @@ private def placeChecks (check : Check) : IO Unit := do
   let (first, key, mem) ← shellCost si 1440 900
   IO.println s!"math cost: infoview with the review's formulas: first frame {first} ms, keystroke \
     frame {key} ms, resident set +{mem} MiB"
-  check "infoview: through the stub shell a keystroke frame under 25 ms and under 200 MiB more memory"
+  check "infoview: through the stub shell a keystroke frame under 25 ms and under 200 MiB more \
+      memory"
     (key < 25 && mem < 200) s!"{first} {key} {mem}"
 
 /-- A docstring whose one formula expands (931 expansions) to `900 × leaf` letters. -/
@@ -521,7 +524,8 @@ private def zoomChecks (check : Check) : IO Unit := do
   for (pt, dpi) in [(16, 200), (12, 100)] do
     let zi := regeom si pt dpi
     let w := zi.infoWidth
-    check s!"zoom: the infoview's kept layout with formulas equals a fresh one at {pt} points, {dpi} %"
+    check s!"zoom: the infoview's kept layout with formulas equals a fresh one at {pt} points, \
+        {dpi} %"
       (zi.mathSig != si.mathSig &&
         Infoview.buildAll zi.infoState zi.theme w == Infoview.buildFresh zi.infoState zi.theme w) ""
   -- the hover

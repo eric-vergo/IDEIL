@@ -149,9 +149,7 @@ import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
 import LeanTests.TexBackend
--- FX-TX2 begin
 import LeanTests.MathCost
--- FX-TX2 end
 import LeanTests.R6B5aHit
 import LeanTests.R6B5bVM
 import LeanTests.BuildVerify

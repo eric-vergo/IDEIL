@@ -243,10 +243,13 @@ file := "GUI-shims-C-raylib"
 
   Images from memory: a store of Lean's masks by key (white RGBA, the alpha a path's coverage,
   Ideil.Core.PathFill: the paths of the formulas LeAnTeX lays out), uploaded as textures on first
-  draw, least recently used evicted past 64 MB or 2048 entries, and drawn tinted in chrome op order
-  (`ChromeOp.bitmap`, op 14). Why not Lean: C: raylib's Texture2D, Image and Rectangle pass by
-  value. Licence: Apache-2.0. Defines `find`, `drop`, `lru`, `put`, `ideil_gui_image_mem_put`,
-  `ideil_gui_image_mem_has`, `tex`, `ideil_imgmem_draw_sub`, `ideil_gui_imgmem_unload`.
+  draw, the least recently used evicted past 64 MiB or 2048 entries, a mask over 16 MiB refused,
+  found through a hash index, and drawn tinted in chrome op order (`ChromeOp.bitmap`, op 14). Main
+  thread only. IdeilGui.MaskStore is the Lean model of the store, its sizes checked against these
+  defines. Why not Lean: C: raylib's Texture2D, Image and Rectangle pass by value. Licence:
+  Apache-2.0. Defines `fnv`, `find`, `unindex`, `drop`, `lru`, `unused`, `put`,
+  `ideil_gui_image_mem_put`, `ideil_gui_image_mem_has`, `ideil_gui_image_mem_stats`, `tex`,
+  `ideil_imgmem_draw_sub`, `ideil_gui_imgmem_unload`.
 
 : `c/ideil_gui_input.c` (code)
 

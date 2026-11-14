@@ -7,12 +7,13 @@ import Std.Data.HashMap
 /-!
 # The mask store, modelled
 
-Pure (but for `last`). The GUI keeps the formulas' path masks in a store in C (`c/ideil_gui_imgmem.c`): a mask is
-put under its key, the least recently used masks are evicted while the store would hold more than
-`capBytes` bytes or `entries` masks, and a mask larger than `maskMaxBytes` (or without pixels, or
-with a key longer than `keyMax` bytes) is refused. This is that store as a Lean model read off the
-C source; the stub backend keeps its masks in it, so the suites see eviction as the app does, and
-the sizes are checked against the C file's `#define`s (`NENT`, `CAP`, `MASKMAX`).
+Pure (but for `last`). The GUI keeps the formulas' path masks in a store in C
+(`c/ideil_gui_imgmem.c`): a mask is put under its key, the least recently used masks are evicted
+while the store would hold more than `capBytes` bytes or `entries` masks, and a mask larger than
+`maskMaxBytes` (or without pixels, or with a key longer than `keyMax` bytes) is refused. This is
+that store as a Lean model read off the C source; the stub backend keeps its masks in it, so the
+suites see eviction as the app does, and the sizes are checked against the C file's `#define`s
+(`NENT`, `CAP`, `MASKMAX`).
 
 ## Main definitions
 
