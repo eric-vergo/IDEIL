@@ -33,4 +33,15 @@ Strict axioms (decisions 57, 58): `propext`, `Classical.choice`, `Quot.sound` on
       `docs/decisions/WP7-TR13-general-proofs.md` (every target: proved, not proved, dropped, why);
       `docs/STYLE.md` "Proofs" (the `Gui/` path, private helpers through `rfl` equations, models of
       C packing). No defect found, so no BUGS row; no product code changed
-- [ ] 5. gate, main merged
+- [x] 5a. light gate before the merge: `lake build --wfail` (858 jobs); `proofs-check.sh` PASS
+      (118 theorems, 30 modules, 1507 declarations, 0 faults; self-test 7 ok); style, brand,
+      purity, layer, local_headers, docs-coverage, api-coverage, feature-coverage PASS; manual
+      modules `Manual.ProvedProperties` and the 17 changed API pages built
+- [x] 5b. main (`b6ed1fc7`) merged without conflicts; `lake build --wfail` (876 jobs) and the test
+      executables `ideil-test`, `ideil-gui-test`, `ideil-engine-test` (1194 jobs) built;
+      generated files regenerated (chapter, index, API pages, Non-Lean chapter: no change);
+      `proofs-check.sh` PASS (118 theorems, 1515 declarations, 0 faults); the static checks above
+      PASS; `Manual.ProvedProperties` and three API pages rebuilt
+
+Not run (the round's light gate): `qa.sh`, `accept.sh`, the test suites (no product or test code
+changed)
