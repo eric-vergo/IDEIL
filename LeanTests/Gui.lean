@@ -78,6 +78,9 @@ import LeanTests.RepoHardening
 import LeanTests.WebGate
 import LeanTests.LocalHardening
 import LeanTests.HotExit
+-- FX-TR2a begin
+import LeanTests.UnsavedWork
+-- FX-TR2a end
 import LeanTests.WorkspaceTrust
 import LeanTests.WebJumpTrust
 import LeanTests.TrustPrompt
@@ -683,6 +686,14 @@ def main : IO UInt32 := units% do
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
   -- TR15 end
+  -- FX-TR2a begin
+  -- `IDEIL_UNSAVED_ONLY=1`: the checks that unsaved work is never lost without a word, alone
+  if (← IO.getEnv "IDEIL_UNSAVED_ONLY").isSome then
+    LeanTests.UnsavedWork.run ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
+  -- FX-TR2a end
   -- FX5 begin
   -- `IDEIL_FX5_ONLY=1`: the symbolic-link checks alone
   if (← IO.getEnv "IDEIL_FX5_ONLY").isSome then
@@ -850,6 +861,7 @@ def main : IO UInt32 := units% do
   -- TR4 end
   -- TR15 begin
   LeanTests.HotExit.run ck  -- durable recovery copies, the restore at start, quit without a prompt
+  LeanTests.UnsavedWork.run ck  -- quit asks about tabs without a copy; dirty deletes ask
   -- TR15 end
   -- TR6 begin
   LeanTests.WorkspaceTrust.run ck  -- what an opened folder may make IDEiL run (workspace trust)
