@@ -323,6 +323,10 @@ def stopTrusting (check : Check) : IO Unit := do
        d.body.any (·.contains "Lake project: /w/proj") && d.body.any (· == "  /w") &&
        (d.buttons.map (·.1)) == #["Stop Trusting", "Close"] && d.sel == 1
      | none => false) s!"{repr (s1.dialog?.map (·.body))}"
+  check "manage: the root and the active file in the same Lake project list it once"
+    (match s1.dialog? with
+     | some d => (d.body.filter (·.contains "Lake project: /w/proj")).size == 1
+     | none => false) s!"{repr (s1.dialog?.map (·.body))}"
   let (sc, cc) := pressButton s1 "Close"
   check "manage: Close changes nothing"
     (sc.dialog?.isNone && !hasJob cc (· matches .revokeTrust ..)) ""
@@ -335,6 +339,8 @@ def stopTrusting (check : Check) : IO Unit := do
   check "manage: after Stop Trusting the folder is in restricted mode with its banner, no prompt"
     (!(layout s3).banner.isEmpty && s3.dialog?.isNone && s3.trust.restricted.size == 1)
     s!"{repr s3.trust.restricted}"
+  check "manage: the answer names the folder once"
+    (s3.message == "Stopped trusting proj: restricted mode") s3.message
   check "manage: … the engine restarts (its start path refuses now), a running build is cancelled"
     (c3.contains .restartEngine && c3.contains (.blueprint .cancelBuild)) s!"{repr c3}"
   check "manage: … and the root and the file are checked again"
