@@ -100,6 +100,7 @@ import LeanTests.PxEmbed
 import LeanTests.PixelScroll
 import LeanTests.PaneScroll
 import LeanTests.SmoothScroll
+import LeanTests.OutlineHelpScratch
 import LeanTests.PaneMath
 import LeanTests.FramePace
 import LeanTests.ParityHarness
@@ -199,6 +200,27 @@ def fe17Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UIn
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
 -- FE17 end
+
+-- FE18 begin
+/-- `IDEIL_FE18_ONLY=1`: the checks of the OUTLINE section, the key reference and the scratchpad by
+points, with the code they touch (the wheel, the panes' and the side bar's scrolling, smooth
+scrolling, the hit path and frame digests, the mouse on those surfaces), alone, with the exit code;
+`none` otherwise. -/
+def fe18Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
+  if (← IO.getEnv "IDEIL_FE18_ONLY").isNone then return none
+  OutlineHelpScratch.run ck
+  WheelTests.run ck
+  PaneScroll.run ck
+  SmoothScrollTests.run ck
+  FrameTraceTests.run ck
+  R6B5aHit.run ck
+  R6B5bVM.run ck
+  M1Dialogs.run ck
+  M2Mouse.run ck
+  let res ← r.get
+  IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+  return some (if res.failed == 0 then 0 else 1)
+-- FE18 end
 
 -- TX6 begin
 /-- `IDEIL_TX6_ONLY=1`: the checks of formulas in hovers and the infoview, the panes' layout cache
@@ -621,6 +643,7 @@ def main : IO UInt32 := units% do
   let ck : LeanTests.Support.Check := fun n ok d => check r n ok d
   if let some code ← thSuites r ck then return code
   if let some code ← fe17Only r ck then return code  -- FE17: the scrolling checks alone
+  if let some code ← fe18Only r ck then return code  -- FE18: the last surfaces by points alone
   -- TR15 begin
   -- `IDEIL_TR15_ONLY=1`: the recovery-copy and hot-exit checks alone
   if (← IO.getEnv "IDEIL_TR15_ONLY").isSome then
@@ -842,6 +865,7 @@ def main : IO UInt32 := units% do
   PaneScroll.run ck  -- pixel scrolling in the panes, the lists and the other tab kinds
   -- FE13 end
   SmoothScrollTests.run ck  -- FE17: the smooth-scrolling setting and its eases
+  OutlineHelpScratch.run ck  -- FE18: the outline, the key reference, the scratchpad by points
   -- FE10 begin
   CellLayoutTests.run ck  -- the terminal's layout on the split views, in cells
   SessionPoints.run ck  -- sessions in points: the old form, the split's ratio

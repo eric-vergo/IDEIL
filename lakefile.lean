@@ -826,6 +826,9 @@ test_libs
   -- FE17 begin
   | SmoothScrollTests SmoothScroll  -- the smooth-scrolling setting and its eases
   -- FE17 end
+  -- FE18 begin
+  | OutlineHelpScratchTests OutlineHelpScratch  -- the outline, key reference, scratchpad by points
+  -- FE18 end
   -- FE10 begin
   | CellLayoutTests CellLayout  -- the terminal's layout on the split views, in cells
   | SessionPointsTests SessionPoints  -- sessions in points: the old form, the split's ratio
