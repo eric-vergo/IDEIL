@@ -126,7 +126,9 @@ def approach (s : State) (pane : Layout.ScrollPane) : State :=
 def slider (check : Check) (name : String) (s : State) (pane : Layout.ScrollPane) : IO Unit := do
   let s := approach s pane
   match dragSweep s pane with
-  | none => check s!"scroll bar {name}: a slider is drawn" false ""
+  | none =>
+    let why := s!"drawn: {(PxScroll.sliders s).map (fun sl => repr sl.pane)}"
+    check s!"scroll bar {name}: a slider is drawn" false why
   | some bad =>
     check s!"scroll bar {name}: a drag in 1 point steps keeps the thumb under the pointer (within 1 \
       point), never against it" bad.isEmpty s!"{bad.size}: {bad.extract 0 5}"
@@ -152,13 +154,30 @@ def treeScene : State :=
                   children := some files } }
   R6B5aHit.settle { base with tree := t }
 
+/-- The editor split in two groups, the right one on the 5,001-line file, the left one focused. -/
+def splitScene : State :=
+  let s := (R6B5aHit.run1 editorScene .splitEditor).focusGroup 0 |>.1
+  let buf := editorScene.buf
+  R6B5aHit.settle { s with other? := s.other?.map fun g =>
+    { g with docs := g.docs.modify g.active fun d => { d with buf } } }
+
+/-- The panel's Build tab on six hundred lines of output, scrolled to its top. -/
+def buildScene : State :=
+  let lines := (Array.range 600).map fun i => s!"build line {i}"
+  let s := PaneScroll.base
+  R6B5aHit.settle { s with build := { s.build with visible := true, scroll := some 0,
+                                                   data := { lines } },
+                           panel := { s.panel with tab := .build } }
+
 /-- Every scroll bar's drag and track checks. -/
 def sliders (check : Check) : IO Unit := do
   slider check "editor" editorScene .editor
+  slider check "editor, other group" splitScene .editor2
   slider check "Explorer" treeScene .tree
   slider check "infoview" PaneScroll.infoScene .infoview
   slider check "Problems" (PaneScroll.panelScene .problems) .panel
   slider check "Search" (PaneScroll.panelScene .search) .panel
+  slider check "Build output" buildScene .panel
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
