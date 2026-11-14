@@ -44,7 +44,10 @@ the first line, whose header is longer than `maxHeaderBytes` or not UTF-8, that 
 holds a control character, a root that is neither empty nor such a path, a text of another length
 than `bytes` or longer than `maxTextBytes`, or a text that is not UTF-8. Unknown keys are skipped,
 so a later IDEiL may add some. Both directions are pure; `decode (encode b) = .ok b` for every `b`
-that `valid` accepts.
+that `valid` accepts and whose numbers `fits` (at most `maxDigits` digits each); `encode` of a copy
+with a longer number gives a text `decode` refuses (the fuzz target `recovery-copy` checks both).
+The shell reads every copy back after writing it (`Recovery.writeChecked`), so a copy that would be
+refused is never counted as kept.
 -/
 
 namespace Ideil.UI
@@ -120,6 +123,15 @@ def goodAbsPath (p : String) : Bool :=
     !p.any badChar &&
     (Ideil.Core.Path.normPath p).toString == p
 
+/-- Why `p` is not a `goodAbsPath`, as a message says it (`""` when it is one). -/
+def pathTrouble (p : String) : String :=
+  if !p.startsWith "/" then "its path is not absolute"
+  else if p.trimAscii.toString != p then "its path begins or ends with a blank"
+  else if p.utf8ByteSize > maxPathBytes then s!"its path is longer than {maxPathBytes} bytes"
+  else if p.any badChar then "its path holds a control character"
+  else if (Ideil.Core.Path.normPath p).toString != p then "its path is not normalised"
+  else ""
+
 /-- An untitled tab's name: one path component of at most 255 bytes without `badChar`s or blanks
 at its ends, not `.` or `..`. -/
 def goodTabName (n : String) : Bool :=
@@ -136,6 +148,13 @@ def valid (b : Backup) : Bool :=
     | .scratch => b.path.isEmpty
   pathOk && (b.root.isEmpty || goodAbsPath b.root) && b.group ≤ 1 &&
     b.text.utf8ByteSize ≤ maxTextBytes
+
+/-- Whether every number of `b` (the time, the modification time, the tab and the cursor) has at
+most `maxDigits` digits, the longest a header number is read with (`num?`). -/
+def fits (b : Backup) : Bool :=
+  let ok (n : Nat) := n < 10 ^ maxDigits
+  ok b.time && ok b.index && ok b.line && ok b.col &&
+    (b.mtime.all fun (s, n) => ok s && ok n)
 
 /-- The header's lines (`magic` first), without the blank line. -/
 def headerLines (b : Backup) : Array String :=

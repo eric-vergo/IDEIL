@@ -212,12 +212,44 @@ def treeNewPrompt (s : State) (dir : System.FilePath) (isDir : Bool) : State :=
 def treeRenamePrompt (s : State) (p : System.FilePath) : State :=
   s.treeOpPrompt { kind := .rename, path := p } (p.fileName.getD "")
 
+/-- Whether `p` is `under` or below it. -/
+def pathUnder (under p : System.FilePath) : Bool :=
+  p == under || p.toString.startsWith (under.toString ++ "/")
+
+/-- The tabs of both editor groups that a delete of `p` closes (a file's tab at or below `p`) and
+that hold unsaved changes: their names. -/
+def dirtyUnder (s : State) (p : System.FilePath) : Array String :=
+  (s.allDocs.filter fun d =>
+    d.doc.dirty && d.doc.existed && pathUnder p (Path.absOf d.doc.path s.tree.cwd)).map (·.tabName)
+
+/-- VS Code's question for a delete of `p` while `n` tabs under it hold unsaved changes, and its
+detail: the file form, or the folder form with the count. -/
+def dirtyDeleteText (name : String) (isDir : Bool) (n : Nat) : Array String :=
+  #[if !isDir then s!"You are deleting {name} with unsaved changes. Do you want to continue?"
+    else if n == 1 then
+      s!"You are deleting a folder {name} with unsaved changes in 1 file. Do you want to continue?"
+    else
+      s!"You are deleting a folder {name} with unsaved changes in {n} files. \
+        Do you want to continue?",
+    "Your changes will be lost if you don't save them."]
+
 /-- `Delete…` of `p`: VS Code's question, `[Move to Trash] [Cancel]` with a Trash, else the
 permanent delete's `[Delete] [Cancel]`; Cancel selected (VS Code selects the delete). The
 permanent delete's detail is always "This action is irreversible!" (VS Code's for a folder; for a
-file VS Code offers its Undo, which IDEiL does not have). -/
+file VS Code offers its Undo, which IDEiL does not have). When a tab the delete would close holds
+unsaved changes (`dirtyUnder`), VS Code's question about them takes the place of both
+(`dirtyDeleteText`), with the same buttons; as in VS Code it is the only question asked. -/
 def treeDeleteDialog (s : State) (p : System.FilePath) (isDir : Bool) : State :=
   let name := p.fileName.getD p.toString
+  -- tabs under it with unsaved changes: VS Code's question about them instead (the delete closes
+  -- those tabs, and their changes are lost); Cancel selected
+  let dirty := s.dirtyUnder p
+  if !dirty.isEmpty then
+    let (label, toTrash) := if s.trashOn then ("Move to Trash", true) else ("Delete", false)
+    s.openDialog
+      { title := "Delete", body := dirtyDeleteText name isDir dirty.size,
+        buttons := #[(label, .deletePath p toTrash), ("Cancel", .cancel)], sel := 1 }
+  else
   -- with a Trash (`trashOn`), VS Code's wording and the item goes there
   -- (`Project.Tree.trash`); without one, it is deleted for good
   if s.trashOn then
@@ -302,10 +334,6 @@ def treeRelist (s : State) (dir : System.FilePath) (reveal? : Option System.File
   -- quick open's list follows (a file created / gone)
   let (s, c2) := if s.scan.isSome then s.requestScan (force := true) else (s, #[])
   (s, c ++ c2)
-
-/-- Whether `p` is `under` or below it. -/
-def pathUnder (under p : System.FilePath) : Bool :=
-  p == under || p.toString.startsWith (under.toString ++ "/")
 
 /-- The shell's answers: a created entry (listed, revealed, a file opened), a renamed one (tabs
 re-pointed), a deleted one (its tabs closed). -/

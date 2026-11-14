@@ -169,6 +169,31 @@ def write (rp : System.FilePath) (text : String) : IO Unit := do
   if let some d := rp.parent then ensureDir d
   Ideil.Rt.IO.writeDurable rp text.toUTF8
 
+/-- Write the copy `bytes` as `rp` as `write` does, then read it back: this fails unless the file
+now holds exactly `bytes` and they decode as a copy (`Backup.decode`), so a copy the next start
+would refuse is never counted as kept. -/
+def writeChecked (rp : System.FilePath) (bytes : ByteArray) : IO Unit := do
+  if let some d := rp.parent then ensureDir d
+  Ideil.Rt.IO.writeDurable rp bytes
+  let back ← Ideil.Rt.IO.readBytes rp
+  unless back == bytes do throw (IO.userError "the copy read back differs from what was written")
+  if let .error why := Ideil.UI.Backup.decode back then
+    throw (IO.userError s!"the copy does not read back as a copy ({why})")
+
+/-- Whether copies can be written in the recovery directory `d` now: `d` is created for this user
+when it is missing (`ensureDir`), and a file is created and removed in it. `none` when they can,
+else why not (a folder that cannot be written, a file at its name, a full disk). -/
+def probe (d : System.FilePath) : IO (Option String) := do
+  try
+    ensureDir d
+    let p := d / ".probe"
+    -- a leftover probe (or a link at its name: `remove` unlinks it, never what it names) goes first
+    try Ideil.Rt.IO.remove p catch _ => pure ()
+    Ideil.Rt.IO.writePrivate p ""
+    Ideil.Rt.IO.remove p
+    return none
+  catch e => return some (toString e)
+
 /-! ## Untitled tabs and the scratchpad
 
 A tab that was never saved has no file to name its copy after: its copy is named after the

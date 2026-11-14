@@ -145,6 +145,10 @@ structure Shell where
   crashTextStale : Bool := false
   /-- The quit came from a signal (`Loop.signalQuit`): the recovery copies stay. -/
   sigQuit : Bool := false
+  /-- What the message line already said about recovery copies that could not be written
+  (`Files.noteCopyResults`): `""` for the recovery folder, else a tab's name (each said once; the
+  folder's again after a write succeeded). -/
+  copyWarned : Array String := #[]
   /-- GUI: the editor font size in points (`Platform.setFontSize`); 12 is Menlo 12, the
   backend's default (`IdeilGui.Backend.editorFontPt`). -/
   fontPx : Nat := 12
