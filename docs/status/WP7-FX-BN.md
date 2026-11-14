@@ -73,6 +73,71 @@ DM3, FX-PV: merged (`/tmp/ideil-merged/`). Sources: `/tmp/ideil-qa/QA-BN-result.
       them, and Save asks before it writes over the new copy"). Library 75/0 (+2).
 - [ ] 10. Light gate; main merged; digests re-recorded.
 
+## Notes
+
+- The generator's sources (`scripts/generator-build.sh`): of the ten pinned packages, seven have a
+  durable source on this machine (verso, subverso and VersoBlueprint in the forks beside the
+  repository, which hold the pinned revisions; Cli, MD4Lean, illuminate, plausible in
+  `manual/.lake/packages`); verso-slides, proofwidgets and lean_vir come only from `/tmp/rok5` or
+  `/tmp/noper5` (the main checkout has no `generator/.lake`). `IDEIL_GENERATOR_SOURCES` can name a
+  durable folder holding them, but none exists yet: a bundle build after a reboot needs the test
+  projects back, or a one-time copy of those three packages into a durable folder named there.
+- `tests/build/dmg_build_test.py`'s first case `refuses_test_build` runs `bundle-app.sh --test
+  --dmg` (it refuses at once, exit 2); this package may not run `bundle-app.sh --test`, so it ran
+  the other ten cases by name (the test takes case names now). `qa.sh`'s `dmg-build` stage runs all.
+- The `.DS_Store` flake was not reproduced (it was seen once at load 19-30); the fix is by reading
+  (decision file, section 4).
+- The Library's Remove dialog does not name unsaved tabs either (Update does now); out of this
+  package's scope.
+
 ## Docs to write
 
-(filled in as the steps land)
+- Guide, This Build page (`manual/Manual/ThisBuild.lean` around lines 87-110): the *Terminal
+  editor* group now also checks what the normalisation leaves out: its identity slot holds exactly
+  the app's identity, nothing follows its code signature, and `codesign --verify --strict` accepts
+  it; its line reads "ideil beside the app, its signature valid". Add what the check protects
+  against (decision file section 1, the report's line "It finds damage and any change made without
+  signing again; the signature is ad hoc, so someone who can change the app and sign it again can
+  make it match."). `ideil --verify-build` prints every character as the terminal UI shows it
+  (controls as pictures). `python3 -I scripts/build-manifest.py check` checks the editor the same
+  way. `tests/build/rebuild-compare.sh` compares every shipped binary, the generator's library
+  `libideil_vbp.dylib` included (`--no-generator` leaves it out); line 105 says "the GUI and the
+  other shipped programs".
+- Guide, the Library (`manual/Manual/Guide/Lean.lean` around lines 322-360): a catalogue that
+  cannot be read shows "Catalogue: The Library catalogue could not be read: <file>: <why>"; a
+  download whose record cannot be read is listed with "Library folder: the record of <id> could not
+  be read: <why>"; Update names the book's open tabs with unsaved changes ("Unsaved changes in a, b,
+  c and N more: the tabs keep them, and Save asks before it writes over the new copy.").
+- Guide, dialogs (wherever the GUI's dialogs are described; `manual/Manual/Architecture/UiChrome.lean`
+  line 240 names `Ideil.UI.PxDialog`): pixel dialogs wrap their text by measured width (a long word
+  between its characters), grow with it up to the window less 20 points above and below, then
+  scroll with the wheel and show a slider; Verify This Build's group table lines up in columns.
+- Environment (`manual/Manual/Guide/Environment.lean` line 219, `IDEIL_TRASH`): with a folder, a
+  second item of the same name gets the next free name (`book 2`, `a 2.lean`); nothing there is
+  replaced.
+- Getting Started (`manual/Manual/Guide/GettingStarted.lean` line 78): the disk image is built on
+  a blank image attached under the build's own scratch folder; nothing is mounted under /Volumes.
+- Architecture, testing (`manual/Manual/Architecture/Testing.lean` around 285-291): `dmg_build_test.py`
+  watches `/Volumes` and `hdiutil info` during the build (`MountWatch`) and takes case names;
+  `gui-flow-check.py` refuses an inline script that would run in the body of a served page under
+  `tests/fixtures/web/` (allow-list: `served-policy.html`); `mac-smoke.sh --selftest`;
+  `gui-lock.sh run --waited FILE`; `accept.sh --selftest` covers the bundle-test hand-over.
+- Architecture (UI chrome / views): `Dialog.stops` (table columns in characters) and
+  `Dialog.scroll`; `PxDialog.wrapPt`, `bodyLines`, `VLine`, `rowCells?`, `scrollMax`, `lineH`,
+  `colGap`, `margin`, `chromeH`, `minCol`; `Geo.lines`, `top`, `shown`; `Wheel.Surface.dialog`;
+  `VerifyBuild.scopeLine`, `safeLine`, `Report.groupStops`; `BuildVerify.editorProblems`,
+  `stampedSlot`, `signatureSpan`, `shownBytes`, `verifySignature (deep := false)`;
+  `Library.installedScan`, `unreadableCatalogue`, `LibraryScan.folderErrors`, `Library.dirtyLine`,
+  `dirtyShown`; `Tree.trashName`, `trashNameTries`.
+- FEATURES rows: Verify This Build's terminal-editor rules (tests: `verify-build.sh` "a terminal
+  editor whose identity was overwritten and signed again is reported", `BuildVerifyTests` "Verify
+  editor: …"); the printed report is safe (pty `test_planted_name_prints_no_control_sequence`);
+  dialogs wrap and scroll (`DialogLayout` "Dialog … the body wrapped whole …", "Dialog scroll: …");
+  the Library's unreadable catalogue (`Library` "Library scan: a catalogue that is not UTF-8 is an
+  error …", scenario 141); Update names unsaved tabs (`Library` "Library Update: the open tabs of the
+  book with unsaved changes are named"); the stand-in Trash's names (`F3Round5` "moveToTrash: a second
+  item of one name gets a free name; the first is kept").
+- API pages: the new public declarations above (no public declaration was removed or renamed;
+  `api-coverage.sh --update` was not needed).
+- Screenshots: any manual picture of the Library's Update dialog or of Verify This Build shows the
+  cut text and is stale (none found by name).
