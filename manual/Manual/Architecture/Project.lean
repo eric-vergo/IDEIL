@@ -72,11 +72,26 @@ take the editor down with it.
 
   {name}`Ideil.Project.toolchainBin?` resolves the project's `lean-toolchain` to elan's
   toolchain directory, so `lake` and the external engine run the project's own toolchain by full
-  path rather than relying on elan's default. The directory is one path component under
-  `toolchains/` ({name}`Ideil.Project.toolchainDir?`): a name that starts with `.`, such as `..`,
-  is refused with a message instead of being resolved outside it. A project on another Lean
-  version than IDEiL's 4.35 is flagged ({name}`Ideil.Project.Workspace.foreignToolchain?`): only
-  the external engine can check it ({ref "arch-engine-external"}[The External Engine]).
+  path rather than relying on elan's default. The project's own `lean-toolchain` goes through the
+  same resolver as elan's default ({name}`Ideil.Project.ElanToolchain.resolveName`), so elan's short
+  forms (`v4.34.1`) and channels (`stable`: the newest installed release) work as in a terminal;
+  elan's overrides and the `lean-toolchain` files of parent folders are looked up along the real
+  path. The directory is one path component under `toolchains/`
+  ({name}`Ideil.Project.toolchainDir?`): a name that starts with `.`, such as `..`, is refused with
+  a message instead of being resolved outside it. A project on another Lean version than IDEiL's
+  4.35 is flagged ({name}`Ideil.Project.Workspace.foreignToolchain?`): only the external engine can
+  check it ({ref "arch-engine-external"}[The External Engine]).
+
+  These files are read before the folder is trusted, so they are read as untrusted input: every
+  control file (`lean-toolchain`, the lakefile's probe, `lake-manifest.json`'s, elan's
+  `settings.toml`) goes through {name}`Ideil.Rt.IO.readControl`, which reads only a regular file,
+  opened without following a link and without blocking, up to a cap
+  ({name}`Ideil.Rt.IO.controlFileMax`, 4 KiB; 64 KiB for elan's settings,
+  {name}`Ideil.Project.ElanToolchain.settingsMax`), so a FIFO, a device, a link or a huge file
+  cannot stall the editor. A file that cannot be read gives `ToolchainOrigin.unreadable` and the
+  message "cannot resolve the toolchain of …: …"; `find? (toolchain := false)` and
+  `engineWorkspace? (toolchain := false)` find the workspace without reading its toolchain at all
+  (`ToolchainOrigin.notRead`), which is what the trust check uses.
 
 : The search path
 
@@ -131,6 +146,13 @@ from Lean 4.36, the plain server on older toolchains) and Lake's search paths; t
 supervised engines get the search path, the dynamic libraries and the source roots as arguments,
 so the worker never runs Lake itself.
 
+Every JSON text IDEiL reads from a project or its build products (`lake-manifest.json`, Lake's
+`setup-file` answer, a blueprint's manifest and caches, the auto-blueprint data) goes through
+{name}`Ideil.Project.JsonCap.parse` or {name}`Ideil.Project.JsonCap.parsePruned`: a text nested
+deeper than {name}`Ideil.Core.JsonDepth.maxDepth` (512 levels) is refused before any parser runs,
+as a malformed file is, with "its arrays and objects are nested more than 512 levels deep (IDEiL
+reads at most 512): not read".
+
 # Builds
 %%%
 tag := "arch-project-build"
@@ -166,6 +188,12 @@ builds use it. {name}`Ideil.Project.Run.cancel` ends a run and every process bel
 child is stopped first, so it cannot start new processes while its tree is listed; then the whole
 tree gets `SIGTERM`, and `SIGKILL` 300 ms later if anything is left. The run then reports exit code
 130 and a last line `cancelled`.
+
+A build also ends with the editor, however the editor ends. `startWith` and the resident blueprint
+session start their child with `SpawnArgs.ownGroup`: it runs in a process group led by a stopped
+`/bin/sleep` placeholder, so when the editor's process ends in any way (a quit, a crash, a kill)
+the group is orphaned and the system sends it `SIGHUP` and `SIGCONT`, which ends Lake and the
+`lean` processes it started ({ref "arch-rt-proc"}[Processes]).
 
 # Files, Quick Open and Search
 %%%
@@ -287,7 +315,13 @@ lean-beam and plain `lean --server` routes, else from the index, with the open d
 in place of their files' declarations. A burst of keys while a search runs is answered once, for the
 newest query. The picker then orders the rows as VS Code does: by VS Code's own fuzzy score
 ({api}`Ideil.UI.FuzzyScore`, ported from Code-OSS and checked value for value against VS Code's
-scorer), then by name.
+scorer; a symbol query is prepared once, `FuzzyScore.symbolQuery`, and scored with
+`symbolScoreIn?`, at most `maxQueryLen` characters), then by name. The fuzzy matchers give up at once
+on a query longer than the candidate (`Fuzzy.score`, `pathScore`). A row from a file edited since its
+build (saved after it, or unsaved in a tab) is marked `(edited since its build)`, and an open file
+reached through a link is listed once. The search step runs on every tick
+(`EngineBridge.pollWsTick`, not inside `Hooks.poll`), and a finished search wakes the frame loop
+after it is marked finished (`answerWake`), so the answer is drawn in the next frame.
 
 # Git
 %%%
@@ -298,10 +332,14 @@ tag := "arch-project-git"
 {name}`Ideil.Project.Git.status` (the branch and the marked paths, from
 `status --porcelain=v1 -z -b`), {name}`Ideil.Project.Git.diffU0` (the hunks of the file against
 `HEAD`, for the gutter), `show` (the committed text, for the diff view) and `run` (any other
-command, for commit and the like). Three environment settings make it a good citizen:
-`GIT_OPTIONAL_LOCKS=0`, so `status` never takes the index lock away from a `git` the user is running
-in the terminal panel; `LC_ALL=C`, so its output can be parsed; and `GIT_TERMINAL_PROMPT=0`, so it
-never waits for a password. Paths are passed relative to the root, so `/tmp` against
+command, for commit and the like). Every call, the Library's included, runs with
+{name}`Ideil.Project.Git.callEnv`: the git variables that would choose another repository, work
+tree, index or object store, add configuration or start another program are removed
+({name}`Ideil.Project.Git.envCleared`; the user's global configuration stays, so a commit keeps the
+user's name), and four settings make it a good citizen: `GIT_LITERAL_PATHSPECS=1`, so a path is
+always a path and never a pattern; `GIT_OPTIONAL_LOCKS=0`, so `status` never takes the index lock
+away from a `git` the user is running in the terminal panel; `LC_ALL=C`, so its output can be
+parsed; and `GIT_TERMINAL_PROMPT=0`, so it never waits for a password. Paths are passed relative to the root, so `/tmp` against
 `/private/tmp` on macOS never matters. When `git` is missing, the editor turns the git features off
 for the session once instead of reporting an error on every refresh. Parsing the output is pure and
 lives with the user interface's git model.
@@ -314,9 +352,15 @@ submodule, whose configuration is not looked at; in a folder the user trusted, `
 leaves it out and a submodule's own changes are marked), and switches off every filter driver the
 repository's own configuration defines; {name}`Ideil.Project.Git.localFilters` finds those names in
 `git config --show-scope` output, which only reads configuration. Drivers of the user's own global
-configuration keep working. A driver name that `-c` cannot carry means the call is not made. The
-user's own commands (`run`) get only the first option. Both functions are pure, so the tests check
-them directly; workspace trust ({ref "arch-project-trust"}[Workspace Trust]) is the gate above them.
+configuration keep working. A driver name that `-c` cannot carry means the call is not made. Every
+call IDEiL makes on its own, the Library's fetches included, goes through one rule,
+{name}`Ideil.Project.Git.guardedArgv`: the drivers are read first
+({name}`Ideil.Project.Git.filterReadArgs`), and only when that read succeeded
+({name}`Ideil.Project.Git.filtersOf?`: exit 0 lists entries, 1 means none, anything else is a
+failure) is the call made, with them switched off; the runner is a parameter, so `Git.git` and the
+Library's `guardedGit` share it. The user's own commands (`run`) get only the first option. The
+functions are pure, so the tests check them directly; workspace trust
+({ref "arch-project-trust"}[Workspace Trust]) is the gate above them.
 
 # Workspace Trust
 %%%
@@ -388,10 +432,17 @@ preset (`PxTrust.colors`, `PxTrust.minContrast`).
 
 *Workspace: Manage Trust…* on a trusted subject shows the records that cover it
 (`TrustSubject.records`, {name}`Ideil.Project.Trust.recordsFor`) in `TrustPrompt.manageDialog`,
-with *Stop Trusting* and *Close* (selected). *Stop Trusting* is `AppJob.revokeTrust`: the shell
-removes the records and answers `AppMsg.trustRevoked`; `State.trustRevokedMsg` then stops the
-subjects' engines, cancels a running build, stops the served site and shows the banner, without
-the prompt.
+with *Stop Trusting* and *Close* (selected); the subjects are taken one per path
+(`TrustView.subjects`, `TrustView.onePerPath`), so a root and an active file in the same Lake
+project are listed once. *Stop Trusting* is `AppJob.revokeTrust`: the shell removes the records and
+answers `AppMsg.trustRevoked`; `State.trustRevokedMsg` then stops every engine member of the
+subjects, hidden tabs' included, cancels a running build, stops the served site and shows the
+banner, without the prompt.
+
+A file of a toolchain's own sources (the `src/` folder of an installed toolchain, by its real
+path, {name}`Ideil.Project.Trust.toolchainSource`) is no subject at all
+({name}`Ideil.Project.Trust.subjectsOf` gives none for it): Go to Definition into Lean's sources
+asks no question, and Back returns at once.
 
 # Settings Files
 %%%
@@ -433,11 +484,22 @@ open Ideil.Project in
  some "/tmp/t.conf"]
 ```
 
-*Every write is atomic.* {name}`Ideil.Project.ConfigDir.writeText` writes the whole file to
-`<file>.tmp` and renames it over the file, so neither another reader nor a crash ever sees half a
-file; a settings file that is a symbolic link is written through the link, so dotfile managers keep
-working. A file that cannot be read gives `none` and the defaults apply; a session file that cannot
-be parsed is moved aside to `.bad` rather than overwritten.
+*Every read is bounded.* {name}`Ideil.Project.ConfigDir.read` resolves a link first, then reads
+only a regular file through {name}`Ideil.Rt.IO.readControl`, within the file's cap
+({name}`Ideil.Project.ConfigDir.smallCap`, 1 MiB, for `config`, `commands`, `scratch`, `recent`,
+`projects` and the trust records; {name}`Ideil.Project.ConfigDir.sessionCap` and
+{name}`Ideil.Project.ConfigDir.themeCap`, 4 MiB), as UTF-8. A refused file is noted once per path
+(`ConfigDir.note`, shown on the message line through `takeNotes`) as `<file> not read: <why>; <what
+is used>`, and the default applies.
+
+*Every write is atomic and durable.* {name}`Ideil.Project.ConfigDir.writeText` writes the whole file
+to a temporary name of its own beside it (`<file>.<pid>-<n>.tmp`, mode 0600, never through a link),
+flushes it to the disk (`Rt.IO.writeDurable`) and renames it over the file, so neither another
+reader nor a crash ever sees half a file; writes are serialised within the process
+(`ConfigDir.writeLock`), and the temporaries of processes that are gone are swept
+(`ConfigDir.sweepTemps`). A settings file that is a symbolic link is written through the link, so
+dotfile managers keep working. A file that cannot be read gives `none` and the defaults apply; a
+session file that cannot be parsed is moved aside to `.bad` rather than overwritten.
 
 *When they are read and written.* The configuration, the theme and the session are read
 synchronously when IDEiL starts, before the first frame. They are written by background jobs the
