@@ -601,7 +601,7 @@ after the engine item, naming the toolchain and the route
 `[v4.36.0 · lean-beam]`), the kernel and check items, and the message on the first open of the
 project in a run ({name}`Ideil.Engine.External.Limits.banner`). The UI core cannot import the engine
 layer, so the bridge hands it the refusals it shows itself (the Comparator audit, the hover inside
-the goals) as {name}`Ideil.UI.State.engineRefusals`.
+the goals) in the UI state's `engineRefusals`.
 
 Further requests are added as functions over the engine's state that build their parameters with
 {name}`Ideil.Engine.External.docPosParams` and send them with
