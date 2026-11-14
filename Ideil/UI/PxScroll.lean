@@ -135,7 +135,7 @@ def posAt (room mx t : Nat) : Nat :=
 
 /-- `s` with `pane` scrolled to `pos` hundredths of a point (`position?`'s units), each pane by its
 own rules: the editor's line and the part of it (whole rows on a tab that does not scroll by points
-and over display math, `setScrollTop`); the tree and a panel list from their top by `RowScroll.move`
+and inside a display formula's rows, `setScrollTop`); the tree and a panel list from their top by `RowScroll.move`
 (a list keeps the result as the wheel's view, `PanelState.listView`); the infoview and the build
 output likewise over their rows; the terminal to the nearest row. A position past the last whole
 point is rounded up, so the thumb is drawn no higher than asked. -/
@@ -146,7 +146,9 @@ def setPos (s : State) (l : Layout) (pane : Layout.ScrollPane) (pos : Nat) : Sta
   match pane with
   | .editor =>
     let s := s.setScrollTop .editor (pos / u)
-    s.setScrollPos s.scrollLine (if s.pixelScroll && !s.mathActive then pos % u else 0)
+    -- the part of a row on a line's own first row (not inside a display formula's rows)
+    let first := s.scrollLine + s.mathRowsBefore s.scrollLine == pos / u
+    s.setScrollPos s.scrollLine (if s.pixelScroll && first then pos % u else 0)
   | .editor2 =>
     return { s with other? := s.other?.map fun g => { g with docs := g.docs.modify g.active fun d =>
         let mx := d.buf.lineCount - min d.buf.lineCount 1

@@ -1,0 +1,47 @@
+# The editor's scroll bar dragged and pressed in points (QA10-QAFE2-02; tests/fixtures/big5k.lean, 5,001 lines,
+# a 1440 x 900 point window, the chrome on, no engine): a press at the track's centre centres the thumb there; the
+# button held, the thumb follows the pointer point for point (3 point steps), not in whole track rows; a press 300
+# points above the centre centres the thumb on it. The stub checks every slider in 1 point steps
+# (LeanTests/ScrollbarPoints.lean).
+resize 1440 900 pt
+wait 1500
+expect tab = big5k.lean
+expect target scroll.track:editor = 1418 87 14 774
+mouse press @scroll.track:editor
+expect target scroll:editor = 1418 465 14 18
+mouse drag @scroll.track:editor by 0 3
+expect target scroll:editor = 1418 468 14 18
+mouse drag @scroll.track:editor by 0 6
+expect target scroll:editor = 1418 471 14 18
+mouse drag @scroll.track:editor by 0 9
+expect target scroll:editor = 1418 474 14 18
+mouse drag @scroll.track:editor by 0 12
+expect target scroll:editor = 1418 477 14 18
+mouse drag @scroll.track:editor by 0 15
+expect target scroll:editor = 1418 480 14 18
+mouse drag @scroll.track:editor by 0 18
+expect target scroll:editor = 1418 483 14 18
+mouse drag @scroll.track:editor by 0 21
+expect target scroll:editor = 1418 486 14 18
+mouse drag @scroll.track:editor by 0 24
+expect target scroll:editor = 1418 489 14 18
+mouse drag @scroll.track:editor by 0 27
+expect target scroll:editor = 1418 492 14 18
+mouse drag @scroll.track:editor by 0 30
+expect target scroll:editor = 1418 495 14 18
+mouse drag @scroll.track:editor by 0 33
+expect target scroll:editor = 1418 498 14 18
+mouse drag @scroll.track:editor by 0 36
+expect target scroll:editor = 1418 501 14 18
+mouse drag @scroll.track:editor by 0 39
+expect target scroll:editor = 1418 504 14 18
+mouse drag @scroll.track:editor by 0 42
+expect target scroll:editor = 1418 507 14 18
+mouse drag @scroll.track:editor by 0 45
+expect target scroll:editor = 1418 510 14 18
+mouse release @scroll.track:editor by 0 45
+expect target scroll:editor = 1418 510 14 18
+mouse press @scroll.track:editor by 0 -300
+expect target scroll:editor = 1418 165 14 18
+mouse release @scroll.track:editor by 0 -300
+quit
