@@ -8,7 +8,7 @@ import Ideil.Lang.AbbrevTable
 # TeX to Unicode approximation
 
 `approx tex` turns a formula into one line of Unicode text: the terminal's rendering of inline
-math, and the GUI's placeholder until the KaTeX bitmap is ready
+math, and the GUI's for an inline formula too tall to read in its row at 1×
 (`docs/decisions/WP6-M1-display-map.md`). Pure.
 
 * Commands: a TeX-specific table first (`\colon` → `:`, `\to` → `→`, `\ldots` → `…`, function

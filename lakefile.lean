@@ -520,8 +520,6 @@ c_objects objcLean
   | ideil_gui_webeval_o "ideil_gui_webeval.m"
   -- a test hook: the scripted GUI's page queries
   | ideil_gui_webtest_o "ideil_gui_webtest.m"
-  -- the math renderer: an offscreen WKWebView running KaTeX
-  | ideil_gui_math_o "ideil_gui_math.m"
   -- a test hook: `IDEIL_GUI_BACKGROUND=1`, a never-active, off-screen instance
   | ideil_gui_bg_o "ideil_gui_bg.m"
   -- a test hook: `IDEIL_GUI_BACKGROUND=watch`, that instance shown on the display, captioned
@@ -539,14 +537,14 @@ c_objects objcDeprToolchain
   -- IDEiL.app's start-up before the Lean thread: the document Apple Event, the toolchain on PATH
   | ideil_gui_cocoa_o "ideil_gui_cocoa.m"
 
-/-- Eleven of the GUI's objects in one static archive, linked into both builds (the math renderer
-and its in-memory images, the web navigation delegate and the web tabs' event queue, the live
+/-- Ten of the GUI's objects in one static archive, linked into both builds (the in-memory masks
+of the formulas' paths, the web navigation delegate and the web tabs' event queue, the live
 resize, the cell run queue, the frame's end with the frame trace, the frame's pace and event poll,
 the pointer, the system's appearance, the chrome op store's replay). `moreLinkObjs` takes a `#[…]`
 literal of targets, which stops elaborating past 32 entries; the executables' literals hold 32, so
 further objects go in here. -/
 target ideil_gui_extra_a pkg : System.FilePath := do
-  let os := #[← ideil_gui_math_o.fetch, ← ideil_gui_imgmem_o.fetch, ← ideil_gui_webview5_o.fetch,
+  let os := #[← ideil_gui_imgmem_o.fetch, ← ideil_gui_webview5_o.fetch,
     ← ideil_gui_live_o.fetch, ← ideil_gui_runq_o.fetch, ← ideil_gui_trace_o.fetch,
     ← ideil_gui_webq_o.fetch, ← ideil_gui_pace_o.fetch, ← ideil_gui_pointer_o.fetch,
     ← ideil_gui_appear_o.fetch, ← ideil_gui_pxplay_o.fetch]
@@ -766,7 +764,7 @@ test_libs
   | R6RTests R6RFixes  -- the final regression's fixes
   | R6F7Tests R6F7Resize  -- window resizing: the title row's drag area, in-place cell writes
   | R6M1Tests R6M1Math  -- inline math preview model
-  | R6M2Tests R6M2Math  -- rendered math (KaTeX bitmaps)
+  | R6M2Tests R6M2Math  -- rendered math in the editor and the Markdown preview
   | R6S5Tests R6S5Resident  -- resident blueprint build
   | R6B2Tests R6B2Helpers  -- the shared production helpers
   | R6B3Tests R6B3Client  -- the engine client (run by `ideil-engine-test`)

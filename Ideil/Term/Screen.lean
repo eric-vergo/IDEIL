@@ -126,21 +126,12 @@ inductive Deco where
   | boxFill (x y w h : Nat) (color : Color) (radius : Nat := 0)
 deriving Repr, BEq, Inhabited
 
-/-- Where an image's pixels come from: a file, or the GUI's in-memory store by key (a rendered
-formula). -/
-inductive ImageSrc where
-  /-- The image file at `path`. -/
-  | file (path : String)
-  /-- The in-memory image stored under `key`. -/
-  | mem (key : String)
-deriving Repr, BEq, Inhabited
-
-/-- GUI-only: the image `src` drawn over the cell canvas inside the cell rectangle `x y w h`,
-centred; `scalePct` 0 = fit with the aspect kept, else percent of its pixel size. The terminal
-ignores it. -/
+/-- GUI-only: the image file `path` drawn over the cell canvas inside the cell rectangle
+`x y w h`, centred; `scalePct` 0 = fit with the aspect kept, else percent of its pixel size. The
+terminal ignores it. -/
 structure ImageDraw where
-  /-- Where the pixels come from. -/
-  src : ImageSrc
+  /-- The image file. -/
+  path : String
   /-- The rectangle's left edge (cells, or window points when `pt`). -/
   x : Nat
   /-- The rectangle's top edge (cells, or window points when `pt`). -/
@@ -153,18 +144,7 @@ structure ImageDraw where
   scalePct : Nat := 0
   /-- `x y w h` are window points (the composed layout), not cells. -/
   pt : Bool := false
-  /-- For `mem` images, drawn at their own pixel size: `1` inline math (centred in its cells, on
-  the row's text baseline; `5` / `9`: flush right / left in its cells), `2` a display block (at
-  the left, centred vertically). -/
-  place : Nat := 0
-  /-- The rectangle the drawing is clipped to (the units of `x y w h`); `none`: its own. -/
-  clip : Option (Nat × Nat × Nat × Nat) := none
 deriving Repr, BEq, Inhabited
-
-/-- The file of a `file` image (`""` for a `mem` one). -/
-def ImageDraw.path (d : ImageDraw) : String := match d.src with
-  | .file p => p
-  | .mem _ => ""
 
 /-- GUI-only: web tab `id`'s native page covers the cell rectangle `x y w h` this frame (the shell
 turns it into window points); `url` is what a new view loads. The terminal ignores it. -/
@@ -413,10 +393,9 @@ structure MaskSpec where
   dpi : Nat := 100
 deriving Repr, BEq, Inhabited
 
-/-- GUI-only: a formula laid out by the TeX renderer, drawn in the cell rectangle `x y w h` (like
-an `ImageDraw` of a formula's bitmap: `place` 1 inline on the row's text baseline, centred in its
-cells, 5 flush right, 9 flush left; 2 a display block at the left, centred vertically) and cut at
-`clip` (cells). `ops` draw it with its baseline origin at (0, 0), in hundredths of a point; an op
+/-- GUI-only: a formula laid out by the TeX renderer, drawn in the cell rectangle `x y w h`
+(`place` 1 inline on the row's text baseline, centred in its cells, 5 flush right, 9 flush left;
+2 a display block at the left, centred vertically) and cut at `clip` (cells). `ops` draw it with its baseline origin at (0, 0), in hundredths of a point; an op
 in the colour `Color.default` takes `color`. The GUI places it (`Ideil.UI.PxFrame`); the terminal
 ignores it. -/
 structure FormulaDraw where
@@ -428,7 +407,8 @@ structure FormulaDraw where
   w : Nat
   /-- The rectangle's height in cells. -/
   h : Nat
-  /-- How the formula sits in the rectangle (as `ImageDraw.place`). -/
+  /-- How the formula sits in the rectangle: 1, 5, 9 inline (centred, flush right, flush left), 2 a
+  display block. -/
   place : Nat := 1
   /-- The rectangle the drawing is clipped to, in cells. -/
   clip : Option (Nat × Nat × Nat × Nat) := none

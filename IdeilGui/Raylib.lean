@@ -23,8 +23,9 @@ recording a log line, so nothing here runs under test.
 
 ## Main definitions
 
-* `rlInit` … `rlImageMem`: the native calls, one per C export.
-* `backend`: the raylib `Backend` (cells, decorations, images, pixel chrome, web views, math).
+* `rlInit` … `rlWindowFocused`: the native calls, one per C export.
+* `backend`: the raylib `Backend` (cells, decorations, images, pixel chrome, web views, the
+  formulas' fonts).
 * `driver`: the `IdeilGui.Script.Driver` of a scripted run in the real window (shots, resizes, the
   geometry file, page queries).
 
@@ -54,7 +55,7 @@ and background, the clear colour, the cursor, the decoration line and the 16 ANS
 
 * `docs/PURITY.md`: every C and Objective-C file and its exports.
 * `docs/decisions/WP6-A4-resize.md`: the live resize and its threading.
-* `docs/decisions/WP6-M2-renderer.md`: the math renderer.
+* `docs/decisions/WP7-TX4-lean-math.md`: the formulas LeAnTeX lays out, in KaTeX's fonts.
 * `docs/decisions/WP6-T0-display.md`: the 2x offscreen frame (`IDEIL_GUI_SCALE=2`).
 -/
 
@@ -100,7 +101,7 @@ Lean thread that runs the loop; the closure is kept. -/
 /-- Waits up to `ms` milliseconds for a Cocoa event without taking it from the queue
 (`c/ideil_gui_idle.m`), so the next step's poll (`rlPollEvents`) still sees it; `true` when one
 is waiting. The wait runs on the main thread (`ideil_gui_on_main`); another thread's main-thread
-call, a web view's or the math renderer's event and a live-resize request (`ideil_gui_wake`) end
+call, a web view's event and a live-resize request (`ideil_gui_wake`) end
 it early. -/
 @[extern "ideil_gui_idle"] opaque rlIdle (ms : UInt32) : IO Bool
 /-- The application's appearance, light (Aqua) or dark (Dark Aqua), so the title bar follows the
@@ -409,78 +410,14 @@ def logoPath : IO String := do
     if ← c.pathExists then return c.toString
   return ""
 
-/-! ### The math renderer (`c/ideil_gui_math.m`, `c/ideil_gui_imgmem.c`) -/
-
-/-- Loads the KaTeX page `dir/page.html` into the renderer's windowless web view (once); `false`
-when the page is missing. Main thread. -/
-@[extern "ideil_gui_math_init"] opaque rlMathInit (dir : @& String) : IO Bool
-/-- Queues formula `tex` (`display` or inline) at `size` points in ink `rgba` (`0xRRGGBBAA`) to be
-rendered into the bitmap store under `key`; a key already stored answers at the next poll. Never
-waits for the rendering. Main thread. -/
-@[extern "ideil_gui_math_render"]
-opaque rlMathRender (key tex : @& String) (display : Bool) (size rgba : UInt32) : IO Unit
-/-- The result lines since the last call (`key \t ok \t w \t h \t err`, sizes in points), which
-`Ideil.UI.MathImg.parseLine` reads. Main thread. -/
-@[extern "ideil_gui_math_poll"] opaque rlMathPoll : IO (Array String)
-/-- Empties the frame's keyed bitmap draws. Main thread. -/
-@[extern "ideil_gui_image_mem_clear"] opaque rlImageMemClear : IO Unit
-/-- One keyed bitmap draw of the frame (at most 1024): the rectangle `x y w h` and the clip
-rectangle `cx cy cw ch` in cells, or in points with `flags` bit 15; `flags` bits 0–1: 1 inline, 2
-block. A key the store no longer holds is reported lost (the shell asks again). Main thread. -/
-@[extern "ideil_gui_image_mem"]
-opaque rlImageMem (key : @& String) (x y w h flags cx cy cw ch : UInt32) : IO Unit
-
-/-- The bundled KaTeX (the directory holding `page.html`): `IDEIL_KATEX` (`off`: none, formulas
-stay placeholders), else next to the app (`IDEiL.app/Contents/Resources/katex`) or in the source
-tree (`vendor/katex` from `.lake/build/bin`), as `codiconPath`. -/
-def katexDir : IO String := do
-  if let some p ← IO.getEnv "IDEIL_KATEX" then return if p == "off" then "" else p
+/-- The directory of KaTeX's fonts, which LeAnTeX's formulas are drawn in: `katex/fonts` next to
+the app (`IDEiL.app/Contents/Resources/katex/fonts`) or in the source tree (`vendor/katex/fonts`
+from `.lake/build/bin`), as `codiconPath`; `""` when there is none. -/
+def mathFontsDir : IO String := do
   let dir := (← IO.appPath).parent.getD "."
   for c in [dir / ".." / "Resources" / "katex", dir / ".." / ".." / ".." / "vendor" / "katex"] do
-    if ← (c / "page.html").pathExists then return c.toString
-  return ""
-
-/-- The directory of KaTeX's fonts: `fonts` of the bundled KaTeX (`IDEIL_KATEX` when it names a
-directory; `IDEIL_KATEX=off` turns the web view off, not the fonts), `""` when there is none. -/
-def mathFontsDir : IO String := do
-  let given := (← IO.getEnv "IDEIL_KATEX").filter (· != "off")
-  let dir := (← IO.appPath).parent.getD "."
-  let cands := (given.map (fun g => [System.FilePath.mk g])).getD [] ++
-    [dir / ".." / "Resources" / "katex", dir / ".." / ".." / ".." / "vendor" / "katex"]
-  for c in cands do
     if ← (c / "fonts" / "KaTeX_Main-Regular.woff2").pathExists then return (c / "fonts").toString
   return ""
-
-/-- Whether the renderer's page was loaded: it is loaded on the first formula, so a session
-without math starts no web process. -/
-initialize mathStarted : IO.Ref Bool ← IO.mkRef false
-/-- When each key was asked (monotonic ms), for the `IDEIL_MATH_TRACE=1` latency lines. -/
-initialize mathAsked : IO.Ref (Std.HashMap String Nat) ← IO.mkRef {}
-
-/-- With `IDEIL_MATH_TRACE=1`, `math <monotonic ms> <what>` on stderr (the renderer's latencies). -/
-def mathTrace (l : String) : IO Unit := do
-  if (← IO.getEnv "IDEIL_MATH_TRACE") == some "1" then IO.eprintln s!"math {← IO.monoMsNow} {l}"
-
-/-- `Backend.mathRender`: queues a formula, loading the renderer's page first on the first call. -/
-def mathRender (key tex : String) (display : Bool) (size : Nat) (rgba : UInt32) : IO Unit := do
-  if !(← mathStarted.get) then
-    mathStarted.set true
-    let ok ← rlMathInit (← katexDir)
-    mathTrace s!"init {ok}"
-  mathAsked.modify (·.insert key (← IO.monoMsNow))
-  mathTrace s!"render {key} {display} {size}"
-  rlMathRender key tex display size.toUInt32 rgba
-
-/-- `Backend.mathPoll`: the renderer's answers since the last call (traced with their latency). -/
-def mathPoll : IO (Array Ideil.UI.MathResult) := do
-  let rs := (← rlMathPoll).filterMap Ideil.UI.MathImg.parseLine
-  if !rs.isEmpty && (← IO.getEnv "IDEIL_MATH_TRACE") == some "1" then
-    let now ← IO.monoMsNow
-    let asked ← mathAsked.get
-    for r in rs do
-      mathTrace s!"{if r.ok then "ready" else if r.lost then "lost" else "failed"} {r.key} \
-        {r.w}x{r.h} after {now - asked.getD r.key now} ms {r.err}"
-  return rs
 
 /-- With `IDEIL_WEB_TRACE=1`, each web view call and event on stderr as
 `web <monotonic ms> <kind>\t<arg>` (the GUI smoke test's check, the load times). -/
@@ -686,19 +623,10 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     return if p.isEmpty then none else some p
   hasDialogs := return (← IO.getEnv "IDEIL_GUI_NO_DIALOGS") != some "1"
   pollOpen := rlOpenPoll
-  imageClear := do rlImageClear; rlImageMemClear
-  drawImage d := match d.src with
-    | .file p => rlImage p d.x.toUInt32 d.y.toUInt32 d.w.toUInt32 d.h.toUInt32
-        (d.scalePct.toUInt32 ||| if d.pt then 0x8000 else 0)  -- bit 15: points
-    | .mem k =>  -- a formula's bitmap
-      let (cx, cy, cw, ch) := d.clip.getD (0, 0, 0, 0)
-      rlImageMem k d.x.toUInt32 d.y.toUInt32 d.w.toUInt32 d.h.toUInt32
-          (d.place.toUInt32 ||| if d.pt then 0x8000 else 0)
-        cx.toUInt32 cy.toUInt32 cw.toUInt32 ch.toUInt32
-  mathAvailable := return !(← katexDir).isEmpty
+  imageClear := rlImageClear
+  drawImage d := rlImage d.path d.x.toUInt32 d.y.toUInt32 d.w.toUInt32 d.h.toUInt32
+    (d.scalePct.toUInt32 ||| if d.pt then 0x8000 else 0)  -- bit 15: points
   mathFonts := mathFontsDir
-  mathRender := mathRender
-  mathPoll := mathPoll
   webViewShow i url x y w h := do
     webTrace s!"show\t{i}\t{url}\t{x} {y} {w} {h}"
     webShown.modify fun a => (a.filter (·.1 != i)).push (i, x, y, w, h)

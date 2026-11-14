@@ -61,8 +61,8 @@ deriving Inhabited
 /-- The span's start and end as positions. -/
 def spanRange (sp : MathSpan) : Pos × Pos := (⟨sp.line, sp.start⟩, ⟨sp.stopLine, sp.stop⟩)
 
-/-- The cells a concealed span takes before its bitmap is known: the approximation's width (at
-least 1) for inline math, nothing for a one-line display span (its block shows it). -/
+/-- The cells a concealed span takes when it is not drawn (the terminal): the approximation's width
+(at least 1) for inline math, nothing for a one-line display span (its block shows it). -/
 def placeholderCells (sp : MathSpan) : Nat :=
   if sp.display then 0 else max 1 (listWidth (Ideil.Lang.TexUnicode.approx sp.tex).toList)
 

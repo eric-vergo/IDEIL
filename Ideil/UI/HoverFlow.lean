@@ -17,9 +17,7 @@ UI font at 13 on 19 point lines (`docs/decisions/WP5-V5-popups.md`).
 outside code) are laid out by LeAnTeX at the prose's size × 1.21 (KaTeX's `font-size: 1.21em`)
 and placed as inline boxes: a line's height is the larger of the prose line and the formulas'
 height and depth, its formulas on the text's baseline; a display formula is a block of its own,
-centred. A formula LeAnTeX does not draw (the engine `katex`, or with `auto` one with a character
-LeAnTeX has no metrics for, or one it rejects) is KaTeX's bitmap once drawn, its source until then
-and when KaTeX rejects it too (what the editor shows).
+centred. A formula LeAnTeX rejects (KaTeX rejects it too) shows its source.
 
 **The cache.** `prepareHoverFlow` (from `State.prepareFrame`) lays the open hover out when it
 opened or its contents, width, theme, fonts or formulas' drawing changed (`FlowKey.fits`) and keeps
@@ -123,28 +121,10 @@ def words (rs : Array Run) : Array (Run × Bool) := Id.run do
       out := out.push ({ r with t := w }, sp)
   return out
 
-/-- How a formula is drawn in the hover: LeAnTeX's ops at the hover's em, else KaTeX's bitmap
-(key, `w × h` points) once drawn; `none` shows its source. -/
-inductive Shape where
-  /-- Drawn by LeAnTeX. -/
-  | tex (z : TexMath.Sized)
-  /-- KaTeX's bitmap. -/
-  | image (key : String) (w h : Nat)
-
-/-- The drawing of formula `tex` in the hover (`Shape`), `none` for its source. -/
-def shapeOf? (s : State) (tex : String) (display : Bool) : Option Shape :=
-  match s.texDrawn? tex display with
-  | some l => some (.tex (l.sizedAt mathEm s.mathDpi))
-  | none =>
-    match s.mathImgKeyOf? tex display with
-    | some (key, .ready w h) => some (.image key w h)
-    | _ => none
-
-/-- A shape's width, height above and below the baseline (hundredths of a point); a bitmap's
-baseline a quarter of its height above its bottom. -/
-def Shape.extents : Shape → Nat × Nat × Nat
-  | .tex z => (z.width, z.ascent, z.descent)
-  | .image _ w h => (w * 100, h * 75, h * 25)
+/-- The drawing of formula `tex` in the hover: LeAnTeX's ops at the hover's em; `none` (its
+source) for a formula LeAnTeX rejects. -/
+def shapeOf? (s : State) (tex : String) (display : Bool) : Option TexMath.Sized :=
+  (s.texDrawn? tex display).map fun l => l.sizedAt mathEm s.mathDpi
 
 /-- A line's items before it is placed: y relative to the line's top with the baseline at the
 text's, the line's extent above and below that baseline (hundredths of a point). -/
@@ -167,8 +147,7 @@ def LineAcc.place (acc : LineAcc) (ly base lineH : Nat) : Array Item × Nat :=
     | .text x y t z c wt => .text x (y + ly + shiftPt) t z c wt
     | .rect x y w h c r => .rect x (y + ly + shiftPt) w h c r
     | .rule y => .rule (y + ly + shiftPt)
-    | .formula x y z c => .formula x (y + ly * 100 + shiftPt * 100) z c
-    | .image x y k w h c => .image x (y + ly + shiftPt) k w h c,
+    | .formula x y z c => .formula x (y + ly * 100 + shiftPt * 100) z c,
     (h + 99) / 100)
 
 /-- A paragraph's runs wrapped at `width` from `x0` (continuation lines from `indent`), from the
@@ -198,19 +177,16 @@ def paraItems (s : State) (g : PxGeom) (rs : Array Run) (x0 indent width y : Nat
         let (its, h) := acc.place ly base proseLine
         out := out ++ its
         ly := ly + h
-      let (w, a, d) := sh.extents
-      out := out.push (match sh with
-        | .tex z => .formula 0 (ly * 100 + a) z true
-        | .image k bw bh => .image 0 ly k bw bh true)
-      ly := ly + (a + d + 99) / 100
-      widest := max widest ((w + 99) / 100)
+      out := out.push (.formula 0 (ly * 100 + sh.ascent) sh true)
+      ly := ly + (sh.ascent + sh.descent + 99) / 100
+      widest := max widest ((sh.width + 99) / 100)
       acc := blank
       x := indent
       first := true
       continue
     let wt := if r.bold then 700 else 400
     let w := match shape? with
-      | some sh => (sh.extents.1 + 99) / 100
+      | some sh => (sh.width + 99) / 100
       | none => if r.code then monoW g proseSize r.t + 2 * cpad else m.widthPt proseSize wt r.t
     if !first && x + w > width && x > indent then
       let (its, h) := acc.place ly base proseLine
@@ -221,11 +197,8 @@ def paraItems (s : State) (g : PxGeom) (rs : Array Run) (x0 indent width y : Nat
     first := false
     match shape? with
     | some sh =>
-      let (_, a, d) := sh.extents
-      let it : Item := match sh with
-        | .tex z => .formula (x * 100) base z
-        | .image k bw bh => .image x ((base - min base a) / 100) k bw bh
-      acc := { items := acc.items.push it, asc := max acc.asc a, desc := max acc.desc d }
+      acc := { items := acc.items.push (.formula (x * 100) base sh),
+               asc := max acc.asc sh.ascent, desc := max acc.desc sh.descent }
     | none =>
       if r.code then
         let ct := Item.text (x + cpad) ((proseLine - min proseLine (proseSize * 3 / 2)) / 2) r.t
@@ -291,8 +264,7 @@ def Flow.add (f : Flow) (its : Array Item) (h w : Nat) (gap : Nat := blockGap) :
       | .text x y t z c wt => .text x (y + y0) t z c wt
       | .rect x y w h c r => .rect x (y + y0) w h c r
       | .rule y => .rule (y + y0)
-      | .formula x y z c => .formula x (y + y0 * 100) z c
-      | .image x y k w h c => .image x (y + y0) k w h c),
+      | .formula x y z c => .formula x (y + y0 * 100) z c),
     y := y0 + h, w := max f.w w, any := true }
 
 /-- The docstring's lines with its formulas marked (`Markdown.markMath`) and what the marks stand
@@ -333,7 +305,6 @@ def contents (s : State) (g : PxGeom) (h : HoverState) (width : Nat) : Flow := I
     f := { f with items := f.items.push (.rule (f.y + blockGap)), y := f.y + blockGap + 1 }
     f := { f with any := false, y := f.y + 4 }
   let (lines, fm) := markDoc s (doc.splitOn "\n").toArray
-  f := { f with formulas := fm.map fun (t, d, _) => (t, d) }
   for b in Markdown.parse lines do
     match b with
     | .para inl | .heading _ inl =>

@@ -307,8 +307,8 @@ def snapPt (dpi : Nat) (v : Int) : Int := TexMath.snapPt dpi v
 /-- The baseline origin of formula `d` in the window, in hundredths of a point, its cell rectangle
 at `a` (points): a display block (`place` 2) at the rectangle's left, centred vertically; an
 inline formula (`place` 1, 5, 9) on the row's text baseline (`PxGeom.monoBase`), centred in its
-cells, flush right (5) or flush left (9), kept within a quarter row above and below the row (the
-placement of a formula's bitmap, `c/ideil_gui_imgmem.c`); on a whole device pixel. -/
+cells, flush right (5) or flush left (9), kept within a quarter row above and below the row; on a
+whole device pixel. -/
 def formulaOrigin (g : PxGeom) (a : PxRect) (d : FormulaDraw) : Int × Int :=
   let ch : Int := g.cellH
   let base : Int := if g.monoBase > 0 then g.monoBase else g.cellH / 2 + g.fontPt * 35
@@ -415,8 +415,7 @@ def screen (s : State) (scr : Screen) (l : Layout := layout s) (embeds : Array E
       | .box x y w h _ _ _ => ⟨x, y, w, h⟩ | .boxFill x y w h _ _ => ⟨x, y, w, h⟩
     clipToScrolled p ts c (decoOps s p pts d)
   let part := partCaret? s p ts scr.cursor
-  -- the formulas LeAnTeX laid out first, under everything else drawn over the tiles (where the
-  -- formulas' bitmaps are drawn)
+  -- the formulas LeAnTeX laid out first, under everything else drawn over the tiles
   let vts := viewTiles ts
   let rest := placed.flatMap (fun (e, r) => clipRun e r (opRuns e.frame).2) ++
     PxChrome.ops s l ++ scr.decos.flatMap decoOf ++ borderOps s p ++
@@ -430,10 +429,7 @@ def screen (s : State) (scr : Screen) (l : Layout := layout s) (embeds : Array E
   let scr := placed.foldl (fun h (e, r) => blitCells h e.frame r) scr
   let images := scr.images.map fun d =>
     let q := rectPt p pts ⟨d.x, d.y, d.w, d.h⟩
-    -- a math bitmap's clip rectangle too (the text area, whatever its scroll)
-    let clip := d.clip.map fun (x, y, w, h) =>
-      let c := rectPt p vts ⟨x, y, w, h⟩; (c.x, c.y, c.w, c.h)
-    { d with x := q.x, y := q.y, w := q.w, h := q.h, pt := true, clip }
+    { d with x := q.x, y := q.y, w := q.w, h := q.h, pt := true }
   -- a UI input's caret is a chrome op (1 point, `caretOps`); the editor's the 2 point
   -- cursor (an op on a row a scrolled tile shows in part, `partCaret?`)
   -- the focused terminal's cursor is its block cell (`Terminal.draw`)

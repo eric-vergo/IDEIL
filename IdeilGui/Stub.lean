@@ -84,12 +84,6 @@ structure Rec where
   /-- Every palette `setPalette` was given (not logged, so the draw logs do not depend on the
   theme; `IdeilGui.Palette` layout). -/
   palRef : IO.Ref (Array (Array UInt32))
-  /-- The math renderer is there (`mathAvailable`; off unless a test sets it). `mathRender` logs
-  `math render <key> <display> <size>`; `mathPoll` answers each queued key deterministically
-  (`stubMath`); `mem` images log `image mem <key> <x> <y> <w> <h> p<place>`. -/
-  mathOn : IO.Ref Bool
-  /-- The formulas queued since the last `mathPoll`: key, TeX, display. -/
-  mathQ : IO.Ref (Array (String × String × Bool))
   /-- The keys `memPut` stored (`memHas` answers from it). `memPut` logs
   `mem put <key> <w> <h> <dpi>`, `drawBitmapSub` `ui bitmap <x> <y> <key> <color>`. -/
   memRef : IO.Ref (Std.HashSet String)
@@ -139,8 +133,7 @@ def new (cols rows : Nat) : IO Rec := do
            pointerRef := ← IO.mkRef none, menuRef := ← IO.mkRef #[], pickRef := ← IO.mkRef none,
            openRef := ← IO.mkRef #[], wvRef := ← IO.mkRef #[], ptRef := ← IO.mkRef none,
            bandRef := ← IO.mkRef 0,
-           palRef := ← IO.mkRef #[], mathOn := ← IO.mkRef false, mathQ := ← IO.mkRef #[],
-           memRef := ← IO.mkRef {} }
+           palRef := ← IO.mkRef #[], memRef := ← IO.mkRef {} }
 
 /-- `0xRRGGBBAA` as 8 hex digits. -/
 def hex8 (c : UInt32) : String :=
@@ -148,17 +141,6 @@ def hex8 (c : UInt32) : String :=
 
 /-- The stub's font metrics (× 100 pixels) at `px` points and `dpi`%: 0.6 em wide, 1.25 em high. -/
 def metricsAt (px dpi : Nat) : Nat × Nat := (px * 60 * dpi / 100, px * 125 * dpi / 100)
-
-/-- The stub renderer's answer for a formula: an error (`KaTeX parse error: …`) when its braces do
-not balance, else 5 points per character + 4 wide, 14 high inline / 36 as a display block. -/
-def stubMath (key tex : String) (display : Bool) : Ideil.UI.MathResult :=
-  let bal :=
-    tex.toList.foldl
-      (fun (d : Int) c =>
-        if d < 0 then d else if c == '{' then d + 1 else if c == '}' then d - 1 else d) 0
-  if bal != 0 then
-    { key, ok := false, err := "KaTeX parse error: Expected '}', got 'EOF' at end of input" }
-  else { key, ok := true, w := 5 * tex.length + 4, h := if display then 36 else 14 }
 
 /-- The stub's advance of a character a glyph face lacks, in hundred-thousandths of an em: an em
 for a wide character, 0.6 em otherwise (`glyphAdvance`, logged `glyph advance <face> <hex>`). -/
@@ -212,16 +194,7 @@ def backend (r : Rec) : Backend where
     r.pickRef.get
   pollOpen := r.openRef.modifyGet fun ps => (ps, #[])
   imageClear := r.log.modify (·.push "image clear")
-  drawImage d := r.log.modify (·.push <| match d.src with
-    | .file p => s!"image {p} {d.x} {d.y} {d.w} {d.h} s{d.scalePct}"
-    | .mem k => s!"image mem {k} {d.x} {d.y} {d.w} {d.h} p{d.place}")
-  mathAvailable := r.mathOn.get
-  mathRender k t d size _ := do
-    r.log.modify (·.push s!"math render {k} {d} {size}")
-    r.mathQ.modify (·.push (k, t, d))
-  mathPoll := do
-    let q ← r.mathQ.modifyGet fun q => (q, #[])
-    return q.map fun (k, t, d) => stubMath k t d
+  drawImage d := r.log.modify (·.push s!"image {d.path} {d.x} {d.y} {d.w} {d.h} s{d.scalePct}")
   webViewShow i url x y w h := r.log.modify (·.push s!"webview show {i} {url} {x} {y} {w} {h}")
   webViewHide i := r.log.modify (·.push s!"webview hide {i}")
   webViewHoles i hs m := r.log.modify (·.push s!"webview holes {i} {hs} {m}")

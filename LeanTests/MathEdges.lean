@@ -200,7 +200,7 @@ private def editorChecks (check : Check) : IO Unit := do
       if s.textRowsAfter l == 0 then continue
       tried := tried + 1
       match afterText? s l with
-      | some (rows, (_, fs), _) =>
+      | some (rows, fs, _) =>
         let txt := String.join (rows.toList.map fun (_, _, cs) =>
           String.ofList (cs.toList.map (·.ch)))
         check s!"editor: the partly shown row at {hgt} points (scrolled {sub}) shows its formulas"

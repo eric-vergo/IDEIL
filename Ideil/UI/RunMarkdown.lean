@@ -166,7 +166,7 @@ def refreshPreviewsGroup (s : State) : State := Id.run do
     let w := s.mdWidth i
     let mut d' := d
     let mut redo := d.md.width != w
-    -- the math preview toggled, or bitmaps arrived for a preview with formulas
+    -- the math preview toggled, or the formulas laid out again for a preview with formulas
     redo :=
       redo || d.md.mathOn != s.mathPreview || (!d.md.math.isEmpty && d.md.mathGen != s.mathGen)
     -- a theme change: the rows' styles come from the theme

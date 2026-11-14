@@ -4,7 +4,6 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.ContextMenu
 import Ideil.UI.Dialog
-import Ideil.UI.MathImg
 import Ideil.UI.TexMath
 import Ideil.UI.HoverItems
 import Ideil.UI.QuickPick
@@ -552,24 +551,14 @@ structure State where
   comments, Markdown and Verso text drawn rendered while the caret is outside it. The app starts
   with `State.mathPreviewDefault` (on); a bare `State` (the tests' states) has it off. -/
   mathPreview : Bool := false
-  /-- The GUI draws formulas as KaTeX bitmaps (`IdeilGui.Loop` sets it when the backend has the
-  renderer; with pixel geometry only); otherwise the text approximation everywhere. -/
-  mathRender : Bool := false
-  /-- What the reducer knows of each formula's bitmap, by key (`MathImg.key`). -/
-  mathImgs : Std.HashMap String MathImg := {}
-  /-- The bitmaps last asked for each formula, newest first (at most four), by its key without the
-  colour (`State.mathKeyAnyInk`): the newest drawn one is shown while the bitmap for a new ink
-  colour is on its way. -/
-  mathPrev : Std.HashMap String (Array String) := {}
-  /-- Who draws formulas in the GUI (`IDEIL_MATH_ENGINE`; `IdeilGui.Loop` sets it). -/
-  mathEngine : MathEngine := .auto
   /-- The formulas LeAnTeX laid out, by `TexMath.key`: filled by `prepareFrame` for the formulas on
   screen and the Markdown previews', at most `State.texKeep` of them. -/
   texCache : Std.HashMap String TexMath.Entry := {}
   /-- The advances of characters KaTeX's faces do not have, measured by the shell in the font
   that draws them (`State.texMeasured`); the formulas are laid out with them. -/
   texAdv : TexMath.Advances := {}
-  /-- Bumped when bitmaps arrive (a Markdown preview lays its rows out again). -/
+  /-- Bumped when the formulas are laid out again (advances measured, `State.texMeasured`): the
+  Markdown preview, the infoview and the hover lay their rows out again. -/
   mathGen : Nat := 0
   -- The hover's layout cache (`Ideil/UI/HoverFlow.lean`)
   /-- (GUI) The open hover's laid-out contents and what they were laid out for (`prepareFrame`;
