@@ -19,14 +19,14 @@ completion bb450f2f345013a6
 toast fabc45199c7f356b
 web 48691f323801e8fc
 web-side 93a31355f26a0696
-image 21f369c39381bb46
+image 04c16cce570ce820
 diff dcf992580f0fa2f9
 welcome 42ae06410c6cb40a
 theme-editor d2f9abed6f14f7a1
 markdown 75f3dd7c4dbc0303
 search-side 992d82f2089ffacb
 tree-new-file d7551e04c8964ca6
-math 9d6132115609decc
+math de6a3d5708dd400e
 zoom-in 8e6f29d7ea932dd2
 zoom-out c2f711d7611d5922
 min-window 08feb676f4120587
