@@ -28,7 +28,8 @@ The quick checks (`run`, in `ideil-engine-test`, also `--external`):
   answers ends at its deadline; a server that exits on a request leaves the next requests
   answering at once and says it exited.
 
-`ideil-engine-test --toolchain-route DIR` (`probe`): for the Lake project at `DIR`, prints
+`ideil-engine-test --toolchain-crash FILE L:C` (`crashProbe`): code actions that may crash an old
+server's worker (Lean 4.8.0), on a real server. `ideil-engine-test --toolchain-route DIR` (`probe`): for the Lake project at `DIR`, prints
 `route <name>`, `toolchain <spec>`, `origin <file|elan …|unresolved …>`, `lake <path>` (the build
 commands' `lake`), `problem <text>` or `problem none`, and `refusal <text>` or `refusal none`
 (the bridge's: no engine starts). The engine suite's lane `elandefault` runs it under scratch elan homes.
@@ -301,6 +302,11 @@ def misbehaving (check : Check) : IO Unit := do
     check "misbehaving server: one note for the crash and one for the feature, no engine error"
       (notes.filterMap id == [External.Limits.workerCrashed "v4.8.0" "lean --server", want] &&
        st1.lastError.isNone && !st1.busy) s!"{notes} {st1.lastError}"
+    let (s, sms) ← attempt (discard <| eng.referencesAt ⟨0, 4⟩)
+    check "misbehaving server: while the worker is stopped, a request answers nothing at once"
+      (s == "answered" && sms < 200) s!"{s} {sms} ms"
+    -- an edit sends the document again (the server starts a new worker)
+    eng.update 1 "def a := 2\n"
     let (r, rms) ← attempt (discard <| eng.referencesAt ⟨0, 4⟩)
     check "misbehaving server: a request never answered ends at its deadline"
       (r == "answered" && rms ≥ 1400 && rms < 3000) s!"{r} {rms} ms"
@@ -344,5 +350,68 @@ def probe (args : List String) : IO UInt32 := do
   let refusal ← Ideil.UI.EngineBridge.toolchainRefusal? (ws.root / "X.lean")
   IO.println s!"refusal {refusal.getD "none"}"
   return 0
+
+/-- `L:C` as a position. -/
+def posOf? (s : String) : Option Pos :=
+  match s.splitOn ":" with
+  | [l, c] => do return ⟨← l.toNat?, ← c.toNat?⟩
+  | _ => none
+
+/-- `ideil-engine-test --toolchain-crash FILE L:C` (the engine suite's lane `oldtc48crash`): the
+code actions on line `L` up to column `C` of `FILE` (a project copy) on its own route, a request
+that may crash an old server's worker. Whatever the server does, the request ends within its
+deadline, without an engine error; when the worker crashed, the feature is off with its message and
+the next request answers at once; a hover afterwards answers. Prints `PASS`/`FAIL` lines and
+`toolchain-crash: N passed, M failed`; exit code 1 on a failure. -/
+def crashProbe (args : List String) : IO UInt32 := do
+  let [file, p] := args | IO.eprintln "toolchain-crash: FILE L:C"; return 2
+  let file : System.FilePath := file
+  let some pos := posOf? p | IO.eprintln s!"bad position {p}"; return 2
+  let passed ← IO.mkRef 0
+  let failed ← IO.mkRef 0
+  let check (name : String) (ok : Bool) (detail : String := "") : IO Unit := do
+    if ok then passed.modify (· + 1); IO.println s!"PASS {name}"
+    else failed.modify (· + 1); IO.println s!"FAIL {name}: {detail}"
+  let goalMs := 20000
+  let (eng, info) ← Ideil.Project.createExternal file (goalTimeoutMs := goalMs)
+  IO.println s!"route {(info.route?.map (·.name)).getD "none"}"
+  eng.openDoc file (← IO.FS.readFile file)
+  let idle ← eng.waitIdle 300000
+  -- the status hands out one note per read: every read here is kept
+  let st0 ← eng.status
+  check "crash probe: the file is checked" idle s!"{st0.lastError}"
+  let ask : IO (String × Nat) := do
+    let t0 ← IO.monoMsNow
+    let r ← try
+        let cas ← eng.codeActionsAt ⟨⟨pos.line, 0⟩, pos⟩
+        pure s!"answered {cas.size}"
+      catch e => pure ((External.Limits.unavailableText? e).getD s!"error {e}")
+    return (r, (← IO.monoMsNow) - t0)
+  let (r1, ms1) ← ask
+  -- the notes the request left (a crashed worker, the feature switched off)
+  let notes := st0.note?.toList ++
+    (← (List.range 4).filterMapM fun _ => do return (← eng.status).note?)
+  let crashed := r1.startsWith "Code actions is off until the engine restarts"
+  let stopped := notes.any (has · "stopped with a fatal error")
+  IO.println s!"code actions: {r1} ({ms1} ms); notes {notes}"
+  check s!"crash probe: the request ends within its deadline ({ms1} ms)"
+    (ms1 < goalMs + 2000 && !r1.startsWith "error") r1
+  if stopped then
+    check s!"crash probe: the worker stopped: said once, the request answers at once ({ms1} ms)"
+      (ms1 < 1000 && (notes.filter (has · "stopped")).length == 1) s!"{notes}"
+  let st1 ← eng.status
+  check "crash probe: no engine error" st1.lastError.isNone s!"{st1.lastError}"
+  if crashed then
+    let (r2, ms2) ← ask
+    check s!"crash probe: switched off, the next request answers at once ({ms2} ms)"
+      (r2 == r1 && ms2 < 500) r2
+  let t0 ← IO.monoMsNow
+  let h ← try eng.hoverAt ⟨pos.line, 0⟩ catch _ => pure none
+  let _ := h
+  check s!"crash probe: a hover afterwards answers ({(← IO.monoMsNow) - t0} ms)"
+    ((← IO.monoMsNow) - t0 < goalMs + 2000)
+  eng.shutdown
+  IO.println s!"toolchain-crash: {← passed.get} passed, {← failed.get} failed"
+  return if (← failed.get) == 0 then 0 else 1
 
 end LeanTests.OtherToolchains

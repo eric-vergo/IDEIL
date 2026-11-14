@@ -78,11 +78,13 @@ feature is off until the engine restarts. -/
 def crashedOn (feature toolchain label : String) : String :=
   s!"{feature} is off until the engine restarts: it crashed {workerName toolchain label}"
 
-/-- The note when the server reports its worker for the file crashed (a `fatalError` progress):
-the server runs on, and the worker starts again on the next edit or restart. -/
+/-- The note when the server reports its worker for the file stopped (a `fatalError` progress: the
+worker crashed, or, on older servers, the file's imports could not be built): the server runs on,
+the file's first error says why, and a build (which restarts the engine when the file's imports
+failed) or Restart Engine starts the worker again. -/
 def workerCrashed (toolchain label : String) : String :=
-  s!"{(workerName toolchain label).capitalize} crashed (a bug or a stack overflow in Lean); it \
-    starts again on the next edit"
+  s!"{(workerName toolchain label).capitalize} stopped with a fatal error (see the file's first \
+    error); a build or Restart Engine starts it again"
 
 /-- The features only IDEiL's own engine has: each needs the elaborator's environments or info trees
 in IDEiL's own process, which Lean's language server keeps to itself. -/

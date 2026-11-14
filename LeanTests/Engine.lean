@@ -1020,7 +1020,8 @@ only the external engine's and the client's (`LeanTests.ExternalEngine`, `LeanTe
 `--external-suite FILE …` the external engine against a real server and `--external-pool DIR` its
 pool membership through the bridge (`LeanTests.ExternalProbe`); `--external-nav FILE …` its
 navigation requests against a real server (`LeanTests.ExternalNav`); `--toolchain-route DIR` the
-route of a project under this process's elan home (`LeanTests.OtherToolchains`);
+route of a project under this process's elan home and `--toolchain-crash FILE L:C` code actions
+that may crash an old server's worker (`LeanTests.OtherToolchains`);
 `--auto-blueprint` only the auto-blueprint extractor's, with its fixture builds
 (`LeanTests.AutoBlueprint`). -/
 def main (args : List String) : IO UInt32 := do
@@ -1031,6 +1032,9 @@ def main (args : List String) : IO UInt32 := do
   if let "--lake-reuse-probe" :: files := args then return ← LeanTests.LakeReuseProbe.run files
   if let "--external-suite" :: rest := args then return ← LeanTests.ExternalProbe.run rest
   if let "--external-pool" :: rest := args then return ← LeanTests.ExternalProbe.runPool rest
+  if let "--toolchain-crash" :: rest := args then
+    LeanTests.Support.trustFixtureRoots
+    return ← LeanTests.OtherToolchains.crashProbe rest
   if let "--toolchain-route" :: rest := args then
     LeanTests.Support.trustFixtureRoots
     return ← LeanTests.OtherToolchains.probe rest

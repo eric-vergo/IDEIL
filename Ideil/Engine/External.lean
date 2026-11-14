@@ -38,10 +38,11 @@ when the server says the document changed meanwhile (`contentModified`). A dead 
 nothing: its exit is reported through `status.lastError` and pending requests fail at once;
 `restart` respawns it.
 
-A file worker that crashes is reported by the server with a `fatalError` progress: the document
-is marked `crashed`, one note says so (`Limits.workerCrashed`), and the next edit (or a request
-made with `recover`) sends the document again, which starts a new worker; the server itself keeps
-running, so this is no engine error. A file worker that is killed (by the system, or a crash Lean's
+A file worker that stops is reported by the server with a `fatalError` progress (a crash; on
+Lean 4.8, also imports that `lake setup-file` could not build): the document is marked `crashed`,
+one note says so (`Limits.workerCrashed`), requests about it answer nothing at once (the worker
+answers none), and the next edit sends the document again, which starts a new worker; the server
+itself keeps running, so this is no engine error. A file worker that is killed (by the system, or a crash Lean's
 watchdog does not see) leaves no error and no notification: the server keeps the requests for that
 document and never answers them. A request made with `recover := true` that reaches its
 deadline therefore re-sends its document (`resend`: the same text as a new version), which makes
@@ -600,6 +601,8 @@ def closeDoc (st : State) (path : System.FilePath) : IO Unit := do
 /-- `Engine.goalsAt`: `$/lean/plainGoal`, else `$/lean/plainTermGoal` (a term goal); each waits
 up to the goal timeout, and a timeout re-sends the document (`callDoc`'s `recover`). -/
 def goalsAt (st : State) (pos : Pos) : IO (Option Goals) := do
+  -- a stopped worker answers nothing until the next edit
+  if (← currentDoc? st).any (·.crashed) then return none
   let t := st.cfg.goalTimeoutMs
   let some j :=
       (← callDoc st "$/lean/plainGoal" (docPosParams · pos) t (recover := true)).result?
@@ -668,6 +671,7 @@ def symbolsOfJson (text : FileMap) (j : Json) : Array Symbol :=
 handler waits for every command), so the bridge asks only while the server is idle. -/
 def symbols (st : State) : IO (Array Symbol) := do
   let some d ← currentDoc? st | return #[]
+  if d.crashed then return #[]
   let some j := (← callDoc st "textDocument/documentSymbol"
       (fun d => json% {textDocument: {uri: $(d.uri)}}) st.cfg.goalTimeoutMs).result?
     | return #[]
@@ -675,12 +679,19 @@ def symbols (st : State) : IO (Array Symbol) := do
 
 /-- `Engine.waitIdle`: `textDocument/waitForDiagnostics` (`{uri, version}`) for the current
 version; on its answer the document is idle unless a newer version was sent meanwhile. True when
-the server answered in time. -/
+the server answered in time, and when the document's worker stopped (`DocInfo.crashed`: the
+server answers nothing more about it, and its diagnostics are final). -/
 def waitIdle (st : State) (timeoutMs : Nat) : IO Bool := do
   let some d ← currentDoc? st | return true
-  match ← call st "textDocument/waitForDiagnostics"
-      ({ uri := d.uri, version := d.version } : WaitForDiagnosticsParams) timeoutMs with
-  | .ok _ =>
+  if d.crashed then return true
+  let t ← IO.asTask (prio := .dedicated) (call st "textDocument/waitForDiagnostics"
+      ({ uri := d.uri, version := d.version } : WaitForDiagnosticsParams) timeoutMs)
+  repeat
+    if ← IO.hasFinished t then break
+    if (← currentDoc? st).any fun d' => d'.version == d.version && d'.crashed then return true
+    IO.sleep 50
+  match t.get with
+  | .ok (.ok _) =>
     modifyDoc st d.uri fun d' => if d'.version == d.version then { d' with busy := false } else d'
     return true
   | _ => return false
