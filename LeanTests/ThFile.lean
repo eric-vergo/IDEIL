@@ -22,7 +22,12 @@ writer of the recipe's `#@` lines:
    keys, past the line cap) are rejected by line number, the rest still loads, and the launch
    message counts them; names are cleaned so that they read back the same;
 5. on disk: a file written and read through an explicit path; with the theme file off (the test
-   executables) the designer's Save writes nothing.
+   executables) the designer's Save writes nothing;
+6. the digest line says which side was edited by hand: a seed, contrast or tint line edited alone
+   wins (the theme follows it, nothing becomes an override, at launch too); a slot line edited
+   alone wins as an override; both edited: the slot lines win and the launch message says so; a
+   file without the line reads as before; a line not understood, oversized or hostile is
+   reported; a wrong digest only means edited.
 -/
 
 namespace ThFile
@@ -121,6 +126,83 @@ private def editChecks (ck : Check) : IO Unit := do
     (c3.recipe.map (fun r => (r.nameDark, r.radiusPx)) == some ("Renamed", 9) &&
       c3.editedOutside.isEmpty) ""
 
+/-- `t`'s lines with the line that starts with `k` dropped. -/
+private def dropLine (t k : String) : String :=
+  Ideil.Core.KeyValue.render ((Ideil.Core.KeyValue.lines t).filter fun x =>
+    !x.isEmpty && !x.startsWith k)
+
+/-- Which side of a file was edited by hand: the digest line. -/
+private def digestChecks (ck : Check) : IO Unit := do
+  let r := ThemeRecipe.ideil
+  let t := fileOf r
+  let c := ThemeFile.ofText t
+  ck "recipe digest: a file written with a recipe ends with its digest line; read back unedited"
+    ((Ideil.Core.KeyValue.lines t).any (·.startsWith "#@ digest = ") && c.editedOutside.isEmpty &&
+      !c.recipeEdited && !c.bothEdited && c.bad.isEmpty && c.recipe == some r) ""
+  -- only a recipe line edited: the recipe wins, nothing becomes an override
+  let mut bad : Array String := #[]
+  for (k, l) in [("#@ seed.accent =", "#@ seed.accent = #E03030"),
+      ("#@ seed.keyword =", "#@ seed.keyword = #00FF00"), ("#@ contrast =", "#@ contrast = high"),
+      ("#@ tint =", "#@ tint = 40")] do
+    let te := replaceLine t k l
+    let ce := ThemeFile.ofText te
+    let want := (ThemeFile.recipeOf (Ideil.Core.KeyValue.lines te)).1.map fun r => r.derive r.mode
+    let ok := ce.recipeEdited && !ce.bothEdited && ce.editedOutside.isEmpty && ce.bad.isEmpty &&
+      ce.recipe.any (fun r => (r.overrides .dark).isEmpty) &&
+      want.map (·.styles) == some ce.spec.styles && ce.spec.styles != c.spec.styles &&
+      ThemeFile.specOfText te == ce.spec && ThemeFile.launchNote "theme.conf" te == none
+    if !ok then bad := bad.push s!"{k} {ce.editedOutside.size} {ce.recipeEdited}"
+  ck "recipe digest: a hand-edited seed, contrast or tint line wins: no override, the theme follows"
+    bad.isEmpty s!"{bad}"
+  -- the keyword seed: the keyword's colour changed, at launch too
+  let tk := replaceLine t "#@ seed.keyword =" "#@ seed.keyword = #00FF00"
+  ck "recipe digest: the keyword seed edited by hand changes the keyword's colour at launch"
+    ((ThemeFile.specOfText tk).get .tokKeyword != c.spec.get .tokKeyword &&
+      (ThemeFile.atLaunchOf (some "/x/theme.conf") (some "/x/theme.conf") (some tk)).start?.map
+        (·.get .tokKeyword) == some ((ThemeFile.specOfText tk).get .tokKeyword)) ""
+  -- only a slot line edited: it wins, alone listed
+  let ts := replaceLine t "token.keyword =" "token.keyword = #123456 italic"
+  let cs := ThemeFile.ofText ts
+  ck "recipe digest: a hand-edited slot line wins as an override, the only slot listed"
+    (cs.editedOutside == #[.tokKeyword] && !cs.recipeEdited && !cs.bothEdited &&
+      cs.spec.get .tokKeyword == { fg := .rgb 0x12 0x34 0x56, italic := true }) ""
+  -- both edited: the slot lines win and the launch message says both were edited
+  let tb := replaceLine ts "#@ seed.accent =" "#@ seed.accent = #E03030"
+  let cb := ThemeFile.ofText tb
+  ck "recipe digest: both sides edited: the slot lines win, and the launch message says both"
+    (cb.bothEdited && !cb.recipeEdited && cb.editedOutside.contains .tokKeyword &&
+      cb.spec == ThemeSpec.ofText tb && (ThemeFile.launchNote "theme.conf" tb).any
+        fun m => (m.splitOn "were both edited by hand").length == 2) s!"{ThemeFile.launchNote "theme.conf" tb}"
+  -- a file without the digest line (an older build's) behaves as before
+  let to := dropLine (replaceLine t "#@ seed.accent =" "#@ seed.accent = #E03030") "#@ digest"
+  let co := ThemeFile.ofText to
+  ck "recipe digest: without the digest line a seed edit is taken as slot edits, as before"
+    (!co.recipeEdited && !co.bothEdited && !co.editedOutside.isEmpty &&
+      co.spec == ThemeSpec.ofText to && co.bad.isEmpty) ""
+  -- a digest line not understood is an ignored line; a wrong one only means edited
+  let tm := replaceLine t "#@ digest =" "#@ digest = 12345 nothex"
+  let cm := ThemeFile.ofText tm
+  ck "recipe digest: a digest line that is not understood is reported, the file reads as before"
+    (cm.bad.size == 1 && cm.editedOutside.isEmpty && !cm.recipeEdited && cm.spec == c.spec) ""
+  let tw := replaceLine t "#@ digest =" "#@ digest = 0123456789abcdef 0123456789abcdef"
+  let cw := ThemeFile.ofText tw
+  ck "recipe digest: a wrong digest only means edited: the slot lines win"
+    (cw.spec == c.spec && !cw.recipeEdited && cw.bothEdited && cw.editedOutside.isEmpty) ""
+  let th := replaceLine t "#@ digest =" ("#@ digest = " ++ String.ofList (List.replicate 600 'a'))
+  let tbidi := replaceLine t "#@ digest =" "#@ digest = 0123456789abcdef‮ 0123456789abcdef"
+  ck "recipe digest: an oversized or hostile digest line is rejected, the file reads as before"
+    ((ThemeFile.ofText th).bad.size == 1 && (ThemeFile.ofText tbidi).bad.size == 1 &&
+      (ThemeFile.ofText th).spec == c.spec && (ThemeFile.ofText tbidi).spec == c.spec) ""
+  -- a second digest line is reported
+  let t2 := t ++ (Ideil.Core.KeyValue.lines t).foldl (init := "") fun acc l =>
+    if l.startsWith "#@ digest" then acc ++ l ++ "\n" else acc
+  ck "recipe digest: a second digest line is reported" ((ThemeFile.ofText t2).bad.size == 1) ""
+  -- save after a recipe edit: a fresh digest, read back unedited
+  let resaved := ThemeFile.toText cb.spec cb.recipe
+  let cr := ThemeFile.ofText resaved
+  ck "recipe digest: saving what was read writes a fresh digest; it reads back unedited"
+    (!cr.recipeEdited && !cr.bothEdited && cr.editedOutside.isEmpty) ""
+
 /-- Hostile `#@` lines. -/
 private def hostileChecks (ck : Check) : IO Unit := do
   let base := ThemeSpec.ideilDark.complete.toText
@@ -184,6 +266,7 @@ def run (ck : Check) : IO Unit := do
   oldChecks ck
   roundChecks ck
   editChecks ck
+  digestChecks ck
   hostileChecks ck
   diskChecks ck
   let t0 ← IO.monoMsNow
