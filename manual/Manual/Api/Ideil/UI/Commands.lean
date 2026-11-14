@@ -13,6 +13,8 @@ import Ideil.UI.Commands
 open Verso.Genre Manual
 open IdeilManual
 
+set_option maxRecDepth 32768
+
 #doc (Manual) "Ideil.UI.Commands" =>
 %%%
 tag := "api-Ideil.UI.Commands"
