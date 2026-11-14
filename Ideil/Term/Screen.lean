@@ -371,6 +371,15 @@ def wholePt : ChromeOp → Bool
   | .rect .. | .stroke .. | .line .. | .text .. | .icon .. | .shadow .. | .image .. => true
   | _ => false
 
+/-- The entries `op` takes in the GUI's op store (`IdeilGui.drawChrome`): a whole-point op under a
+`shift` two (the move, then the op), any other op one (a sub-point op under a `shift` is moved in
+its own fields), a bare `shift` none. -/
+def storeEntries (op : ChromeOp) : Nat :=
+  match unshift op with
+  | (_, _, .shift ..) => 0
+  | (0, 0, _) => 1
+  | (_, _, o) => if o.wholePt then 2 else 1
+
 end ChromeOp
 
 /-- GUI-only: a path of a rendered formula to fill into a mask before the frame is drawn (the
@@ -469,6 +478,10 @@ structure Screen where
   them (`Ideil.UI.PxFrame.screen` turns them into chrome ops, keeping their masks here for the
   shell). The terminal ignores them. -/
   formulas : Array FormulaDraw := #[]
+  /-- (GUI) The formulas `Ideil.UI.PxFrame.screen` left out of the composed frame so that it fits
+  the GUI's op store with all of its chrome (0 unless a frame holds hundreds of thousands of
+  formula ops); the probe's `store` reports it. -/
+  formulasCut : Nat := 0
 deriving Inhabited
 
 namespace Screen

@@ -1,0 +1,61 @@
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * The pixel chrome's op store (c/ideil_gui_px.c) replayed into the frame, in window points: filled / stroked /
+ * anti-aliased rounded rectangles (c/ideil_gui_shape.c), lines, UI text, Codicons, images, clip rectangles (a
+ * stack, each intersected with the one below), the sub-point ops. Main thread, inside ideil_gui_end's MAIN.
+ * C: raylib's Rectangle, Vector2 and Color pass by value. */
+#ifdef __APPLE__
+#include "ideil_gui.h"
+/* kind 0 fill (a x, b y, c w, d h, e radius), 1 stroke (+ f thickness), 2 line (a b -> c d, e
+ * thickness), 3 text (a x, b y, c size, d weight, s pool offset), 4 icon (a x, b y, c size, s code
+ * point), 5 clip (a b c d), 6 unclip, 7 the tiles' place, 8 a shadow (a b c d, e radius, f blur), 9 an
+ * image (a b c d, s pool offset of its path; c/ideil_gui_image.c); in hundredths of a point, signed
+ * (c/ideil_gui_tiles.c draws them): 10 a rule (a b c d), 11 glyph s (a b baseline origin, c em, d face,
+ * e 1: mirrored), 12 canvas cells (a b c d) at (e, f), 13 the next op moved by (a, b), 14 a stored mask (s pool
+ * offset of its key) tinted, top-left (a, b) (c/ideil_gui_imgmem.c). */
+typedef IdeilPxOp Op;
+static Op *g_ops; static int g_nops; static const char *g_pool;  /* the store as this replay reads it */
+static Rectangle meet(Rectangle a, Rectangle b) {  /* the intersection of two rectangles */
+  float x0 = a.x > b.x ? a.x : b.x, y0 = a.y > b.y ? a.y : b.y;
+  float x1 = a.x + a.width < b.x + b.width ? a.x + a.width : b.x + b.width;
+  float y1 = a.y + a.height < b.y + b.height ? a.y + a.height : b.y + b.height;
+  return (Rectangle){x0, y0, x1 > x0 ? x1 - x0 : 0, y1 > y0 ? y1 - y0 : 0};
+}
+static void scissor(Rectangle r) {  /* clip to r (window points) */
+  ideil_gui_scissor((int)r.x, (int)r.y, (int)r.width, (int)r.height);
+}
+/* marker: the op of kind 7 that marks where the canvas tiles go (-1 if none): the ops before it are drawn
+ * under the tiles, the rest over them. replay: ops [from, to) in window points; `k` = points per canvas
+ * pixel. */
+static int marker(void) { for (int i = 0; i < g_nops; i++) if (g_ops[i].kind == 7) return i; return -1; }
+static void replay(float k, int from, int to) {
+  Rectangle stack[8]; int depth = 0; float kp = k > 0 ? 1 / k : 1, ox = 0, oy = 0, h = 100;  /* ox oy: kind 13's */
+  for (int i = from; i < to; i++, ox = oy = 0) {
+    Op *p = &g_ops[i]; Color col = GetColor(p->color);
+    if (p->kind == 13) { ox = p->a / h; oy = p->b / h; i++; if (i >= to) break; p = &g_ops[i]; col = GetColor(p->color); }
+    Rectangle r = {p->a + ox, p->b + oy, p->c, p->d};
+    switch (p->kind) {
+    case 0: if (p->e) ideil_gui_shape(r, p->e, 0, col, kp); else DrawRectangleRec(r, col); break;
+    case 1: if (p->e) ideil_gui_shape(r, p->e, p->f, col, kp); else DrawRectangleLinesEx(r, p->f, col); break;
+    case 2: DrawLineEx((Vector2){r.x, r.y}, (Vector2){p->c + ox, p->d + oy}, p->e ? p->e : 1, col); break;
+    case 3: ideil_gui_ui_text(g_pool + p->s, r.x, r.y, p->c, p->d, col, 1, kp); break;
+    case 4: ideil_gui_icon_draw((int)p->s, r.x, r.y, p->c, col, kp); break;
+    case 10: ideil_gui_rule_sub(p->a / h, p->b / h, p->c / h, p->d / h, col, kp); break;
+    case 11: ideil_gui_glyph_sub((int)p->s, p->a / h, p->b / h, p->c / h, p->d, p->e, col, kp); break;
+    case 12: ideil_gui_blit_at(p->a, p->b, p->c, p->d, p->e / h, p->f / h, k); break;
+    case 14: ideil_imgmem_draw_sub(g_pool + p->s, p->a / h, p->b / h, col, kp); break;
+    case 5: if (depth > 0) r = meet(r, stack[depth - 1]);
+            if (depth < 8) stack[depth++] = r;
+            scissor(r); break;
+    case 8: ideil_gui_shape(r, p->e, -(float)p->f, col, kp); break;  /* a shadow, blur f */
+    case 9: ideil_gui_image_px(g_pool + p->s, r); break;
+    case 6: if (depth > 0) depth--;
+            if (depth > 0) scissor(stack[depth - 1]); else EndScissorMode(); break;
+    }
+  }
+  if (depth > 0) EndScissorMode();
+}
+/* The ops under the tiles; the ops over them (all, without a marker). */
+void ideil_gui_replay_px_under(float k) { g_ops = ideil_gui_px_store(&g_nops, &g_pool); int m = marker(); if (m > 0) replay(k, 0, m); }
+void ideil_gui_replay_px(float k) { g_ops = ideil_gui_px_store(&g_nops, &g_pool); replay(k, marker() + 1, g_nops); }
+#endif

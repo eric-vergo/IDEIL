@@ -102,6 +102,7 @@ import LeanTests.PixelScroll
 import LeanTests.PaneScroll
 import LeanTests.SmoothScroll
 import LeanTests.PaneMath
+import LeanTests.MathEdges
 import LeanTests.FramePace
 import LeanTests.ParityHarness
 import LeanTests.DocsButton
@@ -215,6 +216,21 @@ def tx6Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt
   return some (if res.failed == 0 then 0 else 1)
 -- TX6 end
 
+-- FX-TX begin
+/-- `IDEIL_MATH_EDGES_ONLY=1`: the math preview at its edges (the op store, wide and cut formulas,
+glyph advances, rejected formulas, the partly shown row) with the math back end's and the panes'
+formula checks, alone, with the exit code; `none` otherwise. -/
+def mathEdgesOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
+  if (← IO.getEnv "IDEIL_MATH_EDGES_ONLY").isNone then return none
+  LeanTests.MathEdges.run ck
+  LeanTests.TexBackend.run ck
+  LeanTests.PaneMath.run ck
+  LeanTests.MathEdges.noDrops ck
+  let res ← r.get
+  IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+  return some (if res.failed == 0 then 0 else 1)
+-- FX-TX end
+
 /-- The theme designer's suites alone (`IDEIL_TH_ONLY=1`, `IDEIL_TH15_ONLY=1`, `IDEIL_TH6_ONLY=1`):
 their exit code, `none` when none is asked for. -/
 private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
@@ -298,6 +314,9 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
   -- TX6 begin
   if let some code ← tx6Only r ck then return some code
   -- TX6 end
+  -- FX-TX begin
+  if let some code ← mathEdgesOnly r ck then return some code
+  -- FX-TX end
   return none
 
 /-- The checks of this file: the stub backend, the loop and the shell's jobs (a failed step ends
@@ -860,6 +879,9 @@ def main : IO UInt32 := units% do
   LeanTests.PaneMath.run ck  -- formulas in hovers and the infoview, the panes' layout cache
   LeanTests.PaneMath.scrollTiming ck  -- a timing unit: a scrolled frame's cost and the length
   -- TX6 end
+  -- FX-TX begin
+  LeanTests.MathEdges.run ck  -- the math preview at its edges (the TeX QA pass's findings)
+  -- FX-TX end
   -- FE14 begin
   DocsButton.run ck  -- the activity bar's Documentation item
   -- FE14 end
@@ -934,6 +956,9 @@ def main : IO UInt32 := units% do
   -- PV4 begin
   BuildVerifyTests.run ck  -- Help: Verify This Build: the command, the dialog, the check
   -- PV4 end
+  -- FX-TX begin
+  LeanTests.MathEdges.noDrops ck  -- no frame of the run dropped an op from the op store
+  -- FX-TX end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed{← notComparableNote}"
   return if res.failed == 0 then 0 else 1

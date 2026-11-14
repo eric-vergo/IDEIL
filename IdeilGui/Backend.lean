@@ -179,6 +179,9 @@ structure Backend where
   pixelChrome : Bool := false
   /-- Forget the stored chrome ops. -/
   chromeClear : IO Unit := pure ()
+  /-- The op store as the chrome sent since the last `chromeClear` left it: its entries, its pool
+  bytes and the ops it dropped for want of room (`c/ideil_gui_px.c`); none by default. -/
+  chromeStats : IO (Nat × Nat × Nat) := pure (0, 0, 0)
   /-- `text` in the UI font (SF Pro), em `size` points, line box top-left at (x, y); `weight` ≥ 600
   bold. -/
   drawUiText :

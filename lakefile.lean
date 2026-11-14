@@ -432,6 +432,10 @@ c_objects leanRaylib
   -- the pixel chrome: the UI font, the chrome op store, the Codicons
   | ideil_gui_ui_o "ideil_gui_ui.c"
   | ideil_gui_px_o "ideil_gui_px.c"
+  -- FX-TX begin
+  -- the chrome op store replayed into the frame
+  | ideil_gui_pxplay_o "ideil_gui_pxplay.c"
+  -- FX-TX end
   | ideil_gui_icons_o "ideil_gui_icons.c"
   -- the canvas drawn tile by tile, the text cursor at a point
   | ideil_gui_tiles_o "ideil_gui_tiles.c"
@@ -535,17 +539,17 @@ c_objects objcDeprToolchain
   -- IDEiL.app's start-up before the Lean thread: the document Apple Event, the toolchain on PATH
   | ideil_gui_cocoa_o "ideil_gui_cocoa.m"
 
-/-- Ten of the GUI's objects in one static archive, linked into both builds (the math renderer
+/-- Eleven of the GUI's objects in one static archive, linked into both builds (the math renderer
 and its in-memory images, the web navigation delegate and the web tabs' event queue, the live
 resize, the cell run queue, the frame's end with the frame trace, the frame's pace and event poll,
-the pointer, the system's appearance). `moreLinkObjs` takes a `#[…]` literal of targets, which
+the pointer, the system's appearance, the chrome op store's replay). `moreLinkObjs` takes a `#[…]` literal of targets, which
 stops elaborating past 32 entries; the executables' literals hold 32, so further objects go in
 here. -/
 target ideil_gui_extra_a pkg : System.FilePath := do
   let os := #[← ideil_gui_math_o.fetch, ← ideil_gui_imgmem_o.fetch, ← ideil_gui_webview5_o.fetch,
     ← ideil_gui_live_o.fetch, ← ideil_gui_runq_o.fetch, ← ideil_gui_trace_o.fetch,
     ← ideil_gui_webq_o.fetch, ← ideil_gui_pace_o.fetch, ← ideil_gui_pointer_o.fetch,
-    ← ideil_gui_appear_o.fetch]
+    ← ideil_gui_appear_o.fetch, ← ideil_gui_pxplay_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_gui_extra.a") os
 
 -- TR9 begin
@@ -854,6 +858,9 @@ test_libs
   -- TX6 begin
   | PaneMathTests PaneMath  -- formulas in hovers and the infoview, the panes' layout cache
   -- TX6 end
+  -- FX-TX begin
+  | MathEdgesTests MathEdges  -- the math preview at its edges (the TeX QA pass's findings)
+  -- FX-TX end
   -- FE14 begin
   | DocsButtonTests DocsButton  -- the activity bar's Documentation item
   -- FE14 end

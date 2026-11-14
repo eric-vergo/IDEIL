@@ -164,7 +164,10 @@ The chrome is a store of drawing ops in window points, replayed over every frame
 
 /-- Empties the chrome store. Main thread. -/
 @[extern "ideil_gui_px_clear"] opaque rlPxClear : IO Unit
-/-- Appends one chrome op (dropped when the store is full). `kind` 0 a filled rectangle (`a b c d`
+/-- The op store's entries, its pool bytes and the ops it dropped since it was last cleared (it
+grows as a frame needs, up to `Ideil.UI.PxFrame.opMax` ops). -/
+@[extern "ideil_gui_px_stats"] opaque rlPxStats : IO (Array UInt32)
+/-- Appends one chrome op (dropped, and counted, when the store cannot grow). `kind` 0 a filled rectangle (`a b c d`
 = x y w h, `e` the corner radius), 1 its outline (`f` the thickness), 2 a line from (`a`, `b`) to
 (`c`, `d`) `e` thick, 4 Codicon `s` at (`a`, `b`) `c` points square, 5 clip to `a b c d`, 6 the
 clip removed, 7 the place of the cell tiles among the ops, 8 a soft shadow (`e` radius, `f`
@@ -718,6 +721,9 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     return ls.filter (!·.startsWith "evalr\t")
   pixelChrome := chrome
   chromeClear := rlPxClear
+  chromeStats := do
+    let a ← rlPxStats
+    return ((a.getD 0 0).toNat, (a.getD 1 0).toNat, (a.getD 2 0).toNat)
   drawUiText x y t size col wt := rlPxText x.toUInt32 y.toUInt32 t size.toUInt32 wt.toUInt32 col
   measureUiText t size wt := return (← rlUiMeasure t size.toUInt32 wt.toUInt32).toNat
   uiAdvances cs size wt := return (← rlUiAdvances cs size.toUInt32 wt.toUInt32).map (·.toNat)

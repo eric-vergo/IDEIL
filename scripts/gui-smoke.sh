@@ -50,7 +50,7 @@ done
 out="${out:-/tmp/ideil-gui-smoke.$(basename "$root")}"
 mkdir -p "$out"
 # the flows in report order (the serial run's order); FIRST: the longest, started first
-FLOWS="qa_smoke quickpick image lang m1_math m2_math m2_markdown m2_verso m2_error a4_resize welcome palette_mru markdown session theme th12_slots split chrome_v3 web_view blueprint_build open_docs scratchpad dialogs targets menus input_picks sorry_tracker outline_external web_tab split_blueprint web_fail blueprint_fresh v5_popups v5_tabs v5_zoom v5_pages v6_infoview v6_pages v6_1x v7_tree v7_split v7_image v7_theme th9_pair th8_import a3_find a3_web d1_help docs_button point_layout nav_external other_toolchain"
+FLOWS="qa_smoke quickpick image lang m1_math math_store m2_math m2_markdown m2_verso m2_error a4_resize welcome palette_mru markdown session theme th12_slots split chrome_v3 web_view blueprint_build open_docs scratchpad dialogs targets menus input_picks sorry_tracker outline_external web_tab split_blueprint web_fail blueprint_fresh v5_popups v5_tabs v5_zoom v5_pages v6_infoview v6_pages v6_1x v7_tree v7_split v7_image v7_theme th9_pair th8_import a3_find a3_web d1_help docs_button point_layout nav_external other_toolchain"
 T1B="$(sed -n 's/^flows="\${\*:-\(.*\)}"$/\1/p' tests/gui/t1b.sh)"
 FIRST="t1b_web t1b_fresh t1b_infoview t1b_chrome t1b_noper blueprint_fresh t1b_outline web_tab d1_help"
 
@@ -80,6 +80,19 @@ r3="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIV
 ;;
 m1_math)  # round 6 M1: the math preview without KaTeX
 rm1="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_MATH_PREVIEW=on IDEIL_KATEX=off IDEIL_MATH_ENGINE=katex" bash scripts/gui-drive.sh tests/gui/m1_math_mouse.txt tests/fixtures/math/Doc.lean)" && ! echo "$rm1" | grep -q "^shot missing" && res="$res"$'\n'"$rm1" || { echo "$rm1"; echo "gui-smoke: FAIL (tests/gui/m1_math_mouse.txt)"; exit 1; }  # math preview
+;;
+math_store)  # the op store under a formula-dense window (QA10-QATX-01)
+wk="$out/math_store.work"; rm -rf "$wk"
+rms="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wk" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_MATH_PREVIEW=on" bash scripts/gui-drive.sh tests/gui/math_store_mouse.txt tests/fixtures/math/qa/Dense.lean)" && ! echo "$rms" | grep -q "^shot missing" && res="$res"$'\n'"$rms" || { echo "$rms"; echo "gui-smoke: FAIL (tests/gui/math_store_mouse.txt)"; exit 1; }
+# the palette's box and the status bar drawn: ink (pixels unlike the area's most common colour) over the
+# palette's rectangle and the window's last 22 points, where only the editor's empty background would show if
+# their ops were dropped (an empty stretch of the editor beside them has none)
+set -- $(sed -n "s/^probe target pick"$'\t'"//p" "$wk/gui.log" | head -1)
+[ $# = 4 ] || { echo "gui-smoke: FAIL (math_store: no target pick)"; exit 1; }
+ip="$(python3 tests/gui/png_probe.py inkpt "$out/math_store.png" 2560 "$1" "$2" $(($1 + $3)) $(($2 + $4)))"
+is="$(python3 tests/gui/png_probe.py inkpt "$out/math_store.png" 2560 0 1418 2560 1440)"
+ie="$(python3 tests/gui/png_probe.py inkpt "$out/math_store.png" 2560 1700 400 2300 700)"
+[ "${ip:-0}" -ge 20000 ] && [ "${is:-0}" -ge 2000 ] && [ "${ie:-1}" = 0 ] || { echo "gui-smoke: FAIL (math_store: palette ink $ip, status bar ink $is, empty editor ink $ie)"; exit 1; }
 ;;
 m2_math)  # round 6 M2: KaTeX bitmaps in Lean
 rm2a="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_MATH_PREVIEW=on" bash scripts/gui-drive.sh tests/gui/m2_math_mouse.txt tests/fixtures/math/Doc.lean)" && ! echo "$rm2a" | grep -q "^shot missing" && res="$res"$'\n'"$rm2a" || { echo "$rm2a"; echo "gui-smoke: FAIL (tests/gui/m2_math_mouse.txt)"; exit 1; }  # round 6 M2: KaTeX bitmaps
