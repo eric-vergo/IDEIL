@@ -4,9 +4,10 @@
 # each address to $BOOKS_OPENED. Help ▸ Documentation shows the listing (the manual and the Reference, nothing of
 # Theorem Proving in Lean); the Reference opens from the bundle, a link inside it is followed, every resource the
 # pages load is the local server's (no request leaves), the toolbar shows the page path; the code of an example
-# goes into the Scratchpad and runs; a link into the tutorials (online) goes to the browser, not into the tab; the
-# Library shows the Reference as included and Theorem Proving in Lean as a link that will be bundled, and its
-# Open shows the Reference in the documentation's tab.
+# goes into the Scratchpad without taking the focus, Enter does not run it and the Scratchpad's Run button does;
+# a link into the tutorials (online) goes to the browser, not into the tab; the Library shows the Reference as
+# included and Theorem Proving in Lean as a link that will be bundled, and its Open shows the Reference in the
+# documentation's tab.
 resize 140 40
 wait 1500
 expect 90000 chrome ~ supervised ✓
@@ -39,13 +40,24 @@ expect page 1 js getComputedStyle(document.querySelector('.ideil-scratch-link'))
 web 1 click .ideil-scratch-link a
 expect 10000 scratch ~ #eval 'e'.toString
 expect panel ~ scratch
-expect kind = text
-expect file ~ ok.lean
-expect 30000 chrome ~ supervised ✓
+# the fill takes no focus: the book keeps it (as tests/gui/t1b_books.txt)
+expect focus = editor
+expect kind = web 1
+expect message ~ press its Run button
+expect scratchrows =
+# Enter alone does not run code a page put there
+menu Lean Scratchpad
+expect focus = panel
 key Enter
+expect message ~ came from a page
+expect scratchrows =
+expect scratch ~ #eval 'e'.toString
+# the Scratchpad's Run button does, in the Lean file beside the book
+mouse click @panel.button:Run
 expect 5000 scratchrows ~ cmd:
 expect 60000 scratchrows ~ "e"
 expect scratchrows !~ err:
+expect file ~ ok.lean
 shot bundle_books_scratch.png
 # back to the documentation's tab; a link into the tutorials site opens the browser
 menu Help Documentation

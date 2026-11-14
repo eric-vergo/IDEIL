@@ -293,7 +293,7 @@ def splitMouse (s : State) (m : Mouse) (again : Option (State → State × Array
       if m.button != .left then none
       else if m.clicks ≥ 2 then
         some
-          ({ s with prefs := { s.prefs with splitWidth := 0 }, drag := none }.ensureVisible,
+          ({ s with prefs := { s.prefs with splitWidth := 0 }, drag := none }.clampScroll,
             #[.redraw])
       else some ({ s with drag := some .splitBorder }, #[])
     | some .tabBar =>
@@ -316,7 +316,7 @@ def splitMouse (s : State) (m : Mouse) (again : Option (State → State × Array
       match s.pxGeom, m.pt with
       | some _, some (x, _) => some (s.sashDragTo .splitBorder x, #[])
       | _, _ =>
-      some ({ s with prefs := { s.prefs with splitWidth := w } }.ensureVisible, #[])
+      some ({ s with prefs := { s.prefs with splitWidth := w } }.clampScroll, #[])
     | some (.tab i) =>
       let s := s.tabDragAutoScroll m  -- the strip scrolls at its ends
       let over := s.overDropTarget m.col m.row

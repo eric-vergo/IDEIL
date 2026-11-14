@@ -10,7 +10,8 @@
 #        the built manual and books, T1B_DOCS and T1B_BOOKS); trust-fsmonitor (not in the default: its
 #        row in scripts/accept.sh); codesite (not in the default: it clones real built projects; its row in
 #        scripts/accept.sh); bundle-books (not in the default: it runs a built bundle, IDEIL_BUNDLE_APP, default
-#        dist/test/IDEiL.app; scripts/bundle-app.sh --test runs it); bundle-codesite (likewise: the generated
+#        dist/test/IDEiL.app; scripts/bundle-app.sh --test runs it); policy and launch-elan run a built bundle's app
+#        instead of the test build when IDEIL_BUNDLE_APP is set; bundle-codesite (likewise: the generated
 #        blueprint site from the bundle's own generator, with and without a stand-in Graphviz `dot` on the PATH)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 150).
 # Exit status: 0 when every flow passed or was skipped, 1 on a failed flow.
@@ -114,22 +115,28 @@ for f in $flows; do
       fi ;;
     # FX-BP begin
     policy)  # the site server's content policy: a served page's inline handlers, script address, loads from another
-      # origin, plug-in content, frames, later scripts, base address and form post neither run nor load
-      w="$(bpproj)"; rm -rf "$w/proj/_out/site/html-multi"; mkdir -p "$w/proj/_out/site/html-multi"
+      # origin, plug-in content, frames, later scripts, base address and form post neither run nor load. With
+      # IDEIL_BUNDLE_APP set, a built bundle's own app serves the pages (its server sets the policy); an app bundle
+      # starts only with an elan beside its ELAN_HOME (`bin/lean`), so the fake elans get a stub that exits 1
+      [ -n "${IDEIL_BUNDLE_APP:-}" ] && export GUI_DRIVE_BIN="$IDEIL_BUNDLE_APP/Contents/MacOS/IDEiL"
+      # elan_stub <elan home>: the stub `bin/lean` a bundle looks for (only when a bundle runs)
+      elan_stub() { [ -n "${IDEIL_BUNDLE_APP:-}" ] || return 0; mkdir -p "$1/bin"; printf '#!/bin/sh\nexit 1\n' >"$1/bin/lean"; chmod +x "$1/bin/lean"; }
+      w="$(bpproj)"; rm -rf "$w/proj/_out/site/html-multi"; mkdir -p "$w/proj/_out/site/html-multi"; elan_stub "$w/elan"
       cp tests/fixtures/web/served-policy.html "$w/proj/_out/site/html-multi/index.html"
       run t1b_served_policy "$w/proj" "$(bpenv "$w")" tests/fixtures/blueprint/A.lean && rm -rf "$w"
       # a real site whose graph page has one more inline script in its body: it does not run, the page works
       if [ -f /tmp/rok5/_out/site/html-multi/Dependency-Graph/index.html ]; then
         w="$(mktemp -d /tmp/ideil-t1b-policy.XXXXXX)"; w="$(cd "$w" && pwd -P)"
         bash tests/gui/site-copy.sh /tmp/rok5 "$w"
-        bash tests/fixtures/blueprint/mkproj.sh "$w/fake" >/dev/null  # a fake toolchain, as for noper
+        bash tests/fixtures/blueprint/mkproj.sh "$w/fake" >/dev/null; elan_stub "$w/fake/elan"  # a fake toolchain, as for noper
         g="$w/proj/_out/site/html-multi/Dependency-Graph/index.html"
         python3 -I -c 'import sys; p = sys.argv[1]; s = open(p).read(); i = s.rindex("</body>")
 open(p, "w").write(s[:i] + "<p>text</p><script id=\"t1b-body-script\">window.__t1bBodyScript = 1;</script>" + s[i:])' "$g"
         mkdir -p "$w/work"
         run t1b_served_policy_site "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" \
           "$w/proj" && rm -rf "$w"
-      else echo "t1b: policy site SKIP (no built site at /tmp/rok5/_out/site)"; fi ;;
+      else echo "t1b: policy site SKIP (no built site at /tmp/rok5/_out/site)"; fi
+      unset GUI_DRIVE_BIN ;;
     docs)  # the manual and the books under the site server's policy (not in the default: it needs the built manual,
       # T1B_DOCS, default manual/_out/html-multi, and built books with the Reference, T1B_BOOKS, default
       # .lake/books/site): search pages, a hover, formulas, nothing fetched from elsewhere, the Library's Open

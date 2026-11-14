@@ -328,9 +328,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     let loc0 ← br.loc.get
     let (loc1, d?, firstDone) ← pollBuild br s loc0
     let (loc2, bp?) ← pollBlueprint br s loc1
-    -- workspace symbol searches without an engine read the built modules' index
-    let (loc3, ws) ← pollWsSymbols br s loc2 none
-    br.loc.set loc3
+    br.loc.set loc2
     if firstDone then
       if let some r ← br.sh.build.get then
         Project.invalidate r.root
@@ -338,7 +336,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     let msg? := if firstDone then d?.map fun d => s!"Build: {d.summary}" else none
     return base ++
       (if d?.isSome || bp?.isSome then #[{ build := d?, blueprint := bp?, message := msg? }] else
-      #[]) ++ ws.map fun a => { wsSymbols := some a }
+      #[])
   let mut out : EngineUpdate := {}
   -- too many imports in this process; move this tab to the external engine
   if loc.kind == .embedded && !loc.switchWanted then
@@ -765,10 +763,6 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     if u.renameEdits.isSome && (epoch != (← br.sh.opEpoch.get) || loc.pending) then
       navOut := navOut.push { path := u.path, message := some "Rename cancelled: the file changed" }
     else navOut := navOut.push u
-  -- 6c. workspace symbol searches (for the picker, whatever the tab)
-  let (loc', ws) ← pollWsSymbols br s loc eng?
-  loc := loc'
-  navOut := navOut ++ ws.map fun a => { wsSymbols := some a }
   -- the labels this document shows, kept with it for a return (`restoreDoc`)
   if let some k := out.kernelLabel then loc := { loc with lastKernelLabel := some k }
   if let some c := out.checkLabel then loc := { loc with lastCheckLabel := some c }

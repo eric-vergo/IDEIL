@@ -13,6 +13,8 @@ import Ideil.UI.State.Cmd
 open Verso.Genre Manual
 open IdeilManual
 
+set_option maxRecDepth 32768
+
 #doc (Manual) "Ideil.UI.State.Cmd" =>
 %%%
 tag := "api-Ideil.UI.State.Cmd"

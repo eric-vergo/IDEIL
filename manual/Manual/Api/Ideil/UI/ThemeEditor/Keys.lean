@@ -42,6 +42,8 @@ tag := "api-Ideil.UI.ThemeEditor.Keys-defs"
 
 {apiDecl Ideil.UI.State.checkPress}
 
+{apiDecl Ideil.UI.State.firstKept?}
+
 {apiDecl Ideil.UI.State.showPage}
 
 {apiDecl Ideil.UI.State.moveRow}
@@ -49,6 +51,8 @@ tag := "api-Ideil.UI.ThemeEditor.Keys-defs"
 {apiDecl Ideil.UI.State.stepPreview}
 
 {apiDecl Ideil.UI.State.selectAtCell}
+
+{apiDecl Ideil.UI.State.pickPending}
 
 {apiDecl Ideil.UI.State.sourceOfSel?}
 

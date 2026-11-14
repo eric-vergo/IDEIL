@@ -79,7 +79,7 @@ done
 
 mkdir -p "$scratch/out"
 python3 -I - "$scratch" <<'PY' || { echo "api-coverage: FAIL (generator)"; exit 1; }
-import importlib.util, os, re, sys
+import collections, importlib.util, os, re, sys
 
 scratch = sys.argv[1]
 OUT = os.path.join(scratch, "out")
@@ -211,10 +211,12 @@ def ident(name):
     ok = re.compile(r"^[A-Za-z_Ͱ-Ͽἀ-῿][A-Za-z0-9_'!?₀-ₜͰ-Ͽ]*$")
     return ".".join(c if ok.match(c) else f"«{c}»" for c in comps)
 
-def doc_header(imports, title, tag, short):
+def doc_header(imports, title, tag, short, deep=False):
     out = HEADER + "import VersoManual\nimport Manual.Meta\nimport Manual.ApiMeta\n"
     out += "".join(f"import {i}\n" for i in imports)
     out += "\n" + NOTE + "\nopen Verso.Genre Manual\nopen IdeilManual\n\n"
+    if deep:
+        out += "set_option maxRecDepth 32768\n\n"
     out += f'#doc (Manual) "{title}" =>\n%%%\ntag := "{tag}"\nshortTitle := "{short}"\n%%%\n\n'
     return out
 
@@ -317,7 +319,9 @@ def module_page(mod, path):
     defs += [r for r in inner if r["name"].rsplit(".", 1)[0] not in names]
     defs.sort(key=lambda r: (r["line"], r["name"]))
     short = mod[len("Ideil."):] if mod.startswith("Ideil.") else mod
-    out = doc_header([mod], mod, f"api-{mod}", short)
+    # a type with many constructors (AppJob, Cmd) is one deep block term to elaborate
+    ctors = collections.Counter(r["name"].rsplit(".", 1)[0] for r in inner if r["kind"] == "constructor")
+    out = doc_header([mod], mod, f"api-{mod}", short, deep=max(ctors.values(), default=0) >= 40)
     out += context_line(mod, path)
     out += f"{{apiModule {ident(mod)}{flag}}}\n"
     for title, group, sfx in (("Types", types, "types"), ("Definitions", defs, "defs")):

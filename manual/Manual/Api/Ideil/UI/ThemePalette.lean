@@ -53,6 +53,16 @@ tag := "api-Ideil.UI.ThemePalette-defs"
 
 {apiDecl Ideil.UI.ThemePalette.colorOf}
 
+{apiDecl Ideil.UI.ThemePalette.controlMin}
+
+{apiDecl Ideil.UI.ThemePalette.readableOn}
+
+{apiDecl Ideil.UI.ThemePalette.controlText}
+
+{apiDecl Ideil.UI.ThemePalette.controlRatio}
+
+{apiDecl Ideil.UI.ThemePalette.solidBg}
+
 {apiDecl Ideil.UI.ThemePalette.resolveColor}
 
 {apiDecl Ideil.UI.ThemePalette.resolveOp}

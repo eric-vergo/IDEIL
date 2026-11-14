@@ -12,7 +12,10 @@ import Ideil.UI.State.Engine
 The bridge's side of Go to Symbol in Workspace: `pollWsSymbols` starts the newest
 `State.wsSymReq?` once (`Local.wsSeen`) when no search is running, on a background task
 (`startWsSymbols`), and hands back the answers that finished. A burst of queries while one search
-runs is answered once, for the newest query.
+runs is answered once, for the newest query. It runs on every tick of the UI thread
+(`Hooks.pollSymbols`, `pollWsTick`), not only in the engine poll, so a query starts in the tick of
+its key; a finished search wakes the frame loop (`answerWake`) once it is free for the next query,
+so its rows are drawn in the next frame.
 
 The search takes the language server's own index where the engine has one
 (`Engine.workspaceSymbols`: the external engine's `workspace/symbol`, on both external routes), and
@@ -72,7 +75,8 @@ def wsStaleFiles (ix : Project.WorkspaceSymbols.Index) (hs : Array Project.Works
   return out
 
 /-- Run search `r` on a background task (`eng?`: the active tab's engine, for its server's own
-index); the answer goes to `Shared.wsAnswers`. -/
+index); the answer goes to `Shared.wsAnswers`, then, with the search marked finished, the frame
+loop's idle wait ends (`answerWake`). -/
 def startWsSymbols (br : Bridge) (eng? : Option Engine.Engine) (r : WsRequest) : IO Unit := do
   br.sh.wsBusy.set true
   let _ ← IO.asTask (prio := .dedicated) do
@@ -120,6 +124,8 @@ def startWsSymbols (br : Bridge) (eng? : Option Engine.Engine) (r : WsRequest) :
       br.sh.wsAnswers.modify (·.push { id := r.id, message? := some why })
     finally
       br.sh.wsBusy.set false
+    -- after the search is marked finished, so the tick the wake starts can start a newer query
+    try (← answerWake.get) catch _ => pure ()
 
 /-- Start the newest workspace symbol search when none is running (`loc.wsSeen` marks it
 started), and take the answers that finished. -/
@@ -131,6 +137,15 @@ def pollWsSymbols (br : Bridge) (s : State) (loc : Local) (eng? : Option Engine.
       loc := { loc with wsSeen := r.id }
       startWsSymbols br eng? r
   return (loc, ← br.sh.wsAnswers.swap #[])
+
+/-- `Hooks.pollSymbols`: the workspace symbol step (`pollWsSymbols`) on every tick, with the active
+tab's engine (none for a tab without one: the built modules' index answers). -/
+def pollWsTick (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
+  let loc ← br.loc.get
+  let eng? ← if loc.noEngine then pure none else br.sh.engine.get
+  let (loc', ws) ← pollWsSymbols br s loc eng?
+  if loc'.wsSeen != loc.wsSeen then br.loc.set loc'
+  return ws.map fun a => { wsSymbols := some a }
 
 end EngineBridge
 

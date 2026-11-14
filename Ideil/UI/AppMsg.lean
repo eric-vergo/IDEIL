@@ -208,17 +208,22 @@ inductive AppMsg where
   /-- `AppJob.themeReach`: the merged boxes of the selection's reach, made for `key`
   (`ThemePreview.ReachKey.digest`). -/
   | themeReach (key : UInt64) (boxes : Array Paint.Box)
+  /-- `AppJob.themeMap`: the decoded value probe of the visible scene and its frame's shape digest,
+  made for `key` (`ThemePreview.mapDigest`). -/
+  | themeMap (key : UInt64) (map : Paint.SlotMap) (shape : UInt64)
   -- the theme designer's recipe begin
   /-- `AppJob.themeRecipe`: the designer's recipe for the theme of digest `key`, and the slots
   whose line in the theme file was edited outside the designer (now overrides). -/
   | themeRecipe (key : UInt64) (recipe : ThemeRecipe) (editedOutside : Array ThemeSlot)
+  /-- `AppJob.themeWork`: the work of the designer's edit asked for with `key`. -/
+  | themeWork (key : UInt64) (work : ThemeRecipe.Work)
   -- the theme designer's recipe end
   -- the theme designer's Check page begin
   /-- `AppJob.themeDepth`: every scene's pairs at a reduced colour depth, made for `key`
   (`ThemeCheck.depthKey`). -/
   | themeDepth (key : UInt64) (pairs : Array ThemeCheck.DepthPair)
   -- the theme designer's Check page end
-  -- TH8 begin
+  -- a VS Code colour theme imported or exported
   /-- `AppJob.importTheme`: the imported theme and its counts (`none`: the file `path` cannot be
   imported, and `err` says why). -/
   | themeImported (path : System.FilePath) (result? : Option (ThemeSpec × ThemeImportReport))
@@ -228,7 +233,6 @@ inductive AppMsg where
   /-- `AppJob.exportTheme`: a colour theme is already at `path` (`link`: the path is a symbolic
   link to one); nothing was written, the user is asked whether to replace it. -/
   | themeExportAsk (path : System.FilePath) (link : Bool)
-  -- TH8 end
   -- the Library (`Ideil/UI/RunLibrary.lean`)
   /-- `AppJob.libraryScan`: the catalogue, the downloads and the Library's folder. -/
   | libraryScanned (scan : LibraryScan)

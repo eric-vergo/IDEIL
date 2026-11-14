@@ -169,17 +169,14 @@ def allocateCodes (avoid : Array Nat) : Array Nat := Id.run do
   let want : Array (Option Nat) := (Array.replicate channelCount none) ++
     ((sideChannels.flatMap fun _ => #[0, 1, 2, 3]).map some)
   for w in want do
-    let mut j := 0
-    let mut found := false
-    while j < lat.size && !found do
-      let v := lat[j]!
+    for h : j in [0:lat.size] do
+      let v := lat[j]
       let (r, g, b) := unpack v
       let cls := answers (.rgb r.toUInt8 g.toUInt8 b.toUInt8)
-      if !used[j]! && w.all (· == cls) && !out.any (aliases v) then
+      if !used.getD j true && w.all (· == cls) && !out.any (aliases v) then
         used := used.set! j true
         out := out.push v
-        found := true
-      j := j + 1
+        break
   return out
 
 /-- The codes, `allocateCodes avoid` written out (a unit test checks they are equal), so no binary

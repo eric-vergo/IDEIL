@@ -159,19 +159,31 @@ def parseRecord (id path text : String) : LibraryInstalled := Id.run do
   return recordSafe i
 
 /-- The downloads in folder `d` among `items` (an item's folder with a record), with their
-folders' trust. -/
-def installedIn (d : FilePath) (items : Array LibraryItem) : IO (Array LibraryInstalled) := do
+folders' trust, and one line for each record that is there but cannot be read (not a regular file,
+larger than a control file, a read error): such a download is listed with an empty record, and the
+line says why, so that it is never shown without a word. -/
+def installedScan (d : FilePath) (items : Array LibraryItem) :
+    IO (Array LibraryInstalled × Array String) := do
   let mut out := #[]
+  let mut errs := #[]
   for it in items do
     if it.kind != .get then continue
     let p := d / it.id
     let rec_ := p / ".git" / recordName
-    if !(← fileExists rec_) then continue
     -- IDEiL's own small file, read as a control file: bounded, never through a link
-    let text ← try readControlText rec_ catch _ => pure ""
+    let text ← match ← (try readControl rec_ catch e => pure (.refused (toString e))) with
+      | .absent => continue
+      | .ok b => pure (decodeLossy b)
+      | .refused why =>
+        errs := errs.push s!"the record of {it.id} could not be read: {why}"
+        pure ""
     let i := parseRecord it.id p.toString text
     out := out.push { i with trust := ← Ideil.Project.Trust.levelOf p }
-  return out
+  return (out, errs)
+
+/-- The downloads in folder `d` among `items` (`installedScan` without its lines). -/
+def installedIn (d : FilePath) (items : Array LibraryItem) : IO (Array LibraryInstalled) :=
+  return (← installedScan d items).1
 
 /-! ## Partial folders -/
 
@@ -233,13 +245,22 @@ def sweepPartials (d : FilePath) : IO (Array String) := do
     try removeAll p; gone := gone.push n catch _ => pure ()
   return gone
 
-/-- The downloads in folder `d` among `items` (`installedIn`), after the partial folders that no
-running fetch owns are removed (`sweepPartials`): what a scan of the page reads. -/
-def scanDir (d : FilePath) (items : Array LibraryItem) : IO (Array LibraryInstalled) := do
+/-- The downloads in folder `d` among `items` and the records that could not be read
+(`installedScan`), after the partial folders that no running fetch owns are removed
+(`sweepPartials`): what a scan of the page reads. -/
+def scanDir (d : FilePath) (items : Array LibraryItem) :
+    IO (Array LibraryInstalled × Array String) := do
   discard <| sweepPartials d
-  installedIn d items
+  installedScan d items
 
-/-- What the page shows: the catalogue, the downloads, the folder and IDEiL's Lean version. -/
+/-- The message of a catalogue that is there but cannot be read (not UTF-8, a read error); the
+error names the file. -/
+def unreadableCatalogue (e : IO.Error) : String :=
+  s!"The Library catalogue could not be read: {e}"
+
+/-- What the page shows: the catalogue, the downloads, the folder and IDEiL's Lean version. A
+catalogue that is missing or cannot be read is an error the page shows (`errors`), as a bad row
+is; it never reads as an empty catalogue. -/
 def scan : IO LibraryScan := do
   let lean := Lean.versionStringCore
   let d? ← dir
@@ -247,13 +268,16 @@ def scan : IO LibraryScan := do
   let base : LibraryScan := { dir := (d?.map (·.toString)).getD "", lean, offWhy := why }
   let some f ← locateCatalogue
     | return { base with errors := #["No Library catalogue in this build of IDEiL"] }
-  let text ← try readFile f catch e => pure s!"# {e}"
+  let read : IO (Except IO.Error String) := try .ok <$> readFile f catch e => pure (.error e)
+  let text ← match ← read with
+    | .ok t => pure t
+    | .error e => return { base with errors := #[unreadableCatalogue e], catalogue := f.toString }
   let (items, errors) := Catalogue.parse text
-  let installed ← match d? with
+  let (installed, folderErrors) ← match d? with
     | some d => scanDir d items
-    | none => pure #[]
+    | none => pure (#[], #[])
   let books := (← Ideil.Project.Docs.servedBooks).toArray
-  return { base with items, errors, installed, catalogue := f.toString, books }
+  return { base with items, errors, folderErrors, installed, catalogue := f.toString, books }
 
 /-! ## Git, for a fetch -/
 

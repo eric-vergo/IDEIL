@@ -112,12 +112,14 @@ def findKick (s : State) : State × Array Cmd :=
   | none =>
     if s.findTask.isSome then ({ s with findTask := none }, #[.io .findCancel]) else (s, #[])
 
-/-- Show the current match: the cursor goes to its start (to `origin` when there is none, or
-when `keep`), and the message line shows `3/12`. -/
+/-- Show the current match: the cursor goes to its start and the view to the cursor (to `origin`
+when there is none; nowhere when `keep`), and the message line shows `3/12`. -/
 def findShow (s : State) (f : FindState) (keep : Bool := false) : State :=
   let s := s.setFind f
   let s := match f.currentMatch? with
-    | some (a, _) => if keep then s else s.setCursorAt a
+    -- the match is revealed also when the caret was on it already (a single match, the view
+    -- scrolled away), as VS Code reveals the match it goes to
+    | some (a, _) => if keep then s else (s.setCursorAt a).ensureVisible
     | none => if keep || f.navigated then s else s.setCursorAt f.origin
   -- the count shows once: on the bar, or on the message line when the bar is
   -- too narrow for it

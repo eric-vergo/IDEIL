@@ -26,6 +26,13 @@ shot th18_filter.png
 key Esc
 expect chrome ~ filter values
 expect targets ~ theme.slot:token.string
+# a filter that hides the selection (token.keyword) moves it to the first row it keeps
+key /
+type token.string
+key Enter
+expect themeslot = token.string
+key Esc
+expect chrome ~ filter values
 # the Contrast control by a press
 mouse press @theme.contrast
 mouse release @theme.contrast

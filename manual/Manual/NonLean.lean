@@ -491,15 +491,16 @@ file := "Build-bundle-and-gate-scripts"
   every exit. Why not Lean: Shell, not Lean: it orchestrates hdiutil, tiffutil, chflags, xattr,
   codesign and the Python tools in the bundle step, before any IDEiL binary is involved. Licence:
   Apache-2.0. Defines `cleanup`, `die`, `usage`, `scratch`, `attach`, `detach`, `hidden`,
-  `custom_icon_bit`, `set_custom_icon_bit`, `volume_problems`, `check_image`, `build_image`.
+  `custom_icon_bit`, `set_custom_icon_bit`, `volume_problems`, `check_image`, `build_image`,
+  `attached`, `detach_rw`.
 
 : `scripts/accept.sh` (code)
 
   The whole acceptance of a package for this checkout, in the fastest valid order: one build, every
   lock-free check at once, the short locked real-input tail, the crash-dump check, one table. Why
   not Lean: Shell, not Lean: it is the suite runner around lake and the other test runners.
-  Licence: Apache-2.0. Defines `now`, `row`, `want`, `reused`, `summary`, `watchnote`, `job`,
-  `add_rows`, `tjob`.
+  Licence: Apache-2.0. Defines `now`, `row`, `want`, `skip`, `verdict`, `accept_selftest`,
+  `reused`, `summary`, `watchnote`, `job`, `add_rows`, `tjob`, `handover`.
 
 : `scripts/api-coverage.sh` (code)
 
@@ -716,7 +717,8 @@ file := "Build-bundle-and-gate-scripts"
   `file_entry`, `raylib_pin`, `toolchain_dir`, `sdk_of`, `lake_packages`, `generator_packages`,
   `inputs`, `write_json`, `value_problems`, `extras`, `bundle_files`, `outputs_doc`, `outputs`,
   `identity_of`, `check`, `report`, `user_strings`, `allowed_strings`, `paths`, `selftest`,
-  `fake_macho`, `argparse_ns`, `quiet`, `raises`, `main`.
+  `fake_macho`, `argparse_ns`, `quiet`, `raises`, `main`, `stamped_slot`, `editor_problems`,
+  `codesign_problem`.
 
 : `scripts/layer-check.sh` (code)
 
@@ -777,7 +779,7 @@ file := "Build-bundle-and-gate-scripts"
   each step timed, then a `PASS/FAIL/SKIP` table. Why not Lean: Shell, not Lean: it is the suite
   runner that chains lake, the harness, the other scripts and the built app, and it must work when
   a build is broken. Licence: Apache-2.0. Defines `now`, `record`, `elapsed`, `have`, `section`,
-  `free`, `locked`, `step`, `reuse`.
+  `free`, `locked`, `step`, `reuse`, `last_passed`, `reuse_bundle`, `mac_selftest`.
 
 : `scripts/mac-window-shot.sh` (code)
 
@@ -865,7 +867,7 @@ file := "Build-bundle-and-gate-scripts"
   names takes no mouse-only flow; an allow-list names the few exceptions with reasons. Why not
   Lean: Python, not Lean: a gate over plain text that must run without a build. Licence:
   Apache-2.0. Defines `flow_errors`, `embed_errors`, `docs_shots_errors`, `check`, `selftest`,
-  `main`.
+  `main`, `runs_inline`, `body_script_errors`, `web_fixture_errors`.
 
 : `scripts/product-check.sh` (code)
 
@@ -1299,7 +1301,8 @@ file := "Test-suites-and-harness"
   `check`, `run`, `attached_under`, `Mounted`, `stand_in`, `hidden`, `finder_flags`, `fresh_tiff`,
   `refuses_test_build`, `builds`, `shipped_image`, `planted`, `moved_icon`, `wrong_icon_position`,
   `missing_picture`, `missing_volume_icon`, `custom_icon_bit_cleared`, `extra_item`,
-  `read_write_form`, `failure_detaches`, `scratch_outside_tmp`, `main`.
+  `read_write_form`, `failure_detaches`, `scratch_outside_tmp`, `main`, `attachments`,
+  `MountWatch`.
 
 : `tests/engine/run.sh` (code)
 
@@ -1340,7 +1343,7 @@ file := "Test-suites-and-harness"
   that cannot be read, damaged manifests and a path out of the app are each reported. Why not Lean:
   Shell, not Lean: it builds the test app with the bundle step's own tools (codesign, the reference
   script, identity.sh) and runs the built `ideil` as a user would. Licence: Apache-2.0. Defines
-  `fixture`, `flip`, `ok`, `run`, `runAs`, `runIn`, `ref`, `variant`, `says`.
+  `fixture`, `flip`, `ok`, `run`, `runAs`, `runIn`, `ref`, `variant`, `says`, `slotat`, `sigat`.
 
 : `tests/build/rebuild-compare.sh` (code)
 

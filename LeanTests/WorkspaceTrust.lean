@@ -80,10 +80,10 @@ def jobTable : List (AppJob × Effect) :=
    (.themeReach .workbench (.cells 1 1) .gui {} {} {} 0, .inProcess),
    -- the theme designer's recipe begin
    (.themeRecipe {} true 0 none, .inProcess),
+   (.themeWork {} .generate none 0, .inProcess),
+   (.themeMap .workbench (.cells 1 1) .gui {} {} 0, .inProcess),
    -- the theme designer's recipe end
-   -- TH8 begin
    (.importTheme p, .inProcess), (.exportTheme {} p, .inProcess)
-   -- TH8 end
    ]
 
 /-- A blueprint operation of every `BlueprintOp` constructor with its effect. -/

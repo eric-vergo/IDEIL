@@ -338,15 +338,22 @@ def helpKey (s : State) (k : Key) : State × Array Cmd :=
   | .home | .ctrlHome => scrollTo 0
   | _ => (s, #[])
 
-/-- After a key, the editor scrolls to its caret (`ensureVisible`), except when the key was for
-another pane (the Explorer, the panel, the infoview: focus there before and after) and left the
-editor's tab, group, caret and text as they were: then the editor keeps the scroll the user gave
-it (as VS Code does). -/
-def revealAfterKey (s before : State) : State :=
-  if s.focus != .editor && before.focus != .editor && s.active == before.active &&
-      s.activeGroup == before.activeGroup && s.buf.cur == before.buf.cur &&
-      s.buf.lineCount == before.buf.lineCount && s.docs.size == before.docs.size then s
-  else s.ensureVisible
+/-- Whether a key or a command that took the state from `before` to `s` (with commands `cmds`)
+brings the editor's view to its caret: it moved the caret, changed the text (`Cmd.docChanged`,
+which also bumps the tab's `EditorDoc.editGen`), switched, opened or closed a tab, changed the
+editor group, or a jump asked for it (`State.centerJump`). -/
+def revealWanted (s before : State) (cmds : Array Cmd) : Bool :=
+  s.centerJump || cmds.contains .docChanged || s.active != before.active ||
+    s.activeGroup != before.activeGroup || s.docs.size != before.docs.size ||
+    s.buf.cur != before.buf.cur || s.buf.lineCount != before.buf.lineCount
+
+/-- After a key or a command, the editor scrolls to its caret (`ensureVisible`) when
+`revealWanted` says so; otherwise it keeps the scroll the user gave it, clamped to the document's
+end (`clampScroll`), as VS Code keeps an editor's scroll for the commands that leave its caret and
+text alone (toggling a pane, the panel, Esc, a copy without a selection). Every key, menu command
+and dialog answer ends here (`keyEvent`, `menuCommand`). -/
+def revealAfterKey (s before : State) (cmds : Array Cmd) : State :=
+  if revealWanted s before cmds then s.ensureVisible else s.clampScroll
 
 /-- The key reducer with modifiers. Clears the transient message on every key, then
 dispatches on mode. -/
@@ -360,8 +367,9 @@ def keyEvent (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
       let (s', cmds) := Command.quit.run s.closeRequestDialog
       (s'.normalizeFocus, cmds)
     else
-    let (s', cmds) := { s with centerJump := false }.dialogKey Command.run d k m
-    (s'.normalizeFocus.findRefresh.ensureVisible.dropStaleAbbrev, cmds)
+    let s := { s with centerJump := false }
+    let (s', cmds) := s.dialogKey Command.run d k m
+    (s'.normalizeFocus.findRefresh.revealAfterKey s cmds |>.dropStaleAbbrev, cmds)
   | none =>
   -- a pending "overwrite?" only survives an immediate second Ctrl-S
   let s := if k == .ctrl 's' then s else s.setOverwriteArmed false
@@ -384,7 +392,7 @@ def keyEvent (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
   let s' := s.navAfterKey s' k m cmds  -- popups follow the key; auto completion
   let s' := s'.normalizeFocus.findRefresh
   -- the find matches follow the edit; a pending abbreviation the key ended is dropped
-  (s'.revealAfterKey s |>.dropStaleAbbrev, cmds)
+  (s'.revealAfterKey s cmds |>.dropStaleAbbrev, cmds)
 
 /-- A menu-bar command. Any open mode (key reference, close/quit prompt), overlay
 (palette, quick pick, prompt, popup), pending chord and the hover/completion popups close
@@ -404,12 +412,12 @@ def menuCommand (s : State) (c : Command) : State × Array Cmd :=
     | _ => let s := { s with mode := .normal, overlay := none, chord? := none, hover? := none,
                              completion? := none, message := "", centerJump := false }
            let (s', cmds) := c.run s
-           (s'.normalizeFocus.findRefresh.ensureVisible.dropStaleAbbrev, cmds)
+           (s'.normalizeFocus.findRefresh.revealAfterKey s cmds |>.dropStaleAbbrev, cmds)
   | _, _ =>
   let s := { s with mode := .normal, overlay := none, chord? := none, hover? := none,
                     completion? := none, message := "", centerJump := false }
   let (s', cmds) := c.run s
-  (s'.normalizeFocus.findRefresh.ensureVisible.dropStaleAbbrev, cmds)
+  (s'.normalizeFocus.findRefresh.revealAfterKey s cmds |>.dropStaleAbbrev, cmds)
 
 /-- The key reducer without modifiers (older tests and callers). -/
 def updateKey (s : State) (k : Key) : State × Array Cmd := s.keyEvent k {}
@@ -553,6 +561,10 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.themePairs k ps) => ThemePreview.pairsMsg s k ps
   | .app (.themeReach k bs) => ThemePreview.reachMsg s k bs
   | .app (.themeRecipe k r o) => s.recipeMsg k r o  -- the designer's recipe
+  | .app (.themeWork k w) => s.workMsg k w  -- a heavier edit's work
+  | .app (.themeMap k mp sh) =>  -- the preview's decoded probe; a press kept meanwhile is made
+    let (s, c) := ThemePreview.mapMsg s k mp sh
+    (s.pickPending, c)
   | .app (.themeDepth k ps) => ThemeCheck.depthMsg s k ps  -- the Check page at a reduced depth
   -- a VS Code colour theme imported (shown in the designer's preview) or exported
   | .app (.themeImported p r? e) => s.themeImportedMsg p r? e

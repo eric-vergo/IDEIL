@@ -204,6 +204,40 @@ private def pure_ (check : Check) : IO Unit := do
       | .error _ => false) ""
   check "PV4 parseManifest: a path out of the source is refused"
     ((parseManifest s!"# identity: x\n{hex}  3  ../A.lean\n".toUTF8).toOption.isNone) ""
+  -- the terminal editor, outside the app's seal: the parts the normalisation leaves out
+  let ident := "0.0.1 (commit x)"
+  let ed := fakeMacho ("code".toUTF8 ++ marker ++ stampedSlot ident) 40
+  check "Verify editor: a stamped, signed editor has no problem" (editorProblems ed ident).isEmpty
+    s!"{editorProblems ed ident}"
+  check "Verify editor: bytes after its signature are a problem"
+    (editorProblems (ed ++ ByteArray.mk (List.replicate 8 0).toArray) ident ==
+      #["8 bytes follow its code signature"]) ""
+  let forged := editorProblems ed "0.0.9-FORGED"
+  check "Verify editor: another identity in its slot is a problem, naming what it says"
+    (forged.size == 1 && forged[0]!.startsWith "its identity is not this build's (it says \"0.0.1")
+    s!"{forged}"
+  check "Verify editor: an unstamped editor, and one without a signature, are problems"
+    (editorProblems (fakeMacho code 40) ident ==
+        #["its identity is not this build's (it says \"\")"] &&
+      (editorProblems (fakeMacho code 40 |>.extract 0 (32 + 72 + 16 + code.size)) ident).contains
+        "its code signature runs past the end of the file") ""
+  check "Verify editor: a file that is not a program has none of these parts"
+    (editorProblems "plain text".toUTF8 ident).isEmpty ""
+  -- the printed report is safe for a terminal: paths, the app and the identity come from outside
+  let evil := "x\x1b]0;PWNED\x07\x1b[2J\x1b[31mred\u0085\u202Egnp.exe"
+  let g : Group := { name := "Other files", verdict := .matches, detail := "1 file" }
+  let r : Report :=
+    { app := s!"/A/{evil}.app", identity := s!"0.0.1 {evil}",
+      groups := #[g.add s!"Contents/Resources/{evil}: not in BUILD-OUTPUTS.json"] }
+  let t := r.text
+  check "Verify text: no control, C1 or bidirectional character reaches the terminal"
+    (t.all fun c => c == '\n' || (c.toNat ≥ 0x20 && c.toNat != 0x7f &&
+      !(0x80 ≤ c.toNat && c.toNat < 0xa0) && Ideil.Core.Invisible.kind? c == none)) t
+  check "Verify text: the planted name still reads, its controls as pictures"
+    ((t.splitOn "Contents/Resources/x␛]0;PWNED␇␛[2J␛[31mred").length == 2) t
+  check "Verify text: what a match shows and what it does not is said"
+    ((t.splitOn VerifyBuild.scopeLine).length == 2 &&
+      (okReport.lines.any (·.startsWith "It finds damage and any change made without signing"))) t
 
 /-- `ideil --verify-build`'s check, run as the job runs it, on `app`. -/
 private def checkApp (app : System.FilePath) : IO Report :=
@@ -296,6 +330,27 @@ private def onApps (check : Check) : IO Unit := do
         (!r.ok && ((group r "Terminal editor").map (·.verdict)) == some .differs &&
           ((group r "Terminal editor").bind (·.problems[0]?)) ==
             some "ideil (beside the app): changed") r.text
+    -- the editor's identity overwritten and signed again; bytes appended after its signature
+    let fo ← variant t "forged"
+    let eb ← IO.FS.readBinFile (fo / "ideil")
+    let some at_ := Ideil.Project.BuildVerify.find? eb Ideil.Project.BuildVerify.marker
+      | check "Verify editor: the test editor has an identity slot" false ""
+    let forgedB := (List.range 12).foldl (fun b i =>
+      b.set! (at_ + 16 + i) ("0.0.9-FORGED".toUTF8[i]!)) eb
+    IO.FS.writeBinFile (fo / "ideil") forgedB
+    discard <| IO.Process.output { cmd := "codesign", args := #["--force", "--sign", "-",
+      (fo / "ideil").toString] }
+    let r ← checkApp (fo / "IDEiL.app")
+    check "Verify editor: an identity overwritten and signed again: the editor differs"
+      (!r.ok && ((group r "Terminal editor").map (·.problems.any
+        (·.startsWith "ideil (beside the app): its identity is not this build's"))) == some true)
+      r.text
+    let ap ← variant t "appended"
+    IO.FS.writeBinFile (ap / "ideil") (eb ++ ByteArray.mk (List.replicate 8 0).toArray)
+    let r ← checkApp (ap / "IDEiL.app")
+    check "Verify editor: bytes appended after its signature: the editor differs"
+      (!r.ok && ((group r "Terminal editor").map (·.problems.contains
+        "ideil (beside the app): 8 bytes follow its code signature")) == some true) r.text
     let real ← IO.FS.realPath (te / "IDEiL.app")
     let r ← checkApp ((te / "IDEiL.app").toString ++ "/.")
     check "PV4 the report names the app's real path" (r.app == real.toString) r.app

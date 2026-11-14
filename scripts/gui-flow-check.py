@@ -15,8 +15,16 @@ flows, which asserted nothing, still passed. This check keeps them honest, from 
   * an `expect` pattern has no run of spaces (the parser joins the words of a step with one space,
     so such a pattern never matches as written);
   * a flow named `*_mouse.txt` is mouse-only: no `key` or `type` step;
+  * a flow that puts a page's code into the Scratchpad (`web <n> click .ideil-scratch-link a`) and
+    then expects result rows checks first that Enter alone is refused (`expect message ~ came from
+    a page`) and runs it with the Scratchpad's Run button (`mouse click @panel.button:Run`): code a
+    page put there runs only on that press, and the books flows once drifted apart on it;
   * `scripts/docs-shots.sh` without names takes no mouse-only flow (`docs_*_mouse.txt` are
     `scripts/gui-smoke.sh`'s flows, not pictures of the manual): its `--list` is read.
+  * no page the flows serve from `tests/fixtures/web/` has an inline script that would run in its
+    body (`<script>` without `src`, of a script type): the server's content policy runs only the
+    inline scripts of a page's head, so such a script never runs and its flow waits for nothing.
+    `served-policy.html` keeps one there on purpose (the policy's own test).
 
 The allow-lists below name the few files that must keep a position or may go without an `expect`,
 each with its reason.
@@ -36,6 +44,24 @@ import tempfile
 RAW = re.compile(r"\b(?:mouse (?:press|release|click|drag|wheel|hwheel) \d+ \d+|move \d+ \d+)\b")
 # A step that acts on the app.
 ACTION = ("key", "type", "mouse", "move", "menu", "web")
+
+# A step that puts a page's code into the Scratchpad; the step that shows Enter alone refused; the
+# press that runs it; an expect of the Scratchpad's result rows (not `=` empty, not `!~`).
+PAGE_FILL = re.compile(r"^web \d+ click \.ideil-scratch-link a$")
+PAGE_REFUSED = re.compile(r"^expect (?:\d+ )?message ~ came from a page")
+PAGE_RUN = re.compile(r"^mouse (?:click|press) @panel\.button:Run$")
+ROWS = re.compile(r"^expect (?:\d+ )?scratchrows ~ \S")
+
+# The served test pages, and the pages that keep a body script on purpose, with the reason.
+WEB_FIXTURES = "tests/fixtures/web"
+ALLOW_BODY_SCRIPT = {
+    "tests/fixtures/web/served-policy.html":
+        "the content policy's own test: a script element in the body must not run",
+}
+SCRIPT_TAG = re.compile(r"<script(?=[\s/>])([^>]*)>", re.I)
+HEAD_END = re.compile(r"</head(?=[\s/>])|<body(?=[\s/>])", re.I)
+ATTR = re.compile(r"([^\s=/>]+)(?:\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+))?")
+SCRIPT_TYPES = ("javascript", "ecmascript", "jscript", "livescript")
 
 # Files that may keep a window position, with the reason.
 ALLOW_POSITIONS = {
@@ -63,11 +89,25 @@ def flow_errors(rel, text):
     acts = False
     expects = 0
     mouse_only = os.path.basename(rel).endswith("_mouse.txt")
+    # after a page's fill: whether the refusal of Enter was checked and the Run button pressed
+    page = None
     for n, line in enumerate(text.splitlines(), 1):
         t = line.strip()
         if not t or t.startswith("#"):
             continue
         w = t.split(" ", 1)[0]
+        if PAGE_FILL.match(t):
+            page = {"refused": False, "run": False}
+        elif page is not None and PAGE_REFUSED.match(t):
+            page["refused"] = True
+        elif page is not None and PAGE_RUN.match(t):
+            page["run"] = page["refused"]
+        elif page is not None and ROWS.match(t):
+            if not page["run"]:
+                errs.append("%s:%d: code a page put into the Scratchpad expects result rows without "
+                            "first checking that Enter is refused (expect message ~ came from a page) "
+                            "and pressing @panel.button:Run: %s" % (rel, n, t))
+            page = None
         if w in ACTION:
             acts = True
         if w == "expect":
@@ -98,6 +138,48 @@ def embed_errors(rel, text):
             before = line[:m.start()]
             if before.count('"') % 2 == 1 or before.count("'") % 2 == 1:
                 errs.append("%s:%d: a printed step aims at a window position: %s" % (rel, n, m.group(0)))
+    return errs
+
+
+def runs_inline(attrs):
+    """Whether a script start tag's attribute text names an inline script that runs: no `src`, and
+    no type or a script type (the server's `Serve.runsInline`)."""
+    found = {m.group(1).lower(): (m.group(2) or "").strip("\"'") for m in ATTR.finditer(attrs)}
+    if "src" in found:
+        return False
+    ty = found.get("type")
+    if ty is None:
+        return True
+    ty = ty.strip().lower()
+    return ty in ("", "module", "importmap") or any(k in ty for k in SCRIPT_TYPES)
+
+
+def body_script_errors(rel, text):
+    """The inline scripts of the served page `rel` that would run but sit after its head's end (the
+    first `</head` or `<body` tag), where the content policy lets no inline script run."""
+    if rel in ALLOW_BODY_SCRIPT:
+        return []
+    end = HEAD_END.search(text)
+    if end is None:
+        return []
+    errs = []
+    for m in SCRIPT_TAG.finditer(text, end.start()):
+        if runs_inline(m.group(1)):
+            n = text.count("\n", 0, m.start()) + 1
+            errs.append("%s:%d: an inline script in the page's body never runs under the content "
+                        "policy (only the head's inline scripts do): move it into the head" % (rel, n))
+    return errs
+
+
+def web_fixture_errors(root):
+    """The faults of every served page under `tests/fixtures/web/` (`body_script_errors`)."""
+    top = os.path.join(root, WEB_FIXTURES)
+    errs = []
+    if os.path.isdir(top):
+        for f in sorted(os.listdir(top)):
+            if f.endswith((".html", ".htm")):
+                with open(os.path.join(top, f), encoding="utf-8", errors="replace") as h:
+                    errs += body_script_errors(WEB_FIXTURES + "/" + f, h.read())
     return errs
 
 
@@ -139,7 +221,8 @@ def check(root):
                 srcs += 1
                 with open(p, encoding="utf-8", errors="replace") as h:
                     errs += embed_errors(rel, h.read())
-    stale = [k for k in list(ALLOW_POSITIONS) + list(ALLOW_NO_EXPECT)
+    errs += web_fixture_errors(root)
+    stale = [k for k in list(ALLOW_POSITIONS) + list(ALLOW_NO_EXPECT) + list(ALLOW_BODY_SCRIPT)
              if not os.path.exists(os.path.join(root, k))]
     errs += ["%s: on an allow-list but missing (remove its row)" % k for k in stale]
     errs += docs_shots_errors(root)
@@ -157,6 +240,11 @@ def selftest():
         "clean_mouse.txt": ("mouse press @tab:a.lean\nmouse drag @sash:sidebar by 56 0\n"
                             "expect tab = a.lean\nquit\n", None),
         "idle.txt": ("resize 140 40\nwait 800\nquit\n", None),
+        "page_enter.txt": ("web 1 click .ideil-scratch-link a\nkey Enter\n"
+                           "expect 5000 scratchrows ~ cmd:\n", "came from a page"),
+        "page_run.txt": ("web 1 click .ideil-scratch-link a\nexpect scratchrows =\nkey Enter\n"
+                         "expect message ~ came from a page\nmouse click @panel.button:Run\n"
+                         "expect 5000 scratchrows ~ cmd:\n", None),
     }
     bad = []
     with tempfile.TemporaryDirectory(prefix="gui-flow-check.") as t:
@@ -193,6 +281,18 @@ def selftest():
         got = docs_shots_errors(t)
         if got:
             bad.append("docs-shots: the real script takes a mouse-only flow: %s" % got)
+    # served pages: a body script that runs, one in the head, data and a page with a source
+    pages = {
+        "body.html": ("<html><head><title>x</title></head>\n<body>\n<script>t()</script></body>", True),
+        "nohead.html": ("<html><body><script type='module'>t()</script></body>", True),
+        "head.html": ("<html><head><script>t()</script></head><body><p>x</p></body>", False),
+        "data.html": ("<html><head></head><body><script type=\"application/json\">{}</script>"
+                      "<script src=\"a.js\"></script></body>", False),
+    }
+    for f, (text, want) in pages.items():
+        got = body_script_errors(WEB_FIXTURES + "/" + f, text)
+        if bool(got) != want:
+            bad.append("served page %s: %s" % (f, got or "no body script caught"))
     for b in bad:
         print("gui-flow-check selftest:", b)
     print("gui-flow-check selftest: %s" % ("FAIL" if bad else "PASS"))

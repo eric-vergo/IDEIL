@@ -418,12 +418,15 @@ def specificity? (parts stack : Array String) : Option (Nat × Nat) := Id.run do
   let some last := parts.back? | return none
   let some inner := stack.back? | return none
   if !scopeMatches last inner then return none
+  -- `i`: the scopes below the last one matched, searched from the innermost outwards
   let mut i := stack.size - 1
   for p in parts.pop.reverse do
     let mut found := false
-    while i > 0 && !found do
+    for _ in [0:i] do
       i := i - 1
-      if scopeMatches p stack[i]! then found := true
+      if scopeMatches p (stack.getD i "") then
+        found := true
+        break
     if !found then return none
   return some ((last.splitOn ".").length, parts.size - 1)
 

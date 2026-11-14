@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Ideil.Term.Screen
 
 /-!
 # Verify This Build: the report and its text
@@ -17,6 +18,12 @@ record (`BUILD-INPUTS.json`), the programs, the other files, the manual, the ter
 the app and the signature. Each group says whether it matches, how many files it covers and, when
 it differs, its first problem (a path and what is wrong with it); `Report.text` lists every
 problem.
+
+What the check can show is said in the report (`scopeLine`): damage, and changes by anyone who
+does not sign the app again; not a change by someone who can sign it again, since the signature is
+ad hoc. The printed form is safe for a terminal: every character of `Report.text` goes through the
+terminal UI's rule (`Ideil.Term.Screen.safeChar`), so a file name the app holds cannot send a
+control sequence (`safeLine`).
 
 The Lean toolchain's runtime libraries are not part of the app: the engine checks them against the
 hashes recorded at build time when it starts (`Ideil.Engine.SharedRuntime`), and the report says
@@ -109,6 +116,16 @@ def title : String := "Verify This Build"
 def runtimeLine : String :=
   "The Lean toolchain's runtime is not in the app: the engine checks it each time it starts."
 
+/-- What a match shows and what it does not: the signature is ad hoc, with no signer to check. -/
+def scopeLine : String :=
+  "It finds damage and any change made without signing again; the signature is ad hoc, so \
+  someone who can change the app and sign it again can make it match."
+
+/-- `l` as the terminal UI shows it (`Ideil.Term.Screen.safeChar` for every character): no
+control character (C0, DEL, C1), no bidirectional or invisible character, so a printed line cannot
+move the cursor, retitle the terminal, clear the screen or reorder what follows. -/
+def safeLine (l : String) : String := l.map Ideil.Term.Screen.safeChar
+
 /-- Where the manual says more (the toolchain check included). -/
 def manualLine : String := "Details: Help ▸ Documentation ▸ This Build."
 
@@ -180,6 +197,10 @@ def groupLine (g : Group) : String :=
   let v := g.verdict.word
   s!"{name}{v}{String.ofList (List.replicate (12 - min 12 v.length) ' ')}{g.detail}"
 
+/-- The character columns where `groupLine`'s verdict and detail start (the dialog's table
+stops, `Dialog.stops`). -/
+def groupStops : Array Nat := #[16, 28]
+
 /-- The dialog's body, each line at most `w` characters: the verdict, the identity, one line per
 group (and under a group that differs, its first problem), the runtime line, where to read more. -/
 def lines (r : Report) (w : Nat := 76) : Array String := Id.run do
@@ -192,10 +213,11 @@ def lines (r : Report) (w : Nat := 76) : Array String := Id.run do
       if let some p := g.problems[0]? then
         let more := if g.count > 1 then s!" (and {commas (g.count - 1)} more)" else ""
         out := out.push ("  first: " ++ clip s!"{p}{more}" (w - min w 9))
-  return out.push "" ++ wrap runtimeLine w ++ wrap manualLine w
+  return out.push "" ++ wrap scopeLine w ++ wrap runtimeLine w ++ wrap manualLine w
 
 /-- The whole report as text (`ideil --verify-build`): the verdict, the app and its identity, every
-group with every problem it kept, and the runtime line. -/
+group with every problem it kept, what a match shows and the runtime line; every line safe for a
+terminal (`safeLine`: the paths, the app's path and the identity come from outside). -/
 def text (r : Report) : String := Id.run do
   let mut out := #[r.headline]
   if !r.app.isEmpty then out := out.push s!"App: {r.app}"
@@ -205,8 +227,9 @@ def text (r : Report) : String := Id.run do
     for p in g.problems do out := out.push s!"  {p}"
     if g.count > g.problems.size then
       out := out.push s!"  … and {commas (g.count - g.problems.size)} more"
+  out := out.push scopeLine
   out := out.push runtimeLine
-  return "\n".intercalate out.toList
+  return "\n".intercalate (out.map safeLine).toList
 
 end Report
 

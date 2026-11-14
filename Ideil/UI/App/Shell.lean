@@ -35,6 +35,10 @@ structure Hooks where
   the cursor are asked for and their answer shown between the polls. Cheap; returns updates
   to merge into the state. -/
   pollGoals : State → IO (Array EngineUpdate) := fun _ => pure #[]
+  /-- Called on every tick, after `pollGoals`, with the current state: a workspace symbol query
+  starts in the tick of its key and its answer is shown in the first tick after it came. Cheap;
+  returns updates to merge into the state. -/
+  pollSymbols : State → IO (Array EngineUpdate) := fun _ => pure #[]
   /-- Called after a tick's keys were processed if the buffer text changed. -/
   onDocChanged : State → IO Unit := fun _ => pure ()
   /-- Called after a successful save. Returns updates to merge (e.g. a pending
@@ -111,8 +115,9 @@ structure Shell where
   inputAt : Nat := 0
   /-- GUI: when the last frame was drawn (ms). -/
   frameAt : Nat := 0
-  /-- GUI: the goals an engine answer brought changed what the infoview shows: the next frame is
-  drawn at once, as for input, not paced as background work. -/
+  /-- GUI: the goals an engine answer brought changed what the infoview shows, or a workspace
+  symbol search answered: the next frame is drawn at once, as for input, not paced as background
+  work. -/
   answerFrame : Bool := false
   /-- GUI: when Alt-` (the grave dead key) was last pressed (ms). -/
   deadGraveAt : Option Nat := none

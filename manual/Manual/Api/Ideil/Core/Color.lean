@@ -23,7 +23,8 @@ shortTitle := "Core.Color"
 
 *Proved properties:* {ref "proved-IdeilProofs.Core.Color"}[The contrast solver and hex colours]:
 `hex_toList`, `solveL_ok_colour`, `solveL_ok_meets`, `solveL_unreachable`;
-{ref "proved-IdeilProofs.UI.ThemeRecipe"}[The theme recipe's Fix and seeds]: `fixPairIn_fixed`
+{ref "proved-IdeilProofs.UI.ThemeRecipe"}[The theme designer's Fix and the recipe's seeds]:
+`fixJointOn_fixed`, `fixOn_fixed`
 
 {apiModule Ideil.Core.Color}
 

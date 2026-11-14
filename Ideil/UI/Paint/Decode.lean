@@ -272,6 +272,12 @@ structure Ctx where
 /-- Whether the frame is a GUI frame (its colours resolved with a palette). -/
 @[inline] def Ctx.gui (x : Ctx) : Bool := !x.realPal.isEmpty
 
+/-- Whether a colour is white or black (the two text colours `ThemePalette.controlText` chooses
+from). -/
+def blackOrWhite : Color → Bool
+  | .rgb 255 255 255 | .rgb 0 0 0 => true
+  | _ => false
+
 /-- What is drawn at one element: the probe frame's colour `v` and the real frame's `r`, with the
 palette default `dflt`, the op's alpha (255 for cells) and whether it is a shadow. -/
 def classify (x : Ctx) (v r : Color) (dflt alpha : Nat) (shadow : Bool) : Source :=
@@ -289,7 +295,12 @@ def classify (x : Ctx) (v r : Color) (dflt alpha : Nat) (shadow : Bool) : Source
           let (k, ch) := defaultSlot dflt
           .viaDefault k ch
         else .derived .branch
-      | .rgb .. => if v == r then .fixed r else .derived (computedSite x.book x.edFg? wv)
+      | .rgb .. =>
+        if v == r then .fixed r
+        -- white or black on a control the theme gives no text colour, chosen against its fill
+        -- (`ThemePalette.controlText`): the probe's coded fill can choose the other one
+        else if blackOrWhite v && blackOrWhite r then .derived .readable
+        else .derived (computedSite x.book x.edFg? wv)
       | .idx n => if n ≥ 16 then .fixed v else
         if wordIn x.realPal v dflt == wr then .ansi n else .derived .branch
       | _ =>
@@ -528,10 +539,14 @@ def skeleton (scr : Screen) (fr : Frame) (gui : Bool) : SlotMap := Id.run do
       let box := match clips with | c :: _ => c.inter raw | [] => raw
       let role := opRole op
       if ops.isEmpty then shell := e
+      let edge := match (opBase op).2.2 with | .stroke _ _ _ _ _ t .. => max t 1 | _ => 0
       let bgElem := if role == .surface then e else
         let (cx, cy) := box.centre
-        surfaceAt rects base over cx cy shell
-      let edge := match (opBase op).2.2 with | .stroke _ _ _ _ _ t .. => max t 1 | _ => 0
+        let under := surfaceAt rects base over cx cy shell
+        -- an outline drawn apart from the fill it surrounds (a focus ring two points outside a
+        -- button) is on what lies under its line, the middle of its left edge
+        let apart := edge > 0 && rects.any fun (rb, re, _) => re == under && rb.x ≥ box.x + 2
+        if apart then surfaceAt rects base over box.x cy shell else under
       ops := ops.push { box, role, over, elem := e, bgElem, edge }
       match (opBase op).2.2 with
       | .rect .. | .rule .. => rects := rects.push (box, e, over)
@@ -541,7 +556,9 @@ def skeleton (scr : Screen) (fr : Frame) (gui : Bool) : SlotMap := Id.run do
     for d in scr.decos do
       let (b, _) := decoBox d
       let role : Role := match d with | .boxFill .. => .surface | _ => .line
-      let bgElem := if role == .surface then e else 2 * (b.y * scr.cols + b.x)
+      -- a frame's line is on the cells under the middle of its left edge, not its corner (a
+      -- menu's frame passes over its selected first row only at its top)
+      let bgElem := if role == .surface then e else 2 * ((b.y + b.h / 2) * scr.cols + b.x)
       ops := ops.push { box := b, role, over := true, elem := e, bgElem }
       e := e + 1
     -- the text cursor: a bar at its point, or its cell

@@ -28,6 +28,8 @@ shortTitle := "UI.RunVerify"
 tag := "api-Ideil.UI.RunVerify-defs"
 %%%
 
+{apiDecl Ideil.UI.State.pixelWidth}
+
 {apiDecl Ideil.UI.State.verifyWidth}
 
 {apiDecl Ideil.UI.State.verifyRunningDialog}

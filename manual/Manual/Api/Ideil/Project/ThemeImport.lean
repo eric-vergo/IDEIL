@@ -42,6 +42,8 @@ tag := "api-Ideil.Project.ThemeImport-types"
 
 {apiDecl Ideil.Project.ThemeImport.TokenOut}
 
+{apiDecl Ideil.Project.ThemeImport.ExportResult}
+
 # Definitions
 %%%
 tag := "api-Ideil.Project.ThemeImport-defs"

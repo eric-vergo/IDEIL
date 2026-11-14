@@ -81,6 +81,8 @@ tag := "api-Ideil.UI.Paint.Decode-defs"
 
 {apiDecl Ideil.UI.Paint.Ctx.gui}
 
+{apiDecl Ideil.UI.Paint.blackOrWhite}
+
 {apiDecl Ideil.UI.Paint.classify}
 
 {apiDecl Ideil.UI.Paint.classifyOwner}

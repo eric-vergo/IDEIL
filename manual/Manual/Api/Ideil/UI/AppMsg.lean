@@ -13,6 +13,8 @@ import Ideil.UI.AppMsg
 open Verso.Genre Manual
 open IdeilManual
 
+set_option maxRecDepth 32768
+
 #doc (Manual) "Ideil.UI.AppMsg" =>
 %%%
 tag := "api-Ideil.UI.AppMsg"

@@ -33,6 +33,8 @@ tag := "api-Ideil.Project.ThemeFile-types"
 
 {apiDecl Ideil.Project.ThemeFile.Contents}
 
+{apiDecl Ideil.Project.ThemeFile.AtLaunch}
+
 # Definitions
 %%%
 tag := "api-Ideil.Project.ThemeFile-defs"
@@ -64,17 +66,47 @@ tag := "api-Ideil.Project.ThemeFile-defs"
 
 {apiDecl Ideil.Project.ThemeFile.reconcile}
 
+{apiDecl Ideil.Project.ThemeFile.fnv1a64}
+
+{apiDecl Ideil.Project.ThemeFile.hex16}
+
+{apiDecl Ideil.Project.ThemeFile.slotDigest}
+
+{apiDecl Ideil.Project.ThemeFile.recipeDigest}
+
+{apiDecl Ideil.Project.ThemeFile.digestKey}
+
+{apiDecl Ideil.Project.ThemeFile.digestLine}
+
+{apiDecl Ideil.Project.ThemeFile.digestOf?}
+
+{apiDecl Ideil.Project.ThemeFile.digestLine?}
+
+{apiDecl Ideil.Project.ThemeFile.scanAll}
+
 {apiDecl Ideil.Project.ThemeFile.scan}
+
+{apiDecl Ideil.Project.ThemeFile.withSlotNames}
 
 {apiDecl Ideil.Project.ThemeFile.ofText}
 
+{apiDecl Ideil.Project.ThemeFile.specOfText}
+
 {apiDecl Ideil.Project.ThemeFile.toText}
+
+{apiDecl Ideil.Project.ThemeFile.unreadNote}
+
+{apiDecl Ideil.Project.ThemeFile.readText?}
 
 {apiDecl Ideil.Project.ThemeFile.read?}
 
 {apiDecl Ideil.Project.ThemeFile.readContents?}
 
+{apiDecl Ideil.Project.ThemeFile.launchNote}
+
 {apiDecl Ideil.Project.ThemeFile.badLinesReport}
+
+{apiDecl Ideil.Project.ThemeFile.chooseOf}
 
 {apiDecl Ideil.Project.ThemeFile.choose}
 
@@ -84,16 +116,24 @@ tag := "api-Ideil.Project.ThemeFile-defs"
 
 {apiDecl Ideil.Project.ThemeFile.saveWith}
 
-{apiDecl Ideil.Project.ThemeFile.keptRecipe}
-
-{apiDecl Ideil.Project.ThemeFile.save}
-
 {apiDecl Ideil.Project.ThemeFile.saveRecipe}
-
-{apiDecl Ideil.Project.ThemeFile.saveHome}
 
 {apiDecl Ideil.Project.ThemeFile.designerRecipe}
 
+{apiDecl Ideil.Project.ThemeFile.keptRecipe}
+
+{apiDecl Ideil.Project.ThemeFile.saveRecipeFor}
+
+{apiDecl Ideil.Project.ThemeFile.save}
+
+{apiDecl Ideil.Project.ThemeFile.saveHome}
+
 {apiDecl Ideil.Project.ThemeFile.followOf}
 
+{apiDecl Ideil.Project.ThemeFile.followOfText}
+
 {apiDecl Ideil.Project.ThemeFile.loadFollow}
+
+{apiDecl Ideil.Project.ThemeFile.atLaunchOf}
+
+{apiDecl Ideil.Project.ThemeFile.atLaunch}

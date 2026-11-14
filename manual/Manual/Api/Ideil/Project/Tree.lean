@@ -102,6 +102,10 @@ tag := "api-Ideil.Project.Tree-defs"
 
 {apiDecl Ideil.Project.Tree.trashAvailable}
 
+{apiDecl Ideil.Project.Tree.trashName}
+
+{apiDecl Ideil.Project.Tree.trashNameTries}
+
 {apiDecl Ideil.Project.Tree.trashWith}
 
 {apiDecl Ideil.Project.Tree.trash}

@@ -170,6 +170,10 @@ def afterTick (hooks : Hooks) (pf : Platform) (sh : Shell) (pollMs : Nat := 0) :
     let answer :=
       st.cur.info.goals != sh.st.cur.info.goals || st.cur.info.stale != sh.st.cur.info.stale
     sh := { sh with st, needFrame := true, answerFrame := sh.answerFrame || answer }
+  -- the workspace symbol searches on every tick: a query starts in the tick of its key, an
+  -- answer (which wakes the loop) is drawn at once, also after a slow first load of the index
+  for u in ← hooks.pollSymbols sh.st do
+    sh := { sh with st := sh.st.applyEngineUpdate u, needFrame := true, answerFrame := true }
   return sh
 
 /-- The answers of the finished `Cmd.io` jobs (the shared loop's inbox), after what running jobs

@@ -35,7 +35,10 @@ it, one under the home directory as `~/...`, and `check` refuses a manifest hold
 
 `check` re-hashes the bundle against BUILD-OUTPUTS.json, checks both manifests' form, that the
 outputs name the inputs' hash, that the Info.plist identity names it too, and (`--same`) that a
-bundle file and a build file have the same normalised hash. `paths` finds `/Users/` strings in
+bundle file and a build file have the same normalised hash. A program beside the bundle (`--extra`,
+the terminal editor, outside the bundle's seal) is also checked in the parts its normalised hash
+leaves out (`editor_problems`): its identity slot holds exactly the Info.plist identity and its `#`
+padding, nothing follows its code signature, and `/usr/bin/codesign --verify --strict` accepts it. `paths` finds `/Users/` strings in
 binaries; one is allowed only when the toolchain's own libraries (lib/lean/*.a) hold the same
 string (the Lean release's build paths). Exit status: 0 when all is well, 1 on a problem (each is
 printed), 2 on bad usage.
@@ -170,6 +173,48 @@ def normal_macho(data):
             data[linkedit + 32:linkedit + 40] = bytes(8)
             data[linkedit + 48:linkedit + 56] = bytes(8)
     return reset_slot(data)
+
+
+def stamped_slot(identity):
+    """The identity slot's bytes for identity, as scripts/identity.sh stamp writes them."""
+    ident = identity.encode()
+    return ident + b"#" * max(0, SLOT - len(ident))
+
+
+def editor_problems(data, identity):
+    """What is wrong with a program beside the bundle (the terminal editor) in the parts the
+    normalisation leaves out: a Mach-O file must carry a code signature that ends the file, and its
+    identity slot must hold exactly stamped_slot(identity). Not a Mach-O file: nothing."""
+    cmds = macho_load_commands(data)
+    if cmds is None:
+        return []
+    out = []
+    if cmds[1] is None:
+        out.append("it carries no code signature")
+    else:
+        dataoff, datasize = struct.unpack_from("<II", data, cmds[1] + 8)
+        if len(data) > dataoff + datasize:
+            out.append(f"{len(data) - dataoff - datasize} bytes follow its code signature")
+        elif len(data) < dataoff + datasize:
+            out.append("its code signature runs past the end of the file")
+    at = data.find(MARKER)
+    if at < 0:
+        out.append("it holds no identity slot")
+    elif data[at + len(MARKER):at + len(MARKER) + SLOT] != stamped_slot(identity):
+        out.append("its identity is not this build's")
+    return out
+
+
+def codesign_problem(path):
+    """The first complaint of `/usr/bin/codesign --verify --strict path`, or None when it passes
+    (or there is no codesign)."""
+    if not os.path.exists("/usr/bin/codesign"):
+        return None
+    r = subprocess.run(["/usr/bin/codesign", "--verify", "--strict", path], capture_output=True,
+                       text=True)
+    if r.returncode == 0:
+        return None
+    return (r.stderr.strip().splitlines() or [f"exit {r.returncode}"])[0]
 
 
 def file_entry(path):
@@ -406,6 +451,13 @@ def check(args):
     for name, entry in now["extra"].items():
         if outp.get("extra", {}).get(name) != entry:
             problems.append(f"{name}: differs from {OUTPUTS_NAME}")
+        if entry["macho"]:
+            path = extras(args.extra)[name]
+            with open(path, "rb") as f:
+                problems += [f"{name}: {p}" for p in editor_problems(f.read(), ident)]
+            why = codesign_problem(path)
+            if why:
+                problems.append(f"{name}: its signature: {why}")
     for rel, path in extras(args.same).items():
         a = now["files"].get(rel) or now["extra"].get(rel)
         if a is None or a["sha256"] != file_entry(path)["sha256"]:
@@ -502,6 +554,14 @@ def selftest(_args):
         expect("two signatures of one binary normalise to the same bytes",
                normal_macho(signed1) == normal_macho(signed2) and len(signed1) != len(signed2))
         expect("a signed binary's code is kept", normal_macho(fake_macho(b"cod2" + slot, 40)) != normal_macho(signed1))
+        ident = "0.0.1 (commit x)"
+        editor = fake_macho(b"code" + MARKER + stamped_slot(ident), 40)
+        expect("a stamped, signed editor has no problem", editor_problems(editor, ident) == [])
+        expect("bytes after the editor's signature are caught",
+               editor_problems(editor + b"\0" * 8, ident) == ["8 bytes follow its code signature"])
+        expect("an editor with another identity is caught",
+               editor_problems(editor, "0.0.9-FORGED") == ["its identity is not this build's"])
+        expect("an unstamped editor is caught", editor_problems(signed1, ident) == ["its identity is not this build's"])
         app = os.path.join(d, "X.app")
         os.makedirs(os.path.join(app, "Contents/Resources"))
         with open(os.path.join(app, "Contents/Resources/f.txt"), "w") as f:
