@@ -91,12 +91,15 @@ structure ReachKey where
   valueKey : UInt64
   /-- The spec's owner-probe key (`Paint.ownerKey`). -/
   ownerKey : UInt64
+  /-- A digest of the slot channels nudged: the selection's and those that follow it through a
+  link (a link made or removed changes the reach though no colour changes). -/
+  follow : UInt64 := 0
 deriving BEq, Inhabited
 
 /-- A digest of what a reach was made for (`AppJob.themeReach` carries it). -/
 def ReachKey.digest (k : ReachKey) : UInt64 :=
   mixHash (mixHash (hash (reprStr k.sel)) (hash k.scene))
-    (mixHash (hash k.size) (mixHash k.valueKey k.ownerKey))
+    (mixHash (hash k.size) (mixHash k.valueKey (mixHash k.ownerKey k.follow)))
 
 /-- The visible scene, built and prepared once per scene, size and front end, reached through
 closures over the built state, so that this type names no `State`. -/
@@ -141,6 +144,9 @@ structure Cache where
   map : Paint.SlotMap
   /-- The value-probe and owner-probe keys `map` was decoded for. -/
   mapKeys : UInt64 × UInt64
+  /-- Whether `map` is being decoded by the map job (`AppJob.themeMap`): it is empty meanwhile,
+  so nothing is pointed at in the preview until it arrives. -/
+  mapPending : Bool := false
   /-- The visible frame's shape digest (`Paint.shapeDigest`): an owner column is merged only into a
   map of this shape. -/
   shape : UInt64

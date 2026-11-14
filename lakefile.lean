@@ -1067,3 +1067,4 @@ test_libs
   | StringSequencesTests StringSequences  -- string control sequences in the input are never keys
   | SettingsFilesTests SettingsFiles  -- the settings folder's bounded reader and safe writer
   -- FX-THb end
+  | ThFixesTests ThFixes  -- the theme designer's fixes from its review and QA pass

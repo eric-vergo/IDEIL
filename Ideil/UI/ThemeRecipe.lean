@@ -31,8 +31,10 @@ plus the fewest overrides that make `derive` reproduce it exactly.
 * `ThemeRecipe.derive`: the spec of a recipe in a mode.
 * `ThemeRecipe.fit`: a spec to a recipe; `derive (fit sp m) m == sp.complete` for every spec.
 * `ThemeRecipe.setOverride`, `reset`, `pin`, `unpin`, `link?`, `unlink`, `setSeed`: edits.
-* `ThemeRecipe.fixPairIn`, `ThemeRecipe.fixPair`: the one-click Fix, lightness only, on either side
-  of the surface; `ThemeRecipe.fixJointIn`: every pair of one foreground fixed together.
+* `ThemeRecipe.fixOn`: the designer's Fix of one measured pair, lightness only, on either side of
+  the surface, on the channel that draws the ink; `ThemeRecipe.fixJointOn`: every measured pair of
+  one ink fixed together (Fix all); `ThemeRecipe.fixJointIn`: every declared pair of one foreground
+  fixed together (generating the other mode).
 * `ThemeRecipe.pair`: the other mode's overrides re-solved from this mode's;
   `ThemeRecipe.pairUp`: the other mode generated (re-solved, then every contrast target this mode
   meets met there too), making the recipe a pair.
@@ -234,6 +236,7 @@ structure Env where
   /-- For each slot whose background rule is a tint (by `index`): that tint, and the neutral text
   is solved against while the slot shows it (`solveSurface`). -/
   tints : Array (Option (Rgb × Rgb))
+deriving Repr, BEq, Inhabited
 
 /-- The background of the mode (`S0`). -/
 def Env.s0 (e : Env) : Rgb := e.r.seeds.get .background e.m
@@ -501,6 +504,14 @@ def derive (r : ThemeRecipe) (m : ThemeMode := r.mode) : ThemeSpec :=
   { name := r.name m, radiusPx := r.radiusPx,
     styles := ThemeSlot.all.map fun sl => (sl, styleIn e bgs sl memo) }
 
+/-- The spec of the recipe in its mode (`derive`) with the environment it was evaluated in. -/
+def deriveEnv (r : ThemeRecipe) : ThemeSpec × Env :=
+  let e := env r r.mode
+  let bgs := bgTable e
+  let memo := memoOf e bgs
+  ({ name := r.name r.mode, radiusPx := r.radiusPx,
+     styles := ThemeSlot.all.map fun sl => (sl, styleIn e bgs sl memo) }, e)
+
 /-- The rule's style of a slot in mode `m`, ignoring its own override and link (what reset gives,
 with the other slots as they are). -/
 def ruleStyle (r : ThemeRecipe) (m : ThemeMode) (sl : ThemeSlot) : Style :=
@@ -538,9 +549,8 @@ def readsOf (r : ThemeRecipe) (sl : ThemeSlot) : List ThemeSlot :=
 def dependsOn (r : ThemeRecipe) (sl : ThemeSlot) : Array Bool := Id.run do
   let mut set := ThemeSlot.all.map (· == sl)
   let mut todo := [sl]
-  let mut fuel := fuelSlots * fuelSlots
-  while fuel > 0 do
-    fuel := fuel - 1
+  -- each slot enters the work list at most once
+  for _ in [0:fuelSlots * fuelSlots] do
     match todo with
     | [] => break
     | x :: rest =>
@@ -582,6 +592,43 @@ def unpin (r : ThemeRecipe) (sl : ThemeSlot) : ThemeRecipe :=
 def follows (r : ThemeRecipe) (sl : ThemeSlot) : List ThemeSlot :=
   (r.linkOf? sl).toList ++ ((rule sl).fg.links ++ (rule sl).bg.links).map (·.1)
 
+/-- The slot channel that channel `c` of slot `t` takes its value from in mode `m`, as `derive`
+follows it: the slot it is linked to (on the same channel, when `t` draws that channel), else the
+channel its rule links to; `none` when `t` has an override in `m` or its rule reads no other
+channel. -/
+def readsCh (r : ThemeRecipe) (m : ThemeMode) (t : ThemeSlot) (c : Ch) : Option (ThemeSlot × Ch) :=
+  if (r.override? m t).isSome then none else
+  let uses := if c == .fg then t.paints.usesFg else t.paints.usesBg
+  let ruleLink : Option (ThemeSlot × Ch) := match ((rule t).get c).inMode m with
+    -- a background rule reads only backgrounds (`bgRule`)
+    | .link u c' => if c == .bg && c' == .fg then none else some (u, c')
+    | _ => none
+  match r.linkOf? t with
+  | some u => if uses then some (u, c) else ruleLink
+  | none => ruleLink
+
+/-- The slot channels whose value in mode `m` follows one of `start`'s, through recipe links and
+the rules' links (`readsCh`), transitively, `start` included; in slot order, the foreground before
+the background. An edit of a channel in `start` changes these with it. -/
+def followers (r : ThemeRecipe) (m : ThemeMode) (start : Array (ThemeSlot × Ch)) :
+    Array (ThemeSlot × Ch) := Id.run do
+  -- channel `i` is slot `i / 2`'s foreground (even) or background (odd)
+  let chs : Array (ThemeSlot × Ch) := ThemeSlot.all.flatMap fun t => #[(t, .fg), (t, .bg)]
+  let reads := chs.map fun (t, c) => r.readsCh m t c
+  let idx (t : ThemeSlot) (c : Ch) : Nat := 2 * t.index + (if c == .fg then 0 else 1)
+  let mut set := chs.map start.contains
+  -- each pass adds the channels one link further on; a chain is at most `fuelSlots` long
+  for _ in [0:fuelSlots] do
+    let mut more := false
+    for i in [0:chs.size] do
+      if set.getD i true then continue
+      if let some (u, c') := reads.getD i none then
+        if set.getD (idx u c') false then
+          set := set.set! i true
+          more := true
+    if !more then break
+  return (chs.zip set).filterMap fun (p, b) => if b then some p else none
+
 /-- Whether following links (the recipe's and the rules') from `x` reaches `target`. -/
 def reaches (r : ThemeRecipe) (target : ThemeSlot) : Nat → ThemeSlot → Bool
   | 0, _ => true  -- out of fuel: treat as a cycle
@@ -612,7 +659,7 @@ def source (r : ThemeRecipe) (m : ThemeMode) (sl : ThemeSlot) : String :=
 
 /-! ### Fix -/
 
-/-- What the one-click Fix did to a pair, or why it left it alone (`fixPairIn`). -/
+/-- What Fix did to a pair, or why it left it alone (`fixOn`, `fixJointOn`, `fixJointIn`). -/
 inductive FixResult where
   /-- The foreground was moved to lightness `l` (hue and chroma kept: the colour is the 8-bit,
   gamut-mapped colour of the old hue and chroma at `l`); `flipped`: to the other side of the
@@ -635,33 +682,6 @@ slot's foreground colour, as a colour swatch is drawn). -/
 def surfaceIn (sp : ThemeSpec) (bg : ThemeSlot) (onFg : Bool := false) : Option Rgb :=
   if onFg then drawnFg? sp bg
   else (rgbOf? (sp.get bg).bg).orElse fun _ => rgbOf? (sp.get .editor).bg
-
-/-- The one-click Fix, on the spec `sp` the recipe derives in its mode (passed in, so that the
-designer, which holds it, derives nothing): slot `fg`'s foreground against its surface
-(`surfaceIn sp bg onFg`) moved in lightness only, to the lightness nearest the surface that meets
-`target` on the rounded 8-bit colour (`solveL`): on the side of the surface it is on, else, when
-that side cannot reach the target (a foreground darker than a dark surface), on the other side. The
-new value becomes an override (also when the foreground was the default colour); nothing else
-changes. A pinned slot, a pair that already meets the target and a pair no lightness can fix are
-left alone, and the answer says which. -/
-def fixPairIn (r : ThemeRecipe) (sp : ThemeSpec) (fg bg : ThemeSlot) (target : Float)
-    (onFg : Bool := false) : FixResult :=
-  if r.isPinned fg then .pinned else
-  match drawnFg? sp fg, surfaceIn sp bg onFg with
-  | some f, some b =>
-    if Ideil.Core.Color.contrast f b ≥ target then .meets else
-    let lch := f.toOkLch
-    let own := if relLum f ≥ relLum b then Dir.lighter else Dir.darker
-    let set (x : Rgb) : ThemeRecipe := r.setOverride r.mode fg { sp.get fg with fg := ofRgb x }
-    match solveL lch.h lch.c b target own with
-    | .ok l x => .fixed (set x) l false
-    | .unreachable .. =>
-      match solveL lch.h lch.c b target (flip own) with
-      | .ok l x => .fixed (set x) l true
-      | .unreachable .. =>
-        .unreachable (Ideil.Core.Color.contrast Rgb.white b)
-          (Ideil.Core.Color.contrast Rgb.black b)
-  | _, _ => .notExplicit
 
 /-- Fix every pair of slot `fg`'s foreground at once (`surfaces`: each pair's surface slot,
 whether the surface is that slot's foreground, and its target), in lightness only: the lightness
@@ -725,8 +745,7 @@ in lightness only (hue and chroma of `f`) to the lightness nearest the surface t
 `target`, on the side of the surface it is on, else on the other side; the new value becomes an
 override of that channel (also when the slot's own value was the default colour and `f` is the
 colour it fell back to). A pinned slot, a pair that already meets the target and one no lightness
-can fix are left alone, and the answer says which. `fixPairIn` is this on the slots' own
-colours. -/
+can fix are left alone, and the answer says which. -/
 def fixOn (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot) (inkBg : Bool) (f b : Rgb)
     (target : Float) : FixResult :=
   if r.isPinned fg then .pinned else
@@ -748,7 +767,7 @@ surface (the candidates are the edges `solveL` finds per surface and side). `fli
 colour is on the other side of the worst surface. A pinned slot, surfaces that all meet their
 targets already and surfaces no one lightness meets together are left alone; for those,
 `unreachable` gives what white and black reach on the worst surface. `fixJointIn` is this on the
-slots' own colours. -/
+slots' own colours, for declared pairs. -/
 def fixJointOn (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot) (inkBg : Bool) (f : Rgb)
     (surfaces : Array (Rgb × Float)) : FixResult :=
   if r.isPinned fg then .pinned else
@@ -776,13 +795,6 @@ def fixJointOn (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot) (inkBg : Bool
   | none =>
     .unreachable (Ideil.Core.Color.contrast Rgb.white worst.1)
       (Ideil.Core.Color.contrast Rgb.black worst.1)
-
-/-- The one-click Fix (`fixPairIn` on the recipe's own derive): the recipe with the pair fixed, or
-unchanged when Fix leaves it alone. -/
-def fixPair (r : ThemeRecipe) (fg bg : ThemeSlot) (target : Float) : ThemeRecipe :=
-  match r.fixPairIn (r.derive r.mode) fg bg target with
-  | .fixed r' _ _ => r'
-  | _ => r
 
 /-! ### Fit -/
 
@@ -1085,11 +1097,6 @@ inductive Edit where
   /-- Slot `sl` is unlinked when it is linked, else linked to `to?` (the value it was seen to
   follow when the key was pressed), else to the first value its rule reads. -/
   | toggleLink (sl : ThemeSlot) (to? : Option ThemeSlot)
-  /-- Fix the pair of slot `fg`'s foreground on slot `bg`'s background, or on its foreground with
-  `onFg` (`fixPairIn`). -/
-  | fix (fg bg : ThemeSlot) (target : Float) (onFg : Bool)
-  /-- Fix every pair of slot `fg`'s foreground together (`fixJointIn`). -/
-  | fixJoint (fg : ThemeSlot) (surfaces : Array (ThemeSlot × Bool × Float))
   /-- Fix measured pairs of slot `fg`'s ink channel (`inkBg`: its background, as a reversed cell
   draws it), drawn as `ink`, on the surface colours with their targets: one surface with `fixOn`,
   several together with `fixJointOn`. -/
@@ -1227,5 +1234,62 @@ def ofRecipe (f : ThemeFollow) : Bool :=
   (f.dark matches .recipe _) || (f.light matches .recipe _)
 
 end ThemeFollow
+
+/-! ### The designer's heavier edits, worked off the main thread -/
+
+namespace ThemeRecipe
+
+/-- What the recipe job's work gives for one of the designer's heavier edits (`work`). -/
+structure Work where
+  /-- The recipe after the work (made a pair, following or not), in the mode it was shown in. -/
+  recipe : ThemeRecipe
+  /-- When the theme shown changes: the recipe the edited theme's name is made from, the recipe
+  shown, and its spec and environment, derived whole. -/
+  shown? : Option (ThemeRecipe × ThemeRecipe × ThemeSpec × Env) := none
+deriving Repr, BEq, Inhabited
+
+/-- Whether edit `ed` of recipe `r` is one of the heavier edits the recipe job works (`work`): a
+mode switch, the other mode generated, following the macOS appearance (`light?`: the system is
+light) when that generates the other mode or switches it, and a contrast level; each derives the
+whole theme or generates the other mode (several derives). -/
+def heavy (r : ThemeRecipe) (light? : Option Bool) : Edit → Bool
+  | .mode m => r.mode != m
+  | .generate => true
+  | .follow on =>
+    on && (!r.paired || light?.any fun l => r.mode != (if l then .light else .dark))
+  | .contrast c => r.contrast != c
+  | _ => false
+
+/-- The work of edit `ed` of recipe `r`, pure, as the recipe job does it: the other mode generated
+when the edit needs a pair (`pairUp`, its name never one of `taken`), and the theme then shown
+derived whole (`deriveEnv`). A mode switch shows the other mode; following the macOS appearance
+(`light?`: the system is light) shows the system's mode; a contrast level derives the theme for
+its targets. Other edits give the recipe back. -/
+def work (r : ThemeRecipe) (light? : Option Bool) (taken : Array String) : Edit → Work
+  | .mode m =>
+    if r.mode == m then { recipe := r } else
+    let r1 := if r.paired then r else r.pairUp r.mode taken
+    let r2 := { r1 with mode := m }
+    let (sp, e) := r2.deriveEnv
+    { recipe := r1, shown? := some (r1, r2, sp, e) }
+  | .generate => { recipe := r.pairUp r.mode taken }
+  | .follow on =>
+    let r1 := { (if on && !r.paired then r.pairUp r.mode taken else r) with follow := on }
+    match on, light? with
+    | true, some l =>
+      let m : ThemeMode := if l then .light else .dark
+      if r1.mode == m then { recipe := r1 } else
+      let r2 := { r1 with mode := m }
+      let (sp, e) := r2.deriveEnv
+      { recipe := r1, shown? := some (r1, r2, sp, e) }
+    | _, _ => { recipe := r1 }
+  | .contrast c =>
+    if r.contrast == c then { recipe := r } else
+    let r1 := { r with contrast := c }
+    let (sp, e) := r1.deriveEnv
+    { recipe := r, shown? := some (r, r1, sp, e) }
+  | _ => { recipe := r }
+
+end ThemeRecipe
 
 end Ideil.UI

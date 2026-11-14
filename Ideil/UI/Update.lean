@@ -553,6 +553,10 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.themePairs k ps) => ThemePreview.pairsMsg s k ps
   | .app (.themeReach k bs) => ThemePreview.reachMsg s k bs
   | .app (.themeRecipe k r o) => s.recipeMsg k r o  -- the designer's recipe
+  | .app (.themeWork k w) => s.workMsg k w  -- a heavier edit's work
+  | .app (.themeMap k mp sh) =>  -- the preview's decoded probe; a press kept meanwhile is made
+    let (s, c) := ThemePreview.mapMsg s k mp sh
+    (s.pickPending, c)
   | .app (.themeDepth k ps) => ThemeCheck.depthMsg s k ps  -- the Check page at a reduced depth
   -- a VS Code colour theme imported (shown in the designer's preview) or exported
   | .app (.themeImported p r? e) => s.themeImportedMsg p r? e

@@ -8,11 +8,11 @@ import Ideil.UI.ThemeCheck
 /-!
 # The theme designer's pages
 
-The pages are TH2's tabs (`ThemeSlot.Tab`, keys `1`–`9`): Palette lists the seeds by group, the
-seven slot pages list their slots under their headings (`ThemeSlot.headings`, `onTab`), and Check
-lists the contrast failures (`ThemeEditor/Check.lean`, from `ThemeEditorState.check?`). A row is a
-heading, a slot or a seed; on the Check page a failure's two lines, a line of information or the
-page's controls.
+The pages are the slot table's tabs (`ThemeSlot.Tab`, keys `1`–`9`): Palette lists the seeds by
+group, the seven slot pages list their slots under their headings (`ThemeSlot.headings`, `onTab`),
+and Check lists the contrast failures (`ThemeEditor/Check.lean`, from `ThemeEditorState.check?`).
+A row is a heading, a slot or a seed; on the Check page a failure's two lines, a line of
+information or the page's controls.
 
 The counts come from the Check list (`ThemeCheck.failuresOf`: the judged measured pairs of every
 scene below their target, re-scored under the edited theme, and the declared pairs of the slots no

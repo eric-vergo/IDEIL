@@ -196,7 +196,7 @@ def runProvenance (ck : Check) : IO Unit := do
   match c.reach, (ted s).port with
   | some (_, bs), some port =>
     let (real, pal) := alone s
-    let n := Paint.nudge s.themeSpec .editor .fg
+    let n := nudged s.themeSpec (reachChannels (ted s).recipe? (.slot .editor .fg))
     let st := Scene.themed (buildFor .workbench .gui (previewSize s) s.uiMetrics) n {}
     let fresh := Paint.diffBoxes real (frameOf st) pal (palFor .gui st) port.placement
     let regs := c.map.regions .editor .fg
@@ -302,9 +302,10 @@ def runLive (ck : Check) : IO Unit := do
       c.shown.cols > 0 && c.key.size != (cacheOf sh.st).key.size)
     s!"{repr (p.map (·.w))} {repr shownSize}"
   let (k, cmds) := kick lv.st
-  ck "TH15 live: the next step decodes the scene at its size"
+  let k := ThDesigner.mapsOnly k cmds
+  ck "TH15 live: the next step decodes the scene at its size (the map job's answer)"
     ((cacheOf k).mapKeys.1 == Paint.valueKey k.themeSpec {} && (cacheOf k).map.paints.size > 0 &&
-      cmds.size ≥ 0) ""
+      !(cacheOf k).mapPending) ""
 
 /-! ## The list's pointing hand -/
 
@@ -372,7 +373,7 @@ def runTiming (ck : Check) : IO Unit := do
       match (ted s0).port with
       | some p =>
         let sel : Selection := if i % 2 == 0 then .slot .editor .fg else .slot .tokKeyword .fg
-        (reachOf p s0.themeSpec c0.frame sel).size
+        (reachOf p s0.themeSpec c0.frame (reachChannels (ted s0).recipe? sel)).size
       | none => 0
     let live (i : Nat) : Nat :=
       let s := PxFrame.sized s0 (w - 40 - i % 7) h
