@@ -58,12 +58,18 @@ below applies to each mounted site against its own root.
   so `stop` ends it) and one dedicated task per connection, at most `maxConns` (32) at a time: the
   next connection gets 503 and is closed at once. A connection must deliver its request head
   (≤ 64 KiB) within `deadlineMs` (10 s) in all, however slowly it trickles in; then it is answered
-  and closed (`Connection: close`).
+  and closed (`Connection: close`). The end of a head is found in its bytes, so a head that is not
+  UTF-8 is answered at once (400), and one longer than 64 KiB gets 431. An error of the accept loop
+  other than a connection gone before it was taken (a process out of descriptors) waits and tries
+  again; the loop never ends but by `stop`, and a server whose loop ended anyway is replaced by
+  `start` (and not returned by `get?`).
 * `GET` and `HEAD`; `Range: bytes=a-b | a- | -n` gives 206 with `Content-Range` (unsatisfiable:
   416); content types by extension (`contentType`).
 * What a page may do. Every response carries the content policy `contentPolicy` (defence in
-  depth, in `head`, so no answer leaves without it); a page's policy names the hashes of the inline
-  script elements it is served with (`inlineScriptHashes`), the only inline script that runs.
+  depth, in `head`, so no answer leaves without it) and `X-Content-Type-Options: nosniff` (a
+  browser takes the content type as sent and never guesses another from the bytes); a page's
+  policy names the hashes of the inline script elements it is served with (`inlineScriptHashes`),
+  the only inline script that runs.
 
 `LeanTests/ServeHardening.lean` tests the checks over a model and against a real server (links out
 of the root, `Host`, `Origin`, the token, the connection cap); `LeanTests/B8Web.lean` the rest.
@@ -393,11 +399,12 @@ def policyFor (name : String) (data : ByteArray) : String :=
   if (contentType name).startsWith "text/html" then contentPolicy (inlineScriptHashes data)
   else contentPolicy
 
-/-- A response head, with the content policy `policy` (`contentPolicy`). -/
+/-- A response head, with the content policy `policy` (`contentPolicy`) and `nosniff`. -/
 def head (code : Nat) (reason : String) (headers : List (String × String))
     (policy : String := contentPolicy) : String :=
   s!"HTTP/1.1 {code} {reason}\r\n" ++ String.join (headers.map fun (k, v) => s!"{k}: {v}\r\n") ++
-    s!"Content-Security-Policy: {policy}\r\n" ++ "Connection: close\r\nServer: ideil\r\n\r\n"
+    s!"Content-Security-Policy: {policy}\r\n" ++ "X-Content-Type-Options: nosniff\r\n" ++
+    "Connection: close\r\nServer: ideil\r\n\r\n"
 
 /-- A short plain-text answer `<code> <reason>` (no body for `HEAD`). -/
 def textResponse (code : Nat) (reason : String) (method : String) : ByteArray :=
@@ -539,33 +546,42 @@ def maxConns : Nat := 32
 /-- The time a connection has to deliver its whole request head, in milliseconds. -/
 def deadlineMs : Nat := 10000
 
-/-- The request head of connection `c` (≤ 64 KiB, or what came before the peer closed), `none`
-when it was not complete within `ms` milliseconds, however slowly it trickled in. -/
+/-- The largest request head read (bytes). -/
+def maxHeadBytes : Nat := 65536
+
+/-- The request head of connection `c`, `none` when it was not complete within `ms` milliseconds,
+however slowly it trickled in: the bytes up to the first blank line (`CR LF CR LF`, found in the
+bytes, whatever they are), else what came before the peer closed or past `maxHeadBytes`. -/
 partial def readHead (c : Fd) (ms : Nat := deadlineMs) : IO (Option ByteArray) := do
   let deadline := (← monoMs) + ms
-  let rec go (acc : ByteArray) : IO (Option ByteArray) := do
-    if acc.size > 65536 then return some acc
-    let s := String.fromUTF8? acc |>.getD ""
-    if (s.splitOn "\r\n\r\n").length > 1 then return some acc
+  let rec go (acc : ByteArray) (from_ : Nat) : IO (Option ByteArray) := do
+    if (findBytes acc "\r\n\r\n" from_).isSome || acc.size > maxHeadBytes then return some acc
     let now ← monoMs
     if now ≥ deadline then return none
     let ready ← Rt.poll #[(c, .input)] (deadline - now)
     if !ready.any id then return none
     let b ← c.readSome 8192
-    if b.isEmpty then return some acc else go (acc ++ b)
-  go .empty
+    if b.isEmpty then return some acc else go (acc ++ b) (acc.size - min acc.size 3)
+  go .empty 0
 
-/-- Serve one connection: read the head (within `ms` milliseconds), answer, close (a head not
-complete in time: closed without an answer). -/
+/-- The answer to the bytes `raw` of a request head (`readHead`): 431 past `maxHeadBytes` without
+its end, 400 when it is not UTF-8 or not a request, else `respond`'s. -/
+def answerHead (site : Site) (raw : ByteArray) : IO ByteArray := do
+  let some stop := findBytes raw "\r\n\r\n" 0
+    | if raw.size > maxHeadBytes then return textResponse 431 "Request Header Fields Too Large" "GET"
+      else return textResponse 400 "Bad Request" "GET"
+  let some headTxt := String.fromUTF8? (raw.extract 0 stop)
+    | return textResponse 400 "Bad Request" "GET"
+  match parseRequest headTxt with
+  | some req => respond FS.disk site req
+  | none => return textResponse 400 "Bad Request" "GET"
+
+/-- Serve one connection: read the head (within `ms` milliseconds), answer (`answerHead`), close
+(a head not complete in time: closed without an answer). -/
 def serveConn (site : Site) (c : Fd) (ms : Nat := deadlineMs) : IO Unit := do
   try
     if let some raw ← readHead c ms then
-      let txt := (String.fromUTF8? raw).getD ""
-      let headTxt := (txt.splitOn "\r\n\r\n").headD ""
-      let out ← match parseRequest headTxt with
-        | some req => respond FS.disk site req
-        | none => pure (textResponse 400 "Bad Request" "GET")
-      c.writeAll out
+      c.writeAll (← answerHead site raw)
   catch _ => pure ()
   c.close
 
@@ -619,20 +635,24 @@ def listen (root : System.FilePath) (port? : Option Nat := none) (deadline : Nat
   let stopRef ← IO.mkRef false
   let active ← IO.mkRef 0
   let loop ← IO.asTask (prio := .dedicated) do
-    while !(← stopRef.get) do
-      let ready ← Rt.poll #[(fd, .input)] 200
-      if ready.any id then
-        repeat
-          match ← Net.accept fd with
-          | some c =>
-            if ← takeSlot active then
-              discard <| IO.asTask (prio := .dedicated) do
-                try serveConn site c deadline finally active.modify (· - 1)
-            else
-              try c.writeAll (textResponse 503 "Service Unavailable" "GET") catch _ => pure ()
-              c.close
-          | none => break
-    fd.close
+    try
+      while !(← stopRef.get) do
+        let ready ← Rt.poll #[(fd, .input)] 200
+        if ready.any id then
+          repeat
+            -- any error but a connection gone (out of descriptors, of memory): wait, then again
+            match ← (try Net.accept fd catch _ => do IO.sleep 100; pure none) with
+            | some c =>
+              if ← takeSlot active then
+                discard <| IO.asTask (prio := .dedicated) do
+                  try serveConn site c deadline finally active.modify (· - 1)
+              else
+                try c.writeAll (textResponse 503 "Service Unavailable" "GET") catch _ => pure ()
+                c.close
+            | none => break
+    finally
+      stopRef.set true
+      fd.close
   return { root, port, token, mounts, listenFd := fd, stopRef, active, loop }
 
 /-- Stop accepting (the loop closes the socket within 200 ms; connections in flight finish). -/
@@ -656,7 +676,8 @@ key's server of the same root). Other keys' servers keep running. -/
 def start (root : System.FilePath) (key : String) (mounts : List (String × System.FilePath) := [])
     (index : String := "") : IO Server := do
   if let some s := (← servers.get)[key]? then
-    if s.root == root && s.mounts == mounts && !(← s.stopRef.get) then return s
+    if s.root == root && s.mounts == mounts && !(← s.stopRef.get) && !(← IO.hasFinished s.loop) then
+      return s
     s.stop
   let s ← try listen root (some (preferredPort root)) (mounts := mounts) (index := index)
     catch _ => listen root (mounts := mounts) (index := index)
@@ -666,7 +687,7 @@ def start (root : System.FilePath) (key : String) (mounts : List (String × Syst
 /-- The running server of `key`, if any. -/
 def get? (key : String) : IO (Option Server) := do
   match (← servers.get)[key]? with
-  | some s => return if ← s.stopRef.get then none else some s
+  | some s => return if (← s.stopRef.get) || (← IO.hasFinished s.loop) then none else some s
   | none => return none
 
 /-- Stop the server of `key`, if any (the others keep running). -/
