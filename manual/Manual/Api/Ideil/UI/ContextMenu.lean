@@ -42,6 +42,8 @@ tag := "api-Ideil.UI.ContextMenu-types"
 tag := "api-Ideil.UI.ContextMenu-defs"
 %%%
 
+{apiDecl Ideil.UI.MenuItem.group}
+
 {apiDecl Ideil.UI.ContextMenu.keyOf}
 
 {apiDecl Ideil.UI.ContextMenu.cmdItem}

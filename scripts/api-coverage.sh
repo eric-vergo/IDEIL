@@ -290,7 +290,7 @@ def context_line(mod, path):
     line = " · ".join(parts) + "\n\n"
     if mod in proved:
         line += "*Proved properties:* " + "; ".join(
-            f'{{ref "proved-{pm}"}}[{esc(t)}] (' + ", ".join(f"`{n}`" for n in ns) + ")"
+            f'{{ref "proved-{pm}"}}[{esc(t)}]: ' + ", ".join(f"`{n}`" for n in ns)
             for (pm, t), ns in sorted(proved[mod].items())) + "\n\n"
     return line
 

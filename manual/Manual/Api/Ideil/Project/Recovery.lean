@@ -22,6 +22,9 @@ shortTitle := "Project.Recovery"
 *Layer:* {ref "api-layer-project"}[Project] · *Architecture:*
 {ref "arch-project"}[Project Services], {ref "arch-ui-shell"}[The Shell Loop and the Engine Bridge]
 
+*Proved properties:* {ref "proved-IdeilProofs.Project.Recovery"}[Recovery copy places]:
+`dirFrom_eq_some`, `dirFrom_none`, `fileName_one_component`
+
 {apiModule Ideil.Project.Recovery}
 
 # Definitions

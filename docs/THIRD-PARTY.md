@@ -20,6 +20,8 @@ What ships, checked against a built `dist/IDEiL.app` (`otool -L`, `nm`, `find Co
   Library's catalogue, IDEiL's data),
   `src/` (IDEiL's own source: the Lean, C and Objective-C files, the lakefile, the toolchain and
   manifest files, `LICENSE` and `src/MANIFEST`; no third-party code);
+- `Contents/Frameworks/libideil_vbp.dylib`: the blueprint site generator (verso-blueprint with the
+  web assets it writes into sites; section below), run by `Contents/MacOS/ideil-engine-rt`;
 - the terminal editor `dist/ideil` next to the app is the same Lean code without raylib.
 
 The sections below cover everything in them that is not IDEiL's. The licence texts themselves are in
@@ -468,6 +470,52 @@ check the class names `page.html` measures (`.katex-html`, `.katex-base`: 0.19 r
   cross-reference configuration emptied, and an "Open in Scratchpad" link added after each example
   (`ideil-book-links`, IDEiL's). The fonts are unmodified. Ships in: `Contents/Resources/books/reference/`.
 <!-- LB2 end -->
+
+<!-- BP4c begin -->
+## The blueprint site generator (verso-blueprint's `vbp`)
+
+- What: `Contents/Frameworks/libideil_vbp.dylib`, verso-blueprint's `vbp` built as a library on the
+  installed Lean toolchain's shared runtime (`generator/`, `scripts/generator-build.sh`;
+  `docs/decisions/WP7-BP4c-bundled-generator.md`). IDEiL runs it as a child process to write the
+  generated blueprint site of a project without a Verso blueprint; it is not linked into IDEiL.
+- Source: the `eric-vergo` forks at the revisions `generator/lake-manifest.json` pins (recorded in
+  `BUILD-INPUTS.json`, key `generator`): verso-blueprint `5c89fe5d`, verso `ea2e2ab3`, subverso
+  `7202fb62`, and their dependencies verso-slides `b43d452d`, Illuminate `f77493ba`, MD4Lean `31907cc1`
+  (plus ProofWidgets, lean-vir, plausible and Cli, which the workspace needs and the library does not
+  link). Modifications by IDEiL: none to any source; MD4Lean's C wrapper is compiled again with
+  `-ffile-prefix-map` so that no builder's path is recorded, and the objects are linked as a library.
+- Linked into the library, with the licence each states:
+  - verso-blueprint (Lean FRO LLC): every source file says "Released under Apache 2.0 license as
+    described in the file LICENSE", but the repository (upstream and the fork, at every revision) has no
+    `LICENSE` file. Shipped: `Verso-Blueprint-Apache-2.0.txt` (that notice, then the Apache 2.0 text as
+    SubVerso ships it). **Flagged for the owner.**
+  - Verso, SubVerso, verso-slides, Illuminate (Lean FRO LLC): Apache 2.0, each repository's `LICENSE`
+    (`Verso-Apache-2.0.txt`, `SubVerso-Apache-2.0.txt`, `Verso-Slides-Apache-2.0.txt`,
+    `Illuminate-Apache-2.0.txt`).
+  - MD4Lean (Jz Pan): MIT (`MD4Lean-MIT.txt`), with md4c (Martin Mitáš): MIT (`md4c-MIT.txt`).
+- Web assets compiled into the library and written into every generated site (`-verso-data/`,
+  `-verso-search/`):
+  - verso-blueprint's own scripts and styles (Apache 2.0, as above);
+  - D3 7.9.0 (Mike Bostock; ISC, `D3-ISC.txt`) and d3-graphviz 5.6.0 (Magnus Jacobsson; BSD 3-Clause,
+    `d3-graphviz-BSD-3-Clause.txt`), which bundles @hpcc-js/wasm 2.20.0 (Apache 2.0,
+    `hpcc-js-wasm-Apache-2.0.txt`), whose WebAssembly module is Graphviz 12.1.0 (Eclipse Public License
+    1.0, `Graphviz-EPL-1.0.txt`; source code at <https://gitlab.com/graphviz/graphviz>, tag `12.1.0`)
+    built with Expat (MIT, `Expat-MIT.txt`): verso-blueprint's `static-web/vendor/`, whose README gives
+    the versions, sources and integrity hashes. So the app distributes Graphviz in this form (the
+    pages' layout engine); the native `dot` that lays graphs out while a site is built is not bundled;
+  - Verso's KaTeX 0.16.22, marked, Popper, Tippy.js, elasticlunr, fuzzysort and the W3C combobox
+    example, the same files as the manual's (section above).
+- Also compiled into the library (verso-slides' slide decks, which the generated sites do not use):
+  reveal.js 5.1.0 (Hakim El Hattab; MIT, `reveal.js-MIT.txt`), highlight.js theme styles (Ivan Sagalaev;
+  BSD 3-Clause, `highlight.js-BSD-3-Clause.txt`), marked 11.1.1 (MIT, the same text as `marked-MIT.txt`),
+  and the reveal.js theme fonts: Source Sans Pro (Adobe; SIL OFL 1.1, `Source-Sans-Pro-OFL-1.1.txt`),
+  League Gothic (its `LICENSE` names the SIL Open Font License and links it, without the text;
+  `League-Gothic-OFL.txt`), and Lato, Montserrat, Open Sans, News Cycle, Quicksand and Ubuntu, which
+  verso-slides fetched from Google Fonts (`scripts/vendor-fonts.sh`) and ships **without any licence
+  text**. **Flagged for the owner**: their licences are not stated in the source and are not guessed here.
+- Not shipped: the Lean runtime (the library binds to the user's installed toolchain, checked against the
+  hashes compiled into IDEiL, as the engine worker does), Graphviz's native `dot`.
+<!-- BP4c end -->
 
 <!-- TH1 begin -->
 ## Colour-science constants

@@ -1,25 +1,33 @@
 # Round 4 B5 mouse-only proof (scripts/gui-smoke.sh r18): gui-drive.sh runs ideil-gui at 140 x 40 (chrome on,
 # IDEIL_ENGINE=off) on two files with three `sorry` (A.lean: a `by sorry` and a term sorry, plus one in a
 # comment; B.lean: one, plus one in a block comment), copied into the work directory, which is the tree root.
-# Blueprint ▸ Sorry Tracker shows the panel's `[Sorries (3)]` tab with the `[Refresh]` row and the rows
-# `? A.lean:2:3  a1`, `? A.lean:4:17  a2`, `? B.lean:2:23  b1`; a click on the third row jumps to B.lean's
-# sorry (Ln 2, Col 23); a click on `[Refresh]` scans again; a click on the status item `? 3 sorries` opens
-# the tracker (focus in the panel). Mouse-only: wait/move/mouse/menu/resize/shot/quit steps; the cells are
-# pinned by LeanTests/B5Sorries.lean (`ScriptCells`: `soRefresh`, `soRow2`, `soStatus`).
+# Blueprint ▸ Sorry Tracker shows the panel's `Sorries (3)` tab with its Refresh button and the rows
+# `A.lean:2:3 a1`, `A.lean:4:17 a2`, `B.lean:2:23 b1`; a click on the third row jumps to B.lean's
+# sorry (Ln 2, Col 23); a click on Refresh scans again; a click on the status item `? 3 sorries` opens
+# the tracker (focus in the panel). Mouse-only: wait/move/mouse/menu/resize/shot/quit steps, pressed on the
+# pixel chrome's named targets (`panel.row:2`, `panel.button:Refresh`, `status:sorries`); each step's effect is
+# checked by an `expect` on its probe.
 resize 140 40
 wait 2000
 menu Blueprint Sorry Tracker
-wait 1500
+expect 5000 panel ~ sorries
+expect 5000 chrome ~ Sorries | 3 | a1 | A.lean:2:3 | a2 | A.lean:4:17 | b1 | B.lean:2:23
 shot sorry_tracker_open.png
-mouse press 32 32
-mouse release 32 32
-wait 800
+mouse press @panel.row:2
+mouse release @panel.row:2
+expect 5000 tab = B.lean
+expect 5000 cursor = 2:23
+expect 5000 message !~ sorries in the project
 shot sorry_tracker_jumped.png
-mouse press 31 29
-mouse release 31 29
-wait 1000
-mouse press 19 39
-mouse release 19 39
-wait 500
+mouse press @panel.button:Refresh
+mouse release @panel.button:Refresh
+expect 5000 message ~ 3 sorries in the project
+mouse press @tile:editor
+mouse release @tile:editor
+expect 5000 focus = editor
+mouse press @status:sorries
+mouse release @status:sorries
+expect 5000 panel ~ sorries
+expect 5000 focus = panel
 shot sorry_tracker_status.png
 quit

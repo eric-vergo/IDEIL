@@ -77,6 +77,8 @@ tag := "api-Ideil.UI.ThemeSpec-defs"
 
 {apiDecl Ideil.UI.ThemeSpec.light}
 
+{apiDecl Ideil.UI.ThemeVsCode.drawsLineBorder}
+
 {apiDecl Ideil.UI.ThemeSpec.ofRows}
 
 {apiDecl Ideil.UI.ThemeSpec.dark2026}

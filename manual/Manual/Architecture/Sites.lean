@@ -404,8 +404,29 @@ the data in the fork's format beside the auto-blueprint's cache (`code-site.json
 generator under the project's root at utility class into `<cache>/<project>/site/`, and records the
 module keys it read and a fingerprint of the files the Project Stats page reads (`site.json`).
 `check` compares the current keys (Lake's `.hash` files, nothing imported) and that fingerprint with
-the record. `generator?` finds the `vbp`: `IDEIL_BLUEPRINT_GENERATOR`, beside IDEiL's executable,
-else the project's own VersoBlueprint build.
+the record. `generator?` finds the generator through {api}`Ideil.Project.SiteGenerator`:
+`IDEIL_BLUEPRINT_GENERATOR`; else the generator shipped in the app; else the project's own
+VersoBlueprint build.
+
+The app's generator is built by the Lake package `generator/` (beside `manual/` and `proofs/`, so
+IDEiL's own library depends on no Verso): it requires verso-blueprint, verso and subverso from the
+owner's forks at the revisions its manifest pins, and links `vbp`'s objects, as Lake would link a
+plugin, into `libideil_vbp.dylib` against the toolchain's shared runtime.
+`scripts/generator-build.sh` fills its packages from checkouts already on the machine, offline,
+and `scripts/bundle-app.sh` puts the library in `Contents/Frameworks`. It runs as the engine
+worker does ({ref "arch-engine"}[the shared-runtime worker]):
+`ideil-engine-rt <toolchain>/lib/lean …/libideil_vbp.dylib code-site …`, after IDEiL's own
+toolchain's runtime libraries passed the same check against the hashes compiled into the app;
+when they do not, the project's own generator is used if there is one, else the message says why.
+A project on another toolchain still gets its site; its headline says "not compared", with the
+reason, because the generator (on IDEiL's toolchain) cannot import that project's build.
+
+The generator lays the dependency graph out while it builds the site when Graphviz's `dot` is on
+the `PATH` it inherits (an app run from the Finder puts the toolchain's, Homebrew's and
+`/usr/local`'s `bin` first), and otherwise leaves the layout to the page. `SiteGenerator.layoutNote`
+ends the build message with which of the two happened (from the `PATH`, and the generator's own
+warning when its `dot` did not run); the message is shown once the site is open, in place of the
+opening message (`SiteOpen.note?`).
 
 {api}`Ideil.UI.RunCodeSite` takes Blueprint: Open, Build, Rebuild (force) and Reveal before the
 Verso blueprint's handlers when the workspace has none (no Verso blueprint detected, or the shell's

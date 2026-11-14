@@ -308,10 +308,57 @@ def drawMessage (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
       scr := scr.putStr row 0 (pieces.getD i "") st
   return scr
 
-/-- Status bar: `statusText` on the status row in the `status` style. -/
-def drawStatus (scr : Screen) (s : State) (l : Layout) : Screen :=
+/-- The status text's pieces: `(first cell column, cell width, text)`, cut at `|` (a piece of its
+own) and at runs of two or more spaces; single spaces stay inside a piece. -/
+def statusPieces (t : String) : Array (Nat × Nat × String) := Id.run do
+  let cs := t.toList.toArray
+  let mut out : Array (Nat × Nat × String) := #[]
+  let mut cur := ""
+  let mut start := 0
+  let mut col := 0
+  for i in [0:cs.size] do
+    let c := cs[i]!
+    let w := charWidth c
+    let sep := c == '|' || (c == ' ' && (cs[i + 1]? == some ' ' || (i > 0 && cs[i - 1]! == ' ')))
+    if sep || (c == ' ' && cur.isEmpty) then
+      let t := cur.trimAsciiEnd.toString
+      if !t.isEmpty then out := out.push (start, listWidth t.toList, t)
+      cur := ""
+      if c == '|' then out := out.push (col, 1, "|")
+    else
+      if cur.isEmpty then start := col
+      cur := cur.push c
+    col := col + w
+  let t := cur.trimAsciiEnd.toString
+  if !t.isEmpty then out := out.push (start, listWidth t.toList, t)
+  return out
+
+/-- The slot a status bar item is drawn in when it is not an ordinary one (VS Code's
+`statusBarItem.error*`, `warning*` and `prominent*` items): an engine, kernel or check label
+reporting a failure (`✗`) is an error, a check that declined a warning, and the engine label of a
+restricted folder prominent (VS Code's Restricted Mode item). -/
+def statusItemSlot? (t : String) : Option ThemeSlot :=
+  if t.startsWith "engine: - (restricted" then some .statusItemProminent
+  else if (t.startsWith "engine:" || t.startsWith "kernel:" || t.startsWith "check:") &&
+      (t.splitOn "✗").length > 1 then some .statusItemError
+  else if t.startsWith "check: declined" then some .statusItemWarning
+  else none
+
+/-- Status bar: `statusText` on the status row in the `status` style, the error, warning and
+prominent items (`statusItemSlot?`) in their slots' colours. -/
+def drawStatus (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   let bar := s.theme.status
-  (scr.fill l.status.y 0 l.status.w { ch := ' ', style := bar }).putStr l.status.y 0
-    (statusText s) bar
+  let t := statusText s
+  let mut scr := (scr.fill l.status.y 0 l.status.w { ch := ' ', style := bar }).putStr l.status.y 0
+    t bar
+  for (col, w, piece) in statusPieces t do
+    if let some k := statusItemSlot? piece then
+      -- the slot's colours, unreversed; a theme without them keeps the bar's look
+      let ks := s.theme.get k
+      let st : Style := if ks.fg == .default && ks.bg == .default then bar else
+        { fg := ks.fg, bg := ks.bg, bold := bar.bold }
+      for x in [col:min (col + w) l.status.w] do
+        scr := scr.modifyStyle l.status.y x fun _ => st
+  return scr
 
 end Ideil.UI

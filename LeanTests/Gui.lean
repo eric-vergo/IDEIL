@@ -106,10 +106,12 @@ import LeanTests.ParityHarness
 import LeanTests.DocsButton
 import LeanTests.AutoBlueprintUi
 import LeanTests.CodeSiteUi
+import LeanTests.SiteGenerator
 import LeanTests.Library
 import LeanTests.DocsBooks
 import LeanTests.FX5Links
 import LeanTests.FX8
+import LeanTests.GoalTiming
 import LeanTests.ThColor
 import LeanTests.ThRecipe
 import LeanTests.ThFile
@@ -121,6 +123,7 @@ import LeanTests.ThRecipeJobs
 import LeanTests.ThPixel
 import LeanTests.ThCheck
 import LeanTests.ThCompose
+import LeanTests.ThDraw
 import LeanTests.ThPair
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
@@ -247,6 +250,9 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
     ThCompose.runAll ck  -- the preview composed into the window: embed, guard, caps, palette
     if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThCompose.runTiming ck
     -- TH15 end
+    -- TH12 begin
+    ThDraw.runAll ck  -- the slots the views started drawing
+    -- TH12 end
     -- TH9 begin
     ThPair.runAll ck  -- the Pair view and following the macOS appearance, on the scenes
     if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPair.runTiming ck
@@ -255,6 +261,14 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return some (if res.failed == 0 then 0 else 1)
   -- TH14 end
+  -- TH12 begin
+  -- `IDEIL_TH12_ONLY=1`: the newly drawn slots' checks alone
+  if (← IO.getEnv "IDEIL_TH12_ONLY").isSome then
+    ThDraw.runAll ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return some (if res.failed == 0 then 0 else 1)
+  -- TH12 end
   -- TH9 begin
   -- `IDEIL_TH9_ONLY=1`: the light and dark pair's checks alone
   if (← IO.getEnv "IDEIL_TH9_ONLY").isSome then
@@ -849,6 +863,9 @@ def main : IO UInt32 := units% do
   LeanTests.AutoBlueprintUi.run ck  -- Blueprint: Extract from Code
   LeanTests.CodeSiteUi.run ck  -- the generated blueprint site
   -- BP3 end
+  -- BP4c begin
+  LeanTests.SiteGenerator.run ck  -- the generator IDEiL runs and the Graphviz clause
+  -- BP4c end
   -- LB3 begin
   LeanTests.Library.run ck  -- the Library: catalogue, page, Get / Update / Remove, trust on Get
   -- LB3 end
@@ -861,6 +878,9 @@ def main : IO UInt32 := units% do
   -- FX8 begin
   LeanTests.FX8.run ck  -- links in the workspace scan, shown names, delete dialogs
   -- FX8 end
+  -- FX3 begin
+  LeanTests.GoalTiming.run ck  -- when the infoview asks for the goals after cursor moves
+  -- FX3 end
   -- TH1 begin
   ThColor.run ck  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   ThRecipe.run ck  -- theme rules and recipes: derive, Fit, the #@ lines, the IDEiL presets

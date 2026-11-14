@@ -31,6 +31,10 @@ structure Hooks where
   /-- Called once per tick (about every 100 ms) with the current state (so the
   bridge can see cursor moves). Return engine updates to merge into the state. -/
   poll : State → IO (Array EngineUpdate) := fun _ => pure #[]
+  /-- Called on every tick, after `poll` (when it ran), with the current state: the goals at
+  the cursor are asked for and their answer shown between the polls. Cheap; returns updates
+  to merge into the state. -/
+  pollGoals : State → IO (Array EngineUpdate) := fun _ => pure #[]
   /-- Called after a tick's keys were processed if the buffer text changed. -/
   onDocChanged : State → IO Unit := fun _ => pure ()
   /-- Called after a successful save. Returns updates to merge (e.g. a pending

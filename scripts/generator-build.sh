@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Build the blueprint site generator IDEiL ships (the Lake package generator/), offline.
+#
+#   bash scripts/generator-build.sh [--fetch] [--pins]
+#
+# generator/lake-manifest.json pins every package the generator is built from: verso-blueprint,
+# verso and subverso from the owner's forks (the revisions the shared test projects use) and their
+# dependencies. Each must be in generator/.lake/packages/<dir> at its pinned revision; a missing
+# one is filled from a checkout already on this machine, in this order:
+#   1. the folders in IDEIL_GENERATOR_SOURCES (colon-separated): each holds package checkouts by
+#      their Lake folder names (a .lake/packages), or is itself a git clone of one package;
+#   2. the main checkout's generator/.lake/packages (when this tree is a git worktree);
+#   3. manual/.lake/packages (verso, subverso and the dependencies they share with the manual);
+#   4. the forks' clones beside this repository (../verso, ../subverso, ../verso-blueprint);
+#   5. the shared test projects' packages (/tmp/rok5, /tmp/noper5: docs/PLAN-6.md "Test projects").
+# A checkout at the pinned revision with no local changes is copied as an APFS clone (its build
+# comes with it); a git repository that holds the revision is cloned locally and checked out at
+# it. Nothing is fetched from the network unless --fetch is given (then a missing package is cloned
+# from its manifest URL). Lake then builds `ideil-vbp-lib` with git limited to local transports and
+# no build cache downloads, so a package Lake would fetch stops the build instead.
+# Output: generator/.lake/build/lib/libideil_vbp.dylib (printed with its size on the last line).
+# --pins prints "<name> <rev>" for each pinned package and exits.
+# Exit status: 0 when the library is built, 1 when a pinned package is not on this machine or the
+# build fails (the message names the package and the way out), 2 on bad usage.
+# Shell, not Lean: it orchestrates git and lake over third-party checkouts and must run before
+# any IDEiL binary exists; the manifest is read with Python's standard library.
+set -eu
+source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # HOME is a scratch directory
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
+lake="${ELAN_HOME:-$IDEIL_REAL_HOME/.elan}/bin/lake"
+gen="$root/generator"
+fetch=0; pins=0
+for a in "$@"; do
+  case "$a" in
+    --fetch) fetch=1 ;;
+    --pins) pins=1 ;;
+    -h|--help) sed -n '4,28p' "$0"; exit 0 ;;
+    *) echo "usage: $0 [--fetch] [--pins]" >&2; exit 2 ;;
+  esac
+done
+
+# packages: prints "<name> <folder> <rev> <url>" for each package of generator/lake-manifest.json.
+packages() {
+  python3 -I -c 'import json, sys
+for p in json.load(open(sys.argv[1]))["packages"]:
+    n = p["name"].strip("«»")
+    print(n, n, p["rev"], p["url"])' "$gen/lake-manifest.json"
+}
+if [ "$pins" = 1 ]; then packages | awk '{ print $1, $3 }'; exit 0; fi
+
+# candidates DIR: prints the places a package in folder DIR may be found (see the header).
+candidates() {
+  local d="$1" s common
+  if [ -n "${IDEIL_GENERATOR_SOURCES:-}" ]; then
+    IFS=: read -r -a srcs <<<"$IDEIL_GENERATOR_SOURCES"
+    for s in "${srcs[@]}"; do [ -n "$s" ] && echo "$s/$d" && echo "$s"; done
+  fi
+  common="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+  if [ -n "$common" ] && [ "$(dirname "$common")" != "$root" ]; then
+    echo "$(dirname "$common")/generator/.lake/packages/$d"
+  fi
+  echo "$root/manual/.lake/packages/$d"
+  case "$d" in
+    verso|subverso) echo "$(dirname "$root")/$d" ;;
+    VersoBlueprint) echo "$(dirname "$root")/verso-blueprint" ;;
+  esac
+  echo "/tmp/rok5/.lake/packages/$d"; echo "/tmp/noper5/.lake/packages/$d"
+}
+# at_rev DIR REV: whether DIR is a git checkout at REV with no local changes.
+at_rev() {
+  [ -e "$1/.git" ] && [ "$(git -C "$1" rev-parse HEAD 2>/dev/null)" = "$2" ] &&
+    [ -z "$(git -C "$1" status --porcelain --untracked-files=no 2>/dev/null)" ]
+}
+# fill NAME DIR REV URL: generator/.lake/packages/DIR at REV, from a local source (or --fetch).
+fill() {
+  local name="$1" d="$2" rev="$3" url="$4" dest="$gen/.lake/packages/$2" c
+  if at_rev "$dest" "$rev"; then return 0; fi
+  rm -rf "$dest"; mkdir -p "$gen/.lake/packages"
+  while IFS= read -r c; do
+    [ -d "$c" ] || continue
+    if at_rev "$c" "$rev" && [ "$(basename "$c")" = "$d" ]; then
+      cp -c -R "$c" "$dest"; echo "   $name $rev: copied from $c"; return 0
+    fi
+    if git -C "$c" rev-parse --git-dir >/dev/null 2>&1 && git -C "$c" cat-file -e "$rev^{commit}" 2>/dev/null; then
+      git clone -q --no-checkout "$c" "$dest" && git -C "$dest" checkout -q --detach "$rev" &&
+        git -C "$dest" remote set-url origin "$url" && { echo "   $name $rev: cloned from $c"; return 0; }
+      rm -rf "$dest"
+    fi
+  done < <(candidates "$d")
+  if [ "$fetch" = 1 ]; then
+    git clone -q --no-checkout "$url" "$dest" && git -C "$dest" checkout -q --detach "$rev" &&
+      { echo "   $name $rev: fetched from $url"; return 0; }
+    rm -rf "$dest"
+  fi
+  echo "generator-build: $name at $rev is not on this machine (IDEIL_GENERATOR_SOURCES names folders of checkouts; --fetch clones it from $url; scripts/bundle-app.sh --no-generator builds the app without the generator)" >&2
+  return 1
+}
+
+fail=0
+while read -r name d rev url; do fill "$name" "$d" "$rev" "$url" || fail=1; done < <(packages)
+[ "$fail" = 0 ] || exit 1
+echo "== lake build ideil-vbp-lib (generator/, offline)"
+log="$(mktemp /tmp/ideil-generator-build.XXXXXX)"
+if ! (cd "$gen" && GIT_ALLOW_PROTOCOL=file "$lake" build --no-cache ideil-vbp-lib >"$log" 2>&1); then
+  grep -E 'error|cloning|fetching|failed' "$log" | head -20
+  echo "generator-build: FAIL (the build; log $log; scripts/bundle-app.sh --no-generator builds the app without the generator)" >&2
+  exit 1
+fi
+rm -f "$log"
+lib="$gen/.lake/build/lib/libideil_vbp.dylib"
+[ -s "$lib" ] || { echo "generator-build: FAIL (no $lib)" >&2; exit 1; }
+echo "generator-build: PASS ($lib, $(stat -f %z "$lib") bytes)"

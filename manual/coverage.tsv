@@ -409,6 +409,9 @@ pending	Theme designer's sample scenes	arch-ui-themes-scenes
 # TH14 begin
 pending	Theme designer's paint provenance	arch-ui-themes-provenance
 # TH14 end
+# TH12 begin
+pending	Theme slots drawn by the views	arch-ui-themes-drawn
+# TH12 end
 # TH5 begin
 pending	Theme designer, preview first, in cells	theme-editor
 # TH5 end
@@ -449,6 +452,10 @@ pending	Generated blueprint site's dependency graph laid out when the site is ge
 pending	Generated blueprint site's API entries	blueprint-generated-site
 pending	Generated blueprint site's Project Stats headline	blueprint-generated-site
 # BP4b end
+# BP4c begin
+pending	Generated blueprint site from the generator shipped in the app	blueprint-generated-site
+pending	Generated blueprint site's build message says how the dependency graph was laid out	blueprint-generated-site
+# BP4c end
 # LB2 begin
 pending	The Lean Language Reference (4.35.0) bundled and read offline	help-menu
 # LB2 end
@@ -511,5 +518,8 @@ pending	Theme designer's light and dark pair	theme-editor
 pending	Theme designer's Pair view	theme-editor
 pending	Following the macOS appearance	theme-follow
 # TH9 end
+# FX3 begin
+pending	Goals after a caret move	arch-ui-shell-bridge
+# FX3 end
 pending	Math in hovers and the infoview	arch-ui-math-panes
 pending	Layout cache of the infoview	arch-ui-math-panes

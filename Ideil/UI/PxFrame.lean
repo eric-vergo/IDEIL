@@ -402,7 +402,9 @@ def screen (s : State) (scr : Screen) (l : Layout := layout s) (embeds : Array E
     { d with x := q.x, y := q.y, w := q.w, h := q.h, pt := true, clip }
   -- a UI input's caret is a chrome op (1 point, `caretOps`); the editor's the 2 point
   -- cursor (an op on a row a scrolled tile shows in part, `partCaret?`)
-  let cursorPt := if (PxChrome.cursor? s l).isSome || part.isSome then
+  -- the focused terminal's cursor is its block cell (`Terminal.draw`)
+  let termCaret := s.focus == .panel && s.panel.tab == .terminal
+  let cursorPt := if (PxChrome.cursor? s l).isSome || part.isSome || termCaret then
     none else scr.cursor.map fun (r, c) => p.cellPt pts c r
   -- no text cursor over an open menu's boxes
   let cursorPt := cursorPt.filter fun (x, y) => !(PxMenu.boxes s l).any (·.box.contains x y)
@@ -410,7 +412,8 @@ def screen (s : State) (scr : Screen) (l : Layout := layout s) (embeds : Array E
   -- embedded frames' own and the hover's
   let formulas := scr.formulas ++ placed.flatMap (fun (e, _) => e.frame.formulas) ++
     PxHover.formulaMasks s l
-  return { scr with tiles := tileNums, chrome, decos := #[], images, cursorPt, formulas }
+  let cursor := if termCaret then none else scr.cursor
+  return { scr with tiles := tileNums, chrome, decos := #[], images, cursor, cursorPt, formulas }
 
 /-- A web view's rectangle in points (the tile showing its top-left cell). -/
 def webRect (s : State) (d : WebDraw) (l : Layout := layout s) : Option (Nat × Nat × Nat × Nat) :=

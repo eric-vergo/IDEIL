@@ -404,14 +404,16 @@ def rule : ThemeSlot → SlotRule
   | .findCurrentBg => tn .accent 70 .s4
   | .abbrevFg => sd .accent .syntax
   | .indentGuide => mk
-  | .currentLineBorder => mk
+  -- unset, as VS Code's presets that give the current line a background leave it
+  | .currentLineBorder => {}
   | .indentGuideActive => tx .muted
   | .bracketMatchBorder => mk
   | .selectionHighlightBg => tn .accent 40 .s2
   | .wordHighlightBg => tn .accent 40 .s2
   | .inactiveSelectionBg => tn .accent 30 .s3
   | .cursor => fgOf .editor
-  | .whitespace => mk
+  -- the selection's blanks are glyphs: secondary text on the selections
+  | .whitespace => tx .muted
   | .hoverHighlightBg => fl .s3
   | .ruler => mk
   | .codeLens => tx .muted

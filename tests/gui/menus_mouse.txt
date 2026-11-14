@@ -4,33 +4,43 @@
 # row 5) and Restart Engine (19,7) restarts the engine; the menu-bar steps Git ▸ Refresh and Terminal ▸ New
 # Shell (the same event the macOS menu bar sends); a right press on the status bar (60,39) opens the panel menu
 # above it (rows 30..38) and its Build row (62,31) shows the Build tab. Mouse-only: wait/move/mouse/menu/
-# resize/shot/quit steps; the cells are pinned by LeanTests/M3Menus.lean (part 7).
+# resize/shot/quit steps; the cells are pinned by LeanTests/M3Menus.lean (part 7); each step's effect is checked
+# by an `expect` on its probe.
 resize 140 40
 wait 2500
 mouse press 6 0
 mouse release 6 0
 wait 300
+expect 5000 overlay ~ menu File, Edit, View, Go, Lean
 shot menus_bar.png
 mouse press 8 5
 mouse release 8 5
 wait 300
+expect 5000 overlay ~ Restart Engine
 shot menus_lean.png
 mouse press 19 7
 mouse release 19 7
-wait 1500
+expect 3000 message ~ Restarting engine
+expect 5000 overlay = none
+expect 60000 engine ~ ✓
 shot menus_restart.png
 menu Git Refresh
 wait 500
+expect 5000 message ~ Git is off
 shot menus_git_refresh.png
 menu Terminal New Shell
 wait 1200
+expect 5000 panel ~ terminal
 shot menus_terminal.png
 mouse press 60 39 right
 mouse release 60 39 right
 wait 300
+expect 5000 overlay ~ menu Problems, Build, Terminal
 shot menus_status_menu.png
 mouse press 62 32
 mouse release 62 32
 wait 400
+expect 5000 panel ~ build
+expect 5000 overlay = none
 shot menus_status_build.png
 quit

@@ -81,6 +81,8 @@ tag := "api-Ideil.UI.PxThemeEd-defs"
 
 {apiDecl Ideil.UI.PxThemeEd.regionSlug}
 
+{apiDecl Ideil.UI.PxThemeEd.chWord}
+
 {apiDecl Ideil.UI.PxThemeEd.previewTargets}
 
 {apiDecl Ideil.UI.PxThemeEd.targets}

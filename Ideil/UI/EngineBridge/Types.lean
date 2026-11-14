@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Project.BlueprintCache
 import Ideil.Project.Build
 import Ideil.UI.EngineBridge.Config
+import Ideil.UI.EngineBridge.GoalsPace
 import Ideil.UI.State.Doc
 
 /-!
@@ -76,8 +77,10 @@ structure Local where
   /-- Answers (diagnostics, goals) are for the previous document until `opEpoch` reaches
   this: the switch op's epoch. -/
   switchEpoch : Nat := 0
-  /-- Edited buffer not sent yet, with the file's final-newline flag. -/
-  pending : Option (Buffer × Bool) := none
+  /-- The text was edited and not sent yet: `poll` sends the state's text (`stateText`) once
+  the edits stopped for `Config.debounceMs`. Only the mark is kept, not the buffer, so an edit
+  never shares the tab's lines with this record (the next edit would copy the whole array). -/
+  pending : Bool := false
   /-- When the last edit came (ms): `pending` goes out `Config.debounceMs` after it. -/
   lastEditMs : Nat := 0
   /-- Last version handed to `update` (`openDoc` is version 0). -/
@@ -103,6 +106,9 @@ structure Local where
   /-- (position, op epoch, width) of the last goals request (the position is the pinned
   one when the infoview is pinned). -/
   goalsKey : Option (Pos × Nat × Nat) := none
+  /-- When the next goals request may go out (`GoalsPace`: at once from rest, else after the
+  cursor rested). -/
+  goalsPace : GoalsPace := {}
   /-- `IDEIL_INFOVIEW_AUTO=off` disables auto-show (read once; `none` until then). -/
   autoShow? : Option Bool := none
   /-- A check is due on the next idle poll (Ctrl-S, or the one after open). -/
