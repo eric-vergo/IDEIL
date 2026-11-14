@@ -6,15 +6,15 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 /-!
 # Test hooks, honoured by the test build only
 
-IDEiL's suites drive the real app through environment variables: a step script for the GUI, a
-file of injected input, a program that receives the URLs IDEiL opens, the terminal panel's shell,
-a screenshot and a timed close, the programs IDEiL runs as its engine worker, its viewer window,
-its blueprint site generator and its kernel checkers, the trust store (a file that may trust every
+IDEiL's suites drive the real app through environment variables: a step script for the GUI, a file
+of injected input, a program that receives the URLs IDEiL opens, the terminal panel's shell, a
+screenshot and a timed close, the programs IDEiL runs as its engine worker, its viewer window, its
+blueprint site generator and its kernel checkers, the trust store (a file that may trust every
 folder, or trust switched off), the native file dialogs, and the web tab's test page, its handling
-of other sites and the documentation site Open in Docs links to. In a shipped app those same variables would let any process of the user that
-can set the environment of a later launch (`launchctl setenv`) run a program of its choice whenever
-IDEiL opens a link or a Lean file, or drive the UI from a file. So IDEiL is built in two flavours
-from one tree:
+of other sites and the documentation site Open in Docs links to. In a shipped app those same
+variables would let any process of the user that can set the environment of a later launch
+(`launchctl setenv`) run a program of its choice whenever IDEiL opens a link or a Lean file, or
+drive the UI from a file. So IDEiL is built in two flavours from one tree:
 
 * the **product** (`ideil-product`, `ideil-gui-product`, and the `ideil-engine` the bundle
   ships; what `scripts/bundle-app.sh` ships) honours none of them: every `get` below is `none`,

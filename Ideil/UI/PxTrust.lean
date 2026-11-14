@@ -12,12 +12,13 @@ import Ideil.Core.Color
 
 VS Code's banner part (26 points under the title bar, across the window: `PxLayout.banner`) for
 IDEiL's workspace trust (`Ideil.UI.Banner`): the `shield` codicon and the notice at the left in 12
-point text, a **Trust…** button and the `×` (`close`) at the right. The colours are VS Code's
-banner colours, whose defaults follow the list's active selection (`banner.background` is
-`list.activeSelectionBackground`, `banner.foreground` is `list.activeSelectionForeground`): the
-pair the theme designer's Check page measures for that slot (`colors`). Each control stands for its cells of the banner row (`Banner.cols`), so the cell
-rule (`State.trustBannerMouse`) handles a press in either front end; the rest of the band stands for
-no control. The controls are named targets: `banner.trust`, `banner.close`.
+point text, a **Trust…** button and the `×` (`close`) at the right. The colours are VS Code's banner
+colours, whose defaults follow the list's active selection (`banner.background` is
+`list.activeSelectionBackground`, `banner.foreground` is `list.activeSelectionForeground`): the pair
+the theme designer's Check page measures for that slot (`colors`). Each control stands for its cells
+of the banner row (`Banner.cols`), so the cell rule (`State.trustBannerMouse`) handles a press in
+either front end; the rest of the band stands for no control. The controls are named targets:
+`banner.trust`, `banner.close`.
 -/
 
 namespace Ideil.UI.PxTrust
@@ -61,7 +62,8 @@ def colors (th : Theme) : Color × Color :=
   | none => (bg, fg)
   | some b =>
     if (rgb? fg).any (Core.Color.contrast · b ≥ minContrast) then (bg, fg)
-    else if Core.Color.contrast Core.Color.Rgb.white b ≥ Core.Color.contrast Core.Color.Rgb.black b then
+    else if Core.Color.contrast Core.Color.Rgb.white b ≥
+        Core.Color.contrast Core.Color.Rgb.black b then
       (bg, .rgb 255 255 255)
     else (bg, .rgb 0 0 0)
 

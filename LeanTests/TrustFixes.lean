@@ -165,8 +165,8 @@ def names (check : Check) : IO Unit := do
   check "names: a tab in a name stays a blank (as in VS Code)"
     (Ideil.Term.Screen.safeText "tab\tname.lean" == "tab name.lean") ""
   -- the terminal UI's cells: the Explorer lists the name with its marker
-  let s : State := { docs := #[{ doc := { path := "/w/A.lean" }, buf := Buffer.ofString "def a\n" }],
-                     cols := 100, rows := 30 }
+  let d : EditorDoc := { doc := { path := "/w/A.lean" }, buf := Buffer.ofString "def a\n" }
+  let s : State := { docs := #[d], cols := 100, rows := 30 }
   let s := { s with tree := FileTree.ofRoot "/w" "/", prefs := { s.prefs with sidebar := true } }
   let s := { s with tree := (s.tree.setChildren "/w"
     #[("ls\u2028sep.lean", false), ("bell\x07.lean", false)] 20).1 }.initTheme {}

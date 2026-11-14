@@ -112,7 +112,8 @@ def AppJob.effect : AppJob → Effect
   | .findDecl .. | .scanSorries .. | .webTabGo .. | .findNode .. | .viewerNext
   | .findSource .. | .stopSite | .findReadyPage .. | .blueprintCheck .. | .webTabEval ..
   | .readThemeFile | .serveDocs | .pageDecls .. | .findOwnSource .. | .checkTrust ..
-  | .grantTrust .. | .revokeTrust .. | .libraryScan | .libraryCancel .. | .themeOwner .. | .themeProbe ..
+  | .grantTrust .. | .revokeTrust .. | .libraryScan | .libraryCancel .. | .themeOwner ..
+  | .themeProbe ..
   | .themeReach ..
   | .leanOutline .. | .themeRecipe .. | .themeDepth .. => .inProcess
   | .lexAhead .. => .inProcess
