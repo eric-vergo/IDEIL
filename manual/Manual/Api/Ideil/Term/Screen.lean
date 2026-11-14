@@ -121,6 +121,8 @@ tag := "api-Ideil.Term.Screen-defs"
 
 {apiDecl Ideil.Term.Screen.safeChar}
 
+{apiDecl Ideil.Term.Screen.safeText}
+
 {apiDecl Ideil.Term.Screen.putStr}
 
 {apiDecl Ideil.Term.Screen.fill}

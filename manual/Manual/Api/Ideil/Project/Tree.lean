@@ -23,12 +23,21 @@ shortTitle := "Project.Tree"
 
 {apiModule Ideil.Project.Tree}
 
+# Types
+%%%
+tag := "api-Ideil.Project.Tree-types"
+%%%
+
+{apiDecl Ideil.Project.Tree.WalkEntry}
+
 # Definitions
 %%%
 tag := "api-Ideil.Project.Tree-defs"
 %%%
 
 {apiDecl Ideil.Project.Tree.listEntries}
+
+{apiDecl Ideil.Project.Tree.insideReal}
 
 {apiDecl Ideil.Project.Tree.walkEntry}
 

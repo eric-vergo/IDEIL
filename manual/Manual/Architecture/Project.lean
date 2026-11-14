@@ -173,10 +173,14 @@ tag := "arch-project-files"
 `.lake`, `.git`, `node_modules` and hidden suffixes, with a cap on the number of files), finds the
 tree root for a file, keeps the recent-files and recent-projects lists, and moves files to the
 Trash ({name}`Ideil.Project.Tree.trashWith`, which never deletes for good: a failed move throws, and
-the Explorer then asks VS Code's question before a permanent delete). The workspace walk never goes
-into a symbolic link: {name}`Ideil.Project.Tree.walkEntry` lists a link only when it names a file
-inside the workspace, so a link cycle cannot trap the scan and no file outside the workspace is
-listed, searched or replaced in as if it were inside. Every permanent delete is
+the Explorer then asks VS Code's question before a permanent delete). The workspace walk follows a
+symbolic link only when its target, fully resolved at the time of the walk, lies inside the
+workspace ({name}`Ideil.Project.Tree.walkEntry`, {name}`Ideil.Project.Tree.insideReal`): it walks
+the real directories first, then the links to directories it found, in that order, and keeps the
+set of real directories walked, so each is walked once (a link cycle, a link to an ancestor and two
+links to one folder all end) and no file outside the workspace is listed, searched or replaced in.
+{name}`Ideil.Project.Search.replaceOnDisk` checks each file's real path against the workspace's
+before it reads the file and again just before it writes. Every permanent delete is
 {name}`Ideil.Rt.IO.removeAll`, which decides by `lstat(2)` and unlinks a link instead of following
 it; the other recursive walks (the blueprint site's pages, the `.ilean` index) descend only into
 real directories ({name}`Ideil.Rt.IO.isRealDir`). The audit of every tree walk, with what each

@@ -466,6 +466,11 @@ pending	Delete for good never follows a symbolic link	explorer-files
 pending	Explorer Delete when the Trash fails	explorer-files
 pending	Workspace scan (Go to File, Find and Replace in Files, the sorry scan)	arch-project-files
 # FX5 end
+# FX8 begin
+pending	Workspace scan (Go to File, Find and Replace in Files, the sorry scan) follows	explorer-files
+pending	Names drawn by the macOS app outside the cells	abbreviations
+pending	Explorer permanent Delete in VS Code's words	explorer-files
+# FX8 end
 # FE9 begin
 mouse	19 Point layout (FE9)	window-layout
 # FE9 end

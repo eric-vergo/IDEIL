@@ -38,6 +38,8 @@ tag := "api-Ideil.Project.ConfigDir-defs"
 
 {apiDecl Ideil.Project.ConfigDir.resolve}
 
+{apiDecl Ideil.Project.ConfigDir.realPath?}
+
 {apiDecl Ideil.Project.ConfigDir.canonical}
 
 {apiDecl Ideil.Project.ConfigDir.readText?}
