@@ -1842,8 +1842,8 @@ file := "Test-suites-and-harness"
   Terminal test runner that runs every `tests/scenarios/*.txt` step file as its own test case. Why
   not Lean: Python because the scenarios drive the real `ideil` binary through a pseudo-terminal
   from outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
-  equivalent in this repository. Licence: Apache-2.0. Defines `_Timeout`, `_alarm`, `ScenarioTest`,
-  `_make`, `duplicate_numbers`, `ScenarioInventory`.
+  equivalent in this repository. Licence: Apache-2.0. Defines `_Timeout`, `scenario_limit`,
+  `_alarm`, `ScenarioTest`, `_make`, `duplicate_numbers`, `ScenarioInventory`.
 
 : `tests/pty/test_stress.py` (code)
 
