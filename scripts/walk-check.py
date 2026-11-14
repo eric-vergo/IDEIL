@@ -52,6 +52,8 @@ SITES = {
         "and counts its .git on purpose"),
     "Ideil/Project/Recovery.lean:scan": (
         "one-level", "the recovery copies in IDEiL's own recovery folder"),
+    "Ideil/Project/Recovery.lean:loadFor": (
+        "one-level", "the recovery copies' names in IDEiL's own recovery folder, filtered by root"),
     "Ideil/Project/Ilean.lean:packages": (
         "one-level", "the folders of .lake/packages (a package folder may be a link)"),
     "Ideil/Project/Workspace.lean:texFilesIn": (
