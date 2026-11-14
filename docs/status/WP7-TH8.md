@@ -37,7 +37,11 @@ TR10 merged). Model: Opus. Spec: the task brief (no block in `docs/PLAN-7.md`). 
       and `th8_import_restart.txt` pass (flow `th8_import` in gui-smoke.sh).
 - [x] 5. Docs: guide section `theme-vscode`, architecture section, THEMES.md, FEATURES, coverage, decision
       file, ledger, command reference, API pages; chapters and `Manual.Api` build.
-- [ ] 6. Main merged, rebuilt, own tests again.
+- [x] 6. Main (`928ce2a2`, BP5 among others) merged at `b61ba391`: conflicts in `lakefile.lean`,
+      `LeanTests/Gui.lean`, `LeanTests/FuzzMain.lean` (both sides kept); purity chapter, API pages,
+      command reference regenerated. Build `--wfail` of every executable; ThImport and the related
+      units 531 / 0, unit 1078 / 0, TH_ONLY 229 / 0, fuzz PASS (45 targets), theme pty scenarios
+      7 / 7, the `th8_import` flow, static checks and the changed chapters pass.
 
 Measured: export + import of Dark 2026 2.6 ms (20 rounds 52 ms, compiled, not under the timing lock).
 Pre-existing failure from main (not this package): `gui-smoke --flow v7_theme` expects chrome text
