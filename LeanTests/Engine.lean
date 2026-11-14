@@ -1021,8 +1021,8 @@ only the external engine's and the client's (`LeanTests.ExternalEngine`, `LeanTe
 pool membership through the bridge (`LeanTests.ExternalProbe`); `--external-nav FILE …` its
 navigation requests against a real server (`LeanTests.ExternalNav`); `--auto-blueprint` only the
 auto-blueprint extractor's, with its fixture builds (`LeanTests.AutoBlueprint`);
-`--workspace-symbols ROOT …` the workspace symbol index of a built project
-(`LeanTests.WorkspaceSymbolsEngine`). -/
+`--workspace-symbols ROOT …` the workspace symbol index of a built project and
+`--workspace-symbols-server FILE …` the server's `workspace/symbol` (`LeanTests.WorkspaceSymbolsEngine`). -/
 def main (args : List String) : IO UInt32 := do
   if let "--lake-reuse-probe" :: "--late" :: "--serve-precompiled" :: v :: files := args then
     return ← LeanTests.LakeReuseProbe.runLate (some (v == "true")) files
@@ -1033,6 +1033,9 @@ def main (args : List String) : IO UInt32 := do
   if let "--external-pool" :: rest := args then return ← LeanTests.ExternalProbe.runPool rest
   if let "--workspace-symbols" :: rest := args then
     return ← LeanTests.WorkspaceSymbolsEngine.probe rest
+  if let "--workspace-symbols-server" :: rest := args then
+    LeanTests.Support.trustFixtureRoots
+    return ← LeanTests.WorkspaceSymbolsEngine.serverProbe rest
   if let "--external-nav" :: rest := args then
     LeanTests.Support.trustFixtureRoots
     return ← LeanTests.ExternalNav.probe rest
@@ -1074,6 +1077,7 @@ def main (args : List String) : IO UInt32 := do
     LeanTests.ExternalEngine.run (fun n ok d => check r n ok d)
     LeanTests.R6B3Client.run (fun n ok d => check r n ok d)
     LeanTests.ExternalNav.run (fun n ok d => check r n ok d)
+    LeanTests.WorkspaceSymbolsEngine.run (fun n ok d => check r n ok d)
     let res ← r.get
     IO.println s!"external: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
@@ -1109,6 +1113,7 @@ def main (args : List String) : IO UInt32 := do
   LeanTests.LakeServerSetup.run (fun n ok d => check r n ok d)  -- Lake's options, plugins
   LeanTests.ExternalEngine.run (fun n ok d => check r n ok d)  -- routing, framing, Beam, trust
   LeanTests.ExternalNav.run (fun n ok d => check r n ok d)  -- navigation over the LSP client
+  LeanTests.WorkspaceSymbolsEngine.run (fun n ok d => check r n ok d)  -- workspace/symbol
   LeanTests.DocumentPool.run (fun n ok d => check r n ok d)  -- a worker per open tab
   -- the shared-runtime worker (last: it switches the run's worker choice and restores it)
   LeanTests.SharedRuntime.runAll (fun n ok d => check r n ok d)
