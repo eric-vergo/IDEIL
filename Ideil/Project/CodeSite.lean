@@ -77,14 +77,24 @@ def hoversOf (entries : Array Entry) : Array AutoBlueprintCore.Hover := Id.run d
         out := out.push h
   return out
 
+/-- The name `n` as a reader is shown it on the generated pages (`Node.display` in the data): a word
+joiner (U+2060, which shows nothing) after every `<` of its components, so that no shown name
+holds a tag-like sequence. The data's `name`, which the site's ids and `lean:` jumps use, stays the
+declaration's own. -/
+def shownName : Name → Name
+  | .anonymous => .anonymous
+  | .str p s => .str (shownName p) (s.replace "<" "<\u2060")
+  | .num p k => .num (shownName p) k
+
 /-- The data of `entries` in the fork's input format, with the informal statements and the TeX
-prelude of `g`. -/
+prelude of `g`. Each declaration's `display` is `shownName` of the name it is written with. -/
 def dataJson (toolchain : String) (s : Summary) (entries : Array Entry)
     (g : CodeSiteStatements.Gathered := {}) : Json :=
   let node (n : AutoBlueprintCore.Node) : Json :=
     match toJson n with
     | .obj kvs =>
       let kvs := kvs.insert "axioms" (toJson (n.axioms.map (·.name)))
+      let kvs := kvs.insert "display" (toJson (shownName n.display))
       .obj <| match g.statements.get? n.name.toString with
         | some st => kvs.insert "statement" st.toJson
         | none => kvs

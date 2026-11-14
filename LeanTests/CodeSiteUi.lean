@@ -13,7 +13,8 @@ Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`):
 
 1. **The model**: generating is a blueprint run (it reads the project's environment), serving a
    site; both are refused in restricted mode with an answer; the check runs nothing.
-2. **The data**: the auto-blueprint's entries in the verso-blueprint fork's input format; a Project
+2. **The data**: the auto-blueprint's entries in the verso-blueprint fork's input format, the
+   written names without a tag-like sequence (a property over pseudo-random names); a Project
    Stats page whose challenge was not built says the headline was not compared.
 3. **The shell's helpers**: a Verso blueprint is a generator file or `VersoBlueprint` in the
    manifest, not a `blueprint/` folder alone; the freshness record: fresh, stale when the stats
@@ -113,6 +114,48 @@ private def data (check : Check) : IO Unit := do
       ((decl2.getObjValAs? (Array Json) "occurrences").toOption.map (·.size)) == some 1 &&
       (((decl2.getObjValD "occurrences").getArrVal? 0).toOption.bind
         (·.getObjValAs? String "name" |>.toOption)) == some "True") j2.compress
+
+/-- Whether `s` holds `<` followed by an ASCII letter, `/` or `!` (a tag-like sequence). -/
+def tagLike (s : String) : Bool :=
+  let cs := s.toList.toArray
+  (List.range cs.size).any fun i =>
+    cs[i]! == '<' && match cs[i + 1]? with
+      | some c => c.isAlpha || c == '/' || c == '!'
+      | none => false
+
+/-- The written names in the generator's input never hold a tag-like sequence, whatever the
+declaration's name (a property over pseudo-random names of `<`, letters, `/`, `!` and other
+characters, as components of `«…»` names); the data's `name` stays the declaration's own. -/
+private def shownNames (check : Check) : IO Unit := do
+  let alphabet := "<</!aZ.x «»".toList.toArray
+  let mut seed : Nat := 7
+  let mut bad : Array String := #[]
+  let mut same := true
+  for _ in [0:2000] do
+    let mut parts : Array String := #[]
+    for _ in [0:3] do
+      let mut t := ""
+      for _ in [0:6] do
+        seed := (seed * 1103515245 + 12345) % 2147483648
+        t := t.push alphabet[(seed / 65536) % alphabet.size]!
+      parts := parts.push t
+    let n : Lean.Name := parts.foldl (fun acc p => .str acc p) .anonymous
+    let node : Ideil.Project.AutoBlueprintCore.Node :=
+      { name := n, display := n, kind := "def", status := "proved" }
+    let e : Ideil.Project.AutoBlueprint.Entry := {
+      key := "k", module := `A, package := "", source := "A.lean",
+      data := { module := `A, nodes := #[node] }, refs := #[] }
+    let j := Ideil.Project.CodeSite.dataJson "t" { ok := true, message := "", root := "/w" } #[e]
+    let decl := ((j.getObjValD "modules").getArrVal? 0).toOption.bind
+      (fun m => ((m.getObjValD "declarations").getArrVal? 0).toOption) |>.getD .null
+    let shown := (decl.getObjValAs? String "display").toOption.getD ""
+    if tagLike shown then bad := bad.push shown
+    if (decl.getObjValAs? String "name").toOption != some (toString n) then same := false
+  let plain := Ideil.Project.CodeSite.shownName `Comparator.Challenge.rho
+  check "codesite data: no written name holds a tag-like sequence; the name stays its own"
+    (bad.isEmpty && same && plain == `Comparator.Challenge.rho &&
+      Ideil.Project.CodeSite.shownName (.str .anonymous "a<b") == .str .anonymous "a<\u2060b")
+    s!"{bad.extract 0 5}"
 
 private def notCompared (check : Check) : IO Unit := do
   let band := "<p>a</p><section class=\"bp_stats_band bp_stats_headline\"><h2>Headline result</h2>\
@@ -489,6 +532,7 @@ private def shell (check : Check) : IO Unit := withTempDir fun tmp => do
 def run (check : Check) : IO Unit := do
   model check
   data check
+  shownNames check
   notCompared check
   helpers check
   nested check
