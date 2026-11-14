@@ -19,7 +19,10 @@ Preconditions DOC5d, FX-FE1c, FX-FE2c: markers present in `/tmp/ideil-merged/`.
 - [x] 4. SECURITY.md: the rows S-1, S-3 to S-8, S-10, S-12, S-14 extended with what IDEiL does now and the tests;
       S-18 to S-25 added for what the reviews and QA passes confirmed and the fix packages closed; the proof
       citations FX-PF changed. IDEiL's behaviour only.
-- [ ] 5. Screenshots.
+- [x] 5. Screenshots: every shot flow regenerated with `scripts/docs-shots.sh` (hidden instances, under the GUI
+      lock; the blueprint shots on a copy of `/tmp/rok5`): 20 of 24 pictures changed (the cursor line's outline,
+      the blueprint pages at the current pins, the theme designer). The manual has no picture of the Library,
+      its dialogs or Verify This Build.
 - [x] 6. docs/PLAN-7.md: decisions 94 to 104 (and the cap of four in decision 49's row), every package's state,
       section 3.13 (the light gate, the reviews and QA passes with their verdicts, every fix package, the two
       acceptance runs, the documentation packages), section 3.14 (carried to round 8), the state lists.
@@ -27,7 +30,11 @@ Preconditions DOC5d, FX-FE1c, FX-FE2c: markers present in `/tmp/ideil-merged/`.
       files, their small text evidence, `README.md` index), `docs/qa/round8/accept/` (run 1's and run 1b's tables,
       run 1b's result, a summary). Held back: see the hand-back.
 - [x] 8. CL3: `docs/AGENT-RULES.md` rewritten to the rules at the end of round 7; the six agent definitions.
-- [ ] 9. Main merged; the manual build and the documentation checks on the merged head.
+- [x] 9. Main merged (FX-PF, `a20bda25`); on the merged head: `docs-build.sh` PASS (514 pages), docs-coverage
+      (1001/1001 rows, 394/394 modules), feature-coverage, api-coverage, style (0 violations), brand, purity,
+      layer, local headers, walk-check, gui-flow-check, toolchain-suites, trust-suites PASS; `lake build --wfail`
+      (889 jobs) and `ideil-gui ideil-gui-test` (1305 jobs) built; `IDEIL_TH12_ONLY=1 ideil-gui-test` (the checks
+      that read docs/THEMES.md) 53 passed, 0 failed.
 
 ## Worklist: the packages' "Docs to write"
 
