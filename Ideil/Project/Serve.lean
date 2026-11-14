@@ -68,8 +68,9 @@ below applies to each mounted site against its own root.
 * What a page may do. Every response carries the content policy `contentPolicy` (defence in
   depth, in `head`, so no answer leaves without it) and `X-Content-Type-Options: nosniff` (a
   browser takes the content type as sent and never guesses another from the bytes); a page's
-  policy names the hashes of the inline script elements it is served with (`inlineScriptHashes`),
-  the only inline script that runs.
+  policy names the hashes of the inline script elements in its head (`inlineScriptHashes`), the
+  only inline script that runs: the sites' own inline scripts are all in the head, a page's text
+  is in its body.
 
 `LeanTests/ServeHardening.lean` tests the checks over a model and against a real server (links out
 of the root, `Host`, `Origin`, the token, the connection cap); `LeanTests/B8Web.lean` the rest.
@@ -243,15 +244,16 @@ def contentType (name : String) : String :=
 
 /-- The Content-Security-Policy every response of the server carries, defence in depth for every
 site IDEiL serves (the manual, the books, blueprint sites, sites generated from code), with
-`scriptHashes` the `'sha256-…'` sources of the inline script elements of the page it answers with
-(`inlineScriptHashes`; none for anything else). What it allows, directive by directive:
+`scriptHashes` the `'sha256-…'` sources of the inline script elements in the head of the page it
+answers with (`inlineScriptHashes`; none for anything else). What it allows, directive by directive:
 
 * `default-src 'self'`: a page loads nothing from outside its own site (the server's origin,
   `127.0.0.1` and the site's own port), images, fonts, styles, fetches and workers included;
 * `script-src 'self' 'wasm-unsafe-eval' <hashes>`: script runs from the site's own files and from
-  the inline script elements the page was served with, nothing else: an inline script inserted
-  later and a script address (`javascript:` URL) run nowhere; WebAssembly may be compiled (the
-  dependency graph lays itself out in the page with it);
+  the inline script elements in the head of the page as it was served (`inlineScriptHashes`),
+  nothing else: an inline script in the page's body, one inserted later and a script address
+  (`javascript:` URL) run nowhere; WebAssembly may be compiled (the dependency graph lays itself
+  out in the page with it);
 * `script-src-attr 'none'`: no inline event-handler attribute runs, on any element;
 * `style-src 'self' 'unsafe-inline'`: the site's style sheets and inline styles (the pages and their
   typeset formulas set styles inline; a style loads nothing from elsewhere, `default-src` applies);
@@ -355,19 +357,43 @@ def hexBytes (h : String) : ByteArray := Id.run do
 def scriptHash (text : ByteArray) : String :=
   s!"'sha256-{Ideil.Term.Base64.encode (hexBytes (Ideil.Rt.sha256Bytes (normalizeNewlines text)))}'"
 
-/-- The content sources of the inline script elements of the page `html` that run (`runsInline`),
-each once, in the order they first appear: the text from the end of a `<script …>` start tag
-(quotes in its attributes honoured) to the next `</script`. -/
+/-- Whether the byte `b` may follow a tag's name: `>`, `/` or ASCII white space. -/
+def endsTagName (b : UInt8) : Bool := b == 62 || b == 47 || b == 32 || (9 ≤ b && b ≤ 13)
+
+/-- The first `i` in `[start, stop)` where the page `html`'s head ends: a `</head` or `<body` tag
+(ASCII case ignored), if any. -/
+def headEndIn (html : ByteArray) (start stop : Nat) : Option Nat := Id.run do
+  let close := "</head".toUTF8
+  let body := "<body".toUTF8
+  for i in [start:min stop html.size] do
+    if html[i]?.getD 0 != 60 then continue
+    if bytesAt html i close && endsTagName (html[i + close.size]?.getD 62) then return some i
+    if bytesAt html i body && endsTagName (html[i + body.size]?.getD 62) then return some i
+  return none
+
+/-- The content sources of the inline script elements in the head of the page `html` that run
+(`runsInline`), each once, in the order they first appear: the text from the end of a
+`<script …>` start tag (quotes in its attributes honoured) to the next `</script`. The head ends at
+the first `</head` or `<body` tag outside a script's text (`headEndIn`); a script element after it
+gets no hash, and a page without that tag gets none. The site's own inline scripts are in the
+head on every measured site (the manual, the books, Verso blueprint sites, sites generated from
+code and their stats pages), and a page's text is in its body, so a script element that reached
+the body from the text does not run. -/
 def inlineScriptHashes (html : ByteArray) : List String := Id.run do
   let mut out : Array String := #[]
   let mut seen : Std.HashSet String := {}
   let mut pos := 0
+  let mut headEnded := false
   for _ in [0:html.size] do
-    let some i := findBytes html "<script" pos | break
+    let next? := findBytes html "<script" pos
+    -- the head ends before the next script element: no later one is in the head
+    if (headEndIn html pos (next?.getD html.size)).isSome then
+      headEnded := true
+      break
+    let some i := next? | break
     let after := i + 7
-    let next := html[after]?.getD 0
     -- `<scripts>` and the like are other elements
-    unless next == 62 || next == 47 || next == 32 || (9 ≤ next && next ≤ 13) do
+    unless endsTagName (html[after]?.getD 0) do
       pos := after
       continue
     -- the start tag's end, quotes honoured
@@ -391,10 +417,10 @@ def inlineScriptHashes (html : ByteArray) : List String := Id.run do
         seen := seen.insert h
         out := out.push h
     pos := stop
-  return out.toList
+  return if headEnded then out.toList else []
 
 /-- The content policy of a response with the bytes `data` of the file `name`: a page's names the
-hashes of its inline scripts (`inlineScriptHashes`), any other file's none. -/
+hashes of the inline scripts in its head (`inlineScriptHashes`), any other file's none. -/
 def policyFor (name : String) (data : ByteArray) : String :=
   if (contentType name).startsWith "text/html" then contentPolicy (inlineScriptHashes data)
   else contentPolicy
