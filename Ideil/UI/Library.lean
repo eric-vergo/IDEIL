@@ -162,6 +162,7 @@ def rows (v : LibraryView) : Array Row := Id.run do
   out := out.push (.note (if v.canFetch then s!"Downloads go to {v.scan.dir}" else
     s!"Downloads are off ({v.scan.offWhy}): the links still open"))
   for e in v.scan.errors do out := out.push (.note s!"Catalogue: {e}")
+  for e in v.scan.folderErrors do out := out.push (.note s!"Library folder: {e}")
   let items := v.scan.items
   let mut groups : Array String := #[]
   for it in items do if !groups.contains it.group then groups := groups.push it.group

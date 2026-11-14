@@ -1,0 +1,14 @@
+# A Library catalogue that is not UTF-8 is an error the page shows, never an empty page: the scan's error row
+# ("Catalogue: The Library catalogue could not be read: …"), with no item rows. The catalogue comes from the test
+# hook IDEIL_LIBRARY_CATALOGUE: the shipped catalogue with one 0xFF byte after its first line.
+run head -1 $ROOT/mac/library/catalogue.txt > $TMP/catalogue.txt && printf '\377\n' >> $TMP/catalogue.txt && tail -n +2 $ROOT/mac/library/catalogue.txt >> $TMP/catalogue.txt
+env IDEIL_LIBRARY_CATALOGUE=$TMP/catalogue.txt
+env IDEIL_LIBRARY=off
+open $FIXTURES/ok.lean 120x30
+key F1
+type help: library
+expect Help: Library
+key Enter
+expect Catalogue: The Library catalogue could not be read: .*catalogue.txt
+expect_not Mathematics in Lean
+shot library_unreadable

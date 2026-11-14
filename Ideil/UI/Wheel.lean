@@ -153,6 +153,8 @@ inductive Surface
   | tabStrip
   /-- The Library page. -/
   | library
+  /-- A dialog's body taller than its box (`PxDialog.scrollMax`). -/
+  | dialog
 deriving BEq, Repr, Inhabited
 
 /-! ### The classifier -/
