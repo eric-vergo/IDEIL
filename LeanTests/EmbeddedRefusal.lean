@@ -66,8 +66,10 @@ def run (check : Check) : IO Unit := do
         (r0.any (·.startsWith "the built-in engine cannot load this project's precompiled code"))
         s!"{r0}"
       -- Lake builds the shared library when asked for the file's setup
-      let s ← IO.Process.output { cmd := "lake", args := #["setup-file", "Native.lean"], cwd := proj }
-      check "embedded refusal: the fixture's library builds" (s.exitCode == 0) (s.stdout ++ s.stderr)
+      let s ← IO.Process.output
+        { cmd := "lake", args := #["setup-file", "Native.lean"], cwd := proj }
+      check "embedded refusal: the fixture's library builds" (s.exitCode == 0)
+        (s.stdout ++ s.stderr)
       Ideil.Project.invalidate proj
       let r ← refusal
       check "embedded refusal: once built, the editor's embedded engine still refuses Native.lean"
