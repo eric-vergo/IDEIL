@@ -22,9 +22,10 @@ What you need to know:
 - IDEiL pins fork revisions in `manual/lake-manifest.json` and in the test projects' manifests; a fork change
   is finished only when the pins are moved, the manual builds (`scripts/docs-build.sh`), the test projects'
   sites build, and the suites that read those sites pass. Record the new pins in your status file.
-- The forks have their own test suites; run them before pushing. Keep fork commits small and written for
-  upstream readers (they may be offered upstream one day): no IDEiL-internal identifiers, no references to
-  rounds or packages.
+- The forks have their own test suites; run them before pushing (they need GNU coreutils and bash 4 or later
+  first on `PATH`). Keep fork commits small and written for upstream readers (they may be offered upstream one
+  day): no IDEiL-internal identifiers, no references to rounds or packages, neutral wording. A pull request is
+  opened only inside the owner's forks, and only when the brief asks for it.
 - The test projects under `/tmp` are real blueprint projects; work on APFS copies. Never `lake update`; move
   pins deliberately, one package at a time. Mind the connection: no cache or toolchain downloads unless the
   brief says so.

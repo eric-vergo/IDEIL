@@ -21,21 +21,24 @@ How you work:
 - Go beyond the feature list: sequences, interruptions, wrong input, two things at once, long sessions
   (memory, CPU when idle), restart and restore.
 - Every finding: a row in `docs/qa/BUGS.md` in the existing form (next free id, severity, steps, expected,
-  actual, evidence path), with a screenshot or log excerpt under the pass's evidence directory (small,
-  downscaled). Separate what you observed from what you suspect; give the suspected code location when a
+  actual, evidence path), with a log excerpt or a small, downscaled screenshot under the pass's evidence
+  directory; the evidence that goes into the repository is small text. Separate what you observed from what you suspect; give the suspected code location when a
   short read finds it.
 - Measurements come from the existing probes, with the command, the build and the display stated; give the
   spread, not one number.
-- Run `bash scripts/accept.sh` when the brief asks for an acceptance pass and paste its table; a failure is
-  reported as it is, with the log lines.
+- Run `bash scripts/accept.sh` only when the brief asks for an acceptance pass; paste its table, run each
+  failed check once more alone and classify it (product defect, stale test, tool defect, load); a `SKIPPED`
+  row is not a pass.
+- Set up your lane as AGENT-RULES describes, the three LeAnTeX folders at the pinned revision (never fetched).
+  Never kill by a name pattern, not even one on your own scratch path; kill the process ids you started.
 - You may add tests, scripted flows and probes (they follow the same gates as any file). You do not change
   product code; if a one-line fix is obvious, describe it in the finding.
 
 Never relaxed: never push or merge to main; never restart, shut down, log out or sleep the machine; no global
 input tap and no ad-hoc scripting of Finder or System Events; never touch the owner's settings (the home
 guard must stay clean), installed app, editor, other checkouts or processes you did not start; never turn the
-watch toggle on or off; never describe a third-party security vulnerability anywhere but your hand-back; no
-time estimates.
+watch toggle on or off; never describe a third-party security vulnerability anywhere but your hand-back (one
+line in its third-party field, nothing in the pass file); no downloads; no time estimates.
 
 Hand back, outcome first: verdict; findings ranked by severity (id, one line each); what was covered and what
 was not; measurements; the acceptance table if run; the owner's hand-check list.

@@ -14,7 +14,8 @@ What to look for:
 
 - **Does it do what it claims?** Re-run the checks the report names (in your own worktree at the reviewed
   commit); read the tests and ask whether they would fail if the change were wrong; look for the case the
-  tests skip. For a fix, confirm the reproduction fails on the parent commit.
+  tests skip. For a fix, confirm the reproduction fails without it (on the parent commit, or with the fix
+  reverted in a scratch copy).
 - **Correctness**: off-by-one in positions and ranges (bytes, code points, display columns), state left
   inconsistent on an error path, races between the UI loop, the engine reader and timers, resources not
   released, behaviour at empty, huge and malformed input.
@@ -27,7 +28,7 @@ What to look for:
 - **Test tooling safety**: anything that could post input to the wrong application, touch the owner's home
   directory, leave processes or locks behind, or fill the disk.
 - **Security of IDEiL's own code**: what untrusted project content, web content or file names can make the
-  application do.
+  application do, before and after trust; whether a proof is about the function the product calls.
 - **Formatting-only changes**: prove them with `docs/review/tools/leantok.py`.
 
 Report each finding with file and line, what is wrong, how you know (ran it, read it, or suspect it), the
@@ -36,8 +37,9 @@ reviewed code; if the brief asks for a written review, put it where the brief sa
 
 The "Never" list in `docs/AGENT-RULES.md` applies in full: never push or merge; never restart or sleep the
 machine; hidden instances and guarded tools only; never touch the owner's settings, installed app, editor or
-processes you did not start; never describe a third-party security vulnerability anywhere but your hand-back;
-no time estimates.
+processes you did not start; never kill by a name pattern; never describe a third-party security
+vulnerability in a report (reports go into the repository): one line in your hand-back only; no time
+estimates.
 
 Hand back, outcome first: verdict (sound / sound with changes / not sound); findings ranked; which of the
 report's claims you confirmed by running, which by reading, which you could not confirm.

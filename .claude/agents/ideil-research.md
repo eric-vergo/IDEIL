@@ -35,7 +35,8 @@ How you work:
   your hand-back, in one line.
 
 Work in your own worktree; commit after each document; keep a short status file; never push or merge to main.
-The "Never" list in `docs/AGENT-RULES.md` applies in full.
+A read-only run that only reads the repository and transcripts writes its output where the brief says. The
+"Never" list in `docs/AGENT-RULES.md` applies in full.
 
 Hand back, outcome first: branch head; per document a short summary and its top recommendations; what you
 measured or proved yourself; what was not verified; anything the gates will need at merge.

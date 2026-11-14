@@ -2,142 +2,251 @@
 
 This file is the standing brief for every agent that works in this repository, in any round. The agent
 definitions in `.claude/agents/` point here; a task brief adds the task, the worktree name and anything
-specific to it. When a rule here and a task brief disagree, the brief wins for that task, except for the
-rules marked **never**.
-
-It is kept current: the last step of every plan or round updates this file and the agent definitions with
-what the round changed (new gates, new scripts, new rules, retired ones).
+specific to it, and a round's plan (`docs/PLAN-<n>.md`, section 5) may add round rules. When a rule here and a
+task brief disagree, the brief wins for that task, except for the rules marked **never**. The last step of every
+round brings this file and the agent definitions up to date.
 
 ## What IDEiL is
 
 A Lean 4 IDE written in Lean 4 (toolchain in `lean-toolchain`), for macOS today.
 
 - `ideil` — the terminal UI. `ideil-gui` — the raylib/Cocoa GUI, bundled as `IDEiL.app`
-  (`scripts/bundle-app.sh`). `ideil-engine` — the worker that elaborates files and talks to Lake.
+  (`scripts/bundle-app.sh`). `ideil-engine` — the worker that elaborates files and talks to Lake;
+  `ideil-engine-rt` runs it on the installed toolchain's shared runtime.
+- **Two builds of one tree.** The product (`lake build ideil-product ideil-gui-product`, what
+  `scripts/bundle-app.sh` ships) honours no test hook; the test build (`lake build ideil ideil-gui`,
+  `bundle-app.sh --flavour test`) is what the suites run. A test hook is a constructor of
+  `Ideil.Rt.TestHooks.Hook` with its variable named in `Ideil.Rt.TestBuild` and nowhere else; a C-side hook
+  goes into a test object with an inert stand-in in `c/ideil_gui_nohooks.c`.
 - The product name is **IDEiL** in all prose and UI text (the `brand` gate). Unchanged on purpose: the
   `IDEIL_*` environment variables, the binary names, the Lean namespaces, the repository directory name.
 - Source layout: `Ideil/` (Core, Lang, Term, Edit, UI, Rt, Kernel, Engine, Project), `IdeilGui/` (the GUI
   shell), `c/` (a thin C/Objective-C layer, every file under 100 lines), `LeanTests/` and `tests/` (unit,
   stub, pty, engine, GUI suites), `scripts/` (gates, harness, bundling), `manual/` (the Verso manual, its own
-  Lake package), `mac/` (bundle resources), `vendor/` (KaTeX, codicons, theme snapshot, licences), `docs/`.
+  Lake package), `proofs/` (the theorems about IDEiL's code, its own Lake package), `generator/` (the
+  blueprint site generator the app ships), `mac/` (bundle resources), `vendor/`, `docs/`.
 - Layering is enforced (`scripts/layers.txt`, `scripts/layer-check.sh`): Core; Lang, Term; Edit; UI core; Rt;
   Kernel; Engine; Project; Shell; Gui; App. The UI core may not import `Lean.*`.
-- The view is a cell grid with GUI-only pixel layers; surfaces are moving to shared view models with thin cell
-  and pixel painters.
+- The math is laid out by **LeAnTeX**, the owner's private repository (Lake package `leantex`), pinned by git
+  in the root, `manual/` and `proofs/` manifests at one revision. Agents commit on branches in its worktrees
+  and never push it; the overseer merges and pushes; making it public is the owner's call.
 
 ## Where to read
 
 | For | Read |
 |---|---|
-| Current state and what the last round did | `docs/HANDOFF.md`, the newest `docs/NIGHT-REPORT-*.md` |
+| Current state and what the last round did | `docs/HANDOFF.md`, the newest `docs/NIGHT-REPORT-*.md`, the round's plan |
 | Feature list (every row has a test) | `docs/FEATURES.md` |
 | Architecture, per subsystem | `manual/Manual/Architecture/*.lean` (also in the app: Help ▸ Documentation) |
-| Lean style | `docs/STYLE.md` |
+| Lean style, pure code, proofs | `docs/STYLE.md` |
 | GUI testing, safety, isolation, the lock, watch mode | `docs/QA-GUI.md` |
 | Non-Lean files and why each exists | `docs/PURITY.md` |
 | Third-party code and licences | `docs/THIRD-PARTY.md`, `vendor/licenses/` |
 | Known bugs | `docs/qa/BUGS.md` |
+| Security of IDEiL's own code | `docs/research/round7/SECURITY.md`, `HARDENING.md` |
+| Reviews and QA passes | `docs/review/round7/README.md`, `docs/qa/round8/passes/README.md` |
 | Why something is the way it is | `docs/decisions/*.md` |
-| Research for the next round | `docs/research/` |
+| Test projects and their recipe | `docs/PLAN-6.md` "Test projects" |
 
 ## How work is organised
 
-- One overseer session dispatches agents, merges, pushes and reports to the owner. **Agents never push and
-  never merge into the main branch** (exception: a fork agent pushes its fork branches to `origin`, see Forks).
-- Each agent works in its own git worktree, named in its brief:
-  `git worktree add -b wt-<pkg> ../IDEIL-wt-<pkg>` from the main checkout, then symlink `vendor/lean4lean` and
-  `tests/harness/node_modules` from the main checkout (**never `git add` either link, never write through
-  them**), and clone the build directories with APFS copies: `cp -c -R <main>/.lake .lake` and
-  `cp -c -R <main>/manual/.lake manual/.lake`. A fresh clone may need `lake build IdeilGui.Main` once.
-- A round's plan may set a lighter per-package gate (the build, the package's own tests and
-  `bash scripts/qa.sh --quick`) with the full acceptance, the independent QA passes and the reviews as one batch at
-  the end of the round. It may also name an integrator agent that lands finished branches on main under a merge lock
-  (a package agent's branch has main merged into it and passes its gate first; the integrator checks the build on
-  main, pushes and removes the worktree). Package agents still never push and never merge into the main branch
-  themselves; read the round's plan for which applies.
-- Several packages run at once, so give logs and scratch files names that carry the package id
-  (`/tmp/<pkg>-build.log`), never a generic name in a folder other agents share.
-- Commit after every completed step and keep a status file current (`docs/status/<pkg>.md`): the network
-  drops and sessions are resumed from the transcript and that file.
+- One overseer session plans, dispatches, merges and reports to the owner. An integrator agent lands a finished
+  branch on main under the merge lock (`/tmp/ideil-merge.lock`): it checks the build on main, pushes, writes the
+  marker `/tmp/ideil-merged/<ID>` and removes the worktree. **Package agents never push and never merge into the
+  main branch** (a fork agent pushes its fork branches to `origin`, see Forks). The number of agents at once is
+  the owner's (the round's plan says it); every agent working in a worktree counts.
+- **Never message an agent inside a workflow** (`SendMessage` to a workflow agent's id starts a second copy of
+  it): a correction goes into the brief, a file or a follow-up package.
+- **The worktree**, named in the brief: `git worktree add -b wt-<pkg> ../IDEIL-wt-<pkg>` from the main checkout,
+  then symlink `vendor/lean4lean` and `tests/harness/node_modules` from the main checkout (**never `git add`
+  either link, never write through them**), and clone the build folders with APFS copies: `cp -c -R <main>/.lake
+  .lake`, the same for `manual/.lake` and `proofs/.lake`. The three LeAnTeX folders
+  (`.lake/packages/leantex`, `manual/.lake/packages/leantex`, `proofs/.lake/packages/leantex`) must exist at the
+  pinned revision: when one is missing or empty, clone it from the main checkout (`cp -c -R`) and check its
+  `HEAD`; **never fetch it, never change the pin to make a build pass**. If the worktree already exists, an
+  earlier attempt was interrupted: read its status file, `git log` and `git status`, and continue.
+- Commit after every completed step and keep the status file current (`docs/status/<pkg>.md`): sessions are
+  resumed from it. A decision file (`docs/decisions/<pkg>-<topic>.md`) when you chose between real
+  alternatives; a product-visible choice the spec leaves open is taken as VS Code does it, recorded under
+  "Defaults taken, pending the owner's review" and listed in the result.
 - An agent may run one subagent at a time for mechanical or collection work, reviews what it returns and stays
   responsible for it. No deeper nesting.
-- Merge `main` into your branch before the final test run. Where two branches append to the same list
-  (night log, ledger rows, lakefile rows, enforced-style list), keep your additions together in one block so
-  a union merge works.
-- Hand-backs lead with the outcome: what works, what does not, what was not verified, then the details.
-  Report failures plainly, with the output. Never claim a check you did not run.
-- **No time estimates** (hours, days, schedules) in reports or documents unless the brief asks; relative size
-  (S/M/L) is fine.
+- Give logs and scratch files names that carry the package id (`/tmp/<pkg>-build.log`), never a generic name
+  in a folder other agents share.
+- **Documentation once, at the end.** When the round's plan says so, a package writes no manual chapters, no
+  FEATURES or coverage rows, no API pages and no stand-alone documents: its status file ends with a section
+  **Docs to write** (what the user sees and does and the chapter it belongs in, the architecture facts that
+  changed, the FEATURES rows with their tests, every manual passage the change made wrong, stale
+  screenshots), and one documentation package at the end of the round writes them all. Two exceptions keep the
+  manual building for the bundles: a package that removes or renames a public declaration or a module runs
+  `bash scripts/api-coverage.sh --update`, commits the pages alone, and replaces that one name in a chapter
+  that cites it in a checked role (the smallest edit; the rewording goes on the list); a package that adds a
+  module names it in one line in the Architecture chapter where it belongs and runs `bash
+  scripts/docs-coverage.sh`. Docstrings, BUGS rows, the ledgers the static checks read and licence notices stay
+  with the package.
+- **Reviews and QA beside the packages.** The independent reviews (`ideil-review`) and QA passes (`ideil-qa`)
+  of a finished track run on main beside the remaining packages; what they confirm becomes fix packages.
+- Merge `main` into your branch before your last checks. Where two branches append to the same list (ledger
+  rows, lakefile rows, BUGS rows), keep your additions together in one block so a union merge works; in a
+  chapter or a FEATURES row another package owns, take main's side.
+- Hand-backs lead with the outcome: what works, what does not, what was not verified, then the details; the
+  gate line; the checks not run. Report failures plainly, with the output. Never claim a check you did not
+  run. **No time estimates** (hours, days, schedules) anywhere; relative size (S/M/L) is fine.
 
 ## Gates
 
-- `bash scripts/qa.sh` — build with `--wfail`, unit and stub suites, pty suite, and the gates: `style`
-  (`scripts/style-check.sh`, all Lean files), `doc-check` and `linter.missingDocs` (a docstring on every public
-  declaration, a module docstring in every file), `api` (`scripts/api-coverage.sh`; run it with `--update`
-  after changing public declarations or docstrings), `layer`, `purity` (every non-Lean file has a header,
-  per-function comments and a row in `docs/PURITY.md`; `python3 -I scripts/purity-doc.py chapter` regenerates
-  the manual's Non-Lean chapter), `brand`, `docs` (the manual builds; coverage of FEATURES rows and modules),
-  `feature-coverage`, `theme-sync`, `crashdump`. `bash scripts/qa.sh --quick` is the shorter run that a round's
-  plan may name as the per-package gate.
-- `bash scripts/accept.sh` — the whole acceptance (build, qa, pty, engine, docs bundle, GUI smoke and
-  regression with goldens, bundle test, menu check, idle CPU, crash dumps, home guard). A package is done when
-  this ends `ACCEPT PASS` on the branch with `main` merged in, unless the brief or the round's plan names a smaller
-  gate (then the acceptance runs as a batch on main at the end of the round and the result lists what the package
-  did not run).
-- On a shared machine run builds as `LEAN_NUM_THREADS=8 lake build ...`, except inside a timing measurement. A timing
-  run takes the machine-wide timing lock first: `mkdir /tmp/ideil-timing.lock` (retry until it succeeds), write the
-  package id into its `owner` file, keep the stretch short, report the load average beside the numbers, and remove the
-  lock when done and on failure. A lock older than 30 minutes whose owner is gone may be removed.
-- Lean files: licence header without a copyright line
-  (`Released under Apache 2.0 license as described in the file LICENSE.` /
-  `Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)`), at most 100 columns, no ticket or round
-  identifiers in code comments (say the reason in plain words).
-- Goldens are regenerated only when a change legitimately alters one; say exactly why. Behaviour-preserving
-  work must leave them at 0 px and the terminal scenarios byte-identical.
-- `docs/review/tools/leantok.py` proves a formatting-only change left the token stream unchanged.
-- New C/Objective-C files stay under 100 lines, are added to the lakefile's object table and to the ledger.
+**The light gate** is a package's gate unless its brief names another:
+
+1. The build: `LEAN_NUM_THREADS=8 lake build --wfail`, plus every test executable the package touches or adds
+   tests to (`ideil-test`, `ideil-gui-test`, `ideil-engine-test`, `ideil-fuzz`; `ideil-product` and
+   `ideil-gui-product` when it changed what they contain).
+2. Its own tests: the test modules, scenarios, flows and fuzz targets it added or changed and the existing
+   tests of the code it changed, through their selectors (a suite's `IDEIL_<X>_ONLY=1` or `IDEIL_TEST_UNITS`),
+   its own terminal scenarios with the pty runner, its own GUI flows hidden. When the change alters something
+   other tests or the manual pin down (a text shown in the UI, a menu entry or its position, a command name, a
+   key, an id), `grep -rn` for it in `tests/`, `LeanTests/` and `manual/` and run those tests too.
+3. The fast static checks: `bash scripts/style-check.sh`, `bash scripts/brand-check.sh`, `bash
+   scripts/purity-check.sh`, `bash scripts/layer-check.sh`, `bash tests/build/local_headers.sh`, `python3 -I
+   scripts/walk-check.py` (every place that lists a directory is named there), `python3 -I
+   scripts/gui-flow-check.py` (flows press named targets and check their steps); and when the change touches
+   what they cover, `python3 -I scripts/trust-suites-check.py`, `python3 -I scripts/toolchain-suites-check.py`,
+   `python3 -I scripts/gen-theme-vscode.py --check --self-test`, `python3 -I scripts/mac-icon.py --check`,
+   `bash scripts/proofs-check.sh`. When only the manual's Non-Lean chapter is out of step with a ledger you
+   changed, `python3 -I scripts/purity-doc.py chapter` regenerates it.
+4. **Recorded digests are re-recorded by whoever changes what a frame draws** (a colour, an outline, a row, a
+   dialog, a toolbar), on the merged head, each file in its own commit with the reason:
+   `tests/b5/hit-digests.txt` (`IDEIL_B5_HIT_UPDATE=1`), `tests/th/frame-digests.txt`,
+   `tests/th/screen-digests.txt`; the stub units that guard them must pass. Goldens likewise
+   (`gui-regress.sh --update-goldens`), one re-baselining package at a time.
+5. No proof on the parent commit: a test that a fix needs is written, and the result says in one line what it
+   would catch. Timing runs, repeat runs and planted faults stay where a brief asks for them.
+
+A package does not run `bash scripts/qa.sh` or `bash scripts/accept.sh` unless its brief says so: a sentinel
+agent runs `qa.sh --quick` on main after every few landings, and the full acceptance runs on main at the end of
+the round. `qa.sh` is the whole gate (the build, the unit and stub suites in shards, the pty suite, the engine
+suite, the fuzz stage, the proofs with their kernel replay, the static checks, the documentation checks, the
+theme and icon syncs, the crash-dump check); `accept.sh` adds the bundles of both builds, the GUI suites, the
+menu check, idle CPU, the trust and elan-default rows and the home guard, reports a check it cannot make as a
+`SKIPPED` row, and ends `ACCEPT PASS` only when every check passed (`--selftest` checks its own rows). The
+documentation checks (`docs-coverage.sh`, `feature-coverage.sh`, `api-coverage.sh`, `docs-build.sh`) belong to
+the documentation package in a round that defers the documentation.
+
+**Running gates on a shared machine.**
+
+- Builds run as `LEAN_NUM_THREADS=8 lake build …`, except inside a timing measurement.
+- A heavy run (a full manual build with `scripts/docs-build.sh`, a whole suite, `qa.sh`) takes a gate place
+  first: `python3 -I /tmp/ideil-gate-slot.py take <pkg>` (at most two at once; exit status 3 means still
+  waiting: run it again), and `… free <pkg>` when it ends, also when it fails. If the helper is missing, say so
+  and go on without it.
+- **Start a gate as an ordinary command of your shell** (in the background if it is long), never under `nohup`
+  and never from a shell detached with `&`: zsh runs such a job at a raised nice level, and the scheduling
+  checks (`ideil-engine-test --spawn-class`, the pool bridge, the parity runner's idle row) then fail or refuse
+  to measure.
+- A timing run takes the machine-wide timing lock: `mkdir /tmp/ideil-timing.lock` (retry until it succeeds),
+  your package id in its `owner` file, the stretch short, the load average reported beside the numbers, the lock
+  removed when done and on failure (one older than 30 minutes whose owner is gone may be removed).
+- **Waiting**: prefer a background command's completion notice. A waiting loop is bounded (`for i in $(seq 1
+  120); do …; sleep 15; done`, never an open `until`), waits on a file or an exit marker and **never on `pgrep
+  -f <text>`** (the loop's own command line contains the text), one waiter per command; stop every background
+  shell you started before you return.
+- **Never kill processes selected by a name pattern** (`pkill`, `killall`, `pgrep -f … | xargs kill`), not even
+  by a pattern on your own scratch path: other agents and the owner run their own `lean`, `lake`,
+  `ideil-engine` and `ideil-gui`. Kill only process ids you started (record `$!`).
+- A stage that fails under load, is unrelated to your change and passes when run again alone is reported, not
+  chased; one that fails every time in code you did not touch (it came with main) is reported with its failure
+  line and does not block you. In `qa.sh`'s summary `ok(retried)` means a check failed once and passed on its
+  retry.
+
+## Writing code and tests
+
+- Lean files: the licence header without a copyright line (`Released under Apache 2.0 license as described in
+  the file LICENSE.` / `Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)`), at most 100 columns,
+  Mathlib style, no ticket or round identifiers in code comments (say the reason in plain words), a docstring on
+  every public declaration that states its contract. A docstring must not break a code span holding `<…>` over
+  two lines (the generated API page then shows raw HTML and the manual fails).
+- New C stays under 100 lines per file, in the lakefile's object table and the ledger; no new Objective-C unless
+  the round's plan allows it (existing Objective-C files may only lose lines or change a constant).
+- **Large files and long lines**: no per-frame work linear in the line count or in a line's length; never `==`
+  on line arrays (use `Ideil.Core.sameLines` or `LineDiff`); never write per-line cache arrays unconditionally
+  (GUI state is shared between threads, so a write copies the array); a background job does its work inside its
+  task (nothing computed on the main thread to hand to it), and a task captures only what it needs.
+- **Proofs** are about what the product calls, never about a copy or a definition the compiler replaces;
+  statements first (their own commit), proofs second; each main statement with an example showing its
+  hypotheses can be met; only `propext`, `Classical.choice` and `Quot.sound` (`docs/STYLE.md` "Proofs").
+- Tests: a user-visible feature gets a test that uses it the way a user would. Tests about invisible characters
+  are checked with `grep -P` (an editor may drop the character). Terminal scenarios' `sleep` takes whole
+  milliseconds. Scenario numbers in `tests/scenarios/` are unique (the pty stage fails on a duplicate). New
+  test files get topical names (no round or package numbers).
+- **Workspace trust is on by default** and every suite gets its trust from the harness (`scripts/home-isolate.sh`,
+  `scripts/home_isolate.py`, the Lean test mains): a test through the existing harnesses needs nothing; a
+  restricted case names its own `IDEIL_TRUST` file; a test that opens a project's site trusts it first.
+- **Toolchains**: suites take their toolchain from the checkout's `lean-toolchain` through `scripts/env.sh`,
+  which fails closed when it is missing; nothing asks elan for its default. Never `elan default`, never `elan
+  override` outside a scratch folder, never a change to IDEiL's `lean-toolchain`, lakefiles or manifests outside
+  a package that owns them.
+- Goldens are regenerated only when a change legitimately alters one; say exactly why. Behaviour-preserving work
+  leaves them at 0 px and the terminal scenarios byte-identical; `docs/review/tools/leantok.py` proves a
+  formatting-only change left the token stream unchanged.
+- Security findings in IDEiL's own code go into `docs/research/round7/SECURITY.md` (or `HARDENING.md`) in the
+  rows' form: what the product does now, its test, and its theorem where there is one.
+
+## Downloads, homes and test projects
+
+- **Nothing is downloaded** unless the brief names it: no toolchains, caches, clones or packages; the machine is
+  often on a metered connection. Stop and report below 100 GiB free disk.
+- Every launch of IDEiL or a test executable by hand runs under a scratch home: `source scripts/home-isolate.sh`
+  in that shell, the isolation variables on the command line of that launch. **Never run a bare `lean`, `lake` or
+  `elan` under a scratch home** (elan's proxies would look for, and may fetch, a toolchain there): run the
+  toolchain's own binaries by full path (`$ELAN_HOME/toolchains/leanprover--lean4---v4.35.0/bin/lake`).
+- Test projects live under `/tmp` and are wiped by a reboot (recipe: `docs/PLAN-6.md` "Test projects"; the
+  scale fixture `/tmp/pnt7`: `docs/research/round7/SCALE-PNT.md` §1). Work on APFS copies named
+  `/tmp/<project>-<pkg>` (`cp -c -R`), never on the originals; a flow that copies a built site uses
+  `tests/gui/site-copy.sh`; Lake in a test project only as the toolchain's `lake`, never `lake update`; remove
+  your copies at the end.
 
 ## Testing a GUI without disturbing the owner
 
 - Scripted GUI suites run as hidden background instances (`IDEIL_GUI_BACKGROUND=1`); they take no lock and
-  never become active. Prefer them.
+  never become active. Use them for everything they can do.
 - Anything that activates an app, posts real input or needs the visible frontmost window runs under
   `bash scripts/gui-lock.sh run --why "<what>" <cmd…>`, for short stretches, through the guarded
   `scripts/mac-drive.sh` only (pinned pid, frontmost check, in-process presses). **No global input tap. No
-  ad-hoc `osascript` to Finder, System Events or loginwindow.** If the owner has another app in front, wait
-  and retry; do not fight for focus.
-- Every IDEiL launch by hand runs under a scratch home (`source scripts/home-isolate.sh`) with the isolation
-  variables on the command line of that launch; never `export` them around the test scripts.
-- Test entry points source `scripts/crashpad-off.sh` so crashing children do not write dumps into the
-  editor's crash folder; `scripts/crashdump-check.sh` guards other runs.
+  ad-hoc `osascript` to Finder, System Events or loginwindow.** If the owner has another app in front, wait and
+  retry; do not fight for focus.
+- Test entry points source `scripts/crashpad-off.sh` so crashing children do not write dumps into the editor's
+  crash folder; `scripts/crashdump-check.sh` guards other runs.
 - Watch mode (`scripts/watch.sh`) shows one suite visibly. **The toggle is the owner's: never turn it on or
   off**; honour it.
-- Test projects live under `/tmp` and are wiped by a reboot (recipe: `docs/PLAN-6.md` "Test projects");
-  run on APFS copies (`cp -c -R`), never on the originals. Lake in test projects only as `~/.elan/bin/lake`,
-  never `lake update`.
 
 ## Never
 
 - **Never restart, shut down, log out or sleep the machine**, and never touch the Apple menu, Dock, menu-bar
-  extras or Control Centre.
+  extras or Control Centre. GUI work runs in hidden instances, real input only under the lock.
 - **Never touch** the owner's settings and data: `~/.config/ideil/`, `~/Library/Caches/ideil/`,
-  `~/Library/WebKit`, anything in `/Applications` (including the installed `IDEiL.app` and its processes),
-  the editor the owner works in and its data, the owner's other checkouts and playground copies, or any
-  process you did not start. The home guard in `accept.sh` checks this.
-- **Never describe a third-party security vulnerability** in any repository file, commit message, issue, web
-  search or external service. If you find or suspect one in a tool or dependency, tell the overseer in your
-  hand-back, in one line, and nowhere else.
+  `~/Library/WebKit`, anything in `/Applications` (including the installed `IDEiL.app` and its processes), the
+  editor the owner works in and its data, the owner's other checkouts and playground copies, or any process you
+  did not start. The home guard in `accept.sh` checks this. Never install into `/Applications` unless the owner
+  asks.
+- **Never describe a third-party security vulnerability** (in Verso, verso-blueprint upstream, elan, Lean, WebKit
+  or anyone's code) in any repository file, commit message, issue, web search or external service. Where a change
+  of IDEiL's answers one, describe only what IDEiL does (a content policy for served pages, names without
+  tag-like sequences, a nesting cap before parsing, toolchains never run before trust). If you find or suspect
+  one, tell the overseer in your hand-back, in one line, and nowhere else.
 - Never open issues, pull requests or comments on any external project; never push to an `upstream` remote.
 - Never include the owner's name, email address or the project name in requests to outside services.
-- Never install software (toolchains, Homebrew, pip, npm) or make large downloads without the brief saying
-  so; the machine is often on a metered connection. Stop and report below 100 GiB free disk.
-- Never create scratch folders or files under the owner's home directory: use `/tmp/<package>-...` or the worktree. There is no
-  exception, and no brief can grant one.
+- Never install software (toolchains, Homebrew, pip, npm) or download without the brief saying so.
+- Never create scratch folders or files under the owner's home directory: use `/tmp/<pkg>-...` or the worktree.
+  There is no exception, and no brief can grant one.
 - Never delete or overwrite work you did not create without looking at it first; never remove a lock you did
-  not take (the one exception is a stale timing lock, as under Gates).
+  not take (the exceptions: a stale timing lock, and a merge lock whose owner is gone, for the overseer).
 
 ## Forks
 
 `/Users/eric/Github/{verso,subverso,verso-blueprint}`: `origin` is the owner's fork, `upstream` the original.
 Work on `feat/<slug>` or `fix/<slug>` branches off `sbs`, merged into `sbs`, pushed to `origin` only. The
-manual and the blueprint sites build against the pinned revisions in the lake manifests.
+forks are public: commit messages, branch names and comments are neutral and written for upstream readers (no
+IDEiL-internal identifiers, no rounds or packages, nothing about a weakness). Their own test suites need two GNU
+tools first on `PATH` (coreutils and bash 4 or later; two `SorryImport` tests use `chmod --` and `[[ -v`). The
+manual, the generator and the blueprint sites build against the pinned revisions in the lake manifests; a fork
+change is finished when the pins are moved, the manual and the test projects' sites build and the suites that
+read them pass.
