@@ -24,4 +24,29 @@ FX-TR2b: merged (`/tmp/ideil-merged/`). Record: `/tmp/ideil-qa/QA-TR2-result.jso
 
 ## Steps
 
-- [ ] 0.
+- [x] 0. Real test bundle (`/tmp/fx-tr2c-bundle`, built from `62907642`), hidden, stub `ELAN_HOME`
+      (repro `/tmp/fx-tr2c-repro/run.sh`): folder's toolchain, parent's toolchain, none: no stub
+      call, no child but the app; terminal panel: PATH has no folder-selected entry; with IDEiL's
+      toolchain installed `lean --version` runs IDEiL's own lean; without it the user's typed
+      `lean` reaches `$ELAN_HOME/bin/lean` in the folder (the user's command, as in any terminal).
+      `t1b.sh launch-elan` now: folder, parent, terminal runs; strict (no call anywhere);
+      `IDEIL_BUNDLE_APP` runs it on a real bundle. PASS on the stand-in.
+- [x] 5. Close request: a dialog without a `Ctrl-Q` answer closes first (`closeRequestDialog`);
+      the launch-elan flow's `quit` reproduced the timeout before the fix.
+- [x] 6. `t1b.sh trust`: worker filter takes `ideil-engine-rt`; Blueprint Build in restricted
+      mode asks again (the stale expect replaced). PASS (19, 12, 3, 11 expects).
+- [x] 3. Engine trust gate (`engineGate`) at every worker/server start (Supervised, External),
+      restart, `openDoc` and `update`; the bridge's restart path goes restricted; Restart Engine
+      re-checks the banner's subjects. `tests/pty/test_trust_restart.py` 2/2 (supervised,
+      embedded; the embedded one also caught the reload-from-disk path).
+- [x] 2. Banner: VS Code's banner pair (list active selection), readable fallback; ≥ 4.5:1 in all
+      eight presets (`LeanTests/TrustFixes.lean`).
+- [x] 4. Marked set: U+00AD, U+034F, U+115F, U+1160, U+17B4/5, U+180E, U+2028/9, U+3164, U+FFA0,
+      tags; C0/DEL as control pictures (tab a blank); width table; byte scanner; WebPolicy and
+      ThemeFile use the one set; proofs restated (`isFlagged_iff`, `controlShown_safe`,
+      `safeChar_blank`), proofs-check PASS, generated chapter regenerated.
+- [x] 1. Hooks: `toolchain`, `guiNoDialogs`, `webTestUrl`, `webExternal`, `docsBase`;
+      product-check static PASS (28 names), selftest PASS.
+- [ ] 7. Panel toolbar at 700 x 450 pt.
+- [ ] 8. (a) recovery copies of a missing root; (c) Stop Trusting. (b) tested in TrustFixes.
+- [ ] 9. Gate, merge.
