@@ -22,6 +22,9 @@ shortTitle := "Rt.IO"
 *Layer:* {ref "api-layer-rt"}[Rt] · *Architecture:* {ref "arch-core"}[The Text Core],
 {ref "arch-rt"}[The Runtime Layer]
 
+*Proved properties:* {ref "proved-IdeilProofs.Project.Tree"}[Workspace walks and symbolic links]:
+`walkEntry_descend`, `walkEntry_list`
+
 {apiModule Ideil.Rt.IO}
 
 # Types

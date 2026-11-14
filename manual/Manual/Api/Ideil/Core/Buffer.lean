@@ -22,9 +22,8 @@ shortTitle := "Core.Buffer"
 *Layer:* {ref "api-layer-core"}[Core] · *Architecture:* {ref "arch-core"}[The Text Core],
 {ref "arch-docs"}[The Manual and Its Checks], {ref "arch-ui-state"}[State and Events]
 
-*Proved properties:* {ref "proved-IdeilProofs.Core.Buffer"}[The text buffer]
-(`clamp_clamp`, `clamp_line_lt`); {ref "proved-IdeilProofs.Core.Undo"}[The undo history]
-(`redo_undo`)
+*Proved properties:* {ref "proved-IdeilProofs.Core.Buffer"}[The text buffer]: `clamp_clamp`,
+`clamp_line_lt`; {ref "proved-IdeilProofs.Core.Undo"}[The undo history]: `redo_undo`
 
 {apiModule Ideil.Core.Buffer}
 

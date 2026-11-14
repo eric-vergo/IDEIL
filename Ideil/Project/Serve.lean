@@ -22,6 +22,12 @@ when it serves `root`, else replaces it; `Serve.stop key`, `Serve.stopAll`. The 
 project root (`Ideil.Project.Session.canonical`, in `Ideil.UI.App`), so a blueprint and the manual
 are served side by side.
 
+Several sites under one token (`Site.mounts`): `/<token>/<name>/…` is a path in the site mounted as
+`name`, `/<token>/` a page given to `listen` (`Site.index`), any other first segment 404. Help:
+Documentation serves the manual and the bundled books this way (`Ideil.Project.Docs.sites`), so
+the books are one origin with the manual and links between them stay in the tab; every check
+below applies to each mounted site against its own root.
+
 ## Main definitions
 
 * `listen`, `Server.stop`, `Server.url`: one server on a port, unregistered.
@@ -114,6 +120,11 @@ structure Site where
   port : Nat
   /-- The token every path starts with (`/<token>/…`); never empty for a running server. -/
   token : String
+  /-- Several sites under one token (`[]`: just `root`): the first path segment names one, the
+  rest is a path in that site's real root; `/<token>/` itself is `index`. -/
+  mounts : List (String × System.FilePath) := []
+  /-- The page at `/<token>/` (and `/<token>/index.html`) when there are `mounts`. -/
+  index : String := ""
 deriving Repr, BEq, Inhabited
 
 /-- A `Host` header naming this server: `127.0.0.1:<port>` or `localhost:<port>` (the name in any
@@ -304,8 +315,20 @@ def fileResponse (req : Request) (name : String) (data : ByteArray) : ByteArray 
 def redirect (loc : String) : ByteArray :=
   (head 301 "Moved Permanently" [("Location", loc), ("Content-Length", "0")]).toUTF8
 
+/-- Which site of `site` the path segments `segs` are in: its real root, the segments naming it
+(`[]` without mounts, `[name]` for a mount) and the segments below it; `none` when `site` has
+mounts and the first segment names none of them. -/
+def mountOf (site : Site) (segs : List String) :
+    Option (System.FilePath × List String × List String) :=
+  if site.mounts.isEmpty then some (site.root, [], segs) else
+  match segs with
+  | name :: rest => (site.mounts.lookup name).map fun r => (r, [name], rest)
+  | [] => none
+
 /-- The response to `req` for `site`, reading through `fs`. Refused (403) unless `admitted` and
-below the token; a file is read only at a real path `inside` the root. -/
+below the token; a file is read only at a real path `inside` the root of its site (`mountOf`).
+With mounts, `/<token>/` and `/<token>/index.html` are `site.index`, and a first segment that
+names no mount is 404. -/
 def respond {m : Type → Type} [Monad m] (fs : FS m) (site : Site) (req : Request) :
     m ByteArray := do
   if !admitted site req then return textResponse 403 "Forbidden" req.method
@@ -314,21 +337,28 @@ def respond {m : Type → Type} [Monad m] (fs : FS m) (site : Site) (req : Reque
   let some target := stripToken site.token req.target
     | return textResponse 403 "Forbidden" req.method
   if target.isEmpty then return redirect s!"/{site.token}/"
-  let file (segs : List String) : System.FilePath :=
-    segs.foldl (fun (p : System.FilePath) (x : String) => p / x) site.root
-  let serve (segs : List String) : m ByteArray := do
-    match ← locate fs site.root (file segs) with
-    | .file rp => return fileResponse req (segs.getLast?.getD "") (← fs.read rp)
-    | .outside => return textResponse 403 "Forbidden" req.method
-    | _ => return textResponse 404 "Not Found" req.method
+  let file (root : System.FilePath) (segs : List String) : System.FilePath :=
+    segs.foldl (fun (p : System.FilePath) (x : String) => p / x) root
+  let index := fileResponse req "index.html" site.index.toUTF8
   match resolvePath target with
   | .forbidden => return textResponse 403 "Forbidden" req.method
   | .bad => return textResponse 400 "Bad Request" req.method
-  | .dir segs _ => serve (segs ++ ["index.html"])
+  | .dir segs _ =>
+    if !site.mounts.isEmpty && segs.isEmpty then return index
+    let some (root, _, rest) := mountOf site segs
+      | return textResponse 404 "Not Found" req.method
+    match ← locate fs root (file root (rest ++ ["index.html"])) with
+    | .file rp => return fileResponse req "index.html" (← fs.read rp)
+    | .outside => return textResponse 403 "Forbidden" req.method
+    | _ => return textResponse 404 "Not Found" req.method
   | .file segs =>
-    match ← locate fs site.root (file segs) with
+    if !site.mounts.isEmpty && segs == ["index.html"] then return index
+    let some (root, pre, rest) := mountOf site segs
+      | return textResponse 404 "Not Found" req.method
+    match ← locate fs root (file root rest) with
     | .dir =>
-      return redirect ("/" ++ site.token ++ "/" ++ "/".intercalate (segs.map encodeSegment) ++ "/")
+      return redirect ("/" ++ site.token ++ "/" ++
+        "/".intercalate ((pre ++ rest).map encodeSegment) ++ "/")
     | .file rp => return fileResponse req (segs.getLast?.getD "") (← fs.read rp)
     | .outside => return textResponse 403 "Forbidden" req.method
     | .missing => return textResponse 404 "Not Found" req.method
@@ -382,6 +412,8 @@ structure Server where
   port : Nat
   /-- The path token every URL of the site starts with. -/
   token : String
+  /-- The sites under the token, as given to `listen` (`[]`: just `root`). -/
+  mounts : List (String × System.FilePath) := []
   /-- The listening socket (closed by the accept loop once `stopRef` is set). -/
   listenFd : Fd
   /-- Set by `Server.stop`; the accept loop checks it every 200 ms. -/
@@ -399,14 +431,21 @@ private def takeSlot (active : IO.Ref Nat) : IO Bool :=
   active.modifyGet fun n => if n < maxConns then (true, n + 1) else (false, n)
 
 /-- Serve `root` on `127.0.0.1:port` (`none`: a free port) under a fresh token, each connection
-given `deadline` milliseconds for its request head (tests shorten it). Not registered under a key:
-the caller stops it (`Server.stop`). Fails when `root` does not exist. -/
-def listen (root : System.FilePath) (port? : Option Nat := none) (deadline : Nat := deadlineMs) :
-    IO Server := do
+given `deadline` milliseconds for its request head (tests shorten it). With `mounts` (name,
+directory), the server serves those sites instead, each under `/<token>/<name>/`, and `index` at
+`/<token>/` (`Site.mounts`); `root` then only names the server (`start`, `preferredPort`). Not
+registered under a key: the caller stops it (`Server.stop`). Fails when `root` or a mounted
+directory does not exist. -/
+def listen (root : System.FilePath) (port? : Option Nat := none) (deadline : Nat := deadlineMs)
+    (mounts : List (String × System.FilePath) := []) (index : String := "") : IO Server := do
   let some real ← FS.disk.realPath root | throw (IO.userError s!"no such directory: {root}")
+  let mut reals := []
+  for (name, dir) in mounts do
+    let some r ← FS.disk.realPath dir | throw (IO.userError s!"no such directory: {dir}")
+    reals := reals ++ [(name, r)]
   let token ← newToken
   let (fd, port) ← Net.listen (port?.getD 0)
-  let site : Site := { root := real, port, token }
+  let site : Site := { root := real, port, token, mounts := reals, index }
   let stopRef ← IO.mkRef false
   let active ← IO.mkRef 0
   let loop ← IO.asTask (prio := .dedicated) do
@@ -424,7 +463,7 @@ def listen (root : System.FilePath) (port? : Option Nat := none) (deadline : Nat
               c.close
           | none => break
     fd.close
-  return { root, port, token, listenFd := fd, stopRef, active, loop }
+  return { root, port, token, mounts, listenFd := fd, stopRef, active, loop }
 
 /-- Stop accepting (the loop closes the socket within 200 ms; connections in flight finish). -/
 def Server.stop (s : Server) : IO Unit := s.stopRef.set true
@@ -440,14 +479,17 @@ ephemeral range): a page's origin, and so its `localStorage` (the blueprint's li
 its sidebar state), stays the same across restarts. -/
 def preferredPort (root : System.FilePath) : Nat := 41000 + (hash root.toString).toNat % 8000
 
-/-- The server of `key` serving `root`: the running one when it serves `root`, else a new one (the
-old one of that key stops) on `preferredPort root`, or on a free port when that one is taken (by
-another process, or by another key's server of the same root). Other keys' servers keep running. -/
-def start (root : System.FilePath) (key : String) : IO Server := do
+/-- The server of `key` serving `root` (with `mounts` and `index`, as `listen`): the running one
+when it serves `root` with the same mounts, else a new one (the old one of that key stops) on
+`preferredPort root`, or on a free port when that one is taken (by another process, or by another
+key's server of the same root). Other keys' servers keep running. -/
+def start (root : System.FilePath) (key : String) (mounts : List (String × System.FilePath) := [])
+    (index : String := "") : IO Server := do
   if let some s := (← servers.get)[key]? then
-    if s.root == root && !(← s.stopRef.get) then return s
+    if s.root == root && s.mounts == mounts && !(← s.stopRef.get) then return s
     s.stop
-  let s ← try listen root (some (preferredPort root)) catch _ => listen root
+  let s ← try listen root (some (preferredPort root)) (mounts := mounts) (index := index)
+    catch _ => listen root (mounts := mounts) (index := index)
   servers.modify (·.insert key s)
   return s
 

@@ -158,6 +158,10 @@ structure Mouse where
   stands for the row this many after it (1 or 2; the hit map's `nextRow`; 0 from the terminal and
   scripted cells). -/
   nextRow : Nat := 0
+  /-- (GUI) A wheel event that smooth scrolling posts for an eased notch (`Ideil.UI.RunSmooth`):
+  its distance in whole points, taken as it is (no classifier, no Option); 0: an event of the
+  OS or a script. -/
+  easedPt : Nat := 0
 deriving Repr, BEq, Inhabited
 
 /-- What the terminal's input decoder produces: a key with its modifiers, a mouse report or a

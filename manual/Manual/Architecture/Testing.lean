@@ -264,12 +264,15 @@ tag := "arch-testing-gates"
   chapter {ref "proved-properties"}[Proved Properties] and the API pages' links to it are current.
   The check is a Lean program (`proofs/ProofsCheck.lean`) with a self-test on planted faults.
 
-: `abbrev-sync`, `theme-sync`, `icon-sync`
+: `abbrev-sync`, `theme-sync`, `icon-sync`, `dmg-art-sync`
 
   The generated abbreviation table and the VS Code theme tables are regenerated from their vendored
   sources and must match the committed ones; the app icon (`mac/IDEiL.icns`) and the Welcome
   page's mark (`mac/logo.png`) are redrawn by `scripts/mac-icon.py --check` and must match the
-  committed images pixel for pixel.
+  committed images pixel for pixel. The disk-image window's background (`mac/dmg-background.png`
+  and its `@2x`) is redrawn by `scripts/dmg-art.py --check` and must match byte for byte; the same
+  check asserts that black and white label text both reach 4.5 to 1 on the label plates, that every
+  letter the art needs has a drawn glyph, and that `tiffutil` makes the pair one Retina TIFF.
 
 : `home-leak`, `crashdump`
 

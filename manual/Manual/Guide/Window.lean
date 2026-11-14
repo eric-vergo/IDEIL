@@ -70,7 +70,8 @@ The activity bar is the column of icons at the far left. Its buttons:
 * *Source Control* opens the git menu; its badge counts the changed files (see
   {ref "git"}[Source Control]);
 * *Blueprint* runs {cmd}[Blueprint: Open] (see {ref "blueprint"}[Blueprints]);
-* *Documentation* opens this manual in a web tab, or brings its tab forward on the page it shows
+* *Documentation* opens the documentation (this manual and the Lean Language Reference) in a web
+  tab, or brings its tab forward on the page it shows
   ({cmd}[Help: Documentation], see {ref "help-menu"}[The Help Menu]);
 * the gear at the bottom opens the *Manage* menu: {menu}[Command Palette…],
   {menu}[Keyboard Shortcuts], {menu}[Color Theme…] and {menu}[Color Theme Editor]. The palette
@@ -102,7 +103,8 @@ tag := "window-layout"
   left), the border closes the side bar, and opens it again when you drag back without letting
   go. A border moves as far as the pointer does from where you pressed it, wherever on the border
   you pressed. Two editor groups keep their proportion when the window changes size. In the app
-  the panel opens at a third of the window's height until you set its height by dragging.
+  the panel opens at a third of the window's height as it was when the window opened, and keeps
+  that height when the window changes size, until you set its height by dragging.
   A double click on a border puts it back (the side bar 28 columns, the infoview 40, the panel
   its automatic height, two groups half and half). {cmd}[Sidebar: Wider] and
   {cmd}[Sidebar: Narrower] move the side bar's edge by two columns (from the command palette in the
@@ -388,9 +390,24 @@ the editor scrolls point by point, not a line at a time, so the top and the bott
 in part; a key brings the line with the cursor back in whole. So do the file tree, the panel's
 lists, the quick pick, a hover, the infoview, a diff, a Markdown preview (its toolbar stays put)
 and the Welcome page, and their sliders move with them; a click on a row shown in part acts on
-that row. The terminal panel and the build output scroll a line at a time. The wheel
+that row. The build output and the Library page scroll point by point too; the terminal panel
+scrolls a line at a time. The wheel
 scrolls the part of the window under the pointer, also the editor group without the focus, and
 leaves the focus where it is. In a list (the
 panel's, the quick pick's, the Welcome page) the wheel moves the view and leaves the selected row
 where it is; a key brings it back into view. {cmd}[View: Toggle Scrollbars]
 ({menu}[View ▸ Scrollbars]) hides or shows them.
+
+# Smooth Scrolling
+%%%
+tag := "smooth-scrolling"
+%%%
+
+With smooth scrolling on, the app eases a scroll to where it goes instead of jumping there, as VS
+Code does with `editor.smoothScrolling`: a mouse-wheel notch, and in the editor {kbd}[Page Up],
+{kbd}[Page Down], a jump (Go to Line, a search hit, the end of the file) and any key that moves
+the view, glide there in an eighth of a second, quickly at first and slowing at the end. A notch
+during the glide adds to it without a jump back. Scrolling with a trackpad, a click on a scroll
+bar and the terminal panel are never eased (your fingers already move the view smoothly). It is
+off unless you switch it on: {cmd}[View: Toggle Smooth Scrolling] in the command palette switches
+it, and the choice is kept (`smoothScrolling` in {ref "settings"}[the settings file]).

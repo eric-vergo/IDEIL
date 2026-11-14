@@ -21,6 +21,11 @@ shortTitle := "Core.Invisible"
 
 *Layer:* {ref "api-layer-core"}[Core] · *Architecture:* {ref "arch-core"}[The Text Core]
 
+*Proved properties:*
+{ref "proved-IdeilProofs.Core.Invisible"}[Bidirectional and invisible characters]: `isFlagged_iff`,
+`markerOf_not_flagged`;
+{ref "proved-IdeilProofs.Term.Screen"}[Characters of the terminal editor's cells]: `safeChar_safe`
+
 {apiModule Ideil.Core.Invisible}
 
 # Types

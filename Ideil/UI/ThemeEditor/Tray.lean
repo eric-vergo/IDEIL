@@ -9,7 +9,8 @@ import Ideil.UI.ThemeEditor.Header
 
 The tray is docked along the bottom: two rows of seed chips (a two-cell swatch and the seed's
 name; a press selects the seed), then the neutral ladder `S0 … SH` as swatches with each step's
-ratio against `S0` underneath. The ladder is the recipe's; before the theme has a recipe it is the
+ratio against `S0` underneath, and at the row's end the Pair control (`P`: the scene in both
+modes side by side). The ladder is the recipe's; before the theme has a recipe it is the
 ladder IDEiL's rules would give its background.
 
 The hint row under it shows the designer's own messages (it raises no toast), else the keys.
@@ -34,6 +35,13 @@ def chips (w : Nat) : Array (Nat × Nat × Seed) := Id.run do
     out := out.push (row, x, sd)
     x := x + cw
   return out
+
+/-- The tray's Pair control in a tray of `w` cells: its x offset and label, at the right end of
+the ladder's row (`none` when the tray is too narrow for it beside the ladder). -/
+def pairCtl (w : Nat) : Option (Nat × String) :=
+  let label := "[Pair P]"
+  if w < 7 + 6 * Step.all.size + label.length + 2 then none
+  else some (w - label.length - 1, label)
 
 /-- The ladder's colours: the recipe's environment, else the rules' ladder on the theme's
 background. -/
@@ -79,6 +87,9 @@ def drawTray (scr : Screen) (s : State) (rg : Regions) : Screen := Id.run do
     scr := scr.set (r.y + 2) (r.x + x + 3) { ch := '■', style := { fg := col, bg := col } }
     scr := scr.putStr (r.y + 3) (r.x + x) (ratioText (Ideil.Core.Color.contrast c s0)) dim 5
     x := x + 6
+  if let some (px, label) := pairCtl r.w then
+    let st := if te.pairView then th.popupSel else { th.accent with bg := th.editor.bg }
+    scr := scr.putStr (r.y + 2) (r.x + px) label st label.length
   return scr
 
 /-- The keys of the current page, for the hint row. -/
@@ -87,8 +98,8 @@ def pageKeys (s : State) : String :=
   if te.picker.isSome then "Tab next field · Enter applies · Esc restores" else
   if te.step?.isSome then "t / T next / previous · Enter select · b background · Esc stop" else
   if te.page == .palette then
-    "↑↓ seed · Enter card · 1-9 [ ] page · F fit · q depth · t step · s scene · v preview · \
-      z/Z undo · Esc close"
+    "↑↓ seed · Enter card · 1-9 [ ] page · F fit · q depth · t step · s scene · m mode · \
+      P pair · v preview · z/Z undo · Esc close"
   else if te.page == .check then
     "↑↓ failure · f fix · a fix all · Enter its value · q depth · F fit · v preview · \
       z/Z undo · Esc close"
@@ -107,14 +118,33 @@ def drawHint (scr : Screen) (s : State) (rg : Regions) : Screen :=
   let scr := scr.fill r.y r.x r.w { ch := ' ', style := th.editor }
   scr.putStr r.y (r.x + 1) (ellipsize t (r.w - min r.w 1)) st (r.w - min r.w 1)
 
-/-- Draw the probe line under the preview. -/
+/-- The probe line's row: under the shown mode's preview, and in the Pair view the caption under
+the other mode's (`none` without it). -/
+def probeRects (rg : Regions) : Rect × Option Rect :=
+  if rg.other.isEmpty || rg.probe.isEmpty then (rg.probe, none) else
+  (⟨rg.preview.x, rg.probe.y, rg.preview.w, 1⟩, some ⟨rg.other.x, rg.probe.y, rg.other.w, 1⟩)
+
+/-- The probe line's text; in the Pair view after the shown mode's name. -/
+def probeLineIn (s : State) (rg : Regions) (body : String := probeLine s) : String :=
+  if rg.other.isEmpty then body else s!"{modeName (shownMode s)} · {body}"
+
+/-- The caption under the Pair view's other preview. -/
+def otherCaption (s : State) : String :=
+  s!"{modeName (shownMode s).other} · m shows and edits this mode"
+
+/-- Draw the probe line under the preview (and the other preview's caption). -/
 def drawProbe (scr : Screen) (s : State) (rg : Regions) : Screen :=
-  let r := rg.probe
-  if r.isEmpty then scr else
+  if rg.probe.isEmpty then scr else
   let th := s.theme
-  let scr := scr.fill r.y r.x r.w { ch := ' ', style := th.editor }
-  scr.putStr r.y (r.x + 1) (ellipsize (probeLine s) (r.w - min r.w 1))
-    { th.dim with bg := th.editor.bg } (r.w - min r.w 1)
+  let scr := scr.fill rg.probe.y rg.probe.x rg.probe.w { ch := ' ', style := th.editor }
+  let (r, o?) := probeRects rg
+  let dim : Style := { th.dim with bg := th.editor.bg }
+  let scr := scr.putStr r.y (r.x + 1) (ellipsize (probeLineIn s rg) (r.w - min r.w 1)) dim
+    (r.w - min r.w 1)
+  match o? with
+  | some o => scr.putStr o.y (o.x + 1) (ellipsize (otherCaption s) (o.w - min o.w 1)) dim
+      (o.w - min o.w 1)
+  | none => scr
 
 end ThemeEditor
 

@@ -105,6 +105,12 @@ tag := "api-IdeilGui.Loop-defs"
 
 {apiDecl IdeilGui.presentTraced}
 
+{apiDecl IdeilGui.appearAt}
+
+{apiDecl IdeilGui.appearMs}
+
+{apiDecl IdeilGui.appearanceEvents}
+
 {apiDecl IdeilGui.step}
 
 {apiDecl IdeilGui.launchTrace}

@@ -406,8 +406,17 @@ beside the declarations it was drawn from. Generating it reads the project's bui
 project's code, so like the site of a Verso blueprint it is generated and shown only in a folder you
 trust ({ref "workspace-trust"}[Workspace Trust]); in restricted mode {cmd}[Blueprint: Open] opens
 the trust prompt first. The generator is the verso-blueprint fork's `vbp` (its `code-site`
-command): IDEiL uses the one named by `IDEIL_BLUEPRINT_GENERATOR`, else one beside its own
-executable, else the project's own VersoBlueprint build; without one the message line says so.
+command), and the app ships one: IDEiL uses the one named by `IDEIL_BLUEPRINT_GENERATOR`, else its
+own, else the project's own VersoBlueprint build; without one the message line says so. The app's
+generator runs on the Lean toolchain IDEiL itself uses (4.35.0) once that toolchain's runtime
+passed the check the engine worker makes; when it does not, the message line says what is wrong.
+
+When Graphviz is installed (its `dot` on the `PATH`; the app also looks in Homebrew's and
+`/usr/local`'s `bin`), the dependency graph is laid out while the site is generated and the page
+draws it at once; otherwise the page lays it out when it opens. The message line says which, once
+the site is open: it ends with `the graph was laid out with Graphviz (/opt/homebrew/bin/dot)`,
+naming the `dot` that ran, or with `the graph is laid out in the page`, followed by the reason.
+IDEiL does not bundle Graphviz.
 
 # Web Tabs
 %%%

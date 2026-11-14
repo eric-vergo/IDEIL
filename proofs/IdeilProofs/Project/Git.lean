@@ -1,0 +1,95 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.Project.Git
+
+/-!
+# Git calls
+
+Properties of `Ideil.Project.Git.guardedArgs`, the arguments of every git call IDEiL makes on its
+own: each starts with `-c core.fsmonitor=false`, switches off every filter driver the repository
+defines, and gives `diff` and `show` `--no-textconv`; a driver name that `-c` cannot carry means no
+call at all. That every such call goes through `guardedArgs` (`Git.git`) runs in `IO` and is not
+proved here; neither is `localFilters`, the reading of the driver names, whose loop over git's
+output is a `for` with `continue` over an array.
+
+## Main statements
+
+* `IdeilProofs.Project.Git.guardedArgs_fsmonitor`: every call starts `-c core.fsmonitor=false`.
+* `IdeilProofs.Project.Git.guardedArgs_filters`: every driver's switch-off options are in the call.
+* `IdeilProofs.Project.Git.guardedArgs_textconv`: `diff` and `show` get `--no-textconv`.
+* `IdeilProofs.Project.Git.guardedArgs_bad_filter`: a driver name `-c` cannot carry means no call.
+-/
+
+namespace IdeilProofs.Project.Git
+
+open Ideil.Project.Git
+
+/-- A guarded call is the base options, every driver's switch-off options, then the rest. -/
+private theorem shape (fs args argv : Array String) (full : Bool)
+    (h : guardedArgs fs args full = some argv) :
+    fs.all filterNameOk = true ∧ ∃ rest, argv = baseArgs ++ fs.flatMap filterOffArgs ++ rest := by
+  unfold guardedArgs at h
+  split at h
+  · simp at h
+  · rename_i hf
+    simp only [Option.some.injEq] at h
+    exact ⟨by simpa using hf, _, h.symm⟩
+
+/-- Every guarded call starts with `-c core.fsmonitor=false`, before the subcommand, so git never
+starts the repository's file-system monitor. -/
+theorem guardedArgs_fsmonitor (fs args argv : Array String) (full : Bool)
+    (h : guardedArgs fs args full = some argv) :
+    argv.toList.take 2 = ["-c", "core.fsmonitor=false"] := by
+  obtain ⟨-, rest, rfl⟩ := shape fs args argv full h
+  simp [baseArgs]
+
+/-- Every filter driver the repository defines is switched off in the call (its `clean`, `smudge`
+and `process` set to nothing, `required` to false), before the subcommand. -/
+theorem guardedArgs_filters (fs args argv : Array String) (full : Bool)
+    (h : guardedArgs fs args full = some argv) (n : String) (hn : n ∈ fs) :
+    ∀ x ∈ filterOffArgs n, x ∈ argv := by
+  obtain ⟨-, rest, rfl⟩ := shape fs args argv full h
+  intro x hx
+  simp only [Array.mem_append, Array.mem_flatMap]
+  exact Or.inl (Or.inr ⟨n, hn, hx⟩)
+
+/-- `diff` and `show` get `--no-textconv`, right after the subcommand, so no text converter the
+repository names runs. -/
+theorem guardedArgs_textconv (fs args argv : Array String) (full : Bool)
+    (h : guardedArgs fs args full = some argv)
+    (hs : args[0]? = some "diff" ∨ args[0]? = some "show") :
+    "--no-textconv" ∈ argv := by
+  unfold guardedArgs at h
+  split at h
+  · simp at h
+  simp only [Option.some.injEq] at h
+  subst h
+  have hne : args.isEmpty = false := by
+    rcases hs with hs | hs <;> (cases args using Array.casesOn; rename_i l; cases l <;> simp_all)
+  have h0 : args.getD 0 "" = "diff" ∨ args.getD 0 "" = "show" := by
+    rcases hs with hs | hs <;> simp [Array.getD_eq_getD_getElem?, hs]
+  rcases h0 with h0 | h0 <;> simp [hne, h0]
+
+/-- A driver name that a `-c` option would not carry intact (an `=`, a control character, a
+U+FFFD) means no call. -/
+theorem guardedArgs_bad_filter (fs args : Array String) (full : Bool) (n : String)
+    (hn : n ∈ fs) (hb : filterNameOk n = false) : guardedArgs fs args full = none := by
+  unfold guardedArgs
+  have : fs.all filterNameOk = false := by
+    rw [Bool.eq_false_iff]; intro h
+    rw [Array.all_eq_true'] at h
+    simp [h n hn] at hb
+  simp [this]
+
+/-- A `status` call with one filter driver: the call is made, with the monitor and the driver
+switched off and submodules' work trees not looked into. -/
+example : guardedArgs #["lfs"] #["status", "-z"] =
+    some #["-c", "core.fsmonitor=false", "-c", "filter.lfs.clean=", "-c", "filter.lfs.smudge=",
+      "-c", "filter.lfs.process=", "-c", "filter.lfs.required=false", "status",
+      "--ignore-submodules=dirty", "-z"] := by
+  simp [guardedArgs, filterNameOk, filterOffArgs, baseArgs]
+  refine ⟨rfl, rfl, rfl, rfl⟩
+
+end IdeilProofs.Project.Git

@@ -63,6 +63,9 @@ def applyEvents (hooks : Hooks) (pf : Platform) (sh : Shell) (evs : Array Event)
     if e matches .tick _ && sh.st.allDocs.any (·.md.dueAt.isSome) then
       sh :=
         { sh with needFrame := true }
+    -- a smooth scroll moves the view on every tick while it eases (`RunSmooth`), and its last one
+    if e matches .tick _ && (sh.st.smooth.active || st.smooth.active) then
+      sh := { sh with needFrame := true }
     sh ← try runCmds hooks pf { sh with st } cmds
       catch err => reportFault { sh with st } (eventWhat e) err
     if sh.quit then break
@@ -146,6 +149,10 @@ def afterTick (hooks : Hooks) (pf : Platform) (sh : Shell) (pollMs : Nat := 0) :
     sh := { sh with lastPoll := now }
     for u in ← hooks.poll sh.st do
       sh := { sh with st := sh.st.applyEngineUpdate u, needFrame := true }
+  -- the goals at the cursor on every tick: a move is asked for in its own tick, an answer
+  -- shown in the first tick after it came
+  for u in ← hooks.pollGoals sh.st do
+    sh := { sh with st := sh.st.applyEngineUpdate u, needFrame := true }
   return sh
 
 /-- The answers of the finished `Cmd.io` jobs (the shared loop's inbox), after what running jobs

@@ -452,6 +452,10 @@ c_objects leanRaylib
   -- the frame's pace at the display's refresh rate, and the loop's event poll
   | ideil_gui_pace_o "ideil_gui_pace.c"
   -- FE6 end
+  -- TH9 begin
+  -- the system's light or dark appearance, for a theme that follows it (read only)
+  | ideil_gui_appear_o "ideil_gui_appear.c"
+  -- TH9 end
   -- TR9 begin
   -- the pointer now and the window's frame changes, through GLFW (both builds)
   | ideil_gui_pointer_o "ideil_gui_pointer.c"
@@ -524,15 +528,17 @@ c_objects objcDeprToolchain
   -- IDEiL.app's start-up before the Lean thread: the document Apple Event, the toolchain on PATH
   | ideil_gui_cocoa_o "ideil_gui_cocoa.m"
 
-/-- Nine of the GUI's objects in one static archive, linked into both builds (the math renderer
+/-- Ten of the GUI's objects in one static archive, linked into both builds (the math renderer
 and its in-memory images, the web navigation delegate and the web tabs' event queue, the live
 resize, the cell run queue, the frame's end with the frame trace, the frame's pace and event poll,
-the pointer). `moreLinkObjs` takes a `#[…]` literal of targets, which stops elaborating past 32
-entries; the executables' literals hold 32, so further objects go in here. -/
+the pointer, the system's appearance). `moreLinkObjs` takes a `#[…]` literal of targets, which
+stops elaborating past 32 entries; the executables' literals hold 32, so further objects go in
+here. -/
 target ideil_gui_extra_a pkg : System.FilePath := do
   let os := #[← ideil_gui_math_o.fetch, ← ideil_gui_imgmem_o.fetch, ← ideil_gui_webview5_o.fetch,
     ← ideil_gui_live_o.fetch, ← ideil_gui_runq_o.fetch, ← ideil_gui_trace_o.fetch,
-    ← ideil_gui_webq_o.fetch, ← ideil_gui_pace_o.fetch, ← ideil_gui_pointer_o.fetch]
+    ← ideil_gui_webq_o.fetch, ← ideil_gui_pace_o.fetch, ← ideil_gui_pointer_o.fetch,
+    ← ideil_gui_appear_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_gui_extra.a") os
 
 -- TR9 begin
@@ -810,6 +816,9 @@ test_libs
   -- FE13 begin
   | PaneScrollTests PaneScroll  -- pixel scrolling in the panes, the lists and the other tab kinds
   -- FE13 end
+  -- FE17 begin
+  | SmoothScrollTests SmoothScroll  -- the smooth-scrolling setting and its eases
+  -- FE17 end
   -- FE10 begin
   | CellLayoutTests CellLayout  -- the terminal's layout on the split views, in cells
   | SessionPointsTests SessionPoints  -- sessions in points: the old form, the split's ratio
@@ -835,6 +844,9 @@ test_libs
   -- TX4 begin
   | TexBackendTests TexBackend  -- the math preview drawn by LeAnTeX
   -- TX4 end
+  -- TX6 begin
+  | PaneMathTests PaneMath  -- formulas in hovers and the infoview, the panes' layout cache
+  -- TX6 end
   -- FE14 begin
   | DocsButtonTests DocsButton  -- the activity bar's Documentation item
   -- FE14 end
@@ -863,6 +875,9 @@ test_libs
   -- BP4 begin
   | CodeSiteUiTests CodeSiteUi  -- the generated blueprint site (`ideil-gui-test`)
   -- BP4 end
+  -- BP4c begin
+  | SiteGeneratorTests SiteGenerator  -- the generator IDEiL runs, Graphviz (`ideil-gui-test`)
+  -- BP4c end
   -- BP7 begin
   | NotBuiltImportsTests NotBuiltImports  -- the named "imports not built" warning (engine suite)
   | BlueprintFoldersTests BlueprintFolders  -- Verso and LaTeX blueprint folders (`ideil-gui-test`)
@@ -870,6 +885,9 @@ test_libs
   -- LB3 begin
   | LibraryTests Library  -- the Library: catalogue, page, Get / Update / Remove, trust on Get
   -- LB3 end
+  -- LB2 begin
+  | DocsBooksTests DocsBooks  -- the bundled books in Help: Documentation and the Library
+  -- LB2 end
   -- FX5 begin
   | FX5LinksTests FX5Links  -- symbolic links in removal, the Trash fallback and the tree walks
   -- FX5 end
@@ -885,6 +903,9 @@ test_libs
   -- FX7 begin
   | FarJumpTests FarJump  -- far jumps in very large files: the frame, the catch-up, the outline
   -- FX7 end
+  -- FX3 begin
+  | GoalTimingTests GoalTiming  -- when the infoview asks for the goals after cursor moves
+  -- FX3 end
   -- TH4 begin
   | ThFileTests ThFile  -- the recipe in theme.conf: reader, writer, hostile #@ lines
   -- TH4 end
@@ -912,9 +933,15 @@ test_libs
   -- TH15 begin
   | ThComposeTests ThCompose  -- the theme designer's preview composed into the window
   -- TH15 end
+  -- TH9 begin
+  | ThPairTests ThPair  -- the light and dark pair, the Pair view, following the macOS appearance
+  -- TH9 end
   -- TH16 begin
   | ThTermColorsTests ThTermColors  -- the terminal's colours: query, parser, decoder, scoring
   -- TH16 end
+  -- TH12 begin
+  | ThDrawTests ThDraw  -- the slots the views started drawing: clicks, looks, contrast, groups
+  -- TH12 end
   -- BP5 begin
   | CodeSiteStatementsTests CodeSiteStatements  -- generated sites' statements; page declarations
   -- BP5 end

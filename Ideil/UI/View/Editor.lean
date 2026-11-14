@@ -37,7 +37,7 @@ namespace Ideil.UI
 
 open Ideil.Core Ideil.Term
 
-open Ideil.Core.Text (padLeft oneLine)
+open Ideil.Core.Text (padLeft oneLine prefixOf)
 
 /-- Whether `(line, col)` lies in the half-open range `[a, b)`. -/
 @[inline] private def inRange (a b : Pos) (line col : Nat) : Bool :=
@@ -81,24 +81,92 @@ def drawLens (scr : Screen) (s : State) (line y x right : Nat) (bg : Ideil.Term.
       ds.find? (fun d => d.start.line < line &&
         (List.range (line - d.start.line)).all (fun k => rowCut (d.start.line + k)))
     | return scr
-  let msg := (d.message.splitOn "\n").head!.trimAscii.toString
+  -- the first line's start: the lens never reads the rest of a long message
+  let msg := ((prefixOf d.message (right - lx + 64)).splitOn "\n").head!.trimAscii.toString
   if msg.isEmpty then return scr
   let st := s.theme.lens d.severity
   let st := if st.bg == .default then { st with bg } else st
   return scr.putStr y lx (ellipsize msg (right - lx)) st (right - lx)
 
+/-- What the text rows of one frame share, worked out once (`EditorFrame.of`): whether the
+editor has the focus, the selected text whose other occurrences are highlighted, the word a hover
+hangs from, and the active indent guide. -/
+structure EditorFrame where
+  /-- The editor has the focus: the selection in `editor.selection`, else in
+  `editor.inactiveSelectionBg`. -/
+  focused : Bool := true
+  /-- The selected text, when VS Code's selection highlight applies to it (one line, at most 200
+  characters, not only blanks). -/
+  selText? : Option (Array Char) := none
+  /-- The hovered word: line and columns `[a, b)`. -/
+  hoverWord? : Option (Nat × Nat × Nat) := none
+  /-- The active indent guide: its column and the lines `[a, b]` it is drawn on. -/
+  activeGuide? : Option (Nat × Nat × Nat) := none
+deriving Inhabited
+
+/-- The active indent guide around the cursor line (VS Code's
+`editor.guides.highlightActiveIndentation`): a line followed by deeper lines owns the guide at its
+own indent over those lines; otherwise the guide one level (two columns) left of the cursor line's
+indent, over the lines around it indented past that column. Only the rows from `top` to `bot` are
+looked at (at most 2000 lines from the cursor). -/
+def activeGuide? (b : Buffer) (top bot : Nat) : Option (Nat × Nat × Nat) := Id.run do
+  let n := b.lineCount
+  let cl := b.cur.line
+  if cl ≥ n then return none
+  let ind := Chrome.indentOf b
+  let i := ind cl
+  let header := cl + 1 < n && ind (cl + 1) > i
+  if !header && i == 0 then return none
+  let col := if header then i else (i - 1) / 2 * 2
+  let start := if header then cl + 1 else cl
+  let mut a := start
+  while a > top && ind (a - 1) > col && start - a < 2000 do a := a - 1
+  let mut z := start
+  while z + 1 < n && z < bot && ind (z + 1) > col && z - start < 2000 do z := z + 1
+  return some (col, a, z)
+
+/-- The columns where `needle` starts in `cs`, left to right, without overlaps. -/
+def occurrences (cs needle : Array Char) : Array Nat := Id.run do
+  let m := needle.size
+  if m == 0 || m > cs.size then return #[]
+  let mut out := #[]
+  let mut i := 0
+  while i + m ≤ cs.size do
+    if (List.range m).all fun k => cs[i + k]! == needle[k]! then
+      out := out.push i
+      i := i + m
+    else i := i + 1
+  return out
+
+/-- The frame's shared facts for the text rows `top` to `bot` of the active editor. -/
+def EditorFrame.of (s : State) (top bot : Nat) : EditorFrame :=
+  let selText? := s.selection?.bind fun (a, b) =>
+    if a.line != b.line || b.col ≤ a.col || b.col - a.col > 200 then none else
+    let cs := ((s.buf.getLine a.line).toList.drop a.col |>.take (b.col - a.col)).toArray
+    if cs.all (fun c => c == ' ' || c == '\t') then none else some cs
+  let hoverWord? := s.hover?.bind fun h =>
+    if h.infoAt?.isSome then none else
+    (s.buf.identWordAt? h.anchor).map fun (a, b) => (h.anchor.line, a, b)
+  let activeGuide? :=
+    if s.prefs.chrome.indentGuides then Ideil.UI.activeGuide? s.buf top bot else none
+  { focused := s.focus == .editor, selText?, hoverWord?, activeGuide? }
+
 /-- One editor row `r` (0-based inside the text area): line number and marker in the gutter,
 then the visible slice of the line, styled as a layered pass (later layers win):
 
-1. base (`theme.editor`), 2. current line bg, 3. lexer kind (`theme.token`), 4. semantic
-overlay (already merged into the frame spans by `State.prepareFrame`), 5. trailing whitespace
-bg (not on the cursor line), 6. selection bg, 7. find matches (`State.findMatches?`),
-8. matching bracket pair (bold + bg), 9. pending abbreviation underline
-(`State.pendingAbbrev?`), 10. diagnostics: underline, and error/warning set the fg to the `std`
-severity colour (info keeps a token fg), 11. a bidirectional or invisible character
-(`Ideil.Core.Invisible`): its marker in the warning colour, boxed with pixel chrome. Without
-frame data (no `prepareFrame` since the last edit) layers 3-4 are skipped. -/
-private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (r line : Nat) : Screen :=
+1. base (`theme.editor`), 2. current line bg, 3. lexer kind (`theme.token`), 4. semantic overlay
+(already merged into the frame spans by `State.prepareFrame`), 5. trailing whitespace bg (not on the
+cursor line), 6. the hovered word and the other occurrences of the selected text, 7. selection bg
+(`editor.inactiveSelectionBg` without the focus), in the GUI with its blanks shown as `·` in
+`editor.whitespace`, 8. find matches (`State.findMatches?`), 9. matching bracket pair (bold + bg,
+outlined in the GUI), 10. pending abbreviation underline (`State.pendingAbbrev?`), 11. diagnostics:
+underline, and error/warning set the fg to the `std` severity colour (info keeps a token fg), 12. a
+bidirectional or invisible character (`Ideil.Core.Invisible`): its marker in the warning colour,
+boxed with pixel chrome. Without frame data (no `prepareFrame` since the last edit) layers 3-4 are
+skipped. In the GUI the cursor line of the focused group is outlined in `editor.currentLineBorder`
+while nothing is selected. -/
+private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (fr : EditorFrame)
+    (r line : Nat) : Screen :=
   Id.run do
   if line ≥ s.buf.lineCount then return scr
   let th := s.theme
@@ -167,8 +235,17 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (r line : Nat
       let to_ := if line == b.line then b.col else lineText.length + 1
       (from_, to_)
     | none => (0, 0)
-  let selBg := th.selection.bg
-  -- layer 7: find matches touching this line
+  let selBg := if fr.focused then th.selection.bg else th.bgOr .inactiveSelectionBg th.selection.bg
+  let wsFg := (th.get .whitespace).fg
+  -- layer 6: the hovered word and the other occurrences of the selected text
+  let hoverCols : Nat × Nat := match fr.hoverWord? with
+    | some (hl, a, b) => if hl == line then (a, b) else (0, 0)
+    | none => (0, 0)
+  let occ : Array Nat := match fr.selText? with
+    | some cs => occurrences lineText.toList.toArray cs
+    | none => #[]
+  let occN := (fr.selText?.map (·.size)).getD 0
+  -- layer 8: find matches touching this line
   let finds := match s.findMatches? with
     | some ms => ms.filter fun (ab : Pos × Pos) => ab.1.line ≤ line && line ≤ ab.2.line
     | none => #[]
@@ -238,18 +315,32 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (r line : Nat
         -- 5
         if col ≥ trail then style := { style with bg := th.trailingWsBg }
         -- 6
+        if hoverCols.1 ≤ col && col < hoverCols.2 then
+          style := { style with bg := th.bgOr .hoverHighlightBg style.bg }
+        if occ.any fun a => a ≤ col && col < a + occN then
+          style := { style with bg := th.bgOr .selectionHighlightBg style.bg }
+        -- 7: the selection, its blanks shown (VS Code's `renderWhitespace: selection`)
+        let mut glyph := ch
         if selFrom ≤ col && col < selTo then
           style := { style with bg := selBg, reverse := th.selection.reverse }
-        -- 7
+          -- in the GUI: the terminal's own copy of the screen would carry the `·`
+          if ch == ' ' && s.isGui then
+            glyph := '·'
+            style := { style with fg := wsFg }
+        -- 8
         if finds.any (fun (a, b) => inRange a b line col) then
           style := match findCur with
             | some (a, b) =>
               if inRange a b line col then { style with bg := th.findCurrentBg }
               else { style with bg := th.findMatchBg }
             | none => { style with bg := th.findMatchBg }
-        -- 8
-        if brackets.contains col then style := { style with bold := true, bg := th.bracketMatchBg }
-        -- 9
+        -- 9: the bracket pair, outlined in the GUI (`editorBracketMatch.border`)
+        if brackets.contains col then
+          style := { style with bold := true, bg := th.bracketMatchBg }
+          if s.isGui then
+            let edge := th.fgOr .bracketMatchBorder th.bracketMatchBg
+            scr := { scr with decos := scr.decos.push (.box x y 1 1 edge) }
+        -- 10
         if let some (a, b) := abbrev? then
           if a ≤ col && col < b then
             style := { style with underline := true, fg := th.abbrevFg }
@@ -258,7 +349,7 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (r line : Nat
         if mathBad.any fun (a, b) => a ≤ col && col < b then
           style := { style with fg := (th.diag .error).fg, underline := true }
           fgSet := true
-        -- 10: diagnostics last, most severe first (the first covering one wins); error and
+        -- 11: diagnostics last, most severe first (the first covering one wins); error and
         -- warning set the `std` severity fg, info keeps a colour an earlier layer set (by where
         -- the colour came from, never by comparing colours)
         for d in diags do
@@ -269,7 +360,7 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (r line : Nat
               | _ => ds.fg
             style := { style with fg, underline := ds.underline || style.underline }
             break
-        let ch := if ch.toNat < 0x20 || ch.toNat == 0x7f then ' ' else ch
+        let ch := if glyph.toNat < 0x20 || glyph.toNat == 0x7f then ' ' else glyph
         -- a bidirectional or invisible character: its one-cell marker in the warning colour,
         -- with pixel chrome also boxed (VS Code's unicode highlight border)
         let ch ← match Invisible.kind? ch with
@@ -303,6 +394,11 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (r line : Nat
   -- indent guides in the leading blanks (never over a selected or diagnostic cell)
   -- with pixel chrome VS Code's guides: a 1 point line at the left edge of every indent
   -- level (columns 0, 2, 4 … inside the indentation), decorations in points
+  -- the active guide (the block around the cursor) in `editor.indentGuideActive`
+  let guideFg (c : Nat) : Color := match fr.activeGuide? with
+    | some (ac, a, b) =>
+      if c == ac && a ≤ line && line ≤ b then (th.get .indentGuideActive).fg else th.indentGuide.fg
+    | none => th.indentGuide.fg
   if s.prefs.chrome.indentGuides && s.pxGeom.isSome && s.mode != .help then
     let ind := Chrome.indentOf s.buf line
     let mut c := 0
@@ -310,7 +406,7 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (r line : Nat
       if c ≥ s.scrollCol then
         let gx := l.text.x + (c - s.scrollCol)
         if gx ≥ right then break
-        scr := { scr with decos := scr.decos.push (.vline gx y 1 .left th.indentGuide.fg) }
+        scr := { scr with decos := scr.decos.push (.vline gx y 1 .left (guideFg c)) }
       c := c + 2
   else if s.prefs.chrome.indentGuides then
     for c in Chrome.indentGuideCols s.buf line do
@@ -321,7 +417,13 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (r line : Nat
       if diags.any (·.covers line c) then continue
       let cell := scr.get y gx
       if cell.ch != ' ' then continue
-      scr := scr.set y gx { ch := '│', style := { cell.style with fg := th.indentGuide.fg } }
+      scr := scr.set y gx { ch := '│', style := { cell.style with fg := guideFg c } }
+  -- the GUI's outline of the focused group's cursor line while nothing is selected (VS Code's
+  -- `current-line-exact`) in `editor.currentLineBorder`; a theme that leaves it unset (VS Code's
+  -- presets that give the line a background) draws it in the line's own background
+  if s.isGui && line == cur.line && s.selection?.isNone && !s.drawingOther && w > 0 then
+    let edge := th.fgOr .currentLineBorder base.bg
+    scr := { scr with decos := scr.decos.push (.box l.text.x y w 1 edge) }
   -- the error lens after the text (never on a `»` row)
   scr := drawLens scr s line y x right base.bg (w > 1 && m.cells > w) w
   if w > 1 && m.cells > w then
@@ -332,7 +434,8 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (r line : Nat
 
 /-- One editor row `r` showing buffer line `scrollLine + r` (the theme editor's sample). -/
 private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Screen :=
-  drawEditorLine scr s l r (s.scrollLine + r)
+  drawEditorLine scr s l (EditorFrame.of s s.scrollLine (s.scrollLine + l.text.h)) r
+    (s.scrollLine + r)
 
 /-- Math preview: block row `k` (from 1) below buffer line `line` on screen row `r`: the `k`-th
 display formula ending on the line, indented two cells past the line's leading blanks. -/
@@ -362,9 +465,20 @@ private def drawMathBlockRow (scr : Screen) (s : State) (l : Layout) (r line k :
       let n := listWidth (Ideil.Lang.TexUnicode.approx sp.tex).toList
       drawMathCells scr (l.text.y + r) x (min n (right - x)) sp.tex s.theme.editor
 
-/-- One half of a diff row: `text` from `scrollCol` in `[x0, x0 + w)` on `bg`. -/
+/-- The changed columns of a changed diff row's two lines: `[a, b)` of the left and `[a, c)` of
+the right, between their common start and their common end. -/
+def diffChange (l r : String) : (Nat × Nat) × (Nat × Nat) :=
+  let a := l.toList.toArray
+  let b := r.toList.toArray
+  let pre := ((List.range (min a.size b.size)).takeWhile fun i => a[i]! == b[i]!).length
+  let suf := ((List.range (min a.size b.size - pre)).takeWhile fun i =>
+    a[a.size - 1 - i]! == b[b.size - 1 - i]!).length
+  ((pre, a.size - suf), (pre, b.size - suf))
+
+/-- One half of a diff row: `text` from `scrollCol` in `[x0, x0 + w)` on `bg`, its columns
+`hl.1` to `hl.2` on `hl.3` (the changed text). -/
 private def drawDiffHalf (scr : Screen) (s : State) (y x0 w : Nat) (text : Option String)
-    (bg : Option Color) : Screen := Id.run do
+    (bg : Option Color) (hl : Option (Nat × Nat × Color) := none) : Screen := Id.run do
   let base : Style := match bg with
     | some b => { s.theme.editor with bg := b }
     | none => s.theme.editor
@@ -373,15 +487,20 @@ private def drawDiffHalf (scr : Screen) (s : State) (y x0 w : Nat) (text : Optio
   let some t := text | return scr
   let right := x0 + w
   let mut x := x0
+  let mut col := s.scrollCol
   for ch in t.toList.drop s.scrollCol do
     let ch := if ch.toNat < 0x20 || ch.toNat == 0x7f then ' ' else Invisible.markerOf ch
     let cw := charWidth ch
     if x + cw > right then break
+    let style := match hl with
+      | some (a, b, c) => if a ≤ col && col < b then { base with bg := c } else base
+      | none => base
     if cw == 2 then
-      scr := scr.set y x { ch, style := base }
-      scr := scr.set y (x + 1) { ch := ' ', style := base, cont := true }
-    else if cw == 1 then scr := scr.set y x { ch, style := base }
+      scr := scr.set y x { ch, style }
+      scr := scr.set y (x + 1) { ch := ' ', style, cont := true }
+    else if cw == 1 then scr := scr.set y x { ch, style }
     x := x + cw
+    col := col + 1
   if w > 1 && listWidth (t.toList.drop s.scrollCol) > w then
     scr := scr.set y (right - 1) { ch := '»', style := { s.theme.dim with bg := base.bg } }
   return scr
@@ -409,9 +528,22 @@ def drawDiffRow (scr : Screen) (s : State) (l : Layout) (d : DiffData) (r : Nat)
   let rw := w - lw - 1
   let lbg := if row.kind == .removed || row.kind == .changed then some th.diffRemovedBg else none
   let rbg := if row.kind == .added || row.kind == .changed then some th.diffAddedBg else none
-  scr := drawDiffHalf scr s y l.text.x lw (row.left.map fun j => d.left.getD j "") lbg
+  let lt := row.left.map fun j => d.left.getD j ""
+  let rt := row.right.map fun j => d.right.getD j ""
+  -- the changed text inside the lines (VS Code's `diffEditor.removedTextBackground` and
+  -- `insertedTextBackground`): all of a removed or added line, the middle of a changed one
+  let remBg := th.bgOr .diffRemovedTextBg th.diffRemovedBg
+  let addBg := th.bgOr .diffAddedTextBg th.diffAddedBg
+  let (lhl, rhl) : Option (Nat × Nat × Color) × Option (Nat × Nat × Color) := match row.kind with
+    | .removed => ((lt.map fun t => (0, t.length, remBg)), none)
+    | .added => (none, (rt.map fun t => (0, t.length, addBg)))
+    | .changed =>
+      let ((a, b), (c, e)) := diffChange (lt.getD "") (rt.getD "")
+      (some (a, b, remBg), some (c, e, addBg))
+    | .equal => (none, none)
+  scr := drawDiffHalf scr s y l.text.x lw lt lbg lhl
   scr := scr.set y (l.text.x + lw) { ch := '│', style := th.dim }
-  scr := drawDiffHalf scr s y (l.text.x + lw + 1) rw (row.right.map fun j => d.right.getD j "") rbg
+  scr := drawDiffHalf scr s y (l.text.x + lw + 1) rw rt rbg rhl
   return scr
 
 /-- An image tab. The gutter is blank; the toolbar `[Fit] [1:1] [+] [−]` and the
@@ -482,25 +614,13 @@ def drawMarkdown (scr : Screen) (s : State) (l : Layout) (src : System.FilePath)
   for (bx, label, _) in RunMarkdown.buttons src do
     if bx + label.length ≤ w then
       scr := scr.putStr a.y (x0 + bx) label { th.accent with bg := th.editor.bg, bold := true }
-  let b := Infoview.layoutLines s.cur.md.rows w
+  let b := RunMarkdown.layoutAt s.cur w
   for r in [0:a.h - 1] do
     let i := s.scrollLine + r
     let some row := b.rows[i]? | break
-    -- the formulas' bitmaps over their no-break spaces (`Markdown.LB.math`)
-    for (c0, c1, ref) in b.spans.getD i #[] do
-      if let some key := ref.name? then
-        if (ref.kind == "math" || ref.kind == "mathBlock") && c0 < w then
-          let inl := ref.kind == "math"
-          let (dx, dy, dw) := (x0 + c0, a.y + 1 + r, min c1 w - c0)
-          let (dh, place) := (if inl then 1 else max ref.line 1, if inl then 1 else 2)
-          let clip := some (x0, a.y + 1, w, a.h - 1)
-          match (TexMath.ofKey? key).bind fun (t, d) => s.texSized? t d with
-          | some z =>
-            scr := { scr with formulas := scr.formulas.push (s.texDraw z dx dy dw dh place clip) }
-          | none =>
-            let d : ImageDraw :=
-              { src := .mem key, x := dx, y := dy, w := dw, h := dh, place, clip }
-            scr := { scr with images := scr.images.push d }
+    -- the formulas over their no-break spaces (`Markdown.LB.math`)
+    scr :=
+      s.mathOverRow scr (b.spans.getD i #[]) x0 (a.y + 1 + r) w (some (x0, a.y + 1, w, a.h - 1))
     let cur := s.focus == .editor && i == s.buf.cur.line
     for x in [0:min row.size w] do
       let c := row[x]!
@@ -524,11 +644,12 @@ def drawEditor (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   let mut scr := scr
   -- math preview: rows through `viewRows` (one row per line without display math)
   let rows := s.viewRows l.text.h
+  let fr := EditorFrame.of s s.scrollLine (s.scrollLine + l.text.h + 1)
   for r in [0:l.text.h] do
     scr := match s.cur.kind with  -- a diff tab draws side by side
       | .diff d => drawDiffRow scr s l d r
       | _ => match rows.rowAt r with
-        | some (line, 0) => drawEditorLine scr s l r line
+        | some (line, 0) => drawEditorLine scr s l fr r line
         | some (line, k) => drawMathBlockRow scr s l r line k
         | none => scr
   return scr
@@ -540,10 +661,11 @@ def drawEditorAfter (scr : Screen) (s : State) (l : Layout) (n : Nat := 1) : Scr
   if s.cur.kind != .text then return scr
   let h := l.text.h
   let rows := s.viewRows (h + n)
+  let fr := EditorFrame.of s s.scrollLine (s.scrollLine + h + n)
   let mut scr := scr
   for r in [h:h + n] do
     scr := match rows.rowAt r with
-      | some (line, 0) => drawEditorLine scr s l r line
+      | some (line, 0) => drawEditorLine scr s l fr r line
       | some (line, k) => drawMathBlockRow scr s l r line k
       | none => scr
   return scr

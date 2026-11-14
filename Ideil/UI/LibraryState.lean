@@ -136,6 +136,9 @@ structure LibraryScan where
   lean : String := ""
   /-- Where the catalogue was read from (`""`: none was found). -/
   catalogue : String := ""
+  /-- The ids of the bundled books this build serves in Help: Documentation
+  (`Ideil.Project.Docs.servedBooks`): an `included` item's **Open** shows its page there. -/
+  books : Array String := #[]
 deriving Repr, BEq, Inhabited
 
 /-- A Library operation. -/
@@ -189,6 +192,9 @@ structure LibraryView where
   /-- The first row shown, where the wheel left it, with the item selected then (`none`: follow
   the selection). -/
   top? : Option (Nat × Nat) := none
+  /-- (GUI) The points of the first row shown that the wheel scrolled out above the page (below
+  the row's height), while `top?` is the page's first row (`Library.subShown`). -/
+  sub : Nat := 0
 deriving Repr, BEq, Inhabited
 
 namespace LibraryView

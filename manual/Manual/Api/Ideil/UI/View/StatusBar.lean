@@ -58,4 +58,8 @@ tag := "api-Ideil.UI.View.StatusBar-defs"
 
 {apiDecl Ideil.UI.drawMessage}
 
+{apiDecl Ideil.UI.statusPieces}
+
+{apiDecl Ideil.UI.statusItemSlot?}
+
 {apiDecl Ideil.UI.drawStatus}

@@ -52,8 +52,8 @@ open IdeilGui in
 ```leanOutput guiMenuEx
 Edit | Undo | 1z | 30
 Edit | Redo | 3z | 31
-Go | Back | 8- | 111
-Go | Forward | :- | 112
+Go | Back | 8- | 112
+Go | Forward | :- | 113
 ```
 
 A key spec is one modifier character — `'0'` plus Cmd 1, Shift 2, Option 4, Control 8 — and the key:

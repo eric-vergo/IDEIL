@@ -30,6 +30,14 @@
 #            of Find in Files `def` over them, the infoview on a 6000-element `#eval`, a Markdown preview of 900
 #            list items (the trace's `lp`: the pane's position; the preview is the editor tile's `sp`)
 #   pane-tree-trackpad, pane-tree-trackpad-60   the trackpad swipe over the Explorer at 120 and 60 Hz
+#   pane-completion, pane-build, pane-library (and each with -trackpad, -trackpad-60)   the last surfaces that
+#            scroll by points: 4 notches 150 ms apart, and the trackpad swipe at 120 and 60 Hz, over the completion
+#            list of `#check Nat.s` (the point read from the script's `probe cursorpt`), the build output of a
+#            failing `lake build` of a scratch project, 100 errors (scrolled up: it follows its tail), the Library
+#            page of a catalogue of 60 items
+#   wheel-smooth, wheel-smooth-off   10 notches 400 ms apart over the editor of big5k with the smoothScrolling
+#            setting on (a scratch config file through IDEIL_CONFIG) and off: the frames each notch eases over
+#   idle-smooth   as idle, on big5k with the setting on, after 5 eased notches: nothing keeps the app awake after
 #   taps-long        40 taps 400 ms apart (as taps; enough woken samples for an input-to-swap p95, M3)
 #   idle-step, idle-wait, idle-none   as idle, on a script that is still running: inside an `idle` step (no
 #            frames asked for), inside a plain `wait` (a frame every refresh), and with no steps at all (M9)
@@ -83,12 +91,13 @@ source "$root/scripts/env.sh"  # the checkout's toolchain first on PATH, never e
 for i in $(seq 1 400); do printf -- '-- line %03d %s\n' "$i" "$(printf 'abcdefghij%.0s' $(seq 1 25))"; done > "$scratch/wide.lean"
 env_base="IDEIL_GUI_TRACE=1 IDEIL_CHROME=on IDEIL_GUI_SCALE=1${FEEL_REFRESH:+ IDEIL_GUI_REFRESH=$FEEL_REFRESH}"
 
-# drive <name> <script> <file> [inject-lines-producer]: one background run; its trace and figures to $out.
+# drive <name> <script> <file> [inject-lines-producer]: one background run; its trace and figures to $out
+# (DRIVE_CWD: the app's working folder, where its builds run).
 drive() {
   local name="$1" script="$2" file="$3" producer="${4:-}" work="$scratch/$1"
   mkdir -p "$work"; : > "$work/inject.txt"
   [ -n "$producer" ] && { "$producer" "$work/inject.txt" & }
-  (cd "$root" && GUI_DRIVE_BIN="$bin" GUI_DRIVE_TIMEOUT="$(( ${TIMEOUT:-40} + ${FEEL_SETTLE:-4} - 4 ))" GUI_DRIVE_WORK="$work" \
+  (cd "$root" && GUI_DRIVE_CWD="${DRIVE_CWD:-}" GUI_DRIVE_BIN="$bin" GUI_DRIVE_TIMEOUT="$(( ${TIMEOUT:-40} + ${FEEL_SETTLE:-4} - 4 ))" GUI_DRIVE_WORK="$work" \
     GUI_DRIVE_ENV="$env_base ${FEEL_ENV:-} ${RUN_ENV:-} IDEIL_GUI_INJECT=$work/inject.txt" bash scripts/gui-drive.sh "$script" "$file" \
     >"$work/drive.out" 2>&1)
   wait
@@ -118,7 +127,7 @@ drag_lines() { sleep "${FEEL_SETTLE:-4}"; echo "drag 420 150 400 300 100 8" >> "
 # cpu_lines <file>: after the settle, the app's own CPU time over 10 s (ps -o time=, in 10 ms) to <file>.cpu.
 cpu_lines() {
   sleep "${IDLE_SETTLE:-12}"; local d p; d="$(dirname "$1")"
-  p="$(pgrep -f "$d/ok.lean" | while read -r q; do [ "$(ps -o comm= -p "$q" | xargs basename)" = "$(basename "$bin")" ] && echo "$q"; done | head -1)"
+  p="$(pgrep -f "$d/${IDLE_FILE:-ok.lean}" | while read -r q; do [ "$(ps -o comm= -p "$q" | xargs basename)" = "$(basename "$bin")" ] && echo "$q"; done | head -1)"
   [ -n "$p" ] || { echo "no app" > "$1.cpu"; return; }
   local c0 c1 w="${IDLE_SECS:-10}"; c0="$(ps -o time= -p "$p")"; sleep "$w"; c1="$(ps -o time= -p "$p")"
   python3 -I -c '
@@ -149,6 +158,36 @@ pane_panel_lines() { stream_at 700 780 "$1"; }
 pane_info_lines() { stream_at 1350 400 "$1"; }
 # pane_md_lines <file>: the stream over a Markdown preview's rows.
 pane_md_lines() { stream_at 700 400 "$1"; }
+# notches_at <x> <y> <dy> <file>: 4 notches (GLFW dy: -1 down, 1 up) 150 ms apart over (x, y), after PANE_SETTLE s.
+notches_at() { sleep "${PANE_SETTLE:-6}"; for i in 1 2 3 4; do echo "wheel $1 $2 l 0 0,$3" >> "$4"; sleep 0.15; done; }
+# cursor_at <file>: CX, CY: a point in the completion list, under the caret the script's `probe cursorpt` printed
+# into the run's log (waited for up to 40 s; the editor's middle when it never came).
+cursor_at() {
+  local log l i; log="$(dirname "$1")/gui.log"
+  for i in $(seq 1 400); do l="$(grep -a -m1 "^probe cursorpt" "$log" 2>/dev/null)"; [ -n "$l" ] && break; sleep 0.1; done
+  set -- ${l#probe cursorpt}; CX=$(( ${1:-440} + 60 )); CY=$(( ${2:-240} + 60 ))
+}
+# pane_completion_lines <file>: the notches over the completion list.
+pane_completion_lines() { cursor_at "$1"; PANE_SETTLE=1 notches_at "$CX" "$CY" -1 "$1"; }
+# pane_completion_tp_lines <file>, pane_completion_tp60_lines <file>: the swipe over the list at 120 and 60 Hz.
+pane_completion_tp_lines() { cursor_at "$1"; PANE_SETTLE=1 PANE_AT="$CX $CY" trackpad_at 8 "$1"; }
+pane_completion_tp60_lines() { cursor_at "$1"; PANE_SETTLE=1 PANE_AT="$CX $CY" trackpad_at 16.667 "$1"; }
+# pane_build_lines <file> and the swipes: up over the build output (it follows its tail).
+pane_build_lines() { notches_at 700 780 1 "$1"; }
+pane_build_tp_lines() { PANE_UP=1 PANE_AT="700 780" trackpad_at 8 "$1"; }
+pane_build_tp60_lines() { PANE_UP=1 PANE_AT="700 780" trackpad_at 16.667 "$1"; }
+# pane_library_lines <file> and the swipes: over the Library page.
+pane_library_lines() { notches_at 800 450 -1 "$1"; }
+pane_library_tp_lines() { PANE_AT="800 450" trackpad_at 8 "$1"; }
+pane_library_tp60_lines() { PANE_AT="800 450" trackpad_at 16.667 "$1"; }
+# smooth_idle_lines <file>: 5 notches over the editor 300 ms apart, then the idle CPU sample (cpu_lines) after the
+# rest of the settle (the run's time as idle's).
+smooth_idle_lines() {
+  sleep 4; for i in 1 2 3 4 5; do echo "wheel 500 300 l 0 0,-1" >> "$1"; sleep 0.3; done
+  IDLE_SETTLE=$(( ${IDLE_SETTLE:-12} - 6 )) cpu_lines "$1"
+}
+# smooth_lines <file>: 10 single notches down over the editor, 400 ms apart (each eases alone).
+smooth_lines() { sleep "${FEEL_SETTLE:-4}"; for i in $(seq 1 10); do echo "wheel 500 300 l 0 0,-1" >> "$1"; sleep 0.4; done; }
 # taps_long_lines <file>: 40 taps on text rows, 400 ms apart.
 taps_long_lines() { sleep 3; for i in $(seq 1 40); do echo "tap 420 $((150 + i % 12 * 20)) 8 1" >> "$1"; sleep 0.4; done; }
 # trackpad_at <ms> <file>: that swipe, its deltas <ms> apart (trackpad_lines: 8 ms; trackpad_60_lines: a 60 Hz
@@ -162,7 +201,7 @@ pane_trackpad_60_lines() { PANE_AT="150 400" trackpad_at 16.667 "$1"; }
 trackpad_at() { sleep "${PANE_SETTLE:-${FEEL_SETTLE:-4}}"; echo "wheel ${PANE_AT:-500 300} p $1 $(python3 -I -c '
 sw = [0.5, 1.5, 3, 6, 9.5, 14, 18, 22, 20, 16, 12, 8, 4.5, 2, 1]
 tl = [d for d in ((300 * 93 ** k // 100 ** k + 5) // 10 / 10 for k in range(60)) if d > 0]
-print(" ".join("0,-%g" % d for d in sw + tl))')" >> "$2"; }
+print(" ".join("0,%s%g" % ("" if "'"${PANE_UP:-}"'" else "-", d) for d in sw + tl))')" >> "$2"; }
 resize_script() {  # resize_script <col> <infoview 0|1>: the window, the caret, then idle
   echo "wait 1000"; echo "resize 1500 900 pt"; echo "wait 500"; echo "key C-Home"
   if [ "$1" -gt 100 ]; then echo "key End"; for i in $(seq 1 60); do echo "key Left"; done
@@ -194,13 +233,24 @@ pane_script "wait 4000" "menu View Problems" > "$scratch/p-problems.txt"
 pane_script "menu Edit Find in Files…" "type def" "key Enter" "wait 2000" > "$scratch/p-search.txt"
 pane_script "menu View Toggle Infoview" "wait 4000" > "$scratch/p-info.txt"
 pane_script "menu View Markdown: Open Preview" "wait 500" > "$scratch/p-md.txt"
+# the last surfaces: the completion list of `#check Nat.s`, a failing build of 400 errors, a Library of 60 items
+printf '' > "$scratch/many/c.lean"
+pane_script "key C-End" "type #check Nat.s" "wait 9000" "probe cursorpt" "wait 12000" > "$scratch/p-completion.txt"
+mkdir -p "$scratch/proj"; cp "$root/lean-toolchain" "$scratch/proj/"
+printf 'name = "fe"\ndefaultTargets = ["Fe"]\n\n[[lean_lib]]\nname = "Fe"\n' > "$scratch/proj/lakefile.toml"
+for i in $(seq 1 400); do printf 'example : %d = %d := rfl\n' "$i" "$((i + 1))"; done > "$scratch/proj/Fe.lean"
+pane_script "menu Lean Build Project" "wait 14000" > "$scratch/p-build.txt"
+for k in 1 2 3 4 5 6; do sed "s/^\[\(.*\)\]\$/[\1$k]/" "$root/mac/library/catalogue.txt"; done > "$scratch/catalogue.txt"
+pane_script "menu Help Library" "wait 1500" > "$scratch/p-library.txt"
+printf 'version = 1\nsmoothScrolling = on\n' > "$scratch/smooth.conf"
 printf 'wait 300\nidle 60000\nquit\n' > "$scratch/idle-step.txt"; printf 'wait 300\nwait 60000\nquit\n' > "$scratch/idle-wait.txt"
 : > "$scratch/idle-none.txt"
 printf 'wait 300\n' > "$scratch/idle-ed.txt"; printf 'wait 1500\nmenu Help Documentation\n' > "$scratch/idle-web.txt"
 cp -R "$root/tests/fixtures/web-site" "$scratch/docs"
 # idle_run <name> <script>: the CPU sample's line joins the figures (<out>/<name>.cpu)
 idle_run() {
-  TIMEOUT=$(( ${IDLE_SETTLE:-12} + ${IDLE_SECS:-10} + 4 )) drive "$1" "$2" "$root/tests/fixtures/ok.lean" cpu_lines
+  TIMEOUT=$(( ${IDLE_SETTLE:-12} + ${IDLE_SECS:-10} + 4 )) drive "$1" "$2" "$root/tests/fixtures/${IDLE_FILE:-ok.lean}" \
+    "${IDLE_PRODUCER:-cpu_lines}"
   cp "$scratch/$1/inject.txt.cpu" "$out/$1.cpu" 2>/dev/null; echo "feel-baseline: $1: $(cat "$out/$1.cpu" 2>/dev/null)"
 }
 take_lock
@@ -238,9 +288,32 @@ for s in $want; do
     pane-infoview) TIMEOUT=24 PANE_SETTLE=12 drive pane-infoview "$scratch/p-info.txt" "$scratch/many/eval.lean" \
       pane_info_lines ;;
     pane-markdown) TIMEOUT=16 drive pane-markdown "$scratch/p-md.txt" "$scratch/many/list.md" pane_md_lines ;;
+    pane-completion) TIMEOUT=30 drive pane-completion "$scratch/p-completion.txt" "$scratch/many/c.lean" \
+      pane_completion_lines ;;
+    pane-completion-trackpad) TIMEOUT=30 drive pane-completion-trackpad "$scratch/p-completion.txt" \
+      "$scratch/many/c.lean" pane_completion_tp_lines ;;
+    pane-completion-trackpad-60) TIMEOUT=30 drive pane-completion-trackpad-60 "$scratch/p-completion.txt" \
+      "$scratch/many/c.lean" pane_completion_tp60_lines ;;
+    pane-build) TIMEOUT=24 PANE_SETTLE=10 DRIVE_CWD="$scratch/proj" drive pane-build "$scratch/p-build.txt" "$scratch/proj" pane_build_lines ;;
+    pane-build-trackpad) TIMEOUT=24 PANE_SETTLE=10 DRIVE_CWD="$scratch/proj" drive pane-build-trackpad "$scratch/p-build.txt" "$scratch/proj" \
+      pane_build_tp_lines ;;
+    pane-build-trackpad-60) TIMEOUT=24 PANE_SETTLE=10 DRIVE_CWD="$scratch/proj" drive pane-build-trackpad-60 "$scratch/p-build.txt" \
+      "$scratch/proj" pane_build_tp60_lines ;;
+    pane-library) TIMEOUT=16 RUN_ENV="IDEIL_LIBRARY_CATALOGUE=$scratch/catalogue.txt" drive pane-library \
+      "$scratch/p-library.txt" "$scratch/many/c.lean" pane_library_lines ;;
+    pane-library-trackpad) TIMEOUT=16 RUN_ENV="IDEIL_LIBRARY_CATALOGUE=$scratch/catalogue.txt" \
+      drive pane-library-trackpad "$scratch/p-library.txt" "$scratch/many/c.lean" pane_library_tp_lines ;;
+    pane-library-trackpad-60) TIMEOUT=16 RUN_ENV="IDEIL_LIBRARY_CATALOGUE=$scratch/catalogue.txt" \
+      drive pane-library-trackpad-60 "$scratch/p-library.txt" "$scratch/many/c.lean" pane_library_tp60_lines ;;
+    wheel-smooth) TIMEOUT=14 RUN_ENV="IDEIL_CONFIG=$scratch/smooth.conf" drive wheel-smooth "$scratch/still.txt" \
+      "$root/tests/fixtures/big5k.lean" smooth_lines ;;
+    wheel-smooth-off) TIMEOUT=14 drive wheel-smooth-off "$scratch/still.txt" "$root/tests/fixtures/big5k.lean" \
+      smooth_lines ;;
     idle) RUN_ENV="IDEIL_DOCS=off" idle_run idle "$scratch/idle-ed.txt" ;;
     idle-step|idle-wait|idle-none) RUN_ENV="IDEIL_DOCS=off" idle_run "$s" "$scratch/$s.txt" ;;
     idle-web) RUN_ENV="IDEIL_DOCS=$scratch/docs" idle_run idle-web "$scratch/idle-web.txt" ;;
+    idle-smooth) RUN_ENV="IDEIL_DOCS=off IDEIL_CONFIG=$scratch/smooth.conf" IDLE_FILE=big5k.lean \
+      IDLE_PRODUCER=smooth_idle_lines idle_run idle-smooth "$scratch/idle-ed.txt" ;;
     *) echo "feel-baseline: unknown scenario $s"; exit 2 ;;
   esac
 done

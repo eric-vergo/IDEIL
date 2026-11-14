@@ -56,22 +56,32 @@ def area? (s : State) (l : Layout := layout s) : Option PxRect := do
   let bot := p.editor.y + p.editor.h - min (p.editor.y + p.editor.h) 1
   return ⟨x, y, right - min right x, bot - min bot y⟩
 
-/-- The rows from the cell page's first shown row, placed while they fit in the page and in the
-cell page's height (so every drawn row has its cell row). -/
+/-- The heights the page scrolls over, row `j` from 0: `rowH`, the first row with the page's
+20 point top margin above it (the page scrolls as one, as the Welcome page). -/
+def scrollH (rs : Array Library.Row) (j : Nat) : Nat :=
+  rowH (rs.getD j .blank) + (if j == 0 then 20 else 0)
+
+/-- The rows from the cell page's first shown row, within the cell page's height (so every drawn
+row has its cell row), placed while their top is on the page: the last one in part, the first
+moved up by the points the page is scrolled by (`Library.subShown`). The page scrolls as one, as
+the Welcome page: the 20 point top margin is above the first row only and moves up with it. Rows
+wholly above the page are left out. -/
 def placed (s : State) (r : PxRect) (l : Layout := layout s) : Array Placed := Id.run do
   let rs := Library.rows s.library
   let h := (Library.area l).h
   let t0 := Library.top s h
+  let sub := Library.subShown s h
   let x := r.x + 28
   let w := min 760 (r.w - min r.w 56)
-  let mut y := r.y + 20
+  let mut y : Int := Int.ofNat (r.y + (if t0 == 0 then 20 else 0)) - sub
   let mut out := #[]
   for j in [t0:min rs.size (t0 + h)] do
     let row := rs[j]!
     let rh := rowH row
-    if y + rh > r.y + r.h then break
-    out := out.push { j, box := ⟨x, y, w, rh⟩, row }
-    y := y + rh
+    if y ≥ Int.ofNat (r.y + r.h) then break
+    if y + Int.ofNat rh > Int.ofNat r.y then
+      out := out.push { j, box := ⟨x, y.toNat, w, rh⟩, row }
+    y := y + Int.ofNat rh
   return out
 
 /-- The buttons of item `it` on its title row's box `b`: each with its action and its box, right
@@ -103,6 +113,8 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let fb := Library.focusedBtn s
   let mut out : Array ChromeOp := #[.rect r.x r.y r.w r.h th.editor.bg]
   let ps := placed s r l
+  -- the page scrolls as one: the rows pass under its top edge and are cut at its bottom
+  out := out.push (.clip r.x r.y r.w r.h)
   -- the selected item's block: its title row and its rows under it
   if let some i := sel then
     let blk := ps.filter fun pl => pl.row.item? == some i
@@ -143,6 +155,7 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
         out := out.push (.text (bx.x + (bx.w - min bx.w (m.widthPt 12 400 lbl)) / 2)
           (bx.y + (bx.h - min bx.h (m.lineBox 12)) / 2) lbl 12 tfg)
     | .detail _ t => out := out.push (.text b.x (ty 12) (m.ellipsize 12 400 t b.w) 12 dim)
+  out := out.push .unclip
   return out
 
 /-- The cell a point on the page stands for: a button's cell over the button, an item's row's

@@ -486,7 +486,7 @@ structure TickIn where
   drawn : Bool := true
   /-- The backend wants a frame (`Backend.frameWanted`: fallback glyphs pending, a script). -/
   wanted : Bool := false
-  /-- A scrollbar slider or the tab strip's scrollbar is fading out. -/
+  /-- A scrollbar slider or the tab strip's scrollbar is fading out, or a smooth scroll eases. -/
   fading : Bool := false
   /-- The time now, in ms of the monotonic clock. -/
   now : Nat
@@ -543,7 +543,8 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
     sh.st.nowMs ≥ sh.st.hoverSince + PxTargets.tooltipDelay)
   let plan := tickPlan
     { needFrame := sh.needFrame, due := expired, drawn := sh.prev.isSome,
-      wanted := ← b.frameWanted, fading := !sh.st.sliderFades.isEmpty || sh.st.tabBarFade?.isSome,
+      wanted := ← b.frameWanted, fading := !sh.st.sliderFades.isEmpty || sh.st.tabBarFade?.isSome ||
+        sh.st.smooth.active,
       now, activeUntil := sh.activeUntil, inputAt := sh.inputAt, frameAt := sh.frameAt }
   match plan with
   | .idle ms | .hold ms =>
@@ -570,6 +571,7 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   let light := themeIsLight sh.st.theme
   if sh.shownLight != some light then
     b.setAppearance light
+    Probe.lastAppearance.set (some light)
     sh := { sh with shownLight := some light }
   -- The backend's palette (clear colour, cursor, default colours, ANSI) from the theme.
   let pal := Palette.ofTheme sh.st.theme
@@ -614,6 +616,8 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   let tabFading := st.tabBarFade?.any fun (_, t0) => now < t0 + Ideil.UI.PxIcons.sliderFadeMs
   let st := if tabFading || st.tabBarFade?.isNone then st else { st with tabBarFade? := none }
   let fading := fading || tabFading
+  -- And while a smooth scroll eases (`Ideil.UI.RunSmooth`; the next tick moves it on).
+  let fading := fading || st.smooth.active
   return { sh with st, prev := some scr, needFrame := fading, webSync }
 
 /-- A frame drawn from inside a window resize (AppKit's live-resize loop, the zoom animation, full
@@ -690,6 +694,26 @@ def presentTraced (b : Backend) (sh : Shell) : IO Shell := do
         {sh'.st.mathImgs.size - min sh'.st.mathImgs.size n}"
   return sh'
 
+/-- The time of the last read of the system's appearance (`appearanceEvents`). -/
+initialize appearAt : IO.Ref Nat ← IO.mkRef 0
+
+/-- How often the system's appearance is read while the theme follows it, in ms. -/
+def appearMs : Nat := 500
+
+/-- While the theme follows the macOS appearance, the system's appearance (`Backend.systemLight`),
+read at most every `appearMs` (the idle wait wakes at least as often): a change, or the first
+read, joins the step's events as `AppMsg.appearance`, which applies the matching theme
+(`State.followSystem`). Nothing is read while following is off. -/
+def appearanceEvents (b : Backend) (sh : Shell) (evs : Array Event) : IO (Array Event) := do
+  if !sh.st.themeFollow.on then return evs
+  let now ← IO.monoMsNow
+  if now < (← appearAt.get) + appearMs then return evs
+  appearAt.set now
+  match ← b.systemLight with
+  | some light =>
+    return if sh.st.sysLight? == some light then evs else evs.push (.app (.appearance light))
+  | none => return evs
+
 /-- One frame: size, events (zoom keys taken), update, hooks, draw. `none` when the user
 quits. -/
 def step (b : Backend) (hooks : Hooks) (sh : Shell) (pollMs : Nat := 100) : IO (Option Shell) := do
@@ -715,6 +739,7 @@ def step (b : Backend) (hooks : Hooks) (sh : Shell) (pollMs : Nat := 100) : IO (
   -- the time of the last input, for the idle waits
   let sh ← if evs.isEmpty then pure sh else do pure { sh with inputAt := ← IO.monoMsNow }
   let (sh, evs) ← zoomEvents pf sh evs
+  let evs ← appearanceEvents b sh evs
   tickOnce hooks pf (fun _ => pure evs) (presentTraced b) pollMs sh
 
 /-- With `IDEIL_GUI_TRACE=1`, a launch phase on stderr as `gui-launch <monotonic ms> <phase>`, so

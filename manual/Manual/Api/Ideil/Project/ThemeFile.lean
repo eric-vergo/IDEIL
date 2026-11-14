@@ -21,6 +21,9 @@ shortTitle := "Project.ThemeFile"
 
 *Layer:* {ref "api-layer-project"}[Project] · *Architecture:* {ref "arch-project"}[Project Services]
 
+*Proved properties:* {ref "proved-IdeilProofs.Project.ThemeFile"}[Theme names in theme files]:
+`cleanName_length`, `cleanName_no_hostile`
+
 {apiModule Ideil.Project.ThemeFile}
 
 # Types
@@ -90,3 +93,7 @@ tag := "api-Ideil.Project.ThemeFile-defs"
 {apiDecl Ideil.Project.ThemeFile.saveHome}
 
 {apiDecl Ideil.Project.ThemeFile.designerRecipe}
+
+{apiDecl Ideil.Project.ThemeFile.followOf}
+
+{apiDecl Ideil.Project.ThemeFile.loadFollow}

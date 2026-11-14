@@ -94,7 +94,7 @@ def cursorSpan? (s : State) : Option (Nat × Nat × SpanRef) :=
   let st := s.infoState
   match st.selectedSpan? s.infoWidth with
   | some x => some x
-  | none => ((st.rowSpans s.infoWidth).getD st.sel #[])[0]?
+  | none => (st.hoverSpans s.infoWidth st.sel)[0]?
 
 /-- F4 / Ctrl-K Ctrl-I with the infoview focused: the hover of `cursorSpan?`. -/
 def hoverCmd (s : State) : State × Array Cmd :=
@@ -130,7 +130,7 @@ def press (s : State) (m : Mouse) : Option (State × Array Cmd) :=
       match span? with
       | some (i, c0, _, r) =>
         let st := s.infoState
-        let j := ((st.rowSpans s.infoWidth).getD i #[]).findIdx? (·.2.2 == r)
+        let j := (st.hoverSpans s.infoWidth i).findIdx? (·.2.2 == r)
         let s := s.setInfo { st with sel := i, spanSel := j }
         let jump := m.mods.ctrl && r.kind == "const"
         some (requestGoalHover s i c0 r jump, #[])

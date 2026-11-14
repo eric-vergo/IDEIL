@@ -34,6 +34,7 @@ import Manual.Api.Ideil.Project.Search
 import Manual.Api.Ideil.Project.Serve
 import Manual.Api.Ideil.Project.Session
 import Manual.Api.Ideil.Project.Setup
+import Manual.Api.Ideil.Project.SiteGenerator
 import Manual.Api.Ideil.Project.ThemeFile
 import Manual.Api.Ideil.Project.Tree
 import Manual.Api.Ideil.Project.Trust
@@ -100,6 +101,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.Project.Session"}[`Ideil.Project.Session`] — Session files
 * {ref "api-Ideil.Project.Setup"}[`Ideil.Project.Setup`] — Per-file search paths and the project
   record
+* {ref "api-Ideil.Project.SiteGenerator"}[`Ideil.Project.SiteGenerator`] — The blueprint site
+  generator: which one runs, and how it laid the graph out
 * {ref "api-Ideil.Project.ThemeFile"}[`Ideil.Project.ThemeFile`] — Theme file
 * {ref "api-Ideil.Project.Tree"}[`Ideil.Project.Tree`] — File system side of the file tree and quick
   open
@@ -167,6 +170,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.Project.Session}
 
 {include 1 Manual.Api.Ideil.Project.Setup}
+
+{include 1 Manual.Api.Ideil.Project.SiteGenerator}
 
 {include 1 Manual.Api.Ideil.Project.ThemeFile}
 

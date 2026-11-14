@@ -6,12 +6,14 @@ import Ideil.UI.ContextMenu
 import Ideil.UI.Dialog
 import Ideil.UI.MathImg
 import Ideil.UI.TexMath
+import Ideil.UI.HoverItems
 import Ideil.UI.QuickPick
 import Ideil.UI.Scratch
 import Ideil.UI.State.Doc
 import Ideil.UI.Terminal
 import Ideil.UI.UiText
 import Ideil.UI.Wheel
+import Ideil.UI.SmoothScroll
 import Ideil.UI.RowScroll
 import Ideil.UI.TrustState
 import Ideil.UI.LibraryState
@@ -107,6 +109,9 @@ structure SiteOpen where
   serveAsked : Bool := false
   /-- Build and Serve: serve only, open nothing. -/
   serveOnly : Bool := false
+  /-- The message once the site is open, instead of the opening message (the generated site's
+  build message). -/
+  note? : Option String := none
 deriving Repr, BEq, Inhabited
 
 /-- The in-process site server (`Project.Serve`, `AppMsg.siteServed`). -/
@@ -126,6 +131,9 @@ structure SiteState where
   /-- The manual's URL once Help: Documentation served it; its web tab is the one whose `site` is
   this URL. -/
   docsUrl? : Option String := none
+  /-- The page below the documentation's URL to show once the server answers (`""`: its root;
+  `reference/` when the Library's **Open** asked for a bundled book). -/
+  docsPage : String := ""
 deriving Repr, BEq, Inhabited
 
 -- BP4 begin
@@ -318,6 +326,12 @@ structure State where
   themeCustom? : Option ThemeSpec := none
   /-- The start theme from `IDEIL_THEME` / the file; `none` = the shell's built-in Dark+. -/
   themeStart? : Option ThemeSpec := none
+  /-- Following the macOS appearance, and the theme for each appearance
+  (`Ideil/UI/ThemeEditor/Edit.lean`, `State.followSystem`). -/
+  themeFollow : ThemeFollow := {}
+  /-- GUI: the system's appearance last read (`some true`: light); `none` before the first read
+  and in the terminal, which does not read it. -/
+  sysLight? : Option Bool := none
   /-- The terminal panel (`Ideil/UI/Terminal.lean`, reducer `RunTerminal.lean`). -/
   term : TerminalState := {}
   /-- The error lens (first line of a line's most severe diagnostic after its text);
@@ -471,6 +485,11 @@ structure State where
   tabScrollPx? : Option (Nat × Nat) := none
   /-- The cell size (points × 100) the pane sizes were last synced at (`syncPanePts`; 0: never). -/
   paneCell : Nat × Nat := (0, 0)
+  /-- Pixel chrome: the panel's automatic height in points, a third of the window's height taken
+  once, at the first layout with a window geometry (`syncPanePts`), and kept while the window
+  changes, as VS Code's first panel size; 0: not taken yet. A height set by hand (`panelRows`)
+  replaces it; it is not saved. -/
+  panelAutoPt : Nat := 0
   /-- A sash drag of the pixel chrome in progress (the side bar's, the infoview's, the panel's or
   the split's border): the split view's drag (`SplitView.dragStart`) and the sash's position in
   points when it started; set by the drag's first motion, cleared by its release. -/
@@ -524,6 +543,10 @@ structure State where
   texCache : Std.HashMap String TexMath.Entry := {}
   /-- Bumped when bitmaps arrive (a Markdown preview lays its rows out again). -/
   mathGen : Nat := 0
+  -- The hover's layout cache (`Ideil/UI/HoverFlow.lean`)
+  /-- (GUI) The open hover's laid-out contents and what they were laid out for (`prepareFrame`;
+  `PxHover.hoverGeo?` takes them while they fit). -/
+  hoverFlow : Option (PxHover.FlowKey × PxHover.Flow) := none
   /-- `IDEIL_MATH_PREVIEW` set `mathPreview` for this run only: the UI config keeps the stored
   value (cleared by the toggle command, a choice of the user). -/
   mathOverride : Bool := false
@@ -542,6 +565,13 @@ structure State where
   row's height, `Welcome.advancePt`), while `welcomeTop?` is the page's first row
   (`Welcome.subShown`). -/
   welcomeSub : Nat := 0
+  -- Smooth scrolling (`Ideil/UI/SmoothScroll.lean`, `RunSmooth.lean`)
+  /-- The `smoothScrolling` setting (VS Code's `editor.smoothScrolling`; Preferences: Toggle
+  Smooth Scrolling): with pixel chrome a wheel notch, and in the editor a key or a jump that
+  scrolls, ease to the target over 125 ms. Off unless switched on. -/
+  smoothScroll : Bool := false
+  /-- The eases in progress (`SmoothScroll.SmoothState`). -/
+  smooth : SmoothScroll.SmoothState := {}
 deriving Inhabited
 
 end Ideil.UI

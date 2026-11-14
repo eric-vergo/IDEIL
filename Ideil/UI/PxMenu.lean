@@ -13,7 +13,8 @@ VS Code's custom menu (`docs/decisions/WP5-V3-chrome.md`, "Menus"; the `.monaco-
 workbench bundle): `menu.background`, a 1 point `menu.border`, `cornerRadius.large` 8, the widget
 shadow, 4 points of padding top and bottom; items 24 high with a 4 point margin each side (the
 selected one on `menu.selectionBackground`, radius 6), the title 13 points from 24 in, the key hint
-right-aligned 24 from the edge in the dim colour; a submenu's parent drawn beside it with its row
+right-aligned 24 from the edge in the dim colour, a group's first row under a 1 point separator in
+`menu.separatorBackground`; a submenu's parent drawn beside it with its row
 selected, the submenu at the parent's row, overlapping its right edge by 4. A menu taller than the
 window keeps the reducer's `▲` / `▼` rows.
 
@@ -124,6 +125,10 @@ def levelOps (s : State) (b : Box) (selected : Bool) : Array ChromeOp := Id.run 
     let hov := s.hoverPt.any fun (x, y) => r.contains x y
     if isSel || hov then
       out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .menuSel th.accent.fg) 6)
+    -- a group's separator over its first row (`.action-label.separator`: 1 point of
+    -- `menu.separatorBackground`, 10 in from each side)
+    if it.groupStart then
+      out := out.push (.rect (r.x + 10) r.y (r.w - min r.w 20) 1 (s.theme.fgOr .menuSeparator bg))
     let rowFg := if isSel || hov then s.theme.fgOr .menuSel fg else fg
     out :=
       out.push (.text (r.x + 20) ty (mm.ellipsize font 400 it.title (r.w - min r.w 44)) font rowFg)

@@ -173,6 +173,14 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
       else "Math preview off"
     -- the user's choice is saved, even when `IDEIL_MATH_PREVIEW` set this run's value
     some ({ s with mathPreview := on, mathOverride := false, message := msg }, #[.redraw])
+  -- the eases in progress end at their targets when it goes off (`State.smoothStep`)
+  | .toggleSmoothScrolling =>
+    let on := !s.smoothScroll
+    let msg := if on then
+      "Smooth scrolling on: a mouse-wheel notch, Page Up / Page Down and jumps in the editor \
+        ease to their target"
+      else "Smooth scrolling off"
+    some ({ s with smoothScroll := on, message := msg }, #[.redraw])
   | _ => none
 
 end RunCore

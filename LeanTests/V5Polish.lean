@@ -51,8 +51,9 @@ private def popups (check : Check) : IO Unit := do
     (hg.status?.isSome && (PxTargets.find? s "hover.link").isSome &&
      (hg.status?.bind fun r => (VM.Hit.Map.of s).cellAt? (r.x + 10) (r.y + 5) true) ==
        some (hg.cells.x, hg.cells.y + hg.cells.h - 1)) ""
+  -- (the current line's one-row outline is the editor's, not the hover's)
   check "V5 hover: no cell box (no rounded cell outline, no popup cells drawn)"
-    (!(render s s.cols s.rows).decos.any (fun | .box .. => true | _ => false)) ""
+    (!(render s s.cols s.rows).decos.any (fun | .box _ _ _ h .. => h > 1 | _ => false)) ""
   check "V5 hover: the web views get a hole there" ((PxChrome.overlayRects s).contains hg.box) ""
   -- the suggest widget
   let s0 := guiDocs 1440 900 #["/w/a.lean"]

@@ -48,6 +48,8 @@ tag := "api-Ideil.UI.PxScroll-defs"
 
 {apiDecl Ideil.UI.PxScroll.shownPanes}
 
+{apiDecl Ideil.UI.PxScroll.shadowOps}
+
 {apiDecl Ideil.UI.PxScroll.ops}
 
 {apiDecl Ideil.UI.PxScroll.cellAt?}

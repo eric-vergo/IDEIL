@@ -362,6 +362,9 @@ inductive Command where
   | searchToggleRegex
   /-- Turn the inline math preview (the `mathPreview` setting) on or off. -/
   | toggleMathPreview
+  /-- Turn smooth scrolling (the `smoothScrolling` setting, VS Code's `editor.smoothScrolling`) on
+  or off. -/
+  | toggleSmoothScrolling
   -- The Help menu: the IDEiL manual in a web tab (`RunHelp`; the terminal: the standalone viewer,
   -- else the browser), and the product line with the version. The key reference is `help`
   -- (`helpKeys`).
@@ -390,6 +393,9 @@ inductive Command where
   | themeIdeilDark
   /-- Preferences: IDEiL Light Theme. -/
   | themeIdeilLight
+  /-- Preferences: Follow macOS Appearance: the dark theme while the system is dark, the light
+  one while it is light (on or off; GUI). -/
+  | themeFollowMac
   -- The Library (`RunLibrary`): the tab; `libraryAccept` is its dialogs' accept (hidden).
   /-- Help: Library: the Lean books and games, with Get, Update and Remove. -/
   | libraryOpen
@@ -444,12 +450,12 @@ def all : Array Command := #[
   themeDarkPlus, themeDarkModern, themeLight2026,
   blueprintRebuildForce, blueprintAutoRebuildToggle,
   findToggleWord, findToggleRegex, searchToggleCase, searchToggleWord, searchToggleRegex,
-  toggleMathPreview,
+  toggleMathPreview, toggleSmoothScrolling,
   helpDocs, helpAbout,
   copyLineUp, indentLines, outdentLines,
   trustManage, trustGrant,
   showEngineWorkers,
-  themeIdeilDark, themeIdeilLight,
+  themeIdeilDark, themeIdeilLight, themeFollowMac,
   blueprintExtract,
   libraryOpen, libraryAccept,
   blueprintCodeSite]
@@ -461,6 +467,7 @@ def guiOnly : Command → Bool
   | openUrlInWebView | closeWebView => true
   | blueprintOpenWeb => true
   | toggleScrollbars => true  -- the terminal draws no scrollbars
+  | toggleSmoothScrolling => true  -- the terminal scrolls by rows
   | webDetach | webDock => true  -- web tabs are GUI only
   | manageMenu => true  -- the activity bar's gear
   | _ => false
@@ -629,6 +636,7 @@ def title : Command → String
   | searchToggleWord => "Search: Toggle Whole Word"
   | searchToggleRegex => "Search: Toggle Regular Expression"
   | toggleMathPreview => "Lean: Toggle Math Preview"
+  | toggleSmoothScrolling => "View: Toggle Smooth Scrolling"
   | helpDocs => "Help: Documentation"
   | helpAbout => "Help: About IDEiL"
   | copyLineUp => "Copy Line Up"
@@ -639,6 +647,7 @@ def title : Command → String
   | showEngineWorkers => "Lean: Show Engine Workers"
   | themeIdeilDark => "Preferences: IDEiL Dark Theme"
   | themeIdeilLight => "Preferences: IDEiL Light Theme"
+  | themeFollowMac => "Preferences: Follow macOS Appearance"
 
 /-- The command's stable name for `~/.config/ideil/commands`: its constructor name
 (`save`, `openThemeEditor`), from `Repr` (`Ideil.UI.Command.save`); a command with arguments

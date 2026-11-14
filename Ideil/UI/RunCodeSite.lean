@@ -189,7 +189,10 @@ def codeSiteDoneMsg (s : State) (root : System.FilePath) (ok refused : Bool) (me
   -- a check found it stale while this ran: once more
   if v.again then s.generateCodeSite false message else
   match v.pending? with
-  | some o => (s.withCode { v with pending? := none, forced := false }).serveCodeSite dir o
+  | some o =>
+    -- the build message (the declarations, how the graph was laid out) is shown once it is open
+    (s.withCode { v with pending? := none, forced := false }).serveCodeSite dir
+      { o with note? := some message }
   | none =>
     -- generated again in the background: the tabs that show it reload where they were, and
     -- read their page declarations again

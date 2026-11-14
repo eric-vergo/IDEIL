@@ -34,6 +34,8 @@ import Manual.Api.Ideil.UI.Fuzzy
 import Manual.Api.Ideil.UI.Git
 import Manual.Api.Ideil.UI.Highlight
 import Manual.Api.Ideil.UI.Hover
+import Manual.Api.Ideil.UI.HoverFlow
+import Manual.Api.Ideil.UI.HoverItems
 import Manual.Api.Ideil.UI.IconGap
 import Manual.Api.Ideil.UI.Image
 import Manual.Api.Ideil.UI.Infoview
@@ -124,6 +126,7 @@ import Manual.Api.Ideil.UI.RunPanel
 import Manual.Api.Ideil.UI.RunPick
 import Manual.Api.Ideil.UI.RunScratch
 import Manual.Api.Ideil.UI.RunSearch
+import Manual.Api.Ideil.UI.RunSmooth
 import Manual.Api.Ideil.UI.RunSorries
 import Manual.Api.Ideil.UI.RunSplit
 import Manual.Api.Ideil.UI.RunTerminal
@@ -154,6 +157,7 @@ import Manual.Api.Ideil.UI.Search
 import Manual.Api.Ideil.UI.SearchHit
 import Manual.Api.Ideil.UI.Session
 import Manual.Api.Ideil.UI.SessionText
+import Manual.Api.Ideil.UI.SmoothScroll
 import Manual.Api.Ideil.UI.Sorries
 import Manual.Api.Ideil.UI.State
 import Manual.Api.Ideil.UI.State.Access
@@ -265,6 +269,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.Git"}[`Ideil.UI.Git`] — Git marks: the pure side
 * {ref "api-Ideil.UI.Highlight"}[`Ideil.UI.Highlight`] — Syntax-highlight cache
 * {ref "api-Ideil.UI.Hover"}[`Ideil.UI.Hover`] — Hover peek
+* {ref "api-Ideil.UI.HoverFlow"}[`Ideil.UI.HoverFlow`] — The pixel hover's contents laid out
+* {ref "api-Ideil.UI.HoverItems"}[`Ideil.UI.HoverItems`] — The pixel hover's laid-out contents
 * {ref "api-Ideil.UI.IconGap"}[`Ideil.UI.IconGap`] — Icon–label gaps
 * {ref "api-Ideil.UI.Image"}[`Ideil.UI.Image`] — Images: header probing and the zoom state
 * {ref "api-Ideil.UI.Infoview"}[`Ideil.UI.Infoview`] — Infoview
@@ -372,6 +378,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.RunPick"}[`Ideil.UI.RunPick`] — The quick pick and the mouse
 * {ref "api-Ideil.UI.RunScratch"}[`Ideil.UI.RunScratch`] — Scratchpad: reducer
 * {ref "api-Ideil.UI.RunSearch"}[`Ideil.UI.RunSearch`] — Find / Replace in Files: reducer
+* {ref "api-Ideil.UI.RunSmooth"}[`Ideil.UI.RunSmooth`] — Smooth scrolling in the reducer
 * {ref "api-Ideil.UI.RunSorries"}[`Ideil.UI.RunSorries`] — Sorry tracker: the reducer side
 * {ref "api-Ideil.UI.RunSplit"}[`Ideil.UI.RunSplit`] — Split editor
 * {ref "api-Ideil.UI.RunTerminal"}[`Ideil.UI.RunTerminal`] — Integrated terminal: reducer
@@ -407,6 +414,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.SearchHit"}[`Ideil.UI.SearchHit`] — Project-wide search and sorry hits
 * {ref "api-Ideil.UI.Session"}[`Ideil.UI.Session`] — Session restore per project, the reducer side
 * {ref "api-Ideil.UI.SessionText"}[`Ideil.UI.SessionText`] — Session file text
+* {ref "api-Ideil.UI.SmoothScroll"}[`Ideil.UI.SmoothScroll`] — Smooth scrolling: the ease of a
+  scroll to its target
 * {ref "api-Ideil.UI.Sorries"}[`Ideil.UI.Sorries`] — Project-wide sorry tracker: the pure side
 * {ref "api-Ideil.UI.State"}[`Ideil.UI.State`] — Editor state (re-export)
 * {ref "api-Ideil.UI.State.Access"}[`Ideil.UI.State.Access`] — State accessors
@@ -541,6 +550,10 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.Highlight}
 
 {include 1 Manual.Api.Ideil.UI.Hover}
+
+{include 1 Manual.Api.Ideil.UI.HoverFlow}
+
+{include 1 Manual.Api.Ideil.UI.HoverItems}
 
 {include 1 Manual.Api.Ideil.UI.IconGap}
 
@@ -722,6 +735,8 @@ modules, with the title of each module's docstring:
 
 {include 1 Manual.Api.Ideil.UI.RunSearch}
 
+{include 1 Manual.Api.Ideil.UI.RunSmooth}
+
 {include 1 Manual.Api.Ideil.UI.RunSorries}
 
 {include 1 Manual.Api.Ideil.UI.RunSplit}
@@ -781,6 +796,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.Session}
 
 {include 1 Manual.Api.Ideil.UI.SessionText}
+
+{include 1 Manual.Api.Ideil.UI.SmoothScroll}
 
 {include 1 Manual.Api.Ideil.UI.Sorries}
 

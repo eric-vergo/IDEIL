@@ -11,15 +11,17 @@ import Ideil.UI.Codicon
 The designer is laid out and driven in cells (`Ideil/UI/ThemeEditor.lean`) in every front end;
 with pixel chrome this painter draws its parts in the UI font over the cells they stand for, the
 mock-up's "Preview first" look: the toolbar's buttons (VS Code's primary and secondary buttons,
-`button`) and the theme's name with its counts; the page pills, each with its `●N` (changed by the
+`button`), the theme's name with its counts, the Mode switch as a segmented control and Follow
+macOS as a button; the page pills, each with its `●N` (changed by the
 last edit) and `✗N` (contrast problems; `✗…` while the scenes are measured), the current one on
 `list.inactiveSelectionBackground` with the tab underline; the list column on the side bar's
 background: headings, and per row its marker, key, colour chips, source and ratio (a failing one in
 the error colour), the selected row on `list.activeSelectionBackground` with the focus outline,
 the hovered one on `list.hoverBackground`; the card under the selected row as a widget (r6,
 `shadow-lg`) with its value, pair lines and the controls of its last row as small buttons (the
-OKLCH strips are `PxPicker`'s); the tray's seed chips and the ladder with each step's ratio against
-`S0`; the hint row. The preview's probe line and outlines are `PxThemeSample`'s.
+OKLCH strips are `PxPicker`'s); the tray's seed chips, the ladder with each step's ratio against
+`S0` and the Pair control; the hint row. The preview's probe line and outlines are
+`PxThemeSample`'s.
 
 Every part is drawn over exactly the cells it stands for, so presses, the wheel and the pointing
 hand keep the cell rules (`cellAt?` answers `none`: the canvas layer gives the cell under the
@@ -141,10 +143,31 @@ def headerOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
     for (x, label, tool) in ts do
       let r := inset (G.pt ⟨t.x + x, t.y, label.length, 1⟩) 0 1
       out := out ++ button s r ((label.drop 1).dropEnd 1).toString (tool == .save) 12
-    let ix := ((ts.back?.map fun (x, l, _) => x + l.length + 2)).getD 1
-    let ir := G.pt ⟨t.x + ix, t.y, t.w - min t.w ix, 1⟩
-    out := out.push
-      (.text ir.x (mid s ir 12) (m.ellipsize 12 400 (toolbarInfo s t.w fs?) ir.w) 12 th.dim.fg)
+    -- the name and the counts as text over their cells; the Mode switch as a segmented control
+    -- (the shown mode filled) and Follow macOS as a button marked when on
+    let mode := shownMode s
+    let mut ix := infoX t.w
+    for (txt, c?) in toolbarParts s t.w fs? do
+      let n := txt.length
+      let ir := G.pt ⟨t.x + ix, t.y, if c?.isSome then n else t.w - min t.w ix, 1⟩
+      ix := ix + n
+      match c? with
+      | some (.mode md) =>
+        let r := inset ir 0 1
+        let on := md == mode
+        out := out.push (.rect r.x r.y r.w r.h (if on then
+          s.theme.bgOr .button th.accent.fg else if hovered s r then
+            s.theme.bgOr .toolbarHoverBg th.editor.bg else
+            s.theme.bgOr .buttonSecondary th.editor.bg) 4)
+        let fg := if on then s.theme.fgOr .button (.rgb 255 255 255) else th.dim.fg
+        out := out.push (.text (r.x + (r.w - min r.w (m.widthPt 12 600 txt)) / 2) (mid s r 12 600)
+          txt 12 fg 600)
+      | some .follow =>
+        out := out ++ button s (inset ir 0 1) (txt.drop 2).toString false 12
+          (dim := !s.themeFollow.on) (on := s.themeFollow.on)
+      | none =>
+        if txt != "|" then
+          out := out.push (.text ir.x (mid s ir 12) (m.ellipsize 12 400 txt ir.w) 12 th.dim.fg)
   let p := rg.pages
   if !p.isEmpty then
     let b := G.pt p
@@ -445,6 +468,10 @@ def trayOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
     out := out.push
       (.text rr.x (mid s rr 10) (ratioText (Ideil.Core.Color.contrast c s0)) 10 th.dim.fg)
     x := x + 6
+  -- the Pair control at the ladder row's end
+  if let some (px, label) := pairCtl tr.w then
+    let r := inset (G.pt ⟨tr.x + px, tr.y + 2, label.length, 1⟩) 0 1
+    out := out ++ button s r "Pair  P" false 12 (on := te.pairView)
   return out
 
 /-- The hint row: the designer's message, else the keys. -/
@@ -477,14 +504,23 @@ def regionSlug (n : String) : String :=
   let n := if n.endsWith " bar" then (n.dropEnd 4).toString else n
   (n.replace ", " " ").map fun c => if c == ' ' || c == ',' then '-' else c.toLower
 
+/-- A channel's word in target names. -/
+def chWord : Paint.Channel → String
+  | .fg => "fg"
+  | .bg => "bg"
+
 /-- The preview's regions as targets, `theme.preview:<region>` (the visible scene's region table,
 `Scene.regionsOf`, never the decode), each cut to the part of the scene the preview shows: in
-scene points moved to the preview's origin for the composed scene, else in scene cells. -/
+scene points moved to the preview's origin for the composed scene, else in scene cells. With
+them, `theme.preview.slot:<key>.<fg|bg>` for each slot channel of the visible page that the scene
+draws: a one-point target where a click names it (`clickPlace?`, from the decode). -/
 def previewTargets (s : State) (G : Geo) : Array (String × PxRect) := Id.run do
   let pr := G.rg.preview
   let some c := cache? s | return #[]
   let some port := s.cur.themeEd.port | return #[]
   if pr.isEmpty then return #[]
+  -- the visible page's slots: a place of the scene where a click names the slot
+  let slots := ThemeSlot.onTab s.cur.themeEd.page
   if c.inPoints then
     let p := G.pt pr
     let mut out := #[("theme.preview", p)]
@@ -492,6 +528,11 @@ def previewTargets (s : State) (G : Geo) : Array (String × PxRect) := Id.run do
       if bx.x ≥ p.w || bx.y ≥ p.h || bx.isEmpty then continue
       out := out.push (s!"theme.preview:{regionSlug n}",
         ⟨p.x + bx.x, p.y + bx.y, min bx.w (p.w - bx.x), min bx.h (p.h - bx.y)⟩)
+    for k in slots do
+      for ch in [Paint.Channel.fg, .bg] do
+        if let some ((x, y), _) := clickPlace? c.map true k ch then
+          if x < p.w && y < p.h then
+            out := out.push (s!"theme.preview.slot:{k.key}.{chWord ch}", ⟨p.x + x, p.y + y, 1, 1⟩)
     return out
   let w := min c.frame.cols pr.w
   let h := min c.frame.rows pr.h
@@ -501,6 +542,12 @@ def previewTargets (s : State) (G : Geo) : Array (String × PxRect) := Id.run do
     let bw := min bx.w (w - bx.x)
     let bh := min bx.h (h - bx.y)
     out := out.push (s!"theme.preview:{regionSlug n}", G.pt ⟨pr.x + bx.x, pr.y + bx.y, bw, bh⟩)
+  for k in slots do
+    for ch in [Paint.Channel.fg, .bg] do
+      if let some ((x, y), _) := clickPlace? c.map false k ch then
+        if x < w && y < h then
+          out :=
+            out.push (s!"theme.preview.slot:{k.key}.{chWord ch}", G.pt ⟨pr.x + x, pr.y + y, 1, 1⟩)
   return out
 
 /-- The designer's named targets in points: `theme.button:<label>`, `theme.tab:<n>` (narrow:
@@ -509,8 +556,9 @@ def previewTargets (s : State) (G : Geo) : Array (String × PxRect) := Id.run do
 `theme.check.fix:<i>` its Fix button and `theme.check.button:<depth|fixall|fit>`, `theme.card`,
 `theme.card.close`,
 `theme.card.button:<label>`, `theme.strip:<L|C|h>` with `.minus` and `.plus` (GUI),
-`theme.seed:<key>`, `theme.ladder:<step>`, `theme.probe`, `theme.hint`, and the preview's regions
-(`previewTargets`). -/
+`theme.seed:<key>`, `theme.ladder:<step>`, `theme.probe`, `theme.hint`, the Mode switch's sides
+`theme.mode:dark` and `theme.mode:light`, `theme.follow`, the tray's `theme.pair`, the Pair view's
+second preview `theme.preview.other`, and the preview's regions (`previewTargets`). -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let some G := geo? s l | return #[]
   let rg := G.rg
@@ -519,6 +567,11 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
     for (x, label, _) in tools rg.toolbar.w do
       out := out.push (s!"theme.button:{((label.drop 1).dropEnd 1).toString}",
         G.pt ⟨rg.toolbar.x + x, rg.toolbar.y, label.length, 1⟩)
+    for (x, w, c) in headerCtls s rg.toolbar.w do
+      let n := match c with
+        | .mode md => s!"theme.mode:{md.key}"
+        | .follow => "theme.follow"
+      out := out.push (n, G.pt ⟨rg.toolbar.x + x, rg.toolbar.y, w, 1⟩)
   let fs? := failuresNow? s
   let narrow := (pills.form s rg.pages.w fs?).isNone
   if !rg.pages.isEmpty then
@@ -573,7 +626,10 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
       if x + 6 > rg.tray.w then break
       out := out.push (s!"theme.ladder:{st.label}", G.pt ⟨rg.tray.x + x, rg.tray.y + 2, 6, 2⟩)
       x := x + 6
+    if let some (px, label) := pairCtl rg.tray.w then
+      out := out.push ("theme.pair", G.pt ⟨rg.tray.x + px, rg.tray.y + 2, label.length, 1⟩)
   if !rg.probe.isEmpty then out := out.push ("theme.probe", G.pt rg.probe)
+  if !rg.other.isEmpty then out := out.push ("theme.preview.other", G.pt rg.other)
   if !rg.hint.isEmpty then out := out.push ("theme.hint", G.pt rg.hint)
   return out ++ previewTargets s G
 

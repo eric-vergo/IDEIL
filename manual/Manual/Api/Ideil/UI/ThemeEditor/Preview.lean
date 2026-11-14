@@ -40,6 +40,8 @@ tag := "api-Ideil.UI.ThemeEditor.Preview-defs"
 
 {apiDecl Ideil.UI.ThemeEditor.pick?}
 
+{apiDecl Ideil.UI.ThemeEditor.clickPlace?}
+
 {apiDecl Ideil.UI.ThemeEditor.rectPt}
 
 {apiDecl Ideil.UI.ThemeEditor.previewPt?}
@@ -63,5 +65,9 @@ tag := "api-Ideil.UI.ThemeEditor.Preview-defs"
 {apiDecl Ideil.UI.ThemeEditor.drawPreview}
 
 {apiDecl Ideil.UI.ThemeEditor.caption}
+
+{apiDecl Ideil.UI.ThemeEditor.modeName}
+
+{apiDecl Ideil.UI.ThemeEditor.drawOther}
 
 {apiDecl Ideil.UI.ThemeEditor.probeLine}

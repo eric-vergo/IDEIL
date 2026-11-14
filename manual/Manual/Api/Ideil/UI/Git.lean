@@ -47,6 +47,10 @@ tag := "api-Ideil.UI.Git-defs"
 
 {apiDecl Ideil.UI.GitMark.style}
 
+{apiDecl Ideil.UI.GitMark.treeFg}
+
+{apiDecl Ideil.UI.GitMark.dirFg}
+
 {apiDecl Ideil.UI.GitMark.diffable}
 
 {apiDecl Ideil.UI.GitMark.ofXY}

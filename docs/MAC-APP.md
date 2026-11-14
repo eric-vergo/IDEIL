@@ -12,6 +12,14 @@ the same elan requirement as the app (below). Round 3's final build (R, 2026-10-
 `dist/IDEiL.app` 354 MB (`Contents/MacOS/IDEiL` 190 MB, `Contents/MacOS/ideil-engine` 181 MB),
 `dist/IDEiL-0.0.1-arm64.dmg` 109 MB (113,916,757 bytes); see `docs/NIGHT-REPORT-3.md` (a), (f).
 
+The background of the mounted window (the Blueprint design: a drafting sheet in the icon's colours)
+is drawn by `scripts/dmg-art.py` at 640 x 400 points, once at 1 and once at 2 pixels per point, with
+the version and the architecture as arguments; `mac/dmg-background.png` and `@2x` are its default
+render for the current version, and `--check` (the `dmg-art-sync` stage of `scripts/qa.sh`) fails
+when they are not what the script draws; the build does not place them in the image yet. Its lettering is drawn by the script (single-stroke
+drafting letters), so no font is involved. Icons sit at (170, 168) and (470, 168), 128 points, labels
+14 points, on plates 132 x 24 points from y 235.
+
 ## What is inside
 
 | Path | Origin |

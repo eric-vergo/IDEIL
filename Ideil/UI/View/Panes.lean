@@ -35,17 +35,24 @@ def drawInfoview (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   for r in [0:rc.h] do
     scr := scr.set (rc.y + r) left { ch := borderGlyph s, style := s.theme.border }
   let st := s.infoState
-  let rows := Infoview.render st s.theme w
-  let put (scr : Screen) (y : Nat) (row : Array Cell) : Screen := Id.run do
+  -- the layout the frame keeps (`Infoview.buildAll`); only the rows on screen are styled and put
+  let b := Infoview.buildAll st s.theme w
+  let rows := b.rows
+  let put (scr : Screen) (y : Nat) (k : Nat) (row : Array Cell) : Screen := Id.run do
+    let row := Infoview.styledRow st s.theme b k row
     let mut scr := scr
     for x in [0:row.size] do
       scr := scr.set y (left + 1 + x) row[x]!
     return scr
-  if let some row := rows[0]? then scr := put scr rc.y row
-  let first := 1 + min st.scroll (st.maxScroll w (rc.h - 1))
+  if let some row := rows[0]? then scr := put scr rc.y 0 row
+  let body := rows.size - min rows.size 1
+  let first := 1 + min st.scroll (body - min body (rc.h - 1))
   for i in [0:rc.h - 1] do
     if let some row := rows[first + i]? then
-      scr := put scr (rc.y + 1 + i) row
+      scr := put scr (rc.y + 1 + i) (first + i) row
+      -- the messages' formulas over their cells (`Infoview.messageLines`)
+      scr := s.mathOverRow scr (b.spans.getD (first + i) #[]) (left + 1) (rc.y + 1 + i) w
+        (some (left + 1, rc.y + 1, w, rc.h - 1))
   return scr
 
 /-- The sidebar: the file tree (`FileTree.draw`) with a `│` border on its right, git marks
@@ -59,8 +66,9 @@ def drawSidebar (scr : Screen) (s : State) (l : Layout) : Screen :=
   let orc := Chrome.outlineRect s l
   let scr := FileTree.draw scr s.tree s.theme { l.sidebar with h := l.sidebar.h - orc.h } dirty
     (some (abs s.doc.path)) (s.focus == .sidebar)
-    (borderGlyph s) (fun p => (s.git.markOf p).map fun m => (m.glyph, m.style s.theme))
-    (s.git.dirs.contains ·)
+    (borderGlyph s)
+    (fun p => (s.git.markOf p).map fun m => (m.glyph, ({ fg := m.treeFg s.theme } : Style)))
+    (s.git.dirs.contains ·) (GitMark.dirFg s.theme)
   -- no folder open: an `[Open Folder…]` button on the first row
   let scr := if !s.tree.root.toString.isEmpty || l.sidebar.h ≤ orc.h then scr else
     scr.putStr l.sidebar.y l.sidebar.x (" " ++ FileTree.openFolderButton)
@@ -81,7 +89,11 @@ where
         scr.set (rc.y + r) (rc.x + rc.w - 1)
           { ch := borderGlyph s, style := { th.border with bg := th.sidebarBg } }
     let head := (if s.outlineOpen then " ▾ " else " ▸ ") ++ "OUTLINE"
-    scr := scr.putStr rc.y rc.x head { bg with bold := true } inner
+    -- the section header in `chrome.sectionHeader` (VS Code's `sideBarSectionHeader.*`)
+    let hst : Style :=
+      { fg := (th.get .sectionHeader).fg, bg := th.bgOr .sectionHeader th.sidebarBg, bold := true }
+    scr := scr.fill rc.y rc.x inner { ch := ' ', style := hst }
+    scr := scr.putStr rc.y rc.x head hst inner
     if !s.outlineOpen then return scr
     let body := rc.h - 1
     let ss := s.cur.symbols
@@ -133,7 +145,8 @@ def drawPanel (scr : Screen) (s : State) (l : Layout) : Screen :=
       4 + Ideil.Term.listWidth
       (Panel.headerButtonCells s.panel.tab s.build.data.running l.panel.w).1.toList
   let scr := Panel.draw scr s.panel s.build s.problems l.panel s.theme reserve s.isGui
-  let scr := if s.panel.tab == .terminal then Terminal.draw scr s.term l.panel s.theme else scr
+  let scr := if s.panel.tab == .terminal then
+      Terminal.draw scr s.term l.panel s.theme (s.pxGeom.isSome && s.focus == .panel) else scr
   let scr := if s.panel.tab == .scratch then
     s.scratch.draw scr l.panel s.theme (Panel.buttonRows .scratch) else scr
   -- ` ⤢ ×` on the right of the header

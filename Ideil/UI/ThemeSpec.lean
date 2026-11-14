@@ -228,7 +228,7 @@ def extraSlotStyle (rows : Array ThemeVsCode.Row) (sl : ThemeSlot) : Style :=
   (legacyGui sl).getD ((ThemeVsCode.rowOf? rows sl).map (·.style) |>.getD {})
 
 /-- The dark values of the slots `ofTheme` does not read off a `Theme` (`themeSlot?` gives
-`none`). -/
+`none`): VS Code Dark+'s, except the terminal panel's, which follow the panel. -/
 def darkExtras : ThemeSlot → Style
   | .indentGuide => { fg := hex 0x404040 }
   | .currentLineBorder => { fg := hex 0x282828 }
@@ -246,6 +246,11 @@ def darkExtras : ThemeSlot → Style
   | .gitDeleted => { fg := hex 0xC74E39 }
   | .diffAddedBg => { bg := hex 0x373D29 }
   | .diffRemovedBg => { bg := hex 0x4B1818 }
+  -- the terminal panel keeps the panel's and the editor's colours (in the terminal UI, the
+  -- terminal's own)
+  | .terminal | .terminalCursor | .terminalSelectionBg => {}
+  -- the side bar's section headers in its own colours (Dark+'s are transparent)
+  | .sectionHeader => {}
   | sl => extraSlotStyle ThemeVsCode.darkPlusVsRows sl
 
 /-- The same for a 16-colour terminal. -/
@@ -258,6 +263,12 @@ def extras16 : ThemeSlot → Style
   | .gitModified => { fg := Color.yellow }
   | .diffAddedBg => { bg := Color.green }
   | .diffRemovedBg => { bg := Color.red }
+  | .gitTreeAdded | .gitTreeUntracked => { fg := Color.green }
+  | .gitTreeModified => { fg := Color.yellow }
+  | .gitTreeDeleted | .gitTreeConflict => { fg := .bright 1 }
+  | .gitTreeIgnored => { fg := Color.gray }
+  | .diffAddedTextBg => { bg := .bright 2 }
+  | .diffRemovedTextBg => { bg := .bright 1 }
   | sl => darkExtras sl
 
 /-- A complete spec from a `Theme` structure (and `extras` for the slots it has no field for). -/
@@ -357,10 +368,20 @@ def light : ThemeSpec := { (darkPlus.overlay #[
     (ThemeSlot.all.filter (fun sl => ThemeVsCode.lightPlusVsRows.any fun r => r.slot == sl && r.new)
       |>.map fun sl => (sl, extraSlotStyle ThemeVsCode.lightPlusVsRows sl))) with name := "Light+" }
 
-/-- A complete spec from a generated VS Code table (a slot without a row: `{}`). -/
+/-- Whether VS Code draws the current line's border with the table `rows`: when the theme gives
+the line no background (or a transparent one) or defines the border itself (VS Code's
+`!lineHighlight || lineHighlight.isTransparent() || theme.defines(lineHighlightBorder)`). -/
+def _root_.Ideil.UI.ThemeVsCode.drawsLineBorder (rows : Array ThemeVsCode.Row) : Bool :=
+  let bg := ((ThemeVsCode.rowOf? rows .currentLineBg).map (·.bg)).getD ""
+  let src := ((ThemeVsCode.rowOf? rows .currentLineBorder).map (·.fgSrc)).getD ""
+  bg.isEmpty || bg.length == 9 && bg.endsWith "00" || src != "reg"
+
+/-- A complete spec from a generated VS Code table (a slot without a row: `{}`); the current
+line's border unset where VS Code does not draw it (`ThemeVsCode.drawsLineBorder`). -/
 def ofRows (name : String) (rows : Array ThemeVsCode.Row) : ThemeSpec :=
   { name, radiusPx := 6,
     styles := ThemeSlot.all.map fun sl =>
+      if sl == .currentLineBorder && !ThemeVsCode.drawsLineBorder rows then (sl, {}) else
       (sl, ((ThemeVsCode.rowOf? rows sl).map (·.style)).getD {}) }
 
 /-- VS Code's Dark 2026 (`2026-dark.json`), the GUI default. -/

@@ -1,12 +1,14 @@
 # The bundled app's manual and source (scripts/bundle-app.sh --test): gui-drive.sh runs IDEiL.app's own executable
 # (GUI_DRIVE_BIN), which finds the manual in Contents/Resources/docs and the source in Contents/Resources/src.
-# Help ▸ Documentation opens the manual; the API page of Ideil.Core.Buffer; its first declaration's source link
-# (the structure Pos) opens the shipped file read-only at that line, and the status bar says it is IDEiL's source.
+# Help ▸ Documentation opens the documentation (with the bundled books, a listing whose first link is the manual:
+# followed); the API page of Ideil.Core.Buffer; its first declaration's source link (the structure Pos) opens the
+# shipped file read-only at that line, and the status bar says it is IDEiL's source.
 resize 140 40
 wait 1500
 menu Help Documentation
 expect 20000 page 1 title ~ IDEiL
-expect page 1 js document.querySelector('.ideil-identity').textContent.includes('commit') = true
+web 1 eval document.querySelector('a[href="manual/"]') && (location.href = 'manual/')
+expect 20000 page 1 js document.querySelector('.ideil-identity').textContent.includes('commit') = true
 web 1 eval location.href = 'API-Reference/Core/Ideil___Core___Buffer/'
 expect 20000 page 1 url ~ Ideil___Core___Buffer
 expect 10000 page 1 count a.ideil-src-app != 0

@@ -99,14 +99,19 @@ import LeanTests.SessionPoints
 import LeanTests.PxEmbed
 import LeanTests.PixelScroll
 import LeanTests.PaneScroll
+import LeanTests.SmoothScroll
+import LeanTests.PaneMath
 import LeanTests.FramePace
 import LeanTests.ParityHarness
 import LeanTests.DocsButton
 import LeanTests.AutoBlueprintUi
 import LeanTests.CodeSiteUi
+import LeanTests.SiteGenerator
 import LeanTests.CodeSiteStatements
 import LeanTests.Library
+import LeanTests.DocsBooks
 import LeanTests.FX5Links
+import LeanTests.GoalTiming
 import LeanTests.ThColor
 import LeanTests.ThRecipe
 import LeanTests.ThFile
@@ -118,6 +123,8 @@ import LeanTests.ThRecipeJobs
 import LeanTests.ThPixel
 import LeanTests.ThCheck
 import LeanTests.ThCompose
+import LeanTests.ThDraw
+import LeanTests.ThPair
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
@@ -162,6 +169,48 @@ def th7Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt
   return some (if res.failed == 0 then 0 else 1)
 -- TH7 end
 
+-- FE17 begin
+/-- `IDEIL_FE17_ONLY=1`: the scrolling checks alone (the wheel, the point layout, the editor's and
+the panes' pixel scrolling, the Library, the frame pace, smooth scrolling), with the exit code;
+`none` otherwise. -/
+def fe17Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
+  if (← IO.getEnv "IDEIL_FE17_ONLY").isNone then return none
+  WheelTests.run ck
+  PointLayout.run ck
+  PixelScroll.run ck
+  PaneScroll.run ck
+  LeanTests.Library.run ck
+  FramePace.run ck
+  FrameTraceTests.run ck
+  SmoothScrollTests.run ck
+  -- the code those touch: the hit path and frame digests, resizes, menus, sessions, pane sizes
+  R6B5aHit.run ck
+  ResizeScroll.run ck
+  PxEmbed.run ck
+  M3Menus.run ck
+  W2Session.run ck
+  SessionPoints.run ck
+  V5Polish.run ck
+  V7Polish.run ck
+  let res ← r.get
+  IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+  return some (if res.failed == 0 then 0 else 1)
+-- FE17 end
+
+-- TX6 begin
+/-- `IDEIL_TX6_ONLY=1`: the checks of formulas in hovers and the infoview, the panes' layout cache
+and the pane scrolling they touch, alone, with the exit code; `none` otherwise. -/
+def tx6Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
+  if (← IO.getEnv "IDEIL_TX6_ONLY").isNone then return none
+  LeanTests.PaneMath.run ck
+  LeanTests.PaneMath.scrollTiming ck
+  PaneScroll.run ck
+  LeanTests.TexBackend.run ck
+  let res ← r.get
+  IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+  return some (if res.failed == 0 then 0 else 1)
+-- TX6 end
+
 /-- The theme designer's suites alone (`IDEIL_TH_ONLY=1`, `IDEIL_TH15_ONLY=1`, `IDEIL_TH6_ONLY=1`):
 their exit code, `none` when none is asked for. -/
 private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
@@ -201,10 +250,35 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
     ThCompose.runAll ck  -- the preview composed into the window: embed, guard, caps, palette
     if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThCompose.runTiming ck
     -- TH15 end
+    -- TH12 begin
+    ThDraw.runAll ck  -- the slots the views started drawing
+    -- TH12 end
+    -- TH9 begin
+    ThPair.runAll ck  -- the Pair view and following the macOS appearance, on the scenes
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPair.runTiming ck
+    -- TH9 end
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return some (if res.failed == 0 then 0 else 1)
   -- TH14 end
+  -- TH12 begin
+  -- `IDEIL_TH12_ONLY=1`: the newly drawn slots' checks alone
+  if (← IO.getEnv "IDEIL_TH12_ONLY").isSome then
+    ThDraw.runAll ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return some (if res.failed == 0 then 0 else 1)
+  -- TH12 end
+  -- TH9 begin
+  -- `IDEIL_TH9_ONLY=1`: the light and dark pair's checks alone
+  if (← IO.getEnv "IDEIL_TH9_ONLY").isSome then
+    ThPair.run ck
+    ThPair.runAll ck
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPair.runTiming ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return some (if res.failed == 0 then 0 else 1)
+  -- TH9 end
   -- TH6 begin
   -- `IDEIL_TH6_ONLY=1`: the designer's pixel chrome checks alone
   if (← IO.getEnv "IDEIL_TH6_ONLY").isSome then
@@ -217,6 +291,9 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
   -- TH7 begin
   if let some code ← th7Only r ck then return some code
   -- TH7 end
+  -- TX6 begin
+  if let some code ← tx6Only r ck then return some code
+  -- TX6 end
   return none
 
 /-- The checks of this file: the stub backend, the loop and the shell's jobs (a failed step ends
@@ -540,6 +617,7 @@ def main : IO UInt32 := units% do
   -- what each test module's `run` gets
   let ck : LeanTests.Support.Check := fun n ok d => check r n ok d
   if let some code ← thSuites r ck then return code
+  if let some code ← fe17Only r ck then return code  -- FE17: the scrolling checks alone
   -- TR15 begin
   -- `IDEIL_TR15_ONLY=1`: the recovery-copy and hot-exit checks alone
   if (← IO.getEnv "IDEIL_TR15_ONLY").isSome then
@@ -752,6 +830,7 @@ def main : IO UInt32 := units% do
   -- FE13 begin
   PaneScroll.run ck  -- pixel scrolling in the panes, the lists and the other tab kinds
   -- FE13 end
+  SmoothScrollTests.run ck  -- FE17: the smooth-scrolling setting and its eases
   -- FE10 begin
   CellLayoutTests.run ck  -- the terminal's layout on the split views, in cells
   SessionPoints.run ck  -- sessions in points: the old form, the split's ratio
@@ -765,6 +844,10 @@ def main : IO UInt32 := units% do
   AttrMath.run ck  -- comments inside attributes: colour and the math preview
   LeanTests.TexBackend.run ck  -- the math preview drawn by LeAnTeX
   -- TX9 end
+  -- TX6 begin
+  LeanTests.PaneMath.run ck  -- formulas in hovers and the infoview, the panes' layout cache
+  LeanTests.PaneMath.scrollTiming ck  -- a timing unit: a scrolled frame's cost and the length
+  -- TX6 end
   -- FE14 begin
   DocsButton.run ck  -- the activity bar's Documentation item
   -- FE14 end
@@ -772,12 +855,21 @@ def main : IO UInt32 := units% do
   LeanTests.AutoBlueprintUi.run ck  -- Blueprint: Extract from Code
   LeanTests.CodeSiteUi.run ck  -- the generated blueprint site
   -- BP3 end
+  -- BP4c begin
+  LeanTests.SiteGenerator.run ck  -- the generator IDEiL runs and the Graphviz clause
+  -- BP4c end
   -- LB3 begin
   LeanTests.Library.run ck  -- the Library: catalogue, page, Get / Update / Remove, trust on Get
   -- LB3 end
+  -- LB2 begin
+  LeanTests.DocsBooks.run ck  -- the bundled books in Help: Documentation and the Library
+  -- LB2 end
   -- FX5 begin
   LeanTests.FX5Links.run ck  -- symbolic links in removal, the Trash fallback and the tree walks
   -- FX5 end
+  -- FX3 begin
+  LeanTests.GoalTiming.run ck  -- when the infoview asks for the goals after cursor moves
+  -- FX3 end
   -- TH1 begin
   ThColor.run ck  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   ThRecipe.run ck  -- theme rules and recipes: derive, Fit, the #@ lines, the IDEiL presets
@@ -809,6 +901,10 @@ def main : IO UInt32 := units% do
   ThCheck.run ck  -- the Check page's keys, depth steps, no colour-blindness simulation
   ThCheck.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
   -- TH7 end
+  -- TH9 begin
+  ThPair.run ck  -- the light and dark pair: generation, the #@ lines, the Mode switch
+  ThPair.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
+  -- TH9 end
   -- TH5b end
   -- BP5 begin
   LeanTests.CodeSiteStatements.run ck  -- generated sites' statements; declarations after a rebuild

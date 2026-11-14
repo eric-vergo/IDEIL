@@ -50,15 +50,16 @@ def State.barShownPx (p : LayoutPrefs) (g : PxGeom) : Bool :=
 
 /-- What the point layout lays the window `g` out from (`Layout.Points.Input`): the pane sizes in
 points of the preferences `p` (from the cells while the points are not known yet), the panel's
-automatic height (a third of the window's height, as VS Code's first panel size; a height the
-user set, `panelRows` and `panelPt`, is kept), the editor groups' proportions. -/
+automatic height (`State.panelAutoPt`: a third of the window's height when the layout was first
+made, kept afterwards, as VS Code's first panel size; a third of this window before that; a height
+the user set, `panelRows` and `panelPt`, is kept), the editor groups' proportions. -/
 def State.pointInput (s : State) (p : LayoutPrefs) (g : PxGeom) : Layout.Points.Input :=
   let cw := max g.cellW 1
   let ch := max g.cellH 1
   let top := Layout.cardsTop (State.barShownPx p g || g.titleInset > 0) p.banner
   let head := 2 + VsM.paneTitleH
   let panel := match p.panelRows with
-    | none => g.winH / 3
+    | none => if s.panelAutoPt > 0 then s.panelAutoPt else g.winH / 3
     | some r => if p.panelPt > 0 then p.panelPt else head + (r - min r 1) * ch / 100
   let split : Layout.Points.Split := if s.other?.isNone then .one else
     match p.splitProp with
@@ -99,6 +100,19 @@ def Layout.infoScrolledBy (l : Layout) (sub : Nat) : Layout :=
       { p with tiles := p.tiles.map fun t =>
           if t.name == "infoview" then { t with dy := sub } else t } }
 
+/-- `l` with its panel tile's cells drawn moved up by `sub` hundredths of a point (the part of a
+line the build output is scrolled by, `BuildPanel.subShown`), its first `fixed` rows (the button
+row over the output) kept in place. -/
+def Layout.panelScrolledBy (l : Layout) (sub fixed : Nat) : Layout :=
+  if sub == 0 then l else
+  { l with px := l.px.map fun p =>
+      { p with tiles := p.tiles.map fun t =>
+          if t.name == "panel" then { t with dy := sub, fixed } else t } }
+
+/-- The build output's rows in a panel `h` rows high (its header and button row taken off). -/
+def State.buildBodyRows (s : State) (h : Nat) : Nat :=
+  h - min h (1 + Panel.buttonRows s.panel.tab s.build.data.running)
+
 /-- Whether a tab of this kind scrolls by points with pixel chrome (VS Code's editor, diff editor
 and Markdown preview do): a text, diff or Markdown preview tab. The other kinds scroll by rows or
 not at all (Welcome scrolls by its own points, an image zooms, a web page scrolls itself). -/
@@ -136,6 +150,10 @@ def layout (s : State) : Layout :=
     |>.infoScrolledBy s.cur.info.subShown
     -- the row in part under the whole rows for the tabs that scroll by points
     |>.tailsFor s.cur.scrollsByPt ((s.otherCur?.map (·.scrollsByPt)).getD true)
+    -- and the build output's
+    |> fun l => if s.panel.tab != .build then l else
+      l.panelScrolledBy (s.build.subShown (s.buildBodyRows l.panel.h))
+        (Panel.buttonRows .build s.build.data.running)
   | none =>
   -- the gutter follows the line count, of the other group's tab too
   let go (p : LayoutPrefs) :=
@@ -196,8 +214,12 @@ def State.syncPanePts (s : State) : State := Id.run do
                     some (room - min room l.splitPt, l.splitPt) }
   if p.panelRows.isSome && l.panelPt > 0 then
     p := { p with panelPt := l.panelPt, panelRows := some (rowsOf l.panelPt) }
-  if p == s.prefs && s.paneCell == (g.cellW, g.cellH) then return s
-  return { s with prefs := p, paneCell := (g.cellW, g.cellH) }
+  -- the panel's automatic height: a third of the window at the first layout, then the height the
+  -- layout gave it (VS Code's grid keeps a view's size while the window changes)
+  let auto := if s.panelAutoPt > 0 then s.panelAutoPt else g.winH / 3
+  let auto := if p.panelRows.isNone && l.panelPt > 0 then l.panelPt else auto
+  if p == s.prefs && s.paneCell == (g.cellW, g.cellH) && auto == s.panelAutoPt then return s
+  return { s with prefs := p, paneCell := (g.cellW, g.cellH), panelAutoPt := auto }
 
 /-- The split view a sash of kind `k` belongs to in the point layout of `i`, the sash's index in
 it, and the offset that turns the end of the view before the sash into the point the pointer

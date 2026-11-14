@@ -158,7 +158,8 @@ The bridge keeps the engines of the open documents (with the supervised engine, 
 {ref "arch-engine-pool"}[A Worker per Open Document]), talks to the active tab's, and implements
 the loop's
 {name}`Ideil.UI.Hooks`: called on open, on every change, save, switch and restart, on a build or
-blueprint command, and once per tick to *poll*. Its rule is that no hook blocks. An engine call that
+blueprint command, once per engine tick (every 100 ms) to *poll*, and on every tick of the loop for
+the goals at the caret (`pollGoals`). Its rule is that no hook blocks. An engine call that
 can wait — opening a document, sending an edit, a restart, asking for goals, any request — runs on a
 task of its own, and the hooks only record what is wanted and look at what the tasks have left.
 
@@ -176,13 +177,19 @@ task of its own, and the hooks only record what is wanted and look at what the t
   with the epoch it was asked at. An answer that describes the text by position (tokens, statuses,
   goals, rename edits) is dropped if the epoch moved on — an edit, a restart or a tab switch
   happened since — so it is never applied to text it was not computed for. Goals are also tagged
-  with the caret they were asked for, and a fresh request goes out on the next tick when the caret
-  moved.
+  with the caret they were asked for. They are asked for and shown on every tick of the loop, not
+  only at the engine poll: a caret that moves from rest is asked for in the frame of its move, and
+  the answer is drawn in the first frame after it came. A caret that keeps moving (a held arrow key)
+  is asked for once it has rested for 50 ms, VS Code's infoview delay, and only at the position it
+  rests at; with one request in flight, a newer position replaces any that waited
+  ({name}`Ideil.UI.EngineBridge.GoalsPace`).
 
 : The debounce
 
-  `onDocChanged` only records the buffer; `poll` sends it once 200 ms have passed since the last
-  edit, so typing sends one update per pause, not one per key.
+  `onDocChanged` only marks the text as edited (it keeps no buffer, so an edit never shares the
+  tab's lines with the bridge and the next edit does not copy them); `poll` sends the tab's text
+  once 200 ms have passed since the last edit, so typing sends one update per pause, not one per
+  key. The engine guards of a tab being opened read the tab's own lines, not the file again.
 
 : Following the active tab
 
@@ -265,9 +272,11 @@ tag := "arch-ui-shell-modules"
   shared and UI-thread state.
 
 : {api}`Ideil.UI.EngineBridge.Ops`, {api}`Ideil.UI.EngineBridge.Requests`,
+  {api}`Ideil.UI.EngineBridge.GoalsPace`, {api}`Ideil.UI.EngineBridge.Goals`,
   {api}`Ideil.UI.EngineBridge.Poll`
 
-  The serialised operations and the document hooks; the single-flight requests; the per-tick poll.
+  The serialised operations and the document hooks; the single-flight requests; when the goals are
+  asked for, on every tick; the per-tick poll.
 
 : {api}`Ideil.UI.EngineBridge.Kernel`, {api}`Ideil.UI.EngineBridge.Build`,
   {api}`Ideil.UI.EngineBridge.Convert`
