@@ -1743,10 +1743,10 @@ file := "Test-suites-and-harness"
 
 : `tests/pty/test_fa.py` (code)
 
-  Terminal test that a very large bracketed paste stays fast. Why not Lean: Python because the
-  tests drive the real `ideil` binary through a pseudo-terminal from outside the process under
-  test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository.
-  Licence: Apache-2.0. Defines `FATest`.
+  Terminal tests of bracketed pastes: a very large one stays fast, one whose writer pauses stays
+  one paste. Why not Lean: Python because the tests drive the real `ideil` binary through a
+  pseudo-terminal from outside the process under test, and Python's `pty/pexpect/pyte/unittest`
+  stack has no Lean equivalent in this repository. Licence: Apache-2.0. Defines `FATest`.
 
 : `tests/pty/test_fr4.py` (code)
 

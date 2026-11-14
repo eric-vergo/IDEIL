@@ -80,10 +80,12 @@ def stepUntil (r : Stub.Rec) (sh : Shell) (evs : Array Event) (done : Shell → 
     (n : Nat := 120) : IO (Option Shell) := do
   r.events.set evs
   let mut sh := sh
+  let t0 ← IO.monoMsNow
   for _ in [0:n] do
     match ← step (Stub.backend r) {} sh 50 with
     | some sh' => sh := sh'; if done sh then return some sh
     | none => return none
+  IO.eprintln s!"FX4 stepUntil: ran out after {n} steps, {(← IO.monoMsNow) - t0} ms"
   return some sh
 
 /-- The active tab shows file `p` with the cursor on line `ln` (0-based). -/
@@ -127,7 +129,8 @@ def trustedSteps (check : Check) (root : System.FilePath) : IO Unit := do
     | check "FX4 trusted: step" false ""; return
   let w2 := (sh.st.webTab? w.id).getD default
   check "FX4 trusted folder: the graph page's declarations: the node view's from the manifest"
-    (w2.leanTargets == #["B.alpha"]) s!"{w2.decls}"
+    (w2.leanTargets == #["B.alpha"])
+    s!"{w2.decls} on {w2.declsPage} (want {WebTab.pageOf url}); tab at {w2.url}; {sh.st.message}"
   -- a press and a release on the toolbar's Lean (the stub draws the cell chrome: its cell)
   let a := RunWebTab.area (layout sh.st)
   let bx := ((RunWebTab.toolbar a.w).find? (·.2.2 == .lean)).map (·.1) |>.getD 0
