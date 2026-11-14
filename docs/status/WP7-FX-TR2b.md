@@ -40,7 +40,16 @@ BP4: merged (`/tmp/ideil-merged/`). Record: `/tmp/ideil-review/RV-TR2-*`.
       B10: docstrings, `TrustMode.of`'s `offAllowed` defaults to false. Tests:
       `LeanTests/TrustRecords.lean`, `TreeWalks` section 4.
 - [x] 6. A4: the prompt says "Trusting a folder also trusts every folder inside it." (folders only).
-- [ ] 7. Gate, merge
+- [x] 7. Gate, merge: main (`1e100b1b`) merged (conflicts in the lakefile's test table and BUGS.md:
+      both sides kept); the walk gate names the recovery listing main added. Light gate after the
+      merge: `lake build --wfail` (default targets, ideil-test, ideil-gui-test, ideil-engine-test,
+      ideil-fuzz, ideil, ideil-gui, ideil-product, ideil-gui-product, ideil-engine): PASS;
+      `IDEIL_FXTR2B_ONLY=1 ideil-gui-test` 445/0; `ideil-test` 1078/0; engine lane misc 36/0;
+      scenarios 97, 112, FX5_delete_link(_trash_failed), FX8_delete_retry, 66, 32, 39, 89, 96: OK;
+      pty test_b1, test_b8, test_s5: OK; GUI flows (hidden) t1b launch-elan, library, fresh,
+      blueprint_fresh, sorry_tracker: PASS; style, brand, purity, layer, local_headers,
+      trust-suites, toolchain-suites, walk-check (+selftest), product-check static (+selftest),
+      proofs-check: PASS.
 
 Pre-existing failures on main (also with main's own built `ideil-gui`, 23:17): gui-smoke
 `blueprint_build` (step 9: the Cancel click at cell 30,29 no longer hits the Build panel's Cancel,
