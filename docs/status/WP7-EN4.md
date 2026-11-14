@@ -27,3 +27,15 @@ EN3's hand-backs (`docs/status/WP7-EN2.md`, `WP7-EN3.md`, `docs/decisions/WP7-EN
 ## Steps
 
 - [x] 0. Worktree, symlinks, build directories cloned.
+- [x] 1. Limits wording; UI refusals through the bridge (`engineRefusals`); kernel/check labels.
+- [x] 2. `Ideil/Project/ElanToolchain.lean`, `Workspace.origin`, route `unresolved`, builds refuse.
+- [x] 3. Bridge: route tag, one-time banner, no engine without a toolchain.
+- [x] 4. Hardening: a stopped worker (`fatalError`, also on failed imports: 4.34.1, 4.8.0, 4.3.0), a crash
+      during a request, a request never answered, a server exiting on a request.
+- [x] 5. Tests: `LeanTests/OtherToolchains.lean` (in `--external`: 116/0), lanes `elandefault` 16/0 and
+      `oldtcstop` 18/0, `tests/pty/test_other_toolchains.py` 2 OK, GUI flow `other_toolchain` (hidden) exit 0;
+      unit 1078/0, gui stub 4589/0, test_project 14 OK, test_engine_ui (external) 8 OK, scenario 45 OK,
+      test_kernel external OK.
+- [x] 6. Docs: guide "Toolchains and Engines" (`toolchains`), troubleshooting, Engine/Project/UiEditing
+      chapters, FEATURES (EN4 block), coverage, BUGS (QA10-EN4-01, -02), decision file, PURITY rows, API.
+- [ ] 7. Main merged, rebuilt, own tests again.
