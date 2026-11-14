@@ -101,6 +101,7 @@ import LeanTests.PxEmbed
 import LeanTests.PixelScroll
 import LeanTests.PaneScroll
 import LeanTests.SmoothScroll
+import LeanTests.OutlineHelpScratch
 import LeanTests.PaneMath
 import LeanTests.MathEdges
 import LeanTests.FramePace
@@ -114,6 +115,10 @@ import LeanTests.Library
 import LeanTests.DocsBooks
 import LeanTests.FX5Links
 import LeanTests.FX8
+import LeanTests.MessageCaret
+import LeanTests.EngineStartMessages
+import LeanTests.NoSettingsFolder
+import LeanTests.LibraryPointer
 import LeanTests.GoalTiming
 import LeanTests.ThColor
 import LeanTests.ThRecipe
@@ -129,6 +134,8 @@ import LeanTests.ThCompose
 import LeanTests.ThDraw
 import LeanTests.ThPair
 import LeanTests.ThImport
+import LeanTests.ThBudget
+import LeanTests.ThHeader
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
@@ -201,6 +208,40 @@ def fe17Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UIn
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
 -- FE17 end
+
+-- FE18 begin
+/-- `IDEIL_FE18_ONLY=1`: the checks of the OUTLINE section, the key reference and the scratchpad by
+points, with the code they touch (the wheel, the panes' and the side bar's scrolling, smooth
+scrolling, the hit path and frame digests, the mouse on those surfaces, the scratchpad's and the
+outline's suites, the shell's loop step), alone, with the exit code; `none` otherwise. -/
+def fe18Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
+  if (← IO.getEnv "IDEIL_FE18_ONLY").isNone then return none
+  OutlineHelpScratch.run ck
+  WheelTests.run ck
+  PaneScroll.run ck
+  SmoothScrollTests.run ck
+  FrameTraceTests.run ck
+  R6B5aHit.run ck
+  R6B5bVM.run ck
+  M1Dialogs.run ck
+  M2Mouse.run ck
+  -- the scratchpad, the outline, the side bar's and the panel's frames, the shell's loop step
+  B6Scratch.run ck
+  Books.run ck
+  O1Outline.run ck
+  T1Coverage.run ck
+  PxEmbed.run ck
+  V5Polish.run ck
+  V7Polish.run ck
+  F1Round4.run ck
+  W2Session.run ck
+  U3Menus.run ck
+  LeanTests.WebJumpTrust.run ck
+  LeanTests.HotExit.run ck
+  let res ← r.get
+  IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+  return some (if res.failed == 0 then 0 else 1)
+-- FE18 end
 
 -- TX6 begin
 /-- `IDEIL_TX6_ONLY=1`: the checks of formulas in hovers and the infoview, the panes' layout cache
@@ -314,6 +355,17 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
   -- TX6 begin
   if let some code ← tx6Only r ck then return some code
   -- TX6 end
+  -- TH18 begin
+  -- `IDEIL_TH18_ONLY=1`: the designer's budgets at every size, its header, Filter and Contrast
+  if (← IO.getEnv "IDEIL_TH18_ONLY").isSome then
+    ThHeader.run ck
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThBudget.timing ck
+    ThBudget.breakdown ck
+    ThBudget.checkBreakdown ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return some (if res.failed == 0 then 0 else 1)
+  -- TH18 end
   -- FX-TX begin
   if let some code ← mathEdgesOnly r ck then return some code
   -- FX-TX end
@@ -641,6 +693,7 @@ def main : IO UInt32 := units% do
   let ck : LeanTests.Support.Check := fun n ok d => check r n ok d
   if let some code ← thSuites r ck then return code
   if let some code ← fe17Only r ck then return code  -- FE17: the scrolling checks alone
+  if let some code ← fe18Only r ck then return code  -- FE18: the last surfaces by points alone
   -- TR15 begin
   -- `IDEIL_TR15_ONLY=1`: the recovery-copy and hot-exit checks alone
   if (← IO.getEnv "IDEIL_TR15_ONLY").isSome then
@@ -862,6 +915,7 @@ def main : IO UInt32 := units% do
   PaneScroll.run ck  -- pixel scrolling in the panes, the lists and the other tab kinds
   -- FE13 end
   SmoothScrollTests.run ck  -- FE17: the smooth-scrolling setting and its eases
+  OutlineHelpScratch.run ck  -- FE18: the outline, the key reference, the scratchpad by points
   -- FE10 begin
   CellLayoutTests.run ck  -- the terminal's layout on the split views, in cells
   SessionPoints.run ck  -- sessions in points: the old form, the split's ratio
@@ -949,6 +1003,10 @@ def main : IO UInt32 := units% do
   -- TH8 begin
   ThImport.run ck  -- VS Code colour theme import and export, the import preview
   -- TH8 end
+  -- TH18 begin
+  ThHeader.run ck  -- the designer's header at every width, Filter, Contrast, exactness
+  ThBudget.timing ck  -- a timing unit: the designer's budgets at both window sizes
+  -- TH18 end
   -- FE16 begin
   WorkspaceSymbols.run ck  -- Go to Symbol in Workspace: the index, the picker, the bridge
   WorkspaceSymbols.timing ck  -- a timing unit: ranking an answer on the main thread
@@ -956,6 +1014,12 @@ def main : IO UInt32 := units% do
   -- PV4 begin
   BuildVerifyTests.run ck  -- Help: Verify This Build: the command, the dialog, the check
   -- PV4 end
+  -- FX14 begin
+  LeanTests.MessageCaret.run ck  -- the message and the caret drawn once
+  LeanTests.EngineStartMessages.run ck  -- what an engine says while it starts
+  LeanTests.NoSettingsFolder.run ck  -- a launch without a settings folder
+  LeanTests.LibraryPointer.run ck  -- the pointer over the Library page
+  -- FX14 end
   -- FX-TX begin
   LeanTests.MathEdges.noDrops ck  -- no frame of the run dropped an op from the op store
   -- FX-TX end

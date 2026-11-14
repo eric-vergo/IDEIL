@@ -16,8 +16,10 @@ variable `IDEIL_TRUST` overrides it: `off` switches trust off (in the test build
 `Ideil.Rt.TestHooks.trustOffAllowed`; the product ignores it), an absolute path names another
 file (the test suites' fixture roots, or an empty file for the tests of trust itself); see
 `Ideil.UI.TrustMode.of`. Trust is on by default (`onByDefault`): an unset `IDEIL_TRUST` means the
-settings directory's `trust` file, and no records at all when there is no settings directory
-(`IDEIL_HOME=off`, no `HOME`). The test suites name their own file (`scripts/home-isolate.sh`).
+settings directory's `trust` file. When there is no settings directory (`IDEIL_HOME=off`, no
+`HOME` or not an absolute one) and `IDEIL_TRUST` is unset, **Trust** records in memory for this run
+(`sessionGrants`), and the editor says once that the trust is kept until it quits. The test suites
+name their own file (`scripts/home-isolate.sh`).
 
 **The subject of a check** is the directory whose code would run, which is not always the folder
 that is open: for the engine and `lake build` it is the Lake workspace's root (`lake setup-file`
@@ -52,11 +54,23 @@ def mode : IO TrustMode := do
   return TrustMode.of (← IO.getEnv "IDEIL_TRUST") (← ConfigDir.dir) onByDefault
     (← Ideil.Rt.TestHooks.trustOffAllowed)
 
-/-- The records of `m` (none when trust is off, there is no file, or it cannot be read). -/
+/-- The records made in this run while trust has no store file only because there is no
+settings directory (`sessionOnly`); gone when the process ends. -/
+initialize sessionGrants : IO.Ref (Array String) ← IO.mkRef #[]
+
+/-- Whether trust is on with no store file because there is no settings directory (`IDEIL_TRUST`
+unset or empty): records are then kept in memory for this run (`sessionGrants`). Any other value
+of `IDEIL_TRUST` that names no file fails closed, with no records. -/
+def sessionOnly (m : TrustMode) : IO Bool := do
+  if m != .store none || (← override.get).isSome then return false
+  return ((← IO.getEnv "IDEIL_TRUST").getD "").isEmpty && (← ConfigDir.dir).isNone
+
+/-- The records of `m` (none when trust is off, there is no file, or it cannot be read; this
+run's `sessionGrants` when `sessionOnly`). -/
 def entries (m : TrustMode) : IO (Array String) := do
   match m with
   | .store (some f) => return ((← ConfigDir.readText? f).map TrustStore.parse).getD #[]
-  | _ => return #[]
+  | _ => if ← sessionOnly m then sessionGrants.get else return #[]
 
 /-- The canonical spelling of `p`: absolute, symbolic links resolved (`realpath(3)`), so
 `/tmp/x` and `/private/tmp/x` are one path. A path that does not exist yet (a new file not saved)
@@ -141,17 +155,25 @@ def file? : IO (Option System.FilePath) := do
   | .store (some f) => return some f
   | _ => return none
 
-/-- Record `p` (a folder or a loose file) as trusted, by its canonical path; `false` when there is
-no store file or it could not be written. -/
+/-- Record `p` (a folder or a loose file) as trusted, by its canonical path (in `sessionGrants`
+when `sessionOnly`); `false` when there is no store file or it could not be written. -/
 def grant (p : System.FilePath) : IO Bool := do
-  let some f ← file? | return false
+  let some f ← file? | do
+    if !(← sessionOnly (← mode)) then return false
+    let c := TrustStore.dropSlashes (← canonical p)
+    sessionGrants.modify fun gs => if gs.contains c then gs else gs.push c
+    return true
   let text := (← ConfigDir.readText? f).getD ""
   ConfigDir.writeText f (TrustStore.add text (← canonical p))
 
 /-- Remove the record of exactly `p` (records above or below it stay); `false` when there is no
 store file or it could not be written. -/
 def revoke (p : System.FilePath) : IO Bool := do
-  let some f ← file? | return false
+  let some f ← file? | do
+    if !(← sessionOnly (← mode)) then return false
+    let c := TrustStore.dropSlashes (← canonical p)
+    sessionGrants.modify (·.filter (· != c))
+    return true
   let some text ← ConfigDir.readText? f | return true
   ConfigDir.writeText f (TrustStore.remove text (← canonical p))
 

@@ -142,7 +142,7 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .palette => some (s.openQuickPick .commands, #[])
   | .quickOpen => some (s.openQuickPick .files true, #[])
   | .outline => some (s.openQuickPick .files true "@", #[])
-  | .help => some ({ s with mode := .help, helpScroll := 0, overlay := none }, #[])
+  | .help => some ({ s with mode := .help, helpScroll := 0, helpSub := 0, overlay := none }, #[])
   | .wordLeft => some (s.move (·.wordLeft))
   | .wordRight => some (s.move (·.wordRight))
   | .deleteWordLeft => some (s.deleteWord (·.wordLeft))

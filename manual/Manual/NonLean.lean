@@ -1889,6 +1889,15 @@ file := "Test-suites-and-harness"
 
   How to run the Node harness. Why not Lean: Documentation. Licence: Apache-2.0.
 
+: `tests/pty/test_nohome.py` (code)
+
+  Terminal tests of a launch without a settings folder (an empty, relative or unset `HOME`,
+  `IDEIL_HOME=off`): nothing written outside the edited file's folder and the run's temporary
+  folder, and the settings and trust notes said once. Why not Lean: Python because the tests drive
+  the real `ideil` binary through a pseudo-terminal from outside the process under test, and
+  Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository. Licence:
+  Apache-2.0. Defines `files_under`, `NoSettingsFolderTest`.
+
 
 # QA and review tools
 %%%
@@ -1988,7 +1997,10 @@ file := "QA-and-review-tools"
   `pane_trackpad_60_lines`, `pane_script`, `notches_at`, `cursor_at`, `pane_completion_lines`,
   `pane_completion_tp_lines`, `pane_completion_tp60_lines`, `pane_build_lines`,
   `pane_build_tp_lines`, `pane_build_tp60_lines`, `pane_library_lines`, `pane_library_tp_lines`,
-  `pane_library_tp60_lines`, `smooth_lines`, `smooth_idle_lines`.
+  `pane_library_tp60_lines`, `smooth_lines`, `smooth_idle_lines`, `ready_at`, `target_at`,
+  `pane_outline_lines`, `pane_outline_tp_lines`, `pane_outline_tp60_lines`, `pane_keyref_lines`,
+  `pane_keyref_tp_lines`, `pane_keyref_tp60_lines`, `pane_scratch_lines`, `pane_scratch_tp_lines`,
+  `pane_scratch_tp60_lines`, `pane_hover_lines`, `pane_hover_tp_lines`, `pane_hover_tp60_lines`.
 
 : `docs/qa/round7/tools/r_keys.sh` (code)
 

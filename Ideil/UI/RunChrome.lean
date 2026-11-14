@@ -318,7 +318,8 @@ def mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mous
     if !rc.contains m.col m.row then none else
     if m.row == rc.y then
       some ({ s with outlineOpen := !s.outlineOpen, focus := .sidebar }, #[]) else
-    let k := Chrome.outlineScroll s (rc.h - 1) + (m.row - rc.y - 1)
+    -- the drawn row (the row shown in part under the last whole one: `Mouse.nextRow`)
+    let k := Chrome.outlineScroll s (rc.h - 1) + (m.row - rc.y - 1) + m.nextRow
     match s.cur.symbols[k]? with
     | some x => some (s.jumpTo x.selection.1)
     | none => some (s, #[])

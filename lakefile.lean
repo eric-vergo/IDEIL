@@ -830,6 +830,9 @@ test_libs
   -- FE17 begin
   | SmoothScrollTests SmoothScroll  -- the smooth-scrolling setting and its eases
   -- FE17 end
+  -- FE18 begin
+  | OutlineHelpScratchTests OutlineHelpScratch  -- the outline, key reference, scratchpad by points
+  -- FE18 end
   -- FE10 begin
   | CellLayoutTests CellLayout  -- the terminal's layout on the split views, in cells
   | SessionPointsTests SessionPoints  -- sessions in points: the old form, the split's ratio
@@ -914,6 +917,14 @@ test_libs
   -- FX8 begin
   | FX8Tests FX8  -- links in the workspace scan, shown names, delete dialogs
   -- FX8 end
+  -- FX14 begin
+  | MessageCaretTests MessageCaret  -- the message and the caret drawn once
+  | EngineStartMessagesTests EngineStartMessages  -- what an engine says while it starts
+  | NoSettingsFolderTests NoSettingsFolder  -- a launch without a settings folder
+  | LibraryPointerTests LibraryPointer  -- the pointer over the Library page
+  | HeaderDiagsTests HeaderDiags  -- the header's diagnostics across edits (`ideil-engine-test`)
+  | EmbeddedRefusalTests EmbeddedRefusal  -- the embedded engine and precompiled code
+  -- FX14 end
   -- TH1 begin
   | ThColorTests ThColor  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   -- TH1 end
@@ -971,6 +982,10 @@ test_libs
   -- TH8 begin
   | ThImportTests ThImport  -- VS Code colour theme import and export
   -- TH8 end
+  -- TH18 begin
+  | ThBudgetTests ThBudget  -- the theme designer's budgets at 1440 x 900 and 2560 x 1440
+  | ThHeaderTests ThHeader  -- the designer's header at every width, Filter, Contrast, exactness
+  -- TH18 end
   -- FE16 begin
   | WorkspaceSymbolsTests WorkspaceSymbols WorkspaceSymbolsEngine  -- Go to Symbol in Workspace
   -- FE16 end

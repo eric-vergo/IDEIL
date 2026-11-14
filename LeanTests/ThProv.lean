@@ -613,7 +613,7 @@ def runCodes (ck : Check) : IO Unit := do
         .rect 0 0 4 4 (rgbC (word .default 1)),
         .icon 1 0 0 8 (rgbC (word (.std 1) 0))] &&
       r.decos == #[.hline 0 0 1 .bottom (rgbC (word .default 3))]) s!"{repr (r.get 0 1)}"
-  let inv := scr.resolve pal fun c => ⟨255 - c.r, 255 - c.g, 255 - c.b⟩
+  let inv := scr.resolve pal (some fun c => ⟨255 - c.r, 255 - c.g, 255 - c.b⟩)
   ck "TH14: Screen.resolve maps every resolved colour"
     ((inv.get 0 0).style.fg == (let w := word .default 0; .rgb (255 - w.r) (255 - w.g) (255 - w.b)))
     ""

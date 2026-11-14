@@ -221,8 +221,9 @@ def fixAll (s : State) : State × Array Cmd :=
     let jobsIn (sp : ThemeSpec) :=
       let pal := ThemeCheck.palFor fe sp
       let scored := rescore ps sp pal term?
-      let fs := failuresOn (ThemeCheck.failuresOf ps scored sp pal term?) te.page
-      ThemeCheck.joint fs scored sp pal term?
+      let high := s.contrastHigh
+      let fs := failuresOn (ThemeCheck.failuresOf ps scored sp pal term? high) te.page
+      ThemeCheck.joint fs scored sp pal term? high
     let jobs0 := jobsIn s.themeSpec
     if jobs0.isEmpty then (s.hintMsg s!"{te.page.label}: no failing pair", #[]) else
     match s.recipeNow? with
@@ -295,7 +296,7 @@ def fitToTheme (s : State) : State × Array Cmd :=
     let undo := (if te.undo.size ≥ 100 then te.undo.extract 1 te.undo.size else te.undo).push
       s.themeSnap
     (s.setThemeEd { te with recipe? := none, env? := none, recipeWant? := none, undo,
-                            redo := #[], fitAsked := true,
+                            redo := #[], fitAsked := true, fitContrast? := some s.contrastNow,
                             hint := "F: fitting the recipe to the theme as it is…" }, #[])
 
 end State

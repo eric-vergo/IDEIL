@@ -72,8 +72,12 @@ def runJobs (s : State) (cmds : Array Cmd) (rounds : Nat := 3) : State := Id.run
         let (s', c') := update s (.app (.themePairs keys (runProbe ids size fe sp caps m)))
         s := s'
         next := next ++ c'
-      | .io (.themeRecipe sp _ key) =>
-        let (s', c') := update s (.app (.themeRecipe key sp.designRecipe #[]))
+      | .io (.themeReach sc size fe sp nsp m key) =>
+        let (s', c') := update s (.app (.themeReach key (runReach sc size fe sp nsp m)))
+        s := s'
+        next := next ++ c'
+      | .io (.themeRecipe sp _ key c?) =>
+        let (s', c') := update s (.app (.themeRecipe key (sp.designRecipe c?) #[]))
         s := s'
         next := next ++ c'
       | _ => pure ()

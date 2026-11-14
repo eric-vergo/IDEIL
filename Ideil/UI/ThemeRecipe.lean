@@ -3,6 +3,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.ThemeRules
+import Std.Data.HashMap
+import Std.Data.HashSet
 
 /-!
 # Theme recipes
@@ -342,28 +344,34 @@ def solidRgb (r : ThemeRecipe) (m : ThemeMode) (s : Seed) (hover : Bool) : Rgb :
   let lch := c.toOkLch
   solveOrExtreme lch.h lch.c Rgb.white t .darker
 
-/-- A background rule's colour; `rec` reads another slot's background. Foreground-only rules give
-the default colour (the table has none as a background). -/
-def bgRule (e : Env) (rec : ThemeSlot → Color) : Rule → Color
+/-- A background rule's colour; `rec` reads another slot's background; `tint?` is the slot's tint
+when the environment holds it (`Env.tints`, the same colour as `tintRgb`). Foreground-only rules
+give the default colour (the table has none as a background). -/
+def bgRule (e : Env) (rec : ThemeSlot → Color) (tint? : Option Rgb := none) : Rule → Color
   | .none => .default
   | .fixed c => ofRgb c
   | .step st => ofRgb (e.step st)
   | .solid s hv => ofRgb (solidRgb e.r e.m s hv)
-  | .tint s p st => ofRgb (tintRgb e.r e.m s p st)
+  | .tint s p st => match tint? with
+    | some t => ofRgb t
+    | none => ofRgb (tintRgb e.r e.m s p st)
   | .link sl .bg => rec sl
-  | .dual d l => if e.m == .dark then bgRule e rec d else bgRule e rec l
+  | .dual d l => if e.m == .dark then bgRule e rec tint? d else bgRule e rec tint? l
   | _ => .default
 
-/-- A slot's background in the environment (override, link, rule), with fuel for links. -/
+/-- A slot's background in the environment (override, link, rule), with fuel for links; a tint
+rule reads the slot's tint from the environment (`Env.tints`). -/
 def bgCh (e : Env) : Nat → ThemeSlot → Color
   | 0, _ => .default
   | n + 1, sl =>
+    let tint? := (e.tints.getD sl.index none).map (·.1)
     match e.r.override? e.m sl with
     | some st => st.bg
     | none =>
       match e.r.linkOf? sl with
-      | some t => if sl.paints.usesBg then bgCh e n t else bgRule e (bgCh e n) (rule sl).bg
-      | none => bgRule e (bgCh e n) (rule sl).bg
+      | some t =>
+        if sl.paints.usesBg then bgCh e n t else bgRule e (bgCh e n) tint? (rule sl).bg
+      | none => bgRule e (bgCh e n) tint? (rule sl).bg
 
 /-- Every slot's background, by `index`. -/
 def bgTable (e : Env) : Array Color := ThemeSlot.all.map (bgCh e fuelSlots)
@@ -385,24 +393,87 @@ def surfacesOf (e : Env) (bgs : Array Color) (sl : ThemeSlot) : List Rgb :=
   | [] => [e.s0]
   | xs => xs.map (solveSurface e bgs)
 
-/-- A foreground rule's colour for slot `sl`; `rec` reads another slot's foreground. -/
-def fgRule (e : Env) (bgs : Array Color) (sl : ThemeSlot) (rec : ThemeSlot → Color) :
-    Rule → Color
+/-- The colour a `.text t` foreground rule solves for on `surfaces`. -/
+def textRgb (e : Env) (t : Tier) (surfaces : List Rgb) : Rgb :=
+  let (h, c) := neutral e.r e.m
+  solveOn h c surfaces (t.design e.r.contrast) (t.minimum e.r.contrast)
+
+/-- The solved foreground colours of one derive (`memoOf`): what a `.text` or `.seed` rule gives
+on a list of surfaces, keyed by the rule's code (`solveCode?`) and the surfaces. Many slots solve
+the same rule on the same surfaces; the memo solves each once. -/
+abbrev Memo := Std.HashMap (Nat × List Rgb) Rgb
+
+/-- The number of tasks `memoOf` shares the solves of a derive out over. -/
+def memoTasks : Nat := 4
+
+/-- The memo key's code of a foreground rule that solves (`.text`, `.seed`). -/
+def solveCode? : Rule → Option Nat
+  | .text t => some t.ctorIdx
+  | .seed s t => some (64 + s.ctorIdx * 8 + t.ctorIdx)
+  | _ => none
+
+/-- A foreground rule's colour for slot `sl`; `rec` reads another slot's foreground; a solved
+colour is read from `memo` when it holds it (the same colour, computed once). -/
+def fgRule (e : Env) (bgs : Array Color) (sl : ThemeSlot) (rec : ThemeSlot → Color)
+    (memo : Memo := {}) : Rule → Color
   | .none => .default
   | .fixed c => ofRgb c
   | .step st => ofRgb (e.step st)
   | .text t =>
-    let (h, c) := neutral e.r e.m
-    ofRgb (solveOn h c (surfacesOf e bgs sl) (t.design e.r.contrast) (t.minimum e.r.contrast))
-  | .seed s t => ofRgb (seedRgb e.r e.m s t (surfacesOf e bgs sl))
+    let sfs := surfacesOf e bgs sl
+    match memo[(t.ctorIdx, sfs)]? with
+    | some c => ofRgb c
+    | none => ofRgb (textRgb e t sfs)
+  | .seed s t =>
+    let sfs := surfacesOf e bgs sl
+    match memo[(64 + s.ctorIdx * 8 + t.ctorIdx, sfs)]? with
+    | some c => ofRgb c
+    | none => ofRgb (seedRgb e.r e.m s t sfs)
   | .solid s hv => ofRgb (solidRgb e.r e.m s hv)
   | .tint s p st => ofRgb (tintRgb e.r e.m s p st)
   | .link t .fg => rec t
   | .link t .bg => bgs.getD t.index .default
-  | .dual d l => if e.m == .dark then fgRule e bgs sl rec d else fgRule e bgs sl rec l
+  | .dual d l => if e.m == .dark then fgRule e bgs sl rec memo d else fgRule e bgs sl rec memo l
 
-/-- A slot's foreground in the environment (override, link, rule), with fuel for links. -/
-def fgCh (e : Env) (bgs : Array Color) : Nat → ThemeSlot → Color
+/-- The memo of the solved foregrounds of the slots `want` holds (every slot by default) that
+follow their own rule (no override; no link that carries the foreground). The distinct solves are
+independent pure computations; from `memoTasks` of them on they are shared out over that many
+tasks, which run on the runtime's thread pool (the result is the same). -/
+def memoOf (e : Env) (bgs : Array Color) (want : ThemeSlot → Bool := fun _ => true) : Memo :=
+  Id.run do
+  -- the distinct solves, in slot order
+  let mut seen : Std.HashSet (Nat × List Rgb) := {}
+  let mut jobs : Array ((Nat × List Rgb) × Rule) := #[]
+  for sl in ThemeSlot.all do
+    if !want sl || (e.r.override? e.m sl).isSome then continue
+    if (e.r.linkOf? sl).isSome && sl.paints.usesFg then continue
+    let ru := (rule sl).fg.inMode e.m
+    let some code := solveCode? ru | continue
+    let k := (code, surfacesOf e bgs sl)
+    if seen.contains k then continue
+    seen := seen.insert k
+    jobs := jobs.push (k, ru)
+  let solve (j : (Nat × List Rgb) × Rule) : Rgb :=
+    match j.2 with
+    | .text t => textRgb e t j.1.2
+    | .seed s t => seedRgb e.r e.m s t j.1.2
+    | _ => Rgb.black
+  let n := memoTasks
+  let solved : Array Rgb :=
+    if jobs.size < 2 * n then jobs.map solve else
+    -- job `j` in task `j % n`
+    let parts := (Array.range n).map fun i =>
+      Task.spawn fun _ => ((Array.range ((jobs.size + n - 1 - i) / n)).map fun q =>
+        solve jobs[i + q * n]!)
+    let got := parts.map Task.get
+    (Array.range jobs.size).map fun j => (got[j % n]!)[j / n]!
+  let mut m : Memo := {}
+  for (j, c) in jobs.zip solved do m := m.insert j.1 c
+  return m
+
+/-- A slot's foreground in the environment (override, link, rule), with fuel for links; solved
+colours from `memo` where it holds them. -/
+def fgCh (e : Env) (bgs : Array Color) (memo : Memo := {}) : Nat → ThemeSlot → Color
   | 0, _ => .default
   | n + 1, sl =>
     match e.r.override? e.m sl with
@@ -410,23 +481,25 @@ def fgCh (e : Env) (bgs : Array Color) : Nat → ThemeSlot → Color
     | none =>
       match e.r.linkOf? sl with
       | some t =>
-        if sl.paints.usesFg then fgCh e bgs n t else fgRule e bgs sl (fgCh e bgs n) (rule sl).fg
-      | none => fgRule e bgs sl (fgCh e bgs n) (rule sl).fg
+        if sl.paints.usesFg then fgCh e bgs memo n t
+        else fgRule e bgs sl (fgCh e bgs memo n) memo (rule sl).fg
+      | none => fgRule e bgs sl (fgCh e bgs memo n) memo (rule sl).fg
 
-/-- A slot's style in the environment. -/
-def styleIn (e : Env) (bgs : Array Color) (sl : ThemeSlot) : Style :=
+/-- A slot's style in the environment; solved colours from `memo` where it holds them. -/
+def styleIn (e : Env) (bgs : Array Color) (sl : ThemeSlot) (memo : Memo := {}) : Style :=
   match e.r.override? e.m sl with
   | some st => st
   | none =>
-    (rule sl).style (fgCh e bgs fuelSlots sl) (bgs.getD sl.index .default)
+    (rule sl).style (fgCh e bgs memo fuelSlots sl) (bgs.getD sl.index .default)
 
 /-- The spec of the recipe in mode `m` (the recipe's own mode by default): every slot's style by
 its override, its link or its rule. -/
 def derive (r : ThemeRecipe) (m : ThemeMode := r.mode) : ThemeSpec :=
   let e := env r m
   let bgs := bgTable e
+  let memo := memoOf e bgs
   { name := r.name m, radiusPx := r.radiusPx,
-    styles := ThemeSlot.all.map fun sl => (sl, styleIn e bgs sl) }
+    styles := ThemeSlot.all.map fun sl => (sl, styleIn e bgs sl memo) }
 
 /-- The rule's style of a slot in mode `m`, ignoring its own override and link (what reset gives,
 with the other slots as they are). -/
@@ -736,12 +809,13 @@ def best {α : Type} [BEq α] (sp : ThemeSpec) (m : ThemeMode) (prefer : α) (va
 /-- The controls `fit` settles on, by a coordinate search from the defaults (spread, then tint,
 then contrast), each the grid value with the fewest mismatches, `base`'s value among equals. The
 search reads no link, so it depends only on the seeds, the pins and `sp`. -/
-def fitControls (r : ThemeRecipe) (base : ThemeRecipe) (sp : ThemeSpec) (m : ThemeMode) :
-    ThemeRecipe :=
+def fitControls (r : ThemeRecipe) (base : ThemeRecipe) (sp : ThemeSpec) (m : ThemeMode)
+    (keepContrast : Bool := false) : ThemeRecipe :=
   let r := { r with links := #[], spread := 100, tint := 100, contrast := .normal }
   let r := { r with spread := best sp m base.spread spreadGrid fun v => { r with spread := v } }
   let r := { r with tint := best sp m base.tint tintGrid fun v => { r with tint := v } }
-  let c := best sp m base.contrast [Contrast.normal, .high] fun v => { r with contrast := v }
+  let c := best sp m base.contrast (if keepContrast then [base.contrast] else
+    [Contrast.normal, .high]) fun v => { r with contrast := v }
   { r with contrast := c, links := base.links }
 
 /-- A link that reproduces slot `sl` of `sp` in mode `m`: an earlier slot with the same colours on
@@ -796,8 +870,8 @@ anchor slots where those are explicit colours (else `base`'s), picked in mode `m
 from a grid search; then the fewest overrides, with links where an equal slot reproduces a slot
 (`inferLinks`). The other mode's background and overrides, the names of the other mode, the pins and
 the links come from `base`; a pinned slot keeps an override. -/
-def fit (sp : ThemeSpec) (m : ThemeMode) (base : ThemeRecipe := ideil) (inferLinks : Bool := true) :
-    ThemeRecipe :=
+def fit (sp : ThemeSpec) (m : ThemeMode) (base : ThemeRecipe := ideil) (inferLinks : Bool := true)
+    (keepContrast : Bool := false) : ThemeRecipe :=
   let sp := sp.complete
   let seeds := Seed.all.foldl (init := base.seeds) fun ss s =>
     let (sl, ch) := s.anchor
@@ -808,7 +882,7 @@ def fit (sp : ThemeSpec) (m : ThemeMode) (base : ThemeRecipe := ideil) (inferLin
   let r := { base with seeds, native := m, mode := m, radiusPx := sp.radiusPx }
   let r := (r.setName m sp.name).withOverrides m
     (base.pins.map fun sl => (sl, sp.get sl))
-  exactify (fitControls r base sp m) sp m inferLinks
+  exactify (fitControls r base sp m keepContrast) sp m inferLinks
 
 /-- Links that would reproduce slots of `sp` to within `tol` in ΔE OK: each slot (that draws a
 foreground) with the first earlier slot whose explicit colours on the channels it uses are all that
@@ -1027,6 +1101,9 @@ inductive Edit where
   | generate
   /-- Follow the macOS appearance, or stop. -/
   | follow (on : Bool)
+  /-- The contrast control (`ThemeRecipe.contrast`): the targets the rules solve for and the
+  designer checks and fixes against. -/
+  | contrast (c : Contrast)
 deriving Repr, BEq, Inhabited
 
 /-- Whether edit `b` replaces edit `a` when it comes straight after it (a colour dragged in the
@@ -1034,6 +1111,7 @@ picker): the same slot's style, or the same seed's colour. -/
 def Edit.supersedes : Edit → Edit → Bool
   | .override a _, .override b _ => a == b
   | .seed a _, .seed b _ => a == b
+  | .contrast _, .contrast _ => true
   | _, _ => false
 
 end ThemeRecipe
@@ -1076,14 +1154,20 @@ def recipe? (sp : ThemeSpec) : Option (ThemeRecipe × ThemeMode) :=
 
 /-- The recipe the theme designer edits for `sp`: a recipe-native preset's own (`recipe?`), else
 `sp` fitted to seeds in its mode (`ThemeRecipe.fit`, exact: the recipe derives `sp`), named as `sp`.
-A `fit` costs about 150 ms, so the designer runs this in a job. -/
-def designRecipe (sp : ThemeSpec) : ThemeRecipe :=
-  match sp.recipe? with
-  | some (r, m) => { r with mode := m }
-  | none =>
+A `fit` costs about 150 ms, so the designer runs this in a job. With `contrast?` the recipe has
+that contrast control (fitted with it kept, unless the preset's own has it). -/
+def designRecipe (sp : ThemeSpec) (contrast? : Option Contrast := none) : ThemeRecipe :=
+  let fitted (c? : Option Contrast) : ThemeRecipe :=
     let m := ThemeRecipe.modeOfSpec sp
-    let r := ThemeRecipe.fit sp m
+    let r := match c? with
+      | some c =>
+        ThemeRecipe.fit sp m { ThemeRecipe.ideil with contrast := c } (keepContrast := true)
+      | none => ThemeRecipe.fit sp m
     { r.setName m sp.name with mode := m }
+  match sp.recipe?, contrast? with
+  | some (r, m), none => { r with mode := m }
+  | some (r, m), some c => if r.contrast == c then { r with mode := m } else fitted (some c)
+  | none, c? => fitted c?
 
 end ThemeSpec
 

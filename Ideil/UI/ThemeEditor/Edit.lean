@@ -77,8 +77,9 @@ def only (sl : ThemeSlot) : Array Bool := ThemeSlot.all.map (· == sl)
 def deriveAll (r : ThemeRecipe) : ThemeSpec × ThemeRecipe.Env :=
   let e := ThemeRecipe.env r r.mode
   let bgs := ThemeRecipe.bgTable e
+  let memo := ThemeRecipe.memoOf e bgs
   ({ name := r.name r.mode, radiusPx := r.radiusPx,
-     styles := ThemeSlot.all.map fun sl => (sl, ThemeRecipe.styleIn e bgs sl) }, e)
+     styles := ThemeSlot.all.map fun sl => (sl, ThemeRecipe.styleIn e bgs sl memo) }, e)
 
 /-- What an edit changed in the recipe, for `rederive`. -/
 inductive Touch
@@ -107,10 +108,11 @@ def rederiveSet (r' : ThemeRecipe) (e : ThemeRecipe.Env) (sp : ThemeSpec)
     for sl in ThemeSlot.all do
       if touched.getD sl.index false then
         bgs := bgs.set! sl.index (ThemeRecipe.bgCh e' fuelSlots sl)
+    let memo := ThemeRecipe.memoOf e' bgs (fun sl => touched.getD sl.index false)
     let mut styles := sp.styles
     for sl in ThemeSlot.all do
       if touched.getD sl.index false then
-        styles := styles.set! sl.index (sl, ThemeRecipe.styleIn e' bgs sl)
+        styles := styles.set! sl.index (sl, ThemeRecipe.styleIn e' bgs sl memo)
     return ({ name := r'.name r'.mode, radiusPx := r'.radiusPx, styles }, e')
   | _, _ => deriveAll r'
 
@@ -321,6 +323,8 @@ def applyEdit (s : State) (r : ThemeRecipe) (ed : ThemeRecipe.Edit) : State × A
     match on, s.sysLight? with
     | true, some light => s.showMode r' (if light then .light else .dark)
     | _, _ => (s, #[.redraw])
+  | .contrast c =>
+    if r.contrast == c then (s, #[]) else s.applyRecipe r { r with contrast := c } .all
 
 /-- Apply edit `ed` now when the recipe is ready, else keep it until it is (`queueEdit`, with
 `what` for the hint row). -/
@@ -453,6 +457,40 @@ def recipeMsg (s : State) (key : UInt64) (r : ThemeRecipe) (outside : Array Them
     if te.saveWanted then "saving theme…" else ""]
   let note := " · ".intercalate (parts.filter (!·.isEmpty)).toList
   (if note.isEmpty then s else s.hintMsg note, cmds)
+
+/-! ### The contrast control -/
+
+/-- The contrast control's value now: the last one queued while the recipe is prepared, else the
+recipe's, else normal (WCAG AA). -/
+def contrastNow (s : State) : Contrast :=
+  let te := s.cur.themeEd
+  let queued := te.pending.foldl (init := none) fun acc ed =>
+    match ed with
+    | .contrast c => some c
+    | _ => acc
+  match queued, te.recipe? with
+  | some c, _ => c
+  | none, some r => r.contrast
+  | none, none => .normal
+
+/-- Whether the designer checks and fixes against the high targets (`Contrast.high`: text 7,
+large text and marks 4.5) rather than WCAG AA's (text 4.5, large text and marks 3). -/
+def contrastHigh (s : State) : Bool := s.contrastNow == .high
+
+/-- The contrast control's name for a value: `Normal` (WCAG AA) or `High` (AAA for text). -/
+def _root_.Ideil.UI.ThemeRules.Contrast.label : Contrast → String
+  | .normal => "Normal"
+  | .high => "High"
+
+/-- `C` and the header's Contrast control: the other contrast level (`Edit.contrast`), live: the
+rules solve for its targets, and the counts, the Check page and Fix judge against them. -/
+def stepContrast (s : State) : State × Array Cmd :=
+  let c : Contrast := if s.contrastNow == .high then .normal else .high
+  let what := match c with
+    | .normal => "Contrast Normal: text 4.5, large text and marks 3 (WCAG AA)"
+    | .high => "Contrast High: text 7, large text and marks 4.5 (WCAG AAA for text)"
+  let (s, cmds) := s.designEdit (.contrast c) s!"Contrast {c.label}"
+  (if s.cur.themeEd.pending.isEmpty then s.hintMsg what else s, cmds)
 
 /-! ### The Mode switch, the Pair view and following the macOS appearance -/
 

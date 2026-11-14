@@ -256,6 +256,10 @@ structure State where
   chord? : Option Ideil.Term.Key := none
   /-- First row of the key reference (`Mode.help`) shown. -/
   helpScroll : Nat := 0
+  /-- (GUI) The points of the key reference's first row shown that the wheel scrolled out above
+  its list (below a row's 22 points): the pixel page scrolls by points, as VS Code's Keyboard
+  Shortcuts list; 0 in the terminal and after a key. -/
+  helpSub : Nat := 0
   -- Find bar, panel tabs, diagnostics navigation, back and forward
   /-- The find / replace bar, when open (`Ideil/UI/Find.lean`). -/
   find? : Option FindState := none
@@ -383,6 +387,15 @@ structure State where
   pathPickKind : PickKind := .folder
   /-- `$HOME` at launch, for a `~` typed in the path prompt (`""`: none). -/
   homeDir : System.FilePath := ""
+  /-- Why there is no settings folder (`Project.ConfigDir.noDirWhy`: `HOME is not set`, …); `""`
+  when there is one. The features that keep something there say so (`noSettingsNote`). -/
+  settingsNote : String := ""
+  /-- The features that said once that they keep nothing past the run (`noSettingsNote`). -/
+  settingsSaid : Array String := #[]
+  /-- With no settings folder: the settings as the first event found them (each shell adjusts its
+  defaults after the start state is made), which a change of a setting is measured against
+  (`configKick`); `none` before it. -/
+  settingsBase? : Option UIConfig := none
   -- The palette's recently used commands (`Ideil/UI/RunMru.lean`)
   /-- The recently used command keys (`Command.key`), newest first, at most 10. -/
   commandMru : Array String := #[]
@@ -447,6 +460,10 @@ structure State where
   tabFirst? : Option (Nat × Nat) := none
   /-- The OUTLINE section scrolled by the wheel (first symbol row); `none`: follows the cursor. -/
   outlineScroll? : Option Nat := none
+  /-- (GUI) The points of the OUTLINE section's first symbol row that the wheel scrolled out above
+  its rows (below a row's 22 points), while `outlineScroll?` is set: VS Code's Outline view
+  scrolls by pixels. Read through `Chrome.outlineSub`; 0 in the terminal. -/
+  outlineSub : Nat := 0
   /-- The tree operation whose name prompt is open (`treeOpAccept` reads it). -/
   treeOp? : Option TreeOp := none
   /-- A `Revert hunk` waiting for the file's HEAD text (`AppMsg.gitShown`): the file and the

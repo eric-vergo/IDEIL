@@ -219,21 +219,28 @@ def gamutEps : Float := 0.0001
 before it ends (64 halvings divide by more than 10¹⁹). -/
 def gamutSteps : Nat := 64
 
+/-- `OkLch.toLab` with the hue's cosine `cs` and sine `sn` given (the same numbers). -/
+def OkLch.toLabWith (c : OkLch) (cs sn : Float) : OkLab := ⟨c.l, c.c * cs, c.c * sn⟩
+
+/-- `clipOf` with the hue's cosine `cs` and sine `sn` given (the same numbers). -/
+def clipOfWith (c : OkLch) (cs sn : Float) : RgbF × Float :=
+  let lab := c.toLabWith cs sn
+  let cl := lab.toLinear.clamp
+  (cl, deltaEOK (linearToOkLab cl) lab)
+
 /-- An OKLCH colour clipped into sRGB, in linear light, with its ΔE OK from the unclipped one. -/
 def clipOf (c : OkLch) : RgbF × Float :=
   let cl := c.toLinear.clamp
   (cl, deltaEOK (linearToOkLab cl) c.toLab)
 
-/-- An OKLCH colour inside sRGB, sRGB-encoded, by CSS Color 4's gamut mapping: lightness 1 or more
-is white, 0 or less black; a colour already inside is kept; otherwise chroma is reduced at fixed
-lightness and hue until clipping the colour moves it less than `jnd`, and the clipped colour is
-the answer. Every channel of the result is in `[0, 1]`. -/
-def gamutMap (c : OkLch) : RgbF := Id.run do
+/-- `gamutMap` with the hue's cosine `cs` and sine `sn` given (the same numbers; a caller that
+maps many colours of one hue computes them once). -/
+def gamutMapWith (c : OkLch) (cs sn : Float) : RgbF := Id.run do
   if c.l ≥ 1 then return ⟨1, 1, 1⟩
   if c.l ≤ 0 then return ⟨0, 0, 0⟩
-  let lin := c.toLinear
+  let lin := (c.toLabWith cs sn).toLinear
   if lin.inUnit then return lin.ofLinear.clamp
-  let (cl0, e0) := clipOf c
+  let (cl0, e0) := clipOfWith c cs sn
   if e0 < jnd then return cl0.ofLinear.clamp
   let mut lo := 0.0
   let mut hi := c.c
@@ -243,10 +250,10 @@ def gamutMap (c : OkLch) : RgbF := Id.run do
     if hi - lo ≤ gamutEps then break
     let mid := (lo + hi) / 2
     let cur : OkLch := { c with c := mid }
-    if loIn && cur.toLinear.inUnit then
+    if loIn && (cur.toLabWith cs sn).toLinear.inUnit then
       lo := mid
       continue
-    let (cl, e) := clipOf cur
+    let (cl, e) := clipOfWith cur cs sn
     clipped := cl
     if e < jnd then
       if jnd - e < gamutEps then return clipped.ofLinear.clamp
@@ -256,15 +263,27 @@ def gamutMap (c : OkLch) : RgbF := Id.run do
       hi := mid
   return clipped.ofLinear.clamp
 
+/-- An OKLCH colour inside sRGB, sRGB-encoded, by CSS Color 4's gamut mapping: lightness 1 or more
+is white, 0 or less black; a colour already inside is kept; otherwise chroma is reduced at fixed
+lightness and hue until clipping the colour moves it less than `jnd`, and the clipped colour is
+the answer. Every channel of the result is in `[0, 1]`. -/
+def gamutMap (c : OkLch) : RgbF :=
+  let r := c.h * pi / 180
+  gamutMapWith c (Float.cos r) (Float.sin r)
+
 /-- The 8-bit colour of an OKLCH colour, gamut-mapped and rounded. -/
 def Rgb.ofOkLch (c : OkLch) : Rgb := (gamutMap c).toRgb
 
 /-! ### WCAG 2 contrast -/
 
-/-- The WCAG 2 relative luminance of an 8-bit colour, from 0 (black) to 1 (white). -/
+/-- `decode` of every 8-bit channel value on the unit scale (`Rgb.toRgbF`'s), by value. -/
+def decodeTable : Array Float := (Array.range 256).map fun i => decode (i.toFloat / 255)
+
+/-- The WCAG 2 relative luminance of an 8-bit colour, from 0 (black) to 1 (white): the channels
+through `decode` (read from `decodeTable`), weighted. -/
 def relLum (c : Rgb) : Float :=
-  let v := c.toRgbF.toLinear
-  0.2126 * v.r + 0.7152 * v.g + 0.0722 * v.b
+  0.2126 * decodeTable[c.r.toNat]! + 0.7152 * decodeTable[c.g.toNat]! +
+    0.0722 * decodeTable[c.b.toNat]!
 
 /-- The WCAG 2 contrast ratio of two colours, from 1 to 21, symmetric in its arguments. -/
 def contrast (x y : Rgb) : Float :=

@@ -108,14 +108,32 @@ def withChrome (s : State) (env : Option String) : State :=
              { s.prefs with chrome := ChromePrefs.all
                               (chromeOn env s.configSaved.chrome s.isGui) } }
 
+/-- The settings of `c` a user switches (the side bar, the infoview, the blueprint's automatic
+rebuild, the math preview, smooth scrolling), without the pane sizes, which follow the window. -/
+def switched (c : UIConfig) : List (Option Bool) :=
+  [c.sidebar, c.infoview, c.blueprintAutoRebuild, c.mathPreview, c.smoothScrolling]
+
 /-- Milliseconds between the last change and the save. -/
 def configDebounceMs : Nat := 2000
 
 /-- The debounced save of the UI config: a changed config is remembered with the time it was
 first seen in that shape; once it stayed so for `configDebounceMs` (or the app quits) it is
-saved. -/
+saved. With no config file because there is no settings folder, the first change says once
+that settings are kept only until IDEiL quits. -/
 def configKick (s : State) (quitting : Bool := false) : State × Array Cmd :=
-  if !s.configOn then (s, #[]) else
+  if !s.configOn then
+    -- no settings folder: the first change of a setting says, once, that it lasts for this run
+    -- (the settings the user switches; pane sizes also follow the window, so they do not count)
+    if s.settingsNote.isEmpty || s.settingsSaid.contains "Settings are" then (s, #[]) else
+    let cfg := s.uiConfig
+    match s.settingsBase? with
+    | none => ({ s with settingsBase? := some cfg }, #[])
+    | some b =>
+      if switched b == switched cfg then (s, #[]) else
+      match s.noSettingsNote "Settings are" with
+      | some (m, s) => (s.withMessage m, #[])
+      | none => (s, #[])
+  else
   let cfg := s.uiConfig
   match Debounce.decide (cfg == s.configSaved) s.configPending? cfg s.nowMs configDebounceMs
     quitting with
@@ -127,7 +145,13 @@ def configKick (s : State) (quitting : Bool := false) : State × Array Cmd :=
 /-- `AppMsg.configSaved`: quiet when it worked. -/
 def configSavedMsg (s : State) (ok : Bool) (path : String := "~/.config/ideil/config") :
     State × Array Cmd :=
-  if ok then (s, #[]) else s.say s!"Could not write the UI config ({path})"
+  if ok then (s, #[]) else
+  -- no file: no settings folder (said once), or the config switched off (`IDEIL_CONFIG=off`)
+  if path.isEmpty then
+    match s.noSettingsNote "Settings are" with
+    | some (m, s) => s.say m
+    | none => (s, #[])
+  else s.say s!"Could not write the UI config ({path})"
 
 /-- A drag on a border is in progress. -/
 def resizing (s : State) : Bool :=

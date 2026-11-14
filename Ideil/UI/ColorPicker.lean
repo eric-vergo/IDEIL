@@ -304,6 +304,12 @@ structure ThemeEditorState where
   specAtOpen? : Option ThemeSpec := none
   /-- The page shown (`ThemeSlot.Tab`). -/
   page : ThemeSlot.Tab := .palette
+  /-- The header's filter (`/`): every page lists only the rows whose slot name, group or VS Code
+  key (a seed's name or group; a failure's ink, surface or place) contains it, ignoring case;
+  empty: every row. -/
+  filter : String := ""
+  /-- The filter takes the typed text (`/` or a press on it; Enter, an arrow or Esc ends it). -/
+  filtering : Bool := false
   /-- What is selected. -/
   sel : ThemePreview.Selection := .seed .background
   /-- The selection's card is open in the list column. -/
@@ -341,6 +347,12 @@ structure ThemeEditorState where
   preview : Option ThemePreview.Cache := none
   /-- The visible scene, built once per scene and size. -/
   port : Option ThemePreview.Port := none
+  /-- The scenes shown before at the visible size, most recent first, each with its port and its
+  cache (frame, map, owners, reach), so that showing one again (`s`, a Check page move) neither
+  builds nor probes it again while its keys hold. -/
+  parked : Array (ThemePreview.Port × ThemePreview.Cache) := #[]
+  /-- The reach job issued and not answered (`AppJob.themeReach`): what it was made for. -/
+  reachWant? : Option ThemePreview.ReachKey := none
   /-- The owner job issued and not answered: its owner key, scene and shape. -/
   ownerWant? : Option (UInt64 × Scene.Id × UInt64) := none
   /-- The pair job issued and not answered: its keys. -/
@@ -352,6 +364,10 @@ structure ThemeEditorState where
   pending : Array ThemeRecipe.Edit := #[]
   /-- A Save asked for before the recipe arrived: made, with the recipe, when it does. -/
   saveWanted : Bool := false
+  /-- The failing pairs the counts and the header show (`ThemeEditor.failuresNow?`), with the
+digest of what they were judged from (`ThemeEditor.failuresKey`): worked out once per step, read
+by every frame. -/
+  failsMemo : Option (UInt64 × Array ThemeCheck.Failure) := none
   /-- The Check page's report (`ThemeCheck.Report`), built while the page is shown. -/
   check? : Option ThemeCheck.Report := none
   /-- The selected failure of the Check list (its index). -/
@@ -368,6 +384,8 @@ structure ThemeEditorState where
   depthPort? : Option ThemeCheck.DepthPort := none
   /-- `F` asked for the recipe to be fitted to the theme again (not read from the theme file). -/
   fitAsked : Bool := false
+  /-- The Contrast control's level when `F` was pressed: the fitted recipe keeps it. -/
+  fitContrast? : Option ThemeRules.Contrast := none
   /-- `P`: the Pair view, the scene in both modes side by side. -/
   pairView : Bool := false
   /-- The other mode's theme for the Pair view: the recipe it was derived from (as

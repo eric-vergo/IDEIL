@@ -93,6 +93,11 @@ structure ReachKey where
   ownerKey : UInt64
 deriving BEq, Inhabited
 
+/-- A digest of what a reach was made for (`AppJob.themeReach` carries it). -/
+def ReachKey.digest (k : ReachKey) : UInt64 :=
+  mixHash (mixHash (hash (reprStr k.sel)) (hash k.scene))
+    (mixHash (hash k.size) (mixHash k.valueKey k.ownerKey))
+
 /-- The visible scene, built and prepared once per scene, size and front end, reached through
 closures over the built state, so that this type names no `State`. -/
 structure Port where
@@ -190,9 +195,9 @@ def Cache.scoredPairs (c : Cache) : Array (Paint.Pair × Option Float) :=
   | some ps => ps.zipIdx.map fun (p, i) => (p, c.ratios.getD i none)
 
 /-- Whether a scored pair fails its target: it is measurable, it has ink (not a surface) and its
-ratio is below its role's target. -/
-def failing (p : Paint.Pair) (r : Option Float) : Bool :=
-  p.role != .surface && (r.any fun x => x < p.role.target)
+ratio is below its role's target (`high`: the high targets). -/
+def failing (p : Paint.Pair) (r : Option Float) (high : Bool := false) : Bool :=
+  p.role != .surface && (r.any fun x => x < p.role.target high)
 
 /-- The slot channel a paint belongs to for counting and Fix: its owner, else the slot whose value
 is drawn. -/

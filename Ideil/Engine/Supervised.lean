@@ -179,8 +179,30 @@ structure State where
 
 /-- Appended to the status label while the worker has not said `hello`. -/
 def noAnswerTag : String := " [no answer]"
-/-- The status detail and one-shot message for a worker that has not said `hello`. -/
-def stalledNote : String := "worker not responding: a macOS permission prompt may be open"
+/-- The status detail for a worker that has not said `hello`. -/
+def noAnswerNote : String := "worker not responding"
+/-- The one-shot note for a worker that has not said `hello` and has used almost no CPU since it
+started (`idleSince`): it waits for something, as a process does while macOS asks the user for a
+permission. -/
+def stalledNote : String :=
+  "worker not responding: it has used no CPU since it started, as when a macOS permission \
+    prompt is waiting for an answer"
+/-- The one-shot note for a worker that has not said `hello` but has been working since it
+started: it is still loading (the machine is busy). -/
+def slowStartNote : String :=
+  "worker not responding yet: it is still starting (the machine is busy)"
+
+/-- Whether a process that used `cpuMs` of CPU time in the `elapsedMs` since it started is idle,
+waiting rather than working: no more than its start costs (250 ms), or under 5 % of the time. -/
+def idleSince (cpuMs elapsedMs : Nat) : Bool := cpuMs ≤ 250 || cpuMs * 20 < elapsedMs
+
+/-- The one-shot note for worker `pid`, spawned `elapsedMs` ago, that has not said `hello`:
+`stalledNote` when its CPU time says it is idle, `slowStartNote` when it has been working,
+`noAnswerNote` when its CPU time cannot be read. -/
+def noAnswerNoteFor (pid elapsedMs : Nat) : IO String := do
+  match ← Ideil.Rt.Proc.psSample pid with
+  | some (_, some cpu) => return if idleSince cpu elapsedMs then stalledNote else slowStartNote
+  | _ => return noAnswerNote
 
 /-- `c` is still the current worker (not replaced or killed since). -/
 def isCurrent (st : State) (c : Conn) : IO Bool :=
@@ -725,14 +747,20 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
       let lastError := (← st.lastError.get) <|> (← st.workerError.get)
       let note? ← st.note.modifyGet fun n => (n, none)
       -- a worker that never said `hello` (blocked before it started, e.g. by a
-      -- macOS permission prompt): the label says so, the note once
-      let noAnswer ← match ← st.conn.get with
+      -- macOS permission prompt, or slow under load): the label says so, the note once, which
+      -- names a permission prompt only when the worker has been idle (`noAnswerNoteFor`)
+      let now ← IO.monoMsNow
+      let noAnswer? ← match ← st.conn.get with
         | some c => do
-          pure ((← c.alive.get) && !(← c.hello.get) &&
-            (← IO.monoMsNow) ≥ c.spawnedMs + st.helloMs)
-        | none => pure false
+          let late := (← c.alive.get) && !(← c.hello.get) && now ≥ c.spawnedMs + st.helloMs
+          let pid ← c.pid.get
+          pure (if late then some (pid, now - c.spawnedMs) else none)
+        | none => pure none
+      let noAnswer := noAnswer?.isSome
       let note? ← if noAnswer && !(← st.helloWarned.get) then do
-          st.helloWarned.set true; pure (some stalledNote)
+          st.helloWarned.set true
+          let (pid, elapsed) := noAnswer?.getD (0, 0)
+          pure (some (← noAnswerNoteFor pid elapsed))
         else pure note?
       return { busy := alive && (← st.busy.get), progressLine := ← st.progressLine.get,
                lastError, label := s!"supervised{pid}{rss}{if noAnswer then noAnswerTag else ""}",

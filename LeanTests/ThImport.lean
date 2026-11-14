@@ -219,7 +219,7 @@ def fixture : IO (ThemeSpec × ThemeImportReport) := do
 
 /-- The recipe jobs among `cmds`. -/
 def recipeJobs (cmds : Array Cmd) : Array (ThemeSpec × Bool × UInt64) :=
-  cmds.filterMap fun | .io (.themeRecipe sp f k) => some (sp, f, k) | _ => none
+  cmds.filterMap fun | .io (.themeRecipe sp f k _) => some (sp, f, k) | _ => none
 
 /-- The commands, the menu and the path picks. -/
 def commandChecks (ck : Check) : IO Unit := do
@@ -277,9 +277,12 @@ def previewChecks (ck : Check) : IO Unit := do
     (s1.themeSpec == sp && (ted s1).importing?.isSome && c.key.spec == specHash sp &&
       c.frame.cols > 0 && c.frame.cells != frame0.cells) s!"{c.key.spec} {specHash sp}"
   ck "TH8: the header shows Accept, Cancel and the counts; no recipe job runs meanwhile"
-    (ThemeEditor.tools 140 true == #[(1, "[Accept]", .accept), (10, "[Cancel]", .cancel)] &&
-      (ThemeEditor.toolbarInfo s1 120).startsWith
+    (ThemeEditor.tools s1 140 == #[(1, "[Accept]", .accept), (10, "[Cancel]", .cancel)] &&
+      (ThemeEditor.toolbarInfo s1 400).startsWith
         s!"Import \"Sample Night\" (sample-color-theme.json): {rep.summary}" &&
+      -- narrower, a shorter form that fits whole
+      (ThemeEditor.toolbarInfo s1 80).startsWith "Import \"Sample Night\"" &&
+      ThemeEditor.infoX s1 80 + (ThemeEditor.toolbarInfo s1 80).length ≤ 80 &&
       (recipeJobs c1).isEmpty && (ted s1).recipe? == r0 &&
       ThemeEditor.sourceOf s1 .tokKeyword == "preset" &&
       s1.seedRgb? .background == some ⟨0x10, 0x18, 0x20⟩)

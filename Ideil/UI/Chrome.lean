@@ -189,6 +189,15 @@ def outlineScroll (s : State) (body : Nat) : Nat :=
   | some i => if i < body then 0 else i + 1 - body
   | none => 0
 
+/-- The points of the first symbol row shown (`outlineScroll`) scrolled out above the section's
+`body` rows (`State.outlineSub`): with pixel chrome while the wheel's position is set and short of
+the deepest one (the first row of the last page, where the rows are whole); 0 otherwise. -/
+def outlineSub (s : State) (body : Nat) : Nat :=
+  if s.pxGeom.isNone then 0 else
+  match s.outlineScroll? with
+  | some k => let n := s.cur.symbols.size; if k < n - min n body then s.outlineSub else 0
+  | none => 0
+
 /-- The outline row texts (kind glyph + name, indented by depth). -/
 def symbolRow (x : UISymbol) : String :=
   let g := match x.kind with

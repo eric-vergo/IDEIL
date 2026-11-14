@@ -118,7 +118,8 @@ def dialogPointer? (s : State) (col row : Nat) : Option Bool :=
   s.dialog?.map fun d => (d.buttonAt (d.rect s.cols s.rows) col row).isSome
 
 /-- The key reference by mouse (`Mode.help`): a left press on `[×]` or outside the box closes it,
-the wheel scrolls it; everything else is swallowed. -/
+the wheel scrolls it (with pixel chrome by points, `State.helpSub`); everything else is
+swallowed. -/
 def helpMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if s.mode != .help then none else
   match m.kind with
@@ -126,8 +127,17 @@ def helpMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
     if m.button != .left then some (s, #[]) else
     -- `[×]` or outside the box closes; inside, the press is swallowed
     if (VM.CellHit.CellMap.of s).targetAt? m.col m.row == some (.help .box) then some (s, #[])
-    else some ({ s with mode := .normal, helpScroll := 0 }, #[])
+    else some ({ s with mode := .normal, helpScroll := 0, helpSub := 0 }, #[])
   | .wheelUp | .wheelDown =>
+    match (layout s).px with
+    | some p =>
+      -- the pixel page by points over its 22 point rows (VS Code's Keyboard Shortcuts list
+      -- scrolls by pixels), its last row ending at the view's bottom
+      let (d, s) := s.wheelRows .help m Wheel.unitsPerPt
+      let (mx, mxSub) := VM.Help.pxMax p VM.Help.guiRows.size
+      let (t, sub) := RowScroll.move (fun _ => Wheel.helpRowPt) mx s.helpScroll s.helpSub d mxSub
+      some ({ s with helpScroll := t, helpSub := sub }, #[])
+    | none =>
     let (d, s) := s.wheelRows .help m (s.wheelUnit (some Wheel.helpRowPt))
     let mx := KeyMap.helpMaxScroll s.rows s.isGui
     some ({ s with helpScroll := wheelTo s.helpScroll d mx }, #[])

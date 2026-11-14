@@ -161,7 +161,7 @@ partial def find? (file : System.FilePath) : IO (Option Workspace) := do
 /-- elan's home directory: `ELAN_HOME`, else `~/.elan`. -/
 def elanHome : IO System.FilePath := do
   if let some h ← IO.getEnv "ELAN_HOME" then return h
-  return (((← IO.getEnv "HOME").getD "") : System.FilePath) / ".elan"
+  return (((← Ideil.Rt.IO.homeDir?).getD "") : System.FilePath) / ".elan"
 
 /-- elan's directory name for a toolchain spec. -/
 def elanDirName (t : String) : String :=

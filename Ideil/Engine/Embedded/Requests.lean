@@ -108,6 +108,10 @@ structure State where
   srcRoots : Array System.FilePath := #[]
   /-- Per-command `declStatus` data of the current generation. -/
   statusCache : IO.Ref StatusCache
+  /-- The messages of the last header this engine processed (visible, tagged silent), with the
+  header's source text: a version whose header Lean's processor reused gets them again
+  (`Embedded.headerAgain`). -/
+  headerDiags : IO.Ref (String × Array Diagnostic × Array Diagnostic)
 
 /-- Inclusive containment of a position in a range (messages and declarations). -/
 def _root_.Ideil.Engine.Range.containsPos (r : Range) (p : Pos) : Bool :=

@@ -111,6 +111,14 @@ def withMessage (s : State) (m : String) : State := { s with message := m }
 /-- A reducer step that only sets the message (no commands). -/
 def say (s : State) (m : String) : State × Array Cmd := (s.withMessage m, #[])
 
+/-- With no settings folder (`settingsNote` says why), the note that `what` is kept only until
+IDEiL quits, once per run for each `what`: the note and `s` marked as having said it; `none` with a
+settings folder or once said. -/
+def noSettingsNote (s : State) (what : String) : Option (String × State) :=
+  if s.settingsNote.isEmpty || s.settingsSaid.contains what then none
+  else some (s!"{what} kept only until IDEiL quits: no settings folder ({s.settingsNote})",
+    { s with settingsSaid := s.settingsSaid.push what })
+
 /-- `s` with the status-line message cleared. -/
 def clearMessage (s : State) : State := { s with message := "" }
 

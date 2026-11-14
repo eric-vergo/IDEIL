@@ -200,7 +200,8 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
   -- on or off (`IDEIL_TRUST`), so the reducer checks each new root and Lean file
   let st :=
     { st with
-      sessionOn, homeDir := (← IO.getEnv "HOME").getD "",
+      sessionOn, homeDir := (← Ideil.Rt.IO.homeDir?).getD "",
+      settingsNote := (← Ideil.Project.ConfigDir.noDirWhy).getD "",
       trashOn := ← Ideil.Project.Tree.trashAvailable,
       trust := { enabled := (← Ideil.Project.Trust.mode) != .off } }
   -- the session's right group again (the active tab's group focused)

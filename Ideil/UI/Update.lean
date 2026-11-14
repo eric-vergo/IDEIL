@@ -313,14 +313,20 @@ def dispatchKey (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
       else s.commandKey k m
     | none => s.commandKey k m
 
-/-- Keys in the key reference (`Mode.help`): Esc / F1 close it, the movement keys scroll it,
-Ctrl-Q still quits; other keys are swallowed. -/
+/-- Keys in the key reference (`Mode.help`): Esc / F1 close it, the movement keys scroll it by
+whole rows (the pixel page's last position is its end in points, `VM.Help.pxMax`), Ctrl-Q still
+quits; other keys are swallowed. -/
 def helpKey (s : State) (k : Key) : State × Array Cmd :=
   let page := max 1 (s.rows / 2)
   let scrollTo (n : Nat) : State × Array Cmd :=
-    ({ s with helpScroll := min n (KeyMap.helpMaxScroll s.rows s.isGui) }, #[])
+    match (layout s).px with
+    | some p =>
+      let (mx, mxSub) := VM.Help.pxMax p VM.Help.guiRows.size
+      let (t, sub) := if n < mx || (n == mx && mxSub == 0) then (n, 0) else (mx, mxSub)
+      ({ s with helpScroll := t, helpSub := sub }, #[])
+    | none => ({ s with helpScroll := min n (KeyMap.helpMaxScroll s.rows s.isGui) }, #[])
   match k with
-  | .esc | .fn 1 => ({ s with mode := .normal, helpScroll := 0 }, #[])
+  | .esc | .fn 1 => ({ s with mode := .normal, helpScroll := 0, helpSub := 0 }, #[])
   | .ctrl 'q' => Command.quit.run { s with mode := .normal }
   | .down => scrollTo (s.helpScroll + 1)
   | .up => scrollTo (s.helpScroll - 1)
@@ -527,6 +533,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.themeRead sp? p) => s.themeReadMsg sp? p
   | .app (.themeOwner k sc sh o) => ThemePreview.ownerMsg s k sc sh o  -- the designer's preview
   | .app (.themePairs k ps) => ThemePreview.pairsMsg s k ps
+  | .app (.themeReach k bs) => ThemePreview.reachMsg s k bs
   | .app (.themeRecipe k r o) => s.recipeMsg k r o  -- the designer's recipe
   | .app (.themeDepth k ps) => ThemeCheck.depthMsg s k ps  -- the Check page at a reduced depth
   -- a VS Code colour theme imported (shown in the designer's preview) or exported

@@ -69,8 +69,16 @@ def dirFor (env config home xdg : Option String) (mac : Bool) (ideilHome : Optio
 /-- The Library's folder of this process (`none`: downloads are off, also when `disabled`). -/
 def dir : IO (Option FilePath) := do
   if ← disabled.get then return none
-  return dirFor (← IO.getEnv "IDEIL_LIBRARY") (← IO.getEnv "IDEIL_CONFIG") (← IO.getEnv "HOME")
+  return dirFor (← IO.getEnv "IDEIL_LIBRARY") (← IO.getEnv "IDEIL_CONFIG") (← homeDir?)
     (← IO.getEnv "XDG_CACHE_HOME") System.Platform.isOSX (← IO.getEnv "IDEIL_HOME")
+
+/-- Why downloads are off when `dir` is `none`: `IDEIL_LIBRARY=off` (or the test executables'
+`disabled`), else that there is no settings folder (`ConfigDir.noDirWhy`). -/
+def offWhy : IO String := do
+  if (← disabled.get) || (← IO.getEnv "IDEIL_LIBRARY") == some "off" then return "IDEIL_LIBRARY=off"
+  match ← ConfigDir.noDirWhy with
+  | some w => return s!"no settings folder: {w}"
+  | none => return "IDEIL_LIBRARY=off"
 
 /-! ## The catalogue -/
 
@@ -135,7 +143,8 @@ def installedIn (d : FilePath) (items : Array LibraryItem) : IO (Array LibraryIn
 def scan : IO LibraryScan := do
   let lean := Lean.versionStringCore
   let d? ← dir
-  let base : LibraryScan := { dir := (d?.map (·.toString)).getD "", lean }
+  let why ← if d?.isSome then pure "IDEIL_LIBRARY=off" else offWhy
+  let base : LibraryScan := { dir := (d?.map (·.toString)).getD "", lean, offWhy := why }
   let some f ← locateCatalogue
     | return { base with errors := #["No Library catalogue in this build of IDEiL"] }
   let text ← try readFile f catch e => pure s!"# {e}"
@@ -355,7 +364,7 @@ def fetchInto (d : FilePath) (item : LibraryItem) (ref : String) (update : Bool)
 def fetch (item : LibraryItem) (ref : String) (update : Bool)
     (emit : String → Nat → IO Unit := fun _ _ => pure ()) :
     IO (Bool × String × Option LibraryInstalled) := do
-  let some d ← dir | return (false, "Downloads are off (IDEIL_LIBRARY=off)", none)
+  let some d ← dir | return (false, s!"Downloads are off ({← offWhy})", none)
   cancelled.modify (·.filter (· != item.id))
   let r ← try fetchInto d item ref update (← IO.getEnv "IDEIL_TRASH") emit
     catch e => pure (false, s!"{item.title}: {e}", none)
@@ -378,7 +387,7 @@ def removeIn (d : FilePath) (trash : Option String) (id : String) (path : FilePa
 
 /-- `removeIn` the Library's folder of this process. -/
 def remove (id : String) (path : FilePath) : IO (Bool × String) := do
-  let some d ← dir | return (false, "Downloads are off (IDEIL_LIBRARY=off)")
+  let some d ← dir | return (false, s!"Downloads are off ({← offWhy})")
   removeIn d (← IO.getEnv "IDEIL_TRASH") id path
 
 end Ideil.Project.Library

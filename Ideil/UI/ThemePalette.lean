@@ -76,9 +76,17 @@ def defaultCursor : Nat := 2
 /-- The palette index of a decoration line's default. -/
 def defaultLine : Nat := 3
 
-/-- Colour `c` as palette `pal` draws it for a role whose default is entry `dflt`. -/
+/-- Colour `c` as palette `pal` draws it for a role whose default is entry `dflt`: `word` over
+the palette's 16 colours (entries 4 to 19), read in place. -/
 def wordIn (pal : Array UInt32) (c : Color) (dflt : Nat) : UInt32 :=
-  word (pal.extract 4 20) c (pal.getD dflt (legacy.getD dflt 0))
+  let d := pal.getD dflt (legacy.getD dflt 0)
+  match c with
+  | .default => d
+  | .std n => pal.getD (4 + n % 8) d
+  | .bright n => pal.getD (12 + n % 8) d
+  | .idx n => if n < 16 then pal.getD (4 + n) d else
+      let (r, g, b) := Ansi.idxRgb (n % 256); pack r g b
+  | .rgb r g b => pack r.toNat g.toNat b.toNat
 
 /-- A word as an 8-bit colour (its alpha byte dropped). -/
 def rgbOf (w : UInt32) : Ideil.Core.Color.Rgb :=
@@ -124,16 +132,20 @@ open Ideil.UI.ThemePalette in
 /-- Every palette-relative colour of the frame's cells, decorations and ops made `.rgb` under the
 GUI palette `pal` (cell foregrounds and text, icon and glyph ops take the foreground default,
 decoration lines theirs, everything else the background default; a reversed cell's colours are
-swapped after resolving and its `reverse` cleared), then mapped by `f` (a colour-blindness
-simulation, or the identity). GUI only: the terminal draws palette-relative colours with its own
-palette and never resolves. -/
+swapped after resolving and its `reverse` cleared), then mapped by `f?` when it is given. Without
+`f?` a cell whose colours are already `.rgb` and that is not reversed is kept as it is. GUI only:
+the terminal draws palette-relative colours with its own palette and never resolves. -/
 def resolve (scr : Screen) (pal : Array UInt32)
-    (f : Ideil.Core.Color.Rgb → Ideil.Core.Color.Rgb := id) : Screen :=
+    (f? : Option (Ideil.Core.Color.Rgb → Ideil.Core.Color.Rgb) := none) : Screen :=
+  let f := f?.getD id
   let cell (c : Cell) : Cell :=
-    let fg := resolveColor pal f c.style.fg defaultFg
-    let bg := resolveColor pal f c.style.bg defaultBg
-    let (fg, bg) := if c.style.reverse then (bg, fg) else (fg, bg)
-    { c with style := { c.style with fg, bg, reverse := false } }
+    match c.style.fg, c.style.bg, c.style.reverse, f? with
+    | .rgb .., .rgb .., false, none => c
+    | _, _, _, _ =>
+      let fg := resolveColor pal f c.style.fg defaultFg
+      let bg := resolveColor pal f c.style.bg defaultBg
+      let (fg, bg) := if c.style.reverse then (bg, fg) else (fg, bg)
+      { c with style := { c.style with fg, bg, reverse := false } }
   { scr with cells := scr.cells.map (·.map cell), decos := scr.decos.map (resolveDeco pal f),
              chrome := scr.chrome.map (resolveOp pal f) }
 

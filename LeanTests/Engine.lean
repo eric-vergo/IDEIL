@@ -15,6 +15,8 @@ import LeanTests.R6B3Client
 import LeanTests.SpawnClass
 import LeanTests.LakeReuse
 import LeanTests.DocumentPool
+import LeanTests.HeaderDiags
+import LeanTests.EmbeddedRefusal
 import LeanTests.LakeReuseProbe
 import LeanTests.LakeServerSetup
 import LeanTests.SharedRuntime
@@ -1014,7 +1016,9 @@ def embeddedScratchGuardTests (r : IO.Ref Result) : IO Unit := do
 
 /-- Runs every engine test group and prints the totals; the exit code is 1 on any failure.
 `--lake-reuse-probe FILE…` runs the open-to-engine probe instead (`LeanTests.LakeReuseProbe`);
-`--document-pool` only the document pool's checks (`LeanTests.DocumentPool`); `--shared-runtime`
+`--document-pool` only the document pool's checks (`LeanTests.DocumentPool`); `--header-diags` only
+the header's diagnostics across edits (`LeanTests.HeaderDiags`); `--embedded-refusal` only the
+embedded engine's refusal of precompiled code (`LeanTests.EmbeddedRefusal`); `--shared-runtime`
 only the shared-runtime worker's (`LeanTests.SharedRuntime`); `--lake-setup` only
 the checks of what Lake's file setup gives the engines (`LeanTests.LakeServerSetup`); `--external`
 only the external engine's and the client's (`LeanTests.ExternalEngine`, `LeanTests.R6B3Client`);
@@ -1077,6 +1081,21 @@ def main (args : List String) : IO UInt32 := do
     let res ← r.get
     IO.println s!"shared-runtime: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
+  if args == ["--header-diags"] then
+    -- the header's diagnostics across edits alone (the embedded engine imports)
+    Lean.initSearchPath (← Lean.findSysroot)
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.HeaderDiags.run (fun n ok d => check r n ok d)
+    let res ← r.get
+    IO.println s!"header-diags: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
+  if args == ["--embedded-refusal"] then
+    -- the embedded engine and precompiled code alone (builds the plugin fixture with Lake)
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.EmbeddedRefusal.run (fun n ok d => check r n ok d)
+    let res ← r.get
+    IO.println s!"embedded-refusal: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
   if args == ["--document-pool"] then
     -- the document pool's checks alone
     let r ← IO.mkRef ({} : Result)
@@ -1131,6 +1150,8 @@ def main (args : List String) : IO UInt32 := do
   LeanTests.WorkspaceSymbolsEngine.run (fun n ok d => check r n ok d)  -- workspace/symbol
   LeanTests.OtherToolchains.run (fun n ok d => check r n ok d)  -- other toolchains, elan, hardening
   LeanTests.DocumentPool.run (fun n ok d => check r n ok d)  -- a worker per open tab
+  LeanTests.HeaderDiags.run (fun n ok d => check r n ok d)  -- the header's diagnostics
+  LeanTests.EmbeddedRefusal.run (fun n ok d => check r n ok d)  -- embedded and precompiled code
   -- the shared-runtime worker (last: it switches the run's worker choice and restores it)
   LeanTests.SharedRuntime.runAll (fun n ok d => check r n ok d)
   let res ← r.get

@@ -492,7 +492,7 @@ where
 def dir : IO (Option System.FilePath) := do
   if ← disabled.get then return none
   return dirFor (← IO.getEnv "IDEIL_BLUEPRINT_CACHE") (← IO.getEnv "IDEIL_CONFIG")
-    (← IO.getEnv "HOME") (← IO.getEnv "XDG_CACHE_HOME") System.Platform.isOSX
+    (← Ideil.Rt.IO.homeDir?) (← IO.getEnv "XDG_CACHE_HOME") System.Platform.isOSX
     (← IO.getEnv "IDEIL_HOME")
 
 /-- The record file of a (canonical) root in `d`. -/

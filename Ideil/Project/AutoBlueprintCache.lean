@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Lean.Data.Name
 import Ideil.Project.CacheDir
+import Ideil.Rt.IO
 
 /-!
 # Where the auto-blueprint data is kept
@@ -35,7 +36,8 @@ def dirFor (env config home xdg : Option String) (mac : Bool) (ideilHome : Optio
 /-- The cache directory of this process (`none`: memory only, also when `disabled` is set). -/
 def dir : IO (Option FilePath) := do
   if ← disabled.get then return none
-  return dirFor (← IO.getEnv "IDEIL_AUTOBP") (← IO.getEnv "IDEIL_CONFIG") (← IO.getEnv "HOME")
+  return dirFor (← IO.getEnv "IDEIL_AUTOBP") (← IO.getEnv "IDEIL_CONFIG")
+    (← Ideil.Rt.IO.homeDir?)
     (← IO.getEnv "XDG_CACHE_HOME") System.Platform.isOSX (← IO.getEnv "IDEIL_HOME")
 
 /-- 16 hex digits of `h`. -/

@@ -183,9 +183,30 @@ workspace's root, else the loose file, is not in restricted mode: `Project.Trust
 def engineAllowed (path : System.FilePath) : IO Bool := do
   return (← Project.Trust.forWorkspace path).permits .engine
 
+/-- Why the editor's own process must not elaborate a file of the project `info` describes with the
+embedded engine: its imports bring precompiled libraries (Lake's plugins, `extern_lib`s) that a
+process without the shared Lean runtime cannot load (`ProjectInfo.hostsPlugins`), so their code
+would be interpreted, and Lean ends the whole process when interpreted code calls a function only
+the compiled library defines. `precompiles`: the workspace has precompiled libraries
+(`Project.workspacePrecompiles`), which counts when Lake's lookup of the file gave no answer (not
+built yet), since the file's own libraries are then unknown. `none` when there is nothing to fear
+(no such library, or a process that loads them). The supervised engine's worker takes the same
+file safely: a stop ends the worker only. -/
+def embeddedRefusal? (info : Project.ProjectInfo) (precompiles : Bool := false) :
+    Option String :=
+  if info.hostsPlugins then none else
+  let libs := (info.setup?.map fun r => r.plugins.size + r.dynlibs.size).getD 0
+  let unknown := precompiles && info.setup?.all (·.warning?.isSome)
+  if libs == 0 && !unknown then none else
+  some s!"the built-in engine cannot load this project's precompiled code inside IDEiL, \
+    where running it could stop IDEiL; the supervised engine (IDEIL_ENGINE=supervised, the \
+    default) checks this file"
+
 /-- Create the engine of `kind` for `path`, Lake-project aware. Throws `Trust.refusal .engine`,
 before anything runs, when `engineAllowed` says no. `.supervised` throws when the worker cannot
-be started (`openOp` then falls back to embedded). -/
+be started (`openOp` then falls back to embedded). The embedded engine refuses a file whose
+imports bring precompiled code it cannot load (`embeddedRefusal?`), before anything is elaborated:
+it runs in the editor's own process. -/
 def createEngine (cfg : Config) (kind : EngineKind) (path : System.FilePath) :
     IO (Engine.Engine × Project.ProjectInfo) := do
   unless ← engineAllowed path do throw (IO.userError (Trust.refusal .engine))
@@ -194,6 +215,12 @@ def createEngine (cfg : Config) (kind : EngineKind) (path : System.FilePath) :
     -- show `#eval` results computed by `Ideil.Rt.Interp` (IDEIL_INTERP=off disables)
     Engine.Embedded.interpDisplay.set true
     let (eng, info) ← Project.createEmbedded path (skipKernelTC := cfg.kernel.skipsCpp)
+    let precompiles ← match info.ws? with
+      | some ws => Project.workspacePrecompiles ws
+      | none => pure false
+    if let some why := embeddedRefusal? info precompiles then
+      eng.shutdown
+      throw (IO.userError why)
     -- this engine runs in the app's process: the scratchpad refuses `#eval`
     -- (a runaway one would grow the app without a cap; `ideil-engine --engine embedded` keeps it)
     return ({ eng with evalScratch := Engine.guardEmbeddedScratch eng.evalScratch }, info)

@@ -203,6 +203,13 @@ def panelRowsAfter (l : Layout) : Nat :=
   | some p => ((p.tiles.find? (·.name == "panel")).map (·.rowsAfter p.geom.cellH)).getD 0
   | none => 0
 
+/-- The hundredths of a point the scratchpad's window is moved down by (`ScratchState.subShown`)
+while its tab shows in the panel; 0 otherwise. -/
+def scratchSub (s : State) (l : Layout) : Nat :=
+  if s.panel.tab != .scratch || !s.build.visible || l.panel.h ≤ 1 then 0 else
+  let b := ScratchState.bodyRect l.panel (Panel.buttonRows .scratch)
+  if b.h < 2 then 0 else s.scratch.subShown (b.h - 1)
+
 /-- The cells of `render` (`s` already has `cols`/`rows`). -/
 private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   let l := layout s
@@ -252,10 +259,18 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   scr := if px && np > 0 && !rp.isEmpty && s.panel.tab == .build then
     withRowsAfter scr (rp.y + rp.h) np rp.x (rp.x + rp.w) fun scr =>
       drawPanel scr s { l with panel := { rp with h := rp.h + np } }
+    -- the scratchpad scrolled by part of a row: drawn one row taller, its window of rows one row
+    -- longer over its body and its input line, and the input line in the row under the panel
+    -- (`PxPanel.scratchOps` draws them moved and the input line at its place)
+    else if px && !rp.isEmpty && scratchSub s l > 0 then
+      withRowsAfter scr (rp.y + rp.h) 1 rp.x (rp.x + rp.w) fun scr =>
+        drawPanel scr s { l with panel := { rp with h := rp.h + 1 } }
     else drawPanel scr s l
   let (scrF, findCursor) := drawFind scr s l
   scr := scrF
-  scr := drawMessage scr s l
+  -- with pixel chrome the message is a toast (`PxDialog.toastOps`) and its row an overlay without
+  -- a band: the rows a long message would wrap onto are the editor's, shown under the toast
+  scr := if px then scr else drawMessage scr s l
   scr := drawStatus scr s l
   scr := drawDragHighlight (Banner.draw (drawCommandBar scr s l) s l) s l
   if let some vm := VM.Help.compute s then

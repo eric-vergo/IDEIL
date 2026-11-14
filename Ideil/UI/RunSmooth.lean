@@ -49,11 +49,12 @@ def smoothOn (s : State) : Bool := s.smoothScroll && s.pxGeom.isSome
 
 /-- Whether a wheel notch over surface `sf` is eased: the surfaces that scroll by points (the
 editors, the infoview, the build output, the panel's lists, the Explorer, Welcome, the pickers,
-the completion list, the hover, the Library page). -/
+the completion list, the hover, the Library page, the OUTLINE section, the key reference, the
+scratchpad). -/
 def easedSurface (sf : Wheel.Surface) : Bool :=
   match sf with
   | .editor _ | .infoview | .panelBuild | .panelList | .tree | .welcome | .pick | .completion
-  | .hover | .library => true
+  | .hover | .library | .outline | .help | .scratch => true
   | _ => false
 
 /-- What surface `sf`'s scroll position is made of (a posted frame that leaves it unchanged has
@@ -78,6 +79,9 @@ def scrollMark (s : State) (sf : Wheel.Surface) : List Nat :=
   | .hover => (s.hover?.map fun h => [h.scrollPt]).getD []
   | .library => (match s.library.top? with | some (a, b) => [1, a, b] | none => [0]) ++
       [s.library.sub]
+  | .outline => o s.outlineScroll? ++ [s.outlineSub]
+  | .help => [s.helpScroll, s.helpSub]
+  | .scratch => [s.scratch.scroll, s.scratch.scrollSub]
   | _ => []
 
 /-- The focused editor's tab, as an ease names it. -/

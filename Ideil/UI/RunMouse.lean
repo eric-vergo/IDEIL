@@ -282,7 +282,10 @@ def panelHeaderMouse (run : Command → State → State × Array Cmd) (s : State
 
 /-! ### Outline -/
 
-/-- The wheel over the OUTLINE section scrolls it. -/
+/-- The wheel over the OUTLINE section scrolls it: with pixel chrome by points over its 22 point
+rows (VS Code's Outline view scrolls by pixels; `State.outlineSub`), kept between the top and the
+first row of the last page (the section is a whole number of rows high); in the terminal by rows.
+-/
 def outlineMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome then none else
   let l := layout s
@@ -294,6 +297,11 @@ def outlineMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
     let n := s.cur.symbols.size
     let mx := n - min n body
     let cur := Chrome.outlineScroll s body
+    if s.pxGeom.isSome then
+      let (d, s) := s.wheelRows .outline m Wheel.unitsPerPt
+      let (k, sub) := RowScroll.move (fun _ => VsM.rowH) mx cur (Chrome.outlineSub s body) d
+      some ({ s with outlineScroll? := some k, outlineSub := sub }, #[])
+    else
     let (d, s) := s.wheelRows .outline m (s.wheelUnit (some VsM.rowH))
     some ({ s with outlineScroll? := some (wheelTo cur d mx) }, #[])
   | _ => none

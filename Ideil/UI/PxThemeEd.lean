@@ -139,7 +139,7 @@ def headerOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
   if !t.isEmpty then
     let b := G.pt t
     out := out.push (.rect b.x b.y b.w b.h th.editor.bg)
-    let ts := tools t.w (importing s)
+    let ts := tools s t.w fs?
     for (x, label, tool) in ts do
       let r := inset (G.pt ⟨t.x + x, t.y, label.length, 1⟩) 0 1
       out := out ++ button s r ((label.drop 1).dropEnd 1).toString
@@ -147,11 +147,8 @@ def headerOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
     -- the name and the counts as text over their cells; the Mode switch as a segmented control
     -- (the shown mode filled) and Follow macOS as a button marked when on
     let mode := shownMode s
-    let mut ix := infoX t.w (importing s)
-    for (txt, c?) in toolbarParts s t.w fs? do
-      let n := txt.length
+    for (ix, n, txt, c?) in placedParts s t.w fs? do
       let ir := G.pt ⟨t.x + ix, t.y, if c?.isSome then n else t.w - min t.w ix, 1⟩
-      ix := ix + n
       match c? with
       | some (.mode md) =>
         let r := inset ir 0 1
@@ -166,9 +163,12 @@ def headerOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
       | some .follow =>
         out := out ++ button s (inset ir 0 1) (txt.drop 2).toString false 12
           (dim := !s.themeFollow.on) (on := s.themeFollow.on)
+      | some .contrast =>
+        out := out ++ button s (inset ir 0 1) txt false 12
       | none =>
+        -- the parts are measured in the UI font (`partW`), so no text is cut here
         if txt != "|" then
-          out := out.push (.text ir.x (mid s ir 12) (m.ellipsize 12 400 txt ir.w) 12 th.dim.fg)
+          out := out.push (.text ir.x (mid s ir 12) txt 12 th.dim.fg)
   let p := rg.pages
   if !p.isEmpty then
     let b := G.pt p
@@ -177,6 +177,20 @@ def headerOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
     let cur := s.cur.themeEd.page
     let form := pills.form s p.w fs?
     let narrow := form.isNone
+    -- the filter: a field with the search icon, the prompt or the typed text, the caret while it
+    -- takes typing, and `×` to clear it
+    let te := s.cur.themeEd
+    let (fw, ft) := filterField s p.w
+    let fr := inset (G.pt ⟨p.x + 1, p.y, fw, 1⟩) 0 1
+    out := out ++ #[.rect fr.x fr.y fr.w fr.h (s.theme.bgOr .input th.editor.bg) 3,
+      .stroke fr.x fr.y fr.w fr.h (if te.filtering then th.accent.fg else th.borderLine) 1 3]
+    let body := (ft.drop 2).toString
+    let fg := if te.filter.isEmpty && !te.filtering then th.dim.fg else th.editor.fg
+    if m.icons then
+      out := out.push (.icon (Codicon.cp "search") (fr.x + 3) (mid s fr 12) 12 th.dim.fg)
+    else out := out.push (.text (fr.x + 3) (mid s fr 12) "⌕" 12 th.dim.fg)
+    out := out.push (.text (fr.x + 18) (mid s fr 12) body 12 fg)
+    let x0 := filterSpan s p.w
     for (x, w, tb) in pills s p.w fs? do
       let r := inset (G.pt ⟨p.x + x, p.y, w, 1⟩) 0 1
       let on := tb == cur && (!narrow || w > 1)
@@ -186,11 +200,11 @@ def headerOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
       else if hovered s r then
         out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .listHover th.tabActiveBg) 4)
       if narrow && w == 1 then
-        let nm := if x == 0 then "chevron-left" else "chevron-right"
+        let nm := if x == x0 then "chevron-left" else "chevron-right"
         if m.icons then
           out := out.push
             (.icon (Codicon.cp nm) (r.x + (r.w - min r.w 12) / 2) (mid s r 12) 12 th.dim.fg)
-        else out := out.push (.text r.x (mid s r 12) (if x == 0 then "◂" else "▸") 12 th.dim.fg)
+        else out := out.push (.text r.x (mid s r 12) (if x == x0 then "◂" else "▸") 12 th.dim.fg)
         continue
       let (n, label, dot, bad) := pills.pillParts s tb (form.getD true) fs?
       let label := if narrow then s!"{label} {n}/{ThemeSlot.Tab.all.size}" else label
@@ -222,8 +236,9 @@ structure RatioTable where
   drawn : Array Bool
 deriving Inhabited
 
-/-- The ratio table of the measured pairs (`none` while the scenes are measured). -/
-def ratioTable (c : Cache) : Option RatioTable := do
+/-- The ratio table of the measured pairs (`none` while the scenes are measured); `high`: the
+targets of the Contrast control at High. -/
+def ratioTable (c : Cache) (high : Bool := false) : Option RatioTable := do
   let ps ← c.pairs
   let n := ThemeSlot.all.size
   let mut t : RatioTable :=
@@ -244,9 +259,9 @@ def ratioTable (c : Cache) : Option RatioTable := do
     let some r := r? | continue
     if p.role == .surface || ThemeCheck.kindOf p r? != .judged then continue
     if let some (k, .fg) := paintSlot? p.fg then
-      t := { t with fg := lower t.fg k.index r p.role.target }
+      t := { t with fg := lower t.fg k.index r (p.role.target high) }
     if let some (k, .bg) := paintSlot? p.bg then
-      t := { t with bg := lower t.bg k.index r p.role.target }
+      t := { t with bg := lower t.bg k.index r (p.role.target high) }
   return t
 
 /-- The ratio column of slot `k` from the table: `ratioCol`'s text (`…` while measuring, `—` for a
@@ -355,7 +370,7 @@ def listOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
   let mut out : Array ChromeOp := #[.rect b.x b.y b.w b.h (s.theme.bgOr .sidebar th.editor.bg)]
   let rs := pageRows s.cur.themeEd s.cur.themeEd.page
   let top := listTop s G.rg
-  let rt? := (cache? s).bind ratioTable
+  let rt? := (cache? s).bind (ratioTable · s.contrastHigh)
   -- scrolled by part of a row: the rows moved up and clipped, the next row shown in part
   let n := if G.up > 0 then lr.h + 1 else lr.h
   let mut rowsOps : Array ChromeOp := #[]
@@ -565,19 +580,26 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
   let rg := G.rg
   let mut out : Array (String × PxRect) := #[]
   if !rg.toolbar.isEmpty then
-    for (x, label, _) in tools rg.toolbar.w (importing s) do
+    for (x, label, _) in tools s rg.toolbar.w do
       out := out.push (s!"theme.button:{((label.drop 1).dropEnd 1).toString}",
         G.pt ⟨rg.toolbar.x + x, rg.toolbar.y, label.length, 1⟩)
     for (x, w, c) in headerCtls s rg.toolbar.w do
       let n := match c with
         | .mode md => s!"theme.mode:{md.key}"
         | .follow => "theme.follow"
+        | .contrast => "theme.contrast"
       out := out.push (n, G.pt ⟨rg.toolbar.x + x, rg.toolbar.y, w, 1⟩)
   let fs? := failuresNow? s
   let narrow := (pills.form s rg.pages.w fs?).isNone
   if !rg.pages.isEmpty then
+    let (fw, ft) := filterField s rg.pages.w
+    out := out.push ("theme.filter", G.pt ⟨rg.pages.x + 1, rg.pages.y, fw, 1⟩)
+    if ft.endsWith " ×" then
+      out := out.push ("theme.filter.clear",
+        G.pt ⟨rg.pages.x + 1 + fw - min fw (filterClearW s), rg.pages.y, filterClearW s, 1⟩)
+    let x0 := filterSpan s rg.pages.w
     for (x, w, tb) in pills s rg.pages.w fs? do
-      let n := if narrow && w == 1 then (if x == 0 then "prev" else "next")
+      let n := if narrow && w == 1 then (if x == x0 then "prev" else "next")
         else toString (pageIndex tb + 1)
       out := out.push (s!"theme.tab:{n}", G.pt ⟨rg.pages.x + x, rg.pages.y, w, 1⟩)
   if !rg.list.isEmpty then
