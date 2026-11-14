@@ -156,10 +156,8 @@ import LeanTests.R6B5aHit
 import LeanTests.R6B5bVM
 import LeanTests.BuildVerify
 import LeanTests.FolderArg
--- theme files and terminal input begin
 import LeanTests.StringSequences
 import LeanTests.SettingsFiles
--- theme files and terminal input end
 
 /-!
 # GUI slice tests

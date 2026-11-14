@@ -413,6 +413,11 @@ def designerRecipe (sp : ThemeSpec) (c? : Option Contents)
     | none => (sp.designRecipe contrast?, #[])
   | none => (sp.designRecipe contrast?, #[])
 
+/-- The file's recipe when the file (its contents `c?`) has one and its slot lines are `sp`'s (a
+theme saved unchanged keeps its design), else none: `designerRecipe`'s first case. -/
+def keptRecipe (sp : ThemeSpec) (c? : Option Contents) : Option ThemeRecipe :=
+  c?.bind fun c => if c.spec.complete.styles == sp.complete.styles then c.recipe else none
+
 /-- The recipe a save of `sp` from outside the designer writes, from the file's contents `c?`:
 the one the designer would open with and save (`designerRecipe`), so that every save of the theme
 writes what the designer's Save writes. -/

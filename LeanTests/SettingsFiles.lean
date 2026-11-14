@@ -217,7 +217,8 @@ def processes (ck : Check) : IO Unit := withRtTempDir fun d => do
   let f := d / "theme.conf"
   let exe := (← IO.appPath).toString
   let spawn (v : String) : IO Ideil.Rt.IO.Child :=
-    Ideil.Rt.IO.spawn { cmd := exe, env := #[(writerVar, some v)], stdout := .null, stderr := .null }
+    Ideil.Rt.IO.spawn
+      { cmd := exe, env := #[(writerVar, some v)], stdout := .null, stderr := .null }
   let _ ← ConfigDir.writeText f (textOf 'o' 100)
   -- two writer processes at once, this process reading
   let c1 ← spawn s!"loop\t{f}\t60\tp"

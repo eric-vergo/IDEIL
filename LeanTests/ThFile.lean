@@ -172,7 +172,8 @@ private def digestChecks (ck : Check) : IO Unit := do
   ck "recipe digest: both sides edited: the slot lines win, and the launch message says both"
     (cb.bothEdited && !cb.recipeEdited && cb.editedOutside.contains .tokKeyword &&
       cb.spec == ThemeSpec.ofText tb && (ThemeFile.launchNote "theme.conf" tb).any
-        fun m => (m.splitOn "were both edited by hand").length == 2) s!"{ThemeFile.launchNote "theme.conf" tb}"
+        fun m => (m.splitOn "were both edited by hand").length == 2)
+    s!"{ThemeFile.launchNote "theme.conf" tb}"
   -- a file without the digest line (an older build's) behaves as before
   let to := dropLine (replaceLine t "#@ seed.accent =" "#@ seed.accent = #E03030") "#@ digest"
   let co := ThemeFile.ofText to

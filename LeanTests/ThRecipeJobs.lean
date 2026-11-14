@@ -242,6 +242,9 @@ def fileChecks (ck : Check) : IO Unit := do
     (ThemeFile.saveRecipeFor ThemeSpec.dark2026Term (some cp) ==
       ThemeSpec.dark2026Term.designRecipe) ""
   let withR := ThemeFile.ofText (ThemeFile.toText ThemeSpec.ideilDark (some ThemeRecipe.ideil))
+  ck "TH5b: the file's recipe is kept for its own theme only"
+    (ThemeFile.keptRecipe ThemeSpec.ideilDark (some withR) == withR.recipe &&
+      ThemeFile.keptRecipe ThemeSpec.dark2026 (some withR) == none) ""
   ck "Save Theme outside the designer keeps the file's own recipe; another theme gets its own"
     (some (ThemeFile.saveRecipeFor ThemeSpec.ideilDark (some withR)) == withR.recipe &&
       withR.recipe.isSome &&

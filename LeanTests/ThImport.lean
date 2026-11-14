@@ -195,8 +195,10 @@ def diskChecks (ck : Check) : IO Unit := withRtTempDir fun dir => do
   let r ← ThemeImport.load (dir / "theme" / "d")
   ck "TH8: a folder is refused" (errOf r == "it is not a file") (errOf r)
   -- an export: not .json, an existing file that is not a theme, a theme replaced only when asked
-  let isWritten (r : ThemeImport.ExportResult) : Bool := match r with | .written _ => true | _ => false
-  let isRefused (r : ThemeImport.ExportResult) : Bool := match r with | .refused _ => true | _ => false
+  let isWritten (r : ThemeImport.ExportResult) : Bool :=
+    match r with | .written _ => true | _ => false
+  let isRefused (r : ThemeImport.ExportResult) : Bool :=
+    match r with | .refused _ => true | _ => false
   let r1 ← ThemeImport.save .dark2026 (dir / "x.conf")
   IO.FS.writeFile (dir / "notes.json") "{\"todo\": 1}"
   let r2 ← ThemeImport.save .dark2026 (dir / "notes.json")
@@ -215,7 +217,8 @@ def diskChecks (ck : Check) : IO Unit := withRtTempDir fun dir => do
   let target := dir / "theirs-color-theme.json"
   let _ ← ThemeImport.save .dark2026 target
   let before ← IO.FS.readFile target
-  let _ ← Ideil.Rt.IO.run { cmd := "ln", args := #["-s", target.toString, (dir / "link.json").toString] }
+  let _ ← Ideil.Rt.IO.run
+    { cmd := "ln", args := #["-s", target.toString, (dir / "link.json").toString] }
   let r6 ← ThemeImport.save .light (dir / "link.json")
   let r7 ← ThemeImport.save .light (dir / "link.json") (replace := true)
   let linked ← ThemeImport.load (dir / "link.json")
@@ -276,7 +279,8 @@ def commandChecks (ck : Check) : IO Unit := do
     (q?.any fun q => q.query.endsWith "/dark-2026-color-theme.json" && q.pathKind == .themeExport)
     s!"{q?.map (·.query)}"
   -- the prefilled file name is selected: typing replaces it; an absolute path replaces it all
-  let folder := (q?.map fun q => (q.query.dropEnd "dark-2026-color-theme.json".length).toString).getD ""
+  let folder :=
+    (q?.map fun q => (q.query.dropEnd "dark-2026-color-theme.json".length).toString).getD ""
   ck "export prompt: the prefilled file name is selected, its folder is not"
     (q?.any fun q => q.selectAll && q.selFrom == folder.length && q.prefill == q.query) ""
   let typed (s : State) (t : String) : State :=
