@@ -60,7 +60,15 @@ tag := "api-Ideil.Term.Input-defs"
 
 {apiDecl Ideil.Term.Input.sgrMouse}
 
+{apiDecl Ideil.Term.Input.endsString}
+
+{apiDecl Ideil.Term.Input.isStringIntro}
+
+{apiDecl Ideil.Term.Input.skipString}
+
 {apiDecl Ideil.Term.Input.decodeOneEv}
+
+{apiDecl Ideil.Term.Input.decodeAllSt}
 
 {apiDecl Ideil.Term.Input.decodeAllRep}
 
@@ -77,6 +85,8 @@ tag := "api-Ideil.Term.Input-defs"
 {apiDecl Ideil.Term.Input.Decoder.feed}
 
 {apiDecl Ideil.Term.Input.pasteQuietMs}
+
+{apiDecl Ideil.Term.Input.stringQuietMs}
 
 {apiDecl Ideil.Term.Input.Decoder.timeout}
 

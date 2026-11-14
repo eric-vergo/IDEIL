@@ -53,6 +53,10 @@ tag := "api-Ideil.UI.VerifyBuild-defs"
 
 {apiDecl Ideil.UI.VerifyBuild.runtimeLine}
 
+{apiDecl Ideil.UI.VerifyBuild.scopeLine}
+
+{apiDecl Ideil.UI.VerifyBuild.safeLine}
+
 {apiDecl Ideil.UI.VerifyBuild.manualLine}
 
 {apiDecl Ideil.UI.VerifyBuild.commas}
@@ -76,6 +80,8 @@ tag := "api-Ideil.UI.VerifyBuild-defs"
 {apiDecl Ideil.UI.VerifyBuild.Report.short}
 
 {apiDecl Ideil.UI.VerifyBuild.Report.groupLine}
+
+{apiDecl Ideil.UI.VerifyBuild.Report.groupStops}
 
 {apiDecl Ideil.UI.VerifyBuild.Report.lines}
 

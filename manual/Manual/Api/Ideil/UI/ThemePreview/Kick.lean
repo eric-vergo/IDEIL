@@ -52,9 +52,17 @@ tag := "api-Ideil.UI.ThemePreview.Kick-defs"
 
 {apiDecl Ideil.UI.ThemePreview.seedChannels}
 
+{apiDecl Ideil.UI.ThemePreview.reachRecipe?}
+
+{apiDecl Ideil.UI.ThemePreview.reachChannels}
+
+{apiDecl Ideil.UI.ThemePreview.channelsKey}
+
 {apiDecl Ideil.UI.ThemePreview.nudged}
 
 {apiDecl Ideil.UI.ThemePreview.reachOf}
+
+{apiDecl Ideil.UI.ThemePreview.mapDigest}
 
 {apiDecl Ideil.UI.ThemePreview.Port.fits}
 
@@ -71,6 +79,10 @@ tag := "api-Ideil.UI.ThemePreview.Kick-defs"
 {apiDecl Ideil.UI.ThemePreview.kick}
 
 {apiDecl Ideil.UI.ThemePreview.ownerMsg}
+
+{apiDecl Ideil.UI.ThemePreview.runMap}
+
+{apiDecl Ideil.UI.ThemePreview.mapMsg}
 
 {apiDecl Ideil.UI.ThemePreview.runReach}
 

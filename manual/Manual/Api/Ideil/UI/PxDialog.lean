@@ -40,7 +40,27 @@ tag := "api-Ideil.UI.PxDialog-defs"
 
 {apiDecl Ideil.UI.PxDialog.shadowOps}
 
+{apiDecl Ideil.UI.PxDialog.lineH}
+
+{apiDecl Ideil.UI.PxDialog.colGap}
+
+{apiDecl Ideil.UI.PxDialog.margin}
+
+{apiDecl Ideil.UI.PxDialog.chromeH}
+
+{apiDecl Ideil.UI.PxDialog.minCol}
+
+{apiDecl Ideil.UI.PxDialog.wrapPt}
+
+{apiDecl Ideil.UI.PxDialog.VLine}
+
+{apiDecl Ideil.UI.PxDialog.rowCells?}
+
+{apiDecl Ideil.UI.PxDialog.bodyLines}
+
 {apiDecl Ideil.UI.PxDialog.geo?}
+
+{apiDecl Ideil.UI.PxDialog.scrollMax}
 
 {apiDecl Ideil.UI.PxDialog.dialogOps}
 
