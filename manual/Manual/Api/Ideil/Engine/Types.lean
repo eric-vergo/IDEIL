@@ -46,6 +46,8 @@ tag := "api-Ideil.Engine.Types-types"
 
 {apiDecl Ideil.Engine.Location}
 
+{apiDecl Ideil.Engine.WorkspaceSymbol}
+
 {apiDecl Ideil.Engine.CompletionKind}
 
 {apiDecl Ideil.Engine.CompletionItem}

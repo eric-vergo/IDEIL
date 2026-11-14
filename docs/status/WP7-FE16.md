@@ -22,3 +22,13 @@ done). Scratch `/tmp/fe16-*`.
 ## Steps
 
 - [x] 0. Worktree, symlinks, build directories cloned; baseline build green.
+- [x] 1-4. Index (`Ideil/Project/WorkspaceSymbols.lean`), `Engine.workspaceSymbols` + external `workspace/symbol`,
+      bridge (`EngineBridge/Symbols.lean`), picker (`RunSymbols`, `#` mode, Cmd-T, Go menu).
+- [x] 5a. Stub tests `LeanTests/WorkspaceSymbols.lean` (43 checks + timing unit), engine checks
+      `LeanTests/WorkspaceSymbolsEngine.lean` (`--external`), lanes beam436 / oldtclsp rows.
+- [x] 5b. VS Code's `fuzzyScore` ported (`Ideil/UI/FuzzyScore.lean`), equal to the 1.145.3 bundle's on 22,558 pairs.
+- [x] 5c. GUI runs on `/tmp/pnt7-fe16`: `docs/qa/round8/workspace-symbols/README.md` (both scripts pass; the 26
+      buildable modules built on the copy, row = unbuilt-modules.txt exactly).
+- [x] 6. Docs: guide (Lean ▸ Go to Symbol in Workspace), architecture (Project ▸ Workspace Symbols), FEATURES,
+      coverage, decision file, BUGS QA10-FE1601, THIRD-PARTY + Credits, API pages, references regenerated.
+- [ ] 7. Light gate; main merged.

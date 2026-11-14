@@ -194,24 +194,26 @@ def reducerTests (ck : Check) (root : System.FilePath) : IO Unit := do
     { name := n, path := root / p, detail := p, line := l, col := c, utf16 := u }
   let a2 : WsAnswer := { id := 2, rows := #[row "W.foo" "W/A.lean" 1 4], unbuilt := 1 }
   let s := s.applyEngineUpdate { wsSymbols := some a2 }
-  ck "workspace symbols: an older answer shown, filtered by the query, with the unbuilt row"
-    (rows s == #[("W.foo", "W/A.lean"), ("1 module not built: its symbols are missing", "")])
+  ck "workspace symbols: an older answer shown, filtered by the query, under the unbuilt row"
+    (rows s == #[("1 module not built: its symbols are missing", ""), ("W.foo", "W/A.lean")])
     s!"{rows s}"
   let a3 : WsAnswer :=
     { id := 3, rows := #[row "fo" "W/Z.lean" 0 0, row "W.foo" "W/A.lean" 1 4,
         row "W.emoji" "W/E.lean" 1 13, row "Fo" "W/Y.lean" 0 0], unbuilt := 1 }
   let s := s.applyEngineUpdate { wsSymbols := some a3 }
   ck "workspace symbols: VS Code's order: score, then the name, then the server's order"
-    ((rows s).map (·.1) == #["fo", "Fo", "W.foo", "1 module not built: its symbols are missing"])
+    ((rows s).map (·.1) == #["1 module not built: its symbols are missing", "fo", "Fo", "W.foo"])
     s!"{rows s}"
   let (sR, _) := s.update (.key (.char 'x'))
   ck "workspace symbols: after an answer the index is not looked at again"
     ((sR.wsSymReq?.map fun r => (r.query, r.refresh)) == some ("fox", false)) ""
+  ck "workspace symbols: the selection on the first row found, not on the note"
+    (match s.overlay with | some (.quickPick q) => q.sel == 1 | _ => false) ""
   let stale := s.applyEngineUpdate { wsSymbols := some a2 }
   ck "workspace symbols: an answer older than the one shown is dropped" (rows stale == rows s) ""
   -- Enter on `W.foo`: a file not open, its column read from the disk
   let s := { s with overlay := match s.overlay with
-    | some (.quickPick q) => some (.quickPick { q with sel := 2 })
+    | some (.quickPick q) => some (.quickPick { q with sel := 3 })
     | o => o }
   let (s1, c1) := s.update (.key .enter)
   ck "workspace symbols: Enter on a file not open reads its line from the disk"
@@ -274,7 +276,8 @@ def reducerTests (ck : Check) (root : System.FilePath) : IO Unit := do
 def fakeEngine (ws : String → IO (Option (Array Ideil.Engine.WorkspaceSymbol))) :
     Ideil.Engine.Engine :=
   { openDoc := fun _ _ => pure (), update := fun _ _ => pure (),
-    status := return { busy := false, label := "embedded", progressLine := none, lastError := none },
+    status := pure
+      { busy := false, label := "embedded", progressLine := none, lastError := none },
     diagnostics := pure #[], goalsAt := fun _ => pure none, waitIdle := fun _ => pure true,
     restart := pure (), shutdown := pure (), workspaceSymbols := ws }
 
@@ -315,12 +318,13 @@ def bridgeTests (ck : Check) (root : System.FilePath) : IO Unit := do
   let (s, _) := s.update (.key (.char 'o'))
   let (st, a?) ← pollAnswer br s
   ck "workspace symbols bridge: the index answers off the main thread, read on the first request"
-    ((a?.map fun a => (a.unbuilt, decide (a.modules > 0), a.loadMs?.isSome)) == some (1, true, true))
+    ((a?.map fun a => (a.unbuilt, decide (a.modules > 0), a.loadMs?.isSome)) ==
+      some (1, true, true))
     s!"{repr a?}"
   let (st, a?) ← if a?.any (·.id == 4) then pure (st, a?) else pollNewest br st
   ck "workspace symbols bridge: a burst of queries answered for the newest"
-    ((a?.map (·.id)) == some 4 && rows st == #[("W.foo", "W/A.lean"),
-      ("1 module not built: its symbols are missing", "")]) s!"{rows st}"
+    ((a?.map (·.id)) == some 4 && rows st == #[("1 module not built: its symbols are missing", ""),
+      ("W.foo", "W/A.lean")]) s!"{rows st}"
   -- the external engine's own index
   let br2 ← EngineBridge.new {} path
   let asked ← IO.mkRef ([] : List String)
@@ -351,7 +355,8 @@ def timing (ck : Check) : IO Unit := do
   let items : Array PickItem := (Array.range 1000).map fun i =>
     { label := s!"Complex.weierstrassFactor_lemma_{i}_of_zeta_bound",
       detail := s!"PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/File{i % 37}.lean" }
-  let (worst, load) ← LeanTests.Support.withTimingLock (owner := "FE16 (WorkspaceSymbols.timing)") do
+  let owner := "FE16 (WorkspaceSymbols.timing)"
+  let (worst, load) ← LeanTests.Support.withTimingLock (owner := owner) do
     let load ← LeanTests.Support.loadAvg
     let mut worst := 0
     for q in ["w", "weier", "wfz", "zeta bound", "Complex.weierstrassFactor_lemma_999"] do
@@ -360,7 +365,8 @@ def timing (ck : Check) : IO Unit := do
         if r.size > 1000 then worst := worst + 1000
         worst := max worst ms
     return (worst, load)
-  ck s!"workspace symbols timing: 1,000 rows ranked in at most 16 ms (worst {worst} ms, load {load})"
+  ck s!"workspace symbols timing: 1,000 rows ranked in at most 16 ms \
+    (worst {worst} ms, load {load})"
     (worst ≤ 16) ""
 
 /-- Every check of this module. -/

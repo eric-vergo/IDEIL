@@ -49,7 +49,8 @@ def wsDetail (root p : System.FilePath) (home : String) : String :=
   else s
 
 /-- The live outline's declarations of `l` as the index's query takes them. -/
-def wsLiveDoc (l : WsLive) : Project.WorkspaceSymbols.LiveDoc := { path := l.path, decls := l.decls }
+def wsLiveDoc (l : WsLive) : Project.WorkspaceSymbols.LiveDoc :=
+  { path := l.path, decls := l.decls }
 
 /-- Run search `r` on a background task (`eng?`: the active tab's engine, for its server's own
 index); the answer goes to `Shared.wsAnswers`. -/

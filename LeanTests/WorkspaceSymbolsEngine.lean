@@ -79,7 +79,8 @@ while True:
               'error': {'code': -32601, 'message': 'No request handler found'}})
     elif meth == 'workspace/symbol':
         q = m['params']['query']
-        r = lambda l, c: {'start': {'line': l, 'character': c}, 'end': {'line': l, 'character': c + 3}}
+        r = lambda l, c: {'start': {'line': l, 'character': c},
+                          'end': {'line': l, 'character': c + 3}}
         res = [{'name': q + 'Best', 'kind': 14, 'location': {'uri': uri, 'range': r(2, 7)}},
                {'name': q + 'Next', 'kind': 14, 'location': {'uri': uri, 'range': r(0, 4)}}]
         send({'jsonrpc': '2.0', 'id': m['id'], 'result': res})
@@ -197,8 +198,9 @@ def serverProbe (args : List String) : IO UInt32 := do
   eng.shutdown
   let xs := r.getD #[]
   let ok := idle && xs.any fun x => x.name == name && x.path.fileName == some file2
+  let seen := if ok then "" else s!" — {xs.extract 0 5 |>.map (·.name)}"
   IO.println s!"{if ok then "PASS" else "FAIL"} workspace symbols {query} ({ms} ms, \
-    {xs.size} answers): {name} in {file2}{if ok then "" else s!" — {xs.extract 0 5 |>.map (·.name)}"}"
+    {xs.size} answers): {name} in {file2}{seen}"
   return if ok then 0 else 1
 
 /-- The score probe (module docstring). -/

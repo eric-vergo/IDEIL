@@ -18,7 +18,8 @@ import Ideil.Core.Text
 # QuickPick
 
 One widget for the command palette (F1), quick open (Ctrl-P, with the `>` commands, `@`
-symbols, `#` workspace symbols and `:` line prefixes), the outline (Ctrl-T), go to line (Ctrl-G), the Open Folder /
+symbols, `#` workspace symbols and `:` line prefixes), the outline (Ctrl-T), go to line (Ctrl-G),
+the Open Folder /
 Open File path prompt and one-line input prompts (rename, Find in Files, the commit message, …).
 This file holds the state, the filtering and the drawing; the keys are handled in
 `Ideil/UI/Update.lean` (Enter runs a `Command`, which needs `Command.run`).
@@ -191,7 +192,7 @@ structure QuickPickState where
   inputRow? : Option String := none
   /-- The workspace symbols found for the newest answered query (`withWsAnswer`). -/
   wsItems : Array PickItem := #[]
-  /-- The row under them: the modules not built (`WsAnswer.unbuiltText`), or why there is no
+  /-- The row above them: the modules not built (`WsAnswer.unbuiltText`), or why there is no
   answer. -/
   wsNote : Option String := none
   /-- The id and query of the newest workspace symbol request (`State.wsSymReq?`). -/
@@ -368,13 +369,14 @@ def refresh (q : QuickPickState) : QuickPickState :=
     | .line | .input _ _ => items.zipIdx.map fun (_, i) => (i, 0)
     | .wsSymbols => QuickPick.wsRank q.filterText items
     | m => Fuzzy.rank q.filterText (items.map (·.label)) (path := m == .files)
-  -- the workspace symbols' note row stays under the rows found
-  let (items, filtered) := match q.effMode, q.wsNote with
+  -- the workspace symbols' note row stays above the rows found (seen with a thousand rows), the
+  -- selection on the first of them
+  let (items, filtered, sel) := match q.effMode, q.wsNote with
     | .wsSymbols, some n =>
-      if q.filterText.isEmpty then (items, filtered) else
-      (items.push { label := n }, filtered.push (items.size, 0))
-    | _, _ => (items, filtered)
-  { q with items, filtered, sel := 0, scroll := 0, scrollSub := 0 }
+      if q.filterText.isEmpty then (items, filtered, 0) else
+      (items.push { label := n }, #[(items.size, 0)] ++ filtered, if filtered.isEmpty then 0 else 1)
+    | _, _ => (items, filtered, 0)
+  { q with items, filtered, sel, scroll := 0, scrollSub := 0 }
 
 /-- The bridge's answer `a` to a workspace symbol request: its rows (an answer older than the one
 shown is dropped; one older than the newest request is shown until that one's arrives). -/

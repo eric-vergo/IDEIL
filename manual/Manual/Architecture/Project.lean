@@ -21,6 +21,7 @@ import Ideil.Project.ScratchFile
 import Ideil.Project.Recovery
 import Ideil.Project.Ilean
 import Ideil.Project.IleanRefs
+import Ideil.Project.WorkspaceSymbols
 import Ideil.Project.Trust
 import Ideil.UI.App
 import Ideil.UI.EngineBridge
@@ -242,6 +243,34 @@ line) and returns the other files' uses as the References tab's rows. The engine
 after the engine's own answer for the open file, which it asks for only once the file is checked:
 until then the engine knows only the finished prefix, and an empty answer would read as "no
 references".
+
+# Workspace Symbols
+%%%
+tag := "arch-project-workspace-symbols"
+%%%
+
+Go to Symbol in Workspace searches every declaration of the workspace, as VS Code's workspace symbol
+search does with Lean's language server, which answers it from every `.ilean` file on its search
+path. {api}`Ideil.Project.WorkspaceSymbols` builds the same index: the built modules of the
+workspace and its packages ({name}`Ideil.Project.Ilean.modules`) and the toolchain's own. It reads
+only each file's `decls` object, straight from the bytes
+({name}`Ideil.Project.WorkspaceSymbols.declsOfBytes?`):
+Lean writes the file as compact JSON with sorted keys, so the declarations come first and the
+format version last, and a file of another version is skipped rather than misread. On
+PrimeNumberTheoremAnd that is 11,805 modules and 361,860 declarations in one to five seconds on
+background tasks; {name}`Ideil.Project.WorkspaceSymbols.get` keeps the index per process and, when
+the picker opens again, reads only the files whose modification time changed. A query
+({name}`Ideil.Project.WorkspaceSymbols.query`) scores every name with Lean's own fuzzy matcher and
+keeps the best thousand, as the server does, in tens of milliseconds.
+
+The picker is quick open's `#` mode ({api}`Ideil.UI.RunSymbols`). Each new query becomes a request
+({api}`Ideil.UI.WorkspaceSymbols`) that the engine bridge answers off the main thread
+({api}`Ideil.UI.EngineBridge.Symbols`): from the external engine's own `workspace/symbol` on the
+lean-beam and plain `lean --server` routes, else from the index, with the open documents' outlines
+in place of their files' declarations. A burst of keys while a search runs is answered once, for the
+newest query. The picker then orders the rows as VS Code does: by VS Code's own fuzzy score
+({api}`Ideil.UI.FuzzyScore`, ported from Code-OSS and checked value for value against VS Code's
+scorer), then by name.
 
 # Git
 %%%

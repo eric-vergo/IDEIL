@@ -28,8 +28,9 @@ module ports that scorer, so Go to Symbol in Workspace orders its rows as VS Cod
 ## Implementation notes
 
 Positions are codepoints (VS Code's are UTF-16 code units: they differ only after characters
-outside the BMP); lower case is `Ideil.Core.foldCase` (ASCII, Latin-1 and Greek letters; VS Code's
-`toLowerCase` lowers every letter); an emoji is not a separator here (VS Code treats one as a separator). The tables are
+outside the BMP); lower case is `Ideil.Core.foldCase` (ASCII, Latin-1 and Greek letters; VS
+Code's `toLowerCase` lowers every letter); an emoji is not a separator here (VS Code treats one as
+a separator). The tables are
 allocated per call (VS Code reuses module-level tables; it reads only the cells the call wrote).
 
 ## References
@@ -214,7 +215,9 @@ def normalize (q : String) : String :=
 def query (q : String) : Query :=
   let parts := q.splitOn " "
   let pieces := if parts.length > 1 then
-      (parts.filterMap fun p => let n := normalize p; if n.isEmpty then none else some (p, n)).toArray
+      (parts.filterMap fun p =>
+        let n := normalize p
+        if n.isEmpty then none else some (p, n)).toArray
     else #[]
   { original := q, normalized := normalize q, pieces }
 

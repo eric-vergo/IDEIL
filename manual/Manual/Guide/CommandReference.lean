@@ -637,6 +637,11 @@ tag := "commands-lean"
   * —
   * —
   * {ref "library"}[The Library]
+* * {cmd}[Go to Symbol in Workspace…]
+  * {menu}[Go ▸ Go to Symbol in Workspace…]
+  * {kbd}[Cmd-T]
+  * —
+  * {ref "workspace-symbols"}[Go to Symbol in Workspace]
 :::
 
 # The Infoview
@@ -1122,6 +1127,7 @@ same menus and entries, without the app-only ones).
   * {menu}[Go to File…]: {cmd}[Go to File…]
   * {menu}[Go to Line…]: {cmd}[Go to Line…]
   * {menu}[Go to Symbol…]: {cmd}[Go to Symbol in File…]
+  * {menu}[Go to Symbol in Workspace…]: {cmd}[Go to Symbol in Workspace…]
   * {menu}[Next Problem]: {cmd}[Next Problem]
   * {menu}[Previous Problem]: {cmd}[Previous Problem]
   * {menu}[Next Tab]: {cmd}[Next Tab]

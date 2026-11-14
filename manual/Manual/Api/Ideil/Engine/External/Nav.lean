@@ -66,6 +66,10 @@ tag := "api-Ideil.Engine.External.Nav-defs"
 
 {apiDecl Ideil.Engine.External.Nav.projectReferencesAt}
 
+{apiDecl Ideil.Engine.External.Nav.rawSymbols}
+
+{apiDecl Ideil.Engine.External.Nav.workspaceSymbols}
+
 {apiDecl Ideil.Engine.External.Nav.completionItemOf?}
 
 {apiDecl Ideil.Engine.External.Nav.completionItemsOf}

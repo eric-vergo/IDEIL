@@ -52,11 +52,15 @@ tag := "api-Ideil.UI.QuickPick-defs"
 
 {apiDecl Ideil.UI.QuickPick.commandItems}
 
+{apiDecl Ideil.UI.QuickPick.wsRank}
+
 {apiDecl Ideil.UI.QuickPick.parseLine}
 
 {apiDecl Ideil.UI.QuickPickState.effMode}
 
 {apiDecl Ideil.UI.QuickPickState.filterText}
+
+{apiDecl Ideil.UI.QuickPickState.wsWaiting}
 
 {apiDecl Ideil.UI.QuickPickState.title}
 
@@ -69,6 +73,8 @@ tag := "api-Ideil.UI.QuickPick-defs"
 {apiDecl Ideil.UI.QuickPickState.pathRows}
 
 {apiDecl Ideil.UI.QuickPickState.refresh}
+
+{apiDecl Ideil.UI.QuickPickState.withWsAnswer}
 
 {apiDecl Ideil.UI.QuickPickState.selected?}
 

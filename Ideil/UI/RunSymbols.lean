@@ -25,7 +25,7 @@ Esc closes the picker where it was.
   scores the server's answer with its own fuzzy scorer and sorts it by that score and then by name,
   and so does the picker (`QuickPick.wsRank`, `FuzzyScore`), filtering the rows it has while the
   next answer comes. A query of several words asks the server for the first; the others match the
-  row's file (`FuzzyScore.serverQuery`, `symbolScore?`). Under the rows a row
+  row's file (`FuzzyScore.serverQuery`, `symbolScore?`). Above the rows a row
   names the workspace's modules that are not built (their declarations are missing), or why the
   server gives no answer.
 * Enter (`openSymbol`) goes to the declaration's name, as a definition jump does (Go Back
