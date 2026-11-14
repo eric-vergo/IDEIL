@@ -110,7 +110,8 @@ for f in $flows; do
       w="$(mktemp -d /tmp/ideil-t1b-mailto.XXXXXX)"; mkdir -p "$w/docs"; cp tests/fixtures/web/web-mailto.html "$w/docs/index.html"
       printf '#!/bin/sh\necho "$1" >> "%s/opened.txt"\n' "$w" > "$w/open.sh"; chmod +x "$w/open.sh"; : >"$w/opened.txt"
       if run t1b_web_mailto "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$w/docs IDEIL_OPEN_URL=$w/open.sh" "$w"; then
-        if [ "$(cat "$w/opened.txt")" = "$(printf 'mailto:pressed@example.invalid\nmailto:blank@example.invalid')" ]; then rm -rf "$w"
+        # compared as a set: the two presses' opens may reach the opener in either order
+        if [ "$(LC_ALL=C sort "$w/opened.txt")" = "$(printf 'mailto:blank@example.invalid\nmailto:pressed@example.invalid')" ]; then rm -rf "$w"
         else echo "t1b: FAIL (mailto: the opener got $(tr '\n' ' ' <"$w/opened.txt"), want the two pressed addresses; $w)"; fail=1; fi
       fi ;;
     # FX-BP begin
