@@ -149,11 +149,10 @@ that is not installed (the project's warning says that). -/
 def banner (route toolchain : String) (elanReason : String := "") : Option String :=
   let what := s!"{leanOf toolchain} project{originNote elanReason}"
   match route with
-  | "beam" => some s!"{what}: IDEiL runs its Lean server with lean-beam. The kernel check, \
-      Verify, declaration marks and the audit need a project on Lean {ownVersion}."
-  | "plain" => some s!"{what}: IDEiL runs its Lean server. The kernel check, Verify, \
-      declaration marks and the audit need Lean {ownVersion}; the scratchpad and structured \
-      goals need lean-beam (Lean {beamVersion}+)."
+  | "beam" => some s!"{what}, on its own Lean server with lean-beam. Kernel check, Verify, \
+      declaration marks and the audit need Lean {ownVersion}."
+  | "plain" => some s!"{what}, on its own Lean server. Kernel check, Verify, declaration marks \
+      and the audit need Lean {ownVersion}; the scratchpad needs lean-beam ({beamVersion}+)."
   | _ => none
 
 /-- The warning for a project whose `lean-toolchain` names `toolchain`, which is not installed: the

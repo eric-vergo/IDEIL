@@ -86,7 +86,7 @@ class TestOtherToolchains(unittest.TestCase):
         a.wait_until(lambda x: "kernel: cpp (Lean v4.34.1)" in x.row(STATUS_ROW), "kernel item", 30)
         a.wait_until(lambda x: "check: n/a (Lean v4.34.1)" in x.row(STATUS_ROW), "check item", 30)
         # the message line wraps a long message over the rows above it
-        a.wait_until(lambda x: "Lean v4.34.1 project: IDEiL runs its Lean server" in x.text(),
+        a.wait_until(lambda x: "Lean v4.34.1 project, on its own Lean server" in x.text(),
                      "banner", 30)
 
     def test_no_toolchain_starts_nothing(self):

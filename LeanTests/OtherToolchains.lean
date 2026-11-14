@@ -76,11 +76,12 @@ def messages (check : Check) : IO Unit := do
      Limits.checkLabel "" == "check: n/a (external)") ""
   let plain := (Limits.banner "plain" "v4.34.1").getD ""
   check "limits: the plain route's banner: the version, what needs 4.35.0 and lean-beam"
-    (plain.startsWith "Lean v4.34.1 project: " && has plain "Verify" && has plain "4.35.0" &&
+    (plain.startsWith "Lean v4.34.1 project, on its own Lean server. " && has plain "Verify" &&
+     has plain "4.35.0" &&
      has plain "lean-beam") plain
   let beamB := (Limits.banner "beam" "v4.36.0-rc2" "elan's default").getD ""
   check "limits: the Beam route's banner says where the toolchain came from"
-    (beamB.startsWith "Lean v4.36.0-rc2 project (no lean-toolchain: elan's default): " &&
+    (beamB.startsWith "Lean v4.36.0-rc2 project (no lean-toolchain: elan's default), " &&
      has beamB "lean-beam" && !has beamB "scratchpad") beamB
   check "limits: no banner on IDEiL's own toolchain or a missing one"
     ((Limits.banner "own" "").isNone && (Limits.banner "missing" "v4.99.0").isNone) ""
