@@ -115,6 +115,7 @@ import LeanTests.FX8
 import LeanTests.MessageCaret
 import LeanTests.EngineStartMessages
 import LeanTests.NoSettingsFolder
+import LeanTests.LibraryPointer
 import LeanTests.GoalTiming
 import LeanTests.ThColor
 import LeanTests.ThRecipe
@@ -936,6 +937,7 @@ def main : IO UInt32 := units% do
   LeanTests.MessageCaret.run ck  -- the message and the caret drawn once
   LeanTests.EngineStartMessages.run ck  -- what an engine says while it starts
   LeanTests.NoSettingsFolder.run ck  -- a launch without a settings folder
+  LeanTests.LibraryPointer.run ck  -- the pointer over the Library page
   -- FX14 end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed{← notComparableNote}"

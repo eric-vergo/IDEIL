@@ -121,6 +121,7 @@ def shapeAt (s : State) (col row : Nat) (pt? : Option (Nat × Nat) := none) : Cu
   if let some h := s.barsPointer? col row then (if h then .pointingHand else .default) else
   if ThemeEditor.clickable s col row then .pointingHand else
   if Welcome.clickable s col row then .pointingHand else  -- the Welcome rows and their ×
+  if Library.clickable s col row then .pointingHand else  -- the Library page's buttons
   -- an image tab's toolbar
   if let some btn := s.imagePointer? col row then (if btn then .pointingHand else .default) else
   -- a Markdown preview's toolbar, headings and links
