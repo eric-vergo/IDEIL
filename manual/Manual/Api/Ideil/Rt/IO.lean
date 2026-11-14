@@ -23,7 +23,7 @@ shortTitle := "Rt.IO"
 {ref "arch-rt"}[The Runtime Layer]
 
 *Proved properties:* {ref "proved-IdeilProofs.Project.Tree"}[Workspace walks and symbolic links]:
-`walkEntry_descend`, `walkEntry_list`
+`walkEntry_descend`, `walkEntry_follow`, `walkEntry_list`
 
 {apiModule Ideil.Rt.IO}
 

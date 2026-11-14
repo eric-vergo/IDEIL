@@ -22,7 +22,12 @@ elan. This check fails, naming the file and line, when a suite could still reach
   F. the set-up itself: with a fake ELAN_HOME whose default is another toolchain and whose `lean`
      proxy answers for that default, sourcing env.sh (and calling the Python twin) from a folder with
      no lean-toolchain must give the checkout's toolchain first on PATH; home-isolate.sh must source
-     env.sh and `home_isolate.isolate` must call `pin_toolchain`.
+     env.sh and `home_isolate.isolate` must call `pin_toolchain`;
+  G. `elan default` run by any script, the exempt ones included: a script must not change the
+     machine's default toolchain. On macOS `scripts/bootstrap.sh --toolchain-only` also runs under a
+     scratch ELAN_HOME whose `elan` only records its arguments: it must install the checkout's
+     toolchain, never run `elan default`, and print the `elan default <toolchain>` command for those
+     who want it.
 
 The Lean test mains run the product's own resolution (IDEiL's toolchain by its folder, another one
 by its path) under the PATH their runner pinned; they are not scanned here.
@@ -79,6 +84,13 @@ LAKEFILE_WRITE = re.compile(r">\s*[\"']?[^\s\"';|&]*lakefile\.(?:toml|lean)|tee\
 PY_LAKEFILE_WRITE = re.compile(r"lakefile\.(?:toml|lean).*(?:[\"']w[\"']|write_text|writeFileSync)|"
                                r"(?:write_text|writeFileSync).*lakefile\.(?:toml|lean)")
 TOOLCHAIN_TEXT = re.compile(r"^[A-Za-z0-9._:/+-]+$")
+# `elan default` as a shell command (quoted text and comments are stripped first) or as the start
+# of a process call's argument list.
+SH_DEFAULT = re.compile(
+    r"(?:^|[;&|(!{`]|\$\(|\b(?:then|do|else|elif|if|while|until|exec|time|command|nice)\s)"
+    r"\s*(?:[A-Za-z_]\w*=(?:\"[^\"]*\"|'[^']*'|[^\s\"';|&]*)\s+)*"
+    r"(?:\S*/)?elan\s+default\b")
+PY_DEFAULT = re.compile(r"[\"'](?:\S*/)?elan[\"']\s*,\s*[\"']default[\"']")
 
 
 def strip_comment(line):
@@ -205,6 +217,48 @@ def fixture_findings(root):
     return bad, n, other
 
 
+def default_findings(root):
+    """The findings of rule G: `elan default` in any script (the exempt ones included), and the
+    bootstrap's toolchain step under a scratch ELAN_HOME (macOS)."""
+    bad = []
+    for rel, text in scripts(root).items():
+        if rel in CENTRAL:
+            continue
+        shell = rel.endswith(".sh")
+        for n, code, words in code_lines(text, shell):
+            rx = SH_DEFAULT if shell and words is not None else PY_DEFAULT
+            if rx.search(code if words is None else words):
+                bad.append(f"{rel}:{n}: runs `elan default` (the machine's default toolchain is "
+                           "the owner's; print the command instead)")
+    boot = os.path.join(root, "scripts", "bootstrap.sh")
+    if sys.platform != "darwin" or not os.path.exists(boot):
+        return bad
+    with open(os.path.join(root, "lean-toolchain"), encoding="utf-8") as fh:
+        own = fh.read().strip()
+    with tempfile.TemporaryDirectory(prefix="ideil-bootstrap-check.") as d:
+        elan, log = os.path.join(d, "elan"), os.path.join(d, "elan.log")
+        write(os.path.join(elan, "bin", "elan"), f'#!/bin/sh\necho "$*" >>"{log}"\n', 0o755)
+        write(log, "")
+        env = {"HOME": os.path.join(d, "home"), "ELAN_HOME": elan,
+               "PATH": os.path.join(elan, "bin") + ":/usr/bin:/bin"}
+        p = subprocess.run(["bash", boot, "--toolchain-only"], cwd=d, env=env,
+                           capture_output=True, text=True, timeout=60)
+        with open(log, encoding="utf-8") as fh:
+            calls = [ln.strip() for ln in fh if ln.strip()]
+        if p.returncode != 0:
+            bad.append(f"scripts/bootstrap.sh --toolchain-only: exit {p.returncode} "
+                       f"{p.stderr.strip()[-200:]!r}")
+        if f"toolchain install {own}" not in calls:
+            bad.append(f"scripts/bootstrap.sh: does not install {own} "
+                       f"(elan was called with {calls})")
+        if any(c.split()[:1] == ["default"] for c in calls):
+            bad.append(f"scripts/bootstrap.sh: ran `elan default` (elan was called with {calls})")
+        if f"elan default {own}" not in p.stdout:
+            bad.append(f"scripts/bootstrap.sh: does not print `elan default {own}` for those who "
+                       "want it as the default")
+    return bad
+
+
 def write(path, text, mode=0o644):
     """Write `text` to `path` (parents made) with permission bits `mode`."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -268,9 +322,11 @@ def check(root):
     s_bad, callers = script_findings(root)
     f_bad, n, other = fixture_findings(root)
     c_bad = setup_findings(root)
+    g_bad = default_findings(root)
     summary = (f"{callers} scripts call lean, lake or elan, {n} Lake projects in the fixtures "
-               f"({other} on their own toolchain, {len(EXEMPT_FIXTURES)} exempt), set-up pinned")
-    return s_bad + f_bad + c_bad, summary
+               f"({other} on their own toolchain, {len(EXEMPT_FIXTURES)} exempt), set-up pinned, "
+               "no `elan default`")
+    return s_bad + f_bad + c_bad + g_bad, summary
 
 
 OLD_ENV_SH = ('export PATH="${ELAN_HOME:-$HOME/.elan}/bin:$PATH"\n'
@@ -300,6 +356,13 @@ def selftest():
             "tests/l_mk.sh": ('source scripts/env.sh\nprintf \'name = "x"\\n\' > "$d/lakefile.toml"\n'
                               'cp lean-toolchain "$d/lean-toolchain"\n'),
             "tests/m_assign.sh": 'command -v "$lake" || lake=lake\n',                       # A
+            # G
+            "tests/n_default.py": 'import subprocess\nsubprocess.run(["elan", "default", "x"])\n',
+            "tests/o_hint.sh": 'echo "to make it the default: elan default x"  # elan default\n',
+            # G, in an exempt file: the planted bootstrap runs only the scratch `elan`
+            "scripts/bootstrap.sh": 'set -e\n[ "$1" = --toolchain-only ]\n'
+                                    'elan toolchain install leanprover/lean4:v4.35.0\n'
+                                    'elan default leanprover/lean4:v4.35.0\n',
             "tests/fixtures/good/lakefile.toml": 'name = "g"\n',
             "tests/fixtures/good/lean-toolchain": "leanprover/lean4:v4.35.0\n",
             "tests/fixtures/other/lakefile.toml": 'name = "o"\n',
@@ -313,11 +376,12 @@ def selftest():
         found, _ = check(d)
         got = sorted({f.split(":")[0] for f in found})
         want = sorted(["tests/b_bare.sh", "tests/c_elan.sh", "tests/g_path.sh", "tests/i_test.py",
-                       "tests/k_mk.sh", "tests/m_assign.sh", "tests/fixtures/bad",
+                       "tests/k_mk.sh", "tests/m_assign.sh", "tests/n_default.py",
+                       "scripts/bootstrap.sh", "tests/fixtures/bad",
                        "tests/fixtures/garbage/lean-toolchain", "scripts/env.sh",
                        "scripts/home-isolate.sh"])
         if sys.platform != "darwin":
-            want = [w for w in want if not w.startswith("scripts/")]
+            want = [w for w in want if not w.startswith("scripts/") or w == "scripts/bootstrap.sh"]
         if got != want:
             print(f"toolchain-suites selftest: FAIL (named {got}, want {want})")
             for f in found:

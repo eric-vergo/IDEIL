@@ -139,14 +139,15 @@ def headerOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
   if !t.isEmpty then
     let b := G.pt t
     out := out.push (.rect b.x b.y b.w b.h th.editor.bg)
-    let ts := tools t.w
+    let ts := tools t.w (importing s)
     for (x, label, tool) in ts do
       let r := inset (G.pt ⟨t.x + x, t.y, label.length, 1⟩) 0 1
-      out := out ++ button s r ((label.drop 1).dropEnd 1).toString (tool == .save) 12
+      out := out ++ button s r ((label.drop 1).dropEnd 1).toString
+        (tool == .save || tool == .accept) 12
     -- the name and the counts as text over their cells; the Mode switch as a segmented control
     -- (the shown mode filled) and Follow macOS as a button marked when on
     let mode := shownMode s
-    let mut ix := infoX t.w
+    let mut ix := infoX t.w (importing s)
     for (txt, c?) in toolbarParts s t.w fs? do
       let n := txt.length
       let ir := G.pt ⟨t.x + ix, t.y, if c?.isSome then n else t.w - min t.w ix, 1⟩
@@ -564,7 +565,7 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
   let rg := G.rg
   let mut out : Array (String × PxRect) := #[]
   if !rg.toolbar.isEmpty then
-    for (x, label, _) in tools rg.toolbar.w do
+    for (x, label, _) in tools rg.toolbar.w (importing s) do
       out := out.push (s!"theme.button:{((label.drop 1).dropEnd 1).toString}",
         G.pt ⟨rg.toolbar.x + x, rg.toolbar.y, label.length, 1⟩)
     for (x, w, c) in headerCtls s rg.toolbar.w do

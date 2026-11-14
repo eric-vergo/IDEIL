@@ -9,11 +9,13 @@ import Ideil.Project.Tree
 
 Properties of `Ideil.Project.Tree.walkEntry`, the one decision every workspace walk (Go to File,
 Find and Replace in Files, the sorry scan) makes about an entry of a listed directory: a walk
-descends only into what `lstat` (which never follows a link) reports as a directory, so a link to
-a folder is never followed and a link cycle cannot trap a walk; a link is listed only when it
-names a file whose real path lies below the workspace's real path. The statements are about the
-`IO` definition, for whatever the system calls return; that `lstat`, `stat` and `realpath(3)` do
-what their names say is the C side's part.
+descends as into a real directory only into what `lstat` (which never follows a link) reports as
+a directory; it follows a link into a directory, or lists a link, only when the link's real path
+(every link along it resolved) lies inside the workspace's real path (`insideReal`), so nothing
+outside the workspace is reached through a link. The statements are about the `IO` definition,
+for whatever the system calls return; that `lstat`, `stat` and `realpath(3)` do what their names
+say is the C side's part. That each real directory is walked once (`walkCapped`'s set of real
+paths), which makes a link cycle end, is not proved here: `walkCapped` is `partial`.
 
 `Ideil.Rt.IO.removeAll`, the permanent delete, is `partial` (its recursion depth is the folder's),
 so its rule (a link anywhere in the tree is unlinked, nothing behind it is touched) is not proved
@@ -21,9 +23,14 @@ here.
 
 ## Main statements
 
-* `IdeilProofs.Project.Tree.walkEntry_descend`: a walk descends only into an `lstat` directory.
+* `IdeilProofs.Project.Tree.walkEntry_descend`: a walk descends as into a real directory only into
+  an `lstat` directory.
+* `IdeilProofs.Project.Tree.walkEntry_follow`: a walk follows a link into a directory only when the
+  link's real path lies inside the workspace's.
 * `IdeilProofs.Project.Tree.walkEntry_list`: a listed entry is an `lstat` file, or a link whose
-  real path lies below the workspace's.
+  real path lies inside the workspace's.
+* `IdeilProofs.Project.Tree.insideReal_iff`: inside means the workspace's real path itself or a
+  path below it (a sibling sharing its prefix is outside).
 -/
 
 namespace IdeilProofs.Project.Tree
@@ -72,89 +79,109 @@ private theorem runIO_map {α β : Type} (f : α → β) (x : IO α) (w : Void I
   generalize x w = r
   cases r <;> rfl
 
-/-- What a walk's answer other than `none` rests on. -/
+/-- What a walk's answer other than `skip` rests on. -/
 private theorem walk_ok (rootReal : String) (p : System.FilePath) (w : Void IO.RealWorld)
-    (r : Option Bool) (w' : Void IO.RealWorld) (h : runIO (walkEntry rootReal p) w = .ok r w')
-    (hr : r ≠ none) :
+    (r : WalkEntry) (w' : Void IO.RealWorld) (h : runIO (walkEntry rootReal p) w = .ok r w')
+    (hr : r ≠ .skip) :
     ∃ st w₁, runIO (Ideil.Rt.IO.lstat p) w = .ok st w₁ ∧
-      ((st.kind = .dir ∧ r = some true) ∨ (st.kind = .file ∧ r = some false) ∨
-        (st.kind = .link ∧ r = some false ∧ ∃ real w₂ w₃,
-          runIO (ConfigDir.canonical p.toString) w₂ = .ok real w₃ ∧
-          real.startsWith (rootReal ++ "/") = true)) := by
+      ((st.kind = .dir ∧ r = .dir) ∨ (st.kind = .file ∧ r = .file) ∨
+        (st.kind = .link ∧ ∃ real w₂ w₃,
+          runIO (ConfigDir.realPath? p.toString) w₂ = .ok (some real) w₃ ∧
+          insideReal rootReal real = true ∧ (r = .file ∨ r = .linkDir real))) := by
   unfold walkEntry at h
-  simp only [runIO_bind, runIO_tryCatch] at h
+  simp only [runIO_bind, runIO_tryCatch, runIO_map] at h
   rcases hl : runIO (Ideil.Rt.IO.lstat p) w with ⟨st, w1⟩ | ⟨e, w1⟩
   · rw [hl] at h
-    simp only [ExceptT.run_pure, runIO_pure, EarlyReturn.runK] at h
     refine ⟨st, w1, rfl, ?_⟩
-    rcases hk : st.kind <;> simp only [hk] at h
-    · simp only [runIO_pure, EST.Out.ok.injEq] at h
-      exact Or.inr (Or.inl ⟨rfl, h.1.symm⟩)
-    · simp only [runIO_pure, EST.Out.ok.injEq] at h
-      exact Or.inl ⟨rfl, h.1.symm⟩
-    · simp only [runIO_pure, EST.Out.ok.injEq] at h
-      exact absurd h.1.symm hr
-    · simp only [runIO_bind, runIO_tryCatch, runIO_map] at h
-      split at h
-      · rename_i x w2 hx
-        split at hx
-        · simp only [EST.Out.ok.injEq] at hx
-          obtain ⟨rfl, rfl⟩ := hx
-          split at h
-          · split at h
-            · simp only [runIO_pure, EST.Out.ok.injEq] at h; exact absurd h.1.symm hr
-            · simp only [runIO_bind] at h
-              split at h
-              · rename_i real w3 hreal
-                simp only [runIO_pure, EST.Out.ok.injEq] at h
-                split at h
-                · rename_i hs
-                  exact Or.inr (Or.inr ⟨rfl, h.1.symm, real, _, w3, hreal, hs⟩)
-                · exact absurd h.1.symm hr
-              · simp at h
-          · simp only [runIO_pure, EST.Out.ok.injEq] at h; exact absurd h.1.symm hr
-        · simp only [runIO_pure, EST.Out.ok.injEq] at hx
-          obtain ⟨rfl, rfl⟩ := hx
-          simp only [runIO_pure, EST.Out.ok.injEq] at h
+    rcases hk : st.kind <;> simp only [hk, runIO_pure, EST.Out.ok.injEq] at h
+    · exact Or.inr (Or.inl ⟨rfl, h.1.symm⟩)
+    · exact Or.inl ⟨rfl, h.1.symm⟩
+    · exact absurd h.1.symm hr
+    · refine Or.inr (Or.inr ⟨rfl, ?_⟩)
+      simp only [runIO_bind] at h
+      rcases hp : runIO (ConfigDir.realPath? p.toString) w1 with ⟨real?, w2⟩ | ⟨e, w2⟩
+      · rw [hp] at h
+        rcases real? with _ | real
+        · simp only [runIO_pure, EST.Out.ok.injEq] at h
           exact absurd h.1.symm hr
-      · simp at h
+        · simp only at h
+          split at h
+          · rename_i hin
+            refine ⟨real, w1, w2, hp, hin, ?_⟩
+            simp only [runIO_bind, runIO_tryCatch, runIO_map] at h
+            split at h
+            · rename_i x w3 hx
+              split at hx
+              · simp only [EST.Out.ok.injEq] at hx
+                obtain ⟨rfl, rfl⟩ := hx
+                split at h <;> simp only [runIO_pure, EST.Out.ok.injEq] at h
+                · exact Or.inr h.1.symm
+                · exact Or.inl h.1.symm
+                · exact absurd h.1.symm hr
+              · simp only [runIO_pure, EST.Out.ok.injEq] at hx
+                obtain ⟨rfl, rfl⟩ := hx
+                simp only [runIO_pure, EST.Out.ok.injEq] at h
+                exact absurd h.1.symm hr
+            · simp at h
+          · simp only [runIO_pure, EST.Out.ok.injEq] at h
+            exact absurd h.1.symm hr
+      · rw [hp] at h
+        simp at h
   · rw [hl] at h
-    simp only [EarlyReturnT.return, throw, throwThe] at h
-    split at h
-    · rename_i a s ha
-      change EST.Out.ok (Except.error none) w1 = _ at ha
-      simp only [EST.Out.ok.injEq] at ha
-      obtain ⟨rfl, rfl⟩ := ha
-      simp only [EarlyReturn.runK, runIO_pure, EST.Out.ok.injEq] at h
-      exact absurd h.1.symm hr
-    · rename_i ha
-      change EST.Out.ok (Except.error none) w1 = _ at ha
-      simp at ha
+    simp only [runIO_pure, EST.Out.ok.injEq] at h
+    exact absurd h.1.symm hr
 
-/-- A walk descends into the entry `p` only when `lstat p` (which does not follow a link) reports
-a directory. -/
+/-- A walk descends into the entry `p` as a real directory only when `lstat p` (which does not
+follow a link) reports a directory. -/
 theorem walkEntry_descend (rootReal : String) (p : System.FilePath) (w w' : Void IO.RealWorld)
-    (h : walkEntry rootReal p w = .ok (some true) w') :
+    (h : walkEntry rootReal p w = .ok .dir w') :
     ∃ st w₁, Ideil.Rt.IO.lstat p w = .ok st w₁ ∧ st.kind = .dir := by
-  obtain ⟨st, w₁, hl, hk⟩ := walk_ok rootReal p w (some true) w' h (by simp)
+  obtain ⟨st, w₁, hl, hk⟩ := walk_ok rootReal p w .dir w' h (by simp)
   refine ⟨st, w₁, hl, ?_⟩
-  rcases hk with ⟨hk, -⟩ | ⟨-, hr⟩ | ⟨-, hr, -⟩
+  rcases hk with ⟨hk, -⟩ | ⟨-, hr⟩ | ⟨_, _, _, _, _, _, hr⟩
   · exact hk
   · simp at hr
+  · rcases hr with hr | hr <;> simp at hr
+
+/-- A walk follows the entry `p` into the directory `real` only when `lstat p` reports a link
+whose real path (`ConfigDir.realPath?`, every link along it resolved) is `real` and lies inside
+the workspace's real path (`insideReal`). -/
+theorem walkEntry_follow (rootReal real : String) (p : System.FilePath)
+    (w w' : Void IO.RealWorld) (h : walkEntry rootReal p w = .ok (.linkDir real) w') :
+    ∃ st w₁, Ideil.Rt.IO.lstat p w = .ok st w₁ ∧ st.kind = .link ∧ ∃ w₂ w₃,
+      ConfigDir.realPath? p.toString w₂ = .ok (some real) w₃ ∧
+      insideReal rootReal real = true := by
+  obtain ⟨st, w₁, hl, hk⟩ := walk_ok rootReal p w (.linkDir real) w' h (by simp)
+  refine ⟨st, w₁, hl, ?_⟩
+  rcases hk with ⟨-, hr⟩ | ⟨-, hr⟩ | ⟨hk, real', w₂, w₃, hreal, hin, hr⟩
   · simp at hr
+  · simp at hr
+  · rcases hr with hr | hr
+    · simp at hr
+    · simp only [WalkEntry.linkDir.injEq] at hr
+      subst hr
+      exact ⟨hk, w₂, w₃, hreal, hin⟩
 
 /-- A walk lists the entry `p` only when `lstat p` reports a file, or reports a link whose real
-path (`ConfigDir.canonical`) starts with the workspace's real path and a `/`. -/
+path (`ConfigDir.realPath?`) lies inside the workspace's real path (`insideReal`). -/
 theorem walkEntry_list (rootReal : String) (p : System.FilePath) (w w' : Void IO.RealWorld)
-    (h : walkEntry rootReal p w = .ok (some false) w') :
+    (h : walkEntry rootReal p w = .ok .file w') :
     ∃ st w₁, Ideil.Rt.IO.lstat p w = .ok st w₁ ∧
       (st.kind = .file ∨ (st.kind = .link ∧ ∃ real w₂ w₃,
-        ConfigDir.canonical p.toString w₂ = .ok real w₃ ∧ real.startsWith (rootReal ++ "/"))) := by
-  obtain ⟨st, w₁, hl, hk⟩ := walk_ok rootReal p w (some false) w' h (by simp)
+        ConfigDir.realPath? p.toString w₂ = .ok (some real) w₃ ∧
+        insideReal rootReal real = true)) := by
+  obtain ⟨st, w₁, hl, hk⟩ := walk_ok rootReal p w .file w' h (by simp)
   refine ⟨st, w₁, hl, ?_⟩
-  rcases hk with ⟨-, hr⟩ | ⟨hk, -⟩ | ⟨hk, -, real, w₂, w₃, hreal, hs⟩
+  rcases hk with ⟨-, hr⟩ | ⟨hk, -⟩ | ⟨hk, real, w₂, w₃, hreal, hin, -⟩
   · simp at hr
   · exact Or.inl hk
-  · exact Or.inr ⟨hk, real, w₂, w₃, hreal, hs⟩
+  · exact Or.inr ⟨hk, real, w₂, w₃, hreal, hin⟩
+
+/-- `insideReal` holds of the workspace's real path itself and of a path below it, and of
+nothing else: a sibling folder whose name starts with the workspace's is outside. -/
+theorem insideReal_iff (rootReal real : String) :
+    insideReal rootReal real = true ↔
+      (real = rootReal ∨ real.startsWith (Ideil.Core.Path.withSlash rootReal) = true) := by
+  simp [insideReal]
 
 end IdeilProofs.Project.Tree

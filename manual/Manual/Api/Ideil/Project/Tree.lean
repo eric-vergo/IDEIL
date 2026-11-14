@@ -22,9 +22,16 @@ shortTitle := "Project.Tree"
 *Layer:* {ref "api-layer-project"}[Project] · *Architecture:* {ref "arch-project"}[Project Services]
 
 *Proved properties:* {ref "proved-IdeilProofs.Project.Tree"}[Workspace walks and symbolic links]:
-`walkEntry_descend`, `walkEntry_list`
+`insideReal_iff`, `walkEntry_descend`, `walkEntry_follow`, `walkEntry_list`
 
 {apiModule Ideil.Project.Tree}
+
+# Types
+%%%
+tag := "api-Ideil.Project.Tree-types"
+%%%
+
+{apiDecl Ideil.Project.Tree.WalkEntry}
 
 # Definitions
 %%%
@@ -32,6 +39,8 @@ tag := "api-Ideil.Project.Tree-defs"
 %%%
 
 {apiDecl Ideil.Project.Tree.listEntries}
+
+{apiDecl Ideil.Project.Tree.insideReal}
 
 {apiDecl Ideil.Project.Tree.walkEntry}
 

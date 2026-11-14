@@ -218,7 +218,7 @@ def doReplace (s : State) : State × Array Cmd := Id.run do
   let id := s.search.nextId
   s := s.setSearch fun st => { st with nextId := id + 1, pendingReplace := some (id, nb, fb) }
   return (s.withMessage "Replacing in files…",
-    cmds.push (.io (.replaceInFiles id disk r s.search.toQuery)))
+    cmds.push (.io (.replaceInFiles id s.search.root disk r s.search.toQuery)))
 
 /-- Replace in Files: the query (when none), the replacement, the confirmation, then replace. -/
 def replaceInFilesCmd (s : State) : State × Array Cmd :=

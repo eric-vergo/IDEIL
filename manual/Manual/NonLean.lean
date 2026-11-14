@@ -820,11 +820,12 @@ file := "Build-bundle-and-gate-scripts"
   Toolchain gate: no suite can pick up the toolchain `elan default` names: bare `lean` / `lake`
   outside the toolchain set-up (env.sh, home-isolate.sh, `home_isolate.py`), bare `elan`, elan's
   proxies ahead of the pinned toolchain on PATH, a fixture or a script-made project without a
-  lean-toolchain, and a probe of the set-up under a fake elan whose default is another toolchain.
-  Why not Lean: Python, not Lean: a gate over plain source text and two shell probes that must run
-  without a build. Licence: Apache-2.0. Defines `strip_comment`, `code_lines`, `bare_calls`,
-  `scripts`, `script_findings`, `fixture_findings`, `write`, `setup_findings`, `check`, `selftest`,
-  `main`.
+  lean-toolchain, a probe of the set-up under a fake elan whose default is another toolchain, and
+  `elan default` in any script (the bootstrap's toolchain step run under a scratch `ELAN_HOME`).
+  Why not Lean: Python, not Lean: a gate over plain source text and three shell probes that must
+  run without a build. Licence: Apache-2.0. Defines `strip_comment`, `code_lines`, `bare_calls`,
+  `scripts`, `script_findings`, `fixture_findings`, `default_findings`, `write`, `setup_findings`,
+  `check`, `selftest`, `main`.
 
 : `scripts/elan-default-check.sh` (code)
 
@@ -1179,8 +1180,8 @@ file := "Generators"
   library, with no build step, and writes a Lean source file. Licence: Apache-2.0. Defines
   `ExtractError`, `round_half_up`, `round_float`, `Col`, `blend_hex`, `Minified`, `Registry`,
   `Expr`, `Theme`, `mapping_keys`, `Source`, `resolve`, `extract`, `rows_of`, `lean_str`, `emit`,
-  `dump_snapshot`, `load_snapshot`, `snapshot_from_lean`, `diff`, `print_diff`, `self_test`, `lum`,
-  `installed`, `pick_preset`, `main`.
+  `emit_key_map`, `dump_snapshot`, `load_snapshot`, `snapshot_from_lean`, `diff`, `print_diff`,
+  `self_test`, `lum`, `installed`, `pick_preset`, `main`.
 
 : `scripts/gen-vt-fixtures.py` (code)
 
@@ -2108,8 +2109,8 @@ file := "Test-data"
 : `tests/fixtures/**` (fixture)
 
   Inputs of the test suites: Lean projects and files, Markdown, images, VT recordings, web pages,
-  manifests, a miniature VS Code install, highlighting samples in other languages. Why not Lean:
-  Test inputs in the formats under test. Licence: Apache-2.0.
+  manifests, a miniature VS Code install, synthetic VS Code colour themes, highlighting samples in
+  other languages. Why not Lean: Test inputs in the formats under test. Licence: Apache-2.0.
 
 : `tests/engine/fixtures/**` (fixture)
 

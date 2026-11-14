@@ -335,7 +335,7 @@ def pathRows (q : QuickPickState) (d : System.FilePath) : Nat × Array PickItem 
       #[{ label := "[Open this folder]", detail := ds, action := .openFolder d }] else #[]) ++
     (if ds == "/" then #[] else
       #[{ label := "..", detail := "parent folder", action := .descend (d.parent.getD "/") }])
-  let es := q.pathEntries.filter fun (_, isDir) => isDir || q.pathKind == .file
+  let es := q.pathEntries.filter fun (_, isDir) => isDir || q.pathKind != .folder
   let items := es.map fun (n, isDir) =>
     if isDir then ({ label := n ++ "/", action := .descend (d / n) } : PickItem)
     else { label := n, action := .openPath (d / n) }

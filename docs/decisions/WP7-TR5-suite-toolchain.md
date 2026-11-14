@@ -65,8 +65,9 @@ the lock-free checks (it runs the same suites in the same checkout).
 - `tests/fixtures/v3review` has no `lean-toolchain`: it is the golden reference folder, and a file there adds a row
   to the explorer every golden shows. It runs no Lake build, and the app's `lean` in a project without
   `lean-toolchain` is the pinned toolchain on PATH. A golden re-baseline may add the file and drop the exception.
-- `scripts/bootstrap.sh` sets up a new machine (installs elan and the toolchain, names a default there); it is not a
-  suite.
+- `scripts/bootstrap.sh` sets up a new machine (installs elan and the pinned toolchain, leaves the default alone and
+  prints how to set it); it is not a suite. Rule G of `scripts/toolchain-suites-check.py` keeps `elan default` out of
+  it and every other script.
 
 ## Defaults taken, pending the owner's review
 1. The proof's default is the toolchain `tests/fixtures/beam436` names (4.36.0-rc2), as the plan says; when that

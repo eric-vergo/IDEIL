@@ -666,7 +666,9 @@ private def part5 (check : Check) : IO Unit := do
   check "M2 tree: Delete… opens the dialog [Delete] [Cancel] with Cancel selected"
       ((gD1.dialog?.map fun d => (d.title, d.buttons.map (·.1), d.sel)) ==
         some ("Delete", #["Delete", "Cancel"], 1) &&
-    (gD1.dialog?.map (·.body)) == some #["Delete ok.lean?", "This cannot be undone."])
+    (gD1.dialog?.map (·.body)) ==
+      some #["Are you sure you want to permanently delete 'ok.lean'?",
+        "This action is irreversible!"])
     s!"{repr (gD1.dialog?.map (·.body))}"
   let (gD2, cD2) := evs gD1 (click (dialogButtonCell gD1 1).1 (dialogButtonCell gD1 1).2)
   check "M2 tree: [Cancel] keeps everything"
@@ -857,7 +859,8 @@ private def part6 (check : Check) : IO Unit := do
   let (x25, _) := evs x24 (click delCell.1 delCell.2)
   check "M2 script: the Delete dialog about the folder"
       ((x25.dialog?.map (·.body)) ==
-        some #["Delete new-folder and everything in it?", "This cannot be undone."]) ""
+        some #["Are you sure you want to permanently delete 'new-folder' and its contents?",
+          "This action is irreversible!"]) ""
   let cancelCell := dialogButtonCell x25 1
   let deleteCell := dialogButtonCell x25 0
   pin "[Cancel]" s!"mouse press {cancelCell.1} {cancelCell.2}"
@@ -925,10 +928,10 @@ private def part7 (check : Check) : IO Unit := do
   let (p8, _) := evs (evs p7 (click 5 2 .right)).1 (click 7 7)
   let drc := (p8.dialog?.map fun d => d.rect 120 40).getD {}
   check
-      "M2 pty: the Delete dialog at 120×40: x 47..72, rows 17..21; [Delete] 54..61, [Cancel] \
-            63..70 on row 20 (click 56 21 / 65 21)"
-    (drc == ⟨47, 17, 26, 5⟩ && dialogButtonCell p8 0 == (55, 20) && dialogButtonCell p8 1 ==
-        (64, 20)) s!"{repr drc} {dialogButtonCell p8 0} {dialogButtonCell p8 1}"
+      "M2 pty: the Delete dialog at 120×40: x 30..88, rows 17..21; [Delete] 70..77, [Cancel] \
+            79..86 on row 20 (click 72 21 / 81 21)"
+    (drc == ⟨30, 17, 59, 5⟩ && dialogButtonCell p8 0 == (71, 20) && dialogButtonCell p8 1 ==
+        (80, 20)) s!"{repr drc} {dialogButtonCell p8 0} {dialogButtonCell p8 1}"
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do

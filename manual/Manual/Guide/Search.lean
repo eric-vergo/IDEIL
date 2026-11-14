@@ -159,7 +159,9 @@ Find in Files: the matches of `omega`, grouped by file.
 
 The search reads the files on disk, but for a file open in a tab it uses the tab's text, so
 unsaved changes are found. It skips `.lake`, `.git` and `node_modules`, files larger than 2 MB,
-binary files and files that are not UTF-8. The results appear while the search runs, the first as
+binary files and files that are not UTF-8. It follows a symbolic link only when what the link
+names lies inside the folder (see {ref "explorer-files"}[Explorer files]); nothing outside the
+folder is searched. The results appear while the search runs, the first as
 soon as a file has one, and the count on the tab grows with them. The search stops after 20,000
 matches (VS Code's limit); a last row then says `Results cut at 20,000`, and a more specific query
 finds the rest.
@@ -182,5 +184,7 @@ tag := "replace-in-files"
 {kbd}[Cmd-Shift-H] ({cmd}[Search: Replace in Files…]) asks for the query (when there is no search
 yet), then for the replacement, then confirms in a dialog: `Replace 12 matches in 3 files?`. Open
 files are changed in their tabs, as one undo step each, and stay unsaved until you save them;
-the other files are rewritten on disk directly, keeping their line endings. The search then runs
-again. The replacement may use `$1`, `$&` and `$$` when `.*` is on.
+the other files are rewritten on disk directly, keeping their line endings. A file is written only
+when its real path (every symbolic link resolved) lies inside the folder, checked again just
+before the write, so a link changed after the search cannot send the replacement outside the
+folder. The search then runs again. The replacement may use `$1`, `$&` and `$$` when `.*` is on.

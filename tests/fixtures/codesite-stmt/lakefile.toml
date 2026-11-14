@@ -1,0 +1,10 @@
+# The informal-statements fixture of the generated blueprint site (LeanTests/AutoBlueprint.lean,
+# `statements`): a leanblueprint folder whose TeX states `tex_thm` (with a macro and a chapter it
+# inputs), LeanArchitect-style `@[blueprint (statement := …)]` attributes, a docstring with math,
+# one without, and a hostile statement. No dependencies; the test builds a copy.
+name = "stmtfix"
+defaultTargets = ["StmtFix"]
+
+[[lean_lib]]
+name = "StmtFix"
+globs = ["StmtFix.*"]

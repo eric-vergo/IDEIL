@@ -8,6 +8,10 @@ Python because it reads third-party formats (VS Code's theme JSON, the minified 
 bundle and extension manifests) with regular expressions and the standard library, with no build
 step, and writes a Lean source file.
 
+The Lean file also holds the slot mapping itself (`keyMap`: keys, flags, the surface, the token
+fallbacks of TOKEN_FALLBACK; `nullFallbacks`), which IDEiL's VS Code theme import and export
+(Ideil/Project/ThemeImport.lean) read and write theme files with.
+
 Two halves:
 
 * The product is generated from a vendored snapshot, `vendor/vscode-theme/vscode-<version>.json`
@@ -873,6 +877,24 @@ NULL_FALLBACK = {
 }
 
 
+# The importer's fallbacks for a token slot (Ideil/Project/ThemeImport.lean): scope stacks tried in
+# order, below `source.lean4` and by scope prefix as the slot's own, when no token rule of an
+# imported theme matches the slot's own stack. The presets do not use them.
+TOKEN_FALLBACK = {
+    "tokKeyword": ["keyword.control", "storage.type", "storage"],
+    "tokHashCommand": ["keyword.control.directive", "keyword.control", "meta.preprocessor"],
+    "tokDocComment": ["comment.block", "comment"],
+    "tokInterp": ["punctuation.definition.template-expression", "keyword"],
+    "tokChar": ["constant.character", "string"],
+    "tokNumber": ["constant.numeric", "constant"],
+    "tokAttribute": ["entity.other.attribute-name", "keyword"],
+    "tokSorry": ["invalid"],
+    "semFunction": ["support.function", "entity.name"],
+    "semVariable": ["variable", "support.variable"],
+    "semProperty": ["variable.other.object.property", "support.variable.property", "variable"],
+}
+
+
 def mapping_keys(slots=SLOTS):
     """Every key the slot mapping resolves (fg, bg, base, and the editor background)."""
     ks = {E}
@@ -1093,7 +1115,11 @@ def emit(snap):
     o.append("* `Row`: one slot of one preset.")
     o.append("* `dark2026Rows`, `darkModernRows`, `light2026Rows`, `darkPlusVsRows`, `lightPlusVsRows`:")
     o.append("  the five presets' tables, one row per `ThemeSlot` in the generator's slot order.")
-    o.append("* `vsCodeVersion`: the VS Code release the values come from.\n")
+    o.append("* `vsCodeVersion`: the VS Code release the values come from.")
+    o.append("* `keyMap`, `KeyRow`: the slot mapping itself (keys, flags, the surface, token "
+             "fallbacks), which")
+    o.append("  `Ideil.Project.ThemeImport` reads and writes VS Code theme files with; "
+             "`nullFallbacks`.\n")
     o.append("## References\n")
     o.append("* `docs/decisions/WP5-V2-dark-2026.md`: the slot mapping and the blending.")
     o.append("* `docs/decisions/WP6-X2-theme-sync.md`: the vendored snapshot and the sync check.\n-/\n")
@@ -1147,8 +1173,54 @@ def emit(snap):
                 fields.append("new := true")
             o.extend(wrap_row(fields, i + 1 == len(rows)))
         o.append("")
+    o.extend(emit_key_map(wrap_row))
     o.append("end Ideil.UI.ThemeVsCode")
     return "\n".join(o) + "\n"
+
+def emit_key_map(wrap_row):
+    """The Lean lines of the slot mapping itself (`KeyRow`, `keyMap`, `nullFallbacks`): the keys an
+    imported VS Code theme is read through and an exported one written with (`wrap_row` lays out a
+    table row as `emit` does).
+    """
+    o = []
+    o.append("/-- One theme slot's VS Code keys: the mapping the tables above are generated with, "
+             "which an\nimported VS Code theme is read through and an exported one written with\n"
+             "(`Ideil.Project.ThemeImport`). Empty strings stand for \"no key\". -/\n"
+             "structure KeyRow where\n"
+             "  /-- The theme slot. -/\n  slot : ThemeSlot\n"
+             "  /-- The key of the foreground (the forms of `Row.fgKey`). -/\n"
+             "  fgKey : String := \"\"\n"
+             "  /-- The key of the background (the forms of `Row.fgKey`). -/\n"
+             "  bgKey : String := \"\"\n"
+             "  /-- The mapping's own font flags, space-separated (a token rule's `fontStyle` "
+             "comes on top). -/\n"
+             "  flags : String := \"\"\n"
+             "  /-- The key of the surface the slot is drawn on: alpha colours are blended onto "
+             "its value. -/\n"
+             "  base : String := \"\"\n"
+             "  /-- For a token slot: scope stacks tried in order when no token rule matches "
+             "`fgKey`'s. -/\n"
+             "  tokenAlt : Array String := #[]\n"
+             "deriving Repr, BEq, Inhabited\n")
+    o.append("/-- The slot mapping, one row per slot in the generator's slot order. -/")
+    o.append("def keyMap : Array KeyRow := #[")
+    for i, (slot, fk, bk, flags, base, _) in enumerate(SLOTS):
+        fields = [f"slot := .{slot}"]
+        for k, v in (("fgKey", fk), ("bgKey", bk), ("flags", flags), ("base", base)):
+            if v:
+                fields.append(f"{k} := {lean_str(v)}")
+        if slot in TOKEN_FALLBACK:
+            fields.append("tokenAlt := #[" + ", ".join(lean_str(x) for x in TOKEN_FALLBACK[slot]) + "]")
+        o.extend(wrap_row(fields, i + 1 == len(SLOTS)))
+    o.append("")
+    o.append("/-- Where VS Code takes a colour from when a theme has none at all for its key (null): "
+             "`(key,\nfallback key)`. -/")
+    o.append("def nullFallbacks : Array (String × String) := #[")
+    items = list(NULL_FALLBACK.items())
+    for i, (k, v) in enumerate(items):
+        o.append(f"  ({lean_str(k)}, {lean_str(v)})" + ("]" if i + 1 == len(items) else ","))
+    o.append("")
+    return o
 
 # ---------------------------------------------------------------------------------------------
 # Snapshot files

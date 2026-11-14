@@ -129,7 +129,9 @@ def raylibPin : String × Array (String × String) :=
     ("include/rlgl.h", "424d6d7ac018d94cc137b2b489b004aa6ac20045955ebef1c9d2ccfd3ee9bc8e")])
 
 /-- Fails unless the raylib at `pfx` is the pinned one (`raylibPin`): the version, then every
-file's sha256 (one `shasum` run). The error names each difference and the pin's place. -/
+file's sha256 (one `shasum` run). The error's first line names each difference (what was found,
+what the pin expects); the lines after it name the pin's place and the exact step that moves the
+pin to the raylib found, once that raylib has been reviewed. -/
 def raylibCheck (pfx : String) : IO Unit := do
   let (version, files) := raylibPin
   let header : System.FilePath := pfx ++ "/include/raylib.h"
@@ -149,8 +151,13 @@ def raylibCheck (pfx : String) : IO Unit := do
     for ((f, want), got) in files.zip sums.toArray do
       unless got == want do problems := problems.push s!"{f}: sha256 {got}, the pin is {want}"
   unless problems.isEmpty do
+    let quoted := " ".intercalate (paths.map fun f => s!"'{f}'").toList
     throw <| IO.userError <| s!"raylib at {pfx} is not the pinned build " ++
-      s!"(lakefile.lean `raylibPin`): " ++ ", ".intercalate problems.toList
+      s!"(lakefile.lean `raylibPin`): " ++ ", ".intercalate problems.toList ++
+      s!"\nTo build with this raylib after reviewing it, update the pin in lakefile.lean: in " ++
+      s!"`raylibPin` set the version to \"{found}\" (RAYLIB_VERSION in {header}) and each " ++
+      s!"file's sha256 to what\n  shasum -a 256 {quoted}\nprints, then check the pin with " ++
+      s!"`lake build raylib_pin` (scripts/build-manifest.py reads the same lines)."
 -- PV3 end
 
 /-- The headers that `file` includes with `#include "…"`, transitively. Each name is resolved as
@@ -891,6 +898,9 @@ test_libs
   -- FX5 begin
   | FX5LinksTests FX5Links  -- symbolic links in removal, the Trash fallback and the tree walks
   -- FX5 end
+  -- FX8 begin
+  | FX8Tests FX8  -- links in the workspace scan, shown names, delete dialogs
+  -- FX8 end
   -- TH1 begin
   | ThColorTests ThColor  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   -- TH1 end
@@ -942,6 +952,12 @@ test_libs
   -- TH12 begin
   | ThDrawTests ThDraw  -- the slots the views started drawing: clicks, looks, contrast, groups
   -- TH12 end
+  -- BP5 begin
+  | CodeSiteStatementsTests CodeSiteStatements  -- generated sites' statements; page declarations
+  -- BP5 end
+  -- TH8 begin
+  | ThImportTests ThImport  -- VS Code colour theme import and export
+  -- TH8 end
   -- FE16 begin
   | WorkspaceSymbolsTests WorkspaceSymbols WorkspaceSymbolsEngine  -- Go to Symbol in Workspace
   -- FE16 end

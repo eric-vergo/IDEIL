@@ -152,16 +152,25 @@ new file opens in a tab at once. Renaming a file keeps its open
 tab, which follows the new name (as do the tabs of every file in a renamed folder). In the
 Explorer, {kbd}[F2] renames the selected file.
 
-Delete asks first, in a dialog. On macOS a deleted file or folder goes to the Trash, so it can be
-put back from there; its tab closes. When the move to the Trash fails, IDEiL asks, as VS Code
-does, whether to delete it permanently instead; {menu}[Cancel] is selected, and nothing is deleted
-for good unless you choose {menu}[Delete Permanently]. Where there is no Trash, the first dialog
-already says that the delete cannot be undone.
+Delete asks first, in a dialog worded as VS Code's. On macOS a deleted file or folder goes to the
+Trash, so it can be put back from there; its tab closes. When the move to the Trash fails, IDEiL
+asks, as VS Code does, whether to delete it permanently instead, and nothing is deleted for good
+unless you choose {menu}[Delete Permanently]. Where there is no Trash, the dialog asks
+"Are you sure you want to permanently delete 'x'?" (with "and its contents" for a folder) and says
+"This action is irreversible!". When a permanent delete fails (a file the folder holds cannot be
+removed, for instance), IDEiL shows the error with {menu}[Retry], as VS Code does; Retry deletes
+again once the cause is fixed. In every one of these dialogs {menu}[Cancel] is the selected
+button, so {kbd}[Enter] and {kbd}[Esc] delete nothing. This is a deliberate difference from VS
+Code, which selects the delete button.
 
 A symbolic link is never followed by a delete: deleting a folder that holds a link removes the link
-and leaves what it names alone, even when that is a folder outside the project. Go to File and Find
-in Files list a link to a file inside the folder, but do not go into a link to a folder, so a link
-loop does not stall them and nothing outside the folder shows up as if it were in it.
+and leaves what it names alone, even when that is a folder outside the project. Go to File, Find
+in Files, Replace in Files and the Sorries list follow a link only when what it names, with every
+link along the way resolved, lies inside the folder: a linked folder inside is searched and a
+linked file inside is listed, each real folder once. A link to anything outside the folder, a
+dangling link, a link loop and a link to a folder above are skipped, so nothing outside the folder
+is listed, searched or changed, and a loop cannot stall the search. VS Code follows every link
+(`search.followSymlinks`), outside the folder too.
 
 # Going to a File by Name
 %%%

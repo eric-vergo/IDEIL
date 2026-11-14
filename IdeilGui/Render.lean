@@ -143,7 +143,8 @@ def drawOp (b : Backend) : ChromeOp → IO Unit
     if r == 0 then b.drawRectPx x y w h c else b.drawRoundRectPx x y w h r c
   | .stroke x y w h col t r a => do b.strokeRectPx x y w h r t (← b.resolveColor col a false)
   | .line x0 y0 x1 y1 col t a => do b.drawLinePx x0 y0 x1 y1 t (← b.resolveColor col a false)
-  | .text x y t size col wt a => do b.drawUiText x y t size (← b.resolveColor col a true) wt
+  | .text x y t size col wt a => do  -- markers for bidirectional and invisible characters
+    b.drawUiText x y (Ideil.Term.Screen.safeText t) size (← b.resolveColor col a true) wt
   | .icon cp x y size col a => do b.drawIcon cp x y size (← b.resolveColor col a true)
   | .clip x y w h => b.clipPx x y w h
   | .unclip => b.unclipPx

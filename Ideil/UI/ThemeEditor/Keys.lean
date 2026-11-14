@@ -2,7 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import Ideil.UI.ThemeEditor.Tray
+import Ideil.UI.ThemeEditor.Import
 import Ideil.UI.RowScroll
 
 /-!
@@ -386,6 +386,8 @@ def themeEditorKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd
     if k == .ctrl 's' then some s.saveThemeEd else
     (p.key te.flagsCol k m).map s.pickerStep
   | none =>
+    -- an imported theme in the preview: Enter accepts, Esc cancels, viewing keys only
+    if let some r := s.importKey? k m then some r else
     let plain := !m.ctrl && !m.alt
     let s := s.setThemeEd { te with hint := "" }
     let te := s.cur.themeEd
@@ -443,6 +445,8 @@ def themeEditorKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd
       | 'M' => some s.toggleFollow
       | 'o' => some s.generateOther
       | 'P' => some s.togglePair
+      | 'I' => some (s.importThemePick)
+      | 'E' => some (s.exportThemePrompt)
       | 'i' => some (s.toggleSlotFlag 1)
       | 'u' => some (s.toggleSlotFlag 2)
       | 'd' | 'D' =>
@@ -537,15 +541,19 @@ def themeEditorPress (s : State) (m : Mouse) (pre : Array Cmd) : State × Array 
   match previewAt? s m.col m.row m.pt l with
   | some (x, y) =>
     let s := s.selectAtCell x y
-    let s := if m.clicks ≥ 2 then s.setThemeEd { s.cur.themeEd with cardOpen := true } else s
+    let s := if m.clicks ≥ 2 && !importing s then
+      s.setThemeEd { s.cur.themeEd with cardOpen := true } else s
     (s, pre)
   | none =>
   if rg.toolbar.contains m.col m.row then
     let dx := m.col - rg.toolbar.x
-    match (tools rg.toolbar.w).find? fun (x, label, _) => x ≤ dx && dx < x + label.length with
+    match (tools rg.toolbar.w (importing s)).find? fun (x, label, _) =>
+        x ≤ dx && dx < x + label.length with
     | some (_, _, .undo) => let (s, c) := s.undoTheme; (s, pre ++ c)
     | some (_, _, .redo) => let (s, c) := s.redoTheme; (s, pre ++ c)
-    | some (_, _, .cancel) => let (s, c) := s.cancelTheme; (s, pre ++ c)
+    | some (_, _, .accept) => let (s, c) := s.acceptImport; (s, pre ++ c)
+    | some (_, _, .cancel) =>
+      let (s, c) := if importing s then s.cancelImport else s.cancelTheme; (s, pre ++ c)
     | some (_, _, .save) => let (s, c) := s.saveThemeEd; (s, pre ++ c)
     | none =>
       match (headerCtls s rg.toolbar.w).find? fun (x, w, _) => x ≤ dx && dx < x + w with
@@ -553,6 +561,8 @@ def themeEditorPress (s : State) (m : Mouse) (pre : Array Cmd) : State × Array 
         if md == shownMode s then (s, pre) else let (s, c) := s.switchMode; (s, pre ++ c)
       | some (_, _, .follow) => let (s, c) := s.toggleFollow; (s, pre ++ c)
       | none => (s, pre)
+  -- an imported theme in the preview: only the toolbar and the page pills act
+  else if importing s && !rg.pages.contains m.col m.row then (s.importPressHint, pre)
   else if rg.pages.contains m.col m.row then
     let dx := m.col - rg.pages.x
     match (pills s rg.pages.w).find? fun (x, w, _) => x ≤ dx && dx < x + w with
@@ -668,6 +678,21 @@ def themeEditorMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
         some (s'.themeEditorPress m c)
     | _, _ => some (s.themeEditorPress m #[])
 
+/-- `AppMsg.themeImported`: an imported VS Code colour theme is shown in the designer's preview
+(the designer opened, or switched to, first) until it is accepted or cancelled; a file that cannot
+be imported gives one message and changes nothing. -/
+def themeImportedMsg (s : State) (p : System.FilePath) (r? : Option (ThemeSpec × ThemeImportReport))
+    (err : String) : State × Array Cmd :=
+  match r? with
+  | none =>
+    let name := String.ofList ((p.fileName.getD p.toString).toList.filter fun c =>
+      c.toNat ≥ 0x20 && !Ideil.Core.Invisible.isFlagged c)
+    (s.themeSay s!"Cannot import {name}: {err}", #[])
+  | some (sp, rep) =>
+    let (s, c) := if s.cur.kind == .themeEditor then (s, #[]) else s.openThemeEditor
+    let (s, c2) := s.startImport sp rep
+    (s, c ++ c2)
+
 end State
 
 namespace ThemeEditor
@@ -677,8 +702,13 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .openThemeEditor => some s.openThemeEditor
   | .resetTheme => some (s.applyTheme s.darkPreset)
-  | .saveTheme => if s.cur.kind == .themeEditor then some s.saveThemeEd else none
+  | .saveTheme =>
+    if s.cur.kind != .themeEditor then none
+    else if importing s then some (s.hintMsg "Accept the imported theme first (Enter)", #[])
+    else some s.saveThemeEd
   | .themeFollowMac => some s.followMacCmd
+  | .importVsCodeTheme => some s.importThemePick
+  | .exportVsCodeTheme => some s.exportThemePrompt
   | _ => none
 
 end ThemeEditor

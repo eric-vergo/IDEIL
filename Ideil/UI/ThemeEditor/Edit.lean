@@ -346,6 +346,8 @@ def seedRgb? (s : State) (sd : Seed) : Option Rgb :=
     match ed with
     | .seed sd' c => if sd' == sd then some c else acc
     | _ => acc
+  -- an imported theme in the preview has no recipe yet: its anchors' colours
+  if te.importing?.isSome then anchorRgb? s.themeSpec sd else
   match queued, te.recipe? with
   | some c, _ => some c
   | none, some r => some (r.seeds.get sd r.mode)

@@ -273,6 +273,21 @@ def webLean (s : State) (w : WebTab) : State × Array Cmd :=
               titleOverride? := some RunWebJump.pickTitle } : QuickPickState).refresh
   ({ s with overlay := some (.quickPick q) }, #[])
 
+/-- A build of the served site ended: the tabs `ids` forget the page declarations they read (a
+rebuild can change only the site's manifest, from which a graph page's node declarations are
+read, and leave the page itself as it was) and those on a page of the site ask again. -/
+def webDeclsRefresh (s : State) (ids : Array Nat) : State × Array Cmd := Id.run do
+  let mut s := s
+  let mut cs : Array Cmd := #[]
+  for id in ids do
+    let some w := s.webTab? id | continue
+    let w := { w with decls := #[], declsPage := "" }
+    s := s.setWebTab w
+    let (s', c) := s.webDeclsAsk w
+    s := s'
+    cs := cs ++ c
+  return (s, cs)
+
 /-- `AppMsg.webDecls`: the page's declarations (dropped when the tab moved on). -/
 def webDeclsMsg (s : State) (id : Nat) (page : String) (ds : Array (String × Array String)) :
     State × Array Cmd :=

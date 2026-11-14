@@ -9,7 +9,8 @@
 # shows Lean alone at full width, its `lean:` link works too. The blueprint is the first tab (the project is
 # opened as a folder, no file), so C-1 goes back to it. `#PICK` lines stay when the node has several declarations
 # (Lean then offers a pick; its first row is the first declaration); `#AXIOMS` lines when its view has an Axioms
-# row (each axiom with its class).
+# row (each axiom with its class). Last, a rebuild that changes only the manifest: the toolbar's Lean reads the
+# page's declarations again.
 resize 1440 900 pt
 wait 1500
 menu Blueprint Open
@@ -66,4 +67,13 @@ expect 10000 kind = web 1
 #LEAN web 1 click .bp_graph_preview .bp_node_view a.bp_lean_jump
 #LEAN expect 30000 file ~ @LEANFILE@
 #LEAN expect line ~ @LEANNAME@
+# a rebuild that changes only the site's manifest (the fake vbp writes a new one and no page; the graph page is not
+# reloaded): the toolbar's Lean reads the page's declarations again and gives the new answer (the stub manifest has
+# no node, so no declaration), not the one it read before the build
+key C-1
+expect 10000 kind = web 1
+menu Blueprint Rebuild (force)
+expect 60000 freshness = fresh
+mouse click @web:lean
+expect 20000 message ~ No Lean declaration on this page
 quit

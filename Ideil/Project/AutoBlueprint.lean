@@ -8,6 +8,8 @@ import Ideil.Project.Ilean
 import Ideil.Project.Trust
 import Ideil.Engine.Supervised
 import Ideil.Engine.Worker
+import Ideil.Engine.SharedRuntime
+import Ideil.Project.Setup
 
 /-!
 # Auto-blueprint: a project's declarations and their dependencies, from its build
@@ -32,10 +34,16 @@ root:
    `AutoBlueprintCore.formatTag` with them), and an `index.json`. Only the modules whose key
    changed are read again; with every key unchanged no process starts.
 4. **The extraction** of the changed modules: for a project on IDEiL's toolchain a worker
-   (`ideil-engine --serve`, the supervised engine's executable and spawn path) started for this
-   request alone and ended after it, so the imported environment never stays in a document's
-   worker; for another toolchain the extractor's own source (`coreSource`) under that toolchain's
-   `lean --run`, at utility class.
+   started for this request alone and ended after it, so the imported environment never stays in
+   a document's worker; for another toolchain the extractor's own source (`coreSource`) under that
+   toolchain's `lean --run`, at utility class. The worker is the one a supervised engine starts
+   (`SharedRuntime.workerCommand`): the shared-runtime worker, with its check of the toolchain's
+   runtime libraries, so the import is given Lake's plugins (`pluginsFor`: what
+   `lake --no-build setup-file` lists for a header importing the modules, asked only when a
+   lakefile of the project precompiles) and the precompiled packages' code runs natively as in
+   Lean's server; the built-in engine when the check fails (with its one-time message), and when
+   the shared runtime does not load (exit `launchFailedCode` before an answer: run again on the
+   built-in engine).
 
 The cache directory's rules (`IDEIL_AUTOBP`, `IDEIL_HOME`, `IDEIL_CONFIG`, the platform's cache
 folder) are in `Ideil.Project.AutoBlueprintCache`; the test executables set `disabled`, and the pty
@@ -269,16 +277,24 @@ def waitFor {α : Type} (t : Task (Except IO.Error α)) (ms : Nat) : IO (Option 
     IO.sleep 50
   return none
 
-/-- The extraction in a worker started for it: `Req.autoBlueprint` to `ideil-engine --serve` with
-the project's `.olean` directories as its search path; the worker is shut down after the answer
-(killed on a timeout). Returns the error text on failure. -/
-def viaWorker (searchPath : Array FilePath) (req : Request) : IO (Except String Unit) := do
-  let exe ← Ideil.Engine.Supervised.findWorker
-  let args : Ideil.Engine.Worker.Args := { searchPath }
-  let child ← spawn { cmd := exe, args := args.toList, stdin := .piped, stdout := .piped,
-                      stderr := .piped }
+/-- How one worker run ended: its answer, or the error text and, when it ended without an
+answer, its exit status. -/
+structure WorkerRun where
+  /-- `.ok` when the worker answered the request. -/
+  result : Except String Unit
+  /-- The exit status of a worker that ended without an answer. -/
+  exit? : Option UInt32 := none
+  /-- Its last lines of output. -/
+  tail : String := ""
+
+/-- One extraction in `exe pre… <worker arguments>`: `Req.autoBlueprint` to the worker serving
+with `args`; the worker is shut down after the answer (killed on a timeout). -/
+def runWorker (exe : System.FilePath) (pre : Array String) (args : Ideil.Engine.Worker.Args)
+    (req : Request) : IO WorkerRun := do
+  let child ← spawn { cmd := exe.toString, args := pre ++ args.toList, stdin := .piped,
+                      stdout := .piped, stderr := .piped }
   let (some stdin, some stdout, some stderr) := (child.stdin?, child.stdout?, child.stderr?)
-    | child.kill; return .error "worker spawn: missing pipe"
+    | child.kill; return { result := .error "worker spawn: missing pipe" }
   let tail ← IO.mkRef #[]
   let _ ← IO.asTask (prio := .dedicated) (drain stderr tail)
   let reader ← IO.asTask (prio := .dedicated) do
@@ -300,13 +316,45 @@ def viaWorker (searchPath : Array FilePath) (req : Request) : IO (Except String 
   if finished.isNone then child.kill
   let why := "\n".intercalate (← tail.get).toList
   match answer with
-  | some (some (.autoBlueprint ..)) => return .ok ()
-  | some (some (.error e)) => return .error e
-  | some _ => return .error s!"the worker ended without an answer{if why.isEmpty then "" else
-      ": " ++ why}"
+  | some (some (.autoBlueprint ..)) => return { result := .ok () }
+  | some (some (.error e)) => return { result := .error e }
+  | some _ =>
+    return { result := .error s!"the worker ended without an answer{if why.isEmpty then "" else
+        ": " ++ why}", exit? := finished, tail := why }
   | none =>
     child.kill
-    return .error s!"no answer within {(← timeoutMs) / 1000} s"
+    return { result := .error s!"no answer within {(← timeoutMs) / 1000} s" }
+
+/-- The plugins an import of `modules` of the workspace `ws` is given, as Lean's server would
+give them to a file importing them: what `lake --no-build setup-file` lists under `plugins` for a
+header in `work` that imports them. Asked only when a lakefile of the project precompiles
+(`workspacePrecompiles`); `#[]` otherwise and when Lake answers nothing usable. -/
+def pluginsFor (ws : Workspace) (modules : Array Name) (work : FilePath) :
+    IO (Array FilePath) := do
+  unless ← workspacePrecompiles ws do return #[]
+  let header := work / "AutoBlueprintPlugins.lean"
+  writeFile header (String.join (modules.toList.map fun m => s!"import {m}\n"))
+  let r ← runSetupFile ws (← lakeFor ws) header (← timeoutMs) (qos := .utility)
+  return r.plugins
+
+/-- The extraction in a worker started for it (see the module docstring, point 4), with the
+project's `.olean` directories as its search path and `plugins` for the shared-runtime worker.
+Returns the error text on failure, the route, and the fallback message to show once. -/
+def viaWorker (searchPath : Array FilePath) (req : Request) (plugins : Array FilePath := #[]) :
+    IO (Except String Unit × String × Option String) := do
+  let cmd ← Ideil.Engine.SharedRuntime.workerCommand
+  let args : Ideil.Engine.Worker.Args :=
+    { searchPath, plugins := if cmd.shared then plugins else #[] }
+  let route := if cmd.shared then s!"worker (shared runtime, {args.plugins.size} plugins)"
+    else "worker (built-in)"
+  let r ← runWorker cmd.exe cmd.pre args req
+  -- the shared runtime did not load: once more on the built-in engine, without plugins
+  if let (some fb, some c) := (cmd.fallback?, r.exit?) then
+    if c == Ideil.Engine.SharedRuntime.launchFailedCode then
+      let note ← Ideil.Engine.SharedRuntime.noteLaunchFailure r.tail
+      let r2 ← runWorker fb #[] { searchPath } req
+      return (r2.result, "worker (built-in)", some note)
+  return (r.result, route, cmd.note?)
 
 /-- The extraction under another toolchain: `scriptText` under `bin/lean --run` with `LEAN_PATH`
 the project's `.olean` directories, at utility class. `work` holds the script and the request.
@@ -360,8 +408,11 @@ structure Summary where
   root : FilePath
   /-- Where the data was written (`none`: memory only). -/
   dir : Option FilePath := none
-  /-- `worker`, `lean --run <toolchain>` or `cache`. -/
+  /-- `worker (shared runtime, <n> plugins)`, `worker (built-in)`, `lean --run <toolchain>` or
+  `cache`. -/
   route : String := ""
+  /-- The message of a fallback to the built-in engine, shown once per run. -/
+  note? : Option String := none
   /-- Modules read in this run. -/
   extracted : Nat := 0
   /-- Modules taken from the cache. -/
@@ -481,8 +532,12 @@ def run (root : FilePath) (opts : Options := {}) (cacheDir? : Option (Option Fil
           viaScript bin p.searchPath req work
         | none => pure (.error s!"the project's toolchain {toolchain} is not installed")
       else do
-        s := { s with route := "worker" }
-        viaWorker p.searchPath req
+        let plugins ← match ws? with
+          | some ws => pluginsFor ws req.modules work
+          | none => pure #[]
+        let (r, route, note?) ← viaWorker p.searchPath req plugins
+        s := { s with route, note? }
+        pure r
     let res ← match r with
       | .ok () => do
         let text ← try readFile out catch e => do removeAll work; throw e
