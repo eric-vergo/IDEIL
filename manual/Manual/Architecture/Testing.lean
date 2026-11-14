@@ -274,6 +274,20 @@ tag := "arch-testing-gates"
   check asserts that black and white label text both reach 4.5 to 1 on the label plates, that every
   letter the art needs has a drawn glyph, and that `tiffutil` makes the pair one Retina TIFF.
 
+: `dmg-layout`, `dmg-build`
+
+  The disk image's window layout: `tests/build/dmg_layout_test.py` reads what
+  `scripts/dmg-layout.py` writes back with the independent reader `scripts/dmg-layout-read.py`
+  (every field, Finder's record order, planted faults, hostile input) and checks the background
+  alias on a scratch HFS+ image. `tests/build/dmg_build_test.py` builds the designed image through
+  `scripts/dmg-build.sh`, the code path of `bundle-app.sh --dmg`, around a small stand-in app,
+  checks the shipped image on its own (the items, the hidden picture equal to a fresh render, the
+  volume icon and its custom-icon bit, the layout read back, the `.sha256` file), and expects a
+  moved icon, a missing picture, a missing volume icon, a cleared custom-icon bit, an extra file
+  and the read-write form each to be reported; a step that fails while the image is attached must
+  leave nothing attached. Every image is attached under `/tmp` with `-nobrowse -noautoopen`;
+  Finder is never involved.
+
 : `home-leak`, `crashdump`
 
   A test executable run with a throwaway home directory must leave it empty (every shard of the stub

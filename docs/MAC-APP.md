@@ -6,9 +6,25 @@ WP-14 raylib editor (`lake exe ideil-gui`). `--test` opens it twice on a copy of
 canvas; `--dmg` adds `dist/IDEiL-<version>-arm64.dmg`; `--install` copies the app to
 `/Applications`. `scripts/mac-smoke.sh` runs the `--test` variant as one of its steps.
 
-The disk image (`--dmg`) is a compressed (UDZO) image of volume `IDEiL` holding `IDEiL.app` and
-an `Applications` link to drag it onto (no Finder window layout); it carries the same ad hoc signature and
-the same elan requirement as the app (below). Round 3's final build (R, 2026-10-26):
+The disk image (`--dmg`, the product build only) is a compressed (UDZO) image of an HFS+ volume
+`IDEiL` holding `IDEiL.app` and an `Applications` link to drag it onto, in a designed window: the
+Blueprint drafting sheet as the background (`.background/background.tiff`), both icons 128 points at
+(170, 168) and (470, 168) in a 640 x 400 window with every bar off, labels 14 points, and the app icon
+as the volume's icon (`.VolumeIcon.icns` with the custom-icon bit on the volume's root). It carries
+the same ad hoc signature and the same elan requirement as the app (below). `scripts/dmg-build.sh`
+builds it from the finished, signed bundle without Finder: the art for the build's version and
+architecture, a read-write HFS+ image attached under `/tmp` with `-nobrowse -noautoopen`, the hidden
+flags and the custom-icon bit set by `chflags` and `xattr`, the layout written by
+`scripts/dmg-layout.py`, then the compressed image, which `dmg-build.sh check` attaches read-only
+and checks as shipped (the items, the link, the picture, the volume icon, the app's signature, the
+layout read back by `scripts/dmg-layout-read.py`); a trap detaches every image on every exit. Beside
+the image it writes `IDEiL-<version>-arm64.dmg.sha256` (`shasum -a 256 -c` in that folder checks a
+copy). `BUILD-OUTPUTS.json` describes the bundle inside the image, not the image. The layout file and
+the picture are the same for the same sources; the image as a whole is not byte-reproducible: HFS+
+records the build's clock in the volume header and in every file's dates, and the compressed chunks
+follow from those bytes. Finder's own rendering of the window (the picture's fit, label colours in
+Light and Dark appearance, whether the window's content is the full 640 x 400 points) is checked by
+eye by the owner, since no tool or test opens a Finder window. Round 3's final build (R, 2026-10-26):
 `dist/IDEiL.app` 354 MB (`Contents/MacOS/IDEiL` 190 MB, `Contents/MacOS/ideil-engine` 181 MB),
 `dist/IDEiL-0.0.1-arm64.dmg` 109 MB (113,916,757 bytes); see `docs/NIGHT-REPORT-3.md` (a), (f).
 
@@ -16,7 +32,8 @@ The background of the mounted window (the Blueprint design: a drafting sheet in 
 is drawn by `scripts/dmg-art.py` at 640 x 400 points, once at 1 and once at 2 pixels per point, with
 the version and the architecture as arguments; `mac/dmg-background.png` and `@2x` are its default
 render for the current version, and `--check` (the `dmg-art-sync` stage of `scripts/qa.sh`) fails
-when they are not what the script draws; the build does not place them in the image yet. Its lettering is drawn by the script (single-stroke
+when they are not what the script draws; the build draws its own pair for the version it ships and
+joins them into the image's Retina TIFF (`tiffutil -cathidpicheck`). Its lettering is drawn by the script (single-stroke
 drafting letters), so no font is involved. Icons sit at (170, 168) and (470, 168), 128 points, labels
 14 points, on plates 132 x 24 points from y 235.
 

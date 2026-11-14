@@ -528,3 +528,6 @@ pending	Goals after a caret move	arch-ui-shell-bridge
 # FX3 end
 pending	Math in hovers and the infoview	arch-ui-math-panes
 pending	Layout cache of the infoview	arch-ui-math-panes
+# DM3 begin
+pending	Disk image's designed window	install-dmg-window
+# DM3 end
