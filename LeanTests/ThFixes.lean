@@ -451,6 +451,38 @@ def breakdown (_ck : Check) : IO Unit := do
     for (n, xs) in rows do
       let (m, p) := ThProv.stats xs
       IO.println s!"THFIX breakdown {w} × {h}: {n} {m} / {p} ms (load {load})"
+    -- the frame's parts after the recipe job's answer to `m` (the theme switched to light)
+    let (s1, ev?) ← pure (ThBudget.askedJob s0 [k 'm'] ThBudget.workAnswer)
+    if let some ev := ev? then
+      let (sA, _) ← pure (update s1 ev)
+      let parts : Array (String × (State → Nat → Nat)) := #[
+        ("prepareFrame", fun s i => (s.prepareFrame).cols + i),
+        ("Draw.frame", fun s i => (Draw.frame s).chrome.size + i),
+        ("render", fun s i => (render s s.cols s.rows).cols + i),
+        ("hit map", fun s i => (VM.Hit.Map.of s).lines.size + i),
+        ("palette", fun s i => (ThemePalette.ofTheme s.theme).size + i)]
+      for (n, f) in parts do
+        let a ← ThProv.timeRuns 5 (f sA)
+        let b ← ThProv.timeRuns 5 (f s0)
+        IO.println s!"THFIX parts {w} × {h}: {n} after m {(ThProv.stats a).1} ms, before \
+          {(ThProv.stats b).1} ms"
+    -- the GUI shell's whole steps on the stub backend: the key's, then the next ones while the
+    -- jobs answer (2 ms apart)
+    for c in ['m', 'C', 'M', 's'] do
+      let (r, b) ← V3Chrome.pxShell w h
+      let some sh ← IdeilGui.step b {} { st := s0 } | IO.println "THFIX frames: no shell"
+      let mut sh := sh
+      for _ in [0:3] do sh := (← IdeilGui.step b {} sh).getD sh
+      discard <| IdeilGui.Stub.take r
+      r.keys.set #[.char c]
+      let mut out : Array String := #[]
+      for _ in [0:6] do
+        let t0 ← IO.monoNanosNow
+        sh := (← IdeilGui.step b {} sh).getD sh
+        let t1 ← IO.monoNanosNow
+        out := out.push s!"{((t1 - t0).toFloat / 1e6 * 10).round / 10}"
+        IO.sleep 2
+      IO.println s!"THFIX frames {w} × {h}: {c}: {out} ms"
 
 /-- Every check of this module that needs no timing. -/
 def run (ck : Check) : IO Unit := do
