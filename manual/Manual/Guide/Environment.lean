@@ -404,6 +404,9 @@ window's state matches, else fail), `probe`, `web <tab> <action>` and `quit`. Th
 * * `IDEIL_DOCS_BASE`
   * Test build only: the documentation site {cmd}[Go: Open Documentation] opens pages of, instead
     of Mathlib's (tests point it at a local copy).
+* * `IDEIL_GOALS_DELAY_MS`
+  * Test build only: holds the infoview's goals answer back by that many milliseconds (for timing
+    runs; default 0).
 * * `IDEIL_BUILD_TRACE`
   * Set: log the processes a build cancellation stops.
 * * `IDEIL_INTERP_DEBUG`
