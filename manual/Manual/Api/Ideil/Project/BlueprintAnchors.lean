@@ -45,6 +45,10 @@ tag := "api-Ideil.Project.BlueprintAnchors-defs"
 
 {apiDecl Ideil.Project.BlueprintAnchors.siteOfPage}
 
+{apiDecl Ideil.Project.BlueprintAnchors.graphDeclsCache}
+
+{apiDecl Ideil.Project.BlueprintAnchors.graphNodeDeclsOf}
+
 {apiDecl Ideil.Project.BlueprintAnchors.pageDecls}
 
 {apiDecl Ideil.Project.BlueprintAnchors.pages}

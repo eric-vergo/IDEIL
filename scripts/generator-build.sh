@@ -17,8 +17,9 @@
 #   5. the shared test projects' packages (/tmp/rok5, /tmp/noper5: docs/PLAN-6.md "Test projects").
 # A checkout at the pinned revision with no local changes is copied as an APFS clone (its build
 # comes with it); a git repository that holds the revision is cloned locally and checked out at
-# it. Nothing is fetched from the network unless --fetch is given (then a missing package is cloned
-# from its manifest URL). Lake then builds `ideil-vbp-lib` with git limited to local transports and
+# it; a partial clone (one that fetches files on demand) is never a source, and git is told not to
+# fetch missing objects on demand. Nothing is fetched from the network unless --fetch is given
+# (then a missing package is cloned from its manifest URL). Lake then builds `ideil-vbp-lib` with git limited to local transports and
 # no build cache downloads, so a package Lake would fetch stops the build instead.
 # Output: generator/.lake/build/lib/libideil_vbp.dylib (printed with its size on the last line).
 # --pins prints "<name> <rev>" for each pinned package and exits.
@@ -84,8 +85,12 @@ fill() {
     if at_rev "$c" "$rev" && [ "$(basename "$c")" = "$d" ]; then
       cp -c -R "$c" "$dest"; echo "   $name $rev: copied from $c"; return 0
     fi
-    if git -C "$c" rev-parse --git-dir >/dev/null 2>&1 && git -C "$c" cat-file -e "$rev^{commit}" 2>/dev/null; then
-      git clone -q --no-checkout "$c" "$dest" && git -C "$dest" checkout -q --detach "$rev" &&
+    # a partial clone may lack the files of a revision and would fetch them: not a source
+    if [ "$(git -C "$c" config --get remote.origin.promisor 2>/dev/null)" = true ]; then continue; fi
+    if git -C "$c" rev-parse --git-dir >/dev/null 2>&1 &&
+        GIT_NO_LAZY_FETCH=1 git -C "$c" cat-file -e "$rev^{commit}" 2>/dev/null; then
+      GIT_NO_LAZY_FETCH=1 git clone -q --no-checkout "$c" "$dest" &&
+        GIT_NO_LAZY_FETCH=1 git -C "$dest" checkout -q --detach "$rev" &&
         git -C "$dest" remote set-url origin "$url" && { echo "   $name $rev: cloned from $c"; return 0; }
       rm -rf "$dest"
     fi

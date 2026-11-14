@@ -86,6 +86,10 @@ tag := "api-Ideil.Project.Serve-defs"
 
 {apiDecl Ideil.Project.Serve.scriptHash}
 
+{apiDecl Ideil.Project.Serve.endsTagName}
+
+{apiDecl Ideil.Project.Serve.headEndIn}
+
 {apiDecl Ideil.Project.Serve.inlineScriptHashes}
 
 {apiDecl Ideil.Project.Serve.policyFor}

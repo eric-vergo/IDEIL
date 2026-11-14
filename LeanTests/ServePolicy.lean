@@ -12,10 +12,12 @@ import LeanTests.Support
 The content policy every response of the loopback site server carries (`Serve.contentPolicy`),
 run from `LeanTests/Gui.lean`'s `main`:
 
-1. **The policy and the page's hashes**: the directives; the inline script elements of a page
-   that run (no `src`, a script type), each hashed once over its text with its line ends as the
-   parser leaves them, a start tag's quoted `>` honoured; data blocks and `src` scripts not hashed;
-   the hashes the same as `sha256` / base64 computed elsewhere.
+1. **The policy and the page's hashes**: the directives; the inline script elements in a page's
+   head that run (no `src`, a script type), each hashed once over its text with its line ends as
+   the parser leaves them, a start tag's quoted `>` honoured; data blocks and `src` scripts not
+   hashed; a script element in the body not hashed (the head ends at the first `</head` or `<body`
+   tag outside a script's text, a page without one gets no hash); the hashes the same as
+   `sha256` / base64 computed elsewhere.
 2. **Every response kind** (`respond` over the model disk of `LeanTests.ServeHardening`): a page,
    another file, a partial answer, an unsatisfiable range, a redirect, the refusals (a foreign
    `Host`, no token, `..`), a missing file, a method not allowed, a bad path, a mounted site's
@@ -71,6 +73,28 @@ private def policyChecks (check : Check) : IO Unit := do
   check "policy: a page's policy names its hashes; another file's names none"
     (policyFor "index.html" page.toUTF8 == contentPolicy hs &&
       policyFor "a.css" page.toUTF8 == base && policyFor "x.html" .empty == base) ""
+  -- only the head's scripts: a script element in the body gets no hash
+  let extra := "<script>window.extra = 1;</script>"
+  let withExtra := page.replace "<a href=" (extra ++ "<a href=")
+  let tail := "<p>text</p>" ++ extra ++ "</body></html>"
+  let mixed := inlineScriptHashes withExtra.toUTF8
+  let extraHash := scriptHash extra.toUTF8 |>.replace "'" ""
+  check "policy: only the head's inline scripts are hashed, one in the body is not"
+    (mixed == hs && !(mixed.any (·.replace "'" "" == extraHash)) &&
+      (inlineScriptHashes ("<head>" ++ extra ++ "</head><body>").toUTF8).length == 1)
+    s!"{mixed}"
+  check "policy: the head ends at </head or <body outside a script's text, case ignored"
+    (inlineScriptHashes
+        ("<html><HEAD><script>var s = '<body>';</script></HEAD >" ++ tail).toUTF8 ==
+      [scriptHash "var s = '<body>';".toUTF8] &&
+      inlineScriptHashes ("<script>a()</script><BODY class=x>" ++ tail).toUTF8 ==
+        [scriptHash "a()".toUTF8] &&
+      inlineScriptHashes ("<script>a()</script><bodyx><script>b()</script></head>" ++ tail).toUTF8
+        == [scriptHash "a()".toUTF8, scriptHash "b()".toUTF8]) ""
+  check "policy: a page without a head end gets no hash"
+    (inlineScriptHashes "<script>a()</script><p>x</p>".toUTF8 == [] &&
+      headEndIn "<p></head></p>".toUTF8 0 3 == none &&
+      headEndIn "<p></head></p>".toUTF8 0 20 == some 3) ""
 
 /-! ## 2. Every response kind -/
 

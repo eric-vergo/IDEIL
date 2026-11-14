@@ -33,7 +33,11 @@ tag := "api-Ideil.Project.CodeSite-types"
 
 {apiDecl Ideil.Project.CodeSite.Result}
 
+{apiDecl Ideil.Project.CodeSite.Comparison}
+
 {apiDecl Ideil.Project.CodeSite.Challenge}
+
+{apiDecl Ideil.Project.CodeSite.Owner}
 
 # Definitions
 %%%
@@ -45,6 +49,8 @@ tag := "api-Ideil.Project.CodeSite-defs"
 {apiDecl Ideil.Project.CodeSite.recordTag}
 
 {apiDecl Ideil.Project.CodeSite.hoversOf}
+
+{apiDecl Ideil.Project.CodeSite.shownName}
 
 {apiDecl Ideil.Project.CodeSite.dataJson}
 
@@ -72,17 +78,13 @@ tag := "api-Ideil.Project.CodeSite-defs"
 
 {apiDecl Ideil.Project.CodeSite.sysrootOf?}
 
-{apiDecl Ideil.Project.CodeSite.runGenerator}
+{apiDecl Ideil.Project.CodeSite.generatorArgs}
 
-{apiDecl Ideil.Project.CodeSite.challengeModuleOf}
+{apiDecl Ideil.Project.CodeSite.runGenerator}
 
 {apiDecl Ideil.Project.CodeSite.challengeModule?}
 
 {apiDecl Ideil.Project.CodeSite.buildChallenge}
-
-{apiDecl Ideil.Project.CodeSite.replaceElement}
-
-{apiDecl Ideil.Project.CodeSite.notComparedHtml}
 
 {apiDecl Ideil.Project.CodeSite.statsPage}
 
@@ -90,7 +92,17 @@ tag := "api-Ideil.Project.CodeSite-defs"
 
 {apiDecl Ideil.Project.CodeSite.lockName}
 
-{apiDecl Ideil.Project.CodeSite.ageMsOf?}
+{apiDecl Ideil.Project.CodeSite.ownerName}
+
+{apiDecl Ideil.Project.CodeSite.startOf?}
+
+{apiDecl Ideil.Project.CodeSite.selfOwner}
+
+{apiDecl Ideil.Project.CodeSite.Owner.alive}
+
+{apiDecl Ideil.Project.CodeSite.Owner.describe}
+
+{apiDecl Ideil.Project.CodeSite.ownerOf?}
 
 {apiDecl Ideil.Project.CodeSite.lockLimitMs}
 

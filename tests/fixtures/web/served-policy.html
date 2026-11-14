@@ -1,8 +1,22 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><title>policy pending</title>
 <script>
-window.v = []; window.h = 0; window.j = 0; window.ext = 0; window.ins = 0;
+window.v = []; window.h = 0; window.j = 0; window.ext = 0; window.ins = 0; window.body = 0;
 document.addEventListener('securitypolicyviolation', e => v.push(e.effectiveDirective || e.violatedDirective));
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('xi').addEventListener('load', () => { window.ext |= 1; });
+});
+window.addEventListener('load', () => {
+  document.getElementById('hc').click();
+  document.getElementById('j').click();
+  document.getElementById('later').innerHTML = '<img src="missing2.png" onerror="window.h = 3">';
+  const s = document.createElement('script'); s.textContent = 'window.ins = 1;'; document.body.appendChild(s);
+  const b = document.createElement('base'); b.href = 'http://127.0.0.2:9/'; document.head.appendChild(b);
+  setTimeout(() => {
+    document.title = 'policy done h=' + h + ' j=' + j + ' ext=' + ext + ' ins=' + ins + ' body=' + body;
+    try { document.getElementById('f').submit(); } catch (e) {}
+  }, 1500);
+});
 </script>
 </head>
 <body style="font:16px -apple-system,sans-serif;margin:24px">
@@ -18,18 +32,6 @@ served by IDEiL's site server, this page tries what its content policy forbids a
 <iframe id="fr" src="index.html"></iframe>
 <form id="f" action="http://127.0.0.2:9/post" method="post"><input name="a" value="b"></form>
 <div id="later"></div>
-<script>
-document.getElementById('xi').addEventListener('load', () => { window.ext |= 1; });
-window.addEventListener('load', () => {
-  document.getElementById('hc').click();
-  document.getElementById('j').click();
-  document.getElementById('later').innerHTML = '<img src="missing2.png" onerror="window.h = 3">';
-  const s = document.createElement('script'); s.textContent = 'window.ins = 1;'; document.body.appendChild(s);
-  const b = document.createElement('base'); b.href = 'http://127.0.0.2:9/'; document.head.appendChild(b);
-  setTimeout(() => {
-    document.title = 'policy done h=' + h + ' j=' + j + ' ext=' + ext + ' ins=' + ins;
-    try { document.getElementById('f').submit(); } catch (e) {}
-  }, 1500);
-});
-</script>
+<p>A script element in the body, among the page's text:</p>
+<script>window.body = 1;</script>
 </body></html>

@@ -40,9 +40,16 @@ Run from `LeanTests/Engine.lean`'s `main` (`ideil-engine-test`):
 5. **The Comparator challenge** (`challenge`, in the same lane): a copy of
    `tests/fixtures/codesite-challenge`, whose challenge library is not a default target, with a
    stand-in generator: the challenge statement edited after the theorem's name and the default
-   targets built, generation builds the challenge before the generator compares it; a challenge
+   targets built, generation builds the challenge before the generator compares it; the
+   challenge, not its solution, is left out of the data (both declare the theorem); a challenge
    that does not build is not compared and the page says why; a data file that cannot be written
-   stops the generation; a restricted folder builds nothing.
+   stops the generation; a restricted folder builds nothing; a generation killed while it holds the
+   project's lock (an `ideil-engine --code-site` child) leaves it free: the next one starts at once.
+6. **Module docstrings** (`moduleDocs`, in the same lane): a copy of
+   `tests/fixtures/codesite-moddoc`, whose module docstring holds text that looks like inline HTML
+   and Verso's display math: with a real generator (`realGenerator?`) the site is generated, the
+   text shown as text and the math as a formula; a generator that fails is named with its last
+   output line.
 -/
 
 namespace LeanTests.AutoBlueprint
@@ -285,21 +292,26 @@ def plugins (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp =
       (o.stdout.splitOn "native implementation").length > 1) s!"{o.exitCode} {o.stdout}"
 
 /-- A stand-in for the site generator: it writes a Project Stats page whose headline, when it
-compares (no `--no-comparator`), shows the challenge's statement as its source states it now and
-the `.hash` Lake recorded for the compiled challenge it would compare; without the comparison, the
-paragraph a page without a headline shows. Its arguments go to `args.txt` beside it. -/
+compares (no `--no-comparator`, no `--challenge-not-built`), shows the challenge's statement as its
+source states it now and the `.hash` Lake recorded for the compiled challenge it would compare;
+told the challenge was not built, that and the reason; without the comparison, the paragraph a page
+without a headline shows. Its arguments go to `args.txt` beside it. -/
 def standInGenerator (dir : System.FilePath) : IO Ideil.Project.SiteGenerator.Generator := do
   let sh := dir / "gen.sh"
   IO.FS.writeFile sh s!"#!/bin/sh
 echo \"$*\" > '{dir}/args.txt'
-out=''; root=''
+out=''; root=''; why=''
 while [ $# -gt 0 ]; do
-  case \"$1\" in --output) out=\"$2\"; shift;; --root) root=\"$2\"; shift;; esac; shift
+  case \"$1\" in --output) out=\"$2\"; shift;; --root) root=\"$2\"; shift;;
+    --challenge-not-built) why=\"$2\"; shift;; esac; shift
 done
 mkdir -p \"$out/html-multi/Project-Stats\"
 echo '<html></html>' > \"$out/html-multi/index.html\"
 case \"$(cat '{dir}/args.txt')\" in
 *--no-comparator*) card='<p class=\"bp_stats_headline_hint\">No headline result.</p>' ;;
+*--challenge-not-built*)
+  card=\"<p class=\\\"bp_stats_headline_unavailable\\\">\"
+  card=\"$card Not compared: The challenge module has not been built. ($why)</p>\" ;;
 *) st=\"$(grep '^theorem' \"$root/Comparator/Challenge.lean\")\"
    h=\"$(cat \"$root/.lake/build/lib/lean/Comparator/Challenge.olean.hash\" 2>/dev/null)\"
    card=\"<div class=\\\"bp_stats_theorem\\\" data-bp-verdict=\\\"proved\\\"\"
@@ -400,10 +412,13 @@ def challenge (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp
   let cache := tmp / "cache"
   let src := proj / "Comparator" / "Challenge.lean"
   let hashFile := proj / ".lake" / "build" / "lib" / "lean" / "Comparator" / "Challenge.olean.hash"
-  ck check "challenge: the module comparator.json names, else Comparator.Challenge"
-    (CodeSite.challengeModuleOf none == some `Comparator.Challenge &&
-      CodeSite.challengeModuleOf (some "{\"challenge_module\": \"My.Chal\"}") == some `My.Chal &&
-      CodeSite.challengeModuleOf (some "{}") == none &&
+  ck check "challenge: the modules comparator.json names, else Comparator.Challenge / Solution"
+    (AutoBlueprint.challengeModuleOf none == some `Comparator.Challenge &&
+      AutoBlueprint.challengeModuleOf (some "{\"challenge_module\": \"My.Chal\"}") ==
+        some `My.Chal &&
+      AutoBlueprint.challengeModuleOf (some "{}") == none &&
+      AutoBlueprint.solutionModuleOf none == some `Comparator.Solution &&
+      AutoBlueprint.solutionModuleOf (some "{\"solution_module\": \"My.Sol\"}") == some `My.Sol &&
       (← CodeSite.challengeModule? proj) == some `Comparator.Challenge)
   -- the statement edited after the theorem's name; the default build leaves the challenge as it was
   let h1 ← IO.FS.readFile hashFile
@@ -413,22 +428,44 @@ def challenge (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp
   let r ← CodeSite.generate proj (gen? := some gen) (cache? := some cache)
   let h2 ← IO.FS.readFile hashFile
   let page ← statsOf r
-  let args ← IO.FS.readFile (tmp / "args.txt")
+  let args ← (try IO.FS.readFile (tmp / "args.txt") catch _ => pure "")
   ck check "challenge: generating builds the edited challenge before the generator compares it"
     (defaultBuilt && h1' == h1 && r.ok && h2 != h1 &&
       (page.splitOn s!"data-olean=\"{h2}\"").length == 2 &&
       (page.splitOn "chal_thm : 2 = 2").length == 2 && (args.splitOn "--no-comparator").length == 1)
     s!"{repr r} {page} {args}"
+  -- the challenge and its solution declare `chal_thm`: the challenge is the one left out
+  let data ← IO.FS.readFile ((← CodeSite.folderIn cache proj) / "code-site.json")
+  let skippedWhy := ((← AutoBlueprint.plan proj).skipped.find? (·.1 == `Comparator.Challenge)).map
+    (·.2)
+  ck check "challenge: of a challenge and its solution, the challenge is left out, not counted"
+    (skippedWhy == some "the Comparator challenge, sorry by design: \
+        Comparator.Solution states its theorems" &&
+      (data.splitOn "\"module\":\"Comparator.Solution\"").length == 2 &&
+      (data.splitOn "sorry-here").length == 1 && (data.splitOn "sorryAx").length == 1)
+    s!"{skippedWhy} {data.take 600}"
   -- a challenge that does not build: no comparison, and the page says so
   IO.FS.writeFile src ((← IO.FS.readFile src).replace "chal_thm : 2 = 2" "chal_thm : 2 = = 2")
   let r2 ← CodeSite.generate proj (gen? := some gen) (cache? := some cache)
   let page2 ← statsOf r2
-  let args2 ← IO.FS.readFile (tmp / "args.txt")
+  let args2 ← (try IO.FS.readFile (tmp / "args.txt") catch _ => pure "")
   ck check "challenge: a challenge that does not build is not compared, and the page says why"
     (r2.ok && (r2.message.splitOn "the headline was not compared").length == 2 &&
-      (args2.splitOn "--no-comparator").length == 2 &&
-      (page2.splitOn "Not compared: the challenge module could not be built").length == 2 &&
+      (args2.splitOn "--challenge-not-built Comparator.Challenge: lake build failed").length == 2 &&
+      (page2.splitOn "Not compared: The challenge module has not been built. \
+        (Comparator.Challenge: lake build failed").length == 2 &&
       (page2.splitOn "proved").length == 1) s!"{repr r2} {page2}"
+  -- a generator that does not know `--challenge-not-built` is run again with `--no-comparator`
+  let old := tmp / "old-gen.sh"
+  IO.FS.writeFile old ("#!/bin/sh\ncase \"$*\" in *--challenge-not-built*)\n" ++
+    "  echo \"unknown code-site option '--challenge-not-built'\"; exit 2 ;; esac\n" ++
+    s!"exec '{gen.cmd}' \"$@\"\n")
+  discard <| IO.Process.output { cmd := "chmod", args := #["+x", old.toString] }
+  let r2o ← CodeSite.generate proj (gen? := some { gen with cmd := old }) (cache? := some cache)
+  let args2o ← (try IO.FS.readFile (tmp / "args.txt") catch _ => pure "")
+  ck check "challenge: a generator without --challenge-not-built leaves the comparison out"
+    (r2o.ok && (args2o.splitOn "--no-comparator").length == 2 &&
+      (r2o.message.splitOn "the headline was not compared").length == 2) s!"{repr r2o} {args2o}"
   -- the generator's data cannot be written: no generation on an earlier one's data
   let folder ← CodeSite.folderIn cache proj
   IO.FS.removeFile (folder / "code-site.json")
@@ -444,5 +481,97 @@ def challenge (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp
   let rr ← try CodeSite.buildChallenge proj finally Trust.override.set old
   ck check "challenge: in a restricted folder the challenge is not built"
     (rr matches .notBuilt `Comparator.Challenge _) s!"{repr rr}"
+  -- a generation killed while it holds the project's lock: the next one starts at once. The
+  -- killed one is an `ideil-engine --code-site` child, which reads trust from its settings
+  -- folder and runs the project's own generator: here one that never ends
+  IO.FS.writeFile src ((← IO.FS.readFile src).replace "chal_thm : 2 = = 2" "chal_thm : 1 = 1")
+  let bin := proj / ".lake" / "packages" / "VersoBlueprint" / ".lake" / "build" / "bin"
+  IO.FS.createDirAll bin
+  IO.FS.writeFile (bin / "vbp") "#!/bin/sh\nsleep 120\n"
+  discard <| IO.Process.output { cmd := "chmod", args := #["+x", (bin / "vbp").toString] }
+  let home := tmp / "kill-home"
+  IO.FS.createDirAll home
+  let real ← ConfigDir.canonical proj.toString
+  IO.FS.writeFile (home / "trust") (Ideil.UI.TrustStore.add "" real)
+  let cache2 := tmp / "cache2"
+  let folder2 ← CodeSite.folderIn cache2 proj
+  let exe ← Ideil.Engine.Supervised.findWorker
+  let env := #[("IDEIL_HOME", some home.toString), ("IDEIL_TRUST", none),
+    ("IDEIL_AUTOBP", some cache2.toString)]
+  let child ← IO.Process.spawn
+    { cmd := exe, args := #["--code-site", proj.toString], env
+      stdin := .null, stdout := .null, stderr := .null }
+  -- the killed run reaches its generator (the lock taken, the challenge built, the data written)
+  let mut reached := false
+  for _ in [0:1200] do
+    if (← (folder2 / "code-site.json").pathExists) && (← (folder2 / CodeSite.ownerName).pathExists)
+    then
+      reached := true
+      break
+    if (← child.tryWait).isSome then break
+    IO.sleep 100
+  let holder ← CodeSite.ownerOf? folder2
+  let kids ← Ideil.Rt.IO.descendants child.pid.toNat
+  if (← child.tryWait).isNone then
+    try child.kill catch _ => pure ()
+  discard <| child.wait
+  Ideil.Rt.IO.killAll kids
+  let told ← IO.mkRef false
+  let t0 ← IO.monoMsNow
+  let rk ← CodeSite.generate proj (gen? := some gen) (cache? := some cache2)
+    (onBusy := fun _ => do told.set true; pure false)
+  let took := (← IO.monoMsNow) - t0
+  ck check "challenge: a generation killed while it holds the lock leaves it free: the next starts"
+    (reached && (holder.map (·.pid)) == some child.pid.toNat && rk.ok && !(← told.get) &&
+      rk.busy?.isNone) s!"{reached} {repr holder} {repr rk} {took} ms"
+
+/-! ## 6. Module docstrings, and a generator that fails -/
+
+/-- A real generator for the checks that need one: the generator IDEiL ships, as
+`scripts/generator-build.sh` left it in this checkout (`generator/.lake/build/lib`, run by this
+build's launcher on IDEiL's toolchain), else the shared Rokicki project's `vbp`; `none` when neither
+is built (those checks are then skipped, named). -/
+def realGenerator? : IO (Option Ideil.Project.SiteGenerator.Generator) := do
+  let here ← IO.currentDir
+  let lib := here / "generator" / ".lake" / "build" / "lib" / Ideil.Project.SiteGenerator.libName
+  let launcher := here / ".lake" / "build" / "bin" / "ideil-engine-rt"
+  let runtime := (← elanHome) / "toolchains" / elanDirName ideilToolchain / "lib" / "lean"
+  if (← lib.pathExists) && (← launcher.pathExists) && (← runtime.pathExists) then
+    return some { cmd := launcher, pre := #[runtime.toString, lib.toString], origin := .app }
+  let vbp : System.FilePath := "/tmp/rok5/.lake/packages/VersoBlueprint/.lake/build/bin/vbp"
+  if ← vbp.pathExists then return some { cmd := vbp, origin := .project }
+  return none
+
+/-- The checks on a built copy of the module docstrings fixture (see the module docstring). -/
+def moduleDocs (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp => do
+  let tmp ← IO.FS.realPath tmp
+  let proj := tmp / "moddoc"
+  IO.FS.createDirAll proj
+  copyFixture proj ideilToolchain "codesite-moddoc"
+  let built ← lakeIn proj #[]
+  ck check "module docs: the fixture built" built
+  unless built do return
+  -- a generator that fails: the message names its last output line
+  let bad := tmp / "bad.sh"
+  IO.FS.writeFile bad ("#!/bin/sh\necho 'reading the data'\nsleep 0.3\n" ++
+    "echo 'no module in the data: X' >&2\nexit 1\n")
+  discard <| IO.Process.output { cmd := "chmod", args := #["+x", bad.toString] }
+  let rb ← CodeSite.generate proj (gen? := some { cmd := bad, origin := .variable })
+    (cache? := some (tmp / "cache-bad"))
+  ck check "module docs: a generator that fails is named with its last output line"
+    (!rb.ok && (rb.message.splitOn "exited with code 1: no module in the data: X").length == 2)
+    rb.message
+  match ← realGenerator? with
+  | none => ck check "module docs: SKIP (no generator built in this checkout or at /tmp/rok5)" true
+  | some g =>
+    let r ← CodeSite.generate proj (gen? := some g) (cache? := some (tmp / "cache"))
+    let chapter ← match r.dir? with
+      | some d => (try IO.FS.readFile (d / "ModDocFix" / "index.html") catch _ => pure "")
+      | none => pure ""
+    let has (t : String) := (chapter.splitOn t).length > 1
+    ck check s!"module docs: HTML-like text shown as text, Verso's display math a formula ({g.cmd})"
+      (r.ok && has "List&lt;Nat&gt;" && has "a&lt;b and c&gt;d" && has "&lt;br&gt;" &&
+        !has "<b>bold</b>" && !has "$$<code>" && has "\\rho = \\sum")
+      s!"{repr r} {chapter.length}"
 
 end LeanTests.AutoBlueprint

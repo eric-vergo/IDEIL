@@ -64,6 +64,12 @@ tag := "api-Ideil.Project.AutoBlueprint-defs"
 
 {apiDecl Ideil.Project.AutoBlueprint.closeOver}
 
+{apiDecl Ideil.Project.AutoBlueprint.comparatorModuleOf}
+
+{apiDecl Ideil.Project.AutoBlueprint.challengeModuleOf}
+
+{apiDecl Ideil.Project.AutoBlueprint.solutionModuleOf}
+
 {apiDecl Ideil.Project.AutoBlueprint.plan}
 
 {apiDecl Ideil.Project.AutoBlueprint.keyOf}

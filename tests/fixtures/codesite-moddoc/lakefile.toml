@@ -1,0 +1,8 @@
+# The module docstrings fixture of the generated blueprint site (LeanTests/AutoBlueprint.lean,
+# `moduleDocs`): module docstrings with text that looks like inline HTML and with Verso's display
+# math, which the generator shows as text and as a formula. No dependencies; the test builds a copy.
+name = "moddocfix"
+defaultTargets = ["ModDocFix"]
+
+[[lean_lib]]
+name = "ModDocFix"

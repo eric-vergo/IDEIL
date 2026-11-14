@@ -117,7 +117,19 @@ for f in $flows; do
       # origin, plug-in content, frames, later scripts, base address and form post neither run nor load
       w="$(bpproj)"; rm -rf "$w/proj/_out/site/html-multi"; mkdir -p "$w/proj/_out/site/html-multi"
       cp tests/fixtures/web/served-policy.html "$w/proj/_out/site/html-multi/index.html"
-      run t1b_served_policy "$w/proj" "$(bpenv "$w")" tests/fixtures/blueprint/A.lean && rm -rf "$w" ;;
+      run t1b_served_policy "$w/proj" "$(bpenv "$w")" tests/fixtures/blueprint/A.lean && rm -rf "$w"
+      # a real site whose graph page has one more inline script in its body: it does not run, the page works
+      if [ -f /tmp/rok5/_out/site/html-multi/Dependency-Graph/index.html ]; then
+        w="$(mktemp -d /tmp/ideil-t1b-policy.XXXXXX)"; w="$(cd "$w" && pwd -P)"
+        bash tests/gui/site-copy.sh /tmp/rok5 "$w"
+        bash tests/fixtures/blueprint/mkproj.sh "$w/fake" >/dev/null  # a fake toolchain, as for noper
+        g="$w/proj/_out/site/html-multi/Dependency-Graph/index.html"
+        python3 -I -c 'import sys; p = sys.argv[1]; s = open(p).read(); i = s.rindex("</body>")
+open(p, "w").write(s[:i] + "<p>text</p><script id=\"t1b-body-script\">window.__t1bBodyScript = 1;</script>" + s[i:])' "$g"
+        mkdir -p "$w/work"
+        run t1b_served_policy_site "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" \
+          "$w/proj" && rm -rf "$w"
+      else echo "t1b: policy site SKIP (no built site at /tmp/rok5/_out/site)"; fi ;;
     docs)  # the manual and the books under the site server's policy (not in the default: it needs the built manual,
       # T1B_DOCS, default manual/_out/html-multi, and built books with the Reference, T1B_BOOKS, default
       # .lake/books/site): search pages, a hover, formulas, nothing fetched from elsewhere, the Library's Open

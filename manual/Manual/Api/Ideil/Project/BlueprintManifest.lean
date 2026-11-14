@@ -33,10 +33,18 @@ tag := "api-Ideil.Project.BlueprintManifest-defs"
 
 {apiDecl Ideil.Project.BlueprintManifest.splitHref}
 
+{apiDecl Ideil.Project.BlueprintManifest.readKeys}
+
+{apiDecl Ideil.Project.BlueprintManifest.parse?}
+
+{apiDecl Ideil.Project.BlueprintManifest.nodeIn}
+
 {apiDecl Ideil.Project.BlueprintManifest.nodeOf}
 
 {apiDecl Ideil.Project.BlueprintManifest.findNode}
 
 {apiDecl Ideil.Project.BlueprintManifest.nodeViewId}
+
+{apiDecl Ideil.Project.BlueprintManifest.graphNodeDeclsIn}
 
 {apiDecl Ideil.Project.BlueprintManifest.graphNodeDecls}
