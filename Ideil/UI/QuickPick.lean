@@ -167,9 +167,16 @@ structure QuickPickState where
   lineCount : Nat := 1
   /-- The cursor's 0-based line in the active document (go-to-line hints). -/
   curLine : Nat := 0
-  /-- The whole query is selected (a pre-filled input such as rename's old
-  name): typing replaces it, Backspace clears it, Left/Right/Home/End keep it. -/
+  /-- The query is selected from `selFrom` on (a pre-filled input such as rename's old name):
+  typing replaces the selected part, Backspace clears it, Left/Right/Home/End keep it. -/
   selectAll : Bool := false
+  /-- Where the selection starts in the query, in characters, while `selectAll`: 0, the whole
+  query; the export prompt selects only the file name after its folder. -/
+  selFrom : Nat := 0
+  /-- The query as prefilled with a file name (the export prompt; `""`: none): a `/` typed or an
+  absolute path pasted at its end while it is unchanged starts the text again, so an absolute
+  path replaces it. -/
+  prefill : String := ""
   /-- Opened in the GUI: the palette shows the GUI's keys and its own commands. -/
   gui : Bool := false
   /-- A title in place of the mode's (the Color Theme list). -/
@@ -547,9 +554,14 @@ def drawAnchored (scr : Screen) (q : QuickPickState) (th : Theme) (rows : Nat)
     scr := scr.putStr y (x + 2 + inner - tw) q.title { bar with fg := th.dim.fg } tw
   let off := if qs.length + 3 > room then qs.length + 3 - room else 0
   scr := scr.putStr y (x + 2) "> " bar room
-  let qst : Style :=
-    if q.selectAll then { bg := th.selection.bg, reverse := th.selection.reverse } else bar
-  scr := scr.putStr y (x + 4) (String.ofList (qs.drop off)) qst (room - min room 2)
+  scr := scr.putStr y (x + 4) (String.ofList (qs.drop off)) bar (room - min room 2)
+  -- the selected part in the selection colours
+  if q.selectAll then
+    let from_ := max q.selFrom off
+    let col := Ideil.Term.listWidth ((qs.drop off).take (from_ - off))
+    let qst : Style := { bg := th.selection.bg, reverse := th.selection.reverse }
+    scr := scr.putStr y (x + 4 + col) (String.ofList (qs.drop from_)) qst
+      (room - min room (2 + col))
   for r in [0:h - 1] do
     scr := scr.fill (y + 1 + r) x w { ch := ' ', style := th.popup }
   -- a title that does not fit on the bar row gets its own rows
@@ -597,9 +609,13 @@ def drawCursor (scr : Screen) (q : QuickPickState) (th : Theme) (cols rows : Nat
   let off := if qs.length + 3 > inner then qs.length + 3 - inner else 0
   scr := scr.putStr g.inputRow (x + 2) "> " {} inner
   -- a selected query shows in the selection colours
-  let qst : Style :=
-    if q.selectAll then { bg := th.selection.bg, reverse := th.selection.reverse } else {}
-  scr := scr.putStr g.inputRow (x + 4) (String.ofList (qs.drop off)) qst (inner - min inner 2)
+  scr := scr.putStr g.inputRow (x + 4) (String.ofList (qs.drop off)) {} (inner - min inner 2)
+  if q.selectAll then
+    let from_ := max q.selFrom off
+    let col := Ideil.Term.listWidth ((qs.drop off).take (from_ - off))
+    let qst : Style := { bg := th.selection.bg, reverse := th.selection.reverse }
+    scr := scr.putStr g.inputRow (x + 4 + col) (String.ofList (qs.drop from_)) qst
+      (inner - min inner (2 + col))
 
   if q.filtered.isEmpty then
     scr := scr.putStr g.firstItem (x + 2) q.emptyText th.dim inner

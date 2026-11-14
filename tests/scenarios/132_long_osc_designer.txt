@@ -1,0 +1,23 @@
+# A long string control sequence from the terminal changes nothing in the theme designer (140x40,
+# truecolour, the theme file an explicit IDEIL_THEME path in the scenario's folder): an OSC 52
+# reply ending in the designer's keys i (italic), p (pin) and 7 (page 7) makes no edit, no pin and
+# no page change; the next key still moves the selection.
+env IDEIL_COLORS=24
+env IDEIL_THEME=$TMP/theme.conf
+write $TMP/te.lean theorem t : True := trivial\n
+open $TMP/te.lean 140x40
+type <F1>IDEiL Dark Theme<Enter>
+expect Color theme: IDEiL Dark
+type <F1>Color Theme Editor<Enter>
+expect \[Undo\] \[Redo\] \[Cancel\] \[Save\]
+type 3
+expect KEYWORDS
+expect Ln 25,
+raw \e]52;c;xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxip7\x07
+key Down
+expect Ln 26,
+expect KEYWORDS
+expect_not edited
+expect_not pinned
+expect_not ◆
+shot long_osc_designer

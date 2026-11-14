@@ -194,17 +194,48 @@ def diskChecks (ck : Check) : IO Unit := withRtTempDir fun dir => do
   ck "TH8: a file over 2 MiB is refused" ((errOf r).endsWith "larger than 2 MiB") (errOf r)
   let r ← ThemeImport.load (dir / "theme" / "d")
   ck "TH8: a folder is refused" (errOf r == "it is not a file") (errOf r)
-  -- an export: not .json, an existing file that is not a theme, a theme replaced
-  let (ok1, _) ← ThemeImport.save .dark2026 (dir / "x.conf")
+  -- an export: not .json, an existing file that is not a theme, a theme replaced only when asked
+  let isWritten (r : ThemeImport.ExportResult) : Bool :=
+    match r with | .written _ => true | _ => false
+  let isRefused (r : ThemeImport.ExportResult) : Bool :=
+    match r with | .refused _ => true | _ => false
+  let r1 ← ThemeImport.save .dark2026 (dir / "x.conf")
   IO.FS.writeFile (dir / "notes.json") "{\"todo\": 1}"
-  let (ok2, _) ← ThemeImport.save .dark2026 (dir / "notes.json")
-  let (ok3, m3) ← ThemeImport.save .dark2026 (dir / "mine.json")
-  let (ok4, _) ← ThemeImport.save .light (dir / "mine.json")
+  let r2 ← ThemeImport.save .dark2026 (dir / "notes.json")
+  let r3 ← ThemeImport.save .dark2026 (dir / "mine.json")
+  let r4 ← ThemeImport.save .light (dir / "mine.json")
+  let kept ← ThemeImport.load (dir / "mine.json")
+  let r5 ← ThemeImport.save .light (dir / "mine.json") (replace := true)
   let back ← ThemeImport.load (dir / "mine.json")
-  ck "TH8: export refuses a non-.json name and a file that is not a colour theme, replaces a theme"
-    (!ok1 && !ok2 && ok3 && ok4 && (← IO.FS.readFile (dir / "notes.json")) == "{\"todo\": 1}" &&
-      (back.toOption.map fun (sp, _, _) => sp.name) == some "Light+")
-    m3
+  ck "TH8: export refuses a non-.json name and a file that is not a colour theme, writes a new one"
+    (isRefused r1 && isRefused r2 && isWritten r3 &&
+      (← IO.FS.readFile (dir / "notes.json")) == "{\"todo\": 1}") s!"{repr r3}"
+  ck "export over an existing colour theme asks first; it is replaced only after the yes"
+    (r4 == .ask false && (kept.toOption.map fun (sp, _, _) => sp.name) == some "Dark 2026" &&
+      isWritten r5 && (back.toOption.map fun (sp, _, _) => sp.name) == some "Light+") s!"{repr r4}"
+  -- a link at the path: replaced by the new file, the file it points to left as it is
+  let target := dir / "theirs-color-theme.json"
+  let _ ← ThemeImport.save .dark2026 target
+  let before ← IO.FS.readFile target
+  let _ ← Ideil.Rt.IO.run
+    { cmd := "ln", args := #["-s", target.toString, (dir / "link.json").toString] }
+  let r6 ← ThemeImport.save .light (dir / "link.json")
+  let r7 ← ThemeImport.save .light (dir / "link.json") (replace := true)
+  let linked ← ThemeImport.load (dir / "link.json")
+  ck "export onto a link asks (saying it is a link), then replaces the link, not its target"
+    (r6 == .ask true && isWritten r7 && !(← Ideil.Rt.IO.isLink (dir / "link.json")) &&
+      (← IO.FS.readFile target) == before &&
+      (linked.toOption.map fun (sp, _, _) => sp.name) == some "Light+") s!"{repr r6} {repr r7}"
+  -- a write that fails leaves the old file whole and no temporary file
+  Ideil.Rt.TestHooks.durableStandIn.set (some fun st =>
+    if st == "rename" then throw (IO.userError "disk full") else pure ())
+  let r8 ← ThemeImport.save .dark2026 (dir / "mine.json") (replace := true)
+  Ideil.Rt.TestHooks.durableStandIn.set none
+  let temps := (← Ideil.Rt.IO.listDir dir).filter (·.endsWith ".tmp")
+  let still ← ThemeImport.load (dir / "mine.json")
+  ck "export: a write that fails leaves the old theme whole and no temporary file"
+    (isRefused r8 && temps.isEmpty && (still.toOption.map fun (sp, _, _) => sp.name) ==
+      some "Light+") s!"{temps}"
 
 /-! ## The commands and the import preview -/
 
@@ -247,9 +278,45 @@ def commandChecks (ck : Check) : IO Unit := do
   ck "TH8: Export's path prompt starts with the theme's file name"
     (q?.any fun q => q.query.endsWith "/dark-2026-color-theme.json" && q.pathKind == .themeExport)
     s!"{q?.map (·.query)}"
+  -- the prefilled file name is selected: typing replaces it; an absolute path replaces it all
+  let folder :=
+    (q?.map fun q => (q.query.dropEnd "dark-2026-color-theme.json".length).toString).getD ""
+  ck "export prompt: the prefilled file name is selected, its folder is not"
+    (q?.any fun q => q.selectAll && q.selFrom == folder.length && q.prefill == q.query) ""
+  let typed (s : State) (t : String) : State :=
+    t.foldl (fun s c => (update s (key (.char c))).1) s
+  let qOf (s : State) : String := match s.overlay with | some (.quickPick q) => q.query | _ => "?"
+  ck "export prompt: typing replaces the file name"
+    (qOf (typed s4 "mine.json") == folder ++ "mine.json") (qOf (typed s4 "mine.json"))
+  let s4r := (update s4 (key .right)).1
+  ck "export prompt: an absolute path typed after the prefill replaces the whole text"
+    (qOf (typed s4r "/tmp/qa/x.json") == "/tmp/qa/x.json" &&
+      typedPath (qOf (typed s4 "/tmp/qa/y.json")) == "/tmp/qa/y.json")
+    s!"{qOf (typed s4r "/tmp/qa/x.json")} {qOf (typed s4 "/tmp/qa/y.json")}"
+  let s4p := (update s4r (.key (.paste "/tmp/qa/z.json"))).1
+  ck "export prompt: an absolute path pasted after the prefill replaces the whole text"
+    (qOf s4p == "/tmp/qa/z.json") (qOf s4p)
+  ck "export prompt: a relative name typed after the prefill is appended, as before"
+    (qOf (typed s4r "x") == folder ++ "dark-2026-color-theme.jsonx") ""
+  -- an existing colour theme: the question, Cancel selected
+  let (s9, _) := update s (.app (.themeExportAsk p false))
+  let d9 := s9.dialog?
+  ck "export: an existing theme gives the question `… already exists. Replace it?`, Cancel selected"
+    (d9.any fun d => d.body[0]? == some "x.json already exists. Replace it?" &&
+      d.buttons.map (·.1) == #["Replace", "Cancel"] && d.sel == 1) s!"{repr d9}"
+  let (s10, c10) := update s9 (key .enter)
+  ck "export: Enter on the question (Cancel) writes nothing"
+    (s10.dialog?.isNone && !c10.any fun | .io (.exportTheme ..) => true | _ => false) ""
+  let (s11, _) := update s9 (key .left)
+  let (_, c11) := update s11 (key .enter)
+  ck "export: Replace writes the theme in use there, replacing the file"
+    (c11.any fun | .io (.exportTheme sp q true) => q == p && sp == s.themeSpec | _ => false) ""
+  let (s12, _) := update s (.app (.themeExportAsk p true))
+  ck "export: the question over a link says that the link is replaced, its target left"
+    (s12.dialog?.any fun d => d.body.any (·.startsWith "It is a symbolic link")) ""
   let (_, c5) := update s (.app (.pathPicked .themeExport (.picked p)))
   ck "TH8: Enter on the prompt writes the theme in use there"
-    (c5.any fun | .io (.exportTheme sp q) => q == p && sp == s.themeSpec | _ => false) ""
+    (c5.any fun | .io (.exportTheme sp q false) => q == p && sp == s.themeSpec | _ => false) ""
   let (s6, _) := openD s
   let (_, c6) := update s6 (key (.char 'I'))
   let (_, c7) := update s6 (key (.char 'E'))

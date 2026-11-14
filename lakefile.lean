@@ -1059,3 +1059,7 @@ test_libs
   -- FX-PV begin
   | FolderArgTests FolderArg  -- the folder argument as DIR/, DIR/., ./DIR: the same keys
   -- FX-PV end
+  -- FX-THb begin
+  | StringSequencesTests StringSequences  -- string control sequences in the input are never keys
+  | SettingsFilesTests SettingsFiles  -- the settings folder's bounded reader and safe writer
+  -- FX-THb end

@@ -54,6 +54,9 @@ inductive DialogAction where
   | deletePath (p : System.FilePath) (toTrash : Bool)
   /-- Remove the trust `records` (**Stop Trusting** in `Workspace: Manage Trust…`). -/
   | revokeTrust (records : Array String)
+  /-- Export the theme in use for VS Code to `p`, replacing the colour theme there
+  (`AppJob.exportTheme` with `replace`). -/
+  | exportTheme (p : System.FilePath)
 deriving Repr, BEq, Inhabited
 
 /-- A modal dialog: title, body lines, buttons `(label, action)`, the selected button. -/

@@ -23,7 +23,10 @@ input decoder reads the keyboard and pastes; both get their bytes in reads of an
   palette word for a valid entry, and every prefix of an answer may still become one.
 * `input-answers`: typed text around a terminal's colour answer, in reads of any size with read
   timeouts between, arrives as typed and the answer never does (only an Esc key when a read ends
-  right after the answer's `ESC`), and the colour is stored.
+  right after the answer's `ESC`), and the colour is stored; and typed text around any byte string
+  wrapped in a string control sequence (OSC, DCS, SOS, PM, APC; ended by BEL, ST, CAN or SUB), in
+  reads of any size with short silences between, arrives as typed and nothing of the sequence
+  does.
 -/
 
 namespace LeanTests.Fuzz.Term
@@ -232,7 +235,37 @@ private def answerOf (r : Reader) : (List UInt8 × Nat × UInt32) × Reader := I
     (if bel then [0x07] else "\x1b\\".toUTF8.toList)
   return ((bytes, e, w), r)
 
-/-- Typed text, an answer and more text, in reads with a timeout after each. -/
+/-- A string control sequence (OSC, DCS, SOS, PM, APC by `kind`) whose body is `body` without
+its terminators (BEL, CAN, SUB, and every `\\`, so no `ESC \\` either), ended by the terminator
+`term` picks (BEL, ST, CAN, SUB). -/
+private def wrapString (body : ByteArray) (kind term : Nat) : ByteArray :=
+  let intro : UInt8 := #[0x5d, 0x50, 0x58, 0x5e, 0x5f][kind % 5]!
+  let b := body.data.filter fun x => !(x == 0x07 || x == 0x18 || x == 0x1a || x == 0x5c)
+  let t : Array UInt8 := #[#[0x07], #[0x1b, 0x5c], #[0x18], #[0x1a]][term % 4]!
+  ⟨#[0x1b, intro] ++ b ++ t⟩
+
+/-- Every event of `rs` fed to a decoder with a short silence (60 ms, `Decoder.timeout`) after
+each read, except a read that ends right after the sequence's `ESC` or its introducer (at offset
+`at_` in the input; there a lone `ESC` is the Esc key and an introducer its Alt chord). -/
+private def feedPaused (rs : Array ByteArray) (at_ : Nat) : Array InputEvent := Id.run do
+  let mut d : Input.Decoder := {}
+  let mut evs := #[]
+  let mut pos := 0
+  for c in rs do
+    let (d', es) := d.feedEvents c
+    d := d'
+    evs := evs ++ es
+    pos := pos + c.size
+    if pos != at_ + 1 && pos != at_ + 2 then
+      let (d', es) := d.timeout 60
+      d := d'
+      evs := evs ++ es
+  let (_, es) := d.timeout Input.stringQuietMs
+  return evs ++ es
+
+/-- Typed text, an answer and more text, in reads with a timeout after each; and the same typed
+text around a string control sequence wrapping arbitrary bytes, in reads with short silences
+between: nothing of the sequence is ever a key. -/
 private def inputAnswers : Target := .pure "input-answers"
   "the input decoder: a colour answer around typed text, in any reads, is never typed"
   (Gen.withParams 12 (Gen.bytesOver typedBytes 30)) fun b => Reader.run b do
@@ -244,8 +277,8 @@ private def inputAnswers : Target := .pure "input-answers"
     let cut ← Reader.byte
     let _ ← Reader.byte
     -- any byte stands for one of the typed characters (a shrunk input may hold any byte)
-    let typed : ByteArray :=
-      ⟨(← Reader.rest).data.map fun x => typedBytes[x.toNat % typedBytes.size]!⟩
+    let raw ← Reader.rest
+    let typed : ByteArray := ⟨raw.data.map fun x => typedBytes[x.toNat % typedBytes.size]!⟩
     let at_ := cut * typed.size / 256
     let input := typed.extract 0 at_ ++ ⟨ans.toArray⟩ ++ typed.extract at_ typed.size
     let rs := reads input seed maxRead
@@ -268,12 +301,21 @@ private def inputAnswers : Target := .pure "input-answers"
     let others := evs.filter fun ev => match ev with
       | .key (.char _) _ => false
       | ev => ev != .key .esc
+    -- the same typed text around a string control sequence wrapping escape-heavy bytes
+    let wrapped := wrapString ⟨raw.data.map fun x => vtBytes[x.toNat % vtBytes.size]!⟩ seed cut
+    let input2 := typed.extract 0 at_ ++ wrapped ++ typed.extract at_ typed.size
+    let evs2 := feedPaused (reads input2 (seed + 1) maxRead) at_
+    let chars2 := String.ofList (evs2.toList.filterMap fun ev => match ev with
+      | .key (.char c) m => if m == {} then some c else none
+      | _ => none)
     return firstFail [
       fun _ => expect (chars == text typed) fun _ =>
         s!"typed {repr (text typed)}, got {repr chars}",
       fun _ => expect others.isEmpty fun _ => s!"other events {repr others}",
       fun _ => expect (d.colors.words[e]! == w && w != 0) fun _ =>
-        s!"entry {e}: stored {d.colors.words[e]!}, answer {w}"]
+        s!"entry {e}: stored {d.colors.words[e]!}, answer {w}",
+      fun _ => expect (chars2 == text typed && evs2.size == typed.size) fun _ =>
+        s!"string sequence: typed {repr (text typed)}, got {repr evs2}"]
 
 /-- This module's targets. -/
 def targets : List Target := [vtChunks, vtShape, inputChunks, colorReply, inputAnswers]

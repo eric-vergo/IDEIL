@@ -433,6 +433,9 @@ cells.
 <!-- FX14 begin -->
 | `tests/pty/test_nohome.py` | code | Test suites and harness | Terminal tests of a launch without a settings folder (an empty, relative or unset `HOME`, `IDEIL_HOME=off`): nothing written outside the edited file's folder and the run's temporary folder, and the settings and trust notes said once. | Python because the tests drive the real `ideil` binary through a pseudo-terminal from outside the process under test, and Python's pty/pexpect/pyte/unittest stack has no Lean equivalent in this repository. | Apache-2.0 | files_under, NoSettingsFolderTest |
 <!-- FX14 end -->
+<!-- FX-THb begin -->
+| `tests/pty/test_settings_files.py` | code | Test suites and harness | Terminal tests of the settings folder's bounded reader on the theme file: a FIFO, a link to /dev/zero, a 60 MB file, binary bytes and one invalid byte each reach the first screen in normal time with bounded memory and a message; a link to a regular theme file is still read. | Python because the tests drive the real `ideil` binary through a pseudo-terminal from outside the process under test, and Python's pty/pexpect/pyte/unittest stack has no Lean equivalent in this repository. | Apache-2.0 | rss_mb, BoundedThemeReadTest |
+<!-- FX-THb end -->
 <!-- ledger:end -->
 
 ## Built or shipped, but not tracked
@@ -466,7 +469,7 @@ cells.
 | `Ideil/UI/EngineBridge/Ops.lean` | 1 | `IO.Process.getPID` in `onQuit` (the app's own pid, whose descendants are killed on quit) | The shim has no `getpid(2)`; the runtime's call is one line and returns at once. |
 | `Ideil/Project/Library.lean` | 1 | `IO.Process.getPID` in `selfPid` (a Library fetch names its process in its partial folder, so a later sweep leaves a running fetch of another IDEiL alone) | As `EngineBridge/Ops.lean` above: the shim has no `getpid(2)`. |
 | `Ideil/Engine/Types.lean` | 1 | `IO.FS.realPath` (file URI) | Same as above. |
-| `Ideil/Project/ConfigDir.lean` | 1 | `IO.FS.realPath` in `canonical` (FV, QA7-501: one session per folder whatever its spelling, `/tmp/…` vs `/private/tmp/…`, symlinks; round 6 B2: moved from `Project/Session.lean`, also used to write a symlinked settings file through its link) | Same as `EngineBridge.lean` above (`realpath(3)` is not in the shim). |
+| `Ideil/Project/ConfigDir.lean` | 2 | `IO.FS.realPath` in `canonical` (FV, QA7-501: one session per folder whatever its spelling, `/tmp/…` vs `/private/tmp/…`, symlinks; round 6 B2: moved from `Project/Session.lean`, also used to write a symlinked settings file through its link); `IO.Process.getPID` in `selfPid` (the process id in a settings write's temporary name, so no two processes share one; `getpid(2)` is not in the shim) | Same as `EngineBridge.lean` above (`realpath(3)` is not in the shim). |
 | `Ideil/Kernel/Verify.lean` | 1 | `IO.FS.withIsolatedStreams` around `LeanExport.dumpConstants` | The reused exporter prints with `IO.println`; capturing it means redirecting the runtime's thread-local stdout, which only the runtime can do. File and process IO here is on `Ideil.Rt.IO`. |
 | `Ideil/Kernel/Route.lean` | 1 | `IO.FS.withIsolatedStreams` around lean4lean's replay | Same: silences library output on the runtime's stdout/stderr. |
 | `Ideil/Project/Serve.lean` | 1 | `IO.FS.realPath` in `FS.disk` (round 7: the site server reads a file only at a real path inside the root's real path, SECURITY S-2) | Same as `ConfigDir.lean` above (`realpath(3)` is not in the shim); `ConfigDir.canonical` returns the unresolved path on failure, which a containment check must not accept. |
