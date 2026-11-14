@@ -35,6 +35,20 @@ another), is shown raw; the escapes of `/`,
 `?`, `#` and `%` stay, so the decoded text names the same page. The tab keeps the real address:
 Open in Browser and the history use it.
 
+**Where a page comes from** (`WebSource`). A link of a page acts only when every page it may come
+from allows it (`WebSource.allows`): `lean:scratch/`, which puts code where the Scratchpad's Run
+runs it, only from a page of a book IDEiL bundles, served by its documentation server; `lean:decl`,
+`lean:source` and `ideil:source`, which open a file in the editor, from any page one of IDEiL's own
+servers serves (the manual, the books, a blueprint site, a site generated from code); nothing from
+an internet page or a file. The books are the pages built with such links; a blueprint or a site
+generated from code shows text from the project and its dependencies.
+
+**Addresses a page asks for** (`WebScheme`). Outside IDEiL (the browser, the mail application) only
+http, https and mailto addresses go (`WebScheme.outsideOk`); an address a page asks to open outside
+its own navigation loads in the tab on the page's own origin and is refused for any other scheme
+(`WebScheme.verdict`); a page's own navigation loads only http, https and `about:` pages, and,
+from a local file the user opened, other local files (`WebScheme.navOk`).
+
 ## References
 
 * `docs/research/round7/SECURITY.md` S-5, S-6; `docs/decisions/WP7-TR3-web-gate.md`.
@@ -143,33 +157,29 @@ def unsafeChar (c : Char) : Bool :=
 text name another page (as browsers' address bars keep them). -/
 def keptByte (b : Nat) : Bool := b == 0x2F || b == 0x3F || b == 0x23 || b == 0x25
 
+/-- `cs` cut into chunks: the runs to decode (`false`, in order) and, between them, the escapes of
+`keptByte` exactly as written (`true`); `run` is the reversed run read so far. Structural recursion
+over the characters, so the cut can be reasoned about. -/
+def chunksOf : List Char → List Char → List (Bool × String)
+  | [], run => [(false, String.ofList run.reverse)]
+  | '%' :: a :: b :: rest, run =>
+    match Ideil.Core.Hex.hexVal? a, Ideil.Core.Hex.hexVal? b with
+    | some x, some y =>
+      if keptByte (x * 16 + y) then
+        (false, String.ofList run.reverse) :: (true, String.ofList ['%', a, b]) :: chunksOf rest []
+      else chunksOf (a :: b :: rest) ('%' :: run)
+    | _, _ => chunksOf (a :: b :: rest) ('%' :: run)
+  | c :: rest, run => chunksOf rest (c :: run)
+
 /-- `part` (a path or a fragment) percent-decoded for display, the escapes of `keptByte` left as
 they are; `none` when an escape is malformed, the bytes are not UTF-8, or the text would show an
 `unsafeChar`. -/
-def decodePart (part : String) : Option String := Id.run do
-  let cs := part.toList.toArray
-  -- runs to decode, and the kept escapes between them
-  let mut chunks : Array (Bool × String) := #[]
-  let mut run := ""
-  let mut i := 0
-  while i < cs.size do
-    let c := cs[i]!
-    let kept? : Option String := if c != '%' then none else
-      match cs[i+1]?.bind Ideil.Core.Hex.hexVal?, cs[i+2]?.bind Ideil.Core.Hex.hexVal? with
-      | some a, some b =>
-        if keptByte (a * 16 + b) then some (String.ofList (cs.extract i (i + 3)).toList) else none
-      | _, _ => none
-    match kept? with
-    | some k => chunks := (chunks.push (false, run)).push (true, k); run := ""; i := i + 3
-    | none => run := run.push c; i := i + 1
-  chunks := chunks.push (false, run)
-  let mut out := ""
-  for (kept, t) in chunks do
-    if kept then out := out ++ t else
+def decodePart (part : String) : Option String :=
+  (chunksOf part.toList []).foldlM (init := "") fun out (kept, t) =>
+    if kept then some (out ++ t) else
     match Ideil.Core.Url.percentDecode t with
-    | some d => if d.any unsafeChar then return none else out := out ++ d
-    | none => return none
-  return some out
+    | some d => if d.any unsafeChar then none else some (out ++ d)
+    | none => none
 
 /-- A page's address within its site (`path?query#fragment`) as shown: the path and the fragment
 decoded (`decodePart`, each raw when that fails), the query as it is. -/
@@ -195,5 +205,117 @@ def shown (url : String) (bases : List String) : String :=
   | none => url
 
 end WebLocation
+
+/-- Where a web tab's page comes from: what its `lean:` and `ideil:` links may make IDEiL do
+(`WebSource.allows`). -/
+inductive WebSource where
+  /-- A page of a book IDEiL bundles, served by its documentation server: the pages built with
+  "Open in Scratchpad" links (`lean:scratch/`). -/
+  | book
+  /-- Another page one of IDEiL's own servers serves: the manual, a project's blueprint site, a
+  site generated from a project's code. -/
+  | ownSite
+  /-- Any other page: an internet page, a file, an address of any other scheme. -/
+  | elsewhere
+deriving Repr, BEq, DecidableEq, Inhabited
+
+namespace WebSource
+
+open Ideil.Core.Path (withSlash)
+
+/-- The rest of `url` after base `b` (a server's base `http://127.0.0.1:<port>/<token>/`, matched
+whole, token included), or `none` when `url` is not on it. -/
+def under? (url b : String) : Option String :=
+  if b.isEmpty then none else
+  let b := withSlash b
+  if (url ++ "/").startsWith b then some (url.drop b.length).toString else none
+
+/-- Whether `rest` (an address below the documentation server's base) is a page of book `id`: its
+path starts with `<id>/`, and no part of the path is, or decodes to, `.` or `..`. -/
+def inBook (rest id : String) : Bool :=
+  let path := ((rest.splitOn "#").headD "").splitOn "?" |>.headD ""
+  let parts := path.splitOn "/"
+  let dot (p : String) : Bool :=
+    let d := (Ideil.Core.Url.percentDecode p).getD p
+    d == "." || d == ".."
+  !id.isEmpty && parts.length ≥ 2 && parts.headD "" == id && !parts.any dot
+
+/-- Where page `url` comes from: on the documentation server's base `docs?`, a book of `books`
+(the bundled books it serves, by their path below the base) or another page of IDEiL's own;
+on one of the other servers' bases `sites`, IDEiL's own; anything else, elsewhere. -/
+def of (url : String) (docs? : Option String) (books : List String) (sites : List String) :
+    WebSource :=
+  match docs?.bind (under? url) with
+  | some rest => if books.any (inBook rest) then .book else .ownSite
+  | none => if sites.any fun b => (under? url b).isSome then .ownSite else .elsewhere
+
+/-- Whether a link of a page from `src` may act: `lean:scratch/` (`scratch`, which puts code where
+the next Run runs it) only from a bundled book; `lean:decl`, `lean:source` and `ideil:source`
+(which open a file in the editor) from any of IDEiL's own pages; nothing from elsewhere. -/
+def allows (src : WebSource) (scratch : Bool) : Bool :=
+  match src with
+  | .book => true
+  | .ownSite => !scratch
+  | .elsewhere => false
+
+end WebSource
+
+/-- What IDEiL does with an address a page asked for outside the page (`WebScheme.verdict`). -/
+inductive WebSchemeVerdict where
+  /-- Load it in the tab: an http(s) address on the tab's own origin. -/
+  | inTab
+  /-- Hand it to the system (`/usr/bin/open`): an http, https or mailto address. -/
+  | outside
+  /-- Refuse it: any other scheme (`file:`, `data:`, a local application's scheme…). -/
+  | refuse
+deriving Repr, BEq, DecidableEq, Inhabited
+
+namespace WebScheme
+
+/-- The scheme of `url`, lower-case (`""`: none). -/
+def schemeOf (url : String) : String :=
+  match url.splitOn ":" with
+  | s :: _ :: _ =>
+    if !s.isEmpty && s.all (fun c => c.isAlphanum || c == '+' || c == '-' || c == '.') then
+      s.toLower else ""
+  | _ => ""
+
+/-- Whether `url` is an http or https address. -/
+def isHttp (url : String) : Bool := schemeOf url == "http" || schemeOf url == "https"
+
+/-- The origin of an http(s) `url` (`scheme://host:port`, lower-case, the default port filled
+in), `none` for any other address. -/
+def origin? (url : String) : Option String :=
+  if !isHttp url then none else
+  let sch := schemeOf url
+  let rest := (url.drop (sch.length + 3)).toString
+  let auth := (rest.splitOn "/").headD "" |>.splitOn "?" |>.headD "" |>.splitOn "#" |>.headD ""
+  let hostPort := (auth.splitOn "@").getLastD auth
+  let (host, port) := match hostPort.splitOn ":" with
+    | [h, p] => (h, if p.isEmpty then (if sch == "https" then "443" else "80") else p)
+    | _ => (hostPort, if sch == "https" then "443" else "80")
+  some s!"{sch}://{host.toLower}:{port}"
+
+/-- Whether IDEiL may open `url` outside the page (the browser, the mail application): http,
+https and mailto only. -/
+def outsideOk (url : String) : Bool := isHttp url || schemeOf url == "mailto"
+
+/-- What IDEiL does with address `url` that a page of tab `page` asked to open outside its own
+navigation (a link elsewhere, a new window): on the page's own http(s) origin it loads in the tab;
+another http, https or mailto address goes to the system; anything else is refused. -/
+def verdict (url page : String) : WebSchemeVerdict :=
+  match origin? url with
+  | some o => if origin? page == some o then .inTab else .outside
+  | none => if outsideOk url then .outside else .refuse
+
+/-- Whether a page of tab `page` may navigate itself to `url` (the native side reports it and lets
+it go on): http and https (another origin never gets here, it is reported as a link elsewhere),
+`about:` (the empty and error pages), and, from a local file the user opened, another local file;
+anything else (`data:`, `blob:`, a local application's scheme, a file from a web page) is
+refused. -/
+def navOk (url page : String) : Bool :=
+  isHttp url || schemeOf url == "about" || (schemeOf url == "file" && schemeOf page == "file")
+
+end WebScheme
 
 end Ideil.UI

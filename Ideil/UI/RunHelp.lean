@@ -61,14 +61,15 @@ def helpDocsAt (s : State) (page : String) : State × Array Cmd :=
       "Opening the IDEiL documentation…", #[.io .serveDocs])
 
 /-- `AppMsg.docsServed`: open the manual at `url` (at `SiteState.docsPage` below it when one was
-asked for), or say why there is none. -/
-def docsServedMsg (s : State) (url? : Option String) (err : String) : State × Array Cmd :=
+asked for; `books`: the bundled books served with it), or say why there is none. -/
+def docsServedMsg (s : State) (url? : Option String) (err : String) (books : List String := []) :
+    State × Array Cmd :=
   let page := s.site.docsPage
   let s := { s with site := { s.site with docsPage := "" } }
   match url? with
   | none => s.say err
   | some u =>
-    let s := { s with site := { s.site with docsUrl? := some u } }
+    let s := { s with site := { s.site with docsUrl? := some u, docsBooks := books } }
     let v := u ++ page
     if s.isGui then s.openWebTab v RunHelp.docsTitle (reuse := (·.url.startsWith u)) (site := u)
     else (s.withMessage s!"Opening the documentation viewer: {s.siteShown v [u]}",

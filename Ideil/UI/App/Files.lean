@@ -236,7 +236,8 @@ def unsavedDoc (d : EditorDoc) : Bool :=
 /-- The copies the unsaved buffers of `st` should have now (module doc), and the unsaved tabs that
 get none: every unsaved text tab of both editor groups that was loaded (a file's by its path, an
 untitled one's by its name) whose path or name can name a copy, and the scratchpad's input line
-when it is not empty. Without a recovery directory nothing is wanted and nothing listed. -/
+when it is not empty and not code a page put there (`ScratchState.fromPage`). Without a recovery
+directory nothing is wanted and nothing listed. -/
 def copyPlan (st : State) : IO CopyPlan := do
   let some dir ← Ideil.Project.Recovery.dir | return {}
   let root ← copyRoot st
@@ -276,7 +277,8 @@ def copyPlan (st : State) : IO CopyPlan := do
         let w : WantedCopy :=
           { path := p, head := { head with path, mtime := d.doc.mtime }, src, sig }
         out := { out with wanted := out.wanted.push (w, name) }
-  let input := st.scratch.input
+  -- code a page's link put there (not edited since) is not the user's text: no copy keeps it
+  let input := if st.scratch.fromPage then "" else st.scratch.input
   unless input.isEmpty do
     let w : WantedCopy := { path := dir / Ideil.Project.Recovery.scratchName root,
                             head := { kind := .scratch, root }, src := .text input,

@@ -21,9 +21,11 @@ Scratchpad), run from `LeanTests/Gui.lean`'s `main`:
    boxes inside the block, the references decoded, inline code left alone, the style before
    `</head>`, nothing added to a rewritten page, no link for an empty or an oversized block;
 3. `lean:scratch/` links: refused when empty, too long or malformed;
-4. the reducer: a pressed link puts the code into the Scratchpad (newlines kept) and focuses it,
-   runs nothing, and with a split moves to the other group first; the input row draws a newline
-   as `⏎`; Enter sends the code with its newlines;
+4. the reducer, on a page of a bundled book served by the documentation server: a pressed link
+   puts the code into the Scratchpad (newlines kept) without moving the focus and runs nothing;
+   with a split the web tab stays active; the input row draws a newline as `⏎`; Enter does not
+   run a page's code, the Scratchpad's Run sends it with its newlines, in the Lean file beside the
+   book (`LeanTests/WebLinkSource.lean` has the pages it is refused from);
 5. the history file keeps a multi-line command across a write and a read.
 
 The scripted GUI flow `tests/gui/t1b.sh books` does the same on a built book in the real app.
@@ -130,14 +132,17 @@ def run (check : Check) : IO Unit := do
       RunWebJump.parse? (Scratch.linkPrefix ++ "%20%0A") == none &&
       RunWebJump.parse? (Scratch.linkPrefix ++ "%zz") == none &&
       RunWebJump.parse? (Scratch.linkPrefix ++ big) == none) ""
-  -- 4. the reducer
-  let g := B6Scratch.gui "def a := 1\n"
-  let (g1, _) := g.openWebTab "file:///book/index.html" "Book"
+  -- 4. the reducer: a page of the bundled Reference, served by the documentation server
+  let docs := "http://127.0.0.1:41234/0123456789abcdef0123456789abcdef/"
+  let g0 := B6Scratch.gui "def a := 1\n"
+  let g := { g0 with site := { g0.site with docsUrl? := some docs, docsBooks := ["reference"] } }
+  let book := docs ++ "reference/Terms/"
+  let (g1, _) := g.openWebTab book "Book"
   let url := Scratch.linkPrefix ++ Url.percentEncode pageCode
   let (j1, c1) := evs g1 [.app (.webEvent "focus" 1 "page"), .app (.webEvent "jump" 1 url)]
-  check "Books a pressed link: the code in the Scratchpad, newlines kept, the panel focused"
-    (j1.scratch.input == pageCode && j1.panel.tab == .scratch && j1.focus == .panel &&
-      j1.build.visible) s!"{j1.scratch.input} {repr j1.focus}"
+  check "Books a pressed link: the code in the Scratchpad, newlines kept, the focus where it was"
+    (j1.scratch.input == pageCode && j1.panel.tab == .scratch && j1.focus == g1.focus &&
+      j1.build.visible && j1.scratch.fromPage) s!"{j1.scratch.input} {repr j1.focus}"
   check "Books nothing runs: no request, no row"
     (j1.navReq?.isNone && j1.scratch.rows.isEmpty && j1.scratch.pending?.isNone)
     s!"{repr c1.size}"
@@ -145,14 +150,16 @@ def run (check : Check) : IO Unit := do
     (j1.message == RunScratch.needsLeanTabMsg) j1.message
   let (j0, _) := evs g1 [.app (.webEvent "jump" 1 url)]
   check "Books a link without a press in the page does nothing" (j0.scratch.input.isEmpty) ""
-  let (g2, _) := g.openWebTab "file:///book/index.html" "Book" (side := true)
+  let (g2, _) := g.openWebTab book "Book" (side := true)
   let (j2, _) := evs g2 [.app (.webEvent "focus" 1 "page"), .app (.webEvent "jump" 1 url)]
-  check "Books with a split: the Lean file's group is active, the message says Enter runs it"
-    (j2.scratch.input == pageCode && !j2.cur.kind.isWeb &&
+  check "Books with a split: the book stays active, the message says how to run it"
+    (j2.scratch.input == pageCode && j2.cur.kind.isWeb &&
       j2.message == RunWebJump.scratchFilledMsg) j2.message
-  let (j3, _) := evs j2 [.key .enter]
-  check "Books Enter sends the code with its newlines"
-    ((j3.navReq?.map (·.kind)) == some (.scratch pageCode) &&
+  let (j2e, _) := evs { j2 with focus := .panel } [.key .enter]
+  check "Books Enter does not run a page's code" (j2e.navReq?.isNone) j2e.message
+  let (j3, _) := Command.scratchRun.run j2
+  check "Books the Scratchpad's Run sends the code with its newlines, in the Lean file"
+    ((j3.navReq?.map (·.kind)) == some (.scratch pageCode) && !j3.cur.kind.isWeb &&
       j3.scratch.rows.any (·.text == pageCode)) s!"{repr (j3.navReq?.map (·.kind))}"
   check "Books Scratch.shown: a newline as ⏎, one character for one"
     (Scratch.shown "a\nb\tc" == "a⏎b c" && (Scratch.shown pageCode).length == pageCode.length) ""

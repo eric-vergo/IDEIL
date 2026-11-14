@@ -1029,3 +1029,6 @@ test_libs
   -- FX-BP begin
   | ServePolicyTests ServePolicy  -- the content policy of every response of the site server
   -- FX-BP end
+  -- FX-TR1 begin
+  | WebLinkSourceTests WebLinkSource  -- where a web page comes from: its links, schemes, Scratchpad
+  -- FX-TR1 end

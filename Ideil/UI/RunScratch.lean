@@ -57,6 +57,9 @@ def noHistoryMsg : String := "No scratchpad history yet"
 def historyTitle : String := "Scratchpad history (Enter fills the input, Esc closes)"
 /-- The message of `[Clear]` / Ctrl-L. -/
 def clearedMsg : String := "Scratchpad cleared"
+/-- The answer to Enter on code a page put into the input (`ScratchState.fromPage`). -/
+def pageEnterMsg : String :=
+  "This code came from a page: press Run in the Scratchpad to run it (or edit it first)"
 
 /-- Body rows of the panel the scratchpad gets (under the header and its button row). -/
 def bodyRect (s : State) : Rect :=
@@ -74,24 +77,29 @@ def scratchVisible (s : State) : Bool :=
 def scratchCaptures (s : State) : Bool :=
   s.mode == .normal && s.overlay.isNone && s.focus == .panel && s.scratchVisible
 
-/-- Why a run is refused (`none`: the engine holds the active Lean file). -/
-def scratchBlocked? (s : State) : Option String :=
+/-- Why a run is refused (`none`: the engine holds the active Lean file). `label`: the status
+bar's engine label speaks for the active tab (not just after a switch of group, before the
+bridge's next poll). -/
+def scratchBlocked? (s : State) (label : Bool := true) : Option String :=
   -- a tab without an engine (TOML, Markdown, read-only…) shows `engine: -`
   -- although the project's worker may be alive: the hint is to switch tabs, not "engine off"
   if s.readOnly || s.cur.kind != .text || !s.cur.lang.hasEngine || s.doc.loadError.isSome then
     some RunScratch.needsLeanTabMsg
-  else if s.engineLabel.startsWith "engine:" then some RunScratch.engineOffMsg
+  else if label && s.engineLabel.startsWith "engine:" then some RunScratch.engineOffMsg
   else none
 
-/-- Show the Scratchpad tab and give it the focus; the history file is read the first time. -/
-def showScratch (s : State) : State × Array Cmd :=
+/-- Show the Scratchpad tab without moving the focus; the history file is read the first time. -/
+def showScratchPanel (s : State) : State × Array Cmd :=
   let s := { s with build := { s.build with visible := true },
                     panel := { s.panel with tab := .scratch, scratchUsed := true } }
   let load : Array Cmd := if s.scratch.on && !s.scratch.loaded then
     #[.io .loadScratchHistory] else #[]
-  if (layout s).panel.h ≤ 1 then
-    (s.withMessage s.panelTooSmallMsg, load)
-  else ({ s with focus := .panel }, load)
+  if (layout s).panel.h ≤ 1 then (s.withMessage s.panelTooSmallMsg, load) else (s, load)
+
+/-- Show the Scratchpad tab and give it the focus; the history file is read the first time. -/
+def showScratch (s : State) : State × Array Cmd :=
+  let (s, load) := s.showScratchPanel
+  if (layout s).panel.h ≤ 1 then (s, load) else ({ s with focus := .panel }, load)
 
 /-- `Lean: Scratchpad`: show and focus the tab; hide the panel when it already has the keys. -/
 def toggleScratch (s : State) : State × Array Cmd :=
@@ -103,12 +111,19 @@ def toggleScratch (s : State) : State × Array Cmd :=
 def scratchSave (s : State) : Array Cmd :=
   if s.scratch.on then #[.io (.saveScratchHistory s.scratch.history)] else #[]
 
-/-- Enter / `[Run]`: the input becomes a request for the engine. -/
+/-- Enter / `[Run]`: the input becomes a request for the engine. With two groups and a web tab
+active (a book's code beside a Lean file), the other group's file is the one it runs in, and that
+group gets the focus. -/
 def scratchRun (s : State) : State × Array Cmd :=
+  let (s, c0, switched) :=
+    if s.isSplit && s.cur.kind.isWeb then
+      let (s, c) := s.focusGroup (1 - s.activeGroup); (s, c, true)
+    else (s, #[], false)
   let (s, cs) := s.showScratch
+  let cs := c0 ++ cs
   let cmd := s.scratch.input.trimAscii.toString
   if cmd.isEmpty then (s.withMessage RunScratch.emptyMsg, cs) else
-  match s.scratchBlocked? with
+  match s.scratchBlocked? (label := !switched) with
   | some msg => (s.withMessage msg, cs)
   | none =>
     let id := s.navNextId
@@ -142,16 +157,25 @@ def scratchFill (s : State) (t : String) : State × Array Cmd :=
   let (s, cs) := s.showScratch
   ({ s with scratch := s.scratch.setInput t, message := "" }, cs)
 
+/-- A page's `lean:scratch/` link (already allowed: `WebSource.allows`): code `t` in the input,
+shown from its start (`ScratchState.setPageInput`), the Scratchpad tab shown; the focus stays where
+it is and nothing runs. -/
+def scratchFillFromPage (s : State) (t : String) : State × Array Cmd :=
+  let (s, cs) := s.showScratchPanel
+  ({ s with scratch := s.scratch.setPageInput t }, cs)
+
 /-- Keys while the scratchpad has the focus (`none`: the pass-through set, and keys the input
-does not use, which act as usual). -/
+does not use, which act as usual). Enter does not run code a page put there (`fromPage`). -/
 def scratchKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
   if !s.scratchCaptures || s.termPassThrough k m then none else
   let st := s.scratch
-  let put (st : ScratchState) : Option (State × Array Cmd) := some ({ s with scratch := st }, #[])
+  -- an edit makes a page's code the user's
+  let put (st' : ScratchState) : Option (State × Array Cmd) :=
+    some ({ s with scratch := st.edited st' }, #[])
   let body := (RunScratch.bodyRect s).h - 1
   match k with
   | .char c => if m.ctrl || m.alt then none else put (st.insert c)
-  | .enter => some s.scratchRun
+  | .enter => some (if st.fromPage then s.say RunScratch.pageEnterMsg else s.scratchRun)
   | .backspace => put (if m.alt || m.ctrl then st.deleteWordLeft else st.backspace)
   | .delete => put st.delete
   | .left => put st.left

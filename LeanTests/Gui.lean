@@ -82,6 +82,9 @@ import LeanTests.HotExit
 import LeanTests.UnsavedWork
 import LeanTests.WorkspaceTrust
 import LeanTests.WebJumpTrust
+-- FX-TR1 begin
+import LeanTests.WebLinkSource
+-- FX-TR1 end
 import LeanTests.TrustPrompt
 import LeanTests.InvisibleChars
 import LeanTests.ProductBuild
@@ -1042,6 +1045,9 @@ def main : IO UInt32 := units% do
   -- TH14 end
   -- FX4 begin
   LeanTests.WebJumpTrust.run ck  -- jumps out of web tabs into files, trusted and restricted
+  -- FX-TR1 begin
+  LeanTests.WebLinkSource.run ck  -- where a page comes from: its links, Open in Scratchpad, schemes
+  -- FX-TR1 end
   -- FX4 end
   -- TH5 begin
   ThDesigner.run ck  -- the preview-first theme designer in cells

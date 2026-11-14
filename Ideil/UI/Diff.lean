@@ -84,6 +84,13 @@ structure WebTab where
   site : String := ""
   /-- The page's presses and the jumps and external opens they allowed (`WebGate`). -/
   gate : WebGate := {}
+  /-- The page a navigation of the tab's own is going to (the view's `nav` event for another page
+  than `url`), until the load ends (`done`, `fail`; `""`: none). A link of the page acts only when
+  both pages may send it (`WebSource.allows`). -/
+  navTo : String := ""
+  /-- A load the reducer asked for (opening the tab, `loadSeq`) has not finished yet: a redirect
+  of it to another origin is followed in the tab (`State.webTabMsg`'s `open`). -/
+  loading : Bool := true
 deriving Repr, BEq, Inhabited
 
 namespace WebTab

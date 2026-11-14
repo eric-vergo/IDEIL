@@ -57,7 +57,9 @@ window: one native window with the page (`webViewDetach` of tab 1, the same wind
 tab gets: `◀ ▶ ⟳ Lean`), a menu bar with Quit and Close. Its events go to stdout as
 `kind\tid\targ` lines (`jump` from a `lean:` link or the `Lean` button, `closed`), read by the
 terminal (`Project.Viewer`); it exits when its window closes. A `lean:` link's jump goes out only
-after a press in the page (`focus`), as in a web tab (`Ideil.UI.WebGate`). -/
+after a press in the page (`focus`), as in a web tab (`Ideil.UI.WebGate`), with the page shown and
+the page a navigation is going to after it (`jump\t1\t<link>\t<page>\t<next>`): the terminal
+decides whether a link of those pages may act (`Ideil.UI.WebSource`). -/
 def viewerMain (url : String) : IO UInt32 := do
   Raylib.rlWvPump 0  -- NSApp, a regular app
   Raylib.rlMenuBuild #["IDEiL Viewer\tQuit IDEiL Viewer\t1q\tterminate:",
@@ -65,6 +67,9 @@ def viewerMain (url : String) : IO UInt32 := do
   Raylib.rlWvDetach 1 "Blueprint" url
   let out ← IO.getStdout
   let mut gate : Ideil.UI.WebGate := {}
+  -- the page shown (`done`) and the page a navigation is going to (`nav`, until `done`)
+  let mut page := url
+  let mut navTo := ""
   repeat
     Raylib.rlWvPump 50
     let mut closed := false
@@ -74,15 +79,17 @@ def viewerMain (url : String) : IO UInt32 := do
         | ws => (ws.headD "", "")
       let now ← IO.monoMsNow
       if k == "focus" then gate := gate.press now
-      let mut send := k == "closed"
+      if k == "done" then page := arg; navTo := ""
+      if k == "nav" && Ideil.UI.WebTab.pageOf arg != Ideil.UI.WebTab.pageOf page then navTo := arg
+      let mut line? : Option String := if k == "closed" then some l else none
       if k == "jump" then
         if Ideil.UI.WebGate.pageLink arg then
           let (v, g) := gate.admit .jump now
           gate := g
-          send := v == .allow
-        else send := true
-      if send then
-        out.putStrLn l
+          if v == .allow then line? := some s!"jump\t1\t{arg}\t{page}\t{navTo}"
+        else line? := some l
+      if let some line := line? then
+        out.putStrLn line
         out.flush
       if k == "closed" then closed := true
     if closed then break
