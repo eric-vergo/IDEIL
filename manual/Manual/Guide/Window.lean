@@ -388,10 +388,12 @@ the editor also scrolls sideways. As in VS Code, a wheel notch scrolls 50 points
 and {kbd}[Option] with the wheel scrolls five times as far, in the terminal panel too. A file in
 the editor scrolls point by point, not a line at a time, so the top and the bottom line can show
 in part; a key brings the line with the cursor back in whole. So do the file tree, the panel's
-lists, the quick pick, a hover, the infoview, a diff, a Markdown preview (its toolbar stays put)
-and the Welcome page, and their sliders move with them; a click on a row shown in part acts on
-that row. The build output and the Library page scroll point by point too; the terminal panel
-scrolls a line at a time. The wheel
+lists, the quick pick, a hover, the infoview, a diff, a Markdown preview (its toolbar stays put),
+the Welcome page, the OUTLINE section, the Key Reference and the scratchpad, and their sliders move
+with them; a click on a row shown in part acts on that row. The OUTLINE section shows its slider
+while the pointer is over it. Their keys still move by whole rows (the Key Reference's arrows and
+pages, the scratchpad's {kbd}[Page Up] and {kbd}[Page Down]). The build output and the Library
+page scroll point by point too; the terminal panel scrolls a line at a time. The wheel
 scrolls the part of the window under the pointer, also the editor group without the focus, and
 leaves the focus where it is. In a list (the
 panel's, the quick pick's, the Welcome page) the wheel moves the view and leaves the selected row

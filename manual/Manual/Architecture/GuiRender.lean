@@ -73,7 +73,14 @@ a small C or Objective-C file:
 * *Cell glyphs* come from a CoreText atlas of the editor font with CoreText's own font cascade, so
   a character Menlo lacks (`∀`, `⟨`, CJK) is drawn from a fallback font, centred in its cell; a
   code point no loaded font has is remembered and loaded on demand at the next frame.
-* *The pixel chrome* is a store of operations in window points, replayed every frame. Rounded
+* *The pixel chrome* is a store of operations in window points (`c/ideil_gui_px.c`), replayed every
+  frame (`c/ideil_gui_pxplay.c`). The store starts at {name}`Ideil.UI.Draw.opStore` operations and
+  {name}`Ideil.UI.Draw.textPool` bytes of text and doubles as a frame needs, up to
+  {name}`Ideil.UI.PxFrame.opMax` operations and {name}`Ideil.UI.PxFrame.poolMax` bytes; a
+  composed frame always fits. Should an operation find no room it is counted, never drawn half
+  (`Backend.chromeStats`, the scripted GUI's probe key `store`: `ops N pool B dropped D cut C`),
+  and {name}`Ideil.UI.PxFrame.screen` leaves out whole formulas past the store's room (counted in
+  `Screen.formulasCut`), never the chrome. Rounded
   rectangles, strokes and soft shadows are drawn by a fragment shader that evaluates the rounded
   box's signed distance per device pixel, so corners are anti-aliased at any radius. Each shape
   (and each clip) flushes raylib's vertex batch; raylib's own batch has one vertex buffer, which

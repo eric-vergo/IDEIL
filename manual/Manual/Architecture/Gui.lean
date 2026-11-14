@@ -171,18 +171,20 @@ ProMotion display, 60 on a 60 Hz one), asked again on the first frame half a sec
 query, so a window moved to another display takes its rate; `IDEIL_GUI_REFRESH=<hz>` fixes it for
 tests. The wait is a one-shot kqueue timer marked critical, which the kernel does not coalesce (a
 plain sleep woke more than a millisecond late in an app that is not frontmost, enough to miss a
-refresh at 120 Hz); a frame that took longer than its slot waits for the next one, and after a
-pause the grid starts again at the next frame, which therefore never waits. So a moving view (a
-scroll, a drag, a fade) draws at the display's rate and a still one draws nothing. Taking the call
-apart also lets the frame trace stamp the end of the frame's work and the swap. With
-`IDEIL_GUI_TRACE=1` every drawn frame logs an `ft` line ({name}`IdeilGui.FrameTrace.line`: its
-step's start, the idle wait's wake, the Lean side's end and the backend's, the layout as drawn, the
-wheel events) and the C side an `ftc` line (the work's end, the swap, the step's poll and the one
-before it, the arrival of the frame's first input at its GLFW callback, the pace) and an `fwh`
-line per scroll event; C and Lean read the
-same monotonic clock. `scripts/trace-stats.py` turns such a log into frame rates, input to swap,
-scroll distances and the layout's movement during a resize, the figures the Feel gates read (the
-line format is in the module docstring of `IdeilGui.FrameTrace`).
+refresh at 120 Hz); a frame that took longer than its slot waits for the next one, and after a pause
+the grid starts again at the next frame, which therefore never waits. So a moving view (a scroll, a
+drag, a fade) draws at the display's rate and a still one draws nothing. Taking the call apart also
+lets the frame trace stamp the end of the frame's work and the swap. With `IDEIL_GUI_TRACE=1` every
+drawn frame logs an `ft` line ({name}`IdeilGui.FrameTrace.line`: its step's start, the idle wait's
+wake, the Lean side's end and the backend's, the layout as drawn, the wheel events, the editor's
+scroll position `sp`, the scrolled pane's `lp` (the panes and lists that scroll by points, the
+OUTLINE section, the Key Reference and the scratchpad included) and the editor groups' width `gw` in
+points) and the C side an `ftc` line (the work's end, the swap, the step's poll and the one before
+it, the arrival of the frame's first input at its GLFW callback, the pace) and an `fwh` line per
+scroll event; C and Lean read the same monotonic clock. `scripts/trace-stats.py` turns such a log
+into frame rates, input to swap, scroll distances, the layout's movement during a resize and the
+editor groups' width when the side bar first changes, the figures the Feel gates read (the line
+format is in the module docstring of `IdeilGui.FrameTrace`).
 
 Scroll events reach the reducer one by one, each with its own size: `c/ideil_gui_mbtn.c` queues
 every GLFW scroll callback with its offsets, `IdeilGui.Mouse.decode` makes one mouse event of each
