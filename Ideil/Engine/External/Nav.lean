@@ -215,10 +215,10 @@ def locationsOf (st : State) (j : Json) : IO (Array Location) := do
 
 /-- The markdown of a hover answer: `MarkupContent`, a `MarkedString`, a plain string or an array
 of them (joined). -/
-partial def hoverMarkdown (c : Json) : String :=
+def hoverMarkdown (c : Json) : String :=
   match c with
   | .str s => s
-  | .arr xs => "\n\n".intercalate (xs.map hoverMarkdown).toList
+  | .arr xs => "\n\n".intercalate (xs.attach.map fun ⟨x, _⟩ => hoverMarkdown x).toList
   | x => match x.getObjValAs? String "value", x.getObjValAs? String "language" with
     | .ok v, .ok lang => s!"```{lang}\n{v}\n```"
     | .ok v, _ => v
@@ -487,10 +487,8 @@ def remapTypes (legend : Array String) (data : Array Nat) : Array Nat := Id.run 
   let names := SemanticTokenType.names
   let idx := legend.map fun t => (names.idxOf? t).getD names.size
   let mut out := data
-  let mut i := 3
-  while i < out.size do
-    out := out.set! i (idx[out[i]!]?.getD names.size)
-    i := i + 5
+  for i in [3:data.size:5] do
+    out := out.set! i (idx[data[i]!]?.getD names.size)
   return out
 
 /-- `Engine.semanticTokens`: `textDocument/semanticTokens/full` once the document is checked

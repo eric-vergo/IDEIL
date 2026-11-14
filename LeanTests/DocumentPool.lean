@@ -79,6 +79,13 @@ def pure' (check : Check) : IO Unit := do
   check "pool: a document not shown is parked, a shown one active, each level sent once"
     (lc == #[("/a", true)] && (p3.levelChanges #["/b"]).isEmpty &&
      p3.levelChanges #["/a"] == #[("/a", false), ("/b", true)]) s!"{lc}"
+  -- a nested project with a member of its own: its documents do not hold the outer one
+  let nest := ((({} : Pool Nat).insert (m "project:/w")).1.insert (m "project:/w/blueprint")).1
+  check "pool: a nested project's document holds its own member, not the outer project's"
+    (nest.unheld #["/w/blueprint/A.lean"] == #["project:/w"] &&
+     (nest.unheld #["/w/A.lean", "/w/blueprint/A.lean"]).isEmpty &&
+     nest.levelChanges #["/w/blueprint/A.lean"] == #[("project:/w", true)])
+    s!"{nest.unheld #["/w/blueprint/A.lean"]}"
   let q := ((({} : Pool Nat).insert (m "/a" (some 3000))).1.insert (m "/b" (some 2500))).1
   let us ← q.usage
   check "pool: the memory of every member and the total"
