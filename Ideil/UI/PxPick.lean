@@ -253,8 +253,8 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
     let it := q.items.getD i default
     let isSel := fi == q.sel
     let hov := s.hoverPt.any fun (x, y) => r.contains x y
-    let (selBg, selFg) := ThemePalette.controlColours th (s.theme.bgOr .popupSel th.accent.fg)
-      (s.theme.fgOr .popupSel (.rgb 255 255 255))
+    let selBg := s.theme.bgOr .popupSel th.accent.fg
+    let selFg := ThemePalette.controlText th .popupSel selBg
     if isSel then out := out.push (.rect r.x r.y r.w r.h selBg 3)
     else if hov then out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .listHover bg) 3)
     let rfg := if isSel then selFg else fg

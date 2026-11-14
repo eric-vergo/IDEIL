@@ -98,8 +98,8 @@ def dialogOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
     let bg := if sel then
       s.theme.bgOr .button th.accent.fg else s.theme.bgOr .buttonSecondary th.tabActiveBg
     let bg := if hov && !sel then s.theme.bgOr .buttonHoverBg bg else bg
-    let (bg, tfg) := ThemePalette.controlColours th bg (if sel then
-      s.theme.fgOr .button (.rgb 255 255 255) else s.theme.fgOr .buttonSecondary th.editor.fg)
+    let tfg := if sel then ThemePalette.controlText th .button (s.theme.bgOr .button th.accent.fg)
+      else s.theme.fgOr .buttonSecondary th.editor.fg
     out := out.push (.rect r.x r.y r.w r.h bg 4)
     if sel then
       out := out.push

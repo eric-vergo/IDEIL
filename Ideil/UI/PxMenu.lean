@@ -123,16 +123,13 @@ def levelOps (s : State) (b : Box) (selected : Bool) : Array ChromeOp := Id.run 
     let some it := m.items[k]? | continue
     let isSel := k == m.sel && selected && !onRow
     let hov := s.hoverPt.any fun (x, y) => r.contains x y
-    -- the highlighted row: its text readable on its fill
-    let (selBg, selFg) := ThemePalette.controlColours th (s.theme.bgOr .menuSel th.accent.fg)
-      (s.theme.fgOr .menuSel fg)
     if isSel || hov then
-      out := out.push (.rect r.x r.y r.w r.h selBg 6)
+      out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .menuSel th.accent.fg) 6)
     -- a group's separator over its first row (`.action-label.separator`: 1 point of
     -- `menu.separatorBackground`, 10 in from each side)
     if it.groupStart then
       out := out.push (.rect (r.x + 10) r.y (r.w - min r.w 20) 1 (s.theme.fgOr .menuSeparator bg))
-    let rowFg := if isSel || hov then selFg else fg
+    let rowFg := if isSel || hov then s.theme.fgOr .menuSel fg else fg
     out :=
       out.push (.text (r.x + 20) ty (mm.ellipsize font 400 it.title (r.w - min r.w 44)) font rowFg)
     if !it.keys.isEmpty then

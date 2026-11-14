@@ -325,7 +325,8 @@ def substitutionFailures (p : Probed) : Array String := Id.run do
       | .ansi n => p.fe != .terminal && w (.idx n) == w rc
       | .termDefault => p.fe == .terminal && rc == .default
       | .termAnsi n => p.fe == .terminal && (rc == .idx n || Paint.ansiIndex? rc == some n)
-      | .derived s => [.hoverTint, .hoverLighten, .sliderUnblend, .alpha, .shadow].contains s
+      | .derived s => [.hoverTint, .hoverLighten, .sliderUnblend, .alpha, .shadow].contains s ||
+          (s == .readable && Paint.blackOrWhite rc)
       | .fixed c => c == rc && knownFixed p c
     if !ok && out.size < 6 then
       out := out.push s!"el {i} {reprStr (p.map.paints.getD i default).drawn} real {reprStr rc}"

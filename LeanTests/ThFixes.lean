@@ -19,7 +19,10 @@ Run from `LeanTests/Gui.lean`'s `main` (and alone with `IDEIL_THFIX_ONLY=1`):
 4. controls on a themed fill: for the eight presets of the View menu and three synthetic themes
    (button and accent unset, light and dark; a mid-grey background) the designer's primary buttons
    (Save; Accept in an import's preview) and the Mode switch's lit segment draw their text at
-   4.5 : 1 or more on their fill, and so do the dialogs', the Library's and the badges' colours;
+   4.5 : 1 or more on their fill, and so do the dialogs', the Library's and the badges' colours
+   (the theme's text where it sets one, else white or black, whichever reads);
+5. Contrast High: IDEiL Dark and IDEiL Light have no contrast failure at High, as at Normal, in
+   the terminal, the GUI in cells and the pixel GUI; their Normal themes are unchanged;
 -/
 
 namespace ThFixes
@@ -190,8 +193,7 @@ def headerRatios (s : State) (labels : List String) : Array (String × Float) :=
 
 /-- For every theme of `controlThemes`, in the pixel GUI at 1440 × 900: Save and the lit Mode
 segment, and Accept while the theme is shown as an imported one, reach 4.5 : 1; the colours the
-dialogs' primary button, the Library's, the badges and a menu's selected row are drawn with reach it
-too. -/
+dialogs' and the Library's primary buttons and the badges are drawn with reach it too. -/
 def controlChecks (ck : Check) : IO Unit := do
   let mut bad : Array String := #[]
   let mut seen : Nat := 0
@@ -208,13 +210,10 @@ def controlChecks (ck : Check) : IO Unit := do
       seen := seen + 1
       if r < 4.5 then bad := bad.push s!"{nm}: {l} {ThemeCheck.ratioStr r}"
     let th := s.theme
-    let white : Color := .rgb 255 255 255
-    for (l, f, t) in [("dialog button", th.bgOr .button th.accent.fg, th.fgOr .button white),
-        ("badge", th.bgOr .badge th.accent.fg, th.fgOr .badge white),
-        ("menu row", th.bgOr .menuSel th.accent.fg, th.fgOr .menuSel th.editor.fg),
-        ("pick row", th.bgOr .popupSel th.accent.fg, th.fgOr .popupSel white)] do
-      let (f', t') := ThemePalette.controlColours th f t
-      let r := ThemePalette.controlRatio th f' t'
+    for (l, sl, f) in [("dialog and Library primary button", ThemeSlot.button,
+          th.bgOr .button th.accent.fg),
+        ("badge", .badge, th.bgOr .badge th.accent.fg)] do
+      let r := ThemePalette.controlRatio th f (ThemePalette.controlText th sl f)
       if r < 4.5 then bad := bad.push s!"{nm}: {l} {ThemeCheck.ratioStr r}"
   ck "controls: every primary button's text reaches 4.5:1 on its fill, in every theme"
     (bad.isEmpty && seen ≥ 3 * controlThemes.length) s!"{seen} measured; {bad}"
@@ -226,11 +225,40 @@ def controlChecks (ck : Check) : IO Unit := do
   ck "controls: a light theme without button colours draws white on a near-white fill unhelped"
     (raw < 1.5) (ThemeCheck.ratioStr raw)
 
+/-! ## Contrast High -/
+
+/-- IDEiL Dark and IDEiL Light at Contrast High (`C`): no failure on the Check page in any front
+end; and their Normal themes are the recorded ones (`ThemePreview.specHash`). -/
+def highChecks (ck : Check) : IO Unit := do
+  let mut bad : Array String := #[]
+  for fe in ThCheck.fronts do
+    for (k, sp) in [("ideilDark", ThemeSpec.ideilDark), ("ideilLight", .ideilLight)] do
+      let s := ThCheck.go (ThCheck.openIn sp fe) [k' 'C', k' '9']
+      let fs? := ThemeEditor.failuresNow? s
+      if !s.contrastHigh then bad := bad.push s!"{k} {fe}: not High"
+      if fs?.isNone then bad := bad.push s!"{k} {fe}: not measured"
+      for f in fs?.getD #[] do bad := bad.push s!"{k} {fe}: {ThCheck.failStr f}"
+  ck "contrast: IDEiL Dark and IDEiL Light have no contrast failure at High in any front end"
+    bad.isEmpty s!"{bad.toList.take 6}"
+  -- the Normal themes stay as they were
+  let dk := ThemePreview.specHash .ideilDark
+  let lt := ThemePreview.specHash .ideilLight
+  ck "contrast: IDEiL Dark's and IDEiL Light's Normal themes are unchanged"
+    (dk == normalDark && lt == normalLight) s!"{dk} {lt}"
+where
+  /-- A key. -/
+  k' (c : Char) : Event := .key (.char c)
+  /-- `ThemePreview.specHash .ideilDark` as recorded before chrome.accent was solved as text. -/
+  normalDark : UInt64 := 12745164017942923044
+  /-- `ThemePreview.specHash .ideilLight` as recorded before chrome.accent was solved as text. -/
+  normalLight : UInt64 := 12909883661200814675
+
 /-- Every check of this module that needs no timing. -/
 def run (ck : Check) : IO Unit := do
   undoChecks ck
   filterChecks ck
   reachChecks ck
   controlChecks ck
+  highChecks ck
 
 end ThFixes

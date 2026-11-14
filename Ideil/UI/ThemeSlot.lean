@@ -1086,7 +1086,7 @@ def info : ThemeSlot → Info
   | .promptBorder => ⟨.widgets, "Popups and quick pick", .mark, [.popup], ct⟩
   | .helpBorder => ⟨.widgets, "Widgets and find", .mark, [.editor], t⟩
   | .commandBar => ⟨.workbench, "Title and command bar", .textFill, [.commandBar], gct⟩
-  | .accent => ⟨.workbench, "Text and accents", .text, panes, gct⟩
+  | .accent => ⟨.workbench, "Text and accents", .text, panes ++ [.tabBar], gct⟩
   | .breadcrumbFg => ⟨.workbench, "Breadcrumbs", .text, [.breadcrumbBg, .editor], gct⟩
   | .success => ⟨.infoPanel, "Infoview", .text, [.editor], gct⟩
   | .sidebar => ⟨.workbench, "Side bar", .fill, [], gct⟩

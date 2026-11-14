@@ -121,8 +121,8 @@ def activityOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
       let tw := m.widthPt 9 600 t
       let bw := max 16 (tw + 8)
       let (bx, by0) := (ix + 24 - 10, iy + 24 - 12)
-      let (bbg, bfg) := ThemePalette.controlColours s.theme
-        (s.theme.bgOr .badge s.theme.accent.fg) (s.theme.fgOr .badge (.rgb 255 255 255))
+      let bbg := s.theme.bgOr .badge s.theme.accent.fg
+      let bfg := ThemePalette.controlText s.theme .badge bbg
       out := out.push (.rect bx by0 bw 16 bbg 8)
       out := out.push
         (.text (bx + (bw - tw) / 2) (by0 + (16 - min 16 (m.lineBox 9)) / 2) t 9 bfg 600)
@@ -678,8 +678,8 @@ def sidebarOps (s : State) (p : PxLayout) (l : Layout := layout s) : Array Chrom
   -- no folder: VS Code's Open Folder button
   if s.tree.root.toString.isEmpty then
     let b := openButton p
-    let (bbg, bfg) := ThemePalette.controlColours th (s.theme.bgOr .button th.accent.fg)
-      (s.theme.fgOr .button (.rgb 255 255 255))
+    let bbg := s.theme.bgOr .button th.accent.fg
+    let bfg := ThemePalette.controlText th .button bbg
     out := out.push (.rect b.x b.y b.w b.h bbg 2)
     let t := "Open Folder"
     out := out.push

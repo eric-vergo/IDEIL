@@ -100,24 +100,28 @@ def colorOf (c : Ideil.Core.Color.Rgb) : Color := .rgb c.r c.g c.b
 /-- The contrast a control's text needs on its fill: WCAG's 4.5 : 1 for text. -/
 def controlMin : Float := 4.5
 
-/-- A control's fill and text with the text readable on the fill: both resolved to the colours the
-GUI draws with theme `t` (`ofTheme`: a default fill is the window's background, a default text the
-editor's text, an ANSI colour the theme's), the text kept when it reaches `controlMin` on the fill,
-else white or black, whichever contrasts more (an explicit colour). The fill is drawn as given.
-Every control drawn on a themed fill (the buttons, the Mode switch's lit segment, badges, the
-selected row of a menu or a list of choices) takes its colours from here, so that a theme that
-leaves a control's colours unset, a light theme or a mid-grey one never gives text that cannot be
-read. -/
-def controlColours (t : Theme) (fill text : Color) : Color × Color :=
-  let pal := ofTheme t
-  let f := rgbOf (wordIn pal fill defaultBg)
-  let x := rgbOf (wordIn pal text defaultFg)
+/-- Whichever of white and black contrasts more with colour `fill` as the GUI draws it with theme
+`t` (`ofTheme`: a default fill is the window's background, an ANSI colour the theme's). -/
+def readableOn (t : Theme) (fill : Color) : Color :=
+  let f := rgbOf (wordIn (ofTheme t) fill defaultBg)
   let c := Ideil.Core.Color.contrast
-  let w := Ideil.Core.Color.Rgb.white
-  let b := Ideil.Core.Color.Rgb.black
-  (fill, if c x f ≥ controlMin then text else colorOf (if c w f ≥ c b f then w else b))
+  if c Ideil.Core.Color.Rgb.white f ≥ c Ideil.Core.Color.Rgb.black f then .rgb 255 255 255
+  else .rgb 0 0 0
 
-/-- The contrast of a control's text on its fill as the GUI draws them with theme `t`. -/
+/-- The text colour of a control whose text slot `sl` sits on colour `fill`: the slot's own
+foreground when the theme sets one, else (where the drawing code would fall back to a fixed white)
+white or black, whichever reads on the fill (`readableOn`). Every control drawn on a themed fill
+with a fixed fallback for its text (the primary buttons, the Mode switch's lit segment, badges, the
+selected row of a list of choices) takes its text colour from here, so that a theme that leaves the
+control's colours unset (an imported light theme, a mid-grey one) never gets white text on a light
+fill. The choice never depends on the slot's own value, so paint provenance still names the slot
+wherever the theme sets it. -/
+def controlText (t : Theme) (sl : ThemeSlot) (fill : Color) : Color :=
+  match (t.get sl).fg with
+  | .default => readableOn t fill
+  | c => c
+
+/-- The contrast of text colour `text` on fill `fill` as the GUI draws them with theme `t`. -/
 def controlRatio (t : Theme) (fill text : Color) : Float :=
   let pal := ofTheme t
   Ideil.Core.Color.contrast (rgbOf (wordIn pal text defaultFg)) (rgbOf (wordIn pal fill defaultBg))

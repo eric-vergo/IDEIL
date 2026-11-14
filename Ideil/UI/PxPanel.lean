@@ -313,8 +313,8 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
     if !pl.badge.isEmpty then
       let bx := pl.box.x + 8 + m.widthPt font 400 pl.label + 6
       let bw := m.widthPt 11 600 pl.badge + 8
-      let (bbg, bfg) := ThemePalette.controlColours th (s.theme.bgOr .badge th.accent.fg)
-        (s.theme.fgOr .badge (.rgb 255 255 255))
+      let bbg := s.theme.bgOr .badge th.accent.fg
+      let bfg := ThemePalette.controlText th .badge bbg
       out := out.push (.rect bx (pl.box.y + 4) bw 16 bbg 8)
       out := out.push
         (.text (bx + 4) (pl.box.y + 4 + (16 - min 16 (m.lineBox 11)) / 2) pl.badge 11 bfg 600)

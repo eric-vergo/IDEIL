@@ -71,9 +71,8 @@ def Geo.ptL (G : Geo) (r : Rect) : PxRect :=
   { q with y := q.y - min q.y G.up }
 
 /-- The ops of a button in `r` labelled `t` in points: `primary` the primary style, else
-secondary; `dim` greys it, `on` marks a set flag, `size` is the text size. The fill and the text
-are resolved and the text made readable on the fill (`ThemePalette.controlColours`), unless the
-button is greyed. -/
+secondary; `dim` greys it, `on` marks a set flag, `size` is the text size. A primary button's text
+is `ThemePalette.controlText`: readable on its fill when the theme sets no button text. -/
 def button (s : State) (r : PxRect) (t : String) (primary : Bool) (size : Nat := 13)
     (dim : Bool := false) (on : Bool := false) : Array ChromeOp :=
   let th := s.theme
@@ -82,13 +81,13 @@ def button (s : State) (r : PxRect) (t : String) (primary : Bool) (size : Nat :=
   let (bg, fg) := if primary then
     (if hov then
       s.theme.bgOr .buttonHoverBg (s.theme.bgOr .button th.accent.fg) else
-        s.theme.bgOr .button th.accent.fg, s.theme.fgOr .button (.rgb 255 255 255))
+        s.theme.bgOr .button th.accent.fg,
+      ThemePalette.controlText th .button (s.theme.bgOr .button th.accent.fg))
     else
       (if hov then
         s.theme.bgOr .toolbarHoverBg th.editor.bg else
           s.theme.bgOr .buttonSecondary th.editor.bg,
             if dim then th.dim.fg else s.theme.fgOr .buttonSecondary th.editor.fg)
-  let (bg, fg) := if dim then (bg, fg) else ThemePalette.controlColours th bg fg
   let border := if primary then
     s.theme.bgOr .button th.accent.fg else if on then
       s.theme.fgOr .focusBorder th.accent.fg else s.theme.fgOr .buttonBorder th.borderLine
@@ -157,8 +156,8 @@ def headerOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
         let r := inset ir 0 1
         let on := md == mode
         -- the lit segment is a primary button: its text readable on its fill
-        let (litBg, litFg) := ThemePalette.controlColours th (s.theme.bgOr .button th.accent.fg)
-          (s.theme.fgOr .button (.rgb 255 255 255))
+        let litBg := s.theme.bgOr .button th.accent.fg
+        let litFg := ThemePalette.controlText th .button litBg
         out := out.push (.rect r.x r.y r.w r.h (if on then litBg else if hovered s r then
             s.theme.bgOr .toolbarHoverBg th.editor.bg else
             s.theme.bgOr .buttonSecondary th.editor.bg) 4)

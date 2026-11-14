@@ -140,8 +140,8 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
         out := out.push
           (.text (r.x + 48 + nw + 8) ty (m.ellipsize 12 400 dir (bx - min bx (r.x + 56 + nw + 8)))
             12 th.dim.fg)
-      let (bbg, bfg) := ThemePalette.controlColours th (s.theme.bgOr .badge th.accent.fg)
-        (s.theme.fgOr .badge (.rgb 255 255 255))
+      let bbg := s.theme.bgOr .badge th.accent.fg
+      let bfg := ThemePalette.controlText th .badge bbg
       out := out.push (.rect bx (r.y + 3) bw 16 bbg 8)
       out := out.push
         (.text (bx + 5) (r.y + 3 + (16 - min 16 (m.lineBox 11)) / 2) badge 11 bfg 600)
