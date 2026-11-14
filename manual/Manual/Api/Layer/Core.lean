@@ -11,6 +11,7 @@ import Manual.Api.Ideil.Core.Document
 import Manual.Api.Ideil.Core.Hex
 import Manual.Api.Ideil.Core.Ident
 import Manual.Api.Ideil.Core.Invisible
+import Manual.Api.Ideil.Core.JsonDepth
 import Manual.Api.Ideil.Core.KeyValue
 import Manual.Api.Ideil.Core.LineDiff
 import Manual.Api.Ideil.Core.Num
@@ -44,6 +45,7 @@ module's docstring:
 * {ref "api-Ideil.Core.Hex"}[`Ideil.Core.Hex`] — Hexadecimal digits
 * {ref "api-Ideil.Core.Ident"}[`Ideil.Core.Ident`] — Identifier characters
 * {ref "api-Ideil.Core.Invisible"}[`Ideil.Core.Invisible`] — Bidirectional and invisible characters
+* {ref "api-Ideil.Core.JsonDepth"}[`Ideil.Core.JsonDepth`] — JSON nesting depth
 * {ref "api-Ideil.Core.KeyValue"}[`Ideil.Core.KeyValue`] — The `key = value` text format
 * {ref "api-Ideil.Core.LineDiff"}[`Ideil.Core.LineDiff`] — What changed between two versions of a
   document's lines
@@ -69,6 +71,8 @@ module's docstring:
 {include 1 Manual.Api.Ideil.Core.Ident}
 
 {include 1 Manual.Api.Ideil.Core.Invisible}
+
+{include 1 Manual.Api.Ideil.Core.JsonDepth}
 
 {include 1 Manual.Api.Ideil.Core.KeyValue}
 

@@ -251,9 +251,14 @@ def createExternal (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
     let lakeEnv ← match r with
       | .beam .. | .plain _ => if miss.isEmpty then lakeServerEnv ws else pure #[]
       | _ => pure #[]
+    -- the messages about the server and its workers name the Lean that runs: IDEiL's own on
+    -- route `missing` (the status bar's tag still names the project's toolchain)
+    let serverTc := match r with
+      | .missing _ => ""
+      | _ => tag.getD ""
     let st ← Engine.External.start { leanCmd := lean.toString, serverArgs := args,
                                      cwd := some cwd, env := serverEnv lean lakeEnv,
-                                     goalTimeoutMs, label, toolchain := tag.getD "", gate }
+                                     goalTimeoutMs, label, toolchain := serverTc, gate }
     let eng := Engine.External.Nav.extend st (Engine.External.engineOf st)
     let eng := match r with
       | .beam .. => Engine.Beam.extend st eng

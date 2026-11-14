@@ -541,7 +541,8 @@ marker there as in the editor and the terminal. A text without such characters i
 def safeText (text : String) : String := text.map safeChar
 
 /-- Write `text` at (r, c) with `style`, clipped to `maxCols` cells and the screen edge.
-Characters go through `safeChar` (controls are shown as spaces or U+FFFD). Each character
+Characters go through `safeChar` (a C0 control or DEL as its control picture, a tab as a blank, a
+C1 control as U+FFFD, a bidirectional or invisible character as its marker). Each character
 advances by `charWidth`: a wide glyph is followed by a continuation cell, zero-width characters
 are dropped, and a wide glyph that would not fit before the limit is written as a space. -/
 def putStr (s : Screen) (r c : Nat) (text : String) (style : Style := {})

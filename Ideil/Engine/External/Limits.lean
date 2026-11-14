@@ -15,7 +15,9 @@ project on Lean 4.35.0 (IDEiL's own engine) or lean-beam (Lean 4.36 and newer).
 
 * A request the project's server does not answer (an older server: "method not found") switches
   its feature off for that server (`serverLacks`); one that crashes the server's worker for the file
-  is switched off until the engine restarts (`crashedOn`).
+  twice is switched off for that file until it is edited or the engine restarts (`crashedOn`). A
+  worker that stopped is said once: alive with imports that do not build (`workerCrashed`), or
+  crashing every time it starts (`workerCrashLoop`).
 * The features only IDEiL's own engine has (it elaborates in IDEiL's own process: kernel replay,
   verification, declaration status, the Comparator audit, hovers inside the goals, spans of the
   printed goals): `ownEngineOnly`, `needsOwnEngine`; the ones that need lean-beam's requests:
@@ -75,18 +77,26 @@ def serverLacks (feature toolchain label method : String) : String :=
   if toolchain.isEmpty then s!"{feature} is not available: {label} does not answer {method}"
   else s!"{feature} is not available on {leanOf toolchain}: its server does not answer {method}"
 
-/-- The one-time message when a request for `feature` crashed the server's worker for the file: the
-feature is off until the engine restarts. -/
+/-- The one-time message when a request for `feature` crashed the server's worker for the file
+twice: the feature is off for this file until it is edited or the engine restarts. -/
 def crashedOn (feature toolchain label : String) : String :=
-  s!"{feature} is off until the engine restarts: it crashed {workerName toolchain label}"
+  s!"{feature} is off for this file until it is edited or the engine restarts: it crashed \
+    {workerName toolchain label}"
 
-/-- The note when the server reports its worker for the file stopped (a `fatalError` progress: the
-worker crashed, or, on older servers, the file's imports could not be built): the server runs on,
-the file's first error says why, and a build (which restarts the engine when the file's imports
+/-- The note when the server's worker for the file stopped and is alive (a `fatalError` progress
+whose worker still answers: the file's imports could not be built): the server runs on, the
+file's first error says why, and a build (which restarts the engine when the file's imports
 failed) or Restart Engine starts the worker again. -/
 def workerCrashed (toolchain label : String) : String :=
   s!"{(workerName toolchain label).capitalize} stopped with a fatal error (see the file's first \
     error); a build or Restart Engine starts it again"
+
+/-- The note when the server's worker for the file crashed again right after IDEiL started it
+again for the same text (a crash every time: a stack overflow or a bug in Lean): an edit or
+Restart Engine starts it again. -/
+def workerCrashLoop (toolchain label : String) : String :=
+  s!"{(workerName toolchain label).capitalize} crashed again after it was started again (likely \
+    a stack overflow or a bug in Lean); an edit or Restart Engine starts it again"
 
 /-- The features only IDEiL's own engine has: each needs the elaborator's environments or info trees
 in IDEiL's own process, which Lean's language server keeps to itself. -/

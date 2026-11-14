@@ -46,6 +46,8 @@ web <id> <verb> [arg] act inside web tab <id>'s page (IdeilGui.WebTest: click, c
 masks <n> <w> <h>     put n masks of w × h pixels (blank, keys of their own) into the backend's
                       mask store, as the frame's mask fill puts them (the store's limits under test;
                       `probe masks` reads it)
+web <id> flood <n> <link>  queue, in one call, `n` lines a page can cause in bulk for web tab
+                      <id>, then a press in the page and a jump to <link> (the web queue's limit)
 appearance light|dark the system appearance the app reads from now on (simulated inside the
                       app: the system's setting is never touched)
 ```
@@ -90,6 +92,9 @@ inductive Step
   | probe (key : String)
   /-- Run `js` (`WebTest.action`; `label` is the step's text) in web tab `id`'s page. -/
   | web (id : Nat) (js label : String)
+  /-- `web <id> flood <n> <link>`: queue `n` lines a page's script can cause in bulk for web tab
+  `id`, then a press in its page and a jump to `link`, in one call (`Driver.flood`). -/
+  | flood (id n : Nat) (link : String)
   /-- `appearance light|dark`: from now on the run reads that system appearance (the app's own
   read of it, simulated; the system's setting is never touched). -/
   | appearance (light : Bool)
@@ -284,6 +289,9 @@ def parseLine (line : String) : Except String (Option Step) := do
   | ["masks", n, w, h] => return some (.masks (← nat n) (← nat w) (← nat h))
   | ["appearance", "light"] => return some (.appearance true)
   | ["appearance", "dark"] => return some (.appearance false)
+  | ["web", id, "flood", n, link] =>
+    let some i := id.toNat? | throw s!"bad web tab id '{id}'"
+    return some (.flood i (← nat n) link)
   | "web" :: id :: verb :: arg =>
     let some n := id.toNat? | throw s!"bad web tab id '{id}'"
     match WebTest.action verb (" ".intercalate arg) with
@@ -333,6 +341,9 @@ structure Driver where
   probe : String → IO String := fun _ => pure ""
   /-- Run a page action (`WebTest.action`) in web tab `id`, its answer tagged `tag`. -/
   web : (id : Nat) → (tag js : String) → IO Unit := fun _ _ _ => pure ()
+  /-- Queue `n` bulk lines for web tab `id`, then a press and a jump to `link`, in one call to the
+  native web queue (the test build's `ideil_gui_webview_flood`). -/
+  flood : (id n : Nat) → (link : String) → IO Unit := fun _ _ _ => pure ()
   /-- A failed `expect` exits the process (code 3) instead of throwing (the real app). -/
   exitOnFail : Bool := false
   /-- Run before the process exits on a failed `expect` (the backend's per-process files). -/
@@ -446,6 +457,9 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
           if (label.splitOn " ")[2]?.any WebTest.pressVerb then
             evs := evs.push (.app (.webEvent "press" id "script")); injected := true
           d.web id s!"a{i + 1}" js; pc.set (i + 1)
+        | .flood id n link =>
+          IO.eprintln s!"web step: flood {id} {n} {link}"
+          d.stepBegins; d.flood id n link; pc.set (i + 1)
         | .appearance light => appear.set (some light); pc.set (i + 1)
         | .masks n w h =>
           -- one blank mask's pixels for all of them (the store copies them); a mask over the

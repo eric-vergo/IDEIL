@@ -8,6 +8,7 @@ import Ideil.Project.ConfigDir
 import Ideil.Project.DefaultTarget
 import Ideil.Rt.IO
 import Ideil.Core.Path
+import Ideil.Project.JsonCap
 
 /-!
 # Per-file search paths and the project record
@@ -109,7 +110,7 @@ def oleanRoot (mod : Name) (olean : System.FilePath) : System.FilePath := Id.run
 def parseSetupFile (out : String) : Except String SetupResult := do
   -- Lake may print log lines before the JSON object
   let jsonLine := ((out.splitOn "\n").filter (·.startsWith "{")).getLastD ""
-  let j ← Json.parse jsonLine
+  let j ← JsonCap.parse jsonLine
   let mut roots : Array System.FilePath := #[]
   let add (roots : Array System.FilePath) (p : System.FilePath) :=
     if roots.contains p then roots else roots.push p
@@ -220,7 +221,7 @@ def manifestEntryDirs (root pkgDir : System.FilePath) (p : Json) : Option (Array
 
 /-- The manifest's `packagesDir` (default `.lake/packages`) and its entries' candidate lists. -/
 def manifestEntries (root : System.FilePath) (manifest : String) : Array (Array System.FilePath) :=
-  match Json.parse manifest with
+  match JsonCap.parse manifest with
   | .error _ => #[]
   | .ok j =>
     let pkgDir : System.FilePath := match j.getObjValAs? String "packagesDir" with
@@ -272,7 +273,7 @@ def includesPackage (outer : Workspace) (inner : System.FilePath) : IO Bool := d
   let manifest ← Ideil.Rt.IO.readControlText outer.manifest manifestProbeBytes
   -- the packages directory only (`.lake/packages`), not all of `.lake` (build output, test copies)
   let pkgDir : System.FilePath :=
-    match Json.parse manifest >>= (·.getObjValAs? String "packagesDir") with
+    match JsonCap.parse manifest >>= (·.getObjValAs? String "packagesDir") with
     | .ok d => d | .error _ => ".lake/packages"
   if Ideil.Core.Path.isUnder inner (outer.root / pkgDir) then return true
   let lakefile ← Ideil.Rt.IO.readControlText outer.lakefile lakefileProbeBytes (truncate := true)

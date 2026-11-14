@@ -232,8 +232,10 @@ def commandItems (gui : Bool := false) (mru : Array String := #[]) : Array PickI
 (`compareSymbols` after `getWorkspaceSymbols`' order); the empty query lists nothing. -/
 def wsRank (q : String) (items : Array PickItem) : Array (Nat × Nat) :=
   if q.isEmpty then #[] else
+  -- the query prepared once, not for every row
+  let sq := FuzzyScore.symbolQuery q
   let scored := items.zipIdx.filterMap fun (it, i) =>
-    (FuzzyScore.symbolScore? q it.label it.detail).map fun sc => (i, sc, it.label.toLower)
+    (FuzzyScore.symbolScoreIn? sq it.label it.detail).map fun sc => (i, sc, it.label.toLower)
   let sorted := scored.qsort fun (i, a, la) (j, b, lb) =>
     if a != b then a > b else
     if la != lb then la < lb else

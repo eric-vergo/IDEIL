@@ -206,8 +206,22 @@ def worker (check : Check) : IO Unit := withTempDir fun tmp => do
   noted.set false
   broken.set none
 
+/-- The loader's reason in the fallback message: never cut inside a path. -/
+def reasons (check : Check) : IO Unit := do
+  let tail := "ideil-engine-rt: cannot load dlopen(/Applications/IDEiL.app/Contents/Frameworks/\
+    libideil_engine.dylib, 0x000A): tried: '/Applications/IDEiL.app/Contents/Frameworks/\
+    libideil_engine.dylib' (segment '__TEXT' load command content extends beyond end of file)"
+  let r := Ideil.Engine.SharedRuntime.launchReason tail
+  check "shared runtime: the fallback names the library and the loader's whole reason"
+    (r == "libideil_engine.dylib: segment '__TEXT' load command content extends beyond end of file")
+    r
+  let other := Ideil.Engine.SharedRuntime.launchReason "first\nsomething else went wrong\n"
+  check "shared runtime: another failure: its last line" (other == "something else went wrong")
+    other
+
 /-- Every check of this module. -/
 def runAll (check : Check) : IO Unit := do
+  reasons check
   pins check
   checks check
   worker check

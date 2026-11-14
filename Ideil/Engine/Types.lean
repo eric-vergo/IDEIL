@@ -147,6 +147,10 @@ structure EngineStatus where
   label : String
   /-- One-shot note for the message line (`worker restarted at N MB`); cleared once read. -/
   note? : Option String := none
+  /-- The current document's worker stopped and answers nothing until the document is edited
+  (the external engine: imports that do not build, or a crash every time it starts): its
+  diagnostics are final, and it is not checked. -/
+  stopped : Bool := false
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 /-! ### Editor-feature data -/

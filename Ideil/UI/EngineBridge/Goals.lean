@@ -85,6 +85,11 @@ def goalsStep (br : Bridge) (s : State) (loc : Local) (busy : Bool) (err : Optio
       askGoals br eng id gpos gwidth
   return (loc, shown)
 
+/-- What the goals step reads as an error while the document's worker is stopped
+(`Local.stopped`): no goals are asked then. -/
+def stoppedErr (loc : Local) : Option String :=
+  if loc.stopped then some "stopped" else none
+
 /-- `Hooks.pollGoals`: the goals step (`goalsStep`) on every tick, between the engine polls;
 `busy` and the error are those the last `poll` saw, joined by an op in flight, an unsent edit or
 a tab switch since. `now?` stands for the clock (tests); without it the monotonic clock is read. -/
@@ -93,7 +98,7 @@ def pollGoals (br : Bridge) (s : State) (now? : Option Nat := none) : IO (Array 
   if loc.noEngine then return #[]
   let switching := loc.switchWanted || (← br.sh.opEpoch.get) < loc.switchEpoch
   let busy := loc.wasBusy || switching || loc.pending || (← br.sh.opBusy.get)
-  let err := loc.shownError <|> (← br.sh.opError.get)
+  let err := loc.shownError <|> (← br.sh.opError.get) <|> stoppedErr loc
   let now ← match now? with
     | some t => pure t
     | none => IO.monoMsNow

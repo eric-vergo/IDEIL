@@ -24,10 +24,11 @@ Run from `LeanTests/Engine.lean`'s `main` (`ideil-engine-test`):
    file's supervised engine is created while its `setup-file` is still held, and that
    `setup-file` still runs (behind, at utility class) and its answer is cached; a running
    engine pointed at a third file judges that file's own answer (`ProjectInfo.recheck`).
-3. **The restart** (`restart`): a second file that imports a module only its own answer names;
-   the bridge starts its engine from the record, the diagnostics first say the module is
-   missing, and once the held `setup-file` answers the engine is restarted once, the message
-   line says why, and the diagnostics end clean.
+3. **The restart** (`restart`, `restartCheck`): a second file that imports a module only its own
+   answer names; the bridge starts its engine from the record, the diagnostics first say the module
+   is missing, and once the held `setup-file` answers the engine is restarted once, the message
+   line says why, and the diagnostics end clean. With the on-save checker on, the check made before
+   the restart is not left shown (`check: -` again) and a new one runs on the new engine.
 4. **Trust** (`trust`): in restricted mode the bridge runs no `lake` and leaves no record.
 -/
 
@@ -333,6 +334,57 @@ def restart (check : Check) : IO Unit := withTempDir fun tmp => do
     hk.onQuit
   invalidate root
 
+/-- Whether `c` is a check verdict (not `check: -`, `pending` or `running`). -/
+def isVerdict (c : String) : Bool :=
+  c.startsWith "check: " && !["check: -", "check: pending", "check: running"].contains c
+
+/-- The restart after a late answer with other options, with the on-save checker on: the check of
+the engine started from the record finishes first; after the restart nothing of it stays shown as
+current (`check: -` is sent again) and a new check runs once the new engine is idle and clean. -/
+def restartCheck (check : Check) : IO Unit := withTempDir fun tmp => do
+  let tmp ← IO.FS.realPath tmp
+  let root := tmp / "proj"
+  project root #[("A.lean", "def a := 1\n"), ("B.lean", "def b (x : Nat) : Nat := 1\n")]
+  -- B's own answer names an option the record's has not: the engine is restarted
+  IO.FS.writeFile (tmp / "answer-B.lean")
+    "{\"importArts\": {}, \"dynlibs\": [], \"options\": {\"linter.unusedVariables\": false}}\n"
+  let lake ← standIn tmp #[tmp]
+  let ws := wsAt root
+  withLake lake do
+    IO.FS.writeFile (tmp / "release-A.lean") ""
+    discard <| searchPath ws (root / "A.lean")
+    let file := root / "B.lean"
+    let (doc, buf) ← Ideil.Core.Document.load file
+    let s : State := { docs := #[({ doc, buf } : EditorDoc).withLang], cols := 120, rows := 30,
+                       tree := { root } }
+    let br ← EngineBridge.new { kind := .supervised } file
+    let hk := EngineBridge.hooks br
+    -- the messages and check labels in the order sent (a message before the label of its update)
+    let events ← IO.mkRef (#[] : Array String)
+    let step : IO Unit := do
+      for u in ← hk.poll s do
+        if let some m := u.message then events.modify (·.push s!"message {m}")
+        if let some c := u.checkLabel then events.modify (·.push c)
+    let restartAt (es : Array String) : Option Nat :=
+      es.findIdx? fun e => e.startsWith "message" && (e.splitOn "engine restarted").length > 1
+    let labelsAfter (es : Array String) : Array String :=
+      match restartAt es with
+      | some i => (es.extract (i + 1) es.size).filter (·.startsWith "check: ")
+      | none => #[]
+    try
+      hk.onOpen s
+      let first ← waitUntil (do step; return (← events.get).any isVerdict) 60000
+      IO.FS.writeFile (tmp / "release-B.lean") ""
+      let again ← waitUntil (do
+        step
+        let after := labelsAfter (← events.get)
+        return after[0]? == some "check: -" && after.any isVerdict) 90000
+      let es ← events.get
+      check "EN5b restart with the checker on: the old check is not left shown, a new one runs"
+        (first && (restartAt es).isSome && again) s!"first check {first}; {es}"
+    finally hk.onQuit
+  invalidate root
+
 /-! ## 4. Trust -/
 
 /-- Restricted mode: the bridge runs no `lake` at all and leaves no record. -/
@@ -379,6 +431,7 @@ def run (check : Check) : IO Unit := do
   record check
   fastStart check
   restart check
+  restartCheck check
   trust check
 
 end LeanTests.LakeReuse

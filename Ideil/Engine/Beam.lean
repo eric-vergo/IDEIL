@@ -29,7 +29,9 @@ holds what is Beam's own:
   (`$/beam/saveArtifacts`, …) have no use in the editor.
 
 Beam's requests name the document's exact current version; a stale one is answered with
-`contentModified`, which `External.callDoc` retries once.
+`contentModified`, which `External.callDoc` retries once. Like every request about the document,
+they answer nothing at once while its worker is reported stopped (`External.callDoc`), so a
+crashed worker is never restarted by a goals request.
 
 ## References
 
@@ -169,10 +171,10 @@ def sorrySitesOfJson (text : FileMap) (j : Json) : Array SorrySite :=
 
 /-- The current document's `sorry`s (`$/lean/todo`). -/
 def sorrySites (st : External.State) : IO (Array SorrySite) := do
-  let some d ← External.currentDoc? st | return #[]
-  let r ← External.callDoc st "$/lean/todo"
+  let (r, d?) ← External.callDocWith st "$/lean/todo"
     (fun d => json% {textDocument: {uri: $(d.uri), version: $(d.version)}}) st.cfg.goalTimeoutMs
-  return (r.result?.map (sorrySitesOfJson d.text)).getD #[]
+  let (some j, some d) := (r.result?, d?) | return #[]
+  return sorrySitesOfJson d.text j
 
 /-- `$/lean/runAt`: runs `text` (one command or tactic block) at `pos` of the current version
 without changing the document; the answer's `messages` and `success`. -/
@@ -238,8 +240,10 @@ def exactActionsAt (st : External.State) (range : Range) : IO (Array CodeAction)
                           edits := #[{ range := site.range, newText := t }] }
     | .timeout => out := out.push { title := Embedded.tryExactTitle, kind? := some "quickfix",
                                     unavailable? := some "exact? timed out" }
-    | _ => out := out.push { title := Embedded.tryExactTitle, kind? := some "quickfix",
-                             unavailable? := some "the text changed" }
+    | .failed why => out := out.push { title := Embedded.tryExactTitle, kind? := some "quickfix",
+                                       unavailable? := some why }
+    | .error .. => out := out.push { title := Embedded.tryExactTitle, kind? := some "quickfix",
+                                     unavailable? := some "the text changed" }
   return out
 
 /-- The scratchpad's text as top-level commands: each starts at a line that begins in column 0

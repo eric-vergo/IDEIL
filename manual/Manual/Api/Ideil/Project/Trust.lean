@@ -44,6 +44,8 @@ tag := "api-Ideil.Project.Trust-defs"
 
 {apiDecl Ideil.Project.Trust.levelOf}
 
+{apiDecl Ideil.Project.Trust.toolchainSource}
+
 {apiDecl Ideil.Project.Trust.workspaceSubject}
 
 {apiDecl Ideil.Project.Trust.gitSubject}

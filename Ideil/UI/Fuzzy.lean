@@ -49,6 +49,10 @@ private def scoreFrom (q : Array Char) (cs lc : Array Char) (start : Nat) : Opti
 /-- Score of `query` against `cand`, `none` when it is not a subsequence. The empty query
 matches everything with score 0. -/
 def score (query cand : String) : Option Nat := Id.run do
+  -- more characters than the candidate has cannot be a subsequence of it (a byte holds at most
+  -- one character, a character at most four bytes): a pasted query costs no more than the
+  -- candidate's own length per candidate
+  if query.utf8ByteSize > 4 * cand.utf8ByteSize then return none
   let q := (query.toList.map Char.toLower).toArray
   if q.isEmpty then return some 0
   let cs := cand.toList.toArray
@@ -75,6 +79,9 @@ def pathScoreAt (qs cs : List String) : Option Nat := do
 finds `blueprint/RokickiBlueprint/PartialSums.lean`, as VS Code's quick open does), the earliest
 start that matches; a match from the first segment scores higher. -/
 def pathScore (query cand : String) : Option Nat := Id.run do
+  -- as `score`: the query's characters other than `/` match the candidate's in order, and each `/`
+  -- needs a segment of the candidate, so a longer query cannot match
+  if query.utf8ByteSize > 5 * cand.utf8ByteSize then return none
   if !query.contains '/' then return score query cand
   let qs := query.splitOn "/"
   let cs := cand.splitOn "/"

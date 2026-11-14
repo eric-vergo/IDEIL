@@ -111,9 +111,36 @@ def converters (check : Check) : IO Unit := do
       "file:///w/B.lean": [{range: $(r 0 0 0 3), newText: "bar"}]}}) with
     | .ok w => w
     | .error _ => ({ changes? := none } : Lsp.WorkspaceEdit)
-  let es := External.Nav.editsFor "file:///w/A.lean" "def foo := 1\n\n foo\n".toFileMap we
+  let raw := "def foo := 1\n\n foo\n"
+  let ef (w : Lsp.WorkspaceEdit) := External.Nav.editsFor "file:///w/A.lean" raw.toFileMap raw w
+  let es := (ef we).getD #[]
   check "external nav: a rename's edits in this document, last first"
     (es.map (·.range.start.line) == #[2, 0] && es.all (·.newText == "bar")) s!"{repr es}"
+  let weOf (j : Json) : Lsp.WorkspaceEdit := match fromJson? j with
+    | .ok w => w
+    | .error _ => ({ changes? := none } : Lsp.WorkspaceEdit)
+  -- the same edit in `changes` and `documentChanges` is applied once
+  let both := weOf (json% {changes: {"file:///w/A.lean": [{range: $(r 0 4 0 7), newText: "bar"}]},
+    documentChanges: [{textDocument: {uri: "file:///w/A.lean", version: 1},
+                       edits: [{range: $(r 0 4 0 7), newText: "bar"}]}]})
+  check "external nav: a rename edit sent in both fields is applied once"
+    ((ef both).map (·.size) == some 1) s!"{repr (ef both)}"
+  let past := weOf (json% {changes: {"file:///w/A.lean": [{range: $(r 7 0 7 3), newText: "bar"}]}})
+  let wide := weOf (json% {changes: {"file:///w/A.lean": [{range: $(r 0 4 0 40), newText: "x"}]}})
+  let over := weOf (json% {changes: {"file:///w/A.lean": [{range: $(r 0 4 0 7), newText: "a"},
+    {range: $(r 0 5 0 9), newText: "b"}]}})
+  check "external nav: rename edits outside the text or overlapping are refused, not clamped"
+    ((ef past).isNone && (ef wide).isNone && (ef over).isNone) ""
+  let lp : Lsp.Position := ⟨2, 3⟩
+  check "external nav: a completion edit only on the request's line, around its position"
+    (External.Nav.completionEditFits raw lp ⟨⟨2, 1⟩, ⟨2, 4⟩⟩ &&
+     !External.Nav.completionEditFits raw lp ⟨⟨0, 0⟩, ⟨2, 4⟩⟩ &&
+     !External.Nav.completionEditFits raw lp ⟨⟨2, 0⟩, ⟨2, 2⟩⟩ &&
+     !External.Nav.completionEditFits raw lp ⟨⟨2, 1⟩, ⟨2, 30⟩⟩) ""
+  check "external nav: a range in the text: within a line, or just past the last line"
+    (External.Nav.lspRangeIn raw ⟨⟨2, 1⟩, ⟨2, 4⟩⟩ && External.Nav.lspRangeIn raw ⟨⟨3, 0⟩, ⟨3, 0⟩⟩ &&
+     !External.Nav.lspRangeIn raw ⟨⟨2, 5⟩, ⟨2, 1⟩⟩ &&
+     !External.Nav.lspRangeIn raw ⟨⟨1, 0⟩, ⟨1, 1⟩⟩) ""
   check "external nav: the unavailable error carries its message"
     (External.Limits.unavailableText? (External.Limits.unavailable "Hover: no") == some "Hover: no"
      && (External.Limits.unavailableText? (IO.userError "other")).isNone) ""

@@ -50,6 +50,8 @@ tag := "api-Ideil.Engine.External.Limits-defs"
 
 {apiDecl Ideil.Engine.External.Limits.workerCrashed}
 
+{apiDecl Ideil.Engine.External.Limits.workerCrashLoop}
+
 {apiDecl Ideil.Engine.External.Limits.ownEngineOnly}
 
 {apiDecl Ideil.Engine.External.Limits.needsOwnEngine}

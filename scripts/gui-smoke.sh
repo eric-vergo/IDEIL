@@ -50,7 +50,7 @@ done
 out="${out:-/tmp/ideil-gui-smoke.$(basename "$root")}"
 mkdir -p "$out"
 # the flows in report order (the serial run's order); FIRST: the longest, started first
-FLOWS="qa_smoke quickpick image lang m1_math math_store math_masks m2_math m2_markdown m2_verso m2_error a4_resize welcome palette_mru markdown session theme th12_slots split chrome_v3 web_view blueprint_build open_docs scratchpad dialogs targets menus input_picks sorry_tracker outline_external web_tab split_blueprint web_fail blueprint_fresh v5_popups v5_tabs v5_zoom v5_pages v6_infoview v6_pages v6_1x v7_tree v7_split v7_image v7_theme th9_pair th8_import a3_find a3_web d1_help docs_button point_layout nav_external other_toolchain"
+FLOWS="qa_smoke quickpick image lang m1_math math_store math_masks m2_math m2_markdown m2_verso m2_error a4_resize welcome palette_mru markdown session theme th12_slots split chrome_v3 web_view blueprint_build open_docs scratchpad dialogs targets menus input_picks sorry_tracker outline_external web_tab split_blueprint web_fail blueprint_fresh v5_popups v5_tabs v5_zoom v5_pages v6_infoview v6_pages v6_1x v7_tree v7_split v7_image v7_theme th9_pair th8_import a3_find a3_web d1_help docs_button point_layout nav_external other_toolchain worker_kill toolchain_back"
 T1B="$(sed -n 's/^flows="\${\*:-\(.*\)}"$/\1/p' tests/gui/t1b.sh)"
 FIRST="t1b_web t1b_fresh t1b_infoview t1b_chrome t1b_noper blueprint_fresh t1b_outline web_tab d1_help"
 
@@ -436,6 +436,64 @@ else
   echo "gui-smoke: other_toolchain SKIP ($otc not installed)"
 fi
 # EN4 end
+;;
+worker_kill)  # a killed file worker on the external engine: never shown as checked, started again, no stale goals
+# FX-ENb begin: tests/gui/worker_kill_check.txt (4.34.1's plain server, the worker killed mid-check) and
+# tests/gui/worker_kill_goals.txt (lean-beam, the worker killed while idle); the runner kills the server's
+# `lean --worker` processes, children of this run's own ideil-gui (found by its scratch folder), once the flow's
+# marker probe is in its log; a fixture whose toolchain is not installed is skipped with its name
+# wk_workers <gui pid>: the `lean --worker` processes below it
+wk_workers() {
+  local q=("$1") p c out=()
+  while [ ${#q[@]} -gt 0 ]; do
+    p="${q[0]}"; q=("${q[@]:1}")
+    for c in $(pgrep -P "$p" 2>/dev/null); do q+=("$c"); ps -o command= -p "$c" | grep -q -- '--worker' && out+=("$c"); done
+  done
+  echo "${out[@]:-}"
+}
+for wv in check goals; do
+  if [ "$wv" = check ]; then wfx=oldtc; wsub=Oldtc; wmark='^probe engine'; else wfx=beam436; wsub=Beam436; wmark='^probe goals'; fi
+  wtc="$(cat "tests/fixtures/$wfx/lean-toolchain")"
+  ideil_toolchain_dir "$wtc" >/dev/null || { echo "gui-smoke: worker_kill_$wv SKIP ($wtc not installed)"; continue; }
+  wW="$(mktemp -d /tmp/ideil-worker-kill.XXXXXX)"; cp -R "tests/fixtures/$wfx" "$wW/proj"
+  wfile="tests/fixtures/beam436/Beam436/Uses.lean"
+  if [ "$wv" = check ]; then
+    wfile="$wW/Slow2.lean"; printf '#eval IO.sleep 9000\n\ntheorem wrong_after : 1 = 2 := rfl\n' >"$wfile"
+  fi
+  wlog="$wW/proj/$wsub/gui.log"
+  GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wW/proj/$wsub" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT_NAV:-300}" \
+    GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh "tests/gui/worker_kill_$wv.txt" "$wfile" >"$wW/drive.out" 2>&1 &
+  wdrive=$!; wkilled=""
+  for _ in $(seq 1 1200); do
+    if grep -q "$wmark" "$wlog" 2>/dev/null; then
+      wgui="$(pgrep -f "$wW/proj/$wsub/$(basename "$wfile")" | head -1)"
+      if [ -n "$wgui" ] && [ "$(ps -o comm= -p "$wgui" | sed 's|.*/||')" = ideil-gui ]; then
+        wkilled="$(wk_workers "$wgui")"; [ -n "$wkilled" ] && { kill -9 $wkilled 2>/dev/null; break; }
+      fi
+    fi
+    kill -0 "$wdrive" 2>/dev/null || break
+    sleep 0.25
+  done
+  wait "$wdrive"; wst=$?
+  rW="$(cat "$wW/drive.out")"
+  if [ "$wst" = 0 ] && [ -n "$wkilled" ] && ! echo "$rW" | grep -q "^shot missing"; then res="$res"$'\n'"$rW"
+  else echo "$rW"; grep -E '^(probe|expect)' "$wlog" | tail -8; echo "gui-smoke: FAIL (tests/gui/worker_kill_$wv.txt; workers killed: '${wkilled}')"; rm -rf "$wW"; exit 1; fi
+  rm -rf "$wW"
+done
+# FX-ENb end
+;;
+toolchain_back)  # Go to Definition into the toolchain's sources: no trust question, Go Back at once
+# FX-ENb begin: tests/gui/toolchain_back.txt on a copy of tests/fixtures/oldtc (4.34.1); skipped with the toolchain's name
+ttc="$(cat tests/fixtures/oldtc/lean-toolchain)"
+if ideil_toolchain_dir "$ttc" >/dev/null; then
+  wTb="$(mktemp -d /tmp/ideil-toolchain-back.XXXXXX)"; cp -R tests/fixtures/oldtc "$wTb/proj"
+  printf 'def n : Nat := 1\n' >"$wTb/Tc.lean"
+  rTb="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wTb/proj/Oldtc" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT_NAV:-300}" GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh tests/gui/toolchain_back.txt "$wTb/Tc.lean")" && res="$res"$'\n'"$rTb" || { echo "$rTb"; echo "gui-smoke: FAIL (tests/gui/toolchain_back.txt)"; rm -rf "$wTb"; exit 1; }
+  rm -rf "$wTb"
+else
+  echo "gui-smoke: toolchain_back SKIP ($ttc not installed)"
+fi
+# FX-ENb end
 ;;
 t1b_*)  # WP5-T1b: one behaviour-asserting flow of tests/gui/t1b.sh (each check is an `expect` step)
 rT1b="$(bash tests/gui/t1b.sh "$out" "${1#t1b_}")" && res="$rT1b" || { echo "$rT1b" | tail -20; echo "gui-smoke: FAIL (tests/gui/t1b.sh ${1#t1b_})"; exit 1; }

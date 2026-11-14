@@ -33,20 +33,39 @@ toolchains); they differ only in the server's arguments and in the extra request
 
 Every request goes through `call` (or `callDoc` for one about the current document) and has a
 deadline: when it passes the request is cancelled with `$/cancelRequest` and the answer is
-`Reply.timeout`. The server's error answers keep their code (`Reply.error`): `callDoc` retries once
+`Reply.timeout`. Every write has one too (`Client.Link.watchWrites`): a frame the server has not
+taken within `Client.writeDeadlineMs` (it stopped reading its input) kills the server, which is
+then reported as exited; the blocked write fails at once, so neither the other writers nor a
+restart or the quit wait for it. The server's error answers keep their code (`Reply.error`):
+`callDoc` retries once
 when the server says the document changed meanwhile (`contentModified`). A dead server answers
 nothing: its exit is reported through `status.lastError` and pending requests fail at once;
 `restart` respawns it.
 
-A file worker that stops is reported by the server with a `fatalError` progress (a crash; on
-Lean 4.8, also imports that `lake setup-file` could not build): the document is marked `crashed`,
-one note says so (`Limits.workerCrashed`), requests about it answer nothing at once (the worker
-answers none), and the next edit sends the document again, which starts a new worker; the server
-itself keeps running, so this is no engine error. A file worker that is killed (by the system, or a
-crash Lean's watchdog does not see) leaves no error and no notification: the server keeps the
-requests for that document and never answers them. A request made with `recover := true` that
-reaches its deadline therefore re-sends its document (`resend`: the same text as a new version),
-which makes the server start a new worker; at most once per `recoverEveryMs`.
+## A worker that stops
+
+The server reports a file worker that stopped with one `fatalError` progress for the document,
+for two different reasons that the report does not tell apart: the worker itself sends it when
+the file's imports could not be built (every version from 4.3 to 4.36; the worker stays alive and
+answers requests at once), and Lean's watchdog sends it for every worker that exits with an error,
+a kill or a crash included (it then answers the requests pending for that document with
+`workerCrashed` or `workerExited`, publishes nothing, and starts a new worker only on the next
+`didChange`). So a report makes the document `Stop.probing` and asks the worker whether it is alive
+(`probeStopped`: `textDocument/waitForDiagnostics` with a short deadline, `stopProbeMs`): an alive
+worker answers, and the document is `Stop.stopped` until its next edit (one note,
+`Limits.workerCrashed`; requests answer nothing at once, `waitIdle` returns); a dead one does not,
+and the document is sent again as a new version (`sendAgain`), which starts a new worker that checks
+it afresh: once per text within `crashLoopMs`, so a file that crashes its worker every time stops
+after the second crash with `Limits.workerCrashLoop` (with `Limits.workerCrashed` when the file's
+imports failed: Lean 4.8's worker exits after reporting them). A stopped or probing document is
+never
+reported idle and clean: `status` says `busy` while the engine probes and `stopped` after.
+
+A report for an older version than the one last sent is late and ignored (the newer version has
+a worker of its own). The note for a stopped document is handed out when it is the current one
+(`status`), so a file that stopped in the background is announced when it is shown. A request made
+with `recover := true` that reaches its deadline re-sends its document as well (`resend`), for a
+worker that stopped without any report; at most once per `recoverEveryMs`.
 
 The navigation requests of both routes (`Ideil.Engine.External.Nav`) and Beam's own
 (`Ideil.Engine.Beam`) are functions over `State` that build their parameters with `docPosParams`
@@ -100,6 +119,9 @@ structure Config where
   /-- Asked before every server start, the first and every restart: it throws when no server
   may start now (the folder's workspace trust), after the old server was killed. -/
   gate : IO Unit := pure ()
+  /-- How long (ms) one frame may wait for the server to take it before the server is stopped
+  (`Client.Link.watchWrites`). -/
+  writeDeadlineMs : Nat := Client.writeDeadlineMs
 
 /-- The connection to one server: its `Client.Link` (generation, liveness, exit code), the child
 and the parent's end of its stdin. -/
@@ -108,6 +130,19 @@ structure Conn extends Client.Link where
   child : Ideil.Rt.IO.Child
   /-- The server's stdin, where frames are written (under the client's write lock). -/
   stdin : Fd
+
+/-- What the server's report of a stopped file worker (a `fatalError` progress) came to for a
+document (module docstring, "A worker that stops"). -/
+inductive Stop where
+  /-- The worker runs, or a new one checks the version last sent. -/
+  | running
+  /-- The server reported the worker stopped; the engine asks whether it is alive
+  (`probeStopped`). -/
+  | probing
+  /-- The worker stopped for this text, until the next edit: alive with imports that do not
+  build (`crash` false), or crashed again after it was sent again (`crash` true). -/
+  | stopped (crash : Bool)
+  deriving Inhabited, BEq, Repr
 
 /-- One open document as the server knows it. -/
 structure DocInfo where
@@ -132,10 +167,19 @@ structure DocInfo where
   busy : Bool := true
   /-- The line being elaborated, from the latest progress. -/
   progressLine : Option Nat := none
-  /-- The server reported this document's worker crashed (a `fatalError` progress); cleared when
-  a new version is sent. -/
-  crashed : Bool := false
+  /-- Whether the server reported this document's worker stopped, and what came of it (`Stop`);
+  `running` again when a new version is sent. -/
+  stop : Stop := .running
+  /-- The note of a `stopped` document was handed out (`status`). -/
+  stopNoted : Bool := false
+  /-- When this text was last sent again after its worker crashed (`probeStopped`); `none` since
+  the last edit. A crash within `crashLoopMs` of it stops the document. -/
+  crashResentAt : Option Nat := none
   deriving Inhabited
+
+/-- Whether the document's worker is reported stopped (probed or found stopped): requests about
+it answer nothing at once. -/
+def DocInfo.crashed (d : DocInfo) : Bool := d.stop != .running
 
 /-- `d` with the text of `version` remembered, keeping the last eight. -/
 def DocInfo.remember (d : DocInfo) (version : Nat) (text : FileMap) : DocInfo :=
@@ -173,6 +217,11 @@ def contentModified : Int := -32801
 /-- LSP's code for "the server has no handler for this method" (an older server). -/
 def methodNotFound : Int := -32601
 
+/-- Lean's codes for the answer to a request whose file worker exited while it was pending
+(`workerExited`, the worker's exit code 1) or crashed (`workerCrashed`, any other): Lean's
+watchdog answers every request pending for that document with one of them. -/
+def workerGoneCodes : Array Int := #[-32901, -32902]
+
 /-- The engine's state, shared by the UI thread, the reader and the stderr task. -/
 structure State where
   /-- How the server is started. -/
@@ -188,7 +237,7 @@ structure State where
   /-- The next version sent for any document. -/
   nextVersion : IO.Ref Nat
   /-- The newest busy `fileProgress` body the reader dropped unread (rate limit); `status` reads
-  it, so the last progress before a quiet spell (a `fatalError`, too) is not lost. -/
+  it, so the last progress before a quiet spell is not lost. A `fatalError` is never dropped. -/
   pendingProgress : IO.Ref (Option ByteArray)
   /-- The last engine-level failure (exit report, crashed file worker, write or parse error). -/
   lastError : IO.Ref (Option String)
@@ -210,9 +259,13 @@ structure State where
   /-- One-shot notes for the message line (a feature switched off), handed out one at a time by
   `status`. -/
   notes : IO.Ref (Array String)
-  /-- The methods whose request crashed the server's worker for a file: their features are off
-  until `restart` (`Ideil.Engine.External.Nav`). -/
-  crashOff : IO.Ref (Array String)
+  /-- The (document URI, method) pairs whose request crashed the document's worker twice for the
+  same text: the feature is off for that document until it is edited, closed or the engine
+  restarts (`Ideil.Engine.External.Nav`). -/
+  crashOff : IO.Ref (Array (String × String))
+  /-- The (document URI, method) pairs whose request was pending when the document's worker
+  crashed once for its current text (the first strike; the second switches it off). -/
+  crashStrikes : IO.Ref (Array (String × String))
 
 /-- The current document. -/
 def currentDoc? (st : State) : IO (Option DocInfo) := do
@@ -230,7 +283,8 @@ def send (st : State) (msg : JsonRpc.Message) : IO Unit := do
   let some c ← st.conn.get | return
   st.client.write c.toLink
     (c.stdin.writeAll (Client.lspFrame (toJson msg).compress).toUTF8)
-    fun e => st.lastError.set (some s!"write to {st.cfg.label} failed: {e}")
+    -- the first reason stays (a server stopped for not reading fails the blocked write too)
+    fun e => st.lastError.modify (·.orElse fun _ => some s!"write to {st.cfg.label} failed: {e}")
 
 /-- Sends a notification. -/
 def notify {α : Type} [ToJson α] (st : State) (method : String) (params : α) : IO Unit :=
@@ -265,44 +319,35 @@ def call {α : Type} [ToJson α] (st : State) (method : String) (params : α) (t
 /-- How often (ms) at most a document is re-sent after a request about it timed out. -/
 def recoverEveryMs : Nat := 2000
 
-/-- Sends the document `uri` again as a new version with the same text: the server then starts a
-new file worker for it when its worker is gone (killed: the server answers nothing for it). At
-most once per `recoverEveryMs` per document. -/
+/-- Sends the document `uri` again as a new version with the text it holds, as `f` leaves its
+record (it is `running` and busy again, its stop note cleared): the server then starts a new file
+worker for it when its worker is gone. The text is taken in the same step that records the new
+version, so an edit that came meanwhile is what is sent; nothing when `uri` is not open. -/
+def sendAgain (st : State) (uri : String) (f : DocInfo → DocInfo := id) : IO Unit := do
+  let v ← st.nextVersion.modifyGet fun n => (n, n + 1)
+  let raw? ← st.docs.modifyGet fun m => match m[uri]? with
+    | some d =>
+      (some d.raw, m.insert uri
+        (f { d.remember v d.text with version := v, busy := true, stop := .running,
+                                      stopNoted := false }))
+    | none => (none, m)
+  let some raw := raw? | return
+  st.recoveries.modify (· + 1)
+  notify st "textDocument/didChange"
+    ({ textDocument := { uri, version? := some v },
+       contentChanges := #[.fullChange raw] } : DidChangeTextDocumentParams)
+
+/-- Sends the document `uri` again (`sendAgain`) after a request about it reached its deadline:
+the server then starts a new file worker for it when its worker is gone without a report. At most
+once per `recoverEveryMs` per document, and never for a document reported stopped (that report has
+its own rule, `probeStopped`). -/
 def resend (st : State) (uri : String) : IO Unit := do
+  if (← st.docs.get)[uri]?.any (·.crashed) then return
   let now ← IO.monoMsNow
   let due ← st.recoveredAt.modifyGet fun m =>
     if now < m.getD uri 0 + recoverEveryMs && m.contains uri then (false, m)
     else (true, m.insert uri now)
-  unless due do return
-  let some d := (← st.docs.get)[uri]? | return
-  let v ← st.nextVersion.modifyGet fun n => (n, n + 1)
-  modifyDoc st uri fun d =>
-    { d.remember v d.text with version := v, busy := true, crashed := false }
-  st.recoveries.modify (· + 1)
-  notify st "textDocument/didChange"
-    ({ textDocument := { uri := d.uri, version? := some v },
-       contentChanges := #[.fullChange d.raw] } : DidChangeTextDocumentParams)
-
-/-- A request about the current document: `params` builds its parameters from the document (its
-URI, version and text), sent with a deadline of `timeoutMs`. A `contentModified` answer (the
-document changed meanwhile) is retried once with the parameters of the document as it is then.
-With `recover`, a timeout, or an error while the server reports the document's worker crashed,
-re-sends the document (`resend`). `failed` without a document. -/
-def callDoc (st : State) (method : String) (params : DocInfo → Json) (timeoutMs : Nat)
-    (recover : Bool := false) : IO Reply := do
-  let some d ← currentDoc? st | return .failed "no document"
-  let r ← call st method (params d) timeoutMs
-  match r with
-  | .error code _ =>
-    if code != contentModified then
-      if recover && (← currentDoc? st).any (·.crashed) then resend st d.uri
-      return r
-    let some d' ← currentDoc? st | return r
-    call st method (params d') timeoutMs
-  | .timeout =>
-    if recover then resend st d.uri
-    return r
-  | _ => return r
+  if due then sendAgain st uri
 
 /-- `{textDocument: {uri}, position}` for `pos` in document `d`. -/
 def docPosParams (d : DocInfo) (pos : Pos) : Json :=
@@ -337,21 +382,95 @@ def DocInfo.withDiagnostics (d : DocInfo) (p : PublishDiagnosticsParams) : DocIn
 def handleDiagnostics (st : State) (p : PublishDiagnosticsParams) : IO Unit :=
   modifyDoc st p.uri (·.withDiagnostics p)
 
+/-- How long (ms) the engine waits for a worker reported stopped to answer (`probeStopped`): an
+alive worker (imports that do not build) answers at once, a dead one never. -/
+def stopProbeMs : Nat := 2000
+
+/-- A crash of a document's worker within this many ms of the last time the same text was sent
+again after a crash (`DocInfo.crashResentAt`) stops the document instead: the text crashes its
+worker every time. -/
+def crashLoopMs : Nat := 60000
+
+/-- After the server reported the worker of document `uri` stopped at version `v`: asks the worker
+(`textDocument/waitForDiagnostics`, deadline `stopProbeMs`). An answer that is not the watchdog's
+`workerGoneCodes` means it is alive (its imports do not build): the document is `stopped` until
+its next edit. No answer means it is gone: the document is sent again (`sendAgain`), once per text
+within `crashLoopMs`; a second crash in that time stops it (`stopped true`). Nothing when the
+document was edited, re-sent or closed meanwhile. -/
+def probeStopped (st : State) (uri : String) (v : Nat) : IO Unit := do
+  let r ← call st "textDocument/waitForDiagnostics"
+    ({ uri, version := v } : WaitForDiagnosticsParams) stopProbeMs
+  let alive := match r with
+    | .ok _ => true
+    | .error code _ => !workerGoneCodes.contains code
+    | .timeout | .failed _ => false
+  let now ← IO.monoMsNow
+  let again? ← st.docs.modifyGet fun m => match m[uri]? with
+    | some d =>
+      if d.version != v || d.stop != .probing then (none, m)
+      else
+        let loop := d.crashResentAt.any (now < · + crashLoopMs)
+        if alive || loop then (some false, m.insert uri { d with stop := .stopped (!alive) })
+        else (some true, m)
+    | none => (none, m)
+  if again? == some true then
+    sendAgain st uri fun d => { d with crashResentAt := some now }
+
+/-- The server says the worker of document `uri` stopped at version `v` (a `fatalError` progress,
+or a request about it answered with `workerGoneCodes`): a running document at that version becomes
+`probing` (`probeStopped`, on a task of its own); a report for an older version is late and
+dropped. -/
+def reportStopped (st : State) (uri : String) (v : Nat) : IO Unit := do
+  let fresh ← st.docs.modifyGet fun m => match m[uri]? with
+    | some d =>
+      if d.stop != .running || v < d.version then (false, m)
+      else (true, m.insert uri { d with busy := false, progressLine := none, stop := .probing })
+    | none => (false, m)
+  if fresh then Client.background (probeStopped st uri v)
+
+/-- The text of a request's failure when the current document's worker is reported stopped. -/
+def stoppedReason : String := "the worker for this file stopped"
+
+/-- A request about the current document: `params` builds its parameters from the document (its
+URI, version and text), sent with a deadline of `timeoutMs`. A `contentModified` answer (the
+document changed meanwhile) is retried once with the parameters of the document as it is then;
+the answer comes with the record of the document it was asked for (positions in it refer to that
+version's text). With `recover`, a timeout re-sends the document (`resend`). `failed` without a
+document, and at once (`stoppedReason`) while the document's worker is reported stopped
+(`DocInfo.crashed`: the server answers nothing for it); an answer saying the worker died
+(`workerGoneCodes`) reports it stopped (`reportStopped`). -/
+def callDocWith (st : State) (method : String) (params : DocInfo → Json) (timeoutMs : Nat)
+    (recover : Bool := false) : IO (Reply × Option DocInfo) := do
+  let some d ← currentDoc? st | return (.failed "no document", none)
+  if d.crashed then return (.failed stoppedReason, some d)
+  let r ← call st method (params d) timeoutMs
+  match r with
+  | .error code _ =>
+    -- Lean's watchdog answers the requests pending for a document whose worker died this way
+    if workerGoneCodes.contains code then reportStopped st d.uri d.version
+    if code != contentModified then return (r, some d)
+    let some d' ← currentDoc? st | return (r, some d)
+    if d'.crashed then return (.failed stoppedReason, some d')
+    return (← call st method (params d') timeoutMs, some d')
+  | .timeout =>
+    if recover then resend st d.uri
+    return (r, some d)
+  | _ => return (r, some d)
+
+/-- `callDocWith`'s reply alone, for a request whose answer holds no positions. -/
+def callDoc (st : State) (method : String) (params : DocInfo → Json) (timeoutMs : Nat)
+    (recover : Bool := false) : IO Reply :=
+  return (← callDocWith st method params timeoutMs recover).1
+
 /-- A `$/lean/fileProgress` notification by the fields IDEiL reads: the document, its version,
 whether a range has kind `fatalError`, and the first range's start line (`none`: nothing is being
-processed). -/
+processed). A `fatalError` for the version last sent makes a running document `probing`
+(`probeStopped`, on a task of its own); one for an older version is late and dropped. -/
 def handleProgressOf (st : State) (uri : String) (version? : Option Nat) (fatal : Bool)
     (first? : Option Nat) : IO Unit := do
   let some d := (← st.docs.get)[uri]? | return
-  let isCurrent := (← st.current.get) == some uri
-  -- The server's watchdog reports a crashed `lean --worker` as one `fatalError` range (and
-  -- restarts the worker only on the next `didChange`). The server runs on: one note says what
-  -- happened (the server's own diagnostic stays on the file), and the document is no longer
-  -- "busy"; any version.
   if fatal then
-    if isCurrent && !d.crashed then
-      st.notes.modify (·.push (Limits.workerCrashed st.cfg.toolchain st.cfg.label))
-    modifyDoc st uri fun d => { d with busy := false, progressLine := none, crashed := true }
+    reportStopped st uri (version?.getD d.version)
     return
   if version?.getD d.version != d.version then return
   modifyDoc st uri fun d => { d with busy := first?.isSome, progressLine := first? }
@@ -451,10 +570,15 @@ def busyProgress (b : ByteArray) : Bool := Id.run do
     if b[i]! != progressPrefix[i]! then return false
   return b[n]! != 93  -- not `]`
 
+/-- Whether a busy `fileProgress` body (`busyProgress`) lists a range of kind `fatalError` (a
+stopped worker: never dropped by the rate limit). -/
+def fatalProgress (b : ByteArray) : Bool :=
+  (findAfter b "\"kind\":2".toUTF8 progressPrefix.size).isSome
+
 /-- A busy `fileProgress` less than this many ms after the last one handled is
 dropped unread (the worker sends one per command, thousands a second on a big file of short
 declarations): only the newest progress is shown, and the last one (nothing processing, so not
-`busyProgress`) is always read. -/
+`busyProgress`) and a stopped worker's (`fatalProgress`) are always read. -/
 def progressEveryMs : Nat := 100
 
 /-- One message body from the server: `fileProgress` by its fields (`fastProgressBytes?`), the
@@ -487,7 +611,7 @@ def readerLoop (st : State) (c : Conn) (stdout : Fd) : IO Unit := do
       let current ← isCurrent
       let now ← IO.monoMsNow
       let busyP := busyProgress body
-      if busyP && now < lastProgMs + progressEveryMs then
+      if busyP && now < lastProgMs + progressEveryMs && !fatalProgress body then
         if current then st.pendingProgress.set (some body)
         return lastProgMs
       if current then
@@ -501,7 +625,7 @@ def readerLoop (st : State) (c : Conn) (stdout : Fd) : IO Unit := do
           st.lastError.set (some (Client.exitReport st.cfg.label code tail))
           st.docs.modify fun m =>
             m.fold (init := m) fun m u d => m.insert u { d with busy := false })
-        s!"{st.cfg.label} exited")
+        s!"{st.cfg.label} exited" (recheck := true))
 
 /-- The server's stderr into the tail, until it ends. -/
 def stderrLoop (st : State) (fd : Fd) : IO Unit := do
@@ -518,6 +642,10 @@ def kill (st : State) : IO Unit := do
     if (← c.exitCode.get).isNone then
       try c.child.kill catch _ => pure ()
     try c.stdin.close catch _ => pure ()
+
+/-- Why a server that stopped reading its input was stopped (`Client.Link.watchWrites`). -/
+def stoppedReadingNote (label : String) (ms : Nat) : String :=
+  s!"{label} stopped reading its input (a message waited {ms} ms), so it was stopped"
 
 /-- Spawns the server (through `Ideil.Rt.IO.spawn`) and performs the `initialize` handshake. -/
 def spawn (st : State) : IO Unit := do
@@ -538,6 +666,12 @@ def spawn (st : State) : IO Unit := do
   st.conn.set (some c)
   -- reaped by the waiter (`Child.wait` forgets it for the app's exit, `Ideil.Rt.Signal`)
   c.watchExit child.wait
+  -- a server that stops reading its input is killed once a frame has waited for it too long
+  c.watchWrites (deadlineMs := st.cfg.writeDeadlineMs) do
+    -- the exit report ends with the stderr tail: the reason is its last line
+    st.client.pushTail s!"IDEiL: {stoppedReadingNote st.cfg.label st.cfg.writeDeadlineMs}"
+    st.lastError.set (some (stoppedReadingNote st.cfg.label st.cfg.writeDeadlineMs))
+    try child.kill catch _ => pure ()
   st.client.stderrTail.set #[]
   Client.background (readerLoop st c stdout)
   Client.background (stderrLoop st stderr)
@@ -564,14 +698,24 @@ def sendOpen (st : State) (d : DocInfo) : IO Unit :=
     ({ textDocument := { uri := d.uri, languageId := "lean", version := d.version, text := d.raw } }
       : DidOpenTextDocumentParams)
 
-/-- A new version of the current document with `text` (`didChange`, full text). -/
+/-- The crash strikes and switch-offs of the document `uri` are forgotten (its text changed, it
+was closed). -/
+def forgetCrashes (st : State) (uri : String) : IO Unit := do
+  st.crashOff.modify (·.filter (·.1 != uri))
+  st.crashStrikes.modify (·.filter (·.1 != uri))
+
+/-- A new version of the current document with `text` (`didChange`, full text); a document
+reported stopped runs again (the server starts a new worker for the new version). -/
 def updateText (st : State) (text : String) : IO Unit := do
   let some d ← currentDoc? st | throw <| .userError "Engine.update before openDoc"
   let raw := text.crlfToLf
   let fm := raw.toFileMap
   let v ← st.nextVersion.modifyGet fun n => (n, n + 1)
   modifyDoc st d.uri fun d =>
-    { d.remember v fm with version := v, text := fm, raw, busy := true, crashed := false }
+    { d.remember v fm with version := v, text := fm, raw, busy := true, stop := .running,
+                           stopNoted := false, crashResentAt := none }
+  -- a new text: the features its old text crashed are asked again
+  forgetCrashes st d.uri
   notify st "textDocument/didChange"
     ({ textDocument := { uri := d.uri, version? := some v },
        contentChanges := #[.fullChange raw] } : DidChangeTextDocumentParams)
@@ -598,15 +742,15 @@ def closeDoc (st : State) (path : System.FilePath) : IO Unit := do
   let uri ← pathToUri path
   let some _ ← st.docs.modifyGet (fun m => (m[uri]?, m.erase uri)) | return
   st.recoveredAt.modify (·.erase uri)
+  forgetCrashes st uri
   if (← st.current.get) == some uri then st.current.set none
   notify st "textDocument/didClose"
     ({ textDocument := { uri } } : DidCloseTextDocumentParams)
 
 /-- `Engine.goalsAt`: `$/lean/plainGoal`, else `$/lean/plainTermGoal` (a term goal); each waits
-up to the goal timeout, and a timeout re-sends the document (`callDoc`'s `recover`). -/
+up to the goal timeout, and a timeout re-sends the document (`callDoc`'s `recover`). `none` at once
+while the document's worker is reported stopped (`callDoc`). -/
 def goalsAt (st : State) (pos : Pos) : IO (Option Goals) := do
-  -- a stopped worker answers nothing until the next edit
-  if (← currentDoc? st).any (·.crashed) then return none
   let t := st.cfg.goalTimeoutMs
   let some j :=
       (← callDoc st "$/lean/plainGoal" (docPosParams · pos) t (recover := true)).result?
@@ -674,35 +818,56 @@ def symbolsOfJson (text : FileMap) (j : Json) : Array Symbol :=
 /-- `textDocument/documentSymbol`. Lean's server answers once the whole file is elaborated (its
 handler waits for every command), so the bridge asks only while the server is idle. -/
 def symbols (st : State) : IO (Array Symbol) := do
-  let some d ← currentDoc? st | return #[]
-  if d.crashed then return #[]
-  let some j := (← callDoc st "textDocument/documentSymbol"
-      (fun d => json% {textDocument: {uri: $(d.uri)}}) st.cfg.goalTimeoutMs).result?
-    | return #[]
+  let (r, d?) ← callDocWith st "textDocument/documentSymbol"
+    (fun d => json% {textDocument: {uri: $(d.uri)}}) st.cfg.goalTimeoutMs
+  let (some j, some d) := (r.result?, d?) | return #[]
   return symbolsOfJson d.text j
 
 /-- `Engine.waitIdle`: `textDocument/waitForDiagnostics` (`{uri, version}`) for the current
-version; on its answer the document is idle unless a newer version was sent meanwhile. True when
-the server answered in time, and when the document's worker stopped (`DocInfo.crashed`: the
-server answers nothing more about it, and its diagnostics are final). -/
+version, for at most `timeoutMs`; on its answer the document is idle unless a newer version was
+sent meanwhile. True when the server answered in time, and when the document's worker is
+`stopped` (the server answers nothing more about it, and its diagnostics are final); while the
+engine probes a stopped worker it waits for the outcome (`probeStopped`), and after a crash it
+waits for the version sent again. -/
 def waitIdle (st : State) (timeoutMs : Nat) : IO Bool := do
-  let some d ← currentDoc? st | return true
-  if d.crashed then return true
-  let t ← IO.asTask (prio := .dedicated) (call st "textDocument/waitForDiagnostics"
-      ({ uri := d.uri, version := d.version } : WaitForDiagnosticsParams) timeoutMs)
+  let deadline := (← IO.monoMsNow) + timeoutMs
   repeat
-    if ← IO.hasFinished t then break
-    if (← currentDoc? st).any fun d' => d'.version == d.version && d'.crashed then return true
-    IO.sleep 50
-  match t.get with
-  | .ok (.ok _) =>
-    modifyDoc st d.uri fun d' => if d'.version == d.version then { d' with busy := false } else d'
-    return true
-  | _ => return false
+    let now ← IO.monoMsNow
+    let some d ← currentDoc? st | return true
+    if let .stopped _ := d.stop then return true
+    if now ≥ deadline then return false
+    if d.stop == .probing then
+      IO.sleep 50
+      continue
+    let t ← IO.asTask (prio := .dedicated) (call st "textDocument/waitForDiagnostics"
+        ({ uri := d.uri, version := d.version } : WaitForDiagnosticsParams) (deadline - now))
+    -- the version waited for was reported stopped or replaced meanwhile: wait for what came of it
+    let moved : IO Bool := return (← currentDoc? st).all fun d' =>
+      d'.uri != d.uri || d'.version != d.version || d'.crashed
+    let mut changed := false
+    repeat
+      if ← IO.hasFinished t then break
+      if ← moved then changed := true; break
+      IO.sleep 50
+    if changed then continue
+    match t.get with
+    | .ok (.ok _) =>
+      if ← moved then continue
+      modifyDoc st d.uri fun d' =>
+        if d'.version == d.version then { d' with busy := false } else d'
+      return true
+    | _ => if ← moved then continue else return false
+  return false
 
-/-- The orderly LSP shutdown (`Client.stop`): `shutdown`, `exit`, then the kill. -/
+/-- The orderly LSP shutdown (`Client.stop`): `shutdown`, `exit`, then the kill; the kill alone
+while a frame is being written (the server may have stopped reading, and the quit never waits for
+the write lock). -/
 def shutdown (st : State) : IO Unit := do
   let some c ← st.conn.get | return
+  -- a write in progress (a server that may have stopped reading) is not waited for
+  if (← c.writingSince.get).isSome then
+    kill st
+    return
   Client.stop (some c.toLink)
     (do
       let _ ← call st "shutdown" Json.null Client.shutdownReplyMs
@@ -717,6 +882,7 @@ def restart (st : State) : IO Unit := do
   st.lastError.set none
   -- the features a crash switched off are asked again
   st.crashOff.set #[]
+  st.crashStrikes.set #[]
   spawn st
   let cur? ← currentDoc? st
   st.docs.set {}
@@ -731,13 +897,35 @@ def restart (st : State) : IO Unit := do
 /-- How often (ms) at most the server's memory is sampled (`memoryMb`). -/
 def memorySampleMs : Nat := 3000
 
-/-- The resident memory (MB) of process `pid` and its descendants (the file workers), by `ps`. -/
+/-- The resident memory (KB) of process `pid` and all its descendants in a process table `table`
+as `ps -ax -o pid=,ppid=,rss=` prints it (one process per line); 0 when `pid` is not in it. -/
+def treeRssKb (pid : Nat) (table : String) : Nat := Id.run do
+  let rows := (table.splitOn "\n").toArray.filterMap fun l =>
+    match (l.splitOn " ").filter (!·.isEmpty) with
+    | [p, pp, r] => do return (← p.toNat?, ← pp.toNat?, ← r.toNat?)
+    | _ => none
+  let mut tree : Array Nat := if rows.any (·.1 == pid) then #[pid] else #[]
+  let mut kb := 0
+  let mut i := 0
+  -- breadth first over the children (a pid is taken once, so a cycle cannot loop)
+  for _ in [0:rows.size + 1] do
+    if h : i < tree.size then
+      let p := tree[i]
+      i := i + 1
+      for (c, pp, r) in rows do
+        if c == p then kb := kb + r
+        if pp == p && !tree.contains c then tree := tree.push c
+    else break
+  return kb
+
+/-- The resident memory (MB) of process `pid` and its descendants (the file workers): one
+`/bin/ps` over the whole process table per sample, its tree taken from the parent ids
+(`treeRssKb`). -/
 def sampleRss (pid : Nat) : IO (Option Nat) := do
-  let pids := #[pid] ++ (← Ideil.Rt.IO.descendants pid)
-  let some o ← Ideil.Rt.IO.run { cmd := "ps", args := #["-o", "rss=", "-p",
-      ",".intercalate (pids.map toString).toList] } (some 2000)
+  let some o ← Ideil.Rt.IO.run { cmd := "/bin/ps", args := #["-ax", "-o", "pid=,ppid=,rss="] }
+      (some 2000)
     | return none
-  let kb := (o.stdout.splitOn "\n").foldl (fun n l => n + (l.trimAscii.toString.toNat?.getD 0)) 0
+  let kb := treeRssKb pid o.stdout
   return if kb == 0 then none else some (kb / 1024)
 
 /-- `Engine.memoryMb`: the server's and its workers' resident memory, sampled on a dedicated
@@ -754,7 +942,8 @@ def memoryMb (st : State) : IO (Option Nat) := do
         st.rss.modify fun (_, t) => (s, t)
   return mb?
 
-/-- The engine's status: the current document's progress, the server's pid in the label. -/
+/-- The engine's status: the current document's progress, the server's pid in the label; `busy`
+while the engine probes a worker reported stopped, `stopped` once it is (with its note, once). -/
 def status (st : State) : IO EngineStatus := do
   -- a progress the reader dropped for the rate limit is read here
   if let some b ← st.pendingProgress.swap none then handleBody st b
@@ -762,9 +951,22 @@ def status (st : State) : IO EngineStatus := do
     | some c => pure (s!" (pid {c.child.pid})", ← c.alive.get)
     | none => pure ("", false)
   let d? ← currentDoc? st
+  -- a stopped document is announced once, when it is the current one: a worker that died twice
+  -- on a file whose imports failed (an error on the first line; Lean 4.8's worker exits then) is
+  -- said as an alive one is
+  if let some d := d? then
+    if let .stopped crash := d.stop then
+      if !d.stopNoted then
+        modifyDoc st d.uri ({ · with stopNoted := true })
+        let imports := d.diags.any fun x => x.severity == .error && x.range.start.line == 0
+        st.notes.modify (·.push (if crash && !imports then
+            Limits.workerCrashLoop st.cfg.toolchain st.cfg.label
+          else Limits.workerCrashed st.cfg.toolchain st.cfg.label))
   let note? ← st.notes.modifyGet fun ns => (ns[0]?, ns.extract 1 ns.size)
-  return { busy := alive && (d?.map (·.busy)).getD false,
+  -- while the engine probes a stopped worker the document is not checked yet
+  return { busy := alive && (d?.any fun d => d.busy || d.stop == .probing),
            progressLine := d?.bind (·.progressLine),
+           stopped := d?.any fun d => d.stop matches .stopped _,
            lastError := ← st.lastError.get, label := s!"{st.cfg.label}{pid}", note? }
 
 /-- The `Engine` over a started state. Further requests are added to this record by the modules
@@ -802,6 +1004,7 @@ def State.new (cfg : Config) : IO State :=
     off := ← IO.mkRef #[]
     notes := ← IO.mkRef #[]
     crashOff := ← IO.mkRef #[]
+    crashStrikes := ← IO.mkRef #[]
   }
 
 /-- Starts the server for `cfg` (waiting up to `Config.initTimeoutMs` for the handshake) and

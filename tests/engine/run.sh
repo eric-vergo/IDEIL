@@ -383,13 +383,25 @@ expect_line "comparator: Solution's double_even has sorry" '^double_even'$'\t''t
 expect_line "comparator: Solution's double_eq has no sorry" '^double_eq'$'\t''theorem'$'\t''6'$'\t''sorry=false' "$out/comparator-Solution.audit.supervised"
 # WP3-U7 end
 # (WP5-O1: `--symbols` works with the external engine, checked above and below)
-for flag in "--hover 3:5" "--def 3:5" "--refs 3:5" "--rename 3:5 x" "--tokens" "--complete 3:5" "--decl-status"; do
+# the features only IDEiL's own engines have are refused by the external engine; the server answers
+# the others (FX-ENb: `double` at 6:5 of ok.lean, through IDEiL's own `lean --server` for a loose file)
+for flag in "--decl-status" "--audit" "--hover-goal 2:3 0 t 0:0"; do
   # shellcheck disable=SC2086
   "$bin" --engine external $flag "$fx/ok.lean" >"$out/external-feature.out" 2>"$out/external-feature.err"; rc=$?
   if [ $rc -eq 0 ] && [ "$(cat "$out/external-feature.out")" = "unavailable" ]; then
     pass=$((pass+1))
   else
     fail=$((fail+1)); echo "FAIL external $flag prints unavailable: exit $rc"
+    sed 's/^/    /' "$out/external-feature.out" "$out/external-feature.err"
+  fi
+done
+for flag in "--hover 6:5" "--def 6:5" "--refs 6:5"; do
+  # shellcheck disable=SC2086
+  "$bin" --engine external --timeout 120000 $flag "$fx/ok.lean" >"$out/external-feature.out" 2>"$out/external-feature.err"; rc=$?
+  if [ $rc -eq 0 ] && [ -s "$out/external-feature.out" ] && ! grep -q '^unavailable' "$out/external-feature.out" && ! grep -qx none "$out/external-feature.out"; then
+    pass=$((pass+1))
+  else
+    fail=$((fail+1)); echo "FAIL external $flag answers: exit $rc"
     sed 's/^/    /' "$out/external-feature.out" "$out/external-feature.err"
   fi
 done
@@ -420,10 +432,15 @@ for sc in "$fx"/*.scenario.expected; do
   check "$b.scenario [embedded vs supervised]" "$out/$b.scenario.embedded" "$out/$b.scenario.supervised"
 done
 
-# a server that dies immediately must surface as exit 2 with a lastError
-fake="$out/fakebin"; mkdir -p "$fake"
-printf '#!/bin/sh\necho "simulated crash" >&2\nexit 3\n' >"$fake/lean"; chmod +x "$fake/lean"
-PATH="$fake:$PATH" "$bin" --engine external --timeout 5000 --diags "$fx/ok.lean" >"$out/crash.out" 2>"$out/crash.err"
+# a server that dies immediately must surface as exit 2 with a lastError (FX-ENb: IDEiL never runs a
+# `lean` from PATH, so the dying server is a project's toolchain: a scratch elan home whose v4.30.0 is
+# a script that exits at once)
+fake="$out/fakeelan"; ftc="$fake/elan/toolchains/leanprover--lean4---v4.30.0"; rm -rf "$fake"
+mkdir -p "$ftc/bin" "$ftc/lib/lean" "$fake/p/P"
+printf '#!/bin/sh\necho "simulated crash" >&2\nexit 3\n' >"$ftc/bin/lean"; cp "$ftc/bin/lean" "$ftc/bin/lake"; chmod +x "$ftc/bin/lean" "$ftc/bin/lake"
+printf 'version = "12"\n' >"$fake/elan/settings.toml"; printf 'name = "p"\n' >"$fake/p/lakefile.toml"
+printf 'leanprover/lean4:v4.30.0\n' >"$fake/p/lean-toolchain"; printf 'def x := 1\n' >"$fake/p/P/A.lean"
+ELAN_HOME="$fake/elan" "$bin" --engine external --timeout 5000 --diags "$fake/p/P/A.lean" >"$out/crash.out" 2>"$out/crash.err"
 rc=$?
 if [ $rc -eq 2 ] && grep -q "lean --server exited" "$out/crash.err"; then
   pass=$((pass+1))
@@ -601,6 +618,20 @@ if lane oldtc48; then
   probe_lane oldtc48 oldtc48 Oldtc48/Basic.lean --route plain --diag "9:20 error type mismatch" --goal 5:2 --want "0 < double n"
 fi
 # EN2 end
+# FX-ENb begin
+# Projects on different routes in one window, through the editor's bridge (LeanTests/ExternalProbe.lean,
+# `--external-routes`): a 4.34.1 project (plain server) and a 4.36 one (lean-beam); after every switch the
+# tab's route tag, kernel item and banner are its own project's.
+if lane beam436; then
+  tcp="$(cat "$root/tests/fixtures/oldtc/lean-toolchain")"; tcb="$(cat "$root/tests/fixtures/beam436/lean-toolchain")"
+  if ideil_toolchain_dir "$tcp" >/dev/null && ideil_toolchain_dir "$tcb" >/dev/null; then
+    rp="$out/routes-plain"; rb="$out/routes-beam"; rm -rf "$rp" "$rb"
+    cp -R "$root/tests/fixtures/oldtc" "$rp"; cp -R "$root/tests/fixtures/beam436" "$rb"
+    "$tbin" --external-routes "$rp" "$rb" >"$out/routes.suite" 2>&1
+    suite_rows routes "$out/routes.suite"
+  else echo "SKIP routes ($tcp or $tcb not installed)"; fi
+fi
+# FX-ENb end
 # EN3 begin
 # The external engine's navigation requests against real servers (LeanTests/ExternalNav.lean), on both
 # routes: lean-beam on the 4.36 fixture, plain `lean --server` on 4.34.1 and 4.8.0, and 4.3.0 (made from

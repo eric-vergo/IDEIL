@@ -49,6 +49,8 @@ tag := "api-Ideil.Engine.Supervised-defs"
 
 {apiDecl Ideil.Engine.Supervised.noAnswerTag}
 
+{apiDecl Ideil.Engine.Supervised.stoppedError}
+
 {apiDecl Ideil.Engine.Supervised.noAnswerNote}
 
 {apiDecl Ideil.Engine.Supervised.stalledNote}

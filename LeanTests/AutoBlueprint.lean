@@ -268,12 +268,16 @@ def plugins (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp =
   ck check "autobp plugins: the shared-runtime worker imports with the project's plugins"
     (s.ok && shared && (node? es "answer_pos").isSome && (node? es "answer_ne_zero").isSome &&
       uses es "answer_ne_zero" "answer_pos" "proof") s!"{repr s}"
-  -- the built-in engine interprets the initialiser, which needs the library's compiled code
+  -- the built-in engine interprets the initialiser, which needs the library's compiled code; the
+  -- engine is not a test build (it ignores `IDEIL_TRUST`), so the project is trusted in a scratch
+  -- settings folder's `trust` file, where the shipped engine reads its records
   let real ← ConfigDir.canonical proj.toString
-  IO.FS.writeFile (tmp / "trust") (Ideil.UI.TrustStore.add "" real)
+  let home := tmp / "home"
+  IO.FS.createDirAll home
+  IO.FS.writeFile (home / "trust") (Ideil.UI.TrustStore.add "" real)
   let exe ← Ideil.Engine.Supervised.findWorker
-  let env := #[("IDEIL_WORKER_RUNTIME", some "builtin"),
-    ("IDEIL_TRUST", some (tmp / "trust").toString), ("IDEIL_AUTOBP", some "off")]
+  let env := #[("IDEIL_WORKER_RUNTIME", some "builtin"), ("IDEIL_HOME", some home.toString),
+    ("IDEIL_AUTOBP", some "off")]
   let o ← IO.Process.output
     { cmd := exe, args := #["--auto-blueprint", proj.toString, "--force"], env }
   ck check "autobp plugins: the built-in engine cannot run the initialiser (what plugins give)"

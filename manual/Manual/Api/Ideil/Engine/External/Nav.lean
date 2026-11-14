@@ -34,15 +34,11 @@ tag := "api-Ideil.Engine.External.Nav-defs"
 
 {apiDecl Ideil.Engine.External.Nav.switchOff}
 
-{apiDecl Ideil.Engine.External.Nav.switchOffCrashed}
+{apiDecl Ideil.Engine.External.Nav.blameCrash}
 
 {apiDecl Ideil.Engine.External.Nav.busy}
 
-{apiDecl Ideil.Engine.External.Nav.crashedNow}
-
-{apiDecl Ideil.Engine.External.Nav.crashReportMs}
-
-{apiDecl Ideil.Engine.External.Nav.crashedDuring}
+{apiDecl Ideil.Engine.External.Nav.askWith}
 
 {apiDecl Ideil.Engine.External.Nav.ask}
 
@@ -79,6 +75,10 @@ tag := "api-Ideil.Engine.External.Nav-defs"
 {apiDecl Ideil.Engine.External.Nav.rawSymbols}
 
 {apiDecl Ideil.Engine.External.Nav.workspaceSymbols}
+
+{apiDecl Ideil.Engine.External.Nav.lspRangeIn}
+
+{apiDecl Ideil.Engine.External.Nav.completionEditFits}
 
 {apiDecl Ideil.Engine.External.Nav.completionItemOf?}
 

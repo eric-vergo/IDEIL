@@ -51,11 +51,17 @@ tag := "api-Ideil.UI.EngineBridge.Poll-defs"
 
 {apiDecl Ideil.UI.EngineBridge.workerRestartedMessage}
 
+{apiDecl Ideil.UI.EngineBridge.stoppedGoalsNote}
+
 {apiDecl Ideil.UI.EngineBridge.memoryPollMs}
 
 {apiDecl Ideil.UI.EngineBridge.upkeepMs}
 
+{apiDecl Ideil.UI.EngineBridge.needsEngine}
+
 {apiDecl Ideil.UI.EngineBridge.openEngineDocs}
+
+{apiDecl Ideil.UI.EngineBridge.sendHidden}
 
 {apiDecl Ideil.UI.EngineBridge.poolUpkeep}
 

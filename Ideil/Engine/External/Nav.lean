@@ -38,12 +38,13 @@ document is checked again re-sends it (`recover`) only when the server reports i
 while it elaborates an answer can wait for its turn. A method the server answers with
 `methodNotFound` (an older server) switches its feature off: a one-shot note says so
 (`Limits.serverLacks`), and each later request throws `Limits.unavailable` with the same message
-at once, without asking the server again. A request during which the server's worker for the file
-crashed (Lean 4.8's worker crashes on some code actions) switches its feature off the same way until
-the engine restarts (`Limits.crashedOn`), so an automatic request cannot crash the worker over and
-over; while the worker is stopped, requests answer nothing at once. The features only IDEiL's own
-engine has throw `Limits.unavailable` with
-`Limits.needsOwnEngine`.
+at once, without asking the server again. A request that was pending when its own document's
+worker crashed (Lean's watchdog answers it with `workerCrashed`) is a strike against it; the
+second strike for the same text switches its feature off for that document until it is edited,
+closed or the engine restarts (`Limits.crashedOn`, `blameCrash`), so an automatic request cannot
+crash the worker over and over, and a feature is never switched off for a crash it did not cause.
+While the worker is reported stopped, requests answer nothing at once. The features only IDEiL's
+own engine has throw `Limits.unavailable` with `Limits.needsOwnEngine`.
 
 Positions in other files (definitions, references) are converted against that file's text: the
 open document's when the server has it open, else the file read from disk once per answer.
@@ -60,7 +61,8 @@ open Ideil.Engine.External (State DocInfo currentDoc? callDoc docPosParams metho
 def lacksMessage (st : State) (feature method : String) : String :=
   Limits.serverLacks feature st.cfg.toolchain st.cfg.label method
 
-/-- The message line's text for `feature` after its request crashed the server's worker. -/
+/-- The message line's text for `feature` after its request crashed the server's worker for the
+file twice. -/
 def crashMessage (st : State) (feature : String) : String :=
   Limits.crashedOn feature st.cfg.toolchain st.cfg.label
 
@@ -70,60 +72,63 @@ def switchOff (st : State) (feature method : String) : IO Unit := do
     if ms.contains method then (false, ms) else (true, ms.push method)
   if fresh then st.notes.modify (·.push (lacksMessage st feature method))
 
-/-- Switches `feature` (served by `method`) off until the engine restarts, after its request
-crashed the server's worker: later requests throw at once; one note says so. -/
-def switchOffCrashed (st : State) (feature method : String) : IO Unit := do
+/-- Records that the request for `method` about document `d` (sent while its worker ran, at
+`d`'s version) was pending when that worker crashed (its answer was one of
+`External.workerGoneCodes`): the first time for this text it is a strike, the second time the
+feature is switched off for that document until it is edited, closed or the engine restarts, with
+one note, and the document's crash is not counted against its text (`DocInfo.crashResentAt`: the
+cause will not be asked again, so the document is sent again). Nothing when the document was
+edited meanwhile (the crash may be the new text's). True when the feature was switched off. -/
+def blameCrash (st : State) (feature method : String) (d : DocInfo) : IO Bool := do
+  let some now := (← st.docs.get)[d.uri]? | return false
+  if now.version != d.version && now.crashResentAt.isNone then return false
+  let key := (d.uri, method)
+  let second ← st.crashStrikes.modifyGet fun ks =>
+    if ks.contains key then (true, ks) else (false, ks.push key)
+  if !second then return false
   let fresh ← st.crashOff.modifyGet fun ms =>
-    if ms.contains method then (false, ms) else (true, ms.push method)
+    if ms.contains key then (false, ms) else (true, ms.push key)
+  External.modifyDoc st d.uri ({ · with crashResentAt := none })
   if fresh then st.notes.modify (·.push (crashMessage st feature))
+  return true
 
 /-- Whether the current document is being elaborated. -/
 def busy (st : State) : IO Bool := return ((← currentDoc? st).map (·.busy)).getD false
 
-/-- Whether the current document's worker is reported crashed. -/
-def crashedNow (st : State) : IO Bool := return (← currentDoc? st).any (·.crashed)
-
-/-- How long (ms) a request that got no answer waits for the server's report of a crashed worker
-(the report and the request's error answer come in either order). -/
-def crashReportMs : Nat := 300
-
-/-- Whether the worker crashed during a request that got no answer (it was not crashed when the
-request was sent): the current document is reported crashed now, waiting up to `crashReportMs` for
-the report. -/
-def crashedDuring (st : State) : IO Bool := do
-  let deadline := (← IO.monoMsNow) + crashReportMs
-  repeat
-    if ← crashedNow st then return true
-    if (← IO.monoMsNow) ≥ deadline then return false
-    IO.sleep 20
-  return false
-
-/-- A request about the current document for `feature`: its result, `none` for no answer (the
-deadline, an error, no document). Throws `Limits.unavailable` when the server lacks `method`
-(and switches the feature off the first time), and when the request crashed the server's worker
-(and switches the feature off until `restart`). -/
-def ask (st : State) (feature method : String) (params : DocInfo → Json)
-    (timeoutMs : Nat := st.cfg.goalTimeoutMs) : IO (Option Json) := do
+/-- A request about the current document for `feature`: its result with the record of the
+document it was asked for (its positions refer to that version's text), `none` for no answer (the
+deadline, an error, no document, a worker reported stopped). Throws `Limits.unavailable` when the
+server lacks `method` (and switches the feature off the first time), and when the feature is off
+for this document after its request crashed the document's worker twice (`blameCrash`). Only a
+crash of this request's own document while the request was pending counts: a timeout, or a crash
+of another document, never switches a feature off. -/
+def askWith (st : State) (feature method : String) (params : DocInfo → Json)
+    (timeoutMs : Nat := st.cfg.goalTimeoutMs) : IO (Option (Json × DocInfo)) := do
   if (← st.off.get).contains method then
     throw (Limits.unavailable (lacksMessage st feature method))
-  if (← st.crashOff.get).contains method then
+  let some d0 ← currentDoc? st | return none
+  if (← st.crashOff.get).contains (d0.uri, method) then
     throw (Limits.unavailable (crashMessage st feature))
   -- a stopped worker answers nothing until the next edit sends the document again
-  if ← crashedNow st then return none
-  let recover := !(← busy st)
-  let r ← callDoc st method params timeoutMs (recover := recover)
-  if let .error code _ := r then
+  if d0.crashed then return none
+  let recover := !d0.busy
+  let (r, d?) ← External.callDocWith st method params timeoutMs (recover := recover)
+  match r with
+  | .ok j => return some (j, d?.getD d0)
+  | .error code _ =>
     if code == methodNotFound then
       switchOff st feature method
       throw (Limits.unavailable (lacksMessage st feature method))
-  match r with
-  | .ok j => return some j
-  | .failed _ => return none
-  | _ =>
-    if ← crashedDuring st then
-      switchOffCrashed st feature method
-      throw (Limits.unavailable (crashMessage st feature))
+    if External.workerGoneCodes.contains code then
+      if ← blameCrash st feature method (d?.getD d0) then
+        throw (Limits.unavailable (crashMessage st feature))
     return none
+  | _ => return none
+
+/-- `askWith`'s answer alone, for a request whose answer is read without the document's text. -/
+def ask (st : State) (feature method : String) (params : DocInfo → Json)
+    (timeoutMs : Nat := st.cfg.goalTimeoutMs) : IO (Option Json) :=
+  return (← askWith st feature method params timeoutMs).map (·.1)
 
 /-- A request that only adds to another one's answer (`completionItem/resolve`,
 `codeAction/resolve`): `none` for no answer and when the server lacks it (nothing is switched
@@ -210,10 +215,10 @@ def locationsOf (st : State) (j : Json) : IO (Array Location) := do
 
 /-- The markdown of a hover answer: `MarkupContent`, a `MarkedString`, a plain string or an array
 of them (joined). -/
-partial def hoverMarkdown (c : Json) : String :=
+def hoverMarkdown (c : Json) : String :=
   match c with
   | .str s => s
-  | .arr xs => "\n\n".intercalate (xs.map hoverMarkdown).toList
+  | .arr xs => "\n\n".intercalate (xs.attach.map fun ⟨x, _⟩ => hoverMarkdown x).toList
   | x => match x.getObjValAs? String "value", x.getObjValAs? String "language" with
     | .ok v, .ok lang => s!"```{lang}\n{v}\n```"
     | .ok v, _ => v
@@ -233,8 +238,7 @@ def hoverOfJson (text : FileMap) (pos : Pos) (j : Json) : Option HoverInfo := do
 
 /-- `Engine.hoverAt`: `textDocument/hover`. -/
 def hoverAt (st : State) (pos : Pos) : IO (Option HoverInfo) := do
-  let some d ← currentDoc? st | return none
-  let some j ← ask st "Hover" "textDocument/hover" (docPosParams · pos) | return none
+  let some (j, d) ← askWith st "Hover" "textDocument/hover" (docPosParams · pos) | return none
   return hoverOfJson d.text pos j
 
 /-- `Engine.definitionAt`: `textDocument/definition`. -/
@@ -310,6 +314,23 @@ def workspaceSymbols (st : State) (query : String) : IO (Option (Array Workspace
     return some #[]
   | .timeout | .failed _ => return some #[]
 
+/-- Whether the LSP range `r` lies in the text `raw` (lines split at `\n`): its start is not after
+its end, each end is on a line of the text at a UTF-16 column within that line, or just past the
+last line at column 0. A server's position outside the text is refused, never clamped onto it. -/
+def lspRangeIn (raw : String) (r : Lsp.Range) : Bool :=
+  let lines := (raw.splitOn "\n").toArray
+  let posOk (p : Lsp.Position) : Bool :=
+    match lines[p.line]? with
+    | some l => p.character ≤ l.utf16Length
+    | none => p.line == lines.size && p.character == 0
+  posOk r.start && posOk r.end && !(r.end < r.start)
+
+/-- Whether a completion item's edit range `r` may be applied for a request at `lp` in the text
+`raw`: in the text (`lspRangeIn`), on one line, holding the position. -/
+def completionEditFits (raw : String) (lp : Lsp.Position) (r : Lsp.Range) : Bool :=
+  lspRangeIn raw r && r.start.line == r.end.line && r.start.line == lp.line &&
+    r.start.character ≤ lp.character && lp.character ≤ r.end.character
+
 /-- One completion item of the server's answer, as the embedded engine's ranking and kinds read
 it (`data?` dropped: the raw item is kept for `completionItem/resolve`), and its edit: the range
 it replaces and the text it inserts (`InsertReplaceEdit` or a plain `TextEdit`). -/
@@ -337,12 +358,12 @@ def completionItemsOf (j : Json) : Array Json × Bool :=
 
 /-- `Engine.completionsAt`: `textDocument/completion`, ranked as the embedded engine ranks
 (`Embedded.sortCompletions`), truncated to `maxItems`; the first `resolveTop` that carry `data`
-get their type from `completionItem/resolve`. An item without an edit replaces the identifier
-component around `pos`. -/
+get their type from `completionItem/resolve`. An item without an edit, or whose edit is not one
+line of the text holding `pos`, replaces the identifier component around `pos`. -/
 def completionsAt (st : State) (pos : Pos) (maxItems resolveTop : Nat) :
     IO (Option Completions) := do
-  let some d ← currentDoc? st | return none
-  let some j ← ask st "Completion" "textDocument/completion" (docPosParams · pos) | return none
+  let some (j, d) ← askWith st "Completion" "textDocument/completion" (docPosParams · pos)
+    | return none
   let (raw, isIncomplete) := completionItemsOf j
   let (fallback, typed) := Embedded.identComponentAt d.text pos
   let parsed := raw.filterMap fun x => (completionItemOf? x).map fun (i, e) => (i, e, x)
@@ -364,16 +385,25 @@ def completionsAt (st : State) (pos : Pos) (maxItems resolveTop : Nat) :
     if items.size < resolveTop && detail?.isNone && (x.getObjVal? "data").isOk && left > 0 then
       if let some r ← askExtra st "completionItem/resolve" x left then
         detail? := (r.getObjValAs? String "detail").toOption
+    -- the server's edit only when it is one line that holds the position (else the identifier
+    -- around it is replaced, as for an item without an edit)
+    let lp := pos.toLsp d.text
     let (replace?, insertText?) := match e? with
-      | some (r, t) => (some (Range.ofLsp d.text r), if t != i.label then some t else none)
+      | some (r, t) =>
+        if completionEditFits d.raw lp r then
+          (some (Range.ofLsp d.text r), if t != i.label then some t else none)
+        else (some fallback, if t != i.label then some t else none)
       | none => (some fallback, none)
     items := items.push { label := i.label, kind := Embedded.completionKindOf i, detail?,
                           insertText?, replace?, sortText? := i.sortText? }
   return some { items, isIncomplete }
 
-/-- The edits of a `WorkspaceEdit` for the document `uri` (both `changes` and `documentChanges`),
-in `text`, sorted descending (apply in order). -/
-def editsFor (uri : String) (text : FileMap) (we : Lsp.WorkspaceEdit) : Array TextEdit :=
+/-- The edits of a `WorkspaceEdit` for the document `uri` (both `changes` and `documentChanges`,
+an edit listed in both taken once), in `text` (`raw` the same text as a string), sorted descending
+(apply in order); `none` when an edit lies outside the text (`lspRangeIn`) or two edits overlap
+(`Embedded.sortEditsDesc`): such an answer is not applied in part. -/
+def editsFor (uri : String) (text : FileMap) (raw : String) (we : Lsp.WorkspaceEdit) :
+    Option (Array TextEdit) := do
   let fromChanges : Array Lsp.TextEdit := match we.changes? with
     | some m => m.toList.foldl (init := #[]) fun acc (u, es) =>
       let es : Array Lsp.TextEdit := es
@@ -385,24 +415,31 @@ def editsFor (uri : String) (text : FileMap) (we : Lsp.WorkspaceEdit) : Array Te
         let es : Array Lsp.TextEdit := te.edits
         if te.textDocument.uri == uri then acc ++ es else acc
       | _ => acc) #[]
-  let es : Array TextEdit := (fromChanges ++ fromDocs).map fun (e : Lsp.TextEdit) =>
-    { range := Range.ofLsp text e.range, newText := e.newText }
-  es.qsort fun a b => compare a.range b.range == Ordering.gt
+  let all := (fromChanges ++ fromDocs).foldl (init := #[]) fun (acc : Array Lsp.TextEdit) e =>
+    if acc.any (fun x => x.range == e.range && x.newText == e.newText) then acc else acc.push e
+  guard (all.all fun e => lspRangeIn raw e.range)
+  let (es, overlap) := Embedded.sortEditsDesc (all.map fun (e : Lsp.TextEdit) =>
+    { range := Range.ofLsp text e.range, newText := e.newText })
+  guard !overlap
+  return es
 
 /-- `Engine.renameAt`: `textDocument/rename`, this document's edits (the editor renames in the
 open file and counts the other files that still name it). `none` when `newName` is not one
-identifier component, the identifier is defined in another file (as the embedded engine), or
-the server renames nothing. -/
+identifier component, the identifier is defined in another file (as the embedded engine), the
+server renames nothing, the answer is for a version that is no longer the current one, or its
+edits do not fit the text they were computed for (`editsFor`). -/
 def renameAt (st : State) (pos : Pos) (newName : String) : IO (Option (Array TextEdit)) := do
   unless Embedded.isIdentComponent newName do return none
   let some d ← currentDoc? st | return none
   if let some l := (← definitionAt st pos)[0]? then
     if l.path != d.path then return none
-  let some j ← ask st "Rename" "textDocument/rename" (fun d =>
+  let some (j, d) ← askWith st "Rename" "textDocument/rename" (fun d =>
       json% {textDocument: {uri: $(d.uri)}, position: $(pos.toLsp d.text), newName: $newName})
     | return none
+  -- edits are positions in the version they were computed for: a newer text gets none
+  unless (← currentDoc? st).any (·.version == d.version) do return none
   let .ok (we : Lsp.WorkspaceEdit) := fromJson? j | return none
-  let es := editsFor d.uri d.text we
+  let some es := editsFor d.uri d.text d.raw we | return none
   return if es.isEmpty then none else some es
 
 /-- The diagnostics the server published for `d` that meet `range` (the code action request's
@@ -451,18 +488,16 @@ def remapTypes (legend : Array String) (data : Array Nat) : Array Nat := Id.run 
   let names := SemanticTokenType.names
   let idx := legend.map fun t => (names.idxOf? t).getD names.size
   let mut out := data
-  let mut i := 3
-  while i < out.size do
-    out := out.set! i (idx[out[i]!]?.getD names.size)
-    i := i + 5
+  for i in [3:data.size:5] do
+    out := out.set! i (idx[data[i]!]?.getD names.size)
   return out
 
 /-- `Engine.semanticTokens`: `textDocument/semanticTokens/full` once the document is checked
 (Lean's server answers it for the whole file only), decoded with the server's legend. -/
 def semanticTokens (st : State) : IO (Option Tokens) := do
-  let some d ← currentDoc? st | return none
-  if d.busy then return none
-  let some j ← ask st "Semantic highlighting" "textDocument/semanticTokens/full"
+  let some d0 ← currentDoc? st | return none
+  if d0.busy then return none
+  let some (j, d) ← askWith st "Semantic highlighting" "textDocument/semanticTokens/full"
       (fun d => json% {textDocument: {uri: $(d.uri)}})
     | return none
   let some data := (j.getObjValAs? (Array Nat) "data").toOption | return none

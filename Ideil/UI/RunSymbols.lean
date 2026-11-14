@@ -72,8 +72,9 @@ def wsSync (s : State) : State :=
     let query := FuzzyScore.serverQuery q.filterText
     if q.wsAsked.any (·.2 == query) then s else
     let id := (s.wsSymReq?.map (·.id)).getD 0 + 1
+    let edited := (s.allDocs.filter fun d => d.lang == .lean && d.doc.dirty).map (·.doc.path)
     let req : WsRequest :=
-      { id, root := s.tree.rootOrCwd, query, refresh := q.wsGot == 0, live := s.wsLive }
+      { id, root := s.tree.rootOrCwd, query, refresh := q.wsGot == 0, live := s.wsLive, edited }
     { s with wsSymReq? := some req,
              overlay := some (.quickPick { q with wsAsked := some (id, query) }) }
   | _ => s

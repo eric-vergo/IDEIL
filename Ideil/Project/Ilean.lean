@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Lean.Server.References
 import Ideil.Rt.IO
 import Ideil.Core.Text
+import Ideil.Project.JsonCap
 import Ideil.Project.Tree
 
 /-!
@@ -163,12 +164,18 @@ def moduleFile? (root : FilePath) (m : Name) : IO (Option ModuleFile) := do
           package := name }
   return none
 
-/-- Parse the text of an `.ilean` file. -/
+/-- Parse the text of an `.ilean` file; one nested deeper than IDEiL reads
+(`Core.JsonDepth.maxDepth`) is refused before Lean's parser runs (`JsonCap.parse`). -/
 def parse (text : String) : Except String Server.Ilean := do
-  fromJson? (← Json.parse text)
+  fromJson? (← JsonCap.parse text)
 
-/-- Read and parse `f`'s `.ilean` file (throws when it is unreadable or malformed). -/
-def load (f : ModuleFile) : IO Server.Ilean := Server.Ilean.load f.ilean
+/-- Read and parse `f`'s `.ilean` file, within IDEiL's nesting cap (`JsonCap.parseBytes`); throws
+when it is unreadable, malformed or nested too deep. -/
+def load (f : ModuleFile) : IO Server.Ilean := do
+  let bytes ← Ideil.Rt.IO.readBytes f.ilean
+  match JsonCap.parseBytes bytes >>= fromJson? with
+  | .ok i => return i
+  | .error e => throw (IO.userError s!"{f.ilean}: {e}")
 
 /-! ### Declarations -/
 
@@ -217,15 +224,19 @@ def bytesContain (hay pat : ByteArray) : Bool := Id.run do
   if m == 0 then return true
   if n < m then return false
   let mut shift : Array Nat := Array.replicate 256 m
-  for i in [0:m - 1] do
-    shift := shift.set! pat[i]!.toNat (m - 1 - i)
+  for k in [0:m - 1] do
+    shift := shift.setIfInBounds (pat[k]?.getD 0).toNat (m - 1 - k)
+  -- every shift is at least 1, so the window moves at most `n` times
   let mut i := 0
-  while i + m ≤ n do
+  for _ in [0:n] do
+    if i + m > n then break
+    -- the window compared from its end
     let mut j := m
-    while j > 0 && hay[i + j - 1]! == pat[j - 1]! do
+    for _ in [0:m] do
+      if j == 0 || hay[i + j - 1]? != pat[j - 1]? then break
       j := j - 1
     if j == 0 then return true
-    i := i + shift[hay[i + m - 1]!.toNat]!
+    i := i + shift.getD (hay[i + m - 1]?.getD 0).toNat m
   return false
 
 /-- `f`'s `.ilean` text mentions `id` (a byte search for `keyText id`; false when unreadable). -/
