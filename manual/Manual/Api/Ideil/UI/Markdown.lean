@@ -51,6 +51,8 @@ tag := "api-Ideil.UI.Markdown-defs"
 
 {apiDecl Ideil.UI.Markdown.formulas}
 
+{apiDecl Ideil.UI.Markdown.sourceOf}
+
 {apiDecl Ideil.UI.Markdown.markMath}
 
 {apiDecl Ideil.UI.Markdown.LB.add}

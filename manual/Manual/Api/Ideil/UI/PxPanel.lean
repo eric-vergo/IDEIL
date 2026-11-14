@@ -62,6 +62,12 @@ tag := "api-Ideil.UI.PxPanel-defs"
 
 {apiDecl Ideil.UI.PxPanel.problemOps}
 
+{apiDecl Ideil.UI.PxPanel.scratchView?}
+
+{apiDecl Ideil.UI.PxPanel.scratchOps}
+
+{apiDecl Ideil.UI.PxPanel.scratchNextRow}
+
 {apiDecl Ideil.UI.PxPanel.ops}
 
 {apiDecl Ideil.UI.PxPanel.freeCell}

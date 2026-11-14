@@ -56,6 +56,12 @@ tag := "api-Ideil.UI.ThemePreview.Kick-defs"
 
 {apiDecl Ideil.UI.ThemePreview.reachOf}
 
+{apiDecl Ideil.UI.ThemePreview.Port.fits}
+
+{apiDecl Ideil.UI.ThemePreview.parkedMax}
+
+{apiDecl Ideil.UI.ThemePreview.park}
+
 {apiDecl Ideil.UI.ThemePreview.refresh}
 
 {apiDecl Ideil.UI.ThemePreview.previewSize}
@@ -65,5 +71,9 @@ tag := "api-Ideil.UI.ThemePreview.Kick-defs"
 {apiDecl Ideil.UI.ThemePreview.kick}
 
 {apiDecl Ideil.UI.ThemePreview.ownerMsg}
+
+{apiDecl Ideil.UI.ThemePreview.runReach}
+
+{apiDecl Ideil.UI.ThemePreview.reachMsg}
 
 {apiDecl Ideil.UI.ThemePreview.pairsMsg}

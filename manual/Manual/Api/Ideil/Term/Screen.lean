@@ -46,8 +46,6 @@ tag := "api-Ideil.Term.Screen-types"
 
 {apiDecl Ideil.Term.Deco}
 
-{apiDecl Ideil.Term.ImageSrc}
-
 {apiDecl Ideil.Term.ImageDraw}
 
 {apiDecl Ideil.Term.WebDraw}
@@ -87,8 +85,6 @@ tag := "api-Ideil.Term.Screen-defs"
 
 {apiDecl Ideil.Term.Cell.blank}
 
-{apiDecl Ideil.Term.ImageDraw.path}
-
 {apiDecl Ideil.Term.ChromeOp.faceUi}
 
 {apiDecl Ideil.Term.ChromeOp.faceEditor}
@@ -116,6 +112,8 @@ tag := "api-Ideil.Term.Screen-defs"
 {apiDecl Ideil.Term.ChromeOp.unshift}
 
 {apiDecl Ideil.Term.ChromeOp.wholePt}
+
+{apiDecl Ideil.Term.ChromeOp.storeEntries}
 
 {apiDecl Ideil.Term.Screen.blank}
 

@@ -40,6 +40,8 @@ tag := "api-Ideil.Core.Path-defs"
 
 {apiDecl Ideil.Core.Path.isStrictlyUnder}
 
+{apiDecl Ideil.Core.Path.within}
+
 {apiDecl Ideil.Core.Path.isUnder}
 
 {apiDecl Ideil.Core.Path.relTo?}

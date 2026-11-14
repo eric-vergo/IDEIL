@@ -50,7 +50,7 @@ tag := "api-IdeilGui.Stub-defs"
 
 {apiDecl IdeilGui.Stub.metricsAt}
 
-{apiDecl IdeilGui.Stub.stubMath}
+{apiDecl IdeilGui.Stub.stubAdvance}
 
 {apiDecl IdeilGui.Stub.backend}
 

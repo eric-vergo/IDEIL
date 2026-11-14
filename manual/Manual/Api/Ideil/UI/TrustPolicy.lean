@@ -75,6 +75,10 @@ tag := "api-Ideil.UI.TrustPolicy-defs"
 
 {apiDecl Ideil.UI.TrustStore.decide}
 
+{apiDecl Ideil.UI.TrustStore.lineOf}
+
+{apiDecl Ideil.UI.TrustStore.recordable}
+
 {apiDecl Ideil.UI.TrustStore.add}
 
 {apiDecl Ideil.UI.TrustStore.remove}

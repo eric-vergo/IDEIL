@@ -41,6 +41,12 @@ tag := "api-Ideil.UI.EngineBridge.Poll-defs"
 
 {apiDecl Ideil.UI.EngineBridge.restoreDoc}
 
+{apiDecl Ideil.UI.EngineBridge.restoreKernel}
+
+{apiDecl Ideil.UI.EngineBridge.needsRestartAfterBuild}
+
+{apiDecl Ideil.UI.EngineBridge.markRestartAfterBuild}
+
 {apiDecl Ideil.UI.EngineBridge.poolDetail}
 
 {apiDecl Ideil.UI.EngineBridge.workerRestartedMessage}
@@ -56,6 +62,12 @@ tag := "api-Ideil.UI.EngineBridge.Poll-defs"
 {apiDecl Ideil.UI.EngineBridge.poolMemory}
 
 {apiDecl Ideil.UI.EngineBridge.stallMs}
+
+{apiDecl Ideil.UI.EngineBridge.lookupWaitNote}
+
+{apiDecl Ideil.UI.EngineBridge.lookupWaitMessage}
+
+{apiDecl Ideil.UI.EngineBridge.projectWarningMessage}
 
 {apiDecl Ideil.UI.EngineBridge.supervisedStalled}
 

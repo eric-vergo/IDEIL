@@ -49,7 +49,15 @@ tag := "api-Ideil.Engine.Supervised-defs"
 
 {apiDecl Ideil.Engine.Supervised.noAnswerTag}
 
+{apiDecl Ideil.Engine.Supervised.noAnswerNote}
+
 {apiDecl Ideil.Engine.Supervised.stalledNote}
+
+{apiDecl Ideil.Engine.Supervised.slowStartNote}
+
+{apiDecl Ideil.Engine.Supervised.idleSince}
+
+{apiDecl Ideil.Engine.Supervised.noAnswerNoteFor}
 
 {apiDecl Ideil.Engine.Supervised.isCurrent}
 

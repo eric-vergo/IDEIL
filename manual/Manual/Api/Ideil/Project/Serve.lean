@@ -68,6 +68,28 @@ tag := "api-Ideil.Project.Serve-defs"
 
 {apiDecl Ideil.Project.Serve.contentType}
 
+{apiDecl Ideil.Project.Serve.contentPolicy}
+
+{apiDecl Ideil.Project.Serve.lowerByte}
+
+{apiDecl Ideil.Project.Serve.bytesAt}
+
+{apiDecl Ideil.Project.Serve.findBytes}
+
+{apiDecl Ideil.Project.Serve.tagAttrs}
+
+{apiDecl Ideil.Project.Serve.runsInline}
+
+{apiDecl Ideil.Project.Serve.normalizeNewlines}
+
+{apiDecl Ideil.Project.Serve.hexBytes}
+
+{apiDecl Ideil.Project.Serve.scriptHash}
+
+{apiDecl Ideil.Project.Serve.inlineScriptHashes}
+
+{apiDecl Ideil.Project.Serve.policyFor}
+
 {apiDecl Ideil.Project.Serve.head}
 
 {apiDecl Ideil.Project.Serve.textResponse}

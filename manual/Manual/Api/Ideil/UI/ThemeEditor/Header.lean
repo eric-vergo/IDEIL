@@ -30,6 +30,8 @@ tag := "api-Ideil.UI.ThemeEditor.Header-types"
 
 {apiDecl Ideil.UI.ThemeEditor.Tool}
 
+{apiDecl Ideil.UI.ThemeEditor.Squeeze}
+
 {apiDecl Ideil.UI.ThemeEditor.HeaderCtl}
 
 # Definitions
@@ -39,17 +41,31 @@ tag := "api-Ideil.UI.ThemeEditor.Header-defs"
 
 {apiDecl Ideil.UI.ThemeEditor.importing}
 
-{apiDecl Ideil.UI.ThemeEditor.tools}
+{apiDecl Ideil.UI.ThemeEditor.toolsOf}
 
-{apiDecl Ideil.UI.ThemeEditor.pills.pillParts}
+{apiDecl Ideil.UI.ThemeEditor.textX}
 
-{apiDecl Ideil.UI.ThemeEditor.pills.pillText}
+{apiDecl Ideil.UI.ThemeEditor.termMarks}
 
-{apiDecl Ideil.UI.ThemeEditor.pills.form}
+{apiDecl Ideil.UI.ThemeEditor.nameUnits}
 
-{apiDecl Ideil.UI.ThemeEditor.pills}
+{apiDecl Ideil.UI.ThemeEditor.nameKept}
+
+{apiDecl Ideil.UI.ThemeEditor.squeezes}
 
 {apiDecl Ideil.UI.ThemeEditor.shownMode}
+
+{apiDecl Ideil.UI.ThemeEditor.partW}
+
+{apiDecl Ideil.UI.ThemeEditor.partsAt}
+
+{apiDecl Ideil.UI.ThemeEditor.importParts}
+
+{apiDecl Ideil.UI.ThemeEditor.squeezeW}
+
+{apiDecl Ideil.UI.ThemeEditor.squeezeFor}
+
+{apiDecl Ideil.UI.ThemeEditor.tools}
 
 {apiDecl Ideil.UI.ThemeEditor.toolbarParts}
 
@@ -57,6 +73,24 @@ tag := "api-Ideil.UI.ThemeEditor.Header-defs"
 
 {apiDecl Ideil.UI.ThemeEditor.infoX}
 
+{apiDecl Ideil.UI.ThemeEditor.placedParts}
+
 {apiDecl Ideil.UI.ThemeEditor.headerCtls}
+
+{apiDecl Ideil.UI.ThemeEditor.filterField}
+
+{apiDecl Ideil.UI.ThemeEditor.filterClearW}
+
+{apiDecl Ideil.UI.ThemeEditor.filterSpan}
+
+{apiDecl Ideil.UI.ThemeEditor.pills.pillParts}
+
+{apiDecl Ideil.UI.ThemeEditor.pills.pillText}
+
+{apiDecl Ideil.UI.ThemeEditor.pills.narrowText}
+
+{apiDecl Ideil.UI.ThemeEditor.pills.form}
+
+{apiDecl Ideil.UI.ThemeEditor.pills}
 
 {apiDecl Ideil.UI.ThemeEditor.drawHeader}

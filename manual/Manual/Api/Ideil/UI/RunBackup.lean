@@ -36,6 +36,8 @@ tag := "api-Ideil.UI.RunBackup-defs"
 
 {apiDecl Ideil.UI.State.insertTabAt}
 
+{apiDecl Ideil.UI.State.restoreBlocked}
+
 {apiDecl Ideil.UI.State.restoreTab}
 
 {apiDecl Ideil.UI.State.restoredMessage}

@@ -34,6 +34,10 @@ tag := "api-Ideil.Project.Trust-defs"
 
 {apiDecl Ideil.Project.Trust.mode}
 
+{apiDecl Ideil.Project.Trust.sessionGrants}
+
+{apiDecl Ideil.Project.Trust.sessionOnly}
+
 {apiDecl Ideil.Project.Trust.entries}
 
 {apiDecl Ideil.Project.Trust.canonical}

@@ -40,6 +40,8 @@ tag := "api-Ideil.Engine.Embedded-defs"
 
 {apiDecl Ideil.Engine.Embedded.reportTree}
 
+{apiDecl Ideil.Engine.Embedded.headerAgain}
+
 {apiDecl Ideil.Engine.Embedded.interpDisplay}
 
 {apiDecl Ideil.Engine.Embedded.interpEnabled}

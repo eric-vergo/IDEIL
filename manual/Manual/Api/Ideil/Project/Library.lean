@@ -42,6 +42,8 @@ tag := "api-Ideil.Project.Library-defs"
 
 {apiDecl Ideil.Project.Library.dir}
 
+{apiDecl Ideil.Project.Library.offWhy}
+
 {apiDecl Ideil.Project.Library.inApp}
 
 {apiDecl Ideil.Project.Library.candidates}

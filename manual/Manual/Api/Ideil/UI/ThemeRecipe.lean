@@ -118,7 +118,17 @@ tag := "api-Ideil.UI.ThemeRecipe-defs"
 
 {apiDecl Ideil.UI.ThemeRecipe.surfacesOf}
 
+{apiDecl Ideil.UI.ThemeRecipe.textRgb}
+
+{apiDecl Ideil.UI.ThemeRecipe.Memo}
+
+{apiDecl Ideil.UI.ThemeRecipe.memoTasks}
+
+{apiDecl Ideil.UI.ThemeRecipe.solveCode?}
+
 {apiDecl Ideil.UI.ThemeRecipe.fgRule}
+
+{apiDecl Ideil.UI.ThemeRecipe.memoOf}
 
 {apiDecl Ideil.UI.ThemeRecipe.fgCh}
 

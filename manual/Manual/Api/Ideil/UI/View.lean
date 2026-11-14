@@ -40,6 +40,8 @@ tag := "api-Ideil.UI.View-defs"
 
 {apiDecl Ideil.UI.panelRowsAfter}
 
+{apiDecl Ideil.UI.scratchSub}
+
 {apiDecl Ideil.UI.afterText?}
 
 {apiDecl Ideil.UI.afterTextCursor?}

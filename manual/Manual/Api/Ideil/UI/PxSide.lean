@@ -80,6 +80,10 @@ tag := "api-Ideil.UI.PxSide-defs"
 
 {apiDecl Ideil.UI.PxSide.rows}
 
+{apiDecl Ideil.UI.PxSide.outlineSub}
+
+{apiDecl Ideil.UI.PxSide.outlineAfter?}
+
 {apiDecl Ideil.UI.PxSide.headerH}
 
 {apiDecl Ideil.UI.PxSide.rowRectH}
@@ -93,6 +97,12 @@ tag := "api-Ideil.UI.PxSide-defs"
 {apiDecl Ideil.UI.PxSide.treeTail}
 
 {apiDecl Ideil.UI.PxSide.treeAfterCount}
+
+{apiDecl Ideil.UI.PxSide.outlineBody}
+
+{apiDecl Ideil.UI.PxSide.outlineRowAt?}
+
+{apiDecl Ideil.UI.PxSide.outlineThumb?}
 
 {apiDecl Ideil.UI.PxSide.headerFlags}
 
