@@ -598,6 +598,11 @@ structure State where
   -- Verify This Build (`Ideil/UI/RunVerify.lean`)
   /-- The last check's id and whether it still runs (its answers name the id). -/
   verify : VerifyBuild.RunState := {}
+  -- Background jobs of a tab (the lexer's catch-up, a large file's outline tasks)
+  /-- The last number given to a tab's background job (`State.nextJob`): never given twice in a
+  run, so an answer is taken only by the tab that asked for it (a tab closed and opened again
+  under the same path, or `untitled-1.lean` reused, counts its text versions from 0 again). -/
+  jobSeq : Nat := 0
 deriving Inhabited
 
 end Ideil.UI

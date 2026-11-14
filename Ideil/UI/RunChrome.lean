@@ -40,16 +40,18 @@ task (`synJob`): a scan of such a file takes longer than a frame. -/
 def synBigLines : Nat := Outline.bigLines
 /-- The least time between two syntactic outlines of a big file (ms). -/
 def synThrottleMs : Nat := 250
-/-- A big file's outline task not answered after this many milliseconds is given up (the tab was
-saved under another name, or the answer was lost), so a new one may start. -/
+/-- A big file's outline task not answered after this many milliseconds is given up (its answer
+was lost), so a new one may start. -/
 def synJobLostMs : Nat := 5000
 
-/-- Ask for the syntactic outline of text version `g` of the active tab in a task
-(`AppJob.leanOutline`, answered by `outlineAnswer`), unless one is being computed. -/
+/-- Ask for the syntactic outline of text version `g` of the active tab in a task, as a new job
+(`AppJob.leanOutline`, `State.nextJob`; answered by `outlineAnswer`), unless one is being
+computed. -/
 def synJob (s : State) (g : Nat) : State × Array Cmd :=
   if s.cur.symbolsSynJob.any fun (_, t) => s.nowMs < t + synJobLostMs then (s, #[]) else
-  (s.modifyDoc fun d => { d with symbolsSynJob := some (g, s.nowMs) },
-   #[.io (.leanOutline s.doc.path g s.buf.lines)])
+  let (s, job) := s.nextJob
+  (s.modifyDoc fun d => { d with symbolsSynJob := some (job, s.nowMs) },
+   #[.io (.leanOutline s.doc.path g job s.buf.lines)])
 
 /-- The syntactic Lean outline for the current text, while no engine answer is shown
 (the tab's symbols are empty or syntactic). It does not touch `symbolsGot`/`symbolsAsk`, so the
@@ -80,16 +82,18 @@ def synKick (s : State) (g : Nat) : State × Array Cmd :=
     { d with symbols := Outline.symbols .lean d.buf.lines, symbolsSyn := true,
              symbolsSynAt := some (g, s.nowMs) }, #[])
 
-/-- A big file's syntactic outline `syms` of text version `g` arrived (`AppMsg.leanOutline`):
-applied to the tab of `path` that asked for it, as `synKick` applies a scan (engine rows for an
-older text re-anchored on it, else shown as the outline), and dated when it was asked for, so the
-next one waits `synThrottleMs` from there. An answer nobody waits for is dropped. -/
-def outlineAnswer (s : State) (path : System.FilePath) (g : Nat) (syms : Array UISymbol) :
+/-- A big file's syntactic outline `syms` of text version `g` arrived for job `job`
+(`AppMsg.leanOutline`, asked for by the tab of `path`): applied to the tab that asked for it as
+that job, whatever its path is now (never another tab of the same path: a job number is never
+given twice), as `synKick` applies a scan (engine rows for an older text re-anchored on it, else
+shown as the outline), and dated when it was asked for, so the next one waits `synThrottleMs` from
+there. An answer nobody waits for is dropped. -/
+def outlineAnswer (s : State) (_path : System.FilePath) (g job : Nat) (syms : Array UISymbol) :
     State :=
   s.mapAllDocs fun d =>
     match d.symbolsSynJob with
-    | some (jg, t) =>
-      if d.doc.path != path || jg != g then d else
+    | some (j, t) =>
+      if j != job then d else
       let d := { d with symbolsSynJob := none }
       if d.lang != .lean then d else
       if !(d.symbols.isEmpty || d.symbolsSyn) then

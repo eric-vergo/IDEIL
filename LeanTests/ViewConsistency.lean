@@ -14,6 +14,10 @@ in its normal form and that a press lands on what is drawn:
 * `panelShrink`: the panel's lists (Problems, Search, References) after a wheel notch, when the list
   shrinks or a new one replaces it: the first row is drawn whole at the body's top, and a press on
   each drawn row selects and jumps to that row's item.
+* `sameFileJobs`: a background answer (the lexer's catch-up of a large file, its outline tasks) is
+  taken only by the tab that asked for it: a tab closed without saving and opened again under the
+  same path, at the same text version, keeps its own colours and outline until its own answer
+  comes; a tab saved under a name while its catch-up runs asks for the next one at once.
 -/
 
 namespace ViewConsistency
@@ -82,8 +86,134 @@ def panelShrink (check : Check) : IO Unit := do
       PxPanelList.windowStart r2 (b.h / VsM.rowH) (PxPanelList.drows r2) == 0)
     s!"{PxPanelList.view? r1} then {PxPanelList.view? r2}"
 
+/-- 3,000 lines; every tenth a string holding dollars (formulas only inside a comment). -/
+def bigBody : String := "\n".intercalate ((List.range 3000).map fun i =>
+  if i % 10 == 5 then s!"def s{i} : String := \"$x^\{{i}}$ and $y_\{{i}}$\""
+  else s!"def v{i} : Nat := {i}")
+
+/-- The tab the shell opens for `path` with `body`. -/
+def fileDoc (path : System.FilePath) (body : String := bigBody) : EditorDoc :=
+  ({ doc := { path, existed := true }, buf := Buffer.ofString body } : EditorDoc).withLang
+
+/-- The shell's step after a tick's events: the frame, then the catch-up it wants. -/
+def frame (s : State) : State × Array AppJob := RunLexAhead.kick s.prepareFrame
+
+/-- The catch-up job among `js`. -/
+def seedOf (js : Array AppJob) : Option (System.FilePath × LexAhead.Seed) :=
+  js.findSome? fun | .lexAhead p sd => some (p, sd) | _ => none
+
+/-- The first line the tab's highlight cache calls exact whose start state differs from a scan of
+its text from nothing. -/
+def firstWrong (d : EditorDoc) : Option Nat := Id.run do
+  let built := Ideil.Lang.Scan.Cache.build d.lang d.buf.lines
+  for l in [0:min (d.hl.valid + 1) built.starts.size] do
+    if d.hl.lex.starts[l]? != built.starts[l]? then return some l
+  return none
+
+/-- The lines in `[lo, hi)` with formulas in the tab's math cache, against a fresh scan's. -/
+def mathDiffers (d : EditorDoc) (lo hi : Nat) : Bool :=
+  let built := Ideil.Lang.Scan.Cache.build d.lang d.buf.lines
+  let fresh := Ideil.Lang.MathScan.Cache.ensure {} d.math.kind d.hl.gen d.buf.lines
+    (fun l => built.starts.getD l default) hi
+  (List.range (hi - lo)).any fun k => d.math.valid > lo + k && d.math.on (lo + k) != fresh.on (lo + k)
+
+/-- Two tabs of one path: background answers go to the tab that asked. -/
+def sameFileJobs (check : Check) : IO Unit := do
+  let P : System.FilePath := "/w/big.lean"
+  for math in [false, true] do
+    let other := (fileDoc "/w/other.lean" "def x := 1")
+    let s := { State.ofDoc other 100 30 with mathPreview := math }
+    let (s, _) := frame s
+    -- tab A: the file opened, an unclosed comment typed at its top, C-End
+    let (s, _) := frame (s.openDoc (fileDoc P))
+    let s := (s.edit (·.insertText "/-")).1
+    let (s, _) := frame s
+    let (s, jA) := frame (update s (.key .endKey { ctrl := true })).1
+    -- closed without saving (Ctrl-W asks, Ctrl-W again discards)
+    let s := (LeanTests.Support.cmd s .closeTab).1
+    let s := (update s (.key (.ctrl 'w') {})).1
+    let (s, _) := frame s
+    -- tab B: the file opened again, two characters typed (the same text version), C-End
+    let (s, _) := frame (s.openDoc (fileDoc P))
+    let s := (s.edit (·.insertText "xx")).1
+    let (s, _) := frame s
+    let (s, jB) := frame (update s (.key .endKey { ctrl := true })).1
+    match seedOf jA, seedOf jB with
+    | some (pA, seedA), some (pB, seedB) =>
+      let sameGen := seedA.gen == seedB.gen && s.docs.size == 2
+      -- A's task answers first
+      let (s1, _) := frame (update s (.app (.lexAhead pA (LexAhead.run seedA)))).1
+      let d1 := s1.cur
+      check s!"view consistency jobs (math {math}): the closed tab's catch-up is not taken by the \
+          tab opened again under its path at the same version"
+        (sameGen && d1.hl.wants && d1.lexAhead? == s.cur.lexAhead? && firstWrong d1 == none &&
+          !mathDiffers d1 2900 3000)
+        s!"same version {sameGen}, wants {d1.hl.wants}, valid {d1.hl.valid}, waiting \
+          {d1.lexAhead?}, first wrong line {firstWrong d1}"
+      -- B's own answer
+      let (s2, _) := frame (update s1 (.app (.lexAhead pB (LexAhead.run seedB)))).1
+      let d2 := s2.cur
+      check s!"view consistency jobs (math {math}): its own catch-up is taken, every line exact"
+        (d2.hl.valid + 1 ≥ d2.buf.lines.size && !d2.hl.wants && d2.lexAhead?.isNone &&
+          firstWrong d2 == none && !mathDiffers d2 2900 3000)
+        s!"valid {d2.hl.valid} of {d2.buf.lines.size}, first wrong line {firstWrong d2}"
+    | _, _ =>
+      check s!"view consistency jobs (math {math}): both tabs ask for a catch-up" false
+        s!"{jA.size} {jB.size}"
+  -- the outline tasks of a file over `Outline.bigLines` lines: the same for both kinds of answer
+  let bigText := "\n".intercalate ((List.range (Outline.bigLines + 2000)).map fun i =>
+    s!"def v{i} : Nat := {i}")
+  let a := State.ofDoc (fileDoc P bigText) 100 30
+  let (a, ca) := RunChrome.synJob a a.cur.editGen
+  -- B: the same path at the same version, after A was closed (the job counter goes on)
+  let b := { State.ofDoc (fileDoc P bigText) 100 30 with jobSeq := a.jobSeq }
+  let (b, cb) := RunChrome.synJob b b.cur.editGen
+  let jobOf (cs : Array Cmd) : Option (System.FilePath × Nat × Nat) :=
+    cs.findSome? fun | .io (.leanOutline p g j _) => some (p, g, j) | _ => none
+  match jobOf ca, jobOf cb with
+  | some (pa, ga, ja), some (pb, gb, jb) =>
+    let rows := #[({ name := "closed", kind := "def", depth := 0, range := (⟨0, 0⟩, ⟨0, 1⟩),
+                     selection := (⟨0, 0⟩, ⟨0, 1⟩) } : UISymbol)]
+    let b1 := (update b (.app (.leanOutline pa ga ja rows))).1
+    let b2 := (update b1 (.app (.leanOutline pb gb jb #[]))).1
+    check "view consistency jobs: a big file's outline task answers only the tab that asked"
+      (ga == gb && ja != jb && b1.cur.symbolsSynJob == b.cur.symbolsSynJob &&
+        b1.cur.symbols.isEmpty && b2.cur.symbolsSynJob.isNone)
+      s!"versions {ga} {gb}, jobs {ja} {jb}, after A's answer {b1.cur.symbols.size} rows"
+    -- the engine outline's merge task, the same
+    let (b3, m) := b.nextJob
+    let b3 := b3.modifyDoc fun d => { d with outlineMerge? := some m }
+    let b4 := (update b3 (.app (.outlineMerge P gb (m - 1) rows))).1
+    let b5 := (update b4 (.app (.outlineMerge P gb m rows))).1
+    check "view consistency jobs: a big file's outline merge answers only the tab that asked"
+      (b4.cur.outlineMerge? == some m && b4.cur.symbols.isEmpty && b5.cur.outlineMerge?.isNone &&
+        b5.cur.symbols.size == 1) s!"{b4.cur.outlineMerge?} {b5.cur.symbols.size}"
+  | _, _ => check "view consistency jobs: both tabs ask for the outline in a task" false ""
+  -- Save As of an untitled tab while its catch-up runs: the next one is asked for at once
+  let u := State.ofDoc other0 100 30
+  let (u, _) := RunDisk.newFile u
+  let u := u.setBuf (Buffer.ofString bigBody)
+  let u := (u.edit (·.insertText "/-")).1
+  let (u, _) := frame u
+  let (u, ju) := frame (update u (.key .endKey { ctrl := true })).1
+  let u := { u with pickAccepted? := some "/tmp/fx-fe2-never-written/saved.lean" }
+  let (u, _) := RunDisk.saveUntitled u
+  match seedOf ju with
+  | some (pu, sd) =>
+    let (u, _) := update u (.app (.lexAhead pu (LexAhead.run sd)))
+    let u := { u with nowMs := u.nowMs + 100 }
+    let (u, again) := frame (update u (.key .endKey { ctrl := true })).1
+    check "view consistency jobs: Save As while the catch-up runs; the next one starts at once"
+      (u.doc.path.toString.endsWith "saved.lean" && (seedOf again).isSome)
+      s!"{u.doc.path} waiting {u.cur.lexAhead?}, asked again {again.size}"
+  | none => check "view consistency jobs: the untitled tab asks for a catch-up" false ""
+where
+  /-- A small tab to start from. -/
+  other0 : EditorDoc := fileDoc "/w/other.lean" "def x := 1"
+
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
   panelShrink check
+  sameFileJobs check
 
 end ViewConsistency

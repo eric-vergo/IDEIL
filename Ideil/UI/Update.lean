@@ -565,10 +565,10 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app m =>
     -- a large file's syntactic outline, from its task
     match m with
-    | .leanOutline p g ss => (RunChrome.outlineAnswer s p g ss, #[])
+    | .leanOutline p g j ss => (RunChrome.outlineAnswer s p g j ss, #[])
     -- the lexer's catch-up; a large file's merged outline
     | .lexAhead p a => RunLexAhead.answer s p a
-    | .outlineMerge p g ss => (s.outlineMergeAnswer p g ss, #[])
+    | .outlineMerge p _ j ss => (s.outlineMergeAnswer p j ss, #[])
     | _ =>
     -- a pending Revert hunk's HEAD text, the tree operations' answers
     match s.hunkTreeMsg m with

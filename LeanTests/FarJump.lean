@@ -263,13 +263,13 @@ def outlineChecks (check : Check) (small big : State) : IO Unit := do
     5,001 lines' (the merge in a task)" ok d
   let (s, cs, _) ← answer big
   let job := cs.findSome? fun
-    | .io (.outlineMerge p g eng syn? cur lines) => some (p, g, eng, syn?, cur, lines)
+    | .io (.outlineMerge p _ j eng syn? cur lines) => some (p, j, eng, syn?, cur, lines)
     | _ => none
   match job with
   | none => check "large file: the engine outline merge is a task" false s!"{cs.size} commands"
-  | some (p, g, eng, syn?, cur, lines) =>
+  | some (p, j, eng, syn?, cur, lines) =>
     let rows := Outline.engineMerge eng syn? cur lines
-    let s := s.outlineMergeAnswer p g rows
+    let s := s.outlineMergeAnswer p j rows
     let want := State.engineOutline { s.cur with symbolsSyn := false } 0 eng
     check "large file: the engine outline merge is a task, its rows the synchronous merge's"
       (s.cur.symbols.map (·.name) == want.map (·.name) && !s.cur.symbolsSyn &&

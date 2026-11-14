@@ -226,15 +226,15 @@ inductive AppMsg where
   or cancelled; nothing changed); `message` is the message line's text, `inst?` the new download. -/
   | libraryDone (id : String) (op : LibraryOp) (ok : Bool) (message : String)
       (inst? : Option LibraryInstalled := none)
-  /-- `AppJob.leanOutline path gen`: the syntactic outline of text version `gen` of the tab of
-  `path`. -/
-  | leanOutline (path : System.FilePath) (gen : Nat) (symbols : Array UISymbol)
+  /-- `AppJob.leanOutline path gen job`: the syntactic outline of text version `gen` of the tab
+  of `path` that asked for it as job `job`. -/
+  | leanOutline (path : System.FilePath) (gen job : Nat) (symbols : Array UISymbol)
   /-- `AppJob.lexAhead path`: the lexer states and math spans of the tab of `path` to the end of
-  its text, for the version the answer names. -/
+  its text, for the version and the job the answer names. -/
   | lexAhead (path : System.FilePath) (answer : LexAhead.Answer)
-  /-- `AppJob.outlineMerge path gen`: the engine outline of the tab of `path` merged with the
-  syntactic one, for text version `gen`. -/
-  | outlineMerge (path : System.FilePath) (gen : Nat) (symbols : Array UISymbol)
+  /-- `AppJob.outlineMerge path gen job`: the engine outline of the tab of `path` merged with the
+  syntactic one, for text version `gen`, asked for as job `job`. -/
+  | outlineMerge (path : System.FilePath) (gen job : Nat) (symbols : Array UISymbol)
   /-- `AppJob.symbolAt`: open the workspace symbol at `pos` of `path` (codepoint column). -/
   | symbolTarget (path : System.FilePath) (pos : Ideil.Core.Pos) (readOnly : Bool)
   -- Verify This Build (`Ideil/UI/RunVerify.lean`)
