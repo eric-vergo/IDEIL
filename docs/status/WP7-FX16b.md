@@ -39,6 +39,79 @@ brief (no PLAN-7 block). Preconditions FX13, FX-FE2, FX-TR2c, FX11 merged (marke
 - [x] 6. Scroll bar track (`387a0cf6`): a press off the thumb centres the thumb on it and holds the thumb for a
       drag (VS Code: `getDesiredScrollPositionFromOffset`, then `_sliderPointerDown`); `Scrollbar.jump`.
       `trackJump`; M2 / F3 checks and `targets_mouse` (now `by 0 120`, scroll 120) follow; hidden flow PASS.
-- [ ] 7. C1 controls in editor text; Unicode spaces in names.
-- [ ] 8. Two timing bounds.
-- [ ] 9. Light gate; main merged; Docs to write.
+- [x] 7. (`c49dcefb`) QA10-QATR1-04: the editor painter and the diff halves show a character as every cell does
+      (`Screen.safeChar`: C1 as U+FFFD), no second definition. QA10-QATR1-06: VS Code 1.145.3's
+      `InvisibleCharacters` table boxes U+00A0, U+2000–U+200A, U+202F, U+205F, U+3000 (all locales' union);
+      `Invisible.isOtherSpace` / `spaceMarker` (`␣`) beside the marked set, and `Screen.safeTextChar` /
+      `safeText` (the pixel chrome's text ops, their measurement, the window titles) show them as `␣`; cells keep
+      a blank per space (TR14; the math preview's U+00A0 placeholders are cells). `c1InText`,
+      `oddSpacesInNames` (the tab, Explorer, breadcrumbs and title through the stub backend).
+- [x] 8. (`6a336c26`) "50k first frame": now "lexes within the frame's budget, < 50 ms": lexed lines ≤
+      `FarLex.budget` + the 24 rows shown (1,021 measured; 50,000 without the budget) and CPU < 50 ms (0–20 ms
+      measured in ten runs at load 13–23 under the timing lock; 118–126 ms when it lexed everything). TH18's
+      embed row: made robust, the cost not removed: 160 back-to-back pairs (order alternated), the median of
+      the differences (`ThBudget.pairedDiffs`); and a timing unit picked by name or run in a run of every unit
+      now goes through the timing stage's rule (`Support.runUnitNow`: lock, retry, not comparable above the load
+      limit). Same probe, `IDEIL_TEST_UNITS=ThBudget.timing`, three runs each, timing lock: before 0.47 / 0.29 /
+      0.68 ms at 2560 × 1440 (1440 × 900: 0.14 / 0.13 / 0.09), load 14.2–14.8; after 0.39 / 0.39 / 0.40 ms
+      (0.11 / 0.11 / 0.11), load 17.4–18.5. Other TH18 rows fail at these loads (below the 24-core limit, so
+      counted): the end batch measures on a quiet machine.
+- [x] 9. Light gate (below); main merged.
+
+## Gate (light)
+
+- `LEAN_NUM_THREADS=8 lake build --wfail` (885 jobs) and `--wfail ideil-test ideil-gui-test ideil-engine-test
+  ideil-fuzz ideil-product ideil-gui-product ideil-gui ideil` (1356 jobs): pass.
+- Stub: `IDEIL_TEST_UNITS=LeanTests.VisibleDefects.run` 21/0; `IDEIL_FE17_ONLY` 567/0, `FE18` 898/0, `FXFE2`
+  442/0, `FXTR2C` 381/0, `TH12` 53/0, `TX6` 138/0, `MATH_EDGES` 129/0; units M2Mouse, F3Round4, F3Round5,
+  V3Chrome, R6B5bVM, R6A3Find, ThDraw, LocalHardening, U9Bounds, V5Polish with VisibleDefects 469/0;
+  `R6B5aHit` (digests regenerated) and the chrome units 91/0. `ideil-test` 1082/0. `ideil-fuzz --no-selftest`
+  FUZZ PASS (48 targets, 94,000 inputs).
+- pty: scenarios 44, 45, 73, 95 (outline), 68, 89: OK.
+- GUI, hidden: `gui-regress --flow infoview_click` PASS; `gui-smoke --flow chrome_v3` PASS; `--flow targets`
+  PASS; `gui-regress --flow golden` PASS (watched by the owner's toggle): eleven at 0 px after `pane_math`'s
+  re-baseline, `v3_6_find` 18 px (from main).
+- Static: style (0 enforced violations; the 15 left are in `docs/research/round7/c/probe/`, on main), brand,
+  purity, layer, local_headers, gui-flow-check, proofs-check (122 theorems): PASS.
+- Not run: `qa.sh`, `accept.sh` (rule), the whole pty and GUI suites, the engine suite (untouched).
+
+## Docs to write
+
+- Guide, editor (scroll bars): a press in a scroll bar's track off the thumb scrolls so the thumb is centred
+  on the press, and the button held then drags the thumb (VS Code's default, `editor.scrollbar.scrollByPage`
+  off); it no longer pages. Applies to every scroll bar (editor groups, Explorer, panel, infoview).
+- Guide, side bar (OUTLINE section): the section does not follow the cursor (VS Code's Outline view with
+  Follow Cursor off, its default); it starts at the first symbol and stays where the wheel leaves it. The
+  current symbol is still highlighted.
+- Guide, find widget: in a narrow editor the widget narrows as VS Code's: no match count at an editor 447 points
+  wide or less; 257 points wide at 378 or less; 170 wide without ↑ ↓, the option toggles and the Replace
+  buttons at 328 or less; it stays inside its editor group.
+- Guide, editor (cursor line): the current line's outline (`editor.currentLineBorder`) never covers the text;
+  its left edge is the gutter's last point.
+- Guide, Explorer / names (TR14's invisible-characters section): in the GUI the spaces other than U+0020 that
+  VS Code's invisible highlight boxes (U+00A0, U+2000–U+200A, U+202F, U+205F, U+3000) show as `␣` in file names
+  and every other text of the pixel chrome and in the window title; the editor and the terminal UI show them as
+  blanks. A C1 control (U+0080–U+009F) in the editor shows as U+FFFD in the GUI as in the terminal UI.
+- Architecture, UI / pixel chrome: `PxFind.Fit`, `PxFind.fit` (the find widget's narrow rules; the buttons
+  placed from the box's right); `Scrollbar.jump` (the track press); `Chrome.outlineScroll` (no following);
+  the cursor line's outline as four `hline` / `vline` decorations; `Screen.safeTextChar`,
+  `Invisible.isOtherSpace`, `Invisible.spaceMarker`.
+- Testing chapter: a timing unit picked by `IDEIL_TEST_UNITS` or run in a run of every unit is judged by the
+  timing stage's rule (lock, retry, not comparable above `IDEIL_TIMING_MAX_LOAD`), `LeanTests/Support/Units.lean`.
+- FEATURES rows: track press jumps (`VisibleDefects` "track: …", `tests/gui/targets_mouse.txt`); the Outline
+  does not follow the cursor (`VisibleDefects` "outline: …"); the narrow find widget (`VisibleDefects`
+  "find: …", `chrome_v3_mouse`); the cursor line's outline off the text (`VisibleDefects` "outline Dark …",
+  golden `pane_math`); names show other spaces as `␣` (`VisibleDefects` "names: …"); C1 controls in the editor
+  (`VisibleDefects` "C1 controls …"). The FEATURES row of the Outline that says it follows the cursor, if any,
+  and any row naming "a press in the track pages" are now wrong.
+- FEATURES rows whose test titles changed (feature-coverage reports them until they follow): line 539
+  "Vertical scrollbar … track paging" names `M2Mouse: M2 state: a press below the thumb pages down`, now
+  `M2 state: a press below the thumb jumps there (the last row: the end)`; line 606 "Editor thumb … track
+  paging" names `M2 state: a press above the thumb pages up`, now `M2 state: a press above the thumb jumps
+  there (the first row: the top)`; line 609 names `M2 panel: … a press above pages up`, now `… a press above
+  jumps there`. The rows' "track paging" is now "a track press jumps there".
+- API pages: new public declarations `PxFind.Fit`, `PxFind.fit`, `Scrollbar.jump`, `Invisible.isOtherSpace`,
+  `Invisible.spaceMarker`, `Screen.safeTextChar` (`bash scripts/api-coverage.sh --update` was not run: nothing
+  was removed or renamed).
+- Screenshots: manual shots that show a scroll bar press, the OUTLINE section after a cursor move, or a
+  narrow find widget may differ; none was regenerated.
