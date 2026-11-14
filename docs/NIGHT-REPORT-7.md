@@ -57,9 +57,10 @@ verification inside packages until the light gate of 13 Nov, which cut a package
 | **Disk image** | A designed disk-image window (the Blueprint drafting sheet, stroke lettering), built without mounting under `/Volumes`, read back by the build | image 196 MB; the app bundle 784 MB |
 | **Documentation** | The manual written once at the end (decision 99): every package's "Docs to write" list, the theme designer's chapters and screenshots, SECURITY's rows, the review and QA records in the repository | 514 pages |
 
-**The round in numbers.** 1,953 commits on main since round 6's head `fb090bb9` (271 merges). 145 packages merged
-(markers in `/tmp/ideil-merged/`); FEATURES rows: 1,012, each with a test. Checks at the end: the unit suite 1,083,
-the GUI stub suite 5,845 in four shards plus 74 timing units, the engine unit modes 680 (default), the terminal
+**The round in numbers.** 1,940 commits on main from round 6's head `fb090bb9` to the final acceptance's
+`b15e8c45` (271 merges). 145 packages merged (markers in `/tmp/ideil-merged/`); FEATURES rows: 1,013 with CL2's,
+each with a test. Checks at the end: the unit suite 1,083,
+the GUI stub suite 5,849 in four shards plus 74 timing units, the engine unit modes 680 (default), the terminal
 suite 326 tests, the engine suite 457, the fuzz stage at seed 7; 152 theorems in 33 modules; the manual 514 pages;
 the app bundle 784 MB, the disk image 196 MB. Where the time and tokens went: [`docs/TIME-SPENT-ROUND-7.md`](TIME-SPENT-ROUND-7.md).
 

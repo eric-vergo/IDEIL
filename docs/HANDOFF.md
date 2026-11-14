@@ -21,8 +21,8 @@ hand-offs are in git history and in their night reports (`docs/NIGHT-REPORT*.md`
   `sbs` of the owner's forks); Mathlib `v4.35.0` (`56a00585`) in the test projects.
 - `/Applications/IDEiL.app` is round 6's install; round 7 installed nothing (installs on the owner's request:
   `bash scripts/bundle-app.sh --dmg --install`).
-- Checks at the end: unit 1,083; GUI stub 5,845 in four shards plus 74 timing units; engine unit modes 680; terminal
-  suite 326 tests; engine suite 457; 152 theorems in 33 modules; the manual 514 pages; FEATURES 1,012 rows.
+- Checks at the end: unit 1,083; GUI stub 5,849 in four shards plus 74 timing units; engine unit modes 680; terminal
+  suite 326 tests; engine suite 457; 152 theorems in 33 modules; the manual 514 pages; FEATURES 1,013 rows.
 
 ## One command each
 
