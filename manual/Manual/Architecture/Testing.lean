@@ -65,7 +65,7 @@ tag := "arch-testing-layers"
 : Pty — `python3 -m unittest discover -s tests/pty`
 
   The real terminal editor `ideil`, run in a pseudo-terminal and read through the `pyte` terminal
-  model: 115 *scenarios* in `tests/scenarios/` and Python test modules for the flows that need more
+  model: 136 *scenarios* in `tests/scenarios/` and Python test modules for the flows that need more
   (projects and builds, blueprints, crashes and recovery, the engines in the editor, a Mathlib
   project when `IDEIL_MATHLIB_DIR` is set, a stress run).
 
@@ -120,7 +120,17 @@ the state and the composed screen of the last frame
 ({api}`IdeilGui.Probe`: the active tab, the cursor,
 the overlay, the panel, the messages, the web tabs, …) and wait until a condition holds or fail the
 run. The script's events are injected into the real event loop at frame boundaries; real input
-still flows.
+still flows. A pointer step may aim at a point near a target, `mouse <kind> @<name> by <dx> <dy>`
+and `move @<name> by <dx> <dy>` (an offset in points from the target's centre). Among the targets
+are `pick.close:<k>` (a quick-pick row's `×`) and `gutter.mark:<line>` (the diagnostic mark of a
+shown line, 1-based); among the probe keys `image` (`fit`, `300%`), `scroll` (the focused editor's
+first shown line, 1-based), `cell` (the editor font's cell in hundredths of a point) and `masks`
+(`masks N bytes B evicted E refused R within caps`, the formula mask store). `masks <n> <w> <h>`
+stores masks of that size, and `web <id> flood <n> <link>` (test build only: `ideil_gui_webview_flood`
+in `c/ideil_gui_testhooks.c`, a stand-in in `c/ideil_gui_nohooks.c`) queues in one native call `n`
+lines a page could cause in bulk, then a press in the page and a jump to `link`, which the web
+gate's flow ends with. A `quit` step repeats its Ctrl-Q confirmation every 30 frames, at most ten
+times.
 
 ```
 resize 140 40
@@ -165,7 +175,14 @@ window is frontmost and the pointer inside it, from an allow-list of keys.
 Scripted runs are background instances, which are never active and never on a screen, so many run
 at once; only what activates an app, posts real input or needs the frontmost window takes the GUI
 lock (`/tmp/ideil-gui.lock`), so two such runs never compete for the screen
-({ref "arch-gui-testing-parallel"}[Many Runs on One Machine]).
+({ref "arch-gui-testing-parallel"}[Many Runs on One Machine]). `gui-lock.sh run --waited FILE`
+records how long a run waited for the lock, and `scripts/mac-smoke.sh --selftest` checks the
+smoke runner without a window.
+
+The manual's screenshots are taken by the same scripts: `scripts/docs-shots.sh` runs the
+`tests/gui/docs_*.txt` flows hidden and writes their shots into the manual's image folder;
+`bash scripts/docs-shots.sh --list` prints the flows a run without names takes, which leaves out
+the `docs_*_mouse.txt` flows (`scripts/gui-smoke.sh`'s smoke flows, not pictures).
 
 # The Feature Registry
 %%%
@@ -232,7 +249,8 @@ share of a run that must (`Target.minReachPct`): a run below the floor fails, so
 drifts away from the grammar cannot pass by testing nothing. The `recovery-copy` and
 `settings-session` targets mutate well-formed files (`Gen.mutate`) so that about half of their
 inputs reach the check, and the harness's self-test plants bugs in copies of the copy and session
-writers that the run must find.
+writers that the run must find. The `library-record` target writes and reads back the Library's
+download record: every value within its rules, five lines, a round trip.
 
 # Gates
 %%%
@@ -293,8 +311,9 @@ tag := "arch-testing-gates"
   volume icon and its custom-icon bit, the layout read back, the `.sha256` file), and expects a
   moved icon, a missing picture, a missing volume icon, a cleared custom-icon bit, an extra file
   and the read-write form each to be reported; a step that fails while the image is attached must
-  leave nothing attached. Every image is attached under `/tmp` with `-nobrowse -noautoopen`;
-  Finder is never involved.
+  leave nothing attached. It watches `/Volumes` and `hdiutil info` while the image is built
+  (`MountWatch`): nothing may be mounted there, and the test takes case names to run a part. Every
+  image is attached under `/tmp` with `-nobrowse -noautoopen`; Finder is never involved.
 
 : `home-leak`, `crashdump`
 
@@ -317,6 +336,38 @@ tag := "arch-testing-gates"
   another toolchain. `scripts/elan-default-check.sh` (a row of `scripts/accept.sh`) runs
   `qa.sh --quick` and the engine suite under a scratch `ELAN_HOME` whose default is the 4.36
   toolchain, with the installed toolchains linked in read-only folders.
+
+: `walk`, `gui-flows`
+
+  Two static checks of the code's shape. `scripts/walk-check.py` names every place in the code that
+  lists a directory and fails on one it does not know, so every tree walk goes through
+  {name}`Ideil.Project.Tree.walkWith` and its link rules ({ref "arch-project-files"}[Files, Quick
+  Open and Search]). `scripts/gui-flow-check.py` keeps the scripted GUI flows honest from their text:
+  no step aims at a window position (a named target, with an offset if needed), a flow that acts has
+  at least one `expect`, an `expect` pattern has no run of spaces (the parser joins a step's words
+  with one space), a `*_mouse.txt` flow is mouse-only, a flow that puts a page's code into the
+  Scratchpad checks that Enter is refused and runs it with the Run button before it expects result
+  rows, `docs-shots.sh --list` takes no mouse-only flow, and no page served from
+  `tests/fixtures/web/` has an inline script in its body, which the content policy would never run
+  (`served-policy.html` keeps one on purpose). Both have allow-lists with a reason per entry and a
+  self-test.
+
+: `par-selftest`, `fuzz`, `trust-suites`, `auto-blueprint`, `provenance`, `th-provenance`
+
+  `par.py` ends each job's process group with the job (below); the fuzz targets (above); every
+  suite's trust set-up ({ref "arch-project-trust"}[Workspace Trust]); the extractor on its fixture;
+  the build manifests without a bundle; the theme designer's provenance on the presets.
+
+: `accept.sh`
+
+  The whole acceptance (the build, `qa.sh`, the engine suite, the bundle checks, the GUI smoke and
+  regression runs, the menu check, idle CPU, crash dumps, the home guard) on the product build and
+  the test build. A check the run cannot make (a missing fixture, a tool that is not there) is a
+  `SKIPPED` row with its reason, never a silent pass, and the last line counts it as not passed:
+  `ACCEPT FAIL (N of M checks not passed: F failed (…), S skipped (…))`; `ACCEPT PASS` only when
+  every check passed. `bash scripts/accept.sh --selftest` checks those rows and the last line on
+  made-up rows, and the hand-over between the bundle checks, without running a check.
+  `scripts/elan-default-check.sh` denies the network except the loopback names (`NO_PROXY`).
 
 The gates are shell or Python, not Lean, on purpose: each must run before anything is built, or
 around binaries from outside, and each says so in its header.
@@ -349,7 +400,12 @@ module costs, and together they run every unit once; the gate checks that the cl
 unit. Each shard runs under a throwaway home directory that must stay empty, so the home-leak
 guard covers every check while the suite runs once. The unit suite is written in units the same
 way: the stage `unit` runs its untimed units (`IDEIL_TEST_SHARD=1/1`) and `unit-timing` its timing
-units, one after the other under the timing lock, late in the run.
+units, one after the other under the timing lock, late in the run. A timing unit picked by name
+(`IDEIL_TEST_UNITS`), or run in a run of every unit, is judged by the timing stage's rule below
+(the lock, one retry, *not comparable* above `IDEIL_TIMING_MAX_LOAD`), wherever it runs. Single
+test modules have selectors of their own for a package's own runs (`IDEIL_FXFE1C_ONLY=1`,
+`IDEIL_FXENA_ONLY=1`, `IDEIL_MATH_COST_ONLY=1`, `IDEIL_TH12_ONLY=1`, …), and the long-line bench
+runs with `IDEIL_LONG_LINE_BENCH=1` (`IDEIL_LONG_LINE_PROFILE=<kind>`, `IDEIL_LONG_LINE_N`).
 
 A unit whose function's last name component contains `timing` bounds a measured time. These run
 in one stage of their own, `gui-timing`, one after the other, each under the machine-wide timing
@@ -361,6 +417,13 @@ it); at or below that load a failure fails the gate. A latency bound checked out
 stages goes through `loadBoundCheck` (`LeanTests/Support/Units.lean`), which reports a failure above
 that load the same way; the functional half of such a property is a check of its own, with a wait
 that does not measure the machine.
+
+The engine suite's scheduling checks (`ideil-engine-test --spawn-class`, the pool bridge) measure
+the class a child runs at; they fail with the reason at a raised nice level, which is where a shell
+detached with `&` puts its jobs, so a gate is started as an ordinary command. The parity runner's
+idle-CPU row (M10) is refused at a raised nice level the same way. The smoke flow `child_fds` and
+`tests/pty/test_child_fds.py` check that a child gets only its three descriptors and that a build
+ends with the editor.
 
 # Modules
 %%%
