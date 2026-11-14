@@ -21,6 +21,10 @@ shortTitle := "UI.Layout.Rect"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-views"}[Layout and Cell Views]
 
+*Proved properties:* {ref "proved-IdeilProofs.UI.Layout.Cells"}[The split of the editor in cells]:
+`place_split_text_disjoint`; {ref "proved-IdeilProofs.UI.Layout.Rect"}[Rectangles]: `contains_iff`,
+`contains_of_isEmpty`, `pxContains_iff`, `pxContains_of_isEmpty`
+
 {apiModule Ideil.UI.Layout.Rect}
 
 # Types

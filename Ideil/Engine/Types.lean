@@ -179,6 +179,19 @@ structure Location where
   isFallback : Bool := false
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
+/-- A declaration a workspace symbol search found (`Engine.workspaceSymbols`). -/
+structure WorkspaceSymbol where
+  /-- Its name, as the language server shows it. -/
+  name : String
+  /-- Its source file. -/
+  path : System.FilePath
+  /-- The 0-based line its name starts on. -/
+  line : Nat
+  /-- The column its name starts at, in UTF-16 code units (LSP's): converted with the line's text
+  when the declaration is opened. -/
+  character : Nat
+  deriving BEq, Repr, Inhabited
+
 /-- What a completion item is, as the completion list's icon shows it; mapped from the LSP
 item kind. -/
 inductive CompletionKind where
@@ -605,6 +618,11 @@ structure Engine where
   for the engines that answer this file only (`referencesAt`; the editor then reads the other
   files' uses from their `.ilean`). -/
   projectReferencesAt : Pos → IO (Option (Array Location)) := fun _ => pure none
+  /-- External. The declarations of the whole workspace that match a query, from the language
+  server's own index (`workspace/symbol`), best first; `none` for the engines without such an
+  index (the editor then reads the built modules' `.ilean` files,
+  `Ideil.Project.WorkspaceSymbols`). -/
+  workspaceSymbols : (query : String) → IO (Option (Array WorkspaceSymbol)) := fun _ => pure none
   /-- Embedded and supervised. In-file rename edits; `none` when the identifier is not defined
   in this file (imported constant) or nothing is under the cursor. -/
   renameAt : Pos → (newName : String) → IO (Option (Array TextEdit)) := fun _ _ => pure none

@@ -1,0 +1,24 @@
+# Go to Symbol in Workspace on PrimeNumberTheoremAnd, started on README.md (no engine): Cmd-T, a query for a
+# declaration of a file that was never opened (the project's own, then Mathlib's), Enter lands on its name.
+resize 1440 900 pt
+expect 60000 tab = README.md
+key s-t
+expect 10000 overlay ~ pick
+type Complex.weierstrassFactor
+expect 60000 picksel = Complex.weierstrassFactor
+shot pick.png
+key Enter
+expect 30000 tab = WeierstrassFactor.lean
+expect 10000 cursor = 52:5
+probe cursor
+probe readonly
+key s-t
+type riemannZeta
+expect 30000 picksel = riemannZeta
+key Enter
+expect 30000 tab = RiemannZeta.lean
+expect 10000 cursor = 121:5
+probe cursor
+probe readonly
+shot mathlib.png
+quit

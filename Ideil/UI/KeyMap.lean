@@ -114,7 +114,9 @@ def table : Array Binding := #[
   { key := .fn 1, cmd := .palette, label := "F1" },
   { key := .ctrl 'p', mods := sh, cmd := .palette, label := "Ctrl-Shift-P", gui := true },
   { key := .ctrl 'p', cmd := .quickOpen, label := "Ctrl-P" },
-  -- VS Code for Mac's Cmd-T is Go to Symbol in Workspace, which IDEiL does not have
+  -- VS Code for Mac's Cmd-T is Go to Symbol in Workspace; the terminal keeps Ctrl-T for Go to
+  -- Symbol in File (it has no distinct Ctrl-Shift-O)
+  { key := .ctrl 't', cmd := .workspaceSymbols, label := "Ctrl-T", gui := true, mac := some true },
   { key := .ctrl 't', cmd := .outline, label := "Ctrl-T", mac := some false },
   { key := .ctrl 'o', mods := sh, cmd := .outline, label := "Ctrl-Shift-O", gui := true },
   { key := .ctrl '/', cmd := .toggleComment, label := "Ctrl-/", scope := .editor },

@@ -21,6 +21,9 @@ shortTitle := "UI.Layout.Cells"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-views"}[Layout and Cell Views]
 
+*Proved properties:* {ref "proved-IdeilProofs.UI.Layout.Cells"}[The split of the editor in cells]:
+`place_split_columns`, `place_split_gutter`, `place_split_text_disjoint`
+
 {apiModule Ideil.UI.Layout.Cells}
 
 # Types

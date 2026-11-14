@@ -545,6 +545,10 @@ pending	Goals after a caret move	arch-ui-shell-bridge
 # FX3 end
 pending	Math in hovers and the infoview	arch-ui-math-panes
 pending	Layout cache of the infoview	arch-ui-math-panes
+# FE16 begin
+command	workspaceSymbols	workspace-symbols
+pending	Go to Symbol in Workspace	workspace-symbols
+# FE16 end
 # DM3 begin
 pending	Disk image's designed window	install-dmg-window
 # DM3 end

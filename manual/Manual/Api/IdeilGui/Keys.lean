@@ -22,6 +22,9 @@ shortTitle := "IdeilGui.Keys"
 *Layer:* {ref "api-layer-gui"}[Gui] · *Architecture:*
 {ref "arch-gui-render"}[GUI Rendering and Input]
 
+*Proved properties:* {ref "proved-IdeilProofs.Gui.Keys"}[The packed key words]: `decode_charWord`,
+`decode_keyWord`
+
 {apiModule IdeilGui.Keys}
 
 # Definitions

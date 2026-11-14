@@ -967,3 +967,6 @@ test_libs
   -- TH8 begin
   | ThImportTests ThImport  -- VS Code colour theme import and export
   -- TH8 end
+  -- FE16 begin
+  | WorkspaceSymbolsTests WorkspaceSymbols WorkspaceSymbolsEngine  -- Go to Symbol in Workspace
+  -- FE16 end
