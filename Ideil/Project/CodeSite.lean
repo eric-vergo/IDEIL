@@ -26,8 +26,8 @@ folder for the project, `<AutoBlueprint.dir>/<projectDir>/`.
   folder's TeX, LeanArchitect's attribute docstrings, docstrings with math) and the TeX macros its
   formulas need (`texPrelude`), so the node views show the statement beside the Lean side.
 * **The generator** (`generator?`, `Ideil.Project.SiteGenerator.locate`):
-  the test build's `IDEIL_BLUEPRINT_GENERATOR=<vbp>`; else the generator shipped in the app (on the toolchain's
-  checked shared runtime); else the project's own
+  the test build's `IDEIL_BLUEPRINT_GENERATOR=<vbp>`; else the generator shipped in the app (on the
+  toolchain's checked shared runtime); else the project's own
   `.lake/packages/VersoBlueprint/.lake/build/bin/vbp`. It must know `code-site` (the fork's
   `feat/code-site`); an older one is reported as such. The build message ends with how the graph
   was laid out (`SiteGenerator.layoutNote`: with Graphviz's `dot` from the `PATH`, or in the

@@ -75,7 +75,8 @@ def blueprintWs (s : State) : IO (Option Project.Workspace) := do
 /-- Start a blueprint build in the build slot (`onBlueprint` runs it on a thread of its own, so
 the UI loop never waits for it). The fingerprint of the inputs is taken first
 (`BlueprintCache.compute`: an mtime + size prefilter, nothing read when nothing changed; on a first
-build every input is read and hashed); when the site is up to date with it and `force` is off, no `vbp` runs: the
+build every input is read and hashed); when the site is up to date with it and `force` is off, no
+`vbp` runs: the
 Build panel says so (a finished run, exit 0, `skipped`). Otherwise `lake exe vbp build --verbose`
 (+ the generic `--reproducible` when the project's VersoBlueprint has it) runs; the fingerprint
 and the site's page hashes are kept in `bpRun` for `pollBlueprint`. -/

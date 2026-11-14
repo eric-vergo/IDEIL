@@ -22,7 +22,9 @@ other modules of the same fixes).
 2. **Git's trust subject** (`Ideil.Project.Trust.gitSubject`): for a folder reached through a
    symbolic link, the repository git itself finds from the physical folder (its real parents),
    not a lexical parent of the link's path.
-3. **The terminal editor's window title** (`Ideil.Term.Ansi.osc2`): a bidirectional or invisible
+3. **The prompt says what a folder's trust covers** (`TrustPrompt.body`): one line that trusting a
+   folder trusts every folder inside it, for folders and not for files.
+4. **The terminal editor's window title** (`Ideil.Term.Ansi.osc2`): a bidirectional or invisible
    character shows as its marker (`Screen.safeText`, as the GUI's title does), and no control
    character, C0 or C1, reaches the terminal.
 -/
@@ -46,7 +48,8 @@ def addSound (text p : String) : Bool :=
 
 /-- The paths of the generated property: built from pieces that a line format can trip on. -/
 def pieces : Array String :=
-  #["/", "a", " ", "\n", "\r", "\t", "#", "//", "/Users", "x y", "\x01", "\u0085", "é", "..", "/tmp"]
+  #["/", "a", " ", "\n", "\r", "\t", "#", "//", "/Users", "x y", "\x01", "\u0085", "é", "..",
+    "/tmp"]
 
 /-- Path number `i` of the property: up to four pieces chosen by the digits of a mixed `i`. -/
 def genPath (i : Nat) : String := Id.run do
@@ -99,7 +102,15 @@ def gitSubject (check : Check) : IO Unit := withRtTempDir fun tmp => do
   check "git subject: the prompt names that repository" ((top.map (·.toString)) == some want)
     s!"{top}"
 
-/-- 3. The terminal editor's window title. -/
+/-- 3. What the prompt says a folder's trust covers. -/
+def scope (check : Check) : IO Unit := do
+  let folder : TrustSubject := { path := "/r/proj", kind := .lakeRoot, level := .restricted }
+  let file : TrustSubject := { path := "/r/a.lean", kind := .file, level := .restricted }
+  let line := "Trusting a folder also trusts every folder inside it."
+  check "prompt: a folder's trust covers the folders inside it, and the prompt says so"
+    ((TrustPrompt.body #[folder]).contains line && !(TrustPrompt.body #[file]).contains line) ""
+
+/-- 4. The terminal editor's window title. -/
 def title (check : Check) : IO Unit := do
   let t := Ideil.Term.Ansi.osc2 "IDEiL - a\u202Eb\u200Bc\u009Cd\x1be.lean"
   let body := (t.drop 4).toString.dropEnd 1 |>.toString
@@ -114,6 +125,7 @@ def title (check : Check) : IO Unit := do
 def run (check : Check) : IO Unit := do
   store check
   gitSubject check
+  scope check
   title check
 
 end LeanTests.TrustRecords

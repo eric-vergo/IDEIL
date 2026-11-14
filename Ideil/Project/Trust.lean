@@ -16,7 +16,8 @@ test build the variable `IDEIL_TRUST` (the `trust` hook, `Ideil.Rt.TestHooks`) o
 switches trust off, an absolute path names another file (the test suites' fixture roots, or an
 empty file for the tests of trust itself); see `Ideil.UI.TrustMode.of`. The product reads no such
 variable: its records are the settings folder's own, so no setting of the environment can name a
-file that trusts every folder. Trust is on by default (`onByDefault`): an unset `IDEIL_TRUST` means the
+file that trusts every folder. Trust is on by default (`onByDefault`): an unset `IDEIL_TRUST` means
+the
 settings directory's `trust` file. When there is no settings directory (`IDEIL_HOME=off`, no
 `HOME` or not an absolute one) and `IDEIL_TRUST` is unset, **Trust** records in memory for this run
 (`sessionGrants`), and the editor says once that the trust is kept until it quits. The test suites

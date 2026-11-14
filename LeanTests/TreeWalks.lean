@@ -24,8 +24,8 @@ it.
 2. **The repository's `.git` behind a link** (`x -> .git`): the workspace scan lists no `x/` path,
    Find in Files has no hit there, and Replace in Files leaves `.git/HEAD` byte-identical, also for
    a hit that names `x/HEAD` directly.
-3. **The one tree walk's rules** (`Tree.walkWith`): each link rule (`inside`, `files`, `none`) on one
-   tree with a link cycle, a link out, a linked file and a linked folder; a real `.git` never
+3. **The one tree walk's rules** (`Tree.walkWith`): each link rule (`inside`, `files`, `none`) on
+   one tree with a link cycle, a link out, a linked file and a linked folder; a real `.git` never
    entered whatever the rules; the caps; `underGit` and `depthFirstLt`; and every walk that goes
    through it (the site's pages for freshness and anchors, the reference index's `.ilean` and
    `.lean` walks, a glob's modules) ends on a cycle and lists nothing outside.
@@ -84,7 +84,7 @@ def gitFixture (tmp : System.FilePath) : IO System.FilePath := do
   IO.FS.createDirAll (w / ".git" / "refs" / "heads")
   IO.FS.writeFile (w / ".git" / "HEAD") "ref: refs/heads/main\n"
   IO.FS.writeFile (w / ".git" / "config") "[branch \"main\"]\n\tremote = origin\n"
-  IO.FS.writeFile (w / ".git" / "refs" / "heads" / "main") "0000000000000000000000000000000000000000\n"
+  IO.FS.writeFile (w / ".git" / "refs" / "heads" / "main") "0000000000000000000000000000000000\n"
   IO.FS.writeFile (w / "Main.lean") "def main := 1\n"
   sh w "ln -s .git x"
   return w
@@ -164,7 +164,8 @@ def rules (check : Check) : IO Unit := withRtTempDir fun tmp => do
     (#["b", "a.html", "a/x.html"].qsort lt == #["a/x.html", "a.html", "b"]) ""
   -- the walks that go through walkWith end on the fixture and list nothing outside
   let ph? ← within10s (Ideil.Project.BlueprintCache.pageHashes w)
-  check "pageHashes over walkWith: ends, no page" ((ph?.map (·.size)) == some 0) s!"{ph?.map (·.size)}"
+  check "pageHashes over walkWith: ends, no page" ((ph?.map (·.size)) == some 0)
+    s!"{ph?.map (·.size)}"
   sh w "printf x > Sub/p.html && ln -s ../o/O.lean out.html && printf y > top.html"
   let ps? ← within10s (Ideil.Project.BlueprintAnchors.pages w)
   check "BlueprintAnchors.pages over walkWith: ends, depth-first by name, no page outside"

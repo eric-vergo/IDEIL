@@ -114,10 +114,8 @@ import LeanTests.Library
 import LeanTests.DocsBooks
 import LeanTests.FX5Links
 import LeanTests.FX8
--- FX-TR2b begin
 import LeanTests.TreeWalks
 import LeanTests.TrustRecords
--- FX-TR2b end
 import LeanTests.MessageCaret
 import LeanTests.EngineStartMessages
 import LeanTests.NoSettingsFolder

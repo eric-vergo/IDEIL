@@ -17,7 +17,8 @@ this module starts it with a pipe on its stdout and hands the lines to the termi
 `available` says whether a window can appear: `IDEIL_VIEWER` is not `off` (`force`: tests, no
 check but the binary), no `SSH_CONNECTION`, `launchctl managername` is `Aqua` (a GUI login
 session), and an `ideil-gui` binary exists (the test build's `guiBin` hook, `IDEIL_GUI_BIN`; else
-beside the running executable, else `/Applications/IDEiL.app`). Otherwise the caller falls back to the browser.
+beside the running executable, else `/Applications/IDEiL.app`). Otherwise the caller falls back to
+the browser.
 -/
 
 namespace Ideil.Project.Viewer
