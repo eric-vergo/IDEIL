@@ -38,4 +38,8 @@ EN3's hand-backs (`docs/status/WP7-EN2.md`, `WP7-EN3.md`, `docs/decisions/WP7-EN
       test_kernel external OK.
 - [x] 6. Docs: guide "Toolchains and Engines" (`toolchains`), troubleshooting, Engine/Project/UiEditing
       chapters, FEATURES (EN4 block), coverage, BUGS (QA10-EN4-01, -02), decision file, PURITY rows, API.
-- [ ] 7. Main merged, rebuilt, own tests again.
+- [x] 7. Main `6384f623` merged (`9b22b870`): one conflict, the flow list of `scripts/gui-smoke.sh` (main's list
+      plus `other_toolchain`); generated files unchanged. `lake build --wfail` and every test and product
+      executable: ok. Again: `--external` 116/0, unit 1078/0, gui stub 4696/0, lanes elandefault 16/0 and
+      oldtcstop 18/0, pty (mine, test_project, kernel external, scenario 45) 18 OK, GUI flow exit 0, static
+      checks PASS, changed manual modules built.
