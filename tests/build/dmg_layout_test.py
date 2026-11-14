@@ -411,7 +411,7 @@ def main():
             print(f"ok   {fn.__name__}")
         except Exception as e:  # report every failure kind, then go on
             failed += 1
-            print(f"FAIL {fn.__name__}: {type(e).__name__}: {e}")
+            print(f"FAIL: {fn.__name__}: {type(e).__name__}: {e}")
     print(f"dmg-layout test: {len(CASES) - failed} passed, {failed} failed")
     return 1 if failed else 0
 
