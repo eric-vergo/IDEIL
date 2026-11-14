@@ -44,6 +44,7 @@ outline, tokens, completion, declaration status, code actions) are in the
 * `create`: the embedded engine.
 * `startRun`, `reportTree`: one version's elaboration and its reporter.
 * `interpDiags`: the `#eval` display through IDEiL's IR interpreter.
+* `headerAgain`: the header's messages again when Lean's processor reused the header.
 * `evalScratch`: the scratchpad.
 * `importCount`: how often this process imported a header.
 
@@ -146,6 +147,34 @@ partial def reportTree (st : State) (gen : Nat) (text : FileMap) (t : SnapshotTr
     let child ← IO.wait c.task
     reportTree st gen text child
 
+/-- The header's messages again for a version whose header is unchanged. Lean's incremental
+processor hands such a version the old header snapshots with the messages left out (it copies the
+outer snapshot's empty log into the new leaf, not the old leaf's), so a deprecated import's
+warning would vanish at the first edit after the header. A leaf the processor made afresh has an
+info tree, a reused one none: the messages of a fresh one are kept with the header's text, and a
+reused one with the same text gets them added to this generation's report. Waits for the header
+to be processed (the reporter would wait for it first too). -/
+def headerAgain (st : State) (gen : Nat) (text : FileMap) (snap : Lean.InitialSnapshot) :
+    IO Unit := do
+  let some ok := snap.result? | return
+  let hdr := match snap.stx.getTailPos? with
+    | some p => String.Pos.Raw.extract text.source 0 p
+    | none => ""
+  unless ← IO.hasFinished ok.processedSnap.task do
+    st.report.modify fun r => if r.gen == gen then { r with progressLine := some 0 } else r
+  let processed ← IO.wait ok.processedSnap.task
+  if processed.result?.isNone then return
+  let leaf ← IO.wait processed.metaSnap.task
+  if leaf.infoTree?.isSome then
+    let (ds, silent) ← convertMessages text leaf.diagnostics.msgLog
+    st.headerDiags.set (hdr, ds, silent)
+  else
+    let (h, ds, silent) ← st.headerDiags.get
+    if h == hdr && !(ds.isEmpty && silent.isEmpty) then
+      st.report.modify fun r =>
+        if r.gen == gen then { r with diags := r.diags ++ ds, silent := r.silent ++ silent }
+        else r
+
 /-! ### `#eval` through `Ideil.Rt.Interp`
 
 After a version is fully reported, each `#eval t` is re-elaborated as
@@ -245,6 +274,7 @@ def startRun (st : State) (path : System.FilePath) (version : Nat) (text : Strin
       st.doc.set (some { path, dmeta := dm, snap, gen })
       let _ ← IO.asTask (prio := .dedicated) do
         try
+          headerAgain st gen dm.text snap
           reportTree st gen dm.text (toSnapshotTree snap)
         catch e =>
           st.lastError.set (some s!"reporter: {e}")
@@ -444,6 +474,7 @@ def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
     nextReq := ← IO.mkRef 0
     srcRoots := ← Ideil.Engine.SrcPath.roots srcRoots
     statusCache := ← IO.mkRef {}
+    headerDiags := ← IO.mkRef ("", #[], #[])
   }
   let current : IO.Ref (Option (System.FilePath × Nat × String)) ← IO.mkRef none
   let run (path : System.FilePath) (version : Nat) (text : String) (fresh : Bool) : IO Unit := do

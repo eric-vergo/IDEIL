@@ -909,6 +909,7 @@ test_libs
   -- FX8 end
   -- FX14 begin
   | MessageCaretTests MessageCaret  -- the message and the caret drawn once
+  | HeaderDiagsTests HeaderDiags  -- the header's diagnostics across edits (`ideil-engine-test`)
   -- FX14 end
   -- TH1 begin
   | ThColorTests ThColor  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
