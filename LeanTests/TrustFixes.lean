@@ -9,6 +9,7 @@ import LeanTests.R6B5aHit
 import LeanTests.FX8
 import LeanTests.ProductBuild
 import Ideil.Kernel.Verify
+import Ideil.Project.Recovery
 import LeanTests.Support
 
 /-!
@@ -41,6 +42,11 @@ with the other modules of the same fixes).
 6. **The panel's toolbar never covers a tab** (`PxPanel.pills`): in a 700 × 450 point window, on
    every panel tab, each drawn tab ends left of the header's buttons and the active tab is drawn;
    in a wide window every tab is drawn where it was.
+7. **A recovery copy of a folder that is gone is shown, not kept for good**
+   (`Recovery.loadFor`): a start without a folder restores the unsaved copy of a file whose
+   workspace root no longer exists, with its notice, as VS Code restores the backups of a missing
+   folder in an empty window; a start in another folder leaves it alone, and a copy of a root that
+   still exists is never taken.
 -/
 
 namespace LeanTests.TrustFixes
@@ -253,8 +259,45 @@ def panelTabs (check : Check) : IO Unit := do
       (ps.size == all.size && (ps.zip all).all fun (a, b) => a.box.x == b.box.x) ""
   | none => check "panel at 1440 x 900: a pixel layout" false ""
 
+/-! ## 7. Copies of a folder that is gone -/
+
+/-- A copy planted for a missing root, one for an existing root; starts with and without a
+folder. -/
+def orphanCopies (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp => do
+  let saved ← Ideil.Project.Recovery.dirOverride.get
+  let rdir := tmp / "recover"
+  Ideil.Project.Recovery.dirOverride.set (some rdir)
+  try
+    let gone := (tmp / "gone-folder").toString
+    let lost : Backup := { kind := .file, path := gone ++ "/a.lean", root := gone, time := 1,
+                           text := "def lost := 1\n" }
+    Ideil.Project.Recovery.write (Ideil.Project.Recovery.pathIn rdir lost.path) lost.encode
+    let here := tmp / "here"
+    IO.FS.createDirAll here
+    let kept : Backup := { kind := .file, path := (here / "b.lean").toString,
+                           root := here.toString, time := 1, text := "def kept := 1\n" }
+    Ideil.Project.Recovery.write (Ideil.Project.Recovery.pathIn rdir kept.path) kept.encode
+    let (inOther, _) ← Ideil.Project.Recovery.loadFor (tmp / "other").toString
+    check "orphan copies: a start in another folder leaves them alone" inOther.isEmpty ""
+    let (none_, _) ← Ideil.Project.Recovery.loadFor ""
+    check "orphan copies: a start without a folder takes the copy of the folder that is gone, only"
+      ((none_.map (·.backup.path)) == #[lost.path]) s!"{none_.map (·.backup.path)}"
+    -- a start with no folder: the app launched from the Finder, whose working directory is `/`
+    let cwd ← IO.currentDir
+    let st ← try IO.Process.setCurrentDir "/"; initialState #[] "" 80 24
+      finally IO.Process.setCurrentDir cwd
+    let tab := st.allDocs.find? (·.doc.path.toString == lost.path)
+    check "orphan copies: the window without a folder shows it as an unsaved tab with its notice"
+      ((tab.map fun d => (d.buf.lines, d.doc.dirty, d.restored.isSome)) ==
+        some (#["def lost := 1"], true, true)) s!"{st.allDocs.map (·.doc.path)} {st.message}"
+    check "orphan copies: the copy of the folder that still exists stays in the recovery folder"
+      ((← Ideil.Rt.IO.listDir rdir).size == 2) ""
+  finally
+    Ideil.Project.Recovery.dirOverride.set saved
+
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
+  orphanCopies check
   panelTabs check
   hooks check
   banner check
