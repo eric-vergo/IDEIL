@@ -25,9 +25,20 @@ brief (no PLAN-7 block). Preconditions FX13, FX-FE2, FX-TR2c, FX11 merged (marke
       toggles and replace buttons at ≤ 328), buttons from the box's right, the input takes the rest.
       `findNarrow` (widths 300-1440, the flow's split case, the × press); `chrome_v3_mouse` shows the
       infoview first and expects the × to close the widget (hidden run PASS).
-- [ ] 4. Cursor-line outline under the text; pane_math re-baseline.
-- [ ] 5. Outline follows the cursor after the wheel.
-- [ ] 6. Scroll bar track press jumps.
+- [x] 4. Cursor-line outline (`01edeef7`): four 1-point edges instead of one stroked box; the left edge is the
+      gutter's last point, so no edge covers a text glyph (the cells are drawn opaque by the canvas, so a
+      literal "under" is not possible without the canvas drawing it; decision file). With the border unset each
+      edge is in the colour of the cells under it. `lineOutline` (Dark 2026, Dark Modern); TH12's `lineBox?`
+      and click region follow. Golden `pane_math` re-baselined in its own commit (`11eee6a9`: the 4 px at x 291
+      pt, y 185-188 are the `d` of `def` again); the other eleven goldens 0 px (`v3_6_find` 18 px in the status
+      bar, as on main). Frame digests regenerated in their own commit (every scene; hit columns unchanged).
+- [x] 5. OUTLINE section (`bd96d8f8`): VS Code 1.145.3's Outline view has Follow Cursor OFF by default
+      (`_followCursor=!1`; with it on, a cursor move reveals the symbol in the middle). IDEiL now does as the
+      default: the section neither follows the cursor nor returns to it after the wheel (`outlineStays`; M2's
+      title follows; pty 44, 45, 73, 95 OK).
+- [x] 6. Scroll bar track (`387a0cf6`): a press off the thumb centres the thumb on it and holds the thumb for a
+      drag (VS Code: `getDesiredScrollPositionFromOffset`, then `_sliderPointerDown`); `Scrollbar.jump`.
+      `trackJump`; M2 / F3 checks and `targets_mouse` (now `by 0 120`, scroll 120) follow; hidden flow PASS.
 - [ ] 7. C1 controls in editor text; Unicode spaces in names.
 - [ ] 8. Two timing bounds.
 - [ ] 9. Light gate; main merged; Docs to write.
