@@ -922,6 +922,7 @@ def main : IO UInt32 := units% do
   -- BP4c end
   -- LB3 begin
   LeanTests.Library.run ck  -- the Library: catalogue, page, Get / Update / Remove, trust on Get
+  LeanTests.Library.cancelTiming ck  -- a timing unit: Cancel's latency
   -- LB3 end
   -- LB2 begin
   LeanTests.DocsBooks.run ck  -- the bundled books in Help: Documentation and the Library

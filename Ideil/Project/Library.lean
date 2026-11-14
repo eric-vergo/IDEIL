@@ -222,12 +222,8 @@ def runGit (cwd : FilePath) (argv : Array String) (id : String)
       code := some s
       break
     if ← isCancelled id then
-      let kids ← descendants c.pid.toNat
-      killAll kids 15
-      c.kill 15
-      IO.sleep 100
-      killAll kids
-      c.kill
+      -- git and everything under it, also a child it starts meanwhile (an alias, a helper)
+      killTree c.pid.toNat
       discard c.wait
       break
     IO.sleep 20

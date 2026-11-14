@@ -693,4 +693,26 @@ def killAll (pids : Array Nat) (sig : UInt32 := 9) : IO Unit := do
   for p in pids do
     try discard <| sysKill p.toUInt64 sig catch _ => pure ()
 
+/-- Stop process `pid` (SIGSTOP, 17 on macOS), then each of its descendants the same way, a
+process before its children are listed (`pgrep -P`), at most `depth` levels; every process
+stopped, `pid` first. A stopped process cannot start another, so the list is the whole tree. -/
+partial def stopTree (pid : Nat) (depth : Nat := 6) : IO (Array Nat) := do
+  try discard <| sysKill pid.toUInt64 17 catch _ => pure ()
+  if depth == 0 then return #[pid]
+  let o? ← try run { cmd := "pgrep", args := #["-P", toString pid] } (some 2000)
+    catch _ => pure none
+  let kids : Array Nat := match o? with
+    | some o => ((o.stdout.splitOn "\n").filterMap (·.trimAscii.toString.toNat?)).toArray
+    | none => #[]
+  let mut out := #[pid]
+  for k in kids do out := out ++ (← stopTree k (depth - 1))
+  return out
+
+/-- End process `pid` and every process under it, also one it starts while this runs: the tree is
+stopped (`stopTree`), then each member gets SIGKILL, which a stopped process takes. Listing the
+children first and signalling them after (`descendants`, `killAll`) misses a child started in
+between, which then runs on, holding the parent's pipes open. -/
+def killTree (pid : Nat) (depth : Nat := 6) : IO Unit := do
+  killAll (← stopTree pid depth)
+
 end Ideil.Rt.IO
