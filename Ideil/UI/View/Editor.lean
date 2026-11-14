@@ -361,7 +361,7 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (fr : EditorF
               | _ => ds.fg
             style := { style with fg, underline := ds.underline || style.underline }
             break
-        let ch := if glyph.toNat < 0x20 || glyph.toNat == 0x7f then ' ' else glyph
+        let ch := Invisible.controlShown glyph
         -- a bidirectional or invisible character: its one-cell marker in the warning colour,
         -- with pixel chrome also boxed (VS Code's unicode highlight border)
         let ch ← match Invisible.kind? ch with
@@ -486,7 +486,7 @@ private def drawDiffHalf (scr : Screen) (s : State) (y x0 w : Nat) (text : Optio
   let mut x := x0
   let mut col := s.scrollCol
   for ch in t.toList.drop s.scrollCol do
-    let ch := if ch.toNat < 0x20 || ch.toNat == 0x7f then ' ' else Invisible.markerOf ch
+    let ch := Invisible.markerOf (Invisible.controlShown ch)
     let cw := charWidth ch
     if x + cw > right then break
     let style := match hl with

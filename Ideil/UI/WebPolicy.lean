@@ -129,16 +129,15 @@ namespace WebLocation
 
 open Ideil.Core.Path (withSlash)
 
-/-- A character a decoded location never shows: a control character (C0, DEL, C1), a line or
-paragraph separator, the soft hyphen U+00AD, or a character the editor marks
-(`Ideil.Core.Invisible.isFlagged`): one that changes the text's direction (the Arabic letter mark,
-the left-to-right and right-to-left marks, the embeddings, overrides and isolates) or an
-invisible formatting character (the zero-width space, non-joiner and joiner, the word joiner and
-the invisible mathematical operators U+2060 to U+2064, the byte-order mark U+FEFF). -/
+/-- A character a decoded location never shows: a control character (C0, DEL, C1) or a character
+the editor and every name mark (`Ideil.Core.Invisible.isFlagged`): one that changes the text's
+direction (the Arabic letter mark, the left-to-right and right-to-left marks, the embeddings,
+overrides and isolates) or one that shows as nothing or a blank (the zero-width and invisible
+formatting characters, the soft hyphen, the line and paragraph separators, the fillers, the tags:
+the set `Invisible.kind?` lists). -/
 def unsafeChar (c : Char) : Bool :=
   let n := c.toNat
-  n < 0x20 || (0x7F ≤ n && n ≤ 0x9F) || n == 0xAD || n == 0x2028 || n == 0x2029 ||
-    Ideil.Core.Invisible.isFlagged c
+  n < 0x20 || (0x7F ≤ n && n ≤ 0x9F) || Ideil.Core.Invisible.isFlagged c
 
 /-- A byte whose escape stays as it is in a decoded location: `/`, `?`, `#` and `%` would make the
 text name another page (as browsers' address bars keep them). -/

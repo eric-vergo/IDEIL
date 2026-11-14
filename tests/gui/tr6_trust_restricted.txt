@@ -1,6 +1,6 @@
 # SECURITY S-1, end to end (tests/gui/t1b.sh flow trust): the marker project in restricted mode (an empty trust
-# file): open, the tree, Find in Files, the Markdown preview, Build Project, Blueprint Build, Git Refresh and
-# Restart Engine, after the trust prompt is answered Stay restricted by mouse. The tab says the engine is off and the
+# file): open, the tree, Find in Files, the Markdown preview, Build Project, Blueprint Build (it asks again: Stay
+# restricted), Git Refresh and Restart Engine, after the trust prompt is answered Stay restricted by mouse. The tab says the engine is off and the
 # Build panel says why; the runner then checks that nothing of the folder's ran: no marker, no `.lake`, no git call,
 # no lake, git or worker process.
 resize 1280 800 pt
@@ -28,8 +28,13 @@ menu View Markdown: Open Preview
 expect 5000 kind = markdown
 menu Lean Build Project
 expect 5000 screen ~ Lake builds are off
+# a project without a blueprint of its own: Blueprint Build would generate the site from the build, so it asks again
 menu Blueprint Build
-expect 5000 screen ~ blueprint builds are off
+expect 5000 overlay ~ dialog Trust this folder?
+expect message ~ Trust proj?
+mouse press @dialog.button:Stay_restricted
+mouse release @dialog.button:Stay_restricted
+expect overlay = none
 menu Git Refresh
 mouse press @tab:Marker.lean
 mouse release @tab:Marker.lean

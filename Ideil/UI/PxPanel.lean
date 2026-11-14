@@ -55,8 +55,9 @@ structure Pill where
   box : PxRect
 deriving Inhabited
 
-/-- The panel's tab pills in header order, with their boxes in points. -/
-def pills (s : State) (p : PxLayout) : Array Pill := Id.run do
+/-- Every tab pill of the panel in header order, with its box in points, whether or not it fits
+(`pills` keeps those that do). -/
+def allPills (s : State) (p : PxLayout) : Array Pill := Id.run do
   let m := s.uiMetrics
   let h := header p
   let y := h.y + (h.h - min h.h 24) / 2
@@ -125,6 +126,32 @@ def bodyButtons (s : State) (p : PxLayout) (l : Layout := layout s) :
       x := x - min x 26
       out := out.push (cp, label, (⟨x, h.y + (h.h - min h.h 22) / 2, 22, 22⟩ : PxRect), a)
   return out
+
+/-- The left edge, in points, of the header's buttons (the actions and the tab's body buttons); the
+header's right end less its margin when it has none. -/
+def toolbarLeft (s : State) (p : PxLayout) (l : Layout := layout s) : Nat :=
+  let h := header p
+  let xs := (actions s p l).map (·.2.1.x) ++ (bodyButtons s p l).map (·.2.2.1.x)
+  xs.foldl min (h.x + h.w - min (h.x + h.w) 8)
+
+/-- The panel's tab pills that are drawn: those that end left of the header's buttons
+(`toolbarLeft`), so the toolbar is never drawn over a tab's label or count. VS Code's panel moves
+the tabs that do not fit into its overflow menu and keeps the active one shown; here the tabs that
+do not fit are left out (their commands and keys still reach them), and an active tab that does not
+fit takes the place of the last ones that do. -/
+def pills (s : State) (p : PxLayout) (l : Layout := layout s) : Array Pill := Id.run do
+  let all := allPills s p
+  let right := toolbarLeft s p l
+  let fits (x w : Nat) : Bool := x + w + 4 ≤ right
+  let shown := all.filter fun pl => fits pl.box.x pl.box.w
+  if shown.size == all.size || shown.any (·.tab == s.panel.tab) then return shown
+  let some act := all.find? (·.tab == s.panel.tab) | return shown
+  let next (ps : Array Pill) : Nat :=
+    (ps.back?.map fun pl => pl.box.x + pl.box.w + 4).getD ((header p).x + 5)
+  let mut kept := shown
+  while !kept.isEmpty && !fits (next kept) act.box.w do kept := kept.pop
+  if !fits (next kept) act.box.w then return kept
+  return kept.push { act with box := { act.box with x := next kept } }
 
 /-- An empty list tab's message (the cell body's first row) in the UI font, 22 high and
 20 in (`.markers-panel .message-box-container`), as VS Code shows "No problems have been detected…",
@@ -265,7 +292,7 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let fgA := s.theme.fgOr .panelHeader th.editor.fg
   let fgI := s.theme.fgOr .panelTitleInactive th.dim.fg
   let mut out := #[]
-  for pl in pills s p do
+  for pl in pills s p l do
     let act := pl.tab == s.panel.tab
     let hov := PxIcons.hovered s pl.box
     if act then
@@ -365,7 +392,7 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) : Option (Nat × Na
       return (l.panel.x + 2, l.panel.y + 1 + (start + i - sc))
     return (s.cols, s.rows)
   if !h.contains x y then none
-  if let some pl := (pills s p).find? (·.box.contains x y) then
+  if let some pl := (pills s p l).find? (·.box.contains x y) then
     return (l.panel.x + pl.a + 1, l.panel.y)
   if let some (_, _, c) := (actions s p l).find? (·.2.1.contains x y) then
     return (l.panel.x + c, l.panel.y)
@@ -379,7 +406,7 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
   let some p := l.px | return #[]
   if p.panel.isEmpty then return #[]
   let mut out := #[]
-  for pl in pills s p do
+  for pl in pills s p l do
     let n := (pl.label.splitOn ":").head!.map fun c => if c == ' ' then '_' else c
     out := out.push (s!"panel.tab:{n}", pl.box)
   for (cp, b, _) in actions s p l do

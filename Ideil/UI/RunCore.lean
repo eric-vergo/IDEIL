@@ -152,7 +152,14 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .undo => some s.doUndo
   | .redo => some s.doRedo
   | .redraw => some (s, #[.redraw])
-  | .restartEngine => some (s.withMessage "Restarting engine", #[.restartEngine])
+  -- the root's and the file's trust asked again with the restart: a folder that is no longer
+  -- trusted (replaced by a link to another) shows the banner and its prompt, as at a fresh open
+  | .restartEngine =>
+    let t := s.trust
+    let again : Array Cmd := if !t.enabled then #[] else
+      (if t.rootAsked.isEmpty then #[] else #[.io (.checkTrust t.rootAsked false)]) ++
+      (if t.docAsked.isEmpty then #[] else #[.io (.checkTrust t.docAsked true)])
+    some (s.withMessage "Restarting engine", #[.restartEngine] ++ again)
   | .showEngineWorkers => some (s.withMessage (EngineWorkers.message s), #[])
   | .build => some (s.withMessage "Building (lake build)", #[.build])
   | .cut => some (s.copySel true)

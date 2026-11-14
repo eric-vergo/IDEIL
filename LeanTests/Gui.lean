@@ -119,6 +119,7 @@ import LeanTests.FX5Links
 import LeanTests.FX8
 import LeanTests.TreeWalks
 import LeanTests.TrustRecords
+import LeanTests.TrustFixes
 import LeanTests.MessageCaret
 import LeanTests.EngineStartMessages
 import LeanTests.NoSettingsFolder
@@ -731,6 +732,25 @@ def main : IO UInt32 := units% do
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
   -- FX8 end
+  -- FX-TR2c begin
+  -- `IDEIL_FXTR2C_ONLY=1`: the trust fixes found by using the app (the banner's colours, the close
+  -- request, the prompt after a menu, Stop Trusting, shown names) and the modules they touch
+  if (← IO.getEnv "IDEIL_FXTR2C_ONLY").isSome then
+    LeanTests.TrustFixes.run ck
+    LeanTests.TrustPrompt.run ck
+    LeanTests.WorkspaceTrust.run ck
+    LeanTests.ProductBuild.run ck
+    LeanTests.InvisibleChars.run ck
+    LeanTests.HotExit.run ck
+    LeanTests.FX8.run ck
+    LeanTests.TrustRecords.run ck
+    LocalHardening.run ck
+    R6B5aHit.run ck
+    V3Chrome.run ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
+  -- FX-TR2c end
   -- FX-TR2b begin
   -- `IDEIL_WALKS_ONLY=1`: the tree walks' rules and the repository's `.git` behind a link alone;
   -- `IDEIL_FXTR2B_ONLY=1`: those and the modules over the code they share (the walks, the trust
@@ -925,6 +945,9 @@ def main : IO UInt32 := units% do
   LeanTests.TreeWalks.run ck  -- one set of rules for every tree walk; .git never reached
   LeanTests.TrustRecords.run ck  -- trust records as agreed, git's subject, the terminal title
   -- FX-TR2b end
+  -- FX-TR2c begin
+  LeanTests.TrustFixes.run ck  -- the banner's colours, the close request, Stop Trusting, names
+  -- FX-TR2c end
   R6B2Helpers.run ck  -- the shared production helpers
   R6F6Home.run ck  -- one settings directory for every per-user file
   R6F6Fixes.run ck  -- the second QA pass's fixes

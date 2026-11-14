@@ -455,7 +455,8 @@ PY
     trust)  # SECURITY S-1: a Lake project whose lakefile and Marker.lean write markers when elaborated, in a git
       # repository, with `git` on PATH through a logging shim. Restricted (an empty trust file): open, tree, search,
       # preview, build, blueprint, git refresh, restart leave no marker, no .lake, no git call and no lake, git or
-      # worker process (the app's descendants, sampled every 50 ms). Trusted (the folder in the file): all of them run.
+      # worker process (the app's descendants, sampled every 50 ms; the worker is ideil-engine, or ideil-engine-rt on
+      # the toolchain's shared runtime). Trusted (the folder in the file): all of them run.
       w="$(mktemp -d /tmp/ideil-t1b-trust.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/proj" "$w/marks" "$w/src" "$w/shim"
       printf 'import Lake\nopen Lake DSL\n\n#eval (IO.FS.writeFile "%s/lakefile" "x" : IO Unit)\n\npackage marker\nlean_lib Marker\n' "$w/marks" > "$w/proj/lakefile.lean"
       printf 'leanprover/lean4:v4.35.0\n' > "$w/proj/lean-toolchain"
@@ -481,7 +482,7 @@ PY
       trust_sample "$w/children-restricted.txt" & sp=$!
       run tr6_trust_restricted "$w/proj" "$tenv IDEIL_TRUST=$w/trust-empty" "$w/src/Marker.lean" "$w/src/README.md"; rr=$?
       wait "$sp"
-      kids="$(sort -u "$w/children-restricted.txt" 2>/dev/null | grep -E '^(lake|git|lean|ideil-engine)$' | tr '\n' ' ')"
+      kids="$(sort -u "$w/children-restricted.txt" 2>/dev/null | grep -E '^(lake|git|lean|ideil-engine|ideil-engine-rt)$' | tr '\n' ' ')"
       left="$(ls -A "$w/marks"; ls -A "$w/proj" | grep -E '^(\.lake|lake-manifest\.json)$')"
       gitcalls="$([ -f "$w/git.log" ] && wc -l < "$w/git.log" | tr -d ' ' || echo 0)"
       if [ "$rr" != 0 ]; then :
@@ -492,7 +493,7 @@ PY
         # the project's canonical path, and the engine starts at once
         : > "$w/trust-answer"; trust_sample "$w/children-answer.txt" & sp=$!
         if run tr7_trust_answer "$w/proj" "$tenv IDEIL_TRUST=$w/trust-answer" "$w/src/Marker.lean"; then
-          wait "$sp"; kids="$(sort -u "$w/children-answer.txt" | grep -E '^(lake|git|ideil-engine)$' | tr '\n' ' ')"
+          wait "$sp"; kids="$(sort -u "$w/children-answer.txt" | grep -E '^(lake|git|ideil-engine|ideil-engine-rt)$' | tr '\n' ' ')"
           if [ "$(cat "$w/trust-answer")" = "$w/proj" ] && [ -f "$w/marks/engine" ] && echo "$kids" | grep -q ideil-engine; then
             summary="$summary trust:answered-trust-ran($(echo $kids))"
           else echo "t1b: FAIL (trust answered: record '$(cat "$w/trust-answer")', markers '$(ls -A "$w/marks" | tr '\n' ' ')', processes '$kids')"; fail=1; fi
@@ -501,7 +502,7 @@ PY
         # TR7 end
         trust_sample "$w/children-trusted.txt" & sp=$!
         if run tr6_trust_trusted "$w/proj" "$tenv IDEIL_TRUST=$w/trust" "$w/src/Marker.lean"; then
-          wait "$sp"; kids="$(sort -u "$w/children-trusted.txt" | grep -E '^(lake|git|ideil-engine)$' | tr '\n' ' ')"
+          wait "$sp"; kids="$(sort -u "$w/children-trusted.txt" | grep -E '^(lake|git|ideil-engine|ideil-engine-rt)$' | tr '\n' ' ')"
           if [ -f "$w/marks/engine" ] && [ -f "$w/marks/lakefile" ] && [ -s "$w/git.log" ] && echo "$kids" | grep -q ideil-engine; then
             summary="$summary trust:restricted-clean,trusted-ran($(echo $kids))"; [ "$fail" = 0 ] && rm -rf "$w"
           else echo "t1b: FAIL (trust trusted: markers '$(ls -A "$w/marks" | tr '\n' ' ')', git calls $(wc -l < "$w/git.log" 2>/dev/null), processes '$kids')"; fail=1; fi
@@ -571,33 +572,60 @@ PY
       fi ;;
     # LB2 end
     # FX-TR2b begin
-    launch-elan)  # IDEiL.app opened on a folder whose lean-toolchain names a toolchain that is not installed: the
-      # start-up never runs elan's tools there (its proxy would read that file and may download what it names). A
-      # fake bundle around the test build; a scratch ELAN_HOME whose bin/lean, bin/lake and bin/elan are stubs that
-      # log their working directory and arguments (nothing can be downloaded), whose own toolchain is a link to the
-      # checkout's; a PATH without elan's; the folder untrusted
+    launch-elan)  # IDEiL.app opened on a folder whose lean-toolchain names a toolchain that is not installed: before
+      # trust is chosen nothing of elan's runs, in the folder or anywhere. The app is IDEIL_BUNDLE_APP when it is set
+      # (a real bundle from scripts/bundle-app.sh), else a stand-in bundle around the test build. A scratch ELAN_HOME
+      # whose bin/lean, bin/lake and bin/elan are stubs that log their working directory and arguments and exit
+      # (nothing can be downloaded), whose own toolchain is a link to the checkout's; a PATH without elan's; the
+      # folder untrusted. Three runs: the lean-toolchain in the folder; only in its parent; in the folder with the
+      # terminal panel opened before the prompt is answered, where PATH must hold no folder of the project and no
+      # toolchain but IDEiL's own, and `lean --version` must run IDEiL's own lean
       w="$(mktemp -d /tmp/ideil-t1b-launch-elan.XXXXXX)"; w="$(cd "$w" && pwd -P)"
-      app="$w/Launch.app"; mkdir -p "$app/Contents/MacOS" "$w/elan/bin" "$w/elan/toolchains" "$w/proj" "$w/work"
-      cp -c .lake/build/bin/ideil-gui "$app/Contents/MacOS/IDEiL"
-      printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<plist version="1.0"><dict>' \
-        '<key>CFBundleExecutable</key><string>IDEiL</string>' \
-        '<key>CFBundleIdentifier</key><string>org.ideil.test.launch-elan</string>' \
-        '<key>CFBundlePackageType</key><string>APPL</string></dict></plist>' > "$app/Contents/Info.plist"
+      mkdir -p "$w/elan/bin" "$w/elan/toolchains"
+      if [ -n "${IDEIL_BUNDLE_APP:-}" ]; then
+        [ -x "$IDEIL_BUNDLE_APP/Contents/MacOS/IDEiL" ] || { echo "t1b: FAIL (launch-elan: no app at $IDEIL_BUNDLE_APP)"; fail=1; }
+        export GUI_DRIVE_BIN="$IDEIL_BUNDLE_APP/Contents/MacOS/IDEiL"
+      else
+        app="$w/Launch.app"; mkdir -p "$app/Contents/MacOS"
+        cp -c .lake/build/bin/ideil-gui "$app/Contents/MacOS/IDEiL"
+        printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<plist version="1.0"><dict>' \
+          '<key>CFBundleExecutable</key><string>IDEiL</string>' \
+          '<key>CFBundleIdentifier</key><string>org.ideil.test.launch-elan</string>' \
+          '<key>CFBundlePackageType</key><string>APPL</string></dict></plist>' > "$app/Contents/Info.plist"
+        export GUI_DRIVE_BIN="$app/Contents/MacOS/IDEiL"
+      fi
       own="$(sed 's|/|--|g; s|:|---|g' lean-toolchain)"
       ln -s "${IDEIL_SUITE_TOOLCHAIN_DIR:-$HOME/.elan/toolchains/$own}" "$w/elan/toolchains/$own"
       for t in lean lake elan; do
         printf '#!/bin/sh\necho "%s $(pwd -P) $*" >> "%s/calls.log"\nexit 1\n' "$t" "$w" > "$w/elan/bin/$t"
         chmod +x "$w/elan/bin/$t"
       done
-      : > "$w/calls.log"; : > "$w/trust-empty"
-      echo 'leanprover/lean4:v4.0.0-ideil-not-installed' > "$w/proj/lean-toolchain"
-      printf 'def a := 1\n' > "$w/proj/A.lean"
-      export GUI_DRIVE_BIN="$app/Contents/MacOS/IDEiL"
-      if run t1b_launch_elan "$w/work" "ELAN_HOME=$w/elan IDEIL_TRUST=$w/trust-empty PATH=/usr/bin:/bin:/usr/sbin:/sbin" "$w/proj"; then
-        inproj="$(grep -c " $w/proj" "$w/calls.log")"
-        if [ "$inproj" = 0 ]; then summary="$summary(no elan call in the folder; $(wc -l < "$w/calls.log" | tr -d ' ') elsewhere)"; rm -rf "$w"
-        else echo "t1b: FAIL (launch-elan: elan's tools ran in the opened folder:"; sed 's/^/    /' "$w/calls.log"; echo ")"; fail=1; fi
-      fi
+      # FX-TR2c begin
+      # launch_case <label> <folder holding the lean-toolchain: proj|top> <script>: one launch on $w/<label>/top/proj
+      launch_case() {
+        local c="$w/$1"; mkdir -p "$c/top/proj" "$c/work"; : > "$w/calls.log"; : > "$c/trust-empty"
+        echo 'leanprover/lean4:v4.0.0-ideil-not-installed' > "$c/top/$([ "$2" = top ] || echo proj/)lean-toolchain"
+        printf 'def a := 1\n' > "$c/top/proj/A.lean"; printf 'import Lake\nopen Lake DSL\npackage proj\n' > "$c/top/proj/lakefile.lean"
+        run "$3" "$c/work" "ELAN_HOME=$w/elan IDEIL_TRUST=$c/trust-empty PATH=/usr/bin:/bin:/usr/sbin:/sbin" "$c/top/proj" || return 1
+        if [ -s "$w/calls.log" ] || [ -s "$c/trust-empty" ]; then
+          echo "t1b: FAIL (launch-elan $1: before trust, elan's tools ran or a record was written:"; sed 's/^/    /' "$w/calls.log" "$c/trust-empty"; echo ")"
+          fail=1; return 1
+        fi
+      }
+      ok=1
+      launch_case folder proj t1b_launch_elan || ok=0
+      launch_case parent top t1b_launch_elan || ok=0
+      sed "s|@OUT@|$w/term|g" tests/gui/t1b_launch_elan_term.txt > "$w/t1b_launch_elan_term.txt"; mkdir -p "$w/term/work"
+      cp "$w/t1b_launch_elan_term.txt" "$w/term/work/"
+      if launch_case term proj t1b_launch_elan_term; then
+        tpath="$(sed -n 's/^PATH=//p' "$w/term/path.txt")"; tver="$(cat "$w/term/leanver.txt" 2>/dev/null)"
+        bad="$(echo "$tpath" | tr ':' '\n' | grep -E "^$w/term/top|/toolchains/" | grep -vF "/toolchains/$own/bin")"
+        if [ -z "$tpath" ] || [ -n "$bad" ] || ! echo "$tver" | grep -qF "Lean (version $(sed 's/.*:v//' lean-toolchain),"; then
+          echo "t1b: FAIL (launch-elan term: PATH entries '$(echo $bad)', lean --version '$tver')"; fail=1; ok=0
+        fi
+      else ok=0; fi
+      [ "$ok" = 1 ] && { summary="$summary(no elan call before trust: folder, parent, terminal)"; rm -rf "$w"; }
+      # FX-TR2c end
       unset GUI_DRIVE_BIN ;;
     # FX-TR2b end
     # BP4c begin

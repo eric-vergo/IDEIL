@@ -15,10 +15,19 @@ format characters, which take no room. IDEiL draws each of them as a visible one
 panel, as VS Code's `editor.unicodeHighlight` and `editor.renderControlCharacters` do.
 
 * `kind?`: the class of a character. Bidirectional (`Kind.bidi`): Unicode's `Bidi_Control` set,
-  U+061C, U+200E, U+200F, U+202A–U+202E, U+2066–U+2069. Invisible (`Kind.invisible`): U+200B–U+200D,
-  U+2060–U+2064, U+FEFF.
+  U+061C, U+200E, U+200F, U+202A–U+202E, U+2066–U+2069. Invisible (`Kind.invisible`): characters
+  that show as nothing (or as a blank) in a name or a line of text, so that the text reads as
+  another: the format characters U+200B–U+200D, U+2060–U+2064, U+FEFF; the soft hyphen U+00AD; the
+  combining grapheme joiner U+034F; the Hangul fillers U+115F, U+1160, U+3164, U+FFA0; the Khmer
+  inherent vowels U+17B4, U+17B5; the Mongolian vowel separator U+180E; the line and paragraph
+  separators U+2028, U+2029; the tag characters U+E0000–U+E007F.
 * `marker`, `markerOf`: the glyph a cell shows instead (`⇄` bidirectional, `▯` invisible); one
   cell wide everywhere (`Ideil.Term.charWidth` gives every such character one cell).
+* `controlShown`: the glyph for a C0 control character or DEL, as VS Code's
+  `editor.renderControlCharacters` draws them: the character's picture from Unicode's Control
+  Pictures block (`␇` for BEL, `␛` for ESC, `␡` for DEL), a tab as a blank. This set, with the C1
+  controls and the flagged characters, is what every name and every line of text shows marked
+  (`Ideil.Term.Screen.safeChar`, the editor's painter).
 * `describe`: `U+202E RIGHT-TO-LEFT OVERRIDE`, for messages.
 * `Scan`: the per-line counts of a document, brought up to date by reading only the lines that
   changed (the common prefix and suffix of the old and new line arrays are kept), and the summary
@@ -44,10 +53,13 @@ deriving BEq, Repr, Inhabited
 /-- The class of `c`, `none` for every other character. -/
 def kind? (c : Char) : Option Kind :=
   let n := c.toNat
-  if n < 0x61C then none
+  if n < 0xAD then none
   else if n == 0x61C || n == 0x200E || n == 0x200F || (0x202A ≤ n && n ≤ 0x202E) ||
       (0x2066 ≤ n && n ≤ 0x2069) then some .bidi
-  else if (0x200B ≤ n && n ≤ 0x200D) || (0x2060 ≤ n && n ≤ 0x2064) || n == 0xFEFF then
+  else if (0x200B ≤ n && n ≤ 0x200D) || (0x2060 ≤ n && n ≤ 0x2064) || n == 0xFEFF ||
+      n == 0xAD || n == 0x34F || n == 0x115F || n == 0x1160 || n == 0x17B4 || n == 0x17B5 ||
+      n == 0x180E || n == 0x2028 || n == 0x2029 || n == 0x3164 || n == 0xFFA0 ||
+      (0xE0000 ≤ n && n ≤ 0xE007F) then
     some .invisible
   else none
 
@@ -65,10 +77,28 @@ def markerOf (c : Char) : Char :=
   | some k => marker k
   | none => c
 
+/-- The glyph shown for a C0 control character or DEL `c` (and `c` itself for any other): a tab
+as a blank (it is layout, as in VS Code), DEL as `␡` (U+2421), any other as its picture in
+Unicode's Control Pictures block, U+2400 plus its code (`␀` … `␟`: `␇` for BEL, `␛` for ESC), as
+VS Code's `editor.renderControlCharacters` draws them. -/
+def controlShown (c : Char) : Char :=
+  let n := c.toNat
+  if c == '\t' then ' '
+  else if n == 0x7f then '\u2421'
+  else if n < 0x20 then Char.ofNat (0x2400 + n)
+  else c
+
 /-- The Unicode name of a flagged character (`""` for any other). -/
 def name (c : Char) : String :=
   match c.toNat with
+  | 0x00AD => "SOFT HYPHEN"
+  | 0x034F => "COMBINING GRAPHEME JOINER"
   | 0x061C => "ARABIC LETTER MARK"
+  | 0x115F => "HANGUL CHOSEONG FILLER"
+  | 0x1160 => "HANGUL JUNGSEONG FILLER"
+  | 0x17B4 => "KHMER VOWEL INHERENT AQ"
+  | 0x17B5 => "KHMER VOWEL INHERENT AA"
+  | 0x180E => "MONGOLIAN VOWEL SEPARATOR"
   | 0x200B => "ZERO WIDTH SPACE"
   | 0x200C => "ZERO WIDTH NON-JOINER"
   | 0x200D => "ZERO WIDTH JOINER"
@@ -88,8 +118,12 @@ def name (c : Char) : String :=
   | 0x2067 => "RIGHT-TO-LEFT ISOLATE"
   | 0x2068 => "FIRST STRONG ISOLATE"
   | 0x2069 => "POP DIRECTIONAL ISOLATE"
+  | 0x2028 => "LINE SEPARATOR"
+  | 0x2029 => "PARAGRAPH SEPARATOR"
+  | 0x3164 => "HANGUL FILLER"
   | 0xFEFF => "ZERO WIDTH NO-BREAK SPACE"
-  | _ => ""
+  | 0xFFA0 => "HALFWIDTH HANGUL FILLER"
+  | n => if 0xE0000 ≤ n && n ≤ 0xE007F then "TAG CHARACTER" else ""
 
 /-- `U+XXXX` (at least four upper-case digits) and the name: `U+202E RIGHT-TO-LEFT OVERRIDE`. -/
 def describe (c : Char) : String :=
@@ -103,29 +137,41 @@ def describe (c : Char) : String :=
 @[inline] private def byteAt (s : String) (i : Nat) : UInt8 :=
   if h : (⟨i⟩ : String.Pos.Raw) < s.rawEndPos then s.getUTF8Byte ⟨i⟩ h else 0
 
+/-- Whether byte `b` can start a flagged character's encoding (`C2`, `CD`, `D8`, `E1`, `E2`, `E3`,
+`EF`, `F3`); every other byte (ASCII, continuation bytes, other lead bytes) is passed over with one
+read. -/
+@[inline] private def leadOf (b : UInt8) : Bool :=
+  b == 0xC2 || b == 0xCD || b == 0xD8 || b == 0xE1 || b == 0xE2 || b == 0xE3 || b == 0xEF ||
+    b == 0xF3
+
 /-- Whether a flagged character's encoding starts at byte `i` of `s`. -/
 @[inline] private def startsAt (s : String) (i : Nat) : Bool :=
   let b := byteAt s i
-  if b < 0xD8 then false else
   let c := byteAt s (i + 1)
   let d := byteAt s (i + 2)
-  (b == 0xD8 && c == 0x9C) || (b == 0xEF && c == 0xBB && d == 0xBF) ||
-    (b == 0xE2 && c == 0x80 && ((0x8B ≤ d && d ≤ 0x8F) || (0xAA ≤ d && d ≤ 0xAE))) ||
-    (b == 0xE2 && c == 0x81 && ((0xA0 ≤ d && d ≤ 0xA4) || (0xA6 ≤ d && d ≤ 0xA9)))
+  (b == 0xC2 && c == 0xAD) || (b == 0xCD && c == 0x8F) || (b == 0xD8 && c == 0x9C) ||
+    (b == 0xE1 && ((c == 0x85 && (d == 0x9F || d == 0xA0)) || (c == 0x9E && (d == 0xB4 ||
+      d == 0xB5)) || (c == 0xA0 && d == 0x8E))) ||
+    (b == 0xE2 && c == 0x80 && ((0x8B ≤ d && d ≤ 0x8F) || (0xA8 ≤ d && d ≤ 0xAE))) ||
+    (b == 0xE2 && c == 0x81 && ((0xA0 ≤ d && d ≤ 0xA4) || (0xA6 ≤ d && d ≤ 0xA9))) ||
+    (b == 0xE3 && c == 0x85 && d == 0xA4) ||
+    (b == 0xEF && ((c == 0xBB && d == 0xBF) || (c == 0xBE && d == 0xA0))) ||
+    (b == 0xF3 && c == 0xA0 && (d == 0x80 || d == 0x81))
 
-/-- Whether a flagged character starts at a byte of `s` from `i` on. Bytes below `0xD8` (every
-ASCII byte and every continuation byte) are passed over with one read. -/
+/-- Whether a flagged character starts at a byte of `s` from `i` on. A byte that cannot start one
+(`leadOf`) is passed over with one read. -/
 private def holdsFrom (s : String) (i : Nat) : Bool :=
   if h : i < s.utf8ByteSize then
-    if s.getUTF8Byte ⟨i⟩ h < 0xD8 then holdsFrom s (i + 1)
+    if !leadOf (s.getUTF8Byte ⟨i⟩ h) then holdsFrom s (i + 1)
     else startsAt s i || holdsFrom s (i + 1)
   else false
 termination_by s.utf8ByteSize - i
 
-/-- Whether `line` holds a flagged character, read from its UTF-8 bytes (`D8 9C` U+061C;
-`E2 80 8B`–`8F`, `E2 80 AA`–`AE`, `E2 81 A0`–`A4`, `E2 81 A6`–`A9`; `EF BB BF` U+FEFF): a loop
-over the bytes with no allocation, so a line without any (nearly every line, Unicode notation
-included) costs one pass over its bytes. -/
+/-- Whether `line` holds a flagged character, read from its UTF-8 bytes (`C2 AD` U+00AD; `CD 8F`
+U+034F; `D8 9C` U+061C; `E1 85 9F`, `E1 85 A0`, `E1 9E B4`, `E1 9E B5`, `E1 A0 8E`; `E2 80 8B`–`8F`,
+`E2 80 A8`–`AE`, `E2 81 A0`–`A4`, `E2 81 A6`–`A9`; `E3 85 A4` U+3164; `EF BB BF` U+FEFF, `EF BE A0`
+U+FFA0; `F3 A0 80`, `F3 A0 81` the tags): a loop over the bytes with no allocation, so a line
+without any (nearly every line, Unicode notation included) costs one pass over its bytes. -/
 def mayHold (line : String) : Bool := holdsFrom line 0
 
 /-- How many flagged characters `line` holds. -/

@@ -290,11 +290,26 @@ def stampOf (t now : Nat) : IO String := do
     return s!"{d.day.val} {months[d.month.val.toNat - 1]!} {hm}"
   catch _ => return "an earlier session"
 
+/-- The copy `p` when it belongs to a workspace root that no longer exists (a folder deleted or
+moved since): a file's or an untitled tab's copy, read and decoded; `none` for any other (its root
+exists, it has none, it is the scratchpad's, or it cannot be read). Never throws. -/
+def orphan? (p : System.FilePath) : IO (Option Ideil.UI.Backup) := do
+  try
+    let .ok r := Ideil.UI.Backup.headerRoot (← readHead p) | return none
+    if r.isEmpty || (← Ideil.Rt.IO.fileExists r) then return none
+    match ← readCopy p with
+    | .ok (some b) => return if b.kind == .scratch then none else some b
+    | _ => return none
+  catch _ => return none
+
 /-- The copies of the workspace root `root` (canonical; `""`: no folder) in this process's recovery
 directory, ready to restore (`State.applyBackups`): each with its file as it is on disk now, and
 the copies refused (`readCopy`), set aside (`setAside`), with their reasons. Of a copy of another
 root only the header is read (`readCopy` with the root), so a start does not read the texts of the
-copies other workspaces keep. -/
+copies other workspaces keep. A window without a folder (`root = ""`) also takes the file and
+untitled copies of roots that no longer exist (`orphan?`), as VS Code restores the backups of a
+folder that is gone in an empty window: such a copy is shown, with its notice, instead of staying
+in the folder for good, and it goes once its tab is saved or closed without saving. -/
 def loadFor (root : String) : IO (Array Ideil.UI.RestoreItem × Array String) := do
   let some d ← dir | return (#[], #[])
   let temp ← inTemp d
@@ -306,20 +321,25 @@ def loadFor (root : String) : IO (Array Ideil.UI.RestoreItem × Array String) :=
     unless isCopyName n do continue
     let p := d / n
     -- the header alone first: a copy of another workspace is not read further
-    match ← readCopy p (some root) with
-    | .error why =>
-      setAside p
-      refused := refused.push s!"{n}: {why}"
-    | .ok none => continue
-    | .ok (some b) =>
-      let (disk, diskMtime) ← if b.kind != .file then pure (none, none) else
-        try
-          if !(← Ideil.Rt.IO.fileExists b.path) then pure (none, none) else
-          let m ← Ideil.Core.Document.mtimeOf b.path
-          pure (some (← Ideil.Rt.IO.readFile b.path), m)
-        catch _ => pure (none, ← try Ideil.Core.Document.mtimeOf b.path catch _ => pure none)
-      items := items.push
-        { backup := b, copy := p.toString, disk, diskMtime, stamp := ← stampOf b.time now, temp }
+    let b ← match ← readCopy p (some root) with
+      | .error why =>
+        setAside p
+        refused := refused.push s!"{n}: {why}"
+        continue
+      | .ok none =>
+        if !root.isEmpty then continue
+        match ← orphan? p with
+        | some b => pure b
+        | none => continue
+      | .ok (some b) => pure b
+    let (disk, diskMtime) ← if b.kind != .file then pure (none, none) else
+      try
+        if !(← Ideil.Rt.IO.fileExists b.path) then pure (none, none) else
+        let m ← Ideil.Core.Document.mtimeOf b.path
+        pure (some (← Ideil.Rt.IO.readFile b.path), m)
+      catch _ => pure (none, ← try Ideil.Core.Document.mtimeOf b.path catch _ => pure none)
+    items := items.push
+      { backup := b, copy := p.toString, disk, diskMtime, stamp := ← stampOf b.time now, temp }
   return (items, refused)
 
 end Ideil.Project.Recovery

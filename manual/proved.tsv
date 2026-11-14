@@ -25,6 +25,7 @@ Ideil.Core.Color	IdeilProofs.Core.Color	The contrast solver and hex colours	solv
 Ideil.Core.Color	IdeilProofs.Core.Color	The contrast solver and hex colours	solveL_ok_meets
 Ideil.Core.Color	IdeilProofs.Core.Color	The contrast solver and hex colours	solveL_unreachable
 Ideil.Core.Color	IdeilProofs.UI.ThemeRecipe	The theme recipe's Fix and seeds	fixPairIn_fixed
+Ideil.Core.Invisible	IdeilProofs.Core.Invisible	Bidirectional and invisible characters	controlShown_safe
 Ideil.Core.Invisible	IdeilProofs.Core.Invisible	Bidirectional and invisible characters	isFlagged_iff
 Ideil.Core.Invisible	IdeilProofs.Core.Invisible	Bidirectional and invisible characters	markerOf_not_flagged
 Ideil.Core.Invisible	IdeilProofs.Term.Screen	Characters of the terminal editor's cells, and moved chrome	safeChar_safe
@@ -80,6 +81,7 @@ Ideil.Rt.IO	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntr
 Ideil.Rt.IO	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_follow
 Ideil.Rt.IO	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_list
 Ideil.Term.ColorQuery	IdeilProofs.Term.ColorQuery	The terminal's colour answers	reply_color_bounds
+Ideil.Term.Screen	IdeilProofs.Term.Screen	Characters of the terminal editor's cells, and moved chrome	safeChar_blank
 Ideil.Term.Screen	IdeilProofs.Term.Screen	Characters of the terminal editor's cells, and moved chrome	safeChar_safe
 Ideil.Term.Screen	IdeilProofs.Term.Screen	Characters of the terminal editor's cells, and moved chrome	translate_zero
 Ideil.UI.BackupText	IdeilProofs.UI.BackupText	Reading recovery copies back	decode_valid

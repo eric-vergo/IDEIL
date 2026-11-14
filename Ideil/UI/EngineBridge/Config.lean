@@ -183,6 +183,13 @@ workspace's root, else the loose file, is not in restricted mode: `Project.Trust
 def engineAllowed (path : System.FilePath) : IO Bool := do
   return (← Project.Trust.forWorkspace path).permits .engine
 
+/-- The trust gate of an engine for `path`: throws `Trust.refusal .engine` unless `engineAllowed`,
+asked again (the path made canonical at that moment) before every start of the engine's process,
+every restart and every text it elaborates, so a trusted folder replaced by a link to an untrusted
+one runs nothing from then on. -/
+def engineGate (path : System.FilePath) : IO Unit := do
+  unless ← engineAllowed path do throw (IO.userError (Trust.refusal .engine))
+
 /-- Why the editor's own process must not elaborate a file of the project `info` describes with the
 embedded engine: its imports bring precompiled libraries (Lake's plugins, `extern_lib`s) that a
 process without the shared Lean runtime cannot load (`ProjectInfo.hostsPlugins`), so their code
@@ -202,14 +209,10 @@ def embeddedRefusal? (info : Project.ProjectInfo) (precompiles : Bool := false) 
     where running it could stop IDEiL; the supervised engine (IDEIL_ENGINE=supervised, the \
     default) checks this file"
 
-/-- Create the engine of `kind` for `path`, Lake-project aware. Throws `Trust.refusal .engine`,
-before anything runs, when `engineAllowed` says no. `.supervised` throws when the worker cannot
-be started (`openOp` then falls back to embedded). The embedded engine refuses a file whose
-imports bring precompiled code it cannot load (`embeddedRefusal?`), before anything is elaborated:
-it runs in the editor's own process. -/
-def createEngine (cfg : Config) (kind : EngineKind) (path : System.FilePath) :
+/-- `createEngine` without its first check and the restart's gate (the worker and server starts
+get theirs here). -/
+private def createUngated (cfg : Config) (kind : EngineKind) (path : System.FilePath) :
     IO (Engine.Engine × Project.ProjectInfo) := do
-  unless ← engineAllowed path do throw (IO.userError (Trust.refusal .engine))
   match kind with
   | .embedded =>
     -- show `#eval` results computed by `Ideil.Rt.Interp` (IDEIL_INTERP=off disables)
@@ -224,10 +227,30 @@ def createEngine (cfg : Config) (kind : EngineKind) (path : System.FilePath) :
     -- this engine runs in the app's process: the scratchpad refuses `#eval`
     -- (a runaway one would grow the app without a cap; `ideil-engine --engine embedded` keeps it)
     return ({ eng with evalScratch := Engine.guardEmbeddedScratch eng.evalScratch }, info)
-  | .external => Project.createExternal path
+  | .external => Project.createExternal path (gate := engineGate path)
   -- the worker shows `#eval` results the same way (`--interp`; it inherits IDEIL_INTERP)
   | .supervised =>
     Project.createSupervised path (skipKernelTC := cfg.kernel.skipsCpp) (interp := true)
+      (gate := engineGate path)
+
+/-- Create the engine of `kind` for `path`, Lake-project aware. Throws `Trust.refusal .engine`,
+before anything runs, when `engineAllowed` says no; the engine asks the same gate
+(`engineGate`) before every later start of its worker or server, before every restart and before
+every text it is given to elaborate (`openDoc`, `update`).
+`.supervised` throws when the worker cannot be started (`openOp` then falls back to embedded).
+The embedded engine refuses a file whose
+imports bring precompiled code it cannot load (`embeddedRefusal?`), before anything is elaborated:
+it runs in the editor's own process. -/
+def createEngine (cfg : Config) (kind : EngineKind) (path : System.FilePath) :
+    IO (Engine.Engine × Project.ProjectInfo) := do
+  engineGate path
+  let (eng, info) ← createUngated cfg kind path
+  -- a text given to an engine is elaborated (in IDEiL's own process for the built-in engine): a
+  -- file reloaded after its folder was replaced by a link to an untrusted one is refused too
+  return ({ eng with
+    openDoc := fun p t => do engineGate path; eng.openDoc p t
+    update := fun v t => do engineGate path; eng.update v t
+    restart := do engineGate path; eng.restart }, info)
 
 /-- The message when the supervised engine cannot be started. -/
 def supervisedFallbackMessage (e : String) : String :=

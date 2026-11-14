@@ -173,6 +173,9 @@ inductive AppMsg where
   /-- `AppJob.grantTrust`: the subjects recorded as trusted (`ok = false`: no trust file, or it
   could not be written). -/
   | trustGranted (paths : Array String) (ok : Bool)
+  /-- `AppJob.revokeTrust`: the records removed (`ok = false`: no trust file, or it could not be
+  written). -/
+  | trustRevoked (records : Array String) (ok : Bool)
   -- the auto-blueprint (`Ideil/UI/RunAutoBlueprint.lean`)
   /-- `AppJob.autoBlueprint root` finished (`ok = false`: refused or failed); `message` is the
   message line's text. -/

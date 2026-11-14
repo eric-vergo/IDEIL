@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Term.Screen
+import IdeilProofs.Core.Invisible
 
 /-!
 # Characters of the terminal editor's cells, and moved chrome
@@ -24,6 +25,7 @@ that say so are not always equal (a move that would take an op's fields below 0 
 
 * `IdeilProofs.Term.Screen.safeChar_safe`: the character shown is no control and no flagged
   character.
+* `IdeilProofs.Term.Screen.safeChar_blank`: a blank is shown only for a blank or a tab.
 * `IdeilProofs.Term.Screen.translate_zero`: moving an op by nothing gives it back.
 -/
 
@@ -42,7 +44,10 @@ theorem safeChar_safe (ch : Char) :
   intro c
   simp only [c, Screen.safeChar]
   split
-  · simp [isFlagged, kind?]
+  · rename_i h
+    simp only [Bool.or_eq_true, decide_eq_true_eq, beq_iff_eq] at h
+    obtain ⟨a, b, d, e, _⟩ := IdeilProofs.Core.Invisible.controlShown_safe ch h
+    exact ⟨a, b, d, e⟩
   · split
     · simp [isFlagged, kind?]
     · rename_i h1 h2
@@ -54,6 +59,23 @@ theorem safeChar_safe (ch : Char) :
         cases k <;> simp [marker, isFlagged, kind?]
       · rename_i hk
         refine ⟨by omega, by omega, by omega, by simp [isFlagged, hk]⟩
+
+/-- A cell shows a blank only for a blank or a tab: no control character, no line separator, no
+soft hyphen and no other marked character reads as a plain space. -/
+theorem safeChar_blank (ch : Char) (h : Screen.safeChar ch = ' ') : ch = ' ' ∨ ch = '\t' := by
+  open Ideil.Core.Invisible in
+  simp only [Screen.safeChar] at h
+  split at h
+  · rename_i hc
+    simp only [Bool.or_eq_true, decide_eq_true_eq, beq_iff_eq] at hc
+    exact Or.inr ((IdeilProofs.Core.Invisible.controlShown_safe ch hc).2.2.2.2 h)
+  · split at h
+    · exact absurd h (by decide)
+    · unfold markerOf at h
+      split at h
+      · rename_i k _
+        cases k <;> exact absurd h (by decide)
+      · exact Or.inl h
 
 /-- An ordinary character is shown as itself. -/
 example : Screen.safeChar 'a' = 'a' := by

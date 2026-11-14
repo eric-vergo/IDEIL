@@ -15,19 +15,25 @@ what is drawn in place of such a character cannot reorder or hide text.
 
 * `IdeilProofs.Core.Invisible.isFlagged_iff`: the flagged characters, by code point.
 * `IdeilProofs.Core.Invisible.markerOf_not_flagged`: what `markerOf` returns is never flagged.
+* `IdeilProofs.Core.Invisible.controlShown_safe`: what `controlShown` returns for a C0 control or
+  DEL is no control character, not flagged, and not a blank unless the character was a tab.
 -/
 
 namespace IdeilProofs.Core.Invisible
 
 open Ideil.Core.Invisible
 
-/-- The flagged characters are exactly U+061C, U+200B–U+200F, U+202A–U+202E, U+2060–U+2064,
-U+2066–U+2069 and U+FEFF. -/
+/-- The flagged characters are exactly U+00AD, U+034F, U+061C, U+115F, U+1160, U+17B4, U+17B5,
+U+180E, U+200B–U+200F, U+2028–U+202E, U+2060–U+2064, U+2066–U+2069, U+3164, U+FEFF, U+FFA0 and
+U+E0000–U+E007F. -/
 theorem isFlagged_iff (c : Char) :
     isFlagged c = true ↔
-      c.toNat = 0x061C ∨ (0x200B ≤ c.toNat ∧ c.toNat ≤ 0x200F) ∨
-        (0x202A ≤ c.toNat ∧ c.toNat ≤ 0x202E) ∨ (0x2060 ≤ c.toNat ∧ c.toNat ≤ 0x2064) ∨
-        (0x2066 ≤ c.toNat ∧ c.toNat ≤ 0x2069) ∨ c.toNat = 0xFEFF := by
+      c.toNat = 0x00AD ∨ c.toNat = 0x034F ∨ c.toNat = 0x061C ∨ c.toNat = 0x115F ∨
+        c.toNat = 0x1160 ∨ c.toNat = 0x17B4 ∨ c.toNat = 0x17B5 ∨ c.toNat = 0x180E ∨
+        (0x200B ≤ c.toNat ∧ c.toNat ≤ 0x200F) ∨ (0x2028 ≤ c.toNat ∧ c.toNat ≤ 0x202E) ∨
+        (0x2060 ≤ c.toNat ∧ c.toNat ≤ 0x2064) ∨ (0x2066 ≤ c.toNat ∧ c.toNat ≤ 0x2069) ∨
+        c.toNat = 0x3164 ∨ c.toNat = 0xFEFF ∨ c.toNat = 0xFFA0 ∨
+        (0xE0000 ≤ c.toNat ∧ c.toNat ≤ 0xE007F) := by
   simp only [isFlagged, kind?]
   split
   · simp only [Option.isSome_none, Bool.false_eq_true, false_iff]
@@ -61,5 +67,53 @@ theorem markerOf_not_flagged (c : Char) : isFlagged (markerOf c) = false := by
 /-- The right-to-left override is flagged and drawn as `⇄`. -/
 example : isFlagged '\u202E' = true ∧ markerOf '\u202E' = '⇄' := by
   decide
+
+/-- The soft hyphen and the line separator, which show as nothing in a name, are flagged and
+drawn as `▯`. -/
+example : markerOf '\u00AD' = '▯' ∧ markerOf '\u2028' = '▯' := by
+  decide
+
+/-- Every control picture `controlShown` uses lies in Unicode's Control Pictures block: the
+character made from U+2400 plus a C0 code is that code point. -/
+private theorem picture_toNat : ∀ n, n < 0x20 → (Char.ofNat (0x2400 + n)).toNat = 0x2400 + n := by
+  decide
+
+/-- For a C0 control character or DEL `c`, the glyph `controlShown` gives is not a control
+character (below U+0020, DEL, U+0080 to U+009F) and not flagged, and it is a blank only for a
+tab: no other control shows as a plain space or as nothing. -/
+theorem controlShown_safe (c : Char) (h : c.toNat < 0x20 ∨ c.toNat = 0x7f) :
+    let d := controlShown c
+    0x20 ≤ d.toNat ∧ d.toNat ≠ 0x7f ∧ ¬ (0x80 ≤ d.toNat ∧ d.toNat < 0xa0) ∧
+      isFlagged d = false ∧ (d = ' ' → c = '\t') := by
+  intro d
+  simp only [d, controlShown]
+  split
+  · rename_i ht
+    simp only [beq_iff_eq] at ht
+    exact ⟨by decide, by decide, by decide, by decide, fun _ => ht⟩
+  · split
+    · exact ⟨by decide, by decide, by decide, by decide, fun he => absurd he (by decide)⟩
+    · split
+      · rename_i _ _ hl
+        have hp := picture_toNat c.toNat hl
+        refine ⟨by omega, by omega, by omega, ?_, ?_⟩
+        · simp only [isFlagged, kind?, hp]
+          split
+          · rfl
+          · split
+            · rename_i hb
+              simp only [Bool.or_eq_true, beq_iff_eq, Bool.and_eq_true, decide_eq_true_eq] at hb
+              omega
+            · split
+              · rename_i hi
+                simp only [Bool.or_eq_true, beq_iff_eq, Bool.and_eq_true, decide_eq_true_eq] at hi
+                omega
+              · rfl
+        · intro he
+          have h32 : (Char.ofNat (0x2400 + c.toNat)).toNat = 32 := by rw [he]; rfl
+          omega
+      · rename_i h1 h2 h3
+        simp only [beq_iff_eq] at h2
+        omega
 
 end IdeilProofs.Core.Invisible

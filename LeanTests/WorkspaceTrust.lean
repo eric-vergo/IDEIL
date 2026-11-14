@@ -67,6 +67,7 @@ def jobTable : List (AppJob × Effect) :=
    (.webTabEval 1 "t" "1", .inProcess), (.readThemeFile, .inProcess), (.serveDocs, .inProcess),
    (.pageDecls 1 p "a.html" "a", .inProcess), (.findOwnSource "a.lean" 1, .inProcess),
    (.checkTrust p true, .inProcess), (.grantTrust #["/w"], .inProcess),
+   (.revokeTrust #["/w"], .inProcess),
    (.autoBlueprint p, .blueprint),
    -- BP4 begin
    (.codeSite p false, .blueprint), (.codeSiteCheck p, .inProcess), (.serveCodeSite p p, .site),
@@ -105,8 +106,8 @@ private def coversCtors (xs : List Nat) (n : Nat) : Bool := (List.range n).all x
 
 /-- The predicate and the classification against the tables. -/
 def predicate (check : Check) : IO Unit := do
-  check "TR6 tables: a sample of every constructor (Cmd 16, AppJob 59, BlueprintOp 6)"
-    (coversCtors (cmdTable.map (·.1.ctorIdx)) 16 && coversCtors (jobTable.map (·.1.ctorIdx)) 59 &&
+  check "TR6 tables: a sample of every constructor (Cmd 16, AppJob 60, BlueprintOp 6)"
+    (coversCtors (cmdTable.map (·.1.ctorIdx)) 16 && coversCtors (jobTable.map (·.1.ctorIdx)) 60 &&
      coversCtors (blueprintTable.map (·.1.ctorIdx)) 6) ""
   let wrong := cmdTable.filter fun (c, e) => c.effect != e
   check "TR6 Cmd.effect: every command classified as the table says" wrong.isEmpty

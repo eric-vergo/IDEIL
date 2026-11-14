@@ -181,15 +181,17 @@ def ownLean : IO (String × Option String) := do
 
 /-- An engine that runs Lean's language server for `file` in its project, on the workspace's
 `route` (the list in the module docstring), with the project's info. `goalTimeoutMs` is the time
-bound of one goal request, in milliseconds. -/
-def createExternal (file : System.FilePath) (goalTimeoutMs : Nat := 5000) :
-    IO (Engine.Engine × ProjectInfo) := do
+bound of one goal request, in milliseconds. `gate` is asked before every start of the server
+(`External.Config.gate`). -/
+def createExternal (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
+    (gate : IO Unit := pure ()) : IO (Engine.Engine × ProjectInfo) := do
   match ← engineWorkspace? file with
   | none =>
     -- a loose file: IDEiL's own toolchain by full path, never elan's default channel (which
     -- can mean the network); `lean` from PATH only when that toolchain is not found
     let (lean, warning?) ← ownLean
-    let st ← Engine.External.start { cwd := some (← fileDir file), goalTimeoutMs, leanCmd := lean }
+    let st ← Engine.External.start
+      { cwd := some (← fileDir file), goalTimeoutMs, leanCmd := lean, gate }
     return (Engine.External.Nav.extend st (Engine.External.engineOf st), { warning? })
   | some ws =>
     let r ← route ws
@@ -221,7 +223,7 @@ def createExternal (file : System.FilePath) (goalTimeoutMs : Nat := 5000) :
       | .beam .. | .plain _ => if miss.isEmpty then lakeServerEnv ws else pure #[]
       | _ => pure #[]
     let st ← Engine.External.start { leanCmd := lean, serverArgs := args, cwd := some cwd, env,
-                                     goalTimeoutMs, label, toolchain := tag.getD "" }
+                                     goalTimeoutMs, label, toolchain := tag.getD "", gate }
     let eng := Engine.External.Nav.extend st (Engine.External.engineOf st)
     let eng := match r with
       | .beam .. => Engine.Beam.extend st eng
@@ -290,14 +292,15 @@ def createEmbedded (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
 
 /-- The supervised engine for worker `cmd` (`SharedRuntime.workerCommand`) with the worker's own
 command line `args`: the launcher's arguments first, and the built-in engine as the fallback of a
-shared-runtime worker whose launch fails (`SharedRuntime.noteLaunchFailure` gives its message). -/
+shared-runtime worker whose launch fails (`SharedRuntime.noteLaunchFailure` gives its message).
+`gate` is asked before every start of a worker (`Supervised.State.gate`). -/
 def startWorker (cmd : Engine.SharedRuntime.WorkerCmd) (args : Array String)
-    (goalTimeoutMs : Nat) : IO Engine.Engine :=
+    (goalTimeoutMs : Nat) (gate : IO Unit := pure ()) : IO Engine.Engine :=
   let fallback? := cmd.fallback?.map fun exe =>
     { code := Engine.SharedRuntime.launchFailedCode, exe := exe.toString, args
       onSwitch := fun tail => some <$> Engine.SharedRuntime.noteLaunchFailure tail }
   Engine.Supervised.create cmd.exe (cmd.pre ++ args) goalTimeoutMs (fallback? := fallback?)
-    (note? := cmd.note?)
+    (note? := cmd.note?) (gate := gate)
 
 /-- The embedded engine in a worker process (`Engine.Supervised`): the shared-runtime worker,
 which loads Lake's plugins, or the built-in `ideil-engine --serve`
@@ -306,12 +309,13 @@ worker gets the result as arguments, so it never runs Lake itself. `interp`: the
 `#eval` results through `Ideil.Rt.Interp` (the editor's setting; the CLI passes `false`).
 `servePrecompiled?`: whether a later file of a project with precompiled libraries may start from
 the project record (default: only for a worker that cannot load plugins; see `startSetup`).
-`worker?`: the worker to run instead of `workerCommand`'s choice. Throws when the worker
-executable is missing (`Supervised.findWorker`). -/
+`worker?`: the worker to run instead of `workerCommand`'s choice. `gate`: asked before every
+start of a worker (`Supervised.State.gate`). Throws when the worker executable is missing
+(`Supervised.findWorker`). -/
 def createSupervised (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
     (skipKernelTC : Bool := false) (interp : Bool := true)
     (servePrecompiled? : Option Bool := none)
-    (worker? : Option Engine.SharedRuntime.WorkerCmd := none) :
+    (worker? : Option Engine.SharedRuntime.WorkerCmd := none) (gate : IO Unit := pure ()) :
     IO (Engine.Engine × ProjectInfo) := do
   let cmd ← match worker? with
     | some w => pure w
@@ -319,7 +323,7 @@ def createSupervised (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
   let base : Engine.Worker.Args := { skipKernelTC, interp, goalTimeoutMs }
   match ← engineWorkspace? file with
   | none =>
-    return (← startWorker cmd base.toList goalTimeoutMs, {})
+    return (← startWorker cmd base.toList goalTimeoutMs gate, {})
   | some ws =>
     let hostsPlugins := cmd.shared
     let (r, fast) ← startSetup ws file
@@ -333,7 +337,7 @@ def createSupervised (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
     let args : Engine.Worker.Args :=
       { base with searchPath := r.searchPath, dynlibs := r.dynlibs, srcRoots,
                   plugins := r.plugins, options := r.options }
-    let eng ← startWorker cmd args.toList goalTimeoutMs
+    let eng ← startWorker cmd args.toList goalTimeoutMs gate
     let info : ProjectInfo :=
       { ws? := some ws, toolchainTag? := tag, warning?, setup? := some r, hostsPlugins }
     return (eng, ← withCheck info ws file fast)

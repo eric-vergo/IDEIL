@@ -177,6 +177,10 @@ structure State where
   /-- How often (ms) the worker's RSS is sampled while a scratch evaluation is
   pending (`IDEIL_SCRATCH_RSS_POLL_MS`, default 500). -/
   scratchPollMs : Nat := 500
+  /-- Asked before every worker start, the first and every replacement (a restart, a later
+  `openDoc`, a header change, the watchdog's): it throws when no worker may start now (the
+  folder's workspace trust), after the old worker was killed. -/
+  gate : IO Unit := pure ()
 
 /-- Appended to the status label while the worker has not said `hello`. -/
 def noAnswerTag : String := " [no answer]"
@@ -323,6 +327,7 @@ mutual
 with its waiter, reader and stderr tasks. Throws when the process cannot be started. -/
 partial def spawn (st : State) : IO Unit := do
   kill st
+  st.gate
   let gen ← st.client.nextGen
   st.client.stderrTail.set #[]
   st.sawOverflow.set false
@@ -664,12 +669,13 @@ def scratchRssCapFromEnv : IO (Option Nat) := do
 /-- The supervised engine running worker `exe`. `args`: the worker's command line after the
 executable (`Worker.Args.toList`, starting with `--serve`, after a launcher's own arguments).
 `fallback?`: the worker to run instead when this one cannot be launched (`Fallback`). `note?`: a
-message the engine's first status carries (`EngineStatus.note?`). Spawns the worker now; throws
+message the engine's first status carries (`EngineStatus.note?`). `gate`: asked before every
+worker start (`State.gate`). Spawns the worker now; throws
 when it cannot be started. -/
 def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat := 5000)
     (env : Array (String × Option String) := #[]) (helloMs? : Option Nat := none)
     (scratchRssCapMb? : Option (Option Nat) := none) (fallback? : Option Fallback := none)
-    (note? : Option String := none) : IO Engine := do
+    (note? : Option String := none) (gate : IO Unit := pure ()) : IO Engine := do
   let helloMs ← match helloMs? with
     | some n => pure n
     | none => envNat "IDEIL_WORKER_HELLO_MS" 10000
@@ -679,7 +685,7 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
     | none => scratchRssCapFromEnv
   let scratchPollMs ← envNat "IDEIL_SCRATCH_RSS_POLL_MS" 500
   let st : State := {
-    helloMs, env, helloWarned := ← IO.mkRef false
+    helloMs, env, gate, helloWarned := ← IO.mkRef false
     scratchRssCapMb, scratchPollMs := max 50 scratchPollMs
     cmd := ← IO.mkRef (exe.toString, args), fallback := ← IO.mkRef fallback?, goalTimeoutMs
     switching := ← IO.mkRef false, relaunch := ← IO.mkRef none

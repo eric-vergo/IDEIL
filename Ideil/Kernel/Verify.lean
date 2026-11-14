@@ -7,6 +7,7 @@ import LeanExport.Basic
 import Ideil.Kernel.Types
 import Ideil.Rt.IO
 import Ideil.Rt.Sysroot
+import Ideil.Rt.TestHooks
 
 /-!
 # On-save verified re-check
@@ -74,9 +75,11 @@ def exportNdjson (env : Environment) (names : Array Name) : IO String := do
   let (out, _) ← IO.FS.withIsolatedStreams (isolateStderr := false) (dumpConstants env names)
   return out
 
-/-- Path of a bundled checker: `$IDEIL_TOOLCHAIN/bin`, else the sysroot's `bin`. -/
+/-- Path of a bundled checker: the sysroot's `bin`; in the test build the toolchain hook's `bin`
+when it is set (`Ideil.Rt.TestHooks.Hook.toolchain`: the product runs no checker an environment
+variable names, since its answer is shown as a verified check). -/
 def checkerPath (exe : String) : IO System.FilePath := do
-  if let some tc ← IO.getEnv "IDEIL_TOOLCHAIN" then
+  if let some tc ← Ideil.Rt.TestHooks.get .toolchain then
     return (tc : System.FilePath) / "bin" / exe
   return (← Ideil.Rt.sysroot) / "bin" / exe
 

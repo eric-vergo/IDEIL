@@ -180,6 +180,9 @@ inductive AppJob where
   /-- Record `paths` as trusted, the answer to the prompt's **Trust** (`Project.Trust.grant`;
   synchronous; answer: `AppMsg.trustGranted`). -/
   | grantTrust (paths : Array String)
+  /-- Remove the trust `records` (`Project.Trust.revoke` each), the answer to **Stop Trusting** in
+  `Workspace: Manage Trust…` (synchronous; answer: `AppMsg.trustRevoked`). -/
+  | revokeTrust (records : Array String)
   -- the auto-blueprint (`Ideil/UI/RunAutoBlueprint.lean`)
   /-- Read the declarations of the Lake project at `root` from its build
   (`Project.AutoBlueprint.run`: a worker started for it, which imports the project's modules and

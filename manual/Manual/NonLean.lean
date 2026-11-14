@@ -1721,6 +1721,16 @@ file := "Test-suites-and-harness"
   `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository. Licence: Apache-2.0.
   Defines `UnsavedWorkTest`.
 
+: `tests/pty/test_trust_restart.py` (code)
+
+  Terminal tests that workspace trust is asked again whenever a project's code would run: a trusted
+  folder replaced by a link to an untrusted one while the app runs is in restricted mode at Restart
+  Engine and its reloaded file is not elaborated (supervised and built-in engine), and Workspace:
+  Manage Trust…'s Stop Trusting removes the record, ends the worker and runs nothing afterwards.
+  Why not Lean: Python because the tests drive the real `ideil` binary through a pseudo-terminal
+  from outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
+  equivalent in this repository. Licence: Apache-2.0. Defines `make_project`, `TrustAtRestartTest`.
+
 : `tests/pty/test_spawn_attrs.py` (code)
 
   Under a terminal's crash reporter (a stand-in: a Mach port set as this process's `EXC_CRASH`

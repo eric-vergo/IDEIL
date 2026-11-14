@@ -41,6 +41,11 @@ def envName : Hook → String
   | .guiBin => "IDEIL_GUI_BIN"
   | .blueprintGenerator => "IDEIL_BLUEPRINT_GENERATOR"
   | .trust => "IDEIL_TRUST"
+  | .toolchain => "IDEIL_TOOLCHAIN"
+  | .guiNoDialogs => "IDEIL_GUI_NO_DIALOGS"
+  | .webTestUrl => "IDEIL_WEB_TEST_URL"
+  | .webExternal => "IDEIL_WEB_EXTERNAL"
+  | .docsBase => "IDEIL_DOCS_BASE"
 
 /-- The table that reads the real variables. -/
 def table : Table where

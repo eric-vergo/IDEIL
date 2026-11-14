@@ -257,13 +257,15 @@ def lineChecks (check : Check) : IO Unit := do
     catch e => pure (toString e)
   check "LSP: maxBody" (r == "LSP message of 11 bytes (the limit is 10)") r
 
-/-- `safeChar` over the control ranges and their neighbours. -/
+/-- `safeChar` over the control ranges and their neighbours: a C0 control or DEL as its control
+picture (a tab as a blank), a C1 control as U+FFFD, the line separator as the invisible marker. -/
 def charChecks (check : Check) : IO Unit := do
   let cases : List (Nat × Char) :=
-    [(0, ' '), (0x1b, ' '), (0x1f, ' '), (0x20, ' '), (0x7e, '~'), (0x7f, ' '), (0x80, '�'),
-     (0x9f, '�'), (0xa0, ' '), (0x2028, ' ')]
+    [(0, '\u2400'), (0x07, '\u2407'), (0x09, ' '), (0x1b, '\u241B'), (0x1f, '\u241F'),
+     (0x20, ' '), (0x7e, '~'), (0x7f, '\u2421'), (0x80, '\uFFFD'), (0x9f, '\uFFFD'),
+     (0xa0, '\u00A0'), (0x2028, '▯')]
   let bad := cases.filter fun (n, want) => Screen.safeChar (Char.ofNat n) != want
-  check "safeChar: C0, DEL and C1" bad.isEmpty s!"{bad.map (·.1)}"
+  check "safeChar: C0, DEL, C1 and the line separator" bad.isEmpty s!"{bad.map (·.1)}"
 
 /-- The mode bits of `p` (`stat -f %Lp`), e.g. `600`. -/
 private def modeOf (p : System.FilePath) : IO String := do

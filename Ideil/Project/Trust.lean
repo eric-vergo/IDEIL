@@ -124,11 +124,19 @@ def gitTop? (root : System.FilePath) : IO (Option System.FilePath) := do
   let top ← gitSubject root
   return if ← (top / ".git").pathExists then some top else none
 
+/-- The records that cover path `p` (its own record, or a folder above it), in the store's order;
+none when trust is off. -/
+def recordsFor (p : System.FilePath) : IO (Array String) := do
+  let m ← mode
+  if m == .off then return #[]
+  let c ← canonical p
+  return (← entries m).filter (TrustStore.coversOne · c)
+
 /-- The subjects of a trust check of `path` (`AppJob.checkTrust`): for a workspace root
 (`file = false`) its Lake workspace's root and its repository's top, each when there is one; for
 a file its Lake workspace's root, else the file itself. One subject per canonical path (a Lake
 root that is also the repository's top is named once, as the Lake project), each with its level
-(`levelOf`). -/
+(`levelOf`) and the records that cover it (`recordsFor`). -/
 def subjectsOf (path : System.FilePath) (file : Bool) : IO (Array TrustSubject) := do
   let lake? ← (try engineWorkspace? path catch _ => pure none)
   let mut cands : Array (System.FilePath × TrustSubjectKind) := #[]
@@ -141,7 +149,7 @@ def subjectsOf (path : System.FilePath) (file : Bool) : IO (Array TrustSubject) 
   for (p, kind) in cands do
     let c ← canonical p
     unless out.any (·.path == c) do
-      out := out.push { path := c, kind, level := ← levelOf p }
+      out := out.push { path := c, kind, level := ← levelOf p, records := ← recordsFor p }
   return out
 
 /-- The trust store file in use; `none` when trust is off or there is no file. -/

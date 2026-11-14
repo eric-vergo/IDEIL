@@ -361,6 +361,11 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     for p in paths do
       ok := (← try Ideil.Project.Trust.grant p catch _ => pure false) && ok
     sh := pushEvent sh (.app (.trustGranted paths ok))
+  | .revokeTrust records =>
+    let mut ok := !records.isEmpty
+    for r in records do
+      ok := (← try Ideil.Project.Trust.revoke r catch _ => pure false) && ok
+    sh := pushEvent sh (.app (.trustRevoked records ok))
   -- web tabs, the site server, Reveal in Blueprint, the terminal's viewer
   | .webTabGo id verb => if let some go := pf.webTabGo then go id verb
   | .serveSite dir =>
