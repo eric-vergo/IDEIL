@@ -1,7 +1,7 @@
 # WP7-TX8 status: the web-view math renderer removed (LeAnTeX is the only engine)
 
 Branch `wt-tx8` in `/Users/eric/Github/IDEIL-wt-tx8`, from main `02d86e10` (FX-TX, TX6, DM3 merged); main merged at
-`575e298a`. Model: Opus. Spec: the task brief, `docs/PLAN-7.md` sections 1, 2, 3.5 "TX8", 4.2, 5, 6; FX-TX's
+`575e298a` and again at `23909ac4` (FX11). Model: Opus. Spec: the task brief, `docs/PLAN-7.md` sections 1, 2, 3.5 "TX8", 4.2, 5, 6; FX-TX's
 "For TX8" list (`docs/status/WP7-FX-TX.md`), QA-TX's answer 2 (`/tmp/ideil-qa/PASS-QA-TX.md`). Scratch `/tmp/tx8-*`.
 Decision file: `docs/decisions/WP7-TX8-web-math-removed.md`.
 
@@ -15,23 +15,27 @@ Decision file: `docs/decisions/WP7-TX8-web-math-removed.md`.
 - [x] 4. Bundle check, `m1_math` on LeAnTeX, the `math` probe without `pending`, `math_parity.sh --regen` refuses;
       ledgers, THIRD-PARTY, vendor notes (`457415c1`); decision file (`8ff2baed`).
 - [x] 5. Main merged (`575e298a`), rebuilt, tests and static checks re-run; the product bundle built before and after.
+- [x] 6. Main merged again (`23909ac4`, FX11); the TH15 frame digests of the `image` and `math` scenes re-recorded in
+      their own commit (`1bd4ef03`: FX11 had recorded them on main's tree; the same two scenes as the hit digests).
 
 ## Evidence
 
 - Build: `LEAN_NUM_THREADS=8 lake build --wfail ideil-gui-test ideil-test ideil-fuzz ideil-engine-test ideil-gui
   ideil ideil-product ideil-gui-product`: clean, on the merged head.
-- `ideil-gui-test` (whole stub suite, under a gate slot, merged head): 4,944 passed, 0 failed. Before the merge the
-  first run had 4 failures: the two hit digests this package changes (re-baselined, below) and two theme-designer
-  timing units (TH5b, TH18) at load 24-26, unrelated; TH18 alone at load 25 failed its p95 again (30.9 ms against
-  10); on the merged head every unit passed.
-- `ideil-test`: 1,078 passed, 0 failed. `ideil-fuzz --seed 7 --count 2000`: FUZZ PASS (48 targets); one earlier run
+- `ideil-gui-test` (whole stub suite, under a gate slot): 4,944 passed, 0 failed on the first merged head; on the
+  second (`23909ac4`) 5,155 passed, 2 failed: the TH15 guard for the `image` and `math` scenes (re-recorded, then
+  `IDEIL_TH15_ONLY=1` 27 passed, 0 failed) and TH18's designer budget (timing; alone at load 5: 31 passed, 0
+  failed). Before the first merge the first run had 4 failures: the two hit digests this package changes
+  (re-baselined) and two theme-designer timing units (TH5b, TH18) at load 24-26, unrelated.
+- `ideil-test`: 1,081 passed, 0 failed (second merged head). `ideil-fuzz --seed 7 --count 2000`: FUZZ PASS (48 targets); one earlier run
   failed an extremes timing under load and passed on the re-run.
 - Smoke flows (hidden background instances): `m1_math`, `m2_math`, `m2_markdown`, `m2_verso`, `m2_error`,
   `math_store`, `image`, `v7_image`, `markdown`, `v6_infoview`, `v6_1x`: all exit 0; `m1_math` and `m2_math` again
-  on the merged head.
+  on the first merged head, `m1_math` on the second.
 - Goldens (`gui-regress.sh --no-idle --flow golden`, watch mode honoured): all 12 PASS; the math goldens
-  `m2_golden_doc` and `m2_golden_preview` 0 px, `pane_math` 4 px and `v3_6_find` 18 px (within tolerance); no golden
-  re-baselined.
+  `m2_golden_doc` and `m2_golden_preview` 0 px, `pane_math` 4 px and `v3_6_find` 18 px (within tolerance; FX11 then
+  re-baselined `pane_math` on main for the current line's outline); no golden re-baselined here. Run before the
+  merges, not repeated after them.
 - `tests/gui/math_parity.sh`: PASS, the same numbers as FX-TX (PathsOnly worst 0.20 % at 2x, Paths 1.23 / 2.08 %,
   PathsB 4.84 / 0.13 %, Unicode 5.86 / 14.27 %). `--regen` exits 2 and prints `SOURCE.txt`.
 - Static: style, brand, purity (the Non-Lean chapter regenerated), layer, local headers, trust-suites,
