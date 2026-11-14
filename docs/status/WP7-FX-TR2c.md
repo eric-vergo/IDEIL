@@ -47,6 +47,86 @@ FX-TR2b: merged (`/tmp/ideil-merged/`). Record: `/tmp/ideil-qa/QA-TR2-result.jso
       `safeChar_blank`), proofs-check PASS, generated chapter regenerated.
 - [x] 1. Hooks: `toolchain`, `guiNoDialogs`, `webTestUrl`, `webExternal`, `docsBase`;
       product-check static PASS (28 names), selftest PASS.
-- [ ] 7. Panel toolbar at 700 x 450 pt.
-- [ ] 8. (a) recovery copies of a missing root; (c) Stop Trusting. (b) tested in TrustFixes.
-- [ ] 9. Gate, merge.
+- [x] 7. Panel: tabs that would reach the toolbar are left out, the active one kept
+      (`PxPanel.pills`, `toolbarLeft`); tested at 700 x 450 pt on six tabs.
+- [x] 8. (a) a window without a folder restores the copies of roots that are gone
+      (`Recovery.orphan?`); (b) a menu command closes the prompt, the banner's Trust… reopens it
+      (tested); (c) Manage Trust… on a trusted folder: records, Stop Trusting
+      (`AppJob.revokeTrust`, `AppMsg.trustRevoked`, `DialogAction.revokeTrust`); unit tests and
+      `test_trust_restart.test_stop_trusting`.
+- [x] Real test bundle rebuilt with the fixes: `IDEIL_BUNDLE_APP=/tmp/fx-tr2c-bundle/IDEiL.app
+      t1b.sh launch-elan` PASS.
+- [ ] 9. Main merged; gate after the merge.
+
+## Decision
+
+`docs/decisions/WP7-FX-TR2c-trust-fixes.md` (defaults pending the owner's review there).
+
+## Docs to write
+
+- Guide, Workspace trust (`manual/Manual/Guide/*Trust*` or the trust section): `Workspace: Manage
+  Trust…` on a trusted folder opens a dialog "Workspace Trust" listing the folder ("Trusted: Lean,
+  Lake, Git and the blueprint site are on for", the subject and path), "The trusted folder(s) that
+  cover it:" with each record (a parent folder's included), buttons **Stop Trusting** and **Close**
+  (Close selected). Stop Trusting removes those records; message "Stopped trusting <name>:
+  restricted mode"; the banner shows, no prompt; the site stops, a running build is cancelled, the
+  engine stops. On failure: "Could not remove the trust: no trust file is set, or it cannot be
+  written". On a restricted folder Manage Trust… still opens the prompt.
+- Guide, Workspace trust: trust is asked again at every start of an engine process, at Restart
+  Engine and automatic restarts, and for every text an engine elaborates, by the folder's real path
+  at that moment: a trusted folder replaced by a link to an untrusted one is in restricted mode from
+  then on (the prompt names the link's target).
+- Guide, Workspace trust: Blueprint ▸ Build in restricted mode, on a project without a blueprint of
+  its own, opens the trust prompt (the site is generated from the build) instead of a Build panel
+  message.
+- Guide, the window's close button with recovery copies off (`IDEIL_RECOVERY=off`): a dialog
+  without a Ctrl-Q answer (the trust prompt, a delete question) closes unanswered and the app quits
+  (asking first only for unsaved buffers).
+- Guide, the restricted-mode banner: its colours are the list selection's (VS Code's banner
+  defaults), readable in every theme; screenshots of the banner in light themes are stale.
+- Guide, Explorer / names (and the TR14 section on invisible characters): the marked set now also
+  has U+00AD, U+034F, U+115F, U+1160, U+17B4, U+17B5, U+180E, U+2028, U+2029, U+3164, U+FFA0,
+  U+E0000–U+E007F (shown `▯`, counted in the Problems row); C0 controls and DEL show as Control
+  Pictures (`␇`, `␛`, `␡`) in names, titles, the editor and the terminal UI's cells; a tab is a
+  blank. The terminal title: a control shows as its picture (FX-TR2b's "as a space" is out of date).
+- Guide, Environment (`manual/Manual/Guide/Environment.lean`): `IDEIL_TOOLCHAIN`,
+  `IDEIL_GUI_NO_DIALOGS`, `IDEIL_WEB_TEST_URL`, `IDEIL_WEB_EXTERNAL`, `IDEIL_DOCS_BASE` are
+  test-build hooks the shipped app ignores (the kernel check runs IDEiL's own toolchain's
+  checkers); `LEAN_SYSROOT`, `IDEIL_DOCS`, `IDEIL_SOURCE`, `ELAN_HOME` stay (the decision file says
+  why). SECURITY S-12's list of variables still honoured: drop `IDEIL_TOOLCHAIN`.
+- Guide, recovery: a start without a folder (the app opened from the Dock or Finder) restores the
+  unsaved copies of files whose folder no longer exists, with the usual notice.
+- Guide, the panel: in a narrow window the tabs that would reach the toolbar are not shown (the
+  active one is); VS Code's overflow menu is not there.
+- Architecture, UI / trust (`Architecture/*` trust section): `EngineBridge.engineGate` (asked by
+  `createEngine`, the wrapped `openDoc`/`update`/`restart`, `Supervised.State.gate`,
+  `External.Config.gate`); the bridge's restart path turns restricted and closes the workspace's
+  pool members; `TrustSubject.records`, `Project.Trust.recordsFor`; `AppJob.revokeTrust`,
+  `AppMsg.trustRevoked`, `DialogAction.revokeTrust`, `TrustPrompt.manageDialog`,
+  `State.trustRevokedMsg`; `State.closeRequestDialog`.
+- Architecture, Core / Term: `Invisible.kind?` (the set), `Invisible.controlShown`, the byte check's
+  lead bytes (`C2 CD D8 E1 E2 E3 EF F3`), `Screen.safeChar`; the width table's split ranges
+  (U+034F, U+115F, U+3164 one cell). Proved: `isFlagged_iff` (new set), `controlShown_safe`,
+  `safeChar_blank` (the generated "Proved Properties" chapter and `manual/proved.tsv` were
+  regenerated by `proofs-check.sh --update`).
+- Architecture, Gui / panel: `PxPanel.allPills`, `pills` (fit), `toolbarLeft`; `PxTrust.colors`,
+  `minContrast`.
+- Architecture, Project / recovery: `Recovery.orphan?`, `loadFor` with `root = ""`.
+- Architecture, Rt: `TestHooks.Hook.toolchain`, `guiNoDialogs`, `webTestUrl`, `webExternal`,
+  `docsBase`; `Kernel.Verify.checkerPath` reads the hook.
+- FEATURES rows: Stop Trusting (`TrustFixes: manage: …`, `test_trust_restart.test_stop_trusting`);
+  trust asked at every engine start (`test_trust_restart`); the banner readable in every preset
+  (`TrustFixes: banner: …`); names show markers and control pictures (`TrustFixes: names: …`);
+  the close request quits from a dialog (`TrustFixes: close request …`); copies of a folder that is
+  gone (`TrustFixes: orphan copies: …`); the panel's tabs and toolbar (`TrustFixes: panel at 700 x
+  450 …`); the start-up runs nothing of elan before trust, folder, parent and terminal
+  (`tests/gui/t1b.sh launch-elan`).
+- API pages (`bash scripts/api-coverage.sh --update`): new public declarations
+  `Invisible.controlShown`, `PxTrust.colors`, `PxTrust.minContrast`, `PxPanel.allPills`,
+  `PxPanel.toolbarLeft`, `EngineBridge.engineGate`, `Recovery.orphan?`, `Project.Trust.recordsFor`,
+  `TrustPrompt.manageTitle`, `stopLabel`, `records`, `manageBody`, `manageDialog`,
+  `State.trustRevokedMsg`, `State.closeRequestDialog`, `TrustSubject.records`, the five `Hook`
+  constructors, `AppJob.revokeTrust`, `AppMsg.trustRevoked`, `DialogAction.revokeTrust`; changed
+  signatures `PxPanel.pills` (a layout argument), `Project.createSupervised`, `createExternal`,
+  `startWorker`, `Engine.Supervised.create` (a `gate` argument); `IdeilProofs.Core.Invisible.
+  controlShown_safe`, `IdeilProofs.Term.Screen.safeChar_blank`.
