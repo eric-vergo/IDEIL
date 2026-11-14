@@ -391,7 +391,10 @@ problems) until it is accepted (Enter, Accept: its recipe is fitted in the backg
 `colors` and `tokenColors`, and an `ideil` object (`radius`, `styles`: slot key to a style in this
 file's format) for the slots VS Code's keys cannot carry exactly; VS Code ignores it, and IDEiL's
 import reads it, so an export imports back slot for slot (Dark 2026 needs no `ideil` object). It
-writes only the file named, and replaces an existing file only when it is a colour theme already.
+writes only the file named, and replaces an existing file only when it is a colour theme already
+and the question "`<name>` already exists. Replace it?" is answered with Replace (Cancel selected).
+A symbolic link at the path is replaced by the new file and the file it points to is left as it is.
+The prompt's offered file name is selected, so typing replaces it.
 The colours of an imported theme belong to its author. Decision:
 `docs/decisions/WP7-TH8-vscode-import.md`.
 
@@ -719,17 +722,34 @@ that does not follow. An IDEiL that does not know the two lines reports them as 
 reads the rest. The slot lines are those of the mode the theme was
 saved in (`#@ mode`); the designer takes the file's recipe in the other mode when that is the theme
 in use (`ThemeFile.designerRecipe`), and a pair that follows starts following at launch
-(`ThemeFile.loadFollow`).
+(`ThemeFile.atLaunch`, `ThemeFile.followOfText`).
+
+The last `#@` line of a file written with a recipe is the digest line, `#@ digest = <slots>
+<recipe>`: two words of 16 lowercase hexadecimal digits, the 64-bit FNV-1a digests of the slot
+colours (every slot's key and style in `ThemeSlot.all`'s order) and of the recipe's `#@` lines as
+they are printed (`ThemeFile.digestLine`). On load it says which side was edited by hand:
+
+- the slot lines match their digest and the recipe lines do not: only the recipe was edited (a
+  seed, the contrast level, a tint); the recipe wins, the theme is derived from it and nothing
+  becomes an override (`Contents.recipeEdited`);
+- the slot lines differ: they win as overrides, as below;
+- both differ: the slot lines win, and the launch message says both were edited
+  (`Contents.bothEdited`).
+
+A file without the line, or with one that is not understood (reported as an ignored line), loads as
+if a slot line had been edited; a wrong digest only means "edited".
 
 Reading and writing the whole file (`Ideil/Project/ThemeFile.lean`):
 
 - **Save** (`ThemeFile.toText sp (some r)`, `ThemeFile.saveRecipe`) writes the complete slot lines
   exactly as without a recipe, then the `#@` lines. The designer's Save (`AppJob.saveThemeHome`
   with its recipe) writes the whole recipe: seeds, controls, both modes' overrides, pins, links,
-  names, radius. *Preferences: Save Theme* outside the designer (`ThemeFile.save`) writes the slot
-  lines and keeps the file's recipe only when the file's slot lines are already the theme's
-  (`ThemeFile.keptRecipe`): a theme never opened in the designer gets no recipe. `IDEIL_THEME=off`
-  (and the test executables) write nothing, as for every save.
+  names, radius, then the digest line. *Preferences: Save Theme* outside the designer writes the
+  same: the recipe of a designer tab when one holds it (`State.designerRecipe?`), else the recipe the
+  designer would open with and save (`ThemeFile.saveRecipeFor`, through `ThemeFile.save`: the file's
+  own recipe when its slot lines are the theme's, else a fit, off the main thread).
+  `IDEIL_THEME=off` (and the test executables) write nothing, as for every save. The file is
+  written to a temporary file of its own beside it, flushed and renamed into place (mode 0600).
 - **Load** (`ThemeFile.ofText`, `ThemeFile.readContents?`) gives the slot lines' spec (exactly what
   `ThemeSpec.ofText` gives), the recipe, the slots edited outside and every ignored line. The slot
   lines win: one that disagrees with what the recipe derives in its shown mode becomes an override
@@ -741,7 +761,9 @@ Reading and writing the whole file (`Ideil/Project/ThemeFile.lean`):
   `#@` lines; or not understood. The rest of the file still loads.
 - **No header, no recipe**: a file without `#@ recipe 1` is read as slot lines only; its `#@` lines
   are comments and none is reported.
-- **When it is read**: start-up reads the slot lines only (`ThemeFile.choose`). The
+- **When it is read**: start-up reads the file once, through the bounded settings reader (at most
+  4 MiB, a regular file, UTF-8; otherwise `theme.conf not read: <why>; the default theme is used`),
+  for the slot lines, the Custom entry and whether the pair follows (`ThemeFile.atLaunch`). The
   designer asks for its recipe in a job (`AppJob.themeRecipe`) when it shows a theme without one:
   the file's (`ThemeFile.designerRecipe`, reconciled with the slot lines) when the theme in use is
   the file's, else IDEiL Dark's or IDEiL Light's own, else the theme fitted to seeds. The slots
