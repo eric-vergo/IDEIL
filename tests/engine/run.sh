@@ -601,6 +601,20 @@ if lane oldtc48; then
   probe_lane oldtc48 oldtc48 Oldtc48/Basic.lean --route plain --diag "9:20 error type mismatch" --goal 5:2 --want "0 < double n"
 fi
 # EN2 end
+# FX-ENb begin
+# Projects on different routes in one window, through the editor's bridge (LeanTests/ExternalProbe.lean,
+# `--external-routes`): a 4.34.1 project (plain server) and a 4.36 one (lean-beam); after every switch the
+# tab's route tag, kernel item and banner are its own project's.
+if lane beam436; then
+  tcp="$(cat "$root/tests/fixtures/oldtc/lean-toolchain")"; tcb="$(cat "$root/tests/fixtures/beam436/lean-toolchain")"
+  if ideil_toolchain_dir "$tcp" >/dev/null && ideil_toolchain_dir "$tcb" >/dev/null; then
+    rp="$out/routes-plain"; rb="$out/routes-beam"; rm -rf "$rp" "$rb"
+    cp -R "$root/tests/fixtures/oldtc" "$rp"; cp -R "$root/tests/fixtures/beam436" "$rb"
+    "$tbin" --external-routes "$rp" "$rb" >"$out/routes.suite" 2>&1
+    suite_rows routes "$out/routes.suite"
+  else echo "SKIP routes ($tcp or $tcb not installed)"; fi
+fi
+# FX-ENb end
 # EN3 begin
 # The external engine's navigation requests against real servers (LeanTests/ExternalNav.lean), on both
 # routes: lean-beam on the 4.36 fixture, plain `lean --server` on 4.34.1 and 4.8.0, and 4.3.0 (made from

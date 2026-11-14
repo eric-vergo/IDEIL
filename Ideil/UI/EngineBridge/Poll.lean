@@ -595,8 +595,9 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     loc := { loc with lastProgress := some progress? }
     out := { out with progressLine := some progress? }
   loc := { loc with wasBusy := busy }
-  -- 4c. Lake project: warning, toolchain tag, build output
-  if !loc.projectShown then
+  -- 4c. Lake project: warning, toolchain tag, build output; read once the switch op is done
+  -- (until then the project record is the previous document's)
+  if !loc.projectShown && !switching then
     if let some info ← br.sh.project.get then
       let tc := info.toolchainTag?.getD ""
       let route := (info.route?.map (·.name)).getD ""

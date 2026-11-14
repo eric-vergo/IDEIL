@@ -33,6 +33,10 @@ engine on two files of the project at `DIR` (a copy of the 4.34.1 fixture): one 
 project (one pool member), a worker per open file; Back on the first file shows its diagnostics
 again without elaborating it; closing the second tab closes its document on the server (its worker
 ends) and keeps the server; the quit ends it.
+
+`ideil-engine-test --external-routes DIR_PLAIN DIR_BEAM` (`runRoutes`): the bridge on a file of a
+4.34.1 project and one of a 4.36 project in one window: each tab's route tag, kernel item and
+banner are its own project's, after every switch.
 -/
 
 namespace LeanTests.ExternalProbe
@@ -285,6 +289,88 @@ def runPool (args : List String) : IO UInt32 := do
   catch e =>
     hk.onQuit
     check "pool: no exception" false (toString e)
+  let p ← passed.get
+  let f ← failed.get
+  IO.println s!"external-suite: {p} passed, {f} failed"
+  return if f == 0 then 0 else 1
+
+/-! ## Projects on different routes in one window -/
+
+open Ideil.UI in
+/-- Polls `hk` with `s` every 50 ms until the engine label of `s`'s document starts with `mark` and
+ends with the route tag `tag`, or `ms` passed; the last engine and kernel labels and the messages
+seen. -/
+partial def pollLabels (hk : Hooks) (s : State) (mark tag : String) (ms : Nat) :
+    IO (Bool × String × String × Array String) := do
+  let stop := (← IO.monoMsNow) + ms
+  let mut label := ""
+  let mut kernel := ""
+  let mut msgs := #[]
+  repeat
+    for u in ← hk.poll s do
+      if u.path.any (· != s.doc.path) then continue
+      if let some l := u.engineLabel then label := l
+      if let some k := u.kernelLabel then kernel := k
+      if let some m := u.message then msgs := msgs.push m
+    if label.startsWith mark && (label.splitOn tag).length > 1 then
+      return (true, label, kernel, msgs)
+    if (← IO.monoMsNow) ≥ stop then return (false, label, kernel, msgs)
+    IO.sleep 50
+  return (false, label, kernel, msgs)
+
+open Ideil.UI in
+/-- `ideil-engine-test --external-routes DIR_PLAIN DIR_BEAM`: the editor's bridge with the
+external engine on a file of a 4.34.1 project copy (plain route) and one of a 4.36 project copy
+(lean-beam), switched between: each tab's route tag, kernel item and one-time banner are its own
+project's, after the first open and after every switch. Exit code 1 when a check failed. -/
+def runRoutes (args : List String) : IO UInt32 := do
+  let [dirP, dirB] := args | IO.eprintln "external-routes: DIR_PLAIN DIR_BEAM"; return 2
+  let passed ← IO.mkRef 0
+  let failed ← IO.mkRef 0
+  let check (name : String) (ok : Bool) (detail : String := "") : IO Unit := do
+    if ok then passed.modify (· + 1); IO.println s!"PASS {name}"
+    else failed.modify (· + 1); IO.println s!"FAIL {name}: {detail}"
+  let fP := (← IO.FS.realPath dirP) / "Oldtc" / "Outline.lean"
+  let fB := (← IO.FS.realPath dirB) / "Beam436" / "Basic.lean"
+  let load (f : System.FilePath) : IO EditorDoc := do
+    let (doc, buf) ← Ideil.Core.Document.load f
+    return ({ doc, buf } : EditorDoc).withLang
+  let dP ← load fP
+  let dB ← load fB
+  let sP : State := { docs := #[dP, dB], active := 0, cols := 120, rows := 30,
+                      tree := { root := (← IO.FS.realPath dirP) } }
+  let sB : State := { sP with active := 1 }
+  Ideil.Project.Trust.override.set (some .off)
+  let br ← EngineBridge.new { kind := .external, checker := .off } fP
+  let hk := EngineBridge.hooks br
+  let plainTag := " [v4.34.1 · Lean server]"
+  let beamTag := " [v4.36.0-rc2 · lean-beam]"
+  try
+    hk.onOpen sP
+    let (ok1, l1, k1, m1) ← pollLabels hk sP "external ✓" plainTag 300000
+    check "routes: the plain project's tab: its tag and kernel item"
+      (ok1 && k1 == "kernel: cpp (Lean v4.34.1)") s!"{l1} / {k1}"
+    check "routes: the plain project's banner" (m1.any (·.startsWith "Lean v4.34.1 project")) s!"{m1}"
+    hk.onDocSwitched sB
+    let (ok2, l2, k2, m2) ← pollLabels hk sB "external ✓" beamTag 300000
+    check "routes: switched to the lean-beam project: its own tag and kernel item, not the previous \
+      project's" (ok2 && k2 == "kernel: cpp (Lean v4.36.0-rc2)" && (l2.splitOn plainTag).length == 1)
+      s!"{l2} / {k2}"
+    check "routes: the lean-beam project's banner"
+      (m2.any (·.startsWith "Lean v4.36.0-rc2 project") && !m2.any (·.startsWith "Lean v4.34.1"))
+      s!"{m2}"
+    hk.onDocSwitched sP
+    let (ok3, l3, k3, _) ← pollLabels hk sP "external ✓" plainTag 30000
+    check "routes: back on the plain project's tab: its own tag and kernel item again"
+      (ok3 && k3 == "kernel: cpp (Lean v4.34.1)") s!"{l3} / {k3}"
+    hk.onDocSwitched sB
+    let (ok4, l4, k4, _) ← pollLabels hk sB "external ✓" beamTag 30000
+    check "routes: back on the lean-beam project's tab: its own tag and kernel item again"
+      (ok4 && k4 == "kernel: cpp (Lean v4.36.0-rc2)") s!"{l4} / {k4}"
+    hk.onQuit
+  catch e =>
+    hk.onQuit
+    check "routes: no exception" false (toString e)
   let p ← passed.get
   let f ← failed.get
   IO.println s!"external-suite: {p} passed, {f} failed"

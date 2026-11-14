@@ -52,7 +52,8 @@ worker answers, and the document is `Stop.stopped` until its next edit (one note
 `Limits.workerCrashed`; requests answer nothing at once, `waitIdle` returns); a dead one does not,
 and the document is sent again as a new version (`sendAgain`), which starts a new worker that checks
 it afresh: once per text within `crashLoopMs`, so a file that crashes its worker every time stops
-after the second crash with `Limits.workerCrashLoop`. A stopped or probing document is never
+after the second crash with `Limits.workerCrashLoop` (with `Limits.workerCrashed` when the file's
+imports failed: Lean 4.8's worker exits after reporting them). A stopped or probing document is never
 reported idle and clean: `status` says `busy` while the engine probes and `stopped` after.
 
 A report for an older version than the one last sent is late and ignored (the newer version has
@@ -903,12 +904,16 @@ def status (st : State) : IO EngineStatus := do
     | some c => pure (s!" (pid {c.child.pid})", ← c.alive.get)
     | none => pure ("", false)
   let d? ← currentDoc? st
-  -- a stopped document is announced once, when it is the current one
+  -- a stopped document is announced once, when it is the current one: a worker that died twice
+  -- on a file whose imports failed (an error on the first line; Lean 4.8's worker exits then) is
+  -- said as an alive one is
   if let some d := d? then
     if let .stopped crash := d.stop then
       if !d.stopNoted then
         modifyDoc st d.uri ({ · with stopNoted := true })
-        st.notes.modify (·.push (if crash then Limits.workerCrashLoop st.cfg.toolchain st.cfg.label
+        let imports := d.diags.any fun x => x.severity == .error && x.range.start.line == 0
+        st.notes.modify (·.push (if crash && !imports then
+            Limits.workerCrashLoop st.cfg.toolchain st.cfg.label
           else Limits.workerCrashed st.cfg.toolchain st.cfg.label))
   let note? ← st.notes.modifyGet fun ns => (ns[0]?, ns.extract 1 ns.size)
   -- while the engine probes a stopped worker the document is not checked yet

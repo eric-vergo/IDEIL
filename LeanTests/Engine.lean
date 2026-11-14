@@ -1079,7 +1079,8 @@ only the shared-runtime worker's (`LeanTests.SharedRuntime`); `--lake-setup` onl
 the checks of what Lake's file setup gives the engines (`LeanTests.LakeServerSetup`); `--external`
 only the external engine's and the client's (`LeanTests.ExternalEngine`, `LeanTests.R6B3Client`);
 `--external-suite FILE …` the external engine against a real server and `--external-pool DIR` its
-pool membership through the bridge (`LeanTests.ExternalProbe`); `--external-nav FILE …` its
+pool membership through the bridge and `--external-routes DIR DIR` two projects on different
+routes in one window (`LeanTests.ExternalProbe`); `--external-nav FILE …` its
 navigation requests against a real server (`LeanTests.ExternalNav`); `--toolchain-route DIR` the
 route of a project under this process's elan home and `--toolchain-crash FILE L:C` code actions
 that may crash an old server's worker (`LeanTests.OtherToolchains`); `--worker-stop` only a worker
@@ -1097,6 +1098,7 @@ def main (args : List String) : IO UInt32 := do
   if let "--lake-reuse-probe" :: files := args then return ← LeanTests.LakeReuseProbe.run files
   if let "--external-suite" :: rest := args then return ← LeanTests.ExternalProbe.run rest
   if let "--external-pool" :: rest := args then return ← LeanTests.ExternalProbe.runPool rest
+  if let "--external-routes" :: rest := args then return ← LeanTests.ExternalProbe.runRoutes rest
   if let "--workspace-symbols" :: rest := args then
     return ← LeanTests.WorkspaceSymbolsEngine.probe rest
   if let "--fuzzy-score" :: rest := args then
