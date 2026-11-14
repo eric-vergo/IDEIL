@@ -234,8 +234,11 @@ def pathPicked (k : PickKind) (r : PickResult) (s : State) : State × Array Cmd 
     let (s, c) := s.pathPrompt .themeExport
     match s.overlay with
     | some (.quickPick q) =>
-      let q := { q with query := q.query ++ themeExportFileName s.themeSpec.name,
-                        selectAll := false }.refresh
+      -- the file name selected, so that typing replaces it (a save panel's habit); an absolute
+      -- path typed or pasted after the unchanged prefill replaces the whole text (`prefill`)
+      let query := q.query ++ themeExportFileName s.themeSpec.name
+      let q := { q with query, selectAll := true, selFrom := q.query.length,
+                        prefill := query }.refresh
       ({ s with overlay := some (.quickPick q) }, c)
     | _ => (s, c)
   | .unsupported, k => s.pathPrompt k

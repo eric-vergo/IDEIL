@@ -217,6 +217,9 @@ inductive AppMsg where
       (err : String)
   /-- `AppJob.exportTheme`: whether the file was written, and the message to show. -/
   | themeExported (ok : Bool) (msg : String)
+  /-- `AppJob.exportTheme`: a colour theme is already at `path` (`link`: the path is a symbolic
+  link to one); nothing was written, the user is asked whether to replace it. -/
+  | themeExportAsk (path : System.FilePath) (link : Bool)
   -- TH8 end
   -- the Library (`Ideil/UI/RunLibrary.lean`)
   /-- `AppJob.libraryScan`: the catalogue, the downloads and the Library's folder. -/

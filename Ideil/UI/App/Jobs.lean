@@ -500,10 +500,12 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
         | .ok (sp, _, rep) => Event.app (.themeImported p (some (sp, rep)) "")
         | .error e => Event.app (.themeImported p none e)
     sh := { sh with jobs := sh.jobs.push t }
-  | .exportTheme sp p =>
+  | .exportTheme sp p replace =>
     let t ← IO.asTask do
-      let (ok, m) ← Ideil.Project.ThemeImport.save sp p
-      return Event.app (.themeExported ok m)
+      return match ← Ideil.Project.ThemeImport.save sp p replace with
+        | .written m => Event.app (.themeExported true m)
+        | .refused m => Event.app (.themeExported false m)
+        | .ask link => Event.app (.themeExportAsk p link)
     sh := { sh with jobs := sh.jobs.push t }
   -- TH8 end
   -- the theme designer's Check page begin

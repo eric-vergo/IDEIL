@@ -235,9 +235,10 @@ inductive AppJob where
   /-- Import the VS Code colour theme file `path` and the files it includes, read and mapped off
   the main thread (`Project.ThemeImport.load`; answer: `AppMsg.themeImported`). -/
   | importTheme (path : System.FilePath)
-  /-- Write `spec` as a VS Code colour theme file to `path` (`Project.ThemeImport.save`; answer:
-  `AppMsg.themeExported`). -/
-  | exportTheme (spec : ThemeSpec) (path : System.FilePath)
+  /-- Write `spec` as a VS Code colour theme file to `path` (`Project.ThemeImport.save`); a colour
+  theme already there is replaced only with `replace` (answer: `AppMsg.themeExported`, or
+  `AppMsg.themeExportAsk` when one is there and `replace` is off). -/
+  | exportTheme (spec : ThemeSpec) (path : System.FilePath) (replace : Bool := false)
   -- TH8 end
   -- the Library (`Ideil/UI/RunLibrary.lean`)
   /-- Read the Library's catalogue, its folder and the downloads in it (`Project.Library.scan`;

@@ -112,6 +112,25 @@ def exportThemePrompt (s : State) : State × Array Cmd :=
 /-- `AppMsg.themeExported`: what the export did, on the designer's hint row or the message line. -/
 def themeExportedMsg (s : State) (msg : String) : State × Array Cmd := (s.themeSay msg, #[])
 
+/-- The question before an export replaces the colour theme at `p` (`link`: `p` is a symbolic link
+to one, which the export replaces by the new file, leaving the file it points to as it is): `…
+already exists. Replace it?`, `[Replace] [Cancel]` with Cancel selected, as every question that
+destroys something starts (the message line says it too). -/
+def themeExportAskDialog (p : System.FilePath) (link : Bool) : Dialog :=
+  let name := String.ofList ((p.fileName.getD p.toString).toList.filter fun c =>
+    c.toNat ≥ 0x20 && !Ideil.Core.Invisible.isFlagged c)
+  { title := "Export Color Theme for VS Code",
+    body := #[s!"{name} already exists. Replace it?"] ++
+      (if link then #["It is a symbolic link: the link is replaced by the new file, and the file",
+        "it points to is left as it is."] else #["The new theme takes its place."]),
+    buttons := #[("Replace", .exportTheme p), ("Cancel", .cancel)], sel := 1 }
+
+/-- `AppMsg.themeExportAsk`: ask before replacing the colour theme at `p`
+(`themeExportAskDialog`). -/
+def themeExportAskMsg (s : State) (p : System.FilePath) (link : Bool) : State :=
+  let d := themeExportAskDialog p link
+  (s.withMessage (d.body.getD 0 "")).openDialog d
+
 end State
 
 end Ideil.UI
