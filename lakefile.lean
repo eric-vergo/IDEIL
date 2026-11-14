@@ -969,6 +969,9 @@ test_libs
   | HeaderDiagsTests HeaderDiags  -- the header's diagnostics across edits (`ideil-engine-test`)
   | EmbeddedRefusalTests EmbeddedRefusal  -- the embedded engine and precompiled code
   -- FX14 end
+  -- FX16b begin
+  | VisibleDefectsTests VisibleDefects  -- small visible defects: presses, outlines, marks
+  -- FX16b end
   -- TH1 begin
   | ThColorTests ThColor  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   -- TH1 end

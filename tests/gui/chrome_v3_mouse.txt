@@ -17,8 +17,9 @@ mouse release @status:gotoLine
 expect overlay ~ pick
 wait 300
 shot chrome_v3_goto.png
-mouse press @tile:editor
-mouse release @tile:editor
+# a press on the status bar's empty middle closes the prompt (the bar's centre is on `Ln, Col` at this width)
+mouse press @card:status by -200 0
+mouse release @card:status by -200 0
 expect overlay = none
 menu View Problems
 expect panel ~ problems

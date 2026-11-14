@@ -123,6 +123,7 @@ import LeanTests.TreeWalks
 import LeanTests.TrustRecords
 import LeanTests.TrustFixes
 import LeanTests.QuitFromDialog  -- FX13
+import LeanTests.VisibleDefects  -- FX16b
 import LeanTests.GuiFlowHarness  -- FX13
 import LeanTests.MessageCaret
 import LeanTests.EngineStartMessages
@@ -1152,6 +1153,9 @@ def main : IO UInt32 := units% do
   LeanTests.NoSettingsFolder.run ck  -- a launch without a settings folder
   LeanTests.LibraryPointer.run ck  -- the pointer over the Library page
   -- FX14 end
+  -- FX16b begin
+  LeanTests.VisibleDefects.run ck  -- small visible defects: presses, outlines, the scroll bar, marks
+  -- FX16b end
   -- FX-TX begin
   LeanTests.MathEdges.noDrops ck  -- no frame of the run dropped an op from the op store
   -- FX-TX end
