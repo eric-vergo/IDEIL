@@ -218,7 +218,8 @@ private def genInfo (seed : Nat) : Infoview.InfoviewState := Id.run do
   r := lcg r
   let msgs := (Array.range nm).map fun i =>
     ({ start := ⟨i, 0⟩, stop := ⟨i, 2⟩, severity := if i % 2 == 0 then .error else .warning,
-       message := if (seed + i) % 2 == 0 then s!"value $x_{i}^2$ is\n$$\\frac\{a}\{b_{i}}$$\nok"
+       message := if (seed + i) % 3 == 0 then s!"value $x_{i}^2$ is\n$$\\frac\{a}\{b_{i}}$$\nok"
+         else if (seed + i) % 3 == 1 then s!"a sign $\\text\{日}_{i} + y$ to measure"
          else s!"plain message {i} with a long tail of words to wrap around the pane" } : Diag)
   let collapsed : Array Infoview.Toggle :=
     if r % 3 == 0 then #[.section .allMessages, .goal 0] else #[.section .allMessages]
@@ -227,20 +228,33 @@ private def genInfo (seed : Nat) : Infoview.InfoviewState := Id.run do
            pinned := if r % 5 == 0 then some ⟨1, 2⟩ else none, stale := r % 7 == 0,
            buttons := r % 2 == 0, gui := true, file := "a.lean" }
 
+/-- The formulas' drawing of three states: the base, another zoom and backing scale (the cell and
+the em follow), and one advance measured (`日`, which the generated messages use): each with its
+own `look?` and `mathSig`. -/
+private def drawings (s : State) : Array (Option Infoview.MathLook × UInt64) :=
+  let g := s.pxGeom.get!
+  let z := { s with pxGeom := some { g with fontPt := 16, cellW := 722 * 16 / 12,
+                                             cellH := 150 * 16, dpi := 100 } }
+  let m := s.texMeasured #[(("Main-Regular", '日'), some 180000)]
+  #[s, z, m].map fun t => (t.infoState.look?, t.mathSig)
+
 private def cacheChecks (check : Check) : IO Unit := do
-  -- the infoview: a layout made for one state, asked about many others
+  -- the infoview: a layout made for one state, asked about many others (contents, width, theme
+  -- and the formulas' drawing varied)
   let s := infoState #[]
-  let lk := s.infoState.look?
+  let dr := drawings s
   let themes := #[s.theme, (s.setTheme ThemeSpec.light2026).theme]
   let mut bad : Array String := #[]
   let mut hits := 0
   let mut n := 0
   for a in [0:24] do
-    let sa := { genInfo a with look? := lk, mathSig := s.mathSig }
+    let (lka, siga) := dr[a % 3]!
+    let sa := { genInfo a with look? := lka, mathSig := siga }
     let wa := 30 + (a * 7) % 50
     let lay := Infoview.Lay.make sa themes[a % 2]! wa #[] 0
     for b in [0:24] do
-      let sb := { genInfo (if b % 4 == 0 then a else b) with look? := lk, mathSig := s.mathSig }
+      let (lkb, sigb) := dr[(a + b / 2) % 3]!
+      let sb := { genInfo (if b % 4 == 0 then a else b) with look? := lkb, mathSig := sigb }
       let sb := if b % 5 == 1 then Infoview.toggle sb (.section .tacticState) else sb
       let wb := if b % 3 == 0 then wa else 30 + (b * 11) % 50
       let th := themes[(a + b / 7) % 2]!

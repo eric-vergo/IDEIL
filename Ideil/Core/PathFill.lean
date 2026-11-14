@@ -445,7 +445,9 @@ def coverage (segs : Array (Float × Float × Float × Float)) (w h : Nat) : Flo
     let r0 := if lo < 0 then 0 else lo.floor.toUInt64.toNat
     let r1 := min h hi.ceil.toUInt64.toNat
     for r in [r0:r1] do rows := rows.modify r (·.push i)
-  let mut cov := FloatArray.mk (Array.replicate (w * h) 0)
+  -- the coverage built unboxed (an `Array Float` would hold a pointer a pixel)
+  let mut cov := FloatArray.emptyWithCapacity (w * h)
+  for _ in [0:w * h] do cov := cov.push 0
   let v := 1 / subRows.toFloat
   for y in [0:h] do
     let idx := rows[y]!
@@ -469,7 +471,10 @@ def coverage (segs : Array (Float × Float × Float × Float)) (w h : Nat) : Flo
         wind := wind + d
         if before == 0 && wind != 0 then start := x
         else if before != 0 && wind == 0 then cov := addSpan cov (y * w) w start x v
-  return FloatArray.mk (cov.data.map fun c => if c > 1 then 1 else c)
+  -- clamped in place (`FloatArray.data` would box every pixel)
+  for i in [0:w * h] do
+    if cov.get! i > 1 then cov := cov.set! i 1
+  return cov
 
 /-- A coverage as a byte (0 to 255, rounded). -/
 private def byte (v : Float) : UInt8 :=
@@ -489,12 +494,18 @@ def mask (d : String) (v : Viewport) (w h : Nat) : Option ByteArray := do
 /-- A mask as RGBA pixels: white, with the mask's byte as alpha (tinted when drawn). -/
 def rgba (m : ByteArray) : ByteArray := Id.run do
   let mut out := ByteArray.emptyWithCapacity (4 * m.size)
-  for a in m.data do
-    out := ((out.push 255).push 255 |>.push 255).push a
+  for i in [0:m.size] do
+    out := ((out.push 255).push 255 |>.push 255).push (m.get! i)
   return out
 
-/-- `mask` as RGBA pixels (`rgba`). -/
-def fill (d : String) (v : Viewport) (w h : Nat) : Option ByteArray :=
-  (mask d v w h).map rgba
+/-- `mask` as RGBA pixels (`rgba`), written straight from the coverage: 12 bytes a pixel while it
+works (the coverage's float and the pixel's four bytes), nothing boxed. -/
+def fill (d : String) (v : Viewport) (w h : Nat) : Option ByteArray := do
+  let cmds ← parse d
+  let cov := coverage (flatten cmds v.transform) w h
+  let mut out := ByteArray.emptyWithCapacity (4 * w * h)
+  for i in [0:w * h] do
+    out := ((out.push 255).push 255 |>.push 255).push (byte (cov.get! i))
+  return out
 
 end Ideil.Core.PathFill

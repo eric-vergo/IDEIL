@@ -628,7 +628,8 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
     b.setGrid fc fr (g.winW - min g.winW (fc * g.cellW / 100))
       (g.winH - min g.winH (fr * g.cellH / 100))
   let tl ← FrameTrace.stamp  -- (the frame trace: the Lean side's end)
-  frame b sh.prev scr
+  -- a mask not filled yet (a large one fills in the background) asks for another frame
+  let later ← frame b sh.prev scr
   FrameTrace.emitMain sh.st h.l tl
   Probe.record sh.st scr  -- what a script's `expect` / `probe` steps read
   -- The native web views follow the frame, with holes where the pixel overlays are.
@@ -647,7 +648,7 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   let fading := fading || tabFading
   -- And while a smooth scroll eases (`Ideil.UI.RunSmooth`; the next tick moves it on).
   let fading := fading || st.smooth.active
-  return { sh with st, prev := some scr, needFrame := fading, webSync }
+  return { sh with st, prev := some scr, needFrame := fading || later, webSync }
 
 /-- A frame drawn from inside a window resize (AppKit's live-resize loop, the zoom animation, full
 screen, a display with another scale), while the loop waits in the step's event poll
@@ -672,7 +673,7 @@ def liveResize (b : Backend) (sh : Shell) : IO Shell := do
   let l := layout st
   let scr := screenOf st l
   let tl ← FrameTrace.liveStamp
-  frame b none scr (live := true)
+  let _ ← frame b none scr (live := true)
   FrameTrace.emitLive st l t0 tl
   let ws ←
     webSync b st scr sh.webSync (if st.pxGeom.isSome then (PxFrame.webRect st ·) else fun _ => none)

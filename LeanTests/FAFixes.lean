@@ -127,7 +127,7 @@ def run (check : Check) : IO Unit := do
     let old := (Screen.blank 10 1).putStr 0 0 "a●x" {}
     let new := (Screen.blank 10 1).putStr 0 0 "a x" {}
     let pr ← Stub.new 10 1
-    frame (Stub.backend pr) (some old) new
+    let _ ← frame (Stub.backend pr) (some old) new
     let plog ← Stub.take pr
     check "repaint covers both neighbours of a changed cell (QA6-A03)"
       (plog.any (·.startsWith "run 0 0 \"a\"") && plog.any (·.startsWith "run 1 0 \" \"") &&

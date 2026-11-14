@@ -99,20 +99,26 @@ private def storeChecks (check : Check) : IO Unit := do
       (Probe.overlayText s).startsWith "pick")
     s!"{f.formulas.size} formulas, {PxFrame.storeUse f.chrome} entries, cut {f.formulasCut}, \
       {(texts f).filter (·.1 > lastFormulaOp f) |>.map (·.2) |>.filter (· != "")}"
-  -- Deep.lean at 1100 × 640 points: three very large formulas
+  -- Deep.lean at 1100 × 640 points: three very large formulas, their ops outside the window and
+  -- the text area left out (`TexMath.fitShown`), the chrome after them
   let deep ← fixture "Deep.lean"
   let s := gui deep "/w/Deep.lean" 1100 640
   let f := Draw.frame s
   check "store: Deep.lean at 1100 × 640: the tab, the side bar, the status bar after its formulas"
-    (PxFrame.storeUse f.chrome > Draw.opStore && chromeKept f #["Deep.lean", "Ln 1, Col 1"])
+    (chromeKept f #["Deep.lean", "Ln 1, Col 1"])
     s!"{PxFrame.storeUse f.chrome} entries, \
       {(texts f).filter (·.1 > lastFormulaOp f) |>.map (·.2) |>.filter (· != "")}"
-  -- through the stub shell: the store holds the frame's every op, nothing dropped
-  let (r, b) ← V3Chrome.pxShell 1100 640
-  let some _ ← step b {} { st := s } | check "store: shell step" false ""; return
+  -- through the stub shell: the store holds the frame's every op, nothing dropped (comments of
+  -- sixteen formulas a line at 2560 × 1440 points: more than the store's first size)
+  let (r, b) ← V3Chrome.pxShell 2560 1440
+  let many := "\n".intercalate ((List.range 140).map fun i =>
+    "-- " ++ " ".intercalate ((List.range 16).map fun j => s!"$\\alpha_\{{i * 16 + j}}$"))
+  let sd := gui many "/w/Many.lean" 2560 1440 (fontPt := 9)
+  let some _ ← step b {} { st := sd } | check "store: shell step" false ""; return
   let _ ← Stub.take r
   let (n, _, d) ← IdeilGui.storeLast.get
-  check "store: the shell sends Deep.lean's frame whole: the store's entries, none dropped"
+  check "store: the shell sends a frame of more than a thousand formulas whole: the store's \
+      entries, none dropped"
     (n > Draw.opStore && d == 0) s!"{n} {d}"
   -- a frame past the store's last entry: the ops past it are counted as dropped (`store` probe)
   let before ← IdeilGui.storeDropped.get

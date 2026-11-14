@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Backend
+import IdeilGui.MaskStore
 import Ideil.Core.Hex
 
 /-!
@@ -84,9 +85,10 @@ structure Rec where
   /-- Every palette `setPalette` was given (not logged, so the draw logs do not depend on the
   theme; `IdeilGui.Palette` layout). -/
   palRef : IO.Ref (Array (Array UInt32))
-  /-- The keys `memPut` stored (`memHas` answers from it). `memPut` logs
-  `mem put <key> <w> <h> <dpi>`, `drawBitmapSub` `ui bitmap <x> <y> <key> <color>`. -/
-  memRef : IO.Ref (Std.HashSet String)
+  /-- The masks `memPut` stored, in the C store's model (`IdeilGui.MaskStore`: its eviction and
+  refusals; `memHas` and `memStats` answer from it). `memPut` logs `mem put <key> <w> <h> <dpi>`,
+  `drawBitmapSub` `ui bitmap <x> <y> <key> <color>`. -/
+  memRef : IO.Ref MaskStore.Store
 
 /-- A colour as the log writes it (`std 4`, `rgb 1 2 3`). -/
 def colorStr : Color → String
@@ -234,10 +236,12 @@ def backend (r : Rec) : Backend where
     r.log.modify (·.push s!"glyph advance {f} {String.ofList (Nat.toDigits 16 ch.toNat)}")
     return some (stubAdvance ch)
   drawBitmapSub k x y col := r.log.modify (·.push s!"ui bitmap {x} {y} {k} {hex8 col}")
-  memPut k _ w h dpi := do
-    r.memRef.modify (·.insert k)
+  memPut k px w h dpi := do
+    let n := w * h * 4
+    r.memRef.modify (·.put k n (px.size ≥ n && n > 0))
     r.log.modify (·.push s!"mem put {k} {w} {h} {dpi}")
-  memHas k := return (← r.memRef.get).contains k
+  memHas k := r.memRef.modifyGet (·.has k)
+  memStats := return (← r.memRef.get).stats
   windowPt := do
     let (w, h) ← r.pixRef.get
     let d := max (← r.dpiRef.get) 1

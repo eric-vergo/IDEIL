@@ -227,13 +227,16 @@ partial def arg (cs : Array Char) (i : Nat) (d : Nat) : String × Nat := Id.run 
   if i ≥ cs.size then return ("", i)
   let c := cs[i]!
   if c == '{' then return go cs (i + 1) true (d + 1)
-  if c == '\\' then return cmd cs i d
+  -- a command as an argument is a nesting level (`\frac\frac…`, `\sqrt\sqrt…`)
+  if c == '\\' then return cmd cs i (d + 1)
   return (String.singleton c, i + 1)
 
-/-- The command at `i` (the backslash) and its arguments; `d` as for `go`. -/
+/-- The command at `i` (the backslash) and its arguments; `d` as for `go` (past `maxDepth` the
+command is its source, its arguments left to the caller). -/
 partial def cmd (cs : Array Char) (i : Nat) (d : Nat) : String × Nat := Id.run do
   let mut j := i + 1
   while j < cs.size && cs[j]!.isAlpha do j := j + 1
+  if d > maxDepth then return (String.ofList (cs.extract i j).toList ++ " ", j)
   -- a one-character command such as `\,` or `\{`
   if j == i + 1 then
     if j ≥ cs.size then return ("\\", j)
@@ -255,7 +258,10 @@ partial def cmd (cs : Array Char) (i : Nat) (d : Nat) : String × Nat := Id.run 
         let mut e := k + 1
         while e < cs.size && cs[e]! != ']' do e := e + 1
         return e
-      let n := (go (cs.extract (k + 1) e) 0 false d).1
+      -- the index is a nesting level of its own: past `maxDepth` it is its source, so nested
+      -- indices copy at most `maxDepth` times and recurse at most that deep
+      let n := if d + 1 > maxDepth then String.ofList (cs.extract (k + 1) e).toList
+        else (go (cs.extract (k + 1) e) 0 false (d + 1)).1
       let (a, j1) := arg cs (e + 1) d
       let n := n.trimAscii.toString
       let root := if n == "3" then "∛" else if n == "4" then "∜" else script true n ++ "√"

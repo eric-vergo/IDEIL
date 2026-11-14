@@ -58,48 +58,60 @@ formula may break). Items `joined` to the one before them are never parted (a fo
 between those places): such a run that does not fit goes to the next piece whole, and one that
 does not fit a piece of its own, or follows only spaces, stays in its piece whole, past `w` items
 (the caller clips it). -/
-partial def wrapItems {α : Type} (w : Nat) (pad : α) (isSpace : α → Bool) (cs : List α)
+def wrapItems {α : Type} (w : Nat) (pad : α) (isSpace : α → Bool) (cs : List α)
     (indent : Nat := 4) (joined : α → α → Bool := fun _ _ => false)
-    (breakBefore : α → Bool := fun _ => false) : Array (List α) :=
+    (breakBefore : α → Bool := fun _ => false) : Array (List α) := Id.run do
   let w := max w 8
   let indent := min indent (w / 2)
-  -- the end of the joined run that item `i` of `xs` belongs to
-  let runEnd (xs : Array α) (i : Nat) : Nat := Id.run do
-    let mut j := i + 1
-    while h : j < xs.size do
-      if joined (xs.getD (j - 1) pad) xs[j] then j := j + 1 else break
-    return j
-  let rec go (acc : Array (List α)) (cs : List α) (first : Bool) : Array (List α) :=
+  -- the items as an array, read by index from the current piece's start: each piece costs its
+  -- room (and the joined run it ends at), not the rest of the line
+  let xs := cs.toArray
+  let n := xs.size
+  let get (i : Nat) : α := xs.getD i pad
+  -- the end of the joined run that item `i` belongs to
+  let runEnd (i : Nat) : Nat := Id.run do
+    let mut e := i + 1
+    for j in [i + 1:n] do
+      if joined (get (j - 1)) (get j) then e := j + 1 else break
+    return e
+  let mut out : Array (List α) := #[]
+  let mut pos := 0
+  let mut first := true
+  -- every piece takes at least one item, so `n + 1` rounds reach the end
+  for _ in [0:n + 1] do
     let ind := if first then [] else List.replicate indent pad
     let room := w - ind.length
-    if cs.length ≤ room then acc.push (ind ++ cs) else
-    let xs := cs.toArray
-    let head := cs.take room
-    -- last space in the head, but not at its very start
-    let cut := match (head.zipIdx.filter fun (c, i) => isSpace c && i > 0).getLast? with
-      | some (_, i) => i
-      | none => room
+    let rest := n - pos
+    if rest ≤ room then return out.push (ind ++ (xs.extract pos n).toList)
+    -- the last space in the first `room` items, but not at its very start
+    let mut cut := room
+    for k in [1:room] do
+      if isSpace (get (pos + k)) then cut := k
     -- or later: the last place a formula may break, the piece ending before it
-    let brk := ((List.range room).map (· + 1)).filter fun p => p < xs.size &&
-      breakBefore (xs.getD p pad)
-    let cut := match brk.getLast? with
+    let mut brk : Option Nat := none
+    for p in [1:room + 1] do
+      if p < rest && breakBefore (get (pos + p)) then brk := some p
+    cut := match brk with
       | some p => if p > cut || cut == room then p else cut
       | none => cut
     -- a joined run is not parted: the piece ends before it, or holds all of it when only
     -- spaces come before it
-    let cut :=
-      if cut == room && room < xs.size && room > 0 &&
-          joined (xs.getD (room - 1) pad) (xs.getD room pad) then
-        let start := Id.run do
-          let mut s := room - 1
-          while s > 0 && joined (xs.getD (s - 1) pad) (xs.getD s pad) do s := s - 1
-          return s
-        if (xs.extract 0 start).all isSpace then runEnd xs start else start
-      else cut
-    let piece := ind ++ cs.take cut
-    let rest := (cs.drop cut).dropWhile isSpace
-    if rest.isEmpty then acc.push piece else go (acc.push piece) rest false
-  go #[] cs true
+    if cut == room && room < rest && room > 0 &&
+        joined (get (pos + room - 1)) (get (pos + room)) then
+      let mut start := room - 1
+      for t in [0:room - 1] do
+        let k := room - 1 - t
+        if joined (get (pos + k - 1)) (get (pos + k)) then start := k - 1 else break
+      let spaces := (List.range start).all fun k => isSpace (get (pos + k))
+      cut := if spaces then runEnd (pos + start) - pos else start
+    out := out.push (ind ++ (xs.extract pos (pos + cut)).toList)
+    pos := pos + cut
+    -- the spaces after the piece are dropped
+    for k in [pos:n] do
+      if isSpace (get k) then pos := k + 1 else break
+    if pos ≥ n then return out
+    first := false
+  return out
 
 /-- Split `line` into pieces of at most `w` codepoints, preferring to break at
 spaces. Continuation pieces are indented by 4 spaces (as Lean indents long
@@ -905,6 +917,17 @@ def layFits (st : InfoviewState) (th : Theme) (width : Nat) (diags : Array Diag)
   | some c => c.key.fits (LayKey.of st width) && samePtr c.theme th && c.line == line &&
     sameOrEq c.diags diags
   | none => false
+
+/-- `c` holding the very objects of `st` and `diags` when it fits them by value only (equal
+arrays sent again as new objects): so later frames compare them by pointer (`sameOrEq`'s fast
+path) instead of by value; `none` when it holds those objects already. The rows stay: they were
+laid out for equal contents. -/
+def Lay.refresh? (c : Lay) (st : InfoviewState) (width : Nat) (diags : Array Diag) : Option Lay :=
+  let k := LayKey.of st width
+  if samePtr c.diags diags && samePtr c.key.goals k.goals &&
+      samePtr c.key.messagesAt k.messagesAt && samePtr c.key.allMessages k.allMessages &&
+      samePtr c.key.collapsed k.collapsed then none
+  else some { c with key := k, diags }
 
 /-- The layout of `st` at `width` cells in `th`, laid out now, its messages taken from `diags` at
 `line` (the infoview's per-document layout cache, `State.prepareFrame`). -/

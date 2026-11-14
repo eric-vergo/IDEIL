@@ -11,7 +11,9 @@
 # tests/fixtures/math/katex-ref/<fixture>-<scale>x.png (per formula: the share of ink pixels without a
 # match within a device pixel: at most 1.5 % for the paths alone, 3 % (2x) and 5 % (1x) with glyphs, more
 # for characters drawn in another font than WebKit's, below).
-#   bash tests/gui/math_parity.sh [out-dir]   exit 0 on PASS, 1 on a difference or a failed run
+#   bash tests/gui/math_parity.sh [out-dir]   exit 0 on PASS, 1 on a difference or a failed run, 2 when
+#        out-dir exists and is not a folder this script made (it holds .math-parity-out): the script
+#        empties only such a folder, never one it did not make (a typo cannot delete the owner's files)
 #   bash tests/gui/math_parity.sh --regen     refuses (exit 2): the references were shot with KaTeX in the
 #        web view IDEiL no longer has; tests/fixtures/math/katex-ref/SOURCE.txt says how and when. New
 #        references need KaTeX 0.19.1 in a browser, outside IDEiL.
@@ -28,7 +30,14 @@ if [ "${1:-}" = "--regen" ]; then
   exit 2
 fi
 out="${1:-/tmp/ideil-math-parity.$(basename "$root")}"
-rm -rf "$out"; mkdir -p "$out"
+mark=.math-parity-out
+# the output folder: made here (with the mark), or emptied when an earlier run made it; anything else
+# (a folder or file without the mark, a link) is refused before anything is deleted
+if [ -L "$out" ] || { [ -e "$out" ] && [ ! -f "$out/$mark" ]; }; then
+  echo "math-parity: refused: $out exists and was not made by this script (no $mark in it)" >&2
+  exit 2
+fi
+rm -rf "$out"; mkdir -p "$out" && : > "$out/$mark" || { echo "math-parity: FAIL (cannot make $out)"; exit 2; }
 bad=0
 # shot FIXTURE N SCALE: one run of the step script, its shot at $out/<fixture>-<scale>/parity.png
 shot() {
