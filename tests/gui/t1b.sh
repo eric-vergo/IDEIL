@@ -437,7 +437,8 @@ PY
     trust)  # SECURITY S-1: a Lake project whose lakefile and Marker.lean write markers when elaborated, in a git
       # repository, with `git` on PATH through a logging shim. Restricted (an empty trust file): open, tree, search,
       # preview, build, blueprint, git refresh, restart leave no marker, no .lake, no git call and no lake, git or
-      # worker process (the app's descendants, sampled every 50 ms). Trusted (the folder in the file): all of them run.
+      # worker process (the app's descendants, sampled every 50 ms; the worker is ideil-engine, or ideil-engine-rt on
+      # the toolchain's shared runtime). Trusted (the folder in the file): all of them run.
       w="$(mktemp -d /tmp/ideil-t1b-trust.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/proj" "$w/marks" "$w/src" "$w/shim"
       printf 'import Lake\nopen Lake DSL\n\n#eval (IO.FS.writeFile "%s/lakefile" "x" : IO Unit)\n\npackage marker\nlean_lib Marker\n' "$w/marks" > "$w/proj/lakefile.lean"
       printf 'leanprover/lean4:v4.35.0\n' > "$w/proj/lean-toolchain"
@@ -463,7 +464,7 @@ PY
       trust_sample "$w/children-restricted.txt" & sp=$!
       run tr6_trust_restricted "$w/proj" "$tenv IDEIL_TRUST=$w/trust-empty" "$w/src/Marker.lean" "$w/src/README.md"; rr=$?
       wait "$sp"
-      kids="$(sort -u "$w/children-restricted.txt" 2>/dev/null | grep -E '^(lake|git|lean|ideil-engine)$' | tr '\n' ' ')"
+      kids="$(sort -u "$w/children-restricted.txt" 2>/dev/null | grep -E '^(lake|git|lean|ideil-engine|ideil-engine-rt)$' | tr '\n' ' ')"
       left="$(ls -A "$w/marks"; ls -A "$w/proj" | grep -E '^(\.lake|lake-manifest\.json)$')"
       gitcalls="$([ -f "$w/git.log" ] && wc -l < "$w/git.log" | tr -d ' ' || echo 0)"
       if [ "$rr" != 0 ]; then :
@@ -474,7 +475,7 @@ PY
         # the project's canonical path, and the engine starts at once
         : > "$w/trust-answer"; trust_sample "$w/children-answer.txt" & sp=$!
         if run tr7_trust_answer "$w/proj" "$tenv IDEIL_TRUST=$w/trust-answer" "$w/src/Marker.lean"; then
-          wait "$sp"; kids="$(sort -u "$w/children-answer.txt" | grep -E '^(lake|git|ideil-engine)$' | tr '\n' ' ')"
+          wait "$sp"; kids="$(sort -u "$w/children-answer.txt" | grep -E '^(lake|git|ideil-engine|ideil-engine-rt)$' | tr '\n' ' ')"
           if [ "$(cat "$w/trust-answer")" = "$w/proj" ] && [ -f "$w/marks/engine" ] && echo "$kids" | grep -q ideil-engine; then
             summary="$summary trust:answered-trust-ran($(echo $kids))"
           else echo "t1b: FAIL (trust answered: record '$(cat "$w/trust-answer")', markers '$(ls -A "$w/marks" | tr '\n' ' ')', processes '$kids')"; fail=1; fi
@@ -483,7 +484,7 @@ PY
         # TR7 end
         trust_sample "$w/children-trusted.txt" & sp=$!
         if run tr6_trust_trusted "$w/proj" "$tenv IDEIL_TRUST=$w/trust" "$w/src/Marker.lean"; then
-          wait "$sp"; kids="$(sort -u "$w/children-trusted.txt" | grep -E '^(lake|git|ideil-engine)$' | tr '\n' ' ')"
+          wait "$sp"; kids="$(sort -u "$w/children-trusted.txt" | grep -E '^(lake|git|ideil-engine|ideil-engine-rt)$' | tr '\n' ' ')"
           if [ -f "$w/marks/engine" ] && [ -f "$w/marks/lakefile" ] && [ -s "$w/git.log" ] && echo "$kids" | grep -q ideil-engine; then
             summary="$summary trust:restricted-clean,trusted-ran($(echo $kids))"; [ "$fail" = 0 ] && rm -rf "$w"
           else echo "t1b: FAIL (trust trusted: markers '$(ls -A "$w/marks" | tr '\n' ' ')', git calls $(wc -l < "$w/git.log" 2>/dev/null), processes '$kids')"; fail=1; fi
