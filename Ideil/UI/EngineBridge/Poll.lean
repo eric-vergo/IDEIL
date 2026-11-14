@@ -512,11 +512,11 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       loc := { loc with projectShown := true, projectWarning := info.warning?.isSome,
                         toolchain := tc, toolchainTag := Engine.External.Limits.routeTag route tc }
       -- the external engine's labels and refusals name the project's toolchain
+      -- (the external engine's kernel and check items never change after this)
       if loc.kind == .external then
-        out := { out with engineRefusals := some (refusalsFor loc.kind tc) }
-        if loc.lastKernelLabel.isNone then
-          out := { out with kernelLabel := some (Engine.External.Limits.kernelLabel tc) }
-        if cfg.checker != .off && loc.lastCheckLabel.isNone then
+        out := { out with engineRefusals := some (refusalsFor loc.kind tc),
+                          kernelLabel := some (Engine.External.Limits.kernelLabel tc) }
+        if cfg.checker != .off then
           out := { out with checkLabel := some (Engine.External.Limits.checkLabel tc) }
       if let some w := info.warning? then
         if out.message.isNone then out := { out with message := some s!"project: {w}" }
