@@ -50,6 +50,10 @@ def run (check : Check) : IO Unit := do
      (Script.parseLine "web 1 button Dock") matches .ok (some (.web 1 "@button:Dock" _)) &&
      (Script.parseLine "web 1 fly x") matches .error _ &&
      (Script.parseLine "web x click a") matches .error _) ""
+  check "T1b parse: web <id> flood <n> <link>; a bad count is an error"
+    ((Script.parseLine "web 1 flood 100 lean:decl/G.f") matches
+        .ok (some (.flood 1 100 "lean:decl/G.f")) &&
+     (Script.parseLine "web 1 flood many lean:decl/G.f") matches .error _) ""
   check "T1b holds: ~ contains, !~, = and != trim both sides"
     (Script.holds "~" "a b c" "b c" && !Script.holds "~" "abc" "x" && Script.holds "!~" "abc" "x" &&
      Script.holds "=" " 1 of 2 " "1 of 2" && Script.holds "!=" "a" "b" && !Script.holds "?" "a" "a")
@@ -101,6 +105,13 @@ def run (check : Check) : IO Unit := do
   let err ← try discard b2.pollInput; pure "" catch e => pure (toString e)
   check "T1b expect: fails after its time with the step, the expectation and the value seen"
     (ok999 && err.contains "expect failed (step 1, 1000 ms): tab ~ zzz; got: abc") err
+  -- the flood step calls the driver once, with the tab, the count and the link
+  let floods ← IO.mkRef (#[] : Array (Nat × Nat × String))
+  let b3 ← Script.wrap (Stub.backend r) #[.flood 2 100 "lean:decl/G.f"]
+      { now := clk.get, flood := fun i n l => floods.modify (·.push (i, n, l)) }
+  let _ ← b3.pollInput
+  check "T1b flood: one call to the driver's flood"
+    ((← floods.get) == #[(2, 100, "lean:decl/G.f")]) s!"{← floods.get}"
   -- 4. probes on the frame the shell recorded (the stub shell with pixel chrome)
   let (_, pb) ← V3Chrome.pxShell 1440 900
   let st := { (V3Chrome.guiDocs 1440 900 #["/w/a.lean", "/w/b.lean"]) with pxGeom := none }

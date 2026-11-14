@@ -264,18 +264,21 @@ file := "GUI-shims-C-raylib"
 
 : `c/ideil_gui_testhooks.c` (code)
 
-  A test hook of the C side, the test build only: whether a step script (`IDEIL_GUI_SCRIPT`) drives
-  the run. Why not Lean: C: `c/ideil_gui_input.c` asks it from C. Licence: Apache-2.0. Defines
-  `ideil_gui_scripted`.
+  Test hooks of the C side, the test build only: whether a step script (`IDEIL_GUI_SCRIPT`) drives
+  the run; the step script's flood of the web queue (`web <id> flood`: bulk lines, then a press and
+  a jump in one call). Why not Lean: C: `c/ideil_gui_input.c` asks the first from C; the second
+  pushes onto `c/ideil_gui_webq.c`'s queue, whose lines are CoreFoundation strings. Licence:
+  Apache-2.0. Defines `ideil_gui_scripted`, `ideil_gui_webview_flood`.
 
 : `c/ideil_gui_nohooks.c` (code)
 
   The product's inert stand-ins for the GUI's C test objects (injected input, background instances,
-  page queries, the size probe, the step-script flag), so IDEiL.app links none of them and reads
-  none of their variables. Why not Lean: C: they replace C and Objective-C entry points at the
-  link. Licence: Apache-2.0. Defines `ideil_gui_inject_start`, `ideil_gui_wheel_inject_start`,
-  `ideil_gui_event_point`, `ideil_gui_background`, `ideil_gui_live_mark`, `ideil_gui_scripted`,
-  `ideil_gui_webview_query`.
+  page queries, the queue flood, the size probe, the step-script flag), so IDEiL.app links none of
+  them and reads none of their variables. Why not Lean: C: they replace C and Objective-C entry
+  points at the link. Licence: Apache-2.0. Defines `ideil_gui_inject_start`,
+  `ideil_gui_wheel_inject_start`, `ideil_gui_event_point`, `ideil_gui_background`,
+  `ideil_gui_live_mark`, `ideil_gui_scripted`, `ideil_gui_webview_query`,
+  `ideil_gui_webview_flood`.
 
 : `c/ideil_gui_keys.c` (code)
 
