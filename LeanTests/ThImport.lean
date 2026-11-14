@@ -280,7 +280,9 @@ def previewChecks (ck : Check) : IO Unit := do
     (ThemeEditor.tools 140 true == #[(1, "[Accept]", .accept), (10, "[Cancel]", .cancel)] &&
       (ThemeEditor.toolbarInfo s1 120).startsWith
         s!"Import \"Sample Night\" (sample-color-theme.json): {rep.summary}" &&
-      (recipeJobs c1).isEmpty && (ted s1).recipe? == r0)
+      (recipeJobs c1).isEmpty && (ted s1).recipe? == r0 &&
+      ThemeEditor.sourceOf s1 .tokKeyword == "preset" &&
+      s1.seedRgb? .background == some ⟨0x10, 0x18, 0x20⟩)
     (ThemeEditor.toolbarInfo s1 120)
   -- an edit key is refused, a viewing key acts
   let (s2, _) := update s1 (key (.char 'r'))
