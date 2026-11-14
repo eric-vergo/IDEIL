@@ -272,6 +272,22 @@ its marker in the warning colour, boxed with pixel chrome.
 Every layer is keyed by the buffer column, never by the screen column, so wide characters and
 concealed formulas do not shift a decoration onto the wrong text.
 
+A very long line is drawn only up to {name}`Ideil.Core.Text.renderLimit` (10,000 codepoints), as VS
+Code's `editor.stopRenderingLineAfter`: the line's `LineMap` holds the drawn part
+(`Text.shownPart`), the whole line's length `len` and the cells of the `Show more (…)` marker after
+it (`DisplayMap.overflowMark`, `overflowCells`, `LineMap.markCells`, `LineMap.isCut`). `toDisplay`
+of a column past the drawn part is the end of the drawn line (the caret is drawn after the marker),
+and `toBuffer` of a cell past the text is the line's end, so a click after the marker puts the caret
+there. A line of {name}`Ideil.Core.Text.tokenLimit` (20,000) codepoints or more is not tokenised at
+all (`Text.tooLongToLex`: every `scanLine` returns no spans and the state unchanged on it,
+`MathScan.scanLine` and `inMathAt` likewise, and `SemLines.forLine` gives it no tokens), as VS
+Code's `editor.maxTokenizationLineLength`. The horizontal clamp reads each line from its drawn end
+back over the room's cells (`maxScrollCol`, `scrollColAllowed`; `State.fitFrom` and `fitCount` for
+the rows that fit), and the math preview's reveal in `ensureVisible` finds its scroll by halving.
+Everything that quotes a line reads only what it shows (`Text.window`, by bytes on an ASCII line,
+`cutForView`, `lineEndFrom`, `cutLongLines`, `Buffer.wordWindow`; a Search row's `previewAfter`
+of 250 characters after its match).
+
 The other tab kinds have painters of their own: the two halves of a diff, the image tab's toolbar
 and box, the Markdown preview's laid-out rows, the theme editor, the Welcome page, a web tab's
 toolbar. Display formulas take rows of their own below their line, so a screen row is a pair of a
@@ -315,6 +331,11 @@ the tab; the views only read it.
   lexes and scans the rest of the text, and the reducer adopts its answer when it is for the tab's
   current text, or, when edits came in meanwhile, starts the next task from it through the change
   since its version, so typing during the catch-up costs the task only the lines that changed.
+  Each task carries a job number ({name}`Ideil.UI.State.jobSeq`, never given twice in a run), and
+  its answer is taken by the tab that asked for it by that number, whatever that tab's path is now;
+  the same holds for a large file's outline tasks. A tab closed and opened again, or a reused
+  `untitled-1.lean`, never takes the closed text's answer, and Save As during a catch-up does not
+  wait for the next one.
   Until the answer arrives (about 1.2 s for 500,000 lines on a quiet machine) a wrong guess shows
   wrong colours on the visible lines; nothing on the main thread is linear in the line count.
 
@@ -342,7 +363,9 @@ the tab; the views only read it.
   Per line of every open text tab, how many such characters it holds and where the first is, and
   the document's summary, which the Problems tab's row for the file is made of. The lines the text
   shares with the last frame keep their counts (the common prefix and suffix, one pointer
-  comparison per line); only the lines between are read again.
+  comparison per line); only the lines between are read again. A tab's scan is skipped when it
+  already holds the tab's very lines (`Invisible.Scan.update` always ends with the lines it was
+  brought to), so a background tab reloaded from disk is compared once.
 
 The rule that `prepareFrame` is the only place that lexes keeps the reducer cheap — a key press
 does not lex — and makes a frame's cost proportional to what changed and what is visible.
@@ -355,9 +378,11 @@ tag := "arch-ui-views-scrollbars"
 The GUI has scrollbars on the editor, the file tree, the infoview and the panel; the terminal has
 none (the wheel and the keys scroll there). Their geometry is pure and in cells
 ({name}`Ideil.UI.Scrollbar.thumb`): a track of one cell at the pane's right edge and a thumb sized
-by the visible fraction. A press on the thumb starts a drag, a press above or below it pages. The
-pixel chrome draws VS Code's overlay sliders over these cells, and a point on a slider stands for
-the track cell of its row, so the cell rules serve the GUI.
+by the visible fraction. A press on the thumb starts a drag; a press above or below it scrolls so
+that the thumb is centred on it and starts a drag there ({name}`Ideil.UI.Scrollbar.jump`, VS Code's
+default). The pixel chrome draws VS Code's overlay sliders over these cells and moves them by points
+({ref "arch-ui-pane-scroll"}[Pixel Scrolling in the Panes and Lists]); the terminal's cell events
+keep these cell rules.
 
 # Testing
 %%%
