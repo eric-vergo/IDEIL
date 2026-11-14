@@ -31,7 +31,10 @@ PRIVATE before and after each push); the pin moved in `lakefile.lean` and the ro
 - [x] 5. AB4 (`State.texEnsureRows`), AB6, AB7, AB8, AB10 (`Infoview.Lay.refresh?`), AB12.
 - [x] 6. AB9 (the cache property test varies the formulas' drawing; zoom checks), AB13.
 - [x] 7. Measurements, records (BUGS rows `QA10-RVTX-AB1` to `AB13`, decision file).
-- [ ] 8. Main merged, gate after the merge.
+- [x] 8. Main merged (`c838533c`; conflicts in `scripts/gui-smoke.sh`'s flow list,
+      `IdeilGui/Script.lean`'s step list and `docs/qa/BUGS.md`, both sides kept), rebuilt with
+      `--wfail` (default targets, the test executables, `ideil-product`, `ideil-gui-product`), own
+      tests and static checks again: all green.
 
 ## Tests and what each would catch
 
