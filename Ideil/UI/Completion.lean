@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Core.Buffer
+import Ideil.Core.Text
 import Ideil.UI.Fuzzy
 
 /-!
@@ -77,18 +78,21 @@ def width : Nat := 40
 /-- Identifier characters of one name component (no `.`). -/
 def isIdChar (c : Char) : Bool := Buffer.isWordChar c
 
-/-- Start of the identifier component that ends at the cursor `p` (stops at `.`). -/
+/-- Start of the identifier component that ends at the cursor `p` (stops at `.`), at most
+`Buffer.wordWindow` codepoints back (as the word under the caret). Only that much is read, back
+from the cursor. -/
 def prefixStartAt (b : Buffer) (p : Pos) : Pos :=
-  let cs := ((b.getLine p.line).toList.take p.col).reverse
-  ⟨p.line, p.col - (cs.takeWhile isIdChar).length⟩
+  let a := p.col - min p.col Buffer.wordWindow
+  let before := (Text.window (b.getLine p.line) a (p.col - a)).toSlice
+  ⟨p.line, p.col - (before.takeEndWhile isIdChar).copy.length⟩
 
 /-- The text between `start` and the cursor, when it is a (possibly empty) identifier component
 on the cursor's line; `none` when the cursor left it. -/
 def prefixOf (b : Buffer) (start : Pos) : Option String :=
   let p := b.cur
   if p.line != start.line || p.col < start.col then none else
-  let cs := (((b.getLine p.line).toList.drop start.col).take (p.col - start.col))
-  if cs.all isIdChar then some (String.ofList cs) else none
+  let pre := Text.window (b.getLine p.line) start.col (p.col - start.col)
+  if pre.all isIdChar then some pre else none
 
 /-- Items matching `pre`: label prefix matches (ignoring case) first, then other fuzzy
 matches; engine order inside each group. -/

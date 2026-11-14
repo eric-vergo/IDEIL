@@ -50,6 +50,15 @@ def pairedAt (words : Array UInt32) (i : Nat) : Bool :=
   i > 0 && (h &&& 7 == 6 || h &&& 7 == 7) && h &&& pairBit != 0 &&
     (words[3 * (i - 1)]! &&& 7 == 3 || words[3 * (i - 1)]! &&& 7 == 4)
 
+/-- The size `c/ideil_gui_mbtn.c`'s `hund` packs into bits 8-23 for a scroll offset `v` (a model
+read off that C expression): `|v|` in hundredths of a step, rounded, at most 65535, and 0 for NaN
+(no step), so a NaN delta from the system scrolls nothing and is never converted to an integer. -/
+def wheelHund (v : Float) : UInt32 :=
+  if v.isNaN then 0
+  else
+    let a := v.abs
+    if a > 655.35 then 65535 else (a * 100 + 0.5).toUInt32
+
 /-- Decode a packed array (length a multiple of 3; a trailing partial event is ignored). -/
 def decode (cellW cellH : Nat) (words : Array UInt32) : Array Mouse := Id.run do
   let cw := max cellW 1

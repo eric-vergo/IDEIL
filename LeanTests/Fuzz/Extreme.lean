@@ -17,6 +17,8 @@ import Ideil.Project.CodeSiteTex
 import Ideil.Project.Serve
 import Ideil.UI.TexMath
 import Ideil.Core.PathFill
+import Ideil.UI.View
+import Ideil.UI.Update
 import LeanTests.Fuzz.Harness
 
 /-!
@@ -78,12 +80,94 @@ private def fillFormula (tex : String) (display : Bool) : Nat :=
         n + ((Core.PathFill.fill m.data v m.w m.h).map (·.size)).getD 0
       | none => n
 
+/-- The length of the very long line of the long-line cases: twenty million codepoints, where a
+pass over the whole line in a frame (the editor's frames before they were bounded by what is
+shown) takes seconds. -/
+private def longN : Nat := 20000000
+
+/-- A line of `longN` codepoints: `a`s with `(` at its middle and `)` 10 codepoints after it. -/
+private def longLine : String :=
+  let half := longN / 2
+  ("".pushn 'a' half).push '(' |>.pushn 'a' 9 |>.push ')' |>.pushn 'a' (longN - half - 11)
+
+/-- A terminal state (120 × 30 cells) on a Lean tab whose first line is `longLine`, the caret at
+`p`, scrolled `sc` columns sideways, its frame data prepared. -/
+private def longState (p : Core.Pos) (sc : Nat := 0) : UI.State :=
+  let d : UI.EditorDoc :=
+    ({ buf := (Core.Buffer.ofLines #[longLine, "short"]).setCursor p,
+       doc := { path := "/w/long.lean" } } : UI.EditorDoc).withLang
+  (({ docs := #[d], cols := 120, rows := 30 } : UI.State).setScroll 0 sc).prepareFrame
+
+/-- The long-line cases: every pass a frame or a key makes over a shown line, on `longLine`, each
+bounded by what is shown (`Core.Text.renderLimit`, `Core.Text.tokenLimit`). -/
+private def longCases : List Case := [
+  { name := "editor: frames (cells) showing a 20,000,000-codepoint line, its start and its end",
+    limitMs := strictMs, run := fun _ =>
+      let a := longState ⟨0, 3⟩
+      let b := longState ⟨0, longN⟩ (Core.Text.renderLimit - 40)
+      (UI.render a 120 30).cells.size + (UI.render b 120 30).cells.size },
+  { name := "editor: End, Down and a typed character elsewhere with it on screen",
+    limitMs := strictMs, run := fun _ =>
+      let s := longState ⟨0, 3⟩
+      let s := (UI.State.update s (.key .endKey {})).1.prepareFrame
+      let s := (UI.State.update s (.key .down {})).1.prepareFrame
+      let s := (UI.State.update s (.key (.char 'x') {})).1.prepareFrame
+      s.buf.cur.col + (UI.render s 120 30).cells.size },
+  { name := "display map: the line mapped, its end placed after the marker, a click after it",
+    limitMs := strictMs, run := fun _ =>
+      let m := UI.LineMap.identity 0 longLine 0
+      m.toDisplay longN + m.toBuffer (m.cells + 2) + m.cells },
+  { name := "scroll clamp: 40 lines of 20,000,000 codepoints", limitMs := strictMs,
+    run := fun _ =>
+      (List.replicate 40 longLine).foldl (fun k l => max k (UI.State.fitFrom l 80)) 0 },
+  { name := "horizontal wheel: 400 steps right over the line", limitMs := strictMs,
+    run := fun _ => Id.run do
+      let mut s := longState ⟨0, 0⟩
+      for _ in [0:400] do s := s.hscrollBy 50
+      return s.scrollCol },
+  { name := "brackets: the pair at the middle of the line", limitMs := strictMs, run := fun _ =>
+      ((Edit.Brackets.matchAt #[longLine] (fun _ => .normal) ⟨0, longN / 2 + 1⟩).map
+        (·.2.col)).getD 0 },
+  { name := "indent guides: a blank line of 20,000,000 spaces and one indented that far",
+    limitMs := strictMs, run := fun _ =>
+      let sp := "".pushn ' ' longN
+      let b := Core.Buffer.ofLines #[sp, sp ++ "x", "x"]
+      UI.Chrome.indentOf b 0 + UI.Chrome.indentOf b 1 },
+  { name := "words and the completion prefix at the line's middle and end", limitMs := strictMs,
+    run := fun _ =>
+      let b := Core.Buffer.ofLines #[longLine]
+      (b.wordAt ⟨0, longN / 2⟩).2 + ((b.identWordAt? ⟨0, longN - 1⟩).map (·.1)).getD 0 +
+        (UI.Completion.prefixStartAt b ⟨0, longN⟩).col },
+  { name := "lexers: the line in every language", limitMs := strictMs, run := fun _ =>
+      (Lang.Lex.scanLine .normal longLine).1.size +
+      (Lang.MarkdownLex.scanLine .text longLine).1.size +
+      (Lang.TomlLex.scanLine .normal longLine).1.size +
+      (Lang.YamlLex.scanLine .normal longLine).1.size +
+      (Lang.PythonLex.scanLine .normal longLine).1.size +
+      (Lang.ShellLex.scanLine .normal longLine).1.size +
+      (Lang.JsonLex.scanLine .normal longLine).1.size +
+      (Lang.MathScan.scanLines .markdown #[longLine]).size },
+  { name := "quoting panes: a Search row, a Problems row, an infoview message, a hover",
+    limitMs := strictMs, run := fun _ =>
+      let h : UI.SearchHit := { path := "/w/long.lean", pos := ⟨0, longN / 2⟩, len := 1,
+                                text := longLine }
+      let d : UI.Diag := { start := ⟨0, 0⟩, stop := ⟨0, 1⟩, severity := .error,
+                           message := longLine }
+      let p : UI.Problem := { severity := .error, path := "/w/long.lean", label := "long.lean",
+                              pos := ⟨0, 0⟩, message := longLine }
+      (UI.Search.row "/w" h).1.length + p.row.length +
+        (UI.Infoview.messageLines UI.Theme.dark d).size +
+        (UI.Hover.layoutAll { signature := longLine, doc := "" }).1.size }]
+
 /-- The cases. -/
-private def cases : List Case := [
+private def cases : List Case := longCases ++ [
   { name := "Lean lexer: 100,000 nested `/-`", run := fun _ =>
       (Lang.Lex.scanLine .normal (rep "/-" 100000)).1.size },
   { name := "Lean lexer: a 1 MB string literal line", run := fun _ =>
       (Lang.Lex.scanLine .normal ("\"" ++ rep "a\\\"" 300000)).1.size },
+  -- a line of `Core.Text.tokenLimit` codepoints or more is not scanned: the longest one that is
+  { name := "Lean lexer: a string literal line of 19,999 codepoints", run := fun _ =>
+      (Lang.Lex.scanLine .normal ("\"" ++ rep "a\\\"" 6666 ++ "a")).1.size },
   { name := "math scanner: 100,000 `$`", run := fun _ =>
       (Lang.MathScan.scanLines .markdown #[rep "$" 100000]).size },
   { name := "math scanner: 20,000 lines of `$$`", run := fun _ =>

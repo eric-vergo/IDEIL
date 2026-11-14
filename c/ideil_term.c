@@ -81,7 +81,7 @@ LEAN_EXPORT lean_obj_res ideil_term_enable_raw(lean_obj_arg w) {
     t.c_cflag |= CS8; t.c_cc[VMIN] = 0; t.c_cc[VTIME] = 1; /* 100 ms read timeout */
     tcsetattr(STDIN_FILENO, TCSAFLUSH, &t); g_raw = 1;
     int fd = ideil_errlog_open("ideil-stderr", g_elog, sizeof g_elog);
-    if (fd >= 0) { g_err = dup(STDERR_FILENO); dup2(fd, STDERR_FILENO); close(fd); }
+    if (fd >= 0) { g_err = fcntl(STDERR_FILENO, F_DUPFD_CLOEXEC, 0);  /* no child keeps the terminal */ dup2(fd, STDERR_FILENO); close(fd); }
   }
   return lean_io_result_mk_ok(lean_box(0));
 }

@@ -551,13 +551,15 @@ def safeText (text : String) : String := text.map safeTextChar
 Characters go through `safeChar` (a C0 control or DEL as its control picture, a tab as a blank, a
 C1 control as U+FFFD, a bidirectional or invisible character as its marker). Each character
 advances by `charWidth`: a wide glyph is followed by a continuation cell, zero-width characters
-are dropped, and a wide glyph that would not fit before the limit is written as a space. -/
+are dropped, and a wide glyph that would not fit before the limit is written as a space. Only
+the characters written are read (an iterator over the text, not a list of all of it), so a row
+that shows the start of a very long text costs what a short one costs. -/
 def putStr (s : Screen) (r c : Nat) (text : String) (style : Style := {})
     (maxCols : Nat := 100000) : Screen := Id.run do
   let mut s := s
   let mut col := c
   let limit := min (c + maxCols) s.cols
-  for ch in text.toList do
+  for ch in text.toSlice.chars do
     if col ≥ limit then break
     let ch := safeChar ch
     let w := charWidth ch

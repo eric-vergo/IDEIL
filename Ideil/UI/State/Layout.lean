@@ -373,22 +373,39 @@ def ensureVisible (s : State) : State :=
   -- cells from it to the cursor leave room for the cursor's own cell
   let sc := if p.col < s.scrollCol then p.col
     else if s.mathActive && !(s.lineMap p.line).isIdentity then Id.run do
-      -- math preview: the cells through the map at each candidate scroll
-      let mut sc := s.scrollCol
-      while sc < p.col && (s.lineMapAt p.line sc).toDisplay p.col ≥ w do sc := sc + 1
-      return sc
+      -- math preview: the cells through the map at candidate scrolls, the first scroll that
+      -- shows the caret found by halving (each try maps the line once, so a far jump costs the
+      -- logarithm of the distance, not the distance), no farther than the drawn part's end
+      let hides (sc : Nat) : Bool := (s.lineMapAt p.line sc).toDisplay p.col ≥ w
+      let cap := min p.col (s.lineMap p.line).chars.size
+      if !hides s.scrollCol || cap ≤ s.scrollCol then return s.scrollCol
+      if hides cap then return cap
+      -- `hides lo` and `!hides hi` throughout
+      let mut lo := s.scrollCol
+      let mut hi := cap
+      for _ in [0:64] do
+        if hi ≤ lo + 1 then break
+        let mid := (lo + hi) / 2
+        if hides mid then lo := mid else hi := mid
+      return hi
     else Id.run do
-    let seg := ((s.buf.getLine p.line).toList.drop s.scrollCol).take (p.col - s.scrollCol)
+    -- a caret past the drawn part of a line the editor cuts (`Text.renderLimit`) is drawn after
+    -- the marker: the cells up to the marker's end are revealed, and only the drawn part is read
+    let line := s.buf.getLine p.line
+    let cut := Text.cutForView line && p.col > Text.renderLimit
+    let pc := if cut then Text.renderLimit else p.col
+    let seg := (Text.window line s.scrollCol (pc - min pc s.scrollCol)).toList
     let mut sc := s.scrollCol
     -- columns past the end of the line count one cell each
-    let mut width := Ideil.Term.listWidth seg + (p.col - s.scrollCol - seg.length)
+    let mut width := Ideil.Term.listWidth seg + (pc - min pc s.scrollCol - seg.length) +
+      (if cut then overflowCells line.length else 0)
     let mut rest := seg
     while width ≥ w do
       match rest with
       | c :: cs => width := width - Ideil.Term.charWidth c; rest := cs
       | [] => width := width - 1
       sc := sc + 1
-    return sc
+    return if cut then min sc pc else sc
   -- the caret on the first row, partly scrolled out at the top: the row is shown whole (VS
   -- Code reveals the caret's line)
   let s := s.setScroll sl sc
@@ -490,36 +507,48 @@ def linesOnScreen (s : State) : List String :=
   let last := min (s.scrollLine + max s.editorRows 1) s.buf.lineCount
   (List.range (last - min last s.scrollLine)).map fun i => s.buf.getLine (s.scrollLine + i)
 
+/-- How many codepoints from the head of `cs` fit in `budget` cells (`Ideil.Term.charWidth`), and
+whether one more would not fit (`true`) rather than `cs` running out (`false`). -/
+def fitCount (cs : List Char) (budget : Nat) : Nat × Bool := Id.run do
+  let mut used := 0
+  let mut n := 0
+  for c in cs do
+    let w := Ideil.Term.charWidth c
+    if used + w > budget then return (n, true)
+    used := used + w
+    n := n + 1
+  return (n, false)
+
+/-- The first codepoint column from which line `l` as the editor draws it (its drawn part,
+`Text.shownPart`, and a cut line's marker, `overflowCells`) fits in `room` cells: 0 when it fits
+whole. Read from the end of the drawn part backwards: the last `room + 1` codepoints, which are
+enough unless zero-width marks among them leave cells over (then the whole drawn part). The cost
+is the cells shown, at most `Text.renderLimit` codepoints, whatever the line's length. -/
+def fitFrom (l : String) (room : Nat) : Nat :=
+  let t := Text.shownPart l
+  let n := t.length
+  let budget := room - min room (overflowCells l.length)
+  let tail (k : Nat) : List Char := (t.takeEnd k).toString.toList.reverse
+  let k := budget + 1
+  let (j, full) := fitCount (tail k) budget
+  if full || k ≥ n then n - j else n - (fitCount (tail n) budget).1
+
 /-- The largest horizontal scroll (a codepoint index, as `scrollCol`) the lines on screen allow:
 the first column from which the widest of them, with `scrollBeyondCols` after its end, still
-fills the text area's width. 0 when every line on screen fits. As VS Code's maximum
-`scrollLeft` after a layout (its widest line is re-measured from the lines it renders). -/
+fills the text area's width (`fitFrom`). 0 when every line on screen fits. As VS Code's maximum
+`scrollLeft` after a layout (its widest line is re-measured from the lines it renders, which stop
+at `editor.stopRenderingLineAfter` with their marker). Each line is read from its drawn end back
+over the room's cells only. -/
 def maxScrollCol (s : State) : Nat :=
   let room := s.scrollRoom
-  -- per line: drop codepoints from the start until the rest fits in `room`
-  let need (cs : List Char) : Nat := Id.run do
-    let mut width := Ideil.Term.listWidth cs
-    let mut n := 0
-    let mut rest := cs
-    while width > room do
-      match rest with
-      | c :: tl => width := width - Ideil.Term.charWidth c; rest := tl; n := n + 1
-      | [] => width := 0
-    return n
-  s.linesOnScreen.foldl (fun m l => max m (need l.toList)) 0
+  s.linesOnScreen.foldl (fun m l => max m (fitFrom l room)) 0
 
-/-- `sc ≤ maxScrollCol`, read cheaply: some line on screen, shown from codepoint `sc - 1`, is
-wider than `scrollRoom` (each line is read only up to that point, so a very long line costs
-no more than a short one). -/
+/-- `sc ≤ maxScrollCol`: some line on screen, shown from codepoint `sc - 1`, is wider than
+`scrollRoom` (`fitFrom`, which reads each line from its drawn end back over the room's cells
+only, so a very long line costs no more than a short one). -/
 def scrollColAllowed (s : State) (sc : Nat) : Bool :=
   let room := s.scrollRoom
-  let wider (cs : List Char) : Bool := Id.run do
-    let mut width := 0
-    for c in cs do
-      width := width + Ideil.Term.charWidth c
-      if width > room then return true
-    return false
-  sc == 0 || s.linesOnScreen.any fun l => wider (l.toList.drop (sc - 1))
+  sc == 0 || s.linesOnScreen.any fun l => fitFrom l room ≥ sc
 
 /-- The scroll of the shown text kept and only clamped to the new maximum, in both axes: the
 vertical one to the last line (the wheel's maximum), the horizontal one to `maxScrollCol`.
@@ -533,11 +562,63 @@ def clampScroll (s : State) : State :=
   if s.scrollColAllowed s.scrollCol then s else
   s.setScroll s.scrollLine (min s.scrollCol s.maxScrollCol)
 
+/-- `(top, sub)` over rows of `h`: `sub` brought below `h` by moving `top` on by the whole rows in
+it (the normal form of a position whose row height shrank under it). -/
+def resplit (top sub h : Nat) : Nat × Nat := (top + sub / max h 1, sub % max h 1)
+
+/-- The positions kept as a row and the part of it scrolled out, in their normal form (the part
+below the row's height) after the row height changed (a zoom changes the cell): every surface
+whose rows are the editor's cell high, each tab's editor position in both groups (a text tab's
+kept at or above its last line's top) and its infoview's, the build output's, the completion
+list's and the scratch output's; the other lists' rows keep their point heights through a zoom.
+`s` itself when every one is in its normal form already (the check reads a few numbers per tab).
+The one normalisation of a row height change: the reducer's `resize`, the shell's geometry update
+and `prepareFrame` before every frame all call it. -/
+def normRowSubs (s : State) : State :=
+  if s.pxGeom.isNone then s else
+  let rh := s.rowHund
+  let bad (d : EditorDoc) : Bool :=
+    d.scrollSub ≥ rh || Infoview.InfoviewState.subShown d.info ≥ rh
+  let fix (d : EditorDoc) : EditorDoc := Id.run do
+    let mut d := d
+    if d.scrollSub ≥ rh then
+      let (l, sub) := resplit d.scrollLine d.scrollSub rh
+      let last := d.buf.lineCount - min d.buf.lineCount 1
+      d := if d.kind == .text && l ≥ last then { d with scrollLine := last, scrollSub := 0 }
+        else { d with scrollLine := l, scrollSub := sub }
+    let i := d.info
+    if Infoview.InfoviewState.subShown i ≥ rh then
+      let (t, sub) := resplit i.scroll i.scrollSub rh
+      d := { d with info := { i with scroll := t, scrollSub := sub, subAt := t } }
+    return d
+  let s := if s.docs.any bad || s.other?.any (·.docs.any bad) then s.mapAllDocs fix else s
+  let b := s.build
+  let s := match b.scroll with
+    | some f =>
+      if b.scrollSub < rh then s else
+      let (f, sub) := resplit f b.scrollSub rh
+      { s with build := { b with scroll := some f, scrollSub := sub } }
+    | none => s
+  let s := match s.completion? with
+    | some c =>
+      let h := max 1 (rh / 100)
+      if c.scrollSub < h then s else
+      let (t, sub) := resplit c.scroll c.scrollSub h
+      { s with completion? := some { c with scroll := t, scrollSub := sub } }
+    | none => s
+  -- the scratch output, counted up from its newest row
+  let sc := s.scratch
+  if sc.scrollSub < rh then s else
+  let (t, sub) := resplit sc.scroll sc.scrollSub rh
+  { s with scratch := { sc with scroll := t, scrollSub := sub } }
+
 /-- A resize keeps both scroll positions of both editor groups, clamped to the new maximum
 (`clampScroll`), as VS Code's editor does on a layout: the caret may leave the view and is not
-brought back, and text that fits after the window grew is shown from its start (the clamp). -/
+brought back, and text that fits after the window grew is shown from its start (the clamp). Every
+part-row position is first brought below the row height (`normRowSubs`: a zoom's resize comes with
+a new cell). -/
 def resize (s : State) (cols rows : Nat) : State :=
-  let s1 := { s with cols, rows }
+  let s1 := { s with cols, rows }.normRowSubs
   let s1 := if s1.isSplit then s1.swapped.clampScroll.swapped else s1
   let s' := s1.clampScroll
   -- the "Split needs at least N editor columns" message follows the size

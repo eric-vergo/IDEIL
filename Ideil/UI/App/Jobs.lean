@@ -50,6 +50,16 @@ namespace Ideil.UI
 
 open Ideil.Core Ideil.Term
 
+/-- `e` marked as shared between threads (`Runtime.markMultiThreaded`) in the job's own thread, and
+returned: the frame loop keeps every state it draws in a global reference (`IdeilGui.Probe`), which
+marks what is new in it, so a large answer adopted unmarked (a large file's outline, half a million
+symbols) cost the adopting frame about 10 ms of marking. -/
+def sharedHere (e : Event) : IO Event := Runtime.markMultiThreaded e
+
+/-- The newest search of the find bar (`AppJob.findSearch`); a running search whose number is not
+this one stops at its next batch (`AppJob.findCancel` sets it to 0). -/
+initialize findLatest : IO.Ref Nat ← IO.mkRef 0
+
 /-- Run one asynchronous job of `Cmd.io` (the `io` case of `runCmd`): most start a task
 whose answer `drainJobs` hands to the reducer as an `Event.app`; the rest act at once. -/
 def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
@@ -79,9 +89,11 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     sh := { sh with jobs := sh.jobs.push t }
   -- a large file's syntactic outline, off the frame
   | .leanOutline p g j lines =>
-    -- (`lazyPure`: the scan runs in the task, not while the task is made)
+    -- (`lazyPure`: the scan runs in the task, not while the task is made; the answer is marked as
+    -- shared between threads here, `sharedHere`)
     let t ← IO.asTask do
-      return Event.app (.leanOutline p g j (← IO.lazyPure fun _ => Outline.symbols .lean lines))
+      sharedHere
+        (Event.app (.leanOutline p g j (← IO.lazyPure fun _ => Outline.symbols .lean lines)))
     sh := { sh with jobs := sh.jobs.push t }
   -- the lexer's catch-up, off the frame (a dedicated thread: it may take a second)
   | .lexAhead p seed =>
@@ -93,13 +105,51 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
       if trace then
         IO.eprintln s!"lexahead gen={a.gen} lines={seed.lines.size} work={a.work} \
           us={((← IO.monoNanosNow) - t0) / 1000} end={(← IO.monoNanosNow)}"
-      return Event.app (.lexAhead p a)
+      sharedHere (Event.app (.lexAhead p a))
     sh := { sh with jobs := sh.jobs.push t }
+  -- FX-FE2c begin
+  -- the find bar's search of a large document, off the frame: a batch every `Find.batchLines`
+  -- lines; a newer search (or the bar closing) stops it between two batches
+  | .findSearch id lines q =>
+    findLatest.set id
+    let trace := (← IO.getEnv "IDEIL_GUI_TRACE") == some "1"
+    let t ← IO.asTask (prio := .dedicated) do
+      let t0 ← IO.monoNanosNow
+      let compiled := q.compiled?
+      let mut li := 0
+      let mut found := 0
+      let mut cut := 0
+      repeat
+        if (← findLatest.get) != id then
+          return Event.app (.findBatch id #[] li true false 0)
+        let stop := min lines.size (li + Find.batchLines)
+        let r ← IO.lazyPure fun _ => Find.searchRange lines q (Find.cap - found) compiled li stop
+        found := found + r.hits.size
+        cut := cut + r.cutLines
+        if r.capped || stop ≥ lines.size then
+          if trace then
+            IO.eprintln s!"findsearch id={id} lines={lines.size} upTo={stop} hits={found} \
+              us={((← IO.monoNanosNow) - t0) / 1000}"
+          return Event.app (.findBatch id r.hits stop true r.capped r.cutLines)
+        pushStreamed (.app (.findBatch id r.hits stop false false r.cutLines))
+        li := stop
+      return Event.app (.findBatch id #[] li true false 0)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .findCancel => findLatest.set 0
+  -- a replaced large outline is let go on a job thread half a second later: by then the frame
+  -- loop's states no longer hold it, so its symbols are freed there, not in a frame
+  | .releaseSymbols old =>
+    let _ ← IO.asTask (prio := .dedicated) do
+      IO.sleep 500
+      -- (the task holds `old` until here)
+      Runtime.hold old
+    pure ()
+  -- FX-FE2c end
   -- a large file's engine outline merged with the syntactic one, off the frame
   | .outlineMerge p g j eng syn? current lines =>
     let t ← IO.asTask do
-      return Event.app
-        (.outlineMerge p g j (← IO.lazyPure fun _ => Outline.engineMerge eng syn? current lines))
+      sharedHere (Event.app
+        (.outlineMerge p g j (← IO.lazyPure fun _ => Outline.engineMerge eng syn? current lines)))
     sh := { sh with jobs := sh.jobs.push t }
   -- a workspace symbol's UTF-16 column, with its line's text from the disk
   | .symbolAt p line col ro =>

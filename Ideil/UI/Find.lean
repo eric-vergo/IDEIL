@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Core.Buffer
+import Ideil.Core.LineDiff
 import Ideil.Core.Regex
 import Ideil.Term.Input
 
@@ -152,6 +153,22 @@ structure FindState where
   /-- Lines whose regular-expression search the step budget stopped early (`Find.searchCut`):
   the count then reads `n+`, with a note that the search stopped early. -/
   cutLines : Nat := 0
+  /-- A large document's search is wanted (`recompute` on more than `Find.bigLines` lines): the
+  reducer's `findKick` starts it in a task (`AppJob.findSearch`) after the event. -/
+  searchWanted : Bool := false
+  /-- The search running in a task, by its job number: `hits` holds the matches of the lines it
+  has searched (`searchedTo`) so far, in document order; its batches add the rest. -/
+  searchJob : Option Nat := none
+  /-- The lines the running search has searched. -/
+  searchedTo : Nat := 0
+  /-- The running search's current match: the first match at or after this position. -/
+  searchNear : Pos := ⟨0, 0⟩
+  /-- The current match is shown (the cursor moved to it) when the running search finds it, as
+  the synchronous search shows it at once. -/
+  showWhenFound : Bool := false
+  /-- A step (next `true`, previous `false`) asked for while the running search had not yet
+  found its match: taken when a batch brings it. -/
+  pendingStep : Option Bool := none
 deriving Inhabited
 
 namespace Find
@@ -159,34 +176,104 @@ namespace Find
 /-- At most this many matches are kept; the count then reads `10000+`. -/
 def cap : Nat := 10000
 
-/-- A literal query's matches in `lines` and whether `limit` cut them (`searchCut`'s literal
-case). -/
-def searchLiteral (lines : Array String) (q : SearchQuery) (limit : Nat) :
+/-- Above this many lines the find bar searches in a task (`AppJob.findSearch`), its matches
+arriving in batches, so typing a query never waits for a scan of the whole document. -/
+def bigLines : Nat := 20000
+
+/-- The lines a large document's search covers between two batches (and two checks that it is
+still the newest search). -/
+def batchLines : Nat := 20000
+
+/-- The end of a match of the literal `qa` (its characters through `norm`, `qa` not empty) that
+starts at byte `p` of `line` (character `c`, after the character `prev` as written), or `none`:
+with `word` the match must sit at identifier edges (`Regex.wordEdgeL` / `wordEdgeR`, on the
+characters as written). Reads the line in place (`String.Pos.Raw.get`), no allocation. -/
+def literalAt? (line : String) (p : String.Pos.Raw) (c : Char) (prev : Option Char)
+    (qa : Array Char) (norm : Char → Char) (word : Bool) : Option String.Pos.Raw := Id.run do
+  let stop := line.utf8ByteSize
+  if norm c != qa[0]! then return none
+  let mut q := String.Pos.Raw.next line p
+  let mut j := 1
+  let mut last := c
+  while j < qa.size && q.byteIdx < stop do
+    let d := String.Pos.Raw.get line q
+    if norm d != qa[j]! then break
+    last := d
+    q := String.Pos.Raw.next line q
+    j := j + 1
+  if j != qa.size then return none
+  if word then
+    let after := if q.byteIdx < stop then some (String.Pos.Raw.get line q) else none
+    let edgeL := !(prev.any Ideil.Core.isIdentChar) || !Ideil.Core.isIdentChar c
+    let edgeR := !(after.any Ideil.Core.isIdentChar) || !Ideil.Core.isIdentChar last
+    if !(edgeL && edgeR) then return none
+  return some q
+
+/-- The matches of the literal `qa` (its characters through `norm`, `qa` not empty) in `line`,
+appended to `out` as positions on line `li`, at most `limit` in `out`: whether `limit` cut them.
+The line is read in place, one character at a time from its UTF-8 bytes (`literalAt?`), so a line
+costs no allocation; columns are codepoints. Matches do not overlap. -/
+def literalInLine (line : String) (li : Nat) (qa : Array Char) (norm : Char → Char)
+    (word : Bool) (limit : Nat) (out : Array (Pos × Pos)) : Array (Pos × Pos) × Bool := Id.run do
+  let qn := qa.size
+  let stop := line.utf8ByteSize
+  let mut out := out
+  let mut p : String.Pos.Raw := 0
+  let mut col := 0
+  -- the character before `p` as written (word edges)
+  let mut prev : Option Char := none
+  while p.byteIdx < stop do
+    let c := String.Pos.Raw.get line p
+    if let some q := literalAt? line p c prev qa norm word then
+      if out.size ≥ limit then return (out, true)
+      out := out.push (⟨li, col⟩, ⟨li, col + qn⟩)
+      prev := some (String.Pos.Raw.get line (String.Pos.Raw.prev line q))
+      p := q
+      col := col + qn
+      continue
+    prev := some c
+    p := String.Pos.Raw.next line p
+    col := col + 1
+  return (out, false)
+
+/-- `line` with every match of the literal `qa` (as `literalInLine` finds them) replaced by `r`,
+and how many there were; the text between the matches is copied by byte ranges. -/
+def literalReplaceLine (line : String) (qa : Array Char) (norm : Char → Char) (word : Bool)
+    (r : String) : String × Nat := Id.run do
+  let stop := line.utf8ByteSize
+  let mut out := ""
+  let mut n := 0
+  let mut from_ : String.Pos.Raw := 0
+  let mut p : String.Pos.Raw := 0
+  let mut prev : Option Char := none
+  while p.byteIdx < stop do
+    let c := String.Pos.Raw.get line p
+    if let some q := literalAt? line p c prev qa norm word then
+      out := out ++ String.Pos.Raw.extract line from_ p ++ r
+      n := n + 1
+      prev := some (String.Pos.Raw.get line (String.Pos.Raw.prev line q))
+      p := q
+      from_ := q
+      continue
+    prev := some c
+    p := String.Pos.Raw.next line p
+  if n == 0 then return (line, 0)
+  return (out ++ String.Pos.Raw.extract line from_ ⟨stop⟩, n)
+
+/-- A literal query's matches in lines `[first, stop)` of `lines` appended to `out`, at most
+`limit` in `out`, and whether `limit` cut them (`searchCut`'s literal case). -/
+def searchLiteral (lines : Array String) (q : SearchQuery) (limit : Nat)
+    (first : Nat := 0) (stop : Nat := lines.size) (out : Array (Pos × Pos) := #[]) :
     Array (Pos × Pos) × Bool := Id.run do
   let cs := q.caseOn  -- `[Aa]` forces it
   let norm : Char → Char := if cs then id else Ideil.Core.foldCase
   let qa := (q.text.toList.map norm).toArray
-  let qn := qa.size
-  let q0 := qa[0]!
-  let mut out : Array (Pos × Pos) := #[]
-  for li in [0:lines.size] do
-    let line := lines[li]!
-    if !(line.any fun c => norm c == q0) then continue
-    let raw := line.toList.toArray
-    let la := raw.map norm
-    if la.size < qn then continue
-    let mut i := 0
-    while i + qn ≤ la.size do
-      let mut ok := true
-      for j in [0:qn] do
-        if la[i + j]! != qa[j]! then ok := false; break
-      if ok && q.wholeWord then
-        ok := Ideil.Core.Regex.wordEdgeL raw i && Ideil.Core.Regex.wordEdgeR raw (i + qn)
-      if ok then
-        if out.size ≥ limit then return (out, true)
-        out := out.push (⟨li, i⟩, ⟨li, i + qn⟩)
-        i := i + qn
-      else i := i + 1
+  if qa.isEmpty then return (out, false)
+  let mut out := out
+  for li in [first:min stop lines.size] do
+    let (o, cut) := literalInLine lines[li]! li qa norm q.wholeWord limit out
+    out := o
+    if cut then return (out, true)
   return (out, false)
 
 /-- What `searchCut` found: the matches, whether `limit` cut them, and how many lines a regular
@@ -199,28 +286,38 @@ structure Found where
   /-- Lines whose search the step budget stopped early (matches there may be missing). -/
   cutLines : Nat := 0
 
-/-- The matches of `q` in `lines` (non-overlapping per line, codepoint columns), at most
-`limit`, with whether the limit cut them and how many lines the regular expression's step budget
-cut short (`Found`). A literal query is searched
-directly (whole word: identifier edges, `Regex.wordEdgeL` / `wordEdgeR`); a regular expression
-through `Ideil.Core.Regex` (an invalid one matches nothing, see `SearchQuery.error?`). `compiled`
-is `q.compiled?`; a caller searching many files with one query passes it, compiled once. -/
-def searchCut (lines : Array String) (q : SearchQuery) (limit : Nat := cap)
-    (compiled : Option (Except String Ideil.Core.Regex) := q.compiled?) : Found := Id.run do
-  if q.text.isEmpty then return {}
+/-- The matches of `q` in lines `[first, stop)` of `lines` (non-overlapping per line, codepoint
+columns), appended to the matches `prior` found before `first`, at most `limit` in all, with
+whether the limit cut them and how many lines the regular expression's step budget cut short
+(`Found`, its `cutLines` counting these lines only). A literal query is searched directly (whole
+word: identifier edges, `Regex.wordEdgeL` / `wordEdgeR`); a regular expression through
+`Ideil.Core.Regex` (an invalid one matches nothing, see `SearchQuery.error?`). `compiled` is
+`q.compiled?`; a caller searching many files, or one file in parts, passes it, compiled once. -/
+def searchRange (lines : Array String) (q : SearchQuery) (limit : Nat)
+    (compiled : Option (Except String Ideil.Core.Regex)) (first stop : Nat)
+    (prior : Array (Pos × Pos) := #[]) : Found := Id.run do
+  if q.text.isEmpty then return { hits := prior }
   if q.regex then
-    let some (.ok r) := compiled | return {}
-    let mut out : Array (Pos × Pos) := #[]
+    let some (.ok r) := compiled | return { hits := prior }
+    let mut out := prior
     let mut cut := 0
-    for li in [0:lines.size] do
+    for li in [first:min stop lines.size] do
       let (ms, short) := r.findAll lines[li]!
       if short then cut := cut + 1
       for (a, b) in ms do
         if out.size ≥ limit then return { hits := out, capped := true, cutLines := cut }
         out := out.push (⟨li, a⟩, ⟨li, b⟩)
     return { hits := out, cutLines := cut }
-  let (ms, capped) := searchLiteral lines q limit
+  let (ms, capped) := searchLiteral lines q limit first stop prior
   return { hits := ms, capped }
+
+/-- The matches of `q` in `lines` (non-overlapping per line, codepoint columns), at most
+`limit`, with whether the limit cut them and how many lines the regular expression's step budget
+cut short (`Found`): `searchRange` over every line. -/
+def searchCut (lines : Array String) (q : SearchQuery) (limit : Nat := cap)
+    (compiled : Option (Except String Ideil.Core.Regex) := q.compiled?) : Found :=
+  searchRange lines q limit compiled 0 lines.size
+
 /-- `searchCut`'s matches and whether `limit` cut them (the step budget's cut lines dropped: the
 callers that show a count use `searchCut`). -/
 def search (lines : Array String) (q : SearchQuery) (limit : Nat := cap)
@@ -276,21 +373,69 @@ def replaceInLineWith (line : String) (ms : Array ((Pos × Pos) × String)) : St
 def replaceInLine (line : String) (ms : Array (Pos × Pos)) (r : String) : String :=
   replaceInLineWith line (ms.map (·, r))
 
-/-- Every match replaced by its own text (one pass over the affected lines). -/
+/-- Every match replaced by its own text (one pass over the affected lines; `ms` sorted). -/
 def replaceAllWith (lines : Array String) (ms : Array ((Pos × Pos) × String)) : Array String :=
   Id.run do
   let mut lines := lines
   let mut i := 0
   while i < ms.size do
     let l := ms[i]!.1.1.line
-    let same := (ms.extract i ms.size).takeWhile (·.1.1.line == l)
-    lines := lines.set! l (replaceInLineWith (lines[l]!) same)
-    i := i + same.size
+    -- the matches on line `l`: `[i, j)`
+    let mut j := i + 1
+    while j < ms.size && ms[j]!.1.1.line == l do j := j + 1
+    lines := lines.set! l (replaceInLineWith (lines[l]!) (ms.extract i j))
+    i := j
   return lines
 
 /-- Every match replaced by `r` (one pass over the affected lines). -/
 def replaceAll (lines : Array String) (ms : Array (Pos × Pos)) (r : String) : Array String :=
   replaceAllWith lines (ms.map (·, r))
+
+/-- Every match of `q` in `lines` replaced by `r` (for a regular expression with `$1` / `$&`
+expanded, `Regex.expand`), without a cap on the matches: the new lines and how many matches were
+replaced. One line at a time, so no array of every match is built; the lines without a match keep
+their strings. -/
+def replaceEvery (lines : Array String) (q : SearchQuery) (r : String) : Array String × Nat :=
+  Id.run do
+  if q.text.isEmpty then return (lines, 0)
+  let compiled := q.compiled?
+  if q.regex then
+    let some (.ok rx) := compiled | return (lines, 0)
+    let mut out := lines
+    let mut n := 0
+    for li in [0:lines.size] do
+      let line := lines[li]!
+      let ms := rx.allMatches line
+      if ms.isEmpty then continue
+      let reps := ms.map fun m => ((⟨li, m.start⟩, ⟨li, m.stop⟩), rx.expand m r)
+      out := out.set! li (replaceInLineWith line reps)
+      n := n + ms.size
+    return (out, n)
+  let norm : Char → Char := if q.caseOn then id else Ideil.Core.foldCase
+  let qa := (q.text.toList.map norm).toArray
+  let mut out := lines
+  let mut n := 0
+  for li in [0:lines.size] do
+    let (l, k) := literalReplaceLine lines[li]! qa norm q.wholeWord r
+    if k == 0 then continue
+    out := out.set! li l
+    n := n + k
+  return (out, n)
+
+/-- The index of the first match starting at or after `p`, without wrapping. -/
+def firstFrom? (ms : Array (Pos × Pos)) (p : Pos) : Option Nat :=
+  ms.findIdx? fun (a, _) => decide (p ≤ a)
+
+/-- The index of the last match starting before `p`, without wrapping. -/
+def lastBefore? (ms : Array (Pos × Pos)) (p : Pos) : Option Nat :=
+  let i := Find.lowerLine ms (p.line + 1)
+  -- the matches before line `p.line + 1`; the last of them that starts before `p`
+  Id.run do
+    let mut k := i
+    while k > 0 do
+      k := k - 1
+      if decide (ms[k]!.1 < p) then return some k
+    return none
 
 end Find
 
@@ -307,13 +452,18 @@ def setText (f : FindState) (t : String) : FindState :=
   if f.field == .find then { f with query := t } else { f with replacement := t }
 
 /-- `3/12`, `?/12` (no current), `No results`, with `10000+` past the cap; when the step budget
-stopped a long line's regular-expression search early, `n+` and `(stopped early)`. -/
+stopped a long line's regular-expression search early, `n+` and `(stopped early)`; while a large
+document's search runs, the matches found so far and `…` (`…` alone before the first). -/
 def countText (f : FindState) : String :=
   if f.query.isEmpty then "" else
   if let some e := f.error then s!"Error: {e}" else
   let early := if f.cutLines > 0 then " (stopped early)" else ""
-  if f.hits.isEmpty then (if f.cutLines > 0 then "No results" ++ early else "No results") else
+  let running := f.searchJob.isSome || f.searchWanted
+  if f.hits.isEmpty then
+    if running then "…" else
+    (if f.cutLines > 0 then "No results" ++ early else "No results") else
   let total := if f.capped then s!"{Find.cap}+"
+    else if running then s!"{f.hits.size}…"
     else if f.cutLines > 0 then s!"{f.hits.size}+" else toString f.hits.size
   match f.current with
   | some i => s!"{i + 1}/{total}{early}"
@@ -333,24 +483,65 @@ def caseTag (f : FindState) : String := f.toQuery.tag ++ "|"
 /-- The effective case rule. -/
 def caseOn (f : FindState) : Bool := f.toQuery.caseOn
 
-/-- Recompute `hits` for `lines` (keeps `current` on the match at/after `near`). -/
-def recompute (f : FindState) (path : System.FilePath) (lines : Array String) (near : Pos) :
-    FindState :=
+/-- Recompute `hits` for `lines` (keeps `current` on the match at/after `near`). A document of
+more than `Find.bigLines` lines is not searched here: the matches are cleared and the search is
+marked wanted (`searchWanted`), for the reducer to start in a task; its current match will be the
+first at or after `near`, shown when found with `reveal`. -/
+def recompute (f : FindState) (path : System.FilePath) (lines : Array String) (near : Pos)
+    (reveal : Bool := false) : FindState :=
   let q := f.toQuery
+  let base := { f with error := q.error?, forPath := path, forLines := lines,
+                       forQuery := f.caseTag ++ f.query, searchWanted := false, searchJob := none,
+                       pendingStep := none }
+  if lines.size > Find.bigLines && !f.query.isEmpty && q.error?.isNone then
+    { base with hits := #[], capped := false, cutLines := 0, current := none, searchWanted := true,
+                searchedTo := 0, searchNear := near, showWhenFound := reveal }
+  else
   let r := Find.searchCut lines q
   let ms := r.hits
-  { f with hits := ms, capped := r.capped, cutLines := r.cutLines,
-           current := Find.firstAtOrAfter ms near, error := q.error?,
-           forPath := path, forLines := lines, forQuery := f.caseTag ++ f.query }
+  { base with hits := ms, capped := r.capped, cutLines := r.cutLines,
+              current := Find.firstAtOrAfter ms near }
+
+/-- The matches brought to `lines` from those of `forLines` without searching every line, when the
+change between them is small (`LineDiff`): the matches before the change stay, those after it move
+by the change in the line count, the changed lines are searched again. `none` when that would not
+be exact: the matches are not complete (a search running, the step budget's cut lines), the change
+spans more than `Find.batchLines` lines, or the cap had cut the matches and the change left fewer
+than the cap (matches past the old cut would be missing). -/
+def followEdit (f : FindState) (lines : Array String) : Option FindState := do
+  if f.searchJob.isSome || f.searchWanted || f.cutLines > 0 || f.error.isSome then none
+  let old := f.forLines
+  let d := LineDiff.of old lines
+  let oldStop := old.size - min old.size d.suf
+  let newStop := lines.size - min lines.size d.suf
+  if newStop - min newStop d.pre > Find.batchLines then none
+  let q := f.toQuery
+  let before := f.hits.filter (·.1.line < d.pre)
+  let after := (f.hits.filter (·.1.line ≥ oldStop)).map fun (a, b) =>
+    let mv (p : Pos) : Pos := { p with line := p.line + newStop - oldStop }
+    (mv a, mv b)
+  let mid := Find.searchRange lines q (Find.cap + 1) q.compiled? d.pre newStop
+  if mid.cutLines > 0 then none
+  let all := before ++ mid.hits ++ after
+  if f.capped && all.size < Find.cap then none
+  let capped := f.capped || all.size > Find.cap
+  let all := if all.size > Find.cap then all.extract 0 Find.cap else all
+  let near := match f.currentMatch? with
+    | some (a, _) => if a.line < d.pre then a
+      else if a.line ≥ oldStop then { a with line := a.line + newStop - oldStop } else ⟨d.pre, 0⟩
+    | none => ⟨0, 0⟩
+  return { f with hits := all, capped, current := if f.current.isSome then
+             Find.firstAtOrAfter all near else none, forLines := lines }
 
 /-- The replacement text of each of `ms` (`$1`, `$&` expanded when regex is on). -/
 def replacementsFor (f : FindState) (lines : Array String) (ms : Array (Pos × Pos)) :
     Array String :=
   Find.replacements lines ms f.toQuery f.replacement
 
-/-- Whether `hits` is stale for this document. -/
+/-- Whether `hits` is stale for this document (the lines compared by `sameLines`: one pointer
+comparison when they are the same array, as on every frame without an edit). -/
 def stale (f : FindState) (path : System.FilePath) (lines : Array String) : Bool :=
-  f.forQuery != f.caseTag ++ f.query || f.forPath != path || f.forLines != lines
+  f.forQuery != f.caseTag ++ f.query || f.forPath != path || !sameLines f.forLines lines
 
 /-- Text-field editing on the active field: `none` when `k` is not a field key. -/
 def editKey (f : FindState) (k : Key) : Option FindState :=

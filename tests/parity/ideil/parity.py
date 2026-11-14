@@ -198,6 +198,9 @@ def row(rows, metric, figure, ideil, vscode=None, target=None, op=None, unit="",
                  "note": note})
 
 
+M1_SAMPLES = 5  # the fewest track samples (one per 100 points of a 1500 -> 600 shrink) the text-x row judges
+
+
 def m1(rows, d):
     """M1: live-resize pacing and the layout during a shrink (FE1's resize scenarios)."""
     for sc in ("resize-c5", "resize-c200"):
@@ -209,12 +212,19 @@ def m1(rows, d):
         row(rows, "M1", "one refresh: live frames one refresh apart, " + cap, one, VSCODE["m1_one"], 70, ">=",
             "%", "floor 70 %")
         track = get(j, "resize", "track") or []
-        side0 = track[0]["side"] if track else None
-        xs = [int(t["content_x"]) for t in track if t["side"] == side0]
-        row(rows, "M1", "text x: document column 0 moves while the side bar keeps its width, " + cap,
-            (max(xs) - min(xs)) if xs else None, VSCODE["m1_tx"], 0, "<=", "pt")
         ch = get(j, "resize", "side_changes") or []
         edw = int(ch[0]["editor_w"][0]) if ch else None
+        # the samples before the side bar first changes, which must span the shrink: at least M1_SAMPLES of them,
+        # and a side bar that changed only once the editor groups were at 220 points (the side bar row met);
+        # otherwise the figure is missing, which fails the gate
+        side0 = track[0]["side"] if track else None
+        n = next((i for i, t in enumerate(track) if t["side"] != side0), len(track))
+        xs = [int(t["content_x"]) for t in track[:n]]
+        short = len(xs) < M1_SAMPLES or (edw is not None and edw > 220)
+        row(rows, "M1", "text x: document column 0 moves while the side bar keeps its width, " + cap,
+            None if short else max(xs) - min(xs), VSCODE["m1_tx"], 0, "<=", "pt",
+            ("not judged: %d samples before the side bar changed (at least %d), the side bar changed at %s pt"
+             % (len(xs), M1_SAMPLES, edw)) if short and j else "")
         row(rows, "M1", "side bar: editor groups' width when the side bar first changes, " + cap, edw,
             VSCODE["m1_side_ed"], 220, "<=", "pt", "none: it never changed (met)" if j and not ch else "")
         if j and not ch:
@@ -258,8 +268,19 @@ def m2(rows, d):
         "reported only")
 
 
+M3_KEYS = (("type", ""),)  # the keystroke scenario's runs: (feel scenario, the setting the row names)
+
+
 def m3(rows, d):
-    """M3: input to swap through the GLFW path (40 taps woken from idle)."""
+    """M3: keystroke to swap (40 keys 60 ms apart, as VS Code's figure and the plan define it), once per setting of
+    M3_KEYS; then input to swap through the GLFW path (40 taps woken from idle)."""
+    for sc, setting in M3_KEYS:
+        k = get(load(os.path.join(d, "feel", sc + ".json")), "latency", "scripted_step_to_swap")
+        n = get(k, "n")
+        note = "40 keys 60 ms apart (a scripted key: step start to swap); n %s" % n if n else "probe missing: no feel/%s.json" % sc
+        row(rows, "M3", "keys p95: keystroke to swap%s" % setting, get(k, "p95"), VSCODE["m3_p95"], 12, "<=", "ms", note)
+        row(rows, "M3", "keys median: keystroke to swap%s" % setting, get(k, "median"), VSCODE["m3_med"],
+            VSCODE["m3_med"], "<=", "ms")
     j = load(os.path.join(d, "feel", "taps-long.json"))
     w = get(j, "latency", "input_to_swap_woken")
     n = get(w, "n")
@@ -305,6 +326,37 @@ def m6(rows, d):
     row(rows, "M6", "key work: step start to the frame handed to the backend, p95", get(s, "p95"), None, 8, "<=",
         "ms", "n %d; VS Code key to swap p95 %s ms" % (len(work), VSCODE["m6_key_p95"]) if work else "")
     far_jumps(rows, items)
+
+
+def m6_decls(rows, d):
+    """M6 on the file of 500,001 declarations (the side bar's OUTLINE section, the breadcrumbs and the current
+    symbol show): the keystroke work at its start, its middle and its end (the frames with input between each
+    `probe cursor` and the next `probe lines`), and the Go to Line far jump's slowest frame."""
+    items = read_log(os.path.join(d, "big", "decls.log"))
+    places = ("start", "middle", "end")
+    if items is None:
+        for w in places:
+            row(rows, "M6", "declarations, key work at the %s: p95" % w, None,
+                note="probe missing: no big/decls.log")
+        return
+    at = 0
+    for w in places:
+        a = find_line(items, "probe cursor", at)
+        z = find_line(items, "probe lines", a) if a is not None else None
+        work = []
+        if a is not None and z is not None:
+            for x in items[a + 1:z]:
+                if x[0] == "ft" and num(x[1], "ev") > 0 and x[1].get("k") == "main":
+                    work.append((num(x[1], "tl") - num(x[1], "t0")) / 1e6)
+            at = z + 1
+        s = stats(work)
+        row(rows, "M6", "declarations, key work at the %s: p95" % w, get(s, "p95"), None, 8, "<=", "ms",
+            "n %d; median %s ms; recovery copies on" % (len(work), fmt(get(s, "median"))) if work
+            else "probe missing: no keys in big/decls.log")
+    work, swap = far_jump_frame(items, "probe tab", "expect ok: cursor = 375000:1")
+    row(rows, "M6", "declarations, far jump, Go to Line: the slowest frame's work",
+        None if work is None else round(work, 2), VSCODE.get("m6_far_goline"), 8.3, "<=", "ms",
+        ("its input to swap %.1f ms" % swap) if swap is not None else "probe missing: no far-jump frame")
 
 
 def far_jump_frame(items, start_pat, end_pat, nth=1):
@@ -440,9 +492,15 @@ def m10(rows, d):
     except OSError:
         pass
     ratio = round(statistics.median(burn) / statistics.median(idle), 2) if idle and burn else None
+    refused = None
+    try:
+        with open(os.path.join(d, "m10", "refused.txt")) as f:
+            refused = f.read().strip()
+    except OSError:
+        pass
     row(rows, "M10", "goals: median goal latency beside 24 burners / idle", ratio, None, 1.2, "<=", "x",
         ("idle %s s, burners %s s (n %d, %d)" % (round(statistics.median(idle), 2), round(statistics.median(burn), 2),
-                                               len(idle), len(burn))) if ratio else "probe missing: no m10/goals.txt")
+                                               len(idle), len(burn))) if ratio else (refused or "probe missing: no m10/goals.txt"))
     a = get(load(os.path.join(d, "m10", "type-idle.json")), "latency", "scripted_step_to_swap", "p95")
     b = get(load(os.path.join(d, "m10", "type-burn.json")), "latency", "scripted_step_to_swap", "p95")
     r = round(b / a, 2) if a and b else None
@@ -512,7 +570,7 @@ def collect(d):
     rows = []
     meta = load(os.path.join(d, "meta.json")) or {}
     ran = meta.get("parts")
-    for f in (m1, m2, m3, m4, m5m7m8, m6, m9, m10, m11, m12):
+    for f in (m1, m2, m3, m4, m5m7m8, m6, m6_decls, m9, m10, m11, m12):
         n = len(rows)
         f(rows, d)
         for r in rows[n:]:
@@ -597,7 +655,8 @@ def selftest():
     }
     for sc in ("resize-c5", "resize-c200"):
         good[sc] = {"resize": {"pacing": {"rate": 117.0, "one_refresh": 90.0}, "side_changes": [],
-                               "track": [{"side": 196, "content_x": 291}, {"side": 196, "content_x": 291}]}}
+                               "track": [{"side": 196, "content_x": 291}] * 10}}
+    good["type"] = {"latency": {"scripted_step_to_swap": {"n": 40, "median": 5.0, "p95": 9.0}}}
     plants = [("wheel-notch", ("wheel", "travel_per_step"), 54.0, "M2 notch"),
               ("wheel-burst", ("wheel", "delivered"), 4, "M2 posted"),
               ("wheel-precise", ("wheel", "travel_per_step"), 10.0, "M2 precise"),
@@ -607,7 +666,12 @@ def selftest():
               ("wheel-notch", None, None, "M2 notch"),
               ("resize-c5", ("resize", "track"), [{"side": 196, "content_x": 291}, {"side": 196, "content_x": 487}],
                "M1 text"),
-              ("resize-c200", None, None, "M1 text")]
+              ("resize-c200", None, None, "M1 text"),
+              # the side bar changes at the second sample (one sample of text x is left) and early (editor at 900)
+              ("resize-c5", ("resize", "track"), [{"side": 196, "content_x": 291}] + [{"side": 150, "content_x": 245}] * 9,
+               "M1 text"),
+              # too few samples in the whole shrink
+              ("resize-c200", ("resize", "track"), [{"side": 196, "content_x": 291}] * 3, "M1 text")]
     errs = []
     with tempfile.TemporaryDirectory(prefix="fe2-parity-selftest.") as t:
         os.makedirs(os.path.join(t, "feel"))
@@ -636,6 +700,8 @@ def selftest():
                 bad[sc] = None
             else:
                 bad[sc][path[0]][path[1]] = val
+            if val and path == ("resize", "track") and val[1]["side"] != val[0]["side"]:
+                bad[sc]["resize"]["side_changes"] = [{"win": "1400x900", "side": [196, 150], "editor_w": ["900", "900"]}]
             put(bad)
             f = gate(collect(t))
             if not any(x.startswith(key.split()[0]) and key.split()[1] in x for x in f):
@@ -672,6 +738,32 @@ def selftest():
         os.remove(os.path.join(t, "meta.json"))
         put(good)
         os.remove(os.path.join(t, "m7", "m7.log"))
+        # M6 on the file of declarations: each place's keys between its `probe cursor` and `probe lines`
+        os.makedirs(os.path.join(t, "big"), exist_ok=True)
+        lg, t0 = [], 10 ** 9
+        for k, w in enumerate((3, 5, 4)):
+            lg += ["probe cursor"] + ["ft v=1 n=%d k=main ev=1 t0=%d tl=%d te=%d" % (
+                k, t0 + i * 10 ** 7, t0 + i * 10 ** 7 + w * 10 ** 6, t0 + i * 10 ** 7 + (w + 1) * 10 ** 6)
+                for i in range(4)] + ["probe lines", "ft v=1 n=9 k=main ev=1 t0=1 tl=%d te=%d" % (90 * 10 ** 6,
+                                                                                          91 * 10 ** 6)]
+            t0 += 10 ** 9
+        with open(os.path.join(t, "big", "decls.log"), "w") as f:
+            f.write("\n".join(lg) + "\n")
+        dec = {r["figure"]: r["ideil"] for r in collect(t)["rows"] if r["figure"].startswith("declarations, key")}
+        if [dec.get("declarations, key work at the %s: p95" % w) for w in ("start", "middle", "end")] != [3, 5, 4]:
+            errs.append("M6 declarations: the places' key work is not read from their own probes: %s" % dec)
+        os.remove(os.path.join(t, "big", "decls.log"))
+        # M3: the keystroke rows come first and read the keystroke scenario; the taps stay as the second rows
+        m3rows = [r for r in res["rows"] if r["metric"] == "M3"]
+        if [r["key"] for r in m3rows][:2] != ["M3 keys p95", "M3 keys median"] or m3rows[0]["ideil"] != 9.0 \
+                or not [r for r in m3rows if r["key"] == "M3 p95" and r["ideil"] == 9.0]:
+            errs.append("M3: keystroke rows first, taps second: %s" % [(r["key"], r["ideil"]) for r in m3rows])
+        bad = json.loads(json.dumps(good))
+        bad["type"]["latency"]["scripted_step_to_swap"]["p95"] = 30.0
+        put(bad)
+        if [r["pass"] for r in collect(t)["rows"] if r["key"] == "M3 keys p95"] != [False]:
+            errs.append("M3: a keystroke p95 of 30 ms does not miss its target")
+        put(good)
         # a report row never fails the gate, however far it misses
         bad = json.loads(json.dumps(good))
         bad["taps-long"]["latency"]["input_to_swap_woken"]["p95"] = 500.0

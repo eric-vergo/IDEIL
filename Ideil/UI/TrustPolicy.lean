@@ -118,6 +118,7 @@ def AppJob.effect : AppJob → Effect
   | .leanOutline .. | .themeRecipe .. | .themeDepth .. => .inProcess
   | .themeWork .. | .themeMap .. => .inProcess
   | .lexAhead .. => .inProcess
+  | .findSearch .. | .findCancel | .releaseSymbols .. => .inProcess
   | .outlineMerge .. => .inProcess
   | .codeSiteCheck .. => .inProcess
   -- a VS Code colour theme read or written: data only, nothing in it is run

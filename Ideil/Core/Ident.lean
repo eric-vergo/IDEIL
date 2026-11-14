@@ -39,10 +39,11 @@ def isIdentChar (c : Char) : Bool :=
 
 /-- The identifier word around `p` (`Buffer.wordAt`'s run, codepoint columns `(start, stop)`):
 `none` when that run is empty, holds a non-word character (`isWordChar`) or starts with a digit.
-Docs lookup (`RunDocs.wordAt`) and Go to Definition (`State.identAt`) both use it. -/
+Docs lookup (`RunDocs.wordAt`) and Go to Definition (`State.identAt`) both use it. Only the run is
+read (`Buffer.wordAt`). -/
 def Buffer.identWordAt? (b : Buffer) (p : Pos) : Option (Nat × Nat) :=
   let (a, e) := b.wordAt p
-  let cs := ((b.getLine p.line).toList.drop a).take (e - a)
+  let cs := (Text.window (b.getLine p.line) a (e - a)).toList
   if a < e && cs.all Buffer.isWordChar && !(cs.headD '0').isDigit then some (a, e) else none
 
 end Ideil.Core

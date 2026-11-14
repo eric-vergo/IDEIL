@@ -74,8 +74,11 @@ lean_object *ideil_gui_drain_edges(lean_object *a, float k, uint32_t *seen) {
   g_n = 0;
   return a;
 }
-/* A size in hundredths of a step, rounded (GLFW's 0.1 x points is inexact), at most 16 bits. */
-static uint32_t hund(double v) { double a = v < 0 ? -v : v; return a > 655.35 ? 65535u : (uint32_t)(a * 100 + 0.5); }
+/* A size in hundredths of a step, rounded (GLFW's 0.1 x points is inexact), at most 16 bits; 0 for NaN (no step: the
+ * conversion of NaN to an integer is undefined). Modelled by IdeilGui.Mouse.wheelHund. */
+static uint32_t hund(double v) {
+  if (v != v) return 0;
+  double a = v < 0 ? -v : v; return a > 655.35 ? 65535u : (uint32_t)(a * 100 + 0.5); }
 /* Append each queued scroll event (and reset): 3 words per axis it moved (IdeilGui.Mouse), the vertical
  * first; the second word of an event that moved both axes has bit 25 (the decoder keeps the larger axis). */
 lean_object *ideil_gui_drain_wheel(lean_object *a, uint32_t m, uint32_t x, uint32_t y) {

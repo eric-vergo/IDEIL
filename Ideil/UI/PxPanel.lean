@@ -232,7 +232,8 @@ def problemOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
     let cp := Codicon.cp q.severity.word
     if m.icons then out := out.push (.icon cp (r.x + 12) (r.y + 3) 16 (th.diag q.severity).fg)
     let ty := r.y + (r.h - min r.h (m.lineBox font)) / 2
-    let msg := ((q.message.splitOn "\n").headD "").trimAscii.toString
+    -- the message's drawn part only (`Problem.row`)
+    let msg := (((Ideil.Core.Text.shownPart q.message).splitOn "\n").headD "").trimAscii.toString
     let place := s!"{q.label}  [Ln {q.pos.line + 1}, Col {q.pos.col + 1}]"
     let pw := m.widthPt font 400 place
     let x0 := r.x + 34

@@ -342,8 +342,11 @@ private def listMarker? (cs : Array Char) (i : Nat) : Option Nat := Id.run do
   return none
 
 /-- Scan one line of Markdown starting in state `st`: the highlight spans (codepoint columns,
-half-open) and the state the next line starts in. -/
+half-open) and the state the next line starts in.
+A line of `Ideil.Core.Text.tokenLimit` codepoints or more is not scanned (VS Code's
+`editor.maxTokenizationLineLength`): no spans, the state unchanged. -/
 def scanLine (st : State) (line : String) : Array Span × State := Id.run do
+  if Ideil.Core.Text.tooLongToLex line then return (#[], st)
   let cs := chars line
   let n := cs.size
   let i := skipWs cs 0

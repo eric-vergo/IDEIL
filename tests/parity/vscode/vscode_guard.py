@@ -7,7 +7,7 @@
   python3 -I vscode_guard.py lsof <pid>...            print open files of these pids under the roots
   python3 -I vscode_guard.py selftest                 a planted change in a fake home must fail
 
-Watched, under the real home (VSCODE_GUARD_HOME, else IDEIL_REAL_HOME, else HOME):
+Watched, under the real home (the account database's; VSCODE_GUARD_HOME in the selftest):
 - the installed app `/Applications/Visual Studio Code.app` (VSCODE_GUARD_APP): the bundle folder,
   Info.plist, the code signature and every file of Contents/MacOS (size and mtime);
 - `~/Library/Application Support/Code` (three levels), `~/.vscode` and `~/.vscode-shared` (two
@@ -35,6 +35,7 @@ Python, not Lean: it runs around the harness from outside both apps and must wor
 
 import json
 import os
+import pwd
 import subprocess
 import sys
 import tempfile
@@ -49,9 +50,10 @@ OWN_NAMES = ["parityharness", "org.ideil.harness"]
 
 
 def guard_home():
-    """The home directory whose VS Code folders are watched."""
-    return (os.environ.get("VSCODE_GUARD_HOME") or os.environ.get("IDEIL_REAL_HOME")
-            or os.path.expanduser("~"))
+    """The home directory whose VS Code folders are watched: the account's, from the account database
+    (whatever HOME or IDEIL_REAL_HOME say; the harness runs under a scratch HOME), or VSCODE_GUARD_HOME (the
+    selftest's fake home)."""
+    return os.environ.get("VSCODE_GUARD_HOME") or pwd.getpwuid(os.getuid()).pw_dir
 
 
 def roots(home):

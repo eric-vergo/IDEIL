@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Ideil.Core.Text
 
 /-!
 # Text buffer
@@ -208,9 +209,9 @@ def backspace (b : Buffer) : Buffer :=
   else if p.line > 0 then
     let prev := b.getLine (p.line - 1)
     let joined := prev ++ b.getLine p.line
-    let before := b.lines.extract 0 (p.line - 1)
-    let after := b.lines.extract (p.line + 1) b.lines.size
-    ({ b with lines := before ++ #[joined] ++ after }).setCursor ⟨p.line - 1, lineLen prev⟩
+    -- one copy of the line array at most (none when it is not shared), not three
+    ({ b with lines := (b.lines.eraseIdxIfInBounds p.line).set! (p.line - 1) joined }).setCursor
+      ⟨p.line - 1, lineLen prev⟩
   else b.setCursor p
 
 /-- Delete the character under the cursor, joining with the next line at EOL. -/
@@ -223,9 +224,7 @@ def delete (b : Buffer) : Buffer :=
     ({ b with lines := b.lines.set! p.line s }).setCursor p
   else if p.line + 1 < b.lineCount then
     let joined := line ++ b.getLine (p.line + 1)
-    let before := b.lines.extract 0 p.line
-    let after := b.lines.extract (p.line + 2) b.lines.size
-    ({ b with lines := before ++ #[joined] ++ after }).setCursor p
+    ({ b with lines := (b.lines.eraseIdxIfInBounds (p.line + 1)).set! p.line joined }).setCursor p
   else b.setCursor p
 
 /-! ## Ranges and words -/
@@ -271,12 +270,14 @@ private def charClass (c : Char) : Nat :=
 def wordLeft (b : Buffer) : Buffer :=
   let p := b.cur
   if p.col == 0 then b.moveLeft else
-  let cs := ((b.getLine p.line).toList.take p.col).reverse
-  let blanks := (cs.takeWhile (charClass · == 0)).length
-  let rest := cs.drop blanks
-  let n := match rest with
-    | [] => 0
-    | c :: _ => let k := charClass c; (rest.takeWhile (charClass · == k)).length
+  -- read back from the cursor over the blanks and the run only (the line up to the cursor is
+  -- taken by its bytes on an ASCII line: `Text.window`)
+  let before := (Text.window (b.getLine p.line) 0 p.col).toSlice
+  let blanks := (before.takeEndWhile (charClass · == 0)).copy.length
+  let rest := before.dropEnd blanks
+  let n := match rest.back? with
+    | none => 0
+    | some c => let k := charClass c; (rest.takeEndWhile (charClass · == k)).copy.length
   b.setCursor ⟨p.line, p.col - blanks - n⟩
 
 /-- Ctrl-Right: to the end of the next word (or symbol run); across line ends. -/
@@ -284,23 +285,36 @@ def wordRight (b : Buffer) : Buffer :=
   let p := b.cur
   let line := b.getLine p.line
   if p.col ≥ lineLen line then b.moveRight else
-  let cs := line.toList.drop p.col
-  let blanks := (cs.takeWhile (charClass · == 0)).length
-  let rest := cs.drop blanks
-  let n := match rest with
-    | [] => 0
-    | c :: _ => let k := charClass c; (rest.takeWhile (charClass · == k)).length
+  -- read on from the cursor over the blanks and the run only
+  let after := (Text.window line p.col (lineLen line - p.col)).toSlice
+  let blanks := (after.takeWhile (charClass · == 0)).copy.length
+  let rest := after.drop blanks
+  let n := match rest.front? with
+    | none => 0
+    | some c => let k := charClass c; (rest.takeWhile (charClass · == k)).copy.length
   b.setCursor ⟨p.line, p.col + blanks + n⟩
 
-/-- The word (identifier run, or symbol run) around column `p.col`: `(start, stop)` columns. -/
+/-- The codepoints a word around a column is looked for on each side of it: half of VS Code's
+`getWordAtText` window (`maxLen`, 1000), so that finding the word under the caret or the pointer
+on a very long line reads at most this much of it. -/
+def wordWindow : Nat := 500
+
+/-- The word (identifier run, or symbol run) around column `p.col`: `(start, stop)` columns, at
+most `wordWindow` codepoints on each side of the column (a longer run is cut there, as VS Code
+cuts its word search). Only that window is read (the line is walked to it without copying, or
+not at all on an ASCII line: `Text.window`), so a word on a very long line costs what a short one
+costs. -/
 def wordAt (b : Buffer) (p : Pos) : Nat × Nat :=
   let p := b.clamp p
-  let cs := (b.getLine p.line).toList
-  let k := match cs[p.col]? with
+  let line := b.getLine p.line
+  let a := p.col - min p.col wordWindow
+  let before := (Text.window line a (p.col - a)).toSlice
+  let after := (Text.window line p.col wordWindow).toSlice
+  let k := match after.front? with
     | some c => charClass c
-    | none => match cs[p.col - 1]? with | some c => charClass c | none => 0
-  let leftN := ((cs.take p.col).reverse.takeWhile (charClass · == k)).length
-  let rightN := ((cs.drop p.col).takeWhile (charClass · == k)).length
+    | none => match before.back? with | some c => charClass c | none => 0
+  let leftN := (before.takeEndWhile (charClass · == k)).copy.length
+  let rightN := (after.takeWhile (charClass · == k)).copy.length
   (p.col - leftN, p.col + rightN)
 
 /-- Select-all: the anchor is the document start, the cursor the document end. -/

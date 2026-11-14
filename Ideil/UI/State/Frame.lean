@@ -65,13 +65,13 @@ def symbolsFp (ss : Array UISymbol) : UInt64 := Id.run do
         (mixHash (hash x.range.1.line) (mixHash (hash x.range.2.line) (hash x.depth))))
   return h
 
-/-- The symbols around `p`, outermost first: the innermost symbol (preorder: the last one)
-whose range contains `p`, and its ancestors (earlier symbols of smaller depth containing it).
-The symbols are in preorder, so sorted by their start: a binary search finds the
-last one starting at or before `p`, the walk goes back from there and stops at a top-level
+/-- The indices into `ss` of the symbols around `p`, outermost first: the innermost symbol
+(preorder: the last one) whose range contains `p`, and its ancestors (earlier symbols of smaller
+depth containing it). The symbols are in preorder, so sorted by their start: a binary search finds
+the last one starting at or before `p`, the walk goes back from there and stops at a top-level
 symbol that ends before `p` (no earlier symbol can contain it then). -/
-def enclosingScan (ss : Array UISymbol) (p : Pos) : Array UISymbol := Id.run do
-  let mut out : Array UISymbol := #[]
+def enclosingIdx (ss : Array UISymbol) (p : Pos) : Array Nat := Id.run do
+  let mut out : Array Nat := #[]
   let mut depth : Option Nat := none
   let mut lo := 0
   let mut hi := ss.size
@@ -86,26 +86,46 @@ def enclosingScan (ss : Array UISymbol) (p : Pos) : Array UISymbol := Id.run do
       if x.depth == 0 && decide (x.range.2 ≤ p) then break
       continue
     match depth with
-    | none => out := out.push x; depth := some x.depth
-    | some d => if x.depth < d then out := out.push x; depth := some x.depth
+    | none => out := out.push i; depth := some x.depth
+    | some d => if x.depth < d then out := out.push i; depth := some x.depth
     if depth == some 0 then break
   return out.reverse
+
+/-- The symbols around `p`, outermost first (`enclosingIdx`'s symbols). -/
+def enclosingScan (ss : Array UISymbol) (p : Pos) : Array UISymbol :=
+  (enclosingIdx ss p).map (ss[·]!)
+
+/-- The cache entry for the cursor `p` and the symbols `ss` of fingerprint `fp`: the enclosing
+symbols and the innermost one's index. -/
+def encEntry (ss : Array UISymbol) (fp : UInt64) (p : Pos) :
+    Pos × UInt64 × Array UISymbol × Option Nat :=
+  let ix := enclosingIdx ss p
+  (p, fp, ix.map (ss[·]!), ix.back?)
 
 /-- `enclosingScan` of the cursor, from the frame's cache when it is current. -/
 def _root_.Ideil.UI.EditorDoc.enclosingSyms (d : EditorDoc) : Array UISymbol :=
   match d.encCache with
-  | some (p, fp, xs) =>
+  | some (p, fp, xs, _) =>
     if p == d.buf.cur && fp == symbolsFp d.symbols then xs else enclosingScan d.symbols d.buf.cur
   | none => enclosingScan d.symbols d.buf.cur
+
+/-- The index into `symbols` of the innermost symbol the cursor is in, from the frame's cache when
+it is current (a binary search otherwise, never a scan of the symbols before it). -/
+def _root_.Ideil.UI.EditorDoc.currentSymIdx? (d : EditorDoc) : Option Nat :=
+  match d.encCache with
+  | some (p, fp, _, i?) =>
+    if p == d.buf.cur && fp == symbolsFp d.symbols then i?
+    else (enclosingIdx d.symbols d.buf.cur).back?
+  | none => (enclosingIdx d.symbols d.buf.cur).back?
 
 /-- Recompute the cache when the cursor or the symbols changed. -/
 def _root_.Ideil.UI.EditorDoc.refreshEnc (d : EditorDoc) : EditorDoc :=
   let fp := symbolsFp d.symbols
   match d.encCache with
-  | some (p, f, _) =>
+  | some (p, f, _, _) =>
     if p == d.buf.cur && f == fp then d
-    else { d with encCache := some (d.buf.cur, fp, enclosingScan d.symbols d.buf.cur) }
-  | none => { d with encCache := some (d.buf.cur, fp, enclosingScan d.symbols d.buf.cur) }
+    else { d with encCache := some (encEntry d.symbols fp d.buf.cur) }
+  | none => { d with encCache := some (encEntry d.symbols fp d.buf.cur) }
 
 /-! ### The frame step -/
 
@@ -285,48 +305,6 @@ where
     let body := b.rows.size - min b.rows.size 1
     let first := 1 + min st.scroll (body - min body (h - 1))
     (s.texEnsureRows b.spans 0 1).texEnsureRows b.spans first (h - min h 1)
-
-/-- `(top, sub)` over rows of `h`: `sub` brought below `h` by moving `top` on by the whole rows in
-it (the normal form of a position whose row height shrank under it). -/
-def resplit (top sub h : Nat) : Nat × Nat := (top + sub / max h 1, sub % max h 1)
-
-/-- The positions kept as a row and the part of it scrolled out, in their normal form (the part
-below the row's height) after the row height changed (a zoom changes the cell): every tab's
-editor position (a text tab's kept at or above its last line's top) and its infoview's, the build
-output's and the completion list's. `s` itself when every one is in its normal form already (the
-check reads a few numbers per tab). -/
-def normRowSubs (s : State) : State :=
-  if s.pxGeom.isNone then s else
-  let rh := s.rowHund
-  let bad (d : EditorDoc) : Bool :=
-    d.scrollSub ≥ rh || Infoview.InfoviewState.subShown d.info ≥ rh
-  let fix (d : EditorDoc) : EditorDoc := Id.run do
-    let mut d := d
-    if d.scrollSub ≥ rh then
-      let (l, sub) := resplit d.scrollLine d.scrollSub rh
-      let last := d.buf.lineCount - min d.buf.lineCount 1
-      d := if d.kind == .text && l ≥ last then { d with scrollLine := last, scrollSub := 0 }
-        else { d with scrollLine := l, scrollSub := sub }
-    let i := d.info
-    if Infoview.InfoviewState.subShown i ≥ rh then
-      let (t, sub) := resplit i.scroll i.scrollSub rh
-      d := { d with info := { i with scroll := t, scrollSub := sub, subAt := t } }
-    return d
-  let s := if s.docs.any bad || s.other?.any (·.docs.any bad) then s.mapAllDocs fix else s
-  let b := s.build
-  let s := match b.scroll with
-    | some f =>
-      if b.scrollSub < rh then s else
-      let (f, sub) := resplit f b.scrollSub rh
-      { s with build := { b with scroll := some f, scrollSub := sub } }
-    | none => s
-  match s.completion? with
-  | some c =>
-    let h := max 1 (rh / 100)
-    if c.scrollSub < h then s else
-    let (t, sub) := resplit c.scroll c.scrollSub h
-    { s with completion? := some { c with scroll := t, scrollSub := sub } }
-  | none => s
 
 /-- `prepareFrameGroup` and `prepareTexGroup` for the focused group and the other group's visible
 tab, every text tab's `refreshInvisible`, the infoview's layout (`prepareInfoLay`), the hover's

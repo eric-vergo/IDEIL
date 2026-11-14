@@ -217,10 +217,11 @@ structure EditorDoc where
   /-- A large file's engine outline being merged with the syntactic one in a task
   (`AppJob.outlineMerge`): the job's number (`State.nextJob`, which its answer names). -/
   outlineMerge? : Option Nat := none
-  /-- The symbols around the cursor (`enclosingSyms`), for (cursor, a fingerprint of `symbols`):
-  refreshed once per frame by `prepareFrame` instead of a scan of every symbol each time the
-  breadcrumbs, the outline section and the targets ask. -/
-  encCache : Option (Pos × UInt64 × Array UISymbol) := none
+  /-- The symbols around the cursor (`enclosingSyms`) and the innermost one's index into `symbols`
+  (`currentSymIdx?`), for (cursor, a fingerprint of `symbols`): refreshed once per frame by
+  `prepareFrame` instead of a search of the symbols each time the breadcrumbs, the outline section
+  and the targets ask. -/
+  encCache : Option (Pos × UInt64 × Array UISymbol × Option Nat) := none
   /-- The math spans of the tab (`State.prepareFrame`; the display map's input). -/
   math : Ideil.Lang.MathScan.Cache := {}
   /-- The display column up / down keep with the math preview on, for the caret position the last

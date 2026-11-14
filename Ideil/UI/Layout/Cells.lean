@@ -44,10 +44,19 @@ namespace Ideil.UI
 -- one truncation rule for labels, rows and names
 /-- `t` cut to at most `w` cells; a cut text ends in `…` (which takes the last cell, so width 1
 gives `…` alone; compare `UiMetrics.ellipsize`, `Ideil/Core/Text.lean`). -/
-def ellipsize (t : String) (w : Nat) : String :=
-  if Ideil.Term.listWidth t.toList ≤ w then t
-  else if w == 0 then ""
-  else String.ofList (Ideil.Core.Text.takeWithin Ideil.Term.charWidth t.toList (w - 1)) ++ "…"
+def ellipsize (t : String) (w : Nat) : String := Id.run do
+  -- one pass over the text's start, ended by the first character past `w` cells, so a row cut from
+  -- a very long text reads only what it shows: `kept` is `takeWithin`'s prefix within `w - 1`
+  let mut used := 0
+  let mut kept : Array Char := #[]
+  let mut full := false
+  for ch in t.toSlice.chars do
+    let cw := Ideil.Term.charWidth ch
+    if used + cw > w then
+      return if w == 0 then "" else String.ofList kept.toList ++ "…"
+    used := used + cw
+    if !full && used ≤ w - 1 then kept := kept.push ch else full := true
+  return t
 
 /-- Which pane gets the keys. -/
 inductive Focus

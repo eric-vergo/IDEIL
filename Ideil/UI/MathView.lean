@@ -90,16 +90,18 @@ def mathCellRects (s : State) : Array (Nat × Nat × Nat × Nat) := Id.run do
   for h : r in [0:rows.rows.size] do
     let (line, k) := rows.rows[r]
     if k == 0 then
+      let m := s.lineMap line
       let mut x := 0
-      for seg in (s.lineMap line).segs do
+      for seg in m.segs do
+        if x ≥ t.w then break
         match seg with
         | .conceal _ n =>
           if n > 0 && x < t.w then out := out.push (t.x + x, t.y + r, min n (t.w - x), 1)
           x := x + n
         | .text a b =>
-          x := x + Ideil.Term.listWidth (((s.lineMap line).chars.extract a b).toList)
+          x := x + Ideil.Term.listWidth ((m.chars.extract a b).toList)
     else if let some (sp, 0) := s.mathBlockAt? line k then
-      let lead := ((s.buf.getLine sp.line).toList.takeWhile (· == ' ')).length + 2
+      let lead := Ideil.Core.Text.leadingSpaces (s.buf.getLine sp.line) + 2
       if lead ≥ s.scrollCol && lead - s.scrollCol < t.w then
         out := out.push
           (t.x + lead - s.scrollCol, t.y + r, t.w - (lead - s.scrollCol), s.mathBlockRows sp)

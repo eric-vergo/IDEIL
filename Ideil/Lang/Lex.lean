@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Core.Hex
+import Ideil.Core.Text
 import Ideil.Lang.Chars
 /-!
 # Lean 4 lexer for syntax highlighting
@@ -305,8 +306,11 @@ private def numberEnd (cs : Array Char) (i : Nat) : Nat := Id.run do
 
 /-! ## The line scanner -/
 
-/-- Lex one line starting in state `st`. -/
+/-- Lex one line starting in state `st`.
+A line of `Ideil.Core.Text.tokenLimit` codepoints or more is not scanned (VS Code's
+`editor.maxTokenizationLineLength`): no spans, the state unchanged. -/
 def scanLine (st : State) (line : String) : Array Span × State := Id.run do
+  if Ideil.Core.Text.tooLongToLex line then return (#[], st)
   let cs := line.toList.toArray
   let n := cs.size
   let mut i := 0

@@ -208,20 +208,28 @@ def replaceHits (lines : Array String) (hs : Array SearchHit) (r : String)
   let ms := ok.map fun h => (h.pos, ({ h.pos with col := h.pos.col + h.len } : Pos))
   (Find.replaceAllWith lines (ms.zip (Find.replacements lines ms q r)), ok.size)
 
+/-- The characters a row keeps after its match: VS Code's search preview
+(`MAX_PREVIEW_CHARS`, 250). -/
+def previewAfter : Nat := 250
+
 /-- The panel row of `h`: `relPath:line:col  text` (1-based, the line's leading blanks dropped,
-long lines start a little before the match), and the cell range of the match in it. -/
+long lines start a little before the match and end `previewAfter` characters after it, a match
+longer than `Ideil.Core.Text.renderLimit` cut there), and the cell range of the match in it. Only
+those characters of the line are read, so a row from a line of millions of characters costs what
+a short row costs. -/
 def row (root : System.FilePath) (h : SearchHit) : String × Nat × Nat :=
   let rel := Path.relToOr h.path root
   let pre := s!"{rel}:{h.pos.line + 1}:{h.pos.col + 1}  "
-  let cs := h.text.toList
-  let lead := (cs.takeWhile fun c => c == ' ' || c == '\t').length
+  -- the blanks are one byte each
+  let lead := (h.text.takeWhile fun c => c == ' ' || c == '\t').utf8ByteSize
   let lead := min lead h.pos.col
   -- keep about 30 characters before a match that is far into the line
   let skip := if h.pos.col - lead > 40 then h.pos.col - 30 else lead
-  let body := String.ofList (cs.drop skip)
+  let keep := h.pos.col - skip + min h.len Text.renderLimit + previewAfter
+  let body := Text.window h.text skip keep
   let body := if skip > lead then "…" ++ body else body
   let at0 := pre.length + (h.pos.col - skip) + (if skip > lead then 1 else 0)
-  (pre ++ body, at0, at0 + h.len)
+  (pre ++ body, at0, at0 + min h.len Text.renderLimit)
 
 /-- The tab label: `Search (12)`, `Search (20000+)`; while running the count of the hits so far
 (`Search` before the first). -/

@@ -131,9 +131,11 @@ deriving Repr, Inhabited
 
 /-- The row text: `file:line:col severity: message`, the file relative to the workspace (the
 `label`), line and column 1-based like the status bar, then the message's first line (the
-panel cuts it with `…`). The place comes first so it always fits. -/
+panel cuts it with `…`). The place comes first so it always fits. Only the message's first
+`Ideil.Core.Text.renderLimit` codepoints are read, so a message quoting a very long line costs
+what a short one costs. -/
 def Problem.row (p : Problem) : String :=
-  let msg := ((p.message.splitOn "\n").headD "").trimAscii.toString
+  let msg := (((Text.shownPart p.message).splitOn "\n").headD "").trimAscii.toString
   s!"{p.label}:{p.pos.line + 1}:{p.pos.col + 1} {p.severity.word}: {msg}"
 
 /-- What a reference row of a file edited since its build says after its place. -/
@@ -141,11 +143,11 @@ def RefEntry.staleMark : String := "(edited since its build)"
 
 /-- The row text: `name:line:col text` (the file name; 1-based line and column, as the status
 bar and the Problems tab); a file edited since its build adds `RefEntry.staleMark` after the
-place. -/
+place. The line is read in its drawn part only (`Ideil.Core.Text.shownPart`). -/
 def RefEntry.row (r : RefEntry) : String :=
   let name := (r.path.fileName).getD r.path.toString
   let mark := if r.stale then s!" {RefEntry.staleMark}" else ""
-  s!"{name}:{r.pos.line + 1}:{r.pos.col + 1}{mark} {r.text.trimAscii.toString}"
+  s!"{name}:{r.pos.line + 1}:{r.pos.col + 1}{mark} {(Text.shownPart r.text).trimAscii.toString}"
 
 namespace PanelState
 

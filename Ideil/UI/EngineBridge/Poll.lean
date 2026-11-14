@@ -399,13 +399,15 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       -- op clears it, and must not be re-announced as a new one
       loc := { loc with restartAt := none, pending := false, version := v, sentLines := s.buf.lines,
                         staleUntilIdle := loc.staleUntilIdle || died }
-      let text := stateText s
+      -- the text made in the op's task (`stateTextLater`)
+      let later := stateTextLater s
       let gen := some s.cur.editGen
       -- after Lake's lookup took longer than its limit, a restart looks the file up again: a new
       -- engine (a pooled one replaces the document's member, which is shut down)
       let relookup := (← br.sh.project.get).any (·.warning?.any Project.isLookupTimeout)
       if relookup then loc := { loc with projectShown := false, projectWarning := false }
       runOp br fun eng? => do
+        let text ← later
         match eng? with
         | some e =>
           -- a pooled engine that is no longer in the pool was stopped: a new one takes its place
@@ -449,12 +451,12 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
                             kernelLabelSent := false, lastKernelLabel := none,
                             lastCheckLabel := none, lastVerdict? := none, lastRoute? := none,
                             kernelDiags := #[], lastDecl? := none, kernelRetries := 0 }
-          let text := stateText s
+          let later := stateTextLater s
           let gen := some s.cur.editGen
           runOp br fun eng? => do
             if let some e := eng? then e.shutdown
             br.sh.engine.set none
-            openOp br loc.kind loc.path text gen none
+            openOp br loc.kind loc.path (← later) gen none
   -- 2. debounced edit
   let eng? ← br.sh.engine.get
   if loc.pending then
@@ -462,9 +464,11 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       if now - loc.lastEditMs ≥ cfg.debounceMs && !(← br.sh.opBusy.get) && !switching then
         let v := loc.version + 1
         loc := { loc with pending := false, version := v, sentLines := s.buf.lines }
-        let text := stateText s
+        -- the text made in the op's task (`stateTextLater`), not in this frame
+        let later := stateTextLater s
         let gen := some s.cur.editGen
         runOp br fun _ => do
+          let text ← later
           eng.update v text
           -- what the engine holds now, for a return to this tab
           noteActive br text gen
@@ -704,10 +708,24 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   loc := loc'
   if bp?.isSome then out := { out with blueprint := bp? }
   -- 5. goals: accept a fresh answer, then ask again if the key moved (`goalsStep`, which
-  -- `pollGoals` also runs on every tick between the polls)
-  let (loc', goals?) ← goalsStep br s loc busy (err <|> stoppedErr loc) eng? now
+  -- `pollGoals` also runs on every tick between the polls); while the engine elaborates, the
+  -- goals of the lines it has passed
+  -- (the engine's progress counts only from a poll where it holds the current text: without a
+  -- status, or with an op in flight, an unsent edit or a switch, it is not known, so `pollGoals`
+  -- waits for the next poll rather than trust a status of the text before)
+  let stale := opBusy || switching || loc.pending
+  let elaborating := stale || (st?.map (·.busy)).getD true
+  let progressAt := if stale then none else st?.bind (·.progressLine)
+  -- a request made while elaborating is made again once the engine is idle
+  let again := loc.goalsWhileBusy && !elaborating && !busy
+  loc := { loc with elaborating, progressAt,
+                    goalsKey := if again then none else loc.goalsKey,
+                    goalsWhileBusy := loc.goalsWhileBusy && !again }
+  let (loc', goals?, waiting) ←
+    goalsStep br s loc stale elaborating progressAt (err <|> stoppedErr loc) eng? now
   loc := loc'
   if goals?.isSome then out := { out with goals := goals? }
+  if waiting && out.infoStale.isNone then out := { out with infoStale := some true }
   let gwidth := max 28 s.infoWidth
   -- the references request's waiting message
   let mut navOut0 : Array EngineUpdate := #[]

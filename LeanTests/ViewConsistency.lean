@@ -25,6 +25,11 @@ in its normal form and that a press lands on what is drawn:
 * `zoomOut`: a zoom out while the editor, the infoview, the build output and the completion list are
   scrolled by part of a row leaves each with less than a row scrolled out, the editor's first line
   the one drawn at the top.
+* `zoomBothWays`: a zoom out and a zoom in, each through the three places a new cell height reaches
+  the state (the reducer's resize, the shell's geometry update `pxSync` with the stub's font, and
+  the frame's `prepareFrame` with no resize), leave every surface whose rows are the cell high (the
+  editor's tabs, the infoview, the build output, the completion list, the scratch output) with less
+  than a row scrolled out, and the editor's first line the one drawn at the top.
 * `reloadedBackground`: a tab reloaded from the disk while another is shown is compared in the next
   frame only (its scan of invisible characters then holds its very lines), its summary right.
 * `pointPass`: each step of the GUI shell's point pass (the search tree's twisties, the tab strip's
@@ -362,6 +367,64 @@ def zoomOut (check : Check) : IO Unit := do
       build ({s3.build.scroll}, {s3.build.scrollSub}), list \
       {s3.completion?.map fun c => (c.scroll, c.scrollSub)}"
 
+/-- The part-row offsets of every surface scrolled by rows of the cell's height, with the row
+height each is below in its normal form: each tab's editor, the infoview, the build output, the
+completion list (in points) and the scratch output. -/
+def partRows (s : State) : Array (String × Nat × Nat) :=
+  let rh := s.rowHund
+  (s.allDocs.map fun d => (s!"editor {d.doc.path}", d.scrollSub, rh)) ++
+  #[("infoview", Infoview.InfoviewState.subShown s.cur.info, rh),
+    ("build output", s.build.scrollSub, rh),
+    ("completion list", (s.completion?.map (·.scrollSub)).getD 0, max 1 (rh / 100)),
+    ("scratch output", s.scratch.scrollSub, rh)]
+
+/-- Whether every surface of `partRows` is in its normal form. -/
+def allNormal (s : State) : Bool := (partRows s).all fun (_, sub, h) => sub < h
+
+/-- `s` with every surface of `partRows` scrolled `sub` hundredths of a point into its row (the
+completion list `sub / 100` points): the editor at line 10, the infoview at row 4, the build output
+at row 3, the list at row 2, the scratch output 2 rows up. -/
+def scrolledBy (s : State) (sub : Nat) : State :=
+  let s := s.mapAllDocs fun d =>
+    { d with scrollLine := 10, scrollSub := sub,
+             info := { d.info with scroll := 4, scrollSub := sub, subAt := 4 } }
+  { s with build := { s.build with scroll := some 3, scrollSub := sub },
+           completion? := s.completion?.map fun c => { c with scroll := 2, scrollSub := sub / 100 },
+           scratch := { s.scratch with scroll := 2, scrollSub := sub } }
+
+/-- A zoom out (the cell from 18 to 15 points) and a zoom in (from 18 to 20 points) through the
+reducer's resize, the shell's geometry update and the frame alone: every part-row surface ends in
+its normal form; the zoom out moves the editor's first line on by the whole rows of its offset and
+draws it at the offset's rest, the zoom in keeps both. -/
+def zoomBothWays (check : Check) : IO Unit := do
+  let s0 := complOpen false
+  let some g := s0.pxGeom | check "view consistency zoom both ways: geometry" false ""; return
+  let s1 := scrolledBy { s0 with pxGeom := some { g with cellH := 1800 } } 1700
+  -- the stub's cell is 1.25 em high: 12 points give 15, 16 points 20
+  for (label, px, cellH, line, sub) in
+      [("out", 12, 1500, 11, 200), ("in", 16, 2000, 10, 1700)] do
+    let s2 := { s1 with pxGeom := some { g with cellH } }
+    -- the reducer's resize, before any frame
+    let r := (update s2 (.resize s2.cols s2.rows)).1
+    check s!"view consistency zoom {label}: the reducer's resize leaves every part row normal"
+      (allNormal r && r.scrollLine == line && r.scrollSub == sub) s!"{partRows r}"
+    -- the frame alone (a new cell without a new grid)
+    let f := s2.prepareFrame
+    let dy := ((layout f).px.bind fun p =>
+      (p.tiles.find? (·.name == "editor")).map (·.dy)).getD 0
+    check s!"view consistency zoom {label}: the frame alone draws every part row normal"
+      (allNormal f && f.scrollLine == line && dy == f.scrollSub) s!"{partRows f} dy {dy}"
+    -- the shell's geometry update from the stub's font, before the step's events
+    let rec_ ← Stub.new s1.cols s1.rows
+    rec_.fontRef.set px
+    let b := { Stub.backend rec_ with pixelChrome := true, windowPt := pure (g.winW, g.winH) }
+    let sh ← pxSync b { st := s1 }
+    check
+      s!"view consistency zoom {label}: the shell's geometry update leaves every part row normal"
+      (sh.st.rowHund == cellH && allNormal sh.st && sh.st.scrollLine == line &&
+        sh.st.scrollSub == sub)
+      s!"row {sh.st.rowHund} {partRows sh.st}"
+
 /-- `n` lines of code, then `last`. -/
 def codeText (n : Nat) (last : String) : String :=
   "\n".intercalate (((List.range n).map fun i => s!"def v{i} : Nat := {i}") ++ [last])
@@ -447,6 +510,7 @@ def run (check : Check) : IO Unit := do
   sameFileJobs check
   easeOwnership check
   zoomOut check
+  zoomBothWays check
   reloadedBackground check
   pointPass check
 

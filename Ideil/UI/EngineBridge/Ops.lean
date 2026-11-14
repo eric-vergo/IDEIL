@@ -48,6 +48,13 @@ def textOf (b : Buffer) (finalNewline : Bool) : String :=
 /-- `textOf` of the active document. -/
 def stateText (s : State) : String := textOf s.buf s.doc.finalNewline
 
+/-- `textOf` of the active document made by the task that runs it (`IO.lazyPure`), not by the
+frame that starts the task: the document's text is a pass over all its lines (about 10 ms for
+500,000 lines). Only the buffer and its final-newline flag are kept for the task. -/
+def stateTextLater (s : State) : IO String :=
+  let (b, nl) := (s.buf, s.doc.finalNewline)
+  IO.lazyPure fun _ => textOf b nl
+
 /-- Run `act` in a dedicated background task as the single in-flight op: it sets `opBusy`, records
 the start and clears `opError`; the task records an exception in `opError` and, at its end,
 increments `opEpoch` and clears `opBusy`. The caller checks that no op is in flight. -/
@@ -331,7 +338,10 @@ def onOpen (br : Bridge) (s : State) : IO Unit := do
   let kind ← effKind br kind
   br.loc.modify fun l => { l with busySinceMs := 0, label := "", path, kind, noEngine := false,
                                   restricted := false, sentLines := s.buf.lines }
-  runOp br (openOp br kind path (stateText s) (some s.cur.editGen))
+  -- the text made in the op's task (`stateTextLater`)
+  let later := stateTextLater s
+  let gen := some s.cur.editGen
+  runOp br fun eng? => do openOp br kind path (← later) gen eng?
 
 /-- The active tab changed: reset the per-document state and ask `poll` to open the
 new document (as soon as no op is in flight, `switchOp`). Answers for the previous

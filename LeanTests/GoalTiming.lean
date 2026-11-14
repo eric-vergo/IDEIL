@@ -81,7 +81,8 @@ def path : System.FilePath := "/w/goals.lean"
 def bridge (st : Stub) : IO Bridge := do
   let br ← EngineBridge.new { kind := .supervised } path
   br.sh.engine.set (some (stubEngine st))
-  br.loc.modify fun l => { l with noEngine := false, wasBusy := false, autoShow? := some false }
+  br.loc.modify fun l =>
+    { l with noEngine := false, wasBusy := false, elaborating := false, autoShow? := some false }
   return br
 
 /-- One Lean tab of 100 lines on `path` with the infoview shown, the cursor on line `l`. -/
@@ -261,7 +262,8 @@ def wakeChecks (check : Check) : IO Unit := do
   answerWoke.set none
   let br ← EngineBridge.new { kind := .supervised } path
   br.sh.engine.set (some (sameEngine st))
-  br.loc.modify fun l => { l with noEngine := false, wasBusy := false, autoShow? := some false }
+  br.loc.modify fun l =>
+    { l with noEngine := false, wasBusy := false, elaborating := false, autoShow? := some false }
   let log ← ticks br st {} 0 20 5 fun _ => 10
   let _ ← ticks br st log 1000 1040 5 fun _ => 11
   check "goals: an answer with the same goals as the last does not wake it"

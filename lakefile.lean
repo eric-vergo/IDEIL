@@ -996,6 +996,9 @@ test_libs
   -- FX3 begin
   | GoalTimingTests GoalTiming  -- when the infoview asks for the goals after cursor moves
   -- FX3 end
+  -- FX-FE1a begin
+  | SpawnHygieneTests SpawnHygiene  -- what spawned children get; a failed spawn; builds' groups
+  -- FX-FE1a end
   -- FX-FE1b begin
   | SmartCaseTests SmartCase  -- smart case and the capitals outside ASCII
   | SymbolTimingTests SymbolTiming  -- when Go to Symbol in Workspace asks and shows
@@ -1070,7 +1073,16 @@ test_libs
   | StringSequencesTests StringSequences  -- string control sequences in the input are never keys
   | SettingsFilesTests SettingsFiles  -- the settings folder's bounded reader and safe writer
   -- FX-THb end
+  -- FX-FE2c begin
+  | LargeFileChromeTests LargeFileChrome  -- keystrokes in a large file of declarations, chrome on
+  | FindLargeTests FindLarge  -- the find bar in a very large file: batches, Replace All, edits
+  | GoalsWhileCheckingTests GoalsWhileChecking GoalsSlowTail  -- goals while the file is checked
+  -- FX-FE2c end
   | ThFixesTests ThFixes  -- the theme designer's fixes from its review and QA pass
   -- FX-BN begin
   | DialogLayoutTests DialogLayout  -- every pixel dialog's body wrapped whole, at both sizes
   -- FX-BN end
+  -- FX-FE1c begin
+  | LongLineTests LongLine  -- very long lines: frames bounded by what is shown
+  | JobStartTests JobStart  -- the frame that starts a background job does not do its work
+  -- FX-FE1c end

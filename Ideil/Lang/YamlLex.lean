@@ -93,8 +93,11 @@ private def scanValue (cs : Array Char) (i0 : Nat) (out : Array Span) (keyCol : 
   return (out, .normal)
 
 /-- Scan one line starting in state `st`: the highlight spans (codepoint columns, half-open,
-sorted, non-overlapping) and the state the next line starts in. -/
+sorted, non-overlapping) and the state the next line starts in.
+A line of `Ideil.Core.Text.tokenLimit` codepoints or more is not scanned (VS Code's
+`editor.maxTokenizationLineLength`): no spans, the state unchanged. -/
 def scanLine (st : State) (line : String) : Array Span × State := Id.run do
+  if Ideil.Core.Text.tooLongToLex line then return (#[], st)
   let cs := chars line
   let n := cs.size
   let i := skipWs cs 0

@@ -21,7 +21,8 @@ Run from `LeanTests/Gui.lean`'s `main` (`docs/decisions/WP7-FE5-wheel.md`).
    wheel are physical, trackpad streams and both-axes events are not; the known misreading (a
    lone first precise delta of exactly one step) is pinned.
 3. The C words (`IdeilGui.Mouse.decode`): one event per OS scroll event, a pair to its larger
-   axis with the other as `cross`.
+   axis with the other as `cross`; the size the C side packs for an offset (`Mouse.wheelHund`, its
+   model), 0 for a NaN offset.
 4. Every consumer: N notches move the surface N × 50 points' worth (rows × its row height plus the
    remainder, nothing dropped; a text tab with pixel chrome by whole points), and the selection
    (caret, list selection, Welcome item, menu row, completion row, theme slot) does not move.
@@ -156,6 +157,12 @@ def words (check : Check) : IO Unit := do
   let pts := Mouse.decodePt 10 10 100 none #[hdr 4 30, 5, 5, hdr 7 12 true, 5, 7, hdr 3 50, 9, 9]
   check "decodePt: the pair's points stay with its event"
     (pts.size == 2 && pts[1]!.pt == some (9, 9)) ""
+  -- the C side's size of an offset (`hund`, modelled by `Mouse.wheelHund`): NaN is no step
+  let sizes := [(0.0 / 0.0, 0), (1.0, 100), (-0.1, 10), (2.505, 251), (655.35, 65535),
+    (1.0e300, 65535), (1.0 / 0.0, 65535), (-1.0 / 0.0, 65535), (0.0, 0)]
+  check "wheelHund: NaN 0, |v| in hundredths rounded, at most 65535"
+    (sizes.all fun (v, w) => Mouse.wheelHund v == w)
+    s!"{sizes.map fun (v, _) => (v, Mouse.wheelHund v)}"
 
 /-- The rows a wheel run moved, its remainder in wheel units, and whether the surface took it. -/
 def travelled (s : State) (es : List Event) (pos : State → Int) (sf : Wheel.Surface) :

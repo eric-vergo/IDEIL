@@ -51,7 +51,7 @@ def cellRow? (s : State) (i : Nat) (l : Layout := layout s) : Option Nat :=
 
 /-- The identifier at `col` of `line` (a reference's match: its length). -/
 def identLen (line : String) (col : Nat) : Nat :=
-  ((line.toList.drop col).takeWhile Ideil.Core.isIdentChar).length
+  ((line.drop col).takeWhile Ideil.Core.isIdentChar).toString.length
 
 /-- A sorry / audit row's glyph as a codicon and colour, and the text without it. -/
 def glyphIcon (s : State) (t : String) : Option (Nat × Color) × String :=
@@ -155,13 +155,14 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
         let (line, col, len, ln) := match pn.tab with
           | .search => let h := pn.search.hits[i]!; (h.text, h.pos.col, h.len, h.pos.line)
           | _ => let e := pn.refs[i]!; (e.text, e.pos.col, identLen e.text e.pos.col, e.pos.line)
-        let cs := line.toList
-        let lead := min col ((cs.takeWhile fun c => c == ' ' || c == '\t').length)
+        -- as `Search.row`: only the characters the row shows are read (the blanks are one byte
+        -- each), so a row from a very long line costs what a short one costs
+        let lead := min col (line.takeWhile fun c => c == ' ' || c == '\t').utf8ByteSize
         let skip := if col - lead > 40 then col - 30 else lead
-        let pre := String.ofList ((cs.drop skip).take (col - skip))
+        let pre := Ideil.Core.Text.window line skip (col - skip)
         let pre := if skip > lead then "…" ++ pre else pre
-        let mt := String.ofList ((cs.drop col).take len)
-        let post := String.ofList (cs.drop (col + len))
+        let mt := Ideil.Core.Text.window line col (min len Ideil.Core.Text.renderLimit)
+        let post := Ideil.Core.Text.window line (col + len) Search.previewAfter
         let x0 := r.x + 48
         -- VS Code shows the line number only on the hovered row (`.search-view
         -- .linematch` has none; IDEiL's selection shows it too)

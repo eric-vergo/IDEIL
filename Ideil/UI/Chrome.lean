@@ -172,12 +172,9 @@ def outlineRect (s : State) (l : Layout) : Rect :=
   let n := outlineRows s l
   if n == 0 then {} else ⟨l.sidebar.x, l.sidebar.y + l.sidebar.h - n, l.sidebar.w, n⟩
 
-/-- The symbol the cursor is in (the innermost), as an index into `symbols`. -/
-def currentSymbol? (s : State) : Option Nat :=
-  let ss := s.cur.symbols
-  match s.cur.enclosingSyms.back? with  -- the frame's cache
-  | some x => ss.findIdx? (· == x)
-  | none => none
+/-- The symbol the cursor is in (the innermost), as an index into `symbols`: the frame's cache
+(`EditorDoc.currentSymIdx?`), so the cost does not grow with the symbols before the cursor. -/
+def currentSymbol? (s : State) : Option Nat := s.cur.currentSymIdx?
 
 /-- The first symbol row shown: the wheel's position (clamped), else the first symbol. The section
 does not follow the cursor, as VS Code's Outline view by default (its Follow Cursor is off): moving
@@ -207,14 +204,16 @@ def symbolRow (x : UISymbol) : String :=
 /-! ### Indent guides -/
 
 /-- The indent (leading spaces) of buffer line `line`; a blank line takes the indent of the next
-non-blank line within 200 lines (0 when there is none). -/
+non-blank line within 200 lines (0 when there is none). Each line is read in its drawn part only
+(`Ideil.Core.Text.shownPart`), so a long line costs no more than its first
+`Ideil.Core.Text.renderLimit` codepoints. -/
 def indentOf (b : Buffer) (line : Nat) : Nat := Id.run do
-  let lead (t : String) : Nat := (t.toList.takeWhile (· == ' ')).length
-  let t := b.getLine line
+  let lead (t : String) : Nat := Text.leadingSpaces t
+  let t := Text.shownPart (b.getLine line)
   if t.trimAscii.isEmpty then
     let mut ind := 0
     for l in [line + 1:min b.lineCount (line + 200)] do
-      let u := b.getLine l
+      let u := Text.shownPart (b.getLine l)
       if !u.trimAscii.isEmpty then ind := lead u; break
     return ind
   else return lead t
