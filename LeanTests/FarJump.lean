@@ -7,9 +7,9 @@ import LeanTests.LargeFileKeys
 /-!
 # Far jumps in very large files
 
-A jump far down a very large file (C-End, Go to Line, a click far down the scroll bar) on the pixel
-GUI state of `LargeFileKeys` (the parity runner's file of 500,001 lines, the VS Code chrome, the
-math preview on). The frame after the jump lexes at most a budget of lines itself and shows the
+A jump far down a very large file (C-End, Go to Line, the scroll bar pressed and dragged far
+down) on the pixel GUI state of `LargeFileKeys` (the parity runner's file of 500,001 lines, the VS
+Code chrome, the math preview on). The frame after the jump lexes at most a budget of lines itself and shows the
 lines past the exact states from a guessed window; a task (`LexAhead.run`) lexes the rest and the
 reducer adopts its answer (`RunLexAhead`).
 
@@ -40,7 +40,9 @@ inductive Jump where
   | cEnd
   /-- Go to Line: the caret to the line three quarters down, centred. -/
   | goLine
-  /-- A click far down the scroll bar: the view nine tenths down, the caret where it was. -/
+  /-- A press on the scroll bar's thumb dragged nine tenths down its track (the reducer's scroll bar
+  path, `State.scrollbarMouse`: `Scrollbar.topFor`, `setScrollTop`, `lineAtRow`), released there:
+  the view nine tenths down, the caret where it was. -/
   | thumb
 deriving Repr, BEq, Inhabited
 
@@ -48,15 +50,25 @@ deriving Repr, BEq, Inhabited
 def Jump.name : Jump → String
   | .cEnd => "C-End"
   | .goLine => "Go to Line"
-  | .thumb => "a click far down the scroll bar"
+  | .thumb => "a press on the scroll bar dragged far down"
 
-/-- What the jump does to `s` (the reducer's steps for it). -/
+/-- What the jump does to `s` (the reducer's steps for it; the thumb's press, drag and release at
+the editor's scroll bar as cells, as the GUI shell hands them over; `s` itself when the editor shows
+no scroll bar). -/
 def Jump.apply (j : Jump) (s : State) : State :=
   let n := s.buf.lines.size
   match j with
   | .cEnd => (update s (.key .endKey { ctrl := true })).1
   | .goLine => (s.jumpTo ⟨n * 3 / 4, 0⟩).1
-  | .thumb => s.setScrollLine (n * 9 / 10)
+  | .thumb =>
+    match s.scrollThumbs.find? (·.1 == .editor) with
+    | some (_, r, off, _) =>
+      let press : Mouse := { kind := .press, button := .left, col := r.x, row := r.y + off }
+      let to := { press with kind := .drag, row := r.y + r.h * 9 / 10 }
+      let s := (update s (.mouse press)).1
+      let s := (update s (.mouse to)).1
+      (update s (.mouse { to with kind := .release })).1
+    | none => s
 
 /-- The frame of jump `j` from `s`: the state after it and its time (ns), the reducer's step,
 `prepareFrame`, the hit map and the composed screen. -/
@@ -167,6 +179,11 @@ def jumpChecks (check : Check) (small big : State) : IO Unit := do
     table := table.push d
     if !ok then misses := misses.push d
   IO.println s!"far jumps: {"; ".intercalate table.toList}"
+  -- the scroll bar's jump is the press path's own: the view lands nine tenths down
+  let t := Jump.thumb.apply big
+  check "far jump: the scroll bar's thumb pressed and dragged nine tenths down moves the view there"
+    (t.scrollLine * 10 ≥ big.buf.lines.size * 8 && t.buf.cursor == big.buf.cursor &&
+      t.drag.isNone) s!"line {t.scrollLine} of {big.buf.lines.size}"
   check "far jump: the frame after C-End, Go to Line and a scroll-bar click in 500,001 lines at \
     most 4 × the same jump in 5,001 lines" misses.isEmpty ("; ".intercalate misses.toList)
   -- the frame after C-End showed guessed lines and asks for the catch-up; its answer is adopted
