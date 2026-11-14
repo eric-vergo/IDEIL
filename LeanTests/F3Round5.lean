@@ -94,39 +94,46 @@ def tapTargets (check : Check) : IO Unit := do
   let base :=
     { base with tree :=
       (base.tree.setChildren "/w" #[("src", true), ("a.lean", false), ("b.lean", false)]).1 }
-  let tap (st : State) (t : String) : IO (Option State) := do
-    let (r, b) ← V3Chrome.pxShell 1440 900
-    let some sh ← IdeilGui.step b {} { st := { st with pxGeom := none } } | return none
-    r.events.set #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := t },
-      .mouse { kind := .release, button := .left, col := 0, row := 0, target := t }]
-    let some sh ← IdeilGui.step b {} sh | return none
-    return some sh.st
-  let some s1 ← tap base "tab:b.lean" | check "QA8-302 tap shell" false ""; return
-  check "QA8-302 tap on a tab: it becomes active" (s1.cur.doc.path.toString == "/w/b.lean")
-    s1.cur.doc.path.toString
-  let some s2 ← tap base "tab.close:c.lean" | check "QA8-302 tap shell" false ""; return
-  check "QA8-302 tap on a tab's ×: it closes"
-    (s2.docs.size == 2 && !s2.docs.any (·.doc.path.toString == "/w/c.lean")) s!"{s2.docs.size}"
-  let some s3 ← tap base "tree:src" | check "QA8-302 tap shell" false ""; return
-  check "QA8-302 tap on a tree row: selected" (((s3.tree.rows[s3.tree.sel]?).map (·.node.name)) ==
-    some "src") s!"{s3.tree.sel}"
-  let some s4 ← tap base "status:gotoLine" | check "QA8-302 tap shell" false ""; return
-  check "QA8-302 tap on a status item: Go to Line opens" s4.overlay.isSome ""
-  let some s5 ← tap base "activity:explorer" | check "QA8-302 tap shell" false ""; return
-  check "QA8-302 tap on the activity bar: Explorer hides the side bar" (!s5.prefs.sidebar) ""
-  let some s6 ← tap base "title.panel" | check "QA8-302 tap shell" false ""; return
-  check "QA8-302 tap on a title button: the panel opens" (s6.build.visible != base.build.visible) ""
+  -- a tap the shell cannot deliver (a target it does not resolve throws) is a failed check of
+  -- its own, never an error that ends the run
+  let tap (st : State) (t : String) : IO (Except String State) := do
+    try
+      let (r, b) ← V3Chrome.pxShell 1440 900
+      let some sh ← IdeilGui.step b {} { st := { st with pxGeom := none } }
+        | return .error "the shell ended at its first frame"
+      r.events.set #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := t },
+        .mouse { kind := .release, button := .left, col := 0, row := 0, target := t }]
+      let some sh ← IdeilGui.step b {} sh | return .error "the shell ended at the tap"
+      return .ok sh.st
+    catch e => return .error (toString e)
+  let tapCheck (st : State) (t name : String) (ok : State → Bool) (detail : State → String) :
+      IO Unit := do
+    match ← tap st t with
+    | .ok s => check name (ok s) (detail s)
+    | .error e => check name false s!"tap on {t}: {e}"
+  tapCheck base "tab:b.lean" "QA8-302 tap on a tab: it becomes active"
+    (·.cur.doc.path.toString == "/w/b.lean") (·.cur.doc.path.toString)
+  tapCheck base "tab.close:c.lean" "QA8-302 tap on a tab's ×: it closes"
+    (fun s => s.docs.size == 2 && !s.docs.any (·.doc.path.toString == "/w/c.lean"))
+    (s!"{·.docs.size}")
+  tapCheck base "tree:src" "QA8-302 tap on a tree row: selected"
+    (fun s => ((s.tree.rows[s.tree.sel]?).map (·.node.name)) == some "src") (s!"{·.tree.sel}")
+  tapCheck base "status:gotoLine" "QA8-302 tap on a status item: Go to Line opens"
+    (·.overlay.isSome) fun _ => ""
+  tapCheck base "activity:explorer" "QA8-302 tap on the activity bar: Explorer hides the side bar"
+    (!·.prefs.sidebar) fun _ => ""
+  tapCheck base "title.panel" "QA8-302 tap on a title button: the panel opens"
+    (·.build.visible != base.build.visible) fun _ => ""
   let sp := { base with build := { base.build with visible := true } }
   let pills := (PxPanel.pills sp ((layout sp).px.get!)).filter (·.tab != sp.panel.tab)
   match pills[0]? with
   | some pl =>
     let n := s!"panel.tab:{(pl.label.splitOn ":").head!.map fun c => if c == ' ' then '_' else c}"
-    let some s7 ← tap sp n | check "QA8-302 tap shell" false ""; return
-    check s!"QA8-302 tap on a panel pill ({n}): its view" (s7.panel.tab == pl.tab) ""
+    tapCheck sp n s!"QA8-302 tap on a panel pill ({n}): its view" (·.panel.tab == pl.tab)
+      fun _ => ""
   | none => check "QA8-302 panel pills present" false s!"{(PxTargets.targets sp).map (·.1)}"
-  let some s8 ← tap base "text:def_b" | check "QA8-302 tap shell" false ""; return
-  check "QA8-302 tap on the editor text: the caret on that line" (s8.buf.cursor.line == 1)
-    s!"{s8.buf.cursor.line}"
+  tapCheck base "text:def_b" "QA8-302 tap on the editor text: the caret on that line"
+    (·.buf.cursor.line == 1) (s!"{·.buf.cursor.line}")
 
 /-- the side bar keeps its rows beside a tall (maximised) panel: the panel spans under the
 editor area only (VS Code's `workbench.panel.alignment` = center), the Explorer's tree and the

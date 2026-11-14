@@ -890,6 +890,10 @@ them, `IDEIL_TEST_SHARD=timing` the timing units under the timing lock. -/
 def main : IO UInt32 := units% do
   let r ← IO.mkRef ({} : Result)
   disableHomeFiles  -- never the user's ~/.config/ideil/ files (Support.Check)
+  -- the test build's frame loop, as the scripted flows run it: presented frames are kept for the
+  -- probes (`IdeilGui.Probe.wanted`), and no hook is read (the caller's `IDEIL_*` variables are
+  -- not honoured; a check that needs a hook installs its own table and restores this one)
+  Ideil.Rt.TestHooks.table.set (some { read := fun _ => pure none, names := #[] })
   -- this executable started as a settings writer by the settings files' checks
   if let some code ← LeanTests.SettingsFiles.writerChild then return code
   -- the large-file and far-jump tables only (`LeanTests/LargeFileKeys.lean`, `FarJump.lean`)
@@ -1374,5 +1378,6 @@ def main : IO UInt32 := units% do
   LeanTests.DialogLayout.run ck  -- every pixel dialog's body wrapped whole, at both window sizes
   -- FX-BN end
   let res ← r.get
-  IO.println s!"gui stub: {res.passed} passed, {res.failed} failed{← notComparableNote}"
-  return if res.failed == 0 then 0 else 1
+  let failed := res.failed + (← LeanTests.Support.unitErrors.get)  -- the units that threw
+  IO.println s!"gui stub: {res.passed} passed, {failed} failed{← notComparableNote}"
+  return if failed == 0 then 0 else 1

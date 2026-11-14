@@ -4581,5 +4581,6 @@ def main : IO UInt32 := units% do
   LeanTests.SpawnHygiene.run r  -- what spawned children get (probes of this executable)
   PtyT.run r
   let res ← r.get
-  IO.println s!"unit: {res.passed} passed, {res.failed} failed{← notComparableNote}"
-  return if res.failed == 0 then 0 else 1
+  let failed := res.failed + (← LeanTests.Support.unitErrors.get)  -- the units that threw
+  IO.println s!"unit: {res.passed} passed, {failed} failed{← notComparableNote}"
+  return if failed == 0 then 0 else 1

@@ -39,6 +39,10 @@ A timing unit runs under the timing stage's rule (the lock, the retry, the not-c
 above the load limit) whatever picked it: the timing stage, `IDEIL_TEST_UNITS`, or a run of every
 unit.
 
+A unit that throws is one failed check (`guardUnit`, printed `FAIL: unit <name> ended with an
+error`), which the main adds to its failed count (`unitErrors`); the units after it still run, so
+one failing unit never ends a shard.
+
 `IDEIL_TEST_UNIT_TIMES` (any value) prints one line per unit run on stdout:
 `unit <TAB> <number> <TAB> <name> <TAB> <milliseconds> <TAB> <checks>`.
 -/
@@ -174,14 +178,28 @@ def runTimingUnit (name : String) (act : IO Unit) : IO Unit := do
       IO.eprintln s!"NOT COMPARABLE: {h.name} ({why})"
       notComparable.modify (· + 1)
 
+/-- The units that ended with an error instead of returning: each is one failed check, which a
+test main adds to its failed count. -/
+initialize unitErrors : IO.Ref Nat ← IO.mkRef 0
+
+/-- Run unit `name`'s checks; when they throw, the error is one failed check: counted in
+`unitErrors` and given to `report` as `FAIL: unit <name> ended with an error` with the error on the
+next line (on stderr by default), and nothing is thrown on. -/
+def guardUnit (name : String) (act : IO Unit) (report : String → IO Unit := IO.eprintln) :
+    IO Unit := do
+  try act catch e =>
+    unitErrors.modify (· + 1)
+    report s!"FAIL: unit {name} ended with an error\n  {e}"
+
 /-- Run unit `i` now, with its time when `IDEIL_TEST_UNIT_TIMES` is set. A timing unit runs under
 the timing stage's rule (`runTimingUnit`) however it was picked: in the timing stage, by name, or
 in a run of every unit (the test binary run directly), so a failure above the load limit is
-reported not comparable there too. -/
+reported not comparable there too. A unit that throws is one failed check (`guardUnit`) and the
+units after it run: one failing unit never ends a shard. -/
 def runUnitNow (p : UnitPick) (name : String) (i : Nat) (act : IO Unit) : IO Unit := do
   let c0 ← checksSeen.get
   let t0 ← IO.monoMsNow
-  if p == .timing || isTimingUnit name then runTimingUnit name act else act
+  guardUnit name (if p == .timing || isTimingUnit name then runTimingUnit name act else act)
   if (← IO.getEnv "IDEIL_TEST_UNIT_TIMES").isSome then
     IO.println s!"unit\t{i}\t{name}\t{(← IO.monoMsNow) - t0}\t{(← checksSeen.get) - c0}"
 

@@ -7,6 +7,7 @@ import LeanTests.TrustPrompt
 import LeanTests.R6B5aHit
 import IdeilGui.Script
 import IdeilGui.Loop
+import IdeilGui.Probe
 import LeanTests.Support
 
 /-!
@@ -28,6 +29,11 @@ flows under `tests/gui/` lean on (`scripts/gui-flow-check.py` keeps the flows on
    missing from the window and its shots). In every scene of `R6B5aHit.scenes`, with the chrome
    on and off, and with the quit question open, the frame's clips nest and all end, and the
    dialog's ops are in the frame.
+4. **A stub step keeps its frame for the probes**: one `IdeilGui.step` on the stub backend leaves
+   the presented state and screen where a script's `probe` and `expect` steps read them
+   (`IdeilGui.Probe.record`, under `Probe.wanted`), so the stub suite's probe checks and its
+   `@text:` targets see a frame; a unit that throws is one failed check
+   (`LeanTests.Support.guardUnit`) and the run goes on.
 -/
 
 namespace GuiFlowHarness
@@ -139,10 +145,38 @@ def clips (check : Check) : IO Unit := do
       every clip ended"
     (s.mode == .confirmQuit && titled && clipDepth ops == (0, 0)) s!"{clipDepth ops} {titled}"
 
+/-- Part 4: one stub step leaves a frame the probes read; a unit that throws is a failed check. -/
+def frameKept (check : Check) : IO Unit := do
+  Probe.lastState.set none
+  Probe.lastScreen.set none
+  let (_, b) ← V3Chrome.pxShell 1440 900
+  let st := { (V3Chrome.guiDocs 1440 900 #["/w/a.lean"]) with pxGeom := none }
+  let some _ ← IdeilGui.step b {} { st }
+    | check "flow harness: one stub step leaves a frame the probes read" false "no step"
+  let v ← Probe.probe (fun _ _ _ => pure ()) "tab"
+  let kept := (← Probe.lastState.get).isSome && (← Probe.lastScreen.get).isSome
+  check "flow harness: one stub step leaves a frame the probes read"
+    (kept && v != "(no frame)") s!"probe tab: {v}"
+  -- a unit's error: one failed check, reported by name, and nothing thrown on
+  let said ← IO.mkRef ""
+  let e0 ← LeanTests.Support.unitErrors.get
+  let threw ← try
+      LeanTests.Support.guardUnit "Sample.run" (throw (IO.userError "no target 'text:x'"))
+        (said.set ·)
+      pure false
+    catch _ => pure true
+  let e1 ← LeanTests.Support.unitErrors.get
+  LeanTests.Support.unitErrors.set e0
+  let msg ← said.get
+  check "flow harness: a unit that throws is one failed check, and the run goes on"
+    (!threw && e1 == e0 + 1 && msg.startsWith "FAIL: unit Sample.run ended with an error" &&
+      (msg.splitOn "text:x").length > 1) s!"threw {threw} errors {e0} → {e1} said {msg}"
+
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
   offsets check
   quitWithDialog check
   clips check
+  frameKept check
 
 end GuiFlowHarness
