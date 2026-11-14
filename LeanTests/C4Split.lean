@@ -333,14 +333,13 @@ def run (check : Check) : IO Unit := do
     (!x8.isSplit && (x8.docs.map (·.tabName)) == #["c.lean"]) s!"{x8.docs.map (·.tabName)}"
   let script ← IO.FS.readFile "tests/gui/split_mouse.txt"
   let steps := (Script.parse script).toOption.getD #[]
-  check "script: mouse-only steps (C4)" (steps.size > 5 && (script.splitOn "\n").all fun ln =>
-    let w := (ln.trimAscii.toString.splitOn " ").head!
-    w.isEmpty || w.startsWith "#" || ["wait", "move", "mouse", "menu", "resize", "shot",
-      "quit"].contains w) ""
-  let pins := [sTabB, sSide, sLeft, sBorder, sTabA, sCloseA, sCloseB]
-  check "script: presses at the pinned cells (C4)"
-    (pins.all fun (c, r) => (script.splitOn s!"mouse press {c} {r}").length > 1) ""
-  check "script: drags to the pinned cells (C4)"
-    ([sBorderTo, sDrop].all fun (c, r) => (script.splitOn s!"mouse drag {c} {r}").length > 1) ""
+  check "script: mouse-only steps (C4)"
+    (steps.size > 5 && LeanTests.Support.Flow.mouseOnly script) ""
+  check "script: presses the tabs, the menu row, the group, the sash and the × by name (C4)"
+    (LeanTests.Support.Flow.presses script ["tab:2:b.lean", "menu.item:Open_to_the_Side",
+      "tile:editor2", "split.sash", "tab:a.lean", "tab.close:a.lean", "tab.close:b.lean"] &&
+      LeanTests.Support.Flow.hasStep script "mouse drag @split.sash by -70 0" &&
+      LeanTests.Support.Flow.hasStep script "mouse drag @tile:editor2" &&
+      LeanTests.Support.Flow.expects script ≥ 12) ""
 
 end C4Split

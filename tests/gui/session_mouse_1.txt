@@ -19,7 +19,7 @@ mouse release @title.infoview
 expect infoview = true
 mouse press @sash:sidebar
 mouse drag @sash:sidebar by 56 0
-mouse release @sash:sidebar by 56 0
+mouse release @sash:sidebar
 expect target card:sidebar ~ 252
 wait 300
 shot session_mouse_1.png
