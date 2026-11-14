@@ -31,6 +31,7 @@ namespace B1Blueprint
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check cmd evs hasJob guiDoc withTempDir)
+open LeanTests.Support (Flow.mouseOnly Flow.presses Flow.hasStep Flow.expects)
 open LeanTests.Support.Mouse (press)
 
 /-- The blueprint operations among the commands (a menu command also records the MRU). -/
@@ -317,14 +318,10 @@ def run (check : Check) : IO Unit := do
   -- 10. the mouse-only script and its pinned cells
   let script ← IO.FS.readFile "tests/gui/blueprint_build_mouse.txt"
   let steps := (Script.parse script).toOption.getD #[]
-  check "B1 script: mouse-only steps" (steps.size > 8 && (script.splitOn "\n").all fun ln =>
-    let w := (ln.trimAscii.toString.splitOn " ").head!
-    -- `expect` assertions wait for the state instead of a fixed time; no input
-    w.isEmpty || w.startsWith "#" || ["wait", "move", "mouse", "menu", "resize", "shot", "quit",
-      "expect"].contains w) ""
-  check "B1 script: clicks the pinned [Cancel] and status cells"
-    ((script.splitOn s!"mouse press {cc.1} {cc.2}").length > 1 &&
-    (script.splitOn s!"mouse press {sc.1} {sc.2}").length > 1) s!"cancel {cc} status {sc}"
+  check "B1 script: mouse-only steps" (steps.size > 8 && Flow.mouseOnly script) ""
+  check "B1 script: presses the panel's Cancel and the status item by name"
+    (Flow.presses script ["panel.button:Cancel", "status:blueprint"] && Flow.expects script ≥ 8)
+    s!"cancel {cc} status {sc}"
   check "B1 script: every Blueprint menu item and Lean ▸ Cancel Build"
     (["menu Blueprint Build\n", "menu Blueprint Build and Serve", "menu Blueprint Stop Server",
     -- Lean menu

@@ -28,6 +28,7 @@ namespace C2Markdown
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check)
+open LeanTests.Support (Flow.mouseOnly Flow.presses Flow.hasStep Flow.expects)
 
 private def fix : System.FilePath := "tests/fixtures/md"
 
@@ -259,12 +260,9 @@ def run (check : Check) : IO Unit := do
     s!"{side?} {repr (match gMenu.overlay with | some (.contextMenu m) => some m.rect | _ => none)}"
   let script ← IO.FS.readFile "tests/gui/markdown_mouse.txt"
   let steps := (Script.parse script).toOption.getD #[]
-  check "script: mouse-only steps (C2)" (steps.size > 5 && (script.splitOn "\n").all fun ln =>
-    let w := (ln.trimAscii.toString.splitOn " ").head!
-    w.isEmpty || w.startsWith "#" || ["wait", "move", "mouse", "menu", "resize", "shot",
-      "quit"].contains w) ""
-  let pins := [scriptHeading, scriptEdit, scriptTab, scriptSide]
-  check "script: clicks at the pinned cells (C2)"
-    (pins.all fun (c, r) => (script.splitOn s!"mouse press {c} {r}").length > 1) ""
+  check "script: mouse-only steps (C2)" (steps.size > 5 && Flow.mouseOnly script) ""
+  check "script: presses the heading, Edit source, the tab and the menu row by name (C2)"
+    (Flow.presses script ["text:▾_Rokicki's_Constant", "text:[Edit_source]", "tab:basic.md",
+      "menu.item:Open_Preview_to_the_Side"] && Flow.expects script ≥ 6) ""
 
 end C2Markdown
