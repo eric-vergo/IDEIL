@@ -23,7 +23,7 @@ shortTitle := "Project.ConfigDir"
 
 *Proved properties:* {ref "proved-IdeilProofs.Project.OwnSource"}[Links into IDEiL's own source]:
 `resolve_within`; {ref "proved-IdeilProofs.Project.Tree"}[Workspace walks and symbolic links]:
-`walkEntry_list`
+`walkEntry_follow`, `walkEntry_list`
 
 {apiModule Ideil.Project.ConfigDir}
 
@@ -41,6 +41,8 @@ tag := "api-Ideil.Project.ConfigDir-defs"
 {apiDecl Ideil.Project.ConfigDir.resolveIn}
 
 {apiDecl Ideil.Project.ConfigDir.resolve}
+
+{apiDecl Ideil.Project.ConfigDir.realPath?}
 
 {apiDecl Ideil.Project.ConfigDir.canonical}
 

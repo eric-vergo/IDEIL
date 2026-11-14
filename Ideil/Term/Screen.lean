@@ -509,6 +509,12 @@ def safeChar (ch : Char) : Char :=
   else if 0x80 ≤ ch.toNat && ch.toNat < 0xa0 then '\uFFFD'
   else Ideil.Core.Invisible.markerOf ch
 
+/-- `text` with every character as a cell shows it (`safeChar`): what the GUI draws for a text
+outside the cells (the pixel chrome's `ChromeOp.text`, the window's title), so a file name or
+another untrusted text holding a bidirectional control or an invisible character shows the same
+marker there as in the editor and the terminal. A text without such characters is unchanged. -/
+def safeText (text : String) : String := text.map safeChar
+
 /-- Write `text` at (r, c) with `style`, clipped to `maxCols` cells and the screen edge.
 Characters go through `safeChar` (controls are shown as spaces or U+FFFD). Each character
 advances by `charWidth`: a wide glyph is followed by a continuation cell, zero-width characters

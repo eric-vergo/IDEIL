@@ -67,6 +67,8 @@ tag := "api-Ideil.UI.RunTreeOps-defs"
 
 {apiDecl Ideil.UI.State.treeTrashFailedDialog}
 
+{apiDecl Ideil.UI.State.treeDeleteFailedDialog}
+
 {apiDecl Ideil.UI.State.treeOpAccept}
 
 {apiDecl Ideil.UI.State.treeRelist}

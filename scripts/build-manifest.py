@@ -11,7 +11,9 @@ docs/research/round7/DOCS-CODE-PROVENANCE-BUILDS.md):
     hash of src/MANIFEST's entry lines, where the manual's Source links point), the Lean toolchain
     with the hashes of its key files (among them the runtime libraries the shared-runtime worker
     loads, `RUNTIME_LIBS`), the Lake packages pinned by git (their revisions: LeAnTeX), the
-    vendored dependencies, raylib (version and hashes, as
+    packages the bundled blueprint site generator is built from (`generator`: the revisions of
+    generator/lake-manifest.json, the owner's verso-blueprint, verso and subverso forks among them,
+    and that file's hash; scripts/generator-build.sh), the vendored dependencies, raylib (version and hashes, as
     pinned in lakefile.lean `raylibPin`), the C compiler, the linkers and the SDK, the build
     settings, and the host (for information). The build identity names its hash
     (`inputs <12 hex>`, scripts/identity.sh).
@@ -213,6 +215,19 @@ def lake_packages():
     return {p["name"]: {"rev": p.get("rev", "")} for p in m.get("packages", []) if p.get("type") == "git"}
 
 
+def generator_packages():
+    """The packages the blueprint site generator is built from (generator/lake-manifest.json), by
+    name: their pinned revision, and the manifest's hash. The URLs are left out, as for
+    `lake_packages`."""
+    path = os.path.join(ROOT, "generator", "lake-manifest.json")
+    if not os.path.exists(path):
+        return None
+    m = json.load(open(path, encoding="utf-8"))
+    return {"lake_manifest_sha256": sha256_file(path),
+            "packages": {p["name"].strip("\u00ab\u00bb"): {"rev": p.get("rev", "")}
+                         for p in m.get("packages", []) if p.get("type") == "git"}}
+
+
 def inputs(args):
     """Write BUILD-INPUTS.json (see the module docstring) to args.out."""
     tc = toolchain_dir()
@@ -252,6 +267,7 @@ def inputs(args):
                       "files": tc_files},
         "lake_manifest_sha256": sha256_file(os.path.join(ROOT, "lake-manifest.json")),
         "lake_packages": lake_packages(),
+        "generator": generator_packages(),
         "vendored": vendored,
         "raylib": {"prefix": mapped(prefix), "version": version, "pinned": found == pin, "files": found},
         "compiler": {"cc": run(["cc", "--version"]),

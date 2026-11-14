@@ -6,6 +6,7 @@ Ideil.Core.Invisible	IdeilProofs.Core.Invisible	Bidirectional and invisible char
 Ideil.Core.Invisible	IdeilProofs.Core.Invisible	Bidirectional and invisible characters	markerOf_not_flagged
 Ideil.Core.Invisible	IdeilProofs.Term.Screen	Characters of the terminal editor's cells	safeChar_safe
 Ideil.Core.Path	IdeilProofs.Project.OwnSource	Links into IDEiL's own source	resolve_within
+Ideil.Core.Path	IdeilProofs.Project.Tree	Workspace walks and symbolic links	insideReal_iff
 Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	keepWithin_cons
 Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	keepWithin_go_length
 Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	keepWithin_length
@@ -14,6 +15,7 @@ Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	undo_record
 Ideil.Core.Url	IdeilProofs.Project.Serve	The static site server	resolvePath_nul
 Ideil.Project.BlueprintAnchors	IdeilProofs.Project.BlueprintAnchors	Source links of blueprint pages	sourceRelOk_join
 Ideil.Project.ConfigDir	IdeilProofs.Project.OwnSource	Links into IDEiL's own source	resolve_within
+Ideil.Project.ConfigDir	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_follow
 Ideil.Project.ConfigDir	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_list
 Ideil.Project.Git	IdeilProofs.Project.Git	Git calls	guardedArgs_bad_filter
 Ideil.Project.Git	IdeilProofs.Project.Git	Git calls	guardedArgs_filters
@@ -36,11 +38,14 @@ Ideil.Project.Serve	IdeilProofs.Project.Serve	The static site server	respond_una
 Ideil.Project.Serve	IdeilProofs.Project.Serve	The static site server	stripToken_empty
 Ideil.Project.ThemeFile	IdeilProofs.Project.ThemeFile	Theme names in theme files	cleanName_length
 Ideil.Project.ThemeFile	IdeilProofs.Project.ThemeFile	Theme names in theme files	cleanName_no_hostile
+Ideil.Project.Tree	IdeilProofs.Project.Tree	Workspace walks and symbolic links	insideReal_iff
 Ideil.Project.Tree	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_descend
+Ideil.Project.Tree	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_follow
 Ideil.Project.Tree	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_list
 Ideil.Project.Workspace	IdeilProofs.Project.Workspace	Toolchain names	parseToolchain_no_dot
 Ideil.Project.Workspace	IdeilProofs.Project.Workspace	Toolchain names	toolchainDir_one_component
 Ideil.Rt.IO	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_descend
+Ideil.Rt.IO	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_follow
 Ideil.Rt.IO	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_list
 Ideil.Term.ColorQuery	IdeilProofs.Term.ColorQuery	The terminal's colour answers	reply_color_bounds
 Ideil.Term.Screen	IdeilProofs.Term.Screen	Characters of the terminal editor's cells	safeChar_safe

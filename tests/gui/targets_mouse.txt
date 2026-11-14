@@ -100,8 +100,8 @@ mouse press 8 8
 mouse release 8 8
 wait 300
 shot targets_tree_delete.png
-mouse press 82 20
-mouse release 82 20
+mouse press 100 20
+mouse release 100 20
 wait 300
 mouse press 6 2 right
 mouse release 6 2 right
@@ -109,8 +109,8 @@ wait 300
 mouse press 8 8
 mouse release 8 8
 wait 300
-mouse press 73 20
-mouse release 73 20
+mouse press 91 20
+mouse release 91 20
 wait 800
 shot targets_tree_deleted.png
 quit

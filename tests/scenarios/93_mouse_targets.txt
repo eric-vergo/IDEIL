@@ -5,8 +5,8 @@
 # rows 36..38 at x 16 (Copy Path on row 37); with the sidebar hidden the tabs start at x 0 on row 1
 # (` Main.lean × ` is 0..12); with Ctrl-B the tree rows are root 1, lakefile.lean 2, Main.lean 3,
 # Other.lean 4; a row's menu hangs below it (x 5, 8 rows: Open, New File…, New Folder…, Rename…, Delete…,
-# Reveal in Sidebar, Copy Path, Refresh); the Delete dialog is x 47..72, rows 17..21 with [Delete] 54..61 and
-# [Cancel] 63..70 on row 20.
+# Reveal in Sidebar, Copy Path, Refresh); the Delete dialog is x 30..88, rows 17..21 with [Delete] 70..77 and
+# [Cancel] 79..86 on row 20.
 env IDEIL_ENGINE=off
 env IDEIL_CHROME=on
 write $TMP/proj/lakefile.lean import Lake\nopen Lake DSL\npackage proj\n
@@ -53,16 +53,17 @@ click 6 3 right
 expect Delete…
 click 8 8
 expect_row 17 ┌─ Delete ─
-expect_row 18 Delete foo\.lean\?
+expect_row 18 Are you sure you want to permanently delete 'foo\.lean'\?
+expect_row 19 This action is irreversible!
 expect_row 20 \[Delete\] \[Cancel\]
-click 65 21
+click 81 21
 expect_not \[Cancel\]
 assert_alive
 click 6 3 right
 expect Delete…
 click 8 8
 expect_row 20 \[Delete\] \[Cancel\]
-click 56 21
+click 72 21
 expect Deleted foo\.lean
 expect_not foo\.lean ×
 expect_row 2 ^     lakefile\.lean

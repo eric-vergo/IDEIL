@@ -198,7 +198,7 @@ private def projectSearch (check : Check) : IO Unit := do
     check "A3 searchFiles: regex over a tree" (dh.size == 3) s!"{dh.map (·.text)}"
     let (dw, _) ← Ideil.Project.Search.searchFiles root { text := "t", wholeWord := true }
     check "A3 searchFiles: whole word" (dw.isEmpty) s!"{dw.map (·.text)}"
-    let (files, n) ← Ideil.Project.Search.replaceOnDisk dh "n$1" rq
+    let (files, n) ← Ideil.Project.Search.replaceOnDisk root dh "n$1" rq
     let a ← IO.FS.readFile (root / "a.lean")
     let b ← IO.FS.readFile (root / "sub" / "b.lean")
     check "A3 replaceOnDisk: regex with $1 in two files" (files == 2 && n == 3 &&

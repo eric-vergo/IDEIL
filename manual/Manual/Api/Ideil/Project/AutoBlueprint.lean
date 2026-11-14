@@ -39,6 +39,8 @@ tag := "api-Ideil.Project.AutoBlueprint-types"
 
 {apiDecl Ideil.Project.AutoBlueprint.Entry}
 
+{apiDecl Ideil.Project.AutoBlueprint.WorkerRun}
+
 {apiDecl Ideil.Project.AutoBlueprint.Options}
 
 {apiDecl Ideil.Project.AutoBlueprint.Summary}
@@ -75,6 +77,10 @@ tag := "api-Ideil.Project.AutoBlueprint-defs"
 {apiDecl Ideil.Project.AutoBlueprint.drain}
 
 {apiDecl Ideil.Project.AutoBlueprint.waitFor}
+
+{apiDecl Ideil.Project.AutoBlueprint.runWorker}
+
+{apiDecl Ideil.Project.AutoBlueprint.pluginsFor}
 
 {apiDecl Ideil.Project.AutoBlueprint.viaWorker}
 

@@ -99,10 +99,16 @@ def resolve (env home : Option String) (name : String) (emptyIsOff : Bool := fal
     (defaultWords : List String := []) : Option System.FilePath :=
   resolveIn env (home.map configHome) name emptyIsOff defaultWords
 
-/-- `p`'s real path (`realpath(3)`: symlinks resolved, `/tmp/…` and `/private/tmp/…` one
-spelling), or `p` as given when that fails (a path that does not exist). -/
+/-- `p`'s real path (`realpath(3)`: every symbolic link along it resolved, `/tmp/…` and
+`/private/tmp/…` one spelling); `none` when that fails (nothing at `p`, a dangling link, a link
+cycle). -/
+def realPath? (p : String) : IO (Option String) := do
+  try return some (← IO.FS.realPath p).toString catch _ => return none
+
+/-- `p`'s real path (`realPath?`), or `p` as given when that fails (a path that does not
+exist). -/
 def canonical (p : String) : IO String := do
-  try return (← IO.FS.realPath p).toString catch _ => return p
+  return (← realPath? p).getD p
 
 /-- The text of `f`; `none` when it does not exist or cannot be read. -/
 def readText? (f : System.FilePath) : IO (Option String) := do

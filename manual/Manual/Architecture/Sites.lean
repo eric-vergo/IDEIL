@@ -364,7 +364,14 @@ it runs in an `ideil-engine --serve` worker started for that request alone, thro
 engine's executable and the same spawn: the request `Req.autoBlueprint` is the one worker request
 that is not an `Engine` field, answered through the handler `EngineMain` passes to
 {name}`Ideil.Engine.Worker.serve`, and the worker is shut down after the answer, so the imported
-environment (2–3 GB with Mathlib) never stays in a document's worker. For another toolchain the
+environment (2–3 GB with Mathlib) never stays in a document's worker. The worker is the one a
+supervised engine starts ({name}`Ideil.Engine.SharedRuntime.workerCommand`): on the toolchain's
+shared runtime, after its runtime libraries passed the check, so the import is given Lake's
+plugins as Lean's server gives them to a file
+({name}`Ideil.Project.AutoBlueprint.pluginsFor`: what `lake --no-build setup-file` lists for a
+header importing the modules, asked only when a lakefile of the project precompiles) and the
+precompiled packages' initialisers run natively; the built-in engine when the check fails, and
+again on the built-in engine when the shared runtime does not load. For another toolchain the
 extractor's own source, compiled into IDEiL as text
 ({name}`Ideil.Project.AutoBlueprint.coreSource`),
 runs under that toolchain's `lean --run` at utility class.
@@ -404,8 +411,41 @@ the data in the fork's format beside the auto-blueprint's cache (`code-site.json
 generator under the project's root at utility class into `<cache>/<project>/site/`, and records the
 module keys it read and a fingerprint of the files the Project Stats page reads (`site.json`).
 `check` compares the current keys (Lake's `.hash` files, nothing imported) and that fingerprint with
-the record. `generator?` finds the `vbp`: `IDEIL_BLUEPRINT_GENERATOR`, beside IDEiL's executable,
-else the project's own VersoBlueprint build.
+the record. The data carries each declaration's informal statement when the project has one
+({api}`Ideil.Project.CodeSiteStatements`), taken from the first of four sources, in this order of
+trust: a built Verso blueprint's manifest (the statement's HTML read back to Markdown with its
+formulas), a leanblueprint folder's TeX ({api}`Ideil.Project.CodeSiteTex`: the statement
+environments by their `\lean{…}` names, the macros as the KaTeX prelude, the prose as Markdown;
+`\input` followed only inside the blueprint folder, real paths compared), LeanArchitect's
+`@[blueprint (statement := …)]` docstrings read from the declaration's source, and a docstring with
+math. Everything read is the project's text: the readers are linear with bounded nesting and
+sizes, escape every Markdown-active character of the prose, keep links only to web and mail
+addresses and never put a `$` inside a formula (fuzz targets `tex-statement`, `attr-statement`,
+`html-statement`); the generator reads the Markdown with raw HTML as text and renders the formulas
+as Blueprint math after the prelude, so the graph's node view shows them too.
+`generator?` finds the generator through {api}`Ideil.Project.SiteGenerator`:
+`IDEIL_BLUEPRINT_GENERATOR`; else the generator shipped in the app; else the project's own
+VersoBlueprint build.
+
+The app's generator is built by the Lake package `generator/` (beside `manual/` and `proofs/`, so
+IDEiL's own library depends on no Verso): it requires verso-blueprint, verso and subverso from the
+owner's forks at the revisions its manifest pins, and links `vbp`'s objects, as Lake would link a
+plugin, into `libideil_vbp.dylib` against the toolchain's shared runtime.
+`scripts/generator-build.sh` fills its packages from checkouts already on the machine, offline,
+and `scripts/bundle-app.sh` puts the library in `Contents/Frameworks`. It runs as the engine
+worker does ({ref "arch-engine"}[the shared-runtime worker]):
+`ideil-engine-rt <toolchain>/lib/lean …/libideil_vbp.dylib code-site …`, after IDEiL's own
+toolchain's runtime libraries passed the same check against the hashes compiled into the app;
+when they do not, the project's own generator is used if there is one, else the message says why.
+A project on another toolchain still gets its site; its headline says "not compared", with the
+reason, because the generator (on IDEiL's toolchain) cannot import that project's build.
+
+The generator lays the dependency graph out while it builds the site when Graphviz's `dot` is on
+the `PATH` it inherits (an app run from the Finder puts the toolchain's, Homebrew's and
+`/usr/local`'s `bin` first), and otherwise leaves the layout to the page. `SiteGenerator.layoutNote`
+ends the build message with which of the two happened (from the `PATH`, and the generator's own
+warning when its `dot` did not run); the message is shown once the site is open, in place of the
+opening message (`SiteOpen.note?`).
 
 {api}`Ideil.UI.RunCodeSite` takes Blueprint: Open, Build, Rebuild (force) and Reveal before the
 Verso blueprint's handlers when the workspace has none (no Verso blueprint detected, or the shell's
@@ -415,7 +455,12 @@ project), `codeSiteCheck` (in process) and `serveCodeSite`, whose trust subject 
 the cache folder that holds the site; the server is the project's in-process one, so the web tab's
 toolbar, its `Lean` button and the `lean:` links work as on any site. Freshness follows the build:
 the end of a Lake build while the site is shown asks for a check, a stale site is regenerated in the
-background under the freshness banner, and its tabs reload in place.
+background under the freshness banner, and its tabs reload in place. When a blueprint build or a
+regeneration ends, the site's web tabs also forget the page declarations they read
+(`State.webDeclsRefresh` in `Ideil.UI.RunWebJump`) and ask again: a rebuild can change only the
+manifest, from
+which a graph page's node declarations are read, so the toolbar's `Lean` would otherwise keep the
+old answer.
 
 The Verso blueprint's own fingerprint ({ref "arch-sites-fresh"}[Freshness]) also counts, when the
 site has the Project Stats page, the files the page reads and no chapter imports:
@@ -627,10 +672,12 @@ tag := "arch-sites-modules"
   A project's declarations and their dependencies from its build: the request and its routes, the
   extractor (also the other toolchains' script), the cache directory, the command.
 
-: {api}`Ideil.Project.CodeSite`, {api}`Ideil.UI.RunCodeSite`
+: {api}`Ideil.Project.CodeSite`, {api}`Ideil.Project.CodeSiteStatements`,
+  {api}`Ideil.Project.CodeSiteTex`, {api}`Ideil.UI.RunCodeSite`
 
   The generated site of a project without a Verso blueprint: the data in the fork's format, the
-  generator, the record and the freshness check; Blueprint: Open and its kin in the reducer.
+  informal statements and their TeX, the generator, the record and the freshness check; Blueprint:
+  Open and its kin in the reducer.
 
 The blueprint builds themselves, one-shot and resident, are in {api}`Ideil.Project.Build`
 ({ref "arch-project-build"}[Builds]).

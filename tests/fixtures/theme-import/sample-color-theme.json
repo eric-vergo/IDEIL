@@ -1,0 +1,22 @@
+/* Sample Night: a synthetic VS Code colour theme for IDEiL's import tests.
+   It extends ./base/sample-base.json; the counts it gives are in LeanTests/ThImport.lean. */
+{
+  "$schema": "vscode://schemas/color-theme",
+  "name": "Sample Night",
+  "type": "dark",
+  "include": "./base/sample-base.json",
+  "colors": {
+    "editor.foreground": "#E0E8F0", // wins over the base's
+    "statusBar.background": "#203040",
+    "statusBar.foreground": "#F0F0F0",
+    "editor.selectionBackground": "#3060A080", // alpha: blended over the editor
+    "focusBorder": "#48C", // #RGB
+    "editorCursor.foreground": "not a colour", // ignored
+  },
+  "tokenColors": [
+    { "scope": "keyword.control", "settings": { "foreground": "#C080FF", "fontStyle": "bold" } },
+    { "scope": "variable", "settings": { "foreground": "#E0C080" } },
+    { "scope": "markup.heading", "settings": { "foreground": "#FFFFFF" } }, // no slot: ignored
+  ],
+  "semanticTokenColors": { "function": "#80C0FF" }, // not read
+}

@@ -6,8 +6,9 @@
 #   2. the raylib pin (lakefile.lean `raylibPin`, `raylibCheck`, run with the toolchain's `lean` as
 #      tests/build/local_headers.sh runs `localHeaders`): the installed raylib passes when it is
 #      the pinned one, and fake prefixes (copies under /tmp with one byte of libraylib.a changed, a
-#      header gone, another RAYLIB_VERSION) are refused with the difference named; nothing
-#      installed is touched;
+#      header gone, another RAYLIB_VERSION) are refused with the difference named (what was found,
+#      what the pin expects) and the step that updates the pin once the new raylib is reviewed;
+#      nothing installed is touched;
 #   3. scripts/identity.sh in a scratch clone of this checkout (its working scripts committed
 #      there): a clean tree's identity names the input manifest and its pages' Source links move
 #      from `blob/main` to `blob/<commit>`; a changed tracked file and an untracked shipped file
@@ -58,6 +59,12 @@ mkfake() {  # mkfake DIR: a writable copy of the pinned file set (empty files wh
 mkfake "$tmp/fake1"; printf 'x' >>"$tmp/fake1/lib/libraylib.a"
 out="$(pin_check "$tmp/fake1")"
 ok "a changed libraylib.a is refused, naming the file" grep -q 'refused: .*lib/libraylib.a: sha256' <<<"$out"
+ok "the refusal names the sha256 found and the one pinned" \
+  grep -Eq 'lib/libraylib.a: sha256 [0-9a-f]{64}, the pin is [0-9a-f]{64}' <<<"$out"
+ok "the refusal names the pin's place and the update step: the version, the shasum command, the check" \
+  bash -c 'grep -q "update the pin in lakefile.lean: in \`raylibPin\` set the version to" <<<"$1" &&
+    grep -qF "  shasum -a 256 '"'"'$2/lib/libraylib.a'"'"' '"'"'$2/include/raylib.h'"'"'" <<<"$1" &&
+    grep -qF "then check the pin with \`lake build raylib_pin\`" <<<"$1"' x "$out" "$tmp/fake1"
 mkfake "$tmp/fake2"; rm "$tmp/fake2/include/rlgl.h"
 out="$(pin_check "$tmp/fake2")"
 ok "a missing header is refused" grep -q 'refused: .*rlgl.h missing' <<<"$out"
@@ -65,6 +72,7 @@ mkfake "$tmp/fake3"
 perl -pi -e 's/^#define RAYLIB_VERSION .*/#define RAYLIB_VERSION  "9.9"/' "$tmp/fake3/include/raylib.h"
 out="$(pin_check "$tmp/fake3")"
 ok "another RAYLIB_VERSION is refused, naming both versions" grep -q 'refused: .*version 9.9, the pin is' <<<"$out"
+ok "the update step names the version found" grep -qF 'set the version to "9.9"' <<<"$out"
 
 echo "== identity.sh in a scratch clone"
 c="$tmp/clone"

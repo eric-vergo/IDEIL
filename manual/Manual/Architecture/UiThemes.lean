@@ -223,6 +223,42 @@ The QA suite's `theme-sync` stage regenerates the file from the snapshot and fai
 difference, so the tables cannot be edited by hand and drift from their source; the colour table
 of `docs/THEMES.md` is generated from the same rows.
 
+# VS Code Theme Files
+%%%
+tag := "arch-ui-themes-vscode-files"
+%%%
+
+The generator's slot map is emitted with the tables ({name}`Ideil.UI.ThemeVsCode.keyMap`: each
+slot's foreground and background keys, its own font flags, the key of the surface it is drawn on
+and, for a token slot, generic scope stacks to fall back on), and the same map reads and writes VS
+Code colour theme files at run time. {api}`Ideil.Project.ThemeImport` is in the Project layer
+because it parses JSON with Lean's parser, which the UI core may not import. Its import is one pure
+function of the file's text and the texts of the files it includes
+({name}`Ideil.Project.ThemeImport.ofTexts`); {name}`Ideil.Project.ThemeImport.load` reads those
+files first, with the limits that keep an untrusted file harmless (a size cap read no further than
+the cap, `include` only to `.json` files below the theme's own folder, no `..`, no absolute path, no
+link followed, at most four files deep, no cycle), and the text reader takes out comments and
+trailing commas, refuses nesting deeper than 64 levels and reads a long number, or one with an
+exponent, as 0 before the JSON parser sees it. A colour with alpha is blended with
+`ThemeVsCode.blend` over the slot's surface, as the presets are; a token slot takes the best
+`tokenColors` rule for its scope stack under VS Code's TextMate ordering, then its fallbacks; a key
+the file leaves unset leaves the slot `.default`. The counts it reports are
+{name}`Ideil.UI.ThemeImportReport`.
+
+The import runs as a job (`AppJob.importTheme`); its answer starts the theme designer's preview
+({api}`Ideil.UI.ThemeEditor.Import`): the imported spec becomes the theme in use and
+`ThemeEditorState.importing?` remembers the theme it replaced. Meanwhile `ThemePreview.kick` issues
+no recipe job and keeps the designer's recipe, so Cancel (or closing the tab, or a theme set from
+elsewhere) is a `setTheme` of the remembered spec and nothing else; Accept drops the recipe, so the
+next step's recipe job fits the imported theme off the main thread, as for any theme set from
+outside the designer.
+
+{name}`Ideil.Project.ThemeImport.exportText` writes `colors` from the first slot in the map's order
+that sets each plain key, one `tokenColors` rule per scope stack, and an `ideil` section with the
+exact style of every slot the VS Code part cannot carry (the slots whose import of that part
+differs). Dark 2026 needs no such section; Dark+ needs one for its reverse-video bars. Importing an
+export gives back the theme slot for slot, and a second export the same bytes, for every preset.
+
 # The Theme Editor
 %%%
 tag := "arch-ui-themes-editor"
@@ -557,7 +593,17 @@ it as a whole derive would, that the second embed changes no host cell or tile a
 runs past its embed, that the loop's read applies the matching mode and reads nothing while
 following is off, and a hand pick while following (VS Code's rule);
 `tests/scenarios/TH9_theme_pair.txt` and the hidden `tests/gui/th9_pair_follow.txt` (a web page's
-`prefers-color-scheme` included) drive the same. The fuzz stage reads random and hostile `#@` lines
+`prefers-color-scheme` included) drive the same. For VS Code theme files it checks the comment and
+trailing-comma reader, a synthetic fixture's counts and colours worked out by hand (an include in a
+subfolder, alpha blending, token rules by prefix and through the fallbacks, `.default` where unset),
+that every preset survives export and import slot for slot and a second export is the same bytes,
+that hostile includes, links, big files and deep nesting are refused, the export's refusals, the
+commands and their path picks, and the preview: shown before it is accepted, no recipe job
+meanwhile, Cancel, closing the tab and a theme picked elsewhere leaving everything as it was, Accept
+with the fitted recipe exact; `tests/scenarios/TH8_theme_import.txt` and the hidden
+`tests/gui/th8_import.txt` (with `th8_import_restart.txt`) drive the same, and the fuzz target
+`theme-import` checks the import on hostile files (no panic, nothing asked for outside the folder,
+export then import the identity). The fuzz stage reads random and hostile `#@` lines
 and whole theme files. The
 `theme-sync` gate regenerates the VS Code tables, and GUI scripts check colours in real frames.
 For the sample scenes it checks that each one builds twice to the same frame in both front ends, the
@@ -600,6 +646,12 @@ tag := "arch-ui-themes-modules"
 
   The theme designer tab and its drawing; the colour picker and the designer's state; the theme
   commands and the shells' default preset.
+
+: {api}`Ideil.Project.ThemeImport`, {api}`Ideil.UI.ThemeImportReport`,
+  {api}`Ideil.UI.ThemeEditor.Import`
+
+  VS Code colour theme files read and written through the slot map; the counts of an import and
+  the import the designer previews; the designer's import preview, Accept and Cancel.
 
 : {api}`Ideil.UI.ThemeEditor.Layout`, {api}`Ideil.UI.ThemeEditor.Edit`,
   {api}`Ideil.UI.ThemeEditor.Pages`, {api}`Ideil.UI.ThemeEditor.Preview`,

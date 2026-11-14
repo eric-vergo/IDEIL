@@ -1,0 +1,16 @@
+// A synthetic base theme for IDEiL's VS Code theme import tests (no third-party colours).
+{
+  "name": "Sample Base",
+  "type": "dark",
+  "colors": {
+    "editor.background": "#101820",
+    "editor.foreground": "#D0D8E0",
+    "sideBar.background": "#182028",
+    "panel.border": "#FF000080", // alpha: blended over the side bar
+    "unknown.key": "#123456", // not in IDEiL's map: ignored
+  },
+  "tokenColors": [
+    { "scope": "comment", "settings": { "foreground": "#708090", "fontStyle": "italic" } },
+    { "scope": ["string", "constant.character"], "settings": { "foreground": "#A0C080" } },
+  ],
+}

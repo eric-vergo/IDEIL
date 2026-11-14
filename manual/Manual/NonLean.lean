@@ -417,6 +417,18 @@ file := "Build-bundle-and-gate-scripts"
   `pin`, `fork_pins`, `fingerprint`, `setup_print`, `fetch_src`, `patch_manifest`, `edit`,
   `packages`, `setup`, `generate`, `check`.
 
+: `scripts/generator-build.sh` (code)
+
+  Build the blueprint site generator IDEiL ships (the Lake package generator/: verso-blueprint's
+  vbp as a library on the toolchain's shared runtime) offline: each package
+  `generator/lake-manifest.json` pins is filled from a checkout already on the machine
+  (`IDEIL_GENERATOR_SOURCES`, the main checkout's, the manual's, the forks' clones, the test
+  projects') or, with --fetch only, from its URL; then Lake builds it with git limited to local
+  transports and no cache downloads. Why not Lean: Shell, not Lean: it orchestrates git and lake
+  over third-party checkouts and must run before any IDEiL binary exists; the manifest is read with
+  Python's standard library. Licence: Apache-2.0. Defines `packages`, `candidates`, `at_rev`,
+  `fill`.
+
 : `scripts/dmg-layout.py` (code)
 
   Writer of the disk image's window layout, the volume's `.DS_Store` (buddy allocator, DSDB, one
@@ -474,7 +486,7 @@ file := "Build-bundle-and-gate-scripts"
   --test. Why not Lean: Shell, not Lean: it orchestrates lake, `install_name_tool`, codesign,
   hdiutil, open and cp to assemble a bundle, and must work before any IDEiL binary exists. Licence:
   Apache-2.0. Defines `unstamped_pages`, `licence_problems`, `books_problems`, `provenance_check`,
-  `manifest_field`.
+  `manifest_field`, `generator_problems`.
 
 : `scripts/crashdump-check.sh` (code)
 
@@ -658,10 +670,10 @@ file := "Build-bundle-and-gate-scripts"
   assembles the bundle, before any IDEiL binary of the build may be run, and it reads git, the
   compilers and the bytes of the binaries. Licence: Apache-2.0. Defines `sha256_bytes`,
   `sha256_file`, `mapped`, `run`, `tree_hash`, `macho_load_commands`, `reset_slot`, `normal_macho`,
-  `file_entry`, `raylib_pin`, `toolchain_dir`, `sdk_of`, `lake_packages`, `inputs`, `write_json`,
-  `value_problems`, `extras`, `bundle_files`, `outputs_doc`, `outputs`, `identity_of`, `check`,
-  `report`, `user_strings`, `allowed_strings`, `paths`, `selftest`, `fake_macho`, `argparse_ns`,
-  `quiet`, `raises`, `main`.
+  `file_entry`, `raylib_pin`, `toolchain_dir`, `sdk_of`, `lake_packages`, `generator_packages`,
+  `inputs`, `write_json`, `value_problems`, `extras`, `bundle_files`, `outputs_doc`, `outputs`,
+  `identity_of`, `check`, `report`, `user_strings`, `allowed_strings`, `paths`, `selftest`,
+  `fake_macho`, `argparse_ns`, `quiet`, `raises`, `main`.
 
 : `scripts/layer-check.sh` (code)
 
@@ -808,11 +820,12 @@ file := "Build-bundle-and-gate-scripts"
   Toolchain gate: no suite can pick up the toolchain `elan default` names: bare `lean` / `lake`
   outside the toolchain set-up (env.sh, home-isolate.sh, `home_isolate.py`), bare `elan`, elan's
   proxies ahead of the pinned toolchain on PATH, a fixture or a script-made project without a
-  lean-toolchain, and a probe of the set-up under a fake elan whose default is another toolchain.
-  Why not Lean: Python, not Lean: a gate over plain source text and two shell probes that must run
-  without a build. Licence: Apache-2.0. Defines `strip_comment`, `code_lines`, `bare_calls`,
-  `scripts`, `script_findings`, `fixture_findings`, `write`, `setup_findings`, `check`, `selftest`,
-  `main`.
+  lean-toolchain, a probe of the set-up under a fake elan whose default is another toolchain, and
+  `elan default` in any script (the bootstrap's toolchain step run under a scratch `ELAN_HOME`).
+  Why not Lean: Python, not Lean: a gate over plain source text and three shell probes that must
+  run without a build. Licence: Apache-2.0. Defines `strip_comment`, `code_lines`, `bare_calls`,
+  `scripts`, `script_findings`, `fixture_findings`, `default_findings`, `write`, `setup_findings`,
+  `check`, `selftest`, `main`.
 
 : `scripts/elan-default-check.sh` (code)
 
@@ -1115,6 +1128,16 @@ file := "macOS-app-shell"
   The app icon, bundled as `Contents/Resources/IDEiL.icns`; drawn by `scripts/mac-icon.py`. Why not
   Lean: An image in Apple's icon format. Licence: Apache-2.0.
 
+: `mac/dmg-background.png` (data)
+
+  The disk-image window's background at 1 px per point (640 x 400), the default render for the
+  current version; drawn by `scripts/dmg-art.py`, which the build runs for the version it ships.
+  Why not Lean: An image. Licence: Apache-2.0.
+
+: `mac/dmg-background@2x.png` (data)
+
+  The same background at 2 px per point (1280 x 800). Why not Lean: An image. Licence: Apache-2.0.
+
 : `mac/library/catalogue.txt` (data)
 
   The Library's catalogue (Help ▸ Library): the Lean books and games with their authors, licences
@@ -1157,8 +1180,8 @@ file := "Generators"
   library, with no build step, and writes a Lean source file. Licence: Apache-2.0. Defines
   `ExtractError`, `round_half_up`, `round_float`, `Col`, `blend_hex`, `Minified`, `Registry`,
   `Expr`, `Theme`, `mapping_keys`, `Source`, `resolve`, `extract`, `rows_of`, `lean_str`, `emit`,
-  `dump_snapshot`, `load_snapshot`, `snapshot_from_lean`, `diff`, `print_diff`, `self_test`, `lum`,
-  `installed`, `pick_preset`, `main`.
+  `emit_key_map`, `dump_snapshot`, `load_snapshot`, `snapshot_from_lean`, `diff`, `print_diff`,
+  `self_test`, `lum`, `installed`, `pick_preset`, `main`.
 
 : `scripts/gen-vt-fixtures.py` (code)
 
@@ -1175,6 +1198,17 @@ file := "Generators"
   build needed. Licence: Apache-2.0. Defines `flipped`, `gradient_image`, `shadow_and_tile`,
   `turnstile_boxes`, `turnstile_layer`, `render`, `write_icns`, `same_pixels`, `check`,
   `sizes_sheet`, `describe`, `contact_sheet`, `main`.
+
+: `scripts/dmg-art.py` (code)
+
+  Draw the background of the mounted disk-image window (`mac/dmg-background.png` and @2x, the
+  Blueprint design) in the app icon's colours, with the version and architecture as arguments. Why
+  not Lean: Python because it is image drawing with Pillow and a few standard-library calls, with
+  no build needed, and it imports the icon's settings from `scripts/mac-icon.py`. Licence:
+  Apache-2.0. Defines `load_icon_module`, `lerp`, `at`, `lum`, `contrast`, `with_lum`, `arc`,
+  `stadium`, `build_glyphs`, `glyph_extent`, `missing_glyphs`, `layout`, `Lettering`, `field`,
+  `background`, `default_version`, `write_pair`, `plate_report`, `plates_at_rows`, `check`,
+  `icns_image`, `window`, `main`.
 
 
 # Test suites and harness
@@ -1211,6 +1245,14 @@ file := "Test-suites-and-harness"
   an untracked shipped file), no home path in the built binaries. Why not Lean: Shell, not Lean: it
   drives the shell and Python tools of the bundle step and git, and the lakefile's functions, which
   no Lean module can import. Licence: Apache-2.0. Defines `ok`, `pin_check`, `mkfake`, `site`.
+
+: `tests/build/generator_build.sh` (code)
+
+  `scripts/generator-build.sh` on planted trees, offline: a pin with no source on the machine (exit
+  1, the message names the ways out), a local repository holding the revision (cloned, checked out,
+  origin set, built), a package at another revision or changed (replaced), --pins, and the real
+  pins equal to the shared test projects'. Why not Lean: Shell, not Lean: it drives a shell script,
+  git and lake on scratch trees. Licence: Apache-2.0. Defines `ok`, `has`.
 
 : `tests/build/local_headers.sh` (code)
 
@@ -2075,8 +2117,8 @@ file := "Test-data"
 : `tests/fixtures/**` (fixture)
 
   Inputs of the test suites: Lean projects and files, Markdown, images, VT recordings, web pages,
-  manifests, a miniature VS Code install, highlighting samples in other languages. Why not Lean:
-  Test inputs in the formats under test. Licence: Apache-2.0.
+  manifests, a miniature VS Code install, synthetic VS Code colour themes, highlighting samples in
+  other languages. Why not Lean: Test inputs in the formats under test. Licence: Apache-2.0.
 
 : `tests/engine/fixtures/**` (fixture)
 
@@ -2330,3 +2372,14 @@ file := "Configuration"
 
   The proofs package's Lean version, the same as IDEiL's. Why not Lean: elan's format. Licence:
   Apache-2.0.
+
+: `generator/lake-manifest.json` (config)
+
+  The generator package's pinned dependencies: verso-blueprint, verso and subverso from the owner's
+  forks and theirs (recorded in BUILD-INPUTS.json). Why not Lean: Lake's lock file format. Licence:
+  Apache-2.0.
+
+: `generator/lean-toolchain` (config)
+
+  The generator package's Lean version, the same as IDEiL's (the runtime the shipped generator
+  binds to). Why not Lean: elan's format. Licence: Apache-2.0.

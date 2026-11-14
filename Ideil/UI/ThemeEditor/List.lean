@@ -85,16 +85,17 @@ def colorText (c : Color) : String :=
 def marker (s : State) (k : ThemeSlot) : Char :=
   let st := s.themeSpec.get k
   let dflt := (if k.paints.usesFg then st.fg else st.bg) == .default
-  match s.cur.themeEd.recipe? with
+  -- an imported theme in the preview has no recipe yet
+  match s.cur.themeEd.recipe?.filter fun _ => s.cur.themeEd.importing?.isNone with
   | some r =>
     if r.isPinned k then '◆' else if (r.override? r.mode k).isSome then '●'
     else if (r.linkOf? k).isSome then '=' else if dflt then '▨' else '·'
   | none => if dflt then '▨' else '·'
 
 /-- Where a slot's value comes from, for the list and the card: the recipe's source, or `preset`
-before the theme has a recipe. -/
+before the theme has a recipe (and for an imported theme in the preview). -/
 def sourceOf (s : State) (k : ThemeSlot) : String :=
-  match s.cur.themeEd.recipe? with
+  match s.cur.themeEd.recipe?.filter fun _ => s.cur.themeEd.importing?.isNone with
   | some r => r.source r.mode k
   | none => "preset"
 

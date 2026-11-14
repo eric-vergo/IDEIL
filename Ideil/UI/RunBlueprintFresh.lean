@@ -236,6 +236,10 @@ def bpBuildEnded (s : State) (f : BlueprintFinished) : State × Array Cmd := Id.
         cs := cs.push (.io (.webTabEval w.id "keep-reload" RunBlueprintFresh.keepReloadJs))
       else cs := cs.push (.io (.webTabEval w.id "banner-off" RunBlueprintFresh.bannerOffJs))
     s := { s with bpAuto := { s.bpAuto with restore := s.bpAuto.restore ++ reloaded } }
+    -- the page declarations the tabs read may be stale even where no page changed
+    let (s', c) := s.webDeclsRefresh (s.bpTabs.map (·.id))
+    s := s'
+    cs := cs ++ c
     if f.skipped then
       s := s.withMessage
         "The blueprint is up to date: nothing to build (Blueprint: Rebuild (force) builds anyway)"

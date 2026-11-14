@@ -55,10 +55,13 @@ def webSync (b : Backend) (st : State) (scr : Screen) (prev : WebSync)
       -- the view takes its mask along into its own window: the main window's holes go first
       if w.detached && !det && prev.holes.any (fun (i, hs) => i == w.id && !hs.isEmpty) then
         b.webViewHoles w.id #[] false
-      if w.detached && !det then b.webViewDetach w.id (RunWebTab.labelOf w) w.url
+      if w.detached && !det then
+        b.webViewDetach w.id (Ideil.Term.Screen.safeText (RunWebTab.labelOf w)) w.url
       if !w.detached && det then b.webViewDock w.id
       if w.loadSeq != seq then b.webViewLoad w.id w.url
-    | none => if w.detached then b.webViewDetach w.id (RunWebTab.labelOf w) w.url
+    | none =>
+      if w.detached then
+        b.webViewDetach w.id (Ideil.Term.Screen.safeText (RunWebTab.labelOf w)) w.url
   let (cw, ch) := cellOf (← b.fontMetrics)
   let dpi ← b.dpiScale
   -- in the composed layout the page's rect comes from its tile (`toPt`)

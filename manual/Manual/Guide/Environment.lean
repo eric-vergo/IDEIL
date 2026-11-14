@@ -208,7 +208,7 @@ programs it uses. A path moves the file; `off` neither reads nor writes it.
   * How long one extraction may take before its process is ended (default 600000: ten minutes).
 * * `IDEIL_BLUEPRINT_GENERATOR`
   * The verso-blueprint `vbp` that generates a site from code (it must know `code-site`); `off`:
-    none. By default a `vbp` beside IDEiL's executable, else the project's own VersoBlueprint
+    none. By default the generator shipped in the app, else the project's own VersoBlueprint
     build.
 * * `IDEIL_CODE_SITE_TIMEOUT_MS`
   * How long one generation of the site may take before it is ended (default 600000: ten
