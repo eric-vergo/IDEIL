@@ -14,6 +14,16 @@ The Lean side of the frames that show a very long line (a minified file, a data 
 code): the first line of a Lean tab has 2,000, 200,000 or 2,000,000 characters, on the pixel GUI
 state of `LargeFileKeys` (1500 × 900 pt, the VS Code chrome, the math preview on).
 
+* `run`: what a user sees and does with a line longer than the editor draws
+  (`Ideil.Core.Text.renderLimit`, VS Code's `editor.stopRenderingLineAfter`): the drawn part and
+  VS Code's marker, the caret and a selection past the limit, a click after the marker, find,
+  the bracket pair, typing, copy and the save round trip on the whole line; the lexers' limit
+  (`tokenLimit`); the scroll clamp against the whole-line rule it replaced; the rows that quote a
+  long line (Search, Problems, the infoview, a hover).
+* `timing` (a timing unit): each frame kind's cost with a line of 2,000, 200,000 and 2,000,000
+  characters on screen (`frameKinds`), compiled, against the keystroke budget and the 2,000-character
+  frame.
+
 `IDEIL_LONG_LINE_BENCH=1 ideil-gui-test` prints the phase table of each frame kind (`bench`).
 -/
 
@@ -112,13 +122,13 @@ def resizedGeom (i : Nat) (s : State) : State :=
   | none => s
   | some g => { s with pxGeom := some { g with winW := 1500 - 10 * (i % 30) } }
 
-/-- The Search panel showing every hit of `needle` on the long line of `n` characters (one file),
-drawn once. -/
-def searchState (n : Nat) (needle : String := "omega") : State :=
+/-- The Search panel showing the hits of `needle` on the long line of `n` characters (one file;
+at most `most` of them, the first), drawn once. -/
+def searchState (n : Nat) (needle : String := "omega") (most : Nat := n) : State :=
   let text := longText n
   let cs := text.toList.toArray
   let nd := needle.toList.toArray
-  let cols := occurrences cs nd
+  let cols := (occurrences cs nd).extract 0 most
   let hits := cols.map fun c =>
     ({ path := "/w/long.lean", pos := ⟨0, c⟩, len := nd.size, text } : SearchHit)
   let s := PaneScroll.base
@@ -184,8 +194,7 @@ def bench : IO Unit := do
       (← framesOn (hoverState n) 10 fun _ _ => #[]))
 
 /-- One frame kind (`down`, `type`, `typeOn`, `hwheel`, `resize`, `search`, `quote`, `hover`) at
-`n` characters, `k`
-frames (a sampler attached from outside reads where the time goes). -/
+`n` characters, `k` frames (a sampler attached from outside reads where the time goes). -/
 def profile (kind : String) (n k : Nat) : IO Unit := do
   let ps ← match kind with
     | "type" => framesOn (longState n ⟨10, 3⟩) k fun _ _ => #[key (.char 'x')]
@@ -204,6 +213,253 @@ def profile (kind : String) (n k : Nat) : IO Unit := do
       pure ps
     | _ => framesOn (longState n) k fun i _ => #[key (if i % 20 < 10 then .down else .up)]
   IO.println (LargeFileKeys.report s!"{n}: {kind}" ps)
+
+/-! ### What a user sees and does -/
+
+open Ideil.Core.Text (renderLimit tokenLimit)
+
+/-- A line of `n` characters: `a`s with `(` at column `o` and `)` at column `c`, and `zzz` at
+column `z` (each placed only when inside the line). -/
+def marked (n o c z : Nat) : String := Id.run do
+  let mut cs := Array.replicate n 'a'
+  if o < n then cs := cs.set! o '('
+  if c < n then cs := cs.set! c ')'
+  for k in [0:3] do
+    if z + k < n then cs := cs.set! (z + k) 'z'
+  return String.ofList cs.toList
+
+/-- A terminal state (120 × 30 cells) on one Lean tab of `lines`, the caret at `p`. -/
+def termState (lines : Array String) (p : Pos := ⟨0, 0⟩) : State :=
+  let d : EditorDoc :=
+    ({ buf := (Buffer.ofLines lines).setCursor p, doc := { path := "/w/t.lean" } } :
+      EditorDoc).withLang
+  ({ docs := #[d], cols := 120, rows := 30 } : State).prepareFrame
+
+/-- The text area's row `r` of `s` as drawn (the terminal's cells). -/
+def textRow (s : State) (r : Nat) : String :=
+  let l := layout s
+  let row := (render s s.cols s.rows).rowText (l.text.y + r)
+  String.ofList ((row.toList.drop l.text.x).take l.text.w)
+
+/-- The whole-line rule the scroll clamp replaced (drop codepoints from the start until the rest
+fits in `room`), as a reference for the lines it measures alike. -/
+def fitFromRef (l : String) (room : Nat) : Nat := Id.run do
+  let cs := l.toList
+  let mut width := Ideil.Term.listWidth cs
+  let mut n := 0
+  let mut rest := cs
+  for _ in [0:cs.length + 1] do
+    if width ≤ room then break
+    match rest with
+    | c :: tl => width := width - Ideil.Term.charWidth c; rest := tl; n := n + 1
+    | [] => break
+  return n
+
+/-- The drawn part, VS Code's marker, the caret and the selection past the limit. -/
+def drawn (check : Check) : IO Unit := do
+  let n := 2000000
+  let long := marked n 15000 15010 1500000
+  -- the start of the line, and the marker after the drawn part
+  let s := termState #[long, "short"]
+  check "long line: the row shows the line's start"
+    ((textRow s 0).startsWith "aaaa" && (s.lineMap 0).isCut) (textRow s 0)
+  let sEnd := s.setScroll 0 (renderLimit - 20)
+  let row := textRow sEnd 0
+  let mark := overflowMark n
+  check "long line: past the render limit the row ends with VS Code's marker, `Show more (1.9 MB)`"
+    (mark == "Show more (1.9 MB)" && row.startsWith ("«" ++ String.ofList (List.replicate 19 'a')) &&
+      (row.splitOn mark).length == 2 && (((row.splitOn mark).getD 1 "").all (· == ' ')))
+    row
+  -- End: the caret at the line's end, drawn after the marker, the view scrolled to show it
+  let (e, _) := LeanTests.Support.keys s [.endKey]
+  let h := (layout e).text.h
+  let w := (layout e).text.w
+  let cell := e.editorCellOff? h e.buf.cur
+  check "long line: End puts the caret at the line's end, drawn after the marker in view"
+    (e.buf.cur.col == n && e.scrollCol ≤ renderLimit &&
+      cell == some ((e.lineMap 0).cells, 0) && (cell.map (·.1)).any (· < w))
+    s!"caret {e.buf.cur.col}, scroll {e.scrollCol}, cell {cell}, width {w}"
+  -- a click after the marker: the line's end, as VS Code puts it
+  let m := e.lineMap 0
+  check "long line: a cell after the marker stands for the line's end; a column past the drawn \
+      part is drawn after the marker"
+    (m.toBuffer (m.cells + 3) == n && m.toBuffer 0 0 == e.scrollCol &&
+      m.toDisplay (renderLimit + 1) == m.cells && m.toDisplay n == m.cells)
+    s!"{m.toBuffer (m.cells + 3)} {m.toBuffer 0 0} {e.scrollCol} {m.toDisplay (renderLimit + 1)} \
+      {m.toDisplay n} {m.cells}"
+  -- Shift-End from column 5 selects the whole rest; copy gives it
+  let (sel, _) := LeanTests.Support.evs (termState #[long] ⟨0, 5⟩) [.key .endKey { shift := true }]
+  let copied := match sel.selection? with
+    | some (a, b) => sel.buf.textRange a b
+    | none => ""
+  check "long line: a selection past the render limit holds the whole rest of the line"
+    (copied.length == n - 5 && copied == (long.drop 5).toString) s!"{copied.length}"
+
+/-- Find, the bracket pair, typing and the save round trip past the limit. -/
+def edits (check : Check) : IO Unit := do
+  let n := 2000000
+  let long := marked n 15000 15010 1500000
+  -- find: the match far past the drawn part, Enter moves the caret to it
+  let f := LeanTests.Support.typed (LeanTests.Support.keys (termState #[long, "x"]) [.ctrl 'f']).1
+    "zzz"
+  let hits := (f.find?.map (·.hits)).getD #[]
+  check "long line: find sees the whole line (a match at column 1,500,000)"
+    (hits.any fun (a, b) => a == ⟨0, 1500000⟩ && b == ⟨0, 1500003⟩) s!"{repr hits}"
+  -- the bracket pair past the render limit, on a line too long to tokenise
+  let b := termState #[long] ⟨0, 15001⟩
+  check "long line: the bracket pair at columns 15,000 and 15,010 is matched"
+    (b.cur.hl.bracket? == some (⟨0, 15000⟩, ⟨0, 15010⟩)) s!"{repr b.cur.hl.bracket?}"
+  let far := marked n 15000 (15000 + tokenLimit + 10) 0
+  let bf := termState #[far] ⟨0, 15001⟩
+  check "long line: a partner more than `tokenLimit` codepoints along the line is not looked for"
+    (bf.cur.hl.bracket?.isNone) s!"{repr bf.cur.hl.bracket?}"
+  -- typing at column 15,000: the character lands there, the rest of the line kept
+  let ty := LeanTests.Support.typed (termState #[long] ⟨0, 15000⟩) "Q"
+  let l0 := ty.buf.getLine 0
+  check "long line: a character typed past the render limit is inserted there"
+    (l0.length == n + 1 && (Ideil.Core.Text.window l0 14999 3) == "aQ(" &&
+      ty.buf.cur == ⟨0, 15001⟩) (Ideil.Core.Text.window l0 14995 10)
+  -- the save round trip: the bytes a save writes, read back
+  LeanTests.Support.withRtTempDir fun dir => do
+    let p := dir / "long.lean"
+    IO.FS.writeFile p (docDiskText ty.cur)
+    let (back, _) := Document.parse (← IO.FS.readFile p)
+    check "long line: saved and read back, the whole line is kept"
+      (back.lines == ty.buf.lines) s!"{back.lines.size} lines, {(back.getLine 0).length}"
+
+/-- The lexers' limit and the scroll clamp. -/
+def limits (check : Check) : IO Unit := do
+  -- a line of `tokenLimit` codepoints is not tokenised and keeps the state; one shorter is
+  let inComment : Ideil.Lang.Lex.State := .blockComment 1 false 0
+  let atLimit := String.ofList (List.replicate tokenLimit 'x')
+  let below := String.ofList (List.replicate (tokenLimit - 1) 'x')
+  let (sp, st) := Ideil.Lang.Lex.scanLine inComment atLimit
+  let (sp2, _) := Ideil.Lang.Lex.scanLine .normal below
+  check "long line: a line of 20,000 codepoints is not tokenised and keeps the lexer's state"
+    (sp.isEmpty && st == inComment && !sp2.isEmpty) s!"{sp.size} {sp2.size}"
+  check "long line: Markdown, TOML, YAML, Python, shell and JSON skip it alike"
+    ((Ideil.Lang.MarkdownLex.scanLine .text atLimit).1.isEmpty &&
+      (Ideil.Lang.TomlLex.scanLine .normal atLimit).1.isEmpty &&
+      (Ideil.Lang.YamlLex.scanLine .normal atLimit).1.isEmpty &&
+      (Ideil.Lang.PythonLex.scanLine .normal atLimit).1.isEmpty &&
+      (Ideil.Lang.ShellLex.scanLine .normal atLimit).1.isEmpty &&
+      (Ideil.Lang.JsonLex.scanLine .normal atLimit).1.isEmpty) ""
+  -- the clamp: the rule it replaced on lines drawn whole (wide characters, zero-width marks)
+  let lines := #["", "abc", "日本語のテキスト", "éééééé", "a日b本c",
+    String.ofList (List.replicate 300 'w'), String.join (List.replicate 40 "x̀́"),
+    String.join (List.replicate 90 "ab日")]
+  let mut bad : Array String := #[]
+  for l in lines do
+    for room in [1, 2, 3, 7, 20, 80] do
+      if State.fitFrom l room != fitFromRef l room then
+        bad := bad.push s!"{l.length} chars, room {room}: {State.fitFrom l room} vs \
+          {fitFromRef l room}"
+  check "long line: the scroll clamp measures lines drawn whole as the whole-line rule did"
+    bad.isEmpty (", ".intercalate bad.toList)
+  -- a cut line: the drawn part and the marker fit from the clamp's column, never past the limit
+  let n := 2000000
+  let s := termState #[String.ofList (List.replicate n 'a')]
+  let room := s.scrollRoom
+  let mx := s.maxScrollCol
+  let m := s.lineMapAt 0 mx
+  check "long line: the horizontal scroll stops where the drawn part and its marker fit"
+    (mx ≤ renderLimit && m.cells ≤ room && (s.lineMapAt 0 (mx - 1)).cells > room)
+    s!"max {mx}, cells {m.cells}, room {room}"
+  -- the wheel far right: clamped there
+  let mut w := s
+  for _ in [0:400] do w := w.hscrollBy 50
+  check "long line: the horizontal wheel stops at that column" (w.scrollCol == mx)
+    s!"{w.scrollCol} vs {mx}"
+
+/-- The rows that quote a very long line read only what they show. -/
+def quotes (check : Check) : IO Unit := do
+  let n := 2000000
+  let long := longText n
+  let col := 1000000
+  let h : SearchHit := { path := "/w/long.lean", pos := ⟨0, col⟩, len := 5, text := long }
+  let (row, a, z) := Search.row "/w" h
+  check "long line: a Search row from a 2,000,000-character line keeps the match and \
+      its neighbours only"
+    (row.length < 400 && z - a == 5 && (row.toList.drop a |>.take 5) ==
+      ((long.drop col).take 5).toString.toList) s!"{row.length} {a} {z}"
+  let d : Diag := { start := ⟨0, 0⟩, stop := ⟨0, 3⟩, severity := .error, message := long }
+  let pr : Problem := { severity := .error, path := "/w/long.lean", label := "long.lean",
+                        pos := ⟨0, 0⟩, message := long }
+  check "long line: a Problems row quoting it is cut at the render limit"
+    (pr.row.length < renderLimit + 100) s!"{pr.row.length}"
+  let ls := Infoview.messageLines Theme.dark d
+  let first := (ls.getD 0 default).segs.foldl (fun acc (t, _) => acc ++ t) ""
+  check "long line: the infoview's message line is cut at the render limit with `…`"
+    (first.length < renderLimit + 100 && first.endsWith " …") s!"{first.length}"
+  let (rows, _) := Hover.layoutAll { signature := long, doc := "" }
+  let chars := rows.foldl (fun k r => k + r.length) 0
+  -- (a wrapped row may begin with its continuation indent)
+  check "long line: a hover quoting it lays out its first `renderLimit` codepoints"
+    (chars ≤ renderLimit + 4 * rows.size && rows.size ≤ renderLimit / 40) s!"{rows.size} rows, {chars}"
+
+/-- Every correctness check of this module. -/
+def run (check : Check) : IO Unit := do
+  drawn check
+  edits check
+  limits check
+  quotes check
+
+/-! ### Timing -/
+
+/-- The keystroke budget a frame showing a very long line keeps (µs): 8 ms. -/
+def budgetUs : Nat := 8000
+
+/-- The frame kinds the timing unit measures, by name, with their frames on a line of `n`
+characters: a cursor move, a typed character elsewhere, a horizontal wheel step, a live-resize
+step (the four the keystroke budget bounds), a Search list frame (40 rows from the line), the
+infoview and Problems quoting the line, a hover quoting it, and a typed character on the line
+itself (its buffer edit is proportional to the line: bounded by `typeOnUs`). -/
+def frameKinds : List (String × (Nat → IO (Array Phases))) := [
+  ("a cursor move", fun n => framesOn (longState n) 12 fun i _ =>
+    #[key (if i % 12 < 6 then .down else .up)]),
+  ("a typed character on another line", fun n => framesOn (longState n ⟨10, 3⟩) 10 fun _ _ =>
+    #[key (.char 'x')]),
+  ("a horizontal wheel step", fun n => framesOn (longState n) 12 hwheel),
+  ("a live-resize step", fun n => do
+    let mut ps := #[]
+    let mut st := longState n
+    for i in [1:13] do
+      let (st', ph) ← frameWith (resizedGeom i st) (st.nowMs + 60) (resizeStep i)
+      st := st'
+      ps := ps.push ph
+    pure ps),
+  ("a Search list frame", fun n => framesOn (searchState n (most := 40)) 10 searchWheel),
+  ("the infoview and Problems quoting it", fun n => framesOn (quoteState n) 10 quoteKey),
+  ("a hover quoting it", fun n => framesOn (hoverState n) 10 fun _ _ => #[]),
+  ("a typed character on the long line", fun n => framesOn (longState n ⟨0, 5⟩) 10 fun _ _ =>
+    #[key (.char 'x')])]
+
+/-- The most a typed character on a line of 2,000,000 characters may cost (µs): the buffer's edit
+copies the line (`Ideil.Core.Buffer.insertInline`), the rest of the frame is bounded. -/
+def typeOnUs : Nat := 60000
+
+/-- Each frame kind (`frameKinds`) at 2,000, 200,000 and 2,000,000 characters, compiled: the
+median frame with the 2,000,000-character line within the keystroke budget (`budgetUs`) and at
+most 4 times the 2,000-character median plus 1 ms, for every kind but the typed character on the
+line, which is within `typeOnUs`. -/
+def timing (check : Check) : IO Unit := do
+  for (name, frames) in frameKinds do
+    let med (n : Nat) : IO Nat := do
+      return (LargeFileKeys.median ((← frames n).map Phases.total)) / 1000
+    let small ← med 2000
+    let mid ← med 200000
+    let big ← med 2000000
+    IO.println s!"long line timing, {name}: {small} / {mid} / {big} µs at 2,000 / 200,000 / \
+      2,000,000 characters"
+    let detail := s!"{small} / {mid} / {big} µs"
+    if name == "a typed character on the long line" then
+      check s!"long line: {name} at 2,000,000 characters within {typeOnUs / 1000} ms"
+        (big ≤ typeOnUs) detail
+    else
+      check s!"long line: {name} with 2,000,000 characters on screen within the keystroke budget"
+        (big ≤ budgetUs) detail
+      check s!"long line: {name} with 2,000,000 characters at most 4 × the 2,000-character frame"
+        (big ≤ 4 * small + 1000 && mid ≤ 4 * small + 1000) detail
 
 /-- With `IDEIL_LONG_LINE_BENCH=1`, prints the table and answers true (the test binary then stops);
 with `IDEIL_LONG_LINE_PROFILE=<kind>` runs `profile` (`IDEIL_LONG_LINE_N` characters, default

@@ -1130,6 +1130,10 @@ def main : IO UInt32 := units% do
   -- FE13 end
   SmoothScrollTests.run ck  -- FE17: the smooth-scrolling setting and its eases
   ViewConsistency.run ck  -- FX-FE2: a changed view drawn in its normal form, presses on it
+  -- FX-FE1c begin
+  LongLine.run ck  -- very long lines: what is drawn and done past the render limit
+  LongLine.timing ck  -- very long lines: each frame kind within the budget (a timing unit)
+  -- FX-FE1c end
   OutlineHelpScratch.run ck  -- FE18: the outline, the key reference, the scratchpad by points
   -- FE10 begin
   CellLayoutTests.run ck  -- the terminal's layout on the split views, in cells

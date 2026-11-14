@@ -205,7 +205,9 @@ def uiMetricsOf (b : Backend) : IO UiMetrics := do
   return { faces, icons := ← b.iconsAvailable, logo := ← b.logoPath }
 
 /-- With pixel chrome, `State.pxGeom` follows the window (points), the cell and the DPI scale (the
-width table is measured again when the scale changes). -/
+width table is measured again when the scale changes); a new cell height brings every part-row
+position below it at once (`State.normRowSubs`), so the step's events see what the next frame
+draws. -/
 def pxSync (b : Backend) (sh : Shell) : IO Shell := do
   if !b.pixelChrome then return sh
   let (w, h) ← b.windowPt
@@ -219,7 +221,9 @@ def pxSync (b : Backend) (sh : Shell) : IO Shell := do
   let um ←
     if sh.st.pxGeom.map (·.dpi) == some dpi && !sh.st.uiMetrics.faces.isEmpty then
     pure sh.st.uiMetrics else uiMetricsOf b
-  return { sh with st := { sh.st with pxGeom := some g, uiMetrics := um }, needFrame := true }
+  let st := { sh.st with pxGeom := some g, uiMetrics := um }
+  let st := if sh.st.pxGeom.map (·.cellH) == some g.cellH then st else st.normRowSubs
+  return { sh with st, needFrame := true }
 
 /-- A mouse event in window points as the grid cell it stands for in the composed layout (the
 frame's hit map `h`, `VM.Hit.Map.cellAt?`; a press in a gap between the cards lands outside the
