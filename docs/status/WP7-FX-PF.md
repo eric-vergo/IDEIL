@@ -68,9 +68,26 @@ Part 2, theorems about what the product runs (statements committed first, `dbddb
 Result: 152 theorems in 33 modules (was 127 in 30), 0 faults, kernel replay clean; the chapter
 module `Manual.ProvedProperties` and `Manual.Architecture.Sites` build.
 
-Part 3, leftovers: (a) W5ThemeMouse, (b) t1b mailto set compare, (c) Library Remove dialog,
-(d) `accept.sh --selftest` in qa, (e) fractional sleeps, (f) DM2 mock-ups, (g) research probes'
-style, (h) PLAN-6 reboot recipe.
+Part 3, leftovers (all done):
+- [x] (a) W5ThemeMouse: the test's fault, not the product's: the preview's map arrives from a job
+  and the product keeps a press made before it (`selectAtCell`'s `pickWant?`); the test now runs
+  the designer's jobs (`ThDesigner.runJobs`): 32/32.
+- [x] (b) `t1b.sh mailto` sorts the opener's log (`LC_ALL=C`) before comparing: PASS (7 expects).
+- [x] (c) the Library's Remove dialog names the book's tabs with unsaved changes (`dirtyLine`
+  with Remove's ending); two checks; Library unit 77/77.
+- [x] (d) `tstage accept-selftest` in `qa.sh` beside `docs-selftest` (and in the summary order);
+  `accept.sh --selftest` PASS (it runs no check).
+- [x] (e) `80_welcome_tui`: `sleep 500`, `sleep 300`; `Scenario.do_sleep` fails a step whose
+  argument is not whole milliseconds; `test_sleep_takes_whole_milliseconds` (and no scenario has
+  a fraction); the scenario passes.
+- [x] (f) the reference mock-ups (`keep/dm0/`) added as
+  `docs/qa/round8/dm/reference-blueprint-{background,background@2x,window-light,window-dark}.png`,
+  where the DM2 decision cites `reference-blueprint-*.png`; the folder's README line updated.
+- [x] (g) fixed in place (headers, module docstrings, no round identifiers, line lengths): style
+  0 violations in all files; token streams unchanged (`leantok.py --compare`).
+- [x] (h) `docs/PLAN-6.md` "Test projects": VersoBlueprint `0d3ba8fd` (the table and the checkout
+  line), the generator's durable sources (`keep/generator-sources`, `IDEIL_GENERATOR_SOURCES`),
+  the built Reference (`/tmp/lb2-books`, its keep copy).
 
 ## Theorems and what the product calls
 
@@ -129,3 +146,42 @@ relates it to the editor's Enter). No proved definition carries `implemented_by`
 - `394fc0e7`, `fb258c3c`, `8289ae62` Part 2 proofs; `c248841a` style and chapter; `f4ec7f23` API.
 
 ## Docs to write
+
+- `docs/STYLE.md` "Proofs (`proofs/`)": the reason given for banning `native_decide` and
+  `bv_decide` ("each trusts compiled code") is true of `native_decide` only; `bv_decide` is
+  kernel-checked on 4.35 and banned by the package's rule. Say what the gate does now: the build,
+  the kernel replay (`leanchecker`), the axiom check, the source scan (examples included: `sorry`,
+  `native_decide`, `bv_decide`, `warn.sorry`, `debug.` options, `addDecl`, metaprogram commands),
+  no theorem about a definition with `implemented_by`/`extern`/`csimp`, theorems chosen by kind and
+  origin, IDEiL's own modules hold no `theorem`, the shared lemmas live in `IdeilProofs.Support`
+  (checked, not listed). `docs/STYLE.md` "Pure code" (line 410): "no `while` and no `repeat`, whose
+  loop Lean cannot unfold in a proof" is too strong: `Loop.forIn` unfolds with
+  `Lean.Loop.forIn_eq_of_monadTail`; `for` loops are still easier to reason about.
+- `docs/research/round7/SECURITY.md`: S-11 "Proved by" names `dirFrom_eq_some`, `dirFrom_none`:
+  now `IdeilProofs.Project.Recovery.dir_some` (the IO `dir`: override, settings `recover/`, or
+  `ideil-recover/` in `userTempDir` only when nothing is there or `privateDir` accepted it) and
+  `dirFrom_eq_some_iff`. Cite as statements of the rule, not as proofs: S-1
+  `allowed_restricted_iff`, `runsFolderCode_iff`, `permits_unchecked`; S-2 `stripToken_empty`; S-9
+  `toolchainDir_one_component` (they restate the definitions). The page-trust row can cite
+  `IdeilProofs.UI.WebPolicy.of_book` and the location display row `decodePart_safe`.
+- The manual's Proved Properties chapter is regenerated (152 theorems, 33 groups); its module
+  builds. Nothing to write there by hand.
+- `manual/Manual/Architecture/Sites.lean:631`: the `{name}` role for
+  `Ideil.UI.Library.actions_get_only` became a code span `IdeilProofs.UI.Library.actions_get_only`
+  (the product copy is gone); reword or link the chapter entry
+  (`{ref "proved-IdeilProofs.UI.Library"}`).
+- `docs/FEATURES.md:1061` (the Library row) says "also proved: `Library.actions_get_only`": now
+  `IdeilProofs.UI.Library.actions_get_only`. A FEATURES row for the Remove dialog's unsaved tabs
+  (test `Library Remove: the open tabs of the book with unsaved changes are named, as Update
+  does`).
+- The user guide's Library section (Remove): the dialog names open tabs of the book with unsaved
+  changes; the tabs stay open and keep the changes, and their files go with the folder.
+- The architecture chapter on the test gate / `scripts/qa.sh`: new stage `accept-selftest`; the
+  `proofs` stage now replays the kernel and fails when the pinned toolchain is missing; the
+  toolchain gate has rule H (nested packages' pins) and probes `proofs-check.sh`.
+- `tests/scenarios/README.md` (`sleep <ms>`): a fraction is refused.
+- `docs/decisions/WP7-TR12-security-proofs.md` and `WP7-TR13-general-proofs.md` give reasons that
+  no longer hold (a while loop for `percentDecode` and `decodePart`; the Enter/Backspace round
+  trips proved; `layout_inLimits` from within limits): decision files are history; the
+  documentation pass may add a line pointing at `WP7-FX-PF-proofs-gate.md`.
+- API pages regenerated by `api-coverage.sh --update` (committed).
