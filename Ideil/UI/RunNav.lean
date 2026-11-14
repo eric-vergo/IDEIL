@@ -363,7 +363,10 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
     match es with
     | none => s.say "Cannot rename: defined in another file"
     | some es =>
-      if es.isEmpty then s.say "Nothing to rename" else
+      -- an engine that cannot rename said so with the answer (`Rename is not available …`,
+      -- `Rename is off …`): that message stays
+      if es.isEmpty then
+        if s.message.startsWith "Rename is " then (s, #[]) else s.say "Nothing to rename" else
       let cur := s.buf.cur
       let old := match es[0]? with | some e => s.buf.textRange e.start e.stop | none => ""
       let (s', cs) :=

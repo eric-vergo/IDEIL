@@ -655,7 +655,7 @@ file := "Build-bundle-and-gate-scripts"
   `scripts/gui-drive.sh`, with full-window shots and their checks; each flow a parallel job of
   background instances. Why not Lean: Shell, not Lean: it is the suite runner around the built app,
   driven from outside through gui-drive.sh, and also calls the other scripted GUI checks. Licence:
-  Apache-2.0. Defines `flow`.
+  Apache-2.0. Defines `flow`, `wk_workers`.
 
 : `scripts/home-leak-check.sh` (code)
 

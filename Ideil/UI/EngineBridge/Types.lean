@@ -7,6 +7,7 @@ import Ideil.Project.Build
 import Ideil.UI.EngineBridge.Config
 import Ideil.UI.EngineBridge.GoalsPace
 import Ideil.UI.State.Doc
+import Std.Data.HashMap
 
 /-!
 # Bridge state
@@ -100,6 +101,9 @@ structure Local where
   label : String := ""
   /-- The engine error last announced (an error is announced once). -/
   shownError : Option String := none
+  /-- The engine reported the document's worker stopped at the last poll
+  (`Engine.EngineStatus.stopped`): the label says so, no goals are asked. -/
+  stopped : Bool := false
   /-- One automatic restart is allowed until the engine next reaches idle cleanly. -/
   armed : Bool := true
   /-- When the scheduled restart runs (ms; `none`: none scheduled). -/
@@ -211,8 +215,13 @@ structure DocMember where
   root : Option System.FilePath
   /-- Its project (`Shared.project` while it is the active engine). -/
   info : Project.ProjectInfo := {}
-  /-- The text last handed to the engine (`openDoc` or `update`). -/
+  /-- The text last handed to the engine: every `openDoc` and `update` records it (`noteActive`,
+  the pool's upkeep for a tab that is not the focused one), so a return compares the tab's text
+  with what the engine holds. -/
   text : String := ""
+  /-- The tab's `EditorDoc.editGen` when `text` was taken from it (`none`: not known), so the pool's
+  upkeep reads the text of a tab that is not the focused one only after it changed. -/
+  gen : Option Nat := none
   /-- The document's absolute path as its tab names it (the key is the canonical one). -/
   shown : String := ""
   /-- The document's `Local` when its tab was left (`none` before the first switch away). -/
@@ -302,6 +311,14 @@ structure Shared where
   /-- The engines kept for the open documents (`Ideil.Engine.Pool`): one per document for the
   supervised engine. `engine` is the active document's member. -/
   pool : IO.Ref (Engine.Pool DocMember)
+  /-- The pool key of the member whose engine is `engine` (`none`: no engine, or one outside the
+  pool), stored when the engine becomes the active one and never recomputed, so the member is
+  recognised as the active engine (`closeMember`) whatever happens to its file meanwhile. -/
+  activeKey : IO.Ref (Option String)
+  /-- The document key (`docKey`) of each open tab's absolute path, computed once and kept while a
+  tab holds the path, so a member's key stays the same for the life of its tab even when the file
+  is deleted, moved or renamed outside IDEiL. -/
+  keys : IO.Ref (Std.HashMap String System.FilePath)
   /-- The projects (workspace roots) whose banner (`Engine.External.Limits.banner`) was shown in
   this run: once per project. -/
   bannerShown : IO.Ref (Array String)

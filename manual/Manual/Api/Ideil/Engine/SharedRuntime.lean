@@ -67,6 +67,8 @@ tag := "api-Ideil.Engine.SharedRuntime-defs"
 
 {apiDecl Ideil.Engine.SharedRuntime.noteOnce}
 
+{apiDecl Ideil.Engine.SharedRuntime.launchReason}
+
 {apiDecl Ideil.Engine.SharedRuntime.noteLaunchFailure}
 
 {apiDecl Ideil.Engine.SharedRuntime.workerCommand}

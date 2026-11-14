@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Lean.Data.FuzzyMatching
+import Ideil.Project.ConfigDir
 import Ideil.Project.Ilean
 import Ideil.Project.Workspace
 
@@ -56,14 +57,14 @@ def endsWithBytes (b t : ByteArray) : Bool := Id.run do
   if b.size < t.size then return false
   let o := b.size - t.size
   for i in [0:t.size] do
-    if b[o + i]! != t[i]! then return false
+    if b[o + i]? != t[i]? then return false
   return true
 
 /-- `b` holds `t` at byte `i`. -/
 def bytesAt (b t : ByteArray) (i : Nat) : Bool := Id.run do
   if b.size < i + t.size then return false
   for k in [0:t.size] do
-    if b[i + k]! != t[k]! then return false
+    if b[i + k]? != t[k]? then return false
   return true
 
 /-- The start of a file whose first object is its declarations. -/
@@ -76,8 +77,9 @@ def stringAt? (b : ByteArray) (i : Nat) : Option (String × Nat) := Id.run do
   if b[i]? != some 34 then return none
   let mut j := i + 1
   let mut esc := false
-  while j < b.size do
-    let c := b[j]!
+  -- each step moves on by at least one byte
+  for _ in [0:b.size] do
+    let some c := b[j]? | break
     if c == 92 then
       esc := true
       j := j + 2
@@ -98,8 +100,10 @@ def stringAt? (b : ByteArray) (i : Nat) : Option (String × Nat) := Id.run do
 def natAt? (b : ByteArray) (i : Nat) : Option (Nat × Nat) := Id.run do
   let mut j := i
   let mut n := 0
-  while j < b.size && 48 ≤ b[j]! && b[j]! ≤ 57 do
-    n := n * 10 + (b[j]! - 48).toNat
+  for _ in [i:b.size] do
+    let some c := b[j]? | break
+    if c < 48 || c > 57 then break
+    n := n * 10 + (c - 48).toNat
     j := j + 1
   if j == i then return none
   return some (n, j)
@@ -112,7 +116,9 @@ def declsOfBytes? (b : ByteArray) : Option (Array (String × Nat × Nat)) := Id.
   let mut i := declsHead.size
   let mut out : Array (String × Nat × Nat) := #[]
   if b[i]? == some 125 then return some out
-  while i < b.size do
+  -- each declaration moves on by at least one byte
+  for _ in [0:b.size] do
+    if i ≥ b.size then break
     let some (name, j) := stringAt? b i | return none
     if b[j]? != some 58 || b[j + 1]? != some 91 then return none
     let mut k := j + 2
@@ -123,7 +129,8 @@ def declsOfBytes? (b : ByteArray) : Option (Array (String × Nat × Nat)) := Id.
       k := k'
       if b[k]? == some 44 then k := k + 1
     if b[k]? != some 93 then return none
-    out := out.push (name, nums[4]!, nums[5]!)
+    let (some line, some col) := (nums[4]?, nums[5]?) | return none
+    out := out.push (name, line, col)
     k := k + 1
     match b[k]? with
     | some 44 => i := k + 1
@@ -169,6 +176,9 @@ structure FileEntry where
   decls : Array (String × Nat × Nat)
   /-- Not read: another format version, or unreadable. -/
   skipped : Bool := false
+  /-- `source`'s canonical spelling (`ConfigDir.canonicalPath`; `""` without a source), which an
+  open document's is compared with. -/
+  canon : String := ""
 deriving Inhabited
 
 /-- The declarations of a workspace's built modules. -/
@@ -219,11 +229,12 @@ def moduleFiles (root : FilePath) : IO (Array Ilean.ModuleFile) := do
 def readFile (m : Ilean.ModuleFile) : IO FileEntry := do
   let mtime ← Ilean.mtimeNs m.ilean
   let source ← m.findSource
+  let canon ← if source.toString.isEmpty then pure "" else ConfigDir.canonicalPath source
   let bytes ← try Ideil.Rt.IO.readBytes m.ilean catch _ =>
-    return { mod := m, source, mtime, decls := #[], skipped := true }
+    return { mod := m, source, mtime, decls := #[], skipped := true, canon }
   match declsOf? bytes with
-  | some ds => return { mod := m, source, mtime, decls := ds }
-  | none => return { mod := m, source, mtime, decls := #[], skipped := true }
+  | some ds => return { mod := m, source, mtime, decls := ds, canon }
+  | none => return { mod := m, source, mtime, decls := #[], skipped := true, canon }
 
 /-- Read `ms` in `tasks` background tasks side by side (`reuse` gives an entry already read). -/
 def readAll (ms : Array Ilean.ModuleFile) (reuse : Ilean.ModuleFile → IO (Option FileEntry))
@@ -323,6 +334,9 @@ structure LiveDoc where
   path : FilePath
   /-- Its declarations. -/
   decls : Array (String × Nat × Nat)
+  /-- Its canonical spelling (`ConfigDir.canonicalPath`), compared with the index's
+  `FileEntry.canon` beside `path` itself; `""`: none. -/
+  key : String := ""
 deriving Inhabited
 
 /-- Lean's server's order: the higher score first, then the shorter name. -/
@@ -330,7 +344,8 @@ def better (a b : Hit) : Bool :=
   if a.score == b.score then a.name.length < b.name.length else a.score > b.score
 
 /-- The best `limit` hits of query `q` among the index's declarations, in `tasks` parallel
-parts; the files whose source is in `skip` are left out. -/
+parts; the files whose source, as spelled or canonical (`FileEntry.canon`), is in `skip` are
+left out. -/
 def queryIndex (ix : Index) (q : String) (skip : Std.HashSet String) (limit : Nat)
     (tasks : Nat := 8) : Array Hit := Id.run do
   let n := ix.entries.size
@@ -342,7 +357,7 @@ def queryIndex (ix : Index) (q : String) (skip : Std.HashSet String) (limit : Na
       let f := ix.files[fi]!
       let (name, line, col) := f.decls[di]!
       if let some sc := FuzzyMatching.fuzzyMatchScoreWithThreshold? q name then
-        if skip.contains f.source.toString then continue
+        if skip.contains f.source.toString || skip.contains f.canon then continue
         out := out.push { name, path := f.source, module := f.mod.module,
                           package := f.mod.package, line, col, score := sc }
     return out
@@ -356,7 +371,8 @@ nothing, as with the server. -/
 def query (ix : Index) (q : String) (live : Array LiveDoc := #[]) (limit : Nat := 1000) :
     Array Hit :=
   if q.isEmpty then #[] else
-  let skip : Std.HashSet String := live.foldl (init := {}) fun s d => s.insert d.path.toString
+  let skip : Std.HashSet String := live.foldl (init := {}) fun s d =>
+    (s.insert d.path.toString).insert (if d.key.isEmpty then d.path.toString else d.key)
   let fromIndex := queryIndex ix q skip limit
   let fromLive := live.foldl (init := #[]) fun acc d =>
     d.decls.foldl (init := acc) fun acc (name, line, col) =>

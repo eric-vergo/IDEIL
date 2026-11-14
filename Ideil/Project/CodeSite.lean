@@ -8,6 +8,7 @@ import Ideil.Project.BlueprintCache
 import Ideil.Project.SiteGenerator
 import Ideil.Project.Build
 import Ideil.Project.Docs
+import Ideil.Project.JsonCap
 
 /-!
 # The generated blueprint site of a project without one
@@ -268,7 +269,7 @@ def challengeModuleOf (text? : Option String) : Option Name :=
   match text? with
   | none => some `Comparator.Challenge
   | some text =>
-    match (Json.parse text).toOption.bind (·.getObjValAs? String "challenge_module" |>.toOption)
+    match (JsonCap.parse text).toOption.bind (·.getObjValAs? String "challenge_module" |>.toOption)
     with
     | some m => if m.toName.isAnonymous then none else some m.toName
     | none => none
@@ -338,7 +339,7 @@ def statsPage (out : FilePath) : FilePath := out / "html-multi" / "Project-Stats
 /-- The record of the last generation in `folder`, if any. -/
 def loadRecord (folder : FilePath) : IO (Option Record) := do
   let some text ← ConfigDir.readText? (folder / "site.json") | return none
-  match (Json.parse text >>= fromJson? : Except String Record) with
+  match (JsonCap.parse text >>= fromJson? : Except String Record) with
   | .ok r => return if r.format == recordTag then some r else none
   | .error _ => return none
 

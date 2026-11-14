@@ -951,6 +951,10 @@ test_libs
   -- FX-ENa begin
   | ProjectToolchainTests ProjectToolchain  -- which program runs for a project; reads before trust
   -- FX-ENa end
+  -- FX-ENb begin
+  | WorkerStopTests WorkerStop  -- a worker the server reports stopped: probe, re-send, stop
+  | ToolchainSourcesTests ToolchainSources  -- a toolchain's own sources ask no trust question
+  -- FX-ENb end
   -- FX-TR2c begin
   | TrustFixesTests TrustFixes  -- the banner's colours, the close request, Stop Trusting, names
   -- FX-TR2c end
@@ -1042,3 +1046,7 @@ test_libs
   -- FX-TR1 begin
   | WebLinkSourceTests WebLinkSource  -- where a web page comes from: its links, schemes, Scratchpad
   -- FX-TR1 end
+  -- FX-SC begin
+  | KeptEnginesTests KeptEngines  -- a kept tab: its text, its key, its kind, Stop Trusting
+  | JsonNestingTests JsonNesting  -- IDEiL's nesting cap on the JSON it reads from a project
+  -- FX-SC end

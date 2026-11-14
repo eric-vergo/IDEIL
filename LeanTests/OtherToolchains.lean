@@ -23,10 +23,11 @@ The quick checks (`run`, in `ideil-engine-test`, also `--external`):
   (`Ideil.Project.ElanToolchain`): the settings file, channels, elan's order (`ELAN_TOOLCHAIN`, an
   override, a `lean-toolchain` above, the default), and three scratch elan homes: the default is
   IDEiL's version, another installed version, or none;
-* against a fake server: a request during which the server's worker crashes switches its feature
-  off until the engine restarts, with one note and no engine error; a request the server never
-  answers ends at its deadline; a server that exits on a request leaves the next requests
-  answering at once and says it exited.
+* against a fake server: a request pending when its document's worker crashes twice for the same
+  text switches its feature off for that document until an edit, with one note and no engine error
+  (the first crash sends the document again); a request the server never answers ends at its
+  deadline; a server that exits on a request leaves the next requests answering at once and says
+  it exited.
 
 `ideil-engine-test --toolchain-crash FILE L:C` (`crashProbe`): code actions that may crash an old
 server's worker (Lean 4.8.0), on a real server. `ideil-engine-test --toolchain-route DIR` (`probe`):
@@ -64,8 +65,13 @@ def messages (check : Check) : IO Unit := do
     (lacks == "Rename is not available on Lean v4.3.0: its server does not answer \
       textDocument/rename") lacks
   let crash := Limits.crashedOn "Code actions" "v4.8.0" "lean --server"
-  check "limits: a request that crashed the worker is off until the engine restarts"
-    (has crash "until the engine restarts" && has crash "Lean v4.8.0 worker") crash
+  check "limits: a request that crashed the worker is off for the file until an edit or a restart"
+    (has crash "for this file until it is edited or the engine restarts" &&
+     has crash "Lean v4.8.0 worker") crash
+  let loop := Limits.workerCrashLoop "v4.8.0" "lean --server"
+  check "limits: a worker that crashes every time it starts names the version and the way out"
+    (loop.startsWith "The Lean v4.8.0 worker for this file crashed again" &&
+     has loop "an edit or Restart Engine") loop
   check "limits: the status tag names the route and the toolchain"
     (Limits.routeTag "plain" "v4.34.1" == " [v4.34.1 · Lean server]" &&
      Limits.routeTag "beam" "v4.36.0-rc2" == " [v4.36.0-rc2 · lean-beam]" &&
@@ -223,8 +229,10 @@ def elanHomes (check : Check) : IO Unit := do
 
 /-! ## A server that misbehaves -/
 
-/-- A fake server: hover crashes its worker (an error answer, then a `fatalError` progress),
-references are never answered, definition makes it exit. Each request is logged as `<method>`. -/
+/-- A fake server: hover crashes its worker as Lean's watchdog reports it (the pending request
+answered with `workerCrashed`, then a `fatalError` progress; the dead worker answers nothing more
+until a `didChange` starts a new one), references are never answered, definition makes it exit.
+Each request is logged as `<method>`. -/
 def fakeMisbehavingPy : String := "import sys, json, time
 log_path = sys.argv[2]
 inp, out = sys.stdin.buffer, sys.stdout.buffer
@@ -242,8 +250,14 @@ def read():
         if not line: break
         if line.startswith(b'Content-Length:'): n = int(line[15:])
     return json.loads(inp.read(n))
+def progress(kinds):
+    r = {'start': {'line': 0, 'character': 0}, 'end': {'line': 1, 'character': 0}}
+    send({'jsonrpc': '2.0', 'method': '$/lean/fileProgress',
+          'params': {'processing': [{'range': r, 'kind': k} for k in kinds],
+                     'textDocument': {'uri': uri, 'version': version}}})
 uri = ''
 version = 0
+dead = False
 while True:
     m = read()
     if m is None: break
@@ -252,19 +266,19 @@ while True:
     if 'id' in m: log(meth)
     if meth == 'initialize':
         send({'jsonrpc': '2.0', 'id': m['id'], 'result': {'capabilities': {}}})
-    elif meth == 'textDocument/didOpen':
+    elif meth in ('textDocument/didOpen', 'textDocument/didChange'):
         uri = m['params']['textDocument']['uri']
         version = m['params']['textDocument']['version']
-        send({'jsonrpc': '2.0', 'method': '$/lean/fileProgress',
-              'params': {'processing': [], 'textDocument': {'uri': uri, 'version': version}}})
+        dead = False
+        progress([])
+    elif dead and 'id' in m:
+        pass
     elif meth == 'textDocument/hover':
         send({'jsonrpc': '2.0', 'id': m['id'],
-              'error': {'code': -32603, 'message': 'Server process for file crashed'}})
+              'error': {'code': -32902, 'message': 'Server process for file crashed'}})
         time.sleep(0.05)
-        r = {'start': {'line': 0, 'character': 0}, 'end': {'line': 1, 'character': 0}}
-        send({'jsonrpc': '2.0', 'method': '$/lean/fileProgress',
-              'params': {'processing': [{'range': r, 'kind': 2}],
-                         'textDocument': {'uri': uri, 'version': version}}})
+        dead = True
+        progress([2])
     elif meth == 'textDocument/references':
         pass
     elif meth == 'textDocument/definition':
@@ -277,7 +291,9 @@ while True:
         send({'jsonrpc': '2.0', 'id': m['id'], 'result': None})
 "
 
-/-- Against `fakeMisbehavingPy`: a crash, a request never answered, an exit; and a restart. -/
+/-- Against `fakeMisbehavingPy`: a request pending at a crash of its document's worker (twice: its
+feature off for that document, until an edit), a request never answered, an exit; and a
+restart. -/
 def misbehaving (check : Check) : IO Unit := do
   let dir ← Ideil.Rt.IO.createTempDir
   try
@@ -295,21 +311,40 @@ def misbehaving (check : Check) : IO Unit := do
         catch e => pure ((External.Limits.unavailableText? e).getD s!"other: {e}")
       return (r, (← IO.monoMsNow) - t0)
     let hover := discard <| eng.hoverAt ⟨0, 4⟩
+    let hovers : IO Nat := do
+      return ((← LeanTests.R6B3Client.logLines log).filter (· == "textDocument/hover")).length
+    -- the first crash: a strike, the worker started again
     let (h1, _) ← attempt hover
-    let notes ← (List.range 3).mapM fun _ => do return (← eng.status).note?
-    let (h2, h2ms) ← attempt hover
-    let st1 ← eng.status
-    let want := External.Limits.crashedOn "Hover" "v4.8.0" "lean --server"
-    check "misbehaving server: a request that crashed the worker switches its feature off"
-      (h1 == want && h2 == want && h2ms < 200) s!"{h1} / {h2} ({h2ms} ms)"
-    check "misbehaving server: one note for the crash and one for the feature, no engine error"
-      (notes.filterMap id == [External.Limits.workerCrashed "v4.8.0" "lean --server", want] &&
-       st1.lastError.isNone && !st1.busy) s!"{notes} {st1.lastError}"
     let (s, sms) ← attempt (discard <| eng.referencesAt ⟨0, 4⟩)
-    check "misbehaving server: while the worker is stopped, a request answers nothing at once"
-      (s == "answered" && sms < 200) s!"{s} {sms} ms"
-    -- an edit sends the document again (the server starts a new worker)
+    check "misbehaving server: while the worker is reported stopped, a request answers nothing \
+      at once" (s == "answered" && sms < 200) s!"{s} {sms} ms"
+    let idle1 ← eng.waitIdle 10000
+    let st1 ← eng.status
+    check "misbehaving server: a crash with a request pending: no switch-off yet, the document \
+      is sent again and checked, no note, no engine error"
+      (h1 == "answered" && idle1 && st1.note?.isNone && st1.lastError.isNone && !st1.stopped &&
+       (← st.recoveries.get) == 1) s!"{h1} {idle1} {st1.note?} {st1.lastError}"
+    -- the second crash for the same text: the feature off for this document
+    let (h2, _) ← attempt hover
+    let (h3, h3ms) ← attempt hover
+    let want := External.Limits.crashedOn "Hover" "v4.8.0" "lean --server"
+    let idle2 ← eng.waitIdle 10000
+    let notes ← (List.range 3).mapM fun _ => do return (← eng.status).note?
+    check "misbehaving server: the second crash during the same request switches its feature off \
+      for the document, with one note"
+      (h2 == want && h3 == want && h3ms < 200 && notes.filterMap id == [want] &&
+       (← hovers) == 2) s!"{h2} / {h3} ({h3ms} ms) {notes}"
+    let st2 ← eng.status
+    check "misbehaving server: the crash it caused is not counted against the text: sent again, \
+      checked, not stopped" (idle2 && !st2.stopped && !st2.busy && (← st.recoveries.get) == 2)
+      s!"{idle2} {repr st2}"
+    -- an edit: the cause may be gone, the feature is asked again
     eng.update 1 "def a := 2\n"
+    discard <| eng.waitIdle 5000
+    let (h4, _) ← attempt hover
+    check "misbehaving server: an edit switches the feature back on"
+      (h4 == "answered" && (← hovers) == 3) s!"{h4} {← hovers}"
+    discard <| eng.waitIdle 10000
     let (r, rms) ← attempt (discard <| eng.referencesAt ⟨0, 4⟩)
     check "misbehaving server: a request never answered ends at its deadline"
       (r == "answered" && rms ≥ 1400 && rms < 3000) s!"{r} {rms} ms"
@@ -321,10 +356,9 @@ def misbehaving (check : Check) : IO Unit := do
       (d == "answered" && dms < 2000 && exited && d2 == "answered" && d2ms < 200)
       s!"{d} {dms} ms, {(← eng.status).lastError}, then {d2} {d2ms} ms"
     eng.restart
-    let (h3, _) ← attempt hover
-    let hovers := (← LeanTests.R6B3Client.logLines log).filter (· == "textDocument/hover")
-    check "misbehaving server: a restart asks the crashed feature's server again"
-      (h3 == want && hovers.length == 2) s!"{h3} {hovers}"
+    let (h5, _) ← attempt hover
+    check "misbehaving server: a restart asks the server again"
+      (h5 == "answered" && (← hovers) == 4) s!"{h5} {← hovers}"
     eng.shutdown
   finally
     discard <| (IO.FS.removeDirAll dir).toBaseIO

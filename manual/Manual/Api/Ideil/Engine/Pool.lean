@@ -59,6 +59,8 @@ tag := "api-Ideil.Engine.Pool-defs"
 
 {apiDecl Ideil.Engine.Pool.covers}
 
+{apiDecl Ideil.Engine.Pool.coversIn}
+
 {apiDecl Ideil.Engine.Pool.unheld}
 
 {apiDecl Ideil.Engine.Pool.levelChanges}

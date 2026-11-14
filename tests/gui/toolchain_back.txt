@@ -1,0 +1,19 @@
+# Go to Definition into the toolchain's own sources (scripts/gui-smoke.sh flow toolchain_back): gui-drive.sh runs a
+# hidden ideil-gui on Oldtc/Tc.lean of a copy of tests/fixtures/oldtc (Lean 4.34.1's plain `lean --server`). F12 on
+# `Nat` opens that toolchain's Init/Prelude.lean read-only; nothing of it runs, so no trust question opens, and Go Back
+# answers at once.
+resize 140 36
+expect 180000 engine ~ external ✓
+key C-g
+type 1:9
+key Enter
+key F12
+expect 30000 tab = Prelude.lean
+expect readonly = true
+wait 1500
+expect overlay = none
+expect message !~ Trust Prelude.lean
+key C--
+expect 5000 tab = Tc.lean
+probe cursor
+quit

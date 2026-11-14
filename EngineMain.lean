@@ -152,9 +152,11 @@ action at the cursor, then `  L:C-L:C -> text` per edit (descending), or `none`.
 `--scratch TEXT` elaborates TEXT (`#eval`, `#check`, … ; real newlines separate the
 commands) after FILE's last command (`Engine.evalScratch`) and prints one `L:C severity: message`
 line per message (1-based positions in TEXT, newlines in the message as `⏎`), or `none`.
-All of these but `--symbols` are features the embedded and supervised engines have and the
-external one does not: with `--engine external` they print `unavailable` and exit 0
-(`--symbols` asks the server for `textDocument/documentSymbol`).
+With `--engine external` the features only IDEiL's own engines have (`--decl-status`, `--audit`,
+`--hover-goal`) print `unavailable` and exit 0; the others ask the project's
+language server (hover, definition, references, rename, tokens, completion, code actions,
+symbols, and the scratchpad on lean-beam), and one its server does not answer prints
+`unavailable: <why>` and exits 0.
 
 Positions are 1-based (line and codepoint column) on the command line and in
 the output. Exit codes: 0 success, 1 usage error, 2 engine failure/timeout.
@@ -607,12 +609,13 @@ def headerCycles (eng : Engine) (a : Args) (n : Nat) (text : String) : IO UInt32
 /-- Runs the query `a` against `file` and prints the answer; the exit code. -/
 def run (a : Args) (file : System.FilePath) : IO UInt32 := do
   if a.check || a.kernelCheck || a.exportOnly then return ← runKernel a file
-  -- the external engine has none of the editor features but `--symbols`
-  -- (`textDocument/documentSymbol`)
+  -- the features only IDEiL's own engines have (`Engine.External.Limits.ownEngineOnly`); the
+  -- external engine answers the others through its server
+  let ownOnly := a.declStatus || a.audit || a.hoverGoal?.isSome
   let feature := a.hover?.isSome || a.goals2?.isSome || a.def?.isSome || a.refs?.isSome ||
-    a.rename?.isSome || a.tokens || a.complete?.isSome || a.declStatus || a.audit ||
-    a.hoverGoal?.isSome || a.codeActions?.isSome || a.scratch?.isSome
-  if a.engine == "external" && feature then
+    a.rename?.isSome || a.tokens || a.complete?.isSome || ownOnly || a.codeActions?.isSome ||
+    a.scratch?.isSome
+  if a.engine == "external" && ownOnly then
     IO.println "unavailable"
     return 0
   let text ← IO.FS.readFile file
@@ -631,152 +634,159 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
     if let some ws := info.ws? then
       IO.eprintln s!"[project] {ws.name} at {ws.root} toolchain={ws.toolchain?.getD "-"}"
   if let some w := info.warning? then IO.eprintln s!"project: {w}"
-  eng.openDoc file text
-  if let some n := a.watch? then return ← watch eng a n
-  let idle ← eng.waitIdle a.timeoutMs
-  let t1 ← IO.monoMsNow
-  let st ← eng.status
-  -- the one-shot note (the built-in engine taking over from the shared-runtime worker, ...)
-  if let some n := st.note? then IO.eprintln s!"engine note: {n}"
-  if a.verbose then
-    IO.eprintln s!"[{st.label}] idle={idle} elapsed={t1 - t0}ms lastError={st.lastError}"
-  if let some e := st.lastError then
-    IO.eprintln s!"engine error: {e}"
-    eng.shutdown
-    return 2
-  unless idle do
-    IO.eprintln s!"engine timeout after {a.timeoutMs} ms"
-    eng.shutdown
-    return 2
-  -- `--then FILE2` without `--watch` opens FILE2 next in the same engine (a tab
-  -- switch: the supervised engine respawns its worker with the search path computed for FILE)
-  -- and every query below is about FILE2
-  let file ← match a.then?, a.watch? with
-    | some f2, none => do
-      eng.openDoc f2 (← IO.FS.readFile f2)
-      unless ← eng.waitIdle a.timeoutMs do
-        IO.eprintln s!"engine timeout after {a.timeoutMs} ms (second file)"
-        eng.shutdown
-        return 2
-      pure f2
-    | _, _ => pure file
-  if let some n := a.headerCycles? then return ← headerCycles eng a n text
-  if a.scenario then
-    let ok ← scenario eng a text
-    eng.shutdown
-    return if ok then 0 else 2
-  if a.diags then
-    for d in ← eng.diagnostics do
-      IO.println (fmtDiag d)
-  if let some pos := a.goals? then
-    match ← eng.goalsAt pos with
-    | none => IO.println "none"
-    | some g =>
-      if g.goals.isEmpty then IO.println "no goals"
-      else IO.println ("\n---\n".intercalate g.goals.toList)
-    if let some e := (← eng.status).lastError then
+  try
+    eng.openDoc file text
+    if let some n := a.watch? then return ← watch eng a n
+    let idle ← eng.waitIdle a.timeoutMs
+    let t1 ← IO.monoMsNow
+    let st ← eng.status
+    -- the one-shot note (the built-in engine taking over from the shared-runtime worker, ...)
+    if let some n := st.note? then IO.eprintln s!"engine note: {n}"
+    if a.verbose then
+      IO.eprintln s!"[{st.label}] idle={idle} elapsed={t1 - t0}ms lastError={st.lastError}"
+    if let some e := st.lastError then
       IO.eprintln s!"engine error: {e}"
       eng.shutdown
       return 2
-  if let some pos := a.hover? then
-    match ← eng.hoverAt pos with
-    | none => IO.println "none"
-    | some h => IO.println (fmtHover h)
-  if let some pos := a.goals2? then
-    match ← eng.goalsStructuredAt pos a.width a.spans with
-    | none => IO.println "none"
-    | some gs => IO.println (fmtStructuredGoals gs a.spans)
-  if let some pos := a.def? then
-    let sys ← Ideil.Rt.sysroot
-    let dir ← Ideil.Project.fileDir file
-    let rootSubst := match info.ws? with
-      | some ws => [(ws.root.toString, "$ROOT")]
-      | none => []
-    -- Lake prints real paths (`/private/tmp/…` for `/tmp/…` on macOS): match both spellings
-    let withReal (ps : List (String × String)) : IO (List (String × String)) :=
-      ps.flatMapM fun (d, n) => do
-        let r : System.FilePath ← (IO.FS.realPath d <|> pure d)
-        return if r.toString == d then [(d, n)] else [(d, n), (r.toString, n)]
-    let subst ← withReal ([(sys.toString, "$SYSROOT")] ++ rootSubst ++ [(dir.toString, "$DIR")])
-    let absolute (l : Location) : IO Location := do
-      if l.path.toString.isEmpty || l.path.isAbsolute then return l
-      return { l with path := ← Ideil.Project.absolutize l.path }
-    let locs ← (← eng.definitionAt pos).mapM absolute
-    printLines (locs.map (fmtLocation subst))
-  if let some pos := a.refs? then
-    printLines ((← eng.referencesAt pos).map fmtRange)
-  if let some (pos, new) := a.rename? then
-    match ← eng.renameAt pos new with
-    | none => IO.println "none"
-    | some es => printLines (es.map fun e => s!"{fmtRange e.range} -> {e.newText}")
-  if a.symbols then
-    printLines ((← eng.symbols).map fmtSymbol)
-  if a.tokens then
-    match ← eng.semanticTokens with
-    | none => IO.println "none"
-    | some ts =>
-      for t in ts.tokens do IO.println (fmtToken t)
-      IO.println s!"covered={ts.coveredThroughLine} complete={ts.complete}"
-  if let some pos := a.complete? then
-    match ← eng.completionsAt pos (resolveTop := a.top) with
-    | none => IO.println "none"
-    | some cs =>
-      IO.println s!"incomplete={cs.isIncomplete}"
-      for c in cs.items.extract 0 a.top do IO.println (fmtCompletion c)
-  if a.declStatus then
-    -- generated names can embed the document URI (outside a package): print it as `$URI`
-    let uri := toString (← pathToUri file)
-    match ← eng.declStatus with
-    | none => IO.println "none"
-    | some ds =>
-      for d in ds.decls do IO.println ((fmtDeclStatus d).replace uri "$URI")
-      IO.println s!"covered={ds.coveredThroughLine} complete={ds.complete}"
-  if a.audit then
-    let uri := toString (← pathToUri file)
-    match ← eng.auditDecls with
-    | none => IO.println "none"
-    | some ds => printLines (ds.map fun d => (fmtAuditDecl d).replace uri "$URI")
-  if let some (pos, g, part, l, c) := a.hoverGoal? then
-    match ← eng.hoverGoalTerm pos g part l c a.width with
-    | none => IO.println "none"
-    | some h =>
+    unless idle do
+      IO.eprintln s!"engine timeout after {a.timeoutMs} ms"
+      eng.shutdown
+      return 2
+    -- `--then FILE2` without `--watch` opens FILE2 next in the same engine (a tab
+    -- switch: the supervised engine respawns its worker with the search path computed for FILE)
+    -- and every query below is about FILE2
+    let file ← match a.then?, a.watch? with
+      | some f2, none => do
+        eng.openDoc f2 (← IO.FS.readFile f2)
+        unless ← eng.waitIdle a.timeoutMs do
+          IO.eprintln s!"engine timeout after {a.timeoutMs} ms (second file)"
+          eng.shutdown
+          return 2
+        pure f2
+      | _, _ => pure file
+    if let some n := a.headerCycles? then return ← headerCycles eng a n text
+    if a.scenario then
+      let ok ← scenario eng a text
+      eng.shutdown
+      return if ok then 0 else 2
+    if a.diags then
+      for d in ← eng.diagnostics do
+        IO.println (fmtDiag d)
+    if let some pos := a.goals? then
+      match ← eng.goalsAt pos with
+      | none => IO.println "none"
+      | some g =>
+        if g.goals.isEmpty then IO.println "no goals"
+        else IO.println ("\n---\n".intercalate g.goals.toList)
+      if let some e := (← eng.status).lastError then
+        IO.eprintln s!"engine error: {e}"
+        eng.shutdown
+        return 2
+    if let some pos := a.hover? then
+      match ← eng.hoverAt pos with
+      | none => IO.println "none"
+      | some h => IO.println (fmtHover h)
+    if let some pos := a.goals2? then
+      match ← eng.goalsStructuredAt pos a.width a.spans with
+      | none => IO.println "none"
+      | some gs => IO.println (fmtStructuredGoals gs a.spans)
+    if let some pos := a.def? then
       let sys ← Ideil.Rt.sysroot
       let dir ← Ideil.Project.fileDir file
       let rootSubst := match info.ws? with
         | some ws => [(ws.root.toString, "$ROOT")]
         | none => []
+      -- Lake prints real paths (`/private/tmp/…` for `/tmp/…` on macOS): match both spellings
       let withReal (ps : List (String × String)) : IO (List (String × String)) :=
         ps.flatMapM fun (d, n) => do
           let r : System.FilePath ← (IO.FS.realPath d <|> pure d)
           return if r.toString == d then [(d, n)] else [(d, n), (r.toString, n)]
-      let subst ←
-        withReal ([(sys.toString, "$SYSROOT")] ++ rootSubst ++ [(dir.toString, "$DIR")])
-      IO.println (h.kind ++ (h.name?.map (" " ++ ·)).getD "")
-      IO.println h.typeText
-      IO.println "---"
-      if let some d := h.doc? then IO.println d.trimAscii.toString
-      if let some l := h.defOf? then
-        let l ← if l.path.toString.isEmpty || l.path.isAbsolute then pure l
-          else pure { l with path := ← Ideil.Project.absolutize l.path }
-        IO.println s!"def {fmtLocation subst l}"
-  if let some pos := a.codeActions? then
-    let cas ← eng.codeActionsAt ⟨pos, pos⟩
-    if cas.isEmpty then IO.println "none"
-    for ca in cas do
-      let un := (ca.unavailable?.map (s!"\tunavailable: " ++ ·)).getD ""
-      IO.println s!"{ca.title}\t{ca.kind?.getD "-"}\tpreferred={ca.isPreferred}{un}"
-      for e in ca.edits do IO.println s!"  {fmtRange e.range} -> {e.newText.replace "\n" "⏎"}"
-  if let some t := a.scratch? then
-    let ds ← eng.evalScratch t
-    printLines (ds.map fun d =>
-      s!"{fmtPos d.range.start} {d.severity}: {d.message.replace "\n" "⏎"}")
-  if feature then
-    if let some e := (← eng.status).lastError then
-      IO.eprintln s!"engine error: {e}"
-      eng.shutdown
-      return 2
-  eng.shutdown
-  return 0
+      let subst ← withReal ([(sys.toString, "$SYSROOT")] ++ rootSubst ++ [(dir.toString, "$DIR")])
+      let absolute (l : Location) : IO Location := do
+        if l.path.toString.isEmpty || l.path.isAbsolute then return l
+        return { l with path := ← Ideil.Project.absolutize l.path }
+      let locs ← (← eng.definitionAt pos).mapM absolute
+      printLines (locs.map (fmtLocation subst))
+    if let some pos := a.refs? then
+      printLines ((← eng.referencesAt pos).map fmtRange)
+    if let some (pos, new) := a.rename? then
+      match ← eng.renameAt pos new with
+      | none => IO.println "none"
+      | some es => printLines (es.map fun e => s!"{fmtRange e.range} -> {e.newText}")
+    if a.symbols then
+      printLines ((← eng.symbols).map fmtSymbol)
+    if a.tokens then
+      match ← eng.semanticTokens with
+      | none => IO.println "none"
+      | some ts =>
+        for t in ts.tokens do IO.println (fmtToken t)
+        IO.println s!"covered={ts.coveredThroughLine} complete={ts.complete}"
+    if let some pos := a.complete? then
+      match ← eng.completionsAt pos (resolveTop := a.top) with
+      | none => IO.println "none"
+      | some cs =>
+        IO.println s!"incomplete={cs.isIncomplete}"
+        for c in cs.items.extract 0 a.top do IO.println (fmtCompletion c)
+    if a.declStatus then
+      -- generated names can embed the document URI (outside a package): print it as `$URI`
+      let uri := toString (← pathToUri file)
+      match ← eng.declStatus with
+      | none => IO.println "none"
+      | some ds =>
+        for d in ds.decls do IO.println ((fmtDeclStatus d).replace uri "$URI")
+        IO.println s!"covered={ds.coveredThroughLine} complete={ds.complete}"
+    if a.audit then
+      let uri := toString (← pathToUri file)
+      match ← eng.auditDecls with
+      | none => IO.println "none"
+      | some ds => printLines (ds.map fun d => (fmtAuditDecl d).replace uri "$URI")
+    if let some (pos, g, part, l, c) := a.hoverGoal? then
+      match ← eng.hoverGoalTerm pos g part l c a.width with
+      | none => IO.println "none"
+      | some h =>
+        let sys ← Ideil.Rt.sysroot
+        let dir ← Ideil.Project.fileDir file
+        let rootSubst := match info.ws? with
+          | some ws => [(ws.root.toString, "$ROOT")]
+          | none => []
+        let withReal (ps : List (String × String)) : IO (List (String × String)) :=
+          ps.flatMapM fun (d, n) => do
+            let r : System.FilePath ← (IO.FS.realPath d <|> pure d)
+            return if r.toString == d then [(d, n)] else [(d, n), (r.toString, n)]
+        let subst ←
+          withReal ([(sys.toString, "$SYSROOT")] ++ rootSubst ++ [(dir.toString, "$DIR")])
+        IO.println (h.kind ++ (h.name?.map (" " ++ ·)).getD "")
+        IO.println h.typeText
+        IO.println "---"
+        if let some d := h.doc? then IO.println d.trimAscii.toString
+        if let some l := h.defOf? then
+          let l ← if l.path.toString.isEmpty || l.path.isAbsolute then pure l
+            else pure { l with path := ← Ideil.Project.absolutize l.path }
+          IO.println s!"def {fmtLocation subst l}"
+    if let some pos := a.codeActions? then
+      let cas ← eng.codeActionsAt ⟨pos, pos⟩
+      if cas.isEmpty then IO.println "none"
+      for ca in cas do
+        let un := (ca.unavailable?.map (s!"\tunavailable: " ++ ·)).getD ""
+        IO.println s!"{ca.title}\t{ca.kind?.getD "-"}\tpreferred={ca.isPreferred}{un}"
+        for e in ca.edits do IO.println s!"  {fmtRange e.range} -> {e.newText.replace "\n" "⏎"}"
+    if let some t := a.scratch? then
+      let ds ← eng.evalScratch t
+      printLines (ds.map fun d =>
+        s!"{fmtPos d.range.start} {d.severity}: {d.message.replace "\n" "⏎"}")
+    if feature then
+      if let some e := (← eng.status).lastError then
+        IO.eprintln s!"engine error: {e}"
+        eng.shutdown
+        return 2
+    eng.shutdown
+    return 0
+  catch e =>
+    -- a feature the project's server does not answer: its message, not a failure
+    let some why := Ideil.Engine.External.Limits.unavailableText? e | throw e
+    IO.println s!"unavailable: {why}"
+    eng.shutdown
+    return 0
 
 /-- The worker's answer to `Req.autoBlueprint` (`Ideil.Project.AutoBlueprintCore.extract`), the
 request `Worker.serve` hands to its caller; `none` for every other request. `plugins` (the

@@ -48,9 +48,28 @@ def wsDetail (root p : System.FilePath) (home : String) : String :=
   else if !home.isEmpty && s.startsWith (home ++ "/") then "~" ++ (s.drop home.length).toString
   else s
 
-/-- The live outline's declarations of `l` as the index's query takes them. -/
-def wsLiveDoc (l : WsLive) : Project.WorkspaceSymbols.LiveDoc :=
-  { path := l.path, decls := l.decls }
+/-- The live outline's declarations of `l` as the index's query takes them, with the document's
+canonical spelling (`ConfigDir.canonicalPath`), which the index's files are compared with. -/
+def wsLiveDoc (l : WsLive) : IO Project.WorkspaceSymbols.LiveDoc := do
+  return { path := l.path, decls := l.decls, key := ← Project.ConfigDir.canonicalPath l.path }
+
+/-- The canonical spellings of the index files the hits `hs` come from that were edited since
+their build: the source is newer than its `.ilean` file, or it is open with unsaved changes
+(`edited`, canonical spellings). -/
+def wsStaleFiles (ix : Project.WorkspaceSymbols.Index) (hs : Array Project.WorkspaceSymbols.Hit)
+    (edited : Array String) : IO (Std.HashSet String) := do
+  let wanted : Std.HashSet String :=
+    hs.foldl (init := {}) fun acc h => if h.utf16 then acc.insert h.path.toString else acc
+  let mut out : Std.HashSet String := {}
+  for f in ix.files do
+    let p := f.source.toString
+    if !wanted.contains p || out.contains p then continue
+    let stale ← if edited.contains f.canon then pure true else
+      match ← Project.Ilean.mtimeNs f.source, f.mtime with
+      | some src, some built => pure (src > built)
+      | _, _ => pure false
+    if stale then out := out.insert p
+  return out
 
 /-- Run search `r` on a background task (`eng?`: the active tab's engine, for its server's own
 index); the answer goes to `Shared.wsAnswers`. -/
@@ -77,9 +96,16 @@ def startWsSymbols (br : Bridge) (eng? : Option Engine.Engine) (r : WsRequest) :
             IO.eprintln s!"wsy v=1 id={r.id} ev=load ms={ix.loadMs} modules={ix.files.size} \
               read={ix.read} symbols={ix.size} skipped={ix.skipped} unbuilt={ix.unbuilt.size}"
           let t1 ← IO.monoMsNow
-          let hits := Project.WorkspaceSymbols.query ix r.query (r.live.map wsLiveDoc)
-          let rows := (hits.filter (!·.path.toString.isEmpty)).map fun h =>
-            ({ name := h.name, path := h.path, detail := wsDetail root h.path home,
+          let hits := Project.WorkspaceSymbols.query ix r.query (← r.live.mapM wsLiveDoc)
+          let hits := hits.filter (!·.path.toString.isEmpty)
+          -- the index's rows of a file edited since its build say so: their lines may have moved
+          let edited ← r.edited.mapM Project.ConfigDir.canonicalPath
+          let stale ← wsStaleFiles ix hits edited
+          let rows := hits.map fun h =>
+            let detail := wsDetail root h.path home
+            ({ name := h.name, path := h.path,
+               detail := if stale.contains h.path.toString then s!"{detail} {RefEntry.staleMark}"
+                 else detail,
                line := h.line, col := h.col, utf16 := h.utf16,
                readOnly := readOnlyTarget root h.path } : WsRow)
           pure { id := r.id, rows, unbuilt := ix.unbuilt.size, modules := ix.files.size,

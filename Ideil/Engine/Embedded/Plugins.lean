@@ -47,16 +47,16 @@ namespace Ideil.Engine.Embedded
 
 /-- The little-endian 32-bit word of `b` at `i` (`0` past the end). -/
 def u32le (b : ByteArray) (i : Nat) : Nat :=
-  (b.get! i).toNat ||| ((b.get! (i + 1)).toNat <<< 8) ||| ((b.get! (i + 2)).toNat <<< 16) |||
-    ((b.get! (i + 3)).toNat <<< 24)
+  let byte (k : Nat) : Nat := (b[i + k]?.getD 0).toNat
+  byte 0 ||| (byte 1 <<< 8) ||| (byte 2 <<< 16) ||| (byte 3 <<< 24)
 
 /-- The NUL-terminated string of `b` from `i` (at most to `stop`). -/
 def cStringAt (b : ByteArray) (i stop : Nat) : String := Id.run do
   let mut out : ByteArray := .empty
-  let mut j := i
-  while j < stop && j < b.size && b.get! j != 0 do
-    out := out.push (b.get! j)
-    j := j + 1
+  for j in [i:min stop b.size] do
+    let c := b[j]?.getD 0
+    if c == 0 then break
+    out := out.push c
   return String.fromUTF8? out |>.getD ""
 
 /-- Whether the 64-bit Mach-O image whose first bytes are `b` loads `libleanshared.dylib` (a load,

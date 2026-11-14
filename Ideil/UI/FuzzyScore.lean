@@ -105,8 +105,9 @@ def doScore (p pLow : Array Char) (w : Word) (pp wp : Nat) (newMatchStart : Bool
 /-- VS Code's `fuzzyScore` of `pattern` against `word` from their starts, with
 `firstMatchCanBeWeak` and `boostFullMatch` (module docstring); `none`: no match. -/
 def score? (pattern word : String) : Option Int := Id.run do
-  let p := (pattern.toList.take maxLen).toArray
-  let wcs := (word.toList.take maxLen).toArray
+  -- only the first `maxLen` characters are read (a pasted query of any length costs no more)
+  let p := (pattern.take maxLen).toString.toList.toArray
+  let wcs := (word.take maxLen).toString.toList.toArray
   let w : Word := { cs := wcs, low := wcs.map Ideil.Core.foldCase }
   let pLow := p.map Ideil.Core.foldCase
   let pl := p.size
@@ -229,22 +230,51 @@ def scoreQuery? (target : String) (q : Query) : Option Int :=
       return (← acc) + (← score? n target)
   else score? q.normalized target
 
-/-- The score of a workspace symbol named `name` whose row shows `detail` (its file), for query
-`q`, as VS Code's picker computes it (module docstring); `none`: the row is not shown. The empty
-query shows every row the server answered, with no score (`some 0`). -/
-def symbolScore? (q : String) (name detail : String) : Option Int :=
+/-- The longest query the workspace-symbol picker scores, in characters: the rest of a longer one
+(a large paste) is not read. Each piece is scored on its first `maxLen` characters anyway, so only
+a query of more than eight pieces of `maxLen` could rank differently. -/
+def maxQueryLen : Nat := 8 * maxLen
+
+/-- A workspace-symbol query prepared once for all the rows it ranks (`symbolQuery`). -/
+structure SymbolQuery where
+  /-- Nothing typed. -/
+  empty : Bool
+  /-- The whole query (at most `maxQueryLen` characters). -/
+  whole : Query
+  /-- With several pieces: the first, normalised (scored on the name). -/
+  first? : Option String := none
+  /-- With several pieces: the others (scored on the file). -/
+  rest : Query
+deriving Repr, Inhabited
+
+/-- `q` prepared for `symbolScoreIn?`: cut to `maxQueryLen`, normalised and split once. -/
+def symbolQuery (q : String) : SymbolQuery :=
+  let q := (q.take maxQueryLen).toString
   let pq := query q
-  if q.isEmpty then some 0 else
-  if pq.pieces.size ≤ 1 then score? pq.normalized name else
-  -- the whole query on the name first; else the first piece on the name, the rest on the file
-  match score? pq.normalized name with
-  | some s => some s
-  | none => do
-    let (_, first) ← pq.pieces[0]?
-    let s ← score? first name
-    let rest := query (" ".intercalate (pq.pieces.extract 1 pq.pieces.size |>.map (·.1)).toList)
-    let r ← scoreQuery? detail rest
-    return s + r
+  if pq.pieces.size ≤ 1 then { empty := q.isEmpty, whole := pq, rest := query "" } else
+  { empty := q.isEmpty, whole := pq, first? := pq.pieces[0]?.map (·.2),
+    rest := query (" ".intercalate (pq.pieces.extract 1 pq.pieces.size |>.map (·.1)).toList) }
+
+/-- The score of a workspace symbol named `name` whose row shows `detail` (its file), for the
+prepared query `sq`, as VS Code's picker computes it (module docstring); `none`: the row is not
+shown. The empty query shows every row the server answered, with no score (`some 0`). -/
+def symbolScoreIn? (sq : SymbolQuery) (name detail : String) : Option Int :=
+  if sq.empty then some 0 else
+  match sq.first? with
+  | none => score? sq.whole.normalized name
+  | some first =>
+    -- the whole query on the name first; else the first piece on the name, the rest on the file
+    match score? sq.whole.normalized name with
+    | some s => some s
+    | none => do
+      let s ← score? first name
+      let r ← scoreQuery? detail sq.rest
+      return s + r
+
+/-- `symbolScoreIn?` of query `q` as typed (prepared here: a caller ranking many rows prepares it
+once with `symbolQuery`). -/
+def symbolScore? (q : String) (name detail : String) : Option Int :=
+  symbolScoreIn? (symbolQuery q) name detail
 
 /-- What VS Code asks the language server for: the first piece of a query of several, else the
 query as typed. -/

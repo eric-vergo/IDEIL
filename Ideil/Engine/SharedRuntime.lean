@@ -201,11 +201,28 @@ def noteOnce (msg : String) : IO (Option String) := do
   if ← noted.swap true then return none
   return some msg
 
+/-- The reason in the launcher's stderr tail `tail`, short enough for a message: from the dynamic
+loader's `cannot load dlopen(<path>, …): tried: '<path>' (<reason>)` the library's file name and
+the reason in the last parentheses (the paths would push the reason past any cut); otherwise the
+last non-empty line, at most 240 characters. -/
+def launchReason (tail : String) : String :=
+  let lines := (tail.splitOn "\n").map (·.trimAscii.toString) |>.filter (!·.isEmpty)
+  let line := ((lines.reverse.find? (fun l => (l.splitOn "cannot load").length > 1)).orElse
+    fun _ => lines.getLast?).getD ""
+  let parts := line.splitOn "("
+  let reason := if line.endsWith ")" && parts.length > 2 then
+      ((parts.getLastD "").dropEnd 1).toString else ""
+  let lib := match (line.splitOn "dlopen(").drop 1 with
+    | rest :: _ => (((rest.splitOn ",").headD "").splitOn "/").getLastD ""
+    | [] => ""
+  if !reason.isEmpty && !lib.isEmpty then s!"{lib}: {reason}"
+  else if line.length ≤ 240 then line else (line.take 239).toString ++ "…"
+
 /-- The shared-runtime worker failed to start (the launcher's stderr tail `tail`): no engine of
 this process uses it again; the message for the engine that switches to the built-in one. -/
 def noteLaunchFailure (tail : String) : IO String := do
   let dir := (← Ideil.Rt.sysroot) / "lib" / "lean"
-  let why := s!"the shared runtime did not load ({(tail.trimAscii.toString.take 160).toString})"
+  let why := s!"the shared runtime did not load ({launchReason tail})"
   broken.set (some why)
   noted.set true
   return fallbackMessage Ideil.Rt.ownToolchain dir why

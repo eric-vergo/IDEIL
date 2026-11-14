@@ -1,0 +1,20 @@
+# A killed file worker while idle on lean-beam (scripts/gui-smoke.sh flow worker_kill): gui-drive.sh runs a hidden
+# ideil-gui on Beam436/Uses.lean of a copy of tests/fixtures/beam436 (Lean 4.36's server with lean-beam). Once the goals
+# at 10:3 are shown the flow writes `probe goals`; the runner then kills the server's `lean --worker`. At a new
+# position the infoview shows that position's goals (the worker is started again), never the old position's.
+resize 140 36
+expect 180000 engine ~ external ✓
+key C-g
+type 10:3
+key Enter
+expect 30000 goals ~ 0 < double n
+probe goals
+wait 2500
+key C-g
+type 6:3
+key Enter
+expect 60000 goals ~ double (a + b)
+expect goals !~ 0 < double n
+probe engine
+shot worker_kill_goals.png
+quit
