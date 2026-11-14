@@ -40,7 +40,18 @@ Neighbour: FX-ENb changes `Poll.lean` (`restoreDoc`, labels) and `Ops.lean` (`on
       footprint for two `lean` importing `Lean`), B6 (docstring, `Lean server: <folder>`), B7
       (bounded `for` loops, checked indexing). A3 was the verifier's duplicate of B1; A5 is B2.
 - [x] Decision file `docs/decisions/WP7-FX-SC-kept-engines.md`, BUGS rows `RV-SC-*`.
-- [ ] Light gate, main merged.
+- [x] Main `31a5740b` merged (`7dd022e5`; BUGS.md rows of both sides kept); API pages regenerated
+      once (`c66134a4`).
+- [x] Light gate on the merged head: `lake build --wfail` with `ideil-test ideil-gui-test
+      ideil-engine-test ideil-fuzz ideil-product ideil-gui-product ideil-engine ideil`: built.
+      `--kept-engines` 18/0, `--lake-reuse` 39/0, `--document-pool` 30/0, `--lake-setup` 38/0;
+      stub units (JsonNesting, WorkspaceSymbols, FindReferences, TreeWalks, WorkspaceTrust,
+      TrustFixes, GoalTiming, EngineStartMessages, CodeSiteUi, CodeSiteStatements) 325/0, (B9Fresh,
+      B8Web, R6S5Resident, WebJumpTrust) 220/0; unit suite 1074/0; fuzz PASS (48 targets, seed 7);
+      scenario 95 3/3. Static: style, brand, purity, layer, local headers, trust-suites,
+      toolchain-suites, api-coverage: PASS.
+- Not run: `qa.sh`, `accept.sh` (rule), the whole engine and stub suites, GUI flows (no GUI code
+  changed), the engine lane `oldtclsp` beyond the two main failures noted below.
 
 ## Notes for the overseer
 
