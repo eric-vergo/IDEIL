@@ -187,8 +187,10 @@ the loop's
 {name}`Ideil.UI.Hooks`: called on open, on every change, save, switch and restart, on a build or
 blueprint command, once per engine tick (every 100 ms) to *poll*, and on every tick of the loop for
 the goals at the caret (`pollGoals`) and then for the workspace symbol search (`Hooks.pollSymbols`,
-`EngineBridge.pollWsTick`); an answer of either marks the frame an answer's (`Shell.answerFrame`), so
-the background pacing never holds the frame that shows it. Its rule is that no hook blocks. An engine call that
+`EngineBridge.pollWsTick`); an answer of either marks the frame an answer's (`Shell.answerFrame`),
+so
+the background pacing never holds the frame that shows it. Its rule is that no hook blocks. An
+engine call that
 can wait — opening a document, sending an edit, a restart, asking for goals, any request — runs on a
 task of its own, and the hooks only record what is wanted and look at what the tasks have left.
 

@@ -137,7 +137,8 @@ sliders drawn over the overlays (a hover, the completion list, the key reference
 `State.scrollbarMousePt`, `State.sbGrabPt?` and `State.overlayDrag?`; cell events keep the cell
 rules. A press on a row of a list the wheel scrolled selects it without moving the list
 (`State.panelSelect` and `PanelState.setSel` keep the wheel's view while the selected row is drawn;
-`PanelState.select` drops it; the theme designer's list keeps it with `State.holdListView`). A press on the
+`PanelState.select` drops it; the theme designer's list keeps it with `State.holdListView`). A press
+on the
 row a list shows in part under its last whole row is that row's: the hit map gives the last whole
 row's cell and marks the event with how many rows after it the point is ({name}`Ideil.Term.Mouse`'s
 `nextRow`), and each surface's reducer counts that many rows more.
@@ -272,7 +273,8 @@ line broken between its characters), grows with it up to the window less 20 poin
 in characters, `rowCells?`, `colGap`, `minCol`; Verify This Build's `Report.groupStops`), and the
 cell dialog keeps its own geometry (`Geo.lines`, `top`, `shown`). The find widget narrows as VS
 Code's ({name}`Ideil.UI.PxFind.fit`, a {name}`Ideil.UI.PxFind.Fit`: no match count at an editor 447
-points wide or less, 257 points wide at 378 or less, 170 wide without the arrows, the toggles and the
+points wide or less, 257 points wide at 378 or less, 170 wide without the arrows, the toggles and
+the
 replace buttons at 328 or less), its buttons placed from the box's right, inside its editor group.
 The cursor line's outline (`editor.currentLineBorder`) is four `hline` / `vline` decorations whose
 left edge is the gutter's last point, so it never covers the text; a decoration at `default` is

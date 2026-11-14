@@ -298,7 +298,8 @@ answers: each message to {name}`Ideil.Engine.Worker.msgMaxBytes` (256 KiB, its t
 `msgTailBytes`) with a line `… [n more bytes of this message not shown: N in all]`, and one push to
 {name}`Ideil.Engine.Worker.pushMaxBytes` (2 MiB). A line that still reaches the parent's cap
 (16 MiB) is cut there; the file's diagnostics then show
-{name}`Ideil.Engine.Supervised.lostMessagesDiag`, so no message is lost without a trace, and the busy
+{name}`Ideil.Engine.Supervised.lostMessagesDiag`, so no message is lost without a trace, and the
+busy
 state that line carried ends with it (`busy` and the progress line cleared).
 
 ## The Shared-Runtime Worker
@@ -347,7 +348,8 @@ engine; the message names the library's file and the loader's reason
 The launcher's loads read no `DYLD_` variable: IDEiL starts it with every `DYLD_` variable
 removed from its environment ({name}`Ideil.Engine.SharedRuntime.loaderEnv`), and the launcher
 itself refuses to run when one is set (exit status 70). The blueprint site generator, which loads
-the generator library the same way, is started the same way. `IDEIL_WORKER_RUNTIME=builtin` chooses the built-in engine from the start;
+the generator library the same way, is started the same way. `IDEIL_WORKER_RUNTIME=builtin` chooses
+the built-in engine from the start;
 in the test build `IDEIL_WORKER_EXE` names a worker program of one's own; the product ignores it.
 
 A plugin's code runs inside the worker: a crash in it ends that document's worker only, which the
@@ -547,7 +549,8 @@ Which server it starts is the workspace's *route* ({name}`Ideil.Project.route`),
 
 Lake never runs under another toolchain than the project's, and no server runs a toolchain it
 inherited from IDEiL's environment. Every server and every Lake call gets
-{name}`Ideil.Project.toolchainEnv`: the variables through which Lean and Lake pick another toolchain,
+{name}`Ideil.Project.toolchainEnv`: the variables through which Lean and Lake pick another
+toolchain,
 worker or search path ({name}`Ideil.Project.toolchainVars`: `LEAN_WORKER_PATH`, `LAKE`,
 `LAKE_HOME`, `LAKE_OVERRIDE_LEAN`, `LEAN`, `LEAN_GITHASH`, `LEAN_PATH`, `LEAN_SRC_PATH`) are
 cleared and `LEAN_SYSROOT` is set to the toolchain's root; the server's own environment is
@@ -663,7 +666,8 @@ crash within that time stops it with {name}`Ideil.Engine.External.Limits.workerC
 document's status is `EngineStatus.stopped`, which the bridge shows as `✗ stopped`, never as
 checked, with no goals (`Local.stopped`, `stoppedGoalsNote`); its note is shown once
 (`stopNoted`), also for a document that stopped while hidden, when it is shown. Every request about
-a stopped document, Beam's too, is answered `failed` with {name}`Ideil.Engine.External.stoppedReason`
+a stopped document, Beam's too, is answered `failed` with
+{name}`Ideil.Engine.External.stoppedReason`
 at once by `callDoc` instead of waiting for its deadline, and
 {name}`Ideil.Engine.External.waitIdle` returns; the server runs on, so this is no engine error and
 no restart. `callDocWith` returns the document a request was asked for, so a late answer is

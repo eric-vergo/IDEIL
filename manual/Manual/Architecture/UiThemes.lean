@@ -180,7 +180,8 @@ digest of the slot colours and one of the recipe lines as Save wrote them), show
 recipe lines were edited by hand: then the recipe wins, the theme is derived from it and nothing
 becomes an override (`Contents.recipeEdited`); when both sides changed the slot lines win and the
 launch message says both were edited (`Contents.bothEdited`). A file without the line, or with one
-that is not understood, loads as if a slot line had been edited. A `#@` line that is too long, holds a control,
+that is not understood, loads as if a slot line had been edited. A `#@` line that is too long, holds
+a control,
 direction-changing or invisible character ({name}`Ideil.Project.ThemeFile.hostileChar`), comes past
 the line cap or is not understood is rejected by its number, and the rest of the file still loads;
 without the `#@ recipe 1` line a file has no recipe and its `#@` lines are plain comments.
@@ -315,7 +316,8 @@ palette-relative colours kept, and underlines the selection's reach: the element
 it alone is nudged, which are those of the selection's channels and of the values that follow them
 through links ({name}`Ideil.UI.ThemePreview.reachChannels`, from
 {name}`Ideil.UI.ThemeRecipe.readsCh` and {name}`Ideil.UI.ThemeRecipe.followers`; the reach's key
-records them, `ReachKey.follow`). Two pure jobs run off the main thread: `AppJob.themeOwner` decodes the visible
+records them, `ReachKey.follow`). Two pure jobs run off the main thread: `AppJob.themeOwner` decodes
+the visible
 scene's owner column, merged only into a map of the same shape while its owner key is current, and
 `AppJob.themeProbe` measures the pairs of every scene at the reference size of the front end in
 use, kept while their probe keys are current. A colour edit that changes neither key re-scores every

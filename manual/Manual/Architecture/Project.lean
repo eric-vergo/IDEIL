@@ -316,8 +316,10 @@ in place of their files' declarations. A burst of keys while a search runs is an
 newest query. The picker then orders the rows as VS Code does: by VS Code's own fuzzy score
 ({api}`Ideil.UI.FuzzyScore`, ported from Code-OSS and checked value for value against VS Code's
 scorer; a symbol query is prepared once, `FuzzyScore.symbolQuery`, and scored with
-`symbolScoreIn?`, at most `maxQueryLen` characters), then by name. The fuzzy matchers give up at once
-on a query longer than the candidate (`Fuzzy.score`, `pathScore`). A row from a file edited since its
+`symbolScoreIn?`, at most `maxQueryLen` characters), then by name. The fuzzy matchers give up at
+once
+on a query longer than the candidate (`Fuzzy.score`, `pathScore`). A row from a file edited since
+its
 build (saved after it, or unsaved in a tab) is marked `(edited since its build)`, and an open file
 reached through a link is listed once. The search step runs on every tick
 (`EngineBridge.pollWsTick`, not inside `Hooks.poll`), and a finished search wakes the frame loop
@@ -339,7 +341,8 @@ tree, index or object store, add configuration or start another program are remo
 user's name), and four settings make it a good citizen: `GIT_LITERAL_PATHSPECS=1`, so a path is
 always a path and never a pattern; `GIT_OPTIONAL_LOCKS=0`, so `status` never takes the index lock
 away from a `git` the user is running in the terminal panel; `LC_ALL=C`, so its output can be
-parsed; and `GIT_TERMINAL_PROMPT=0`, so it never waits for a password. Paths are passed relative to the root, so `/tmp` against
+parsed; and `GIT_TERMINAL_PROMPT=0`, so it never waits for a password. Paths are passed relative to
+the root, so `/tmp` against
 `/private/tmp` on macOS never matters. When `git` is missing, the editor turns the git features off
 for the session once instead of reporting an error on every refresh. Parsing the output is pure and
 lives with the user interface's git model.

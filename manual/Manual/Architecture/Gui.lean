@@ -164,7 +164,8 @@ the answer finished (`EngineBridge.answerWake`, `answerWoke`; `Raylib.rlWake`, t
 what changed of the window's title, appearance (light or dark, from the theme), palette and pointer
 shape; it builds the frame's hit map, composes the screen ({name}`IdeilGui.screenOf`, the
 window's pure frame `Draw.frame`: the cells, the pixel chrome with the theme designer's preview
-embedded, a tooltip), draws it, records it for the scripted runs' probes (in the test build only: `IdeilGui.Probe`
+embedded, a tooltip), draws it, records it for the scripted runs' probes (in the test build only:
+`IdeilGui.Probe`
 keeps presented frames only when `Probe.wanted`; the product keeps none), and makes the native web
 views follow ({ref "arch-gui-web"}[Web Tabs]).
 
@@ -194,7 +195,8 @@ format is in the module docstring of `IdeilGui.FrameTrace`).
 
 Scroll events reach the reducer one by one, each with its own size: `c/ideil_gui_mbtn.c` queues
 every GLFW scroll callback with its offsets (in hundredths, `hund`, whose Lean model is
-`IdeilGui.Mouse.wheelHund`: a NaN offset is no step), `IdeilGui.Mouse.decode` makes one mouse event of each
+`IdeilGui.Mouse.wheelHund`: a NaN offset is no step), `IdeilGui.Mouse.decode` makes one mouse event
+of each
 (an event over both axes on its larger axis, the other kept as `Mouse.cross`), `Ideil.UI.update`
 gives it to the wheel's notch-or-trackpad classifier first, and every scrollable surface turns it
 into rows through `State.wheelRows` (`Ideil.UI.Wheel`: VS Code's 50 points a notch, a

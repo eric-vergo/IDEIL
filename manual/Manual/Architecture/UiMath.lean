@@ -140,7 +140,8 @@ out into the same cache.
 Looking at a formula costs a bounded amount, whatever its source holds
 ({name}`Ideil.UI.TexMath.layout`; the reasons are IDEiL's, `IDEiL: formula too large to draw (…)`,
 {name}`Ideil.UI.TexMath.tooLarge`): every size the formula writes is cut to
-{name}`Ideil.UI.TexMath.maxSizeEm` (100 em, KaTeX's `maxSize`, LeAnTeX's `Settings.maxSize`); a source
+{name}`Ideil.UI.TexMath.maxSizeEm` (100 em, KaTeX's `maxSize`, LeAnTeX's `Settings.maxSize`); a
+source
 longer than {name}`Ideil.UI.TexMath.maxSourceChars` (10,000 characters) or macros expanding past
 {name}`Ideil.UI.TexMath.maxTokens` (20,000 tokens, `Settings.maxTokens`) is rejected; so is a layout
 wider or higher than {name}`Ideil.UI.TexMath.maxExtentEm` (1,000 em, the lines stacked as

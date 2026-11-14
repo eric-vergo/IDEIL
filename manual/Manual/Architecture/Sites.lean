@@ -202,7 +202,8 @@ dependency, loopback only. {name}`Ideil.Project.Serve.listen` serves the files u
   inline script in a page's body never runs, with WebAssembly allowed; no script in attributes, no
   plugins, no frames in or around the page, no form submissions, the base address fixed to the
   site. Every response also carries `X-Content-Type-Options: nosniff`, so a file is never run as
-  another type than its extension names. The served pages work under it; two things a page did otherwise are left out in IDEiL: a
+  another type than its extension names. The served pages work under it; two things a page did
+  otherwise are left out in IDEiL: a
   click on the backdrop behind Verso's contents panel in a narrow window no longer closes the panel
   (its toggle does), and the Language Reference's "Live" links do nothing (its Open in Scratchpad
   links remain). The measured choices are in the decision records.

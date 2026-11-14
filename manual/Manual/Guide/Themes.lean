@@ -427,7 +427,8 @@ edited by hand:
 
 A file without the digest line is read as if a colour line had been edited. A `#@` line that is
 damaged, too long or holds control characters is skipped and counted in the start-up message; the
-rest of the theme still loads. A theme made as a light and dark pair says so with `#@ pair = on`, and one that
+rest of the theme still loads. A theme made as a light and dark pair says so with `#@ pair = on`,
+and one that
 follows the macOS appearance with `#@ follow = on`; the colour lines are those of the mode you saved
 in. A file without these lines holds a theme's colours only.
 

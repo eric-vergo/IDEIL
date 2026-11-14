@@ -126,7 +126,8 @@ are `pick.close:<k>` (a quick-pick row's `×`) and `gutter.mark:<line>` (the dia
 shown line, 1-based); among the probe keys `image` (`fit`, `300%`), `scroll` (the focused editor's
 first shown line, 1-based), `cell` (the editor font's cell in hundredths of a point) and `masks`
 (`masks N bytes B evicted E refused R within caps`, the formula mask store). `masks <n> <w> <h>`
-stores masks of that size, and `web <id> flood <n> <link>` (test build only: `ideil_gui_webview_flood`
+stores masks of that size, and `web <id> flood <n> <link>` (test build only:
+`ideil_gui_webview_flood`
 in `c/ideil_gui_testhooks.c`, a stand-in in `c/ideil_gui_nohooks.c`) queues in one native call `n`
 lines a page could cause in bulk, then a press in the page and a jump to `link`, which the web
 gate's flow ends with. A `quit` step repeats its Ctrl-Q confirmation every 30 frames, at most ten
@@ -342,7 +343,8 @@ tag := "arch-testing-gates"
   Two static checks of the code's shape. `scripts/walk-check.py` names every place in the code that
   lists a directory and fails on one it does not know, so every tree walk goes through
   `Ideil.Project.Tree.walkWith` and its link rules ({ref "arch-project-files"}[Files, Quick
-  Open and Search]). `scripts/gui-flow-check.py` keeps the scripted GUI flows honest from their text:
+  Open and Search]). `scripts/gui-flow-check.py` keeps the scripted GUI flows honest from their
+  text:
   no step aims at a window position (a named target, with an offset if needed), a flow that acts has
   at least one `expect`, an `expect` pattern has no run of spaces (the parser joins a step's words
   with one space), a `*_mouse.txt` flow is mouse-only, a flow that puts a page's code into the
@@ -421,7 +423,7 @@ that does not measure the machine.
 The engine suite's scheduling checks (`ideil-engine-test --spawn-class`, the pool bridge) measure
 the class a child runs at; they fail with the reason at a raised nice level, which is where a shell
 detached with `&` puts its jobs, so a gate is started as an ordinary command. The parity runner's
-idle-CPU row (M10) is refused at a raised nice level the same way. The smoke flow `child_fds` and
+idle-CPU row is refused at a raised nice level the same way. The smoke flow `child_fds` and
 `tests/pty/test_child_fds.py` check that a child gets only its three descriptors and that a build
 ends with the editor.
 

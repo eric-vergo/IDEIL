@@ -97,7 +97,8 @@ appending), `readSome`, `readToEnd`, `writeAll` (looping over short writes), `se
 
 Settings files are written whole to a temporary file of their own, flushed to the disk and renamed
 over the target (see {ref "arch-project-config"}[Settings Files]); that policy lives with the
-settings code, built from `Rt.IO.writeDurable`. Editor documents are written in place, after the check that the file did
+settings code, built from `Rt.IO.writeDurable`. Editor documents are written in place, after the
+check that the file did
 not change on disk ({ref "arch-core-document"}[Files on Disk]).
 
 # Processes
