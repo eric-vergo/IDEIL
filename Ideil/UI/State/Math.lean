@@ -54,8 +54,10 @@ def revealed (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Bool :=
   spanRevealed sp s.buf.cur s.selection? s.mathTouch s.scrollCol
 
 /-- KaTeX's message as the hover and the block row show it: `KaTeX: ` once (KaTeX's own messages
-start with `KaTeX parse error: `). -/
+start with `KaTeX parse error: `); IDEiL's own (a formula too large to draw,
+`TexMath.tooLarge`, which starts with `IDEiL: `) as it is. -/
 def mathErrorText (e : String) : String :=
+  if e.startsWith "IDEiL: " then e else
   let e := (e.dropPrefix? "KaTeX parse error: ").map (·.toString) |>.getD e
   let e := (e.dropPrefix? "KaTeX: ").map (·.toString) |>.getD e
   s!"KaTeX: {e}"
@@ -134,6 +136,18 @@ def mathError? (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Option String :
 /-- Cells of `cellW` (points × 100) that `w` hundredths of a point take (at least 1). -/
 def cellsOfPt100 (w cellW : Nat) : Nat := max 1 ((w + cellW - 1) / max cellW 1)
 
+/-- The most rows a formula takes: the editor's block rows of a display formula, and a formula's
+rows in a pane (the Markdown preview, the infoview); a taller one is cut at them (`cutRows`), as a
+wide one is cut at the pane, so a pane's rows stay bounded whatever a formula's height. -/
+def mathRowsMax : Nat := 200
+
+/-- `clip` (cells) cut to the rows `[y, y + h)`: what a formula taller than its rows is drawn
+in. -/
+def cutRows (clip : Option (Nat × Nat × Nat × Nat)) (y h : Nat) : Option (Nat × Nat × Nat × Nat) :=
+  clip.map fun (cx, cy, cw, ch) =>
+    let top := max cy y
+    (cx, top, cw, min (cy + ch) (y + h) - min (min (cy + ch) (y + h)) top)
+
 /-- The cells a concealed span takes: the width LeAnTeX laid it out at, else the Unicode
 approximation's (`placeholderCells`). -/
 def mathCells (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Nat :=
@@ -146,7 +160,7 @@ def mathCells (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Nat :=
 one. -/
 def mathBlockRows (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Nat :=
   match s.mathShown? sp, s.pxGeom with
-  | some (l, em), some g => cellsOfPt100 (l.extent em) g.cellH
+  | some (l, em), some g => min mathRowsMax (cellsOfPt100 (l.extent em) g.cellH)
   | _, _ => 1
 
 /-- The ops of the formula LeAnTeX draws for span `sp` (`none` when it does not draw it). -/
@@ -178,7 +192,7 @@ def mathLook? (s : State) : Option Infoview.MathLook :=
         let em := s.texEmFor l display
         let br := if display then #[] else breakCells (l.sizedAt em s.mathDpi) g.cellW
         .drawn (TexMath.key tex display) (cellsOfPt100 (l.widthAt em) g.cellW)
-          (cellsOfPt100 (l.extent em) g.cellH) br
+          (min mathRowsMax (cellsOfPt100 (l.extent em) g.cellH)) br
       | .error e => .failed e
 
 /-- A fingerprint of what `mathLook?` answers: the geometry and the generation of the formulas'
@@ -229,7 +243,11 @@ def mathOverRow (s : State) (scr : Ideil.Term.Screen) (spans : Array (Nat × Nat
             let place := if !inl then 2 else if whole && !wide then 1 else 9
             let z := if whole then z else
               { z with ops := z.piece xa xb, width := xb - min xb xa }
-            let d := s.texDraw z dx y dw dh place (if wide || !whole then rowClip else clip)
+            let cl := if wide || !whole then rowClip else clip
+            -- a display formula taller than its rows (`mathRowsMax`) is cut at them
+            let cellH := (s.pxGeom.map (·.cellH)).getD 1
+            let cl := if !inl && z.ascent + z.descent > dh * cellH then cutRows cl y dh else cl
+            let d := s.texDraw z dx y dw dh place cl
             scr := { scr with formulas := scr.formulas.push d }
           | none => pure ()
         | none => pure ()

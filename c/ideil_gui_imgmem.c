@@ -63,12 +63,12 @@ LEAN_EXPORT lean_obj_res ideil_gui_image_mem_has(b_lean_obj_arg key, lean_obj_ar
   __block int i; MAIN(i = find(lean_string_cstr(key)); if (i >= 0) g_e[i].used = ++g_tick;); return lean_io_result_mk_ok(lean_box(i >= 0)); }
 /* The store's entries, bytes, entries evicted and masks refused (since the start). */
 LEAN_EXPORT lean_obj_res ideil_gui_image_mem_stats(lean_obj_arg w) {
-  __block uint32_t v[4];
-  MAIN(int n = 0; for (int i = 0; i < NENT; i++) n += g_e[i].used != 0;
-    v[0] = (uint32_t)n; v[1] = (uint32_t)g_bytes; v[2] = g_evicted; v[3] = g_refused;);
-  lean_object *a = lean_mk_empty_array();
-  for (int i = 0; i < 4; i++) a = lean_array_push(a, lean_box_uint32(v[i]));
-  return lean_io_result_mk_ok(a); }
+  __block uint32_t n = 0, b = 0, e = 0, r = 0;
+  MAIN(for (int i = 0; i < NENT; i++) n += g_e[i].used != 0;
+    b = (uint32_t)g_bytes; e = g_evicted; r = g_refused;);
+  lean_object *a = lean_array_push(lean_mk_empty_array(), lean_box_uint32(n));
+  a = lean_array_push(lean_array_push(a, lean_box_uint32(b)), lean_box_uint32(e));
+  return lean_io_result_mk_ok(lean_array_push(a, lean_box_uint32(r))); }
 static int tex(Ent *e) {  /* the entry's texture uploaded on its first draw; 0 without one (its bytes then go) */
   if (!e->tex.id && e->px) {
     Image im = {e->px, e->w, e->h, 1, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};

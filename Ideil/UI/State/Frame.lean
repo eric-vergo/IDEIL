@@ -201,11 +201,25 @@ def texEnsure (s : State) (tex : String) (display : Bool) : State :=
         { s with texCache := s.texCache.insert k (.ok (l.ensure em dpi)) }
     | _, _ => { s with texCache := s.texCache.insert k (.ok (l.ensure em dpi)) }
 
+/-- The formulas on rows `[first, first + n)` of a pane's rows (`spans`: `Infoview.Built.spans`,
+the Markdown preview's or the infoview's) laid out (`texEnsure`), so that a frame drawing those
+rows finds them in `texCache` whatever the cache dropped. -/
+def texEnsureRows (s : State) (spans : Array (Array (Nat × Nat × SpanRef)))
+    (first n : Nat) : State := Id.run do
+  let mut s := s
+  for i in [first:first + n] do
+    for (_, _, ref) in spans.getD i #[] do
+      if ref.isMath then
+        if let some (t, d) := ref.name?.bind TexMath.ofKey? then s := s.texEnsure t d
+  return s
+
 /-- The formulas of the active tab that the next frame draws laid out (`texEnsure`): the editor's
 from the first row on screen to the rows after the text area, line by line, so that the block rows
 a line's display formulas take are known before the rows below it are counted; a Markdown
-preview's, once after each render (unless it has more than half of `texKeep`). The work is the
-lines on screen, whatever the document's length. Past `texKeep` formulas the cache starts over.
+preview's, all once after each render (unless it has more than half of `texKeep`), and those of
+its rows on screen in every frame (`texEnsureRows`: after the cache started over, and in a preview
+of more formulas). The work is the lines on screen, whatever the document's length. Past `texKeep`
+formulas the cache starts over.
 The caret is kept on screen when new block rows above it pushed it off. -/
 def prepareTexGroup (s : State) : State := Id.run do
   if !s.mathLeanOn || !s.mathPreview then return s
@@ -224,6 +238,12 @@ def prepareTexGroup (s : State) : State := Id.run do
     if 2 * s.cur.md.math.size ≤ texKeep then
       for (t, d) in s.cur.md.math do s := s.texEnsure t d
     s := s.modifyDoc fun d => { d with md := { d.md with texWarm := true } }
+  if s.cur.kind.isMarkdown then
+    -- the rows on screen, as the preview's painter takes them (`RunMarkdown.layoutAt`)
+    let l := layout s
+    let md := s.cur.md
+    if l.text.w == md.width && samePtr md.layFor md.rows then
+      s := s.texEnsureRows md.built.spans s.scrollLine l.text.h
   if s.texCache.size == n0 || !s.mathActive then return s
   let p := s.buf.cur
   let th := (layout s).text.h
@@ -241,7 +261,13 @@ def prepareInfoLay (s : State) : State := Id.run do
   let w := rc.w - 1
   let l := s.infoLine
   let st := s.infoState
-  if st.layFits s.theme w s.diagnostics l then return s
+  if st.layFits s.theme w s.diagnostics l then
+    -- fitted by value only (equal arrays sent again): the kept layout takes the new objects, so
+    -- later frames compare pointers
+    let s := match st.lay?.bind (·.refresh? st w s.diagnostics) with
+      | some c => s.modifyDoc fun d => { d with info := { d.info with lay? := some c } }
+      | none => s
+    return infoRowsLaid s rc.h w
   let mut s := s
   -- the messages' formulas laid out first, so that the rows know their cells
   let fs := if st.look?.isSome then Infoview.messageFormulas st.messagesAt else #[]
@@ -249,7 +275,18 @@ def prepareInfoLay (s : State) : State := Id.run do
     for (t, d) in fs do s := s.texEnsure t d
   let st := s.infoState
   let lay := Infoview.Lay.make st s.theme w s.diagnostics l
-  return s.modifyDoc fun d => { d with info := { d.info with lay? := some lay } }
+  return infoRowsLaid (s.modifyDoc fun d => { d with info := { d.info with lay? := some lay } })
+    rc.h w
+where
+  /-- The formulas of the infoview's rows on screen (the title row and the body rows from the
+  scroll, as `drawInfoview` takes them) laid out (`texEnsureRows`), `h` rows `w` cells wide. -/
+  infoRowsLaid (s : State) (h w : Nat) : State :=
+    let st := s.infoState
+    if !s.mathLeanOn || st.look?.isNone then s else
+    let b := Infoview.buildAll st s.theme w
+    let body := b.rows.size - min b.rows.size 1
+    let first := 1 + min st.scroll (body - min body (h - 1))
+    (s.texEnsureRows b.spans 0 1).texEnsureRows b.spans first (h - min h 1)
 
 /-- `(top, sub)` over rows of `h`: `sub` brought below `h` by moving `top` on by the whole rows in
 it (the normal form of a position whose row height shrank under it). -/

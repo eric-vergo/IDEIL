@@ -454,6 +454,9 @@ private def drawMathBlockRow (scr : Screen) (s : State) (l : Layout) (r line k :
     | some z, _ =>
       let clip := some (l.text.x, l.text.y, l.text.w, l.text.h)
       let (y, w, h) := (l.text.y + r, right - x, s.mathBlockRows sp)
+      -- a formula taller than its block rows (`State.mathRowsMax`) is cut at them
+      let cellH := (s.pxGeom.map (·.cellH)).getD 1
+      let clip := if z.ascent + z.descent > h * cellH then State.cutRows clip y h else clip
       { scr with formulas := scr.formulas.push (s.texDraw z x y w h 2 clip) }
     | none, some e =>
       scr.putStr (l.text.y + r) x (State.mathErrorText e)

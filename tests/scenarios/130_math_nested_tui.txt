@@ -1,0 +1,15 @@
+# The terminal's Unicode approximation of formulas nested 15,000 deep (QA review of the math preview: what
+# looking at a formula may cost). A Markdown file of one line each of nested `\sqrt[` indices, nested
+# `\frac`s without braces and nested braces (about 150,000 characters each) opens and draws, a key is
+# typed and shown, and the app is alive: the approximation counts each nesting level (an index, a command
+# as an argument, a group) and shows the source past 32 of them, so a frame costs time linear in a line's
+# length and the recursion stays shallow (the terminal's main stack).
+copy $FIXTURES/ok.lean $TMP/unused.lean
+run python3 -I -c "b=chr(92); n=15000; nl=chr(10); open('deep.md','w').write('Roots \$'+(b+'sqrt[')*n+'x'+']{y}'*n+'\$ end'+nl+nl+'Fracs \$'+(b+'frac')*n+'x'+' y'*n+'\$ end'+nl+nl+'Braces \$'+'{'*n*5+'x'+'}'*n*5+'\$ end'+nl+nl+'After the formulas.'+nl)"
+timeout 20
+open $TMP/deep.md 100x30
+expect After the formulas
+type Q
+expect_row 1 Q
+expect_row -1 Ln 1, Col 2
+assert_alive
