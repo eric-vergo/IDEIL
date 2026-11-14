@@ -67,9 +67,9 @@ def insertNewline (b : Buffer) : Buffer :=
   let n := if blankLeft then leadingSpaces line else newlineIndent b p
   let l := if blankLeft then "" else String.ofList left
   let r := spaces n ++ String.ofList right
-  let before := b.lines.extract 0 p.line
-  let after := b.lines.extract (p.line + 1) b.lines.size
-  ({ b with lines := before ++ #[l, r] ++ after }).setCursor ⟨p.line + 1, n⟩
+  -- one copy of the line array at most (none when it is not shared), not three
+  ({ b with lines := (b.lines.insertIdxIfInBounds (p.line + 1) r).set! p.line l }).setCursor
+    ⟨p.line + 1, n⟩
 
 /-- Backspace: inside the leading whitespace (only spaces left of the cursor, not at column 0)
 delete back to the previous 2-column stop; otherwise a plain backspace. -/

@@ -160,6 +160,54 @@ def outlineChecks (check : Check) (s : State) : IO Unit := do
   check "large file of declarations: the frame adopting the outline's answer costs at most 2 × a \
     keystroke frame" ok d
 
+/-- The per-line caches' splices done in place (`Chars.insertAfter`, `Chars.deleteAt`) and the
+buffer's line splits and joins done with one copy (`Buffer.backspace`, `Buffer.delete`,
+`Indent.insertNewline`) give what the copying versions gave, on every place of short arrays. -/
+def spliceChecks (check : Check) : IO Unit := do
+  let refIns (a : Array Nat) (ln k : Nat) : Array Nat :=
+    let p := min (ln + 1) a.size
+    a.extract 0 p ++ Array.replicate k 99 ++ a.extract p a.size
+  let refDel (a : Array Nat) (ln k : Nat) : Array Nat :=
+    let p := min (ln + 1) a.size
+    a.extract 0 p ++ a.extract (p + k) a.size
+  let mut bad : Array String := #[]
+  for n in [0:7] do
+    let a := Array.range n
+    for ln in [0:n + 2] do
+      for k in [0:5] do
+        if Ideil.Lang.Chars.insertAfter a ln k 99 != refIns a ln k then
+          bad := bad.push s!"insert n={n} ln={ln} k={k}"
+        if Ideil.Lang.Chars.deleteAt a ln k != refDel a ln k then
+          bad := bad.push s!"delete n={n} ln={ln} k={k}"
+  check "per-line caches: the in-place insert and delete give the copying versions' arrays"
+    bad.isEmpty s!"{bad}"
+  let lines := #["def a := 1", "  have h := 2", "", "theorem t : True := by", "  trivial"]
+  let mut bufBad : Array String := #[]
+  for l in [0:lines.size] do
+    for c in [0:(lines[l]!.length + 1)] do
+      let b := (Buffer.ofLines lines).setCursor ⟨l, c⟩
+      let nl := Ideil.Edit.Indent.insertNewline b
+      let left := String.ofList (lines[l]!.toList.take c)
+      if nl.lines.size != lines.size + 1 || nl.lines.extract 0 l != lines.extract 0 l ||
+          nl.lines.extract (l + 2) nl.lines.size != lines.extract (l + 1) lines.size ||
+          !(nl.lines[l]! == left || (nl.lines[l]! == "" && left.all (· == ' '))) then
+        bufBad := bufBad.push s!"Enter at {l}:{c}: {nl.lines}"
+      let bs := b.backspace
+      if c == 0 && l > 0 then
+        if bs.lines != (lines.extract 0 (l - 1)).push (lines[l - 1]! ++ lines[l]!) ++
+            lines.extract (l + 1) lines.size || bs.cur != ⟨l - 1, lines[l - 1]!.length⟩ then
+          bufBad := bufBad.push s!"Backspace at {l}:0: {bs.lines}"
+      let dl := b.delete
+      if c == lines[l]!.length && l + 1 < lines.size then
+        if dl.lines != (lines.extract 0 l).push (lines[l]! ++ lines[l + 1]!) ++
+            lines.extract (l + 2) lines.size || dl.cur != ⟨l, c⟩ then
+          bufBad := bufBad.push s!"Delete at {l}:{c}: {dl.lines}"
+  check "buffer: Enter, Backspace at a line start and Delete at a line end split and join lines as \
+    before (one copy of the line array)" bufBad.isEmpty s!"{bufBad}"
+
+/-- The checks of this module that measure nothing (`spliceChecks`). -/
+def run (check : Check) : IO Unit := spliceChecks check
+
 /-- Runs the checks of this module (one timing unit: each bounds one measured time by another of
 the same run). -/
 def timing (check : Check) : IO Unit := do

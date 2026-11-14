@@ -988,6 +988,7 @@ def main : IO UInt32 := units% do
   FarJump.timingWithKeys ck
   -- FX-FE2c begin
   -- a timing unit: a 500,001-line file of declarations with the chrome on, by the caret's line
+  LargeFileChrome.run ck
   LargeFileChrome.timing ck
   -- FX-FE2c end
   -- resident blueprint builds (LeanTests/R6S5Resident.lean)

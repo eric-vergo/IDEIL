@@ -205,9 +205,9 @@ def backspace (b : Buffer) : Buffer :=
   else if p.line > 0 then
     let prev := b.getLine (p.line - 1)
     let joined := prev ++ b.getLine p.line
-    let before := b.lines.extract 0 (p.line - 1)
-    let after := b.lines.extract (p.line + 1) b.lines.size
-    ({ b with lines := before ++ #[joined] ++ after }).setCursor ⟨p.line - 1, lineLen prev⟩
+    -- one copy of the line array at most (none when it is not shared), not three
+    ({ b with lines := (b.lines.eraseIdxIfInBounds p.line).set! (p.line - 1) joined }).setCursor
+      ⟨p.line - 1, lineLen prev⟩
   else b.setCursor p
 
 /-- Delete the character under the cursor, joining with the next line at EOL. -/
@@ -220,9 +220,7 @@ def delete (b : Buffer) : Buffer :=
     ({ b with lines := b.lines.set! p.line s }).setCursor p
   else if p.line + 1 < b.lineCount then
     let joined := line ++ b.getLine (p.line + 1)
-    let before := b.lines.extract 0 p.line
-    let after := b.lines.extract (p.line + 2) b.lines.size
-    ({ b with lines := before ++ #[joined] ++ after }).setCursor p
+    ({ b with lines := (b.lines.eraseIdxIfInBounds (p.line + 1)).set! p.line joined }).setCursor p
   else b.setCursor p
 
 /-! ## Ranges and words -/
