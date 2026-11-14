@@ -315,8 +315,9 @@ including the places where two similar-looking functions must stay different.
   lighter or the darker side of a background; it tests the rounded 8-bit colour, so the answer still
   holds when written as hex, and it says when even white or black falls short. Colour-blindness
   simulation applies a 3×3 matrix in linear light ({name}`Ideil.Core.Color.simulateWith`); the
-  matrices themselves are not included yet ({name}`Ideil.Core.Color.simulate?` answers `none`)
-  until the terms of the published values are cleared.
+  matrices themselves are not included ({name}`Ideil.Core.Color.simulate?` answers `none`): the
+  published values come without stated terms of use, and the theme designer has no
+  colour-blindness view.
 
 ```lean (name := corePathEx)
 open Ideil.Core in
@@ -386,8 +387,8 @@ tag := "arch-core-modules"
 
 : {api}`Ideil.Core.Color`
 
-  OKLab and OKLCH, gamut mapping, WCAG 2 contrast, the lightness solver, colour-blindness
-  simulation.
+  OKLab and OKLCH, gamut mapping, WCAG 2 contrast, the lightness solver, the machinery of a
+  colour-blindness simulation (no matrices).
 
 : {api}`Ideil.Core.Regex`
 
