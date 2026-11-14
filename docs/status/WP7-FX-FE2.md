@@ -25,6 +25,14 @@ scratch programs `/tmp/rev-rv-fe2-{verify,lean,work}`. Scratch of this package: 
 ## Steps
 
 - [x] 0. worktree, symlinks, `.lake` clones; status file
+- [x] 1. `29cdb84c` panel lists: `State.panelViewNorm` in `prepareFrame`; a replaced list drops the view
+- [x] 2. `2ebb8224` job numbers (`State.jobSeq`, `nextJob`) for the catch-up and both outline tasks,
+      answers matched by job only (also A7); fuzz edit-caches reopens the file (planted fault: caught after
+      536 inputs, case kept in `tests/fixtures/fuzz/edit-caches/`)
+- [x] 3. `22750a16` eases: due at the tick, advanced after the batch (`State.afterEvents`, called by
+      `applyEvents`); runs checked by `postRun` (routing and `surfaceOwner`); the editor's ease keyed by
+      (group, path), ended at its target on its document (planted fault: advance at the tick fails both press
+      checks)
 
 ## Docs to write
 
