@@ -326,7 +326,16 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   let switching := loc.switchWanted || (← br.sh.opEpoch.get) < loc.switchEpoch
   -- 1. scheduled or forced restart
   if let some t := loc.restartAt then
-    if now ≥ t && !(← br.sh.opBusy.get) && !switching then
+    -- workspace trust asked again first, the path made canonical now: a trusted folder replaced
+    -- by a link to an untrusted one is in restricted mode at the restart, as at a fresh open
+    if now ≥ t && !(← br.sh.opBusy.get) && !switching && !(← engineAllowed loc.path) then
+      closeMember br (← docKey loc.path).toString
+      runOp br fun eng? => do
+        if let some e := eng? then e.shutdown
+        detach br
+      loc := { loc with restartAt := none, pending := false, noEngine := true,
+                        noEngineShown := false, restricted := true }
+    else if now ≥ t && !(← br.sh.opBusy.get) && !switching then
       -- unsent edits ride along with the restart
       let edited := loc.pending
       let v := loc.version + 1

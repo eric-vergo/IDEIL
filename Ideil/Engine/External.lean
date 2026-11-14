@@ -97,6 +97,9 @@ structure Config where
   /-- The project's toolchain as the status bar tags it (`v4.8.0`), for the messages about what
   its server does not answer; empty for IDEiL's own. -/
   toolchain : String := ""
+  /-- Asked before every server start, the first and every restart: it throws when no server
+  may start now (the folder's workspace trust), after the old server was killed. -/
+  gate : IO Unit := pure ()
 
 /-- The connection to one server: its `Client.Link` (generation, liveness, exit code), the child
 and the parent's end of its stdin. -/
@@ -519,6 +522,7 @@ def kill (st : State) : IO Unit := do
 /-- Spawns the server (through `Ideil.Rt.IO.spawn`) and performs the `initialize` handshake. -/
 def spawn (st : State) : IO Unit := do
   kill st
+  st.cfg.gate
   let gen ← st.client.nextGen
   let child ← Ideil.Rt.IO.spawn {
     cmd := st.cfg.leanCmd
