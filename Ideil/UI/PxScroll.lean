@@ -3,6 +3,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.PxSide
+import Ideil.UI.PxHover
+import Ideil.UI.PxHelp
 
 /-!
 # Overlay scrollbars and sashes in pixels
@@ -243,6 +245,132 @@ def press (s : State) (sl : Slider) (y : Nat) : State × Nat :=
   let s := dragTo s (layout s) sl (y - min y (th / 2))
   let t := (((sliders s).find? (·.pane == sl.pane)).map (·.thumb.y)).getD sl.thumb.y
   (s, min (y - min y t) (th - min th 1))
+
+/-! ### Sliders over a popup, a page or a section
+
+The OUTLINE section, the key reference, the hover and the completion list draw their own sliders
+(`PxSide.outlineThumb?`, `PxHelp.slider?`, `PxHover.hoverSlider?`, `PxHover.suggestSlider?`); the
+GUI shell's point pass drags them by the same rule as the panes' (`overlayEvents`, `posAt`), as VS
+Code's Outline view, hover and suggest widget let their scroll bars be dragged. -/
+
+/-- A slider the point pass drags. -/
+inductive Overlay
+  /-- The OUTLINE section's. -/
+  | outline
+  /-- The key reference's. -/
+  | help
+  /-- The hover's. -/
+  | hover
+  /-- The completion list's. -/
+  | suggest
+deriving BEq, Repr, Inhabited
+
+/-- The number `State.overlayDrag?` keeps for a slider. -/
+def Overlay.code : Overlay → Nat
+  | .outline => 0 | .help => 1 | .hover => 2 | .suggest => 3
+
+/-- The slider of a number `Overlay.code` gave. -/
+def Overlay.ofCode? : Nat → Option Overlay
+  | 0 => some .outline | 1 => some .help | 2 => some .hover | 3 => some .suggest | _ => none
+
+/-- A drawn slider of the point pass: its band and thumb in points, its surface's position and the
+deepest one, in points. -/
+structure OverlaySlider where
+  /-- Whose slider. -/
+  kind : Overlay
+  /-- The band the thumb moves in. -/
+  band : PxRect
+  /-- The thumb as drawn. -/
+  thumb : PxRect
+  /-- The surface's position in points. -/
+  pos : Nat
+  /-- The deepest position in points (positive). -/
+  mx : Nat
+deriving Inhabited
+
+/-- The sliders the point pass drags in the frame of `s` (only while nothing is drawn over them: no
+overlay over the OUTLINE section; the popups and the key reference are on top). -/
+def overlaySliders (s : State) (l : Layout := layout s) : Array OverlaySlider := Id.run do
+  let some p := l.px | return #[]
+  let mut out : Array OverlaySlider := #[]
+  if s.mode == .normal && s.overlay.isNone then
+    let hdr := PxSide.headerFlags s l
+    if let some t := PxSide.outlineThumb? s l p hdr then
+      let b := PxSide.outlineBody s l p hdr
+      let body := (Chrome.outlineRect s l).h - 1
+      let n := s.cur.symbols.size
+      let mx := (n - min n body) * VsM.rowH
+      let pos := min mx (Chrome.outlineScroll s body * VsM.rowH + PxSide.outlineSub s l)
+      if mx > 0 then
+        out := out.push { kind := .outline, band := { t with y := b.y, h := b.h }, thumb := t, pos, mx }
+  if let some (vm, hs) := PxHelp.frame? s l then
+    if let some b := hs.get? .box then
+      if let some (band, thumb) := PxHelp.slider? vm b then
+        let (pos, mx) := PxHelp.offsets vm b
+        out := out.push { kind := .help, band, thumb, pos, mx }
+  if let some hg := PxHover.hoverGeo? s l then
+    if let some (band, thumb) := PxHover.hoverSlider? hg then
+      out := out.push
+        { kind := .hover, band, thumb, pos := hg.off, mx := hg.flow.y - min hg.flow.y hg.view.h }
+  if let (some sg, some c) := (PxHover.suggestGeo? s l, s.completion?) then
+    if let some (band, thumb, pos, mx) := PxHover.suggestSlider? sg c then
+      out := out.push { kind := .suggest, band, thumb, pos, mx }
+  return out.filter (·.mx > 0)
+
+/-- `s` with the surface of slider kind `k` at `pos` points (clamped to its deepest, `mx`): the
+OUTLINE section's first row and the part of it, the key reference's likewise, the hover's points,
+the completion list's first row and the part of it (the selection stays). -/
+def setOverlay (s : State) (k : Overlay) (mx pos : Nat) : State :=
+  let pos := min pos mx
+  match k with
+  | .outline =>
+    let (k, sub) := RowScroll.ofPos VsM.rowH pos
+    { s with outlineScroll? := some k, outlineSub := sub }
+  | .help =>
+    let (t, sub) := RowScroll.ofPos PxHelp.rowH pos
+    { s with helpScroll := t, helpSub := sub }
+  | .hover =>
+    { s with hover? := s.hover?.map fun h => { h with scroll := 0, scrollPt := pos, maxPt := mx } }
+  | .suggest =>
+    match s.completion?, s.pxGeom with
+    | some c, some g =>
+      let (scroll, scrollSub) := RowScroll.ofPos (PxHover.lineH g) pos
+      { s with completion? := some { c with scroll, scrollSub } }
+    | _, _ => s
+
+/-- The GUI shell's drag of the sliders over a popup, a page or a section (`overlaySliders`), in
+points as the panes' (`press`, `dragTo`): a left press on a band grabs the thumb (or centres it on
+the press first), a drag keeps the grabbed point under the pointer, the release (or the next
+press) ends it; those events are taken, the others are left for the reducer. -/
+def overlayEvents (s : State) (ms : Array Ideil.Term.Mouse) : State × Array Ideil.Term.Mouse :=
+  ms.foldl (init := (s, #[])) fun (s, out) m =>
+    let s := if m.kind == .press then { s with overlayDrag? := none } else s
+    match m.pt, s.overlayDrag? with
+    | some (_, y), some (code, grab) =>
+      if m.kind == .release then ({ s with overlayDrag? := none }, out) else
+      if m.kind != .drag then (s, out.push m) else
+      match (Overlay.ofCode? code).bind fun k => (overlaySliders s).find? (·.kind == k) with
+      | some sl =>
+        let room := sl.band.h - min sl.band.h sl.thumb.h
+        let top := y - min y grab
+        (setOverlay s sl.kind sl.mx (posAt room sl.mx (top - min top sl.band.y)), out)
+      | none => (s, out)
+    | some (x, y), none =>
+      if m.kind != .press || m.button != .left then (s, out.push m) else
+      match (overlaySliders s).find? (·.band.contains x y) with
+      | none => (s, out.push m)
+      | some sl =>
+        let th := sl.thumb.h
+        if sl.thumb.y ≤ y && y < sl.thumb.y + th then
+          ({ s with overlayDrag? := some (sl.kind.code, y - sl.thumb.y) }, out)
+        else
+          -- off the thumb: centred on the press, then held
+          let room := sl.band.h - min sl.band.h th
+          let top := y - min y (th / 2)
+          let s := setOverlay s sl.kind sl.mx (posAt room sl.mx (top - min top sl.band.y))
+          let t := (((overlaySliders s).find? (·.kind == sl.kind)).map (·.thumb.y)).getD sl.thumb.y
+          ({ s with overlayDrag? := some (sl.kind.code, min (y - min y t) (th - min th 1)) }, out)
+    | none, _ => (s, out.push m)
 
 /-- The side bar's sash: the gap between its card and the editor card. -/
 def sideSash (p : PxLayout) : PxRect :=

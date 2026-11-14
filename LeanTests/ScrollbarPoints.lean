@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.PaneScroll
+import LeanTests.OutlineHelpScratch
 import LeanTests.ViewConsistency
 import LeanTests.VisibleDefects
 
@@ -19,7 +20,10 @@ reducer on a 1440 × 900 point scene, on the drawn sliders (`PxScroll.sliders`):
    up past its top; at every step the drawn thumb's top is within 1 point of where the pointer put
    it (the grab offset kept, clamped to the track) and never moves against the pointer;
 2. **track**: a press at seven heights of the track leaves the drawn thumb's centre within 1 point of
-   the press (clamped at the ends); a drag from there moves the thumb with the pointer;
+   the press (clamped at the ends); a drag from there moves the thumb with the pointer; the same
+   on the Markdown preview (the editor's slider) and, through the shell's point pass
+   (`PxScroll.overlayEvents`), on the sliders over the OUTLINE section, the key reference, the
+   hover and the completion list;
 3. **lists**: a press on a panel list's row after the wheel moved the list by part of a row selects
    the row drawn and leaves the list where it is drawn; a key that selects a row out of view
    reveals it;
@@ -55,64 +59,83 @@ def clampTo (v lo hi : Int) : Int := max lo (min hi v)
 /-- The distance of two numbers. -/
 def dist (a b : Int) : Nat := (a - b).natAbs
 
-/-- The drag check on `pane` of `s0`: grab the thumb at its centre, drag it in 1 point steps down
-to `slack` points past the track's end and back up to `slack` points past its top; the steps where
-the drawn thumb's top is more than 1 point from the pointer's place for it, or moved against the
-pointer. -/
-def dragSweep (s0 : State) (pane : Layout.ScrollPane) (slack : Nat := 20) :
+/-- A slider's band and drawn thumb in a state. -/
+abbrev Look := State → Option (PxRect × PxRect)
+
+/-- A left-button event of a kind at a point, applied to a state (the next frame). -/
+abbrev Step := State → MouseKind → Nat → Nat → State
+
+/-- The drawn slider of `pane` as a `Look`. -/
+def paneLook (pane : Layout.ScrollPane) : Look := fun s =>
+  (slider? s pane).map fun sl => (sl.band, sl.thumb)
+
+/-- The drag check on the slider `look` finds in `s0`, with events applied by `step`: grab the
+thumb at its centre, drag it in 1 point steps down to `slack` points past the track's end and back
+up to `slack` points past its top; the steps where the drawn thumb's top is more than 1 point from
+the pointer's place for it, or moved against the pointer. -/
+def dragSweepBy (look : Look) (step : Step) (s0 : State) (slack : Nat := 20) :
     Option (Array String) := Id.run do
-  let some sl0 := slider? s0 pane | return none
-  let room := sl0.band.h - min sl0.band.h sl0.thumb.h
-  let x := sl0.thumb.x + sl0.thumb.w / 2
-  let grab := sl0.thumb.h / 2
-  let y0 := sl0.thumb.y + grab
-  let lo : Int := sl0.band.y
-  let hi : Int := sl0.band.y + room
-  let mut s := ev s0 .press x y0
+  let some (band, thumb) := look s0 | return none
+  let room := band.h - min band.h thumb.h
+  let x := thumb.x + thumb.w / 2
+  let grab := thumb.h / 2
+  let y0 := thumb.y + grab
+  let lo : Int := band.y
+  let hi : Int := band.y + room
+  let mut s := step s0 .press x y0
   let mut bad : Array String := #[]
-  let mut prev : Int := sl0.thumb.y
+  let mut prev : Int := thumb.y
   let down := (List.range (room + slack + 1)).map fun k => (Int.ofNat y0 + Int.ofNat k, true)
   let top : Int := Int.ofNat (y0 + room + slack)
   let up := (List.range (2 * slack + room + 1)).map fun k => (top - Int.ofNat k, false)
   for (y, isDown) in down ++ up do
     if y < 0 then continue
-    s := ev s .drag x y.toNat
-    let some sl := slider? s pane | bad := bad.push s!"y {y}: no slider"; continue
+    s := step s .drag x y.toNat
+    let some (_, t) := look s | bad := bad.push s!"y {y}: no slider"; continue
     let want := clampTo (y - grab) lo hi
-    let got : Int := sl.thumb.y
+    let got : Int := t.y
     if dist got want > 1 then bad := bad.push s!"y {y}: top {got} want {want}"
     if (isDown && got < prev) || (!isDown && got > prev) then
       bad := bad.push s!"y {y}: top {got} moved against the pointer from {prev}"
     prev := got
   return some bad
 
-/-- The track check on `pane` of `s0`: presses at seven heights of the track; the presses after
-which the drawn thumb's centre is more than 1 point from the press (clamped to where the centre can
-be), or a drag of 12 points from there does not move it 12 points. -/
-def trackPresses (s0 : State) (pane : Layout.ScrollPane) : Option (Array String) := Id.run do
-  let some sl0 := slider? s0 pane | return none
-  let b := sl0.band
-  let th := sl0.thumb.h
+/-- The drag check on `pane` of `s0` through the shell's hit map (`dragSweepBy`). -/
+def dragSweep (s0 : State) (pane : Layout.ScrollPane) (slack : Nat := 20) :
+    Option (Array String) :=
+  dragSweepBy (paneLook pane) ev s0 slack
+
+/-- The track check on the slider `look` finds in `s0`, with events applied by `step`: presses at
+seven heights of the track; the presses after which the drawn thumb's centre is more than 1 point
+from the press (clamped to where the centre can be), or a drag of 12 points from there does not
+move it 12 points. -/
+def trackPressesBy (look : Look) (step : Step) (s0 : State) : Option (Array String) := Id.run do
+  let some (b, thumb0) := look s0 | return none
+  let th := thumb0.h
   let room := b.h - min b.h th
   let x := b.x + b.w / 2
   let mut bad : Array String := #[]
   for f in [3, 15, 30, 50, 70, 85, 97] do
     let y := b.y + b.h * f / 100
     -- off the thumb only (a press on it grabs it)
-    if sl0.thumb.y ≤ y && y < sl0.thumb.y + th then continue
-    let s := ev s0 .press x y
-    let some sl := slider? s pane | bad := bad.push s!"{f}%: no slider"; continue
+    if thumb0.y ≤ y && y < thumb0.y + th then continue
+    let s := step s0 .press x y
+    let some (_, t) := look s | bad := bad.push s!"{f}%: no slider"; continue
     let want := clampTo y (b.y + th / 2) (b.y + room + th / 2)
-    let got : Int := sl.thumb.y + th / 2
+    let got : Int := t.y + th / 2
     if dist got want > 1 then bad := bad.push s!"{f}% (y {y}): centre {got} want {want}"
     -- the press holds the thumb: a drag from it moves it with the pointer
     let y2 := if f < 50 then y + 12 else y - 12
-    let s2 := ev s .drag x y2
-    let some sl2 := slider? s2 pane | bad := bad.push s!"{f}%: no slider after the drag"; continue
-    let want2 := clampTo (Int.ofNat sl.thumb.y + (Int.ofNat y2 - y)) b.y (b.y + room)
-    if dist sl2.thumb.y want2 > 1 then
-      bad := bad.push s!"{f}% drag: top {sl2.thumb.y} want {want2}"
+    let s2 := step s .drag x y2
+    let some (_, t2) := look s2 | bad := bad.push s!"{f}%: no slider after the drag"; continue
+    let want2 := clampTo (Int.ofNat t.y + (Int.ofNat y2 - y)) b.y (b.y + room)
+    if dist t2.y want2 > 1 then
+      bad := bad.push s!"{f}% drag: top {t2.y} want {want2}"
   return some bad
+
+/-- The track check on `pane` of `s0` through the shell's hit map (`trackPressesBy`). -/
+def trackPresses (s0 : State) (pane : Layout.ScrollPane) : Option (Array String) :=
+  trackPressesBy (paneLook pane) ev s0
 
 /-- `s` after a pointer motion to the middle of `pane`'s track (as the pointer comes to the slider:
 the frame that shows it), settled. -/
@@ -350,9 +373,70 @@ def pickAfterNotch (check : Check) : IO Unit := do
   check s!"quick pick after a notch: a click at a point of the list (taken from the box) opens the \
     row drawn there ({clicks} clicks)" (bad.isEmpty && clicks > 40) s!"{bad.extract 0 6}"
 
+/-! ### Sliders over a popup, a page or a section -/
+
+/-- `s` after a left-button event of `kind` at (`x`, `y`) through the GUI shell's point pass
+(`IdeilGui.pxEvents`, which takes a press, drag and release on a slider over a popup, a page or a
+section), the events it leaves applied by the reducer, settled. -/
+def ovEv (s : State) (kind : MouseKind) (x y : Nat) : State :=
+  let (s, rest) := pxEvents s #[raw kind x y]
+  R6B5aHit.settle (rest.foldl (fun s m => (update s (.mouse m)).1) s)
+
+/-- The drawn slider of kind `k` as a `Look`. -/
+def overlayLook (k : PxScroll.Overlay) : Look := fun s =>
+  ((PxScroll.overlaySliders s).find? (·.kind == k)).map fun sl => (sl.band, sl.thumb)
+
+/-- One overlay slider's checks: the drag and the track presses through the point pass, and a
+press on its band taken by the pass (the reducer does not see it). -/
+def overlay (check : Check) (name : String) (s : State) (k : PxScroll.Overlay) : IO Unit := do
+  match dragSweepBy (overlayLook k) ovEv s with
+  | none =>
+    let why := s!"drawn: {(PxScroll.overlaySliders s).map (fun sl => repr sl.kind)}"
+    check s!"scroll bar {name}: a slider is drawn" false why
+  | some bad =>
+    check s!"scroll bar {name}: a drag in 1 point steps keeps the thumb under the pointer (within 1 \
+      point), never against it" bad.isEmpty s!"{bad.size}: {bad.extract 0 5}"
+  match trackPressesBy (overlayLook k) ovEv s with
+  | none => pure ()
+  | some bad =>
+    check s!"scroll bar {name}: a press in the track centres the thumb on it (within 1 point) and \
+      holds it for a drag" bad.isEmpty s!"{bad.size}: {bad.extract 0 5}"
+  if let some (b, _) := overlayLook k s then
+    let (_, rest) := pxEvents s #[raw .press (b.x + b.w / 2) (b.y + b.h - 2)]
+    check s!"scroll bar {name}: a press on the band is the slider's, not the surface's"
+      rest.isEmpty s!"{rest.size}"
+
+/-- The hover over a docstring of thirty paragraphs, the pointer over its box. -/
+def hoverScene : State :=
+  let doc := "\n\n".intercalate ((List.range 30).map fun i =>
+    s!"Paragraph {i} of the docstring, long enough to take a row of the box.")
+  let h := Hover.ofAnswer { signature := "double (n : Nat) : Nat", doc } ⟨0, 4⟩
+  let s := R6B5aHit.settle { PaneScroll.base with hover? := some h }
+  match PxHover.hoverGeo? s with
+  | some hg => R6B5aHit.settle { s with hoverPt := some hg.box.centre }
+  | none => s
+
+/-- The Markdown preview of a file of four hundred paragraphs (its slider is the editor's). -/
+def markdownScene : State :=
+  let s := R6B5aHit.scene 1440 900 #["/w/R.md"]
+    (text := "\n\n".intercalate ((List.range 400).map fun i => s!"Paragraph {i} of the file."))
+  R6B5aHit.settle (Command.run .mdPreview s).1
+
+/-- The sliders drawn over a section, a page or a popup, and the Markdown preview's (the editor's):
+dragged and pressed in points as the panes' are. -/
+def overlays (check : Check) : IO Unit := do
+  check "scroll bar Markdown preview: the tab is the preview" markdownScene.cur.kind.isMarkdown
+    s!"{markdownScene.message}"
+  slider check "Markdown preview" markdownScene .editor
+  overlay check "OUTLINE section" OutlineHelpScratch.outlineScene .outline
+  overlay check "key reference" (R6B5aHit.run1 PaneScroll.base .help) .help
+  overlay check "hover" hoverScene .hover
+  overlay check "completion list" PaneScroll.complScene .suggest
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   sliders check
+  overlays check
   listPress check
   batches check
   pickAfterNotch check
