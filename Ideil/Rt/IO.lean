@@ -704,8 +704,13 @@ stopped, `pid` first. A stopped process cannot start another, so the list is the
 partial def stopTree (pid : Nat) (depth : Nat := 6) : IO (Array Nat) := do
   try discard <| sysKill pid.toUInt64 17 catch _ => pure ()
   if depth == 0 then return #[pid]
-  let o? ← try run { cmd := "pgrep", args := #["-P", toString pid] } (some 2000)
-    catch _ => pure none
+  -- the process is stopped, so its children stay as they are: `pgrep` may take its time (a
+  -- loaded machine took more than 2 s), and one that did not answer is asked once more
+  let ask : IO (Option Output) :=
+    try run { cmd := "pgrep", args := #["-P", toString pid] } (some 30000) catch _ => pure none
+  let o? ← match ← ask with
+    | some o => pure (some o)
+    | none => ask
   let kids : Array Nat := match o? with
     | some o => ((o.stdout.splitOn "\n").filterMap (·.trimAscii.toString.toNat?)).toArray
     | none => #[]
