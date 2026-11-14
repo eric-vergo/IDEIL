@@ -59,15 +59,15 @@ Go | Forward | :-
 ```
 
 The example leaves out the id, which is the entry's position and moves whenever a menu gains an
-entry. A key spec is one modifier character — `'0'` plus Cmd 1, Shift 2, Option 4, Control 8 — and the key:
-Cmd-Z, Cmd-Shift-Z, and Go Back's Control-minus and Control-Shift-minus. The labels come from the
-key map ({ref "arch-ui-keymap"}[The Key Map]), so a menu never shows a key that does something
-else. The command menus' key equivalents are *shown only*: the menus' delegate claims none of them,
-so the key still reaches the editor through the window's key events and is handled by the reducer
-in context — Cmd-V in the find bar pastes into the query, not into the text. Chords and the keys
-macOS keeps for itself get no equivalent. The application and Window menus keep their native
-equivalents (Cmd-H, Cmd-Q, Cmd-M), and *About IDEiL* is the native About panel with the bundle's
-Credits.
+entry. A key spec is one modifier character — `'0'` plus Cmd 1, Shift 2, Option 4, Control 8 — and
+the key: Cmd-Z, Cmd-Shift-Z, and Go Back's Control-minus and Control-Shift-minus. The labels come
+from the key map ({ref "arch-ui-keymap"}[The Key Map]), so a menu never shows a key that does
+something else. The command menus' key equivalents are *shown only*: the menus' delegate claims
+none of them, so the key still reaches the editor through the window's key events and is handled
+by the reducer in context — Cmd-V in the find bar pastes into the query, not into the text. Chords
+and the keys macOS keeps for itself get no equivalent. The application and Window menus keep their
+native equivalents (Cmd-H, Cmd-Q, Cmd-M), and *About IDEiL* is the native About panel with the
+bundle's Credits.
 
 # Dialogs and Documents
 %%%
