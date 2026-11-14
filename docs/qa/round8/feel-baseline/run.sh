@@ -35,6 +35,12 @@
 #            list of `#check Nat.s` (the point read from the script's `probe cursorpt`), the build output of a
 #            failing `lake build` of a scratch project, 100 errors (scrolled up: it follows its tail), the Library
 #            page of a catalogue of 60 items
+#   pane-outline, pane-keyref, pane-scratch, pane-hover (and each with -trackpad, -trackpad-60)   the surfaces that
+#            scroll by points since the outline, key reference and scratchpad moved off rows, and the hover: 4 notches
+#            150 ms apart and the trackpad swipe at 120 and 60 Hz over the OUTLINE section of a file of 300 declarations,
+#            the key reference (Help > Key Reference), the scratchpad after an `#eval` that prints 200 lines (scrolled
+#            up: it shows its newest rows), the hover of a declaration with a 60-paragraph docstring (Lean > Show Hover;
+#            the point read from the script's `probe target hover`)
 #   wheel-smooth, wheel-smooth-off   10 notches 400 ms apart over the editor of big5k with the smoothScrolling
 #            setting on (a scratch config file through IDEIL_CONFIG) and off: the frames each notch eases over
 #   idle-smooth   as idle, on big5k with the setting on, after 5 eased notches: nothing keeps the app awake after
@@ -176,6 +182,29 @@ pane_completion_tp60_lines() { cursor_at "$1"; PANE_SETTLE=1 PANE_AT="$CX $CY" t
 pane_build_lines() { notches_at 700 780 1 "$1"; }
 pane_build_tp_lines() { PANE_UP=1 PANE_AT="700 780" trackpad_at 8 "$1"; }
 pane_build_tp60_lines() { PANE_UP=1 PANE_AT="700 780" trackpad_at 16.667 "$1"; }
+# target_at <file> <name>: TX, TY: the centre of the named target the script's `probe target <name>` printed into the
+# run's log (waited for up to 40 s; the editor's middle when it never came).
+target_at() {
+  local log l i; log="$(dirname "$1")/gui.log"
+  for i in $(seq 1 400); do l="$(grep -a -m1 "^probe target $2" "$log" 2>/dev/null)"; [ -n "$l" ] && break; sleep 0.1; done
+  set -- ${l#probe target $2}; TX=$(( ${1:-500} + ${3:-0} / 2 )); TY=$(( ${2:-300} + ${4:-0} / 2 ))
+}
+# pane_outline_lines <file> and the swipes: over the OUTLINE section's rows (the side bar's lower half).
+pane_outline_lines() { notches_at 150 820 -1 "$1"; }
+pane_outline_tp_lines() { PANE_AT="150 820" trackpad_at 8 "$1"; }
+pane_outline_tp60_lines() { PANE_AT="150 820" trackpad_at 16.667 "$1"; }
+# pane_keyref_lines <file> and the swipes: over the key reference's rows.
+pane_keyref_lines() { notches_at 750 400 -1 "$1"; }
+pane_keyref_tp_lines() { PANE_AT="750 400" trackpad_at 8 "$1"; }
+pane_keyref_tp60_lines() { PANE_AT="750 400" trackpad_at 16.667 "$1"; }
+# pane_scratch_lines <file> and the swipes: up over the scratchpad's rows (it shows its newest rows).
+pane_scratch_lines() { notches_at 700 780 1 "$1"; }
+pane_scratch_tp_lines() { PANE_UP=1 PANE_AT="700 780" trackpad_at 8 "$1"; }
+pane_scratch_tp60_lines() { PANE_UP=1 PANE_AT="700 780" trackpad_at 16.667 "$1"; }
+# pane_hover_lines <file> and the swipes: over the hover box (its centre from `probe target hover`).
+pane_hover_lines() { target_at "$1" hover; PANE_SETTLE=1 notches_at "$TX" "$TY" -1 "$1"; }
+pane_hover_tp_lines() { target_at "$1" hover; PANE_SETTLE=1 PANE_AT="$TX $TY" trackpad_at 8 "$1"; }
+pane_hover_tp60_lines() { target_at "$1" hover; PANE_SETTLE=1 PANE_AT="$TX $TY" trackpad_at 16.667 "$1"; }
 # pane_library_lines <file> and the swipes: over the Library page.
 pane_library_lines() { notches_at 800 450 -1 "$1"; }
 pane_library_tp_lines() { PANE_AT="800 450" trackpad_at 8 "$1"; }
@@ -242,6 +271,16 @@ for i in $(seq 1 400); do printf 'example : %d = %d := rfl\n' "$i" "$((i + 1))";
 pane_script "menu Lean Build Project" "wait 14000" > "$scratch/p-build.txt"
 for k in 1 2 3 4 5 6; do sed "s/^\[\(.*\)\]\$/[\1$k]/" "$root/mac/library/catalogue.txt"; done > "$scratch/catalogue.txt"
 pane_script "menu Help Library" "wait 1500" > "$scratch/p-library.txt"
+# the outline, key reference, scratchpad and hover scenarios' files and scripts
+for i in $(seq 1 300); do printf 'def d%03d := %d\n' "$i" "$i"; done > "$scratch/many/outline.lean"
+{ printf '/--'; for i in $(seq 1 60); do printf ' Paragraph %d of the docstring, long enough to fill a row of the hover.\n\n' "$i"; done
+  printf -- '-/\ndef longDoc : Nat := 1\n\n#check longDoc'; } > "$scratch/many/hover.lean"
+pane_script "wait 3000" > "$scratch/p-outline.txt"
+pane_script "menu Help Key Reference" "wait 800" > "$scratch/p-keyref.txt"
+pane_script "menu Lean Scratchpad" "wait 1500" "type #eval for i in [0:200] do IO.println i" "key Enter" "wait 8000" \
+  > "$scratch/p-scratch.txt"
+pane_script "wait 6000" "key C-End" "key Left" "key Left" "menu Lean Show Hover" "wait 4000" "probe target hover" \
+  "wait 12000" > "$scratch/p-hover.txt"
 printf 'version = 1\nsmoothScrolling = on\n' > "$scratch/smooth.conf"
 printf 'wait 300\nidle 60000\nquit\n' > "$scratch/idle-step.txt"; printf 'wait 300\nwait 60000\nquit\n' > "$scratch/idle-wait.txt"
 : > "$scratch/idle-none.txt"
@@ -305,6 +344,22 @@ for s in $want; do
       drive pane-library-trackpad "$scratch/p-library.txt" "$scratch/many/c.lean" pane_library_tp_lines ;;
     pane-library-trackpad-60) TIMEOUT=16 RUN_ENV="IDEIL_LIBRARY_CATALOGUE=$scratch/catalogue.txt" \
       drive pane-library-trackpad-60 "$scratch/p-library.txt" "$scratch/many/c.lean" pane_library_tp60_lines ;;
+    pane-outline|pane-outline-trackpad|pane-outline-trackpad-60)
+      f=pane_outline_lines; [ "$s" = pane-outline-trackpad ] && f=pane_outline_tp_lines
+      [ "$s" = pane-outline-trackpad-60 ] && f=pane_outline_tp60_lines
+      TIMEOUT=24 PANE_SETTLE=10 drive "$s" "$scratch/p-outline.txt" "$scratch/many/outline.lean" "$f" ;;
+    pane-keyref|pane-keyref-trackpad|pane-keyref-trackpad-60)
+      f=pane_keyref_lines; [ "$s" = pane-keyref-trackpad ] && f=pane_keyref_tp_lines
+      [ "$s" = pane-keyref-trackpad-60 ] && f=pane_keyref_tp60_lines
+      TIMEOUT=16 drive "$s" "$scratch/p-keyref.txt" "$scratch/many/c.lean" "$f" ;;
+    pane-scratch|pane-scratch-trackpad|pane-scratch-trackpad-60)
+      f=pane_scratch_lines; [ "$s" = pane-scratch-trackpad ] && f=pane_scratch_tp_lines
+      [ "$s" = pane-scratch-trackpad-60 ] && f=pane_scratch_tp60_lines
+      TIMEOUT=30 PANE_SETTLE=16 drive "$s" "$scratch/p-scratch.txt" "$scratch/many/c.lean" "$f" ;;
+    pane-hover|pane-hover-trackpad|pane-hover-trackpad-60)
+      f=pane_hover_lines; [ "$s" = pane-hover-trackpad ] && f=pane_hover_tp_lines
+      [ "$s" = pane-hover-trackpad-60 ] && f=pane_hover_tp60_lines
+      TIMEOUT=34 drive "$s" "$scratch/p-hover.txt" "$scratch/many/hover.lean" "$f" ;;
     wheel-smooth) TIMEOUT=14 RUN_ENV="IDEIL_CONFIG=$scratch/smooth.conf" drive wheel-smooth "$scratch/still.txt" \
       "$root/tests/fixtures/big5k.lean" smooth_lines ;;
     wheel-smooth-off) TIMEOUT=14 drive wheel-smooth-off "$scratch/still.txt" "$root/tests/fixtures/big5k.lean" \
