@@ -324,6 +324,21 @@ def mathCostOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option
   return some (if res.failed == 0 then 0 else 1)
 -- FX-TX2 end
 
+/-- `IDEIL_THFIX_ONLY=1`: the theme designer's fixes found by its review and QA pass (the Fix the
+designer runs, undo of a pin, the filter and the selection, the reach with followers, controls on
+themed fills, the keys that wait for the recipe job, Contrast High, the import's count) and the
+designer's suites over the code they touch; with the timing unit unless `IDEIL_TH_NO_TIMING=1`.
+The exit code, `none` when not asked for. -/
+private def thFixOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) :
+    IO (Option UInt32) := do
+  if (← IO.getEnv "IDEIL_THFIX_ONLY").isNone then return none
+  ThRecipe.run ck
+  ThRecipeJobs.run ck
+  ThRecipeJobs.runScenes ck
+  let res ← r.get
+  IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+  return some (if res.failed == 0 then 0 else 1)
+
 /-- The theme designer's suites alone (`IDEIL_TH_ONLY=1`, `IDEIL_TH15_ONLY=1`, `IDEIL_TH6_ONLY=1`):
 their exit code, `none` when none is asked for. -/
 private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
@@ -749,6 +764,7 @@ def main : IO UInt32 := units% do
   -- what each test module's `run` gets
   let ck : LeanTests.Support.Check := fun n ok d => check r n ok d
   if let some code ← thSuites r ck then return code
+  if let some code ← thFixOnly r ck then return code
   if let some code ← fe17Only r ck then return code  -- FE17: the scrolling checks alone
   if let some code ← fe18Only r ck then return code  -- FE18: the last surfaces by points alone
   if let some code ← fxFe2Only r ck then return code  -- FX-FE2: changed views and presses alone

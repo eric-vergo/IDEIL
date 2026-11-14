@@ -290,14 +290,6 @@ def applyEdit (s : State) (r : ThemeRecipe) (ed : ThemeRecipe.Edit) : State × A
       match (to? <|> (r.follows sl).head?) >>= r.link? sl with
       | some r' => s.applyRecipe r r' (.slot sl)
       | none => (s, #[])
-  | .fix fg bg target onFg =>
-    match r.fixPairIn s.themeSpec fg bg target onFg with
-    | .fixed r' _ _ => s.applyRecipe r r' (.slot fg)
-    | _ => (s, #[])
-  | .fixJoint fg surfaces =>
-    match r.fixJointIn s.themeSpec fg surfaces with
-    | .fixed r' _ _ => s.applyRecipe r r' (.slot fg)
-    | _ => (s, #[])
   | .fixOn fg inkBg ink surfaces =>
     let res := match surfaces with
       | #[(b, t)] => r.fixOn s.themeSpec fg inkBg ink b t

@@ -31,8 +31,10 @@ plus the fewest overrides that make `derive` reproduce it exactly.
 * `ThemeRecipe.derive`: the spec of a recipe in a mode.
 * `ThemeRecipe.fit`: a spec to a recipe; `derive (fit sp m) m == sp.complete` for every spec.
 * `ThemeRecipe.setOverride`, `reset`, `pin`, `unpin`, `link?`, `unlink`, `setSeed`: edits.
-* `ThemeRecipe.fixPairIn`, `ThemeRecipe.fixPair`: the one-click Fix, lightness only, on either side
-  of the surface; `ThemeRecipe.fixJointIn`: every pair of one foreground fixed together.
+* `ThemeRecipe.fixOn`: the designer's Fix of one measured pair, lightness only, on either side of
+  the surface, on the channel that draws the ink; `ThemeRecipe.fixJointOn`: every measured pair of
+  one ink fixed together (Fix all); `ThemeRecipe.fixJointIn`: every declared pair of one foreground
+  fixed together (generating the other mode).
 * `ThemeRecipe.pair`: the other mode's overrides re-solved from this mode's;
   `ThemeRecipe.pairUp`: the other mode generated (re-solved, then every contrast target this mode
   meets met there too), making the recipe a pair.
@@ -612,7 +614,7 @@ def source (r : ThemeRecipe) (m : ThemeMode) (sl : ThemeSlot) : String :=
 
 /-! ### Fix -/
 
-/-- What the one-click Fix did to a pair, or why it left it alone (`fixPairIn`). -/
+/-- What Fix did to a pair, or why it left it alone (`fixOn`, `fixJointOn`, `fixJointIn`). -/
 inductive FixResult where
   /-- The foreground was moved to lightness `l` (hue and chroma kept: the colour is the 8-bit,
   gamut-mapped colour of the old hue and chroma at `l`); `flipped`: to the other side of the
@@ -635,33 +637,6 @@ slot's foreground colour, as a colour swatch is drawn). -/
 def surfaceIn (sp : ThemeSpec) (bg : ThemeSlot) (onFg : Bool := false) : Option Rgb :=
   if onFg then drawnFg? sp bg
   else (rgbOf? (sp.get bg).bg).orElse fun _ => rgbOf? (sp.get .editor).bg
-
-/-- The one-click Fix, on the spec `sp` the recipe derives in its mode (passed in, so that the
-designer, which holds it, derives nothing): slot `fg`'s foreground against its surface
-(`surfaceIn sp bg onFg`) moved in lightness only, to the lightness nearest the surface that meets
-`target` on the rounded 8-bit colour (`solveL`): on the side of the surface it is on, else, when
-that side cannot reach the target (a foreground darker than a dark surface), on the other side. The
-new value becomes an override (also when the foreground was the default colour); nothing else
-changes. A pinned slot, a pair that already meets the target and a pair no lightness can fix are
-left alone, and the answer says which. -/
-def fixPairIn (r : ThemeRecipe) (sp : ThemeSpec) (fg bg : ThemeSlot) (target : Float)
-    (onFg : Bool := false) : FixResult :=
-  if r.isPinned fg then .pinned else
-  match drawnFg? sp fg, surfaceIn sp bg onFg with
-  | some f, some b =>
-    if Ideil.Core.Color.contrast f b ≥ target then .meets else
-    let lch := f.toOkLch
-    let own := if relLum f ≥ relLum b then Dir.lighter else Dir.darker
-    let set (x : Rgb) : ThemeRecipe := r.setOverride r.mode fg { sp.get fg with fg := ofRgb x }
-    match solveL lch.h lch.c b target own with
-    | .ok l x => .fixed (set x) l false
-    | .unreachable .. =>
-      match solveL lch.h lch.c b target (flip own) with
-      | .ok l x => .fixed (set x) l true
-      | .unreachable .. =>
-        .unreachable (Ideil.Core.Color.contrast Rgb.white b)
-          (Ideil.Core.Color.contrast Rgb.black b)
-  | _, _ => .notExplicit
 
 /-- Fix every pair of slot `fg`'s foreground at once (`surfaces`: each pair's surface slot,
 whether the surface is that slot's foreground, and its target), in lightness only: the lightness
@@ -725,8 +700,7 @@ in lightness only (hue and chroma of `f`) to the lightness nearest the surface t
 `target`, on the side of the surface it is on, else on the other side; the new value becomes an
 override of that channel (also when the slot's own value was the default colour and `f` is the
 colour it fell back to). A pinned slot, a pair that already meets the target and one no lightness
-can fix are left alone, and the answer says which. `fixPairIn` is this on the slots' own
-colours. -/
+can fix are left alone, and the answer says which. -/
 def fixOn (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot) (inkBg : Bool) (f b : Rgb)
     (target : Float) : FixResult :=
   if r.isPinned fg then .pinned else
@@ -748,7 +722,7 @@ surface (the candidates are the edges `solveL` finds per surface and side). `fli
 colour is on the other side of the worst surface. A pinned slot, surfaces that all meet their
 targets already and surfaces no one lightness meets together are left alone; for those,
 `unreachable` gives what white and black reach on the worst surface. `fixJointIn` is this on the
-slots' own colours. -/
+slots' own colours, for declared pairs. -/
 def fixJointOn (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot) (inkBg : Bool) (f : Rgb)
     (surfaces : Array (Rgb × Float)) : FixResult :=
   if r.isPinned fg then .pinned else
@@ -776,13 +750,6 @@ def fixJointOn (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot) (inkBg : Bool
   | none =>
     .unreachable (Ideil.Core.Color.contrast Rgb.white worst.1)
       (Ideil.Core.Color.contrast Rgb.black worst.1)
-
-/-- The one-click Fix (`fixPairIn` on the recipe's own derive): the recipe with the pair fixed, or
-unchanged when Fix leaves it alone. -/
-def fixPair (r : ThemeRecipe) (fg bg : ThemeSlot) (target : Float) : ThemeRecipe :=
-  match r.fixPairIn (r.derive r.mode) fg bg target with
-  | .fixed r' _ _ => r'
-  | _ => r
 
 /-! ### Fit -/
 
@@ -1085,11 +1052,6 @@ inductive Edit where
   /-- Slot `sl` is unlinked when it is linked, else linked to `to?` (the value it was seen to
   follow when the key was pressed), else to the first value its rule reads. -/
   | toggleLink (sl : ThemeSlot) (to? : Option ThemeSlot)
-  /-- Fix the pair of slot `fg`'s foreground on slot `bg`'s background, or on its foreground with
-  `onFg` (`fixPairIn`). -/
-  | fix (fg bg : ThemeSlot) (target : Float) (onFg : Bool)
-  /-- Fix every pair of slot `fg`'s foreground together (`fixJointIn`). -/
-  | fixJoint (fg : ThemeSlot) (surfaces : Array (ThemeSlot × Bool × Float))
   /-- Fix measured pairs of slot `fg`'s ink channel (`inkBg`: its background, as a reversed cell
   draws it), drawn as `ink`, on the surface colours with their targets: one surface with `fixOn`,
   several together with `fixJointOn`. -/
