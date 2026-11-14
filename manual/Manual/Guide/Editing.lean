@@ -131,7 +131,9 @@ clean again.
 
 In the terminal editor, Cut and Copy also send the text to your terminal's clipboard (with the
 OSC 52 escape sequence, where the terminal allows it), and a paste from the terminal (its own
-paste key) is inserted as one edit, without auto-indentation or abbreviations.
+paste key) is inserted as one edit, without auto-indentation or abbreviations. A paste stays one
+paste when the terminal pauses in the middle of sending it; after five seconds of silence the text
+received so far is pasted.
 
 # Lines and Comments
 %%%

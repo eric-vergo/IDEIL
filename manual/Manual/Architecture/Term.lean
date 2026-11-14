@@ -184,9 +184,13 @@ one `paste` key.
 
 The decoder ({name}`Ideil.Term.Input.Decoder`) is fed chunks as they arrive. A sequence that is
 incomplete at the end of a chunk is kept and completed by the next one; a read that times out with
-no new bytes flushes it, so a lone Esc is delivered as Esc rather than waiting forever to become
-Alt-something. A paste whose end marker has not arrived yet is accumulated in a byte array and only
-the new bytes are searched for the marker, so a multi-megabyte paste is decoded in linear time.
+no new bytes flushes it ({name}`Ideil.Term.Input.Decoder.timeout`, the main loop's read-timeout
+entry; feeding an empty chunk flushes everything, the end of input), so a lone Esc is delivered as
+Esc rather than waiting forever to become Alt-something. A paste whose end marker has not arrived
+yet is accumulated in a byte array and only the new bytes are searched for the marker, so a
+multi-megabyte paste is decoded in linear time; it stays open across timeouts until
+{name}`Ideil.Term.Input.pasteQuietMs` of silence, so a terminal that pauses in the middle of a paste
+still delivers one paste rather than the rest as typed keys.
 
 The decoder also takes the terminal's answers out of the input. At start-up the terminal shell
 asks the terminal for its colours ({api}`Ideil.Term.ColorQuery`): `OSC 10 ; ?` and `OSC 11 ; ?`

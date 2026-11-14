@@ -321,7 +321,8 @@ ask.
   size and the folder it goes into, and downloads only after *Accept and Get* (*Cancel* is
   selected, so {kbd}[Enter] alone accepts nothing). The download is the book's own repository,
   fetched with `git` into IDEiL's Library folder; the row shows git's progress and a *Cancel*
-  button while it runs. A cancelled or failed download leaves nothing behind.
+  button while it runs. Cancel ends git and every process git started, also one starting while
+  the cancel runs; a cancelled or failed download leaves nothing behind.
 - The downloaded folder is someone else's code. When the download ends, the trust prompt
   ({ref "workspace-trust"}[Workspace Trust]) asks about it: *Trust* lets Lean, Lake and Git run
   there, *Stay restricted* keeps it in restricted mode until you trust it.
@@ -337,7 +338,8 @@ ask.
   downloads and runs no game.
 
 {kbd}[Up] and {kbd}[Down] choose an item, {kbd}[Left] and {kbd}[Right] one of its buttons,
-{kbd}[Enter] presses it, {kbd}[Esc] closes the tab. The Library folder is
+{kbd}[Enter] presses it, {kbd}[Esc] closes the tab; in the app the pointer is a hand over the
+buttons, as on the Welcome page. The Library folder is
 `~/Library/Caches/ideil/library/` ({ref "caches"}[Caches]); `IDEIL_LIBRARY` moves it, and `off`
 turns downloads off (the links still open).
 
