@@ -9,7 +9,8 @@ import Ideil.Term.ColorQuery
 
 Pure decoder from terminal input bytes to `InputEvent`s. The IO side feeds it
 chunks; an incomplete trailing sequence is kept in `pending` and flushed
-(as a bare `Esc` etc.) when a read times out with no new bytes.
+(as a bare `Esc` etc.) when a read times out with no new bytes (`Decoder.timeout`; a bracketed
+paste stays open across short silences, until its end marker).
 
 `InputEvent` carries keys with modifiers (xterm `CSI 1;<m>X` parameters, `CSI Z`,
 `ESC <char>` = Alt), SGR 1006 mouse reports and focus reports (DECSET 1004): what a
@@ -537,6 +538,19 @@ partial def Decoder.feedEvents (d : Decoder) (chunk : ByteArray) : Decoder × Ar
 def Decoder.feed (d : Decoder) (chunk : ByteArray) : Decoder × Array Key :=
   let (d, es) := d.feedEvents chunk
   (d, es.filterMap InputEvent.toKey?)
+
+/-- How long stdin may stay silent inside a bracketed paste before the paste received so far is
+delivered and the decoder leaves the paste (ms): long enough that a writer that pauses in the
+middle of a paste (a terminal or a process starved of the processor) still delivers one paste. -/
+def pasteQuietMs : Nat := 5000
+
+/-- A read timeout after `silentMs` of stdin silence (the main loop's tick): `feedEvents` with an
+empty chunk, which flushes a pending bare `Esc` or partial sequence; but a bracketed paste whose end
+marker has not arrived stays open until `pasteQuietMs` of silence. Ending it at the first timeout
+delivered the rest of a paste that paused for a moment as typed keys: slow for a large paste, and
+not the pasted text (typed keys expand abbreviations and close brackets). -/
+def Decoder.timeout (d : Decoder) (silentMs : Nat) : Decoder × Array InputEvent :=
+  if d.paste?.isSome && silentMs < pasteQuietMs then (d, #[]) else d.feedEvents .empty
 
 /-- Convenience for tests: decode a string's UTF-8 bytes completely. -/
 def decodeString (s : String) : Array Key :=

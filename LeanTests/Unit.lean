@@ -4125,6 +4125,19 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   let (d, k3) := ({} : Input.Decoder).feed "\x1b[200~x\ny".toUTF8
   let (_, k4) := d.feed "\x1b[201~z".toUTF8
   check r "paste across chunks" (k3.isEmpty && k4 == #[.paste "x\ny", .char 'z'])
+  -- a read timeout inside a paste (the writer paused): the paste stays open, so its rest is pasted,
+  -- not typed; it is delivered after `pasteQuietMs` of silence; outside a paste a timeout flushes
+  let (pd1, pe1) := ({} : Input.Decoder).feedEvents "\x1b[200~x\ny".toUTF8
+  let (pd2, pe2) := pd1.timeout 60
+  let (_, pe3) := pd2.feedEvents "z \\alpha (\x1b[201~a".toUTF8
+  check r "a paste that pauses for a read timeout stays one paste (its rest is not typed)"
+    (pe1.isEmpty && pe2.isEmpty && pd2.paste?.isSome &&
+      pe3 == #[.key (.paste "x\nyz \\alpha ("), .key (.char 'a')])
+  let (pd4, pe4) := pd1.timeout Input.pasteQuietMs
+  check r "a paste silent for pasteQuietMs is delivered and ends"
+    (pe4 == #[.key (.paste "x\ny")] && pd4.paste?.isNone && Input.pasteQuietMs == 5000)
+  check r "a read timeout outside a paste flushes a bare Esc"
+    (((({} : Input.Decoder).feedEvents "\x1b".toUTF8).1.timeout 60).2 == #[InputEvent.key .esc])
   -- events with modifiers, SGR mouse, focus, Alt; the key view is unchanged
   let evs (t : String) : Array InputEvent := (({} : Input.Decoder).feedEvents t.toUTF8).2
   check r "shift-up: key view" (Input.decodeString "\x1b[1;2A" == #[.up])
