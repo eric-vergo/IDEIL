@@ -475,6 +475,9 @@ structure State where
   -- Scrollbars, gutter, status, tabs, panel, tree (`Ideil/UI/RunMouse.lean`, `RunTreeOps.lean`)
   /-- The row offset inside the thumb where a scrollbar drag grabbed it. -/
   sbGrab? : Option Nat := none
+  /-- (GUI) The points below the drawn thumb's top where a scrollbar drag grabbed it, with pixel
+  chrome (`PxScroll.press`): the drag keeps that point of the thumb under the pointer. -/
+  sbGrabPt? : Option Nat := none
   /-- The tab strip scrolled by the wheel / `‹ ›`: (first tab shown, the active tab when set);
   ignored once the active tab changed. -/
   tabFirst? : Option (Nat × Nat) := none

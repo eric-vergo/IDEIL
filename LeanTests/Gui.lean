@@ -158,6 +158,7 @@ import LeanTests.BuildVerify
 import LeanTests.FolderArg
 import LeanTests.StringSequences
 import LeanTests.SettingsFiles
+import LeanTests.ScrollbarPoints  -- FX-FE2b
 
 /-!
 # GUI slice tests
@@ -1214,6 +1215,9 @@ def main : IO UInt32 := units% do
   -- FX-PV begin
   LeanTests.FolderArg.run ck  -- the folder argument as DIR/, DIR/., ./DIR: the same keys
   -- FX-PV end
+  -- FX-FE2b begin
+  ScrollbarPoints.run ck  -- scroll bars by points; presses against what is drawn
+  -- FX-FE2b end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed{← notComparableNote}"
   return if res.failed == 0 then 0 else 1
