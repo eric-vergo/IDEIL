@@ -25,6 +25,7 @@ import LeanTests.ExternalProbe
 import LeanTests.ExternalNav
 import LeanTests.OtherToolchains
 import LeanTests.WorkerStop
+import LeanTests.ToolchainSources
 import LeanTests.ProjectToolchain
 import LeanTests.AutoBlueprint
 import LeanTests.WorkspaceSymbolsEngine
@@ -1203,6 +1204,7 @@ def main (args : List String) : IO UInt32 := do
     LeanTests.WorkspaceSymbolsEngine.run (fun n ok d => check r n ok d)
     LeanTests.OtherToolchains.run (fun n ok d => check r n ok d)
     LeanTests.WorkerStop.run (fun n ok d => check r n ok d)
+    LeanTests.ToolchainSources.run (fun n ok d => check r n ok d)
     LeanTests.ProjectToolchain.run (fun n ok d => check r n ok d)
     let res ← r.get
     IO.println s!"external: {res.passed} passed, {res.failed} failed"
@@ -1243,6 +1245,7 @@ def main (args : List String) : IO UInt32 := do
   LeanTests.WorkspaceSymbolsEngine.run (fun n ok d => check r n ok d)  -- workspace/symbol
   LeanTests.OtherToolchains.run (fun n ok d => check r n ok d)  -- other toolchains, elan, hardening
   LeanTests.WorkerStop.run (fun n ok d => check r n ok d)  -- a worker reported stopped
+  LeanTests.ToolchainSources.run (fun n ok d => check r n ok d)  -- toolchain sources: no question
   LeanTests.ProjectToolchain.run (fun n ok d => check r n ok d)  -- the project's toolchain only
   LeanTests.DocumentPool.run (fun n ok d => check r n ok d)  -- a worker per open tab
   LeanTests.HeaderDiags.run (fun n ok d => check r n ok d)  -- the header's diagnostics

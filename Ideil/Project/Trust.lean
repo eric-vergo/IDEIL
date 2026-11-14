@@ -87,6 +87,27 @@ def levelOf (p : System.FilePath) : IO Trust := do
   if m == .off then return .unchecked
   return TrustStore.decide m (← entries m) (← canonical p)
 
+/-- Whether `path`, by its real path, lies in the `src/` folder of a toolchain IDEiL itself
+resolves: one installed under elan's home (`Ideil.Rt.elanHome?`, `toolchains/<name>/src/`) or
+IDEiL's own (`Ideil.Rt.findSysroot`, `src/`). Such a file is a toolchain's own source, opened
+read-only by Go to Definition; a path that cannot be resolved is not one. -/
+def toolchainSource (path : System.FilePath) : IO Bool := do
+  let real (p : System.FilePath) : IO (Option String) := do
+    try return some (← IO.FS.realPath p).toString catch _ => return none
+  let some f ← real path | return false
+  let under (dir : String) : Bool := f.startsWith (dir ++ "/")
+  if let some h ← Ideil.Rt.elanHome? then
+    if let some tcs ← real (h / "toolchains") then
+      if under tcs then
+        -- `<toolchains>/<name>/src/…`
+        match ((f.drop (tcs.length + 1)).toString.splitOn "/") with
+        | _ :: "src" :: _ :: _ => return true
+        | _ => pure ()
+  if let .ok root ← Ideil.Rt.findSysroot then
+    if let some src ← real (root / "src") then
+      if under src then return true
+  return false
+
 /-- The directory whose code an elaboration or a build of `path` runs: its Lake workspace's root
 (`engineWorkspace?`, without looking up its toolchain), else `path` itself (a loose file). -/
 def workspaceSubject (path : System.FilePath) : IO System.FilePath := do
@@ -134,10 +155,15 @@ def recordsFor (p : System.FilePath) : IO (Array String) := do
 
 /-- The subjects of a trust check of `path` (`AppJob.checkTrust`): for a workspace root
 (`file = false`) its Lake workspace's root and its repository's top, each when there is one; for
-a file its Lake workspace's root, else the file itself. One subject per canonical path (a Lake
+a file its Lake workspace's root, else the file itself; none for a toolchain's own source
+(`toolchainSource`). One subject per canonical path (a Lake
 root that is also the repository's top is named once, as the Lake project), each with its level
 (`levelOf`) and the records that cover it (`recordsFor`). -/
 def subjectsOf (path : System.FilePath) (file : Bool) : IO (Array TrustSubject) := do
+  -- an installed toolchain's own sources (Go to Definition into `Init`, `Lean`, `Std`, `Lake`)
+  -- open read-only with no engine: nothing of theirs runs, so nothing is asked
+  if file then
+    if ← toolchainSource path then return #[]
   let lake? ← (try engineWorkspace? path (toolchain := false) catch _ => pure none)
   let mut cands : Array (System.FilePath × TrustSubjectKind) := #[]
   match lake? with

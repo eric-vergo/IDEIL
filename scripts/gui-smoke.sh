@@ -50,7 +50,7 @@ done
 out="${out:-/tmp/ideil-gui-smoke.$(basename "$root")}"
 mkdir -p "$out"
 # the flows in report order (the serial run's order); FIRST: the longest, started first
-FLOWS="qa_smoke quickpick image lang m1_math math_store m2_math m2_markdown m2_verso m2_error a4_resize welcome palette_mru markdown session theme th12_slots split chrome_v3 web_view blueprint_build open_docs scratchpad dialogs targets menus input_picks sorry_tracker outline_external web_tab split_blueprint web_fail blueprint_fresh v5_popups v5_tabs v5_zoom v5_pages v6_infoview v6_pages v6_1x v7_tree v7_split v7_image v7_theme th9_pair th8_import a3_find a3_web d1_help docs_button point_layout nav_external other_toolchain worker_kill"
+FLOWS="qa_smoke quickpick image lang m1_math math_store m2_math m2_markdown m2_verso m2_error a4_resize welcome palette_mru markdown session theme th12_slots split chrome_v3 web_view blueprint_build open_docs scratchpad dialogs targets menus input_picks sorry_tracker outline_external web_tab split_blueprint web_fail blueprint_fresh v5_popups v5_tabs v5_zoom v5_pages v6_infoview v6_pages v6_1x v7_tree v7_split v7_image v7_theme th9_pair th8_import a3_find a3_web d1_help docs_button point_layout nav_external other_toolchain worker_kill toolchain_back"
 T1B="$(sed -n 's/^flows="\${\*:-\(.*\)}"$/\1/p' tests/gui/t1b.sh)"
 FIRST="t1b_web t1b_fresh t1b_infoview t1b_chrome t1b_noper blueprint_fresh t1b_outline web_tab d1_help"
 
@@ -477,6 +477,19 @@ for wv in check goals; do
   else echo "$rW"; grep -E '^(probe|expect)' "$wlog" | tail -8; echo "gui-smoke: FAIL (tests/gui/worker_kill_$wv.txt; workers killed: '${wkilled}')"; rm -rf "$wW"; exit 1; fi
   rm -rf "$wW"
 done
+# FX-ENb end
+;;
+toolchain_back)  # Go to Definition into the toolchain's sources: no trust question, Go Back at once
+# FX-ENb begin: tests/gui/toolchain_back.txt on a copy of tests/fixtures/oldtc (4.34.1); skipped with the toolchain's name
+ttc="$(cat tests/fixtures/oldtc/lean-toolchain)"
+if ideil_toolchain_dir "$ttc" >/dev/null; then
+  wTb="$(mktemp -d /tmp/ideil-toolchain-back.XXXXXX)"; cp -R tests/fixtures/oldtc "$wTb/proj"
+  printf 'def n : Nat := 1\n' >"$wTb/Tc.lean"
+  rTb="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wTb/proj/Oldtc" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT_NAV:-300}" GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh tests/gui/toolchain_back.txt "$wTb/Tc.lean")" && res="$res"$'\n'"$rTb" || { echo "$rTb"; echo "gui-smoke: FAIL (tests/gui/toolchain_back.txt)"; rm -rf "$wTb"; exit 1; }
+  rm -rf "$wTb"
+else
+  echo "gui-smoke: toolchain_back SKIP ($ttc not installed)"
+fi
 # FX-ENb end
 ;;
 t1b_*)  # WP5-T1b: one behaviour-asserting flow of tests/gui/t1b.sh (each check is an `expect` step)

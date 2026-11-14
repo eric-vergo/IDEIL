@@ -953,6 +953,7 @@ test_libs
   -- FX-ENa end
   -- FX-ENb begin
   | WorkerStopTests WorkerStop  -- a worker the server reports stopped: probe, re-send, stop
+  | ToolchainSourcesTests ToolchainSources  -- a toolchain's own sources ask no trust question
   -- FX-ENb end
   -- FX-TR2c begin
   | TrustFixesTests TrustFixes  -- the banner's colours, the close request, Stop Trusting, names
