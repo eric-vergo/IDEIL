@@ -1,0 +1,13 @@
+# The auto-blueprint's plugin fixture (LeanTests/AutoBlueprint.lean): `PlugInit` is precompiled,
+# and its initialiser calls a function only its compiled code defines, so importing it works only
+# when its shared library is loaded as a plugin (the shared-runtime worker), and fails when the
+# initialiser is interpreted. `PlugUse` imports it. No dependencies; the test builds a copy.
+name = "autobpplugin"
+defaultTargets = ["PlugInit", "PlugUse"]
+
+[[lean_lib]]
+name = "PlugInit"
+precompileModules = true
+
+[[lean_lib]]
+name = "PlugUse"

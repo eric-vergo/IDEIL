@@ -952,3 +952,6 @@ test_libs
   -- TH12 begin
   | ThDrawTests ThDraw  -- the slots the views started drawing: clicks, looks, contrast, groups
   -- TH12 end
+  -- BP5 begin
+  | CodeSiteStatementsTests CodeSiteStatements  -- generated sites' statements; page declarations
+  -- BP5 end

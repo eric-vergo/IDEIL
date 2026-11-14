@@ -167,24 +167,41 @@ PY
       # from its build-time layout, a node view with Lean alone, its editor link and back, the probe's ego view and its
       # hop count, the search box finding the probe, a hover in its source excerpt; on the Rokicki copy an edit and a
       # Lake build make it
-      # stale, regenerate it and reload the page; a restricted folder gets the trust prompt and no site. Each project
-      # is an APFS clone of a built one, trusted (IDEIL_TRUST); the generator is IDEIL_BLUEPRINT_GENERATOR (default
+      # stale, regenerate it and reload the page; a declaration's informal statement (from the Verso blueprint's
+      # manifest, the leanblueprint TeX, an attribute's docstring) beside its Lean side with its formulas typeset;
+      # a restricted folder gets the trust prompt and no site. Each project
+      # is an APFS clone of a built one, trusted (IDEIL_TRUST); `stmt` is a copy of tests/fixtures/codesite-stmt
+      # built here; the generator is IDEIL_BLUEPRINT_GENERATOR (default
       # the clone's own VersoBlueprint build, else the Rokicki project's). T1B_CODESITE_PROJECTS (default /tmp/rok5
-      # /tmp/noper5 /tmp/pnt7)
-      for pj in ${T1B_CODESITE_PROJECTS:-/tmp/rok5 /tmp/noper5 /tmp/pnt7}; do
+      # /tmp/noper5 /tmp/pnt7 stmt)
+      for pj in ${T1B_CODESITE_PROJECTS:-/tmp/rok5 /tmp/noper5 /tmp/pnt7 stmt}; do
         nm="$(basename "$pj")"
-        if [ ! -d "$pj/.lake/build/lib/lean" ]; then echo "t1b: codesite $nm SKIP (not built: $pj)"; continue; fi
         w="$(mktemp -d /tmp/ideil-t1b-codesite.XXXXXX)"; w="$(cd "$w" && pwd -P)"
-        cp -c -R "$pj" "$w/proj"; mkdir -p "$w/work" "$w/work-r"; printf '%s\n' "$w/proj" > "$w/trust"; : > "$w/trust-empty"
+        if [ "$pj" = stmt ]; then
+          # the statements fixture, built with IDEiL's toolchain's own Lake
+          cp -R tests/fixtures/codesite-stmt "$w/proj"; cp lean-toolchain "$w/proj/lean-toolchain"
+          tc="$(sed 's|/|--|; s|:|---|' lean-toolchain)"
+          ( cd "$w/proj" && "${ELAN_HOME:-$HOME/.elan}/toolchains/$tc/bin/lake" build >/dev/null 2>&1 ) || true
+        else
+          if [ ! -d "$pj/.lake/build/lib/lean" ]; then echo "t1b: codesite $nm SKIP (not built: $pj)"; rm -rf "$w"; continue; fi
+          cp -c -R "$pj" "$w/proj"
+        fi
+        if [ ! -d "$w/proj/.lake/build/lib/lean" ]; then echo "t1b: FAIL (codesite $nm: not built)"; fail=1; continue; fi
+        mkdir -p "$w/work" "$w/work-r"; printf '%s\n' "$w/proj" > "$w/trust"; : > "$w/trust-empty"
         gen="${IDEIL_BLUEPRINT_GENERATOR:-}"
         for g in "$w/proj/.lake/packages/VersoBlueprint/.lake/build/bin/vbp" /tmp/rok5/.lake/packages/VersoBlueprint/.lake/build/bin/vbp; do
           [ -z "$gen" ] && [ -x "$g" ] && "$g" code-site --help >/dev/null 2>&1 && gen="$g"; done
         if [ -z "$gen" ]; then echo "t1b: codesite $nm SKIP (no vbp with code-site)"; rm -rf "$w"; continue; fi
         # the probe declaration: a public theorem of a known module, else of the first module that has one
+        # (layout: its node view, `both` when it has an informal statement); snode: one with a statement
         case "$nm" in
-          rok5*) node=RokickiConstant.tendsto_exp_re_of_exp_eq_LFunction; file=RokickiConstant/CharacterSums.lean ;;
-          noper5*) node=Cayley.vIdx_surj; file=Noperthedron/Cayley/Soundness/Approx.lean ;;
-          pnt7*) node=Complex.hasDerivAt_ofReal; file=PrimeNumberTheoremAnd/Auxiliary.lean ;;
+          rok5*) node=RokickiConstant.tendsto_exp_re_of_exp_eq_LFunction; file=RokickiConstant/CharacterSums.lean
+            layout=both; snode=RokickiConstant.tendsto_exp_re_of_exp_eq_LFunction ;;
+          noper5*) node=Cayley.vIdx_surj; file=Noperthedron/Cayley/Soundness/Approx.lean
+            layout=lean; snode=Cayley.cTab_err ;;
+          pnt7*) node=Complex.hasDerivAt_ofReal; file=PrimeNumberTheoremAnd/Auxiliary.lean
+            layout=lean; snode=first_fourier ;;
+          stmt) node=StmtFix.plain_thm; file=StmtFix/Basic.lean; layout=lean; snode=StmtFix.tex_thm ;;
           *) echo "t1b: codesite $nm SKIP (no probe declaration known)"; rm -rf "$w"; continue ;;
         esac
         if [ -f "$pj/BlueprintMain.lean" ] || grep -q '"VersoBlueprint"' "$pj/lake-manifest.json" 2>/dev/null; then
@@ -193,10 +210,10 @@ type Blueprint: Open Site Generated from Code
 key Enter'
         else open='menu Blueprint Open'; fi
         fresh=0; case "$nm" in rok5*) fresh=1 ;; esac
-        python3 -I - tests/gui/t1b_web_codesite.txt "$w/work/t1b_web_codesite.txt" "$nm" "$open" "$node" "$file" "$fresh" <<'PY'
+        python3 -I - tests/gui/t1b_web_codesite.txt "$w/work/t1b_web_codesite.txt" "$nm" "$open" "$node" "$file" "$fresh" "$layout" "$snode" <<'PY'
 import sys
-"""Fill in the codesite flow's template: the shots' name, the open, the probe, the #FRESH lines."""
-tpl, out, name, opn, node, file, fresh = sys.argv[1:8]
+"""Fill in the codesite flow's template: the shots' name, the open, the probes, the #FRESH lines."""
+tpl, out, name, opn, node, file, fresh, layout, snode = sys.argv[1:10]
 kept = []
 for line in open(tpl, encoding="utf-8").read().splitlines():
     if line.startswith("#FRESH "):
@@ -207,7 +224,8 @@ for line in open(tpl, encoding="utf-8").read().splitlines():
         kept.append(line)
         continue
     line = (line.replace("@OPEN@", opn).replace("@NAME@", name).replace("@NODE@", node)
-                .replace("@FILE@", file).replace("@SHORT@", node.split(".")[-1]))
+                .replace("@FILE@", file).replace("@SHORT@", node.split(".")[-1])
+                .replace("@LAYOUT@", layout).replace("@SNODE@", snode))
     kept.append(line)
 open(out, "w", encoding="utf-8").write("\n".join(kept) + "\n")
 PY

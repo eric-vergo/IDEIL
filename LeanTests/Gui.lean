@@ -107,6 +107,7 @@ import LeanTests.DocsButton
 import LeanTests.AutoBlueprintUi
 import LeanTests.CodeSiteUi
 import LeanTests.SiteGenerator
+import LeanTests.CodeSiteStatements
 import LeanTests.Library
 import LeanTests.DocsBooks
 import LeanTests.FX5Links
@@ -917,6 +918,9 @@ def main : IO UInt32 := units% do
   ThPair.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
   -- TH9 end
   -- TH5b end
+  -- BP5 begin
+  LeanTests.CodeSiteStatements.run ck  -- generated sites' statements; declarations after a rebuild
+  -- BP5 end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed{← notComparableNote}"
   return if res.failed == 0 then 0 else 1
