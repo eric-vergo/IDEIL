@@ -259,7 +259,7 @@ private def lock (check : Check) : IO Unit := withTempDir fun tmp => do
   let r2 ← Ideil.Project.CodeSite.withGenerationLock folder act (some 400) (some 60000)
   discard <| IO.Process.output { cmd := "touch", args := #["-t", "202001010000", lockDir.toString] }
   let r3 ← Ideil.Project.CodeSite.withGenerationLock folder act (some 400) (some 60000)
-  check "codesite generation lock: taken and given back; a held one waits, then gives up; an old       one is taken over"
+  check "codesite generation lock: taken, given back; one held waits, gives up; an old one is taken"
     (free && !r2.ok && (r2.message.splitOn "still running").length == 2 && r3.ok &&
       (← ran.get) == 2 && !(← lockDir.pathExists)) s!"{repr r2} {repr r3} {← ran.get}"
   let inside ← IO.mkRef 0

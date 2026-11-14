@@ -43,6 +43,8 @@ input's length (`decodeEntities` is a `for` loop); they are not in the structura
 
 namespace Ideil.Project.CodeSiteStatements
 
+open Ideil.Project.CodeSiteTex (chAt)
+
 open Lean (Json)
 open Ideil.Project.AutoBlueprint (Entry)
 
@@ -136,8 +138,8 @@ def skipBlockComment (cs : Array Char) (i : Nat) : Nat := Id.run do
   let mut depth := 0
   let mut j := i
   while j + 1 < cs.size do
-    if (cs[j]?.getD default) == '/' && (cs[j + 1]?.getD default) == '-' then depth := depth + 1; j := j + 2; continue
-    if (cs[j]?.getD default) == '-' && (cs[j + 1]?.getD default) == '/' then
+    if chAt cs j == '/' && chAt cs (j + 1) == '-' then depth := depth + 1; j := j + 2; continue
+    if chAt cs j == '-' && chAt cs (j + 1) == '/' then
       depth := depth - 1
       j := j + 2
       if depth == 0 then return j
@@ -183,7 +185,7 @@ def namedArgs (cs : Array Char) (i stop : Nat) : Array (String × String) := Id.
   let mut j := i
   let mut depth := 0
   while j < stop do
-    let c := (cs[j]?.getD default)
+    let c := chAt cs j
     if c == '"' then j := (readString cs j).1; continue
     if c == '/' && cs[j + 1]? == some '-' then j := skipBlockComment cs j; continue
     if c == '-' && cs[j + 1]? == some '-' then j := skipLine cs j; continue
@@ -192,20 +194,21 @@ def namedArgs (cs : Array Char) (i stop : Nat) : Array (String × String) := Id.
       if c == '(' && depth == 1 then
         -- `(name := value)`
         let mut k := j + 1
-        while k < stop && (cs[k]?.getD default).isWhitespace do k := k + 1
+        while k < stop && (chAt cs k).isWhitespace do k := k + 1
         let mut name := ""
-        while k < stop && identChar (cs[k]?.getD default) do name := name.push (cs[k]?.getD default); k := k + 1
-        while k < stop && (cs[k]?.getD default).isWhitespace do k := k + 1
-        if !name.isEmpty && k + 1 < stop && (cs[k]?.getD default) == ':' && (cs[k + 1]?.getD default) == '=' then
+        while k < stop && identChar (chAt cs k) do name := name.push (chAt cs k); k := k + 1
+        while k < stop && (chAt cs k).isWhitespace do k := k + 1
+        if !name.isEmpty && k + 1 < stop && chAt cs k == ':' && chAt cs (k + 1) == '=' then
           k := k + 2
-          while k < stop && (cs[k]?.getD default).isWhitespace do k := k + 1
-          if k + 2 < stop && (cs[k]?.getD default) == '/' && (cs[k + 1]?.getD default) == '-' && (cs[k + 2]?.getD default) == '-' then
+          while k < stop && (chAt cs k).isWhitespace do k := k + 1
+          if k + 2 < stop && chAt cs k == '/' && chAt cs (k + 1) == '-' &&
+              chAt cs (k + 2) == '-' then
             let e := skipBlockComment cs k
             let body := String.ofList (cs.extract (k + 3) (if e ≥ 2 then e - 2 else e)).toList
             out := out.push (name, body)
             j := e
             continue
-          if k < stop && (cs[k]?.getD default) == '"' then
+          if k < stop && chAt cs k == '"' then
             let (e, str) := readString cs k
             out := out.push (name, str)
             j := e
@@ -223,7 +226,7 @@ def attrStatement? (src : String) : Option AttrStatement := Id.run do
   let cs := src.toList.toArray
   let mut j := 0
   while j < cs.size do
-    let c := (cs[j]?.getD default)
+    let c := chAt cs j
     if c == '"' then j := (readString cs j).1; continue
     if c == '/' && cs[j + 1]? == some '-' then j := skipBlockComment cs j; continue
     if c == '-' && cs[j + 1]? == some '-' then j := skipLine cs j; continue
@@ -234,7 +237,7 @@ def attrStatement? (src : String) : Option AttrStatement := Id.run do
       let mut items : Array (Nat × Nat) := #[]
       let mut itemStart := k
       while k < cs.size do
-        let d := (cs[k]?.getD default)
+        let d := chAt cs k
         if d == '"' then k := (readString cs k).1; continue
         if d == '/' && cs[k + 1]? == some '-' then k := skipBlockComment cs k; continue
         if d == '(' || d == '[' || d == '{' then depth := depth + 1
@@ -246,9 +249,9 @@ def attrStatement? (src : String) : Option AttrStatement := Id.run do
         k := k + 1
       for (a, b) in items do
         let mut p := a
-        while p < b && (cs[p]?.getD default).isWhitespace do p := p + 1
+        while p < b && (chAt cs p).isWhitespace do p := p + 1
         let mut word := ""
-        while p < b && identChar (cs[p]?.getD default) do word := word.push (cs[p]?.getD default); p := p + 1
+        while p < b && identChar (chAt cs p) do word := word.push (chAt cs p); p := p + 1
         unless word == "blueprint" do continue
         let args := namedArgs cs p b
         let get (n : String) : Option String := (args.find? (·.1 == n)).map (·.2)
@@ -283,7 +286,7 @@ def docMath (doc : String) : Bool := Id.run do
     if c == '`' then
       -- code spans hold no math
       let mut k := j + 1
-      while k < cs.size && (cs[k]?.getD default) != '`' do k := k + 1
+      while k < cs.size && chAt cs k != '`' do k := k + 1
       j := k + 1
       continue
     if c == '$' then
@@ -313,7 +316,8 @@ def blockElements : Array String :=
 /-- The character of a numeric character reference to the code point `n`, when it names one (not
 0, not a surrogate, at most U+10FFFF). -/
 def refChar? (n : Nat) : Option String :=
-  if n > 0 && n < 0x110000 && !(n ≥ 0xD800 && n < 0xE000) then some (String.singleton (Char.ofNat n))
+  if n > 0 && n < 0x110000 && !(n ≥ 0xD800 && n < 0xE000) then
+    some (String.singleton (Char.ofNat n))
   else none
 
 /-- The value of the hexadecimal digits `s` (one to eight of them; `none` otherwise). -/
@@ -368,22 +372,22 @@ def attrValue? (attrs name : String) : Option String := Id.run do
   let cs := attrs.toList.toArray
   let mut j := 0
   while j < cs.size do
-    while j < cs.size && (cs[j]?.getD default).isWhitespace do j := j + 1
+    while j < cs.size && (chAt cs j).isWhitespace do j := j + 1
     let mut n := ""
-    while j < cs.size && !(cs[j]?.getD default).isWhitespace && (cs[j]?.getD default) != '=' && (cs[j]?.getD default) != '>' do
-      n := n.push (cs[j]?.getD default).toLower; j := j + 1
-    while j < cs.size && (cs[j]?.getD default).isWhitespace do j := j + 1
-    if j < cs.size && (cs[j]?.getD default) == '=' then
+    while j < cs.size && !(chAt cs j).isWhitespace && chAt cs j != '=' && chAt cs j != '>' do
+      n := n.push (chAt cs j).toLower; j := j + 1
+    while j < cs.size && (chAt cs j).isWhitespace do j := j + 1
+    if j < cs.size && chAt cs j == '=' then
       j := j + 1
-      while j < cs.size && (cs[j]?.getD default).isWhitespace do j := j + 1
+      while j < cs.size && (chAt cs j).isWhitespace do j := j + 1
       let mut v := ""
-      if j < cs.size && (cs[j]?.getD default == '"' || (cs[j]?.getD default) == '\'') then
-        let q := (cs[j]?.getD default)
+      if j < cs.size && (cs[j]?.getD default == '"' || chAt cs j == '\'') then
+        let q := chAt cs j
         j := j + 1
-        while j < cs.size && (cs[j]?.getD default) != q do v := v.push (cs[j]?.getD default); j := j + 1
+        while j < cs.size && chAt cs j != q do v := v.push (chAt cs j); j := j + 1
         j := j + 1
       else
-        while j < cs.size && !(cs[j]?.getD default).isWhitespace do v := v.push (cs[j]?.getD default); j := j + 1
+        while j < cs.size && !(chAt cs j).isWhitespace do v := v.push (chAt cs j); j := j + 1
       if n == name then return some (decodeEntities v)
     else if n.isEmpty then j := j + 1
   return none
@@ -401,8 +405,8 @@ def tagAt (cs : Array Char) (i : Nat) : Option (String × Bool × String × Nat)
   let closing := cs[j]? == some '/'
   if closing then j := j + 1
   let mut name := ""
-  while j < cs.size && ((cs[j]?.getD default).isAlphanum || (cs[j]?.getD default) == '-') do
-    name := name.push (cs[j]?.getD default).toLower; j := j + 1
+  while j < cs.size && ((chAt cs j).isAlphanum || chAt cs j == '-') do
+    name := name.push (chAt cs j).toLower; j := j + 1
   if name.isEmpty then
     -- a comment or a declaration: up to `>`
     if cs[i + 1]? == some '!' then
@@ -412,7 +416,7 @@ def tagAt (cs : Array Char) (i : Nat) : Option (String × Bool × String × Nat)
   let start := j
   let mut q : Option Char := none
   while j < cs.size do
-    let c := (cs[j]?.getD default)
+    let c := chAt cs j
     match q with
     | some qc => if c == qc then q := none
     | none =>
@@ -425,7 +429,7 @@ def tagAt (cs : Array Char) (i : Nat) : Option (String × Bool × String × Nat)
 def closingTag (cs : Array Char) (i : Nat) (name : String) : Nat := Id.run do
   let mut j := i
   while j + 1 < cs.size do
-    if (cs[j]?.getD default) == '<' && (cs[j + 1]?.getD default) == '/' then
+    if chAt cs j == '<' && chAt cs (j + 1) == '/' then
       let n := String.ofList ((cs.extract (j + 2) (j + 2 + name.length)).toList.map Char.toLower)
       if n == name then return j
     j := j + 1
@@ -436,11 +440,11 @@ def textOf (cs : Array Char) (i stop : Nat) : String := Id.run do
   let mut out := ""
   let mut j := i
   while j < stop do
-    if (cs[j]?.getD default) == '<' then
+    if chAt cs j == '<' then
       match tagAt cs j with
       | some (_, _, _, k) => j := k; continue
       | none => pure ()
-    out := out.push (cs[j]?.getD default)
+    out := out.push (chAt cs j)
     j := j + 1
   return decodeEntities out
 
@@ -477,7 +481,7 @@ def htmlToMarkdown (html : String) : String := Id.run do
     return o
   while j < cs.size do
     if o.full then break
-    let c := (cs[j]?.getD default)
+    let c := chAt cs j
     if c != '<' then text := text.push c; j := j + 1; continue
     let some (name, closing, attrs, k) := tagAt cs j | text := text.push c; j := j + 1; continue
     o := flush o text
@@ -741,7 +745,8 @@ def gather (root : System.FilePath) (entries : Array Entry)
           if docMath d then return some { text := bound d, source := .docstring }
         return none
       g := { g with counts := g.counts.add (found.map (·.source)) }
-      if let some st := found then g := { g with statements := g.statements.insert (keys[0]?.getD default) st }
+      if let some st := found then
+        g := { g with statements := g.statements.insert (keys[0]?.getD default) st }
   return g
 
 end Ideil.Project.CodeSiteStatements

@@ -144,6 +144,9 @@ def Src.of (s : String) : Src := let cs := s.toList.toArray; { cs, close := clos
 /-- A `[…]` group longer than this is not an optional argument. -/
 def maxOpt : Nat := 512
 
+/-- The character of `cs` at `i` (`default` past the end: a checked read). -/
+def chAt (cs : Array Char) (i : Nat) : Char := cs[i]?.getD default
+
 /-- The text of `cs` from `i` to `j`. -/
 def slice (cs : Array Char) (i j : Nat) : String := String.ofList (cs.extract i j).toList
 
@@ -188,7 +191,7 @@ def hasAt (cs : Array Char) (i : Nat) (pat : String) : Bool := Id.run do
   let ps := pat.toList.toArray
   if i + ps.size > cs.size then return false
   for k in [0:ps.size] do
-    if (cs[i + k]?.getD default) != (ps[k]?.getD default) then return false
+    if chAt cs (i + k) != (ps[k]?.getD default) then return false
   return true
 
 /-- The index of `pat` at or after `i` and before `stop` (a backslash escapes the character
@@ -198,7 +201,7 @@ def findFrom (cs : Array Char) (i : Nat) (pat : String) (stop : Nat := cs.size) 
   let mut j := i
   while j < stop do
     if hasAt cs j pat then return j
-    if (cs[j]?.getD default) == '\\' && !pat.startsWith "\\" then j := j + 2 else j := j + 1
+    if chAt cs j == '\\' && !pat.startsWith "\\" then j := j + 2 else j := j + 1
   return stop
 
 /-- The index of the `\end{env}` that closes the `\begin{env}` whose body starts at `i`
@@ -269,7 +272,7 @@ def stripMeta (body : String) : String × Option String × Array String × Array
       out := out ++ slice cs i j
       i := j
       continue
-    out := out.push (cs[i]?.getD default)
+    out := out.push (chAt cs i)
     i := i + 1
   return (out, label, lean, uses)
 
@@ -332,7 +335,7 @@ def nodes (text : String) (extra : Array String := #[]) : Array Node := Id.run d
 def paramsOk (p : String) : Bool :=
   let cs := p.toList.toArray
   cs.size % 2 == 0 && (List.range (cs.size / 2)).all fun k =>
-    (cs[2 * k]?.getD default) == '#' && (cs[2 * k + 1]?.getD default).isDigit
+    chAt cs (2 * k) == '#' && (chAt cs (2 * k + 1)).isDigit
 
 /-- The mac definitions of `text` as KaTeX definitions, one per line, at most `maxMacros`:
 `\newcommand{\X}[n]{body}` (and `\renewcommand`, `\providecommand`, starred or not) as
@@ -432,7 +435,7 @@ def cleanMath (m : String) : String := Id.run do
   while h : j < cs.size do
     let c := cs[j]
     if c == '\\' && cs[j + 1]? == some '$' then out := out ++ "\\textdollar{}"; j := j + 2
-    else if c == '\\' && j + 1 < cs.size then out := (out.push c).push (cs[j + 1]?.getD default); j := j + 2
+    else if c == '\\' && j + 1 < cs.size then out := (out.push c).push (chAt cs (j + 1)); j := j + 2
     else if c == '$' then out := out ++ "\\textdollar{}"; j := j + 1
     else out := out.push c; j := j + 1
   return out
@@ -527,7 +530,7 @@ def conv (t : Src) (i stop : Nat) (depth : Nat) (o : Out) (list : String := "")
   let mut i := i
   while i < stop do
     if o.full then return o
-    let c := (cs[i]?.getD default)
+    let c := chAt cs i
     if c == '$' then
       if cs[i + 1]? == some '$' then
         let e := findFrom cs (i + 2) "$$" stop
@@ -639,7 +642,7 @@ def conv (t : Src) (i stop : Nat) (depth : Nat) (o : Out) (list : String := "")
       -- accents, styles and unknown commands: their arguments' text
       let mut k := j
       if accents.contains name && cs[j]? != some '{' && j < stop then
-        o := o.add (escapeText (String.singleton (cs[j]?.getD default)))
+        o := o.add (escapeText (String.singleton (chAt cs j)))
         k := j + 1
       let mut first := true
       while k < stop do
