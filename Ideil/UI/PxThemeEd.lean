@@ -139,7 +139,7 @@ def headerOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
   if !t.isEmpty then
     let b := G.pt t
     out := out.push (.rect b.x b.y b.w b.h th.editor.bg)
-    let ts := tools s t.w
+    let ts := tools s t.w fs?
     for (x, label, tool) in ts do
       let r := inset (G.pt ⟨t.x + x, t.y, label.length, 1⟩) 0 1
       out := out ++ button s r ((label.drop 1).dropEnd 1).toString

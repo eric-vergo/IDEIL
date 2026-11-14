@@ -364,6 +364,10 @@ structure ThemeEditorState where
   pending : Array ThemeRecipe.Edit := #[]
   /-- A Save asked for before the recipe arrived: made, with the recipe, when it does. -/
   saveWanted : Bool := false
+  /-- The failing pairs the counts and the header show (`ThemeEditor.failuresNow?`), with the
+digest of what they were judged from (`ThemeEditor.failuresKey`): worked out once per step, read
+by every frame. -/
+  failsMemo : Option (UInt64 × Array ThemeCheck.Failure) := none
   /-- The Check page's report (`ThemeCheck.Report`), built while the page is shown. -/
   check? : Option ThemeCheck.Report := none
   /-- The selected failure of the Check list (its index). -/

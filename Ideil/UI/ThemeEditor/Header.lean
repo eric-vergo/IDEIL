@@ -215,8 +215,9 @@ def squeezeFor (s : State) (w : Nat) (fs? : Option (Array ThemeCheck.Failure) :=
   (qs.find? fun q => squeezeW s q fs? ≤ w).getD (qs.back?.getD {})
 
 /-- The toolbar's buttons in a row of `w` cells: (x offset, label, tool). -/
-def tools (s : State) (w : Nat) : Array (Nat × String × Tool) :=
-  if importing s then toolsOf false (imp := true) else toolsOf (squeezeFor s w).buttons
+def tools (s : State) (w : Nat) (fs? : Option (Array ThemeCheck.Failure) := failuresNow? s) :
+    Array (Nat × String × Tool) :=
+  if importing s then toolsOf false (imp := true) else toolsOf (squeezeFor s w fs?).buttons
 
 /-- The toolbar's text after the buttons in a row of `w` cells, in parts (`partsAt` at the
 squeeze that fits, `squeezeFor`; an imported theme's `importParts`). -/
@@ -231,13 +232,15 @@ def toolbarInfo (s : State) (w : Nat)
   String.join ((toolbarParts s w fs?).toList.map (·.1))
 
 /-- Where the toolbar's text starts in the toolbar row of `w` cells: after the buttons. -/
-def infoX (s : State) (w : Nat) : Nat := textX (tools s w)
+def infoX (s : State) (w : Nat) (fs? : Option (Array ThemeCheck.Failure) := failuresNow? s) :
+    Nat :=
+  textX (tools s w fs?)
 
 /-- The toolbar's parts placed in a row of `w` cells: (x offset, width, text, control). -/
 def placedParts (s : State) (w : Nat)
     (fs? : Option (Array ThemeCheck.Failure) := failuresNow? s) :
     Array (Nat × Nat × String × Option HeaderCtl) := Id.run do
-  let mut x := infoX s w
+  let mut x := infoX s w fs?
   let mut out := #[]
   for (t, c?) in toolbarParts s w fs? do
     let n := partW s t c?.isSome
@@ -362,7 +365,7 @@ def drawHeader (scr : Screen) (s : State) (rg : Regions) : Screen := Id.run do
   let t := rg.toolbar
   if !t.isEmpty then
     scr := scr.fill t.y t.x t.w { ch := ' ', style := th.editor }
-    let ts := tools s t.w
+    let ts := tools s t.w fs?
     for (x, label, _) in ts do
       scr := scr.putStr t.y (t.x + x) label { th.accent with bg := th.editor.bg, bold := true }
         (t.w - min t.w x)

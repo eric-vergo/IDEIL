@@ -188,11 +188,29 @@ def failures (c : Cache) (sp : ThemeSpec) (fe : ThemeSlot.FrontEnd)
   let ps ← c.pairs
   return ThemeCheck.failuresOf ps c.scoredPairs sp (ThemeCheck.palFor fe sp) term? high
 
-/-- The Check list of the designer on the active tab (`none` while the pair job runs), judged at
-the Contrast control's level. -/
-def failuresNow? (s : State) : Option (Array ThemeCheck.Failure) :=
+/-- What the Check list of the active tab is judged from, as a digest: the edited theme, the
+measured pairs and their scores, the front end, the terminal's colours and the Contrast control's
+level. -/
+def failuresKey (s : State) : UInt64 :=
+  let te := s.cur.themeEd
+  let term? := if s.frontEnd == .terminal then s.termColors? else none
+  let c := te.preview.getD default
+  mixHash (mixHash (specHash s.themeSpec) (mixHash c.pairsKeys.1 c.pairsKeys.2))
+    (mixHash (mixHash c.scored (if c.pairs.isSome then 1 else 0))
+      (mixHash (hash (reprStr s.frontEnd)) (mixHash (hash term?) (if s.contrastHigh then 7 else 3))))
+
+/-- The Check list of the active tab worked out afresh (`failuresNow?` reads it once per step). -/
+def failuresFresh? (s : State) : Option (Array ThemeCheck.Failure) :=
   let term? := if s.frontEnd == .terminal then s.termColors? else none
   s.cur.themeEd.preview.bind (failures · s.themeSpec s.frontEnd term? s.contrastHigh)
+
+/-- The Check list of the designer on the active tab (`none` while the pair job runs), judged at
+the Contrast control's level: the one the step worked out (`ThemeEditorState.failsMemo`) while its
+inputs are unchanged, else afresh. -/
+def failuresNow? (s : State) : Option (Array ThemeCheck.Failure) :=
+  match s.cur.themeEd.failsMemo with
+  | some (k, fs) => if k == failuresKey s then some fs else failuresFresh? s
+  | none => failuresFresh? s
 
 /-- The failures on page `tb`: those whose ink belongs to a slot on it (the Check page: all). -/
 def failuresOn (fs : Array ThemeCheck.Failure) (tb : ThemeSlot.Tab) : Array ThemeCheck.Failure :=

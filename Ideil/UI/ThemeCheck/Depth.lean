@@ -171,6 +171,10 @@ def kick (s : State) : State × Array Cmd := Id.run do
               else depthPortOf te.scene size s.uiMetrics
           | none => depthPortOf te.scene size s.uiMetrics
         te := { te with depthPort? := some port, depthFrame? := some (fkey, port.frame sp caps) }
+  -- the failing pairs every frame's counts read, once per step
+  let fk := ThemeEditor.failuresKey (s.setThemeEd te)
+  if (te.failsMemo.map (·.1)) != some fk then
+    te := { te with failsMemo := (ThemeEditor.failuresFresh? (s.setThemeEd te)).map (fk, ·) }
   -- the Check page's report
   if te.page == .check then
     match te.depthCaps?, te.preview with

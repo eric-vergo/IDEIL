@@ -305,6 +305,7 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
   -- `IDEIL_TH18_ONLY=1`: the designer's budgets at every size, its header, Filter and Contrast
   if (← IO.getEnv "IDEIL_TH18_ONLY").isSome then
     ThHeader.run ck
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThBudget.timing ck
     ThBudget.breakdown ck
     ThBudget.checkBreakdown ck
     let res ← r.get
@@ -942,6 +943,7 @@ def main : IO UInt32 := units% do
   -- TH8 end
   -- TH18 begin
   ThHeader.run ck  -- the designer's header at every width, Filter, Contrast, exactness
+  ThBudget.timing ck  -- a timing unit: the designer's budgets at both window sizes
   -- TH18 end
   -- PV4 begin
   BuildVerifyTests.run ck  -- Help: Verify This Build: the command, the dialog, the check

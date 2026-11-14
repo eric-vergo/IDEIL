@@ -218,3 +218,116 @@ def checkBreakdown (_ck : Check) : IO Unit := do
   for (n, (a, b)) in r do IO.println s!"  {n}: {a} / {b}"
 
 end ThBudget
+
+namespace ThBudget
+
+open Ideil.Core Ideil.Term Ideil.UI Ideil.UI.ThemePreview
+open LeanTests.Support (Check)
+open ThDesigner (ted cacheOf feed)
+open ThPixel (openAt feedG)
+
+/-- One measured row: its name, its budget (p95, ms) and the samples. -/
+structure Row where
+  /-- What is measured. -/
+  name : String
+  /-- The budget of its p95, in ms. -/
+  budget : Float
+  /-- The samples, in ms. -/
+  samples : Array Float
+
+/-- The designer's budgets at 1440 × 900 and 2560 × 1440 points, compiled, under the timing lock
+with the load (the record's section 10): a colour edit (a seed nudge, with one preview and with
+the Pair view; the light mode's own background, which derives every slot) 4 ms; the probes when
+the value key changes 10 ms; the selection's reach 4 ms; a live resize's frame 4 ms; what the
+embedded preview adds to a pointer move's frame 0.5 ms (medians); on the Check page a move to a
+failure and Fix in a scene shown before 4 ms, a move to a scene not shown yet 10 ms (its probes).
+Every p95 within its budget is a check; the timing stage reports a failure above its load limit as
+not comparable. -/
+def timing (ck : Check) : IO Unit := do
+  let mut rows : Array (Nat × Nat × Row) := #[]
+  let mut load := 0.0
+  for (w, h) in #[(1440, 900), (2560, 1440)] do
+    let s0 := ThDesigner.withRecipe (openAt w h .ideilDark)
+    let s0 := feedG (s0.select (.seed .keyword)) [.focus true]
+    let two := feedG s0 [.key (.char 'P')]
+    let kw := ThemeRecipe.ideil.seeds.get .keyword .dark
+    let nudge (s : State) (i : Nat) : Nat :=
+      let (s, _) := s.setSeedColor .keyword ⟨kw.r, kw.g, kw.b - (i % 5).toUInt8 - 1⟩
+      let (s, _) := kick s
+      (cacheOf s).shown.cols + ((ted s).other?.map (·.shown.cols)).getD 0
+    let lightOne := ThPair.go s0 [ThPair.k 'm']
+    let lightTwo := ThPair.go two [ThPair.k 'm']
+    let bg := ThemeRecipe.ideil.seeds.get .background .light
+    let bgEdit (s : State) (i : Nat) : Nat :=
+      let (s, _) := s.setSeedColor .background ⟨bg.r - (i % 5).toUInt8 - 1, bg.g, bg.b⟩
+      let (s, _) := kick s
+      (cacheOf s).shown.cols + ((ted s).other?.map (·.shown.cols)).getD 0
+    let c0 := cacheOf s0
+    let probes (i : Nat) : Nat :=
+      let te := ted s0
+      let c := { c0 with mapKeys := ((i + 1).toUInt64, c0.mapKeys.2) }
+      let (s, _) := kick (s0.setThemeEd { te with preview := some c })
+      (cacheOf s).map.paints.size
+    let reach (i : Nat) : Nat :=
+      match (ted s0).port with
+      | some p =>
+        let sel : Selection := if i % 2 == 0 then .slot .editor .fg else .slot .tokKeyword .fg
+        (reachOf p s0.themeSpec c0.frame sel).size
+      | none => 0
+    let live (s : State) (i : Nat) : Nat :=
+      let s := PxFrame.sized s (w - 40 - i % 7) h
+      let (s, _) := kick s (live := true)
+      (cacheOf s).shown.cols + ((ted s).other?.map (·.shown.cols)).getD 0
+    let pr := (ThemeEditor.previewPt? s0).getD ⟨0, 0, 1, 1⟩
+    let at_ (i : Nat) : State :=
+      { s0 with hoverPt := some (pr.x + (i * 37) % pr.w, pr.y + (i * 23) % pr.h) }
+    let frame (i : Nat) : Nat := (Draw.frame (at_ i)).chrome.size
+    let bare (i : Nat) : Nat :=
+      let s := at_ i
+      (PxFrame.screen s (render s s.cols s.rows)).chrome.size
+    -- the Check page: failures 0 and 1 in two scenes, both shown once (parked)
+    let ck0 := ThCheck.go (ThDesigner.withRecipe (openAt w h .dark2026)) [.key (.char '9')]
+    let warm := ThCheck.go (ThCheck.go (ck0.selectCheck 0) []) [.key .down]
+    let at0 := ThCheck.go (warm.selectCheck 0) []
+    let step (s : State) (es : List Event) (i : Nat) : Nat :=
+      let (s1, _) := feed s es
+      (ted s1).hint.length + i
+    -- a scene not shown yet: from a designer that has shown none but its first
+    let fresh := ThCheck.go ck0 []
+    let (load', r) ← ThProv.withTimingLock (owner := "TH18 (LeanTests/ThBudget.lean timing)") do
+      let _ ← ThProv.timeRuns 5 (nudge s0)
+      let mut out : Array Row := #[]
+      out := out.push ⟨"seed nudge, one preview", 4, ← ThProv.timeRuns 40 (nudge s0)⟩
+      out := out.push ⟨"seed nudge, Pair view", 4, ← ThProv.timeRuns 30 (nudge two)⟩
+      out := out.push ⟨"light background, one preview", 4, ← ThProv.timeRuns 30 (bgEdit lightOne)⟩
+      out := out.push ⟨"light background, Pair view", 4, ← ThProv.timeRuns 30 (bgEdit lightTwo)⟩
+      out := out.push ⟨"probes on a value-key change", 10, ← ThProv.timeRuns 30 probes⟩
+      out := out.push ⟨"reach", 4, ← ThProv.timeRuns 40 reach⟩
+      out := out.push ⟨"live resize, one preview", 4, ← ThProv.timeRuns 30 (live s0)⟩
+      out := out.push ⟨"live resize, Pair view", 4, ← ThProv.timeRuns 30 (live two)⟩
+      let f ← ThProv.timeRuns 40 frame
+      let b ← ThProv.timeRuns 40 bare
+      -- the pointer move: the median frame with the preview less the one without (its own row)
+      let (fm, _) := ThProv.stats f
+      let (bm, _) := ThProv.stats b
+      out := out.push ⟨"embed added to a pointer move (median)", 0.5, #[fm - bm]⟩
+      out := out.push ⟨"Check ↓ to a scene shown before", 4,
+        ← ThProv.timeRuns 20 (step at0 [.key .down])⟩
+      out := out.push ⟨"Check f in a scene shown before", 4,
+        ← ThProv.timeRuns 20 (step at0 [.key (.char 'f')])⟩
+      out := out.push ⟨"Check ↓ to a scene not shown yet", 10,
+        ← ThProv.timeRuns 20 (step (fresh.selectCheck 0) [.key .down])⟩
+      return (← ThProv.loadAvg, out)
+    load := max load load'
+    rows := rows ++ r.map fun x => (w, h, x)
+  let mut over : Array String := #[]
+  for (w, h, x) in rows do
+    let (m, p) := ThProv.stats x.samples
+    IO.println s!"TH18 timing {w} × {h}: {x.name} {m} / {p} ms (budget {x.budget})"
+    if p > x.budget then over := over.push s!"{x.name} at {w} × {h}: {p} ms"
+  IO.println s!"TH18 timing: load {load}{if load > 8 then " (above 8: the end batch measures \
+    on a quiet machine)" else ""}"
+  ck "TH18: every designer budget is met at 1440 × 900 and 2560 × 1440 (p95)" over.isEmpty
+    s!"load {load}: {over}"
+
+end ThBudget
