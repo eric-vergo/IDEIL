@@ -25,7 +25,28 @@ downloaded: VS Code's rules are taken from its source as known for the pinned li
 - [x] 6. tests: `LongLine.run` (19 checks), `LongLine.timing` (15), `JobStart.timing` (3),
   `ViewConsistency.zoomBothWays` (6), 10 fuzz extremes; selector `IDEIL_FXFE1C_ONLY=1`
 - [x] 7. bug rows, decision file
-- [ ] 8. light gate, main merged (see the end)
+- [x] 8. light gate, main merged (`4fcf05dc` FX-FE2b and FX-FE1a, `37877be9` FX-FE2c; both sides kept in
+  `LeanTests/Gui.lean` and `docs/qa/BUGS.md`)
+
+## Gate on the merged head (`37877be9` and after)
+
+- Build: `lake build --wfail` (889 jobs) and `--wfail` `ideil-test`, `ideil-gui-test`, `ideil-fuzz`,
+  `ideil-engine-test`, `ideil-product`, `ideil-gui-product` (1383 jobs): pass.
+- `IDEIL_FXFE1C_ONLY=1 ideil-gui-test`: 1552 passed, 0 failed (`LongLine.run`, `ViewConsistency` with
+  `zoomBothWays`, the scroll, wheel, math, find, panes, hit and frame digest modules: list in `fxFe1cOnly`).
+- Timing units (`IDEIL_TEST_UNITS=LongLine.timing,JobStart.timing,FarJump.timingWithKeys`): 38 passed;
+  FX-FE2c's `LargeFileChrome.run/timing`, `FindLarge.run/timing`: 24 passed (load 4.5-7).
+- `ideil-test` units (`coreChecks` … `ThemeEdT.run` and the lexer, highlight, paste and abbreviation timing
+  units; `PtyT` and `GitT` not run): 1023 passed.
+- `ideil-fuzz`: extremes ok (the 10 long-line cases included), 25 cases replayed; targets `lexers`,
+  `lean-rescan`, `math-scan`, `markdown-inline`, `edit-caches`, `diff`, `regex-bounds`, `wheel-rows` at
+  seed 7, 2,000 inputs each: pass.
+- pty scenarios `05_goals_pane`, `F1b_QA4-03_clip_markers` (the cut-line markers): OK.
+- Static: `style-check`, `brand-check`, `purity-check`, `layer-check`, `local_headers`, `walk-check`,
+  `gui-flow-check`: pass. `proofs-check`: passed on the branch before the second merge (127 theorems);
+  **fails on the merged head in `proofs/IdeilProofs/Core/Buffer.lean` (`valid_backspace` 208, `valid_delete`
+  222, `insertNewline_backspace` 445), which reason about `Buffer.backspace` and `Buffer.delete` as they
+  were before FX-FE2c's `c9d5aa5a` changed them on main** (this package does not touch those two).
 
 ## Measurements (stub phases of a frame in Lean, compiled, under the timing lock)
 
