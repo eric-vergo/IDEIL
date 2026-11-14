@@ -297,14 +297,15 @@ def pxEvents (st : State) (ms : Array Ideil.Term.Mouse) : State × Array Ideil.T
   let (st, ms) := PxHover.wheelEvents st ms
   PxDialog.toastEvents st ms
 
-/-- Whether `pxEvents` changed nothing between `a` and `b` that the shell must keep: what is drawn,
-and the hover's scroll range (which the reducer scrolls the hover by). -/
-def pxSame (a b : State) : Bool :=
-  a.tabThumbDrag? == b.tabThumbDrag? && a.tabScrollPx? == b.tabScrollPx? &&
-  (a.other?.map (·.tabScrollPx?)) == (b.other?.map (·.tabScrollPx?)) && a.message == b.message &&
-  a.toastStack.size == b.toastStack.size && a.listCollapsed == b.listCollapsed &&
-  a.panel.searchScroll == b.panel.searchScroll && a.panel.refScroll == b.panel.refScroll &&
-  (a.hover?.map (·.maxPt)) == (b.hover?.map (·.maxPt))
+/-- The GUI shell's point pass as one step (`pxEvents`), the one the shell runs and the stub tests
+drive: the whole state it returns, the events it leaves for the reducer, and whether it changed
+anything (it took an event, or its state is not the very state it was given: each step hands back
+the state it got when an event is not its own), which asks for a frame. The shell keeps the whole
+returned state, so whatever field a step changes reaches the reducer and the frame: there is no
+list of fields to keep up to date. -/
+def pxPass (st : State) (ms : Array Ideil.Term.Mouse) : State × Array Ideil.Term.Mouse × Bool :=
+  let (st', ms') := pxEvents st ms
+  (st', ms', ms'.size != ms.size || !Ideil.Core.samePtr st st')
 
 /-- Scripted mouse events at `@text:<s>` (a cell showing `s` in the last frame:
 `Probe.findText?`) or `@chrome:<s>` (a pixel chrome label: `Probe.findChrome?`) get that cell and,
@@ -360,8 +361,8 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   let (ms, lastMotion) := IdeilGui.Mouse.dedupMotion sh.lastMotion (← b.pollMouse)
   -- The tab strip's scrollbar thumb, dragged in points, and the toasts' close buttons: their
   -- events never reach the reducer.
-  let (st1, ms) := if sh.st.pxGeom.isSome then pxEvents sh.st ms else (sh.st, ms)
-  let sh := if pxSame st1 sh.st then sh else { sh with st := st1, needFrame := true }
+  let (st1, ms, moved) := if sh.st.pxGeom.isSome then pxPass sh.st ms else (sh.st, ms, false)
+  let sh := { sh with st := st1, needFrame := sh.needFrame || moved }
   -- The points as cells, a press on a pixel action (the tab strips' split / more) as its
   -- command: one hit map for the frame's pointer events.
   let (actEvs, ms) := if ms.isEmpty then (#[], ms) else
@@ -381,13 +382,13 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   let keys ← textTargets sh.st keys  -- `@text:` / `@chrome:`
   let (keys, named) := resolveTargets sh.st keys anch
   -- A scripted press / drag / release at `@tabs.thumb` (points) drags the thumb too.
-  let (st2, keys) := if sh.st.pxGeom.isNone then (sh.st, keys) else
-    keys.foldl (init := (sh.st, #[])) fun (st, out) e => match e with
-      | .mouse m => if m.pt.isNone then (st, out.push e) else
-        let (st', kept) := pxEvents st #[m]
-        (st', out ++ kept.map Event.mouse)
-      | e => (st, out.push e)
-  let sh := if pxSame st2 sh.st then sh else { sh with st := st2, needFrame := true }
+  let (st2, keys, moved2) := if sh.st.pxGeom.isNone then (sh.st, keys, false) else
+    keys.foldl (init := (sh.st, #[], false)) fun (st, out, mv) e => match e with
+      | .mouse m => if m.pt.isNone then (st, out.push e, mv) else
+        let (st', kept, mv') := pxPass st #[m]
+        (st', out ++ kept.map Event.mouse, mv || mv')
+      | e => (st, out.push e, mv)
+  let sh := { sh with st := st2, needFrame := sh.needFrame || moved2 }
   if sh.st.overlay.isNone && keys.any (fun e => match e with
       | .mouse m => m.kind == .press && m.button == .right && m.pt.isNone && m.target.isEmpty &&
           (legacyCell sh.st m).row != m.row

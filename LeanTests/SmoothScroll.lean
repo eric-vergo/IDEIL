@@ -218,7 +218,7 @@ def setting (check : Check) : IO Unit := do
 /-- A wheel event `up` or down at (`x`, `y`) through the shell's point events and the reducer,
 settled (`amount`: hundredths of a step, 0 a notch). -/
 def wheelAt (s : State) (x y : Nat) (up : Bool) (amount : Nat := 0) : State :=
-  let (s, ms) := pxEvents s #[PaneScroll.at_ s (if up then .wheelUp else .wheelDown) x y amount]
+  let (s, ms, _) := pxPass s #[PaneScroll.at_ s (if up then .wheelUp else .wheelDown) x y amount]
   R6B5aHit.settle (ms.foldl (fun s m => (update s (.mouse m)).1) s)
 
 /-- The build output by points (VS Code's Output view scrolls by pixels). -/

@@ -47,9 +47,9 @@ def at_ (s : State) (kind : MouseKind) (x y : Nat) (amount : Nat := 0) : Mouse :
       pt := some (x, y), amount }
 
 /-- `s` after a wheel event down at (`x`, `y`) (`amount`: hundredths of a step, 0 a notch), through
-the shell's point events (`pxEvents`) and the reducer, settled. -/
+the shell's point pass (`pxPass`, the step the shell runs) and the reducer, settled. -/
 def wheel (s : State) (x y : Nat) (amount : Nat := 0) : State :=
-  let (s, ms) := pxEvents s #[at_ s .wheelDown x y amount]
+  let (s, ms, _) := pxPass s #[at_ s .wheelDown x y amount]
   R6B5aHit.settle (ms.foldl (fun s m => (update s (.mouse m)).1) s)
 
 /-- `s` after `n` wheel events. -/
@@ -443,7 +443,7 @@ def swipe (s : State) (x y : Nat) (amounts : List Nat) (per : Nat) : State := Id
   while !rest.isEmpty do
     let now := rest.take per
     rest := rest.drop per
-    let (s', ms) := pxEvents s (now.toArray.map fun a => at_ s .wheelDown x y a)
+    let (s', ms, _) := pxPass s (now.toArray.map fun a => at_ s .wheelDown x y a)
     s := R6B5aHit.settle (ms.foldl (fun s m => (update s (.mouse m)).1) s')
   return s
 

@@ -44,7 +44,7 @@ events and the reducer, settled (`amount`: hundredths of a step, 0 a notch). -/
 def wheelK (s : State) (kind : MouseKind) (x y : Nat) (amount : Nat := 0) (mods : Mods := {}) :
     State :=
   let m := { at_ s kind x y amount with mods }
-  let (s, ms) := pxEvents s #[m]
+  let (s, ms, _) := pxPass s #[m]
   R6B5aHit.settle (ms.foldl (fun s m => (update s (.mouse m)).1) s)
 
 /-- `s` after the wheel events of `amounts` (hundredths of a step) of `kind`, `per` of them in each
@@ -56,7 +56,7 @@ def swipeK (s : State) (kind : MouseKind) (x y : Nat) (amounts : List Nat) (per 
   while !rest.isEmpty do
     let now := rest.take per
     rest := rest.drop per
-    let (s', ms) := pxEvents s (now.toArray.map fun a => at_ s kind x y a)
+    let (s', ms, _) := pxPass s (now.toArray.map fun a => at_ s kind x y a)
     s := R6B5aHit.settle (ms.foldl (fun s m => (update s (.mouse m)).1) s')
   return s
 

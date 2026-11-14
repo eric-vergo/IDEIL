@@ -27,6 +27,9 @@ in its normal form and that a press lands on what is drawn:
   the one drawn at the top.
 * `reloadedBackground`: a tab reloaded from the disk while another is shown is compared in the next
   frame only (its scan of invisible characters then holds its very lines), its summary right.
+* `pointPass`: each step of the GUI shell's point pass (the search tree's twisties, the tab strip's
+  thumb, the toasts' close buttons) through one step of the shell's own loop on the stub back end:
+  what the step changes is kept by the shell (`IdeilGui.pxPass`), as the stub checks assume.
 -/
 
 namespace ViewConsistency
@@ -390,6 +393,54 @@ def reloadedBackground (check : Check) : IO Unit := do
         (b.invisible.found.map (·.line)) == some n)
       s!"{repr b.invisible.found}"
 
+/-- One step of the GUI shell's loop (`IdeilGui.step`) on the stub back end from `s`, with the
+pointer events `ms` (window points). -/
+def shellStep (s : State) (ms : Array Mouse) : IO (Option State) := do
+  let r ← Stub.new s.cols s.rows
+  r.mouseRef.set ms
+  return (← step (Stub.backend r) {} { st := s }).map (·.st)
+
+/-- A left press and its release at (`x`, `y`) as the backend hands them over. -/
+def click (x y : Nat) : Array Mouse :=
+  #[{ kind := .press, button := .left, col := 0, row := 0, pt := some (x, y) },
+    { kind := .release, button := .left, col := 0, row := 0, pt := some (x, y) }]
+
+/-- The point pass's steps through the shell's loop: their effects are kept. -/
+def pointPass (check : Check) : IO Unit := do
+  -- the Search list's first file row: a press on its twistie collapses it
+  let t0 := PaneScroll.panelScene .search
+  let some p := (layout t0).px | check "view consistency point pass: geometry" false ""; return
+  let b := PxPanel.bodyRect p
+  let some t1 ← shellStep t0 (click (b.x + 10) (b.y + VsM.rowH / 2))
+    | check "view consistency point pass: a step" false ""
+  check "view consistency point pass: a twistie pressed through the shell's step collapses its file"
+    (t1.listCollapsed.size == 1 && t0.listCollapsed.isEmpty) s!"{t1.listCollapsed}"
+  -- the tab strip's thumb (30 tabs overflow the strip): pressed and dragged right
+  let many := (Array.range 30).map fun i => s!"/w/file{i}.lean"
+  let d0 := R6B5aHit.scene 1440 900 many
+  match (PxTabs.strips d0).findSome? fun st => (PxTabs.scrollThumb st).map (st, ·) with
+  | none => check "view consistency point pass: the strip overflows" false ""
+  | some (st, tx, w) =>
+    let band := PxTabs.thumbBand st tx w
+    let (x, y) := band.centre
+    let at_ (kind : MouseKind) (x : Nat) : Mouse :=
+      { kind, button := .left, col := 0, row := 0, pt := some (x, y) }
+    let ms := #[at_ .press x, at_ .drag (x + 200), at_ .release (x + 200)]
+    let some d1 ← shellStep d0 ms | check "view consistency point pass: a step" false ""
+    check "view consistency point pass: the tab strip's thumb dragged through the shell's step \
+        moves the strip"
+      ((d1.tabScrollPx?.map (·.1)).any (· > 0) && d1.tabThumbDrag?.isNone)
+      s!"{d1.tabScrollPx?} {d0.tabScrollPx?}"
+  -- a toast's close button
+  let m0 := R6B5aHit.settle { PaneScroll.base with message := "Saved a.lean" }
+  match (PxDialog.toasts m0).find? (·.2.2.2.isNone) with
+  | none => check "view consistency point pass: the toast is shown" false ""
+  | some (box, _, _, _) =>
+    let (x, y) := (PxDialog.closeBox box).centre
+    let some m1 ← shellStep m0 (click x y) | check "view consistency point pass: a step" false ""
+    check "view consistency point pass: a toast closed through the shell's step is gone"
+      (m1.message.isEmpty && (PxDialog.toasts m1).isEmpty) s!"{m1.message}"
+
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
   panelShrink check
@@ -397,5 +448,6 @@ def run (check : Check) : IO Unit := do
   easeOwnership check
   zoomOut check
   reloadedBackground check
+  pointPass check
 
 end ViewConsistency
