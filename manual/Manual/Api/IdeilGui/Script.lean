@@ -58,6 +58,10 @@ tag := "api-IdeilGui.Script-defs"
 
 {apiDecl IdeilGui.Script.parse}
 
+{apiDecl IdeilGui.Script.reconfirmFrames}
+
+{apiDecl IdeilGui.Script.reconfirmTimes}
+
 {apiDecl IdeilGui.Script.wrap}
 
 {apiDecl IdeilGui.Script.demo}

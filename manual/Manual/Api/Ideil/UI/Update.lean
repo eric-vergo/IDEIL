@@ -64,3 +64,5 @@ tag := "api-Ideil.UI.Update-defs"
 {apiDecl Ideil.UI.State.updateCore}
 
 {apiDecl Ideil.UI.State.update}
+
+{apiDecl Ideil.UI.State.afterEvents}

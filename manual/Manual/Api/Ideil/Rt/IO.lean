@@ -38,6 +38,8 @@ tag := "api-Ideil.Rt.IO-types"
 
 {apiDecl Ideil.Rt.IO.Stat}
 
+{apiDecl Ideil.Rt.IO.ControlRead}
+
 {apiDecl Ideil.Rt.IO.Stdio}
 
 {apiDecl Ideil.Rt.IO.SpawnQos}
@@ -107,6 +109,8 @@ tag := "api-Ideil.Rt.IO-defs"
 
 {apiDecl Ideil.Rt.IO.Fd.openPrivate}
 
+{apiDecl Ideil.Rt.IO.Fd.openNoFollow}
+
 {apiDecl Ideil.Rt.IO.Fd.close}
 
 {apiDecl Ideil.Rt.IO.Fd.readSome}
@@ -144,6 +148,12 @@ tag := "api-Ideil.Rt.IO-defs"
 {apiDecl Ideil.Rt.IO.decodeLossy}
 
 {apiDecl Ideil.Rt.IO.readFile}
+
+{apiDecl Ideil.Rt.IO.controlFileMax}
+
+{apiDecl Ideil.Rt.IO.readControl}
+
+{apiDecl Ideil.Rt.IO.readControlText}
 
 {apiDecl Ideil.Rt.IO.writeBytes}
 

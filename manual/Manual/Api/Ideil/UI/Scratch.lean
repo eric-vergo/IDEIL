@@ -51,6 +51,10 @@ tag := "api-Ideil.UI.Scratch-defs"
 
 {apiDecl Ideil.UI.ScratchState.setInput}
 
+{apiDecl Ideil.UI.ScratchState.setPageInput}
+
+{apiDecl Ideil.UI.ScratchState.edited}
+
 {apiDecl Ideil.UI.ScratchState.insert}
 
 {apiDecl Ideil.UI.ScratchState.backspace}
@@ -100,6 +104,10 @@ tag := "api-Ideil.UI.Scratch-defs"
 {apiDecl Ideil.UI.ScratchState.inputScroll}
 
 {apiDecl Ideil.UI.ScratchState.bodyRect}
+
+{apiDecl Ideil.UI.ScratchState.pageHead}
+
+{apiDecl Ideil.UI.ScratchState.pageRows}
 
 {apiDecl Ideil.UI.ScratchState.draw}
 

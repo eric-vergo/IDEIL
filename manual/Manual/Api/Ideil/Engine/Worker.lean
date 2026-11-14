@@ -41,6 +41,16 @@ tag := "api-Ideil.Engine.Worker-defs"
 
 {apiDecl Ideil.Engine.Worker.Args.toList}
 
+{apiDecl Ideil.Engine.Worker.msgMaxBytes}
+
+{apiDecl Ideil.Engine.Worker.pushMaxBytes}
+
+{apiDecl Ideil.Engine.Worker.msgTailBytes}
+
+{apiDecl Ideil.Engine.Worker.cutText}
+
+{apiDecl Ideil.Engine.Worker.capMessages}
+
 {apiDecl Ideil.Engine.Worker.writeMsg}
 
 {apiDecl Ideil.Engine.Worker.pushState}

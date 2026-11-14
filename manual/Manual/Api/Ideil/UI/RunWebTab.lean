@@ -54,6 +54,10 @@ tag := "api-Ideil.UI.RunWebTab-defs"
 
 {apiDecl Ideil.UI.RunWebTab.buttonAt}
 
+{apiDecl Ideil.UI.RunWebTab.notOutsideMsg}
+
+{apiDecl Ideil.UI.RunWebTab.navRefusedMsg}
+
 {apiDecl Ideil.UI.RunWebTab.docOf}
 
 {apiDecl Ideil.UI.State.webTab?}
@@ -61,6 +65,12 @@ tag := "api-Ideil.UI.RunWebTab-defs"
 {apiDecl Ideil.UI.State.webLocation}
 
 {apiDecl Ideil.UI.State.siteShown}
+
+{apiDecl Ideil.UI.State.webSource}
+
+{apiDecl Ideil.UI.State.webPages}
+
+{apiDecl Ideil.UI.State.webLinkRefusal?}
 
 {apiDecl Ideil.UI.State.curWeb?}
 

@@ -49,6 +49,10 @@ tag := "api-Ideil.UI.Panel-defs"
 
 {apiDecl Ideil.UI.RefEntry.row}
 
+{apiDecl Ideil.UI.PanelState.withListScroll}
+
+{apiDecl Ideil.UI.PanelState.dropView}
+
 {apiDecl Ideil.UI.PanelState.setReferences}
 
 {apiDecl Ideil.UI.PanelState.setList}

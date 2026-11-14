@@ -35,11 +35,17 @@ tag := "api-Ideil.UI.RunSmooth-defs"
 
 {apiDecl Ideil.UI.State.scrollMark}
 
+{apiDecl Ideil.UI.State.surfaceOwner}
+
 {apiDecl Ideil.UI.State.easedEvent}
+
+{apiDecl Ideil.UI.State.postRun}
 
 {apiDecl Ideil.UI.State.finishEases}
 
 {apiDecl Ideil.UI.State.advanceEases}
+
+{apiDecl Ideil.UI.State.easeFrame}
 
 {apiDecl Ideil.UI.State.wheelNotch}
 

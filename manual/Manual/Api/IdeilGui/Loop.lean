@@ -67,11 +67,13 @@ tag := "api-IdeilGui.Loop-defs"
 
 {apiDecl IdeilGui.legacyCell}
 
+{apiDecl IdeilGui.targetOffset}
+
 {apiDecl IdeilGui.resolveTargets}
 
 {apiDecl IdeilGui.pxEvents}
 
-{apiDecl IdeilGui.pxSame}
+{apiDecl IdeilGui.pxPass}
 
 {apiDecl IdeilGui.textTargets}
 
