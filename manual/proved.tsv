@@ -101,8 +101,12 @@ Ideil.UI.Layout.SplitView	IdeilProofs.UI.Layout.SplitView	The split view	layout_
 Ideil.UI.Layout.SplitView	IdeilProofs.UI.Layout.SplitView	The split view	resizeView_inLimits
 Ideil.UI.Layout.SplitView	IdeilProofs.UI.Layout.SplitView	The split view	setViewVisible_inLimits
 Ideil.UI.Library	IdeilProofs.UI.Library	The Library page	actions_get_only
+Ideil.UI.RowScroll	IdeilProofs.UI.RowScroll	Scroll positions over rows	ofPos_sub_lt
+Ideil.UI.RowScroll	IdeilProofs.UI.RowScroll	Scroll positions over rows	pos_ofPos
 Ideil.UI.RunBlueprintFresh	IdeilProofs.UI.RunBlueprintFresh	The script string escaper	jsStr_no_break
 Ideil.UI.RunBlueprintFresh	IdeilProofs.UI.RunBlueprintFresh	The script string escaper	jsStr_reads_back
+Ideil.UI.SmoothScroll	IdeilProofs.UI.SmoothScroll	Smooth scrolling's ease	pos_done
+Ideil.UI.SmoothScroll	IdeilProofs.UI.SmoothScroll	Smooth scrolling's ease	pos_start
 Ideil.UI.State.Access	IdeilProofs.UI.State.Layout	The editor's scroll position	scrollByPt_normal
 Ideil.UI.State.Layout	IdeilProofs.UI.State.Layout	The editor's scroll position	scrollByPt_normal
 Ideil.UI.ThemeRecipe	IdeilProofs.UI.ThemeRecipe	The theme designer's Fix and the recipe's seeds	fixJointOn_fixed
@@ -135,6 +139,7 @@ Ideil.UI.WebPolicy	IdeilProofs.UI.WebPolicy	The web tabs' gate	allows_scratch_bo
 Ideil.UI.WebPolicy	IdeilProofs.UI.WebPolicy	The web tabs' gate	bounded_empty
 Ideil.UI.WebPolicy	IdeilProofs.UI.WebPolicy	The web tabs' gate	bounded_press
 Ideil.UI.Wheel	IdeilProofs.UI.Wheel	The wheel's distance	advance_remainder_lt
+Ideil.UI.Wheel	IdeilProofs.UI.Wheel	The wheel's distance	advance_total
 Ideil.UI.Wheel	IdeilProofs.UI.Wheel	The wheel's distance	distance_notch
 Ideil.UI.Wheel	IdeilProofs.UI.Wheel	The wheel's distance	take_total
 Ideil.UI.Wheel	IdeilProofs.UI.Wheel	The wheel's distance	wheelRun_total

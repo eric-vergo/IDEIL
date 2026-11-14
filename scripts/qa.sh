@@ -31,7 +31,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is 
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$HERE" || exit 2
 # shellcheck source=env.sh
-source "$HERE/scripts/env.sh"
+source "$HERE/scripts/env.sh" || { echo "qa: FAIL (the pinned toolchain is missing; scripts/env.sh)"; exit 1; }
 
 QUICK=0; SERIAL=0; PTY=1; DOCS=1
 for a in "$@"; do

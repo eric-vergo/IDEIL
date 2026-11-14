@@ -15,9 +15,10 @@ Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`):
    problem; Mathematics in Lean is the one item with Get; the bundled Language Reference is
    `included`, Theorem Proving in Lean a link until it is bundled (decision 86); Functional
    Programming in Lean waits for its author; the games are links. No row but a `get`
-   one offers **Get** in any state of the page (and `Library.actions_get_only` proves it). The
-   parser's rules: a `get` row without a licence or with a source that is not `https://` is a
-   link, bad and repeated ids are dropped, unknown settings reported; Update's tag.
+   one offers **Get** in any state of the page (and
+   `IdeilProofs.UI.Library.actions_get_only` proves it). The parser's rules: a `get` row
+   without a licence or with a source that is not `https://` is a link, bad and repeated ids
+   are dropped, unknown settings reported; Update's tag.
 2. **Git's progress lines** (`Progress.parse`) and the fetch's arguments (`fetchGuards`,
    `fetchCmd`): only the source's protocol, no hooks, no submodules, links as plain files, the
    source and the ref after `--end-of-options`.

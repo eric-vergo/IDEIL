@@ -628,7 +628,7 @@ Proving in Lean among them, with a note that it will be bundled when a revision 
 version exists) and `waiting` (opened in the browser only). The parser turns a `get` row without
 a stated licence, or with a source that is not `https://`, into a link, and the buttons of a row
 ({name}`Ideil.UI.Library.actions`) never include Get for any other kind, which
-{name}`Ideil.UI.Library.actions_get_only` proves.
+`IdeilProofs.UI.Library.actions_get_only` proves.
 
 Get and Update run git as a call of IDEiL's own in IDEiL's own folder, so workspace trust classes
 them as a program IDEiL chooses ({name}`Ideil.UI.Effect.tool`): an empty repository made with no

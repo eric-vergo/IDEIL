@@ -20,8 +20,7 @@ namespace IdeilProofs.UI.Library
 open Ideil.UI Ideil.UI.Library
 
 /-- An item that is not a `get` item (an included book, a link, a waiting entry) never offers
-**Get**, in any view. The same statement sits beside the definition in `Ideil.UI.Library`; this
-copy puts it under the proofs package's axiom check and in the chapter. -/
+**Get**, in any view. -/
 theorem actions_get_only (v : LibraryView) (it : LibraryItem) (h : it.kind ≠ .get) :
     Action.get ∉ actions v it := by
   unfold actions

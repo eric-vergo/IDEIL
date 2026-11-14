@@ -885,12 +885,15 @@ file := "Build-bundle-and-gate-scripts"
   Toolchain gate: no suite can pick up the toolchain `elan default` names: bare `lean` / `lake`
   outside the toolchain set-up (env.sh, home-isolate.sh, `home_isolate.py`), bare `elan`, elan's
   proxies ahead of the pinned toolchain on PATH, a fixture or a script-made project without a
-  lean-toolchain, a probe of the set-up under a fake elan whose default is another toolchain, and
-  `elan default` in any script (the bootstrap's toolchain step run under a scratch `ELAN_HOME`).
-  Why not Lean: Python, not Lean: a gate over plain source text and three shell probes that must
-  run without a build. Licence: Apache-2.0. Defines `strip_comment`, `code_lines`, `bare_calls`,
-  `scripts`, `script_findings`, `fixture_findings`, `default_findings`, `write`, `setup_findings`,
-  `fail_closed_findings`, `check`, `selftest`, `main`.
+  lean-toolchain, a probe of the set-up under a fake elan whose default is another toolchain,
+  `elan default` in any script (the bootstrap's toolchain step run under a scratch `ELAN_HOME`),
+  the proofs gate run under recording elan proxies with the toolchain missing, qa.sh stopping when
+  env.sh fails, and the nested Lake packages (proofs/, manual/) pinning the checkout's toolchain
+  and shared git revisions. Why not Lean: Python, not Lean: a gate over plain source text and four
+  shell probes that must run without a build. Licence: Apache-2.0. Defines `strip_comment`,
+  `code_lines`, `bare_calls`, `scripts`, `script_findings`, `fixture_findings`, `nested_findings`,
+  `default_findings`, `write`, `setup_findings`, `fail_closed_findings`, `gate_findings`, `check`,
+  `selftest`, `main`.
 
 : `scripts/elan-default-check.sh` (code)
 
@@ -972,11 +975,13 @@ file := "Build-bundle-and-gate-scripts"
 : `scripts/proofs-check.sh` (code)
 
   The proofs gate (stage `proofs` of `scripts/qa.sh`): builds the theorems about IDEiL's code (the
-  Lake package proofs/, warnings as errors), runs the check's self-test on the planted faults,
-  checks every declaration's axioms against the allow-list and every theorem's docstring, and
+  Lake package proofs/, warnings as errors) with the pinned toolchain by full path, replays the
+  built modules through the kernel (leanchecker), runs the check's self-test on the planted faults
+  (the replay must refuse the unchecked one), checks every declaration's axioms against the
+  allow-list, the sources for banned tactics and options and every theorem's docstring, and
   compares the generated chapter and index with the committed ones. Why not Lean: Shell, not Lean:
   it chains lake builds of a second Lake package and compares files; the checking itself is the
-  Lean program `proofs/ProofsCheck.lean`. Licence: Apache-2.0. Defines `step`.
+  Lean program `proofs/ProofsCheck.lean`. Licence: Apache-2.0. Defines `step`, `modules`.
 
 
 # GUI shims (C, CoreFoundation)

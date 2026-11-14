@@ -95,13 +95,4 @@ def rowY (y0 h sub k : Nat) : Nat := y0 + k * h - sub
 `sub`: its index from 0 (the first shown). Points above `y0` are row 0. -/
 def rowAt (y0 h sub y : Nat) : Nat := (y - min y y0 + sub) / max h 1
 
-/-- The points within a row stay below the row's height. -/
-theorem ofPos_sub_lt (h p : Nat) : (ofPos h p).2 < max h 1 :=
-  Nat.mod_lt _ (Nat.lt_of_lt_of_le Nat.zero_lt_one (Nat.le_max_right h 1))
-
-/-- A position split into rows and points gives the position back. -/
-theorem pos_ofPos (h p : Nat) (hh : 0 < h) : pos h (ofPos h p).1 (ofPos h p).2 = p := by
-  simp only [pos, ofPos, Nat.max_eq_left hh]
-  exact Nat.div_add_mod' p h
-
 end Ideil.UI.RowScroll

@@ -19,7 +19,8 @@ observed in the pinned VS Code (`docs/decisions/WP7-FE17-smooth-scrolling.md`).
 views (a jump) is composed of two such eases (`createComposed`): the first third of the time
 covers three quarters of a view from the start, the rest the last three quarters of a view into
 the target, and the middle is skipped. The positions are whole points (VS Code's integer scroll
-positions), cut toward the start; the end is the target exactly (`Ease.pos_done`).
+positions), cut toward the start; the end is the target exactly (proved:
+`IdeilProofs.UI.SmoothScroll.pos_done`).
 
 **A second notch during an ease** starts a new ease from where the view is to the old target plus
 the notch, again over 125 ms (VS Code's `combine`: the wheel adds to the future position).
@@ -115,16 +116,6 @@ view (VS Code's `combine`: a notch during an ease adds to its target and starts 
 the view is). -/
 def retarget (e : Ease) (cur target : Int) (now : Nat) : Ease :=
   { e with start := cur, target, t0 := now }
-
-/-- Over, an ease is at its target. -/
-theorem pos_done (e : Ease) (now : Nat) (h : e.over now = true) : e.pos now = e.target := by
-  simp [pos, h]
-
-/-- At its start time an ease that is not composed is where it starts. -/
-theorem pos_start (a b : Int) (t0 d : Nat) (hd : 0 < d) :
-    ({ start := a, target := b, t0, dur := d } : Ease).pos t0 = a := by
-  have : ¬ (t0 + d ≤ t0) := by omega
-  simp [pos, over, part, lerp, outCubic, this]
 
 end Ease
 
