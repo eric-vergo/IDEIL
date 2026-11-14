@@ -35,6 +35,18 @@ import home_isolate  # noqa: E402
 
 sys.path.pop(0)
 crashpad_off.detach()
+# The crash handler for apps that crash on purpose (`App(quiet_crash=True)`): their crash leaves no
+# report from the system's reporter; made on first use, kept for the run.
+_QUIET = []
+
+
+def quiet_crashes():
+    """The run's `crashpad_off.QuietCrashes`, made on first use."""
+    if not _QUIET:
+        _QUIET.append(crashpad_off.QuietCrashes())
+    return _QUIET[0]
+
+
 # The names of an engine worker process: the shared-runtime worker's launcher (the default) and the
 # built-in engine (its fallback).
 ENGINE_WORKERS = ("ideil-engine-rt", "ideil-engine")
@@ -154,12 +166,16 @@ _TOKEN = re.compile(r"<[A-Za-z0-9\]-]+>")
 
 
 class App:
-    def __init__(self, path, cols=80, rows=24, env=None, binary=BIN, preexec=None):
+    def __init__(self, path, cols=80, rows=24, env=None, binary=BIN, preexec=None,
+                 quiet_crash=False):
         """path: one path, or a list of paths (one tab each, WP2-C).
         env: extra environment variables passed to the app (e.g. {"IDEIL_FAULT": "x"});
         a value of None removes that variable.
         preexec: a function run in the child just before the app is executed (after the pty
-        harness closed every descriptor above 2), e.g. to hand the app an extra descriptor."""
+        harness closed every descriptor above 2), e.g. to hand the app an extra descriptor.
+        quiet_crash: the app is started under `quiet_crashes()`, for a test that makes it crash
+        on purpose: its crash leaves no report from the system's reporter (the processes it starts
+        itself are not covered)."""
         self.cols, self.rows = cols, rows
         e = dict(os.environ)
         e.update({"TERM": "xterm-256color", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8"})
@@ -215,8 +231,15 @@ class App:
         self.screen = pyte.Screen(cols, rows)
         self.stream = pyte.ByteStream(self.screen)
         paths = list(path) if isinstance(path, (list, tuple)) else [path]
-        self.proc = pexpect.spawn(binary, paths, env=e, dimensions=(rows, cols), cwd=ROOT,
-                                   preexec_fn=preexec)
+        quiet = quiet_crashes() if quiet_crash else None
+        if quiet is not None:
+            quiet.install()
+        try:
+            self.proc = pexpect.spawn(binary, paths, env=e, dimensions=(rows, cols), cwd=ROOT,
+                                       preexec_fn=preexec)
+        finally:
+            if quiet is not None:
+                quiet.uninstall()
         self.exitstatus = None
         # A real terminal always reads: drain the pty continuously so an app that writes more
         # than the pty buffer while a test waits on something else (processes, files, sleeps)

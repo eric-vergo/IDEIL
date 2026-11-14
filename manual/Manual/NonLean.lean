@@ -550,7 +550,7 @@ file := "Build-bundle-and-gate-scripts"
   Detach this process (and so everything it starts) from an inherited crash handler, then exec. Why
   not Lean: Python because it uses ctypes to call the Mach task exception-port APIs before exec,
   which needs no build and no Lean binding. Licence: Apache-2.0. Defines `_libc_task`, `detach`,
-  `inherited`.
+  `QuietCrashes`, `inherited`.
 
 : `scripts/docs-build.sh` (code)
 
@@ -867,7 +867,8 @@ file := "Build-bundle-and-gate-scripts"
   names takes no mouse-only flow; an allow-list names the few exceptions with reasons. Why not
   Lean: Python, not Lean: a gate over plain text that must run without a build. Licence:
   Apache-2.0. Defines `flow_errors`, `embed_errors`, `docs_shots_errors`, `check`, `selftest`,
-  `main`, `runs_inline`, `body_script_errors`, `web_fixture_errors`.
+  `main`, `runs_inline`, `body_script_errors`, `web_fixture_errors`, `source_line_errors`,
+  `pinned_source_errors`.
 
 : `scripts/product-check.sh` (code)
 
@@ -1725,9 +1726,9 @@ file := "Test-suites-and-harness"
   Shared harness for the pseudo-terminal tests: drives the real `ideil` binary and models its
   screen. Why not Lean: Python because the tests are black-box and run outside the process under
   test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository.
-  Licence: Apache-2.0. Defines `App`, `unescape`, `settings_folder`, `no_settings_folder`,
-  `run_tmpdir`, `user_temp_dir`, `recovery_path`, `read_copy`, `copy_text`, `make_copy`,
-  `ScenarioError`, `Scenario`.
+  Licence: Apache-2.0. Defines `quiet_crashes`, `App`, `unescape`, `settings_folder`,
+  `no_settings_folder`, `run_tmpdir`, `user_temp_dir`, `recovery_path`, `read_copy`, `copy_text`,
+  `make_copy`, `ScenarioError`, `Scenario`.
 
 : `tests/pty/run_par.py` (code)
 

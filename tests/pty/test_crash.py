@@ -71,13 +71,13 @@ class CrashTest(unittest.TestCase):
             a.close()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def open(self, path, env, cols=100, rows=24):
+    def open(self, path, env, cols=100, rows=24, quiet_crash=False):
         """Start a RawLog app on `path` with `env` plus IDEIL_RECOVERY=on and the settings folder
-        `<tmp>/home`, and wait for the title bar.
+        `<tmp>/home`, and wait for the title bar; `quiet_crash` as for `App`.
         """
         env = dict({"IDEIL_HOME": os.path.join(self.tmp, "home")}, **env)
         env = dict(env, IDEIL_RECOVERY="on")
-        a = RawLog(path, cols, rows, env=env)
+        a = RawLog(path, cols, rows, env=env, quiet_crash=quiet_crash)
         self.apps.append(a)
         a.wait_for(r"IDEiL  ")
         return a
@@ -168,7 +168,9 @@ class CrashTest(unittest.TestCase):
         runtime aborts on stack overflow), but the tty is restored and the edit kept."""
         path = os.path.join(self.tmp, "deep.lean")
         shutil.copyfile(os.path.join(FIXTURES, "faults", "deep_recursion.lean"), path)
-        a = self.open(path, {"IDEIL_ENGINE": "embedded", "IDEIL_EVAL_GUARD": "off"})
+        # it aborts on purpose: no report from the system's reporter
+        a = self.open(path, {"IDEIL_ENGINE": "embedded", "IDEIL_EVAL_GUARD": "off"},
+                      quiet_crash=True)
         a.send_keys("-- mine<Enter>")
         a.wait_for(r"deep\.lean\*")
         self.wait_dead(a, timeout=60)

@@ -53,12 +53,13 @@ class UnsavedWorkTest(unittest.TestCase):
             os.chmod(self.rdir, 0o700)
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def start(self, paths=None, env=None, cols=160, rows=30, timeout=None):
+    def start(self, paths=None, env=None, cols=160, rows=30, timeout=None, quiet_crash=False):
         """Start the app on `paths` (default: the saved file) with recovery on, the scratch settings
-        folder and no engine, plus `env`; wait for its first frame."""
+        folder and no engine, plus `env`; wait for its first frame. `quiet_crash` as for `App`."""
         e = {"IDEIL_HOME": self.home, "IDEIL_RECOVERY": "on", "IDEIL_ENGINE": "off"}
         e.update(env or {})
-        a = App(paths if paths is not None else self.path, cols, rows, env=e)
+        a = App(paths if paths is not None else self.path, cols, rows, env=e,
+                quiet_crash=quiet_crash)
         self.apps.append(a)
         if timeout:
             a.wait_for(r"IDEiL  ", timeout)
@@ -169,7 +170,7 @@ class UnsavedWorkTest(unittest.TestCase):
         text beside the durable copy and renames it over it (a new file, not the old one cut and
         rewritten in place), so a crash during that write leaves the old copy whole; nothing is
         left beside it and the next start restores the newest text."""
-        a = self.start()
+        a = self.start(quiet_crash=True)  # it crashes on purpose: no report from the system
         a.send_keys("-- first ")
         a.wait_until(lambda x: "-- first" in (copy_text(self.copy()) or ""), "the copy", 10)
         before = os.stat(self.copy()).st_ino
