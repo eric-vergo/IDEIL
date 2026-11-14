@@ -19,6 +19,12 @@ document's own engine the active one again instead of elaborating the file anew,
 `onDocSwitched` keeps the view state of the document left beside its engine (`DocMember.snap`), so
 the return restores it. `closeMember` stops the engine of a document no tab holds any more.
 
+A member is keyed by its document's canonical path, computed once per tab path (`docKey`), so a
+file deleted, moved or renamed outside IDEiL keeps its engine; the active engine's member is known
+by the key stored when it became active (`Shared.activeKey`). Every text handed to an engine is
+recorded beside it (`noteActive`), so a return sends exactly what the engine lacks. When workspace
+trust is taken back, everything of the refused folders stops at once (`stopRefused`).
+
 ## Implementation notes
 
 Every op ends by incrementing `Shared.opEpoch` (also when it threw), so a background answer
@@ -185,11 +191,13 @@ def switchKeepsDoc (tag : Option (EngineKind × Option System.FilePath))
 
 /-- The tab switch op. The active engine of a pooled kind stays in the pool with its project
 (its parked level is the poll's: `poolUpkeep`). The document's own pooled engine, when the pool
-has one, becomes the active engine again: nothing is elaborated, only a text that changed since
-the tab was left is sent (`update` at `version`). Otherwise the same engine kind in the same Lake
-workspace is re-pointed at `path` (`openDoc`, a fresh elaboration, or an `update` when it already
-has that document open: `switchKeepsDoc`); else the old engine is shut down and a new one created
-(`Lean.initSearchPath` is process-global, so one embedded engine follows the tab). -/
+has one, becomes the active engine again: nothing is elaborated, only a text other than the one
+it holds (`DocMember.text`) is sent (`update` at `version`). The document's engine of another kind
+is closed first (`closeOtherKinds`). Otherwise the same engine kind in the same Lake workspace is
+re-pointed at `path` (`openDoc`, a fresh elaboration, or an `update` when it already has that
+document open: `switchKeepsDoc`); else the old engine is shut down and a new one created
+(`Lean.initSearchPath` is process-global, so one embedded engine follows the tab). `gen`: the tab's
+`EditorDoc.editGen` that `text` was taken at. -/
 def switchOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : String)
     (version : Nat := 0) (gen : Option Nat := none) :
     Option Engine.Engine → IO Unit := fun eng? => do
