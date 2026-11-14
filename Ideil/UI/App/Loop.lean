@@ -8,7 +8,8 @@ import Ideil.UI.App.Commands
 # Shell loop
 
 The loop both shells run: `applyEvents` (a tick, then the events, through `update` and
-`runCmds`; an exception in one is reported by `reportFault` and the loop goes on), `afterTick`
+`runCmds`, then `State.afterEvents`; an exception in one is reported by `reportFault` and the loop
+goes on), `afterTick`
 (tell the engine about an edit, refresh the recovery copy, poll the hooks), `drainJobs`,
 `tickOnce` (one iteration: read, events, jobs, the terminal panel, tick, present) and `runWith`,
 which iterates it until quit. `stampClicks` counts double and triple clicks.
@@ -42,8 +43,9 @@ def reportFault (sh : Shell) (what : String) (e : IO.Error) : IO Shell := do
     st := { sh.st with message := s!"Internal error ({what}): {line}" }, needFrame := true }
 
 /-- Feed one tick's events through the reducer and run their commands: a `.tick` with the
-shell clock first, then `evs`. Stops at quit (`sh.quit`). An exception from one event's
-commands is reported (`reportFault`) and the next event goes on. -/
+shell clock first, then `evs`, then the step after the batch (`State.afterEvents`: the eases
+advanced to the tick). Stops at quit (`sh.quit`). An exception from one event's commands is
+reported (`reportFault`) and the next event goes on. -/
 def applyEvents (hooks : Hooks) (pf : Platform) (sh : Shell) (evs : Array Event) : IO Shell := do
   let now ← IO.monoMsNow
   let mut sh := sh
@@ -72,6 +74,11 @@ def applyEvents (hooks : Hooks) (pf : Platform) (sh : Shell) (evs : Array Event)
     -- the window came back to the front: every tab is compared with the disk
     if e matches .focus true then
       sh ← try checkDisk hooks sh true false catch err => reportFault sh "the disk check" err
+  -- the eases advance after the batch, so its presses met what was drawn (`State.afterEvents`)
+  if !sh.quit && sh.st.smooth.due.isSome then
+    let (st, cmds) := sh.st.afterEvents
+    sh ← try runCmds hooks pf { sh with st, needFrame := true } cmds
+      catch err => reportFault { sh with st } "a smooth scroll" err
   return sh
 
 /-- The header of the active tab's recovery copy (`Backup`, text empty) for the terminal's crash

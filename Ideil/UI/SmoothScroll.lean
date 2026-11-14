@@ -140,18 +140,22 @@ structure WheelRun where
   ease : Ease
   /-- The points posted so far. -/
   posted : Int := 0
+  /-- What the surface showed when the notch came (`State.surfaceOwner`: the document of an
+  editor or of the infoview, the panel's tab): the run ends when the surface shows another. -/
+  owner : String := ""
 deriving Repr, Inhabited
 
 /-- The focused editor's ease: its scroll position in hundredths of a point, set frame by frame;
-`group` and `tab` name the tab it belongs to, `last` the position the ease set last (another
-change of the position, a press or a resize, ends the ease). -/
+`group` and `path` name the document it belongs to (a tab closed before it moves the tab's index,
+not the ease), `last` the position the ease set last (another change of the position, a press or a
+resize, ends the ease). -/
 structure EditorRun where
   /-- The ease of the scroll position (hundredths of a point; whole points between the ends). -/
   ease : Ease
   /-- The editor group. -/
   group : Nat
-  /-- The tab's index. -/
-  tab : Nat
+  /-- The document's path (one tab per path in a group). -/
+  path : System.FilePath
   /-- The position the ease set last. -/
   last : Nat
 deriving Repr, Inhabited
@@ -162,6 +166,9 @@ structure SmoothState where
   editor? : Option EditorRun := none
   /-- The other surfaces' wheel runs, one per surface. -/
   runs : Array WheelRun := #[]
+  /-- The clock of the tick that began the shell's batch of events, while the eases wait to be
+  advanced after the batch (`State.easeFrame`): the batch's presses meet what was drawn. -/
+  due : Option Nat := none
 deriving Repr, Inhabited
 
 /-- Whether an ease is in progress (the shell then draws every refresh). -/

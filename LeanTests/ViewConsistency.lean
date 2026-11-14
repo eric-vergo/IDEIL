@@ -18,6 +18,10 @@ in its normal form and that a press lands on what is drawn:
   taken only by the tab that asked for it: a tab closed without saving and opened again under the
   same path, at the same text version, keeps its own colours and outline until its own answer
   comes; a tab saved under a name while its catch-up runs asks for the next one at once.
+* `easeOwnership`: with smooth scrolling on, a press during an ease lands on the line or item drawn
+  under the pointer (the shell's order: a tick, then the press mapped with the frame drawn last); a
+  run over a popup that closes scrolls nothing under it; a press on another tab during the editor's
+  ease leaves the first tab at the ease's target.
 -/
 
 namespace ViewConsistency
@@ -212,9 +216,122 @@ where
   /-- A small tab to start from. -/
   other0 : EditorDoc := fileDoc "/w/other.lean" "def x := 1"
 
+/-- One batch of the shell (`App.applyEvents`): a tick at `now`, the events, the step after them
+(`State.afterEvents`), then the frame's settling. -/
+def batch (s : State) (now : Nat) (es : List Event) : State :=
+  let s := (update s (.tick now)).1
+  let s := es.foldl (fun s e => (update s e).1) s
+  R6B5aHit.settle s.afterEvents.1
+
+/-- The editor tile's rectangle in points. -/
+def edRect (s : State) : Option PxRect :=
+  (layout s).px.bind fun p => (p.tiles.find? (·.name == "editor")).map p.tileRect
+
+/-- The completion list open over a 300-line editor (the caret on line 5 after `w`), 60 items. -/
+def complOpen (smooth : Bool) : State :=
+  let txt := "\n".intercalate ((List.range 300).map fun i =>
+    if i == 5 then "w" else s!"def v{i} : Nat := {i}")
+  let s := PaneScroll.base.setBuf ((Buffer.ofString txt).setCursor ⟨5, 1⟩)
+  let items : Array UICompletionItem := (Array.range 60).map fun i =>
+    { label := s!"w{if i < 10 then "0" else ""}{i}", kind := "function" }
+  let s := match CompletionState.make items ⟨5, 0⟩ s.buf with
+    | some c => R6B5aHit.settle { s with completion? := some c }
+    | none => s
+  SmoothScrollTests.tick { s with smoothScroll := smooth } 1000
+
+/-- The position of the tab of `path` (hundredths of a point), wherever it is. -/
+def posOf (s : State) (path : String) : Nat :=
+  match s.allDocs.find? (·.doc.path.toString == path) with
+  | some d => d.scrollLine * s.rowHund + d.scrollSub
+  | none => 0
+
+/-- Smooth scrolling: presses meet what is drawn; a run or an ease ends with its surface or
+document. -/
+def easeOwnership (check : Check) : IO Unit := do
+  -- the editor: a notch at 1000 ms, a frame drawn at `tDraw`, a press mapped with that frame and
+  -- handled in the next batch (its tick at `tNext` first)
+  let s0 := SmoothScrollTests.tick (SmoothScrollTests.scene true) 1000
+  let (x, _) := SmoothScrollTests.edPt s0
+  let some r := edRect s0 | check "view consistency ease: editor geometry" false ""; return
+  let s1 := PaneScroll.wheel s0 x (r.y + 120)
+  let mut bad : Array String := #[]
+  let mut n := 0
+  for (tDraw, tNext) in [(1008, 1017), (1008, 1025), (1017, 1033), (1050, 1067), (1110, 1127)] do
+    let d := SmoothScrollTests.tick s1 tDraw
+    for k in [0:54] do
+      let yy := r.y + 40 + k
+      let drawn := (d.scrollPos / 100 + (yy - r.y)) / (d.rowHund / 100)
+      let got := (batch d tNext [.mouse (PaneScroll.at_ d .press x yy)]).buf.cursor.line
+      n := n + 1
+      if got != drawn && bad.size < 4 then bad := bad.push s!"{tDraw}/{tNext} y {yy}: {got} {drawn}"
+  check s!"view consistency ease: a press during an editor ease lands on the line drawn ({n} \
+      presses)" bad.isEmpty s!"{bad}"
+  -- the completion list: the item drawn under the pointer is the one inserted
+  let c0 := complOpen true
+  let some sg := PxHover.suggestGeo? c0 | check "view consistency ease: list geometry" false ""
+  let c1 := PaneScroll.wheel c0 (sg.box.x + 60) (sg.box.y + 10)
+  let mut cbad : Array String := #[]
+  for (tDraw, tNext) in [(1008, 1017), (1008, 1025), (1050, 1067)] do
+    let d := SmoothScrollTests.tick c1 tDraw
+    for k in [0:3 * sg.itemH] do
+      let yy := sg.box.y + 1 + sg.itemH + k
+      let m := PaneScroll.at_ d .press (sg.box.x + 60) yy
+      let drawn := (update d (.mouse m)).1.buf.getLine 5
+      let got := (batch d tNext [.mouse m]).buf.getLine 5
+      if got != drawn && cbad.size < 4 then cbad := cbad.push s!"y {yy}: {got} vs {drawn}"
+  check "view consistency ease: a press during a list's ease accepts the item drawn"
+    cbad.isEmpty s!"{cbad}"
+  -- a notch over the completion list, one frame, Escape: the editor under it does not move
+  let e1 := SmoothScrollTests.tick (PaneScroll.wheel c0 (sg.box.x + 60) (sg.box.y + 40)) 1008
+  let e2 := R6B5aHit.settle (update e1 (.key .esc {})).1
+  let (e3, ps) := SmoothScrollTests.ticks e2 (SmoothScrollTests.frames 1010 16)
+    SmoothScrollTests.edPos
+  check "view consistency ease: a list closed during its ease scrolls nothing under it"
+    (e1.completion?.isSome && e2.completion?.isNone && ps.all (· == SmoothScrollTests.edPos e2) &&
+      !e3.smooth.active)
+    s!"editor {SmoothScrollTests.edPos e2} pt, then {ps}"
+  -- Page Down on tab a, a press on tab b 40 ms in: tab a is left at the ease's target
+  let txt := "\n".intercalate ((List.range 300).map fun i => s!"def v{i} : Nat := {i}")
+  let t0 := R6B5aHit.scene 1440 900 #["/w/a.lean", "/w/b.lean"] (text := txt)
+  let t0 := SmoothScrollTests.tick { t0 with smoothScroll := true, active := 0 } 1000
+  let off := posOf (update { t0 with smoothScroll := false } (.key .pageDown {})).1 "/w/a.lean"
+  let k := R6B5aHit.runE t0 [.key .pageDown {}]
+  let k := SmoothScrollTests.tick (SmoothScrollTests.tick k 1020) 1040
+  let mid := posOf k "/w/a.lean"
+  match (PxTargets.find? k "tab:b.lean").map (·.centre) with
+  | none => check "view consistency ease: tab b's target" false ""
+  | some (bx, by_) =>
+    let k2 := batch k 1048 [.mouse (PaneScroll.at_ k .press bx by_),
+      .mouse (PaneScroll.at_ k .release bx by_)]
+    let (k3, _) := SmoothScrollTests.ticks k2 (SmoothScrollTests.frames 1050 16)
+      SmoothScrollTests.edPos
+    check "view consistency ease: a press on another tab during the editor's ease leaves the \
+        first tab at the ease's target"
+      (k2.doc.path.toString == "/w/b.lean" && 0 < mid && mid < off &&
+        posOf k3 "/w/a.lean" == off && !k3.smooth.active)
+      s!"mid-ease {mid}, after the switch {posOf k3 "/w/a.lean"}, target {off}"
+  -- a middle-click closing a tab before the active one: the ease goes on on its document
+  let m0 := R6B5aHit.scene 1440 900 #["/w/z.lean", "/w/a.lean"] (text := txt)
+  let m0 := SmoothScrollTests.tick { m0 with smoothScroll := true, active := 1 } 1000
+  let offM := posOf (update { m0 with smoothScroll := false } (.key .pageDown {})).1 "/w/a.lean"
+  let m1 := SmoothScrollTests.tick (R6B5aHit.runE m0 [.key .pageDown {}]) 1030
+  match (PxTargets.find? m1 "tab:z.lean").map (·.centre) with
+  | none => check "view consistency ease: tab z's target" false ""
+  | some (zx, zy) =>
+    let mid := { PaneScroll.at_ m1 .press zx zy with button := .middle }
+    let m2 := batch m1 1035 [.mouse mid, .mouse { mid with kind := .release }]
+    let (m3, _) := SmoothScrollTests.ticks m2 (SmoothScrollTests.frames 1035 16)
+      SmoothScrollTests.edPos
+    check "view consistency ease: a tab closed before the eased one by a middle-click: the ease \
+        goes on to its target"
+      (m2.docs.size == 1 && m2.smooth.editor?.isSome && posOf m3 "/w/a.lean" == offM &&
+        !m3.smooth.active)
+      s!"{m2.docs.size} tabs, easing {m2.smooth.editor?.isSome}, {posOf m3 "/w/a.lean"} vs {offM}"
+
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
   panelShrink check
   sameFileJobs check
+  easeOwnership check
 
 end ViewConsistency

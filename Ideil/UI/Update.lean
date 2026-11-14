@@ -632,6 +632,15 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   let (s', cmds) := let (s'', c) := ThemeCheck.kick s'; (s'', cmds ++ c)
   if s'.title != s.title then (s', cmds.push (.setTitle s'.title)) else (s', cmds)
 
+/-- The step after a batch of events has been through `update` (both shells call it once per batch,
+after the batch's tick and events): the smooth-scrolling eases advanced to the batch's tick
+(`State.easeFrame`), so a press in the batch met the state that was drawn; `s` itself when no ease
+is due. -/
+def afterEvents (s : State) : State × Array Cmd :=
+  if s.smooth.due.isNone then (s, #[]) else
+  let (s', cmds) := s.easeFrame (fun s e => s.updateCore e)
+  if s'.title != s.title then (s', cmds.push (.setTitle s'.title)) else (s', cmds)
+
 end State
 
 export State (update updateKey)

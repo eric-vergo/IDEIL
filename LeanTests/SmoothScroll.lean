@@ -86,8 +86,10 @@ def edPt (s : State) : Nat × Nat :=
     | none => (600, 300)
   | none => (600, 300)
 
-/-- `s` after a tick at `now` (the shell's clock). -/
-def tick (s : State) (now : Nat) : State := R6B5aHit.settle (update s (.tick now)).1
+/-- `s` after a tick at `now` (the shell's clock) and the step after the batch
+(`State.afterEvents`, which advances the eases). -/
+def tick (s : State) (now : Nat) : State :=
+  R6B5aHit.settle (update s (.tick now)).1.afterEvents.1
 
 /-- `s` after ticks at `ts`, with the editor's position after each. -/
 def ticks (s : State) (ts : List Nat) (pos : State → Nat) : State × List Nat :=
