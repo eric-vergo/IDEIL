@@ -300,6 +300,21 @@ regenerate the Lean file and the goldens); update the version, commit and date h
   surfaces other than the editor posted as wheel events of whole points through each surface's own arm.
 - Ships in: `ideil-gui` (compiled).
 <!-- FE17 end -->
+<!-- FE16 begin -->
+- Modules: `Ideil/UI/FuzzyScore.lean` (the fuzzy score and the query preparation of Go to Symbol in
+  Workspace), `Ideil/UI/QuickPick.lean` `QuickPick.wsRank` (the rows' order).
+- Source: Code-OSS <https://github.com/microsoft/vscode>: `src/vs/base/common/filters.ts` (`fuzzyScore`,
+  `_doScore`, `isPatternInWord`, `_fillInMaxWordMatchPos`, `isSeparatorAtPos`, `isWhitespaceAtPos`,
+  `isUpperCaseAtPos`), `src/vs/base/common/fuzzyScorer.ts` (`prepareQuery`, `normalizeQuery`,
+  `scoreFuzzy2`), `src/vs/workbench/contrib/search/browser/symbolsQuickAccess.ts` (`doGetSymbolPicks`,
+  `compareSymbols`); checked against the shipped VS Code 1.145.3 (its bundle's `fuzzyScore` gives the
+  same score on 22,558 pattern and name pairs: `docs/decisions/WP7-FE16-workspace-symbols.md`).
+- Copyright: (c) 2015 - present Microsoft Corporation. Licence: MIT (text in
+  `vendor/vscode-theme/LICENSE`, the same MIT text).
+- Modifications: logic ported, not text; codepoint positions instead of UTF-16 code units; lower case
+  for ASCII, Latin-1 and Greek; an emoji is not a separator; tables allocated per call.
+- Ships in: `ideil` / `ideil-gui` (compiled).
+<!-- FE16 end -->
 
 ## Codicons (VS Code icon font)
 

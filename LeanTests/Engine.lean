@@ -23,6 +23,7 @@ import LeanTests.ExternalProbe
 import LeanTests.ExternalNav
 import LeanTests.OtherToolchains
 import LeanTests.AutoBlueprint
+import LeanTests.WorkspaceSymbolsEngine
 
 /-!
 # Engine unit tests
@@ -1023,7 +1024,9 @@ navigation requests against a real server (`LeanTests.ExternalNav`); `--toolchai
 route of a project under this process's elan home and `--toolchain-crash FILE L:C` code actions
 that may crash an old server's worker (`LeanTests.OtherToolchains`);
 `--auto-blueprint` only the auto-blueprint extractor's, with its fixture builds
-(`LeanTests.AutoBlueprint`). -/
+(`LeanTests.AutoBlueprint`); `--workspace-symbols ROOT …` the workspace symbol index of a built
+project and `--workspace-symbols-server FILE …` the server's `workspace/symbol`, `--fuzzy-score
+FILE` the port of VS Code's fuzzy score (`LeanTests.WorkspaceSymbolsEngine`). -/
 def main (args : List String) : IO UInt32 := do
   if let "--lake-reuse-probe" :: "--late" :: "--serve-precompiled" :: v :: files := args then
     return ← LeanTests.LakeReuseProbe.runLate (some (v == "true")) files
@@ -1032,6 +1035,13 @@ def main (args : List String) : IO UInt32 := do
   if let "--lake-reuse-probe" :: files := args then return ← LeanTests.LakeReuseProbe.run files
   if let "--external-suite" :: rest := args then return ← LeanTests.ExternalProbe.run rest
   if let "--external-pool" :: rest := args then return ← LeanTests.ExternalProbe.runPool rest
+  if let "--workspace-symbols" :: rest := args then
+    return ← LeanTests.WorkspaceSymbolsEngine.probe rest
+  if let "--fuzzy-score" :: rest := args then
+    return ← LeanTests.WorkspaceSymbolsEngine.scoreProbe rest
+  if let "--workspace-symbols-server" :: rest := args then
+    LeanTests.Support.trustFixtureRoots
+    return ← LeanTests.WorkspaceSymbolsEngine.serverProbe rest
   if let "--toolchain-crash" :: rest := args then
     LeanTests.Support.trustFixtureRoots
     return ← LeanTests.OtherToolchains.crashProbe rest
@@ -1081,6 +1091,7 @@ def main (args : List String) : IO UInt32 := do
     LeanTests.ExternalEngine.run (fun n ok d => check r n ok d)
     LeanTests.R6B3Client.run (fun n ok d => check r n ok d)
     LeanTests.ExternalNav.run (fun n ok d => check r n ok d)
+    LeanTests.WorkspaceSymbolsEngine.run (fun n ok d => check r n ok d)
     LeanTests.OtherToolchains.run (fun n ok d => check r n ok d)
     let res ← r.get
     IO.println s!"external: {res.passed} passed, {res.failed} failed"
@@ -1117,6 +1128,7 @@ def main (args : List String) : IO UInt32 := do
   LeanTests.LakeServerSetup.run (fun n ok d => check r n ok d)  -- Lake's options, plugins
   LeanTests.ExternalEngine.run (fun n ok d => check r n ok d)  -- routing, framing, Beam, trust
   LeanTests.ExternalNav.run (fun n ok d => check r n ok d)  -- navigation over the LSP client
+  LeanTests.WorkspaceSymbolsEngine.run (fun n ok d => check r n ok d)  -- workspace/symbol
   LeanTests.OtherToolchains.run (fun n ok d => check r n ok d)  -- other toolchains, elan, hardening
   LeanTests.DocumentPool.run (fun n ok d => check r n ok d)  -- a worker per open tab
   -- the shared-runtime worker (last: it switches the run's worker choice and restores it)

@@ -362,6 +362,10 @@ structure State where
   /-- The latest Find All References request: its answer is taken even after automatic requests
   took the slot, since the bridge keeps a references request until the file is checked. -/
   refsReqId : Nat := 0
+  -- Go to Symbol in Workspace (`Ideil/UI/RunSymbols.lean`)
+  /-- The newest workspace symbol search; the bridge answers each id once (the newest when
+  several came while one ran) through `EngineUpdate.wsSymbols`. -/
+  wsSymReq? : Option WsRequest := none
   /-- The sidebar's OUTLINE section is unfolded (`prefs.chrome.outlineSection`). -/
   outlineOpen : Bool := true
   /-- A single press on this file's Explorer row opened it: when it arrives the keyboard focus

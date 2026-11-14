@@ -22,8 +22,10 @@ shortTitle := "Core.Undo"
 *Layer:* {ref "api-layer-core"}[Core] · *Architecture:* {ref "arch-core"}[The Text Core],
 {ref "arch-ui-state"}[State and Events]
 
-*Proved properties:* {ref "proved-IdeilProofs.Core.Undo"}[The undo history]: `keepWithin_cons`,
-`keepWithin_go_length`, `keepWithin_length`, `redo_undo`, `undo_record`
+*Proved properties:* {ref "proved-IdeilProofs.Core.Undo"}[The undo history]: `bounded_record`,
+`bounded_recordGrouped`, `bounded_redo`, `bounded_undo`, `keepWithin_cons`, `keepWithin_go_length`,
+`keepWithin_length`, `keepWithin_prefix`, `recordGrouped_past`, `redo_record`, `redo_undo`,
+`undo_eq_none_iff`, `undo_record`, `undo_redo`
 
 {apiModule Ideil.Core.Undo}
 

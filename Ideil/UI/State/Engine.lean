@@ -175,7 +175,11 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
         -- a background blueprint rebuild leaves the panel as it was
         { data := d, visible := s.build.visible || !s.bpAuto.background, sel }
       | none => s.build
-    blueprint := match u.blueprint with | some b => s.blueprint.apply b | none => s.blueprint }
+    blueprint := match u.blueprint with | some b => s.blueprint.apply b | none => s.blueprint
+    -- the workspace symbols found, for the open quick pick whatever the tab
+    overlay := match u.wsSymbols, s.overlay with
+      | some a, some (.quickPick q) => some (.quickPick (q.withWsAnswer a))
+      | _, o => o }
   -- build output (the panel opening or growing) keeps the editor's scroll, as a resize does
   -- (`State.resize`): the caret may leave the view
   |> fun s' => if u.build.isSome then s'.clampScroll else s'

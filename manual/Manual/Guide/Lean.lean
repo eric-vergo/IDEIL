@@ -200,6 +200,28 @@ The outline is there as soon as the file opens: IDEiL reads the declarations fro
 and replaces that list with Lean's own once the file is checked. Markdown files list their
 headings, TOML files their tables, Python and shell files their functions, YAML files their keys.
 
+# Go to Symbol in Workspace
+%%%
+tag := "workspace-symbols"
+%%%
+
+{kbd}[Cmd-T] ({cmd}[Go to Symbol in Workspace…], or `#` typed in {cmd}[Go to File…]) searches the
+declarations of the whole workspace: the project's own, its packages' (Mathlib, Batteries, …) and
+the Lean toolchain's, as VS Code's workspace symbol search does with Lean's language server. Type
+part of a name; the best matches come first, ordered as VS Code orders them, each with its file.
+Enter opens the declaration at its name (a package's or the toolchain's file read-only); Esc closes
+the list and leaves the cursor where it was; {cmd}[Back] returns.
+
+The declarations come from the `.ilean` files Lake writes next to each built module, read in the
+background when the list first opens (a few seconds for a project on Mathlib; every search after
+that answers at once). A module that is not built has no `.ilean` file: a row above the results
+says how many of the project's modules are missing, for example `104 modules not built: their
+symbols are missing`; {cmd}[Build Project] adds them. An open Lean file's own outline takes the
+place of its built module's declarations, so a declaration added since the last build is found.
+
+For a project on another Lean version the list comes from that version's language server
+(`workspace/symbol`); a server too old to answer says so once and the search stays off.
+
 # Breadcrumbs
 %%%
 tag := "breadcrumbs"

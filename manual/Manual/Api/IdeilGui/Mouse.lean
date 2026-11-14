@@ -22,6 +22,9 @@ shortTitle := "IdeilGui.Mouse"
 *Layer:* {ref "api-layer-gui"}[Gui] · *Architecture:*
 {ref "arch-gui-render"}[GUI Rendering and Input]
 
+*Proved properties:* {ref "proved-IdeilProofs.Gui.Mouse"}[The packed mouse words]: `decode_header`,
+`decode_pair`, `takeLeft_left`
+
 {apiModule IdeilGui.Mouse}
 
 # Definitions

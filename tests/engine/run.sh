@@ -644,6 +644,23 @@ for l in oldtc48 oldtc43; do
   fi
 done
 # EN3 end
+# FE16 begin
+# Go to Symbol in Workspace over the external engine (LeanTests/WorkspaceSymbolsEngine.lean): the server's own
+# `workspace/symbol` on lean-beam (4.36) and on plain `lean --server` (4.34.1), on the built copies the EN3 rows
+# made, asked from one file for a declaration of another file that was never opened.
+# ws_row <name> <file>: one check from the probe's PASS / FAIL line.
+ws_row() {
+  if grep -q '^PASS ' "$2"; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL $1:"; tail -5 "$2" | sed 's/^/    /'; fi
+}
+if lane beam436 && [ -d "$out/beam436-nav" ]; then
+  "$tbin" --workspace-symbols-server "$out/beam436-nav/Beam436/Uses.lean" double_eq double_eq Basic.lean >"$out/beam436.ws" 2>&1
+  ws_row beam436-ws "$out/beam436.ws"
+fi
+if lane oldtclsp && [ -d "$out/oldtclsp-nav" ]; then
+  "$tbin" --workspace-symbols-server "$out/oldtclsp-nav/Oldtc/Nav.lean" pair_fst Oldtc.pair_fst Outline.lean >"$out/oldtclsp.ws" 2>&1
+  ws_row oldtclsp-ws "$out/oldtclsp.ws"
+fi
+# FE16 end
 # EN4 begin
 # A Lake project without `lean-toolchain` takes the toolchain elan picks for its folder (the owner's
 # decision 88), read from three scratch elan homes whose toolchains are links to the installed ones

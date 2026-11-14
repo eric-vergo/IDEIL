@@ -21,6 +21,10 @@ shortTitle := "Core.Color"
 
 *Layer:* {ref "api-layer-core"}[Core] · *Architecture:* {ref "arch-core"}[The Text Core]
 
+*Proved properties:* {ref "proved-IdeilProofs.Core.Color"}[The contrast solver and hex colours]:
+`hex_toList`, `solveL_ok_colour`, `solveL_ok_meets`, `solveL_unreachable`;
+{ref "proved-IdeilProofs.UI.ThemeRecipe"}[The theme recipe's Fix and seeds]: `fixPairIn_fixed`
+
 {apiModule Ideil.Core.Color}
 
 # Types

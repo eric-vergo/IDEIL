@@ -90,6 +90,7 @@ import LeanTests.R6F7Resize
 import LeanTests.FrameTrace
 import LeanTests.ResizeScroll
 import LeanTests.FindReferences
+import LeanTests.WorkspaceSymbols
 import LeanTests.Wheel
 import LeanTests.SplitView
 import LeanTests.PointLayout
@@ -943,6 +944,10 @@ def main : IO UInt32 := units% do
   ThHeader.run ck  -- the designer's header at every width, Filter, Contrast, exactness
   ThBudget.timing ck  -- a timing unit: the designer's budgets at both window sizes
   -- TH18 end
+  -- FE16 begin
+  WorkspaceSymbols.run ck  -- Go to Symbol in Workspace: the index, the picker, the bridge
+  WorkspaceSymbols.timing ck  -- a timing unit: ranking an answer on the main thread
+  -- FE16 end
   -- PV4 begin
   BuildVerifyTests.run ck  -- Help: Verify This Build: the command, the dialog, the check
   -- PV4 end

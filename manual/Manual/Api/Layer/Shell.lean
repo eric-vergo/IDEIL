@@ -21,6 +21,7 @@ import Manual.Api.Ideil.UI.EngineBridge.Kernel
 import Manual.Api.Ideil.UI.EngineBridge.Ops
 import Manual.Api.Ideil.UI.EngineBridge.Poll
 import Manual.Api.Ideil.UI.EngineBridge.Requests
+import Manual.Api.Ideil.UI.EngineBridge.Symbols
 import Manual.Api.Ideil.UI.EngineBridge.Types
 import Manual.Api.Ideil.UI.Launch
 
@@ -60,6 +61,7 @@ the title of each module's docstring:
 * {ref "api-Ideil.UI.EngineBridge.Ops"}[`Ideil.UI.EngineBridge.Ops`] — Engine operations
 * {ref "api-Ideil.UI.EngineBridge.Poll"}[`Ideil.UI.EngineBridge.Poll`] — Engine poll
 * {ref "api-Ideil.UI.EngineBridge.Requests"}[`Ideil.UI.EngineBridge.Requests`] — Engine requests
+* {ref "api-Ideil.UI.EngineBridge.Symbols"}[`Ideil.UI.EngineBridge.Symbols`] — Workspace symbols
 * {ref "api-Ideil.UI.EngineBridge.Types"}[`Ideil.UI.EngineBridge.Types`] — Bridge state
 * {ref "api-Ideil.UI.Launch"}[`Ideil.UI.Launch`] — Engine choice at launch
 
@@ -96,6 +98,8 @@ the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.EngineBridge.Poll}
 
 {include 1 Manual.Api.Ideil.UI.EngineBridge.Requests}
+
+{include 1 Manual.Api.Ideil.UI.EngineBridge.Symbols}
 
 {include 1 Manual.Api.Ideil.UI.EngineBridge.Types}
 

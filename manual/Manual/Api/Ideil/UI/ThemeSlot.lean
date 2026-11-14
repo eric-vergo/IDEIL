@@ -21,6 +21,9 @@ shortTitle := "UI.ThemeSlot"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-themes"}[Themes]
 
+*Proved properties:* {ref "proved-IdeilProofs.UI.ThemeSlot"}[The theme slot table]:
+`surface_of_usesFg`, `tab_not_virtual`
+
 {apiModule Ideil.UI.ThemeSlot}
 
 # Types

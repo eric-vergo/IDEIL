@@ -96,6 +96,8 @@ def quickPickAccept (s : State) (q : QuickPickState) : State × Array Cmd :=
       (s0.withMessage s!"Looking for {n} in the project…", #[.io (.findDecl root n)])
     | some (.openAt p pos ro) =>  -- a definition target
       s0.gotoLocation { path := p, selection := (pos, pos), readOnly := ro }
+    | some (.openSymbol p l c u ro) =>  -- a workspace symbol
+      (s0.restorePreview q).openSymbol p l c u ro
     | some (.jump p) =>
       -- go to line (and other quick-pick jumps) can be undone with Go Back
       let s0 := { s0 with nav := s0.nav.push ⟨s0.doc.path, q.previewOrigin?.getD s0.buf.cur⟩,
@@ -281,8 +283,9 @@ def dispatchKey (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
   match s.overlay with
   | some (.quickPick q) =>
     let (s', c) := s.quickPickKey q k m
-    -- the `@` outline asks for symbols; a directory typed in the path prompt is listed
-    let (s', c2) := s'.kickSymbols.pathKick
+    -- the `@` outline asks for symbols, `#` for the workspace's; a directory typed in the path
+    -- prompt is listed
+    let (s', c2) := s'.kickSymbols.wsSync.pathKick
     (s', c ++ c2)
   | some (.prompt d) => s.dialogKey Command.run d k m  -- (normally taken in `keyEvent` first)
   -- the context menu; a key it does not take closes it and acts as usual
@@ -533,6 +536,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   -- the sorry scan's answer
   | .app (.sorriesScanned root hits) => s.sorriesMsg root hits
   | .app (.declFound n l) => s.declFoundMsg n l  -- a jump's declaration
+  | .app (.symbolTarget p pos ro) => s.symbolTargetMsg p pos ro  -- a workspace symbol's column
   -- workspace trust: a check's answer, the prompt's Trust recorded
   | .app (.trustChecked i) =>  -- a finished Library download's check opens the prompt for it
     match s.libraryTrustChecked i with

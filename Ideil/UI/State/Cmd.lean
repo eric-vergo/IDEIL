@@ -272,6 +272,9 @@ inductive AppJob where
   `AppMsg.outlineMerge`). -/
   | outlineMerge (path : System.FilePath) (gen : Nat) (eng : Array UISymbol)
       (syn? : Option (Array UISymbol)) (current : Bool) (lines : Array String)
+  /-- Line `line` of `path` read from the disk, to turn UTF-16 column `col` of a workspace symbol
+  into a codepoint column (answer: `AppMsg.symbolTarget`; `readOnly` passed on). -/
+  | symbolAt (path : System.FilePath) (line col : Nat) (readOnly : Bool)
 deriving Repr, BEq, Inhabited
 
 /-- What `Cmd.blueprint` asks the engine bridge to do (`Hooks.onBlueprint`). -/

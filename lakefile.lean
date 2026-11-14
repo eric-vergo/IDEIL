@@ -968,3 +968,6 @@ test_libs
   | ThBudgetTests ThBudget  -- the theme designer's budgets at 1440 x 900 and 2560 x 1440
   | ThHeaderTests ThHeader  -- the designer's header at every width, Filter, Contrast, exactness
   -- TH18 end
+  -- FE16 begin
+  | WorkspaceSymbolsTests WorkspaceSymbols WorkspaceSymbolsEngine  -- Go to Symbol in Workspace
+  -- FE16 end

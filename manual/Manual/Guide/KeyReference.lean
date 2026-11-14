@@ -385,6 +385,10 @@ tag := "keys-lean"
   * {kbd}[Cmd-.], {kbd}[Option-Enter]
   * {kbd}[Alt-Enter]
   * {ref "code-actions"}[Code Actions]
+* * {cmd}[Go to Symbol in Workspace…]
+  * {kbd}[Cmd-T]
+  * —
+  * {ref "workspace-symbols"}[Go to Symbol in Workspace]
 :::
 
 # The Infoview

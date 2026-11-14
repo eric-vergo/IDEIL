@@ -234,6 +234,8 @@ inductive AppMsg where
   /-- `AppJob.outlineMerge path gen`: the engine outline of the tab of `path` merged with the
   syntactic one, for text version `gen`. -/
   | outlineMerge (path : System.FilePath) (gen : Nat) (symbols : Array UISymbol)
+  /-- `AppJob.symbolAt`: open the workspace symbol at `pos` of `path` (codepoint column). -/
+  | symbolTarget (path : System.FilePath) (pos : Ideil.Core.Pos) (readOnly : Bool)
   -- Verify This Build (`Ideil/UI/RunVerify.lean`)
   /-- A running `AppJob.verifyBuild run`: how far it is. -/
   | verifyProgress (run : Nat) (p : VerifyBuild.Progress)
