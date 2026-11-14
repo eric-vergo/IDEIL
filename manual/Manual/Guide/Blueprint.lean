@@ -514,7 +514,9 @@ pressed `mailto:` link, also one with a target, opens in your mail application (
 in the browser") and the tab shows its page again; a page script's `mailto:` navigation without a
 press does nothing. A page that tries to load another kind of address in the tab is refused and the
 tab shows its page again ("The page tried to load a data: address in the tab; only http and https
-pages load there"). A redirect of the address you opened is followed, a local file may link to
+pages load there"). The pages IDEiL serves itself (this manual, the books, blueprint sites) run
+only their own scripts: the scripts in their files and the inline scripts of a page's head. A
+redirect of the address you opened is followed, a local file may link to
 other local files, and {menu}[Open in Browser] opens `http` and `https` pages only. With the page
 focused, {kbd}[Cmd-C], {kbd}[Cmd-V], {kbd}[Cmd-A] and {kbd}[Cmd-F] (find in the page) work on the
 page, while {kbd}[Cmd-W], {kbd}[Cmd-Q] and the other menu keys still reach IDEiL.

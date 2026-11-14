@@ -647,7 +647,7 @@ and the command row says whether the behaviour is tested.
 | 13 Pixel chrome (V3) | Breadcrumb segment | a point → the segment's first cell (`@crumb:1`) | none | `V3Chrome: V3 crumbs: a point on a segment → its first cell` | n.a. (GUI only) | `t1b_chrome` | not yet (QA-3) |
 | 13 Pixel chrome (V3) | Panel tab pills / icon actions | switch tabs / Close / Maximize / `+` / `⟳` (`@panel.tab:Terminal`) | none | `V3Chrome: V3 panel: a pill's point → its tab's cell`; `V3Chrome: V3 panel: the close icon → the × cell` | n.a. (GUI only) | `chrome_v3_mouse`; `t1b_chrome` | not yet (QA-3) |
 | 13 Pixel chrome (V3) | Sashes (side bar gap, panel gap) | drag resizes; highlighted while hovered / dragged | none | `V3Chrome: V3 sash: the side bar's 4 point gap → its border` | n.a. (GUI only) | none | not yet (QA-3) |
-| 13 Pixel chrome (V3) | Overlay scrollbar sliders | a point on a slider → its track cell (drag, paging); hover / active colours | none | `V3Chrome: V3 scroll: a point on the slider → the track's cell`; `V3Chrome: V4 scroll: the hover colour under the pointer` | n.a. (GUI only) | none | not yet (QA-3) |
+| 13 Pixel chrome (V3) | Overlay scrollbar sliders | a point on a slider → its track cell (drag, a track press jumps there); hover / active colours | none | `V3Chrome: V3 scroll: a point on the slider → the track's cell`; `V3Chrome: V4 scroll: the hover colour under the pointer` | n.a. (GUI only) | none | not yet (QA-3) |
 | 13 Pixel chrome (V3) | Title bar items, command center | `≡`, ← →, quick open, layout toggles (their bar cells) (`@title.infoview`) | none | `V3Chrome: V3 title: every item's point → its bar cell` | n.a. (GUI only) | `t1b_chrome` | not yet (QA-3) |
 | 13 Pixel chrome (V3) | Infoview strip pin / pause | press pins / pauses (their title cells) | none | none | `100_t1b_infoview_buttons` | `t1b_infoview` | not yet (QA-3) |
 | 13 Pixel chrome (V3) | Find widget chevron, buttons, fields | Replace row; ↑ ↓ × Aa Replace All (their bar cells) (`@find.toggle`) | none | `V3Chrome: V3 find: every button's point → its cell`; `V3Chrome: V3 find: the cursor in the focused input, the chevron is Replace` | n.a. (GUI only) | `chrome_v3_mouse`; `t1b_chrome` | not yet (QA-3) |
@@ -1156,3 +1156,80 @@ row into the sections above; these rows cover the behaviours that are not regist
 | A start without a folder restores the recovery copies of files whose folder is gone | FX-TR2c | none | `TrustFixes: orphan copies: a start without a folder takes the copy`; `TrustFixes: orphan copies: the window without a folder shows it as an unsaved tab`; `TrustFixes: orphan copies: a start in another folder leaves them alone` | none | none | none |
 | In a narrow window the panel leaves out the tabs that would reach its toolbar, the active one kept | FX-TR2c | none | `TrustFixes: panel at 700 x 450`; `TrustFixes: panel at 1440 x 900: every tab drawn where it was` | none | none | none |
 <!-- DOC5 end -->
+<!-- DOC6 begin -->
+| A project whose `lean-toolchain` names a toolchain that is not installed is checked by IDEiL's own Lean outside the project, with the warning; nothing of the project is built | FX-ENa | `engine: lakerule` | none | none | none | none |
+| A project's own `lean-toolchain` in elan's short form or naming a channel runs the toolchain elan would | FX-ENa | `ProjectToolchain: own lean-toolchain` | none | none | none | none |
+| Control files read before trust (a FIFO, a link, a device, a huge file as `lean-toolchain`, lakefile or elan's settings) cannot stall the editor and are refused with the reason | FX-ENa | `ProjectToolchain: find?: ` | none | none | none | none |
+| A killed or crashed file worker of the external engine is started again and the file checked again | FX-ENb | `WorkerStop: worker stop: a worker killed once` | none | none | `worker_kill_goals` | none |
+| A stopped file is never shown as checked: `✗ stopped`, no goals, one note | FX-ENb | `WorkerStop: worker stop: imports that do not build` | none | none | `worker_kill_check` | none |
+| A crash switches a feature off only for its own file, until an edit or a restart | FX-ENb | none | `OtherToolchains: misbehaving server: the second crash` | none | none | none |
+| Each tab shows its own project's route, kernel item and banner | FX-ENb | `ExternalProbe: routes: ` | none | none | none | none |
+| Go to Definition into Lean's own sources asks no trust question; Back returns at once | FX-ENb | `ToolchainSources: toolchain sources: IDEiL's own toolchain's Prelude` | none | none | `toolchain_back` | none |
+| A server that stops reading is stopped and reported | FX-ENb | `WorkerStop: deaf server: a frame` | none | none | none | none |
+| A kept tab always shows its own text's results; a hidden tab reloaded from the disk is sent its text | FX-SC | `KeptEngines: kept tab: a hidden tab reloaded` | none | none | none | none |
+| Stop Trusting stops every kept worker of the folder at once, hidden tabs' included | FX-SC | `KeptEngines: Stop Trusting: every kept engine` | none | none | none | none |
+| JSON read from a project and its build products is refused past 512 levels of nesting, before any parser | FX-SC | none | `JsonNesting: JSON cap: the refusal is one message` | none | none | none |
+| Go to Symbol in Workspace answers in the frame after the search ends | FX-FE1b | none | `SymbolTiming: workspace symbols: the answer is shown in the first tick` | none | none | none |
+| A panel list that shrinks or is replaced under a scrolled view is drawn from a whole row; a press selects the row drawn | FX-FE2 | none | `ViewConsistency: view consistency problems: shrunk to 3` | none | none | none |
+| With smooth scrolling on, a press during an ease lands on what is drawn; an ease ends with its surface or document | FX-FE2 | none | `ViewConsistency: view consistency ease: a press during an editor ease` | none | none | none |
+| A zoom in or out keeps every part-row pane in its normal form | FX-FE2 | none | `ViewConsistency: view consistency zoom: after a zoom out`; `ViewConsistency: view consistency zoom both ways` | none | none | none |
+| A large file reopened during its catch-up keeps its own colours; Save As during it does not wait | FX-FE2 | none | `ViewConsistency: view consistency jobs: Save As` | none | none | none |
+| Open in Scratchpad acts only on the bundled books' pages; a page's code runs only from the Run button | FX-TR1 | none | `WebLinkSource: web source: scratch only from a book` | none | `t1b_web_flow` | none |
+| Page links act by where the page comes from: `lean:` links on IDEiL's own pages only | FX-TR1 | none | `WebLinkSource: web source: an internet page` | none | none | none |
+| Addresses opened outside IDEiL: http, https and mailto only; other schemes refused | FX-TR1 | none | `WebLinkSource: web scheme: outside IDEiL only` | none | none | none |
+| A pressed `mailto:` link opens in the mail application; a script's `mailto:` navigation does nothing | FX16a | none | `WebLinkSource: B5 a pressed mailto link opens outside`; `WebLinkSource: B5 a script's mailto navigation without a press` | none | `t1b_web_mailto` | none |
+| A flood of page events cannot push a press and a jump out of the web queue | FX16a | none | `T1bHarness: T1b flood: ` | none | `t1b_web_gate` | none |
+| Git paths are literal in every git call (`GIT_LITERAL_PATHSPECS`) and the variables that choose another repository are cleared | FX-TR1 | none | `RepoHardening: TR2 git: ` | none | none | none |
+| The quit names the Scratchpad's input when no copy keeps it, and asks also when no tab is unsaved | FX16a | none | `UnsavedWork: quit: copies cannot be written: the Scratchpad` | none | `tr15_hotexit_nocopy` | none |
+| The quit key with a dialog open closes the dialog unanswered and quits | FX13 | none | `QuitFromDialog: quit from a dialog: ` | none | none | none |
+| An engine answer with new goals wakes the frame loop and is drawn at once, not held by the background pacing | FX13 | none | `GoalTiming: goals: each answer with other goals`; `FramePace: pace: an engine answer` | none | none | none |
+| Dialogs are drawn with the VS Code chrome off, their clips nested and ended | FX13 | none | `GuiFlowHarness: flow harness: in every scene, chrome on and off` | none | `dialog_shot` | none |
+| A formula costs a bounded amount to look at, in the editor, the preview, a hover and the infoview | FX-TX2 | none | `MathCost: editor: the masks` | none | `math_masks_mouse` | none |
+| A formula too large to draw shows its source with IDEiL's reason | FX-TX2 | none | `MathCost: masks: a formula 1,100 em wide` | none | none | none |
+| A generation of a generated site that finds another one running waits, says for whom, and Build: Cancel stops the wait; a killed generation never blocks the next | FX-BP2 | none | `CodeSiteUi: codesite: waiting for another generation`; `AutoBlueprint: challenge: a generation killed` | none | none | none |
+| The Comparator challenge is left out of a generated site and its solution counted | FX-BP2 | none | `AutoBlueprint: challenge: of a challenge and its solution` | none | `t1b_web_codesite` | none |
+| A served page runs only the inline scripts of its head | FX-BP2 | none | `ServePolicy: policy: only the head's inline scripts are hashed` | none | `t1b_served_policy_site` | none |
+| Names on generated pages hold no tag-like sequence | FX-BP2 | none | `CodeSiteUi: codesite data: no written name holds a tag-like sequence` | none | none | none |
+| A saved statements source (TeX, README, licence) while the generated site is shown asks for a check | FX-BP2 | none | `CodeSiteUi: codesite: a saved statements source` | none | none | none |
+| Module docstrings with HTML-like text are shown as text; Verso's math is typeset | FX-BP2 | none | `AutoBlueprint: module docs: HTML-like text shown as text` | none | none | none |
+| Verify This Build checks the terminal editor's identity slot, what follows its signature and its signature | FX-BN | none | `BuildVerify: Verify editor: ` | none | none | `tests/build/verify-build.sh` |
+| The printed Verify This Build report holds no control or bidirectional character | FX-BN | none | `BuildVerify: Verify text: no control` | `test_verify_build.py::VerifyBuildTest.test_planted_name_prints_no_control_sequence` | none | none |
+| Dialogs wrap their text by width, grow to the window and then scroll | FX-BN | none | `DialogLayout: Dialog scroll: ` | none | none | none |
+| The Library shows a catalogue it cannot read as an error | FX-BN | none | none | `141_library_unreadable` | none | none |
+| Library Update names the book's open tabs with unsaved changes | FX-BN | none | `Library: Library Update: the open tabs of the book with unsaved changes are named` | none | none | none |
+| The stand-in Trash gives a second item of one name a free name; nothing is replaced | FX-BN | none | `F3Round5: moveToTrash: a second item of one name gets a free name` | none | none | none |
+| Library Remove and Update without a Trash use VS Code's permanent-delete wording, Cancel selected | FX-PV | none | `Library: Library Remove, no Trash: VS Code's permanent delete` | none | `t1b_library` | none |
+| The Library's record keeps only values within their rules | FX-PV | none | `Library: Library record: ` | none | none | none |
+| String control sequences the terminal sends are never typed | FX-THb | none | `StringSequences: string sequences: ` | `131_long_osc_not_typed`; `132_long_osc_designer` | none | none |
+| Settings files are read bounded, with a message naming what was not read | FX-THb | none | `SettingsFiles: settings reader: ` | `test_settings_files.py::BoundedThemeReadTest.test_refused_files` | none | none |
+| Settings writes are atomic and flushed | FX-THb | none | `SettingsFiles: settings writer: ` | none | none | none |
+| Export asks before replacing a colour theme and replaces a link, not its target | FX-THb | none | `ThImport: export: `; `ThImport: export prompt: ` | `135_export_theme_replace` | `th8_export` | none |
+| Save Theme outside the designer writes the designer's recipe | FX-THb | none | none | `133_save_theme_outside_designer` | none | none |
+| A hand-edited recipe line in `theme.conf` takes effect (the digest line) | FX-THb | none | `ThFile: recipe digest: ` | `134_theme_recipe_hand_edit` | none | none |
+| Theme designer: a pin, and a link that changes no colour, are undo steps of their own | FX-THa | none | `ThFixes: undo: ` | none | none | none |
+| Theme designer: the filter moves a hidden selection to the first row it keeps | FX-THa | none | `ThFixes: filter: ` | `THFIX_theme_fixes` | `th18_header` | none |
+| Theme designer: the reach covers the values that follow the selection | FX-THa | none | `ThFixes: reach: ` | none | none | none |
+| Controls without a text colour of their own draw white or black text, whichever reads | FX-THa | none | `ThFixes: controls: ` | none | none | none |
+| IDEiL Dark and IDEiL Light have no contrast problem at High either | FX-THa | none | `ThFixes: contrast: ` | none | none | none |
+| The import line counts the measured contrast problems | FX-THa | none | `ThFixes: import: ` | none | none | none |
+| The designer's slow keys are prepared in background jobs | FX-THa | none | `ThFixes: jobs: ` | none | none | none |
+| A theme that leaves the cursor line's border unset draws no visible outline | FX-ACC | none | `GuiFeatures: theme: no cursor-line outline edge` | none | none | none |
+| A press in a scroll bar's track centres the thumb on it and holds it for a drag | FX16b | none | `VisibleDefects: track: a press at the track's middle centres the thumb` | none | `targets_mouse` | none |
+| The OUTLINE section does not follow the cursor | FX16b | none | `VisibleDefects: outline: ` | none | none | none |
+| The find widget narrows as VS Code's in a narrow editor | FX16b | none | `VisibleDefects: find: ` | none | `chrome_v3_mouse` | none |
+| Names show spaces other than U+0020 as `␣` | FX16b | none | `VisibleDefects: names: ` | none | none | none |
+| A C1 control in the editor shows as U+FFFD in the app | FX16b | none | `VisibleDefects: C1 controls in the GUI editor` | none | none | none |
+| Scroll bar thumbs are dragged and pressed in points on every surface | FX-FE2b | none | `ScrollbarPoints: scroll bar ` | none | `scrollbar_editor_mouse`; `scrollbar_tree_mouse` | none |
+| A press on a list the wheel scrolled selects the row drawn and keeps the view | FX-FE2b | none | `ScrollbarPoints: list press`; `ScrollbarPoints: designer press: `; `ScrollbarPoints: library press: ` | none | none | none |
+| A press in a batch with wheel events acts on the row drawn | FX-FE2b | none | `ScrollbarPoints: batch order: ` | none | none | none |
+| Smart case counts the capitals the search folds (ASCII, Latin-1, basic Greek), and only those | FX-FE1b | none | `SmartCase: smart case: ` | `145_smart_case_greek` | none | none |
+| Commands that leave the caret keep the editor's scroll | FX-FE1b | none | `ResizeScroll: scroll kept (` | `146_scroll_kept_by_commands` | none | none |
+| The wheel during a drag selection extends it | FX-FE1b | none | `Wheel: wheel during a drag (` | none | none | none |
+| A very long line is drawn up to 10,000 characters with VS Code's marker; caret, selection, find, brackets, typing and save work on the whole line | FX-FE1c | none | `LongLine: long line: ` | none | none | none |
+| Rows that quote a very long line (Search, Problems, infoview, hovers) read only what they show | FX-FE1c | none | `LongLine: long line: a Search row from a 2,000,000-character line` | none | none | none |
+| A background job's starting frame does not do its work | FX-FE1c | none | `JobStart: job start: ` | none | none | none |
+| Goals show while the file is checked, once the check passed the caret's line | FX-FE2c | `GoalsSlowTail: goals while checking (embedded)` | `GoalsWhileChecking: goals while checking: ` | none | none | none |
+| The find bar in a very large document searches in the background; Replace All replaces every match as one undo step | FX-FE2c | none | `FindLarge: find: ` | none | none | none |
+| Keystrokes in a large file of declarations with the chrome on stay within the budget | FX-FE2c | none | `LargeFileChrome: large file of declarations: ` | none | none | none |
+| A build ends with the editor, however the editor ends | FX-FE1a | none | none | `test_child_fds.py::ChildFdsTest.test_build_grandchild_and_kill` | `child_fds_check` | none |
+<!-- DOC6 end -->

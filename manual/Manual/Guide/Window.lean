@@ -377,7 +377,8 @@ tag := "zoom"
 The editor's font is Menlo at 12 points. {kbd}[Cmd-=] makes it one point larger, {kbd}[Cmd--]
 one point smaller (between 6 and 40 points) and {menu}[View ▸ Reset Zoom] returns to 12 (VS
 Code's {kbd}[Cmd-0] focuses its side bar); the whole window
-follows, and the panes keep their sizes. On an image tab the same keys zoom the image instead.
+follows, and the panes keep their sizes; every pane scrolled to part of a line keeps showing the
+same line. On an image tab the same keys zoom the image instead.
 Zoom is a feature of the app; a terminal has its own font size.
 
 # Scrollbars

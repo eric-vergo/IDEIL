@@ -25,7 +25,10 @@ IDEiL turns off git's file system monitor, diff converters and the filters the r
 defines for them, and does not look inside submodules for uncommitted changes (a submodule is
 marked when it is at another commit). Filters from your own git settings, such as a large-file
 extension's, still apply. The commands you choose (commit, stash) run with the repository's
-settings, as `git` in the terminal does.
+settings, as `git` in the terminal does. Before IDEiL runs one of its own calls it reads the
+repository's filter settings, and when they cannot be read the call is not made. Every git call
+takes a path as a path, never as a pattern (`GIT_LITERAL_PATHSPECS`), and ignores the git
+variables in IDEiL's environment that would point it at another repository, index or work tree.
 
 # Change Marks
 %%%

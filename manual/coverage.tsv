@@ -584,3 +584,80 @@ pending	Names and texts IDEiL did not write show markers	abbreviations
 pending	The window's close button with recovery off	quitting
 pending	A start without a folder restores the recovery copies	recovery
 pending	In a narrow window the panel leaves out the tabs	panel
+# DOC6 begin
+pending	A project whose `lean-toolchain` names a toolchain	toolchains
+pending	A project's own `lean-toolchain` in elan's short form	toolchains
+pending	Control files read before trust	trouble-lean
+pending	A killed or crashed file worker	toolchains
+pending	A stopped file is never shown	toolchains
+pending	A crash switches a feature off	toolchains
+pending	Each tab shows its own project's route	toolchains
+pending	Go to Definition into Lean's own sources	navigation
+pending	A server that stops reading	toolchains
+pending	A kept tab always shows	engine-workers
+pending	Stop Trusting stops every kept worker	workspace-trust
+pending	JSON read from a project	toolchains
+pending	Go to Symbol in Workspace answers	workspace-symbols
+pending	A panel list that shrinks	scrollbars
+pending	With smooth scrolling on, a press during	smooth-scrolling
+pending	A zoom in or out keeps	zoom
+pending	A large file reopened during	long-lines
+pending	Open in Scratchpad acts only	scratchpad
+pending	Page links act by where	web-tabs
+pending	Addresses opened outside IDEiL	web-tabs
+pending	A pressed `mailto:` link	web-tabs
+pending	A flood of page events	web-tabs
+pending	Git paths are literal	git
+pending	The quit names the Scratchpad's input	quitting
+pending	The quit key with a dialog open	quitting
+pending	An engine answer with new goals	infoview-goals
+pending	Dialogs are drawn with the VS Code chrome off	notifications
+pending	A formula costs a bounded amount	math-errors
+pending	A formula too large to draw	math-errors
+pending	A generation of a generated site	blueprint-generated-site
+pending	The Comparator challenge is left out	blueprint-generated-site
+pending	A served page runs only	web-tabs
+pending	Names on generated pages	blueprint-generated-site
+pending	A saved statements source	blueprint-generated-site
+pending	Module docstrings with HTML-like text	blueprint-generated-site
+pending	Verify This Build checks the terminal editor	verify-this-build
+pending	The printed Verify This Build report	verify-this-build
+pending	Dialogs wrap their text	notifications
+pending	The Library shows a catalogue	library
+pending	Library Update names	library
+pending	The stand-in Trash	env-files
+pending	Library Remove and Update without a Trash	library
+pending	The Library's record keeps	library
+pending	String control sequences	tui-differences
+pending	Settings files are read bounded	config-dir
+pending	Settings writes are atomic	config-dir
+pending	Export asks before replacing	theme-vscode
+pending	Save Theme outside the designer	theme-file
+pending	A hand-edited recipe line	theme-file
+pending	Theme designer: a pin, and a link	theme-editor
+pending	Theme designer: the filter	theme-editor
+pending	Theme designer: the reach	theme-editor
+pending	Controls without a text colour	theme-file
+pending	IDEiL Dark and IDEiL Light have no contrast	theme-editor
+pending	The import line counts	theme-vscode
+pending	The designer's slow keys	theme-editor
+pending	A theme that leaves the cursor line's border	moving-selecting
+pending	A press in a scroll bar's track	scrollbars
+pending	The OUTLINE section does not follow	outline
+pending	The find widget narrows	find-bar
+pending	Names show spaces other than U+0020	abbreviations
+pending	A C1 control in the editor	abbreviations
+pending	Scroll bar thumbs are dragged	scrollbars
+pending	A press on a list the wheel scrolled	scrollbars
+pending	A press in a batch with wheel	scrollbars
+pending	Smart case counts the capitals	find-bar
+pending	Commands that leave the caret	scrollbars
+pending	The wheel during a drag selection	moving-selecting
+pending	A very long line is drawn	long-lines
+pending	Rows that quote a very long line	long-lines
+pending	A background job's starting frame	long-lines
+pending	Goals show while the file is checked	infoview-goals
+pending	The find bar in a very large document	find-bar
+pending	Keystrokes in a large file of declarations	long-lines
+pending	A build ends with the editor	lake-build
+# DOC6 end
