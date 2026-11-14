@@ -319,7 +319,9 @@ def kick (s : State) (live : Bool := false) : State × Array Cmd := Id.run do
                         hint := "The theme changed: the edits waiting for its recipe were dropped" }
       te := { te with recipeWant? := some key.spec }
       -- (`F` asks for a fit of the theme as it is, never the theme file's recipe)
-      cmds := cmds.push (.io (.themeRecipe sp (s.themeCustom? == some sp && !te.fitAsked) key.spec))
+      -- (`F` keeps the Contrast control's level it was pressed at)
+      cmds := cmds.push (.io (.themeRecipe sp (s.themeCustom? == some sp && !te.fitAsked) key.spec
+        (if te.fitAsked then te.fitContrast? else none)))
   -- the theme designer's recipe end
   -- the reach of the selection: drawn now when the visible frame is the one already shown, else
   -- (another scene, a map decoded again, a colour edit) by the reach job, its outlines pending

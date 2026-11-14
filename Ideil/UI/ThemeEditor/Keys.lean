@@ -598,9 +598,9 @@ def themeEditorPress (s : State) (m : Mouse) (pre : Array Cmd) : State × Array 
   else if rg.pages.contains m.col m.row then
     let dx := m.col - rg.pages.x
     let (fw, ft) := filterField s rg.pages.w
-    -- the filter: its `×` clears it, the rest of the field takes typing
-    if dx < fw && !importing s then
-      if ft.endsWith " ×" && dx + 2 ≥ fw then (s.setFilter "" false, pre)
+    -- the filter (from the row's second cell): its `×` clears it, the rest takes typing
+    if 1 ≤ dx && dx < 1 + fw && !importing s then
+      if ft.endsWith " ×" && dx + 2 ≥ 1 + fw then (s.setFilter "" false, pre)
       else (s.setFilter te.filter true, pre) else
     match (pills s rg.pages.w).find? fun (x, w, _) => x ≤ dx && dx < x + w with
     | some (_, _, tb) => (s.showPage tb, pre)

@@ -78,7 +78,7 @@ def jobTable : List (AppJob × Effect) :=
    (.themeProbe #[] (.cells 1 1) .gui {} {} {} (0, 0), .inProcess),
    (.themeReach .workbench (.cells 1 1) .gui {} {} {} 0, .inProcess),
    -- the theme designer's recipe begin
-   (.themeRecipe {} true 0, .inProcess),
+   (.themeRecipe {} true 0 none, .inProcess),
    -- the theme designer's recipe end
    -- TH8 begin
    (.importTheme p, .inProcess), (.exportTheme {} p, .inProcess)

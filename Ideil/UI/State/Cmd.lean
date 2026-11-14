@@ -220,6 +220,7 @@ inductive AppJob where
   `fromFile` and the file's slot lines are `spec`'s, else `ThemeSpec.designRecipe` (a fit, about
   150 ms), off the main thread (answer: `AppMsg.themeRecipe`). -/
   | themeRecipe (spec : ThemeSpec) (fromFile : Bool) (key : UInt64)
+      (contrast? : Option ThemeRules.Contrast)
   -- the theme designer's recipe end
   -- the theme designer's Check page begin
   /-- The pairs of scenes `ids` built for the terminal at `size` under `spec`, as a terminal of

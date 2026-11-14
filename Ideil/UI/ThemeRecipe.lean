@@ -809,12 +809,13 @@ def best {α : Type} [BEq α] (sp : ThemeSpec) (m : ThemeMode) (prefer : α) (va
 /-- The controls `fit` settles on, by a coordinate search from the defaults (spread, then tint,
 then contrast), each the grid value with the fewest mismatches, `base`'s value among equals. The
 search reads no link, so it depends only on the seeds, the pins and `sp`. -/
-def fitControls (r : ThemeRecipe) (base : ThemeRecipe) (sp : ThemeSpec) (m : ThemeMode) :
-    ThemeRecipe :=
+def fitControls (r : ThemeRecipe) (base : ThemeRecipe) (sp : ThemeSpec) (m : ThemeMode)
+    (keepContrast : Bool := false) : ThemeRecipe :=
   let r := { r with links := #[], spread := 100, tint := 100, contrast := .normal }
   let r := { r with spread := best sp m base.spread spreadGrid fun v => { r with spread := v } }
   let r := { r with tint := best sp m base.tint tintGrid fun v => { r with tint := v } }
-  let c := best sp m base.contrast [Contrast.normal, .high] fun v => { r with contrast := v }
+  let c := best sp m base.contrast (if keepContrast then [base.contrast] else
+    [Contrast.normal, .high]) fun v => { r with contrast := v }
   { r with contrast := c, links := base.links }
 
 /-- A link that reproduces slot `sl` of `sp` in mode `m`: an earlier slot with the same colours on
@@ -869,8 +870,8 @@ anchor slots where those are explicit colours (else `base`'s), picked in mode `m
 from a grid search; then the fewest overrides, with links where an equal slot reproduces a slot
 (`inferLinks`). The other mode's background and overrides, the names of the other mode, the pins and
 the links come from `base`; a pinned slot keeps an override. -/
-def fit (sp : ThemeSpec) (m : ThemeMode) (base : ThemeRecipe := ideil) (inferLinks : Bool := true) :
-    ThemeRecipe :=
+def fit (sp : ThemeSpec) (m : ThemeMode) (base : ThemeRecipe := ideil) (inferLinks : Bool := true)
+    (keepContrast : Bool := false) : ThemeRecipe :=
   let sp := sp.complete
   let seeds := Seed.all.foldl (init := base.seeds) fun ss s =>
     let (sl, ch) := s.anchor
@@ -881,7 +882,7 @@ def fit (sp : ThemeSpec) (m : ThemeMode) (base : ThemeRecipe := ideil) (inferLin
   let r := { base with seeds, native := m, mode := m, radiusPx := sp.radiusPx }
   let r := (r.setName m sp.name).withOverrides m
     (base.pins.map fun sl => (sl, sp.get sl))
-  exactify (fitControls r base sp m) sp m inferLinks
+  exactify (fitControls r base sp m keepContrast) sp m inferLinks
 
 /-- Links that would reproduce slots of `sp` to within `tol` in ΔE OK: each slot (that draws a
 foreground) with the first earlier slot whose explicit colours on the channels it uses are all that
@@ -1153,14 +1154,19 @@ def recipe? (sp : ThemeSpec) : Option (ThemeRecipe × ThemeMode) :=
 
 /-- The recipe the theme designer edits for `sp`: a recipe-native preset's own (`recipe?`), else
 `sp` fitted to seeds in its mode (`ThemeRecipe.fit`, exact: the recipe derives `sp`), named as `sp`.
-A `fit` costs about 150 ms, so the designer runs this in a job. -/
-def designRecipe (sp : ThemeSpec) : ThemeRecipe :=
-  match sp.recipe? with
-  | some (r, m) => { r with mode := m }
-  | none =>
+A `fit` costs about 150 ms, so the designer runs this in a job. With `contrast?` the recipe has
+that contrast control (fitted with it kept, unless the preset's own has it). -/
+def designRecipe (sp : ThemeSpec) (contrast? : Option Contrast := none) : ThemeRecipe :=
+  let fitted (c? : Option Contrast) : ThemeRecipe :=
     let m := ThemeRecipe.modeOfSpec sp
-    let r := ThemeRecipe.fit sp m
+    let r := match c? with
+      | some c => ThemeRecipe.fit sp m { ThemeRecipe.ideil with contrast := c } (keepContrast := true)
+      | none => ThemeRecipe.fit sp m
     { r.setName m sp.name with mode := m }
+  match sp.recipe?, contrast? with
+  | some (r, m), none => { r with mode := m }
+  | some (r, m), some c => if r.contrast == c then { r with mode := m } else fitted (some c)
+  | none, c? => fitted c?
 
 end ThemeSpec
 

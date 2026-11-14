@@ -271,8 +271,9 @@ def filterField (s : State) (w : Nat) : Nat × String :=
     let t := s!"⌕ {q}{caret}{clear}"
     (partW s t, t)
 
-/-- The cells of the pills row taken by the filter field and its gap. -/
-def filterSpan (s : State) (w : Nat) : Nat := (filterField s w).1 + 1
+/-- The cells of the pills row taken by the filter field (one cell in from the row's start, as
+the toolbar's first button) and its gap. -/
+def filterSpan (s : State) (w : Nat) : Nat := 1 + (filterField s w).1 + 1
 
 /-- A pill's parts: its number, its label, `●N` (empty: none changed) and `✗N` or `✗…` (empty:
 no problem); `fs?` the failing pairs, `none` while the scenes are measured. With a filter the
@@ -370,7 +371,7 @@ def drawHeader (scr : Screen) (s : State) (rg : Regions) : Screen := Id.run do
     let fst : Style := if te.filtering then th.popupSel
       else if te.filter.isEmpty then { th.dim with bg := th.editor.bg }
       else { th.accent with bg := th.editor.bg }
-    scr := scr.putStr p.y p.x ft fst (min fw p.w)
+    scr := scr.putStr p.y (p.x + 1) ft fst (min fw (p.w - min p.w 1))
     let ps := pills s p.w fs?
     let form := pills.form s p.w fs?
     let cur := s.cur.themeEd.page

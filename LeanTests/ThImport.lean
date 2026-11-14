@@ -219,7 +219,7 @@ def fixture : IO (ThemeSpec × ThemeImportReport) := do
 
 /-- The recipe jobs among `cmds`. -/
 def recipeJobs (cmds : Array Cmd) : Array (ThemeSpec × Bool × UInt64) :=
-  cmds.filterMap fun | .io (.themeRecipe sp f k) => some (sp, f, k) | _ => none
+  cmds.filterMap fun | .io (.themeRecipe sp f k _) => some (sp, f, k) | _ => none
 
 /-- The commands, the menu and the path picks. -/
 def commandChecks (ck : Check) : IO Unit := do

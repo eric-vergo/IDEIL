@@ -129,6 +129,7 @@ import LeanTests.ThPair
 import LeanTests.ThImport
 -- TH18 begin
 import LeanTests.ThBudget
+import LeanTests.ThHeader
 -- TH18 end
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
@@ -303,6 +304,7 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
   -- TH18 begin
   -- `IDEIL_TH18_ONLY=1`: the designer's budgets at every size, its header, Filter and Contrast
   if (← IO.getEnv "IDEIL_TH18_ONLY").isSome then
+    ThHeader.run ck
     ThBudget.breakdown ck
     ThBudget.checkBreakdown ck
     let res ← r.get
@@ -938,6 +940,9 @@ def main : IO UInt32 := units% do
   -- TH8 begin
   ThImport.run ck  -- VS Code colour theme import and export, the import preview
   -- TH8 end
+  -- TH18 begin
+  ThHeader.run ck  -- the designer's header at every width, Filter, Contrast, exactness
+  -- TH18 end
   -- PV4 begin
   BuildVerifyTests.run ck  -- Help: Verify This Build: the command, the dialog, the check
   -- PV4 end

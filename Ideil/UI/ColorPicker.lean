@@ -380,6 +380,8 @@ structure ThemeEditorState where
   depthPort? : Option ThemeCheck.DepthPort := none
   /-- `F` asked for the recipe to be fitted to the theme again (not read from the theme file). -/
   fitAsked : Bool := false
+  /-- The Contrast control's level when `F` was pressed: the fitted recipe keeps it. -/
+  fitContrast? : Option ThemeRules.Contrast := none
   /-- `P`: the Pair view, the scene in both modes side by side. -/
   pairView : Bool := false
   /-- The other mode's theme for the Pair view: the recipe it was derived from (as

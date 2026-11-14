@@ -56,8 +56,8 @@ def jobs (s : State) (cmds : Array Cmd) (rounds : Nat := 4) : State := Id.run do
           some (update s (.app (.themePairs keys (runProbe ids size fe sp caps m))))
         | .io (.themeReach sc size fe sp nsp m key) =>
           some (update s (.app (.themeReach key (runReach sc size fe sp nsp m))))
-        | .io (.themeRecipe sp _ k) =>
-          some (update s (.app (.themeRecipe k sp.designRecipe #[])))
+        | .io (.themeRecipe sp _ k c?) =>
+          some (update s (.app (.themeRecipe k (sp.designRecipe c?) #[])))
         | .io (.themeDepth ids size sp caps m term? k) =>
           some (update s (.app (.themeDepth k (ThemeCheck.runDepth ids size sp caps m term?))))
         | _ => none

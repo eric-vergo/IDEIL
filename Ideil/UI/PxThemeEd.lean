@@ -181,7 +181,7 @@ def headerOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
     -- takes typing, and `×` to clear it
     let te := s.cur.themeEd
     let (fw, ft) := filterField s p.w
-    let fr := inset (G.pt ⟨p.x, p.y, fw, 1⟩) 0 1
+    let fr := inset (G.pt ⟨p.x + 1, p.y, fw, 1⟩) 0 1
     out := out ++ #[.rect fr.x fr.y fr.w fr.h (s.theme.bgOr .input th.editor.bg) 3,
       .stroke fr.x fr.y fr.w fr.h (if te.filtering then th.accent.fg else th.borderLine) 1 3]
     let body := (ft.drop 2).toString
@@ -593,9 +593,10 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
   let narrow := (pills.form s rg.pages.w fs?).isNone
   if !rg.pages.isEmpty then
     let (fw, ft) := filterField s rg.pages.w
-    out := out.push ("theme.filter", G.pt ⟨rg.pages.x, rg.pages.y, fw, 1⟩)
+    out := out.push ("theme.filter", G.pt ⟨rg.pages.x + 1, rg.pages.y, fw, 1⟩)
     if ft.endsWith " ×" then
-      out := out.push ("theme.filter.clear", G.pt ⟨rg.pages.x + fw - min fw 2, rg.pages.y, 2, 1⟩)
+      out := out.push ("theme.filter.clear",
+        G.pt ⟨rg.pages.x + 1 + fw - min fw 2, rg.pages.y, 2, 1⟩)
     let x0 := filterSpan s rg.pages.w
     for (x, w, tb) in pills s rg.pages.w fs? do
       let n := if narrow && w == 1 then (if x == x0 then "prev" else "next")
