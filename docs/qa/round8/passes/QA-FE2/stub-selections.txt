@@ -1,0 +1,5 @@
+FAIL: limits: a glyph millions of points away is not drawn (no wrapped coordinate)
+gui stub: 441 passed, 1 failed
+  1 formulas with a far glyph; #[a\kern 2957967em b: #[ui glyph 0 0 61 f13 s1452 000000ff, ui glyph 145968 0 62 f13 s1452 000000ff]]
+/tmp/qafe2-fe18-units.log:gui stub: 898 passed, 0 failed
+/tmp/qafe2-fe17-units.log:gui stub: 567 passed, 0 failed

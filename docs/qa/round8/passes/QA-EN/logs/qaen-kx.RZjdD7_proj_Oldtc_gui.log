@@ -1,0 +1,8 @@
+probe engine	external ⟳ L2 [v4.34.1 · Lean server]
+probe engine	external ✓ [v4.34.1 · Lean server]
+probe message	The Lean v4.34.1 worker for this file stopped with a fatal error (see the file's first error); a build or Restart Engine starts it again
+expect ok: engine ~ external ✓
+probe engine	external ✓ [v4.34.1 · Lean server]
+probe diags	0
+probe progress	idle
+probe hovertext	none

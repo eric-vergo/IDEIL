@@ -1,0 +1,102 @@
+wait 1500
+resize 640 420 pt
+wait 600
+probe window
+probe targets
+menu View Dark 2026 Theme
+wait 300
+shot w-640x420-0.png
+menu View Dark Modern Theme
+wait 300
+shot w-640x420-1.png
+menu View Dark+ Theme
+wait 300
+shot w-640x420-2.png
+menu View Dark Theme (16 Colours)
+wait 300
+shot w-640x420-3.png
+menu View Light+ Theme
+wait 300
+shot w-640x420-4.png
+menu View Light 2026 Theme
+wait 300
+shot w-640x420-5.png
+menu View IDEiL Dark Theme
+wait 300
+shot w-640x420-6.png
+menu View IDEiL Light Theme
+wait 300
+shot w-640x420-7.png
+resize 1440 900 pt
+wait 600
+probe window
+probe targets
+menu View Dark 2026 Theme
+wait 300
+shot w-1440x900-0.png
+menu View Dark Modern Theme
+wait 300
+shot w-1440x900-1.png
+menu View Dark+ Theme
+wait 300
+shot w-1440x900-2.png
+menu View Dark Theme (16 Colours)
+wait 300
+shot w-1440x900-3.png
+menu View Light+ Theme
+wait 300
+shot w-1440x900-4.png
+menu View Light 2026 Theme
+wait 300
+shot w-1440x900-5.png
+menu View IDEiL Dark Theme
+wait 300
+shot w-1440x900-6.png
+menu View IDEiL Light Theme
+wait 300
+shot w-1440x900-7.png
+resize 2560 1440 pt
+wait 600
+probe window
+probe targets
+menu View Dark 2026 Theme
+wait 300
+shot w-2560x1440-0.png
+menu View Dark Modern Theme
+wait 300
+shot w-2560x1440-1.png
+menu View Dark+ Theme
+wait 300
+shot w-2560x1440-2.png
+menu View Dark Theme (16 Colours)
+wait 300
+shot w-2560x1440-3.png
+menu View Light+ Theme
+wait 300
+shot w-2560x1440-4.png
+menu View Light 2026 Theme
+wait 300
+shot w-2560x1440-5.png
+menu View IDEiL Dark Theme
+wait 300
+shot w-2560x1440-6.png
+menu View IDEiL Light Theme
+wait 300
+shot w-2560x1440-7.png
+menu View Dark 2026 Theme
+resize 640 420 pt
+wait 500
+menu View Toggle Sidebar
+wait 500
+probe sidebar
+probe targets
+shot nosidebar-min.png
+mouse press @activity:docs
+mouse release @activity:docs
+expect 15000 page 1 title = B8 Fixture Blueprint
+probe webtabs
+shot docs-min.png
+resize 2560 1440 pt
+wait 800
+shot docs-big.png
+quit

@@ -1,0 +1,94 @@
+# sample of the hidden instance (pid of my own run) during Down/Up on l2m.lean, 4 s; top of stack
+Sort by top of stack, same collapsed (when >= 5):
+        __workq_kernreturn  (in libsystem_kernel.dylib)        7071
+        read  (in libsystem_kernel.dylib)        4737
+        __psynch_cvwait  (in libsystem_kernel.dylib)        4735
+        mach_msg2_trap  (in libsystem_kernel.dylib)        2456
+        __semwait_signal  (in libsystem_kernel.dylib)        2412
+        __ulock_wait  (in libsystem_kernel.dylib)        2367
+        __wait4  (in libsystem_kernel.dylib)        2367
+        kevent  (in libsystem_kernel.dylib)        2367
+        lean_alloc_small_object_core  (in ideil-gui)        347
+        lean::next_utf8(char const*, unsigned long, unsigned long&)  (in ideil-gui)        231
+        lean_array_push  (in ideil-gui)        191
+        OUTLINED_FUNCTION_35  (in ideil-gui)        184
+        l_List_toArrayAux___redArg  (in ideil-gui)        178
+        lean_dec_ref_cold  (in ideil-gui)        169
+        mi_free  (in ideil-gui)        148
+        l_List_lengthTR___redArg  (in ideil-gui)        140
+        lean::utf8_decode(std::basic_string<char> const&, std::vector<unsigned int>&)  (in ideil-gui)        139
+        lean_string_data  (in ideil-gui)        94
+        mi_page_free_list_extend(mi_page_s*, unsigned long, unsigned long)  (in ideil-gui)        76
+        _tlv_get_addr  (in libdyld.dylib)        69
+        lean_free_object  (in ideil-gui)        69
+        lean::lean_del_core_other(lean_object*, unsigned char, lean_object*)  (in ideil-gui)        45
+        l_Array_extract_loop___redArg  (in ideil-gui)        42
+        lp_ideil_Ideil_Term_charWidth  (in ideil-gui)        34
+        lp_ideil___private_Init_Data_Range_Basic_0__Std_Legacy_Range_forIn_x27_loop___at___00__private_Ideil_UI_DisplayMap_0__Ideil_UI_LineMap_width_spec__0___redArg  (in ideil-gui)        31
+        madvise  (in libsystem_kernel.dylib)        31
+        start_wqthread  (in libsystem_pthread.dylib)        26
+        _platform_memmove  (in libsystem_platform.dylib)        19
+        lp_ideil_List_foldl___at___00Ideil_Term_listWidth_spec__0  (in ideil-gui)        17
+        l_List_reverseAux___redArg  (in ideil-gui)        13
+
+# IDEiL functions ranked by samples (inclusive), all threads
+2367	 lp_ideil_IdeilGui_Entry_main
+2367	 lp_ideil_IdeilGui_loop
+2367	 lp_ideil_IdeilGui_run
+2367	 lp_ideil_Ideil_Engine_Client_Link_watchExit___lam__0
+2367	 lp_ideil_Ideil_Engine_Client_Link_watchExit___lam__0___boxed
+2367	 lp_ideil_Ideil_Engine_Client_background___lam__0
+2367	 lp_ideil_Ideil_Engine_Client_readLoop___redArg
+2367	 lp_ideil_Ideil_Engine_Supervised_create___lam__35
+2367	 lp_ideil_Ideil_Engine_Supervised_create___lam__35___boxed
+2367	 lp_ideil_Ideil_Engine_Supervised_watchdog
+2367	 lp_ideil_Ideil_Rt_IO_Child_wait
+2367	 lp_ideil_Ideil_Rt_IO_Child_wait___boxed
+2367	 lp_ideil_Ideil_Rt_IO_LineReader_next
+2367	 lp_ideil___private_Ideil_Rt_IO_0__Ideil_Rt_IO_LineReader_refill
+2366	 lp_ideil___private_Init_While_0__repeatM_erased___at___00IdeilGui_loop_spec__0___redArg
+2354	 lp_ideil___private_Init_While_0__repeatM_erased___at___00Ideil_Engine_Supervised_watchdog_spec__1___redArg
+1415	 lp_ideil_IdeilGui_presentTraced
+1415	 lp_ideil_Ideil_UI_tickOnce
+899	 lp_ideil_IdeilGui_present
+898	 lp_ideil_Ideil_UI_Draw_frame
+802	 lp_ideil_Ideil_UI_render
+676	 lp_ideil___private_Ideil_UI_View_0__Ideil_UI_renderCells
+585	 lp_ideil_Ideil_UI_drawEditor
+585	 lp_ideil___private_Init_Data_Range_Basic_0__Std_Legacy_Range_forIn_x27_loop___at___00Ideil_UI_drawEditor_spec__0___redArg
+510	 lp_ideil_Ideil_UI_State_modifyDoc
+510	 lp_ideil_Ideil_UI_State_prepareFrame
+510	 lp_ideil_Ideil_UI_State_prepareFrameGroup
+476	 lp_ideil_Ideil_UI_VM_Hit_Map_lines
+475	 lp_ideil_Ideil_UI_PxTargets_mathHits
+475	 lp_ideil_Ideil_UI_PxTargets_targets
+475	 lp_ideil_Ideil_UI_State_mathCellRects
+438	 lp_ideil_Ideil_UI_State_update
+438	 lp_ideil_Ideil_UI_applyEvents
+438	 lp_ideil___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00__private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Ideil_UI_applyEvents_spec__1_spec__1
+258	 lp_ideil_Ideil_Lang_Scan_scanLine
+258	 lp_ideil_Ideil_UI_State_prepareFrameGroup___lam__0
+258	 lp_ideil___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Ideil_UI_State_prepareFrameGroup_spec__0
+246	 lp_ideil___private_Ideil_UI_View_Editor_0__Ideil_UI_drawEditorLine
+240	 lp_ideil___private_Init_Data_Range_Basic_0__Std_Legacy_Range_forIn_x27_loop___at___00Ideil_UI_State_mathCellRects_spec__1___redArg
+221	 lp_ideil_Ideil_UI_State_keyEvent
+217	 lp_ideil_Ideil_UI_State_abbrevFresh
+217	 lp_ideil_Ideil_UI_State_plainKey
+136	 lp_ideil_Ideil_UI_LineMap_identity
+133	 lp_ideil_Ideil_Lang_Lex_scanLine
+126	 lp_ideil_Ideil_Edit_Brackets_matchAt
+123	 lp_ideil_Ideil_UI_State_ensureVisible
+122	 lp_ideil_Ideil_UI_State_editorCellOff_x3f
+121	 lp_ideil_Ideil_UI_State_vertMove
+111	 lp_ideil_Ideil_UI_Chrome_indentOf
+96	 lp_ideil_Ideil_UI_LineMap_toBuffer
+91	 lp_ideil_Ideil_UI_EditorFrame_of
+91	 lp_ideil_Ideil_UI_activeGuide_x3f
+91	 lp_ideil_Ideil_UI_afterText_x3f
+90	 lp_ideil_Ideil_UI_drawEditorAfter
+75	 lp_ideil___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Ideil_UI_State_mathCellRects_spec__0
+44	 lp_ideil_Ideil_UI_LineMap_toDisplay
+44	 lp_ideil___private_Ideil_UI_DisplayMap_0__Ideil_UI_LineMap_width
+44	 lp_ideil___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Ideil_UI_LineMap_toDisplay_spec__0
+40	 lp_ideil___private_Init_Data_Range_Basic_0__Std_Legacy_Range_forIn_x27_loop___at___00Ideil_UI_LineMap_toBuffer_spec__0___redArg
+34	 lp_ideil_Ideil_Engine_Client_Client_await___at___00Ideil_Engine_Supervised_call_spec__0___redArg

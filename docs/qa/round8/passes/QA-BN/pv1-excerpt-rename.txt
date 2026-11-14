@@ -1,0 +1,5 @@
+error: Manual/Architecture/Docs.lean:58:12: In positional argument 'name':
+  Unknown constant `Ideil.Project.OwnSource.relOk`
+Some required targets logged failures:
+- Manual.Architecture.Docs
+error: build failed

@@ -1,0 +1,20 @@
+# editor (big5k.lean, 5,001 lines): press in the track centre (y 474), then drags 0..45 pt below in 3 pt steps
+pointer +0 pt: thumb y 465, first line 2480
+pointer +3 pt: thumb y 465, first line 2480
+pointer +6 pt: thumb y 465, first line 2480
+pointer +9 pt: thumb y 482, first line 2598
+pointer +12 pt: thumb y 482, first line 2598
+pointer +15 pt: thumb y 482, first line 2598
+pointer +18 pt: thumb y 482, first line 2598
+pointer +21 pt: thumb y 482, first line 2598
+pointer +24 pt: thumb y 482, first line 2598
+pointer +27 pt: thumb y 500, first line 2716
+pointer +30 pt: thumb y 500, first line 2716
+pointer +33 pt: thumb y 500, first line 2716
+pointer +36 pt: thumb y 500, first line 2716
+pointer +39 pt: thumb y 500, first line 2716
+pointer +42 pt: thumb y 500, first line 2716
+pointer +45 pt: thumb y 518, first line 2834
+
+# Explorer (200 files): thumb pressed at its centre, dragged 0..45 pt in 3 pt steps: thumb y
+68 68 68 68 90 90 90 90 90 90 90 90 112 112 112 112 112 

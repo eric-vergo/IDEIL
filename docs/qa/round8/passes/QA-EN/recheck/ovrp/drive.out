@@ -1,0 +1,3 @@
+shot: /tmp/ideil-qa/QA-EN/recheck/ovrp/rc_ovrp.png
+gui-drive: exit 0
+drive exit 0

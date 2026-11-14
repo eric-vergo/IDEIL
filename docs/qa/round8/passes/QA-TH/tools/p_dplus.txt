@@ -1,0 +1,36 @@
+resize 1440 900 pt
+wait 1500
+menu View Dark+ Theme
+wait 500
+menu Terminal New Shell
+wait 2500
+type echo hello
+key Enter
+wait 800
+shot p_dplus_1main.png
+mouse press 40 6 right
+mouse release 40 6 right
+wait 500
+shot p_dplus_2ctx.png
+key Esc
+wait 300
+menu View Command Palette…
+wait 600
+shot p_dplus_3palette.png
+key Esc
+wait 300
+menu Go Go to Line…
+wait 500
+shot p_dplus_4dialog.png
+key Esc
+wait 300
+menu View Welcome
+wait 1000
+shot p_dplus_5welcome.png
+menu View Open URL in Web View…
+wait 400
+key Enter
+expect 15000 page 1 title = IDEiL web view fixture
+wait 800
+shot p_dplus_6web.png
+quit

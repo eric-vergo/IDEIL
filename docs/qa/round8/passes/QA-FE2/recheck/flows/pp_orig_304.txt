@@ -1,0 +1,14 @@
+resize 1440 900 pt
+wait 2500
+menu Go Go to File…
+expect 3000 overlay ~ pick
+wait 500
+move @pick.row:3
+wait 100
+mouse wheel @pick.row:3 by 0 0 1
+wait 400
+probe target pick.row:0
+mouse click @pick.row:0 by 0 225
+wait 600
+probe tab
+quit

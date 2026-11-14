@@ -1,0 +1,8 @@
+# open, settle, probe math, shot
+resize 1100 640 pt
+wait 1500
+expect 20000 math ~ pending 0
+wait 600
+probe math
+shot settle.png
+quit

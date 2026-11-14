@@ -1,0 +1,18 @@
+# QA-EN: the route tag, banner and refusals in the light theme, small and large windows
+resize 640 420 pt
+menu View Light 2026 Theme
+expect 240000 engine ~ external ✓
+wait 2000
+shot ts_small_light.png
+probe chrome
+resize 2400 1400 pt
+wait 2000
+shot ts_large_light.png
+menu View Dark 2026 Theme
+resize 800 500 pt
+menu Lean Scratchpad
+type #eval 1
+key Enter
+wait 4000
+shot ts_small_dark_scratch.png
+quit

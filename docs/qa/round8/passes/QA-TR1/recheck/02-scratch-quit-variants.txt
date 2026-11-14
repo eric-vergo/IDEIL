@@ -1,0 +1,76 @@
+QA-TR1 re-check of QA10-QATR1-02, build 9dc814c1 (IDEIL-wt-qa), hidden ideil-gui via gui-drive, IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_CHROME=on, a fresh IDEIL_HOME per variant; edits of tests/gui/tr15_hotexit_quit.txt, Cmd-Q (key s-q), Cmd-Q again; then a restart on the same folder.
+
+### variant mode500
+== mode500 run 1 (load { 3.93 5.20 9.61 })
+run 1 exit 0
+shot: /tmp/qatr1-rc/d02/mode500/shots/dialog.png
+gui-drive: exit 0
+probe message	Recovery copies cannot be written (permission denied (error code: 13)); a quit asks before discarding unsaved changes
+probe tabs	ok.lean* | untitled-1.lean*
+probe overlay	dialog Quit [Save All, Discard, Cancel]
+probe message	Unsaved changes in ok.lean, untitled-1.lean. Cmd-Q again discards, Cmd-S saves all, Esc cancels
+probe scratch	#eval 6 * 7
+recover after run 1: dr-x------@ 2 eric  wheel  64 Nov 14 03:29 .;drwxr-xr-x@ 3 eric  wheel  96 Nov 14 03:29 ..;
+== mode500 run 2 (same folder, same settings folder; load { 3.70 5.02 9.39 })
+run 2 exit 0
+shot: /tmp/qatr1-rc/d02/mode500/shots/restart.png
+gui-drive: exit 0
+probe message	
+probe tabs	ok.lean
+probe dirty	false
+probe scratch	
+probe scratchrows	
+probe scratch	
+probe scratchrows	
+files holding '6 * 7' under /tmp/qatr1-rc/d02/mode500 (scripts and logs excluded):
+  none
+recover after run 2: drwx------@ 2 eric  wheel  64 Nov 14 03:29 .;drwxr-xr-x@ 3 eric  wheel  96 Nov 14 03:29 ..;
+
+### variant file
+== file run 1 (load { 3.89 4.94 9.21 })
+run 1 exit 0
+shot: /tmp/qatr1-rc/d02/file/shots/dialog.png
+gui-drive: exit 0
+probe message	Recovery copies cannot be written (already exists (error code: 17, file already exists)); a quit asks before discarding unsaved changes
+probe tabs	ok.lean* | untitled-1.lean*
+probe overlay	dialog Quit [Save All, Discard, Cancel]
+probe message	Unsaved changes in ok.lean, untitled-1.lean. Cmd-Q again discards, Cmd-S saves all, Esc cancels
+probe scratch	#eval 6 * 7
+recover after run 1: 
+== file run 2 (same folder, same settings folder; load { 3.82 4.91 9.17 })
+run 2 exit 0
+shot: /tmp/qatr1-rc/d02/file/shots/restart.png
+gui-drive: exit 0
+probe message	
+probe tabs	ok.lean
+probe dirty	false
+probe scratch	
+probe scratchrows	
+probe scratch	
+probe scratchrows	
+files holding '6 * 7' under /tmp/qatr1-rc/d02/file (scripts and logs excluded):
+  none
+recover after run 2: drwx------@ 2 eric  wheel  64 Nov 14 03:30 .;drwxr-xr-x@ 3 eric  wheel  96 Nov 14 03:30 ..;
+
+### variant control
+== control run 1 (load { 3.75 4.87 9.13 })
+run 1 exit 0
+probe tabs	ok.lean* | untitled-1.lean*
+gui-drive: exit 0
+probe message	
+probe tabs	ok.lean* | untitled-1.lean*
+recover after run 1: drwx------@ 5 eric  wheel  160 Nov 14 03:30 .;drwxr-xr-x@ 3 eric  wheel   96 Nov 14 03:30 ..;-rw-------@ 1 eric  wheel  160 Nov 14 03:30 b1f1cd4fa41606df-scratchpad;-rw-------@ 1 eric  wheel  382 Nov 14 03:30 b851b911b2883113-ok.lean;-rw-------@ 1 eric  wheel  183 Nov 14 03:30 ba11908e5ce04f79-untitled-1.lean;
+== control run 2 (same folder, same settings folder; load { 3.69 4.84 9.10 })
+run 2 exit 0
+shot: /tmp/qatr1-rc/d02/control/shots/restart.png
+gui-drive: exit 0
+probe message	Restored 3 unsaved buffers from recovery copies; Restored unsaved changes from 03:30; the file changed on disk since (a save asks before overwriting it)
+probe tabs	ok.lean* | untitled-1.lean*
+probe dirty	true
+probe scratch	#eval 6 * 7
+probe scratchrows	info: Restored the unsent input from 03:30
+probe scratch	#eval 6 * 7
+probe scratchrows	info: Restored the unsent input from 03:30
+files holding '6 * 7' under /tmp/qatr1-rc/d02/control (scripts and logs excluded):
+/tmp/qatr1-rc/d02/control/home/recover/b1f1cd4fa41606df-scratchpad
+recover after run 2: drwx------@ 5 eric  wheel  160 Nov 14 03:30 .;drwxr-xr-x@ 3 eric  wheel   96 Nov 14 03:30 ..;-rw-------@ 1 eric  wheel  160 Nov 14 03:30 b1f1cd4fa41606df-scratchpad;-rw-------@ 1 eric  wheel  382 Nov 14 03:30 b851b911b2883113-ok.lean;-rw-------@ 1 eric  wheel  183 Nov 14 03:30 ba11908e5ce04f79-untitled-1.lean;

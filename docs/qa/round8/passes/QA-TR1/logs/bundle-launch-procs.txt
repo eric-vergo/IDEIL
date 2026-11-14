@@ -1,0 +1,26 @@
+== odd
+352 ROOT 14842 /opt/homebrew/bin/timeout 60 /tmp/qatr1-bundle/IDEiL.app/Contents/MacOS/IDEiL /tmp/qatr1-bnd/odd/proj
+401 14843 14842 /tmp/qatr1-bundle/IDEiL.app/Contents/MacOS/IDEiL /tmp/qatr1-bnd/odd/proj
+11463 ROOT-ENDED
+== parent
+355 ROOT 15360 /opt/homebrew/bin/timeout 60 /tmp/qatr1-bundle/IDEiL.app/Contents/MacOS/IDEiL /tmp/qatr1-bnd/parent/sub/proj
+415 15363 15360 /tmp/qatr1-bundle/IDEiL.app/Contents/MacOS/IDEiL /tmp/qatr1-bnd/parent/sub/proj
+9719 ROOT-ENDED
+== none
+321 ROOT 15749 /opt/homebrew/bin/timeout 60 /tmp/qatr1-bundle/IDEiL.app/Contents/MacOS/IDEiL /tmp/qatr1-bnd/none/proj
+375 15750 15749 /tmp/qatr1-bundle/IDEiL.app/Contents/MacOS/IDEiL /tmp/qatr1-bnd/none/proj
+9736 ROOT-ENDED
+== term-odd
+315 ROOT 16122 /opt/homebrew/bin/timeout 60 /tmp/qatr1-bundle/IDEiL.app/Contents/MacOS/IDEiL /tmp/qatr1-bnd/odd/proj
+372 16123 16122 /tmp/qatr1-bundle/IDEiL.app/Contents/MacOS/IDEiL /tmp/qatr1-bnd/odd/proj
+4672 16273 16123 /bin/zsh -l
+9647 16417 16273 /bin/sh /tmp/qatr1-bnd/elan/bin/lean --version
+11606 16273 16123 (zsh)
+11670 ROOT-ENDED
+== term-parent
+350 ROOT 16537 /opt/homebrew/bin/timeout 60 /tmp/qatr1-bundle/IDEiL.app/Contents/MacOS/IDEiL /tmp/qatr1-bnd/parent/sub/proj
+418 16538 16537 /tmp/qatr1-bundle/IDEiL.app/Contents/MacOS/IDEiL /tmp/qatr1-bnd/parent/sub/proj
+4655 16793 16538 /bin/zsh -l
+11642 16793 16538 (zsh)
+11694 ROOT-ENDED
+lean[bin] cwd=/private/tmp/qatr1-bnd/parent/sub/proj args=--version lt= ELAN_TOOLCHAIN=

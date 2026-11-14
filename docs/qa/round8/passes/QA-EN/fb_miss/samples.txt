@@ -1,0 +1,8 @@
+t=1794634613 4475:/Users/eric/Github/IDEIL-wt-qa/.lake/build/bin/ideil-engine --serve 
+t=1794634614 4475:/Users/eric/Github/IDEIL-wt-qa/.lake/build/bin/ideil-engine --serve 
+t=1794634616 4475:/Users/eric/Github/IDEIL-wt-qa/.lake/build/bin/ideil-engine --serve 
+t=1794634617 4475:/Users/eric/Github/IDEIL-wt-qa/.lake/build/bin/ideil-engine --serve 
+t=1794634618 4475:/Users/eric/Github/IDEIL-wt-qa/.lake/build/bin/ideil-engine --serve 4835:/Users/eric/Github/IDEIL-wt-qa/.lake/build/bin/ideil-engine --serve 4924:/tmp/qaen-rt/h_miss/toolchains/leanprover--lean4---v4.35.0/bin/con-leche --verified 
+t=1794634619 4475:/Users/eric/Github/IDEIL-wt-qa/.lake/build/bin/ideil-engine --serve 4835:/Users/eric/Github/IDEIL-wt-qa/.lake/build/bin/ideil-engine --serve 
+t=1794634620 4475:/Users/eric/Github/IDEIL-wt-qa/.lake/build/bin/ideil-engine --serve 4957:/Users/eric/Github/IDEIL-wt-qa/.lake/build/bin/ideil-engine --serve 
+t=1794634621 4475:/Users/eric/Github/IDEIL-wt-qa/.lake/build/bin/ideil-engine --serve 4957:/Users/eric/Github/IDEIL-wt-qa/.lake/build/bin/ideil-engine --serve 

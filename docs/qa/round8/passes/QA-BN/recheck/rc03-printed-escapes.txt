@@ -1,0 +1,40 @@
+QA-BN re-check of QA10-QABN-03 (product dist of 91db8396; copy /tmp/qabn-rc/v3; scratch HOME)
+$ touch "<copy>/IDEiL.app/Contents/Resources/$(printf 'x]0;PWNED[2J[31mred')"
+$ ideil --verify-build <copy>/IDEiL.app   (exit 1), shown with cat -v:
+This build differs from its build manifests: 2 problems.
+App: /tmp/qabn-rc/v3/IDEiL.app
+Identity: 0.0.1 (commit 91db8396d5ef, source 42bbadc34835, inputs 9324e1b91b2b, Lean 4.35.0, 2026-11-14)
+Source          matches     496 files, source 42bbadc34835
+Build record    matches     inputs 9324e1b91b2b, the product build of 91db8396d5ef
+Programs        matches     5 files
+Other files     differs     939 files
+  Contents/Resources/x^[]0;PWNED^G^[[2J^[[31mred: not in BUILD-OUTPUTS.json
+Manual          matches     934 files
+Terminal editor matches     ideil beside the app
+Signature       differs     not valid
+  the signature: a sealed resource is missing or invalid
+The Lean toolchain's runtime is not in the app: the engine checks it each time it starts.
+
+od of the planted line:
+0000640    n   t   s   /   R   e   s   o   u   r   c   e   s   /   x 033
+0000660    ]   0   ;   P   W   N   E   D  \a 033   [   2   J 033   [   3
+0000700    1   m   r   e   d   :       n   o   t       i   n       B   U
+
+The same command in a pseudo-terminal, screen modelled with pyte (two earlier lines printed first):
+exit status: 1
+title: 'PWNED'
+row  9:                       red: not in BUILD-OUTPUTS.json
+row 10: Manual          matches     934 files
+row 11: Terminal editor matches     ideil beside the app
+row 12: Signature       differs     not valid
+row 13:   the signature: a sealed resource is missing or invalid
+row 14: The Lean toolchain's runtime is not in the app: the engine checks it each time it starts.
+colour of row 14 : {'red'}
+'differs' visible: True | 'earlier output' visible: False | headline visible: False
+
+The terminal UI's own dialog on the same copy (Help: Verify This Build, pty):
+│   first: Contents/Resources/x␛]0;PWNED␇␛[2J␛[31mred: not in BUILD-OUTPUTS.json               │                      
+title unchanged; no row cleared
+
+Variant: a control sequence in Info.plist's IDEiLBuildIdentity (copy /tmp/qabn-rc/v3b): printed raw too:
+Identity: ^[]0;PLIST^G0.0.1 (commit 91db8396d5ef, source 42bbadc34835, inputs 9324e1b91b2b, Lean 4.35.0, 2026-11-14)

@@ -1,0 +1,2 @@
+expect ok: engine ~ external ✓
+ideil-gui script: expect failed (step 6, 20000 ms): goals ~ 0 < double n; got: No goals at cursor

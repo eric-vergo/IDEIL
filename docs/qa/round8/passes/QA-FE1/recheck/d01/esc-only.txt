@@ -1,0 +1,12 @@
+resize 1440 900 pt
+wait 1500
+key C-Home
+mouse wheel 60 15 40
+wait 500
+probe message
+key Esc
+wait 600
+probe message
+probe cursor
+probe focus
+quit

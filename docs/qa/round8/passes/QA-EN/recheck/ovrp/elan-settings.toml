@@ -1,0 +1,6 @@
+default_toolchain = "stable"
+telemetry = false
+version = "12"
+
+[overrides]
+"/private/tmp/qaen-rc-ovrp" = "leanprover/lean4:v4.34.1"

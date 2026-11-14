@@ -1,0 +1,10 @@
+QA-TR1 re-check of QA10-QATR1-04, GUI half: hidden ideil-gui (gui-drive) IDEIL_CHROME=on IDEIL_ENGINE=off, folder proj with c1.lean and nel<U+0085>x.lean; probe screen rows (the cell grid), the code point between a and b:
+'      nel�x.lean                2  def s_bell : String := "a␇b" -- bell' | between a and b: ['0x2407']
+'                                3  def s_esc : String := "a␛b" -- esc' | between a and b: ['0x241b']
+'                                4  def s_c1 : String := "a\x9bb" -- c1' | between a and b: ['0x9b']
+'                                5  def s_nel : String := "a\x85b" -- nel' | between a and b: ['0x85']
+'                                6  def s_c1lo : String := "a\x80b" -- c1 first' | between a and b: ['0x80']
+'                                7  def s_c1hi : String := "a\x9fb" -- c1 last' | between a and b: ['0x9f']
+'                                8  def s_del : String := "a␡b" -- del' | between a and b: ['0x2421']
+'      nel�x.lean                2  def 
+pixels (04-c1-gui-editor-crop.png): U+009B, U+0085, U+009F drawn as a blank; U+0080 drawn as a Euro-sign-like glyph overlapping the next character (04-c1-gui-u0080-cell.png); BEL, ESC, DEL as their Control Pictures; the tree's name with U+0085 shows U+FFFD.

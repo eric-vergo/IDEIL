@@ -1,0 +1,21 @@
+    388 probe search	riemannZeta 107 running case=smart word=false regex=false
+    829 probe search	riemannZeta 1341 case=smart word=false regex=false
+   2329 probe search	riemannZeta 1341 case=smart word=false regex=false
+   2429 probe search	riemannZeta 107 running case=smart word=false regex=false
+   2871 probe search	riemannZeta 1341 case=smart word=false regex=false
+   4371 probe search	riemannZeta 1341 case=smart word=false regex=false
+   4504 probe search	riemannZeta 107 running case=smart word=false regex=false
+   4946 probe search	riemannZeta 1341 case=smart word=false regex=false
+   6446 probe search	riemannZeta 1341 case=smart word=false regex=false
+   6629 probe search	riemannZeta 107 running case=smart word=false regex=false
+   7063 probe search	riemannZeta 1341 case=smart word=false regex=false
+   8563 probe search	riemannZeta 1341 case=smart word=false regex=false
+   8813 probe search	riemannZeta 107 running case=smart word=false regex=false
+   9254 probe search	riemannZeta 1341 case=smart word=false regex=false
+  10754 probe search	riemannZeta 1341 case=smart word=false regex=false
+  11154 probe search	riemannZeta 107 running case=smart word=false regex=false
+  11605 probe search	riemannZeta 1341 case=smart word=false regex=false
+  13105 probe search	riemannZeta 1341 case=smart word=false regex=false
+  13413 probe search	Δ 1403 case=smart word=false regex=false
+  13713 probe search	Γ 502 case=smart word=false regex=false
+  14038 probe search	ℂ 12557 case=smart word=false regex=false

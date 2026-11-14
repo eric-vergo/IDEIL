@@ -1,0 +1,14 @@
+# QA-TR1 re-check of QA10-QATR1-06: a hair space (U+200A) in a file name in the GUI's pixel chrome
+resize 160 50
+wait 2500
+probe tabs
+probe chrome
+shot tree.png
+menu Edit Find in Files…
+wait 500
+type qatr1rcneedle
+key Enter
+wait 3000
+probe chrome
+shot search.png
+quit

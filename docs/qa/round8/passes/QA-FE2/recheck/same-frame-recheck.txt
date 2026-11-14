@@ -1,0 +1,44 @@
+# QA10-QAFE2-08 re-check: a wheel event and a press in the same frame (consecutive script lines), smooth scrolling off (default), hidden, IDEIL_CHROME=on
+# editor: big5k.lean, 18 pt rows, tile:editor = 249 87 1183 780 (text top y 87); a notch is 50 pt = 2 rows + 14 pt; trace: sl first line, cl caret line (0-based), sp scroll in hundredths of a point
+## the original flow (flows/p8_editor.txt = samefr.txt): presses at 'by 0 -390' = y 87 (0 pt into the view) and 'by 0 -300' = y 177
+    n=2 sl=0 cl=0 ev=1 wv=- sp=0 lp=-
+    n=179 sl=0 cl=0 ev=2 wv=- sp=0 lp=-
+    probe cursor	1:10
+    n=214 sl=2 cl=2 ev=3 wv=+0 sp=3600 lp=-
+    probe cursor	3:10
+    probe scroll	3
+    n=250 sl=4 cl=9 ev=3 wv=+0 sp=8600 lp=-
+    probe cursor	10:11
+    probe scroll	5
+   drawn sp 0, the press 0 pt into the view: line 3 (cl=2, the post-notch view's top line, then revealed whole: sp 3600); drawn there: line 1
+   drawn sp 3600, the press 90 pt in: line 10 (cl=9); drawn there: line 8 ((90+36)/18 = 7.0 -> index 7)
+## case A (flows/p8_A.txt): drawn sp 0, notch + press 11 pt into the view in one frame; control Actl: the press one frame later
+    n=2 sl=0 cl=0 ev=1 wv=- sp=0 lp=-
+    n=175 sl=2 cl=3 ev=3 wv=+0 sp=5000 lp=-
+    probe cursor	4:10
+    probe scroll	3
+   control:
+    n=214 sl=2 cl=3 ev=2 wv=- sp=5000 lp=-
+    probe cursor	4:10
+    probe scroll	3
+   -> line 4 (cl=3) in both; drawn under the point in the frame the user saw: line 1
+## case B (flows/p8_B.txt): one notch drawn (sp 5000), then notch + press 90 pt in, one frame; control Bctl
+    probe scroll	3
+    n=227 sl=5 cl=10 ev=3 wv=+0 sp=10000 lp=-
+    probe cursor	11:11
+    probe scroll	6
+   control:
+    n=220 sl=5 cl=0 ev=1 wv=+0 sp=10000 lp=-
+    n=255 sl=5 cl=10 ev=2 wv=- sp=10000 lp=-
+    probe cursor	11:11
+    probe scroll	6
+   -> line 11 (cl=10); drawn there with sp 5000: line 8 ((90+50)/18 = 7.8 -> index 7)
+## Problems (flows/p8_prob.txt = samefr_list2.txt): rows 22 pt from y 663 at rest; notch + press in one frame at y 674, then (drawn lp 4400) at y 696
+    n=97 sl=0 cl=0 ev=1 wv=- sp=0 lp=-
+    n=121 sl=0 cl=2 ev=3 wv=+0 sp=0 lp=4400
+    probe cursor	3:8
+    n=169 sl=0 cl=2 ev=1 wv=- sp=0 lp=4400
+    n=193 sl=0 cl=2 ev=1 wv=- sp=0 lp=4400
+    n=217 sl=0 cl=5 ev=3 wv=+0 sp=0 lp=8800
+    probe cursor	6:8
+   drawn lp 0: y 674 is problem 1's row, the press selected problem 3; drawn lp 4400: y 696 is problem 4's row, the press selected problem 6

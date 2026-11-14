@@ -1,0 +1,15 @@
+setup                sl=4958  sp=8924400  ed=248:1188  info=280  side=196  cell=700x1800 cl=5000
+shrink-window        sl=4958  sp=8924400  ed=248:748   info=280  side=196  cell=700x1800 cl=5000
+grow-window          sl=4958  sp=8924400  ed=248:1348  info=280  side=196  cell=700x1800 cl=5000
+back-window          sl=4958  sp=8924400  ed=248:1188  info=280  side=196  cell=700x1800 cl=5000
+panel-open           sl=4972  sp=8949600  ed=248:1188  info=280  side=196  cell=700x1800 cl=5000
+panel-close          sl=4972  sp=8949600  ed=248:1188  info=280  side=196  cell=700x1800 cl=5000
+sidebar-off          sl=4972  sp=8949600  ed=52:1384   info=280  side=0    cell=700x1800 cl=5000
+sidebar-on           sl=4972  sp=8949600  ed=248:1188  info=280  side=196  cell=700x1800 cl=5000
+info-on              sl=4972  sp=8949600  ed=248:1188  info=0    side=196  cell=700x1800 cl=5000
+info-off             sl=4972  sp=8949600  ed=248:1188  info=280  side=196  cell=700x1800 cl=5000
+zoom-in3             sl=4972  sp=11435600 ed=248:1188  info=279  side=196  cell=900x2300 cl=5000
+zoom-out3            sl=4972  sp=8949600  ed=248:1188  info=280  side=196  cell=700x1800 cl=5000
+split                sl=0     sp=0        ed=248:1188  info=280  side=196  cell=700x1800 cl=0
+split-shrink         sl=0     sp=0        ed=248:748   info=280  side=196  cell=700x1800 cl=0
+split-grow           sl=0     sp=0        ed=248:1188  info=280  side=196  cell=700x1800 cl=0

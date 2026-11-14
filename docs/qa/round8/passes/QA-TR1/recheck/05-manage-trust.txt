@@ -1,0 +1,50 @@
+QA-TR1 re-check of QA10-QATR1-05, build 9dc814c1, terminal UI under the pty harness, started as ideil <proj> <proj>/A.lean; trust file: a comment, another folder, <proj>.
+### IDEIL_ENGINE=off
+dialog rows:
+  │ Trusted: Lean, Lake, Git and the blueprint site are on for │
+  │   Lake project: /private/tmp/qatr1-rc/d05/off/proj         │
+  │   Lake project: /private/tmp/qatr1-rc/d05/off/proj         │
+  │                                                            │
+  │ The trusted folder that covers it:                         │
+  │   /private/tmp/qatr1-rc/d05/off/proj                       │
+  │                                                            │
+  │ Stop Trusting removes these records: the folder's engines, │
+  │ builds and sites stop, and it is in restricted mode.       │
+  │                                    [Stop Trusting] [Close] │
+message row: IDEiL  /private/tmp/qatr1-rc/d05/off/proj/A.lean  Ln 1, Col 1  | engine: off | kernel: - | check: - | F1 commands
+after Stop Trusting:
+     1  def a : Nat := 1
+  Stopped trusting proj, proj: restricted mode
+  IDEiL  /private/tmp/qatr1-rc/d05/off/proj/A.lean  Ln 1, Col 1  | engine: off | kernel: - | check: - | F1 commands
+trust file now: '# a comment line\n/private/tmp/qatr1-rc/d05/off/other\n'
+### IDEIL_ENGINE=supervised
+dialog rows:
+  │ Trusted: Lean, Lake, Git and the blueprint site are on for │
+  │   Lake project: /private/tmp/qatr1-rc/d05/supervised/proj  │
+  │   Lake project: /private/tmp/qatr1-rc/d05/supervised/proj  │
+  │                                                            │
+  │ The trusted folder that covers it:                         │
+  │   /private/tmp/qatr1-rc/d05/supervised/proj                │
+  │                                                            │
+  │ Stop Trusting removes these records: the folder's engines, │
+  │ builds and sites stop, and it is in restricted mode.       │
+  │                                    [Stop Trusting] [Close] │
+message row: IDEiL  /private/tmp/qatr1-rc/d05/supervised/proj/A.lean  Ln 1, Col 1  | supervised ✓ (pid 44254) rss=394M | kernel: cpp | check: con-leche ✓ 5 (33 ms)
+after Stop Trusting:
+  ✓  1  def a : Nat := 1
+  Stopped trusting proj, proj: restricted mode
+  IDEiL  /private/tmp/qatr1-rc/d05/supervised/proj/A.lean  Ln 1, Col 1  | engine: - (restricted) | kernel: - | check: - | F1 commands
+trust file now: '# a comment line\n/private/tmp/qatr1-rc/d05/supervised/other\n'
+
+### control: started on the folder alone (ideil <proj>, the Welcome tab active), IDEIL_ENGINE=off
+┌─ Workspace Trust ─────────────────────────────────────────────┐
+│   Lake project: /private/tmp/qatr1-rc/d05/folderonly-off/proj │
+  Stopped trusting proj: restricted mode
+trust file now: '# a comment line\n/private/tmp/qatr1-rc/d05/folderonly-off/other\n'
+
+### GUI variant (hidden ideil-gui via gui-drive, IDEIL_ENGINE=off, folder proj with A.lean active)
+probe overlay	dialog Workspace Trust [Stop Trusting, Close]
+probe message	Stopped trusting proj, proj: restricted mode
+probe overlay	none
+trust file now: # a comment line|/private/tmp/qatr1-rc/d05/gui/other|
+dialog body (probe screen): Trusted: Lean, Lake, Git and the blueprint site are on for |   Lake project: /private/tmp/qatr1-rc/d05/gui/proj |   Lake project: /private/tmp/qatr1-rc/d05/gui/proj |  | The trusted folder that covers it: |   /private/tmp/qatr1-rc/d05/gui/proj |  | Stop Trusting removes these records: the folder's engines, | builds and sites stop, and it is in restricted mode. | Stop Trusting | Close

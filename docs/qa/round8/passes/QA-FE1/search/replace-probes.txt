@@ -1,0 +1,22 @@
+    362 expect ok: tab = a.lean
+    423 expect ok: search !~ running
+    423 probe search	foo 6 case=smart word=false regex=false
+    424 probe screen	 ◀ ▶  ≡                                                                                     a.lean — ws                                                                            
+    431 expect ok: overlay ~ pick
+    443 expect ok: overlay ~ pick
+    454 expect ok: overlay ~ Replace
+    454 probe overlay	dialog Replace in Files [Replace 6, Cancel]
+    454 probe screen	 ◀ ▶  ≡                                                                                     a.lean — ws                                                                            
+   4477 expect ok: message ~ Replaced
+   4477 probe message	Replaced 4 matches in 3 files
+   4477 probe line	-- a: BAR one
+   5484 probe line	-- a: foo one
+   5484 probe dirty	false
+   6518 expect ok: search !~ running
+   6518 probe search	Γ 2 case=smart word=false regex=false
+   6526 expect ok: overlay ~ pick
+   6534 expect ok: overlay ~ pick
+   6543 expect ok: overlay ~ Replace
+   6543 probe overlay	dialog Replace in Files [Replace 2, Cancel]
+   6551 expect ok: message ~ Replaced
+   6551 probe message	Replaced 2 matches in 1 file

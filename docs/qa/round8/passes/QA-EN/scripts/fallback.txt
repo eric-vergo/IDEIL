@@ -1,0 +1,28 @@
+# QA-EN: the shared-runtime worker's fallback: one message, the session keeps working
+resize 140 36
+expect 240000 engine ~ supervised ✓
+probe engine
+probe message
+key C-g
+type 7:3
+key Enter
+expect 30000 goals ~ double (double n)
+probe goals
+shot fb_0.png
+key s-p
+wait 500
+type Basic.lean
+wait 1500
+key Enter
+expect 120000 engine ~ supervised ✓
+wait 2000
+probe tab
+probe engine
+probe message
+probe diags
+menu Lean Restart Engine
+wait 2000
+expect 120000 engine ~ supervised ✓
+probe engine
+probe message
+quit

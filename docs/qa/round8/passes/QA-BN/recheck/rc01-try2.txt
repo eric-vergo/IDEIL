@@ -1,0 +1,3 @@
+ideil-gui script: expect failed (step 32, 10000 ms): kind = text; got: web 1
+t1b: FAIL (t1b_bundle_books: exit 3 after 22 expects; log /private/tmp/ideil-t1b-bundle-books.oXOtx8/gui.log)
+t1b: FAIL

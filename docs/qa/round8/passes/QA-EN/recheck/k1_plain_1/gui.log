@@ -1,0 +1,29 @@
+ideil-gui: background instance (IDEIL_GUI_BACKGROUND=1): never active, windows off-screen
+probe engine	external ⟳ L1 [v4.34.1 · Lean server]
+probe engine	external ⟳ L1 [v4.34.1 · Lean server]
+probe engine	external ⟳ L1 [v4.34.1 · Lean server]
+probe engine	external ✓ [v4.34.1 · Lean server]
+probe engine	external ✓ [v4.34.1 · Lean server]
+probe engine	external ✓ [v4.34.1 · Lean server]
+probe engine	external ✓ [v4.34.1 · Lean server]
+probe engine	external ✓ [v4.34.1 · Lean server]
+probe engine	external ✓ [v4.34.1 · Lean server]
+probe engine	external ✓ [v4.34.1 · Lean server]
+probe engine	external ✓ [v4.34.1 · Lean server]
+probe engine	external ✓ [v4.34.1 · Lean server]
+probe engine	external ✓ [v4.34.1 · Lean server]
+probe engine	external ✓ [v4.34.1 · Lean server]
+probe engine	external ✓ [v4.34.1 · Lean server]
+probe engine	external ✓ [v4.34.1 · Lean server]
+probe engine	external ✓ [v4.34.1 · Lean server]
+probe engine	external ✓ [v4.34.1 · Lean server]
+probe engine	external ✓ [v4.34.1 · Lean server]
+probe engine	external ✓ [v4.34.1 · Lean server]
+probe engine	external ✓ [v4.34.1 · Lean server]
+probe diags	0
+probe message	Code actions is off until the engine restarts: it crashed the Lean v4.34.1 worker for this file
+probe progress	idle
+probe chrome	Slow2.lean — proj | Explorer | proj | Oldtc | gui.log | Outline.lean | Slow.lean | Slow2.lean | lake-manifest.json | lakefile.toml | lean-toolchain | Outline.symbols.exp… |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | Outline | wrong_after | Slow2.lean | Oldtc | Slow2.lean | IDEiL |  0  |  0 | …/Slow2.lean | Ln 1, Col 1 | external ✓ [v4.34.1 · Lean server] | kernel: cpp (Lean v4.34.1) | check: n/a (Lean v4.34.1) | Code actions is off until the engine restarts: it crashed the | Lean v4.34.1 worker for this file
+probe engine	external ✓ [v4.34.1 · Lean server]
+probe diags	0
+probe message	Code actions is off until the engine restarts: it crashed the Lean v4.34.1 worker for this file

@@ -1,0 +1,9 @@
+QA-TR1 re-check of QA10-QATR1-04, terminal half: tests/pty harness, file /tmp/qatr1-rc/d04/src/c1.lean
+'   2  def s_bell : String := "a␇b" -- bell' | between a and b: 0x2407
+'   3  def s_esc : String := "a␛b" -- esc' | between a and b: 0x241b
+'   4  def s_c1 : String := "a�b" -- c1' | between a and b: 0xfffd
+'   5  def s_nel : String := "a�b" -- nel' | between a and b: 0xfffd
+'   6  def s_c1lo : String := "a�b" -- c1 first' | between a and b: 0xfffd
+'   7  def s_c1hi : String := "a�b" -- c1 last' | between a and b: 0xfffd
+'   8  def s_del : String := "a␡b" -- del' | between a and b: 0x2421
+'IDEiL  /tmp/qatr1-rc/d04/src/c1.lean  Ln 1, Col 1  | engine: off | kernel: - | check: - | F1 commands'

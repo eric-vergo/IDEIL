@@ -1,0 +1,32 @@
+== ga2-mode500-cmdq
+probe overlay	dialog Quit [Save All, Discard, Cancel]
+probe message	Unsaved changes in ok.lean, untitled-1.lean. Cmd-Q again discards, Cmd-S saves all, Esc cancels
+probe overlay	dialog Quit [Save All, Discard, Cancel]
+probe message	Recovery copies cannot be written (permission denied (error code: 13)); a quit asks before discarding unsaved changes
+probe overlay	none
+probe dirty	true
+probe tabs	ok.lean* | untitled-1.lean*
+== ga2-file-cmdq
+probe overlay	dialog Quit [Save All, Discard, Cancel]
+probe message	Unsaved changes in ok.lean, untitled-1.lean. Cmd-Q again discards, Cmd-S saves all, Esc cancels
+probe overlay	dialog Quit [Save All, Discard, Cancel]
+probe message	Recovery copies cannot be written (already exists (error code: 17, file already exists)); a quit asks before discarding unsaved changes
+probe overlay	none
+probe dirty	true
+probe tabs	ok.lean* | untitled-1.lean*
+== ga2-blank-cmdq
+probe overlay	dialog Quit [Save All, Discard, Cancel]
+probe message	No recovery copy of ok.lean . Cmd-Q again discards, Cmd-S saves all, Esc cancels
+probe overlay	dialog Quit [Save All, Discard, Cancel]
+probe message	No recovery copy of ok.lean . Cmd-Q again discards, Cmd-S saves all, Esc cancels
+probe overlay	none
+probe dirty	true
+probe tabs	ok.lean * | untitled-1.lean*
+== ga2-big-cmdq
+probe overlay	dialog Quit [Save All, Discard, Cancel]
+probe message	No recovery copy of big.lean. Cmd-Q again discards, Cmd-S saves all, Esc cancels
+probe overlay	dialog Quit [Save All, Discard, Cancel]
+probe message	No recovery copy of big.lean. Cmd-Q again discards, Cmd-S saves all, Esc cancels
+probe overlay	none
+probe dirty	true
+probe tabs	big.lean* | untitled-1.lean*

@@ -1,0 +1,20 @@
+/tmp/qafe1-tc/qa2/runs/beam436/gui.log:    412 expect ok: tab ~ .lean
+/tmp/qafe1-tc/qa2/runs/beam436/gui.log:  15418 probe progress	idle
+/tmp/qafe1-tc/qa2/runs/beam436/gui.log:  15426 expect ok: overlay ~ pick
+/tmp/qafe1-tc/qa2/runs/beam436/gui.log:  15622 wsy v=1 id=13 ev=query ms=163 hits=7 source=server
+/tmp/qafe1-tc/qa2/runs/beam436/gui.log:  21433 probe picksel	Nat.add_comm
+/tmp/qafe1-tc/qa2/runs/beam436/gui.log:  21433 probe message	
+/tmp/qafe1-tc/qa2/runs/beam436/gui.log:  26700 probe tab	Basic.lean
+/tmp/qafe1-tc/qa2/runs/beam436/gui.log:  26700 probe cursor	154:19
+/tmp/qafe1-tc/qa2/runs/beam436/gui.log:  26700 probe line	protected theorem add_comm : ∀ (n m : Nat), n + m = m + n
+/tmp/qafe1-tc/qa2/runs/beam436/gui.log:  26700 probe readonly	true
+/tmp/qafe1-tc/qa2/runs/oldtc/gui.log:    369 expect ok: tab ~ .lean
+/tmp/qafe1-tc/qa2/runs/oldtc/gui.log:  15375 probe progress	idle
+/tmp/qafe1-tc/qa2/runs/oldtc/gui.log:  15383 expect ok: overlay ~ pick
+/tmp/qafe1-tc/qa2/runs/oldtc/gui.log:  15587 wsy v=1 id=13 ev=query ms=161 hits=7 source=server
+/tmp/qafe1-tc/qa2/runs/oldtc/gui.log:  21383 probe picksel	Nat.add_comm
+/tmp/qafe1-tc/qa2/runs/oldtc/gui.log:  21383 probe message	
+/tmp/qafe1-tc/qa2/runs/oldtc/gui.log:  26650 probe tab	Basic.lean
+/tmp/qafe1-tc/qa2/runs/oldtc/gui.log:  26650 probe cursor	158:19
+/tmp/qafe1-tc/qa2/runs/oldtc/gui.log:  26650 probe line	protected theorem add_comm : ∀ (n m : Nat), n + m = m + n
+/tmp/qafe1-tc/qa2/runs/oldtc/gui.log:  26650 probe readonly	true

@@ -1,0 +1,35 @@
+# QA10-QAFE2-07 re-check: a press on a panel list after one notch (hidden, IDEIL_CHROME=on; 80 problems '#check undefinedThing1..80')
+## Problems (flows/p7_prob.txt): rows from the error icons' red pixels in the shots (pt), and the trace's lp (hundredths of a point)
+  p7_before_top: icon rows [(663, 674), (683, 696), (705, 718), (727, 740)]
+  p7_after_top: icon rows [(667, 680), (689, 702), (711, 724), (733, 746)]
+  p7_before_whole: icon rows [(663, 674), (683, 696), (705, 718), (727, 740)]
+  p7_after_whole: icon rows [(667, 680), (689, 702), (711, 724), (733, 746)]
+## Search (flows/p7_search.txt): the match boxes' rows (teal pixels) before and after the press
+  s7_before: [(663, 675), (682, 697), (704, 719), (726, 741)]
+  s7_after: [(666, 681), (688, 703), (710, 725), (732, 747)]
+## trace (frames with events; n, ev, wv, lp) and probes
+  p7_prob:
+    n=121 ev=1 wv=+0 lp=5000
+    probe cursor	1:1
+    n=170 ev=2 wv=- lp=4400
+    probe cursor	3:8
+    n=219 ev=1 wv=- lp=4400
+    n=243 ev=1 wv=+0 lp=9400
+    n=292 ev=2 wv=- lp=8800
+    probe cursor	9:8
+  p7_search:
+    n=184 ev=1 wv=- lp=-
+    n=281 ev=1 wv=- lp=-
+    n=305 ev=1 wv=+0 lp=5000
+    n=354 ev=2 wv=- lp=2200
+    probe cursor	3:8
+    probe tab	err80.lean
+  p7_tree:
+    n=1 ev=1 wv=- lp=-
+    n=2 ev=1 wv=- lp=-
+    n=298 ev=1 wv=- lp=-
+    n=322 ev=1 wv=+0 lp=5000
+    n=371 ev=2 wv=- lp=5000
+    probe tab	f012.lean
+=> Problems: a press on the top part-row and on a whole row each move the list 6 pt down to whole rows (lp 5000->4400, 9400->8800), the pressed problem is the right one (3:8, 9:8);
+   Search: the list moves 6 pt down (boxes 682/704 -> 688/710; lp 5000->2200), the pressed hit is the right one (3:8); Explorer (flows/p7_tree.txt): lp stays 5000

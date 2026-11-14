@@ -1,0 +1,20 @@
+resize 1440 900 pt
+expect 90000 diags = 80
+menu View Problems
+expect 5000 panel ~ problems
+wait 500
+move @tile:panel by -300 0
+wait 200
+mouse wheel @tile:panel by -300 0 1
+mouse click @tile:panel by -300 -88
+wait 400
+probe cursor
+key s-1
+wait 200
+move @tile:panel by -300 0
+wait 200
+mouse wheel @tile:panel by -300 0 1
+mouse click @tile:panel by -300 -66
+wait 400
+probe cursor
+quit

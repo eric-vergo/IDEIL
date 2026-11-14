@@ -1,0 +1,2 @@
+expect ok: engine ~ external ✓
+probe chrome	Outline.lean — proj | Explorer | proj | Oldtc | gui.log | Outline.lean | Slow.lean | lake-manifest.json | lakefile.toml | lean-toolchain | Outline | Oldtc | Pair | Lemmas | pair_fst | helper | Outline.lean | Oldtc | Outline.lean | IDEiL |  0  |  1 | …Outline.lean | Ln 1, Col 1 | external ✓ [v4.34.1 · Lean server] | Lean v4.34.1 project, on its own Lean server. Kernel check, | Verify, declaration marks and the audit need Lean 4.35.0; the | scratchpad needs lean-beam (4.36+).

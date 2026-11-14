@@ -1,0 +1,13 @@
+# defect 06 re-check, build 9e5ab6b3 test build, hidden instance (gui-drive.sh, folder /tmp/qafe1-rc/d02ws-fb passed through), s.txt
+expect ok: overlay ~ pick
+probe search	 0 case=smart word=false regex=false
+probe overlay	pick input "Find in Files (Enter searches, Esc cancels)" and
+probe panel	hidden
+expect ok: search ~ and
+expect ok: search !~ running
+probe search	and 2 case=smart word=false regex=false
+probe panel	search 12
+# plan and decision text
+132:| U5 | B | **Project-wide search and replace**: `Ideil/UI/Search.lean` (pure merge of disk hits with open buffers) + `Ideil/Project/Search.lean` (task over `Tree.walk`, skips binaries, cap 2000), 
+41:  `Find in Files (Enter searches, Esc cancels)`, pre-filled (selected) with a one-line selection,
+42:  else the last search query, else `findLast`. Enter starts the search (fresh id, hits cleared),

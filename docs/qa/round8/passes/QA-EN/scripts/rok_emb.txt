@@ -1,0 +1,18 @@
+# QA-EN: the embedded engine on a Verso chapter (precompiled imports): the refusal
+resize 140 36
+wait 3000
+probe engine
+probe message
+wait 60000
+probe engine
+probe message
+probe diags
+probe chrome
+shot rok_emb.png
+key C-g
+type 20:5
+key Enter
+wait 3000
+probe goals
+probe message
+quit

@@ -1,0 +1,104 @@
+# QA-EN: a user's journey on a plain-route project (Uses.lean of an oldtc48 variant)
+resize 160 40
+expect 240000 engine ~ external ✓
+probe engine
+probe message
+probe chrome
+shot j_open.png
+key C-g
+type 3:30
+key Enter
+key s-k
+key s-i
+expect 20000 hovertext ~ Twice a natural number
+probe hovertext
+key Esc
+key F12
+expect 20000 tab = Basic.lean
+probe cursor
+key C--
+expect 20000 tab = Uses.lean
+key S-F12
+expect 30000 refs ~ Basic.lean
+probe refs
+key Esc
+key C-g
+type 7:3
+key Enter
+expect 20000 goals ~ double (double n)
+probe goals
+shot j_goals.png
+key C-g
+type 8:3
+key Enter
+key C-.
+wait 15000
+probe chrome
+shot j_quickfix.png
+key Esc
+key C-g
+type 3:6
+key Enter
+menu Lean Rename Symbol
+wait 500
+probe overlay
+key BS
+key BS
+key BS
+key BS
+type quadz
+key Enter
+wait 8000
+probe message
+probe lines
+key C-g
+type 3:1
+key Enter
+probe line
+key C-g
+type 5:1
+key Enter
+probe line
+menu Go Go to Symbol in Workspace…
+wait 500
+type double
+wait 6000
+probe overlay
+shot j_wsym.png
+key Esc
+menu Lean Scratchpad
+expect 5000 panel ~ scratch
+type #eval 1
+mouse press @panel.button:Run
+mouse release @panel.button:Run
+wait 8000
+probe scratchrows
+shot j_scratch.png
+menu Lean Comparator: Audit
+wait 2000
+probe message
+key C-End
+key Enter
+key Enter
+type #check doub
+key C-Space
+wait 10000
+probe chrome
+shot j_complete.png
+key Esc
+probe engine
+probe message
+key C-g
+type 3:16
+key Enter
+key F12
+wait 8000
+probe tab
+probe file
+probe cursor
+key C--
+wait 1500
+probe tab
+probe message
+shot j_prelude.png
+quit

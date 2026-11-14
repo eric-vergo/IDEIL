@@ -1,0 +1,19 @@
+== lake build ideil-gui ideil (the test build)
+== assemble /tmp/qabn-test/IDEiL.app (IDEiL 0.0.1, the test build)
+== source, input manifest and identity (scripts/identity.sh, scripts/build-manifest.py)
+   0.0.1 (commit 91db8396d5ef, source 42bbadc34835, inputs e9b2834a391a, Lean 4.35.0, 2026-11-14)
+== docs (scripts/docs-build.sh)
+   docs-build: PASS (510 pages, 162M, fingerprint 57f0a6fe9f27d85d3b38fc889c38951c61b0faa220cad75e6585a28b698c39f0)
+== books (scripts/books-build.sh reference: offline, skipped when the site is fresh)
+   books-build: PASS
+   books/reference: 864 files, 164576 KiB
+== lake build ideil-engine (worker)
+== lake build ideil-engine-rt ideil-engine-lib (the shared-runtime worker)
+== generator (scripts/generator-build.sh: the pinned forks, offline)
+   generator-build: PASS (/Users/eric/Github/IDEIL-wt-qa2/generator/.lake/build/lib/libideil_vbp.dylib, 53652048 bytes)
+   Contents/Frameworks/libideil_vbp.dylib: 53358240 bytes
+== output manifest (scripts/build-manifest.py outputs)
+== codesign (-)
+== provenance (the signed bundle against its manifests)
+   provenance: PASS (the test build, clean tree; manifests match; no home path in 6 binaries; Source links blob/91db8396d5ef5ea1d608a8e0c14d945b8add76b7)
+real 51.57

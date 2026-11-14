@@ -1,0 +1,39 @@
+resize 1440 900 pt
+wait 1500
+mouse press @tree:A.lean
+mouse release @tree:A.lean
+expect tab = A.lean
+menu View Toggle Infoview
+menu View Split Editor Right
+wait 300
+mouse press @tree:B.lean
+mouse release @tree:B.lean
+expect tab = B.lean
+menu View Problems
+wait 500
+move @panel.sash
+wait 100
+mouse press @!panel.sash
+mouse drag @panel.sash by 0 -30
+mouse drag @panel.sash by 0 -60
+mouse release @panel.sash by 0 -60
+wait 300
+move @sash:sidebar
+wait 100
+mouse press @!sash:sidebar
+mouse drag @sash:sidebar by 20 0
+mouse drag @sash:sidebar by 40 0
+mouse release @sash:sidebar by 40 0
+wait 300
+move @split.sash
+wait 100
+mouse press @!split.sash
+mouse drag @split.sash by 30 0
+mouse drag @split.sash by 60 0
+mouse release @split.sash by 60 0
+wait 500
+probe targetrects
+probe panel
+probe tabs
+probe tabs2
+quit

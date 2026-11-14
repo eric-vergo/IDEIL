@@ -1,0 +1,26 @@
+# outputs of the project after run k2 (the kill at 07:45:08)
+proj/.lake/build/lib/lean/:
+total 40
+drwxr-xr-x@  8 eric  wheel   256 Nov 14 07:45:46 2026 .
+drwxr-xr-x@  3 eric  wheel    96 Nov 14 07:45:06 2026 ..
+drwxr-xr-x@ 12 eric  wheel   384 Nov 14 07:45:46 2026 Fd
+-rw-r--r--@  1 eric  wheel   128 Nov 14 07:45:46 2026 Fd.ilean
+-rw-r--r--@  1 eric  wheel    16 Nov 14 07:45:46 2026 Fd.ilean.hash
+-rw-r--r--@  1 eric  wheel  1400 Nov 14 07:45:46 2026 Fd.olean
+-rw-r--r--@  1 eric  wheel    16 Nov 14 07:45:46 2026 Fd.olean.hash
+-rw-r--r--@  1 eric  wheel  1602 Nov 14 07:45:46 2026 Fd.trace
+
+proj/.lake/build/lib/lean/Fd/:
+total 96
+drwxr-xr-x@ 12 eric  wheel   384 Nov 14 07:45:46 2026 .
+drwxr-xr-x@  8 eric  wheel   256 Nov 14 07:45:46 2026 ..
+-rw-r--r--@  1 eric  wheel   276 Nov 14 07:45:46 2026 S1.ilean
+-rw-r--r--@  1 eric  wheel    16 Nov 14 07:45:46 2026 S1.ilean.hash
+-rw-r--r--@  1 eric  wheel  4512 Nov 14 07:45:46 2026 S1.olean
+-rw-r--r--@  1 eric  wheel    16 Nov 14 07:45:46 2026 S1.olean.hash
+-rw-r--r--@  1 eric  wheel  1410 Nov 14 07:45:46 2026 S1.trace
+-rw-r--r--@  1 eric  wheel   276 Nov 14 07:45:46 2026 S2.ilean
+-rw-r--r--@  1 eric  wheel    16 Nov 14 07:45:46 2026 S2.ilean.hash
+-rw-r--r--@  1 eric  wheel  4528 Nov 14 07:45:46 2026 S2.olean
+-rw-r--r--@  1 eric  wheel    16 Nov 14 07:45:46 2026 S2.olean.hash
+-rw-r--r--@  1 eric  wheel  1410 Nov 14 07:45:46 2026 S2.trace

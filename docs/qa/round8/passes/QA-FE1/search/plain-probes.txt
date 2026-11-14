@@ -1,0 +1,73 @@
+    555 probe search	. 20000 case=smart word=false regex=false
+    555 probe message	
+    821 probe search	* 20000 case=smart word=false regex=false
+    821 probe message	
+   1198 probe search	+ 18615 case=smart word=false regex=false
+   1198 probe message	
+   1534 probe search	? 2996 case=smart word=false regex=false
+   1534 probe message	
+   1755 probe search	( 20000 case=smart word=false regex=false
+   1755 probe message	
+   1972 probe search	) 20000 case=smart word=false regex=false
+   1972 probe message	
+   2264 probe search	[ 20000 case=smart word=false regex=false
+   2264 probe message	
+   2555 probe search	] 20000 case=smart word=false regex=false
+   2555 probe message	
+   2914 probe search	{ 16738 case=smart word=false regex=false
+   2914 probe message	
+   3289 probe search	} 16739 case=smart word=false regex=false
+   3289 probe message	
+   3665 probe search	^ 17256 case=smart word=false regex=false
+   3665 probe message	
+   4023 probe search	$ 15839 case=smart word=false regex=false
+   4023 probe message	
+   4381 probe search	| 10761 case=smart word=false regex=false
+   4381 probe message	
+   4714 probe search	\ 20000 case=smart word=false regex=false
+   4714 probe message	
+   5098 probe search	zeta\ 4 case=smart word=false regex=false
+   5098 probe message	
+   5498 probe search	[abc 0 case=smart word=false regex=false
+   5498 probe message	
+   6081 probe search	(s 7203 case=smart word=false regex=false
+   6081 probe message	
+   6789 probe search	a.b 7 case=smart word=false regex=false
+   6790 probe message	
+   7291 probe search	\d 264 case=smart word=false regex=false
+   7291 probe message	
+   7883 probe search	$x$ 61 case=smart word=false regex=false
+   7883 probe message	
+   8767 probe search	.* 39 case=smart word=false regex=false
+   8767 probe message	
+   9100 probe search	ζ(s) 30 case=smart word=false regex=false
+   9100 probe message	
+   9675 probe search	x ^ 2 306 case=smart word=false regex=false
+   9675 probe message	
+  10016 probe search	\zeta 648 case=smart word=false regex=false
+  10016 probe message	
+  10350 probe search	Ω 48 case=smart word=false regex=false
+  10350 probe message	
+  10691 probe search	∑' 569 case=smart word=false regex=false
+  10691 probe message	
+  11041 probe search	Complex.exp (2 * π * I 1 case=smart word=false regex=false
+  11041 probe message	
+  11500 probe search	theorem riemannZeta_one_sub {s : ℂ} (hs : ∀ (n : ℕ), s ≠ -n) (hs' : s ≠ 1) : 0 case=smart word=false regex=false
+  11500 probe message	
+  12009 probe search	theorem riemannZeta_one_sub {s : ℂ} (hs : ∀ (n : ℕ), s ≠ -n) (hs' : s ≠ 1) : 0 case=smart word=false regex=true
+  12526 probe search	^theorem\s 3954 case=smart word=false regex=true
+  12526 probe message	
+  12743 probe search	[abc 0 case=smart word=false regex=true
+  12743 probe message	Invalid regular expression: missing ]
+  12960 probe search	zeta\ 0 case=smart word=false regex=true
+  12960 probe message	Invalid regular expression: trailing \
+  13451 probe search	\bzeta\b 810 case=smart word=false regex=true
+  13451 probe message	
+  13668 probe search	(?i)ZETA 0 case=smart word=false regex=true
+  13668 probe message	Invalid regular expression: bad (? group
+  15811 probe search	(a+)+$ 624 case=smart word=false regex=true
+  15811 probe message	
+  18403 probe search	ζ|ξ 815 case=smart word=false regex=true
+  18403 probe message	
+  19847 probe search	^$ 12837 case=smart word=false regex=true
+  19847 probe message	

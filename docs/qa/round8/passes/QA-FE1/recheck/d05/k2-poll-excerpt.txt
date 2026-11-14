@@ -1,0 +1,38 @@
+# k2: the descendants recorded before the kill (kill.set)
+20164 /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-rc/d05/proj/A.lean /tmp/qafe1-rc/d05/proj/B.lean
+20186 (git)
+20188 /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake --no-build setup-file /tmp/qafe1-rc/d05/proj/A.lean
+20189 (lake)
+20193 /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0
+20259 /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0
+20269 /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake --no-build setup-file /tmp/qafe1-rc/d05/proj/B.lean
+20344 /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+20345 /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-rc/d05/proj/Fd/S1.lean -o /private/
+20346 /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-rc/d05/proj/Fd/S2.lean -o /private/
+# poll: the last sample before the kill, the kill, the next 3 samples
+T 1794660308.222
+  20164 20162 20086 R 00:09 /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-rc/d05/proj/A.lean /tmp/qafe1-rc/d05/proj/B.lean
+  20193 20164 20086 S 00:08 /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eri
+  20259 20164 20086 S 00:06 /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eri
+  20344 20164 20086 S 00:02 /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  20345 20344 20086 S 00:02 /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-rc/d05/proj/Fd/S1.lean -o /private/tmp/qafe1-rc/d05/pro
+  20346 20344 20086 S 00:02 /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-rc/d05/proj/Fd/S2.lean -o /private/tmp/qafe1-rc/d05/pro
+KILL -9 20164 at 1794660308.222
+T 1794660308.413  (+0.19 s after the kill)
+  20344 1 20086 S 00:02 /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  20345 20344 20086 S 00:02 /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-rc/d05/proj/Fd/S1.lean -o /private/tmp/qafe1-rc/d05/pro
+  20346 20344 20086 S 00:02 /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-rc/d05/proj/Fd/S2.lean -o /private/tmp/qafe1-rc/d05/pro
+T 1794660308.608  (+0.39 s after the kill)
+  20344 1 20086 S 00:02 /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  20345 20344 20086 S 00:02 /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-rc/d05/proj/Fd/S1.lean -o /private/tmp/qafe1-rc/d05/pro
+  20346 20344 20086 S 00:02 /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-rc/d05/proj/Fd/S2.lean -o /private/tmp/qafe1-rc/d05/pro
+T 1794660308.798  (+0.58 s after the kill)
+  20344 1 20086 S 00:02 /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  20345 20344 20086 S 00:02 /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-rc/d05/proj/Fd/S1.lean -o /private/tmp/qafe1-rc/d05/pro
+  20346 20344 20086 S 00:02 /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-rc/d05/proj/Fd/S2.lean -o /private/tmp/qafe1-rc/d05/pro
+# the end
+  20344 1 20086 S 00:40 /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+T 1794660346.757  (+38.54 s after the kill)
+  20344 1 20086 S 00:40 (lake)
+T 1794660346.952  (+38.73 s after the kill)
+all gone

@@ -1,0 +1,34 @@
+# QA10-QATH-01 re-check: the filter hides the selection; p, f, Enter act on it (640x800 points)
+resize 640 800 pt
+wait 1500
+menu View IDEiL Dark Theme
+menu View Color Theme Editor
+expect kind = themeEditor
+expect 30000 chrome !~ ✗…
+wait 1000
+type 3
+wait 600
+probe themeslot
+type /token.string
+key Enter
+wait 700
+probe themeslot
+shot q01_640x800_filtered.png
+type p
+wait 700
+probe themeslot
+probe chrome
+type f
+wait 900
+probe themeslot
+probe chrome
+key Enter
+wait 700
+probe themeslot
+shot q01_640x800_enter.png
+key Enter
+wait 700
+probe themeslot
+probe chrome
+shot q01_640x800_enter2.png
+quit

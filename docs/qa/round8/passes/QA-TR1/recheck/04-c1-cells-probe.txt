@@ -1,0 +1,9 @@
+QA-TR1 re-check of QA10-QATR1-04: lake env lean Probe04.lean on build 9dc814c1 (the editor's cells from render, no window)
+== isGui := true
+row 0: cell between a and b = U+9b ; Screen.safeChar gives U+fffd
+row 1: cell between a and b = U+85 ; Screen.safeChar gives U+fffd
+row 2: cell between a and b = U+2407 ; Screen.safeChar gives U+2407
+== isGui := false
+row 0: cell between a and b = U+9b ; Screen.safeChar gives U+fffd
+row 1: cell between a and b = U+85 ; Screen.safeChar gives U+fffd
+row 2: cell between a and b = U+2407 ; Screen.safeChar gives U+2407

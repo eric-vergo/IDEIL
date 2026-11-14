@@ -1,0 +1,11 @@
+resize 1440 900 pt
+expect 60000 tab = A.lean
+expect 90000 progress = idle
+key C-Home
+key Down
+wait 1000
+menu View Toggle Infoview
+wait 3000
+probe goals
+idle 95000
+quit

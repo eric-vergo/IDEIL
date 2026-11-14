@@ -1,0 +1,4 @@
+expect ok: engine ~ external ✓
+expect ok: goals ~ 0 < double n
+probe goals	n : Nat / h : 0 < n / ⊢ 0 < double n
+ideil-gui script: expect failed (step 17, 40000 ms): goals ~ double (a + b); got: n : Nat / h : 0 < n / ⊢ 0 < double n

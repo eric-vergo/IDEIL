@@ -1,0 +1,13 @@
+t=1794634668 
+t=1794634669 
+t=1794634670 
+t=1794634671 6278:/Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake --no-build 6279:(lake)  
+t=1794634673 6320:/private/tmp/qaen-rtbin-nolauncher/bin/ideil-engine --serve 
+t=1794634674 6320:/private/tmp/qaen-rtbin-nolauncher/bin/ideil-engine --serve 
+t=1794634675 6320:/private/tmp/qaen-rtbin-nolauncher/bin/ideil-engine --serve 
+t=1794634676 6320:/private/tmp/qaen-rtbin-nolauncher/bin/ideil-engine --serve 
+t=1794634677 6320:/private/tmp/qaen-rtbin-nolauncher/bin/ideil-engine --serve 
+t=1794634678 6320:/private/tmp/qaen-rtbin-nolauncher/bin/ideil-engine --serve 6425:/private/tmp/qaen-rtbin-nolauncher/bin/ideil-engine --serve 6430:/Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake --no-build 
+t=1794634679 6320:/private/tmp/qaen-rtbin-nolauncher/bin/ideil-engine --serve 6425:/private/tmp/qaen-rtbin-nolauncher/bin/ideil-engine --serve 
+t=1794634680 6320:/private/tmp/qaen-rtbin-nolauncher/bin/ideil-engine --serve 6486:/private/tmp/qaen-rtbin-nolauncher/bin/ideil-engine --serve 
+t=1794634681 6320:/private/tmp/qaen-rtbin-nolauncher/bin/ideil-engine --serve 6486:/private/tmp/qaen-rtbin-nolauncher/bin/ideil-engine --serve 

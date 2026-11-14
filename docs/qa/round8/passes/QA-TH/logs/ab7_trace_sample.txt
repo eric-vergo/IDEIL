@@ -1,0 +1,3 @@
+ft v=1 n=1 k=main t0=123642471815541 tw=0 tl=123642546688750 te=123642587257291 win=980x724 grid=131x38 cell=700x1800 tx=291 ed=248:728 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=1 wv=- wh=- wrem=+0.00 sp=0 lp=- gw=726
+ft v=1 n=2 k=main t0=123642589578875 tw=0 tl=123642591937875 te=123642595841583 win=2560x1440 grid=357x78 cell=700x1800 tx=291 ed=248:2308 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=1 wv=- wh=- wrem=+0.00 sp=0 lp=- gw=2306
+ft v=1 n=3 k=main t0=123642596234958 tw=0 tl=123642597962208 te=123642604195000 win=2560x1440 grid=357x78 cell=700x1800 tx=291 ed=248:2308 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00 sp=0 lp=- gw=2306

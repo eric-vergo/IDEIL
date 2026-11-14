@@ -1,0 +1,7 @@
+t=1794636352 70372:/Users/eric/.elan/toolchains/leanprover--lean4---v4.8.0/bin/lean --server 70373:/Users/eric/.elan/toolchains/leanprover--lean4---v4.8.0/bin/lean --worker 
+t=1794636353 70372:/Users/eric/.elan/toolchains/leanprover--lean4---v4.8.0/bin/lean --server 70373:/Users/eric/.elan/toolchains/leanprover--lean4---v4.8.0/bin/lean --worker 
+t=1794636354 70372:/Users/eric/.elan/toolchains/leanprover--lean4---v4.8.0/bin/lean --server 70373:/Users/eric/.elan/toolchains/leanprover--lean4---v4.8.0/bin/lean --worker 
+t=1794636355 70372:/Users/eric/.elan/toolchains/leanprover--lean4---v4.8.0/bin/lean --server 70373:/Users/eric/.elan/toolchains/leanprover--lean4---v4.8.0/bin/lean --worker 
+t=1794636356 70372:/Users/eric/.elan/toolchains/leanprover--lean4---v4.8.0/bin/lean --server 70373:/Users/eric/.elan/toolchains/leanprover--lean4---v4.8.0/bin/lean --worker 
+t=1794636358 70372:/Users/eric/.elan/toolchains/leanprover--lean4---v4.8.0/bin/lean --server 70494:(pgrep)  70373:/Users/eric/.elan/toolchains/leanprover--lean4---v4.8.0/bin/lean --worker 
+t=1794636359 70372:/Users/eric/.elan/toolchains/leanprover--lean4---v4.8.0/bin/lean --server 70373:/Users/eric/.elan/toolchains/leanprover--lean4---v4.8.0/bin/lean --worker 

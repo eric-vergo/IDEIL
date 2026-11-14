@@ -1,0 +1,1105 @@
+resize 1440 900 pt
+expect 60000 tab = Base.lean
+wait 3000
+probe tab
+menu Go Go to File…
+type F01.lean
+key Enter
+expect 20000 tab = F01.lean
+wait 200
+menu Go Go to File…
+type F02.lean
+key Enter
+expect 20000 tab = F02.lean
+wait 200
+menu Go Go to File…
+type F03.lean
+key Enter
+expect 20000 tab = F03.lean
+wait 200
+menu Go Go to File…
+type F04.lean
+key Enter
+expect 20000 tab = F04.lean
+wait 200
+menu Go Go to File…
+type F05.lean
+key Enter
+expect 20000 tab = F05.lean
+wait 200
+menu Go Go to File…
+type F06.lean
+key Enter
+expect 20000 tab = F06.lean
+wait 200
+menu Go Go to File…
+type F07.lean
+key Enter
+expect 20000 tab = F07.lean
+wait 200
+menu Go Go to File…
+type F08.lean
+key Enter
+expect 20000 tab = F08.lean
+wait 200
+menu Go Go to File…
+type F09.lean
+key Enter
+expect 20000 tab = F09.lean
+wait 200
+menu Go Go to File…
+type F10.lean
+key Enter
+expect 20000 tab = F10.lean
+wait 200
+menu Go Go to File…
+type F11.lean
+key Enter
+expect 20000 tab = F11.lean
+wait 200
+menu Go Go to File…
+type F12.lean
+key Enter
+expect 20000 tab = F12.lean
+wait 200
+menu Go Go to File…
+type F13.lean
+key Enter
+expect 20000 tab = F13.lean
+wait 200
+menu Go Go to File…
+type F14.lean
+key Enter
+expect 20000 tab = F14.lean
+wait 200
+menu Go Go to File…
+type F15.lean
+key Enter
+expect 20000 tab = F15.lean
+wait 200
+menu Go Go to File…
+type F16.lean
+key Enter
+expect 20000 tab = F16.lean
+wait 200
+menu Go Go to File…
+type F17.lean
+key Enter
+expect 20000 tab = F17.lean
+wait 200
+menu Go Go to File…
+type F18.lean
+key Enter
+expect 20000 tab = F18.lean
+wait 200
+menu Go Go to File…
+type F19.lean
+key Enter
+expect 20000 tab = F19.lean
+wait 200
+menu Go Go to File…
+type F20.lean
+key Enter
+expect 20000 tab = F20.lean
+wait 200
+wait 6000
+probe tabs
+menu Go Go to File…
+type Base.lean
+key Enter
+expect 20000 tab = Base.lean
+menu File Close Other Tabs
+wait 5000
+probe tabs
+probe tab
+menu Go Go to File…
+type F01.lean
+key Enter
+expect 20000 tab = F01.lean
+wait 200
+menu Go Go to File…
+type F02.lean
+key Enter
+expect 20000 tab = F02.lean
+wait 200
+menu Go Go to File…
+type F03.lean
+key Enter
+expect 20000 tab = F03.lean
+wait 200
+menu Go Go to File…
+type F04.lean
+key Enter
+expect 20000 tab = F04.lean
+wait 200
+menu Go Go to File…
+type F05.lean
+key Enter
+expect 20000 tab = F05.lean
+wait 200
+menu Go Go to File…
+type F06.lean
+key Enter
+expect 20000 tab = F06.lean
+wait 200
+menu Go Go to File…
+type F07.lean
+key Enter
+expect 20000 tab = F07.lean
+wait 200
+menu Go Go to File…
+type F08.lean
+key Enter
+expect 20000 tab = F08.lean
+wait 200
+menu Go Go to File…
+type F09.lean
+key Enter
+expect 20000 tab = F09.lean
+wait 200
+menu Go Go to File…
+type F10.lean
+key Enter
+expect 20000 tab = F10.lean
+wait 200
+menu Go Go to File…
+type F11.lean
+key Enter
+expect 20000 tab = F11.lean
+wait 200
+menu Go Go to File…
+type F12.lean
+key Enter
+expect 20000 tab = F12.lean
+wait 200
+menu Go Go to File…
+type F13.lean
+key Enter
+expect 20000 tab = F13.lean
+wait 200
+menu Go Go to File…
+type F14.lean
+key Enter
+expect 20000 tab = F14.lean
+wait 200
+menu Go Go to File…
+type F15.lean
+key Enter
+expect 20000 tab = F15.lean
+wait 200
+menu Go Go to File…
+type F16.lean
+key Enter
+expect 20000 tab = F16.lean
+wait 200
+menu Go Go to File…
+type F17.lean
+key Enter
+expect 20000 tab = F17.lean
+wait 200
+menu Go Go to File…
+type F18.lean
+key Enter
+expect 20000 tab = F18.lean
+wait 200
+menu Go Go to File…
+type F19.lean
+key Enter
+expect 20000 tab = F19.lean
+wait 200
+menu Go Go to File…
+type F20.lean
+key Enter
+expect 20000 tab = F20.lean
+wait 200
+wait 6000
+probe tabs
+menu Go Go to File…
+type Base.lean
+key Enter
+expect 20000 tab = Base.lean
+menu File Close Other Tabs
+wait 5000
+probe tabs
+probe tab
+menu Go Go to File…
+type F01.lean
+key Enter
+expect 20000 tab = F01.lean
+wait 200
+menu Go Go to File…
+type F02.lean
+key Enter
+expect 20000 tab = F02.lean
+wait 200
+menu Go Go to File…
+type F03.lean
+key Enter
+expect 20000 tab = F03.lean
+wait 200
+menu Go Go to File…
+type F04.lean
+key Enter
+expect 20000 tab = F04.lean
+wait 200
+menu Go Go to File…
+type F05.lean
+key Enter
+expect 20000 tab = F05.lean
+wait 200
+menu Go Go to File…
+type F06.lean
+key Enter
+expect 20000 tab = F06.lean
+wait 200
+menu Go Go to File…
+type F07.lean
+key Enter
+expect 20000 tab = F07.lean
+wait 200
+menu Go Go to File…
+type F08.lean
+key Enter
+expect 20000 tab = F08.lean
+wait 200
+menu Go Go to File…
+type F09.lean
+key Enter
+expect 20000 tab = F09.lean
+wait 200
+menu Go Go to File…
+type F10.lean
+key Enter
+expect 20000 tab = F10.lean
+wait 200
+menu Go Go to File…
+type F11.lean
+key Enter
+expect 20000 tab = F11.lean
+wait 200
+menu Go Go to File…
+type F12.lean
+key Enter
+expect 20000 tab = F12.lean
+wait 200
+menu Go Go to File…
+type F13.lean
+key Enter
+expect 20000 tab = F13.lean
+wait 200
+menu Go Go to File…
+type F14.lean
+key Enter
+expect 20000 tab = F14.lean
+wait 200
+menu Go Go to File…
+type F15.lean
+key Enter
+expect 20000 tab = F15.lean
+wait 200
+menu Go Go to File…
+type F16.lean
+key Enter
+expect 20000 tab = F16.lean
+wait 200
+menu Go Go to File…
+type F17.lean
+key Enter
+expect 20000 tab = F17.lean
+wait 200
+menu Go Go to File…
+type F18.lean
+key Enter
+expect 20000 tab = F18.lean
+wait 200
+menu Go Go to File…
+type F19.lean
+key Enter
+expect 20000 tab = F19.lean
+wait 200
+menu Go Go to File…
+type F20.lean
+key Enter
+expect 20000 tab = F20.lean
+wait 200
+wait 6000
+probe tabs
+menu Go Go to File…
+type Base.lean
+key Enter
+expect 20000 tab = Base.lean
+menu File Close Other Tabs
+wait 5000
+probe tabs
+probe tab
+menu Go Go to File…
+type F01.lean
+key Enter
+expect 20000 tab = F01.lean
+wait 200
+menu Go Go to File…
+type F02.lean
+key Enter
+expect 20000 tab = F02.lean
+wait 200
+menu Go Go to File…
+type F03.lean
+key Enter
+expect 20000 tab = F03.lean
+wait 200
+menu Go Go to File…
+type F04.lean
+key Enter
+expect 20000 tab = F04.lean
+wait 200
+menu Go Go to File…
+type F05.lean
+key Enter
+expect 20000 tab = F05.lean
+wait 200
+menu Go Go to File…
+type F06.lean
+key Enter
+expect 20000 tab = F06.lean
+wait 200
+menu Go Go to File…
+type F07.lean
+key Enter
+expect 20000 tab = F07.lean
+wait 200
+menu Go Go to File…
+type F08.lean
+key Enter
+expect 20000 tab = F08.lean
+wait 200
+menu Go Go to File…
+type F09.lean
+key Enter
+expect 20000 tab = F09.lean
+wait 200
+menu Go Go to File…
+type F10.lean
+key Enter
+expect 20000 tab = F10.lean
+wait 200
+menu Go Go to File…
+type F11.lean
+key Enter
+expect 20000 tab = F11.lean
+wait 200
+menu Go Go to File…
+type F12.lean
+key Enter
+expect 20000 tab = F12.lean
+wait 200
+menu Go Go to File…
+type F13.lean
+key Enter
+expect 20000 tab = F13.lean
+wait 200
+menu Go Go to File…
+type F14.lean
+key Enter
+expect 20000 tab = F14.lean
+wait 200
+menu Go Go to File…
+type F15.lean
+key Enter
+expect 20000 tab = F15.lean
+wait 200
+menu Go Go to File…
+type F16.lean
+key Enter
+expect 20000 tab = F16.lean
+wait 200
+menu Go Go to File…
+type F17.lean
+key Enter
+expect 20000 tab = F17.lean
+wait 200
+menu Go Go to File…
+type F18.lean
+key Enter
+expect 20000 tab = F18.lean
+wait 200
+menu Go Go to File…
+type F19.lean
+key Enter
+expect 20000 tab = F19.lean
+wait 200
+menu Go Go to File…
+type F20.lean
+key Enter
+expect 20000 tab = F20.lean
+wait 200
+wait 6000
+probe tabs
+menu Go Go to File…
+type Base.lean
+key Enter
+expect 20000 tab = Base.lean
+menu File Close Other Tabs
+wait 5000
+probe tabs
+probe tab
+menu Go Go to File…
+type F01.lean
+key Enter
+expect 20000 tab = F01.lean
+wait 200
+menu Go Go to File…
+type F02.lean
+key Enter
+expect 20000 tab = F02.lean
+wait 200
+menu Go Go to File…
+type F03.lean
+key Enter
+expect 20000 tab = F03.lean
+wait 200
+menu Go Go to File…
+type F04.lean
+key Enter
+expect 20000 tab = F04.lean
+wait 200
+menu Go Go to File…
+type F05.lean
+key Enter
+expect 20000 tab = F05.lean
+wait 200
+menu Go Go to File…
+type F06.lean
+key Enter
+expect 20000 tab = F06.lean
+wait 200
+menu Go Go to File…
+type F07.lean
+key Enter
+expect 20000 tab = F07.lean
+wait 200
+menu Go Go to File…
+type F08.lean
+key Enter
+expect 20000 tab = F08.lean
+wait 200
+menu Go Go to File…
+type F09.lean
+key Enter
+expect 20000 tab = F09.lean
+wait 200
+menu Go Go to File…
+type F10.lean
+key Enter
+expect 20000 tab = F10.lean
+wait 200
+menu Go Go to File…
+type F11.lean
+key Enter
+expect 20000 tab = F11.lean
+wait 200
+menu Go Go to File…
+type F12.lean
+key Enter
+expect 20000 tab = F12.lean
+wait 200
+menu Go Go to File…
+type F13.lean
+key Enter
+expect 20000 tab = F13.lean
+wait 200
+menu Go Go to File…
+type F14.lean
+key Enter
+expect 20000 tab = F14.lean
+wait 200
+menu Go Go to File…
+type F15.lean
+key Enter
+expect 20000 tab = F15.lean
+wait 200
+menu Go Go to File…
+type F16.lean
+key Enter
+expect 20000 tab = F16.lean
+wait 200
+menu Go Go to File…
+type F17.lean
+key Enter
+expect 20000 tab = F17.lean
+wait 200
+menu Go Go to File…
+type F18.lean
+key Enter
+expect 20000 tab = F18.lean
+wait 200
+menu Go Go to File…
+type F19.lean
+key Enter
+expect 20000 tab = F19.lean
+wait 200
+menu Go Go to File…
+type F20.lean
+key Enter
+expect 20000 tab = F20.lean
+wait 200
+wait 6000
+probe tabs
+menu Go Go to File…
+type Base.lean
+key Enter
+expect 20000 tab = Base.lean
+menu File Close Other Tabs
+wait 5000
+probe tabs
+probe tab
+menu Go Go to File…
+type F01.lean
+key Enter
+expect 20000 tab = F01.lean
+wait 200
+menu Go Go to File…
+type F02.lean
+key Enter
+expect 20000 tab = F02.lean
+wait 200
+menu Go Go to File…
+type F03.lean
+key Enter
+expect 20000 tab = F03.lean
+wait 200
+menu Go Go to File…
+type F04.lean
+key Enter
+expect 20000 tab = F04.lean
+wait 200
+menu Go Go to File…
+type F05.lean
+key Enter
+expect 20000 tab = F05.lean
+wait 200
+menu Go Go to File…
+type F06.lean
+key Enter
+expect 20000 tab = F06.lean
+wait 200
+menu Go Go to File…
+type F07.lean
+key Enter
+expect 20000 tab = F07.lean
+wait 200
+menu Go Go to File…
+type F08.lean
+key Enter
+expect 20000 tab = F08.lean
+wait 200
+menu Go Go to File…
+type F09.lean
+key Enter
+expect 20000 tab = F09.lean
+wait 200
+menu Go Go to File…
+type F10.lean
+key Enter
+expect 20000 tab = F10.lean
+wait 200
+menu Go Go to File…
+type F11.lean
+key Enter
+expect 20000 tab = F11.lean
+wait 200
+menu Go Go to File…
+type F12.lean
+key Enter
+expect 20000 tab = F12.lean
+wait 200
+menu Go Go to File…
+type F13.lean
+key Enter
+expect 20000 tab = F13.lean
+wait 200
+menu Go Go to File…
+type F14.lean
+key Enter
+expect 20000 tab = F14.lean
+wait 200
+menu Go Go to File…
+type F15.lean
+key Enter
+expect 20000 tab = F15.lean
+wait 200
+menu Go Go to File…
+type F16.lean
+key Enter
+expect 20000 tab = F16.lean
+wait 200
+menu Go Go to File…
+type F17.lean
+key Enter
+expect 20000 tab = F17.lean
+wait 200
+menu Go Go to File…
+type F18.lean
+key Enter
+expect 20000 tab = F18.lean
+wait 200
+menu Go Go to File…
+type F19.lean
+key Enter
+expect 20000 tab = F19.lean
+wait 200
+menu Go Go to File…
+type F20.lean
+key Enter
+expect 20000 tab = F20.lean
+wait 200
+wait 6000
+probe tabs
+menu Go Go to File…
+type Base.lean
+key Enter
+expect 20000 tab = Base.lean
+menu File Close Other Tabs
+wait 5000
+probe tabs
+probe tab
+menu Go Go to File…
+type F01.lean
+key Enter
+expect 20000 tab = F01.lean
+wait 200
+menu Go Go to File…
+type F02.lean
+key Enter
+expect 20000 tab = F02.lean
+wait 200
+menu Go Go to File…
+type F03.lean
+key Enter
+expect 20000 tab = F03.lean
+wait 200
+menu Go Go to File…
+type F04.lean
+key Enter
+expect 20000 tab = F04.lean
+wait 200
+menu Go Go to File…
+type F05.lean
+key Enter
+expect 20000 tab = F05.lean
+wait 200
+menu Go Go to File…
+type F06.lean
+key Enter
+expect 20000 tab = F06.lean
+wait 200
+menu Go Go to File…
+type F07.lean
+key Enter
+expect 20000 tab = F07.lean
+wait 200
+menu Go Go to File…
+type F08.lean
+key Enter
+expect 20000 tab = F08.lean
+wait 200
+menu Go Go to File…
+type F09.lean
+key Enter
+expect 20000 tab = F09.lean
+wait 200
+menu Go Go to File…
+type F10.lean
+key Enter
+expect 20000 tab = F10.lean
+wait 200
+menu Go Go to File…
+type F11.lean
+key Enter
+expect 20000 tab = F11.lean
+wait 200
+menu Go Go to File…
+type F12.lean
+key Enter
+expect 20000 tab = F12.lean
+wait 200
+menu Go Go to File…
+type F13.lean
+key Enter
+expect 20000 tab = F13.lean
+wait 200
+menu Go Go to File…
+type F14.lean
+key Enter
+expect 20000 tab = F14.lean
+wait 200
+menu Go Go to File…
+type F15.lean
+key Enter
+expect 20000 tab = F15.lean
+wait 200
+menu Go Go to File…
+type F16.lean
+key Enter
+expect 20000 tab = F16.lean
+wait 200
+menu Go Go to File…
+type F17.lean
+key Enter
+expect 20000 tab = F17.lean
+wait 200
+menu Go Go to File…
+type F18.lean
+key Enter
+expect 20000 tab = F18.lean
+wait 200
+menu Go Go to File…
+type F19.lean
+key Enter
+expect 20000 tab = F19.lean
+wait 200
+menu Go Go to File…
+type F20.lean
+key Enter
+expect 20000 tab = F20.lean
+wait 200
+wait 6000
+probe tabs
+menu Go Go to File…
+type Base.lean
+key Enter
+expect 20000 tab = Base.lean
+menu File Close Other Tabs
+wait 5000
+probe tabs
+probe tab
+menu Go Go to File…
+type F01.lean
+key Enter
+expect 20000 tab = F01.lean
+wait 200
+menu Go Go to File…
+type F02.lean
+key Enter
+expect 20000 tab = F02.lean
+wait 200
+menu Go Go to File…
+type F03.lean
+key Enter
+expect 20000 tab = F03.lean
+wait 200
+menu Go Go to File…
+type F04.lean
+key Enter
+expect 20000 tab = F04.lean
+wait 200
+menu Go Go to File…
+type F05.lean
+key Enter
+expect 20000 tab = F05.lean
+wait 200
+menu Go Go to File…
+type F06.lean
+key Enter
+expect 20000 tab = F06.lean
+wait 200
+menu Go Go to File…
+type F07.lean
+key Enter
+expect 20000 tab = F07.lean
+wait 200
+menu Go Go to File…
+type F08.lean
+key Enter
+expect 20000 tab = F08.lean
+wait 200
+menu Go Go to File…
+type F09.lean
+key Enter
+expect 20000 tab = F09.lean
+wait 200
+menu Go Go to File…
+type F10.lean
+key Enter
+expect 20000 tab = F10.lean
+wait 200
+menu Go Go to File…
+type F11.lean
+key Enter
+expect 20000 tab = F11.lean
+wait 200
+menu Go Go to File…
+type F12.lean
+key Enter
+expect 20000 tab = F12.lean
+wait 200
+menu Go Go to File…
+type F13.lean
+key Enter
+expect 20000 tab = F13.lean
+wait 200
+menu Go Go to File…
+type F14.lean
+key Enter
+expect 20000 tab = F14.lean
+wait 200
+menu Go Go to File…
+type F15.lean
+key Enter
+expect 20000 tab = F15.lean
+wait 200
+menu Go Go to File…
+type F16.lean
+key Enter
+expect 20000 tab = F16.lean
+wait 200
+menu Go Go to File…
+type F17.lean
+key Enter
+expect 20000 tab = F17.lean
+wait 200
+menu Go Go to File…
+type F18.lean
+key Enter
+expect 20000 tab = F18.lean
+wait 200
+menu Go Go to File…
+type F19.lean
+key Enter
+expect 20000 tab = F19.lean
+wait 200
+menu Go Go to File…
+type F20.lean
+key Enter
+expect 20000 tab = F20.lean
+wait 200
+wait 6000
+probe tabs
+menu Go Go to File…
+type Base.lean
+key Enter
+expect 20000 tab = Base.lean
+menu File Close Other Tabs
+wait 5000
+probe tabs
+probe tab
+menu Go Go to File…
+type F01.lean
+key Enter
+expect 20000 tab = F01.lean
+wait 200
+menu Go Go to File…
+type F02.lean
+key Enter
+expect 20000 tab = F02.lean
+wait 200
+menu Go Go to File…
+type F03.lean
+key Enter
+expect 20000 tab = F03.lean
+wait 200
+menu Go Go to File…
+type F04.lean
+key Enter
+expect 20000 tab = F04.lean
+wait 200
+menu Go Go to File…
+type F05.lean
+key Enter
+expect 20000 tab = F05.lean
+wait 200
+menu Go Go to File…
+type F06.lean
+key Enter
+expect 20000 tab = F06.lean
+wait 200
+menu Go Go to File…
+type F07.lean
+key Enter
+expect 20000 tab = F07.lean
+wait 200
+menu Go Go to File…
+type F08.lean
+key Enter
+expect 20000 tab = F08.lean
+wait 200
+menu Go Go to File…
+type F09.lean
+key Enter
+expect 20000 tab = F09.lean
+wait 200
+menu Go Go to File…
+type F10.lean
+key Enter
+expect 20000 tab = F10.lean
+wait 200
+menu Go Go to File…
+type F11.lean
+key Enter
+expect 20000 tab = F11.lean
+wait 200
+menu Go Go to File…
+type F12.lean
+key Enter
+expect 20000 tab = F12.lean
+wait 200
+menu Go Go to File…
+type F13.lean
+key Enter
+expect 20000 tab = F13.lean
+wait 200
+menu Go Go to File…
+type F14.lean
+key Enter
+expect 20000 tab = F14.lean
+wait 200
+menu Go Go to File…
+type F15.lean
+key Enter
+expect 20000 tab = F15.lean
+wait 200
+menu Go Go to File…
+type F16.lean
+key Enter
+expect 20000 tab = F16.lean
+wait 200
+menu Go Go to File…
+type F17.lean
+key Enter
+expect 20000 tab = F17.lean
+wait 200
+menu Go Go to File…
+type F18.lean
+key Enter
+expect 20000 tab = F18.lean
+wait 200
+menu Go Go to File…
+type F19.lean
+key Enter
+expect 20000 tab = F19.lean
+wait 200
+menu Go Go to File…
+type F20.lean
+key Enter
+expect 20000 tab = F20.lean
+wait 200
+wait 6000
+probe tabs
+menu Go Go to File…
+type Base.lean
+key Enter
+expect 20000 tab = Base.lean
+menu File Close Other Tabs
+wait 5000
+probe tabs
+probe tab
+menu Go Go to File…
+type F01.lean
+key Enter
+expect 20000 tab = F01.lean
+wait 200
+menu Go Go to File…
+type F02.lean
+key Enter
+expect 20000 tab = F02.lean
+wait 200
+menu Go Go to File…
+type F03.lean
+key Enter
+expect 20000 tab = F03.lean
+wait 200
+menu Go Go to File…
+type F04.lean
+key Enter
+expect 20000 tab = F04.lean
+wait 200
+menu Go Go to File…
+type F05.lean
+key Enter
+expect 20000 tab = F05.lean
+wait 200
+menu Go Go to File…
+type F06.lean
+key Enter
+expect 20000 tab = F06.lean
+wait 200
+menu Go Go to File…
+type F07.lean
+key Enter
+expect 20000 tab = F07.lean
+wait 200
+menu Go Go to File…
+type F08.lean
+key Enter
+expect 20000 tab = F08.lean
+wait 200
+menu Go Go to File…
+type F09.lean
+key Enter
+expect 20000 tab = F09.lean
+wait 200
+menu Go Go to File…
+type F10.lean
+key Enter
+expect 20000 tab = F10.lean
+wait 200
+menu Go Go to File…
+type F11.lean
+key Enter
+expect 20000 tab = F11.lean
+wait 200
+menu Go Go to File…
+type F12.lean
+key Enter
+expect 20000 tab = F12.lean
+wait 200
+menu Go Go to File…
+type F13.lean
+key Enter
+expect 20000 tab = F13.lean
+wait 200
+menu Go Go to File…
+type F14.lean
+key Enter
+expect 20000 tab = F14.lean
+wait 200
+menu Go Go to File…
+type F15.lean
+key Enter
+expect 20000 tab = F15.lean
+wait 200
+menu Go Go to File…
+type F16.lean
+key Enter
+expect 20000 tab = F16.lean
+wait 200
+menu Go Go to File…
+type F17.lean
+key Enter
+expect 20000 tab = F17.lean
+wait 200
+menu Go Go to File…
+type F18.lean
+key Enter
+expect 20000 tab = F18.lean
+wait 200
+menu Go Go to File…
+type F19.lean
+key Enter
+expect 20000 tab = F19.lean
+wait 200
+menu Go Go to File…
+type F20.lean
+key Enter
+expect 20000 tab = F20.lean
+wait 200
+wait 6000
+probe tabs
+menu Go Go to File…
+type Base.lean
+key Enter
+expect 20000 tab = Base.lean
+menu File Close Other Tabs
+wait 5000
+probe tabs
+wait 3000
+quit

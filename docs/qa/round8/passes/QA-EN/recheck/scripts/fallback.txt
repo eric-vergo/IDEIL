@@ -1,0 +1,20 @@
+# QA-EN recheck QAEN-06: a copied bin folder whose engine library is truncated: the fallback message, the session works
+resize 140 36
+expect 240000 engine ~ supervised ✓
+probe engine
+probe message
+wait 1500
+probe message
+probe chrome
+shot rc_fb.png
+key C-g
+type 7:3
+key Enter
+expect 30000 goals ~ double (double n)
+probe goals
+menu Lean Restart Engine
+wait 2000
+expect 120000 engine ~ supervised ✓
+probe engine
+probe message
+quit

@@ -1,0 +1,24 @@
+# defect 03 re-check, build 9e5ab6b3 test build; hidden instances (gui-drive.sh) at IDEIL_GUI_SCALE=1, 1500x900 pt, IDEIL_GUI_TRACE=1 IDEIL_CHROME=on
+# Apple M2 Ultra, hidden background instance (120 Hz pacing); under /tmp/ideil-timing.lock (owner QA-FE1 recheck) 07:38:54-07:39:40
+# load at start:  7:38  up 1 day, 13:32, 1 user, load averages: 11.89 15.08 16.41
+# load at end:    7:39  up 1 day, 13:32, 1 user, load averages: 14.66 15.36 16.45
+# above load 8: to re-measure on a quiet machine
+# work = ftc.w - ft.t0 of main frames with input (ana.py); files from gen.py (line 1 a comment of generated words, then 200 short lines)
+out/kl2m-1/trace
+  key frames: n=40 median 151.9 p95 226.7 max 332.9 ms
+  typing frames: n=2 median 535.6 p95 535.6 max 535.6 ms (525.5, 535.6)
+  all input frames: n=45 median 152.3 p95 464.2 max 535.6 ms
+out/kl2m-2/trace
+  key frames: n=40 median 151.5 p95 225.5 max 344.0 ms
+  typing frames: n=2 median 544.7 p95 544.7 max 544.7 ms (520.8, 544.7)
+  all input frames: n=45 median 151.7 p95 460.8 max 544.7 ms
+out/kl200-1/trace
+  key frames: n=40 median 4.8 p95 5.3 max 5.5 ms
+  typing frames: n=2 median 7.5 p95 7.5 max 7.5 ms (7.5, 4.8)
+  all input frames: n=45 median 4.8 p95 5.6 max 108.4 ms
+# Find in Files omega in ws/ (l200k.lean: 200,000-character first line, 3,613 hits on it), then 12 x 3 wheel notches over the results (anaw.py)
+  probe search	omega 3613 case=smart word=false regex=false
+wheel frames n=12 median 220.4 p95 243.3 max 243.3 ms
+
+# real files with very long lines (outside .lake, .git, node_modules), for the severity
+/tmp/rok5: 11 files with a line of 100,000+ bytes, among them _out/site/html-multi/-verso-data/blueprint-manifest.json (3,129,757), blueprint-node-views.json (1,552,217), blueprint-html-cache.json (1,061,542), vendor/d3-graphviz/d3-graphviz.min.js (762,294); /tmp/pnt7 copy: none

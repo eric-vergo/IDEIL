@@ -1,0 +1,7 @@
+resize 1100 640 pt
+wait 1500
+expect 30000 math ~ pending 0
+wait 800
+probe math
+shot one.png
+quit

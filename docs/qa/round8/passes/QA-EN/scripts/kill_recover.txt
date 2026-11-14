@@ -1,0 +1,23 @@
+# QA-EN: kill the file's lean --worker while idle; do goals come back without an edit?
+resize 140 36
+expect 180000 engine ~ external ✓
+key C-g
+type 10:3
+key Enter
+expect 20000 goals ~ 0 < double n
+probe goals
+probe message
+shot kill_0.png
+wait 25000
+probe message
+probe engine
+key C-g
+type 6:3
+key Enter
+wait 1500
+key C-g
+type 10:3
+key Enter
+expect 30000 goals ~ 0 < double n
+shot kill_1.png
+quit

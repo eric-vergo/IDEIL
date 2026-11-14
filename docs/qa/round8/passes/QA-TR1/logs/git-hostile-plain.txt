@@ -1,0 +1,51 @@
+q?.lean editor rows: ['   1  def q := 1              ', '                              ', '                              ']
+status bar: ['IDEiL  /private/tmp/qatr1-work/git/repo/q?.lean  Ln 1, Col 1  | engine: off | kernel: - | check: - | ⑂ main | F1 commands']
+marks after open (status, diff): []
+qa.lean editor rows: [' q?.lean  qa.lean             ', '   1 ▎def qa := 10            ', '   2 ▎def qa2 := 20           ']
+marks after the gutter diff: []
+commit of 'c[ab].lean': Committed: 6981da3 qa commit cab | tab: IDEiL  /private/tmp/qatr1-work/git/repo/c[ab].lean  [3/3]  Ln 1, Col 1  | engine
+   HEAD files: ['qa commit cab', '', 'c[ab].lean', '']
+commit of ':(glob)*.lean': Git commit failed: no changes added to commit (use "git add" and/or "git commit -a") | tab: IDEiL  /private/tmp/qatr1-work/git/repo/c[ab].lean  [3/3]  Ln 1, Col 1  | engine
+   HEAD files: ['qa commit cab', '', 'c[ab].lean', '']
+commit of '*.lean': Committed: 764f0d8 qa commit star | tab: IDEiL  /private/tmp/qatr1-work/git/repo/*.lean  [4/4]  Ln 1, Col 1  | engine: of
+   HEAD files: ['qa commit star', '', '*.lean', '']
+commit of '-dash.lean': Committed: 2b00e50 qa commit dash | tab: IDEiL  /private/tmp/qatr1-work/git/repo/-dash.lean  [5/5]  Ln 1, Col 1  | engine
+   HEAD files: ['qa commit dash', '', '-dash.lean', '']
+still modified/untracked: [' M :(glob)*.lean', ' M ca.lean', ' M cb.lean', ' M qa.lean', ' M zz.lean', '']
+marks after commits: ['filterclean', 'hook-commit-msg', 'hook-post-commit', 'hook-post-index-change', 'hook-pre-commit', 'hook-prepare-commit-msg', 'hook-reference-transaction']
+stash: Git stash: Saved working directory and index state WIP on main: 2b00e50 qa commit dash | marks: ['filterclean', 'filtersmudge', 'hook-commit-msg', 'hook-post-commit', 'hook-post-index-change', 'hook-pre-commit', 'hook-prepare-commit-msg', 'hook-reference-transaction']
+   filterclean filterclean cwd=/private/tmp/qatr1-work/git/repo args=
+filterclean cwd=/private/tmp/qatr1-work/git/repo args=
+filterclean cwd=/private/tmp/qatr1-work/git/repo args=
+filterclean cwd=/private/tmp/qatr1-
+   filtersmudge filtersmudge cwd=/private/tmp/qatr1-work/git/repo args=
+filtersmudge cwd=/private/tmp/qatr1-work/git/repo args=
+filtersmudge cwd=/private/tmp/qatr1-work/git/repo args=
+filtersmudge cwd=/private/tmp/qa
+   hook-commit-msg hook commit-msg .git/COMMIT_EDITMSG
+hook commit-msg .git/COMMIT_EDITMSG
+hook commit-msg .git/COMMIT_EDITMSG
+   hook-post-commit hook post-commit 
+hook post-commit 
+hook post-commit
+   hook-post-index-change hook post-index-change 0 0
+hook post-index-change 1 0
+hook post-index-change 0 0
+hook post-index-change 1 0
+hook post-index-change 0 0
+hook post-index-change 1 0
+hook post-index-change 0 0
+hook post-i
+   hook-pre-commit hook pre-commit 
+hook pre-commit 
+hook pre-commit 
+hook pre-commit
+   hook-prepare-commit-msg hook prepare-commit-msg .git/COMMIT_EDITMSG message
+hook prepare-commit-msg .git/COMMIT_EDITMSG message
+hook prepare-commit-msg .git/COMMIT_EDITMSG message
+   hook-reference-transaction hook reference-transaction preparing
+hook reference-transaction prepared
+hook reference-transaction committed
+hook reference-transaction preparing
+hook reference-transaction aborted
+hook reference-tra

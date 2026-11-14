@@ -1,0 +1,4 @@
+shot: /tmp/ideil-qa/QA-EN/recheck/twoproj_1/rc_2p_old_first.png
+shot: /tmp/ideil-qa/QA-EN/recheck/twoproj_1/rc_2p_last.png
+gui-drive: exit 0
+drive exit 0

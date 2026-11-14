@@ -1,0 +1,7 @@
+t=1794636340 69914:/Users/eric/.elan/toolchains/leanprover--lean4---v4.34.1/bin/lean --server 69915:/Users/eric/.elan/toolchains/leanprover--lean4---v4.34.1/bin/lean --worker 
+t=1794636341 69914:/Users/eric/.elan/toolchains/leanprover--lean4---v4.34.1/bin/lean --server 69915:/Users/eric/.elan/toolchains/leanprover--lean4---v4.34.1/bin/lean --worker 
+t=1794636343 69914:/Users/eric/.elan/toolchains/leanprover--lean4---v4.34.1/bin/lean --server 69915:/Users/eric/.elan/toolchains/leanprover--lean4---v4.34.1/bin/lean --worker 
+t=1794636344 69914:/Users/eric/.elan/toolchains/leanprover--lean4---v4.34.1/bin/lean --server 69915:/Users/eric/.elan/toolchains/leanprover--lean4---v4.34.1/bin/lean --worker 
+t=1794636345 69914:/Users/eric/.elan/toolchains/leanprover--lean4---v4.34.1/bin/lean --server 69915:/Users/eric/.elan/toolchains/leanprover--lean4---v4.34.1/bin/lean --worker 
+t=1794636346 69914:/Users/eric/.elan/toolchains/leanprover--lean4---v4.34.1/bin/lean --server 69915:/Users/eric/.elan/toolchains/leanprover--lean4---v4.34.1/bin/lean --worker 
+t=1794636347 69914:/Users/eric/.elan/toolchains/leanprover--lean4---v4.34.1/bin/lean --server 69915:/Users/eric/.elan/toolchains/leanprover--lean4---v4.34.1/bin/lean --worker 

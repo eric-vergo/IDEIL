@@ -1,0 +1,14 @@
+# QA10-QATH-03 extra: after Accept, the designer's primary button (Save) under the imported light theme
+resize 1440 900 pt
+wait 1500
+menu View Import VS Code Color Theme…
+wait 800
+type //tmp/qath-recheck/imp/qa-light-color-theme.json
+key Enter
+wait 3000
+key Enter
+wait 6000
+probe theme
+probe targetrects
+shot q03b_accepted.png
+quit

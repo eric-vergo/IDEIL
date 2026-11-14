@@ -1,0 +1,11 @@
+This build matches its build manifests.
+App: /tmp/qabn-prod/IDEiL.app
+Identity: 0.0.1 (commit 91db8396d5ef, source 42bbadc34835, inputs 9324e1b91b2b, Lean 4.35.0, 2026-11-14)
+Source          matches     496 files, source 42bbadc34835
+Build record    matches     inputs 9324e1b91b2b, the product build of 91db8396d5ef
+Programs        matches     5 files
+Other files     matches     938 files
+Manual          matches     934 files
+Terminal editor matches     ideil beside the app
+Signature       matches     valid
+The Lean toolchain's runtime is not in the app: the engine checks it each time it starts.

@@ -1,0 +1,23 @@
+resize 1440 900 pt
+menu View Toggle Infoview
+expect 60000 progress = idle
+wait 2000
+key C-g
+expect 3000 overlay ~ pick
+type 3:3
+key Enter
+expect 20000 goals ~ h79
+wait 500
+move @tile:infoview
+wait 100
+mouse wheel @tile:infoview by 0 0 3
+wait 500
+shot i_before.png
+key Down
+expect 20000 goals ~ b : 2 = 2
+wait 800
+shot i_after.png
+key Down
+wait 1500
+shot i_after2.png
+quit

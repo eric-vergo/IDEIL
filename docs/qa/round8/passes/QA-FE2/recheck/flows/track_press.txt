@@ -1,0 +1,39 @@
+resize 1440 900 pt
+wait 1500
+mouse press @scroll.track:editor by 0 -300
+wait 200
+probe target scroll:editor
+probe scroll
+mouse release @scroll.track:editor by 0 -300
+wait 200
+mouse press @scroll.track:editor by 0 -250
+wait 200
+probe target scroll:editor
+probe scroll
+mouse release @scroll.track:editor by 0 -250
+wait 200
+mouse press @scroll.track:editor by 0 -200
+wait 200
+probe target scroll:editor
+probe scroll
+mouse release @scroll.track:editor by 0 -200
+wait 200
+mouse press @scroll.track:editor by 0 100
+wait 200
+probe target scroll:editor
+probe scroll
+mouse release @scroll.track:editor by 0 100
+wait 200
+mouse press @scroll.track:editor by 0 200
+wait 200
+probe target scroll:editor
+probe scroll
+mouse release @scroll.track:editor by 0 200
+wait 200
+mouse press @scroll.track:editor by 0 300
+wait 200
+probe target scroll:editor
+probe scroll
+mouse release @scroll.track:editor by 0 300
+wait 200
+quit

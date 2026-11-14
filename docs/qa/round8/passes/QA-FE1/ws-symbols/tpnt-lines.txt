@@ -1,0 +1,110 @@
+    487 expect ok: tab = README.md
+    490 probe picksel	none
+    495 expect ok: overlay ~ pick
+   8949 wsy v=1 id=1 ev=load ms=8396 modules=11805 read=11805 symbols=361860 skipped=0 unbuilt=130
+   8949 wsy v=1 id=1 ev=query ms=1 hits=0 source=index
+   9495 probe picksel	none
+   9895 probe tab	README.md
+   9983 wsy v=1 id=5 ev=query ms=13 hits=1000 source=index
+  10082 expect ok: picksel = zeta_eq_tsum_one_div_nat_add_one_cpow
+  10082 probe picksel	zeta_eq_tsum_one_div_nat_add_one_cpow
+  10485 wsy v=1 id=9 ev=query ms=1 hits=0 source=index
+  10792 probe tab	README.md
+  10846 wsy v=1 id=18 ev=query ms=26 hits=233 source=index
+  10901 expect ok: picksel = riemannZeta
+  10901 probe picksel	riemannZeta
+  11295 wsy v=1 id=27 ev=query ms=1 hits=0 source=index
+  11603 probe tab	README.md
+  11706 wsy v=1 id=38 ev=query ms=12 hits=356 source=index
+  11803 expect ok: picksel = Complex.exp'
+  11803 probe picksel	Complex.exp'
+  12195 wsy v=1 id=49 ev=query ms=1 hits=0 source=index
+  12511 probe tab	README.md
+  12608 wsy v=1 id=50 ev=query ms=13 hits=3 source=index
+  12705 expect ok: picksel = ζ₀'
+  12705 probe picksel	ζ₀'
+  13101 wsy v=1 id=51 ev=query ms=0 hits=0 source=index
+  13418 probe tab	README.md
+  13525 wsy v=1 id=63 ev=query ms=13 hits=11 source=index
+  13626 expect ok: picksel = Nat.add_comm
+  13626 probe picksel	Nat.add_comm
+  14019 wsy v=1 id=75 ev=query ms=0 hits=0 source=index
+  14326 probe tab	README.md
+  14426 wsy v=1 id=92 ev=query ms=7 hits=61 source=index
+  14534 expect ok: picksel = WeierstrassCurve.localEulerFactor
+  14534 probe picksel	WeierstrassCurve.localEulerFactor
+  14927 wsy v=1 id=109 ev=query ms=1 hits=0 source=index
+  15234 probe tab	README.md
+  15331 wsy v=1 id=110 ev=query ms=96 hits=1000 source=index
+  15342 expect ok: picksel = a_is_soln
+  15342 probe picksel	a_is_soln
+  15735 wsy v=1 id=111 ev=query ms=1 hits=0 source=index
+  16042 probe tab	README.md
+  16152 wsy v=1 id=115 ev=query ms=17 hits=1000 source=index
+  16246 expect ok: picksel = zeta_eq_tsum_one_div_nat_add_one_cpow
+  16246 probe picksel	zeta_eq_tsum_one_div_nat_add_one_cpow
+  16642 wsy v=1 id=119 ev=query ms=0 hits=0 source=index
+  16949 probe tab	README.md
+  17067 wsy v=1 id=128 ev=query ms=25 hits=233 source=index
+  17149 expect ok: picksel = riemannZeta
+  17149 probe picksel	riemannZeta
+  17544 wsy v=1 id=137 ev=query ms=1 hits=0 source=index
+  17853 probe tab	README.md
+  17963 wsy v=1 id=148 ev=query ms=10 hits=356 source=index
+  18053 expect ok: picksel = Complex.exp'
+  18053 probe picksel	Complex.exp'
+  18451 wsy v=1 id=159 ev=query ms=0 hits=0 source=index
+  18759 probe tab	README.md
+  18859 wsy v=1 id=160 ev=query ms=8 hits=3 source=index
+  18959 expect ok: picksel = ζ₀'
+  18959 probe picksel	ζ₀'
+  19360 wsy v=1 id=161 ev=query ms=1 hits=0 source=index
+  19659 probe tab	README.md
+  19668 wsy v=1 id=173 ev=query ms=9 hits=11 source=index
+  19767 expect ok: picksel = Nat.add_comm
+  19767 probe picksel	Nat.add_comm
+  20160 wsy v=1 id=185 ev=query ms=1 hits=0 source=index
+  20467 probe tab	README.md
+  20567 wsy v=1 id=202 ev=query ms=8 hits=61 source=index
+  20667 expect ok: picksel = WeierstrassCurve.localEulerFactor
+  20667 probe picksel	WeierstrassCurve.localEulerFactor
+  21060 wsy v=1 id=219 ev=query ms=1 hits=0 source=index
+  21368 probe tab	README.md
+  21562 wsy v=1 id=220 ev=query ms=103 hits=1000 source=index
+  21671 expect ok: picksel = a_is_soln
+  21671 probe picksel	a_is_soln
+  22064 wsy v=1 id=221 ev=query ms=1 hits=0 source=index
+  22371 probe tab	README.md
+  22479 wsy v=1 id=225 ev=query ms=11 hits=1000 source=index
+  22590 expect ok: picksel = zeta_eq_tsum_one_div_nat_add_one_cpow
+  22590 probe picksel	zeta_eq_tsum_one_div_nat_add_one_cpow
+  22977 wsy v=1 id=229 ev=query ms=0 hits=0 source=index
+  23293 probe tab	README.md
+  23404 wsy v=1 id=238 ev=query ms=28 hits=233 source=index
+  23484 expect ok: picksel = riemannZeta
+  23484 probe picksel	riemannZeta
+  23893 wsy v=1 id=247 ev=query ms=1 hits=0 source=index
+  24187 probe tab	README.md
+  24290 wsy v=1 id=258 ev=query ms=11 hits=356 source=index
+  24388 expect ok: picksel = Complex.exp'
+  24388 probe picksel	Complex.exp'
+  24786 wsy v=1 id=269 ev=query ms=1 hits=0 source=index
+  25094 probe tab	README.md
+  25197 wsy v=1 id=270 ev=query ms=11 hits=3 source=index
+  25294 expect ok: picksel = ζ₀'
+  25294 probe picksel	ζ₀'
+  25694 wsy v=1 id=271 ev=query ms=0 hits=0 source=index
+  26009 probe tab	README.md
+  26019 wsy v=1 id=283 ev=query ms=9 hits=11 source=index
+  26118 expect ok: picksel = Nat.add_comm
+  26118 probe picksel	Nat.add_comm
+  26512 wsy v=1 id=295 ev=query ms=1 hits=0 source=index
+  26820 probe tab	README.md
+  26923 wsy v=1 id=312 ev=query ms=11 hits=61 source=index
+  27020 expect ok: picksel = WeierstrassCurve.localEulerFactor
+  27020 probe picksel	WeierstrassCurve.localEulerFactor
+  27419 wsy v=1 id=329 ev=query ms=1 hits=0 source=index
+  27726 probe tab	README.md
+  27909 wsy v=1 id=330 ev=query ms=91 hits=1000 source=index
+  27926 expect ok: picksel = a_is_soln
+  27926 probe picksel	a_is_soln

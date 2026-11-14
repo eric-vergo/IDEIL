@@ -1,0 +1,6 @@
+bp 42385 docs 44595
+70 KB header: (0.0, b'HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCon')
+63 KB header: (0.0, b'HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCon')
+head without end, then silence: (10.0, b'')
+trickle: server closed at 10.66 s (None: still open after 10.7 s)
+40 idle connections: a normal request first succeeded after 10.2 s; idle still open after 16 s: 0

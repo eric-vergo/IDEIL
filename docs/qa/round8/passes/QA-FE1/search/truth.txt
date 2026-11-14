@@ -1,0 +1,63 @@
+plain . hits 133720 files 278 first .docker/gitpod/Dockerfile 6
+plain * hits 34717 files 215 first .github/workflows/update.yml 3
+plain + hits 18615 files 181 first .docker/gitpod/Dockerfile 2
+plain ? hits 2996 files 149 first .docker/gitpod/Dockerfile 1
+plain ( hits 178946 files 259 first .docker/gitpod/Dockerfile 2
+plain ) hits 178944 files 258 first .docker/gitpod/Dockerfile 2
+plain [ hits 31048 files 257 first .docker/gitpod/Dockerfile 1
+plain ] hits 31047 files 257 first .docker/gitpod/Dockerfile 1
+plain { hits 16738 files 232 first .docker/gitpod/Dockerfile 1
+plain } hits 16739 files 232 first .docker/gitpod/Dockerfile 1
+plain ^ hits 17256 files 169 first PULL_REQUEST_STYLE.md 3
+plain $ hits 15839 files 79 first .docker/gitpod/Dockerfile 1
+plain | hits 10761 files 153 first .docker/gitpod/Dockerfile 1
+plain \ hits 23180 files 105 first .docker/gitpod/Dockerfile 8
+plain zeta\ hits 4 files 4 first PrimeNumberTheoremAnd/IEANTN/Kadiri.lean 1
+plain [abc hits 0 files 0 first - 0
+plain (s hits 7203 files 180 first .github/workflows/update.yml 1
+plain a.b hits 7 files 5 first PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Gamma/CriticalLineDecay.lean 2
+plain \d hits 264 files 25 first PrimeNumberTheoremAnd/Consequences.lean 1
+plain $x$ hits 61 files 21 first PrimeNumberTheoremAnd/BorelCaratheodory.lean 3
+plain .* hits 39 files 11 first .gitignore 1
+plain ζ(s) hits 30 files 7 first PrimeNumberTheoremAnd/Backlund/ZeroCountCrude.lean 4
+plain x ^ 2 hits 306 files 19 first PrimeNumberTheoremAnd/Consequences.lean 14
+plain \zeta hits 648 files 20 first PrimeNumberTheoremAnd/Consequences.lean 2
+plain Ω hits 11 files 3 first PrimeNumberTheoremAnd/Consequences.lean 6
+plain ∑' hits 569 files 39 first PrimeNumberTheoremAnd/Backlund/ZeroCountCrude.lean 7
+plain Complex.exp (2 * π * I hits 1 files 1 first PrimeNumberTheoremAnd/IEANTN/CH2/CH2_part1.lean 1
+plain theorem riemannZeta_one_sub {s : ℂ} (hs : ∀ (n : ℕ), s ≠ -n) (hs' : s ≠ 1) : hits 0 files 0 first - 0
+regex ^theorem\s hits 3954 files 195 first PrimeNumberTheoremAnd/Backlund/ZeroCountCrude.lean 1
+
+Traceback (most recent call last):
+  File "/Users/eric/Github/IDEIL-wt-qa2/docs/research/round7/s1/search_truth.py", line 101, in <module>
+    main()
+  File "/Users/eric/Github/IDEIL-wt-qa2/docs/research/round7/s1/search_truth.py", line 86, in main
+    pat = pattern(mode, q)
+          ^^^^^^^^^^^^^^^^
+  File "/Users/eric/Github/IDEIL-wt-qa2/docs/research/round7/s1/search_truth.py", line 73, in pattern
+    return re.compile(q, flags)
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/re/__init__.py", line 228, in compile
+    return _compile(pattern, flags)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/re/__init__.py", line 307, in _compile
+    p = _compiler.compile(pattern, flags)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/re/_compiler.py", line 743, in compile
+    p = _parser.parse(p, flags)
+        ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/re/_parser.py", line 972, in parse
+    p = _parse_sub(source, state, flags & SRE_FLAG_VERBOSE, 0)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/re/_parser.py", line 453, in _parse_sub
+    itemsappend(_parse(source, state, verbose, nested + 1,
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/re/_parser.py", line 561, in _parse
+    raise source.error("unterminated character set",
+re.error: unterminated character set at position 0
+
+regex \bzeta\b hits 810 files 46 first PULL_REQUEST_STYLE.md 2
+regex (?i)ZETA hits 3606 files 64 first PULL_REQUEST_STYLE.md 3
+regex ζ|ξ hits 815 files 31 first PrimeNumberTheoremAnd/Backlund/ZeroCountCrude.lean 24
+regex ^$ hits 13109 files 277 first .docker/gitpod/Dockerfile 9
+plain riemannZeta_one_sub hits 10 files 4 first PrimeNumberTheoremAnd/Backlund/ZeroCountCrude.lean 4

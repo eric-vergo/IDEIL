@@ -1,0 +1,22 @@
+# QA-EN: kill the server while idle; it restarts once, goals come back
+resize 140 36
+expect 240000 engine ~ external ✓
+key C-g
+type 7:3
+key Enter
+expect 20000 goals ~ double (double n)
+probe goals
+wait 12000
+probe engine
+probe message
+expect 60000 engine ~ external ✓
+probe engine
+key C-g
+type 8:3
+key Enter
+expect 60000 goals ~ case h
+probe goals
+probe message
+probe diags
+shot srv_idle.png
+quit

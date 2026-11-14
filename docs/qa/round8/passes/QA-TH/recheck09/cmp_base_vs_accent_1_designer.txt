@@ -1,0 +1,14 @@
+row  1 text differs:
+   a:  [Undo] [Redo] [Cancel] [Save]  IDEiL Dark   Mode Dark|Light   Contrast ◂ Normal ▸   12 seeds · 0 overrides · 0 ✗
+   b:  [Undo] [Redo] [Cancel] [Save]  IDEiL Dark   Mode Dark|Light   Contrast ◂ Normal ▸   12 seeds · 34 overrides · 0 ✗
+row  6 text differs:
+   a: · Accent              ■■ #3994BC 5.29  │     Basic.lean A ●        │   2 I@[simp] theorem add_zero'»│   ▾ case succ
+   b: · Accent              ■■ #E03030 4.00  │     Basic.lean A ●        │   2 I@[simp] theorem add_zero'»│   ▾ case succ
+row  6 cols 22-23 (2 cells, '■■'): a fg=3994bc bg=3994bc -> b fg=e03030 bg=e03030
+row 33 cols 21-22 (2 cells, '■■'): a fg=3994bc bg=3994bc -> b fg=e03030 bg=e03030
+row 37 text differs:
+   a:  Color Theme: 1-9 pages, Enter a card, Esc closes
+   b:  30 slots were edited outside the designer (editor.selection, …): their lines in the theme file are kept, as overrides
+row 37 cols 61-108 (11 cells, '           '): a fg=d2d5da bg=14161a -> b fg=d2d5da bg=14161a
+rows with different text: [1, 6, 37]
+rows with a colour/attribute change on the same character: [6, 33, 37]

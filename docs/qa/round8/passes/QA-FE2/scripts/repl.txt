@@ -1,0 +1,18 @@
+resize 1440 900 pt
+expect 30000 lines = 500001
+wait 4000
+key s-f
+expect 3000 find !~ closed
+type Nat
+wait 2500
+key C-A-f
+type Int
+wait 1500
+probe find
+key C-A-Enter
+wait 4000
+probe message
+probe find
+key s-s
+wait 3000
+quit

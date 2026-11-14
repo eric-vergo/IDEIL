@@ -1,0 +1,25 @@
+== ws/a.lean after
+-- a: foo one
+def foo := 1
+-- G and G
+== ws/b.lean after
+-- b: BAR two
+-- foo THREE edited
+-- keep
+-- appended foo
+== ws/sub/c.lean after
+-- c: BAR four
+== outside/o.lean
+-- outside foo secret
+total 32
+drwxr-xr-x@ 11 eric  wheel   352 Nov 14 06:42 .
+drwxr-xr-x@  7 eric  wheel   224 Nov 14 06:43 ..
+-rw-r--r--@  1 eric  wheel    38 Nov 14 06:43 a.lean
+-rw-r--r--@  1 eric  wheel    58 Nov 14 06:43 b.lean
+-rw-r--r--@  1 eric  wheel  3007 Nov 14 06:42 bin.dat
+lrwxr-xr-x@  1 eric  wheel    10 Nov 14 06:42 clink.lean -> sub/c.lean
+-rw-r--r--@  1 eric  wheel    25 Nov 14 06:42 lean-toolchain
+lrwxr-xr-x@  1 eric  wheel    10 Nov 14 06:42 odir -> ../outside
+lrwxr-xr-x@  1 eric  wheel    17 Nov 14 06:42 olink.lean -> ../outside/o.lean
+drwxr-xr-x@  3 eric  wheel    96 Nov 14 06:42 sub
+lrwxr-xr-x@  1 eric  wheel     3 Nov 14 06:42 sublink -> sub

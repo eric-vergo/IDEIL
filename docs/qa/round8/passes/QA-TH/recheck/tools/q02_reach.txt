@@ -1,0 +1,30 @@
+# QA10-QATH-02 re-check: the reach outline of token.keyword and what an L edit changes (1440x900, chrome on)
+resize 1440 900 pt
+wait 1500
+menu View IDEiL Dark Theme
+menu View Color Theme Editor
+expect kind = themeEditor
+expect 20000 chrome !~ ✗…
+mouse press @theme.tab:3
+mouse release @theme.tab:3
+expect 20000 targets ~ theme.preview.slot:token.keyword.fg
+probe targetrects
+mouse press @!theme.preview.slot:token.keyword.fg
+mouse release @!theme.preview.slot:token.keyword.fg
+expect themeslot = token.keyword
+wait 2000
+shot q02_before.png
+key Enter
+expect targets ~ theme.strip:L.plus
+mouse press @theme.strip:L.minus
+mouse release @theme.strip:L.minus
+mouse press @theme.strip:L.minus
+mouse release @theme.strip:L.minus
+mouse press @theme.strip:L.minus
+mouse release @theme.strip:L.minus
+key Esc
+wait 2000
+probe themeslot
+probe targetrects
+shot q02_after.png
+quit

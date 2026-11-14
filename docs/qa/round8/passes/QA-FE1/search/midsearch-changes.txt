@@ -1,0 +1,7 @@
+   2336 probe tab	a.lean
+   2367 probe tab	a.lean
+   2460 fts v=1 id=1 ev=done t=133761611039041 files=3001/3001 hits=2600
+   2475 probe search	needle 2600 case=smart word=false regex=false
+   2475 probe message	
+   3075 fts v=1 id=2 ev=done t=133762225964083 files=1501/1501 hits=1485
+   3092 probe search	needle 1485 case=smart word=false regex=false

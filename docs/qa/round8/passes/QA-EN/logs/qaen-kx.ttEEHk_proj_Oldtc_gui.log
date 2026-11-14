@@ -1,0 +1,20 @@
+expect ok: engine ~ external
+probe engine	external ✓ [v4.34.1 · Lean server]
+probe message	The Lean v4.34.1 worker for this file stopped with a fatal error (see the file's first error); a build or Restart Engine starts it again
+probe diags	1
+probe hovertext	none
+probe message	No hover information
+probe goals	No goals at cursor
+probe tab	Bad.lean
+probe line	def broken : Nat := 7
+probe dirty	false
+probe message	Saved /tmp/qaen-kx.ttEEHk/proj/Oldtc/Bad.lean (4 lines)
+probe message	The Lean v4.34.1 worker for this file stopped with a fatal error (see the file's first error); a build or Restart Engine starts it again
+probe panel	build 12
+probe message	The Lean v4.34.1 worker for this file stopped with a fatal error (see the file's first error); a build or Restart Engine starts it again
+probe tab	Imp.lean
+probe panel	build 12
+probe engine	external ✓ [v4.34.1 · Lean server]
+expect ok: engine ~ external ✓
+probe diags	1
+ideil-gui script: expect failed (step 64, 30000 ms): goals ~ 0 < n + n; got: No goals at cursor

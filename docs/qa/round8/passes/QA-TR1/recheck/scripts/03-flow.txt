@@ -1,0 +1,24 @@
+# QA-TR1 re-check of QA10-QATR1-03: a pressed mailto: link in a web tab
+resize 140 40
+wait 1500
+menu View Open URL in Web View…
+wait 500
+key C-a
+type http://127.0.0.1:18741/index.html
+key Enter
+expect 20000 page 1 title = QATR1RC mail page
+probe message
+web 1 click #mail
+wait 2500
+probe message
+probe page 1 url
+shot mail.png
+expect 20000 page 1 title = QATR1RC mail page
+web 1 click #other
+wait 2500
+probe message
+expect 20000 page 1 title = QATR1RC mail page
+web 1 click #mailblank
+wait 2500
+probe message
+quit

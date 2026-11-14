@@ -1,0 +1,30 @@
+   1  /-!                                                                                           
+   2  Unicode inside formulas, as Mathlib writes them.                                              
+   3  The norm ‖p n‖ ≤ 1 here.                                                                      
+   4  The action f • m = f(a) • m here.                                                             
+   5  The index x₀ + x₁ here.                                                                       
+   6  The set ∀ x ∈ ℝ, x ≤ y here.                                                                  
+   7  The text für alle n here.                                                                     
+   8  The CJK 日本 + x here.                                                                        
+   9  The emoji x = 😀 here.                                                                        
+  10  The arrow x ↦ y here.                                                                         
+  11  -/                                                                                            
+  12  def uni := 1                                                                                  
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+IDEiL  /tmp/qatx-tui/Uni.lean  Ln 1, Col 1  | engine: off | kernel: - | check: - | F1 commands      

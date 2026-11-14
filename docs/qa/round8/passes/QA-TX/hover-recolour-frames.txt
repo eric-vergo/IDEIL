@@ -1,0 +1,14 @@
+f00.png editor-bg 19 hover-bg 33 formula-min 33 formula-max 191
+f01.png editor-bg 255 hover-bg 251 formula-min 32 formula-max 251
+f02.png editor-bg 255 hover-bg 251 formula-min 32 formula-max 251
+f03.png editor-bg 255 hover-bg 251 formula-min 32 formula-max 251
+f04.png editor-bg 255 hover-bg 251 formula-min 32 formula-max 251
+f05.png editor-bg 255 hover-bg 251 formula-min 32 formula-max 251
+f06.png editor-bg 255 hover-bg 251 formula-min 32 formula-max 251
+f07.png editor-bg 255 hover-bg 251 formula-min 32 formula-max 251
+f08.png editor-bg 255 hover-bg 251 formula-min 32 formula-max 251
+f09.png editor-bg 255 hover-bg 251 formula-min 32 formula-max 251
+f10.png editor-bg 255 hover-bg 251 formula-min 32 formula-max 251
+f11.png editor-bg 255 hover-bg 251 formula-min 32 formula-max 251
+ht_dark.png editor-bg 19 hover-bg 33 formula-min 33 formula-max 191
+ht_light_later.png editor-bg 255 hover-bg 251 formula-min 32 formula-max 251

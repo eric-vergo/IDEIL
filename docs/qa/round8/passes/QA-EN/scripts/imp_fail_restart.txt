@@ -1,0 +1,69 @@
+# QA-EN: a file whose import does not build (4.34.1): a note, no restart, requests answer at once; fix + build
+resize 140 36
+expect 240000 engine ~ external
+wait 20000
+probe engine
+probe message
+probe diags
+
+shot imp_0.png
+key C-g
+type 3:22
+key Enter
+key s-k
+key s-i
+wait 3000
+probe hovertext
+probe message
+key C-g
+type 6:3
+key Enter
+wait 3000
+probe goals
+key s-p
+wait 500
+type Bad.lean
+wait 1500
+key Enter
+wait 3000
+probe tab
+key C-g
+type 2:27
+key Enter
+key BS
+key BS
+key BS
+key BS
+key BS
+key BS
+type 7
+probe line
+key s-s
+wait 2000
+probe dirty
+probe message
+key s-p
+wait 500
+type Imp.lean
+wait 1500
+key Enter
+wait 1000
+menu Lean Restart Engine
+wait 3000
+probe message
+probe panel
+wait 30000
+probe message
+probe tab
+probe panel
+shot imp_restart.png
+probe engine
+expect 120000 engine ~ external ✓
+probe diags
+key C-g
+type 6:3
+key Enter
+expect 30000 goals ~ 0 < n + n
+probe goals
+shot imp_1.png
+quit

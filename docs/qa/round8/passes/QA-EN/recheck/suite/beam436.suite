@@ -1,0 +1,16 @@
+PASS [Uses.lean] route beam
+PASS [Uses.lean] server started
+PASS [Uses.lean] checked (waitIdle)
+diagnostics [Uses.lean]: #[9:9 warning declaration uses `sorry`]
+PASS [Uses.lean] diagnostics
+PASS [Uses.lean] goals at 9:2
+PASS [Uses.lean] structured goals (Beam goalsPrev)
+PASS [Uses.lean] a file worker runs
+killed workers #[32253]: the goal request answered none after 0 ms
+PASS [Uses.lean] a request to a killed worker ends at its deadline
+FAIL [Uses.lean] recovered: checked again, the goal is back: idle true none
+PASS [Uses.lean] the server's exit is reported
+PASS [Uses.lean] restart starts another server
+PASS [Uses.lean] after restart: diagnostics and goal again
+PASS [Uses.lean] shutdown ends the server
+external-suite: 12 passed, 1 failed

@@ -1,0 +1,68 @@
+resize 1440 900 pt
+wait 1500
+menu View IDEiL Dark Theme
+menu View Color Theme Editor
+expect kind = themeEditor
+expect 30000 chrome !~ ✗…
+idle 3000
+type M
+idle 1200
+type z
+idle 1200
+type M
+idle 1200
+type z
+idle 1200
+type M
+idle 1200
+type z
+idle 1200
+type M
+idle 1200
+type z
+idle 1200
+type M
+idle 1200
+type z
+idle 1200
+type M
+idle 1200
+type z
+idle 1200
+type m
+idle 1200
+type z
+idle 1200
+type m
+idle 1200
+type z
+idle 1200
+type m
+idle 1200
+type z
+idle 1200
+type m
+idle 1200
+type z
+idle 1200
+type m
+idle 1200
+type z
+idle 1200
+type m
+idle 1200
+type z
+idle 1200
+type C
+idle 1200
+type C
+idle 1200
+type C
+idle 1200
+type C
+idle 1200
+type C
+idle 1200
+type C
+idle 1200
+quit

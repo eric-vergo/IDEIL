@@ -1,0 +1,18 @@
+ideil-gui: background instance (IDEIL_GUI_BACKGROUND=1): never active, windows off-screen
+expect ok: engine ~ external ✓
+probe tabs	PoolA.lean | PoolB.lean
+expect ok: engine ~ external ✓
+probe file	/tmp/qaen-rc-pool.ccI5E0/proj/Oldtc/PoolA.lean
+probe diags	2
+expect ok: engine ~ external ✓
+probe file	/tmp/qaen-rc-pool.ccI5E0/proj/Oldtc/PoolB.lean
+probe diags	0
+probe engine	external ✓ [v4.34.1 · Lean server]
+probe engine	external ⟳
+probe engine	external ✓ [v4.34.1 · Lean server]
+expect ok: engine ~ external ✓
+probe file	/tmp/qaen-rc-pool.ccI5E0/proj/Oldtc/PoolA.lean
+probe diags	2
+probe engine	external ✓ [v4.34.1 · Lean server]
+probe engine	external ✓ [v4.34.1 · Lean server]
+probe diags	2

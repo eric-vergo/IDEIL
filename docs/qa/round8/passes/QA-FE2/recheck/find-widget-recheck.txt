@@ -1,0 +1,25 @@
+# QA10-QAFE2-05 re-check: find widget on the 500,001-line file, Lean-side work of each key's frame (flows/k5_find.txt = the original find1.txt; reader flows/findkeys.py)
+# hidden, IDEIL_CHROME=on, IDEIL_GUI_TRACE=1, timing lock held; load 11.76-12.83 (one char per 2.5 s), 12.83-14.04 (typed at once): to re-measure on a quiet machine
+## one character per 2.5 s
+n=480 ev=1 work=1.9 ms
+n=540 ev=1 work=12.8 ms
+    probe find	f 1/10000+ case=smart word=false regex=false
+n=837 ev=1 work=80.3 ms
+    probe find	f4 1/10000+ case=smart word=false regex=false
+n=1128 ev=1 work=782.9 ms
+    probe find	f49 1/10000+ case=smart word=false regex=false
+n=1335 ev=1 work=775.1 ms
+    probe find	f499 1/1111 case=smart word=false regex=false
+n=1542 ev=1 work=773.3 ms
+    probe find	f4999 1/111 case=smart word=false regex=false
+n=1748 ev=1 work=783.8 ms
+    probe find	f49999 1/11 case=smart word=false regex=false
+n=1955 ev=1 work=2.3 ms
+n=1956 ev=1 work=2.2 ms
+## 'f49999' typed in one frame (flows/k5_findall.txt)
+n=478 ev=1 work=2.3 ms
+n=538 ev=6 work=3222.0 ms
+    probe find	f49999 1/11 case=smart word=false regex=false
+n=870 ev=1 work=3.1 ms
+n=871 ev=1 work=2.3 ms
+=> once fewer than 10,000 matches lie early in the file every key scans to the end: f4 reaches the cap near line 48,889 (80 ms), f49 near line 498,889 (783 ms); about 1.6 µs a line

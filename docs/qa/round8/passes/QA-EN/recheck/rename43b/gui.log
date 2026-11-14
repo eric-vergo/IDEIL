@@ -1,0 +1,13 @@
+ideil-gui: background instance (IDEIL_GUI_BACKGROUND=1): never active, windows off-screen
+expect ok: engine ~ external ✓
+probe engine	external ✓ [v4.3.0 · Lean server]
+probe message	Lean v4.3.0 project, on its own Lean server. Kernel check, Verify, declaration marks and the audit need Lean 4.35.0; the scratchpad needs lean-beam (4.36+).
+probe cursor	3:6
+probe overlay	pick input "Rename in this file to (Enter renames, Esc cancels)" quad
+probe overlay	pick input "Rename in this file to (Enter renames, Esc cancels)" quadz
+probe message	Nothing to rename
+probe message	Nothing to rename
+probe message	Nothing to rename
+probe line	def quad (n : Nat) : Nat := double (double n)
+probe chrome	Uses.lean — proj | Explorer | proj | Oldtc48 | Basic.lean | gui.log | Uses.lean | lakefile.lean | lean-toolchain | Oldtc48.lean |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | Outline | quad | quad_pos | Uses.lean | Lean InfoView | Uses.lean:… | Expected type | All Messages (1) | Restart File | Oldtc48 | Uses.lean | quad | IDEiL |  0  |  1 | …/Uses.lean | Ln 3, Col 6 | external ✓ [v4.3.0 · Lean server] | kernel: cpp (Lean v4.3.0) | check: n/a | UTF-8 | LF | Nothing to rename
+probe hovertext	quad (n : Nat) : Nat ⏎ 

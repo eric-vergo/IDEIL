@@ -1,0 +1,13 @@
+# the search hits pressed after a notch: trace lp before and after the press
+ft v=1 n=299 k=main sl=0 sc=0 cl=0 cc=0 ev=1 wv=+0 wh=- wrem=+0.00 sp=0 lp=5000 gw=1186
+ft v=1 n=346 k=main sl=0 sc=0 cl=2 cc=7 ev=2 wv=- wh=- wrem=+0.00 sp=0 lp=2200 gw=1186
+# Problems: wheel then press (separate frames): lp before/after
+ft v=1 n=97 k=main sl=0 sc=0 cl=0 cc=0 ev=2 wv=+0 wh=- wrem=+0.00 sp=0 lp=5000 gw=1186
+ft v=1 n=103 k=main sl=0 sc=0 cl=2 cc=7 ev=2 wv=- wh=- wrem=+0.00 sp=0 lp=4400 gw=1186
+ft v=1 n=151 k=main sl=0 sc=0 cl=2 cc=7 ev=3 wv=+0 wh=- wrem=+0.00 sp=0 lp=9400 gw=1186
+ft v=1 n=157 k=main sl=0 sc=0 cl=5 cc=7 ev=2 wv=- wh=- wrem=+0.00 sp=0 lp=8800 gw=1186
+# Explorer: lp before/after a press
+ft v=1 n=314 k=main sl=0 sc=0 cl=0 cc=0 ev=1 wv=+0 wh=- wrem=+0.00 sp=0 lp=5000 gw=1186
+ft v=1 n=360 k=main sl=0 sc=0 cl=0 cc=0 ev=2 wv=- wh=- wrem=+0.00 sp=0 lp=5000 gw=1186
+ft v=1 n=416 k=main sl=0 sc=0 cl=0 cc=0 ev=1 wv=+0 wh=- wrem=+0.00 sp=0 lp=10000 gw=1186
+ft v=1 n=461 k=main sl=0 sc=0 cl=0 cc=0 ev=2 wv=- wh=- wrem=+0.00 sp=0 lp=10000 gw=1186

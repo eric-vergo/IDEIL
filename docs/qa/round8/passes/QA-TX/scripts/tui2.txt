@@ -1,0 +1,8 @@
+env IDEIL_ENGINE=off
+env IDEIL_MATH_ENGINE=lean
+copy /tmp/qatx-fx/Uni.lean $TMP/Uni.lean
+open $TMP/Uni.lean 100x30
+expect_row 2 norm
+sleep 1
+shot qatx_tui_uni
+assert_alive

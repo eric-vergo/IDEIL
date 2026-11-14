@@ -1,0 +1,70 @@
+resize 1440 900 pt
+expect 90000 diags = 80
+menu View Problems
+expect 5000 panel ~ problems
+wait 500
+probe targetrects
+shot a1_0.png
+mouse wheel @card:panel by 0 20 1
+wait 600
+probe targetrects
+shot a1_1_notch.png
+# shrink to 3 errors: replace the whole text
+key s-a
+type #check aa1
+key Enter
+type #check bb2
+key Enter
+type #check cc3
+expect 90000 diags = 3
+wait 1500
+probe targetrects
+shot a1_2_shrunk.png
+mouse press @tile:panel by -300 -97
+mouse release @tile:panel by -300 -97
+wait 300
+probe cursor
+key s-1
+mouse press @tile:panel by -300 -86
+mouse release @tile:panel by -300 -86
+wait 300
+probe cursor
+key s-1
+mouse press @tile:panel by -300 -78
+mouse release @tile:panel by -300 -78
+wait 300
+probe cursor
+key s-1
+mouse press @tile:panel by -300 -76
+mouse release @tile:panel by -300 -76
+wait 300
+probe cursor
+key s-1
+mouse press @tile:panel by -300 -65
+mouse release @tile:panel by -300 -65
+wait 300
+probe cursor
+key s-1
+mouse press @tile:panel by -300 -57
+mouse release @tile:panel by -300 -57
+wait 300
+probe cursor
+key s-1
+mouse press @tile:panel by -300 -54
+mouse release @tile:panel by -300 -54
+wait 300
+probe cursor
+key s-1
+mouse press @tile:panel by -300 -42
+mouse release @tile:panel by -300 -42
+wait 300
+probe cursor
+key s-1
+mouse press @tile:panel by -300 -34
+mouse release @tile:panel by -300 -34
+wait 300
+probe cursor
+key s-1
+key Esc
+shot a1_3_after.png
+quit

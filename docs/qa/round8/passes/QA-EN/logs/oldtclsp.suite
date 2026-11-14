@@ -1,0 +1,21 @@
+PASS [Probe.lean] route plain
+PASS [Probe.lean] server started
+PASS [Probe.lean] checked (waitIdle)
+diagnostics [Probe.lean]: #[6:25 error failed to synthesize instance of type class
+  OfNat Oldtc.Pair 3
+numerals are polymorphic in Lean, but the numeral `3` cannot be used in a context where the expected type is
+  Oldtc.Pair
+due to the absence of the instance above
+
+Hint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.]
+PASS [Probe.lean] diagnostics
+PASS [Probe.lean] goals at 3:2
+PASS [Probe.lean] a file worker runs
+killed workers #[46538]: the goal request answered none after 0 ms
+PASS [Probe.lean] a request to a killed worker ends at its deadline
+FAIL [Probe.lean] recovered: checked again, the goal is back: idle true none
+PASS [Probe.lean] the server's exit is reported
+PASS [Probe.lean] restart starts another server
+PASS [Probe.lean] after restart: diagnostics and goal again
+PASS [Probe.lean] shutdown ends the server
+external-suite: 11 passed, 1 failed

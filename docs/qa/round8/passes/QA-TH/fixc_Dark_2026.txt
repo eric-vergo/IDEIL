@@ -1,0 +1,40 @@
+ te.lean  Color Theme                                                                                                                       
+ [Undo] [Redo] [Cancel] [Save]  Dark 2026 ● edited   Mode Dark|Light   Contrast ◂ High ▸   12 seeds · 144 overrides · 2 ✗                   
+ ⌕ filter values  / 1 Palette 2 Editor 3 Syntax 4 Workbench ●1 5 Widgets ●1 6 Status and Git ●1 ✗2 7 Info and Panel 8 Terminal 9 Check ✗2   
+ CONTRAST CHECK · 2 BELOW TARGET       │ ◀ ▶  ≡                                 Sample.lean — sample                                  ▯ ▭ ▯ 
+ [q 24-bit] [a Fix all] [F Fit]        │ ▾ sample                  │‹ README.md  Sample.lean        │ Infoview  Ln 2, Col 27                
+✗ 5.49 → —  chrome.statusError         │   ▸ Sample •              │   1  /-- Adding zero changes n»│ ▾ Tactic state (2 goals)              
+  on chrome.statusError bg · di…       │     Basic.lean A ●        │   2 I@[simp] theorem add_zero'»│   ▾ case succ                         
+ ↳ no lightness of its hue reaches th… │     Merge.lean !          │   3    rfl                     │     n : Nat                           
+✗ 5.75 → —  chrome.statusWarning       │     notes.txt ?           │   4                            │   + ih : n + 0 = n                    
+  on chrome.statusWarning bg · …       │     Old.lean D            │   5  -- a line comment         │     ⊢ n + 1 + 0 = n + 1               
+ ↳ no lightness of its hue reaches th… │     README.md             │   6 Idef greet (name : String)»│   ▾ goal 2                            
+ NOT JUDGED                            │     Sample.lean M         │   7    s!"Hello, {name}!"      │     n : Nat                           
+ 69 pairs use your terminal's own col… │                           │   8                            │   - ⊢ 0 + 0 = 0                       
+ 60 pairs are the terminal program's … │                           │   9 Idef answer : Nat := 42    │ ▾ Messages (1)                        
+                                       │                           │  10 ▎def letter : Char := 'x'  │   info: add_zero' : n + 0 = n         
+                                       │                           │  11                            │ ▸ All messages (6)                    
+                                       │                           │  12 Wtheorem comm (a b : Nat) »│                                       
+                                       │                           │  13    sorry                   │                                       
+                                       │                           │  14 ▔                          │                                       
+                                       │                           │  15 Edef broken : Nat := oops  │                                       
+                                       │                           │  16 I#eval greet "world"       │                                       
+                                       │                           ┴  Build [Problems (6)] References  Terminal   (Enter jumps, Esc hides)  
+                                       │                             Sample.lean:2:17 info: add_zero' : n + 0 = n                           
+                                       │                             Sample.lean:6:5 info: greet : String → String                          
+                                       │                             Sample.lean:9:5 info: answer : Nat                                     
+                                       │                             Sample.lean:12:9 warning: declaration uses 'sorry'                     
+                                       │                             Sample.lean:15:21 error: unknown identifier 'oops'                     
+                                       │                             Sample.lean:16:1 info: "Hello, world!"                                 
+                                       │                                                                                                    
+                                       │                                                                                                    
+                                       │info: add_zero' : n + 0 = n                                                                         
+                                       │IDEiL  Sample.lean  [3/3]  Ln 2, Col 27  | engine: embedded ✓ | kernel: lean4lean ✓ | check: partial
+                                       │ token.keyword · foreground · click the preview, or step with t, to see what paints it              
+SEEDS  ■■ Background ■■ Accent ■■ Error ■■ Warning ■■ Info ■■ Success ■■ Keyword ■■ String ■■ Number ■■ Function ■■ Attribute ■■ Variable   
+                                                                                                                                            
+LADDER S0■■  S1■■  S2■■  S3■■  S4■■  S5■■  S6■■  K1■■  K2■■  K3■■  SH■■                                                            [Pair P] 
+       1.00  1.03  1.06  1.10  1.15  1.28  1.43  1.71  1.85  2.00  1.06                                                                     
+ Check: fixed 2 values, lightness only; 2 it cannot fix (the Check page says why)                                                           
+                                                                                                                                            
+IDEiL  Color Theme  [2/2] [read-only]  Ln 25, Col 1  | engine: - (read-only) | kernel: - | check: - | F1 commands                           

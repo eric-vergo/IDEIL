@@ -1,0 +1,28 @@
+resize 1440 900 pt
+wait 1500
+menu Edit Find in Files…
+expect overlay ~ pick
+type undefinedThing
+key Enter
+expect 15000 search ~ undefinedThing 80
+wait 800
+mouse wheel @card:panel by 0 20 2
+wait 600
+probe targetrects
+shot s_1_scrolled.png
+menu Edit Find in Files…
+expect overlay ~ pick
+type undefinedThing77
+key Enter
+expect 15000 search ~ undefinedThing77 1
+wait 1000
+probe targetrects
+shot s_2_one.png
+menu Edit Find in Files…
+expect overlay ~ pick
+type check
+key Enter
+expect 15000 search ~ check 80
+wait 1000
+shot s_3_again.png
+quit

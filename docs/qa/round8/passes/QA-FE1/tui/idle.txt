@@ -1,0 +1,6 @@
+tui 49108 cpu 0.33 -> 0.77 s over 60 s; bytes written to the terminal meanwhile 0
+child 49696 cpu 0.72 -> 0.77
+ 6:58  up 1 day, 12:52, 1 user, load averages: 17.53 14.25 16.17
+  PID  PPID PRI NI COMMAND
+49108 49106  31  0 ideil /tmp/qafe1-b/proj/A.lean
+49696 49108  37  0 /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/IDEIL-wt-qa2/.lake/build/lib/libideil_engine.dylib --serve --src-root /private/tmp/qafe1-b/proj --src-root /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/src/lean/lake --interp --goal-timeout 5000

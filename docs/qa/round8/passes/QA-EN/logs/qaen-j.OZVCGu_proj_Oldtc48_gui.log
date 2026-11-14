@@ -1,0 +1,30 @@
+expect ok: engine ~ external ✓
+probe engine	external ✓ [v4.8.0 · Lean server]
+probe message	Lean v4.8.0 project, on its own Lean server. Kernel check, Verify, declaration marks and the audit need Lean 4.35.0; the scratchpad needs lean-beam (4.36+).
+probe chrome	Uses.lean — proj | Explorer | proj | Oldtc48 | Basic.lean | gui.log | Uses.lean | lake-manifest.json | lakefile.lean | lean-toolchain | Oldtc48.lean |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | Outline | quad | quad_pos | bad | Uses.lean | Oldtc48 | Uses.lean | IDEiL |  1  |  1 | …/proj/Oldtc48/Uses.lean | Ln 1, Col 1 | external ✓ [v4.8.0 · Lean server] | kernel: cpp (Lean v4.8.0) | check: n/a (Lean v4.8.0) | LF | Lean v4.8.0 project, on its own Lean server. Kernel check, | Verify, declaration marks and the audit need Lean 4.35.0; the | scratchpad needs lean-beam (4.36+).
+expect ok: hovertext ~ Twice a natural number
+probe hovertext	double (n : Nat) : Nat ⏎ Twice a natural number.  ⏎ *** ⏎ *import Oldtc48.Basic*
+expect ok: tab = Basic.lean
+probe cursor	4:5
+expect ok: tab = Uses.lean
+expect ok: refs ~ Basic.lean
+probe refs	/tmp/qaen-j.OZVCGu/proj/Oldtc48/Uses.lean:3:29; /tmp/qaen-j.OZVCGu/proj/Oldtc48/Uses.lean:3:37; /tmp/qaen-j.OZVCGu/proj/Oldtc48/Basic.lean:4:5; /tmp/qaen-j.OZVCGu/proj/Oldtc48/Basic.lean:6:48
+expect ok: goals ~ double (double n)
+probe goals	n : Nat / h : 0 < n / ⊢ 0 < double (double n)
+probe tab	Prelude.lean
+probe file	/Users/eric/.elan/toolchains/leanprover--lean4---v4.8.0/src/lean/Init/Prelude.lean
+probe cursor	1070:11
+probe tab	Prelude.lean
+probe chrome	Prelude.lean — proj | Restricted mode: Lean, Lake, Git and the blueprint site are off for Prelude.lean | Trust… | Explorer | proj | Oldtc48 | Basic.lean | gui.log | Uses.lean | lake-manifest.json | lakefile.lean | lean-toolchain | Oldtc48.lean |  |  |  |  |  |  |  | Outline | instance : Decidable… | BEq | instance [Decidable… | dite | ite | instance {p q} [dp : … | instance [dp : Decid… | instance [dp : Decid… | cond | or | and | not | Nat | Uses.lean | Basic.lean | Prelude.lean | Lean InfoView | Prelude.lea… | Tactic state | Users | eric | .elan | toolchains | leanprover--lean4--
+probe overlay	none
+probe message	Read-only file: edits are disabled
+probe lines	4617
+probe line	Released under Apache 2.0 license as described in the file LICENSE.
+probe line	-/
+probe overlay	pick files #double
+expect ok: panel ~ scratch
+probe scratchrows	
+probe message	Comparator: scanning the workspace for Challenge.lean / Solution.lean; run it again
+probe chrome	Prelude.lean — proj | Restricted mode: Lean, Lake, Git and the blueprint site are off for Prelude.lean | Trust… | Explorer | proj | Oldtc48 | Basic.lean | gui.log | Uses.lean | lake-manifest.json | lakefile.lean | lean-toolchain | Oldtc48.lean |  |  |  |  |  |  |  | Outline | id | Function.comp | Function.const | letFun | inferInstance | inferInstanceAs | PUnit | Unit | Unit.unit | lcErased | lcProof | lcCast | lcUnreachable | Uses.lean | Basic.lean | Prelude.lean | Lean InfoView | Prelude.lea… | Tactic state | Users | eric | .elan | toolchains | leanprover--lean4---v4.8.0 | src |
+probe engine	engine: - (read-only)
+probe message	

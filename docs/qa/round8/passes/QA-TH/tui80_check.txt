@@ -1,0 +1,24 @@
+ te.lean  Color Theme                                                           
+ [Save]  IDEiL Dark   Mode Dark|Light   Contrast ◂ Normal ▸   0 ✗               
+ ⌕ / ◂ Check 9/9 ▸                                                              
+ CONTRAST CHECK · 0 BELOW TARGET                                                
+ [q 24-bit] [a Fix all] [F Fit]                                                 
+ No pair below its target                                                       
+ NOT JUDGED                                                                     
+ 3 pairs use your terminal's own colours: not measurable                        
+ 52 pairs are the terminal program's own colours: the program chooses them      
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+SEEDS  ■■ Background ■■ Accent ■■ Error ■■ Warning ■■ Info ■■ Success           
+       ■■ Keyword ■■ String ■■ Number ■■ Function ■■ Attribute ■■ Variable      
+LADDER S0■■  S1■■  S2■■  S3■■  S4■■  S5■■  S6■■  K1■■  K2■■  K3■■  SH■■         
+       1.00  1.06  1.12  1.18  1.31  1.56  1.85  2.42  2.71  3.00  1.12         
+ ↑↓ failure · f fix · a fix all · Enter its value · q depth · F fit · v preview…
+                                                                    F1 commands 
+IDEiL  Color Theme [read-only]  Ln 1, Col 1  | engine: - (read-only)            

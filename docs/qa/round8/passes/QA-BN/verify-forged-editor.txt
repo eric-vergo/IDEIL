@@ -1,0 +1,14 @@
+QA-BN: the terminal editor beside the app, its identity slot changed and re-signed ad hoc (product bundle of 91db8396)
+$ python3: 12 bytes after '@ideil-identity@' in <copy>/ideil set to '0.0.9-FORGED'
+$ codesign --force --sign - <copy>/ideil
+$ <copy>/ideil --version
+IDEiL 0.0.9-FORGEDt 91db8396d5ef, source 42bbadc34835, inputs 9324e1b91b2b, Lean 4.35.0, 2026-11-14)
+$ ideil --verify-build <copy>/IDEiL.app        (exit 0)
+This build matches its build manifests.
+Terminal editor matches     ideil beside the app
+$ <copy>/ideil --verify-build                  (the forged editor itself)
+This build matches its build manifests.
+Identity: 0.0.1 (commit 91db8396d5ef, source 42bbadc34835, inputs 9324e1b91b2b, Lean 4.35.0, 2026-11-14)
+Terminal editor matches     ideil beside the app
+Also: bytes appended after the editor's code signature -> `codesign --verify --strict` fails, the editor still runs,
+Verify This Build: exit 0, "Terminal editor matches".

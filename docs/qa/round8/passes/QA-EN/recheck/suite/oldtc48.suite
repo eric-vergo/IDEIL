@@ -1,0 +1,20 @@
+PASS [Basic.lean] route plain
+PASS [Basic.lean] server started
+PASS [Basic.lean] checked (waitIdle)
+diagnostics [Basic.lean]: #[9:20 error type mismatch
+  "not a number"
+has type
+  String : Type
+but is expected to have type
+  Nat : Type]
+PASS [Basic.lean] diagnostics
+PASS [Basic.lean] goals at 5:2
+PASS [Basic.lean] a file worker runs
+killed workers #[32547]: the goal request answered none after 0 ms
+PASS [Basic.lean] a request to a killed worker ends at its deadline
+FAIL [Basic.lean] recovered: checked again, the goal is back: idle true none
+PASS [Basic.lean] the server's exit is reported
+PASS [Basic.lean] restart starts another server
+PASS [Basic.lean] after restart: diagnostics and goal again
+PASS [Basic.lean] shutdown ends the server
+external-suite: 11 passed, 1 failed

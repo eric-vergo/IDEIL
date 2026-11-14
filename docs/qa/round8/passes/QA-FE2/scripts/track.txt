@@ -1,0 +1,30 @@
+resize 1440 900 pt
+wait 1500
+probe target scroll.track:editor
+probe target scroll:editor
+mouse press @scroll.track:editor
+wait 300
+probe scroll
+probe target scroll:editor
+mouse drag @scroll.track:editor by 0 100
+wait 300
+probe scroll
+probe target scroll:editor
+mouse release @scroll.track:editor by 0 100
+wait 300
+key s-Down
+wait 500
+probe scroll
+probe target scroll:editor
+mouse wheel @tile:editor by 0 0 5
+wait 500
+probe scroll
+probe target scroll:editor
+key s-Up
+wait 500
+probe target scroll:editor
+mouse wheel @tile:editor by 0 0 -3
+wait 300
+probe scroll
+idle 1500
+quit

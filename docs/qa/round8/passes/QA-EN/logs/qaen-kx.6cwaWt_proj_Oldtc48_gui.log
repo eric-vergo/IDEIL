@@ -1,0 +1,11 @@
+expect ok: engine ~ external ✓
+expect ok: goals ~ double (double n)
+probe goals	n : Nat / h : 0 < n / ⊢ 0 < double (double n)
+probe engine	external ✓ [v4.8.0 · Lean server]
+probe message	
+expect ok: engine ~ external ✓
+probe engine	external ✓ [v4.8.0 · Lean server]
+expect ok: goals ~ double n
+probe goals	n : Nat / h : 0 < n / ⊢ 0 < double (double n)
+probe message	
+probe diags	2

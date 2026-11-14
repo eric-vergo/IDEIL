@@ -1,0 +1,29 @@
+QA6-A10 2 MB paste: decode 43 ms, apply 140 ms, render 1 ms
+lex: 10k lines (153335 spans) in 30 ms CPU (33 ms wall)
+abbrev: 10k lookups (8000 hits) in 10 ms CPU (1 ms wall)
+vt fixture alt1049_hand: 1:ok 7:ok 64:ok 4096:ok rows:ok
+vt fixture combining_hand: 1:ok 7:ok 64:ok 4096:ok rows:ok
+vt fixture dsr_hand: 1:ok 7:ok 64:ok 4096:ok rows:ok reply:ok
+vt fixture edit_ops_hand: 1:ok 7:ok 64:ok 4096:ok rows:ok
+vt fixture git_log: 1:ok 7:ok 64:ok 4096:ok rows:ok
+vt fixture irm_hand: 1:ok 7:ok 64:ok 4096:ok rows:ok
+vt fixture ls_G: 1:ok 7:ok 64:ok 4096:ok rows:ok
+vt fixture osc_split_hand: 1:ok 7:ok 64:ok 4096:ok rows:ok
+vt fixture prompt_sp_hand: 1:ok 7:ok 64:ok 4096:ok rows:ok
+vt fixture ri_top_hand: 1:ok 7:ok 64:ok 4096:ok rows:ok
+vt fixture sgr_colon_hand: 1:ok 7:ok 64:ok 4096:ok rows:ok
+vt fixture su_sd_region_hand: 1:ok 7:ok 64:ok 4096:ok rows:ok
+vt fixture vim_1049: 1:ok 7:ok 64:ok 4096:ok rows:ok
+vt fixture wide_margin_hand: 1:ok 7:ok 64:ok 4096:ok rows:ok
+vt fixture zsh_echo: 1:ok 7:ok 64:ok 4096:ok rows:ok
+vt throughput: 2288895 bytes in 360 ms CPU (362 ms wall)
+vt: 1000090 bytes fed in 100 ms CPU (94 ms wall)
+highlight: 50k lines, cursor at end: first frame 10 ms CPU (6 ms wall), frame after a keystroke 0 ms CPU (0 ms wall)
+pty echo: "hi\x0d\n" eof=true exit=(some 0)
+pty child fds (test fds [7, 8, 9]): "end\x0d\n"
+pty stty: "25 80\x0d\n" then "abc\x0d\nabc\x0d\n"
+pty close: 129
+pty busy: idle=false running=true
+pty 200 KB write: returned in 0 ms with 198978 pending; drained to 0, read 339680 bytes in 360 ms
+unit: 1078 passed, 0 failed
+exit 0

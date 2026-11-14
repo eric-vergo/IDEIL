@@ -1,0 +1,25 @@
+# PartialSums.lean (APFS copy of /tmp/rok5), hidden instance, IDEIL_CHROME=on, IDEIL_GUI_TRACE=1: probes and goal-request trace lines (fgo) in order
+561:expect ok: overlay ~ pick
+853:expect ok: file ~ PartialSums
+857:expect ok: progress = idle
+1575:expect ok: overlay ~ pick
+2116:probe cursor	60:3
+2117:probe goals	
+2214:probe cursor	68:3
+2215:probe goals	
+2324:probe goals	
+2757:probe goals	
+2764:expect ok: overlay ~ pick
+3305:probe cursor	55:1
+3306:probe goals	
+3313:expect ok: overlay ~ pick
+3386:probe progress	line 256
+3390:expect ok: overlay ~ pick
+3499:probe progress	line 94
+3500:probe goals	
+4251:fgo v=1 k=req id=1 t=130227871715291 l=65 c=6
+4255:expect ok: progress = idle
+4256:fgo v=1 k=ans id=1 t=130227882241875 l=65 c=6
+4260:fgo v=1 k=shown id=1 t=130227888290250 l=65 c=6
+4789:probe cursor	66:7
+4790:probe goals	f : ℕ → ℝ / p : ℕ / hp : 0 < p / h : EventuallyPeriodic f p / N : ℕ / hN : ∀ (n : ℕ), ⏎   N ≤ n → f (n + p) = f n / n : ℕ / ih : ∀ m < n, ⏎   |

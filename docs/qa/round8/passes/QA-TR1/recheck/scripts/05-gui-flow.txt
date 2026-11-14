@@ -1,0 +1,18 @@
+# QA-TR1 re-check of QA10-QATR1-05 in the GUI: the folder open with a file of it active; Manage Trust, Stop Trusting
+resize 140 40
+wait 3000
+menu View Command Palette…
+wait 400
+type Manage Trust
+wait 400
+key Enter
+wait 1500
+probe overlay
+probe screen
+shot manage.png
+key Left
+key Enter
+wait 2500
+probe message
+probe overlay
+quit

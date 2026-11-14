@@ -1,0 +1,71 @@
+# QA-EN: lean-beam journey on Beam436/Uses.lean
+resize 160 40
+expect 240000 engine ~ external ✓
+probe engine
+probe message
+probe chrome
+key C-g
+type 10:3
+key Enter
+key C-.
+expect 30000 chrome ~ Try exact? here
+probe overlay
+key Enter
+wait 20000
+probe overlay
+probe chrome
+shot jb_tryexact.png
+key Enter
+wait 5000
+probe line
+probe message
+probe dirty
+key C-g
+type 6:3
+key Enter
+expect 20000 goals ~ double (a + b)
+probe goals
+key C-g
+type 12:6
+key Enter
+menu Lean Rename Symbol
+wait 500
+key BS
+key BS
+key BS
+key BS
+key BS
+key BS
+key BS
+key BS
+key BS
+type quad4
+key Enter
+wait 8000
+probe message
+probe line
+menu Go Go to Symbol in Workspace…
+wait 500
+type double
+wait 6000
+probe overlay
+shot jb_wsym.png
+key Esc
+menu Lean Scratchpad
+expect 5000 panel ~ scratch
+type #eval double 21
+key Enter
+wait 15000
+probe scratchrows
+type def zz := 3
+key Enter
+wait 8000
+type #eval zz
+key Enter
+wait 10000
+probe scratchrows
+shot jb_scratch.png
+key Esc
+probe engine
+probe message
+quit

@@ -1,0 +1,885 @@
+T 1794657561.135
+  62849 62847 62778 31 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+T 1794657561.323
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+T 1794657561.508
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  62935 62849 62778 0 0 Z <defunct>
+T 1794657561.695
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 37 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657561.886
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657562.068
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657562.251
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657562.438
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657562.627
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657562.815
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657563.002
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657563.188
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657563.378
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657563.567
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63020 62849 62778 31 0 S (lake)
+T 1794657563.755
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657563.946
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657564.134
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657564.323
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657564.510
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657564.695
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657564.883
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657565.068
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657565.256
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657565.443
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657565.630
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657565.816
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657566.002
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657566.188
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657566.375
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657566.559
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657566.745
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657566.931
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657567.115
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657567.297
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657567.482
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 R /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 R /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657567.671
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 R /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 R /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657567.859
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657568.047
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657568.232
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657568.422
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657568.612
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657568.803
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657568.991
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657569.176
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657569.365
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657569.555
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657569.745
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657569.935
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657570.124
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657570.315
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657570.506
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657570.696
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657570.885
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657571.076
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657571.270
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657571.463
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657571.654
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657571.847
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657572.039
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657572.229
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657572.424
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657572.617
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657572.810
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657573.002
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63712 62849 62778 0 0 Z <defunct>
+T 1794657573.195
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657573.387
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63296 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63297 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63298 63296 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657573.580
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657573.772
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657573.960
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657574.154
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657574.349
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657574.543
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657574.735
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657574.928
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657575.120
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657575.312
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657575.504
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657575.698
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657575.890
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657576.078
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657576.270
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+T 1794657576.461
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63864 62849 62778 20 0 R /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+T 1794657576.655
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63864 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63866 63864 62778 20 0 R /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63867 63864 62778 20 0 R /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657576.848
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63864 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63866 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63867 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657577.040
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63864 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63866 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63867 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657577.227
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63864 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63866 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63867 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657577.419
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63864 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63866 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63867 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657577.612
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63864 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63866 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63867 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657577.804
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63864 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63866 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63867 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657577.995
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63864 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63866 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63867 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657578.188
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63864 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63866 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63867 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657578.379
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63864 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63866 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63867 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657578.570
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63864 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63866 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63867 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657578.763
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63864 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63866 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63867 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657578.957
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63864 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63866 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63867 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657579.149
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63864 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63866 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63867 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657579.337
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63864 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63866 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63867 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657579.528
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63864 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63866 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63867 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657579.717
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63864 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63866 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63867 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657579.911
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63864 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63866 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63867 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657580.103
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63864 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63866 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63867 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657580.296
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63864 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63866 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63867 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657580.486
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63864 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63866 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63867 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657580.679
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63864 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63866 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63867 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657580.871
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63864 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63866 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63867 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657581.061
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63864 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63866 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63867 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657581.255
+  62849 62847 62778 46 0 R /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63864 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63866 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63867 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+T 1794657581.451
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63864 62849 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63866 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63867 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  64137 62849 62778 31 0 R (pgrep)
+T 1794657581.644
+  62849 62847 62778 46 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-gui /tmp/qafe1-d/proj/A.lean /tmp/qafe1-d/proj/B.lean
+  62926 62849 62778 31 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63038 62849 62778 37 0 S /Users/eric/Github/IDEIL-wt-qa2/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean /Users/eric/Github/I
+  63864 62849 62778 20 0 T /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake build --no-ansi
+  63866 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S1.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  63867 63864 62778 20 0 S /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lean /private/tmp/qafe1-d/proj/Fd/S2.lean -o /private/tmp/qafe1-d/proj/.lake/build/lib/le
+  64179 62849 62778 31 0 S (pgrep)
+T 1794657581.834
+T 1794657582.027
+T 1794657582.219
+T 1794657582.411
+T 1794657582.603
+T 1794657582.794
+T 1794657582.981
+T 1794657583.172
+T 1794657583.364
+T 1794657583.556
+T 1794657583.747
+T 1794657583.938
+T 1794657584.128
+T 1794657584.317
+T 1794657584.507
+T 1794657584.695
+T 1794657584.886
+T 1794657585.078
+T 1794657585.265
+T 1794657585.456
+T 1794657585.641
+T 1794657585.822
+T 1794657586.007
+T 1794657586.192
+T 1794657586.378
+T 1794657586.562
+T 1794657586.745
+T 1794657586.929
+T 1794657587.112
+T 1794657587.296
+T 1794657587.480
+T 1794657587.660
+T 1794657587.843
+T 1794657588.026
+T 1794657588.210
+T 1794657588.394
+T 1794657588.576
+T 1794657588.759
+T 1794657588.943
+T 1794657589.127
+T 1794657589.311
+T 1794657589.496
+T 1794657589.679
+T 1794657589.872
+T 1794657590.053
+T 1794657590.237
+T 1794657590.421
+T 1794657590.622
+T 1794657590.826
+T 1794657591.034
+T 1794657591.217
+T 1794657591.401
+T 1794657591.594
+T 1794657591.795
+T 1794657591.991
+T 1794657592.192
+T 1794657592.395
+T 1794657592.580
+T 1794657592.779
+T 1794657592.973
+T 1794657593.166
+T 1794657593.361
+T 1794657593.545
+T 1794657593.725
+T 1794657593.916
+T 1794657594.106
+T 1794657594.305
+T 1794657594.499
+T 1794657594.682
+T 1794657594.874
+T 1794657595.067
+T 1794657595.252
+T 1794657595.437
+T 1794657595.635
+T 1794657595.817
+T 1794657596.007
+T 1794657596.206
+T 1794657596.395
+T 1794657596.592
+T 1794657596.799
+T 1794657596.984
+T 1794657597.181
+T 1794657597.379
+T 1794657597.577
+T 1794657597.785
+T 1794657597.969
+T 1794657598.158
+T 1794657598.360
+T 1794657598.558
+T 1794657598.746
+T 1794657598.949
+T 1794657599.129
+T 1794657599.327
+T 1794657599.523
+T 1794657599.730
+T 1794657599.937
+T 1794657600.121
+T 1794657600.304
+T 1794657600.492
+T 1794657600.678
+T 1794657600.865
+T 1794657601.049
+T 1794657601.235
+T 1794657601.419
+T 1794657601.602
+T 1794657601.784
+T 1794657601.968
+T 1794657602.153
+T 1794657602.352
+T 1794657602.551
+T 1794657602.734
+T 1794657602.920
+T 1794657603.106
+T 1794657603.293
+T 1794657603.478
+T 1794657603.662
+T 1794657603.847
+T 1794657604.031
+T 1794657604.218
+T 1794657604.404
+T 1794657604.591
+T 1794657604.785
+T 1794657604.973
+T 1794657605.156
+T 1794657605.341
+T 1794657605.551
+T 1794657605.768
+T 1794657605.953
+T 1794657606.138
+T 1794657606.319
+T 1794657606.507
+T 1794657606.691
+T 1794657606.876
+T 1794657607.063
+T 1794657607.248
+T 1794657607.436
+T 1794657607.620
+T 1794657607.804
+T 1794657607.985
+T 1794657608.170
+T 1794657608.352
+T 1794657608.535
+T 1794657608.719
+T 1794657608.900
+T 1794657609.085
+T 1794657609.277
+T 1794657609.472
+T 1794657609.676
+T 1794657609.884
+T 1794657610.083
+T 1794657610.291
+T 1794657610.491
+T 1794657610.675
+T 1794657610.859
+T 1794657611.044
+T 1794657611.228
+T 1794657611.417
+T 1794657611.620
+T 1794657611.825
+T 1794657612.037
+T 1794657612.240
+T 1794657612.443
+T 1794657612.652
+T 1794657612.859
+T 1794657613.044
+T 1794657613.231
+T 1794657613.413
+T 1794657613.598
+T 1794657613.794
+T 1794657613.979
+T 1794657614.175
+T 1794657614.382
+T 1794657614.579
+T 1794657614.764
+T 1794657614.946
+T 1794657615.132
+T 1794657615.318
+T 1794657615.501
+T 1794657615.685
+T 1794657615.890
+T 1794657616.097
+T 1794657616.305
+T 1794657616.504
+T 1794657616.715
+T 1794657616.924
+T 1794657617.132
+T 1794657617.339
+T 1794657617.546
+T 1794657617.754
+T 1794657617.945
+T 1794657618.142
+T 1794657618.356
+T 1794657618.557
+T 1794657618.766
+T 1794657618.971
+T 1794657619.172
+T 1794657619.379
+T 1794657619.581
+T 1794657619.789
+T 1794657619.997
+T 1794657620.200
+T 1794657620.407
+T 1794657620.606
+T 1794657620.815
+T 1794657621.041
+T 1794657621.267
+T 1794657621.473
+T 1794657621.674
+T 1794657621.865
+T 1794657622.063
+T 1794657622.261
+T 1794657622.458
+T 1794657622.643
+T 1794657622.828
+T 1794657623.053
+T 1794657623.237
+T 1794657623.419
+T 1794657623.604
+T 1794657623.790
+T 1794657623.974
+T 1794657624.161
+T 1794657624.347
+T 1794657624.540
+T 1794657624.728
+T 1794657624.930
+T 1794657625.124
+T 1794657625.326
+T 1794657625.526
+T 1794657625.731
+T 1794657625.930
+T 1794657626.122
+T 1794657626.316
+T 1794657626.508
+T 1794657626.717
+T 1794657626.922
+T 1794657627.120
+T 1794657627.324
+T 1794657627.521
+T 1794657627.729
+T 1794657627.938
+T 1794657628.139
+T 1794657628.347
+T 1794657628.547
+T 1794657628.755
+T 1794657628.965
+T 1794657629.152
+T 1794657629.351
+T 1794657629.555
+T 1794657629.753
+T 1794657629.961
+T 1794657630.162
+T 1794657630.350
+T 1794657630.546
+T 1794657630.749
+T 1794657630.950
+T 1794657631.146
+T 1794657631.332
+T 1794657631.523
+T 1794657631.704
+T 1794657631.889
+T 1794657632.073
+T 1794657632.254
+T 1794657632.437
+T 1794657632.644
+T 1794657632.828
+T 1794657633.011
+T 1794657633.196
+T 1794657633.380
+T 1794657633.564
+T 1794657633.747
+T 1794657633.931
+T 1794657634.115
+T 1794657634.300
+T 1794657634.486
+T 1794657634.672
+T 1794657634.854
+T 1794657635.036
+T 1794657635.221
+T 1794657635.403
+T 1794657635.588
+T 1794657635.773
+T 1794657635.958

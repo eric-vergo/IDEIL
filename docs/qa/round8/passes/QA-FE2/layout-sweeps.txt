@@ -1,0 +1,150 @@
+== /tmp/qafe2-runs/lay_noside_split/work/gui.log
+ sweep shrink 2560->640 frames 193 cell 700x1800: side 0->0, info 0->0, gw 1251->291, tx 102->102
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+ sweep grow 640->2560 frames 193 cell 700x1800: side 0->0, info 0->0, gw 291->1251, tx 102->102
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+ sweep shrink 2560->640 frames 193 cell 600x1500: side 0->0, info 0->0, gw 1251->291, tx 95->95
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+ sweep grow 640->2560 frames 193 cell 600x1500: side 0->0, info 0->0, gw 291->1251, tx 95->95
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+ sweep shrink 2560->640 frames 193 cell 850x2100: side 0->0, info 0->0, gw 1251->291, tx 112->112
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+ sweep grow 640->2560 frames 193 cell 850x2100: side 0->0, info 0->0, gw 291->1251, tx 112->112
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+== /tmp/qafe2-runs/lay_side/work/gui.log
+ sweep shrink 2560->640 frames 193 cell 700x1800: side 196->196, info 0->0, gw 2306->386, tx 298->298
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+ sweep grow 640->2560 frames 193 cell 700x1800: side 196->196, info 0->0, gw 386->2306, tx 298->298
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+ sweep shrink 2560->640 frames 193 cell 600x1500: side 196->196, info 0->0, gw 2306->386, tx 291->291
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+ sweep grow 640->2560 frames 193 cell 600x1500: side 196->196, info 0->0, gw 386->2306, tx 291->291
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+ sweep shrink 2560->640 frames 193 cell 850x2100: side 196->196, info 0->0, gw 2306->386, tx 308->308
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+ sweep grow 640->2560 frames 193 cell 850x2100: side 196->196, info 0->0, gw 386->2306, tx 308->308
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+== /tmp/qafe2-runs/lay_side_info/work/gui.log
+ sweep shrink 2560->640 frames 193 cell 700x1800: side 196->170, info 280->189, gw 2027->220, tx 298->272
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): [(750, '196', '193', '227'), (740, '193', '183', '220'), (730, '183', '173', '220')] ... 4
+   info changes (win, from, to, gw before): [(720, '280', '273', '220'), (710, '273', '259', '220'), (700, '259', '252', '220')] ... 9
+ sweep grow 640->2560 frames 193 cell 700x1800: side 170->170, info 189->189, gw 220->2140, tx 272->272
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+ sweep shrink 2560->640 frames 193 cell 600x1500: side 170->170, info 192->192, gw 2140->220, tx 265->265
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+ sweep grow 640->2560 frames 193 cell 600x1500: side 170->170, info 192->192, gw 220->2140, tx 265->265
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+ sweep shrink 2560->640 frames 193 cell 850x2100: side 170->170, info 187->187, gw 2140->220, tx 282->282
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+ sweep grow 640->2560 frames 193 cell 850x2100: side 170->170, info 187->187, gw 220->2140, tx 282->282
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+== /tmp/qafe2-runs/lay_side_info_panel/work/gui.log
+ sweep shrink 2560->640 frames 193 cell 700x1800: side 196->170, info 280->189, gw 2027->220, tx 298->272
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): [(750, '196', '193', '227'), (740, '193', '183', '220'), (730, '183', '173', '220')] ... 4
+   info changes (win, from, to, gw before): [(720, '280', '273', '220'), (710, '273', '259', '220'), (700, '259', '252', '220')] ... 9
+ sweep grow 640->2560 frames 193 cell 700x1800: side 170->170, info 189->189, gw 220->2140, tx 272->272
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+ sweep shrink 2560->640 frames 193 cell 600x1500: side 170->170, info 192->192, gw 2140->220, tx 265->265
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+ sweep grow 640->2560 frames 193 cell 600x1500: side 170->170, info 192->192, gw 220->2140, tx 265->265
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+ sweep shrink 2560->640 frames 193 cell 850x2100: side 170->170, info 187->187, gw 2140->220, tx 282->282
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+ sweep grow 640->2560 frames 193 cell 850x2100: side 170->170, info 187->187, gw 220->2140, tx 282->282
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+== /tmp/qafe2-runs/lay_side_info_panel_split/work/gui.log
+ sweep shrink 2560->640 frames 193 cell 700x1800: side 196->170, info 280->168, gw 1014->220, tx 298->272
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): [(970, '196', '193', '224'), (960, '193', '183', '220'), (950, '183', '173', '220')] ... 4
+   info changes (win, from, to, gw before): [(940, '280', '273', '220'), (930, '273', '259', '220'), (920, '259', '252', '220')] ... 11
+ sweep grow 640->2560 frames 193 cell 700x1800: side 170->170, info 168->168, gw 220->1082, tx 272->272
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+ sweep shrink 2560->640 frames 193 cell 600x1500: side 170->170, info 168->168, gw 1082->220, tx 265->265
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+ sweep grow 640->2560 frames 193 cell 600x1500: side 170->170, info 168->168, gw 220->1082, tx 265->265
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+ sweep shrink 2560->640 frames 193 cell 850x2100: side 170->170, info 170->170, gw 1082->220, tx 282->282
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+ sweep grow 640->2560 frames 193 cell 850x2100: side 170->170, info 170->170, gw 220->1082, tx 282->282
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+== /tmp/qafe2-runs/lay_side_split/work/gui.log
+ sweep shrink 2560->640 frames 193 cell 700x1800: side 196->170, info 0->0, gw 1153->220, tx 298->272
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): [(690, '196', '192', '223'), (680, '192', '182', '220'), (670, '182', '172', '220')] ... 4
+   info changes (win, from, to, gw before): []  0
+ sweep grow 640->2560 frames 193 cell 700x1800: side 170->170, info 0->0, gw 220->1166, tx 272->272
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+ sweep shrink 2560->640 frames 193 cell 600x1500: side 170->170, info 0->0, gw 1166->220, tx 265->265
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+ sweep grow 640->2560 frames 193 cell 600x1500: side 170->170, info 0->0, gw 220->1166, tx 265->265
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+ sweep shrink 2560->640 frames 193 cell 850x2100: side 170->170, info 0->0, gw 1166->220, tx 282->282
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0
+ sweep grow 640->2560 frames 193 cell 850x2100: side 170->170, info 0->0, gw 220->1166, tx 282->282
+   tx moved with side constant: 0 []
+   side changes (win, from, to, gw before): []  0
+   info changes (win, from, to, gw before): []  0

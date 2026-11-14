@@ -1,0 +1,33 @@
+wait 1500
+probe window
+menu View Problems
+wait 400
+probe target card:panel
+resize 1440 1200 pt
+wait 300
+probe target card:panel
+resize 1440 700 pt
+wait 300
+probe target card:panel
+resize 1440 900 pt
+wait 300
+probe target card:panel
+mouse press @panel.action:max
+mouse release @panel.action:max
+wait 300
+probe target card:panel
+probe target card:editor
+resize 1440 1000 pt
+wait 300
+probe target card:panel
+mouse press @panel.action:max
+mouse release @panel.action:max
+wait 300
+probe target card:panel
+menu View Problems
+wait 300
+probe panel
+menu View Problems
+wait 300
+probe target card:panel
+quit

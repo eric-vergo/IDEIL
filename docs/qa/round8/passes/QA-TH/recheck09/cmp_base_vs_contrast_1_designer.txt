@@ -1,0 +1,13 @@
+row  1 text differs:
+   a:  [Undo] [Redo] [Cancel] [Save]  IDEiL Dark   Mode Dark|Light   Contrast ◂ Normal ▸   12 seeds · 0 overrides · 0 ✗
+   b:  [Undo] [Redo] [Cancel] [Save]  IDEiL Dark   Mode Dark|Light   Contrast ◂ High ▸   12 seeds · 111 overrides · 39 ✗
+row  1 cols 80-80 (1 cells, ' '): a fg=3994bc bg=14161a -> b fg=9d9fa5 bg=14161a
+row  2 text differs:
+   a:  ⌕ filter values  / 1 Palette 2 Editor 3 Syntax 4 Workbench 5 Widgets 6 Status and Git 7 Info and Panel 8 Terminal 9 Check
+   b:  ⌕ filter values  / 1 Palette 2 Editor ✗3 3 Syntax ✗7 4 Workbench ✗11 5 Widgets ✗4 6 Status ✗14 7 Info 8 Term 9 Check ✗39
+row 37 text differs:
+   a:  Color Theme: 1-9 pages, Enter a card, Esc closes
+   b:  122 slots were edited outside the designer (editor.text, …): their lines in the theme file are kept, as overrides
+row 37 cols 57-104 (11 cells, '           '): a fg=d2d5da bg=14161a -> b fg=d2d5da bg=14161a
+rows with different text: [1, 2, 37]
+rows with a colour/attribute change on the same character: [1, 37]

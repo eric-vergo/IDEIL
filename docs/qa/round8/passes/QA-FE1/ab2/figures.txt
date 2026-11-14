@@ -1,0 +1,3 @@
+l200   hwheel frames: n=80 median 4.3 p95 5.2 max 6.0 ms | live-resize frames: n=120 median 5.3 p95 14.0 max 14.4 ms | live interval n=118 median 6.6 p95 16.0 max 23.5 ms | sc max 34
+l200k  hwheel frames: n=80 median 28.5 p95 31.4 max 33.5 ms | live-resize frames: n=120 median 25.0 p95 30.9 max 38.7 ms | live interval n=119 median 26.3 p95 35.7 max 375.8 ms | sc max 285
+l2m    hwheel frames: n=11 median 411.5 p95 662.0 max 662.0 ms | live-resize frames: n=120 median 194.7 p95 200.9 max 222.9 ms | live interval n=119 median 196.3 p95 211.0 max 247.6 ms | sc max 285

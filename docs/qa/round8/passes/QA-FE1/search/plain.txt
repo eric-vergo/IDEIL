@@ -1,0 +1,334 @@
+resize 1440 900 pt
+expect 30000 tab = README.md
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type .
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type *
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type +
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type ?
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type (
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type )
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type [
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type ]
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type {
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type }
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type ^
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type $
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type |
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type \
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type zeta\
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type [abc
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type (s
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type a.b
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type \d
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type $x$
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type .*
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type ζ(s)
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type x ^ 2
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type \zeta
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type Ω
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type ∑'
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type Complex.exp (2 * π * I
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type theorem riemannZeta_one_sub {s : ℂ} (hs : ∀ (n : ℕ), s ≠ -n) (hs' : s ≠ 1) :
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu View Command Palette…
+expect 5000 overlay ~ pick
+type Search: Toggle Regular Expression
+key Enter
+wait 500
+expect 120000 search !~ running
+probe search
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type ^theorem\s
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type [abc
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type zeta\
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type \bzeta\b
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type (?i)ZETA
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type (a+)+$
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type ζ|ξ
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type ^$
+probe overlay
+key Enter
+wait 200
+expect 120000 search !~ running
+probe search
+probe message
+quit

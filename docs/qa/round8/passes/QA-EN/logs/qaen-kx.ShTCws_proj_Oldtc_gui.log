@@ -1,0 +1,21 @@
+expect ok: engine ~ external
+probe engine	external ✓ [v4.34.1 · Lean server]
+probe message	The Lean v4.34.1 worker for this file stopped with a fatal error (see the file's first error); a build or Restart Engine starts it again
+probe diags	1
+probe hovertext	none
+probe message	No hover information
+probe goals	No goals at cursor
+probe tab	Bad.lean
+probe line	def broken : Nat := 7
+probe dirty	false
+probe message	Saved /tmp/qaen-kx.ShTCws/proj/Oldtc/Bad.lean (4 lines)
+probe message	Build: exit 0 in 0.5 s, 0 errors
+probe panel	build 12
+probe message	Build: exit 0 in 0.5 s, 0 errors
+probe tab	Imp.lean
+probe panel	build 12
+probe engine	external ✓ [v4.34.1 · Lean server]
+expect ok: engine ~ external ✓
+probe diags	0
+expect ok: goals ~ 0 < n + n
+probe goals	n : Nat / h : 0 < n / ⊢ 0 < n + n

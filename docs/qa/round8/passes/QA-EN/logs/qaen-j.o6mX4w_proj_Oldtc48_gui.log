@@ -1,0 +1,16 @@
+expect ok: engine ~ supervised ✓
+probe engine	supervised ✓ (pid 65319)
+probe overlay	pick input "Open file (a click or Tab descends, Enter opens, Esc cancels)" /tmp/qaen-j.o6mX4w/proj/
+probe tab	Uses.lean
+probe file	/tmp/qaen-2p/beam/Beam436/Uses.lean
+expect ok: engine ~ external ✓
+probe engine	external ✓
+probe message	
+probe chrome	Uses.lean — proj | Explorer | proj | Oldtc48 | Basic.lean | gui.log | Uses.lean | lake-manifest.json | lakefile.lean | lean-toolchain | Oldtc48.lean |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | Outline | double_add | double_pos | quadruple | Uses.lean | Uses.lean | tmp | qaen-2p | beam | Beam436 | Uses.lean | IDEiL |  1  |  2 | /tmp/qaen-2p/beam/Beam436/Uses.lean | [2/2] | Ln 1, Col 1 | external ✓ | kernel: cpp (external) | check: n/a (external) | UTF-8 | LF |  Lean 4
+probe tab	Outline.lean
+probe file	/tmp/qaen-2p/old/Oldtc/Outline.lean
+expect ok: engine ~ external ✓
+probe engine	external ✓ [v4.36.0-rc2 · lean-beam]
+probe message	Lean v4.36.0-rc2 project, on its own Lean server with lean-beam. Kernel check, Verify, declaration marks and the audit need Lean 4.35.0.
+probe chrome	Outline.lean — proj | Explorer | proj | Oldtc48 | Basic.lean | gui.log | Uses.lean | lake-manifest.json | lakefile.lean | lean-toolchain | Oldtc48.lean |  |  |  |  |  |  |  |  |  |  |  |  |  | Outline | Oldtc | Pair | Lemmas | pair_fst | helper | instance : Inhabite… | example | Uses.lean | Uses.lean | Outline.lean | tmp | qaen-2p | old | Oldtc | Outline.lean | IDEiL |  1  |  3 | …/Outline.lean | [3/3] | Ln 1, Col 1 | external ✓ [v4.36.0-rc2 · lean-beam] | kernel: cpp (Lean v4.36.0-rc2) | check: n/a | UTF-8 | LF |  Lean 4 | Lean v4.36.0-rc2 project, on its own Lean server with | l
+ideil-gui: stopped by an internal error: ideil-gui script: no target 'tab:Uses.lean#1'

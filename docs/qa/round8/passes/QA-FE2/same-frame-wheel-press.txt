@@ -1,0 +1,17 @@
+# wheel and click in the same frame (editor, big5k.lean; Problems, 80 problems): drawn position, then the caret
+ft v=1 n=1 k=main sl=0 sc=0 cl=0 cc=0 ev=1 wv=- wh=- wrem=+0.00 sp=0 lp=- gw=726
+ft v=1 n=2 k=main sl=0 sc=0 cl=0 cc=0 ev=1 wv=- wh=- wrem=+0.00 sp=0 lp=- gw=1186
+ft v=1 n=180 k=main sl=0 sc=0 cl=0 cc=9 ev=2 wv=- wh=- wrem=+0.00 sp=0 lp=- gw=1186
+probe cursor	1:10
+ft v=1 n=216 k=main sl=2 sc=0 cl=3 cc=9 ev=3 wv=+0 wh=- wrem=+0.00 sp=5000 lp=- gw=1186
+probe cursor	4:10
+probe scroll	3
+ft v=1 n=252 k=main sl=5 sc=0 cl=11 cc=10 ev=3 wv=+0 wh=- wrem=+0.00 sp=10000 lp=- gw=1186
+probe cursor	12:11
+probe scroll	6
+ft v=1 n=202 k=main sl=0 sc=0 cl=2 cc=7 ev=3 wv=+0 wh=- wrem=+0.00 sp=0 lp=4400 gw=1186
+probe cursor	3:8
+ft v=1 n=250 k=main sl=0 sc=0 cl=2 cc=7 ev=1 wv=- wh=- wrem=+0.00 sp=0 lp=4400 gw=1186
+ft v=1 n=275 k=main sl=0 sc=0 cl=2 cc=7 ev=1 wv=- wh=- wrem=+0.00 sp=0 lp=4400 gw=1186
+ft v=1 n=299 k=main sl=0 sc=0 cl=5 cc=7 ev=3 wv=+0 wh=- wrem=+0.00 sp=0 lp=8800 gw=1186
+probe cursor	6:8

@@ -1,0 +1,16 @@
+resize 1440 900 pt
+wait 1500
+mouse click @tile:editor by 0 -390
+wait 300
+probe cursor
+mouse wheel @tile:editor by 0 0 1
+mouse click @tile:editor by 0 -390
+wait 300
+probe cursor
+probe scroll
+mouse wheel @tile:editor by 0 0 1
+mouse click @tile:editor by 0 -300
+wait 300
+probe cursor
+probe scroll
+quit

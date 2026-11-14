@@ -1,0 +1,34 @@
+QA-BN re-check of QA10-QABN-02 (product dist built at 91db8396 by bundle-app.sh --dmg --out /tmp/qabn-rc-prod; copies under /tmp/qabn-rc/v2; scratch HOME)
+$ python3 -I bytes.py slot <copy>/ideil 0.0.9-FORGED
+markers 1; slot at 136763608; b'0.0.1 (commi' -> b'0.0.9-FORGED'
+$ codesign --force --sign - <copy>/ideil
+<copy>/ideil: replacing existing signature
+$ codesign --verify --strict <copy>/ideil
+(exit 0)
+$ <copy>/ideil --version
+IDEiL 0.0.9-FORGEDt 91db8396d5ef, source 42bbadc34835, inputs 9324e1b91b2b, Lean 4.35.0, 2026-11-14)
+(exit 0)
+$ <original product>/ideil --version
+IDEiL 0.0.1 (commit 91db8396d5ef, source 42bbadc34835, inputs 9324e1b91b2b, Lean 4.35.0, 2026-11-14)
+$ <original product>/ideil --verify-build <copy>/IDEiL.app
+This build matches its build manifests.
+App: <copy>/IDEiL.app
+Identity: 0.0.1 (commit 91db8396d5ef, source 42bbadc34835, inputs 9324e1b91b2b, Lean 4.35.0, 2026-11-14)
+Terminal editor matches     ideil beside the app
+(exit 0)
+$ <copy>/ideil --verify-build   (the forged editor, its app beside it)
+This build matches its build manifests.
+App: /private<copy>/IDEiL.app
+Identity: 0.0.1 (commit 91db8396d5ef, source 42bbadc34835, inputs 9324e1b91b2b, Lean 4.35.0, 2026-11-14)
+Terminal editor matches     ideil beside the app
+(exit 0)
+
+== exit codes of ideil --verify-build (the original product editor) on each copy
+append: This build matches its build manifests. / Terminal editor matches ideil beside the app
+flipslot: This build matches its build manifests. / Terminal editor matches ideil beside the app
+flipcode: This build differs from its build manifests: 1 problem. / Terminal editor differs 
+flipsig: This build matches its build manifests. / Terminal editor matches ideil beside the app
+append: 8 zero bytes appended, not re-signed: codesign --verify --strict 'main executable failed strict validation'; ideil --version runs (exit 0); verify exit 0
+flipslot: slot byte 0x30->0x31, not re-signed: codesign 'invalid signature (code or signature have been modified)'; ideil --version exit 137 and --help exit 137 (SIGKILL); verify exit 0, matches
+flipsig: a byte in the middle of the signature (dataoff 217330256, datasize 442736 = 0.20% of the file), not re-signed: codesign invalid; verify exit 0, matches
+flipcode (control): a byte of the usage text, re-signed: verify exit 1, 'ideil (beside the app): changed'

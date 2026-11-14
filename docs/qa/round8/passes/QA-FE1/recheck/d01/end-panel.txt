@@ -1,0 +1,9 @@
+resize 1440 900 pt
+wait 1500
+key C-End
+wait 600
+probe message
+menu View Toggle Panel
+wait 600
+probe message
+quit

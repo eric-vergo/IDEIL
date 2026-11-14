@@ -1,0 +1,3 @@
+FAIL [Probe.lean] recovered: checked again, the goal is back: idle true none
+FAIL pool: Back shows the first file's diagnostics again, without elaborating it: 52 ms #[external ⟳, external ✓ [v4.34.1 · Lean server]] #[2]
+engine tests: 27 passed, 2 failed

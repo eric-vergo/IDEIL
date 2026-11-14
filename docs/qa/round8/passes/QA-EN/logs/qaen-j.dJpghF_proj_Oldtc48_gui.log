@@ -1,0 +1,11 @@
+expect ok: engine ~ ✓
+probe engine	supervised ✓ (pid 37800)
+probe cursor	3:16
+expect ok: tab = Prelude.lean
+probe file	/Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/src/lean/Init/Prelude.lean
+probe cursor	1357:11
+probe tab	Prelude.lean
+probe cursor	1357:11
+probe message	Trust Prelude.lean? Its code runs when IDEiL checks it (Trust / Stay restricted)
+probe tab	Uses.lean
+probe chrome	Uses.lean — proj | Explorer | proj | Oldtc48 | Basic.lean | gui.log | Uses.lean | lake-manifest.json | lakefile.lean | lean-toolchain | Oldtc48.lean |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | Outline | quad | quad_pos | bad | Uses.lean | Prelude.lean | Lean InfoView | Uses.lean:… | Expected type | All Messages (2) | Restart File | Oldtc48 | Uses.lean | quad | IDEiL |  1  |  1 | /tmp/qaen-j.dJpghF/proj/Oldtc48/Uses.lean | [1/2] | Ln 3, Col 16 | supervised ✓ | kernel: cpp | check: - | Spaces: 2 | UTF-8 | LF |  Lean 4

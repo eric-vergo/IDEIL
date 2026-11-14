@@ -1,0 +1,8 @@
+STAMP1 first frame +142 ms after the line was printed; next [643, 1144, 1646]
+STAMP2 first frame +117 ms after the line was printed; next [618, 1120, 1621]
+STAMP3 first frame +33 ms after the line was printed; next [534, 1034, 1535]
+STAMP4 first frame +8 ms after the line was printed; next [509, 1010, 1512]
+STAMP5 first frame +463 ms after the line was printed; next [964, 1465, 1965]
+STAMP6 first frame +384 ms after the line was printed; next [885, 1387, 1889]
+STAMP7 first frame +294 ms after the line was printed; next [796, 1298, 1799]
+STAMP8 first frame +226 ms after the line was printed; next [727, 1230, 1730]

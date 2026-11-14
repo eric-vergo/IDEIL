@@ -1,0 +1,113 @@
+probe webtabs	1 http://127.0.0.1:42385/4949fea2c27373db86aafb9fb0491b4f/; 2 http://127.0.0.1:44595/9fa01ba1c4cd1ca9094f39b0df7a7fba/
+bp=http://127.0.0.1:42385/4949fea2c27373db86aafb9fb0491b4f/ dc=http://127.0.0.1:44595/9fa01ba1c4cd1ca9094f39b0df7a7fba/
+== http://127.0.0.1:42385/4949fea2c27373db86aafb9fb0491b4f/
+index                                                        200 910 | <!DOCTYPE html><html><head><meta charset="utf-8"><title>B8 
+no token                                                     403 14 | 403 Forbidden
+no token index                                               403 14 | 403 Forbidden
+wrong token                                                  403 14 | 403 Forbidden
+token uppercase                                              403 14 | 403 Forbidden
+token prefix only                                            403 14 | 403 Forbidden
+dotdot                                                       403 14 | 403 Forbidden
+dotdot enc                                                   403 14 | 403 Forbidden
+dotdot enc slash                                             403 14 | 403 Forbidden
+dotdot dbl enc                                               404 14 | 404 Not Found
+dotdot backslash                                             403 14 | 403 Forbidden
+dotdot books sib                                             403 14 | 403 Forbidden
+reference dotdot                                             403 14 | 403 Forbidden
+overlong utf8 dot                                            400 16 | 400 Bad Request
+null byte                                                    403 14 | 403 Forbidden
+symlink /etc/hosts                                           403 14 | 403 Forbidden
+ref symlink hosts                                            404 14 | 404 Not Found
+symlink to proj                                              403 14 | 403 Forbidden
+absolute in path                                             404 14 | 404 Not Found
+double slash                                                 200 910 | <!DOCTYPE html><html><head><meta charset="utf-8"><title>B8 
+space dir                                                    200 7 | spaced
+non-utf8 file                                                200 2 | 
+query/fragment                                               200 910 | <!DOCTYPE html><html><head><meta charset="utf-8"><title>B8 
+host evil                                                    403 14 | 403 Forbidden
+host localhost                                               200 910 | <!DOCTYPE html><html><head><meta charset="utf-8"><title>B8 
+host 127.0.0.2                                               403 14 | 403 Forbidden
+host no port                                                 403 14 | 403 Forbidden
+origin foreign                                               403 14 | 403 Forbidden
+origin null                                                  403 14 | 403 Forbidden
+sec-fetch cross                                              403 14 | 403 Forbidden
+sec-fetch same-site                                          200 910 | <!DOCTYPE html><html><head><meta charset="utf-8"><title>B8 
+POST                                                         405 23 | 405 Method Not Allowed
+PUT                                                          405 23 | 405 Method Not Allowed
+DELETE                                                       405 23 | 405 Method Not Allowed
+OPTIONS                                                      405 23 | 405 Method Not Allowed
+TRACE                                                        405 23 | 405 Method Not Allowed
+HEAD                                                         200 0 | HTTP/1.1 200 OKContent-Type: text/html; charset=utf-8Con
+CONNECT-ish                                                  405 23 | 405 Method Not Allowed
+headers:
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+Content-Length: 910
+Accept-Ranges: bytes
+Cache-Control: no-cache
+Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'; frame-ancestors 'none'
+X-Content-Type-Options: nosniff
+Connection: close
+Server: ideil
+
+== http://127.0.0.1:44595/9fa01ba1c4cd1ca9094f39b0df7a7fba/
+index                                                        200 1527 | <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+no token                                                     403 14 | 403 Forbidden
+no token index                                               403 14 | 403 Forbidden
+wrong token                                                  403 14 | 403 Forbidden
+token uppercase                                              403 14 | 403 Forbidden
+token prefix only                                            403 14 | 403 Forbidden
+dotdot                                                       403 14 | 403 Forbidden
+dotdot enc                                                   403 14 | 403 Forbidden
+dotdot enc slash                                             403 14 | 403 Forbidden
+dotdot dbl enc                                               404 14 | 404 Not Found
+dotdot backslash                                             403 14 | 403 Forbidden
+dotdot books sib                                             403 14 | 403 Forbidden
+reference dotdot                                             403 14 | 403 Forbidden
+overlong utf8 dot                                            400 16 | 400 Bad Request
+null byte                                                    403 14 | 403 Forbidden
+symlink /etc/hosts                                           404 14 | 404 Not Found
+ref symlink hosts                                            403 14 | 403 Forbidden
+symlink to proj                                              404 14 | 404 Not Found
+absolute in path                                             404 14 | 404 Not Found
+double slash                                                 200 1527 | <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+space dir                                                    404 14 | 404 Not Found
+non-utf8 file                                                404 14 | 404 Not Found
+query/fragment                                               200 1527 | <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+host evil                                                    403 14 | 403 Forbidden
+host localhost                                               200 1527 | <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+host 127.0.0.2                                               403 14 | 403 Forbidden
+host no port                                                 403 14 | 403 Forbidden
+origin foreign                                               403 14 | 403 Forbidden
+origin null                                                  403 14 | 403 Forbidden
+sec-fetch cross                                              403 14 | 403 Forbidden
+sec-fetch same-site                                          200 1527 | <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+POST                                                         405 23 | 405 Method Not Allowed
+PUT                                                          405 23 | 405 Method Not Allowed
+DELETE                                                       405 23 | 405 Method Not Allowed
+OPTIONS                                                      405 23 | 405 Method Not Allowed
+TRACE                                                        405 23 | 405 Method Not Allowed
+HEAD                                                         200 0 | HTTP/1.1 200 OKContent-Type: text/html; charset=utf-8Con
+CONNECT-ish                                                  405 23 | 405 Method Not Allowed
+headers:
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+Content-Length: 1527
+Accept-Ranges: bytes
+Cache-Control: no-cache
+Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'; frame-ancestors 'none'
+X-Content-Type-Options: nosniff
+Connection: close
+Server: ideil
+
+non-utf8 head                            HTTP/1.1 400 Bad Request..Content-Type: text/plain; charset=utf-8..Content-Length: 16..Content-Security-Policy: default-
+http/1.0 no host                         HTTP/1.1 403 Forbidden..Content-Type: text/plain; charset=utf-8..Content-Length: 14..Content-Security-Policy: default-sr
+absolute-form uri                        HTTP/1.1 403 Forbidden..Content-Type: text/plain; charset=utf-8..Content-Length: 14..Content-Security-Policy: default-sr
+two hosts                                HTTP/1.1 200 OK..Content-Type: text/html; charset=utf-8..Content-Length: 910..Accept-Ranges: bytes..Cache-Control: no-ca
+garbage                                  HTTP/1.1 400 Bad Request..Content-Type: text/plain; charset=utf-8..Content-Length: 16..Content-Security-Policy: default-
+huge header 70KB                         HTTP/1.1 200 OK..Content-Type: text/html; charset=utf-8..Content-Length: 910..Accept-Ranges: bytes..Cache-Control: no-ca
+LF-only line ends                        HTTP/1.1 400 Bad Request..Content-Type: text/plain; charset=utf-8..Content-Length: 16..Content-Security-Policy: default-
+slow trickle: closed after 17 s, answer: 
+request while 60 idle connections                            503 24 | 503 Service Unavailable
+request after the idle ones                                  200 910 | <!DOCTYPE html><html><head><meta charset="utf-8"><title>B8 
+DONE

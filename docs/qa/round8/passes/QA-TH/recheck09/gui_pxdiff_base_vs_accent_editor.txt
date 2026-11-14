@@ -1,0 +1,2 @@
+size (2880, 1800) differing pixels: 936
+  y  880- 889 pt: x  802..1091 pt, 936 px

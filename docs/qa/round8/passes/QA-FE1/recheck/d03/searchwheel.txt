@@ -1,0 +1,36 @@
+resize 1500 900 pt
+wait 2000
+menu Edit Find in Files…
+expect overlay ~ pick
+type omega
+key Enter
+expect 20000 search ~ omega
+expect 60000 search !~ running
+probe search
+wait 1000
+mouse wheel 60 42 3
+idle 300
+mouse wheel 60 42 3
+idle 300
+mouse wheel 60 42 3
+idle 300
+mouse wheel 60 42 3
+idle 300
+mouse wheel 60 42 3
+idle 300
+mouse wheel 60 42 3
+idle 300
+mouse wheel 60 42 3
+idle 300
+mouse wheel 60 42 3
+idle 300
+mouse wheel 60 42 3
+idle 300
+mouse wheel 60 42 3
+idle 300
+mouse wheel 60 42 3
+idle 300
+mouse wheel 60 42 3
+idle 300
+probe search
+quit

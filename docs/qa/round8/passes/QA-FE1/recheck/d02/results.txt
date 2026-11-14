@@ -1,0 +1,30 @@
+# defect 02 re-check, build 9e5ab6b3 test build, hidden instances (gui-drive.sh, folder argument), fresh scratch HOME each
+## Find in Files on /tmp/pnt7-qafe1 (APFS copy of /tmp/pnt7), README.md open (plain.txt)
+probe search	Ω 48 case=smart word=false regex=false
+probe search	Δ 1403 case=smart word=false regex=false
+probe search	Γ 502 case=smart word=false regex=false
+probe search	ω 48 case=smart word=false regex=false
+## truth (python3 -I docs/research/round7/s1/search_truth.py /tmp/pnt7-qafe1 plain ...)
+plain Ω hits 11 files 3 first PrimeNumberTheoremAnd/Consequences.lean 6
+plain Δ hits 21 files 4 first PrimeNumberTheoremAnd/IEANTN/Goldbach.lean 9
+plain Γ hits 304 files 16 first PrimeNumberTheoremAnd/Backlund/ZeroCountCrude.lean 25
+plain ω hits 48 files 9 first PrimeNumberTheoremAnd/BrunTitchmarsh.lean 1
+plain δ hits 1403 files 24 first PrimeNumberTheoremAnd/Consequences.lean 31
+plain γ hits 502 files 23 first PrimeNumberTheoremAnd/Backlund/ZeroCountCrude.lean 25
+## Replace in Files Γ -> G, a.lean '-- Γ and γ' closed (disk path): replace-closed.txt
+probe search	Γ 2 case=smart word=false regex=false
+probe overlay	dialog Replace in Files [Replace 2, Cancel]
+probe message	Replaced 2 matches in 1 file
+a.lean after: -- G and G
+## the same with a.lean open (buffer path, then Cmd-S): replace-open.txt
+probe search	Γ 2 case=smart word=false regex=false
+probe overlay	dialog Replace in Files [Replace 2, Cancel]
+probe message	Replaced 2 matches in 1 file
+probe line	-- G and G
+a.lean after: -- G and G
+## find bar on '-- Γ and γ' / '-- Ω and ω' (findbar.txt; second probe with regex on)
+probe find	Γ 1/2 case=smart word=false regex=false
+probe find	Γ 1/2 case=smart word=false regex=true
+probe find	Ω 1/2 case=smart word=false regex=false
+## Lean 4.35 Char.isUpper on Ω Δ Γ É A, and Ω.toLower == ω (isupper.lean)
+[false, false, false, false, true, false]

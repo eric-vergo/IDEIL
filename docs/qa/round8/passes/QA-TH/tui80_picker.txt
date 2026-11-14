@@ -1,0 +1,24 @@
+ te.lean  Color Theme                                                           
+ [Save]  IDEiL Dark ● edited   Mode Dark|Light   Contrast ◂ Normal ▸   0 ✗      
+ ⌕ / ◂ Palette 1/9 ▸                                                            
+ NEUTRAL                                                                        
+· Background                                                   ■■ #14161A       
+ Background seed                  [✓][✗]                                        
+                                                                                
+                ▲           new   old   d                                       
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+     ◆◂                                                                         
+                                                               ■■ #B5CEA8 10.66 
+ ◂R 20 ▸ ◂G 22 ▸ ◂B 26 ▸ #14161A                               ■■ #D2A8FF 9.30  
+ [B]old [I]talic [U]nderline [R]everse  ■■ Warning ■■ Info ■■ Success           
+ [OK]  [Cancel]  [Default]   Tab ←→      Function ■■ Attribute ■■ Variable      
+LADDER S0■■  S1■■  S2■■  S3■■  S4■■  S5■■  S6■■  K1■■  K2■■  K3■■  SH■■         
+       1.00  1.06  1.12  1.18  1.31  1.56  1.85  2.42  2.71  3.00  1.12         
+ editor.text: pick a colour (Tab next field, Enter applies, Esc restores)       
+                                                                    F1 commands 
+IDEiL  Color Theme [read-only]  Ln 1, Col 1  | engine: - (read-only)            

@@ -1,0 +1,25 @@
+resize 1440 900 pt
+expect 90000 diags = 80
+menu View Problems
+expect 5000 panel ~ problems
+wait 500
+move @tile:panel by -300 0
+wait 200
+mouse wheel @tile:panel by -300 0 1
+wait 400
+shot p7_before_top.png
+probe cursor
+mouse click @tile:panel by -300 -92
+wait 400
+shot p7_after_top.png
+probe cursor
+move @tile:panel by -300 0
+wait 200
+mouse wheel @tile:panel by -300 0 1
+wait 400
+shot p7_before_whole.png
+mouse click @tile:panel by -300 -6
+wait 400
+shot p7_after_whole.png
+probe cursor
+quit

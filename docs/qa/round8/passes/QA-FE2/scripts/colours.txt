@@ -1,0 +1,80 @@
+resize 1440 900 pt
+expect 30000 lines = 500001
+wait 2000
+key C-g
+expect 3000 overlay ~ pick
+type 200000
+key Enter
+wait 150
+shot c_200000_early.png
+wait 9000
+shot c_200000_late.png
+key C-g
+expect 3000 overlay ~ pick
+type 150100
+key Enter
+wait 150
+shot c_150100_early.png
+wait 9000
+shot c_150100_late.png
+key C-g
+expect 3000 overlay ~ pick
+type 350200
+key Enter
+wait 150
+shot c_350200_early.png
+wait 9000
+shot c_350200_late.png
+key C-g
+expect 3000 overlay ~ pick
+type 400150
+key Enter
+wait 150
+shot c_400150_early.png
+wait 9000
+shot c_400150_late.png
+key C-g
+expect 3000 overlay ~ pick
+type 450000
+key Enter
+wait 150
+shot c_450000_early.png
+wait 9000
+shot c_450000_late.png
+key C-g
+expect 3000 overlay ~ pick
+type 100002
+key Enter
+wait 150
+shot c_100002_early.png
+wait 9000
+shot c_100002_late.png
+key C-g
+expect 3000 overlay ~ pick
+type 100000
+key Enter
+wait 300
+probe line
+key Home
+key S-End
+key BS
+wait 100
+probe line
+key C-g
+expect 3000 overlay ~ pick
+type 200000
+key Enter
+wait 150
+shot d_200000_early.png
+wait 9000
+shot d_200000_late.png
+key s-z
+wait 300
+probe line
+key C-g
+expect 3000 overlay ~ pick
+type 200000
+key Enter
+wait 9000
+shot u_200000_late.png
+quit

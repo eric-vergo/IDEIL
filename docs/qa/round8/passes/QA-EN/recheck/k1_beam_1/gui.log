@@ -1,0 +1,20 @@
+ideil-gui: background instance (IDEIL_GUI_BACKGROUND=1): never active, windows off-screen
+expect ok: engine ~ external ✓
+expect ok: goals ~ 0 < double n
+probe goals	n : Nat / h : 0 < n / ⊢ 0 < double n
+probe engine	external ✓ [v4.36.0-rc2 · lean-beam]
+probe cursor	10:3
+probe engine	external ✓ [v4.36.0-rc2 · lean-beam]
+probe diags	1
+probe message	The Lean v4.36.0-rc2 worker for this file stopped with a fatal error (see the file's first error); a build or Restart Engine starts it again
+probe cursor	6:3
+probe goals	n : Nat / h : 0 < n / ⊢ 0 < double n
+probe engine	external ✓ [v4.36.0-rc2 · lean-beam]
+probe message	
+probe chrome	Uses.lean — proj | Explorer | proj | Beam436 | Basic.lean | Broken.lean | gui.log | Uses.lean | Beam436.lean | lake-manifest.json | lakefile.toml | lean-toolchain |  |  |  |  |  |  |  |  |  |  |  |  |  | Outline | double_add | double_pos | quadruple | Uses.lean | Lean InfoView | Uses.lean:… | Tactic state | 1 goal | All Messages (1) | Restart File | Beam436 | Uses.lean | double_add | IDEiL |  0  |  1 | …/proj/Beam436/Uses.lean | Ln 6, Col 3 | external ✓ [v4.36.0-rc2 · lean-beam] | kernel: cpp (Lean v4.36.0-rc2) | check: n/a
+probe cursor	6:3
+probe goals	n : Nat / h : 0 < n / ⊢ 0 < double n
+probe engine	external ✓ [v4.36.0-rc2 · lean-beam]
+expect ok: goals ~ double (a + b)
+probe goals	a b : Nat / ⊢ double (a + b) = double a + double b
+probe engine	external ✓ [v4.36.0-rc2 · lean-beam]

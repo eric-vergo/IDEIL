@@ -1,0 +1,12 @@
+COMMAND    PID USER   FD     TYPE          FILE-FLAG             DEVICE  SIZE/OFF                NODE NAME
+ideil-eng 2169 eric    0     PIPE                    0x645630d577992bdd     16384                     ->0xc498b694a93f942d
+ideil-eng 2169 eric    1     PIPE                    0xbf1d76f31fde5fe8     16384                     ->0x2fd8eef6b578d5c4
+ideil-eng 2169 eric    2     PIPE                    0x754f49419c3dc067     16384                     ->0x92aba404f20951a5
+ideil-eng 2169 eric    3u  KQUEUE          R,W;CF,CX                                                  count=0, state=0xa
+ideil-eng 2169 eric    4     PIPE                    0xc0353effa5405751     16384                     ->0x51b12f198ece6e71
+ideil-eng 2169 eric    5     PIPE                    0x51b12f198ece6e71     16384                     ->0xc0353effa5405751
+ideil-eng 2169 eric    6r     DIR               R;CX               1,14       704                   2 /
+ideil-eng 2169 eric    8r     REG               R;SH               1,14    359928 1152921500312133335 /System/Library/Extensions/AppleMetalOpenGLRenderer.bundle/Contents/Resources/default.metallib
+ideil-eng 2169 eric    9r     REG               R;SH               1,14     36296 1152921500312133333 /System/Library/Extensions/AppleMetalOpenGLRenderer.bundle/Contents/Resources/PixelConverter.metallib
+ideil-eng 2169 eric   11u     REG         R,W,LCK;SH               1,14     81920           252761455 /private/var/folders/6g/hmq09sjs1y1d46q6159d9x340000gn/C/com.apple.metal/16777235_498/functions1.data
+ideil-eng 2169 eric   12u     REG R,W,LCK,0x10000;SH               1,14      2172           263975832 /private/var/folders/6g/hmq09sjs1y1d46q6159d9x340000gn/C/com.apple.metal/16777235_498/functions1.list

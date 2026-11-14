@@ -1,0 +1,8 @@
+row  0 text differs:
+   a: ✓✓ 1  theorem t : True := trivial
+   b:    1 ▎theorem t : True := trivial
+row 39 text differs:
+   a: IDEiL  /tmp/qath-r09/te.lean  Ln 1, Col 1  | supervised ✓ (pid 86931) | kernel: cpp | check: con-leche ✓ 3 (54 ms) | F1 commands
+   b: IDEiL  /tmp/qath-r09/te.lean  Ln 1, Col 1  | supervised ⟳ L1 (pid 89177) | kernel: cpp | check: - | F1 commands
+rows with different text: [0, 39]
+rows with a colour/attribute change on the same character: []

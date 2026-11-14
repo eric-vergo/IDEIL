@@ -1,0 +1,27 @@
+# QA-EN: Rename Symbol on Lean 4.3.0, whose server has no textDocument/rename
+resize 140 36
+expect 240000 engine ~ external ✓
+key C-g
+type 3:6
+key Enter
+menu Lean Rename Symbol
+wait 500
+key BS
+key BS
+key BS
+key BS
+type quadz
+key Enter
+wait 300
+probe message
+wait 1500
+probe message
+shot rename43.png
+wait 5000
+probe message
+probe line
+key s-k
+key s-i
+wait 3000
+probe hovertext
+quit

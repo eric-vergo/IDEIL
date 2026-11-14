@@ -1,0 +1,24 @@
+# debug: what does F12 on Nat do on this route
+resize 160 40
+expect 240000 engine ~ ✓
+wait 5000
+probe engine
+probe diags
+probe message
+key C-g
+type 3:16
+key Enter
+probe cursor
+probe line
+key s-k
+key s-i
+wait 4000
+probe hovertext
+key Esc
+key F12
+wait 6000
+probe tab
+probe file
+probe message
+probe cursor
+quit

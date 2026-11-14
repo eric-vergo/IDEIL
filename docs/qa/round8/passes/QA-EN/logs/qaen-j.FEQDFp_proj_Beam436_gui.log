@@ -1,0 +1,21 @@
+expect ok: engine ~ external ✓
+probe engine	external ✓ [v4.36.0-rc2 · lean-beam]
+probe message	Lean v4.36.0-rc2 project, on its own Lean server with lean-beam. Kernel check, Verify, declaration marks and the audit need Lean 4.35.0.
+probe chrome	Uses.lean — proj | Explorer | proj | Beam436 | Basic.lean | Broken.lean | gui.log | Uses.lean | Beam436.lean | lake-manifest.json | lakefile.toml | lean-toolchain |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | Outline | double_add | double_pos | quadruple | Uses.lean | Beam436 | Uses.lean | IDEiL |  0  |  1 | …/proj/Beam436/Uses.lean | Ln 1, Col 1 | external ✓ [v4.36.0-rc2 · lean-beam] | kernel: cpp (Lean v4.36.0-rc2) | check: n/a | LF |  Lean 4 | Lean v4.36.0-rc2 project, on its own Lean server with | lean-beam. Kernel check, Verify, declaration marks and the | audit need Lean
+expect ok: chrome ~ Try exact? here
+probe overlay	pick symbols  | Quick Fix (Enter applies, Esc closes)
+probe overlay	none
+probe chrome	Uses.lean — proj | Explorer | proj | Beam436 | Basic.lean | Broken.lean | gui.log | Uses.lean | Beam436.lean | lake-manifest.json | lakefile.toml | lean-toolchain |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | Outline | double_add | double_pos | quadruple | Uses.lean | Lean InfoView | Uses.lean:… | Tactic state | 1 goal | All Messages (1) | Restart File | Beam436 | Uses.lean | double_pos | IDEiL |  0  |  1 | …/proj/Beam436/Uses.lean | Ln 10, Col 3 | external ✓ [v4.36.0-rc2 · lean-beam] | kernel: cpp (Lean v4.36.0-rc2) | check: n/a | LF |  Lean 4 | exact? found nothing
+probe line	  sorry
+probe message	
+probe dirty	true
+expect ok: goals ~ double (a + b)
+probe goals	a b : Nat / ⊢ double (a + b) = double a + double b
+probe message	
+probe line	
+probe overlay	pick files #double
+expect ok: panel ~ scratch
+probe scratchrows	cmd: #eval double 21 / ok: 42
+probe scratchrows	cmd: #eval double 21 / ok: 42 / cmd: def zz := 3 / ok: (no output) / cmd: #eval zz / err: Unknown identifier `zz`
+probe engine	external ✓ [v4.36.0-rc2 · lean-beam]
+probe message	

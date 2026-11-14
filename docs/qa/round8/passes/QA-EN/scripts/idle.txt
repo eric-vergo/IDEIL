@@ -1,0 +1,8 @@
+# QA-EN: idle CPU after the check on the external route
+resize 140 36
+expect 240000 engine ~ external ✓
+wait 3000
+probe engine
+idle 30000
+probe engine
+quit

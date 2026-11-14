@@ -1,0 +1,7 @@
+# QA10-QAFE2-09 re-check: Replace All on the 500,001-line file (flows/p9_repl.txt = the original repl.txt), hidden, IDEIL_CHROME=on
+expect ok: lines = 500001
+expect ok: find !~ closed
+probe find	Nat 1/10000+ case=smart word=false regex=false
+probe message	Replaced 10000 occurrences, 1/10000+ left
+probe find	Nat 1/10000+ case=smart word=false regex=false
+saved file: 500001 lines; ': Int :=' 10000; ': Nat :=' 490001; last replaced: 10000:def f9999 : Int := 9999 -- n
