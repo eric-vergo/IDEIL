@@ -127,7 +127,17 @@ a preview's toolbar row is the tile's `fixed` row, which stays in place over the
 it. Their rows after the area are drawn in the frame's one pass ({name}`Ideil.UI.withRowsAfter`). A
 hover scrolls its laid-out contents by points; the GUI shell gives it its scroll range before the
 reducer moves it ({name}`Ideil.UI.PxHover.wheelEvents`). The sliders of the surfaces that scroll by
-points sit at their exact share of the position ({name}`Ideil.UI.PxScroll.thumbY`). A press on the
+points sit at their exact share of the position ({name}`Ideil.UI.PxScroll.thumbY`), and they move
+by points too: `PxScroll.position?` gives a pane's position and deepest position in hundredths of a
+point, `posAt` is `thumbY`'s inverse, and `setPos`, `press` and `dragTo` make a thumb drag follow
+the pointer exactly and a track press centre the thumb on the press and hold it for a drag (VS
+Code's default, `editor.scrollbar.scrollByPage` off; `Scrollbar.jump` is the cell rule). The
+sliders drawn over the overlays (a hover, the completion list, the key reference) are the same
+(`PxScroll.Overlay`, `overlaySliders`, `setOverlay`, `overlayEvents`), held by
+`State.scrollbarMousePt`, `State.sbGrabPt?` and `State.overlayDrag?`; cell events keep the cell
+rules. A press on a row of a list the wheel scrolled selects it without moving the list
+(`State.panelSelect` and `PanelState.setSel` keep the wheel's view while the selected row is drawn;
+`PanelState.select` drops it; the theme designer's list keeps it with `State.holdListView`). A press on the
 row a list shows in part under its last whole row is that row's: the hit map gives the last whole
 row's cell and marks the event with how many rows after it the point is ({name}`Ideil.Term.Mouse`'s
 `nextRow`), and each surface's reducer counts that many rows more.
@@ -153,8 +163,22 @@ panel's tile moved up by the part of a line ({name}`Ideil.UI.BuildPanel.subShown
 ({name}`Ideil.UI.panelRowsAfter`); the Library page scrolls as one page, as the Welcome page
 ({name}`Ideil.UI.PxLibrary.scrollH`, {name}`Ideil.UI.Library.subShown`).
 
+Two normal forms keep what is drawn and what a press reads the same. Every position kept as a row
+and a part of it (each tab's editor and infoview position, the build output's, the completion
+list's, the scratchpad output's) is brought below the row height before every frame
+(`State.normRowSubs`, with `State.resplit`, in `Ideil.UI.State.Layout`; also run by the reducer's
+`resize` and by the shell's `pxSync` when the cell height changes), so a zoom in or out moves the
+line on by the whole rows of the offset. And a panel list's wheel view is brought to its normal form
+against the list before every frame (`State.panelViewNorm` in `prepareFrame`: within the body's
+deepest position, the tab's cell scroll at its first row); a list that is replaced (a new search,
+references answered again, an audit or a Sorries refresh) is shown from its top
+(`PanelState.dropView`). A batch of events is applied with the pointer's buttons first
+(`App.pointerFirst`: the button events before the wheel events held since the last other event), so
+a press in a batch with wheel turns acts on the row that was drawn.
+
 Three more lists scroll by points with the same pair. The OUTLINE section keeps its first symbol row
-and the points of it scrolled out (`State.outlineSub`, read through
+(it does not follow the cursor, as VS Code's Outline view with Follow Cursor off:
+`Chrome.outlineScroll`) and the points of it scrolled out (`State.outlineSub`, read through
 {name}`Ideil.UI.Chrome.outlineSub` and {name}`Ideil.UI.PxSide.outlineSub`, rows of 22 points moved
 by `RowScroll.move`); {name}`Ideil.UI.PxSide.sidebarOps` draws the symbol rows moved up and the row
 after them in part ({name}`Ideil.UI.PxSide.outlineAfter?`), clipped to
@@ -240,6 +264,20 @@ theme colours (the theme's slots name VS Code's keys, {ref "arch-ui-themes"}[The
   {api}`Ideil.UI.PxDialog` (dialogs and the notification toasts the message line becomes),
   {api}`Ideil.UI.PxHover` (the hover and the suggest widget), {api}`Ideil.UI.PxFind` (the find
   widget), {api}`Ideil.UI.PxHelp` (the key reference).
+
+A dialog wraps its text by measured width (`PxDialog.wrapPt`, `bodyLines`, a word longer than a
+line broken between its characters), grows with it up to the window less 20 points above and below
+(`margin`, `chromeH`, `lineH`) and then scrolls with the wheel (`Dialog.scroll`, `scrollMax`,
+`Wheel.Surface.dialog`) and shows a slider (`VLine`); table rows keep their columns (`Dialog.stops`,
+in characters, `rowCells?`, `colGap`, `minCol`; Verify This Build's `Report.groupStops`), and the
+cell dialog keeps its own geometry (`Geo.lines`, `top`, `shown`). The find widget narrows as VS
+Code's ({name}`Ideil.UI.PxFind.fit`, a {name}`Ideil.UI.PxFind.Fit`: no match count at an editor 447
+points wide or less, 257 points wide at 378 or less, 170 wide without the arrows, the toggles and the
+replace buttons at 328 or less), its buttons placed from the box's right, inside its editor group.
+The cursor line's outline (`editor.currentLineBorder`) is four `hline` / `vline` decorations whose
+left edge is the gutter's last point, so it never covers the text; a decoration at `default` is
+painted in `chrome.borderLine`, so `ThemePalette.solidBg` resolves a `default` background to the
+palette's colour and an unset border draws no visible edge.
 
 Most surfaces draw *over* cells that the cell views still fill: the tab strip's tabs are the cell
 tab bar's tabs, each given as many cells as its pixel width needs, so a point over a pixel tab is

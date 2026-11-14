@@ -118,7 +118,17 @@ layers that the terminal ignores and the GUI draws, in this order, over the cell
   {name}`Ideil.Term.ChromeOp.translate` moves any operation by a signed offset: one wholly outside
   the window is dropped (judged by {name}`Ideil.Term.ChromeOp.bounds`, which may overstate an
   operation's extent but never understates it), one partly outside is kept for the clip to cut, a
-  clip is moved and never dropped, so its matching unclip still pairs with it.
+  clip is moved and never dropped, so its matching unclip still pairs with it. Coordinates are
+  bounded before they reach the backend (`ChromeOp.fitSub`, with `ChromeOp.subBound`): an operation
+  past 2^30 hundredths of a point is dropped and a rule is cut to the bound; `IdeilGui.drawChrome`
+  applies it, again after a `shift` moves an operation in its fields, and `subWord` saturates.
+
+  Cells written from text IDEiL did not write go through {name}`Ideil.Term.Screen.safeChar` (a C0
+  or C1 control as its picture or `�`, a bidirectional or invisible character as its marker), and
+  the pixel chrome's text through `Screen.safeTextChar`, which also shows the spaces other than
+  U+0020 that VS Code boxes as `␣` (`Invisible.isOtherSpace`, `Invisible.spaceMarker`).
+  `Screen.putStr`, `Layout.ellipsize` and `UiMetrics.ellipsize` read their text once, and only up to
+  what they write, so a very long line costs what is shown.
 
 The terminal shell renders the cells and the cursor and nothing else, so a view that draws its
 chrome as `ChromeOp`s must also draw a cell version of itself — which every view does, since the
