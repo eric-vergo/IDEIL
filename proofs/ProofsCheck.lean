@@ -330,6 +330,10 @@ def splitTitle (doc : String) : Option (String × String) :=
     else none
   | [] => none
 
+/-- The modules the chapter and the index leave out, though they are checked like the others:
+the lemmas the proofs share, which are not about IDEiL's code. -/
+def unlisted : Array Name := #[`IdeilProofs.Support]
+
 /-- The source file of module `m` under the library's source directory `root`. -/
 def sourceFile (root : System.FilePath) (m : Name) : System.FilePath :=
   (m.components.foldl (fun p c => p / c.toString) root).addExtension "lean"
@@ -381,7 +385,8 @@ def check (env : Environment) (allowed : Array Name) (mods : Array Name)
         r := { r with shown := mixHash r.shown (hash s!"{n}{type}{doc?.getD ""}") }
         thms := thms.push ({ name := n, line, about := aboutModules env type } : Thm)
     let sorted := thms.qsort fun a b => a.line < b.line
-    r := { r with mods := r.mods.push { name := m, title, body, thms := sorted } }
+    unless unlisted.contains m do
+      r := { r with mods := r.mods.push { name := m, title, body, thms := sorted } }
   return r
 
 /-! ## Writing the chapter and the index -/

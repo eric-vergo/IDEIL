@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.Recovery
+import IdeilProofs.Support
 
 /-!
 # Recovery copy places
@@ -28,7 +29,7 @@ are the C side's part (`userTempDir`, `privateDir`, `Rt.IO.writePrivate`), not p
 
 namespace IdeilProofs.Project.Recovery
 
-open Ideil.Project.Recovery
+open Ideil.Project.Recovery IdeilProofs.Support
 
 /-- No hex digit is `/`. -/
 private theorem digitChar_ne_slash : ∀ k, k < 16 → k.digitChar ≠ '/' := by
@@ -80,7 +81,7 @@ else. -/
 theorem dirFrom_eq_some_iff (home temp : Option System.FilePath) (d : System.FilePath) :
     dirFrom home temp = some d ↔
       (∃ h, home = some h ∧ d = h / "recover") ∨ (home = none ∧ temp = some d) := by
-  sorry
+  rcases home with _ | h <;> simp [dirFrom, dirIn, eq_comm]
 
 /-- The recovery directory the app uses (`Recovery.dir`) is one of three, for whatever its calls
 return, each read in the world the one before left: the override the test mains set
@@ -97,7 +98,43 @@ theorem dir_some (w w' : Void IO.RealWorld) (d : System.FilePath)
             userTempDir w₂ = .ok (some base) w₃ ∧ d = base / "ideil-recover" ∧
             Ideil.Rt.IO.fileExists d w₃ = .ok e w₄ ∧ privateDir d false w₄ = .ok pv w₅ ∧
             (e = false ∨ pv = true)) := by
-  sorry
+  change runIO Ideil.Project.Recovery.dir w = _ at h
+  simp only [Ideil.Project.Recovery.dir] at h
+  rw [runIO_bind] at h
+  rcases hg : runIO (dirOverride.get : IO (Option System.FilePath)) w with ⟨o, w1⟩ | ⟨e, w1⟩
+  · rw [hg] at h
+    rcases o with _ | d0
+    · refine Or.inr ⟨w1, hg, ?_⟩
+      simp only [runIO_bind] at h
+      rcases hc : runIO Ideil.Project.ConfigDir.dir w1 with ⟨home, w2⟩ | ⟨e, w2⟩
+      · rw [hc] at h
+        rcases home with _ | hm
+        · simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte, tempDir, runIO_bind] at h
+          rcases hu : runIO userTempDir w2 with ⟨base?, w3⟩ | ⟨e, w3⟩
+          · rw [hu] at h
+            rcases base? with _ | base
+            · simp [runIO_pure, dirFrom, dirIn] at h
+            · simp only [runIO_bind] at h
+              rcases hf : runIO (Ideil.Rt.IO.fileExists (tempDirIn base)) w3 with
+                ⟨e, w4⟩ | ⟨err, w4⟩
+              · rw [hf] at h
+                simp only at h
+                rcases hpv : runIO (privateDir (tempDirIn base)) w4 with ⟨pv, w5⟩ | ⟨err, w5⟩
+                · rw [hpv] at h
+                  refine Or.inr ⟨w2, base, w3, e, w4, pv, w5, hc, hu, ?_⟩
+                  cases e <;> cases pv <;>
+                    simp_all [runIO_pure, dirFrom, dirIn, tempDirIn] <;>
+                    exact ⟨h.1 ▸ hf, h.1 ▸ hpv⟩
+                · rw [hpv] at h; simp at h
+              · rw [hf] at h; simp at h
+          · rw [hu] at h; simp at h
+        · refine Or.inl ⟨hm, w2, hc, ?_⟩
+          simp [runIO_bind, runIO_pure, dirFrom, dirIn] at h
+          exact h.1.symm
+      · rw [hc] at h; simp at h
+    · simp only [runIO_pure, EST.Out.ok.injEq, Option.some.injEq] at h
+      exact Or.inl ⟨w1, h.1 ▸ hg⟩
+  · rw [hg] at h; simp at h
 
 example : dirFrom (some "/h") (some "/t/ideil-recover") =
       some (("/h" : System.FilePath) / "recover") ∧

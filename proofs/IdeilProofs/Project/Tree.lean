@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.Tree
+import IdeilProofs.Support
 
 /-!
 # Workspace walks and symbolic links
@@ -40,48 +41,7 @@ anywhere in the tree is unlinked, nothing behind it is touched) is the C side's,
 namespace IdeilProofs.Project.Tree
 
 open Ideil.Project Ideil.Project.Tree
-
-/-- An `IO` action run from world `w`: what its statements are about. -/
-private def runIO {α : Type} (x : IO α) (w : Void IO.RealWorld) :
-    EST.Out IO.Error IO.RealWorld α :=
-  x w
-
-/-- Running a bind runs the first action, then the second from its world. -/
-private theorem runIO_bind {α β : Type} (x : IO α) (f : α → IO β) (w : Void IO.RealWorld) :
-    runIO (x >>= f) w = (match runIO x w with
-      | .ok a s => runIO (f a) s
-      | .error e s => .error e s) := by
-  unfold runIO
-  show EST.bind x f w = _
-  simp only [EST.bind]
-  generalize x w = r
-  cases r <;> rfl
-
-/-- `pure` returns its value and leaves the world. -/
-private theorem runIO_pure {α : Type} (a : α) (w : Void IO.RealWorld) :
-    runIO (pure a : IO α) w = .ok a w := rfl
-
-/-- Running `tryCatch` runs the handler only on an error. -/
-private theorem runIO_tryCatch {α : Type} (x : IO α) (h : IO.Error → IO α) (w : Void IO.RealWorld) :
-    runIO (tryCatch x h) w = (match runIO x w with
-      | .ok a s => .ok a s
-      | .error e s => runIO (h e) s) := by
-  unfold runIO
-  show EST.tryCatch x h w = _
-  simp only [EST.tryCatch]
-  generalize x w = r
-  cases r <;> rfl
-
-/-- Running a map runs the action and maps its value. -/
-private theorem runIO_map {α β : Type} (f : α → β) (x : IO α) (w : Void IO.RealWorld) :
-    runIO (f <$> x) w = (match runIO x w with
-      | .ok a s => .ok (f a) s
-      | .error e s => .error e s) := by
-  unfold runIO
-  show EST.bind x (fun a => EST.pure (f a)) w = _
-  simp only [EST.bind, EST.pure]
-  generalize x w = r
-  cases r <;> rfl
+open IdeilProofs.Support
 
 /-- What a walk's answer other than `skip` rests on. -/
 private theorem walk_ok (rootReal : String) (p : System.FilePath) (w : Void IO.RealWorld)
@@ -89,8 +49,8 @@ private theorem walk_ok (rootReal : String) (p : System.FilePath) (w : Void IO.R
     (hr : r ≠ .skip) :
     ∃ st w₁, runIO (Ideil.Rt.IO.lstat p) w = .ok st w₁ ∧
       ((st.kind = .dir ∧ r = .dir) ∨ (st.kind = .file ∧ r = .file) ∨
-        (st.kind = .link ∧ ∃ real w₂ w₃,
-          runIO (ConfigDir.realPath? p.toString) w₂ = .ok (some real) w₃ ∧
+        (st.kind = .link ∧ ∃ real w₂,
+          runIO (ConfigDir.realPath? p.toString) w₁ = .ok (some real) w₂ ∧
           insideReal rootReal real = true ∧ (r = .file ∨ r = .linkDir real))) := by
   unfold walkEntry at h
   simp only [runIO_bind, runIO_tryCatch, runIO_map] at h
@@ -111,7 +71,7 @@ private theorem walk_ok (rootReal : String) (p : System.FilePath) (w : Void IO.R
         · simp only at h
           split at h
           · rename_i hin
-            refine ⟨real, w1, w2, hp, (by rw [Bool.and_eq_true] at hin; exact hin.1), ?_⟩
+            refine ⟨real, w2, rfl, (by rw [Bool.and_eq_true] at hin; exact hin.1), ?_⟩
             simp only [runIO_bind, runIO_tryCatch, runIO_map] at h
             split at h
             · rename_i x w3 hx
@@ -142,7 +102,7 @@ theorem walkEntry_descend (rootReal : String) (p : System.FilePath) (w w' : Void
     ∃ st w₁, Ideil.Rt.IO.lstat p w = .ok st w₁ ∧ st.kind = .dir := by
   obtain ⟨st, w₁, hl, hk⟩ := walk_ok rootReal p w .dir w' h (by simp)
   refine ⟨st, w₁, hl, ?_⟩
-  rcases hk with ⟨hk, -⟩ | ⟨-, hr⟩ | ⟨_, _, _, _, _, _, hr⟩
+  rcases hk with ⟨hk, -⟩ | ⟨-, hr⟩ | ⟨_, _, _, _, _, hr⟩
   · exact hk
   · simp at hr
   · rcases hr with hr | hr <;> simp at hr
@@ -155,23 +115,16 @@ theorem walkEntry_follow (rootReal real : String) (p : System.FilePath)
     ∃ st w₁, Ideil.Rt.IO.lstat p w = .ok st w₁ ∧ st.kind = .link ∧ ∃ w₂,
       ConfigDir.realPath? p.toString w₁ = .ok (some real) w₂ ∧
       insideReal rootReal real = true := by
-  sorry
-/-- The former statement, its worlds not tied. -/
-private theorem walkEntry_follow_old (rootReal real : String) (p : System.FilePath)
-    (w w' : Void IO.RealWorld) (h : walkEntry rootReal p w = .ok (.linkDir real) w') :
-    ∃ st w₁, Ideil.Rt.IO.lstat p w = .ok st w₁ ∧ st.kind = .link ∧ ∃ w₂ w₃,
-      ConfigDir.realPath? p.toString w₂ = .ok (some real) w₃ ∧
-      insideReal rootReal real = true := by
   obtain ⟨st, w₁, hl, hk⟩ := walk_ok rootReal p w (.linkDir real) w' h (by simp)
   refine ⟨st, w₁, hl, ?_⟩
-  rcases hk with ⟨-, hr⟩ | ⟨-, hr⟩ | ⟨hk, real', w₂, w₃, hreal, hin, hr⟩
+  rcases hk with ⟨-, hr⟩ | ⟨-, hr⟩ | ⟨hk, real', w₂, hreal, hin, hr⟩
   · simp at hr
   · simp at hr
   · rcases hr with hr | hr
     · simp at hr
     · simp only [WalkEntry.linkDir.injEq] at hr
       subst hr
-      exact ⟨hk, w₂, w₃, hreal, hin⟩
+      exact ⟨hk, w₂, hreal, hin⟩
 
 /-- A walk lists the entry `p` only when `lstat p` reports a file, or reports a link whose real
 path (`ConfigDir.realPath?`), read right after that `lstat`, lies inside the workspace's real path
@@ -182,20 +135,12 @@ theorem walkEntry_list (rootReal : String) (p : System.FilePath) (w w' : Void IO
       (st.kind = .file ∨ (st.kind = .link ∧ ∃ real w₂,
         ConfigDir.realPath? p.toString w₁ = .ok (some real) w₂ ∧
         insideReal rootReal real = true)) := by
-  sorry
-/-- The former statement, its worlds not tied. -/
-private theorem walkEntry_list_old (rootReal : String) (p : System.FilePath)
-    (w w' : Void IO.RealWorld) (h : walkEntry rootReal p w = .ok .file w') :
-    ∃ st w₁, Ideil.Rt.IO.lstat p w = .ok st w₁ ∧
-      (st.kind = .file ∨ (st.kind = .link ∧ ∃ real w₂ w₃,
-        ConfigDir.realPath? p.toString w₂ = .ok (some real) w₃ ∧
-        insideReal rootReal real = true)) := by
   obtain ⟨st, w₁, hl, hk⟩ := walk_ok rootReal p w .file w' h (by simp)
   refine ⟨st, w₁, hl, ?_⟩
-  rcases hk with ⟨-, hr⟩ | ⟨hk, -⟩ | ⟨hk, real, w₂, w₃, hreal, hin, -⟩
+  rcases hk with ⟨-, hr⟩ | ⟨hk, -⟩ | ⟨hk, real, w₂, hreal, hin, -⟩
   · simp at hr
   · exact Or.inl hk
-  · exact Or.inr ⟨hk, real, w₂, w₃, hreal, hin⟩
+  · exact Or.inr ⟨hk, real, w₂, hreal, hin⟩
 
 /-- `insideReal` holds of the workspace's real path itself and of a path below it, and of
 nothing else: a sibling folder whose name starts with the workspace's is outside. -/
