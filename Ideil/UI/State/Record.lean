@@ -384,6 +384,10 @@ structure State where
   settingsNote : String := ""
   /-- The features that said once that they keep nothing past the run (`noSettingsNote`). -/
   settingsSaid : Array String := #[]
+  /-- With no settings folder: the settings as the first event found them (each shell adjusts its
+  defaults after the start state is made), which a change of a setting is measured against
+  (`configKick`); `none` before it. -/
+  settingsBase? : Option UIConfig := none
   -- The palette's recently used commands (`Ideil/UI/RunMru.lean`)
   /-- The recently used command keys (`Command.key`), newest first, at most 10. -/
   commandMru : Array String := #[]

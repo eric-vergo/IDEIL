@@ -28,14 +28,18 @@ private def has (s sub : String) : Bool := (s.splitOn sub).length > 1
 def run (check : Check) : IO Unit := do
   let s : State := { settingsNote := "HOME is not set" }
   -- a settings change: the first one says so, the next do not
-  let s0 := { s with configSaved := s.uiConfig }
+  -- the first event takes the settings as they are; a pane size that follows the window says nothing
+  let (s0, c0) := s.configKick
+  let (sw, _) := { s0 with prefs := { s0.prefs with sidebarWidth := 41 } }.configKick
+  check "no settings folder: the first event and a pane size say nothing"
+    (s0.message.isEmpty && c0.isEmpty && s0.settingsBase?.isSome && sw.message.isEmpty) sw.message
   let s1 := { s0 with prefs := { s0.prefs with sidebar := !s0.prefs.sidebar } }
   let (s2, c2) := s1.configKick
   check "no settings folder: the first changed setting says that settings last for the run"
     (s2.message ==
         "Settings are kept only until IDEiL quits: no settings folder (HOME is not set)" &&
       c2.isEmpty) s2.message
-  let (s3, _) := { s2 with message := "", prefs := { s2.prefs with sidebarWidth := 33 } }.configKick
+  let (s3, _) := { s2 with message := "", prefs := { s2.prefs with infoview := true } }.configKick
   check "no settings folder: said once" s3.message.isEmpty s3.message
   let (u, _) := ({} : State).configKick
   check "with a settings folder nothing is said" u.message.isEmpty u.message

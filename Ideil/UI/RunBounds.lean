@@ -108,6 +108,11 @@ def withChrome (s : State) (env : Option String) : State :=
              { s.prefs with chrome := ChromePrefs.all
                               (chromeOn env s.configSaved.chrome s.isGui) } }
 
+/-- The settings of `c` a user switches (the side bar, the infoview, the blueprint's automatic
+rebuild, the math preview, smooth scrolling), without the pane sizes, which follow the window. -/
+def switched (c : UIConfig) : List (Option Bool) :=
+  [c.sidebar, c.infoview, c.blueprintAutoRebuild, c.mathPreview, c.smoothScrolling]
+
 /-- Milliseconds between the last change and the save. -/
 def configDebounceMs : Nat := 2000
 
@@ -118,10 +123,16 @@ that settings are kept only until IDEiL quits. -/
 def configKick (s : State) (quitting : Bool := false) : State × Array Cmd :=
   if !s.configOn then
     -- no settings folder: the first change of a setting says, once, that it lasts for this run
-    if s.settingsNote.isEmpty || s.uiConfig == s.configSaved then (s, #[]) else
-    match s.noSettingsNote "Settings are" with
-    | some (m, s) => (s.withMessage m, #[])
-    | none => (s, #[])
+    -- (the settings the user switches; pane sizes also follow the window, so they do not count)
+    if s.settingsNote.isEmpty || s.settingsSaid.contains "Settings are" then (s, #[]) else
+    let cfg := s.uiConfig
+    match s.settingsBase? with
+    | none => ({ s with settingsBase? := some cfg }, #[])
+    | some b =>
+      if switched b == switched cfg then (s, #[]) else
+      match s.noSettingsNote "Settings are" with
+      | some (m, s) => (s.withMessage m, #[])
+      | none => (s, #[])
   else
   let cfg := s.uiConfig
   match Debounce.decide (cfg == s.configSaved) s.configPending? cfg s.nowMs configDebounceMs

@@ -100,17 +100,24 @@ class NoSettingsFolderTest(unittest.TestCase):
                 return True
         return False
 
-    def check_case(self, env, why):
+    def check_case(self, env, why, first_toggle=False):
         """Edit, save, change a setting and quit under `env`; check the files and the message."""
         proc, screen, stream = self.launch(env)
         try:
             self.assertTrue(self.wait_for(proc, screen, stream, "Notes"), "\n".join(screen.display))
+            if first_toggle:  # the setting changed by the very first key
+                proc.send("\x02")
+                self.assertTrue(self.wait_for(proc, screen, stream, "Settings are kept only"),
+                                "\n".join(screen.display))
+                proc.send("\x02")
+                self.pump(proc, stream, 0.5)
             proc.send("x")
             proc.send("\x13")  # Ctrl-S
             self.assertTrue(self.wait_for(proc, screen, stream, "Saved"), "\n".join(screen.display))
             proc.send("\x02")  # Ctrl-B: the side bar, a setting
             note = f"Settings are kept only until IDEiL quits: no settings folder ({why})"
-            self.assertTrue(self.wait_for(proc, screen, stream, note), "\n".join(screen.display))
+            if not first_toggle:
+                self.assertTrue(self.wait_for(proc, screen, stream, note), "\n".join(screen.display))
             proc.send("\x02")  # back: said once only
             self.pump(proc, stream, 1.0)
             proc.send("\x1b")
@@ -177,6 +184,10 @@ class NoSettingsFolderTest(unittest.TestCase):
     def test_no_home(self):
         """HOME unset: no settings folder."""
         self.check_case({"HOME": None}, "HOME is not set")
+
+    def test_first_key_a_setting(self):
+        """The very first key changes a setting: said at once."""
+        self.check_case({"HOME": ""}, "HOME is empty", first_toggle=True)
 
     def test_ideil_home_off(self):
         """IDEIL_HOME=off: no settings folder."""

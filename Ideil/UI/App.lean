@@ -204,10 +204,6 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
       settingsNote := (← Ideil.Project.ConfigDir.noDirWhy).getD "",
       trashOn := ← Ideil.Project.Tree.trashAvailable,
       trust := { enabled := (← Ideil.Project.Trust.mode) != .off } }
-  -- with no settings folder the settings of the launch are the baseline a change is measured
-  -- against (`configKick` says once that settings are this run's)
-  let st := if st.configOn || st.settingsNote.isEmpty then st else
-    { st with configSaved := st.uiConfig }
   -- the session's right group again (the active tab's group focused)
   let st := State.splitRestored st rightPaths
   -- no file: the Welcome tab, and the folder's tree in the sidebar
