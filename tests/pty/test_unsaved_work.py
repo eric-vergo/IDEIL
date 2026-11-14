@@ -162,6 +162,28 @@ class UnsavedWorkTest(unittest.TestCase):
                    r"\(128 MiB\)", 60)
         self.assert_quit_asks(a, r"No recovery copy could be written for big\.lean")
 
+    # -- The crash handler replaces the copy whole ---------------------------
+
+    def test_crash_handler_replaces_the_copy_whole(self):
+        """A fatal signal (SIGQUIT) right after a keystroke: the crash handler writes the newest
+        text beside the durable copy and renames it over it (a new file, not the old one cut and
+        rewritten in place), so a crash during that write leaves the old copy whole; nothing is
+        left beside it and the next start restores the newest text."""
+        a = self.start()
+        a.send_keys("-- first ")
+        a.wait_until(lambda x: "-- first" in (copy_text(self.copy()) or ""), "the copy", 10)
+        before = os.stat(self.copy()).st_ino
+        a.send_keys("SECOND")
+        a.send_keys("<Left>")
+        a.wait_for(r"Ln 1, Col 15")
+        a.signal(signal.SIGQUIT)
+        a.wait_until(lambda x: not x.proc.isalive(), "the app ended", 10)
+        self.assertEqual(copy_text(self.copy()), "-- first SECONDdef a := 1\n")
+        self.assertNotEqual(os.stat(self.copy()).st_ino, before, "a new file renamed over it")
+        self.assertEqual([n for n in os.listdir(self.rdir) if n.endswith(".tmp")], [])
+        b = self.start()
+        b.wait_for(r"-- first SECONDdef a := 1")
+
     # -- Restoring a copy whose file no longer reads as text --------------
 
     def make_unreadable(self):
