@@ -2,6 +2,8 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Std.Time
+import Ideil.Core.Invisible
 import Ideil.Project.CacheDir
 import Ideil.Project.Docs
 import Ideil.Project.Git
@@ -107,23 +109,54 @@ def locateCatalogue : IO (Option FilePath) := do
 /-- The record's file name, inside the item's `.git` (moved and removed with the folder). -/
 def recordName : String := "ideil-library"
 
-/-- The record of a download: `key = value` lines (`commit`, `ref`, `toolchain`, `bytes`). -/
-def recordText (i : LibraryInstalled) : String :=
-  Ideil.Core.KeyValue.render
-    #[s!"id = {i.id}", s!"commit = {i.commit}", s!"ref = {i.ref}", s!"toolchain = {i.toolchain}",
-      s!"bytes = {i.bytes}"]
+/-- Whether `v` may be a value of the Library's record: at most 256 characters, its own trimmed
+form (so it reads back as written), no control character (C0, DEL, C1: no line break, so a value
+cannot add a line) and no bidirectional or invisible character
+(`Ideil.Core.Invisible.isFlagged`). -/
+def recordValueOk (v : String) : Bool :=
+  v.length ≤ 256 && v.trimAscii.toString == v &&
+    v.all fun c => 0x20 ≤ c.toNat && !(0x7f ≤ c.toNat && c.toNat ≤ 0x9f) &&
+      !Ideil.Core.Invisible.isFlagged c
 
-/-- The download of item `id` in folder `path` from its record's text. -/
+/-- Whether `c` is a commit as the record keeps it: 40 lowercase hexadecimal digits. -/
+def commitOk (c : String) : Bool :=
+  c.length == 40 && c.all fun ch => ch.isDigit || ('a' ≤ ch && ch ≤ 'f')
+
+/-- The record's values of the download `i` that keep their rules, the others emptied: the commit
+`commitOk`, the ref `Catalogue.refOk`, every value `recordValueOk`. What the record holds and what
+the page shows go through it, when the record is written and when it is read. -/
+def recordSafe (i : LibraryInstalled) : LibraryInstalled :=
+  let keep (v : String) (ok : Bool) := if ok && recordValueOk v then v else ""
+  { i with commit := keep i.commit (commitOk i.commit), ref := keep i.ref (Catalogue.refOk i.ref),
+           toolchain := keep i.toolchain true }
+
+/-- The record of a download: `key = value` lines (`id`, `commit`, `ref`, `toolchain`, `bytes`),
+each value within its rule (`recordSafe`; an id that is not `Catalogue.idOk` is written empty), so
+the text has exactly these five lines. -/
+def recordText (i : LibraryInstalled) : String :=
+  let i := recordSafe i
+  Ideil.Core.KeyValue.render
+    #[s!"id = {if Catalogue.idOk i.id then i.id else ""}", s!"commit = {i.commit}",
+      s!"ref = {i.ref}", s!"toolchain = {i.toolchain}", s!"bytes = {i.bytes}"]
+
+/-- The download of item `id` in folder `path` from its record's text. The first line of a key
+counts and a later line with the same key is ignored, so a line added after IDEiL's own cannot
+change what it says; a value that breaks its rule is read as empty (`recordSafe`), a size of more
+than 20 digits as 0. -/
 def parseRecord (id path text : String) : LibraryInstalled := Id.run do
   let mut i : LibraryInstalled := { id, path }
+  let mut seen : Array String := #[]
   for l in Ideil.Core.KeyValue.lines text do
-    match Ideil.Core.KeyValue.splitKV? l.trimAscii.toString with
-    | some ("commit", v) => i := { i with commit := v }
-    | some ("ref", v) => i := { i with ref := v }
-    | some ("toolchain", v) => i := { i with toolchain := v }
-    | some ("bytes", v) => i := { i with bytes := v.toNat?.getD 0 }
+    let some (k, v) := Ideil.Core.KeyValue.splitKV? l.trimAscii.toString | continue
+    if seen.contains k then continue
+    seen := seen.push k
+    match k with
+    | "commit" => i := { i with commit := v }
+    | "ref" => i := { i with ref := v }
+    | "toolchain" => i := { i with toolchain := v }
+    | "bytes" => i := { i with bytes := if v.length ≤ 20 then v.toNat?.getD 0 else 0 }
     | _ => pure ()
-  return i
+  return recordSafe i
 
 /-- The downloads in folder `d` among `items` (an item's folder with a record), with their
 folders' trust. -/
@@ -134,10 +167,77 @@ def installedIn (d : FilePath) (items : Array LibraryItem) : IO (Array LibraryIn
     let p := d / it.id
     let rec_ := p / ".git" / recordName
     if !(← fileExists rec_) then continue
-    let text ← try readFile rec_ catch _ => pure ""
+    -- IDEiL's own small file, read as a control file: bounded, never through a link
+    let text ← try readControlText rec_ catch _ => pure ""
     let i := parseRecord it.id p.toString text
     out := out.push { i with trust := ← Ideil.Project.Trust.levelOf p }
   return out
+
+/-! ## Partial folders -/
+
+/-- The item id of a partial folder's name, `.<id>.partial-<digits>` (`partialDir`), with `id` a
+catalogue id (`Catalogue.idOk`, which has no `.`); `none` for every other name. -/
+def partialId? (n : String) : Option String :=
+  if !n.startsWith "." then none else
+  match ((n.drop 1).toString.splitOn ".partial-") with
+  | [id, ds] => if Catalogue.idOk id && !ds.isEmpty && ds.all Char.isDigit then some id else none
+  | _ => none
+
+/-- A fresh name for a partial folder of item `id` in `d`. -/
+def partialDir (d : FilePath) (id : String) : IO FilePath := do
+  return d / s!".{id}.partial-{← monoNanos}"
+
+/-- The file in a partial folder's `.git` that names the process fetching into it (its pid). -/
+def ownerName : String := "ideil-library-owner"
+
+/-- This process's id (`getpid(2)`, which the C shim does not have; the runtime's call returns at
+once). -/
+def selfPid : IO Nat := return (← IO.Process.getPID).toNat
+
+/-- The partial folders of this process's running fetches, with their items' ids. -/
+initialize running : IO.Ref (Array (String × FilePath)) ← IO.mkRef #[]
+
+/-- How long a partial folder that names no process may be left alone, in seconds: a fetch names
+itself right after `git init` made the folder. -/
+def unnamedGraceS : Nat := 60
+
+/-- Whether the partial folder `p` belongs to a fetch that is still running: one of this process
+(`running`), or the living process its owner file names (another IDEiL using the same folder); a
+folder that names no process counts as running while it is younger than `unnamedGraceS`. -/
+def partialOwned (p : FilePath) : IO Bool := do
+  if (← running.get).any (·.2 == p) then return true
+  let text ← try readControlText (p / ".git" / ownerName) catch _ => pure ""
+  match text.trimAscii.toString.toNat? with
+  | some pid =>
+    if pid == (← selfPid) then return false  -- ours, and not running: left over
+    -- kill(pid, 0) fails when no such process exists
+    (do discard <| sysKill pid.toUInt64 0; pure true) <|> pure false
+  | none =>
+    let some (secs, _) ← mtime? p | return false
+    let now := (← Std.Time.Timestamp.now).toSecondsSinceUnixEpoch.val.toNat
+    return secs + unnamedGraceS > now
+
+/-- Remove the partial folders in the Library's folder `d` that no running fetch owns
+(`partialOwned`): a fetch that never returned (IDEiL quit or crashed during the download) leaves
+one. Only names of exactly `partialId?`'s pattern directly in `d` are touched, each a real folder
+(by `lstat`: a symbolic link is never followed), removed by `Ideil.Rt.IO.removeAll`, which never
+follows a link out of it. The names removed; errors are ignored. -/
+def sweepPartials (d : FilePath) : IO (Array String) := do
+  let mut gone := #[]
+  for n in ← (try listDir d catch _ => pure #[]) do
+    if (partialId? n).isNone then continue
+    let p := d / n
+    let some st ← (try some <$> lstat p catch _ => pure none) | continue
+    if st.kind != .dir then continue
+    if ← partialOwned p then continue
+    try removeAll p; gone := gone.push n catch _ => pure ()
+  return gone
+
+/-- The downloads in folder `d` among `items` (`installedIn`), after the partial folders that no
+running fetch owns are removed (`sweepPartials`): what a scan of the page reads. -/
+def scanDir (d : FilePath) (items : Array LibraryItem) : IO (Array LibraryInstalled) := do
+  discard <| sweepPartials d
+  installedIn d items
 
 /-- What the page shows: the catalogue, the downloads, the folder and IDEiL's Lean version. -/
 def scan : IO LibraryScan := do
@@ -150,7 +250,7 @@ def scan : IO LibraryScan := do
   let text ← try readFile f catch e => pure s!"# {e}"
   let (items, errors) := Catalogue.parse text
   let installed ← match d? with
-    | some d => installedIn d items
+    | some d => scanDir d items
     | none => pure #[]
   let books := (← Ideil.Project.Docs.servedBooks).toArray
   return { base with items, errors, installed, catalogue := f.toString, books }
@@ -247,34 +347,32 @@ def runGit (cwd : FilePath) (argv : Array String) (id : String)
 
 /-- Run a git call of a fetch with the guarded arguments of IDEiL's own git calls and the fetch's
 guards for `source`: the repository's own filters are read first (configuration only) and
-switched off. -/
+switched off, by the one rule of IDEiL's own git calls (`Ideil.Project.Git.guardedArgv`): when the
+read fails, no call is made. -/
 def guardedGit (repo : FilePath) (source : String) (args : Array String) (id : String)
     (emit : String → Nat → IO Unit := fun _ _ => pure ()) : IO Ran := do
-  let filters ← do
-    if !(← isDir (repo / ".git")) then pure #[]
-    else
-      let o? ← Ideil.Project.Git.spawn repo
-        (Ideil.Project.Git.baseArgs ++
-          #["config", "-z", "--show-scope", "--name-only", "--get-regexp", "^filter\\."])
-      pure <| match o? with
-        | some o => if o.exitCode == 0 then Ideil.Project.Git.localFilters o.stdout else #[]
-        | none => #[]
-  let some argv := Ideil.Project.Git.guardedArgs filters args
-    | return .failed "a filter of the repository cannot be switched off"
+  let read (a : Array String) : IO (Option (Nat × String)) := do
+    return (← Ideil.Project.Git.spawn repo a).map fun o => (o.exitCode.toNat, o.stdout)
+  let some argv ← Ideil.Project.Git.guardedArgv read args
+    | return .failed "the repository's filters could not be read or switched off; git did not run"
   runGit repo (fetchGuards source ++ argv) id emit
 
-/-- The size of the files under `p` in bytes. A symbolic link counts nothing and is not followed
-(a download holds none, `fetchGuards`, but a folder the user built in may). -/
-partial def sizeOf (p : FilePath) (depth : Nat := 64) : IO Nat := do
-  if depth == 0 then return 0
-  let st ← try lstat p catch _ => return 0
-  if st.kind == .link then return 0
-  if st.kind != .dir then return st.size
-  let mut n := 0
-  for e in ← (try listDir p catch _ => pure #[]) do
-    if e == "." || e == ".." then continue
-    n := n + (← sizeOf (p / e) (depth - 1))
-  return n
+/-- The size of the files under `p` in bytes, at most `depth` levels deep. A symbolic link counts
+nothing and is not followed (a download holds none, `fetchGuards`, but a folder the user built in
+may). -/
+def sizeOf (p : FilePath) (depth : Nat := 64) : IO Nat := do
+  match depth with
+  | 0 => return 0
+  | d + 1 =>
+    let st ← try lstat p catch _ => return 0
+    if st.kind == .link then return 0
+    if st.kind != .dir then return st.size
+    let mut n := 0
+    for e in ← (try listDir p catch _ => pure #[]) do
+      if e == "." || e == ".." then continue
+      n := n + (← sizeOf (p / e) d)
+    return n
+termination_by structural depth
 
 /-- Move `p` to the Trash (`trash`: the `IDEIL_TRASH` value), else delete it with
 `Ideil.Rt.IO.removeAll` (which never follows a symbolic link out of it);
@@ -286,21 +384,30 @@ def trashOrRemove (trash : Option String) (p : FilePath) : IO Bool := do
     removeAll p
     return false
 
-/-- A fresh name for a partial folder of item `id` in `d`. -/
-def partialDir (d : FilePath) (id : String) : IO FilePath := do
-  return d / s!".{id}.partial-{← monoNanos}"
-
 /-- The message of a git call that did not succeed. -/
 def failure (what : String) : Ran → String
   | .exited c e => s!"{what} failed (git exit {c}){if e.isEmpty then "" else s!": {e}"}"
   | .cancelled => "Cancelled"
   | .failed w => w
 
+/-- Whether the trust store holds a record of exactly `p` (not one of a folder above it, which the
+user made and which covers what is below it). -/
+def trustRecorded (p : FilePath) : IO Bool := do
+  let c := Ideil.UI.TrustStore.dropSlashes (← Ideil.Project.Trust.canonical p)
+  return (← Ideil.Project.Trust.recordsFor p).any (Ideil.UI.TrustStore.dropSlashes · == c)
+
 /-- **Get** (`update = false`) or **Update** of `item` at `ref` into the Library's folder `d`:
 `(ok, message, the download)` (see the module docstring); `emit` gets git's progress, `trash` is
-the `IDEIL_TRASH` value Update's old copy goes by (`Ideil.Project.Tree.moveToTrashWith`). Nothing
-in `d` changes unless the whole fetch succeeded. Update also drops the old copy's trust record:
-the new revision is other code, and the user is asked again. -/
+the `IDEIL_TRASH` value Update's old copy goes by (`Ideil.Project.Tree.moveToTrashWith`).
+
+The fetch works in a partial folder (`partialDir`), named in `running` while it runs and naming
+this process in its `.git` (`ownerName`), so no sweep removes it (`sweepPartials`, also run here
+first). Nothing in `d` changes unless the whole fetch succeeded, except the partial folder while
+the fetch runs: a refused, cancelled or failed fetch removes it, and one that never returns (IDEiL
+quit or crashed) leaves it to the next sweep (Quit cancels a running fetch first: `stopAll`). For
+Update the old copy goes aside first (to the Trash, or deleted when there is none), and only once
+it has gone is its trust record dropped: the new revision is other code, and the user is asked
+again. -/
 def fetchInto (d : FilePath) (item : LibraryItem) (ref : String) (update : Bool)
     (trash : Option String) (emit : String → Nat → IO Unit := fun _ _ => pure ()) :
     IO (Bool × String × Option LibraryInstalled) := do
@@ -312,52 +419,74 @@ def fetchInto (d : FilePath) (item : LibraryItem) (ref : String) (update : Bool)
     return (false, s!"{item.title} is already in the Library ({dest})", none)
   if ← isCancelled item.id then return (false, "Cancelled", none)
   mkdirAll d
+  discard <| sweepPartials d
   let tmp ← partialDir d item.id
-  let done (r : Bool × String × Option LibraryInstalled) : IO _ := do
-    unless r.1 do try removeAll tmp catch _ => pure ()
-    return r
-  -- a repository of IDEiL's own: no template (so no hook), then the one fetch and the checkout
-  let r ← runGit d (Ideil.Project.Git.baseArgs ++ #["init", "-q", "--template=", tmp.toString])
-    item.id
-  unless r matches .exited 0 _ do return ← done (false, failure "git init" r, none)
-  if ← isCancelled item.id then return ← done (false, "Cancelled", none)
-  let r ← guardedGit tmp item.source (fetchCmd item.source ref) item.id emit
-  unless r matches .exited 0 _ do return ← done (false, failure "The download" r, none)
-  if ← isCancelled item.id then return ← done (false, "Cancelled", none)
-  let r ← guardedGit tmp item.source #["checkout", "-q", "--detach", "FETCH_HEAD"] item.id
-  unless r matches .exited 0 _ do return ← done (false, failure "The checkout" r, none)
-  if ← isCancelled item.id then return ← done (false, "Cancelled", none)
-  let commit ← do
-    let o? ← Ideil.Project.Git.spawn tmp (Ideil.Project.Git.baseArgs ++ #["rev-parse", "HEAD"])
-    pure ((o?.map (·.stdout.trimAscii.toString)).getD "")
-  if !item.commit.isEmpty && !update && commit != item.commit then
-    let what := if ref.isEmpty then "default branch" else ref
-    return ← done (false, s!"{item.title}: the source's {what} is at {commit.take 12}, the \
-      catalogue pins {item.commit.take 12}; nothing was kept", none)
-  let toolchain ← try pure (← readFile (tmp / "lean-toolchain")).trimAscii.toString
-    catch _ => pure ""
-  let bytes ← sizeOf tmp
-  let inst : LibraryInstalled := { id := item.id, path := dest.toString, commit, ref, toolchain,
-                                   bytes }
-  try writeFile (tmp / ".git" / recordName) (recordText inst)
-  catch e => return ← done (false, s!"Could not write the Library's record: {e}", none)
-  -- only a whole fetch replaces anything; Update's old copy goes to the Trash first, and its
-  -- trust record with it
-  if update && (← fileExists dest) then
-    discard <| (try Ideil.Project.Trust.revoke dest catch _ => pure false)
-    let old ← try
-        let t ← trashOrRemove trash dest
-        pure (some t)
-      catch _ => pure none
-    if old.isNone then
-      return ← done
-        (false, s!"Could not move the old copy of {item.title} aside; nothing changed", none)
-  try rename tmp dest
-  catch e => return ← done (false, s!"Could not put the new copy in place: {e}", none)
-  let trust ← Ideil.Project.Trust.levelOf dest
-  let what := if update then "Updated" else "Got"
-  return (true, s!"{what} {item.title} ({commit.take 7}, {Ideil.UI.Library.sizeText bytes})",
-    some { inst with trust })
+  running.modify (·.push (item.id, tmp))
+  try fetchIn d item ref update trash emit dest tmp
+  finally
+    running.modify (·.filter (·.2 != tmp))
+where
+  /-- `fetchInto`'s work in the partial folder `tmp`, for the item's folder `dest`. -/
+  fetchIn (d : FilePath) (item : LibraryItem) (ref : String) (update : Bool)
+      (trash : Option String) (emit : String → Nat → IO Unit) (dest tmp : FilePath) :
+      IO (Bool × String × Option LibraryInstalled) := do
+    let done (r : Bool × String × Option LibraryInstalled) : IO _ := do
+      unless r.1 do try removeAll tmp catch _ => pure ()
+      return r
+    -- a repository of IDEiL's own: no template (so no hook), then the one fetch and the checkout
+    let r ← runGit d (Ideil.Project.Git.baseArgs ++ #["init", "-q", "--template=", tmp.toString])
+      item.id
+    unless r matches .exited 0 _ do return ← done (false, failure "git init" r, none)
+    -- the fetch names its process in the partial folder (`partialOwned`)
+    try writeFile (tmp / ".git" / ownerName) s!"{← selfPid}\n" catch _ => pure ()
+    if ← isCancelled item.id then return ← done (false, "Cancelled", none)
+    let r ← guardedGit tmp item.source (fetchCmd item.source ref) item.id emit
+    unless r matches .exited 0 _ do return ← done (false, failure "The download" r, none)
+    if ← isCancelled item.id then return ← done (false, "Cancelled", none)
+    let r ← guardedGit tmp item.source #["checkout", "-q", "--detach", "FETCH_HEAD"] item.id
+    unless r matches .exited 0 _ do return ← done (false, failure "The checkout" r, none)
+    if ← isCancelled item.id then return ← done (false, "Cancelled", none)
+    let commit ← do
+      let o? ← Ideil.Project.Git.spawn tmp (Ideil.Project.Git.baseArgs ++ #["rev-parse", "HEAD"])
+      pure ((o?.map (·.stdout.trimAscii.toString)).getD "")
+    if !item.commit.isEmpty && !update && commit != item.commit then
+      let what := if ref.isEmpty then "default branch" else ref
+      return ← done (false, s!"{item.title}: the source's {what} is at {commit.take 12}, the \
+        catalogue pins {item.commit.take 12}; nothing was kept", none)
+    -- the repository's own file: bounded, never through a link, its first line only
+    let toolchain ← try
+        pure (((← readControlText (tmp / "lean-toolchain")).splitOn "\n").headD "").trimAscii
+      catch _ => pure ""
+    let bytes ← sizeOf tmp
+    let inst := recordSafe
+      { id := item.id, path := dest.toString, commit, ref, toolchain := toolchain.toString, bytes }
+    try writeFile (tmp / ".git" / recordName) (recordText inst)
+    catch e => return ← done (false, s!"Could not write the Library's record: {e}", none)
+    try writeFile (tmp / ".git" / ownerName) "" catch _ => pure ()
+    -- only a whole fetch replaces anything; Update's old copy goes aside first, then its trust
+    -- record is dropped
+    let mut old := ""
+    if update && (← fileExists dest) then
+      let toTrash ← Ideil.Project.Tree.trashAvailableWith trash
+      try discard <| trashOrRemove trash dest
+      catch e =>
+        return ← done (false, if toTrash then
+            s!"Could not move the old copy of {item.title} to the Trash: {e}; nothing changed"
+          else s!"Could not delete the old copy of {item.title}: {e}; the new copy was not put \
+            in place", none)
+      old := if toTrash then "the old copy is in the Trash" else "the old copy was deleted"
+      discard <| (try Ideil.Project.Trust.revoke dest catch _ => pure false)
+      if ← trustRecorded dest then
+        return ← done (false, s!"{old}, but IDEiL could not forget that you trusted it, so the \
+          new copy of {item.title} was not put in place", none)
+    try rename tmp dest
+    catch e =>
+      return ← done (false, s!"Could not put the new copy of {item.title} in place: {e}\
+        {if old.isEmpty then "" else s!"; {old}"}", none)
+    let trust ← Ideil.Project.Trust.levelOf dest
+    let what := if update then "Updated" else "Got"
+    return (true, s!"{what} {item.title} ({commit.take 7}, {Ideil.UI.Library.sizeText bytes})",
+      some { inst with trust })
 
 /-- `fetchInto` the Library's folder of this process; refused when downloads are off. -/
 def fetch (item : LibraryItem) (ref : String) (update : Bool)
@@ -371,18 +500,31 @@ def fetch (item : LibraryItem) (ref : String) (update : Bool)
   return r
 
 /-- **Remove** item `id`'s folder `path` from the Library's folder `d`: to the Trash (`trash` as
-for `fetchInto`), and the trust record IDEiL wrote for it dropped; `(ok, what happened or why
-not)`. Only the item's own folder in `d` is touched. -/
+for `fetchInto`; deleted for good when there is none), and once it has gone, the trust record IDEiL
+wrote for it dropped; `(ok, what happened or why not)`. When the folder could not be moved or
+deleted, its trust record stays. Only the item's own folder in `d` is touched. -/
 def removeIn (d : FilePath) (trash : Option String) (id : String) (path : FilePath) :
     IO (Bool × String) := do
   if !Catalogue.idOk id || path != d / id then return (false, s!"{path} is not in the Library")
   if !(← fileExists path) then return (true, s!"{id} was not in the Library")
-  -- the trust record first, while the folder still exists (its canonical path)
+  let t ← try trashOrRemove trash path
+    catch e => return (false, s!"Could not remove {id}: {e}")
+  let what := if t then "moved to the Trash" else "deleted"
+  -- the trust record of the folder's path (canonical: its parent's real path and its name)
   discard <| (try Ideil.Project.Trust.revoke path catch _ => pure false)
-  try
-    let t ← trashOrRemove trash path
-    return (true, if t then "moved to the Trash" else "deleted")
-  catch e => return (false, s!"Could not remove {id}: {e}")
+  if ← trustRecorded path then
+    return (true, s!"{what}; IDEiL could not forget that you trusted it")
+  return (true, what)
+
+/-- At quit: cancel every running fetch of this process (each ends git and everything it started,
+`runGit`) and wait, at most `ms` milliseconds, until they have ended and removed their partial
+folders. A fetch still running then is left to the next sweep (`sweepPartials`). -/
+def stopAll (ms : Nat := 5000) : IO Unit := do
+  let rs ← running.get
+  if rs.isEmpty then return
+  for (id, _) in rs do cancel id
+  let deadline := (← IO.monoMsNow) + ms
+  while !(← running.get).isEmpty && (← IO.monoMsNow) < deadline do IO.sleep 20
 
 /-- `removeIn` the Library's folder of this process. -/
 def remove (id : String) (path : FilePath) : IO (Bool × String) := do

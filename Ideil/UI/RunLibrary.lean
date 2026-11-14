@@ -50,19 +50,34 @@ def getDialog (it : LibraryItem) (dir : String) : Dialog :=
       "IDEiL runs none of their code until you trust the folder."],
     buttons := #[("Accept and Get", .run .libraryAccept), ("Cancel", .cancel)], sel := 1 }
 
-/-- The dialog of **Update** for item `it` to tag `tag`. -/
-def updateDialog (it : LibraryItem) (tag : String) : Dialog :=
+/-- The dialog of **Update** for item `it` to tag `tag`, worded by what happens to the current
+copy: with a Trash (`trash`, `State.trashOn`) it goes there and can be restored; without one it is
+deleted for good, which the dialog says as the Explorer's permanent delete does. Cancel selected. -/
+def updateDialog (it : LibraryItem) (tag : String) (trash : Bool := true) : Dialog :=
   { title := s!"Update {it.title}?",
-    body := #[s!"IDEiL downloads {tag} from {shortUrl it.source} into a new folder.",
-      "The current copy, with any changes you made in it, goes to the Trash."],
+    body := #[s!"IDEiL downloads {tag} from {shortUrl it.source} into a new folder."] ++
+      (if trash then
+        #["The current copy goes to the Trash; you can restore it from there,",
+          "with any changes you made in it."]
+      else
+        #["The current copy, with any changes you made in it, is then permanently deleted.",
+          "This action is irreversible!"]),
     buttons := #[("Update", .run .libraryAccept), ("Cancel", .cancel)], sel := 1 }
 
-/-- The dialog of **Remove** for item `it`. -/
-def removeDialog (it : LibraryItem) : Dialog :=
+/-- The dialog of **Remove** for item `it`, in VS Code's words for a folder's delete: with a
+Trash (`trash`, `State.trashOn`) **Move to Trash**, without one the permanent **Delete** (as the
+Explorer's Delete…, `State.treeDeleteDialog`). Cancel selected. -/
+def removeDialog (it : LibraryItem) (trash : Bool := true) : Dialog :=
   { title := s!"Remove {it.title}?",
-    body := #["Its folder goes to the Trash, with any changes you made in it,",
-      "and IDEiL forgets that you trusted it."],
-    buttons := #[("Remove", .run .libraryAccept), ("Cancel", .cancel)], sel := 1 }
+    body := (if trash then
+        #[s!"Are you sure you want to delete '{it.id}' and its contents?",
+          "You can restore this folder from the Trash, with any changes you made in it."]
+      else
+        #[s!"Are you sure you want to permanently delete '{it.id}' and its contents?",
+          "This action is irreversible! Any changes you made in it are lost."]) ++
+      #["IDEiL also forgets that you trusted it."],
+    buttons := #[(if trash then "Move to Trash" else "Delete", .run .libraryAccept),
+      ("Cancel", .cancel)], sel := 1 }
 
 /-- The first lines of the trust prompt for a finished download of `it`. -/
 def trustWhy (it : LibraryItem) : Array String :=
@@ -108,11 +123,11 @@ def libraryPress (i k : Nat) (s : State) : State × Array Cmd :=
     | none => s.say s!"{it.title} has no update for Lean {v.scan.lean}"
     | some tag =>
       let s := { s with library := { s.library with pending? := some (it.id, .update) } }
-      (s.openDialog (Library.updateDialog it tag), #[])
+      (s.openDialog (Library.updateDialog it tag s.trashOn), #[])
   | some .remove =>
     if v.busy?.isSome then s.say "A download is running: wait for it, or Cancel it" else
     let s := { s with library := { s.library with pending? := some (it.id, .remove) } }
-    (s.openDialog (Library.removeDialog it), #[])
+    (s.openDialog (Library.removeDialog it s.trashOn), #[])
   | some .cancel => (s.withMessage s!"Cancelling the download of {it.title}…",
     #[.io (.libraryCancel it.id)])
   | some .openFolder =>

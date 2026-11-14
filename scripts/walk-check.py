@@ -50,6 +50,8 @@ SITES = {
     "Ideil/Project/Library.lean:sizeOf": (
         "own-rules", "a downloaded book's disk use: by lstat, never follows a link, depth 64, "
         "and counts its .git on purpose"),
+    "Ideil/Project/Library.lean:sweepPartials": (
+        "one-level", "the Library folder's own partial folders, by their exact name pattern"),
     "Ideil/Project/Recovery.lean:scan": (
         "one-level", "the recovery copies in IDEiL's own recovery folder"),
     "Ideil/Project/Recovery.lean:loadFor": (
@@ -58,7 +60,9 @@ SITES = {
         "one-level", "the folders of .lake/packages (a package folder may be a link)"),
     "Ideil/Project/Workspace.lean:texFilesIn": (
         "two-levels", "a LaTeX blueprint's .tex files and one level of folders, links not followed"),
-    "Ideil/Project/ElanToolchain.lean:forDirIn": (
+    "Ideil/Project/ConfigDir.lean:sweepTemps": (
+        "one-level", "the names beside a settings file, for its writes' temporary files"),
+    "Ideil/Project/ElanToolchain.lean:installedIn": (
         "one-level", "the toolchains installed under elan's home"),
     "Ideil/Project/BuildVerify.lean:walk": (
         "own-rules", "the app bundle IDEiL built, by lstat: every link and odd entry is reported "

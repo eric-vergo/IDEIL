@@ -11,6 +11,7 @@ import Ideil.Project.Document
 import Ideil.Core.Path
 import Ideil.Core.Text
 import Ideil.Core.Hex
+import Ideil.Core.JsonDepth
 import Ideil.Core.Invisible
 import Ideil.Core.Url
 import Ideil.Core.KeyValue
@@ -278,6 +279,13 @@ including the places where two similar-looking functions must stay different.
   {name}`Ideil.Core.Url.percentDecode` decodes `%HH` as bytes and then the bytes as UTF-8 (so
   `%E2%80%99` is `’`), and answers `none` for a malformed escape or invalid UTF-8; `+` is not a
   space. The site server and the Markdown preview's relative links share it.
+
+: {api}`Ideil.Core.JsonDepth` — the nesting cap for JSON
+
+  One scan over a JSON text's bytes that counts how deeply its arrays and objects nest (a bracket
+  inside a string does not count) and stops at the first level past
+  {name}`Ideil.Core.JsonDepth.maxDepth` (512; the real files nest about ten deep). The project's
+  JSON readers ({api}`Ideil.Project.JsonCap`) refuse such a text at once, before any parser runs.
 
 : {api}`Ideil.Core.KeyValue` — the settings format
 

@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Lean.Data.Json
 import Ideil.Core.Version
+import Ideil.Project.ConfigDir
 import Ideil.Rt.IO
 import Ideil.Rt.SharedRuntime
 import Ideil.UI.VerifyBuild
@@ -117,8 +118,8 @@ def scanJson (b : ByteArray) : Except String Unit := Id.run do
   let mut inStr := false
   let mut esc := false
   let mut num := 0
-  for i in [0:b.size] do
-    let c := b[i]!
+  for h : i in [0:b.size] do
+    let c := b[i]
     if inStr then
       if esc then esc := false
       else if c == 92 then esc := true  -- a backslash
@@ -275,8 +276,8 @@ def manifestLine (l : String) : Except String (String × Nat × String) := do
 
 /-- The index of the first newline of `b`. -/
 def firstNewline (b : ByteArray) : Option Nat := Id.run do
-  for i in [0:b.size] do
-    if b[i]! == 10 then return some i
+  for h : i in [0:b.size] do
+    if b[i] == 10 then return some i
   return none
 
 /-- src/MANIFEST read: the bytes of its entry lines (all after the first line, which names the
@@ -337,16 +338,17 @@ def find? (hay needle : ByteArray) (start : Nat := 0) : Option Nat :=
   let i := (Ideil.Rt.bytesFind hay needle start.toUSize).toNat
   if i + needle.size ≤ hay.size then some i else none
 
-/-- The same search as `find?`, in Lean: the specification `find?` is tested against. -/
-def findSpec? (hay needle : ByteArray) (start : Nat := 0) : Option Nat := Id.run do
-  if needle.size == 0 then return (if start ≤ hay.size then some start else none)
-  let mut i := start
-  while i + needle.size ≤ hay.size do
-    let mut j := 0
-    while j < needle.size && hay[i + j]! == needle[j]! do j := j + 1
-    if j == needle.size then return some i
-    i := i + 1
-  return none
+/-- Whether `needle` occurs in `hay` at index `i`: every byte of it equal to the byte of `hay` it
+lies over (a byte past the end of `hay` is no match). -/
+def occursAt (hay needle : ByteArray) (i : Nat) : Bool :=
+  (List.range needle.size).all fun j => hay[i + j]? == needle[j]?
+
+/-- The same search as `find?`, in Lean: the specification `find?` is tested against. The first
+index from `start` on, among those where `needle` fits in `hay`, at which it occurs (`occursAt`);
+an empty `needle` is found at `start` when `start` is inside `hay` or at its end. -/
+def findSpec? (hay needle : ByteArray) (start : Nat := 0) : Option Nat :=
+  if needle.size == 0 then (if start ≤ hay.size then some start else none) else
+  ((List.range (hay.size + 1 - needle.size - start)).map (start + ·)).find? (occursAt hay needle)
 
 /-- The identity slot's marker, taken from this program's own slot (written here as one literal,
 it would be a second slot in the binary). -/
@@ -399,7 +401,7 @@ structure Walk where
 
 /-- Walk `root`'s folder `rel` (`""` for `root` itself) without following a symbolic link, leaving
 out the paths `skip` names (and what is below them). -/
-partial def walk (root : System.FilePath) (skip : String → Bool) (rel : String := "")
+def walk (root : System.FilePath) (skip : String → Bool) (rel : String := "")
     (depth : Nat := 0) (acc : Walk := {}) : IO Walk := do
   let mut acc := acc
   let dir := if rel.isEmpty then root else root / rel
@@ -413,13 +415,15 @@ partial def walk (root : System.FilePath) (skip : String → Bool) (rel : String
     | some .file =>
       acc := { acc with files := acc.files.push r, bytes := acc.bytes + ((st.map (·.size)).getD 0) }
     | some .dir =>
-      if depth + 1 > maxWalkDepth then
+      if h : depth + 1 > maxWalkDepth then
         acc := { acc with odd := acc.odd.push (r, "a folder nested too deep (not read)") }
       else acc ← walk root skip r (depth + 1) acc
     | some .link => acc := { acc with odd := acc.odd.push (r, "a symbolic link (not followed)") }
     | some .other => acc := { acc with odd := acc.odd.push (r, "not a regular file") }
     | none => acc := { acc with odd := acc.odd.push (r, "cannot be read") }
   return acc
+termination_by maxWalkDepth - depth
+decreasing_by omega
 
 /-- The manual's tree hash of `files` (path, sha256): the sha256 of the lines `<sha256>  <path>`
 sorted by path, each ending in a newline. -/
@@ -494,6 +498,11 @@ def verifySignature (app : System.FilePath) (cancelled : IO Bool) :
   let line := ((err.splitOn "\n").filter (!·.trimAscii.isEmpty)).headD s!"exit {code}"
   return some (some (line.replace (app.toString ++ ": ") ""))
 
+/-- `s` on one line, for the report's error: its lines trimmed and joined by a space (an IO
+error names its file on a second line). -/
+def oneLine (s : String) : String :=
+  " ".intercalate ((s.splitOn "\n").map (·.trimAscii.toString) |>.filter (!·.isEmpty))
+
 /-- What the progress callback gets, and how often: every file. -/
 abbrev OnProgress := Progress → IO Unit
 
@@ -508,12 +517,11 @@ def readManifest (app : System.FilePath) (rel : String) : IO (Except String Byte
     if st.size > maxManifestBytes then return .error "too large"
     try return .ok (← readBytes p) catch e => return .error s!"cannot be read: {e}"
 
-/-- Check `app` against its manifests (see the module docstring), calling `onProgress` as files
-are hashed and stopping early when `cancelled` says so. -/
-def check (app : System.FilePath) (onProgress : OnProgress := fun _ => pure ())
-    (cancelled : IO Bool := pure false) : IO Report := do
+/-- The check of the app at `app`, a real path (`check`): the report, or an exception from a read
+that failed (`check` turns it into the report's error). -/
+def checkReal (app : System.FilePath) (onProgress : OnProgress) (cancelled : IO Bool) :
+    IO Report := do
   let base : Report := { app := app.toString }
-  unless ← isRealDir app do return { base with error? := some "there is no app at this path" }
   let plist ← readManifest app "Contents/Info.plist"
   let identity := match plist with
     | .ok b => (String.fromUTF8? (b.extract 0 1048576)).bind plistIdentity |>.getD ""
@@ -535,12 +543,14 @@ def check (app : System.FilePath) (onProgress : OnProgress := fun _ => pure ())
     | .error m => return damaged "BUILD-OUTPUTS.json" m
   -- the walk: every file the manifest lists or the app holds (never through a link)
   let skip (r : String) := r == outputsName || skipped.contains r
-  let w ← try walk app skip catch e => return { base with error? := some (toString e) }
+  let w ← try walk app skip catch e => return { base with error? := some (oneLine (toString e)) }
   let onDisk : Std.TreeMap String Unit := w.files.foldl (fun m p => m.insert p ()) {}
   let toHash := w.files.filter outputs.files.contains
   let manualDir := app / manualName
   let mw ← if ← isRealDir manualDir then some <$> walk manualDir (fun _ => false) else pure none
-  let extraPaths := outputs.extra.map fun (n, _) => (app.parent.getD ".") / n
+  -- the folder the app lies in: `app` is a real path, so its parent is that folder
+  let beside := app.parent.getD app
+  let extraPaths := outputs.extra.map fun (n, _) => beside / n
   let total := toHash.size + (mw.map (·.files.size)).getD 0 + extraPaths.size
   let bytesTotal := toHash.foldl (fun n p => n + ((outputs.files.get? p).map (·.bytes)).getD 0)
     ((mw.map (·.bytes)).getD 0 + outputs.extra.foldl (fun n (_, e) => n + e.bytes) 0)
@@ -666,5 +676,36 @@ def check (app : System.FilePath) (onProgress : OnProgress := fun _ => pure ())
   | some none => pure ()
   | some (some m) => sig := { sig.add s!"the signature: {m}" with detail := "not valid" }
   return { base with groups := gs ++ #[manual, term, sig] }
+
+/-- Check `app` against its manifests (see the module docstring), calling `onProgress` as files
+are hashed and stopping early when `cancelled` says so.
+
+The app is taken by its real path (`realpath(3)`, `Ideil.Project.ConfigDir.realPath?`, once,
+before anything is read): `X.app/`,
+`X.app/.`, `X.app//`, `.` inside the app and a symbolic link to the app all check that app, the
+report names its real path, and the terminal editor is looked for in the folder that app lies in.
+Nothing is thrown: a failure while reading (a folder that cannot be listed, `codesign` that cannot
+start) is the report's `error?`, with its reason. -/
+def check (app : System.FilePath) (onProgress : OnProgress := fun _ => pure ())
+    (cancelled : IO Bool := pure false) : IO Report := do
+  let base : Report := { app := app.toString }
+  let some r ← Ideil.Project.ConfigDir.realPath? app.toString
+    | return { base with error? := some "there is no app at this path" }
+  let real : System.FilePath := r
+  let base := { base with app := r }
+  unless ← isRealDir real do return { base with error? := some "there is no app at this path" }
+  try checkReal real onProgress cancelled
+  catch e => return { base with error? := some (oneLine (toString e)) }
+
+/-- Verify This Build as the shell's job runs it: the app `app?` finds (`locate` for the running
+program), checked (`check`). Nothing is thrown: an exception of `app?` itself is the report's
+`error?`, so the dialog always gets an answer. -/
+def job (app? : IO (Option System.FilePath)) (onProgress : OnProgress := fun _ => pure ())
+    (cancelled : IO Bool := pure false) : IO Report := do
+  try
+    match ← app? with
+    | some a => check a onProgress cancelled
+    | none => return { error? := some noApp }
+  catch e => return { error? := some (oneLine (toString e)) }
 
 end Ideil.Project.BuildVerify

@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.Ignore
+import Ideil.Project.Library
 import Ideil.Project.Workspace
 import Ideil.Project.Recovery
 import Ideil.Project.Build
@@ -39,11 +40,19 @@ settings files are read back after any edit by hand.
 * `settings-config`, `settings-session`, `settings-theme`, `settings-recipe`: the settings, session
   and theme files and the theme file's `#@` recipe lines read, written and read again give the
   same value; hostile `#@` lines (oversized, control and direction-changing characters, truncated,
-  wrong keys) are reported by number and never read. `settings-session`'s generator
-  (`sessionGen`) draws structured session files, mutated or not, so most inputs reach the round
-  trip (`Target.reaches`).
+  wrong keys) are reported by number and never read; a digest line IDEiL writes reads back, and
+  no other digest line (not two words of 16 hex digits, hostile) is taken.
+  `settings-session`'s generator (`sessionGen`) draws structured session files, mutated or not, so
+  most inputs reach the round trip (`Target.reaches`).
 * `settings-theme-file`: a whole theme file with a recipe (`ThemeFile.ofText`, `toText`) read,
-  written and read again gives the same slot lines and recipe, with nothing reported.
+  written and read again gives the same slot lines and recipe, with nothing reported; a recipe
+  line added by hand after the write makes no override, and when it changes the recipe the theme
+  is the one the recipe derives.
+* `library-record`: the Library's record of a download (`Library.parseRecord`, `recordText`): any
+  text reads as values within their rules (a commit of 40 hex digits or none, no control,
+  bidirectional or invisible character in any value), and what it reads writes five lines and
+  reads back the same; a download with hostile values (line breaks, a second `commit = …` line in
+  its toolchain) still writes exactly five lines.
 * `image-probe`: the image header probe is total and never gives a zero size.
 * `diff`: every line of both sides is in the side-by-side rows once, in order; equal rows hold
   equal lines; without the cap the equal rows are a longest common subsequence.
@@ -286,6 +295,30 @@ private def settingsConfig : Target := .pure "settings-config"
     let c := UIConfig.ofText (text b)
     expect (UIConfig.ofText c.toText == c) fun _ => s!"config {c.toText.quote}"
 
+/-- Lines, keys and values of the Library's record, good and hostile. -/
+private def recordToks : Array String :=
+  #["commit = ", "ref = ", "toolchain = ", "bytes = ", "id = ", "\n", "\r", " = ", "=",
+    String.ofList (List.replicate 40 'a'), String.ofList (List.replicate 40 'B'), "1234",
+    "v4.35.0", "leanprover/lean4:v4.35.0", "--upload-pack=x", "a..b", "\u202e", "\u200b", "\x1b",
+    "\x00", "\t", " ", "#", "é", "99999999999999999999999", "\u0085"]
+
+/-- The Library's record: within its rules, five lines, a round trip. -/
+private def libraryRecord : Target := .pure "library-record"
+  "Library.parseRecord: values within their rules; recordText five lines; a round trip"
+  (Gen.tokens recordToks 40) fun b =>
+    let t := text b
+    let i := Ideil.Project.Library.parseRecord "book" "/l/book" t
+    let ok (v : String) := v.isEmpty || Ideil.Project.Library.recordValueOk v
+    let inRules := (i.commit.isEmpty || Ideil.Project.Library.commitOk i.commit) &&
+      ok i.commit && ok i.ref && ok i.toolchain && Catalogue.refOk i.ref
+    let r := Ideil.Project.Library.recordText i
+    let back := Ideil.Project.Library.parseRecord "book" "/l/book" r
+    -- the same text as values of a download: still five lines
+    let h := Ideil.Project.Library.recordText { i with toolchain := t, ref := t, commit := t }
+    expect (inRules && back == i && (r.splitOn "\n").length == 6 &&
+        (h.splitOn "\n").length == 6) fun _ =>
+      s!"text {t.quote}: read {repr i}, written {r.quote}, hostile {h.quote}"
+
 /-- Session values, good and odd: numbers, words, paths with blanks, `=`, `#`, tabs. -/
 private def sessionVals : Array String :=
   #["0", "1", "7", "223", "999999999999999999999", "-1", "on", "off", "true", "auto", "x", "",
@@ -387,7 +420,11 @@ private def recipeOdd : Array String :=
     "#@ name.light = a\x1b[31mb", "#@ name.dark = x\u202Ey", "#@ tint = 5\x00", "#@ seed.acc",
     "#@ override.dark.editor.te", "#@ pin = editor.gutt", "#@ name.dark = tab\there",
     "#@ name.dark = line\u2028sep", "token.keyword = #123456 bold", "name = Mine", "radius = 3",
-    "#@ name.light = \u200Bzero", "#@ seed.accent = #3994B"]
+    "#@ name.light = \u200Bzero", "#@ seed.accent = #3994B",
+    "#@ digest = 0123456789abcdef 0123456789abcdef", "#@ digest = zz", "#@ digest",
+    "#@ digest = 0123456789abcdef", "#@ digest = 0123456789ABCDEF 0123456789abcdef",
+    "#@ digest = " ++ String.ofList (List.replicate 600 'a'),
+    "#@ digest = 0123456789abcdef\u202E 0123456789abcdef"]
 
 /-- A theme file's `#@` lines: the header, then lines of a known or unknown key and a value,
 mixed with slot lines, blank lines, broken and hostile ones. -/
@@ -428,7 +465,24 @@ private def settingsRecipe : Target := .pure "settings-recipe"
               hostile.all bad.contains && !r.toLines.any hostileLine) fun _ =>
             s!"file recipe {("\n".intercalate r.toLines.toList).quote}, bad {bad}, " ++
               s!"hostile {hostile}"
-        | (none, bad) => expect bad.isEmpty fun _ => s!"no header but bad lines {bad}"]
+        | (none, bad) => expect bad.isEmpty fun _ => s!"no header but bad lines {bad}",
+      -- the digest line: what IDEiL writes reads back; any other digest line is no digest
+      fun _ => match fileLevel with
+        | (some r, _) =>
+          let dl := ThemeFile.digestLine ThemeSpec.ideilDark r
+          expect (ThemeFile.digestLine? dl ==
+              some (some (ThemeFile.slotDigest ThemeSpec.ideilDark, ThemeFile.recipeDigest r)) &&
+              !hostileLine dl) fun _ => s!"digest line {dl.quote}"
+        | (none, _) => none,
+      fun _ =>
+        let odd := ls.filterMap fun l =>
+          let t := l.trimAscii.toString
+          match ThemeFile.digestLine? t with
+          | some (some (a, b)) =>
+            if a.length == 16 && b.length == 16 && !t.any ThemeFile.hostileChar then none
+            else some t
+          | _ => none
+        expect odd.isEmpty fun _ => s!"digest lines taken: {odd}"]
 
 /-- A whole theme file with a recipe: read, write, read gives the same slot lines and recipe,
 nothing reported, nothing edited outside. Reading a file with a recipe derives it (tens of
@@ -439,7 +493,7 @@ private def settingsThemeFile : Target := .pure "settings-theme-file"
   (weight := 1) recipeGen fun b =>
     let t := text b
     if b.hash % 8 != 0 then
-      let (sp, _, bad) := ThemeFile.scan t
+      let (sp, _, _, bad) := ThemeFile.scanAll t
       expect (sp.styles.size == ThemeSlot.all.size && bad.all (· > 0)) fun _ => "scan"
     else
     let c := ThemeFile.ofText t
@@ -447,8 +501,17 @@ private def settingsThemeFile : Target := .pure "settings-theme-file"
     | some r =>
       let t' := ThemeFile.toText c.spec (some r)
       let c' := ThemeFile.ofText t'
-      expect (c' == { spec := c.spec, recipe := some r }) fun _ =>
-        s!"file {t'.quote} gave {c'.bad} bad, {c'.editedOutside.map (·.key)} edited"
+      -- a recipe line edited by hand after the write: the recipe wins, nothing is an override
+      let t'' := t' ++ "#@ seed.keyword = #C060E0\n"
+      let c'' := ThemeFile.ofText t''
+      let followed := c''.recipe.map fun r => (r.derive r.mode).styles
+      firstFail [
+        fun _ => expect (c' == { spec := c.spec, recipe := some r }) fun _ =>
+          s!"file {t'.quote} gave {c'.bad} bad, {c'.editedOutside.map (·.key)} edited",
+        fun _ => expect (c''.editedOutside.isEmpty && !c''.bothEdited &&
+            (c''.recipeEdited || c''.recipe == c'.recipe) &&
+            (!c''.recipeEdited || followed == some c''.spec.styles)) fun _ =>
+          s!"recipe edit: {c''.editedOutside.map (·.key)} edited, {c''.recipeEdited}"]
     | none => none
 
 /-- Image headers: PNG, GIF, BMP and JPEG magic numbers with random fields. -/
@@ -508,6 +571,6 @@ def targets : List Target :=
   [ignoreGlob, gitStatus, gitHunks, toolchain, recoveryName, recoveryCopy, buildOutput,
     settingsConfig,
     settingsSession, settingsTheme, settingsRecipe, settingsThemeFile,
-    imageProbe, diff]
+    libraryRecord, imageProbe, diff]
 
 end LeanTests.Fuzz.Project

@@ -126,6 +126,15 @@ def controlRatio (t : Theme) (fill text : Color) : Float :=
   let pal := ofTheme t
   Ideil.Core.Color.contrast (rgbOf (wordIn pal text defaultFg)) (rgbOf (wordIn pal fill defaultBg))
 
+/-- Background `c` as theme `t`'s palette draws it, never `.default`: `.default` becomes the
+palette's background (`editor.bg`, else the built-in `#1E1E1E`) as `.rgb`; any other colour is
+returned unchanged. A decoration left at `.default` is drawn in the decoration line's colour, so a
+decoration meant to take a cell's background colour passes it through this first. -/
+def solidBg (t : Theme) (c : Color) : Color :=
+  match c with
+  | .default => colorOf (rgbOf ((ofTheme t).getD defaultBg (legacy.getD defaultBg 0)))
+  | c => c
+
 /-- `c` made `.rgb` under `pal` for a role whose default is entry `dflt`, then mapped by `f`. -/
 def resolveColor (pal : Array UInt32) (f : Ideil.Core.Color.Rgb → Ideil.Core.Color.Rgb)
     (c : Color) (dflt : Nat) : Color :=

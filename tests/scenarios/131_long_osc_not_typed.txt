@@ -1,0 +1,19 @@
+# String control sequences the terminal sends are never typed (80x24): an OSC 52 reply of 100
+# bytes, an OSC 4 reply of 70 digits, a title report, a DCS and an APC reply leave the buffer as it
+# was, not dirty, and no Ctrl-G (Go to Line) runs; a key after them works.
+write $TMP/ed.lean theorem t : True := trivial\n
+open $TMP/ed.lean
+expect_row -1 ed\.lean  Ln 1, Col 1
+raw \e]52;c;AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\x07
+raw \e]4;1111111111111111111111111111111111111111111111111111111111111111111111\x07
+raw \e]lsome title\e\\
+raw \eP1$r0m\e\\
+raw \e_Gi=31;OK\x07
+key End
+expect_row -1 Ln 1, Col 28
+expect_row 0 ^   1  theorem t : True := trivial$
+expect_not AAAA
+expect_not 1111
+expect_not Go to line
+expect_not ed\.lean\*
+shot long_osc_not_typed

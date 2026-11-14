@@ -229,12 +229,13 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
       (.text (ib.x + 6) ty (m.ellipsize font 400 q.title (ib.w - 12)) font
         (s.theme.fgOr .inputPlaceholder dim))
   else
-    if q.selectAll && !shown.isEmpty then
-      out :=
-        out.push (.rect (ib.x + 6) (ib.y + 4) (m.widthPt font 400 shown) (ib.h - 8) th.selection.bg)
     out := out.push (.clip ib.x ib.y ib.w ib.h)
     let tw := m.widthPt font 400 shown
     let sx := if tw + 12 > ib.w then ib.x + ib.w - min (ib.x + ib.w) (tw + 8) else ib.x + 6
+    -- the selected part (from `selFrom`) behind the text
+    if q.selectAll && !shown.isEmpty then
+      let lead := m.widthPt font 400 (String.ofList (shown.toList.take q.selFrom))
+      out := out.push (.rect (sx + lead) (ib.y + 4) (tw - min tw lead) (ib.h - 8) th.selection.bg)
     out := out.push (.text sx ty shown font fg)
     out := out.push .unclip
   -- the rows

@@ -425,14 +425,51 @@ def run (check : Check) : IO Unit := do
     check "theme: GUI start spec = darkPlus + gui overlay (U10a)" (gNew.themeSpec == .darkPlusGui &&
       ThemeSpec.darkPlus.overlay ThemeSpec.guiOverlay == .darkPlusGui) ""
     let fr (s : State) := render s.prepareFrame 100 30
-    check "theme: GUI frame identical to Theme.gui's (U10a)" ((fr gNew).cells == (fr gOld).cells &&
-      (fr gNew).decos == (fr gOld).decos) ""
+    -- One difference on purpose: the cursor line outline's left edge (the gutter's last point)
+    -- takes `editor.currentLineBorder`, a colour only a theme spec carries (Dark+'s `#282828`);
+    -- the hand-built `Theme.gui` has no slots, so there it takes the gutter's own colour, `#1E1E1E`
+    let ty := (layout gs.prepareFrame).text.y
+    let leftEdge (c : Color) : Deco → Bool
+      | .vline _ r 1 .right c' _ => r == ty && c' == c
+      | _ => false
+    let onlyLeftEdge (a b : Array Deco) : Bool :=
+      a.size == b.size &&
+        (((a.zip b).filter fun (x, y) => x != y).map fun (x, y) =>
+          leftEdge (.rgb 0x28 0x28 0x28) x && leftEdge (.rgb 0x1E 0x1E 0x1E) y) == #[true]
+    check "theme: GUI frame identical to Theme.gui's (U10a), but for the outline's left edge"
+      ((fr gNew).cells == (fr gOld).cells && onlyLeftEdge (fr gNew).decos (fr gOld).decos)
+      s!"{repr ((fr gNew).decos.zip (fr gOld).decos |>.filter fun (x, y) => x != y)}"
     let logOf (s : State) : IO (Array String) := do
       let tr ← Stub.new 100 30
       let some _ ← step (Stub.backend tr) {} { st := s } | return #["step failed"]
       Stub.take tr
-    check "theme: GUI draw log identical to Theme.gui's (U10a)" ((← logOf gNew) == (← logOf gOld))
-        ""
+    let lNew ← logOf gNew
+    let lOld ← logOf gOld
+    let logDiff := (lNew.zip lOld).filter fun (x, y) => x != y
+    check "theme: GUI draw log identical to Theme.gui's (U10a), but for the outline's left edge"
+      (lNew.size == lOld.size && logDiff.size == 1 && logDiff.all fun (x, y) =>
+        x.startsWith "deco vline " && x.endsWith " right rgb 40 40 40" &&
+        y == x.replace " right rgb 40 40 40" " right rgb 30 30 30") s!"{logDiff}"
+    -- The outline's edges never carry `default` (a decoration at `default` is painted in the
+    -- border line's colour): every built-in preset, the hand-built themes and a theme file that
+    -- sets no colour at all (its editor background, line background and border all default)
+    let colorOf : Deco → Color
+      | .hline _ _ _ _ c _ | .vline _ _ _ _ c _ | .box _ _ _ _ c _ _ | .boxFill _ _ _ _ c _ => c
+    let outline (s : State) : Array Deco :=
+      let ty := (layout s.prepareFrame).text.y
+      (fr s).decos.filter fun
+        | .hline r _ _ _ _ _ => r == ty
+        | .vline _ r 1 _ _ _ => r == ty
+        | _ => false
+    let themes : Array (String × Theme) :=
+      #[("Theme.gui", Theme.gui), ("Theme.dark", Theme.dark),
+        ("a bare theme file", Theme.ofSpec { name := "Bare" } {})] ++
+        ThemeSpec.presets.map fun sp => (sp.name, Theme.ofSpec sp {})
+    let bad := themes.filterMap fun (n, t) =>
+      let o := outline { gs with theme := t }
+      if o.size ≥ 4 && o.all (colorOf · != .default) then none else some (n, repr o)
+    check "theme: no cursor-line outline edge is left at default (every preset)" bad.isEmpty
+      s!"{bad}"
     -- The backend's palette from the theme (stub: `palRef`): Dark 2026's clear colour
     -- #121314, text #BBBEBF, cursor #BBBEBF, line #2A2B2C, ANSI black #000000; Dark+ the former
     -- constants

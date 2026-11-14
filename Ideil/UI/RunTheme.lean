@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.RunCore
 import Ideil.UI.ThemeRecipe
+import Ideil.UI.ThemePreview.Cache
 
 /-!
 # Theme commands
@@ -19,7 +20,9 @@ what the shells call once at launch, after `initialState` read `IDEIL_THEME` / `
 (`themeStart?`).
 
 Commands: `colorTheme` (a quick pick of the presets, plus "Custom (theme.conf)" when the file
-was read), `saveTheme` (`Cmd.io (.saveTheme spec)`, answered by `AppMsg.themeSaved`),
+was read), `saveTheme` (with a designer tab's recipe for the theme in use `Cmd.io (.saveThemeHome
+spec r)`, as the designer's Save, else `Cmd.io (.saveTheme spec)`, which writes the recipe the
+designer would open with; answered by `AppMsg.themeSaved`),
 `resetThemeDark`, `themeLight`, `themeDark16`, `themeCustom`, `themeDarkPlus`, `themeDarkModern`,
 `themeLight2026`, and IDEiL's own presets `themeIdeilDark`, `themeIdeilLight` (derived from
 `ThemeRecipe.ideil`, listed after VS Code's). In the GUI the pick ends with "Follow macOS
@@ -142,6 +145,15 @@ def themeSavedMsg (s : State) (ok : Bool) (path : String := "theme.conf") : Stat
     else (s.themeSay s!"Theme not saved: no settings folder ({s.settingsNote})", #[])
   else (s.themeSay s!"Theme not saved: could not write {path}", #[])
 
+/-- The recipe a theme designer tab holds for the theme in use, ready to save (`none`: no designer
+tab has one, or it is still being prepared). -/
+def designerRecipe? (s : State) : Option ThemeRecipe :=
+  let key := ThemePreview.specHash s.themeSpec
+  s.allDocs.findSome? fun d =>
+    if d.kind == .themeEditor && d.themeEd.recipeFor == key && d.themeEd.env?.isSome then
+      d.themeEd.recipe?
+    else none
+
 end State
 
 namespace RunTheme
@@ -150,7 +162,12 @@ namespace RunTheme
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .colorTheme => some (s.openThemePick, #[])
-  | .saveTheme => some (s.withMessage "Saving theme…", #[.io (.saveTheme s.themeSpec)])
+  | .saveTheme =>
+    -- a designer tab's recipe for the theme in use is saved with it, as the designer's Save does;
+    -- without one the job writes the recipe the designer would open with
+    match s.designerRecipe? with
+    | some r => some (s.withMessage "Saving theme…", #[.io (.saveThemeHome s.themeSpec (some r))])
+    | none => some (s.withMessage "Saving theme…", #[.io (.saveTheme s.themeSpec)])
   | .resetThemeDark => some (s.applyTheme s.darkPreset)
   | .themeLight => some (s.applyTheme .light)
   | .themeDark16 => some (s.applyTheme .dark16)

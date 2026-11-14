@@ -11,7 +11,9 @@
 # statement beside its Lean side with its formulas typeset (the project's TeX macros known); the view's Neighbourhood link opens the
 # probe's ego view, whose hop count can be raised; the search box finds the probe by name and opens its module's
 # page, where a constant in the probe's highlighted source excerpt shows its hover; after an edit and a build the
-# graph page gets the out-of-date banner and reloads with the new declaration.
+# graph page gets the out-of-date banner and reloads with the new declaration. On the Rokicki copy the Project Stats
+# page says every node is proved (the Comparator challenge left out, its solution counted) and a module docstring's
+# display math is no literal `$$`.
 resize 1440 900 pt
 wait 1500
 @OPEN@
@@ -22,6 +24,10 @@ expect 20000 page 1 count [data-verso-theme-toggle] = 1
 expect 20000 page 1 js document.body.innerText.includes('generated from the compiled Lean code') = true
 web 1 eval (localStorage.setItem('verso-theme','light'), document.documentElement.setAttribute('data-theme','light'), 'light')
 expect page 1 js document.querySelectorAll('#toc a[href*="Project-Stats"]').length>0 = true
+# Rokicki: the Comparator challenge is left out (its solution counted), so the Project Stats page says every node
+# is proved; the module docstring's display math is a formula, not `$$` before code
+#FRESH expect page 1 js (()=>{const x=new XMLHttpRequest();x.open('GET','Project-Stats/',false);x.send();const t=x.responseText;return t.includes('100% fully proved')&&t.includes('No declaration has a sorry of its own')})() = true
+#FRESH expect page 1 js (()=>{const x=new XMLHttpRequest();x.open('GET','RokickiConstant___Defs/',false);x.send();return x.status===200&&!x.responseText.includes('$$<code>')})() = true
 web 1 clicktext Dependency Graph
 expect 20000 page 1 url ~ Dependency-Graph
 expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas svg g.node').length>0 = true

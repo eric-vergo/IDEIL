@@ -105,6 +105,8 @@ tag := "api-Ideil.Project.BuildVerify-defs"
 
 {apiDecl Ideil.Project.BuildVerify.find?}
 
+{apiDecl Ideil.Project.BuildVerify.occursAt}
+
 {apiDecl Ideil.Project.BuildVerify.findSpec?}
 
 {apiDecl Ideil.Project.BuildVerify.marker}
@@ -135,8 +137,14 @@ tag := "api-Ideil.Project.BuildVerify-defs"
 
 {apiDecl Ideil.Project.BuildVerify.verifySignature}
 
+{apiDecl Ideil.Project.BuildVerify.oneLine}
+
 {apiDecl Ideil.Project.BuildVerify.OnProgress}
 
 {apiDecl Ideil.Project.BuildVerify.readManifest}
 
+{apiDecl Ideil.Project.BuildVerify.checkReal}
+
 {apiDecl Ideil.Project.BuildVerify.check}
+
+{apiDecl Ideil.Project.BuildVerify.job}

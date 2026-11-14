@@ -29,8 +29,10 @@ Run from `LeanTests/Gui.lean`'s `main`. The sub-point chrome ops (`ChromeOp.rule
    unchanged.
 5. **The 32-bit limits** (`limits`): a sub-point coordinate past what the back end's signed 32-bit
    words hold never wraps back into the window: `ChromeOp.fitSub` at the bound and one past it, a
-   rule cut to it, `subWord` held at the word's ends, and formulas from an opened file with a kern
-   or a raise of millions of points drawn through `drawChrome` without the far glyph.
+   rule cut to it, `subWord` held at the word's ends, and a glyph millions of points away (where a
+   kern or a raise of millions of em would put it, and where a formula's kern back does put it)
+   drawn through `drawChrome` without that glyph; the layout cuts a kern forward to
+   `TexMath.maxSizeEm` and rejects such a raise as too large.
 -/
 
 namespace LeanTests.SubPoint
@@ -280,23 +282,39 @@ def limits (check : Check) : IO Unit := do
     (subWord 2147483648 == 0x7FFFFFFF && subWord 4294968852 == 0x7FFFFFFF &&
       subWord (-2147483649) == 0x80000000 && subWord (-2147483648) == 0x80000000 &&
       subWord 2147483647 == 0x7FFFFFFF) ""
-  -- formulas an opened file may hold: a kern and a raise of millions of points
+  -- a glyph millions of points away, where a kern or a raise of millions of em would place it at
+  -- 14.52 pt: 2957967 em is 2^32 + 788 hundredths, so a wrapped word would land near the origin;
+  -- the last case is laid out from a formula (a kern back, which the layout does not cut)
+  let d : Int := 2957967 * 1452
+  let gl (ch : Char) (x y : Int) : ChromeOp := .glyph x y ch 0 1452 red
+  let opsOf (tex : String) : Array ChromeOp := match Ideil.UI.TexMath.layout tex false with
+    | .ok l => (l.sizedAt 1452 200).ops
+    | .error _ => #[]
+  let back := opsOf "a\\kern -2957967em b"
+  let isFar : ChromeOp → Bool
+    | .glyph x y .. => x.natAbs > b.toNat || y.natAbs > b.toNat
+    | _ => false
   let mut bad : Array String := #[]
-  let mut far := 0
-  for tex in ["a\\kern 2957967em b", "\\raisebox{-2957967em}{b}", "a\\kern -2957967em b"] do
-    match Ideil.UI.TexMath.layout tex false with
-    | .error _ => pure ()  -- refused: nothing drawn
-    | .ok l =>
-      let ops := (l.sizedAt 1452 200).ops
-      -- (the layout does put a glyph that far: what the check is about)
-      if ops.any (fun | .glyph x y .. => x.natAbs > b.toNat || y.natAbs > b.toNat | _ => false) then
-        far := far + 1
-      let log ← drawLog ops
-      -- the far `b` (code point 62 in the log) never reaches the back end
-      if log.any (fun e => e.startsWith "ui glyph " && (e.splitOn " ")[4]? == some "62") then
-        bad := bad.push s!"{tex}: {log}"
+  for (name, ops) in [("right", #[gl 'a' 0 0, gl 'b' (d + 768) 0]), ("below", #[gl 'b' 0 d]),
+      ("left", #[gl 'a' 0 0, gl 'b' (768 - d) 0]), ("a\\kern -2957967em b", back)] do
+    let log ← drawLog ops
+    -- the far `b` (code point 62 in the log) never reaches the back end; a near `a` does
+    let drawn (cp : String) : Bool :=
+      log.any fun e => e.startsWith "ui glyph " && (e.splitOn " ")[4]? == some cp
+    if !ops.any isFar || drawn "62" || (ops.size == 2 && !drawn "61") then
+      bad := bad.push s!"{name}: {repr ops} {log}"
   check "limits: a glyph millions of points away is not drawn (no wrapped coordinate)"
-    (far == 3 && bad.isEmpty) s!"{far} formulas with a far glyph; {bad}"
+    bad.isEmpty s!"{bad}"
+  -- the layout cuts a kern of millions of em to `maxSizeEm` (KaTeX's `maxSize`, which bounds a
+  -- size from above only) and rejects a raise of millions of em as too large
+  let bX := (opsOf "a\\kern 2957967em b").filterMap fun
+    | .glyph x _ 'b' .. => some x
+    | _ => none
+  check "limits: a kern of millions of em lands at 100 em; such a raise is rejected"
+    (opsOf "a\\kern 2957967em b" == opsOf "a\\kern 100em b" && bX.size == 1 &&
+      bX.all (fun x => 100 * 1452 ≤ x && x < 101 * 1452) &&
+      (opsOf "\\raisebox{-2957967em}{b}").isEmpty && !(opsOf "\\raisebox{-100em}{b}").isEmpty)
+    s!"{bX} {repr (opsOf "\\raisebox{-2957967em}{b}")}"
   -- a shifted rule moved past the bound in its own fields is dropped too
   let l ← drawLog #[.shift (b - 10) 0 (.rule 100 0 50 50 red)]
   check "limits: a sub-point op moved past the bound by its shift is dropped" (l.isEmpty) s!"{l}"

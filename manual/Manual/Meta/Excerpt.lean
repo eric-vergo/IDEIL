@@ -39,9 +39,12 @@ enclosing name: a structure's field or constructor gives the structure).
 
 ## Why an excerpt cannot go stale
 
-* The element checks, when the page is built, that the command's text holds the source file's
-  text at the declaration's range (the command also carries the blank lines before it); a JSON
-  older than the source fails the build with a message to run the docs build.
+* The element checks, when the page is built, that the command's text is the source file's text
+  at the declaration's range as the environment records it now (`Lean.findDeclarationRanges?` of
+  the name or of a name its command defines; the command also carries the blank lines and line
+  comments before it): a JSON older than the source differs there, also when the declaration only
+  grew at its end, and fails the build with a message to run the docs build. A declaration whose
+  range Lean does not record fails too.
 * The docs build rebuilds the facet of every quoted module first, and when a JSON changed it makes
   Lake rebuild the pages that quote code, so their excerpts are taken again.
 * A module whose JSON does not exist yet fails the page with that message, and leaves its name in
@@ -89,12 +92,20 @@ meta def declCommand (n : Name) : DocElabM DeclSource := do
   let pos? := (← Lean.findDeclarationRanges? n).map (·.range.pos)
   let some d := (← loadHighlighted mod).findDecl? n pos?
     | throwError "{n}: no command of {mod}'s highlighted source defines it"
-  if let some (s, e) := d.range then
-    let root ← repoRoot
-    let src ← IO.FS.readFile (root / moduleSourcePath mod)
-    unless matchesSource d.code.toString src s e do
-      throwError "the highlighted source of {mod} is older than {moduleSourcePath mod} (the \
-        command of {n} no longer matches the file): run `bash scripts/docs-build.sh`"
+  -- the ranges the environment knows now, of `n` and of the names its command defines (a field's
+  -- range is its own; the structure's is the whole command's), never the JSON's own range
+  let names := #[n] ++ d.owner?.toArray ++ d.defines
+  let mut ranges : Array (Lean.Position × Lean.Position) := #[]
+  for m in names do
+    if let some r ← Lean.findDeclarationRanges? m then
+      ranges := ranges.push (r.range.pos, r.range.endPos)
+  if ranges.isEmpty then
+    throwError "{n}: Lean records no source range for it or for the names its command defines, \
+      so its excerpt cannot be checked against {moduleSourcePath mod}"
+  let src ← IO.FS.readFile ((← repoRoot) / moduleSourcePath mod)
+  unless ranges.any fun (s, e) => commandMatches d.code.toString src s e do
+    throwError "the highlighted source of {mod} is older than {moduleSourcePath mod} (the \
+      command of {n} is not the file's text at its range): run `bash scripts/docs-build.sh`"
   return d
 
 /-- The arguments of `declSource`: the declaration, `-docstring` to leave its docstring out, and

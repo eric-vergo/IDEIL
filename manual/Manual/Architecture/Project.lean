@@ -528,6 +528,12 @@ tag := "arch-project-modules"
 
   The built modules' `.ilean` files; Find All References across them.
 
+: {api}`Ideil.Project.JsonCap`
+
+  Lean's JSON parser behind the nesting cap of {api}`Ideil.Core.JsonDepth`, for every JSON text
+  read from a project or its build products; `parsePruned` also steps over the members of an
+  object that the reader did not ask for, without building them.
+
 : {api}`Ideil.Project.Git`
 
   The `git` calls.

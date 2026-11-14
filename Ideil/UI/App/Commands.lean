@@ -159,6 +159,8 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     if go then  -- the terminal's viewer window and the site server go with the editor
       Ideil.Project.Viewer.stop
       Ideil.Project.Serve.stopAll
+      -- a running Library download: git and what it started end, its partial folder goes
+      Ideil.Project.Library.stopAll
       sh := { sh with quit := true }
   | .redraw => sh := { sh with prev := none }
   | .docChanged => sh := { sh with changed := true }

@@ -118,10 +118,13 @@ def quickPickKey (s : State) (q : QuickPickState) (k : Key) (m : Mods) : State �
   let put (q : QuickPickState) : State × Array Cmd :=
     ({ s with overlay := some (.quickPick q) }, #[])
   let edit (query : String) : State × Array Cmd :=
-    let q := { q with query, selectAll := false, acceptOnScan := false }.refresh
+    let q := { q with query, selectAll := false, selFrom := 0, acceptOnScan := false }.refresh
     ({ s.previewLine q with overlay := some (.quickPick q) }, #[])
-  -- with the query selected, typing / pasting replaces it and Backspace clears it
-  let base := if q.selectAll then "" else q.query
+  -- with the query selected, typing / pasting replaces the selected part and Backspace clears it;
+  -- a prefilled file name left as it was gives way to an absolute path typed or pasted after it
+  let base := if q.selectAll then String.ofList (q.query.toList.take q.selFrom) else q.query
+  let fresh (t : String) : String :=
+    if !q.prefill.isEmpty && q.query == q.prefill && t.startsWith "/" then "" else base
   match s.pathPickKey? q k with  -- Tab / Right complete in the path prompt
   | some r => r
   | none =>
@@ -134,13 +137,13 @@ def quickPickKey (s : State) (q : QuickPickState) (k : Key) (m : Mods) : State �
     if q.effMode == .files && q.scanning && q.selected?.isNone then
       put { q with acceptOnScan := true }
     else s.quickPickAccept q
-  | .char c => if m.alt || m.ctrl then (s, #[]) else edit (base.push c)
+  | .char c => if m.alt || m.ctrl then (s, #[]) else edit ((fresh c.toString).push c)
   | .paste t =>
-    edit (base ++
+    edit (fresh t ++
       String.ofList (t.toList.map fun c => if c == '\n' || c == '\r' || c == '\t' then ' ' else c))
   | .backspace => if q.query.isEmpty then (s, #[]) else
-    edit (if q.selectAll then "" else String.ofList q.query.toList.dropLast)
-  | .ctrl 'a' => put { q with selectAll := !q.query.isEmpty }
+    edit (if q.selectAll then base else String.ofList q.query.toList.dropLast)
+  | .ctrl 'a' => put { q with selectAll := !q.query.isEmpty, selFrom := 0 }
   | .left | .right => put { q with selectAll := false }  -- keep the text
   | .up => put (q.moveSel (-1) rows)
   | .down => put (q.moveSel 1 rows)
@@ -550,6 +553,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   -- a VS Code colour theme imported (shown in the designer's preview) or exported
   | .app (.themeImported p r? e) => s.themeImportedMsg p r? e
   | .app (.themeExported _ m) => s.themeExportedMsg m
+  | .app (.themeExportAsk p link) => (s.themeExportAskMsg p link, #[])
   -- the sorry scan's answer
   | .app (.sorriesScanned root hits) => s.sorriesMsg root hits
   | .app (.declFound n l) => s.declFoundMsg n l  -- a jump's declaration
@@ -571,6 +575,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   -- the generated blueprint site
   | .app (.codeSiteDone r ok refused m d) => s.codeSiteDoneMsg r ok refused m d
   | .app (.codeSiteChecked r verso d stale) => s.codeSiteCheckedMsg r verso d stale
+  | .app (.codeSiteBusy r who) => s.codeSiteBusyMsg r who
   | .app (.treeScanned ps) => s.scanArrived ps  -- the workspace scan; a pending Go to File Enter
   | .app m =>
     -- a large file's syntactic outline, from its task
@@ -629,7 +634,7 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   -- a blueprint open after its build
   let (s', cmds) := let (s'', c) := s'.siteKick; (s'', cmds ++ c)
   -- the generated blueprint site: a Verso blueprint or not, stale after a Lake build
-  let (s', cmds) := let (s'', c) := s'.codeSiteKick e; (s'', cmds ++ c)
+  let (s', cmds) := let (s'', c) := s'.codeSiteKick e cmds; (s'', cmds ++ c)
   -- workspace trust: a new root or Lean file is checked; the prompt when nothing else is up
   let (s', cmds) := let (s'', c) := s'.trustKick; (s'', cmds ++ c)
   -- build end, rebuild on save, page loads

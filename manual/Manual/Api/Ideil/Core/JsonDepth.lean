@@ -19,7 +19,8 @@ tag := "api-Ideil.Core.JsonDepth"
 shortTitle := "Core.JsonDepth"
 %%%
 
-*Layer:* {ref "api-layer-core"}[Core]
+*Layer:* {ref "api-layer-core"}[Core] · *Architecture:* {ref "arch-core"}[The Text Core],
+{ref "arch-project"}[Project Services]
 
 {apiModule Ideil.Core.JsonDepth}
 

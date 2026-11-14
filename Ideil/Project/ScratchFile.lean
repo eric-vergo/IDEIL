@@ -62,7 +62,8 @@ def render (lines : Array String) : String :=
 
 /-- The history saved in `f` (`#[]` when absent or unreadable). -/
 def loadFrom (f : System.FilePath) : IO (Array String) := do
-  return ((← ConfigDir.readText? f).map parse).getD #[]
+  let t? ← ConfigDir.readText? f ConfigDir.smallCap "the scratchpad's history starts empty"
+  return (t?.map parse).getD #[]
 
 /-- Write `lines` to `f`; `false` when the write failed. -/
 def saveTo (f : System.FilePath) (lines : Array String) : IO Bool := do

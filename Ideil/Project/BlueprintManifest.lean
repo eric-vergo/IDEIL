@@ -5,6 +5,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Lean.Data.Json
 import Ideil.Rt.IO
 import Ideil.Project.JsonCap
+import Std.Data.HashMap
+import Std.Data.HashSet
 
 /-!
 # The blueprint manifest, for Reveal's fallback
@@ -17,7 +19,8 @@ A node is a `previews[]` entry with `facet = "statement"` and a `kind`; its decl
 `codeData.externalDecls[].canonical` (else `written`) names and the
 `codeData.literateDeclarations.{definedDefs, definedTheorems}[].name`; its place is `href =
 "<chapter>/<sub>/#<anchor>"` (the node is on that page). Every field is read tolerantly (schema 9
-and 10).
+and 10). Only the fields these readers use are built from the text (`readKeys`, `parse?`): the
+manifest of a large site holds hundreds of megabytes of rendered HTML they never look at.
 -/
 
 namespace Ideil.Project.BlueprintManifest
@@ -58,40 +61,63 @@ def splitHref (href : String) : String × String :=
   (if path.isEmpty then "index.html"
     else if path.endsWith "/" then path ++ "index.html" else path, anchor)
 
-/-- `(page, anchor)` of the node declaring `name` in a manifest's text. -/
-def nodeOf (manifest : String) (name : String) : Option (String × String) := do
-  let j ← (JsonCap.parse manifest).toOption
+/-- The keys of the manifest's objects that `nodeIn` and `graphNodeDeclsIn` read; the rest of the
+manifest (the nodes' rendered HTML, the graphs' layouts and edges: almost all of its size) is
+stepped over unread (`JsonCap.parsePruned`). -/
+def readKeys : Std.HashSet String := Std.HashSet.ofList
+  ["graphs", "nodes", "label", "previewKey", "previews", "key", "facet", "kind", "href",
+   "codeData", "externalDecls", "canonical", "written", "literateDeclarations", "definedDefs",
+   "definedTheorems", "name"]
+
+/-- The manifest whose UTF-8 text is `b`, with only the members `readKeys` names, if it is JSON
+(nested at most `Core.JsonDepth.maxDepth` deep). -/
+def parse? (b : ByteArray) : Option Json :=
+  (JsonCap.parsePruned b readKeys.contains).toOption
+
+/-- `(page, anchor)` of the node declaring `name` in the manifest `j`. -/
+def nodeIn (j : Json) (name : String) : Option (String × String) := do
   let e ← (arr j "previews").find? fun e =>
     str e "facet" == "statement" && !(str e "kind").isEmpty && (declNames e).contains name
   return splitHref (str e "href")
 
-/-- `nodeOf` on the manifest of the site `dir` (`none` when it has none). -/
+/-- `(page, anchor)` of the node declaring `name` in a manifest's text (`nodeIn`). -/
+def nodeOf (manifest : String) (name : String) : Option (String × String) :=
+  (parse? manifest.toUTF8).bind (nodeIn · name)
+
+/-- `nodeIn` on the manifest of the site `dir` (`none` when it has none). -/
 def findNode (dir : System.FilePath) (name : String) : IO (Option (String × String)) := do
   let p := dir / "-verso-data" / "blueprint-manifest.json"
   unless ← Ideil.Rt.IO.fileExists p do return none
-  return nodeOf (← Ideil.Rt.IO.readFile p) name
+  return (parse? (← Ideil.Rt.IO.readBytes p)).bind (nodeIn · name)
 
 /-- The URL fragment of a node's view on the dependency graph page (the fork's graph opens the
 node's view when the page is loaded with it) as the web tab reads a fragment (percent-decoded):
 `node=<label>`. -/
 def nodeViewId (label : String) : String := "node=" ++ label
 
-/-- Every node of the manifest's dependency graphs (`graphs[].nodes[]`) with the declarations of
-its statement entry, as `(nodeViewId label, names)` in graph order, each node once; nodes
+/-- Every node of the manifest `j`'s dependency graphs (`graphs[].nodes[]`) with the declarations
+of its statement entry, as `(nodeViewId label, names)` in graph order, each node once; nodes
 without declarations are left out. -/
-def graphNodeDecls (manifest : String) : Array (String × Array String) := Id.run do
-  let some j := (JsonCap.parse manifest).toOption | return #[]
-  let previews := arr j "previews"
+def graphNodeDeclsIn (j : Json) : Array (String × Array String) := Id.run do
+  let mut byKey : Std.HashMap String (Array String) := {}
+  for e in arr j "previews" do
+    let k := str e "key"
+    unless byKey.contains k do byKey := byKey.insert k (declNames e)
+  let mut seen : Std.HashSet String := {}
   let mut out : Array (String × Array String) := #[]
   for g in arr j "graphs" do
     for n in arr g "nodes" do
       let label := str n "label"
       let frag := nodeViewId label
-      if label.isEmpty || out.any (·.1 == frag) then continue
-      let names := match previews.find? (str · "key" == str n "previewKey") with
-        | some e => declNames e
-        | none => #[]
-      unless names.isEmpty do out := out.push (frag, names)
+      if label.isEmpty || seen.contains frag then continue
+      let names := (byKey.get? (str n "previewKey")).getD #[]
+      unless names.isEmpty do
+        seen := seen.insert frag
+        out := out.push (frag, names)
   return out
+
+/-- `graphNodeDeclsIn` of a manifest's text (`#[]` when it is not JSON). -/
+def graphNodeDecls (manifest : String) : Array (String × Array String) :=
+  ((parse? manifest.toUTF8).map graphNodeDeclsIn).getD #[]
 
 end Ideil.Project.BlueprintManifest

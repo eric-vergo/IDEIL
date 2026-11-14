@@ -41,8 +41,8 @@ inductive AppJob where
   | setFontSize (px : Nat)
   /-- Read the recovery copy of `path` (answer: `AppMsg.recoveryLoaded`). -/
   | readRecovery (path : System.FilePath)
-  /-- Write the theme file, `theme.conf` in the settings directory (answer:
-  `AppMsg.themeSaved`). -/
+  /-- Write the theme file, `theme.conf` in the settings directory, with the recipe the theme
+  designer would save for `spec` (`ThemeFile.saveRecipeFor`; answer: `AppMsg.themeSaved`). -/
   | saveTheme (spec : ThemeSpec)
   /-- Write the UI config, `~/.config/ideil/config` (synchronous; answer: `AppMsg.configSaved`). -/
   | saveConfig (cfg : UIConfig)
@@ -245,9 +245,10 @@ inductive AppJob where
   /-- Import the VS Code colour theme file `path` and the files it includes, read and mapped off
   the main thread (`Project.ThemeImport.load`; answer: `AppMsg.themeImported`). -/
   | importTheme (path : System.FilePath)
-  /-- Write `spec` as a VS Code colour theme file to `path` (`Project.ThemeImport.save`; answer:
-  `AppMsg.themeExported`). -/
-  | exportTheme (spec : ThemeSpec) (path : System.FilePath)
+  /-- Write `spec` as a VS Code colour theme file to `path` (`Project.ThemeImport.save`); a colour
+  theme already there is replaced only with `replace` (answer: `AppMsg.themeExported`, or
+  `AppMsg.themeExportAsk` when one is there and `replace` is off). -/
+  | exportTheme (spec : ThemeSpec) (path : System.FilePath) (replace : Bool := false)
   -- the Library (`Ideil/UI/RunLibrary.lean`)
   /-- Read the Library's catalogue, its folder and the downloads in it (`Project.Library.scan`;
   answer: `AppMsg.libraryScanned`). -/

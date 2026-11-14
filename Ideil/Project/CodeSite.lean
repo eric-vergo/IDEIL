@@ -45,8 +45,8 @@ folder for the project, `<AutoBlueprint.dir>/<projectDir>/`.
   fingerprint of the files the stats page reads (`BlueprintCache.statsInputs`). The generator gets
   the project's Lean installation as `LEAN_SYSROOT`: for a project with a Comparator challenge it
   imports the solution from the project's build to compare it, as a Verso blueprint site does;
-  when the challenge did not build, it leaves the comparison out and the page says why
-  (`notComparedHtml`).
+  when the challenge did not build, it is told why (`--challenge-not-built`, `Comparison`), leaves
+  the comparison out and the page says why.
 * **Freshness** (`check`): the current module keys (the `.hash` files Lake writes, no import), the
   stats inputs, the files the informal statements were read from (a Verso blueprint's manifest,
   HTML cache and front page, a leanblueprint folder's TeX) and the generator's identity
@@ -77,14 +77,24 @@ def hoversOf (entries : Array Entry) : Array AutoBlueprintCore.Hover := Id.run d
         out := out.push h
   return out
 
+/-- The name `n` as a reader is shown it on the generated pages (`Node.display` in the data): a word
+joiner (U+2060, which shows nothing) after every `<` of its components, so that no shown name
+holds a tag-like sequence. The data's `name`, which the site's ids and `lean:` jumps use, stays the
+declaration's own. -/
+def shownName : Name → Name
+  | .anonymous => .anonymous
+  | .str p s => .str (shownName p) (s.replace "<" "<\u2060")
+  | .num p k => .num (shownName p) k
+
 /-- The data of `entries` in the fork's input format, with the informal statements and the TeX
-prelude of `g`. -/
+prelude of `g`. Each declaration's `display` is `shownName` of the name it is written with. -/
 def dataJson (toolchain : String) (s : Summary) (entries : Array Entry)
     (g : CodeSiteStatements.Gathered := {}) : Json :=
   let node (n : AutoBlueprintCore.Node) : Json :=
     match toJson n with
     | .obj kvs =>
       let kvs := kvs.insert "axioms" (toJson (n.axioms.map (·.name)))
+      let kvs := kvs.insert "display" (toJson (shownName n.display))
       .obj <| match g.statements.get? n.name.toString with
         | some st => kvs.insert "statement" st.toJson
         | none => kvs
@@ -190,6 +200,9 @@ structure Result where
   dir? : Option FilePath := none
   /-- How many declarations got an informal statement from each source. -/
   counts : CodeSiteStatements.Counts := {}
+  /-- Another running generation of the project holds the lock and this one did not wait
+  (`withGenerationLock`'s `onBusy`): who holds it. -/
+  busy? : Option String := none
   deriving Inhabited, Repr
 
 /-- How long the generator may run (`IDEIL_CODE_SITE_TIMEOUT_MS`, default ten minutes). -/
@@ -202,22 +215,45 @@ def sysrootOf? (root : FilePath) : IO (Option FilePath) := do
   let some ws := ws? | return none
   return (← toolchainBin? ws).bind (·.parent)
 
-/-- Run `g`'s `code-site` for the data `data` of the project at `root` into `out`: the build
-message's clause on the graph's layout (`SiteGenerator.layoutNote`), or the error text. `path?`
-replaces the `PATH` the generator gets (the tests; default IDEiL's own). Without `compare` the
-generator leaves the headline's comparison out (`--no-comparator`). The generator starts without
-the dynamic loader's `DYLD_` variables (`Ideil.Engine.SharedRuntime.loaderEnv`). -/
-def runGenerator (g : SiteGenerator.Generator) (root data out : FilePath)
-    (path? : Option String := none) (compare : Bool := true) : IO (Except String String) := do
+/-- How the headline's comparison is asked of the generator: made (`compare`), left out because
+the challenge module could not be built (`notBuilt why`: the page says so, with `why`), or left out
+(`off`, for a generator that does not know `--challenge-not-built`). -/
+inductive Comparison where
+  /-- The generator compares the challenge with its solution. -/
+  | compare
+  /-- The challenge could not be built (why): nothing is compared, and the page says so. -/
+  | notBuilt (why : String)
+  /-- Nothing is compared. -/
+  | off
+  deriving Inhabited, Repr, BEq
+
+/-- The generator's arguments after its own leading ones: `code-site` for the data `data` of the
+project at `root` into `out`, reproducible, with the comparison `c`: `--challenge-not-built why`
+(the reason follows as its own argument), `--no-comparator`, or neither. -/
+def generatorArgs (root data out : FilePath) (c : Comparison) : Array String :=
+  #["code-site", "--data", data.toString, "--root", root.toString, "--output", out.toString,
+    "--reproducible"] ++
+  match c with
+  | .compare => #[]
+  | .notBuilt why => #["--challenge-not-built", why]
+  | .off => #["--no-comparator"]
+
+/-- Run `g`'s `code-site` for the data `data` of the project at `root` into `out`
+(`generatorArgs` with the comparison `comparison`): the build message's clause on the graph's layout
+(`SiteGenerator.layoutNote`), or the error text. A generator that does not know
+`--challenge-not-built` is run again with `--no-comparator`. `path?` replaces the `PATH` the
+generator gets (the tests; default IDEiL's own). The generator starts without the dynamic loader's
+`DYLD_` variables (`Ideil.Engine.SharedRuntime.loaderEnv`). -/
+partial def runGenerator (g : SiteGenerator.Generator) (root data out : FilePath)
+    (path? : Option String := none) (comparison : Comparison := .compare) :
+    IO (Except String String) := do
   let exe := g.cmd
   let sysroot? ← sysrootOf? root
   let path ← match path? with | some p => pure p | none => pure ((← IO.getEnv "PATH").getD "")
   let dot? ← SiteGenerator.dotOnPath? path
   let child ← spawn {
     cmd := exe.toString, cwd := some root, stdin := .null, stdout := .piped, stderr := .piped
-    args := g.pre ++ #["code-site", "--data", data.toString, "--root", root.toString,
-              "--output", out.toString, "--reproducible"] ++
-              (if compare then #[] else #["--no-comparator"])
+    args := g.pre ++ generatorArgs root data out comparison
     -- the app's generator runs under the shared-runtime launcher, which refuses DYLD_ variables
     env := (sysroot?.map fun d => #[("LEAN_SYSROOT", some d.toString)]).getD #[] ++
       (path?.map fun p => #[("PATH", some p)]).getD #[] ++
@@ -237,6 +273,9 @@ def runGenerator (g : SiteGenerator.Generator) (root data out : FilePath)
     let lines := (← output.get).tail
     if lines.any (·.startsWith "unknown command 'code-site'") then
       return .error s!"{exe} has no code-site command (verso-blueprint is too old)"
+    if comparison matches .notBuilt _ &&
+        lines.any (·.startsWith "unknown code-site option '--challenge-not-built'") then
+      return ← runGenerator g root data out path? .off
     let last := (lines.filter (!·.trimAscii.isEmpty)).back?.getD ""
     return .error s!"the generator exited with code {c}{if last.isEmpty then "" else ": " ++ last}"
   | none =>
@@ -249,8 +288,8 @@ The Project Stats page's headline compares the project's Comparator challenge, c
 solution, and shows each theorem's statement as the challenge's source states it now. A Lake
 build of the default targets does not build a challenge library that is not one of them, so before
 the generator runs the challenge is built from its current source; when that build fails or cannot
-run, the generator leaves the comparison out and the page says the headline was not compared
-(`notComparedHtml`): a verdict is never shown beside a statement it was not computed for. -/
+run, the generator leaves the comparison out and the page says the headline was not compared and
+why (`Comparison.notBuilt`): a verdict is never shown beside a statement it was not computed for. -/
 
 /-- What building the project's Comparator challenge gave. -/
 inductive Challenge where
@@ -263,22 +302,11 @@ inductive Challenge where
   | notBuilt (module : Name) (why : String)
   deriving Inhabited, Repr, BEq
 
-/-- The challenge module `comparator.json`'s text `text?` names (`challenge_module`), else
-`Comparator.Challenge` when there is no such file; `none` when the file names no module. -/
-def challengeModuleOf (text? : Option String) : Option Name :=
-  match text? with
-  | none => some `Comparator.Challenge
-  | some text =>
-    match (JsonCap.parse text).toOption.bind (·.getObjValAs? String "challenge_module" |>.toOption)
-    with
-    | some m => if m.toName.isAnonymous then none else some m.toName
-    | none => none
-
 /-- The Comparator challenge module of the project at `root`, the module `comparator.json` names
-or `Comparator.Challenge` (`challengeModuleOf`), when its source exists under the root or one of
-the lakefile's `srcDir`s. -/
+or `Comparator.Challenge` (`AutoBlueprint.challengeModuleOf`), when its source exists under the
+root or one of the lakefile's `srcDir`s. -/
 def challengeModule? (root : FilePath) : IO (Option Name) := do
-  let some m := challengeModuleOf (← ConfigDir.readText? (root / "comparator.json"))
+  let some m := AutoBlueprint.challengeModuleOf (← ConfigDir.readText? (root / "comparator.json"))
     | return none
   let lakefile ← match ← (try find? root catch _ => pure none) with
     | some ws => pure ((← ConfigDir.readText? ws.lakefile).getD "")
@@ -311,28 +339,6 @@ def buildChallenge (root : FilePath) : IO Challenge := do
     return .notBuilt m s!"lake build failed: {why}"
   | none => return .notBuilt m "lake build did not finish"
 
-/-- The element `html` holds from its first `opening` to the first `closing` after it replaced
-by `new`; `none` when there is no such element. -/
-def replaceElement (html opening closing new : String) : Option String := do
-  let (before, rest) ← match html.splitOn opening with
-    | b :: r@(_ :: _) => some (b, opening.intercalate r)
-    | _ => none
-  match rest.splitOn closing with
-  | _ :: a@(_ :: _) => some (before ++ new ++ closing.intercalate a)
-  | _ => none
-
-/-- The Project Stats page `html` of a site generated without the comparison: its headline (the
-band, or the paragraph a page without a headline shows) replaced by a headline band that says the
-challenge `module` was not compared and why; `none` when the page has neither. -/
-def notComparedHtml (html : String) (module : Name) (why : String) : Option String :=
-  let text := Docs.htmlText s!"Not compared: the challenge module could not be built. \
-    ({module.toString (escape := false)}: {why})"
-  let band := "<section class=\"bp_stats_band bp_stats_headline\">" ++
-    "<h2 class=\"bp_stats_band_title\">Headline result</h2>" ++
-    s!"<p class=\"bp_stats_headline_unavailable\">{text}</p></section>"
-  (replaceElement html "<section class=\"bp_stats_band bp_stats_headline\">" "</section>" band)
-    <|> replaceElement html "<p class=\"bp_stats_headline_hint\">" "</p>" band
-
 /-- The Project Stats page of a generated site written to `out`. -/
 def statsPage (out : FilePath) : FilePath := out / "html-multi" / "Project-Stats" / "index.html"
 
@@ -343,65 +349,124 @@ def loadRecord (folder : FilePath) : IO (Option Record) := do
   | .ok r => return if r.format == recordTag then some r else none
   | .error _ => return none
 
-/-! ### One generation at a time per project -/
+/-! ### One generation at a time per project
 
-/-- The lock a generation holds in its project's cache folder: a folder, created atomically. -/
-def lockName : String := "generating.lock"
+A generation holds an exclusive lock on the file `lockName` in its project's cache folder (a file
+lock, `flock`: the system gives it back when the holding process ends, however it ends: a quit, a
+kill, a crash, a power cut), and names itself beside it (`ownerName`: process id, start time and
+program), so a generation that has to wait can say for whom. On a file system without file locks
+the name decides: the lock counts as held while the process it names runs. -/
 
-/-- The age in milliseconds of the file or folder `p`, measured against a file written beside it
-now (the file system's own clock); `none` when `p` is gone. -/
-def ageMsOf? (p : FilePath) : IO (Option Nat) := do
-  let some (s, ns) ← mtime? p | return none
-  let probe := (p.parent.getD ".") / s!"{lockName}.now"
-  try writeFile probe "" catch _ => return none
-  let now? ← mtime? probe
-  try remove probe catch _ => pure ()
-  return now?.map fun (n, nn) => (n * 1000 + nn / 1000000) - (s * 1000 + ns / 1000000)
+/-- The file whose lock a generation holds, in its project's cache folder. -/
+def lockName : String := "generation.lock"
 
-/-- How long a generation may hold its lock (ms): the challenge's build and the generator, each
-within `timeoutMs`, and the extraction within `AutoBlueprint.timeoutMs`, with a minute to spare.
-A lock older than this was left by a process that ended. -/
+/-- The file beside the lock that names the generation holding it (`Owner`). -/
+def ownerName : String := "generation.owner"
+
+/-- The process holding a generation lock: its id, its start time as the system reports it (so a
+process id given to another process since does not count), and its program's file name. -/
+structure Owner where
+  /-- The process id. -/
+  pid : Nat
+  /-- Its start time (`startOf?`). -/
+  started : String
+  /-- Its program's file name. -/
+  program : String := ""
+  deriving ToJson, FromJson, Inhabited, Repr, BEq
+
+/-- The start time of the process `pid` as `ps` reports it (`lstart`); `none` when there is no
+such process. -/
+def startOf? (pid : Nat) : IO (Option String) := do
+  let o? ← try run { cmd := "/bin/ps", args := #["-o", "lstart=", "-p", toString pid] } (some 5000)
+    catch _ => pure none
+  let some o := o? | return none
+  let t := o.stdout.trimAscii.toString
+  return if o.exitCode == 0 && !t.isEmpty then some t else none
+
+/-- This process, as the owner of a lock. -/
+def selfOwner : IO Owner := do
+  let pid := (← IO.Process.getPID).toNat
+  let program := ((← IO.appPath).fileName).getD ""
+  return { pid, started := (← startOf? pid).getD "", program }
+
+/-- Whether the process `o` names runs: a process with its id that started when it did. -/
+def Owner.alive (o : Owner) : IO Bool := do
+  match ← startOf? o.pid with
+  | some t => return t == o.started
+  | none => return false
+
+/-- The owner as the message line names it: `process <pid> (<program>)`. -/
+def Owner.describe (o : Owner) : String :=
+  s!"process {o.pid}{if o.program.isEmpty then "" else s!" ({o.program})"}"
+
+/-- The generation named as holding the lock of the cache folder `folder`, if one is. -/
+def ownerOf? (folder : FilePath) : IO (Option Owner) := do
+  let some text ← ConfigDir.readText? (folder / ownerName) | return none
+  return (JsonCap.parse text >>= fromJson?).toOption
+
+/-- How long a generation waits for the lock at most (ms): the challenge's build and the
+generator, each within `timeoutMs`, and the extraction within `AutoBlueprint.timeoutMs`, with a
+minute to spare. -/
 def lockLimitMs : IO Nat := return 2 * (← timeoutMs) + (← AutoBlueprint.timeoutMs) + 60000
 
-/-- Run `act` holding the generation lock of the cache folder `folder` (`lockName`), so that two
-generations of one project (two jobs of this process, another window, `ideil-engine --code-site`)
-never write its site at once: while another generation holds it, wait; a lock older than
-`staleMs?` is taken over; after waiting `limitMs?`, give up with a message (both default to
-`lockLimitMs`; the tests shorten them). -/
+/-- Run `act` holding the generation lock of the cache folder `folder` (see the section's
+docstring), so that two generations of one project (two jobs of this process, another window,
+`ideil-engine --code-site`) never write its site at once. While another running generation holds
+it, `onBusy` is told once, with its owner when named: answering `false` gives up at once (the
+answer's `busy?` names the owner); else this one waits, at most `limitMs?` (default
+`lockLimitMs`), and then gives up with a message. A lock whose holder ended is free at once. -/
 def withGenerationLock (folder : FilePath) (act : IO Result) (limitMs? : Option Nat := none)
-    (staleMs? : Option Nat := none) : IO Result := do
+    (onBusy : Option Owner → IO Bool := fun _ => pure true) : IO Result := do
   let limit ← match limitMs? with | some l => pure l | none => lockLimitMs
-  let stale ← match staleMs? with | some l => pure l | none => lockLimitMs
-  let lock := folder / lockName
   try mkdirAll folder catch _ => pure ()
+  -- a lock folder of this older name names no holder: it is left from an earlier generation
+  let old := folder / "generating.lock"
+  if ← isDir old then try removeAll old catch _ => pure ()
+  let h ← try IO.FS.Handle.mk (folder / lockName) .append
+    catch e => return { ok := false, message :=
+      s!"Blueprint: the generation lock could not be opened ({folder / lockName}): {e}" }
+  let me ← selfOwner
   let t0 ← IO.monoMsNow
+  let mut told := false
   repeat
-    if ← (try mkdir lock; pure true catch _ => pure false) then break
-    if let some age ← ageMsOf? lock then
-      if age > stale then
-        try removeAll lock catch _ => pure ()
-        continue
+    let free ← try h.tryLock catch _ => do
+      -- no file locks on this file system: the named holder decides
+      match ← ownerOf? folder with
+      | some o => pure (o == me || !(← o.alive))
+      | none => pure true
+    if free then break
+    unless told do
+      told := true
+      let o? ← ownerOf? folder
+      unless ← onBusy o? do
+        return { ok := false, busy? := some ((o?.map (·.describe)).getD "another process"),
+                 message := "Blueprint: another generation of this project's site is running" }
     if (← IO.monoMsNow) - t0 > limit then
       return { ok := false, message :=
         "Blueprint: another generation of this project's site is still running" }
     IO.sleep 250
-  try act finally (try removeAll lock catch _ => pure ())
+  discard <| ConfigDir.writeText (folder / ownerName) (toJson me).compress
+  -- the name goes before the lock: the next holder writes its own once it has the lock
+  try act finally do
+    try remove (folder / ownerName) catch _ => pure ()
+    try h.unlock catch _ => pure ()
 
 /-- The site of the project `root` belongs to (`AutoBlueprint.projectRoot`), generated (see the
 module docstring): trust first, then, holding the project's generation lock
-(`withGenerationLock`), the Comparator challenge built (`buildChallenge`), the data, the
-generator. `gen?` replaces the generator (`generator?`) and `cache?` the auto-blueprint's cache
-directory (the tests). -/
+(`withGenerationLock`, whose `onBusy` is `onBusy`), the Comparator challenge built
+(`buildChallenge`), the data, the generator. `gen?` replaces the generator (`generator?`) and
+`cache?` the auto-blueprint's cache directory (the tests). -/
 def generate (root : FilePath) (force : Bool := false)
-    (gen? : Option SiteGenerator.Generator := none) (cache? : Option FilePath := none) :
-    IO Result := do
+    (gen? : Option SiteGenerator.Generator := none) (cache? : Option FilePath := none)
+    (onBusy : Option Owner → IO Bool := fun _ => pure true) : IO Result := do
   let root ← AutoBlueprint.projectRoot root
   -- the challenge's build runs the folder's lakefile: nothing before the trust check
   unless (← Trust.forWorkspace root).permits .blueprint do
     return { ok := false, refused := true, message := Ideil.UI.Trust.refusal .blueprint }
   let cache ← match cache? with | some d => pure (some d) | none => AutoBlueprint.dir
   match cache with
-  | some d => withGenerationLock (← folderIn d root) (generateHeld root force gen? cache?)
+  | some d =>
+    withGenerationLock (← folderIn d root) (generateHeld root force gen? cache?) (onBusy := onBusy)
   | none => generateHeld root force gen? cache?
 where
   /-- `generate` once the lock is held. -/
@@ -426,22 +491,16 @@ where
         | .ok e => pure e
         | .error why => return { ok := false, counts := g.counts, message := why }
     let inputs ← inputsOf root
-    let notBuilt? := match challenge with
-      | .notBuilt m why => some (m, why)
-      | _ => none
-    match ← runGenerator exe root data (folder / "site") (compare := notBuilt?.isNone) with
+    -- the headline without a comparison says why: the generator writes it
+    let (comparison, headline) := match challenge with
+      | .notBuilt m why =>
+        let what := s!"{m.toString (escape := false)}: {why}"
+        (Comparison.notBuilt what, s!"; the headline was not compared ({what})")
+      | _ => (.compare, "")
+    match ← runGenerator exe root data (folder / "site") (comparison := comparison) with
     | .error e => return { ok := false, counts := g.counts,
                            message := s!"Blueprint: generating the site failed: {e}" }
     | .ok layout =>
-      -- the headline without a comparison says why
-      let headline ← match notBuilt? with
-        | some (m, why) => do
-          let page := statsPage (folder / "site")
-          if let some html ← ConfigDir.readText? page then
-            if let some html' := notComparedHtml html m why then
-              discard <| ConfigDir.writeText page html'
-          pure s!"; the headline was not compared ({m.toString (escape := false)}: {why})"
-        | none => pure ""
       let statements ← g.read.mapM fun p => return (p.toString, ← stampOf p)
       let rec_ : Record := { keys := entries.map fun e => (e.module.toString, e.key), inputs,
                              statements, generator := ← generatorId exe }

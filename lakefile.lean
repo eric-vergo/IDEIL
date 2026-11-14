@@ -1056,4 +1056,11 @@ test_libs
   | KeptEnginesTests KeptEngines  -- a kept tab: its text, its key, its kind, Stop Trusting
   | JsonNestingTests JsonNesting  -- IDEiL's nesting cap on the JSON it reads from a project
   -- FX-SC end
+  -- FX-PV begin
+  | FolderArgTests FolderArg  -- the folder argument as DIR/, DIR/., ./DIR: the same keys
+  -- FX-PV end
+  -- FX-THb begin
+  | StringSequencesTests StringSequences  -- string control sequences in the input are never keys
+  | SettingsFilesTests SettingsFiles  -- the settings folder's bounded reader and safe writer
+  -- FX-THb end
   | ThFixesTests ThFixes  -- the theme designer's fixes from its review and QA pass

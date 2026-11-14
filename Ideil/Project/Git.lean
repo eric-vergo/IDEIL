@@ -137,19 +137,38 @@ def spawn (root : System.FilePath) (argv : Array String) : IO (Option Ideil.Rt.I
     if o.exitCode == 127 then missing.set true; return none
   return o?
 
-/-- Run `git args` in `root` as a call IDEiL makes on its own (`guardedArgs`): first the
+/-- The arguments of the read of the repository's filter drivers (configuration only): every
+`filter.*` entry with its scope, NUL-separated (`localFilters` reads the answer). -/
+def filterReadArgs : Array String :=
+  baseArgs ++ #["config", "-z", "--show-scope", "--name-only", "--get-regexp", "^filter\\."]
+
+/-- The filter drivers from the read `filterReadArgs` that ended with exit code `code` and output
+`out`; `none` when the read failed. Exit 0 lists entries, exit 1 means there is no filter entry at
+all; any other code (a configuration git cannot read, …) is a failure, and then no call may be
+made. -/
+def filtersOf? (code : Nat) (out : String) : Option (Array String) :=
+  if code == 0 then some (localFilters out) else if code == 1 then some #[] else none
+
+/-- The arguments of `git args` as a call IDEiL makes on its own, with the repository's filter
+drivers switched off (`guardedArgs`): the drivers are read first with `read` (a runner of git with
+the given arguments in the repository: its exit code and output, `none` when git could not run).
+`none` when the read did not run or failed (`filtersOf?`), or a driver cannot be switched off:
+then no call may be made. The one rule for every caller (`git`, the Library's fetches). -/
+def guardedArgv {m : Type → Type} [Monad m] (read : Array String → m (Option (Nat × String)))
+    (args : Array String) (fullSubmodules : Bool := false) : m (Option (Array String)) := do
+  let some (code, out) ← read filterReadArgs | return none
+  let some filters := filtersOf? code out | return none
+  return guardedArgs filters args fullSubmodules
+
+/-- Run `git args` in `root` as a call IDEiL makes on its own (`guardedArgv`): first the
 repository's filter drivers are read (configuration only), then the call is made with them
 switched off. `none` when git could not be started, timed out, the drivers could not be read, or
 one of them cannot be switched off. `fullSubmodules` as for `guardedArgs`. -/
 def git (root : System.FilePath) (args : Array String) (fullSubmodules : Bool := false) :
     IO (Option Ideil.Rt.IO.Output) := do
-  let some c ← spawn root
-      (baseArgs ++ #["config", "-z", "--show-scope", "--name-only", "--get-regexp", "^filter\\."])
-    | return none
-  -- 1: no filter entry at all; anything else but 0 is a failure, and then nothing runs
-  if c.exitCode != 0 && c.exitCode != 1 then return none
-  let filters := if c.exitCode == 0 then localFilters c.stdout else #[]
-  let some argv := guardedArgs filters args fullSubmodules | return none
+  let read (a : Array String) : IO (Option (Nat × String)) := do
+    return (← spawn root a).map fun o => (o.exitCode.toNat, o.stdout)
+  let some argv ← guardedArgv read args fullSubmodules | return none
   spawn root argv
 
 /-- `git status --porcelain=v1 -z -b` in `root`: the branch (`HEAD@abc1234` when detached) and

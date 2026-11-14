@@ -447,9 +447,12 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
   -- the generated blueprint site: generate (extract, then the generator), check, serve
   | .codeSite root force =>
     let t ← IO.asTask (prio := .dedicated) do
-      let r ← try Ideil.Project.CodeSite.generate root force
+      -- another running generation of the project: answered at once, the reducer asks again
+      let r ← try Ideil.Project.CodeSite.generate root force (onBusy := fun _ => pure false)
         catch e => pure { ok := false, message := s!"Blueprint: generating the site failed: {e}" }
-      return Event.app (.codeSiteDone root r.ok r.refused r.message r.dir?)
+      match r.busy? with
+      | some who => return Event.app (.codeSiteBusy root who)
+      | none => return Event.app (.codeSiteDone root r.ok r.refused r.message r.dir?)
     sh := { sh with jobs := sh.jobs.push t }
   | .codeSiteCheck root =>
     let t ← IO.asTask (prio := .dedicated) do
@@ -514,10 +517,12 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
         | .ok (sp, _, rep) => Event.app (.themeImported p (some (sp, rep)) "")
         | .error e => Event.app (.themeImported p none e)
     sh := { sh with jobs := sh.jobs.push t }
-  | .exportTheme sp p =>
+  | .exportTheme sp p replace =>
     let t ← IO.asTask do
-      let (ok, m) ← Ideil.Project.ThemeImport.save sp p
-      return Event.app (.themeExported ok m)
+      return match ← Ideil.Project.ThemeImport.save sp p replace with
+        | .written m => Event.app (.themeExported true m)
+        | .refused m => Event.app (.themeExported false m)
+        | .ask link => Event.app (.themeExportAsk p link)
     sh := { sh with jobs := sh.jobs.push t }
   -- the theme designer's Check page begin
   -- every scene at a reduced colour depth: pure work, the scenes rebuilt from the job's plain data
@@ -561,10 +566,9 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
         if now ≥ (← last.get) + 100 || p.done == p.total then
           last.set now
           pushStreamed (.app (.verifyProgress run p))
-      let r ← match ← Ideil.Project.BuildVerify.locate with
-        | some app =>
-          Ideil.Project.BuildVerify.check app emit (Ideil.Project.BuildVerify.isCancelled run)
-        | none => pure { error? := some Ideil.Project.BuildVerify.noApp }
+      -- never throws: every failure is the report's error, so the dialog always gets an answer
+      let r ← Ideil.Project.BuildVerify.job Ideil.Project.BuildVerify.locate emit
+        (Ideil.Project.BuildVerify.isCancelled run)
       return Event.app (.verifyDone run r)
     sh := { sh with jobs := sh.jobs.push t }
   | .verifyCancel run => Ideil.Project.BuildVerify.cancel run

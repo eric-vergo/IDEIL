@@ -176,17 +176,15 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
   for d in docs.reverse do
     if paths.isEmpty || d.doc.loadError.isSome then continue
     recent ← Ideil.Project.Tree.addRecent recent (Path.absOf d.doc.path cwd)
-  -- IDEIL_THEME / theme.conf
-  let (themeStart?, themeCustom?) ← Ideil.Project.ThemeFile.load
-  -- a theme file's pair that follows the macOS appearance (the GUI reads the appearance)
-  let themeFollow ← try Ideil.Project.ThemeFile.loadFollow themeStart? catch _ => pure {}
+  -- IDEIL_THEME / theme.conf, read once: the start theme, the "Custom" entry, a pair that follows
+  -- the macOS appearance (the GUI reads the appearance), and what the launch message says of it
+  let theme ← try Ideil.Project.ThemeFile.atLaunch catch _ => pure {}
+  let (themeStart?, themeCustom?, themeFollow) := (theme.start?, theme.custom?, theme.follow)
   let errorLens := (← IO.getEnv "IDEIL_ERROR_LENS") != some "off"
   let git : GitState := { enabled := (← IO.getEnv "IDEIL_GIT") != some "off" }
   -- a theme file with bad lines says so once
-  let bad? ←
-    Ideil.Project.ThemeFile.badLinesReport (← Ideil.Project.ThemeFile.themeEnv)
-      (← Ideil.Project.ConfigDir.dir)
-  if let some m := bad? then message := if message.isEmpty then m else s!"{message}  ({m})"
+  if let some m := theme.message? then
+    message := if message.isEmpty then m else s!"{message}  ({m})"
   let tree := if root.toString.isEmpty then ({ cwd } : FileTree) else FileTree.ofRoot root cwd
   let st :=
     ({ docs, cols, rows, message, tree, recent, themeStart?, themeCustom?, themeFollow, errorLens,
@@ -225,8 +223,13 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
   let st := if cols == 0 then st else st.ensureVisible
   let st :=
     { st with scratch := { st.scratch with on := (← Ideil.Project.ScratchFile.path).isSome } }
-  return (st.initTheme {}).withCommandMru (← Ideil.Project.Config.commandsPath).isSome
+  let st := (st.initTheme {}).withCommandMru (← Ideil.Project.Config.commandsPath).isSome
     (← Ideil.Project.Config.loadCommands)
+  -- a settings file that was not read (refused by the bounded reader) says why once
+  let notes ← Ideil.Project.ConfigDir.takeNotes
+  if notes.isEmpty then return st
+  let m := "  ".intercalate notes.toList
+  return { st with message := if st.message.isEmpty then m else s!"{st.message}  ({m})" }
 
 /-- Run the editor on `paths` (one tab each) until the user quits. -/
 def run (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String := "")

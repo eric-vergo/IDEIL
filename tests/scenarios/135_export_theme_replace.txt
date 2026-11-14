@@ -1,0 +1,59 @@
+# Export Color Theme for VS Code over existing files (140x40, truecolour, the theme file an explicit
+# IDEIL_THEME path in the scenario's folder): the prompt's prefilled file name is selected, so an
+# absolute path typed replaces it, also after the selection was left with Right; an export onto an
+# existing colour theme asks "… already exists. Replace it?" with Cancel selected (Enter keeps the
+# file), Replace writes it; onto a symbolic link it replaces the link and leaves its target as it is.
+env IDEIL_COLORS=24
+env IDEIL_THEME=$TMP/theme.conf
+write $TMP/te.lean theorem t : True := trivial\n
+write $TMP/out/keep x\n
+open $TMP/te.lean 140x40
+type <F1>IDEiL Dark Theme<Enter>
+expect Color theme: IDEiL Dark
+type <F1>Color Theme Editor<Enter>
+expect \[Save\]
+# an absolute path typed over the selected file name
+type E
+expect Export Color Theme for VS Code: the \.json file to write
+expect ideil-dark-color-theme\.json
+type $TMP/out/one.json<Enter>
+expect Exported for VS Code to
+run grep -q '"name": "IDEiL Dark"' out/one.json
+# the selection left with Right: an absolute path typed after the prefill replaces it all
+type E
+expect ideil-dark-color-theme\.json
+key Right
+type $TMP/out/two.json<Enter>
+expect Exported for VS Code to .*two\.json
+run test -f out/two.json
+# an existing colour theme: the question, Cancel selected; Enter keeps the file
+run perl -pi -e 's/"name": .*/"name": "Mine",/' out/one.json
+type E
+expect ideil-dark-color-theme\.json
+type $TMP/out/one.json<Enter>
+expect one\.json already exists\. Replace it\?
+expect \[Replace\] \[Cancel\]
+key Enter
+expect_not already exists
+run grep -q '"name": "Mine"' out/one.json
+# Replace writes it
+type E
+expect ideil-dark-color-theme\.json
+type $TMP/out/one.json<Enter>
+expect one\.json already exists\. Replace it\?
+key Left Enter
+expect Exported for VS Code to
+run grep -q '"name": "IDEiL Dark"' out/one.json
+# a link to a colour theme: the link is replaced by the new file, its target left as it is
+run cp out/two.json out/target-color-theme.json && perl -pi -e 's/"name": .*/"name": "Theirs",/' out/target-color-theme.json && ln -s target-color-theme.json out/link.json
+type E
+expect ideil-dark-color-theme\.json
+type $TMP/out/link.json<Enter>
+expect link\.json already exists\. Replace it\?
+expect It is a symbolic link
+key Left Enter
+expect Exported for VS Code to .*the link there was replaced
+run test ! -L out/link.json
+run grep -q '"name": "IDEiL Dark"' out/link.json
+run grep -q '"name": "Theirs"' out/target-color-theme.json
+shot export_theme_replace
