@@ -1063,3 +1063,6 @@ test_libs
   | StringSequencesTests StringSequences  -- string control sequences in the input are never keys
   | SettingsFilesTests SettingsFiles  -- the settings folder's bounded reader and safe writer
   -- FX-THb end
+  -- FX-FE2c begin
+  | LargeFileChromeTests LargeFileChrome  -- keystrokes in a very large file of declarations, chrome on
+  -- FX-FE2c end

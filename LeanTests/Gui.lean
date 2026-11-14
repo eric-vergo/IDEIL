@@ -158,6 +158,7 @@ import LeanTests.BuildVerify
 import LeanTests.FolderArg
 import LeanTests.StringSequences
 import LeanTests.SettingsFiles
+import LeanTests.LargeFileChrome  -- FX-FE2c
 
 /-!
 # GUI slice tests
@@ -751,6 +752,12 @@ def main : IO UInt32 := units% do
   if let some code ← LeanTests.SettingsFiles.writerChild then return code
   -- the large-file and far-jump tables only (`LeanTests/LargeFileKeys.lean`, `FarJump.lean`)
   if ← FarJump.benchesAsked then return 0
+  -- FX-FE2c begin
+  -- the phase table of the large file of declarations only (`LeanTests/LargeFileChrome.lean`)
+  if (← IO.getEnv "IDEIL_LARGE_FILE_CHROME_BENCH") == some "1" then
+    LargeFileChrome.bench
+    return 0
+  -- FX-FE2c end
   -- what each test module's `run` gets
   let ck : LeanTests.Support.Check := fun n ok d => check r n ok d
   if let some code ← thSuites r ck then return code
@@ -979,6 +986,10 @@ def main : IO UInt32 := units% do
   R6M2Math.timing ck  -- a timing unit
   -- a timing unit: a 500,001-line file against a 5,001-line one, its keystrokes and far jumps
   FarJump.timingWithKeys ck
+  -- FX-FE2c begin
+  -- a timing unit: a 500,001-line file of declarations with the chrome on, by the caret's line
+  LargeFileChrome.timing ck
+  -- FX-FE2c end
   -- resident blueprint builds (LeanTests/R6S5Resident.lean)
   R6S5Resident.run ck
   -- the scripted-GUI assertion harness (LeanTests/T1bHarness.lean)

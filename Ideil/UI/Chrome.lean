@@ -172,12 +172,9 @@ def outlineRect (s : State) (l : Layout) : Rect :=
   let n := outlineRows s l
   if n == 0 then {} else ⟨l.sidebar.x, l.sidebar.y + l.sidebar.h - n, l.sidebar.w, n⟩
 
-/-- The symbol the cursor is in (the innermost), as an index into `symbols`. -/
-def currentSymbol? (s : State) : Option Nat :=
-  let ss := s.cur.symbols
-  match s.cur.enclosingSyms.back? with  -- the frame's cache
-  | some x => ss.findIdx? (· == x)
-  | none => none
+/-- The symbol the cursor is in (the innermost), as an index into `symbols`: the frame's cache
+(`EditorDoc.currentSymIdx?`), so the cost does not grow with the symbols before the cursor. -/
+def currentSymbol? (s : State) : Option Nat := s.cur.currentSymIdx?
 
 /-- The first symbol row shown: the wheel's position (clamped), else the first symbol. The section
 does not follow the cursor, as VS Code's Outline view by default (its Follow Cursor is off): moving
