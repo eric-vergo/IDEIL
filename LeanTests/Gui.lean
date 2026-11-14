@@ -164,6 +164,7 @@ import LeanTests.SymbolTiming
 import LeanTests.DialogLayout
 -- FX-FE1c begin
 import LeanTests.LongLine
+import LeanTests.JobStart
 -- FX-FE1c end
 
 /-!
@@ -1133,6 +1134,7 @@ def main : IO UInt32 := units% do
   -- FX-FE1c begin
   LongLine.run ck  -- very long lines: what is drawn and done past the render limit
   LongLine.timing ck  -- very long lines: each frame kind within the budget (a timing unit)
+  JobStart.timing ck  -- a job's starting frame does not do its work (a timing unit)
   -- FX-FE1c end
   OutlineHelpScratch.run ck  -- FE18: the outline, the key reference, the scratchpad by points
   -- FE10 begin

@@ -1073,4 +1073,5 @@ test_libs
   -- FX-BN end
   -- FX-FE1c begin
   | LongLineTests LongLine  -- very long lines: frames bounded by what is shown
+  | JobStartTests JobStart  -- the frame that starts a background job does not do its work
   -- FX-FE1c end
