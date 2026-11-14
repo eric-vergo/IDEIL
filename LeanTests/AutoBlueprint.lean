@@ -271,11 +271,14 @@ def plugins (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp =
     (s.ok && shared && (node? es "answer_pos").isSome && (node? es "answer_ne_zero").isSome &&
       uses es "answer_ne_zero" "answer_pos" "proof") s!"{repr s}"
   -- the built-in engine interprets the initialiser, which needs the library's compiled code
+  -- the engine reads trust from its settings folder (it honours no test hook)
   let real ← ConfigDir.canonical proj.toString
-  IO.FS.writeFile (tmp / "trust") (Ideil.UI.TrustStore.add "" real)
+  let home := tmp / "plug-home"
+  IO.FS.createDirAll home
+  IO.FS.writeFile (home / "trust") (Ideil.UI.TrustStore.add "" real)
   let exe ← Ideil.Engine.Supervised.findWorker
-  let env := #[("IDEIL_WORKER_RUNTIME", some "builtin"),
-    ("IDEIL_TRUST", some (tmp / "trust").toString), ("IDEIL_AUTOBP", some "off")]
+  let env := #[("IDEIL_WORKER_RUNTIME", some "builtin"), ("IDEIL_HOME", some home.toString),
+    ("IDEIL_TRUST", none), ("IDEIL_AUTOBP", some "off")]
   let o ← IO.Process.output
     { cmd := exe, args := #["--auto-blueprint", proj.toString, "--force"], env }
   ck check "autobp plugins: the built-in engine cannot run the initialiser (what plugins give)"
@@ -398,10 +401,13 @@ def challenge (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp
   let cache := tmp / "cache"
   let src := proj / "Comparator" / "Challenge.lean"
   let hashFile := proj / ".lake" / "build" / "lib" / "lean" / "Comparator" / "Challenge.olean.hash"
-  ck check "challenge: the module comparator.json names, else Comparator.Challenge"
+  ck check "challenge: the modules comparator.json names, else Comparator.Challenge / Solution"
     (AutoBlueprint.challengeModuleOf none == some `Comparator.Challenge &&
-      AutoBlueprint.challengeModuleOf (some "{\"challenge_module\": \"My.Chal\"}") == some `My.Chal &&
+      AutoBlueprint.challengeModuleOf (some "{\"challenge_module\": \"My.Chal\"}") ==
+        some `My.Chal &&
       AutoBlueprint.challengeModuleOf (some "{}") == none &&
+      AutoBlueprint.solutionModuleOf none == some `Comparator.Solution &&
+      AutoBlueprint.solutionModuleOf (some "{\"solution_module\": \"My.Sol\"}") == some `My.Sol &&
       (← CodeSite.challengeModule? proj) == some `Comparator.Challenge)
   -- the statement edited after the theorem's name; the default build leaves the challenge as it was
   let h1 ← IO.FS.readFile hashFile
@@ -411,7 +417,7 @@ def challenge (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp
   let r ← CodeSite.generate proj (gen? := some gen) (cache? := some cache)
   let h2 ← IO.FS.readFile hashFile
   let page ← statsOf r
-  let args ← IO.FS.readFile (tmp / "args.txt")
+  let args ← (try IO.FS.readFile (tmp / "args.txt") catch _ => pure "")
   ck check "challenge: generating builds the edited challenge before the generator compares it"
     (defaultBuilt && h1' == h1 && r.ok && h2 != h1 &&
       (page.splitOn s!"data-olean=\"{h2}\"").length == 2 &&
@@ -422,7 +428,8 @@ def challenge (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp
   let skippedWhy := ((← AutoBlueprint.plan proj).skipped.find? (·.1 == `Comparator.Challenge)).map
     (·.2)
   ck check "challenge: of a challenge and its solution, the challenge is left out, not counted"
-    ((skippedWhy.getD "").startsWith "the Comparator challenge, sorry by design: declares chal_thm" &&
+    (skippedWhy == some "the Comparator challenge, sorry by design: \
+        Comparator.Solution states its theorems" &&
       (data.splitOn "\"module\":\"Comparator.Solution\"").length == 2 &&
       (data.splitOn "sorry-here").length == 1 && (data.splitOn "sorryAx").length == 1)
     s!"{skippedWhy} {data.take 600}"
@@ -430,7 +437,7 @@ def challenge (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp
   IO.FS.writeFile src ((← IO.FS.readFile src).replace "chal_thm : 2 = 2" "chal_thm : 2 = = 2")
   let r2 ← CodeSite.generate proj (gen? := some gen) (cache? := some cache)
   let page2 ← statsOf r2
-  let args2 ← IO.FS.readFile (tmp / "args.txt")
+  let args2 ← (try IO.FS.readFile (tmp / "args.txt") catch _ => pure "")
   ck check "challenge: a challenge that does not build is not compared, and the page says why"
     (r2.ok && (r2.message.splitOn "the headline was not compared").length == 2 &&
       (args2.splitOn "--no-comparator").length == 2 &&
@@ -451,18 +458,22 @@ def challenge (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp
   let rr ← try CodeSite.buildChallenge proj finally Trust.override.set old
   ck check "challenge: in a restricted folder the challenge is not built"
     (rr matches .notBuilt `Comparator.Challenge _) s!"{repr rr}"
-  -- a generation killed while it holds the project's lock: the next one starts at once
+  -- a generation killed while it holds the project's lock: the next one starts at once. The
+  -- killed one is an `ideil-engine --code-site` child, which reads trust from its settings
+  -- folder and runs the project's own generator: here one that never ends
   IO.FS.writeFile src ((← IO.FS.readFile src).replace "chal_thm : 2 = = 2" "chal_thm : 1 = 1")
-  let slow := tmp / "slow.sh"
-  IO.FS.writeFile slow "#!/bin/sh\nsleep 120\n"
-  discard <| IO.Process.output { cmd := "chmod", args := #["+x", slow.toString] }
-  let trustFile := tmp / "trust-proj"
-  IO.FS.writeFile trustFile (Ideil.UI.TrustStore.add "" (← ConfigDir.canonical proj.toString))
+  let bin := proj / ".lake" / "packages" / "VersoBlueprint" / ".lake" / "build" / "bin"
+  IO.FS.createDirAll bin
+  IO.FS.writeFile (bin / "vbp") "#!/bin/sh\nsleep 120\n"
+  discard <| IO.Process.output { cmd := "chmod", args := #["+x", (bin / "vbp").toString] }
+  let home := tmp / "kill-home"
+  IO.FS.createDirAll home
+  IO.FS.writeFile (home / "trust") (Ideil.UI.TrustStore.add "" (← ConfigDir.canonical proj.toString))
   let cache2 := tmp / "cache2"
   let folder2 ← CodeSite.folderIn cache2 proj
   let exe ← Ideil.Engine.Supervised.findWorker
-  let env := #[("IDEIL_BLUEPRINT_GENERATOR", some slow.toString),
-    ("IDEIL_TRUST", some trustFile.toString), ("IDEIL_AUTOBP", some cache2.toString)]
+  let env := #[("IDEIL_HOME", some home.toString), ("IDEIL_TRUST", none),
+    ("IDEIL_AUTOBP", some cache2.toString)]
   let child ← IO.Process.spawn
     { cmd := exe, args := #["--code-site", proj.toString], env
       stdin := .null, stdout := .null, stderr := .null }
@@ -477,7 +488,8 @@ def challenge (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp
     IO.sleep 100
   let holder ← CodeSite.ownerOf? folder2
   let kids ← Ideil.Rt.IO.descendants child.pid.toNat
-  child.kill
+  if (← child.tryWait).isNone then
+    try child.kill catch _ => pure ()
   discard <| child.wait
   Ideil.Rt.IO.killAll kids
   let told ← IO.mkRef false
