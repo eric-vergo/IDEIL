@@ -48,6 +48,13 @@ private def has (s sub : String) : Bool := (s.splitOn sub).length > 1
 /-- `s` repeated `n` times. -/
 private def rep (s : String) (n : Nat) : String := String.join (List.replicate n s)
 
+/-- The milliseconds `f` takes (its result's size kept so the work is done). -/
+private def ms (f : Unit → Nat) : IO (Nat × Nat) := do
+  let t0 ← IO.monoNanosNow
+  let n := f ()
+  let t1 ← IO.monoNanosNow
+  return ((t1 - t0) / 1000000, n)
+
 /-- The formulas of the review: a surd over a space of 100,000 em, delimiters around a rule of
 100,000 em, and formulas past the limits (wider, higher, more items than allowed). -/
 def wide : String := "\\sqrt{\\hspace{100000em}}"
@@ -66,11 +73,11 @@ def tooMany : String :=
   "\\def\\a{" ++ rep "x" 20 ++ "}\\def\\b{" ++ rep "\\a" 10 ++ "}\\def\\c{" ++ rep "\\b" 10 ++
     "}" ++ rep "\\c" 6
 
-/-- A formula of 6,000 glyphs (within `maxItems`), each followed by a kern back so that it is
-narrow. -/
+/-- A formula of 6,000 glyphs (within `maxItems`), 300 rows of 20 so that it fits `maxExtentEm`,
+its macros within `maxTokens`. -/
 def sixThousand : String :=
-  "\\def\\a{" ++ rep "x\\kern-.5em" 20 ++ "}\\def\\b{" ++ rep "\\a" 10 ++ "}\\def\\c{" ++
-    rep "\\b" 10 ++ "}" ++ rep "\\c" 3
+  "\\def\\a{" ++ rep "x" 20 ++ "}\\def\\b{" ++ rep "\\a\\\\" 10 ++ "}\\def\\c{" ++
+    rep "\\b" 10 ++ "}\\begin{matrix}" ++ rep "\\c" 3 ++ "\\end{matrix}"
 
 /-! ## 1. The mask store -/
 
@@ -176,6 +183,15 @@ private def maskChecks (check : Check) : IO Unit := do
     (has (errOf tooHigh) "em high; at most 1,000") (errOf tooHigh)
   check "masks: a formula of 12,000 glyphs is rejected with its reason"
     (has (errOf tooMany) "12,000 parts; at most 10,000") (errOf tooMany)
+  let long := "x+" ++ rep "y+" 5000
+  check "masks: a source of 10,002 characters is rejected with its reason, before it is parsed"
+    (has (errOf long) "10,002 characters; at most 10,000") (errOf long)
+  let bombTex := "\\def\\a{" ++ rep "x" 300 ++ "}\\def\\b{" ++ rep "\\a" 30 ++ "}\\def\\c{" ++
+    rep "\\b" 30 ++ "}\\c"
+  let (tBomb, _) ← ms fun _ => (errOf bombTex).length
+  check s!"masks: macros expanding to 270,000 tokens are rejected with IDEiL's reason (LeAnTeX's \
+      maxTokens) in {tBomb} ms"
+    (has (errOf bombTex) "its macros expand past 20,000 tokens" && tBomb < 1000) (errOf bombTex)
   check "masks: the hover and the block row show IDEiL's reason as it is (no `KaTeX: `)"
     (State.mathErrorText (errOf tooWide) == errOf tooWide &&
       State.mathErrorText "KaTeX parse error: x" == "KaTeX: x") ""
@@ -326,14 +342,26 @@ private def bombDoc (leaf : Nat) : String :=
     rep "\\b" 30 ++ "}\\c$ end."
 
 private def hoverBudgetChecks (check : Check) : IO Unit := do
-  -- the review's 462-character docstring: 270,000 glyphs, rejected (more than `maxItems`)
+  -- the review's 462-character docstring: 270,000 glyphs, rejected (its macros expand past
+  -- `maxTokens`); the hover's first frame (its flow laid out) timed
+  let t0 ← IO.monoMsNow
   let s := PaneMath.hoverScene (bombDoc 300)
+  let n0 := (PxHover.hoverOps s).size
+  let t1 ← IO.monoMsNow
+  IO.println s!"math cost: a hover over the 462-character docstring of 270,000 glyphs: \
+    {t1 - t0} ms to its first frame ({n0} ops)"
+  let bombTex := ((bombDoc 300).drop 10).dropEnd 6 |>.toString
+  let (tb, _) ← ms fun _ => match TexMath.layout bombTex false with | .ok _ => 1 | .error _ => 0
+  let (tp, _) ← ms fun _ => match (LeAnTeX.parse bombTex).result with | .ok t => t.size | .error _ => 0
+  let (t6, _) ← ms fun _ => match TexMath.layout sixThousand false with | .ok _ => 1 | .error _ => 0
+  IO.println s!"math cost: the 270,000-glyph formula laid out (and rejected) in {tb} ms, parsed \
+    in {tp} ms; a formula of 6,000 glyphs laid out in {t6} ms"
   let f := PxFrame.screen s (render s s.cols s.rows)
   let n := (PxHover.hoverOps s).size
-  check "hover: a docstring whose formula expands to 270,000 glyphs shows its source; the frame \
-      fits the op store whole"
+  check "hover: a docstring whose formula expands to 270,000 glyphs shows its source within 250 \
+      ms; the frame fits the op store whole"
     ((bombDoc 300).length > 400 && n < 2000 && PxFrame.storeUse f.chrome ≤ PxFrame.opMax &&
-      f.formulasCut == 0) s!"{n} ops, {PxFrame.storeUse f.chrome} entries"
+      f.formulasCut == 0 && t1 - t0 < 250) s!"{t1 - t0} ms, {n} ops, {PxFrame.storeUse f.chrome} entries"
   -- eight formulas of 6,000 glyphs: drawn within the hover's budget, the rest their source
   let s := PaneMath.hoverScene (" ".intercalate ((List.range 8).map fun _ => s!"${sixThousand}$"))
   let ops := (PxHover.hoverOps s).size
@@ -413,17 +441,13 @@ private def frameChecks (check : Check) : IO Unit := do
       {(t1 - t0) / 1000} µs, making the ops {(t2 - t1) / 1000} µs)"
     (same && (t1 - t0) * 5 < (t2 - t1) && acc > 0) ""
 
-/-- The milliseconds `f` takes (its result's size kept so the work is done). -/
-private def ms (f : Unit → Nat) : IO (Nat × Nat) := do
-  let t0 ← IO.monoNanosNow
-  let n := f ()
-  let t1 ← IO.monoNanosNow
-  return ((t1 - t0) / 1000000, n)
-
-/-- `n` distinct CJK characters (none in KaTeX's faces), each followed by a kern back so that the
-formula is narrow. -/
+/-- `n` distinct CJK characters (none in KaTeX's faces) in rows of 20, so that the formula fits
+the limits. -/
 private def cjk (n : Nat) : String :=
-  String.join ((List.range n).map fun i => s!"\\text\{{Char.ofNat (0x4E00 + i)}}\\kern-1em")
+  let row (r : Nat) : String :=
+    "\\text{" ++ String.ofList ((List.range 20).map fun i => Char.ofNat (0x4E00 + 20 * r + i)) ++
+      "}\\\\"
+  "\\begin{matrix}" ++ String.join ((List.range (n / 20)).map row) ++ "\\end{matrix}"
 
 /-- `wrapItems` as it was written before it read an array by index (the reference: the same
 pieces). -/
@@ -467,12 +491,12 @@ private partial def wrapRef {α : Type} (w : Nat) (pad : α) (isSpace : α → B
 
 private def linearChecks (check : Check) : IO Unit := do
   -- the missing-advance bookkeeping
-  let (t2, _) ← ms fun _ => match TexMath.layout (cjk 2000) false with
+  let (t2, _) ← ms fun _ => match TexMath.layout (cjk 1500) false with
     | .ok l => l.missing.size | .error _ => 0
-  let (t8, n8) ← ms fun _ => match TexMath.layout (cjk 8000) false with
+  let (t8, n8) ← ms fun _ => match TexMath.layout (cjk 6000) false with
     | .ok l => l.missing.size | .error _ => 0
-  check s!"linear: 8,000 distinct characters without an advance take about four times 2,000's \
-      ({t8} ms against {t2} ms)" (n8 == 8000 && t8 ≤ 8 * t2 + 40) s!"{n8}"
+  check s!"linear: 6,000 distinct characters without an advance take about four times 1,500's \
+      ({t8} ms against {t2} ms)" (n8 == 6000 && t8 ≤ 8 * t2 + 40) s!"{n8}"
   -- the pane wrap: the same pieces as before, in time linear in the line
   let mut r := 12345
   let mut diff : Array Nat := #[]

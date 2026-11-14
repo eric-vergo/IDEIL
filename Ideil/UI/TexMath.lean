@@ -125,10 +125,21 @@ def ofKey? (k : String) : Option (String × Bool) :=
 /-! ### What a formula may cost
 
 A formula comes from any file the user opens and from the docstrings of dependencies shown in
-hovers and the infoview, so looking at one costs a bounded amount: every size it writes is cut to
-`maxSizeEm` (KaTeX's own `maxSize` setting), a formula larger than `maxExtentEm` or with more than
-`maxItems` items shows its source as rejected (`tooLarge`), and a mask is cut to what is on screen
-(`fitShown`) and never filled past `maskMaxPx`. -/
+hovers and the infoview, so looking at one costs a bounded amount: a source longer than
+`maxSourceChars` is not laid out, macros expand to at most `maxTokens` tokens (LeAnTeX's own
+limit: KaTeX's `maxExpand` counts expansions, not what they produce), every size it writes is cut
+to `maxSizeEm` (KaTeX's own `maxSize` setting), a formula larger than `maxExtentEm` or with more
+than `maxItems` items shows its source as rejected (`tooLarge`), and a mask is cut to what is on
+screen (`fitShown`) and never filled past `maskMaxPx`. The layout of one formula then costs time
+linear in at most `maxSourceChars + maxTokens` tokens, once (`State.texCache`). -/
+
+/-- The longest formula source laid out, in characters; a longer one shows its source as
+rejected. -/
+def maxSourceChars : Nat := 10000
+
+/-- The most tokens a formula's macros may expand to (LeAnTeX's `maxTokens`); past them it is
+rejected. -/
+def maxTokens : Nat := 20000
 
 /-- The largest size a formula may write (`\rule`, `\hspace`, `\kern`, a row gap), in em: KaTeX's
 `maxSize` setting, which cuts a larger one to it. -/
@@ -209,11 +220,16 @@ def overLimits? (dl : LeAnTeX.DisplayList) : Option String :=
 
 /-- Lay out `tex` as KaTeX does (its default settings: errors raised, `strict` warnings, no
 macros, not trusted; every size it writes cut to `maxSizeEm`), a character KaTeX's faces do not
-have at its advance in `adv` (the font that draws it), as a browser lays it out. A formula over
-the limits (`overLimits?`) is rejected with `tooLarge`'s message. -/
+have at its advance in `adv` (the font that draws it), as a browser lays it out. A source longer
+than `maxSourceChars`, macros expanding past `maxTokens` and a formula over the limits
+(`overLimits?`) are rejected with `tooLarge`'s message. -/
 def layout (tex : String) (display : Bool) (adv : Advances := {}) : Entry :=
-  match (LeAnTeX.layout tex { displayMode := display, maxSize := some maxSizeEm.toFloat }).result
-  with
+  if tex.length > maxSourceChars then
+    .error (tooLarge s!"{commas tex.length} characters; at most {commas maxSourceChars}")
+  else
+  let settings : LeAnTeX.Settings :=
+    { displayMode := display, maxSize := some maxSizeEm.toFloat, maxTokens := some maxTokens }
+  match (LeAnTeX.layout tex settings).result with
   | .ok b =>
     let fallbackAdvance (face : String) (c : Char) : Option LeAnTeX.Em :=
       (adv[(face, c)]?).bind (·.map fun n => LeAnTeX.Em.ofRatio n 100000)
@@ -229,7 +245,11 @@ def layout (tex : String) (display : Bool) (adv : Advances := {}) : Entry :=
             if adv.contains k || seen.contains k then (acc, seen) else (acc.push k, seen.insert k)
           | _ => (acc, seen)
       .ok { dl, missing }
-  | .error (.katex e) => .error e.message
+  | .error (.katex e) =>
+    -- LeAnTeX's own limit (KaTeX has none): IDEiL's reason, not KaTeX's message
+    if (e.message.splitOn "Too many tokens").length > 1 then
+      .error (tooLarge s!"its macros expand past {commas maxTokens} tokens")
+    else .error e.message
   | .error (.unsupported w) => .error s!"KaTeX parse error: {w} is not supported"
 
 /-- `v` scaled points of the em as hundredths of a point at an em of `em` hundredths. -/

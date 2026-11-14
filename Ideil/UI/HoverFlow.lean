@@ -417,16 +417,20 @@ def contentsCached (s : State) (g : PxGeom) (h : HoverState) (width : Nat) : Flo
   | none => contents s g h width
 
 /-- The open hover laid out for the next frame when what it was laid out for changed (or it just
-opened), kept in `State.hoverFlow`; nothing kept without a hover. -/
-def prepareHoverFlow (s : State) : State :=
+opened), kept in `State.hoverFlow`; nothing kept without a hover. Before the flow is laid out,
+`ensure` lays out each formula of the docstring into the formula cache (`State.texEnsure`), so
+that the flow and its budget (`withinBudget`) find every one there and a formula is laid out once
+however often the hover is laid out again. -/
+def prepareHoverFlow (s : State) (ensure : State → String → Bool → State := fun s _ _ => s) :
+    State :=
   match s.hover?, (layout s).px with
   | some h, some p =>
     let w := innerOf (area p)
     let key := flowKey s p.geom h w
-    match s.hoverFlow with
-    | some (k, _) => if k.fits key then s else
-      { s with hoverFlow := some (key, contents s p.geom h w) }
-    | none => { s with hoverFlow := some (key, contents s p.geom h w) }
+    if s.hoverFlow.any (·.1.fits key) then s else
+    let (_, fm) := markDoc s (h.doc.trimAscii.toString.splitOn "\n").toArray
+    let s := fm.foldl (fun s mk => ensure s mk.tex mk.display) s
+    { s with hoverFlow := some (key, contents s p.geom h w) }
   | _, _ => if s.hoverFlow.isSome then { s with hoverFlow := none } else s
 
 end Ideil.UI.PxHover

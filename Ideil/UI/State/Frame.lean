@@ -337,6 +337,7 @@ def prepareFrame (s : State) : State :=
   let s := s.normRowSubs.prepareFrameGroup.prepareTexGroup
   let s := if s.isSplit then s.swapped.prepareFrameGroup.prepareTexGroup.swapped else s
   PxHover.prepareHoverFlow s.refreshInvisible.prepareInfoLay.panelViewNorm
+    (ensure := fun s t d => if s.mathLeanOn then s.texEnsure t d else s)
 
 end State
 
