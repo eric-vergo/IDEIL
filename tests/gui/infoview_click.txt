@@ -22,11 +22,12 @@ shot infoview_click_collapsed.png
 mouse press @infoview.section:Tactic_state
 mouse release @infoview.section:Tactic_state
 expect screen ~ case left
-# a press on `All messages` should expand it (as in the terminal, tests/scenarios/60_infoview_mouse.txt); in
-# the GUI it does not (docs/qa/BUGS.md QA10-FX1305, open): probed, not expected, until it is fixed
+# a press on `All messages` expands it (as in the terminal, tests/scenarios/60_infoview_mouse.txt)
+expect screen ~ ▸ All messages
 mouse press @infoview.section:All_Messages
 mouse release @infoview.section:All_Messages
+expect screen ~ ▾ All messages
+expect screen ~ interp: 42
 wait 300
-probe screen
 shot infoview_click_allmsgs.png
 quit

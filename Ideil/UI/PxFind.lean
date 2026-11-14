@@ -18,6 +18,12 @@ inside it, the match count (`1/3`), then ↑ ↓ × as 20 point icon buttons; th
 Replace and Replace All. The find input holds VS Code's three toggles at its right,
 `case-sensitive`, `whole-word` and `regex`.
 
+In a narrow editor the widget follows VS Code's `FindWidget._tryUpdateWidgetWidth` (`fit`): at
+most the editor's width less 43; the match count goes when the editor is at most 447 wide, the
+widget is 257 wide at most 378, and 170 at most 328, where ↑ ↓, the option toggles and the replace
+row's buttons go too. The find input takes what the parts right of it leave (`flex: 1`), so the
+buttons stay inside the box and the box inside its editor group.
+
 The pixel painter of `VM.Find.FindVM`: `hits` places the widget's targets, `ops` draws over them.
 The reducer's find bar stays (`Layout.find`, rows without a band): every field and button stands for
 its cell of the cell bar (`hitOf`, from `CellFind.cellHits`), the chevron is Replace
@@ -30,34 +36,56 @@ open Ideil.Term Ideil.UI.VM Ideil.UI.VM.Find
 /-- The widget's text size (points). -/
 def font : Nat := 13
 
+/-- How the widget fits an editor `edW` points wide (VS Code's `_tryUpdateWidgetWidth` without a
+minimap): its width, whether the match count is shown, and whether ↑ ↓, the option toggles and the
+replace row's buttons are (not in the collapsed widget). -/
+structure Fit where
+  /-- The widget's width in points. -/
+  w : Nat
+  /-- The match count is shown (not in the reduced widget). -/
+  count : Bool
+  /-- ↑ ↓, the option toggles and the replace row's buttons are shown. -/
+  controls : Bool
+deriving Repr, BEq
+
+/-- The widget's fit in an editor `edW` points wide: 419 wide (`FIND_WIDGET_INITIAL_WIDTH`) and at
+most `edW - 43`; without the match count (69 wide) at `edW ≤ 447`; 257 wide at `edW ≤ 378`
+(`narrow-find-widget`); 170 wide without ↑ ↓, the toggles and the replace buttons at `edW ≤ 328`
+(`collapsed-find-widget`). Never wider than the editor less the 14 points right of it. -/
+def fit (edW : Nat) : Fit :=
+  let w := if edW + 50 ≤ 378 then 170 else if edW ≤ 378 then 257 else min 419 (edW - min edW 43)
+  { w := min w (edW - min edW 14), count := edW > 447, controls := edW + 50 > 378 }
+
 /-- The widget's targets in points (later entries on top): the box, the find input, the chevron, the
 replace input, then the buttons (↑ ↓ ×, the option toggles inside the find input, Replace and
-Replace All). Empty while the bar is closed or without pixel geometry. -/
+Replace All), each inside the box (`fit`: the buttons from the box's right, the find input taking
+the rest). Empty while the bar is closed or without pixel geometry. -/
 def hits (vm : FindVM) (l : Layout) : Hits Target := Id.run do
   let some p := l.px | return #[]
   if l.find.isEmpty then return #[]
   let ed := p.tiles.find? (·.name == "editor") |>.map p.tileRect |>.getD p.editor
-  let w := min 419 (ed.w - min ed.w 20)
+  let f := fit ed.w
+  let w := f.w
   let x := ed.x + ed.w - min (ed.x + ed.w) (14 + w)
   -- 4 below the editor's top (`.find-widget` `margin-top: 4px`), 34 high, radius 8
   let y := ed.y + 4
   let two := vm.showReplace && l.find.h ≥ 2
-  let input : PxRect := ⟨x + 22, y + 5, 240, 24⟩
-  let bx := input.x + input.w + 4 + 64
+  let btns := (vm.row false).filter fun b => !b.option && (f.controls || b.button == .close)
+  -- the buttons end 23 points in from the box's right; the match count (64) and 4 before them
+  let bx := x + w - min (x + w) (23 + 22 * btns.size)
+  let inEnd := bx - min bx (if f.count then 4 + 64 else 4)
+  let input : PxRect := ⟨x + 22, y + 5, inEnd - min inEnd (x + 22), 24⟩
   let mut out : Hits Target := #[(.box, ⟨x, y, w, if two then 64 else 34⟩), (.input, input),
     (.toggle, ⟨x + 2, y + 5, 18, if two then 57 else 24⟩)]
   if two then out := out.push (.replaceInput, ⟨input.x, y + 33 + 4, input.w, 24⟩)
-  let mut k := 0
-  for b in vm.row false do
-    if b.option then continue
-    out := out.push (.button b.button, ⟨bx + k * 22, y + 7, 20, 20⟩)
-    k := k + 1
+  for h : k in [0:btns.size] do
+    out := out.push (.button btns[k].button, ⟨bx + k * 22, y + 7, 20, 20⟩)
   -- the three toggles at the input's right
-  let opts := (vm.row false).filter (·.option)
+  let opts := if f.controls then (vm.row false).filter (·.option) else #[]
   for i in [0:opts.size] do
     out := out.push
       (.button opts[i]!.button, ⟨input.x + input.w - 22 * (opts.size - i), input.y + 2, 20, 20⟩)
-  if two then
+  if two && f.controls then
     for (b, dx) in (vm.row true).zip #[4, 26] do
       out := out.push (.button b.button, ⟨input.x + input.w + dx, y + 33 + 6, 20, 20⟩)
   return out
@@ -96,14 +124,19 @@ def ops (vm : FindVM) (s : State) (hs : Hits Target) : Array ChromeOp := Id.run 
     o := o.push (.text (r.x + 4) ty fv.text font fg)
     o := o.push .unclip
     return o
-  out := out ++ field input vm.find (toggles := 70)
+  -- the option toggles inside the find input (none in the collapsed widget)
+  let toggles := hs.any fun (t, _) => t == .button .matchCase
+  out := out ++ field input vm.find (toggles := if toggles then 70 else 4)
   if let some rr := hs.get? .replaceInput then out := out ++ field rr vm.replace
-  -- the match count right of the find input
+  -- the match count right of the find input, where the find row's buttons leave it room
   let count : PxRect := ⟨input.x + input.w + 4, input.y, 64, 24⟩
-  let ct := if vm.empty then "No results" else vm.count
-  out := out.push
-    (.text count.x (count.y + (24 - min 24 (m.lineBox 12)) / 2) (m.ellipsize 12 400 ct count.w) 12
-    (if vm.countIsError then s.theme.fgOr .panelError th.dim.fg else fg))
+  let bx := (hs.filterMap fun (t, r) => match t with
+    | .button .prev | .button .next | .button .close => some r.x | _ => none).foldl min (b.x + b.w)
+  if count.x + count.w ≤ bx then
+    let ct := if vm.empty then "No results" else vm.count
+    out := out.push
+      (.text count.x (count.y + (24 - min 24 (m.lineBox 12)) / 2) (m.ellipsize 12 400 ct count.w)
+        12 (if vm.countIsError then s.theme.fgOr .panelError th.dim.fg else fg))
   if m.icons then
     for (t, r) in hs do
       let .button btn := t | continue

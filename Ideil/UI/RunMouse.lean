@@ -15,7 +15,8 @@ import Ideil.UI.Scrollbar
 `State.barsMouse` is hooked in `Update.updateCore`'s mouse chain before the split editor's handler:
 
 * **scrollbars** (`Ideil/UI/Scrollbar.lean`): a press on a thumb starts `Drag.scrollbar`, a drag
-  moves the pane (`Scrollbar.topFor`), a press in the track above / below pages;
+  moves the pane (`Scrollbar.topFor`), a press in the track above / below jumps there and holds
+  the thumb (`Scrollbar.jump`, VS Code's default);
 * **gutter**: a left press on the marker cell: a diagnostic mark shows its message (and the Quick
   Fix list when the line has fixes), the lightbulb runs Quick Fix…, a git bar opens the hunk menu
   (`Show diff / Revert hunk / Diff with HEAD`); on a declaration mark: its status in the message
@@ -61,10 +62,13 @@ def scrollbarMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
     match s.scrollbarAt m.col m.row with
     | some (p, _, .thumb grab) =>
       some ({ s with drag := some (.scrollbar p), sbGrab? := some grab }, #[])
-    | some (p, _, h) =>
+    | some (p, r, _) =>
+      -- off the thumb: VS Code's default (no paging) centres the thumb on the press and holds it
       match s.scrollInfo p with
       | some i =>
-        some (s.setScrollTop p (Scrollbar.page i.total i.visible i.top (h == .above)), #[])
+        let (top, grab) := Scrollbar.jump i.total i.visible r.h (m.row - min m.row r.y)
+        some ({ s.setScrollTop p top with drag := some (.scrollbar p), sbGrab? := some grab },
+          #[])
       | none => none
     | none => none
   | _, _ => none

@@ -132,6 +132,30 @@ def hoverGeo? (s : State) (l : Layout := layout s) : Option HoverGeo := do
         statusRowH⟩ else none
   return { box, view, flow := f, off, status?, cells := rc }
 
+/-- The hover's formulas on screen: each one's ops at its place in the contents' view (a formula
+out of view: none), in the ink `fg`, cut to the view with the masks they draw
+(`TexMath.fitShown`: a large mask cut to what is shown). -/
+def formulasShown (s : State) (hg : HoverGeo) (fg : Color) : Array ChromeOp × Array MaskSpec :=
+  Id.run do
+  let v := hg.view
+  let mut ops : Array ChromeOp := #[]
+  let mut masks : Array MaskSpec := #[]
+  for it in hg.flow.items do
+    if let .formula x y z center := it then
+      -- the baseline origin on a whole device pixel; out of view: nothing
+      let top : Int := (v.y : Int) * 100 + y - z.ascent - (hg.off : Int) * 100
+      let vy : Int := (v.y : Int) * 100
+      if top + z.ascent + z.descent < vy || top > vy + (v.h : Int) * 100 then
+        continue
+      let cx := if center then (v.w * 100 - min (v.w * 100) z.width) / 2 else 0
+      let ox := TexMath.snapPt s.mathDpi ((v.x : Int) * 100 + x + cx)
+      let oy := TexMath.snapPt s.mathDpi (top + z.ascent)
+      ops := ops ++ z.ops.filterMap fun op => (TexMath.inked fg op).translateSub ox oy
+      masks := masks ++ z.masks
+  let dpi := s.mathDpi
+  let dev (n : Nat) : Int := (n * dpi / 100 : Nat)
+  return TexMath.fitShown ops masks dpi (dev v.x, dev v.y, dev (v.x + v.w), dev (v.y + v.h))
+
 /-- The painter of the hover: shadow, box, border, the scrolled contents, the slider and the
 status row, in points; empty without a hover. -/
 def hoverOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
@@ -156,16 +180,8 @@ def hoverOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
     | .rule y =>
       if y < hg.off || y > hg.off + v.h then continue
       out := out.push (.rect (b.x + 1) (v.y + y - min (v.y + y) hg.off) (b.w - min b.w 2) 1 border)
-    | .formula x y z center =>
-      -- the baseline origin on a whole device pixel; out of view: nothing
-      let top : Int := (v.y : Int) * 100 + y - z.ascent - (hg.off : Int) * 100
-      let vy : Int := (v.y : Int) * 100
-      if top + z.ascent + z.descent < vy || top > vy + (v.h : Int) * 100 then
-        continue
-      let cx := if center then (v.w * 100 - min (v.w * 100) z.width) / 2 else 0
-      let ox := TexMath.snapPt s.mathDpi ((v.x : Int) * 100 + x + cx)
-      let oy := TexMath.snapPt s.mathDpi (top + z.ascent)
-      out := out ++ z.ops.filterMap fun op => (TexMath.inked fg op).translateSub ox oy
+    | .formula .. => pure ()  -- `formulasShown`, after the text
+  out := out ++ (formulasShown s hg fg).1
   out := out.push .unclip
   -- the slider (the pointer over the box, contents taller than the view)
   let hov := s.hoverPt.any fun (x, y) => b.contains x y
@@ -194,9 +210,10 @@ still want measured, as one `FormulaDraw` without ops for the shell (`IdeilGui.R
 def formulaMasks (s : State) (l : Layout := layout s) : Array FormulaDraw :=
   match hoverGeo? s l with
   | some hg =>
-    let (ms, ws) := hg.flow.items.foldl (init := (#[], #[])) fun (a, w) it => match it with
-      | .formula _ _ z _ => (a ++ z.masks, w ++ z.missing)
-      | _ => (a, w)
+    let ms := (formulasShown s hg .default).2
+    let ws := hg.flow.items.foldl (init := #[]) fun w it => match it with
+      | .formula _ _ z _ => w ++ z.missing
+      | _ => w
     if ms.isEmpty && ws.isEmpty then #[]
     else #[{ x := 0, y := 0, w := 0, h := 0, masks := ms, wants := ws }]
   | none => #[]

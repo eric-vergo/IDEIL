@@ -327,18 +327,27 @@ def formulaOrigin (g : PxGeom) (a : PxRect) (d : FormulaDraw) : Int × Int :=
 
 /-- Formula `d`'s ops at their place in the window (`formulaOrigin` of its cell rectangle, placed
 by the tiles `pts`), in its ink, cut at its clip rectangle (placed by `vts`, the text area whatever
-its scroll) when the formula's box crosses it. -/
-def formulaOps (p : PxLayout) (pts vts : Array PxTile) (d : FormulaDraw) : Array ChromeOp :=
+its scroll) when the formula's box crosses it, and the masks they draw: what lies outside the
+window and the clip rectangle left out, a large mask cut to what is shown
+(`TexMath.fitShown`). -/
+def formulaOps (p : PxLayout) (pts vts : Array PxTile) (d : FormulaDraw) :
+    Array ChromeOp × Array MaskSpec :=
   let a := rectPt p pts ⟨d.x, d.y, d.w, d.h⟩
   let (ox, oy) := formulaOrigin p.geom a d
   let ops := d.ops.filterMap fun op => (inked d.color op).translateSub ox oy
+  let dpi := p.geom.dpi
+  let dev (v : Nat) : Int := (v * dpi / 100 : Nat)
+  let (ww, wh) := (dev p.geom.winW, dev p.geom.winH)
   match d.clip with
-  | none => ops
+  | none => TexMath.fitShown ops d.masks dpi (0, 0, ww, wh)
   | some (x, y, w, h) =>
     let c := rectPt p vts ⟨x, y, w, h⟩
+    let (ops, ms) := TexMath.fitShown ops d.masks dpi
+      (dev c.x, dev c.y, min ww (dev (c.x + c.w)), min wh (dev (c.y + c.h)))
     let inside := c.x * 100 ≤ ox && c.y * 100 ≤ oy - d.ascent &&
       ox + d.width ≤ (c.x + c.w) * 100 && oy + d.descent ≤ (c.y + c.h) * 100
-    if inside || ops.isEmpty then ops else #[.clip c.x c.y c.w c.h] ++ ops ++ #[.unclip]
+    if inside || ops.isEmpty then (ops, ms)
+    else (#[.clip c.x c.y c.w c.h] ++ ops ++ #[.unclip], ms)
 
 /-! ## The op store -/
 
@@ -420,7 +429,8 @@ def screen (s : State) (scr : Screen) (l : Layout := layout s) (embeds : Array E
   let rest := placed.flatMap (fun (e, r) => clipRun e r (opRuns e.frame).2) ++
     PxChrome.ops s l ++ scr.decos.flatMap decoOf ++ borderOps s p ++
     PxChrome.overlayOps s l ++ PxChrome.caretOps s l ++ part.getD #[]
-  let ofs := scr.formulas.map (formulaOps p pts vts)
+  let fms := scr.formulas.map (formulaOps p pts vts)
+  let ofs := fms.map (·.1)
   -- an op takes at most two entries: only a frame that might not fit is counted entry by entry
   let most := 2 * (under.size + 1 + rest.size + ofs.foldl (· + ·.size) 0)
   let (fops, cut) := if most ≤ opMax then (ofs.flatten, 0) else
@@ -438,9 +448,10 @@ def screen (s : State) (scr : Screen) (l : Layout := layout s) (embeds : Array E
     none else scr.cursor.map fun (r, c) => p.cellPt pts c r
   -- no text cursor over an open menu's boxes
   let cursorPt := cursorPt.filter fun (x, y) => !(PxMenu.boxes s l).any (·.box.contains x y)
-  -- the formulas stay for their masks (the shell fills them before the frame is drawn), with the
-  -- embedded frames' own and the hover's
-  let formulas := scr.formulas ++ placed.flatMap (fun (e, _) => e.frame.formulas) ++
+  -- the formulas stay for their masks (the shell fills them before the frame is drawn): those
+  -- their ops draw, cut to what is shown; with the embedded frames' own and the hover's
+  let shownFs := (scr.formulas.zip fms).map fun (d, (_, ms)) => { d with masks := ms }
+  let formulas := shownFs ++ placed.flatMap (fun (e, _) => e.frame.formulas) ++
     PxHover.formulaMasks s l
   -- the cell cursor only beside its point: a renderer that finds no point draws the cell
   -- cursor at its canvas cell, where the tiles no longer are (a UI input's caret, the partly

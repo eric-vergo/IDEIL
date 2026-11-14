@@ -98,7 +98,7 @@ def stubCalls (check : Check) : IO Unit := do
   let scr : Screen := { Screen.blank 4 2 with
     chrome := #[.rect 0 0 10 10 red, .tiles, .tile 0 0 4 2 50 50, .rule 100 200 300 4 red] }
   let r ← Stub.new 4 2
-  IdeilGui.frame (Stub.backend r) none scr
+  let _ ← IdeilGui.frame (Stub.backend r) none scr
   let l ← Stub.take r
   let ui := l.filter (·.startsWith "ui ")
   check "stub: a frame sends the sub-point ops in order"

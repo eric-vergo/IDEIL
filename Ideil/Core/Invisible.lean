@@ -31,6 +31,12 @@ panel, as VS Code's `editor.unicodeHighlight` and `editor.renderControlCharacter
   Pictures block (`␇` for BEL, `␛` for ESC, `␡` for DEL), a tab as a blank. This set, with the C1
   controls and the flagged characters, is what every name and every line of text shows marked
   (`Ideil.Term.Screen.safeChar`, the editor's painter).
+* `isOtherSpace`, `spaceMarker`: the spaces other than U+0020 that VS Code's invisible-character
+  highlight boxes (U+00A0, U+2000–U+200A, U+202F, U+205F, U+3000). A cell shows each as a blank
+  of one cell (two for U+3000), which reads as a gap; a text drawn in a proportional font (the GUI's
+  pixel chrome, which draws every file name outside the editor: tabs, the Explorer, the title,
+  dialogs, search results) shows each as `␣` (`Ideil.Term.Screen.safeText`), since there a hair or
+  thin space is a point wide and a name would read as another.
 * `describe`: `U+202E RIGHT-TO-LEFT OVERRIDE`, for messages.
 * `Scan`: the per-line counts of a document, brought up to date by reading only the lines that
   changed (the common prefix and suffix of the old and new line arrays are kept), and the summary
@@ -91,6 +97,18 @@ def controlShown (c : Char) : Char :=
   else if n == 0x7f then '\u2421'
   else if n < 0x20 then Char.ofNat (0x2400 + n)
   else c
+
+/-- `c` is a space other than U+0020 that VS Code's invisible-character highlight boxes (its
+`InvisibleCharacters` table): the no-break space U+00A0, the spaces U+2000–U+200A (en quad to hair
+space), the narrow no-break space U+202F, the medium mathematical space U+205F and the ideographic
+space U+3000. -/
+def isOtherSpace (c : Char) : Bool :=
+  let n := c.toNat
+  n == 0xA0 || (0x2000 ≤ n && n ≤ 0x200A) || n == 0x202F || n == 0x205F || n == 0x3000
+
+/-- The glyph a text drawn in a proportional font shows for a space of `isOtherSpace`: `␣`
+(U+2423 OPEN BOX, the visible space). -/
+def spaceMarker : Char := '\u2423'
 
 /-- The Unicode name of a flagged character (`""` for any other). -/
 def name (c : Char) : String :=

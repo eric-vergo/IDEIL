@@ -301,6 +301,9 @@ structure Backend where
   /-- Whether the backend holds the image `key` (it evicts the least recently used past its
   budget). -/
   memHas : (key : String) → IO Bool := fun _ => pure false
+  /-- The mask store's masks held, their bytes, and the masks evicted and refused since the start
+  (`IdeilGui.MaskStore.Store.stats`); the probe's `masks`. -/
+  memStats : IO (Nat × Nat × Nat × Nat) := pure (0, 0, 0, 0)
   /-- The editor row's text baseline below the cell's top, in hundredths of a device pixel
   (where an inline formula's baseline goes); 0 when unknown. -/
   monoBase : IO Nat := pure 0
