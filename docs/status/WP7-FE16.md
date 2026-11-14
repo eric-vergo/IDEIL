@@ -31,4 +31,12 @@ done). Scratch `/tmp/fe16-*`.
       buildable modules built on the copy, row = unbuilt-modules.txt exactly).
 - [x] 6. Docs: guide (Lean ▸ Go to Symbol in Workspace), architecture (Project ▸ Workspace Symbols), FEATURES,
       coverage, decision file, BUGS QA10-FE1601, THIRD-PARTY + Credits, API pages, references regenerated.
-- [ ] 7. Light gate; main merged.
+- [x] 7. Light gate; main `6384f623` merged (`74bf2c07`; ledger conflicts in `Gui.lean`, `lakefile.lean`,
+      `TrustPolicy.lean`: both sides kept; NonLean chapter, API pages regenerated). After the merge: `--wfail`
+      build with every test and product executable; `ideil-gui-test` units (WorkspaceSymbols, timing and 11
+      neighbours) 549/0; `ideil-test` 1078/0; `ideil-engine-test --external` 84/0; lanes beam436 28/0 and
+      oldtclsp 29/0 (before the merge; the merge changed no engine file); scenarios 04, 20, 44, 45, 95 OK;
+      both GUI scripts pass; style, brand, purity, layer, headers, docs-coverage, api, feature-coverage,
+      trust-suites, toolchain-suites, proofs PASS; manual chapters Guide.Lean, Architecture.Project, the two
+      references and the new API pages built.
+- [x] 8. `/tmp/pnt7-fe16` and `/tmp/fe16-*` removed.
