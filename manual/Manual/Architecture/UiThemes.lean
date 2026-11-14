@@ -156,7 +156,8 @@ The edits the designer offers are functions on recipes: {name}`Ideil.UI.ThemeRec
 modes becomes an override that Fix never moves), {name}`Ideil.UI.ThemeRecipe.link?` (refused when it
 would make a cycle), {name}`Ideil.UI.ThemeRecipe.fixOn` (the one-click Fix of one measured pair:
 the ink's lightness only, the lightness nearest the surface that meets the target on its own
-side, else on the other side; a {name}`Ideil.UI.ThemeRecipe.FixResult` says what it did or why it could not),
+side, else on the other side; a {name}`Ideil.UI.ThemeRecipe.FixResult` says what it did or why it
+could not),
 {name}`Ideil.UI.ThemeRecipe.fixJointOn` (Fix all: every measured pair of one ink fixed together: the
 nearest lightness that meets all its surfaces, whichever side of each),
 {name}`Ideil.UI.ThemeRecipe.fixJointIn` (the same for the declared pairs' own colours),
