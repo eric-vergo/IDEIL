@@ -160,6 +160,7 @@ import LeanTests.StringSequences
 import LeanTests.SettingsFiles
 import LeanTests.LargeFileChrome  -- FX-FE2c
 import LeanTests.FindLarge  -- FX-FE2c
+import LeanTests.GoalsWhileChecking  -- FX-FE2c
 
 /-!
 # GUI slice tests
@@ -295,6 +296,7 @@ def fxFe2cOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option U
   FindLarge.run ck
   R6A3Find.run ck
   LeanTests.GoalTiming.run ck
+  LeanTests.GoalsWhileChecking.run ck
   if (← IO.getEnv "IDEIL_FXFE2C_NO_TIMING").isNone then
     LargeFileChrome.timing ck
     FindLarge.timing ck
@@ -1163,6 +1165,7 @@ def main : IO UInt32 := units% do
   -- FX8 end
   -- FX3 begin
   LeanTests.GoalTiming.run ck  -- when the infoview asks for the goals after cursor moves
+  LeanTests.GoalsWhileChecking.run ck  -- goals while the file is checked
   -- FX3 end
   -- TH1 begin
   ThColor.run ck  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver

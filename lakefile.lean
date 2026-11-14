@@ -1066,4 +1066,5 @@ test_libs
   -- FX-FE2c begin
   | LargeFileChromeTests LargeFileChrome  -- keystrokes in a very large file of declarations, chrome on
   | FindLargeTests FindLarge  -- the find bar in a very large file: batches, Replace All, edits
+  | GoalsWhileCheckingTests GoalsWhileChecking GoalsSlowTail  -- goals while the file is checked
   -- FX-FE2c end

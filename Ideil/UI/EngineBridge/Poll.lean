@@ -706,10 +706,21 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   loc := loc'
   if bp?.isSome then out := { out with blueprint := bp? }
   -- 5. goals: accept a fresh answer, then ask again if the key moved (`goalsStep`, which
-  -- `pollGoals` also runs on every tick between the polls)
-  let (loc', goals?) ← goalsStep br s loc busy (err <|> stoppedErr loc) eng? now
+  -- `pollGoals` also runs on every tick between the polls); while the engine elaborates, the
+  -- goals of the lines it has passed
+  let elaborating := (st?.map (·.busy)).getD false
+  let progressAt := st?.bind (·.progressLine)
+  -- a request made while elaborating is made again once the engine is idle
+  let again := loc.goalsWhileBusy && !elaborating && !busy
+  loc := { loc with elaborating, progressAt,
+                    goalsKey := if again then none else loc.goalsKey,
+                    goalsWhileBusy := loc.goalsWhileBusy && !again }
+  let stale := opBusy || switching || loc.pending
+  let (loc', goals?, waiting) ←
+    goalsStep br s loc stale elaborating progressAt (err <|> stoppedErr loc) eng? now
   loc := loc'
   if goals?.isSome then out := { out with goals := goals? }
+  if waiting && out.infoStale.isNone then out := { out with infoStale := some true }
   let gwidth := max 28 s.infoWidth
   -- the references request's waiting message
   let mut navOut0 : Array EngineUpdate := #[]

@@ -116,6 +116,21 @@ structure Local where
   /-- When the next goals request may go out (`GoalsPace`: at once from rest, else after the
   cursor rested). -/
   goalsPace : GoalsPace := {}
+  /-- The engine was elaborating at the last poll (its own status, `Engine.EngineStatus.busy`,
+  not an op in flight or an unsent edit): the goals of a position it has passed are asked for
+  meanwhile (`EngineBridge.goalsReached`). Until the first poll it counts as elaborating with no
+  progress known, so no goals are asked before the engine's status has been read. -/
+  elaborating : Bool := true
+  /-- The line the engine was elaborating at the last poll (`Engine.EngineStatus.progressLine`,
+  0-based): the lines above it are elaborated. -/
+  progressAt : Option Nat := none
+  /-- The last goals request went out while the engine was elaborating: asked again once it is
+  idle (the answer stays as it was; a mark added at the end, such as "goals accomplished", then
+  shows). -/
+  goalsWhileBusy : Bool := false
+  /-- The goals key last marked as waiting (`(updating…)`: its position not elaborated yet, or the
+  engine not holding the current text), so the mark is sent once per key. -/
+  goalsWaitKey : Option (Pos × Nat × Nat) := none
   /-- `IDEIL_INFOVIEW_AUTO=off` disables auto-show (read once; `none` until then). -/
   autoShow? : Option Bool := none
   /-- A check is due on the next idle poll (Ctrl-S, or the one after open). -/
