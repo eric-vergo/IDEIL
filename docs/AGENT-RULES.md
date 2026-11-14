@@ -177,6 +177,9 @@ the documentation package in a round that defers the documentation.
   are checked with `grep -P` (an editor may drop the character). Terminal scenarios' `sleep` takes whole
   milliseconds. Scenario numbers in `tests/scenarios/` are unique (the pty stage fails on a duplicate). New
   test files get topical names (no round or package numbers).
+- A GUI flow, a served test page or a runner never pins a line number of IDEiL's own source
+  (`Ideil/…/X.lean:<line>`, `expect cursor = <line>:…` in such a file): the runner computes the line from
+  the file it copies (`@LINE@`, `tests/gui/t1b.sh ownsrc`); `gui-flow-check.py` refuses a pinned one.
 - **Workspace trust is on by default** and every suite gets its trust from the harness (`scripts/home-isolate.sh`,
   `scripts/home_isolate.py`, the Lean test mains): a test through the existing harnesses needs nothing; a
   restricted case names its own `IDEIL_TRUST` file; a test that opens a project's site trusts it first.
@@ -214,7 +217,9 @@ the documentation package in a round that defers the documentation.
   ad-hoc `osascript` to Finder, System Events or loginwindow.** If the owner has another app in front, wait and
   retry; do not fight for focus.
 - Test entry points source `scripts/crashpad-off.sh` so crashing children do not write dumps into the editor's
-  crash folder; `scripts/crashdump-check.sh` guards other runs.
+  crash folder; `scripts/crashdump-check.sh` guards other runs. A test whose own child crashes on purpose starts
+  it under `crashpad_off.QuietCrashes` (the terminal harness: `App(quiet_crash=True)`), so the system writes no
+  report, and never uses an app bundle (Python is one) as that child: macOS shows a dialog for it.
 - Watch mode (`scripts/watch.sh`) shows one suite visibly. **The toggle is the owner's: never turn it on or
   off**; honour it.
 
