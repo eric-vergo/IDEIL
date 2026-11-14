@@ -20,6 +20,10 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness_py import SCENARIOS, Scenario  # noqa: E402
 
+# The whole-scenario alarm guards against a hang that no step's own wait bounds (a blocked write, a
+# `run` command): TEST_TIMEOUT seconds, or three times the scenario's longest `timeout` step when that
+# is more, so a scenario whose waits are long by design (an external Lean server that starts and
+# elaborates) is not cut off by a loaded machine before its own steps time out.
 TEST_TIMEOUT = 90
 
 
@@ -27,19 +31,31 @@ class _Timeout(Exception):
     pass
 
 
+def scenario_limit(path):
+    """The alarm for scenario file `path` in seconds: TEST_TIMEOUT, or three times its longest
+    `timeout <seconds>` step when that is more."""
+    longest = 0.0
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            parts = line.split()
+            if len(parts) == 2 and parts[0] == "timeout":
+                try:
+                    longest = max(longest, float(parts[1]))
+                except ValueError:
+                    pass
+    return max(TEST_TIMEOUT, int(3 * longest))
+
+
 def _alarm(_sig, _frame):
-    """SIGALRM handler: abort a scenario that has run longer than TEST_TIMEOUT seconds."""
-    raise _Timeout("scenario exceeded %d s" % TEST_TIMEOUT)
+    """SIGALRM handler: abort a scenario that has run longer than its limit (`scenario_limit`)."""
+    raise _Timeout("scenario exceeded its time limit")
 
 
 class ScenarioTest(unittest.TestCase):
     def setUp(self):
-        """Create the temporary directory the scenario's `$TMP` stands for and arm a
-        TEST_TIMEOUT-second alarm.
-        """
+        """Create the temporary directory the scenario's `$TMP` stands for."""
         self.tmp = tempfile.mkdtemp(prefix="ideil-scn-")
         signal.signal(signal.SIGALRM, _alarm)
-        signal.alarm(TEST_TIMEOUT)
 
     def tearDown(self):
         """Disarm the alarm and remove the temporary directory."""
@@ -47,10 +63,16 @@ class ScenarioTest(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def run_file(self, path):
-        """Run the scenario file `path` and close its apps afterwards, also when a step fails."""
+        """Run the scenario file `path` under its alarm (`scenario_limit`) and close its apps
+        afterwards, also when a step fails."""
+        limit = scenario_limit(path)
+        signal.alarm(limit)
         s = Scenario(path, self.tmp)
         try:
             s.run()
+        except _Timeout:
+            raise AssertionError("scenario %s exceeded its %d s limit"
+                                 % (os.path.basename(path), limit)) from None
         finally:
             s.close()
 
@@ -100,6 +122,14 @@ class ScenarioInventory(unittest.TestCase):
         self.assertEqual(duplicate_numbers(planted), ["112: 112_x.txt, 112_y.txt",
                                                       "12: 12_p.txt, 12_q.txt, 12_r.txt"])
         self.assertEqual(duplicate_numbers(["12_a.txt", "12_b.txt", "62_a.txt", "62_b.txt"]), [])
+
+    def test_limit_follows_the_longest_timeout(self):
+        """A scenario's alarm is TEST_TIMEOUT, or three times its longest `timeout` step: the
+        external engine's outline scenario (steps of 90 s) gets 270 s, one without long waits 90 s.
+        """
+        self.assertEqual(scenario_limit(os.path.join(SCENARIOS, "95_outline_external.txt")), 270)
+        short = [p for p in _files if "timeout" not in open(p, encoding="utf-8").read()]
+        self.assertTrue(short and all(scenario_limit(p) == TEST_TIMEOUT for p in short))
 
     def test_scenarios_present(self):
         """At least eight scenario files were found."""

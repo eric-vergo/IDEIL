@@ -301,12 +301,12 @@ def main():
                 print(f"ok   {fn.__name__}")
             except Exception as e:  # report every failure kind, then go on
                 failed += 1
-                print(f"FAIL {fn.__name__}: {type(e).__name__}: {e}")
+                print(f"FAIL: {fn.__name__}: {type(e).__name__}: {e}")
     finally:
         left = attached_under(WORK)
         if left:
             failed += 1
-            print(f"FAIL still attached under {WORK}: {left}")
+            print(f"FAIL: still attached under {WORK}: {left}")
         else:
             shutil.rmtree(WORK, ignore_errors=True)
     print(f"dmg-build test: {len(CASES) - failed} passed, {failed} failed")

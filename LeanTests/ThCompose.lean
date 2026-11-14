@@ -11,10 +11,10 @@ import LeanTests.V3Chrome
 /-!
 # The theme designer's preview composed into the window
 
-Run from `LeanTests/Gui.lean`'s `main` with `IDEIL_TH_ONLY=1` (the `th-provenance` stage of
-`scripts/qa.sh`; `IDEIL_TH15_ONLY=1` runs these alone). In the GUI with pixel chrome the designer's
-preview is the scene composed by the app's own pipeline at the preview's size, resolved with the
-scene's palette and embedded in the window frame (`Draw.frame`, `Draw.designerEmbed`):
+Run from `LeanTests/Gui.lean`'s `main` (a unit of the stub suite's shards; `IDEIL_TH_ONLY=1` with
+the designer's other suites, `IDEIL_TH15_ONLY=1` these alone). In the GUI with pixel chrome the
+designer's preview is the scene composed by the app's own pipeline at the preview's size, resolved
+with the scene's palette and embedded in the window frame (`Draw.frame`, `Draw.designerEmbed`):
 
 1. (**guard**) the frame the GUI shell draws (`IdeilGui.screenOf`) of every `R6B5aHit` scene but
    the theme designer's is the frame recorded in `tests/th/screen-digests.txt` before the

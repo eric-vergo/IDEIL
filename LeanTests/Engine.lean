@@ -751,9 +751,14 @@ def importSerialTests (r : IO.Ref Result) : IO Unit := do
 open Ideil.Engine in
 /-- `Engine.evalScratch` on the embedded engine: the file's definitions are in scope,
 `#check` prints the signature, an unknown identifier is an error positioned in the scratch text,
-the header state serves an empty file, and the external engine's default answers `#[]`. -/
+the header state serves an empty file, and the external engine's default answers `#[]`.
+
+Each evaluation is asked at once after the document changes, so it waits for the file to finish
+elaborating (`evalScratch` waits up to two goal timeouts before it answers `scratchNotReadyMsg`).
+The goal timeout is a minute, not the app's 5 s: the first elaboration of a fresh engine took more
+than two 5 s timeouts when other gates loaded the machine, and the check then measured the load. -/
 def scratchTests (r : IO.Ref Result) : IO Unit := do
-  let eng ← Embedded.create 5000
+  let eng ← Embedded.create 60000
   eng.openDoc "/tmp/ideil-b6-scratch.lean" "def two := 2\n"
   let ds ← eng.evalScratch "#eval two + two\n#check Nat.add_comm\n#eval foo"
   check r "B6 evalScratch: #eval two + two is 4 at 0:0" (ds.any fun d => d.severity == .info &&
@@ -1016,9 +1021,10 @@ def embeddedScratchGuardTests (r : IO.Ref Result) : IO Unit := do
 
 /-- Runs every engine test group and prints the totals; the exit code is 1 on any failure.
 `--lake-reuse-probe FILE…` runs the open-to-engine probe instead (`LeanTests.LakeReuseProbe`);
-`--document-pool` only the document pool's checks (`LeanTests.DocumentPool`); `--header-diags` only
-the header's diagnostics across edits (`LeanTests.HeaderDiags`); `--embedded-refusal` only the
-embedded engine's refusal of precompiled code (`LeanTests.EmbeddedRefusal`); `--shared-runtime`
+`--scratch` only the scratchpad's checks; `--document-pool` only the document pool's checks
+(`LeanTests.DocumentPool`); `--header-diags` only the header's diagnostics across edits
+(`LeanTests.HeaderDiags`); `--embedded-refusal` only the embedded engine's refusal of precompiled
+code (`LeanTests.EmbeddedRefusal`); `--shared-runtime`
 only the shared-runtime worker's (`LeanTests.SharedRuntime`); `--lake-setup` only
 the checks of what Lake's file setup gives the engines (`LeanTests.LakeServerSetup`); `--external`
 only the external engine's and the client's (`LeanTests.ExternalEngine`, `LeanTests.R6B3Client`);
@@ -1081,6 +1087,17 @@ def main (args : List String) : IO UInt32 := do
     let res ← r.get
     IO.println s!"shared-runtime: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
+  if args == ["--scratch"] then
+    -- the scratchpad's checks alone (each in a fresh engine, as in the whole suite)
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.Support.trustFixtureRoots
+    scratchTests r
+    scratchRunawayTests r
+    scratchRssCapTests r
+    embeddedScratchGuardTests r
+    let res ← r.get
+    IO.println s!"scratch: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
   if args == ["--header-diags"] then
     -- the header's diagnostics across edits alone (the embedded engine imports)
     Lean.initSearchPath (← Lean.findSysroot)
@@ -1101,7 +1118,8 @@ def main (args : List String) : IO UInt32 := do
     let r ← IO.mkRef ({} : Result)
     LeanTests.DocumentPool.run (fun n ok d => check r n ok d)
     let res ← r.get
-    IO.println s!"document-pool: {res.passed} passed, {res.failed} failed"
+    IO.println s!"document-pool: {res.passed} passed, {res.failed} failed\
+      {← LeanTests.Support.notComparableNote}"
     return if res.failed == 0 then 0 else 1
   if args == ["--external"] then
     -- the external engine's quick checks alone
@@ -1155,5 +1173,6 @@ def main (args : List String) : IO UInt32 := do
   -- the shared-runtime worker (last: it switches the run's worker choice and restores it)
   LeanTests.SharedRuntime.runAll (fun n ok d => check r n ok d)
   let res ← r.get
-  IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed"
+  IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed\
+    {← LeanTests.Support.notComparableNote}"
   return if res.failed == 0 then 0 else 1

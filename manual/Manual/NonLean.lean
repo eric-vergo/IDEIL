@@ -774,10 +774,11 @@ file := "Build-bundle-and-gate-scripts"
 : `scripts/par.py` (code)
 
   Run a list of shell jobs on N workers, one log per job, and report them in list order; fewer at
-  once under load, at most a few heavy ones together, late ones last. Why not Lean: Python, not
-  Lean: a small process pool for the shell test runners (bash 3.2 on macOS has no `wait -n`).
-  Licence: Apache-2.0. Defines `default_jobs`, `slot_count`, `try_slot`, `give_slot`, `heavy_cap`,
-  `load_avg`, `allowed_jobs`, `read_jobs`, `main`.
+  once under load, at most a few heavy ones together, late ones last; each job's process group
+  ended with the job. Why not Lean: Python, not Lean: a small process pool for the shell test
+  runners (bash 3.2 on macOS has no `wait -n`). Licence: Apache-2.0. Defines `default_jobs`,
+  `slot_count`, `try_slot`, `give_slot`, `heavy_cap`, `load_avg`, `end_group`, `Reaper`,
+  `allowed_jobs`, `read_jobs`, `main`.
 
 : `scripts/trace-stats.py` (code)
 
@@ -1269,10 +1270,11 @@ file := "Test-suites-and-harness"
 : `tests/build/provenance.sh` (code)
 
   A bundle's provenance without building one: the manifests' self-test, the raylib pin on fake
-  prefixes, the identity and the manual's Source links in a scratch clone (clean, a changed file,
-  an untracked shipped file), no home path in the built binaries. Why not Lean: Shell, not Lean: it
-  drives the shell and Python tools of the bundle step and git, and the lakefile's functions, which
-  no Lean module can import. Licence: Apache-2.0. Defines `ok`, `pin_check`, `mkfake`, `site`.
+  prefixes (and a prefix other than the one Lake's configuration holds), the identity and the
+  manual's Source links in a scratch clone (clean, a changed file, an untracked shipped file), no
+  home path in the built binaries. Why not Lean: Shell, not Lean: it drives the shell and Python
+  tools of the bundle step and git, and the lakefile's functions, which no Lean module can import.
+  Licence: Apache-2.0. Defines `ok`, `pin_check`, `mkfake`, `drift`, `site`.
 
 : `tests/build/generator_build.sh` (code)
 
@@ -1323,6 +1325,14 @@ file := "Test-suites-and-harness"
   `scripts/qa.sh` names the checks a retried stage failed on its first attempt: its
   `first_failures` function on planted logs. Why not Lean: Shell, not Lean: it tests a shell
   function of a shell script on files. Licence: Apache-2.0. Defines `names`.
+
+: `tests/build/par_groups.sh` (code)
+
+  `scripts/par.py` ends each job's process group with the job: a job's background child and the
+  grandchild of a wrapper that `timeout --foreground` killed are gone when it returns; a process
+  outside the jobs' groups is untouched. Why not Lean: Shell, not Lean: it drives a Python runner
+  with shell jobs and watches their processes. Licence: Apache-2.0. Defines `cleanup`, `alive`,
+  `report`.
 
 : `tests/engine/watchdog.sh` (code)
 
@@ -1746,10 +1756,10 @@ file := "Test-suites-and-harness"
 
 : `tests/pty/test_fa.py` (code)
 
-  Terminal test that a very large bracketed paste stays fast. Why not Lean: Python because the
-  tests drive the real `ideil` binary through a pseudo-terminal from outside the process under
-  test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository.
-  Licence: Apache-2.0. Defines `FATest`.
+  Terminal tests of bracketed pastes: a very large one stays fast, one whose writer pauses stays
+  one paste. Why not Lean: Python because the tests drive the real `ideil` binary through a
+  pseudo-terminal from outside the process under test, and Python's `pty/pexpect/pyte/unittest`
+  stack has no Lean equivalent in this repository. Licence: Apache-2.0. Defines `FATest`.
 
 : `tests/pty/test_fr4.py` (code)
 
@@ -1845,8 +1855,8 @@ file := "Test-suites-and-harness"
   Terminal test runner that runs every `tests/scenarios/*.txt` step file as its own test case. Why
   not Lean: Python because the scenarios drive the real `ideil` binary through a pseudo-terminal
   from outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
-  equivalent in this repository. Licence: Apache-2.0. Defines `_Timeout`, `_alarm`, `ScenarioTest`,
-  `_make`, `duplicate_numbers`, `ScenarioInventory`.
+  equivalent in this repository. Licence: Apache-2.0. Defines `_Timeout`, `scenario_limit`,
+  `_alarm`, `ScenarioTest`, `_make`, `duplicate_numbers`, `ScenarioInventory`.
 
 : `tests/pty/test_stress.py` (code)
 

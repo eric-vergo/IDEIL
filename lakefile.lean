@@ -158,6 +158,24 @@ def raylibCheck (pfx : String) : IO Unit := do
       s!"`raylibPin` set the version to \"{found}\" (RAYLIB_VERSION in {header}) and each " ++
       s!"file's sha256 to what\n  shasum -a 256 {quoted}\nprints, then check the pin with " ++
       s!"`lake build raylib_pin` (scripts/build-manifest.py reads the same lines)."
+
+/-- The raylib prefix Lake's configuration was elaborated with. The GUI's link arguments
+(`guiLinkArgs`, through `run_io`) hold it, and Lake keeps the elaborated configuration whatever
+`RAYLIB_PREFIX` says later, until `lake build -R` elaborates it again. -/
+def configuredRaylibPrefix : String := run_io raylibPrefix
+
+/-- `none` when the raylib prefix a build runs with (`now`, read when it runs) is the one Lake's
+configuration holds (`configured`), else the refusal: the two prefixes and the reset. Without it a
+build after a change of `RAYLIB_PREFIX` checked the headers of one raylib and linked another. -/
+def raylibPrefixDrift (now configured : String) : Option String :=
+  if now == configured then none else
+    some <| s!"raylib: RAYLIB_PREFIX names {now}, but Lake's configuration was elaborated with " ++
+      s!"{configured}, and the GUI's link arguments still name that raylib (Lake keeps its " ++
+      s!"configuration). Run `lake build -R` (with RAYLIB_PREFIX as wanted) to elaborate it again."
+
+/-- Fails with `raylibPrefixDrift`'s refusal unless raylib prefix `now` is the configured one. -/
+def raylibPrefixCheck (now : String) : IO Unit := do
+  if let some m := raylibPrefixDrift now configuredRaylibPrefix then throw <| IO.userError m
 -- PV3 end
 
 /-- The headers that `file` includes with `#include "…"`, transitively. Each name is resolved as
@@ -209,6 +227,7 @@ def leanInc : FetchM (Array String) := return #["-I", (← getLeanIncludeDir).to
 def raylib : FetchM (Array String) := do
   let pfx ← raylibPrefix
   raylibCheck pfx
+  raylibPrefixCheck pfx
   return #["-I", pfx ++ "/include"]
 /-- Lean's and raylib's headers. -/
 def leanRaylib : FetchM (Array String) := return (← leanInc) ++ (← raylib)
@@ -483,9 +502,13 @@ c_objects raylib
 
 -- PV3 begin
 /-- The raylib pin checked on its own (`lake build raylib_pin`), as the GUI's objects check it:
-`tests/build/provenance.sh` runs it on the installed raylib and on a fake prefix. -/
+the raylib `RAYLIB_PREFIX` names when it runs, then that it is the one Lake's configuration holds
+(`raylibPrefixDrift`). `tests/build/provenance.sh` checks both on the installed raylib and on fake
+prefixes. -/
 target raylib_pin : Unit := do
-  raylibCheck (← raylibPrefix)
+  let pfx ← raylibPrefix
+  raylibCheck pfx
+  raylibPrefixCheck pfx
   return Job.nil
 -- PV3 end
 

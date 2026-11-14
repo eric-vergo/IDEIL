@@ -1,6 +1,6 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-"""Terminal test that a very large bracketed paste stays fast.
+"""Terminal tests of bracketed pastes: a very large one stays fast, one that pauses stays one.
 
     python3 -m unittest discover -s tests/pty -p test_fa.py -v
 
@@ -18,7 +18,7 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from harness_py import App  # noqa: E402
+from harness_py import App, PASTE_START, PASTE_END  # noqa: E402
 
 
 class FATest(unittest.TestCase):
@@ -80,6 +80,24 @@ class FATest(unittest.TestCase):
         # still responsive: typing lands at once
         a.send_keys("x")
         a.wait_for(r"Ln 40001, Col 2", 5)
+
+    def test_paste_with_a_pause_stays_one_paste(self):
+        """A bracketed paste whose writer pauses in the middle, longer than the app's read timeout,
+        is still one paste: its second half is pasted, not typed (typed, `\\beta ` becomes `β ` and
+        `(` gets its `)`), and the saved file holds the pasted text exactly.
+        """
+        # Under load the writer of a 2 MB paste stalled for more than the 50 ms read timeout; the
+        # timeout ended the paste and its rest arrived as typed keys (minutes of CPU, altered text).
+        a = self.open(IDEIL_ENGINE="off")
+        first, second = "x1 := \\alpha (\n", "y2 := \\beta (\n"
+        a.proc.send((PASTE_START + first).encode("utf-8"))
+        time.sleep(0.6)
+        a.proc.send((second + PASTE_END).encode("utf-8"))
+        a.wait_for(r"Ln 3, Col 1", 30)
+        a.send_keys("<C-s>")
+        a.wait_for(r"Saved", 30)
+        with open(self.path, encoding="utf-8") as f:
+            self.assertEqual(f.read(), first + second + "def a : Nat := 1\n")
 
 
 if __name__ == "__main__":

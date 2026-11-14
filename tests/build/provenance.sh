@@ -32,7 +32,7 @@ python3 -I scripts/build-manifest.py selftest | sed 's/^/  /'
 [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 
 echo "== the raylib pin"
-defs="$(awk '/^def raylibPin/{on=1} /^def raylibCheck/{on=1} on&&/^$/{on=0; print ""} on' lakefile.lean)"
+defs="$(awk '/^def raylibPin/{on=1} /^def raylibCheck/{on=1} /^def raylibPrefixDrift/{on=1} on&&/^$/{on=0; print ""} on' lakefile.lean)"
 real="${RAYLIB_PREFIX:-/opt/homebrew/opt/raylib}"
 # pin_check PREFIX: the output of raylibCheck on PREFIX (`pinned` when it passes)
 pin_check() {
@@ -73,6 +73,19 @@ perl -pi -e 's/^#define RAYLIB_VERSION .*/#define RAYLIB_VERSION  "9.9"/' "$tmp/
 out="$(pin_check "$tmp/fake3")"
 ok "another RAYLIB_VERSION is refused, naming both versions" grep -q 'refused: .*version 9.9, the pin is' <<<"$out"
 ok "the update step names the version found" grep -qF 'set the version to "9.9"' <<<"$out"
+# drift NOW CONFIGURED: raylibPrefixDrift's answer (`same` when none): a build whose RAYLIB_PREFIX is
+# not the prefix Lake's cached configuration (the GUI's link arguments) was elaborated with
+drift() {
+  { printf '%s\n' "$defs"
+    printf '#eval IO.println ((raylibPrefixDrift "%s" "%s").getD "same")\n' "$1" "$2"; } >"$tmp/Drift.lean"
+  lean "$tmp/Drift.lean" 2>&1
+}
+ok "raylibPrefixDrift found in lakefile.lean" grep -q '^def raylibPrefixDrift' <<<"$defs"
+ok "the prefix Lake's configuration holds passes" test "$(drift "$real" "$real")" = same
+out="$(drift "$tmp/fake1" "$real")"
+ok "another prefix than the configured one is refused, naming both and the reset (lake build -R)" \
+  bash -c 'grep -qF "RAYLIB_PREFIX names $2, but Lake'"'"'s configuration was elaborated with $3" <<<"$1" &&
+    grep -qF "Run \`lake build -R\`" <<<"$1"' x "$out" "$tmp/fake1" "$real"
 
 echo "== identity.sh in a scratch clone"
 c="$tmp/clone"
