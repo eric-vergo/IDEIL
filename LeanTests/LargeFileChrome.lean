@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.LargeFileKeys
+import IdeilGui.Probe
 
 /-!
 # Keystrokes in a very large file of declarations, with the chrome a user has
@@ -19,8 +20,11 @@ line 400,000 and at its end.
 2. Enter and Backspace in the middle cost at most 2 × a typed character there.
 3. A frame adopting the outline's answer costs at most 2 × a keystroke frame (the replaced outline
    of half a million symbols was freed in that frame, about 20 ms).
-4. The outline task's answer arrives marked as shared between threads: the frame loop, which keeps
-   each state in a global reference, no longer walks its symbols to mark them (about 10 ms).
+4. The outline task's answer arrives marked as shared between threads: the frame loop of the test
+   build, which keeps each state in a global reference, no longer walks its symbols to mark them
+   (about 10 ms).
+5. The product's frame loop keeps no state for scripts (`IdeilGui.Probe.wanted`); the timing unit
+   reports what keeping it costs a keystroke at the end of the file.
 
 Every bound compares two places of the same file measured in the same run, so a loaded machine slows
 both alike; a check over its bound is measured up to twice more before it fails.
@@ -137,6 +141,36 @@ def adoptChain (s : State) (n : Nat) : IO (Array Nat) := do
     st := st.modifyDoc fun d => { d with symbolsSynJob := some (78 + k, s.nowMs) }
   return out
 
+/-- The state of each frame kept in a global reference, as the test build's frame loop keeps it
+for its scripts (`IdeilGui.Probe.record`). -/
+initialize keptState : IO.Ref (Option State) ← IO.mkRef none
+
+/-- `k` keystrokes on `s`, 60 ms apart, each frame's time (`keyFrame`'s phases) with the time of
+keeping the frame's state in `keptState` after it when `keep`: the frame loop's cost with and
+without `IdeilGui.Probe.record`. -/
+def keysKept (s : State) (k : Nat) (keep : Bool) : IO (Array Nat) := do
+  let mut s := s
+  let mut out := #[]
+  let mut now := s.nowMs + 1000
+  for _ in [0:k] do
+    let (s', ph) ← keyFrame s now
+    let t0 ← IO.monoNanosNow
+    if keep then keptState.set (some s')
+    out := out.push (ph.total + ((← IO.monoNanosNow) - t0))
+    s := s'
+    now := now + 60
+  keptState.set none
+  return out
+
+/-- Keystrokes at the end of the declarations file with and without each frame's state kept in a
+global reference: the medians (µs), for the bench and the timing unit's report. -/
+def keptReport (s : State) : IO String := do
+  let e := at' s ⟨s.buf.lines.size - 2, 5⟩
+  let a ← keysKept e 20 false
+  let b ← keysKept e 20 true
+  return s!"a keystroke at the end {median a / 1000} µs; with the state kept in a global \
+    reference after each frame, as the test build's frame loop keeps it, {median b / 1000} µs"
+
 /-- Prints the phase table of the declarations file (`IDEIL_LFC_MEM=<frames>`: the memory over
 mixed edits instead, `memBench`). -/
 def bench : IO Unit := do
@@ -152,6 +186,7 @@ def bench : IO Unit := do
     max {maxOf eb / 1000} µs"
   let os := (← adoptChain mid 6).extract 1 6
   IO.println s!"frames adopting the outline's answers: {os.map (· / 1000)} µs"
+  IO.println s!"frames kept for scripts: {← keptReport s}"
 
 /-- 1. Keystrokes at line 400,000 against keystrokes at line 1: the whole frame and the screen with
 the targets at most 1.5 × (both grew with the symbols before the caret). -/
@@ -275,8 +310,23 @@ def spliceChecks (check : Check) : IO Unit := do
   check "buffer: Enter, Backspace at a line start and Delete at a line end split and join lines as \
     before (one copy of the line array)" bufBad.isEmpty s!"{bufBad}"
 
-/-- The checks of this module that measure nothing (`spliceChecks`). -/
-def run (check : Check) : IO Unit := spliceChecks check
+/-- 5. The product keeps no frame (`IdeilGui.Probe.wanted` is false without the test build's hook
+table, true with one): the frame loop then neither marks each new state as shared nor holds the
+state the next edit changes (`keysKept` measures what that cost). -/
+def probeChecks (check : Check) : IO Unit := do
+  let saved ← Ideil.Rt.TestHooks.table.get
+  Ideil.Rt.TestHooks.table.set none
+  let product ← IdeilGui.Probe.wanted
+  Ideil.Rt.TestHooks.table.set (some { read := fun _ => pure none, names := #[] })
+  let test ← IdeilGui.Probe.wanted
+  Ideil.Rt.TestHooks.table.set saved
+  check "frame loop: the product keeps no presented frame for scripts, the test build keeps each"
+    (!product && test) s!"product {product}, test build {test}"
+
+/-- The checks of this module that measure nothing (`spliceChecks`, `probeChecks`). -/
+def run (check : Check) : IO Unit := do
+  spliceChecks check
+  probeChecks check
 
 /-- Runs the checks of this module (one timing unit: each bounds one measured time by another of
 the same run). -/
@@ -287,6 +337,7 @@ def timing (check : Check) : IO Unit := do
   lineChecks check s
   outlineChecks check s
   sharedChecks check
+  IO.println s!"declarations, frames kept for scripts: {← keptReport s}"
   IO.println s!"large file of declarations checks: {(← IO.monoMsNow) - t0} ms"
 
 end LargeFileChrome

@@ -631,7 +631,8 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   -- a mask not filled yet (a large one fills in the background) asks for another frame
   let later ← frame b sh.prev scr
   FrameTrace.emitMain sh.st h.l tl
-  Probe.record sh.st scr  -- what a script's `expect` / `probe` steps read
+  -- what a script's `expect` / `probe` steps read (the test build only: `Probe.wanted`)
+  if ← Probe.wanted then Probe.record sh.st scr
   -- The native web views follow the frame, with holes where the pixel overlays are.
   let webSync ←
     webSync b sh.st scr sh.webSync

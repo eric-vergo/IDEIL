@@ -7,12 +7,14 @@ import Ideil.UI.PxTargets
 import IdeilGui.WebTest
 import IdeilGui.Render
 import Ideil.UI.MathView
+import Ideil.Rt.TestHooks
 
 /-!
 # Scripted GUI assertions: what `expect` and `probe` read
 
-The GUI shell (`IdeilGui.Loop.present`) leaves the state and the composed screen of every
-presented frame here (`lastState`, `lastScreen`: two `IO.Ref` writes, no work); a script's
+The GUI shell (`IdeilGui.Loop.present`) of the test build leaves the state and the composed
+screen of every presented frame here (`lastState`, `lastScreen`: two `IO.Ref` writes; the product
+keeps nothing, `wanted`); a script's
 `expect <key> … <op> <pattern>` / `probe <key>` steps (`IdeilGui.Script`) read them through
 `value`, so a real raylib run can assert on behaviour (the active tab, the cursor, the overlay,
 the text on screen, the named targets) instead of on pixels.
@@ -114,7 +116,14 @@ initialize webLines : IO.Ref (Array String) ← IO.mkRef #[]
 web tabs'. -/
 initialize lastAppearance : IO.Ref (Option Bool) ← IO.mkRef none
 
-/-- A frame was presented (`Loop.present`). -/
+/-- Whether presented frames are kept here (`record`): in the test build only, whose scripts read
+them (`Ideil.Rt.TestHooks.isTestBuild`). The product has no reader, and a kept frame costs the
+frames after it: storing the state in a global reference marks what is new in it as shared between
+threads (after an edit of a 500,001-line file, its new line array is walked), and the state it
+holds keeps the next edit from updating the line array in place (every line pointer is copied). -/
+def wanted : IO Bool := Ideil.Rt.TestHooks.isTestBuild
+
+/-- A frame was presented (`Loop.present`, when `wanted`). -/
 def record (st : State) (scr : Screen) : IO Unit := do
   lastState.set (some st)
   lastScreen.set (some scr)
