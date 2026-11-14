@@ -85,7 +85,10 @@ under a group that differs, the first file that does and what is wrong with it (
 * *Manual*: this manual's pages, recorded as one hash of all of them (so a changed page is
   reported, but not by name);
 * *Terminal editor*: `ideil` beside the app, when it is there (*absent* is not a difference: an
-  app copied without it is still whole);
+  app copied without it is still whole). It is hashed like the programs, and three things the
+  normalisation leaves out are checked as well: its identity slot holds exactly the app's identity,
+  nothing follows its code signature, and `codesign --verify --strict` accepts it; the line then
+  reads `ideil beside the app, its signature valid`;
 * *Signature*: `codesign --verify --deep --strict` accepts the app.
 
 The Lean toolchain is not part of the app: the engine's worker runs on the toolchain's own runtime
@@ -93,15 +96,29 @@ libraries, and the engine checks them against the hashes recorded when IDEiL was
 starts ({ref "arch-engine-shared-runtime"}[The Shared-Runtime Worker]). The report says so in its
 last lines.
 
-`ideil --verify-build` prints the same report (the terminal editor checks the app beside it, or
-the app you name: `ideil --verify-build /Applications/IDEiL.app`) and exits with 0 when the app
-matches, 1 otherwise. The records are read as untrusted input: a damaged record is reported as
-such, with the rule it breaks; a path in it that would leave the app is refused; and no symbolic
-link in the app is followed.
+What a match proves, in the report's own words: "It finds damage and any change made without
+signing again; the signature is ad hoc, so someone who can change the app and sign it again can
+make it match." A match says that the app is the one the records describe and that nothing was
+damaged or changed without signing again; it does not say who built it, since an ad-hoc signature
+names no signer.
+
+In the app the dialog keeps the groups' table in columns and scrolls when the report is longer than
+the window. `ideil --verify-build` prints the same report (the terminal editor checks the app beside
+it, or the app you name: `ideil --verify-build /Applications/IDEiL.app`) and exits with 0 when the
+app matches, 1 otherwise. The path may be `IDEiL.app/`, `IDEiL.app/.`, `.` inside the app, or a
+symbolic link to the app: the app checked is its real path, named on the report's `App:` line, and
+the terminal editor is looked for beside it. Every character of the report is printed as the
+terminal editor shows it (control characters as their pictures), so a file name in the app cannot
+move the cursor or retitle the terminal. A failure while reading (a folder that cannot be listed)
+is reported as "This build could not be verified: <reason>" with exit status 1, in the dialog the
+same way. The records are read as untrusted input: a damaged record is reported as such, with the
+rule it breaks; a path in it that would leave the app is refused; and no symbolic link in the app
+is followed.
 
 From a checkout, `python3 -I scripts/build-manifest.py check IDEiL.app` (the script that writes
-the records) checks an app the same way, and `bash scripts/identity.sh verify
-IDEiL.app/Contents/Resources/src` checks the shipped source alone. `bash
-tests/build/rebuild-compare.sh` builds the GUI and the other shipped programs from the same commit
-in a second folder, under a scratch home, and compares them with the checkout's own build after
-the same normalisation: the builds do not depend on the folder or the account they were made in.
+the records) checks an app the same way, the terminal editor's three checks included, and `bash
+scripts/identity.sh verify IDEiL.app/Contents/Resources/src` checks the shipped source alone. `bash
+tests/build/rebuild-compare.sh` builds every shipped program from the same commit in a second
+folder, under a scratch home, the generator's library `libideil_vbp.dylib` included
+(`--no-generator` leaves it out), and compares them with the checkout's own build after the same
+normalisation: the builds do not depend on the folder or the account they were made in.

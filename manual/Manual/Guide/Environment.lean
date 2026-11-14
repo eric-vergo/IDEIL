@@ -218,7 +218,9 @@ programs it uses. A path moves the file; `off` neither reads nor writes it.
     `off` turns downloads off, the links still open.
 * * `IDEIL_TRASH`
   * Where the Explorer's Delete (and the Library's Remove and Update) put things: by default the
-    macOS Trash (through `/usr/bin/trash`); a folder; or `off` to delete for good.
+    macOS Trash (through `/usr/bin/trash`); a folder, where nothing is replaced (a second item of
+    the same name gets the next free name: `book 2`, `a 2.lean`); or `off` to delete for good (the
+    dialogs then say so, with VS Code's permanent-delete wording).
 * * `IDEIL_DOCS`
   * The folder of the built manual that {menu}[Help ▸ Documentation] serves (by default the one in
     the app); `off` turns it off. A manual named here is served without the bundled books.
@@ -312,8 +314,8 @@ shots, the timed close, the unfocused look, injected input, background instances
 sub-point drawing tests (`IDEIL_GUI_TILE_SHIFT`, `IDEIL_GUI_SUBPT_SAMPLE`), the Library's test
 catalogue (`IDEIL_LIBRARY_CATALOGUE`), and from other tables `IDEIL_OPEN_URL`, `IDEIL_SHELL`,
 `IDEIL_SHELL_ARGS`, `IDEIL_WORKER_EXE`, `IDEIL_BLUEPRINT_GENERATOR`, `IDEIL_GUI_BIN`, `IDEIL_TRUST`,
-`IDEIL_TOOLCHAIN`, `IDEIL_GUI_NO_DIALOGS`, `IDEIL_WEB_TEST_URL`, `IDEIL_WEB_EXTERNAL` and
-`IDEIL_DOCS_BASE` — are *test hooks*:
+`IDEIL_TOOLCHAIN`, `IDEIL_GUI_NO_DIALOGS`, `IDEIL_WEB_TEST_URL`, `IDEIL_WEB_EXTERNAL`,
+`IDEIL_DOCS_BASE` and `IDEIL_GOALS_DELAY_MS` — are *test hooks*:
 only the test build honours them (`lake build ideil ideil-gui`, `scripts/bundle-app.sh --flavour
 test`), and its window and terminal titles then end with "test mode". The app as shipped (`dist/`,
 `lake build ideil-product ideil-gui-product`) ignores them, so a program that can change your

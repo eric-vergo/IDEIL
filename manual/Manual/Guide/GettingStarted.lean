@@ -60,7 +60,11 @@ bash scripts/bundle-app.sh --dmg
 ```
 
 `bundle-app.sh` writes `dist/IDEiL.app` (with this manual inside it) and, with `--dmg`, the disk
-image next to it; `--install` copies the app to `/Applications`.
+image next to it; `--install` copies the app to `/Applications`. Nothing is downloaded: the
+blueprint generator the app ships is built by `scripts/generator-build.sh` from checkouts already
+on the machine (the folders named in `IDEIL_GENERATOR_SOURCES`, colon-separated, then the
+checkout's own package folders and the forks' clones beside it), and a package that is not there
+stops the build with its name; `--no-generator` builds the app without the generator.
 
 ## The Disk Image's Window
 %%%
@@ -75,9 +79,12 @@ block at the lower right. The window has no toolbar, sidebar or status bar. Whil
 mounted it shows the app's icon on the desktop and in the Finder sidebar; eject it when the app is
 copied, then open IDEiL from Applications.
 
-The build makes this window without driving Finder: `scripts/dmg-build.sh` draws the picture for
-the build's version (`scripts/dmg-art.py`), writes the window's layout file
-(`scripts/dmg-layout.py`), compresses the image and checks the result as shipped. Next to the
+The build makes this window without driving Finder and without opening the image:
+`scripts/dmg-build.sh` creates a blank image, attaches it under the build's own scratch folder
+(nothing is mounted under `/Volumes`, so the desktop and the Finder sidebar never show it while it
+is built), copies the app in, draws the picture for the build's version (`scripts/dmg-art.py`),
+writes the window's layout file (`scripts/dmg-layout.py`), compresses the image and checks the
+result as shipped, attached read-only under the same scratch folder. Next to the
 image it writes `IDEiL-<version>-arm64.dmg.sha256`; `shasum -a 256 -c` on that file in the same
 folder confirms a copy is the one built.
 
