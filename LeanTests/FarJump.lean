@@ -9,9 +9,9 @@ import LeanTests.LargeFileKeys
 
 A jump far down a very large file (C-End, Go to Line, the scroll bar pressed and dragged far
 down) on the pixel GUI state of `LargeFileKeys` (the parity runner's file of 500,001 lines, the VS
-Code chrome, the math preview on). The frame after the jump lexes at most a budget of lines itself and shows the
-lines past the exact states from a guessed window; a task (`LexAhead.run`) lexes the rest and the
-reducer adopts its answer (`RunLexAhead`).
+Code chrome, the math preview on). The frame after the jump lexes at most a budget of lines itself
+and shows the lines past the exact states from a guessed window; a task (`LexAhead.run`) lexes the
+rest and the reducer adopts its answer (`RunLexAhead`).
 
 1. The far-jump frame (the reducer, `prepareFrame`, the hit map and the composed screen) in
    500,001 lines at most 4 × the same jump in 5,001 lines, for each kind of jump, measured
