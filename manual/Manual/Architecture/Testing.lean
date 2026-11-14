@@ -341,7 +341,8 @@ tag := "arch-testing-gates"
   elan's choice, on a Lake project among the fixtures without a `lean-toolchain` and on elan's
   proxies ahead of the pinned toolchain, and probes the set-up under a fake elan whose default is
   another toolchain; its rule H requires `proofs/` and `manual/` to name the root's toolchain and
-  checks their pins of shared packages. `scripts/elan-default-check.sh` (a row of `scripts/accept.sh`) runs
+  checks their pins of shared packages. `scripts/elan-default-check.sh` (a row of `scripts/accept.sh`)
+  runs
   `qa.sh --quick` and the engine suite under a scratch `ELAN_HOME` whose default is the 4.36
   toolchain, with the installed toolchains linked in read-only folders.
 

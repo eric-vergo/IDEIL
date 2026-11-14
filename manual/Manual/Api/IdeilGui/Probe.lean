@@ -19,8 +19,8 @@ tag := "api-IdeilGui.Probe"
 shortTitle := "IdeilGui.Probe"
 %%%
 
-*Layer:* {ref "api-layer-gui"}[Gui] · *Architecture:* {ref "arch-gui-testing"}[Testing the GUI],
-{ref "arch-testing"}[The Test System]
+*Layer:* {ref "api-layer-gui"}[Gui] · *Architecture:* {ref "arch-gui"}[The GUI Shell],
+{ref "arch-gui-testing"}[Testing the GUI], {ref "arch-testing"}[The Test System]
 
 {apiModule IdeilGui.Probe}
 
