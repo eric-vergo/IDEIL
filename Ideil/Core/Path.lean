@@ -55,11 +55,14 @@ def normPathRooted (p : System.FilePath) : System.FilePath :=
 def isStrictlyUnder (p dir : System.FilePath) : Bool :=
   p.toString.startsWith (withSlash dir.toString)
 
+/-- Whether the path `p` is the directory `base` or lies below it: the one textual inside test
+(`withSlash`, so `/site2` is not inside `/site`). Neither path is normalised here: callers pass
+real paths (links resolved) or normalise first (`isUnder`). -/
+def within (base p : String) : Bool := p == base || p.startsWith (withSlash base)
+
 /-- `p` is `dir` or lies below it, both normalised with `normPathRooted`. -/
 def isUnder (p dir : System.FilePath) : Bool :=
-  let p := (normPathRooted p).toString
-  let d := (normPathRooted dir).toString
-  p == d || p.startsWith (withSlash d)
+  within (normPathRooted dir).toString (normPathRooted p).toString
 
 /-- `p` relative to `root`, `none` when `p` is not strictly below `root` (git's rule). -/
 def relTo? (p root : System.FilePath) : Option String :=

@@ -6,6 +6,7 @@ import Std.Data.HashSet
 import Lean.Elab.ParseImportsFast
 import Ideil.Project.Workspace
 import Ideil.Rt.IO
+import Ideil.Project.Tree
 
 /-!
 # What a plain `lake build` builds
@@ -211,19 +212,16 @@ def importsOf (text : String) (fileName : String := "") : IO (Array String) := d
   catch _ => return #[]
 
 /-- The modules below module `m` of the root package at `root` (the `.lean` files under
-`<root>/A/B/` for `A.B`; symbolic links to folders not followed; at most `limit`). -/
-partial def modulesBelow (root : FilePath) (m : String) (limit : Nat := 20000) :
-    IO (Array String) := do
-  let rec go (dir : FilePath) (pfx : String) (acc : Array String) : IO (Array String) := do
-    let mut acc := acc
-    for n in ← (try Ideil.Rt.IO.listDir dir catch _ => pure #[]) do
-      if acc.size ≥ limit then break
-      let p := dir / n
-      if n.endsWith ".lean" then acc := acc.push s!"{pfx}.{(n.dropEnd 5).toString}"
-      else if !n.startsWith "." then
-        if ← Ideil.Rt.IO.isRealDir p then acc ← go p s!"{pfx}.{n}" acc
-    return acc
-  go ((m.splitOn ".").foldl (fun (d : FilePath) (c : String) => d / c) root) m #[]
+`<root>/A/B/` for `A.B`, outside hidden folders; at most `limit`). The walk is
+`Ideil.Project.Tree.walkWith`: a symbolic link to a folder is not followed, a linked file is listed
+only when it lies inside that folder, at most 64 levels. -/
+def modulesBelow (root : FilePath) (m : String) (limit : Nat := 20000) : IO (Array String) := do
+  let dir := (m.splitOn ".").foldl (fun (d : FilePath) (c : String) => d / c) root
+  let (fs, _) ← Ideil.Project.Tree.walkWith dir
+    { skipName := (·.startsWith "."), keepFile := (·.endsWith ".lean"), links := .files
+      cap := limit, depthCap := 64 }
+  return (fs.qsort Ideil.Project.Tree.depthFirstLt).map fun r =>
+    s!"{m}.{(((r.dropEnd 5).toString).replace "/" ".")}"
 
 /-- The modules of the root package at `root` that `pats` reach through imports: the root
 modules, the modules a glob matches (`modulesBelow`), and what they import (each file's header

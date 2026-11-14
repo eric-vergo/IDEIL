@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Lean.Server.References
 import Ideil.Rt.IO
 import Ideil.Core.Text
+import Ideil.Project.Tree
 
 /-!
 # Built modules' `.ilean` files
@@ -98,18 +99,14 @@ def ModuleFile.findSource (f : ModuleFile) : IO FilePath := do
   if ← p.pathExists then return p
   return ""
 
-/-- Every `.ilean` file below `dir`, as (path components below `dir`, file); a symbolic link to a
-directory is not followed (`Ideil.Rt.IO.isRealDir`), so a link cycle cannot trap the walk. -/
-partial def walk (dir : FilePath) (rel : List String := []) :
-    IO (Array (List String × FilePath)) := do
-  let mut out := #[]
-  let es ← try dir.readDir catch _ => pure #[]
-  for e in es do
-    if ← Ideil.Rt.IO.isRealDir e.path then
-      out := out ++ (← walk e.path (rel ++ [e.fileName]))
-    else if e.path.extension == some "ilean" then
-      out := out.push (rel ++ [e.fileName], e.path)
-  return out
+/-- Every `.ilean` file below `dir`, as (path components below `dir`, file). The walk is
+`Tree.walkWith`: a symbolic link to a directory is not followed and a linked file is listed only
+when it lies inside `dir`, so a link cycle cannot trap the walk; at most 200000 files and 64
+levels. -/
+def walk (dir : FilePath) : IO (Array (List String × FilePath)) := do
+  let (fs, _) ← Ideil.Project.Tree.walkWith dir
+    { keepFile := (·.endsWith ".ilean"), links := .files, cap := 200000, depthCap := 64 }
+  return fs.map fun (r : String) => (r.splitOn "/", dir / r)
 
 /-- The built modules of package directory `pkg` (named `name`), sorted by module name. -/
 def packageModules (name : String) (pkg : FilePath) : IO (Array ModuleFile) := do
@@ -299,19 +296,13 @@ def isStale (f : ModuleFile) : IO Bool := do
   | some s, some i => return s > i
   | _, _ => return false
 
-/-- Every `.lean` file below `dir`, as (path components below `dir`, file); a symbolic link to a
-directory is not followed (`Ideil.Rt.IO.isRealDir`). -/
-partial def walkLean (dir : FilePath) (rel : List String := []) :
-    IO (Array (List String × FilePath)) := do
-  let mut out := #[]
-  let es ← try dir.readDir catch _ => pure #[]
-  for e in es do
-    if e.fileName.startsWith "." then continue
-    if ← Ideil.Rt.IO.isRealDir e.path then
-      out := out ++ (← walkLean e.path (rel ++ [e.fileName]))
-    else if e.path.extension == some "lean" then
-      out := out.push (rel ++ [e.fileName], e.path)
-  return out
+/-- Every `.lean` file below `dir` outside hidden folders, as (path components below `dir`,
+file). The walk is `Tree.walkWith`, as for `walk`. -/
+def walkLean (dir : FilePath) : IO (Array (List String × FilePath)) := do
+  let (fs, _) ← Ideil.Project.Tree.walkWith dir
+    { skipName := (·.startsWith "."), keepFile := (·.endsWith ".lean"), links := .files
+      cap := 200000, depthCap := 64 }
+  return fs.map fun (r : String) => (r.splitOn "/", dir / r)
 
 /-- The root package's source modules that have no `.ilean` file, sorted by module name: the
 `.lean` files of `<root>/<Top>.lean` and below `<root>/<Top>/` for each top-level module `Top` of

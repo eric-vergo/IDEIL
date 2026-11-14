@@ -72,9 +72,10 @@ def blueprintWs (s : State) : IO (Option Project.Workspace) := do
     if let some ws ← Project.find? s.tree.root then return some ws
   Project.find? s.doc.path
 
-/-- Start a blueprint build in the build slot. The fingerprint of the inputs is
-taken first (`BlueprintCache.compute`, a few ms: an mtime + size prefilter, nothing read when
-nothing changed); when the site is up to date with it and `force` is off, no `vbp` runs: the
+/-- Start a blueprint build in the build slot (`onBlueprint` runs it on a thread of its own, so
+the UI loop never waits for it). The fingerprint of the inputs is taken first
+(`BlueprintCache.compute`: an mtime + size prefilter, nothing read when nothing changed; on a first
+build every input is read and hashed); when the site is up to date with it and `force` is off, no `vbp` runs: the
 Build panel says so (a finished run, exit 0, `skipped`). Otherwise `lake exe vbp build --verbose`
 (+ the generic `--reproducible` when the project's VersoBlueprint has it) runs; the fingerprint
 and the site's page hashes are kept in `bpRun` for `pollBlueprint`. -/
@@ -185,7 +186,12 @@ def onBlueprint (br : Bridge) (s : State) (op : BlueprintOp) : IO Unit := do
     | none => noProject .blueprint
     | some ws =>
       if ← noVerso ws .blueprint then return
-      startBlueprintBuild br ws (force := op == .buildForce)
+      -- the fingerprint reads and hashes the project's files: off the UI loop, one at a time
+      if ← br.sh.bpStarting.modifyGet fun b => (b, true) then return
+      discard <| IO.asTask (prio := .dedicated) do
+        try startBlueprintBuild br ws (force := op == .buildForce)
+        catch e => Project.BlueprintCache.trace s!"build start failed: {e}"
+        finally br.sh.bpStarting.set false
   | .serve =>
     if let some r ← br.sh.serve.get then
       if ← r.running then return

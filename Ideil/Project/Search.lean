@@ -142,15 +142,16 @@ def filesMentioning (root : System.FilePath) (name : String) (exclude : System.F
   return n
 
 /-- Whether the file `p` is, fully resolved, inside the workspace whose real path is `rootReal`
-(`Tree.insideReal`); `false` when it cannot be resolved (gone, a dangling link, a link cycle). -/
+(`Tree.insideReal`) and not in a repository's `.git` folder there (`Tree.underGit`); `false` when
+it cannot be resolved (gone, a dangling link, a link cycle). -/
 def insideWorkspace (rootReal : String) (p : System.FilePath) : IO Bool := do
   let some real ← Ideil.Project.ConfigDir.realPath? p.toString | return false
-  return Ideil.Project.Tree.insideReal rootReal real
+  return Ideil.Project.Tree.insideReal rootReal real && !Ideil.Project.Tree.underGit rootReal real
 
 /-- Replace the hits by `r` in their files on disk under the workspace `root` (each file loaded
 and saved once; `$1` / `$&` expanded when `q` is a regular expression). A hit whose line changed
-since the search is skipped. A file whose real path is not inside `root`'s real path is neither
-read nor written: the check runs before the file is loaded and again immediately before it is
+since the search is skipped. A file whose real path is not inside `root`'s real path, or lies in a repository's `.git`
+folder there, is neither read nor written: the check runs before the file is loaded and again immediately before it is
 written, so a symbolic link swapped in after the search cannot send a write outside the
 workspace. Returns the number of files changed and of hits replaced. -/
 def replaceOnDisk (root : System.FilePath) (edits : Array SearchHit) (r : String)

@@ -290,6 +290,9 @@ structure Shared where
   serve : IO.Ref (Option Project.Run)
   /-- The blueprint builds started (`BlueprintFinished.seq` counts them). -/
   bpSeq : IO.Ref Nat
+  /-- A blueprint build is being started off the UI loop (`startBlueprintBuild` takes the
+  fingerprint of its inputs on a thread of its own); a second request meanwhile is dropped. -/
+  bpStarting : IO.Ref Bool
   /-- The last blueprint build: what was known when it started (`BpRun`). -/
   bpRun : IO.Ref (Option BpRun)
   /-- The engines kept for the open documents (`Ideil.Engine.Pool`): one per document for the
