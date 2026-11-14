@@ -51,20 +51,51 @@ deriving Repr, BEq, DecidableEq, Inhabited
 
 /-- Split `cs` into pieces of at most `w` items, preferring to break at `isSpace` items.
 Continuation pieces start with 4 `pad`s. The algorithm behind `wrapLine`, generic so the
-infoview can wrap styled characters with exactly the same breaks. -/
+infoview can wrap styled characters with exactly the same breaks.
+
+A piece may also end before a `breakBefore` item (nothing is dropped there: a place where a
+formula may break). Items `joined` to the one before them are never parted (a formula's cells
+between those places): such a run that does not fit goes to the next piece whole, and one that
+does not fit a piece of its own, or follows only spaces, stays in its piece whole, past `w` items
+(the caller clips it). -/
 partial def wrapItems {α : Type} (w : Nat) (pad : α) (isSpace : α → Bool) (cs : List α)
-    (indent : Nat := 4) : Array (List α) :=
+    (indent : Nat := 4) (joined : α → α → Bool := fun _ _ => false)
+    (breakBefore : α → Bool := fun _ => false) : Array (List α) :=
   let w := max w 8
   let indent := min indent (w / 2)
+  -- the end of the joined run that item `i` of `xs` belongs to
+  let runEnd (xs : Array α) (i : Nat) : Nat := Id.run do
+    let mut j := i + 1
+    while h : j < xs.size do
+      if joined (xs.getD (j - 1) pad) xs[j] then j := j + 1 else break
+    return j
   let rec go (acc : Array (List α)) (cs : List α) (first : Bool) : Array (List α) :=
     let ind := if first then [] else List.replicate indent pad
     let room := w - ind.length
     if cs.length ≤ room then acc.push (ind ++ cs) else
+    let xs := cs.toArray
     let head := cs.take room
     -- last space in the head, but not at its very start
     let cut := match (head.zipIdx.filter fun (c, i) => isSpace c && i > 0).getLast? with
       | some (_, i) => i
       | none => room
+    -- or later: the last place a formula may break, the piece ending before it
+    let brk := ((List.range room).map (· + 1)).filter fun p => p < xs.size &&
+      breakBefore (xs.getD p pad)
+    let cut := match brk.getLast? with
+      | some p => if p > cut || cut == room then p else cut
+      | none => cut
+    -- a joined run is not parted: the piece ends before it, or holds all of it when only
+    -- spaces come before it
+    let cut :=
+      if cut == room && room < xs.size && room > 0 &&
+          joined (xs.getD (room - 1) pad) (xs.getD room pad) then
+        let start := Id.run do
+          let mut s := room - 1
+          while s > 0 && joined (xs.getD (s - 1) pad) (xs.getD s pad) do s := s - 1
+          return s
+        if (xs.extract 0 start).all isSpace then runEnd xs start else start
+      else cut
     let piece := ind ++ cs.take cut
     let rest := (cs.drop cut).dropWhile isSpace
     if rest.isEmpty then acc.push piece else go (acc.push piece) rest false
@@ -119,6 +150,9 @@ structure SpanRef where
   /-- The constant's full name, for a `const` span. -/
   name? : Option String := none
 deriving Repr, BEq, Inhabited
+
+/-- Whether a span is a formula's (`math`, `mathBlock`), drawn over its cells, not hovered. -/
+def SpanRef.isMath (r : SpanRef) : Bool := r.kind == "math" || r.kind == "mathBlock"
 
 /-- Kinds a hover can say something about (`other` and `keyword` answer `none`). -/
 def UISpan.hoverable (sp : UISpan) : Bool := sp.kind != "other" && sp.kind != "keyword"
@@ -251,9 +285,39 @@ deriving BEq, Inhabited
 
 /-! ## Formulas and the layout cache -/
 
-/-- A formula's drawing when the GUI draws it, for its TeX and whether it is display math: (key,
-cells, rows); `none` shows its source. -/
-abbrev MathLook := String → Bool → Option (String × Nat × Nat)
+/-- How the GUI draws a formula of a pane (`MathLook`). -/
+inductive MathAns where
+  /-- Drawn as `key` over `cells` cells (inline) or `rows` rows (display); an inline formula may
+  break after any of `breaks` cells (between its parts, after a relation or a binary operator at
+  its top level, as a browser breaks KaTeX's output), increasing, each inside `(0, cells)`. -/
+  | drawn (key : String) (cells rows : Nat) (breaks : Array Nat := #[])
+  /-- Rejected by the renderer with `msg`: the pane shows its source, marked as the editor marks
+  it. -/
+  | failed (msg : String)
+  /-- Not drawn (yet): the pane shows its source or its approximation. -/
+  | pending
+deriving Repr, BEq, Inhabited
+
+/-- A formula's drawing in a pane, for its TeX and whether it is display math. -/
+abbrev MathLook := String → Bool → MathAns
+
+/-- The cells of an inline formula, `cells` no-break spaces. -/
+def mathCells (cells : Nat) : String := String.ofList (List.replicate cells '\u00A0')
+
+/-- The places an inline formula `cells` wide whose first cell is at codepoint `a` of its line may
+break (`Line.breaks`): `a` plus each of `breaks` inside `(0, cells)`, once each, increasing. -/
+def mathBreaksAt (a cells : Nat) (breaks : Array Nat) : Array Nat := Id.run do
+  let mut out : Array Nat := #[]
+  let mut last := 0
+  for b in breaks do
+    if b ≤ last || b ≥ cells then continue
+    out := out.push (a + b)
+    last := b
+  return out
+
+/-- The style a pane shows a rejected formula's source in: the error colour, underlined (as the
+editor marks one). -/
+def mathFailStyle (th : Theme) : Style := { fg := (th.diag .error).fg, underline := true }
 
 /-- What the rows of an infoview depend on besides the theme: its contents, the title's fields,
 the width, and the formulas' drawing (`mathSig`, which changes whenever a formula's drawing may).
@@ -408,6 +472,9 @@ structure Line where
   indent : Nat := 4
   /-- Hoverable spans as `[start, stop)` codepoint offsets into the concatenated `segs`. -/
   spans : Array (Nat × Nat × SpanRef) := #[]
+  /-- The codepoint offsets inside formula spans before which the formula may break (a row may
+  end there), increasing. -/
+  breaks : Array Nat := #[]
   /-- What the line is, for the pixel GUI's drawing of it (`PxInfoBody`). -/
   role : LineRole := .plain
 deriving Inhabited
@@ -583,8 +650,9 @@ def messageLines (th : Theme) (d : Diag) (look? : Option MathLook := none) : Arr
   out.map fun (l : Line) => { l with target := some d.start }
 where
   /-- The lines of message `d` (text lines `ls`) with the formulas `look` draws: an inline one as
-  no-break spaces under a `math` span (the GUI draws it over them), a display one as a block of its
-  rows under a `mathBlock` span; a formula `look` does not draw keeps its source. -/
+  no-break spaces under a `math` span (the GUI draws it over them; `Line.breaks` where it may
+  break), a display one as a block of its rows under a `mathBlock` span; a formula `look` does not
+  draw keeps its source, in `mathFailStyle` when it was rejected. -/
   mathMessage (th : Theme) (d : Diag) (ls : Array String) (look : MathLook) : Array Line :=
     Id.run do
     let fs := (Ideil.Lang.MathScan.scanLines .markdown ls).flatten
@@ -592,6 +660,7 @@ where
     let mut cur : Array (String × Style) :=
       #[("   " ++ d.severity.word ++ ":", severityStyle th d.severity), (" ", {})]
     let mut spans : Array (Nat × Nat × SpanRef) := #[]
+    let mut breaks : Array Nat := #[]
     let mut k := 0
     let mut i := 0
     let mut col := 0
@@ -604,7 +673,26 @@ where
       | some sp =>
         k := k + 1
         match look sp.tex sp.display with
-        | some (key, n, rows) =>
+        | .failed _ =>
+          -- the source as it is, marked
+          let before := String.ofList (cs.extract col sp.start).toList
+          if !before.isEmpty then cur := cur.push (before, {})
+          let src := if sp.stopLine == i then String.ofList (cs.extract sp.start sp.stop).toList
+            else String.ofList (cs.extract sp.start cs.size).toList
+          cur := cur.push (src, mathFailStyle th)
+          if sp.stopLine != i then
+            -- a formula over lines: the rest of it on the lines of its own
+            out := out.push { ln cur with spans, breaks, role := if out.isEmpty then .message d.severity
+              else .plain }
+            for j in [i + 1:sp.stopLine] do
+              out := out.push (ln #[("     " ++ ls[j]!, mathFailStyle th)])
+            let lc := (ls.getD sp.stopLine "").toList.toArray
+            cur := #[("     ", {}), (String.ofList (lc.extract 0 sp.stop).toList, mathFailStyle th)]
+            spans := #[]
+            breaks := #[]
+            i := sp.stopLine
+          col := sp.stop
+        | .drawn key n rows br =>
           let before := String.ofList (cs.extract col sp.start).toList
           if !before.isEmpty then cur := cur.push (before, {})
           if sp.display then
@@ -619,13 +707,15 @@ where
             out := out ++ Array.replicate (rows - min rows 1) (ln #[("", {})])
             cur := #[("     ", {})]
             spans := #[]
+            breaks := #[]
           else
             let a := segsLen cur
-            cur := cur.push (String.ofList (List.replicate n '\u00A0'), {})
+            cur := cur.push (mathCells n, {})
             spans := spans.push (a, a + n, mathRef "math" key rows)
+            breaks := breaks ++ mathBreaksAt a n br
           if sp.stopLine != i then i := sp.stopLine
           col := sp.stop
-        | none => pure ()
+        | .pending => pure ()
       | none =>
         -- a formula that started before `col` (inside one shown) is skipped
         if fs[k]?.any (fun sp => sp.line == i && sp.start < col) then k := k + 1; continue
@@ -633,10 +723,11 @@ where
         if !rest.isEmpty then cur := cur.push (rest, {})
         let blank := cur.all (·.1.trimAscii.isEmpty) && spans.isEmpty
         if !(blank && !out.isEmpty && col > 0) then
-          out := out.push { ln cur with spans, role := if out.isEmpty then .message d.severity
+          out := out.push { ln cur with spans, breaks, role := if out.isEmpty then .message d.severity
             else .plain }
         cur := #[("     ", {})]
         spans := #[]
+        breaks := #[]
         col := 0
         i := i + 1
     return out
@@ -709,14 +800,25 @@ def cellsOf (cs : List (Char × Style)) (fill : Style) (width : Nat) : Array Cel
   return row
 
 /-- Screen rows of one logical line, wrapped with `wrapLine`'s algorithm, and the
-hoverable spans of each row as `[c0, c1)` cell columns (a span that wraps is on both rows). -/
+hoverable spans of each row as `[c0, c1)` cell columns (a span that wraps is on both rows).
+A formula's cells (`SpanRef.isMath`) are parted only at its `Line.breaks`; a formula wider than a
+row that cannot break there is on one row, its cells past the row cut. Each row's piece of a formula has its first cell's
+offset in the formula in `SpanRef.col`. -/
 def wrapLineCellsSpans (l : Line) (width : Nat) :
     Array (Array Cell) × Array (Array (Nat × Nat × SpanRef)) := Id.run do
   let cs :=
     (l.segs.foldl (fun acc (s, sty) => acc ++ s.toList.map (·, sty)) ([] : List (Char × Style)))
   let items : List (Char × Style × Option Nat) := cs.zipIdx.map fun ((c, sty), i) =>
     (c, sty, some i)
-  let pieces := wrapItems width (' ', l.fill, none) (·.1 == ' ') items l.indent
+  let csArr := cs.toArray
+  let maths := l.spans.filter (·.2.2.isMath)
+  let brk (c : Char × Style × Option Nat) : Bool := c.2.2.any (l.breaks.contains ·)
+  -- two characters of one formula, the second not a place where it may break
+  let joined (a b : Char × Style × Option Nat) : Bool :=
+    !brk b && match a.2.2, b.2.2 with
+      | some i, some j => maths.any fun (s, e, _) => s ≤ i && j < e
+      | _, _ => false
+  let pieces := wrapItems width (' ', l.fill, none) (·.1 == ' ') items l.indent joined brk
   let mut rows : Array (Array Cell) := #[]
   let mut spans : Array (Array (Nat × Nat × SpanRef)) := #[]
   for p in pieces do
@@ -727,17 +829,25 @@ def wrapLineCellsSpans (l : Line) (width : Nat) :
     -- the cell column of each character (as `cellsOf` places them)
     let mut x := 0
     let mut here : Array (Nat × Nat × SpanRef) := #[]
+    -- the span each entry of `here` is a piece of
+    let mut hereK : Array Nat := #[]
     for (c, _, i?) in p do
       let w := charWidth c
       if w == 0 then continue
       if x + w > width then break
       if let some i := i? then
         if let some k := l.spans.findIdx? (fun (a, b, _) => a ≤ i && i < b) then
-          let (_, _, r) := l.spans[k]!
-          here := match here.back? with
-            | some (c0, _, r') => if r' == r then here.pop.push (c0, x + w, r) else
-              here.push (x, x + w, r)
-            | none => here.push (x, x + w, r)
+          let (a, _, r) := l.spans[k]!
+          if hereK.back? == some k then
+            here := match here.back? with
+              | some (c0, _, r') => here.pop.push (c0, x + w, r')
+              | none => here
+          else
+            -- a formula's piece: the offset of its first cell in the formula
+            let r := if !r.isMath then r else
+              { r with col := (csArr.extract a i).foldl (fun n (c, _) => n + charWidth c) 0 }
+            here := here.push (x, x + w, r)
+            hereK := hereK.push k
       x := x + w
     spans := spans.push here
   return (rows, spans)
@@ -823,8 +933,6 @@ text and the formulas of messages (`hoverSpans` keeps the hoverable ones). -/
 def rowSpans (st : InfoviewState) (width : Nat) : Array (Array (Nat × Nat × SpanRef)) :=
   (buildShape st width).spans
 
-/-- Whether a span is a formula's (`math`, `mathBlock`), drawn over its cells, not hovered. -/
-def _root_.Ideil.UI.SpanRef.isMath (r : SpanRef) : Bool := r.kind == "math" || r.kind == "mathBlock"
 
 /-- The hoverable spans of row `i` (its goal text's; not the formulas'). -/
 def hoverSpans (st : InfoviewState) (width i : Nat) : Array (Nat × Nat × SpanRef) :=

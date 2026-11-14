@@ -24,6 +24,12 @@ and the panes' formula checks). The fixtures are the pass's, in `tests/fixtures/
    `lean` and with `auto` (`Bad.lean`); the partly visible row under the last whole one shows its
    formulas, not their source (`Dense.lean` at heights that leave such a row, and scrolled by part
    of a row).
+3. **panes**: in the Markdown preview and the infoview a formula wider than its row is drawn once:
+   an inline one broken between its parts (each of its ops drawn exactly once, on the rows its
+   pieces take), a display one whole on its row, flush left, cut at the pane; no text is drawn in a
+   formula's rectangle (`Notes2.md` at 1440 × 900 and 760 × 700 points, a message as `Panes3.lean`'s
+   `#eval` prints it). A formula both engines reject shows its source in the error colour,
+   underlined, as in the editor (`$\eps$`).
 -/
 
 namespace LeanTests.MathEdges
@@ -195,9 +201,105 @@ private def editorChecks (check : Check) : IO Unit := do
       | none => check s!"editor: the row after the text at {hgt} points" false ""
   check "editor: some window heights leave a partly shown row" (tried ≥ 2) s!"{tried}"
 
+/-! ## 3. The panes -/
+
+/-- Whether screen cell `c` is blank (a space, or a formula's no-break space). -/
+private def blankCell (c : Cell) : Bool := c.ch == ' ' || c.ch == '\u00A0'
+
+/-- The formulas of `scr` inside the column range `[x0, x1)`, and what is wrong with them: text in
+a formula's rectangle; an inline formula whose pieces do not draw each of its ops exactly once; a
+display formula drawn more than once. -/
+private def paneFaults (s : State) (scr : Screen) (x0 x1 : Nat) : Array FormulaDraw × Array String :=
+  Id.run do
+  let fs := scr.formulas.filter fun d => x0 ≤ d.x && d.x < x1
+  let mut bad : Array String := #[]
+  for d in fs do
+    for r in [d.y:d.y + d.h] do
+      let cs := (scr.cells.getD r #[]).extract d.x (min (d.x + d.w) x1)
+      if !cs.all blankCell then
+        bad := bad.push s!"text in the formula at ({d.x}, {r}): {String.ofList (cs.toList.map (·.ch))}"
+  for d in fs.filter (·.place == 2) do
+    if (fs.filter fun e => e.place == 2 && e.ops.size == d.ops.size && e.ascent == d.ascent).size > 1 then
+      bad := bad.push s!"a display formula drawn more than once at row {d.y}"
+  return (fs, bad)
+
+/-- Whether `a` occurs in `b` as a run of consecutive elements. -/
+private def runIn (a b : Array (Char × Nat)) : Bool :=
+  (List.range (b.size + 1 - min (b.size + 1) a.size)).any fun i => b.extract i (i + a.size) == a
+
+/-- The glyphs of an op list as (code point, face) pairs, in order. -/
+private def glyphSeq (ops : Array ChromeOp) : Array (Char × Nat) :=
+  ops.filterMap fun | .glyph _ _ ch f .. => some (ch, f) | _ => none
+
+private def paneChecks (check : Check) : IO Unit := do
+  let notes ← fixture "Notes2.md"
+  let sum := "a_1 + a_2 + a_3 + a_4 + a_5 + a_6 + a_7 + a_8 + a_9 + a_{10} + a_{11} + a_{12} + " ++
+    "a_{13} + a_{14} + a_{15} + a_{16} + a_{17} + a_{18} + a_{19} + a_{20}"
+  for (w, h) in [(1440, 900), (760, 700)] do
+    let s := gui notes "/w/Notes2.md" w h (engine := .lean)
+    let (s, _) := s.openPreview false
+    let s := R6B5aHit.settle s
+    let scr := render s s.cols s.rows
+    let (fs, bad) := paneFaults s scr 0 s.cols
+    -- the long sum: its pieces' glyphs, in row order, are the whole formula's, each once
+    let whole := (s.texSized? sum false).map (glyphSeq ·.ops)
+    let pieces := (fs.filter fun d => d.place != 2).qsort (fun a b => a.y < b.y || (a.y == b.y && a.x < b.x))
+    let seq := pieces.foldl (fun acc d => acc ++ glyphSeq d.ops) #[]
+    let sumOnce := whole.any fun g => runIn g seq
+    -- seven inline formulas, the long sum broken over rows at the narrower width
+    let broke := w > 1000 || pieces.size > 7
+    check s!"panes: the preview at {w} × {h} draws each formula once, broken between its parts, no \
+        text in a formula's rectangle"
+      (bad.isEmpty && fs.size ≥ 4 && sumOnce && broke) s!"{bad} {fs.size} formulas, \
+        {pieces.size} inline pieces"
+    -- a rejected formula: its source in the error colour, underlined
+    let err := (s.theme.diag .error).fg
+    let rows := scr.cells.filter fun row =>
+      has (String.ofList (row.toList.map (·.ch))) "$\\eps$"
+    let marked := rows.any fun row =>
+      let txt := String.ofList (row.toList.map (·.ch))
+      match txt.splitOn "$\\eps$" with
+      | pre :: _ :: _ => (row.extract pre.length (pre.length + 6)).all fun c =>
+          c.style.fg == err && c.style.underline
+      | _ => false
+    check s!"panes: a formula both engines reject shows its source, red and underlined, in the \
+        preview ({w} × {h})" marked s!"{rows.size} rows with it"
+  -- the same in the infoview: a message's long inline formula and a wide display matrix
+  let msg := s!"long ${sum} + {sum}$ end and wide\n$$\\begin\{pmatrix} a & b & c & d & e & f & \
+    g & h & i & j & k & l & m & n & o & p & q & r & s & t \\end\{pmatrix}$$\ncloses and $\\eps$"
+  let s := PaneMath.infoState #[msg]
+  let rc := (layout s).infoview
+  let scr := render s s.cols s.rows
+  let (fs, bad) := paneFaults s scr rc.x (rc.x + rc.w)
+  let whole := (s.texSized? (sum ++ " + " ++ sum) false).map (glyphSeq ·.ops)
+  let pieces := (fs.filter fun d => d.place != 2).qsort (fun a b => a.y < b.y || (a.y == b.y && a.x < b.x))
+  let seq := pieces.foldl (fun acc d => acc ++ glyphSeq d.ops) #[]
+  check "panes: the infoview draws each formula once, the long one broken over rows, no text in a \
+      formula's rectangle"
+    (bad.isEmpty && pieces.size ≥ 2 && whole.any (· == seq)) s!"{bad} {pieces.size} pieces"
+  let rows := PaneMath.rowText s
+  check "panes: the infoview shows a rejected formula's source" (rows.any (has · "$\\eps$"))
+    s!"{rows}"
+  -- the Markdown renderer alone: a look that rejects `\eps` gives its source in the error style
+  let th := Theme.gui
+  let look : Markdown.MathLook := fun tex _ =>
+    if tex == "\\eps" then .failed "KaTeX parse error: Undefined control sequence: \\eps"
+    else .pending
+  let ls := Markdown.render "a bad $\\eps$ here" 60 th {} (some look)
+  let segs := ls.flatMap (·.segs)
+  check "panes: Markdown.render shows a rejected formula's source in the error style, not ε"
+    (segs.any fun (t, st) => t == "$\\eps$" && st.fg == (th.diag .error).fg && st.underline) s!"{segs.map (·.1)}"
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   storeChecks check
   editorChecks check
+  paneChecks check
+
+/-- (temporary diagnosis) -/
+def diag : IO Unit := do
+  let _ := (0 : Nat)
+  for (name, s) in R6B5aHit.scenes do
+    IO.println s!"DIAG {name} kind-text {s.cur.kind == .text} rowsAfter {s.textRowsAfter} sub {s.scrollSub} lines {s.buf.lineCount} h {(Ideil.UI.layout s).text.h} scroll {s.scrollLine}"
 
 end LeanTests.MathEdges

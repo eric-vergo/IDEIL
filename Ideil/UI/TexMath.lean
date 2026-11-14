@@ -99,6 +99,10 @@ structure Sized where
   ops : Array ChromeOp
   /-- The masks of the `bitmap` ops. -/
   masks : Array MaskSpec
+  /-- Where a formula of one line may break: the left end of each of its parts after the first
+  (KaTeX's `katex-base` spans, which a browser breaks between), increasing, inside
+  `(0, width)`; none for a formula of several lines. -/
+  breaks : Array Nat := #[]
 deriving Inhabited
 
 /-- A formula laid out. -/
@@ -237,7 +241,25 @@ def Laid.at (l : Laid) (em dpi : Nat) : Sized := Id.run do
   let width := (scale em dl.width).toNat
   let ascent := (scale em (lines[0]!.height)).toNat
   let descent := (scale em (dy + lastDepth)).toNat
-  return { em, dpi, width, ascent, descent, ops, masks }
+  let breaks := if lines.size > 1 then #[] else
+    (dl.parts.filterMap fun p =>
+      let x := (scale em p.x).toNat
+      if p.line == 0 && !p.tag && 0 < x && x < width then some x else none)
+  return { em, dpi, width, ascent, descent, ops, masks, breaks }
+
+/-- The part of a formula's ops (`z`) from `x0` to `x1` hundredths of a point (two of its
+`breaks`, or its ends): the ops placed in that stretch (a glyph or a mask by its left end, a rule by
+its middle), moved left by `x0`. -/
+def Sized.piece (z : Sized) (x0 x1 : Nat) : Array ChromeOp :=
+  let x0 : Int := x0
+  let x1 : Int := x1
+  let inside (x : Int) : Bool := x0 ≤ x && x < x1
+  z.ops.filterMap fun
+    | .glyph x y ch f size c m a => if inside x then some (.glyph (x - x0) y ch f size c m a) else none
+    | .rule x y w h c a =>
+      if inside (x + (w : Int) / 2) then some (.rule (x - x0) y w h c a) else none
+    | .bitmap k x y w h c a => if inside x then some (.bitmap k (x - x0) y w h c a) else none
+    | _ => none
 
 /-- `l` with its ops made for an em of `em` hundredths of a point at `dpi` (kept when they are). -/
 def Laid.ensure (l : Laid) (em dpi : Nat) : Laid :=
