@@ -30,6 +30,11 @@ and the panes' formula checks). The fixtures are the pass's, in `tests/fixtures/
    formula's rectangle (`Notes2.md` at 1440 × 900 and 760 × 700 points, a message as `Panes3.lean`'s
    `#eval` prints it). A formula both engines reject shows its source in the error colour,
    underlined, as in the editor (`$\eps$`).
+4. **advances**: a glyph KaTeX's faces lack (the double bar, the bullet, CJK in
+   `\text`, an emoji) is laid out at the advance of the font that draws it, so no two glyphs of a
+   line overlap; the shell measures each such character once (`Backend.glyphAdvance`) and lays the
+   formulas out again before the frame, in the editor, the preview, the infoview and the hover;
+   with the engine `auto` and no web view LeAnTeX draws them.
 -/
 
 namespace LeanTests.MathEdges
@@ -290,16 +295,95 @@ private def paneChecks (check : Check) : IO Unit := do
   check "panes: Markdown.render shows a rejected formula's source in the error style, not ε"
     (segs.any fun (t, st) => t == "$\\eps$" && st.fg == (th.diag .error).fg && st.underline) s!"{segs.map (·.1)}"
 
+/-! ## 4. Advances of glyphs KaTeX's faces lack -/
+
+/-- Formulas whose glyphs KaTeX's faces lack, as Mathlib's docstrings write them. -/
+def otherGlyphs : Array String :=
+  #["‖x‖ ≤ 1", "‖p n‖ ≤ 1", "f • m = f(a) • m", "\\text{日本} + x", "x = 😀"]
+
+/-- The stub's measurement of every character `s`'s frame wants, laid out again. -/
+def measured (s : State) : State :=
+  let ws := s.texWants (Draw.frame s)
+  (s.texMeasured (ws.map fun (f, c) => ((f, c), some (Stub.stubAdvance c)))).prepareFrame
+
+/-- The pairs of glyphs of a display list on one baseline, one after the other, that overlap: the
+second starts before the first's advance ends (KaTeX's advance for a face's own character, `adv`'s
+for the others), less 0.01 em. -/
+def overlaps (dl : LeAnTeX.DisplayList) (adv : TexMath.Advances) : Array (Char × Char) := Id.run do
+  let gs := dl.items.filterMap fun
+    | .glyph f c x y size e .. => some (f, c, x, y, size, e)
+    | _ => none
+  let mut out : Array (Char × Char) := #[]
+  for i in [1:gs.size] do
+    let (f, c, x, y, size, e) := gs[i - 1]!
+    let (_, c', x', y', _, _) := gs[i]!
+    if y != y' then continue
+    let w : LeAnTeX.Em := if e then (LeAnTeX.Display.charWidth f c).1 else
+      match (adv[(f.name, c)]?).bind id with
+      | some n => LeAnTeX.Em.ofRatio n 100000
+      | none => (LeAnTeX.Display.charWidth f c).1
+    if (x' - (x + w * size)).raw < -(LeAnTeX.Em.ofRatio 1 100).raw then out := out.push (c, c')
+  return out
+
+private def advanceChecks (check : Check) : IO Unit := do
+  -- the layout: with the fonts' advances no glyph overlaps the next; without them some do
+  let mut fixed := 0
+  for tex in otherGlyphs do
+    match TexMath.layout tex false with
+    | .ok l0 =>
+      let adv : TexMath.Advances := l0.missing.foldl (init := {}) fun m (f, c) =>
+        m.insert (f, c) (some (Stub.stubAdvance c))
+      match TexMath.layout tex false adv with
+      | .ok l =>
+        check s!"advances: {tex}: glyphs its faces lack, laid out at their fonts' advances, overlap \
+            nothing" (!l0.exact && !l0.missing.isEmpty && l.missing.isEmpty &&
+              (overlaps l.dl adv).isEmpty) s!"{l0.missing} {overlaps l.dl adv}"
+        if !(overlaps l0.dl adv).isEmpty then fixed := fixed + 1
+      | .error e => check s!"advances: {tex} lays out" false e
+    | .error e => check s!"advances: {tex} lays out" false e
+  check "advances: KaTeX's stand-in advances made glyphs overlap (what the measured ones fix)"
+    (fixed ≥ 3) s!"{fixed}"
+  -- the editor: the frame wants them measured, then draws them from the measured layout
+  let uni ← fixture "Uni.lean"
+  for engine in [MathEngine.lean, .auto] do
+    let s := gui uni "/w/Uni.lean" 1440 900 (engine := engine) (render := false)
+    let w0 := s.texWants (Draw.frame s)
+    let s := measured s
+    let sp := (s.cur.math.on 2)[0]?
+    let ok := sp.any fun sp => match s.mathShown? sp with
+      | some (.tex l _) => l.missing.isEmpty && (overlaps l.dl s.texAdv).isEmpty
+      | _ => false
+    check s!"advances: the editor measures the characters once and draws them without overlap \
+        ({repr engine}, no web view)"
+      (!w0.isEmpty && (s.texWants (Draw.frame s)).isEmpty && ok) s!"{w0}"
+  -- with the web view, `auto` still sends such a formula to KaTeX
+  let s := gui uni "/w/Uni.lean" 1440 900 (engine := .auto)
+  check "advances: with the web view, `auto` asks KaTeX for a formula with other fonts' glyphs"
+    (s.mathRequests.2.any (·.tex == "‖p n‖ ≤ 1")) s!"{s.mathRequests.2.map (·.tex)}"
+  -- the shell: the stub measures each character once, before the frame
+  let (r, b) ← V3Chrome.pxShell 1440 900
+  let st := gui uni "/w/Uni.lean" 1440 900 (engine := .lean)
+  let some sh ← step b {} { st } | check "advances: shell step" false ""; return
+  let log ← Stub.take r
+  let asked := log.filter (·.startsWith "glyph advance")
+  check "advances: the shell measures the wanted characters once, before the frame it draws"
+    (!asked.isEmpty && asked.size == asked.toList.eraseDups.length &&
+      (sh.st.texWants (Draw.frame sh.st)).isEmpty) s!"{asked}"
+  -- the infoview and the hover
+  let si := measured (PaneMath.infoState #["norm $‖x‖ ≤ 1$ and $f • m$"])
+  check "advances: the infoview's formulas are measured too"
+    ((si.texWants (Draw.frame si)).isEmpty && si.texAdv.size ≥ 2) s!"{si.texAdv.size}"
+  let sh0 := PaneMath.hoverScene "The norm $‖x‖ ≤ 1$ and $x₀$."
+  let w0 := sh0.texWants (Draw.frame sh0)
+  let shv := measured sh0
+  check "advances: the hover's formulas are measured too"
+    (!w0.isEmpty && (shv.texWants (Draw.frame shv)).isEmpty) s!"{w0}"
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   storeChecks check
   editorChecks check
   paneChecks check
-
-/-- (temporary diagnosis) -/
-def diag : IO Unit := do
-  let _ := (0 : Nat)
-  for (name, s) in R6B5aHit.scenes do
-    IO.println s!"DIAG {name} kind-text {s.cur.kind == .text} rowsAfter {s.textRowsAfter} sub {s.scrollSub} lines {s.buf.lineCount} h {(Ideil.UI.layout s).text.h} scroll {s.scrollLine}"
+  advanceChecks check
 
 end LeanTests.MathEdges

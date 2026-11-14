@@ -444,6 +444,10 @@ structure FormulaDraw where
   masks : Array MaskSpec := #[]
   /-- The ink: the colour of the ops in `Color.default`. -/
   color : Color := .default
+  /-- The characters of its glyphs that their faces do not have and whose advance the shell has
+  not measured yet, as (face name, character): the shell measures them in the font that draws
+  them (`IdeilGui.Backend.glyphAdvance`) and lays the formula out again before the frame. -/
+  wants : Array (String × Char) := #[]
 deriving Repr, BEq, Inhabited
 
 /-- A frame: a grid of cells, the cursor, and the GUI-only drawing hints. -/

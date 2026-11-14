@@ -179,6 +179,10 @@ next op moved by (`a`, `b`). Main thread. -/
 /-- Makes glyph face `face` (3 to 31) the font file at `path`, `""`: none (`c/ideil_gui_subpt.c`).
 Main thread. -/
 @[extern "ideil_gui_glyph_face"] opaque rlGlyphFace (face : UInt32) (path : @& String) : IO Unit
+/-- The advance of code point `cp` as op kind 11 draws it in glyph face `face` (its font, or the
+font CoreText's cascade picks for a character the font lacks), in hundred-thousandths of an em;
+`0xFFFFFFFF` when no font has it (`c/ideil_gui_pxplay.c`). Main thread. -/
+@[extern "ideil_gui_glyph_advance"] opaque rlGlyphAdvance (face cp : UInt32) : IO UInt32
 /-- Every canvas tile of `rlTiles` drawn moved by (`dx`, `dy`) hundredths of a point, signed
 words as `subWord` packs them (the test hook `guiTileShift`; `c/ideil_gui_tiles.c`). Sets C state
 only. -/
@@ -751,6 +755,9 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     rlPxOp 12 c.toUInt32 r.toUInt32 cs.toUInt32 rs.toUInt32 (subWord x) (subWord y) 0 0
   shiftPx dx dy := rlPxOp 13 (subWord dx) (subWord dy) 0 0 0 0 0 0
   glyphFace f p := rlGlyphFace f.toUInt32 p
+  glyphAdvance f ch := do
+    let a ← rlGlyphAdvance f.toUInt32 ch.toNat.toUInt32
+    return if a == 0xFFFFFFFF then none else some a.toNat
   logoPath := logoPath
   windowPt := do
     let (w, h) ← rlRenderSize

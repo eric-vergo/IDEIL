@@ -2,7 +2,8 @@
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The pixel chrome's op store (c/ideil_gui_px.c) replayed into the frame, in window points: filled / stroked /
  * anti-aliased rounded rectangles (c/ideil_gui_shape.c), lines, UI text, Codicons, images, clip rectangles (a
- * stack, each intersected with the one below), the sub-point ops. Main thread, inside ideil_gui_end's MAIN.
+ * stack, each intersected with the one below), the sub-point ops; and the advance of a glyph op's character.
+ * Main thread, inside ideil_gui_end's MAIN.
  * C: raylib's Rectangle, Vector2 and Color pass by value. */
 #ifdef __APPLE__
 #include "ideil_gui.h"
@@ -54,6 +55,15 @@ static void replay(float k, int from, int to) {
     }
   }
   if (depth > 0) EndScissorMode();
+}
+/* The advance of code point `cp` as kind 11 draws it in glyph face `face` (3-31: its font, or the font CoreText's
+ * cascade picks for a character the font lacks), measured at 16 points, in 1/100000 em; all ones when no font has
+ * it (Lean's TeX layout takes it for a character KaTeX's faces lack). */
+LEAN_EXPORT lean_obj_res ideil_gui_glyph_advance(uint32_t face, uint32_t cp, lean_obj_arg w) {
+  __block uint32_t r = 0xFFFFFFFFu;
+  MAIN(float k = ideil_gui_dpi(); IdeilGlyph *e = ideil_gui_glyph((int)cp, (int)(64 * k + 0.5f), k, 400, (int)face);
+       if (e->adv >= 0) r = (uint32_t)(e->adv / 16.0f * 100000 + 0.5f););
+  return lean_io_result_mk_ok(lean_box_uint32(r));
 }
 /* The ops under the tiles; the ops over them (all, without a marker). */
 void ideil_gui_replay_px_under(float k) { g_ops = ideil_gui_px_store(&g_nops, &g_pool); int m = marker(); if (m > 0) replay(k, 0, m); }

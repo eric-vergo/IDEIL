@@ -288,6 +288,10 @@ structure Backend where
   (its first face for a collection); an empty path takes it back, and a face without a file draws
   in the UI font. -/
   glyphFace : (face : Nat) → (path : String) → IO Unit := fun _ _ => pure ()
+  /-- The advance of `ch` as `drawGlyphSub` draws it in glyph face `face` (its font, or the font
+  the system's cascade picks for a character the font lacks), in hundred-thousandths of an em;
+  `none` when no font has it. Default: none (formulas keep KaTeX's stand-in). -/
+  glyphAdvance : (face : Nat) → (ch : Char) → IO (Option Nat) := fun _ _ => pure none
   /-- The mask stored under `key`, tinted `color` and drawn at its own pixel size with its top-left
   at (x, y) on the nearest device pixel, in op order (`ChromeOp.bitmap`). -/
   drawBitmapSub : (key : String) → (x y : Int) → (color : UInt32) → IO Unit := fun _ _ _ _ =>

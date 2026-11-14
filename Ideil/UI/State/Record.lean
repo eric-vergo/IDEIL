@@ -549,6 +549,9 @@ structure State where
   /-- The formulas LeAnTeX laid out, by `TexMath.key`: filled by `prepareFrame` for the formulas on
   screen and the Markdown previews', at most `State.texKeep` of them. -/
   texCache : Std.HashMap String TexMath.Entry := {}
+  /-- The advances of characters KaTeX's faces do not have, measured by the shell in the font
+  that draws them (`State.texMeasured`); the formulas are laid out with them. -/
+  texAdv : TexMath.Advances := {}
   /-- Bumped when bitmaps arrive (a Markdown preview lays its rows out again). -/
   mathGen : Nat := 0
   -- The hover's layout cache (`Ideil/UI/HoverFlow.lean`)

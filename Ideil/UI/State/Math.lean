@@ -127,16 +127,18 @@ def mathEm (s : State) : Nat := (s.pxGeom.map (·.fontPt)).getD 12 * 121
 /-- The backing scale, percent. -/
 def mathDpi (s : State) : Nat := (s.pxGeom.map (·.dpi)).getD 100
 
-/-- Formula `tex` as LeAnTeX lays it out: from `texCache`, else laid out now. -/
+/-- Formula `tex` as LeAnTeX lays it out: from `texCache`, else laid out now (with the measured
+advances, `texAdv`). -/
 def texLook (s : State) (tex : String) (display : Bool) : TexMath.Entry :=
-  (s.texCache[TexMath.key tex display]?).getD (TexMath.layout tex display)
+  (s.texCache[TexMath.key tex display]?).getD (TexMath.layout tex display s.texAdv)
 
 /-- The layout of formula `tex` when LeAnTeX draws it: it is laid out, and with the engine `auto`
-every glyph has KaTeX's own metrics (else the KaTeX bitmap draws it). -/
+and the bitmaps there, every glyph has KaTeX's own metrics (else the KaTeX bitmap draws it; with
+no bitmaps LeAnTeX draws it, its other glyphs at the advance of the font that draws them). -/
 def texDrawn? (s : State) (tex : String) (display : Bool) : Option TexMath.Laid :=
   if !s.mathLeanOn then none else
   match s.texLook tex display with
-  | .ok l => if s.mathEngine == .lean || l.exact then some l else none
+  | .ok l => if s.mathEngine == .lean || l.exact || !s.mathBitmaps then some l else none
   | .error _ => none
 
 /-- LeAnTeX's message for formula `tex` with the engine `lean`, and with `auto` when there are no
@@ -274,7 +276,7 @@ def mathSig (s : State) : UInt64 :=
 def texDraw (s : State) (z : TexMath.Sized) (x y w h place : Nat)
     (clip : Option (Nat × Nat × Nat × Nat)) : Ideil.Term.FormulaDraw :=
   { x, y, w, h, place, clip, width := z.width, ascent := z.ascent, descent := z.descent,
-    ops := z.ops, masks := z.masks, color := s.theme.editor.fg }
+    ops := z.ops, masks := z.masks, color := s.theme.editor.fg, wants := z.missing }
 
 /-- `scr` with the formulas of one row of a pane of cells (its `math` and `mathBlock` spans,
 `Markdown.LB.math`, `Infoview.messageLines`): the row on screen row `y`, its cell 0 at column `x0`,
@@ -325,6 +327,26 @@ def mathOverRow (s : State) (scr : Ideil.Term.Screen) (spans : Array (Nat × Nat
                 clip := if wide then rowClip else clip }
             scr := { scr with images := scr.images.push d }
   return scr
+
+/-! ### Advances of other fonts' glyphs -/
+
+/-- The characters of the formulas of frame `scr` whose advance in the font that draws them is
+still to be measured (`FormulaDraw.wants`), once each. -/
+def texWants (s : State) (scr : Ideil.Term.Screen) : Array (String × Char) :=
+  scr.formulas.foldl (init := #[]) fun acc d =>
+    d.wants.foldl (init := acc) fun acc k =>
+      if s.texAdv.contains k || acc.contains k then acc else acc.push k
+
+/-- `s` with the advances `got` measured (`texAdv`): the formulas laid out without one of them
+are laid out again (dropped from `texCache`; the panes' and the hover's layouts follow
+`mathGen`). The caller prepares the frame again. -/
+def texMeasured (s : State) (got : Array ((String × Char) × Option Nat)) : State :=
+  if got.isEmpty then s else
+  let adv := got.foldl (fun m (k, v) => m.insert k v) s.texAdv
+  let cache := s.texCache.filter fun _ e => match e with
+    | .ok l => l.missing.isEmpty
+    | .error _ => true
+  { s with texAdv := adv, texCache := cache, mathGen := s.mathGen + 1, hoverFlow := none }
 
 /-! ### The display map -/
 
