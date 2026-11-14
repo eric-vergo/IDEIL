@@ -29,9 +29,19 @@ Preconditions PV3, PV1, TR9, EN9, LB2: markers present. Scratch `/tmp/pv4-*`.
 - [x] 4. `tests/build/rebuild-compare.sh` (`--compare` self-checked; the full run is for the end batch).
 - [x] 5. Measured on a real test bundle and a full-size one (decision file). Docs: This Build page, Help
       menu, architecture (Gui chapter), FEATURES, coverage, PURITY, API pages, decision file, accept.sh row.
-- [ ] 6. Gate (build --wfail with the test and product executables, own tests, static checks); main merged.
+- [x] 6. Gate: `lake build --wfail` and ideil-test, ideil-gui-test, ideil-engine-test, ideil-fuzz, ideil-product,
+      ideil-gui-product; stub units BuildVerify, R6D1Help, U3Menus, M3Menus, T1Coverage 214/0; fuzz seed 7 PASS
+      (47 targets); verify-build.sh PASS; pty test_verify_build 3/3, scenarios 04 and 94, test_f3r4, the editor's
+      help overlay; style, brand, purity, layer, local_headers, docs-coverage, feature-coverage, api-coverage,
+      trust-suites, toolchain-suites, proofs PASS; the changed manual chapters build. Main `6384f623` merged
+      (conflicts in coverage.tsv, TrustPolicy, FuzzMain, Gui.lean: both sides kept), rebuilt and re-run.
+- [x] 7. The real GUI (test bundle, hidden instance): Help ▸ Verify This Build ends with the message
+      `Verify This Build: matches` and the dialog up (probe); shots of the background instance do not show
+      pixel dialogs (the Quit dialog neither), so no picture of it.
+
+Not run: qa.sh, accept.sh (its new row `verify-build`), `tests/build/rebuild-compare.sh` without `--compare`
+(a full second build: the end batch).
 
 ## Resume notes
 
-- Scratch: `/tmp/pv4-scratch`, `/tmp/pv4-dist` (test bundle), `/tmp/pv4-full` (full-size copy),
-  `/tmp/pv4-syn*` (test apps), logs `/tmp/pv4-*.log`; remove at the end.
+- Scratch removed at the end (`/tmp/pv4-*`).
