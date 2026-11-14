@@ -304,6 +304,32 @@ def fxFe1bOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option U
   R6A3Find.run ck
   M1Dialogs.run ck
   M2Mouse.run ck
+  -- the modules that check the editor's scroll after keys, commands, drags and panes
+  M3Menus.run ck
+  U3Menus.run ck
+  C4Split.run ck
+  B4Docs.run ck
+  F5Fixes.run ck
+  R6F5Fixes.run ck
+  F1Round4.run ck
+  F3Round4.run ck
+  R6F1Fixes.run ck
+  FarJump.run ck
+  PixelScroll.run ck
+  PointLayout.run ck
+  PaneScroll.run ck
+  SmoothScrollTests.run ck
+  ViewConsistency.run ck
+  OutlineHelpScratch.run ck
+  W2Session.run ck
+  W5ThemeMouse.run ck
+  ThDraw.runAll ck
+  R6M1Math.run ck
+  LeanTests.MathCost.run ck
+  LeanTests.MathEdges.run ck
+  LeanTests.PaneMath.run ck
+  LeanTests.MessageCaret.run ck
+  LeanTests.VisibleDefects.run ck
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
