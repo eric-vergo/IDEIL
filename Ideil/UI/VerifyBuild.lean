@@ -131,6 +131,10 @@ def mb (b : Nat) : String := s!"{commas (b / 1000000)} MB"
 def clip (p : String) (w : Nat) : String :=
   if p.length ≤ w then p else "…" ++ (p.drop (p.length - (w - min w 1))).toString
 
+/-- `s` cut to at most `w` characters, keeping its start, with a trailing `…` when cut. -/
+def clipEnd (s : String) (w : Nat) : String :=
+  if s.length ≤ w then s else (s.take (w - min w 1)).toString ++ "…"
+
 /-- `s` as lines of at most `w` characters, broken between words (a word longer than `w` is cut
 by `clip`). -/
 def wrap (s : String) (w : Nat) : Array String := Id.run do
@@ -184,10 +188,10 @@ def lines (r : Report) (w : Nat := 76) : Array String := Id.run do
   if r.error?.isNone && !r.cancelled then
     out := out.push ""
     for g in r.groups do
-      out := out.push (clip (groupLine g) w)
+      out := out.push (clipEnd (groupLine g) w)
       if let some p := g.problems[0]? then
         let more := if g.count > 1 then s!" (and {commas (g.count - 1)} more)" else ""
-        out := out.push (clip s!"  first: {p}{more}" w)
+        out := out.push ("  first: " ++ clip s!"{p}{more}" (w - min w 9))
   return out.push "" ++ wrap runtimeLine w ++ wrap manualLine w
 
 /-- The whole report as text (`ideil --verify-build`): the verdict, the app and its identity, every
@@ -209,7 +213,7 @@ end Report
 /-- The dialog's body while the check runs, each line at most `w` characters. -/
 def Progress.lines (p : Progress) (w : Nat := 76) : Array String :=
   #["Checking this app against its build manifests…",
-    clip s!"Checking {p.phase}: {commas p.done} of {files p.total} · \
+    clipEnd s!"Checking {p.phase}: {commas p.done} of {files p.total} · \
       {mb p.bytesDone} of {mb p.bytesTotal}" w,
     ""] ++ wrap runtimeLine w
 
