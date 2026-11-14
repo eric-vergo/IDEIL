@@ -53,7 +53,23 @@ the Rokicki copy `/tmp/rok5-fx-bp`.
       out of product comments; the style gate not taught two-letter ids: about 520 hits in 19
       files, mostly the lakefile's and the stub suite's per-package ledger blocks). BUGS rows
       `QA10-RVBP-*`.
-- [ ] 7. Light gate; main merged.
+- [x] 7. Light gate; main merged (`59ba4e32`; BUGS.md and `tests/gui/t1b.sh` both sides kept).
+      On the merged tree: `LEAN_NUM_THREADS=8 lake build --wfail ideil-engine ideil-gui
+      ideil-gui-test ideil-engine-test ideil-fuzz ideil-product ideil-gui-product` (1333 jobs);
+      stub units `CodeSiteUi`, `ServePolicy`, `CodeSiteStatements`, `B8Web`, `AutoBlueprintUi`,
+      `SiteGenerator`, `ServeHardening`, `DocsBooks`, `R6D1Help`, `B1Blueprint`, `B7Ready`,
+      `R6B2Helpers`, `WebGate`, `WebJumpTrust`: 502 passed, 0 failed; `ideil-fuzz --seed 7
+      --count 2000`: PASS (48 targets, extremes ok); `ideil-engine-test --auto-blueprint`: 47
+      passed, 1 failed, the failure from main (below); flows `policy docs web gate nodeview stats`
+      PASS; proofs gate PASS (118 theorems); style, brand, purity, layer, local headers,
+      trust-suites, toolchain-suites PASS. Before the merge also `lean gate noper fresh holes
+      library books` and `codesite` (Rokicki 42 expects, restricted 8, Noperthedron 38, the
+      statements fixture 38) PASS.
+      - From main, not this package: `autobp plugins: the built-in engine cannot run the
+        initialiser (what plugins give)` fails with the child's "Restricted mode: blueprint builds
+        are off until you trust this folder": since FX-TR2b `IDEIL_TRUST` is a test-build hook and
+        `ideil-engine` (the child the check starts) is not a test build. It passed on this branch
+        before the merge.
 
 ## Docs to write
 
