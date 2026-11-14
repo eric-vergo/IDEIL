@@ -160,7 +160,8 @@ def run (check : Check) : IO Unit := do
       (Ideil.Project.JsonCap.parsePruned "{\"a\":[1,".toUTF8 (fun _ => true)).toOption.isNone)
     s!"{pruned.map (·.compress)}"
   -- on a real site, the graph nodes' declarations are those of the whole manifest, read once
-  let rokManifest : System.FilePath := "/tmp/rok5/_out/site/html-multi/-verso-data/blueprint-manifest.json"
+  let rokManifest : System.FilePath :=
+    "/tmp/rok5/_out/site/html-multi/-verso-data/blueprint-manifest.json"
   if ← Ideil.Rt.IO.fileExists rokManifest then
     let full ← Ideil.Rt.IO.readFile rokManifest
     let reference : Array (String × Array String) := Id.run do

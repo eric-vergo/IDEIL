@@ -45,8 +45,8 @@ folder for the project, `<AutoBlueprint.dir>/<projectDir>/`.
   fingerprint of the files the stats page reads (`BlueprintCache.statsInputs`). The generator gets
   the project's Lean installation as `LEAN_SYSROOT`: for a project with a Comparator challenge it
   imports the solution from the project's build to compare it, as a Verso blueprint site does;
-  when the challenge did not build, it leaves the comparison out and the page says why
-  (`notComparedHtml`).
+  when the challenge did not build, it is told why (`--challenge-not-built`, `Comparison`), leaves
+  the comparison out and the page says why.
 * **Freshness** (`check`): the current module keys (the `.hash` files Lake writes, no import), the
   stats inputs, the files the informal statements were read from (a Verso blueprint's manifest,
   HTML cache and front page, a leanblueprint folder's TeX) and the generator's identity
@@ -215,22 +215,45 @@ def sysrootOf? (root : FilePath) : IO (Option FilePath) := do
   let some ws := ws? | return none
   return (← toolchainBin? ws).bind (·.parent)
 
-/-- Run `g`'s `code-site` for the data `data` of the project at `root` into `out`: the build
-message's clause on the graph's layout (`SiteGenerator.layoutNote`), or the error text. `path?`
-replaces the `PATH` the generator gets (the tests; default IDEiL's own). Without `compare` the
-generator leaves the headline's comparison out (`--no-comparator`). The generator starts without
-the dynamic loader's `DYLD_` variables (`Ideil.Engine.SharedRuntime.loaderEnv`). -/
-def runGenerator (g : SiteGenerator.Generator) (root data out : FilePath)
-    (path? : Option String := none) (compare : Bool := true) : IO (Except String String) := do
+/-- How the headline's comparison is asked of the generator: made (`compare`), left out because
+the challenge module could not be built (`notBuilt why`: the page says so, with `why`), or left out
+(`off`, for a generator that does not know `--challenge-not-built`). -/
+inductive Comparison where
+  /-- The generator compares the challenge with its solution. -/
+  | compare
+  /-- The challenge could not be built (why): nothing is compared, and the page says so. -/
+  | notBuilt (why : String)
+  /-- Nothing is compared. -/
+  | off
+  deriving Inhabited, Repr, BEq
+
+/-- The generator's arguments after its own leading ones: `code-site` for the data `data` of the
+project at `root` into `out`, reproducible, with the comparison `c` (`--challenge-not-built
+<why>`, `--no-comparator`, or neither). -/
+def generatorArgs (root data out : FilePath) (c : Comparison) : Array String :=
+  #["code-site", "--data", data.toString, "--root", root.toString, "--output", out.toString,
+    "--reproducible"] ++
+  match c with
+  | .compare => #[]
+  | .notBuilt why => #["--challenge-not-built", why]
+  | .off => #["--no-comparator"]
+
+/-- Run `g`'s `code-site` for the data `data` of the project at `root` into `out`
+(`generatorArgs` with the comparison `comparison`): the build message's clause on the graph's layout
+(`SiteGenerator.layoutNote`), or the error text. A generator that does not know
+`--challenge-not-built` is run again with `--no-comparator`. `path?` replaces the `PATH` the
+generator gets (the tests; default IDEiL's own). The generator starts without the dynamic loader's
+`DYLD_` variables (`Ideil.Engine.SharedRuntime.loaderEnv`). -/
+partial def runGenerator (g : SiteGenerator.Generator) (root data out : FilePath)
+    (path? : Option String := none) (comparison : Comparison := .compare) :
+    IO (Except String String) := do
   let exe := g.cmd
   let sysroot? ← sysrootOf? root
   let path ← match path? with | some p => pure p | none => pure ((← IO.getEnv "PATH").getD "")
   let dot? ← SiteGenerator.dotOnPath? path
   let child ← spawn {
     cmd := exe.toString, cwd := some root, stdin := .null, stdout := .piped, stderr := .piped
-    args := g.pre ++ #["code-site", "--data", data.toString, "--root", root.toString,
-              "--output", out.toString, "--reproducible"] ++
-              (if compare then #[] else #["--no-comparator"])
+    args := g.pre ++ generatorArgs root data out comparison
     -- the app's generator runs under the shared-runtime launcher, which refuses DYLD_ variables
     env := (sysroot?.map fun d => #[("LEAN_SYSROOT", some d.toString)]).getD #[] ++
       (path?.map fun p => #[("PATH", some p)]).getD #[] ++
@@ -250,6 +273,9 @@ def runGenerator (g : SiteGenerator.Generator) (root data out : FilePath)
     let lines := (← output.get).tail
     if lines.any (·.startsWith "unknown command 'code-site'") then
       return .error s!"{exe} has no code-site command (verso-blueprint is too old)"
+    if comparison matches .notBuilt _ &&
+        lines.any (·.startsWith "unknown code-site option '--challenge-not-built'") then
+      return ← runGenerator g root data out path? .off
     let last := (lines.filter (!·.trimAscii.isEmpty)).back?.getD ""
     return .error s!"the generator exited with code {c}{if last.isEmpty then "" else ": " ++ last}"
   | none =>
@@ -262,8 +288,8 @@ The Project Stats page's headline compares the project's Comparator challenge, c
 solution, and shows each theorem's statement as the challenge's source states it now. A Lake
 build of the default targets does not build a challenge library that is not one of them, so before
 the generator runs the challenge is built from its current source; when that build fails or cannot
-run, the generator leaves the comparison out and the page says the headline was not compared
-(`notComparedHtml`): a verdict is never shown beside a statement it was not computed for. -/
+run, the generator leaves the comparison out and the page says the headline was not compared and
+why (`Comparison.notBuilt`): a verdict is never shown beside a statement it was not computed for. -/
 
 /-- What building the project's Comparator challenge gave. -/
 inductive Challenge where
@@ -312,28 +338,6 @@ def buildChallenge (root : FilePath) : IO Challenge := do
     let why := (Ideil.Project.lastErrorLine? (← r.lines.get)).getD s!"exit {c}"
     return .notBuilt m s!"lake build failed: {why}"
   | none => return .notBuilt m "lake build did not finish"
-
-/-- The element `html` holds from its first `opening` to the first `closing` after it replaced
-by `new`; `none` when there is no such element. -/
-def replaceElement (html opening closing new : String) : Option String := do
-  let (before, rest) ← match html.splitOn opening with
-    | b :: r@(_ :: _) => some (b, opening.intercalate r)
-    | _ => none
-  match rest.splitOn closing with
-  | _ :: a@(_ :: _) => some (before ++ new ++ closing.intercalate a)
-  | _ => none
-
-/-- The Project Stats page `html` of a site generated without the comparison: its headline (the
-band, or the paragraph a page without a headline shows) replaced by a headline band that says the
-challenge `module` was not compared and why; `none` when the page has neither. -/
-def notComparedHtml (html : String) (module : Name) (why : String) : Option String :=
-  let text := Docs.htmlText s!"Not compared: the challenge module could not be built. \
-    ({module.toString (escape := false)}: {why})"
-  let band := "<section class=\"bp_stats_band bp_stats_headline\">" ++
-    "<h2 class=\"bp_stats_band_title\">Headline result</h2>" ++
-    s!"<p class=\"bp_stats_headline_unavailable\">{text}</p></section>"
-  (replaceElement html "<section class=\"bp_stats_band bp_stats_headline\">" "</section>" band)
-    <|> replaceElement html "<p class=\"bp_stats_headline_hint\">" "</p>" band
 
 /-- The Project Stats page of a generated site written to `out`. -/
 def statsPage (out : FilePath) : FilePath := out / "html-multi" / "Project-Stats" / "index.html"
@@ -487,22 +491,16 @@ where
         | .ok e => pure e
         | .error why => return { ok := false, counts := g.counts, message := why }
     let inputs ← inputsOf root
-    let notBuilt? := match challenge with
-      | .notBuilt m why => some (m, why)
-      | _ => none
-    match ← runGenerator exe root data (folder / "site") (compare := notBuilt?.isNone) with
+    -- the headline without a comparison says why: the generator writes it
+    let (comparison, headline) := match challenge with
+      | .notBuilt m why =>
+        let what := s!"{m.toString (escape := false)}: {why}"
+        (Comparison.notBuilt what, s!"; the headline was not compared ({what})")
+      | _ => (.compare, "")
+    match ← runGenerator exe root data (folder / "site") (comparison := comparison) with
     | .error e => return { ok := false, counts := g.counts,
                            message := s!"Blueprint: generating the site failed: {e}" }
     | .ok layout =>
-      -- the headline without a comparison says why
-      let headline ← match notBuilt? with
-        | some (m, why) => do
-          let page := statsPage (folder / "site")
-          if let some html ← ConfigDir.readText? page then
-            if let some html' := notComparedHtml html m why then
-              discard <| ConfigDir.writeText page html'
-          pure s!"; the headline was not compared ({m.toString (escape := false)}: {why})"
-        | none => pure ""
       let statements ← g.read.mapM fun p => return (p.toString, ← stampOf p)
       let rec_ : Record := { keys := entries.map fun e => (e.module.toString, e.key), inputs,
                              statements, generator := ← generatorId exe }

@@ -14,8 +14,8 @@ Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`):
 1. **The model**: generating is a blueprint run (it reads the project's environment), serving a
    site; both are refused in restricted mode with an answer; the check runs nothing.
 2. **The data**: the auto-blueprint's entries in the verso-blueprint fork's input format, the
-   written names without a tag-like sequence (a property over pseudo-random names); a Project
-   Stats page whose challenge was not built says the headline was not compared.
+   written names without a tag-like sequence (a property over pseudo-random names); a challenge
+   that was not built is passed to the generator with the reason (`--challenge-not-built`).
 3. **The shell's helpers**: a Verso blueprint is a generator file or `VersoBlueprint` in the
    manifest, not a `blueprint/` folder alone; the freshness record: fresh, stale when the stats
    page's files change, the built modules do, a file the statements were read from or the
@@ -158,20 +158,15 @@ private def shownNames (check : Check) : IO Unit := do
     s!"{bad.extract 0 5}"
 
 private def notCompared (check : Check) : IO Unit := do
-  let band := "<p>a</p><section class=\"bp_stats_band bp_stats_headline\"><h2>Headline result</h2>\
-    <div class=\"bp_stats_theorem\" data-bp-verdict=\"proved\">Proved</div></section><p>b</p>"
-  let hint := "<p>a</p><p class=\"bp_stats_headline_hint\">No headline result.</p><p>b</p>"
-  let why := "lake build failed: error: <x> & y"
-  let nb := Ideil.Project.CodeSite.notComparedHtml band `Comparator.Challenge why
-  let nh := Ideil.Project.CodeSite.notComparedHtml hint `Comparator.Challenge why
-  let says (s : String) := (s.splitOn "Not compared: the challenge module could not be built. \
-    (Comparator.Challenge: lake build failed: error: &lt;x&gt; &amp; y)").length == 2
-  check "codesite headline not compared: the band or the hint replaced, the reason escaped"
-    ((nb.any fun s => says s && (s.splitOn "proved").length == 1 && s.startsWith "<p>a</p>" &&
-        s.endsWith "<p>b</p>") &&
-      (nh.any fun s => says s && (s.splitOn "headline_hint").length == 1 &&
-        s.endsWith "<p>b</p>") &&
-      Ideil.Project.CodeSite.notComparedHtml "<p>x</p>" `C why == none) s!"{nb} {nh}"
+  let args (c : Ideil.Project.CodeSite.Comparison) :=
+    Ideil.Project.CodeSite.generatorArgs "/p" "/p/d.json" "/o" c
+  let base :=
+    #["code-site", "--data", "/p/d.json", "--root", "/p", "--output", "/o", "--reproducible"]
+  check "codesite headline not compared: the generator is told why, or to leave it out"
+    (args .compare == base &&
+      args (.notBuilt "Comparator.Challenge: lake build failed: <x> & y") ==
+        base ++ #["--challenge-not-built", "Comparator.Challenge: lake build failed: <x> & y"] &&
+      args .off == base.push "--no-comparator") ""
 
 private def helpers (check : Check) : IO Unit := withTempDir fun tmp => do
   let tmp ← IO.FS.realPath tmp

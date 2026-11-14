@@ -270,7 +270,8 @@ file (a Lean edit counts once it is built): a leanblueprint TeX file, a README, 
 def savesStatementsSource (s : State) (cmds : Array Cmd) (root : String) : Bool :=
   let counts (p : String) : Bool :=
     !p.endsWith ".lean" && !root.isEmpty && p.startsWith (root ++ "/")
-  if cmds.any (· matches .saveAll) then s.allDocs.any fun d => d.doc.dirty && counts d.doc.path.toString
+  if cmds.any (· matches .saveAll) then
+    s.allDocs.any fun d => d.doc.dirty && counts d.doc.path.toString
   else cmds.any (· matches .save) && counts s.doc.path.toString
 
 /-- Update hook: a root with a detected blueprint but no site is asked whether it is a Verso
