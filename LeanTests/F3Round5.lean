@@ -406,6 +406,23 @@ def trash (check : Check) : IO Unit := do
     check "QA8-319 moveToTrash: into the Trash (restorable); IDEIL_TRASH=off deletes as before"
       (t1 && (← (tmp / "trash" / "x.lean").pathExists) && !(← (tmp / "x.lean").pathExists) &&
        !t2 && !(← (tmp / "y.lean").pathExists)) ""
+    -- a second item of the same name: a free name beside the first, which is kept
+    IO.FS.writeFile (tmp / "x.lean") "x2"
+    IO.FS.createDirAll (tmp / "book" / "sub")
+    let t3 ← Ideil.Project.Tree.moveToTrashWith (some (tmp / "trash").toString) (tmp / "x.lean")
+    let t4 ← Ideil.Project.Tree.moveToTrashWith (some (tmp / "trash").toString) (tmp / "book")
+    IO.FS.createDirAll (tmp / "book")
+    let t5 ← Ideil.Project.Tree.moveToTrashWith (some (tmp / "trash").toString) (tmp / "book")
+    check "moveToTrash: a second item of one name gets a free name; the first is kept"
+      (t3 && t4 && t5 && (← IO.FS.readFile (tmp / "trash" / "x.lean")) == "x" &&
+       (← IO.FS.readFile (tmp / "trash" / "x 2.lean")) == "x2" &&
+       (← (tmp / "trash" / "book" / "sub").pathExists) && (← (tmp / "trash" / "book 2").pathExists))
+      ""
+  check "trashName: the name, then a number before the extension"
+    ([1, 2, 3].map (Ideil.Project.Tree.trashName "a.lean") == ["a.lean", "a 2.lean", "a 3.lean"] &&
+     Ideil.Project.Tree.trashName "book" 2 == "book 2" &&
+     Ideil.Project.Tree.trashName ".hidden" 2 == ".hidden 2" &&
+     Ideil.Project.Tree.trashName "a.tar.gz" 2 == "a.tar 2.gz") ""
 
 /-- FINDINGS-3 visual: the side bar's minimum is 170 points (a drag left stops there, and snaps
 the side bar shut more than half the minimum below it, as VS Code's split view); Go
