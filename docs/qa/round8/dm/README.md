@@ -17,5 +17,7 @@ Both are drawn by the script on this machine, byte for byte the renders DM2 made
         --font-bold $F/DejaVuSansMono-Bold.ttf --font-title $F/DejaVuSans.ttf
 
 The fonts are Matplotlib's copies (Bitstream Vera licence, DejaVu changes in the public domain; the licence text is
-`LICENSE_DEJAVU` beside them); nothing was downloaded. The reference mock-up the decision also names
-(`reference-blueprint-*.png`) is not in this folder.
+`LICENSE_DEJAVU` beside them); nothing was downloaded.
+
+The reference mock-up the decision drew the art from is here too: `reference-blueprint-background.png` and `@2x`
+(the drafting sheet) and `reference-blueprint-window-{light,dark}.png` (the sheet in the mounted window).
