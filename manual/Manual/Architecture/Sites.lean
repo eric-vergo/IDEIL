@@ -147,7 +147,7 @@ time and the number of files read, which the tests and the real-project checks a
 
 After a rebuild the editor reloads only the open pages whose content changed
 ({name}`Ideil.Project.BlueprintCache.pageHashes`,
-{name}`Ideil.Project.BlueprintCache.changedPages`).
+{name}`Ideil.Project.BlueprintCache.changedPages`); neither reads a linked page outside the site.
 
 # Serving Sites
 %%%
@@ -424,8 +424,8 @@ addresses and never put a `$` inside a formula (fuzz targets `tex-statement`, `a
 `html-statement`); the generator reads the Markdown with raw HTML as text and renders the formulas
 as Blueprint math after the prelude, so the graph's node view shows them too.
 `generator?` finds the generator through {api}`Ideil.Project.SiteGenerator`:
-`IDEIL_BLUEPRINT_GENERATOR`; else the generator shipped in the app; else the project's own
-VersoBlueprint build.
+in the test build `IDEIL_BLUEPRINT_GENERATOR`; else the generator shipped in the app; else the
+project's own VersoBlueprint build.
 
 The app's generator is built by the Lake package `generator/` (beside `manual/` and `proofs/`, so
 IDEiL's own library depends on no Verso): it requires verso-blueprint, verso and subverso from the
@@ -465,7 +465,8 @@ old answer.
 The Verso blueprint's own fingerprint ({ref "arch-sites-fresh"}[Freshness]) also counts, when the
 site has the Project Stats page, the files the page reads and no chapter imports:
 {name}`Ideil.Project.BlueprintCache.statsInputs` (README, licence, `comparator.json`, every Lean
-file under the root) as one more chapter entry, `statsChapter`.
+file under the root, following no link, at most 20,000 files and 12 levels) as one more chapter
+entry, `statsChapter`.
 
 # The Viewer for the Terminal Editor
 %%%
@@ -473,15 +474,15 @@ tag := "arch-sites-viewer"
 %%%
 
 The terminal editor has no web view of its own. {api}`Ideil.Project.Viewer` starts the GUI binary as
-a
-viewer — `ideil-gui --viewer <url>`: one native window, one web view, no editor — with a pipe on its
-standard output, and hands the lines it prints to the terminal editor's shell, one job per line.
+a viewer — `ideil-gui --viewer <url>`: one native window, one web view, no editor — with a pipe on
+its standard output, and hands the lines it prints to the terminal editor's shell, one job per line.
 Each line is an event, `kind<TAB>id<TAB>arg`: `jump` for a Lean link (the terminal editor then opens
 the declaration), `closed` when the window closes. {name}`Ideil.Project.Viewer.available` decides
 whether a window can appear at all — `IDEIL_VIEWER` is not `off`, there is no `SSH_CONNECTION`,
-`launchctl managername` reports a GUI login session, and a binary exists (`IDEIL_GUI_BIN`, else
-beside the running executable, else the installed app) — and the caller falls back to the system
-browser otherwise. Help ▸ Documentation in the terminal editor takes the same path.
+`launchctl managername` reports a GUI login session, and a binary exists (in the test build
+`IDEIL_GUI_BIN`; else beside the running executable, else the installed app) — and the caller falls
+back to the system browser otherwise. Help ▸ Documentation in the terminal editor takes the same
+path.
 
 # Testing
 %%%

@@ -173,29 +173,39 @@ tag := "arch-project-files"
 %%%
 
 {api}`Ideil.Project.Tree` lists directories for the sidebar, walks the workspace for quick open
-(skipping
-`.lake`, `.git`, `node_modules` and hidden suffixes, with a cap on the number of files), finds the
-tree root for a file, keeps the recent-files and recent-projects lists, and moves files to the
-Trash ({name}`Ideil.Project.Tree.trashWith`, which never deletes for good: a failed move throws, and
-the Explorer then asks VS Code's question before a permanent delete). The workspace walk follows a
-symbolic link only when its target, fully resolved at the time of the walk, lies inside the
-workspace ({name}`Ideil.Project.Tree.walkEntry`, {name}`Ideil.Project.Tree.insideReal`): it walks
-the real directories first, then the links to directories it found, in that order, and keeps the
-set of real directories walked, so each is walked once (a link cycle, a link to an ancestor and two
-links to one folder all end) and no file outside the workspace is listed, searched or replaced in.
+(skipping `.lake`, `.git`, `node_modules` and hidden suffixes, with a cap on the number of files),
+finds the tree root for a file, keeps the recent-files and recent-projects lists, and moves files to
+the Trash ({name}`Ideil.Project.Tree.trashWith`, which never deletes for good: a failed move throws,
+and the Explorer then asks VS Code's question before a permanent delete).
+{name}`Ideil.Project.Tree.walkWith` is the one recursive tree walk, and every recursive walk of the
+code goes through it with its rules ({name}`Ideil.Project.Tree.WalkRules`: what to skip, a file cap,
+and how to treat links, {name}`Ideil.Project.Tree.WalkLinks`: follow those inside the workspace,
+list linked files only, or follow none); `scripts/walk-check.py` (the `walk` stage of `qa.sh`) names
+every listing site and fails on a new one, and the table of walks is in the decision records. The
+workspace walk follows a symbolic link only when its target, fully resolved at the time of the walk,
+lies inside the workspace ({name}`Ideil.Project.Tree.walkEntryWith`,
+{name}`Ideil.Project.Tree.insideReal`) and is not inside the repository's `.git`
+({name}`Ideil.Project.Tree.underGit`; links into `.lake` are followed): it walks the real
+directories first, then the links to directories it found, in that order, and keeps the set of real
+directories walked, so each is walked once (a link cycle, a link to an ancestor and two links to one
+folder all end) and no file outside the workspace, or in its `.git`, is listed, searched or replaced
+in; its order is depth first by name ({name}`Ideil.Project.Tree.depthFirstLt`).
+{name}`Ideil.Core.Path.within` is the one textual test of a path inside a folder, and
+{name}`Ideil.Project.ConfigDir.canonicalPath` spells a path that may not exist yet canonically.
 {name}`Ideil.Project.Search.replaceOnDisk` checks each file's real path against the workspace's
 before it reads the file and again just before it writes. Every permanent delete is
-{name}`Ideil.Rt.IO.removeAll`, which decides by `lstat(2)` and unlinks a link instead of following
-it; the other recursive walks (the blueprint site's pages, the `.ilean` index) descend only into
-real directories ({name}`Ideil.Rt.IO.isRealDir`). The audit of every tree walk, with what each
-does with a link, is in the decision records (`docs/decisions/`).
-{api}`Ideil.Project.Ignore` reads the root's `.gitignore` and `.git/info/exclude`, with the
-common subset of git's syntax — comments, `!` to re-include, a trailing `/` for directories only,
-patterns anchored by an inner `/`, `*` and `?` within one name, a leading `**/` — and the rule that
-the last matching line wins. Quick open leaves out what they ignore, as VS Code does. A
-`.gitignore` is written by whoever wrote the repository and is matched against every name of the
-scan, so {name}`Ideil.Project.Ignore.globName` follows the set of pattern positions a name's prefix
-can reach, which takes at most (pattern length + 1) × (name length + 1) steps whatever the stars;
+{name}`Ideil.Rt.IO.removeAll` (`c/ideil_rmtree.c`: relative to open directory descriptors, at most
+100 levels deep, a deeper folder refused by name), which decides by `lstat(2)` and unlinks a link
+instead of following it; the other recursive walks (the blueprint site's pages, the `.ilean` index)
+descend only into real directories ({name}`Ideil.Rt.IO.isRealDir`). The audit of every tree walk,
+with what each does with a link, is in the decision records (`docs/decisions/`).
+{api}`Ideil.Project.Ignore` reads the root's `.gitignore` and `.git/info/exclude`, with the common
+subset of git's syntax — comments, `!` to re-include, a trailing `/` for directories only, patterns
+anchored by an inner `/`, `*` and `?` within one name, a leading `**/` — and the rule that the last
+matching line wins. Quick open leaves out what they ignore, as VS Code does. A `.gitignore` is
+written by whoever wrote the repository and is matched against every name of the scan, so
+{name}`Ideil.Project.Ignore.globName` follows the set of pattern positions a name's prefix can
+reach, which takes at most (pattern length + 1) × (name length + 1) steps whatever the stars;
 {name}`Ideil.Project.Ignore.globNameRef` keeps the plain backtracking definition, with fuel, as the
 reference the tests compare it with. The rules are pure:
 
@@ -329,15 +339,20 @@ is not the folder's and is served in any mode). The tree, the editor, highlighti
 Markdown, images, the text outline and the terminal stay.
 
 {api}`Ideil.Project.Trust` is the store: one canonical real path per line in the settings folder's
-`trust` file (or the file `IDEIL_TRUST` names; `IDEIL_TRUST=off` switches trust off; a value that is
-neither is trust on with no record). A record covers its path and everything below it. The subject
-of a check is the directory whose code would run: the Lake workspace's root for the engine and
-builds ({name}`Ideil.Project.Trust.workspaceSubject`), the repository's top for git
-({name}`Ideil.Project.Trust.gitSubject`). Trust is on by default
-({name}`Ideil.Project.Trust.onByDefault`). The test suites name their own store: the scratch home
-of every suite (`scripts/home-isolate.sh`, `scripts/home_isolate.py`) holds a trust file naming the
-fixture roots (`/tmp`, `$TMPDIR` and the checkout), exported as `IDEIL_TRUST` to every launch, and
-the Lean test mains set {name}`Ideil.Project.Trust.override` to such a file; the tests of trust
+`trust` file. In the test build `IDEIL_TRUST` names another file or, with `off`, switches trust off
+(`TrustMode.of` allows `off` only when told to, and only the test build tells it); the product reads
+the settings folder's file only. A record covers its path and everything below it. A path is
+recorded only when its line reads back as exactly its record
+({name}`Ideil.UI.TrustStore.recordable`: absolute, no control character, no blank at an edge;
+{name}`Ideil.UI.TrustStore.lineOf`, `/` recorded as `/`), so a record never names a folder the user
+did not agree to; with no settings folder a trusted folder is kept in memory for the run. The
+subject of a check is the directory whose code would run: the Lake workspace's root for the engine
+and builds ({name}`Ideil.Project.Trust.workspaceSubject`), the repository's top for git
+({name}`Ideil.Project.Trust.gitSubject`, which walks the parents of the real path). Trust is on by
+default ({name}`Ideil.Project.Trust.onByDefault`). The test suites name their own store: the scratch
+home of every suite (`scripts/home-isolate.sh`, `scripts/home_isolate.py`) holds a trust file naming
+the fixture roots (`/tmp`, `$TMPDIR` and the checkout), exported as `IDEIL_TRUST` to every launch,
+and the Lean test mains set {name}`Ideil.Project.Trust.override` to such a file; the tests of trust
 itself name an empty file. `scripts/trust-suites-check.py` (a `qa.sh` stage) fails when a script
 starts IDEiL without going through that set-up.
 
@@ -429,17 +444,22 @@ link, flushed to the disk itself with `fcntl(F_FULLFSYNC)`, renamed into place, 
 flushed), so once a write returns the copy survives a power cut. A copy is a header and the text
 ({name}`Ideil.UI.Backup`); read back it is untrusted input: {name}`Ideil.Project.Recovery.scan`
 takes regular files only, of bounded size, and {name}`Ideil.UI.Backup.decode` refuses a damaged
-header, path or text, which {name}`Ideil.Project.Recovery.loadFor` sets aside as `.bad`. Without a
-settings folder (`IDEIL_HOME=off`, no `HOME`) the folder is `ideil-recover/` in the per-user
-temporary folder ({name}`Ideil.Project.Recovery.tempDir`):
-{name}`Ideil.Project.Recovery.userTempDir` takes `$TMPDIR` when it is a directory of this user
-nobody else may write, else the folder `confstr` names, never the shared `/tmp`
-(`c/ideil_errlog.c`, which finds the stderr logs' folder the same way), and
+header, path or text, which {name}`Ideil.Project.Recovery.loadFor` sets aside as `.bad`.
+{name}`Ideil.Project.Recovery.loadFor` reads each copy's header first
+({name}`Ideil.Project.Recovery.readCopy`, {name}`Ideil.Project.Recovery.readHead`,
+{name}`Ideil.UI.Backup.headerRoot`) and reads in full only the copies of the opened root; a backup
+whose numbers (times, tab, cursor) fit the header's digits ({name}`Ideil.UI.Backup.fits`) encodes
+and decodes back unchanged. The terminal editor's crash handler writes `<copy>.crash.tmp` and
+renames it over the copy, so a crash during the write leaves the last good copy. Without a settings
+folder (`IDEIL_HOME=off`, no `HOME`) the folder is `ideil-recover/` in the per-user temporary folder
+({name}`Ideil.Project.Recovery.tempDir`): {name}`Ideil.Project.Recovery.userTempDir` takes `$TMPDIR`
+when it is a directory of this user nobody else may write, else the folder `confstr` names, never
+the shared `/tmp` (`c/ideil_errlog.c`, which finds the stderr logs' folder the same way), and
 {name}`Ideil.Project.Recovery.privateDir` checks the folder is this user's own directory and not a
-link before any copy is read or written there. The open message names the
-copy's path. The test executables point {name}`Ideil.Project.Recovery.dirOverride` at a scratch
-folder; the terminal harness (`tests/pty/harness_py.py`) and `scripts/gui-drive.sh` give a launch
-without a settings folder the run's own `TMPDIR`, so no test sees another run's copies.
+link before any copy is read or written there. The open message names the copy's path. The test
+executables point {name}`Ideil.Project.Recovery.dirOverride` at a scratch folder; the terminal
+harness (`tests/pty/harness_py.py`) and `scripts/gui-drive.sh` give a launch without a settings
+folder the run's own `TMPDIR`, so no test sees another run's copies.
 
 The formats themselves — `key = value` lines — are the user interface's data types (`UIConfig`,
 `Session`, `ThemeSpec`), built on {ref "arch-core-helpers"}[the core's settings format].

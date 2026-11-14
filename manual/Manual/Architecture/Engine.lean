@@ -334,7 +334,7 @@ whose launcher exits with {name}`Ideil.Engine.SharedRuntime.launchFailedCode` be
 `hello` (a library that passed the check but does not load) is replaced by the built-in engine for
 its document ({name}`Ideil.Engine.Supervised.Fallback`), and the rest of the run uses the built-in
 engine. `IDEIL_WORKER_RUNTIME=builtin` chooses the built-in engine from the start;
-`IDEIL_WORKER_EXE` names a worker program of one's own, as before.
+in the test build `IDEIL_WORKER_EXE` names a worker program of one's own; the product ignores it.
 
 A plugin's code runs inside the worker: a crash in it ends that document's worker only, which the
 supervised engine replaces as it replaces any worker that died (the document keeps its diagnostics,

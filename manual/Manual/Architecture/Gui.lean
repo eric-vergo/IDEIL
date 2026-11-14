@@ -251,13 +251,13 @@ so the product's binary does not contain them. Started as `ideil-gui --viewer <u
 web view, which the terminal editor uses to show a site
 ({ref "arch-sites-viewer"}[The Viewer for the Terminal Editor]).
 
-Before any Lean code, the app's start-up code (`c/ideil_gui_cocoa.m`) receives the documents
-macOS opens it with and puts the real toolchain's `bin` on `PATH` (so the bundled kernel checkers
-and the tools find their Lean), asking elan for the prefix after changing to the document's folder
-— a document in a project pins its toolchain, and the call needs no network — and giving up after
-two seconds. Documents sent to the running app later (`open -a IDEiL x`, a drop on the Dock icon,
-*Open With*) are queued by the native side and arrive as `AppMsg.openPaths`. With
-`IDEIL_GUI_TRACE=1` the launch logs its phases, from `main` to the first frame.
+Before any Lean code, the app's start-up code (`c/ideil_gui_cocoa.m`) receives the documents macOS
+opens it with and puts IDEiL's own toolchain's `bin` on `PATH` when that toolchain is installed (so
+the bundled kernel checkers and the tools find their Lean); it runs nothing to find it, and in
+particular never runs elan in the opened folder. Documents sent to the running app later
+(`open -a IDEiL x`, a drop on the Dock icon, *Open With*) are queued by the native side and arrive
+as `AppMsg.openPaths`. With `IDEIL_GUI_TRACE=1` the launch logs its phases, from `main` to the first
+frame.
 
 `IDEiL.app` is assembled by `scripts/bundle-app.sh` (the product by default; `--flavour test` the
 test build, into `dist/test/`): the executable, the icon and the Welcome
