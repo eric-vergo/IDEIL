@@ -1,7 +1,8 @@
 # The theme designer's fixes in the terminal (140x40, truecolour, IDEiL Dark). The filter: on the
 # Syntax page token.keyword is selected; `/token.string` and Enter hide it, so the selection moves to
 # token.string (the probe line says so) and `p` pins token.string, not the hidden token.keyword.
-# Undo: `z` takes back that pin alone.
+# Undo: `z` takes back that pin alone. At 80x24 the picker opened on the Background seed is named
+# after the seed, and `P` says that the Pair view needs a wider window.
 env IDEIL_COLORS=24
 env IDEIL_THEME=off
 write $TMP/te.lean theorem t : True := trivial\n
@@ -23,4 +24,13 @@ type z
 expect Undone
 key Esc
 expect Filter cleared
+resize 80 24
+type 1
+key Enter
+key Enter
+expect Background seed: pick a colour
+key Esc
+key Esc
+type P
+expect needs a wider window
 key Esc

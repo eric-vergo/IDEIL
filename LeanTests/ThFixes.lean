@@ -25,6 +25,8 @@ Run from `LeanTests/Gui.lean`'s `main` (and alone with `IDEIL_THFIX_ONLY=1`):
    the terminal, the GUI in cells and the pixel GUI; their Normal themes are unchanged;
 6. an import's line counts the contrast problems the Check page lists (measured on the imported
    theme's scenes), `…` until they are measured, never the import's own count of declared pairs;
+7. small things: `P` in a window too narrow for two previews says that it needs a wider window;
+   the colour picker opened on a seed is named after the seed.
 -/
 
 namespace ThFixes
@@ -277,6 +279,29 @@ def importCountChecks (ck : Check) : IO Unit := do
       (after.splitOn "99 contrast").length == 1 && check.size == fs.size && fs.size > 0)
     s!"before '{before}' after '{after}' ({fs.size} measured, {check.size} on the Check page)"
 
+/-! ## The Pair view in a narrow window; the picker on a seed -/
+
+/-- `P` at 640 × 420 points and in an 80 × 24 terminal says that it needs a wider window; at 1440 ×
+900 it shows both modes. The picker opened on the Background seed (80 × 24) names the seed. -/
+def smallChecks (ck : Check) : IO Unit := do
+  -- 640 × 420 points as the designer opens there: the list only, the preview hidden
+  let s640 := R6B5aHit.settle ((R6B5aHit.scene 640 420 #["/w/a.lean"]).setTheme .ideilDark)
+  let (s640, cs) := ThDesigner.openD s640
+  let narrow := ThPixel.feedG (ThPixel.settled s640 cs) [k 'P']
+  let wide := ThPixel.feedG (ThPixel.openAt 1440 900 .ideilDark) [k 'P']
+  let term := go (designer .ideilDark (w := 80) (h := 24)) [k 'P']
+  let says (s : State) (t : String) := ((ted s).hint.splitOn t).length > 1
+  ck "pair: P in a window too narrow for two previews says it needs a wider window"
+    (says narrow "needs a wider window" && says term "needs a wider window" &&
+      says wide "the scene in both modes" && (ted wide).pairView)
+    s!"640: '{(ted narrow).hint}'; 80x24: '{(ted term).hint}'; 1440: '{(ted wide).hint}'"
+  -- the Background seed: the Palette page's first row
+  let s := go (designer .ideilDark (w := 80) (h := 24)) [k '1']
+  let s := go (s.select (.seed .background)) [.key .enter, .key .enter]
+  ck "picker: opened on a seed, the hint names the seed, not the slot it is read from"
+    ((ted s).picker.isSome && (ted s).hint.startsWith "Background seed: pick a colour")
+    (ted s).hint
+
 /-- Every check of this module that needs no timing. -/
 def run (ck : Check) : IO Unit := do
   undoChecks ck
@@ -285,5 +310,6 @@ def run (ck : Check) : IO Unit := do
   controlChecks ck
   highChecks ck
   importCountChecks ck
+  smallChecks ck
 
 end ThFixes

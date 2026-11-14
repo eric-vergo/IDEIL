@@ -316,9 +316,11 @@ def openPicker (s : State) (f : PickField) : State × Array Cmd :=
         | .fg => ColorPicker.rgbOfColor s.theme.editor.fg (212, 212, 212)
         | .bg => ColorPicker.rgbOfColor s.theme.editor.bg (30, 30, 30)
       Picker.ofColor sl f (s.themeSpec.get sl) dflt
+  -- a seed's picker is named after the seed, not the slot it is read from
+  let name := if p.label.isEmpty then p.slot.key else p.label
   (s.setThemeEd { te with picker := some p, specAtOpen? := some s.themeSpec,
                           undo := te.undo.push snap, redo := #[],
-                          hint := s!"{p.slot.key}: pick a colour (Tab next field, Enter applies, \
+                          hint := s!"{name}: pick a colour (Tab next field, Enter applies, \
                             Esc restores)" }, #[])
 
 /-- Apply one picker step: the colour live, and on closing with the theme as it was, the theme's
@@ -327,6 +329,9 @@ def pickerStep (s : State) (st : Picker.Step) (dragging : Bool := false) : State
   let te := s.cur.themeEd
   let sel := te.sel
   let sl := (te.picker.map (·.slot)).getD s.selectedSlot
+  let name := match te.picker with
+    | some p => if p.label.isEmpty then sl.key else p.label
+    | none => sl.key
   -- the colour first, while the picker is open (its edits share the entry it opened)
   let (s, c) := match st.style?, sel with
     | some style, .seed sd =>
@@ -354,7 +359,7 @@ def pickerStep (s : State) (st : Picker.Step) (dragging : Bool := false) : State
       | some sn =>
         let s := s.restoreSnap sn
         let te := s.cur.themeEd
-        (s.setThemeEd { te with undo := te.undo.pop, hint := s!"{sl.key}: unchanged" },
+        (s.setThemeEd { te with undo := te.undo.pop, hint := s!"{name}: unchanged" },
           c.push .redraw)
       | none => (s, c)
     else (s.hintMsg "", c)

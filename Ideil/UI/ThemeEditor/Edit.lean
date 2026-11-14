@@ -518,13 +518,18 @@ def toggleFollow (s : State) : State × Array Cmd :=
     else "No longer following the macOS appearance"
   (if s.cur.themeEd.pending.isEmpty then s.hintMsg what else s, c)
 
-/-- `P` and the tray's Pair control: the Pair view on or off. -/
+/-- `P` and the tray's Pair control: the Pair view on or off. When the window has no room for the
+two previews (the preview hidden, or too narrow for two) the hint row says that it needs a wider
+window; the view stays on, and shows once the window is wide enough. -/
 def togglePair (s : State) : State × Array Cmd :=
   let te := s.cur.themeEd
   let on := !te.pairView
   let s := s.setThemeEd { te with pairView := on, other? := if on then te.other? else none }
-  (s.hintMsg (if on then "Pair: the scene in both modes (P again: one preview)"
-    else "One preview"), #[.redraw])
+  let room := !s.themeRegions.other.isEmpty
+  (s.hintMsg (if !on then "One preview"
+    else if room then "Pair: the scene in both modes (P again: one preview)"
+    else "Pair: needs a wider window to show the scene in both modes (P again: one preview)"),
+    #[.redraw])
 
 /-- The system's appearance is now `light` (the GUI reads it; `AppMsg.appearance`). While the
 theme follows the macOS appearance the matching theme is applied, live: the designer's pair in
