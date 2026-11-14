@@ -32,12 +32,16 @@ settings files are read back after any edit by hand.
 * `toolchain`: a `lean-toolchain` text gives a directory that is one path component, or none.
 * `recovery-name`: a recovery copy's name is one safe path component for any path.
 * `recovery-copy`: a recovery copy read back (`Backup.decode`) is refused or valid, and a copy it
-  reads writes and reads back the same.
+  reads writes and reads back the same, while one with a number over `Backup.maxDigits` digits is
+  refused. Its generator (`copyGen`) draws copies with random fields, encoded, mutated or not, so
+  most inputs reach the round trip (`Target.reaches`).
 * `build-output`: `lake` diagnostic lines come back as the same file, place and message.
 * `settings-config`, `settings-session`, `settings-theme`, `settings-recipe`: the settings, session
   and theme files and the theme file's `#@` recipe lines read, written and read again give the
   same value; hostile `#@` lines (oversized, control and direction-changing characters, truncated,
-  wrong keys) are reported by number and never read.
+  wrong keys) are reported by number and never read. `settings-session`'s generator
+  (`sessionGen`) draws structured session files, mutated or not, so most inputs reach the round
+  trip (`Target.reaches`).
 * `settings-theme-file`: a whole theme file with a recipe (`ThemeFile.ofText`, `toText`) read,
   written and read again gives the same slot lines and recipe, with nothing reported.
 * `image-probe`: the image header probe is total and never gives a zero size.
@@ -158,14 +162,87 @@ private def copyToks : Array String :=
     "bytes = 1\n", "bytes = 2\n", "bytes = 3\n", "bytes = 99999999999999999999999\n",
     "colour = blue\n", "\n", "x", "é", "=", " ", "\x00", "\r", "\u202e"]
 
+/-- A header number of up to 21 digits: now and then one more than a header reads
+(`Backup.maxDigits`), so a copy whose numbers do not `fits` is drawn too. -/
+private def copyNum : Gen Nat := do
+  let long ← Gen.below 60
+  let digits ← if long == 0 then pure (Backup.maxDigits + 1) else Gen.below (Backup.maxDigits + 1)
+  let mut n := 0
+  for _ in [0:digits] do
+    n := n * 10 + (← Gen.below 10)
+  return n
+
+/-- `good` mostly, one time in 25 `bad`: the fields a copy may hold and, rarely, ones it refuses. -/
+private def mostly (good bad : Array String) : Gen String := do
+  if (← Gen.below 25) == 0 then Gen.pick bad else Gen.pick good
+
+/-- An absolute path of up to four components: plain, with blanks, non-ASCII and `=`, and now and
+then one a normalised path refuses (`..`, `.`, an empty one, a blank at the start). -/
+private def copyPath : Gen String := do
+  let mut p := ""
+  for _ in [0:(← Gen.below 4) + 1] do
+    p := p ++ "/" ++ (← mostly #["a", "B.lean", "x y", "é", "😀", "a=b", "untitled-1.lean", "\u202e"]
+      #["..", ".", "", " t", "a\x01"])
+  return p
+
+/-- A copy's text: lines with both line ends, non-ASCII, NUL, direction marks, or nothing. -/
+private def copyText : Gen String := do
+  let toks := #["def a := 1", "\n", "\r\n", "\r", "é", "😀", "⟨⟩", "\x00", " ", "\t", "-- ",
+    "\u202e", "\n\n", "IDEiL recovery copy 1\n"]
+  let mut t := ""
+  for _ in [0:← Gen.len 12] do t := t ++ (← Gen.pick toks)
+  return t
+
+/-- A copy with random fields: a kind and a path that mostly fit it, a root, numbers of up to 21
+digits, the group mostly 0 or 1, a text. Most such copies are valid; the others are refused. -/
+private def copyValue : Gen Backup := do
+  let kind := #[BackupKind.file, .untitled, .scratch][← Gen.below 3]!
+  let path ← match kind with
+    | .file => copyPath
+    | .untitled => mostly #["untitled-1.lean", "notes", "x y.lean", "é.lean"] #["a/b", " t", "", ".."]
+    | .scratch => do
+      let odd ← Gen.below 8
+      pure (if odd == 0 then "x" else "")
+  let root ← do if (← Gen.below 3) == 0 then pure "" else copyPath
+  let mtime ← do
+    if (← Gen.below 3) == 0 then pure none else pure (some (← copyNum, ← copyNum))
+  let group ← do if (← Gen.below 25) == 0 then pure 2 else Gen.below 2
+  return { kind, path, root, time := ← copyNum, mtime, group,
+           index := ← copyNum, line := ← copyNum, col := ← copyNum, text := ← copyText }
+
+/-- A recovery copy's bytes: five times in eight a copy with random fields encoded (`copyValue`),
+twice in eight such a copy with byte mutations (`Gen.mutate`), else the token stream; so the round
+trip is checked on many accepted copies and the refusals stay covered. -/
+def copyGen : Gen ByteArray := do
+  match ← Gen.below 8 with
+  | 0 | 1 | 2 | 3 | 4 => return (← copyValue).encode.toUTF8
+  | 5 | 6 => Gen.mutate (← copyValue).encode.toUTF8
+  | _ => Gen.tokens copyToks 30
+
+/-- The recovery copy oracle with the writer `enc`: a copy `decode` accepts is valid, its numbers
+`fits`, and `enc` writes it so that it reads back the same; the same copy with a number one digit
+too long is refused (`Backup.encode`'s contract). -/
+def copyOracle (enc : Backup → String) (b : ByteArray) : Option String :=
+  match Backup.decode b with
+  | .ok c =>
+    let big := 10 ^ Backup.maxDigits
+    let long := match c.time % 4 with
+      | 0 => { c with time := c.time + big } | 1 => { c with line := c.line + big }
+      | 2 => { c with index := c.index + big } | _ => { c with col := c.col + big }
+    firstFail [
+      fun _ => expect (c.valid && c.fits) fun _ => s!"copy not valid or not fitting {repr c}",
+      fun _ => expect ((Backup.decode (enc c).toUTF8).toOption == some c) fun _ =>
+        s!"copy {repr c} reads back as {repr (Backup.decode (enc c).toUTF8).toOption}",
+      fun _ => expect ((Backup.decode long.encode.toUTF8).toOption.isNone) fun _ =>
+        s!"a number of {Backup.maxDigits + 1} digits was read back: {repr long}"]
+  | .error _ => none
+
 /-- A recovery copy read back: refused, or a valid copy that writes and reads back the same. -/
-private def recoveryCopy : Target := .pure "recovery-copy"
-  "Backup.decode: total; a copy it reads is valid and decode (encode b) = ok b"
-  (Gen.tokens copyToks 30) fun b =>
-    match Backup.decode b with
-    | .ok c => expect (c.valid && (Backup.decode c.encode.toUTF8).toOption == some c) fun _ =>
-      s!"copy {repr c}"
-    | .error _ => none
+private def recoveryCopy : Target := { (Target.pure "recovery-copy"
+  ("Backup.decode: total; a copy it reads is valid and fits, decode (encode b) = ok b, and a " ++
+    "number over maxDigits digits is refused")
+  copyGen (copyOracle Backup.encode)) with
+  reaches := fun b => (Backup.decode b).toOption.isSome, minReachPct := 35 }
 
 /-- Diagnostic lines of `lake build` round trip through `parseOutput`. -/
 private def buildOutput : Target := .pure "build-output"
@@ -208,13 +285,76 @@ private def settingsConfig : Target := .pure "settings-config"
     let c := UIConfig.ofText (text b)
     expect (UIConfig.ofText c.toText == c) fun _ => s!"config {c.toText.quote}"
 
+/-- Session values, good and odd: numbers, words, paths with blanks, `=`, `#`, tabs. -/
+private def sessionVals : Array String :=
+  #["0", "1", "7", "223", "999999999999999999999", "-1", "on", "off", "true", "auto", "x", "",
+    "terminal", "640 512", "0 5", "1440 900", "50 50", " spaced ", "a=b", "#not a comment", "é"]
+
+/-- The keys a session file holds, and a few it does not. -/
+private def sessionKeys : Array String :=
+  #["active", "sidebar", "infoview", "sidebarWidthPt", "infoWidthPt", "panelHeightPt",
+    "splitWidthPt", "panelVisible", "panelTab", "splitRatio", "window", "sidebarWidth", "infoWidth",
+    "panelRows", "splitWidth", "colour", "root", "version"]
+
+/-- A tab line's path: absolute or not, with blanks, `=`, non-ASCII. -/
+private def sessionPath : Gen String := do
+  let comps := #["a", "B.lean", "x y", "é", "a=b", "untitled-1.lean", " t", "#c"]
+  let mut p := if (← Gen.below 4) == 0 then "" else "/"
+  for _ in [0:(← Gen.below 3) + 1] do p := p ++ (← Gen.pick comps) ++ "/"
+  return p ++ (← Gen.pick comps)
+
+/-- A tab line's number below `k`, or now and then a word that is not one. -/
+private def sessionNum (k : Nat) : Gen String := do
+  let odd ← Gen.below 6
+  let n ← Gen.below k
+  return if odd == 0 then "x" else toString n
+
+/-- A session file: `version = 1` and a root (mostly), then random keys with good and odd values,
+tab lines, comments and blank lines, with `\n` or `\r\n` line ends and sometimes a byte-order
+mark. -/
+private def sessionValue : Gen String := do
+  let mut ls : Array String := #[]
+  if (← Gen.below 10) != 0 then ls := ls.push "version = 1"
+  if (← Gen.below 10) != 0 then ls := ls.push s!"root = {← sessionPath}"
+  for _ in [0:← Gen.len 14] do
+    match ← Gen.below 5 with
+    | 0 | 1 => ls := ls.push s!"{← Gen.pick sessionKeys} = {← Gen.pick sessionVals}"
+    | 2 =>
+      let path ← sessionPath
+      let line ← sessionNum 500
+      let col ← sessionNum 80
+      let scroll ← sessionNum 500
+      let withGroup ← Gen.below 2
+      let group ← sessionNum 3
+      let group := if withGroup == 0 then "" else s!"\t{group}"
+      ls := ls.push s!"tab = {path}\t{line}\t{col}\t{scroll}{group}"
+    | 3 => ls := ls.push (← Gen.pick #["# a comment", "", "   ", "=", "tab =", "no equals"])
+    | _ => ls := ls.push s!"{← Gen.pick sessionKeys}={← Gen.pick sessionVals}"
+  let nl := if (← Gen.below 4) == 0 then "\r\n" else "\n"
+  let bom := if (← Gen.below 8) == 0 then "\uFEFF" else ""
+  return bom ++ nl.intercalate ls.toList
+
+/-- A session file's bytes: half of the time a structured file (`sessionValue`), a quarter of the
+time one with byte mutations (`Gen.mutate`), else the token stream. -/
+def sessionGen : Gen ByteArray := do
+  match ← Gen.below 4 with
+  | 0 | 1 => return (← sessionValue).toUTF8
+  | 2 => Gen.mutate (← sessionValue).toUTF8
+  | _ => Gen.tokens settingsToks 60
+
+/-- The session oracle with the writer `write`: a session `ofText` reads is written by `write`
+and read back the same. -/
+def sessionOracle (write : Session → String) (b : ByteArray) : Option String :=
+  match Session.ofText (text b) with
+  | some s => expect (Session.ofText (write s) == some s) fun _ =>
+    s!"session {(write s).quote} reads back differently"
+  | none => none
+
 /-- Read, write, read: the same session. -/
-private def settingsSession : Target := .pure "settings-session"
+private def settingsSession : Target := { (Target.pure "settings-session"
   "Session: ofText (toText s) = some s for every s that ofText reads"
-  (Gen.tokens settingsToks 60) fun b =>
-    match Session.ofText (text b) with
-    | some s => expect (Session.ofText s.toText == some s) fun _ => s!"session {s.toText.quote}"
-    | none => none
+  sessionGen (sessionOracle Session.toText)) with
+  reaches := fun b => (Session.ofText (text b)).isSome, minReachPct := 35 }
 
 /-- Read, write, read: the same theme. -/
 private def settingsTheme : Target := .pure "settings-theme"
