@@ -26,7 +26,7 @@ web 1 eval (localStorage.setItem('verso-theme','light'), document.documentElemen
 expect page 1 js document.querySelectorAll('#toc a[href*="Project-Stats"]').length>0 = true
 # Rokicki: the Comparator challenge is left out (its solution counted), so the Project Stats page says every node
 # is proved; the module docstring's display math is a formula, not `$$` before code
-#FRESH expect page 1 js (()=>{const x=new XMLHttpRequest();x.open('GET','Project-Stats/',false);x.send();const t=x.responseText;return t.includes('100% fully proved')&&!t.includes('sorry of its own')})() = true
+#FRESH expect page 1 js (()=>{const x=new XMLHttpRequest();x.open('GET','Project-Stats/',false);x.send();const t=x.responseText;return t.includes('100% fully proved')&&t.includes('No declaration has a sorry of its own')})() = true
 #FRESH expect page 1 js (()=>{const x=new XMLHttpRequest();x.open('GET','RokickiConstant___Defs/',false);x.send();return x.status===200&&!x.responseText.includes('$$<code>')})() = true
 web 1 clicktext Dependency Graph
 expect 20000 page 1 url ~ Dependency-Graph
