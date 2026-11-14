@@ -159,7 +159,7 @@ def applyBackups (s : State) (items : Array RestoreItem) (bad : Array String) : 
       (a.backup.group == b.backup.group && a.backup.index < b.backup.index)
   -- a copy whose file's tab failed to load is kept and named, never applied (`restoreBlocked`)
   let kept := (tabs.filter fun it => s.restoreBlocked it.backup).map fun it =>
-    Document.relativeName s.tree.cwd it.backup.path
+    (System.FilePath.mk it.backup.path).fileName.getD it.backup.path
   let (s, n, copies, first?) := tabs.foldl (init := (s, 0, #[], none))
     fun (s, n, copies, first?) it =>
       let (s', ok) := s.restoreTab it

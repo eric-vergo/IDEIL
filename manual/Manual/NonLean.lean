@@ -1681,6 +1681,17 @@ file := "Test-suites-and-harness"
   outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
   equivalent in this repository. Licence: Apache-2.0. Defines `HotExitTest`.
 
+: `tests/pty/test_unsaved_work.py` (code)
+
+  Terminal tests that unsaved work is never lost without a word: a quit asks when a recovery copy
+  could not be written (a recovery folder that cannot be written, a file at its name, a name that
+  cannot name a copy, a text over the copy limit), a copy whose file no longer reads as text is
+  neither saved over the file without a question nor removed, and an Explorer delete of a file with
+  unsaved changes asks first. Why not Lean: Python because the tests drive the real `ideil` binary
+  through a pseudo-terminal from outside the process under test, and Python's
+  `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository. Licence: Apache-2.0.
+  Defines `UnsavedWorkTest`.
+
 : `tests/pty/test_spawn_attrs.py` (code)
 
   Under a terminal's crash reporter (a stand-in: a Mach port set as this process's `EXC_CRASH`
