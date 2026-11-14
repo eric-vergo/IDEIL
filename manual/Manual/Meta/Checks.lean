@@ -18,7 +18,8 @@ checks) can use it:
   defined in its file;
 * `Inline.srcLink`, a name linked into IDEiL's shipped source;
 * the excerpt's transformations of SubVerso's highlighted code: the signature, the fields elision,
-  the docstring left out, and the check that a command is what the source file holds.
+  the docstring left out, and the check that a command is what the source file holds
+  (`commandMatches`).
 -/
 
 open Verso Genre Manual Doc
@@ -170,11 +171,21 @@ def sourceRange (source : String) (s e : Lean.Position) : String :=
     | [] => []
   String.ofList (("\n".intercalate lines).toList.drop s.column)
 
-/-- Whether highlighted code with text `code` holds the text of `source` between `s` and `e` (the
-code may carry white space and comments around the declaration). -/
-def matchesSource (code source : String) (s e : Lean.Position) : Bool :=
+/-- Whether `t` is what a command carries before its declaration: blank lines and line comments
+(`--`) only. -/
+def onlyLeadingTrivia (t : String) : Bool :=
+  (t.splitOn "\n").all fun l => let l := l.trimAscii; l.isEmpty || l.startsWith "--"
+
+/-- Whether highlighted code with text `code` is the command whose text `source` holds between
+`s` and `e` (the declaration's range as the environment knows it now): the code, without white
+space at its end, ends with exactly that text, and what comes before it is blank lines and line
+comments only (`onlyLeadingTrivia`). A command older than the file differs somewhere in that
+text, also when the declaration only grew at its end. -/
+def commandMatches (code source : String) (s e : Lean.Position) : Bool :=
   let want := sourceRange source s e
-  !want.trimAscii.isEmpty && (code.splitOn want).length > 1
+  let code := code.trimAsciiEnd.toString
+  !want.trimAscii.isEmpty && code.endsWith want &&
+    onlyLeadingTrivia (code.dropEnd want.length).toString
 
 /-- The leaves of highlighted code in order (tokens, text, points), without the message and
 proof-state wrappers around them. -/
