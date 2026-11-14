@@ -96,6 +96,17 @@ The search itself: median 14–17 ms, `a` 89–97 ms. To re-measure on a quiet m
   the preview's theorem selects token.keyword, on the hint row"), passing before the merge; main
   brought FX-THa's preview decode in a map job, which the pure reducer test does not run. Left out
   of this package's selector.
+- Main merged again (`ed7bc6c8`, FX-BN; then DOC5d, a clean merge of manual pages, FEATURES rows
+  and `api-coverage.sh`). On the merged head: `lake build --wfail` and the seven executables above
+  build; `IDEIL_FXFE1B_ONLY=1` 1582 passed; `IDEIL_FE17_ONLY=1` 638 passed;
+  `IDEIL_TH_ONLY=1 IDEIL_TH_NO_TIMING=1` 229 passed; `ideil-test` 1075 + 7 timing passed;
+  scenarios 145 and 146 (five runs each), 66, 08, 37, 64, 78, 92, 111, F1b_QA5-07/08/13 and
+  `test_f3r4.py` pass; scenario 03 timed out at its first launch once (the first run after the
+  machine came back up) and passed twice alone; style, brand, purity, layer, local headers, walk,
+  GUI flows, trust suites, toolchain suites pass.
+- Scenario 145 waited `sleep 1` before each replacement, which the harness reads as 1 ms, so the
+  replacement could arrive while the project search was still running ("The search is still
+  running"); it now waits 2000 ms (the terminal UI shows no mark of a finished search).
 
 ## Not done (for the owner's list; what each would take is in the decision file)
 

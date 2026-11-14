@@ -28,7 +28,7 @@ type Γ<Enter>
 expect Replace Γ in files with
 # the new query's search ends first (the count grows while it runs; the tree has three files)
 expect \[Search \(4\)\]
-sleep 1
+sleep 2000
 type G<Enter>
 expect Replace "Γ" → "G": 4 matches in 2 files\?
 key Enter
@@ -43,7 +43,7 @@ expect Replace in Files: find \(Enter continues, Esc cancels\)
 type É<Enter>
 expect Replace É in files with
 expect \[Search \(1\)\]
-sleep 1
+sleep 2000
 type E<Enter>
 expect Replace "É" → "E": 1 match in 1 file\?
 key Enter
