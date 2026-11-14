@@ -35,8 +35,8 @@ chrome, layout). Each section is a `def` taking the result counter; `main` runs 
 prints the totals. Every line of `main` is a test unit (`LeanTests/Support/Units.lean`); the checks
 that bound a measured time are in timing units (`lexTiming`, `abbrevTiming`, `pasteTiming`,
 `VtT.timing`, `HighlightTests.timing`), which `scripts/qa.sh` runs in its `unit-timing` stage
-under the machine-wide timing lock, apart from the `unit` stage. The embedded-engine helpers that need `Lean.*` are in `LeanTests/Engine.lean`.
-Run it with `lake exe ideil-test`.
+under the machine-wide timing lock, apart from the `unit` stage. The embedded-engine helpers that
+need `Lean.*` are in `LeanTests/Engine.lean`. Run it with `lake exe ideil-test`.
 -/
 
 open Ideil.Core Ideil.Term Ideil.UI
