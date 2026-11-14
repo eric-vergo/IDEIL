@@ -352,7 +352,8 @@ private def hoverBudgetChecks (check : Check) : IO Unit := do
     {t1 - t0} ms to its first frame ({n0} ops)"
   let bombTex := ((bombDoc 300).drop 10).dropEnd 6 |>.toString
   let (tb, _) ← ms fun _ => match TexMath.layout bombTex false with | .ok _ => 1 | .error _ => 0
-  let (tp, _) ← ms fun _ => match (LeAnTeX.parse bombTex).result with | .ok t => t.size | .error _ => 0
+  let (tp, _) ← ms fun _ =>
+    match (LeAnTeX.parse bombTex).result with | .ok t => t.size | .error _ => 0
   let (t6, _) ← ms fun _ => match TexMath.layout sixThousand false with | .ok _ => 1 | .error _ => 0
   IO.println s!"math cost: the 270,000-glyph formula laid out (and rejected) in {tb} ms, parsed \
     in {tp} ms; a formula of 6,000 glyphs laid out in {t6} ms"
@@ -361,7 +362,8 @@ private def hoverBudgetChecks (check : Check) : IO Unit := do
   check "hover: a docstring whose formula expands to 270,000 glyphs shows its source within 250 \
       ms; the frame fits the op store whole"
     ((bombDoc 300).length > 400 && n < 2000 && PxFrame.storeUse f.chrome ≤ PxFrame.opMax &&
-      f.formulasCut == 0 && t1 - t0 < 250) s!"{t1 - t0} ms, {n} ops, {PxFrame.storeUse f.chrome} entries"
+      f.formulasCut == 0 && t1 - t0 < 250)
+    s!"{t1 - t0} ms, {n} ops, {PxFrame.storeUse f.chrome} entries"
   -- eight formulas of 6,000 glyphs: drawn within the hover's budget, the rest their source
   let s := PaneMath.hoverScene (" ".intercalate ((List.range 8).map fun _ => s!"${sixThousand}$"))
   let ops := (PxHover.hoverOps s).size
