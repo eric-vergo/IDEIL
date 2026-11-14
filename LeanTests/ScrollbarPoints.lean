@@ -6,6 +6,8 @@ import LeanTests.PaneScroll
 import LeanTests.OutlineHelpScratch
 import LeanTests.ViewConsistency
 import LeanTests.VisibleDefects
+import LeanTests.ThPixel
+import LeanTests.Library
 
 /-!
 # Scroll bars by points, and presses against what is drawn
@@ -26,7 +28,7 @@ reducer on a 1440 × 900 point scene, on the drawn sliders (`PxScroll.sliders`):
    hover and the completion list;
 3. **lists**: a press on a panel list's row after the wheel moved the list by part of a row selects
    the row drawn and leaves the list where it is drawn; a key that selects a row out of view
-   reveals it;
+   reveals it; the same press on the theme designer's list and on the Library page;
 4. **batch**: a press in the same batch as an earlier wheel event lands on the row drawn under the
    pointer (the editor, the Problems and Search lists, the Explorer, the quick pick), and the wheel
    still applies; a wheel after the press applies too.
@@ -267,6 +269,73 @@ def listPress (check : Check) : IO Unit := do
       view reveals it" (listPos s3 == pos1 && selOf s3 == selOf s2 + 1 && selOf s4 == last &&
         shown && listPos s4 != pos1) s!"{listPos s3} {selOf s3} {selOf s2} {selOf s4} {listPos s4}"
 
+/-- A press on the theme designer's list (its longest page) after two wheel notches selects the
+row drawn under it and leaves the list where it is drawn (its first row and the part of it), on
+the row shown in part at the top, whole rows and the row shown in part at the bottom; a key that
+moves the selection still drops the wheel's view. -/
+def designerPress (check : Check) : IO Unit := do
+  let tabs := ThemeSlot.Tab.all
+  let size (j : Nat) : Nat := (ThemeEditor.rows (tabs.getD j .palette)).size
+  let i := (List.range tabs.size).foldl (init := 0) fun b j => if size j > size b then j else b
+  let s := ThPixel.feedG (ThPixel.openAt 1440 900 .dark2026) [.key (.char (Char.ofNat (49 + i)))]
+  let some lb := PxTargets.find? s "theme.list" | check "designer press: theme.list" false ""
+  let wheel (s : State) : Event := .mouse (IdeilGui.remapMouse (VM.Hit.Map.of s)
+    { kind := .wheelDown, col := 0, row := 0, pt := some (lb.x + 40, lb.y + 40) })
+  let s1 := ThPixel.feedG s [wheel s]
+  let s1 := ThPixel.feedG s1 [wheel s1]
+  let view (s : State) : Nat × Nat :=
+    let rg := s.themeRegions
+    (ThemeEditor.listTop s rg, ThemeEditor.listSub s rg)
+  let h := ThemeEditor.listRowPt s1
+  let (t, sub) := view s1
+  let mut bad : Array String := #[]
+  let mut n := 0
+  for y in [lb.y + 2, lb.y + 3 * h + 2, lb.y + lb.h / 2, lb.y + lb.h - 2 * h, lb.y + lb.h - 2] do
+    let k := RowScroll.rowAt lb.y h sub y
+    let some want := (ThemeEditor.rows (ThDesigner.ted s1).page)[t + k]? >>= ThemeEditor.Row.sel?
+      | continue
+    n := n + 1
+    let s2 := ThPixel.clickPt s1 (lb.x + 60) y
+    if (ThDesigner.ted s2).sel != want || view s2 != view s1 then
+      bad := bad.push s!"y {y}: row {t + k}, at {view s2} want {view s1}"
+  check "designer press: after two notches a press selects the row drawn and the list stays where \
+    it is drawn" (bad.isEmpty && n ≥ 3 && sub > 0) s!"{n} presses, sub {sub}: {bad}"
+  let (s3, _) := ThDesigner.feed s1 [.key .down]
+  check "designer press: a key that moves the selection drops the wheel's view"
+    (ThDesigner.ted s3).wheelTop?.isNone ""
+
+/-- A press on the Library page after the wheel scrolled it by part of a row selects the item drawn under it and leaves the
+page where it is drawn (its first row and the part of it), on every item row the page draws, the
+one shown in part at the bottom too. -/
+def libraryPress (check : Check) : IO Unit := do
+  let (items, _) ← LeanTests.Library.shipped
+  let s := R6B5aHit.run1 (R6B5aHit.scene 1440 900 #["/w/a.lean"]) .libraryOpen
+  let s := R6B5aHit.runE s [.app (.libraryScanned
+    { items, dir := "/lib", lean := "4.35.0", books := #["reference"] })]
+  let some r := PxLibrary.area? s | check "library press: the page in points" false ""
+  let view (s : State) : Nat × Nat :=
+    let h := (Library.area (layout s)).h
+    (Library.top s h, Library.subShown s h)
+  -- notches until the page is scrolled by part of a row
+  let mut s1 := s
+  for _ in [0:4] do
+    s1 := R6B5aHit.settle (update s1 (.mouse (at_ s1 .wheelDown (r.x + 100) (r.y + 100)))).1
+    if (view s1).2 > 0 then break
+  let mut bad : Array String := #[]
+  let mut n := 0
+  for pl in PxLibrary.placed s1 r do
+    let some i := pl.row.item? | continue
+    -- a point of the row that is drawn (the top row may start above the page)
+    let y := max pl.box.y r.y + 2
+    if y ≥ r.y + r.h then continue
+    n := n + 1
+    let s2 := ev s1 .press (pl.box.x + 4) y
+    let s2 := R6B5aHit.settle (update s2 (.mouse (at_ s2 .release (pl.box.x + 4) y))).1
+    if Library.selected? s2 != some i || view s2 != view s1 then
+      bad := bad.push s!"y {y}: item {Library.selected? s2} want {i}, at {view s2} want {view s1}"
+  check "library press: after the wheel a press selects the item drawn and the page stays where it \
+    is drawn" (bad.isEmpty && n ≥ 3 && (view s1).2 > 0) s!"{n} presses, {view s1}: {bad}"
+
 /-- A pointer event of `kind` at window point (`x`, `y`) as the back end hands it over (the shell
 maps it with the frame drawn last). -/
 def raw (kind : MouseKind) (x y : Nat) : Mouse :=
@@ -440,6 +509,8 @@ def run (check : Check) : IO Unit := do
   sliders check
   overlays check
   listPress check
+  designerPress check
+  libraryPress check
   batches check
   pickAfterNotch check
 

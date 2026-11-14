@@ -293,8 +293,9 @@ structure ThemeEditorState where
   flagsCol : Nat := 0
   /-- A grid drag is in progress (the GUI's mouse drag). -/
   dragging : Bool := false
-  /-- The first list row set by the wheel (`ThemeEditor.listTop` honours it); a key or a
-  press that moves the selection, and opening the picker, clear it. -/
+  /-- The first list row set by the wheel (`ThemeEditor.listTop` honours it); a key that moves
+  the selection, and opening the picker, clear it; a press on a drawn row keeps it
+  (`State.holdListView`). -/
   wheelTop? : Option Nat := none
   /-- With pixel chrome, the points of the wheel's first list row scrolled out above the list
   (below a row's height; read only while `wheelTop?` holds a row). -/
