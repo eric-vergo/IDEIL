@@ -114,7 +114,11 @@ tag := "api-Ideil.Project.Serve-defs"
 
 {apiDecl Ideil.Project.Serve.deadlineMs}
 
+{apiDecl Ideil.Project.Serve.maxHeadBytes}
+
 {apiDecl Ideil.Project.Serve.readHead}
+
+{apiDecl Ideil.Project.Serve.answerHead}
 
 {apiDecl Ideil.Project.Serve.serveConn}
 

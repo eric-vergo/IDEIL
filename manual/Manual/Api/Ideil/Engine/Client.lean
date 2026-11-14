@@ -65,6 +65,10 @@ tag := "api-Ideil.Engine.Client-defs"
 
 {apiDecl Ideil.Engine.Client.Link.watchExit}
 
+{apiDecl Ideil.Engine.Client.writeDeadlineMs}
+
+{apiDecl Ideil.Engine.Client.Link.watchWrites}
+
 {apiDecl Ideil.Engine.Client.Link.awaitExit}
 
 {apiDecl Ideil.Engine.Client.exitSuffix}

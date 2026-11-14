@@ -51,6 +51,8 @@ tag := "api-Ideil.UI.EngineBridge.Poll-defs"
 
 {apiDecl Ideil.UI.EngineBridge.workerRestartedMessage}
 
+{apiDecl Ideil.UI.EngineBridge.stoppedGoalsNote}
+
 {apiDecl Ideil.UI.EngineBridge.memoryPollMs}
 
 {apiDecl Ideil.UI.EngineBridge.upkeepMs}

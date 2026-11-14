@@ -52,6 +52,12 @@ tag := "api-Ideil.Project.Engines-defs"
 
 {apiDecl Ideil.Project.ownLean}
 
+{apiDecl Ideil.Project.serverCwd}
+
+{apiDecl Ideil.Project.serverEnv}
+
+{apiDecl Ideil.Project.missingWarning}
+
 {apiDecl Ideil.Project.createExternal}
 
 {apiDecl Ideil.Project.withCheck}

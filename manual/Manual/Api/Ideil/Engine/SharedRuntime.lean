@@ -59,11 +59,15 @@ tag := "api-Ideil.Engine.SharedRuntime-defs"
 
 {apiDecl Ideil.Engine.SharedRuntime.findShared}
 
+{apiDecl Ideil.Engine.SharedRuntime.loaderEnv}
+
 {apiDecl Ideil.Engine.SharedRuntime.broken}
 
 {apiDecl Ideil.Engine.SharedRuntime.noted}
 
 {apiDecl Ideil.Engine.SharedRuntime.noteOnce}
+
+{apiDecl Ideil.Engine.SharedRuntime.launchReason}
 
 {apiDecl Ideil.Engine.SharedRuntime.noteLaunchFailure}
 

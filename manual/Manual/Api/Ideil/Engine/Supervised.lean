@@ -85,6 +85,8 @@ tag := "api-Ideil.Engine.Supervised-defs"
 
 {apiDecl Ideil.Engine.Supervised.replay}
 
+{apiDecl Ideil.Engine.Supervised.lostMessagesDiag}
+
 {apiDecl Ideil.Engine.Supervised.spawn}
 
 {apiDecl Ideil.Engine.Supervised.respawn}

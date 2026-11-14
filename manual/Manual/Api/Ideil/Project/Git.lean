@@ -43,6 +43,10 @@ tag := "api-Ideil.Project.Git-defs"
 
 {apiDecl Ideil.Project.Git.guardedArgs}
 
+{apiDecl Ideil.Project.Git.envCleared}
+
+{apiDecl Ideil.Project.Git.callEnv}
+
 {apiDecl Ideil.Project.Git.spawn}
 
 {apiDecl Ideil.Project.Git.git}

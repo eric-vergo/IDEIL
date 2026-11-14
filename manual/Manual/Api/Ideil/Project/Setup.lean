@@ -53,6 +53,8 @@ tag := "api-Ideil.Project.Setup-defs"
 
 {apiDecl Ideil.Project.lookupEnv}
 
+{apiDecl Ideil.Project.lakeRunEnv}
+
 {apiDecl Ideil.Project.lakeEnv}
 
 {apiDecl Ideil.Project.lakePackageDirName}
@@ -64,6 +66,8 @@ tag := "api-Ideil.Project.Setup-defs"
 {apiDecl Ideil.Project.manifestPackageDirs}
 
 {apiDecl Ideil.Project.lakefilePathRequires}
+
+{apiDecl Ideil.Project.manifestProbeBytes}
 
 {apiDecl Ideil.Project.includesPackage}
 

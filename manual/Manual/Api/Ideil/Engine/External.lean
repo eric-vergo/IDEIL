@@ -32,6 +32,8 @@ tag := "api-Ideil.Engine.External-types"
 
 {apiDecl Ideil.Engine.External.Conn}
 
+{apiDecl Ideil.Engine.External.Stop}
+
 {apiDecl Ideil.Engine.External.DocInfo}
 
 {apiDecl Ideil.Engine.External.Reply}
@@ -42,6 +44,8 @@ tag := "api-Ideil.Engine.External-types"
 %%%
 tag := "api-Ideil.Engine.External-defs"
 %%%
+
+{apiDecl Ideil.Engine.External.DocInfo.crashed}
 
 {apiDecl Ideil.Engine.External.DocInfo.remember}
 
@@ -54,6 +58,8 @@ tag := "api-Ideil.Engine.External-defs"
 {apiDecl Ideil.Engine.External.contentModified}
 
 {apiDecl Ideil.Engine.External.methodNotFound}
+
+{apiDecl Ideil.Engine.External.workerGoneCodes}
 
 {apiDecl Ideil.Engine.External.currentDoc?}
 
@@ -71,9 +77,9 @@ tag := "api-Ideil.Engine.External-defs"
 
 {apiDecl Ideil.Engine.External.recoverEveryMs}
 
-{apiDecl Ideil.Engine.External.resend}
+{apiDecl Ideil.Engine.External.sendAgain}
 
-{apiDecl Ideil.Engine.External.callDoc}
+{apiDecl Ideil.Engine.External.resend}
 
 {apiDecl Ideil.Engine.External.docPosParams}
 
@@ -82,6 +88,20 @@ tag := "api-Ideil.Engine.External-defs"
 {apiDecl Ideil.Engine.External.DocInfo.withDiagnostics}
 
 {apiDecl Ideil.Engine.External.handleDiagnostics}
+
+{apiDecl Ideil.Engine.External.stopProbeMs}
+
+{apiDecl Ideil.Engine.External.crashLoopMs}
+
+{apiDecl Ideil.Engine.External.probeStopped}
+
+{apiDecl Ideil.Engine.External.reportStopped}
+
+{apiDecl Ideil.Engine.External.stoppedReason}
+
+{apiDecl Ideil.Engine.External.callDocWith}
+
+{apiDecl Ideil.Engine.External.callDoc}
 
 {apiDecl Ideil.Engine.External.handleProgressOf}
 
@@ -99,6 +119,8 @@ tag := "api-Ideil.Engine.External-defs"
 
 {apiDecl Ideil.Engine.External.busyProgress}
 
+{apiDecl Ideil.Engine.External.fatalProgress}
+
 {apiDecl Ideil.Engine.External.progressEveryMs}
 
 {apiDecl Ideil.Engine.External.handleBody}
@@ -111,9 +133,13 @@ tag := "api-Ideil.Engine.External-defs"
 
 {apiDecl Ideil.Engine.External.kill}
 
+{apiDecl Ideil.Engine.External.stoppedReadingNote}
+
 {apiDecl Ideil.Engine.External.spawn}
 
 {apiDecl Ideil.Engine.External.sendOpen}
+
+{apiDecl Ideil.Engine.External.forgetCrashes}
 
 {apiDecl Ideil.Engine.External.updateText}
 
@@ -140,6 +166,8 @@ tag := "api-Ideil.Engine.External-defs"
 {apiDecl Ideil.Engine.External.restart}
 
 {apiDecl Ideil.Engine.External.memorySampleMs}
+
+{apiDecl Ideil.Engine.External.treeRssKb}
 
 {apiDecl Ideil.Engine.External.sampleRss}
 

@@ -37,4 +37,6 @@ tag := "api-Ideil.UI.EngineBridge.Goals-defs"
 
 {apiDecl Ideil.UI.EngineBridge.goalsStep}
 
+{apiDecl Ideil.UI.EngineBridge.stoppedErr}
+
 {apiDecl Ideil.UI.EngineBridge.pollGoals}

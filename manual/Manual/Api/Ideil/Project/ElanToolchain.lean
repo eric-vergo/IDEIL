@@ -49,11 +49,21 @@ tag := "api-Ideil.Project.ElanToolchain-defs"
 
 {apiDecl Ideil.Project.ElanToolchain.resolveChannel}
 
+{apiDecl Ideil.Project.ElanToolchain.resolve}
+
+{apiDecl Ideil.Project.ElanToolchain.installedIn}
+
+{apiDecl Ideil.Project.ElanToolchain.resolveName}
+
 {apiDecl Ideil.Project.ElanToolchain.Pick}
 
 {apiDecl Ideil.Project.ElanToolchain.pickOf}
 
 {apiDecl Ideil.Project.ElanToolchain.pickFor}
+
+{apiDecl Ideil.Project.ElanToolchain.settingsMax}
+
+{apiDecl Ideil.Project.ElanToolchain.readToolchainFile}
 
 {apiDecl Ideil.Project.ElanToolchain.forDirIn}
 
