@@ -61,7 +61,9 @@ DM3, FX-PV: merged (`/tmp/ideil-merged/`). Sources: `/tmp/ideil-qa/QA-BN-result.
       `builds shipped_image` three more times: 2/0 each; `/Volumes` unchanged. The old script under
       the watcher was not run (it mounts under /Volumes; QA-BN's record shows it).
 - [ ] 8. (item 3) dialog bodies wrapped by measured width; the Verify table.
-- [ ] 9. (item 7) Update dialog names tabs with unsaved changes.
+- [x] 9. (item 7) Update names the book's open tabs with unsaved changes (`State.dirtyUnder` on the
+      download's folder, `Library.dirtyLine`: up to three names, then a count; "the tab keeps
+      them, and Save asks before it writes over the new copy"). Library 75/0 (+2).
 - [ ] 10. Light gate; main merged; digests re-recorded.
 
 ## Docs to write

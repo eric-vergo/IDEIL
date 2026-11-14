@@ -254,6 +254,21 @@ def reducer (check : Check) : IO Unit := do
   check "Library Update, with a Trash: the dialog says the copy goes there and can be restored"
     ((body ut).any (·.contains "goes to the Trash; you can restore it") &&
       !(body ut).any (·.contains "permanently") && ut.dialog?.any (·.sel == 1)) s!"{body ut}"
+  -- a file of the book open with unsaved changes (and one saved, and one of another folder): the
+  -- dialog names the one, as the Explorer's delete question does
+  let tab (p : String) (dirty : Bool) : EditorDoc :=
+    { buf := Buffer.ofString "x\n", doc := { path := p, dirty, existed := true } }
+  let id := { i with trashOn := true, docs := i.docs ++ #[tab "/lib/mil/C01.lean" true,
+    tab "/lib/mil/C02.lean" false, tab "/lib/milk/C03.lean" true] }
+  let (ud, _) := keys id [.right, .enter]
+  check "Library Update: the open tabs of the book with unsaved changes are named"
+    ((body ud).any (·.startsWith "Unsaved changes in C01.lean: the tab keeps them, and Save asks") &&
+      !(body ud).any (·.contains "C02.lean") && !(body ud).any (·.contains "C03.lean") &&
+      !(body ut).any (·.startsWith "Unsaved changes")) s!"{body ud}"
+  check "Library Update: four such tabs, three named and a count"
+    (Library.dirtyLine #["a", "b", "c", "d"] ==
+      some "Unsaved changes in a, b, c and 1 more: the tabs keep them, and Save asks before it \
+        writes over the new copy." && Library.dirtyLine #[] == none) ""
   let (rmt, _) := keys { i with trashOn := true } [.right, .right, .enter]
   let (rmt2, cs) := pressButton rmt "Move to Trash"
   let (rmt3, _) := evs rmt2 [.app (.libraryDone "mil" .remove true "moved to the Trash")]
