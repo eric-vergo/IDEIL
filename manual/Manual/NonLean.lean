@@ -1978,7 +1978,10 @@ file := "QA-and-review-tools"
   `pane_trackpad_60_lines`, `pane_script`, `notches_at`, `cursor_at`, `pane_completion_lines`,
   `pane_completion_tp_lines`, `pane_completion_tp60_lines`, `pane_build_lines`,
   `pane_build_tp_lines`, `pane_build_tp60_lines`, `pane_library_lines`, `pane_library_tp_lines`,
-  `pane_library_tp60_lines`, `smooth_lines`, `smooth_idle_lines`.
+  `pane_library_tp60_lines`, `smooth_lines`, `smooth_idle_lines`, `ready_at`, `target_at`,
+  `pane_outline_lines`, `pane_outline_tp_lines`, `pane_outline_tp60_lines`, `pane_keyref_lines`,
+  `pane_keyref_tp_lines`, `pane_keyref_tp60_lines`, `pane_scratch_lines`, `pane_scratch_tp_lines`,
+  `pane_scratch_tp60_lines`, `pane_hover_lines`, `pane_hover_tp_lines`, `pane_hover_tp60_lines`.
 
 : `docs/qa/round7/tools/r_keys.sh` (code)
 
