@@ -542,9 +542,9 @@ c_objects objcDeprToolchain
 /-- Eleven of the GUI's objects in one static archive, linked into both builds (the math renderer
 and its in-memory images, the web navigation delegate and the web tabs' event queue, the live
 resize, the cell run queue, the frame's end with the frame trace, the frame's pace and event poll,
-the pointer, the system's appearance, the chrome op store's replay). `moreLinkObjs` takes a `#[…]` literal of targets, which
-stops elaborating past 32 entries; the executables' literals hold 32, so further objects go in
-here. -/
+the pointer, the system's appearance, the chrome op store's replay). `moreLinkObjs` takes a `#[…]`
+literal of targets, which stops elaborating past 32 entries; the executables' literals hold 32, so
+further objects go in here. -/
 target ideil_gui_extra_a pkg : System.FilePath := do
   let os := #[← ideil_gui_math_o.fetch, ← ideil_gui_imgmem_o.fetch, ← ideil_gui_webview5_o.fetch,
     ← ideil_gui_live_o.fetch, ← ideil_gui_runq_o.fetch, ← ideil_gui_trace_o.fetch,

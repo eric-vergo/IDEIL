@@ -167,14 +167,14 @@ The chrome is a store of drawing ops in window points, replayed over every frame
 /-- The op store's entries, its pool bytes and the ops it dropped since it was last cleared (it
 grows as a frame needs, up to `Ideil.UI.PxFrame.opMax` ops). -/
 @[extern "ideil_gui_px_stats"] opaque rlPxStats : IO (Array UInt32)
-/-- Appends one chrome op (dropped, and counted, when the store cannot grow). `kind` 0 a filled rectangle (`a b c d`
-= x y w h, `e` the corner radius), 1 its outline (`f` the thickness), 2 a line from (`a`, `b`) to
-(`c`, `d`) `e` thick, 4 Codicon `s` at (`a`, `b`) `c` points square, 5 clip to `a b c d`, 6 the
-clip removed, 7 the place of the cell tiles among the ops, 8 a soft shadow (`e` radius, `f`
-blur), all in points; in hundredths of a point, each word a signed 32-bit number (`subWord`): 10 a
-rule (`a b c d`), 11 the glyph of code point `s` with its baseline origin at (`a`, `b`), em `c`,
-face `d`, mirrored when `e` is 1, 12 the canvas cells (`a`, `b`, `c`, `d`) at (`e`, `f`), 13 the
-next op moved by (`a`, `b`). Main thread. -/
+/-- Appends one chrome op (dropped, and counted, when the store cannot grow). `kind` 0 a filled
+rectangle (`a b c d` = x y w h, `e` the corner radius), 1 its outline (`f` the thickness), 2 a line
+from (`a`, `b`) to (`c`, `d`) `e` thick, 4 Codicon `s` at (`a`, `b`) `c` points square, 5 clip to `a
+b c d`, 6 the clip removed, 7 the place of the cell tiles among the ops, 8 a soft shadow (`e`
+radius, `f` blur), all in points; in hundredths of a point, each word a signed 32-bit number
+(`subWord`): 10 a rule (`a b c d`), 11 the glyph of code point `s` with its baseline origin at (`a`,
+`b`), em `c`, face `d`, mirrored when `e` is 1, 12 the canvas cells (`a`, `b`, `c`, `d`) at (`e`,
+`f`), 13 the next op moved by (`a`, `b`). Main thread. -/
 @[extern "ideil_gui_px_op"] opaque rlPxOp (kind a b c d e f color s : UInt32) : IO Unit
 /-- Makes glyph face `face` (3 to 31) the font file at `path`, `""`: none (`c/ideil_gui_subpt.c`).
 Main thread. -/

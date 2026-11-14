@@ -682,8 +682,8 @@ where
           cur := cur.push (src, mathFailStyle th)
           if sp.stopLine != i then
             -- a formula over lines: the rest of it on the lines of its own
-            out := out.push { ln cur with spans, breaks, role := if out.isEmpty then .message d.severity
-              else .plain }
+            let role := if out.isEmpty then LineRole.message d.severity else .plain
+            out := out.push { ln cur with spans, breaks, role }
             for j in [i + 1:sp.stopLine] do
               out := out.push (ln #[("     " ++ ls[j]!, mathFailStyle th)])
             let lc := (ls.getD sp.stopLine "").toList.toArray
@@ -723,8 +723,8 @@ where
         if !rest.isEmpty then cur := cur.push (rest, {})
         let blank := cur.all (·.1.trimAscii.isEmpty) && spans.isEmpty
         if !(blank && !out.isEmpty && col > 0) then
-          out := out.push { ln cur with spans, breaks, role := if out.isEmpty then .message d.severity
-            else .plain }
+          let role := if out.isEmpty then LineRole.message d.severity else .plain
+          out := out.push { ln cur with spans, breaks, role }
         cur := #[("     ", {})]
         spans := #[]
         breaks := #[]
@@ -802,8 +802,8 @@ def cellsOf (cs : List (Char × Style)) (fill : Style) (width : Nat) : Array Cel
 /-- Screen rows of one logical line, wrapped with `wrapLine`'s algorithm, and the
 hoverable spans of each row as `[c0, c1)` cell columns (a span that wraps is on both rows).
 A formula's cells (`SpanRef.isMath`) are parted only at its `Line.breaks`; a formula wider than a
-row that cannot break there is on one row, its cells past the row cut. Each row's piece of a formula has its first cell's
-offset in the formula in `SpanRef.col`. -/
+row that cannot break there is on one row, its cells past the row cut. Each row's piece of a
+formula has its first cell's offset in the formula in `SpanRef.col`. -/
 def wrapLineCellsSpans (l : Line) (width : Nat) :
     Array (Array Cell) × Array (Array (Nat × Nat × SpanRef)) := Id.run do
   let cs :=
@@ -932,7 +932,6 @@ def build (st : InfoviewState) (th : Theme) (width : Nat) :
 text and the formulas of messages (`hoverSpans` keeps the hoverable ones). -/
 def rowSpans (st : InfoviewState) (width : Nat) : Array (Array (Nat × Nat × SpanRef)) :=
   (buildShape st width).spans
-
 
 /-- The hoverable spans of row `i` (its goal text's; not the formulas'). -/
 def hoverSpans (st : InfoviewState) (width i : Nat) : Array (Nat × Nat × SpanRef) :=

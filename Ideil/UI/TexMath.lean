@@ -277,7 +277,8 @@ def Sized.piece (z : Sized) (x0 x1 : Nat) : Array ChromeOp :=
   let x1 : Int := x1
   let inside (x : Int) : Bool := x0 ≤ x && x < x1
   z.ops.filterMap fun
-    | .glyph x y ch f size c m a => if inside x then some (.glyph (x - x0) y ch f size c m a) else none
+    | .glyph x y ch f size c m a =>
+      if inside x then some (.glyph (x - x0) y ch f size c m a) else none
     | .rule x y w h c a =>
       if inside (x + (w : Int) / 2) then some (.rule (x - x0) y w h c a) else none
     | .bitmap k x y w h c a => if inside x then some (.bitmap k (x - x0) y w h c a) else none

@@ -109,7 +109,7 @@ private def storeChecks (check : Check) : IO Unit := do
   let deep ← fixture "Deep.lean"
   let s := gui deep "/w/Deep.lean" 1100 640
   let f := Draw.frame s
-  check "store: Deep.lean at 1100 × 640: the tab, the side bar and the status bar after its formulas"
+  check "store: Deep.lean at 1100 × 640: the tab, the side bar, the status bar after its formulas"
     (PxFrame.storeUse f.chrome > Draw.opStore && chromeKept f #["Deep.lean", "Ln 1, Col 1"])
     s!"{PxFrame.storeUse f.chrome} entries, \
       {(texts f).filter (·.1 > lastFormulaOp f) |>.map (·.2) |>.filter (· != "")}"
@@ -123,7 +123,8 @@ private def storeChecks (check : Check) : IO Unit := do
   -- a frame past the store's last entry: the ops past it are counted as dropped (`store` probe)
   let before ← IdeilGui.storeDropped.get
   let big : Screen :=
-    { Screen.blank 10 2 with chrome := Array.replicate (PxFrame.opMax + 7) (.rect 0 0 1 1 .default) }
+    { Screen.blank 10 2 with
+      chrome := Array.replicate (PxFrame.opMax + 7) (.rect 0 0 1 1 .default) }
   IdeilGui.noteStore b big
   let (_, _, d) ← IdeilGui.storeLast.get
   let total ← IdeilGui.storeDropped.get
@@ -200,7 +201,8 @@ private def editorChecks (check : Check) : IO Unit := do
       tried := tried + 1
       match afterText? s l with
       | some (rows, (_, fs), _) =>
-        let txt := String.join (rows.toList.map fun (_, _, cs) => String.ofList (cs.toList.map (·.ch)))
+        let txt := String.join (rows.toList.map fun (_, _, cs) =>
+          String.ofList (cs.toList.map (·.ch)))
         check s!"editor: the partly shown row at {hgt} points (scrolled {sub}) shows its formulas"
           (!txt.contains '$' && !fs.isEmpty) txt
       | none => check s!"editor: the row after the text at {hgt} points" false ""
@@ -214,7 +216,7 @@ private def blankCell (c : Cell) : Bool := c.ch == ' ' || c.ch == '\u00A0'
 /-- The formulas of `scr` inside the column range `[x0, x1)`, and what is wrong with them: text in
 a formula's rectangle; an inline formula whose pieces do not draw each of its ops exactly once; a
 display formula drawn more than once. -/
-private def paneFaults (s : State) (scr : Screen) (x0 x1 : Nat) : Array FormulaDraw × Array String :=
+private def paneFaults (scr : Screen) (x0 x1 : Nat) : Array FormulaDraw × Array String :=
   Id.run do
   let fs := scr.formulas.filter fun d => x0 ≤ d.x && d.x < x1
   let mut bad : Array String := #[]
@@ -222,11 +224,18 @@ private def paneFaults (s : State) (scr : Screen) (x0 x1 : Nat) : Array FormulaD
     for r in [d.y:d.y + d.h] do
       let cs := (scr.cells.getD r #[]).extract d.x (min (d.x + d.w) x1)
       if !cs.all blankCell then
-        bad := bad.push s!"text in the formula at ({d.x}, {r}): {String.ofList (cs.toList.map (·.ch))}"
+        let txt := String.ofList (cs.toList.map (·.ch))
+        bad := bad.push s!"text in the formula at ({d.x}, {r}): {txt}"
   for d in fs.filter (·.place == 2) do
-    if (fs.filter fun e => e.place == 2 && e.ops.size == d.ops.size && e.ascent == d.ascent).size > 1 then
+    let same := fs.filter fun e =>
+      e.place == 2 && e.ops.size == d.ops.size && e.ascent == d.ascent
+    if same.size > 1 then
       bad := bad.push s!"a display formula drawn more than once at row {d.y}"
   return (fs, bad)
+
+/-- Formula draws sorted by row, then column. -/
+private def inRowOrder (fs : Array FormulaDraw) : Array FormulaDraw :=
+  fs.qsort fun a b => a.y < b.y || (a.y == b.y && a.x < b.x)
 
 /-- Whether `a` occurs in `b` as a run of consecutive elements. -/
 private def runIn (a b : Array (Char × Nat)) : Bool :=
@@ -245,10 +254,10 @@ private def paneChecks (check : Check) : IO Unit := do
     let (s, _) := s.openPreview false
     let s := R6B5aHit.settle s
     let scr := render s s.cols s.rows
-    let (fs, bad) := paneFaults s scr 0 s.cols
+    let (fs, bad) := paneFaults scr 0 s.cols
     -- the long sum: its pieces' glyphs, in row order, are the whole formula's, each once
     let whole := (s.texSized? sum false).map (glyphSeq ·.ops)
-    let pieces := (fs.filter fun d => d.place != 2).qsort (fun a b => a.y < b.y || (a.y == b.y && a.x < b.x))
+    let pieces := inRowOrder (fs.filter fun d => d.place != 2)
     let seq := pieces.foldl (fun acc d => acc ++ glyphSeq d.ops) #[]
     let sumOnce := whole.any fun g => runIn g seq
     -- seven inline formulas, the long sum broken over rows at the narrower width
@@ -275,9 +284,9 @@ private def paneChecks (check : Check) : IO Unit := do
   let s := PaneMath.infoState #[msg]
   let rc := (layout s).infoview
   let scr := render s s.cols s.rows
-  let (fs, bad) := paneFaults s scr rc.x (rc.x + rc.w)
+  let (fs, bad) := paneFaults scr rc.x (rc.x + rc.w)
   let whole := (s.texSized? (sum ++ " + " ++ sum) false).map (glyphSeq ·.ops)
-  let pieces := (fs.filter fun d => d.place != 2).qsort (fun a b => a.y < b.y || (a.y == b.y && a.x < b.x))
+  let pieces := inRowOrder (fs.filter fun d => d.place != 2)
   let seq := pieces.foldl (fun acc d => acc ++ glyphSeq d.ops) #[]
   check "panes: the infoview draws each formula once, the long one broken over rows, no text in a \
       formula's rectangle"
@@ -293,7 +302,8 @@ private def paneChecks (check : Check) : IO Unit := do
   let ls := Markdown.render "a bad $\\eps$ here" 60 th {} (some look)
   let segs := ls.flatMap (·.segs)
   check "panes: Markdown.render shows a rejected formula's source in the error style, not ε"
-    (segs.any fun (t, st) => t == "$\\eps$" && st.fg == (th.diag .error).fg && st.underline) s!"{segs.map (·.1)}"
+    (segs.any fun (t, st) => t == "$\\eps$" && st.fg == (th.diag .error).fg && st.underline)
+    s!"{segs.map (·.1)}"
 
 /-! ## 4. Advances of glyphs KaTeX's faces lack -/
 
@@ -335,8 +345,8 @@ private def advanceChecks (check : Check) : IO Unit := do
         m.insert (f, c) (some (Stub.stubAdvance c))
       match TexMath.layout tex false adv with
       | .ok l =>
-        check s!"advances: {tex}: glyphs its faces lack, laid out at their fonts' advances, overlap \
-            nothing" (!l0.exact && !l0.missing.isEmpty && l.missing.isEmpty &&
+        check s!"advances: {tex}: glyphs its faces lack, laid out at their fonts' advances, \
+            overlap nothing" (!l0.exact && !l0.missing.isEmpty && l.missing.isEmpty &&
               (overlaps l.dl adv).isEmpty) s!"{l0.missing} {overlaps l.dl adv}"
         if !(overlaps l0.dl adv).isEmpty then fixed := fixed + 1
       | .error e => check s!"advances: {tex} lays out" false e

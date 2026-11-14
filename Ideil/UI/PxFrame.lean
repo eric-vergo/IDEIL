@@ -421,8 +421,11 @@ def screen (s : State) (scr : Screen) (l : Layout := layout s) (embeds : Array E
   let rest := placed.flatMap (fun (e, r) => clipRun e r (opRuns e.frame).2) ++
     PxChrome.ops s l ++ scr.decos.flatMap decoOf ++ borderOps s p ++
     PxChrome.overlayOps s l ++ PxChrome.caretOps s l ++ part.getD #[]
-  let fixed := storeUse under + 1 + storeUse rest
-  let (fops, cut) := formulaRun (scr.formulas.map (formulaOps p pts vts)) (opMax - min opMax fixed)
+  let ofs := scr.formulas.map (formulaOps p pts vts)
+  -- an op takes at most two entries: only a frame that might not fit is counted entry by entry
+  let most := 2 * (under.size + 1 + rest.size + ofs.foldl (· + ·.size) 0)
+  let (fops, cut) := if most ≤ opMax then (ofs.flatten, 0) else
+    formulaRun ofs (opMax - min opMax (storeUse under + 1 + storeUse rest))
   let chrome := under ++ #[ChromeOp.tiles] ++ fops ++ rest
   let scr := placed.foldl (fun h (e, r) => blitCells h e.frame r) scr
   let images := scr.images.map fun d =>

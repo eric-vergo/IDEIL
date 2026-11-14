@@ -65,7 +65,10 @@ LEAN_EXPORT lean_obj_res ideil_gui_glyph_advance(uint32_t face, uint32_t cp, lea
        if (e->adv >= 0) r = (uint32_t)(e->adv / 16.0f * 100000 + 0.5f););
   return lean_io_result_mk_ok(lean_box_uint32(r));
 }
-/* The ops under the tiles; the ops over them (all, without a marker). */
-void ideil_gui_replay_px_under(float k) { g_ops = ideil_gui_px_store(&g_nops, &g_pool); int m = marker(); if (m > 0) replay(k, 0, m); }
-void ideil_gui_replay_px(float k) { g_ops = ideil_gui_px_store(&g_nops, &g_pool); replay(k, marker() + 1, g_nops); }
+void ideil_gui_replay_px_under(float k) {  /* the ops under the tiles */
+  g_ops = ideil_gui_px_store(&g_nops, &g_pool); int m = marker(); if (m > 0) replay(k, 0, m);
+}
+void ideil_gui_replay_px(float k) {  /* the ops over the tiles (all, without a marker) */
+  g_ops = ideil_gui_px_store(&g_nops, &g_pool); replay(k, marker() + 1, g_nops);
+}
 #endif
