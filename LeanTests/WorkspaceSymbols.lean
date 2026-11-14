@@ -389,6 +389,34 @@ def freshTests (ck : Check) (root : System.FilePath) : IO Unit := do
   finally
     try IO.FS.removeFile link catch _ => pure ()
 
+/-- A large paste into the pickers: the workspace-symbol picker reads a query only up to
+`FuzzyScore.maxQueryLen` characters, prepared once for all its rows, and ranks as it would the
+query's first part; Go to File's scorer gives up on a query longer than the candidate at once.
+Both answer 1,000 rows for a 300,000-character paste well inside a second (the bound is reported
+not comparable above the core-count load). -/
+def pasteTests (ck : Check) : IO Unit := do
+  let items : Array PickItem := (Array.range 1000).map fun i =>
+    { label := s!"Complex.weierstrassFactor_lemma_{i}", detail := s!"P/Analysis/File{i % 37}.lean" }
+  -- built at run time (a constant paste would be computed once, before the measurement)
+  let salt := (← IO.monoMsNow) % 2
+  let paste := String.join (List.replicate (30000 + salt) "zeta bound")
+  let cut := (paste.take FuzzyScore.maxQueryLen).toString
+  ck "picker paste: a long query ranks as its first part"
+    (QuickPick.wsRank paste items == QuickPick.wsRank cut items &&
+     (FuzzyScore.symbolQuery paste).whole.original.length == FuzzyScore.maxQueryLen) ""
+  let (n, ms, _) ← LeanTests.Support.timedPure fun _ => (QuickPick.wsRank paste items).size
+  LeanTests.Support.loadBoundCheck ck
+    "picker paste: 1,000 workspace symbols ranked for a 300,000-character paste within 1 s"
+    (ms ≤ 1000) s!"{ms} ms, {n} rows"
+  let paths := (Array.range 1000).map fun i => s!"PrimeNumberTheoremAnd/Mathlib/File{i}.lean"
+  let (m, ms2, _) ← LeanTests.Support.timedPure fun _ => (Fuzzy.rank paste paths true).size +
+    (Fuzzy.rank paste paths).size
+  ck "picker paste: Go to File's scorer matches no path shorter than the query"
+    (m == 0 && (Fuzzy.rank "File7.lean" paths true).size > 0) s!"{m}"
+  LeanTests.Support.loadBoundCheck ck
+    "picker paste: 1,000 paths ranked for a 300,000-character paste within 1 s"
+    (ms2 ≤ 1000) s!"{ms2} ms"
+
 /-- The main thread's part of an answer: ranking the server's 1,000 rows for a query with VS Code's
 scorer (`QuickPick.wsRank`, run on every key typed while the picker is open) stays under 16 ms (a
 frame at 60 Hz). The process's CPU time is read in centiseconds, so each measurement ranks the
@@ -428,6 +456,7 @@ def run (ck : Check) : IO Unit := do
     reducerTests ck root
     bridgeTests ck root
     freshTests ck root
+  pasteTests ck
   WorkspaceSymbols.current.set none
 
 end WorkspaceSymbols
