@@ -1067,3 +1067,6 @@ test_libs
   -- FX-BN begin
   | DialogLayoutTests DialogLayout  -- every pixel dialog's body wrapped whole, at both sizes
   -- FX-BN end
+  -- FX-FE1c begin
+  | LongLineTests LongLine  -- very long lines: frames bounded by what is shown
+  -- FX-FE1c end

@@ -160,6 +160,9 @@ import LeanTests.FolderArg
 import LeanTests.StringSequences
 import LeanTests.SettingsFiles
 import LeanTests.DialogLayout
+-- FX-FE1c begin
+import LeanTests.LongLine
+-- FX-FE1c end
 
 /-!
 # GUI slice tests
@@ -744,6 +747,9 @@ def main : IO UInt32 := units% do
   if let some code ← LeanTests.SettingsFiles.writerChild then return code
   -- the large-file and far-jump tables only (`LeanTests/LargeFileKeys.lean`, `FarJump.lean`)
   if ← FarJump.benchesAsked then return 0
+  -- FX-FE1c begin
+  if ← LongLine.benchAsked then return 0  -- the long-line table only
+  -- FX-FE1c end
   -- what each test module's `run` gets
   let ck : LeanTests.Support.Check := fun n ok d => check r n ok d
   if let some code ← thSuites r ck then return code
