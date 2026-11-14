@@ -126,8 +126,10 @@ deriving Repr, BEq, Inhabited
 structure LibraryScan where
   /-- The catalogue's items. -/
   items : Array LibraryItem := #[]
-  /-- What was wrong with the catalogue (a row's line and why). -/
+  /-- What was wrong with the catalogue (a row's line and why, or why it could not be read). -/
   errors : Array String := #[]
+  /-- What could not be read in the Library's folder: a download's record (its folder and why). -/
+  folderErrors : Array String := #[]
   /-- The downloaded items. -/
   installed : Array LibraryInstalled := #[]
   /-- The Library's folder (`""`: downloads are off, `IDEIL_LIBRARY=off`). -/

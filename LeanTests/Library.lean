@@ -29,7 +29,9 @@ Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`):
    opens the trust prompt for exactly that folder, whose **Trust** records it and reads the
    Library again; Update and Remove ask first; Cancel; a link opens the browser; one download at
    a time; the keys and the mouse.
-5. **The shell** on a local `file://` repository (nothing from the network): Get at a tag, the
+5. **What cannot be read** is said (`unreadable`): a catalogue that is not UTF-8 is an error of the
+   scan, a record that is a link or too large a line of its own; neither reads as nothing.
+6. **The shell** on a local `file://` repository (nothing from the network): Get at a tag, the
    record and the size; a pinned commit that does not match keeps nothing; a ref git does not
    know keeps nothing; a cancelled fetch keeps nothing; Update to the toolchain's tag replaces
    the folder, the old copy in the Trash and its trust record dropped; Remove; a `runGit` ended by
@@ -679,8 +681,58 @@ def cancelTiming (check : Check) : IO Unit := withTempDir fun tmp => do
     ((match r with | .ok .cancelled => true | _ => false) && dt < 1000 && left.isEmpty)
     s!"{dt} ms; left {left}"
 
+/-- Run `act` with the test hook `.libraryCatalogue` reading `f` (the other hooks as before). -/
+def withCatalogue {α : Type} (f : System.FilePath) (act : IO α) : IO α := do
+  let old ← Ideil.Rt.TestHooks.table.get
+  let read (h : Ideil.Rt.TestHooks.Hook) : IO (Option String) := match h with
+    | .libraryCatalogue => pure (some f.toString)
+    | h => match old with | some t => t.read h | none => pure none
+  Ideil.Rt.TestHooks.table.set (some { read, names := (old.map (·.names)).getD #[] })
+  try act finally Ideil.Rt.TestHooks.table.set old
+
+/-- What cannot be read is said, never read as nothing: a catalogue that is not UTF-8 is an error
+of the scan (both front ends draw the scan's errors from `Library.rows`), and a download whose
+record is not a file IDEiL can read is listed with a line that says why. -/
+def unreadable (check : Check) : IO Unit := withTempDir fun tmp => do
+  let good ← IO.FS.readBinFile "mac/library/catalogue.txt"
+  let bad := tmp / "catalogue.txt"
+  IO.FS.writeBinFile bad (good.extract 0 800 ++ ⟨#[0xFF]⟩ ++ good.extract 800 good.size)
+  let sc ← withCatalogue bad Ideil.Project.Library.scan
+  let rows := (Library.rows { loaded := true, scan := sc }).filterMap fun
+    | .note t => some t | _ => none
+  check "Library scan: a catalogue that is not UTF-8 is an error naming the file, not an empty page"
+    (sc.items.isEmpty && sc.errors.size == 1 &&
+      (sc.errors[0]!.splitOn "could not be read").length == 2 &&
+      (sc.errors[0]!.splitOn bad.toString).length ≥ 2 &&
+      rows.any (·.startsWith "Catalogue: The Library catalogue")) s!"{repr sc.errors} {rows}"
+  let ok ← withCatalogue ("mac/library/catalogue.txt" : System.FilePath) Ideil.Project.Library.scan
+  check "Library scan: the shipped catalogue reads with no error" (ok.errors.isEmpty && ok.items.size > 0)
+    s!"{repr ok.errors}"
+  -- a record that is a symbolic link, and one larger than a control file
+  let item (id : String) : LibraryItem :=
+    { id, title := id, kind := .get, licence := "MIT", source := "file:///x" }
+  let lib := tmp / "lib"
+  IO.FS.createDirAll (lib / "a" / ".git"); IO.FS.createDirAll (lib / "b" / ".git")
+  IO.FS.createDirAll (lib / "c" / ".git")
+  IO.FS.writeFile (tmp / "elsewhere") "commit = x\n"
+  discard <| IO.Process.output { cmd := "ln", args := #["-s", (tmp / "elsewhere").toString,
+    (lib / "a" / ".git" / Ideil.Project.Library.recordName).toString] }
+  IO.FS.writeFile (lib / "b" / ".git" / Ideil.Project.Library.recordName)
+    (String.ofList (List.replicate 5000 'x'))
+  IO.FS.writeFile (lib / "c" / ".git" / Ideil.Project.Library.recordName) "ref = v1\n"
+  let (inst, errs) ← Ideil.Project.Library.installedScan lib #[item "a", item "b", item "c", item "d"]
+  let sc2 : LibraryScan := { items := #[item "a"], installed := inst, folderErrors := errs }
+  let rows := (Library.rows { loaded := true, scan := sc2 }).filterMap fun
+    | .note t => some t | _ => none
+  check "Library scan: a record that cannot be read lists its download with a line saying why"
+    (inst.map (·.id) == #["a", "b", "c"] && errs.size == 2 &&
+      (errs[0]!.splitOn "the record of a could not be read").length == 2 &&
+      (errs[1]!.splitOn "the record of b could not be read").length == 2 &&
+      rows.any (·.startsWith "Library folder: the record of a")) s!"{repr errs} {rows}"
+
 /-- Every check of the module. -/
 def run (check : Check) : IO Unit := do
+  unreadable check
   catalogue check
   gitSide check
   folder check
