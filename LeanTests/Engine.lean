@@ -1022,7 +1022,8 @@ pool membership through the bridge (`LeanTests.ExternalProbe`); `--external-nav 
 navigation requests against a real server (`LeanTests.ExternalNav`); `--auto-blueprint` only the
 auto-blueprint extractor's, with its fixture builds (`LeanTests.AutoBlueprint`);
 `--workspace-symbols ROOT …` the workspace symbol index of a built project and
-`--workspace-symbols-server FILE …` the server's `workspace/symbol` (`LeanTests.WorkspaceSymbolsEngine`). -/
+`--workspace-symbols-server FILE …` the server's `workspace/symbol`, `--fuzzy-score FILE` the
+port of VS Code's fuzzy score (`LeanTests.WorkspaceSymbolsEngine`). -/
 def main (args : List String) : IO UInt32 := do
   if let "--lake-reuse-probe" :: "--late" :: "--serve-precompiled" :: v :: files := args then
     return ← LeanTests.LakeReuseProbe.runLate (some (v == "true")) files
@@ -1033,6 +1034,8 @@ def main (args : List String) : IO UInt32 := do
   if let "--external-pool" :: rest := args then return ← LeanTests.ExternalProbe.runPool rest
   if let "--workspace-symbols" :: rest := args then
     return ← LeanTests.WorkspaceSymbolsEngine.probe rest
+  if let "--fuzzy-score" :: rest := args then
+    return ← LeanTests.WorkspaceSymbolsEngine.scoreProbe rest
   if let "--workspace-symbols-server" :: rest := args then
     LeanTests.Support.trustFixtureRoots
     return ← LeanTests.WorkspaceSymbolsEngine.serverProbe rest

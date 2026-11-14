@@ -82,6 +82,38 @@ def readerTests (ck : Check) (root : System.FilePath) : IO Unit := do
     (WorkspaceSymbols.declsOf? reordered.toUTF8 == some #[("W.zed", 4, 4)])
     s!"{WorkspaceSymbols.declsOf? reordered.toUTF8}"
 
+/-- (pattern, word, VS Code's score): computed by VS Code 1.145.3's own `fuzzyScore` (taken from
+its bundle) with the options its workspace symbol picker uses; `none`: no match. -/
+def vsScores : List (String × String × Option Int) := [
+  ("weierstrassFactor", "Complex.weierstrassFactor", some 26),
+  ("weierstrassFactor", "Complex.analyticOrderAt_weierstrassFactor_div_self", some 10),
+  ("rz", "riemannZeta", some (-2)), ("RZ", "riemannZeta", some (-2)),
+  ("zeta", "riemannZeta", some (-4)), ("zeta", "ZetaBounds", some 24),
+  ("io.Casti", "Irrational.natCast_div", some (-11)),
+  ("a", "Complex.HadamardThreeLines.scale", some (-18)),
+  ("c_", "NumberField.InfinitePlace.card_filter_mk_eq", some (-32)),
+  ("Feromm", "Fermat42.comm", some 11), ("inzers_ec", "riemannZeta.zeroes_rect", some (-20)),
+  ("ctanlnrasl", "RectangleIntegral.translate", some (-29)),
+  ("adu_arofeq", "AddChar.sum_eq_card_of_eq_one", some (-5)),
+  ("ns.λ.b_", "Mertens.E₂Λ.abs_le", some (-6)), ("RTENE₂AB_L", "Mertens.E₂Λ.abs_le", some 5),
+  ("Mertens.E₂Λ.abs_le", "Mertens.E₂Λ.abs_le", some 136),
+  ("meldEe.aFr", "NumberField.mixedEmbedding.hasFDerivAt_polarCoordReal_symm", some (-47)),
+  (".ouefe_e", "ZMod.mod_four_ne_three_of_sq_eq_neg_sq'", some (-43)),
+  ("xyz", "riemannZeta", none), ("zetaz", "zeta", none)]
+
+/-- The port of VS Code's scorer and the picker's order. -/
+def scoreTests (ck : Check) : IO Unit := do
+  let bad := vsScores.filter fun (p, w, want) => FuzzyScore.score? p w != want
+  ck "workspace symbols: VS Code's fuzzy score, value for value"
+    bad.isEmpty s!"{bad.map fun (p, w, want) => (p, w, want, FuzzyScore.score? p w)}"
+  ck "workspace symbols: a query of several words: the first on the name, the rest on the file"
+    ((FuzzyScore.symbolScore? "zeta bounds" "riemannZeta" "PrimeNumberTheoremAnd/ZetaBounds.lean"
+      |>.isSome) &&
+     (FuzzyScore.symbolScore? "zeta bounds" "riemannZeta" "Mathlib/Other.lean").isNone &&
+     FuzzyScore.serverQuery "zeta bounds" == "zeta" && FuzzyScore.serverQuery "zeta" == "zeta") ""
+  ck "workspace symbols: VS Code's query normalisation (spaces, quotes, *, a trailing #)"
+    (FuzzyScore.normalize "\"ze ta*\"#" == "zeta" && FuzzyScore.normalize "#" == "#") ""
+
 /-- The index on the workspace. -/
 def indexTests (ck : Check) (root : System.FilePath) : IO Unit := do
   WorkspaceSymbols.current.set none
@@ -147,12 +179,12 @@ def reducerTests (ck : Check) (root : System.FilePath) : IO Unit := do
   ck "workspace symbols: the index is asked for at once, to be read again"
     ((s.wsSymReq?.map fun r => (r.id, r.query, r.refresh, r.root)) == some (1, "", true, root))
     s!"{repr s.wsSymReq?}"
-  ck "workspace symbols: nothing typed: the hint"
-    ((q?.map (·.emptyText)) == some "Type a name to search the workspace's declarations") ""
+  ck "workspace symbols: nothing typed: VS Code's empty text"
+    ((q?.map (·.emptyText)) == some "No matching workspace symbols") ""
   let (s, _) := s.update (.key (.char 'f'))
   let (s, _) := s.update (.key (.char 'o'))
-  ck "workspace symbols: each new query is asked for"
-    ((s.wsSymReq?.map fun r => (r.id, r.query, r.refresh)) == some (3, "fo", false)) ""
+  ck "workspace symbols: each new query is asked for (the index looked at again until an answer)"
+    ((s.wsSymReq?.map fun r => (r.id, r.query, r.refresh)) == some (3, "fo", true)) ""
   ck "workspace symbols: searching until the answer comes"
     (match s.overlay with
       | some (.quickPick q) => q.emptyText == "Searching the workspace's declarations…"
@@ -172,6 +204,9 @@ def reducerTests (ck : Check) (root : System.FilePath) : IO Unit := do
   ck "workspace symbols: VS Code's order: score, then the name, then the server's order"
     ((rows s).map (·.1) == #["fo", "Fo", "W.foo", "1 module not built: its symbols are missing"])
     s!"{rows s}"
+  let (sR, _) := s.update (.key (.char 'x'))
+  ck "workspace symbols: after an answer the index is not looked at again"
+    ((sR.wsSymReq?.map fun r => (r.query, r.refresh)) == some ("fox", false)) ""
   let stale := s.applyEngineUpdate { wsSymbols := some a2 }
   ck "workspace symbols: an answer older than the one shown is dropped" (rows stale == rows s) ""
   -- Enter on `W.foo`: a file not open, its column read from the disk
@@ -315,6 +350,7 @@ def run (ck : Check) : IO Unit := do
     FindReferences.writeWorkspace root
     writeMore root
     readerTests ck root
+    scoreTests ck
     indexTests ck root
     reducerTests ck root
     bridgeTests ck root

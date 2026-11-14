@@ -97,17 +97,4 @@ def rank (query : String) (cands : Array String) (path : Bool := false) : Array 
     let lj := (cands.getD j "").length
     if li != lj then li < lj else i < j
 
-/-- Indices of the matching candidates with their scores, best first; ties: the name in lower
-case, then the original order (VS Code's order of workspace symbols: score, then name). The empty
-query keeps the original order. -/
-def rankByName (query : String) (cands : Array String) : Array (Nat × Nat) :=
-  if query.isEmpty then cands.zipIdx.map fun (_, i) => (i, 0) else
-  let lower := cands.map (·.toLower)
-  let ms := cands.zipIdx.filterMap fun (c, i) => (score query c).map fun s => (i, s)
-  ms.qsort fun (i, a) (j, b) =>
-    if a != b then a > b else
-    let li := lower.getD i ""
-    let lj := lower.getD j ""
-    if li != lj then li < lj else i < j
-
 end Ideil.UI.Fuzzy

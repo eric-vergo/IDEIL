@@ -7,6 +7,7 @@ import Ideil.Project.Engines
 import Ideil.Engine.External.Nav
 import LeanTests.Support.Check
 import LeanTests.R6B3Client
+import Ideil.UI.FuzzyScore
 
 /-!
 # Go to Symbol in Workspace: the external engine and the index on a real project
@@ -31,6 +32,10 @@ a file whose path ends with `FILE`.
 on the external engine of its project (lean-beam or plain `lean --server`), waits until it is
 checked and asks the server's `workspace/symbol` for `QUERY`; passes when `NAME` is among the
 answers in a file whose name is `FILE2`. Both probes exit with 1 when a check failed.
+
+`ideil-engine-test --fuzzy-score FILE` (`scoreProbe`): for each line `pattern<TAB>word` of `FILE`,
+prints `Ideil.UI.FuzzyScore.score?` (`-` for no match), to compare the port with VS Code's own
+`fuzzyScore` on the same lines.
 -/
 
 namespace LeanTests.WorkspaceSymbolsEngine
@@ -195,5 +200,15 @@ def serverProbe (args : List String) : IO UInt32 := do
   IO.println s!"{if ok then "PASS" else "FAIL"} workspace symbols {query} ({ms} ms, \
     {xs.size} answers): {name} in {file2}{if ok then "" else s!" — {xs.extract 0 5 |>.map (·.name)}"}"
   return if ok then 0 else 1
+
+/-- The score probe (module docstring). -/
+def scoreProbe (args : List String) : IO UInt32 := do
+  let [file] := args | IO.eprintln "fuzzy-score: FILE"; return 2
+  for l in (← IO.FS.readFile file).splitOn "\n" do
+    match l.splitOn "\t" with
+    | [p, w] =>
+      IO.println ((Ideil.UI.FuzzyScore.score? p w).map toString |>.getD "-")
+    | _ => pure ()
+  return 0
 
 end LeanTests.WorkspaceSymbolsEngine

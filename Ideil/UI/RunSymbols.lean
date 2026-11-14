@@ -22,8 +22,10 @@ Esc closes the picker where it was.
 * The engine bridge answers off the main thread (`Ideil.UI.EngineBridge.Symbols`): the external
   engine from its server's `workspace/symbol`, the other engines from the built modules'
   `.ilean` files. The answer becomes the picker's rows (`QuickPickState.withWsAnswer`): VS Code
-  sorts the server's answer by its own fuzzy score and then by name, and so does the picker
-  (`Fuzzy.rankByName`), filtering the rows it has while the next answer comes. Under them a row
+  scores the server's answer with its own fuzzy scorer and sorts it by that score and then by name,
+  and so does the picker (`QuickPick.wsRank`, `FuzzyScore`), filtering the rows it has while the
+  next answer comes. A query of several words asks the server for the first; the others match the
+  row's file (`FuzzyScore.serverQuery`, `symbolScore?`). Under the rows a row
   names the workspace's modules that are not built (their declarations are missing), or why the
   server gives no answer.
 * Enter (`openSymbol`) goes to the declaration's name, as a definition jump does (Go Back
@@ -66,11 +68,12 @@ def wsSync (s : State) : State :=
   match s.overlay with
   | some (.quickPick q) =>
     if q.effMode != .wsSymbols then s else
-    let query := q.filterText
+    -- the language server is asked for the first word of a query of several (VS Code)
+    let query := FuzzyScore.serverQuery q.filterText
     if q.wsAsked.any (·.2 == query) then s else
     let id := (s.wsSymReq?.map (·.id)).getD 0 + 1
     let req : WsRequest :=
-      { id, root := s.tree.rootOrCwd, query, refresh := q.wsAsked.isNone, live := s.wsLive }
+      { id, root := s.tree.rootOrCwd, query, refresh := q.wsGot == 0, live := s.wsLive }
     { s with wsSymReq? := some req,
              overlay := some (.quickPick { q with wsAsked := some (id, query) }) }
   | _ => s

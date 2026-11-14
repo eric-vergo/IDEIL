@@ -7,6 +7,7 @@ import Ideil.Term.Screen
 import Ideil.Term.Width
 import Ideil.UI.Theme
 import Ideil.UI.Fuzzy
+import Ideil.UI.FuzzyScore
 import Ideil.UI.KeyMap
 import Ideil.UI.PickKind
 import Ideil.UI.RowScroll
@@ -225,6 +226,22 @@ def commandItems (gui : Bool := false) (mru : Array String := #[]) : Array PickI
   let others := ((Command.all.filter shown).filter fun c => !recent.contains c).map item
   firsts ++ others.modify 0 (tag · "other commands")
 
+/-- The workspace symbols that match query `q`, as VS Code's picker orders them: its fuzzy score
+(`FuzzyScore.symbolScore?`), then the name in lower case, the name, the file, the server's order
+(`compareSymbols` after `getWorkspaceSymbols`' order); the empty query lists nothing. -/
+def wsRank (q : String) (items : Array PickItem) : Array (Nat × Nat) :=
+  if q.isEmpty then #[] else
+  let scored := items.zipIdx.filterMap fun (it, i) =>
+    (FuzzyScore.symbolScore? q it.label it.detail).map fun sc => (i, sc, it.label.toLower)
+  let sorted := scored.qsort fun (i, a, la) (j, b, lb) =>
+    if a != b then a > b else
+    if la != lb then la < lb else
+    let x := items[i]!
+    let y := items[j]!
+    if x.label != y.label then x.label < y.label else
+    if x.detail != y.detail then x.detail < y.detail else i < j
+  sorted.map fun (i, sc, _) => (i, sc.toNat)
+
 /-- Parse `N` or `N:C` (1-based) for go to line. -/
 def parseLine (t : String) : Option (Nat × Option Nat) :=
   match (t.trimAscii.toString.splitOn ":").map String.toNat? with
@@ -284,8 +301,7 @@ def emptyText (q : QuickPickState) : String :=
     else if q.symbolsLoading then "Loading symbols…" else "No symbols"
   | .line => ""
   | .wsSymbols =>
-    if q.filterText.isEmpty then "Type a name to search the workspace's declarations"
-    else if q.wsWaiting then "Searching the workspace's declarations…"
+    if q.wsWaiting && !q.filterText.isEmpty then "Searching the workspace's declarations…"
     else "No matching workspace symbols"
   | .input _ _ => "Enter accepts, Esc cancels"
 
@@ -350,8 +366,7 @@ def refresh (q : QuickPickState) : QuickPickState :=
       (q.inputRow?.map fun l => #[({ label := l, detail := q.query } : PickItem)]).getD #[]
   let filtered := match q.effMode with
     | .line | .input _ _ => items.zipIdx.map fun (_, i) => (i, 0)
-    | .wsSymbols =>
-      if q.filterText.isEmpty then #[] else Fuzzy.rankByName q.filterText (items.map (·.label))
+    | .wsSymbols => QuickPick.wsRank q.filterText items
     | m => Fuzzy.rank q.filterText (items.map (·.label)) (path := m == .files)
   -- the workspace symbols' note row stays under the rows found
   let (items, filtered) := match q.effMode, q.wsNote with
