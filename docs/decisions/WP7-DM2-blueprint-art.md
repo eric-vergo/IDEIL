@@ -1,7 +1,7 @@
 # WP7-DM2: the Blueprint disk-image art, drawn without a font
 
 The owner chose the Blueprint design for the mounted disk-image window. `scripts/dmg-art.py` reproduces it from
-parameters: the drafting sheet of the reference mock-up (`docs/qa/round8/dm/reference-blueprint-*.png`), drawn at
+parameters: the drafting sheet of the reference mock-up (`docs/qa/round8/dm/README.md` says where it is kept), drawn at
 one and two pixels per point (640 x 400 points), with the version and the architecture as arguments so the build
 draws the art for what it ships. `mac/dmg-background.png` and `@2x` are the default render for the version in
 `Ideil/Core/Version.lean` and arm64. Placing the art in the image is a separate step (the build script).
