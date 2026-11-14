@@ -451,6 +451,19 @@ file := "Build-bundle-and-gate-scripts"
   `read_alias`, `utf16_tag`, `plist`, `read_store`, `tiling_problems`, `bounds`, `alias_problems`,
   `same`, `problems`, `summary`, `pair`, `item`, `main`.
 
+: `scripts/dmg-build.sh` (code)
+
+  Build IDEiL's disk image without Finder (`bundle-app.sh --dmg`): the art for the build's version
+  (`scripts/dmg-art.py`) as a Retina TIFF, a read-write HFS+ image of volume IDEiL attached under
+  `/tmp` with -nobrowse -noautoopen, the hidden picture and volume icon, the custom-icon bit, the
+  layout (`scripts/dmg-layout.py`), then the compressed image and its .sha256; `check` attaches the
+  shipped image read-only and checks the items, the link, the picture, the volume icon, the app's
+  signature and the layout read back (`scripts/dmg-layout-read.py`); a trap detaches every image on
+  every exit. Why not Lean: Shell, not Lean: it orchestrates hdiutil, tiffutil, chflags, xattr,
+  codesign and the Python tools in the bundle step, before any IDEiL binary is involved. Licence:
+  Apache-2.0. Defines `cleanup`, `die`, `usage`, `scratch`, `attach`, `detach`, `hidden`,
+  `custom_icon_bit`, `set_custom_icon_bit`, `volume_problems`, `check_image`, `build_image`.
+
 : `scripts/accept.sh` (code)
 
   The whole acceptance of a package for this checkout, in the fastest valid order: one build, every
@@ -1227,6 +1240,20 @@ file := "Test-suites-and-harness"
   `layout`, `expect`, `check`, `readback`, `deterministic`, `no_background`, `finder_order`,
   `planted_faults`, `writer_refuses`, `rejects`, `truncated`, `oversized`, `patched`, `crafted`,
   `fuzz`, `os_alias`, `same_as_macos`, `hdiutil`, `image`, `main`.
+
+: `tests/build/dmg_build_test.py` (code)
+
+  The designed disk image built by `scripts/dmg-build.sh` around a small signed stand-in app, the
+  shipped image checked on its own (items, link, hidden picture equal to a fresh render, volume
+  icon and custom-icon bit, layout read back, .sha256), planted faults (a moved icon, the picture
+  or the volume icon missing, the bit cleared, an extra file, the read-write form) each reported,
+  nothing left attached after a failed step, the test build refused by bundle-app.sh --dmg. Why not
+  Lean: Python, not Lean: it drives a shell script, hdiutil, tiffutil and the Python layout tools,
+  with no build, like `tests/build/dmg_layout_test.py`. Licence: Apache-2.0. Defines `case`,
+  `check`, `run`, `attached_under`, `Mounted`, `stand_in`, `hidden`, `finder_flags`, `fresh_tiff`,
+  `refuses_test_build`, `builds`, `shipped_image`, `planted`, `moved_icon`, `wrong_icon_position`,
+  `missing_picture`, `missing_volume_icon`, `custom_icon_bit_cleared`, `extra_item`,
+  `read_write_form`, `failure_detaches`, `scratch_outside_tmp`, `main`.
 
 : `tests/engine/run.sh` (code)
 

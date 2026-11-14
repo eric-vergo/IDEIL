@@ -54,6 +54,7 @@ cleanup() {  # the EXIT trap: detach what is attached, then remove the scratch (
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 die() { echo "dmg-build: $*" >&2; exit 1; }  # a failed step: message, status 1 (the trap cleans up)
+# usage: the usage line on stderr, status 2
 usage() { echo "usage: $0 build APP IMG [--version V] [--arch A] | check IMG [--tiff FILE]" >&2; exit 2; }
 
 scratch() {  # scratch: a new folder for this run under /tmp (or IDEIL_DMG_SCRATCH), into $work
