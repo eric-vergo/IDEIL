@@ -24,6 +24,7 @@ import LeanTests.ExternalEngine
 import LeanTests.ExternalProbe
 import LeanTests.ExternalNav
 import LeanTests.OtherToolchains
+import LeanTests.WorkerStop
 import LeanTests.ProjectToolchain
 import LeanTests.AutoBlueprint
 import LeanTests.WorkspaceSymbolsEngine
@@ -1081,7 +1082,8 @@ only the external engine's and the client's (`LeanTests.ExternalEngine`, `LeanTe
 pool membership through the bridge (`LeanTests.ExternalProbe`); `--external-nav FILE …` its
 navigation requests against a real server (`LeanTests.ExternalNav`); `--toolchain-route DIR` the
 route of a project under this process's elan home and `--toolchain-crash FILE L:C` code actions
-that may crash an old server's worker (`LeanTests.OtherToolchains`); `--project-toolchain` only
+that may crash an old server's worker (`LeanTests.OtherToolchains`); `--worker-stop` only a worker
+the server reports stopped (`LeanTests.WorkerStop`); `--project-toolchain` only
 which program runs for a project and the bounded reads before trust (`LeanTests.ProjectToolchain`);
 `--auto-blueprint` only the auto-blueprint extractor's, with its fixture builds
 (`LeanTests.AutoBlueprint`); `--workspace-symbols ROOT …` the workspace symbol index of a built
@@ -1181,6 +1183,14 @@ def main (args : List String) : IO UInt32 := do
     let res ← r.get
     IO.println s!"project-toolchain: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
+  if args == ["--worker-stop"] then
+    -- a worker the server reports stopped, alone
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.Support.trustFixtureRoots
+    LeanTests.WorkerStop.run (fun n ok d => check r n ok d)
+    let res ← r.get
+    IO.println s!"worker-stop: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
   if args == ["--external"] then
     -- the external engine's quick checks alone
     let r ← IO.mkRef ({} : Result)
@@ -1190,6 +1200,7 @@ def main (args : List String) : IO UInt32 := do
     LeanTests.ExternalNav.run (fun n ok d => check r n ok d)
     LeanTests.WorkspaceSymbolsEngine.run (fun n ok d => check r n ok d)
     LeanTests.OtherToolchains.run (fun n ok d => check r n ok d)
+    LeanTests.WorkerStop.run (fun n ok d => check r n ok d)
     LeanTests.ProjectToolchain.run (fun n ok d => check r n ok d)
     let res ← r.get
     IO.println s!"external: {res.passed} passed, {res.failed} failed"
@@ -1229,6 +1240,7 @@ def main (args : List String) : IO UInt32 := do
   LeanTests.ExternalNav.run (fun n ok d => check r n ok d)  -- navigation over the LSP client
   LeanTests.WorkspaceSymbolsEngine.run (fun n ok d => check r n ok d)  -- workspace/symbol
   LeanTests.OtherToolchains.run (fun n ok d => check r n ok d)  -- other toolchains, elan, hardening
+  LeanTests.WorkerStop.run (fun n ok d => check r n ok d)  -- a worker reported stopped
   LeanTests.ProjectToolchain.run (fun n ok d => check r n ok d)  -- the project's toolchain only
   LeanTests.DocumentPool.run (fun n ok d => check r n ok d)  -- a worker per open tab
   LeanTests.HeaderDiags.run (fun n ok d => check r n ok d)  -- the header's diagnostics

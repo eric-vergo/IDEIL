@@ -327,7 +327,7 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
     lastDecl? := none, lastRoute? := none, lastVerdict? := none, lastProgress := none,
     -- the labels and the stale mark are the previous document's (`restoreDoc` brings a kept
     -- document's back)
-    lastKernelLabel := none, lastCheckLabel := none, staleUntilIdle := false }
+    lastKernelLabel := none, lastCheckLabel := none, staleUntilIdle := false, stopped := false }
 
 /-- `Hooks.onDocChanged`: mark the text as edited and remember the time; `poll` sends the
 state's text after the debounce. The buffer itself is not kept here: a record shared with the

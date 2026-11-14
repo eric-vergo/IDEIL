@@ -100,6 +100,9 @@ structure Local where
   label : String := ""
   /-- The engine error last announced (an error is announced once). -/
   shownError : Option String := none
+  /-- The engine reported the document's worker stopped at the last poll
+  (`Engine.EngineStatus.stopped`): the label says so, no goals are asked. -/
+  stopped : Bool := false
   /-- One automatic restart is allowed until the engine next reaches idle cleanly. -/
   armed : Bool := true
   /-- When the scheduled restart runs (ms; `none`: none scheduled). -/

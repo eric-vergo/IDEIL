@@ -176,6 +176,10 @@ def workerRestartedMessage : String :=
   "Engine worker stopped and was restarted: the diagnostics shown are from before, \
     until the file is checked again"
 
+/-- The infoview's note while the document's worker is stopped (`Engine.EngineStatus.stopped`). -/
+def stoppedGoalsNote : String :=
+  "The worker for this file stopped: no goals until the file is edited or the engine restarts"
+
 /-- How often (ms) the bridge reads the pool's memory for the status bar (the workers' own
 samples are refreshed every few seconds by their watchdogs). -/
 def memoryPollMs : Nat := 2000
@@ -451,7 +455,13 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       -- the goals will not be updated by this engine: no `(updating…)`
       out :=
         { out with message := some s!"engine error: {firstLine e}{hint}", infoStale := some false }
-  let mark := if err.isSome then "✗" else if busy then "⟳" else "✓"
+  -- a document whose worker stopped is not checked: its goals are dropped, none are asked
+  let stopped := err.isNone && !busy && (st?.any (·.stopped))
+  if stopped && !loc.stopped then
+    out := { out with goals := some ({ note? := some stoppedGoalsNote }, s.buf.cur),
+                      infoStale := some false }
+  loc := { loc with stopped }
+  let mark := if err.isSome || stopped then "✗" else if busy then "⟳" else "✓"
   -- `embedded ⟳ L42` while busy with a known progress line (1-based)
   let progress? := if busy && !switching then st?.bind (·.progressLine) else none
   let progressTag := progressTagOf progress? err.isSome
@@ -482,7 +492,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     -- the restart message has done its job: the message line shows the cursor's diagnostic again
     if s.message == workerRestartedMessage && out.message.isNone then
       out := { out with message := some "" }
-  let staleTag := if loc.staleUntilIdle then " stale" else ""
+  let staleTag := if loc.staleUntilIdle then " stale" else if stopped then " stopped" else ""
   let label := s!"{loc.kind.name} {mark}{progressTag}{staleTag}{loc.toolchainTag}{detail}"
   if label != loc.label then
     loc := { loc with label }
@@ -628,7 +638,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   if bp?.isSome then out := { out with blueprint := bp? }
   -- 5. goals: accept a fresh answer, then ask again if the key moved (`goalsStep`, which
   -- `pollGoals` also runs on every tick between the polls)
-  let (loc', goals?) ← goalsStep br s loc busy err eng? now
+  let (loc', goals?) ← goalsStep br s loc busy (err <|> stoppedErr loc) eng? now
   loc := loc'
   if goals?.isSome then out := { out with goals := goals? }
   let gwidth := max 28 s.infoWidth

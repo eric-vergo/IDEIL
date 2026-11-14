@@ -196,6 +196,11 @@ def run (args : List String) : IO UInt32 := do
 
 /-! ## The pool join, through the editor's bridge -/
 
+/-- Whether an engine label carries a progress tag (` L42`: elaboration at line 42), as opposed
+to a toolchain tag such as ` [v4.34.1 · Lean server]`. -/
+def hasProgressTag (label : String) : Bool :=
+  (label.splitOn " L").drop 1 |>.any fun rest => rest.front.isDigit
+
 open Ideil.UI in
 /-- Polls `hk` with `s` every 50 ms until the engine label of `s`'s document starts with `mark`
 and it shows at least `n` diagnostics, or `ms` passed; the labels and diagnostics updates seen. -/
@@ -264,7 +269,7 @@ def runPool (args : List String) : IO UInt32 := do
     let (back, labBack, dBack) ← pollDoc hk sA "external ✓" 1 10000
     let backMs := (← IO.monoMsNow) - t0
     check "pool: Back shows the first file's diagnostics again, without elaborating it"
-      (back && backMs ≤ 1500 && !labBack.any (·.contains " L") && !dBack.contains 0 &&
+      (back && backMs ≤ 1500 && !labBack.any hasProgressTag && !dBack.contains 0 &&
         (← serverPid) == pidA) s!"{backMs} ms {labBack} {dBack}"
     -- the second tab closes: its document is closed on the server, the server is kept
     let sOne : State := { sA with docs := #[da], active := 0 }

@@ -38,12 +38,13 @@ document is checked again re-sends it (`recover`) only when the server reports i
 while it elaborates an answer can wait for its turn. A method the server answers with
 `methodNotFound` (an older server) switches its feature off: a one-shot note says so
 (`Limits.serverLacks`), and each later request throws `Limits.unavailable` with the same message
-at once, without asking the server again. A request during which the server's worker for the file
-crashed (Lean 4.8's worker crashes on some code actions) switches its feature off the same way until
-the engine restarts (`Limits.crashedOn`), so an automatic request cannot crash the worker over and
-over; while the worker is stopped, requests answer nothing at once. The features only IDEiL's own
-engine has throw `Limits.unavailable` with
-`Limits.needsOwnEngine`.
+at once, without asking the server again. A request that was pending when its own document's
+worker crashed (Lean's watchdog answers it with `workerCrashed`) is a strike against it; the
+second strike for the same text switches its feature off for that document until it is edited,
+closed or the engine restarts (`Limits.crashedOn`, `blameCrash`), so an automatic request cannot
+crash the worker over and over, and a feature is never switched off for a crash it did not cause.
+While the worker is reported stopped, requests answer nothing at once. The features only IDEiL's
+own engine has throw `Limits.unavailable` with `Limits.needsOwnEngine`.
 
 Positions in other files (definitions, references) are converted against that file's text: the
 open document's when the server has it open, else the file read from disk once per answer.
@@ -60,7 +61,8 @@ open Ideil.Engine.External (State DocInfo currentDoc? callDoc docPosParams metho
 def lacksMessage (st : State) (feature method : String) : String :=
   Limits.serverLacks feature st.cfg.toolchain st.cfg.label method
 
-/-- The message line's text for `feature` after its request crashed the server's worker. -/
+/-- The message line's text for `feature` after its request crashed the server's worker for the
+file twice. -/
 def crashMessage (st : State) (feature : String) : String :=
   Limits.crashedOn feature st.cfg.toolchain st.cfg.label
 
@@ -70,60 +72,63 @@ def switchOff (st : State) (feature method : String) : IO Unit := do
     if ms.contains method then (false, ms) else (true, ms.push method)
   if fresh then st.notes.modify (·.push (lacksMessage st feature method))
 
-/-- Switches `feature` (served by `method`) off until the engine restarts, after its request
-crashed the server's worker: later requests throw at once; one note says so. -/
-def switchOffCrashed (st : State) (feature method : String) : IO Unit := do
+/-- Records that the request for `method` about document `d` (sent while its worker ran, at
+`d`'s version) was pending when that worker crashed (its answer was one of
+`External.workerGoneCodes`): the first time for this text it is a strike, the second time the
+feature is switched off for that document until it is edited, closed or the engine restarts, with
+one note, and the document's crash is not counted against its text (`DocInfo.crashResentAt`: the
+cause will not be asked again, so the document is sent again). Nothing when the document was
+edited meanwhile (the crash may be the new text's). True when the feature was switched off. -/
+def blameCrash (st : State) (feature method : String) (d : DocInfo) : IO Bool := do
+  let some now := (← st.docs.get)[d.uri]? | return false
+  if now.version != d.version && now.crashResentAt.isNone then return false
+  let key := (d.uri, method)
+  let second ← st.crashStrikes.modifyGet fun ks =>
+    if ks.contains key then (true, ks) else (false, ks.push key)
+  if !second then return false
   let fresh ← st.crashOff.modifyGet fun ms =>
-    if ms.contains method then (false, ms) else (true, ms.push method)
+    if ms.contains key then (false, ms) else (true, ms.push key)
+  External.modifyDoc st d.uri ({ · with crashResentAt := none })
   if fresh then st.notes.modify (·.push (crashMessage st feature))
+  return true
 
 /-- Whether the current document is being elaborated. -/
 def busy (st : State) : IO Bool := return ((← currentDoc? st).map (·.busy)).getD false
 
-/-- Whether the current document's worker is reported crashed. -/
-def crashedNow (st : State) : IO Bool := return (← currentDoc? st).any (·.crashed)
-
-/-- How long (ms) a request that got no answer waits for the server's report of a crashed worker
-(the report and the request's error answer come in either order). -/
-def crashReportMs : Nat := 300
-
-/-- Whether the worker crashed during a request that got no answer (it was not crashed when the
-request was sent): the current document is reported crashed now, waiting up to `crashReportMs` for
-the report. -/
-def crashedDuring (st : State) : IO Bool := do
-  let deadline := (← IO.monoMsNow) + crashReportMs
-  repeat
-    if ← crashedNow st then return true
-    if (← IO.monoMsNow) ≥ deadline then return false
-    IO.sleep 20
-  return false
-
-/-- A request about the current document for `feature`: its result, `none` for no answer (the
-deadline, an error, no document). Throws `Limits.unavailable` when the server lacks `method`
-(and switches the feature off the first time), and when the request crashed the server's worker
-(and switches the feature off until `restart`). -/
-def ask (st : State) (feature method : String) (params : DocInfo → Json)
-    (timeoutMs : Nat := st.cfg.goalTimeoutMs) : IO (Option Json) := do
+/-- A request about the current document for `feature`: its result with the record of the
+document it was asked for (its positions refer to that version's text), `none` for no answer (the
+deadline, an error, no document, a worker reported stopped). Throws `Limits.unavailable` when the
+server lacks `method` (and switches the feature off the first time), and when the feature is off
+for this document after its request crashed the document's worker twice (`blameCrash`). Only a
+crash of this request's own document while the request was pending counts: a timeout, or a crash
+of another document, never switches a feature off. -/
+def askWith (st : State) (feature method : String) (params : DocInfo → Json)
+    (timeoutMs : Nat := st.cfg.goalTimeoutMs) : IO (Option (Json × DocInfo)) := do
   if (← st.off.get).contains method then
     throw (Limits.unavailable (lacksMessage st feature method))
-  if (← st.crashOff.get).contains method then
+  let some d0 ← currentDoc? st | return none
+  if (← st.crashOff.get).contains (d0.uri, method) then
     throw (Limits.unavailable (crashMessage st feature))
   -- a stopped worker answers nothing until the next edit sends the document again
-  if ← crashedNow st then return none
-  let recover := !(← busy st)
-  let r ← callDoc st method params timeoutMs (recover := recover)
-  if let .error code _ := r then
+  if d0.crashed then return none
+  let recover := !d0.busy
+  let (r, d?) ← External.callDocWith st method params timeoutMs (recover := recover)
+  match r with
+  | .ok j => return some (j, d?.getD d0)
+  | .error code _ =>
     if code == methodNotFound then
       switchOff st feature method
       throw (Limits.unavailable (lacksMessage st feature method))
-  match r with
-  | .ok j => return some j
-  | .failed _ => return none
-  | _ =>
-    if ← crashedDuring st then
-      switchOffCrashed st feature method
-      throw (Limits.unavailable (crashMessage st feature))
+    if External.workerGoneCodes.contains code then
+      if ← blameCrash st feature method (d?.getD d0) then
+        throw (Limits.unavailable (crashMessage st feature))
     return none
+  | _ => return none
+
+/-- `askWith`'s answer alone, for a request whose answer is read without the document's text. -/
+def ask (st : State) (feature method : String) (params : DocInfo → Json)
+    (timeoutMs : Nat := st.cfg.goalTimeoutMs) : IO (Option Json) :=
+  return (← askWith st feature method params timeoutMs).map (·.1)
 
 /-- A request that only adds to another one's answer (`completionItem/resolve`,
 `codeAction/resolve`): `none` for no answer and when the server lacks it (nothing is switched
@@ -233,8 +238,7 @@ def hoverOfJson (text : FileMap) (pos : Pos) (j : Json) : Option HoverInfo := do
 
 /-- `Engine.hoverAt`: `textDocument/hover`. -/
 def hoverAt (st : State) (pos : Pos) : IO (Option HoverInfo) := do
-  let some d ← currentDoc? st | return none
-  let some j ← ask st "Hover" "textDocument/hover" (docPosParams · pos) | return none
+  let some (j, d) ← askWith st "Hover" "textDocument/hover" (docPosParams · pos) | return none
   return hoverOfJson d.text pos j
 
 /-- `Engine.definitionAt`: `textDocument/definition`. -/
@@ -341,8 +345,8 @@ get their type from `completionItem/resolve`. An item without an edit replaces t
 component around `pos`. -/
 def completionsAt (st : State) (pos : Pos) (maxItems resolveTop : Nat) :
     IO (Option Completions) := do
-  let some d ← currentDoc? st | return none
-  let some j ← ask st "Completion" "textDocument/completion" (docPosParams · pos) | return none
+  let some (j, d) ← askWith st "Completion" "textDocument/completion" (docPosParams · pos)
+    | return none
   let (raw, isIncomplete) := completionItemsOf j
   let (fallback, typed) := Embedded.identComponentAt d.text pos
   let parsed := raw.filterMap fun x => (completionItemOf? x).map fun (i, e) => (i, e, x)
@@ -460,9 +464,9 @@ def remapTypes (legend : Array String) (data : Array Nat) : Array Nat := Id.run 
 /-- `Engine.semanticTokens`: `textDocument/semanticTokens/full` once the document is checked
 (Lean's server answers it for the whole file only), decoded with the server's legend. -/
 def semanticTokens (st : State) : IO (Option Tokens) := do
-  let some d ← currentDoc? st | return none
-  if d.busy then return none
-  let some j ← ask st "Semantic highlighting" "textDocument/semanticTokens/full"
+  let some d0 ← currentDoc? st | return none
+  if d0.busy then return none
+  let some (j, d) ← askWith st "Semantic highlighting" "textDocument/semanticTokens/full"
       (fun d => json% {textDocument: {uri: $(d.uri)}})
     | return none
   let some data := (j.getObjValAs? (Array Nat) "data").toOption | return none
