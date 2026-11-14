@@ -77,3 +77,18 @@ Preconditions BP4, BP4b, BP7, BP3, FX4, EN9: all in `/tmp/ideil-merged/`.
       the leanblueprint TeX); captures `/tmp/bp5-t1b-cs3/`. The statement probe is opened by
       choosing its view and clicking its node until the view opens (a `#node=` URL does not open a
       node outside the view shown on a large graph, and PNT's view change is slow).
+- [x] 12. Main merged (`80a4351b`; conflicts with BP4c's shipped generator in `CodeSite.lean`
+      (its `SiteGenerator.locate` and layout note kept with the statements and counts), the stub
+      suite's imports, the lakefile's test table, the Sites chapter and the coverage lines: both
+      sides kept); `purity-doc.py chapter`, `api-coverage.sh --update`; rebuilt `--wfail` with every
+      test and product executable; own tests again: stub units 335 passed (with BP4c's
+      `SiteGenerator`), engine `--auto-blueprint` 40 passed, fuzz targets PASS; static checks PASS.
+- [x] 13. **Pins moved** (last step): the app generator's `generator/lake-manifest.json`
+      VersoBlueprint `5c89fe5d` → `c5918d6f` (`scripts/generator-build.sh`, offline, packages from
+      the Rokicki copy: PASS, `libideil_vbp.dylib` 53,652,048 bytes; run from a scratch layout on the
+      statements fixture it renders the statement column); `/tmp/rok5`, `/tmp/noper5` VersoBlueprint
+      `5c89fe5d` → `c5918d6f` (the copies' `.lake`, `_out` and `lake-manifest.json`, its time kept
+      older than the site, swapped in at 19:18; `lake build VersoBlueprint vbp` in place is a
+      no-op); verso `ea2e2ab3`, subverso `7202fb62` unchanged; the manual pins nothing of
+      verso-blueprint; `/tmp/pnt7` has no VersoBlueprint. `t1b.sh nodeview` on the shared projects
+      after the swap: PASS, 26 / 26 expects. `docs/PLAN-6.md` "Test projects" updated.
