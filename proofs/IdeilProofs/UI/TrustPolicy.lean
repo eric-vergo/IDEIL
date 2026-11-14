@@ -106,7 +106,11 @@ theorem mode_off_iff (env? : Option String) (dir? : Option System.FilePath)
     · by_cases he : v = ""
       · subst he; cases onByDefault <;> simp
       · have : v.isEmpty = false := by simpa using he
-        cases onByDefault <;> simp [hv, he, this] <;> split <;> simp
+        cases onByDefault <;>
+          simp only [this, Bool.false_eq_true, ↓reduceIte, String.startsWith_string_iff,
+            String.reduceToList, ↓Char.isValue, Option.some.injEq, hv, false_and, reduceCtorEq, he,
+            or_self, and_true, Bool.true_eq_false, and_self, iff_false, ne_eq] <;>
+          split <;> simp
 
 /-- The product build (trust on by default, `off` not honoured) never switches trust off, whatever
 the environment says. -/

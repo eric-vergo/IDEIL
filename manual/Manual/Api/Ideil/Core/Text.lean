@@ -21,6 +21,9 @@ shortTitle := "Core.Text"
 
 *Layer:* {ref "api-layer-core"}[Core] · *Architecture:* {ref "arch-core"}[The Text Core]
 
+*Proved properties:* {ref "proved-IdeilProofs.Edit.Indent"}[The editor's Enter and Backspace]:
+`insertNewline_backspace`, `insertNewline_eq`
+
 {apiModule Ideil.Core.Text}
 
 # Definitions

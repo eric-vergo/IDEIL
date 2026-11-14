@@ -78,12 +78,6 @@ def actions (v : LibraryView) (it : LibraryItem) : Array Action :=
   | .included => (if v.scan.books.contains it.id then #[.openBook] else #[]) ++ page
   | .link | .waiting => page
 
-/-- No item that is not a `get` item ever offers **Get**. -/
-theorem actions_get_only (v : LibraryView) (it : LibraryItem) (h : it.kind ≠ .get) :
-    Action.get ∉ actions v it := by
-  unfold actions
-  cases hk : it.kind <;> simp_all <;> split <;> simp
-
 /-- One drawn row of the page. -/
 inductive Row where
   /-- The page's title. -/

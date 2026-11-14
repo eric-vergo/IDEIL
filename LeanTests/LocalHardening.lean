@@ -320,10 +320,13 @@ def tempChecks (check : Check) : IO Unit := withTempDir fun tmp => do
   let off := Ideil.Project.ConfigDir.dirFor (some "off") none (some "/h")
   let noHome := Ideil.Project.ConfigDir.dirFor none none none
   check "Recovery: IDEIL_HOME=off and no HOME: the temporary folder's directory"
-    (Ideil.Project.Recovery.dirFrom off (some t) == some (t / "ideil-recover") &&
-      Ideil.Project.Recovery.dirFrom noHome (some t) == some (t / "ideil-recover")) ""
+    (Ideil.Project.Recovery.dirFrom off (some (Ideil.Project.Recovery.tempDirIn t)) ==
+        some (t / "ideil-recover") &&
+      Ideil.Project.Recovery.dirFrom noHome (some (Ideil.Project.Recovery.tempDirIn t)) ==
+        some (t / "ideil-recover")) ""
   check "Recovery: a settings folder wins; no folder at all, no directory"
-    (Ideil.Project.Recovery.dirFrom (Ideil.Project.ConfigDir.dirFor none none (some "/h")) (some t)
+    (Ideil.Project.Recovery.dirFrom (Ideil.Project.ConfigDir.dirFor none none (some "/h"))
+        (some (Ideil.Project.Recovery.tempDirIn t))
         == some ((("/h" : System.FilePath) / ".config" / "ideil" / "recover")) &&
       Ideil.Project.Recovery.dirFrom off none == none) ""
   let some base ← Ideil.Project.Recovery.userTempDir

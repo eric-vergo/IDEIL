@@ -888,8 +888,12 @@ class Scenario:
             raise AssertionError("`%s` exited %d: %s%s" % (arg, r.returncode, r.stdout, r.stderr))
 
     def do_sleep(self, arg):
-        """sleep <ms>  (pause for the given number of milliseconds)."""
-        time.sleep(float(arg) / 1000.0)
+        """sleep <ms>  (pause for the given whole number of milliseconds). Anything else fails the
+        step: a fraction such as `0.5`, written as seconds, would pause a thousandth of that.
+        """
+        if not re.fullmatch(r"[0-9]+", arg.strip()):
+            raise AssertionError("sleep takes whole milliseconds, got %r" % arg)
+        time.sleep(int(arg) / 1000.0)
 
     def do_assert_file(self, arg):
         """assert_file <path> <exact content with escapes>"""

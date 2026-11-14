@@ -157,17 +157,8 @@ def servedRoots (site : Site) : List System.FilePath :=
 /-- A key's value found by `lookup` is a pair of the list. -/
 private theorem mem_of_lookup {β : Type} (l : List (String × β)) (a : String) (b : β)
     (h : l.lookup a = some b) : (a, b) ∈ l := by
-  induction l with
-  | nil => simp at h
-  | cons x l ih =>
-    obtain ⟨k, v⟩ := x
-    simp only [List.lookup] at h
-    split at h
-    · rename_i hk
-      simp only [Option.some.injEq] at h
-      simp only [beq_iff_eq] at hk
-      subst hk; subst h; exact List.mem_cons_self
-    · exact List.mem_cons_of_mem _ (ih h)
+  obtain ⟨l₁, l₂, rfl, -⟩ := List.lookup_eq_some_iff.mp h
+  simp
 
 /-- The directory `mountOf` picks is one of `servedRoots`. -/
 private theorem mountOf_root (site : Site) (segs : List String) (r : FilePath)
@@ -213,7 +204,7 @@ theorem respond_unadmitted (real : System.FilePath → Option System.FilePath)
     (kind : System.FilePath → Option Ideil.Rt.IO.Kind) (bytes : System.FilePath → ByteArray)
     (site : Site) (req : Request) (log : List System.FilePath) (h : admitted site req = false) :
     ((respond (traceFS real kind bytes) site req).run log).2 = log := by
-  simp [respond, h]
+  simp only [respond, h, Bool.not_false, ↓reduceIte, StateT.run_pure]
   rfl
 
 /-- A server without a token serves no target: every path must start with the token. -/
@@ -282,6 +273,8 @@ private theorem foldl_inv {β : Type} (P : β → Prop) (f : β → UInt8 → β
     · exact ih _ _ (hs _ _ hb)
     · exact hb
 
+-- `decide` checks this for each of the 256 byte values, which unfolds deeper than the default
+-- recursion limit.
 set_option maxRecDepth 100000 in
 /-- A byte `encodeSegment` keeps is an unreserved character. -/
 private theorem ok_unreserved : ∀ n, n < 256 →

@@ -19,6 +19,7 @@ event and the row heights the surfaces pass are not covered here.
 
 ## Main statements
 
+* `IdeilProofs.UI.Wheel.advance_total`: one step's rows and remainder account for its distance.
 * `IdeilProofs.UI.Wheel.advance_remainder_lt`: the carried remainder is less than one row.
 * `IdeilProofs.UI.Wheel.take_total`: one event's rows and remainder account for its distance.
 * `IdeilProofs.UI.Wheel.wheelRun_total`: a run of events loses no distance.
@@ -28,6 +29,15 @@ event and the row heights the surfaces pass are not covered here.
 namespace IdeilProofs.UI.Wheel
 
 open Ideil.UI Ideil.Term
+
+/-- The rows `advance` moves and the remainder it carries account for the whole distance: rows ×
+row height + remainder = the remainder before + the event's distance (`d`), for any row height
+(`lineU`, at least one unit). -/
+theorem advance_total (acc d : Int) (lineU : Nat) :
+    (Wheel.advance acc d lineU).1 * max (lineU : Int) 1 + (Wheel.advance acc d lineU).2 =
+      acc + d := by
+  simp only [Wheel.advance]
+  omega
 
 /-- The carried remainder is less than one row high (`lineU`, at least one unit), up or down:
 whole rows of the total move, and an event that would move none moves one row in its direction
@@ -74,7 +84,7 @@ theorem take_total (w : WheelState) (sf : Wheel.Surface) (m : Mouse) (lineU : Na
     (w.take sf m lineU fast).1 * max (lineU : Int) 1 + (w.take sf m lineU fast).2.acc =
         (if w.at? == some sf then w.acc else 0) + w.distance m fast ∧
       (w.take sf m lineU fast).2.at? = some sf := by
-  have := Wheel.advance_total (if w.at? == some sf then w.acc else 0) (w.distance m fast) lineU
+  have := advance_total (if w.at? == some sf then w.acc else 0) (w.distance m fast) lineU
   exact ⟨this, rfl⟩
 
 /-- A surface is the surface it is (`Surface`'s equality test is derived, not known lawful). -/

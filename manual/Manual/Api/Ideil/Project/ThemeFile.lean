@@ -22,7 +22,7 @@ shortTitle := "Project.ThemeFile"
 *Layer:* {ref "api-layer-project"}[Project] · *Architecture:* {ref "arch-project"}[Project Services]
 
 *Proved properties:* {ref "proved-IdeilProofs.Project.ThemeFile"}[Theme names in theme files]:
-`cleanName_length`, `cleanName_no_hostile`
+`cleanName_length_le`, `cleanName_no_hostile`
 
 {apiModule Ideil.Project.ThemeFile}
 

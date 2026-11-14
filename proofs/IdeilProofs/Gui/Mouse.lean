@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Mouse
+import IdeilProofs.Support
 
 /-!
 # The packed mouse words
@@ -16,8 +17,8 @@ kind, the button (none for a motion), the modifiers, the wheel size, and the cel
 in; the two words of one scroll event over both axes become one event on the larger axis with the
 other in `cross`; a "pointer left" word is taken out and reported.
 
-The proofs are by hand, over the bits of `UInt32` (no `bv_decide`, whose proofs trust compiled
-code). That the C code computes what `header` states is read off the source, not proved; the
+The proofs are by hand, over the bits of `UInt32` (the package's rule bans `bv_decide`). That the
+C code computes what `header` states is read off the source, not proved; the
 floating-point size the C side rounds (`hund`) is taken as given.
 
 ## Main statements
@@ -31,6 +32,7 @@ floating-point size the C side rounds (`hund`) is taken as given.
 namespace IdeilProofs.Gui.Mouse
 
 open IdeilGui.Mouse Ideil.Term
+open IdeilProofs.Support
 
 /-- The modifier bits as the C side packs them (`mods_of`, and the same bits from the keyboard
 state in `ideil_gui_mouse`): bit 5 Shift, bit 6 Ctrl or Cmd, bit 7 Alt (Option). -/
@@ -41,15 +43,6 @@ def modBits (shift ctrl alt : Bool) : UInt32 :=
 (a wheel event's size in hundredths of a step in bits 8 to 23, 0 for the other kinds). -/
 def header (kind button : UInt32) (shift ctrl alt : Bool) (amount : UInt32) : UInt32 :=
   kind ||| button <<< 3 ||| modBits shift ctrl alt ||| amount <<< 8
-
-/-- Or of two numbers whose bits do not overlap (`x` below `2 ^ n`, `y` a multiple of it) is
-their sum. -/
-private theorem or_eq_add {x y n : Nat} (hx : x < 2 ^ n) (hy : y % 2 ^ n = 0) :
-    x ||| y = x + y := by
-  obtain ⟨q, rfl⟩ : ∃ q, y = q <<< n := ⟨y / 2 ^ n, by
-    rw [Nat.shiftLeft_eq]; have := Nat.div_add_mod y (2 ^ n); rw [hy] at this; rw [Nat.mul_comm]
-    omega⟩
-  rw [Nat.or_comm, ← Nat.shiftLeft_add_eq_or_of_lt hx, Nat.add_comm]
 
 /-- The modifier bits as a number. -/
 private theorem modBits_toNat (s c a : Bool) :
@@ -80,30 +73,6 @@ private theorem header_toNat (k b amt : UInt32) (s c a : Bool) (hk : k.toNat < 8
   rw [or_eq_add (x := k.toNat + b.toNat * 8) (n := 5) (by omega) (by omega)]
   rw [or_eq_add (y := amt.toNat * 256) (n := 8) (by omega) (by omega)]
   omega
-
-/-- Bit `i` of a number is set exactly when its `2 ^ i` digit is 1. -/
-private theorem and_pow_ne_zero (N i : Nat) : N &&& 2 ^ i ≠ 0 ↔ N / 2 ^ i % 2 = 1 := by
-  rw [show N / 2 ^ i % 2 = 1 ↔ N.testBit i = true by rw [Nat.testBit_eq_decide_div_mod_eq]; simp]
-  cases hb : N.testBit i
-  · simp only [Bool.false_eq_true, iff_false, Classical.not_not]
-    apply Nat.eq_of_testBit_eq
-    intro j
-    simp only [Nat.testBit_and, Nat.testBit_two_pow, Nat.zero_testBit]
-    by_cases hij : i = j
-    · subst hij; simp [hb]
-    · simp [hij]
-  · simp only [iff_true]
-    intro hz
-    have := congrArg (Nat.testBit · i) hz
-    simp [Nat.testBit_and, Nat.testBit_two_pow_self, hb] at this
-
-/-- A one-bit mask of a word is set exactly when that digit of the word is 1. -/
-private theorem bit_eq (H m : UInt32) (i : Nat) (hm : m.toNat = 2 ^ i) (v : Bool)
-    (hv : H.toNat / 2 ^ i % 2 = v.toNat) : (H &&& m != 0) = v := by
-  have : (H &&& m = 0) ↔ H.toNat &&& 2 ^ i = 0 := by
-    rw [← hm, ← UInt32.toNat_and, ← UInt32.toNat_inj]; rfl
-  rw [Bool.eq_iff_iff, bne_iff_ne, ne_eq, this, ← ne_eq, and_pow_ne_zero, hv]
-  cases v <;> simp
 
 /-- The fields `decode` reads of a word whose number is a header's, plus `pairBit` when `p`. -/
 private theorem fields (H k b amt : UInt32) (s c a p : Bool) (hk : k.toNat < 8)

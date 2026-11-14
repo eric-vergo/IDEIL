@@ -60,7 +60,8 @@ private def step (r : String) (c : Char) : String :=
 /-- `jsStr` is a fold of `step`. -/
 private theorem jsStr_eq (s : String) : jsStr s = s.toList.foldl step "\"" ++ "\"" := by
   unfold jsStr
-  simp
+  simp only [List.forIn_pure_yield_eq_foldl, bind_pure_comp, map_pure, Id.run_pure,
+    String.append_left_inj]
   rfl
 
 /-- The fold writes `esc` of every character. -/

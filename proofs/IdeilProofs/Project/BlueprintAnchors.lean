@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.BlueprintAnchors
+import IdeilProofs.Support
 
 /-!
 # Source links of blueprint pages
@@ -22,23 +23,7 @@ runs in `IO` with loops over directory listings and is not proved here.
 namespace IdeilProofs.Project.BlueprintAnchors
 
 open Ideil.Project.BlueprintAnchors
-
-/-- On a `/` platform, a path not starting with `/` is joined after a `/`. -/
-private theorem join_rel (base : System.FilePath) (rel : String)
-    (hw : System.Platform.isWindows = false) (h : ¬ rel.startsWith "/") :
-    (base / rel).toString = base.toString ++ "/" ++ rel := by
-  have hn : (System.FilePath.mk rel).isAbsolute = false := by
-    simp only [System.FilePath.isAbsolute, System.FilePath.pathSeparators, hw, Bool.false_eq_true,
-      ite_false, Bool.false_and, Bool.or_false, Id.run]
-    rw [String.front_eq, String.front?_eq]
-    simp only [String.startsWith_string_iff] at h
-    rcases hl : rel.toList with _ | ⟨c, t⟩
-    · simp
-    · have : c ≠ '/' := by
-        intro hc; apply h; subst hc; rw [hl]; exact ⟨t, by simp⟩
-      simp [this]
-  show (System.FilePath.join base ⟨rel⟩).toString = _
-  simp [System.FilePath.join, hn, System.FilePath.pathSeparator, hw]
+open IdeilProofs.Support
 
 /-- On a platform whose separator is `/` (macOS), a path `sourceRelOk` accepts, joined to a
 directory `base`, is `base`, a `/` and the path, which has no `..` component, starts with neither

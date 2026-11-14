@@ -31,7 +31,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is 
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$HERE" || exit 2
 # shellcheck source=env.sh
-source "$HERE/scripts/env.sh"
+source "$HERE/scripts/env.sh" || { echo "qa: FAIL (the pinned toolchain is missing; scripts/env.sh)"; exit 1; }
 
 QUICK=0; SERIAL=0; PTY=1; DOCS=1
 for a in "$@"; do
@@ -148,6 +148,7 @@ if [ $FAILED -eq 0 ]; then
   tstage qa-retry-selftest 60 bash tests/build/qa_first_failures.sh  # round 6 F-6: a retry names the failed checks
   tstage par-selftest 60 bash tests/build/par_groups.sh  # par.py ends each job's process group with the job
   tstage docs-selftest 60 bash scripts/docs-build.sh --selftest  # an unresolved {ref}, an example's warning
+  tstage accept-selftest 60 bash scripts/accept.sh --selftest  # the acceptance's skip rows and verdict line
   stage engine-unit-build 600 lake build --wfail ideil-engine-test
   # proofs stage begin: the theorems about IDEiL's code (proofs/, its own Lake package): built with
   # warnings as errors, the check's self-test on planted faults, every declaration's axioms against
@@ -270,7 +271,7 @@ fi
 stage crashdump 300 bash scripts/crashdump-check.sh compare "$LOG_DIR/crashdump.before"  # round 6 X1
 
 # the results in the serial run's order (the build stages ran before the parallel test stages)
-ORD=(build unit-build unit unit-timing gui-test-build $(for k in $(seq 1 "$GUI_SHARDS"); do echo "gui-$k"; done) gui-timing purity brand-selftest brand crashdump-selftest home-guard-selftest qa-retry-selftest par-selftest docs-selftest
+ORD=(build unit-build unit unit-timing gui-test-build $(for k in $(seq 1 "$GUI_SHARDS"); do echo "gui-$k"; done) gui-timing purity brand-selftest brand crashdump-selftest home-guard-selftest qa-retry-selftest par-selftest docs-selftest accept-selftest
   engine-unit-build engine-unit style doc-check abbrev-sync theme-sync icon-sync dmg-art-sync dmg-layout dmg-build menu-check-guard feature-coverage pty docs crashdump)
 SORTED=()
 for o in "${ORD[@]}"; do for r in "${RESULTS[@]}"; do [ "${r%%=*}" = "$o" ] && SORTED+=("$r"); done; done

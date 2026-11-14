@@ -22,8 +22,9 @@ shortTitle := "UI.Layout.SplitView"
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-views"}[Layout and Cell Views]
 
 *Proved properties:* {ref "proved-IdeilProofs.UI.Layout.SplitView"}[The split view]:
-`clampSize_mem`, `layout_contentSize`, `layout_inLimits`, `layout_layout_proportional`,
-`resizeView_inLimits`, `setViewVisible_inLimits`
+`clampSize_mem`, `laidOut_contentSize`, `laidOut_inLimits`, `layout_contentSize`, `layout_inLimits`,
+`layout_layout_proportional`, `proportionalOf_proportioned`, `resizeView_inLimits`,
+`setViewVisible_inLimits`
 
 {apiModule Ideil.UI.Layout.SplitView}
 

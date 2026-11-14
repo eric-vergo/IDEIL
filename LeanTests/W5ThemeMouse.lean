@@ -44,9 +44,13 @@ def gui (cols : Nat := 140) (rows : Nat := 40) : State :=
   let s := { s with prefs := { s.prefs with sidebar := true } }.initTheme {}
   ((s.withBar none).withChrome (some "on")).ensureVisible
 
-/-- The designer opened, its preview filled (its jobs not run: pointing names the drawn value). -/
+/-- The designer opened, its preview filled and its jobs run (`ThDesigner.runJobs`): the preview's
+map, which says what paints each cell, arrives from a job, and a press on the preview before it
+is kept until then (`ThemeEditor.selectAtCell`), so pointing needs the map. -/
 private def openTE (s : State) : State :=
-  (update (Command.run .openThemeEditor s).1 (.focus true)).1
+  let (s, c1) := Command.run .openThemeEditor s
+  let (s, c2) := update s (.focus true)
+  ThDesigner.runJobs s (c1 ++ c2)
 private def kwIdx : Nat := (ThemeSlot.all.findIdx? (· == .tokKeyword)).getD 0
 private def picker (s : State) : Option Picker := s.cur.themeEd.picker
 private def prect (s : State) : Rect := (ThemeEditor.pickerRect s (layout s)).getD {}

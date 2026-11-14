@@ -15,9 +15,10 @@ Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`):
    problem; Mathematics in Lean is the one item with Get; the bundled Language Reference is
    `included`, Theorem Proving in Lean a link until it is bundled (decision 86); Functional
    Programming in Lean waits for its author; the games are links. No row but a `get`
-   one offers **Get** in any state of the page (and `Library.actions_get_only` proves it). The
-   parser's rules: a `get` row without a licence or with a source that is not `https://` is a
-   link, bad and repeated ids are dropped, unknown settings reported; Update's tag.
+   one offers **Get** in any state of the page (and
+   `IdeilProofs.UI.Library.actions_get_only` proves it). The parser's rules: a `get` row
+   without a licence or with a source that is not `https://` is a link, bad and repeated ids
+   are dropped, unknown settings reported; Update's tag.
 2. **Git's progress lines** (`Progress.parse`) and the fetch's arguments (`fetchGuards`,
    `fetchCmd`): only the source's protocol, no hooks, no submodules, links as plain files, the
    source and the ref after `--end-of-options`.
@@ -270,7 +271,17 @@ def reducer (check : Check) : IO Unit := do
     (Library.dirtyLine #["a", "b", "c", "d"] ==
       some "Unsaved changes in a, b, c and 1 more: the tabs keep them, and Save asks before it \
         writes over the new copy." && Library.dirtyLine #[] == none) ""
+  let (rd, _) := keys id [.right, .right, .enter]
+  check "Library Remove: the open tabs of the book with unsaved changes are named, as Update does"
+    ((body rd).any
+        (·.startsWith "Unsaved changes in C01.lean: the tab keeps them, but its file goes with") &&
+      !(body rd).any (·.contains "C02.lean") && !(body rd).any (·.contains "C03.lean") &&
+      Library.dirtyLine #["a", "b"] true ==
+        some "Unsaved changes in a, b: the tabs keep them, but their files go with the folder.")
+    s!"{body rd}"
   let (rmt, _) := keys { i with trashOn := true } [.right, .right, .enter]
+  check "Library Remove: no line about unsaved changes when no tab of the book has any"
+    (!(body rmt).any (·.startsWith "Unsaved changes")) s!"{body rmt}"
   let (rmt2, cs) := pressButton rmt "Move to Trash"
   let (rmt3, _) := evs rmt2 [.app (.libraryDone "mil" .remove true "moved to the Trash")]
   check "LB3 Remove: asks first; the folder to the Trash; the row is Get again"

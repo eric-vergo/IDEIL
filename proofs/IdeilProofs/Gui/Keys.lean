@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Keys
+import IdeilProofs.Support
 
 /-!
 # The packed key words
@@ -16,8 +17,8 @@ gives the key `ofKeyCode` names with the modifiers that were packed (Shift dropp
 key); decoding a packed character gives it as typed text, without Alt (Option composes text on
 macOS), and nothing while Ctrl or Cmd is held or for a control character.
 
-The proofs are by hand, over the bits of `UInt32` (no `bv_decide`). That the C code computes what
-`keyWord` and `charWord` state is read off the source, not proved.
+The proofs are by hand, over the bits of `UInt32` (the package's rule bans `bv_decide`). That the
+C code computes what `keyWord` and `charWord` state is read off the source, not proved.
 
 ## Main statements
 
@@ -28,6 +29,7 @@ The proofs are by hand, over the bits of `UInt32` (no `bv_decide`). That the C c
 namespace IdeilProofs.Gui.Keys
 
 open IdeilGui.Keys Ideil.Term Ideil.UI
+open IdeilProofs.Support
 
 /-- The modifier bits as the C side packs them (`on_key`, and `ideil_gui_poll` for the characters
 of a frame): bit 24 for Ctrl or Cmd (GLFW's Super), bit 25 for Shift, bit 26 for Alt, bit 27 for
@@ -45,39 +47,6 @@ def keyWord (code : Nat) (shift ctrl alt super : Bool) : UInt32 :=
 then the modifier bits held when the frame drains it. -/
 def charWord (cp : Nat) (shift ctrl alt super : Bool) : UInt32 :=
   (cp.toUInt32 ||| (1 : UInt32) <<< 30) ||| modWord shift ctrl alt super
-
-/-- Or of two numbers whose bits do not overlap (`x` below `2 ^ n`, `y` a multiple of it) is
-their sum. -/
-private theorem or_eq_add {x y n : Nat} (hx : x < 2 ^ n) (hy : y % 2 ^ n = 0) :
-    x ||| y = x + y := by
-  obtain ⟨q, rfl⟩ : ∃ q, y = q <<< n := ⟨y / 2 ^ n, by
-    rw [Nat.shiftLeft_eq]; have := Nat.div_add_mod y (2 ^ n); rw [hy] at this; rw [Nat.mul_comm]
-    omega⟩
-  rw [Nat.or_comm, ← Nat.shiftLeft_add_eq_or_of_lt hx, Nat.add_comm]
-
-/-- Bit `i` of a number is set exactly when its `2 ^ i` digit is 1. -/
-private theorem and_pow_ne_zero (N i : Nat) : N &&& 2 ^ i ≠ 0 ↔ N / 2 ^ i % 2 = 1 := by
-  rw [show N / 2 ^ i % 2 = 1 ↔ N.testBit i = true by rw [Nat.testBit_eq_decide_div_mod_eq]; simp]
-  cases hb : N.testBit i
-  · simp only [Bool.false_eq_true, iff_false, Classical.not_not]
-    apply Nat.eq_of_testBit_eq
-    intro j
-    simp only [Nat.testBit_and, Nat.testBit_two_pow, Nat.zero_testBit]
-    by_cases hij : i = j
-    · subst hij; simp [hb]
-    · simp [hij]
-  · simp only [iff_true]
-    intro hz
-    have := congrArg (Nat.testBit · i) hz
-    simp [Nat.testBit_and, Nat.testBit_two_pow_self, hb] at this
-
-/-- A one-bit mask of a word is set exactly when that digit of the word is 1. -/
-private theorem bit_eq (H m : UInt32) (i : Nat) (hm : m.toNat = 2 ^ i) (v : Bool)
-    (hv : H.toNat / 2 ^ i % 2 = v.toNat) : (H &&& m != 0) = v := by
-  have : (H &&& m = 0) ↔ H.toNat &&& 2 ^ i = 0 := by
-    rw [← hm, ← UInt32.toNat_and, ← UInt32.toNat_inj]; rfl
-  rw [Bool.eq_iff_iff, bne_iff_ne, ne_eq, this, ← ne_eq, and_pow_ne_zero, hv]
-  cases v <;> simp
 
 /-- The modifier bits as a number. -/
 private theorem modWord_toNat (s c a u : Bool) :

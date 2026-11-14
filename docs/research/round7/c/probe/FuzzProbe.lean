@@ -1,7 +1,7 @@
--- Research probe (agent C, round 7): a throwaway random-input harness over IDEiL's pure parsers.
--- Not product code. `lake exe fuzz-probe [iterations] [seed]`; a Lean `get!`/`[i]!` out of range
--- prints `PANIC` on stderr (count them with `2>&1 | grep -c PANIC`), a property failure prints
--- `FAIL <module> <input>`, and every module prints its time.
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Term.Vt
 import Ideil.Term.Input
 import Ideil.UI.Markdown
@@ -18,6 +18,15 @@ import Ideil.UI.ThemeSpec
 import Ideil.UI.SessionText
 import Ideil.UI.Config
 import Ideil.UI.RunWebJump
+
+/-!
+# Fuzz probe
+
+A throwaway random-input harness over IDEiL's pure parsers; not product code.
+`lake exe fuzz-probe [iterations] [seed]`; a Lean `get!`/`[i]!` out of range prints `PANIC` on
+stderr (count them with `2>&1 | grep -c PANIC`), a property failure prints
+`FAIL <module> <input>`, and every module prints its time.
+-/
 
 open Ideil
 
@@ -215,7 +224,8 @@ def main (args : List String) : IO Unit := do
           for sp in spans do
             if sp.start < last || sp.stop < sp.start || sp.stop > line.length then
               fails := fails + 1
-              if fails ≤ 3 then IO.println s!"FAIL lex {repr lang} {esc line} {sp.start}-{sp.stop}"
+              if fails ≤ 3 then
+                IO.println s!"FAIL lex {repr lang} {esc line} {sp.start}-{sp.stop}"
             last := sp.stop
     return fails
   -- 10. git output parsers, config / session / theme files, image sniffing, web jumps.
@@ -223,7 +233,8 @@ def main (args : List String) : IO Unit := do
     let mut r := r
     let mut acc : Nat := 0
     for _ in [0:n] do
-      let (s, r') := r.str (chars "## main...origin/main [ahead 1]\x00 M ?? R  a -> b\n@@ -1,2 +3,4 @@+-") 200
+      let (s, r') :=
+        r.str (chars "## main...origin/main [ahead 1]\x00 M ?? R  a -> b\n@@ -1,2 +3,4 @@+-") 200
       r := r'
       acc := acc + (UI.Git.parseStatus s).2.size + (UI.Git.parseHunks s).size
     IO.println s!"  (entries {acc})"
@@ -234,15 +245,17 @@ def main (args : List String) : IO Unit := do
     for _ in [0:n] do
       let (s, r') := r.str (chars "= \n#tabwindowactive0123456789xa.:;,/#ff00ffbold") 200
       r := r'
-      acc := acc + (repr (UI.UIConfig.ofText s)).pretty.length + (if (UI.Session.ofText s).isSome then 1 else 0) + (repr (UI.ThemeSpec.ofText s)).pretty.length % 7
+      acc := acc + (repr (UI.UIConfig.ofText s)).pretty.length +
+        (if (UI.Session.ofText s).isSome then 1 else 0) +
+        (repr (UI.ThemeSpec.ofText s)).pretty.length % 7
     IO.println s!"  (checksum {acc})"
     return 0
   timed "image-probe" do
     let mut r := r
     let mut acc : Nat := 0
     for _ in [0:n] do
-      let (b, r') := r.bytes #[0x89, 0x50, 0x4e, 0x47, 0xff, 0xd8, 0xc0, 0xc2, 0x00, 0x01, 0x47, 0x49,
-        0x46, 0x42, 0x4d, 0x0d, 0x0a, 0x1a] 64
+      let (b, r') := r.bytes #[0x89, 0x50, 0x4e, 0x47, 0xff, 0xd8, 0xc0, 0xc2, 0x00, 0x01, 0x47,
+        0x49, 0x46, 0x42, 0x4d, 0x0d, 0x0a, 0x1a] 64
       r := r'
       acc := acc + (if (UI.Image.probe? b).isSome then 1 else 0)
     IO.println s!"  (images recognised {acc})"

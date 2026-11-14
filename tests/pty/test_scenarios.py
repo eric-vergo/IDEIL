@@ -18,7 +18,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from harness_py import SCENARIOS, Scenario  # noqa: E402
+from harness_py import SCENARIOS, Scenario, ScenarioError  # noqa: E402
 
 # The whole-scenario alarm guards against a hang that no step's own wait bounds (a blocked write, a
 # `run` command): TEST_TIMEOUT seconds, or three times the scenario's longest `timeout` step when that
@@ -130,6 +130,29 @@ class ScenarioInventory(unittest.TestCase):
         self.assertEqual(scenario_limit(os.path.join(SCENARIOS, "95_outline_external.txt")), 270)
         short = [p for p in _files if "timeout" not in open(p, encoding="utf-8").read()]
         self.assertTrue(short and all(scenario_limit(p) == TEST_TIMEOUT for p in short))
+
+    def test_sleep_takes_whole_milliseconds(self):
+        """A `sleep` step takes whole milliseconds: `sleep 0.5` (seconds by mistake, a pause of half
+        a millisecond) fails its step, `sleep 5` passes, and no scenario file has a fraction."""
+        d = tempfile.mkdtemp(prefix="ideil-scn-sleep-")
+        try:
+            for text, ok in (("sleep 5\n", True), ("sleep 0.5\n", False), ("sleep 2s\n", False)):
+                p = os.path.join(d, "s.txt")
+                with open(p, "w", encoding="utf-8") as f:
+                    f.write(text)
+                s = Scenario(p, d)
+                try:
+                    if ok:
+                        s.run()
+                    else:
+                        self.assertRaises(ScenarioError, s.run)
+                finally:
+                    s.close()
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+        bad = [os.path.basename(p) for p in _files for ln in open(p, encoding="utf-8")
+               if ln.split()[:1] == ["sleep"] and not (len(ln.split()) == 2 and ln.split()[1].isdigit())]
+        self.assertEqual(bad, [], "scenarios with a sleep that is not whole milliseconds")
 
     def test_scenarios_present(self):
         """At least eight scenario files were found."""

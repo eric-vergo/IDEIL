@@ -10,7 +10,11 @@ elan. This check fails, naming the file and line, when a suite could still reach
 
   A. a bare `lean` or `lake` (a shell command, or the program of a Python / JavaScript process call)
      in a file that does not go through that set-up (sources env.sh or home-isolate.sh, imports
-     home_isolate or the pty harness); a full path (`"$ELAN_HOME/bin/lake"`, `"$tc/bin/lean"`) is fine;
+     home_isolate or the pty harness); a full path to a toolchain's own bin
+     (`"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake"`, `"$tc/bin/lean"`) is fine. `$ELAN_HOME/bin/lake` is a
+     full path too, but to elan's proxy, which takes the toolchain from the folder's lean-toolchain
+     and installs it when missing: it is how the test projects are built on purpose (their own
+     toolchain), and rule F keeps the checkout's own proofs gate off it;
   B. a bare `elan` other than `elan --version` (`elan toolchain list` and the like read elan's state:
      ask `ideil_toolchain_dir <name>` / `home_isolate.toolchain_dir(name)` instead);
   C. a Lake project under tests/ or docs/qa/ (a folder with a lakefile) without a `lean-toolchain`
@@ -25,12 +29,19 @@ elan. This check fails, naming the file and line, when a suite could still reach
      look in the real home's .elan (IDEIL_REAL_HOME) and not in a scratch HOME's; with an ELAN_HOME that
      lacks the toolchain and a recording elan proxy on PATH, both must fail closed (env.sh status 1,
      the twin RuntimeError) and leave no `lean` or `lake` that reaches the proxy; home-isolate.sh must
-     source env.sh and `home_isolate.isolate` must call `pin_toolchain`;
+     source env.sh and `home_isolate.isolate` must call `pin_toolchain`; under an ELAN_HOME whose
+     bin holds recording proxies and no toolchain, `scripts/proofs-check.sh` must exit non-zero
+     without calling them, and `scripts/qa.sh` must stop when sourcing env.sh fails;
   G. `elan default` run by any script, the exempt ones included: a script must not change the
      machine's default toolchain. On macOS `scripts/bootstrap.sh --toolchain-only` also runs under a
      scratch ELAN_HOME whose `elan` only records its arguments: it must install the checkout's
      toolchain, never run `elan default`, and print the `elan default <toolchain>` command for those
      who want it.
+  H. the checkout's nested Lake packages (a folder with a lakefile whose manifest requires the
+     checkout by the path `..`: proofs/, manual/) pin what the checkout pins: their lean-toolchain
+     equals the checkout's, and every git package their manifest shares with the checkout's
+     manifest (LeAnTeX) is at the checkout's revision. Lake copies these pins when a package is
+     added; nothing updates them afterwards, so a toolchain or LeAnTeX bump must touch each copy.
 
 The Lean test mains run the product's own resolution (IDEiL's toolchain by its folder, another one
 by its path) under the PATH their runner pinned; they are not scanned here.
@@ -220,6 +231,46 @@ def fixture_findings(root):
     return bad, n, other
 
 
+def nested_findings(root):
+    """(the findings of rule H, the number of nested packages checked)."""
+    import json
+    with open(os.path.join(root, "lean-toolchain"), encoding="utf-8") as fh:
+        own = fh.read().strip()
+    try:
+        with open(os.path.join(root, "lake-manifest.json"), encoding="utf-8") as fh:
+            revs = {p["name"]: p.get("rev") for p in json.load(fh).get("packages", [])
+                    if p.get("type") == "git"}
+    except (OSError, ValueError):
+        revs = {}
+    bad, n = [], 0
+    for name in sorted(os.listdir(root)):
+        dp = os.path.join(root, name)
+        man = os.path.join(dp, "lake-manifest.json")
+        if name in SKIP_DIRS or not os.path.isfile(man):
+            continue
+        try:
+            with open(man, encoding="utf-8") as fh:
+                pkgs = json.load(fh).get("packages", [])
+        except (OSError, ValueError):
+            bad.append(f"{name}/lake-manifest.json: not readable JSON")
+            continue
+        if not any(p.get("type") == "path" and p.get("dir") == ".." for p in pkgs):
+            continue
+        n += 1
+        try:
+            with open(os.path.join(dp, "lean-toolchain"), encoding="utf-8") as fh:
+                tc = fh.read().strip()
+        except OSError:
+            tc = None
+        if tc is not None and tc != own:
+            bad.append(f"{name}/lean-toolchain: names {tc!r}, the checkout pins {own!r}")
+        for p in pkgs:
+            if p.get("type") == "git" and p.get("name") in revs and p.get("rev") != revs[p["name"]]:
+                bad.append(f"{name}/lake-manifest.json: {p['name']} at {str(p.get('rev'))[:12]}, "
+                           f"the checkout's manifest pins {str(revs[p['name']])[:12]}")
+    return bad, n
+
+
 def default_findings(root):
     """The findings of rule G: `elan default` in any script (the exempt ones included), and the
     bootstrap's toolchain step under a scratch ELAN_HOME (macOS)."""
@@ -367,6 +418,37 @@ def fail_closed_findings(root, d, own, own_dir):
             bad.append(f"scripts/home_isolate.py: with the pinned toolchain missing pin_toolchain does not "
                        f"fail closed (RuntimeError, no elan proxy reachable): "
                        f"{(p.stdout.strip() or p.stderr.strip())[-200:]!r}")
+    bad += gate_findings(root, d)
+    return bad
+
+
+def gate_findings(root, d):
+    """Rule F for the checkout's gates: `scripts/proofs-check.sh` run under an ELAN_HOME whose bin
+    holds recording proxies and no toolchain must exit non-zero without calling them (they stand
+    for elan, which would install the missing toolchain), and `scripts/qa.sh` must stop when
+    sourcing env.sh fails (read, not run: a run that went on would be a whole gate)."""
+    bad = []
+    gate = os.path.join(root, "scripts", "proofs-check.sh")
+    if os.path.exists(gate):
+        elan = os.path.join(d, "proxy-elan")
+        log = os.path.join(d, "gate-proxy.log")
+        for name in ("elan", "lean", "lake", "leanchecker"):
+            write(os.path.join(elan, "bin", name), f'#!/bin/sh\necho "{name} $*" >> "{log}"\n', 0o755)
+        os.makedirs(os.path.join(elan, "toolchains"), exist_ok=True)
+        env = {"HOME": os.path.join(d, "scratch-home"), "ELAN_HOME": elan,
+               "PATH": os.path.join(elan, "bin") + ":/usr/bin:/bin"}
+        p = subprocess.run(["bash", gate], cwd=root, env=env, capture_output=True, text=True,
+                           timeout=60)
+        if p.returncode == 0 or os.path.exists(log):
+            called = open(log, encoding="utf-8").read().split("\n")[0] if os.path.exists(log) else ""
+            bad.append(f"scripts/proofs-check.sh: with the pinned toolchain missing it exits "
+                       f"{p.returncode} and calls elan's proxy ({called!r})")
+    qa = os.path.join(root, "scripts", "qa.sh")
+    if os.path.exists(qa):
+        with open(qa, encoding="utf-8") as fh:
+            text = fh.read()
+        if not re.search(r"^\s*(?:source|\.)\s.*env\.sh\S*\s*\|\|.*\bexit\b", text, re.M):
+            bad.append("scripts/qa.sh: goes on when sourcing env.sh fails (no `|| ... exit`)")
     return bad
 
 
@@ -376,10 +458,11 @@ def check(root):
     f_bad, n, other = fixture_findings(root)
     c_bad = setup_findings(root)
     g_bad = default_findings(root)
+    h_bad, nested = nested_findings(root)
     summary = (f"{callers} scripts call lean, lake or elan, {n} Lake projects in the fixtures "
                f"({other} on their own toolchain, {len(EXEMPT_FIXTURES)} exempt), set-up pinned, "
-               "no `elan default`")
-    return s_bad + f_bad + c_bad + g_bad, summary
+               f"no `elan default`, {nested} nested packages pinned as the checkout")
+    return s_bad + f_bad + c_bad + g_bad + h_bad, summary
 
 
 OLD_ENV_SH = ('export PATH="${ELAN_HOME:-$HOME/.elan}/bin:$PATH"\n'
@@ -423,6 +506,22 @@ def selftest():
             "tests/fixtures/bad/lakefile.lean": "import Lake\n",                            # C
             "tests/fixtures/garbage/lakefile.toml": 'name = "x"\n',                         # C
             "tests/fixtures/garbage/lean-toolchain": "two\nlines\n",
+            # F: the proofs gate on elan's proxy, and a qa.sh that goes on after env.sh failed
+            "scripts/proofs-check.sh": 'lake="${LAKE:-${ELAN_HOME:-$HOME/.elan}/bin/lake}"\n'
+                                       '"$lake" build\n',
+            "scripts/qa.sh": 'source "$HERE/scripts/env.sh"\nlake build\n',
+            # H: a nested package's pins drifted from the checkout's
+            "lake-manifest.json": '{"packages": [{"name": "leantex", "type": "git", "rev": "aaa"}]}\n',
+            "proofs/lakefile.lean": "import Lake\n",
+            "proofs/lean-toolchain": "leanprover/lean4:v4.34.1\n",
+            "proofs/lake-manifest.json": ('{"packages": [{"name": "ideil", "type": "path", "dir": ".."},'
+                                          ' {"name": "leantex", "type": "git", "rev": "aaa"}]}\n'),
+            "manual/lakefile.lean": "import Lake\n",
+            "manual/lean-toolchain": "leanprover/lean4:v4.35.0\n",
+            "manual/lake-manifest.json": ('{"packages": [{"name": "ideil", "type": "path", "dir": ".."},'
+                                          ' {"name": "leantex", "type": "git", "rev": "bbb"},'
+                                          ' {"name": "verso", "type": "git", "rev": "ccc"}]}\n'),
+            "other/lake-manifest.json": '{"packages": [{"name": "leantex", "type": "git", "rev": "x"}]}\n',
         }
         for rel, text in files.items():
             write(os.path.join(d, rel), text)
@@ -432,7 +531,8 @@ def selftest():
                        "tests/k_mk.sh", "tests/m_assign.sh", "tests/n_default.py",
                        "scripts/bootstrap.sh", "tests/fixtures/bad",
                        "tests/fixtures/garbage/lean-toolchain", "scripts/env.sh",
-                       "scripts/home-isolate.sh"])
+                       "scripts/home-isolate.sh", "scripts/proofs-check.sh", "scripts/qa.sh",
+                       "proofs/lean-toolchain", "manual/lake-manifest.json"])
         if sys.platform != "darwin":
             want = [w for w in want if not w.startswith("scripts/") or w == "scripts/bootstrap.sh"]
         if got != want:

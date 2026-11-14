@@ -22,15 +22,23 @@ lake exe ideil-proofs-check --selftest  the check on the planted faults (ProofsP
 ## What is checked
 
 * The modules are every `.lean` file under `IdeilProofs/` (the library's glob, so a new file is
-  checked without being listed), imported together from their `.olean` files.
+  checked without being listed), imported together from their `.olean` files. The script replays
+  the same built modules through the kernel (`leanchecker`) before this check runs.
 * Every declaration of those modules, auxiliary ones included, has its axioms collected as
   `#print axioms` does (`Lean.collectAxioms`). Only `allowedAxioms` may appear: `propext`,
   `Classical.choice`, `Quot.sound`. `sorryAx` is refused even if someone puts it on the list; an
-  axiom declared in the package, the axiom `native_decide` declares for each use (it trusts the
-  compiled code that evaluated the statement), `Lean.ofReduceBool` and `Lean.trustCompiler` are
-  refused because they are not on it.
-* Every public theorem has a docstring, and every module a module docstring opening with a
-  `# Title`: the chapter is made of them.
+  axiom declared in the package and the axiom `native_decide` declares for each use (it trusts
+  the compiled code that evaluated the statement) are refused because they are not on it.
+* Every source file is scanned (`scanSource`, comments and strings skipped) for what the package's
+  rule bans, `example`s included, which are elaborated and dropped and so never reach the built
+  environment: `sorry`, `native_decide`, `bv_decide`, the options that hide a `sorry` or skip the
+  kernel, and metaprograms that add declarations past the elaborator (`refusal?`). IDEiL's own
+  modules are scanned for `theorem` declarations, which belong here (`productRefusal?`).
+* No theorem's statement reaches, through IDEiL's definitions, one that compiled code replaces
+  (`implemented_by`, `extern`, `csimp`): the theorem would be about a value the app never runs.
+* Every theorem written in the source has a docstring, and every module a module docstring
+  opening with a `# Title`: the chapter is made of them. Which declarations are such theorems is
+  decided by kind and origin (`isPublicTheorem`), not by name.
 
 ## What is written
 
@@ -112,19 +120,154 @@ partial def modulesUnder (root : System.FilePath) (dir : String) : IO (Array Nam
   unless ← (root / dir).isDir do return #[]
   return (← walk [dir]).qsort Name.lt
 
+/-! ## Reading the source -/
+
+/-- Why the source scan refuses a token, or `none`. The token is an identifier as Lean reads it
+(its components joined by `.`) or a command word starting with `#`. Refused: the tactics the
+package's rule bans (`sorry`, `native_decide` and `decide +native`, `bv_decide`), the compiler
+trust that `native_decide` rests on (`ofReduceBool`, `trustCompiler`), the options that hide a
+`sorry` or skip the kernel (`warn.sorry`, any `debug.` option), raw declarations that bypass the
+elaborator (`addDecl` and its relatives), and the commands that run a metaprogram in the file
+(`run_cmd`, `run_elab`, `run_meta`, `#eval`). The scan is what sees an `example`, which is
+elaborated and then dropped, so its axioms never reach the built environment. -/
+def refusal? (_sig : Char) (tok : String) : Option String :=
+  let cs := tok.splitOn "."
+  let last := cs.getLast!
+  if tok == "sorry" then some "a sorry"
+  else if last == "native_decide" || tok == "native" then
+    some "native_decide (trusts compiled code)"
+  else if last == "bv_decide" || last == "bv_check" then some "bv_decide (banned by the rule)"
+  else if ["ofReduceBool", "ofReduceNat", "trustCompiler"].contains last then
+    some s!"{last} (trusts compiled code)"
+  else if tok == "warn.sorry" then some "the option warn.sorry (hides a sorry)"
+  else if cs.length ≥ 2 && cs.head! == "debug" then some s!"the option {tok}"
+  else if ["addDecl", "addDeclCore", "addDeclWithoutChecking", "addAndCompile"].contains last then
+    some s!"{last} (a declaration added past the elaborator)"
+  else if ["run_cmd", "run_elab", "run_meta", "#eval"].contains tok then
+    some s!"{tok} (a metaprogram run in the file)"
+  else none
+
+/-- Why the scan of IDEiL's own modules refuses a token: a `theorem` declaration (not a
+constructor named `theorem`, which follows a `|`; `sig` is the code character before the token).
+Theorems about IDEiL's code live in the proofs package, where the axiom check, the kernel replay
+and the chapter see them; a proof a product definition needs (a termination proof) is written
+inside that definition. -/
+def productRefusal? (sig : Char) (tok : String) : Option String :=
+  if tok == "theorem" && sig != '|' then
+    some "a theorem in a product module (theorems live in proofs/)"
+  else none
+
+/-- The rest of a nested block comment (`/- … -/`, docstrings included) after its opening, at
+depth `d`, and the line reached. -/
+partial def skipBlock (d : Nat) : List Char → Nat → List Char × Nat
+  | [], ln => ([], ln)
+  | '-' :: '/' :: r, ln => if d ≤ 1 then (r, ln) else skipBlock (d - 1) r ln
+  | '/' :: '-' :: r, ln => skipBlock (d + 1) r ln
+  | '\n' :: r, ln => skipBlock d r (ln + 1)
+  | _ :: r, ln => skipBlock d r ln
+
+/-- A token from the start of `cs`: an identifier (components joined by `.`, `«…»` kept) or a
+`#` command word; the token and the rest. -/
+partial def takeToken (cs : List Char) : String × List Char :=
+  let rec go (acc : String) : List Char → String × List Char
+    | '«' :: r =>
+      let inner := r.takeWhile (· != '»')
+      go (acc ++ String.ofList inner) ((r.dropWhile (· != '»')).drop 1)
+    | '.' :: c :: r =>
+      if isIdFirst c || c == '«' then go (acc.push '.') (c :: r) else (acc, '.' :: c :: r)
+    | c :: r => if isIdRest c then go (acc.push c) r else (acc, c :: r)
+    | [] => (acc, [])
+  match cs with
+  | '#' :: r => let (t, rest) := go "" r; ("#" ++ t, rest)
+  | _ => go "" cs
+
+mutual
+/-- Scans code, recording refused tokens with their lines: to the end, or, inside an interpolated
+string's hole (`hole = some depth`), to the `}` that closes it. `rule` says why a token is
+refused, given the last character of code before it that is not white space (`sig`); `prev` is
+the character just before. Comments, docstrings, string literals, character literals and name
+literals (`` `n ``) are skipped, and so is an identifier's component after a dot. Returns the
+rest, the line and the hits. -/
+partial def scanCode (rule : Char → String → Option String) (hole : Option Nat)
+    (prev sig : Char) :
+    List Char → Nat → Array (Nat × String) → List Char × Nat × Array (Nat × String)
+  | [], ln, acc => ([], ln, acc)
+  | '\n' :: r, ln, acc => scanCode rule hole '\n' sig r (ln + 1) acc
+  | '-' :: '-' :: r, ln, acc => scanCode rule hole ' ' sig (r.dropWhile (· != '\n')) ln acc
+  | '/' :: '-' :: r, ln, acc =>
+    let (r', ln') := skipBlock 1 r ln
+    scanCode rule hole ' ' sig r' ln' acc
+  | '"' :: r, ln, acc =>
+    let (r', ln', acc') := scanString rule (prev == '!') r ln acc
+    scanCode rule hole '"' '"' r' ln' acc'
+  | '{' :: r, ln, acc => scanCode rule (hole.map (· + 1)) '{' '{' r ln acc
+  | '}' :: r, ln, acc =>
+    match hole with
+    | some 0 => (r, ln, acc)
+    | some (d + 1) => scanCode rule (some d) '}' '}' r ln acc
+    | none => scanCode rule none '}' '}' r ln acc
+  | '\'' :: r, ln, acc =>
+    if isIdRest prev then scanCode rule hole '\'' '\'' r ln acc else
+    match r with
+    | '\\' :: _ :: '\'' :: r' => scanCode rule hole '\'' '\'' r' ln acc
+    | _ :: '\'' :: r' => scanCode rule hole '\'' '\'' r' ln acc
+    | _ => scanCode rule hole '\'' '\'' r ln acc
+  | c :: r, ln, acc =>
+    let word := isIdFirst c || c == '«' || (c == '#' && (r.head?.map isIdFirst).getD false)
+    if word && !isIdRest prev then
+      let (tok, rest) := takeToken (c :: r)
+      -- a name literal or a component after a dot is skipped whole, not judged
+      let judged := prev != '.' && prev != '`'
+      let acc := match (if judged then rule sig tok else none) with
+        | some why => acc.push (ln, why)
+        | none => acc
+      let last := tok.back
+      scanCode rule hole last last rest ln acc
+    else scanCode rule hole c (if c == ' ' || c == '\t' then sig else c) r ln acc
+/-- Scans a string literal after its opening quote, to the closing quote; in an interpolated
+string (`interp`), the code in each `{…}` hole is scanned. -/
+partial def scanString (rule : Char → String → Option String) (interp : Bool) :
+    List Char → Nat → Array (Nat × String) → List Char × Nat × Array (Nat × String)
+  | [], ln, acc => ([], ln, acc)
+  | '"' :: r, ln, acc => (r, ln, acc)
+  | '\\' :: _ :: r, ln, acc => scanString rule interp r ln acc
+  | '\n' :: r, ln, acc => scanString rule interp r (ln + 1) acc
+  | '{' :: r, ln, acc =>
+    if interp then
+      let (r', ln', acc') := scanCode rule (some 0) '{' '{' r ln acc
+      scanString rule interp r' ln' acc'
+    else scanString rule interp r ln acc
+  | _ :: r, ln, acc => scanString rule interp r ln acc
+end
+
+/-- The tokens of a Lean source text that `rule` refuses (`refusal?` for the proofs,
+`productRefusal?` for IDEiL's own modules), as `line: why`. -/
+def scanSource (rule : Char → String → Option String) (src : String) : Array String :=
+  let (_, _, hits) := scanCode rule none '\n' '\n' src.toList 1 #[]
+  hits.map fun (ln, why) => s!"line {ln}: {why}"
+
 /-! ## Reading the environment -/
 
-/-- Whether `n` is a declaration the chapter shows: a theorem written in the source, not private
-and not generated (an equation or a match lemma, or a lemma Lean makes on first use under a
-reserved name, such as a function's `induct` principle or a `congr_simp` lemma). -/
-def isPublicTheorem (env : Environment) (n : Name) : Bool :=
+/-- Whether `n` is a declaration the chapter shows: a theorem written in the source, decided by its
+kind and origin rather than by its name. It is a theorem (`thmInfo`), not private, not an instance
+(the style guide asks no docstring of instances, Prop-valued ones included), not the projection
+of a Prop-valued structure field (documented as the field), and it has
+declaration ranges of its own, which the elaborator records only for a declaration written in the
+source: a lemma Lean generates (an equation or a match lemma, a nested proof abstracted as
+`proof_1`, a function's `induct` principle, a `congr_simp` lemma) has none. Lean's
+`Name.isInternalDetail` and `isReservedName` are kept as a second filter; both match the generated
+forms exactly (`eq_1`, `proof_2`), so a source theorem named `eq_two` or `proof_of_le` is still
+listed. -/
+def isPublicTheorem (env : Environment) (n : Name) : IO Bool := do
   match env.find? n with
   | some (.thmInfo _) =>
-    !isPrivateName n && !n.isInternalDetail && !isReservedName env n &&
-      !n.components.any fun c =>
-        let s := c.toString
-        s.startsWith "match_" || s.startsWith "proof_" || s.startsWith "eq_"
-  | _ => false
+    if isPrivateName n || n.isInternalDetail || isReservedName env n ||
+        Meta.isInstanceCore env n || env.isProjectionFn n then
+      return false
+    let ctx : Core.Context := { fileName := "<proofs>", fileMap := default }
+    let (rng, _) ← (findDeclarationRangesCore? n : CoreM _).toIO ctx { env }
+    return rng.isSome
+  | _ => return false
 
 /-- Whether module `m` is IDEiL's own and has an API page (the GUI's executable root has none). -/
 def isIdeilModule (m : Name) : Bool :=
@@ -150,6 +293,33 @@ def aboutModules (env : Environment) (type : Expr) : Array Name :=
     (env.getModuleIdxFor? c).map fun i => env.header.moduleNames[i.toNat]!
   (mods.foldl (fun acc m => if acc.contains m then acc else acc.push m) #[]).qsort Name.lt
 
+/-- How compiled code replaces definition `c`, if it does: `@[implemented_by]`, `@[extern]` or a
+`@[csimp]` lemma that rewrites it. A theorem about such a definition is about its logical value,
+not about what runs. Only a definition with a body counts: an `opaque` (the IO primitives) cannot
+be unfolded by the kernel, so what is proved about it holds whatever runs in its place. -/
+def replacedBy? (env : Environment) (c : Name) : Option String :=
+  if !(env.find? c matches some (.defnInfo _)) then none
+  else if let some i := Compiler.getImplementedBy? env c then some s!"implemented_by {i}"
+  else if isExtern env c then some "extern"
+  else if ((Compiler.CSimp.ext.getState env).map.find? c).isSome then some "csimp"
+  else none
+
+/-- The definitions of the own code (constants of modules under one of `own`, the roots `Ideil`
+and `IdeilGui` in the gate) that the expression `e` reaches: those it mentions, then those their
+values mention, transitively. -/
+partial def reached (env : Environment) (own : Array Name) (e : Expr) : Array Name :=
+  let isOwn (c : Name) : Bool := match env.getModuleIdxFor? c with
+    | some i => own.contains (env.header.moduleNames[i.toNat]!).getRoot
+    | none => false
+  let rec go (todo : List Name) (seen : NameSet) (out : Array Name) : Array Name :=
+    match todo with
+    | [] => out
+    | c :: rest =>
+      if seen.contains c || !isOwn c then go rest seen out else
+      let next := ((env.find? c).bind (·.value?)).map (·.getUsedConstants.toList) |>.getD []
+      go (next ++ rest) (seen.insert c) (out.push c)
+  go e.getUsedConstants.toList {} #[]
+
 /-- Splits a module docstring into its title (the first line, which must be `# Title`) and the
 rest. -/
 def splitTitle (doc : String) : Option (String × String) :=
@@ -160,11 +330,28 @@ def splitTitle (doc : String) : Option (String × String) :=
     else none
   | [] => none
 
-/-- Checks the modules `mods` of `env` against the allow-list `allowed`. -/
-def check (env : Environment) (allowed : Array Name) (mods : Array Name) : IO Report := do
+/-- The modules the chapter and the index leave out, though they are checked like the others:
+the lemmas the proofs share, which are not about IDEiL's code. -/
+def unlisted : Array Name := #[`IdeilProofs.Support]
+
+/-- The source file of module `m` under the library's source directory `root`. -/
+def sourceFile (root : System.FilePath) (m : Name) : System.FilePath :=
+  (m.components.foldl (fun p c => p / c.toString) root).addExtension "lean"
+
+/-- Checks the modules `mods` of `env` against the allow-list `allowed`; their sources are read
+from below `root` for the source scan, and `own` names the roots of the code whose definitions a
+theorem may not reach when compiled code replaces them (`replacedBy?`). -/
+def check (env : Environment) (allowed : Array Name) (mods : Array Name)
+    (root : System.FilePath) (own : Array Name) : IO Report := do
   let ctx : Core.Context := { fileName := "<proofs>", fileMap := default }
   let mut r : Report := {}
   for m in mods do
+    let file := sourceFile root m
+    match ← (IO.FS.readFile file).toBaseIO with
+    | .ok src =>
+      for hit in scanSource refusal? src do
+        r := { r with faults := r.faults.push s!"{file}: {hit}" }
+    | .error e => r := { r with faults := r.faults.push s!"{file}: cannot read the source: {e}" }
     let some idx := env.getModuleIdx? m
       | r := { r with faults := r.faults.push s!"{m}: not imported" }; continue
     let titled := (getModuleDoc? env m).bind (·[0]?) |>.bind (splitTitle ·.doc)
@@ -183,7 +370,12 @@ def check (env : Environment) (allowed : Array Name) (mods : Array Name) : IO Re
         let what := ", ".intercalate (bad.toList.map fun a =>
           if a == ``sorryAx then "sorryAx (a sorry)" else toString a)
         r := { r with faults := r.faults.push s!"{n}: depends on {what}" }
-      if isPublicTheorem env n then
+      if let some (.thmInfo t) := env.find? n then
+        for c in reached env own t.type do
+          if let some how := replacedBy? env c then
+            let why := s!"{n}: is about {c}, which compiled code replaces ({how})"
+            r := { r with faults := r.faults.push why }
+      if ← isPublicTheorem env n then
         let doc? ← findDocString? env n
         if doc?.isNone then
           r := { r with faults := r.faults.push s!"{n}: a theorem without a docstring" }
@@ -193,7 +385,8 @@ def check (env : Environment) (allowed : Array Name) (mods : Array Name) : IO Re
         r := { r with shown := mixHash r.shown (hash s!"{n}{type}{doc?.getD ""}") }
         thms := thms.push ({ name := n, line, about := aboutModules env type } : Thm)
     let sorted := thms.qsort fun a b => a.line < b.line
-    r := { r with mods := r.mods.push { name := m, title, body, thms := sorted } }
+    unless unlisted.contains m do
+      r := { r with mods := r.mods.push { name := m, title, body, thms := sorted } }
   return r
 
 /-! ## Writing the chapter and the index -/
@@ -213,17 +406,28 @@ def fenceFor (s : String) : String := Id.run do
 /-- The chapter's opening text (Verso markup), given the counts it states. -/
 def intro (nThm nMod : Nat) : String :=
   s!"IDEiL carries theorems about its own code: properties of the definitions the app runs, stated
-and proved in Lean against those definitions exactly as they are compiled. They live in a separate
+and proved in Lean about those definitions as IDEiL's source defines them. They live in a separate
 Lake package, `proofs/`, which requires IDEiL and which IDEiL never imports, so the app is built
-without them. This chapter lists all {nThm} of them, in {nMod} groups.
+without them; IDEiL's own modules hold no theorems. This chapter lists all {nThm} of them, in
+{nMod} groups.
+
+A theorem covers what its statement says about the definition's logical value. The app runs
+that definition compiled, and core Lean's library is partly replaced in compiled code by native
+implementations, which are trusted here; no theorem is about an IDEiL definition that compiled
+code replaces (`implemented_by`, `extern`, `csimp`), and the gate refuses one that is. Code in C
+is stated as a Lean model of the C expression, and code that reads the disk or serves requests
+over a model of the disk or of the server's state, as each group says.
 
 The `proofs` stage of IDEiL's test gate (`scripts/proofs-check.sh`) checks them on every run. The
-package is built with warnings as errors, so no proof can be left as `sorry`; then the axioms of
-every declaration are read from the built environment, as `#print axioms` reads them, and compared
-with an allow-list of Lean's three standard axioms: `propext`, `Classical.choice` and
-`Quot.sound`. A `sorry`, an axiom declared in the package and a proof by `native_decide` (which
-trusts the compiled code that evaluated the statement) all fail the stage, as does a theorem
-without a docstring.
+package is built with warnings as errors, and every declaration of the built modules is replayed
+through Lean's kernel (`leanchecker`), so no proof stands that the kernel has not checked. The
+axioms of every declaration are read from the built environment, as `#print axioms` reads them,
+and compared with an allow-list of Lean's three standard axioms: `propext`, `Classical.choice`
+and `Quot.sound`; a `sorry` (which rests on the axiom `sorryAx`), an axiom declared in the
+package and a proof by `native_decide` (which declares an axiom trusting the compiled code that
+evaluated the statement) all fail there. The sources are scanned too, examples included:
+`sorry`, `native_decide`, `bv_decide`, the options that hide a `sorry` or skip the kernel and
+metaprograms that add declarations fail the stage, as does a theorem without a docstring.
 
 Each entry shows the theorem's statement, which is what it proves, and its docstring, which says
 the same in words and where the property stops. *About* links the API pages of the modules whose
@@ -305,11 +509,20 @@ unsafe def enableInitsUnsafe : IO Unit := enableInitializersExecution
 @[implemented_by enableInitsUnsafe, inherit_doc enableInitsUnsafe]
 opaque enableInits : IO Unit
 
-/-- Imports `mods` and checks them against `allowed`. -/
-def load (mods : Array Name) (allowed : Array Name) : IO Report := do
+/-- The roots of IDEiL's own code. -/
+def ownRoots : Array Name := #[`Ideil, `IdeilGui]
+
+/-- Imports `mods` and checks them against `allowed`, their sources read from below `root`, with
+`own` the roots of the code under proof (`ownRoots`, and the plants' own root in the self-test). -/
+def load (mods : Array Name) (allowed : Array Name) (root : System.FilePath)
+    (own : Array Name := ownRoots) : IO Report := do
   enableInits  -- each import switches initializers off again when it ends
   let env ← importModules (mods.map fun m => { module := m }) {} (loadExts := true)
-  check env allowed mods
+  check env allowed mods root own
+
+/-- Where the planted faults' sources are, from `proofs/` (the library `ProofsPlanted`'s
+`srcDir`). -/
+def plantedRoot : System.FilePath := "../tests/fixtures/proofs"
 
 /-- The planted faults and what the check must say about each (a word its fault lines must
 contain; `none`: it must pass). -/
@@ -320,21 +533,63 @@ def planted : List (Name × Option String) :=
    (`ProofsPlanted.Axiom, some "ProofsPlanted.Axiom.oracle"),
    (`ProofsPlanted.NativeDecide, some "native_decide"),
    (`ProofsPlanted.Undocumented, some "without a docstring"),
-   (`ProofsPlanted.Untitled, some "no module docstring")]
+   (`ProofsPlanted.Untitled, some "no module docstring"),
+   (`ProofsPlanted.SkipKernel, some "debug.skipKernelTC"),
+   (`ProofsPlanted.BvDecide, some "bv_decide"),
+   (`ProofsPlanted.NativeExample, some "native_decide"),
+   (`ProofsPlanted.QuietSorry, some "warn.sorry"),
+   (`ProofsPlanted.EqName, some "eq_two: a theorem without a docstring"),
+   (`ProofsPlanted.PropInstance, none),
+   (`ProofsPlanted.Replaced, some "ProofsPlanted.Replaced.nice, which compiled code replaces")]
 
-/-- The self-test: every planted module gets the verdict `planted` gives it, and `sorryAx` is
-refused even when it is on the allow-list. -/
+/-- The theorems the chapter must list for some planted modules (last name components, in source
+order): a source theorem is listed whatever its name; an instance and generated lemmas are not. -/
+def plantedListed : List (Name × List String) :=
+  [(`ProofsPlanted.Generated, ["count_le"]), (`ProofsPlanted.EqName, ["eq_two"]),
+   (`ProofsPlanted.PropInstance, ["holds_true", "pick"])]
+
+/-- Source texts and the lines the scan with `refusal?` (`true`) or `productRefusal?` (`false`)
+must report for them: what is code is seen, what is a comment, a docstring, a string, a character
+or a name literal is not. -/
+def scanCases : List (Bool × String × List Nat) :=
+  [(true, "/-- no `sorry` here -/\n-- nor native_decide\nexample : True := trivial", []),
+   (true, "def s := \"sorry, bv_decide\"\ndef c := '\"'\nexample : 1 = 1 := by native_decide", [3]),
+   (true, "def t := s!\"{(by native_decide : 2 = 2)}\"\n/- /- nested -/ sorry -/ def u := 1", [1]),
+   (true, "example : 4 = 4 := by decide +native\nset_option debug.skipKernelTC true", [1, 2]),
+   (true, "def n := `sorry\nexample : True := by\n  sorry", [3]),
+   (true, "theorem em' (p : Prop) : p ∨ ¬p := Classical.em p\ndef x := g.admit", []),
+   (false, "def sample := \"theorem comm : 1 = 1 := rfl\"\n/-- a theorem -/\n" ++
+     "theorem t : True :=\n  trivial", [3]),
+   (false, "inductive K where\n  | theorem\n  | other\ndef k := `Lean.Parser.Command.«theorem»\n" ++
+     "@[simp] private theorem u : True := trivial", [5])]
+
+/-- The self-test: every planted module gets the verdict `planted` gives it, lists the theorems
+`plantedListed` names, the scan reports the lines `scanCases` gives, and `sorryAx` is refused even
+when it is on the allow-list. -/
 def selftest : IO Bool := do
   let mut ok := true
   for (m, want) in planted do
-    let r ← load #[m] allowedAxioms
+    let r ← load #[m] allowedAxioms plantedRoot (ownRoots.push `ProofsPlanted)
     let got := "; ".intercalate r.faults.toList
     let pass := match want with
       | none => r.faults.isEmpty && r.mods.all (·.thms.size > 0)
       | some w => (r.faults.any fun f => (f.splitOn w).length > 1)
     IO.println s!"{if pass then "ok  " else "FAIL"} {m}: {if got.isEmpty then "passes" else got}"
     ok := ok && pass
-  let r ← load #[`ProofsPlanted.Sorry] (allowedAxioms.push ``sorryAx)
+  for (m, want) in plantedListed do
+    let r ← load #[m] allowedAxioms plantedRoot
+    let got := r.mods.toList.flatMap fun md =>
+      md.thms.toList.map fun t => (t.name.componentsRev.headD .anonymous).toString
+    let pass := got == want
+    IO.println s!"{if pass then "ok  " else "FAIL"} {m} lists {got}"
+    ok := ok && pass
+  for (proofs, src, want) in scanCases do
+    let hits := scanSource (if proofs then refusal? else productRefusal?) src
+    let got := hits.toList.map fun h => ((h.drop 5).takeWhile (· != ':')).toString.toNat!
+    let pass := got == want
+    IO.println s!"{if pass then "ok  " else "FAIL"} scan reports lines {got} of {repr src}"
+    ok := ok && pass
+  let r ← load #[`ProofsPlanted.Sorry] (allowedAxioms.push ``sorryAx) plantedRoot
   let pass := r.faults.any fun f => (f.splitOn "sorryAx").length > 1
   IO.println s!"{if pass then "ok  " else "FAIL"} sorryAx on the allow-list is still refused"
   return ok && pass
@@ -357,7 +612,14 @@ def main (args : List String) : IO UInt32 := do
     if mods.isEmpty then
       IO.eprintln "ideil-proofs-check: no modules under IdeilProofs/ (run it from proofs/)"
       return 2
-    let r ← load mods allowedAxioms
+    let r ← load mods allowedAxioms "."
+    let mut faults := r.faults
+    for d in ["Ideil", "IdeilGui"] do
+      for m in ← modulesUnder ".." d do
+        let file := sourceFile ".." m
+        for hit in scanSource productRefusal? (← IO.FS.readFile file) do
+          faults := faults.push s!"{file}: {hit}"
+    let r := { r with faults }
     IO.FS.createDirAll dir
     IO.FS.writeFile (System.FilePath.mk dir / "ProvedProperties.lean") (chapter r)
     IO.FS.writeFile (System.FilePath.mk dir / "proved.tsv") (index r)

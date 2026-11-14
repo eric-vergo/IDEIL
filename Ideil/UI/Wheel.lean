@@ -24,8 +24,8 @@ and axis (`advance`), so N notches travel N × 50 points to within one row, what
 height. A small event in the direction of travel that would move nothing rounds to one row
 away from zero (VS Code: "otherwise low speed scrolling will never scroll") and the overshoot is
 carried as a negative remainder, so a slow stream still travels exactly its distance.
-`advance_total` states the bookkeeping: rows × row height + remainder = the remainder before +
-the event's distance.
+`IdeilProofs.UI.Wheel.advance_total` proves the bookkeeping: rows × row height + remainder = the
+remainder before + the event's distance.
 
 **Notch or precise.** GLFW passes only the delta: it multiplies a precise delta by 0.1 and drops
 the event's precise and phase flags. Without new native code the kind is inferred from the
@@ -223,12 +223,6 @@ def advance (acc d : Int) (lineU : Nat) : Int × Int :=
   let n := t.tdiv l
   let n := if n == 0 && t * d > 0 then (if d > 0 then 1 else -1) else n
   (n, t - n * l)
-
-/-- The rows and the remainder account for the whole distance. -/
-theorem advance_total (acc d : Int) (lineU : Nat) :
-    (advance acc d lineU).1 * max (lineU : Int) 1 + (advance acc d lineU).2 = acc + d := by
-  simp only [advance]
-  omega
 
 end Wheel
 
