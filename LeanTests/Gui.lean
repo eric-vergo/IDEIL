@@ -156,6 +156,10 @@ import LeanTests.R6B5aHit
 import LeanTests.R6B5bVM
 import LeanTests.BuildVerify
 import LeanTests.FolderArg
+-- theme files and terminal input begin
+import LeanTests.StringSequences
+import LeanTests.SettingsFiles
+-- theme files and terminal input end
 
 /-!
 # GUI slice tests
@@ -823,6 +827,22 @@ def main : IO UInt32 := units% do
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
   -- FX-ENa end
+  -- theme files and terminal input begin
+  -- `IDEIL_FXTHB_ONLY=1`: the theme files and the terminal's input (string control sequences,
+  -- the settings folder's reader and writer, export, Save Theme, the recipe digest)
+  if (← IO.getEnv "IDEIL_FXTHB_ONLY").isSome then
+    LeanTests.StringSequences.run ck
+    LeanTests.SettingsFiles.run ck
+    ThTermColors.run ck
+    ThFile.run ck
+    ThRecipeJobs.run ck
+    ThImport.run ck
+    ThPair.run ck
+    LeanTests.NoSettingsFolder.run ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
+  -- theme files and terminal input end
   -- FX-TR2b begin
   -- `IDEIL_WALKS_ONLY=1`: the tree walks' rules and the repository's `.git` behind a link alone;
   -- `IDEIL_FXTR2B_ONLY=1`: those and the modules over the code they share (the walks, the trust
@@ -1176,6 +1196,10 @@ def main : IO UInt32 := units% do
   LeanTests.MessageCaret.run ck  -- the message and the caret drawn once
   LeanTests.EngineStartMessages.run ck  -- what an engine says while it starts
   LeanTests.NoSettingsFolder.run ck  -- a launch without a settings folder
+  -- theme files and terminal input begin
+  LeanTests.StringSequences.run ck  -- string control sequences in the input are never keys
+  LeanTests.SettingsFiles.run ck  -- the settings folder's bounded reader and safe writer
+  -- theme files and terminal input end
   LeanTests.LibraryPointer.run ck  -- the pointer over the Library page
   -- FX14 end
   -- FX16b begin
