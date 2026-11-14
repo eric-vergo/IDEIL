@@ -25,6 +25,11 @@ flows, which asserted nothing, still passed. This check keeps them honest, from 
     body (`<script>` without `src`, of a script type): the server's content policy runs only the
     inline scripts of a page's head, so such a script never runs and its flow waits for nothing.
     `served-policy.html` keeps one there on purpose (the policy's own test).
+  * no flow, served page under `tests/fixtures/` or runner source under `tests/gui/` pins a line
+    number of IDEiL's own source (`Ideil/…/X.lean:<line>`, `IdeilGui/…`), and no flow expects a
+    cursor line (`expect cursor = <line>:…`) in such a file: those lines move whenever the file
+    changes, so the runner computes the line from the file it copies (`@LINE@` in the flow and the
+    page, `tests/gui/t1b.sh ownsrc`).
 
 The allow-lists below name the few files that must keep a position or may go without an `expect`,
 each with its reason.
@@ -78,6 +83,16 @@ ALLOW_NO_EXPECT = {
     "tests/gui/goal_hover.txt": "a manual repro run by no runner (see ALLOW_POSITIONS)",
 }
 
+# A line number of a file of IDEiL's own source (`Ideil/Core/Buffer.lean:23`), and a flow's step that
+# says which file is open (`expect file ~ <path>`) or expects a cursor line (`expect cursor = 23:1`).
+SOURCE_LINE = re.compile(r"(?<![\w.-])(?:Ideil|IdeilGui)/[\w./-]*\.lean:\d+")
+FILE_STEP = re.compile(r"^expect (?:\d+ )?file ~ (\S+)")
+CURSOR_STEP = re.compile(r"^expect (?:\d+ )?cursor = \d+")
+OWN_SOURCE = re.compile(r"(?:^|/)(?:Ideil|IdeilGui)/")
+# The served pages and the runner sources scanned for pinned source lines.
+FIXTURES = "tests/fixtures"
+SOURCE_LINE_RUNNERS = ("tests/gui",)
+
 # The sources whose printed step lines are scanned for positions.
 EMBED_DIRS = ("scripts", "tests/gui", "tests/parity", "docs/qa/round8")
 EMBED_EXT = (".sh", ".py", ".mjs")
@@ -91,11 +106,21 @@ def flow_errors(rel, text):
     mouse_only = os.path.basename(rel).endswith("_mouse.txt")
     # after a page's fill: whether the refusal of Enter was checked and the Run button pressed
     page = None
+    own_file = False  # whether the last `expect file ~` step named a file of IDEiL's own source
     for n, line in enumerate(text.splitlines(), 1):
         t = line.strip()
         if not t or t.startswith("#"):
             continue
         w = t.split(" ", 1)[0]
+        m = FILE_STEP.match(t)
+        if m:
+            own_file = bool(OWN_SOURCE.search(m.group(1)))
+        for m in SOURCE_LINE.finditer(t):
+            errs.append("%s:%d: a pinned line of IDEiL's own source goes stale when the file changes "
+                        "(compute it in the runner, @LINE@): %s" % (rel, n, m.group(0)))
+        if own_file and CURSOR_STEP.match(t):
+            errs.append("%s:%d: a pinned cursor line in a file of IDEiL's own source goes stale when "
+                        "the file changes (compute it in the runner, @LINE@): %s" % (rel, n, t))
         if PAGE_FILL.match(t):
             page = {"refused": False, "run": False}
         elif page is not None and PAGE_REFUSED.match(t):
@@ -171,6 +196,35 @@ def body_script_errors(rel, text):
     return errs
 
 
+def source_line_errors(rel, text, comments=False):
+    """The pinned lines of IDEiL's own source in the page or runner source `rel` (comment lines of a
+    runner source skipped when `comments`)."""
+    errs = []
+    for n, line in enumerate(text.splitlines(), 1):
+        if comments and line.strip().startswith("#"):
+            continue
+        for m in SOURCE_LINE.finditer(line):
+            errs.append("%s:%d: a pinned line of IDEiL's own source goes stale when the file changes "
+                        "(compute it in the runner, @LINE@): %s" % (rel, n, m.group(0)))
+    return errs
+
+
+def pinned_source_errors(root):
+    """The pinned source lines of the served pages under `tests/fixtures/` and of the runner sources
+    under `tests/gui/` (`source_line_errors`)."""
+    errs = []
+    for d, exts, comments in ((FIXTURES, (".html", ".htm"), False),) + tuple(
+            (r, EMBED_EXT, True) for r in SOURCE_LINE_RUNNERS):
+        for dirpath, dirnames, files in os.walk(os.path.join(root, d)):
+            dirnames[:] = sorted(x for x in dirnames if x not in ("node_modules", ".lake"))
+            for f in sorted(files):
+                if f.endswith(exts):
+                    p = os.path.join(dirpath, f)
+                    with open(p, encoding="utf-8", errors="replace") as h:
+                        errs += source_line_errors(os.path.relpath(p, root), h.read(), comments)
+    return errs
+
+
 def web_fixture_errors(root):
     """The faults of every served page under `tests/fixtures/web/` (`body_script_errors`)."""
     top = os.path.join(root, WEB_FIXTURES)
@@ -222,6 +276,7 @@ def check(root):
                 with open(p, encoding="utf-8", errors="replace") as h:
                     errs += embed_errors(rel, h.read())
     errs += web_fixture_errors(root)
+    errs += pinned_source_errors(root)
     stale = [k for k in list(ALLOW_POSITIONS) + list(ALLOW_NO_EXPECT) + list(ALLOW_BODY_SCRIPT)
              if not os.path.exists(os.path.join(root, k))]
     errs += ["%s: on an allow-list but missing (remove its row)" % k for k in stale]
@@ -240,6 +295,13 @@ def selftest():
         "clean_mouse.txt": ("mouse press @tab:a.lean\nmouse drag @sash:sidebar by 56 0\n"
                             "expect tab = a.lean\nquit\n", None),
         "idle.txt": ("resize 140 40\nwait 800\nquit\n", None),
+        "pinned.txt": ("web 1 click #lean\nexpect file ~ Ideil/Core/Buffer.lean\n"
+                       "expect cursor = 23:1\n", "pinned cursor line"),
+        "pinnedlink.txt": ("web 1 eval location.href = 'ideil:source/IdeilGui/Loop.lean:40:1'\n"
+                           "expect line ~ x\n", "pinned line"),
+        "computed.txt": ("web 1 click #lean\nexpect file ~ Ideil/Core/Buffer.lean\n"
+                         "expect cursor = @LINE@:1\nexpect file ~ T/A.lean\nexpect cursor = 3:1\n"
+                         "expect file ~ Ideil/Core/Buffer.lean\nexpect line ~ structure Pos\n", None),
         "page_enter.txt": ("web 1 click .ideil-scratch-link a\nkey Enter\n"
                            "expect 5000 scratchrows ~ cmd:\n", "came from a page"),
         "page_run.txt": ("web 1 click .ideil-scratch-link a\nexpect scratchrows =\nkey Enter\n"
@@ -262,6 +324,20 @@ def selftest():
                 bad.append("clean %s flagged: %s" % (f, got))
             if want is not None and not any(want in e for e in got):
                 bad.append("%s: no '%s' fault caught (%s)" % (f, want, got))
+        os.makedirs(os.path.join(t, FIXTURES, "web"))
+        with open(os.path.join(t, FIXTURES, "web", "src.html"), "w") as h:
+            h.write('<a href="ideil:source/Ideil/Core/Buffer.lean:23:1">x</a>\n'
+                    '<a href="ideil:source/Ideil/Core/Buffer.lean:@LINE@:1">y</a>\n'
+                    '<a href="lean:source/B8/Alpha.lean:7:0">z</a>\n')
+        with open(os.path.join(t, "tests", "gui", "run.sh"), "w") as h:
+            h.write('# Ideil/Core/Buffer.lean:23 in a comment\necho "ideil:source/IdeilGui/Loop.lean:9:1"\n')
+        errs, _, _ = check(t)
+        page = [e for e in errs if e.startswith(FIXTURES + "/web/src.html")]
+        if len(page) != 1 or ":1:" not in page[0]:
+            bad.append("a served page's pinned source line: %s" % page)
+        run = [e for e in errs if e.startswith("tests/gui/run.sh")]
+        if len(run) != 1 or ":2:" not in run[0]:
+            bad.append("a runner source's pinned source line: %s" % run)
         runner = [e for e in errs if e.startswith("scripts/runner.sh")]
         if len(runner) != 1 or "70 3" not in runner[0]:
             bad.append("the printed step of a runner: %s" % runner)

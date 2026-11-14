@@ -29,7 +29,7 @@ fail=0; summary=""
 run() {
   local name="$1" work="$2" env="$3"; shift 3
   local t0 r code n script="tests/gui/$name.txt"; t0=$(date +%s)
-  [ -f "$work/$name.txt" ] && script="$work/$name.txt"  # a script the flow generated (nodeview)
+  [ -f "$work/$name.txt" ] && script="$work/$name.txt"  # a script the flow generated (nodeview, ownsrc)
   r="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$work" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-150}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_WEB_TRACE=1 $env" bash scripts/gui-drive.sh "$script" "$@")"; code=$?
   n="$(grep -c '^expect ok' "$work/gui.log" 2>/dev/null)"
   if [ "$code" -ne 0 ]; then
@@ -153,8 +153,15 @@ open(p, "w").write(s[:i] + "<p>text</p><script id=\"t1b-body-script\">window.__t
       w="$(mktemp -d /tmp/ideil-t1b-ownsrc.XXXXXX)"; mkdir -p "$w/src/Ideil/Core" "$w/src/c" "$w/proj"
       cp Ideil.lean lakefile.lean "$w/src/"; cp Ideil/Core/Buffer.lean "$w/src/Ideil/Core/"; cp c/ideil_sys.c "$w/src/c/"
       printf 'x\n' > "$w/src/MANIFEST.lean.txt"; printf -- '-- outside\n' > "$w/outside.lean"
-      mkdir -p "$w/docs"; cp tests/fixtures/web/d4-source.html "$w/docs/index.html"
-      run d4_source "$w/proj" "IDEIL_ENGINE=off IDEIL_SOURCE=$w/src IDEIL_DOCS=$w/docs" "$w/proj" && rm -rf "$w" ;;
+      # the link's line is the declaration's line in the copied file (a pinned number goes stale when
+      # the file changes): @LINE@ in the page and the flow
+      ln="$(grep -n -m1 '^structure Pos' "$w/src/Ideil/Core/Buffer.lean" | cut -d: -f1)"
+      if [ -z "$ln" ]; then echo "t1b: FAIL (ownsrc: no structure Pos in Ideil/Core/Buffer.lean)"; fail=1
+      else
+        mkdir -p "$w/docs"; sed "s/@LINE@/$ln/g" tests/fixtures/web/d4-source.html > "$w/docs/index.html"
+        sed "s/@LINE@/$ln/g" tests/gui/d4_source.txt > "$w/proj/d4_source.txt"
+        run d4_source "$w/proj" "IDEIL_ENGINE=off IDEIL_SOURCE=$w/src IDEIL_DOCS=$w/docs" "$w/proj" && rm -rf "$w"
+      fi ;;
     gesture)  # round 6 F-2: lean: links act only when followed by the user; lean:source stays in the folder (QA9-204)
       w="$(mktemp -d /tmp/ideil-t1b-gesture.XXXXXX)"; mkdir -p "$w/F2"; cp tests/fixtures/web/f2-gesture.html "$w/"
       printf 'namespace F2\n\ntheorem gesture : True := trivial\n\nend F2\n' > "$w/F2/Gesture.lean"

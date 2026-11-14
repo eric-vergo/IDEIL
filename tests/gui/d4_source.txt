@@ -2,7 +2,8 @@
 # folder, the page tests/fixtures/web/d4-source.html served by IDEiL's documentation server as a stand-in manual
 # (IDEIL_DOCS: only IDEiL's own pages may open files), whose links are the API reference's form
 # (ideil:source/<path>:<line>:<col>). A followed link opens the file read-only at the line; the status bar says it
-# is IDEiL's source; a path outside the tree or of another file type opens nothing.
+# is IDEiL's source; a path outside the tree or of another file type opens nothing. The runner writes this flow
+# with @LINE@ replaced by the line of `structure Pos` in the copied file (no pinned line number).
 resize 140 40
 wait 1500
 menu Help Documentation
@@ -10,7 +11,7 @@ expect 15000 page 1 title = D4 source links
 expect kind = web 1
 web 1 click #lean
 expect 15000 file ~ Ideil/Core/Buffer.lean
-expect cursor = 23:1
+expect cursor = @LINE@:1
 expect line ~ structure Pos
 expect readonly = true
 expect chrome ~ read-only: IDEiL source
