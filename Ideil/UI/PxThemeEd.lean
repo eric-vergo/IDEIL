@@ -596,7 +596,7 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
     out := out.push ("theme.filter", G.pt ⟨rg.pages.x + 1, rg.pages.y, fw, 1⟩)
     if ft.endsWith " ×" then
       out := out.push ("theme.filter.clear",
-        G.pt ⟨rg.pages.x + 1 + fw - min fw 2, rg.pages.y, 2, 1⟩)
+        G.pt ⟨rg.pages.x + 1 + fw - min fw (filterClearW s), rg.pages.y, filterClearW s, 1⟩)
     let x0 := filterSpan s rg.pages.w
     for (x, w, tb) in pills s rg.pages.w fs? do
       let n := if narrow && w == 1 then (if x == x0 then "prev" else "next")

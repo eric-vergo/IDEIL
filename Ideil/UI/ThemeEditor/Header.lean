@@ -258,9 +258,11 @@ text after `⌕` (its end when it is long; `▏` while it takes typing; ` ×` cl
 prompt `⌕ filter values  /` (`⌕ /` in a narrow row). -/
 def filterField (s : State) (w : Nat) : Nat × String :=
   let te := s.cur.themeEd
+  -- in pixels the field draws the search icon and a margin around the text
+  let pad := if s.pxGeom.isSome then 2 else 0
   if te.filter.isEmpty && !te.filtering then
     let t := if w ≥ 110 then "⌕ filter values  /" else "⌕ /"
-    (partW s t, t)
+    (partW s t + pad, t)
   else
     let room := if w ≥ 110 then 24 else 14
     let caret := if te.filtering then "▏" else ""
@@ -269,7 +271,10 @@ def filterField (s : State) (w : Nat) : Nat × String :=
     let q := te.filter
     let q := if q.length ≤ keep then q else "…" ++ (q.drop (q.length - keep + 1)).toString
     let t := s!"⌕ {q}{caret}{clear}"
-    (partW s t, t)
+    (partW s t + pad, t)
+
+/-- The cells at the end of the filter field where a press clears it (its `×`). -/
+def filterClearW (s : State) : Nat := if s.pxGeom.isSome then 4 else 2
 
 /-- The cells of the pills row taken by the filter field (one cell in from the row's start, as
 the toolbar's first button) and its gap. -/
@@ -303,6 +308,15 @@ def pills.pillText (s : State) (tb : ThemeSlot.Tab) (full : Bool)
   let bad := if bad.isEmpty then "" else " " ++ bad
   s!"{n} {label}{dot}{bad}"
 
+/-- The narrow form's one pill: the current page with its number and counts, ` Syntax 3/9 ●2 ✗1 `. -/
+def pills.narrowText (s : State) (fs? : Option (Array ThemeCheck.Failure) := failuresNow? s) :
+    String :=
+  let tb := s.cur.themeEd.page
+  let (n, label, dot, bad) := pills.pillParts s tb true fs?
+  let dot := if dot.isEmpty then "" else " " ++ dot
+  let bad := if bad.isEmpty then "" else " " ++ bad
+  s!" {label} {n}/{ThemeSlot.Tab.all.size}{dot}{bad} "
+
 /-- How the page pills fit a row of `w` cells after the filter field: `some true` with full labels
 (from 94 columns, when they fit), `some false` with short ones, `none` the current page alone
 between `◂` and `▸` (below 70 columns, or when the short labels do not fit either). -/
@@ -329,8 +343,7 @@ def pills (s : State) (w : Nat)
     let n := ThemeSlot.Tab.all.size
     let prev := ThemeSlot.Tab.all.getD ((i + n - 1) % n) .palette
     let next := ThemeSlot.Tab.all.getD ((i + 1) % n) .palette
-    let mid := s!" {te.page.label} {i + 1}/{n} "
-    let mw := partW s mid
+    let mw := partW s (pills.narrowText s fs?)
     return #[(x0, 1, prev), (x0 + 1, mw, te.page), (x0 + 1 + mw, 1, next)]
   let mut out := #[]
   let mut x := x0
@@ -379,7 +392,7 @@ def drawHeader (scr : Screen) (s : State) (rg : Regions) : Screen := Id.run do
       let txt := match form with
         | none =>
           if x == filterSpan s p.w then "◂" else if w == 1 then "▸" else
-            s!" {tb.label} {pageIndex tb + 1}/{ThemeSlot.Tab.all.size} "
+            pills.narrowText s fs?
         | some full => pills.pillText s tb full fs?
       let st : Style := if tb == cur && (form.isSome || w > 1) then th.popupSel
         else { th.editor with bold := false }

@@ -600,7 +600,7 @@ def themeEditorPress (s : State) (m : Mouse) (pre : Array Cmd) : State × Array 
     let (fw, ft) := filterField s rg.pages.w
     -- the filter (from the row's second cell): its `×` clears it, the rest takes typing
     if 1 ≤ dx && dx < 1 + fw && !importing s then
-      if ft.endsWith " ×" && dx + 2 ≥ 1 + fw then (s.setFilter "" false, pre)
+      if ft.endsWith " ×" && dx + filterClearW s ≥ 1 + fw then (s.setFilter "" false, pre)
       else (s.setFilter te.filter true, pre) else
     match (pills s rg.pages.w).find? fun (x, w, _) => x ≤ dx && dx < x + w with
     | some (_, _, tb) => (s.showPage tb, pre)
