@@ -597,7 +597,8 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
     -- a large file's syntactic outline, from its task
     match m with
     | .leanOutline p g j ss =>
-      (RunChrome.outlineAnswer s p g j ss, releaseOutlines s fun d => d.symbolsSynJob.any (·.1 == j))
+      (RunChrome.outlineAnswer s p g j ss,
+        releaseOutlines s fun d => d.symbolsSynJob.any (·.1 == j))
     -- the lexer's catch-up; a large file's merged outline
     | .lexAhead p a => RunLexAhead.answer s p a
     | .outlineMerge p _ j ss =>

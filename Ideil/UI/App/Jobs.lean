@@ -92,7 +92,8 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     -- (`lazyPure`: the scan runs in the task, not while the task is made; the answer is marked as
     -- shared between threads here, `sharedHere`)
     let t ← IO.asTask do
-      sharedHere (Event.app (.leanOutline p g j (← IO.lazyPure fun _ => Outline.symbols .lean lines)))
+      sharedHere
+        (Event.app (.leanOutline p g j (← IO.lazyPure fun _ => Outline.symbols .lean lines)))
     sh := { sh with jobs := sh.jobs.push t }
   -- the lexer's catch-up, off the frame (a dedicated thread: it may take a second)
   | .lexAhead p seed =>

@@ -114,9 +114,10 @@ partial def withJobs (s : State) (cmds : Array Cmd) (rounds : Nat := 3) : IO Sta
   withJobs s more (rounds - 1)
 
 /-- Mixed edits on the declarations file (typing, Enter, Backspace, a paste of 100 lines, undo,
-redo, far jumps), a frame each, the in-process jobs run once every 23 frames (`withJobs`), with the resident memory and
-what the tab keeps (the undo history's snapshots and their lines, the redo list, the lexer's change
-log, its per-line states, the outline) every `every` frames: `IDEIL_LFC_MEM=<frames>`. -/
+redo, far jumps), a frame each, the in-process jobs run once every 23 frames (`withJobs`), with
+the resident memory and what the tab keeps (the undo history's snapshots and their lines, the redo
+list, the lexer's change log, its per-line states, the outline) every `every` frames:
+`IDEIL_LFC_MEM=<frames>`. -/
 def memBench (frames : Nat) (every : Nat := 500) : IO Unit := do
   IO.println s!"mem: process {(← rssKb) / 1024} MB"
   let lines := declLines 500000
@@ -244,8 +245,9 @@ def placeChecks (check : Check) (s : State) : IO Unit := do
     return (2 * tot b ≤ 3 * tot near && 2 * scr b ≤ 3 * scr near,
       s!"{report "line 400,000" b}; {report "line 1" near}")
   IO.println s!"declarations, keystrokes by line: {d}"
-  check "large file of declarations: a keystroke at line 400,000 costs at most 1.5 × one at line 1, \
-    the screen and the targets too (the current symbol is not searched from the first symbol)" ok d
+  check "large file of declarations: a keystroke at line 400,000 costs at most 1.5 × one at line \
+    1, the screen and the targets too (the current symbol is not searched from the first symbol)"
+    ok d
 
 /-- 2. Enter and Backspace in the middle against typed characters there: at most 2 ×. -/
 def lineChecks (check : Check) (s : State) : IO Unit := do

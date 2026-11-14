@@ -1096,9 +1096,9 @@ def embeddedScratchGuardTests (r : IO.Ref Result) : IO Unit := do
 (`LeanTests.DocumentPool`); `--kept-engines` only the kept tabs' checks (`LeanTests.KeptEngines`);
 `--lake-reuse` only the reused Lake lookup's (`LeanTests.LakeReuse`); `--header-diags` only the
 header's diagnostics across edits (`LeanTests.HeaderDiags`); `--goals-slow-tail` only the goals
-answered while the rest of the file is checked (`LeanTests.GoalsSlowTail`); `--embedded-refusal` only the embedded
-engine's refusal of precompiled code (`LeanTests.EmbeddedRefusal`); `--shared-runtime`
-only the shared-runtime worker's (`LeanTests.SharedRuntime`); `--lake-setup` only
+answered while the rest of the file is checked (`LeanTests.GoalsSlowTail`); `--embedded-refusal`
+only the embedded engine's refusal of precompiled code (`LeanTests.EmbeddedRefusal`);
+`--shared-runtime` only the shared-runtime worker's (`LeanTests.SharedRuntime`); `--lake-setup` only
 the checks of what Lake's file setup gives the engines (`LeanTests.LakeServerSetup`); `--external`
 only the external engine's and the client's (`LeanTests.ExternalEngine`, `LeanTests.R6B3Client`);
 `--external-suite FILE …` the external engine against a real server and `--external-pool DIR` its

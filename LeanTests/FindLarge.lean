@@ -20,8 +20,8 @@ search.
    after the bar closed.
 4. **Next and previous while the matches arrive**: a step whose match is not found yet waits for the
    batch that brings it, then moves to it.
-5. **Replace All**: every match of 500,001 lines replaced (not the first 10,000), one undo step back,
-   one redo step forward, the bar then reads `No results`; its time and memory are printed.
+5. **Replace All**: every match of 500,001 lines replaced (not the first 10,000), one undo step
+   back, one redo step forward, the bar then reads `No results`; its time and memory are printed.
 6. **Edits with the bar open**: an inserted character, a split line and a joined line keep the
    matches of a search of the new text, without starting a search.
 7. **Timing** (a timing unit): each of the QA pass's six keys (`f`, `4`, `9`, `9`, `9`, `9`) typed
@@ -253,7 +253,8 @@ def replaceChecks (check : Check) (big : State) : IO Unit := do
     {m1 / 1024} MB after (the replaced lines and the undo step's snapshot)"
   check "find: Replace All replaces every match of 500,001 lines, not the first 10,000"
     (left == 0 && done == 500000 && s1.message.startsWith "Replaced 500000 occurrences" &&
-      s1.find?.get!.countText == "No results") s!"{left} {done} {s1.message} {s1.find?.get!.countText}"
+      s1.find?.get!.countText == "No results")
+    s!"{left} {done} {s1.message} {s1.find?.get!.countText}"
   let s2 ← stepAll s1 (.key (.ctrl 'z') {})
   check "find: one undo restores every replaced line" (sameLines s2.buf.lines before ||
     s2.buf.lines == before) s!"{(s2.buf.lines.filter (·.contains ": Int")).size}"
