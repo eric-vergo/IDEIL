@@ -37,6 +37,8 @@ tag := "api-Ideil.UI.ThemeEditor.Header-types"
 tag := "api-Ideil.UI.ThemeEditor.Header-defs"
 %%%
 
+{apiDecl Ideil.UI.ThemeEditor.importing}
+
 {apiDecl Ideil.UI.ThemeEditor.tools}
 
 {apiDecl Ideil.UI.ThemeEditor.pills.pillParts}

@@ -92,4 +92,6 @@ tag := "api-Ideil.UI.ThemeEditor.Keys-defs"
 
 {apiDecl Ideil.UI.State.themeEditorMouse}
 
+{apiDecl Ideil.UI.State.themeImportedMsg}
+
 {apiDecl Ideil.UI.ThemeEditor.handle}

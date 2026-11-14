@@ -502,6 +502,12 @@ pending	Sessions in points	sessions
 # PV3 begin
 pending	Build manifests in every bundle	arch-gui-launch
 # PV3 end
+# TH8 begin
+command	importVsCodeTheme	theme-vscode
+command	exportVsCodeTheme	theme-vscode
+pending	VS Code colour theme import	theme-vscode
+pending	VS Code colour theme export	theme-vscode
+# TH8 end
 # TH9 begin
 command	themeFollowMac	theme-follow
 mouse	15 Polish (V5) | Theme designer's Mode switch, Follow macOS and Pair controls (`theme.mode:dark`, `theme.mode:light`, `theme.follow`, `theme.pair`; the Pair view's second preview `theme.preview.other`)	theme-editor

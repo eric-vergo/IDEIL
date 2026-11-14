@@ -33,6 +33,7 @@ import Manual.Api.Ideil.Project.Serve
 import Manual.Api.Ideil.Project.Session
 import Manual.Api.Ideil.Project.Setup
 import Manual.Api.Ideil.Project.ThemeFile
+import Manual.Api.Ideil.Project.ThemeImport
 import Manual.Api.Ideil.Project.Tree
 import Manual.Api.Ideil.Project.Trust
 import Manual.Api.Ideil.Project.Viewer
@@ -95,6 +96,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.Project.Setup"}[`Ideil.Project.Setup`] — Per-file search paths and the project
   record
 * {ref "api-Ideil.Project.ThemeFile"}[`Ideil.Project.ThemeFile`] — Theme file
+* {ref "api-Ideil.Project.ThemeImport"}[`Ideil.Project.ThemeImport`] — VS Code colour themes: import
+  and export
 * {ref "api-Ideil.Project.Tree"}[`Ideil.Project.Tree`] — File system side of the file tree and quick
   open
 * {ref "api-Ideil.Project.Trust"}[`Ideil.Project.Trust`] — Workspace trust: the store on disk
@@ -159,6 +162,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.Project.Setup}
 
 {include 1 Manual.Api.Ideil.Project.ThemeFile}
+
+{include 1 Manual.Api.Ideil.Project.ThemeImport}
 
 {include 1 Manual.Api.Ideil.Project.Tree}
 

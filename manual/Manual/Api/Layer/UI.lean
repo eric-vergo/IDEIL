@@ -183,12 +183,14 @@ import Manual.Api.Ideil.UI.ThemeEditor.Card
 import Manual.Api.Ideil.UI.ThemeEditor.Check
 import Manual.Api.Ideil.UI.ThemeEditor.Edit
 import Manual.Api.Ideil.UI.ThemeEditor.Header
+import Manual.Api.Ideil.UI.ThemeEditor.Import
 import Manual.Api.Ideil.UI.ThemeEditor.Keys
 import Manual.Api.Ideil.UI.ThemeEditor.Layout
 import Manual.Api.Ideil.UI.ThemeEditor.List
 import Manual.Api.Ideil.UI.ThemeEditor.Pages
 import Manual.Api.Ideil.UI.ThemeEditor.Preview
 import Manual.Api.Ideil.UI.ThemeEditor.Tray
+import Manual.Api.Ideil.UI.ThemeImportReport
 import Manual.Api.Ideil.UI.ThemePalette
 import Manual.Api.Ideil.UI.ThemePreview.Cache
 import Manual.Api.Ideil.UI.ThemePreview.Kick
@@ -301,7 +303,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.Paint.Types"}[`Ideil.UI.Paint.Types`] — Paint provenance: the types
 * {ref "api-Ideil.UI.Panel"}[`Ideil.UI.Panel`] — Bottom panel with tabs
 * {ref "api-Ideil.UI.PanelRows"}[`Ideil.UI.PanelRows`] — The panel lists' display rows
-* {ref "api-Ideil.UI.PickKind"}[`Ideil.UI.PickKind`] — Path pick kinds (Open Folder, Open File)
+* {ref "api-Ideil.UI.PickKind"}[`Ideil.UI.PickKind`] — Path pick kinds
+  (Open Folder, Open File, a colour theme to import or export)
 * {ref "api-Ideil.UI.PxChrome"}[`Ideil.UI.PxChrome`] — Pixel chrome: the status bar and the frame's
   chrome
 * {ref "api-Ideil.UI.PxCrumbs"}[`Ideil.UI.PxCrumbs`] — The breadcrumbs in pixels
@@ -445,6 +448,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.ThemeEditor.Edit"}[`Ideil.UI.ThemeEditor.Edit`] — The theme designer's edits
 * {ref "api-Ideil.UI.ThemeEditor.Header"}[`Ideil.UI.ThemeEditor.Header`] — The theme designer's
   header
+* {ref "api-Ideil.UI.ThemeEditor.Import"}[`Ideil.UI.ThemeEditor.Import`] — The theme designer's
+  import preview
 * {ref "api-Ideil.UI.ThemeEditor.Keys"}[`Ideil.UI.ThemeEditor.Keys`] — The theme designer's keys and
   mouse
 * {ref "api-Ideil.UI.ThemeEditor.Layout"}[`Ideil.UI.ThemeEditor.Layout`] — The theme designer's
@@ -456,6 +461,8 @@ modules, with the title of each module's docstring:
   preview
 * {ref "api-Ideil.UI.ThemeEditor.Tray"}[`Ideil.UI.ThemeEditor.Tray`] — The theme designer's tray and
   hint row
+* {ref "api-Ideil.UI.ThemeImportReport"}[`Ideil.UI.ThemeImportReport`] — What an imported VS Code
+  colour theme gave
 * {ref "api-Ideil.UI.ThemePalette"}[`Ideil.UI.ThemePalette`] — The GUI's palette from the theme
 * {ref "api-Ideil.UI.ThemePreview.Cache"}[`Ideil.UI.ThemePreview.Cache`] — The theme designer's
   preview cache
@@ -849,6 +856,8 @@ modules, with the title of each module's docstring:
 
 {include 1 Manual.Api.Ideil.UI.ThemeEditor.Header}
 
+{include 1 Manual.Api.Ideil.UI.ThemeEditor.Import}
+
 {include 1 Manual.Api.Ideil.UI.ThemeEditor.Keys}
 
 {include 1 Manual.Api.Ideil.UI.ThemeEditor.Layout}
@@ -860,6 +869,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.ThemeEditor.Preview}
 
 {include 1 Manual.Api.Ideil.UI.ThemeEditor.Tray}
+
+{include 1 Manual.Api.Ideil.UI.ThemeImportReport}
 
 {include 1 Manual.Api.Ideil.UI.ThemePalette}
 
