@@ -119,8 +119,9 @@ def prepareFrameGroup (s : State) : State :=
     let d := if d.hl.lang != d.lang then { d with hl := d.hl.reset d.lang } else d
     let lines := d.buf.lines
     let n := lines.size
-    -- scrolled by part of a row: the row after the text area shows too
-    let h := (layout s).text.h + (if d.scrollSub > 0 then 1 else 0)
+    -- the rows after the text area that show in part (scrolled by part of a row, or the points
+    -- under the last whole row)
+    let h := (layout s).text.h + max (if d.scrollSub > 0 then 1 else 0) (s.textRowsAfter)
     let first := min d.scrollLine n
     let stop := min (d.scrollLine + h) n
     let cur := d.buf.cur
@@ -196,7 +197,7 @@ def texEnsure (s : State) (tex : String) (display : Bool) : State :=
     | _, _ => { s with texCache := s.texCache.insert k (.ok (l.ensure em dpi)) }
 
 /-- The formulas of the active tab that the next frame draws laid out (`texEnsure`): the editor's
-from the first row on screen to the row after the text area, line by line, so that the block rows
+from the first row on screen to the rows after the text area, line by line, so that the block rows
 a line's display formulas take are known before the rows below it are counted; a Markdown
 preview's, once after each render (unless it has more than half of `texKeep`). The work is the
 lines on screen, whatever the document's length. Past `texKeep` formulas the cache starts over.
@@ -206,7 +207,7 @@ def prepareTexGroup (s : State) : State := Id.run do
   let n0 := s.texCache.size
   let mut s := if n0 > texKeep then { s with texCache := {} } else s
   if s.mathActive then
-    let h := (layout s).text.h + 1
+    let h := (layout s).text.h + max 1 s.textRowsAfter
     let mut rows := 0
     let mut l := s.scrollLine
     while rows < h && l < s.buf.lineCount do

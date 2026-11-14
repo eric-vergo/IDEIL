@@ -258,8 +258,10 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (fr : EditorF
   -- layer 9: pending abbreviation
   let abbrev? := s.pendingAbbrev?.bind fun (p, n) =>
     if p.line == line then some (p.col, p.col + n) else none
-  -- formulas KaTeX failed on show their source, squiggled while the caret is outside
-  let mathBad : Array (Nat × Nat) := if !s.mathBitmaps || !s.mathActive then #[] else
+  -- formulas KaTeX failed on show their source, squiggled while the caret is outside (with the
+  -- bitmaps or LeAnTeX drawing formulas: an engine that tells a rejected formula)
+  let mathBad : Array (Nat × Nat) := if !(s.mathBitmaps || s.mathLeanOn) || !s.mathActive then #[]
+    else
     (s.cur.math.on line).filterMap fun sp =>
       if sp.singleLine && (s.mathError? sp).isSome &&
         !(sp.line == cur.line && sp.start ≤ cur.col && cur.col ≤ sp.stop)
@@ -282,8 +284,12 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (fr : EditorF
         let blank (c? : Option Char) : Bool := c?.all fun c => c == ' ' || c == '\t'
         let prevB := sp.start == 0 || blank m.chars[sp.start - 1]?
         let nextB := blank m.chars[sp.stop]?
-        let place := if prevB && !nextB then 5 else if !prevB && nextB then 9 else 1
-        let clip := some (l.text.x, l.text.y, l.text.w, l.text.h)
+        -- a formula the right edge cuts starts at its first cell, clipped before the `»` cell
+        let cut := n < cells
+        let place := if cut then 9 else if prevB && !nextB then 5 else if !prevB && nextB then 9
+          else 1
+        let clipW := if cut && w > 1 && m.cells > w then l.text.w - 1 else l.text.w
+        let clip := some (l.text.x, l.text.y, clipW, l.text.h)
         match s.mathSized? sp with
         | some z =>
           scr := { scr with formulas := scr.formulas.push (s.texDraw z x y n 1 place clip) }

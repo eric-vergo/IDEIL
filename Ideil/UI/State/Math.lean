@@ -139,10 +139,10 @@ def texDrawn? (s : State) (tex : String) (display : Bool) : Option TexMath.Laid 
   | .ok l => if s.mathEngine == .lean || l.exact then some l else none
   | .error _ => none
 
-/-- LeAnTeX's message for formula `tex` with the engine `lean` (with `auto` a formula it rejects
-goes to KaTeX, whose message is the same). -/
+/-- LeAnTeX's message for formula `tex` with the engine `lean`, and with `auto` when there are no
+bitmaps (with them a formula LeAnTeX rejects goes to KaTeX, whose message is the same). -/
 def texError? (s : State) (tex : String) (display : Bool) : Option String :=
-  if !s.mathLeanOn || s.mathEngine != .lean then none else
+  if !s.mathLeanOn || (s.mathEngine != .lean && s.mathBitmaps) then none else
   match s.texLook tex display with
   | .error m => some m
   | .ok _ => none
