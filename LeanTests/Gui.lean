@@ -257,6 +257,7 @@ the outline), alone, with the exit code; `none` otherwise. -/
 def fxFe2Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
   if (← IO.getEnv "IDEIL_FXFE2_ONLY").isNone then return none
   ViewConsistency.run ck
+  LeanTests.SubPoint.run ck
   WheelTests.run ck
   PixelScroll.run ck
   PaneScroll.run ck

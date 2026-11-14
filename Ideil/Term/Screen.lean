@@ -351,6 +351,33 @@ def wholePt : ChromeOp → Bool
   | .rect .. | .stroke .. | .line .. | .text .. | .icon .. | .shadow .. | .image .. => true
   | _ => false
 
+/-- The bound sub-point coordinates are kept within on their way to a back end that stores them as
+signed 32-bit words (`fitSub`): 2^30 hundredths of a point, more than ten million points, far
+outside any window, and with room under the word's limit for an op's extent past its origin. -/
+def subBound : Int := 1073741824
+
+/-- `op` with its sub-point coordinates (a rule, a glyph, a block of cells, a mask, and a `shift`'s
+offsets) where a signed 32-bit word holds them: a rule cut to `subBound` on each side (`none` when
+nothing of it is left), any other op whose origin, size or offset lies past the bound dropped
+(`none`). Such an op draws nothing in any window, and a coordinate past the word's range would wrap
+and land inside it (a formula's kern of millions of points from an opened file). Every other op is
+kept as it is. Applied to each op before it is handed to the back end, and to a sub-point op again
+once a `shift` moved it in its own fields (`IdeilGui.drawChrome`). -/
+def fitSub (op : ChromeOp) : Option ChromeOp :=
+  let b := subBound
+  let inB (v : Int) : Bool := -b ≤ v && v ≤ b
+  match op with
+  | .rule x y w h c a =>
+    let (x0, x1) := (max x (-b), min (x + w) b)
+    let (y0, y1) := (max y (-b), min (y + h) b)
+    if x1 ≤ x0 || y1 ≤ y0 then none else some (.rule x0 y0 (x1 - x0).toNat (y1 - y0).toNat c a)
+  | .glyph x y _ _ size .. => if inB x && inB y && (size : Int) ≤ b then some op else none
+  | .tile _ _ _ _ x y => if inB x && inB y then some op else none
+  | .bitmap _ x y w h .. =>
+    if inB x && inB y && (w : Int) ≤ b && (h : Int) ≤ b then some op else none
+  | .shift .. => let (dx, dy, _) := unshift op; if inB dx && inB dy then some op else none
+  | _ => some op
+
 /-- The entries `op` takes in the GUI's op store (`IdeilGui.drawChrome`): a whole-point op under a
 `shift` two (the move, then the op), any other op one (a sub-point op under a `shift` is moved in
 its own fields), a bare `shift` none. -/
