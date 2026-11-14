@@ -1035,3 +1035,6 @@ test_libs
   -- FX-TR1 begin
   | WebLinkSourceTests WebLinkSource  -- where a web page comes from: its links, schemes, Scratchpad
   -- FX-TR1 end
+  -- FX-SC begin
+  | KeptEnginesTests KeptEngines  -- a kept tab: its text, its key, its kind, Stop Trusting
+  -- FX-SC end
