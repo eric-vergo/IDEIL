@@ -66,5 +66,6 @@ Preconditions FX9, FX6, FE18, TH18 merged (markers in `/tmp/ideil-merged/`).
   stages print `FAIL: <case>`.
 - Build chapter (raylib pin): a build whose `RAYLIB_PREFIX` is not the prefix Lake's configuration holds is
   refused; after changing `RAYLIB_PREFIX` run `lake build -R`.
-- Manual text now wrong: wherever the stage `th-provenance` of `qa.sh` is described (the quick gate's stage
-  list, the theme designer's provenance testing), it is now units of the shards.
+- Manual text now wrong: `manual/Manual/Architecture/UiThemes.lean` lines 623-624 say the `th-provenance` stage
+  of `scripts/qa.sh` runs the quick-gate presets: they are units of the stub suite's shards now (`ThProv.runAll`
+  and the designer's `runAll` lines in `LeanTests/Gui.lean`); the `accept.sh` row is unchanged.
