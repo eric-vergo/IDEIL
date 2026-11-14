@@ -858,9 +858,10 @@ file := "Build-bundle-and-gate-scripts"
 
   GUI flow gate: no scripted GUI flow (`tests/gui/*.txt`, the step lines the runners print) aims at
   a window position, every flow that acts has an `expect`, no `expect` pattern holds a run of
-  spaces, and a `*_mouse.txt` flow has no `key` or `type` step; an allow-list names the few
-  exceptions with reasons. Why not Lean: Python, not Lean: a gate over plain text that must run
-  without a build. Licence: Apache-2.0. Defines `flow_errors`, `embed_errors`, `check`, `selftest`,
+  spaces, a `*_mouse.txt` flow has no `key` or `type` step, and `scripts/docs-shots.sh` without
+  names takes no mouse-only flow; an allow-list names the few exceptions with reasons. Why not
+  Lean: Python, not Lean: a gate over plain text that must run without a build. Licence:
+  Apache-2.0. Defines `flow_errors`, `embed_errors`, `docs_shots_errors`, `check`, `selftest`,
   `main`.
 
 : `scripts/product-check.sh` (code)
