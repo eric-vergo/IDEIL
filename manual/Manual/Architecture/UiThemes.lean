@@ -155,11 +155,11 @@ The edits the designer offers are functions on recipes: {name}`Ideil.UI.ThemeRec
 {name}`Ideil.UI.ThemeRecipe.reset`, {name}`Ideil.UI.ThemeRecipe.pin` (the present value in both
 modes becomes an override that Fix never moves), {name}`Ideil.UI.ThemeRecipe.link?` (refused when it
 would make a cycle), {name}`Ideil.UI.ThemeRecipe.fixOn` (the one-click Fix of one measured pair:
-the ink's lightness only, the lightness nearest the surface that meets the target on its own side, else on the other
-side; a {name}`Ideil.UI.ThemeRecipe.FixResult` says what it did or why it could not),
+the ink's lightness only, the lightness nearest the surface that meets the target on its own
+side, else on the other side; a {name}`Ideil.UI.ThemeRecipe.FixResult` says what it did or why it could not),
 {name}`Ideil.UI.ThemeRecipe.fixJointOn` (Fix all: every measured pair of one ink fixed together: the
 nearest lightness that meets all its surfaces, whichever side of each),
-{name}`Ideil.UI.ThemeRecipe.fixJointIn` (the same for the declared pairs' own colours) and
+{name}`Ideil.UI.ThemeRecipe.fixJointIn` (the same for the declared pairs' own colours),
 {name}`Ideil.UI.ThemeRecipe.pair` (the other mode's overrides re-solved from this mode's) and
 {name}`Ideil.UI.ThemeRecipe.pairUp` (the other mode generated: `pair`, then, in lightness only and
 never on a pin, every foreground of a declared pair that meets its target in the shown mode moved
