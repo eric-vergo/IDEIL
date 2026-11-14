@@ -16,6 +16,7 @@ under test (pexpect, pyte), with a shell script standing in for the viewer.
 """
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -85,18 +86,24 @@ class B8ViewerTest(unittest.TestCase):
         a = App(os.path.join(self.proj, "A.lean"), 160, 40, env=env)
         self.apps.append(a)
         a.wait_start(r"Ln 1, Col 1")
+        # the start's own messages first: the engine's (here `lake setup-file failed`, shown before
+        # it checks the file) come before its check; on a loaded machine one that came after the
+        # command below replaced the viewer's message before the test read it
         a.wait_for(r"\| blueprint", timeout=15)
+        a.wait_until(lambda x: re.search(r"embedded ✓ .*check: \S+ ✓", x.row(39)) is not None,
+                     "the engine idle and the file checked", timeout=30)
         a.send_keys("<F1>")
         a.wait_for(r"IDEiL commands")
         a.send_keys("Blueprint: Open")
         a.wait_for(r"Blueprint: Open")
         time.sleep(0.15)
         a.send_keys("<Enter>")
-        # the message names the page by its path in the site, as a web tab's toolbar does
-        a.wait_for(r"Blueprint viewer open: /", timeout=15)
+        # the message names the page by its path in the site, as a web tab's toolbar does; it shows
+        # once the viewer has started. 30 s: in the first seconds of three accept runs at once the
+        # viewer's shell took over the default 10 s to start (all three copies); the condition, not
+        # a sleep, ends the wait
+        a.wait_for(r"Blueprint viewer open: /", timeout=30)
         args = os.path.join(self.tmp, "viewer-args.txt")
-        # 30 s: in the first seconds of three accept runs at once the viewer's shell took over the
-        # default 10 s to start (all three copies); the condition, not a sleep, ends the wait
         a.wait_until(lambda x: os.path.exists(args), "the fake viewer ran", timeout=30)
         # the address with its token on the viewer's standard input, not on its command line
         self.assertRegex(open(args).read(), r"^--viewer -\s*$")
