@@ -95,7 +95,7 @@ def runAll (cfg : RunCfg) (targets : List Target) : IO (Nat × Nat) := do
   for t in targets do
     let o ← runTarget cfg t
     inputs := inputs + o.inputs
-    if o.failure.isSome then failed := failed + 1
+    if o.failure.isSome || o.reachFail.isSome then failed := failed + 1
   return (failed, inputs)
 
 /-- Replay, self-test, then the targets once (or for `--long` seconds); see the module docstring. -/

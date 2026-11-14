@@ -151,10 +151,15 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
   | .docSwitched => hooks.onDocSwitched sh.st
   | .checkDisk all force => sh ← checkDisk hooks sh all force
   | .openUrl url => openUrl url  -- a Markdown preview's http(s)/mailto link
-  | .quit =>  -- the terminal's viewer window and the site server go with the editor
-    Ideil.Project.Viewer.stop
-    Ideil.Project.Serve.stopAll
-    sh := { sh with quit := true }
+  | .quit =>
+    -- a quit that keeps the unsaved buffers writes their copies first, and asks instead about
+    -- the tabs whose current text is in no copy (`quitKeeping`); a signal's quit never waits
+    let (sh', go) ← if sh.st.quitKeeps && !sh.sigQuit then quitKeeping sh else pure (sh, true)
+    sh := sh'
+    if go then  -- the terminal's viewer window and the site server go with the editor
+      Ideil.Project.Viewer.stop
+      Ideil.Project.Serve.stopAll
+      sh := { sh with quit := true }
   | .redraw => sh := { sh with prev := none }
   | .docChanged => sh := { sh with changed := true }
   | .restartEngine => hooks.onRestart sh.st

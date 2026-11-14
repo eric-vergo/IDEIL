@@ -25,7 +25,8 @@ runs and counts anything written there as a failure.
 ## Main definitions
 
 * `Rng`: xorshift64*, reproducible from a seed.
-* `Gen`, `Gen.below`, `Gen.pick`, `Gen.bytesOver`, `Gen.tokens`, `Gen.withParams`: generators.
+* `Gen`, `Gen.below`, `Gen.pick`, `Gen.bytesOver`, `Gen.tokens`, `Gen.withParams`, `Gen.mutate`:
+  generators.
 * `Reader`: the parameters of a structured input, read from its bytes.
 * `Target`: a named generator and oracle.
 * `runCheck`, `shrink`: one checked input, a failing input made small.
@@ -103,6 +104,23 @@ def Gen.tokens (toks : Array String) (maxTokens : Nat) : Gen ByteArray := do
     s := s ++ (← Gen.pick toks)
   return s.toUTF8
 
+/-- `b` with one to four random byte mutations: a byte replaced by any value, a byte deleted, a
+byte inserted, a chunk repeated, or the end cut off. Mixed into the structured generators so the
+refusal paths of a decoder stay covered next to the inputs it accepts. -/
+def Gen.mutate (b : ByteArray) : Gen ByteArray := do
+  let mut b := b
+  for _ in [0:(← Gen.below 4) + 1] do
+    let i ← Gen.below (b.size + 1)
+    match ← Gen.below 5 with
+    | 0 => if i < b.size then b := b.set! i (← Gen.below 256).toUInt8
+    | 1 => if i < b.size then b := b.extract 0 i ++ b.extract (i + 1) b.size
+    | 2 => b := b.extract 0 i ++ ByteArray.mk #[(← Gen.below 256).toUInt8] ++ b.extract i b.size
+    | 3 =>
+      let k ← Gen.below 16
+      b := b.extract 0 (i + k) ++ b.extract i b.size
+    | _ => b := b.extract 0 i
+  return b
+
 /-- `k` random parameter bytes (read back with a `Reader`) followed by the body. -/
 def Gen.withParams (k : Nat) (body : Gen ByteArray) : Gen ByteArray := do
   let mut b := ByteArray.emptyWithCapacity k
@@ -176,6 +194,14 @@ structure Target where
   input that shows it (such an input is counted, not failed); `none` for any other input. The
   package that fixes the defect removes its case here. -/
   knownOpen : ByteArray → Option String := fun _ => none
+  /-- Whether an input reaches the oracle's real check rather than a refusal the oracle passes
+  (a decoder's `.error`, a parser's `none`); `none`: the target does not count it. A target
+  whose oracle only checks what its parser accepts sets it, so a run shows how many inputs were
+  checked. -/
+  reaches : Option (ByteArray → Bool) := none
+  /-- The smallest share of a run's inputs, in percent, that must reach the oracle (`reaches`): a
+  generator that stops producing accepted inputs fails the run instead of passing everything. -/
+  minReachPct : Nat := 0
 
 /-- A target with a pure oracle. -/
 def Target.pure (name doc : String) (gen : Gen ByteArray) (check : ByteArray → Option String)

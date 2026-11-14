@@ -140,6 +140,8 @@ def afterTick (hooks : Hooks) (pf : Platform) (sh : Shell) (pollMs : Nat := 0) :
   if key != sh.recoverKey then
     sh := scheduleRecovery { sh with recoverKey := key } now
   sh ← crashTextDone pf sh
+  -- the copy writes that ended: `backupsOn` follows them, a failure is said once
+  sh ← noteCopyResults sh
   sh ← syncRecovery sh now
   -- the active tab changed, or `RunDisk.pollMs` passed: compare it with the disk
   if sh.diskCheckFor != (sh.st.active, sh.st.doc.path.toString) ||
@@ -172,13 +174,6 @@ def drainJobs (sh : Shell) : IO (Shell × Array Event) := do
   let early ← streamed.modifyGet fun es => (es, #[])
   return ({ sh with jobs := rest }, early ++ done)
 
-/-- Before a quit that keeps the unsaved buffers (a quit signal, or `State.quitKeeps`): every
-unsaved buffer's copy written now and on the disk before the process ends. -/
-def keepCopies (sh : Shell) : IO Shell := do
-  let sh ← syncRecovery { sh with recoverDue := some 0 } 0 (force := true)
-  waitRecoveryWrites
-  return sh
-
 /-- A quit signal (`Ideil.Rt.Signal.pending`): the dirty tabs' recovery copies are written at
 once (`keepCopies`), then the reducer quits (`AppMsg.signalQuit`, which writes the settings and the
 session as a normal quit does), without the unsaved-changes prompt. -/
@@ -201,10 +196,11 @@ def tickOnce (hooks : Hooks) (pf : Platform) (readInput : Shell → IO (Array Ev
   if sh.quit then
     -- the shell ends with the app (SIGHUP, then SIGKILL after 100 ms)
     discard <| closeTerminal sh
-    -- a quit that keeps the unsaved buffers (hot exit, a signal) writes their copies first; one
-    -- that discards them (the quit dialog's Discard) removes the copies
-    if sh.sigQuit || sh.st.quitKeeps then discard <| keepCopies sh
-    else discard <| clearRecovery sh (all := true)
+    -- a quit that keeps the unsaved buffers (hot exit, a signal) writes their copies first (the
+    -- quit command did for hot exit: `quitKeeping`); one that discards them (the quit dialog's
+    -- Discard) removes the copies
+    if sh.sigQuit then discard <| keepCopies sh
+    else if !sh.st.quitKeeps then discard <| clearRecovery sh (all := true)
     return none
   let sh ← try afterTick hooks pf sh pollMs
     catch err => reportFault sh "the engine poll" err

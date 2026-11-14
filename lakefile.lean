@@ -915,6 +915,9 @@ test_libs
   -- FX8 begin
   | FX8Tests FX8  -- links in the workspace scan, shown names, delete dialogs
   -- FX8 end
+  -- FX-TR2a begin
+  | UnsavedWorkTests UnsavedWork  -- unsaved work never lost without a word: quit, restore, delete
+  -- FX-TR2a end
   -- FX14 begin
   | MessageCaretTests MessageCaret  -- the message and the caret drawn once
   | EngineStartMessagesTests EngineStartMessages  -- what an engine says while it starts

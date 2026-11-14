@@ -37,7 +37,13 @@ buffer and writes the copy durably (`Recovery.write`: a temporary name, flushed 
 into place). The writes form one chain (`recoveryWrites`): each starts when the one before it
 ended, so copies land in the order they were made, and every removal of a copy, and the read of
 File ▸ Restore from Recovery Copy, waits for the chain first (`waitRecoveryWrites`), so a write
-never lands after the removal of its copy. A quit waits for it too. -/
+never lands after the removal of its copy. A quit waits for it too.
+
+Every write reads its copy back and records how it ended (`copyOutcomes`, `copyReports`). A quit
+that keeps the unsaved buffers skips the question only for the tabs whose current text is in such
+a copy; it asks about every other unsaved tab (`uncopied`, `quitKeeping`). A failed write is said
+once on the message line and makes `State.backupsOn` false until a write succeeds
+(`noteCopyResults`); a tab that can have no copy is named once (`warnUncopiable`). -/
 
 /-- The bytes a save of tab `d` would write. -/
 def docDiskText (d : EditorDoc) : String :=
@@ -75,22 +81,52 @@ structure WantedCopy where
   /-- What the copy is written from. -/
   sig : UInt64
 
-/-- Write the copy `w` in a task, after the writes before it (a text over `Backup.maxTextBytes`
-bytes is not written). -/
-def writeCopyLater (w : WantedCopy) : IO Unit := do
+/-- How one copy write ended. -/
+inductive CopyResult where
+  /-- Written durably and read back the same (`Recovery.writeChecked`). -/
+  | written
+  /-- Not written: the text is over `Backup.maxTextBytes` bytes. -/
+  | tooLarge
+  /-- The write or its read-back failed, for the reason given (the folder cannot be written, the
+  disk is full). -/
+  | failed (why : String)
+deriving BEq, Inhabited, Repr
+
+/-- The reason for a result other than `written`, as a message says it. -/
+def CopyResult.why : CopyResult → String
+  | .written => ""
+  | .tooLarge => s!"larger than a recovery copy can hold ({Backup.maxTextBytes / 1048576} MiB)"
+  | .failed why => why
+
+/-- How the last finished write of each copy ended, by the copy's path: what it was written from
+(`WantedCopy.sig`) and the result. Set by the writing tasks; the quit reads it (`uncopied`). -/
+initialize copyOutcomes : IO.Ref (Std.HashMap String (UInt64 × CopyResult)) ← IO.mkRef {}
+
+/-- The results of the copy writes that ended since the shell last looked (`noteCopyResults`):
+the tab's name (`""`: the scratchpad's input) and the result, in the order the writes ended. -/
+initialize copyReports : IO.Ref (Array (String × CopyResult)) ← IO.mkRef #[]
+
+/-- Write the copy `w` (of the tab named `name`, `""` for none) in a task, after the writes before
+it, and record how it ended (`copyOutcomes` by the copy's path, `copyReports` by `name`): written
+and read back (`Recovery.writeChecked`), a text over `Backup.maxTextBytes` bytes not written, or
+the failure. -/
+def writeCopyLater (w : WantedCopy) (name : String := "") : IO Unit := do
   -- the task holds only the text it writes (what it holds is made shareable between threads when
   -- the task starts, a pass over all of it), and serializes it itself (`lazyPure`)
-  let (p, head, src) := (w.path, w.head, w.src)
+  let (p, head, src, sig) := (w.path, w.head, w.src, w.sig)
   let act : IO Unit := do
-    try
-      let text ← match src with
-        | .buffer buf crlf nl =>
-          IO.lazyPure fun _ => Document.fromLf crlf (Document.serialize buf nl)
-        | .text t => pure t
-      if text.utf8ByteSize ≤ Backup.maxTextBytes then
+    let r ← try
+        let text ← match src with
+          | .buffer buf crlf nl =>
+            IO.lazyPure fun _ => Document.fromLf crlf (Document.serialize buf nl)
+          | .text t => pure t
+        if text.utf8ByteSize > Backup.maxTextBytes then pure CopyResult.tooLarge else
         let time ← Ideil.Project.Recovery.nowSeconds
-        Ideil.Project.Recovery.write p ({ head with text, time }).encode
-    catch _ => pure ()
+        Ideil.Project.Recovery.writeChecked p ({ head with text, time }).encode.toUTF8
+        pure .written
+      catch e => pure (.failed (toString e))
+    copyOutcomes.modify (·.insert p.toString (sig, r))
+    copyReports.modify (·.push (name, r))
   let t ← match ← recoveryWrites.get with
     | some prev => IO.bindTask prev fun _ => IO.asTask act
     | none => IO.asTask act
@@ -169,40 +205,107 @@ def copyRoot (st : State) : IO String := do
   let r := st.tree.root.toString
   if r.isEmpty then return "" else Ideil.Project.ConfigDir.canonical r
 
-/-- The copies the unsaved buffers of `st` should have now (module doc): every unsaved text tab of
-both editor groups that is writable and was loaded (a file's by its path, an untitled one's by its
-name), and the scratchpad's input line when it is not empty. -/
-def wantedCopies (st : State) : IO (Array WantedCopy) := do
-  let some dir ← Ideil.Project.Recovery.dir | return #[]
+/-- An unsaved tab that gets no recovery copy, or whose copy is not current: its tab's name, why,
+and the copy's path when it has one (an older copy may be there). -/
+structure Uncopied where
+  /-- The tab's name. -/
+  name : String
+  /-- Why it has no current copy, as a message says it. -/
+  why : String
+  /-- Where its copy is kept (`none`: it has no copy's name). -/
+  copy : Option System.FilePath := none
+deriving Inhabited, Repr
+
+/-- What the unsaved buffers need (`copyPlan`): the copies that should exist now, each with the
+name of its tab (`""` for the scratchpad's input line), and the unsaved tabs that can have none. -/
+structure CopyPlan where
+  /-- The copies, with their tab's name. -/
+  wanted : Array (WantedCopy × String) := #[]
+  /-- The unsaved tabs that get no copy. -/
+  skipped : Array Uncopied := #[]
+
+/-- `plan` with the unsaved tab `u` among those that get no copy. -/
+def CopyPlan.skip (plan : CopyPlan) (u : Uncopied) : CopyPlan :=
+  { plan with skipped := plan.skipped.push u }
+
+/-- Whether tab `d` holds unsaved changes the quit must keep or ask about: modified and writable,
+and not a File ▸ New File tab still empty (it holds nothing to keep). -/
+def unsavedDoc (d : EditorDoc) : Bool :=
+  d.doc.dirty && !d.readOnly && !(d.isUntitled && d.buf.lines == #[""])
+
+/-- The copies the unsaved buffers of `st` should have now (module doc), and the unsaved tabs that
+get none: every unsaved text tab of both editor groups that was loaded (a file's by its path, an
+untitled one's by its name) whose path or name can name a copy, and the scratchpad's input line
+when it is not empty. Without a recovery directory nothing is wanted and nothing listed. -/
+def copyPlan (st : State) : IO CopyPlan := do
+  let some dir ← Ideil.Project.Recovery.dir | return {}
   let root ← copyRoot st
-  let mut out := #[]
+  let mut out : CopyPlan := {}
   let groups : Array (Nat × Array EditorDoc) :=
     #[(if st.isSplit then st.activeGroup else 0, st.docs)] ++
       ((st.other?.map fun g => #[(1 - st.activeGroup, g.docs)]).getD #[])
   for (group, docs) in groups do
     for h : index in [0:docs.size] do
       let d := docs[index]
-      unless d.doc.dirty && !d.readOnly && d.kind == .text && d.doc.loadError.isNone do continue
+      unless unsavedDoc d do continue
+      let name := d.tabName
+      if d.kind != .text then
+        out := out.skip { name, why := "it is not a text tab" }
+        continue
+      if d.doc.loadError.isSome then
+        out := out.skip { name, why := "the file could not be read, so its tab cannot be saved" }
+        continue
       let c := d.buf.cur
       let src := CopySource.buffer d.buf d.doc.crlf d.doc.finalNewline
       let sig := hash (d.editGen, group, index, root, d.doc.path.toString)
       let head : Backup := { kind := .file, root, group, index, line := c.line, col := c.col }
       if d.isUntitled then
-        let name := d.doc.path.toString
-        -- an empty new tab holds nothing to keep
-        if d.buf.lines == #[""] || !Backup.goodTabName name then continue
-        out := out.push { path := dir / Ideil.Project.Recovery.untitledName root name,
-                          head := { head with kind := .untitled, path := name }, src, sig }
+        let tab := d.doc.path.toString
+        if !Backup.goodTabName tab then
+          out := out.skip { name, why := "its name cannot name a recovery copy" }
+          continue
+        let w : WantedCopy := { path := dir / Ideil.Project.Recovery.untitledName root tab,
+                                head := { head with kind := .untitled, path := tab }, src, sig }
+        out := { out with wanted := out.wanted.push (w, name) }
       else
         let path := (Path.normPath (st.absPath d.doc.path)).toString
-        unless Backup.goodAbsPath path do continue
         let some p ← Ideil.Project.Recovery.path? d.doc.path | continue
-        out := out.push { path := p, head := { head with path, mtime := d.doc.mtime }, src, sig }
+        unless Backup.goodAbsPath path do
+          out := out.skip { name, why := Backup.pathTrouble path, copy := some p }
+          continue
+        let w : WantedCopy :=
+          { path := p, head := { head with path, mtime := d.doc.mtime }, src, sig }
+        out := { out with wanted := out.wanted.push (w, name) }
   let input := st.scratch.input
   unless input.isEmpty do
-    out := out.push { path := dir / Ideil.Project.Recovery.scratchName root,
-                      head := { kind := .scratch, root }, src := .text input,
-                      sig := hash (input, root) }
+    let w : WantedCopy := { path := dir / Ideil.Project.Recovery.scratchName root,
+                            head := { kind := .scratch, root }, src := .text input,
+                            sig := hash (input, root) }
+    out := { out with wanted := out.wanted.push (w, "") }
+  return out
+
+/-- The copies the unsaved buffers of `st` should have now (`copyPlan`). -/
+def wantedCopies (st : State) : IO (Array WantedCopy) := do
+  return (← copyPlan st).wanted.map (·.1)
+
+/-- Whether the last finished write of `w`'s copy wrote what `w` holds now and read it back. -/
+def copyCurrent (outs : Std.HashMap String (UInt64 × CopyResult)) (w : WantedCopy) : Bool :=
+  outs[w.path.toString]? == some (w.sig, .written)
+
+/-- The unsaved tabs of `st` whose current text is in no copy written durably and read back
+(`copyOutcomes`), with why: the tabs that can have no copy (`copyPlan`), and those whose last copy
+write failed, was refused or wrote an older text. The scratchpad's input line is not among them.
+Call it after the writes were waited for (`keepCopies`). -/
+def uncopied (st : State) : IO (Array Uncopied) := do
+  let plan ← copyPlan st
+  let outs ← copyOutcomes.get
+  let mut out := plan.skipped
+  for (w, name) in plan.wanted do
+    if w.head.kind == .scratch || copyCurrent outs w then continue
+    let why := match outs[w.path.toString]? with
+      | some (_, .written) | none => "no copy of its current text was written"
+      | some (_, r) => r.why
+    out := out.push { name, why, copy := some w.path }
   return out
 
 /-- A fingerprint of the unsaved buffers of `st` (which tabs are unsaved, and the scratchpad's
@@ -227,8 +330,48 @@ def clearRecovery (sh : Shell) (all : Bool := false) : IO Shell := do
   unless gone.isEmpty do waitRecoveryWrites
   for p in gone do
     try Ideil.Rt.IO.remove p catch _ => pure ()
+    copyOutcomes.modify (·.erase p.toString)
   return { sh with recoverWritten := kept,
                    recoverSigs := sh.recoverSigs.filter fun (p, _) => kept.contains p }
+
+/-- The message line's words for an unsaved tab that has no recovery copy. -/
+def copyWarning (u : Uncopied) : String :=
+  s!"No recovery copy of {u.name}: {u.why}; a quit asks before discarding its changes"
+
+/-- Say once on the message line, for each unsaved tab of `skipped` not named before
+(`Shell.copyWarned`), that it gets no recovery copy and why (`copyWarning`). -/
+def warnUncopiable (sh : Shell) (skipped : Array Uncopied) : Shell := Id.run do
+  let mut sh := sh
+  for u in skipped do
+    if sh.copyWarned.contains u.name then continue
+    sh := { sh with copyWarned := sh.copyWarned.push u.name, needFrame := true,
+                    st := sh.st.withMessage (copyWarning u) }
+  return sh
+
+/-- Take the results of the copy writes that ended since the last look (`copyReports`).
+`State.backupsOn` follows them: after a failed write copies cannot be written now, so a quit asks;
+after a written one they can again. The first failure is said once on the message line (once more
+after a write succeeded in between), and a buffer too large for a copy is named once
+(`warnUncopiable`). -/
+def noteCopyResults (sh : Shell) : IO Shell := do
+  let reps ← copyReports.modifyGet fun r => (r, #[])
+  if reps.isEmpty then return sh
+  let mut sh := sh
+  for (name, r) in reps do
+    match r with
+    | .written =>
+      sh := { sh with st := { sh.st with backupsOn := true },
+                      copyWarned := sh.copyWarned.filter (· != "") }
+    | .failed why =>
+      sh := { sh with st := { sh.st with backupsOn := false } }
+      unless sh.copyWarned.contains "" do
+        let why := (why.splitOn "\n").headD why
+        sh := { sh with copyWarned := sh.copyWarned.push "", needFrame := true,
+                        st := sh.st.withMessage s!"Recovery copies cannot be written ({why}); \
+                          a quit asks before discarding unsaved changes" }
+    | .tooLarge =>
+      unless name.isEmpty do sh := warnUncopiable sh #[{ name, why := r.why }]
+  return sh
 
 /-- When due (`force`: now), write the recovery copy of every unsaved buffer (`wantedCopies`)
 whose source changed since its last copy, by tasks (`writeCopyLater`; both shells; covers SIGKILL
@@ -239,16 +382,49 @@ def syncRecovery (sh : Shell) (now : Nat) (force : Bool := false) : IO Shell := 
   if now < due && !force then return sh
   let mut sh := { sh with recoverDue := none, recoverSince := none }
   if ← recoveryOff then return sh
-  for w in ← wantedCopies sh.st do
-    if sh.recoverSigs.contains (w.path, w.sig) then continue
+  let plan ← copyPlan sh.st
+  sh := warnUncopiable sh plan.skipped
+  let outs ← copyOutcomes.get
+  for (w, name) in plan.wanted do
+    -- a write of this source already handed on is not repeated, unless it ended without a copy
+    let failed := match outs[w.path.toString]? with
+      | some (sig, r) => sig == w.sig && r != .written
+      | none => false
+    if sh.recoverSigs.contains (w.path, w.sig) && !failed then continue
     try
-      writeCopyLater w
+      writeCopyLater w name
       sh := { sh with recoverSigs := (sh.recoverSigs.filter (·.1 != w.path)).push (w.path, w.sig),
                       recoverWritten :=
                         if sh.recoverWritten.contains w.path then sh.recoverWritten
                         else sh.recoverWritten.push w.path }
     catch _ => pure ()
   clearRecovery sh
+
+/-- Before a quit that keeps the unsaved buffers (a quit signal, or `State.quitKeeps`): every
+unsaved buffer's copy written now and on the disk before the process ends, the results noted
+(`noteCopyResults`). -/
+def keepCopies (sh : Shell) : IO Shell := do
+  let sh ← syncRecovery { sh with recoverDue := some 0 } 0 (force := true)
+  waitRecoveryWrites
+  noteCopyResults sh
+
+/-- The quit that keeps the unsaved buffers (`State.quitKeeps`, not a signal's): every copy
+written first (`keepCopies`). When an unsaved tab's current text is then in no copy written and
+read back (`uncopied`), the quit does not happen the first time: the result is the shell with the
+quit dialog naming those tabs (`State.uncopiedQuit`) and `false`. Asked once
+(`State.quitUncopiedAsked`), the quit goes on: the older copies of those tabs are removed (their
+changes are discarded, as the dialog said) and the result is `true`. -/
+def quitKeeping (sh : Shell) : IO (Shell × Bool) := do
+  let sh ← keepCopies sh
+  let missing ← uncopied sh.st
+  if missing.isEmpty then return (sh, true)
+  if !sh.st.quitUncopiedAsked then
+    let st := sh.st.uncopiedQuit (missing.map fun u => (u.name, u.why))
+    return ({ sh with st, needFrame := true }, false)
+  for u in missing do
+    if let some p := u.copy then
+      try Ideil.Rt.IO.remove p catch _ => pure ()
+  return (sh, true)
 
 /-- Schedule the copies after a change of an unsaved buffer at `now` (ms): `recoveryMs` after it,
 at most `recoveryMaxMs` after the first change not copied yet. -/
