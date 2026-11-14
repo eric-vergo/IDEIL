@@ -86,7 +86,7 @@ at 96 × 28, in the terminal); "(b)" rows are covered by `TH12: the undrawn slot
 | `terminal.cursor` | `terminalCursor.foreground` | a block cursor | a | G | terminal, terminal | click G |
 | `terminal.selectionBg` | `terminal.selectionBackground` | the terminal's selection | a | G C T | terminal, terminal | click G T |
 
-The hidden GUI flow (`tests/gui/th12_slots_mouse.txt`, `scripts/gui-smoke.sh --flow th12_slots`)
+The hidden GUI flow (`tests/gui/th12_slots.txt`, `scripts/gui-smoke.sh --flow th12_slots`)
 presses five of them in the real app's designer: `git.treeModified`, `editor.indentGuideActive`,
 `chrome.statusError`, `terminal.text` (background) and `chrome.menuSeparator`.
 

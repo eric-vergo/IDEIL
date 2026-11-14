@@ -56,4 +56,5 @@ the file-level reader and writer in `Ideil/Project/ThemeFile.lean` over TH3's li
 3. "Edited outside" is reported by the loader for the designer to show; it is not itself written to
    the file (after the next Save the slot is an ordinary override).
 4. `ThemeFile.save` (Preferences: Save Theme, the theme editor of today) still writes no recipe;
-   only `ThemeFile.saveRecipe` (for the designer) writes one.
+   only `ThemeFile.saveRecipe` (for the designer) writes one. Replaced since: Save Theme outside the
+   designer writes the designer's recipe (`ThemeFile.saveRecipeFor`; the FX-THb decision file).

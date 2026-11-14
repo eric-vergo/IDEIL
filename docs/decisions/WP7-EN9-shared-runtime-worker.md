@@ -102,7 +102,9 @@ runtime on every executable, and then:
   linker (`codesign -dv`: `flags=0x20002(adhoc,linker-signed)`), and the project's plugins, which
   Lake builds on the user's machine, signed the same way. No design that loads unsigned project
   plugins avoids this entitlement.
-* Nothing else for it: no `allow-dyld-environment-variables` (no `DYLD_*` variable is used), no
+* Nothing else for it: no `allow-dyld-environment-variables` (no `DYLD_*` variable is used: the
+  supervisor starts the launcher with every `DYLD_` variable removed, `SharedRuntime.loaderEnv`, and
+  the launcher refuses to run when one is set, exit 70), no
   `allow-jit` or `allow-unsigned-executable-memory` (Lean's interpreter does not generate machine
   code; every page of code comes from a signed file), no `disable-executable-page-protection`.
   Entitlements belong to an executable, not a library, which is one more reason for a launcher of
