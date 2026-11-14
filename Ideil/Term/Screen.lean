@@ -497,12 +497,13 @@ def set (s : Screen) (r c : Nat) (cell : Cell) : Screen := Id.run do
     row := row.set! (c + 1) { ch := ' ', style := row[c + 1]!.style }
   return { s with cells := cells.set! r (row.set! c cell) }
 
-/-- The character a cell shows for `ch`: a C0 control or DEL as a space, a C1 control
-(U+0080–U+009F) as U+FFFD, a bidirectional or invisible character as its marker
-(`Ideil.Core.Invisible.markerOf`), anything else as itself. No character it returns is a control
-or changes the direction of the text. -/
+/-- The character a cell shows for `ch`: a C0 control or DEL as its control picture (`␇`, `␛`,
+`␡`; a tab as a blank: `Ideil.Core.Invisible.controlShown`), a C1 control (U+0080–U+009F) as
+U+FFFD, a bidirectional or invisible character as its marker (`Ideil.Core.Invisible.markerOf`),
+anything else as itself. No character it returns is a control or changes the direction of the
+text, and none of the marked characters shows as a plain blank or as nothing. -/
 def safeChar (ch : Char) : Char :=
-  if ch.toNat < 0x20 || ch.toNat == 0x7f then ' '
+  if ch.toNat < 0x20 || ch.toNat == 0x7f then Ideil.Core.Invisible.controlShown ch
   else if 0x80 ≤ ch.toNat && ch.toNat < 0xa0 then '\uFFFD'
   else Ideil.Core.Invisible.markerOf ch
 

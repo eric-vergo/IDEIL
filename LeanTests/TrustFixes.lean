@@ -6,6 +6,7 @@ import Ideil.UI.App
 import Ideil.UI.PxTrust
 import LeanTests.TrustPrompt
 import LeanTests.R6B5aHit
+import LeanTests.FX8
 import LeanTests.Support
 
 /-!
@@ -24,6 +25,12 @@ with the other modules of the same fixes).
    question itself still quits on a second close request.
 3. **The prompt after a menu command**: a menu command closes the trust prompt without an
    answer; the banner's **Trust…** then opens it again, and its **Trust** records the folder.
+4. **Names read as themselves** (`Ideil.Core.Invisible`, `Screen.safeChar`): a file name holding a
+   line separator, a soft hyphen or another character that shows as nothing, or a C0 control,
+   shows a marker or the control's picture (`␇`, `␛`) in the tab, the Explorer, Problems, the
+   breadcrumbs and the terminal UI's cells, never the character itself and never a plain blank (a
+   tab stays a blank, as in VS Code); the editor's text marks the same set; the Problems scan
+   finds the new characters through its byte check.
 -/
 
 namespace LeanTests.TrustFixes
@@ -115,10 +122,62 @@ def afterMenu (check : Check) : IO Unit := do
   check "menu command: Trust in the reopened prompt records the folder"
     (hasJob c3 (· == .grantTrust #["/w/proj"])) s!"{repr c3}"
 
+/-! ## 4. Names -/
+
+/-- The names that read as other names before, and how each is shown. -/
+def oddNames : Array (String × String) :=
+  #[("ls\u2028sep.lean", "ls▯sep.lean"), ("shy\u00ADx.lean", "shy▯x.lean"),
+    ("bell\x07.lean", "bell␇.lean"), ("esc\x1b[31mred.lean", "esc␛[31mred.lean"),
+    ("cgj\u034Fx.lean", "cgj▯x.lean"), (s!"tag{Char.ofNat 0xE0041}x.lean", "tag▯x.lean"),
+    ("hf\u3164x.lean", "hf▯x.lean"), ("del\x7Fx.lean", "del␡x.lean")]
+
+/-- Shown names in the pixel chrome and the cells, the shared function, the editor's set. -/
+def names (check : Check) : IO Unit := do
+  for (raw, shown) in oddNames do
+    check s!"names: safeText shows {shown.quote} for its name"
+      (Ideil.Term.Screen.safeText raw == shown) (Ideil.Term.Screen.safeText raw).quote
+    let (texts, _) ← LeanTests.FX8.drawn (LeanTests.FX8.bidiState raw)
+    let withName := texts.filter fun l => (l.splitOn shown).length > 1
+    check s!"names: the tab, the Explorer, Problems and the breadcrumbs show {shown.quote}"
+      (withName.size ≥ 4) s!"{withName.size}: {texts.extract 0 8}"
+  check "names: a tab in a name stays a blank (as in VS Code)"
+    (Ideil.Term.Screen.safeText "tab\tname.lean" == "tab name.lean") ""
+  -- the terminal UI's cells: the Explorer lists the name with its marker
+  let s : State := { docs := #[{ doc := { path := "/w/A.lean" }, buf := Buffer.ofString "def a\n" }],
+                     cols := 100, rows := 30 }
+  let s := { s with tree := FileTree.ofRoot "/w" "/", prefs := { s.prefs with sidebar := true } }
+  let s := { s with tree := (s.tree.setChildren "/w"
+    #[("ls\u2028sep.lean", false), ("bell\x07.lean", false)] 20).1 }.initTheme {}
+  let rows := (LeanTests.Support.frame s.prepareFrame).cells.map fun r =>
+    String.ofList (r.map (·.ch)).toList
+  check "names: the terminal UI's Explorer shows the markers, not the characters"
+    (rows.any (·.contains "ls▯sep.lean") && rows.any (·.contains "bell␇.lean") &&
+      !rows.any (fun r => r.contains '\u2028' || r.contains '\x07')) ""
+  -- the editor's set and the Problems scan are the same set
+  for (c, _) in #[('\u00AD', 0), ('\u2028', 0), ('\u034F', 0), (Char.ofNat 0xE0041, 0)] do
+    let line := s!"def a := 1 -- x{c}y"
+    check s!"names: the Problems scan finds {Ideil.Core.Invisible.describe c} (byte check too)"
+      (Ideil.Core.Invisible.mayHold line && Ideil.Core.Invisible.lineCount line == 1 &&
+        Ideil.Term.charWidth c == 1) ""
+  check "names: Latin-1, other scripts and notation are not flagged (the byte check passes them)"
+    (!Ideil.Core.Invisible.mayHold "é ü ñ ∀ ⊢ ℕ 한국어 ᠠ ក ↦ ⟨⟩ αβ" &&
+      Ideil.Core.Invisible.lineCount "é ü ñ ∀ ⊢ ℕ 한국어" == 0) ""
+  -- the byte check agrees with the character test over every code point up to U+FFFF and the tags
+  let mut bad : Array Nat := #[]
+  let points := ((List.range 0x10000).filter fun n => n ≥ 0xA0 && (n < 0xD800 || n ≥ 0xE000)) ++
+    (List.range 0x80).map (0xE0000 + ·)
+  for n in points do
+    let c := Char.ofNat n
+    let line := s!"a{c}b"
+    if Ideil.Core.Invisible.mayHold line != Ideil.Core.Invisible.isFlagged c then bad := bad.push n
+  check "names: the byte check and the character test agree on every code point"
+    bad.isEmpty s!"{bad.extract 0 8}"
+
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
   banner check
   closeRequest check
   afterMenu check
+  names check
 
 end LeanTests.TrustFixes
