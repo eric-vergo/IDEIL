@@ -28,7 +28,15 @@ Bug rows: `docs/qa/BUGS.md` RV-TR1-*.
 - [x] 8. A10, B4, B6: the viewer's address on its standard input; `test_b8.py`.
 - [x] 9. B9 (theorems restated), `WebSource` theorems, B10 (`chunksOf`), A7 (the rest of the zero-width
       characters).
-- [ ] 10. Gate, merge.
+- [x] 10. Main (`cfbcbcad`) merged (BUGS.md: both blocks kept). Light gate after the merge:
+      `lake build --wfail` (default targets) and `ideil ideil-gui ideil-test ideil-gui-test
+      ideil-engine-test ideil-engine ideil-fuzz ideil-product ideil-gui-product` green; stub units
+      (20 modules) 771/0; `ideil-test` 1081/0; `ideil-engine-test --scratch` 34/0; fuzz (11 targets)
+      PASS; pty `test_qa2`, `test_b8`, `test_crash` StderrLog and NoSettings 16 OK; hidden GUI flows
+      `t1b.sh books gate ownsrc gesture web lean policy` PASS; `gui-smoke --flow` web_view, a3_web,
+      web_tab, web_fail, split_blueprint, open_docs, scratchpad PASS; style, brand, purity, layer,
+      local_headers, trust-suites, toolchain-suites (+ self-test), proofs-check, elan-default
+      `--probe`, product-check static PASS.
 
 ## Not done
 
