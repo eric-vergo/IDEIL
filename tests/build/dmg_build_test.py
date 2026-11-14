@@ -16,12 +16,17 @@ reported by `dmg-build.sh check`; a step failing while the image is attached mus
 attached and no scratch behind; `bundle-app.sh --dmg` must keep refusing the test build.
 
 Every attach is under a scratch folder in /tmp with `-nobrowse -noautoopen`; nothing is opened in
-Finder and nothing is scripted. Needs macOS with hdiutil, tiffutil and Pillow (for the art).
+Finder and nothing is scripted. While the build runs, a watcher lists `/Volumes` and `hdiutil info`
+every 50 ms: no new entry may appear under `/Volumes` (before, during and after the build), and the
+build's own images may be attached only under its scratch folder; the volumes already there (the
+owner's among them) are only listed, never touched. Needs macOS with hdiutil, tiffutil and Pillow
+(for the art).
 
 Python like the layout writer's test (`tests/build/dmg_layout_test.py`); a test tool, nothing of it
 ships.
 
-Usage: python3 -I tests/build/dmg_build_test.py
+Usage: python3 -I tests/build/dmg_build_test.py [CASE ...]   (default: every case, in order; the
+cases after `builds` need its image)
 """
 
 import os
@@ -30,6 +35,8 @@ import stat
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 
 sys.dont_write_bytecode = True
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -70,6 +77,56 @@ def attached_under(folder):
     real = os.path.realpath(folder)
     out = run("hdiutil", "info").stdout
     return [ln for ln in out.splitlines() if real in ln or folder in ln]
+
+
+def attachments():
+    """`hdiutil info` as (image path, mount point) pairs, one per mounted volume."""
+    out, img = [], None
+    for ln in run("hdiutil", "info").stdout.splitlines():
+        if ln.startswith("image-path"):
+            img = ln.split(":", 1)[1].strip()
+        elif ln.startswith("/dev/") and len(ln.split("\t")) >= 3 and ln.split("\t")[2].strip():
+            out.append((img, ln.split("\t")[2].strip()))
+    return out
+
+
+class MountWatch:
+    """While in use, list `/Volumes` and `hdiutil info` every 50 ms: the entries that appear under
+    `/Volumes`, and every mount point of an image under `mine` outside `inside`. Lists only."""
+
+    def __init__(self, mine, inside):
+        """Watch the images under `mine`, allowed to be mounted under `inside`."""
+        self.mine, self.inside = os.path.realpath(mine), os.path.realpath(inside)
+        self.before = set(os.listdir("/Volumes"))
+        self.new, self.outside, self.samples = set(), set(), 0
+        self.stop = threading.Event()
+        self.thread = threading.Thread(target=self.loop, daemon=True)
+
+    def look(self):
+        """One sample."""
+        self.new |= set(os.listdir("/Volumes")) - self.before
+        for img, mnt in attachments():
+            if img and os.path.realpath(img).startswith(self.mine + "/") and \
+                    not os.path.realpath(mnt).startswith(self.inside + "/"):
+                self.outside.add(f"{img} at {mnt}")
+        self.samples += 1
+
+    def loop(self):
+        """Sample until stopped."""
+        while not self.stop.is_set():
+            self.look()
+            time.sleep(0.05)
+
+    def __enter__(self):
+        """Start sampling."""
+        self.thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        """Stop, then one sample after the build."""
+        self.stop.set()
+        self.thread.join()
+        self.look()
 
 
 class Mounted:
@@ -152,8 +209,12 @@ def builds():
     app = stand_in(os.path.join(WORK, "app"))
     env = dict(os.environ, IDEIL_DMG_SCRATCH=os.path.join(WORK, "scratch"))
     os.makedirs(env["IDEIL_DMG_SCRATCH"])
-    p = run("bash", BUILD, "build", app, IMG, "--version", VERSION, "--arch", ARCH, env=env)
+    with MountWatch(WORK, env["IDEIL_DMG_SCRATCH"]) as w:
+        p = run("bash", BUILD, "build", app, IMG, "--version", VERSION, "--arch", ARCH, env=env)
     check(p.returncode == 0, f"build exit {p.returncode}: {p.stdout}{p.stderr}")
+    check(w.samples > 2, f"the mount watcher took {w.samples} samples")
+    check(not w.new, f"new entries under /Volumes during the build: {sorted(w.new)}")
+    check(not w.outside, f"the build's image attached outside its scratch: {sorted(w.outside)}")
     check("check: PASS" in p.stdout, p.stdout)
     p = run("shasum", "-a", "256", "-c", os.path.basename(IMG) + ".sha256", cwd=os.path.dirname(IMG))
     check(p.returncode == 0, f"shasum -c: {p.stdout}{p.stderr}")
@@ -294,8 +355,14 @@ def main():
         print("dmg-build test: skipped (macOS only)")
         return 0
     failed = 0
+    names = sys.argv[1:]
+    unknown = [n for n in names if n not in [f.__name__ for f in CASES]]
+    if unknown:
+        print(f"dmg-build test: unknown case {unknown}; cases: {[f.__name__ for f in CASES]}")
+        return 2
+    cases = [f for f in CASES if not names or f.__name__ in names]
     try:
-        for fn in CASES:
+        for fn in cases:
             try:
                 fn()
                 print(f"ok   {fn.__name__}")
@@ -309,7 +376,7 @@ def main():
             print(f"FAIL: still attached under {WORK}: {left}")
         else:
             shutil.rmtree(WORK, ignore_errors=True)
-    print(f"dmg-build test: {len(CASES) - failed} passed, {failed} failed")
+    print(f"dmg-build test: {len(cases) - failed} passed, {failed} failed")
     return 1 if failed else 0
 
 

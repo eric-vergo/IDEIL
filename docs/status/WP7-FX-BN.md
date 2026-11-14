@@ -47,7 +47,19 @@ DM3, FX-PV: merged (`/tmp/ideil-merged/`). Sources: `/tmp/ideil-qa/QA-BN-result.
       step does (default editor: the engine library, a small program with a slot). Tests:
       verify-build.sh the four cases + the re-signed control + fresh "its signature valid" (PASS);
       BuildVerifyTests 67/0 (+10); pty test_verify_build 4 OK.
-- [ ] 7. (item 4) dmg-build without /Volumes; the `.DS_Store` race.
+- [x] 7. (item 4) `dmg-build.sh`: a blank read-write image (`hdiutil create -type UDIF -size`,
+      which attaches nothing), attached only under the scratch folder, the stage copied in with
+      `ditto`. The `.DS_Store` flake: the read-write volume was detached with a `-force` fallback;
+      under load something (fseventsd, Spotlight) can hold a fresh volume busy, the plain detach
+      fails and the forced one may drop the last writes (the layout, written last). Now
+      `detach_rw`: `sync`, plain detach retried while busy (never forced; fail instead), then wait
+      until `hdiutil info` no longer lists the image before `convert`; and the build refuses when
+      dmg-layout.py left no `.DS_Store`. Not reproduced here (it needs load 19-30; the cause is by
+      reading). dmg_build_test.py: a `MountWatch` thread (`/Volumes` listing and `hdiutil info`
+      every 50 ms) in `builds`; cases selectable by name. Run: every case but
+      `refuses_test_build` (it runs `bundle-app.sh --test`, which this package may not): 10/0;
+      `builds shipped_image` three more times: 2/0 each; `/Volumes` unchanged. The old script under
+      the watcher was not run (it mounts under /Volumes; QA-BN's record shows it).
 - [ ] 8. (item 3) dialog bodies wrapped by measured width; the Verify table.
 - [ ] 9. (item 7) Update dialog names tabs with unsaved changes.
 - [ ] 10. Light gate; main merged; digests re-recorded.

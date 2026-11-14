@@ -10,10 +10,15 @@
 # build: draws the background for this version and architecture (scripts/dmg-art.py, the 1x and 2x
 #   PNGs joined into one Retina TIFF by `tiffutil -cathidpicheck`), stages APP as IDEiL.app beside an
 #   `Applications` link, the picture as .background/background.tiff and APP's own icon
-#   (Contents/Resources/IDEiL.icns) as .VolumeIcon.icns, creates a read-write HFS+ image of volume
-#   IDEiL from the stage, attaches it under a scratch folder in /tmp, hides the two dotted items
-#   (chflags), sets the volume's custom-icon bit in the root folder's com.apple.FinderInfo (xattr),
-#   writes the window layout (scripts/dmg-layout.py), detaches, converts to the compressed read-only image that ships (UDZO, zlib level 9) at IMG, runs
+#   (Contents/Resources/IDEiL.icns) as .VolumeIcon.icns, creates a blank read-write HFS+ image of
+#   volume IDEiL of the stage's size (`hdiutil create -size`, which attaches nothing; `-srcfolder`
+#   would attach the new volume under /Volumes while it copies), attaches it under a scratch folder in
+#   /tmp, copies the stage in (ditto), hides the two dotted items (chflags), sets the volume's
+#   custom-icon bit in the root folder's com.apple.FinderInfo (xattr), writes the window layout
+#   (scripts/dmg-layout.py), flushes the volume (sync), detaches it without force and waits until the
+#   image is no longer attached (`detach_rw`: a forced detach of a busy volume may drop what was
+#   written last, the layout), converts to the compressed read-only image that ships (UDZO, zlib
+#   level 9) at IMG, runs
 #   `check` on IMG, and writes IMG.sha256 (`shasum -a 256` form, checked with `shasum -a 256 -c` in
 #   IMG's folder). APP is used as it is: build it, stamp it and sign it first.
 # check: on IMG as shipped: UDZO with an HFS+ volume named IDEiL; attached read-only (its checksums
@@ -73,6 +78,26 @@ attach() {  # attach IMG MNT [hdiutil options...]: attach IMG at MNT, never brow
 detach() {  # detach: detach the attached image ($mounted)
   hdiutil detach -quiet "$mounted" || hdiutil detach -quiet -force "$mounted" || die "could not detach $mounted"
   mounted=""
+}
+
+attached() {  # attached IMG: status 0 while `hdiutil info` lists IMG (its real path) as attached
+  local real; real="$(cd "$(dirname "$1")" && pwd -P)/$(basename "$1")"
+  hdiutil info | grep -qxF "image-path      : $real"
+}
+
+detach_rw() {  # detach_rw IMG: flush and detach the read-write volume of IMG ($mounted) without force
+  # (a forced detach of a volume something still holds may drop the writes not yet on the image),
+  # retrying while it is busy, then wait until IMG is no longer attached; fail rather than force
+  local img="$1" i
+  sync
+  for i in $(seq 1 60); do
+    hdiutil detach -quiet "$mounted" 2>/dev/null && break
+    [ "$i" = 60 ] && die "could not detach $mounted (busy); the image is not converted"
+    sleep 1
+  done
+  mounted=""
+  for i in $(seq 1 120); do attached "$img" || return 0; sleep 0.5; done
+  die "$img is still attached after its detach"
 }
 
 hidden() { [ $(( $(stat -f %f "$1") & 0x8000 )) != 0 ]; }  # hidden PATH: the UF_HIDDEN flag is set
@@ -156,16 +181,19 @@ build_image() {  # build_image APP IMG VERSION ARCH: build the image (see the he
   cp "$app/Contents/Resources/IDEiL.icns" "$s/.VolumeIcon.icns"
   kb="$(du -sk "$s" | cut -f1)"
   echo "   read-write HFS+ image ($(( kb / 1024 )) MiB staged)"
-  hdiutil create -quiet -fs HFS+ -format UDRW -volname IDEiL -srcfolder "$s" -size "$(( kb + kb / 10 + 16384 ))k" \
+  # a blank image (nothing is attached while it is made), attached under the scratch folder only
+  hdiutil create -quiet -type UDIF -fs HFS+ -volname IDEiL -size "$(( kb + kb / 10 + 16384 ))k" \
     "$work/rw.dmg" || die "hdiutil create failed"
-  rm -rf "$s"
   attach "$work/rw.dmg" "$work/rw" -noverify
+  ditto "$s" "$mounted" || die "could not copy the stage onto the image"
+  rm -rf "$s"
   chflags hidden "$mounted/.background" "$mounted/.VolumeIcon.icns" || die "chflags hidden failed"
   set_custom_icon_bit "$mounted" || die "could not set the volume's custom-icon bit"
   python3 -I -B "$root/scripts/dmg-layout.py" --volume "$mounted" "${LAYOUT[@]}" | sed 's/^/   /'
   [ "${PIPESTATUS[0]}" = 0 ] || die "dmg-layout.py failed"
   rm -rf "$mounted/.fseventsd" "$mounted/.Trashes" "$mounted/.Spotlight-V100"
-  detach
+  [ -f "$mounted/.DS_Store" ] || die "dmg-layout.py wrote no .DS_Store"
+  detach_rw "$work/rw.dmg"
   rm -f "$img" "$img.sha256"
   hdiutil convert -quiet "$work/rw.dmg" -format UDZO -imagekey zlib-level=9 -o "$img" || die "hdiutil convert failed"
   rm -f "$work/rw.dmg"
