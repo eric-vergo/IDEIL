@@ -419,7 +419,8 @@ def zoomBothWays (check : Check) : IO Unit := do
     rec_.fontRef.set px
     let b := { Stub.backend rec_ with pixelChrome := true, windowPt := pure (g.winW, g.winH) }
     let sh ← pxSync b { st := s1 }
-    check s!"view consistency zoom {label}: the shell's geometry update leaves every part row normal"
+    check
+      s!"view consistency zoom {label}: the shell's geometry update leaves every part row normal"
       (sh.st.rowHund == cellH && allNormal sh.st && sh.st.scrollLine == line &&
         sh.st.scrollSub == sub)
       s!"row {sh.st.rowHund} {partRows sh.st}"

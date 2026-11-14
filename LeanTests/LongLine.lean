@@ -21,8 +21,8 @@ state of `LargeFileKeys` (1500 × 900 pt, the VS Code chrome, the math preview o
   (`tokenLimit`); the scroll clamp against the whole-line rule it replaced; the rows that quote a
   long line (Search, Problems, the infoview, a hover).
 * `timing` (a timing unit): each frame kind's cost with a line of 2,000, 200,000 and 2,000,000
-  characters on screen (`frameKinds`), compiled, against the keystroke budget and the 2,000-character
-  frame.
+  characters on screen (`frameKinds`), compiled, against the keystroke budget and the
+  2,000-character frame.
 
 `IDEIL_LONG_LINE_BENCH=1 ideil-gui-test` prints the phase table of each frame kind (`bench`).
 -/
@@ -267,7 +267,8 @@ def drawn (check : Check) : IO Unit := do
   let row := textRow sEnd 0
   let mark := overflowMark n
   check "long line: past the render limit the row ends with VS Code's marker, `Show more (1.9 MB)`"
-    (mark == "Show more (1.9 MB)" && row.startsWith ("«" ++ String.ofList (List.replicate 19 'a')) &&
+    (mark == "Show more (1.9 MB)" &&
+      row.startsWith ("«" ++ String.ofList (List.replicate 19 'a')) &&
       (row.splitOn mark).length == 2 && (((row.splitOn mark).getD 1 "").all (· == ' ')))
     row
   -- End: the caret at the line's end, drawn after the marker, the view scrolled to show it
@@ -395,7 +396,8 @@ def quotes (check : Check) : IO Unit := do
   let chars := rows.foldl (fun k r => k + r.length) 0
   -- (a wrapped row may begin with its continuation indent)
   check "long line: a hover quoting it lays out its first `renderLimit` codepoints"
-    (chars ≤ renderLimit + 4 * rows.size && rows.size ≤ renderLimit / 40) s!"{rows.size} rows, {chars}"
+    (chars ≤ renderLimit + 4 * rows.size && rows.size ≤ renderLimit / 40)
+    s!"{rows.size} rows, {chars}"
 
 /-- Every correctness check of this module. -/
 def run (check : Check) : IO Unit := do

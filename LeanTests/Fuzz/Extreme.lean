@@ -118,7 +118,8 @@ private def longCases : List Case := [
       let m := UI.LineMap.identity 0 longLine 0
       m.toDisplay longN + m.toBuffer (m.cells + 2) + m.cells },
   { name := "scroll clamp: 40 lines of 20,000,000 codepoints", limitMs := strictMs,
-    run := fun _ => (List.replicate 40 longLine).foldl (fun k l => max k (UI.State.fitFrom l 80)) 0 },
+    run := fun _ =>
+      (List.replicate 40 longLine).foldl (fun k l => max k (UI.State.fitFrom l 80)) 0 },
   { name := "horizontal wheel: 400 steps right over the line", limitMs := strictMs,
     run := fun _ => Id.run do
       let mut s := longState ⟨0, 0⟩

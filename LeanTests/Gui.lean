@@ -161,11 +161,9 @@ import LeanTests.StringSequences
 import LeanTests.SettingsFiles
 import LeanTests.SmartCase
 import LeanTests.SymbolTiming
+import LeanTests.LongLine  -- FX-FE1c
+import LeanTests.JobStart  -- FX-FE1c
 import LeanTests.DialogLayout
--- FX-FE1c begin
-import LeanTests.LongLine
-import LeanTests.JobStart
--- FX-FE1c end
 
 /-!
 # GUI slice tests
@@ -335,6 +333,56 @@ def fxFe1bOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option U
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
 -- FX-FE1b end
+
+-- FX-FE1c begin
+/-- `IDEIL_FXFE1C_ONLY=1`: the very long lines' checks and the zoom's part rows, with the checks of
+the code they touch (the display map, the editor's rows and scroll clamp, the wheel, the panes'
+lists, the infoview and hovers, find, brackets, the hit map and frame digests, the scratch output,
+the engine bridge, the dialogs' and rows' text), alone, with the exit code; `none` otherwise. The
+timing units (`LongLine.timing`, `JobStart.timing`, `FarJump.timingWithKeys`) run through
+`IDEIL_TEST_UNITS`. -/
+def fxFe1cOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
+  if (← IO.getEnv "IDEIL_FXFE1C_ONLY").isNone then return none
+  LongLine.run ck
+  ViewConsistency.run ck
+  ResizeScroll.run ck
+  R6A4Resize.run ck
+  R6F7Resize.run ck
+  PixelScroll.run ck
+  PaneScroll.run ck
+  WheelTests.run ck
+  SmoothScrollTests.run ck
+  FarJump.run ck
+  OutlineHelpScratch.run ck
+  R6M1Math.run ck
+  R6M2Math.run ck
+  LeanTests.MathEdges.run ck
+  LeanTests.PaneMath.run ck
+  R6A3Find.run ck
+  R6A3Regex.run ck
+  LeanTests.SmartCase.run ck
+  FindReferences.run ck
+  WorkspaceSymbols.run ck
+  LeanTests.GoalTiming.run ck
+  R6B5aHit.run ck
+  PxEmbed.run ck
+  LeanTests.SubPoint.run ck
+  LeanTests.InvisibleChars.run ck
+  LeanTests.VisibleDefects.run ck
+  LeanTests.MessageCaret.run ck
+  M1Dialogs.run ck
+  M2Mouse.run ck
+  C2Markdown.run ck
+  C4Split.run ck
+  B6Scratch.run ck
+  PointLayout.run ck
+  SessionPoints.run ck
+  LeanTests.DialogLayout.run ck
+  ThDraw.runAll ck
+  let res ← r.get
+  IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+  return some (if res.failed == 0 then 0 else 1)
+-- FX-FE1c end
 
 /-- `IDEIL_TX6_ONLY=1`: the checks of formulas in hovers and the infoview, the panes' layout cache
 and the pane scrolling they touch, alone, with the exit code; `none` otherwise. -/
@@ -807,6 +855,9 @@ def main : IO UInt32 := units% do
   if let some code ← fe17Only r ck then return code  -- FE17: the scrolling checks alone
   if let some code ← fe18Only r ck then return code  -- FE18: the last surfaces by points alone
   if let some code ← fxFe2Only r ck then return code  -- FX-FE2: changed views and presses alone
+  -- FX-FE1c begin
+  if let some code ← fxFe1cOnly r ck then return code  -- FX-FE1c: long lines and zoom alone
+  -- FX-FE1c end
   -- FX-FE1b begin
   if let some code ← fxFe1bOnly r ck then return code  -- FX-FE1b: the editor-behaviour fixes alone
   -- FX-FE1b end
