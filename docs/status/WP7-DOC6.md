@@ -16,11 +16,17 @@ Preconditions DOC5d, FX-FE1c, FX-FE2c: markers present in `/tmp/ideil-merged/`.
       Testing), 75 FEATURES rows with their tests and coverage lines, docs/THEMES.md, docs/QA-GUI.md,
       docs/MAC-APP.md (both rewritten as current truth), the parity README, three decision-file notes.
 - [x] 3. Known stale places (each checked against the code; see "Stale places" below).
-- [ ] 4. SECURITY.md.
+- [x] 4. SECURITY.md: the rows S-1, S-3 to S-8, S-10, S-12, S-14 extended with what IDEiL does now and the tests;
+      S-18 to S-25 added for what the reviews and QA passes confirmed and the fix packages closed; the proof
+      citations FX-PF changed. IDEiL's behaviour only.
 - [ ] 5. Screenshots.
-- [ ] 6. docs/PLAN-7.md as the record of the round.
-- [ ] 7. Review and QA records into the repository.
-- [ ] 8. CL3: agent definitions and AGENT-RULES.
+- [x] 6. docs/PLAN-7.md: decisions 94 to 104 (and the cap of four in decision 49's row), every package's state,
+      section 3.13 (the light gate, the reviews and QA passes with their verdicts, every fix package, the two
+      acceptance runs, the documentation packages), section 3.14 (carried to round 8), the state lists.
+- [x] 7. `docs/review/round7/` (the reports and verdicts, `README.md` index) and `docs/qa/round8/passes/` (the pass
+      files, their small text evidence, `README.md` index), `docs/qa/round8/accept/` (run 1's and run 1b's tables,
+      run 1b's result, a summary). Held back: see the hand-back.
+- [x] 8. CL3: `docs/AGENT-RULES.md` rewritten to the rules at the end of round 7; the six agent definitions.
 - [ ] 9. Main merged; the manual build and the documentation checks on the merged head.
 
 ## Worklist: the packages' "Docs to write"
@@ -29,7 +35,7 @@ One line per package; ticked when every item of its list is written (or answered
 
 - [x] FX-ENa  - [x] FX-FE2  - [x] FX-TR1  - [x] FX13  - [x] FX-ENb  - [x] FX-SC  - [x] FX16a  - [x] FX16b
 - [x] FX-TX2  - [x] FX-BP2  - [x] FX-PV  - [x] FX-THa  - [x] FX-THb  - [x] FX-ACC  - [x] FX-BN  - [x] FX-FE1a
-- [x] FX-FE1b  - [x] FX-FE1c  - [x] FX-FE2b  - [x] FX-FE2c  - [ ] FX-PF (when it lands)
+- [x] FX-FE1b  - [x] FX-FE1c  - [x] FX-FE2b  - [x] FX-FE2c  - [x] FX-PF (landed while this ran; main merged)
 
 Not done from the lists, with the reason:
 
