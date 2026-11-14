@@ -32,7 +32,9 @@ task brief (the confirmed RV-TR2 findings A2, A3, B3, B4 and the minor A12, A13,
 - [x] 7. Tests: `LeanTests/UnsavedWork.lean` (39 checks, `IDEIL_UNSAVED_ONLY=1`),
       `tests/pty/test_unsaved_work.py` (8 tests), `tests/gui/t1b.sh hotexit-quit` (two new scripts),
       the fuzz targets; BUGS rows, PURITY row and the Non-Lean chapter, decision file.
-- [ ] 8. Main merged, rebuilt, own tests and static checks again.
+- [x] 8. Main merged (`9511aa0f`; BUGS kept both sides; the root and manual `leantex` checkouts
+      replaced by copies of the main checkout's, at the new pin `c2a35fad`), rebuilt `--wfail` with
+      every executable touched, own tests and static checks again (all pass).
 
 ## Test evidence (what each new test catches)
 
@@ -52,7 +54,7 @@ task brief (the confirmed RV-TR2 findings A2, A3, B3, B4 and the minor A12, A13,
 
 ## State
 
-Done up to step 7; merging main.
+Done; handed back for landing.
 
 ## Docs to write
 

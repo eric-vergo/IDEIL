@@ -24,7 +24,7 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from harness_py import App, copy_text, recovery_path  # noqa: E402
+from harness_py import ROOT, App, copy_text, recovery_path  # noqa: E402
 
 MARK = "TYPEDMARK"
 
@@ -251,6 +251,8 @@ class UnsavedWorkTest(unittest.TestCase):
         os.makedirs(trash)
         with open(os.path.join(self.proj, "lakefile.lean"), "w") as f:
             f.write("import Lake\nopen Lake DSL\npackage proj\n")
+        # the checkout's toolchain, never elan's default (the engine is off anyway)
+        shutil.copy(os.path.join(ROOT, "lean-toolchain"), self.proj)
         a = self.start(env={"IDEIL_TRASH": trash}, rows=40)
         a.send_keys("<C-End>-- " + MARK)
         a.wait_until(lambda x: MARK in (copy_text(self.copy()) or ""), "the copy written", 10)
