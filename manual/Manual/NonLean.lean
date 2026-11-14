@@ -130,6 +130,16 @@ file := "Terminal-and-system-shims-C"
   and fsync on a descriptor are POSIX and Darwin calls the toolchain does not reach; when to call
   it is Lean's. Licence: Apache-2.0. Defines `ideil_fd_flush_to_disk`.
 
+: `c/ideil_rmtree.c` (code)
+
+  rm -r for Ideil.Rt.IO.removeAll, every step relative to an open directory descriptor (open with
+  `O_NOFOLLOW`, fstatat without following, fdopendir, unlinkat), so a folder swapped for a symbolic
+  link while the removal runs cannot redirect it out of the tree; a link is unlinked, never
+  followed; at most 100 levels of folders. Why not Lean: C: the toolchain's IO.FS.removeDirAll
+  follows paths from the top and is barred from `Ideil/Rt`/; openat, fstatat, fdopendir and
+  unlinkat have no Lean binding; `c/ideil_sys.c` had no room under the 100-line rule. Licence:
+  Apache-2.0. Defines `clear`, `remove_at`, `ideil_sys_remove_tree`.
+
 : `c/ideil_rtcheck.c` (code)
 
   What the shared-runtime worker's check needs (Ideil.Rt.SharedRuntime): the sha256 of a file, read

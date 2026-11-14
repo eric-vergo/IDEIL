@@ -39,8 +39,6 @@ SITES = {
     "Ideil/Project/Tree.lean:listEntries": (
         "one-level", "the Explorer's listing of one expanded folder"),
     "Ideil/Rt/IO.lean:listDir": ("wrapper", "the sorted names of one folder (c/ideil_sys.c)"),
-    "Ideil/Rt/IO.lean:removeAll": (
-        "destructive", "rm -r by lstat: every link inside is unlinked, never followed (FX5)"),
     "Ideil/UI/Launch.lean:cleanStale": (
         "one-level", "stale per-process files in $TMPDIR, removed by name"),
     "Ideil/Project/BlueprintAnchors.lean:resolveSource": (
@@ -66,6 +64,9 @@ SITES = {
     "Ideil/Engine/SrcPath.lean:workspaceFallback": (
         "one-level", "the package folders of .lake/packages"),
     "c/ideil_sys.c:ideil_sys_list_dir": ("wrapper", "opendir/readdir of one folder"),
+    "c/ideil_rmtree.c:clear": (
+        "destructive", "Rt.IO.removeAll: rm -r relative to open folder descriptors; every link inside "
+        "is unlinked, never followed; at most 100 levels"),
 }
 
 LEAN_DIRS = ("Ideil", "IdeilGui")

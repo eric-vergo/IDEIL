@@ -29,6 +29,10 @@ it.
    entered whatever the rules; the caps; `underGit` and `depthFirstLt`; and every walk that goes
    through it (the site's pages for freshness and anchors, the reference index's `.ilean` and
    `.lean` walks, a glob's modules) ends on a cycle and lists nothing outside.
+4. **The permanent delete while the tree changes** (`Ideil.Rt.IO.removeAll`): a folder being
+   emptied is swapped for a link to a folder outside (another process renames it and puts the link
+   in its place): the removal goes on in the folder it opened and the folder outside keeps every
+   file; a tree nested deeper than the removal's 100 levels is refused, not followed.
 -/
 
 namespace LeanTests.TreeWalks
@@ -173,10 +177,45 @@ def rules (check : Check) : IO Unit := withRtTempDir fun tmp => do
   check "DefaultTarget.modulesBelow over walkWith: the modules under the folder"
     (mb? == some #["Sub.B"]) s!"{mb?}"
 
+/-- 4. The permanent delete while another process swaps a folder for a link. -/
+def removalRace (check : Check) : IO Unit := withRtTempDir fun tmp => do
+  let root := tmp / "root"
+  let out := tmp / "outside"
+  IO.FS.createDirAll (root / "a")
+  IO.FS.createDirAll out
+  let names := (List.range 4000).toArray.map fun i => s!"f{1000000 + i}"
+  for n in names do
+    IO.FS.writeFile (root / "a" / n) "mine\n"
+    IO.FS.writeFile (out / n) "keep\n"
+  -- the swapper: once the removal has begun on `a` (its first file gone), `a` is renamed away
+  -- and a link to the folder outside, made beforehand, is renamed into its place at once
+  sh tmp "ln -s ../outside lnk"
+  let first := root / "a" / names[0]!
+  let swapper ← IO.asTask (prio := .dedicated) do
+    for _ in [0:200000] do
+      unless ← first.pathExists do break
+    IO.FS.rename (root / "a") (tmp / "moved")
+    IO.FS.rename (tmp / "lnk") (root / "a")
+  let r ← try Ideil.Rt.IO.removeAll root; pure "" catch e => pure (toString e)
+  discard <| IO.wait swapper
+  let left ← names.filterM fun (n : String) => return !(← (out / n).pathExists)
+  check "removeAll: a folder swapped for a link during the removal sends nothing outside"
+    (left.isEmpty) s!"{left.size} files outside removed; removal: {r}"
+  -- a tree deeper than the removal's bound: refused with an error, the folder outside untouched
+  let deep := tmp / "deep"
+  let mut d := deep
+  for _ in [0:105] do d := d / "d"
+  IO.FS.createDirAll d
+  let r2 ← try Ideil.Rt.IO.removeAll deep; pure "" catch e => pure (toString e)
+  check "removeAll: folders nested past 100 levels are refused, not removed half-way out"
+    (!r2.isEmpty && (← out.pathExists)) r2
+  try IO.FS.removeDirAll deep catch _ => pure ()
+
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
   stats check
   gitLink check
   rules check
+  removalRace check
 
 end LeanTests.TreeWalks
