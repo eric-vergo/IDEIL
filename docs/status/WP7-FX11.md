@@ -46,7 +46,51 @@ Preconditions FX9, FX6, FE18, TH18 merged (markers in `/tmp/ideil-merged/`).
 - [x] 10. Scenario alarm = max(90 s, 3 x the longest `timeout` step) (`aa73e269`); timing units' bounds near the `ps`
       resolution: only `WorkspaceSymbols.timing` (16 ms) is near it and already reads 10 repetitions per reading;
       the others are 50 ms or more.
-- [ ] 11. Evidence series, main merged, light gate.
+- [x] 11. Evidence series, main merged twice (`d1387f01`, `e3e14f5c`), light gate (below).
+
+## Evidence: 20 consecutive runs beside a heavy job
+
+The heavy job: a scratch copy of the tree rebuilt after a new declaration in `Ideil/Core/Text.lean`, round after
+round (`LEAN_NUM_THREADS=8 lake build ideil-gui-test ideil-engine-test`), plus ten busy loops for part of the
+time; other agents' work besides. Load average (1 min) at the runs as shown.
+
+| Series (command) | Result | Load |
+|---|---|---|
+| `ideil-engine-test --scratch` (B6 evalScratch and the other scratch checks) | 20/20 | 17.9-35.1 |
+| `IDEIL_TEST_SHARD=timing ideil-test` (the unit suite's timing units) | 20/20, none not comparable | 28.7-33.0 |
+| `IDEIL_TEST_UNITS=WebJumpTrust.run ideil-gui-test` | 20/20 (and 40 earlier at load 7-17) | 27.2-28.7 |
+| `IDEIL_TEST_UNITS=Library.run ideil-gui-test` (LB3 cancel, functional) | 20/20 | 25.3-28.8 |
+| `IDEIL_TEST_UNITS=Library.cancelTiming` (the 1 s latency, without the lock) | 20/20 after `cd87921c`; 20/20 at load 10.6-11.5 on the final head | 33.0-34.8 |
+| `ideil-engine-test --document-pool` (EN6's pool bridge) | 20/20, no latency not comparable | 19.4-35.2 |
+| `test_fa.py` (the 2 MB paste and the paused paste) | 20/20 | 23.9-25.0 |
+| `run_par.py -k 95_outline_external` | 8/12 (stopped there): 4 fail on content, none on time | 24.9-47.7 |
+
+An earlier cancel-latency series failed once with 30 s (the child left running): `pgrep -P` ran past its 2 s
+limit beside a rebuild, so `stopTree` saw no children; fixed in `cd87921c` (30 s, one retry). Eleven runs of that
+series were void (the binary was being rebuilt: exit 127).
+
+`95_outline_external`: the alarm change removed the 90 s cut-off (no run hit it), but four of twelve runs (and one
+on the final head) fail on content: the OUTLINE section ends with `{} Slow`, `ƒ even`, `ƒ odd` and never shows
+`ƒ after` within the step's 90 s, at line 20 (before `external ✓` is expected) or line 25 (after it). The section
+has 1 + its symbol count rows (`Chrome.outlineRows`), so the tab's symbols hold three entries: the outline lost a
+declaration, not a row of space. Lean 4.34.1's `documentSymbol` waits for the whole file (`cmdSnaps.waitAll`), and
+`Outline.mergeLean` adds the scanner's declarations an answer lacks, so where `after` is lost is not found here: a
+product defect for FX14 (logs `/tmp/fx11/series-outline95/run-{1,5,9,10}.log`).
+
+## Gate (light) on the final head `e3e14f5c` + status
+
+- Build: `LEAN_NUM_THREADS=8 lake build --wfail`, then `ideil-test ideil-gui-test ideil-engine-test ideil-fuzz
+  ideil-gui ideil-product ideil-gui-product ideil`: built.
+- Stub suite as the gate runs it (four claiming shards + `gui-timing`): 5,096 + 49 passed (one TH18 timing budget,
+  0.504 ms against 0.5 at load 13, failed in the first `gui-timing` run and passed alone); unit 1,074 + 7 timing;
+  `--scratch` 28/0, `--document-pool` 29/0; `test_fa.py` OK; scenario inventory OK; `-k paste` OK; fuzz PASS;
+  `provenance.sh` PASS; `dmg_layout_test.py` 11/0, `dmg_build_test.py` 11/0 (before the second merge; untouched
+  since); `v7_theme` flow PASS hidden; golden flow PASS, `pane_math` 0 px after its re-baseline (`v3_6_find` 18 px:
+  FX14's stray caret, from main).
+- Static: style, brand, purity, layer, local headers, trust-suites, toolchain-suites, `qa_first_failures.sh`,
+  `par_groups.sh`: PASS.
+- Not run: `qa.sh`, `accept.sh` (rule), the manual and docs checks (rule 8), `proofs-check.sh` (no proved module
+  touched), the pty suite as a whole.
 
 ## Docs to write
 
