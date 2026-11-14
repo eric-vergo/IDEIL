@@ -1661,8 +1661,9 @@ file := "Test-suites-and-harness"
 : `tests/parity/ideil/test_qa2_pid.sh` (code)
 
   Test of `qa2_cpu.sh`: two runs under one name each sample and stop their own launch, never a pid
-  file's earlier process. Why not Lean: Shell, not Lean: it checks a shell tool from outside with
-  processes it starts itself. Licence: Apache-2.0. Defines `mine`.
+  file's earlier process; a pid that runs something else by the first or the last check is never
+  signalled. Why not Lean: Shell, not Lean: it checks a shell tool from outside with processes it
+  starts itself. Licence: Apache-2.0. Defines `mine`.
 
 : `tests/parity/ideil/test_burners.sh` (code)
 
@@ -2084,9 +2085,10 @@ file := "QA-and-review-tools"
 
 : `docs/qa/round7/tools/qa2_cpu.sh` (code)
 
-  Regression QA: CPU of an idle background instance, sampled with ps over a fixed time. Why not
-  Lean: Shell, not Lean: it samples another process from outside with ps. Licence: Apache-2.0.
-  Defines `cpums`.
+  Regression QA: CPU of an idle background instance, sampled with ps over a fixed time; it signals
+  only its own launch, checked to run the measured executable just before. Why not Lean: Shell, not
+  Lean: it samples another process from outside with ps. Licence: Apache-2.0. Defines `ours`,
+  `cpums`.
 
 : `docs/qa/round8/feel-baseline/run.sh` (code)
 
