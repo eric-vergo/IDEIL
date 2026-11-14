@@ -40,7 +40,8 @@ while it elaborates an answer can wait for its turn. A method the server answers
 at once, without asking the server again. A request during which the server's worker for the file
 crashed (Lean 4.8's worker crashes on some code actions) switches its feature off the same way until
 the engine restarts (`Limits.crashedOn`), so an automatic request cannot crash the worker over and
-over; while the worker is stopped, requests answer nothing at once. The features only IDEiL's own engine has throw `Limits.unavailable` with
+over; while the worker is stopped, requests answer nothing at once. The features only IDEiL's own
+engine has throw `Limits.unavailable` with
 `Limits.needsOwnEngine`.
 
 Positions in other files (definitions, references) are converted against that file's text: the

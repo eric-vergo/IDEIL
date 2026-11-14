@@ -42,11 +42,11 @@ A file worker that stops is reported by the server with a `fatalError` progress 
 Lean 4.8, also imports that `lake setup-file` could not build): the document is marked `crashed`,
 one note says so (`Limits.workerCrashed`), requests about it answer nothing at once (the worker
 answers none), and the next edit sends the document again, which starts a new worker; the server
-itself keeps running, so this is no engine error. A file worker that is killed (by the system, or a crash Lean's
-watchdog does not see) leaves no error and no notification: the server keeps the requests for that
-document and never answers them. A request made with `recover := true` that reaches its
-deadline therefore re-sends its document (`resend`: the same text as a new version), which makes
-the server start a new worker; at most once per `recoverEveryMs`.
+itself keeps running, so this is no engine error. A file worker that is killed (by the system, or a
+crash Lean's watchdog does not see) leaves no error and no notification: the server keeps the
+requests for that document and never answers them. A request made with `recover := true` that
+reaches its deadline therefore re-sends its document (`resend`: the same text as a new version),
+which makes the server start a new worker; at most once per `recoverEveryMs`.
 
 The navigation requests of both routes (`Ideil.Engine.External.Nav`) and Beam's own
 (`Ideil.Engine.Beam`) are functions over `State` that build their parameters with `docPosParams`

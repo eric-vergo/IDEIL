@@ -10,7 +10,8 @@ import Ideil.Project.ConfigDir
 # The toolchain elan would use for a folder
 
 A Lake project with no `lean-toolchain` file runs, from a terminal or under VS Code, on the
-toolchain elan picks for its folder. IDEiL picks the same one, so that its engine and its builds agree with
+toolchain elan picks for its folder. IDEiL picks the same one, so that its engine and its builds
+agree with
 `lake build` in a terminal (which would otherwise rebuild the project with another Lean each time).
 It only *reads* elan's state: its settings file and its `toolchains/` folder. It never runs `elan`,
 never changes its default or its overrides, and never asks the network.

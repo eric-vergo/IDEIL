@@ -29,10 +29,12 @@ The quick checks (`run`, in `ideil-engine-test`, also `--external`):
   answering at once and says it exited.
 
 `ideil-engine-test --toolchain-crash FILE L:C` (`crashProbe`): code actions that may crash an old
-server's worker (Lean 4.8.0), on a real server. `ideil-engine-test --toolchain-route DIR` (`probe`): for the Lake project at `DIR`, prints
+server's worker (Lean 4.8.0), on a real server. `ideil-engine-test --toolchain-route DIR` (`probe`):
+for the Lake project at `DIR`, prints
 `route <name>`, `toolchain <spec>`, `origin <file|elan …|unresolved …>`, `lake <path>` (the build
 commands' `lake`), `problem <text>` or `problem none`, and `refusal <text>` or `refusal none`
-(the bridge's: no engine starts). The engine suite's lane `elandefault` runs it under scratch elan homes.
+(the bridge's: no engine starts). The engine suite's lane `elandefault` runs it under scratch elan
+homes.
 -/
 
 namespace LeanTests.OtherToolchains
