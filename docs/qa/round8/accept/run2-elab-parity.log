@@ -1,0 +1,58 @@
+# elab-parity 2026-11-14 17:11:20 engine /Users/eric/Github/IDEIL-wt-accept/.lake/build/bin/ideil-engine (b15e8c45) project /tmp/ideil-accept/pnt7 runs 5
+# machine Mac14,14 24 cores; IDEIL_ELAB_ASYNC=unset LEAN_NUM_THREADS=unset, engine kind supervised, arguments to lean: none
+## PrimeNumberTheoremAnd/Wiener.lean
+# project options: -DautoImplicit=false -Dlinter.flexible=true -Dlinter.mathlibStandardSet=true -Dlinter.style.emptyLine=false -Dlinter.style.header=false -Dlinter.style.longLine=false -Dlinter.style.openClassical=false -Dpp.proofs.withType=false -Dpp.unicode.fun=true -DrelaxedAutoImplicit=false -Dwarn.sorry=false
+run leansrv 1 wall 12.63 user 41.87 sys 15.45 rss 3091 exit 0 load 1.46
+run plain 1 wall 9.78 user 39.01 sys 11.32 rss 2308 exit 0 load 1.88
+run ideil 1 wall 12.96 user 44.64 sys 22.75 rss 3099 exit 0 load 2.42
+run leansrv 2 wall 11.41 user 41.87 sys 15.53 rss 3091 exit 0 load 2.99
+run plain 2 wall 9.57 user 38.89 sys 11.55 rss 2300 exit 0 load 3.15
+run ideil 2 wall 10.99 user 40.28 sys 13.35 rss 3096 exit 0 load 3.57
+run leansrv 3 wall 11.30 user 41.71 sys 15.25 rss 3093 exit 0 load 3.62
+run plain 3 wall 9.69 user 38.87 sys 11.76 rss 2308 exit 0 load 4.28
+run ideil 3 wall 10.99 user 40.28 sys 13.77 rss 3102 exit 0 load 4.42
+run leansrv 4 wall 11.35 user 41.84 sys 15.43 rss 3093 exit 0 load 4.37
+run plain 4 wall 9.60 user 38.93 sys 11.49 rss 2307 exit 0 load 4.65
+run ideil 4 wall 12.15 user 42.99 sys 18.97 rss 3101 exit 0 load 4.73
+run leansrv 5 wall 11.37 user 41.93 sys 15.73 rss 3090 exit 0 load 4.87
+run plain 5 wall 9.52 user 38.80 sys 11.30 rss 2298 exit 0 load 5.27
+run ideil 5 wall 11.31 user 40.71 sys 14.87 rss 3096 exit 0 load 5.17
+median Wiener.lean leansrv wall 11.37 (11.30-12.63) ideil wall 11.31 (10.99-12.96) ratio-server 0.99 (pairs 0.99) | user+sys leansrv 57.32 ideil 55.58 ratio 0.97 | sys leansrv 15.45 ideil 14.87 | rss MB leansrv 3091 ideil 3099 ratio 1.00 | diagnostics same=yes errors=0 | plain lean wall 9.60 (9.52-9.78) ratio-plain 1.18 (pairs 1.19) user+sys 50.42 ratio 1.10 sys 11.49 rss 2307 ratio 1.34
+## PrimeNumberTheoremAnd/IEANTN/Erdos392.lean
+# project options: -DautoImplicit=false -Dlinter.flexible=true -Dlinter.mathlibStandardSet=true -Dlinter.style.emptyLine=false -Dlinter.style.header=false -Dlinter.style.longLine=false -Dlinter.style.openClassical=false -Dpp.proofs.withType=false -Dpp.unicode.fun=true -DrelaxedAutoImplicit=false -Dwarn.sorry=false
+run leansrv 1 wall 27.52 user 78.26 sys 83.36 rss 4588 exit 0 load 4.92
+run plain 1 wall 20.99 user 76.14 sys 71.91 rss 4100 exit 0 load 5.70
+run ideil 1 wall 24.68 user 81.72 sys 106.98 rss 4578 exit 0 load 6.26
+run leansrv 2 wall 22.52 user 78.91 sys 81.36 rss 4589 exit 0 load 7.19
+run plain 2 wall 20.90 user 76.13 sys 72.31 rss 4099 exit 0 load 6.29
+run ideil 2 wall 24.77 user 81.92 sys 107.43 rss 4573 exit 0 load 7.29
+run leansrv 3 wall 22.41 user 79.12 sys 80.67 rss 4584 exit 0 load 7.62
+run plain 3 wall 20.94 user 76.31 sys 72.15 rss 4097 exit 0 load 8.43
+run ideil 3 wall 21.41 user 77.70 sys 58.12 rss 4575 exit 0 load 7.50
+run leansrv 4 wall 22.53 user 79.31 sys 82.15 rss 4584 exit 0 load 7.74
+run plain 4 wall 18.49 user 72.94 sys 37.80 rss 4096 exit 0 load 8.48
+run ideil 4 wall 20.98 user 77.01 sys 51.62 rss 4576 exit 0 load 7.75
+run leansrv 5 wall 19.99 user 75.63 sys 46.45 rss 4581 exit 0 load 7.44
+run plain 5 wall 21.00 user 76.57 sys 72.30 rss 4097 exit 0 load 7.46
+run ideil 5 wall 20.94 user 76.91 sys 50.51 rss 4579 exit 0 load 7.47
+median Erdos392.lean leansrv wall 22.52 (19.99-27.52) ideil wall 21.41 (20.94-24.77) ratio-server 0.95 (pairs 0.96) | user+sys leansrv 160.27 ideil 135.82 ratio 0.85 | sys leansrv 81.36 ideil 58.12 | rss MB leansrv 4584 ideil 4576 ratio 1.00 | diagnostics same=yes errors=0 | plain lean wall 20.94 (18.49-21.00) ratio-plain 1.02 (pairs 1.13) user+sys 148.44 ratio 0.91 sys 72.15 rss 4097 ratio 1.12
+## PrimeNumberTheoremAnd/IEANTN/ZetaAppendix.lean
+# project options: -DautoImplicit=false -Dlinter.flexible=true -Dlinter.mathlibStandardSet=true -Dlinter.style.emptyLine=false -Dlinter.style.header=false -Dlinter.style.longLine=false -Dlinter.style.openClassical=false -Dpp.proofs.withType=false -Dpp.unicode.fun=true -DrelaxedAutoImplicit=false -Dwarn.sorry=false
+run leansrv 1 wall 24.99 user 108.96 sys 114.43 rss 4028 exit 1 load 6.58
+run plain 1 wall 21.66 user 102.06 sys 97.10 rss 2855 exit 1 load 7.55
+run ideil 1 wall 20.89 user 104.50 sys 71.80 rss 4017 exit 0 load 8.66
+run leansrv 2 wall 24.77 user 108.93 sys 113.80 rss 4029 exit 1 load 9.44
+run plain 2 wall 21.47 user 102.15 sys 96.65 rss 2859 exit 1 load 9.69
+run ideil 2 wall 21.37 user 105.53 sys 77.29 rss 4029 exit 0 load 9.19
+run leansrv 3 wall 24.81 user 108.62 sys 114.39 rss 4023 exit 1 load 9.19
+run plain 3 wall 21.60 user 102.15 sys 98.05 rss 2854 exit 1 load 9.25
+run ideil 3 wall 21.23 user 105.10 sys 74.70 rss 4035 exit 0 load 9.94
+run leansrv 4 wall 24.78 user 108.81 sys 114.49 rss 4024 exit 1 load 9.56
+run plain 4 wall 21.62 user 102.46 sys 96.44 rss 2849 exit 1 load 9.95
+run ideil 4 wall 21.86 user 106.25 sys 81.85 rss 4012 exit 0 load 9.29
+run leansrv 5 wall 24.89 user 108.90 sys 114.90 rss 4017 exit 1 load 9.66
+run plain 5 wall 21.51 user 102.13 sys 96.77 rss 2856 exit 1 load 12.65
+run ideil 5 wall 27.11 user 111.86 sys 147.52 rss 4018 exit 0 load 11.76
+median ZetaAppendix.lean leansrv wall 24.81 (24.77-24.99) ideil wall 21.37 (20.89-27.11) ratio-server 0.86 (pairs 0.86) | user+sys leansrv 223.3 ideil 182.82 ratio 0.82 | sys leansrv 114.43 ideil 77.29 | rss MB leansrv 4024 ideil 4018 ratio 1.00 | diagnostics same=yes errors=16 | plain lean wall 21.60 (21.47-21.66) ratio-plain 0.99 (pairs 1.00) user+sys 198.9 ratio 0.92 sys 96.77 rss 2855 ratio 1.41
+elab-parity: GATE PASS
+elab exit 0

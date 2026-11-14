@@ -1,0 +1,18 @@
+== clone b15e8c452d80 into /tmp/ideil-rebuild.UClPq1/src
+== build here: ideil-gui-product ideil-product ideil-engine ideil-engine-rt ideil-engine-lib
+Build completed successfully (964 jobs).
+== the generator here (scripts/generator-build.sh, offline)
+generator-build: PASS (/Users/eric/Github/IDEIL-wt-accept/generator/.lake/build/lib/libideil_vbp.dylib, 53656112 bytes)
+== build in /tmp/ideil-rebuild.UClPq1/src (HOME=/tmp/ideil-rebuild.UClPq1/home)
+Build completed successfully (964 jobs).
+== the generator in /tmp/ideil-rebuild.UClPq1/src (HOME=/tmp/ideil-rebuild.UClPq1/home)
+generator-build: PASS (/tmp/ideil-rebuild.UClPq1/src/generator/.lake/build/lib/libideil_vbp.dylib, 53656112 bytes)
+== the shipped binaries, here against the second folder
+  same     .lake/build/bin/ideil-gui-product 3bf8704db2584728
+  same     .lake/build/bin/ideil-product 7a9a540020cfb99d
+  same     .lake/build/bin/ideil-engine 34c1b319a0a58c7e
+  same     .lake/build/bin/ideil-engine-rt 2135d498326fd2b1
+  same     .lake/build/lib/libideil_engine.dylib a7b7ce092fa34857
+  same     generator/.lake/build/lib/libideil_vbp.dylib aec6dbb3940738ee
+rebuild-compare: PASS (identical)
+rebuild exit 0
