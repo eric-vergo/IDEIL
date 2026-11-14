@@ -93,12 +93,40 @@ def rssKb : IO Nat := do
   let out ← IO.Process.output { cmd := "ps", args := #["-o", "rss=", "-p", toString pid] }
   return out.stdout.trimAscii.toString.toNat?.getD 0
 
+/-- `s` after the in-process jobs of `cmds` ran (the lexer's catch-up, the outline tasks, the
+release of a replaced outline), each waited for and its answer reduced, as the shell would, up to
+`rounds` times for the jobs those answers start. -/
+partial def withJobs (s : State) (cmds : Array Cmd) (rounds : Nat := 3) : IO State := do
+  let mut s := s
+  let mut more : Array Cmd := #[]
+  for c in cmds do
+    if let .io j := c then
+      match j with
+      | .lexAhead .. | .leanOutline .. | .outlineMerge .. | .releaseSymbols .. =>
+        let sh ← runJob {} { st := State.ofDoc {} } j
+        for t in sh.jobs do
+          if let .ok ev := t.get then
+            let (s', cs) := update s ev
+            s := s'
+            more := more ++ cs
+      | _ => pure ()
+  if rounds == 0 || more.isEmpty then return s
+  withJobs s more (rounds - 1)
+
 /-- Mixed edits on the declarations file (typing, Enter, Backspace, a paste of 100 lines, undo,
-redo, far jumps), a frame each, with the resident memory and what the tab keeps (the undo history's
-snapshots and their lines, the redo list, the lexer's change log) every `every` frames:
-`IDEIL_LFC_MEM=<frames>`. -/
+redo, far jumps), a frame each, the in-process jobs run once every 23 frames (`withJobs`), with the resident memory and
+what the tab keeps (the undo history's snapshots and their lines, the redo list, the lexer's change
+log, its per-line states, the outline) every `every` frames: `IDEIL_LFC_MEM=<frames>`. -/
 def memBench (frames : Nat) (every : Nat := 500) : IO Unit := do
-  let mut s := at' (declState 500000) ⟨250000, 5⟩
+  IO.println s!"mem: process {(← rssKb) / 1024} MB"
+  let lines := declLines 500000
+  IO.println s!"mem: lines made {(← rssKb) / 1024} MB ({lines.size})"
+  let s0 := declState 500000
+  IO.println s!"mem: state drawn {(← rssKb) / 1024} MB"
+  let mut s ← withJobs s0 (update s0 (.tick (s0.nowMs + 10))).2
+  IO.println s!"mem: catch-up and outline adopted {(← rssKb) / 1024} MB"
+  s := at' s ⟨250000, 5⟩
+  let mut pending : Array Cmd := #[]
   let mut now := s.nowMs + 1000
   let paste := String.intercalate "\n" ((List.range 100).map fun i => s!"def p{i} : Nat := {i}")
   IO.println s!"mem: start {(← rssKb) / 1024} MB"
@@ -112,15 +140,29 @@ def memBench (frames : Nat) (every : Nat := 500) : IO Unit := do
       | 5 => if i % 2 == 0 then .key .ctrlEnd {} else .key .ctrlHome {}
       | 6 => .key (.char 'g') {}
       | _ => .key (.char 'x') {}
-    let s' ← IO.lazyPure fun _ => ((update (update s (.tick now)).1 k).1).prepareFrame
-    s := { s' with nowMs := now }
+    let (s1, c1) ← IO.lazyPure fun _ => update s (.tick now)
+    let (s2, c2) ← IO.lazyPure fun _ => update s1 k
+    pending := pending ++ c1 ++ c2
+    -- the jobs once a cycle of 23 frames (a scan of 500,001 lines takes about a second here), the
+    -- newest of each kind (an older one's answer would be dropped)
+    let s' ← if i % 23 != 22 then pure s2 else do
+      let kind (c : Cmd) : Nat := match c with
+        | .io (.lexAhead ..) => 1 | .io (.leanOutline ..) => 2 | .io (.outlineMerge ..) => 3
+        | .io (.releaseSymbols ..) => 4 | _ => 0
+      let newest := [1, 2, 3].filterMap fun n => pending.reverse.find? (kind · == n)
+      let rel := pending.filter (kind · == 4)
+      pending := #[]
+      withJobs s2 (newest.toArray ++ rel)
+    s := { s'.prepareFrame with nowMs := now }
     now := now + 60
     if (i + 1) % every == 0 then
       let u := s.cur.undo
       let pastLines := u.past.foldl (fun n (b, _) => n + b.lineCount) 0
+      let futLines := u.future.foldl (fun n b => n + b.lineCount) 0
       IO.println s!"mem: {i + 1} frames, {(← rssKb) / 1024} MB; undo {u.past.length} snapshots \
-        ({pastLines} lines), redo {u.future.length}, lexer log {s.cur.hl.log.steps.size}, \
-        {s.buf.lineCount} lines"
+        ({pastLines} lines), redo {u.future.length} ({futLines} lines), lexer log \
+        {s.cur.hl.log.steps.size}, lexer states {s.cur.hl.prov.size}, shown spans \
+        {s.cur.hl.vis.size}, symbols {s.cur.symbols.size}, {s.buf.lineCount} lines"
 
 /-- Outline answers adopted one after another, each replacing the symbols of the one before
 (whose array and symbols are then freed by the adopting frame): each frame's time. -/
