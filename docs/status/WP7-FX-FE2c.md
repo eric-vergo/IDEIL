@@ -29,6 +29,10 @@ and `/tmp/fx-fe2c/`; test copies `/tmp/<project>-fx-fe2c`. The first session was
 - [x] 6. Memory over mixed edits (report, below). On the way: the product's frame loop kept every state for
       scripts it does not have (`IdeilGui.Probe.wanted`, FX-FE2c-01 in `docs/qa/BUGS.md`).
 - [x] 7. Gate (light), main merged (`fcbd5162`, then `d42e1dde` with FX-FE2b), rebuilt and re-run.
+- [x] 8. Landing round 1: main `bed6d5e4` (FX-FE1a) merged in `8bcc4ba2`; `parity.py`'s self-test keeps
+      both blocks (the declaration rows and the M3 keystroke rows), the parity ledger rows take main's function
+      lists plus `m6_decls`, both BUGS blocks kept; rebuilt with `--wfail` (the test and product executables
+      too), the package's units, timing units and engine case, the digest guards and the static checks re-run.
 
 ## Measurements (first session, same probes before and after; the base was a build of `52c59dee`)
 
@@ -64,6 +68,12 @@ and `/tmp/fx-fe2c/`; test copies `/tmp/<project>-fx-fe2c`. The first session was
   searches 4 ms to 0.44 s. Replace All: 500,001 replaced, 444.8 ms frame, the saved file all `Int`.
 - Goals while checking (Wiener.lean): first goals 19.5 s (cold, first launch after a reboot) and 5.3 s after the
   open, while the check ended at 26.9 s and 14.7 s.
+
+## Measurements on the landing-round head (`8bcc4ba2`, timing lock, load 3.6-4.2)
+
+- `LargeFileChrome.timing`: line 400,000 3.5 ms, line 1 4.4 ms; Enter/Backspace 5.2 ms; adoption frames
+  26-51 µs; a keystroke at the end 3.3 ms. `FindLarge.timing`: find keys 1.1-1.3 ms. Replace All of 500,000
+  matches: a 359 ms reducer frame.
 
 ## Memory over mixed edits (QA's question; report, nothing unbounded found)
 
