@@ -94,6 +94,8 @@ tag := "api-Ideil.UI.RunWebTab-defs"
 
 {apiDecl Ideil.UI.State.webAction}
 
+{apiDecl Ideil.UI.State.webAskOutside}
+
 {apiDecl Ideil.UI.State.webTabMsg}
 
 {apiDecl Ideil.UI.State.webDrawsGroup}

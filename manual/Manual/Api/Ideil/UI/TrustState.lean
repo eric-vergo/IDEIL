@@ -51,7 +51,11 @@ tag := "api-Ideil.UI.TrustState-defs"
 
 {apiDecl Ideil.UI.TrustInfo.levelOf?}
 
+{apiDecl Ideil.UI.TrustView.onePerPath}
+
 {apiDecl Ideil.UI.TrustView.restricted}
+
+{apiDecl Ideil.UI.TrustView.subjects}
 
 {apiDecl Ideil.UI.TrustView.toAsk}
 
