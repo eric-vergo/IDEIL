@@ -63,3 +63,16 @@ M7 came out at 197 ms in all ten moves at load 8, nearly constant: the goals wer
 15 ms (0.2 to the request, 4.6 in the engine, 10 to the swap), a move within 50 ms of the previous one (the script's
 alternate moves) about 65 ms, the rest time VS Code's infoview waits too; the row fails the gate above VS Code's
 91 ms in a run that opens the project.
+
+**How the runner measures now** (`scripts/parity.sh`; the figures above are the record of their runs and
+are not re-stated). M3's rows are the keystroke scenario `type` (40 keys 60 ms apart, from the step's
+start to the swap), with the taps as second rows. M1's text-x row needs at least five samples before the
+side bar changes, and its side-bar row a side bar that changes only at 220 points. M6 has rows on a file
+of 500,001 declarations (keys at the start, the middle and the end, a Go to Line far jump), reported like
+M6's other rows, and M6's runs keep recovery copies on (`docs/decisions/WP7-FX-FE2c-large-files.md` says
+which rows should follow the product's defaults). M10 is refused at a raised nice level
+(`out/m10/refused.txt`; `meta.json` records the level), since the burners would then measure the shell's
+class; `parity.sh --burners N SECS` runs N burners alone (their own test,
+`tests/parity/ideil/test_burners.sh`). Rows of parts that did not run are reported `not run`, never
+failed, and `meta.json` lists the parts that ran (`parts`). The VS Code harness has a `quitdialog`
+session for the quit key with a dialog open.
