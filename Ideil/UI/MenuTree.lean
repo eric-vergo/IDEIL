@@ -123,7 +123,7 @@ def menus : Array (String × Array MenuDef) := #[
   -- the macOS bar puts Help after its own Window menu (`IdeilGui.Menu.menus`)
   ("Help", #[c "Documentation" .helpDocs, c "Library" .libraryOpen, c "Key Reference" .helpKeys,
     sep,
-    c "About IDEiL" .helpAbout])]
+    c "Verify This Build" .helpVerifyBuild, c "About IDEiL" .helpAbout])]
 
 /-- The menu names, in bar order. -/
 def names : Array String := menus.map (·.1)

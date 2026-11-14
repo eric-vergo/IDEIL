@@ -134,6 +134,7 @@ import LeanTests.AttrMath
 import LeanTests.TexBackend
 import LeanTests.R6B5aHit
 import LeanTests.R6B5bVM
+import LeanTests.BuildVerify
 
 /-!
 # GUI slice tests
@@ -930,6 +931,9 @@ def main : IO UInt32 := units% do
   WorkspaceSymbols.run ck  -- Go to Symbol in Workspace: the index, the picker, the bridge
   WorkspaceSymbols.timing ck  -- a timing unit: ranking an answer on the main thread
   -- FE16 end
+  -- PV4 begin
+  BuildVerifyTests.run ck  -- Help: Verify This Build: the command, the dialog, the check
+  -- PV4 end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed{← notComparableNote}"
   return if res.failed == 0 then 0 else 1

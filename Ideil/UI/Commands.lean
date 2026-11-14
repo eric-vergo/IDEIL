@@ -372,6 +372,9 @@ inductive Command where
   | helpDocs
   /-- Help: About IDEiL. -/
   | helpAbout
+  /-- Help: Verify This Build: the app checked against its build manifests, with progress and
+  Cancel, the result per group in a dialog (`Ideil/UI/RunVerify.lean`). -/
+  | helpVerifyBuild
   /-- Copy Line Up: the cursor's lines copied above themselves, the cursor staying on the upper
   copy (VS Code's `editor.action.copyLinesUpAction`; Duplicate Line is Copy Line Down). -/
   | copyLineUp
@@ -460,7 +463,7 @@ def all : Array Command := #[
   blueprintRebuildForce, blueprintAutoRebuildToggle,
   findToggleWord, findToggleRegex, searchToggleCase, searchToggleWord, searchToggleRegex,
   toggleMathPreview, toggleSmoothScrolling,
-  helpDocs, helpAbout,
+  helpDocs, helpAbout, helpVerifyBuild,
   copyLineUp, indentLines, outdentLines,
   trustManage, trustGrant,
   showEngineWorkers,
@@ -651,6 +654,7 @@ def title : Command → String
   | toggleSmoothScrolling => "View: Toggle Smooth Scrolling"
   | helpDocs => "Help: Documentation"
   | helpAbout => "Help: About IDEiL"
+  | helpVerifyBuild => "Help: Verify This Build"
   | copyLineUp => "Copy Line Up"
   | indentLines => "Indent Line"
   | outdentLines => "Outdent Line"

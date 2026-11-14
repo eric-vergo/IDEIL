@@ -136,9 +136,11 @@ file := "Terminal-and-system-shims-C"
   1 MiB at a time (the toolchain's 170 MB runtime library in a tenth of a second), and the file of
   the loaded image that holds the Lean runtime (the executable when linked statically,
   libleanshared.dylib on the shared runtime), from which the worker knows it may load Lake's
-  plugins. Why not Lean: C: CommonCrypto's digest and dladdr are system C APIs the toolchain does
-  not reach; a sha256 in Lean over 170 MB would cost seconds. Licence: Apache-2.0. Defines
-  `ideil_sha256_file`, `ideil_runtime_image`.
+  plugins; for Verify This Build (Ideil.Project.BuildVerify) the same digest over bytes in memory
+  (a program normalised before it is hashed) and memmem to find the identity slot in a 200 MB
+  program. Why not Lean: C: CommonCrypto's digest and dladdr are system C APIs the toolchain does
+  not reach; a sha256 in Lean over 170 MB would cost seconds. Licence: Apache-2.0. Defines `hex`,
+  `ideil_sha256_file`, `ideil_sha256_bytes`, `ideil_bytes_find`, `ideil_runtime_image`.
 
 : `c/ideil_engine_rt.c` (code)
 
@@ -450,6 +452,19 @@ file := "Build-bundle-and-gate-scripts"
   Defines `StoreError`, `Bytes`, `read_allocator`, `block`, `read_record`, `read_tree`,
   `read_alias`, `utf16_tag`, `plist`, `read_store`, `tiling_problems`, `bounds`, `alias_problems`,
   `same`, `problems`, `summary`, `pair`, `item`, `main`.
+
+: `scripts/dmg-build.sh` (code)
+
+  Build IDEiL's disk image without Finder (`bundle-app.sh --dmg`): the art for the build's version
+  (`scripts/dmg-art.py`) as a Retina TIFF, a read-write HFS+ image of volume IDEiL attached under
+  `/tmp` with -nobrowse -noautoopen, the hidden picture and volume icon, the custom-icon bit, the
+  layout (`scripts/dmg-layout.py`), then the compressed image and its .sha256; `check` attaches the
+  shipped image read-only and checks the items, the link, the picture, the volume icon, the app's
+  signature and the layout read back (`scripts/dmg-layout-read.py`); a trap detaches every image on
+  every exit. Why not Lean: Shell, not Lean: it orchestrates hdiutil, tiffutil, chflags, xattr,
+  codesign and the Python tools in the bundle step, before any IDEiL binary is involved. Licence:
+  Apache-2.0. Defines `cleanup`, `die`, `usage`, `scratch`, `attach`, `detach`, `hidden`,
+  `custom_icon_bit`, `set_custom_icon_bit`, `volume_problems`, `check_image`, `build_image`.
 
 : `scripts/accept.sh` (code)
 
@@ -1228,6 +1243,20 @@ file := "Test-suites-and-harness"
   `planted_faults`, `writer_refuses`, `rejects`, `truncated`, `oversized`, `patched`, `crafted`,
   `fuzz`, `os_alias`, `same_as_macos`, `hdiutil`, `image`, `main`.
 
+: `tests/build/dmg_build_test.py` (code)
+
+  The designed disk image built by `scripts/dmg-build.sh` around a small signed stand-in app, the
+  shipped image checked on its own (items, link, hidden picture equal to a fresh render, volume
+  icon and custom-icon bit, layout read back, .sha256), planted faults (a moved icon, the picture
+  or the volume icon missing, the bit cleared, an extra file, the read-write form) each reported,
+  nothing left attached after a failed step, the test build refused by bundle-app.sh --dmg. Why not
+  Lean: Python, not Lean: it drives a shell script, hdiutil, tiffutil and the Python layout tools,
+  with no build, like `tests/build/dmg_layout_test.py`. Licence: Apache-2.0. Defines `case`,
+  `check`, `run`, `attached_under`, `Mounted`, `stand_in`, `hidden`, `finder_flags`, `fresh_tiff`,
+  `refuses_test_build`, `builds`, `shipped_image`, `planted`, `moved_icon`, `wrong_icon_position`,
+  `missing_picture`, `missing_volume_icon`, `custom_icon_bit_cleared`, `extra_item`,
+  `read_write_form`, `failure_detaches`, `scratch_outside_tmp`, `main`.
+
 : `tests/engine/run.sh` (code)
 
   Engine acceptance tests: runs `ideil-engine` in all three engine modes against
@@ -1253,6 +1282,35 @@ file := "Test-suites-and-harness"
   origin set, built), a package at another revision or changed (replaced), --pins, and the real
   pins equal to the shared test projects'. Why not Lean: Shell, not Lean: it drives a shell script,
   git and lake on scratch trees. Licence: Apache-2.0. Defines `ok`, `has`.
+
+: `tests/build/verify-build.sh` (code)
+
+  Verify This Build through `ideil --verify-build` on a small test app it makes (`fixture`: a
+  program, the stamped engine library, the source with its MANIFEST, a manual, Info.plist,
+  BUILD-INPUTS.json, BUILD-OUTPUTS.json written by the reference, signed ad hoc, the terminal
+  editor beside it): a fresh app matches and the reference agrees; flipped bytes in a resource, a
+  program, the source and the manual, a missing and an extra file, a link, a changed terminal
+  editor, damaged manifests and a path out of the app are each reported. Why not Lean: Shell, not
+  Lean: it builds the test app with the bundle step's own tools (codesign, the reference script,
+  identity.sh) and runs the built `ideil` as a user would. Licence: Apache-2.0. Defines `fixture`,
+  `flip`, `ok`, `run`, `ref`, `variant`, `says`.
+
+: `tests/build/rebuild-compare.sh` (code)
+
+  The second-folder rebuild: the shipped programs built from this commit in another folder under a
+  scratch home, compared with this checkout's build after the manifests' normalisation, each
+  difference named; `--compare A B` compares two build folders only. Why not Lean: Shell, not Lean:
+  it drives git, Lake and the bundle step's normalisation from outside the build. Licence:
+  Apache-2.0. Defines `compare`.
+
+: `tests/pty/test_verify_build.py` (code)
+
+  Terminal tests of Help: Verify This Build: the terminal editor beside a test app runs the command
+  from the palette, shows the report in a dialog (matches; a flipped byte named) and gives the same
+  result as `ideil --verify-build`; Esc closes it. Why not Lean: Python because the tests drive the
+  real binary through a pseudo-terminal from outside the process under test, and Python's
+  `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository. Licence: Apache-2.0.
+  Defines `VerifyBuildTest`.
 
 : `tests/build/local_headers.sh` (code)
 

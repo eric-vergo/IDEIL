@@ -18,6 +18,7 @@ import Ideil.UI.ThemeCheck
 import Ideil.UI.LibraryState
 import Ideil.UI.Nav
 import Ideil.UI.LexAhead
+import Ideil.UI.VerifyBuild
 
 /-!
 # Async shell answers
@@ -232,6 +233,11 @@ inductive AppMsg where
   | outlineMerge (path : System.FilePath) (gen : Nat) (symbols : Array UISymbol)
   /-- `AppJob.symbolAt`: open the workspace symbol at `pos` of `path` (codepoint column). -/
   | symbolTarget (path : System.FilePath) (pos : Ideil.Core.Pos) (readOnly : Bool)
+  -- Verify This Build (`Ideil/UI/RunVerify.lean`)
+  /-- A running `AppJob.verifyBuild run`: how far it is. -/
+  | verifyProgress (run : Nat) (p : VerifyBuild.Progress)
+  /-- `AppJob.verifyBuild run` ended: its report (cancelled, could not run, or the groups). -/
+  | verifyDone (run : Nat) (r : VerifyBuild.Report)
 
 deriving Repr, BEq, Inhabited
 

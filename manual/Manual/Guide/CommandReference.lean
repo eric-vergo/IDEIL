@@ -1016,6 +1016,24 @@ tag := "commands-mac-app"
   * {ref "help-menu"}[The Help Menu]
 :::
 
+# Other
+%%%
+tag := "commands-other"
+%%%
+
+:::table +header
+* * Command
+  * Menu
+  * App
+  * Terminal
+  * See
+* * {cmd}[Help: Verify This Build]
+  * {menu}[Help ▸ Verify This Build]
+  * —
+  * —
+  * —
+:::
+
 # The Menus
 %%%
 tag := "menu-map"
@@ -1194,4 +1212,5 @@ same menus and entries, without the app-only ones).
   * {menu}[Documentation]: {cmd}[Help: Documentation]
   * {menu}[Library]: {cmd}[Help: Library]
   * {menu}[Key Reference]: {cmd}[Help: Key Reference]
+  * {menu}[Verify This Build]: {cmd}[Help: Verify This Build]
   * {menu}[About IDEiL] (macOS)

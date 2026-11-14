@@ -23,7 +23,8 @@ Run from `LeanTests/Gui.lean`'s `main`:
 3. the reducer: Help: Documentation asks for `serveDocs`; the answer opens a web tab on the URL
    (GUI; a second answer reuses it, a served blueprint keeps its URL) or the viewer (terminal); no
    manual → the reason as the message; Help: About IDEiL; Key Reference under its Help name;
-4. the menus: `Help` in the shared tree (Documentation, Library, Key Reference, —, About IDEiL;
+4. the menus: `Help` in the shared tree (Documentation, Library, Key Reference, —, Verify This
+   Build, About IDEiL;
    Key Reference is not in View), the macOS bar ends `Window, Help`, the Help ids run their
    commands, About IDEiL there is the native About panel; the palette lists the commands; the
    mouse script `tests/gui/d1_help_mouse.txt` is mouse-only and uses the Help menu.
@@ -123,8 +124,9 @@ private def reducer (check : Check) : IO Unit := do
 
 private def menus (check : Check) : IO Unit := do
   let help := (MenuTree.entries "Help").map (·.title)
-  check "D1 tree: Help = Documentation, Library, Key Reference, —, About IDEiL"
-    (help == #["Documentation", "Library", "Key Reference", "", "About IDEiL"] &&
+  check "D1 tree: Help = Documentation, Library, Key Reference, —, Verify This Build, About IDEiL"
+    (help == #["Documentation", "Library", "Key Reference", "", "Verify This Build",
+      "About IDEiL"] &&
       MenuTree.names.back? ==
         some "Help") s!"{help}"
   check "D1 tree: Key Reference left the View menu"
@@ -143,11 +145,13 @@ private def menus (check : Check) : IO Unit := do
   check "D1 bar: About IDEiL in Help is AppKit's About panel"
     ((about.map (·.1.native)) == some "orderFrontStandardAboutPanel:" &&
         (about.bind (·.1.cmd)).isNone) ""
-  check "D1 encode: the Help menu's lines" ((Menu.encode.filter (·.startsWith "Help\t")).size == 5)
+  check "D1 encode: the Help menu's lines" ((Menu.encode.filter (·.startsWith "Help\t")).size == 6)
       ""
   let tuiRows := (MenuTree.items false "Help").map (·.title)
-  check "D1 terminal ≡ menu: Help with its four commands"
-      (tuiRows == #["Documentation", "Library", "Key Reference", "About IDEiL"]) s!"{tuiRows}"
+  check "D1 terminal ≡ menu: Help with its five commands"
+      (tuiRows ==
+        #["Documentation", "Library", "Key Reference", "Verify This Build", "About IDEiL"])
+      s!"{tuiRows}"
   let script ← IO.FS.readFile "tests/gui/d1_help_mouse.txt"
   let steps := (Script.parse script).toOption.getD #[]
   check "D1 script: parses, mouse-only steps, Help ▸ Documentation and Key Reference"

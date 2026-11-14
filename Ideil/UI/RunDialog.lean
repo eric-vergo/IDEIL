@@ -40,7 +40,11 @@ def dialogRun (run : Command → State → State × Array Cmd) (s : State) (a : 
     let s0 :=
       match s.search.phase with
       | .confirm => s0.setSearch fun st => { st with phase := .idle } | _ => s0
-    (s0, #[])
+    -- Verify This Build's Cancel (or Esc) ends the running check (`RunVerify`)
+    if s.verify.active && (s.dialog?.map (·.title)) == some VerifyBuild.title then
+      ({ s0 with verify := { s0.verify with active := false } }.withMessage
+        "Verify This Build: cancelled", #[.io (.verifyCancel s.verify.run)])
+    else (s0, #[])
   | .saveAll => (s0, #[Cmd.saveAll])
   | .discard =>
     match mode with

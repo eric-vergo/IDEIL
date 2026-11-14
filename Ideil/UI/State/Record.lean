@@ -17,6 +17,7 @@ import Ideil.UI.SmoothScroll
 import Ideil.UI.RowScroll
 import Ideil.UI.TrustState
 import Ideil.UI.LibraryState
+import Ideil.UI.VerifyBuild
 
 /-!
 # Editor state record
@@ -576,6 +577,9 @@ structure State where
   smoothScroll : Bool := false
   /-- The eases in progress (`SmoothScroll.SmoothState`). -/
   smooth : SmoothScroll.SmoothState := {}
+  -- Verify This Build (`Ideil/UI/RunVerify.lean`)
+  /-- The last check's id and whether it still runs (its answers name the id). -/
+  verify : VerifyBuild.RunState := {}
 deriving Inhabited
 
 end Ideil.UI
