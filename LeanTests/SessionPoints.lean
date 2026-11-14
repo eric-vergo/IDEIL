@@ -22,7 +22,9 @@ Run from `LeanTests/Gui.lean`'s `main` (`docs/decisions/WP7-FE10-terminal-sessio
    window, saved and restored into a 1200-point window, keeps its ratio there, as the groups' split
    view keeps it on a resize; the terminal's split comes back at its right group's width.
 4. **The points are the truth**: restored at another cell size (a zoomed editor font), the side
-   bar keeps its points and its cells follow.
+   bar keeps its points and its cells follow; restored before the GUI knows its window (the
+   session is read at start, before the first frame's geometry, so the cells are first derived at
+   the terminal's default cell), the side bar still comes back at the saved points.
 -/
 
 namespace SessionPoints
@@ -145,6 +147,15 @@ def pointsFirst (check : Check) : IO Unit := do
     (z1.prefs.sidebarPt == 223 && PointLayout.sideW z1 == 223 &&
       z1.prefs.sidebarWidth == (223 * 100 + 1083 / 2) / 1083)
     s!"{z1.prefs.sidebarPt} {PointLayout.sideW z1} {z1.prefs.sidebarWidth}"
+  -- read at start, before the window's geometry: the cells at the terminal's cell (722), then the
+  -- first frame at the GUI's 7-point cell (36 cells of 7 points, 35 of 7.22)
+  let w0 := R6B5aHit.scene 1043 760 #["/w/a.lean"] (cw := 700)
+  let w1 := { w0 with pxGeom := none }.applySessionPrefs { sess with sidebarPt := some 252 }
+  let w2 := R6B5aHit.settle { w1 with pxGeom := w0.pxGeom }
+  check "session: restored before the window's geometry is known, the side bar keeps its 252 \
+      points (36 cells of 7 points)"
+    (w2.prefs.sidebarPt == 252 && PointLayout.sideW w2 == 252 && w2.prefs.sidebarWidth == 36)
+    s!"{w2.prefs.sidebarPt} {PointLayout.sideW w2} {w2.prefs.sidebarWidth}"
 
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do

@@ -10,7 +10,7 @@
 # 1440 x 900 points, Dark 2026, engine off, and tests/gui/golden_half_tile_mouse.txt (golden_mouse.txt's first state with
 # every canvas tile drawn half a point off, IDEIL_GUI_TILE_SHIFT=50,50, and IdeilGui.Render's sample of the sub-point
 # ops, IDEIL_GUI_SUBPT_SAMPLE=1: the sub-point placement) and tests/gui/golden_theme_mouse.txt (the theme designer with
-# its composed preview) and tests/gui/golden_pane_math_mouse.txt (formulas in the hover and the infoview, on
+# its composed preview) and tests/gui/golden_pane_math.txt (formulas in the hover and the infoview, on
 # tests/fixtures/math/Panes.lean with the embedded engine); then compares each shot with tests/gui/golden/<name>.png
 # (tests/gui/golden_cmp.py: per channel ±8, ≤ 0.5 % of the unmasked pixels at point resolution). Masked: the text
 # cursor (blink), the status bar card (`@card:status`: the check's timing). The math scripts run
@@ -71,7 +71,7 @@ math() {
     GOLDEN_ENV="IDEIL_MATH_PREVIEW=on ${GOLDEN_ENV:-}" run golden_math_md_mouse.txt "$out/golden_math_md.log" "$b3" "$b3/Notes.md"
 }
 # panes: formulas in the hover and the infoview (the embedded engine elaborates the file first)
-panes() { GOLDEN_ENV="IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off IDEIL_MATH_PREVIEW=on ${GOLDEN_ENV:-}" run golden_pane_math_mouse.txt "$out/golden_pane_math.log" "$b6" "$b6/Panes.lean"; }
+panes() { GOLDEN_ENV="IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off IDEIL_MATH_PREVIEW=on ${GOLDEN_ENV:-}" run golden_pane_math.txt "$out/golden_pane_math.log" "$b6" "$b6/Panes.lean"; }
 bad=0
 if [ "$bg" = 1 ]; then
   run golden_mouse.txt "$out/golden.log" "$b1" "$b1/review" "$b1/review/Review/Basic.lean" & p1=$!

@@ -25,8 +25,10 @@ type <text>           the rest of the line, one character event each (`\alpha` s
 mouse press|release|click|drag|wheel|hwheel <col> <row> [left|right|middle] [count]
 mouse <kind> @<name> [button] [count]   at a named chrome target's centre (points)
 mouse <kind> @!<name>  at the target, without the hover a press otherwise gets first
+mouse <kind> @<name> by <dx> <dy> [button] [count]   that many points from the target's centre
+                      (a drag that ends beside a target: `mouse drag @sash:sidebar by 56 0`)
 move <col> <row>      pointer motion (hover)
-move @<name>          pointer motion to a named target
+move @<name> [by <dx> <dy>]   pointer motion to a named target (and an offset from its centre)
 menu <Menu> <Item>    a menu-bar item by its titles (`menu View Command Palette…`): the event the
                       macOS menu bar sends for a mouse choice
 resize <cols> <rows>  resize the window to that many cells, and keep that grid (the window is
@@ -232,7 +234,13 @@ def parseLine (line : String) : Except String (Option Step) := do
     return some (.input (text.toArray.map fun c => .key (.char c) {}))
   -- `@name` instead of `col row`: a named chrome target (`Ideil.UI.PxTargets`)
   | "mouse" :: kind :: t :: rest =>
-    if t.startsWith "@" then return some (.input (← mouseEvents kind 0 0 rest (t.drop 1).toString))
+    if t.startsWith "@" then
+      -- `@name by <dx> <dy>`: that many points from the target's centre (`IdeilGui.targetOffset`)
+      match rest with
+      | "by" :: dx :: dy :: rest =>
+        if (int? dx).isNone || (int? dy).isNone then throw s!"bad offset '{dx} {dy}'"
+        return some (.input (← mouseEvents kind 0 0 rest s!"{(t.drop 1).toString} by {dx} {dy}"))
+      | _ => return some (.input (← mouseEvents kind 0 0 rest (t.drop 1).toString))
     match rest with
     | r :: rest => return some (.input (← mouseEvents kind (← nat t) (← nat r) rest))
     | [] => throw s!"bad step '{t}'"
@@ -241,6 +249,11 @@ def parseLine (line : String) : Except String (Option Step) := do
       return some (.input #[.mouse { kind := .drag, button := .none, col := 0, row := 0,
                                      target := (t.drop 1).toString }])
     else throw s!"bad step 'move {t}'"
+  | ["move", t, "by", dx, dy] =>
+    if !t.startsWith "@" || (int? dx).isNone || (int? dy).isNone then
+      throw s!"bad step 'move {t} by {dx} {dy}'"
+    return some (.input #[.mouse { kind := .drag, button := .none, col := 0, row := 0,
+                                   target := s!"{(t.drop 1).toString} by {dx} {dy}" }])
   | ["move", c, r] => return some (.move (← nat c) (← nat r))
   | "menu" :: m :: _ :: _ =>
     let item := ((t.drop 4).trimAscii.toString.drop m.length).trimAscii.toString

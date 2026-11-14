@@ -269,10 +269,23 @@ def legacyCell (st : State) (m : Ideil.Term.Mouse) (anchoredShifted : Bool := fa
   let y1 := legacy.gutter.y + legacy.gutter.h
   if x0 ≤ m.col && m.col < x1 && y0 ≤ m.row && m.row < y1 then { m with row := m.row + 1 } else m
 
+/-- A scripted target with an offset, `<name> by <dx> <dy>` (`IdeilGui.Script`: `mouse drag
+@sash:sidebar by 56 0`), as the name and the offset in points from its centre; a target without
+one has offset `(0, 0)`. -/
+def targetOffset (t : String) : String × Int × Int :=
+  match t.splitOn " by " with
+  | [n, d] =>
+    match (d.splitOn " ").map fun s => match s.toList with
+        | '-' :: ds => (String.ofList ds).toNat?.map fun k => -(k : Int)
+        | _ => s.toNat?.map Int.ofNat with
+    | [some dx, some dy] => (n, dx, dy)
+    | _ => (t, 0, 0)
+  | _ => (t, 0, 0)
+
 /-- Scripted mouse events at a named target (`Mouse.target`, `PxTargets`) get the target's centre
-as their point and the cell it stands for; the names not found are returned (their events
-dropped). Motion to a target also moves `hoverPt`. The hit map of `st` is built on the first named
-target. -/
+(moved by the target's offset, `targetOffset`) as their point and the cell it stands for; the names
+not found are returned (their events dropped). Motion to a target also moves `hoverPt`. The hit map
+of `st` is built on the first named target. -/
 def resolveTargets (st : State) (evs : Array Event) (anchoredShifted : Bool := false) :
     Array Event × Array String :=
   let h := Thunk.mk fun _ => VM.Hit.Map.of st
@@ -280,9 +293,12 @@ def resolveTargets (st : State) (evs : Array Event) (anchoredShifted : Bool := f
     match e with
     | .mouse m =>
       if m.target.isEmpty then (out.push (.mouse (legacyCell st m anchoredShifted)), bad) else
-      match h.get.find? m.target with
+      let (name, dx, dy) := targetOffset m.target
+      match h.get.find? name with
       | some r =>
-        let m := remapMouse h.get { m with pt := some r.centre }
+        let (cx, cy) := r.centre
+        let pt := ((cx + dx).toNat, (cy + dy).toNat)
+        let m := remapMouse h.get { m with pt := some pt }
         (out.push ((pixelAction h.get m).getD (.mouse m)), bad)
       -- a release whose target went with the press (a tab's close button) is dropped
       | none => if m.kind == .release then (out, bad) else (out, bad.push m.target)
