@@ -158,10 +158,8 @@ import LeanTests.BuildVerify
 import LeanTests.FolderArg
 import LeanTests.StringSequences
 import LeanTests.SettingsFiles
--- FX-FE1b begin
 import LeanTests.SmartCase
 import LeanTests.SymbolTiming
--- FX-FE1b end
 
 /-!
 # GUI slice tests

@@ -80,7 +80,8 @@ def matchChecks (check : Check) : IO Unit := do
     let tag := if rx then "pattern" else "literal"
     check s!"smart case ({tag}): Γ finds Γ only, γ finds both"
       (found g { text := "Γ", regex := rx } == #["Γ"] &&
-        found g { text := "γ", regex := rx } == #["Γ", "γ"]) s!"{found g { text := "Γ", regex := rx }}"
+        found g { text := "γ", regex := rx } == #["Γ", "γ"])
+      s!"{found g { text := "Γ", regex := rx }}"
     let (hs, _) := Search.inLines "/w/a.lean" g { text := "Γ", regex := rx }
     check s!"smart case ({tag}): the project search finds Γ once in `-- Γ and γ`" (hs.size == 1)
       s!"{hs.size}"
