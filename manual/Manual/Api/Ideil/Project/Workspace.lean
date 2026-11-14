@@ -58,10 +58,6 @@ tag := "api-Ideil.Project.Workspace-defs"
 
 {apiDecl Ideil.Project.parsePackageName}
 
-{apiDecl Ideil.Project.find?}
-
-{apiDecl Ideil.Project.elanHome}
-
 {apiDecl Ideil.Project.elanDirName}
 
 {apiDecl Ideil.Project.parseToolchain}
@@ -70,9 +66,21 @@ tag := "api-Ideil.Project.Workspace-defs"
 
 {apiDecl Ideil.Project.toolchainDir?}
 
+{apiDecl Ideil.Project.lakefileProbeBytes}
+
+{apiDecl Ideil.Project.toolchainAt}
+
+{apiDecl Ideil.Project.find?}
+
 {apiDecl Ideil.Project.toolchainBin?}
 
 {apiDecl Ideil.Project.Workspace.toolchainProblem?}
+
+{apiDecl Ideil.Project.toolchainVars}
+
+{apiDecl Ideil.Project.toolchainEnv}
+
+{apiDecl Ideil.Project.toolchainEnvFor}
 
 {apiDecl Ideil.Project.binDir}
 

@@ -68,6 +68,8 @@ tag := "api-Ideil.Engine.External.Limits-defs"
 
 {apiDecl Ideil.Engine.External.Limits.banner}
 
+{apiDecl Ideil.Engine.External.Limits.outsideProject}
+
 {apiDecl Ideil.Engine.External.Limits.notInstalled}
 
 {apiDecl Ideil.Engine.External.Limits.noToolchain}

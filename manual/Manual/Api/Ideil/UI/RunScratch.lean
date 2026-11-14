@@ -40,6 +40,8 @@ tag := "api-Ideil.UI.RunScratch-defs"
 
 {apiDecl Ideil.UI.RunScratch.clearedMsg}
 
+{apiDecl Ideil.UI.RunScratch.pageEnterMsg}
+
 {apiDecl Ideil.UI.RunScratch.bodyRect}
 
 {apiDecl Ideil.UI.State.scratchVisible}
@@ -47,6 +49,8 @@ tag := "api-Ideil.UI.RunScratch-defs"
 {apiDecl Ideil.UI.State.scratchCaptures}
 
 {apiDecl Ideil.UI.State.scratchBlocked?}
+
+{apiDecl Ideil.UI.State.showScratchPanel}
 
 {apiDecl Ideil.UI.State.showScratch}
 
@@ -63,6 +67,8 @@ tag := "api-Ideil.UI.RunScratch-defs"
 {apiDecl Ideil.UI.State.scratchHistoryPick}
 
 {apiDecl Ideil.UI.State.scratchFill}
+
+{apiDecl Ideil.UI.State.scratchFillFromPage}
 
 {apiDecl Ideil.UI.State.scratchKey}
 

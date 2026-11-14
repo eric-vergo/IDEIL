@@ -49,6 +49,8 @@ tag := "api-Ideil.Engine.Supervised-defs"
 
 {apiDecl Ideil.Engine.Supervised.noAnswerTag}
 
+{apiDecl Ideil.Engine.Supervised.stoppedError}
+
 {apiDecl Ideil.Engine.Supervised.noAnswerNote}
 
 {apiDecl Ideil.Engine.Supervised.stalledNote}
@@ -84,6 +86,8 @@ tag := "api-Ideil.Engine.Supervised-defs"
 {apiDecl Ideil.Engine.Supervised.mutate}
 
 {apiDecl Ideil.Engine.Supervised.replay}
+
+{apiDecl Ideil.Engine.Supervised.lostMessagesDiag}
 
 {apiDecl Ideil.Engine.Supervised.spawn}
 

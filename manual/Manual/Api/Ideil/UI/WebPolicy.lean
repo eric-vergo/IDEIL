@@ -23,7 +23,8 @@ shortTitle := "UI.WebPolicy"
 {ref "arch-gui-native"}[Web Tabs and Native Integration]
 
 *Proved properties:* {ref "proved-IdeilProofs.UI.WebPolicy"}[The web tabs' gate]:
-`admit_allow_recent`, `admit_opens_bounded`, `admit_uses_press`, `bounded_empty`, `bounded_press`
+`admit_allow_recent`, `admit_opens_bounded`, `admit_uses_press`, `allows_elsewhere`,
+`allows_scratch_book`, `bounded_empty`, `bounded_press`
 
 {apiModule Ideil.UI.WebPolicy}
 
@@ -37,6 +38,10 @@ tag := "api-Ideil.UI.WebPolicy-types"
 {apiDecl Ideil.UI.WebVerdict}
 
 {apiDecl Ideil.UI.WebGate}
+
+{apiDecl Ideil.UI.WebSource}
+
+{apiDecl Ideil.UI.WebSchemeVerdict}
 
 # Definitions
 %%%
@@ -67,8 +72,30 @@ tag := "api-Ideil.UI.WebPolicy-defs"
 
 {apiDecl Ideil.UI.WebLocation.keptByte}
 
+{apiDecl Ideil.UI.WebLocation.chunksOf}
+
 {apiDecl Ideil.UI.WebLocation.decodePart}
 
 {apiDecl Ideil.UI.WebLocation.forDisplay}
 
 {apiDecl Ideil.UI.WebLocation.shown}
+
+{apiDecl Ideil.UI.WebSource.under?}
+
+{apiDecl Ideil.UI.WebSource.inBook}
+
+{apiDecl Ideil.UI.WebSource.of}
+
+{apiDecl Ideil.UI.WebSource.allows}
+
+{apiDecl Ideil.UI.WebScheme.schemeOf}
+
+{apiDecl Ideil.UI.WebScheme.isHttp}
+
+{apiDecl Ideil.UI.WebScheme.origin?}
+
+{apiDecl Ideil.UI.WebScheme.outsideOk}
+
+{apiDecl Ideil.UI.WebScheme.verdict}
+
+{apiDecl Ideil.UI.WebScheme.navOk}
