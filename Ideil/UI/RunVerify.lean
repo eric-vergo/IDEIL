@@ -25,16 +25,25 @@ open VerifyBuild
 
 namespace State
 
-/-- The widest line the report dialog shows in `s`'s window. -/
-def verifyWidth (s : State) : Nat := max 40 (min 96 (s.cols - min s.cols 8))
+/-- The report's line width in characters under pixel chrome: wide enough that no line of a report
+is broken or cut before the pixel dialog wraps it. -/
+def pixelWidth : Nat := 4096
+
+/-- The widest line the report dialog shows in `s`'s window, in characters. With pixel chrome the
+pixel dialog wraps the body by measured width (`PxDialog.bodyLines`), so the report is not broken
+or cut by characters first (`pixelWidth`). -/
+def verifyWidth (s : State) : Nat :=
+  if s.pxGeom.isSome then pixelWidth else max 40 (min 96 (s.cols - min s.cols 8))
 
 /-- The dialog while the check is running, at `p`. -/
 def verifyRunningDialog (s : State) (p : Progress) : Dialog :=
   { title := VerifyBuild.title, body := p.lines s.verifyWidth, buttons := #[("Cancel", .cancel)] }
 
-/-- The dialog with report `r`. -/
+/-- The dialog with report `r`; its group lines are a table (`Dialog.stops`: the verdict and the
+detail columns of `Report.groupLine`), which the GUI lines up in points. -/
 def verifyResultDialog (s : State) (r : Report) : Dialog :=
-  { title := VerifyBuild.title, body := r.lines s.verifyWidth, buttons := #[("Close", .cancel)] }
+  { title := VerifyBuild.title, body := r.lines s.verifyWidth, buttons := #[("Close", .cancel)],
+    stops := Report.groupStops }
 
 /-- Whether the dialog up is Verify This Build's. -/
 def verifyDialogUp (s : State) : Bool := (s.dialog?.map (·.title)) == some VerifyBuild.title

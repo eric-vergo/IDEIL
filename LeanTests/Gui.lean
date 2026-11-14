@@ -161,6 +161,7 @@ import LeanTests.StringSequences
 import LeanTests.SettingsFiles
 import LeanTests.SmartCase
 import LeanTests.SymbolTiming
+import LeanTests.DialogLayout
 
 /-!
 # GUI slice tests
@@ -1237,6 +1238,9 @@ def main : IO UInt32 := units% do
   -- FX-PV begin
   LeanTests.FolderArg.run ck  -- the folder argument as DIR/, DIR/., ./DIR: the same keys
   -- FX-PV end
+  -- FX-BN begin
+  LeanTests.DialogLayout.run ck  -- every pixel dialog's body wrapped whole, at both window sizes
+  -- FX-BN end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed{← notComparableNote}"
   return if res.failed == 0 then 0 else 1

@@ -1,30 +1,39 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-# The second-folder rebuild (docs/decisions/WP7-PV4-verify-this-build.md): the programs IDEiL ships,
-# built from this checkout's commit in another folder under a scratch home, compared with this
-# checkout's own build after the normalisation of BUILD-OUTPUTS.json (scripts/build-manifest.py
-# normal: the code signature cut off, the identity slot reset). Identical programs show that the
-# build depends on neither the folder nor the account it ran in; each difference is named.
-#   bash tests/build/rebuild-compare.sh [--dir DIR] [--keep]
+# The second-folder rebuild (docs/decisions/WP7-PV4-verify-this-build.md): every binary IDEiL's bundle
+# ships (the two programs, the engine worker, its launcher, the engine library and the blueprint site
+# generator's library), built from this checkout's commit in another folder under a scratch home,
+# compared with this checkout's own build after the normalisation of BUILD-OUTPUTS.json
+# (scripts/build-manifest.py normal: the code signature cut off, the identity slot reset). Identical
+# binaries show that the build depends on neither the folder nor the account it ran in; each
+# difference is named.
+#   bash tests/build/rebuild-compare.sh [--dir DIR] [--keep] [--no-generator]
 #       clone HEAD into DIR (default a new /tmp/ideil-rebuild.XXXXXX; local, no network), with copies
 #       of this checkout's Lake packages and lean4lean whose build folders are removed (so they are
 #       built again there too), build the shipped targets there with HOME a scratch folder, build them
-#       here, compare; DIR is removed afterwards unless --keep. A full build: heavy (the end batch).
+#       here, compare; DIR is removed afterwards unless --keep. The generator (scripts/generator-build.sh,
+#       offline) is built here, then in DIR from the same package checkouts with their build folders
+#       removed; --no-generator leaves it out of the build and the comparison (a bundle made with
+#       bundle-app.sh --no-generator ships none). A full build: heavy (the end batch).
 #   bash tests/build/rebuild-compare.sh --compare A B
-#       compare the shipped programs of two build folders (A/.lake/build and B/.lake/build) only.
+#       compare the shipped binaries of two checkouts' build folders (A/.lake/build and
+#       A/generator/.lake/build against B's) only.
 # Exit status: 0 when every program is the same, 1 when one differs or is missing (each named), 2 on
 # bad usage.
 # Shell, not Lean: it drives git, Lake and the bundle step's normalisation from outside the build.
 set -u
 root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root" || exit 1
-# The shipped programs (scripts/bundle-app.sh, the product flavour) and the targets that build them.
-PROGRAMS=(bin/ideil-gui-product bin/ideil-product bin/ideil-engine bin/ideil-engine-rt lib/libideil_engine.dylib)
+# The binaries the bundle ships (scripts/bundle-app.sh, the product flavour; raylib is linked in
+# statically), relative to a checkout, and the targets that build those of the main package.
+GENLIB=generator/.lake/build/lib/libideil_vbp.dylib
+PROGRAMS=(.lake/build/bin/ideil-gui-product .lake/build/bin/ideil-product .lake/build/bin/ideil-engine
+  .lake/build/bin/ideil-engine-rt .lake/build/lib/libideil_engine.dylib "$GENLIB")
 TARGETS=(ideil-gui-product ideil-product ideil-engine ideil-engine-rt ideil-engine-lib)
 
-# compare A B: one line per program of A/.lake/build and B/.lake/build; status 1 when one differs
+# compare A B: one line per shipped binary of the checkouts A and B; status 1 when one differs
 compare() {
-  local a="$1/.lake/build" b="$2/.lake/build" p ha hb bad=0
+  local a="$1" b="$2" p ha hb bad=0
   for p in "${PROGRAMS[@]}"; do
     if [ ! -f "$a/$p" ] || [ ! -f "$b/$p" ]; then
       echo "  missing  $p ($( [ -f "$a/$p" ] || echo "not in $1 " )$( [ -f "$b/$p" ] || echo "not in $2" ))"; bad=1; continue
@@ -36,18 +45,18 @@ compare() {
   return "$bad"
 }
 
-dir=""; keep=0
+dir=""; keep=0; gen=1
 case "${1:-}" in
   --compare)
     [ $# -eq 3 ] || { echo "usage: $0 --compare A B" >&2; exit 2; }
-    echo "== the shipped programs of $2 against $3"
+    echo "== the shipped binaries of $2 against $3"
     if compare "$2" "$3"; then echo "rebuild-compare: PASS (identical)"; exit 0; fi
     echo "rebuild-compare: FAIL (differences above)"; exit 1 ;;
 esac
 while [ $# -gt 0 ]; do
   case "$1" in
-    --dir) dir="${2:?}"; shift ;; --keep) keep=1 ;;
-    *) echo "usage: $0 [--dir DIR] [--keep] | --compare A B" >&2; exit 2 ;;
+    --dir) dir="${2:?}"; shift ;; --keep) keep=1 ;; --no-generator) gen=0 ;;
+    *) echo "usage: $0 [--dir DIR] [--keep] [--no-generator] | --compare A B" >&2; exit 2 ;;
   esac; shift
 done
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
@@ -63,10 +72,22 @@ cp -c -R "$l4l" "$src/vendor/lean4lean" && rm -rf "$src/vendor/lean4lean/.lake/b
 mkdir -p "$src/.lake" && cp -c -R .lake/packages "$src/.lake/packages" || exit 1
 for p in "$src"/.lake/packages/*; do rm -rf "$p/.lake/build"; done
 source scripts/env.sh
+[ "$gen" = 1 ] || PROGRAMS=("${PROGRAMS[@]:0:5}")
 echo "== build here: ${TARGETS[*]}"
 LEAN_NUM_THREADS="${LEAN_NUM_THREADS:-8}" lake build "${TARGETS[@]}" 2>&1 | tail -1
+if [ "$gen" = 1 ]; then
+  echo "== the generator here (scripts/generator-build.sh, offline)"
+  bash scripts/generator-build.sh 2>&1 | tail -1
+  # the second folder's generator: the same package checkouts, their build folders removed
+  mkdir -p "$src/generator/.lake" && cp -c -R generator/.lake/packages "$src/generator/.lake/packages" || exit 1
+  for p in "$src"/generator/.lake/packages/*; do rm -rf "$p/.lake/build"; done
+fi
 echo "== build in $src (HOME=$home)"
 (cd "$src" && HOME="$home" LEAN_NUM_THREADS="${LEAN_NUM_THREADS:-8}" lake build "${TARGETS[@]}" 2>&1 | tail -1)
-echo "== the shipped programs, here against the second folder"
+if [ "$gen" = 1 ]; then
+  echo "== the generator in $src (HOME=$home)"
+  (cd "$src" && IDEIL_REAL_HOME="${IDEIL_REAL_HOME:-$HOME}" HOME="$home" bash scripts/generator-build.sh 2>&1 | tail -1)
+fi
+echo "== the shipped binaries, here against the second folder"
 if compare "$root" "$src"; then echo "rebuild-compare: PASS (identical)"; exit 0; fi
 echo "rebuild-compare: FAIL (differences above)"; exit 1

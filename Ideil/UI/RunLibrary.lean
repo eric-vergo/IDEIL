@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.Library
 import Ideil.UI.PxLibrary
 import Ideil.UI.RunHelp
+import Ideil.UI.RunTreeOps  -- `State.dirtyUnder`: the tabs with unsaved changes in a folder
 import Ideil.UI.RunWorkspace
 import Ideil.UI.TrustPrompt
 
@@ -19,8 +20,9 @@ The reducer side of the Library page (`Ideil/UI/Library.lean`):
   it, the source and the revision, the size and where it goes. **Accept and Get**
   (`Command.libraryAccept`) starts the download (`AppJob.libraryFetch`); **Cancel** sends nothing,
   so a refused licence fetches nothing. **Update** and **Remove** ask first too
-  (`Library.updateDialog`, `removeDialog`). One download runs at a time; its progress
-  (`AppMsg.libraryProgress`) is on the item's row, with **Cancel**.
+  (`Library.updateDialog`, `removeDialog`); Update names the open tabs of the book with unsaved
+  changes (`State.dirtyUnder`), as the Explorer's delete question does. One download runs at a time;
+  its progress (`AppMsg.libraryProgress`) is on the item's row, with **Cancel**.
 * **The download's trust**: a finished Get asks for the trust of the new folder
   (`AppJob.checkTrust`); when it is restricted the trust prompt opens for exactly its subjects
   (`State.openTrustPromptFor`), so the user's answer records it or leaves it restricted. The
@@ -50,10 +52,26 @@ def getDialog (it : LibraryItem) (dir : String) : Dialog :=
       "IDEiL runs none of their code until you trust the folder."],
     buttons := #[("Accept and Get", .run .libraryAccept), ("Cancel", .cancel)], sel := 1 }
 
+/-- The most tab names `dirtyLine` lists; the others are counted. -/
+def dirtyShown : Nat := 3
+
+/-- The line about the open tabs `dirty` of a book that hold unsaved changes (`none` without
+any): their names (at most `dirtyShown`, then a count), that the tabs keep the changes, and that
+Save asks before it writes over the new copy. -/
+def dirtyLine (dirty : Array String) : Option String :=
+  if dirty.isEmpty then none else
+  let shown := ", ".intercalate (dirty.extract 0 dirtyShown).toList
+  let more := if dirty.size > dirtyShown then s!" and {dirty.size - dirtyShown} more" else ""
+  let (tabs, keep) := if dirty.size == 1 then ("tab", "keeps") else ("tabs", "keep")
+  some s!"Unsaved changes in {shown}{more}: the {tabs} {keep} them, and Save asks before it \
+    writes over the new copy."
+
 /-- The dialog of **Update** for item `it` to tag `tag`, worded by what happens to the current
 copy: with a Trash (`trash`, `State.trashOn`) it goes there and can be restored; without one it is
-deleted for good, which the dialog says as the Explorer's permanent delete does. Cancel selected. -/
-def updateDialog (it : LibraryItem) (tag : String) (trash : Bool := true) : Dialog :=
+deleted for good, which the dialog says as the Explorer's permanent delete does. The open tabs of
+the book with unsaved changes (`dirty`, their names) are named (`dirtyLine`). Cancel selected. -/
+def updateDialog (it : LibraryItem) (tag : String) (trash : Bool := true)
+    (dirty : Array String := #[]) : Dialog :=
   { title := s!"Update {it.title}?",
     body := #[s!"IDEiL downloads {tag} from {shortUrl it.source} into a new folder."] ++
       (if trash then
@@ -61,7 +79,8 @@ def updateDialog (it : LibraryItem) (tag : String) (trash : Bool := true) : Dial
           "with any changes you made in it."]
       else
         #["The current copy, with any changes you made in it, is then permanently deleted.",
-          "This action is irreversible!"]),
+          "This action is irreversible!"]) ++
+      ((dirtyLine dirty).map (#[·])).getD #[],
     buttons := #[("Update", .run .libraryAccept), ("Cancel", .cancel)], sel := 1 }
 
 /-- The dialog of **Remove** for item `it`, in VS Code's words for a folder's delete: with a
@@ -123,7 +142,10 @@ def libraryPress (i k : Nat) (s : State) : State × Array Cmd :=
     | none => s.say s!"{it.title} has no update for Lean {v.scan.lean}"
     | some tag =>
       let s := { s with library := { s.library with pending? := some (it.id, .update) } }
-      (s.openDialog (Library.updateDialog it tag s.trashOn), #[])
+      let dirty := match v.installed? it.id with
+        | some inst => s.dirtyUnder inst.path
+        | none => #[]
+      (s.openDialog (Library.updateDialog it tag s.trashOn dirty), #[])
   | some .remove =>
     if v.busy?.isSome then s.say "A download is running: wait for it, or Cancel it" else
     let s := { s with library := { s.library with pending? := some (it.id, .remove) } }

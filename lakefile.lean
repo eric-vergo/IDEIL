@@ -1068,3 +1068,6 @@ test_libs
   | SettingsFilesTests SettingsFiles  -- the settings folder's bounded reader and safe writer
   -- FX-THb end
   | ThFixesTests ThFixes  -- the theme designer's fixes from its review and QA pass
+  -- FX-BN begin
+  | DialogLayoutTests DialogLayout  -- every pixel dialog's body wrapped whole, at both sizes
+  -- FX-BN end

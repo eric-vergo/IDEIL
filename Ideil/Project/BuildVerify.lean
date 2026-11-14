@@ -34,6 +34,19 @@ The rules are those of `scripts/build-manifest.py check`, the reference the buil
 * **Manual**: the sha256 of the sorted lines `<sha256>  <path>` of its files is the recorded tree
   hash;
 * **Signature**: `codesign --verify --deep --strict` accepts the app.
+* **Terminal editor** (the program beside the app, outside its seal): its normalised bytes have
+  the recorded hash, and the parts the normalisation leaves out are checked on their own
+  (`editorProblems`): the identity slot holds exactly the app's identity and its `#` padding,
+  nothing follows the code signature, and `codesign --verify --strict` accepts the editor's own
+  signature.
+
+## What it protects against
+
+The check finds accidental damage, and any change by someone who does not sign the app (or the
+terminal editor) again. It does not protect against someone who can write the app and sign it
+again: the signature is ad hoc, with no signer to check, so whoever changes a file can record its
+new hash in BUILD-OUTPUTS.json and sign the app anew, and the check then reports a match
+(`Ideil.UI.VerifyBuild.scopeLine` says so in the report).
 
 ## Untrusted input
 
@@ -376,6 +389,46 @@ def normalise (b : ByteArray) : Except String ByteArray := do
     if (find? d marker (at_ + 1)).isSome then throw "it holds two identity slots"
     return fill d (at_ + marker.size) slotBytes 35  -- `#`
 
+/-- The offset and size of the code signature that `LC_CODE_SIGNATURE` (at offset `sig`)
+describes. -/
+def signatureSpan (b : ByteArray) (sig : Nat) : Nat × Nat := (u32 b (sig + 8), u32 b (sig + 12))
+
+/-- The identity slot's bytes for `identity`, as `scripts/identity.sh stamp` writes them: the
+identity, then `#` up to `slotBytes`. -/
+def stampedSlot (identity : String) : ByteArray :=
+  let id := identity.toUTF8
+  id ++ ByteArray.mk (Array.replicate (slotBytes - min slotBytes id.size) 35)
+
+/-- `b` as text to show in a problem: decoded with bad bytes replaced, at most 80 characters. -/
+def shownBytes (b : ByteArray) : String :=
+  let t := Ideil.Rt.IO.decodeLossy b
+  if t.length ≤ 80 then t else (t.take 79).toString ++ "…"
+
+/-- What is wrong with the terminal editor's bytes `b` beside an app whose identity is
+`identity`, in the parts the normalisation leaves out (empty when nothing is): a Mach-O program
+must carry a code signature that ends the file (nothing may follow it, and it may not run past
+the end), and its identity slot must hold exactly `stampedSlot identity`. A file that is not a
+Mach-O program has none of these parts. -/
+def editorProblems (b : ByteArray) (identity : String) : Array String := Id.run do
+  if !isMacho b then return #[]
+  let mut out := #[]
+  match (loadCommands b).2 with
+  | none => out := out.push "it carries no code signature"
+  | some sig =>
+    let (off, size) := signatureSpan b sig
+    if b.size > off + size then
+      out := out.push s!"{commas (b.size - (off + size))} bytes follow its code signature"
+    else if b.size < off + size then
+      out := out.push "its code signature runs past the end of the file"
+  match find? b marker with
+  | none => out := out.push "it holds no identity slot"
+  | some at_ =>
+    let slot := b.extract (at_ + marker.size) (at_ + marker.size + slotBytes)
+    if slot != stampedSlot identity then
+      let said := (Ideil.Rt.IO.decodeLossy slot).splitOn "#" |>.headD ""
+      out := out.push s!"its identity is not this build's (it says {repr (shownBytes said.toUTF8)})"
+  return out
+
 /-! ## Reading the app -/
 
 /-- A file's entry as it is now: its normalised hash and size, whether it is a program. -/
@@ -473,13 +526,15 @@ def groupOf (p : String) (macho : Bool) : Nat :=
   else if macho then 2
   else 3
 
-/-- `codesign --verify --deep --strict` of `app` (the system's own `/usr/bin/codesign`), stopped
-when `cancelled` says so: `none` when it passed, else its first line of complaint. -/
-def verifySignature (app : System.FilePath) (cancelled : IO Bool) :
+/-- `codesign --verify --deep --strict` of `app` (the system's own `/usr/bin/codesign`; without
+`--deep` when `deep` is false, for a single program), stopped when `cancelled` says so: `none` when
+it could not run or was stopped, `some none` when it passed, else its first line of complaint. -/
+def verifySignature (app : System.FilePath) (cancelled : IO Bool) (deep : Bool := true) :
     IO (Option (Option String)) := do
   let cs := "/usr/bin/codesign"
   unless ← fileExists cs do return none
-  let c ← spawn { cmd := cs, args := #["--verify", "--deep", "--strict", app.toString],
+  let args := (if deep then #["--verify", "--deep", "--strict"] else #["--verify", "--strict"])
+  let c ← spawn { cmd := cs, args := args.push app.toString,
                   stdout := .null, stderr := .piped }
   let errT ← drainTask c.stderr?
   let mut exit? := none
@@ -650,6 +705,8 @@ def checkReal (app : System.FilePath) (onProgress : OnProgress) (cancelled : IO 
     manual := { manual with detail := files hs.size }
   -- the terminal editor beside the app
   let mut term : Group := { name := "Terminal editor", verdict := .matches, detail := "" }
+  -- what was said of the editor's own signature (`codesign` may be missing)
+  let mut sigWord := "its signature valid"
   if outputs.extra.isEmpty then
     term := { term with verdict := .absent, detail := "none recorded" }
   for ((n, r), p) in outputs.extra.zip extraPaths do
@@ -662,9 +719,21 @@ def checkReal (app : System.FilePath) (onProgress : OnProgress) (cancelled : IO 
       prog := { prog with done := prog.done + 1, bytesDone := prog.bytesDone + r.bytes }
       onProgress prog
       match e with
-      | .ok e => if e != r then term := term.add s!"{n} (beside the app): changed"
+      | .ok e =>
+        if e != r then term := term.add s!"{n} (beside the app): changed"
+        -- outside the app's seal: the slot, the end of the file and its own signature too
+        if e.macho then
+          let b ← readBytes p
+          for m in editorProblems b identity do term := term.add s!"{n} (beside the app): {m}"
+          match ← verifySignature p cancelled (deep := false) with
+          | none =>
+            if ← cancelled then return { base with cancelled := true }
+            sigWord := "its signature not checked (no codesign)"
+          | some none => pure ()
+          | some (some m) => term := term.add s!"{n} (beside the app): its signature: {m}"
       | .error m => term := term.add s!"{n} (beside the app): {m}"
-      if term.verdict == .matches then term := { term with detail := s!"{n} beside the app" }
+      if term.verdict == .matches then
+        term := { term with detail := s!"{n} beside the app, {sigWord}" }
     | some _ => term := term.add s!"{n} (beside the app): not a regular file (not read)"
   -- the signature
   onProgress { prog with phase := "the signature" }

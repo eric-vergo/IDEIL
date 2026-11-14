@@ -378,14 +378,35 @@ def trashAvailableWith (t : Option String) : IO Bool := do
 /-- `trashAvailableWith` for the process environment's `IDEIL_TRASH`. -/
 def trashAvailable : IO Bool := do trashAvailableWith (← IO.getEnv "IDEIL_TRASH")
 
-/-- Move `p` to the Trash (`t`: the `IDEIL_TRASH` value): into that directory, else with
-macOS's `/usr/bin/trash`. Never deletes anything for good: without a Trash
-(`trashAvailableWith`), or when the move fails, this throws and `p` stays where it was. -/
+/-- The `n`-th name an item called `name` may take in a Trash folder, as macOS's Trash keeps two
+items of one name: `name` itself first (`n = 1`), then `name 2`, `name 3`, … with the number before
+the extension (`a.lean`, `a 2.lean`); a name that starts with its only dot (`.hidden`) has no
+extension. -/
+def trashName (name : String) (n : Nat) : String :=
+  if n ≤ 1 then name else
+  let f : System.FilePath := name
+  match f.fileStem, f.extension with
+  | some stem, some ext => s!"{stem} {n}.{ext}"
+  | _, _ => s!"{name} {n}"
+
+/-- The most names `trashWith` tries in a Trash folder before it gives up. -/
+def trashNameTries : Nat := 10000
+
+/-- Move `p` to the Trash (`t`: the `IDEIL_TRASH` value): into that directory under the first free
+name (`trashName`: an item already there is never replaced), else with macOS's `/usr/bin/trash`.
+Never deletes anything for good: without a Trash (`trashAvailableWith`), or when the move fails,
+this throws and `p` stays where it was. -/
 def trashWith (t : Option String) (p : System.FilePath) : IO Unit := do
   if !(← trashAvailableWith t) then throw (IO.userError "there is no Trash")
   if let some d := t.filter (!·.isEmpty) then
-    Ideil.Rt.IO.rename p ((d : System.FilePath) / (p.fileName.getD "item"))
-    return
+    let name := p.fileName.getD "item"
+    for n in [1:trashNameTries + 1] do
+      let dst := (d : System.FilePath) / trashName name n
+      -- taken by anything, a dangling link included
+      if (← try discard <| Ideil.Rt.IO.lstat dst; pure true catch _ => pure false) then continue
+      Ideil.Rt.IO.rename p dst
+      return
+    throw (IO.userError s!"the Trash folder {d} has no free name for {name}")
   let some o ← Ideil.Rt.IO.run { cmd := "/usr/bin/trash", args := #[p.toString], stdin := .null }
       (timeoutMs? := some 30000) (pollMs := 20)
     | throw (IO.userError "trash timed out")
