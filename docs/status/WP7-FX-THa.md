@@ -20,7 +20,10 @@ Branch `wt-fx-tha` in `../IDEIL-wt-fx-tha`, from main `f5a895b5`. Model: Opus. S
       `ThemePreview.reachChannels`, `ReachKey.follow`. `b8…` (see git log).
 - [x] 5. Control text: `ThemePalette.controlText` (the theme's text where set, else white or black
       by contrast with the resolved fill); `Paint.KnownSite.readable` in the decoder. `eb7f526d`.
-- [ ] 6. Slow keys (`m`, `z` after `m`, `o`, `C`, `M`, `s`) off the main thread; timing rows.
+- [x] 6. Slow keys (`m`, `z` after `m`, `o`, `C`, `M`, `s`) off the main thread: the recipe job
+      (`AppJob.themeWork`, `ThemeRecipe.work`), the map job (`AppJob.themeMap`, `runMap`), the
+      theme jobs' work in their tasks (`IO.lazyPure`), a press kept while the map is decoded;
+      `ThBudget.timing` rows, `ThFixes.shellTiming`; before/after frame traces in the decision file.
 - [x] 7. IDEiL Dark and Light without failures at Contrast High: chrome.accent solved as text
       (`syntax` tier) on its panes and the tab bar; outline surfaces (rings apart, frame lines).
       Normal digests unchanged (specHash recorded in the test). `eb7f526d`.
@@ -28,6 +31,28 @@ Branch `wt-fx-tha` in `../IDEIL-wt-fx-tha`, from main `f5a895b5`. Model: Opus. S
 - [x] 9. `while` loops (dependsOn, closure, specificity?, allocateCodes); TH/TX6/FX-TX markers. `04526513`.
 - [x] 10. `P` at a narrow window; picker hint on a seed. `50c7ec26`.
 - [ ] 11. Gate (light); main merged.
+
+Decision file: `docs/decisions/WP7-FX-THa-designer-fixes.md`. Bug rows: `docs/qa/BUGS.md` (RV-TH-AB2,
+AB3, AB7, QA10-QATH-01, 02, 03, 06, 08).
+
+## Tests and what each would catch
+
+- `ThFixes` "undo: …" (3): a pin or an equal-colour link that pushes no undo step.
+- "filter: …" (4): keys acting on a row the filter hides (cells and pixels); scenario
+  `THFIX_theme_fixes`, step in `tests/gui/th18_header.txt` (`expect themeslot = token.string`).
+- "reach: …" (5): an edit's change outside the reach (token.keyword, token.string, token.comment,
+  editor.text; cells and pixels); the check that the selection's own channel alone misses the
+  braces documents the defect.
+- "controls: …" (2): a primary button's text below 4.5:1 for 8 presets and 3 synthetic themes.
+- "contrast: …" (2): a failure at High for IDEiL Dark or Light in any front end; Normal changed.
+- "import: …" (1): the import line's count differing from the Check page's.
+- "pair: …", "picker: …" (2): the narrow-window Pair hint; the seed picker's name.
+- "jobs: …" (9): a slow key's work on the main thread; edits meanwhile lost or out of order;
+  stale answers taken; a press while the map is pending lost.
+- `ThBudget.timing` new rows (13 per size) and `ThFixes.shellTiming`: a key's step over 4 ms; the
+  work done while the task is made.
+- TH3/TH5b Fix checks now through `fixOn`: a regression of the live Fix.
+- Proofs: `fixOn_*`, `fixJointOn_*`, `setInk_*` (statement first in `2d5f205e`, `#guard` examples).
 
 ## Theorems about theme code, and what the product calls
 
