@@ -1664,6 +1664,13 @@ file := "Test-suites-and-harness"
   file's earlier process. Why not Lean: Shell, not Lean: it checks a shell tool from outside with
   processes it starts itself. Licence: Apache-2.0. Defines `mine`.
 
+: `tests/parity/ideil/test_burners.sh` (code)
+
+  Test of the M10 burners of `scripts/parity.sh`: after SIGKILL of the runner none of its burners
+  is left, and burners whose time is up end by themselves. Why not Lean: Shell, not Lean: it checks
+  a shell tool from outside with processes it starts itself. Licence: Apache-2.0. Defines `alive`,
+  `started`.
+
 : `tests/harness/keys.mjs` (code)
 
   Named-key vocabulary shared by daemon.mjs, cli.mjs and monkey.mjs: the bytes a terminal sends for
@@ -2022,8 +2029,8 @@ file := "QA-and-review-tools"
   under the machine-wide timing lock, then the table and the gate of
   `tests/parity/ideil/parity.py`. Why not Lean: Shell, not Lean: it launches the built app and
   engine as black boxes from outside, around the locks. Licence: Apache-2.0. Defines
-  `stop_burners`, `drop_lock`, `take_lock`, `loadavg`, `meta`, `want`, `drive`, `gui_pid`,
-  `m7steps`, `part`.
+  `stop_burners`, `start_burners`, `drop_lock`, `take_lock`, `loadavg`, `meta`, `want`, `drive`,
+  `gui_pid`, `m7steps`, `part`.
 
 : `docs/qa/round7/tools/q.sh` (code)
 

@@ -5,7 +5,8 @@
 # (scripts/gui-drive.sh: never active, no real input, the harness's workspace trust), each figure beside VS Code's
 # (docs/qa/round8/parity/VSCODE.md) in one JSON and one Markdown table (tests/parity/ideil/parity.py), then the gate.
 #   quick set (default; no test project): M1 live resize, M2 wheel (GLFW-path injection, a 120 Hz notch stream),
-#     M3 input to swap (40 taps woken from idle), M9 idle CPU (inside an `idle` step, no script, a plain wait):
+#     M3 keystroke to swap (40 keys 60 ms apart, as VS Code's figure) and input to swap (40 taps woken from idle,
+#     the second rows), M9 idle CPU (inside an `idle` step, no script, a plain wait):
 #     docs/qa/round8/feel-baseline/run.sh's scenarios; M4 launch (exec to the first swap, 3 launches) and M6 the
 #     500,001-line file (Go to File Enter to its text, 30 keys at its end), driven here.
 #   --rok DIR   M5 file open and elaboration, M7 goals after a cursor move, M8 memory and M9 with the file checked,
@@ -21,9 +22,15 @@
 #     the lock); the bridge's goal trace splits each move (the wait before the request, the engine, the frame).
 # Every measured stretch holds the machine-wide timing lock /tmp/ideil-timing.lock (run.sh and elab-parity.sh take it
 # themselves; the stretches here take it around their launches); the load average is recorded before and after each.
+# M10's burners each end by themselves when the stretch's longest time has passed or this runner is gone (whatever
+# ended it, SIGKILL included), checked every 100,000 loop turns. M10 is not measured when this runner runs at a
+# raised nice level (a shell's background job: zsh's BG_NICE): some classes then read lower and others do not, which
+# would shift the engine against the burners; out/m10/refused.txt says so and meta.json records the level.
 # Usage: bash scripts/parity.sh [--out DIR] [--gate] [--only feel,launch,big,rok,m7,m10,m11] [--rok DIR] [--pfm DIR]
 #          [--pnt DIR] [--bin GUI] [--engine ENGINE] [--m10-runs N] [--m11-runs N] [--m11-files "F ..."]
 #        bash scripts/parity.sh --selftest      (the gate on synthetic runs with planted regressions)
+#        bash scripts/parity.sh --burners N SECS  (N burners for SECS seconds, their pids on stdout: the
+#          burners' own test, tests/parity/ideil/test_burners.sh)
 #   --out: the run directory (default .lake/parity/<date-time>; .lake/parity/latest links it).
 #   --gate: exit 1 when a failing row fails (tests/parity/ideil/parity.py MODES); without it the exit is 0 unless
 #     the runner itself broke. Rows of parts that did not run (not in --only, or --rok / --pfm / --pnt not given)
@@ -33,7 +40,7 @@ set -u
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # no crash dumps from test children
 root="$(cd "$(dirname "$0")/.." && pwd)"
 here="$root/tests/parity/ideil"
-out=""; gate=0; only="feel,launch,big,rok,m10,m11"; rok=""; pfm=""; pnt=""
+out=""; gate=0; only="feel,launch,big,rok,m10,m11"; rok=""; pfm=""; pnt=""; burnonly=""
 bin="$root/.lake/build/bin/ideil-gui"; eng="$root/.lake/build/bin/ideil-engine"
 m10runs=5; m11runs=3; m11files="PrimeNumberTheoremAnd/ZetaConj.lean"
 while [ $# -gt 0 ]; do
@@ -43,12 +50,31 @@ while [ $# -gt 0 ]; do
     --bin) bin="$2"; shift ;; --engine) eng="$2"; shift ;;
     --m10-runs) m10runs="$2"; shift ;; --m11-runs) m11runs="$2"; shift ;; --m11-files) m11files="$2"; shift ;;
     --selftest) exec python3 -I "$here/parity.py" --selftest ;;
+    --burners) burnonly="$2 $3"; shift 2 ;;
     -h|--help) sed -n '4,31p' "$0"; exit 0 ;;
     *) echo "parity: unknown argument $1 (--help)" >&2; exit 2 ;;
   esac
   shift
 done
+burners=()
+# stop_burners: end the load processes this script started (by their recorded pids only).
+stop_burners() { for p in ${burners[@]+"${burners[@]}"}; do kill "$p" 2>/dev/null; done; burners=(); }
+# start_burners <n> <secs>: n default-class busy loops, each ending by itself after <secs> seconds or once this
+# runner is gone (kill -0 of its parent every 100,000 turns); their pids appended to `burners`.
+start_burners() {
+  local k
+  for k in $(seq 1 "$1"); do
+    /bin/bash -c 'p=$PPID; i=0; while :; do i=$((i + 1)); if [ $i -ge 100000 ]; then i=0
+      [ $SECONDS -lt $1 ] && kill -0 $p 2>/dev/null || exit 0; fi; done' burner "$2" &
+    burners+=($!)
+  done
+}
+if [ -n "$burnonly" ]; then  # --burners N SECS: the burners alone, for their test
+  burners=(); set -- $burnonly; trap 'stop_burners' EXIT; start_burners "$1" "$2"; echo "burners ${burners[*]}"
+  wait; exit 0  # the burners end by themselves after SECS
+fi
 [ -x "$bin" ] || { echo "parity: no GUI binary at $bin (lake build ideil-gui)" >&2; exit 2; }
+runnice="$(ps -o nice= -p $$ | tr -d ' ')"
 if [ -z "$out" ]; then
   stamp="$(date +%Y%m%d-%H%M%S)"; out="$root/.lake/parity/$stamp"; mkdir -p "$out"; ln -sfn "$stamp" "$root/.lake/parity/latest"
 fi
@@ -56,8 +82,6 @@ mkdir -p "$out"; out="$(cd "$out" && pwd)"
 owner="${PARITY_OWNER:-parity}"
 scratch="$(mktemp -d /tmp/ideil-parity.XXXXXX)"
 lock=/tmp/ideil-timing.lock; held=0; burners=()
-# stop_burners: end the load processes this script started (by their recorded pids only).
-stop_burners() { for p in ${burners[@]+"${burners[@]}"}; do kill "$p" 2>/dev/null; done; burners=(); }
 # drop_lock: remove the timing lock if this script holds it.
 drop_lock() { if [ "$held" = 1 ]; then rm -rf "$lock"; held=0; fi; }
 trap 'stop_burners; drop_lock; rm -rf "$scratch"' EXIT
@@ -79,8 +103,8 @@ loads=(); ran=()
 loadavg() { loads+=("$1 $(sysctl -n vm.loadavg | awk '{print $2}')"); }
 # meta: write meta.json (commit, binary, date, the parts that ran, the load averages so far).
 meta() {
-  python3 -I -c 'import json, sys; print(json.dumps({"commit": sys.argv[1], "bin": sys.argv[2], "date": sys.argv[3], "parts": [p for p in sys.argv[4].split(",") if p], "load": [x.split(" ", 1) for x in sys.argv[5:]]}))' \
-    "$(git -C "$root" rev-parse --short HEAD)$(git -C "$root" diff --quiet HEAD 2>/dev/null || echo +)" "$bin" "$(date '+%Y-%m-%d %H:%M')" \
+  python3 -I -c 'import json, sys; print(json.dumps({"commit": sys.argv[1], "bin": sys.argv[2], "date": sys.argv[3], "nice": int(sys.argv[4] or 0), "parts": [p for p in sys.argv[5].split(",") if p], "load": [x.split(" ", 1) for x in sys.argv[6:]]}))' \
+    "$(git -C "$root" rev-parse --short HEAD)$(git -C "$root" diff --quiet HEAD 2>/dev/null || echo +)" "$bin" "$(date '+%Y-%m-%d %H:%M')" "$runnice" \
     "$(IFS=,; echo "${ran[*]+"${ran[*]}"}")" ${loads[@]+"${loads[@]}"} > "$out/meta.json"
 }
 # part <name>: note that part <name> runs (the gate then checks its rows; rows of parts not run are "not run").
@@ -107,7 +131,7 @@ if want feel; then
   part feel
   FEEL_PKG="$owner" FEEL_BIN="$bin" bash "$root/docs/qa/round8/feel-baseline/run.sh" "$out/feel" \
     resize-c5 resize-c200 wheel-notch wheel-burst wheel-precise wheel-stream wheel-trackpad wheel-trackpad-60 \
-    taps-long idle-step idle-none idle-wait \
+    type taps-long idle-step idle-none idle-wait \
     2>&1 | sed 's/^/  /'
   loadavg feel; meta
 fi
@@ -209,7 +233,11 @@ if want rok && [ -n "$rok" ]; then
 fi
 
 # ---------------------------------------------------------------- M10 beside 24 default-class burners
-if want m10 && [ -n "$pfm" ]; then
+if want m10 && [ -n "$pfm" ] && [ "$runnice" != 0 ]; then
+  mkdir -p "$out/m10"
+  echo "not measured: this runner is at nice $runnice (a shell's background job: zsh's BG_NICE); run it in the foreground" \
+    | tee "$out/m10/refused.txt"
+elif want m10 && [ -n "$pfm" ]; then
   part m10
   mkdir -p "$pfm/Check" "$out/m10"
   cat > "$pfm/Check/Sched.lean" <<'EOF'
@@ -249,7 +277,7 @@ EOF
   take_lock; loadavg m10-idle
   (cd "$pfm" && "$eng" --engine supervised --timeout 600000 --goals 13:4 Check/Sched.lean >"$out/m10/warm.out" 2>&1)  # warm the caches
   goals idle; keys idle
-  for _ in $(seq 1 24); do /bin/sh -c 'while :; do :; done' & burners+=($!); done
+  start_burners 24 $((m10runs * 600 + 300))  # the goal probe's timeout per run, and the keys
   sleep 2; loadavg m10-burners
   goals burn; keys burn
   stop_burners; loadavg m10-end; drop_lock; meta
