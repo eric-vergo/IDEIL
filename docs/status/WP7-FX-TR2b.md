@@ -20,10 +20,18 @@ BP4: merged (`/tmp/ideil-merged/`). Record: `/tmp/ideil-review/RV-TR2-*`.
 
 ## Steps
 
-- [ ] 1. A5 and the walker
-- [ ] 2. A6
-- [ ] 3. A1
-- [ ] 4. A7/B6
+- [x] 1. A5 and the walker: reproduced (statsInputs listed `out/Secret.lean` and `self/...` to the
+      link limit; `a -> .`, `b -> .` never ended). `Tree.walkWith` is the one walk; statsInputs,
+      pageHashes, BlueprintAnchors.pages, Ilean.walk/walkLean, DefaultTarget.modulesBelow and
+      walkCapped go through it; the blueprint build's start runs on its own thread
+      (`bpStarting`, reported as building). `scripts/walk-check.py` (qa stage `walk`) names every
+      listing site. Tests: `LeanTests/TreeWalks.lean` (`IDEIL_WALKS_ONLY=1`).
+- [x] 2. A6: reproduced (`x/HEAD` listed, `.git/HEAD` became `ref: refs/heads/otherother`).
+      `walkEntry` skips a link into `.git`; `replaceOnDisk` refuses such real paths; proofs updated.
+- [x] 3. A1: reproduced with `t1b.sh launch-elan` on the unfixed binary (stub `lean` ran in the
+      folder with `--print-prefix`); fixed by removing lines; SECURITY S-16.
+- [x] 4. A7/B6: four hooks; product-check 23 names; engine suite's missing-worker check without
+      the variable; SECURITY S-12 corrected; S-17 for A6.
 - [ ] 5. Minor findings
 - [ ] 6. A4 sentence
 - [ ] 7. Gate, merge
