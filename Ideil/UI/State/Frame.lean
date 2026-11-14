@@ -167,10 +167,14 @@ def prepareFrameGroup (s : State) : State :=
     else s'.ensureVisible
 
 /-- Every text tab's scan of bidirectional and invisible characters brought up to its text
-(only lines that changed since the last frame are read again). -/
+(only lines that changed since the last frame are read again). A tab whose scan describes its very
+lines (one pointer comparison: `Invisible.Scan.update` keeps the lines it was brought to) is not
+read at all, so a tab reloaded from the disk while another is shown is compared once, in the first
+frame after the reload, not on every tick until it is shown. -/
 def refreshInvisible (s : State) : State :=
   s.mapAllDocs fun d =>
     if d.kind != .text then d else
+    if Ideil.Core.samePtr d.invisible.snap d.buf.lines then d else
     -- the highlight cache describes this text (always, once `prepareFrame` saw the tab): the change
     -- since the scan's own version comes from its log
     let known := Ideil.Core.sameLines d.hl.snap d.buf.lines

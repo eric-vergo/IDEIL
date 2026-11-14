@@ -25,6 +25,8 @@ in its normal form and that a press lands on what is drawn:
 * `zoomOut`: a zoom out while the editor, the infoview, the build output and the completion list are
   scrolled by part of a row leaves each with less than a row scrolled out, the editor's first line
   the one drawn at the top.
+* `reloadedBackground`: a tab reloaded from the disk while another is shown is compared in the next
+  frame only (its scan of invisible characters then holds its very lines), its summary right.
 -/
 
 namespace ViewConsistency
@@ -357,11 +359,43 @@ def zoomOut (check : Check) : IO Unit := do
       build ({s3.build.scroll}, {s3.build.scrollSub}), list \
       {s3.completion?.map fun c => (c.scroll, c.scrollSub)}"
 
+/-- `n` lines of code, then `last`. -/
+def codeText (n : Nat) (last : String) : String :=
+  "\n".intercalate (((List.range n).map fun i => s!"def v{i} : Nat := {i}") ++ [last])
+
+/-- A background tab reloaded from the disk: compared once. -/
+def reloadedBackground (check : Check) : IO Unit := do
+  for n in [2000, 200000] do
+    let s := R6B5aHit.scene 1440 900 #["/w/a.lean", "/w/b.lean"] (text := codeText n "-- end")
+    -- b shown once (its caches made), then a shown again
+    let s := R6B5aHit.settle { (R6B5aHit.settle { s with active := 1 }) with active := 0 }
+    -- b reloaded: the same number of lines as new strings, the last changed to hold U+200B
+    let buf := Buffer.ofString (codeText n "-- \u200B changed")
+    let s1 := { s with docs := s.docs.modify 1 fun d => RunDisk.reloadDoc d d.doc buf }
+    let t0 ← IO.monoNanosNow
+    let s2 ← IO.lazyPure fun _ => s1.refreshInvisible
+    let t1 ← IO.monoNanosNow
+    let s3 ← IO.lazyPure fun _ => s2.refreshInvisible
+    let t2 ← IO.monoNanosNow
+    -- what each tick compared before: the highlight cache's lines with the reloaded ones
+    let same ← IO.lazyPure fun _ => sameLines s3.docs[1]!.hl.snap s3.docs[1]!.buf.lines
+    let t3 ← IO.monoNanosNow
+    let b := s3.docs[1]!
+    IO.println s!"reloaded background tab of {n + 1} lines: first frame {(t1 - t0) / 1000} µs, \
+      next {(t2 - t1) / 1000} µs (the whole-text comparison each tick made before: \
+      {(t3 - t2) / 1000} µs)"
+    check s!"view consistency reload ({n + 1} lines): after one frame the scan holds the reloaded \
+        lines and finds the new character"
+      (!same && samePtr b.invisible.snap b.buf.lines &&
+        (b.invisible.found.map (·.line)) == some n)
+      s!"{repr b.invisible.found}"
+
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
   panelShrink check
   sameFileJobs check
   easeOwnership check
   zoomOut check
+  reloadedBackground check
 
 end ViewConsistency

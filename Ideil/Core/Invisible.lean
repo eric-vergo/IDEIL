@@ -233,14 +233,17 @@ one comparison per line); the lines between are. A document without any flagged 
 every one) keeps no per-line counts, so an edit costs the comparisons and the changed lines. With
 some, the counts of the changed lines are replaced and the summary updated from them, unless the
 first flagged character was among them or after them. `diff?`, when given, is the change from
-`c.snap` to `lines` (`LineDiff`), and then no line is compared at all. -/
+`c.snap` to `lines` (`LineDiff`), and then no line is compared at all. The scan always ends with
+`lines` itself as its `snap`, also when the text did not change (the same lines as other strings, a
+file reloaded with the same text), so that the caller can tell with one pointer comparison that
+the scan is up to date (`State.refreshInvisible`). -/
 def update (c : Scan) (lines : Array String) (diff? : Option LineDiff := none) : Scan := Id.run do
   let old := c.snap
   let on := old.size
   let nn := lines.size
-  if diff?.isNone && sameLines old lines then return c
+  if diff?.isNone && sameLines old lines then return { c with snap := lines }
   let ⟨a, k⟩ := diff?.getD (LineDiff.of old lines)
-  if a == on && a == nn then return c
+  if a == on && a == nn then return { c with snap := lines }
   let mid := (lines.extract a (nn - k)).map lineCount
   let midTotal := mid.foldl (· + ·) 0
   let some f := c.found

@@ -258,6 +258,7 @@ def fxFe2Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UI
   if (← IO.getEnv "IDEIL_FXFE2_ONLY").isNone then return none
   ViewConsistency.run ck
   LeanTests.SubPoint.run ck
+  LeanTests.InvisibleChars.run ck
   WheelTests.run ck
   PixelScroll.run ck
   PaneScroll.run ck
