@@ -99,7 +99,10 @@
 #          (scripts/gui-lock.sh, re-entrant when the caller holds it)
 # --test-only  the --test checks on the existing test bundle in --out (no assembly; scripts/accept.sh
 #          assembles in its lock-free phase and tests in its locked tail)
-# --dmg    also writes dist/IDEiL-<version>-arm64.dmg (the product only)
+# --dmg    also writes dist/IDEiL-<version>-arm64.dmg and its .sha256 (the product only): the designed
+#          window (the Blueprint drafting sheet, two 128-point icons, the app icon on the volume) built
+#          from the finished, signed bundle by scripts/dmg-build.sh and checked as shipped; the image
+#          is not covered by BUILD-OUTPUTS.json, which describes the bundle inside it
 # --install copies the app to /Applications (or ~/Applications when that is not writable; the product
 #          only)
 # --no-docs leaves the manual out (Help ▸ Documentation then says it is not built), and the books
@@ -296,6 +299,7 @@ if [ "$flavour" = test ] && { [ "$dmg" = 1 ] || [ "$install" = 1 ]; }; then
 fi
 [ "$(uname -s)" = Darwin ] || { echo "bundle-app: macOS only" >&2; exit 2; }
 version="$(sed -n 's/^def version : String := "\(.*\)"/\1/p' Ideil/Core/Version.lean)"
+arch=arm64  # DM3: the disk image's name and the architecture its art names (Apple Silicon only)
 out="$(mkdir -p "$out" && cd "$out" && pwd)"
 app="$out/IDEiL.app"; macos="$app/Contents/MacOS"; fw="$app/Contents/Frameworks"
 sign="${CODESIGN_IDENTITY:-${IDEIL_SIGN_IDENTITY:--}}"  # F-1 (QA6-102): a stable identity keeps the privacy grants
@@ -591,27 +595,15 @@ print(json.load(open(sys.argv[1])).get("toolchain", {}).get("files", {}).get(sys
   else echo "   worker: FAIL"; sed 's/^/     /' "$work/worker.out"; exit 1; fi
 fi
 
+# DM3 begin: the designed disk image (scripts/dmg-build.sh), made from the finished, signed bundle
 if [ "$dmg" = 1 ]; then
-  img="$out/IDEiL-$version-arm64.dmg"; rm -f "$img"
-  echo "== hdiutil $img"
-  # QA9-113: the app beside an `Applications` link (drag to install); no Finder window layout (it
-  # needs Finder scripting or a .DS_Store writer: not used). The staging copy is an APFS clone.
-  stage="$(mktemp -d /tmp/ideil-dmg.XXXXXX)"
-  cp -c -R "$app" "$stage/IDEiL.app" 2>/dev/null || cp -R "$app" "$stage/IDEiL.app"
-  ln -s /Applications "$stage/Applications"
-  hdiutil create -quiet -volname IDEiL -srcfolder "$stage" -ov -format UDZO "$img"
-  rm -rf "$stage"
-  # check the image: exactly IDEiL.app and the Applications link
-  mnt="$(mktemp -d /tmp/ideil-dmgmnt.XXXXXX)"
-  if hdiutil attach -quiet -nobrowse -readonly -noautoopen -mountpoint "$mnt" "$img"; then
-    items="$(ls -A "$mnt" | grep -v '^\.' | paste -sd' ' -)"; link="$(readlink "$mnt/Applications")"
-    hdiutil detach -quiet "$mnt" || hdiutil detach -quiet -force "$mnt"
-    if [ "$items" = "Applications IDEiL.app" ] && [ "$link" = /Applications ]; then echo "   dmg: IDEiL.app + Applications link"
-    else echo "   dmg: FAIL (items: $items; link: $link)"; rmdir "$mnt" 2>/dev/null; exit 1; fi
-  else echo "   dmg: FAIL (could not attach $img)"; rmdir "$mnt" 2>/dev/null; exit 1; fi
-  rmdir "$mnt" 2>/dev/null
+  img="$out/IDEiL-$version-$arch.dmg"
+  echo "== disk image $img (scripts/dmg-build.sh: HFS+, the Blueprint window, UDZO)"
+  bash scripts/dmg-build.sh build "$app" "$img" --version "$version" --arch "$arch" \
+    || { echo "bundle-app: the disk image failed" >&2; exit 1; }
   echo "   $(du -sh "$img" | cut -f1) $img"
 fi
+# DM3 end
 
 if [ "$install" = 1 ]; then
   dest=/Applications; [ -w "$dest" ] || { dest="$HOME/Applications"; mkdir -p "$dest"; }
