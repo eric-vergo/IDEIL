@@ -42,9 +42,9 @@ def run (check : Check) : IO Unit := do
     IO.FS.writeFile (mine / "A.lean") "def a := 1\n"
     for k in [EngineKind.embedded, .supervised] do
       let (k1, m1) ← EngineBridge.kindFor { kind := k } (other / "P" / "A.lean")
+      -- the guard says nothing: the bridge's banner says it once per project
       check s!"kindFor: foreign toolchain, {k.name} → external (QA6-A11)"
-        (k1 == .external && (m1.splitOn "v4.99.0").length > 1 &&
-          (m1.splitOn "external engine").length > 1) m1
+        (k1 == .external && m1 == "") m1
       let (k2, m2) ← EngineBridge.kindFor { kind := k } (mine / "A.lean")
       check s!"kindFor: IDEiL's toolchain keeps {k.name} (QA6-A11)" (k2 == k && m2 == "") m2
     let (k3, _) ← EngineBridge.kindFor { kind := .external } (other / "P" / "A.lean")
