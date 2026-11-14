@@ -32,7 +32,7 @@ budget is for agents at a single time" — five agents at once, each with one su
 **at most six package agents at once** (2026-11-13; decision 49's row), and a package runs when its dependencies are
 merged, its hot files are free and a place under the cap is open (section 4).
 
-### The decisions, compactly (1–22 from the down-select, 23–35 the answers to the plan's open points, 36–49 taken after the plan was written, 50–93 taken during the run)
+### The decisions, compactly (1–22 from the down-select, 23–35 the answers to the plan's open points, 36–49 taken after the plan was written, 50–104 taken during the run)
 
 Where a later decision replaces an earlier one, the earlier row is rewritten to today's meaning and names the
 decision that replaced it.
@@ -78,16 +78,16 @@ decision that replaced it.
 | 37 | Git filters defined by the opened repository stay switched off for IDEiL's automatic git calls, in a trusted folder as in a restricted one | TR2's flags; TR6 |
 | 38 | Full submodule status is shown in trusted folders only | TR6, TR7 |
 | 39 | A test-scheduler package was started and cancelled; nothing of it is merged, and the foreground slot for real-input and visible suites is unchanged (`scripts/gui-lock.sh`, `docs/QA-GUI.md`) | section 5 |
-| 40 | Per package the gate is the build with `--wfail` (test executables included), the package's own tests and `bash scripts/qa.sh --quick` ending `QA PASS`; `bash scripts/accept.sh` is not run per package | section 2, section 5 |
+| 40 | Per package the gate was the build with `--wfail` (test executables included), the package's own tests and `bash scripts/qa.sh --quick` ending `QA PASS`; `bash scripts/accept.sh` is not run per package. **Replaced by decision 94** (the light gate) from 2026-11-13 16:00 | section 2, section 5 |
 | 41 | At a landing only the build on main is checked | section 5 "Landing" |
 | 42 | The full acceptance runs once, on main, as a batch at the end of the round; from TR9 on it covers the product build and the test build | sections 2 and 3.9 |
-| 43 | The independent QA passes and the reviews also run once, as a batch after the last feature package; fix packages follow the batch | section 3.9 |
+| 43 | The independent QA passes and the reviews also run once per track; fix packages follow them. **Changed by decision 99**: they run beside the remaining packages as soon as a track is finished | section 3.9, 3.13 |
 | 44 | The dependency-graph node view stays a panel over the graph: no split view, no page per node | BP2 |
 | 45 | *Reveal in Blueprint* keeps opening the chapter page | BP2 |
 | 46 | LeAnTeX: Lake package `leantex`, namespace `LeAnTeX`; the Noperthedron formula corpus stays local and uncommitted; the Rokicki corpus keeps its attribution | TX1–TX9; section 3.5 |
 | 47 | Web tabs, display: the path shown for IDEiL's own sites is percent-decoded (shown raw when decoding would give control or direction-changing characters); status messages show the site path too | TR3 (the toolbar, merged), FU1 (percent-decoding, the status messages) |
 | 48 | Wheel: over an unfocused editor group the wheel scrolls that group without moving focus; on image tabs it zooms; Shift-wheel scrolls sideways; Option-wheel is five times faster, in the terminal too; the trackpad factor is 1.25; the scroll constants are not user settings. **Decision 83 replaces it for one setting**: smooth scrolling, off by default | FU1 (merged); FE17 |
-| 49 | Parallel agents: the cap was lifted on 2026-11-12, then **set by the owner to at most six package agents at once** (2026-11-13: "Let's bring it down to six"); landings by the integrator and read-only design runs do not count; scheduling follows the dependency graph (4.1), the hot-file table (4.2) and that cap | section 4, section 5 |
+| 49 | Parallel agents: the cap was lifted on 2026-11-12, then **set by the owner to at most six package agents at once** (2026-11-13: "Let's bring it down to six"); landings by the integrator and read-only design runs do not count; scheduling follows the dependency graph (4.1), the hot-file table (4.2) and that cap. On 2026-11-14 about 11:50 the owner asked to finish "with fewer agents while still delegating everything": at most **four** at once from then on (the overseer's reading, told to him) | section 4, section 5 |
 | 50 | Clean-up of the owner's home approved and done: the stray harness preference file deleted, `~/ideil-scratch` gone (its KaTeX checkout moved to LeAnTeX's git-ignored `.cache/katex-0.19.1`, where the tools look by default) | section 5 (no scratch folder in the home) |
 | 51 | Old `<file>.ideil-recover` copies beside files stay ignored (not read once) | TR4 |
 | 52 | Recovery copies also when there is no settings folder: in the per-user temp folder, never the shared `/tmp` ("wait, i changed my mind; lets do recovery copies") | TR4b |
@@ -132,6 +132,17 @@ decision that replaced it.
 | 91 | Frame rate on battery: **no cap, as VS Code** (macOS's Low Power Mode lowers the display rate system-wide); nothing is built | — |
 | 92 | raylib stays the graphics library ("nevermind, lets just use raylib"); nothing is ported; the pin stays strict as PV3 built it, and its mismatch message says what was expected, what was found and how to update the pin | FX8 (the message) |
 | 93 | `scripts/bootstrap.sh` installs the pinned toolchain and leaves the machine's default toolchain alone; it prints how to set the default for those who want it | FX8 |
+| 94 | Per-package gate: **"Build + own tests only"** (2026-11-13 16:00, after "it feels like we are burning a ton of time on testing this round"): a package builds with warnings as errors, runs its own tests and the fast static checks; it does not run `qa.sh --quick`. A sentinel agent runs the quick gate on main after every few landings, off the critical path, and what it finds becomes fix packages; the end batch stays. Replaces decision 40 | section 5 "Gate per package"; 3.13 |
+| 95 | Agents no longer build the parent commit to show that their new tests fail there; timing runs, repeat runs and planted faults stay where a brief asks for them | section 5 |
+| 96 | "please go ahead": the disk-image packages DM1, DM2 and DM3 run | 3.12 |
+| 97 | Local Time Machine snapshots: "Yes, and again when needed": the overseer may thin local snapshots whenever free disk falls below 150 GiB, reporting each time; nothing else on the system is touched | section 5 |
+| 98 | "Ok, 6 more full test runs is way too much. Please add a note to do a time spent analysis at the end of this round.": the sentinel runs at most once more; the end batch's acceptance is the final check; a time-spent analysis of the round (time and tokens per package and in total, before and after decision 94, with recommendations) is a required deliverable at the end | 3.13; CL2 |
+| 99 | Speed-ups, all four chosen (2026-11-13 19:50): reviews and QA of finished tracks start at once, beside the remaining packages, inside the cap; two acceptance runs, not four; documentation once, at the end (packages write a "Docs to write" list; one documentation package writes them; the documentation checks may be red on main until then); package agents at high reasoning effort, reviewers and verifiers at max | 3.13 |
+| 100 | PV2, CL1, TX7, LB4 and BP6 move to the start of round 8 (briefs kept, nothing dropped); FE18, TH18 and TH10 stay in round 7 | 3.14 |
+| 101 | "Yes, add the rule": this session's Workflow launches are allowed by a rule in the repository's git-ignored `.claude/settings.local.json` | — |
+| 102 | The built Language Reference: "Reuse the built copy" (2026-11-14, after the reboot wiped `/tmp`): an APFS copy of the Reference from acceptance run 1b's bundle to `/tmp/lb2-books/site/reference`; no download | 3.13 |
+| 103 | The VS Code test copy: "Not now": it is not downloaded again; packages work from the recorded figures | 3.13 |
+| 104 | Round 8's rules (2026-11-14 13:30): three Opus agents at once, each with one Sonnet subagent; agents take several tasks per batch, with one gate at the end of a batch (build, own tests, fast static checks); the time-spent analysis's recommendations apply; the owner starts round 8 after round 7 completes | 3.14 |
 
 **Implied and uncontested:** the fix-regardless security set (SECURITY S-2 to S-6, S-8, S-9, S-11; HARDENING's
 linear glob and input caps); QoS classes for IDEiL's processes; the Documentation button; the node page for real
