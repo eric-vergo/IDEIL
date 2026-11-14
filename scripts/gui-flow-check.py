@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+"""GUI flow gate: every scripted GUI flow aims at named targets and checks what it does.
+
+The scripted flows (`IdeilGui.Script`: the step files `tests/gui/*.txt`, and the steps the runners
+write themselves) once pressed window cells; when the layout moved, the presses hit nothing and the
+flows, which asserted nothing, still passed. This check keeps them honest, from the text alone:
+
+  * no step aims at a window position: `mouse <kind> <col> <row>` and `move <col> <row>` are refused
+    (a named target `@<name>`, a text target `@text:` / `@chrome:`, or a named target with an offset
+    `@<name> by <dx> <dy>` instead), in the flow files and in the step lines the runners print
+    (shell and Python sources under scripts/, tests/gui/, tests/parity/, docs/qa/round8/);
+  * a flow that acts (`key`, `type`, `mouse`, `move`, `menu`, `web`) has at least one `expect`;
+  * an `expect` pattern has no run of spaces (the parser joins the words of a step with one space,
+    so such a pattern never matches as written);
+  * a flow named `*_mouse.txt` is mouse-only: no `key` or `type` step.
+
+The allow-lists below name the few files that must keep a position or may go without an `expect`,
+each with its reason.
+
+Python, not Lean: a gate over plain text that must run without a build; it writes nothing.
+
+    gui-flow-check.py [--root DIR]   check; exit 0 when every flow passes, 1 otherwise, 2 usage
+    gui-flow-check.py --selftest     plant one flow per fault; exit 0 iff each is caught
+"""
+import os
+import re
+import sys
+import tempfile
+
+# A step that aims at a window position (cells): `mouse <kind> <col> <row>`, `move <col> <row>`.
+RAW = re.compile(r"\b(?:mouse (?:press|release|click|drag|wheel|hwheel) \d+ \d+|move \d+ \d+)\b")
+# A step that acts on the app.
+ACTION = ("key", "type", "mouse", "move", "menu", "web")
+
+# Files that may keep a window position, with the reason.
+ALLOW_POSITIONS = {
+    "docs/qa/round8/feel-baseline/run.sh":
+        "the feel runner's wheel scenarios: measured figures compared across runs; any point over the "
+        "editor's text serves, and moving it would change the series",
+    "tests/gui/goal_hover.txt":
+        "a manual repro of round 3 (goal spans hovered inside the infoview at fixed cells); run by no "
+        "runner",
+}
+
+# Flows that act without an `expect`, with the reason (their runner checks the result otherwise).
+ALLOW_NO_EXPECT = {
+    "tests/gui/goal_hover.txt": "a manual repro run by no runner (see ALLOW_POSITIONS)",
+}
+
+# The sources whose printed step lines are scanned for positions.
+EMBED_DIRS = ("scripts", "tests/gui", "tests/parity", "docs/qa/round8")
+EMBED_EXT = (".sh", ".py", ".mjs")
+
+
+def flow_errors(rel, text):
+    """The faults of one flow file (`rel` its path under the root)."""
+    errs = []
+    acts = False
+    expects = 0
+    mouse_only = os.path.basename(rel).endswith("_mouse.txt")
+    for n, line in enumerate(text.splitlines(), 1):
+        t = line.strip()
+        if not t or t.startswith("#"):
+            continue
+        w = t.split(" ", 1)[0]
+        if w in ACTION:
+            acts = True
+        if w == "expect":
+            expects += 1
+            if "  " in t:
+                errs.append("%s:%d: an expect pattern with a run of spaces never matches as written: %s"
+                            % (rel, n, t))
+        if RAW.match(t) and rel not in ALLOW_POSITIONS:
+            errs.append("%s:%d: a step aims at a window position (use a named target): %s" % (rel, n, t))
+        if mouse_only and w in ("key", "type"):
+            errs.append("%s:%d: a mouse-only flow (*_mouse.txt) has a %s step: %s" % (rel, n, w, t))
+    if acts and expects == 0 and rel not in ALLOW_NO_EXPECT:
+        errs.append("%s: the flow acts but checks nothing (no expect step)" % rel)
+    return errs
+
+
+def embed_errors(rel, text):
+    """The printed step lines of a runner source that aim at a window position."""
+    if rel in ALLOW_POSITIONS:
+        return []
+    errs = []
+    for n, line in enumerate(text.splitlines(), 1):
+        s = line.strip()
+        if s.startswith("#") or s.startswith("//"):
+            continue
+        for m in RAW.finditer(line):
+            # a step printed by the runner: inside quotes on its line
+            before = line[:m.start()]
+            if before.count('"') % 2 == 1 or before.count("'") % 2 == 1:
+                errs.append("%s:%d: a printed step aims at a window position: %s" % (rel, n, m.group(0)))
+    return errs
+
+
+def check(root):
+    """Every fault under `root`, and the number of flows and runner sources read."""
+    errs = []
+    gui = os.path.join(root, "tests", "gui")
+    flows = sorted(f for f in os.listdir(gui) if f.endswith(".txt")) if os.path.isdir(gui) else []
+    for f in flows:
+        rel = "tests/gui/" + f
+        with open(os.path.join(gui, f), encoding="utf-8", errors="replace") as h:
+            errs += flow_errors(rel, h.read())
+    srcs = 0
+    for d in EMBED_DIRS:
+        top = os.path.join(root, d)
+        for dirpath, dirnames, files in os.walk(top):
+            dirnames[:] = sorted(x for x in dirnames if x not in ("node_modules", ".lake"))
+            for f in sorted(files):
+                if not f.endswith(EMBED_EXT):
+                    continue
+                p = os.path.join(dirpath, f)
+                rel = os.path.relpath(p, root)
+                if rel == "scripts/gui-flow-check.py":
+                    continue
+                srcs += 1
+                with open(p, encoding="utf-8", errors="replace") as h:
+                    errs += embed_errors(rel, h.read())
+    stale = [k for k in list(ALLOW_POSITIONS) + list(ALLOW_NO_EXPECT)
+             if not os.path.exists(os.path.join(root, k))]
+    errs += ["%s: on an allow-list but missing (remove its row)" % k for k in stale]
+    return errs, len(flows), srcs
+
+
+def selftest():
+    """Plant one flow per fault (and a clean one) in a scratch tree; each fault must be caught."""
+    plants = {
+        "raw.txt": ("wait 100\nmouse press 5 2\nexpect tab = a\n", "window position"),
+        "move.txt": ("move 40 6\nexpect tab = a\n", "window position"),
+        "silent.txt": ("menu View Problems\nshot x.png\n", "checks nothing"),
+        "spaces.txt": ("menu View Problems\nexpect screen ~ a  b\n", "run of spaces"),
+        "keys_mouse.txt": ("key C-q\nexpect overlay ~ dialog\n", "mouse-only"),
+        "clean_mouse.txt": ("mouse press @tab:a.lean\nmouse drag @sash:sidebar by 56 0\n"
+                            "expect tab = a.lean\nquit\n", None),
+        "idle.txt": ("resize 140 40\nwait 800\nquit\n", None),
+    }
+    bad = []
+    with tempfile.TemporaryDirectory(prefix="gui-flow-check.") as t:
+        os.makedirs(os.path.join(t, "tests", "gui"))
+        os.makedirs(os.path.join(t, "scripts"))
+        for f, (text, _) in plants.items():
+            with open(os.path.join(t, "tests", "gui", f), "w") as h:
+                h.write(text)
+        with open(os.path.join(t, "scripts", "runner.sh"), "w") as h:
+            h.write('echo "mouse press 70 3"\n# mouse press 1 1 in a comment\necho "mouse press @pick.row:0"\n')
+        errs, _, _ = check(t)
+        for f, (_, want) in plants.items():
+            got = [e for e in errs if e.startswith("tests/gui/" + f)]
+            if want is None and got:
+                bad.append("clean %s flagged: %s" % (f, got))
+            if want is not None and not any(want in e for e in got):
+                bad.append("%s: no '%s' fault caught (%s)" % (f, want, got))
+        runner = [e for e in errs if e.startswith("scripts/runner.sh")]
+        if len(runner) != 1 or "70 3" not in runner[0]:
+            bad.append("the printed step of a runner: %s" % runner)
+    for b in bad:
+        print("gui-flow-check selftest:", b)
+    print("gui-flow-check selftest: %s" % ("FAIL" if bad else "PASS"))
+    return 1 if bad else 0
+
+
+def main(argv):
+    """Command line: check the tree at --root (default: the checkout), or --selftest."""
+    if argv[1:] == ["--selftest"]:
+        return selftest()
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if len(argv) == 3 and argv[1] == "--root":
+        root = argv[2]
+    elif len(argv) != 1:
+        print(__doc__.split("\n\n")[-1])
+        return 2
+    errs, nflows, nsrc = check(root)
+    for e in errs:
+        print("gui-flow-check: FAIL " + e)
+    print("gui-flow-check: %s (%d flows, %d runner sources, %d faults)"
+          % ("FAIL" if errs else "PASS", nflows, nsrc, len(errs)))
+    return 1 if errs else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
