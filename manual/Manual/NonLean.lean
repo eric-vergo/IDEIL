@@ -474,8 +474,8 @@ file := "Build-bundle-and-gate-scripts"
   with a mounted image, the alias's CNIDs. Why not Lean: Python, not Lean: byte parsing with the
   standard library, run by the bundle step's check and the test with no build. Licence: Apache-2.0.
   Defines `StoreError`, `Bytes`, `read_allocator`, `block`, `read_record`, `read_tree`,
-  `read_alias`, `utf16_tag`, `plist`, `read_store`, `tiling_problems`, `bounds`, `alias_problems`,
-  `same`, `problems`, `summary`, `pair`, `item`, `main`.
+  `read_alias`, `utf16_tag`, `plist`, `jsonable`, `read_store`, `tiling_problems`, `bounds`,
+  `alias_problems`, `same`, `problems`, `summary`, `pair`, `item`, `main`.
 
 : `scripts/dmg-build.sh` (code)
 
@@ -1275,12 +1275,14 @@ file := "Test-suites-and-harness"
 
   The disk-image layout writer read back by the independent reader (every field, Finder's order, no
   `/Users`/), planted faults, hostile input (truncations, oversize, crafted counts and cycles,
-  seeded mutations) and a scratch HFS+ image under `/tmp` whose alias is compared with macOS's own.
-  Why not Lean: Python, not Lean: it tests two Python tools and drives hdiutil and the Alias
-  Manager through ctypes, with no build. Licence: Apache-2.0. Defines `load`, `case`, `target`,
-  `layout`, `expect`, `check`, `readback`, `deterministic`, `no_background`, `finder_order`,
-  `planted_faults`, `writer_refuses`, `rejects`, `truncated`, `oversized`, `patched`, `crafted`,
-  `fuzz`, `os_alias`, `same_as_macos`, `hdiutil`, `image`, `main`.
+  records and property-list values of the wrong type, seeded mutations that also rename and retype
+  records, the command line's statuses 0, 1 or 2 and never a traceback) and a scratch HFS+ image
+  under `/tmp` whose alias is compared with macOS's own. Why not Lean: Python, not Lean: it tests
+  two Python tools and drives hdiutil and the Alias Manager through ctypes, with no build. Licence:
+  Apache-2.0. Defines `load`, `case`, `target`, `layout`, `expect`, `check`, `readback`,
+  `deterministic`, `no_background`, `finder_order`, `planted_faults`, `writer_refuses`, `rejects`,
+  `truncated`, `oversized`, `patched`, `store_of`, `bytes_key_plist`, `status`, `wrong_shapes`,
+  `crafted`, `record_fields`, `fuzz`, `os_alias`, `same_as_macos`, `hdiutil`, `image`, `main`.
 
 : `tests/build/dmg_build_test.py` (code)
 
@@ -1331,10 +1333,11 @@ file := "Test-suites-and-harness"
   BUILD-INPUTS.json, BUILD-OUTPUTS.json written by the reference, signed ad hoc, the terminal
   editor beside it): a fresh app matches and the reference agrees; flipped bytes in a resource, a
   program, the source and the manual, a missing and an extra file, a link, a changed terminal
-  editor, damaged manifests and a path out of the app are each reported. Why not Lean: Shell, not
-  Lean: it builds the test app with the bundle step's own tools (codesign, the reference script,
-  identity.sh) and runs the built `ideil` as a user would. Licence: Apache-2.0. Defines `fixture`,
-  `flip`, `ok`, `run`, `ref`, `variant`, `says`.
+  editor (also with the app named `IDEiL.app/`, `IDEiL.app/.`, `.` or through a link), a folder
+  that cannot be read, damaged manifests and a path out of the app are each reported. Why not Lean:
+  Shell, not Lean: it builds the test app with the bundle step's own tools (codesign, the reference
+  script, identity.sh) and runs the built `ideil` as a user would. Licence: Apache-2.0. Defines
+  `fixture`, `flip`, `ok`, `run`, `runAs`, `runIn`, `ref`, `variant`, `says`.
 
 : `tests/build/rebuild-compare.sh` (code)
 

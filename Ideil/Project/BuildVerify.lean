@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Lean.Data.Json
 import Ideil.Core.Version
+import Ideil.Project.ConfigDir
 import Ideil.Rt.IO
 import Ideil.Rt.SharedRuntime
 import Ideil.UI.VerifyBuild
@@ -679,7 +680,8 @@ def checkReal (app : System.FilePath) (onProgress : OnProgress) (cancelled : IO 
 /-- Check `app` against its manifests (see the module docstring), calling `onProgress` as files
 are hashed and stopping early when `cancelled` says so.
 
-The app is taken by its real path (`IO.FS.realPath`, once, before anything is read): `X.app/`,
+The app is taken by its real path (`realpath(3)`, `Ideil.Project.ConfigDir.realPath?`, once,
+before anything is read): `X.app/`,
 `X.app/.`, `X.app//`, `.` inside the app and a symbolic link to the app all check that app, the
 report names its real path, and the terminal editor is looked for in the folder that app lies in.
 Nothing is thrown: a failure while reading (a folder that cannot be listed, `codesign` that cannot
@@ -687,9 +689,10 @@ start) is the report's `error?`, with its reason. -/
 def check (app : System.FilePath) (onProgress : OnProgress := fun _ => pure ())
     (cancelled : IO Bool := pure false) : IO Report := do
   let base : Report := { app := app.toString }
-  let some real ← (try some <$> IO.FS.realPath app catch _ => pure none)
+  let some r ← Ideil.Project.ConfigDir.realPath? app.toString
     | return { base with error? := some "there is no app at this path" }
-  let base := { base with app := real.toString }
+  let real : System.FilePath := r
+  let base := { base with app := r }
   unless ← isRealDir real do return { base with error? := some "there is no app at this path" }
   try checkReal real onProgress cancelled
   catch e => return { base with error? := some (oneLine (toString e)) }

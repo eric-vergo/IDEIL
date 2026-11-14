@@ -190,6 +190,10 @@ def partialDir (d : FilePath) (id : String) : IO FilePath := do
 /-- The file in a partial folder's `.git` that names the process fetching into it (its pid). -/
 def ownerName : String := "ideil-library-owner"
 
+/-- This process's id (`getpid(2)`, which the C shim does not have; the runtime's call returns at
+once). -/
+def selfPid : IO Nat := return (← IO.Process.getPID).toNat
+
 /-- The partial folders of this process's running fetches, with their items' ids. -/
 initialize running : IO.Ref (Array (String × FilePath)) ← IO.mkRef #[]
 
@@ -205,7 +209,7 @@ def partialOwned (p : FilePath) : IO Bool := do
   let text ← try readControlText (p / ".git" / ownerName) catch _ => pure ""
   match text.trimAscii.toString.toNat? with
   | some pid =>
-    if pid == (← IO.Process.getPID).toNat then return false  -- ours, and not running: left over
+    if pid == (← selfPid) then return false  -- ours, and not running: left over
     -- kill(pid, 0) fails when no such process exists
     (do discard <| sysKill pid.toUInt64 0; pure true) <|> pure false
   | none =>
@@ -434,7 +438,7 @@ where
       item.id
     unless r matches .exited 0 _ do return ← done (false, failure "git init" r, none)
     -- the fetch names its process in the partial folder (`partialOwned`)
-    try writeFile (tmp / ".git" / ownerName) s!"{(← IO.Process.getPID).toNat}\n" catch _ => pure ()
+    try writeFile (tmp / ".git" / ownerName) s!"{← selfPid}\n" catch _ => pure ()
     if ← isCancelled item.id then return ← done (false, "Cancelled", none)
     let r ← guardedGit tmp item.source (fetchCmd item.source ref) item.id emit
     unless r matches .exited 0 _ do return ← done (false, failure "The download" r, none)

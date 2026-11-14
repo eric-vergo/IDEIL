@@ -223,7 +223,25 @@ def plist(raw, what):
         raise StoreError(f"{what}: not a property list ({type(e).__name__})") from None
     if not isinstance(d, dict):
         raise StoreError(f"{what}: not a dictionary")
+    if not all(isinstance(k, str) for k in d):
+        raise StoreError(f"{what}: a key that is not a string")
     return d
+
+
+def jsonable(v, depth=0):
+    """A property-list value as JSON can hold it: bytes as hex, keys as strings, other values that
+    JSON has no form for as their text; nesting deeper than `MAX_DEPTH` is cut."""
+    if depth > MAX_DEPTH:
+        return "..."
+    if isinstance(v, dict):
+        return {str(k): jsonable(x, depth + 1) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [jsonable(x, depth + 1) for x in v]
+    if isinstance(v, bytes):
+        return v.hex()
+    if v is None or isinstance(v, (bool, int, float, str)):
+        return v
+    return str(v)
 
 
 def read_store(data):
@@ -234,7 +252,10 @@ def read_store(data):
     for name, code, kind, value in recs:
         if code == b"Iloc" and kind == b"blob" and len(value) == 16:
             store["iloc"][name] = struct.unpack(">II8s", value)
-        elif name == "." and code in (b"bwsp", b"icvp") and kind == b"blob":
+        elif name == "." and code in (b"bwsp", b"icvp"):
+            # the window's two property lists: a blob each, any other type is a damaged file
+            if kind != b"blob":
+                raise StoreError(f"record . {code!r} has type {kind!r}, not blob")
             store["window"][code.decode("latin-1")] = plist(value, code.decode("latin-1"))
         elif name == ".":
             store["window"][code.decode("latin-1")] = (kind.decode("latin-1"), value)
@@ -265,8 +286,11 @@ def tiling_problems(alloc):
 
 
 def bounds(text):
-    """WindowBounds `{{x, y}, {w, h}}` as four integers, or None."""
-    m = re.fullmatch(r"\{\{(-?\d+), (-?\d+)\}, \{(\d+), (\d+)\}\}", text or "")
+    """WindowBounds `{{x, y}, {w, h}}` as four integers, or None (also for a value that is not
+    a string: the property list is the file's, any type may stand there)."""
+    if not isinstance(text, str):
+        return None
+    m = re.fullmatch(r"\{\{(-?\d+), (-?\d+)\}, \{(\d+), (\d+)\}\}", text)
     return tuple(int(g) for g in m.groups()) if m else None
 
 
@@ -360,11 +384,7 @@ def summary(store):
     if alias:
         alias = dict(alias, fs=alias["fs"].decode("latin-1"),
                      tags={k: v.hex() for k, v in alias["tags"].items()})
-    window = {k: (v if isinstance(v, dict) else [v[0], v[1].hex()])
-              for k, v in store["window"].items()}
-    if "icvp" in window:
-        window["icvp"] = {k: (v.hex() if isinstance(v, bytes) else v)
-                          for k, v in window["icvp"].items()}
+    window = {k: jsonable(v) for k, v in store["window"].items()}
     return {"blocks": store["alloc"]["blocks"], "dsdb": store["dsdb"],
             "records": [[n, c.decode("latin-1"), k.decode("latin-1")]
                         for n, c, k, _ in store["records"]],

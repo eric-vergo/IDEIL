@@ -21,8 +21,11 @@ Python because the writer and reader are Python; a test tool, nothing of it ship
 Usage: python3 -I tests/build/dmg_layout_test.py [--no-image]
 """
 
+import contextlib
 import importlib.util
+import io
 import os
+import plistlib
 import random
 import shutil
 import struct
@@ -261,6 +264,81 @@ def patched(data, off, fmt, *values):
     return bytes(b)
 
 
+def store_of(recs):
+    """The writer's file holding exactly the records `recs` (name, code, type, value), in that
+    order and of any shape: the writer's own encoding, with its record list replaced."""
+    orig = W.records
+    W.records = lambda lay: recs
+    try:
+        return W.ds_store(layout())
+    finally:
+        W.records = orig
+
+
+def bytes_key_plist():
+    """A binary property list whose one dictionary key is bytes (plistlib reads it back so),
+    made by renaming the key's string object in a list's encoding."""
+    data = bytearray(plistlib.dumps({"KEYK": "v"}, fmt=plistlib.FMT_BINARY))
+    at = data.find(b"\x54KEYK")  # an ASCII string of four characters: marker 0x54
+    data[at] = 0x44  # the same four bytes as data
+    return bytes(data)
+
+
+SCRATCH = tempfile.mkdtemp(prefix="dm1-status-", dir="/tmp")
+
+
+def status(data, checked=True):
+    """The reader's command-line exit status on `data` (with the Blueprint checks, or printing the
+    digest), run in this process so that any other exception surfaces as a failure of the case;
+    its output is swallowed. The promise: 0, 1 or 2 and nothing else."""
+    path = os.path.join(SCRATCH, "store")
+    with open(path, "wb") as f:
+        f.write(data)
+    args = [path]
+    if checked:
+        args += ["--window", "640x400", "--origin", "200,120", "--item", "IDEiL.app=170,168",
+                 "--item", "Applications=470,168", "--background", BG]
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        code = R.main(args)
+    check(code in (0, 1, 2), f"exit status {code}")
+    return code
+
+
+@case
+def wrong_shapes():
+    """Records and property-list values of the wrong type end in the reader's own statuses: the
+    window's records of a type other than blob are unreadable (2, the reviewer's file: `vSrn long`
+    renamed `icvp`), odd values inside the property lists are problems (1), never a traceback."""
+    good = W.records(layout())
+    bwsp = W.bplist({"WindowBounds": "{{200, 120}, {640, 400}}", "ShowToolbar": False})
+    shapes = {
+        "icvp long": ([(".", b"icvp", b"long", 1)], 2),
+        "bwsp type": ([(".", b"bwsp", b"type", b"icnv")], 2),
+        "icvp renamed from vSrn": ([r if r[1] != b"vSrn" else (".", b"icvp", b"long", 1)
+                                    for r in good if r[1] != b"icvp"], 2),
+        "WindowBounds a number": ([(".", b"bwsp", b"blob", W.bplist({"WindowBounds": 5}))], 1),
+        "WindowBounds bytes": ([(".", b"bwsp", b"blob", W.bplist({"WindowBounds": b"x"}))], 1),
+        "WindowBounds a list": ([(".", b"bwsp", b"blob", W.bplist({"WindowBounds": [1]}))], 1),
+        "alias a string": ([(".", b"bwsp", b"blob", bwsp), (".", b"icvp", b"blob",
+                            W.bplist({"backgroundImageAlias": "x", "iconSize": "big"}))], 1),
+        "icvp an array": ([(".", b"icvp", b"blob",
+                            plistlib.dumps([1, 2], fmt=plistlib.FMT_BINARY))], 2),
+        "bwsp a bytes key": ([(".", b"bwsp", b"blob", bytes_key_plist())], 2),
+    }
+    for what, (recs, want) in shapes.items():
+        data = store_of(recs)
+        got = status(data)
+        check(got == want, f"{what}: exit {got}, expected {want}")
+        check(status(data, checked=False) in (0, 2), f"{what}: digest")
+    # the reviewer's file through a separate interpreter: exit 2 and no traceback
+    path = os.path.join(SCRATCH, "renamed")
+    with open(path, "wb") as f:
+        f.write(store_of(shapes["icvp renamed from vSrn"][0]))
+    p = subprocess.run([sys.executable, "-I", "-B", READER, path, "--window", "640x400"],
+                       capture_output=True, text=True)
+    check(p.returncode == 2 and "Traceback" not in p.stderr, f"exit {p.returncode} {p.stderr}")
+
+
 @case
 def crafted():
     """Crafted counts, offsets, cycles and lengths are rejected."""
@@ -284,9 +362,33 @@ def crafted():
     }
     for what, bad in plants.items():
         rejects(bad, what)
+        check(status(bad) == 2, f"{what}: exit status")
     alias_at = data.find(b"IDEiL") - 4 - 2 - 2 - 2 - 1  # the alias record's start
     check(alias_at > 0, "alias not found")
     rejects(patched(data, alias_at + 4, "H", 9999), "alias length")
+    # a window record retyped in place: the vSrn record's code made icvp (its long stays)
+    at = data.find(b"vSrnlong")
+    check(at > 0, "vSrn not found")
+    retyped = patched(data, at, "4s", b"icvp")
+    rejects(retyped, "icvp of type long")
+    check(status(retyped) == 2, "icvp of type long: exit status")
+
+
+def record_fields(data):
+    """The file offsets of each record's code and type in the writer's single leaf."""
+    c, out = 4 + 0x1000 + 8, []
+    for _ in range(struct.unpack_from(">I", data, 4 + 0x1000 + 4)[0]):
+        units = struct.unpack_from(">I", data, c)[0]
+        code_at = c + 4 + 2 * units
+        kind = data[code_at + 4:code_at + 8]
+        out.append((code_at, code_at + 4))
+        c = code_at + 8 + (4 + struct.unpack_from(">I", data, code_at + 8)[0]
+                           if kind == b"blob" else R.FIXED_SIZES.get(kind, 0))
+    return out
+
+
+CODES = [b"bwsp", b"icvp", b"vSrn", b"icvl", b"Iloc", b"zzzz"]
+KINDS = [b"blob", b"long", b"type", b"bool", b"shor", b"comp", b"dutc", b"ustr", b"zzzz"]
 
 
 @case
@@ -295,12 +397,20 @@ def fuzz():
     data = W.ds_store(layout())
     hot = [(0, 36), (4 + 0x20, 4 + 0x40), (4 + 0x800, 4 + 0x800 + 1300),
            (4 + 0x1000, 4 + 0x1000 + 1200)]
+    fields = record_fields(data)
     rng = random.Random(20261113)
     for i in range(4000):
         b = bytearray(data)
         for _ in range(rng.randint(1, 6)):
             lo, hi = rng.choice(hot)
             b[rng.randrange(lo, hi)] = rng.randrange(256)
+        if i % 3 == 0:
+            # a record renamed or retyped: the window's records under another type, and others
+            code_at, kind_at = rng.choice(fields)
+            if rng.randrange(2):
+                b[code_at:code_at + 4] = rng.choice(CODES)
+            if rng.randrange(2):
+                b[kind_at:kind_at + 4] = rng.choice(KINDS)
         if i % 5 == 0:
             b = b[:rng.randrange(len(b))]
         try:
@@ -308,6 +418,9 @@ def fuzz():
             R.summary(R.read_store(bytes(b)))
         except R.StoreError:
             pass
+        if i % 4 == 0:  # the command line's statuses: 0, 1 or 2, never a traceback
+            status(bytes(b))
+            status(bytes(b), checked=False)
 
 
 def os_alias(path):
@@ -412,6 +525,7 @@ def main():
         except Exception as e:  # report every failure kind, then go on
             failed += 1
             print(f"FAIL: {fn.__name__}: {type(e).__name__}: {e}")
+    shutil.rmtree(SCRATCH, ignore_errors=True)
     print(f"dmg-layout test: {len(CASES) - failed} passed, {failed} failed")
     return 1 if failed else 0
 
