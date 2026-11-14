@@ -238,7 +238,8 @@ def createExternal (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
     let cwd := serverCwd ws r miss
     let (lean, args, label, warning?) ← match r with
       | .own => pure (← ownLean, #[], "lean --server", none)
-      | .beam bin plugin => pure (bin / "lean", Engine.Beam.serverArgs plugin, Engine.Beam.label, none)
+      | .beam bin plugin =>
+        pure (bin / "lean", Engine.Beam.serverArgs plugin, Engine.Beam.label, none)
       | .plain bin => pure (bin / "lean", #[], "lean --server", none)
       | .missing t => pure (← ownLean, #[], "lean --server", some (← missingWarning ws t))
       | .unresolved why => throw (IO.userError why)
