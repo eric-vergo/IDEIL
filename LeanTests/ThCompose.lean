@@ -196,7 +196,7 @@ def runProvenance (ck : Check) : IO Unit := do
   match c.reach, (ted s).port with
   | some (_, bs), some port =>
     let (real, pal) := alone s
-    let n := Paint.nudge s.themeSpec .editor .fg
+    let n := nudged s.themeSpec (reachChannels (ted s).recipe? (.slot .editor .fg))
     let st := Scene.themed (buildFor .workbench .gui (previewSize s) s.uiMetrics) n {}
     let fresh := Paint.diffBoxes real (frameOf st) pal (palFor .gui st) port.placement
     let regs := c.map.regions .editor .fg
@@ -372,7 +372,7 @@ def runTiming (ck : Check) : IO Unit := do
       match (ted s0).port with
       | some p =>
         let sel : Selection := if i % 2 == 0 then .slot .editor .fg else .slot .tokKeyword .fg
-        (reachOf p s0.themeSpec c0.frame sel).size
+        (reachOf p s0.themeSpec c0.frame (reachChannels (ted s0).recipe? sel)).size
       | none => 0
     let live (i : Nat) : Nat :=
       let s := PxFrame.sized s0 (w - 40 - i % 7) h

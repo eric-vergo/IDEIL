@@ -341,7 +341,7 @@ def runTiming (ck : Check) : IO Unit := do
     match (ted s0).port with
     | some p =>
       let sel : Selection := if i % 2 == 0 then .slot .editor .fg else .slot .tokKeyword .fg
-      (reachOf p s0.themeSpec (cacheOf s0).frame sel).size
+      (reachOf p s0.themeSpec (cacheOf s0).frame (reachChannels (ted s0).recipe? sel)).size
     | none => 0
   let pr := (PxTargets.find? s0 "theme.preview").getD ⟨0, 0, 1, 1⟩
   let at_ (i : Nat) : State :=

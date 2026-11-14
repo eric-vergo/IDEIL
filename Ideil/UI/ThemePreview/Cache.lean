@@ -91,12 +91,15 @@ structure ReachKey where
   valueKey : UInt64
   /-- The spec's owner-probe key (`Paint.ownerKey`). -/
   ownerKey : UInt64
+  /-- A digest of the slot channels nudged: the selection's and those that follow it through a
+  link (a link made or removed changes the reach though no colour changes). -/
+  follow : UInt64 := 0
 deriving BEq, Inhabited
 
 /-- A digest of what a reach was made for (`AppJob.themeReach` carries it). -/
 def ReachKey.digest (k : ReachKey) : UInt64 :=
   mixHash (mixHash (hash (reprStr k.sel)) (hash k.scene))
-    (mixHash (hash k.size) (mixHash k.valueKey k.ownerKey))
+    (mixHash (hash k.size) (mixHash k.valueKey (mixHash k.ownerKey k.follow)))
 
 /-- The visible scene, built and prepared once per scene, size and front end, reached through
 closures over the built state, so that this type names no `State`. -/

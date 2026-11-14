@@ -584,6 +584,43 @@ def unpin (r : ThemeRecipe) (sl : ThemeSlot) : ThemeRecipe :=
 def follows (r : ThemeRecipe) (sl : ThemeSlot) : List ThemeSlot :=
   (r.linkOf? sl).toList ++ ((rule sl).fg.links ++ (rule sl).bg.links).map (·.1)
 
+/-- The slot channel that channel `c` of slot `t` takes its value from in mode `m`, as `derive`
+follows it: the slot it is linked to (on the same channel, when `t` draws that channel), else the
+channel its rule links to; `none` when `t` has an override in `m` or its rule reads no other
+channel. -/
+def readsCh (r : ThemeRecipe) (m : ThemeMode) (t : ThemeSlot) (c : Ch) : Option (ThemeSlot × Ch) :=
+  if (r.override? m t).isSome then none else
+  let uses := if c == .fg then t.paints.usesFg else t.paints.usesBg
+  let ruleLink : Option (ThemeSlot × Ch) := match ((rule t).get c).inMode m with
+    -- a background rule reads only backgrounds (`bgRule`)
+    | .link u c' => if c == .bg && c' == .fg then none else some (u, c')
+    | _ => none
+  match r.linkOf? t with
+  | some u => if uses then some (u, c) else ruleLink
+  | none => ruleLink
+
+/-- The slot channels whose value in mode `m` follows one of `start`'s, through recipe links and
+the rules' links (`readsCh`), transitively, `start` included; in slot order, the foreground before
+the background. An edit of a channel in `start` changes these with it. -/
+def followers (r : ThemeRecipe) (m : ThemeMode) (start : Array (ThemeSlot × Ch)) :
+    Array (ThemeSlot × Ch) := Id.run do
+  -- channel `i` is slot `i / 2`'s foreground (even) or background (odd)
+  let chs : Array (ThemeSlot × Ch) := ThemeSlot.all.flatMap fun t => #[(t, .fg), (t, .bg)]
+  let reads := chs.map fun (t, c) => r.readsCh m t c
+  let idx (t : ThemeSlot) (c : Ch) : Nat := 2 * t.index + (if c == .fg then 0 else 1)
+  let mut set := chs.map start.contains
+  -- each pass adds the channels one link further on; a chain is at most `fuelSlots` long
+  for _ in [0:fuelSlots] do
+    let mut more := false
+    for i in [0:chs.size] do
+      if set.getD i true then continue
+      if let some (u, c') := reads.getD i none then
+        if set.getD (idx u c') false then
+          set := set.set! i true
+          more := true
+    if !more then break
+  return (chs.zip set).filterMap fun (p, b) => if b then some p else none
+
 /-- Whether following links (the recipe's and the rules') from `x` reaches `target`. -/
 def reaches (r : ThemeRecipe) (target : ThemeSlot) : Nat → ThemeSlot → Bool
   | 0, _ => true  -- out of fuel: treat as a cycle

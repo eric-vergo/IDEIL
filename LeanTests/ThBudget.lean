@@ -85,7 +85,7 @@ def breakdown (_ck : Check) : IO Unit := do
       | .error _ => 0
     let reach (i : Nat) : Nat :=
       let sel : Selection := if i % 2 == 0 then .slot .editor .fg else .slot .tokKeyword .fg
-      (reachOf port sp1 fr sel).size
+      (reachOf port sp1 fr (reachChannels (ted s0).recipe? sel)).size
     let live (i : Nat) : Nat :=
       let s := PxFrame.sized s0 (w - 40 - i % 7) h
       let (s, _) := kick s (live := true)
@@ -295,7 +295,7 @@ def timing (ck : Check) : IO Unit := do
       match (ted s0).port with
       | some p =>
         let sel : Selection := if i % 2 == 0 then .slot .editor .fg else .slot .tokKeyword .fg
-        (reachOf p s0.themeSpec c0.frame sel).size
+        (reachOf p s0.themeSpec c0.frame (reachChannels (ted s0).recipe? sel)).size
       | none => 0
     let live (s : State) (i : Nat) : Nat :=
       let s := PxFrame.sized s (w - 40 - i % 7) h

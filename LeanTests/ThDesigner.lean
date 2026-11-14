@@ -229,7 +229,7 @@ def runReach (ck : Check) : IO Unit := do
   let c := cacheOf s
   match c.reach, (ted s).port with
   | some (rk, bs), some p =>
-    let n := Paint.nudge s.themeSpec .editor .fg
+    let n := nudged s.themeSpec (reachChannels (ted s).recipe? (.slot .editor .fg))
     let fresh := Paint.diffBoxes c.frame (p.frame n) (p.pal s.themeSpec) (p.pal n) p.placement
     ck "TH5 8.2.8: the reach cache equals a fresh nudged render"
       (rk.sel == .slot .editor .fg && fresh.toOption == some bs) s!"{bs.size}"
@@ -411,7 +411,7 @@ def runTiming (ck : Check) : IO Unit := do
     match (ted s0).port with
     | some p =>
       let sel : Selection := if i % 2 == 0 then .slot .editor .fg else .slot .tokKeyword .fg
-      (reachOf p s0.themeSpec (cacheOf s0).frame sel).size
+      (reachOf p s0.themeSpec (cacheOf s0).frame (reachChannels (ted s0).recipe? sel)).size
     | none => 0
   let measure : IO (Float × (Float × Float) × (Float × Float)) := ThProv.withTimingLock (owner :=
       "TH5 (LeanTests/ThDesigner.lean timing)") do

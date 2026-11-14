@@ -13,13 +13,16 @@ Run from `LeanTests/Gui.lean`'s `main` (and alone with `IDEIL_THFIX_ONLY=1`):
    back the pin only, `z` again the edit before it, `Z` brings both back);
 2. the filter: when it hides the selected row the selection moves to the first row it keeps, so
    `p`, `i` and Enter act on a row the user sees, and the probe line names it (cells and pixels);
+3. the reach: every element a real edit of the selection changes (the values that follow it
+   through a link of the rules or of the recipe included) lies inside the reach, for IDEiL Dark's
+   token.keyword, token.string, token.comment and editor.text, in cells and in pixels;
 -/
 
 namespace ThFixes
 
 open Ideil.Core Ideil.Term Ideil.UI Ideil.UI.ThemePreview
 open LeanTests.Support (Check)
-open ThDesigner (ted)
+open ThDesigner (ted cacheOf)
 open ThPair (go designer k recipeOf)
 
 /-! ## Undo of a pin and a link -/
@@ -85,9 +88,71 @@ def filterChecks (ck : Check) : IO Unit := do
     (g.selectedSlot == .tokKeyword && g1.selectedSlot == .tokString)
     s!"{g.selectedSlot.key} → {g1.selectedSlot.key}"
 
+/-! ## The reach and the values that follow the selection -/
+
+/-- Whether every point of box `b` lies in one of `bs`. -/
+def inside (bs : Array Paint.Box) (b : Paint.Box) : Bool :=
+  (List.range b.h).all fun dy => (List.range b.w).all fun dx =>
+    bs.any fun r => r.contains (b.x + dx) (b.y + dy)
+
+/-- The boxes an edit of slot `k`'s foreground to `c` changes in the visible scene of `s` (the
+frames before and after, through the designer's real edit), that its reach does not hold; `none`
+when the reach or the port is missing. `step` runs the designer's step (its jobs answered). -/
+def outside? (s : State) (step : State → State) (k : ThemeSlot) (c : Color)
+    (alone : Bool := false) : Option (Array Paint.Box × Nat) := do
+  let s := step (s.select (.slot k .fg))
+  let c0 := cacheOf s
+  let (_, reach) ← c0.reach
+  let p ← (ted s).port
+  -- `alone`: the reach of the selection's own channel, without the values that follow it
+  let reach := if alone then reachOf p s.themeSpec c0.frame #[(k, .fg)] else reach
+  let st := s.themeSpec.get k
+  let s1 := step (s.setSlotStyle k { st with fg := c }).1
+  let c1 := cacheOf s1
+  let changed ← (Paint.diffBoxes c0.frame c1.frame (p.pal s.themeSpec) (p.pal s1.themeSpec)
+    p.placement).toOption
+  if changed.isEmpty then none
+  return ((changed.filter fun b => !inside reach b), changed.size)
+
+/-- Every box a real edit of token.keyword, token.string, token.comment or editor.text changes on
+IDEiL Dark's workbench scene lies inside the selection's reach, in cells and in pixels; the
+keyword's reach holds the interpolation braces, which follow it by a rule's link. -/
+def reachChecks (ck : Check) : IO Unit := do
+  let red : Color := .rgb 0xC0 0x40 0x40
+  let fronts : List (String × State × (State → State)) :=
+    [("cells", designer .ideilDark, fun s => go s []),
+     ("pixels", ThPixel.openAt 1440 900 .ideilDark, fun s => ThPixel.feedG s [])]
+  for (fe, s, step) in fronts do
+    let mut bad : Array String := #[]
+    for k in [ThemeSlot.tokKeyword, .tokString, .tokComment, .editor] do
+      match outside? s step k red with
+      | some (out, n) =>
+        unless out.isEmpty do
+          bad := bad.push s!"{k.key}: {out.size} of {n} outside, first {repr (out[0]?)}"
+      | none => bad := bad.push s!"{k.key}: no reach or no change"
+    ck s!"reach ({fe}): every box a real edit changes lies inside the reach" bad.isEmpty
+      s!"{bad}"
+    -- what the reach missed before it held the followers: the keyword's braces
+    let missed := (outside? s step .tokKeyword red (alone := true)).map (·.1.size)
+    ck s!"reach ({fe}): the keyword's own channel alone misses boxes the edit changes"
+      (missed.any (· > 0)) s!"{missed}"
+  -- the followers themselves: token.interp follows token.keyword by its rule
+  let r := ThemeRecipe.ideil
+  let fk := reachChannels (some r) (.slot .tokKeyword .fg)
+  ck "reach: the keyword's channels include the values that follow it (token.interp)"
+    (fk.contains (.tokInterp, .fg) && fk.contains (.tokKeyword, .fg) &&
+      !fk.contains (.tokString, .fg)) s!"{fk.map fun (k, _) => k.key}"
+  -- an override stops following; a recipe link starts it
+  let ro := r.setOverride r.mode .tokInterp (ThemeSpec.ideilDark.get .tokInterp)
+  let rl := (r.link? .tokNumber .tokKeyword).getD r
+  ck "reach: an overridden value does not follow; a recipe link does"
+    (!(reachChannels (some ro) (.slot .tokKeyword .fg)).contains (.tokInterp, .fg) &&
+      (reachChannels (some rl) (.slot .tokKeyword .fg)).contains (.tokNumber, .fg)) ""
+
 /-- Every check of this module that needs no timing. -/
 def run (ck : Check) : IO Unit := do
   undoChecks ck
   filterChecks ck
+  reachChecks ck
 
 end ThFixes
