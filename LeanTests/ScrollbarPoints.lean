@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.PaneScroll
 import LeanTests.ViewConsistency
+import LeanTests.VisibleDefects
 
 /-!
 # Scroll bars by points, and presses against what is drawn
@@ -318,10 +319,42 @@ def batches (check : Check) : IO Unit := do
     batchSurface check "quick pick" s (g.list.x + 40) (g.list.y + 2 * 22 + 11) (·.buf.cur.line)
       (fun _ => 0) (viewMoves := false)
 
+/-- The quick pick scrolled by part of a row: a click lands on the row drawn under the point. The
+points are taken from the box (`@pick`), which does not move with the list (a row's own target
+moves with it, and a point taken from it before the notch is off by the part of a row): every
+point of the list, the rows shown in part at the top and at the bottom included, one and two
+notches down. -/
+def pickAfterNotch (check : Check) : IO Unit := do
+  let s0 := pickScene
+  let mut bad : Array String := #[]
+  let mut clicks := 0
+  for notches in [1, 2] do
+    let wheel := (List.range notches).map fun _ => (MouseKind.wheelDown, "pick.row:3")
+    let some s1 ← LeanTests.VisibleDefects.mouseAt 1440 900 s0 wheel | bad := bad.push "shell"; continue
+    let some G := PxPick.geo? s1 | bad := bad.push "no pick"; continue
+    let pos := G.q.scroll * 22 + G.q.scrollSub
+    let (_, cy) := G.box.centre
+    let lo := G.list.y
+    -- the list's rows, moved up by the part of a row: the last one shown in part above the list's
+    -- bottom edge, where the rows are cut
+    let hi := G.list.y + G.list.h
+    for y in [lo:hi:2] do
+      let dy : Int := Int.ofNat y - cy
+      let t := s!"pick by 0 {if dy < 0 then s!"-{dy.natAbs}" else toString dy}"
+      let some s2 ← LeanTests.VisibleDefects.mouseAt 1440 900 s1 [(.press, t), (.release, t)]
+        | bad := bad.push s!"{notches}: y {y}: shell"; continue
+      clicks := clicks + 1
+      let want := (y - lo + pos) / 22
+      if s2.overlay.isSome || s2.buf.cur.line != want then
+        bad := bad.push s!"{notches} notch(es), y {y}: line {s2.buf.cur.line} want {want}"
+  check s!"quick pick after a notch: a click at a point of the list (taken from the box) opens the \
+    row drawn there ({clicks} clicks)" (bad.isEmpty && clicks > 40) s!"{bad.extract 0 6}"
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   sliders check
   listPress check
   batches check
+  pickAfterNotch check
 
 end ScrollbarPoints
