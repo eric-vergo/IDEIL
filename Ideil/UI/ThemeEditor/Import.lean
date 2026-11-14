@@ -31,9 +31,9 @@ open ThemeRules
 
 namespace State
 
-/-- The hint row's line while an imported theme is shown. -/
+/-- The hint row's line while an imported theme is shown (the toolbar shows the counts). -/
 def importHint (r : ThemeImportReport) : String :=
-  s!"Import \"{r.name}\" from {r.file}: {r.summary} · Enter accepts, Esc cancels"
+  s!"Previewing \"{r.name}\" from {r.file}: Enter accepts, Esc cancels (the theme stays as it was)"
 
 /-- Show the imported theme `sp` (its counts `r`) in the designer's preview, live, before it is
 accepted; a second import while one is shown replaces it and keeps the theme the first replaced. -/
