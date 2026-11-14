@@ -267,7 +267,7 @@ one checks first and recreates it. Current pins (the same in the manifests of `/
 | Mathlib | `v4.35.0`, `56a00585` |
 | verso (`sbs`) | `ea2e2ab3` |
 | subverso (`sbs`) | `7202fb62` |
-| VersoBlueprint (verso-blueprint `sbs`) | `c5918d6f` |
+| VersoBlueprint (verso-blueprint `sbs`) | `0d3ba8fd` |
 
 **Offline-friendly recipe** (T0, 2026-11-11, on a phone hotspot: 25 MiB received in all, about
 11 min; `docs/status/WP6-T0.md`): no Mathlib clone and no olean download. The package checkouts come from
@@ -298,7 +298,7 @@ for n in verso subverso verso-blueprint; do t=$n; [ $n = verso-blueprint ] && t=
 # or Lake sees local changes in the working tree and does nothing
 git -C $D/verso checkout -q -f ea2e2ab3
 git -C $D/subverso checkout -q -f 7202fb62
-git -C $D/VersoBlueprint checkout -q -f c5918d6f
+git -C $D/VersoBlueprint checkout -q -f 0d3ba8fd
 # the remote URL must be the one the lakefile names, or Lake deletes the checkout and clones again
 git -C $D/verso remote set-url origin https://github.com/eric-vergo/verso
 git -C $D/subverso remote set-url origin https://github.com/eric-vergo/subverso
@@ -353,6 +353,21 @@ copied from `/tmp/ideil-preflight-mathlib`, `checkdecls` from `/tmp/noper5`, thr
 One extra step is needed there: set the Mathlib package's `origin` URL to the manifest's `.git` form
 (`https://github.com/leanprover-community/mathlib4.git`), or Lake sees a different URL and re-clones the package.
 Packages work on APFS copies named `/tmp/pnt7-<pkg>` and never write to the original.
+
+**Generator sources** (the blueprint generator the bundle ships, `scripts/generator-build.sh`): of its ten
+pinned packages, verso, subverso and VersoBlueprint come from the forks beside the repository and Cli, MD4Lean,
+illuminate and plausible from `manual/.lake/packages`; the other three (`verso-slides`, `proofwidgets`, `lean_vir`)
+were on this machine only in `/tmp/rok5` and `/tmp/noper5`. A durable copy of those three is kept in the overseer's
+keep folder, `~/.claude/projects/-Users-eric-Github-IDEIL/1b450261-e415-4fa5-af49-8e03106044a4/keep/generator-sources`
+(one folder per package, by its Lake folder name): name it in `IDEIL_GENERATOR_SOURCES` (colon-separated folders,
+searched first) so a bundle build after a reboot needs neither the test projects nor the network, e.g.
+`IDEIL_GENERATOR_SOURCES=<keep>/generator-sources bash scripts/bundle-app.sh …`.
+
+**The built Language Reference** (bundled as the Library's included book, `scripts/books-build.sh reference`):
+the end-of-round batch takes it from `IDEIL_BOOKS_DIR=/tmp/lb2-books` (`site/reference`, fingerprint
+`4e3f6069…`). After a reboot copy it back from the keep folder (`cp -c -R <keep>/lb2-books /tmp/lb2-books`); a
+rebuild from scratch needs the pinned source, a 75 MB shallow fetch (`scripts/books-build.sh --fetch reference`),
+so restore the copy instead.
 
 **Math fixture** (M1 creates it, everyone reuses it): `tests/fixtures/math/` with `Doc.lean` (docstrings, module
 doc, line and block comments holding `$…$`, `$$…$$`, `\(…\)`, `\[…\]`, escaped `\$`, an unclosed `$`, `$` inside
