@@ -185,7 +185,8 @@ The bridge keeps the engines of the open documents (with the supervised engine, 
 {ref "arch-engine-pool"}[A Worker per Open Document]), talks to the active tab's, and implements
 the loop's
 {name}`Ideil.UI.Hooks`: called on open, on every change, save, switch and restart, on a build or
-blueprint command, once per engine tick (every 100 ms) to *poll*, and on every tick of the loop for
+blueprint command, once per engine tick (every 100 ms, and in the tick of a tab switch, so the frame
+after a switch shows the new tab's engine item) to *poll*, and on every tick of the loop for
 the goals at the caret (`pollGoals`) and then for the workspace symbol search (`Hooks.pollSymbols`,
 `EngineBridge.pollWsTick`); an answer of either marks the frame an answer's (`Shell.answerFrame`),
 so
