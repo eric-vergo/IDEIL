@@ -55,9 +55,13 @@ def oneLine (s : String) : String := s.map fun c => if c == '\n' then ' ' else c
 that shows a message's start never reads the rest of a long one). -/
 def prefixOf (s : String) (n : Nat) : String := (s.take n).toString
 
-/-- Codepoints `[a, a + n)` of `s` (fewer at its end), in time proportional to `a + n`: the rest
-of a long line is not read. -/
-def window (s : String) (a n : Nat) : String := ((s.drop a).take n).toString
+/-- Codepoints `[a, a + n)` of `s` (fewer at its end), in time proportional to `n` when `s` is
+ASCII (its codepoints are its bytes, found in constant time: `length` and `utf8ByteSize` are
+stored), else to `a + n`: the rest of a long line is not read. -/
+def window (s : String) (a n : Nat) : String :=
+  if s.length == s.utf8ByteSize then
+    String.Pos.Raw.extract s ⟨min a s.utf8ByteSize⟩ ⟨min (a + n) s.utf8ByteSize⟩
+  else ((s.drop a).take n).toString
 
 /-! ### Very long lines
 

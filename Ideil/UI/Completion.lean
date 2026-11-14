@@ -78,10 +78,13 @@ def width : Nat := 40
 /-- Identifier characters of one name component (no `.`). -/
 def isIdChar (c : Char) : Bool := Buffer.isWordChar c
 
-/-- Start of the identifier component that ends at the cursor `p` (stops at `.`). Only the
-component is read, back from the cursor. -/
+/-- Start of the identifier component that ends at the cursor `p` (stops at `.`), at most
+`Buffer.wordWindow` codepoints back (as the word under the caret). Only that much is read, back
+from the cursor. -/
 def prefixStartAt (b : Buffer) (p : Pos) : Pos :=
-  ⟨p.line, p.col - (((b.getLine p.line).take p.col).takeEndWhile isIdChar).toString.length⟩
+  let a := p.col - min p.col Buffer.wordWindow
+  let before := (Text.window (b.getLine p.line) a (p.col - a)).toSlice
+  ⟨p.line, p.col - (before.takeEndWhile isIdChar).copy.length⟩
 
 /-- The text between `start` and the cursor, when it is a (possibly empty) identifier component
 on the cursor's line; `none` when the cursor left it. -/

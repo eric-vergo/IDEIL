@@ -43,7 +43,7 @@ Docs lookup (`RunDocs.wordAt`) and Go to Definition (`State.identAt`) both use i
 read (`Buffer.wordAt`). -/
 def Buffer.identWordAt? (b : Buffer) (p : Pos) : Option (Nat × Nat) :=
   let (a, e) := b.wordAt p
-  let cs := (((b.getLine p.line).drop a).take (e - a)).toString.toList
+  let cs := (Text.window (b.getLine p.line) a (e - a)).toList
   if a < e && cs.all Buffer.isWordChar && !(cs.headD '0').isDigit then some (a, e) else none
 
 end Ideil.Core
