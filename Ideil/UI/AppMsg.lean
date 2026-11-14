@@ -195,6 +195,9 @@ inductive AppMsg where
       (owners : Paint.OwnerColumn)
   /-- `AppJob.themeProbe`: the measured pairs of every scene, made for the probe keys `keys`. -/
   | themePairs (keys : UInt64 × UInt64) (pairs : Array Paint.Pair)
+  /-- `AppJob.themeReach`: the merged boxes of the selection's reach, made for `key`
+  (`ThemePreview.ReachKey.digest`). -/
+  | themeReach (key : UInt64) (boxes : Array Paint.Box)
   -- the theme designer's recipe begin
   /-- `AppJob.themeRecipe`: the designer's recipe for the theme of digest `key`, and the slots
   whose line in the theme file was edited outside the designer (now overrides). -/

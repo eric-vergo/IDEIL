@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.ThemeRules
 import Std.Data.HashMap
+import Std.Data.HashSet
 
 /-!
 # Theme recipes
@@ -343,28 +344,34 @@ def solidRgb (r : ThemeRecipe) (m : ThemeMode) (s : Seed) (hover : Bool) : Rgb :
   let lch := c.toOkLch
   solveOrExtreme lch.h lch.c Rgb.white t .darker
 
-/-- A background rule's colour; `rec` reads another slot's background. Foreground-only rules give
-the default colour (the table has none as a background). -/
-def bgRule (e : Env) (rec : ThemeSlot → Color) : Rule → Color
+/-- A background rule's colour; `rec` reads another slot's background; `tint?` is the slot's tint
+when the environment holds it (`Env.tints`, the same colour as `tintRgb`). Foreground-only rules
+give the default colour (the table has none as a background). -/
+def bgRule (e : Env) (rec : ThemeSlot → Color) (tint? : Option Rgb := none) : Rule → Color
   | .none => .default
   | .fixed c => ofRgb c
   | .step st => ofRgb (e.step st)
   | .solid s hv => ofRgb (solidRgb e.r e.m s hv)
-  | .tint s p st => ofRgb (tintRgb e.r e.m s p st)
+  | .tint s p st => match tint? with
+    | some t => ofRgb t
+    | none => ofRgb (tintRgb e.r e.m s p st)
   | .link sl .bg => rec sl
-  | .dual d l => if e.m == .dark then bgRule e rec d else bgRule e rec l
+  | .dual d l => if e.m == .dark then bgRule e rec tint? d else bgRule e rec tint? l
   | _ => .default
 
-/-- A slot's background in the environment (override, link, rule), with fuel for links. -/
+/-- A slot's background in the environment (override, link, rule), with fuel for links; a tint
+rule reads the slot's tint from the environment (`Env.tints`). -/
 def bgCh (e : Env) : Nat → ThemeSlot → Color
   | 0, _ => .default
   | n + 1, sl =>
+    let tint? := (e.tints.getD sl.index none).map (·.1)
     match e.r.override? e.m sl with
     | some st => st.bg
     | none =>
       match e.r.linkOf? sl with
-      | some t => if sl.paints.usesBg then bgCh e n t else bgRule e (bgCh e n) (rule sl).bg
-      | none => bgRule e (bgCh e n) (rule sl).bg
+      | some t =>
+        if sl.paints.usesBg then bgCh e n t else bgRule e (bgCh e n) tint? (rule sl).bg
+      | none => bgRule e (bgCh e n) tint? (rule sl).bg
 
 /-- Every slot's background, by `index`. -/
 def bgTable (e : Env) : Array Color := ThemeSlot.all.map (bgCh e fuelSlots)
@@ -396,6 +403,9 @@ on a list of surfaces, keyed by the rule's code (`solveCode?`) and the surfaces.
 the same rule on the same surfaces; the memo solves each once. -/
 abbrev Memo := Std.HashMap (Nat × List Rgb) Rgb
 
+/-- The number of tasks `memoOf` shares the solves of a derive out over. -/
+def memoTasks : Nat := 4
+
 /-- The memo key's code of a foreground rule that solves (`.text`, `.seed`). -/
 def solveCode? : Rule → Option Nat
   | .text t => some t.ctorIdx
@@ -426,21 +436,39 @@ def fgRule (e : Env) (bgs : Array Color) (sl : ThemeSlot) (rec : ThemeSlot → C
   | .dual d l => if e.m == .dark then fgRule e bgs sl rec memo d else fgRule e bgs sl rec memo l
 
 /-- The memo of the solved foregrounds of the slots `want` holds (every slot by default) that
-follow their own rule (no override; no link that carries the foreground). -/
+follow their own rule (no override; no link that carries the foreground). The distinct solves are
+independent pure computations; from `memoTasks` of them on they are shared out over that many
+tasks, which run on the runtime's thread pool (the result is the same). -/
 def memoOf (e : Env) (bgs : Array Color) (want : ThemeSlot → Bool := fun _ => true) : Memo :=
   Id.run do
-  let mut m : Memo := {}
+  -- the distinct solves, in slot order
+  let mut seen : Std.HashSet (Nat × List Rgb) := {}
+  let mut jobs : Array ((Nat × List Rgb) × Rule) := #[]
   for sl in ThemeSlot.all do
     if !want sl || (e.r.override? e.m sl).isSome then continue
     if (e.r.linkOf? sl).isSome && sl.paints.usesFg then continue
     let ru := (rule sl).fg.inMode e.m
     let some code := solveCode? ru | continue
-    let sfs := surfacesOf e bgs sl
-    if m.contains (code, sfs) then continue
-    match ru with
-    | .text t => m := m.insert (code, sfs) (textRgb e t sfs)
-    | .seed s t => m := m.insert (code, sfs) (seedRgb e.r e.m s t sfs)
-    | _ => pure ()
+    let k := (code, surfacesOf e bgs sl)
+    if seen.contains k then continue
+    seen := seen.insert k
+    jobs := jobs.push (k, ru)
+  let solve (j : (Nat × List Rgb) × Rule) : Rgb :=
+    match j.2 with
+    | .text t => textRgb e t j.1.2
+    | .seed s t => seedRgb e.r e.m s t j.1.2
+    | _ => Rgb.black
+  let n := memoTasks
+  let solved : Array Rgb :=
+    if jobs.size < 2 * n then jobs.map solve else
+    -- job `j` in task `j % n`
+    let parts := (Array.range n).map fun i =>
+      Task.spawn fun _ => ((Array.range ((jobs.size + n - 1 - i) / n)).map fun q =>
+        solve jobs[i + q * n]!)
+    let got := parts.map Task.get
+    (Array.range jobs.size).map fun j => (got[j % n]!)[j / n]!
+  let mut m : Memo := {}
+  for (j, c) in jobs.zip solved do m := m.insert j.1 c
   return m
 
 /-- A slot's foreground in the environment (override, link, rule), with fuel for links; solved

@@ -341,6 +341,12 @@ structure ThemeEditorState where
   preview : Option ThemePreview.Cache := none
   /-- The visible scene, built once per scene and size. -/
   port : Option ThemePreview.Port := none
+  /-- The scenes shown before at the visible size, most recent first, each with its port and its
+  cache (frame, map, owners, reach), so that showing one again (`s`, a Check page move) neither
+  builds nor probes it again while its keys hold. -/
+  parked : Array (ThemePreview.Port × ThemePreview.Cache) := #[]
+  /-- The reach job issued and not answered (`AppJob.themeReach`): what it was made for. -/
+  reachWant? : Option ThemePreview.ReachKey := none
   /-- The owner job issued and not answered: its owner key, scene and shape. -/
   ownerWant? : Option (UInt64 × Scene.Id × UInt64) := none
   /-- The pair job issued and not answered: its keys. -/

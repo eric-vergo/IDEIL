@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.ThCompose
 import LeanTests.ThPair
+import LeanTests.ThCheck
 
 /-!
 # The theme designer's budgets at every size
@@ -142,9 +143,78 @@ def breakdown (_ck : Check) : IO Unit := do
       for (n, f) in parts do
         out := out.push (n, ThProv.stats (← ThProv.timeRuns 30 f))
       return (← ThProv.loadAvg, out)
+    let e1 := ThemeRecipe.env (rr 0) .light
+    let b1 := ThemeRecipe.bgTable e1
+    let m1 := ThemeRecipe.memoOf e1 b1
+    let codes := ThemeSlot.all.filterMap fun sl =>
+      ThemeRecipe.solveCode? ((ThemeRules.rule sl).fg.inMode .light)
+    let seeds := m1.toList.filter (·.1.1 ≥ 64)
+    let sfOnly (i : Nat) : Nat := ThemeSlot.all.foldl (init := i % 1) fun n sl =>
+      n + (ThemeRecipe.surfacesOf e1 b1 sl).length
+    let seedOnly (i : Nat) : Nat := seeds.foldl (init := i % 1) fun n ((code, sfs), _) =>
+      let sd := ThemeRules.Seed.all[(code - 64) / 8]!
+      let t := #[ThemeRules.Tier.text, .strong, .muted, .comment, .mark, .syntax, .bright][(code - 64) % 8]!
+      n + (ThemeRecipe.seedRgb e1.r e1.m sd t sfs).r.toNat
+    let st1 ← ThProv.timeRuns 20 sfOnly
+    let st2 ← ThProv.timeRuns 20 seedOnly
+    IO.println s!"memo {m1.size} entries ({seeds.length} seeds) for {codes.size} solving slots; \
+      surfacesOf all {ThProv.stats st1}; seed solves {ThProv.stats st2}"
     IO.println s!"TH18 breakdown {w} × {h} (median / p95 ms, load {load}, \
       {(c0.pairs.map (·.size)).getD 0} pairs, scene {fr.cols} × {fr.rows}, \
       {fr.chrome.size} ops):"
     for (n, (a, b)) in r do IO.println s!"  {n}: {a} / {b}"
+
+end ThBudget
+
+namespace ThBudget
+
+open Ideil.Core Ideil.Term Ideil.UI Ideil.UI.ThemePreview
+open LeanTests.Support (Check)
+open ThDesigner (ted cacheOf feed)
+
+/-- The cost of each part of the Check page's `↓` and `f` in pixels at 1440 × 900, printed
+(`IDEIL_TH18_BREAKDOWN=1`). -/
+def checkBreakdown (_ck : Check) : IO Unit := do
+  if (← IO.getEnv "IDEIL_TH18_BREAKDOWN").isNone then return
+  let px := ThCheck.go (ThCheck.openIn .dark2026 "px") [.key (.char '9')]
+  let te := ted px
+  let fs := (te.check?.map (·.failures)).getD #[]
+  let scenes := (fs.extract 0 6).map fun f => (f.pair?.map (·.scene.key)).getD "-"
+  IO.println s!"check: {fs.size} failures, scenes of the first: {scenes}, shown {te.scene.key}"
+  let down0 := px.cur.themeEd
+  let sel := px.selectCheck 1
+  let (afterUpd, _) := update px (.key .down)
+  let upd (i : Nat) : Nat := ((update px (.key .down)).1.cur.themeEd.hint.length + i)
+  let selOnly (i : Nat) : Nat := (px.selectCheck (1 + i % 1)).cur.themeEd.checkSel
+  let kickSel (i : Nat) : Nat := ((kick { sel with cols := sel.cols + i % 1 }).1.cols)
+  let (k1, _) := kick sel
+  let checkKick (i : Nat) : Nat := ((ThemeCheck.kick { k1 with cols := k1.cols + i % 1 }).1.cols)
+  let fUpd (i : Nat) : Nat := ((update px (.key (.char 'f'))).1.cur.themeEd.hint.length + i)
+  let fx := match ThemeEditor.failureAt? down0 0 with
+    | some (f, _, _) => (px.selectCheck 0).fixFailure f
+    | none => (px, #[])
+  let fixOnly (i : Nat) : Nat := match ThemeEditor.failureAt? down0 0 with
+    | some (f, _, _) => ((px.selectCheck (i % 1)).fixFailure f).1.cols
+    | none => 0
+  let (fk, _) := kick fx.1
+  let fKick (i : Nat) : Nat := ((kick { fx.1 with cols := fx.1.cols + i % 1 }).1.cols)
+  let fCheck (i : Nat) : Nat := ((ThemeCheck.kick { fk with cols := fk.cols + i % 1 }).1.cols)
+  let c := cacheOf fk
+  let build (i : Nat) : Nat := match c.pairs with
+    | some ps => (ThemeCheck.build (UInt64.ofNat i) ps c.scoredPairs fk.themeSpec
+        (ThemeCheck.palFor fk.frontEnd fk.themeSpec)).failures.size
+    | none => 0
+  let (load, r) ← ThProv.withTimingLock (owner := "TH18 (LeanTests/ThBudget.lean breakdown)") do
+    let parts : Array (String × (Nat → Nat)) := #[("↓ update", upd), ("  selectCheck", selOnly),
+      ("  ThemePreview.kick after ↓", kickSel), ("  ThemeCheck.kick after ↓", checkKick),
+      ("f update", fUpd), ("  fixFailure", fixOnly), ("  ThemePreview.kick after f", fKick),
+      ("  ThemeCheck.kick after f", fCheck), ("    build", build)]
+    let mut out := #[]
+    for (n, f) in parts do
+      out := out.push (n, ThProv.stats (← ThProv.timeRuns 20 f))
+    return (← ThProv.loadAvg, out)
+  IO.println s!"TH18 check breakdown 1440 × 900 (median / p95 ms, load {load}; ↓ to scene \
+    {(ted afterUpd).scene.key}, reach changed {((cacheOf afterUpd).reach.map (·.1.sel)) != ((cacheOf px).reach.map (·.1.sel))}):"
+  for (n, (a, b)) in r do IO.println s!"  {n}: {a} / {b}"
 
 end ThBudget

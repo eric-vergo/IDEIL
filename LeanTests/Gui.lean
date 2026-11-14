@@ -304,6 +304,7 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
   -- `IDEIL_TH18_ONLY=1`: the designer's budgets at every size, its header, Filter and Contrast
   if (← IO.getEnv "IDEIL_TH18_ONLY").isSome then
     ThBudget.breakdown ck
+    ThBudget.checkBreakdown ck
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return some (if res.failed == 0 then 0 else 1)

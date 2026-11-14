@@ -93,6 +93,11 @@ structure ReachKey where
   ownerKey : UInt64
 deriving BEq, Inhabited
 
+/-- A digest of what a reach was made for (`AppJob.themeReach` carries it). -/
+def ReachKey.digest (k : ReachKey) : UInt64 :=
+  mixHash (mixHash (hash (reprStr k.sel)) (hash k.scene))
+    (mixHash (hash k.size) (mixHash k.valueKey k.ownerKey))
+
 /-- The visible scene, built and prepared once per scene, size and front end, reached through
 closures over the built state, so that this type names no `State`. -/
 structure Port where

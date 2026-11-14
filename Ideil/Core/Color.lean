@@ -274,6 +274,24 @@ def gamutMap (c : OkLch) : RgbF :=
 /-- The 8-bit colour of an OKLCH colour, gamut-mapped and rounded. -/
 def Rgb.ofOkLch (c : OkLch) : Rgb := (gamutMap c).toRgb
 
+/-- `(gamutMapWith ⟨l, c, h⟩ cs sn).toRgb` (the hue's cosine `cs` and sine `sn` given): for a
+colour inside sRGB the same arithmetic on plain numbers, without building the intermediate
+colours; `gamutMapWith` otherwise. -/
+def Rgb.ofOkLchWith (l c h cs sn : Float) : Rgb :=
+  if l ≥ 1 || l ≤ 0 then (gamutMapWith ⟨l, c, h⟩ cs sn).toRgb else
+  let (a, b) := (c * cs, c * sn)
+  -- `OkLab.toLinear`
+  let l' := l + 0.3963377774 * a + 0.2158037573 * b
+  let m' := l - 0.1055613458 * a - 0.0638541728 * b
+  let s' := l - 0.0894841775 * a - 1.2914855480 * b
+  let (l3, m3, s3) := (l' * l' * l', m' * m' * m', s' * s' * s')
+  let r := 4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3
+  let g := -1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3
+  let bl := -0.0041960863 * l3 - 0.7034186147 * m3 + 1.7076147010 * s3
+  if 0 ≤ r && r ≤ 1 && 0 ≤ g && g ≤ 1 && 0 ≤ bl && bl ≤ 1 then
+    ⟨toByte (clampUnit (encode r)), toByte (clampUnit (encode g)), toByte (clampUnit (encode bl))⟩
+  else (gamutMapWith ⟨l, c, h⟩ cs sn).toRgb
+
 /-! ### WCAG 2 contrast -/
 
 /-- `decode` of every 8-bit channel value on the unit scale (`Rgb.toRgbF`'s), by value. -/
@@ -340,7 +358,7 @@ def solveL (h c : Float) (bg : Rgb) (target : Float) (dir : Dir) : Solved := Id.
   -- the hue's cosine and sine once (`gamutMapWith`), and the background's luminance once
   let r := h * pi / 180
   let (cs, sn) := (Float.cos r, Float.sin r)
-  let at? (l : Float) : Rgb := (gamutMapWith ⟨l, c, h⟩ cs sn).toRgb
+  let at? (l : Float) : Rgb := Rgb.ofOkLchWith l c h cs sn
   let lb := relLum bg
   let meets (c : Rgb) : Bool :=
     let lc := relLum c
