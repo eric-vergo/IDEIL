@@ -17,8 +17,10 @@ line 400,000 and at its end.
 1. The keystroke frame at line 400,000 costs at most 2 × the one at line 1 (the current symbol was
    found by a scan of every symbol before it, with a structural comparison, four times a frame).
 2. Enter and Backspace in the middle cost at most 2 × a typed character there.
-3. The frame after the outline's answer for the edited text is adopted costs at most 2 × a
-   keystroke frame.
+3. A frame adopting the outline's answer costs at most 2 × a keystroke frame (the replaced outline
+   of half a million symbols was freed in that frame, about 20 ms).
+4. The outline task's answer arrives marked as shared between threads: the frame loop, which keeps
+   each state in a global reference, no longer walks its symbols to mark them (about 10 ms).
 
 Every bound compares two places of the same file measured in the same run, so a loaded machine slows
 both alike; a check over its bound is measured up to twice more before it fails.
@@ -81,26 +83,66 @@ def enterBackspace (s : State) (k : Nat) : IO (Array Nat) := do
       now := now + 60
   return out
 
-/-- `s` after one typed character, and the syntactic outline of its text (the answer the outline
-task would bring). -/
-def afterKey (s : State) : IO (State × Array UISymbol) := do
-  let (s, _) ← keyFrame s (s.nowMs + 1000)
-  return (s, Outline.symbols .lean s.buf.lines)
+/-- The resident memory of this process (KiB, `ps`), 0 when it cannot be read. -/
+def rssKb : IO Nat := do
+  let pid := (← IO.Process.getPID).toNat
+  let out ← IO.Process.output { cmd := "ps", args := #["-o", "rss=", "-p", toString pid] }
+  return out.stdout.trimAscii.toString.toNat?.getD 0
 
-/-- The frame that adopts the outline's answer `syms` for the current text of `s`
-(`outlineAnswer`): its time. -/
-def outlineFrame (s : State) (syms : Array UISymbol) : IO Nat := do
-  let s := s.modifyDoc fun d => { d with symbolsSynJob := some (77, s.nowMs) }
-  let t0 ← IO.monoNanosNow
-  let s ← IO.lazyPure fun _ => (update s (.app (.leanOutline s.doc.path s.cur.editGen 77 syms))).1
-  let s ← IO.lazyPure fun _ => s.prepareFrame
-  let h := VM.Hit.Map.of s
-  let scr ← IO.lazyPure fun _ => screenOf s h.l
-  let t1 ← IO.monoNanosNow
-  return t1 - t0 + scr.cells.size % 1
+/-- Mixed edits on the declarations file (typing, Enter, Backspace, a paste of 100 lines, undo,
+redo, far jumps), a frame each, with the resident memory and what the tab keeps (the undo history's
+snapshots and their lines, the redo list, the lexer's change log) every `every` frames:
+`IDEIL_LFC_MEM=<frames>`. -/
+def memBench (frames : Nat) (every : Nat := 500) : IO Unit := do
+  let mut s := at' (declState 500000) ⟨250000, 5⟩
+  let mut now := s.nowMs + 1000
+  let paste := String.intercalate "\n" ((List.range 100).map fun i => s!"def p{i} : Nat := {i}")
+  IO.println s!"mem: start {(← rssKb) / 1024} MB"
+  for i in [0:frames] do
+    let k : Event := match i % 23 with
+      | 0 => .key .enter {}
+      | 1 => .key .backspace {}
+      | 2 => .key (.paste paste) {}
+      | 3 => .key (.ctrl 'z') {}
+      | 4 => .key (.ctrl 'y') {}
+      | 5 => if i % 2 == 0 then .key .ctrlEnd {} else .key .ctrlHome {}
+      | 6 => .key (.char 'g') {}
+      | _ => .key (.char 'x') {}
+    let s' ← IO.lazyPure fun _ => ((update (update s (.tick now)).1 k).1).prepareFrame
+    s := { s' with nowMs := now }
+    now := now + 60
+    if (i + 1) % every == 0 then
+      let u := s.cur.undo
+      let pastLines := u.past.foldl (fun n (b, _) => n + b.lineCount) 0
+      IO.println s!"mem: {i + 1} frames, {(← rssKb) / 1024} MB; undo {u.past.length} snapshots \
+        ({pastLines} lines), redo {u.future.length}, lexer log {s.cur.hl.log.steps.size}, \
+        {s.buf.lineCount} lines"
 
-/-- Prints the phase table of the declarations file. -/
+/-- Outline answers adopted one after another, each replacing the symbols of the one before
+(whose array and symbols are then freed by the adopting frame): each frame's time. -/
+def adoptChain (s : State) (n : Nat) : IO (Array Nat) := do
+  let mut st := s.modifyDoc fun d => { d with symbolsSynJob := some (77, s.nowMs) }
+  let mut out := #[]
+  for k in [0:n] do
+    let syms ← IO.lazyPure fun _ => Outline.symbols .lean st.buf.lines
+    let t0 ← IO.monoNanosNow
+    let (st', cmds) ← IO.lazyPure fun _ =>
+      update st (.app (.leanOutline st.doc.path st.cur.editGen (77 + k) syms))
+    st := st'
+    let t1 ← IO.monoNanosNow
+    out := out.push (t1 - t0)
+    -- the replaced outline goes to a job thread, as the shell sends it
+    for c in cmds do
+      if let .io j@(.releaseSymbols _) := c then discard <| runJob {} { st := State.ofDoc {} } j
+    st := st.modifyDoc fun d => { d with symbolsSynJob := some (78 + k, s.nowMs) }
+  return out
+
+/-- Prints the phase table of the declarations file (`IDEIL_LFC_MEM=<frames>`: the memory over
+mixed edits instead, `memBench`). -/
 def bench : IO Unit := do
+  if let some n := (← IO.getEnv "IDEIL_LFC_MEM").bind String.toNat? then
+    memBench n
+    return
   let s := declState 500000
   for (w, p) in places s do
     IO.println (report s!"500,001 declarations, {w}" (← keys s p 20))
@@ -108,10 +150,8 @@ def bench : IO Unit := do
   let eb ← enterBackspace mid 10
   IO.println s!"Enter / Backspace in the middle: median {median eb / 1000} µs, \
     max {maxOf eb / 1000} µs"
-  let (ms, syms) ← afterKey mid
-  let mut os := #[]
-  for _ in [0:5] do os := os.push (← outlineFrame ms syms)
-  IO.println s!"the frame adopting the outline's answer: median {median os / 1000} µs"
+  let os := (← adoptChain mid 6).extract 1 6
+  IO.println s!"frames adopting the outline's answers: {os.map (· / 1000)} µs"
 
 /-- 1. Keystrokes at line 400,000 against keystrokes at line 1: the whole frame and the screen with
 the targets at most 1.5 × (both grew with the symbols before the caret). -/
@@ -144,21 +184,51 @@ def lineChecks (check : Check) (s : State) : IO Unit := do
   check "large file of declarations: Enter and Backspace in the middle cost at most 2 × a typed \
     character there" ok d
 
-/-- 3. The frame adopting the outline's answer for the edited text against a keystroke frame: at
-most 2 ×. -/
+/-- 3. The frames adopting outline answers one after another (each replacing the outline before it,
+which only the state held) against a keystroke frame: at most 2 × (freeing the replaced half a
+million symbols took about 20 ms of the frame; they go to a job thread now). -/
 def outlineChecks (check : Check) (s : State) : IO Unit := do
   let mid := at' s ⟨250000, 5⟩
-  let (st, syms) ← afterKey mid
   let (ok, d) ← twice do
     let a ← keysOn mid 10
-    let mut os := #[]
-    for _ in [0:5] do os := os.push (← outlineFrame st syms)
+    -- the first adoption replaces the outline `mid` still holds: not counted
+    let os := (← adoptChain mid 6).extract 1 6
     let k := median (a.map Phases.total)
-    return (median os ≤ 2 * k, s!"adoption frame median {median os / 1000} µs, a keystroke \
+    return (median os ≤ 2 * k, s!"adoption frames {os.map (· / 1000)} µs, a keystroke \
       {k / 1000} µs")
-  IO.println s!"declarations, the outline's answer adopted: {d}"
-  check "large file of declarations: the frame adopting the outline's answer costs at most 2 × a \
-    keystroke frame" ok d
+  IO.println s!"declarations, the outline's answers adopted: {d}"
+  check "large file of declarations: a frame adopting the outline's answer (the replaced outline \
+    freed elsewhere) costs at most 2 × a keystroke frame" ok d
+
+/-- A global reference, as the frame loop's `IdeilGui.Probe` keeps every state it draws. -/
+initialize probeLike : IO.Ref (Array UISymbol) ← IO.mkRef #[]
+
+/-- 4. The outline task's answer comes marked as shared between threads (`App.sharedHere`): storing
+it in a global reference, as the frame loop stores each state, costs at most a fifth of storing an
+outline computed on this thread (whose half a million symbols are walked and marked then). -/
+def sharedChecks (check : Check) : IO Unit := do
+  let lines := declLines 500000
+  let (ok, d) ← twice do
+    let sh ← runJob {} { st := State.ofDoc {} } (.leanOutline "/w/decls.lean" 1 1 lines)
+    let ans ← match sh.jobs.back? with
+      | some t => pure (match t.get with
+          | .ok (.app (.leanOutline _ _ _ ss)) => ss
+          | _ => #[])
+      | none => pure #[]
+    let t0 ← IO.monoNanosNow
+    probeLike.set ans
+    let t1 ← IO.monoNanosNow
+    probeLike.set #[]
+    let own ← IO.lazyPure fun _ => Outline.symbols .lean lines
+    let t2 ← IO.monoNanosNow
+    probeLike.set own
+    let t3 ← IO.monoNanosNow
+    probeLike.set #[]
+    return (ans.size == own.size && 5 * (t1 - t0) ≤ t3 - t2,
+      s!"the task's answer stored in {(t1 - t0) / 1000} µs, one made here in {(t3 - t2) / 1000} µs")
+  IO.println s!"declarations, the outline answer's marking: {d}"
+  check "large file of declarations: the outline task's answer arrives marked as shared, so the \
+    frame that keeps it does not walk its symbols" ok d
 
 /-- The per-line caches' splices done in place (`Chars.insertAfter`, `Chars.deleteAt`) and the
 buffer's line splits and joins done with one copy (`Buffer.backspace`, `Buffer.delete`,
@@ -216,6 +286,7 @@ def timing (check : Check) : IO Unit := do
   placeChecks check s
   lineChecks check s
   outlineChecks check s
+  sharedChecks check
   IO.println s!"large file of declarations checks: {(← IO.monoMsNow) - t0} ms"
 
 end LargeFileChrome

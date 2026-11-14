@@ -64,6 +64,10 @@ inductive AppJob where
   | findSearch (id : Nat) (lines : Array String) (q : SearchQuery)
   /-- Stop the find bar's running search (no answer). -/
   | findCancel
+  /-- Let go of a tab's replaced outline (`old`, a large file's symbols) on a job thread a moment
+  later, so its many objects are freed there rather than in the frame that replaced it (no
+  answer). -/
+  | releaseSymbols (old : Array (Array UISymbol))
   /-- Count the `.lean` files under `root` (not `exclude`) that mention `name`
   (answer: `AppMsg.mentions msg name n`; `msg` is the message the count completes). -/
   | countMentions (root : System.FilePath) (name : String) (exclude : System.FilePath)

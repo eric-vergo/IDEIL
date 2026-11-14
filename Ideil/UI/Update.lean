@@ -414,6 +414,14 @@ def menuCommand (s : State) (c : Command) : State × Array Cmd :=
 /-- The key reducer without modifiers (older tests and callers). -/
 def updateKey (s : State) (k : Key) : State × Array Cmd := s.keyEvent k {}
 
+/-- The outlines of the tabs `replaced` picks (those an outline answer replaces) handed to a job
+thread to be let go (`AppJob.releaseSymbols`) when they are large (`Outline.bigLines` symbols or
+more): freeing half a million symbols took about 20 ms of the frame that adopted the answer. -/
+def releaseOutlines (s : State) (replaced : EditorDoc → Bool) : Array Cmd :=
+  let olds := s.allDocs.filterMap fun d =>
+    if replaced d && d.symbols.size ≥ Outline.bigLines then some d.symbols else none
+  if olds.isEmpty then #[] else #[.io (.releaseSymbols olds)]
+
 /-- The event reducer without the title bookkeeping (see `update`). Keys go to `keyEvent`
 (Shift-Tab does nothing); `.closeRequest` is Ctrl-Q (confirm when dirty); `.resize` is
 `State.resize`; `.tick` records the clock and runs the navigation tick (engine answers, the
@@ -576,10 +584,12 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app m =>
     -- a large file's syntactic outline, from its task
     match m with
-    | .leanOutline p g j ss => (RunChrome.outlineAnswer s p g j ss, #[])
+    | .leanOutline p g j ss =>
+      (RunChrome.outlineAnswer s p g j ss, releaseOutlines s fun d => d.symbolsSynJob.any (·.1 == j))
     -- the lexer's catch-up; a large file's merged outline
     | .lexAhead p a => RunLexAhead.answer s p a
-    | .outlineMerge p _ j ss => (s.outlineMergeAnswer p j ss, #[])
+    | .outlineMerge p _ j ss =>
+      (s.outlineMergeAnswer p j ss, releaseOutlines s fun d => d.outlineMerge? == some j)
     | .findBatch id hits upTo done capped cut => (s.findBatch id hits upTo done capped cut, #[])
     | _ =>
     -- a pending Revert hunk's HEAD text, the tree operations' answers
