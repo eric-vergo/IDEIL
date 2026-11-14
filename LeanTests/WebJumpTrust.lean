@@ -74,18 +74,23 @@ def state (root : System.FilePath) : State :=
            blueprint := { detected := true, outDir := (root / "_out/site/html-multi").toString,
                           outExists := true } }
 
-/-- Step the stub shell with `evs` injected first, then until `done` holds (at most `n` steps of
-up to 50 ms each); the last shell, `none` when the shell quit. -/
+/-- Step the stub shell with `evs` injected first, then until `done` holds, for at most `waitMs`
+of wall time (each step waits up to 50 ms for input, less while a job runs); the last shell, `none`
+when the shell quit. The bound is on time, not on steps: a step returns early while a job is
+pending, so a count of steps ran out before a job that a loaded machine delayed had answered. A
+wait that runs out says so on stderr, so the check after it names why it failed. -/
 def stepUntil (r : Stub.Rec) (sh : Shell) (evs : Array Event) (done : Shell → Bool)
-    (n : Nat := 120) : IO (Option Shell) := do
+    (waitMs : Nat := 60000) : IO (Option Shell) := do
   r.events.set evs
   let mut sh := sh
   let t0 ← IO.monoMsNow
-  for _ in [0:n] do
+  let mut steps := 0
+  while (← IO.monoMsNow) < t0 + waitMs do
+    steps := steps + 1
     match ← step (Stub.backend r) {} sh 50 with
     | some sh' => sh := sh'; if done sh then return some sh
     | none => return none
-  IO.eprintln s!"FX4 stepUntil: ran out after {n} steps, {(← IO.monoMsNow) - t0} ms"
+  IO.eprintln s!"FX4 stepUntil: the condition did not hold within {waitMs} ms ({steps} steps)"
   return some sh
 
 /-- The active tab shows file `p` with the cursor on line `ln` (0-based). -/
