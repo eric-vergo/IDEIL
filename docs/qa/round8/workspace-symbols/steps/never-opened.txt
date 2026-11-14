@@ -4,7 +4,7 @@ resize 1440 900 pt
 expect 60000 tab = README.md
 key s-t
 expect 10000 overlay ~ pick
-type weierstrassFactor
+type Complex.weierstrassFactor
 expect 60000 picksel = Complex.weierstrassFactor
 shot pick.png
 key Enter

@@ -908,6 +908,7 @@ def main : IO UInt32 := units% do
   -- TH5b end
   -- FE16 begin
   WorkspaceSymbols.run ck  -- Go to Symbol in Workspace: the index, the picker, the bridge
+  WorkspaceSymbols.timing ck  -- a timing unit: ranking an answer on the main thread
   -- FE16 end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed{← notComparableNote}"

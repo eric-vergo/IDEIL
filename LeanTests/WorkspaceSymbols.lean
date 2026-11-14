@@ -344,6 +344,25 @@ def bridgeTests (ck : Check) (root : System.FilePath) : IO Unit := do
   ck "workspace symbols bridge: a server that lacks the request says so in the picker"
     (rows st3 == #[("Go to Symbol in Workspace is not available", "")]) s!"{rows st3}"
 
+/-- The main thread's part of an answer: ranking the server's 1,000 rows for a query with VS Code's
+scorer (`QuickPick.wsRank`, run on every key typed while the picker is open) stays under 16 ms (a
+frame at 60 Hz). A timing unit (`gui-timing`, under the timing lock). -/
+def timing (ck : Check) : IO Unit := do
+  let items : Array PickItem := (Array.range 1000).map fun i =>
+    { label := s!"Complex.weierstrassFactor_lemma_{i}_of_zeta_bound",
+      detail := s!"PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/File{i % 37}.lean" }
+  let (worst, load) ← LeanTests.Support.withTimingLock (owner := "FE16 (WorkspaceSymbols.timing)") do
+    let load ← LeanTests.Support.loadAvg
+    let mut worst := 0
+    for q in ["w", "weier", "wfz", "zeta bound", "Complex.weierstrassFactor_lemma_999"] do
+      for _ in [0:3] do
+        let (r, ms, _) ← LeanTests.Support.timedPure fun _ => QuickPick.wsRank q items
+        if r.size > 1000 then worst := worst + 1000
+        worst := max worst ms
+    return (worst, load)
+  ck s!"workspace symbols timing: 1,000 rows ranked in at most 16 ms (worst {worst} ms, load {load})"
+    (worst ≤ 16) ""
+
 /-- Every check of this module. -/
 def run (ck : Check) : IO Unit := do
   withTempDir fun root => do
