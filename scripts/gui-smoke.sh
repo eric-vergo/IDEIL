@@ -50,7 +50,7 @@ done
 out="${out:-/tmp/ideil-gui-smoke.$(basename "$root")}"
 mkdir -p "$out"
 # the flows in report order (the serial run's order); FIRST: the longest, started first
-FLOWS="qa_smoke quickpick image lang m1_math m2_math m2_markdown m2_verso m2_error a4_resize welcome palette_mru markdown session theme th12_slots split chrome_v3 web_view blueprint_build open_docs scratchpad dialogs targets menus input_picks sorry_tracker outline_external web_tab split_blueprint web_fail blueprint_fresh v5_popups v5_tabs v5_zoom v5_pages v6_infoview v6_pages v6_1x v7_tree v7_split v7_image v7_theme th9_pair th8_import a3_find a3_web d1_help docs_button point_layout nav_external"
+FLOWS="qa_smoke quickpick image lang m1_math m2_math m2_markdown m2_verso m2_error a4_resize welcome palette_mru markdown session theme th12_slots split chrome_v3 web_view blueprint_build open_docs scratchpad dialogs targets menus input_picks sorry_tracker outline_external web_tab split_blueprint web_fail blueprint_fresh v5_popups v5_tabs v5_zoom v5_pages v6_infoview v6_pages v6_1x v7_tree v7_split v7_image v7_theme th9_pair th8_import a3_find a3_web d1_help docs_button point_layout nav_external other_toolchain"
 T1B="$(sed -n 's/^flows="\${\*:-\(.*\)}"$/\1/p' tests/gui/t1b.sh)"
 FIRST="t1b_web t1b_fresh t1b_infoview t1b_chrome t1b_noper blueprint_fresh t1b_outline web_tab d1_help"
 
@@ -406,6 +406,19 @@ for nv in beam plain; do
   rm -rf "$wNv"
 done
 # EN3 end
+;;
+other_toolchain)  # a project on another toolchain: the route in the engine item, the banner, a feature it lacks
+# EN4 begin: tests/gui/other_toolchain_plain.txt on a copy of tests/fixtures/oldtc (4.34.1's plain `lean --server`);
+# skipped with the toolchain's name when it is not installed
+otc="$(cat tests/fixtures/oldtc/lean-toolchain)"
+if ideil_toolchain_dir "$otc" >/dev/null; then
+  wOt="$(mktemp -d /tmp/ideil-other-toolchain.XXXXXX)"; cp -R tests/fixtures/oldtc "$wOt/proj"
+  rOt="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wOt/proj/Oldtc" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT_NAV:-300}" GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh tests/gui/other_toolchain_plain.txt tests/fixtures/oldtc/Oldtc/Outline.lean)" && ! echo "$rOt" | grep -q "^shot missing" && res="$res"$'\n'"$rOt" || { echo "$rOt"; echo "gui-smoke: FAIL (tests/gui/other_toolchain_plain.txt)"; rm -rf "$wOt"; exit 1; }
+  rm -rf "$wOt"
+else
+  echo "gui-smoke: other_toolchain SKIP ($otc not installed)"
+fi
+# EN4 end
 ;;
 t1b_*)  # WP5-T1b: one behaviour-asserting flow of tests/gui/t1b.sh (each check is an `expect` step)
 rT1b="$(bash tests/gui/t1b.sh "$out" "${1#t1b_}")" && res="$rT1b" || { echo "$rT1b" | tail -20; echo "gui-smoke: FAIL (tests/gui/t1b.sh ${1#t1b_})"; exit 1; }

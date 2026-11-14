@@ -89,8 +89,6 @@ tag := "api-Ideil.UI.Diff-defs"
 
 {apiDecl Ideil.UI.Comparator.compare}
 
-{apiDecl Ideil.UI.Comparator.needsEngine}
-
 {apiDecl Ideil.UI.Comparator.waitCapMs}
 
 {apiDecl Ideil.UI.Comparator.incomplete?}

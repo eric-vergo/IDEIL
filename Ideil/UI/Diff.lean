@@ -344,10 +344,6 @@ def compare (chal sol : Array UIAuditDecl) (solPath : System.FilePath := "") : R
                            pos := mainSol?.map fun m => (⟨m.line, 0⟩ : Pos) }
   return { ok, verdict, rows := #[vrow] ++ rows }
 
-/-- The message when the engine cannot list declarations (the external engine). -/
-def needsEngine : String :=
-  "Comparator: Audit needs the embedded or supervised engine (project toolchain differs)"
-
 end Comparator
 
 end Ideil.UI

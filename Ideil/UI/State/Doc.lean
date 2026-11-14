@@ -49,6 +49,9 @@ structure EngineUpdate where
   path : Option System.FilePath := none
   /-- The status bar's engine item (`engine: supervised`, …). -/
   engineLabel : Option String := none
+  /-- What the engine cannot do, each feature with the message that says so (the external
+  engine: the features only IDEiL's own engines have); `State.engineRefusal?` reads it. -/
+  engineRefusals : Option (Array (String × String)) := none
   /-- The engine workers kept for the open documents, with their memory (the engine item's
   hover; `Lean: Show Engine Workers`). -/
   workers : Option (Array EngineWorker) := none

@@ -486,10 +486,95 @@ without Lean.
 Each project uses its own Lean version, the one its `lean-toolchain` file names, through elan,
 and Lake supplies the paths of the file's imports. The supervised and embedded engines run the
 Lean version IDEiL is built with (4.35.0); a project on another version is opened with the
-external engine running the project's `lean`, and IDEiL says so once. Two more rules choose the
+external engine running the project's `lean`, and IDEiL says so once ({ref "toolchains"}[Toolchains
+and Engines]). Two more rules choose the
 external engine for a file: a file longer than 10,000 lines, and (if you ask for it with
 `IDEIL_EVAL_GUARD=external`) a file with `#eval`. A `lean-toolchain` that does not name a
 toolchain (more than one line, odd characters, or a name starting with `.` such as `..`) is
 reported, and IDEiL neither builds nor asks Lake anything in that project until it is fixed.
 
 A file outside any Lake project is checked with Lean's own library only.
+
+## Toolchains and Engines
+%%%
+tag := "toolchains"
+%%%
+
+Which engine checks a project depends on the Lean version the project uses:
+
+: Lean 4.35.0, IDEiL's own version
+
+  IDEiL's own engines (supervised by default): everything in this guide.
+
+: Lean 4.36 or newer
+
+  The project's own Lean language server with lean-beam's plugin, the way VS Code runs Lean's
+  server.
+
+: Any older Lean version (4.34.1, 4.8.0, 4.3.0 were tried)
+
+  The project's own Lean language server, plain `lean --server`.
+
+On the last two, the status bar's engine item names the version and the server
+(`external ✓ [v4.34.1 · Lean server]`, `external ✓ [v4.36.0 · lean-beam]`), the kernel and check
+items name the version (`kernel: cpp (Lean v4.34.1)`: the project's Lean checks the declarations
+itself), and the first time a project opens IDEiL says once what works and what does not. What
+works where:
+
+:::table +header
+* * Feature
+  * Lean 4.35.0
+  * Lean 4.36+ (lean-beam)
+  * Older Lean
+* * Diagnostics, goals, the outline, the sorry tracker
+  * yes
+  * yes
+  * yes
+* * Hovers, go to definition, references across built files, completion, code actions, semantic
+    highlighting
+  * yes
+  * yes
+  * yes
+* * Rename in the file
+  * yes
+  * yes
+  * when the server has it (Lean 4.3 does not)
+* * Goals with hypotheses and targets apart, marks of removed goals
+  * yes
+  * yes
+  * plain goal text
+* * `Try exact? here`, the scratchpad
+  * yes
+  * yes
+  * no
+* * Hovers inside the goals
+  * yes
+  * no
+  * no
+* * Declaration marks, the kernel check and the lean4lean replay, Verify
+  * yes
+  * no
+  * no
+* * The Comparator audit
+  * yes
+  * no
+  * no
+:::
+
+A feature a project's server does not answer is switched off for that project with one message
+naming the Lean version and the request, never an error; asking again (a key, a menu entry) shows
+the same message at once. A feature that needs IDEiL's own engine or lean-beam says so and names
+the project's version, for example `The scratchpad needs lean-beam (a project on Lean 4.36 or
+newer) or a project on Lean 4.35.0; this project uses Lean v4.34.1`. When the project's server
+stops checking a file — usually because one of its imports could not be built — IDEiL says so
+once, the rest of the editor keeps working, and a build or {kbd}[Cmd-R] starts it again; when a
+request makes the server's worker crash, that feature is switched off until the engine restarts.
+
+A Lake project without a `lean-toolchain` file uses the Lean version elan picks for its folder, as
+`lake build` in a terminal and VS Code do: an override set with `elan override`, a
+`lean-toolchain` in a folder above it, else elan's default toolchain (the newest installed release
+for `stable`). IDEiL only reads elan's settings; it never changes them and never downloads a
+toolchain. When that version is not 4.35.0 the project runs on its own Lean server as above, and the
+first message says the version came from elan; builds use the same version. When elan has no
+default, or names a version that is not installed, IDEiL starts no engine and no build for the
+project and says why (`engine: - (no toolchain)`).

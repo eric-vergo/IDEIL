@@ -424,6 +424,11 @@ theorems is one new file and nothing else:
 * one module per IDEiL module it is about, at the same path under `IdeilProofs/`, its namespace
   the module's name (`IdeilProofs.Core.Undo.undo_record` in `proofs/IdeilProofs/Core/Undo.lean`,
   about `Ideil.Core.Undo`); a theorem about several modules goes with the one it is mainly about;
+  the GUI shell's modules map to `Gui/` (`IdeilProofs.Gui.Mouse` is about `IdeilGui.Mouse`);
+* a private definition of the product is reached through an equation proved by `rfl` that states
+  what the public definition computes (`insertInline_eq` in `Core/Buffer.lean`), not by making it
+  public; code packed in C is stated as a Lean model of the C expression, and the docstring says
+  the model is read off the source;
 * the module docstring opens with a `# Title` (the section title of the manual's chapter "Proved
   Properties"), says what the theorems are about and lists them under `## Main statements`;
 * every theorem has a docstring that says in words what the statement proves and where the

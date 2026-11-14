@@ -22,6 +22,7 @@ import Manual.Api.Ideil.Project.ConfigDir
 import Manual.Api.Ideil.Project.DefaultTarget
 import Manual.Api.Ideil.Project.Docs
 import Manual.Api.Ideil.Project.Document
+import Manual.Api.Ideil.Project.ElanToolchain
 import Manual.Api.Ideil.Project.Engines
 import Manual.Api.Ideil.Project.Git
 import Manual.Api.Ideil.Project.Ignore
@@ -89,6 +90,8 @@ modules, with the title of each module's docstring:
   builds
 * {ref "api-Ideil.Project.Docs"}[`Ideil.Project.Docs`] — Where the IDEiL manual is
 * {ref "api-Ideil.Project.Document"}[`Ideil.Project.Document`] — Documents on disk: load and save
+* {ref "api-Ideil.Project.ElanToolchain"}[`Ideil.Project.ElanToolchain`] — The toolchain elan would
+  use for a folder
 * {ref "api-Ideil.Project.Engines"}[`Ideil.Project.Engines`] — Project-aware engine creation
 * {ref "api-Ideil.Project.Git"}[`Ideil.Project.Git`] — Git: the process side
 * {ref "api-Ideil.Project.Ignore"}[`Ideil.Project.Ignore`] — Git ignore rules for quick open
@@ -155,6 +158,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.Project.Docs}
 
 {include 1 Manual.Api.Ideil.Project.Document}
+
+{include 1 Manual.Api.Ideil.Project.ElanToolchain}
 
 {include 1 Manual.Api.Ideil.Project.Engines}
 

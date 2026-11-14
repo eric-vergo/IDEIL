@@ -30,9 +30,19 @@ tag := "api-Ideil.Engine.External.Nav-defs"
 
 {apiDecl Ideil.Engine.External.Nav.lacksMessage}
 
+{apiDecl Ideil.Engine.External.Nav.crashMessage}
+
 {apiDecl Ideil.Engine.External.Nav.switchOff}
 
+{apiDecl Ideil.Engine.External.Nav.switchOffCrashed}
+
 {apiDecl Ideil.Engine.External.Nav.busy}
+
+{apiDecl Ideil.Engine.External.Nav.crashedNow}
+
+{apiDecl Ideil.Engine.External.Nav.crashReportMs}
+
+{apiDecl Ideil.Engine.External.Nav.crashedDuring}
 
 {apiDecl Ideil.Engine.External.Nav.ask}
 

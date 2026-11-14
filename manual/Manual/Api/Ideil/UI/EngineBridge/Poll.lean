@@ -29,6 +29,8 @@ shortTitle := "UI.EngineBridge.Poll"
 tag := "api-Ideil.UI.EngineBridge.Poll-defs"
 %%%
 
+{apiDecl Ideil.UI.EngineBridge.refusalsFor}
+
 {apiDecl Ideil.UI.EngineBridge.pollNoEngine}
 
 {apiDecl Ideil.UI.EngineBridge.progressTagOf}

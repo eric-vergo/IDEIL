@@ -52,7 +52,7 @@ tag := "api-Ideil.UI.EngineBridge.Config-defs"
 
 {apiDecl Ideil.UI.EngineBridge.importGuardMessage}
 
-{apiDecl Ideil.UI.EngineBridge.foreignToolchainMessage?}
+{apiDecl Ideil.UI.EngineBridge.toolchainRefusal?}
 
 {apiDecl Ideil.UI.EngineBridge.guardEngine}
 

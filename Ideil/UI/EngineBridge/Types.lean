@@ -66,6 +66,9 @@ structure Local where
   noEngine : Bool := false
   /-- The tab has no engine because its folder is in restricted mode (`engineAllowed`). -/
   restricted : Bool := false
+  /-- The tab has no engine because its project names no toolchain and elan gives none, or one
+  that is not installed (`toolchainRefusal?`): the message. -/
+  noToolchain : Option String := none
   /-- The no-engine labels were sent for this tab (`pollNoEngine` sends them once). -/
   noEngineShown : Bool := false
   /-- The "not responding" message was shown for the engine being created. -/
@@ -125,9 +128,13 @@ structure Local where
   kernelLabelSent : Bool := false
   /-- The project info was shown (warning message, toolchain tag). -/
   projectShown : Bool := false
-  /-- ` [<toolchain>]` after the engine label when the project pins another toolchain than IDEiL's
-  (`Workspace.shortToolchain`); `""` otherwise. -/
+  /-- The tag after the engine label when the project is on another toolchain than IDEiL's: the
+  toolchain and the route (`Engine.External.Limits.routeTag`: ` [v4.34.1 · Lean server]`); `""`
+  otherwise. -/
   toolchainTag : String := ""
+  /-- The project's toolchain when it is not IDEiL's (`Workspace.shortToolchain`: `v4.34.1`); `""`
+  otherwise. The external engine's labels and refusals name it. -/
+  toolchain : String := ""
   /-- The project's setup had a warning (a failed setup, missing dependencies): the next finished
   build restarts the engine, as an import error on line 1 does. -/
   projectWarning : Bool := false
@@ -288,6 +295,9 @@ structure Shared where
   /-- The engines kept for the open documents (`Ideil.Engine.Pool`): one per document for the
   supervised engine. `engine` is the active document's member. -/
   pool : IO.Ref (Engine.Pool DocMember)
+  /-- The projects (workspace roots) whose banner (`Engine.External.Limits.banner`) was shown in
+  this run: once per project. -/
+  bannerShown : IO.Ref (Array String)
 
 /-- The engine bridge: its configuration, the refs it shares with its tasks and its UI-thread
 state. `EngineBridge.hooks` turns it into the editor's `Hooks`. -/

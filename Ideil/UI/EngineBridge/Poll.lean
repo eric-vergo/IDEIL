@@ -41,6 +41,12 @@ private def firstLine (s : String) : String :=
   | l :: _ => l
   | [] => s
 
+/-- The refusals the UI core gets for an engine of `kind` (`EngineUpdate.engineRefusals`): the
+external engine's features only IDEiL's own engines have, naming the project's `toolchain`
+(`Engine.External.Limits.ownEngineRefusals`); none for the others. -/
+def refusalsFor (kind : EngineKind) (toolchain : String) : Array (String × String) :=
+  if kind == .external then Engine.External.Limits.ownEngineRefusals toolchain else #[]
+
 /-- `poll` for a tab without an engine: say so once. -/
 def pollNoEngine (br : Bridge) (s : State) (loc : Local) : IO (Array EngineUpdate) := do
   -- no open tab needs the engine (a tab's language changed away from Lean): it is shut down
@@ -62,6 +68,7 @@ def pollNoEngine (br : Bridge) (s : State) (loc : Local) : IO (Array EngineUpdat
       br.loc.set loc
       if !r.auto then
         let what := if loc.restricted then "(restricted mode)"
+          else if loc.noToolchain.isSome then "(no toolchain)"
           else if !s.cur.lang.hasEngine then s!"({s.cur.lang.name})"
           else if s.cur.isUntitled then "(untitled: save it first)" else "(read-only)"
         nav := #[{ path := some loc.path, message := some s!"No engine for this file {what}",
@@ -71,13 +78,17 @@ def pollNoEngine (br : Bridge) (s : State) (loc : Local) : IO (Array EngineUpdat
   br.loc.set { loc with noEngineShown := true }
   -- an untitled tab gets its engine once saved
   let why := if loc.restricted then "restricted"
+    else if loc.noToolchain.isSome then "no toolchain"
     else if !s.cur.lang.hasEngine then s!"{s.cur.lang.name}"
     else if s.cur.isUntitled then "untitled"
     else if s.readOnly then "read-only" else "unreadable"
   let label := if !s.cur.lang.hasEngine && !loc.restricted then "engine: -"
     else s!"engine: - ({why})"
-  let note := if loc.restricted then s!"({Trust.refusal .engine})" else s!"({why} file; no engine)"
-  return #[{ path := some loc.path, engineLabel := some label,
+  let note := if loc.restricted then s!"({Trust.refusal .engine})"
+    else if let some w := loc.noToolchain then s!"({w})"
+    else s!"({why} file; no engine)"
+  return #[{ path := some loc.path, engineLabel := some label, message := loc.noToolchain,
+             engineRefusals := some #[],
              kernelLabel := some "kernel: -", checkLabel := some "check: -", diagnostics :=
                some #[],
              goalsText := some #[note],
@@ -109,6 +120,7 @@ def restoreDoc (cur snap : Local) : Local :=
     openCheckDone := snap.openCheckDone, kernelRetries := snap.kernelRetries,
     checkWanted := snap.checkWanted, armed := snap.armed, staleUntilIdle := snap.staleUntilIdle,
     projectShown := snap.projectShown, toolchainTag := snap.toolchainTag,
+    toolchain := snap.toolchain,
     projectWarning := snap.projectWarning, lastKernelLabel := snap.lastKernelLabel,
     lastCheckLabel := snap.lastCheckLabel }
 
@@ -336,11 +348,11 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       out := { out with kernelLabel := some "kernel: lean4lean ⟳" }
   if !loc.kernelLabelSent then
     loc := { loc with kernelLabelSent := true }
-    out := { out with kernelLabel := some (initialKernelLabel cfg loc.kind) }
+    out := { out with kernelLabel := some (initialKernelLabel cfg loc.kind loc.toolchain),
+                      engineRefusals := some (refusalsFor loc.kind loc.toolchain) }
     if cfg.checker == .off then out := { out with checkLabel := some "check: off" }
     else if loc.kind == .external then
-      out :=
-        { out with checkLabel := some "check: n/a (external)" }
+      out := { out with checkLabel := some (Engine.External.Limits.checkLabel loc.toolchain) }
     else out := { out with checkLabel := some "check: -" }
     -- a document back on its kept engine shows its labels as they were
     if let some k := loc.lastKernelLabel then out := { out with kernelLabel := some k }
@@ -498,10 +510,26 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   -- 4c. Lake project: warning, toolchain tag, build output
   if !loc.projectShown then
     if let some info ← br.sh.project.get then
+      let tc := info.toolchainTag?.getD ""
+      let route := (info.route?.map (·.name)).getD ""
       loc := { loc with projectShown := true, projectWarning := info.warning?.isSome,
-                        toolchainTag := (info.toolchainTag?.map (" [" ++ · ++ "]")).getD "" }
+                        toolchain := tc, toolchainTag := Engine.External.Limits.routeTag route tc }
+      -- the external engine's labels and refusals name the project's toolchain
+      -- (the external engine's kernel and check items never change after this)
+      if loc.kind == .external then
+        out := { out with engineRefusals := some (refusalsFor loc.kind tc),
+                          kernelLabel := some (Engine.External.Limits.kernelLabel tc) }
+        if cfg.checker != .off then
+          out := { out with checkLabel := some (Engine.External.Limits.checkLabel tc) }
       if let some w := info.warning? then
         if out.message.isNone then out := { out with message := some s!"project: {w}" }
+      else if let some b := Engine.External.Limits.banner route tc
+          ((info.ws?.map (·.elanReason)).getD "") then
+        -- once per project and run
+        let key := (info.ws?.map (·.root.toString)).getD ""
+        if out.message.isNone && !(← br.sh.bannerShown.get).contains key then
+          br.sh.bannerShown.modify (·.push key)
+          out := { out with message := some b }
   if let some r ← br.sh.build.get then
     -- `pollBuild` is shared with the no-engine path
     let (loc', d?, firstDone) ← pollBuild br s loc

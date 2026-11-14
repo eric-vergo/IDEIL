@@ -132,8 +132,9 @@ Ideil.UI.Cmd.redraw
 Some requests are *automatic*: the outline's symbols once per text version, the code actions at
 a caret that has rested, completion after `.` or the second character of a word, the hover under a
 resting pointer in the GUI. An automatic request never replaces a pending request the user asked
-for, and never goes out while a completion is pending; it waits for a free slot. With the external
-engine, which implements few of these, the bridge answers that the feature is not available.
+for, and never goes out while a completion is pending; it waits for a free slot. When the engine
+cannot answer one (an older Lean server without the request), the bridge answers it empty, without
+a message for an automatic request.
 
 : Completion ({name}`Ideil.UI.CompletionState`)
 

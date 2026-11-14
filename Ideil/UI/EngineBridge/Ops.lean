@@ -246,7 +246,8 @@ def new (cfg : Config) (path : System.FilePath) : IO Bridge := do
     verdictAnswer := ← IO.mkRef none
     supervisedFailed := ← IO.mkRef none
     blueprintInfo := ← IO.mkRef none, blueprintRoot := ← IO.mkRef none, serve := ← IO.mkRef none
-    bpSeq := ← IO.mkRef 0, bpRun := ← IO.mkRef none, pool := ← IO.mkRef {} }
+    bpSeq := ← IO.mkRef 0, bpRun := ← IO.mkRef none, pool := ← IO.mkRef {},
+    bannerShown := ← IO.mkRef #[] }
   return { cfg, sh, loc := ← IO.mkRef { path, kind := cfg.kind } }
 
 /-- A tab without an engine: read-only (go-to-definition targets), unreadable, a language without
@@ -272,8 +273,11 @@ tab as having none. -/
 def onOpen (br : Bridge) (s : State) : IO Unit := do
   let path := s.doc.path
   let restricted ← if noEngineFor s then pure false else pure !(← engineAllowed path)
-  if noEngineFor s || restricted then
-    br.loc.modify fun l => { l with path, noEngine := true, noEngineShown := false, restricted }
+  -- a project without a toolchain to run (no `lean-toolchain`, none from elan) starts nothing
+  let noToolchain ← if noEngineFor s || restricted then pure none else toolchainRefusal? path
+  if noEngineFor s || restricted || noToolchain.isSome then
+    br.loc.modify fun l =>
+      { l with path, noEngine := true, noEngineShown := false, restricted, noToolchain }
     return
   let (kind, _) ← kindFor br.cfg path (some s.buf.lines)
   let kind ← effKind br kind
@@ -288,7 +292,8 @@ every update carries `path`. Inactive tabs keep their last diagnostics as a snap
 def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
   let path := s.doc.path
   let restricted ← if noEngineFor s then pure false else pure !(← engineAllowed path)
-  let noEngine := noEngineFor s || restricted
+  let noToolchain ← if noEngineFor s || restricted then pure none else toolchainRefusal? path
+  let noEngine := noEngineFor s || restricted || noToolchain.isSome
   let l0 ← br.loc.get
   -- the document left keeps its view state beside its pooled engine, for the return
   if !l0.noEngine && (poolSharing l0.kind).isSome then
@@ -300,7 +305,8 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
     kindFor br.cfg path (some s.buf.lines)
   let kind ← effKind br kind
   br.loc.set { l0 with
-    path, kind, noEngine, restricted, noEngineShown := false, switchWanted := !noEngine,
+    path, kind, noEngine, restricted, noToolchain, noEngineShown := false,
+    switchWanted := !noEngine,
     switchMsg := msg,
     pending := false, version := 0, lastDiags := #[], goalsKey := none, openCheckDone := false,
     kernelRetries := 0,
@@ -309,7 +315,7 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
     -- the kernel and check badges belong to the previous document: re-sent
     -- (`initialKernelLabel`, `check: -`) by the next `poll`, then the new tab's check runs
     restartAt := none, kernelLabelSent := false,
-    projectShown := false, toolchainTag := "", projectWarning := false,
+    projectShown := false, toolchainTag := "", toolchain := "", projectWarning := false,
     lastDecl? := none, lastRoute? := none, lastVerdict? := none, lastProgress := none,
     -- the labels and the stale mark are the previous document's (`restoreDoc` brings a kept
     -- document's back)
@@ -322,9 +328,11 @@ def onDocChanged (br : Bridge) (_s : State) : IO Unit := do
   let now ← IO.monoMsNow
   br.loc.modify fun l => { l with pending := true, lastEditMs := now }
 
-/-- The kernel badge before any lean4lean result. -/
-def initialKernelLabel (cfg : Config) (kind : EngineKind := cfg.kind) : String :=
-  if kind == .external then "kernel: cpp (external)" else
+/-- The kernel badge before any lean4lean result; `toolchain` is the project's when it is not
+IDEiL's (`Local.toolchain`), named by the external engine's badge. -/
+def initialKernelLabel (cfg : Config) (kind : EngineKind := cfg.kind) (toolchain : String := "") :
+    String :=
+  if kind == .external then Engine.External.Limits.kernelLabel toolchain else
   match cfg.kernel with
   | .cpp => "kernel: cpp"
   | .skip => "kernel: NONE"
@@ -336,7 +344,7 @@ def onSaved (br : Bridge) (_s : State) : IO (Array EngineUpdate) := do
   if br.cfg.checker == .off then return #[{ checkLabel := some "check: off" }]
   if (← br.loc.get).noEngine then return #[]
   if (← br.loc.get).kind == .external then
-    return #[{ checkLabel := some "check: n/a (external)" }]
+    return #[{ checkLabel := some (Engine.External.Limits.checkLabel (← br.loc.get).toolchain) }]
   br.loc.modify fun l => { l with checkWanted := true }
   return #[{ checkLabel := some "check: pending" }]
 
