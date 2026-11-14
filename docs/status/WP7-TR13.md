@@ -19,8 +19,10 @@ Strict axioms (decisions 57, 58): `propext`, `Classical.choice`, `Quot.sound` on
 
 - [x] 0. worktree, symlinks, `.lake` clones (root, manual, proofs); leantex at the pinned
       `370b7f88` in all three; baseline `proofs-check.sh` PASS (56 theorems, 19 modules)
-- [ ] 1. survey
-- [ ] 2. statements
-- [ ] 3. proofs
+- [x] 1. survey (targets in the decision file once written)
+- [x] 2. statements: `319dea55` (13 files, every proof `sorry`)
+- [ ] 3. proofs: done for undo, rect, wheel, mouse and key words, colour, recipe Fix and seeds,
+      translate identity, split helpers, buffer (validity, line counts, three round trips);
+      open: scroll position, split view
 - [ ] 4. chapter, API pages, docs
 - [ ] 5. gate, main merged
