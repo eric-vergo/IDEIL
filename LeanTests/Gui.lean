@@ -153,6 +153,7 @@ import LeanTests.TexBackend
 import LeanTests.R6B5aHit
 import LeanTests.R6B5bVM
 import LeanTests.BuildVerify
+import LeanTests.FolderArg
 
 /-!
 # GUI slice tests
@@ -1159,6 +1160,9 @@ def main : IO UInt32 := units% do
   -- FX-SC begin
   LeanTests.JsonNesting.run ck  -- IDEiL's nesting cap on the JSON it reads from a project
   -- FX-SC end
+  -- FX-PV begin
+  LeanTests.FolderArg.run ck  -- the folder argument as DIR/, DIR/., ./DIR: the same keys
+  -- FX-PV end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed{← notComparableNote}"
   return if res.failed == 0 then 0 else 1

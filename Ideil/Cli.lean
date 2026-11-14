@@ -70,13 +70,11 @@ def main (args : List String) : IO UInt32 := do
     return code
   -- Verify This Build without the editor: the app around this program, or the one named
   if args.head? == some "--verify-build" then
-    let app? ← match args with
-      | [_] => Ideil.Project.BuildVerify.locate
-      | [_, a] => pure (some (System.FilePath.mk a))
+    let app? : IO (Option System.FilePath) ← match args with
+      | [_] => pure Ideil.Project.BuildVerify.locate
+      | [_, a] => pure (pure (some (System.FilePath.mk a)))
       | _ => IO.eprintln usage; return 2
-    let r ← match app? with
-      | some a => Ideil.Project.BuildVerify.check a
-      | none => pure { error? := some Ideil.Project.BuildVerify.noApp }
+    let r ← Ideil.Project.BuildVerify.job app?
     IO.println r.text
     return if r.ok then 0 else 1
   let some (flags, args) := parseArgs {} args

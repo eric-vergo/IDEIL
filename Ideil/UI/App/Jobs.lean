@@ -547,10 +547,9 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
         if now ≥ (← last.get) + 100 || p.done == p.total then
           last.set now
           pushStreamed (.app (.verifyProgress run p))
-      let r ← match ← Ideil.Project.BuildVerify.locate with
-        | some app =>
-          Ideil.Project.BuildVerify.check app emit (Ideil.Project.BuildVerify.isCancelled run)
-        | none => pure { error? := some Ideil.Project.BuildVerify.noApp }
+      -- never throws: every failure is the report's error, so the dialog always gets an answer
+      let r ← Ideil.Project.BuildVerify.job Ideil.Project.BuildVerify.locate emit
+        (Ideil.Project.BuildVerify.isCancelled run)
       return Event.app (.verifyDone run r)
     sh := { sh with jobs := sh.jobs.push t }
   | .verifyCancel run => Ideil.Project.BuildVerify.cancel run

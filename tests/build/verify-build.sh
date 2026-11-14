@@ -12,10 +12,11 @@
 #   bash tests/build/verify-build.sh
 #       the checks: a fresh test app matches (and the reference's check agrees); a flipped byte in a
 #       resource, in a program, in the shipped source and in the manual, a missing file, an extra
-#       file, a symbolic link, a changed terminal editor, a damaged manifest and a manifest naming a
-#       path outside the app are each reported, naming the file or the rule; a restamped identity is
-#       not a difference of the program (the signature check names it); the reference's check fails
-#       on each changed copy too.
+#       file, a symbolic link, a changed terminal editor (also with the app named `IDEiL.app/`,
+#       `IDEiL.app/.`, `IDEiL.app//`, `.` from inside it, or through a symbolic link), a folder that
+#       cannot be read, a damaged manifest and a manifest naming a path outside the app are each
+#       reported, naming the file or the rule; a restamped identity is not a difference of the
+#       program (the signature check names it); the reference's check fails on each changed copy too.
 # Exit status: 0 when every check passes, 1 otherwise (each failure named), 2 on bad usage.
 # Shell, not Lean: it builds the test app with the bundle step's own tools (codesign, the reference
 # script, identity.sh) and runs the built `ideil` as a user would.
@@ -99,6 +100,10 @@ fail=0
 ok() { local n="$1"; shift; if "$@"; then echo "  ok   $n"; else echo "  FAIL $n"; fail=1; fi; }
 # run DIR: `ideil --verify-build` of DIR/IDEiL.app into DIR.out, its exit status into DIR.code
 run() { IDEIL_CONFIG=off "$bin" --verify-build "$1/IDEiL.app" >"$1.out" 2>&1; echo $? >"$1.code"; }
+# runAs DIR ARG OUT: `ideil --verify-build ARG` (DIR's app named another way) into OUT.out and OUT.code
+runAs() { IDEIL_CONFIG=off "$bin" --verify-build "$2" >"$3.out" 2>&1; echo $? >"$3.code"; }
+# runIn CWD ARG OUT: `ideil --verify-build ARG` run in folder CWD into OUT.out and OUT.code
+runIn() { (cd "$1" && IDEIL_CONFIG=off "$bin" --verify-build "$2") >"$3.out" 2>&1; echo $? >"$3.code"; }
 # ref DIR: the reference's check of DIR/IDEiL.app (0 when it passes)
 ref() { python3 -I scripts/build-manifest.py check "$1/IDEiL.app" --extra "ideil=$1/ideil" >/dev/null 2>&1; }
 # variant NAME: a copy of the fresh test app (APFS clone)
@@ -145,8 +150,29 @@ variant link; ln -s /etc/hosts "$tmp/link/$R/hosts"; run "$tmp/link"
 ok "a symbolic link is reported, not followed" says "$tmp/link" "Contents/Resources/hosts: a symbolic link (not followed)"
 variant term; flip "$tmp/term/ideil" 20000; run "$tmp/term"
 ok "a changed terminal editor beside the app is reported" says "$tmp/term" "ideil (beside the app): changed"
+# the app named as shell completion writes a folder, or through its own folder: the same app
+for form in "IDEiL.app/" "IDEiL.app/." "IDEiL.app//"; do
+  runAs "$tmp/term" "$tmp/term/$form" "$tmp/term-form"
+  ok "  also when the app is named $form" says "$tmp/term-form" "ideil (beside the app): changed"
+done
+runIn "$tmp/term/IDEiL.app" . "$tmp/term-dot"
+ok "  also as . from inside the app" says "$tmp/term-dot" "ideil (beside the app): changed"
+runIn "$tmp/term" IDEiL.app/ "$tmp/term-rel"
+ok "  also as IDEiL.app/ from its folder" says "$tmp/term-rel" "ideil (beside the app): changed"
+ln -s "$tmp/term/IDEiL.app" "$tmp/term-link.app"
+runAs "$tmp/term" "$tmp/term-link.app" "$tmp/term-link"
+ok "  also through a symbolic link to the app (its real path is checked and named)" \
+  bash -c "grep -qF 'ideil (beside the app): changed' '$tmp/term-link.out' && grep -qF 'App: $(cd "$tmp/term" && pwd -P)/IDEiL.app' '$tmp/term-link.out'"
+runAs "$tmp/fresh" "$tmp/fresh/IDEiL.app/" "$tmp/fresh-slash"
+ok "a fresh test app named with a trailing slash: the terminal editor matches" \
+  bash -c "[ \"\$(cat '$tmp/fresh-slash.code')\" = 0 ] && grep -qE '^Terminal editor +matches ' '$tmp/fresh-slash.out'"
 variant noterm; rm "$tmp/noterm/ideil"; run "$tmp/noterm"
 ok "no terminal editor beside the app is not a difference" grep -qE "^Terminal editor +absent +ideil is not beside" "$tmp/noterm.out"
+
+variant locked; mkdir "$tmp/locked/$R/docs/html-multi/locked"; chmod 000 "$tmp/locked/$R/docs/html-multi/locked"
+run "$tmp/locked"; chmod 755 "$tmp/locked/$R/docs/html-multi/locked"
+ok "a folder of the manual that cannot be read: a report with the reason, no exception" \
+  bash -c "[ \"\$(cat '$tmp/locked.code')\" = 1 ] && grep -q '^This build could not be verified: .*permission denied' '$tmp/locked.out' && ! grep -q 'uncaught exception' '$tmp/locked.out'"
 
 echo "== damaged manifests"
 variant cut; python3 -I -c 'import sys; p = sys.argv[1]; d = open(p, "rb").read(); open(p, "wb").write(d[:len(d) // 2])' \

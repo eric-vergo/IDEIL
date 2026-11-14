@@ -494,6 +494,11 @@ def verifySignature (app : System.FilePath) (cancelled : IO Bool) :
   let line := ((err.splitOn "\n").filter (!·.trimAscii.isEmpty)).headD s!"exit {code}"
   return some (some (line.replace (app.toString ++ ": ") ""))
 
+/-- `s` on one line, for the report's error: its lines trimmed and joined by a space (an IO
+error names its file on a second line). -/
+def oneLine (s : String) : String :=
+  " ".intercalate ((s.splitOn "\n").map (·.trimAscii.toString) |>.filter (!·.isEmpty))
+
 /-- What the progress callback gets, and how often: every file. -/
 abbrev OnProgress := Progress → IO Unit
 
@@ -508,12 +513,11 @@ def readManifest (app : System.FilePath) (rel : String) : IO (Except String Byte
     if st.size > maxManifestBytes then return .error "too large"
     try return .ok (← readBytes p) catch e => return .error s!"cannot be read: {e}"
 
-/-- Check `app` against its manifests (see the module docstring), calling `onProgress` as files
-are hashed and stopping early when `cancelled` says so. -/
-def check (app : System.FilePath) (onProgress : OnProgress := fun _ => pure ())
-    (cancelled : IO Bool := pure false) : IO Report := do
+/-- The check of the app at `app`, a real path (`check`): the report, or an exception from a read
+that failed (`check` turns it into the report's error). -/
+def checkReal (app : System.FilePath) (onProgress : OnProgress) (cancelled : IO Bool) :
+    IO Report := do
   let base : Report := { app := app.toString }
-  unless ← isRealDir app do return { base with error? := some "there is no app at this path" }
   let plist ← readManifest app "Contents/Info.plist"
   let identity := match plist with
     | .ok b => (String.fromUTF8? (b.extract 0 1048576)).bind plistIdentity |>.getD ""
@@ -535,12 +539,14 @@ def check (app : System.FilePath) (onProgress : OnProgress := fun _ => pure ())
     | .error m => return damaged "BUILD-OUTPUTS.json" m
   -- the walk: every file the manifest lists or the app holds (never through a link)
   let skip (r : String) := r == outputsName || skipped.contains r
-  let w ← try walk app skip catch e => return { base with error? := some (toString e) }
+  let w ← try walk app skip catch e => return { base with error? := some (oneLine (toString e)) }
   let onDisk : Std.TreeMap String Unit := w.files.foldl (fun m p => m.insert p ()) {}
   let toHash := w.files.filter outputs.files.contains
   let manualDir := app / manualName
   let mw ← if ← isRealDir manualDir then some <$> walk manualDir (fun _ => false) else pure none
-  let extraPaths := outputs.extra.map fun (n, _) => (app.parent.getD ".") / n
+  -- the folder the app lies in: `app` is a real path, so its parent is that folder
+  let beside := app.parent.getD app
+  let extraPaths := outputs.extra.map fun (n, _) => beside / n
   let total := toHash.size + (mw.map (·.files.size)).getD 0 + extraPaths.size
   let bytesTotal := toHash.foldl (fun n p => n + ((outputs.files.get? p).map (·.bytes)).getD 0)
     ((mw.map (·.bytes)).getD 0 + outputs.extra.foldl (fun n (_, e) => n + e.bytes) 0)
@@ -666,5 +672,34 @@ def check (app : System.FilePath) (onProgress : OnProgress := fun _ => pure ())
   | some none => pure ()
   | some (some m) => sig := { sig.add s!"the signature: {m}" with detail := "not valid" }
   return { base with groups := gs ++ #[manual, term, sig] }
+
+/-- Check `app` against its manifests (see the module docstring), calling `onProgress` as files
+are hashed and stopping early when `cancelled` says so.
+
+The app is taken by its real path (`IO.FS.realPath`, once, before anything is read): `X.app/`,
+`X.app/.`, `X.app//`, `.` inside the app and a symbolic link to the app all check that app, the
+report names its real path, and the terminal editor is looked for in the folder that app lies in.
+Nothing is thrown: a failure while reading (a folder that cannot be listed, `codesign` that cannot
+start) is the report's `error?`, with its reason. -/
+def check (app : System.FilePath) (onProgress : OnProgress := fun _ => pure ())
+    (cancelled : IO Bool := pure false) : IO Report := do
+  let base : Report := { app := app.toString }
+  let some real ← (try some <$> IO.FS.realPath app catch _ => pure none)
+    | return { base with error? := some "there is no app at this path" }
+  let base := { base with app := real.toString }
+  unless ← isRealDir real do return { base with error? := some "there is no app at this path" }
+  try checkReal real onProgress cancelled
+  catch e => return { base with error? := some (oneLine (toString e)) }
+
+/-- Verify This Build as the shell's job runs it: the app `app?` finds (`locate` for the running
+program), checked (`check`). Nothing is thrown: an exception of `app?` itself is the report's
+`error?`, so the dialog always gets an answer. -/
+def job (app? : IO (Option System.FilePath)) (onProgress : OnProgress := fun _ => pure ())
+    (cancelled : IO Bool := pure false) : IO Report := do
+  try
+    match ← app? with
+    | some a => check a onProgress cancelled
+    | none => return { error? := some noApp }
+  catch e => return { error? := some (oneLine (toString e)) }
 
 end Ideil.Project.BuildVerify

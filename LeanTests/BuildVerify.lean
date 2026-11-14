@@ -27,7 +27,10 @@ Checks of Verify This Build (`Ideil.Project.BuildVerify`, `Ideil/UI/RunVerify.le
    by the reference, `scripts/build-manifest.py`): a fresh app matches in every group; a flipped
    byte in a copy is reported with the file; a missing and an extra file are reported; a damaged
    manifest and a path outside the app give a clear message; the app is found from a program in
-   it or from the terminal editor beside it.
+   it or from the terminal editor beside it; the app named `IDEiL.app/`, `IDEiL.app/.` or
+   `IDEiL.app//` is the same app (the terminal editor beside it is checked, the report names its
+   real path); a folder that cannot be read and an exception of the job give a report with the
+   reason, never an exception.
 
 `tests/build/verify-build.sh` runs the printed command (`ideil --verify-build`) on more changed
 copies; `tests/pty/test_verify_build.py` runs the command in the terminal editor beside a test app.
@@ -271,6 +274,39 @@ private def onApps (check : Check) : IO Unit := do
       s!"{a1} {a2} {a3}"
     let r ← checkApp (t / "nothing.app")
     check "PV4 no app at the path: a clear message" (r.error?.isSome && !r.ok) r.text
+    -- the app named with a trailing slash (shell completion of a folder): the same app, and the
+    -- terminal editor is looked for beside it, not inside it
+    let r ← checkApp ((t / "fresh/IDEiL.app").toString ++ "/")
+    check "PV4 a fresh test app named with a trailing slash: the terminal editor matches"
+      (r.ok && ((group r "Terminal editor").map (·.verdict)) == some .matches) r.text
+    let te ← variant t "term"
+    flip (te / "ideil") 20000
+    for form in ["/", "/.", "//"] do
+      let r ← checkApp ((te / "IDEiL.app").toString ++ form)
+      check s!"PV4 a changed terminal editor is reported with the app named IDEiL.app{form}"
+        (!r.ok && ((group r "Terminal editor").map (·.verdict)) == some .differs &&
+          ((group r "Terminal editor").bind (·.problems[0]?)) ==
+            some "ideil (beside the app): changed") r.text
+    let real ← IO.FS.realPath (te / "IDEiL.app")
+    let r ← checkApp ((te / "IDEiL.app").toString ++ "/.")
+    check "PV4 the report names the app's real path" (r.app == real.toString) r.app
+    -- a folder of the manual that cannot be listed: a report with the reason, from the check and
+    -- from the job, never an exception
+    let lk ← variant t "locked"
+    let locked := lk / res / "docs/html-multi/locked"
+    IO.FS.createDir locked
+    discard <| IO.Process.output { cmd := "chmod", args := #["000", locked.toString] }
+    let r ← try checkApp (lk / "IDEiL.app") catch e => pure { error? := some s!"THROWN {e}" }
+    let j ← Ideil.Project.BuildVerify.job (pure (some (lk / "IDEiL.app")))
+    discard <| IO.Process.output { cmd := "chmod", args := #["755", locked.toString] }
+    check "PV4 a manual folder that cannot be read: the check reports why, it does not throw"
+      (!r.ok && r.lines[0]!.startsWith "This build could not be verified: permission denied" &&
+        !(r.error?.getD "").startsWith "THROWN") r.text
+    check "PV4 a manual folder that cannot be read: the job's report says why"
+      (!j.ok && j.lines[0]!.startsWith "This build could not be verified: permission denied") j.text
+    let j ← Ideil.Project.BuildVerify.job (throw (IO.userError "no executable path"))
+    check "PV4 an exception of the job itself is the report's error (the dialog's answer)"
+      (j.error? == some "no executable path") j.text
   finally
     discard <| IO.Process.output { cmd := "rm", args := #["-rf", t.toString] }
 

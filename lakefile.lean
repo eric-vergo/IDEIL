@@ -1050,3 +1050,6 @@ test_libs
   | KeptEnginesTests KeptEngines  -- a kept tab: its text, its key, its kind, Stop Trusting
   | JsonNestingTests JsonNesting  -- IDEiL's nesting cap on the JSON it reads from a project
   -- FX-SC end
+  -- FX-PV begin
+  | FolderArgTests FolderArg  -- the folder argument as DIR/, DIR/., ./DIR: the same keys
+  -- FX-PV end
