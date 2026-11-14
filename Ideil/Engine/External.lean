@@ -33,7 +33,10 @@ toolchains); they differ only in the server's arguments and in the extra request
 
 Every request goes through `call` (or `callDoc` for one about the current document) and has a
 deadline: when it passes the request is cancelled with `$/cancelRequest` and the answer is
-`Reply.timeout`. The server's error answers keep their code (`Reply.error`): `callDoc` retries once
+`Reply.timeout`. Every write has one too (`Client.Link.watchWrites`): a frame the server has not
+taken within `Client.writeDeadlineMs` (it stopped reading its input) kills the server, which is
+then reported as exited; the blocked write fails at once, so neither the other writers nor a
+restart or the quit wait for it. The server's error answers keep their code (`Reply.error`): `callDoc` retries once
 when the server says the document changed meanwhile (`contentModified`). A dead server answers
 nothing: its exit is reported through `status.lastError` and pending requests fail at once;
 `restart` respawns it.
@@ -114,6 +117,9 @@ structure Config where
   /-- Asked before every server start, the first and every restart: it throws when no server
   may start now (the folder's workspace trust), after the old server was killed. -/
   gate : IO Unit := pure ()
+  /-- How long (ms) one frame may wait for the server to take it before the server is stopped
+  (`Client.Link.watchWrites`). -/
+  writeDeadlineMs : Nat := Client.writeDeadlineMs
 
 /-- The connection to one server: its `Client.Link` (generation, liveness, exit code), the child
 and the parent's end of its stdin. -/
@@ -275,7 +281,8 @@ def send (st : State) (msg : JsonRpc.Message) : IO Unit := do
   let some c ← st.conn.get | return
   st.client.write c.toLink
     (c.stdin.writeAll (Client.lspFrame (toJson msg).compress).toUTF8)
-    fun e => st.lastError.set (some s!"write to {st.cfg.label} failed: {e}")
+    -- the first reason stays (a server stopped for not reading fails the blocked write too)
+    fun e => st.lastError.modify (·.orElse fun _ => some s!"write to {st.cfg.label} failed: {e}")
 
 /-- Sends a notification. -/
 def notify {α : Type} [ToJson α] (st : State) (method : String) (params : α) : IO Unit :=
@@ -634,6 +641,10 @@ def kill (st : State) : IO Unit := do
       try c.child.kill catch _ => pure ()
     try c.stdin.close catch _ => pure ()
 
+/-- Why a server that stopped reading its input was stopped (`Client.Link.watchWrites`). -/
+def stoppedReadingNote (label : String) (ms : Nat) : String :=
+  s!"{label} stopped reading its input (a message waited {ms} ms), so it was stopped"
+
 /-- Spawns the server (through `Ideil.Rt.IO.spawn`) and performs the `initialize` handshake. -/
 def spawn (st : State) : IO Unit := do
   kill st
@@ -653,6 +664,12 @@ def spawn (st : State) : IO Unit := do
   st.conn.set (some c)
   -- reaped by the waiter (`Child.wait` forgets it for the app's exit, `Ideil.Rt.Signal`)
   c.watchExit child.wait
+  -- a server that stops reading its input is killed once a frame has waited for it too long
+  c.watchWrites (deadlineMs := st.cfg.writeDeadlineMs) do
+    -- the exit report ends with the stderr tail: the reason is its last line
+    st.client.pushTail s!"IDEiL: {stoppedReadingNote st.cfg.label st.cfg.writeDeadlineMs}"
+    st.lastError.set (some (stoppedReadingNote st.cfg.label st.cfg.writeDeadlineMs))
+    try child.kill catch _ => pure ()
   st.client.stderrTail.set #[]
   Client.background (readerLoop st c stdout)
   Client.background (stderrLoop st stderr)
@@ -840,9 +857,15 @@ def waitIdle (st : State) (timeoutMs : Nat) : IO Bool := do
     | _ => if ← moved then continue else return false
   return false
 
-/-- The orderly LSP shutdown (`Client.stop`): `shutdown`, `exit`, then the kill. -/
+/-- The orderly LSP shutdown (`Client.stop`): `shutdown`, `exit`, then the kill; the kill alone
+while a frame is being written (the server may have stopped reading, and the quit never waits for
+the write lock). -/
 def shutdown (st : State) : IO Unit := do
   let some c ← st.conn.get | return
+  -- a write in progress (a server that may have stopped reading) is not waited for
+  if (← c.writingSince.get).isSome then
+    kill st
+    return
   Client.stop (some c.toLink)
     (do
       let _ ← call st "shutdown" Json.null Client.shutdownReplyMs

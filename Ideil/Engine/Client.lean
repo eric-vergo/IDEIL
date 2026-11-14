@@ -29,7 +29,8 @@ message type it decodes) and its own document state; this module holds the rest 
 Threading: the UI thread sends and awaits, one dedicated task per child reads its output (and
 resolves promises), one reads its stderr, one waits for its exit. Everything shared is an
 `IO.Ref` or behind `Client.writeLock`; nothing here blocks except `await`, `Link.awaitExit` and
-`stop`, each bounded by a deadline.
+`stop`, each bounded by a deadline, and `write`, bounded by `Link.watchWrites` where an engine
+starts it (the child is killed when one frame takes longer than `writeDeadlineMs`).
 
 The engines differ in ways this module leaves to them (each adapter's docstrings say why): how
 ids look on the wire (`RequestID` / `Nat`, via `toId`), whether a request to a dead child is
@@ -171,11 +172,14 @@ structure Link where
   exitCode : IO.Ref (Option UInt32)
   /-- Set when the child's stderr reached its end (for engines that wait for the whole tail). -/
   stderrDone : IO.Ref Bool
+  /-- When the frame being written to the child started (`IO.monoMsNow`); `none` while no write
+  runs (`write`, read by `watchWrites`). -/
+  writingSince : IO.Ref (Option Nat)
 
 /-- A fresh `Link` for generation `gen`: alive, not exited. -/
 def Link.new (gen : Nat) : IO Link :=
   return { gen, alive := ← IO.mkRef true, exitCode := ← IO.mkRef none,
-           stderrDone := ← IO.mkRef false }
+           stderrDone := ← IO.mkRef false, writingSince := ← IO.mkRef none }
 
 /-- Starts the waiter task: `wait` for the child, then record its exit code (255 when `wait`
 throws). -/
@@ -183,6 +187,26 @@ def Link.watchExit (l : Link) (wait : IO UInt32) : IO Unit :=
   background do
     let code ← try wait catch _ => pure 255
     l.exitCode.set (some code)
+
+/-- How long (ms) one frame may take to be written before the child counts as dead
+(`watchWrites`): a child that reads its input takes a frame of megabytes in far less. -/
+def writeDeadlineMs : Nat := 10000
+
+/-- Starts the write watch of `l`: every 250 ms, while `l` is alive, a frame that has been
+written for longer than `deadlineMs` (the child stopped reading its input, and the pipe is full)
+marks `l` dead and runs `onStuck` (which kills the child: the blocked write then fails at once and
+frees the write lock, so the other writers, a restart and the quit go on). -/
+def Link.watchWrites (l : Link) (onStuck : IO Unit) (deadlineMs : Nat := writeDeadlineMs) :
+    IO Unit :=
+  background do
+    repeat
+      IO.sleep 250
+      unless ← l.alive.get do break
+      if let some t ← l.writingSince.get then
+        if (← IO.monoMsNow) ≥ t + deadlineMs then
+          l.alive.set false
+          try onStuck catch _ => pure ()
+          break
 
 /-- Waits (polling every 10 ms) until the child's exit code is known, and with `stderr` also
 its stderr has ended, or `ms` have passed. -/
@@ -307,12 +331,17 @@ def inFlight (cl : Client Id Resp) : IO Bool :=
   return !(← cl.pending.get).isEmpty
 
 /-- Writes one frame with `act` under the write lock, unless the child is no longer alive. A
-failed write marks it dead and hands the error to `onError` (the reader reports the exit). -/
+failed write marks it dead and hands the error to `onError` (the reader reports the exit). While
+`act` runs, `Link.writingSince` says since when, so `watchWrites` can end a write the child does
+not take. -/
 def write (cl : Client Id Resp) (l : Link) (act : IO Unit) (onError : IO.Error → IO Unit) :
     IO Unit := do
   unless ← l.alive.get do return
   try
-    cl.writeLock.atomically (m := IO) act
+    cl.writeLock.atomically (m := IO) do
+      unless ← l.alive.get do return
+      l.writingSince.set (some (← IO.monoMsNow))
+      try act finally l.writingSince.set none
   catch e =>
     l.alive.set false
     onError e
@@ -335,8 +364,11 @@ def endOfOutput (cl : Client Id Resp) (l : Link) (current : IO Bool) (ms : Nat)
   l.alive.set false
   if ← current then
     l.awaitExit ms stderr
-    report (← l.exitCode.get) (← cl.tailText)
-    cl.failPending why
+    -- a restart while the exit code was awaited made another child current: its requests and
+    -- its error state are not this child's to end
+    if ← current then
+      report (← l.exitCode.get) (← cl.tailText)
+      cl.failPending why
 
 /-- Ends the client's use of a child: `detach` (the engine forgets its connection), the child is
 no longer alive, `signal` (the engine's kill, closing its pipes), every pending request fails

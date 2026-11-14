@@ -258,9 +258,62 @@ def realMissingRoute (check : Check) : IO Unit := do
   finally
     discard <| (IO.FS.removeDirAll dir).toBaseIO
 
+/-- A stand-in server that answers `initialize` and then never reads its input again. -/
+def deafPy : String := "import sys, json, time
+inp, out = sys.stdin.buffer, sys.stdout.buffer
+n = None
+while True:
+    line = inp.readline()
+    if not line: sys.exit(0)
+    line = line.strip()
+    if not line: break
+    if line.startswith(b'Content-Length:'): n = int(line[15:])
+m = json.loads(inp.read(n))
+b = json.dumps({'jsonrpc': '2.0', 'id': m['id'], 'result': {'capabilities': {}}}).encode()
+out.write(b'Content-Length: %d\\r\\n\\r\\n' % len(b) + b); out.flush()
+time.sleep(600)
+"
+
+/-- A server that stops reading its input: a frame larger than the pipe never goes out, so the
+write's deadline stops the server; the write, a request, closing a document and the quit all end
+in bounded time, the stop is reported, and a restart starts a new server. -/
+def deafServer (check : Check) : IO Unit := do
+  let dir ← Ideil.Rt.IO.createTempDir
+  try
+    let py ← LeanTests.R6B3Client.writePy dir "deaf" deafPy
+    let st ← External.start { cwd := some dir, goalTimeoutMs := 1000, leanCmd := py,
+                              writeDeadlineMs := 1500 }
+    let eng := External.Nav.extend st (External.engineOf st)
+    let big := String.join (List.replicate 20000 "def x := 1 -- padding padding padding\n")
+    let f := dir / "Big.lean"
+    let (_, openMs) ← timed (eng.openDoc f big)
+    let s1 ← eng.status
+    check "deaf server: a frame it never takes is given up at the write deadline, the server stopped"
+      (openMs < 4000 && (s1.lastError.any (has · "stopped reading its input")))
+      s!"{openMs} ms {s1.lastError}"
+    let (_, hms) ← timed (eng.hoverAt ⟨0, 4⟩)
+    let (_, cms) ← timed (eng.closeDoc f)
+    check "deaf server: then a request and closing a document answer at once"
+      (hms < 1500 && cms < 500) s!"{hms} {cms} ms"
+    let pid1 := (← eng.status).label
+    eng.restart
+    let s2 ← eng.status
+    check "deaf server: Restart Engine starts a new server"
+      (s2.label != pid1 && s2.lastError.isNone) s!"{pid1} -> {s2.label} {s2.lastError}"
+    -- the quit while a frame is stuck: no orderly shutdown through the blocked pipe
+    let t ← IO.asTask (prio := .dedicated) (eng.openDoc f big)
+    IO.sleep 300
+    let (_, qms) ← timed eng.shutdown
+    let _ := t.get
+    check "deaf server: the quit while a write is stuck does not wait for it" (qms < 1000)
+      s!"{qms} ms"
+  finally
+    discard <| (IO.FS.removeDirAll dir).toBaseIO
+
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
   fake check
+  deafServer check
   realMissingRoute check
 
 end LeanTests.WorkerStop
