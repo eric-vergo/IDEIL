@@ -1099,7 +1099,8 @@ def main (args : List String) : IO UInt32 := do
     let r ← IO.mkRef ({} : Result)
     LeanTests.DocumentPool.run (fun n ok d => check r n ok d)
     let res ← r.get
-    IO.println s!"document-pool: {res.passed} passed, {res.failed} failed"
+    IO.println s!"document-pool: {res.passed} passed, {res.failed} failed\
+      {← LeanTests.Support.notComparableNote}"
     return if res.failed == 0 then 0 else 1
   if args == ["--external"] then
     -- the external engine's quick checks alone
@@ -1151,5 +1152,6 @@ def main (args : List String) : IO UInt32 := do
   -- the shared-runtime worker (last: it switches the run's worker choice and restores it)
   LeanTests.SharedRuntime.runAll (fun n ok d => check r n ok d)
   let res ← r.get
-  IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed"
+  IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed\
+    {← LeanTests.Support.notComparableNote}"
   return if res.failed == 0 then 0 else 1

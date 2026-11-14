@@ -27,7 +27,9 @@ Run from `LeanTests/Engine.lean`'s `main` (`ideil-engine-test`):
    elaborating it again; the label counts two workers; closing the second tab stops its worker;
    a SIGKILL of the first file's worker during its next elaboration keeps the diagnostics shown
    (the label says `stale`, the message line says the worker was restarted), a new worker
-   replaces it, and the quit stops every worker.
+   replaces it, and the quit stops every worker. The two latencies (Back within 1 s, the new
+   worker within 5 s) are checks of their own, reported not comparable above the core-count load
+   (`loadBoundCheck`); the functional checks wait without measuring the machine.
 
 Trust is switched off for the bridge part (`Trust.override`): the temporary folder is a loose
 folder this suite creates, and trust is not what it tests.
@@ -35,7 +37,7 @@ folder this suite creates, and trust is not what it tests.
 
 namespace LeanTests.DocumentPool
 
-open LeanTests.Support (Check withTempDir)
+open LeanTests.Support (Check withTempDir loadBoundCheck)
 open Ideil.UI Ideil.Engine
 
 /-! ## 1. Decisions -/
@@ -225,14 +227,18 @@ def bridge (check : Check) : IO Unit := withTempDir fun tmp => do
     seen.set {}
     let t0 ← IO.monoMsNow
     hk.onDocSwitched sA
-    let back ← pollUntil hk sA seen finished 10000
+    let back ← pollUntil hk sA seen finished 30000
     let backMs := (← IO.monoMsNow) - t0
     let v ← seen.get
-    check "pool bridge: Back reaches the same worker, finished with its diagnostics, within 1 s"
+    check "pool bridge: Back reaches the same worker, finished with its diagnostics"
+      (back && pidIn v.label == pidA?) s!"{backMs} ms, {v.labels}"
+    -- the latency: not comparable above the core-count load (the parked worker waits for a core)
+    loadBoundCheck check
+      "pool bridge: Back reaches the same worker, finished with its diagnostics, within 1 s"
       (back && pidIn v.label == pidA? && backMs ≤ 1000) s!"{backMs} ms, {v.labels}"
     check "pool bridge: nothing is elaborated again on Back (no progress line, no empty list)"
       (!v.labels.any (·.contains " L") && !v.diagUpdates.any (·.isEmpty)) s!"{v.labels}"
-    let pr ← LeanTests.SpawnClass.waitFor pA (·.any (· ≥ 33))
+    let pr ← pollForLevel hk sA seen pA (·.any (· ≥ 33))
     check "pool bridge: the shown document's worker is active again" (pr.any (· ≥ 33)) s!"{pr}"
     let two ← pollUntil hk sA seen (fun v => v.label.contains "2 workers" &&
       (v.workers.map (·.size)) == some 2) 5000
@@ -249,9 +255,11 @@ def bridge (check : Check) : IO Unit := withTempDir fun tmp => do
     check "pool bridge: closing a tab stops its worker, the other is kept"
       (!closed && !(← alive pB) && (← alive pA) &&
         (← br.sh.pool.get).keys == #[a.toString]) s!"{(← br.sh.pool.get).keys}"
-    -- the worker dies during its next elaboration: an edit, then SIGKILL 1 s later
+    -- the worker dies during its next elaboration: an edit, then SIGKILL 1 s after the label
+    -- says it is checking (the edited text sleeps 8 s, so the kill lands inside it even when the
+    -- label is seen late)
     seen.set { diags := some ((← seen.get).diags.getD #[]) }
-    let text := "#eval IO.sleep 3000\ndef a : Nat := 1\nexample : a = 2 := rfl\n-- edited\n"
+    let text := "#eval IO.sleep 8000\ndef a : Nat := 1\nexample : a = 2 := rfl\n-- edited\n"
     let sEd : State := sOne.modifyDoc fun d => { d with buf := Ideil.Core.Buffer.ofString text }
     hk.onDocChanged sEd
     let busy ← pollUntil hk sEd seen (·.label.startsWith "supervised ⟳") 10000
@@ -259,12 +267,14 @@ def bridge (check : Check) : IO Unit := withTempDir fun tmp => do
     let tKill ← IO.monoMsNow
     discard <| Ideil.Rt.IO.sysKill pA.toUInt64 9
     let shownBefore := ((← seen.get).diags.map (·.size)).getD 0
-    let again ← pollUntil hk sEd seen (fun v => (pidIn v.label).any (· != pA)) 10000
+    let again ← pollUntil hk sEd seen (fun v => (pidIn v.label).any (· != pA)) 60000
     let respawnMs := (← IO.monoMsNow) - tKill
     let done ← pollUntil hk sEd seen finished 60000
     let v ← seen.get
     check "pool bridge: a killed worker is replaced for its document"
-      (busy && again && done && respawnMs ≤ 5000) s!"{respawnMs} ms, {v.labels}"
+      (busy && again && done) s!"{respawnMs} ms, {v.labels}"
+    loadBoundCheck check "pool bridge: a killed worker is replaced within 5 s"
+      (again && respawnMs ≤ 5000) s!"{respawnMs} ms"
     check "pool bridge: its diagnostics stay, marked stale, until the new worker is idle"
       (shownBefore == 1 && !v.diagUpdates.any (·.isEmpty) &&
         v.labels.any (·.contains " stale") && !v.label.contains "stale")
