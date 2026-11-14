@@ -110,10 +110,12 @@ asks the same question.
 
 {cmd}[Workspace: Manage Trust…] on a restricted folder asks again. On a trusted one it opens the
 *Workspace Trust* dialog: what is on for the folder, the trusted folders that cover it (a parent
-folder's record included), and {menu}[Stop Trusting] and {menu}[Close] (Close is selected).
+folder's record included; each folder once, also when the folder and the active file are in the
+same Lake project), and {menu}[Stop Trusting] and {menu}[Close] (Close is selected).
 {menu}[Stop Trusting] removes those records and says "Stopped trusting <name>: restricted mode":
-the folder's engines stop, a running build is cancelled, its site stops, and the banner shows
-(without the prompt). If the trust file cannot be written the message line says "Could not remove
+at once, whatever tab is shown, every engine worker and Lean server of the folder stops (those of
+hidden tabs too), a running build is cancelled, its site stops, and the banner shows (without the
+prompt). If the trust file cannot be written the message line says "Could not remove
 the trust: no trust file is set, or it cannot be written".
 
 Trust is checked again whenever an engine starts, restarts (by {cmd}[Lean: Restart Engine] or by
@@ -308,11 +310,16 @@ written and read back. For any other tab with unsaved changes it asks: "No recov
 written for a.lean.", the reason, and "Your changes will be lost if you don't save them.", with
 {menu}[Save All], {menu}[Discard] and {menu}[Cancel] ({kbd}[Cmd-Q] again discards, {kbd}[Cmd-S]
 saves them all). Discard keeps the other tabs' copies. When no copy can be written at all (the
-folder cannot be written, the disk is full), the quit asks about every unsaved tab. The
-scratchpad's input line is asked about only then: the question names "the Scratchpad's input" after
-the tabs, and the quit asks also when no tab is unsaved. An empty input, a page's code in it, and
-recovery copies switched off by choice are not asked about. {menu}[Save All] saves the tabs (the
-input cannot be saved) and stays; {menu}[Discard] quits.
+folder cannot be written, the disk is full), the quit asks about every unsaved tab.
+
+The Scratchpad's input line is kept in a recovery copy too. When its copy is not current (copies
+are on but cannot be written), the question names it after the tabs ("Unsaved changes in a.lean,
+the Scratchpad's input."), and the quit asks also when no tab is unsaved. An empty input, a page's
+code in it, and recovery copies switched off by choice are not asked about. {menu}[Save All] saves
+the tabs (the input cannot be saved) and stays; {menu}[Discard] quits.
+
+{kbd}[Cmd-Q] while a dialog is open closes the dialog unanswered and quits, as VS Code does with
+its own dialogs: at once when the recovery copies are current, else through the quit question.
 
 If a command is still running in the terminal panel, {kbd}[Cmd-Q] asks first, since quitting ends
 it. Before quitting, IDEiL saves the window's layout and the project's session.

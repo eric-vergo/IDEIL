@@ -361,7 +361,9 @@ once. {cmd}[Blueprint: Open Site Generated from Code] opens the generated site i
 with a Verso blueprint too.
 
 - *Home* says what the site covers and lists the modules that are not built yet.
-- One chapter per module, starting with the module's docstrings, one node per declaration:
+- One chapter per module, starting with the module's docstrings (HTML-like text in them is shown
+  as written; `$…$`, `$$…$$` and Verso's `` $`…` `` and `` $$`…` `` are typeset), one node per
+  declaration:
   theorems are numbered as theorems, everything else as definitions. Each node shows its Lean side:
   the signature, the docstring (as Markdown), the source (folded) highlighted with a hover on each
   constant (its signature and docstring), where it is defined (a link to GitHub when the project is
@@ -388,9 +390,12 @@ with a Verso blueprint too.
   generates, IDEiL builds the challenge module (`lake build` of the module `comparator.json` names,
   else `Comparator.Challenge`, when its source exists), so the card always compares a challenge
   built from its current source. When that build fails or cannot run, the card reads "Not
-  compared: the challenge module could not be built." with the module and the reason, and the
-  message line after generating ends with "; the headline was not compared (…)". Without a
-  challenge there is no card, and when the comparison cannot be made the card says why.
+  compared: The challenge module has not been built. (<module>: <why>)", and the message line
+  after generating ends with "; the headline was not compared (…)". Without a challenge there is
+  no card, and when the comparison cannot be made the card says why. The challenge module itself
+  is left out of the site's chapters and counts (its `sorry`s are there by design) and its
+  solution is counted; the front page lists it as skipped, "the Comparator challenge, sorry by
+  design".
 - The `lean:` links open the declaration in the editor, the toolbar's `Lean` button lists the
   page's declarations (read again whenever the site is rebuilt), and
   {cmd}[Blueprint: Reveal in Blueprint] goes from the cursor to the node.
@@ -399,8 +404,10 @@ The site follows the build: when a Lake build ends while it is shown, IDEiL chec
 module was built again (or the README, the licence or a Lean file the Project Stats page counts
 changed) the page gets the *out of date* banner, the site is generated again from the changed
 modules, and the open pages reload where they were. The site is also out of date when a file its
-informal statements were read from changes (a leanblueprint TeX file, as soon as it is saved; a
-Verso blueprint's manifest, HTML cache or front page) or when the generator changes (an update of
+informal statements were read from changes (a leanblueprint TeX file, as soon as it is saved: a
+saved file of the project that is not a Lean file, such as a TeX statement, the README or the
+licence, is checked two seconds after the last save while the site is shown; a Verso blueprint's
+manifest, HTML cache or front page) or when the generator changes (an update of
 the app, the project's VersoBlueprint rebuilt); the banner then says "the informal statements'
 source changed: <file>" or "the site generator changed". A stale site opened with
 {cmd}[Blueprint: Open] shows the regenerating banner on its pages. A check's answer generates the
@@ -410,7 +417,13 @@ site again in the background only while it is shown.
 {cmd}[Blueprint: Rebuild (force)] from every module, and {cmd}[Blueprint: Build and Serve] serves it
 (generated first when there is none). Two generations of one project never run at once: the second
 waits for the first. A Rebuild (force) while a generation runs says "Blueprint: Rebuild (force) runs
-once the running generation ends" and then runs forced, also when the running one failed. A folder
+once the running generation ends" and then runs forced, also when the running one failed. A
+generation that finds another generation of the same site running, in this window or another
+IDEiL, shows "Blueprint: waiting for another generation of this site (process N (program));
+Build: Cancel stops waiting" and starts when that one ends; {cmd}[Build: Cancel]
+({menu}[Lean ▸ Cancel Build]) stops the wait ("Blueprint: stopped waiting for the other
+generation; this site was not generated"). A generation ended by a kill, a crash or a quit never
+blocks the next one. `ideil-engine --code-site` prints the same wait on its error output. A folder
 that is a path package of a Lake workspace (such as a project's library kept in its own folder)
 shows the workspace's generated site.
 
@@ -478,11 +491,31 @@ documentation page ({cmd}[Go: Open Documentation]), or any address you give
   keeps its state. The window's {menu}[Dock] button ({cmd}[View: Dock Web Page]) puts it back into
   the focused editor group, and closing the window closes the tab.
 
-A link to another site opens in your web browser, so the tab stays on its pages. A page's `lean:`
-links and its links to other sites act only when you click them: IDEiL acts on such a link only
-just after a press of yours in that page, one link per press, and opens at most three other sites'
-pages from one tab in ten seconds (beyond that a message says it ignored the rest). A page's own
-script cannot open your browser or move the editor by itself. With the page
+A link to another site opens in your web browser, so the tab stays on its pages; so do a page's
+script or refresh that goes to another site, and a page that asks for a new window. A page's
+`lean:` links and its links to other sites act only when you click them: IDEiL acts on such a link
+only just after a press of yours in that page, one link per press, and opens at most three other
+sites' pages from one tab in ten seconds (beyond that a message says it ignored the rest). A
+page's own script cannot open your browser or move the editor by itself.
+
+What a link may do depends on where its page comes from:
+
+- *Open in Scratchpad* acts only on the pages of the books that come with IDEiL
+  ({ref "scratchpad"}[The Scratchpad]).
+- `lean:` links, which open a declaration or a source file, act on IDEiL's own pages: this manual,
+  the bundled books, a blueprint site and a site generated from code.
+- On any other page, an internet page or a local file, neither acts, and the message says so: "Only
+  IDEiL's own pages (its manual and books, a blueprint site) can open files: this page's link was
+  ignored".
+
+Only `http`, `https` and `mailto` addresses are opened outside IDEiL; any other is refused ("Not
+opened: a vnc: address (only http, https and mailto addresses are opened outside IDEiL)"). A
+pressed `mailto:` link, also one with a target, opens in your mail application ("Opening mailto:…
+in the browser") and the tab shows its page again; a page script's `mailto:` navigation without a
+press does nothing. A page that tries to load another kind of address in the tab is refused and the
+tab shows its page again ("The page tried to load a data: address in the tab; only http and https
+pages load there"). A redirect of the address you opened is followed, a local file may link to
+other local files, and {menu}[Open in Browser] opens `http` and `https` pages only. With the page
 focused, {kbd}[Cmd-C], {kbd}[Cmd-V], {kbd}[Cmd-A] and {kbd}[Cmd-F] (find in the page) work on the
 page, while {kbd}[Cmd-W], {kbd}[Cmd-Q] and the other menu keys still reach IDEiL.
 {cmd}[View: Close Web View] (or {kbd}[Cmd-W]) closes the tab.
