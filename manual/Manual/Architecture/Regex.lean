@@ -72,8 +72,10 @@ a short message meant for the find bar's count area (`missing )`, `nothing to re
 Matching is case-sensitive or not by a flag; case-insensitive matching folds ASCII, Latin-1 and
 basic Greek letters ({name}`Ideil.Core.foldCase`), which covers the identifiers of Lean source
 without pulling in Unicode's case tables. {name}`Ideil.Core.Regex.hasUpperLiteral` implements
-*smart case*: a pattern is case-sensitive when it names an uppercase letter outside an escape, so
-`\W` or `À` do not count.
+*smart case*: a pattern is case-sensitive when it names a capital outside an escape, and a capital
+is exactly what {name}`Ideil.Core.foldCase` changes ({name}`Ideil.Core.isCapital`: an ASCII,
+Latin-1 or basic Greek capital), so smart case and folding agree; `\W` does not count, and a
+letter folding does not change (a Cyrillic or mathematical capital) is matched exactly.
 
 *Whole word* is a compile flag too. It wraps the pattern in two edge tests built on
 {name}`Ideil.Core.isIdentChar` — Lean identifier characters, so `_`, `'`, subscripts and Greek

@@ -75,8 +75,11 @@ element finds the command with SubVerso's declaration lookup: by name, then by t
 records, then by the enclosing name, so that a structure's field leads to the structure. Three
 rules keep an excerpt equal to the code:
 
-* when the page is built, the element checks that the command's text holds the source file's text
-  at the declaration's range, and fails with "run the docs build" when the JSON is older;
+* when the page is built, the element compares the command with the source file's text at the
+  range Lean records now (`Lean.findDeclarationRanges?` of the name, of its owner, or of a name its
+  command defines), exactly: only blank lines and line comments may come before it; it fails with
+  "run the docs build" when the JSON is older, and when Lean records no range (the pure comparison
+  is `commandMatches`);
 * the docs build makes Lake elaborate the quoting pages again whenever a JSON changed, since Lake
   tracks a page's source and imports but not the files its elements read;
 * a page that quotes a module with no JSON yet fails, leaving the module's name for the docs build,
