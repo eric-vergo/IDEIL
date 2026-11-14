@@ -337,6 +337,13 @@ private def thFixOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) :
   ThRecipe.run ck
   ThRecipeJobs.run ck
   ThRecipeJobs.runScenes ck
+  V2Theme.run ck
+  ThDesigner.run ck
+  ThCheck.run ck
+  ThImport.run ck
+  ThHeader.run ck
+  ThPair.run ck
+  if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThBudget.timing ck
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)

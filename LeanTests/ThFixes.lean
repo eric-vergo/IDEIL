@@ -23,6 +23,8 @@ Run from `LeanTests/Gui.lean`'s `main` (and alone with `IDEIL_THFIX_ONLY=1`):
    (the theme's text where it sets one, else white or black, whichever reads);
 5. Contrast High: IDEiL Dark and IDEiL Light have no contrast failure at High, as at Normal, in
    the terminal, the GUI in cells and the pixel GUI; their Normal themes are unchanged;
+6. an import's line counts the contrast problems the Check page lists (measured on the imported
+   theme's scenes), `…` until they are measured, never the import's own count of declared pairs;
 -/
 
 namespace ThFixes
@@ -253,6 +255,28 @@ where
   /-- `ThemePreview.specHash .ideilLight` as recorded before chrome.accent was solved as text. -/
   normalLight : UInt64 := 12909883661200814675
 
+/-! ## The import's count -/
+
+/-- An imported theme in the preview: the import line says `contrast problems …` until the scenes
+are measured, then the Check page's count (the measured failures), not the import's own count. -/
+def importCountChecks (ck : Check) : IO Unit := do
+  let s0 := designer .dark2026 (w := 220)
+  let rep : ThemeImportReport :=
+    { name := "QA Dark", file := "qa-dark-color-theme.json", keysRead := 22, slotsSet := 26,
+      slotsDefault := 162, contrast := 99 }
+  let sp := { ThemeSpec.darkModern with name := "QA Dark" }
+  let (s1, _) := s0.startImport sp rep
+  let before := ThemeEditor.toolbarInfo s1 220 none
+  let s2 := go s1 []
+  let fs := (ThemeEditor.failuresNow? s2).getD #[]
+  let after := ThemeEditor.toolbarInfo s2 220
+  let check := ThemeEditor.failuresOn fs .check
+  ck "import: the line counts the measured contrast problems, the Check page's, once measured"
+    ((before.splitOn "contrast problems …").length > 1 &&
+      (after.splitOn s!"· {fs.size} contrast problem").length > 1 &&
+      (after.splitOn "99 contrast").length == 1 && check.size == fs.size && fs.size > 0)
+    s!"before '{before}' after '{after}' ({fs.size} measured, {check.size} on the Check page)"
+
 /-- Every check of this module that needs no timing. -/
 def run (ck : Check) : IO Unit := do
   undoChecks ck
@@ -260,5 +284,6 @@ def run (ck : Check) : IO Unit := do
   reachChecks ck
   controlChecks ck
   highChecks ck
+  importCountChecks ck
 
 end ThFixes

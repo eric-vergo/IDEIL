@@ -279,7 +279,8 @@ def previewChecks (ck : Check) : IO Unit := do
   ck "TH8: the header shows Accept, Cancel and the counts; no recipe job runs meanwhile"
     (ThemeEditor.tools s1 140 == #[(1, "[Accept]", .accept), (10, "[Cancel]", .cancel)] &&
       (ThemeEditor.toolbarInfo s1 400).startsWith
-        s!"Import \"Sample Night\" (sample-color-theme.json): {rep.summary}" &&
+        s!"Import \"Sample Night\" (sample-color-theme.json): \
+          {rep.summary ((ThemeEditor.failuresNow? s1).map (·.size))}" &&
       -- narrower, a shorter form that fits whole
       (ThemeEditor.toolbarInfo s1 80).startsWith "Import \"Sample Night\"" &&
       ThemeEditor.infoX s1 80 + (ThemeEditor.toolbarInfo s1 80).length ≤ 80 &&
