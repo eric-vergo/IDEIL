@@ -45,7 +45,25 @@ Decision: `docs/decisions/WP7-FX16a-small-trust-web.md`.
       self-test), QA10-DOC502 (docstring), the 64 KiB head (431 when its end arrived too;
       ServeHardening +2), the busy mark after a lost report (cleared; engine scratch lane +1, fails
       without the fix).
-- [ ] 10. API pages regenerated; light gate; main merged.
+- [x] 10. API pages regenerated (`94232d72`); main (`91db8396`) merged (`83a453d3`; BUGS.md: both
+      sides kept). Light gate after the merge: `lake build --wfail` (default targets) and `ideil
+      ideil-gui ideil-test ideil-gui-test ideil-engine-test ideil-engine ideil-fuzz ideil-product
+      ideil-gui-product` green; stub units F12Round5, R6D4Source, WebLinkSource, TrustFixes,
+      TrustPrompt, T1bHarness, ServeHardening, DocsBooks, M1Dialogs, FAFixes, HotExit 491/0;
+      `IDEIL_UNSAVED_ONLY` 47/0; `ideil-engine-test --scratch` 35/0, `--auto-blueprint` 48/0; engine
+      lane misc 35/0; hidden flows `t1b.sh mailto gate hotexit-quit` PASS; pty test_unsaved_work,
+      test_hot_exit 18 OK; style, brand, purity, layer, local_headers, trust-suites,
+      toolchain-suites, gui-flow-check (+ self-test), product-check static PASS; api-coverage
+      `--update` and purity-doc: no change after the merge.
+
+## Notes
+
+- The external-engine lanes and `oldtc` were not run (FX-ENb's). `misc`'s dead-server row failed on
+  this branch before the merge and passes after it (FX-ENb's rewrite).
+- Not in this package (FX16b): QA10-QATR1-04 (C1 controls in the GUI editor), QA10-QATR1-06 (hair
+  space in names).
+- The pty test the QA notes suggested for QA10-QATR1-05 (`ideil <proj> <proj>/A.lean`) is not added; the
+  reducer checks in TrustFixes cover the dialog and the answer.
 
 ## Docs to write
 
