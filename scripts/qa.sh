@@ -15,7 +15,8 @@
 # stderr go to `<stage>.log` and `<stage>.stderr.log` (a child's stderr cannot split a PASS / FAIL line).
 # The stub suite runs as IDEIL_GUI_SHARDS (4) shards `gui-<k>` that share out its units, and its timing checks in
 # `gui-timing` under the machine-wide timing lock: a failure there while the load stays above IDEIL_TIMING_MAX_LOAD
-# (default: the core count) is `gui-timing=ok(not comparable: <checks>)` (docs/decisions/WP7-FX9-gate-speed.md).
+# (default: the core count) is `gui-timing=ok(not comparable: <checks>)` (docs/decisions/WP7-FX9-gate-speed.md);
+# the unit suite's timing checks likewise in `unit-timing`.
 # A retry covers a failed check that depends on timing (a wait that ran out under load), not a stage that ran past its
 # limit for lack of headroom: every limit is at least 1.5 times the longest run seen beside other gates
 # (docs/decisions/WP7-FX6-stage-limits.md, WP7-FX9-gate-speed.md), so `ok(retried)` means a check failed. The
@@ -93,7 +94,10 @@ T=()
 # tstage <name> <secs> <cmd...>: queue a test stage (the serial run runs it at once).
 tstage() { if [ $SERIAL = 1 ]; then stage "$@"; else T+=("$(printf '%q ' "$@")"); fi; }
 if [ $FAILED -eq 0 ]; then
-  tstage unit 120 ./.lake/build/bin/ideil-test
+  # the unit suite (LeanTests/Unit.lean, units as the stub suite's): its untimed units, then its timing units in
+  # unit-timing, one after the other under the machine-wide timing lock, not comparable above IDEIL_TIMING_MAX_LOAD
+  tstage unit 120 env IDEIL_TEST_SHARD=1/1 ./.lake/build/bin/ideil-test
+  tstage unit-timing 120 env IDEIL_TEST_SHARD=timing ./.lake/build/bin/ideil-test
   stage gui-test-build 600 lake build --wfail ideil-gui-test
   # the stub suite (docs/decisions/WP7-FX9-gate-speed.md): GUI_SHARDS shards that share out its untimed units
   # as they go (LeanTests/Support/Units.lean: each unit runs in the shard that claims it first, the costliest
@@ -207,7 +211,7 @@ if [ ${#T[@]} -gt 0 ]; then
   # the long stages first; the heavy ones (several processes or builds each) at most IDEIL_TEST_HEAVY at once; gui-timing
   # once every other stage has started and few still run (scripts/par.py)
   python3 -I scripts/par.py --logs "$LOG_DIR/par" --title qa --first pty,docs,auto-blueprint,engine-unit,provenance,doc-check,feature-coverage \
-    --heavy pty,docs,auto-blueprint,engine-unit,provenance --late gui-timing --no-slot pty "$jobs" >"$LOG_DIR/par.out" 2>&1
+    --heavy pty,docs,auto-blueprint,engine-unit,provenance --late gui-timing,unit-timing --no-slot pty "$jobs" >"$LOG_DIR/par.out" 2>&1
   # every untimed unit of the stub suite ran in a shard (the shards claimed them all), and the unit times for the
   # next run's order
   gui_logs=(); for k in $(seq 1 "$GUI_SHARDS"); do gui_logs+=("$LOG_DIR/gui-$k.log"); done
@@ -217,7 +221,7 @@ if [ ${#T[@]} -gt 0 ]; then
   for n in "${names[@]}"; do
     st="$(awk -F'\t' -v f="$n" '$1 == f { print $2 }' "$LOG_DIR/par/summary.tsv")"
     log="$LOG_DIR/$n.log"
-    case "$n" in unit|gui-[0-9]*|gui-timing|engine-unit|th-provenance) retry=1 ;; *) retry=0 ;; esac  # TH14: th-provenance
+    case "$n" in unit|unit-timing|gui-[0-9]*|gui-timing|engine-unit|th-provenance) retry=1 ;; *) retry=0 ;; esac  # TH14: th-provenance
     if [ "$st" != ok ] && [ $retry = 1 ]; then  # the test binaries' timing checks are load-sensitive: once more, alone
       echo "== $n: failed under load ($st), once more alone"; cp "$log" "$LOG_DIR/$n.first.log"
       # round 6 F-6: the first attempt's stderr (the test binaries' FAIL lines) is kept too, and the
@@ -255,7 +259,7 @@ fi
 stage crashdump 300 bash scripts/crashdump-check.sh compare "$LOG_DIR/crashdump.before"  # round 6 X1
 
 # the results in the serial run's order (the build stages ran before the parallel test stages)
-ORD=(build unit-build unit gui-test-build $(for k in $(seq 1 "$GUI_SHARDS"); do echo "gui-$k"; done) gui-timing th-provenance purity brand-selftest brand crashdump-selftest home-guard-selftest qa-retry-selftest docs-selftest
+ORD=(build unit-build unit unit-timing gui-test-build $(for k in $(seq 1 "$GUI_SHARDS"); do echo "gui-$k"; done) gui-timing th-provenance purity brand-selftest brand crashdump-selftest home-guard-selftest qa-retry-selftest docs-selftest
   engine-unit-build engine-unit style doc-check abbrev-sync theme-sync icon-sync dmg-art-sync dmg-layout dmg-build menu-check-guard feature-coverage pty docs crashdump)
 SORTED=()
 for o in "${ORD[@]}"; do for r in "${RESULTS[@]}"; do [ "${r%%=*}" = "$o" ] && SORTED+=("$r"); done; done
