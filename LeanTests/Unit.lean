@@ -3603,9 +3603,11 @@ def run (r : IO.Ref Result) : IO Unit := do
   let (sb2, _) := sb1.update (.tick 6)
   check r "U7: cached answers finish at once" (sb2.comparator?.isNone && sb2.message.startsWith "✓")
   -- the external engine: the message, and the diff still opens
-  let (se1, _) := Command.comparatorAudit.run { sa with engineLabel := "external ✓" }
+  let refusal := "Comparator: Audit needs a project on Lean 4.35.0"
+  let (se1, _) := Command.comparatorAudit.run
+    { sa with engineLabel := "external ✓", engineRefusals := #[("Comparator: Audit", refusal)] }
   let (se2, _) := se1.update (.tick 1)
-  check r s!"U7: external engine message: {se2.message}" (se2.message == Comparator.needsEngine &&
+  check r s!"U7: external engine message: {se2.message}" (se2.message == refusal &&
     se2.cur.kind.isDiff && se2.comparator?.isNone)
   -- the pair: the active file's sibling, else the scan
   let sp0 := State.ofDoc (docOf "/w/x.lean" "") 80 24

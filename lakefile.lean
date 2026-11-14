@@ -868,6 +868,9 @@ test_libs
   -- EN3 begin
   | ExternalNavTests ExternalNav  -- navigation over the LSP client: both routes, Beam's extras
   -- EN3 end
+  -- EN4 begin
+  | OtherToolchainsTests OtherToolchains  -- other toolchains: messages, elan's toolchain, hardening
+  -- EN4 end
   -- BP3 begin
   | AutoBlueprintTests AutoBlueprint  -- the auto-blueprint extractor (`ideil-engine-test`)
   | AutoBlueprintUiTests AutoBlueprintUi  -- Blueprint: Extract from Code (`ideil-gui-test`)

@@ -104,8 +104,8 @@ def toolchainRefusal? (path : System.FilePath) : IO (Option String) := do
 /--
 Engine guards for the embedded and supervised engines, used by both mains and on every tab
 switch. A project on another toolchain gets the external engine, without a message here: the
-bridge says what that means once per project (`Engine.External.Limits.banner`). The embedded engine past
-`maxImports` gets the external engine. A file with more than `IDEIL_EMBEDDED_MAX_LINES` lines
+bridge says what that means once per project (`Engine.External.Limits.banner`). The embedded
+engine past `maxImports` gets the external engine. A file with more than `IDEIL_EMBEDDED_MAX_LINES` lines
 (default 10000, 0 = no limit) is opened with the external engine. A file with `#eval` follows
 `IDEIL_EVAL_GUARD`: `warn` (default) stays embedded and says so once, `external` uses the
 external engine (a deep recursion there aborts only a `lean` child, and Ctrl-R stops a runaway

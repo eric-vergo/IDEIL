@@ -60,6 +60,12 @@ the toolchain is IDEiL's own (`toolchain` empty: `lean --server`). -/
 def serverName (toolchain label : String) : String :=
   if toolchain.isEmpty then label else s!"{leanOf toolchain}'s server"
 
+/-- How the messages name the server's worker for the open file: `the Lean v4.8.0 worker for this
+file`, or `the worker of lean --server` for IDEiL's own toolchain (`toolchain` empty). -/
+def workerName (toolchain label : String) : String :=
+  if toolchain.isEmpty then s!"the worker of {label} for this file"
+  else s!"the {leanOf toolchain} worker for this file"
+
 /-- The one-time message when the server answers `method` with "method not found": `feature` is
 switched off for this server. `toolchain` is the project's (empty: IDEiL's own, then the server is
 named by `label`). -/
@@ -70,14 +76,13 @@ def serverLacks (feature toolchain label method : String) : String :=
 /-- The one-time message when a request for `feature` crashed the server's worker for the file: the
 feature is off until the engine restarts. -/
 def crashedOn (feature toolchain label : String) : String :=
-  s!"{feature} is off until the engine restarts: it crashed {serverName toolchain label}'s \
-    worker for this file"
+  s!"{feature} is off until the engine restarts: it crashed {workerName toolchain label}"
 
-/-- The engine error while the server's worker for the file is crashed (the server reports it with
-a `fatalError` progress; the worker starts again on the next edit or restart). -/
+/-- The note when the server reports its worker for the file crashed (a `fatalError` progress):
+the server runs on, and the worker starts again on the next edit or restart. -/
 def workerCrashed (toolchain label : String) : String :=
-  s!"{serverName toolchain label}'s worker for this file crashed (a bug or a stack overflow in \
-    Lean); it starts again on the next edit"
+  s!"{(workerName toolchain label).capitalize} crashed (a bug or a stack overflow in Lean); it \
+    starts again on the next edit"
 
 /-- The features only IDEiL's own engine has: each needs the elaborator's environments or info trees
 in IDEiL's own process, which Lean's language server keeps to itself. -/

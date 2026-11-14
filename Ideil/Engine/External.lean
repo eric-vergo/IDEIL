@@ -43,9 +43,9 @@ is marked `crashed`, one note says so (`Limits.workerCrashed`), and the next edi
 made with `recover`) sends the document again, which starts a new worker; the server itself keeps
 running, so this is no engine error. A file worker that is killed (by the system, or a crash Lean's
 watchdog does not see) leaves no error and no notification: the server keeps the requests for that
-document and never answers them. A request made with `recover := true` that reaches its deadline therefore re-sends its
-document (`resend`: the same text as a new version), which makes the server start a new worker;
-at most once per `recoverEveryMs`.
+document and never answers them. A request made with `recover := true` that reaches its
+deadline therefore re-sends its document (`resend`: the same text as a new version), which makes
+the server start a new worker; at most once per `recoverEveryMs`.
 
 The navigation requests of both routes (`Ideil.Engine.External.Nav`) and Beam's own
 (`Ideil.Engine.Beam`) are functions over `State` that build their parameters with `docPosParams`

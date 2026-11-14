@@ -9,8 +9,8 @@ import Ideil.Project.ConfigDir
 /-!
 # The toolchain elan would use for a folder
 
-A Lake project with no `lean-toolchain` file runs, from a terminal or under VS Code, on the toolchain
-elan picks for its folder. IDEiL picks the same one, so that its engine and its builds agree with
+A Lake project with no `lean-toolchain` file runs, from a terminal or under VS Code, on the
+toolchain elan picks for its folder. IDEiL picks the same one, so that its engine and its builds agree with
 `lake build` in a terminal (which would otherwise rebuild the project with another Lean each time).
 It only *reads* elan's state: its settings file and its `toolchains/` folder. It never runs `elan`,
 never changes its default or its overrides, and never asks the network.
@@ -23,15 +23,16 @@ elan's order, for a folder `d` (`forDir`):
 3. `default_toolchain` in `$ELAN_HOME/settings.toml`.
 
 A name without an origin (`v4.8.0`, `stable`) is `leanprover/lean4`'s. A channel (`stable`, `beta`,
-`nightly`) names no fixed version: online, elan asks for the newest release and installs it; IDEiL
-takes the newest one installed (`resolveChannel`), what elan uses when it cannot ask. A toolchain elan
-names but that is not installed is reported by the caller; so is a folder for which elan names none.
+`nightly`) names no fixed version: online, elan asks for the newest release and installs it;
+IDEiL takes the newest one installed (`resolveChannel`), what elan uses when it cannot ask. A
+toolchain elan names but that is not installed is reported by the caller; so is a folder for which
+elan names none.
 
 ## Main definitions
 
 * `ElanSettings`, `parseSettings`: the two keys of elan's `settings.toml` IDEiL reads.
 * `normalise`, `resolveChannel`: a toolchain name as its folder under `toolchains/` spells it.
-* `Pick`, `forDir`: elan's choice for a folder, and why.
+* `Pick`, `pickFor`, `forDirIn`, `forDir`: elan's choice for a folder, and why.
 -/
 
 namespace Ideil.Project.ElanToolchain
@@ -45,8 +46,8 @@ structure ElanSettings where
   deriving Repr, Inhabited, BEq
 
 /-- The value of a TOML basic string starting just after its opening quote in `cs`, and the rest
-after its closing quote (escapes `\"`, `\\`, `\n`, `\t`; others kept as written); `none` when it does
-not close. -/
+after its closing quote (escapes `\"`, `\\`, `\n`, `\t`; others kept as written); `none` when it
+does not close. -/
 def basicString (cs : List Char) : Option (String × List Char) :=
   let rec go : List Char → String → Option (String × List Char)
     | [], _ => none
@@ -183,18 +184,17 @@ def pickFor (dir : System.FilePath) (s : ElanSettings) (installed : Array String
     return pickOf t "elan's default" installed
   | none => return .error "elan has no default toolchain"
 
-/-- elan's choice for folder `dir`, read from elan's home (`Ideil.Rt.elanHome?`): its settings, its
-installed toolchains, `ELAN_TOOLCHAIN`, the `lean-toolchain` files above `dir` (`pickFor`); the
+/-- elan's choice for folder `dir` with elan's home at `home` and `ELAN_TOOLCHAIN` set to `env?`:
+its settings, its installed toolchains, the `lean-toolchain` files above `dir` (`pickFor`); the
 folder is tried as given and, when it differs, as its real path (elan records overrides by real
-path). Without an elan home: `elan is not installed`. -/
-def forDir (dir : System.FilePath) : IO Pick := do
-  let some home ← Ideil.Rt.elanHome? | return .error "elan is not installed"
+path). A home with neither settings nor toolchains: `elan is not installed`. -/
+def forDirIn (home : System.FilePath) (env? : Option String) (dir : System.FilePath) :
+    IO Pick := do
   let settingsFile := home / "settings.toml"
   let installed ← try Ideil.Rt.IO.listDir (home / "toolchains") catch _ => pure #[]
   if !(← Ideil.Rt.IO.fileExists settingsFile) && installed.isEmpty then
     return .error "elan is not installed"
   let s := parseSettings (← try Ideil.Rt.IO.readFile settingsFile catch _ => pure "")
-  let env? ← Ideil.Rt.IO.getEnv "ELAN_TOOLCHAIN"
   let read (d : System.FilePath) : IO (Option String) := do
     let f := d / "lean-toolchain"
     if ← Ideil.Rt.IO.fileExists f then
@@ -205,5 +205,11 @@ def forDir (dir : System.FilePath) : IO Pick := do
     { s with overrides := s.overrides.map fun (k, t) => (if k == real.toString then dir.toString
                                                          else k, t) }
   pickFor dir s' installed env? read
+
+/-- elan's choice for folder `dir`, from elan's home (`Ideil.Rt.elanHome?`: `ELAN_HOME`, else
+`~/.elan`) and `ELAN_TOOLCHAIN` (`forDirIn`). Without a home: `elan is not installed`. -/
+def forDir (dir : System.FilePath) : IO Pick := do
+  let some home ← Ideil.Rt.elanHome? | return .error "elan is not installed"
+  forDirIn home (← Ideil.Rt.IO.getEnv "ELAN_TOOLCHAIN") dir
 
 end Ideil.Project.ElanToolchain
