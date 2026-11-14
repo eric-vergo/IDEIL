@@ -1037,4 +1037,5 @@ test_libs
   -- FX-TR1 end
   -- FX-SC begin
   | KeptEnginesTests KeptEngines  -- a kept tab: its text, its key, its kind, Stop Trusting
+  | JsonNestingTests JsonNesting  -- IDEiL's nesting cap on the JSON it reads from a project
   -- FX-SC end

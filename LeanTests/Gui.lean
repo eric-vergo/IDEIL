@@ -83,6 +83,7 @@ import LeanTests.UnsavedWork
 import LeanTests.WorkspaceTrust
 import LeanTests.WebJumpTrust
 import LeanTests.WebLinkSource
+import LeanTests.JsonNesting
 import LeanTests.TrustPrompt
 import LeanTests.InvisibleChars
 import LeanTests.ProductBuild
@@ -1121,6 +1122,9 @@ def main : IO UInt32 := units% do
   -- FX-TX begin
   LeanTests.MathEdges.noDrops ck  -- no frame of the run dropped an op from the op store
   -- FX-TX end
+  -- FX-SC begin
+  LeanTests.JsonNesting.run ck  -- IDEiL's nesting cap on the JSON it reads from a project
+  -- FX-SC end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed{← notComparableNote}"
   return if res.failed == 0 then 0 else 1

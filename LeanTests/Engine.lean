@@ -1072,10 +1072,10 @@ def embeddedScratchGuardTests (r : IO.Ref Result) : IO Unit := do
 /-- Runs every engine test group and prints the totals; the exit code is 1 on any failure.
 `--lake-reuse-probe FILE…` runs the open-to-engine probe instead (`LeanTests.LakeReuseProbe`);
 `--scratch` only the scratchpad's checks; `--document-pool` only the document pool's checks
-(`LeanTests.DocumentPool`); `--kept-engines` only the kept tabs' checks (`LeanTests.KeptEngines`); `--lake-reuse` only the
-reused Lake lookup's (`LeanTests.LakeReuse`);
-`--header-diags` only the header's diagnostics across edits (`LeanTests.HeaderDiags`); `--embedded-refusal` only the embedded engine's refusal of precompiled
-code (`LeanTests.EmbeddedRefusal`); `--shared-runtime`
+(`LeanTests.DocumentPool`); `--kept-engines` only the kept tabs' checks (`LeanTests.KeptEngines`);
+`--lake-reuse` only the reused Lake lookup's (`LeanTests.LakeReuse`); `--header-diags` only the
+header's diagnostics across edits (`LeanTests.HeaderDiags`); `--embedded-refusal` only the embedded
+engine's refusal of precompiled code (`LeanTests.EmbeddedRefusal`); `--shared-runtime`
 only the shared-runtime worker's (`LeanTests.SharedRuntime`); `--lake-setup` only
 the checks of what Lake's file setup gives the engines (`LeanTests.LakeServerSetup`); `--external`
 only the external engine's and the client's (`LeanTests.ExternalEngine`, `LeanTests.R6B3Client`);

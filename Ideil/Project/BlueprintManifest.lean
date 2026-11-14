@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Lean.Data.Json
 import Ideil.Rt.IO
+import Ideil.Project.JsonCap
 
 /-!
 # The blueprint manifest, for Reveal's fallback
@@ -59,7 +60,7 @@ def splitHref (href : String) : String × String :=
 
 /-- `(page, anchor)` of the node declaring `name` in a manifest's text. -/
 def nodeOf (manifest : String) (name : String) : Option (String × String) := do
-  let j ← (Json.parse manifest).toOption
+  let j ← (JsonCap.parse manifest).toOption
   let e ← (arr j "previews").find? fun e =>
     str e "facet" == "statement" && !(str e "kind").isEmpty && (declNames e).contains name
   return splitHref (str e "href")
@@ -79,7 +80,7 @@ def nodeViewId (label : String) : String := "node=" ++ label
 its statement entry, as `(nodeViewId label, names)` in graph order, each node once; nodes
 without declarations are left out. -/
 def graphNodeDecls (manifest : String) : Array (String × Array String) := Id.run do
-  let some j := (Json.parse manifest).toOption | return #[]
+  let some j := (JsonCap.parse manifest).toOption | return #[]
   let previews := arr j "previews"
   let mut out : Array (String × Array String) := #[]
   for g in arr j "graphs" do

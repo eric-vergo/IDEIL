@@ -138,7 +138,8 @@ def start (dir : System.FilePath) : IO (State × EngineBridge.Bridge × Hooks ×
 
 /-- Whether what is shown for `s`'s tab is its own text's: the engine holds the tab's text and the
 diagnostics shown are that text's (one error exactly when it has `1 = 2`), with the idle mark. -/
-def shownIsBuffer (s : State) (held : IO.Ref String) (seen : IO.Ref Shown) : IO (Bool × String) := do
+def shownIsBuffer (s : State) (held : IO.Ref String) (seen : IO.Ref Shown) :
+    IO (Bool × String) := do
   let text := EngineBridge.stateText s
   let v ← seen.get
   let want := if (text.splitOn "1 = 2").length > 1 then 1 else 0
@@ -261,7 +262,8 @@ def stableKey (check : Check) : IO Unit := do
   IO.FS.createDirAll dir
   let a := dir / "A.lean"
   let errs (n : Nat) : String :=
-    "def a : Nat := 1\n" ++ String.join ((List.range n).map fun i => s!"example : a = {i + 2} := rfl\n")
+    "def a : Nat := 1\n" ++
+      String.join ((List.range n).map fun i => s!"example : a = {i + 2} := rfl\n")
   IO.FS.writeFile a (errs 1)
   IO.FS.writeFile (dir / "B.md") "notes\n"
   let sA : State := { docs := #[← load a, ← load (dir / "B.md")], active := 0, cols := 120,

@@ -78,8 +78,9 @@ def poolKey (kind : EngineKind) (abs : System.FilePath) (root? : Option System.F
 symbolic links resolved, and for a file that does not exist, deleted, moved or renamed outside
 IDEiL, its nearest existing folder's real path followed by the rest), so `/tmp/p` and
 `/private/tmp/p` (a tab opened by name and one reached by Go to Definition) share one engine, and a
-file that goes away keeps its key. Computed once per path and kept in `Shared.keys` while a tab holds it (`poolUpkeep` drops the
-others), so a document's key, and with it its engine, stays the same for the life of its tab. -/
+file that goes away keeps its key. Computed once per path and kept in `Shared.keys` while a tab
+holds it (`poolUpkeep` drops the others), so a document's key, and with it its engine, stays the
+same for the life of its tab. -/
 def docKey (br : Bridge) (path : System.FilePath) : IO System.FilePath := do
   let abs ← Project.absolutize path
   if let some k := (← br.sh.keys.get)[abs.toString]? then return k
@@ -190,7 +191,8 @@ workspace is re-pointed at `path` (`openDoc`, a fresh elaboration, or an `update
 has that document open: `switchKeepsDoc`); else the old engine is shut down and a new one created
 (`Lean.initSearchPath` is process-global, so one embedded engine follows the tab). -/
 def switchOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : String)
-    (version : Nat := 0) (gen : Option Nat := none) : Option Engine.Engine → IO Unit := fun eng? => do
+    (version : Nat := 0) (gen : Option Nat := none) :
+    Option Engine.Engine → IO Unit := fun eng? => do
   let root ← poolRoot path
   let abs ← Project.absolutize path
   -- the active engine of a pooled kind leaves the front: kept, with its project
