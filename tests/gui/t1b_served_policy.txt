@@ -1,0 +1,22 @@
+# The content policy of IDEiL's site server (Ideil/Project/Serve.lean `contentPolicy`; tests/gui/t1b.sh flow `policy`):
+# the fake blueprint project of tests/fixtures/blueprint/mkproj.sh with tests/fixtures/web/served-policy.html as its
+# built site, opened by Blueprint ▸ Open and so served by the in-process server. The page tries an inline handler
+# attribute (also one set later through the DOM), a script address, an image, a script and plug-in content from
+# another origin, a frame (of its own site: no frame at all), a script element inserted later, a base address and a
+# form post elsewhere; it records what ran in its title and the policy's refusals (`securitypolicyviolation`) in
+# `window.v`. Nothing runs or loads.
+resize 140 40
+wait 1500
+menu Blueprint Open
+expect 20000 webtabs ~ 1 http://127.0.0.1:
+expect 20000 page 1 title ~ policy done
+expect page 1 title = policy done h=0 j=0 ext=0 ins=0
+expect page 1 js ['img-src','script-src-attr','script-src-elem','object-src','frame-src','base-uri'].every(d => window.v.includes(d)) = true
+# the form was not sent (the page is still the one served), the clicks by the harness run nothing either
+wait 1500
+expect page 1 title = policy done h=0 j=0 ext=0 ins=0
+web 1 click #hc
+web 1 click #j
+expect page 1 js window.h + window.j + window.ins = 0
+expect page 1 js window.v.includes('form-action') = true
+quit

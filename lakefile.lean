@@ -989,3 +989,6 @@ test_libs
   -- FE16 begin
   | WorkspaceSymbolsTests WorkspaceSymbols WorkspaceSymbolsEngine  -- Go to Symbol in Workspace
   -- FE16 end
+  -- FX-BP begin
+  | ServePolicyTests ServePolicy  -- the content policy of every response of the site server
+  -- FX-BP end

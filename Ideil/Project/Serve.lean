@@ -7,6 +7,8 @@ import Std.Data.HashMap
 import Ideil.Core.Hex
 import Ideil.Core.Url
 import Ideil.Core.Path
+import Ideil.Rt.SharedRuntime
+import Ideil.Term.Base64
 
 /-!
 # In-process static site server
@@ -33,6 +35,7 @@ below applies to each mounted site against its own root.
 * `listen`, `Server.stop`, `Server.url`: one server on a port, unregistered.
 * `start`, `get?`, `stop`, `stopAll`: the keyed servers of the process.
 * `parseRequest`, `admitted`, `stripToken`, `resolvePath`, `parseRange`: the pure request handling.
+* `contentPolicy`, `inlineScriptHashes`, `policyFor`: the content policy of every response.
 * `FS`, `FS.disk`, `locate`, `respond`: the answer, over a file system given as a record (the disk
   in the app, a model in proofs and tests).
 
@@ -57,6 +60,9 @@ below applies to each mounted site against its own root.
   and closed (`Connection: close`).
 * `GET` and `HEAD`; `Range: bytes=a-b | a- | -n` gives 206 with `Content-Range` (unsatisfiable:
   416); content types by extension (`contentType`).
+* What a page may do. Every response carries the content policy `contentPolicy` (defence in
+  depth, in `head`, so no answer leaves without it); a page's policy names the hashes of the inline
+  script elements it is served with (`inlineScriptHashes`), the only inline script that runs.
 
 `LeanTests/ServeHardening.lean` tests the checks over a model and against a real server (links out
 of the root, `Host`, `Origin`, the token, the connection cap); `LeanTests/B8Web.lean` the rest.
@@ -224,10 +230,168 @@ def contentType (name : String) : String :=
   | "txt" | "md" | "lean" => "text/plain; charset=utf-8"
   | _ => "application/octet-stream"
 
-/-- A response head. -/
-def head (code : Nat) (reason : String) (headers : List (String × String)) : String :=
+/-! ### The content policy -/
+
+/-- The Content-Security-Policy every response of the server carries, defence in depth for every
+site IDEiL serves (the manual, the books, blueprint sites, sites generated from code), with
+`scriptHashes` the `'sha256-…'` sources of the inline script elements of the page it answers with
+(`inlineScriptHashes`; none for anything else). What it allows, directive by directive:
+
+* `default-src 'self'`: a page loads nothing from outside its own site (the server's origin,
+  `127.0.0.1` and the site's own port), images, fonts, styles, fetches and workers included;
+* `script-src 'self' 'wasm-unsafe-eval' <hashes>`: script runs from the site's own files and from
+  the inline script elements the page was served with, nothing else: an inline script inserted
+  later and a script address (`javascript:` URL) run nowhere; WebAssembly may be compiled (the
+  dependency graph lays itself out in the page with it);
+* `script-src-attr 'none'`: no inline event-handler attribute runs, on any element;
+* `style-src 'self' 'unsafe-inline'`: the site's style sheets and inline styles (the pages and their
+  typeset formulas set styles inline; a style loads nothing from elsewhere, `default-src` applies);
+* `object-src 'none'`: no plug-in content;
+* `base-uri 'self'`: a page's base address stays in its site (the pages set it to the site's root);
+* `form-action 'none'`: no form is sent anywhere;
+* `frame-src 'none'`, `frame-ancestors 'none'`: no frame in a page, and no page in a frame.
+
+The choice of each directive, measured on every kind of site in IDEiL's web view, is
+`docs/decisions/WP7-FX-BP-content-policy.md`. -/
+def contentPolicy (scriptHashes : List String := []) : String :=
+  let scripts := " ".intercalate (["'self'", "'wasm-unsafe-eval'"] ++ scriptHashes)
+  s!"default-src 'self'; script-src {scripts}; script-src-attr 'none'; \
+    style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'none'; \
+    frame-src 'none'; frame-ancestors 'none'"
+
+/-- The byte `b` in ASCII lower case. -/
+def lowerByte (b : UInt8) : UInt8 := if 65 ≤ b && b ≤ 90 then b + 32 else b
+
+/-- Whether the ASCII lower-case bytes `p` occur in `bs` at `i`, ASCII case ignored. -/
+def bytesAt (bs : ByteArray) (i : Nat) (p : ByteArray) : Bool := Id.run do
+  if bs.size < i + p.size then return false
+  for k in [0:p.size] do
+    if lowerByte (bs[i + k]?.getD 0) != p[k]?.getD 0 then return false
+  return true
+
+/-- The first `i ≥ start` at which the ASCII lower-case text `pat` occurs in `bs`, ASCII case
+ignored (`bytesAt`), if any. -/
+def findBytes (bs : ByteArray) (pat : String) (start : Nat) : Option Nat := Id.run do
+  let p := pat.toUTF8
+  let first := p[0]?.getD 0
+  for i in [start:bs.size] do
+    if lowerByte (bs[i]?.getD 0) == first && bytesAt bs i p then return some i
+  return none
+
+/-- The attributes of a start tag's text after its name, as (name in ASCII lower case, value):
+`a="x"`, `a='x'`, `a=x` and `a` (empty value). -/
+def tagAttrs (s : String) : List (String × String) :=
+  go s.toList s.length []
+where
+  /-- One attribute per step; `fuel` bounds the steps (each consumes a character at least). -/
+  go : List Char → Nat → List (String × String) → List (String × String)
+    | [], _, acc | _, 0, acc => acc.reverse
+    | c :: cs, fuel + 1, acc =>
+      if c.isWhitespace || c == '/' then go cs fuel acc else
+      let all := c :: cs
+      let name := all.takeWhile fun x => !x.isWhitespace && x != '=' && x != '/' && x != '>'
+      let rest := (all.drop (max name.length 1)).dropWhile Char.isWhitespace
+      let key := (String.ofList name).toLower
+      match rest with
+      | '=' :: r =>
+        let r := r.dropWhile Char.isWhitespace
+        let (v, after) := match r with
+          | q :: r2 =>
+            if q == '"' || q == '\'' then
+              let v := r2.takeWhile (· != q)
+              (v, r2.drop (v.length + 1))
+            else
+              let v := r.takeWhile fun x => !x.isWhitespace && x != '>'
+              (v, r.drop v.length)
+          | [] => ([], [])
+        go after fuel ((key, String.ofList v) :: acc)
+      | _ => go rest fuel ((key, "") :: acc)
+
+/-- Whether a script element with the attributes `attrs` holds script a page would run inline: it
+has no `src`, and its `type` is absent, empty, `module`, `importmap` or a JavaScript type (a data
+block of another type runs nothing and needs no hash). -/
+def runsInline (attrs : List (String × String)) : Bool :=
+  !(attrs.any (·.1 == "src")) &&
+    match attrs.lookup "type" with
+    | none => true
+    | some ty =>
+      let ty := ty.trimAscii.toString.toLower
+      ty.isEmpty || ty == "module" || ty == "importmap" ||
+        ["javascript", "ecmascript", "jscript", "livescript"].any fun k => (ty.splitOn k).length > 1
+
+/-- `bs` with its line ends as an HTML parser leaves them in a script's text: CR LF and a lone CR
+become LF. -/
+def normalizeNewlines (bs : ByteArray) : ByteArray := Id.run do
+  let mut out := ByteArray.emptyWithCapacity bs.size
+  for i in [0:bs.size] do
+    let b := bs[i]?.getD 0
+    if b == 13 then
+      if bs[i + 1]?.getD 0 != 10 then out := out.push 10
+    else out := out.push b
+  return out
+
+/-- The bytes of the lower-case hex text `h` (`sha256Bytes`'s answer); pairs that are not hex
+digits are left out. -/
+def hexBytes (h : String) : ByteArray := Id.run do
+  let cs := h.toList.toArray
+  let mut out := ByteArray.empty
+  for i in [0:cs.size / 2] do
+    match Ideil.Core.Hex.hexVal? (cs[2 * i]?.getD ' '), Ideil.Core.Hex.hexVal? (cs[2 * i + 1]?.getD ' ')
+    with
+    | some a, some b => out := out.push (a * 16 + b).toUInt8
+    | _, _ => pure ()
+  return out
+
+/-- The `'sha256-<base64>'` source of a script's text `text`. -/
+def scriptHash (text : ByteArray) : String :=
+  s!"'sha256-{Ideil.Term.Base64.encode (hexBytes (Ideil.Rt.sha256Bytes (normalizeNewlines text)))}'"
+
+/-- The content sources of the inline script elements of the page `html` that run (`runsInline`),
+each once, in the order they first appear: the text from the end of a `<script …>` start tag
+(quotes in its attributes honoured) to the next `</script`. -/
+def inlineScriptHashes (html : ByteArray) : List String := Id.run do
+  let mut out : Array String := #[]
+  let mut pos := 0
+  for _ in [0:html.size] do
+    let some i := findBytes html "<script" pos | break
+    let after := i + 7
+    let next := html[after]?.getD 0
+    -- `<scripts>` and the like are other elements
+    unless next == 62 || next == 47 || next == 32 || (9 ≤ next && next ≤ 13) do
+      pos := after
+      continue
+    -- the start tag's end, quotes honoured
+    let mut quote : UInt8 := 0
+    let mut close? : Option Nat := none
+    for j in [after:html.size] do
+      let b := html[j]?.getD 0
+      if quote != 0 then
+        if b == quote then quote := 0
+      else if b == 34 || b == 39 then quote := b
+      else if b == 62 then
+        close? := some j
+        break
+    let some close := close? | break
+    let attrs := tagAttrs (String.fromUTF8? (html.extract after close) |>.getD "")
+    let start := close + 1
+    let stop := (findBytes html "</script" start).getD html.size
+    if runsInline attrs then
+      let h := scriptHash (html.extract start stop)
+      unless out.contains h do out := out.push h
+    pos := stop
+  return out.toList
+
+/-- The content policy of a response with the bytes `data` of the file `name`: a page's names the
+hashes of its inline scripts (`inlineScriptHashes`), any other file's none. -/
+def policyFor (name : String) (data : ByteArray) : String :=
+  if (contentType name).startsWith "text/html" then contentPolicy (inlineScriptHashes data)
+  else contentPolicy
+
+/-- A response head, with the content policy `policy` (`contentPolicy`). -/
+def head (code : Nat) (reason : String) (headers : List (String × String))
+    (policy : String := contentPolicy) : String :=
   s!"HTTP/1.1 {code} {reason}\r\n" ++ String.join (headers.map fun (k, v) => s!"{k}: {v}\r\n") ++
-    "Connection: close\r\nServer: ideil\r\n\r\n"
+    s!"Content-Security-Policy: {policy}\r\n" ++ "Connection: close\r\nServer: ideil\r\n\r\n"
 
 /-- A short plain-text answer `<code> <reason>` (no body for `HEAD`). -/
 def textResponse (code : Nat) (reason : String) (method : String) : ByteArray :=
@@ -305,11 +469,12 @@ def fileResponse (req : Request) (name : String) (data : ByteArray) : ByteArray 
     (head 206 "Partial Content"
       [("Content-Type", ct), ("Content-Length", toString (b + 1 - a)),
        ("Content-Range", s!"bytes {a}-{b}/{data.size}"), ("Accept-Ranges", "bytes"),
-       ("Cache-Control", "no-cache")]).toUTF8 ++ part
+       ("Cache-Control", "no-cache")] (policyFor name data)).toUTF8 ++ part
   | none =>
     (head 200 "OK"
       [("Content-Type", ct), ("Content-Length", toString data.size),
-       ("Accept-Ranges", "bytes"), ("Cache-Control", "no-cache")]).toUTF8 ++ body
+       ("Accept-Ranges", "bytes"), ("Cache-Control", "no-cache")] (policyFor name data)).toUTF8 ++
+      body
 
 /-- A 301 to `loc`. -/
 def redirect (loc : String) : ByteArray :=
