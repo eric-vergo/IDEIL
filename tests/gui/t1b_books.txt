@@ -1,23 +1,25 @@
 # Open in Scratchpad from a book's code block, in the real app (tests/gui/t1b.sh flow `books`; a template: the
-# runner fills in @TITLE@ — the page's title —, @CODE@ — the start of its first block's code as the Scratchpad
-# shows it —, @RESULT@ — text of an output row after Enter — and @TAG@ — the shots' tag; the page is
-# IDEIL_WEB_TEST_URL). The page is
-# tests/fixtures/web/book-page.html, and a page of the built Theorem Proving in Lean when scripts/books-build.sh
-# has built it. The supervised engine on a copy of tests/fixtures/ok.lean. The book opens in a web tab, moves to
-# the other group (the Lean file stays beside it); the link after the block is shown (IDEiL's web view sets
-# data-lean-links); a press on it puts the code into the Scratchpad, newlines kept, with the Lean file's group
-# active and nothing run; Enter runs it after the file's last command. The `Open in Web View` row of the prompt
-# is at 70 3 (LeanTests/B3Web.lean `scriptRow`).
+# runner fills in @TITLE@ — the page's title —, @PAGE@ — the page's path in the book —, @CODE@ — the start of its
+# first block's code as the Scratchpad shows it —, @RESULT@ — text of an output row after Run — and @TAG@ — the
+# shots' tag). The book is served by IDEiL's documentation server as a bundled book (IDEIL_DOCS a stand-in manual,
+# IDEIL_BOOKS a folder whose `reference` is the book: tests/fixtures/web/book-page.html, or the built Theorem
+# Proving in Lean when scripts/books-build.sh has built it). The supervised engine on a copy of
+# tests/fixtures/ok.lean. The book opens from the documentation's listing in a web tab and moves to the other group
+# (the Lean file stays beside it); the link after the block is shown (IDEiL's web view sets data-lean-links); a press
+# on it puts the code into the Scratchpad, newlines kept, shown from its start, with the focus left on the book and
+# nothing run; Enter does not run it, the Scratchpad's Run button does, after the Lean file's last command; from
+# the book in its own window the fill raises no window (the runner checks the log for it).
 resize 140 40
 wait 1500
 # the Lean file's engine is up (the Scratchpad runs in it)
 expect 90000 chrome ~ supervised ✓
-menu View Open URL in Web View…
-expect overlay ~ pick
-mouse press @pick.row:0
-mouse release @pick.row:0
-expect 20000 page 1 title = @TITLE@
+menu Help Documentation
+expect 20000 page 1 title = IDEiL Documentation
 expect kind = web 1
+web 1 click a[href="reference/"]
+expect 20000 page 1 url ~ /reference/
+web 1 eval (location.href = location.href.split('/reference/')[0] + '/reference/@PAGE@', 'go')
+expect 20000 page 1 title = @TITLE@
 menu View Move Tab to Other Group
 expect 5000 tabs2 ~ ok.lean
 expect kind = web 1
@@ -26,16 +28,37 @@ expect page 1 js document.querySelector('.ideil-scratch-link a').textContent = O
 web 1 click .ideil-scratch-link a
 expect 10000 scratch ~ @CODE@
 expect panel ~ scratch
-expect focus = panel
-expect kind = text
-expect file ~ ok.lean
-expect message ~ Enter runs it
+# the fill takes no focus: the book keeps it
+expect focus = editor
+expect kind = web 1
+expect message ~ press its Run button
 expect scratchrows =
+# the code's first characters are on screen, with where it came from
+expect screen ~ λ> @CODE@
+expect screen ~ Code from a page: press Run to run it
+expect chrome !~ Type a command
 shot books_@TAG@_filled.png
-expect 30000 chrome ~ supervised ✓
+# Enter alone does not run code a page put there
+menu Lean Scratchpad
+expect focus = panel
 key Enter
+expect message ~ came from a page
+expect scratchrows =
+expect scratch ~ @CODE@
+# the Scratchpad's Run button does, in the Lean file beside the book
+mouse click @panel.button:Run
 expect 5000 scratchrows ~ cmd:
 expect 60000 scratchrows ~ @RESULT@
 expect scratchrows !~ err:
+expect file ~ ok.lean
 shot books_@TAG@_ran.png
+# the book in its own window: a fill raises no window and takes no focus
+menu View Focus Other Editor Group
+expect kind = web 1
+mouse click @web:detach
+expect 5000 webtabs ~ detached
+web 1 click .ideil-scratch-link a
+expect 10000 scratch ~ @CODE@
+expect focus != panel
+wait 500
 quit

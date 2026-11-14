@@ -6,14 +6,18 @@
  * engine library, whose references to them are `@rpath` install names that bind to the copies already
  * loaded, and runs the engine's entry with argv[0] and the arguments. Lake's plugins, which the engine
  * loads later, bind to the same copies the same way. Nothing is looked up through a search path: the
- * launcher has no rpath and its loads read no DYLD_* variable, so no user's path is built into it.
- * Exit status: the engine's; 70 when a library cannot be loaded or has no entry (dyld's message on stderr,
- * before any engine output); 64 on a bad command line.
+ * launcher has no rpath, so no user's path is built into it, and it refuses to run when any DYLD_*
+ * variable is set (dyld would look a library loaded by path up in DYLD_LIBRARY_PATH first); IDEiL starts
+ * it without them (Ideil.Engine.SharedRuntime.loaderEnv).
+ * Exit status: the engine's; 70 when a DYLD_* variable is set, or a library cannot be loaded or has no
+ * entry (the reason on stderr, before any engine output); 64 on a bad command line.
  * C, not Lean: it runs before any Lean runtime exists in the process, linked against the system's libraries
  * only. */
 #include <dlfcn.h>
 #include <limits.h>
 #include <stdio.h>
+#include <string.h>
+extern char **environ;
 
 /* The toolchain's libraries, each after the ones it links. */
 static const char *const libs[] = {"libleanshared.dylib", "libleanshared_1.dylib", "libleanshared_2.dylib",
@@ -27,13 +31,18 @@ static void *load(const char *path) {
   return h;
 }
 
-/* Loads the libraries, then the engine, and runs `ideil_engine_main` with the arguments after the two
- * paths (argv[0] kept). */
+/* Refuses any DYLD_* variable, loads the libraries, then the engine, and runs `ideil_engine_main` with the
+ * arguments after the two paths (argv[0] kept). */
 int main(int argc, char **argv) {
   if (argc < 3) {
     fprintf(stderr, "usage: ideil-engine-rt <toolchain lib dir> <engine library> [arguments...]\n");
     return 64;
   }
+  for (char **e = environ; *e; e++)
+    if (!strncmp(*e, "DYLD_", 5)) {
+      fprintf(stderr, "ideil-engine-rt: refusing to run with %.*s set\n", (int)strcspn(*e, "="), *e);
+      return 70;
+    }
   char p[PATH_MAX];
   for (size_t i = 0; i < sizeof libs / sizeof *libs; i++) {
     if (snprintf(p, sizeof p, "%s/%s", argv[1], libs[i]) >= (int)sizeof p) return 64;

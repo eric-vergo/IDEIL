@@ -22,7 +22,10 @@ engine library on the installed toolchain's shared runtime:
 
 `ideil-engine-rt` (`c/ideil_engine_rt.c`) loads the toolchain's runtime libraries by the
 absolute paths given here, then the engine library, and runs the engine; its plugins later bind
-to the same copies. `workerCommand` chooses:
+to the same copies. The launcher is started without any of the dynamic loader's `DYLD_` variables
+(`loaderEnv`), which would make it load a library of the same name from another folder, and it
+refuses to run when one is set: it loads exactly the files the check below saw.
+`workerCommand` chooses:
 
 1. The test build's `workerExe` hook set (`IDEIL_WORKER_EXE`, `Ideil.Rt.TestHooks`; the product
    reads none): that program (tests, wrappers); it hosts plugins when it links the shared runtime
@@ -53,7 +56,8 @@ for that file and for the rest of the run (`noteLaunchFailure`), with the same k
 
 * `Verdict`, `verify`, `check`: the comparison of the installed libraries with the build's.
 * `findShared`: where the launcher and the engine library are.
-* `WorkerCmd`, `workerCommand`: the worker a supervised engine starts.
+* `WorkerCmd`, `workerCommand`, `loaderEnv`: the worker a supervised engine starts, and the
+  environment it starts with.
 
 ## References
 
@@ -174,7 +178,17 @@ structure WorkerCmd where
   fallback? : Option System.FilePath := none
   /-- The one-time message (the first engine that falls back in this process shows it). -/
   note? : Option String := none
+  /-- The environment overrides the worker starts with (`loaderEnv` for the shared-runtime
+  worker). -/
+  env : Array (String × Option String) := #[]
   deriving Inhabited
+
+/-- The overrides that unset every `DYLD_` variable of this process's environment: the dynamic
+loader would otherwise look a library loaded by path up by its name in `DYLD_LIBRARY_PATH` (and
+the like) first, and the shared-runtime worker would run on a library the check never saw. -/
+def loaderEnv : IO (Array (String × Option String)) := do
+  return (← Ideil.Rt.IO.environ).filterMap fun (k, _) =>
+    if k.startsWith "DYLD_" then some (k, none) else none
 
 /-- The reason the shared-runtime worker was given up on in this process (`noteLaunchFailure`). -/
 builtin_initialize broken : IO.Ref (Option String) ← IO.mkRef none
@@ -219,6 +233,6 @@ def workerCommand (static : IO String := Supervised.findWorker)
   let (v, _) ← check libDir
   if let some why := v.why? then return ← builtin (← noteOnce (msg why))
   return { exe := launcher, pre := #[libDir.toString, lib.toString], shared := true,
-           fallback? := some (← static) }
+           fallback? := some (← static), env := ← loaderEnv }
 
 end Ideil.Engine.SharedRuntime

@@ -82,6 +82,7 @@ import LeanTests.HotExit
 import LeanTests.UnsavedWork
 import LeanTests.WorkspaceTrust
 import LeanTests.WebJumpTrust
+import LeanTests.WebLinkSource
 import LeanTests.TrustPrompt
 import LeanTests.InvisibleChars
 import LeanTests.ProductBuild
@@ -753,6 +754,25 @@ def main : IO UInt32 := units% do
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
   -- FX-TR2c end
+  -- FX-ENa begin
+  -- `IDEIL_FXENA_ONLY=1`: the modules over the workspace detection and the toolchain rules (the
+  -- toolchain name, trust's subjects, blueprint folders and builds, the welcome page's projects)
+  if (← IO.getEnv "IDEIL_FXENA_ONLY").isSome then
+    RepoHardening.run ck
+    LeanTests.WorkspaceTrust.run ck
+    LeanTests.TrustPrompt.run ck
+    LeanTests.TrustRecords.run ck
+    F12Round5.run ck
+    B1Blueprint.run ck
+    B9Fresh.run ck
+    W1Welcome.run ck
+    LeanTests.AutoBlueprintUi.run ck
+    LeanTests.CodeSiteUi.run ck
+    LeanTests.SiteGenerator.run ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
+  -- FX-ENa end
   -- FX-TR2b begin
   -- `IDEIL_WALKS_ONLY=1`: the tree walks' rules and the repository's `.git` behind a link alone;
   -- `IDEIL_FXTR2B_ONLY=1`: those and the modules over the code they share (the walks, the trust
@@ -1048,6 +1068,9 @@ def main : IO UInt32 := units% do
   -- TH14 end
   -- FX4 begin
   LeanTests.WebJumpTrust.run ck  -- jumps out of web tabs into files, trusted and restricted
+  -- FX-TR1 begin
+  LeanTests.WebLinkSource.run ck  -- where a page comes from: its links, Open in Scratchpad, schemes
+  -- FX-TR1 end
   -- FX4 end
   -- TH5 begin
   ThDesigner.run ck  -- the preview-first theme designer in cells

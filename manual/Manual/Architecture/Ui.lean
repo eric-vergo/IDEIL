@@ -89,7 +89,7 @@ tag := "arch-ui-parts"
 : {ref "arch-ui-themes"}[Themes], {ref "arch-ui-math"}[Math Preview]
 
   Themes as data and the VS Code colours they are generated from; formulas in comments and
-  Markdown shown as rendered math, from the scanner to the bitmap.
+  Markdown shown as rendered math, from the scanner to the drawn glyphs and paths.
 
 : {ref "arch-ui-shell"}[The Shell Loop and the Engine Bridge]
 

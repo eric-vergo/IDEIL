@@ -21,8 +21,11 @@ elan. This check fails, naming the file and line, when a suite could still reach
      IDEIL_SUITE_TOOLCHAIN_DIR before it), outside the set-up itself;
   F. the set-up itself: with a fake ELAN_HOME whose default is another toolchain and whose `lean`
      proxy answers for that default, sourcing env.sh (and calling the Python twin) from a folder with
-     no lean-toolchain must give the checkout's toolchain first on PATH; home-isolate.sh must source
-     env.sh and `home_isolate.isolate` must call `pin_toolchain`;
+     no lean-toolchain must give the checkout's toolchain first on PATH; without ELAN_HOME both must
+     look in the real home's .elan (IDEIL_REAL_HOME) and not in a scratch HOME's; with an ELAN_HOME that
+     lacks the toolchain and a recording elan proxy on PATH, both must fail closed (env.sh status 1,
+     the twin RuntimeError) and leave no `lean` or `lake` that reaches the proxy; home-isolate.sh must
+     source env.sh and `home_isolate.isolate` must call `pin_toolchain`;
   G. `elan default` run by any script, the exempt ones included: a script must not change the
      machine's default toolchain. On macOS `scripts/bootstrap.sh --toolchain-only` also runs under a
      scratch ELAN_HOME whose `elan` only records its arguments: it must install the checkout's
@@ -310,10 +313,60 @@ def setup_findings(root):
             if p.stdout.strip() != f"{own}|pinned":
                 bad.append(f"scripts/home_isolate.py: pin_toolchain under a default of another toolchain "
                            f"gives {p.stdout.strip() or p.stderr.strip()[-200:]!r}, want {own}|pinned")
+        bad += fail_closed_findings(root, d, own, own_dir)
+        if os.path.exists(twin):
             with open(twin, encoding="utf-8") as fh:
                 body = fh.read().split("def isolate", 1)[-1].split("\ndef ", 1)[0]
             if "pin_toolchain()" not in body:
                 bad.append("scripts/home_isolate.py: isolate() does not call pin_toolchain()")
+    return bad
+
+
+def fail_closed_findings(root, d, own, own_dir):
+    """Rule F's fail-closed half, in the scratch folder `d`: ELAN_HOME from IDEIL_REAL_HOME, and a
+    missing toolchain with a recording elan proxy on PATH (nothing may reach the proxy)."""
+    bad = []
+    twin = os.path.join(root, "scripts", "home_isolate.py")
+    real = os.path.join(d, "real")  # the real home: its .elan holds the toolchain
+    write(os.path.join(real, ".elan", "toolchains", own_dir, "bin", "lean"), "#!/bin/sh\necho pinned\n",
+          0o755)
+    os.makedirs(os.path.join(d, "scratch-home"), exist_ok=True)
+    cwd = os.path.join(d, "elsewhere")
+    env = {"HOME": os.path.join(d, "scratch-home"), "IDEIL_REAL_HOME": real, "PATH": "/usr/bin:/bin"}
+    probe = 'source "$1" >/dev/null 2>&1; printf "%s|" "${IDEIL_SUITE_TOOLCHAIN:-}"; lean'
+    sh = subprocess.run(["bash", "-c", probe, "probe", os.path.join(root, "scripts", "env.sh")],
+                        cwd=cwd, env=env, capture_output=True, text=True, timeout=60)
+    if sh.stdout.strip() != f"{own}|pinned":
+        bad.append(f"scripts/env.sh: without ELAN_HOME does not use IDEIL_REAL_HOME's .elan: "
+                   f"{sh.stdout.strip() or sh.stderr.strip()[-200:]!r}")
+    # the missing toolchain: an empty ELAN_HOME, and elan's proxies (recording) on PATH
+    empty = os.path.join(d, "empty-elan")
+    proxy = os.path.join(d, "user", ".elan", "bin")
+    log = os.path.join(d, "proxy.log")
+    for name in ("elan", "lean", "lake"):
+        write(os.path.join(proxy, name), f'#!/bin/sh\necho "{name} $*" >> "{log}"\necho proxy\n', 0o755)
+    os.makedirs(os.path.join(empty, "toolchains"), exist_ok=True)
+    env = {"HOME": os.path.join(d, "scratch-home"), "ELAN_HOME": empty,
+           "PATH": f"{proxy}:/usr/bin:/bin"}
+    probe = ('source "$1" >/dev/null 2>&1; echo "status=$?"; command -v lean || echo none; '
+             'command -v lake || echo none; lean --version 2>/dev/null; lake build 2>/dev/null; true')
+    sh = subprocess.run(["bash", "-c", probe, "probe", os.path.join(root, "scripts", "env.sh")],
+                        cwd=cwd, env=env, capture_output=True, text=True, timeout=60)
+    lines = sh.stdout.split()
+    if not lines or lines[0] != "status=1" or "proxy" in sh.stdout or os.path.exists(log):
+        bad.append(f"scripts/env.sh: with the pinned toolchain missing it does not fail closed "
+                   f"(status 1, no elan proxy reachable): {sh.stdout.strip()[-200:]!r}")
+    if os.path.exists(twin):
+        py = ("import os, shutil, subprocess, sys; sys.path.insert(0, sys.argv[1]); import home_isolate\n"
+              "try:\n  home_isolate.pin_toolchain(); print('no error')\n"
+              "except RuntimeError:\n  print('error')\n"
+              "print(shutil.which('lean') or 'none', shutil.which('lake') or 'none')")
+        p = subprocess.run([sys.executable, "-I", "-c", py, os.path.join(root, "scripts")],
+                           cwd=cwd, env=env, capture_output=True, text=True, timeout=60)
+        if p.stdout.split()[:3] != ["error", "none", "none"] or os.path.exists(log):
+            bad.append(f"scripts/home_isolate.py: with the pinned toolchain missing pin_toolchain does not "
+                       f"fail closed (RuntimeError, no elan proxy reachable): "
+                       f"{(p.stdout.strip() or p.stderr.strip())[-200:]!r}")
     return bad
 
 

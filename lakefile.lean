@@ -948,6 +948,9 @@ test_libs
   | TreeWalksTests TreeWalks  -- one set of rules for every tree walk; the repository's .git
   | TrustRecordsTests TrustRecords  -- trust records as agreed, git's subject, the terminal title
   -- FX-TR2b end
+  -- FX-ENa begin
+  | ProjectToolchainTests ProjectToolchain  -- which program runs for a project; reads before trust
+  -- FX-ENa end
   -- FX-TR2c begin
   | TrustFixesTests TrustFixes  -- the banner's colours, the close request, Stop Trusting, names
   -- FX-TR2c end
@@ -1033,3 +1036,6 @@ test_libs
   | QuitFromDialogTests QuitFromDialog  -- the quit key while a dialog is open quits
   | GuiFlowHarnessTests GuiFlowHarness  -- the flows' harness: target offsets, quit with a dialog
   -- FX13 end
+  -- FX-TR1 begin
+  | WebLinkSourceTests WebLinkSource  -- where a web page comes from: its links, schemes, Scratchpad
+  -- FX-TR1 end

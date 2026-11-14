@@ -33,6 +33,10 @@ tag := "api-Ideil.Project.Tree-types"
 
 {apiDecl Ideil.Project.Tree.WalkEntry}
 
+{apiDecl Ideil.Project.Tree.WalkLinks}
+
+{apiDecl Ideil.Project.Tree.WalkRules}
+
 # Definitions
 %%%
 tag := "api-Ideil.Project.Tree-defs"
@@ -42,7 +46,15 @@ tag := "api-Ideil.Project.Tree-defs"
 
 {apiDecl Ideil.Project.Tree.insideReal}
 
+{apiDecl Ideil.Project.Tree.underGit}
+
 {apiDecl Ideil.Project.Tree.walkEntry}
+
+{apiDecl Ideil.Project.Tree.walkEntryWith}
+
+{apiDecl Ideil.Project.Tree.walkWith}
+
+{apiDecl Ideil.Project.Tree.depthFirstLt}
 
 {apiDecl Ideil.Project.Tree.walkCapped}
 

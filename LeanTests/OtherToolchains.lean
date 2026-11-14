@@ -121,7 +121,7 @@ def installed : Array String :=
 /-- `pickFor` with the settings `s`, `env?`, and `lean-toolchain` files at the folders `files`. -/
 def pick (dir : System.FilePath) (s : ElanToolchain.ElanSettings) (env? : Option String := none)
     (files : List (String × String) := []) : IO ElanToolchain.Pick :=
-  ElanToolchain.pickFor dir s installed env? fun d => pure (files.lookup d.toString)
+  ElanToolchain.pickFor dir s installed env? fun d => pure ((files.lookup d.toString).map .ok)
 
 /-- Reading elan's settings, channels and elan's order, without a file system. -/
 def elanPure (check : Check) : IO Unit := do
@@ -347,7 +347,8 @@ def probe (args : List String) : IO UInt32 := do
   IO.println s!"route {r.name}"
   IO.println s!"toolchain {ws.toolchain?.getD "none"}"
   IO.println s!"origin {match ws.origin with
-    | .file => "file" | .elan why => s!"elan {why}" | .unresolved why => s!"unresolved {why}"}"
+    | .file => "file" | .elan why => s!"elan {why}" | .unresolved why => s!"unresolved {why}"
+    | .unreadable why => s!"unreadable {why}" | .notRead => "not read"}"
   IO.println s!"lake {(← Ideil.Project.binDir (some ws)) / "lake"}"
   IO.println s!"problem {(← ws.toolchainProblem?).getD "none"}"
   let refusal ← Ideil.UI.EngineBridge.toolchainRefusal? (ws.root / "X.lean")

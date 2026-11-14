@@ -92,4 +92,6 @@ tag := "api-Ideil.Project.AutoBlueprint-defs"
 
 {apiDecl Ideil.Project.AutoBlueprint.Summary.line}
 
+{apiDecl Ideil.Project.AutoBlueprint.projectRoot}
+
 {apiDecl Ideil.Project.AutoBlueprint.run}

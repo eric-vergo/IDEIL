@@ -76,6 +76,10 @@ tag := "api-Ideil.Term.Input-defs"
 
 {apiDecl Ideil.Term.Input.Decoder.feed}
 
+{apiDecl Ideil.Term.Input.pasteQuietMs}
+
+{apiDecl Ideil.Term.Input.Decoder.timeout}
+
 {apiDecl Ideil.Term.Input.decodeString}
 
 {apiDecl Ideil.Term.Input.decodeStringEv}

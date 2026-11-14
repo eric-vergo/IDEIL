@@ -134,6 +134,9 @@ structure SiteState where
   /-- The page below the documentation's URL to show once the server answers (`""`: its root;
   `reference/` when the Library's **Open** asked for a bundled book). -/
   docsPage : String := ""
+  /-- The bundled books served with the manual, by their path below `docsUrl?` (`reference`):
+  only their pages may put code into the Scratchpad (`WebSource.book`). -/
+  docsBooks : List String := []
 deriving Repr, BEq, Inhabited
 
 /-- The generated blueprint site of a project without a Verso blueprint

@@ -122,6 +122,20 @@ def buttonAt (l : Layout) (col row : Nat) : Option Action :=
   ((toolbar a.w).find? fun (bx, label, act) => a.x + bx ≤ col && col < a.x + bx +
     buttonW label act).map (·.2.2)
 
+/-- The refusal of an address IDEiL does not open outside a page (`WebScheme.outsideOk`): Open
+in Browser on it, or a page's link to it. -/
+def notOutsideMsg (url : String) : String :=
+  let sch := WebScheme.schemeOf url
+  s!"Not opened: {if sch.isEmpty then "this" else "a " ++ sch ++ ":"} address (only http, \
+    https and mailto addresses are opened outside IDEiL)"
+
+/-- The refusal of a page's navigation to an address that does not load in a tab
+(`WebScheme.navOk`); the tab shows its page again. -/
+def navRefusedMsg (url : String) : String :=
+  let sch := WebScheme.schemeOf url
+  s!"The page tried to load {if sch.isEmpty then "an" else "a " ++ sch ++ ":"} address in the \
+    tab; only http and https pages load there"
+
 /-- A new web tab's document. -/
 def docOf (w : WebTab) : EditorDoc :=
   { doc := { path := pathOf w.id, displayName := labelOf w, existed := true },
@@ -142,6 +156,27 @@ page of one of IDEiL's own sites (`sites`, the served blueprint, the sites of th
 its path in the site, any other address whole. -/
 def siteShown (s : State) (url : String) (sites : List String := []) : String :=
   WebLocation.shown url (sites ++ s.site.url?.toList ++ s.webTabs.toList.map (·.site))
+
+/-- Where page `url` comes from (`WebSource.of`): the documentation server's base and the
+bundled books it serves, and the blueprint's (or generated site's) server, while they run. -/
+def webSource (s : State) (url : String) : WebSource :=
+  WebSource.of url s.site.docsUrl? s.site.docsBooks s.site.url?.toList
+
+/-- The pages a link of tab `w` may come from right now: the page shown and the page a navigation
+under way is going to. -/
+def webPages (w : WebTab) : List String := w.url :: (if w.navTo.isEmpty then [] else [w.navTo])
+
+/-- Whether a `lean:` / `ideil:` link `url` from pages `pages` may act (`WebSource.allows`, for each
+of them); `none`: yes, else the message that says why it was ignored. -/
+def webLinkRefusal? (s : State) (pages : List String) (url : String) : Option String :=
+  let scratch := url.toLower.startsWith Scratch.linkPrefix
+  if pages.all fun p => (s.webSource p).allows scratch then none
+  else if scratch then
+    some "Only the books that come with IDEiL can put code into the Scratchpad: this page's link \
+      was ignored"
+  else
+    some "Only IDEiL's own pages (its manual and books, a blueprint site) can open files: this \
+      page's link was ignored"
 
 /-- The active tab's web tab (live copy). -/
 def curWeb? (s : State) : Option WebTab := s.cur.kind.web?.bind fun w =>
@@ -167,7 +202,8 @@ def webDocIdx? (s : State) (id : Nat) : Option Nat := s.docs.findIdx? fun d =>
 def activateWebTab (s : State) (id : Nat) (url? : Option String) : State × Array Cmd :=
   let s := match url?, s.webTab? id with
     | some u, some w =>
-      if u == w.url then s else s.setWebTab { w with url := u, loadSeq := w.loadSeq + 1 }
+      if u == w.url then s
+      else s.setWebTab { w with url := u, loadSeq := w.loadSeq + 1, loading := true, navTo := "" }
     | _, _ => s
   match s.webTab? id with
   | none => (s, #[])
@@ -201,7 +237,7 @@ def openWebTab (s : State) (url title : String) (side : Bool := false)
 /-- Load `url` in web tab `id`. -/
 def loadWebTab (s : State) (id : Nat) (url : String) : State :=
   match s.webTab? id with
-  | some w => s.setWebTab { w with url, loadSeq := w.loadSeq + 1 }
+  | some w => s.setWebTab { w with url, loadSeq := w.loadSeq + 1, loading := true, navTo := "" }
   | none => s
 
 /-- Move web tab `id` (a tab of the focused group) into its own window. -/
@@ -255,7 +291,9 @@ def webAction (s : State) (w : WebTab) : RunWebTab.Action → State × Array Cmd
   | .reload =>
     if w.failed then (s.loadWebTab w.id w.url, #[]) else (s, #[.io (.webTabGo w.id "reload")])
   | .browser =>
-    (s.withMessage s!"Opening {s.siteShown w.url [w.site]} in the browser", #[.openUrl w.url])
+    if WebScheme.outsideOk w.url then
+      (s.withMessage s!"Opening {s.siteShown w.url [w.site]} in the browser", #[.openUrl w.url])
+    else s.say (RunWebTab.notOutsideMsg w.url)
   | .detach => s.detachWebTab w.id
   | .lean => (s, #[])
 
@@ -275,7 +313,7 @@ def webTabMsg (s : State) (kind : String) (id : Nat) (arg : String) : State × A
     let s := if s.message.startsWith "Opening http" || s.message.startsWith "Opening file:" ||
         s.message == s!"Opening {s.siteShown w.url [w.site]}" ||
         (w.failed && s.message.startsWith "Cannot load ") then s.clearMessage else s
-    (s.setWebTab { w with url := arg, failed := false }, #[])
+    (s.setWebTab { w with url := arg, failed := false, loading := false, navTo := "" }, #[])
   | "title", some w =>
     if arg.trimAscii.isEmpty || w.failed then
       (s, #[]) else (s.setWebTab { w with title := arg }, #[])
@@ -283,13 +321,23 @@ def webTabMsg (s : State) (kind : String) (id : Nat) (arg : String) : State × A
   | "hist", some w =>
     (s.setWebTab
       { w with canBack := arg.startsWith "1", canForward := (arg.drop 1).startsWith "1" }, #[])
-  -- a link to another site: only after a press in the page, at most `WebGate.openLimit` a while
+  -- an address the page asked for outside its own navigation (a link, a script or a redirect to
+  -- another site; a new window): a redirect of IDEiL's own load of a page on the web (no press in
+  -- the page since) is followed in the tab; otherwise only after a press in the page, at most
+  -- `WebGate.openLimit` a while
   | "open", some w =>
+    if w.loading && !w.gate.recent s.nowMs && WebScheme.isHttp arg && WebScheme.isHttp w.url &&
+        s.webSource w.url == .elsewhere then
+      (s.loadWebTab w.id arg, #[]) else
     match w.gate.admit .openExternal s.nowMs with
     | (.allow, g) =>
       let s := s.setWebTab { w with gate := g }
-      if s.web.externalInTab then (s.loadWebTab w.id arg, #[])
-      else (s.withMessage s!"Opening {arg} in the browser", #[.openUrl arg])
+      match WebScheme.verdict arg w.url with
+      | .inTab => (s.loadWebTab w.id arg, #[])
+      | .refuse => s.say (RunWebTab.notOutsideMsg arg)
+      | .outside =>
+        if s.web.externalInTab && WebScheme.isHttp arg then (s.loadWebTab w.id arg, #[])
+        else (s.withMessage s!"Opening {arg} in the browser", #[.openUrl arg])
     | (.tooMany, g) =>
       ({ s.setWebTab { w with gate := g } with
           message := "This page opened too many links in a short time; the last one was ignored" },
@@ -299,12 +347,23 @@ def webTabMsg (s : State) (kind : String) (id : Nat) (arg : String) : State × A
   | "blocked", some w => (s.setWebTab { w with gate := w.gate.blocked }, #[])
   -- a press in the page: the native view's (with the focus) or a scripted run's click step
   | "press", some w => (s.setWebTab { w with gate := w.gate.press s.nowMs }, #[])
+  -- a navigation of the page's own: an address that does not load in a tab is refused (the tab's
+  -- page again); another page is remembered until its load ends (`WebTab.navTo`)
+  | "nav", some w =>
+    if !WebScheme.navOk arg w.url && WebTab.pageOf arg != WebTab.pageOf w.url then
+      ({ s.loadWebTab w.id w.url with message := RunWebTab.navRefusedMsg arg }, #[])
+    else if WebTab.pageOf arg != WebTab.pageOf w.url then (s.setWebTab { w with navTo := arg }, #[])
+    else (s, #[])
   | "fail", some w =>
     let (u, why) := match arg.splitOn "\t" with
       | u :: r => (if u.isEmpty then w.url else u, "\t".intercalate r)
       | [] => (w.url, "")
+    -- the failure of a navigation the tab refused (above) shows the tab's page again
+    if !WebScheme.navOk u w.url && WebTab.pageOf u != WebTab.pageOf w.url then
+      ({ s.loadWebTab w.id w.url with message := RunWebTab.navRefusedMsg u }, #[]) else
     let why := if why.isEmpty then "" else s!": {why}"
-    ({ s.setWebTab { w with url := u, failed := true } with message :=
+    ({ s.setWebTab { w with url := u, failed := true, loading := false, navTo := "" } with
+        message :=
                               s!"Cannot load {s.siteShown u [w.site]}{why} (⟳ tries again)" }, #[])
   | "fail", none => s.say s!"Web view: could not load {arg}"
   | "focus", some w => (s.setWebTab { w with gate := w.gate.press s.nowMs }).focusWebTab id

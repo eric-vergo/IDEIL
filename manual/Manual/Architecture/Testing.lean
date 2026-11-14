@@ -226,6 +226,14 @@ caught, a written case replayed), the extreme inputs and every target on a fixed
 from a fixed seed, so the stage is the same on every run. `scripts/fuzz-long.sh` runs the targets
 on request at fresh random seeds with longer inputs for a given time, printing each seed it used.
 
+A target whose oracle refuses most random inputs before its real check (a recovery copy's header, a
+settings or session file) says which inputs reach that check (`Target.reaches`) and the smallest
+share of a run that must (`Target.minReachPct`): a run below the floor fails, so a generator that
+drifts away from the grammar cannot pass by testing nothing. The `recovery-copy` and
+`settings-session` targets mutate well-formed files (`Gen.mutate`) so that about half of their
+inputs reach the check, and the harness's self-test plants bugs in copies of the copy and session
+writers that the run must find.
+
 # Gates
 %%%
 tag := "arch-testing-gates"
@@ -324,8 +332,12 @@ tag := "arch-testing-gate-run"
 manual, the doc check, the engine suite, the auto-blueprint fixtures), and starts fewer stages
 while the load average is above the number of cores, so a gate beside other gates does not starve
 its own stages into their time limits. Every stage has a limit at least one and a half times the
-longest run seen beside other gates; a failed test binary runs once more alone and is reported
-`ok(retried)` with the checks that failed the first time.
+longest run seen beside other gates; a failed test binary runs once more alone, again through
+`par.py`, and is reported `ok(retried)` with the checks that failed the first time. `par.py` runs
+each job in a process group of its own and ends the group when the job ends, so no child of a
+finished or timed-out stage runs on; the stage `par-selftest` (`tests/build/par_groups.sh`) checks
+that. A terminal scenario's alarm is the larger of 90 s and three times its longest `timeout`
+step.
 
 The stub suite's `main` is written `units% do`
 ({ref "arch-testing-layers"}[The Test Layers]; `LeanTests/Support/Units.lean`): each of its lines
@@ -335,7 +347,9 @@ out as they go: each unit runs in the shard that claims it first (a folder entry
 costliest first by the previous run's unit times, so the shards end close together whatever a
 module costs, and together they run every unit once; the gate checks that the claims cover every
 unit. Each shard runs under a throwaway home directory that must stay empty, so the home-leak
-guard covers every check while the suite runs once.
+guard covers every check while the suite runs once. The unit suite is written in units the same
+way: the stage `unit` runs its untimed units (`IDEIL_TEST_SHARD=1/1`) and `unit-timing` its timing
+units, one after the other under the timing lock, late in the run.
 
 A unit whose function's last name component contains `timing` bounds a measured time. These run
 in one stage of their own, `gui-timing`, one after the other, each under the machine-wide timing
@@ -343,7 +357,10 @@ lock (`/tmp/ideil-timing.lock`), started once the other stages have started and 
 such a check fails while the load average stays above the number of cores (the processes then wait
 for a core, and a measured time measures the wait), its unit runs once more; when it fails
 again above that load it is reported *not comparable* instead of failed (the stage passes and names
-it); at or below that load a failure fails the gate.
+it); at or below that load a failure fails the gate. A latency bound checked outside the timing
+stages goes through `loadBoundCheck` (`LeanTests/Support/Units.lean`), which reports a failure above
+that load the same way; the functional half of such a property is a check of its own, with a wait
+that does not measure the machine.
 
 # Modules
 %%%

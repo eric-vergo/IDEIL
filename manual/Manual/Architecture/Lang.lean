@@ -164,7 +164,13 @@ that one theme colours them all:
   blocks carry their info string, and a block marked `lean` is lexed with the Lean lexer, its state
   carried inside the Markdown state. The inline tokenizer is also exposed as values
   ({name}`Ideil.Lang.MarkdownLex.inlines`), and the Markdown preview renders from it, so the
-  highlighting and the preview agree on what is bold, code or a link.
+  highlighting and the preview agree on what is bold, code or a link. It is linear in the line:
+  every search for a closing delimiter goes through tables made once per line
+  ({name}`Ideil.Lang.MarkdownLex.closers` for a link's `]` and `)` in one stack pass,
+  {name}`Ideil.Lang.MarkdownLex.emphClosers` per emphasis delimiter, filled from the line's end,
+  {name}`Ideil.Lang.MarkdownLex.tickRuns` for code spans, the backtick runs by length with a forward
+  cursor per length), and one search for `>` is shared by a line's `<`. The fuzz target
+  `markdown-inline` compares it with the direct scan as its definition.
 
 : TOML, YAML, JSON, shell, Python
 
@@ -267,14 +273,14 @@ tag := "arch-lang-tex"
 %%%
 
 {name}`Ideil.Lang.TexUnicode.approx` turns a formula into one line of Unicode text. The terminal
-editor shows inline math this way, and the GUI shows it as a placeholder until the rendered image
-is ready. It is an approximation by design: a table of TeX commands first (`\to` → `→`, `\ldots`
-→ `…`, function names such as `\sin` kept as words, spacing commands as a space), then the Lean
-input abbreviations for every other command made of letters, so whatever a Lean user can type with
-a backslash is understood; an unknown command stays as `\cmd`. Super- and subscripts become
-Unicode script characters when every character has one, and `^(…)` / `_(…)` otherwise; `\frac`,
-`\sqrt` (with an index), `\binom` and `\pmod` have one-line forms; accents are precomposed where
-Unicode has the letter; `\mathbb` and `\mathcal` map to the double-struck and script letters.
+editor shows inline math this way, and the GUI shows it for an inline formula too tall to read in
+its row on a 1× display. It is an approximation by design: a table of TeX commands first (`\to` →
+`→`, `\ldots` → `…`, function names such as `\sin` kept as words, spacing commands as a space), then
+the Lean input abbreviations for every other command made of letters, so whatever a Lean user can
+type with a backslash is understood; an unknown command stays as `\cmd`. Super- and subscripts
+become Unicode script characters when every character has one, and `^(…)` / `_(…)` otherwise;
+`\frac`, `\sqrt` (with an index), `\binom` and `\pmod` have one-line forms; accents are precomposed
+where Unicode has the letter; `\mathbb` and `\mathcal` map to the double-struck and script letters.
 
 ```lean (name := langTexEx)
 open Ideil.Lang in

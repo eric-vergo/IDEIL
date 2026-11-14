@@ -321,6 +321,15 @@ def replay (st : State) : IO Unit := do
 /-! The worker's start, its reader, and the switch to the fallback, which starts a worker again
 from the reader: one mutual block. -/
 
+/-- The diagnostics shown when a message of the worker was longer than the line cap and was lost
+(the worker cuts its messages to fit, `Worker.capMessages`, so this is a defence): one error at
+the file's start that says so, so the file never looks checked with its messages missing. -/
+def lostMessagesDiag : Diagnostic :=
+  { range := { start := ⟨0, 0⟩, stop := ⟨0, 0⟩ }, severity := .error,
+    message := s!"The engine's report for this file was larger than \
+      {Ideil.Rt.IO.maxLineBytes / (1024 * 1024)} MiB and was lost: its messages are not shown. \
+      Edit the file (or restart the engine) to check it again." }
+
 mutual
 
 /-- Kills the current worker, if any, and starts a new one with empty state (no document yet),
@@ -403,14 +412,17 @@ partial def relaunchAfter (st : State) (c : Conn) : IO Unit := do
 
 /-- The worker's stdout, one message per line, until it ends; then the exit report (Lean's
 stack overflow report is followed by a backtrace that would fill the tail, so it is reported by
-name). Lines that are not messages are stray output of the worker and go to the tail. -/
+name). Lines that are not messages are stray output of the worker and go to the tail; a message cut
+at the line cap replaces the diagnostics with `lostMessagesDiag`. -/
 partial def readerLoop (st : State) (c : Conn) (rd : LineReader) (fd : Fd) : IO Unit :=
   Client.readLoop rd.next (s := ()) (fun () line => do
       if ← isCurrent st c then
         if !line.trimAscii.isEmpty then
           match decodeLine (α := Msg) line with
           | .ok m => try handleMsg st c m catch e => st.client.pushTail s!"bad message: {e}"
-          | .error _ => st.client.pushTail (line.take 200).copy)
+          | .error _ =>
+            if line.endsWith (truncationMarker rd.maxLine) then st.diags.set #[lostMessagesDiag]
+            st.client.pushTail (line.take 200).copy)
     (do
       c.alive.set false
       fd.close

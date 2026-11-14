@@ -37,6 +37,10 @@ tag := "api-Ideil.UI.PxHelp-defs"
 
 {apiDecl Ideil.UI.PxHelp.hits}
 
+{apiDecl Ideil.UI.PxHelp.offsets}
+
+{apiDecl Ideil.UI.PxHelp.rowAt?}
+
 {apiDecl Ideil.UI.PxHelp.ops}
 
 {apiDecl Ideil.UI.PxHelp.hitOf}

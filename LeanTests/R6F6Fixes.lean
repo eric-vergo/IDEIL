@@ -150,6 +150,10 @@ private def tmpFileTests (check : Check) : IO Unit := do
     (pid "ideil-gui-targets-12x.txt" == none && pid "ideil-gui-targets-.txt" == none &&
      pid "ideil-gui-targets-12.txt.bak" == none && pid "my-ideil-gui-targets-1.txt" == none &&
      pid "ideil-home.abc" == none && pid "ideil-gui-stderr-1.txt" == none) ""
+  check "A2 a stderr log's fresh name (`-<pid>-<k>.log`) is the process's; nothing looser is"
+    (pid "ideil-stderr-5-1.log" == some 5 && pid "ideil-gui-stderr-9-12.log" == some 9 &&
+     pid "ideil-stderr-5-.log" == none && pid "ideil-stderr-5-1-2.log" == none &&
+     pid "ideil-gui-targets-5-1.txt" == none) ""
 
 /-- Every check of this file, in order (called by `ideil-gui-test`). -/
 def run (check : Check) : IO Unit := do

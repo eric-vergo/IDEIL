@@ -8,8 +8,10 @@ import Ideil.Rt.TestHooks
 /-!
 # The standalone web viewer for the terminal `ideil`
 
-`Blueprint: Open` in the terminal shows the site in `ideil-gui --viewer <url>`: one native window,
-one web view, no editor. The viewer writes one line per event on its stdout (`kind\tid\targ`, the
+`Blueprint: Open` in the terminal shows the site in `ideil-gui --viewer -`: one native window,
+one web view, no editor. The site's address, its token included, goes to the viewer on its standard
+input (one line), never on its command line, which other accounts of the Mac can read. The viewer
+writes one line per event on its stdout (`kind\tid\targ`, the
 web tab events: `jump` for a `lean:` link or its `Lean` button, `closed` when its window closes);
 this module starts it with a pipe on its stdout and hands the lines to the terminal shell
 (`AppJob.viewerNext`, a job per line).
@@ -59,13 +61,17 @@ def available : IO Bool := do
 /-- The running viewer and its stdout's line reader. -/
 initialize current : IO.Ref (Option (Child × LineReader)) ← IO.mkRef none
 
-/-- Start the viewer on `url` (a running one is closed first); `false` when it could not start. -/
+/-- Start the viewer on `url` (a running one is closed first), the address on its standard input
+(module doc); `false` when it could not start. -/
 def launch (url : String) : IO Bool := do
   let some bin ← binary? | return false
   if let some (c, _) ← current.get then c.kill 15
   try
-    let c ← spawn { cmd := bin.toString, args := #["--viewer", url], stderr := .null,
-                    env := #[("IDEIL_GUI_STDERR", none)] }
+    let c ← spawn { cmd := bin.toString, args := #["--viewer", "-"], stdin := .piped,
+                    stderr := .null, env := #[("IDEIL_GUI_STDERR", none)] }
+    if let some i := c.stdin? then
+      i.writeAll (url ++ "\n").toUTF8
+      i.close
     let some out := c.stdout? | return false
     current.set (some (c, ← LineReader.new out))
     return true

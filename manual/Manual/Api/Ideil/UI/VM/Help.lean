@@ -50,4 +50,18 @@ tag := "api-Ideil.UI.VM.Help-defs"
 
 {apiDecl Ideil.UI.VM.Help.titleLine}
 
+{apiDecl Ideil.UI.VM.Help.pxRowH}
+
+{apiDecl Ideil.UI.VM.Help.pxHeadH}
+
+{apiDecl Ideil.UI.VM.Help.pxWidth}
+
+{apiDecl Ideil.UI.VM.Help.pxPad}
+
+{apiDecl Ideil.UI.VM.Help.pxBox}
+
+{apiDecl Ideil.UI.VM.Help.pxView}
+
+{apiDecl Ideil.UI.VM.Help.pxMax}
+
 {apiDecl Ideil.UI.VM.Help.compute}

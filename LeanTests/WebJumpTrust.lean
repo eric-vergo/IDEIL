@@ -23,9 +23,10 @@ for real, with the shell's trust chokepoint) on a small project on disk, with wo
    URL (`#node=<label>`), a press on the toolbar's `Lean` reads the node's declarations from the
    site's manifest and opens the file at the line too;
 2. **a restricted folder**: Blueprint: Open serves nothing and opens the trust prompt instead;
-   with the prompt answered Stay restricted, the same links from a page in a web tab still open
-   the file at the line (reading a file and finding a declaration run none of the folder's code),
-   and a `lean:scratch/` link fills the Scratchpad;
+   with the prompt answered Stay restricted, the same links from a page of IDEiL's own manual
+   (served in any mode) still open the file at the line (reading a file and finding a declaration
+   run none of the folder's code), and a `lean:scratch/` link from a bundled book's page fills the
+   Scratchpad; the same links from a file's page are refused, with the reason;
 3. **the GUI flows' copy of a real site** (`tests/gui/site-copy.sh`, the `nodeview` and `stats`
    flows of `tests/gui/t1b.sh`): a project whose `lake-manifest.json` is newer than its built
    site is stale to the freshness check (and the flows' fake toolchain would rebuild it, writing a
@@ -36,7 +37,7 @@ for real, with the shell's trust chokepoint) on a small project on disk, with wo
 namespace LeanTests.WebJumpTrust
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-open LeanTests.Support (Check withRtTempDir guiDocs)
+open LeanTests.Support (Check withRtTempDir guiDocs evs)
 open LeanTests.WorkspaceTrust (withMode)
 
 /-- The declaration's file: `B.alpha` on line 4 (0-based 3). -/
@@ -157,7 +158,7 @@ def trusted (check : Check) (root : System.FilePath) : IO Unit := do
   finally Ideil.Project.Serve.stop key
 
 /-- A restricted folder: no site, the prompt; after Stay restricted the links of a page still
-open the file at the line, and a scratch link fills the Scratchpad. -/
+open the file at the line, and a scratch link fills the Scratchpad; a file's page's links do not. -/
 def restricted (check : Check) (root : System.FilePath) : IO Unit := do
   let alpha := root / "B" / "Alpha.lean"
   let store := root.parent.get! / "trust-off"
@@ -170,8 +171,16 @@ def restricted (check : Check) (root : System.FilePath) : IO Unit := do
       (sh.st.site.url?.isNone && sh.st.curWeb?.isNone &&
        (sh.st.dialog?.any (·.title == TrustPrompt.title))) s!"{repr sh.st.site.url?}"
     let sh := { sh with st := (LeanTests.TrustPrompt.pressButton sh.st "Stay restricted").1 }
-    -- a page in a web tab (not the folder's site): its links
+    -- a file's page in a web tab: its links do not act
     let (st, _) := sh.st.openWebTab "file:///tmp/fx-page.html" "Page"
+    let fid := (st.curWeb?.map (·.id)).getD 0
+    let (st, _) := evs st (follow fid "lean:decl/B.alpha").toList
+    check "FX4 restricted folder: a lean:decl link from a file's page is refused, with the reason"
+      (st.cur.kind.isWeb && st.message.startsWith "Only IDEiL's own pages") st.message
+    -- a page of IDEiL's manual in a web tab (not the folder's site): its links
+    let docs := "http://127.0.0.1:41234/0123456789abcdef0123456789abcdef/"
+    let st := { st with site := { st.site with docsUrl? := some docs, docsBooks := ["reference"] } }
+    let (st, _) := st.openWebTab (docs ++ "manual/") "Manual"
     let sh := { sh with st }
     let id := (sh.st.curWeb?.map (·.id)).getD 0
     let some sh ← stepUntil r sh (follow id "lean:decl/B.alpha") (atLine alpha 3)
@@ -186,11 +195,12 @@ def restricted (check : Check) (root : System.FilePath) : IO Unit := do
     check "FX4 restricted folder: a lean:source link from a web tab opens the file at its line"
       (atLine alpha 3 sh) s!"{sh.st.doc.path} {repr sh.st.buf.cur} {sh.st.message}"
     let sh := toWeb sh id
+    let sh := { sh with st := sh.st.loadWebTab id (docs ++ "reference/Terms/") }
     let code := "lean:scratch/example%20%3A%20True%20%3A%3D%20trivial"
     let some sh ← stepUntil r sh (follow id code)
         (fun sh => Scratch.shown sh.st.scratch.input == "example : True := trivial")
       | check "FX4 restricted: step" false ""; return
-    check "FX4 restricted folder: a lean:scratch link from a web tab fills the Scratchpad"
+    check "FX4 restricted folder: a lean:scratch link from a book's page fills the Scratchpad"
       (Scratch.shown sh.st.scratch.input == "example : True := trivial")
       (Scratch.shown sh.st.scratch.input)
 

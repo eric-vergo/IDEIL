@@ -50,6 +50,8 @@ tag := "api-Ideil.UI.Infoview-types"
 
 {apiDecl Ideil.UI.Infoview.Built}
 
+{apiDecl Ideil.UI.Infoview.MathAns}
+
 {apiDecl Ideil.UI.Infoview.LayKey}
 
 {apiDecl Ideil.UI.Infoview.Lay}
@@ -67,11 +69,19 @@ tag := "api-Ideil.UI.Infoview-defs"
 
 {apiDecl Ideil.UI.wrapLine}
 
+{apiDecl Ideil.UI.SpanRef.isMath}
+
 {apiDecl Ideil.UI.UISpan.hoverable}
 
 {apiDecl Ideil.UI.UIGoals.toLines}
 
 {apiDecl Ideil.UI.Infoview.MathLook}
+
+{apiDecl Ideil.UI.Infoview.mathCells}
+
+{apiDecl Ideil.UI.Infoview.mathBreaksAt}
+
+{apiDecl Ideil.UI.Infoview.mathFailStyle}
 
 {apiDecl Ideil.UI.Infoview.LayKey.fits}
 
@@ -140,8 +150,6 @@ tag := "api-Ideil.UI.Infoview-defs"
 {apiDecl Ideil.UI.Infoview.build}
 
 {apiDecl Ideil.UI.Infoview.rowSpans}
-
-{apiDecl Ideil.UI.SpanRef.isMath}
 
 {apiDecl Ideil.UI.Infoview.hoverSpans}
 

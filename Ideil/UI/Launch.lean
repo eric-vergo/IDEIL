@@ -75,12 +75,16 @@ def guiFont (env : String) (isFile : Bool) : String × String :=
 
 /-- The pid in the name of one of IDEiL's own per-process files in `$TMPDIR`
 (`ideil-gui-targets-<pid>.txt`, `ideil-gui-geometry-<pid>.txt`, `ideil-gui-stderr-<pid>.log`,
-`ideil-stderr-<pid>.log`); `none` for any other name, so nothing else is ever touched. -/
+`ideil-stderr-<pid>.log`; a log also as `…-<pid>-<k>.log`, the fresh name taken when the first was);
+`none` for any other name, so nothing else is ever touched. -/
 def processFilePid? (name : String) : Option Nat := do
   let forms := [("ideil-gui-targets-", ".txt"), ("ideil-gui-geometry-", ".txt"),
     ("ideil-gui-stderr-", ".log"), ("ideil-stderr-", ".log")]
   let (pre, suf) ← forms.find? fun (p, x) => name.startsWith p && name.endsWith x
   let mid := ((name.drop pre.length).dropEnd suf.length).toString
+  let mid := match mid.splitOn "-", suf with
+    | [p, k], ".log" => if !k.isEmpty && k.all Char.isDigit then p else mid
+    | _, _ => mid
   if mid.isEmpty || !mid.all Char.isDigit then none else mid.toNat?
 
 /-- How old a per-process file must be before `cleanStale` removes it, in seconds (a day). -/

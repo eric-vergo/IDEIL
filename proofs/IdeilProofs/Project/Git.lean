@@ -17,8 +17,10 @@ output is a `for` with `continue` over an array.
 ## Main statements
 
 * `IdeilProofs.Project.Git.guardedArgs_fsmonitor`: every call starts `-c core.fsmonitor=false`.
-* `IdeilProofs.Project.Git.guardedArgs_filters`: every driver's switch-off options are in the call.
-* `IdeilProofs.Project.Git.guardedArgs_textconv`: `diff` and `show` get `--no-textconv`.
+* `IdeilProofs.Project.Git.guardedArgs_filters`: every driver's switch-off options come before the
+  subcommand.
+* `IdeilProofs.Project.Git.guardedArgs_textconv`: `diff` and `show` get `--no-textconv` right after
+  the subcommand.
 * `IdeilProofs.Project.Git.guardedArgs_bad_filter`: a driver name `-c` cannot carry means no call.
 -/
 
@@ -45,32 +47,44 @@ theorem guardedArgs_fsmonitor (fs args argv : Array String) (full : Bool)
   obtain ⟨-, rest, rfl⟩ := shape fs args argv full h
   simp [baseArgs]
 
-/-- Every filter driver the repository defines is switched off in the call (its `clean`, `smudge`
-and `process` set to nothing, `required` to false), before the subcommand. -/
+/-- Every filter driver the repository defines is switched off (its `clean`, `smudge` and
+`process` set to nothing, `required` to false) before the subcommand: the call is the base options,
+then every driver's switch-off options, then the rest, which starts with the subcommand (as git
+reads `-c` options only before it). -/
 theorem guardedArgs_filters (fs args argv : Array String) (full : Bool)
-    (h : guardedArgs fs args full = some argv) (n : String) (hn : n ∈ fs) :
-    ∀ x ∈ filterOffArgs n, x ∈ argv := by
-  obtain ⟨-, rest, rfl⟩ := shape fs args argv full h
-  intro x hx
-  simp only [Array.mem_append, Array.mem_flatMap]
-  exact Or.inl (Or.inr ⟨n, hn, hx⟩)
-
-/-- `diff` and `show` get `--no-textconv`, right after the subcommand, so no text converter the
-repository names runs. -/
-theorem guardedArgs_textconv (fs args argv : Array String) (full : Bool)
-    (h : guardedArgs fs args full = some argv)
-    (hs : args[0]? = some "diff" ∨ args[0]? = some "show") :
-    "--no-textconv" ∈ argv := by
+    (h : guardedArgs fs args full = some argv) :
+    ∃ rest, argv = baseArgs ++ fs.flatMap filterOffArgs ++ rest ∧ rest[0]? = args[0]? := by
   unfold guardedArgs at h
   split at h
   · simp at h
   simp only [Option.some.injEq] at h
   subst h
-  have hne : args.isEmpty = false := by
-    rcases hs with hs | hs <;> (cases args using Array.casesOn; rename_i l; cases l <;> simp_all)
-  have h0 : args.getD 0 "" = "diff" ∨ args.getD 0 "" = "show" := by
-    rcases hs with hs | hs <;> simp [Array.getD_eq_getD_getElem?, hs]
-  rcases h0 with h0 | h0 <;> simp [hne, h0]
+  refine ⟨_, rfl, ?_⟩
+  cases args using Array.casesOn with
+  | mk l =>
+    cases l with
+    | nil => simp
+    | cons a t => split <;> (try split) <;> (try split) <;> simp_all
+
+/-- `diff` and `show` get `--no-textconv` right after the subcommand (the call's rest after the
+base and switch-off options is the subcommand, then `--no-textconv`), so no text converter the
+repository names runs. -/
+theorem guardedArgs_textconv (fs args argv : Array String) (full : Bool)
+    (h : guardedArgs fs args full = some argv)
+    (hs : args[0]? = some "diff" ∨ args[0]? = some "show") :
+    ∃ rest, argv = baseArgs ++ fs.flatMap filterOffArgs ++ rest ∧
+      rest.toList.take 2 = [(args[0]?).getD "", "--no-textconv"] := by
+  unfold guardedArgs at h
+  split at h
+  · simp at h
+  simp only [Option.some.injEq] at h
+  subst h
+  refine ⟨_, rfl, ?_⟩
+  cases args using Array.casesOn with
+  | mk l =>
+    cases l with
+    | nil => simp at hs
+    | cons a t => rcases hs with hs | hs <;> simp_all
 
 /-- A driver name that a `-c` option would not carry intact (an `=`, a control character, a
 U+FFFD) means no call. -/

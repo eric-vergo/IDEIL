@@ -87,6 +87,8 @@ tag := "api-Ideil.UI.State.Access-defs"
 
 {apiDecl Ideil.UI.State.say}
 
+{apiDecl Ideil.UI.State.noSettingsNote}
+
 {apiDecl Ideil.UI.State.clearMessage}
 
 {apiDecl Ideil.UI.State.addMessage}

@@ -28,8 +28,6 @@ shortTitle := "UI.TexMath"
 tag := "api-Ideil.UI.TexMath-types"
 %%%
 
-{apiDecl Ideil.UI.MathEngine}
-
 {apiDecl Ideil.UI.TexMath.Sized}
 
 {apiDecl Ideil.UI.TexMath.Laid}
@@ -41,11 +39,11 @@ tag := "api-Ideil.UI.TexMath-types"
 tag := "api-Ideil.UI.TexMath-defs"
 %%%
 
-{apiDecl Ideil.UI.MathEngine.ofEnv}
-
 {apiDecl Ideil.UI.TexMath.faces}
 
 {apiDecl Ideil.UI.TexMath.faceOf}
+
+{apiDecl Ideil.UI.TexMath.Advances}
 
 {apiDecl Ideil.UI.TexMath.key}
 
@@ -60,6 +58,8 @@ tag := "api-Ideil.UI.TexMath-defs"
 {apiDecl Ideil.UI.TexMath.pathOp}
 
 {apiDecl Ideil.UI.TexMath.Laid.at}
+
+{apiDecl Ideil.UI.TexMath.Sized.piece}
 
 {apiDecl Ideil.UI.TexMath.Laid.ensure}
 

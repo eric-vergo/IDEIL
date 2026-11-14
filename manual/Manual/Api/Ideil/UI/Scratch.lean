@@ -93,6 +93,10 @@ tag := "api-Ideil.UI.Scratch-defs"
 
 {apiDecl Ideil.UI.ScratchState.scrollBy}
 
+{apiDecl Ideil.UI.ScratchState.subShown}
+
+{apiDecl Ideil.UI.ScratchState.scrollByHund}
+
 {apiDecl Ideil.UI.ScratchState.inputScroll}
 
 {apiDecl Ideil.UI.ScratchState.bodyRect}

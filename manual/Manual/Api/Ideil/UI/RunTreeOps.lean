@@ -63,6 +63,12 @@ tag := "api-Ideil.UI.RunTreeOps-defs"
 
 {apiDecl Ideil.UI.State.treeRenamePrompt}
 
+{apiDecl Ideil.UI.State.pathUnder}
+
+{apiDecl Ideil.UI.State.dirtyUnder}
+
+{apiDecl Ideil.UI.State.dirtyDeleteText}
+
 {apiDecl Ideil.UI.State.treeDeleteDialog}
 
 {apiDecl Ideil.UI.State.treeTrashFailedDialog}
@@ -72,8 +78,6 @@ tag := "api-Ideil.UI.RunTreeOps-defs"
 {apiDecl Ideil.UI.State.treeOpAccept}
 
 {apiDecl Ideil.UI.State.treeRelist}
-
-{apiDecl Ideil.UI.State.pathUnder}
 
 {apiDecl Ideil.UI.State.treeMsg}
 

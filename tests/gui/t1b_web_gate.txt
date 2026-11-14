@@ -1,16 +1,14 @@
 # A web tab's page acts on IDEiL only after a press in it (SECURITY S-5, S-6; tests/gui/t1b.sh flow `gate`: a work
-# folder, IDEIL_WEB_TEST_URL=file://<it>/web-gate.html from tests/fixtures/web, IDEIL_OPEN_URL a script that logs its
-# argument, IDEIL_GUI_INJECT a file the runner appends one tap to). `web 1 eval` is a page script that WebKit runs
+# folder, tests/fixtures/web/web-gate.html served by IDEiL's documentation server as a stand-in manual (IDEIL_DOCS:
+# only IDEiL's own pages may jump), IDEIL_OPEN_URL a script that logs its argument, IDEIL_GUI_INJECT a file the
+# runner appends one tap to). `web 1 eval` is a page script that WebKit runs
 # as a user gesture (evaluateJavaScript): the native side reports its lean: link as `jump` and its link to another
 # site as `open`, and IDEiL acts on neither (no press). `web 1 click` stands for the user's press: the jump lands,
 # and of five pressed links to another site at most three open the browser. Last, a real press: the runner taps
-# the page (an in-process mouse event, AppKit's own path: the page's view reports the press). The `Open in Web View` row of the prompt is at 70 3 (LeanTests/B3Web.lean `scriptRow`).
+# the page (an in-process mouse event, AppKit's own path: the page's view reports the press).
 resize 140 40
 wait 1500
-menu View Open URL in Web View…
-expect overlay ~ pick
-mouse press @pick.row:0
-mouse release @pick.row:0
+menu Help Documentation
 expect 15000 page 1 title = Web gate ready
 expect kind = web 1
 # a page script, no press: no jump, no browser

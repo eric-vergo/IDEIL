@@ -44,14 +44,25 @@ The status bar shows the file's engine and its state, for example `supervised �
 
 : `○`
 
-  The engine does not answer, for example while its process is blocked by a system prompt.
+  The engine does not answer. The status says why: "worker not responding: it has used no CPU
+  since it started, as when a macOS permission prompt is waiting for an answer", or "worker not
+  responding yet: it is still starting (the machine is busy)".
+
+While Lake works out how to check a file (`lake setup-file`, the first time a project's file is
+opened), the status shows `(waiting for Lake's lookup)`; after 10 s the message line says "Engine:
+still starting: Lake's lookup of this file (lake setup-file) has taken more than 10 s". A lookup
+that runs past its 30 s limit says so ("Lake's lookup of this file (lake setup-file) took longer
+than its 30 s limit") and names {cmd}[Lean: Restart Engine], which creates the engine again with a
+new lookup.
 
 While Lean is working on the line you are looking at, the infoview's title says `(updating…)`.
 
 {kbd}[Cmd-R] ({cmd}[Lean: Restart Engine], also a click on the engine's status item, or the
 infoview's {menu}[Restart File] button) starts the engine again and checks the file from
 scratch. You need this after you rebuilt a dependency outside IDEiL, so that Lean imports the new
-version; after a build that IDEiL ran itself it restarts on its own when the file needed it.
+version; after a build that IDEiL ran itself it restarts on its own when the file needed it (its
+imports had failed: an error on its first line, or the project's import warning), also for a file
+whose tab is not shown: that one restarts when its tab is shown again.
 
 When you change a file's `import` lines, Lean has to load the imports again, which takes a
 moment (and, for Mathlib, a few seconds).
@@ -64,7 +75,8 @@ tag := "engine-workers"
 Each open Lean file has its own engine process (a *worker*), as with Lean's server in VS Code. It
 is started the first time the tab is shown and kept until you close the tab. Coming back to a
 file — another tab, the other editor group, {menu}[Go ▸ Back] after Go to Definition into another
-file of the project — shows it as it was, checked, without checking it again. A worker whose file
+file of the project — shows it as it was, checked, without checking it again, the kernel marks of
+its declarations included. A worker whose file
 is not shown runs at a lower priority, so it never slows down the one you are working in.
 
 There is no memory limit: each worker keeps its file's imports in memory (several gigabytes for a
@@ -321,7 +333,8 @@ ask.
   size and the folder it goes into, and downloads only after *Accept and Get* (*Cancel* is
   selected, so {kbd}[Enter] alone accepts nothing). The download is the book's own repository,
   fetched with `git` into IDEiL's Library folder; the row shows git's progress and a *Cancel*
-  button while it runs. A cancelled or failed download leaves nothing behind.
+  button while it runs. Cancel ends git and every process git started, also one starting while
+  the cancel runs; a cancelled or failed download leaves nothing behind.
 - The downloaded folder is someone else's code. When the download ends, the trust prompt
   ({ref "workspace-trust"}[Workspace Trust]) asks about it: *Trust* lets Lean, Lake and Git run
   there, *Stay restricted* keeps it in restricted mode until you trust it.
@@ -337,7 +350,8 @@ ask.
   downloads and runs no game.
 
 {kbd}[Up] and {kbd}[Down] choose an item, {kbd}[Left] and {kbd}[Right] one of its buttons,
-{kbd}[Enter] presses it, {kbd}[Esc] closes the tab. The Library folder is
+{kbd}[Enter] presses it, {kbd}[Esc] closes the tab; in the app the pointer is a hand over the
+buttons, as on the Welcome page. The Library folder is
 `~/Library/Caches/ideil/library/` ({ref "caches"}[Caches]); `IDEIL_LIBRARY` moves it, and `off`
 turns downloads off (the links still open).
 

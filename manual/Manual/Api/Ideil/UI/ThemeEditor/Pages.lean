@@ -45,6 +45,18 @@ tag := "api-Ideil.UI.ThemeEditor.Pages-defs"
 
 {apiDecl Ideil.UI.ThemeEditor.rows}
 
+{apiDecl Ideil.UI.ThemeEditor.hasText}
+
+{apiDecl Ideil.UI.ThemeEditor.vsKeys}
+
+{apiDecl Ideil.UI.ThemeEditor.slotMatches}
+
+{apiDecl Ideil.UI.ThemeEditor.seedMatches}
+
+{apiDecl Ideil.UI.ThemeEditor.failureMatches}
+
+{apiDecl Ideil.UI.ThemeEditor.filterRows}
+
 {apiDecl Ideil.UI.ThemeEditor.shortLabel}
 
 {apiDecl Ideil.UI.ThemeEditor.firstChannel}
@@ -64,6 +76,10 @@ tag := "api-Ideil.UI.ThemeEditor.Pages-defs"
 {apiDecl Ideil.UI.ThemePreview.Selection.name}
 
 {apiDecl Ideil.UI.ThemeEditor.failures}
+
+{apiDecl Ideil.UI.ThemeEditor.failuresKey}
+
+{apiDecl Ideil.UI.ThemeEditor.failuresFresh?}
 
 {apiDecl Ideil.UI.ThemeEditor.failuresNow?}
 
@@ -90,3 +106,5 @@ tag := "api-Ideil.UI.ThemeEditor.Pages-defs"
 {apiDecl Ideil.UI.ThemeEditor.pageRows}
 
 {apiDecl Ideil.UI.ThemeEditor.selRow?}
+
+{apiDecl Ideil.UI.ThemeEditor.selectableIn}

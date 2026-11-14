@@ -7,7 +7,8 @@
 # installed ones, in folders made read-only, then runs the suites under it with every PATH entry of the
 # real ELAN_HOME removed. The real elan is only read: its `elan default` is never run, and nothing under
 # it may change (the run fails, naming the paths, if anything under its toolchains/ or bin/ or its
-# settings.toml is newer than the start).
+# settings.toml is newer than the start). The suites run with the network denied through the proxy
+# variables (a download elan would start fails at once).
 #   scripts/elan-default-check.sh [--probe] [qa] [engine] [pty]
 #     (no suite named: qa and engine; qa is `qa.sh --quick`, which runs the pty suite too)
 #     --probe   only the two probes: the scratch default answers with the other toolchain from a folder
@@ -52,10 +53,15 @@ chmod 0555 "$s/toolchains" "$s/bin"; chmod 0444 "$s/settings.toml"
 touch "$s/start"; sleep 1
 # PATH without the real ELAN_HOME's folders: only the scratch one can be reached
 path="$(printf '%s' "$PATH" | tr ':' '\n' | grep -v -F "$real" | paste -sd: -)"
-# under <cmd...>: run it with the scratch ELAN_HOME and that PATH, nothing pinned beforehand
+dead="http://127.0.0.1:9"  # the discard port: a proxy that refuses every connection
+# under <cmd...>: run it with the scratch ELAN_HOME and that PATH, nothing pinned beforehand, and the
+# network denied to every program that honours the proxy variables (elan's downloads do): they point at
+# the discard port of this machine, so a fetch fails at once and loudly instead of using the connection
+# (the read-only folders alone would stop an install only after its download)
 under() {
-  env -u IDEIL_SUITE_TOOLCHAIN -u IDEIL_SUITE_TOOLCHAIN_DIR -u ELAN_TOOLCHAIN -u LEAN_SYSROOT \
-    ELAN_HOME="$s" PATH="$path" "$@"
+  env -u IDEIL_SUITE_TOOLCHAIN -u IDEIL_SUITE_TOOLCHAIN_DIR -u ELAN_TOOLCHAIN -u LEAN_SYSROOT -u NO_PROXY \
+    -u no_proxy HTTPS_PROXY="$dead" https_proxy="$dead" HTTP_PROXY="$dead" http_proxy="$dead" \
+    ALL_PROXY="$dead" all_proxy="$dead" ELAN_HOME="$s" PATH="$path" "$@"
 }
 fails=()
 v="$(cd "$s/empty" && under "$s/bin/lean" --version 2>&1)"

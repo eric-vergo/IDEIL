@@ -74,6 +74,12 @@ tag := "api-Ideil.Project.CodeSiteStatements-defs"
 
 {apiDecl Ideil.Project.CodeSiteStatements.blockElements}
 
+{apiDecl Ideil.Project.CodeSiteStatements.refChar?}
+
+{apiDecl Ideil.Project.CodeSiteStatements.hexValue?}
+
+{apiDecl Ideil.Project.CodeSiteStatements.entityText?}
+
 {apiDecl Ideil.Project.CodeSiteStatements.decodeEntities}
 
 {apiDecl Ideil.Project.CodeSiteStatements.attrValue?}
@@ -105,6 +111,8 @@ tag := "api-Ideil.Project.CodeSiteStatements-defs"
 {apiDecl Ideil.Project.CodeSiteStatements.readBounded?}
 
 {apiDecl Ideil.Project.CodeSiteStatements.inputsOf}
+
+{apiDecl Ideil.Project.CodeSiteStatements.texFilesRead}
 
 {apiDecl Ideil.Project.CodeSiteStatements.texTexts}
 

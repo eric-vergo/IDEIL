@@ -138,6 +138,9 @@ def openWrite (p : System.FilePath) (append := false) : IO Fd :=
 /-- Open the file at `p` for writing, creating it with mode 0600 or truncating it; fails when `p`
 is a symbolic link. -/
 def openPrivate (p : System.FilePath) : IO Fd := return ⟨← sysOpen p.toString 3⟩
+/-- Open the file at `p` for reading without blocking (a FIFO opens at once, with no writer) and
+never through a symbolic link (fails when `p` is one). -/
+def openNoFollow (p : System.FilePath) : IO Fd := return ⟨← sysOpen p.toString 4⟩
 /-- Close the descriptor (an error from `close(2)` is ignored). -/
 def close (f : Fd) : IO Unit := discard <| sysClose f.fd
 
@@ -288,6 +291,59 @@ def decodeLossy (b : ByteArray) : String :=
 /-- The text of the file at `p`; fails when it is not valid UTF-8. -/
 def readFile (p : System.FilePath) : IO String := do
   decodeUtf8 p.toString (← readBytes p)
+
+/-- The size limit of `readControl` by default, in bytes: a one-line file such as `lean-toolchain`
+is far below it. -/
+def controlFileMax : Nat := 4096
+
+/-- What `readControl` found at a path. -/
+inductive ControlRead where
+  /-- Nothing is there (or the path cannot be examined). -/
+  | absent
+  /-- Something is there that is not read (`why`): not a regular file (a symbolic link, a FIFO, a
+  device, a directory), or larger than the limit. -/
+  | refused (why : String)
+  /-- The file's bytes (with `truncate`, the first bytes of a larger file, up to the limit). -/
+  | ok (bytes : ByteArray)
+  deriving Inhabited
+
+/-- A small control file (`lean-toolchain`, a lakefile, elan's settings) read so that a crafted one
+cannot stall or exhaust the reader: only a regular file, decided by `lstat` without following a
+symbolic link and checked again on the open descriptor; opened without blocking and never through a
+link; at most `cap` bytes. A larger file is refused, or with `truncate` read up to `cap` bytes. -/
+def readControl (p : System.FilePath) (cap : Nat := controlFileMax) (truncate : Bool := false) :
+    IO ControlRead := do
+  let some st ← (try some <$> lstat p catch _ => pure none) | return .absent
+  let notRegular (k : Kind) : Option String := match k with
+    | .file => none
+    | .link => some s!"{p} is a symbolic link"
+    | .dir => some s!"{p} is a directory"
+    | .other => some s!"{p} is not a regular file"
+  if let some why := notRegular st.kind then return .refused why
+  if st.size > cap && !truncate then return .refused s!"{p} is larger than {cap} bytes"
+  let f ← try Fd.openNoFollow p catch e => return .refused s!"{p}: {e}"
+  try
+    -- the path may name something else since the `lstat`: decide again on what was opened
+    if let some why := notRegular (← f.stat).kind then return .refused why
+    let mut acc := ByteArray.empty
+    -- a regular file answers each read at once; the limit bounds the loop
+    for _ in [0:cap + 2] do
+      if acc.size > cap then break
+      let b ← f.readSome (cap + 1 - acc.size)
+      if b.isEmpty then break
+      acc := acc ++ b
+    if acc.size ≤ cap then return .ok acc
+    if truncate then return .ok (acc.extract 0 cap)
+    return .refused s!"{p} is larger than {cap} bytes"
+  finally f.close
+
+/-- The text of the small control file at `p` (`readControl`, decoded lossily); `""` for anything
+that is not read. -/
+def readControlText (p : System.FilePath) (cap : Nat := controlFileMax) (truncate : Bool := false) :
+    IO String := do
+  match ← readControl p cap truncate with
+  | .ok b => return decodeLossy b
+  | _ => return ""
 
 /-- Write `b` to `p`, creating or truncating it. -/
 def writeBytes (p : System.FilePath) (b : ByteArray) : IO Unit :=

@@ -63,6 +63,8 @@ tag := "api-Ideil.UI.Chrome-defs"
 
 {apiDecl Ideil.UI.Chrome.outlineScroll}
 
+{apiDecl Ideil.UI.Chrome.outlineSub}
+
 {apiDecl Ideil.UI.Chrome.symbolRow}
 
 {apiDecl Ideil.UI.Chrome.indentOf}

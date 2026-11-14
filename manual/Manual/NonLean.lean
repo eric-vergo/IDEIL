@@ -111,15 +111,17 @@ file := "Terminal-and-system-shims-C"
 : `c/ideil_errlog.c` (code)
 
   The per-user temporary folder and what lives there. The stderr log files of the GUI (a Finder
-  launch) and of the terminal UI (while the screen is raw): `<name>-<pid>.log` in \$TMPDIR, else
-  the per-user temporary folder, never the shared `/tmp`; opened appending, created 0600, never
-  through a symbolic link, kept only when it is a regular file of this user. For
-  `Ideil.Project.Recovery` (the recovery copies when there is no settings folder): the folder (only
-  when it is this user's alone), and a directory made private to this user (0700, not a link). Why
-  not Lean: C: it runs before any Lean code (the GUI's entry, `c/ideil_gui_main.c`) and from the
-  tty layer's C (`c/ideil_term.c`), and needs confstr, opens that do not follow a link and fchmod,
-  which Lean's runtime does not offer. Licence: Apache-2.0. Defines `temp_candidate`, `log_dir`,
-  `ideil_errlog_open`, `ideil_user_temp_dir`, `ideil_private_dir`.
+  launch) and of the terminal UI (while the screen is raw): a fresh `<name>-<pid>.log`
+  (`-<pid>-<k>.log` when that name is taken) in the per-user temporary folder (\$TMPDIR, else
+  confstr's folder, whichever is a directory of this user that its group and others cannot write;
+  never a shared folder such as `/tmp`), created 0600 with `O_EXCL`, never through a link and never
+  an existing file. For `Ideil.Project.Recovery` (the recovery copies when there is no settings
+  folder): the folder (only when it is this user's alone), and a directory made private to this
+  user (0700, not a link). Why not Lean: C: it runs before any Lean code (the GUI's entry,
+  `c/ideil_gui_main.c`) and from the tty layer's C (`c/ideil_term.c`), and needs confstr, opens
+  that do not follow a link and fchmod, which Lean's runtime does not offer. Licence: Apache-2.0.
+  Defines `temp_candidate`, `user_temp`, `ideil_errlog_open`, `ideil_user_temp_dir`,
+  `ideil_private_dir`.
 
 : `c/ideil_flush.c` (code)
 
@@ -156,10 +158,11 @@ file := "Terminal-and-system-shims-C"
 
   The shared-runtime worker's launcher `ideil-engine-rt`: loads the Lean toolchain's runtime
   libraries by the absolute paths the supervisor passes (after checking them against the hashes
-  compiled into the app), then `libideil_engine.dylib`, and runs the engine; no rpath, no `DYLD_*`
-  variable, no user path in the binary. Why not Lean: C: it runs before any Lean runtime exists in
-  the process (it is what loads that runtime), linked against the system's libraries only. Licence:
-  Apache-2.0. Defines `load`, `main`.
+  compiled into the app), then `libideil_engine.dylib`, and runs the engine; no rpath and no user
+  path in the binary; it refuses to run with any `DYLD_*` variable set (IDEiL starts it without
+  them). Why not Lean: C: it runs before any Lean runtime exists in the process (it is what loads
+  that runtime), linked against the system's libraries only. Licence: Apache-2.0. Defines `load`,
+  `main`.
 
 : `c/ideil_engine_entry.c` (code)
 
@@ -589,7 +592,7 @@ file := "Build-bundle-and-gate-scripts"
   depends on `elan default`; sourced by home-isolate.sh. `ideil_toolchain_dir` finds another
   installed toolchain by name. Why not Lean: Shell, not Lean: it sets the environment variables of
   the calling shell, which only sourcing can do, before any Lean program can be located. Licence:
-  Apache-2.0. Defines `ideil_toolchain_dir`.
+  Apache-2.0. Defines `ideil_toolchain_dir`, `ideil_drop_elan_bins`.
 
 : `scripts/feature-coverage.py` (code)
 
@@ -681,7 +684,8 @@ file := "Build-bundle-and-gate-scripts"
   directory, name the suites' workspace trust and pin the checkout's toolchain first on PATH (the
   twin of env.sh) before they start anything. Why not Lean: Python, not Lean: the pty and QA suites
   are Python and must set their own process environment before they spawn anything. Licence:
-  Apache-2.0. Defines `isolate`, `toolchain_name`, `toolchain_dir`, `pin_toolchain`, `trust`.
+  Apache-2.0. Defines `isolate`, `toolchain_name`, `toolchain_dir`, `drop_elan_bins`,
+  `pin_toolchain`, `trust`.
 
 : `scripts/identity.sh` (code)
 
@@ -877,7 +881,7 @@ file := "Build-bundle-and-gate-scripts"
   Why not Lean: Python, not Lean: a gate over plain source text and three shell probes that must
   run without a build. Licence: Apache-2.0. Defines `strip_comment`, `code_lines`, `bare_calls`,
   `scripts`, `script_findings`, `fixture_findings`, `default_findings`, `write`, `setup_findings`,
-  `check`, `selftest`, `main`.
+  `fail_closed_findings`, `check`, `selftest`, `main`.
 
 : `scripts/elan-default-check.sh` (code)
 
@@ -1138,10 +1142,12 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 : `c/ideil_gui_webview5.m` (code)
 
   The web tabs' navigation delegate: lean: / ideil: links the user follows become jumps (a page
-  script's are only reported), links to other origins open in the system browser, navigations,
-  loads, history and titles are reported to Lean. Why not Lean: Objective-C (ARC): WebKit's
-  delegate protocols. Licence: Apache-2.0. Defines `originOf`, `ideil_webview_set_home`,
-  `external`, `userNav`, `ideil_webview_delegate`, `IdeilTabDelegate`, `superseded`.
+  script's are only reported), a main-frame navigation to another origin (link, form, script,
+  refresh, redirect) and every new window are cancelled and handed to Lean, which opens http, https
+  and mailto in the system browser and refuses the rest; navigations, loads, history and titles are
+  reported to Lean. Why not Lean: Objective-C (ARC): WebKit's delegate protocols. Licence:
+  Apache-2.0. Defines `originOf`, `ideil_webview_set_home`, `external`, `userNav`,
+  `ideil_webview_delegate`, `IdeilTabDelegate`, `superseded`.
 
 
 # macOS app shell
@@ -1294,7 +1300,8 @@ file := "Test-suites-and-harness"
   `ideil-engine --serve` worker, so it must agree everywhere). Why not Lean: Shell, not Lean: it is
   the suite runner around the built `ideil-engine` binary and diff. Licence: Apache-2.0. Defines
   `lane`, `norm`, `check`, `run_one`, `expect_line`, `expect_proj`, `feature_flag`, `suite_rows`,
-  `probe_lane`, `nav_rows`, `nav_copy`, `route_rows`, `standin`, `ws_row`.
+  `probe_lane`, `nav_rows`, `nav_copy`, `route_rows`, `standin`, `ws_row`, `snapshot`,
+  `olean_version`.
 
 : `tests/build/provenance.sh` (code)
 
@@ -1497,7 +1504,7 @@ file := "Test-suites-and-harness"
   app exits 3 with the step and the value it saw when one fails), so this runner only prepares the
   files, runs `scripts/gui-drive.sh` and reports. Why not Lean: Shell, not Lean: it is the suite
   runner that prepares fixture projects and runs the built app from outside through gui-drive.sh.
-  Licence: Apache-2.0. Defines `run`, `bpproj`, `bpenv`, `books_page`.
+  Licence: Apache-2.0. Defines `run`, `bpproj`, `bpenv`, `books_page`, `books_refused`.
 
 : `tests/gui/nodeview_flow.py` (code)
 

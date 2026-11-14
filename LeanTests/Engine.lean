@@ -24,6 +24,7 @@ import LeanTests.ExternalEngine
 import LeanTests.ExternalProbe
 import LeanTests.ExternalNav
 import LeanTests.OtherToolchains
+import LeanTests.ProjectToolchain
 import LeanTests.AutoBlueprint
 import LeanTests.WorkspaceSymbolsEngine
 
@@ -790,6 +791,54 @@ def scratchTests (r : IO.Ref Result) : IO Unit := do
     (scratchError "m").range.start == ⟨0, 0⟩ &&
     (scratchTimeoutMsg 3000).startsWith "scratch evaluation did not finish in 3000 ms") ""
 
+-- FX-TR1 begin
+open Ideil.Engine in
+/-- A message longer than the parent's line cap (16 MiB) no longer loses the file's diagnostics:
+through the supervised engine, an `#eval` whose output is 17.5 MB, then an edit that adds a type
+error. The info message comes cut with the marker that says how much is not shown, the type error
+is there after the edit, and a scratch answer of that size arrives cut too. The cut and the cap
+themselves (`Worker.cutText`, `Worker.capMessages`) on small sizes. -/
+def bigMessageTests (r : IO.Ref Result) : IO Unit := do
+  check r "A3 cutText: a text that fits is unchanged; a longer one cut at a character boundary"
+    (Worker.cutText "abc" 3 == "abc" &&
+      (Worker.cutText "ab€cd" 4).startsWith "ab\n… [5 more bytes" &&
+      (Worker.cutText (String.ofList (List.replicate 10 'x')) 4).endsWith "10 in all]") ""
+  let big : Diagnostic := { range := default, severity := .info,
+                            message := String.ofList (List.replicate (Worker.msgMaxBytes + 9) 'a') }
+  let capped := Worker.capMessages (Array.replicate 20 big)
+  let total := capped.foldl (fun n d => n + d.message.utf8ByteSize) 0
+  check r "A3 capMessages: each message at most its cap, the push at most a few MiB"
+    (capped.size == 20 && capped.all (·.message.utf8ByteSize ≤ Worker.msgMaxBytes + 120) &&
+      total ≤ Worker.pushMaxBytes + Worker.msgMaxBytes + 20 * 400 &&
+      (capped.back?.any (·.message.utf8ByteSize ≤ Worker.msgTailBytes + 120))) s!"{total}"
+  let exe? ← try some <$> Supervised.findWorker catch _ => pure none
+  let some exe := exe? | check r "A3: ideil-engine worker found" false ""; return
+  let eng ← Supervised.create exe ({} : Worker.Args).toList 60000
+  let text := "#eval \"\".pushn 'a' 17500000\n"
+  eng.openDoc "/tmp/ideil-fx-tr1-big.lean" text
+  let _ ← eng.waitIdle 120000
+  let ds ← eng.diagnostics
+  check r "A3 a 17.5 MB #eval output arrives as a message cut with its marker"
+    (ds.any fun d => d.severity == .info &&
+      (d.message.splitOn "more bytes of this message not shown").length == 2 &&
+      d.message.utf8ByteSize < 2 * Worker.msgMaxBytes) s!"{ds.size} {repr (ds.map (·.severity))}"
+  eng.update 1 (text ++ "example : Nat := \"x\"\n")
+  let _ ← eng.waitIdle 120000
+  let ds2 ← eng.diagnostics
+  check r "A3 an error added after it is shown (the push is not lost)"
+    (ds2.any fun d => d.severity == .error && d.range.start.line == 1)
+    s!"{repr (ds2.map (·.range))}"
+  let sc ← eng.evalScratch "#eval \"\".pushn 'b' 17500000"
+  check r "A3 a scratch answer of that size arrives, cut with its marker"
+    (sc.any fun d => (d.message.splitOn "more bytes of this message not shown").length == 2)
+    s!"{repr (sc.map (·.message.length))}"
+  eng.shutdown
+  check r "A3 the diagnostic shown when a report was lost all the same says so"
+    (Supervised.lostMessagesDiag.severity == .error &&
+      Supervised.lostMessagesDiag.message.startsWith "The engine's report for this file was larger \
+        than 16 MiB") ""
+-- FX-TR1 end
+
 open Ideil.Engine in
 /-- a worker that never says `hello` (here: `IDEIL_FAULT=worker-hang-hello`)
 is reported as not responding: the label tag, the note once; a normal worker is not. -/
@@ -1032,7 +1081,8 @@ only the external engine's and the client's (`LeanTests.ExternalEngine`, `LeanTe
 pool membership through the bridge (`LeanTests.ExternalProbe`); `--external-nav FILE …` its
 navigation requests against a real server (`LeanTests.ExternalNav`); `--toolchain-route DIR` the
 route of a project under this process's elan home and `--toolchain-crash FILE L:C` code actions
-that may crash an old server's worker (`LeanTests.OtherToolchains`);
+that may crash an old server's worker (`LeanTests.OtherToolchains`); `--project-toolchain` only
+which program runs for a project and the bounded reads before trust (`LeanTests.ProjectToolchain`);
 `--auto-blueprint` only the auto-blueprint extractor's, with its fixture builds
 (`LeanTests.AutoBlueprint`); `--workspace-symbols ROOT …` the workspace symbol index of a built
 project and `--workspace-symbols-server FILE …` the server's `workspace/symbol`, `--fuzzy-score
@@ -1094,6 +1144,7 @@ def main (args : List String) : IO UInt32 := do
     LeanTests.Support.trustFixtureRoots
     scratchTests r
     scratchRunawayTests r
+    bigMessageTests r  -- FX-TR1
     scratchRssCapTests r
     embeddedScratchGuardTests r
     let res ← r.get
@@ -1122,6 +1173,14 @@ def main (args : List String) : IO UInt32 := do
     IO.println s!"document-pool: {res.passed} passed, {res.failed} failed\
       {← LeanTests.Support.notComparableNote}"
     return if res.failed == 0 then 0 else 1
+  if args == ["--project-toolchain"] then
+    -- which program runs for a project, and its control files read before trust, alone
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.Support.trustFixtureRoots
+    LeanTests.ProjectToolchain.run (fun n ok d => check r n ok d)
+    let res ← r.get
+    IO.println s!"project-toolchain: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
   if args == ["--external"] then
     -- the external engine's quick checks alone
     let r ← IO.mkRef ({} : Result)
@@ -1131,6 +1190,7 @@ def main (args : List String) : IO UInt32 := do
     LeanTests.ExternalNav.run (fun n ok d => check r n ok d)
     LeanTests.WorkspaceSymbolsEngine.run (fun n ok d => check r n ok d)
     LeanTests.OtherToolchains.run (fun n ok d => check r n ok d)
+    LeanTests.ProjectToolchain.run (fun n ok d => check r n ok d)
     let res ← r.get
     IO.println s!"external: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
@@ -1156,6 +1216,7 @@ def main (args : List String) : IO UInt32 := do
   dependentSorryTests r
   helloTests r
   scratchRunawayTests r
+  bigMessageTests r  -- FX-TR1: messages over the line cap
   scratchRssCapTests r
   embeddedScratchGuardTests r
   importSerialTests r
@@ -1168,6 +1229,7 @@ def main (args : List String) : IO UInt32 := do
   LeanTests.ExternalNav.run (fun n ok d => check r n ok d)  -- navigation over the LSP client
   LeanTests.WorkspaceSymbolsEngine.run (fun n ok d => check r n ok d)  -- workspace/symbol
   LeanTests.OtherToolchains.run (fun n ok d => check r n ok d)  -- other toolchains, elan, hardening
+  LeanTests.ProjectToolchain.run (fun n ok d => check r n ok d)  -- the project's toolchain only
   LeanTests.DocumentPool.run (fun n ok d => check r n ok d)  -- a worker per open tab
   LeanTests.HeaderDiags.run (fun n ok d => check r n ok d)  -- the header's diagnostics
   LeanTests.EmbeddedRefusal.run (fun n ok d => check r n ok d)  -- embedded and precompiled code

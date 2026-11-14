@@ -15,6 +15,14 @@ timeout, on a job thread (`App.runCmd`), never on the UI thread. `GIT_OPTIONAL_L
 turns git off for the session (one quiet disable, no message storm). Paths are passed relative to
 the root, so `/tmp` vs `/private/tmp` (macOS) never matters.
 
+Paths are pathspecs to git only literally (`GIT_LITERAL_PATHSPECS=1` for every call): a file
+named `*.lean`, `a?.lean` or `:(glob)x` names that file alone, never other files (the gutter, and
+the user's commit, add and unstage of one file). The git variables of the environment IDEiL was
+started from that would point a call at another repository, index, object store or configuration,
+or start another diff program (`envCleared`: `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`,
+`GIT_CONFIG_PARAMETERS`, `GIT_EXTERNAL_DIFF`…), are removed for every call: the repository is the
+folder's own.
+
 ## What a repository's own configuration may not start
 
 A folder can arrive with its own `.git/config` (an archive, a shared drive, a copied folder), and
@@ -96,12 +104,32 @@ def guardedArgs (filters : Array String) (args : Array String) (fullSubmodules :
     let cmd := if args.isEmpty then #[] else #[sub] ++ extra ++ args.extract 1 args.size
     some (baseArgs ++ filters.flatMap filterOffArgs ++ cmd)
 
-/-- Start `git` with exactly `argv` in `root`; `none` when it could not be started or timed out. -/
+/-- The git variables of the environment that no call of IDEiL's keeps (module doc): those that
+choose another repository, work tree, index, object store or namespace, add configuration on the
+command line's level, or start another program (an external diff, git's own helpers from another
+folder). The user's own global and system configuration (`GIT_CONFIG_GLOBAL`,
+`GIT_CONFIG_SYSTEM`, `GIT_CONFIG_NOSYSTEM`) stays: a commit keeps the user's name. -/
+def envCleared : Array String :=
+  #["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_CONFIG",
+    "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT", "GIT_EXTERNAL_DIFF",
+    "GIT_DIFF_OPTS", "GIT_EXEC_PATH", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS",
+    "GIT_ICASE_PATHSPECS", "GIT_REPLACE_REF_BASE", "GIT_NO_REPLACE_OBJECTS", "GIT_SHALLOW_FILE",
+    "GIT_GRAFT_FILE"]
+
+/-- The environment of every git call: the cleared variables (`envCleared`) removed, paths
+literal, no optional lock, no prompt, git's own words. -/
+def callEnv : Array (String × Option String) :=
+  envCleared.map (·, none) ++
+    #[("GIT_LITERAL_PATHSPECS", some "1"), ("GIT_OPTIONAL_LOCKS", some "0"), ("LC_ALL", some "C"),
+      ("GIT_TERMINAL_PROMPT", some "0")]
+
+/-- Start `git` with exactly `argv` in `root` (environment `callEnv`); `none` when it could not be
+started or timed out. -/
 def spawn (root : System.FilePath) (argv : Array String) : IO (Option Ideil.Rt.IO.Output) := do
   let o? ← try
-      Ideil.Rt.IO.run { cmd := "git", args := argv, cwd := some root,
-                        env := #[("GIT_OPTIONAL_LOCKS", some "0"), ("LC_ALL", some "C"),
-                                 ("GIT_TERMINAL_PROMPT", some "0")] } (timeoutMs? := some 5000)
+      Ideil.Rt.IO.run { cmd := "git", args := argv, cwd := some root, env := callEnv }
+        (timeoutMs? := some 5000)
     catch _ =>
       missing.set true
       pure none

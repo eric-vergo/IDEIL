@@ -126,6 +126,8 @@ Ideil.UI.TrustPolicy	IdeilProofs.UI.TrustPolicy	Workspace trust	runsFolderCode_i
 Ideil.UI.WebPolicy	IdeilProofs.UI.WebPolicy	The web tabs' gate	admit_allow_recent
 Ideil.UI.WebPolicy	IdeilProofs.UI.WebPolicy	The web tabs' gate	admit_opens_bounded
 Ideil.UI.WebPolicy	IdeilProofs.UI.WebPolicy	The web tabs' gate	admit_uses_press
+Ideil.UI.WebPolicy	IdeilProofs.UI.WebPolicy	The web tabs' gate	allows_elsewhere
+Ideil.UI.WebPolicy	IdeilProofs.UI.WebPolicy	The web tabs' gate	allows_scratch_book
 Ideil.UI.WebPolicy	IdeilProofs.UI.WebPolicy	The web tabs' gate	bounded_empty
 Ideil.UI.WebPolicy	IdeilProofs.UI.WebPolicy	The web tabs' gate	bounded_press
 Ideil.UI.Wheel	IdeilProofs.UI.Wheel	The wheel's distance	advance_remainder_lt

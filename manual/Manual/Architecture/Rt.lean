@@ -113,7 +113,11 @@ costs linear time. {name}`Ideil.Rt.IO.writePrivate` writes a file for this user 
 never through a symbolic link), as the crash-recovery copies need.
 {name}`Ideil.Rt.IO.descendants` and {name}`Ideil.Rt.IO.killAll` find and
 signal a process tree, which stopping a build or an engine needs: the grandchildren a worker
-leaves behind (`lake`, `git`) are collected while they are still ours.
+leaves behind (`lake`, `git`) are collected while they are still ours. Where a child may start
+another while it is being ended (the Library's Cancel during a git fetch),
+{name}`Ideil.Rt.IO.killTree` stops each process (SIGSTOP) before it lists that process's children
+({name}`Ideil.Rt.IO.stopTree`), so the list is the whole tree, and then sends every stopped process
+SIGKILL; listing first and signalling after would miss a child started in between.
 
 ```lean
 open Ideil.Rt.IO in
