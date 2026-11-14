@@ -69,3 +69,11 @@ Preconditions BP4, BP4b, BP7, BP3, FX4, EN9: all in `/tmp/ideil-merged/`.
 - [x] 10. Copies `/tmp/rok5-bp5`, `/tmp/noper5-bp5` moved to VersoBlueprint `c5918d6f` (manifest
       rev edited, the commit fetched from the local clone, `lake build VersoBlueprint vbp`, `lake
       exe vbp build --output _out/site --reproducible`).
+- [x] 11. `t1b.sh codesite` with the new generator (the Rokicki copy's `vbp` at `c5918d6f`) on APFS
+      clones of `/tmp/rok5-bp5`, `/tmp/noper5-bp5`, `/tmp/pnt7-bp5` and the statements fixture:
+      PASS — Rokicki 42 expects (its probe's view `both`; edit, Lake build, regeneration) and the
+      restricted case 8; Noperthedron 38 (`Cayley.cTab_err`'s statement from its blueprint), PNT 38
+      (`first_fourier`'s from its attribute, `\R` from the TeX prelude), fixture 38 (`tex_thm` from
+      the leanblueprint TeX); captures `/tmp/bp5-t1b-cs3/`. The statement probe is opened by
+      choosing its view and clicking its node until the view opens (a `#node=` URL does not open a
+      node outside the view shown on a large graph, and PNT's view change is slow).
