@@ -26,6 +26,15 @@ namespace IdeilProofs.UI.State.Layout
 
 open Ideil.UI
 
+/-- Moving the scroll position changes only the active document's line and part of a row. -/
+private theorem doc_setScrollPos (s : State) (ha : s.active < s.docs.size) (l u : Nat) :
+    (s.setScrollPos l u).cur = { s.cur with scrollLine := l, scrollSub := u } := by
+  simp [State.setScrollPos, State.modifyDoc, State.cur, Array.getD, ha, Array.getElem_modify_self]
+
+/-- Moving the scroll position keeps the row height. -/
+private theorem rowHund_setScrollPos (s : State) (l u : Nat) :
+    (s.setScrollPos l u).rowHund = s.rowHund := rfl
+
 /-- After scrolling by `d` points, the part of a row below the first line shown is less than one
 row high, the first line shown is a line of the buffer, and the position (`scrollPos`: lines times
 the row height, plus that part, in hundredths of a point) is the old position moved by `d` points,
@@ -36,10 +45,30 @@ theorem scrollByPt_normal (s : State) (d : Int) (ha : s.active < s.docs.size)
     s'.scrollSub < s'.rowHund ∧ s'.scrollLine ≤ s.buf.lineCount - 1 ∧
       s'.scrollPos = min ((s.buf.lineCount - min s.buf.lineCount 1) * s.rowHund)
         (Int.toNat (Int.ofNat s.scrollPos + d * 100)) := by
-  sorry
+  intro s'
+  have hrh : 1 ≤ s.rowHund := by simp only [State.rowHund]; omega
+  generalize hP : (min ((s.buf.lineCount - min s.buf.lineCount 1) * s.rowHund)
+    (Int.toNat (Int.ofNat s.scrollPos + d * 100))) = P
+  have hs' : s' = s.setScrollPos (P / s.rowHund) (P % s.rowHund) := by
+    simp only [s', State.scrollByPt, hp, ↓reduceIte, hP]
+  have hPle : P ≤ (s.buf.lineCount - min s.buf.lineCount 1) * s.rowHund := by
+    rw [← hP]; exact Nat.min_le_left _ _
+  have hdiv : P / s.rowHund ≤ s.buf.lineCount - min s.buf.lineCount 1 :=
+    (Nat.div_le_iff_le_mul_add_pred (by omega)).mpr (by
+      have := Nat.mul_comm (s.buf.lineCount - min s.buf.lineCount 1) s.rowHund; omega)
+  rw [hs']
+  simp only [State.scrollSub, State.scrollLine, State.scrollPos, doc_setScrollPos s ha,
+    rowHund_setScrollPos]
+  refine ⟨Nat.mod_lt _ (by omega), by omega, ?_⟩
+  rw [Nat.mul_comm]; exact Nat.div_add_mod P s.rowHund
 
--- The statement is not vacuous: its hypotheses hold in the GUI's state with a text tab open;
--- the GUI tests (`LeanTests/PixelScroll.lean`) scroll such a state by points and check the
--- position.
+-- The statement is not vacuous: a state with pixel chrome (rows of 22 points) and one text tab
+-- of three lines meets its hypotheses, and 30 points down is the second line, 8 points into it
+-- (evaluated).
+#guard
+  let s : State := { docs := #[{ buf := Ideil.Core.Buffer.ofString "a\nb\nc" }],
+                     pxGeom := some { winW := 800, winH := 600, cellW := 900, cellH := 2200 } }
+  let s' := s.scrollByPt 30
+  decide (s.active < s.docs.size) && s.pixelScroll && s'.scrollLine == 1 && s'.scrollSub == 800
 
 end IdeilProofs.UI.State.Layout
