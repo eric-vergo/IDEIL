@@ -8,6 +8,7 @@ import Ideil.UI.EngineBridge.Kernel
 import Ideil.UI.FileTree
 import Ideil.Project.IleanRefs
 import Ideil.Engine.External.Limits
+import Ideil.Rt.TestHooks
 
 /-!
 # Engine requests
@@ -35,19 +36,31 @@ open Ideil.Core
 
 namespace EngineBridge
 
+/-- Ends the frame loop's idle wait from any thread: the GUI installs its wake (`IdeilGui.Raylib.rlWake`);
+the terminal, whose loop reads its input with a short timeout, and the tests leave it a no-op. -/
+initialize answerWake : IO.Ref (IO Unit) ← IO.mkRef (pure ())
+
+/-- The goals of the last answer that woke the frame loop (`startGoals`). -/
+initialize answerWoke : IO.Ref (Option UIGoals) ← IO.mkRef none
+
 /-- Goals at `p` for the infoview: `goalsStructuredAt` at `width`, falling back to the plain
-`goalsAt` text when it answers `none` (external engine, or nothing at the position). `onAnswer`
-runs on the task once the answer is left in `Shared.goalsAnswer`. -/
+`goalsAt` text when it answers `none` (external engine, or nothing at the position). Once the
+answer is left in `Shared.goalsAnswer`, an answer whose goals differ from the last one wakes the
+frame loop (`answerWake`), so it is shown in the next frame also when the loop idled; then
+`onAnswer` runs on the task. -/
 def startGoals (br : Bridge) (eng : Engine.Engine) (id : Nat) (p : Pos) (width : Nat)
     (onAnswer : IO Unit := pure ()) : IO Unit := do
   br.sh.goalsBusy.set true
+  let delay ← Ideil.Rt.TestHooks.nat .goalsDelayMs 0  -- a slow answer (the test build only)
   let _ ← IO.asTask (prio := .dedicated) do
     try
+      if delay > 0 then IO.sleep delay.toUInt32
       let ep : Engine.Pos := ⟨p.line, p.col⟩
       let g ← match ← eng.goalsStructuredAt ep width (spans := true) with
         | some g => pure (uiGoalsOf g)
         | none => do pure (plainGoalsOf (← eng.goalsAt ep))
       br.sh.goalsAnswer.set (some (id, g))
+      if (← answerWoke.swap (some g)) != some g then (← answerWake.get)
     catch _ =>
       br.sh.goalsAnswer.set (some (id, plainGoalsOf none))
     finally

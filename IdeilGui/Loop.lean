@@ -505,6 +505,9 @@ structure TickIn where
   wanted : Bool := false
   /-- A scrollbar slider or the tab strip's scrollbar is fading out, or a smooth scroll eases. -/
   fading : Bool := false
+  /-- An engine answer changed what the infoview shows (`Shell.answerFrame`): it answers the user's
+  move, so it is drawn at once. -/
+  answer : Bool := false
   /-- The time now, in ms of the monotonic clock. -/
   now : Nat
   /-- Short idle waits until then (`Shell.activeUntil`, 500 ms after the last drawn frame). -/
@@ -517,15 +520,15 @@ structure TickIn where
 /-- The pacing decision of one tick, pure. No frame when nothing changed, nothing is due and the
 backend wants none: the loop then waits for input, 16 ms while input is recent (in the last
 second, and a frame drawn in the last 500 ms), else `bgIdleMs`. A frame that only background work
-wants (no input for `bgQuietMs`, nothing fading or due) is held until `bgFrameMs` after the last
-one. Otherwise the frame is drawn now; frames that follow each other are spaced by the display's
+wants (no input for `bgQuietMs`, nothing fading or due, no engine answer that changed the goals)
+is held until `bgFrameMs` after the last one. Otherwise the frame is drawn now; frames that follow each other are spaced by the display's
 refresh interval in the backend (`Backend.endFrame`), so a moving view draws at the display's
 rate and a still one draws nothing. -/
 def tickPlan (i : TickIn) : Tick :=
   if !i.needFrame && !i.due && i.drawn && !i.wanted then
     .idle (if i.now < i.activeUntil && i.now < i.inputAt + 1000 then 16 else bgIdleMs)
-  else if i.drawn && !i.due && !i.wanted && !i.fading && i.now ≥ i.inputAt + bgQuietMs &&
-      i.now < i.frameAt + bgFrameMs then
+  else if i.drawn && !i.due && !i.wanted && !i.fading && !i.answer &&
+      i.now ≥ i.inputAt + bgQuietMs && i.now < i.frameAt + bgFrameMs then
     .hold (i.frameAt + bgFrameMs - i.now)
   else .draw
 
@@ -561,7 +564,7 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   let plan := tickPlan
     { needFrame := sh.needFrame, due := expired, drawn := sh.prev.isSome,
       wanted := ← b.frameWanted, fading := !sh.st.sliderFades.isEmpty || sh.st.tabBarFade?.isSome ||
-        sh.st.smooth.active,
+        sh.st.smooth.active, answer := sh.answerFrame,
       now, activeUntil := sh.activeUntil, inputAt := sh.inputAt, frameAt := sh.frameAt }
   match plan with
   | .idle ms | .hold ms =>
@@ -574,7 +577,7 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
     pollDue.set (woke || plan matches .hold _)
     return sh
   | .draw => pollDue.set true
-  let mut sh := { sh with activeUntil := now + 500, frameAt := now }
+  let mut sh := { sh with activeUntil := now + 500, frameAt := now, answerFrame := false }
   -- With pixel chrome: the tab strips' scroll as shown (the active tab revealed from there), the
   -- panes' sizes in points,
   if sh.st.pxGeom.isSome then sh := { sh with st := sh.st.syncTabScroll.syncPanePts }
