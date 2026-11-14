@@ -24,16 +24,18 @@ namespace IdeilProofs.Core.Invisible
 open Ideil.Core.Invisible
 
 /-- The flagged characters are exactly U+00AD, U+034F, U+061C, U+115F, U+1160, U+17B4, U+17B5,
-U+180E, U+200B–U+200F, U+2028–U+202E, U+2060–U+2064, U+2066–U+2069, U+3164, U+FEFF, U+FFA0 and
-U+E0000–U+E007F. -/
+U+180B–U+180F, U+200B–U+200F, U+2028–U+202E, U+2060–U+2064, U+2066–U+206F, U+3164,
+U+FE00–U+FE0F, U+FEFF, U+FFA0, U+E0000–U+E007F and U+E0100–U+E01EF. -/
 theorem isFlagged_iff (c : Char) :
     isFlagged c = true ↔
       c.toNat = 0x00AD ∨ c.toNat = 0x034F ∨ c.toNat = 0x061C ∨ c.toNat = 0x115F ∨
-        c.toNat = 0x1160 ∨ c.toNat = 0x17B4 ∨ c.toNat = 0x17B5 ∨ c.toNat = 0x180E ∨
+        c.toNat = 0x1160 ∨ c.toNat = 0x17B4 ∨ c.toNat = 0x17B5 ∨
+        (0x180B ≤ c.toNat ∧ c.toNat ≤ 0x180F) ∨
         (0x200B ≤ c.toNat ∧ c.toNat ≤ 0x200F) ∨ (0x2028 ≤ c.toNat ∧ c.toNat ≤ 0x202E) ∨
-        (0x2060 ≤ c.toNat ∧ c.toNat ≤ 0x2064) ∨ (0x2066 ≤ c.toNat ∧ c.toNat ≤ 0x2069) ∨
-        c.toNat = 0x3164 ∨ c.toNat = 0xFEFF ∨ c.toNat = 0xFFA0 ∨
-        (0xE0000 ≤ c.toNat ∧ c.toNat ≤ 0xE007F) := by
+        (0x2060 ≤ c.toNat ∧ c.toNat ≤ 0x2064) ∨ (0x2066 ≤ c.toNat ∧ c.toNat ≤ 0x206F) ∨
+        c.toNat = 0x3164 ∨ (0xFE00 ≤ c.toNat ∧ c.toNat ≤ 0xFE0F) ∨ c.toNat = 0xFEFF ∨
+        c.toNat = 0xFFA0 ∨ (0xE0000 ≤ c.toNat ∧ c.toNat ≤ 0xE007F) ∨
+        (0xE0100 ≤ c.toNat ∧ c.toNat ≤ 0xE01EF) := by
   simp only [isFlagged, kind?]
   split
   · simp only [Option.isSome_none, Bool.false_eq_true, false_iff]

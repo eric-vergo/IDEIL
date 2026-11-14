@@ -19,8 +19,11 @@ panel, as VS Code's `editor.unicodeHighlight` and `editor.renderControlCharacter
   that show as nothing (or as a blank) in a name or a line of text, so that the text reads as
   another: the format characters U+200B–U+200D, U+2060–U+2064, U+FEFF; the soft hyphen U+00AD; the
   combining grapheme joiner U+034F; the Hangul fillers U+115F, U+1160, U+3164, U+FFA0; the Khmer
-  inherent vowels U+17B4, U+17B5; the Mongolian vowel separator U+180E; the line and paragraph
-  separators U+2028, U+2029; the tag characters U+E0000–U+E007F.
+  inherent vowels U+17B4, U+17B5; the Mongolian free variation selectors and vowel separator
+  U+180B–U+180F; the line and paragraph separators U+2028, U+2029; the deprecated format
+  characters U+206A–U+206F; the variation selectors U+FE00–U+FE0F and U+E0100–U+E01EF (an emoji's
+  presentation selector included: a character can differ by one alone); the tag characters
+  U+E0000–U+E007F.
 * `marker`, `markerOf`: the glyph a cell shows instead (`⇄` bidirectional, `▯` invisible); one
   cell wide everywhere (`Ideil.Term.charWidth` gives every such character one cell).
 * `controlShown`: the glyph for a C0 control character or DEL, as VS Code's
@@ -58,8 +61,9 @@ def kind? (c : Char) : Option Kind :=
       (0x2066 ≤ n && n ≤ 0x2069) then some .bidi
   else if (0x200B ≤ n && n ≤ 0x200D) || (0x2060 ≤ n && n ≤ 0x2064) || n == 0xFEFF ||
       n == 0xAD || n == 0x34F || n == 0x115F || n == 0x1160 || n == 0x17B4 || n == 0x17B5 ||
-      n == 0x180E || n == 0x2028 || n == 0x2029 || n == 0x3164 || n == 0xFFA0 ||
-      (0xE0000 ≤ n && n ≤ 0xE007F) then
+      (0x180B ≤ n && n ≤ 0x180F) || n == 0x2028 || n == 0x2029 || (0x206A ≤ n && n ≤ 0x206F) ||
+      n == 0x3164 || (0xFE00 ≤ n && n ≤ 0xFE0F) || n == 0xFFA0 ||
+      (0xE0000 ≤ n && n ≤ 0xE007F) || (0xE0100 ≤ n && n ≤ 0xE01EF) then
     some .invisible
   else none
 
@@ -98,7 +102,11 @@ def name (c : Char) : String :=
   | 0x1160 => "HANGUL JUNGSEONG FILLER"
   | 0x17B4 => "KHMER VOWEL INHERENT AQ"
   | 0x17B5 => "KHMER VOWEL INHERENT AA"
+  | 0x180B => "MONGOLIAN FREE VARIATION SELECTOR ONE"
+  | 0x180C => "MONGOLIAN FREE VARIATION SELECTOR TWO"
+  | 0x180D => "MONGOLIAN FREE VARIATION SELECTOR THREE"
   | 0x180E => "MONGOLIAN VOWEL SEPARATOR"
+  | 0x180F => "MONGOLIAN FREE VARIATION SELECTOR FOUR"
   | 0x200B => "ZERO WIDTH SPACE"
   | 0x200C => "ZERO WIDTH NON-JOINER"
   | 0x200D => "ZERO WIDTH JOINER"
@@ -123,12 +131,20 @@ def name (c : Char) : String :=
   | 0x3164 => "HANGUL FILLER"
   | 0xFEFF => "ZERO WIDTH NO-BREAK SPACE"
   | 0xFFA0 => "HALFWIDTH HANGUL FILLER"
-  | n => if 0xE0000 ≤ n && n ≤ 0xE007F then "TAG CHARACTER" else ""
+  | n =>
+    if 0xE0000 ≤ n && n ≤ 0xE007F then "TAG CHARACTER"
+    else if 0x206A ≤ n && n ≤ 0x206F then "DEPRECATED FORMAT CHARACTER"
+    else if 0xFE00 ≤ n && n ≤ 0xFE0F then s!"VARIATION SELECTOR-{n - 0xFE00 + 1}"
+    else if 0xE0100 ≤ n && n ≤ 0xE01EF then s!"VARIATION SELECTOR-{n - 0xE0100 + 17}"
+    else ""
 
 /-- `U+XXXX` (at least four upper-case digits) and the name: `U+202E RIGHT-TO-LEFT OVERRIDE`. -/
 def describe (c : Char) : String :=
   let n := c.toNat
-  let hex := (if n ≥ 0x10000 then Hex.hexByteUpper (n / 0x10000) else "") ++
+  -- a plane past the first: its digits without a leading zero (`U+E0100`, not `U+0E0100`)
+  let plane := Hex.hexByteUpper (n / 0x10000)
+  let hex := (if n ≥ 0x10000 then (if plane.startsWith "0" then (plane.drop 1).toString else plane)
+      else "") ++
     Hex.hexByteUpper (n / 0x100) ++ Hex.hexByteUpper n
   let nm := name c
   if nm.isEmpty then s!"U+{hex}" else s!"U+{hex} {nm}"
@@ -151,12 +167,13 @@ read. -/
   let d := byteAt s (i + 2)
   (b == 0xC2 && c == 0xAD) || (b == 0xCD && c == 0x8F) || (b == 0xD8 && c == 0x9C) ||
     (b == 0xE1 && ((c == 0x85 && (d == 0x9F || d == 0xA0)) || (c == 0x9E && (d == 0xB4 ||
-      d == 0xB5)) || (c == 0xA0 && d == 0x8E))) ||
+      d == 0xB5)) || (c == 0xA0 && 0x8B ≤ d && d ≤ 0x8F))) ||
     (b == 0xE2 && c == 0x80 && ((0x8B ≤ d && d ≤ 0x8F) || (0xA8 ≤ d && d ≤ 0xAE))) ||
-    (b == 0xE2 && c == 0x81 && ((0xA0 ≤ d && d ≤ 0xA4) || (0xA6 ≤ d && d ≤ 0xA9))) ||
+    (b == 0xE2 && c == 0x81 && ((0xA0 ≤ d && d ≤ 0xA4) || (0xA6 ≤ d && d ≤ 0xAF))) ||
     (b == 0xE3 && c == 0x85 && d == 0xA4) ||
-    (b == 0xEF && ((c == 0xBB && d == 0xBF) || (c == 0xBE && d == 0xA0))) ||
-    (b == 0xF3 && c == 0xA0 && (d == 0x80 || d == 0x81))
+    (b == 0xEF && ((c == 0xBB && d == 0xBF) || (c == 0xBE && d == 0xA0) ||
+      (c == 0xB8 && 0x80 ≤ d && d ≤ 0x8F))) ||
+    (b == 0xF3 && c == 0xA0 && (d == 0x80 || d == 0x81 || (0x84 ≤ d && d ≤ 0x87)))
 
 /-- Whether a flagged character starts at a byte of `s` from `i` on. A byte that cannot start one
 (`leadOf`) is passed over with one read. -/
@@ -168,9 +185,10 @@ private def holdsFrom (s : String) (i : Nat) : Bool :=
 termination_by s.utf8ByteSize - i
 
 /-- Whether `line` holds a flagged character, read from its UTF-8 bytes (`C2 AD` U+00AD; `CD 8F`
-U+034F; `D8 9C` U+061C; `E1 85 9F`, `E1 85 A0`, `E1 9E B4`, `E1 9E B5`, `E1 A0 8E`; `E2 80 8B`–`8F`,
-`E2 80 A8`–`AE`, `E2 81 A0`–`A4`, `E2 81 A6`–`A9`; `E3 85 A4` U+3164; `EF BB BF` U+FEFF, `EF BE A0`
-U+FFA0; `F3 A0 80`, `F3 A0 81` the tags): a loop over the bytes with no allocation, so a line
+U+034F; `D8 9C` U+061C; `E1 85 9F`, `E1 85 A0`, `E1 9E B4`, `E1 9E B5`, `E1 A0 8B`–`8F`;
+`E2 80 8B`–`8F`, `E2 80 A8`–`AE`, `E2 81 A0`–`A4`, `E2 81 A6`–`AF`; `E3 85 A4` U+3164; `EF BB BF`
+U+FEFF, `EF BE A0` U+FFA0, `EF B8 80`–`8F` the variation selectors; `F3 A0 80`, `F3 A0 81` the
+tags, `F3 A0 84`–`87` the supplementary variation selectors): a loop over the bytes with no allocation, so a line
 without any (nearly every line, Unicode notation included) costs one pass over its bytes. -/
 def mayHold (line : String) : Bool := holdsFrom line 0
 

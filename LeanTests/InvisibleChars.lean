@@ -138,10 +138,14 @@ def charChecks (check : Check) : IO Unit := do
     0x2066, 0x2067, 0x2068, 0x2069]
   let invisible := [0x200B, 0x200C, 0x200D, 0x2060, 0x2061, 0x2062, 0x2063, 0x2064, 0xFEFF,
     0x00AD, 0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x180E, 0x2028, 0x2029, 0x3164, 0xFFA0,
-    0xE0000, 0xE0041, 0xE007F]
+    0xE0000, 0xE0041, 0xE007F,
+    -- the variation selectors (an emoji's too), the Mongolian free variation selectors and the
+    -- deprecated format characters, which draw as nothing as well
+    0xFE00, 0xFE01, 0xFE0E, 0xFE0F, 0xE0100, 0xE01EF, 0x180B, 0x180C, 0x180D, 0x180F, 0x206A,
+    0x206F]
   let plain := [0x20, 0x41, 0xAC, 0xAE, 0x034E, 0x0350, 0x061B, 0x061D, 0x115E, 0x1161, 0x17B3,
-    0x17B6, 0x180D, 0x180F, 0x200A, 0x2010, 0x2027, 0x202F, 0x2065, 0x206A, 0x3163, 0x3165,
-    0xFEFE, 0xFF00, 0xFF9F, 0xFFA1, 0xDFFFF, 0xE0080, 0x2200]
+    0x17B6, 0x180A, 0x1810, 0x200A, 0x2010, 0x2027, 0x202F, 0x2065, 0x2070, 0x3163, 0x3165,
+    0xFDFF, 0xFE10, 0xFEFE, 0xFF00, 0xFF9F, 0xFFA1, 0xDFFFF, 0xE0080, 0xE00FF, 0xE01F0, 0x2200]
   let kindOf (n : Nat) := Invisible.kind? (Char.ofNat n)
   check "Invisible: the bidirectional controls" (bidi.all (kindOf · == some .bidi))
     s!"{bidi.filter (kindOf · != some .bidi)}"
@@ -161,6 +165,14 @@ def charChecks (check : Check) : IO Unit := do
   check "Invisible: describe" (Invisible.describe '\u202E' == "U+202E RIGHT-TO-LEFT OVERRIDE" &&
     Invisible.describe '\uFEFF' == "U+FEFF ZERO WIDTH NO-BREAK SPACE")
     (Invisible.describe '\u202E')
+  -- a name that differs from another only by a variation selector is marked, and counted
+  let vs17 := Char.ofNat 0xE0100
+  let line := s!"#eval \"x\u206Ay{vs17}z\u180B\""
+  check "A7 a variation selector in a name shows and is counted (a Problems row)"
+    (Invisible.lineCount "def «main\uFE01» := 1" == 1 && Invisible.lineCount line == 3 &&
+      Invisible.describe '\uFE01' == "U+FE01 VARIATION SELECTOR-2" &&
+      Invisible.describe vs17 == "U+E0100 VARIATION SELECTOR-17")
+    (toString (Invisible.lineCount line))
   let s := (Screen.blank 6 1).putStr 0 0 "a\u200Bb\u202Ec"
   check "Invisible: putStr gives each its own cell with the marker"
     (s.rowText 0 == "a▯b⇄c ") (s.rowText 0)
