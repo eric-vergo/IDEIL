@@ -38,6 +38,8 @@ mouse press @library:book:Update
 mouse release @library:book:Update
 expect overlay ~ dialog Update The Book? [Update, Cancel]
 expect screen ~ irreversible
+# the pixel dialog wraps its body by measured width: the sentence is drawn whole, not cut with an ellipsis
+expect chrome ~ permanently deleted.
 mouse press @dialog.button:Update
 mouse release @dialog.button:Update
 expect 60000 overlay ~ dialog Trust this folder?

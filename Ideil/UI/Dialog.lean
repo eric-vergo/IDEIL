@@ -68,6 +68,14 @@ structure Dialog where
   sel : Nat := 0
   /-- Extra keys: `(key, button index)` (the confirmations' one-key answers). -/
   keys : Array (Key × Nat) := #[]
+  /-- The character columns at which the body's table rows start a new cell (Verify This
+  Build's report: the group's verdict and its detail). A body line is a row when it reaches past
+  the last stop and has a blank just before each stop and none at it; the terminal draws the
+  padded text as it is, the GUI draws each cell at its column in points (`PxDialog.bodyLines`). -/
+  stops : Array Nat := #[]
+  /-- The first body line shown by the GUI when the body is taller than the dialog can be
+  (`PxDialog.scrollMax`); the wheel over the dialog moves it. -/
+  scroll : Nat := 0
 deriving Repr, BEq, Inhabited
 
 namespace Dialog

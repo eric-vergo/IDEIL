@@ -60,7 +60,14 @@ DM3, FX-PV: merged (`/tmp/ideil-merged/`). Sources: `/tmp/ideil-qa/QA-BN-result.
       `refuses_test_build` (it runs `bundle-app.sh --test`, which this package may not): 10/0;
       `builds shipped_image` three more times: 2/0 each; `/Volumes` unchanged. The old script under
       the watcher was not run (it mounts under /Volumes; QA-BN's record shows it).
-- [ ] 8. (item 3) dialog bodies wrapped by measured width; the Verify table.
+- [x] 8. (item 3) `PxDialog`: `wrapPt` (words; a word wider than a line between characters),
+      `bodyLines` (indent kept; table rows by `Dialog.stops` at measured columns, the last cell
+      wrapped in its column), the box grows with the body up to the window less 20 pt above and
+      below, then scrolls (`Dialog.scroll`, `scrollMax`, the wheel through `dialogMouse`,
+      `Wheel.Surface.dialog`) with a slider. Verify's report sets `stops := Report.groupStops`.
+      Tests: `LeanTests/DialogLayout.lean` (20 dialogs × 640×420 and 1440×900, scroll, the QA
+      cases at 1280×800, the table's columns): 45/0; flow `t1b_library` + `expect chrome ~
+      permanently deleted.`: PASS 27 expects. Digests: see step 10.
 - [x] 9. (item 7) Update names the book's open tabs with unsaved changes (`State.dirtyUnder` on the
       download's folder, `Library.dirtyLine`: up to three names, then a count; "the tab keeps
       them, and Save asks before it writes over the new copy"). Library 75/0 (+2).

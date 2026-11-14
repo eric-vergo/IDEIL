@@ -1059,3 +1059,6 @@ test_libs
   -- FX-PV begin
   | FolderArgTests FolderArg  -- the folder argument as DIR/, DIR/., ./DIR: the same keys
   -- FX-PV end
+  -- FX-BN begin
+  | DialogLayoutTests DialogLayout  -- every pixel dialog's body wrapped whole, at both sizes
+  -- FX-BN end

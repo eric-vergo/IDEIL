@@ -32,9 +32,11 @@ def verifyWidth (s : State) : Nat := max 40 (min 96 (s.cols - min s.cols 8))
 def verifyRunningDialog (s : State) (p : Progress) : Dialog :=
   { title := VerifyBuild.title, body := p.lines s.verifyWidth, buttons := #[("Cancel", .cancel)] }
 
-/-- The dialog with report `r`. -/
+/-- The dialog with report `r`; its group lines are a table (`Dialog.stops`: the verdict and the
+detail columns of `Report.groupLine`), which the GUI lines up in points. -/
 def verifyResultDialog (s : State) (r : Report) : Dialog :=
-  { title := VerifyBuild.title, body := r.lines s.verifyWidth, buttons := #[("Close", .cancel)] }
+  { title := VerifyBuild.title, body := r.lines s.verifyWidth, buttons := #[("Close", .cancel)],
+    stops := Report.groupStops }
 
 /-- Whether the dialog up is Verify This Build's. -/
 def verifyDialogUp (s : State) : Bool := (s.dialog?.map (·.title)) == some VerifyBuild.title

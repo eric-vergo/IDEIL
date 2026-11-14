@@ -197,6 +197,10 @@ def groupLine (g : Group) : String :=
   let v := g.verdict.word
   s!"{name}{v}{String.ofList (List.replicate (12 - min 12 v.length) ' ')}{g.detail}"
 
+/-- The character columns where `groupLine`'s verdict and detail start (the dialog's table
+stops, `Dialog.stops`). -/
+def groupStops : Array Nat := #[16, 28]
+
 /-- The dialog's body, each line at most `w` characters: the verdict, the identity, one line per
 group (and under a group that differs, its first problem), the runtime line, where to read more. -/
 def lines (r : Report) (w : Nat := 76) : Array String := Id.run do

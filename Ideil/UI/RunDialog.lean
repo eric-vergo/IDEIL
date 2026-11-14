@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.RunSearch
+import Ideil.UI.PxDialog  -- `scrollMax`: how far a tall dialog's body scrolls
 
 /-!
 # Dialogs, the key reference and the popups by mouse
@@ -88,9 +89,10 @@ def dialogKey (run : Command → State → State × Array Cmd) (s : State) (d : 
   | .esc => s.dialogRun run .cancel
   | _ => (s, #[])
 
-/-- The mouse while a dialog is up: a left press on a button runs it; everything else is
-swallowed, except a press on the `×` of the very tab a close dialog is about, which closes it.
-Motion inside moves the selection to the button under the pointer. -/
+/-- The mouse while a dialog is up: a left press on a button runs it; the wheel scrolls a body
+taller than the box (the GUI, `PxDialog.scrollMax`) by its lines; everything else is swallowed,
+except a press on the `×` of the very tab a close dialog is about, which closes it. Motion inside
+moves the selection to the button under the pointer. -/
 def dialogMouse (run : Command → State → State × Array Cmd) (s : State) (m : Mouse) :
     Option (State × Array Cmd) :=
   match s.dialog? with
@@ -113,6 +115,11 @@ def dialogMouse (run : Command → State → State × Array Cmd) (s : State) (m 
       match d.buttonAt rc m.col m.row with
       | some i => some (s.openDialog { d with sel := i }, #[])
       | none => some (s, #[])
+    | .wheelUp | .wheelDown =>
+      let mx := PxDialog.scrollMax s
+      if mx == 0 then some (s, #[]) else
+      let (n, s) := s.wheelRows .dialog m (s.wheelUnit (some PxDialog.lineH))
+      some (s.openDialog { d with scroll := wheelTo (min d.scroll mx) n mx }, #[])
     | _ => some (s, #[])
 
 /-- The GUI pointer over a dialog: a hand on its buttons, default elsewhere; `none` without one. -/

@@ -13,9 +13,18 @@ import Ideil.UI.Codicon
 **Dialogs** (VS Code's custom dialog box): 480 points wide, centred, a third down the window;
 `editorWidget.background`, the widget border and shadow, `cornerRadius.large` 8; a 32 point icon
 (warning in `notificationsWarningIcon.foreground` when a button discards, else info), the title
-bold 13, the body lines 13, the buttons at the bottom right (26 high, at least 80 wide, 8 apart):
-the selected one `button.background` with the focus border, the others the secondary button. Each
+bold 13, the body 13, the buttons at the bottom right (26 high, at least 80 wide, 8 apart): the
+selected one `button.background` with the focus border, the others the secondary button. Each
 button stands for its cell (`Dialog.buttonCells`).
+
+The body is laid out by measured width (`bodyLines`), never cut: each line is wrapped between
+words, a word wider than a line between its characters (VS Code's dialog text,
+`word-wrap: break-word`), and a wrapped line keeps its indent. The rows of a table
+(`Dialog.stops`, Verify This Build's groups) are cut into cells drawn at measured columns, so they
+line up in the proportional font, and their last cell wraps within its column. The box grows with
+the body up to the window's height less `margin` above and below (VS Code's dialog grows with its
+message); a body taller than that shows as many lines as fit, scrolls with the wheel
+(`Dialog.scroll`, clamped to `scrollMax`) and draws a slider at its right edge.
 
 **Messages**: the reducer's message line (`State.message`) becomes a notification toast at the
 bottom right (VS Code's toasts: 450 wide, 7 in from the right above the status bar,
@@ -36,7 +45,95 @@ black at 15 %) by default, `--vscode-shadow-lg` (`0 0 12px`, 14 %) for `blur` 12
 def shadowOps (_s : State) (b : PxRect) (r : Nat) (blur : Nat := 20) : Array ChromeOp :=
   #[.shadow b.x b.y b.w b.h (.rgb 0 0 0) r blur (if blur ≥ 20 then 38 else 36)]
 
-/-- The open dialog's box and its buttons' boxes (with their indices). -/
+/-- A body line's height, in points. -/
+def lineH : Nat := 18
+
+/-- The room between two cells of a table row (`Dialog.stops`), in points. -/
+def colGap : Nat := 12
+
+/-- The room the box keeps from the window's top and bottom edges, in points. -/
+def margin : Nat := 20
+
+/-- The box's height without its body: the top padding, the title, the room above the buttons,
+the buttons and the bottom padding, in points. -/
+def chromeH : Nat := 20 + 18 + 20 + 26 + 20
+
+/-- The narrowest a table's last column is laid out, in points (a narrower one would wrap a word
+per line). -/
+def minCol : Nat := 60
+
+/-- `t` as lines of at most `w` points in the dialog's font: broken between words, a word wider
+than `w` between its characters (VS Code's dialog text: `word-wrap: break-word`), each piece at
+least one character. An empty `t` is one empty line. -/
+def wrapPt (m : UiMetrics) (t : String) (w : Nat) : Array String := Id.run do
+  let fits (x : String) : Bool := m.widthPt font 400 x ≤ w
+  let mut out : Array String := #[]
+  let mut cur := ""
+  for wd in t.splitOn " " do
+    let cand := if cur.isEmpty then wd else cur ++ " " ++ wd
+    if fits cand then
+      cur := cand
+      continue
+    if !cur.isEmpty then out := out.push cur
+    -- the word alone, broken between its characters while it is wider than a line
+    let mut rest := wd.toList
+    for _ in [0:wd.length] do
+      if fits (String.ofList rest) then break
+      let piece := Ideil.Core.Text.takeWithin (m.advance font 400) rest (w * 100)
+      let piece := if piece.isEmpty then rest.take 1 else piece
+      out := out.push (String.ofList piece)
+      rest := rest.drop piece.length
+    cur := String.ofList rest
+  return out.push cur
+
+/-- One line of the body as drawn: its pieces, each at an offset in points from the body's left
+edge. -/
+abbrev VLine := Array (Nat × String)
+
+/-- The cells of `l` at the character columns `stops` when it is a row of the table
+(`Dialog.stops`: it reaches past the last stop, with a blank just before each stop and none at
+it), each without its padding; `none` otherwise. -/
+def rowCells? (stops : Array Nat) (l : String) : Option (Array String) := do
+  let last ← stops.back?
+  let cs := l.toList.toArray
+  guard (cs.size > last)
+  guard (stops.all fun k => k > 0 && cs[k - 1]? == some ' ' && cs[k]? != some ' ')
+  let bounds := #[0] ++ stops ++ #[cs.size]
+  return (Array.range (bounds.size - 1)).map fun i =>
+    (String.ofList (cs.extract bounds[i]! bounds[i + 1]!).toList).trimAsciiEnd.toString
+
+/-- The body of `d` laid out in `tw` points, line by line as drawn: every line wrapped
+(`wrapPt`), its leading blanks kept as an indent of every piece; a row of the table
+(`rowCells?`) cut into cells, each drawn at its column (each column as wide as its widest cell in
+any row, `colGap` apart), the last cell wrapped within its column (at least `minCol` wide). -/
+def bodyLines (m : UiMetrics) (d : Dialog) (tw : Nat) : Array VLine := Id.run do
+  let rows := d.body.map (rowCells? d.stops)
+  let n := d.stops.size
+  let mut colW : Array Nat := Array.replicate n 0
+  for r? in rows do
+    if let some cs := r? then
+      for i in [0:n] do colW := colW.set! i (max colW[i]! (m.widthPt font 400 (cs[i]?.getD "")))
+  let mut xs : Array Nat := #[0]
+  for i in [0:n] do xs := xs.push (xs[i]! + colW[i]! + colGap)
+  let mut out : Array VLine := #[]
+  for h : i in [0:d.body.size] do
+    let l := d.body[i]
+    match rows[i]? with
+    | some (some cs) =>
+      let lx := xs[n]!
+      let detail := wrapPt m (cs[n]?.getD "") (max minCol (tw - min tw lx))
+      let first := ((Array.range n).map fun j => (xs[j]!, cs[j]!)).push (lx, detail[0]!)
+      out := out.push first
+      for piece in detail.extract 1 detail.size do out := out.push #[(lx, piece)]
+    | _ =>
+      let k := (l.toList.takeWhile (· == ' ')).length
+      let ind := m.widthPt font 400 (String.ofList (List.replicate k ' '))
+      for piece in wrapPt m (l.drop k).toString (tw - min tw ind) do
+        out := out.push #[(ind, piece)]
+  return out
+
+/-- The open dialog's box and its buttons' boxes (with their indices), and its body as laid out
+(`bodyLines`) with the lines shown. -/
 structure Geo where
   /-- The open dialog. -/
   d : Dialog
@@ -46,18 +143,31 @@ structure Geo where
   box : PxRect
   /-- Each button's index into the dialog's buttons with its box in points. -/
   buttons : Array (Nat × PxRect)
+  /-- The body's lines as drawn (`bodyLines`). -/
+  lines : Array VLine := #[]
+  /-- The first line shown (`Dialog.scroll`, clamped). -/
+  top : Nat := 0
+  /-- How many lines are shown. -/
+  shown : Nat := 0
 deriving Inhabited
 
-/-- The open dialog's geometry in points; `none` without a dialog or pixel geometry. -/
+/-- The open dialog's geometry in points; `none` without a dialog or pixel geometry. The box grows
+with the wrapped body up to the window's height less `margin` above and below; a body taller
+than that shows the lines from `Dialog.scroll` (clamped) that fit. -/
 def geo? (s : State) (l : Layout := layout s) : Option Geo := do
   let d ← s.dialog?
   let p ← l.px
   let m := s.uiMetrics
   let W := p.window.w
+  let H := p.window.h
   let w := min 480 (W - min W 40)
-  let h := 20 + 18 + d.body.size * 18 + 20 + 26 + 20
+  let lines := bodyLines m d (w - min w (20 + 32 + 12 + 20))
+  let maxH := H - min H (2 * margin)
+  let shown := min lines.size (max 1 ((maxH - min maxH chromeH) / lineH))
+  let top := min d.scroll (lines.size - shown)
+  let h := chromeH + shown * lineH
   let x := (W - min W w) / 2
-  let y := (p.window.h - min p.window.h h) / 3
+  let y := max (min margin ((H - min H h) / 2)) ((H - min H h) / 3)
   let ws := d.buttons.map fun (l, _) => max 80 (m.widthPt font 400 l + 24)
   let total := ws.foldl (· + ·) 0 + 8 * (ws.size - min ws.size 1)
   let mut bx := x + w - min (x + w) (20 + total)
@@ -65,7 +175,15 @@ def geo? (s : State) (l : Layout := layout s) : Option Geo := do
   for i in [0:ws.size] do
     bs := bs.push (i, (⟨bx, y + h - 20 - 26, ws[i]!, 26⟩ : PxRect))
     bx := bx + ws[i]! + 8
-  return { d, cells := d.rect s.cols s.rows, box := ⟨x, y, w, h⟩, buttons := bs }
+  return { d, cells := d.rect s.cols s.rows, box := ⟨x, y, w, h⟩, buttons := bs, lines, top,
+           shown }
+
+/-- How far the open dialog's body scrolls: the lines that do not fit (0 without pixel geometry,
+in the terminal, or when the body fits). -/
+def scrollMax (s : State) (l : Layout := layout s) : Nat :=
+  match geo? s l with
+  | some G => G.lines.size - G.shown
+  | none => 0
 
 /-- The painter of the open dialog: shadow, box, border, icon, title, body lines and buttons, in
 points; empty without a dialog. -/
@@ -88,10 +206,20 @@ def dialogOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let tx := b.x + 20 + 32 + 12
   let tw := b.w - min b.w (20 + 32 + 12 + 20)
   out := out.push (.text tx (b.y + 20) (m.ellipsize font 700 G.d.title tw) font th.editor.fg 700)
-  for i in [0:G.d.body.size] do
-    out := out.push
-      (.text tx (b.y + 20 + 18 + i * 18) (m.ellipsize font 400 G.d.body[i]! tw) font
-        (s.theme.fgOr .popup th.editor.fg))
+  -- the body as laid out, never cut: the lines shown from `top`
+  for j in [0:G.shown] do
+    for (dx, t) in (G.lines[G.top + j]?).getD #[] do
+      out := out.push
+        (.text (tx + dx) (b.y + 20 + 18 + j * lineH) t font (s.theme.fgOr .popup th.editor.fg))
+  -- a body taller than the box: a slider at the right edge (VS Code's overlay slider)
+  if G.lines.size > G.shown then
+    let trackY := b.y + 20 + 18
+    let trackH := G.shown * lineH
+    let thumbH := max 12 (trackH * G.shown / G.lines.size)
+    let range := G.lines.size - G.shown
+    let thumbY := trackY + (trackH - min trackH thumbH) * G.top / range
+    out := out.push (.rect (b.x + b.w - min (b.x + b.w) 10) thumbY 6 thumbH
+      (s.theme.bgOr .scrollbarSliderBg th.dim.fg) 3)
   for (i, r) in G.buttons do
     let sel := i == G.d.sel
     let hov := s.hoverPt.any fun (x, y) => r.contains x y
