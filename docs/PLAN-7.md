@@ -1237,22 +1237,22 @@ Every package below runs on `ideil-worker` with Opus unless the table says other
 | Id | Package | Size | After | Agent | Sonnet | State |
 |---|---|---|---|---|---|---|
 | TR4b | Recovery copies without a settings folder, in the per-user temp folder | S | TR4 | ideil-worker | no | merged |
-| TR15 | Recovery like VS Code: durable copies, automatic restore, quit without a save prompt | L | TR4b, TR8, FE7, FE10, FX2 | ideil-worker | no | queued |
+| TR15 | Recovery like VS Code: durable copies, automatic restore, quit without a save prompt | L | TR4b, TR8, FE7, FE10, FX2 | ideil-worker | no | merged |
 | EN5b | Lake search path reused across a project's files | M | EN5, FE7 | ideil-worker | no | merged |
 | EN9 | The engine worker on the toolchain's shared runtime, verified, with fallback | M | EN7, TR9, PV3 | ideil-worker | no | merged |
 | FE9b | Embeds in `PxFrame.screen` | S | FE9 | ideil-worker | no | merged |
-| FE13b | Scrolling and layout details as VS Code (decisions 78, 85) | M | FE9, FE10, FE12, FE13, LB3 | ideil-worker | no | running |
-| FE17 | Smooth scrolling, one setting, off by default (decision 83) | S | FE13b | ideil-worker | no | queued |
+| FE13b | Scrolling and layout details as VS Code (decisions 78, 85) | M | FE9, FE10, FE12, FE13, LB3 | ideil-worker | no | merged |
+| FE17 | Smooth scrolling, one setting, off by default (decision 83) | S | FE13b | ideil-worker | no | merged |
 | LG1 | The tuned logo: a turnstile gradient, both angles | S | FE14 | ideil-worker | no | merged |
 | FX1 | The fuzz stage's web-location oracle (decision 64) | S | FU1, TR10 | ideil-worker | no | merged |
 | FX2 | Keystrokes and open time in very large files | M | FE2 | ideil-worker | no | merged |
-| FX3 | Goals after a cursor move (M7), the second read at open, smoke flows without assertions | M | FE2, FX2 | ideil-worker | no | queued |
+| FX3 | Goals after a cursor move (M7), the second read at open, smoke flows without assertions | M | FE2, FX2 | ideil-worker | no | merged |
 | FX4 | The node view's flow: site copies kept fresh | S | BP13 | ideil-worker | no | merged |
 | FX5 | Deletes and tree walks never follow a link out | M | LB3 | ideil-worker | no | merged |
 | FX6 | Gate limits, duplicate scenario numbers, the pool-bridge check | S | TR14, EN6, TH5 | ideil-worker | yes | merged |
 | FX7 | Far jumps in very large files: background lexing, outline off the main thread | L | FX2, FE12, TX9 | ideil-worker | no | merged |
-| FX8 | Links in workspace search, invisible characters in shown names, delete dialogs, bootstrap, the raylib pin's message | M | FX5, TR14, FU1, FX1, PV3 | ideil-worker | no | queued |
-| FX9 | Gate speed: timing checks in their own stage, the stub suite in shards | M | FX6, FX2, TH14, TH6 | ideil-worker | no | running |
+| FX8 | Links in workspace search, invisible characters in shown names, delete dialogs, bootstrap, the raylib pin's message | M | FX5, TR14, FU1, FX1, PV3 | ideil-worker | no | merged |
+| FX9 | Gate speed: timing checks in their own stage, the stub suite in shards | M | FX6, FX2, TH14, TH6 | ideil-worker | no | merged |
 | BP8 | Axioms per declaration; the node view's Axioms row | M | BP2 | ideil-forks | no | merged |
 | BP9 | Project statistics captured with the render model (no git) | L | BP8 | ideil-forks | no | merged |
 | BP10 | The headline from the project's Comparator challenge | S | BP9 | ideil-forks | no | merged |
@@ -1269,19 +1269,19 @@ Every package below runs on `ideil-worker` with Opus unless the table says other
 | TH5 | The "Preview first" designer in cells | L | TH3, TH4, TH13, TH14, FU1, FE9b | ideil-worker | no | merged |
 | TH5b | The recipe saved, loaded and prepared in a job; Fix on both sides | M | TH5, TH4, TH3 | ideil-worker | no | merged |
 | TH6 | The designer's pixel chrome | L | TH5, FE12, FE14 | ideil-worker | no | merged |
-| TH15 | The GUI preview compositor | L | TH6, TH14, TH5, FE6, FE9b, FE11, FE12, FE13 | ideil-worker | no | running |
-| TH7 | The Check page | M | TH3, TH5, TH5b, TH6, TH14, FE12 | ideil-worker | no | queued |
-| TH16 | Ask the terminal for its colours (decision 82) | M | TH14, TH5 | ideil-worker | no | queued |
-| TH8 | VS Code theme import and export | L | TH3, TH4, TH5, TH5b, TR10 | ideil-worker | no | queued |
-| TH9 | Light and dark pair; follow the macOS appearance | M | TH5, TH15, FE6 | ideil-worker | no | queued |
-| TH12 | Draw the 41 slots nothing paints | L | TH15 and the Feel pixel chain | ideil-worker | no | queued |
-| TH10 | Theme designer documentation and screenshots | M | TH7, TH8, TH9, TH12, TH15 | ideil-docs | no | queued |
+| TH15 | The GUI preview compositor | L | TH6, TH14, TH5, FE6, FE9b, FE11, FE12, FE13 | ideil-worker | no | merged |
+| TH7 | The Check page | M | TH3, TH5, TH5b, TH6, TH14, FE12 | ideil-worker | no | merged |
+| TH16 | Ask the terminal for its colours (decision 82) | M | TH14, TH5 | ideil-worker | no | merged |
+| TH8 | VS Code theme import and export | L | TH3, TH4, TH5, TH5b, TR10 | ideil-worker | no | merged |
+| TH9 | Light and dark pair; follow the macOS appearance | M | TH5, TH15, FE6 | ideil-worker | no | merged |
+| TH12 | Draw the 41 slots nothing paints | L | TH15 and the Feel pixel chain | ideil-worker | no | merged |
+| TH10 | Theme designer documentation and screenshots | M | TH7, TH8, TH9, TH12, TH15 | ideil-docs | no | written by DOC5 and DOC6 |
 | TH17 | Colour-blindness matrices | S | — | — | — | dropped (decision 81) |
-| DM1 | The disk image's layout file and an independent reader | M | — | ideil-worker | no | queued |
-| DM2 | The Blueprint disk-image art | S | — (reads LG1's icon settings) | ideil-worker | no | queued |
-| DM3 | A designed HFS+ disk image in `bundle-app.sh` | M | DM1, DM2, EN9, LB2; before TX8 | ideil-worker | no | queued |
-| DM4 | Independent re-check of the image; the owner's hand check | S | DM3 | ideil-worker | no | queued |
-| DOC4 | Design records of the additions; this plan brought up to date | M | DOC3 | ideil-docs | yes | running |
+| DM1 | The disk image's layout file and an independent reader | M | — | ideil-worker | no | merged |
+| DM2 | The Blueprint disk-image art | S | — (reads LG1's icon settings) | ideil-worker | no | merged |
+| DM3 | A designed HFS+ disk image in `bundle-app.sh` | M | DM1, DM2, EN9, LB2; before TX8 | ideil-worker | no | merged |
+| DM4 | Independent re-check of the image; the owner's hand check | S | DM3 | ideil-worker | no | covered by the QA pass QA-BN (the owner's hand check open) |
+| DOC4 | Design records of the additions; this plan brought up to date | M | DOC3 | ideil-docs | yes | merged |
 
 #### Recovery
 
@@ -1289,7 +1289,7 @@ Every package below runs on `ideil-worker` with Opus unless the table says other
 `/tmp`): folder 0700, files 0600, planted links refused; the test harnesses give such launches their own
 `TMPDIR`. Crash only (decision 54).
 
-**TR15 — Recovery like VS Code (queued).** *Spec* (decisions 53 and 80): (1) durable copies: written to a
+**TR15 — Recovery like VS Code (merged).** *Spec* (decisions 53 and 80): (1) durable copies: written to a
 temporary name, flushed to the disk itself (`fcntl(F_FULLFSYNC)` on macOS), renamed into place, the folder entry
 flushed; the flush in a **new plain C file** (not `c/ideil_sys.c`; the 100-line rule) behind one Lean function;
 copies written by the job runner, never on the main thread, soon after an edit and coalesced (the delay chosen by
@@ -1332,7 +1332,7 @@ by the supervised default).
 op runs spliced around the `.tiles` marker in their own clips, its tiles re-based; with no embeds every frame is
 unchanged (33 digests identical); `LeanTests/PxEmbed.lean`.
 
-**FE13b — Scrolling and layout details as VS Code (running).** *Spec* (decisions 78 and 85): first observe the
+**FE13b — Scrolling and layout details as VS Code (merged).** *Spec* (decisions 78 and 85): first observe the
 pinned VS Code copy through FE3's harness and record each case in `docs/decisions/WP7-FE13b-vscode-scrolling.md`,
 then build what was observed (VS Code wins where it differs from this list): the partly visible row under the
 last whole row shown at rest in the editor and every surface FE13 converted; a press on a partly visible row puts
@@ -1345,7 +1345,7 @@ automatic height, the goldens (one re-baseline, in one commit, with the reason),
 designer's list is TH15's. *Acceptance:* each observed case as a stub test; click tests at every part-row offset;
 one golden commit.
 
-**FE17 — Smooth scrolling (queued).** *Spec* (decision 83): one setting, as VS Code's `editor.smoothScrolling`:
+**FE17 — Smooth scrolling (merged).** *Spec* (decision 83): one setting, as VS Code's `editor.smoothScrolling`:
 off unless switched on; when on, wheel notches ease (VS Code's 125 ms ease-out, retargeting on a new notch) as a
 pure function on the scroll path FE12, FE13 and FE13b leave; which inputs VS Code eases is observed first and
 matched; the setting is the only scroll setting (decision 48 holds for the rest). *Owns:* the easing module, the
@@ -1376,7 +1376,7 @@ the implementation unchanged.
 compared and copied whole, the GUI serialising the buffer per edit, the open path splitting the text three
 times); QA10-FX201 fixed (new fuzz target `edit-caches`). Its rules are in section 5.
 
-**FX3 — Goals after a cursor move, the second read at open, smoke flows (queued).** *Spec:* M7: the goals update
+**FX3 — Goals after a cursor move, the second read at open, smoke flows (merged).** *Spec:* M7: the goals update
 about 197 ms after a cursor move against 91 ms in VS Code on the same file, a constant that looks like a fixed
 delay: find with traces where the time goes, remove what is not needed and reach VS Code's figure or better
 without a request for every intermediate position (a newer position replaces a waiting one; read and state VS
@@ -1412,7 +1412,7 @@ rest (1.2 s at load 6–12), edits during it rebased; the outline merge of files
 QA10-FX203 and QA10-FX205 closed. Not fully held: keys typed while the background task runs cost 0.4–0.7 ms more
 in the median (end batch, quiet machine).
 
-**FX8 — Small safety and VS Code parity fixes (queued).** *Spec*, one commit per item: (1) decision 84: the
+**FX8 — Small safety and VS Code parity fixes (merged).** *Spec*, one commit per item: (1) decision 84: the
 workspace scan follows a link whose fully resolved target stays inside the workspace (a linked folder searched,
 a linked file listed once), with loop detection and one visit per real location; nothing outside is listed,
 searched or rewritten; Replace in Files re-checks the real path immediately before it writes; the permanent delete
@@ -1428,7 +1428,7 @@ cycle, a chain, a link to an ancestor, a swap before the write, FX5's 14 checks;
 GUI; the dialogs' wording and default; the bootstrap under a scratch `ELAN_HOME`; the pin message on a fake
 prefix).
 
-**FX9 — Gate speed (running).** *Spec:* measure the stub suite per test module alone and beside another gate,
+**FX9 — Gate speed (merged).** *Spec:* measure the stub suite per test module alone and beside another gate,
 which checks wait on tasks or measure time, what `gui-test-home` needs; then restructure without dropping or
 weakening a check: timing and large-file checks in one serial stage under the timing lock that reports "not
 comparable" above a stated load; HOME-dependent checks once in their own stage; the pure checks in shards chosen
@@ -1448,7 +1448,7 @@ from the project's Comparator challenge, none without one (BP10); fifteen shared
 the graph on them (BP11); the page appended to every site's table of contents, so it is in the left bar, with an
 opt-out, and the test projects' pins moved to verso-blueprint `2aabae89` (BP13); the guide's and the architecture
 chapter's sections (BP16). The fork work is on `sbs` and pushed to the owner's fork only. The discovery's BP12,
-BP14 and BP15 are dropped (no git on the page, no IDEiL menu entry). Follow-ups go to BP4 (running): the site
+BP14 and BP15 are dropped (no git on the page, no IDEiL menu entry). Follow-ups went to BP4 (merged): the site
 fingerprint leaves out the files the page reads; `vbp build` does not pass `--no-stats-page`; generated sites get
 the page.
 
@@ -1479,7 +1479,7 @@ OKLCH strips, the tray's chips and ladder, the hint row, hover frames, the `them
 targets; the list scrolls by points); seed nudge with re-score of 587 pairs 1.96 / 2.15 ms at load 12. Until TH15
 lands the GUI designer shows the terminal rendition and **must not be released**.
 
-**TH15 — The GUI preview compositor (running).** *Spec* (record section 11, TH15): `Draw.frame` (the whole window
+**TH15 — The GUI preview compositor (merged).** *Spec* (record section 11, TH15): `Draw.frame` (the whole window
 as a pure function) and `Draw.designerEmbed`; `screenOf := Draw.frame` and `kick` in `liveResize`; the GUI preview
 becomes the scene composed by `render` and `PxFrame.screen` at the preview's point size, resolved with the scene's
 own palette and embedded through FE9b's `embeds`, its ops moved by FE11's `ChromeOp.translate`; pointing by points,
@@ -1494,7 +1494,7 @@ the composed GUI scenes; the caps; a hidden `gui-drive.sh` run on Dark+ GUI (`mo
 chrome ~ chrome.titleBar`, click, `expect themeslot = chrome.titleBar`); the designer golden in its own commit; the
 compiled timing.
 
-**TH7 — The Check page (queued).** *Spec* (record TH7 with decision 81): measured and declared pairs below target,
+**TH7 — The Check page (merged).** *Spec* (record TH7 with decision 81): measured and declared pairs below target,
 worst first, each with its place, before and after, and Fix (TH5b's `fixPairIn`: lightness of the foreground
 only, never a pin; a `.default` owner becomes an override and the card says so first); `a`, `F`, `q` (depth: the
 terminal rendition at 256 or 16 colours in every front end, the 16-colour border swap labelled); derived pairs as
@@ -1508,7 +1508,7 @@ measured pair; a pty scenario at 16 colours sees the fallback labelled; in the G
 with its caption; IDEiL Dark and IDEiL Light have no measured failure (blocking); the VS Code presets are reported,
 never changed; a hidden GUI run walks the page by mouse.
 
-**TH16 — Ask the terminal for its colours (queued;** decision 82). *Spec:* at start-up the terminal shell asks
+**TH16 — Ask the terminal for its colours (merged;** decision 82). *Spec:* at start-up the terminal shell asks
 for the default foreground and background (OSC 10, 11) and the 16 palette entries (OSC 4) with a short time
 limit; replies are parsed by the input parser, bounded in length, the standard `rgb:` forms only, anything else
 dropped; a reply changes nothing but the stored colours; replies never reach the editor, a dialog, the find widget
@@ -1520,7 +1520,7 @@ start-up, the input parser's OSC reply arm, `LeanTests/ThTermColors.lean`, the p
 answer leaves "not measurable" and start-up is not delayed beyond the limit (measured); the typed-text cases; a fuzz
 target for the reply parser; the theme chapter says what is asked and when.
 
-**TH8 — VS Code theme import and export (queued).** *Spec:* "Preferences: Import VS Code Color Theme…" reads a
+**TH8 — VS Code theme import and export (merged).** *Spec:* "Preferences: Import VS Code Color Theme…" reads a
 VS Code theme file (JSON with comments) as untrusted data: `include` followed only inside the theme's own folder,
 at most four levels, a size cap, no absolute path, no `..`, no link out; `#RRGGBBAA` blended over the slot's
 surface; `tokenColors` matched by scope prefix; keys the theme leaves unset stay `.default`; then Fit, with the
@@ -1532,7 +1532,7 @@ data. *Owns:* those files, the menu and palette entries, `LeanTests/ThImport.lea
 exported and imported gives the same theme slot for slot; `theme-sync` passes with the regenerated file; a fuzz
 target for hostile input.
 
-**TH9 — Light and dark pair; follow macOS (queued).** *Spec* (first study, record section 12): the Mode switch
+**TH9 — Light and dark pair; follow macOS (merged).** *Spec* (first study, record section 12): the Mode switch
 (Dark, Light) changes the edited and the live mode; the Pair view and the `P` key show two previews of the same
 scene, one per mode, each resolved with its own palette (in the GUI through TH15, in the terminal two cell
 copies); generating the other mode re-solves lightness against that mode's background with the same targets and
@@ -1542,7 +1542,7 @@ and Pair controls, `RunTheme.lean`'s pick entries, the appearance follow in `Ide
 generated light mode meets every target the dark one meets; a GUI script flips the mode and checks the light flag
 and the web tabs' appearance through the app's own path, never by changing macOS settings.
 
-**TH12 — Draw the 41 slots nothing paints (queued, late).** *Spec* (record section 12): after TH15 and the Feel
+**TH12 — Draw the 41 slots nothing paints (merged).** *Spec* (record section 12): after TH15 and the Feel
 pixel chain; each slot it draws changes its reach in `ThemeSlot.info`, loses "Not drawn yet." and leaves the list
 in `docs/THEMES.md` in the same commit (TH2's checks force it), and gains a scene region; a `peek` scene with a
 peek view; the terminal panel's slots in the `terminal` scene. New painters take colours only from `Theme` fields
@@ -1550,7 +1550,7 @@ and branch on slot identity, never on colour equality, on whether a colour is `.
 *Owns:* the painters it changes, `ThemeSlot.lean`'s reach rows, the scenes, `docs/THEMES.md`'s list. *Acceptance:*
 the reach partition test (8.2.1) with every drawn slot moved; the goldens re-baselined by the one-at-a-time rule.
 
-**TH10 — Theme designer documentation (queued).** *Spec:* the current truth in the user guide's themes chapter and
+**TH10 — Theme designer documentation (written by DOC5 and DOC6).** *Spec:* the current truth in the user guide's themes chapter and
 the architecture chapter: seeds, rule tiers and their targets, overrides, pins and links, Fit, the Check page, the
 pair, import and export, the `#@` format; the outside sources (WCAG 2.2, CSS Color 4, OKLab, VS Code's theme
 colour reference); the screenshots regenerated from the built app with `scripts/docs-shots.sh`, LG1's Welcome
@@ -1573,10 +1573,190 @@ scripted.
 
 #### This documentation
 
-**DOC4 — running.** Writes `docs/research/round7/THEME-DESIGNER.md` (with the chosen mock-up beside it),
+**DOC4 — merged.** Writes `docs/research/round7/THEME-DESIGNER.md` (with the chosen mock-up beside it),
 `STATS-PAGE.md` and `DMG-WINDOW.md`, and brings this file up to date (decisions 50 to 93, the blocks those
 decisions changed, this section, the graph and the hot files, the round rules, the state). Documentation only.
 Acceptance: `brand-check`, `style-check` and the purity ledger.
+
+### 3.13 The end of the round: the light gate, reviews, QA passes, fix packages and documentation
+
+This section is the record of the round's second half, written at its end from the status files
+(`docs/status/WP7-<ID>.md`), the review and QA records (`docs/review/round7/`, `docs/qa/round8/passes/`) and
+the overseer's run log; where they differ, the repository wins. Every package below landed on main through the
+integrator; each status file has its gate line, its measurements with the load at the time and what it did not
+verify.
+
+**How the round ran after decision 94.** From 2026-11-13 16:00 a package ran the light gate: the build with
+warnings as errors (the test executables included), its own tests and the fast static checks (`style`, `brand`,
+`purity`, `layer`, the local headers, `walk-check`, `gui-flow-check`, and the suite and theme checks when it
+touched what they cover); no `qa.sh --quick`, no proof on the parent commit. A sentinel agent ran the quick gate
+on main after every few landings (eight runs; the last on `02d86e10`, decision 98), and what it found became fix
+packages (FX12, FX15). From 2026-11-13 evening (decision 99) the reviews and QA passes of finished tracks ran
+beside the packages, documentation was written once at the end (each package's status file ends with a "Docs
+to write" list), and two acceptance runs replaced four. On 2026-11-14 the account's weekly limit stopped the
+running agents at about 08:55, the machine rebooted at 10:02 (`/tmp` was wiped: the test projects, the built
+Reference, the ledgers; they were restored from the overseer's copies and recreated without large downloads,
+decisions 102 and 103), and the network dropped from about 10:30 to 11:40; nothing landed half-done. From about
+11:50 at most four agents ran at once (decision 49's row).
+
+**Feature packages the owner added late.** **FE18 — merged**: the OUTLINE section, the Key Reference and the
+Scratchpad scroll by points, as the panes do (`LeanTests/OutlineHelpScratch.lean`). **TH18 — merged**: the theme
+designer inside its budgets, its header at narrow widths (items dropped and shortened in a fixed order), the
+filter and the Contrast control. **BP4b — merged**: the parts of BP4's generated site still missing (the graph
+laid out when the site is generated, a declaration's neighbourhood view, highlighted sources with hovers,
+search entries, the headline compared as on a Verso site). **BP4c — merged**: the
+blueprint generator shipped in the app (`libideil_vbp.dylib`, built offline by `scripts/generator-build.sh`, run by
+`ideil-engine-rt` after the runtime check).
+
+**Fix packages found during the run.** **FX10 — merged**: coverage lines for BP7's rows. **FX11 — merged**: test
+and gate hygiene; two checks thought flaky were product defects (a bracketed paste the terminal UI ended on a pause
+of 50 ms; a child git started while the Library's Cancel listed its children), fixed in the product. **FX12 — merged**: the sentinel's TH16 and menu-id findings. **FX13 — merged**: GUI
+flows that cannot fail (`scripts/gui-flow-check.py`, stage `gui-flows`), named targets with offsets, new probes,
+the quit key from a dialog, the frame loop woken by an engine answer. **FX14 — merged**: open defects no package
+owned (among them a linear Markdown tokenizer). **FX15 — merged** (Sonnet): the sentinel's last four findings.
+**FX16a — merged**: main green for the acceptance and the small Trust and web items of QA-TR1 (a pressed `mailto:`
+link, Manage Trust's list, the web queue's flood test, `docs-shots.sh --list`). **FX16b — merged**: small visible
+defects (a track press jumps there, the OUTLINE no longer follows the cursor, the narrow find widget, the cursor
+line's outline off the text, other spaces as `␣`, C1 controls as U+FFFD).
+
+**The reviews** (`docs/review/round7/`, index `README.md`), each two reviewers and a verifier told to refute:
+
+| Review | Head | Verdicts | Confirmed | Fixed by |
+|---|---|---|---|---|
+| RV-FE1 | `c838533c` | sound with changes | AB1 (P2) | FX-FE1a |
+| RV-FE2 | `62907642` | sound with changes (both) | A1, B1, B2 (P2) | FX-FE2 |
+| RV-TR1 | `1e100b1b` | sound with changes (both) | A1 (P1), A2–A4 (P2) | FX-TR1 |
+| RV-TR2 | `4f24d848` | not sound; sound with changes | A1, A2 (P1), A3, A5–A7, B3, B4 (P2) | FX-TR2a, FX-TR2b |
+| RV-PF | `52c59dee` | sound with changes (both) | A1–A3, B2, B3 (P2) | FX-PF |
+| RV-EN | `9511aa0f` | sound with changes (both) | A1, A2 (P1), A3–A7, B1 (P2) | FX-ENa, FX-ENb |
+| RV-SC | `2afb5fbd` | sound with changes (both) | A1, B1 (P1), A2, B2, B3 (P2) | FX-SC |
+| RV-BP | `6588a273` | sound with changes (both) | A1–A3 (P2); the second report and the verdicts are held by the owner | FX-BP, FX-TR2b |
+| RV-TH | `31a5740b` | sound with changes | AB1–AB3 (P2) | FX-THa, FX-THb |
+| RV-TX | `0e2d422a` | sound with changes | AB1, AB2 (P1), AB3, AB4 (P2) | FX-TX2 |
+| RV-PV | `91db8396` | sound with changes | AB1 (P1) | FX-PV |
+
+**The QA passes** (`docs/qa/round8/passes/`, index `README.md`), each re-checked by a second agent:
+
+| Pass | Head | Verdict | Defects | Fixed by |
+|---|---|---|---|---|
+| QA-FE1 | `9e5ab6b3` | pass with defects | 3 × P2, 4 × P3 (one a recorded design) | FX-FE1a, FX-FE1b, FX-FE1c |
+| QA-FE2 | `f5a895b5` | pass with defects | 5 × P2, 4 × P3 | FX-FE2b, FX-FE2c, FX-ACC |
+| QA-TR1 | `9dc814c1` | pass with defects | 6 × P3 | FX16a, FX16b |
+| QA-TR2 | `3e0ddb44` | fail | 1 × P1, 1 × P2, 6 × P3 (the pass file is held by the owner) | FX-TR2b, FX-TR2c |
+| QA-EN | `1e100b1b` | pass with defects | 1 × P1, 2 × P2, 4 × P3 | FX-ENb |
+| QA-BP | `4bdc1d2c` | pass with defects | 5 × P2, 4 × P3 (the pass file is held by the owner) | FX-BP2 |
+| QA-TH | `91db8396` | pass with defects | 3 × P2, 6 × P3 | FX-THa, FX-THb |
+| QA-TX | `4f24d848` | pass with defects | 4 × P2, 3 × P3 | FX-TX |
+| QA-BN | `91db8396` | pass with defects | 2 × P2, 4 × P3 | FX-BN, FX-ACC |
+
+SC1, the scale re-run, and DM4, the image's own re-check, did not run as packages: the Scale track was reviewed
+(RV-SC) and fixed (FX-SC), and QA-BN re-read the built disk image with macOS's tools and a reader of its own; the
+quiet-machine measurements and the owner's hand checks are left to the close (CL2).
+
+**The fix packages of the reviews and passes.** **FX-TR1 — merged**: a page's links act by where the page comes
+from (Open in Scratchpad only on the bundled books, and its code runs only from Run), only http, https and mailto
+open outside, the server's head limits and `nosniff`, git paths literal and git's environment cleared, the stderr
+logs created new in the private folder, engine messages cut and never lost, the suites' set-up failing closed.
+**FX-TR2a — merged**: unsaved work is never lost without a word (copies read back, a quit asking when a copy failed,
+a delete of an unsaved file asking as VS Code does, the fuzz oracles reached). **FX-TR2b — merged**: the app's
+launch never asks elan in the opened folder (SECURITY S-16), no walk enters `.git` or follows a link into it (S-17),
+one walker for every tree walk (`scripts/walk-check.py`), the programs and the trust store as test hooks.
+**FX-TR2c — merged**: QA-TR2's defects (trust asked at every engine start and restart, the banner readable in every
+preset, names with every marker, the close button with a dialog up). **FX-ENa — merged**: which program runs for
+which project (route `own` by full path, `missing` outside the project, Lake only under the project's toolchain,
+elan's short forms), control files read bounded before trust, no `DYLD_` variable for the launcher. **FX-ENb —
+merged**: the external engine after a worker stops (started again, `✗ stopped` never shown as checked, crash
+switch-off per file, a server that stops reading), each tab's own route, Lean's sources without a trust question.
+**FX-SC — merged**: a kept tab always shows its own text's results, Stop Trusting stops every kept worker, the JSON
+nesting cap, workspace symbols marked when edited since their build. **FX-FE2 — merged**: what is drawn and what a
+press reads stay the same (panel lists in normal form, eases owned by one surface and document, job numbers for the
+catch-up, sub-point bounds). **FX-FE2b — merged**: scroll bars dragged and pressed in points, a press on a scrolled
+list keeps it, presses before wheel events in a batch. **FX-FE2c — merged**: goals while the file is checked, the
+find bar in very large documents in the background, Replace All of every match, keystrokes in a large file of
+declarations. **FX-FE1a — merged**: a child gets only its three descriptors, a build ends with the editor, the VS
+Code harness's fences, the spawn-class checks refusing a raised nice level, the parity rows M1, M3, M10. **FX-FE1b —
+merged**: smart case by the matcher's own capitals, the editor's scroll kept by commands that leave the caret, the
+wheel during a drag selection, Go to Symbol in Workspace in the frame after its answer. **FX-FE1c — merged**: very
+long lines (drawn to 10,000 characters with VS Code's marker, not coloured from 20,000, quoted rows read only what
+they show). **FX-THa — merged**: the theme designer's behaviour (the proofs about the Fix the app runs, pins and
+links as undo steps, the filter, the reach with followers, readable control text, the slow keys in background
+jobs). **FX-THb — merged**: the designer's files and the terminal's input (string sequences never typed, settings
+files read bounded and written durably, Export asking before it replaces and never writing through a link, Save
+Theme with the recipe, the digest line). **FX-TX — merged**: QA-TX's seven defects and a parity check independent
+of the KaTeX web view. **FX-TX2 — merged**: what a formula may cost (bounds on sizes, source, macros, extent,
+items, rows and hover operations; the mask store's caps and eviction). **FX-BP — merged**: RV-BP's findings on
+IDEiL's side (one project root for every lookup, the statements' sources in the freshness record, the challenge
+built before the generator, a content policy for served pages). **FX-BP2 — merged**: QA-BP's defects (a generation
+lock the system releases, the Comparator challenge left out, the policy for the head's scripts only, names without
+tag-like sequences, a saved statements source checked; fork pins at `0d3ba8fd`). **FX-BN — merged**: QA-BN's defects
+(Verify This Build's three checks of the terminal editor and its safe output, dialogs that wrap and scroll, the disk
+image built without mounting under `/Volumes`, the Library's catalogue error and unsaved tabs named in Update).
+**FX-PV — merged**: RV-PV's finding (a trailing slash on `--verify-build`), the Library's Trash wording, partial
+folders and records, one filter read for every git call, the excerpt check against Lean's recorded ranges.
+**FX-ACC — merged**: what acceptance run 1 found (the frame digests re-recorded after the cursor line's outline
+changed, a `default` edge resolved, stale checks). **FX-PF — merged**: the proofs gate replays the built proofs
+through the pinned toolchain's kernel checker and refuses planted faults, the theorems are restated about what the
+product calls, and the round's small leftovers.
+
+**The acceptance runs** (`docs/qa/round8/accept/`): run 1 on `f5a895b5`, `ACCEPT FAIL (5 of 16 checks failed: qa
+engine docs-bundle th-provenance elan-default)`, each failure re-run alone and classified (stale tests and
+recorded digests, one product defect, the documentation coverage owed), fixed by FX-ACC; run 1b on `94a73b00`, the
+bundle checks run 1 could not reach, `ACCEPT FAIL (2 of 12 checks failed: bundle-test mac-locked)` (a stale books
+flow, a fixture whose script the content policy no longer runs), fixed by FX-ACC and FX-BN. The final run is CL2's.
+
+**This documentation.** **DOC5 — merged**: the first documentation pass (the "Docs to write" lists up to FX-TR2c,
+the theme designer's documentation, the screenshots but the blueprint ones). **DOC5b, DOC5c, DOC5d — merged**
+(Sonnet): the manual kept building on main after landings that removed what it named (API pages regenerated, one
+name replaced per chapter, the recursion limit for pages of large types). **DOC6 — this pass**: every remaining
+"Docs to write" list, SECURITY's rows for what the reviews and passes confirmed, the stale screenshots, this
+record, the review and QA records in the repository, and the agent definitions and `docs/AGENT-RULES.md` (the
+plan's CL3).
+
+### 3.14 Carried to round 8
+
+Moved by the owner (decision 100), first in round 8, their briefs kept: **PV2** (the manual's plain spans to
+checked roles), **CL1** (import narrowing and test renames), **TX7** (build-time HTML in the forks), **LB4** (the
+one fetch of Mathematics in Lean and its pin), **BP6** (Create from Code).
+
+Round 8's rules (decision 104): three Opus agents at once, each with one Sonnet subagent; several tasks per batch
+with one gate at the end of a batch; the time-spent analysis's recommendations (a sentinel every three or four
+landings, no re-gate after a clean merge, generated registries instead of appended lists, one documentation rule,
+load-proof gates first, a token budget tracked). The fork work: agents prepare every `sbs` change of subverso,
+verso and verso-blueprint as reviewable branches and open the pull requests inside the owner's forks only, at the
+start of round 8, before the blueprint UI's polish.
+
+Candidates collected during the run (nothing here is decided):
+
+- Math: read a project's own TeX prelude for the editor, hovers and the infoview (136 of the 146 formulas the
+  preview rejects in the two test blueprints use the project's macros; bounds and trust apply); the math scanner
+  pairs `$` across a closing `$` after a space or across a line break and reads code in comments (seven cases);
+  a large negative kern is capped from above only (LeAnTeX).
+- Theme: 17 colour slots wait for features IDEiL lacks (peek view, sticky scroll, code lens, rulers, symbol
+  occurrences, dropdowns, the notification centre's header, hint diagnostics, ignored files in the tree); the
+  designer's slowest frames in the real app (`z` after `m`, a new scene, a job's answer frame) above the 4 ms rule.
+- Quitting at log-out: a proper answer to macOS's quit request needs a few lines of Objective-C (the round's rule
+  allowed none).
+- Proofs: `putSorted` sorted, `link?` acyclic, `translate` composition up to "draws the same", the split view's
+  resize and sash rules; every response of the site server carries the content policy.
+- Verify This Build: per-file hashes of the manual so that the changed page is named; what a match should claim
+  with a Developer ID signature (the release audit).
+- Search and navigation: a locale-aware tie-break and a 200 ms wait before searching, as VS Code; Find in Files as
+  you type (VS Code's default; IDEiL searches on Enter); Go to File on a file open in the other group (VS Code opens
+  it in the active group); build output shown at once rather than on the next background frame.
+- Feel, observed without a VS Code record: Page Down from the top moves the view one row; a maximised panel keeps
+  its height when the window grows; the infoview's width changes by a few points across zoom levels; config saves
+  cost about 10 ms each on the main thread since the durable writer (move them to a job); the OUTLINE section's
+  wheel position is global, not per document.
+- Blueprint: the memory a regeneration of a large generated site costs (the server reads a requested file whole and
+  copies it; the graph page fetches its data again); a `vbp` crash seen in a crash report during the Blueprint
+  QA's runs, to be traced to its input.
+- Open defects left by FX13: a press on the infoview's "All messages" heading in the GUI (did not reproduce in 17
+  runs since), the find widget past a narrow group, a press on the status bar's middle not closing an input prompt.
+- Tests on a quiet machine: TH18's timing rows, the 50,000-line first frame, FX16b's embed row, FX7's keys during
+  the background lexing, and the end batch's list in section 6.
+- The forks' own tests: two `SorryImport` tests of verso-blueprint need GNU coreutils and bash 4 or later first on
+  `PATH`.
+
 
 ---
 
@@ -1936,14 +2116,20 @@ No open point blocks a package. To be put to the owner later:
   SCALE-PNT); the figures measured since are in section 6 with their status files and loads.
 - LeAnTeX: TX1, TX2 and TX5 are merged in its repository (head `370b7f8`), TX3's scope was covered by TX2 and TX5;
   the repository stays private until the owner decides after the end-of-round review.
-- **Merged on main** (each with `docs/status/WP7-<ID>.md` and the marker `/tmp/ideil-merged/<ID>`; main `985659ae`
-  when this was written): FE1–FE15, FE9b, FU1; TR1–TR11, TR14, TR4b; EN1, EN2, EN3, EN5, EN5b, EN6, EN7, EN8, EN9;
-  BP1, BP2, BP3, BP8, BP9, BP10, BP11, BP13, BP16; TX1, TX2, TX3 (by TX2), TX5, TX9; LB1, LB3; PV1, PV3, PV5; TH1,
-  TH2, TH3, TH4, TH13, TH14, TH5, TH5b, TH6; LG1; FX1, FX2, FX4, FX5, FX6, FX7; DOC1, DOC2, DOC3.
-- **Running**: BP4, TX4, FE13b, TH15, FX9, DOC4.
-- **Queued**, by dependency and the cap: TR15, TH16, TH7, LB2, BP7, TR12, FX3, FX8, PV4, EN4, FE16, DM1, DM2, TR13,
-  TH8, FE17, then TH9, TH12, TH10, BP5, BP6, TX6, TX7, PV2, LB4, DM3, DM4; then the end batch (section 3.9), its
-  fix packages, TX8, CL1, CL2, CL3. Dropped: TH17 (decision 81); the stats discovery's BP12, BP14, BP15.
+- **Merged on main at the end of the round** (each with `docs/status/WP7-<ID>.md` and the marker
+  `/tmp/ideil-merged/<ID>`; 143 markers when this was written): BP1, BP2, BP3, BP4, BP4b, BP4c, BP5, BP7, BP8, BP9,
+  BP10, BP11, BP13, BP16, DM1, DM2, DM3, DOC1, DOC2, DOC3, DOC4, DOC5, DOC5b, DOC5c, DOC5d, EN1, EN2, EN3, EN4, EN5,
+  EN5b, EN6, EN7, EN8, EN9, FE1, FE2, FE3, FE4, FE5, FE6, FE7, FE8, FE9, FE9b, FE10, FE11, FE12, FE13, FE13b, FE14,
+  FE15, FE16, FE17, FE18, FU1, FX1, FX2, FX3, FX4, FX5, FX6, FX7, FX8, FX9, FX10, FX11, FX12, FX13, FX14, FX15, FX16a,
+  FX16b, FX-ACC, FX-BN, FX-BP, FX-BP2, FX-ENa, FX-ENb, FX-FE1a, FX-FE1b, FX-FE1c, FX-FE2, FX-FE2b, FX-FE2c, FX-PF,
+  FX-PV, FX-SC, FX-THa, FX-THb, FX-TR1, FX-TR2a, FX-TR2b, FX-TR2c, FX-TX, FX-TX2, LB1, LB2, LB3, LG1, P7, P7b, P7c,
+  PV1, PV3, PV4, PV5, TH1, TH2, TH3, TH4, TH5, TH5b, TH6, TH7, TH8, TH9, TH12, TH13, TH14, TH15, TH16, TH18, TR1, TR2,
+  TR3, TR4, TR4b, TR5, TR6, TR7, TR8, TR9, TR10, TR11, TR12, TR13, TR14, TR15, TX4, TX6, TX8, TX9.
+- **Running when this was written**: DOC6 (this pass) and the time-spent analysis. LeAnTeX's TX1, TX2 (with TX3's
+  scope) and TX5 are merged in its own repository. **Then**: the closing re-check of the documentation against a running app, CL2 (the final
+  regression, `docs/NIGHT-REPORT-7.md`, `docs/HANDOFF.md`, the time-spent report) and the final acceptance run.
+- **Moved to round 8** (decision 100): PV2, CL1, TX7, LB4, BP6 (section 3.14). **Covered otherwise**: SC1 and DM4
+  (section 3.13). **Dropped**: TH17 (decision 81); the stats discovery's BP12, BP14, BP15. CL3 was done by DOC6.
 - The test projects `/tmp/rok5`, `/tmp/noper5`, `/tmp/pnt7` and `/tmp/ideil-preflight-mathlib` are recreated from
   `docs/PLAN-6.md` "Test projects" (and `SCALE-PNT.md` §1 for `/tmp/pnt7`); a restart wipes them. The two blueprint
   sites are at verso-blueprint `2aabae89` since BP13.

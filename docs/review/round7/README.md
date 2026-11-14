@@ -12,7 +12,7 @@ head named; the product has changed since, as the fix packages' status files say
 | Feel 2 (RV-FE2) | `62907642` | A: sound with changes; B: sound with changes | A1 (P2); B1 (P2); B2 (P2) | FX-FE2 | [RV-FE2-A.md](RV-FE2-A.md), [RV-FE2-B.md](RV-FE2-B.md), [RV-FE2-verdicts.md](RV-FE2-verdicts.md) |
 | Trust 1 (RV-TR1) | `1e100b1b` | A: sound with changes; B: sound with changes | A1 (P1); A2 (P2); A3 (P2); A4 (P2) | FX-TR1 | [RV-TR1-A.md](RV-TR1-A.md), [RV-TR1-B.md](RV-TR1-B.md), [RV-TR1-verdicts.md](RV-TR1-verdicts.md) |
 | Trust 2 (RV-TR2) | `4f24d848` | A: not sound; B: sound with changes | A1 (P1); A2 (P1); A3 (P2); A5 (P2); A6 (P2); A7 (P2); B3 (P2); B4 (P2) | FX-TR2a, FX-TR2b | [RV-TR2-A.md](RV-TR2-A.md), [RV-TR2-B.md](RV-TR2-B.md) (the verdicts are held by the owner) |
-| Proofs (RV-PF) | `52c59dee` | A: sound with changes; B: sound with changes | A1 (P2); A2 (P2); A3 (P2); B2 (P2); B3 (P2) | FX-PF (running when this index was written) | [RV-PF-verdicts.md](RV-PF-verdicts.md) |
+| Proofs (RV-PF) | `52c59dee` | A: sound with changes; B: sound with changes | A1 (P2); A2 (P2); A3 (P2); B2 (P2); B3 (P2) | FX-PF | [RV-PF-verdicts.md](RV-PF-verdicts.md) |
 | Engine (RV-EN) | `9511aa0f` | A: sound with changes; B: sound with changes | A1 (P1); A2 (P1); A3 (P2); A4 (P2); A5 (P2); A6 (P2); A7 (P2); B1 (P2) | FX-ENa, FX-ENb | [RV-EN-A.md](RV-EN-A.md), [RV-EN-B.md](RV-EN-B.md), [RV-EN-verdicts.md](RV-EN-verdicts.md) |
 | Scale (RV-SC) | `2afb5fbd` | A: sound with changes; B: sound with changes | A1 (P1); B1 (P1); A2 (P2); B2 (P2); B3 (P2) | FX-SC | [RV-SC-A.md](RV-SC-A.md), [RV-SC-B.md](RV-SC-B.md), [RV-SC-verdicts.md](RV-SC-verdicts.md) |
 | Blueprint (RV-BP) | `6588a273` | A: sound with changes; B: sound with changes | A1 (P2); A2 (P2); A3 (P2) | FX-BP, FX-TR2b | [RV-BP-A.md](RV-BP-A.md) (the second report and the verdicts are held by the owner) |
@@ -52,11 +52,11 @@ head named; the product has changed since, as the fix packages' status files say
 
 **RV-PF** (Proofs: the proofs package (security theorems, the general tranche) and the theorems that later packages added or restated - do the statements say what the product does, about the functions the product runs):
 
-- A1 (P2, `proofs/IdeilProofs/Core/Buffer.lean`): Enter/Backspace round-trip theorems are about functions the editor's keys do not run. Fixed by FX-PF (running when this index was written).
-- A2 (P2, `proofs/ProofsCheck.lean`): The gate passes a theorem the kernel never checked. Fixed by FX-PF (running when this index was written).
-- A3 (P2, `scripts/proofs-check.sh`): The proofs stage reaches elan's proxy after env.sh failed closed (toolchain download). Fixed by FX-PF (running when this index was written).
-- B2 (P2, `proofs/IdeilProofs/Project/Recovery.lean`): Recovery-folder theorems are about dirFrom, which the app never calls. Fixed by FX-PF (running when this index was written).
-- B3 (P2, `proofs/IdeilProofs/UI/Layout/SplitView.lean`): Split-view 'within limits' theorems assume a start the app does not have. Fixed by FX-PF (running when this index was written).
+- A1 (P2, `proofs/IdeilProofs/Core/Buffer.lean`): Enter/Backspace round-trip theorems are about functions the editor's keys do not run. Fixed by FX-PF.
+- A2 (P2, `proofs/ProofsCheck.lean`): The gate passes a theorem the kernel never checked. Fixed by FX-PF.
+- A3 (P2, `scripts/proofs-check.sh`): The proofs stage reaches elan's proxy after env.sh failed closed (toolchain download). Fixed by FX-PF.
+- B2 (P2, `proofs/IdeilProofs/Project/Recovery.lean`): Recovery-folder theorems are about dirFrom, which the app never calls. Fixed by FX-PF.
+- B3 (P2, `proofs/IdeilProofs/UI/Layout/SplitView.lean`): Split-view 'within limits' theorems assume a start the app does not have. Fixed by FX-PF.
 
 **RV-EN** (Engine: the external routes (lean-beam on 4.36+, plain lean --server on older toolchains), every request on both, their hardening and messages, elan's default for projects without lean-toolchain, the shared-runtime worker and its fallback):
 
