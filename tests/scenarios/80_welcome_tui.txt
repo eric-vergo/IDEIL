@@ -17,10 +17,10 @@ key Enter
 expect Open folder \(a click or Tab descends
 type $TMP/pro
 expect proj/
-sleep 0.5
+sleep 500
 key Tab
 expect \[Open this folder\]
-sleep 0.3
+sleep 300
 key Enter
 expect Workspace: proj
 expect A\.lean
