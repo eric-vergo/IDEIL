@@ -484,6 +484,39 @@ def breakdown (_ck : Check) : IO Unit := do
         IO.sleep 2
       IO.println s!"THFIX frames {w} × {h}: {c}: {out} ms"
 
+/-- A timing unit (under the timing lock): in the GUI shell on the stub backend at 2560 × 1440,
+the step that takes `m`, `o`, `C` or `s` costs at most 4 ms more than a step with no input (the
+median of the paired differences of 9 runs each): the work those keys start runs in the jobs'
+tasks, not while the tasks are made. -/
+def shellTiming (ck : Check) : IO Unit := do
+  let s0 := ThDesigner.withRecipe (ThPixel.openAt 2560 1440 .ideilDark)
+  let s0 := { s0 with sysLight? := some false }
+  let afterM := ThPixel.feedG s0 [k 'm']
+  let (load, rows) ← ThProv.withTimingLock (owner := "FX-THa (LeanTests/ThFixes.lean shell)") do
+    let mut out : Array (Char × Float) := #[]
+    for (c, st) in [('m', s0), ('o', afterM), ('C', s0), ('s', s0)] do
+      let mut diffs : Array Float := #[]
+      for _ in [0:9] do
+        let (r, b) ← V3Chrome.pxShell 2560 1440
+        let some sh ← IdeilGui.step b {} { st } | continue
+        let mut sh := sh
+        for _ in [0:2] do sh := (← IdeilGui.step b {} sh).getD sh
+        discard <| IdeilGui.Stub.take r
+        let t0 ← IO.monoNanosNow
+        let idle := (← IdeilGui.step b {} sh).getD sh
+        let t1 ← IO.monoNanosNow
+        r.keys.set #[.char c]
+        let t2 ← IO.monoNanosNow
+        discard <| IdeilGui.step b {} idle
+        let t3 ← IO.monoNanosNow
+        diffs := diffs.push (((t3 - t2).toFloat - (t1 - t0).toFloat) / 1e6)
+      out := out.push (c, (ThProv.stats diffs).1)
+    return (← ThProv.loadAvg, out)
+  let over := rows.filter (·.2 > 4)
+  for (c, d) in rows do IO.println s!"  FX-THa shell: {c} adds {d} ms to a step (load {load})"
+  ck "jobs: m, o, C and s add at most 4 ms to the GUI shell's step (the work runs in the tasks)"
+    over.isEmpty s!"load {load}: {over}"
+
 /-- Every check of this module that needs no timing. -/
 def run (ck : Check) : IO Unit := do
   undoChecks ck
