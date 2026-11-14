@@ -114,7 +114,7 @@ def setWorkspace (root : System.FilePath) (s : State) : State × Array Cmd := Id
   -- the new root's session (`AppMsg.sessionLoaded` → `sessionLoadedMsg`)
   let load : Array Cmd := if s.sessionOn then #[.io (.loadSession root)] else #[]
   -- and its unsaved buffers kept as recovery copies (`AppMsg.backupsLoaded` → `applyBackups`)
-  let load := if s.backupsOn then load.push (.io (.loadBackups root)) else load
+  let load := if s.recoveryOn then load.push (.io (.loadBackups root)) else load
   return (s.ensureVisible, saveOld ++ #[.io (.recordProject root), .docSwitched, .redraw] ++ load)
 
 /-- `File: Close Folder`: no workspace root; the tabs keep their state; the Welcome tab opens. -/

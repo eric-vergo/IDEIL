@@ -112,10 +112,32 @@ def quitCommand (s : State) : State × Array Cmd :=
   -- the unsaved buffers are kept for the next start: a dialog (for the terminal's command) only
   -- names that command, and its Quit keeps them
   let keeps := s.backupsOn && !s.configSaved.askToSaveOnQuit.getD false
+  let s := { s with quitUncopiedAsked := false }
   if s.quitAsks then
     ({ s with mode := .confirmQuit, message := s.quitPromptFor (unsaved := !keeps),
               quitKeeps := keeps }.openDialog (s.quitDialog (unsaved := !keeps)), #[])
   else ({ s with quitKeeps := s.backupsOn }, #[.quit])
+
+/-- The quit that keeps the unsaved buffers found tabs whose current text is in no recovery copy
+(`missing`: each tab's name and why; the shell's `quitKeeping`): it does not quit, and asks about
+those tabs only, as VS Code does when a backup fails at quit. The dialog is the quit dialog's
+`[Save All] [Discard] [Cancel]`: Save All saves every unsaved tab and stays; Discard (or the quit
+key again) quits, keeping the other tabs' copies and discarding these tabs' changes; Cancel stays.
+`quitUncopiedAsked` lets the quit from it go on without checking again. -/
+def uncopiedQuit (s : State) (missing : Array (String × String)) : State :=
+  let names := missing.map (·.1)
+  let shown := ", ".intercalate (names.toList.take 2)
+  let more := if names.size > 2 then s!" (+{names.size - 2})" else ""
+  let first := (missing[0]?.map fun (n, why) => s!"{n}: {why}.").getD ""
+  let prompt := s!"No recovery copy of {shown}{more}. {s.keyOf .quit} again discards, \
+    {s.keyOf .save} saves all, Esc cancels"
+  { s with mode := .confirmQuit, message := prompt, quitKeeps := true,
+           quitUncopiedAsked := true }.openDialog
+    { title := "Quit",
+      body := #[s!"No recovery copy could be written for {shown}{more}.", first,
+                "Your changes will be lost if you don't save them."],
+      buttons := #[("Save All", .saveAll), ("Discard", .discard), ("Cancel", .cancel)],
+      keys := #[(.ctrl 's', 0), (.ctrl 'q', 1)] }
 
 end State
 
