@@ -11,6 +11,7 @@ import Ideil.UI.BackupText
 import Ideil.UI.BlueprintFresh
 import Ideil.UI.ThemeSpec
 import Ideil.UI.ThemeRecipe
+import Ideil.UI.ThemeImportReport
 import Ideil.UI.TrustState
 import Ideil.UI.Paint.Types
 import Ideil.UI.ThemeCheck
@@ -203,6 +204,14 @@ inductive AppMsg where
   (`ThemeCheck.depthKey`). -/
   | themeDepth (key : UInt64) (pairs : Array ThemeCheck.DepthPair)
   -- the theme designer's Check page end
+  -- TH8 begin
+  /-- `AppJob.importTheme`: the imported theme and its counts (`none`: the file `path` cannot be
+  imported, and `err` says why). -/
+  | themeImported (path : System.FilePath) (result? : Option (ThemeSpec × ThemeImportReport))
+      (err : String)
+  /-- `AppJob.exportTheme`: whether the file was written, and the message to show. -/
+  | themeExported (ok : Bool) (msg : String)
+  -- TH8 end
   -- the Library (`Ideil/UI/RunLibrary.lean`)
   /-- `AppJob.libraryScan`: the catalogue, the downloads and the Library's folder. -/
   | libraryScanned (scan : LibraryScan)

@@ -280,15 +280,26 @@ def closePrompt (name : String) (key : String := "Ctrl-W") : String :=
 /-- Close tab `i` without asking. The last tab is replaced by an empty untitled document. -/
 def closeTabNow (s : State) (i : Nat) : State × Array Cmd :=
   if i ≥ s.docs.size then (s, #[]) else
-  -- the last tab of a group closes the group (the other one is the only one left)
-  if s.docs.size == 1 && s.isSplit then
-    ({ s.dropFocusedGroup with mode := .normal }, #[.docSwitched]) else
-  let docs := s.docs.extract 0 i ++ s.docs.extract (i + 1) s.docs.size
-  let (docs, active) :=
-    if docs.isEmpty then (#[({} : EditorDoc)], 0)
-    else (docs, if i < s.active then s.active - 1 else if i == s.active then min i (docs.size - 1)
-                else s.active)
-  ({ s with docs, active, mode := .normal }, if i == s.active then #[.docSwitched] else #[])
+  -- the theme designer closed while an imported theme is shown: the import is cancelled
+  let imp? := s.docs[i]?.bind fun d =>
+    if d.kind == .themeEditor then d.themeEd.importing?.filter (·.spec == s.themeSpec) else none
+  let (s, redraw) := match imp? with
+    | some v => ({ s with themeSpec := v.prev, theme := Theme.ofSpec v.prev s.caps }, #[Cmd.redraw])
+    | none => (s, #[])
+  let (s, c) := closeTabNow.go s i
+  (s, c ++ redraw)
+where
+  /-- Close tab `i` (`i` is in range). -/
+  go (s : State) (i : Nat) : State × Array Cmd :=
+    -- the last tab of a group closes the group (the other one is the only one left)
+    if s.docs.size == 1 && s.isSplit then
+      ({ s.dropFocusedGroup with mode := .normal }, #[.docSwitched]) else
+    let docs := s.docs.extract 0 i ++ s.docs.extract (i + 1) s.docs.size
+    let (docs, active) :=
+      if docs.isEmpty then (#[({} : EditorDoc)], 0)
+      else (docs, if i < s.active then s.active - 1
+                  else if i == s.active then min i (docs.size - 1) else s.active)
+    ({ s with docs, active, mode := .normal }, if i == s.active then #[.docSwitched] else #[])
 
 /-- Ctrl-W: close tab `i`; a dirty one asks first (`Mode.confirmClose`). -/
 def closeTab (s : State) (i : Nat) : State × Array Cmd :=

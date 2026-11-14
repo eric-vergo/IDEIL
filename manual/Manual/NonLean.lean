@@ -1193,8 +1193,8 @@ file := "Generators"
   library, with no build step, and writes a Lean source file. Licence: Apache-2.0. Defines
   `ExtractError`, `round_half_up`, `round_float`, `Col`, `blend_hex`, `Minified`, `Registry`,
   `Expr`, `Theme`, `mapping_keys`, `Source`, `resolve`, `extract`, `rows_of`, `lean_str`, `emit`,
-  `dump_snapshot`, `load_snapshot`, `snapshot_from_lean`, `diff`, `print_diff`, `self_test`, `lum`,
-  `installed`, `pick_preset`, `main`.
+  `emit_key_map`, `dump_snapshot`, `load_snapshot`, `snapshot_from_lean`, `diff`, `print_diff`,
+  `self_test`, `lum`, `installed`, `pick_preset`, `main`.
 
 : `scripts/gen-vt-fixtures.py` (code)
 
@@ -2136,8 +2136,8 @@ file := "Test-data"
 : `tests/fixtures/**` (fixture)
 
   Inputs of the test suites: Lean projects and files, Markdown, images, VT recordings, web pages,
-  manifests, a miniature VS Code install, highlighting samples in other languages. Why not Lean:
-  Test inputs in the formats under test. Licence: Apache-2.0.
+  manifests, a miniature VS Code install, synthetic VS Code colour themes, highlighting samples in
+  other languages. Why not Lean: Test inputs in the formats under test. Licence: Apache-2.0.
 
 : `tests/engine/fixtures/**` (fixture)
 

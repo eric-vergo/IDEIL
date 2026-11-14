@@ -4,7 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 
 /-!
-# Path pick kinds (Open Folder, Open File)
+# Path pick kinds (Open Folder, Open File, a colour theme to import or export)
 
 What a path pick asks for and what the native dialog answers. On its own, below `AppMsg` (which
 carries the answer), `State` (`AppJob.pickPath`) and `QuickPick` (the path prompt), so all three
@@ -13,12 +13,17 @@ can name it. The effects are in `Ideil/UI/RunWorkspace.lean`.
 
 namespace Ideil.UI
 
-/-- `Open Folder…` or `Open File…`. -/
+/-- `Open Folder…`, `Open File…`, or the file of a VS Code colour theme import or export. -/
 inductive PickKind
   /-- Open Folder…: a directory, which becomes the workspace. -/
   | folder
   /-- Open File…: one file, opened in a tab. -/
   | file
+  /-- Import VS Code Color Theme…: a theme file, imported into the theme designer's preview. -/
+  | themeImport
+  /-- Export Color Theme for VS Code…: the file to write (always the path prompt: there is no
+  native save panel). -/
+  | themeExport
 deriving Repr, BEq, Inhabited
 
 /-- The answer of a native dialog (`Platform.pickPath`): a path, the user cancelled, or the

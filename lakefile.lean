@@ -955,3 +955,6 @@ test_libs
   -- BP5 begin
   | CodeSiteStatementsTests CodeSiteStatements  -- generated sites' statements; page declarations
   -- BP5 end
+  -- TH8 begin
+  | ThImportTests ThImport  -- VS Code colour theme import and export
+  -- TH8 end
