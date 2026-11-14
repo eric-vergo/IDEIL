@@ -171,9 +171,12 @@ def fetchCmd (source ref : String) : Array String :=
   #["fetch", "--depth", "1", "--progress", "--no-tags", "--no-recurse-submodules",
     "--end-of-options", source, if ref.isEmpty then "HEAD" else ref]
 
-/-- The environment of the Library's git calls: no prompt for a password, git's own words. -/
+/-- The environment of the Library's git calls: no prompt for a password, git's own words, and
+none of the variables that would point a call at another repository or configuration
+(`Git.envCleared`). -/
 def gitEnv : Array (String × Option String) :=
-  #[("GIT_TERMINAL_PROMPT", some "0"), ("LC_ALL", some "C"), ("GIT_OPTIONAL_LOCKS", some "0")]
+  Git.envCleared.map (·, none) ++
+    #[("GIT_TERMINAL_PROMPT", some "0"), ("LC_ALL", some "C"), ("GIT_OPTIONAL_LOCKS", some "0")]
 
 /-- The items whose fetch was cancelled and not yet ended. -/
 initialize cancelled : IO.Ref (Array String) ← IO.mkRef #[]

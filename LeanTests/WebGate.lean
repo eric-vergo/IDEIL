@@ -64,8 +64,12 @@ def pxTexts (s : State) : Array String :=
 
 /-- Parts 1 and 2 (see the module doc). -/
 def behaviour (check : Check) : IO Unit := do
-  let (g, _) := (guiDoc "/w/a.lean" "a\nb\n").openWebTab "http://a/" "A"
-  let g := (update g (.tick 10_000)).1
+  -- the page is one of IDEiL's own sites (a blueprint served at `http://a/`), so its links may
+  -- act (`WebSource`), and it has loaded
+  let g0 := guiDoc "/w/a.lean" "a\nb\n"
+  let (g, _) :=
+    { g0 with site := { g0.site with url? := some "http://a/" } }.openWebTab "http://a/" "A"
+  let g := (update (update g (.tick 10_000)).1 (ev "done" "http://a/")).1
   -- 1. the gate
   let (_, c1) := evs g [ev "jump" "lean:decl/T.script"]
   check "S-5 a page's lean: link without a press in the page does not jump"
@@ -85,7 +89,7 @@ def behaviour (check : Check) : IO Unit := do
   check "S-5 a navigation the native side refused does not count as a press"
     (!finds c7 "T.blocked") s!"{repr c7}"
   -- the detached window's `Lean`: a native button, the page's own address
-  let (s8, _) := evs g [ev "jump" "http://a/"]
+  let (s8, _) := evs { g with site := { g.site with url? := none } } [ev "jump" "http://a/"]
   check "S-5 the window strip's Lean (the page's own address) still acts without a press"
     (s8.message == RunWebJump.noDeclMsg) s8.message
   let x := "https://example.org/x"

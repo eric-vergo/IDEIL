@@ -97,6 +97,9 @@ structure ScratchState where
   on : Bool := false
   /-- The history file was read (`AppJob.loadScratchHistory` answered). -/
   loaded : Bool := false
+  /-- The input came from a page's link (`setPageInput`) and was not edited since: Enter does not
+  run it (the Run button does), the body shows its lines, and no recovery copy keeps it. -/
+  fromPage : Bool := false
 deriving Repr, BEq, Inhabited
 
 namespace ScratchState
@@ -108,7 +111,16 @@ def prompt : String := "λ> "
 
 /-- The input set to `t`, the cursor at its end (out of the history). -/
 def setInput (st : ScratchState) (t : String) : ScratchState :=
-  { st with input := t, cursor := t.length, histIdx := none }
+  { st with input := t, cursor := t.length, histIdx := none, fromPage := false }
+
+/-- The input set to code `t` from a page's link: the cursor at its start, so the input row shows
+how it begins, and marked as the page's (`fromPage`). -/
+def setPageInput (st : ScratchState) (t : String) : ScratchState :=
+  { st with input := t, cursor := 0, histIdx := none, fromPage := true }
+
+/-- `st'`, an edit of `st`: the input stays the page's only while its text is unchanged. -/
+def edited (st st' : ScratchState) : ScratchState :=
+  { st' with fromPage := st.fromPage && st'.fromPage && st'.input == st.input }
 
 /-- `c` inserted at the cursor. -/
 def insert (st : ScratchState) (c : Char) : ScratchState :=
@@ -202,7 +214,8 @@ def submit (st : ScratchState) (id : Nat) : ScratchState :=
     | none => st.rows
   { (st.pushHistory cmd) with
     rows := rows.push { text := cmd, kind := .cmd }, pending? := some (id, cmd),
-    input := "", cursor := 0, histIdx := none, draft := "", scroll := 0, scrollSub := 0 }
+    input := "", cursor := 0, histIdx := none, draft := "", scroll := 0, scrollSub := 0,
+    fromPage := false }
 
 /-- The rows of one message: the first line with the mark's kind, the rest as plain lines. -/
 def rowsOfDiag (d : Diag) : Array ScratchRow :=
@@ -292,9 +305,28 @@ def bodyRect (rc : Rect) (bRows : Nat) : Rect :=
   let top := 1 + bRows
   ⟨rc.x, rc.y + top, rc.w, rc.h - min rc.h top⟩
 
+/-- The first row over a page's code in the body (`pageRows`). -/
+def pageHead : String :=
+  "Code from a page: press Run to run it (Enter does not; once edited it is yours)"
+
+/-- The body rows (`n` of them) over a page's code `code` (`fromPage`): `pageHead`, then the code's
+lines from the first, a tab or a carriage return as a space; when they do not all fit, the last
+row says how many more follow. Each row with whether it is drawn dim. -/
+def pageRows (code : String) (n : Nat) : Array (String × Bool) :=
+  if n == 0 then #[] else
+  let ls := (code.splitOn "\n").map fun l => Scratch.shown l
+  let room := n - 1
+  let shown := if ls.length ≤ room then ls else ls.take (room - min room 1)
+  let more := ls.length - shown.length
+  let tail : List (String × Bool) := if more == 0 then [] else
+    [(s!"… {more} more line{if more == 1 then "" else "s"} (→ and End move through the input)",
+      true)]
+  ((pageHead, false) :: (shown.map ((·, false)) ++ tail)).toArray
+
 /-- Draw the scratchpad into the panel rectangle `rc` (its header and button row were drawn by
 `Panel.draw`; `bRows`: the button row's height): the output rows under their marks (a hint when
-there are none), then the input line with its prompt. -/
+there are none), or the lines of a page's code (`pageRows`), then the input line with its
+prompt. -/
 def draw (scr : Screen) (st : ScratchState) (rc : Rect) (th : Theme) (bRows : Nat) : Screen :=
     Id.run do
   let b := bodyRect rc bRows
@@ -303,8 +335,16 @@ def draw (scr : Screen) (st : ScratchState) (rc : Rect) (th : Theme) (bRows : Na
   for i in [0:b.h] do
     scr := scr.fill (b.y + i) b.x b.w Cell.blank
   let n := b.h - 1
-  let rows := st.visibleRows n
-  if rows.isEmpty && n > 0 then
+  let rows := if st.fromPage then #[] else st.visibleRows n
+  if st.fromPage then
+    let pr := pageRows st.input n
+    for i in [0:pr.size] do
+      let (t, dim) := pr[i]!
+      let (x, w) := if i == 0 then (b.x, b.w) else (b.x + 2, b.w - min b.w 2)
+      let sty : Style :=
+        if i == 0 then { th.accent with bold := true } else if dim then th.dim else {}
+      scr := scr.putStr (b.y + i) x (ellipsize t w) sty w
+  else if rows.isEmpty && n > 0 then
     scr := scr.putStr b.y b.x
       " Type a command (#eval, #check, …) and press Enter; Up/Down recall, Ctrl-L clears"
       th.dim b.w

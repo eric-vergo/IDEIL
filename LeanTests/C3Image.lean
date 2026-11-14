@@ -25,6 +25,7 @@ namespace C3Image
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check)
+open LeanTests.Support (Flow.mouseOnly Flow.presses Flow.hasStep Flow.expects)
 
 private def rows (scr : Screen) : List String := (List.range scr.rows).map scr.rowText
 private def has (scr : Screen) (needle : String) : Bool := (rows scr).any fun r =>
@@ -196,13 +197,9 @@ def run (check : Check) : IO Unit := do
     (ql.sidebar.contains scriptTree.1 scriptTree.2) s!"{repr ql.sidebar}"
   let script ← IO.FS.readFile "tests/gui/image_mouse.txt"
   let steps := (Script.parse script).toOption.getD #[]
-  check "script: mouse-only steps (C3)" (steps.size > 5 && (script.splitOn "\n").all fun ln =>
-    let w := (ln.trimAscii.toString.splitOn " ").head!
-    w.isEmpty || w.startsWith "#" || ["wait", "move", "mouse", "menu", "resize", "shot",
-      "quit"].contains w) ""
-  let pins := [scriptTree, scriptActual, scriptPlus, scriptImage, scriptFit]
-  check "script: clicks at the pinned cells (C3)" (pins.all fun (c, r) =>
-    (script.splitOn s!"mouse press {c} {r}").length > 1 ||
-      (script.splitOn s!"mouse wheel {c} {r}").length > 1) ""
+  check "script: mouse-only steps (C3)" (steps.size > 5 && Flow.mouseOnly script) ""
+  check "script: presses the named targets, each checked by an expect (C3)"
+    (Flow.presses script ["tree:a.png", "image.actual", "image.zoomIn", "image.fit"] &&
+      Flow.hasStep script "mouse wheel @tile:editor -1" && Flow.expects script ≥ 6) ""
 
 end C3Image

@@ -52,12 +52,15 @@ def parseArgs : List String → Option (Option String × List String)
     if paths.any (·.startsWith "--") then none else some (some e, paths)
   | paths => if paths.any (·.startsWith "--") then none else some (none, paths)
 
-/-- `ideil-gui --viewer <url>`: the terminal `ideil`'s blueprint viewer. No editor and no raylib
+/-- `ideil-gui --viewer <url>` (`-`: the address is the first line of the standard input, as the
+terminal starts it): the terminal `ideil`'s blueprint viewer. No editor and no raylib
 window: one native window with the page (`webViewDetach` of tab 1, the same window a detached web
 tab gets: `◀ ▶ ⟳ Lean`), a menu bar with Quit and Close. Its events go to stdout as
 `kind\tid\targ` lines (`jump` from a `lean:` link or the `Lean` button, `closed`), read by the
 terminal (`Project.Viewer`); it exits when its window closes. A `lean:` link's jump goes out only
-after a press in the page (`focus`), as in a web tab (`Ideil.UI.WebGate`). -/
+after a press in the page (`focus`), as in a web tab (`Ideil.UI.WebGate`), with the page shown and
+the page a navigation is going to after it (`jump\t1\t<link>\t<page>\t<next>`): the terminal
+decides whether a link of those pages may act (`Ideil.UI.WebSource`). -/
 def viewerMain (url : String) : IO UInt32 := do
   Raylib.rlWvPump 0  -- NSApp, a regular app
   Raylib.rlMenuBuild #["IDEiL Viewer\tQuit IDEiL Viewer\t1q\tterminate:",
@@ -65,6 +68,9 @@ def viewerMain (url : String) : IO UInt32 := do
   Raylib.rlWvDetach 1 "Blueprint" url
   let out ← IO.getStdout
   let mut gate : Ideil.UI.WebGate := {}
+  -- the page shown (`done`) and the page a navigation is going to (`nav`, until `done`)
+  let mut page := url
+  let mut navTo := ""
   repeat
     Raylib.rlWvPump 50
     let mut closed := false
@@ -74,15 +80,17 @@ def viewerMain (url : String) : IO UInt32 := do
         | ws => (ws.headD "", "")
       let now ← IO.monoMsNow
       if k == "focus" then gate := gate.press now
-      let mut send := k == "closed"
+      if k == "done" then page := arg; navTo := ""
+      if k == "nav" && Ideil.UI.WebTab.pageOf arg != Ideil.UI.WebTab.pageOf page then navTo := arg
+      let mut line? : Option String := if k == "closed" then some l else none
       if k == "jump" then
         if Ideil.UI.WebGate.pageLink arg then
           let (v, g) := gate.admit .jump now
           gate := g
-          send := v == .allow
-        else send := true
-      if send then
-        out.putStrLn l
+          if v == .allow then line? := some s!"jump\t1\t{arg}\t{page}\t{navTo}"
+        else line? := some l
+      if let some line := line? then
+        out.putStrLn line
         out.flush
       if k == "closed" then closed := true
     if closed then break
@@ -98,7 +106,11 @@ def main (args : List String) (extraUsage : String := "") : IO UInt32 := do
   if args == ["--help"] then IO.println usage; return 0
   -- this thread runs the editor's loop: it draws and answers input (`Ideil.Rt.Qos`)
   discard <| Ideil.Rt.Qos.setSelf .userInteractive
-  if let "--viewer" :: url :: _ := args then IO.Process.exit (← viewerMain url).toUInt8
+  -- the address on the standard input (`-`: never on the command line, `Project.Viewer.launch`)
+  if let "--viewer" :: url :: _ := args then
+    let url ← if url == "-" then
+        pure ((← (← IO.getStdin).getLine).trimAscii.toString) else pure url
+    IO.Process.exit (← viewerMain url).toUInt8
   launchTrace "main"  -- the launch's phases with IDEIL_GUI_TRACE=1
   Launch.cleanStale  -- per-process files of killed instances, a day old
   let some (engine?, args) := parseArgs args
@@ -146,6 +158,8 @@ def main (args : List String) (extraUsage : String := "") : IO UInt32 := do
       (← Script.fromEnv) (← Raylib.driver)
       ((← Ideil.Rt.TestHooks.get .guiShot).map (·, shotMs))
       (← Ideil.Rt.TestHooks.nat .guiQuitMs 0)
+  -- an engine answer that changes the goals ends the loop's idle wait (`EngineBridge.startGoals`)
+  EngineBridge.answerWake.set Raylib.rlWake
   -- a test build with a hook set says so in the window title
   let mark ← Ideil.Rt.TestHooks.titleMark
   let b := if mark.isEmpty then b else { b with setTitle := fun t => b.setTitle (t ++ mark) }

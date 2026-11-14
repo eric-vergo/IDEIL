@@ -598,9 +598,13 @@ class NoSettingsRecoveryTest(unittest.TestCase):
         self.assertEqual(os.path.dirname(copy),
                          os.path.join(os.path.realpath(user), "ideil-recover"))
         a, _ = self.edit_until_copied(env)
+        # the stderr log too: in the per-user folder, not /tmp (removed here: the kill leaves it)
+        self.extra.append(os.path.join(os.path.realpath(user), "ideil-stderr-%d.log" % a.pid))
         a.signal(signal.SIGKILL)
         a.wait_until(lambda x: not x.proc.isalive(), "the app ended", 10)
         self.assertEqual(os.stat(copy).st_mode & 0o777, 0o600)
+        self.assertFalse(os.path.lexists("/tmp/ideil-stderr-%d.log" % a.pid))
+        self.assertTrue(os.path.lexists(self.extra[-1]), "the log is in the per-user folder")
         self.assertFalse(os.path.lexists("/tmp/ideil-recover"))
         self.assertFalse(os.path.lexists("/private/tmp/ideil-recover"))
         self.assert_nowhere_else(copy)

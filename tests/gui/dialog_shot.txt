@@ -1,0 +1,20 @@
+# A dialog in the window's shot (scripts/gui-regress.sh flow dialog_shot): gui-drive.sh runs ideil-gui on a copy
+# of tests/fixtures/ok.lean at 1440 x 900 points, run once with the VS Code chrome off (gui-drive's default)
+# and once on. A typed character makes the buffer unsaved, Ctrl-Q opens the quit question (no recovery copies
+# under gui-drive); its box is the named target `dialog`, probed for the pixel checks. The shot must show the
+# dialog and the status bar (the side bar's tree once left a clip open that cut everything drawn after it).
+# Esc closes the question, the `quit` step's close then asks again and the driver's Ctrl-Q confirms it.
+resize 1440 900 pt
+wait 1500
+key C-End
+type x
+expect dirty = true
+key C-q
+expect 5000 overlay ~ dialog Quit
+expect targets ~ dialog.button:Discard
+wait 300
+probe target dialog
+shot dialog_shot.png
+key Esc
+expect overlay !~ dialog
+quit

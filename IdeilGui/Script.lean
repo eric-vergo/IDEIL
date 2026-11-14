@@ -25,8 +25,10 @@ type <text>           the rest of the line, one character event each (`\alpha` s
 mouse press|release|click|drag|wheel|hwheel <col> <row> [left|right|middle] [count]
 mouse <kind> @<name> [button] [count]   at a named chrome target's centre (points)
 mouse <kind> @!<name>  at the target, without the hover a press otherwise gets first
+mouse <kind> @<name> by <dx> <dy> [button] [count]   that many points from the target's centre
+                      (a drag that ends beside a target: `mouse drag @sash:sidebar by 56 0`)
 move <col> <row>      pointer motion (hover)
-move @<name>          pointer motion to a named target
+move @<name> [by <dx> <dy>]   pointer motion to a named target (and an offset from its centre)
 menu <Menu> <Item>    a menu-bar item by its titles (`menu View Command Palette…`): the event the
                       macOS menu bar sends for a mouse choice
 resize <cols> <rows>  resize the window to that many cells, and keep that grid (the window is
@@ -232,7 +234,13 @@ def parseLine (line : String) : Except String (Option Step) := do
     return some (.input (text.toArray.map fun c => .key (.char c) {}))
   -- `@name` instead of `col row`: a named chrome target (`Ideil.UI.PxTargets`)
   | "mouse" :: kind :: t :: rest =>
-    if t.startsWith "@" then return some (.input (← mouseEvents kind 0 0 rest (t.drop 1).toString))
+    if t.startsWith "@" then
+      -- `@name by <dx> <dy>`: that many points from the target's centre (`IdeilGui.targetOffset`)
+      match rest with
+      | "by" :: dx :: dy :: rest =>
+        if (int? dx).isNone || (int? dy).isNone then throw s!"bad offset '{dx} {dy}'"
+        return some (.input (← mouseEvents kind 0 0 rest s!"{(t.drop 1).toString} by {dx} {dy}"))
+      | _ => return some (.input (← mouseEvents kind 0 0 rest (t.drop 1).toString))
     match rest with
     | r :: rest => return some (.input (← mouseEvents kind (← nat t) (← nat r) rest))
     | [] => throw s!"bad step '{t}'"
@@ -241,6 +249,11 @@ def parseLine (line : String) : Except String (Option Step) := do
       return some (.input #[.mouse { kind := .drag, button := .none, col := 0, row := 0,
                                      target := (t.drop 1).toString }])
     else throw s!"bad step 'move {t}'"
+  | ["move", t, "by", dx, dy] =>
+    if !t.startsWith "@" || (int? dx).isNone || (int? dy).isNone then
+      throw s!"bad step 'move {t} by {dx} {dy}'"
+    return some (.input #[.mouse { kind := .drag, button := .none, col := 0, row := 0,
+                                   target := s!"{(t.drop 1).toString} by {dx} {dy}" }])
   | ["move", c, r] => return some (.move (← nat c) (← nat r))
   | "menu" :: m :: _ :: _ =>
     let item := ((t.drop 4).trimAscii.toString.drop m.length).trimAscii.toString
@@ -319,10 +332,19 @@ structure Driver where
   /-- A new `expect` step or a page action begins (page answers asked before are stale). -/
   stepBegins : IO Unit := pure ()
 
+/-- How many frames apart the quit's confirmation is pressed again while the app still runs. -/
+def reconfirmFrames : Nat := 30
+
+/-- How often the quit's confirmation is pressed at most. -/
+def reconfirmTimes : Nat := 10
+
 /-- Wrap `b`: run `steps`; also `shotEnv = some (png, ms)` takes one shot after
 `ms`, and `quitMs > 0` presses the close button after `quitMs`. A close the script or the timer
 pressed is confirmed with Ctrl-Q `confirmFrames` frames later when the app is still running (the
-dirty-buffer question), as a user would. -/
+dirty-buffer question), as a user would, and again every `reconfirmFrames` frames while it runs (at
+most `reconfirmTimes` times: a question that came after the first). The quit key ends every dialog
+(`State.keyEvent`: one without an answer for it closes unanswered and the app quits), so a `quit`
+step with a dialog open ends the run. -/
 def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
     (shotEnv : Option (String × Nat) := none)
     (quitMs : Nat := 0) (confirmFrames : Nat := 5) : IO Backend := do
@@ -349,8 +371,12 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
       let n ← frames.modifyGet fun n => (n, n + 1)
       let real ← b.pollInput
       let mut evs : Array Event := #[]
-      if (← closedAt.get) == some (n - confirmFrames) && n ≥ confirmFrames then
-        evs := evs.push (.key (.ctrl 'q') {})
+      -- the confirmation, again every `reconfirmFrames` frames while the app still runs (a
+      -- question that came after the first one), at most `reconfirmTimes` times
+      if let some c ← closedAt.get then
+        if n ≥ c + confirmFrames && (n - c - confirmFrames) % reconfirmFrames == 0 &&
+            n - c - confirmFrames < reconfirmFrames * reconfirmTimes then
+          evs := evs.push (.key (.ctrl 'q') {})
       let now ← d.now
       let mut injected := false
       repeat

@@ -154,6 +154,11 @@ def scenes : Array (String × State) := Id.run do
   out := out.push ("zoom-out", run1 (scene 1440 900 #["/w/a.lean", "/w/b.md"] 602 1500) .problems)
   out := out.push ("min-window", run1 (scene 640 420 #["/w/a.lean", "/w/b.md"]) .problems)
   out := out.push ("min-window-find", typeIn (run1 (scene 640 420 #["/w/a.lean"]) .findReplace) "x")
+  -- the tab-close question with the VS Code chrome off (the scripted runs' default): the side bar's
+  -- tree once left a clip open there, which cut the dialog from the window
+  let off :=
+    { three with active := 2, prefs := { three.prefs with chrome := ChromePrefs.all false } }
+  out := out.push ("dialog-chrome-off", run1 (settle off) .closeTab)
   return out
 
 /-! ## Probes -/

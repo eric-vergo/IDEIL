@@ -7,7 +7,8 @@
 // on a PrimeNumberTheoremAnd copy), probe (prints what the page and the trace expose; for adapting selectors to a new pin),
 // scrollobs (observations of scrolling and layout details: partly visible rows, presses on them, sash drags, panel height),
 // smoothobs (editor.smoothScrolling on: which inputs are eased, the duration, the curve, a notch during an ease),
-// hotexit (what VS Code does with unsaved buffers on a kill, a quit and a restart: hotexit.mjs).
+// hotexit (what VS Code does with unsaved buffers on a kill, a quit and a restart: hotexit.mjs); quitdialog (a
+// quit while a modal dialog is open: hotexit.mjs).
 // Each writes <out>/<session>.json: { session, pin, display, metrics: { Mx: {...} } } with the raw
 // samples, their stats (median, p90, p95, min, max) and a `method` / `sees` / `blind` text per metric.
 // Contract: see drive.mjs (it launches, isolates and guards); this file only decides what to do in a
@@ -17,7 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import * as d from './drive.mjs';
-import { hotexit } from './hotexit.mjs';
+import { hotexit, quitDialog } from './hotexit.mjs';
 
 const { sleep, now, stats } = d;
 
@@ -1022,6 +1023,8 @@ async function main() {
     await launchRuns(o, res);
   } else if (session === 'hotexit') {
     try { await hotexit(o, res); } catch (e) { res.error = String(e && e.stack || e); }
+  } else if (session === 'quitdialog') {
+    try { await quitDialog(o, res); } catch (e) { res.error = String(e && e.stack || e); }
   } else {
     let args; let file;
     if (session === 'feel' || session === 'large' || session === 'prepare' || session === 'probe' || session === 'scrollobs' ||

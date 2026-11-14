@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.Git
+import Ideil.Project.Library
 import Ideil.Project.Ignore
 import Ideil.Project.Tree
 import Ideil.Project.Workspace
@@ -294,9 +295,45 @@ def pureChecks (check : Check) : IO Unit := do
   gitArgs check
   toolchainDirs check
 
-/-- Every check of the module. -/
+/-! ## 5. Paths as literal pathspecs; git's environment -/
+
+/-- A file named like a glob (`*.lean`) or like pathspec magic (`:(glob)*.lean`) names that file
+alone: the gutter's diff shows no other file's hunks, and adding it from Source Control stages no
+other file; every call clears the git variables that would choose another repository. -/
+def pathspecsAndEnv (check : Check) : IO Unit := withTempDir fun tmp => do
+  let repo := tmp / "repo"
+  IO.FS.createDirAll repo
+  discard <| fixtureGit repo #["init", "-q"]
+  for n in ["ab.lean", "*.lean", ":(glob)*.lean"] do
+    IO.FS.writeFile (repo / n) "def a := 1\ndef b := 2\n"
+  discard <| fixtureGit repo #["add", "."]
+  discard <| fixtureGit repo #["commit", "-qm", "one"]
+  IO.FS.writeFile (repo / "ab.lean") "def a := 10\ndef b := 20\n"
+  for n in ["*.lean", ":(glob)*.lean"] do
+    let hs ← Git.diffU0 repo (repo / n)
+    check s!"A5 the gutter of the unchanged `{n}` shows no other file's changes"
+      (hs == some #[]) s!"{repr hs}"
+    let r ← Git.run repo #["add", "--", n]
+    let staged ← fixtureGit repo #["diff", "--cached", "--name-only"]
+    check s!"A5 adding `{n}` stages no other file"
+      ((r.map (·.1)) == some 0 && staged.trimAscii.isEmpty) s!"{staged} {repr r}"
+  let hs ← Git.diffU0 repo (repo / "ab.lean")
+  check "A5 the changed file's own gutter still shows its change"
+    ((hs.map (·.size)) == some 1) s!"{repr hs}"
+  let cleared := Git.callEnv.filterMap fun (k, v) => if v.isNone then some k else none
+  check "A6 every git call clears the variables that choose another repository or program"
+    (["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_CONFIG_PARAMETERS",
+      "GIT_CONFIG_COUNT", "GIT_EXTERNAL_DIFF", "GIT_EXEC_PATH", "GIT_NAMESPACE"].all
+        cleared.contains &&
+      Git.callEnv.contains ("GIT_LITERAL_PATHSPECS", some "1") &&
+      !cleared.contains "GIT_CONFIG_GLOBAL") s!"{cleared}"
+  check "A6 the Library's git calls clear them too"
+    (Git.envCleared.all fun k => Ideil.Project.Library.gitEnv.contains (k, none)) ""
+
+/-- Every check of this file except the timing unit. -/
 def run (check : Check) : IO Unit := do
   behaviour check
   pureChecks check
+  pathspecsAndEnv check
 
 end RepoHardening

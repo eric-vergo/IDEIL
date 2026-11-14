@@ -711,8 +711,8 @@ private def part5 (check : Check) : IO Unit := do
       (gN.message.startsWith "No file or folder selected" && cN.isEmpty) gN.message
 
 private def part6 (check : Check) : IO Unit := do
-  -- 12. the GUI script `tests/gui/targets_mouse.txt` replayed through `update` (its cells pinned
-  -- here)
+  -- 12. the presses of the GUI script `tests/gui/targets_mouse.txt` on the cell GUI's cells,
+  -- replayed through `update` (the script itself presses named targets, checked at the end)
   let okText ← IO.FS.readFile "tests/fixtures/ok.lean"
   let teText ← IO.FS.readFile "tests/fixtures/type_error.lean"
   let x0 := gui #[doc "/w/scroll.lean" scrollText, doc "/w/type_error.lean" teText,
@@ -721,30 +721,21 @@ private def part6 (check : Check) : IO Unit := do
     doc (longName 3) "def l3 := 3\n"]
   let lx := layout x0
   let script ← IO.FS.readFile "tests/gui/targets_mouse.txt"
-  let has (step : String) : Bool := (script.splitOn ("\n" ++ step ++ "\n")).length > 1
-  let pin (name : String) (step : String) : IO Unit :=
-      check s!"M2 script: {name}: `{step}`" (has step) "not in tests/gui/targets_mouse.txt"
   let etrack := (x0.scrollTrack? .editor).getD {}
-  pin "editor track thumb press" s!"mouse press {etrack.x} {etrack.y + 1}"
-  pin "thumb dragged to row 20" s!"mouse drag {etrack.x} {etrack.y + 17}"
-  pin "release" s!"mouse release {etrack.x} {etrack.y + 17}"
   let (x1, _) :=
       evs x0 [mouse .press etrack.x (etrack.y + 1), mouse .drag etrack.x (etrack.y + 17),
         mouse .release etrack.x (etrack.y + 17)]
   check "M2 script: the thumb drag scrolls scroll.lean to line 93"
       (x1.scrollLine == 92 && x1.scrollLine ==
         Scrollbar.topFor x0.buf.lineCount lx.text.h lx.text.h 16) s!"{x1.scrollLine}"
-  pin "page down below the thumb" s!"mouse press {etrack.x} {etrack.y + etrack.h - 1}"
   let (x2, _) := evs x1 (click etrack.x (etrack.y + etrack.h - 1))
   check "M2 script: a page down" (x2.scrollLine == 92 + lx.text.h) s!"{x2.scrollLine}"
   -- the type_error tab, the E mark on its first line (the engine's diagnostic; faked here)
   let (_, _, itemsX) := x2.tabBarItems lx.tabBar.w
   let teTab := (itemsX.find? (·.1 == 1)).map (fun (_, dx, _) => lx.tabBar.x + dx + 2) |>.getD 0
-  pin "the type_error.lean tab" s!"mouse press {teTab} {lx.tabBar.y}"
   let (x3, _) := evs x2 (click teTab lx.tabBar.y)
   let x3 := x3.setDiagnostics #[dE]
   let gmark := lx.gutter.x + lx.gutter.w - 1
-  pin "the E mark" s!"mouse press {gmark} {lx.gutter.y}"
   let (x4, _) := evs x3 (click gmark lx.gutter.y)
   check "M2 script: the E mark puts the cursor on the error"
       (x4.cur.tabName == "type_error.lean" && x4.buf.cur == dE.start &&
@@ -754,37 +745,29 @@ private def part6 (check : Check) : IO Unit := do
   -- the item starts right after `⚠ 0  ` (whatever the shown path is: the app shows the work dir's
   -- path)
   let fileCol := (RunChrome.findSub tx4 "⚠ 0  ").getD 999 + 6
-  pin "the status bar's file name" s!"mouse press {fileCol} {lx.status.y}"
   let (x5, _) := evs x4 (click fileCol lx.status.y)
   check "M2 script: the file menu"
       (menuTitles x5 == some ["Reveal in Sidebar", "Copy Path", "Revert"]) s!"{menuTitles x5} {tx4}"
   let fileRevealCell := menuCell x5 "Reveal in Sidebar"
-  pin "Reveal in Sidebar from the file menu" s!"mouse press {fileRevealCell.1} {fileRevealCell.2}"
   let (x6, _) := evs x5 (click fileRevealCell.1 fileRevealCell.2)
   check "M2 script: Reveal in Sidebar selects the tree row"
       (x6.overlay.isNone && x6.focus == .sidebar &&
         (x6.tree.rows[x6.tree.sel]?.map (·.node.name)) == some "type_error.lean") s!"{x6.tree.sel}"
   -- the breadcrumbs' file segment
   let crumbX := lx.breadcrumbs.x + 2
-  pin "the breadcrumbs' file segment" s!"mouse press {crumbX} {lx.breadcrumbs.y}"
   let (x7, _) := evs x6 (click crumbX lx.breadcrumbs.y)
   check "M2 script: the crumb menu lists the siblings" ((menuTitles x7).map (·.length) == some 8)
       s!"{menuTitles x7}"
   let okCell := menuCell x7 "ok.lean"
-  pin "ok.lean from the crumb menu" s!"mouse press {okCell.1} {okCell.2}"
   let (x8, _) := evs x7 (click okCell.1 okCell.2)
   check "M2 script: ok.lean is the active tab" (x8.cur.tabName == "ok.lean") x8.cur.tabName
   -- the tab strip: wheel, ‹, reorder, middle press
-  pin "wheel over the tab bar" s!"mouse wheel 60 {lx.tabBar.y} 1"
   let (x9, _) := evs x8 [mouse .wheelDown 60 lx.tabBar.y]
   check "M2 script: the strip scrolled" (x9.tabFirstShown == 1) ""
-  pin "‹" s!"mouse press {lx.tabBar.x} {lx.tabBar.y}"
   let (x10, _) := evs x9 (click lx.tabBar.x lx.tabBar.y)
   check "M2 script: ‹ scrolls back" (x10.tabFirstShown == 0) ""
   let (_, _, items10) := x10.tabBarItems lx.tabBar.w
   let teTab2 := (items10.find? (·.1 == 1)).map (fun (_, dx, _) => lx.tabBar.x + dx + 2) |>.getD 0
-  pin "drag type_error.lean …" s!"mouse press {teTab2} {lx.tabBar.y}"
-  pin "… onto scroll.lean" s!"mouse release {lx.tabBar.x + 2} {lx.tabBar.y}"
   let (x11, _) :=
       evs x10 [mouse .press teTab2 lx.tabBar.y, mouse .drag (lx.tabBar.x + 6) lx.tabBar.y,
         mouse .drag (lx.tabBar.x + 2) lx.tabBar.y, mouse .release (lx.tabBar.x + 2) lx.tabBar.y]
@@ -793,14 +776,12 @@ private def part6 (check : Check) : IO Unit := do
         x11.cur.tabName == "type_error.lean") s!"{x11.docs.map (·.tabName)}"
   let (_, _, items11) := x11.tabBarItems lx.tabBar.w
   let okTab := (items11.find? (·.1 == 2)).map (fun (_, dx, _) => lx.tabBar.x + dx + 2) |>.getD 0
-  pin "middle press on ok.lean" s!"mouse press {okTab} {lx.tabBar.y} middle"
   let (x12, _) := evs x11 (click okTab lx.tabBar.y .middle)
   check "M2 script: ok.lean closed" (x12.docs.size == 5 && !(x12.docs.any (·.tabName == "ok.lean")))
       s!"{x12.docs.map (·.tabName)}"
   -- the panel: Problems (one click jumps), Build [⟳], Terminal [+]
   let (x13, _) := cmd x12 .problems
   let lp := layout x13
-  pin "the Problems row" s!"mouse press {lp.panel.x + 10} {lp.panel.y + 1}"
   let (x14, _) :=
       evs { x13 with docs := x13.docs.modify x13.active fun d =>
                        { d with buf := d.buf.setCursor ⟨2, 0⟩ } }
@@ -812,13 +793,11 @@ private def part6 (check : Check) : IO Unit := do
   let termLabel? := (x14.panel.tabLabels x14.build x14.problems.size).find? fun (t, _, _, _) =>
       t == PanelTab.terminal
   let termLabelX := lp.panel.x + (termLabel?.map fun (_, _, a, _) => a + 2).getD 0
-  pin "the header's Terminal tab" s!"mouse press {termLabelX} {lp.panel.y}"
   let (x17, _) := evs x14 (click termLabelX lp.panel.y)
   check "M2 script: the header's Terminal label switches the tab" (x17.panel.tab == .terminal)
       s!"{repr x17.panel.tab}"
   let (_, cellsT2) := Panel.headerButtonCells .terminal false lp.panel.w
   let plus := lp.panel.x + (cellsT2[0]!).1 + 1
-  pin "[+] on the Terminal tab" s!"mouse press {plus} {lp.panel.y}"
   let (x18, cx18) := evs x17 (click plus lp.panel.y)
   check "M2 script: [+] starts a fresh shell"
       (cx18.any (fun c => match c with | .io (.spawnShell ..) => true | _ => false) &&
@@ -826,24 +805,18 @@ private def part6 (check : Check) : IO Unit := do
   let (x15, _) := cmd x18 .build
   let (_, cellsB2) := Panel.headerButtonCells .build false lp.panel.w
   let rerun := lp.panel.x + (cellsB2[0]!).1 + 1
-  pin "[⟳] on the Build tab" s!"mouse press {rerun} {lp.panel.y}"
   let (x16, cx16) := evs x15 (click rerun lp.panel.y)
   check "M2 script: [⟳] builds again" (cx16.contains .build && x16.panel.tab == .build) ""
   -- the panel's `×` (the header's right end) hides it
   let closeX := lp.panel.x + lp.panel.w - 1
-  pin "the panel's ×" s!"mouse press {closeX} {lp.panel.y}"
   let (x19, _) := evs x16 (click closeX lp.panel.y)
   check "M2 script: × hides the panel" (!x19.build.visible) ""
   let okRowX := (x19.tree.rowOf? "/w/ok.lean").getD 99
-  pin "right press on ok.lean's tree row"
-      s!"mouse press {lx.sidebar.x + 6} {lx.sidebar.y + okRowX} right"
   let (x20, _) := evs x19 (click (lx.sidebar.x + 6) (lx.sidebar.y + okRowX) .right)
   let nfCell := menuCell x20 "New Folder…"
-  pin "New Folder…" s!"mouse press {nfCell.1} {nfCell.2}"
   let (x21, _) := evs x20 (click nfCell.1 nfCell.2)
   let q21 := (pickQ x21).get!
   let geo21 := (q21.geometry x21.cols x21.rows (layout x21).barAnchor?).get!
-  pin "the prompt's [Create] row" s!"mouse press {geo21.x0 + 1} {geo21.firstItem}"
   let (x22, cx22) := evs x21 (click (geo21.x0 + 1) geo21.firstItem)
   check "M2 script: [Create] makes /w/new-folder" (cx22 == #[.io (.createDir "/w/new-folder")])
       s!"{repr cx22}"
@@ -852,10 +825,8 @@ private def part6 (check : Check) : IO Unit := do
         .app (.dirLoaded "/w" (workEntries.push ("new-folder", true)))]
   let nfRow := (x23.tree.rowOf? "/w/new-folder").getD 99
   check "M2 script: new-folder is row 1" (nfRow == 1) s!"{nfRow}"
-  pin "right press on new-folder" s!"mouse press {lx.sidebar.x + 6} {lx.sidebar.y + nfRow} right"
   let (x24, _) := evs x23 (click (lx.sidebar.x + 6) (lx.sidebar.y + nfRow) .right)
   let delCell := menuCell x24 "Delete…"
-  pin "Delete…" s!"mouse press {delCell.1} {delCell.2}"
   let (x25, _) := evs x24 (click delCell.1 delCell.2)
   check "M2 script: the Delete dialog about the folder"
       ((x25.dialog?.map (·.body)) ==
@@ -863,8 +834,6 @@ private def part6 (check : Check) : IO Unit := do
           "This action is irreversible!"]) ""
   let cancelCell := dialogButtonCell x25 1
   let deleteCell := dialogButtonCell x25 0
-  pin "[Cancel]" s!"mouse press {cancelCell.1} {cancelCell.2}"
-  pin "[Delete]" s!"mouse press {deleteCell.1} {deleteCell.2}"
   let (x26, cx26) := evs x25 (click cancelCell.1 cancelCell.2)
   let (x27, _) := evs x26 (click (lx.sidebar.x + 6) (lx.sidebar.y + nfRow) .right)
   let (x28, _) := evs x27 (click delCell.1 delCell.2)
@@ -874,11 +843,16 @@ private def part6 (check : Check) : IO Unit := do
         x29.overlay.isNone) s!"{repr cx29}"
   let steps := (Script.parse script).toOption.getD #[]
   check "M2 script: parses, mouse-only steps"
-      (steps.size > 20 && (script.splitOn "\n").all fun ln =>
-    let w := (ln.trimAscii.toString.splitOn " ").head!
-    w.isEmpty || w.startsWith "#" ||
-    ["wait", "move", "mouse", "menu", "resize", "shot", "quit"].contains w)
+      (steps.size > 20 && LeanTests.Support.Flow.mouseOnly script)
     (match Script.parse script with | .ok st => s!"{st.size} steps" | .error e => e)
+  check "M2 script: presses the named targets, each step checked by an expect"
+      (LeanTests.Support.Flow.presses script ["scroll:editor", "scroll.track:editor",
+        "tab:type_error.lean", "gutter.mark:3", "status:file", "menu.item:Reveal_in_Sidebar",
+        "crumb:0", "menu.item:ok.lean", "tab:ok.lean", "chrome:[Ln_3,_Col_24]",
+        "panel.tab:Terminal", "panel.action:add", "panel.action:refresh", "panel.action:close",
+        "tree:ok.lean", "menu.item:New_Folder…", "tile:editor", "tree:new-folder",
+        "menu.item:Delete…", "dialog.button:Cancel", "dialog.button:Delete"] &&
+        LeanTests.Support.Flow.expects script ≥ 30) ""
   check "M2 script: the menu items"
       (["menu View Problems", "menu Lean Build Project"].all fun m => (script.splitOn m).length > 1)
       ""

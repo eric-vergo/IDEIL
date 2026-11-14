@@ -5,19 +5,19 @@ resize 1440 900 pt
 wait 2000
 mouse press @tree:alpha
 mouse release @tree:alpha
-wait 300
+expect targets ~ tree:beta
 mouse press @tree:beta
 mouse release @tree:beta
-wait 300
+expect targets ~ tree:gamma
 mouse press @tree:gamma
 mouse release @tree:gamma
-wait 300
+expect targets ~ tree:delta
 mouse press @tree:delta
 mouse release @tree:delta
-wait 300
+expect targets ~ tree:epsilon
 mouse press @tree:epsilon
 mouse release @tree:epsilon
-wait 300
+expect targets ~ tree:Deep.lean
 move @tree:Deep.lean
 wait 300
 shot v5_tree_deep.png

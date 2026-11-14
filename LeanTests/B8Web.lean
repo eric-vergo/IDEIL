@@ -166,7 +166,9 @@ private def jumpPart (check : Check) : IO Unit := do
     RunWebJump.parse? "http://x/#a" == none && RunWebJump.parse? "lean:" == none) ""
   check "B8 nodeUrl" (RunWebJump.nodeUrl "http://h:1/" "Chapter-One/index.html" "thm-alpha" == "http://h:1/Chapter-One/#thm-alpha" &&
     RunWebJump.nodeUrl "http://h:1" "index.html" "x" == "http://h:1/#x") ""
-  let (g1, _) := (gui).openWebTab "http://a/" "A"
+  -- the page is one of IDEiL's own sites (a blueprint served at `http://a/`): its links may act
+  let served : State := { gui with site := { gui.site with url? := some "http://a/" } }
+  let (g1, _) := served.openWebTab "http://a/" "A"
   let (j1, jc) := evs g1 [.app (.webEvent "focus" 1 "page"),
       .app (.webEvent "jump" 1 "lean:decl/B8.alpha")]
   check "B8 jump lean:decl → findDecl job, message"
@@ -177,7 +179,7 @@ private def jumpPart (check : Check) : IO Unit := do
   check "B8 jump lean:source → findSource job"
     (hasJob jc2 (· == .findSource "/w" "B8/Alpha.lean" 3)) s!"{repr jc2}"
   -- split: the jump focuses the other group first
-  let (g2, _) := (gui).openWebTab "http://a/" "A" (side := true)
+  let (g2, _) := served.openWebTab "http://a/" "A" (side := true)
   let grp := g2.activeGroup
   let (j3, _) := evs g2 [.app (.webEvent "focus" 1 "page"),
       .app (.webEvent "jump" 1 "lean:decl/B8.alpha")]
@@ -190,14 +192,16 @@ private def jumpPart (check : Check) : IO Unit := do
   -- the Lean toolbar button on a page without a lean: URL: message
   let a := RunWebTab.area (layout g1)
   let leanX := ((RunWebTab.toolbar a.w).find? (·.2.2 == .lean)).map (·.1) |>.getD 0
-  let (j5, _) := evs g1 [press (a.x + leanX) a.y]
+  let (p1, _) := (gui).openWebTab "http://a/" "A"  -- a page off any served site
+  let (j5, _) := evs p1 [press (a.x + leanX) a.y]
   check "B8 toolbar Lean on a plain page: a message"
     (j5.message == RunWebJump.noDeclMsg) j5.message
   -- the terminal viewer's events
-  let t := { gui with isGui := false }
+  let t := { served with isGui := false }
   let (_, vc) := evs t [.app (.webEvent "viewerOpened" 0 "http://h/")]
   check "B8 viewerOpened → the next line job" (hasJob vc (· == .viewerNext)) ""
-  let (_, vc2) := evs t [.app (.webEvent "viewer-jump" 1 "lean:decl/B8.alpha")]
+  -- the viewer sends the link with its page and the page it is going to
+  let (_, vc2) := evs t [.app (.webEvent "viewer-jump" 1 "lean:decl/B8.alpha\thttp://a/\t")]
   check "B8 viewer-jump → findDecl + the next line" (hasJob vc2 (· matches .findDecl _ _) &&
     hasJob vc2 (· == .viewerNext)) s!"{repr vc2}"
   let (_, vc3) := evs t [.app (.webEvent "viewerEnded" 0 "")]
@@ -395,12 +399,11 @@ private def scriptPart (check : Check) : IO Unit := do
   check "B8 reloadCell is the ⟳ button" (hasJob c (· == .webTabGo 1 "reload")) s!"{reloadCell}"
   let script ← IO.FS.readFile "tests/gui/web_tab_mouse.txt"
   let steps := (Script.parse script).toOption.getD #[]
-  check "B8 script: mouse-only steps" (steps.size > 10 && (script.splitOn "\n").all fun ln =>
-    let w := (ln.trimAscii.toString.splitOn " ").head!
-    w.isEmpty || w.startsWith "#" || ["wait", "move", "mouse", "menu", "resize", "shot",
-      "quit"].contains w) ""
-  check "B8 script: clicks the pinned ⟳ cell"
-    ((script.splitOn s!"mouse press {reloadCell.1} {reloadCell.2}").length > 1) s!"{reloadCell}"
+  check "B8 script: mouse-only steps"
+    (steps.size > 10 && LeanTests.Support.Flow.mouseOnly script) ""
+  check "B8 script: presses ⟳ and the prompt's row by name, each step checked"
+    (LeanTests.Support.Flow.presses script ["web:reload", "pick.row:0"] &&
+      LeanTests.Support.Flow.expects script ≥ 10) s!"{reloadCell}"
   check "B8 script: the menu rows exist"
     (["Move Web Page to New Window", "Dock Web Page", "Close Web View",
     "Move Tab to Other Group"].all fun t =>

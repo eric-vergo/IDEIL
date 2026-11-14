@@ -6,14 +6,21 @@
 resize 140 40
 wait 3000
 menu View Toggle Infoview
-wait 500
+expect infoview = true
 menu Blueprint Open
-wait 3000
+expect 20000 webtabs ~ http://127.0.0.1:
+expect kind = web 1
+wait 1500
 menu View Move Tab to Other Group
+expect group = 1
+expect kind = web 1
 wait 1500
 shot split_blueprint_g2.png
 mouse press @tile:editor2
 mouse release @tile:editor2
+expect group = 0
+expect kind = text
+expect tabs2 ~ Blueprint
 wait 1500
 shot split_blueprint_g1.png
 quit

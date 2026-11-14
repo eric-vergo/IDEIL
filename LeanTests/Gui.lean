@@ -83,6 +83,7 @@ import LeanTests.HotExit
 import LeanTests.UnsavedWork
 import LeanTests.WorkspaceTrust
 import LeanTests.WebJumpTrust
+import LeanTests.WebLinkSource
 import LeanTests.TrustPrompt
 import LeanTests.InvisibleChars
 import LeanTests.ProductBuild
@@ -121,6 +122,8 @@ import LeanTests.FX8
 import LeanTests.TreeWalks
 import LeanTests.TrustRecords
 import LeanTests.TrustFixes
+import LeanTests.QuitFromDialog  -- FX13
+import LeanTests.GuiFlowHarness  -- FX13
 import LeanTests.MessageCaret
 import LeanTests.EngineStartMessages
 import LeanTests.NoSettingsFolder
@@ -993,6 +996,10 @@ def main : IO UInt32 := units% do
   -- FX-TR2b end
   -- FX-TR2c begin
   LeanTests.TrustFixes.run ck  -- the banner's colours, the close request, Stop Trusting, names
+  -- FX13 begin
+  QuitFromDialog.run ck  -- the quit key while a dialog is open quits
+  GuiFlowHarness.run ck  -- the flows' harness: target offsets, a quit step with a dialog open
+  -- FX13 end
   -- FX-TR2c end
   R6B2Helpers.run ck  -- the shared production helpers
   R6F6Home.run ck  -- one settings directory for every per-user file
@@ -1089,6 +1096,9 @@ def main : IO UInt32 := units% do
   -- TH14 end
   -- FX4 begin
   LeanTests.WebJumpTrust.run ck  -- jumps out of web tabs into files, trusted and restricted
+  -- FX-TR1 begin
+  LeanTests.WebLinkSource.run ck  -- where a page comes from: its links, Open in Scratchpad, schemes
+  -- FX-TR1 end
   -- FX4 end
   -- TH5 begin
   ThDesigner.run ck  -- the preview-first theme designer in cells

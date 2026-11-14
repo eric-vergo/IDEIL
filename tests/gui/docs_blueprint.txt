@@ -3,6 +3,7 @@
 resize 1440 900 pt
 wait 4000
 menu Blueprint Open
-wait 9000
+expect 60000 webtabs ~ http://127.0.0.1:
+wait 6000
 shot blueprint.png
 quit

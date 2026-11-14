@@ -1,0 +1,18 @@
+# Open in Scratchpad from a page that is not a bundled book (tests/gui/t1b.sh flow `books`: the book fixture
+# tests/fixtures/web/book-page.html opened as a file, IDEIL_WEB_TEST_URL; no engine). A press on its link leaves the
+# Scratchpad empty, moves nothing and the message says why. The prompt's row is pressed by its named target
+# (`pick.row:0`).
+resize 140 40
+wait 1500
+menu View Open URL in Web View…
+expect overlay ~ pick
+mouse press @pick.row:0
+mouse release @pick.row:0
+expect 20000 page 1 title = Book fixture
+expect kind = web 1
+web 1 click .ideil-scratch-link a
+expect 10000 message ~ Only the books that come with IDEiL can put code into the Scratchpad
+expect scratch =
+expect focus = editor
+expect kind = web 1
+quit

@@ -13,9 +13,9 @@ recorded, at most `pressWindowMs` before; one press allows one action; and the e
 a tab never number more than `openLimit` in any window of `openWindowMs`.
 
 That every jump and open of a web tab goes through `admit` is a property of the run loop
-(`Ideil.UI.RunWebTab`, `Ideil.UI.RunWebJump`), which is not proved here. The display rule for a
-site's location (`WebLocation.shown`, `decodePart`) is not proved either: its scanner is a `while`
-loop, which a proof cannot unfold.
+(`Ideil.UI.RunWebTab`, `Ideil.UI.RunWebJump`), which is not proved here, nor is the display rule
+for a site's location (`WebLocation.shown`, `decodePart`). What a page's link may do by where the
+page comes from is: `lean:scratch/` only from a bundled book, nothing from elsewhere.
 
 ## Main statements
 
@@ -25,6 +25,9 @@ loop, which a proof cannot unfold.
   limit), the next request is refused until the page is pressed again.
 * `IdeilProofs.UI.WebPolicy.admit_opens_bounded`: the record never counts more than `openLimit`
   external opens in a window, from the empty record on, whatever the requests.
+* `IdeilProofs.UI.WebPolicy.allows_scratch_book`: only a bundled book's page may put code into the
+  Scratchpad.
+* `IdeilProofs.UI.WebPolicy.allows_elsewhere`: no link of an internet page or a file acts.
 -/
 
 namespace IdeilProofs.UI.WebPolicy
@@ -109,5 +112,12 @@ example : (((({} : WebGate).press 5).admit .jump 6).1 = .allow) ∧
 /-- A fourth pressed external open within the window is refused for the limit. -/
 example : ((({ opens := [1, 2, 3] } : WebGate).press 4).admit .openExternal 5).1 = .tooMany := by
   decide
+
+/-- A `lean:scratch/` link (`scratch`) acts only on a page of a bundled book. -/
+theorem allows_scratch_book (src : WebSource) (h : src.allows true = true) : src = .book := by
+  cases src <;> simp_all [WebSource.allows]
+
+/-- No link of a page from elsewhere (an internet page, a file) acts, whatever it asks. -/
+theorem allows_elsewhere (scratch : Bool) : WebSource.allows .elsewhere scratch = false := rfl
 
 end IdeilProofs.UI.WebPolicy

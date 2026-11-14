@@ -117,6 +117,46 @@ structure Out where
   /-- Ends the process with an exit code (given by the caller). -/
   exit : UInt8 → IO Unit
 
+/-! ### Messages that fit a line
+
+The parent reads each line with a cap (`Ideil.Rt.IO.maxLineBytes`, 16 MiB) and drops a line cut
+there, so every message text the worker sends is cut first: a diagnostics push or a scratch answer
+always reaches the parent, with each cut message saying how much of it is not shown. -/
+
+/-- The most UTF-8 bytes of one message's text that are sent whole. -/
+def msgMaxBytes : Nat := 256 * 1024
+
+/-- The most UTF-8 bytes of message text one push or answer sends in all (JSON escaping can make a
+byte six, so this stays well below the line cap); past it each message keeps `msgTailBytes`. -/
+def pushMaxBytes : Nat := 2 * 1024 * 1024
+
+/-- How much of a message's text is kept once a push used up `pushMaxBytes`. -/
+def msgTailBytes : Nat := 256
+
+/-- `text` cut to at most `max` UTF-8 bytes (at a character boundary) with a line saying how many
+bytes are not shown; unchanged when it fits. -/
+def cutText (text : String) (max : Nat) : String :=
+  let n := text.utf8ByteSize
+  if n ≤ max then text else
+  let bs := text.toUTF8
+  -- a character starts at a byte that is not a continuation byte (0b10xxxxxx)
+  let start := (List.range 4).find? (fun k => k ≤ max && (bs[max - k]?.getD 0) &&& 0xC0 != 0x80)
+  let cut := max - start.getD 0
+  let kept := (String.fromUTF8? (bs.extract 0 cut)).getD ""
+  kept ++ s!"\n… [{n - kept.utf8ByteSize} more bytes of this message not shown: {n} in all]"
+
+/-- `ds` with each message cut so that the push fits a line (module section above): at most
+`msgMaxBytes` each, and once `pushMaxBytes` were sent, `msgTailBytes` each. -/
+def capMessages (ds : Array Diagnostic) : Array Diagnostic := Id.run do
+  let mut used := 0
+  let mut out := #[]
+  for d in ds do
+    let max := if used ≥ pushMaxBytes then msgTailBytes else msgMaxBytes
+    let m := cutText d.message max
+    used := used + m.utf8ByteSize
+    out := out.push { d with message := m }
+  return out
+
 /-- Writes one line; a dead parent ends the worker. Call under `o.lock`. -/
 def writeMsg (o : Out) (m : Msg) : IO Unit := do
   try (Fd.mk 1).writeAll (encodeLine m ++ "\n").toUTF8
@@ -135,7 +175,7 @@ def pushState (o : Out) (eng : Engine) (force : Bool) : IO Unit := do
   if (← o.sentDiags.get) != some (s1, ds) then
     let now ← IO.monoMsNow
     if force || !st.busy || now ≥ (← o.lastDiagMs.get) + 100 then
-      writeMsg o (.notify (.diagnostics s1 ds))
+      writeMsg o (.notify (.diagnostics s1 (capMessages ds)))
       o.sentDiags.set (some (s1, ds))
       o.lastDiagMs.set now
 
@@ -164,7 +204,7 @@ def query (eng : Engine) : Req → IO Resp
   | .hoverGoalTerm pos g part line col w =>
     return .goalHover (← eng.hoverGoalTerm pos g part line col w)
   | .codeActionsAt r => return .codeActions (← eng.codeActionsAt r)
-  | .evalScratch t => return .scratch (← eng.evalScratch t)
+  | .evalScratch t => return .scratch (capMessages (← eng.evalScratch t))
   | r => return .error s!"not a query: {repr r}"
 
 /-- The project's options of `a` (`Args.options`, checked by `parseArgs`). -/

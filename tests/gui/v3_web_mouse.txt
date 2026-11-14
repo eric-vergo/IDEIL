@@ -4,9 +4,10 @@
 resize 1440 900 pt
 wait 2000
 menu View Open URL in Web View…
-wait 500
+expect overlay ~ pick
 mouse press @pick.row:0
 mouse release @pick.row:0
-wait 2500
+expect 15000 webtabs ~ hello.html
+wait 2000
 shot v3_7_web.png
 quit

@@ -10,7 +10,9 @@
  * 120 Hz Mac). ideil_gui_poll_events is the event poll at the start of every loop step, before the step
  * reads its input, so an event that woke the idle wait is handled in that step's frame and an event for a
  * native view (a web page's scroll) is dispatched at once; a window resize inside it draws live frames
- * (c/ideil_gui_live.m). Main thread. C: raylib's and GLFW's calls are C API, the wait is Mach's. */
+ * (c/ideil_gui_live.m). Main thread. ideil_gui_wake_loop (any thread) ends the loop's running idle wait, so
+ * an engine answer that arrives while the loop idles is drawn at once. C: raylib's and GLFW's calls are C
+ * API, the wait is Mach's. */
 #ifdef __APPLE__
 #include <mach/mach_time.h>
 #include <sys/event.h>
@@ -18,6 +20,7 @@
 #include <time.h>
 #include "ideil_gui.h"
 void ideil_gui_stamp_poll(void);  /* c/ideil_gui_trace.c: the poll's start, for the frame trace */
+void ideil_gui_wake(void);  /* c/ideil_gui_idle.m: end a running idle wait (any thread) */
 #define FALLBACK_HZ 60
 #define QUERY_NS 500000000ull  /* the rate is asked again at most every half second of drawing */
 static uint64_t g_interval, g_queried, g_next;  /* ns of CLOCK_UPTIME_RAW; g_next: the last frame's slot */
@@ -68,6 +71,12 @@ void ideil_gui_pace_wait(void) {
  * resize among them. */
 LEAN_EXPORT lean_obj_res ideil_gui_poll_events(lean_obj_arg w) {
   MAIN(ideil_gui_stamp_poll(); ideil_gui_in_poll = 1; PollInputEvents(); ideil_gui_in_poll = 0;);
+  return lean_io_result_mk_ok(lean_box(0));
+}
+/* The frame loop's wake from Lean (any thread, IdeilGui.Raylib.rlWake): the idle wait (c/ideil_gui_idle.m)
+ * returns at once, and the loop's next step polls and draws what changed. */
+LEAN_EXPORT lean_obj_res ideil_gui_wake_loop(lean_obj_arg w) {
+  ideil_gui_wake();
   return lean_io_result_mk_ok(lean_box(0));
 }
 #endif

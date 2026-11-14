@@ -3,11 +3,13 @@ resize 1440 900 pt
 wait 1500
 key C-p
 type README.md
-wait 1000
+expect overlay ~ README.md
 key Enter
-wait 3000
+expect 30000 tab = README.md
+wait 1000
 key C-k
 key v
-wait 3000
+expect 10000 chrome ~ Preview: README.md
+wait 2000
 shot markdown.png
 quit

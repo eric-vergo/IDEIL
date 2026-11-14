@@ -1035,3 +1035,10 @@ test_libs
   -- FX-BP begin
   | ServePolicyTests ServePolicy  -- the content policy of every response of the site server
   -- FX-BP end
+  -- FX13 begin
+  | QuitFromDialogTests QuitFromDialog  -- the quit key while a dialog is open quits
+  | GuiFlowHarnessTests GuiFlowHarness  -- the flows' harness: target offsets, quit with a dialog
+  -- FX13 end
+  -- FX-TR1 begin
+  | WebLinkSourceTests WebLinkSource  -- where a web page comes from: its links, schemes, Scratchpad
+  -- FX-TR1 end

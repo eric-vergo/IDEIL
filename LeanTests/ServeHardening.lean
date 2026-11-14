@@ -258,11 +258,84 @@ private def capChecks (check : Check) : IO Unit := withTempDir fun t => do
   finally
     rmLinks site
 
+/-! ## 5. The request head's end, `nosniff`, a trickling client -/
+
+/-- The answer of the server at `port` to the bytes `req` sent at once by `nc` (its first line),
+and how long it took (ms). -/
+def rawAnswer (port : Nat) (req : ByteArray) : IO (String × Nat) := do
+  let t0 ← Ideil.Rt.IO.monoMs
+  let c ← Ideil.Rt.IO.spawn
+    { cmd := "/usr/bin/nc", args := #["127.0.0.1", toString port], stdin := .piped,
+      stderr := .null }
+  if let some i := c.stdin? then
+    i.writeAll req
+    i.close
+  let out ← match c.stdout? with | some f => f.readToEnd | none => pure .empty
+  discard <| c.wait
+  let line := ((Ideil.Rt.IO.decodeLossy out).splitOn "\r\n").headD ""
+  return (line, (← Ideil.Rt.IO.monoMs) - t0)
+
+private def headChecks (check : Check) : IO Unit := withTempDir fun t => do
+  let site ← mkSite t
+  try
+    let srv ← listen site
+    let tok := srv.token
+    let bad := s!"GET /{tok}/ HTTP/1.1\r\nHost: 127.0.0.1\r\nX: ".toUTF8.push 0xff ++
+      "\r\n\r\n".toUTF8
+    let (l1, ms1) ← rawAnswer srv.port bad
+    check "B11 serve: a request head that is not UTF-8 gets 400 at once, not after the deadline"
+      (l1.startsWith "HTTP/1.1 400" && ms1 < 3000) s!"{l1} in {ms1} ms"
+    let long := s!"GET /{tok}/ HTTP/1.1\r\nX: {String.ofList (List.replicate 70000 'a')}".toUTF8
+    let (l2, _) ← rawAnswer srv.port long
+    check "B11 serve: a head longer than 64 KiB without its end gets 431"
+      (l2.startsWith "HTTP/1.1 431") l2
+    let (l3, _) ← rawAnswer srv.port
+      s!"GET /{tok}/ HTTP/1.1\r\nHost: 127.0.0.1:{srv.port}\r\n\r\n".toUTF8
+    check "B11 serve: a good head is still answered" (l3.startsWith "HTTP/1.1 200") l3
+    -- nosniff on every kind of answer
+    let hdr ← Ideil.Rt.IO.spawn
+      { cmd := "/usr/bin/curl", args := #["-s", "-D", "-", "-o", "/dev/null", "--max-time", "5",
+          srv.url], stderr := .null }
+    let hs ← match hdr.stdout? with | some f => f.readToEnd | none => pure .empty
+    discard <| hdr.wait
+    check "A12 serve: a page's answer carries X-Content-Type-Options: nosniff"
+      (((Ideil.Rt.IO.decodeLossy hs).splitOn "X-Content-Type-Options: nosniff").length == 2) ""
+    check "A12 serve: so do the short answers (403, 404, 400) and a redirect"
+      ([textResponse 404 "Not Found" "GET", textResponse 400 "Bad Request" "GET",
+        redirect "/x/"].all fun b =>
+          ((Ideil.Rt.IO.decodeLossy b).splitOn "X-Content-Type-Options: nosniff").length == 2) ""
+    srv.stop
+    -- a client that sends a byte every 100 ms: dropped at the whole head's deadline (300 ms),
+    -- which a timeout per read would never reach
+    let srv2 ← listen site (deadline := 300)
+    let c ← Ideil.Rt.IO.spawn
+      { cmd := "/usr/bin/nc", args := #["127.0.0.1", toString srv2.port], stdin := .piped,
+        stdout := .null, stderr := .null }
+    let stopTrickle ← IO.mkRef false
+    let trickle ← IO.asTask (prio := .dedicated) do
+      for b in "GET /trickle HTTP/1.1\r\nX-Slow: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".toUTF8 do
+        if ← stopTrickle.get then break
+        if let some i := c.stdin? then try i.writeAll (ByteArray.empty.push b) catch _ => break
+        IO.sleep 100
+    let held ← waitActive srv2 1 3000
+    let t0 ← Ideil.Rt.IO.monoMs
+    let freed ← waitActive srv2 0 3000
+    let dt := (← Ideil.Rt.IO.monoMs) - t0
+    stopTrickle.set true
+    discard <| IO.wait trickle
+    stopAll #[c]
+    check "A11 serve: a client trickling a byte every 100 ms is dropped at the 300 ms deadline of \
+      the whole head (S-3)" (held && freed && dt < 1500) s!"{held} {freed} {dt} ms"
+    srv2.stop
+  finally
+    rmLinks site
+
 /-- The hardening checks. -/
 def run (check : Check) : IO Unit := do
   pureChecks check
   modelChecks check
   serverChecks check
   capChecks check
+  headChecks check
 
 end ServeHardening

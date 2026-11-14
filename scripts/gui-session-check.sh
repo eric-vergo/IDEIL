@@ -8,7 +8,7 @@
 #   run 2 (tests/gui/session_mouse_2.txt): the same folder: the restored tabs and layout, B's tab
 #     ×, View > Reopen Session Tabs, quit.
 # PASS: both exit 0, every shot written, and the session file says what run 1 did (two tabs,
-# infoview on, sidebar width 36) before and after run 2 (B reopened). IDEIL_SESSION points into
+# infoview on, sidebar width 252 points) before and after run 2 (B reopened). IDEIL_SESSION points into
 # the work dir (gui-drive's default is off); nothing under ~/.config/ideil is touched.
 # Usage: bash scripts/gui-session-check.sh [out-dir]   (default /tmp/ideil-gui-smoke.<checkout name>)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 60).
@@ -30,12 +30,12 @@ envs="IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_SESSION=$sessions"
 # fail <output> <what>: print the output and `gui-session-check: FAIL (<what>)`, then exit 1.
 fail() { echo "$1"; echo "gui-session-check: FAIL ($2)"; exit 1; }
 # check_file: find the session file in $sessions and succeed (status 0) only when it records two
-# tabs, the infoview on and a sidebar width of 36; otherwise print the file and return 1.
+# tabs, the infoview on and a sidebar width of 252 points; otherwise print the file and return 1.
 check_file() {
   f="$(ls "$sessions"/* 2>/dev/null | head -1)"
   [ -n "$f" ] || { echo "no session file in $sessions"; return 1; }
   n="$(grep -c '^tab = ' "$f")"
-  grep -q '^infoview = on$' "$f" && grep -q '^sidebarWidth = 36$' "$f" && [ "$n" = 2 ] && return 0
+  grep -q '^infoview = on$' "$f" && grep -q '^sidebarWidthPt = 252$' "$f" && [ "$n" = 2 ] && return 0
   echo "session file $f:"; cat "$f"; return 1
 }
 r1="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$work" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" \

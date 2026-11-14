@@ -144,7 +144,7 @@ def sitePage? (base url : String) : Option String :=
 
 /-- The message after a page's code went into the Scratchpad. -/
 def scratchFilledMsg : String :=
-  "The code is in the Scratchpad: Enter runs it after the active Lean file's last command"
+  "The code is in the Scratchpad: press its Run button to run it in the active Lean file"
 
 /-- The answer of `Lean` on a page that documents no declaration. -/
 def noDeclMsg : String :=
@@ -216,15 +216,15 @@ def webJump (s : State) (url : String) : State × Array Cmd :=
     let (s, c) := s.toOtherGroupForJump
     (s.withMessage s!"Opening IDEiL's source {p}:{l}…", c.push (.io (.findOwnSource p l)))
   | some (.scratch code) =>
-    -- with a split the other group's file gives the context the code runs in
-    let (s, c) := s.toOtherGroupForJump
-    let (s, c2) := s.scratchFill code
-    -- only the missing Lean file is told here: the engine label still names the web tab's
-    -- engine until the next poll, and Enter says itself why it cannot run
-    let msg := if s.scratchBlocked? == some RunScratch.needsLeanTabMsg then
+    -- the focus stays where it is; Run uses the other group's file when a web tab is active
+    let (s, c) := s.scratchFillFromPage code
+    -- only the missing Lean file is told here: the engine label is the bridge's to update, and
+    -- Run says itself why it cannot run
+    let ctx := if s.isSplit && s.cur.kind.isWeb then s.swapped else s
+    let msg := if ctx.scratchBlocked? (label := false) == some RunScratch.needsLeanTabMsg then
       RunScratch.needsLeanTabMsg else RunWebJump.scratchFilledMsg
-    (s.withMessage msg, c ++ c2)
-  | none => s.say s!"Not a Lean link: {url}"
+    (s.withMessage msg, c)
+  | none => s.say s!"Not a Lean link: {s.siteShown url}"
 
 /-- `AppMsg.ownSourceFound`: open the file of IDEiL's own source read-only at its line (`root`
 is remembered, so the status bar can say what the tab shows), or say why there is none. -/
@@ -473,14 +473,25 @@ def webMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   | .drag | .release => some (s, #[])
   | _ => none
 
-/-- A jump the gate let through, from web tab `id` (see `webTabEvent`): a jump from a detached
-page's window brings the main window to the front; the strip's `Lean` sends the page's own URL
-(the page's declarations). -/
+/-- A jump the gate let through, from web tab `id` (see `webTabEvent`): a page's `lean:` /
+`ideil:` link acts only when the tab's pages may send it (`webLinkRefusal?`, else the message says
+why); a jump from a detached page's window brings the main window to the front, except a fill of
+the Scratchpad, which moves no focus; the strip's `Lean` sends the page's own URL (the page's
+declarations). -/
 def webJumpFrom (s : State) (id : Nat) (arg : String) : State × Array Cmd :=
-  let (s', c) := match RunWebJump.parse? arg, s.webTab? id with
+  let w? := s.webTab? id
+  let refusal? := if !WebGate.pageLink arg then none else
+    match w? with
+    | some w => s.webLinkRefusal? (State.webPages w) arg
+    | none => s.webLinkRefusal? [""] arg
+  match refusal? with
+  | some msg => s.say msg
+  | none =>
+  let (s', c) := match RunWebJump.parse? arg, w? with
     | none, some w => if arg.toLower.startsWith "ideil:" then s.webJump arg else s.webLean w
     | _, _ => s.webJump arg
-  if (s.webTab? id).any (·.detached) then (s', c.push (.io (.webTabGo id "main"))) else (s', c)
+  let fill := RunWebJump.parse? arg matches some (.scratch _)
+  if w?.any (·.detached) && !fill then (s', c.push (.io (.webTabGo id "main"))) else (s', c)
 
 /-- `AppMsg.webEvent kind id arg` for web tabs (`id > 0`) and the terminal's viewer. -/
 def webTabEvent (s : State) (kind : String) (id : Nat) (arg : String) : State × Array Cmd :=
@@ -493,10 +504,27 @@ def webTabEvent (s : State) (kind : String) (id : Nat) (arg : String) : State ×
       let what := if docs then "Documentation" else "Blueprint"
       -- the address as the toolbar would show it: the manual's viewer opens at its site's base
       (s.withMessage s!"{what} viewer open: {s.siteShown arg (if docs then [arg] else [])}", next)
-    | "viewerEnded" => (s, #[])
+    | "viewerEnded" => ({ s with webTabs := s.webTabs.filter (·.id != 0) }, #[])
     | "viewerOff" => (s.withMessage RunWeb.viewerOffMsg, #[.openUrl arg])
-    | "viewer-jump" => let (s, c) := s.webJump arg; (s, c ++ next)
-    | "viewer-closed" => (s.withMessage "Blueprint viewer closed", next)
+    | "viewer-jump" =>
+      -- the viewer sends the link with the page it shows and the page it is going to
+      let (url, pages) := match arg.splitOn "\t" with
+        | u :: p :: rest => (u, p :: rest.filter (!·.isEmpty))
+        | _ => (arg, [""])
+      let (s, c) := if WebGate.pageLink url then
+          match s.webLinkRefusal? pages url with
+          | some m => s.say m
+          | none => s.webJump url
+        else
+          -- its `Lean` button sends the page's own address: the page's declarations, as the
+          -- toolbar's `Lean` of a web tab (the viewer's page kept as web tab 0 for the answer)
+          let w : WebTab := { ((s.webTab? 0).getD { id := 0, url }) with url, detached := true }
+          let s := s.setWebTab w
+          s.webLean w
+      (s, c ++ next)
+    | "viewer-closed" =>
+      ({ s.withMessage "Blueprint viewer closed" with webTabs := s.webTabs.filter (·.id != 0) },
+        next)
     | _ => (s, next)
   else if kind == "jump" then
     -- a page's link acts only after a press in that page (`WebGate`); a tab that is gone has no

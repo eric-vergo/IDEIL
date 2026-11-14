@@ -161,7 +161,11 @@ def afterTick (hooks : Hooks) (pf : Platform) (sh : Shell) (pollMs : Nat := 0) :
   -- the goals at the cursor on every tick: a move is asked for in its own tick, an answer
   -- shown in the first tick after it came
   for u in ← hooks.pollGoals sh.st do
-    sh := { sh with st := sh.st.applyEngineUpdate u, needFrame := true }
+    let st := sh.st.applyEngineUpdate u
+    -- goals that change what the infoview shows answer the user's move: drawn at once
+    let answer :=
+      st.cur.info.goals != sh.st.cur.info.goals || st.cur.info.stale != sh.st.cur.info.stale
+    sh := { sh with st, needFrame := true, answerFrame := sh.answerFrame || answer }
   return sh
 
 /-- The answers of the finished `Cmd.io` jobs (the shared loop's inbox), after what running jobs

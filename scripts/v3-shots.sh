@@ -46,7 +46,7 @@ dog=$!
 wait "$pid"; code=$?
 pkill -P "$dog" 2>/dev/null; kill "$dog" 2>/dev/null; wait "$dog" 2>/dev/null
 [ -e "$work/timeout" ] && echo "v3-shots: timeout, killed"
-grep -i "no target\|error" "$work/gui.log" | head -5
+grep -i "no target\|error\|expect failed" "$work/gui.log" | head -5
 while read -r kw path; do
   [ "$kw" = shot ] || continue
   if [ -s "$out/$path" ]; then echo "shot: $out/$path"; else echo "shot missing: $out/$path"; fi

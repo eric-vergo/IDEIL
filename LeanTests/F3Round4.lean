@@ -468,15 +468,15 @@ def part7 (check : Check) : IO Unit := do
     (((pick? r1).bind (·.inputRow?)) == some "[Rename]" && ((pick? r1).map (·.query)) == some "t")
     s!"{(pick? r1).map (·.query)}"
   let some (rc, rr) := rowOf r1 | check "F3 script: the [Rename] cell" false ""
-  check "F3 script: the [Rename] press cell is pinned" (hasL s!"mouse press {rc} {rr}")
-    s!"expected `mouse press {rc} {rr}`"
+  check "F3 script: the [Rename] row is pressed by name"
+    (hasL "mouse press @pick.item:[Rename]") "expected `mouse press @pick.item:[Rename]`"
   let (r2, _) := evs r1 (click rc rr)
   check "F3 script: the press accepts (the prompt closes, the rename is asked)"
     (r2.overlay.isNone && r2.navReq?.isSome) r2.message
   let (f1, _) := Command.findInFiles.run g
   let some (fc, fr) := rowOf f1 | check "F3 script: the [Search] cell" false ""
-  check "F3 script: the [Search] press cell is pinned" (hasL s!"mouse press {fc} {fr}")
-    s!"expected `mouse press {fc} {fr}`"
+  check "F3 script: the [Search] row is pressed by name"
+    (hasL "mouse press @pick.item:[Search]") "expected `mouse press @pick.item:[Search]`"
   let (f2, _) := evs f1 (click fc fr)
   check "F3 script: an empty query's `[Search]` says so and closes"
     (f2.overlay.isNone && f2.message == "Nothing to search for") f2.message

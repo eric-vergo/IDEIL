@@ -148,8 +148,9 @@ inductive AppMsg where
   /-- `AppJob.readThemeFile`: the theme file's spec (`none`: no file, or
   `IDEIL_THEME=off`) and its path (empty with no theme file). -/
   | themeRead (spec? : Option ThemeSpec) (path : String)
-  /-- `AppJob.serveDocs`: the manual's URL (`none`: no manual or no server, `err` says why). -/
-  | docsServed (url? : Option String) (err : String)
+  /-- `AppJob.serveDocs`: the manual's URL (`none`: no manual or no server, `err` says why) and
+  the bundled books served with it (their paths below the URL, `reference`). -/
+  | docsServed (url? : Option String) (err : String) (books : List String := [])
   /-- `AppJob.pageDecls`: each node of web tab `id`'s page `page` with its
   `data-lean-decls` names, in page order. -/
   | webDecls (id : Nat) (page : String) (decls : Array (String × Array String))

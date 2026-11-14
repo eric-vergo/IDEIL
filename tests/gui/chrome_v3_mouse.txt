@@ -6,48 +6,56 @@
 resize 1280 800 pt
 wait 1500
 move @tab:b.lean
+expect hover != none
 wait 200
 shot chrome_v3_hover_tab.png
 mouse press @tab:b.lean
 mouse release @tab:b.lean
-wait 300
+expect tab = b.lean
 mouse press @status:gotoLine
 mouse release @status:gotoLine
-wait 400
-shot chrome_v3_goto.png
-mouse press @card:status
-mouse release @card:status
+expect overlay ~ pick
 wait 300
+shot chrome_v3_goto.png
+mouse press @tile:editor
+mouse release @tile:editor
+expect overlay = none
 menu View Problems
-wait 400
+expect panel ~ problems
 mouse press @panel.tab:Terminal
 mouse release @panel.tab:Terminal
-wait 600
+expect panel ~ terminal
 mouse press @panel.action:close
 mouse release @panel.action:close
-wait 300
+expect panel = hidden
 mouse press @activity:explorer
 mouse release @activity:explorer
+expect sidebar = false
 wait 300
 shot chrome_v3_no_sidebar.png
 mouse press @activity:explorer
 mouse release @activity:explorer
-wait 300
+expect sidebar = true
 mouse press @tabs.split
 mouse release @tabs.split
-wait 600
+expect targets ~ split.sash
+wait 300
 shot chrome_v3_split.png
 mouse press @tab.close:2:c.lean
 mouse release @tab.close:2:c.lean
-wait 400
+expect tabs2 !~ c.lean
 menu Edit Find
-wait 300
+expect targets ~ find.toggle
 mouse press @find.toggle
 mouse release @find.toggle
+expect targets ~ find.replaceInput
 wait 300
 shot chrome_v3_find.png
+# the find widget runs past the narrow group into the infoview and its × there does not close it
+# (docs/qa/BUGS.md QA10-FX1306, open): probed, not expected, until it is fixed
 mouse press @find.close
 mouse release @find.close
+probe target find.close
 wait 300
 shot chrome_v3_end.png
 quit

@@ -4,6 +4,7 @@ wait 1500
 key C-End
 key Enter
 type -- 𝓝 2 =ᶠ[𝓝 x] 𝔽 𝕜 𝒜 ℝ ⤢
+expect line = -- 𝓝 2 =ᶠ[𝓝 x] 𝔽 𝕜 𝒜 ℝ ⤢
 wait 800
 shot qa6_214_nhds.png
 quit

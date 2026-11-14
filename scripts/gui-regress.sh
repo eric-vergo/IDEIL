@@ -10,6 +10,8 @@
 #   tests/gui/qa7_403_modifiers.txt on wide.lean ᵏ ᵢ ᵀ ᵒᵈ ᵐᵒᵖ (U+1D00-1DBF) drawn (shot for the eye)
 #   tests/gui/infoview_click.txt  on ok.lean    clicks on `▾ Tactic state` collapse it: the
 #                                               goal rows' cells lose their ink
+#   tests/gui/dialog_shot.txt     on ok.lean    the quit question in the shot, the chrome off and on: ink
+#                                               in the dialog's box and in the status bar
 #   tests/gui/v2_dark2026_mouse.txt on theme_sample.lean  Dark 2026's key roles in the editor, sidebar,
 #                                               status band, palette and panel
 # PASS: every script exits 0, every shot is written, and the pixel checks hold.
@@ -115,6 +117,27 @@ if [ -f "$out/infoview_click_open.png" ] && [ -f "$out/infoview_click_collapsed.
   elif [ "$before" -lt 1000 ] || [ "$after" -gt 50 ]; then echo "FAIL infoview_click: the click did not collapse Tactic state"; fail=1; fi
 fi
 ;;
+# FX13 begin
+dialog_shot)  # a dialog and the status bar in the window's shot, with the VS Code chrome off and on
+for ch in off on; do
+  w="$(mktemp -d /tmp/ideil-dialog-shot.XXXXXX)"
+  res="$(GUI_DRIVE_ENV="IDEIL_CHROME=$ch" GUI_DRIVE_OUT="$out/dialog_shot_$ch" GUI_DRIVE_WORK="$w" \
+    GUI_DRIVE_TIMEOUT="${GUI_REGRESS_TIMEOUT:-60}" bash scripts/gui-drive.sh tests/gui/dialog_shot.txt tests/fixtures/ok.lean)"
+  code=$?; echo "$res"
+  if [ "$code" -ne 0 ]; then echo "FAIL dialog_shot ($ch): exit code $code"; fail=1; rm -rf "$w"; continue; fi
+  set -- $(sed -n "s/^probe target dialog"$'\t'"//p" "$w/gui.log" | head -1)
+  png="$out/dialog_shot_$ch/dialog_shot.png"
+  if [ $# != 4 ] || [ ! -s "$png" ]; then echo "FAIL dialog_shot ($ch): no dialog target or no shot"; fail=1; rm -rf "$w"; continue; fi
+  id="$(python3 tests/gui/png_probe.py inkpt "$png" 1440 "$1" "$2" $(($1 + $3)) $(($2 + $4)))"
+  is="$(python3 tests/gui/png_probe.py inkpt "$png" 1440 0 878 1440 900)"
+  echo "dialog_shot ($ch): dialog box ink $id, status bar ink $is"
+  if ! isnum "$id" "$is" || [ "$id" -lt 2000 ] || [ "$is" -lt 1000 ]; then
+    echo "FAIL dialog_shot ($ch): the dialog or the status bar is missing from the shot"; fail=1
+  fi
+  rm -rf "$w"
+done
+;;
+# FX13 end
 v2_dark2026)  # round 5 V2: Dark 2026's key roles
 # Round 5 V2: Dark 2026, the GUI default (tests/gui/v2_dark2026_mouse.txt on theme_sample.lean, chrome
 # on): per mille of the pixels near a role's colour (`nearpt`). Round 5 V3: the window is 1200 x 800
@@ -160,7 +183,7 @@ exit $fail
 if [ -n "$one" ]; then flow "$one"; fi
 lake build ideil-gui >/dev/null || { echo "gui-regress: FAIL (build)"; exit 1; }
 export GUI_DRIVE_NOBUILD=1
-all="golden v2_dark2026 qa6_a12 qa6_a01 qa6_214 qa7_403 infoview_click math_parity"; [ "$idle" = 1 ] && all="$all idle_cpu"
+all="golden v2_dark2026 qa6_a12 qa6_a01 qa6_214 qa7_403 infoview_click math_parity dialog_shot"; [ "$idle" = 1 ] && all="$all idle_cpu"
 logs="$out/logs"; rm -rf "$logs"; mkdir -p "$logs"; jobs="$logs/jobs.tsv"; : >"$jobs"
 for f in $all; do printf '%s\tbash scripts/gui-regress.sh %q --flow %s%s\n' "$f" "$out" "$f" "${GUI_REGRESS_UPDATE_GOLDENS:+ --update-goldens}" >>"$jobs"; done
 par=(python3 -I scripts/par.py --logs "$logs" --title gui-regress --print-logs); [ "$serial" = 1 ] && par+=(--serial)

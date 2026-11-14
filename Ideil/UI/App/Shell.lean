@@ -111,6 +111,9 @@ structure Shell where
   inputAt : Nat := 0
   /-- GUI: when the last frame was drawn (ms). -/
   frameAt : Nat := 0
+  /-- GUI: the goals an engine answer brought changed what the infoview shows: the next frame is
+  drawn at once, as for input, not paced as background work. -/
+  answerFrame : Bool := false
   /-- GUI: when Alt-` (the grave dead key) was last pressed (ms). -/
   deadGraveAt : Option Nat := none
   /-- When `Hooks.poll` last ran (ms). -/

@@ -6,7 +6,9 @@ wait 1500
 resize 140 40
 wait 8000
 key s-S-Enter
+expect infoview = true
 key s-S-m
+expect panel ~ problems
 wait 1500
 shot chrome_gui.png
 quit

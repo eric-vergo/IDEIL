@@ -5,18 +5,19 @@
 # with `vbp build: running` and the `[Cancel]` row; the click on `[Cancel]` ends it (`cancelled`); Build and Serve
 # puts `▤ blueprint :8123` in the status bar; Open in Browser goes to IDEIL_OPEN_URL (gui-smoke reads the URL);
 # Open in Web View opens the web window on the served URL (closed again); a click on the status item is
-# Blueprint: Open (the site exists: `blueprint built: …`); Stop Server; Lean ▸ Cancel Build with nothing running.
+# Blueprint: Open (the site exists: it opens in a web tab); Stop Server; Lean ▸ Cancel Build with nothing running.
 # Mouse-only: wait/move/mouse/menu/resize/shot/quit steps and T1b `expect` steps (round 6 F-2: each step waits for
 # the state it needs — the build running, ended, the site served — instead of a fixed time that a slow rebuild
-# outran under load); the cells are pinned by LeanTests/B1Blueprint.lean (`cancelCell`, `statusCell`).
+# outran under load). The presses go to named targets: the panel header's `Cancel` button
+# (`panel.button:Cancel`) and the status bar's blueprint item (`status:blueprint`).
 resize 140 40
 wait 2500
 menu Blueprint Build
 expect 20000 freshness ~ building
 wait 1000
 shot blueprint_build_running.png
-mouse press 30 29
-mouse release 30 29
+mouse press @panel.button:Cancel
+mouse release @panel.button:Cancel
 expect 20000 freshness !~ building
 wait 300
 shot blueprint_build_cancelled.png
@@ -31,15 +32,17 @@ expect 20000 webtabs ~ http://127.0.0.1:
 wait 1500
 shot blueprint_build_web.png
 menu View Close Web View
-wait 600
-mouse press 22 39
-mouse release 22 39
-wait 1000
+expect 10000 webtabs !~ http://127.0.0.1:
+mouse press @status:blueprint
+mouse release @status:blueprint
+expect 10000 tabs ~ Blueprint
+expect 10000 webtabs ~ http://127.0.0.1:
+wait 300
 shot blueprint_build_open.png
 menu Blueprint Stop Server
 expect 10000 site = none
 wait 300
 shot blueprint_build_stopped.png
 menu Lean Cancel Build
-wait 400
+expect 10000 freshness !~ building
 quit

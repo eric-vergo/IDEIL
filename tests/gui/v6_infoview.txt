@@ -10,16 +10,20 @@ key Down
 key Down
 key Down
 key End
-wait 3000
+expect 30000 goals ~ ⊢
+expect targets ~ infoview.goal:1
+wait 1000
 shot v6_infoview.png
 mouse press @infoview.section:All_Messages
 mouse release @infoview.section:All_Messages
 wait 400
 mouse press @infoview.goal:1
 mouse release @infoview.goal:1
+expect targets ~ infoview.goal:1
 wait 400
 shot v6_infoview_toggled.png
 move @infoview.restart
+expect hover != none
 wait 300
 shot v6_infoview_restart.png
 quit

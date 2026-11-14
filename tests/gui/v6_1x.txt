@@ -6,6 +6,7 @@ resize 1440 900 pt
 wait 2500
 shot v6_1x.png
 menu View Problems
+expect panel ~ problems
 wait 600
 shot v6_1x_panel.png
 quit
