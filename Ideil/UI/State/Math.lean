@@ -256,11 +256,13 @@ def mathOverRow (s : State) (scr : Ideil.Term.Screen) (spans : Array (Nat × Nat
 /-! ### Advances of other fonts' glyphs -/
 
 /-- The characters of the formulas of frame `scr` whose advance in the font that draws them is
-still to be measured (`FormulaDraw.wants`), once each. -/
+still to be measured (`FormulaDraw.wants`), once each, in order of first want (a set of those seen
+keeps it linear in the wants). -/
 def texWants (s : State) (scr : Ideil.Term.Screen) : Array (String × Char) :=
-  scr.formulas.foldl (init := #[]) fun acc d =>
-    d.wants.foldl (init := acc) fun acc k =>
-      if s.texAdv.contains k || acc.contains k then acc else acc.push k
+  (scr.formulas.foldl (init := (#[], ({} : Std.HashSet (String × Char)))) fun acc d =>
+    d.wants.foldl (init := acc) fun (out, seen) k =>
+      if s.texAdv.contains k || seen.contains k then (out, seen)
+      else (out.push k, seen.insert k)).1
 
 /-- `s` with the advances `got` measured (`texAdv`): the formulas laid out without one of them
 are laid out again (dropped from `texCache`; the panes' and the hover's layouts follow

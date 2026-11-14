@@ -15,6 +15,8 @@ import Ideil.Engine.Protocol
 import Ideil.Project.ThemeImport
 import Ideil.Project.CodeSiteTex
 import Ideil.Project.Serve
+import Ideil.UI.TexMath
+import Ideil.Core.PathFill
 import LeanTests.Fuzz.Harness
 
 /-!
@@ -57,6 +59,25 @@ private structure Case where
   /-- The work. -/
   run : Unit → Nat
 
+/-- Formula `tex` laid out, made into ops at 14 points and 2x, placed in a 1440 × 900 point window
+(its masks cut to it, `TexMath.fitShown`) and every mask that is filled at all filled: the bytes
+filled (0 for a rejected formula). -/
+private def fillFormula (tex : String) (display : Bool) : Nat :=
+  match UI.TexMath.layout tex display with
+  | .error _ => 0
+  | .ok l =>
+    let z := l.at 1694 200
+    let (_, ms) := UI.TexMath.fitShown z.ops z.masks 200 (0, 0, 2880, 1800)
+    ms.foldl (init := 0) fun n m =>
+      if !UI.TexMath.fillable m then n else
+      match Core.PathFill.parseViewBox m.viewBox with
+      | some (minX, minY, vbW, vbH) =>
+        let v : Core.PathFill.Viewport :=
+          { minX, minY, vbW, vbH, x := m.vx, y := m.vy, w := m.vw, h := m.vh, aspect := m.aspect,
+            mirror := m.mirror }
+        n + ((Core.PathFill.fill m.data v m.w m.h).map (·.size)).getD 0
+      | none => n
+
 /-- The cases. -/
 private def cases : List Case := [
   { name := "Lean lexer: 100,000 nested `/-`", run := fun _ =>
@@ -72,6 +93,27 @@ private def cases : List Case := [
   { name := "TeX approximation: 50,000 nested `\\frac{`", limitMs := strictMs,
     run := fun _ =>
       (Lang.TexUnicode.approx (rep "\\frac{" 50000)).length },
+  -- what looking at a formula may cost (each index and command argument a nesting level)
+  { name := "TeX approximation: 50,000 nested `\\sqrt[` indices", limitMs := strictMs,
+    run := fun _ =>
+      (Lang.TexUnicode.approx (rep "\\sqrt[" 50000 ++ "x" ++ rep "]{y}" 50000)).length },
+  { name := "TeX approximation: 100,000 nested `\\sqrt` and `\\frac` without braces",
+    limitMs := strictMs, run := fun _ =>
+      (Lang.TexUnicode.approx (rep "\\sqrt\\frac" 50000 ++ "x")).length },
+  { name := "LeAnTeX: `\\sqrt{\\hspace{100000em}}` and `\\left(\\rule{1pt}{100000em}\\right)` \
+      laid out at 2x, their masks cut to the window and filled",
+    run := fun _ => fillFormula "\\sqrt{\\hspace{100000em}}" false +
+      fillFormula "\\left(\\rule{1pt}{100000em}\\right)" true },
+  { name := "LeAnTeX: a surd over 1,000 em and delimiters around 1,000 em of rows, cut and filled",
+    run := fun _ => fillFormula ("\\sqrt{" ++ rep "\\hspace{100em}" 9 ++ "}") false +
+      fillFormula ("\\left(\\begin{matrix}" ++ rep "\\rule{1pt}{90em}\\\\" 10 ++
+        "\\end{matrix}\\right)") true },
+  { name := "LeAnTeX: formulas past the limits rejected (1,100 em wide, 270,000 glyphs)",
+    run := fun _ =>
+      let wide := "\\def\\a{\\hspace{100em}}\\def\\b{" ++ rep "\\a" 11 ++ "}\\b"
+      let bomb := "\\def\\a{" ++ rep "x" 300 ++ "}\\def\\b{" ++ rep "\\a" 30 ++
+        "}\\def\\c{" ++ rep "\\b" 30 ++ "}\\c"
+      fillFormula wide false + fillFormula bomb false },
   { name := "Markdown: 100,000 nested `>`", run := fun _ =>
       (UI.Markdown.parse #[rep ">" 100000 ++ " x"]).size },
   { name := "Markdown: 2,000 list levels", run := fun _ =>

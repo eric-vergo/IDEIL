@@ -239,11 +239,9 @@ def prepareTexGroup (s : State) : State := Id.run do
       for (t, d) in s.cur.md.math do s := s.texEnsure t d
     s := s.modifyDoc fun d => { d with md := { d.md with texWarm := true } }
   if s.cur.kind.isMarkdown then
-    -- the rows on screen, as the preview's painter takes them (`RunMarkdown.layoutAt`)
-    let l := layout s
-    let md := s.cur.md
-    if l.text.w == md.width && samePtr md.layFor md.rows then
-      s := s.texEnsureRows md.built.spans s.scrollLine l.text.h
+    -- the rows on screen, as the last render wrapped them (the painter's rows, or at another
+    -- width the same formulas a few rows away: `RunMarkdown.layoutAt`)
+    s := s.texEnsureRows s.cur.md.built.spans s.scrollLine (layout s).text.h
   if s.texCache.size == n0 || !s.mathActive then return s
   let p := s.buf.cur
   let th := (layout s).text.h

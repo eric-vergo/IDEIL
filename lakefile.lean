@@ -891,6 +891,9 @@ test_libs
   -- FX-TX begin
   | MathEdgesTests MathEdges  -- the math preview at its edges (the TeX QA pass's findings)
   -- FX-TX end
+  -- FX-TX2 begin
+  | MathCostTests MathCost  -- what looking at a formula may cost
+  -- FX-TX2 end
   -- FE14 begin
   | DocsButtonTests DocsButton  -- the activity bar's Documentation item
   -- FE14 end
