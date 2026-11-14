@@ -110,6 +110,19 @@ as `KaTeX: …`. In the Markdown preview, hovers and the infoview, such a formul
 delimiters included, in the error colour and underlined. Fix the source and the formula renders as
 soon as the cursor leaves it.
 
+Looking at a formula costs a bounded amount, whatever it holds. A formula too large to draw is
+shown the same way as one with an error, with IDEiL's reason in its hover and block row, for
+example `IDEiL: formula too large to draw (1,100 em wide; at most 1,000)`. The limits:
+
+- a size written in a formula is cut to 100 em (KaTeX's `maxSize`);
+- at most 10,000 characters of source, and macros that expand to at most 20,000 tokens;
+- at most 1,000 em wide and 1,000 em high, and at most 10,000 parts (glyphs, rules and paths).
+
+A display formula taller than 200 rows is cut there, in the editor's block rows, the Markdown
+preview and the infoview. A hover draws formulas until it has drawn 32,768 drawing operations; the
+formulas after that show their source. A very large path (a stretched delimiter, a root sign) may
+appear a frame after its formula.
+
 The supported mathematics is KaTeX's: most of LaTeX's (the AMS symbols and environments such as
 `aligned`, `cases` and `pmatrix` included) but not text-mode LaTeX; for the details see
 [KaTeX's list of supported functions](https://katex.org/docs/supported). Commands that would load
