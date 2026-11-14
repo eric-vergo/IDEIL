@@ -304,6 +304,12 @@ structure ThemeEditorState where
   specAtOpen? : Option ThemeSpec := none
   /-- The page shown (`ThemeSlot.Tab`). -/
   page : ThemeSlot.Tab := .palette
+  /-- The header's filter (`/`): every page lists only the rows whose slot name, group or VS Code
+  key (a seed's name or group; a failure's ink, surface or place) contains it, ignoring case;
+  empty: every row. -/
+  filter : String := ""
+  /-- The filter takes the typed text (`/` or a press on it; Enter, an arrow or Esc ends it). -/
+  filtering : Bool := false
   /-- What is selected. -/
   sel : ThemePreview.Selection := .seed .background
   /-- The selection's card is open in the list column. -/

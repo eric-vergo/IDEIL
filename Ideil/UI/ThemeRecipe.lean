@@ -1100,6 +1100,9 @@ inductive Edit where
   | generate
   /-- Follow the macOS appearance, or stop. -/
   | follow (on : Bool)
+  /-- The contrast control (`ThemeRecipe.contrast`): the targets the rules solve for and the
+  designer checks and fixes against. -/
+  | contrast (c : Contrast)
 deriving Repr, BEq, Inhabited
 
 /-- Whether edit `b` replaces edit `a` when it comes straight after it (a colour dragged in the
@@ -1107,6 +1110,7 @@ picker): the same slot's style, or the same seed's colour. -/
 def Edit.supersedes : Edit → Edit → Bool
   | .override a _, .override b _ => a == b
   | .seed a _, .seed b _ => a == b
+  | .contrast _, .contrast _ => true
   | _, _ => false
 
 end ThemeRecipe

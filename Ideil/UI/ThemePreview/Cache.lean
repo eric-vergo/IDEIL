@@ -195,9 +195,9 @@ def Cache.scoredPairs (c : Cache) : Array (Paint.Pair × Option Float) :=
   | some ps => ps.zipIdx.map fun (p, i) => (p, c.ratios.getD i none)
 
 /-- Whether a scored pair fails its target: it is measurable, it has ink (not a surface) and its
-ratio is below its role's target. -/
-def failing (p : Paint.Pair) (r : Option Float) : Bool :=
-  p.role != .surface && (r.any fun x => x < p.role.target)
+ratio is below its role's target (`high`: the high targets). -/
+def failing (p : Paint.Pair) (r : Option Float) (high : Bool := false) : Bool :=
+  p.role != .surface && (r.any fun x => x < p.role.target high)
 
 /-- The slot channel a paint belongs to for counting and Fix: its owner, else the slot whose value
 is drawn. -/

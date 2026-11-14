@@ -67,6 +67,58 @@ def pageIndex (tb : ThemeSlot.Tab) : Nat := (ThemeSlot.Tab.all.findIdx? (· == t
 /-- The rows of page `tb`. -/
 def rows (tb : ThemeSlot.Tab) : Array Row := allRows.getD (pageIndex tb) #[]
 
+/-! ### The filter -/
+
+/-- Whether `t` contains `q`, ignoring case (an empty `q` is in every text). -/
+def hasText (t q : String) : Bool :=
+  q.isEmpty || (t.toLower.splitOn q.toLower).length > 1
+
+/-- Each slot's VS Code keys (`ThemeVsCode.keyMap`), by `ThemeSlot.index`, for the filter. -/
+def vsKeys : Array String :=
+  ThemeSlot.all.map fun sl =>
+    match ThemeVsCode.keyMap.find? (·.slot == sl) with
+    | some r => s!"{r.fgKey} {r.bgKey}"
+    | none => ""
+
+/-- Whether slot `sl` is kept by filter `q`: its key, its heading, its group or its VS Code keys
+contain it. -/
+def slotMatches (q : String) (sl : ThemeSlot) : Bool :=
+  q.isEmpty || hasText sl.key q || hasText sl.heading q || hasText sl.group q ||
+    hasText (vsKeys.getD sl.index "") q
+
+/-- Whether seed `sd` of group `g` is kept by filter `q`: its name or its group contain it. -/
+def seedMatches (q : String) (g : String) (sd : Seed) : Bool :=
+  q.isEmpty || hasText sd.label q || hasText g q || hasText "seed" q
+
+/-- Whether a failure of the Check list is kept by filter `q`: its ink, its surface or its place
+contain it. -/
+def failureMatches (q : String) (f : ThemeCheck.Failure) : Bool :=
+  q.isEmpty || hasText f.inkName q || hasText f.surfaceName q || hasText f.place q
+
+/-- The rows filter `q` keeps of a page's rows: its slots and seeds that match, with the headings
+that have one of them under them; the Check page's own rows are filtered by its report. -/
+def filterRows (q : String) (rs : Array Row) : Array Row := Id.run do
+  if q.isEmpty then return rs
+  let group (i : Nat) : String :=
+    ((rs.extract 0 i).reverse.findSome? fun | .heading h => some h | _ => none).getD ""
+  let keep := (Array.range rs.size).map fun i =>
+    match rs[i]! with
+    | .slot k => slotMatches q k
+    | .seed sd => seedMatches q (group i) sd
+    | .heading _ => false
+    | _ => true
+  let mut out : Array Row := #[]
+  for i in [0:rs.size] do
+    match rs[i]! with
+    | .heading h =>
+      -- a heading stays when a kept row follows it before the next heading
+      let next := ((rs.extract (i + 1) rs.size).findIdx? (· matches .heading _)).getD
+        (rs.size - i - 1)
+      if (List.range next).any fun j => keep.getD (i + 1 + j) false then
+        out := out.push (.heading h)
+    | r => if keep.getD i false then out := out.push r
+  return out
+
 /-- The page's short label (pills of a narrower header). -/
 def shortLabel : ThemeSlot.Tab → String
   | .statusGit => "Status" | .infoPanel => "Info" | .terminal => "Term"
@@ -131,14 +183,16 @@ open ThemeRules ThemePreview
 first, then the declared pairs of the slots no scene draws, under spec `sp` resolved as front end
 `fe` draws it; `none` while the pair job runs. -/
 def failures (c : Cache) (sp : ThemeSpec) (fe : ThemeSlot.FrontEnd)
-    (term? : Option (Array UInt32) := none) : Option (Array ThemeCheck.Failure) := do
+    (term? : Option (Array UInt32) := none) (high : Bool := false) :
+    Option (Array ThemeCheck.Failure) := do
   let ps ← c.pairs
-  return ThemeCheck.failuresOf ps c.scoredPairs sp (ThemeCheck.palFor fe sp) term?
+  return ThemeCheck.failuresOf ps c.scoredPairs sp (ThemeCheck.palFor fe sp) term? high
 
-/-- The Check list of the designer on the active tab (`none` while the pair job runs). -/
+/-- The Check list of the designer on the active tab (`none` while the pair job runs), judged at
+the Contrast control's level. -/
 def failuresNow? (s : State) : Option (Array ThemeCheck.Failure) :=
   let term? := if s.frontEnd == .terminal then s.termColors? else none
-  s.cur.themeEd.preview.bind (failures · s.themeSpec s.frontEnd term?)
+  s.cur.themeEd.preview.bind (failures · s.themeSpec s.frontEnd term? s.contrastHigh)
 
 /-- The failures on page `tb`: those whose ink belongs to a slot on it (the Check page: all). -/
 def failuresOn (fs : Array ThemeCheck.Failure) (tb : ThemeSlot.Tab) : Array ThemeCheck.Failure :=
@@ -151,16 +205,18 @@ def pairsOf (c : Cache) (k : ThemeSlot) (ch : Paint.Channel) :
   c.scoredPairs.filter fun (p, _) =>
     if ch == .fg then paintSlot? p.fg == some (k, .fg) else paintSlot? p.bg == some (k, .bg)
 
-/-- The worst ratio among the judged pairs (`ThemeCheck.kindOf`) and its target. -/
-def worst (ps : Array (Paint.Pair × Option Float)) : Option (Float × Float) :=
+/-- The worst ratio among the judged pairs (`ThemeCheck.kindOf`) and its target (`high`: the high
+targets). -/
+def worst (ps : Array (Paint.Pair × Option Float)) (high : Bool := false) :
+    Option (Float × Float) :=
   ps.foldl (init := none) fun acc (p, r?) =>
     match r? with
     | none => acc
     | some r =>
       if p.role == .surface || ThemeCheck.kindOf p r? != .judged then acc else
       match acc with
-      | some (a, _) => if r < a then some (r, p.role.target) else acc
-      | none => some (r, p.role.target)
+      | some (a, _) => if r < a then some (r, p.role.target high) else acc
+      | none => some (r, p.role.target high)
 
 /-- Whether a slot appears in no measured pair of any scene (as drawn or owner, on either side):
 it is not drawn in the window with this theme. -/
@@ -218,7 +274,7 @@ def noteRows (rp : ThemeCheck.Report) : Array Row := Id.run do
 /-- The rows of the Check page for report `rp?` (`none` while the scenes are measured): the
 heading and the controls, each failure's two lines (the declared ones under their own heading),
 then the information. -/
-def checkRows (rp? : Option ThemeCheck.Report) : Array Row :=
+def checkRows (rp? : Option ThemeCheck.Report) (q : String := "") : Array Row :=
   match rp? with
   | none => #[.heading "Contrast check", .controls, .note "The scenes are being measured…"]
   | some rp =>
@@ -236,8 +292,10 @@ def checkRows (rp? : Option ThemeCheck.Report) : Array Row :=
       #[.note s!"16-colour fallback: {", ".intercalate swapped.toList} \
         ({rp.fallbacks.size} {if rp.fallbacks.size == 1 then "pair" else "pairs"})"]
     let top : Array Row := #[.heading s!"{name} · {fs.size} below target", .controls] ++ fallback
-    let measured := (Array.range fs.size).filter fun i => !(fs[i]!).declared
-    let declared := (Array.range fs.size).filter fun i => (fs[i]!).declared
+    let measured := (Array.range fs.size).filter fun i =>
+      !(fs[i]!).declared && failureMatches q fs[i]!
+    let declared := (Array.range fs.size).filter fun i =>
+      (fs[i]!).declared && failureMatches q fs[i]!
     -- each failure's two lines, and a third saying why Fix leaves it, or that Fix gives a default
     -- colour its own colour
     let why (i : Nat) : Option String :=
@@ -253,21 +311,29 @@ def checkRows (rp? : Option ThemeCheck.Report) : Array Row :=
     let two (i : Nat) : Array Row :=
       #[.check i, .checkOn i] ++ ((why i).map fun w => #[Row.note w]).getD #[]
     let body := if fs.isEmpty then #[Row.note "No pair below its target"] else
+      if measured.isEmpty && declared.isEmpty then #[Row.note s!"No failure matches \"{q}\""] else
       measured.flatMap two ++
       (if declared.isEmpty then #[] else #[Row.heading "Declared, not drawn by any scene"] ++
         declared.flatMap two)
     let notes := noteRows rp
     top ++ body ++ (if notes.isEmpty then #[] else #[Row.heading "Not judged"] ++ notes)
 
-/-- The rows of page `tb` in the designer state `te` (the Check page's from its report). -/
+/-- The rows of page `tb` in the designer state `te` (the Check page's from its report), those the
+filter keeps (`ThemeEditorState.filter`). -/
 def pageRows (te : ThemeEditorState) (tb : ThemeSlot.Tab) : Array Row :=
-  if tb == .check then checkRows te.check? else rows tb
+  if tb == .check then checkRows te.check? te.filter else filterRows te.filter (rows tb)
 
 /-- The row index the selection is shown at on page `tb` (on the Check page, the first line of the
-selected failure). -/
+selected failure); `none` when the filter hides it. -/
 def selRow? (te : ThemeEditorState) (tb : ThemeSlot.Tab) : Option Nat :=
   if tb == .check then (pageRows te tb).findIdx? (· == .check te.checkSel)
-  else rowOf? tb te.sel
+  else (pageRows te tb).findIdx? (·.holds te.sel)
+
+/-- The selectable rows' indices of page `tb` as the designer state `te` shows it (the filter's
+rows). -/
+def selectableIn (te : ThemeEditorState) (tb : ThemeSlot.Tab) : Array Nat :=
+  let rs := pageRows te tb
+  (Array.range rs.size).filter fun i => ((rs[i]!).sel?).isSome
 
 end ThemeEditor
 

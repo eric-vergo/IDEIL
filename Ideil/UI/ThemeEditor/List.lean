@@ -109,7 +109,7 @@ def ratioCol (s : State) (k : ThemeSlot) : String :=
     | none => "…"
     | some _ =>
       if notDrawn c k then "—" else
-      match worst (pairsOf c k (firstChannel k)) with
+      match worst (pairsOf c k (firstChannel k)) s.contrastHigh with
       | some (r, t) => verdict r t
       | none => ""
 

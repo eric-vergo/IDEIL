@@ -148,6 +148,8 @@ def kick (s : State) : State × Array Cmd := Id.run do
   let mut cmds : Array Cmd := #[]
   let sp := s.themeSpec
   let term? := termColours? s
+  -- the Contrast control's level: the targets judged against
+  let high := s.contrastHigh
   -- `F`: the fitted recipe has arrived
   if te.fitAsked && te.recipe?.isSome then te := { te with fitAsked := false }
   match te.depthCaps? with
@@ -175,23 +177,24 @@ def kick (s : State) : State × Array Cmd := Id.run do
     | some caps, _ =>
       let dkey := depthKey sp caps term?
       let dps? := te.depth?.bind fun (k, ps) => if k == dkey then some ps else none
-      let rkey := mixHash dkey (if dps?.isSome then 1 else 0)
+      let rkey := mixHash (mixHash dkey (if dps?.isSome then 1 else 0)) (if high then 7 else 3)
       if (te.check?.map (·.key)) != some rkey then
-        te := { te with check? := some (buildDepth rkey caps dps? term?) }
+        te := { te with check? := some (buildDepth rkey caps dps? term? high) }
     | none, some c =>
       match c.pairs with
       | none => if te.check?.isSome then te := { te with check? := none }
       | some ps =>
         let r? := if te.recipe?.isSome && te.recipeFor == specHash sp then te.recipe? else none
         let rkey := mixHash (mixHash (specHash sp) (mixHash c.pairsKeys.1 c.pairsKeys.2))
-          (mixHash (mixHash (hash (reprStr s.frontEnd)) (if r?.isSome then 1 else 0)) (hash term?))
+          (mixHash (mixHash (hash (reprStr s.frontEnd)) (if r?.isSome then 1 else 0))
+            (mixHash (hash term?) (if high then 7 else 3)))
         if (te.check?.map (·.key)) != some rkey then
           -- what was worked out for the previous report is kept (at most a few thousand entries)
           let memo := match te.check? with
             | some old => if old.memo.size > 4096 then {} else old.memo
             | none => {}
           te := { te with check? := some { build rkey ps c.scoredPairs sp
-            (palFor s.frontEnd sp) term? with memo } }
+            (palFor s.frontEnd sp) term? high with memo } }
         -- each failure's Fix, worked out once its row is in view (and the selected one's)
         if let (some rp, some r) := (te.check?, r?) then
           let s' := s.setThemeEd te
