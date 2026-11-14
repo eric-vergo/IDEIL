@@ -239,6 +239,7 @@ def replaceChecks (check : Check) (big : State) : IO Unit := do
   let mut s := s
   for c in "Int".toList do s ← stepAll s (.key (.char c) {})
   let before := s.buf.lines
+  let m0 ← rssKb
   let t0 ← IO.monoNanosNow
   let (s1, c1) ← IO.lazyPure fun _ => update s (.key .enter { alt := true })
   let t1 ← IO.monoNanosNow
@@ -246,8 +247,10 @@ def replaceChecks (check : Check) (big : State) : IO Unit := do
   for b in ← runFindJobs c1 do s1 := (update s1 b).1
   let left := (s1.buf.lines.filter (·.contains ": Nat")).size
   let done := (s1.buf.lines.filter (·.contains ": Int")).size
+  let m1 ← rssKb
   IO.println s!"find: Replace All of {done} matches: {(t1 - t0) / 1000000} ms (the reducer's \
-    frame; the search after it runs in its task)"
+    frame; the search after it runs in its task); resident memory {m0 / 1024} MB before, \
+    {m1 / 1024} MB after (the replaced lines and the undo step's snapshot)"
   check "find: Replace All replaces every match of 500,001 lines, not the first 10,000"
     (left == 0 && done == 500000 && s1.message.startsWith "Replaced 500000 occurrences" &&
       s1.find?.get!.countText == "No results") s!"{left} {done} {s1.message} {s1.find?.get!.countText}"

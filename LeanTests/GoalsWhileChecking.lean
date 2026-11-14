@@ -133,4 +133,32 @@ def run (check : Check) : IO Unit := do
   check "goals while checking: with an edit the engine does not hold yet, nothing is asked"
     ((← st.asked.get).toList == [5, 300, 300] && s6.shown.isNone) s!"{← st.asked.get}"
 
+/-- 7. An engine that appears between two polls (its creation was the op in flight): nothing is
+asked before a poll has read its status (a request then went out before the file was checked, and
+the engine's answer after its goal timeout was "no goals", never asked again). -/
+def startChecks (check : Check) : IO Unit := do
+  let st ← Stub.new
+  let pr : Progress := { busy := ← IO.mkRef false, line := ← IO.mkRef none }
+  let br ← EngineBridge.new { kind := .supervised } path
+  br.loc.modify fun l => { l with noEngine := false, autoShow? := some false }
+  -- a poll while the engine is being created (no engine yet)
+  discard <| poll br (stateOn 5)
+  -- the engine is there now; ticks before the next poll ask nothing
+  br.sh.engine.set (some (progressEngine st pr))
+  IO.sleep (goalsRestMs + 20).toUInt32
+  discard <| pollGoals br (stateOn 5)
+  settle br
+  check "goals while checking: an engine that appeared since the last poll is not asked before a \
+    poll read its status" ((← st.asked.get).isEmpty) s!"{← st.asked.get}"
+  -- the poll reads it idle: asked
+  discard <| poll br (stateOn 5)
+  settle br
+  check "goals while checking: and is asked once a poll read it idle"
+    ((← st.asked.get).toList == [5]) s!"{← st.asked.get}"
+
+/-- Runs the checks of this module. -/
+def runAll (check : Check) : IO Unit := do
+  run check
+  startChecks check
+
 end LeanTests.GoalsWhileChecking
