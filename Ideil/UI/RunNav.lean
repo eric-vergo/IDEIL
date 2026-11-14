@@ -93,14 +93,15 @@ identifier component, asks for completions (unless a popup or request is already
 def autoTrigger (s : State) (ch : Char) : State :=
   if s.completion?.isSome || s.completionPending?.isSome || !s.autoCompleteOk then s else
   let p := s.buf.cur
-  let cs := (s.buf.getLine p.line).toList.take p.col
+  -- the line up to the cursor, read back from the cursor only
+  let before := (s.buf.getLine p.line).take p.col
   if ch == '.' then
-    match cs.reverse with
-    | _ :: prev :: _ => if Completion.isIdChar prev then s.requestCompletion true else s
-    | _ => s
+    match (before.dropEnd 1).back? with
+    | some prev => if Completion.isIdChar prev then s.requestCompletion true else s
+    | none => s
   else if Completion.isIdChar ch then
     let st := Completion.prefixStartAt s.buf p
-    let word := cs.drop st.col
+    let word := (Text.window (s.buf.getLine p.line) st.col (p.col - st.col)).toList
     if word.length == 2 && !(word.headD ' ').isDigit then s.requestCompletion true else s
   else s
 

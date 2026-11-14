@@ -105,9 +105,15 @@ def maxCols : Nat := 60
 
 /-- The box rows for `h`, text at most `w` columns wide: the signature lines, then the
 docstring's paragraphs, each wrapped; at most `maxRows` rows (the last one ends in `…` when
-something was cut). Returns the rows and how many belong to the signature. -/
+something was cut). A line longer than the editor draws is cut there with `…`
+(`Ideil.Core.Text.cutLongLines`), so a hover quoting a very long line lays out what one of
+`Ideil.Core.Text.renderLimit` codepoints lays out. Returns the rows and how many belong to the
+signature. -/
 def layoutAll (h : UIHover) (w : Nat := maxCols - 2) : Array String × Nat :=
   let w := max w 4
+  -- a line longer than the editor draws is cut there (`Ideil.Core.Text.cutLongLines`)
+  let h := { h with signature := Ideil.Core.Text.cutLongLines h.signature,
+                    doc := Ideil.Core.Text.cutLongLines h.doc }
   let wrap (t : String) : Array String :=
     (t.splitOn "\n").toArray.foldl (init := #[]) fun acc l =>
       acc ++ (if l.isEmpty then #[""] else wrapLine w l)

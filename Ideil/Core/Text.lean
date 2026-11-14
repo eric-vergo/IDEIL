@@ -86,6 +86,34 @@ def cutForView (l : String) : Bool := l.length > renderLimit
 first `renderLimit`, in time proportional to `renderLimit` whatever the line's length. -/
 def shownPart (l : String) : String := if cutForView l then prefixOf l renderLimit else l
 
+/-- The byte offset of the first line break (`\n`) of `s` at or after byte `i`, or the end of `s`:
+a loop over the bytes with no allocation. -/
+def lineEndFrom (s : String) (i : Nat) : Nat :=
+  if h : i < s.utf8ByteSize then
+    if s.getUTF8Byte ⟨i⟩ h == 10 then i else lineEndFrom s (i + 1)
+  else s.utf8ByteSize
+termination_by s.utf8ByteSize - i
+
+/-- `s` with each of its lines longer than `renderLimit` codepoints cut there, `mark` after the
+cut: what the panes that quote text lay out (a message, a hover, a Problems row), so that a message
+quoting a very long line is bounded as the editor's lines are. `s` itself, found in constant time,
+when it is no longer than `renderLimit`; otherwise the line breaks are found by a byte scan and
+only the kept codepoints are decoded. -/
+def cutLongLines (s : String) (mark : String := " …") : String := Id.run do
+  if s.length ≤ renderLimit then return s
+  let n := s.utf8ByteSize
+  let mut out := ""
+  let mut i := 0
+  -- one line a round; a text of `n` bytes has at most `n + 1` lines
+  for _ in [0:n + 1] do
+    let e := lineEndFrom s i
+    let l := String.Pos.Raw.extract s ⟨i⟩ ⟨e⟩
+    out := out ++ (if cutForView l then shownPart l ++ mark else l)
+    if e ≥ n then break
+    out := out.push '\n'
+    i := e + 1
+  return out
+
 /-- VS Code's size of the part of a line it does not draw (`renderOverflowingCharCount`): `n`
 characters as `"N chars"` below 1024, else in tenths of a KB or MB (1024 characters a KB). -/
 def overflowCount (n : Nat) : String :=

@@ -135,6 +135,26 @@ def searchWheel (_ : Nat) (s : State) : Array Event :=
     #[.mouse (PaneScroll.at_ s .wheelDown (b.x + 120) (b.y + 30))]
   | none => #[]
 
+/-- The surfaces that quote the long line of `n` characters: an error on line 1 whose message is
+the line (the infoview at the caret shows it, the Problems list lists it), the caret on line 1,
+drawn once. -/
+def quoteState (n : Nat) : State :=
+  let diags := #[({ start := ⟨0, 0⟩, stop := ⟨0, 3⟩, severity := .error,
+                    message := longText n } : Diag)]
+  let s := PaneScroll.base.modifyDoc fun d => { d with diagnostics := diags }
+  let s := { s with build := { s.build with visible := true },
+                    panel := { s.panel with tab := .problems } }
+  R6B5aHit.run1 s .toggleInfoview
+
+/-- A hover over line 1 whose signature is the long line of `n` characters, drawn once. -/
+def hoverState (n : Nat) : State :=
+  let h : UIHover := { signature := longText n, doc := "" }
+  R6B5aHit.settle { PaneScroll.base with hover? := some (Hover.ofAnswer h ⟨0, 0⟩) }
+
+/-- A key over the quoting surfaces: Down and Up between lines 1 and 2 (the infoview's message
+shown and gone). -/
+def quoteKey (i : Nat) (_ : State) : Array Event := #[key (if i % 2 == 0 then .down else .up)]
+
 /-- Prints the phase table of each frame kind at 2,000, 200,000 and 2,000,000 characters. -/
 def bench : IO Unit := do
   for n in [2000, 200000, 2000000] do
@@ -156,11 +176,15 @@ def bench : IO Unit := do
       st := st'
       ps := ps.push ph
     IO.println (LargeFileKeys.report s!"{n}: a live-resize step" ps)
-    if n ≤ 200000 then
-      IO.println (LargeFileKeys.report s!"{n}: a Search list frame (hits on the long line)"
-        (← framesOn (searchState n) 10 searchWheel))
+    IO.println (LargeFileKeys.report s!"{n}: a Search list frame (hits on the long line)"
+      (← framesOn (searchState n) 10 searchWheel))
+    IO.println (LargeFileKeys.report s!"{n}: the infoview and Problems quoting it (Down / Up)"
+      (← framesOn (quoteState n) 10 quoteKey))
+    IO.println (LargeFileKeys.report s!"{n}: a hover quoting it (a frame)"
+      (← framesOn (hoverState n) 10 fun _ _ => #[]))
 
-/-- One frame kind (`down`, `type`, `typeOn`, `hwheel`, `resize`, `search`) at `n` characters, `k`
+/-- One frame kind (`down`, `type`, `typeOn`, `hwheel`, `resize`, `search`, `quote`, `hover`) at
+`n` characters, `k`
 frames (a sampler attached from outside reads where the time goes). -/
 def profile (kind : String) (n k : Nat) : IO Unit := do
   let ps ← match kind with
@@ -168,6 +192,8 @@ def profile (kind : String) (n k : Nat) : IO Unit := do
     | "typeOn" => framesOn (longState n ⟨0, 5⟩) k fun _ _ => #[key (.char 'x')]
     | "hwheel" => framesOn (longState n) k hwheel
     | "search" => framesOn (searchState n) k searchWheel
+    | "quote" => framesOn (quoteState n) k quoteKey
+    | "hover" => framesOn (hoverState n) k fun _ _ => #[]
     | "resize" => do
       let mut ps := #[]
       let mut st := longState n

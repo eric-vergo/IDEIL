@@ -648,9 +648,11 @@ def goalLines (st : InfoviewState) (th : Theme) (i : Nat) (g : UIGoal) (single :
   return out
 
 /-- A message: `   error: first line` (head coloured), the further lines at indent 5. Every
-line jumps to the diagnostic's start. -/
+line jumps to the diagnostic's start. A line longer than the editor draws is cut there with `…`
+(`Ideil.Core.Text.cutLongLines`), so a message quoting a very long line lays out what a message of
+`Ideil.Core.Text.renderLimit` codepoints lays out. -/
 def messageLines (th : Theme) (d : Diag) (look? : Option MathLook := none) : Array Line :=
-  let ls := (d.message.splitOn "\n").toArray
+  let ls := ((Ideil.Core.Text.cutLongLines d.message).splitOn "\n").toArray
   let out := match look? with
     | some look => mathMessage th d ls look
     | none =>
@@ -781,7 +783,7 @@ def lines (st : InfoviewState) (th : Theme) : Array Line := Id.run do
       (s!"All messages ({st.allMessages.size})", th.header)] {} (some t) with role := .section }
     if !isCollapsed st t then
       for d in st.allMessages do
-        let first := (d.message.splitOn "\n").headD ""
+        let first := ((Ideil.Core.Text.shownPart d.message).splitOn "\n").headD ""
         out := out.push { ln #[(s!"   L{d.start.line + 1}:C{d.start.col + 1} ", {}),
           (d.severity.word ++ ":", severityStyle th d.severity), (" " ++ first, {})] with
           target := some d.start, role := .message d.severity }
@@ -939,7 +941,8 @@ def Lay.make (st : InfoviewState) (th : Theme) (width : Nat) (diags : Array Diag
 def messageFormulas (ds : Array Diag) : Array (String × Bool) :=
   ds.foldl (init := #[]) fun acc d =>
     if !(d.message.contains '$' || d.message.contains '\\') then acc else
-    acc ++ ((Ideil.Lang.MathScan.scanLines .markdown (d.message.splitOn "\n").toArray).flatten.map
+    acc ++ ((Ideil.Lang.MathScan.scanLines .markdown
+      ((Ideil.Core.Text.cutLongLines d.message).splitOn "\n").toArray).flatten.map
       fun sp => (sp.tex, sp.display))
 
 /-- The outputs of the builder: rows, the toggle of each row (first row of its line) and the
