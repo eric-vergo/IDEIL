@@ -269,7 +269,8 @@ def maxMessageRows : Nat := 3
 def messageFg : Severity → Color := Theme.messageFgDefault
 
 /-- Message line: a transient message, else the diagnostic at the cursor. A long message
-wraps onto up to 3 rows, growing upwards over the editor but never over the cursor's row. -/
+wraps onto up to 3 rows, growing upwards over the editor but never over the cursor's row, nor over
+a side bar on the left (it then wraps right of it). -/
 def drawMessage (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   let th := s.theme
   let cols := l.message.w
@@ -300,12 +301,20 @@ def drawMessage (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
     let curRow := s.buf.cur.line - s.scrollLine
     -- with the find bar open the message keeps to its own row (the bar sits above it)
     -- and the editor keeps at least as many rows as the message covers
-    let n := if l.find.h > 0 then 1 else
-      max 1 (min (min (min pieces.size maxMessageRows) (l.text.h - curRow)) ((l.text.h + 1) / 2))
+    let rowsFor (ps : Array String) : Nat := if l.find.h > 0 then 1 else
+      max 1 (min (min (min ps.size maxMessageRows) (l.text.h - curRow)) ((l.text.h + 1) / 2))
+    -- a message on more than one row grows over the editor only: right of the side bar, whose
+    -- last rows (the OUTLINE section's last symbols) it would hide
+    let x0 := if l.sidebar.w > 0 && l.sidebar.x == 0 then min (l.sidebar.x + l.sidebar.w) cols
+      else 0
+    let (x0, pieces) := if rowsFor pieces > 1 && x0 > 0 && cols - x0 ≥ 20 then
+        (x0, wrapLine (cols - x0) text) else (0, pieces)
+    let n := rowsFor pieces
     for i in [0:n] do
       let row := msgRow + 1 + i - n
-      scr := scr.fill row 0 cols Cell.blank
-      scr := scr.putStr row 0 (pieces.getD i "") st
+      if row == msgRow then scr := scr.fill row 0 cols Cell.blank
+      else scr := scr.fill row x0 (cols - x0) Cell.blank
+      scr := scr.putStr row x0 (pieces.getD i "") st
   return scr
 
 /-- The status text's pieces: `(first cell column, cell width, text)`, cut at `|` (a piece of its
