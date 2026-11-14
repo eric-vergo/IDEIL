@@ -40,3 +40,11 @@ dropped the scroll range its point pass sets). After the fix they move as the ot
 
 Frames per second while moving are not measured by these rows (4 notches 150 ms apart, not a stream); the stream
 rows of FE13 measure them for the lists.
+
+## The parity gates on this branch (`parity.sh --only feel --gate`)
+
+`PARITY_OWNER=FE18 bash scripts/parity.sh --only feel --gate`, before main was merged, load average 5.3 at the start
+and 5.4 at the end: **parity: PASS (8 failing rows checked, 25 reported)**. M1 text x 0 pt (caret at column 5 and
+200); M2 notch 50 pt, burst 50 pt, precise 12.5 pt a GLFW step, every event delivered, monotone, the trackpad trace
+at 60 Hz 0 % off the 120 Hz one; reported: M2 rate 119.9 frames/s, M1 live 118.5 and 119.5 frames/s, M3 p95 6.59 ms,
+M9 idle inside an idle step 0.8 %.

@@ -43,9 +43,28 @@ Model: Opus. Spec: the task brief (no block in `docs/PLAN-7.md`); decisions 48, 
   (200 for 4), the swipe 225.88 points at 120 and at 60 Hz (0 % off; the scratchpad 226 whole points), one way;
   the infoview's existing row re-run: 12,000 points for 240 notches.
 
+- `scripts/parity.sh --only feel --gate` (before the merge, load 5.3 → 5.4): PASS (8 failing rows checked, 25
+  reported); M1 text x 0 pt, M2 notch / burst 50 pt, precise 12.5 pt, posted, monotone, trace 0 % off.
+- Goldens (`gui-regress.sh --no-idle --flow golden`, hidden, twice): all twelve PASS, eleven at 0 px; `pane_math`
+  4 px (tile 256,128 pt, inside the tolerance) in both runs, and the same 4 px with main's own binary (6588a273)
+  in this worktree's golden script, so not from this branch.
+
+## Gate (before the merge)
+
+- `LEAN_NUM_THREADS=8 lake build --wfail` and `ideil-test ideil-gui-test ideil-engine-test ideil-fuzz ideil-product
+  ideil-gui-product ideil-gui`: built.
+- `IDEIL_FE18_ONLY=1 ideil-gui-test`: 918 passed, 0 failed (OutlineHelpScratch 33 checks with Wheel, PaneScroll,
+  SmoothScroll, FrameTrace, R6B5aHit digests, R6B5bVM, M1Dialogs, M2Mouse, B6Scratch, Books, O1Outline, T1Coverage,
+  PxEmbed, V5Polish, V7Polish, F1Round4, W2Session, U3Menus, WebJumpTrust, HotExit).
+- `ideil-test`: 1078 passed, 0 failed.
+- pty (`tests/pty/run_par.py -k`): test_b6 (the scratchpad), 04_help_overlay, 44_outline, 94_tui_menus OK;
+  95_outline_external errored once beside the others (3 jobs) and passed alone.
+- Static: style-check, brand-check, purity-check (after the ledger row and `purity-doc.py chapter`), layer-check,
+  local_headers: PASS.
+
 ## State
 
-In progress: parity gate, goldens, light gate, main merge.
+Gate passed before the merge; main merge next.
 
 ## Docs to write
 
