@@ -24,6 +24,7 @@ highlighting take the same paths:
 | `hoverAt` | `textDocument/hover` (the markdown split as the embedded engine splits it) |
 | `definitionAt` | `textDocument/definition` (`Location` or `LocationLink`) |
 | `referencesAt`, `projectReferencesAt` | `textDocument/references` (with the declaration) |
+| `workspaceSymbols` | `workspace/symbol` (the server's index of every built module) |
 | `completionsAt` | `textDocument/completion`, then `completionItem/resolve` for the first items |
 | `renameAt` | `textDocument/rename` (this document's edits) |
 | `codeActionsAt` | `textDocument/codeAction`, then `codeAction/resolve` for the lazy ones |
@@ -226,6 +227,46 @@ def referencesAt (st : State) (pos : Pos) : IO (Array Range) := do
 def projectReferencesAt (st : State) (pos : Pos) : IO (Option (Array Location)) := do
   return some (← allReferences st pos)
 
+/-- The declarations of a `workspace/symbol` answer (`SymbolInformation`s, or `WorkspaceSymbol`s
+with a full location) as (name, URI, start of the name's range). -/
+def rawSymbols (j : Json) : Array (String × String × Lsp.Position) :=
+  match j with
+  | .arr xs => xs.filterMap fun x => do
+    let name ← (x.getObjValAs? String "name").toOption
+    let loc ← (x.getObjVal? "location").toOption
+    let uri ← (loc.getObjValAs? String "uri").toOption
+    let r ← (loc.getObjValAs? Lsp.Range "range").toOption
+    return (name, uri, r.start)
+  | _ => #[]
+
+/-- `Engine.workspaceSymbols`: `workspace/symbol`, in the server's order (Lean's server: best
+score first, at most 1,000). A server that lacks it switches Go to Symbol in Workspace off, as
+`ask` does for a request about the document; no answer (the deadline, an error) is an empty
+list. -/
+def workspaceSymbols (st : State) (query : String) : IO (Option (Array WorkspaceSymbol)) := do
+  let feature := "Go to Symbol in Workspace"
+  let method := "workspace/symbol"
+  if (← st.off.get).contains method then
+    throw (Limits.unavailable (lacksMessage st feature method))
+  match ← External.call st method (json% {query: $query}) st.cfg.goalTimeoutMs with
+  | .ok j =>
+    let paths ← IO.mkRef ({} : Std.HashMap String System.FilePath)
+    let out ← (rawSymbols j).mapM fun (name, uri, p) => do
+      let path ← match (← paths.get)[uri]? with
+        | some q => pure q
+        | none => do
+          let q ← pathOfUri st uri
+          paths.modify (·.insert uri q)
+          pure q
+      return ({ name, path, line := p.line, character := p.character } : WorkspaceSymbol)
+    return some out
+  | .error code _ =>
+    if code == methodNotFound then
+      switchOff st feature method
+      throw (Limits.unavailable (lacksMessage st feature method))
+    return some #[]
+  | .timeout | .failed _ => return some #[]
+
 /-- One completion item of the server's answer, as the embedded engine's ranking and kinds read
 it (`data?` dropped: the raw item is kept for `completionItem/resolve`), and its edit: the range
 it replaces and the text it inserts (`InsertReplaceEdit` or a plain `TextEdit`). -/
@@ -396,6 +437,7 @@ def extend (st : State) (eng : Engine) : Engine :=
     definitionAt := definitionAt st
     referencesAt := referencesAt st
     projectReferencesAt := projectReferencesAt st
+    workspaceSymbols := workspaceSymbols st
     completionsAt := fun pos maxItems resolveTop => completionsAt st pos maxItems resolveTop
     renameAt := renameAt st
     codeActionsAt := codeActionsAt st

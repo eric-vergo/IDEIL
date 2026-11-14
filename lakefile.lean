@@ -942,3 +942,6 @@ test_libs
   -- TH12 begin
   | ThDrawTests ThDraw  -- the slots the views started drawing: clicks, looks, contrast, groups
   -- TH12 end
+  -- FE16 begin
+  | WorkspaceSymbolsTests WorkspaceSymbols WorkspaceSymbolsEngine  -- Go to Symbol in Workspace
+  -- FE16 end

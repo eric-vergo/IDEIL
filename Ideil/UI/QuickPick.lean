@@ -10,13 +10,14 @@ import Ideil.UI.Fuzzy
 import Ideil.UI.KeyMap
 import Ideil.UI.PickKind
 import Ideil.UI.RowScroll
+import Ideil.UI.WorkspaceSymbols
 import Ideil.Core.Text
 
 /-!
 # QuickPick
 
 One widget for the command palette (F1), quick open (Ctrl-P, with the `>` commands, `@`
-symbols and `:` line prefixes), the outline (Ctrl-T), go to line (Ctrl-G), the Open Folder /
+symbols, `#` workspace symbols and `:` line prefixes), the outline (Ctrl-T), go to line (Ctrl-G), the Open Folder /
 Open File path prompt and one-line input prompts (rename, Find in Files, the commit message, …).
 This file holds the state, the filtering and the drawing; the keys are handled in
 `Ideil/UI/Update.lean` (Enter runs a `Command`, which needs `Command.run`).
@@ -41,6 +42,8 @@ inductive QuickPick.Mode where
   | symbols
   /-- Go to line. -/
   | line
+  /-- The declarations of the whole workspace (`#`, Go to Symbol in Workspace). -/
+  | wsSymbols
   /-- A one-line prompt; Enter runs the command `onAccept` gives for the text. -/
   | input (prompt : String) (onAccept : String → Option Command)
 deriving Inhabited
@@ -50,6 +53,7 @@ namespace QuickPick.Mode
 /-- A number per mode, for `BEq` (an `input` mode's function is not comparable). -/
 def tag : Mode → Nat
   | .commands => 0 | .files => 1 | .symbols => 2 | .line => 3 | .input _ _ => 4
+  | .wsSymbols => 5
 
 instance : BEq Mode where
   beq a b := match a, b with
@@ -59,6 +63,7 @@ instance : BEq Mode where
 instance : Repr Mode where
   reprPrec m _ := match m with
     | .commands => "commands" | .files => "files" | .symbols => "symbols" | .line => "line"
+    | .wsSymbols => "wsSymbols"
     | .input p _ => s!"input {repr p}"
 
 end QuickPick.Mode
@@ -90,6 +95,9 @@ inductive PickAction where
   | forgetMru (key : String)
   /-- Jump to declaration `name` of the project at `root` (a web page's `Lean`). -/
   | leanDecl (root : System.FilePath) (name : String)
+  /-- Open a workspace symbol (`WsRow`): file `p` at the name on 0-based `line`, column `col`
+  in UTF-16 code units when `utf16`, else in codepoints. -/
+  | openSymbol (p : System.FilePath) (line col : Nat) (utf16 : Bool) (readOnly : Bool)
 deriving Repr, BEq, Inhabited
 
 /-- One row of a quick pick. -/
@@ -180,6 +188,15 @@ structure QuickPickState where
   /-- An input prompt's one item row (this label, the query as its detail): a click
   on it accepts the query as Enter does (mouse parity). `none`: no row. -/
   inputRow? : Option String := none
+  /-- The workspace symbols found for the newest answered query (`withWsAnswer`). -/
+  wsItems : Array PickItem := #[]
+  /-- The row under them: the modules not built (`WsAnswer.unbuiltText`), or why there is no
+  answer. -/
+  wsNote : Option String := none
+  /-- The id and query of the newest workspace symbol request (`State.wsSymReq?`). -/
+  wsAsked : Option (Nat × String) := none
+  /-- The id of the newest answer shown. -/
+  wsGot : Nat := 0
 deriving Repr, BEq, Inhabited
 
 namespace QuickPick
@@ -228,14 +245,23 @@ def effMode (q : QuickPickState) : QuickPick.Mode :=
   match q.query.toList with
   | '>' :: _ => .commands
   | '@' :: _ => .symbols
+  | '#' :: _ => .wsSymbols
   | ':' :: _ => .line
   | _ => .files
 
 /-- The text the list is filtered with (the query without its mode prefix). -/
 def filterText (q : QuickPickState) : String :=
   if q.quickOpen &&
-      (match q.query.toList with | c :: _ => c == '>' || c == '@' || c == ':' | [] => false)
+      (match q.query.toList with
+        | c :: _ => c == '>' || c == '@' || c == '#' || c == ':'
+        | [] => false)
   then String.ofList (q.query.toList.drop 1) else q.query
+
+/-- A workspace symbol request has no answer yet. -/
+def wsWaiting (q : QuickPickState) : Bool :=
+  match q.wsAsked with
+  | some (id, _) => q.wsGot < id
+  | none => false
 
 /-- The title row's text (`titleOverride?`, else the mode's). -/
 def title (q : QuickPickState) : String :=
@@ -244,6 +270,7 @@ def title (q : QuickPickState) : String :=
   | .commands => commandsTitle
   | .files => "Go to file (> commands, @ symbols, : line)"
   | .symbols => "Go to symbol in file"
+  | .wsSymbols => "Go to symbol in workspace"
   | .line => "Go to line (Enter jumps, Esc returns)"
   | .input p _ => p
 
@@ -256,6 +283,10 @@ def emptyText (q : QuickPickState) : String :=
     if !q.symbols.isEmpty then "No matching symbols"
     else if q.symbolsLoading then "Loading symbols…" else "No symbols"
   | .line => ""
+  | .wsSymbols =>
+    if q.filterText.isEmpty then "Type a name to search the workspace's declarations"
+    else if q.wsWaiting then "Searching the workspace's declarations…"
+    else "No matching workspace symbols"
   | .input _ _ => "Enter accepts, Esc cancels"
 
 /-- The go-to-line target for the current query, clamped to the document. -/
@@ -307,6 +338,7 @@ def refresh (q : QuickPickState) : QuickPickState :=
     | .commands => commandItems q.gui q.mru
     | .files => if q.filterText.isEmpty && !q.recent.isEmpty then q.recent else q.files
     | .symbols => q.symbols
+    | .wsSymbols => q.wsItems
     | .line =>
       match q.lineTarget? with
       | some p => #[{ label := s!"Go to line {p.line + 1}" ++
@@ -318,8 +350,28 @@ def refresh (q : QuickPickState) : QuickPickState :=
       (q.inputRow?.map fun l => #[({ label := l, detail := q.query } : PickItem)]).getD #[]
   let filtered := match q.effMode with
     | .line | .input _ _ => items.zipIdx.map fun (_, i) => (i, 0)
+    | .wsSymbols =>
+      if q.filterText.isEmpty then #[] else Fuzzy.rankByName q.filterText (items.map (·.label))
     | m => Fuzzy.rank q.filterText (items.map (·.label)) (path := m == .files)
+  -- the workspace symbols' note row stays under the rows found
+  let (items, filtered) := match q.effMode, q.wsNote with
+    | .wsSymbols, some n =>
+      if q.filterText.isEmpty then (items, filtered) else
+      (items.push { label := n }, filtered.push (items.size, 0))
+    | _, _ => (items, filtered)
   { q with items, filtered, sel := 0, scroll := 0, scrollSub := 0 }
+
+/-- The bridge's answer `a` to a workspace symbol request: its rows (an answer older than the one
+shown is dropped; one older than the newest request is shown until that one's arrives). -/
+def withWsAnswer (q : QuickPickState) (a : WsAnswer) : QuickPickState :=
+  if a.id ≤ q.wsGot || !(q.wsAsked.any (a.id ≤ ·.1)) then q else
+  let items := a.rows.map fun r =>
+    ({ label := r.name, detail := r.detail,
+       action := .openSymbol r.path r.line r.col r.utf16 r.readOnly } : PickItem)
+  let note := match a.message? with
+    | some m => some m
+    | none => if a.unbuilt > 0 then some (WsAnswer.unbuiltText a.unbuilt) else none
+  { q with wsItems := items, wsNote := note, wsGot := a.id }.refresh
 
 /-- The selected item, if any. -/
 def selected? (q : QuickPickState) : Option PickItem :=

@@ -10,6 +10,7 @@ import Ideil.UI.ColorPicker
 import Ideil.UI.Git
 import Ideil.UI.MarkdownState
 import Ideil.UI.State.Blueprint
+import Ideil.UI.WorkspaceSymbols
 import Ideil.UI.State.Nav
 
 /-!
@@ -79,6 +80,8 @@ structure EngineUpdate where
   references : Option (Nat × Array (Pos × Pos)) := none
   /-- The references in the other built modules, for the `references` answer with the same id. -/
   referencesElsewhere : Option (Nat × UIProjectRefs) := none
+  /-- The answer to the workspace symbol request `State.wsSymReq?` (for any tab). -/
+  wsSymbols : Option WsAnswer := none
   /-- Answer to `NavKind.rename` (request id, edits; `none`: defined in another file). -/
   renameEdits : Option (Nat × Option (Array UITextEdit)) := none
   /-- Answer to `NavKind.symbols` (request id, symbols). -/

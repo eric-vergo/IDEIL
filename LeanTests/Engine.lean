@@ -22,6 +22,7 @@ import LeanTests.ExternalEngine
 import LeanTests.ExternalProbe
 import LeanTests.ExternalNav
 import LeanTests.AutoBlueprint
+import LeanTests.WorkspaceSymbolsEngine
 
 /-!
 # Engine unit tests
@@ -1019,7 +1020,9 @@ only the external engine's and the client's (`LeanTests.ExternalEngine`, `LeanTe
 `--external-suite FILE …` the external engine against a real server and `--external-pool DIR` its
 pool membership through the bridge (`LeanTests.ExternalProbe`); `--external-nav FILE …` its
 navigation requests against a real server (`LeanTests.ExternalNav`); `--auto-blueprint` only the
-auto-blueprint extractor's, with its fixture builds (`LeanTests.AutoBlueprint`). -/
+auto-blueprint extractor's, with its fixture builds (`LeanTests.AutoBlueprint`);
+`--workspace-symbols ROOT …` the workspace symbol index of a built project
+(`LeanTests.WorkspaceSymbolsEngine`). -/
 def main (args : List String) : IO UInt32 := do
   if let "--lake-reuse-probe" :: "--late" :: "--serve-precompiled" :: v :: files := args then
     return ← LeanTests.LakeReuseProbe.runLate (some (v == "true")) files
@@ -1028,6 +1031,8 @@ def main (args : List String) : IO UInt32 := do
   if let "--lake-reuse-probe" :: files := args then return ← LeanTests.LakeReuseProbe.run files
   if let "--external-suite" :: rest := args then return ← LeanTests.ExternalProbe.run rest
   if let "--external-pool" :: rest := args then return ← LeanTests.ExternalProbe.runPool rest
+  if let "--workspace-symbols" :: rest := args then
+    return ← LeanTests.WorkspaceSymbolsEngine.probe rest
   if let "--external-nav" :: rest := args then
     LeanTests.Support.trustFixtureRoots
     return ← LeanTests.ExternalNav.probe rest

@@ -114,6 +114,7 @@ def AppJob.effect : AppJob → Effect
   | .lexAhead .. => .inProcess
   | .outlineMerge .. => .inProcess
   | .codeSiteCheck .. => .inProcess
+  | .symbolAt .. => .inProcess
 
 /-- What running blueprint operation `op` can start: a build, a serve run, or a file sent to a
 running build session, which elaborates it; stopping and cancelling start nothing. -/

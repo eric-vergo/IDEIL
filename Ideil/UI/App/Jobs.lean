@@ -10,6 +10,7 @@ import Ideil.Project.Config
 import Ideil.Project.Docs
 import Ideil.Project.OwnSource
 import Ideil.Project.Git
+import Ideil.Project.IleanRefs
 import Ideil.Project.Library
 import Ideil.Project.ScratchFile
 import Ideil.Project.Search
@@ -97,6 +98,12 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     let t ← IO.asTask do
       return Event.app
         (.outlineMerge p g (← IO.lazyPure fun _ => Outline.engineMerge eng syn? current lines))
+    sh := { sh with jobs := sh.jobs.push t }
+  -- a workspace symbol's UTF-16 column, with its line's text from the disk
+  | .symbolAt p line col ro =>
+    let t ← IO.asTask do
+      let lines ← Ideil.Project.IleanRefs.readLines p
+      return Event.app (.symbolTarget p ⟨line, Text.colOfUtf16 (lines[line]?.getD "") col⟩ ro)
     sh := { sh with jobs := sh.jobs.push t }
   | .scanWorkspace root =>
     let t ← IO.asTask (prio := .dedicated) do

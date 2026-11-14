@@ -54,4 +54,15 @@ def oneLine (s : String) : String := s.map fun c => if c == '\n' then ' ' else c
 that shows a message's start never reads the rest of a long one). -/
 def prefixOf (s : String) (n : Nat) : String := (s.take n).toString
 
+/-- The codepoint column of UTF-16 column `c` (LSP's columns) of `line`; past the end, the line's
+length plus the rest. -/
+def colOfUtf16 (line : String) (c : Nat) : Nat := Id.run do
+  let mut u := 0
+  let mut k := 0
+  for ch in line.toList do
+    if u ≥ c then return k
+    u := u + (if ch.val > 0xFFFF then 2 else 1)
+    k := k + 1
+  return k + (c - min c u)
+
 end Ideil.Core.Text

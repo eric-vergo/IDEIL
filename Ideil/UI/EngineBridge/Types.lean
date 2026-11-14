@@ -145,6 +145,8 @@ structure Local where
   /-- A references request taken while the file was being checked: it starts once the file is
   checked (automatic requests may take `State.navReq?` meanwhile). -/
   refsWaiting : Option NavRequest := none
+  /-- The last `State.wsSymReq?` id started. -/
+  wsSeen : Nat := 0
   /-- When the last `declStatus` request went out (ms). -/
   lastDeclMs : Nat := 0
   /-- Last declaration statuses (op epoch, line texts) before the kernel merge. -/
@@ -259,6 +261,10 @@ structure Shared where
   navBusy : IO.Ref (Array Nat)
   /-- Finished navigation answers with the op epoch they were asked at. -/
   navAnswers : IO.Ref (Array (Nat × EngineUpdate))
+  /-- A workspace symbol search is running (one at a time; the newest request waits for it). -/
+  wsBusy : IO.Ref Bool
+  /-- Workspace symbol answers not handed to the reducer yet. -/
+  wsAnswers : IO.Ref (Array WsAnswer)
   /-- A `declStatus` request is in flight (single-flight, like `semBusy`). -/
   declBusy : IO.Ref Bool
   /-- Last answer: the op epoch and the line texts it was asked for, and the statuses. -/

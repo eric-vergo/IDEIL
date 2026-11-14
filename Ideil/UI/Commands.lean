@@ -401,6 +401,9 @@ inductive Command where
   | libraryOpen
   /-- The Library dialog's accept: Accept and Get, Update, Remove (the dialog's button). -/
   | libraryAccept
+  /-- Go to Symbol in Workspace…: quick open with `#`, the declarations of the whole workspace
+  (`RunSymbols`). -/
+  | workspaceSymbols
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -458,7 +461,8 @@ def all : Array Command := #[
   themeIdeilDark, themeIdeilLight, themeFollowMac,
   blueprintExtract,
   libraryOpen, libraryAccept,
-  blueprintCodeSite]
+  blueprintCodeSite,
+  workspaceSymbols]
 
 /-- Commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -603,6 +607,7 @@ def title : Command → String
   | blueprintCodeSite => "Blueprint: Open Site Generated from Code"
   | libraryOpen => "Help: Library"
   | libraryAccept => "Library: Accept"
+  | workspaceSymbols => "Go to Symbol in Workspace…"
   | blueprintOpenBrowser => "Blueprint: Open in Browser"
   | buildCancel => "Build: Cancel"
   | openDocs => "Go: Open Documentation"
