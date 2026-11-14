@@ -293,8 +293,8 @@ private def pumpFd (fd? : Option Ideil.Rt.IO.Fd) (lines : IO.Ref (Array String))
 and the editor keep the performance cores while a build fills the others (`Ideil.Rt.Qos`). -/
 def buildQos : Ideil.Rt.IO.SpawnQos := .utility
 
-/-- Start `<binDir>/lake <sub>` in the workspace root as a run of `kind`, at `buildQos`, in a process
-group that ends with the editor (`Ideil.Rt.IO.SpawnArgs.ownGroup`). -/
+/-- Start `<binDir>/lake <sub>` in the workspace root as a run of `kind`, at `buildQos`, in a
+process group that ends with the editor (`Ideil.Rt.IO.SpawnArgs.ownGroup`). -/
 def startWith (ws : Workspace) (kind : BuildKind) (sub : Array String) : IO Run := do
   -- a malformed or missing toolchain: the reason, and no build with another toolchain
   if let some why ← ws.toolchainProblem? then

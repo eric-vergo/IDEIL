@@ -49,8 +49,8 @@ def groupPids (g : Nat) : IO (Array String) := do
 
 /-- `ps -o <field>= -p <pid>`, trimmed (empty when the process is gone). -/
 def psField (field : String) (pid : Nat) : IO String := do
-  let some o ← run { cmd := "/bin/ps", args := #["-o", s!"{field}=", "-p", toString pid] } (some 5000)
-    | return ""
+  let some o ← run { cmd := "/bin/ps", args := #["-o", s!"{field}=", "-p", toString pid] }
+      (some 5000) | return ""
   return o.stdout.trimAscii.toString
 
 /-- Open `/dev/null` until the table is full; the descriptors opened. -/
@@ -66,7 +66,8 @@ def probe (what : String) : IO UInt32 := do
     -- descriptor 9 is open here without close-on-exec; the child must not have it
     let open9 ← try discard <| sysFstat 9; pure true catch _ => pure false
     let o ← run { cmd := "/bin/sh", args := #["-c", "[ -e /dev/fd/9 ] && echo leak || echo none"] }
-    IO.println s!"fd9 {if open9 then "open" else "closed"} child {(o.map (·.stdout.trimAscii.toString)).getD "?"}"
+    let child := (o.map (·.stdout.trimAscii.toString)).getD "?"
+    IO.println s!"fd9 {if open9 then "open" else "closed"} child {child}"
   | "streams" =>
     let c ← spawn { cmd := "/bin/sh", args := #["-c", "read x; echo \"out $x\"; echo err >&2"],
                     stdin := .inherit, stdout := .inherit, stderr := .inherit }
@@ -78,7 +79,8 @@ def probe (what : String) : IO UInt32 := do
     (← IO.getStdout).flush
     IO.sleep 60000
   | w =>
-    let some k := (w.dropPrefix "leak:").toString.toNat? | IO.println s!"unknown probe {w}"; return 2
+    let some k := (w.dropPrefix "leak:").toString.toNat?
+      | IO.println s!"unknown probe {w}"; return 2
     let held ← fill
     for f in held.extract 0 k do f.close
     let err ← try
