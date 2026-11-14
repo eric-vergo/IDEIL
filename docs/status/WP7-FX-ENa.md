@@ -61,7 +61,12 @@ the new warning; A3 routes `plain`, `own`, `own`; A2 answers in 0.2 s (`unresolv
 - [x] 4. Static checks: style (enforced 0), brand, purity (ledger rows; Non-Lean chapter regenerated),
       layer, local_headers, toolchain-suites, trust-suites: PASS.
 - [x] 5. BUGS rows, decision file.
-- [ ] 6. Main merged; rebuild; re-run own tests.
+- [x] 6. Main (`4bdc1d2c`, DOC5) merged without conflicts. `lake build --wfail` (default targets) and
+      ideil-gui, ideil-engine, ideil-engine-lib, ideil-engine-rt, ideil-test, ideil-gui-test,
+      ideil-engine-test, ideil-fuzz, ideil-rt-test, ideil-product, ideil-gui-product: ok. Again:
+      `--project-toolchain` 40/0, `--external` 160/0, `--lake-setup` 38/0, `--shared-runtime` 21/0, gui
+      stub `IDEIL_FXENA_ONLY=1` 431/0, rt 18/0, fuzz `toolchain` ok, lanes lakerule 12/0 and nested 6/0,
+      pty test_other_toolchains and test_project OK, GUI flow other_toolchain exit 0; static checks PASS.
 
 ## Notes for the overseer
 
