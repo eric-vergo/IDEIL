@@ -274,7 +274,8 @@ with the slots whose line disagreed with it (`Contents.editedOutside`); the file
 its other mode when it is a pair and `sp` is that mode (the theme follows the macOS appearance, or
 the mode was switched); else `ThemeSpec.designRecipe sp` (a recipe-native preset's own, or a fit)
 and none. -/
-def designerRecipe (sp : ThemeSpec) (c? : Option Contents) : ThemeRecipe × Array ThemeSlot :=
+def designerRecipe (sp : ThemeSpec) (c? : Option Contents)
+    (contrast? : Option ThemeRules.Contrast := none) : ThemeRecipe × Array ThemeSlot :=
   match c? with
   | some c =>
     match c.recipe with
@@ -282,9 +283,9 @@ def designerRecipe (sp : ThemeSpec) (c? : Option Contents) : ThemeRecipe × Arra
       if c.spec.complete.styles == sp.complete.styles then (r, c.editedOutside)
       else if r.paired && (r.derive r.mode.other).styles == sp.complete.styles then
         ({ r with mode := r.mode.other }, #[])
-      else (sp.designRecipe, #[])
-    | none => (sp.designRecipe, #[])
-  | none => (sp.designRecipe, #[])
+      else (sp.designRecipe contrast?, #[])
+    | none => (sp.designRecipe contrast?, #[])
+  | none => (sp.designRecipe contrast?, #[])
 
 /-- Following the macOS appearance at launch, from the theme file's contents `c?` and the start
 theme `start?`: on with the file's pair when the file is the start theme and its recipe is a pair

@@ -1,0 +1,35 @@
+# The theme designer's header at narrow widths, its filter and its Contrast control in the terminal
+# (truecolour, Dark 2026). At 140 columns the whole toolbar fits with the filter prompt before the
+# page pills; `/` and typed text narrow the list (the Syntax page keeps token.keyword, not
+# token.string), Esc clears the filter; `C` sets the contrast to High (the header says so and the
+# hint row names the targets), `C` again back to Normal. Narrowed to 80 columns the toolbar keeps
+# one row: Undo, Redo and Cancel give way first; Save, the name, the Mode switch and the count stay,
+# nothing cut in half.
+env IDEIL_COLORS=24
+env IDEIL_THEME=off
+write $TMP/te.lean theorem t : True := trivial\n
+open $TMP/te.lean 140x40
+type <F1>Color Theme Editor<Enter>
+expect \[Undo\] \[Redo\] \[Cancel\] \[Save\]  Dark 2026   Mode Dark\|Light   Contrast ◂ Normal ▸
+expect ⌕ filter values  / 1 Palette
+type 3
+expect TOKEN.KEYWORD|KEYWORDS
+expect token\.string
+type /keyword
+expect ⌕ keyword▏ ×
+expect token\.keyword
+expect_not token\.string
+shot theme_filter
+key Esc
+expect Filter cleared
+expect token\.string
+type C
+expect Contrast ◂ High ▸
+expect Contrast High: text 7, large text and marks 4\.5
+type C
+expect Contrast ◂ Normal ▸
+resize 80 40
+expect \[Save\]  Dark 2026( ●( edited)?)?   (Mode )?Dark\|Light .*\d+ ✗
+expect_not \[Undo\]
+shot theme_header_80
+key Esc

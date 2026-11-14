@@ -147,20 +147,21 @@ def colours? (p : Paint.Pair) (sp : ThemeSpec) (pal : Array UInt32)
 /-- The judged measured pairs below their target, distinct, worst first (`scored`: the measured
 pairs with their ratios under `sp`). -/
 def measuredFailures (scored : Array (Paint.Pair × Option Float)) (sp : ThemeSpec)
-    (pal : Array UInt32) (term? : Option (Array UInt32) := none) : Array Failure := Id.run do
+    (pal : Array UInt32) (term? : Option (Array UInt32) := none) (high : Bool := false) :
+    Array Failure := Id.run do
   let sts := Paint.stylesOf sp
   let mut seen : Std.HashSet UInt64 := {}
   let mut out : Array Failure := #[]
   for (p, r?) in scored do
     if p.role == .surface || kindOf p r? != .judged then continue
     let some r := r? | continue
-    if r ≥ p.role.target then continue
+    if r ≥ p.role.target high then continue
     let k := pairId p
     if seen.contains k then continue
     seen := seen.insert k
     let (f, b) := (coloursIn p sts pal term?).getD (⟨0, 0, 0⟩, ⟨0, 0, 0⟩)
     out := out.push { pair? := some p, ink? := inkSlot? p, surface? := surfaceSlot? p,
-                      inkRgb := f, surfRgb := b, ratio := r, target := p.role.target }
+                      inkRgb := f, surfRgb := b, ratio := r, target := p.role.target high }
   return out.qsort fun a b => a.ratio < b.ratio
 
 /-- The slots (by `ThemeSlot.index`) some measured pair draws or is owned by, on either side. -/
@@ -181,8 +182,9 @@ def shadows : Array ThemeSlot := #[.scrollbarShadow, .widgetShadow]
 /-- The declared pairs below their target (`ThemeRules.failures`) of the slots no front end draws
 (`ThemeSlot.drawn`) and no measured pair shows (`drawn`: `drawnSlots`), shadows apart, worst
 first. -/
-def declaredFailures (sp : ThemeSpec) (drawn : Array Bool) : Array Failure :=
-  let fs := (ThemeRules.failures sp).filter fun d =>
+def declaredFailures (sp : ThemeSpec) (drawn : Array Bool) (high : Bool := false) :
+    Array Failure :=
+  let fs := (ThemeRules.failures sp high).filter fun d =>
     !d.fg.drawn && !drawn.getD d.fg.index false && !shadows.contains d.fg
   (fs.filterMap fun d => do
     let f ← ThemeRules.drawnFg? sp d.fg
@@ -194,9 +196,9 @@ def declaredFailures (sp : ThemeSpec) (drawn : Array Bool) : Array Failure :=
 /-- The Check list: the judged measured pairs below their target, worst first, then the declared
 ones of the slots no scene draws. -/
 def failuresOf (ps : Array Paint.Pair) (scored : Array (Paint.Pair × Option Float))
-    (sp : ThemeSpec) (pal : Array UInt32) (term? : Option (Array UInt32) := none) :
-    Array Failure :=
-  measuredFailures scored sp pal term? ++ declaredFailures sp (drawnSlots ps)
+    (sp : ThemeSpec) (pal : Array UInt32) (term? : Option (Array UInt32) := none)
+    (high : Bool := false) : Array Failure :=
+  measuredFailures scored sp pal term? high ++ declaredFailures sp (drawnSlots ps) high
 
 /-- The failures on page `tb` (the Check page: all of them). -/
 def failuresOn (fs : Array Failure) (tb : ThemeSlot.Tab) : Array Failure :=
@@ -283,7 +285,7 @@ def edit? (f : Failure) : Option ThemeRecipe.Edit :=
 pair it draws to keep or reach: its judged measured pairs (failing or not, from `scored`) and its
 failures. The ink's colour is the one measured on its worst failure. -/
 def joint (fs : Array Failure) (scored : Array (Paint.Pair × Option Float)) (sp : ThemeSpec)
-    (pal : Array UInt32) (term? : Option (Array UInt32) := none) :
+    (pal : Array UInt32) (term? : Option (Array UInt32) := none) (high : Bool := false) :
     Array (ThemeSlot × Bool × Rgb × Array (Rgb × Float)) := Id.run do
   let sts := Paint.stylesOf sp
   let inkKey (k : ThemeSlot) (inkBg : Bool) : Nat := 2 * k.index + (if inkBg then 1 else 0)
@@ -298,7 +300,7 @@ def joint (fs : Array Failure) (scored : Array (Paint.Pair × Option Float)) (sp
     if !want.contains (inkKey k inkBg) || p.role == .surface || kindOf p r? != .judged then
       continue
     if let some (_, b) := coloursIn p sts pal term? then
-      let e := (b, p.role.target)
+      let e := (b, p.role.target high)
       let cur := bySlot.getD (inkKey k inkBg) #[]
       unless cur.any (· == e) do bySlot := bySlot.insert (inkKey k inkBg) (cur.push e)
   let mut out : Array (ThemeSlot × Bool × Rgb × Array (Rgb × Float)) := #[]
@@ -379,7 +381,7 @@ structure DepthPair where
 deriving Inhabited, BEq, Repr
 
 /-- The failures at a reduced depth: the judged pairs below their target, worst first. -/
-def depthFailures (dps : Array DepthPair) : Array Failure := Id.run do
+def depthFailures (dps : Array DepthPair) (high : Bool := false) : Array Failure := Id.run do
   let mut out : Array Failure := #[]
   for d in dps do
     let p := d.pair
@@ -387,9 +389,9 @@ def depthFailures (dps : Array DepthPair) : Array Failure := Id.run do
     if p.role == .surface || kindOf p r? != .judged then continue
     let some (f, b) := d.colours? | continue
     let r := contrast f b
-    if r ≥ p.role.target then continue
+    if r ≥ p.role.target high then continue
     out := out.push { pair? := some p, ink? := inkSlot? p, surface? := surfaceSlot? p,
-                      inkRgb := f, surfRgb := b, ratio := r, target := p.role.target,
+                      inkRgb := f, surfRgb := b, ratio := r, target := p.role.target high,
                       fallback := d.fallback }
   return out.qsort fun a b => a.ratio < b.ratio
 
@@ -477,10 +479,11 @@ def apartOf (r : ThemeRecipe) (sp : ThemeSpec)
 /-- The report at 24 bits: the Check list, Fix all's work and the notes; each failure's Fix is
 `fill`ed in when its row comes into view. -/
 def build (key : UInt64) (ps : Array Paint.Pair) (scored : Array (Paint.Pair × Option Float))
-    (sp : ThemeSpec) (pal : Array UInt32) (term? : Option (Array UInt32) := none) : Report :=
-  let fs := failuresOf ps scored sp pal term?
+    (sp : ThemeSpec) (pal : Array UInt32) (term? : Option (Array UInt32) := none)
+    (high : Bool := false) : Report :=
+  let fs := failuresOf ps scored sp pal term? high
   { key, failures := fs, previews := fs.map fun _ => none, apart := fs.map fun _ => none,
-    jobs := joint fs scored sp pal term?, notes := notesOf scored, termKnown := term?.isSome }
+    jobs := joint fs scored sp pal term? high, notes := notesOf scored, termKnown := term?.isSome }
 
 /-- The report with the Fix of failures `ids` worked out (with recipe `r` on spec `sp`), and
 whether Fix all leaves them (only where Fix alone fixes one: otherwise its row says why already;
@@ -510,7 +513,7 @@ def fill (rp : Report) (r : ThemeRecipe) (sp : ThemeSpec) (ids : Array Nat) : Re
 
 /-- The report at a reduced depth `caps` from the depth job's pairs (`none` while it runs). -/
 def buildDepth (key : UInt64) (caps : Ideil.Term.Ansi.Caps) (dps? : Option (Array DepthPair))
-    (term? : Option (Array UInt32) := none) : Report :=
+    (term? : Option (Array UInt32) := none) (high : Bool := false) : Report :=
   match dps? with
   | none =>
     { key, failures := #[], previews := #[], apart := #[], notes := {}, depth? := some caps,
@@ -519,7 +522,8 @@ def buildDepth (key : UInt64) (caps : Ideil.Term.Ansi.Caps) (dps? : Option (Arra
     let scored := dps.map fun d => (d.pair, d.colours?.map fun (f, b) => contrast f b)
     let fb := (dps.filter (·.fallback)).map fun d =>
       (d.pair, d.colours?.map fun (f, b) => contrast f b)
-    { key, failures := depthFailures dps, previews := #[], apart := #[], notes := notesOf scored,
+    { key, failures := depthFailures dps high, previews := #[], apart := #[],
+      notes := notesOf scored,
       depth? := some caps, fallbacks := fb, termKnown := term?.isSome }
 
 /-- The visible scene of the depth view, built once per scene and size, reached through a closure

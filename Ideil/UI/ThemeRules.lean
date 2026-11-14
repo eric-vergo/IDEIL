@@ -686,8 +686,10 @@ def rgbOf? : Color → Option Rgb
 /-- An 8-bit colour as a screen colour. -/
 def ofRgb (c : Rgb) : Color := .rgb c.r c.g c.b
 
-/-- The WCAG target of a slot's foreground: 4.5 for text, 3 for marks (`ThemeSlot.paints`). -/
-def target (sl : ThemeSlot) : Float := if sl.paints.isText then 4.5 else 3
+/-- The WCAG target of a slot's foreground: 4.5 for text, 3 for marks (`ThemeSlot.paints`); with
+`high`, 7 and 4.5. -/
+def target (sl : ThemeSlot) (high : Bool := false) : Float :=
+  if sl.paints.isText then (if high then 7 else 4.5) else (if high then 4.5 else 3)
 
 /-- A foreground drawn on a surface, with its ratio and target. -/
 structure Pair where
@@ -724,17 +726,19 @@ def drawnOn (bgOf : ThemeSlot → Color) (sl : ThemeSlot) : List ThemeSlot :=
 
 /-- Every declared pair of a spec: each slot that draws a foreground, against each surface it is
 drawn on (`drawnOn`) whose background is an explicit colour. -/
-def declaredPairs (sp : ThemeSpec) : Array Pair :=
+def declaredPairs (sp : ThemeSpec) (high : Bool := false) : Array Pair :=
   ThemeSlot.all.flatMap fun sl =>
     if !sl.paints.usesFg then #[] else
     match drawnFg? sp sl with
     | none => #[]
     | some f => (drawnOn (fun su => (sp.get su).bg) sl).toArray.filterMap fun su =>
       (rgbOf? (sp.get su).bg).map fun b =>
-        { fg := sl, surface := su, ratio := Ideil.Core.Color.contrast f b, target := target sl }
+        { fg := sl, surface := su, ratio := Ideil.Core.Color.contrast f b,
+          target := target sl high }
 
-/-- The declared pairs below their target. -/
-def failures (sp : ThemeSpec) : Array Pair := (declaredPairs sp).filter (·.fails)
+/-- The declared pairs below their target (`high`: the high targets). -/
+def failures (sp : ThemeSpec) (high : Bool := false) : Array Pair :=
+  (declaredPairs sp high).filter (·.fails)
 
 /-- The number of declared pairs below their target whose foreground is on page `tb` (the page
 where Fix acts): the count on the designer's page tab. -/

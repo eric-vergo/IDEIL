@@ -210,11 +210,17 @@ inductive AppJob where
   | themeProbe (ids : Array Scene.Id) (size : Scene.Size) (fe : ThemeSlot.FrontEnd)
       (spec : ThemeSpec) (caps : Ideil.Term.Ansi.Caps) (metrics : UiMetrics)
       (keys : UInt64 × UInt64)
+  /-- The reach of the designer's selection in scene `scene` built for front end `fe` at `size`:
+  what differs between `spec` and `nudged` (`spec` with the selection alone nudged), made for
+  `key` (`ThemePreview.runReach`; answer: `AppMsg.themeReach`). -/
+  | themeReach (scene : Scene.Id) (size : Scene.Size) (fe : ThemeSlot.FrontEnd)
+      (spec nudged : ThemeSpec) (metrics : UiMetrics) (key : UInt64)
   -- the theme designer's recipe begin
   /-- The theme designer's recipe for `spec` (digest `key`): the theme file's recipe when
   `fromFile` and the file's slot lines are `spec`'s, else `ThemeSpec.designRecipe` (a fit, about
   150 ms), off the main thread (answer: `AppMsg.themeRecipe`). -/
   | themeRecipe (spec : ThemeSpec) (fromFile : Bool) (key : UInt64)
+      (contrast? : Option ThemeRules.Contrast)
   -- the theme designer's recipe end
   -- the theme designer's Check page begin
   /-- The pairs of scenes `ids` built for the terminal at `size` under `spec`, as a terminal of

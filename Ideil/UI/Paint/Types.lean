@@ -196,11 +196,14 @@ inductive Role
 deriving BEq, Hashable, Repr, Inhabited
 
 /-- The WCAG 2 contrast a role needs: 4.5 for text, 3.0 for large text, icons and lines, 1 for a
-surface. -/
-def Role.target : Role → Float
-  | .glyph => 4.5
-  | .text pt bold => if pt ≥ 18 || (bold && pt ≥ 14) then 3.0 else 4.5
-  | .icon | .line => 3.0
+surface; with `high` (the designer's Contrast control at High) 7 for text and 4.5 for large text,
+icons and lines. -/
+def Role.target (r : Role) (high : Bool := false) : Float :=
+  match r with
+  | .glyph => if high then 7 else 4.5
+  | .text pt bold =>
+    if pt ≥ 18 || (bold && pt ≥ 14) then (if high then 4.5 else 3.0) else (if high then 7 else 4.5)
+  | .icon | .line => if high then 4.5 else 3.0
   | .surface => 1.0
 
 /-- What paints one element. -/

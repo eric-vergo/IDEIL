@@ -472,14 +472,18 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     let t ← IO.asTask (prio := .dedicated) do
       return Event.app (.themePairs keys (ThemePreview.runProbe ids size fe sp caps m))
     sh := { sh with jobs := sh.jobs.push t }
+  | .themeReach sc size fe sp nsp m key =>
+    let t ← IO.asTask (prio := .dedicated) do
+      return Event.app (.themeReach key (ThemePreview.runReach sc size fe sp nsp m))
+    sh := { sh with jobs := sh.jobs.push t }
   -- the theme designer's recipe begin
   -- the theme designer's recipe: the theme file's (read and reconciled: one derive) or a fit
   -- (about 150 ms), off the main thread
-  | .themeRecipe sp fromFile key =>
+  | .themeRecipe sp fromFile key contrast? =>
     let t ← IO.asTask (prio := .dedicated) do
       let c? ← if fromFile then (try Ideil.Project.ThemeFile.loadContents catch _ => pure none)
         else pure none
-      let (r, outside) := Ideil.Project.ThemeFile.designerRecipe sp c?
+      let (r, outside) := Ideil.Project.ThemeFile.designerRecipe sp c? contrast?
       return Event.app (.themeRecipe key r outside)
     sh := { sh with jobs := sh.jobs.push t }
   -- the theme designer's recipe end
