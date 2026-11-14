@@ -139,11 +139,36 @@ relates it to the editor's Enter). No proved definition carries `implemented_by`
 | `UI.WebPolicy` | `admit_*`, `bounded_*`, `allows_*`, `under?_eq_some`, `of_book`, `decodePart_safe` | `WebGate.admit`, `WebSource.allows`, `WebSource.of`, `WebLocation.decodePart` | `RunWebJump.lean:535` (`admit`), `RunWebTab.lean:163, 173` (`of`, `allows`), `WebLocation.forDisplay` (`decodePart`) |
 | `UI.Wheel` | `advance_total`, `advance_remainder_lt`, `take_total`, `wheelRun_total`, `distance_notch` | `Wheel.advance`, `WheelState.take`, `distance` | `Wheel.lean:274`, the reducer's wheel arm (`State.update`) |
 
+## After merging main (`10985ef8`)
+
+Main's FX-FE1c changed two definitions under proof: `Buffer.backspace` / `Buffer.delete` join
+with `eraseIdxIfInBounds` then `set!`, and `Indent.insertNewline` builds its lines with
+`insertIdxIfInBounds` then `set!`; `Text.leadingSpaces` is now a slice's byte size. The proofs
+follow (`e636a489`): `size_join`, `join_split`, `insert_set_eq_split`, `leadingSpaces_eq_zero`
+(from core's `String.isEmpty_takeWhile` and `startsWith_bool_eq_head?`). `valid_insertNewline`
+and `insertNewline_eq` (Edit.Indent) now ask for a buffer with a line: the new insertion leaves an
+empty line array empty, so the former "whatever the buffer" is false.
+
+Gate on the merged head: `lake build --wfail` and `ideil-test ideil-gui-test ideil-product
+ideil-gui-product` built; `proofs-check.sh` PASS (152 theorems, 33 modules, 1684 declarations,
+replay clean); `Manual.ProvedProperties` and `Manual.Architecture.Sites` build; units
+`Library.run` 77/77, `W5ThemeMouse.run` 32/32, `LocalHardening.run` 38/38; flows `t1b mailto`
+(7) and `t1b library` (27) PASS; `test_scenarios.ScenarioInventory` (5),
+`test_crash.NoSettingsRecoveryTest` and the SIGTERM recovery case pass.
+
+Not mine, from main: `test_scenarios.ScenarioTest.test_80_welcome_tui` fails every time on the
+merged head at step 17 (`expect Open folder \(a click or Tab descends`), before its sleeps: F1 then
+typing `File: Open Folder` and Enter leaves `Open Folder` as line 1 of `untitled-1.lean` instead of
+the path prompt. It passed on this branch before the merge (3.3 s).
+
 ## Log
 
 - `67ea475d` status file; `8e1eed7d` Part 1 (gate); `fc4177f2` API pages.
 - `dbddb2db` Part 2 statements (with `sorry`; the gate fails on this commit by design).
 - `394fc0e7`, `fb258c3c`, `8289ae62` Part 2 proofs; `c248841a` style and chapter; `f4ec7f23` API.
+- Part 3: `1b5631dd` sleeps, `t1b` mailto, `accept-selftest`, DM2 mock-ups, probes, PLAN-6,
+  Remove dialog, W5ThemeMouse; BUGS rows; decision file `WP7-FX-PF-proofs-gate.md`.
+- `10985ef8` main merged; `e636a489` proofs follow main's joins.
 
 ## Docs to write
 
