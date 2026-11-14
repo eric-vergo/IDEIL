@@ -498,8 +498,8 @@ file := "Build-bundle-and-gate-scripts"
   The whole acceptance of a package for this checkout, in the fastest valid order: one build, every
   lock-free check at once, the short locked real-input tail, the crash-dump check, one table. Why
   not Lean: Shell, not Lean: it is the suite runner around lake and the other test runners.
-  Licence: Apache-2.0. Defines `now`, `row`, `want`, `reused`, `summary`, `watchnote`, `job`,
-  `add_rows`, `tjob`.
+  Licence: Apache-2.0. Defines `now`, `row`, `want`, `skip`, `verdict`, `accept_selftest`,
+  `reused`, `summary`, `watchnote`, `job`, `add_rows`, `tjob`.
 
 : `scripts/api-coverage.sh` (code)
 
