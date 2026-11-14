@@ -123,6 +123,10 @@ if [ $FAILED -eq 0 ]; then
   # toolchain for every suite): the self-test on planted cases, then the scan and the probe of the set-up
   tstage toolchain-suites 60 bash -c 'python3 -I scripts/toolchain-suites-check.py --selftest && python3 -I scripts/toolchain-suites-check.py'
   # TR5 end
+  # FX-TR2b begin: every recursive walk of the product goes through Tree.walkWith (link cycles end, nothing
+  # outside the root, no .git, bounded): the self-test on a planted walk, then every listing site named
+  tstage walk 60 bash -c 'python3 -I scripts/walk-check.py --selftest && python3 -I scripts/walk-check.py'
+  # FX-TR2b end
   # PV3 begin: a bundle's provenance without building one (tests/build/provenance.sh): the manifests' self-test,
   # the raylib pin on fake prefixes, the identity and the manual's Source links in a scratch clone, no home path
   # in the built binaries

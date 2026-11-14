@@ -819,6 +819,15 @@ file := "Build-bundle-and-gate-scripts"
   Lean: a gate over plain source text that must run without a build. Licence: Apache-2.0. Defines
   `code_lines`, `launchers`, `through`, `test_mains`, `main_ok`, `check`, `selftest`, `main`.
 
+: `scripts/walk-check.py` (code)
+
+  Walk gate: every recursive walk of IDEiL's folders goes through the one tree walk
+  (Ideil.Project.Tree.walkWith); every place in the product's sources that lists a directory is
+  named with its kind and reason, a one-level site may not be recursive, and a named site that no
+  longer lists fails. Why not Lean: Python, not Lean: a gate over plain source text that must run
+  without a build. Licence: Apache-2.0. Defines `strip_lean`, `lean_decls`, `lean_sites`,
+  `c_sites`, `recursive`, `scan`, `check`, `selftest`, `main`.
+
 : `scripts/product-check.sh` (code)
 
   The product build honours no test hook (SECURITY S-12): `static` finds no hook variable's name,
