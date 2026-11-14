@@ -60,6 +60,8 @@ SITES = {
         "one-level", "the folders of .lake/packages (a package folder may be a link)"),
     "Ideil/Project/Workspace.lean:texFilesIn": (
         "two-levels", "a LaTeX blueprint's .tex files and one level of folders, links not followed"),
+    "Ideil/Project/ConfigDir.lean:sweepTemps": (
+        "one-level", "the names beside a settings file, for its writes' temporary files"),
     "Ideil/Project/ElanToolchain.lean:installedIn": (
         "one-level", "the toolchains installed under elan's home"),
     "Ideil/Project/BuildVerify.lean:walk": (
