@@ -204,7 +204,8 @@ def sysrootOf? (root : FilePath) : IO (Option FilePath) := do
 /-- Run `g`'s `code-site` for the data `data` of the project at `root` into `out`: the build
 message's clause on the graph's layout (`SiteGenerator.layoutNote`), or the error text. `path?`
 replaces the `PATH` the generator gets (the tests; default IDEiL's own). Without `compare` the
-generator leaves the headline's comparison out (`--no-comparator`). -/
+generator leaves the headline's comparison out (`--no-comparator`). The generator starts without
+the dynamic loader's `DYLD_` variables (`Ideil.Engine.SharedRuntime.loaderEnv`). -/
 def runGenerator (g : SiteGenerator.Generator) (root data out : FilePath)
     (path? : Option String := none) (compare : Bool := true) : IO (Except String String) := do
   let exe := g.cmd
@@ -216,8 +217,10 @@ def runGenerator (g : SiteGenerator.Generator) (root data out : FilePath)
     args := g.pre ++ #["code-site", "--data", data.toString, "--root", root.toString,
               "--output", out.toString, "--reproducible"] ++
               (if compare then #[] else #["--no-comparator"])
+    -- the app's generator runs under the shared-runtime launcher, which refuses DYLD_ variables
     env := (sysroot?.map fun d => #[("LEAN_SYSROOT", some d.toString)]).getD #[] ++
-      (path?.map fun p => #[("PATH", some p)]).getD #[]
+      (path?.map fun p => #[("PATH", some p)]).getD #[] ++
+      (← Ideil.Engine.SharedRuntime.loaderEnv)
     qos := .utility }
   let (some stdout, some stderr) := (child.stdout?, child.stderr?)
     | child.kill; return .error "the generator: missing pipe"
