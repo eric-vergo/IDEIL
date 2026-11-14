@@ -53,7 +53,8 @@ def names (ts : Array TrustSubject) : String := ", ".intercalate (ts.map (·.nam
 
 /-- The body of the prompt for subjects `ts`; `why` are optional first lines (what was refused).
 Each line fits the GUI's dialog (480 points); a subject's kind comes before its path, so a long path
-loses its end, not its kind. -/
+loses its end, not its kind. For a folder the body says that its trust covers every folder inside
+it (a record covers everything below it, `TrustStore.covers`). -/
 def body (ts : Array TrustSubject) (why : Array String := #[]) : Array String :=
   let one := ts.size == 1
   let what := if ts.all (·.kind == .file) then (if one then "This file" else "These files")
@@ -61,8 +62,10 @@ def body (ts : Array TrustSubject) (why : Array String := #[]) : Array String :=
   let head := if why.isEmpty then #[] else why.push ""
   head ++ #[s!"{what} can run code when IDEiL checks {if one then "it" else "them"}:"] ++
     ts.map (fun t => s!"  {t.kind.noun}: {t.path}") ++
-    #["", s!"Trust {if one then "it" else "them"} only if you trust the authors.",
-      "Restricted mode: you can read, search and edit;",
+    #["", s!"Trust {if one then "it" else "them"} only if you trust the authors."] ++
+    (if ts.all (·.kind == .file) then #[]
+     else #["Trusting a folder also trusts every folder inside it."]) ++
+    #["Restricted mode: you can read, search and edit;",
       "Lean, Lake, Git and the blueprint site stay off."]
 
 /-- The prompt for subjects `ts` (`why`: see `body`). The selection starts on **Stay

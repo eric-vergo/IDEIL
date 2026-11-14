@@ -107,7 +107,7 @@ private theorem walk_ok (rootReal : String) (p : System.FilePath) (w : Void IO.R
         · simp only at h
           split at h
           · rename_i hin
-            refine ⟨real, w1, w2, hp, hin, ?_⟩
+            refine ⟨real, w1, w2, hp, (by rw [Bool.and_eq_true] at hin; exact hin.1), ?_⟩
             simp only [runIO_bind, runIO_tryCatch, runIO_map] at h
             split at h
             · rename_i x w3 hx
@@ -182,6 +182,6 @@ nothing else: a sibling folder whose name starts with the workspace's is outside
 theorem insideReal_iff (rootReal real : String) :
     insideReal rootReal real = true ↔
       (real = rootReal ∨ real.startsWith (Ideil.Core.Path.withSlash rootReal) = true) := by
-  simp [insideReal]
+  simp [insideReal, Ideil.Core.Path.within]
 
 end IdeilProofs.Project.Tree

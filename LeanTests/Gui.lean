@@ -116,6 +116,8 @@ import LeanTests.Library
 import LeanTests.DocsBooks
 import LeanTests.FX5Links
 import LeanTests.FX8
+import LeanTests.TreeWalks
+import LeanTests.TrustRecords
 import LeanTests.MessageCaret
 import LeanTests.EngineStartMessages
 import LeanTests.NoSettingsFolder
@@ -728,6 +730,30 @@ def main : IO UInt32 := units% do
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
   -- FX8 end
+  -- FX-TR2b begin
+  -- `IDEIL_WALKS_ONLY=1`: the tree walks' rules and the repository's `.git` behind a link alone;
+  -- `IDEIL_FXTR2B_ONLY=1`: those and the modules over the code they share (the walks, the trust
+  -- store and its hooks, the blueprint build's start, the product's hooks)
+  let fxtr2b := (← IO.getEnv "IDEIL_FXTR2B_ONLY").isSome
+  if (← IO.getEnv "IDEIL_WALKS_ONLY").isSome || fxtr2b then
+    LeanTests.TreeWalks.run ck
+    if fxtr2b then
+      LeanTests.TrustRecords.run ck
+      LeanTests.ProductBuild.run ck
+      LeanTests.WorkspaceTrust.run ck
+      LeanTests.TrustPrompt.run ck
+      LeanTests.FX8.run ck
+      LeanTests.FX5Links.run ck
+      B1Blueprint.run ck
+      B7Ready.run ck
+      B9Fresh.run ck
+      R6S5Resident.run ck
+      LeanTests.CodeSiteUi.run ck
+      LeanTests.SiteGenerator.run ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
+  -- FX-TR2b end
   coreChecks r  -- the checks of this file
   -- GUI layer checks (LeanTests/GuiFeatures.lean)
   GuiFeatures.run ck
@@ -893,6 +919,10 @@ def main : IO UInt32 := units% do
   -- TR9 begin
   LeanTests.ProductBuild.run ck  -- the product honours no test hook; the test build does
   -- TR9 end
+  -- FX-TR2b begin
+  LeanTests.TreeWalks.run ck  -- one set of rules for every tree walk; .git never reached
+  LeanTests.TrustRecords.run ck  -- trust records as agreed, git's subject, the terminal title
+  -- FX-TR2b end
   R6B2Helpers.run ck  -- the shared production helpers
   R6F6Home.run ck  -- one settings directory for every per-user file
   R6F6Fixes.run ck  -- the second QA pass's fixes

@@ -106,7 +106,8 @@ end TrustInfo
 
 /-- The reducer's view of workspace trust (see the module docstring). -/
 structure TrustView where
-  /-- Trust is on in this process (`IDEIL_TRUST` is not `off`); off, nothing is checked. -/
+  /-- Trust is on in this process (`Ideil.Project.Trust.mode` is not `off`, which only the test
+  build's `IDEIL_TRUST=off` makes it); off, nothing is checked. -/
   enabled : Bool := false
   /-- The workspace root the last root check was sent for (`""`: none). -/
   rootAsked : String := ""

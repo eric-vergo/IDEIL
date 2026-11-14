@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Rt.IO
+import Ideil.Rt.TestHooks
 
 /-!
 # The standalone web viewer for the terminal `ideil`
@@ -15,17 +16,19 @@ this module starts it with a pipe on its stdout and hands the lines to the termi
 
 `available` says whether a window can appear: `IDEIL_VIEWER` is not `off` (`force`: tests, no
 check but the binary), no `SSH_CONNECTION`, `launchctl managername` is `Aqua` (a GUI login
-session), and an `ideil-gui` binary exists (`IDEIL_GUI_BIN`, else beside the running executable,
-else `/Applications/IDEiL.app`). Otherwise the caller falls back to the browser.
+session), and an `ideil-gui` binary exists (the test build's `guiBin` hook, `IDEIL_GUI_BIN`; else
+beside the running executable, else `/Applications/IDEiL.app`). Otherwise the caller falls back to
+the browser.
 -/
 
 namespace Ideil.Project.Viewer
 
 open Ideil.Rt.IO
 
-/-- The viewer binary: `IDEIL_GUI_BIN`, `ideil-gui` beside this executable, or the installed app. -/
+/-- The viewer binary: the test build's `guiBin` hook (`IDEIL_GUI_BIN`, `Ideil.Rt.TestHooks`; the
+product reads none), `ideil-gui` beside this executable, or the installed app. -/
 def binary? : IO (Option System.FilePath) := do
-  if let some p ← getEnv "IDEIL_GUI_BIN" then
+  if let some p ← Ideil.Rt.TestHooks.get .guiBin then
     if p.isEmpty then return none
     return if ← fileExists p then some p else none
   let here ← try some <$> IO.appPath catch _ => pure none
@@ -41,7 +44,7 @@ def available : IO Bool := do
   let v ← getEnv "IDEIL_VIEWER"
   if v == some "off" then return false
   if (← binary?).isNone then return false
-  -- tests: a fake viewer (`IDEIL_GUI_BIN`) without the checks
+  -- tests: a fake viewer (the `guiBin` hook) without the checks
   if v == some "force" then return true
   if ((← getEnv "SSH_CONNECTION").getD "") != "" then return false
   let out ← try

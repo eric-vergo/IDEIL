@@ -10,6 +10,7 @@ import Ideil.Project.Session
 import Ideil.UI.BlueprintFresh
 import Ideil.Core.Hex
 import Ideil.Project.ConfigDir
+import Ideil.Project.Tree
 
 /-!
 # Blueprint freshness: the fingerprint and its cache
@@ -302,24 +303,18 @@ def statsPageOn (ws : Workspace) (genText : String) (flags : Array String) : IO 
 /-- The files the Project Stats page reads beyond the blueprint's modules (relative to `root`,
 sorted): the README, licence and `comparator.json` at the root, and every `.lean` file under it
 outside hidden directories (the page counts the lines of each, imported or not, and the
-Comparator challenge module is one that nothing imports). -/
-partial def statsInputs (root : System.FilePath) : IO (Array String) := do
+Comparator challenge module is one that nothing imports). The walk is `Tree.walkWith` with the
+page's own rules: hidden folders and every symbolic link left out (the page does not follow
+them), at most the workspace scan's 20000 files and 12 levels, so it ends on any tree. -/
+def statsInputs (root : System.FilePath) : IO (Array String) := do
   let names ← try Ideil.Rt.IO.listDir root catch _ => pure #[]
   let top := names.filter fun n =>
     let u := n.toUpper
     n == "comparator.json" || u.startsWith "README" || u.startsWith "LICENSE" ||
       u.startsWith "LICENCE" || u.startsWith "COPYING"
-  let rec walk (rel : String) (acc : Array String) : IO (Array String) := do
-    let dir := if rel.isEmpty then root else root / rel
-    let mut acc := acc
-    for n in ← (try Ideil.Rt.IO.listDir dir catch _ => pure #[]) do
-      if n.startsWith "." then continue
-      let r := if rel.isEmpty then n else s!"{rel}/{n}"
-      let some info ← (try some <$> Ideil.Rt.IO.stat (root / r) catch _ => pure none) | continue
-      if info.kind == .dir then acc ← walk r acc
-      else if info.kind == .file && n.endsWith ".lean" then acc := acc.push r
-    return acc
-  return (top ++ (← walk "" #[])).qsort (· < ·)
+  let (lean, _) ← Tree.walkWith root
+    { skipName := (·.startsWith "."), keepFile := (·.endsWith ".lean"), links := .none }
+  return (top ++ lean).qsort (· < ·)
 
 /-- The stat cache of the last computation per root (memory). -/
 initialize lastFiles : IO.Ref (Std.HashMap String (Std.HashMap String FileEntry)) ← IO.mkRef {}
@@ -620,21 +615,18 @@ def commit (ws : Workspace) (info : BlueprintInfo) (fp : Fingerprint) (flags : A
 
 /-! ## Site pages (what a rebuild changed) -/
 
-/-- Every `.html` file under `outDir` (relative paths) with its content hash; a symbolic link to a
-directory is not followed (`Ideil.Rt.IO.isRealDir`), so a link cycle cannot trap the walk. -/
-partial def pageHashes (outDir : System.FilePath) : IO (Array (String × UInt64)) := do
-  let out ← IO.mkRef #[]
-  let rec walk (rel : String) : IO Unit := do
-    let d : System.FilePath := if rel.isEmpty then outDir else outDir / rel
-    for n in ← (try Ideil.Rt.IO.listDir d catch _ => pure #[]) do
-      let r := if rel.isEmpty then n else s!"{rel}/{n}"
-      let p := outDir / r
-      if ← Ideil.Rt.IO.isRealDir p then walk r
-      else if n.endsWith ".html" then
-        if let some b ← (try some <$> Ideil.Rt.IO.readBytes p catch _ => pure none) then
-          out.modify (·.push (r, b.hash))
-  walk ""
-  return (← out.get).qsort (·.1 < ·.1)
+/-- Every `.html` file under `outDir` (relative paths) with its content hash, sorted by path. The
+walk is `Tree.walkWith`: a symbolic link to a directory is not followed and a linked page is read
+only when it lies inside `outDir`, so a link cycle cannot trap the walk and nothing outside the
+site is read; at most 200000 pages and 64 levels. -/
+def pageHashes (outDir : System.FilePath) : IO (Array (String × UInt64)) := do
+  let (pages, _) ← Tree.walkWith outDir
+    { keepFile := (·.endsWith ".html"), links := .files, cap := 200000, depthCap := 64 }
+  let mut out := #[]
+  for r in pages do
+    if let some b ← (try some <$> Ideil.Rt.IO.readBytes (outDir / r) catch _ => pure none) then
+      out := out.push (r, b.hash)
+  return out.qsort (·.1 < ·.1)
 
 /-- Pages whose hash differs, or that are only in one of the two lists. -/
 def changedPages (before after : Array (String × UInt64)) : Array String :=

@@ -16,8 +16,8 @@ e.g. `lake build ideil-gui ideil-test ideil-gui-test`.
 
 * `Ideil` (library): the editor, the runtime layer, the kernel and engine, projects. Its C shims
   (`c/ideil_term.c`, `c/ideil_pty.c`, `c/ideil_net.c`, `c/ideil_sys.c`, `c/ideil_signal.c`,
-  `c/ideil_errlog.c`, `c/ideil_flush.c`) form the static library `libideil_c`, which Lake links
-  into every executable of the package.
+  `c/ideil_errlog.c`, `c/ideil_flush.c`, `c/ideil_rmtree.c`) form the static library `libideil_c`,
+  which Lake links into every executable of the package.
 * `ideil`: the terminal editor and command line (`Main.lean`), the test build.
 * `ideil-engine`: the elaboration engine; the editor also starts it as a supervised worker
   (`--serve`).
@@ -247,7 +247,8 @@ def objcDepr : FetchM (Array String) := return (← objc) ++ #["-Wno-deprecated-
 def objcDeprLean : FetchM (Array String) := return (← objcDepr) ++ (← leanInc)
 /-- `objcDepr` and the elan directory name of the toolchain IDEiL is built with
 (`IDEIL_TOOLCHAIN_DIR`, e.g. `leanprover--lean4---v4.35.0`): the app's start-up puts that
-toolchain on `PATH` without asking elan when no `lean-toolchain` governs the folder. -/
+toolchain on `PATH` without asking elan (never in the opened document's folder, whose
+`lean-toolchain` elan's proxy would act on before any trust check). -/
 def objcDeprToolchain : FetchM (Array String) :=
   let dir := s!"leanprover--lean4---v{Lean.versionStringCore}"
   return (← objcDepr) ++ #[s!"-DIDEIL_TOOLCHAIN_DIR=\"{dir}\""]
@@ -281,6 +282,10 @@ c_objects leanInc
   -- a file's data, or a folder's entries, flushed to the disk itself (the recovery copies)
   | ideil_flush_o "ideil_flush.c"
   -- TR15 end
+  -- FX-TR2b begin
+  -- rm -r relative to open folder descriptors (`Ideil.Rt.IO.removeAll`)
+  | ideil_rmtree_o "ideil_rmtree.c"
+  -- FX-TR2b end
 
 c_objects leanDepr
   | ideil_sys_o "ideil_sys.c"  -- POSIX file, process and clock wrappers (`Ideil.Rt.IO`)
@@ -319,7 +324,8 @@ extern_lib libideil_c pkg := do
   let o8 ← ideil_qos_o.fetch
   let o9 ← ideil_rtcheck_o.fetch
   let o10 ← ideil_flush_o.fetch
-  buildStaticLib (pkg.staticLibDir / name) #[o, o2, o3, o4, o5, o6, o7, o8, o9, o10]
+  let o11 ← ideil_rmtree_o.fetch
+  buildStaticLib (pkg.staticLibDir / name) #[o, o2, o3, o4, o5, o6, o7, o8, o9, o10, o11]
 
 /-! ## Lean libraries and executables -/
 
@@ -940,6 +946,10 @@ test_libs
   -- FX8 begin
   | FX8Tests FX8  -- links in the workspace scan, shown names, delete dialogs
   -- FX8 end
+  -- FX-TR2b begin
+  | TreeWalksTests TreeWalks  -- one set of rules for every tree walk; the repository's .git
+  | TrustRecordsTests TrustRecords  -- trust records as agreed, git's subject, the terminal title
+  -- FX-TR2b end
   -- FX-TR2a begin
   | UnsavedWorkTests UnsavedWork  -- unsaved work never lost without a word: quit, restore, delete
   -- FX-TR2a end

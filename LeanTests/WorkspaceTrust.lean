@@ -164,7 +164,9 @@ def storeText (check : Check) : IO Unit := do
     (t1 == "/a/b\n" && t2 == t1 && t3 == "/x\n/y\n") s!"{t1.quote} {t2.quote} {t3.quote}"
   let r := TrustStore.remove "# c\n/a\n/a/b\n/a\n" "/a"
   check "TR6 remove: exactly that record, other lines kept" (r == "# c\n/a/b\n") r.quote
-  let m (e : Option String) (on : Bool) := TrustMode.of e (some "/h") on
+  let m (e : Option String) (on : Bool) := TrustMode.of e (some "/h") on (offAllowed := true)
+  check "TrustMode.of: off is refused unless the caller allows it (the default fails closed)"
+    (TrustMode.of (some "off") (some "/h") true == .store (some "/h/trust")) ""
   check "TR6 IDEIL_TRUST: off; an absolute file; unset or empty follows the default"
     (m (some "off") true == .off && m (some "/t/f") false == .store (some "/t/f") &&
      m none false == .off && m (some "") false == .off && m none true == .store (some "/h/trust") &&

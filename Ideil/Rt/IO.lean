@@ -91,6 +91,10 @@ link itself, not what it names). -/
 @[extern "ideil_sys_rename"] opaque sysRename (src dst : @& String) : IO UInt64
 /-- The C binding of directory listing: the entry names, without `.` and `..`. -/
 @[extern "ideil_sys_list_dir"] opaque sysListDir (path : @& String) : IO (Array String)
+/-- The C binding of `removeAll` (`c/ideil_rmtree.c`): `path` unlinked when it is not a real
+directory, else emptied relative to its open descriptor (`openat` with `O_NOFOLLOW`, `fstatat`,
+`unlinkat`) and removed; at most 100 levels of folders. -/
+@[extern "ideil_sys_remove_tree"] opaque sysRemoveTree (path : @& String) : IO Unit
 /-- The C binding of `pipe(2)`: `(read end << 32) | write end`, both close-on-exec. -/
 @[extern "ideil_sys_pipe"] opaque sysPipe : IO UInt64
 /-- The C binding of `posix_spawnp` (`c/ideil_spawn.c`): `argv` (`argv[0]` looked up on `PATH`),
@@ -321,13 +325,11 @@ def remove (p : System.FilePath) : IO Unit := do
 
 /-- `rm -r` that never follows a symbolic link: a link anywhere in the tree, `p` itself included,
 is unlinked and nothing behind it is touched (a link to a folder outside `p`, to a file, a
-dangling link, a link cycle). Only a real directory (`lstat`) is listed and descended into, so
-the removal never leaves `p`. -/
-partial def removeAll (p : System.FilePath) : IO Unit := do
-  if (← lstat p).kind == .dir then
-    for e in ← listDir p do removeAll (p / e)
-    discard <| sysRmdir p.toString
-  else discard <| sysUnlink p.toString
+dangling link, a link cycle). Every step below `p` is taken relative to the open descriptor of
+the folder it is in (`sysRemoveTree`), never by a path from the top, so a folder another process
+swaps for a link while the removal runs cannot send it out of `p`: only `p`'s own path is resolved.
+Folders nested more than 100 levels deep are refused (the error names `p`). -/
+def removeAll (p : System.FilePath) : IO Unit := sysRemoveTree p.toString
 
 /-- Rename `src` to `dst`. -/
 def rename (src dst : System.FilePath) : IO Unit :=

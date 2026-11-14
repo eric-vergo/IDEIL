@@ -263,10 +263,9 @@ def FS.disk : FS IO where
   read := readBytes
 
 /-- Whether the real path `p` lies inside the real root `root` (the root itself included):
-textual, on paths whose links are already resolved (`Path.withSlash`, so `/site2` is not inside
-`/site`). -/
-def inside (root p : System.FilePath) : Bool :=
-  p == root || p.toString.startsWith (Ideil.Core.Path.withSlash root.toString)
+textual, on paths whose links are already resolved (`Ideil.Core.Path.within`, so `/site2` is not
+inside `/site`). -/
+def inside (root p : System.FilePath) : Bool := Ideil.Core.Path.within root.toString p.toString
 
 /-- Where a path below the root lands, links resolved. -/
 inductive Located where

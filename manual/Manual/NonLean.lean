@@ -130,6 +130,16 @@ file := "Terminal-and-system-shims-C"
   and fsync on a descriptor are POSIX and Darwin calls the toolchain does not reach; when to call
   it is Lean's. Licence: Apache-2.0. Defines `ideil_fd_flush_to_disk`.
 
+: `c/ideil_rmtree.c` (code)
+
+  rm -r for Ideil.Rt.IO.removeAll, every step relative to an open directory descriptor (open with
+  `O_NOFOLLOW`, fstatat without following, fdopendir, unlinkat), so a folder swapped for a symbolic
+  link while the removal runs cannot redirect it out of the tree; a link is unlinked, never
+  followed; at most 100 levels of folders. Why not Lean: C: the toolchain's IO.FS.removeDirAll
+  follows paths from the top and is barred from `Ideil/Rt`/; openat, fstatat, fdopendir and
+  unlinkat have no Lean binding; `c/ideil_sys.c` had no room under the 100-line rule. Licence:
+  Apache-2.0. Defines `clear`, `remove_at`, `ideil_sys_remove_tree`.
+
 : `c/ideil_rtcheck.c` (code)
 
   What the shared-runtime worker's check needs (Ideil.Rt.SharedRuntime): the sha256 of a file, read
@@ -828,6 +838,15 @@ file := "Build-bundle-and-gate-scripts"
   Lean: a gate over plain source text that must run without a build. Licence: Apache-2.0. Defines
   `code_lines`, `launchers`, `through`, `test_mains`, `main_ok`, `check`, `selftest`, `main`.
 
+: `scripts/walk-check.py` (code)
+
+  Walk gate: every recursive walk of IDEiL's folders goes through the one tree walk
+  (Ideil.Project.Tree.walkWith); every place in the product's sources that lists a directory is
+  named with its kind and reason, a one-level site may not be recursive, and a named site that no
+  longer lists fails. Why not Lean: Python, not Lean: a gate over plain source text that must run
+  without a build. Licence: Apache-2.0. Defines `strip_lean`, `lean_decls`, `lean_sites`,
+  `c_sites`, `recursive`, `scan`, `check`, `selftest`, `main`.
+
 : `scripts/product-check.sh` (code)
 
   The product build honours no test hook (SECURITY S-12): `static` finds no hook variable's name,
@@ -964,8 +983,7 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   IDEiL.app's start-up, on the main thread before the Lean thread (from `ideil_gui_entry`,
   `c/ideil_gui_main.c`). Why not Lean: Objective-C (ARC): the open-document event and the alert are
   Cocoa API, and LaunchServices delivers the document to the process it started. Licence:
-  Apache-2.0. Defines `output`, `governed`, `setupPath`, `noToolchain`,
-  `ideil_gui_cocoa_prelaunch`, `IdeilLaunch`.
+  Apache-2.0. Defines `setupPath`, `noToolchain`, `ideil_gui_cocoa_prelaunch`, `IdeilLaunch`.
 
 : `c/ideil_gui_ct.m` (code)
 

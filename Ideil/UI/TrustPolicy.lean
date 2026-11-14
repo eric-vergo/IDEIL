@@ -14,8 +14,8 @@ bridge's start path), so that properties of them can be stated and proved on the
 
 **The state** (`Trust`, in `Ideil.UI.TrustState`). A folder (or a loose file) is `trusted` when
 the user said so (a record in the trust store), `restricted` when trust is switched on and there
-is no record, and `unchecked` when trust is switched off (`IDEIL_TRUST=off`): everything then runs
-as it did before trust existed.
+is no record, and `unchecked` when trust is switched off (`IDEIL_TRUST=off`, honoured by the test
+build only): everything then runs as it did before trust existed.
 
 **The effects** (`Effect`, `Cmd.effect`, `AppJob.effect`). Every command the reducer can emit is
 classified by the most a run of it can start. Five effects run code the folder chooses: `git`
@@ -36,9 +36,10 @@ tree, the editor, highlighting, search, Markdown, images, the text outline and t
 
 **The store** (`TrustStore`). One canonical real path per line; a record covers that path and
 everything below it (`TrustStore.covers`), so a folder record covers its files and a file record
-covers only that file. `TrustMode.of` reads `IDEIL_TRUST`: `off`, an absolute file, or unset (the
-default). A value that is neither `off` nor an absolute path is not ignored: trust is then on
-with no record at all, so a mistyped setting never trusts everything.
+covers only that file. `TrustMode.of` reads the test build's `IDEIL_TRUST` (the product passes
+none): `off`, an absolute file, or unset (the default, the settings folder's file). A value that
+is neither `off` nor an absolute path is not ignored: trust is then on with no record at all, so
+a mistyped setting never trusts everything.
 
 ## References
 
@@ -176,7 +177,7 @@ def AppJob.refusedAnswer : AppJob → Option AppMsg
 
 /-! ## The store -/
 
-/-- Where the trust records are, from `IDEIL_TRUST`. -/
+/-- Where the trust records are (`TrustMode.of`). -/
 inductive TrustMode where
   /-- Trust is switched off: every folder is `unchecked`. -/
   | off
@@ -184,13 +185,14 @@ inductive TrustMode where
   | store (file? : Option System.FilePath)
 deriving Repr, BEq, Inhabited
 
-/-- The mode for `IDEIL_TRUST` = `env?`, the settings directory `dir?` and the default `onByDefault`
-(whether trust is on when the variable is unset or empty): `off` when `offAllowed` (the test
-build, `Ideil.Rt.TestHooks.trustOffAllowed`), else as unset; an absolute path, that file; unset
-or empty, `<dir>/trust` when on by default, else `off`; any other value, on with no file (fail
-closed). -/
+/-- The mode for the test build's `IDEIL_TRUST` = `env?` (`none` in the product), the settings
+directory `dir?` and the default `onByDefault` (whether trust is on when the variable is unset or
+empty): `off` only when `offAllowed` (the test build, `Ideil.Rt.TestHooks.trustOffAllowed`), else
+as unset; an absolute path, that file; unset or empty, `<dir>/trust` when on by default, else
+`off`; any other value, on with no file (fail closed). `offAllowed` defaults to `false`, so a
+caller that does not pass it never switches trust off. -/
 def TrustMode.of (env? : Option String) (dir? : Option System.FilePath) (onByDefault : Bool)
-    (offAllowed : Bool := true) : TrustMode :=
+    (offAllowed : Bool := false) : TrustMode :=
   match env? with
   | some "off" => if offAllowed then .off else byDefault
   | some v =>
@@ -229,13 +231,31 @@ def decide (mode : TrustMode) (entries : Array String) (p : String) : Trust :=
   | .off => .unchecked
   | .store _ => if covers entries p then .trusted else .restricted
 
-/-- The file's text with record `p` added (unchanged when a record is already exactly `p`). -/
+/-- The line that records `p`: `p` without its trailing `/`s, and `/` for the root (which reads
+back as the record `""` that covers every absolute path, as a hand-written `/` line does). -/
+def lineOf (p : String) : String :=
+  let q := dropSlashes p
+  if q.isEmpty then "/" else q
+
+/-- Whether path `p` can be recorded so that its line reads back as exactly its record: absolute,
+no control character (C0, DEL or C1: a line break would make two records of it) and no blank at an
+edge (`entry?` trims those, which would record a sibling). A path that is not recordable is never
+written (`add`), so a record never names a folder the user did not agree to. -/
+def recordable (p : String) : Bool :=
+  p.startsWith "/" &&
+    !p.any (fun c => c.toNat < 0x20 || (c.toNat ≥ 0x7f && c.toNat < 0xa0)) &&
+    entry? (lineOf p) == some (dropSlashes p)
+
+/-- The file's text with record `p` added (unchanged when a record is already exactly `p`, and
+when `p` is not `recordable`). -/
 def add (text p : String) : String :=
+  if !recordable p then text else
+  let line := lineOf p
   let p := dropSlashes p
   if (parse text).contains p then text
   else
     let base := if text.isEmpty || text.endsWith "\n" then text else text ++ "\n"
-    base ++ p ++ "\n"
+    base ++ line ++ "\n"
 
 /-- The file's text without the record lines that are exactly `p`; other lines are kept. -/
 def remove (text p : String) : String :=

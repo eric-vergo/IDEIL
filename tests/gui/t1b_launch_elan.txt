@@ -1,0 +1,6 @@
+# IDEiL.app opened on a folder whose lean-toolchain names a toolchain that is not installed (tests/gui/t1b.sh flow
+# launch-elan): the app starts on the folder, untrusted, and quits; the runner then checks the stubs' log: the
+# start-up never ran elan's `lean` (or `lake`, `elan`) in that folder.
+resize 120 36
+wait 1500
+quit
