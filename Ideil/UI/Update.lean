@@ -415,8 +415,9 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   -- CSI Z
   | .key .tab m => if m.shift && !s.termCaptures then (s, #[]) else s.keyEvent .tab m
   | .key k m => s.keyEvent k m
-  -- with recovery copies kept: quit at once, never held up by a dialog (`closeRequestQuit`)
-  | .closeRequest => s.closeRequestQuit.getD (s.updateKey (.ctrl 'q'))
+  -- with recovery copies kept: quit at once, never held up by a dialog (`closeRequestQuit`);
+  -- without: the quit key, after a dialog without an answer for it closed (`closeRequestDialog`)
+  | .closeRequest => s.closeRequestQuit.getD (s.closeRequestDialog.updateKey (.ctrl 'q'))
   | .resize cols rows => (s.closeMenu.resize cols rows, #[.redraw])  -- the menu closes
   | .tick now =>
     let s := s.dragAutoScroll  -- a selection drag held past the text's edge keeps scrolling

@@ -210,6 +210,17 @@ def closeRequestQuit (s : State) : Option (State × Array Cmd) :=
                    overlay := none }, #[.quit])
   else none
 
+/-- What a close request does to an open dialog before the quit key runs: the quit question keeps
+its own `Ctrl-Q` (it then quits without saving); any other dialog (the trust prompt, a delete or
+tab-close question) closes without an answer, as a menu command closes it, so the request is never
+swallowed by a dialog that has no answer for `Ctrl-Q`. -/
+def closeRequestDialog (s : State) : State :=
+  match s.dialog? with
+  | some d =>
+    if (d.keyButton? (.ctrl 'q')).isSome then s
+    else { s with overlay := none, mode := .normal, message := "" }
+  | none => s
+
 end State
 
 end Ideil.UI
