@@ -13,9 +13,8 @@ Run from `LeanTests/Gui.lean`'s `main` (`IDEIL_TX6_ONLY=1`: these checks alone;
 `docs/decisions/WP7-TX6-pane-math.md`):
 
 1. **infoview**: a message's inline formula is drawn by LeAnTeX over its cells, a display formula is
-   a block of its rows; a formula LeAnTeX rejects shows its source (engine `lean`) or goes to KaTeX
-   (`auto`); the engine `katex` asks KaTeX for every one; the terminal shows the text as it is;
-   a theme change recolours them in the same frame.
+   a block of its rows; a formula LeAnTeX rejects shows its source; the terminal shows the text as
+   it is; a theme change recolours them in the same frame.
 2. **hover**: a docstring's formulas are inline boxes on the text's baseline, a line as high as its
    tallest formula, a display formula a centred block, drawn as glyph ops inside the box with their
    masks for the shell; recoloured in the same frame; a formula LeAnTeX rejects shows its source.
@@ -37,10 +36,9 @@ open LeanTests.Support (Check)
 
 private def has (s sub : String) : Bool := (s.splitOn sub).length > 1
 
-/-- A GUI state (pixel chrome, the math preview on, engine `engine`) with the infoview shown on
-`msgs` at line 0. -/
-def infoState (msgs : Array String) (engine : MathEngine := .lean) : State :=
-  let s := LeanTests.TexBackend.lean "def a := 1\ndef b := 2" engine
+/-- A GUI state (pixel chrome, the math preview on) with the infoview shown on `msgs` at line 0. -/
+def infoState (msgs : Array String) : State :=
+  let s := LeanTests.TexBackend.lean "def a := 1\ndef b := 2"
   let diags := msgs.map fun m =>
     ({ start := ⟨0, 0⟩, stop := ⟨0, 3⟩, severity := .info, message := m } : Diag)
   R6B5aHit.run1 (s.setDiagnostics diags) .toggleInfoview
@@ -68,18 +66,11 @@ private def infoChecks (check : Check) : IO Unit := do
   let blk := fs.find? (·.place == 2)
   check "infoview: the display formula takes rows of its own (its laid-out height)"
     (blk.any (·.h ≥ 2)) s!"{blk.map (·.h)}"
-  -- a formula LeAnTeX rejects: its source (engine `lean`), KaTeX's bitmap asked (`auto`)
+  -- a formula LeAnTeX rejects: its source
   let bad := "broken $\\frac{a}$ here and $y$"
   let sl := infoState #[bad]
-  check "infoview: a formula LeAnTeX rejects shows its source, the others drawn (engine lean)"
-    ((rowText sl).any (has · "$\\frac{a}$") && (infoFormulas sl).size == 1 &&
-      sl.mathRequests.2.isEmpty) s!"{rowText sl}"
-  let sa := infoState #[bad] (engine := .auto)
-  check "infoview: with `auto` it goes to KaTeX, as in the editor"
-    (sa.mathRequests.2.map (·.tex) == #["\\frac{a}"]) s!"{sa.mathRequests.2.map (·.tex)}"
-  let sk := infoState #[msg] (engine := .katex)
-  check "infoview: the engine katex asks KaTeX for every formula, LeAnTeX draws none"
-    (sk.mathRequests.2.size == 2 && (infoFormulas sk).isEmpty) s!"{sk.mathRequests.2.size}"
+  check "infoview: a formula LeAnTeX rejects shows its source, the others drawn"
+    ((rowText sl).any (has · "$\\frac{a}$") && (infoFormulas sl).size == 1) s!"{rowText sl}"
   -- the terminal: the message as it is
   let st := { s with pxGeom := none }
   let plain := (Infoview.messageLines s.theme
@@ -112,7 +103,7 @@ def mathDoc : String :=
 
 /-- The scene of `PaneScroll` with a mouse hover on `doc` (its link row when `link`). -/
 def hoverScene (doc : String) (link : Bool := true) (s0 : State := PaneScroll.base) : State :=
-  let s0 := { s0 with mathPreview := true, mathEngine := .lean }
+  let s0 := { s0 with mathPreview := true }
   let h := Hover.ofAnswer { signature := "oddSum (n : Nat) : Nat", doc } ⟨0, 4⟩ (byMouse := true)
   R6B5aHit.settle { s0 with hover? := some { h with gotoAnchor := link } }
 
@@ -126,15 +117,14 @@ def flowText (f : PxHover.Flow) : String :=
     | .text x y t z _ wt => s!"t{x},{y},{t},{z},{wt}"
     | .rect x y w h _ r => s!"r{x},{y},{w},{h},{r}"
     | .rule y => s!"h{y}"
-    | .formula x y z c => s!"f{x},{y},{z.width},{z.ascent},{z.descent},{z.ops.size},{c}"
-    | .image x y k w h c => s!"i{x},{y},{k},{w},{h},{c}")
+    | .formula x y z c => s!"f{x},{y},{z.width},{z.ascent},{z.descent},{z.ops.size},{c}")
 
 private def hoverChecks (check : Check) : IO Unit := do
   let s := hoverScene mathDoc
   let some hg := PxHover.hoverGeo? s | check "hover: geometry" false ""; return
   let fs := formulaItems hg.flow
   check "hover: the docstring's formulas laid out by LeAnTeX (inline, tall, display)"
-    (fs.size ≥ 14 && fs.any (·.2.2.2) && hg.flow.formulas.size == fs.size) s!"{fs.size}"
+    (fs.size ≥ 14 && fs.any (·.2.2.2)) s!"{fs.size}"
   -- the tall fraction's line is higher than the same line with a short formula, its text lower
   let lineOf (f : String) : Option (Nat × Nat) := do
     let g ← PxHover.hoverGeo? (hoverScene s!"The sum, with {f} in a line.")
@@ -279,7 +269,7 @@ private def cacheChecks (check : Check) : IO Unit := do
       flowText (PxHover.contents sh p.geom { h with doc := "other $y$" } w)) ""
   -- the preview: at its width the render's rows, at any other a fresh layout
   let md := "\n".intercalate ((List.range 300).map fun i => s!"- item {i} with $x_{i}$ in it")
-  let sp := LeanTests.TexBackend.lean md .lean "/w/n.md"
+  let sp := LeanTests.TexBackend.lean md "/w/n.md"
   let (sp, _) := sp.openPreview false
   let sp := R6B5aHit.settle sp
   let d := sp.cur
@@ -365,7 +355,7 @@ private def timingRun : IO Unit := do
   let without := String.intercalate "\n\n" ((List.range 10).map fun i =>
     s!"Paragraph {i}: the value a{i} over b plus {i} is used here.")
   let opened (doc : String) : State :=
-    let s := { PaneScroll.base with mathPreview := true, mathEngine := .lean }
+    let s := { PaneScroll.base with mathPreview := true }
     let h := Hover.ofAnswer { signature := "f (n : Nat) : Nat", doc } ⟨0, 4⟩ (byMouse := true)
     { s with hover? := some h }
   -- a fresh state each run: the formulas' layouts too (the first time they are seen)

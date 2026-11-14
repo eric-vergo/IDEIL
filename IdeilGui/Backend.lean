@@ -6,7 +6,6 @@ import Ideil.Term.Screen
 import Ideil.Term.Input
 import Ideil.UI.Event
 import Ideil.UI.UiText
-import Ideil.UI.MathImg
 
 /-!
 # The GUI backend interface
@@ -138,8 +137,7 @@ structure Backend where
   pollOpen : IO (Array String) := pure #[]
   /-- Forget the stored images. -/
   imageClear : IO Unit := pure ()
-  /-- Store one image (a file or a keyed bitmap); the backend draws all stored ones over every
-  frame. -/
+  /-- Store one image file's draw; the backend draws all stored ones over every frame. -/
   drawImage : ImageDraw → IO Unit := fun _ => pure ()
   /-- Show tab `id`'s web view over the rect `x y w h` (window points, top-left origin); the first
   call creates it and loads `url`, later calls only move it (navigation: `webViewLoad`). -/
@@ -310,14 +308,6 @@ structure Backend where
   /-- The directory of KaTeX's fonts (`KaTeX_Main-Regular.woff2`, …) that formulas LeAnTeX lays
   out are drawn in (`""`: none, the glyphs fall back to the UI font). -/
   mathFonts : IO String := pure ""
-  /-- The math renderer is there (KaTeX found, not `IDEIL_KATEX=off`); the loop asks once. -/
-  mathAvailable : IO Bool := pure false
-  /-- Queue formula `tex` (inline or `display`, `sizePt`, ink `rgba` 0xRRGGBBAA) to be rendered as
-  the bitmap `key`; never blocks (a key the backend still holds answers at the next poll). -/
-  mathRender : (key tex : String) → (display : Bool) → (sizePt : Nat) → (rgba : UInt32) → IO Unit :=
-    fun _ _ _ _ _ => pure ()
-  /-- The answers since the last call. -/
-  mathPoll : IO (Array Ideil.UI.MathResult) := pure #[]
   /-- The theme's palette (`IdeilGui.Palette`, `0xRRGGBBAA` words: default text, default
   background = the clear colour, cursor, decoration line, then the 16 ANSI colours), set before a
   frame when it changed. -/

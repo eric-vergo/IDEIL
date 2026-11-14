@@ -9,6 +9,7 @@ import Ideil.Core.PathFill
 import Ideil.Core.CssColor
 import Ideil.Lang.TexUnicode
 import LeanTests.R6M2Math
+import LeanTests.V3Chrome
 import LeanTests.Support
 
 /-!
@@ -23,12 +24,11 @@ Formulas laid out in Lean by LeAnTeX and drawn as the GUI's chrome ops (run from
 2. CSS colours (`Ideil.Core.CssColor`).
 3. Display-list items as ops (`TexMath`): glyphs in KaTeX's faces at scaled positions, rules,
    paths as masks, mirrored material, colours, errors as KaTeX's messages, stacked lines.
-4. The reducer: with the engine `auto` a formula LeAnTeX lays out takes its cells at once and is
-   never asked of KaTeX; one it rejects, or with a glyph it has no metrics for, goes to KaTeX; the
-   engine `lean` shows LeAnTeX's message; `katex` the bitmaps; the Markdown preview's formulas.
+4. The reducer: a formula LeAnTeX lays out takes its cells at once, one with a glyph KaTeX's
+   fonts lack too; one it rejects shows its source and KaTeX's message; the counts; the terminal;
+   the Markdown preview's formulas.
 5. The frame: formulas placed on the row's baseline, on whole device pixels, in the ink of the
-   theme (a theme change recolours them in the same frame); the bitmap path keeps a formula's
-   previous picture while the one for a new ink is on its way.
+   theme (a theme change recolours them in the same frame).
 6. The stub shell: masks filled once and stored (`mem put`), drawn as `ui bitmap`; the twenty
    faces registered from the fonts directory.
 7. Cost: `prepareFrame` lays out only what is on screen (a long document costs what a short one
@@ -167,7 +167,7 @@ private def opsChecks (check : Check) : IO Unit := do
   match TexMath.layout "\\frac{a}" false, TexMath.layout "x^2" false with
   | .error e, .ok l =>
     check "ops: a formula KaTeX rejects gives KaTeX's message; a good one has exact glyphs"
-      (e.startsWith "KaTeX parse error:" && l.exact) e
+      (e.startsWith "KaTeX parse error:" && l.missing.isEmpty) e
   | _, _ => check "ops: errors" false ""
   match opsOf "a \\\\ b" with
   | some z =>
@@ -184,9 +184,9 @@ private def opsChecks (check : Check) : IO Unit := do
 
 /-! ## 4. The reducer -/
 
-/-- A pixel-chrome GUI state on `txt` with the math preview on and engine `engine`. -/
-def lean (txt : String) (engine : MathEngine := .auto) (path : String := "/w/M.lean") : State :=
-  R6M2Math.gui txt path (engine := engine)
+/-- A pixel-chrome GUI state on `txt` with the math preview on. -/
+def lean (txt : String) (path : String := "/w/M.lean") : State :=
+  R6M2Math.gui txt path
 
 private def src : String :=
   "-- the square $x^2$ here\n-- broken $\\frac{a}$ there\n/-- a block\n$$\\sum_i i$$ -/\ndef a := 1"
@@ -194,41 +194,32 @@ private def src : String :=
 private def reducerChecks (check : Check) : IO Unit := do
   let s := lean src
   let sp0 := (s.cur.math.on 0)[0]!
-  check "auto: a formula LeAnTeX lays out is drawn at once, never asked of KaTeX"
-    ((s.mathShown? sp0) matches some (.tex ..) &&
-      !(s.mathRequests.2.any (·.tex == "x^2"))) s!"{s.mathRequests.2.map (·.tex)}"
-  check "auto: its cells come from its laid-out width (`x²` is two cells' worth)"
+  check "reducer: a formula LeAnTeX lays out is drawn at once" (s.mathShown? sp0).isSome ""
+  check "reducer: its cells come from its laid-out width (`x²` is two cells' worth)"
     (s.mathCells sp0 == 2 && (s.lineMap 0).cells < "-- the square $x^2$ here".length)
     s!"{s.mathCells sp0}"
-  check "auto: a formula LeAnTeX rejects goes to KaTeX"
-    (s.mathRequests.2.map (·.tex) == #["\\frac{a}"]) s!"{s.mathRequests.2.map (·.tex)}"
+  let sp1 := (s.cur.math.on 1)[0]!
+  check "reducer: a formula LeAnTeX rejects shows its source and KaTeX's message"
+    ((s.mathShown? sp1).isNone && (s.mathError? sp1).any (·.startsWith "KaTeX parse error") &&
+      (s.lineMap 1).cells == "-- broken $\\frac{a}$ there".length) s!"{s.mathError? sp1}"
   let sb := (s.cur.math.on 3).find? (·.display)
-  check "auto: a display block takes the rows of its laid-out height"
-    (sb.any fun sp => s.mathBlockRows sp == 2 && (s.mathShown? sp) matches some (.tex ..)) ""
+  check "reducer: a display block takes the rows of its laid-out height"
+    (sb.any fun sp => s.mathBlockRows sp == 2 && (s.mathShown? sp).isSome) ""
   let sn := lean "-- $\\text{ж}$ and $y$"
-  check "auto: a glyph LeAnTeX has no metrics for (another script) goes to KaTeX"
-    (sn.mathRequests.2.map (·.tex) == #["\\text{ж}"]) s!"{sn.mathRequests.2.map (·.tex)}"
-  let sl := lean src (engine := .lean)
-  let sp1 := (sl.cur.math.on 1)[0]!
-  check "lean: nothing is asked of KaTeX; LeAnTeX's message on a formula it rejects"
-    (sl.mathRequests.2.isEmpty && (sl.mathError? sp1).any (·.startsWith "KaTeX parse error"))
-    s!"{sl.mathError? sp1}"
-  check "lean: the counts (the probe's `math`)" (sl.mathCounts == (2, 0, 1)) s!"{sl.mathCounts}"
-  let sk := lean src (engine := .katex)
-  check "katex: every formula on screen is asked of KaTeX"
-    (sk.mathRequests.2.size == 3 && sk.texCache.isEmpty) s!"{sk.mathRequests.2.size}"
+  check "reducer: a formula with a glyph KaTeX's fonts lack (another script) is drawn too"
+    ((sn.cur.math.on 0).all fun sp => (sn.mathShown? sp).isSome) ""
+  check "reducer: the counts (the probe's `math`)" (s.mathCounts == (2, 1)) s!"{s.mathCounts}"
   check "terminal: no LeAnTeX (no pixel geometry), the approximation"
-    (!({ s with pxGeom := none }).mathLeanOn) ""
-  check "engine: IDEIL_MATH_ENGINE" (MathEngine.ofEnv (some "lean") == .lean &&
-    MathEngine.ofEnv (some "katex") == .katex && MathEngine.ofEnv none == .auto) ""
+    (!({ s with pxGeom := none }).mathLeanOn &&
+      ({ s with pxGeom := none }).mathCells sp0 == placeholderCells sp0) ""
   -- the Markdown preview
   let md := lean "a $x^2$ b\n\n$$\\int_0^1 f$$\n" (path := "/w/n.md")
   let (md, _) := md.openPreview false
   let md := md.prepareFrame
   let fr := R6M2Math.frame md
-  check "preview: its formulas laid out once after the render, drawn without KaTeX"
-    (md.cur.md.texWarm && md.mathRequests.2.isEmpty &&
-      (render md md.cols md.rows).formulas.size == 2 && fr.chrome.any (· matches .glyph ..))
+  check "preview: its formulas laid out once after the render and drawn"
+    (md.cur.md.texWarm && (render md md.cols md.rows).formulas.size == 2 &&
+      fr.chrome.any (· matches .glyph ..))
     s!"{(render md md.cols md.rows).formulas.size}"
 
 /-! ## 5. The frame -/
@@ -255,26 +246,12 @@ private def frameChecks (check : Check) : IO Unit := do
   let base : Int := row0.y * 100 + (g.cellH / 2 + g.fontPt * 35 : Nat)
   check "frame: an inline formula's baseline is the row's text baseline"
     (gs.any fun | .glyph _ y 'x' .. => (y - base).natAbs ≤ 50 | _ => false) s!"{base}"
-  -- a theme change recolours the formulas in the same frame, nothing asked
+  -- a theme change recolours the formulas in the same frame
   let light := (s.setTheme ThemeSpec.light2026).prepareFrame
   let gl := glyphOps (R6M2Math.frame light)
   check "recolour: a theme change recolours LeAnTeX's formulas in the same frame"
     (gl.size == gs.size && light.theme.editor.fg != s.theme.editor.fg &&
-      gl.all (fun | .glyph _ _ _ _ _ c _ _ => c == light.theme.editor.fg | _ => false) &&
-      !(light.mathRequests.2.any (·.tex == "x^2"))) ""
-  -- the bitmap path: the old picture stays until the one for the new ink arrives
-  let k := lean "-- the square $x^2$ here" (engine := .katex)
-  let (k, _) := R6M2Math.answer k
-  let sp := (k.cur.math.on 0)[0]!
-  let old := k.mathReadyKey? sp
-  let kl := (k.setTheme ThemeSpec.light2026).prepareFrame
-  let (kl, rq) := kl.mathRequests
-  check "recolour: a KaTeX bitmap for the new ink is asked, the old picture shown meanwhile"
-    (old.isSome && rq.size == 1 && kl.mathReadyKey? sp == old &&
-      (R6M2Math.mems (R6M2Math.frame kl)).size == 1) s!"{old} {kl.mathReadyKey? sp}"
-  let (kl2, _) := (kl.mathResults (rq.map fun q => Stub.stubMath q.key q.tex q.display), ())
-  check "recolour: once it arrives the new picture is shown"
-    (kl2.mathReadyKey? sp == some rq[0]!.key) ""
+      gl.all (fun | .glyph _ _ _ _ _ c _ _ => c == light.theme.editor.fg | _ => false)) ""
 
 /-! ## 6. The stub shell -/
 
@@ -323,7 +300,7 @@ private def costChecks (check : Check) : IO Unit := do
   let body := (List.range 140).map fun i =>
     s!"-- $\\alpha_\{{i}}$ $x^2$ $\\beta$ $\\sqrt\{z}$ $a+b$ $c_1$ $\\gamma$ $\\frac\{1}\{2}$ \
       $e^x$ $\\pi$ $y$ $k$"
-  let big := R6M2Math.gui ("\n".intercalate body) (engine := .auto)
+  let big := R6M2Math.gui ("\n".intercalate body)
   let big := { big with pxGeom := big.pxGeom.map fun g => { g with winW := 2560, winH := 1400 } }
   let (cols, rows) := PxFrame.gridFor big big.pxGeom.get!
   let big := ({ big with cols, rows }.setBuf (big.buf.setCursor ⟨0, 2⟩)).prepareFrame

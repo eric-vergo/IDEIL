@@ -257,15 +257,19 @@ def follow (check : Check) : IO Unit := do
   check "pixel scroll: the sliders keep their tracks; the editor's thumb follows the part of a row"
     (sl0.map (·.band) == sl7.map (·.band) && mono &&
       (ys.head?.join.map (·.y)) != (ys.getLast?.join.map (·.y))) s!"{ys.map (·.map (·.y))}"
-  -- the formula images follow, their clip stays the text area
+  -- the formulas follow, their clip stays the text area
   let m0 := R6B5aHit.mathScene 1440 900
   let m7 := by_ m0 7
-  let i0 := (frameOf m0).images
-  let i7 := (frameOf m7).images
-  let follows := i0.size > 0 && (i0.zip i7).all fun (a, b) =>
-    a.src == b.src && b.y + 7 == a.y && a.x == b.x && a.clip == b.clip
-  check "pixel scroll: the formula images move up with the text, clipped to the text area"
-    (follows && m7.scrollSub == 700) s!"{i0.size} {i7.size} {m7.scrollSub}"
+  let glyphs (s : State) : Array (Int × Int × Char) :=
+    (frameOf s).chrome.filterMap fun | .glyph x y c .. => some (x, y, c) | _ => none
+  let (g0, g7) := (glyphs m0, glyphs m7)
+  -- a glyph 7 points higher (700 hundredths, on the device pixel grid)
+  let moved := g7.filter fun (x, y, c) =>
+    g0.any fun (x', y', c') => x' == x && c' == c && (y' - y - 700).natAbs ≤ 50
+  let clips := ((frameOf m0).formulas ++ (frameOf m7).formulas).map (·.clip)
+  check "pixel scroll: the formulas move up with the text, clipped to the text area"
+    (g7.size > 0 && moved.size * 10 ≥ g7.size * 9 && clips.all (· == clips[0]!) &&
+      m7.scrollSub == 700) s!"{g0.size} {g7.size} {moved.size} {m7.scrollSub}"
   -- the terminal UI scrolls by lines
   let tu := (State.ofDoc { buf := Buffer.ofString text } 100 30).ensureVisible
   let tl := layout tu

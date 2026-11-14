@@ -64,7 +64,6 @@ void ideil_gui_replay_images(float k) {
     DrawTexturePro(t->tex, (Rectangle){0, 0, tw, th}, d, (Vector2){0, 0}, 0, WHITE);
     EndScissorMode();
   }
-  ideil_gui_replay_mem(k);  /* the keyed bitmaps (c/ideil_gui_imgmem.c) */
 }
 /* Chrome op kind 9 (c/ideil_gui_pxplay.c): `path` stretched into `r` (window points), mipmapped
  * once and drawn trilinear, so a picture 2^n times the rect's pixels (the 256 px Welcome logo at 64 pt,

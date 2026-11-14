@@ -65,7 +65,7 @@ b6="$(base 6)"; cp tests/fixtures/math/Panes.lean "$b6/"
 theme() { run golden_theme_mouse.txt "$out/golden_theme.log" "$b5" "$b5/review" "$b5/review/Review/Basic.lean"; }
 # half: the tiles half a point off and the sub-point sample (the sub-point golden), on its own copy of the project
 half() { GOLDEN_ENV="IDEIL_GUI_TILE_SHIFT=50,50 IDEIL_GUI_SUBPT_SAMPLE=1 ${GOLDEN_ENV:-}" run golden_half_tile_mouse.txt "$out/golden_half.log" "$b4" "$b4/review" "$b4/review/Review/Basic.lean"; }
-# math: the two math runs in order (round 6 M2: rendered math, KaTeX from vendor/katex, the preview on)
+# math: the two math runs in order (rendered math: LeAnTeX in the KaTeX fonts of vendor/katex, the preview on)
 math() {
   GOLDEN_ENV="IDEIL_MATH_PREVIEW=on ${GOLDEN_ENV:-}" run golden_math_mouse.txt "$out/golden_math.log" "$b3" "$b3/Doc.lean" &&
     GOLDEN_ENV="IDEIL_MATH_PREVIEW=on ${GOLDEN_ENV:-}" run golden_math_md_mouse.txt "$out/golden_math_md.log" "$b3" "$b3/Notes.md"

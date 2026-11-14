@@ -557,7 +557,7 @@ def totals():
         """The total line count of files `fs` (paths relative to the repository)."""
         return sum(sum(1 for _ in open(os.path.join(ROOT, f), encoding="utf-8", errors="replace")) for f in fs)
     ships = [p for p, k, c in rows if k == "code" and os.path.exists(os.path.join(ROOT, p))
-             and (p.startswith(("c/", "mac/")) and p != "c/ideil_aeguard.c" or p == "vendor/katex/page.html")]
+             and p.startswith(("c/", "mac/")) and p != "c/ideil_aeguard.c"]
     leanp = [f for f in subprocess.run(["git", "-C", ROOT, "ls-files", "*.lean"], capture_output=True,
              text=True).stdout.split() if f.startswith(("Ideil/", "IdeilGui/")) or "/" not in f and f != "lakefile.lean"]
     a, b = lines(ships), lines(leanp)

@@ -363,7 +363,8 @@ def parse (lines : Array String) : Array Block := Id.run do
 
 /-! ### Math -/
 
-/-- A formula's bitmap when the GUI has drawn it: (key, cells, rows). -/
+/-- How the GUI draws a formula (`Infoview.MathAns`): its key, cells and rows, or the renderer's
+message. -/
 abbrev MathLook := Infoview.MathLook
 
 /-- One formula taken out of the text: its TeX, display or inline, its source with its delimiters,
@@ -567,7 +568,7 @@ def blockLines (th : Theme) (width : Nat) (bi : Nat) (b : Block) (folded : Bool)
     let lb := (LB.add {} (if folded then "▸ " else "▾ ") th.mdHeading).inl th th.mdHeading bi inl fm
     #[lineOf lb 2 (some (.mdHeading bi))]
   | .para inl =>
-    -- a paragraph that is one display formula: a block of its bitmap's rows
+    -- a paragraph that is one display formula: a block of its laid-out rows
     let lone : Option MathInl := match inl with
       | #[.text t] => match (t.trimAscii.toString.toList) with
         | [c] => (mathIdx? c >>= (fm[·]?)).filter (·.display)

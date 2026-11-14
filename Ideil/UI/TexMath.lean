@@ -18,12 +18,9 @@ source and display mode; its ops are made once per size and backing scale.
 
 ## Main definitions
 
-* `MathEngine`: who draws formulas: LeAnTeX (`lean`), KaTeX in a web view (`katex`), or LeAnTeX
-  when it lays the formula out with KaTeX's own metrics for every glyph and KaTeX otherwise
-  (`auto`, the default; `IDEIL_MATH_ENGINE`).
-* `Entry`, `layout`: a formula laid out (`Laid`: the display list, whether every glyph has
-  KaTeX's metrics, the characters whose fallback advance is still unknown, the ops at a size), or
-  KaTeX's error message.
+* `Entry`, `layout`: a formula laid out (`Laid`: the display list, the characters whose fallback
+  advance is still unknown, the ops at a size), or KaTeX's error message (LeAnTeX rejects the
+  formulas KaTeX rejects, with its messages).
 * `Advances`: the advances of characters KaTeX's faces do not have, measured in the font that
   draws them in their place (as a browser lays them out with its fallback font).
 * `Sized`, `Laid.at`: the display list as ops from the baseline origin at an em of `em`
@@ -54,26 +51,6 @@ formula is drawn.
 namespace Ideil.UI
 
 open Ideil.Term
-
-/-- Who draws the math preview's formulas in the GUI. -/
-inductive MathEngine where
-  /-- LeAnTeX, for every formula (its errors are KaTeX's messages). -/
-  | lean
-  /-- KaTeX in the offscreen web view (bitmaps, asynchronously). -/
-  | katex
-  /-- LeAnTeX when it lays the formula out with KaTeX's metrics for every glyph, else KaTeX. -/
-  | auto
-deriving Repr, BEq, Inhabited
-
-namespace MathEngine
-
-/-- The engine `IDEIL_MATH_ENGINE` names (`lean`, `katex`, `auto`); `auto` otherwise. -/
-def ofEnv : Option String → MathEngine
-  | some "lean" => .lean
-  | some "katex" => .katex
-  | _ => .auto
-
-end MathEngine
 
 namespace TexMath
 
@@ -120,8 +97,6 @@ deriving Inhabited
 structure Laid where
   /-- The display list. -/
   dl : LeAnTeX.DisplayList
-  /-- Every glyph has KaTeX's own metrics in its font (none falls back to another font). -/
-  exact : Bool
   /-- The (face name, character) of the glyphs its faces do not have whose advance was not in the
   `Advances` it was laid out with (KaTeX's stand-in was used); once each. -/
   missing : Array (String × Char) := #[]
@@ -156,13 +131,11 @@ def layout (tex : String) (display : Bool) (adv : Advances := {}) : Entry :=
     let fallbackAdvance (face : String) (c : Char) : Option LeAnTeX.Em :=
       (adv[(face, c)]?).bind (·.map fun n => LeAnTeX.Em.ofRatio n 100000)
     let dl := LeAnTeX.DisplayList.ofBox b { fallbackAdvance }
-    let exact := dl.items.all fun | .glyph _ _ _ _ _ e .. => e | _ => true
-    let missing := if exact then #[] else
-      dl.items.foldl (init := #[]) fun acc it => match it with
-        | .glyph f c _ _ _ false .. =>
-          if adv.contains (f.name, c) || acc.contains (f.name, c) then acc else acc.push (f.name, c)
-        | _ => acc
-    .ok { dl, exact, missing }
+    let missing := dl.items.foldl (init := #[]) fun acc it => match it with
+      | .glyph f c _ _ _ false .. =>
+        if adv.contains (f.name, c) || acc.contains (f.name, c) then acc else acc.push (f.name, c)
+      | _ => acc
+    .ok { dl, missing }
   | .error (.katex e) => .error e.message
   | .error (.unsupported w) => .error s!"KaTeX parse error: {w} is not supported"
 

@@ -131,13 +131,11 @@ private def mathChecks (check : Check) : IO Unit := do
 
 private def guiChecks (check : Check) : IO Unit := do
   let s := R6M2Math.gui repro
-  let (_, rq) := s.mathRequests
-  let texs := rq.toList.map (·.tex)
-  check "attribute math in the GUI: a render request for each of the four docstrings' formulas"
-    (rq.size == 4 && texs.contains "f : \\mathbb{C} \\to \\mathbb{C}" &&
+  let texs := s.texCache.toList.filterMap fun (k, _) => (TexMath.ofKey? k).map (·.1)
+  check "attribute math in the GUI: each of the four docstrings' formulas laid out"
+    (texs.length == 4 && texs.contains "f : \\mathbb{C} \\to \\mathbb{C}" &&
       texs.contains "z \\in \\mathbb{C}") s!"{texs}"
-  let (s2, _) := R6M2Math.answer s
-  let ims := R6M2Math.mems (R6M2Math.frame s2)
+  let ims := (R6M2Math.frame s).formulas
   check "attribute math in the GUI: the four formulas are drawn" (ims.size == 4) s!"{ims.size}"
 
 /-! ## Properties over random lines -/

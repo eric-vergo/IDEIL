@@ -1,9 +1,9 @@
-# A formula KaTeX rejects, mouse only (round 6 M2; scripts/gui-smoke.sh, GUI_DRIVE_ENV="IDEIL_MATH_PREVIEW=on",
+# A formula LeAnTeX rejects (KaTeX rejects it too), mouse only (round 6 M2; scripts/gui-smoke.sh, GUI_DRIVE_ENV="IDEIL_MATH_PREVIEW=on",
 # on a copy of tests/fixtures/math/Bad.lean): its source stays, squiggled; resting the mouse on it shows
 # KaTeX's message in the hover; resting on a rendered formula shows its source.
 resize 140 40
 wait 2000
-expect math ~ ready 1 pending 0 failed 1
+expect math ~ ready 1 failed 1
 expect screen ~ $\frac{1$
 move @text:\frac
 wait 300

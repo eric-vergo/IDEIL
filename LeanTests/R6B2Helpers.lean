@@ -57,7 +57,8 @@ private def hexTests (check : Check) : IO Unit := do
   check "hex: percent-encoding upper case"
       (Ideil.Project.Serve.encodeSegment "a b/é" == "a%20b%2F%C3%A9") ""
   -- lower case, zero-padded: cache keys and the stub log (compared byte-wise, name files)
-  check "hex: MathImg.hex16 lower case, 16 digits" (MathImg.hex16 0xAB == "00000000000000ab") ""
+  check "hex: hexLower (TexMath's mask keys) lower case, 16 digits"
+    (Ideil.Core.Hex.hexLower 0xAB 16 == "00000000000000ab") ""
   check "hex: BlueprintCache.hex lower case, 16 digits"
     (Ideil.Project.BlueprintCache.hex 0xFEDCBA9876543210 == "fedcba9876543210" &&
      Ideil.Project.BlueprintCache.hex 0 == "0000000000000000") ""

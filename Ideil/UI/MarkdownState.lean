@@ -31,7 +31,7 @@ structure MarkdownView where
   still work). -/
   text : String := ""
   /-- The formulas of the text as last rendered with the math preview on: the TeX source and
-  whether it is display math. The GUI asks for their bitmaps. -/
+  whether it is display math. The GUI lays them out (`texWarm`). -/
   math : Array (String × Bool) := #[]
   /-- Whether the math preview was on at the last render (a change re-renders). -/
   mathOn : Bool := false

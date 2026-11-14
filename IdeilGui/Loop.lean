@@ -75,7 +75,6 @@ once (`ideil_gui_wake`). Frames for background work alone (engine progress) come
 
 * `docs/decisions/WP6-A4-resize.md`: the live resize.
 * `docs/decisions/WP6-B5-view-models.md`: the per-frame hit map.
-* `docs/decisions/WP6-M2-renderer.md`: the math renderer the loop feeds (`mathAsk`).
 * `docs/decisions/WP6-F2-launch.md`: the launch phases `launchTrace` logs.
 * `docs/decisions/WP7-FE1-trace.md`: the frame trace (`IdeilGui.FrameTrace`).
 * `docs/decisions/WP7-FE6-pacing.md`: the display-rate pace and the poll at the step's start.
@@ -449,8 +448,6 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
     if !ps.isEmpty then evs := evs.push (.app (.openPaths ps))
   evs := evs ++ (← b.webViewPoll).flatMap webTabEventsOf
   if ← b.shouldClose then evs := evs.push .closeRequest
-  let rs ← b.mathPoll  -- rendered formulas (a frame lays them out)
-  let sh := if rs.isEmpty then sh else { sh with st := sh.st.mathResults rs, needFrame := true }
   return ({ sh with lastMotion, deadGraveAt }, evs)
 
 /-- Whether `th` is a light theme: its editor (active tab) background is bright. -/
@@ -685,24 +682,14 @@ def zoomEvents (pf : Platform) (sh : Shell) (evs : Array Event) : IO (Shell × A
         out := out ++ #[.app (.fontChanged c r), .resize c r]
   return (sh, out)
 
-/-- Hands the formulas on screen that have no bitmap yet to the renderer (queued, never waited
-for), after `prepareFrame` scanned them. -/
-def mathAsk (b : Backend) (sh : Shell) : IO Shell := do
-  let (st, reqs) := sh.st.mathRequests
-  if reqs.isEmpty then return sh
-  for q in reqs do b.mathRender q.key q.tex q.display q.sizePt (← b.resolveColor q.color 255 true)
-  return { sh with st }
-
-/-- `mathAsk`, then `present`; with `IDEIL_GUI_TRACE=1` each drawn frame logs
-`frame <µs> reqs <n>` on stderr (the Lean side of a frame: composition and the backend calls). -/
+/-- `present`; with `IDEIL_GUI_TRACE=1` each drawn frame logs `frame <µs>` on stderr (the Lean
+side of a frame: composition and the backend calls). -/
 def presentTraced (b : Backend) (sh : Shell) : IO Shell := do
   let t0 ← IO.monoNanosNow
-  let n := sh.st.mathImgs.size
-  let sh' ← present b (← mathAsk b sh)
+  let sh' ← present b sh
   if sh'.frameAt != sh.frameAt then
     if (← IO.getEnv "IDEIL_GUI_TRACE") == some "1" then
-      IO.eprintln s!"frame {((← IO.monoNanosNow) - t0) / 1000} reqs \
-        {sh'.st.mathImgs.size - min sh'.st.mathImgs.size n}"
+      IO.eprintln s!"frame {((← IO.monoNanosNow) - t0) / 1000}"
   return sh'
 
 /-- The time of the last read of the system's appearance (`appearanceEvents`). -/
@@ -806,9 +793,7 @@ def run (b : Backend) (paths : Array System.FilePath) (hooks : Hooks := {})
   let st := { st with docsBase := (← IO.getEnv "IDEIL_DOCS_BASE").getD "" }
   -- The theme: Dark 2026 (`dark2026`) unless `IDEIL_THEME` or `theme.conf` names another.
   let st := st.initTheme {}
-  let st := { st with mathRender := ← b.mathAvailable }  -- KaTeX bitmaps when the renderer is there
-  -- formulas LeAnTeX lays out, in KaTeX's fonts (`IDEIL_MATH_ENGINE=lean|katex|auto`)
-  let st := { st with mathEngine := MathEngine.ofEnv (← IO.getEnv "IDEIL_MATH_ENGINE") }
+  -- formulas LeAnTeX lays out, in KaTeX's fonts
   let fonts ← b.mathFonts
   if !fonts.isEmpty then
     for (face, file) in TexMath.faces do b.glyphFace face (fonts ++ "/" ++ file)

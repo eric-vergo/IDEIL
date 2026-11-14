@@ -135,7 +135,7 @@ def run (check : Check) : IO Unit := do
   let ims := (render g 80 24).images
   check "View.images: the text area minus the toolbar and status rows (C3)"
     (ims ==
-      #[{ src := .file (img / "a.png").toString, x := gl.text.x, y := gl.text.y + 1, w := gl.text.w,
+      #[{ path := (img / "a.png").toString, x := gl.text.x, y := gl.text.y + 1, w := gl.text.w,
           h := gl.text.h - 2 }])
     s!"{repr ims} {repr gl.text}"
   check "View.images: none under an overlay (C3)"

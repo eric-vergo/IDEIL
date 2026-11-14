@@ -238,14 +238,12 @@ file := "GUI-shims-C-raylib"
 
 : `c/ideil_gui_imgmem.c` (code)
 
-  Images from memory: a store of straight-alpha RGBA bitmaps by key (the math renderer's formulas,
-  `c/ideil_gui_math.m`), uploaded as textures on first draw, least recently used evicted past 64 MB
-  or 2048 entries; and the masks of rendered formulas' paths (white, the alpha their coverage),
-  tinted in chrome op order. Why not Lean: C: raylib's Texture2D, Image and Rectangle pass by value
-  inside the frame. Licence: Apache-2.0. Defines `find`, `drop`, `lru`, `ideil_imgmem_info`,
-  `ideil_imgmem_put`, `ideil_gui_image_mem_put`, `ideil_gui_image_mem_has`,
-  `ideil_gui_image_mem_clear`, `ideil_gui_image_mem`, `tex`, `ideil_imgmem_draw_sub`,
-  `ideil_gui_replay_mem`, `ideil_gui_imgmem_unload`.
+  Images from memory: a store of Lean's masks by key (white RGBA, the alpha a path's coverage,
+  Ideil.Core.PathFill: the paths of the formulas LeAnTeX lays out), uploaded as textures on first
+  draw, least recently used evicted past 64 MB or 2048 entries, and drawn tinted in chrome op order
+  (`ChromeOp.bitmap`, op 14). Why not Lean: C: raylib's Texture2D, Image and Rectangle pass by
+  value. Licence: Apache-2.0. Defines `find`, `drop`, `lru`, `put`, `ideil_gui_image_mem_put`,
+  `ideil_gui_image_mem_has`, `tex`, `ideil_imgmem_draw_sub`, `ideil_gui_imgmem_unload`.
 
 : `c/ideil_gui_input.c` (code)
 
@@ -329,7 +327,7 @@ file := "GUI-shims-C-raylib"
   window at half size. Why not Lean: C: render textures, rlgl's matrix stack and the scissor are
   raylib state. Licence: Apache-2.0. Defines `ideil_gui_offscreen`, `ideil_gui_render_w`,
   `ideil_gui_render_h`, `ideil_gui_target_h`, `ideil_gui_scissor`, `ideil_gui_target_begin`,
-  `ideil_gui_target_end`, `ideil_gui_target_unload`, `ideil_gui_wk_scale`, `ideil_gui_wk_div`.
+  `ideil_gui_target_end`, `ideil_gui_target_unload`.
 
 : `c/ideil_gui_shape.c` (code)
 
@@ -1051,13 +1049,6 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   Declarations shared by the Objective-C files of ideil-gui (`c/ideil_gui_*.m`). Why not Lean:
   Objective-C because the declarations use AppKit and WebKit types. Licence: Apache-2.0.
 
-: `c/ideil_gui_math.m` (code)
-
-  The math renderer: one WKWebView in no window, a non-persistent data store, loading the bundled
-  KaTeX page (`vendor/katex/page.html`) once. Why not Lean: Objective-C: WebKit. Licence:
-  Apache-2.0. Defines `push`, `ideil_gui_math_lost`, `scaleNow`, `store`, `batch`, `fail`,
-  `ideil_gui_math_init`, `ideil_gui_math_render`, `ideil_gui_math_poll`, `IdeilMathNav`.
-
 : `c/ideil_gui_menu.m` (code)
 
   The macOS menu bar and activation. Why not Lean: Objective-C (ARC): NSMenu, `target/action` and
@@ -1461,18 +1452,18 @@ file := "Test-suites-and-harness"
 : `tests/gui/math_parity.py` (code)
 
   Compares formulas drawn by LeAnTeX with the same formulas drawn by KaTeX in WebKit, band by band,
-  on two shots of the editor (`tests/gui/math_parity.sh`). Why not Lean: Python with the standard
-  library only (the PNG reader of `tests/gui/png_probe.py`): a test tool that reads the app's shots
-  from outside; nothing of it ships. Licence: Apache-2.0. Defines `ink_map`, `bands`, `ink_box`,
-  `profile_shift`, `profiles`, `get`, `compare`, `main`.
+  on two shots of the editor: a stored KaTeX shot and IDEiL's (`tests/gui/math_parity.sh`). Why not
+  Lean: Python with the standard library only (the PNG reader of `tests/gui/png_probe.py`): a test
+  tool that reads the app's shots from outside; nothing of it ships. Licence: Apache-2.0. Defines
+  `ink_map`, `bands`, `ink_box`, `profile_shift`, `profiles`, `get`, `compare`, `main`.
 
 : `tests/gui/math_parity.sh` (code)
 
-  The pixel comparison of formulas drawn by LeAnTeX with stored shots of KaTeX in WebKit (`--regen`
-  makes them while the web view exists) on every kind of path of the display list and on characters
-  KaTeX's fonts lack, at 1x and 2x, as hidden background instances. Why not Lean: Shell, not Lean:
-  it runs the built app from outside and compares its shots with a Python probe. Licence:
-  Apache-2.0. Defines `shot`.
+  The pixel comparison of formulas drawn by LeAnTeX with stored shots of KaTeX in WebKit (made
+  while IDEiL still had a web-view renderer; `--regen` refuses and says how) on every kind of path
+  of the display list and on characters KaTeX's fonts lack, at 1x and 2x, as hidden background
+  instances. Why not Lean: Shell, not Lean: it runs the built app from outside and compares its
+  shots with a Python probe. Licence: Apache-2.0. Defines `shot`.
 
 : `tests/gui/nodeview_flow.py` (code)
 
@@ -2292,29 +2283,15 @@ tag := "non-lean-vendored-third-party"
 file := "Vendored-third-party"
 %%%
 
-: `vendor/katex/katex.min.js` (third-party)
-
-  KaTeX 0.19.1, the TeX layout engine the GUI's math renderer runs in an offscreen web view
-  (`c/ideil_gui_math.m`). Why not Lean: Third-party JavaScript, not ported: a TeX layout engine
-  with its fonts and metrics. Licence: MIT.
-
-: `vendor/katex/katex.min.css` (third-party)
-
-  KaTeX's style sheet. Why not Lean: Third-party CSS for the web view. Licence: MIT.
-
 : `vendor/katex/fonts/**` (third-party)
 
-  KaTeX's 20 woff2 fonts. Why not Lean: Fonts. Licence: OFL-1.1.
+  KaTeX's 20 woff2 fonts, which LeAnTeX's formulas are drawn in. Why not Lean: Fonts. Licence:
+  OFL-1.1.
 
 : `vendor/katex/LICENSE` (third-party)
 
-  KaTeX's licence text, bundled with it. Why not Lean: Licence text. Licence: MIT.
-
-: `vendor/katex/page.html` (code)
-
-  IDEiL's math page (not part of KaTeX): loaded once into the offscreen web view, its `ideilRender`
-  typesets a batch of formulas and returns their rectangles. Why not Lean: HTML and JavaScript
-  because it runs inside the web view that hosts KaTeX. Licence: Apache-2.0.
+  KaTeX's licence text (MIT), bundled with the fonts; it also covers the KaTeX-derived layout
+  LeAnTeX compiles into the app. Why not Lean: Licence text. Licence: MIT.
 
 : `vendor/codicons/codicon.ttf` (third-party)
 

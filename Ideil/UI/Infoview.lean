@@ -367,8 +367,6 @@ structure Lay where
   diags : Array Diag := #[]
   /-- The line the messages are for. -/
   line : Nat := 0
-  /-- The messages' formulas (TeX, display), as the shell asks for their bitmaps. -/
-  formulas : Array (String × Bool) := #[]
 deriving Inhabited
 /-- One document's infoview: its goals and messages, what is pinned, collapsed, scrolled and
 selected. Kept per tab (`EditorDoc.info`); `State.infoState` adds the per-frame fields. -/
@@ -910,9 +908,9 @@ def layFits (st : InfoviewState) (th : Theme) (width : Nat) (diags : Array Diag)
 
 /-- The layout of `st` at `width` cells in `th`, laid out now, its messages taken from `diags` at
 `line` (the infoview's per-document layout cache, `State.prepareFrame`). -/
-def Lay.make (st : InfoviewState) (th : Theme) (width : Nat) (diags : Array Diag) (line : Nat)
-    (formulas : Array (String × Bool) := #[]) : Lay :=
-  { key := LayKey.of st width, theme := th, built := buildFresh st th width, diags, line, formulas }
+def Lay.make (st : InfoviewState) (th : Theme) (width : Nat) (diags : Array Diag) (line : Nat) :
+    Lay :=
+  { key := LayKey.of st width, theme := th, built := buildFresh st th width, diags, line }
 
 /-- The formulas of the messages `ds` (TeX, display), by `MathScan`'s Markdown rules. -/
 def messageFormulas (ds : Array Diag) : Array (String × Bool) :=
