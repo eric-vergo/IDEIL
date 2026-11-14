@@ -40,6 +40,15 @@ full as before and stay authoritative:
   `#@` lines are comments, exactly as before. A slot line that disagrees with what the recipe
   derives becomes an override (`ThemeRecipe.exactify`, seeds kept) and its slot is listed as
   edited outside (`Contents.editedOutside`): the slot line wins.
+* **Which side was edited.** A file written with a recipe ends with a `#@ digest` line
+  (`digestLine`): a digest of its slot colours (`slotDigest`) and one of its recipe lines
+  (`recipeDigest`). On load, when the slot lines still match theirs and the recipe lines do not,
+  only the recipe was edited by hand: the recipe wins, the theme is derived from it and nothing
+  becomes an override (`Contents.recipeEdited`). When the slot lines differ they win as overrides,
+  as above; when both differ, the same, and the launch message says that both were edited
+  (`Contents.bothEdited`). A file without the line (written by an older build) or with one that
+  is not understood (reported as an ignored line) loads as described above; a wrong digest only
+  means "edited".
 * A `#@` line is rejected, by line number and with the file's one message about ignored lines,
   when it is longer than `maxRecipeLine`, holds a control, direction-changing or invisible
   character (`hostileChar`), comes after the first `maxRecipeLines` `#@` lines, or is not
@@ -48,6 +57,12 @@ full as before and stay authoritative:
 `ofText (toText sp (some r))` gives back `sp.complete` and the recipe `r` (names cleaned by
 `cleanName`, the shown mode's name and the radius taken from `sp`), with nothing reported and no
 slot edited outside, when `sp` is what `r` derives in its shown mode.
+
+**Reading.** The file is read through the settings folder's bounded reader
+(`ConfigDir.readText?`, at most `ConfigDir.themeCap` bytes; a link to a regular file is followed):
+a file that is refused (not a regular file, too large) or is not UTF-8 is not used, and the
+message line says so once; the default theme is used. At launch the file is read once
+(`atLaunch`: the start theme, the "Custom" entry, following the appearance and the launch message).
 
 ## References
 
@@ -153,11 +168,59 @@ def reconcile (sp : ThemeSpec) (r : ThemeRecipe) : ThemeRecipe × Array ThemeSlo
     if (differs r).isEmpty then break
   return (r, edited)
 
+/-! ### The digest line -/
+
+/-- The 64-bit FNV-1a hash of `s`'s UTF-8 bytes: a digest that is the same in every build and on
+every machine (`String.hash` is not promised to be). -/
+def fnv1a64 (s : String) : UInt64 :=
+  s.toUTF8.foldl (init := 0xcbf29ce484222325) fun h b => (h ^^^ b.toUInt64) * 0x100000001b3
+
+/-- `h` as 16 lowercase hex digits. -/
+def hex16 (h : UInt64) : String :=
+  let d := Nat.toDigits 16 h.toNat
+  String.ofList (List.replicate (16 - min 16 d.length) '0' ++ d)
+
+/-- The digest of a theme's slot colours: every slot's key and style, in `ThemeSlot.all`'s order
+(not the name or the radius, which the slot lines always give). -/
+def slotDigest (sp : ThemeSpec) : String :=
+  let sp := sp.complete
+  hex16 (fnv1a64 (String.join (ThemeSlot.all.toList.map fun sl =>
+    s!"{sl.key}={ThemeSpec.styleStr (sp.get sl)}\n")))
+
+/-- The digest of a recipe's `#@` lines as they are printed (`ThemeRecipe.toLines`). -/
+def recipeDigest (r : ThemeRecipe) : String :=
+  hex16 (fnv1a64 ("\n".intercalate r.toLines.toList))
+
+/-- The key of the digest line, `#@ digest = <slots> <recipe>`. -/
+def digestKey : String := "digest"
+
+/-- The digest line of a file with the slot lines of `sp` and the recipe lines of `r`. -/
+def digestLine (sp : ThemeSpec) (r : ThemeRecipe) : String :=
+  s!"#@ {digestKey} = {slotDigest sp} {recipeDigest r}"
+
+/-- The two digests of a digest line's value: two words of 16 lowercase hex digits; `none` for
+anything else. -/
+def digestOf? (v : String) : Option (String × String) :=
+  let ok (w : String) := w.length == 16 && w.all fun c => c.isDigit || ('a' ≤ c && c ≤ 'f')
+  match (v.splitOn " ").filter (!·.isEmpty) with
+  | [a, b] => if ok a && ok b then some (a, b) else none
+  | _ => none
+
+/-- The trimmed `#@` line `t` as a digest line: `some (some d)` when it is one and understood,
+`some none` when its key is the digest's but its value is not understood, `none` when it is
+another line. -/
+def digestLine? (t : String) : Option (Option (String × String)) :=
+  match Ideil.Core.KeyValue.splitKV? (String.ofList (t.toList.drop 2)) with
+  | some (k, v) => if k == digestKey then some (digestOf? v) else none
+  | none => none
+
 /-! ### Reading and writing -/
 
 /-- A theme file as read (`ofText`). -/
 structure Contents where
-  /-- The theme of the slot lines (exactly `ThemeSpec.ofText`); they always win. -/
+  /-- The theme: the slot lines' (exactly `ThemeSpec.ofText`), which win, except when only the
+  recipe lines were edited (`recipeEdited`): then what the recipe derives, with the slot lines'
+  name and radius. -/
   spec : ThemeSpec
   /-- The recipe, made to agree with the slot lines; `none` without the `#@ recipe 1` line. -/
   recipe : Option ThemeRecipe := none
@@ -166,66 +229,151 @@ structure Contents where
   editedOutside : Array ThemeSlot := #[]
   /-- The (1-based, ascending) numbers of every ignored line: slot lines and `#@` lines. -/
   bad : Array Nat := #[]
+  /-- Only the recipe lines were edited by hand (the digest line says the slot lines were not):
+  the theme is the recipe's. -/
+  recipeEdited : Bool := false
+  /-- Both the slot lines and the recipe lines were edited by hand: the slot lines won. -/
+  bothEdited : Bool := false
 deriving BEq, Inhabited
+
+/-- A file's spec, its recipe as written (not yet reconciled), its digest line's two digests and
+its ignored lines (an unreadable or repeated digest line among them), without deriving anything. -/
+def scanAll (t : String) : ThemeSpec × Option ThemeRecipe × Option (String × String) × Array Nat :=
+  let ls := Ideil.Core.KeyValue.lines t
+  let (sp, bad) := ThemeSpec.ofLinesReport ls
+  -- the digest line, taken out before the recipe reader sees the lines
+  let (ls', dg?, dbad) := ls.zipIdx.foldl (init := (Array.mkEmpty ls.size, none, #[]))
+    fun (acc, dg?, dbad) (l, i) =>
+      let t := l.trimAscii.toString
+      if !t.startsWith "#@" || t.length > maxRecipeLine then (acc.push l, dg?, dbad) else
+      match digestLine? t with
+      | none => (acc.push l, dg?, dbad)
+      | some (some d) =>
+        if dg?.isSome then (acc.push "", dg?, dbad.push (i + 1)) else (acc.push "", some d, dbad)
+      | some none => (acc.push "", dg?, dbad.push (i + 1))
+  let (r?, rbad) := recipeOf ls'
+  match r? with
+  | some r => (sp, some r, dg?, (bad ++ rbad ++ dbad).qsort (· < ·))
+  | none => (sp, none, none, (bad ++ rbad).qsort (· < ·))
 
 /-- A file's spec, its recipe as written (not yet reconciled) and its ignored lines, without
 deriving anything (the launch message needs only the lines). -/
 def scan (t : String) : ThemeSpec × Option ThemeRecipe × Array Nat :=
-  let ls := Ideil.Core.KeyValue.lines t
-  let (sp, bad) := ThemeSpec.ofLinesReport ls
-  let (r?, rbad) := recipeOf ls
-  (sp, r?, (bad ++ rbad).qsort (· < ·))
+  let (sp, r?, _, bad) := scanAll t
+  (sp, r?, bad)
 
-/-- A theme file's text read: the slot lines, the recipe (reconciled with them) and every ignored
-line (module doc). -/
+/-- The recipe `r` with the shown mode's name and the radius of the slot lines `sp` (names
+cleaned): what the file's recipe is before anything is derived. -/
+def withSlotNames (sp : ThemeSpec) (r : ThemeRecipe) : ThemeRecipe :=
+  cleanRecipe { r.setName r.mode sp.name with radiusPx := sp.radiusPx }
+
+/-- A theme file's text read: the slot lines, the recipe (reconciled with them, or winning when
+only it was edited) and every ignored line (module doc). -/
 def ofText (t : String) : Contents :=
-  let (spec, r?, bad) := scan t
+  let (spec, r?, dg?, bad) := scanAll t
   match r? with
   | none => { spec, bad }
   | some r =>
-    let (r, editedOutside) := reconcile spec r
-    { spec, recipe := some r, editedOutside, bad }
+    let slotsSame := dg?.any fun (ds, _) => ds == slotDigest spec
+    let recipeSame := dg?.any fun (_, dr) => dr == recipeDigest r
+    if slotsSame && recipeSame then
+      -- written so by IDEiL and not edited
+      { spec, recipe := some (withSlotNames spec r), bad }
+    else if slotsSame then
+      -- only the recipe lines were edited: the theme is the recipe's
+      let r := withSlotNames spec r
+      let d := r.derive r.mode
+      { spec := { d with name := spec.name, radiusPx := spec.radiusPx }, recipe := some r, bad,
+        recipeEdited := true }
+    else
+      let (r', editedOutside) := reconcile spec r
+      { spec, recipe := some r', editedOutside, bad,
+        bothEdited := dg?.isSome && !recipeSame }
+
+/-- The theme of a file's text, deriving only when it must: the slot lines' theme, except when
+the digest line says that only the recipe lines were edited (`ofText`'s spec, without its
+reconciling). -/
+def specOfText (t : String) : ThemeSpec :=
+  let (spec, r?, dg?, _) := scanAll t
+  match r?, dg? with
+  | some r, some (ds, dr) =>
+    if ds == slotDigest spec && dr != recipeDigest r then (ofText t).spec else spec
+  | _, _ => spec
 
 /-- The file's text: `sp`'s complete slot lines (`ThemeSpec.toText`, as without a recipe), then,
-with a recipe, its `#@` lines (reconciled with `sp`, so that the slot lines and the recipe agree).
--/
+with a recipe, its `#@` lines (reconciled with `sp`, so that the slot lines and the recipe agree)
+and the digest line (`digestLine`), written only when the reconciled recipe derives exactly the
+slot lines. -/
 def toText (sp : ThemeSpec) (r? : Option ThemeRecipe := none) : String :=
   let sp := sp.complete
   match r? with
   | none => sp.toText
-  | some r => Ideil.Core.KeyValue.render (sp.toLines ++ (reconcile sp r).1.toLines)
+  | some r =>
+    let r' := (reconcile sp r).1
+    let exact := (r'.derive r'.mode).styles == sp.styles
+    Ideil.Core.KeyValue.render
+      (sp.toLines ++ r'.toLines ++ (if exact then #[digestLine sp r'] else #[]))
 
-/-- The spec in `f`, if it can be read. -/
+/-- What is used in place of a theme file that is not read (`ConfigDir.readText?`'s note). -/
+def unreadNote : String := "the default theme is used"
+
+/-- The text of the theme file `f`, through the settings folder's bounded reader (at most
+`ConfigDir.themeCap` bytes); a file that is refused or not UTF-8 is `none`, said once on the
+message line (`unreadNote`). -/
+def readText? (f : System.FilePath) : IO (Option String) :=
+  ConfigDir.readText? f ConfigDir.themeCap unreadNote
+
+/-- The theme in `f` (`specOfText`), if it can be read. -/
 def read? (f : System.FilePath) : IO (Option ThemeSpec) := do
-  return (← ConfigDir.readText? f).map ThemeSpec.ofText
+  return (← readText? f).map specOfText
 
 /-- The contents of `f` (`ofText`), if it can be read. -/
 def readContents? (f : System.FilePath) : IO (Option Contents) := do
-  return (← ConfigDir.readText? f).map ofText
+  return (← readText? f).map ofText
 
-/-- The message about the theme file's ignored lines, slot lines and rejected `#@` lines, once at
-launch (`none`: no file, or every line read). -/
+/-- The launch message about a theme file's text `t` named `file`: its ignored lines (slot lines
+and rejected `#@` lines), and that both its slot lines and its recipe lines were edited by hand
+(the slot lines won); `none` when there is nothing to say. -/
+def launchNote (file t : String) : Option String :=
+  let (spec, r?, dg?, bad) := scanAll t
+  let both :=
+    match r?, dg? with
+    | some r, some (ds, dr) => ds != slotDigest spec && dr != recipeDigest r
+    | _, _ => false
+  let bothNote := s!"{file}: its colour lines and its recipe lines were both edited by hand; \
+    the colour lines win"
+  match ThemeSpec.badLinesMessage file bad, both with
+  | some m, true => some s!"{m}; {bothNote}"
+  | some m, false => some m
+  | none, true => some bothNote
+  | none, false => none
+
+/-- The message about the theme file's ignored lines and hand edits (`launchNote`), from a read of
+its own (`none`: no file, or nothing to say). Launch reads the file once, in `atLaunch`. -/
 def badLinesReport (env : Option String) (dir : Option System.FilePath) :
     IO (Option String) := do
   let some f := pathIn env dir | return none
-  try
-    unless ← Ideil.Rt.IO.fileExists f do return none
-    let (_, _, bad) := scan (← Ideil.Rt.IO.readFile f)
-    return ThemeSpec.badLinesMessage (f.fileName.getD f.toString) bad
-  catch _ => return none
+  let some t ← readText? f | return none
+  return launchNote (f.fileName.getD f.toString) t
 
-/-- `(start, custom)` for an `IDEIL_THEME` value: the theme to start with (`none` = the
-built-in default, which each shell resolves) and the file's spec (the "Custom (theme.conf)"
-entry). -/
+/-- `(start, custom)` for an `IDEIL_THEME` value and the theme file's spec `file?`: the theme to
+start with (`none` = the built-in default, which each shell resolves) and the file's spec (the
+"Custom (theme.conf)" entry). -/
+def chooseOf (env : Option String) (file? : Option ThemeSpec) :
+    Option ThemeSpec × Option ThemeSpec :=
+  match env with
+  | some "off" | some "dark" => (none, file?)
+  | some "light" => (some ThemeSpec.light, file?)
+  | _ => (file?, file?)
+
+/-- `chooseOf` for an `IDEIL_THEME` value, the theme file of `env` in the settings directory
+`dir` read (`read?`). -/
 def choose (env : Option String) (dir : Option System.FilePath) :
     IO (Option ThemeSpec × Option ThemeSpec) := do
   let file ← match pathIn env dir with
     | some f => read? f
     | none => pure none
-  match env with
-  | some "off" | some "dark" => return (none, file)
-  | some "light" => return (some ThemeSpec.light, file)
-  | _ => return (file, file)
+  return chooseOf env file
 
 /-- `choose` with the process environment. -/
 def load : IO (Option ThemeSpec × Option ThemeSpec) := do
@@ -300,14 +448,53 @@ def followOf (start? : Option ThemeSpec) (c? : Option Contents) : ThemeFollow :=
     | none => {}
   | _, _ => {}
 
-/-- `followOf` for the theme file in use: the file is read with its recipe (one derive) only when
-its `#@` lines say it follows. -/
+/-- `followOf` for a theme file's text `t`: the file is read with its recipe only when its `#@`
+lines say it follows. -/
+def followOfText (start? : Option ThemeSpec) (t : String) : ThemeFollow :=
+  if start?.isNone then {} else
+  let (_, r?, _) := scan t
+  if !r?.any (·.follow) then {} else followOf start? (some (ofText t))
+
+/-- `followOf` for the theme file in use, from a read of its own (`followOfText`). Launch reads
+the file once, in `atLaunch`. -/
 def loadFollow (start? : Option ThemeSpec) : IO ThemeFollow := do
   if start?.isNone then return {}
   let some f ← path | return {}
-  let some t ← ConfigDir.readText? f | return {}
-  let (_, r?, _) := scan t
-  if !r?.any (·.follow) then return {}
-  return followOf start? (some (ofText t))
+  let some t ← readText? f | return {}
+  return followOfText start? t
+
+/-- What launch takes from the theme file, read once (`atLaunch`). -/
+structure AtLaunch where
+  /-- The theme to start with (`chooseOf`; `none`: the built-in default). -/
+  start? : Option ThemeSpec := none
+  /-- The file's theme, the "Custom (theme.conf)" entry. -/
+  custom? : Option ThemeSpec := none
+  /-- Following the macOS appearance (`followOfText`). -/
+  follow : ThemeFollow := {}
+  /-- The launch message about the file (`launchNote`); a file that is not read says so through
+  `ConfigDir.takeNotes` instead. -/
+  message? : Option String := none
+  deriving Inhabited
+
+/-- `AtLaunch` for an `IDEIL_THEME` value `env`, the theme file `f?` and its text `t?` (pure). -/
+def atLaunchOf (env : Option String) (f? : Option System.FilePath) (t? : Option String) :
+    AtLaunch :=
+  let file? := t?.map specOfText
+  let (start?, custom?) := chooseOf env file?
+  match f?, t? with
+  | some f, some t =>
+    { start?, custom?, follow := followOfText start? t,
+      message? := launchNote (f.fileName.getD f.toString) t }
+  | _, _ => { start?, custom? }
+
+/-- The theme file at launch, read once through the bounded reader (`readText?`): the start theme,
+the "Custom" entry, following the appearance and the launch message (`atLaunchOf`). -/
+def atLaunch : IO AtLaunch := do
+  let env ← themeEnv
+  let f? := pathIn env (← ConfigDir.dir)
+  let t? ← match f? with
+    | some f => readText? f
+    | none => pure none
+  return atLaunchOf env f? t?
 
 end Ideil.Project.ThemeFile

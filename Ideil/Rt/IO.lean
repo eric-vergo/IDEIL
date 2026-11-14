@@ -410,12 +410,12 @@ def flushStep (f : Fd) (step : String) : IO Unit := do
 def durableTemp (p : System.FilePath) : System.FilePath := p.toString ++ ".tmp"
 
 /-- Write `b` to `p` for this user only so that, once this returns, `p` holds either its old
-contents or all of `b`, also after a power cut: `b` is written to `durableTemp p` (created with
-mode 0600, never through a symbolic link), flushed to the disk itself (`flushToDisk`), renamed over
-`p`, and the folder's entry flushed. On a failure the temporary file is removed and `p` keeps its
-old contents. -/
-def writeDurable (p : System.FilePath) (b : ByteArray) : IO Unit := do
-  let tmp := durableTemp p
+contents or all of `b`, also after a power cut: `b` is written to the temporary file `tmp` beside
+it (`durableTemp p` unless given; created with mode 0600, never through a symbolic link), flushed
+to the disk itself (`flushToDisk`), renamed over `p`, and the folder's entry flushed. On a failure
+the temporary file is removed and `p` keeps its old contents. -/
+def writeDurable (p : System.FilePath) (b : ByteArray) (tmp : System.FilePath := durableTemp p) :
+    IO Unit := do
   try
     withFd (Fd.openPrivate tmp) fun f => do
       f.writeAll b

@@ -749,6 +749,8 @@ them, `IDEIL_TEST_SHARD=timing` the timing units under the timing lock. -/
 def main : IO UInt32 := units% do
   let r ← IO.mkRef ({} : Result)
   disableHomeFiles  -- never the user's ~/.config/ideil/ files (Support.Check)
+  -- this executable started as a settings writer by the settings files' checks
+  if let some code ← LeanTests.SettingsFiles.writerChild then return code
   -- the large-file and far-jump tables only (`LeanTests/LargeFileKeys.lean`, `FarJump.lean`)
   if ← FarJump.benchesAsked then return 0
   -- what each test module's `run` gets

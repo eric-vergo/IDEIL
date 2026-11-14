@@ -68,11 +68,15 @@ def sessionOnly (m : TrustMode) : IO Bool := do
   if m != .store none || (← override.get).isSome then return false
   return ((← Ideil.Rt.TestHooks.get .trust).getD "").isEmpty && (← ConfigDir.dir).isNone
 
-/-- The records of `m` (none when trust is off, there is no file, or it cannot be read; this
-run's `sessionGrants` when `sessionOnly`). -/
+/-- What is used in place of a trust store that cannot be read (`ConfigDir.readText?`'s note). -/
+def unreadNote : String := "no folder is trusted until it can be read"
+
+/-- The records of `m` (none when trust is off, there is no file, or it cannot be read, which is
+said once on the message line; this run's `sessionGrants` when `sessionOnly`). -/
 def entries (m : TrustMode) : IO (Array String) := do
   match m with
-  | .store (some f) => return ((← ConfigDir.readText? f).map TrustStore.parse).getD #[]
+  | .store (some f) =>
+    return ((← ConfigDir.readText? f ConfigDir.smallCap unreadNote).map TrustStore.parse).getD #[]
   | _ => if ← sessionOnly m then sessionGrants.get else return #[]
 
 /-- The canonical spelling of `p`: absolute, symbolic links resolved (`realpath(3)`), so
@@ -184,9 +188,9 @@ def file? : IO (Option System.FilePath) := do
   | _ => return none
 
 /-- Record `p` (a folder or a loose file) as trusted, by its canonical path (in `sessionGrants`
-when `sessionOnly`); `false` when there is no store file, it could not be written, or the path
-cannot be recorded as itself (`TrustStore.recordable`: a line break, a control character or a
-blank at an edge in it). -/
+when `sessionOnly`); `false` when there is no store file, it cannot be read (it is kept as it is),
+it could not be written, or the path cannot be recorded as itself (`TrustStore.recordable`: a line
+break, a control character or a blank at an edge in it). -/
 def grant (p : System.FilePath) : IO Bool := do
   unless TrustStore.recordable (← canonical p) do return false
   let some f ← file? | do
@@ -194,18 +198,24 @@ def grant (p : System.FilePath) : IO Bool := do
     let c := TrustStore.dropSlashes (← canonical p)
     sessionGrants.modify fun gs => if gs.contains c then gs else gs.push c
     return true
-  let text := (← ConfigDir.readText? f).getD ""
+  let text ← match ← ConfigDir.read f ConfigDir.smallCap with
+    | .ok t => pure t
+    | .absent => pure ""
+    | .refused _ | .notText _ => return false
   ConfigDir.writeText f (TrustStore.add text (← canonical p))
 
 /-- Remove the record of exactly `p` (records above or below it stay); `false` when there is no
-store file or it could not be written. -/
+store file, it cannot be read (it is kept as it is) or it could not be written. -/
 def revoke (p : System.FilePath) : IO Bool := do
   let some f ← file? | do
     if !(← sessionOnly (← mode)) then return false
     let c := TrustStore.dropSlashes (← canonical p)
     sessionGrants.modify (·.filter (· != c))
     return true
-  let some text ← ConfigDir.readText? f | return true
+  let text ← match ← ConfigDir.read f ConfigDir.smallCap with
+    | .ok t => pure t
+    | .absent => return true
+    | .refused _ | .notText _ => return false
   ConfigDir.writeText f (TrustStore.remove text (← canonical p))
 
 end Ideil.Project.Trust

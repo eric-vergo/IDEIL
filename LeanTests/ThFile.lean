@@ -87,9 +87,10 @@ private def roundChecks (ck : Check) : IO Unit := do
     (ignored.isEmpty && sp == (rich.derive .light).complete) s!"{ignored}"
   let slotLines := (Ideil.Core.KeyValue.lines t).filter fun l =>
     !l.isEmpty && !l.startsWith "#@"
-  ck "TH4: the slot lines are written in full, as without a recipe"
+  ck "TH4: the slot lines are written in full, as without a recipe, then the recipe and its digest"
     (Ideil.Core.KeyValue.render slotLines == (rich.derive .light).complete.toText &&
-      t.endsWith (Ideil.Core.KeyValue.render rich.toLines)) ""
+      t.endsWith (Ideil.Core.KeyValue.render
+        (rich.toLines.push (ThemeFile.digestLine (rich.derive .light) rich)))) ""
   ck "TH4: writing what was read gives the same text"
     (let c := ThemeFile.ofText t; ThemeFile.toText c.spec c.recipe == t) ""
 
