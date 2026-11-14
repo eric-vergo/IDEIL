@@ -49,6 +49,17 @@ EN6, FX14: merged (`/tmp/ideil-merged/`). Records: `/tmp/ideil-qa/QA-EN-result.j
 - [x] 10. BUGS rows (block FX-ENb), decision file `docs/decisions/WP7-FX-ENb-stopped-worker.md`,
       ledger row, Non-Lean chapter regenerated, API pages regenerated.
 
+- [x] 11. Main (`31a5740b`) merged without conflicts. `lake build --wfail` (default targets) and
+      ideil-gui, ideil-engine, ideil-engine-lib, ideil-engine-rt, ideil-test, ideil-gui-test,
+      ideil-engine-test, ideil-fuzz, ideil-rt-test, ideil-product, ideil-gui-product: ok. Again:
+      `--worker-stop` 14/0, `--external` 185/0, `--document-pool` 30/0, `--shared-runtime` 23/0
+      (3 runs; the late-exit-report check made the supervised fallback fail, now the external
+      engine's only), `ideil-test` 1082/0; lanes oldtclsp 29/0, oldtc48 23/0, beam436 34/0,
+      oldtcstop 18/0, misc 35/0; pty scenarios 130/130, test_other_toolchains, test_engine_ui OK;
+      GUI flows (hidden, under the lock) worker_kill, toolchain_back, other_toolchain,
+      nav_external: exit 0; static checks (style, brand, purity, layer, local_headers,
+      trust-suites, toolchain-suites, gui-flow-check, api-coverage): PASS.
+
 ## Measured
 
 - Memory sampling, 20 samples (timing lock, load 6.9, 754 processes): the old way (a `pgrep -P`
