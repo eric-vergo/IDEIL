@@ -164,7 +164,8 @@ underline, and error/warning set the fg to the `std` severity colour (info keeps
 bidirectional or invisible character (`Ideil.Core.Invisible`): its marker in the warning colour,
 boxed with pixel chrome. Without frame data (no `prepareFrame` since the last edit) layers 3-4 are
 skipped. In the GUI the cursor line of the focused group is outlined in `editor.currentLineBorder`
-while nothing is selected. -/
+while nothing is selected, by four 1 point edges that never cover the text's glyphs (the left one in
+the gutter's last point). -/
 private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (fr : EditorFrame)
     (r line : Nat) : Screen :=
   Id.run do
@@ -361,16 +362,16 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (fr : EditorF
               | _ => ds.fg
             style := { style with fg, underline := ds.underline || style.underline }
             break
-        let ch := Invisible.controlShown glyph
         -- a bidirectional or invisible character: its one-cell marker in the warning colour,
-        -- with pixel chrome also boxed (VS Code's unicode highlight border)
-        let ch ← match Invisible.kind? ch with
+        -- with pixel chrome also boxed (VS Code's unicode highlight border); a control as every
+        -- cell shows it (`Screen.safeChar`: a C0 control's picture, a C1 control as U+FFFD)
+        let ch ← match Invisible.kind? glyph with
           | some k =>
             style := { style with fg := (th.diag .warning).fg }
             if s.pxGeom.isSome then
               scr := { scr with decos := scr.decos.push (.box x y 1 1 (th.diag .warning).fg) }
             pure (Invisible.marker k)
-          | none => pure ch
+          | none => pure (Screen.safeChar glyph)
         -- x advances by the cell width: a wide glyph and its continuation share the
         -- style (so an underline covers both), a zero-width mark is dropped, a wide glyph
         -- that does not fit before the right edge shows as a space
@@ -421,10 +422,19 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (fr : EditorF
       scr := scr.set y gx { ch := '│', style := { cell.style with fg := guideFg c } }
   -- the GUI's outline of the focused group's cursor line while nothing is selected (VS Code's
   -- `current-line-exact`) in `editor.currentLineBorder`; a theme that leaves it unset (VS Code's
-  -- presets that give the line a background) draws it in the line's own background
+  -- presets that give the line a background) draws it in the colour of the cells under each edge.
+  -- VS Code draws it under the text; the cells here are drawn opaque, so it keeps off the glyphs
+  -- instead: its left edge is the gutter's last point, its other edges the line's outer points
   if s.isGui && line == cur.line && s.selection?.isNone && !s.drawingOther && w > 0 then
     let edge := th.fgOr .currentLineBorder base.bg
-    scr := { scr with decos := scr.decos.push (.box l.text.x y w 1 edge) }
+    let left : Deco :=
+      if l.gutter.w > 0 && l.gutter.x + l.gutter.w == l.text.x then
+        let gbg := match (scr.get y (l.text.x - 1)).style.bg with
+          | .default => th.editor.bg | c => c
+        .vline (l.text.x - 1) y 1 .right (th.fgOr .currentLineBorder gbg)
+      else .vline l.text.x y 1 .left edge
+    scr := { scr with decos := scr.decos ++ #[.hline y l.text.x w .top edge,
+      .hline y l.text.x w .bottom edge, left, .vline (l.text.x + w - 1) y 1 .right edge] }
   -- the error lens after the text (never on a `»` row)
   scr := drawLens scr s line y x right base.bg (w > 1 && m.cells > w) w
   if w > 1 && m.cells > w then
@@ -454,6 +464,9 @@ private def drawMathBlockRow (scr : Screen) (s : State) (l : Layout) (r line k :
     | some z, _ =>
       let clip := some (l.text.x, l.text.y, l.text.w, l.text.h)
       let (y, w, h) := (l.text.y + r, right - x, s.mathBlockRows sp)
+      -- a formula taller than its block rows (`State.mathRowsMax`) is cut at them
+      let cellH := (s.pxGeom.map (·.cellH)).getD 1
+      let clip := if z.ascent + z.descent > h * cellH then State.cutRows clip y h else clip
       { scr with formulas := scr.formulas.push (s.texDraw z x y w h 2 clip) }
     | none, some e =>
       scr.putStr (l.text.y + r) x (State.mathErrorText e)
@@ -486,7 +499,7 @@ private def drawDiffHalf (scr : Screen) (s : State) (y x0 w : Nat) (text : Optio
   let mut x := x0
   let mut col := s.scrollCol
   for ch in t.toList.drop s.scrollCol do
-    let ch := Invisible.markerOf (Invisible.controlShown ch)
+    let ch := Screen.safeChar ch
     let cw := charWidth ch
     if x + cw > right then break
     let style := match hl with

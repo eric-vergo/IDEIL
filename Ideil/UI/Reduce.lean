@@ -33,12 +33,28 @@ def State.shellKey (s : State) (l : String) : String := KeyMap.shellLiteral s.is
 names, so it follows the key map of the shell (the macOS app's own keys included). -/
 def State.keyOf (s : State) (c : Command) : String := KeyMap.keyName s.isGui c
 
-/-- The quit confirmation names the unsaved files (two, then a count) and offers
-Save All (`Ctrl-S` while it is shown); `unsaved := false` (the unsaved buffers are kept for the
-next start) names only the terminal's command. -/
+/-- The name the quit question gives the Scratchpad's input (`State.scratchUnkept`). -/
+def State.scratchInputName : String := "the Scratchpad's input"
+
+/-- Whether a quit would lose the Scratchpad's input without a word: recovery copies are on but
+cannot be written now (`recoveryOn` and not `backupsOn`), and the input is not empty and is not a
+page's code (which no copy keeps). With copies off by choice the input was never kept. -/
+def State.scratchUnkept (s : State) : Bool :=
+  s.recoveryOn && !s.backupsOn && !s.scratch.fromPage && !s.scratch.input.isEmpty
+
+/-- What the quit question names: the unsaved tabs, then the Scratchpad's input when a quit would
+lose it (`scratchUnkept`); nothing with `unsaved := false`. -/
+def State.quitNames (s : State) (unsaved : Bool := true) : Array String :=
+  if !unsaved then #[] else
+  (s.allDocs.filter fun d => d.doc.dirty && !d.readOnly).map (·.tabName) ++
+    (if s.scratchUnkept then #[State.scratchInputName] else #[])
+
+/-- The quit confirmation names the unsaved files (two, then a count) and the Scratchpad's input
+when a quit would lose it (`quitNames`), and offers Save All (`Ctrl-S` while it is shown);
+`unsaved := false` (the unsaved buffers are kept for the next start) names only the terminal's
+command. -/
 def State.quitPromptFor (s : State) (unsaved : Bool := true) : String :=
-  let names := if !unsaved then #[] else
-    (s.allDocs.filter fun d => d.doc.dirty && !d.readOnly).map (·.tabName)
+  let names := s.quitNames unsaved
   let shown := ", ".intercalate (names.toList.take 2)
   let more := if names.size > 2 then s!" (+{names.size - 2})" else ""
   -- a command running in the terminal panel is named too (quitting ends it)
@@ -53,8 +69,7 @@ def State.quitPromptFor (s : State) (unsaved : Bool := true) : String :=
 (`[Quit] [Cancel]` when only the terminal's command is in the way); Ctrl-Q discards and Ctrl-S
 saves all, as the message-line prompt's keys did. `unsaved := false`: as `quitPromptFor`. -/
 def State.quitDialog (s : State) (unsaved : Bool := true) : Dialog :=
-  let names := if !unsaved then #[] else
-    (s.allDocs.filter fun d => d.doc.dirty && !d.readOnly).map (·.tabName)
+  let names := s.quitNames unsaved
   let shown := ", ".intercalate (names.toList.take 2)
   let more := if names.size > 2 then s!" (+{names.size - 2})" else ""
   let term := if s.term.busy && s.term.alive then

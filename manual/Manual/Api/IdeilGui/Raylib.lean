@@ -142,6 +142,8 @@ tag := "api-IdeilGui.Raylib-defs"
 
 {apiDecl IdeilGui.Raylib.rlWvQuery}
 
+{apiDecl IdeilGui.Raylib.rlWvFlood}
+
 {apiDecl IdeilGui.Raylib.rlWvDetach}
 
 {apiDecl IdeilGui.Raylib.rlWvDock}

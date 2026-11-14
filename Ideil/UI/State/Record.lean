@@ -478,7 +478,7 @@ structure State where
   /-- The tab strip scrolled by the wheel / `‹ ›`: (first tab shown, the active tab when set);
   ignored once the active tab changed. -/
   tabFirst? : Option (Nat × Nat) := none
-  /-- The OUTLINE section scrolled by the wheel (first symbol row); `none`: follows the cursor. -/
+  /-- The OUTLINE section scrolled by the wheel (first symbol row); `none`: at its first symbol. -/
   outlineScroll? : Option Nat := none
   /-- (GUI) The points of the OUTLINE section's first symbol row that the wheel scrolled out above
   its rows (below a row's 22 points), while `outlineScroll?` is set: VS Code's Outline view

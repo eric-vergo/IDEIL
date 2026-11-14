@@ -297,6 +297,26 @@ def webAction (s : State) (w : WebTab) : RunWebTab.Action → State × Array Cmd
   | .detach => s.detachWebTab w.id
   | .lean => (s, #[])
 
+/-- An address `arg` that a page of web tab `w` asked to open outside its own navigation (a link,
+a script or a redirect to another site, a new window, a `mailto:` link): only after a press in the
+page and at most `WebGate.openLimit` a while (`WebGate.admit`); then `WebScheme.verdict` decides
+between the tab, the system (the browser, the mail application) and a refusal with a message. -/
+def webAskOutside (s : State) (w : WebTab) (arg : String) : State × Array Cmd :=
+  match w.gate.admit .openExternal s.nowMs with
+  | (.allow, g) =>
+    let s := s.setWebTab { w with gate := g }
+    match WebScheme.verdict arg w.url with
+    | .inTab => (s.loadWebTab w.id arg, #[])
+    | .refuse => s.say (RunWebTab.notOutsideMsg arg)
+    | .outside =>
+      if s.web.externalInTab && WebScheme.isHttp arg then (s.loadWebTab w.id arg, #[])
+      else (s.withMessage s!"Opening {arg} in the browser", #[.openUrl arg])
+  | (.tooMany, g) =>
+    ({ s.setWebTab { w with gate := g } with
+        message := "This page opened too many links in a short time; the last one was ignored" },
+      #[])
+  | (.noPress, g) => (s.setWebTab { w with gate := g }, #[])
+
 /-- `AppMsg.webEvent kind id arg` of a web tab (`id > 0`), except `jump` (`RunWebJump`). -/
 def webTabMsg (s : State) (kind : String) (id : Nat) (arg : String) : State × Array Cmd :=
   match kind, s.webTab? id with
@@ -329,37 +349,33 @@ def webTabMsg (s : State) (kind : String) (id : Nat) (arg : String) : State × A
     if w.loading && !w.gate.recent s.nowMs && WebScheme.isHttp arg && WebScheme.isHttp w.url &&
         s.webSource w.url == .elsewhere then
       (s.loadWebTab w.id arg, #[]) else
-    match w.gate.admit .openExternal s.nowMs with
-    | (.allow, g) =>
-      let s := s.setWebTab { w with gate := g }
-      match WebScheme.verdict arg w.url with
-      | .inTab => (s.loadWebTab w.id arg, #[])
-      | .refuse => s.say (RunWebTab.notOutsideMsg arg)
-      | .outside =>
-        if s.web.externalInTab && WebScheme.isHttp arg then (s.loadWebTab w.id arg, #[])
-        else (s.withMessage s!"Opening {arg} in the browser", #[.openUrl arg])
-    | (.tooMany, g) =>
-      ({ s.setWebTab { w with gate := g } with
-          message := "This page opened too many links in a short time; the last one was ignored" },
-        #[])
-    | (.noPress, g) => (s.setWebTab { w with gate := g }, #[])
+    s.webAskOutside w arg
   -- a lean: navigation WebKit does not mark as the user's (the native side's refusal)
   | "blocked", some w => (s.setWebTab { w with gate := w.gate.blocked }, #[])
   -- a press in the page: the native view's (with the focus) or a scripted run's click step
   | "press", some w => (s.setWebTab { w with gate := w.gate.press s.nowMs }, #[])
   -- a navigation of the page's own: an address that does not load in a tab is refused (the tab's
   -- page again); another page is remembered until its load ends (`WebTab.navTo`)
+  -- a `mailto:` address arrives here too (a link, or one with a target, both in the main frame):
+  -- the tab shows its page again and the address is asked for as a link elsewhere is
   | "nav", some w =>
     if !WebScheme.navOk arg w.url && WebTab.pageOf arg != WebTab.pageOf w.url then
-      ({ s.loadWebTab w.id w.url with message := RunWebTab.navRefusedMsg arg }, #[])
+      let s' := s.loadWebTab w.id w.url
+      if WebScheme.outsideOk arg then
+        match s'.webTab? w.id with
+        | some w' => s'.webAskOutside w' arg
+        | none => (s', #[])
+      else ({ s' with message := RunWebTab.navRefusedMsg arg }, #[])
     else if WebTab.pageOf arg != WebTab.pageOf w.url then (s.setWebTab { w with navTo := arg }, #[])
     else (s, #[])
   | "fail", some w =>
     let (u, why) := match arg.splitOn "\t" with
       | u :: r => (if u.isEmpty then w.url else u, "\t".intercalate r)
       | [] => (w.url, "")
-    -- the failure of a navigation the tab refused (above) shows the tab's page again
+    -- the failure of a navigation the tab refused (above) shows the tab's page again; a
+    -- `mailto:` address was already handled there and keeps its message
     if !WebScheme.navOk u w.url && WebTab.pageOf u != WebTab.pageOf w.url then
+      if WebScheme.outsideOk u then (s, #[]) else
       ({ s.loadWebTab w.id w.url with message := RunWebTab.navRefusedMsg u }, #[]) else
     let why := if why.isEmpty then "" else s!": {why}"
     ({ s.setWebTab { w with url := u, failed := true, loading := false, navTo := "" } with

@@ -67,6 +67,10 @@ the text on screen, the named targets) instead of on pixels.
   chrome (its entries, its pool bytes, the ops it dropped for want of room: always 0 unless memory
   ran out) and the formulas that frame left out so that its chrome fits (0 unless it held hundreds
   of thousands of formula ops).
+* `masks`: `masks N bytes B evicted E refused R within caps` (or `over caps`): the GUI's mask
+  store as last read (`IdeilGui.MaskStore.last`): its masks and their bytes, the masks it evicted
+  and refused since the start, and whether it holds at most `MaskStore.entries` masks and
+  `MaskStore.capBytes` bytes.
 * `find`, `search`: the find bar (query, count, the case / word / regex toggles; `closed`) and the
   Search view (query, hits, ` running`, the toggles).
 * `library`: the Library page's items as `<id> <state> [<buttons>]` (`; `-joined; state `in
@@ -353,6 +357,12 @@ def probe (ask : Nat → String → String → IO Unit) (key : String) : IO Stri
     let (n, b, d) ← IdeilGui.storeLast.get
     let cut := ((← lastScreen.get).map (·.formulasCut)).getD 0
     return s!"ops {n} pool {b} dropped {d} cut {cut}"
+  | ["masks"] =>
+    -- the mask store as last read: its masks, bytes, evictions and refusals, and whether it
+    -- stays within its caps
+    let (n, b, e, r) ← MaskStore.last.get
+    let ok := n ≤ MaskStore.entries && b ≤ MaskStore.capBytes
+    return s!"masks {n} bytes {b} evicted {e} refused {r} {if ok then "within" else "over"} caps"
   | ["appearance"] =>
     return match ← lastAppearance.get with
       | some l => if l then "light" else "dark"

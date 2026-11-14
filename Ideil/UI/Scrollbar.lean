@@ -52,11 +52,11 @@ def topFor (total visible height off : Nat) : Nat :=
 
 /-- Where a press at track row `row` landed. -/
 inductive Hit
-  /-- Above the thumb: page up. -/
+  /-- Above the thumb (a press jumps there, `jump`). -/
   | above
   /-- On the thumb, `grab` rows below its top. -/
   | thumb (grab : Nat)
-  /-- Below the thumb: page down. -/
+  /-- Below the thumb (a press jumps there, `jump`). -/
   | below
 deriving Repr, BEq, Inhabited
 
@@ -67,6 +67,18 @@ def hit (total visible top height row : Nat) : Option Hit :=
   | some (off, len) =>
     if row < off then some .above
     else if row < off + len then some (.thumb (row - off)) else some .below
+
+/-- A press at track row `row` off the thumb, as VS Code's scroll bars take it by default
+(`editor.scrollbar.scrollByPage` off, `AbstractScrollbar._onPointerDown`): the position whose thumb
+is centred on the row (`ScrollbarState.getDesiredScrollPositionFromOffset`, clamped), and the row
+inside the thumb the pointer then holds, so that a drag goes on from there (`_sliderPointerDown`).
+-/
+def jump (total visible height row : Nat) : Nat × Nat :=
+  if total ≤ visible || height == 0 || visible == 0 then (0, 0) else
+  let len := min height (max 1 (visible * height / total))
+  let top := topFor total visible height (row - min row (len / 2))
+  let off := ((thumb total visible top height).map (·.1)).getD 0
+  (top, min (row - min row off) (len - 1))
 
 /-- The position after a page up (`up`) or down from `top`. -/
 def page (total visible top : Nat) (up : Bool) : Nat :=

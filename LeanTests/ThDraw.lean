@@ -82,17 +82,19 @@ def runClicks (ck : Check) : IO Unit := do
     for fe in fes do
       let p := probeOf fe id key
       let hit := if p.err.isSome then none else clickNames? p k ch
-      let inRegion := hit.any fun ((x, y), _) => (regionOf p x y).startsWith region
+      -- the cursor line's outline has its left edge in the gutter's last point
+      let inRegion := hit.any fun ((x, y), _) => (regionOf p x y).startsWith region ||
+        (k == .currentLineBorder && (regionOf p x y).startsWith "gutter")
       ck s!"TH12 click: {k.key} is drawn in the {id.key} scene ({key}, {ThProv.feName fe}) and a \
           click in the {region} names it"
         (k.drawnIn fe && hit.isSome && inRegion)
         s!"{p.err.getD ""} regions {(p.map.regions k ch).size} hit {hit.map (·.1)} in \
           {(hit.map fun ((x, y), _) => regionOf p x y).getD "-"}"
 
-/-- The colour of the first box decoration (the cursor line's outline) of a cell frame. -/
+/-- The colour of the cursor line's outline on row `y` of a cell frame (its top edge). -/
 def lineBox? (scr : Screen) (y : Nat) : Option Color :=
   scr.decos.findSome? fun
-    | .box _ y' w 1 c _ _ => if y' == y && w > 1 then some c else none
+    | .hline y' _ w .top c _ => if y' == y && w > 1 then some c else none
     | _ => none
 
 /-- Checks 2: the VS Code presets keep their look where VS Code does not show the element. -/

@@ -4,7 +4,11 @@
 # Regenerate the manual's screenshots (manual/static/shots/) with the scripted GUI.
 #
 #   bash scripts/docs-shots.sh [name …]     all shots, or only the scripts tests/gui/docs_<name>.txt
+#   bash scripts/docs-shots.sh --list        print the names a run without names takes, and stop
 #
+# Without names every tests/gui/docs_<name>.txt is taken except the mouse-only flows docs_*_mouse.txt,
+# which are scripts/gui-smoke.sh's (docs_button_mouse: the activity bar's Documentation button on a
+# stand-in site), not pictures of the manual.
 # Each tests/gui/docs_<name>.txt runs twice through scripts/gui-drive.sh (the built
 # .lake/build/bin/ideil-gui, never an installed app; the isolation environment of gui-drive.sh:
 # no config, session, recent files, git or theme file of the user), once with the default dark
@@ -29,6 +33,16 @@
 # held.
 # Shell, not Lean: it drives the built app from outside through gui-drive.sh and resizes the
 # pictures with sips.
+root="$(cd "$(dirname "$0")/.." && pwd)"
+# the scripts a run takes (before the set-up below, so that --list changes nothing)
+names=()
+if [ $# -eq 0 ] || [ "$1" = --list ]; then
+  for f in "$root"/tests/gui/docs_*.txt; do
+    case "$f" in *_mouse.txt) continue ;; esac  # gui-smoke.sh's flows (see the header)
+    n="${f##*/docs_}"; names+=("${n%.txt}")
+  done
+  [ "${1:-}" = --list ] && { printf '%s\n' "${names[@]}"; exit 0; }
+else names=("$@"); fi
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # no crash-handler dumps from test children
 source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
 set -u
@@ -38,10 +52,6 @@ cd "$root" || exit 2
 [ -d /tmp/ideil-gui.lock ] || { echo "docs-shots: hold the GUI lock first (mkdir /tmp/ideil-gui.lock)"; exit 2; }
 dest=manual/static/shots
 mkdir -p "$dest"
-names=("$@")
-if [ ${#names[@]} -eq 0 ]; then
-  for f in tests/gui/docs_*.txt; do n="${f#tests/gui/docs_}"; names+=("${n%.txt}"); done
-fi
 tmp="$(cd "$(mktemp -d /tmp/ideil-docs-shots.XXXXXX)" && pwd -P)"  # /private/tmp: the path IDEiL resolves
 watched=0; total=$(( ${#names[@]} * 2 )); k=0  # round 6 W1: the owner's watch toggle
 if [ -n "$(bash scripts/watch.sh want docs-shots)" ]; then

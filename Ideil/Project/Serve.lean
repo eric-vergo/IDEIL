@@ -590,13 +590,16 @@ partial def readHead (c : Fd) (ms : Nat := deadlineMs) : IO (Option ByteArray) :
     if b.isEmpty then return some acc else go (acc ++ b) (acc.size - min acc.size 3)
   go .empty 0
 
-/-- The answer to the bytes `raw` of a request head (`readHead`): 431 past `maxHeadBytes` without
-its end, 400 when it is not UTF-8 or not a request, else `respond`'s. -/
+/-- The answer to the bytes `raw` of a request head (`readHead`): 431 for a head longer than
+`maxHeadBytes` (its blank line included), with or without its end; 400 when it is not UTF-8 or not
+a request; else `respond`'s. -/
 def answerHead (site : Site) (raw : ByteArray) : IO ByteArray := do
   let some stop := findBytes raw "\r\n\r\n" 0
     | if raw.size > maxHeadBytes then
         return textResponse 431 "Request Header Fields Too Large" "GET"
       else return textResponse 400 "Bad Request" "GET"
+  if stop + 4 > maxHeadBytes then
+    return textResponse 431 "Request Header Fields Too Large" "GET"
   let some headTxt := String.fromUTF8? (raw.extract 0 stop)
     | return textResponse 400 "Bad Request" "GET"
   match parseRequest headTxt with

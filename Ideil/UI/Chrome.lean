@@ -179,14 +179,12 @@ def currentSymbol? (s : State) : Option Nat :=
   | some x => ss.findIdx? (· == x)
   | none => none
 
-/-- The first symbol row shown: the current symbol stays visible. -/
+/-- The first symbol row shown: the wheel's position (clamped), else the first symbol. The section
+does not follow the cursor, as VS Code's Outline view by default (its Follow Cursor is off): moving
+the cursor neither scrolls it nor brings back a position the wheel left. -/
 def outlineScroll (s : State) (body : Nat) : Nat :=
-  -- the wheel's position wins while set (clamped)
   match s.outlineScroll? with
   | some k => let n := s.cur.symbols.size; min k (n - min n body)
-  | none =>
-  match currentSymbol? s with
-  | some i => if i < body then 0 else i + 1 - body
   | none => 0
 
 /-- The points of the first symbol row shown (`outlineScroll`) scrolled out above the section's

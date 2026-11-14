@@ -104,7 +104,7 @@ require lean4lean from "vendor/lean4lean"
 /-- LeAnTeX, the TeX math renderer in pure Lean (its parser, layout and display list): the math
 preview lays formulas out with it. A git dependency at a pinned revision of its private repository;
 Lake clones it into `.lake/packages/leantex` once, and builds with no network after that. -/
-require leantex from git "https://github.com/eric-vergo/LeAnTeX.git" @ "c2a35fad3698d21f55b070cb4541f7d1877df0e5"
+require leantex from git "https://github.com/eric-vergo/LeAnTeX.git" @ "856cb93ba6c5efd3fd9364a6655930da643631fe"
 
 /-! ## C and Objective-C objects -/
 
@@ -891,6 +891,9 @@ test_libs
   -- FX-TX begin
   | MathEdgesTests MathEdges  -- the math preview at its edges (the TeX QA pass's findings)
   -- FX-TX end
+  -- FX-TX2 begin
+  | MathCostTests MathCost  -- what looking at a formula may cost
+  -- FX-TX2 end
   -- FE14 begin
   | DocsButtonTests DocsButton  -- the activity bar's Documentation item
   -- FE14 end
@@ -969,6 +972,9 @@ test_libs
   | HeaderDiagsTests HeaderDiags  -- the header's diagnostics across edits (`ideil-engine-test`)
   | EmbeddedRefusalTests EmbeddedRefusal  -- the embedded engine and precompiled code
   -- FX14 end
+  -- FX16b begin
+  | VisibleDefectsTests VisibleDefects  -- small visible defects: presses, outlines, marks
+  -- FX16b end
   -- TH1 begin
   | ThColorTests ThColor  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   -- TH1 end

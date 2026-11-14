@@ -237,11 +237,32 @@ structure Row where
   /-- The samples, in ms. -/
   samples : Array Float
 
+/-- The differences `f i - g i` in ms of `n` pairs, each pair timed back to back (`f` first on even
+`i`, `g` first on odd `i`, so neither always runs on a warmer cache): a cost that `f` adds to `g`,
+measured so that the machine's load drifting between two separate series does not enter it. A
+negative difference counts as 0. -/
+def pairedDiffs (n : Nat) (f g : Nat → Nat) : IO (Array Float) := do
+  let mut out : Array Float := #[]
+  let mut sink := 0
+  for i in [0:n] do
+    let time (h : Nat → Nat) : IO (Float × Nat) := do
+      let t0 ← IO.monoNanosNow
+      let v := h i
+      let t1 ← IO.monoNanosNow
+      return ((t1 - t0).toFloat / 1e6, v)
+    let ((a, va), (b, vb)) ← if i % 2 == 0 then do let a ← time f; let b ← time g; pure (a, b)
+      else do let b ← time g; let a ← time f; pure (a, b)
+    sink := sink + va + vb
+    out := out.push (if a > b then a - b else 0)
+  if sink == 0xFFFFFFFFFFFF then IO.println ""
+  return out
+
 /-- The designer's budgets at 1440 × 900 and 2560 × 1440 points, compiled, under the timing lock
 with the load (the record's section 10): a colour edit (a seed nudge, with one preview and with
 the Pair view; the light mode's own background, which derives every slot) 4 ms; the probes when
 the value key changes 10 ms; the selection's reach 4 ms; a live resize's frame 4 ms; what the
-embedded preview adds to a pointer move's frame 0.5 ms (medians); on the Check page a move to a
+embedded preview adds to a pointer move's frame 0.5 ms (the median of paired differences,
+`pairedDiffs`); on the Check page a move to a
 failure and Fix in a scene shown before 4 ms, a move to a scene not shown yet 10 ms (its probes).
 Every p95 within its budget is a check; the timing stage reports a failure above its load limit as
 not comparable. -/
@@ -307,12 +328,10 @@ def timing (ck : Check) : IO Unit := do
       out := out.push ⟨"reach", 4, ← ThProv.timeRuns 40 reach⟩
       out := out.push ⟨"live resize, one preview", 4, ← ThProv.timeRuns 30 (live s0)⟩
       out := out.push ⟨"live resize, Pair view", 4, ← ThProv.timeRuns 30 (live two)⟩
-      let f ← ThProv.timeRuns 40 frame
-      let b ← ThProv.timeRuns 40 bare
-      -- the pointer move: the median frame with the preview less the one without (its own row)
-      let (fm, _) := ThProv.stats f
-      let (bm, _) := ThProv.stats b
-      out := out.push ⟨"embed added to a pointer move (median)", 0.5, #[fm - bm]⟩
+      -- the pointer move: the frame with the preview less the one without, each pair taken back
+      -- to back at the same pointer (so a burst of load meets both), the median of 160 pairs
+      out := out.push ⟨"embed added to a pointer move (median)", 0.5,
+        #[(ThProv.stats (← pairedDiffs 160 frame bare)).1]⟩
       out := out.push ⟨"Check ↓ to a scene shown before", 4,
         ← ThProv.timeRuns 20 (step at0 [.key .down])⟩
       out := out.push ⟨"Check f in a scene shown before", 4,

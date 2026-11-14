@@ -1,0 +1,24 @@
+# A pressed mailto: link in a web tab goes to the system (tests/gui/t1b.sh flow `mailto`: a work folder,
+# tests/fixtures/web/web-mailto.html served by IDEiL's documentation server, IDEIL_OPEN_URL a script that logs its
+# argument). WebKit reports a mailto: link, with or without a target, as the page's own navigation: the tab shows
+# its page again and the address is opened outside after the press, as a link to another site is. A page script's
+# mailto: navigation without a press opens nothing. The runner then checks the opener's log.
+resize 140 40
+wait 1500
+menu Help Documentation
+expect 15000 page 1 title = Web mailto ready
+expect kind = web 1
+# a page script, no press: nothing opened
+web 1 eval (location.href = 'mailto:script@example.invalid', 'sent')
+wait 1500
+expect message !~ Opening mailto
+# the user's click on a plain link
+web 1 click #mail
+expect 5000 message ~ Opening mailto:pressed@example.invalid
+expect 15000 page 1 title = Web mailto ready
+# and on a link with a target
+wait 400
+web 1 click #mailblank
+expect 5000 message ~ Opening mailto:blank@example.invalid
+expect 15000 page 1 title = Web mailto ready
+quit

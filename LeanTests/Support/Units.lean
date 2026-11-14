@@ -33,7 +33,11 @@ unit without anyone listing it. What runs is picked by the environment:
   `NOT COMPARABLE: <name> (<why>)` on stderr and counts as not comparable instead of failed
   (`notComparable`); a failure at or below that load under the lock is a failure.
 * `IDEIL_TEST_UNITS=a,b,…`: the units whose function is named `a`, `b`, … (the whole name or its
-  last two components, `V1Pixel.timing`), timing units included, without the lock.
+  last two components, `V1Pixel.timing`), timing units included.
+
+A timing unit runs under the timing stage's rule (the lock, the retry, the not-comparable verdict
+above the load limit) whatever picked it: the timing stage, `IDEIL_TEST_UNITS`, or a run of every
+unit.
 
 `IDEIL_TEST_UNIT_TIMES` (any value) prints one line per unit run on stdout:
 `unit <TAB> <number> <TAB> <name> <TAB> <milliseconds> <TAB> <checks>`.
@@ -170,12 +174,14 @@ def runTimingUnit (name : String) (act : IO Unit) : IO Unit := do
       IO.eprintln s!"NOT COMPARABLE: {h.name} ({why})"
       notComparable.modify (· + 1)
 
-/-- Run unit `i` now: under the timing stage's rule when `p` is the timing stage, with its time
-when `IDEIL_TEST_UNIT_TIMES` is set. -/
+/-- Run unit `i` now, with its time when `IDEIL_TEST_UNIT_TIMES` is set. A timing unit runs under
+the timing stage's rule (`runTimingUnit`) however it was picked: in the timing stage, by name, or
+in a run of every unit (the test binary run directly), so a failure above the load limit is
+reported not comparable there too. -/
 def runUnitNow (p : UnitPick) (name : String) (i : Nat) (act : IO Unit) : IO Unit := do
   let c0 ← checksSeen.get
   let t0 ← IO.monoMsNow
-  if p == .timing then runTimingUnit name act else act
+  if p == .timing || isTimingUnit name then runTimingUnit name act else act
   if (← IO.getEnv "IDEIL_TEST_UNIT_TIMES").isSome then
     IO.println s!"unit\t{i}\t{name}\t{(← IO.monoMsNow) - t0}\t{(← checksSeen.get) - c0}"
 

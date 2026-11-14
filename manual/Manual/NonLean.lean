@@ -243,10 +243,13 @@ file := "GUI-shims-C-raylib"
 
   Images from memory: a store of Lean's masks by key (white RGBA, the alpha a path's coverage,
   Ideil.Core.PathFill: the paths of the formulas LeAnTeX lays out), uploaded as textures on first
-  draw, least recently used evicted past 64 MB or 2048 entries, and drawn tinted in chrome op order
-  (`ChromeOp.bitmap`, op 14). Why not Lean: C: raylib's Texture2D, Image and Rectangle pass by
-  value. Licence: Apache-2.0. Defines `find`, `drop`, `lru`, `put`, `ideil_gui_image_mem_put`,
-  `ideil_gui_image_mem_has`, `tex`, `ideil_imgmem_draw_sub`, `ideil_gui_imgmem_unload`.
+  draw, the least recently used evicted past 64 MiB or 2048 entries, a mask over 16 MiB refused,
+  found through a hash index, and drawn tinted in chrome op order (`ChromeOp.bitmap`, op 14). Main
+  thread only. IdeilGui.MaskStore is the Lean model of the store, its sizes checked against these
+  defines. Why not Lean: C: raylib's Texture2D, Image and Rectangle pass by value. Licence:
+  Apache-2.0. Defines `fnv`, `find`, `unindex`, `drop`, `lru`, `unused`, `put`,
+  `ideil_gui_image_mem_put`, `ideil_gui_image_mem_has`, `ideil_gui_image_mem_stats`, `tex`,
+  `ideil_imgmem_draw_sub`, `ideil_gui_imgmem_unload`.
 
 : `c/ideil_gui_input.c` (code)
 
@@ -264,18 +267,21 @@ file := "GUI-shims-C-raylib"
 
 : `c/ideil_gui_testhooks.c` (code)
 
-  A test hook of the C side, the test build only: whether a step script (`IDEIL_GUI_SCRIPT`) drives
-  the run. Why not Lean: C: `c/ideil_gui_input.c` asks it from C. Licence: Apache-2.0. Defines
-  `ideil_gui_scripted`.
+  Test hooks of the C side, the test build only: whether a step script (`IDEIL_GUI_SCRIPT`) drives
+  the run; the step script's flood of the web queue (`web <id> flood`: bulk lines, then a press and
+  a jump in one call). Why not Lean: C: `c/ideil_gui_input.c` asks the first from C; the second
+  pushes onto `c/ideil_gui_webq.c`'s queue, whose lines are CoreFoundation strings. Licence:
+  Apache-2.0. Defines `ideil_gui_scripted`, `ideil_gui_webview_flood`.
 
 : `c/ideil_gui_nohooks.c` (code)
 
   The product's inert stand-ins for the GUI's C test objects (injected input, background instances,
-  page queries, the size probe, the step-script flag), so IDEiL.app links none of them and reads
-  none of their variables. Why not Lean: C: they replace C and Objective-C entry points at the
-  link. Licence: Apache-2.0. Defines `ideil_gui_inject_start`, `ideil_gui_wheel_inject_start`,
-  `ideil_gui_event_point`, `ideil_gui_background`, `ideil_gui_live_mark`, `ideil_gui_scripted`,
-  `ideil_gui_webview_query`.
+  page queries, the queue flood, the size probe, the step-script flag), so IDEiL.app links none of
+  them and reads none of their variables. Why not Lean: C: they replace C and Objective-C entry
+  points at the link. Licence: Apache-2.0. Defines `ideil_gui_inject_start`,
+  `ideil_gui_wheel_inject_start`, `ideil_gui_event_point`, `ideil_gui_background`,
+  `ideil_gui_live_mark`, `ideil_gui_scripted`, `ideil_gui_webview_query`,
+  `ideil_gui_webview_flood`.
 
 : `c/ideil_gui_keys.c` (code)
 
@@ -855,9 +861,10 @@ file := "Build-bundle-and-gate-scripts"
 
   GUI flow gate: no scripted GUI flow (`tests/gui/*.txt`, the step lines the runners print) aims at
   a window position, every flow that acts has an `expect`, no `expect` pattern holds a run of
-  spaces, and a `*_mouse.txt` flow has no `key` or `type` step; an allow-list names the few
-  exceptions with reasons. Why not Lean: Python, not Lean: a gate over plain text that must run
-  without a build. Licence: Apache-2.0. Defines `flow_errors`, `embed_errors`, `check`, `selftest`,
+  spaces, a `*_mouse.txt` flow has no `key` or `type` step, and `scripts/docs-shots.sh` without
+  names takes no mouse-only flow; an allow-list names the few exceptions with reasons. Why not
+  Lean: Python, not Lean: a gate over plain text that must run without a build. Licence:
+  Apache-2.0. Defines `flow_errors`, `embed_errors`, `docs_shots_errors`, `check`, `selftest`,
   `main`.
 
 : `scripts/product-check.sh` (code)

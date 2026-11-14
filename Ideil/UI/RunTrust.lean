@@ -128,8 +128,7 @@ def trustManage (s : State) : State × Array Cmd :=
   match s.openTrustPrompt? with
   | some s => (s, #[])
   | none =>
-    let ts := ((s.trust.root?.map (·.subjects)).getD #[]) ++
-      ((s.trust.doc?.map (·.subjects)).getD #[])
+    let ts := s.trust.subjects
     if ts.isEmpty then s.say "Nothing here runs code of its own: there is nothing to trust" else
     if (TrustPrompt.records ts).isEmpty then s.say s!"Trusted: {TrustPrompt.names ts}" else
     ({ s.openDialog (TrustPrompt.manageDialog ts) with
@@ -149,8 +148,7 @@ def trustRevokedMsg (s : State) (rs : Array String) (ok : Bool) : State × Array
     { i with subjects := i.subjects.map fun t =>
                if covered t then { t with level := .restricted, records := #[] } else t }
   let v := s.trust
-  let gone := ((v.root?.map (·.subjects)).getD #[] ++ (v.doc?.map (·.subjects)).getD #[]).filter
-    covered |>.map (·.path)
+  let gone := v.subjects.filter covered |>.map (·.path)
   let s := { s with trust := { v with root? := v.root?.map down, doc? := v.doc?.map down,
                                       asked := v.asked ++ gone.filter (!v.asked.contains ·),
                                       hidden := v.hidden.filter (!gone.contains ·) } }

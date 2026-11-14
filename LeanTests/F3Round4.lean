@@ -420,8 +420,9 @@ private def part6 (check : Check) : IO Unit := do
     ((sp4.scrollThumbs.any (·.1 == .editor2)) && !(sp4.scrollThumbs.any (·.1 == .editor)))
     s!"{repr (sp4.scrollThumbs.map (·.1))}"
   let t2 := t2?.getD {}
-  let (sp5, _) := evs sp4 (click t2.x (t2.y + t2.h - 1))  -- the track below the thumb pages
-  check "F3 QA7-311 a press on the track pages the other group in place (the focus stays)"
+  -- the track below the thumb, half way down: the other group jumps there
+  let (sp5, _) := evs sp4 (click t2.x (t2.y + t2.h / 2))
+  check "F3 QA7-311 a press on the track scrolls the other group in place (the focus stays)"
     (sp5.activeGroup == 0 && ((sp5.otherCur?.map (·.scrollLine)).getD 0) > 0 && sp5.scrollLine == 0)
       s!"{sp5.otherCur?.map (·.scrollLine)}"
   let off5 := ((sp5.scrollThumbs.find? (·.1 == .editor2)).map fun (_, _, off, _) => off).getD 0

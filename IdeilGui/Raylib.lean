@@ -206,6 +206,9 @@ opaque rlPxImage (path : @& String) (x y w h kind color : UInt32) : IO Unit
 opaque rlImageMemPut (key : @& String) (px : @& ByteArray) (w h pct : UInt32) : IO Unit
 /-- Whether the image store holds `key`. -/
 @[extern "ideil_gui_image_mem_has"] opaque rlImageMemHas (key : @& String) : IO Bool
+/-- The image store's masks held, their bytes, and the masks evicted and refused since the start
+(four numbers). -/
+@[extern "ideil_gui_image_mem_stats"] opaque rlImageMemStats : IO (Array UInt32)
 /-- The editor row's text baseline below the cell's top, in hundredths of a device pixel
 (`c/ideil_gui_monotext.c`). Main thread. -/
 @[extern "ideil_gui_mono_base_x100"] opaque rlMonoBase : IO UInt32
@@ -281,6 +284,10 @@ overlay). Main thread. -/
 `IdeilGui.WebTest`) in tab `id`; the answer comes later as the event `evalr\t<id>\t<tag>\t<answer>`.
 Main thread. -/
 @[extern "ideil_gui_webview_query"] opaque rlWvQuery (id : UInt32) (tag js : @& String) : IO Unit
+/-- A test hook (the test build's `c/ideil_gui_testhooks.c`; the product's stand-in does nothing):
+queues `n` lines a page's script can cause in bulk for tab `id`, then a press in its page and a jump
+to `link`, in one call, so that no frame drains the web queue between them. -/
+@[extern "ideil_gui_webview_flood"] opaque rlWvFlood (id n : UInt32) (link : @& String) : IO Unit
 /-- Moves tab `id` into its own window titled `title` (made and loading `url` when new; raised when
 already detached). Main thread. -/
 @[extern "ideil_gui_webview_detach"] opaque rlWvDetach (id : UInt32) (title url : @& String) :
@@ -677,6 +684,10 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
   drawBitmapSub k x y col := rlPxImage k (subWord x) (subWord y) 0 0 14 col
   memPut k px w h dpi := rlImageMemPut k px w.toUInt32 h.toUInt32 dpi.toUInt32
   memHas k := rlImageMemHas k
+  memStats := do
+    let v ← rlImageMemStats
+    let n (i : Nat) : Nat := (v[i]?.getD 0).toNat
+    return (n 0, n 1, n 2, n 3)
   monoBase := return (← rlMonoBase).toNat
   drawRuleSub x y w h col := rlPxOp 10 (subWord x) (subWord y) w.toUInt32 h.toUInt32 0 0 col 0
   drawGlyphSub x y ch face size m col :=
@@ -770,6 +781,7 @@ def driver : IO Script.Driver := do
            geometry := some (← geometryPath, geometryLine), atExit := removeProcessFiles,
            probe := Probe.probe fun i tag js => rlWvQuery i.toUInt32 tag js,
            web := fun i tag js => rlWvQuery i.toUInt32 tag js, exitOnFail := true,
+           flood := fun i n link => rlWvFlood i.toUInt32 n.toUInt32 link,
            stepBegins := Probe.bump }
 
 end IdeilGui.Raylib

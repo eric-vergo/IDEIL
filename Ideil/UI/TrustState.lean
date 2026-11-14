@@ -130,10 +130,19 @@ deriving Repr, BEq, Inhabited
 
 namespace TrustView
 
+/-- `ts` with one subject per path, the first of each kept (the root and the active file often
+name the same Lake project or repository). -/
+def onePerPath (ts : Array TrustSubject) : Array TrustSubject :=
+  ts.foldl (init := #[]) fun acc t => if acc.any (·.path == t.path) then acc else acc.push t
+
 /-- The subjects of the root and the active file in restricted mode, one per path. -/
 def restricted (v : TrustView) : Array TrustSubject :=
-  let all := (v.root?.map (·.restricted)).getD #[] ++ (v.doc?.map (·.restricted)).getD #[]
-  all.foldl (init := #[]) fun acc t => if acc.any (·.path == t.path) then acc else acc.push t
+  onePerPath ((v.root?.map (·.restricted)).getD #[] ++ (v.doc?.map (·.restricted)).getD #[])
+
+/-- Every subject of the root and the active file, trusted or not, one per path (the root's
+first): what `Workspace: Manage Trust…` lists. -/
+def subjects (v : TrustView) : Array TrustSubject :=
+  onePerPath ((v.root?.map (·.subjects)).getD #[] ++ (v.doc?.map (·.subjects)).getD #[])
 
 /-- The restricted subjects not yet put to the user: the prompt's. -/
 def toAsk (v : TrustView) : Array TrustSubject :=

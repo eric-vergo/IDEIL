@@ -5,7 +5,7 @@
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances, round 6 X3).
 # Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate policy ownsrc noper nodeview stats fresh
-#        infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off
+#        mailto infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off
 #        recover-nohome hotexit hotexit-quit bidi books library launch-elan (default: all); docs (not in the default:
 #        the built manual and books, T1B_DOCS and T1B_BOOKS); trust-fsmonitor (not in the default: its
 #        row in scripts/accept.sh); codesite (not in the default: it clones real built projects; its row in
@@ -22,7 +22,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "t1b: SKIP (not macOS)"; exit 0; }
 out="${1:-/tmp/ideil-t1b}"; shift 2>/dev/null
-flows="${*:-web lean gesture gate policy ownsrc noper nodeview stats fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off recover-nohome hotexit hotexit-quit bidi books library launch-elan}"
+flows="${*:-web lean gesture gate mailto policy ownsrc noper nodeview stats fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off recover-nohome hotexit hotexit-quit bidi books library launch-elan}"
 fail=0; summary=""
 # run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0
 run() {
@@ -105,6 +105,13 @@ for f in $flows; do
       fi
       wait ;;
     # TR3 end
+    mailto)  # a pressed mailto: link, with or without a target, goes to the system; a page script's does not
+      w="$(mktemp -d /tmp/ideil-t1b-mailto.XXXXXX)"; mkdir -p "$w/docs"; cp tests/fixtures/web/web-mailto.html "$w/docs/index.html"
+      printf '#!/bin/sh\necho "$1" >> "%s/opened.txt"\n' "$w" > "$w/open.sh"; chmod +x "$w/open.sh"; : >"$w/opened.txt"
+      if run t1b_web_mailto "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$w/docs IDEIL_OPEN_URL=$w/open.sh" "$w"; then
+        if [ "$(cat "$w/opened.txt")" = "$(printf 'mailto:pressed@example.invalid\nmailto:blank@example.invalid')" ]; then rm -rf "$w"
+        else echo "t1b: FAIL (mailto: the opener got $(tr '\n' ' ' <"$w/opened.txt"), want the two pressed addresses; $w)"; fail=1; fi
+      fi ;;
     # FX-BP begin
     policy)  # the site server's content policy: a served page's inline handlers, script address, loads from another
       # origin, plug-in content, frames, later scripts, base address and form post neither run nor load

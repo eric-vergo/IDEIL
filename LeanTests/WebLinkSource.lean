@@ -241,6 +241,28 @@ def addresses (check : Check) : IO Unit := do
   let s := withTab "https://example.org/a"
   let (_, c) := evs s [pressEv, ev "open" "mailto:a@example.org"]
   check "B5 a pressed mailto link opens outside" (c.contains (.openUrl "mailto:a@example.org")) ""
+  -- WebKit reports a pressed `mailto:` link (with or without a target) as the page's own
+  -- navigation: the tab shows its page again and the address goes to the system
+  let (r, c) := evs s [pressEv, ev "nav" "mailto:a@example.org"]
+  check "B5 a pressed mailto link the page navigates to opens outside, the tab keeps its page"
+    (c.contains (.openUrl "mailto:a@example.org") &&
+      r.message == "Opening mailto:a@example.org in the browser" &&
+      (r.webTab? 1).any (fun w => w.url == "https://example.org/a" &&
+        w.loadSeq > (s.webTab? 1).get!.loadSeq)) r.message
+  let (r, c) := evs s [pressEv, ev "nav" "mailto:a@example.org",
+    ev "fail" "mailto:a@example.org\tunsupported URL"]
+  check "B5 … and a failure of that load changes nothing"
+    (c.contains (.openUrl "mailto:a@example.org") &&
+      r.message == "Opening mailto:a@example.org in the browser" &&
+      (r.webTab? 1).any (fun w => w.url == "https://example.org/a" && !w.failed)) r.message
+  let (r, c) := evs s [ev "nav" "mailto:a@example.org"]
+  check "B5 a script's mailto navigation without a press opens nothing; the tab keeps its page"
+    (!c.any (fun | .openUrl _ => true | _ => false) &&
+      (r.webTab? 1).any (·.url == "https://example.org/a")) r.message
+  let (r, c) := evs s [pressEv, ev "nav" "mailto:a@example.org", ev "nav" "mailto:b@example.org"]
+  check "B5 one press opens one mailto address"
+    (c.contains (.openUrl "mailto:a@example.org") &&
+      !c.contains (.openUrl "mailto:b@example.org")) r.message
   let (r, c) := evs s [pressEv, ev "open" "file:///etc/hosts"]
   check "B5 a pressed link to a file is refused with a message"
     (!c.any (fun | .openUrl _ => true | _ => false) && r.message.startsWith "Not opened" &&

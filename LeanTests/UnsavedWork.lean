@@ -14,7 +14,9 @@ Run from `LeanTests/Gui.lean`'s `main` (alone: `IDEIL_UNSAVED_ONLY=1`):
 
 1. **Quit** (pure): the dialog for unsaved tabs that got no recovery copy (`State.uncopiedQuit`):
    it names those tabs, keeps the other copies, and a quit from it goes on; a new quit command
-   or the close button checks again.
+   or the close button checks again. While copies are on but cannot be written, the quit also
+   names the Scratchpad's unrun input (`State.scratchUnkept`), alone when no tab is unsaved; not
+   a page's code, not with copies off by choice.
 2. **Restore of a file that no longer reads as text** (`State.applyBackups`): a fresh tab knows
    the file exists and has no modification time of it, so a save asks Overwrite / Revert / Cancel
    (`Document.save` on a real file gives `changedOnDisk`); a tab that failed to load its file is
@@ -26,7 +28,8 @@ Run from `LeanTests/Gui.lean`'s `main` (alone: `IDEIL_UNSAVED_ONLY=1`):
    `TestHooks.durableStandIn`) is said once, `backupsOn` goes off and the quit key asks; a write
    that succeeds again brings the quit without a prompt back; a file whose name cannot name a
    copy is named once and the quit asks about it alone, its neighbour's copy kept; a start on a
-   file that no longer reads as text keeps that file's copy.
+   file that no longer reads as text keeps that file's copy; the Scratchpad's input without a
+   current copy is among the uncopied (`uncopied`), after the tabs.
 5. **A start** (`Recovery.loadFor`) reads a copy of another workspace no further than its header.
 
 The terminal UI's runs (a recovery folder that cannot be written, a file in its place, a name with
@@ -81,6 +84,38 @@ def quitChecks (check : Check) : IO Unit := do
   let (q6, c6) := Command.quit.run { s with backupsOn := false }
   check "quit: when copies cannot be written now, the quit asks about every unsaved tab"
     (!c6.contains .quit && q6.message.startsWith "Unsaved changes in A.lean, B.lean ") q6.message
+  -- the Scratchpad's unrun input: named when copies are on but cannot be written now
+  let typed := { s.scratch with input := "#eval 6 * 7" }
+  let (q7, c7) := Command.quit.run
+    { stateWith #[diskTab "/p/A.lean" "a\n" true] with backupsOn := false, scratch := typed }
+  check "quit: copies cannot be written: the Scratchpad's input is named after the tabs"
+    (!c7.contains .quit &&
+      q7.message.startsWith "Unsaved changes in A.lean, the Scratchpad's input." &&
+      (q7.dialog?.map (·.body[0]!)) == some "Unsaved changes in A.lean, the Scratchpad's input.")
+    q7.message
+  let (q8, c8) := Command.quit.run
+    { stateWith #[diskTab "/p/A.lean" "a\n"] with backupsOn := false, scratch := typed }
+  check "quit: … and asked about alone when no tab is unsaved"
+    (!c8.contains .quit && q8.mode == .confirmQuit &&
+      (q8.dialog?.map (·.buttons.map (·.1))) == some #["Save All", "Discard", "Cancel"] &&
+      q8.message.startsWith "Unsaved changes in the Scratchpad's input.") q8.message
+  let (_, c9) := update q8 (.key (.ctrl 'q') {})
+  check "quit: … whose Discard quits" (c9.contains .quit) ""
+  let (_, c10) := Command.quit.run
+    { stateWith #[diskTab "/p/A.lean" "a\n"] with scratch := typed }
+  check "quit: copies writable: no question for the Scratchpad (its copy is written)"
+    (c10.contains .quit) ""
+  let (_, c11) := Command.quit.run { stateWith #[diskTab "/p/A.lean" "a\n"] with
+    backupsOn := false, scratch := { typed with fromPage := true } }
+  check "quit: a page's code in the Scratchpad is not asked about (no copy keeps it)"
+    (c11.contains .quit) ""
+  let (_, c12) := Command.quit.run { stateWith #[diskTab "/p/A.lean" "a\n"] with
+    backupsOn := false, recoveryOn := false, scratch := typed }
+  check "quit: copies off by choice: the Scratchpad is not asked about, as before"
+    (c12.contains .quit) ""
+  let (_, c13) := Command.quit.run
+    { stateWith #[diskTab "/p/A.lean" "a\n"] with backupsOn := false }
+  check "quit: an empty Scratchpad is not asked about" (c13.contains .quit) ""
 
 /-! ## 2. Restore of a file that no longer reads as text -/
 
@@ -210,6 +245,14 @@ def shellChecks (check : Check) : IO Unit := withTempDir fun tmp => do
       (sh.st.mode == .confirmQuit && sh.st.message.startsWith "Unsaved changes in a.lean")
       sh.st.message
     let some sh ← stepKeys tr sh #[.esc] | check "shell: cancel" false ""; return
+    -- the Scratchpad's input with copies still failing: `uncopied` names it after the tab
+    let typedIn := { sh.st.scratch with input := "#eval 6 * 7" }
+    let sh := { sh with st := { sh.st with scratch := typedIn } }
+    let sh ← keepCopies sh
+    let names := (← uncopied sh.st).map (·.name)
+    check "shell: the Scratchpad's input without a current copy is among the uncopied"
+      (names == #["a.lean", "the Scratchpad's input"]) s!"{names}"
+    let sh := { sh with st := { sh.st with scratch := { sh.st.scratch with input := "" } } }
     -- the disk has room again: the next write succeeds, the quit keeps the copy
     Ideil.Rt.TestHooks.durableStandIn.set none
     let some sh ← stepKeys tr sh #[.char 'z'] | check "shell: edit 3" false ""; return
