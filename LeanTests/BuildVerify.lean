@@ -166,9 +166,18 @@ private def pure_ (check : Check) : IO Unit := do
   check "PV4 normalise: the marker is the program's own slot's, 16 bytes"
     (marker.size == 16 && String.fromUTF8? marker == some ("@ideil-" ++ "identity@")) ""
   let hay := "abcabcabd".toUTF8
-  let cases := [("abd", 0), ("abc", 1), ("abc", 4), ("", 3), ("x", 0), ("abd", 7), ("d", 9)]
+  let cases := [("abd", 0), ("abc", 1), ("abc", 4), ("", 3), ("x", 0), ("abd", 7), ("d", 9),
+    ("d", 8), ("", 9), ("", 10), ("abcabcabdx", 0), ("bd", 6), ("abcabcabd", 0), ("ca", 0)]
   check "PV4 bytesFind: memmem agrees with the Lean search"
     (cases.all fun (nd, st) => find? hay nd.toUTF8 st == findSpec? hay nd.toUTF8 st) ""
+  check "PV4 findSpec?: the specification's own answers"
+    (findSpec? hay "abd".toUTF8 == some 6 && findSpec? hay "abc".toUTF8 1 == some 3 &&
+      findSpec? hay "x".toUTF8 == none && findSpec? hay "".toUTF8 10 == none &&
+      findSpec? hay "abcabcabdx".toUTF8 == none) ""
+  -- a planted fault: a search that answers one byte late is caught by the same comparison
+  let late (h n : ByteArray) (st : Nat) : Option Nat := (find? h n st).map (· + 1)
+  check "PV4 bytesFind: the comparison catches a planted fault (an answer one byte late)"
+    (!cases.all fun (nd, st) => late hay nd.toUTF8 st == findSpec? hay nd.toUTF8 st) ""
   check "PV4 relOk: relative paths inside the app only"
     (relOk "Contents/MacOS/IDEiL" && !relOk "../x" && !relOk "a/../b" && !relOk "/etc/passwd" &&
       !relOk "a//b" && !relOk "./a" && !relOk "a\\b" && !relOk "" && !relOk "a\nb" &&

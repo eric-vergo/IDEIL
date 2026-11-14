@@ -117,8 +117,8 @@ def scanJson (b : ByteArray) : Except String Unit := Id.run do
   let mut inStr := false
   let mut esc := false
   let mut num := 0
-  for i in [0:b.size] do
-    let c := b[i]!
+  for h : i in [0:b.size] do
+    let c := b[i]
     if inStr then
       if esc then esc := false
       else if c == 92 then esc := true  -- a backslash
@@ -275,8 +275,8 @@ def manifestLine (l : String) : Except String (String × Nat × String) := do
 
 /-- The index of the first newline of `b`. -/
 def firstNewline (b : ByteArray) : Option Nat := Id.run do
-  for i in [0:b.size] do
-    if b[i]! == 10 then return some i
+  for h : i in [0:b.size] do
+    if b[i] == 10 then return some i
   return none
 
 /-- src/MANIFEST read: the bytes of its entry lines (all after the first line, which names the
@@ -337,16 +337,17 @@ def find? (hay needle : ByteArray) (start : Nat := 0) : Option Nat :=
   let i := (Ideil.Rt.bytesFind hay needle start.toUSize).toNat
   if i + needle.size ≤ hay.size then some i else none
 
-/-- The same search as `find?`, in Lean: the specification `find?` is tested against. -/
-def findSpec? (hay needle : ByteArray) (start : Nat := 0) : Option Nat := Id.run do
-  if needle.size == 0 then return (if start ≤ hay.size then some start else none)
-  let mut i := start
-  while i + needle.size ≤ hay.size do
-    let mut j := 0
-    while j < needle.size && hay[i + j]! == needle[j]! do j := j + 1
-    if j == needle.size then return some i
-    i := i + 1
-  return none
+/-- Whether `needle` occurs in `hay` at index `i`: every byte of it equal to the byte of `hay` it
+lies over (a byte past the end of `hay` is no match). -/
+def occursAt (hay needle : ByteArray) (i : Nat) : Bool :=
+  (List.range needle.size).all fun j => hay[i + j]? == needle[j]?
+
+/-- The same search as `find?`, in Lean: the specification `find?` is tested against. The first
+index from `start` on, among those where `needle` fits in `hay`, at which it occurs (`occursAt`);
+an empty `needle` is found at `start` when `start` is inside `hay` or at its end. -/
+def findSpec? (hay needle : ByteArray) (start : Nat := 0) : Option Nat :=
+  if needle.size == 0 then (if start ≤ hay.size then some start else none) else
+  ((List.range (hay.size + 1 - needle.size - start)).map (start + ·)).find? (occursAt hay needle)
 
 /-- The identity slot's marker, taken from this program's own slot (written here as one literal,
 it would be a second slot in the binary). -/
@@ -399,7 +400,7 @@ structure Walk where
 
 /-- Walk `root`'s folder `rel` (`""` for `root` itself) without following a symbolic link, leaving
 out the paths `skip` names (and what is below them). -/
-partial def walk (root : System.FilePath) (skip : String → Bool) (rel : String := "")
+def walk (root : System.FilePath) (skip : String → Bool) (rel : String := "")
     (depth : Nat := 0) (acc : Walk := {}) : IO Walk := do
   let mut acc := acc
   let dir := if rel.isEmpty then root else root / rel
@@ -413,13 +414,15 @@ partial def walk (root : System.FilePath) (skip : String → Bool) (rel : String
     | some .file =>
       acc := { acc with files := acc.files.push r, bytes := acc.bytes + ((st.map (·.size)).getD 0) }
     | some .dir =>
-      if depth + 1 > maxWalkDepth then
+      if h : depth + 1 > maxWalkDepth then
         acc := { acc with odd := acc.odd.push (r, "a folder nested too deep (not read)") }
       else acc ← walk root skip r (depth + 1) acc
     | some .link => acc := { acc with odd := acc.odd.push (r, "a symbolic link (not followed)") }
     | some .other => acc := { acc with odd := acc.odd.push (r, "not a regular file") }
     | none => acc := { acc with odd := acc.odd.push (r, "cannot be read") }
   return acc
+termination_by maxWalkDepth - depth
+decreasing_by omega
 
 /-- The manual's tree hash of `files` (path, sha256): the sha256 of the lines `<sha256>  <path>`
 sorted by path, each ending in a newline. -/

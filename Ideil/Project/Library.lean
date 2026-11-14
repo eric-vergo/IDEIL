@@ -263,18 +263,22 @@ def guardedGit (repo : FilePath) (source : String) (args : Array String) (id : S
     | return .failed "a filter of the repository cannot be switched off"
   runGit repo (fetchGuards source ++ argv) id emit
 
-/-- The size of the files under `p` in bytes. A symbolic link counts nothing and is not followed
-(a download holds none, `fetchGuards`, but a folder the user built in may). -/
-partial def sizeOf (p : FilePath) (depth : Nat := 64) : IO Nat := do
-  if depth == 0 then return 0
-  let st ← try lstat p catch _ => return 0
-  if st.kind == .link then return 0
-  if st.kind != .dir then return st.size
-  let mut n := 0
-  for e in ← (try listDir p catch _ => pure #[]) do
-    if e == "." || e == ".." then continue
-    n := n + (← sizeOf (p / e) (depth - 1))
-  return n
+/-- The size of the files under `p` in bytes, at most `depth` levels deep. A symbolic link counts
+nothing and is not followed (a download holds none, `fetchGuards`, but a folder the user built in
+may). -/
+def sizeOf (p : FilePath) (depth : Nat := 64) : IO Nat := do
+  match depth with
+  | 0 => return 0
+  | d + 1 =>
+    let st ← try lstat p catch _ => return 0
+    if st.kind == .link then return 0
+    if st.kind != .dir then return st.size
+    let mut n := 0
+    for e in ← (try listDir p catch _ => pure #[]) do
+      if e == "." || e == ".." then continue
+      n := n + (← sizeOf (p / e) d)
+    return n
+termination_by structural depth
 
 /-- Move `p` to the Trash (`trash`: the `IDEIL_TRASH` value), else delete it with
 `Ideil.Rt.IO.removeAll` (which never follows a symbolic link out of it);
