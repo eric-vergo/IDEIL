@@ -1,0 +1,28 @@
+# Commands that neither move the caret nor change the text keep the editor's scroll, as VS Code
+# does (`State.revealAfterKey`): ten wheel notches put line 31 on the first row; Ctrl-B (Toggle
+# Sidebar) and Esc leave it there; Down still brings the caret back into view.
+env IDEIL_ENGINE=off
+copy $FIXTURES/big5k.lean $TMP/big5k.lean
+open $TMP/big5k.lean 120x40
+expect_row 0 ^ +1  
+raw \e[<65;60;15M
+raw \e[<65;60;15M
+raw \e[<65;60;15M
+raw \e[<65;60;15M
+raw \e[<65;60;15M
+raw \e[<65;60;15M
+raw \e[<65;60;15M
+raw \e[<65;60;15M
+raw \e[<65;60;15M
+raw \e[<65;60;15M
+expect_row 0 ^ +31  
+expect_row -1 Ln 1, Col 1
+key C-b
+expect_row 0 │ +31  
+key Esc
+expect_row 0 │ +31  
+key C-b
+expect_row 0 ^ +31  
+key Down
+expect_row 0 ^ +2  
+expect_row -1 Ln 2, Col 1

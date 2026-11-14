@@ -745,7 +745,7 @@ private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
       | _, _ =>
       let hi := s.cols - l.infoview.w - Layout.gutterCols - 20
       let w := max Layout.minSidebarWidth (min (m.col + 1) hi)
-      ({ s with prefs := { s.prefs with sidebarWidth := w } }.ensureVisible, #[])
+      ({ s with prefs := { s.prefs with sidebarWidth := w } }.clampScroll, #[])
     | some .infoBorder =>
       match s.pxGeom, m.pt with
       | some _, some (x, _) => (s.sashDragTo .infoBorder x, #[])
@@ -753,12 +753,12 @@ private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
       -- stops where the shown sidebar still fits
       let w :=
         max Layout.minInfoWidth (min (s.cols - m.col) (Layout.maxInfoWidth s.cols l.sidebar.w))
-      ({ s with prefs := { s.prefs with infoWidth := w } }.ensureVisible, #[])
+      ({ s with prefs := { s.prefs with infoWidth := w } }.clampScroll, #[])
     | some .panelHeader =>
       match s.pxGeom, m.pt with
       | some _, some (_, y) => (s.sashDragTo .panelHeader y, #[])
       | _, _ =>
-      ({ s with prefs := { s.prefs with panelRows := some (s.rows - 2 - m.row) } }.ensureVisible,
+      ({ s with prefs := { s.prefs with panelRows := some (s.rows - 2 - m.row) } }.clampScroll,
         #[])
     | some .select =>
       let a := s.anchor.getD s.buf.cur

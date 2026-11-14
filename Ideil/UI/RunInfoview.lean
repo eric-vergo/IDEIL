@@ -43,7 +43,7 @@ def widthBy (s : State) (d : Int) : State × Array Cmd :=
   let w := Int.toNat (Int.ofNat s.prefs.infoWidth + d)
   let w := max Layout.minInfoWidth (min w fit)
   ({ s with prefs := { s.prefs with infoWidth := w },
-            message := s!"Infoview width {w}" }.ensureVisible,
+            message := s!"Infoview width {w}" }.clampScroll,
    #[.redraw])
 
 /-- Pin the infoview at the cursor, or unpin it (Ctrl-K Ctrl-P). -/

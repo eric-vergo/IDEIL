@@ -285,9 +285,9 @@ def panelButtonAt (s : State) (l : Layout) (col : Nat) : Option Bool :=
 def toggleMaxPanel (s : State) : State :=
   match s.panelRowsPrev with
   | some p =>
-    { s with prefs := { s.prefs with panelRows := p }, panelRowsPrev := none }.ensureVisible
+    { s with prefs := { s.prefs with panelRows := p }, panelRowsPrev := none }.clampScroll
   | none => { s with prefs := { s.prefs with panelRows := some (s.rows - min s.rows 5) },
-                     panelRowsPrev := some s.prefs.panelRows }.ensureVisible
+                     panelRowsPrev := some s.prefs.panelRows }.clampScroll
 
 /-- `‖`: pause / resume the goal requests. -/
 def togglePause (s : State) : State :=
