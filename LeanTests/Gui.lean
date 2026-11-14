@@ -414,7 +414,7 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   let scr := ((Screen.blank 10 2).putStr 0 0 "abc" red).putStr 0 3 "de"
   let rec_ ← Stub.new 10 2
   let b := Stub.backend rec_
-  frame b none scr
+  let _ ← frame b none scr
   let log ← Stub.take rec_
   -- a full repaint clears decorations and images, and the chrome
   let want := #["begin", "run 0 0 \"abc\" fg=std 1", "run 3 0 \"de\"", "run 5 0 \"     \"",
@@ -430,7 +430,7 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   -- 2. a rendered editor state: gutter, text, status bar, cursor
   let st := stateOf "def x := 1\ntheorem t : True := trivial" 60 12
   let s1 := render st 60 12
-  frame b none s1
+  let _ ← frame b none s1
   let log ← Stub.take rec_
   let col := State.textLeft
   check r "cursor placed at text start" (log.contains s!"cursor {col} 0") s!"{log}"
@@ -440,7 +440,7 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
       ((runs log).any fun l => l.startsWith "run 0 11 " && l.endsWith "reverse")
   -- After `prepareFrame` the keyword is its own run with the Dark+ keyword colour, bold
   let sHl := (stateOf "theorem t : True := trivial -- c" 60 12).prepareFrame
-  frame b none (render sHl 60 12)
+  let _ ← frame b none (render sHl 60 12)
   let log ← Stub.take rec_
   check r "highlight: theorem keyword fg + bold"
     (log.contains s!"run {col} 0 \"theorem\" fg=rgb 86 156 214 bold") s!"{log}"
@@ -450,7 +450,7 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   -- 3. second frame after typing: only dirty cells
   let (st2, _) := updateKey st (.char 'q')
   let s2 := render st2 60 12
-  frame b (some s1) s2
+  let _ ← frame b (some s1) s2
   let log ← Stub.take rec_
   let dirtyRows := (List.range 12).filter fun i => s1.cells[i]! != s2.cells[i]!
   check r "second frame: only changed rows" (runRows log == dirtyRows)
@@ -459,14 +459,14 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
       ((runs log).any fun l => l.startsWith s!"run {col} 0 \"q")
     s!"{log}"
   check r "second frame: cursor moved" (log.contains s!"cursor {col + 1} 0")
-  frame b (some s2) s2
+  let _ ← frame b (some s2) s2
   check r "unchanged frame: no runs" ((runs (← Stub.take rec_)).isEmpty)
   -- 4. resize and lost canvas repaint everything
   let s3 := render st2 70 14
-  frame b (some s2) s3
+  let _ ← frame b (some s2) s3
   check r "resize: full repaint" (runRows (← Stub.take rec_) == List.range 14)
   rec_.lostRef.set true
-  frame b (some s3) s3
+  let _ ← frame b (some s3) s3
   let log ← Stub.take rec_
   check r "lost canvas: full repaint" (log[0]? == some "begin lost" && runRows log == List.range 14)
   -- 5. key decoding
@@ -630,7 +630,8 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
           italic" && Stub.styleStr { bold := true, italic := true, underline := true } ==
     "bold italic underline")
   let _ ← Stub.take rec_
-  frame b none ((Screen.blank 4 1).putStr 0 0 "ab" { fg := .rgb 10 20 30, italic := true })
+  let _ ←
+    frame b none ((Screen.blank 4 1).putStr 0 0 "ab" { fg := .rgb 10 20 30, italic := true })
   let log ← Stub.take rec_
   check r "frame logs rgb italic" (log.contains "run 0 0 \"ab\" fg=rgb 10 20 30 italic") s!"{log}"
   -- A wide glyph's blank continuation run is drawn before the glyph that overhangs it
@@ -709,7 +710,7 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
                 CompletionState.make
                 #[{ label := "succ", detail? := some "Nat → Nat" }, { label := "pred" }]
       ⟨0, 11⟩ ((Buffer.ofString "#check Nat.").setCursor ⟨0, 11⟩) }
-  frame b none (render cs 60 12)
+  let _ ← frame b none (render cs 60 12)
   let log ← Stub.take rec_
   check r "P7: completion popup drawn" ((runs log).any (fun l => (l.splitOn "succ").length > 1) &&
     (runs log).any (fun l => (l.splitOn "pred").length > 1)) s!"{runs log}"

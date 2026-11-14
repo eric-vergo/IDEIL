@@ -6,6 +6,7 @@ import IdeilGui.Backend
 import IdeilGui.Menu
 import IdeilGui.WebTest
 import Ideil.Rt.TestHooks
+import IdeilGui.MaskStore
 
 /-!
 # Scripted GUI runs
@@ -42,6 +43,9 @@ expect [ms] <key…> <op> <pattern>   wait until probe <key> (IdeilGui.Probe) sa
 probe <key…>          print `probe <key>\t<value>` on stderr
 web <id> <verb> [arg] act inside web tab <id>'s page (IdeilGui.WebTest: click, clicktext,
                       type, key, scroll, eval, find, button, close)
+masks <n> <w> <h>     put n masks of w × h pixels (blank, keys of their own) into the backend's
+                      mask store, as the frame's mask fill puts them (the store's limits under test;
+                      `probe masks` reads it)
 appearance light|dark the system appearance the app reads from now on (simulated inside the
                       app: the system's setting is never touched)
 ```
@@ -89,6 +93,9 @@ inductive Step
   /-- `appearance light|dark`: from now on the run reads that system appearance (the app's own
   read of it, simulated; the system's setting is never touched). -/
   | appearance (light : Bool)
+  /-- `masks <n> <w> <h>`: `n` blank masks of `w × h` pixels put into the backend's mask store
+  (`Backend.memPut`), each under a key of its own. -/
+  | masks (n w h : Nat)
 deriving Repr, BEq, Inhabited
 
 /-- `expect`'s operators: `~` contains, `!~` does not contain, `=` / `!=` (both sides
@@ -274,6 +281,7 @@ def parseLine (line : String) : Except String (Option Step) := do
       return some (.expect ms (" ".intercalate key) op (" ".intercalate pat))
     | [] => throw s!"bad step '{t}' (no operator: ~ !~ = !=)"
   | "probe" :: key@(_ :: _) => return some (.probe (" ".intercalate key))
+  | ["masks", n, w, h] => return some (.masks (← nat n) (← nat w) (← nat h))
   | ["appearance", "light"] => return some (.appearance true)
   | ["appearance", "dark"] => return some (.appearance false)
   | "web" :: id :: verb :: arg =>
@@ -364,6 +372,8 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
   let expectStarted ← IO.mkRef (none : Option Nat)
   -- the system appearance an `appearance` step set (the backend's own read until one runs)
   let appear ← IO.mkRef (none : Option Bool)
+  -- the next key number of a `masks` step
+  let maskSeq ← IO.mkRef 0
   let takeShot (p : String) : IO Unit := do
     if d.shotBeforeEnd then d.shot p else pending.set (some p)
   return { b with
@@ -437,6 +447,19 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
             evs := evs.push (.app (.webEvent "press" id "script")); injected := true
           d.web id s!"a{i + 1}" js; pc.set (i + 1)
         | .appearance light => appear.set (some light); pc.set (i + 1)
+        | .masks n w h =>
+          -- one blank mask's pixels for all of them (the store copies them); a mask over the
+          -- store's largest gets a token array, which it refuses as it refuses any such mask
+          let bytes := w * h * 4
+          let px := if bytes > MaskStore.maskMaxBytes then ByteArray.mk #[0] else Id.run do
+            let mut a := ByteArray.emptyWithCapacity bytes
+            for _ in [0:bytes] do a := a.push 0
+            return a
+          let k0 ← maskSeq.modifyGet fun k => (k, k + n)
+          for j in [0:n] do b.memPut s!"t{w}x{h}n{k0 + j}" px w h 100
+          MaskStore.last.set (← b.memStats)
+          IO.eprintln s!"masks step: {n} of {w} x {h}"
+          pc.set (i + 1)
       return evs ++ real
     systemLight := do
       match ← appear.get with

@@ -6,6 +6,7 @@ import IdeilGui.Backend
 import Ideil.Rt.TestHooks
 import Ideil.Core.PathFill
 import Ideil.UI.PxFrame
+import IdeilGui.MaskStore
 
 /-!
 # A screen as backend calls
@@ -22,6 +23,13 @@ stub tests pin the calls; `frame` makes them, after filling the masks of the fra
 the backend does not hold (`fillMasks`). A frame that sends its chrome notes what the op store
 holds and dropped (`noteStore`): the probe's `store`, and a count over the run that the stub suite
 requires to stay 0.
+
+What a frame spends on masks is bounded whatever its formulas: a mask over
+`Ideil.UI.TexMath.maskMaxPx` is never filled, a frame takes at most half the mask store
+(`frameMaskBytes`, `frameMasks`), fills at most `fillFramePx` pixels itself and leaves a mask over
+`fillSyncPx` to a background task (at most `fillTasksMax` at once). A mask not filled yet draws
+nothing (the formula's glyphs and rules are drawn), and `frame` answers that another frame is
+wanted.
 -/
 
 namespace IdeilGui
@@ -206,31 +214,117 @@ def subPointSampleOn : IO Bool := do
 def withSample (on : Bool) (scr : Screen) : Screen :=
   if on then { scr with chrome := scr.chrome ++ subPointSample } else scr
 
-/-- The masks the last frame drew: the most recently used in the backend's store, so still there. -/
-initialize masksShown : IO.Ref (Std.HashSet String) ← IO.mkRef {}
+/-- The most pixels of masks a frame fills itself (a first mask always). -/
+def fillFramePx : Nat := 262144
 
-/-- The masks of `scr`'s formulas (`MaskSpec`) that the backend may not hold, filled
-(`Ideil.Core.PathFill.fill`) and stored (`Backend.memPut`): those the last frame did not draw and
-the backend does not have. A path that does not parse stores nothing (its op draws nothing). -/
-def fillMasks (b : Backend) (scr : Screen) : IO Unit := do
-  let shown ← masksShown.get
-  if scr.formulas.isEmpty then
-    if !shown.isEmpty then masksShown.set {}
-    return
-  let mut now : Std.HashSet String := {}
+/-- The largest mask a frame fills itself, in pixels; a larger one is filled by a background task
+(`maskTasks`) and drawn from the first frame after it ends. -/
+def fillSyncPx : Nat := 65536
+
+/-- The most background fills at once. -/
+def fillTasksMax : Nat := 2
+
+/-- The most bytes of masks one frame draws: half the mask store, so that a frame's own puts never
+evict a mask it draws (they evict the least recently used, and the other half is older). -/
+def frameMaskBytes : Nat := MaskStore.capBytes / 2
+
+/-- The most masks one frame draws: half the mask store's entries (as `frameMaskBytes`). -/
+def frameMasks : Nat := MaskStore.entries / 2
+
+/-- The masks the last frame drew and the store's evictions after it: those masks are still stored
+while the store has evicted nothing since (`Backend.memStats`). -/
+initialize masksShown : IO.Ref (Std.HashSet String × Nat) ← IO.mkRef ({}, 0)
+
+/-- The masks being filled in the background: key ↦ the mask's width, height and backing scale,
+and the task filling it (`none` when its path does not parse). -/
+initialize maskTasks : IO.Ref (Std.HashMap String (Nat × Nat × Nat × Task (Option ByteArray))) ←
+  IO.mkRef {}
+
+/-- Mask `m` filled (`Ideil.Core.PathFill.fill`), as RGBA pixels; `none` when its view box or path
+does not parse. -/
+def fillMask (m : MaskSpec) : Option ByteArray := do
+  let (minX, minY, vbW, vbH) ← Ideil.Core.PathFill.parseViewBox m.viewBox
+  let v : Ideil.Core.PathFill.Viewport :=
+    { minX, minY, vbW, vbH, x := m.vx, y := m.vy, w := m.vw, h := m.vh, aspect := m.aspect,
+      mirror := m.mirror }
+  Ideil.Core.PathFill.fill m.data v m.w m.h
+
+/-- The masks of `scr`'s formulas (`MaskSpec`) that the backend may not hold, filled and stored
+(`Backend.memPut`): the first `frameMasks` of them within `frameMaskBytes`, each at most
+`Ideil.UI.TexMath.maskMaxPx` (`TexMath.fillable`; a larger one is not filled). A mask the last
+frame drew is taken as stored unless the store evicted since; one the backend does not have is
+filled in the frame when it is at most `fillSyncPx` pixels and the frame has filled under
+`fillFramePx`, else by a background task, stored in the first frame after the task ends (a path
+that does not parse stores nothing; its op draws nothing). `true` when a mask of the frame is not
+stored yet: another frame is wanted. -/
+def fillMasks (b : Backend) (scr : Screen) : IO Bool := do
+  let (shown, ev0) ← masksShown.get
+  let tasks ← maskTasks.get
+  -- the frame's masks, each once, within its share of the store
+  let mut want : Array MaskSpec := #[]
+  let mut keys : Std.HashSet String := {}
+  let mut bytes := 0
   for d in scr.formulas do
     for m in d.masks do
-      if now.contains m.key then continue
-      now := now.insert m.key
-      if shown.contains m.key then continue
-      if ← b.memHas m.key then continue
-      let some (minX, minY, vbW, vbH) := Ideil.Core.PathFill.parseViewBox m.viewBox | continue
-      let v : Ideil.Core.PathFill.Viewport :=
-        { minX, minY, vbW, vbH, x := m.vx, y := m.vy, w := m.vw, h := m.vh, aspect := m.aspect,
-          mirror := m.mirror }
-      if let some px := Ideil.Core.PathFill.fill m.data v m.w m.h then
-        b.memPut m.key px m.w m.h m.dpi
-  masksShown.set now
+      if keys.contains m.key || !Ideil.UI.TexMath.fillable m then continue
+      let n := m.w * m.h * 4
+      if want.size ≥ frameMasks || bytes + n > frameMaskBytes then continue
+      keys := keys.insert m.key
+      want := want.push m
+      bytes := bytes + n
+  if want.isEmpty && tasks.isEmpty then
+    if !shown.isEmpty then masksShown.set ({}, ev0)
+    return false
+  -- the background fills that ended: stored when the frame draws them
+  let mut tasks := tasks
+  let mut put := false
+  for (k, (w, h, dpi, t)) in tasks.toArray do
+    if ← IO.hasFinished t then
+      tasks := tasks.erase k
+      if keys.contains k then
+        if let some px := t.get then
+          b.memPut k px w h dpi
+          put := true
+  -- the last frame's masks are still stored unless the store evicted since
+  let st ← b.memStats
+  MaskStore.last.set st
+  let ev := st.2.2.1
+  let shown := if ev == ev0 then shown else {}
+  let mut spent := 0
+  let mut later : Std.HashSet String := {}
+  for m in want do
+    if shown.contains m.key then continue
+    if tasks.contains m.key then
+      later := later.insert m.key
+      continue
+    if ← b.memHas m.key then continue
+    let px := m.w * m.h
+    if px ≤ fillSyncPx then
+      if spent > 0 && spent + px > fillFramePx then
+        later := later.insert m.key
+        continue
+      spent := spent + px
+      if let some p := fillMask m then
+        b.memPut m.key p m.w m.h m.dpi
+        put := true
+    else
+      if tasks.size < fillTasksMax then
+        tasks := tasks.insert m.key
+          (m.w, m.h, m.dpi, Task.spawn (prio := .dedicated) fun _ => fillMask m)
+      later := later.insert m.key
+  maskTasks.set tasks
+  let ev ← if put then do
+      let st ← b.memStats
+      MaskStore.last.set st
+      pure st.2.2.1
+    else pure ev
+  masksShown.set (keys.filter (!later.contains ·), ev)
+  return !later.isEmpty
+
+/-- Waits for every background mask fill to end (a test's next frame then stores them). -/
+def waitMaskTasks : IO Unit := do
+  for (_, (_, _, _, t)) in (← maskTasks.get).toArray do
+    let _ ← IO.wait t
 
 /-- The pool bytes `ops` take in the op store: each string a text, image or mask op copies there
 (a text as `drawOp` sends it), with its terminating zero. -/
@@ -263,11 +357,12 @@ def noteStore (b : Backend) (scr : Screen) : IO Unit := do
   if dropped > 0 then storeDropped.modify (· + dropped)
 
 /-- Draw one frame of `scr` on `b`, given the previously presented frame. `live` ends it
-with `drawOnly` (a frame drawn from inside a window resize: no pace wait) instead of `endFrame`. -/
-def frame (b : Backend) (prev : Option Screen) (scr : Screen) (live : Bool := false) : IO Unit := do
+with `drawOnly` (a frame drawn from inside a window resize: no pace wait) instead of `endFrame`.
+`true` when a mask of the frame is not filled yet (`fillMasks`): another frame is wanted. -/
+def frame (b : Backend) (prev : Option Screen) (scr : Screen) (live : Bool := false) : IO Bool := do
   let on ← subPointSampleOn
   let (prev, scr) := (prev.map (withSample on), withSample on scr)
-  fillMasks b scr
+  let later ← fillMasks b scr
   let lost ← b.beginFrame
   -- a repaint without decorations still has to drop the ones the backend keeps
   if lost && scr.decos.isEmpty && prev.any (!·.decos.isEmpty) then b.decoClear
@@ -288,5 +383,6 @@ def frame (b : Backend) (prev : Option Screen) (scr : Screen) (live : Bool := fa
     | .cursorPt x y => b.drawCursorPt x y
   if ops.any (· matches .chromeClear) then noteStore b scr
   if live then b.drawOnly else b.endFrame
+  return later
 
 end IdeilGui

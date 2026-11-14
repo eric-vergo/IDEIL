@@ -71,8 +71,20 @@ structure Run where
   math : Option (String × Bool) := none
 deriving Inhabited
 
-/-- The formulas a docstring's marks stand for (`Markdown.markMath`): TeX, display, source. -/
-abbrev Marks := Array (String × Bool × String)
+/-- A formula a docstring's mark stands for (`Markdown.markMath`). -/
+structure Mark where
+  /-- The TeX. -/
+  tex : String
+  /-- Whether it is display math. -/
+  display : Bool
+  /-- The source as written (shown when the formula is not drawn). -/
+  src : String
+  /-- Whether it is drawn: within the hover's budget (`withinBudget`); else its source shows. -/
+  draw : Bool := true
+deriving Inhabited
+
+/-- The formulas a docstring's marks stand for, by mark index. -/
+abbrev Marks := Array Mark
 
 /-- Text that may hold formula marks as runs: the text between them, a formula run for each. -/
 def markRuns (s : String) (fm : Marks) (bold link : Bool) : Array Run := Id.run do
@@ -82,10 +94,11 @@ def markRuns (s : String) (fm : Marks) (bold link : Bool) : Array Run := Id.run 
   let mut run := ""
   for c in s.toList do
     match Markdown.mathIdx? c >>= (fm[·]?) with
-    | some (tex, d, src) =>
+    | some mk =>
       if !run.isEmpty then out := out.push { t := Markdown.decodeEntities run, bold, link }
       run := ""
-      out := out.push { t := src, bold, link, math := some (tex, d) }
+      out := out.push
+        { t := mk.src, bold, link, math := if mk.draw then some (mk.tex, mk.display) else none }
     | none => run := run.push c
   if !run.isEmpty then out := out.push { t := Markdown.decodeEntities run, bold, link }
   return out
@@ -277,7 +290,29 @@ def markDoc (s : State) (lines : Array String) : Array String × Marks :=
     if sp.singleLine then
       String.ofList (((lines.getD sp.line "").toList.drop sp.start).take (sp.stop - sp.start))
     else (if sp.display then "$$" ++ sp.tex ++ "$$" else "$" ++ sp.tex ++ "$")
-  (Markdown.markMath lines fs, fs.map fun sp => (sp.tex, sp.display, src sp))
+  (Markdown.markMath lines fs,
+    fs.map fun sp => { tex := sp.tex, display := sp.display, src := src sp })
+
+/-- The most formula ops a hover draws (a docstring's formulas, in order); the formulas past them
+show their source, so a hover stays within its share of the GUI's op store whatever a dependency's
+docstring holds. -/
+def opsMax : Nat := 32768
+
+/-- `fm` with the formulas past the hover's budget marked to show their source: formulas are
+counted in order, each by the ops LeAnTeX draws it with (`shapeOf?`; one it rejects costs none),
+and drawn while the count stays within `opsMax`. -/
+def withinBudget (s : State) (fm : Marks) : Marks := Id.run do
+  let mut left := opsMax
+  let mut out : Marks := #[]
+  for mk in fm do
+    let n := ((shapeOf? s mk.tex mk.display).map (·.ops.size)).getD 0
+    if n ≤ left then
+      left := left - n
+      out := out.push mk
+    else
+      left := 0
+      out := out.push { mk with draw := false }
+  return out
 
 /-- The hover's contents laid out at most `width` wide: the signature, a rule, the docstring. -/
 def contents (s : State) (g : PxGeom) (h : HoverState) (width : Nat) : Flow := Id.run do
@@ -305,6 +340,7 @@ def contents (s : State) (g : PxGeom) (h : HoverState) (width : Nat) : Flow := I
     f := { f with items := f.items.push (.rule (f.y + blockGap)), y := f.y + blockGap + 1 }
     f := { f with any := false, y := f.y + 4 }
   let (lines, fm) := markDoc s (doc.splitOn "\n").toArray
+  let fm := withinBudget s fm
   for b in Markdown.parse lines do
     match b with
     | .para inl | .heading _ inl =>

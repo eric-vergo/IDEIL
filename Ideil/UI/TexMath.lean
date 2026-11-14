@@ -122,20 +122,113 @@ def ofKey? (k : String) : Option (String × Bool) :=
   else if k.startsWith "tI" then some ((k.drop 2).toString, false)
   else none
 
+/-! ### What a formula may cost
+
+A formula comes from any file the user opens and from the docstrings of dependencies shown in
+hovers and the infoview, so looking at one costs a bounded amount: every size it writes is cut to
+`maxSizeEm` (KaTeX's own `maxSize` setting), a formula larger than `maxExtentEm` or with more than
+`maxItems` items shows its source as rejected (`tooLarge`), and a mask is cut to what is on screen
+(`fitShown`) and never filled past `maskMaxPx`. -/
+
+/-- The largest size a formula may write (`\rule`, `\hspace`, `\kern`, a row gap), in em: KaTeX's
+`maxSize` setting, which cuts a larger one to it. -/
+def maxSizeEm : Nat := 100
+
+/-- The largest width, and height plus depth, of a formula that is drawn, in em; a larger one shows
+its source, marked as rejected. -/
+def maxExtentEm : Nat := 1000
+
+/-- The most display-list items (glyphs, rules, paths) of a formula that is drawn; one with more
+shows its source, marked as rejected. -/
+def maxItems : Nat := 10000
+
+/-- The most device pixels of one mask that is filled (16 MiB of RGBA, `MASKMAX` in
+`c/ideil_gui_imgmem.c`); a larger one is not filled and draws nothing. -/
+def maskMaxPx : Nat := 4194304
+
+/-- The longest side of a mask that is filled, in device pixels (within every GPU's texture
+limit). -/
+def maskMaxSide : Nat := 8192
+
+/-- A mask of more device pixels than this, not wholly inside what is shown of it, is cut to what
+is shown (`fitShown`); smaller ones are kept whole, so that scrolling does not fill them again. -/
+def maskClipPx : Nat := 262144
+
+/-- The grid, in device pixels, that a cut mask's edges are moved out to (from the mask's own
+top-left), so that a small scroll keeps its key. -/
+def maskClipGrid : Nat := 256
+
+/-- The message of a formula too large to draw (`.error`): it starts with `IDEiL: `, which the
+editor and the hover show as it is (KaTeX's messages are shown after `KaTeX: `). -/
+def tooLarge (what : String) : String := s!"IDEiL: formula too large to draw ({what})"
+
+/-- `n` with its thousands separated by commas. -/
+private def commas (n : Nat) : String :=
+  let s := toString n
+  let cs := s.toList.reverse
+  String.ofList (cs.zipIdx.foldl (init := []) fun acc (c, i) =>
+    if i > 0 && i % 3 == 0 then c :: ',' :: acc else c :: acc)
+
+/-- Each line's baseline below the first's (TeX's stacking: at least 1.2 em apart, the lines'
+boxes not overlapping), as `Laid.at` places them, with the display list's lines (the whole list as
+one line when it has none). -/
+def lineStack (dl : LeAnTeX.DisplayList) : Array LeAnTeX.Line × Array LeAnTeX.Em := Id.run do
+  let whole : LeAnTeX.Line :=
+    { start := 0, stop := dl.items.size, width := dl.width, height := dl.height, depth := dl.depth }
+  let lines := if dl.lines.isEmpty then #[whole] else dl.lines
+  let gap : LeAnTeX.Em := LeAnTeX.Em.ofRatio 6 5
+  let mut dys : Array LeAnTeX.Em := #[]
+  let mut dy : LeAnTeX.Em := 0
+  for h : li in [0:lines.size] do
+    if li > 0 then
+      let step := lines[li - 1]!.depth + lines[li].height
+      dy := dy + (if step.raw > gap.raw then step else gap)
+    dys := dys.push dy
+  return (lines, dys)
+
+/-- The extent above the first line's baseline and below the last line's, in scaled points of the
+em (the lines stacked as `lineStack` stacks them). -/
+def stackExtent (dl : LeAnTeX.DisplayList) : LeAnTeX.Em × LeAnTeX.Em :=
+  let (lines, dys) := lineStack dl
+  match lines[0]?, lines.back?, dys.back? with
+  | some f, some l, some dy => (f.height, dy + l.depth)
+  | _, _, _ => (dl.height, dl.depth)
+
+/-- Why a laid-out display list is too large to draw (`tooLarge`'s detail), if it is: more than
+`maxItems` items, or wider or higher (height plus depth, the lines stacked) than `maxExtentEm`. -/
+def overLimits? (dl : LeAnTeX.DisplayList) : Option String :=
+  let (up, down) := stackExtent dl
+  let em (v : LeAnTeX.Em) : Nat := (v.raw / LeAnTeX.Em.unit).toNat
+  if dl.items.size > maxItems then
+    some s!"{commas dl.items.size} parts; at most {commas maxItems}"
+  else if em dl.width > maxExtentEm then
+    some s!"{commas (em dl.width)} em wide; at most {commas maxExtentEm}"
+  else if em (up + down) > maxExtentEm then
+    some s!"{commas (em (up + down))} em high; at most {commas maxExtentEm}"
+  else none
+
 /-- Lay out `tex` as KaTeX does (its default settings: errors raised, `strict` warnings, no
-macros, not trusted), a character KaTeX's faces do not have at its advance in `adv` (the font that
-draws it), as a browser lays it out. -/
+macros, not trusted; every size it writes cut to `maxSizeEm`), a character KaTeX's faces do not
+have at its advance in `adv` (the font that draws it), as a browser lays it out. A formula over
+the limits (`overLimits?`) is rejected with `tooLarge`'s message. -/
 def layout (tex : String) (display : Bool) (adv : Advances := {}) : Entry :=
-  match (LeAnTeX.layout tex { displayMode := display }).result with
+  match (LeAnTeX.layout tex { displayMode := display, maxSize := some maxSizeEm.toFloat }).result
+  with
   | .ok b =>
     let fallbackAdvance (face : String) (c : Char) : Option LeAnTeX.Em :=
       (adv[(face, c)]?).bind (·.map fun n => LeAnTeX.Em.ofRatio n 100000)
     let dl := LeAnTeX.DisplayList.ofBox b { fallbackAdvance }
-    let missing := dl.items.foldl (init := #[]) fun acc it => match it with
-      | .glyph f c _ _ _ false .. =>
-        if adv.contains (f.name, c) || acc.contains (f.name, c) then acc else acc.push (f.name, c)
-      | _ => acc
-    .ok { dl, missing }
+    match overLimits? dl with
+    | some why => .error (tooLarge why)
+    | none =>
+      -- each pair once, in order of first use (a set of the pairs seen keeps it linear)
+      let (missing, _) := dl.items.foldl (init := (#[], ({} : Std.HashSet (String × Char))))
+        fun (acc, seen) it => match it with
+          | .glyph f c _ _ _ false .. =>
+            let k := (f.name, c)
+            if adv.contains k || seen.contains k then (acc, seen) else (acc.push k, seen.insert k)
+          | _ => (acc, seen)
+      .ok { dl, missing }
   | .error (.katex e) => .error e.message
   | .error (.unsupported w) => .error s!"KaTeX parse error: {w} is not supported"
 
@@ -198,21 +291,13 @@ least 1.2 em below the one above (KaTeX's line height) and the lines' boxes not 
 def Laid.at (l : Laid) (em dpi : Nat) : Sized := Id.run do
   let dl := l.dl
   let k := em.toFloat * dpi.toFloat / 10000
-  let whole : LeAnTeX.Line :=
-    { start := 0, stop := dl.items.size, width := dl.width, height := dl.height, depth := dl.depth }
-  let lines := if dl.lines.isEmpty then #[whole] else dl.lines
-  let gap : LeAnTeX.Em := LeAnTeX.Em.ofRatio 6 5
+  let (lines, dys) := lineStack dl
   let mut ops : Array ChromeOp := #[]
   let mut masks : Array MaskSpec := #[]
-  let mut dy : LeAnTeX.Em := 0
-  let mut lastDepth := dl.depth
+  let mut seen : Std.HashSet String := {}
   for h : li in [0:lines.size] do
     let ln := lines[li]
-    if li > 0 then
-      let prev := lines[li - 1]!
-      let step := prev.depth + ln.height
-      dy := dy + (if step.raw > gap.raw then step else gap)
-    lastDepth := ln.depth
+    let dy := dys[li]!
     for i in [ln.start:ln.stop] do
       let some it := dl.items[i]? | continue
       let mir := inRanges dl.mirrored i
@@ -232,10 +317,13 @@ def Laid.at (l : Laid) (em dpi : Nat) : Sized := Id.run do
         if c.2 == 0 then continue
         if let some (op, m) := pathOp data vb par x y w h clip dy c mir k dpi then
           ops := ops.push op
-          if !masks.any (·.key == m.key) then masks := masks.push m
+          if !seen.contains m.key then
+            masks := masks.push m
+            seen := seen.insert m.key
   let width := (scale em dl.width).toNat
-  let ascent := (scale em (lines[0]!.height)).toNat
-  let descent := (scale em (dy + lastDepth)).toNat
+  let (up, down) := stackExtent dl
+  let ascent := (scale em up).toNat
+  let descent := (scale em down).toNat
   let breaks := if lines.size > 1 then #[] else
     (dl.parts.filterMap fun p =>
       let x := (scale em p.x).toNat
@@ -270,17 +358,81 @@ def Laid.sizedAt (l : Laid) (em dpi : Nat) : Sized :=
   | none => l.at em dpi
 
 /-- The extent of `l` (height plus depth, the lines stacked) at an em of `em`, in hundredths of
-a point, without making ops. -/
+a point, as `Laid.at` gives it (its `ascent` plus `descent`), without making ops: a few numbers per
+line, whatever size its ops were made for. -/
 def Laid.extent (l : Laid) (em : Nat) : Nat :=
   match l.sized with
-  | some z => if z.em == em then z.ascent + z.descent else (l.at em 100).ascent +
-      (l.at em 100).descent
-  | none =>
-    if l.dl.lines.size ≤ 1 then (scale em (l.dl.height + l.dl.depth)).toNat
-    else let z := l.at em 100; z.ascent + z.descent
+  | some z => if z.em == em then z.ascent + z.descent else extentAt l.dl em
+  | none => extentAt l.dl em
+where
+  /-- The extent of `dl` at `em` (`stackExtent`, each part scaled as `Laid.at` scales it). -/
+  extentAt (dl : LeAnTeX.DisplayList) (em : Nat) : Nat :=
+    let (up, down) := stackExtent dl
+    (scale em up).toNat + (scale em down).toNat
 
 /-- The width of `l` at an em of `em`, in hundredths of a point. -/
 def Laid.widthAt (l : Laid) (em : Nat) : Nat := (scale em l.dl.width).toNat
+
+/-- `v` hundredths of a point as the nearest device pixel at `dpi` percent. -/
+private def devOf (dpi : Nat) (v : Int) : Int := (2 * v * (dpi : Int) + 10000) / 20000
+
+/-- Formula ops `ops` cut to what is shown of them: `ops` are placed in the window (hundredths of
+a point, at a backing scale of `dpi` percent), `masks` are their masks (`Sized.masks`), and `vis`
+is the shown rectangle in window device pixels (`x0 y0 x1 y1`). An op whose `ChromeOp.bounds` lie
+wholly outside `vis` is left out, a `bitmap` op whose mask does; one whose mask has more than
+`maskClipPx` pixels and is not wholly inside `vis` draws that mask cut to `vis`, its edges moved
+out to `maskClipGrid` from the mask's top-left (a new key, the path at its place inside it).
+The masks returned are exactly those the returned ops draw, each once, so a mask's pixels are
+bounded by what is shown (and the grid) however large its path, and a formula's ops by what of it
+is on screen. -/
+def fitShown (ops : Array ChromeOp) (masks : Array MaskSpec) (dpi : Nat)
+    (vis : Int × Int × Int × Int) : Array ChromeOp × Array MaskSpec := Id.run do
+  let specs : Std.HashMap String MaskSpec := masks.foldl (fun m s => m.insert s.key s) {}
+  let (vx0, vy0, vx1, vy1) := vis
+  let g : Int := maskClipGrid
+  let pt (d : Int) : Int := d * 10000 / (max 1 dpi : Nat)
+  let mut out : Array ChromeOp := #[]
+  let mut used : Array MaskSpec := #[]
+  let mut seen : Std.HashSet String := {}
+  for op in ops do
+    match op with
+    | .bitmap key x y _ _ c a =>
+      let some m := specs[key]? | out := out.push op; continue
+      let (bx, by_) := (devOf dpi x, devOf dpi y)
+      let (bw, bh) : Int × Int := (m.w, m.h)
+      -- the shown part, in the mask's own pixels
+      let (lx0, ly0) := (max 0 (vx0 - bx), max 0 (vy0 - by_))
+      let (lx1, ly1) := (min bw (vx1 - bx), min bh (vy1 - by_))
+      if lx1 ≤ lx0 || ly1 ≤ ly0 then continue
+      let whole := lx0 == 0 && ly0 == 0 && lx1 == bw && ly1 == bh
+      if whole || m.w * m.h ≤ maskClipPx then
+        out := out.push op
+        if !seen.contains m.key then used := used.push m; seen := seen.insert m.key
+        continue
+      -- the edges moved out to the grid (from the mask's top-left)
+      let (lx0, ly0) := (lx0 / g * g, ly0 / g * g)
+      let (lx1, ly1) := (min bw ((lx1 + g - 1) / g * g), min bh ((ly1 + g - 1) / g * g))
+      let (cw, ch) := ((lx1 - lx0).toNat, (ly1 - ly0).toNat)
+      let id := s!"{m.key} {lx0} {ly0} {cw} {ch}"
+      let cut : MaskSpec :=
+        { m with key := s!"p{hex16 (hash id)}", w := cw, h := ch,
+                 vx := m.vx - Float.ofInt lx0, vy := m.vy - Float.ofInt ly0 }
+      out := out.push (.bitmap cut.key (pt (bx + lx0)) (pt (by_ + ly0)) (pt cw).toNat
+        (pt ch).toNat c a)
+      if !seen.contains cut.key then used := used.push cut; seen := seen.insert cut.key
+    | _ =>
+      match op.bounds with
+      | some (x0, y0, x1, y1) =>
+        if devOf dpi x1 ≤ vx0 || devOf dpi y1 ≤ vy0 || devOf dpi x0 ≥ vx1 || devOf dpi y0 ≥ vy1
+        then continue
+        out := out.push op
+      | none => out := out.push op
+  return (out, used)
+
+/-- Whether mask `m` is filled at all: at most `maskMaxPx` pixels and `maskMaxSide` on a side
+(a larger one draws nothing). -/
+def fillable (m : MaskSpec) : Bool :=
+  m.w * m.h ≤ maskMaxPx && m.w ≤ maskMaxSide && m.h ≤ maskMaxSide
 
 /-- `op` in the ink `ink` when it is drawn in `Color.default` (a formula's material without a
 colour of its own). -/

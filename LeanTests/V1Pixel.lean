@@ -53,7 +53,7 @@ def run (check : Check) : IO Unit := do
     .text 3 4 "Ln 1" 12 (.rgb 204 204 204) 700,
     .icon Codicon.gitBranch 5 6 16 (.rgb 255 255 255), .clip 0 0 8 8, .unclip]
   let scr : Screen := { Screen.blank 10 2 with chrome := ops }
-  frame b none scr
+  let _ ← frame b none scr
   let log := (← Stub.take r).filter (·.startsWith "ui ")
   check "V1 stub: one log line per primitive"
     (log == #["ui clear", "ui rect 0 0 10 5 010203ff", "ui round 1 1 4 4 ff000080 r3",
@@ -61,9 +61,9 @@ def run (check : Check) : IO Unit := do
       "ui line 0 9 10 9 t2 00ff00ff", "ui text 3 4 12 700 ccccccff \"Ln 1\"", "ui icon ec6f 5 6 16 \
             ffffffff",
       "ui clip 0 0 8 8", "ui unclip"]) s!"{log}"
-  frame b (some scr) scr
+  let _ ← frame b (some scr) scr
   check "V1 stub: unchanged chrome is not resent" ((← Stub.take r).all (!·.startsWith "ui ")) ""
-  frame b (some scr) { scr with chrome := #[] }
+  let _ ← frame b (some scr) { scr with chrome := #[] }
   check "V1 stub: no chrome → one clear"
       (((← Stub.take r).filter (·.startsWith "ui ")) == #["ui clear"]) ""
   -- the measuring defaults (stub, terminal): the fixed rule

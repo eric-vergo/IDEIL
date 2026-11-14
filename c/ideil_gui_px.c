@@ -47,10 +47,12 @@ LEAN_EXPORT lean_obj_res ideil_gui_px_op(uint32_t kind, uint32_t a, uint32_t b, 
     (int32_t)e, (int32_t)f, color, s};
   return lean_io_result_mk_ok(lean_box(0));
 }
-/* Append op `o` naming string `t`, copied into the pool (its offset in `s`). */
+/* Append op `o` naming string `t`, copied into the pool (its offset in `s`); a string the pool could never
+ * hold is dropped and counted before its length is taken as an int. */
 static lean_obj_res named(Op o, b_lean_obj_arg str) {
   const char *t = lean_string_cstr(str); size_t n = strlen(t);
-  if (room((int)n + 1)) { memcpy(g_pool + g_npool, t, n + 1); o.s = (uint32_t)g_npool; g_ops[g_nops++] = o;
+  if (n >= MAXPOOL) ++g_dropped;
+  else if (room((int)n + 1)) { memcpy(g_pool + g_npool, t, n + 1); o.s = (uint32_t)g_npool; g_ops[g_nops++] = o;
     g_npool += (int)n + 1; }
   return lean_io_result_mk_ok(lean_box(0));
 }
