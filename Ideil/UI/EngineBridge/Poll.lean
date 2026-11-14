@@ -242,6 +242,21 @@ def poolMemory (br : Bridge) (loc : Local) (now : Nat) :
 is not responding. -/
 def stallMs : Nat := 10000
 
+/-- The status detail while the supervised engine is still being created after `stallMs`: Lake's
+lookup of the file (`lake setup-file`, `lake env`) is what runs then. -/
+def lookupWaitNote : String := "waiting for Lake's lookup"
+
+/-- The message, once, when the supervised engine is still being created after `ms`. -/
+def lookupWaitMessage (ms : Nat) : String :=
+  s!"Engine: still starting: Lake's lookup of this file (lake setup-file) has taken more than \
+    {ms / 1000} s"
+
+/-- The project warning as the message line shows it: after Lake's lookup took longer than its
+limit (`Project.isLookupTimeout`), how to try again (`key`: Restart Engine's key). -/
+def projectWarningMessage (w key : String) : String :=
+  if Project.isLookupTimeout w then s!"project: {w}; Restart Engine ({key}) looks it up again"
+  else s!"project: {w}"
+
 /-- The supervised engine is not responding: its worker never said `hello`
 (the status label ends in `Supervised.noAnswerTag`), or it is still being created after
 `stallMs` (`creatingStalled`). -/
@@ -321,11 +336,20 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       loc := { loc with restartAt := none, pending := false, version := v, sentLines := s.buf.lines,
                         staleUntilIdle := loc.staleUntilIdle || died }
       let text := stateText s
+      -- after Lake's lookup took longer than its limit, a restart looks the file up again: a new
+      -- engine (a pooled one replaces the document's member, which is shut down)
+      let relookup := (← br.sh.project.get).any (·.warning?.any Project.isLookupTimeout)
+      if relookup then loc := { loc with projectShown := false, projectWarning := false }
       runOp br fun eng? => do
         match eng? with
         | some e =>
-          e.restart
-          if edited then e.update v text
+          if relookup then
+            if (poolSharing loc.kind).isNone then e.shutdown
+            detach br
+            openOp br loc.kind loc.path text none
+          else
+            e.restart
+            if edited then e.update v text
         | none => openOp br loc.kind loc.path text none
   -- 1b. the file's own Lake answer, late: its engine started from the project record
   if !(← br.sh.opBusy.get) && !switching then
@@ -424,16 +448,17 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     poolDetail ((st?.map fun st => supervisedDetail st.label).getD "") loc.workersSent.size
       (Engine.Pool.totalMb loc.workersSent)
     else ""
-  -- a supervised engine that is still being created after `stallMs` (its
-  -- `lake` children or the worker blocked, e.g. by a macOS permission prompt), or a worker
-  -- that never said `hello`: `supervised ○ (worker not responding: …)` and one message
+  -- a supervised engine that is still being created after `stallMs` (Lake's lookup of the file
+  -- runs then), or a worker that never said `hello` (its own note says why, `Supervised.status`):
+  -- `supervised ○ (…)`, and the lookup's message once
   let creatingStalled := loc.kind == .supervised && opBusy && eng?.isNone &&
     now ≥ (← br.sh.opSinceMs.get) + stallMs
   let stalled := err.isNone && supervisedStalled loc.kind (st?.map (·.label)) creatingStalled
-  let (mark, detail) := if stalled then ("○", s!" ({Engine.Supervised.stalledNote})")
+  let stallNote := if creatingStalled then lookupWaitNote else Engine.Supervised.noAnswerNote
+  let (mark, detail) := if stalled then ("○", s!" ({stallNote})")
     else (mark, (detail.splitOn Engine.Supervised.noAnswerTag).head!)
   if creatingStalled && !loc.stallShown && out.message.isNone then
-    out := { out with message := some s!"Engine: {Engine.Supervised.stalledNote}" }
+    out := { out with message := some (lookupWaitMessage stallMs) }
   loc := { loc with stallShown := creatingStalled }
   -- the replacement of a worker that stopped is idle: its diagnostics are read (step 4)
   if loc.staleUntilIdle && !busy && err.isNone then
@@ -559,7 +584,9 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
         if cfg.checker != .off then
           out := { out with checkLabel := some (Engine.External.Limits.checkLabel tc) }
       if let some w := info.warning? then
-        if out.message.isNone then out := { out with message := some s!"project: {w}" }
+        if out.message.isNone then
+          out := { out with
+            message := some (projectWarningMessage w (KeyMap.keyName cfg.gui .restartEngine)) }
       else if let some b := Engine.External.Limits.banner route tc
           ((info.ws?.map (·.elanReason)).getD "") then
         -- once per project and run

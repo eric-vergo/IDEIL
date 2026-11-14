@@ -394,6 +394,18 @@ def notBuiltFor (ws : Workspace) (file : System.FilePath) (lakeOut : String) : I
     | none => pure none
   return notBuiltMessage m? inDef
 
+/-- The start of `lookupTimeoutMessage`. -/
+def lookupTimeoutLead : String :=
+  "Lake's lookup of this file (lake setup-file) took longer than its "
+
+/-- The warning when `lake setup-file` did not answer within `timeoutMs`: what took too long and
+its limit (the machine is busy, or Lake waits on something). -/
+def lookupTimeoutMessage (timeoutMs : Nat) : String :=
+  s!"{lookupTimeoutLead}{timeoutMs / 1000} s limit"
+
+/-- Whether a project warning is `lookupTimeoutMessage`'s (the editor then offers the retry). -/
+def isLookupTimeout (w : String) : Bool := w.startsWith lookupTimeoutLead
+
 /-- `lake --no-build setup-file <file>` alone: the `.olean` roots of the file's imports and the
 shared libraries they need, or a result holding only a warning (not built, failed, timed out, bad
 output). `qos`: the scheduling class Lake runs at (`.utility` for the check behind a fast start). -/
@@ -412,7 +424,7 @@ def runSetupFile (ws : Workspace) (lake file : System.FilePath) (timeoutMs : Nat
     return { warning? := some (← notBuiltFor ws file (out ++ "\n" ++ err)) }
   | some (c, out, err) =>
     return { warning? := some s!"lake setup-file failed ({c}): {lastLines (out ++ err)}" }
-  | none => return { warning? := some s!"lake setup-file timed out after {timeoutMs / 1000} s" }
+  | none => return { warning? := some (lookupTimeoutMessage timeoutMs) }
 
 /-- Whether `s` contains `sub`. -/
 private def hasSub (s sub : String) : Bool := (s.splitOn sub).length > 1
