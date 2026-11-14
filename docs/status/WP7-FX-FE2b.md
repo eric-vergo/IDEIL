@@ -18,3 +18,15 @@ brief (no PLAN-7 block). Preconditions FE13, FE13b, FX16b, FX-FE2: merged (`/tmp
 ## Steps
 
 - [x] 0. Worktree, symlinks, `.lake` clones; status file.
+- [x] 1. `0b268d45`, `149b96a6`: QA10-QAFE2-02 reproduced in a stub check (`LeanTests/ScrollbarPoints.lean`:
+      all ten drag and track checks failed on the unfixed code) and fixed: `PxScroll.position?`, `posAt`,
+      `setPos`, `press`, `dragTo`, `State.scrollbarMousePt`, `State.sbGrabPt?`; each slider spans its pane's
+      whole range (`State.treeDeepest`, `treeView`); the tree's track is its view. Editor, other group,
+      Explorer, infoview, Problems, Search, Build output: 14 checks pass.
+- [x] 2. `aa4cc612`: QA10-QAFE2-07 reproduced (Problems 5000 -> 4400, Search lp 2200) and fixed:
+      `State.panelSelect`, `PanelState.setSel`; the trace's `lp` counts display rows (`PxScroll.listWindow`).
+- [x] 3. `fc7b14b8`: QA10-QAFE2-08: `App.pointerFirst` in `applyEvents`; stub checks on five surfaces
+      (planted fault: all five fail).
+- [x] 4. `895b674d`: hidden flows `tests/gui/scrollbar_editor_mouse.txt`, `scrollbar_tree_mouse.txt`
+      (gui-smoke `scrollbar_points`); `targets_mouse.txt` expects 23 and 146 (the drag and the track press
+      in points over the whole range).
