@@ -853,14 +853,19 @@ def autoBlueprint (args : List String) : IO UInt32 := do
 
 /-- `--code-site DIR [--force]`: the generated blueprint site of the project at `DIR`
 (`Ideil.Project.CodeSite.generate`): the message line, where the data and the site are, and how
-many declarations got an informal statement from each source. Exit 0 when the site was
+many declarations got an informal statement from each source; while another generation of the
+project runs, a line on standard error says for whom it waits. Exit 0 when the site was
 generated, 3 when workspace trust refused it, 2 otherwise. -/
 def codeSite (args : List String) : IO UInt32 := do
   let (dir?, force) := args.foldl (init := (none, false)) fun (d, f) a =>
     if a == "--force" then (d, true) else if d.isNone && !a.startsWith "--" then (some a, f)
     else (d, f)
   let some dir := dir? | IO.eprintln "usage: ideil-engine --code-site DIR [--force]"; return 1
-  let r ← Ideil.Project.CodeSite.generate dir force
+  -- another running generation of the project: say for whom this one waits, then wait
+  let r ← Ideil.Project.CodeSite.generate dir force (onBusy := fun o => do
+    IO.eprintln s!"waiting for another generation of this site \
+      ({(o.map (·.describe)).getD "another process"})"
+    pure true)
   IO.println s!"message: {r.message}"
   let c := r.counts
   IO.println s!"statements: blueprint {c.manifest}; tex {c.tex}; attribute {c.attr}; \

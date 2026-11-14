@@ -20,12 +20,15 @@ Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`):
    page's files change, the built modules do, a file the statements were read from or the
    generator does, missing with no site or with a record of the earlier format; a path package
    inside a workspace has the workspace's site (one root, one cache folder, its keys and inputs);
-   one generation at a time per project (the lock in its cache folder).
+   one generation at a time per project (the lock in its cache folder names its holder; one left
+   by a process that ended is free at once).
 4. **The reducer**: Blueprint: Open on a project without a Verso blueprint looks for a generated
    site, generates one, serves and opens it; a generated site is shown at once and generated
    again when stale (only while shown), its pages get the banner meanwhile, and the tabs reload
    when that ends; a Rebuild (force) during a generation runs forced after it, also after a
-   failure; a Lake build's end asks for a check;
+   failure; a Lake build's end asks for a check, and so does a saved file of the project that is
+   not a Lean file (debounced); a generation that waits for another one says for whom, is asked
+   again, and Build: Cancel stops the wait;
    Build and Rebuild (force) generate; Reveal finds the node; a Verso blueprint keeps its own
    path; a detected folder that is not a Verso blueprint gets the generated site; restricted mode
    opens the trust prompt and **Trust** runs the open; the shell's refusal leads to the prompt.
@@ -244,24 +247,57 @@ private def nested (check : Check) : IO Unit := withTempDir fun tmp => do
     (fresh == none && stale == some "rebuilt: Root" && rec_.keys.size == 2)
     s!"{fresh} {stale} {rec_.keys}"
 
-/-- One generation at a time per project: the lock is taken and given back, a lock held makes the
-next one wait and then give up, a lock left behind is taken over, two at once never overlap. -/
+/-- One generation at a time per project: the lock is taken and given back, its holder named
+while it is held; a lock left by a generation whose process ended is taken at once; a lock a
+running generation holds makes the next one wait and give up, or answer at once naming the holder;
+two at once never overlap. -/
 private def lock (check : Check) : IO Unit := withTempDir fun tmp => do
   let tmp ← IO.FS.realPath tmp
   let folder := tmp / "proj-cache"
-  let lockDir := folder / Ideil.Project.CodeSite.lockName
+  let ownerFile := folder / Ideil.Project.CodeSite.ownerName
   let ran ← IO.mkRef 0
+  let named ← IO.mkRef (none : Option Ideil.Project.CodeSite.Owner)
   let act : IO Ideil.Project.CodeSite.Result := do
-    ran.modify (· + 1); return { ok := true, message := "done" }
+    ran.modify (· + 1)
+    named.set (← Ideil.Project.CodeSite.ownerOf? folder)
+    return { ok := true, message := "done" }
+  let me ← Ideil.Project.CodeSite.selfOwner
   let r1 ← Ideil.Project.CodeSite.withGenerationLock folder act (some 400)
-  let free := r1.ok && !(← lockDir.pathExists)
-  IO.FS.createDirAll lockDir
-  let r2 ← Ideil.Project.CodeSite.withGenerationLock folder act (some 400) (some 60000)
-  discard <| IO.Process.output { cmd := "touch", args := #["-t", "202001010000", lockDir.toString] }
-  let r3 ← Ideil.Project.CodeSite.withGenerationLock folder act (some 400) (some 60000)
-  check "codesite generation lock: taken, given back; one held waits, gives up; an old one is taken"
-    (free && !r2.ok && (r2.message.splitOn "still running").length == 2 && r3.ok &&
-      (← ran.get) == 2 && !(← lockDir.pathExists)) s!"{repr r2} {repr r3} {← ran.get}"
+  check "codesite generation lock: taken, its holder named, given back"
+    (r1.ok && (← named.get) == some me && !me.started.isEmpty && !(← ownerFile.pathExists))
+    s!"{repr (← named.get)} {repr me}"
+  -- left by a generation whose process ended: the file names a process that no longer runs
+  let gone ← IO.Process.spawn { cmd := "/usr/bin/true" }
+  let gonePid := gone.pid.toNat
+  discard <| gone.wait
+  let dead : Ideil.Project.CodeSite.Owner :=
+    { pid := gonePid, started := "Thu Jan  1 00:00:00 2026", program := "ideil-engine" }
+  IO.FS.writeFile ownerFile (toJson dead).compress
+  let t0 ← IO.monoMsNow
+  let told ← IO.mkRef false
+  let r2 ← Ideil.Project.CodeSite.withGenerationLock folder act (some 60000)
+    (onBusy := fun _ => do told.set true; pure true)
+  let took := (← IO.monoMsNow) - t0
+  check "codesite generation lock: one left by a process that ended is taken at once"
+    (r2.ok && !(← told.get) && took < 2000 && !(← dead.alive) && (← me.alive)) s!"{took} ms"
+  -- held by a running generation (another open of the lock file, as another process has)
+  let h ← IO.FS.Handle.mk (folder / Ideil.Project.CodeSite.lockName) .append
+  let held ← h.tryLock
+  let other : Ideil.Project.CodeSite.Owner := { me with program := "other-window" }
+  IO.FS.writeFile ownerFile (toJson other).compress
+  let r3 ← Ideil.Project.CodeSite.withGenerationLock folder act (some 400)
+  let seen ← IO.mkRef (none : Option Ideil.Project.CodeSite.Owner)
+  let t1 ← IO.monoMsNow
+  let r4 ← Ideil.Project.CodeSite.withGenerationLock folder act (some 60000)
+    (onBusy := fun o => do seen.set o; pure false)
+  let quick := (← IO.monoMsNow) - t1
+  h.unlock
+  let r5 ← Ideil.Project.CodeSite.withGenerationLock folder act (some 400)
+  check "codesite generation lock: held by a running generation, waits and gives up, or answers"
+    (held && !r3.ok && (r3.message.splitOn "still running").length == 2 && !r4.ok &&
+      r4.busy? == some s!"process {me.pid} (other-window)" && (← seen.get) == some other &&
+      quick < 2000 && r5.ok && (← ran.get) == 3)
+    s!"{repr r3} {repr r4} {quick} {← ran.get}"
   let inside ← IO.mkRef 0
   let most ← IO.mkRef 0
   let slow : IO Ideil.Project.CodeSite.Result := do
@@ -341,6 +377,38 @@ private def reducer (check : Check) : IO Unit := do
   let (_, cb2) := evs { b1 with build := { b1.build with data := { running := false } } } [.tick 2]
   check "codesite: the end of a Lake build while the site is shown asks for a check"
     (hasJob cb2 (· == .codeSiteCheck "/w/proj")) s!"{repr cb2}"
+  -- another generation holds the project's lock: said, asked again, Build: Cancel stops waiting
+  let (w1, _) := cmd shown .blueprintRebuildForce
+  let (w2, _) := evs w1 [.app (.codeSiteBusy "/w/proj" "process 42 (ideil-engine)")]
+  let (_, cw3) := evs w2 [.tick (w2.codeSite.retryAt - 500)]
+  let (w4, cw4) := evs w2 [.tick (w2.codeSite.retryAt + 500)]
+  let (w5, cw5) := cmd w2 .buildCancel
+  let (_, cw6) := evs w5 [.tick (w2.codeSite.retryAt + 5000)]
+  check "codesite: waiting for another generation: said, asked again, Build: Cancel stops it"
+    ((w2.message.splitOn "process 42 (ideil-engine)").length == 2 &&
+      (w2.message.splitOn "Build: Cancel stops waiting").length == 2 && w2.codeSite.generating &&
+      !hasJob cw3 (· matches .codeSite ..) && hasJob cw4 (· == .codeSite "/w/proj" true) &&
+      w4.codeSite.waiting?.isNone && !w5.codeSite.generating && w5.codeSite.waiting?.isNone &&
+      (w5.message.splitOn "stopped waiting").length == 2 && !hasJob cw5 (· matches .codeSite ..) &&
+      !hasJob cw6 (· matches .codeSite ..)) s!"{w2.message} {repr cw4} {w5.message}"
+  -- a file of the project saved while the site is shown: a non-Lean one asks for a check once the
+  -- saves settle (a TeX statement), a Lean one does not (it counts once built)
+  let docAt (p : System.FilePath) : State :=
+    let d : EditorDoc :=
+      ({ doc := { path := p }, buf := Ideil.Core.Buffer.ofString "x\n" } : EditorDoc).withLang
+    { LeanTests.Support.guiDocs #[d] (tree := FileTree.ofRoot "/w/proj" "/") with
+      site := shown.site, webTabs := shown.webTabs, codeSite := shown.codeSite, nowMs := 1000 }
+  let (t1, ct1) := (docAt "/w/proj/blueprint/src/content.tex").codeSiteKick (.tick 1) #[.save]
+  let (_, ct2) := { t1 with nowMs := 2500 }.codeSiteKick (.tick 2)
+  let (t3, ct3) := { t1 with nowMs := 3100 }.codeSiteKick (.tick 3)
+  let (l1, _) := (docAt "/w/proj/A.lean").codeSiteKick (.tick 1) #[.save]
+  let (o1, _) := (docAt "/elsewhere/notes.tex").codeSiteKick (.tick 1) #[.save]
+  check "codesite: a saved statements source while the site is shown asks for a check, debounced"
+    (t1.codeSite.saveCheckAt? == some 3000 && !hasJob ct1 (· matches .codeSiteCheck ..) &&
+      !hasJob ct2 (· matches .codeSiteCheck ..) && hasJob ct3 (· == .codeSiteCheck "/w/proj") &&
+      t3.codeSite.saveCheckAt?.isNone && l1.codeSite.saveCheckAt?.isNone &&
+      o1.codeSite.saveCheckAt?.isNone && !shown.codeSiteTabs.isEmpty)
+    s!"{repr t1.codeSite.saveCheckAt?} {repr ct3}"
   -- Build / Rebuild (force) / Reveal
   let (_, cbld) := cmd shown .blueprintBuild
   let (_, cfor) := cmd shown .blueprintRebuildForce

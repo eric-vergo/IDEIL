@@ -190,6 +190,9 @@ structure Result where
   dir? : Option FilePath := none
   /-- How many declarations got an informal statement from each source. -/
   counts : CodeSiteStatements.Counts := {}
+  /-- Another running generation of the project holds the lock and this one did not wait
+  (`withGenerationLock`'s `onBusy`): who holds it. -/
+  busy? : Option String := none
   deriving Inhabited, Repr
 
 /-- How long the generator may run (`IDEIL_CODE_SITE_TIMEOUT_MS`, default ten minutes). -/
@@ -263,22 +266,11 @@ inductive Challenge where
   | notBuilt (module : Name) (why : String)
   deriving Inhabited, Repr, BEq
 
-/-- The challenge module `comparator.json`'s text `text?` names (`challenge_module`), else
-`Comparator.Challenge` when there is no such file; `none` when the file names no module. -/
-def challengeModuleOf (text? : Option String) : Option Name :=
-  match text? with
-  | none => some `Comparator.Challenge
-  | some text =>
-    match (JsonCap.parse text).toOption.bind (·.getObjValAs? String "challenge_module" |>.toOption)
-    with
-    | some m => if m.toName.isAnonymous then none else some m.toName
-    | none => none
-
 /-- The Comparator challenge module of the project at `root`, the module `comparator.json` names
-or `Comparator.Challenge` (`challengeModuleOf`), when its source exists under the root or one of
-the lakefile's `srcDir`s. -/
+or `Comparator.Challenge` (`AutoBlueprint.challengeModuleOf`), when its source exists under the
+root or one of the lakefile's `srcDir`s. -/
 def challengeModule? (root : FilePath) : IO (Option Name) := do
-  let some m := challengeModuleOf (← ConfigDir.readText? (root / "comparator.json"))
+  let some m := AutoBlueprint.challengeModuleOf (← ConfigDir.readText? (root / "comparator.json"))
     | return none
   let lakefile ← match ← (try find? root catch _ => pure none) with
     | some ws => pure ((← ConfigDir.readText? ws.lakefile).getD "")
@@ -343,65 +335,124 @@ def loadRecord (folder : FilePath) : IO (Option Record) := do
   | .ok r => return if r.format == recordTag then some r else none
   | .error _ => return none
 
-/-! ### One generation at a time per project -/
+/-! ### One generation at a time per project
 
-/-- The lock a generation holds in its project's cache folder: a folder, created atomically. -/
-def lockName : String := "generating.lock"
+A generation holds an exclusive lock on the file `lockName` in its project's cache folder (a file
+lock, `flock`: the system gives it back when the holding process ends, however it ends: a quit, a
+kill, a crash, a power cut), and names itself beside it (`ownerName`: process id, start time and
+program), so a generation that has to wait can say for whom. On a file system without file locks
+the name decides: the lock counts as held while the process it names runs. -/
 
-/-- The age in milliseconds of the file or folder `p`, measured against a file written beside it
-now (the file system's own clock); `none` when `p` is gone. -/
-def ageMsOf? (p : FilePath) : IO (Option Nat) := do
-  let some (s, ns) ← mtime? p | return none
-  let probe := (p.parent.getD ".") / s!"{lockName}.now"
-  try writeFile probe "" catch _ => return none
-  let now? ← mtime? probe
-  try remove probe catch _ => pure ()
-  return now?.map fun (n, nn) => (n * 1000 + nn / 1000000) - (s * 1000 + ns / 1000000)
+/-- The file whose lock a generation holds, in its project's cache folder. -/
+def lockName : String := "generation.lock"
 
-/-- How long a generation may hold its lock (ms): the challenge's build and the generator, each
-within `timeoutMs`, and the extraction within `AutoBlueprint.timeoutMs`, with a minute to spare.
-A lock older than this was left by a process that ended. -/
+/-- The file beside the lock that names the generation holding it (`Owner`). -/
+def ownerName : String := "generation.owner"
+
+/-- The process holding a generation lock: its id, its start time as the system reports it (so a
+process id given to another process since does not count), and its program's file name. -/
+structure Owner where
+  /-- The process id. -/
+  pid : Nat
+  /-- Its start time (`startOf?`). -/
+  started : String
+  /-- Its program's file name. -/
+  program : String := ""
+  deriving ToJson, FromJson, Inhabited, Repr, BEq
+
+/-- The start time of the process `pid` as `ps` reports it (`lstart`); `none` when there is no
+such process. -/
+def startOf? (pid : Nat) : IO (Option String) := do
+  let o? ← try run { cmd := "/bin/ps", args := #["-o", "lstart=", "-p", toString pid] } (some 5000)
+    catch _ => pure none
+  let some o := o? | return none
+  let t := o.stdout.trimAscii.toString
+  return if o.exitCode == 0 && !t.isEmpty then some t else none
+
+/-- This process, as the owner of a lock. -/
+def selfOwner : IO Owner := do
+  let pid := (← IO.Process.getPID).toNat
+  let program := ((← IO.appPath).fileName).getD ""
+  return { pid, started := (← startOf? pid).getD "", program }
+
+/-- Whether the process `o` names runs: a process with its id that started when it did. -/
+def Owner.alive (o : Owner) : IO Bool := do
+  match ← startOf? o.pid with
+  | some t => return t == o.started
+  | none => return false
+
+/-- The owner as the message line names it: `process <pid> (<program>)`. -/
+def Owner.describe (o : Owner) : String :=
+  s!"process {o.pid}{if o.program.isEmpty then "" else s!" ({o.program})"}"
+
+/-- The generation named as holding the lock of the cache folder `folder`, if one is. -/
+def ownerOf? (folder : FilePath) : IO (Option Owner) := do
+  let some text ← ConfigDir.readText? (folder / ownerName) | return none
+  return (JsonCap.parse text >>= fromJson?).toOption
+
+/-- How long a generation waits for the lock at most (ms): the challenge's build and the
+generator, each within `timeoutMs`, and the extraction within `AutoBlueprint.timeoutMs`, with a
+minute to spare. -/
 def lockLimitMs : IO Nat := return 2 * (← timeoutMs) + (← AutoBlueprint.timeoutMs) + 60000
 
-/-- Run `act` holding the generation lock of the cache folder `folder` (`lockName`), so that two
-generations of one project (two jobs of this process, another window, `ideil-engine --code-site`)
-never write its site at once: while another generation holds it, wait; a lock older than
-`staleMs?` is taken over; after waiting `limitMs?`, give up with a message (both default to
-`lockLimitMs`; the tests shorten them). -/
+/-- Run `act` holding the generation lock of the cache folder `folder` (see the section's
+docstring), so that two generations of one project (two jobs of this process, another window,
+`ideil-engine --code-site`) never write its site at once. While another running generation holds
+it, `onBusy` is told once, with its owner when named: answering `false` gives up at once (the
+answer's `busy?` names the owner); else this one waits, at most `limitMs?` (default
+`lockLimitMs`), and then gives up with a message. A lock whose holder ended is free at once. -/
 def withGenerationLock (folder : FilePath) (act : IO Result) (limitMs? : Option Nat := none)
-    (staleMs? : Option Nat := none) : IO Result := do
+    (onBusy : Option Owner → IO Bool := fun _ => pure true) : IO Result := do
   let limit ← match limitMs? with | some l => pure l | none => lockLimitMs
-  let stale ← match staleMs? with | some l => pure l | none => lockLimitMs
-  let lock := folder / lockName
   try mkdirAll folder catch _ => pure ()
+  -- a lock folder of this older name names no holder: it is left from an earlier generation
+  let old := folder / "generating.lock"
+  if ← isDir old then try removeAll old catch _ => pure ()
+  let h ← try IO.FS.Handle.mk (folder / lockName) .append
+    catch e => return { ok := false, message :=
+      s!"Blueprint: the generation lock could not be opened ({folder / lockName}): {e}" }
+  let me ← selfOwner
   let t0 ← IO.monoMsNow
+  let mut told := false
   repeat
-    if ← (try mkdir lock; pure true catch _ => pure false) then break
-    if let some age ← ageMsOf? lock then
-      if age > stale then
-        try removeAll lock catch _ => pure ()
-        continue
+    let free ← try h.tryLock catch _ => do
+      -- no file locks on this file system: the named holder decides
+      match ← ownerOf? folder with
+      | some o => pure (o == me || !(← o.alive))
+      | none => pure true
+    if free then break
+    unless told do
+      told := true
+      let o? ← ownerOf? folder
+      unless ← onBusy o? do
+        return { ok := false, busy? := some ((o?.map (·.describe)).getD "another process"),
+                 message := "Blueprint: another generation of this project's site is running" }
     if (← IO.monoMsNow) - t0 > limit then
       return { ok := false, message :=
         "Blueprint: another generation of this project's site is still running" }
     IO.sleep 250
-  try act finally (try removeAll lock catch _ => pure ())
+  discard <| ConfigDir.writeText (folder / ownerName) (toJson me).compress
+  -- the name goes before the lock: the next holder writes its own once it has the lock
+  try act finally do
+    try remove (folder / ownerName) catch _ => pure ()
+    try h.unlock catch _ => pure ()
 
 /-- The site of the project `root` belongs to (`AutoBlueprint.projectRoot`), generated (see the
 module docstring): trust first, then, holding the project's generation lock
-(`withGenerationLock`), the Comparator challenge built (`buildChallenge`), the data, the
-generator. `gen?` replaces the generator (`generator?`) and `cache?` the auto-blueprint's cache
-directory (the tests). -/
+(`withGenerationLock`, whose `onBusy` is `onBusy`), the Comparator challenge built
+(`buildChallenge`), the data, the generator. `gen?` replaces the generator (`generator?`) and
+`cache?` the auto-blueprint's cache directory (the tests). -/
 def generate (root : FilePath) (force : Bool := false)
-    (gen? : Option SiteGenerator.Generator := none) (cache? : Option FilePath := none) :
-    IO Result := do
+    (gen? : Option SiteGenerator.Generator := none) (cache? : Option FilePath := none)
+    (onBusy : Option Owner → IO Bool := fun _ => pure true) : IO Result := do
   let root ← AutoBlueprint.projectRoot root
   -- the challenge's build runs the folder's lakefile: nothing before the trust check
   unless (← Trust.forWorkspace root).permits .blueprint do
     return { ok := false, refused := true, message := Ideil.UI.Trust.refusal .blueprint }
   let cache ← match cache? with | some d => pure (some d) | none => AutoBlueprint.dir
   match cache with
-  | some d => withGenerationLock (← folderIn d root) (generateHeld root force gen? cache?)
+  | some d =>
+    withGenerationLock (← folderIn d root) (generateHeld root force gen? cache?) (onBusy := onBusy)
   | none => generateHeld root force gen? cache?
 where
   /-- `generate` once the lock is held. -/

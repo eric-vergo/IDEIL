@@ -190,6 +190,9 @@ inductive AppMsg where
   site's pages when there is one, and why it is out of date (`none`: up to date). -/
   | codeSiteChecked (root : System.FilePath) (verso : Bool) (dir? : Option System.FilePath)
       (stale? : Option String)
+  /-- `AppJob.codeSite root`: another running generation of the project holds its generation lock
+  (`who` names it); this one did not start (`Ideil.Project.CodeSite.withGenerationLock`). -/
+  | codeSiteBusy (root : System.FilePath) (who : String)
   -- the theme designer's preview (`Ideil/UI/ThemePreview/Kick.lean`)
   /-- `AppJob.themeOwner`: the owner column of the visible scene `scene`, made for owner key
   `ownerKey`, with the real frame's shape digest `shape` (merged only into a map of that shape). -/

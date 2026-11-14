@@ -99,7 +99,7 @@ def run (check : Check) : IO Unit := withTempDir fun tmp => do
   IO.FS.writeFile (site / "site.json") (nestedIn "format" deep)
   quick check "the code-site cache's record" (CodeSite.loadRecord site) (·.isNone)
   quick check "comparator.json"
-    (pure (CodeSite.challengeModuleOf (some (nestedIn "challenge_module" deep)))) (·.isNone)
+    (pure (AutoBlueprint.challengeModuleOf (some (nestedIn "challenge_module" deep)))) (·.isNone)
   quick check "lake-manifest.json (path packages, blueprint)"
     (pure (BlueprintCache.pathPackages (nestedIn "packages" deep))) (·.isEmpty)
   quick check "lake-manifest.json (path packages, generated site)"

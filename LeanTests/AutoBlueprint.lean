@@ -40,9 +40,11 @@ Run from `LeanTests/Engine.lean`'s `main` (`ideil-engine-test`):
 5. **The Comparator challenge** (`challenge`, in the same lane): a copy of
    `tests/fixtures/codesite-challenge`, whose challenge library is not a default target, with a
    stand-in generator: the challenge statement edited after the theorem's name and the default
-   targets built, generation builds the challenge before the generator compares it; a challenge
+   targets built, generation builds the challenge before the generator compares it; the
+   challenge, not its solution, is left out of the data (both declare the theorem); a challenge
    that does not build is not compared and the page says why; a data file that cannot be written
-   stops the generation; a restricted folder builds nothing.
+   stops the generation; a restricted folder builds nothing; a generation killed while it holds the
+   project's lock (an `ideil-engine --code-site` child) leaves it free: the next one starts at once.
 -/
 
 namespace LeanTests.AutoBlueprint
@@ -397,9 +399,9 @@ def challenge (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp
   let src := proj / "Comparator" / "Challenge.lean"
   let hashFile := proj / ".lake" / "build" / "lib" / "lean" / "Comparator" / "Challenge.olean.hash"
   ck check "challenge: the module comparator.json names, else Comparator.Challenge"
-    (CodeSite.challengeModuleOf none == some `Comparator.Challenge &&
-      CodeSite.challengeModuleOf (some "{\"challenge_module\": \"My.Chal\"}") == some `My.Chal &&
-      CodeSite.challengeModuleOf (some "{}") == none &&
+    (AutoBlueprint.challengeModuleOf none == some `Comparator.Challenge &&
+      AutoBlueprint.challengeModuleOf (some "{\"challenge_module\": \"My.Chal\"}") == some `My.Chal &&
+      AutoBlueprint.challengeModuleOf (some "{}") == none &&
       (← CodeSite.challengeModule? proj) == some `Comparator.Challenge)
   -- the statement edited after the theorem's name; the default build leaves the challenge as it was
   let h1 ← IO.FS.readFile hashFile
@@ -415,6 +417,15 @@ def challenge (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp
       (page.splitOn s!"data-olean=\"{h2}\"").length == 2 &&
       (page.splitOn "chal_thm : 2 = 2").length == 2 && (args.splitOn "--no-comparator").length == 1)
     s!"{repr r} {page} {args}"
+  -- the challenge and its solution declare `chal_thm`: the challenge is the one left out
+  let data ← IO.FS.readFile ((← CodeSite.folderIn cache proj) / "code-site.json")
+  let skippedWhy := ((← AutoBlueprint.plan proj).skipped.find? (·.1 == `Comparator.Challenge)).map
+    (·.2)
+  ck check "challenge: of a challenge and its solution, the challenge is left out, not counted"
+    ((skippedWhy.getD "").startsWith "the Comparator challenge, sorry by design: declares chal_thm" &&
+      (data.splitOn "\"module\":\"Comparator.Solution\"").length == 2 &&
+      (data.splitOn "sorry-here").length == 1 && (data.splitOn "sorryAx").length == 1)
+    s!"{skippedWhy} {data.take 600}"
   -- a challenge that does not build: no comparison, and the page says so
   IO.FS.writeFile src ((← IO.FS.readFile src).replace "chal_thm : 2 = 2" "chal_thm : 2 = = 2")
   let r2 ← CodeSite.generate proj (gen? := some gen) (cache? := some cache)
@@ -440,5 +451,42 @@ def challenge (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp
   let rr ← try CodeSite.buildChallenge proj finally Trust.override.set old
   ck check "challenge: in a restricted folder the challenge is not built"
     (rr matches .notBuilt `Comparator.Challenge _) s!"{repr rr}"
+  -- a generation killed while it holds the project's lock: the next one starts at once
+  IO.FS.writeFile src ((← IO.FS.readFile src).replace "chal_thm : 2 = = 2" "chal_thm : 1 = 1")
+  let slow := tmp / "slow.sh"
+  IO.FS.writeFile slow "#!/bin/sh\nsleep 120\n"
+  discard <| IO.Process.output { cmd := "chmod", args := #["+x", slow.toString] }
+  let trustFile := tmp / "trust-proj"
+  IO.FS.writeFile trustFile (Ideil.UI.TrustStore.add "" (← ConfigDir.canonical proj.toString))
+  let cache2 := tmp / "cache2"
+  let folder2 ← CodeSite.folderIn cache2 proj
+  let exe ← Ideil.Engine.Supervised.findWorker
+  let env := #[("IDEIL_BLUEPRINT_GENERATOR", some slow.toString),
+    ("IDEIL_TRUST", some trustFile.toString), ("IDEIL_AUTOBP", some cache2.toString)]
+  let child ← IO.Process.spawn
+    { cmd := exe, args := #["--code-site", proj.toString], env
+      stdin := .null, stdout := .null, stderr := .null }
+  -- the killed run reaches its generator (the lock taken, the challenge built, the data written)
+  let mut reached := false
+  for _ in [0:1200] do
+    if (← (folder2 / "code-site.json").pathExists) && (← (folder2 / CodeSite.ownerName).pathExists)
+    then
+      reached := true
+      break
+    if (← child.tryWait).isSome then break
+    IO.sleep 100
+  let holder ← CodeSite.ownerOf? folder2
+  let kids ← Ideil.Rt.IO.descendants child.pid.toNat
+  child.kill
+  discard <| child.wait
+  Ideil.Rt.IO.killAll kids
+  let told ← IO.mkRef false
+  let t0 ← IO.monoMsNow
+  let rk ← CodeSite.generate proj (gen? := some gen) (cache? := some cache2)
+    (onBusy := fun _ => do told.set true; pure false)
+  let took := (← IO.monoMsNow) - t0
+  ck check "challenge: a generation killed while it holds the lock leaves it free: the next starts"
+    (reached && (holder.map (·.pid)) == some child.pid.toNat && rk.ok && !(← told.get) &&
+      rk.busy?.isNone) s!"{reached} {repr holder} {repr rk} {took} ms"
 
 end LeanTests.AutoBlueprint

@@ -171,6 +171,16 @@ structure CodeSiteView where
   forced : Bool := false
   /-- Tabs reloaded after a generation whose scroll position is put back on their next load. -/
   restore : Array Nat := #[]
+  /-- The running generation reads every module again (Rebuild (force)). -/
+  genForce : Bool := false
+  /-- The generation waits for another running generation of the project (named): it is asked
+  again at `retryAt` until it starts or Build: Cancel stops the wait. -/
+  waiting? : Option String := none
+  /-- When a waiting generation is asked again (`State.nowMs`). -/
+  retryAt : Nat := 0
+  /-- A saved file may be a source of the site's informal statements: the site is checked at
+  this time (`State.nowMs`), unless another save comes first. -/
+  saveCheckAt? : Option Nat := none
 deriving Repr, BEq, Inhabited
 
 /-- A tree operation that asks for a name first (`Explorer: New File… / New Folder… /

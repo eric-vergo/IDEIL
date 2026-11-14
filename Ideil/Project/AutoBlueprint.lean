@@ -28,7 +28,9 @@ root:
    (`lake-manifest.json` entries of type `path`); a module that imports Verso (`Verso*`), directly
    or through another such module, is a document, not code, and is left out; of two modules that
    declare the same name (they cannot be imported together) the later is skipped, with the
-   modules that import it. Source modules without build output are reported (`Ilean.unbuilt`).
+   modules that import it, except that the project's Comparator challenge (`challengeModuleOf`)
+   is always the one skipped: its proofs are `sorry` by design and its solution declares the same
+   names. Source modules without build output are reported (`Ilean.unbuilt`).
 3. **The cache** (`dir`, `IDEIL_AUTOBP`): one JSON per module under
    `<cache>/<hash of the root's real path>/modules/`, keyed by the `.hash` files Lake writes next to
    the module's `.olean`, `.olean.server`, `.olean.private` and `.ilean` (the toolchain and
@@ -150,6 +152,18 @@ def closeOver (mods : Array Mod) (seed : Name → Bool) : NameSet := Id.run do
     if !changed then break
   return out
 
+/-- The Comparator challenge module that `comparator.json`'s text `text?` names
+(`challenge_module`), else `Comparator.Challenge` when there is no such file; `none` when the file
+names no module. -/
+def challengeModuleOf (text? : Option String) : Option Name :=
+  match text? with
+  | none => some `Comparator.Challenge
+  | some text =>
+    match (JsonCap.parse text).toOption.bind (·.getObjValAs? String "challenge_module" |>.toOption)
+    with
+    | some m => if m.toName.isAnonymous then none else some m.toName
+    | none => none
+
 /-- The modules of the project at `root` (see the module docstring). -/
 def plan (root : FilePath) : IO Plan := do
   let manifest := (← ConfigDir.readText? (root / "lake-manifest.json")).getD ""
@@ -168,12 +182,18 @@ def plan (root : FilePath) : IO Plan := do
   -- documents: modules that import Verso, directly or through another document
   let docs := closeOver mods fun n => isVersoModule n
   let code := mods.filter fun m => !docs.contains m.file.module
-  -- two modules that declare one name cannot be imported together: the later one is skipped
+  -- two modules that declare one name cannot be imported together: the later one is skipped,
+  -- and the Comparator challenge always comes last (its solution declares the same names)
+  let challenge? := challengeModuleOf (← ConfigDir.readText? (root / "comparator.json"))
+  let isChallenge (m : Mod) : Bool := challenge? == some m.file.module
   let mut seen : Std.HashMap String Name := {}
   let mut clash : Array (Name × String) := #[]
-  for m in code do
+  for m in code.filter (!isChallenge ·) ++ code.filter isChallenge do
     match m.declared.findSome? fun d => (seen.get? d).map (d, ·) with
-    | some (d, other) => clash := clash.push (m.file.module, s!"declares {d} as {other} does")
+    | some (d, other) =>
+      let why := s!"declares {d} as {other} does"
+      clash := clash.push (m.file.module,
+        if isChallenge m then s!"the Comparator challenge, sorry by design: {why}" else why)
     | none => for d in m.declared do seen := seen.insert d m.file.module
   let clashSet : NameSet := clash.foldl (·.insert ·.1) {}
   let dropped := closeOver code fun n => clashSet.contains n

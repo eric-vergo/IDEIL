@@ -128,7 +128,8 @@ def generateCodeSite (s : State) (force : Bool) (msg : String) : State × Array 
       (s.withMessage "Blueprint: Rebuild (force) runs once the running generation ends", #[.redraw])
     else (s, #[])
   else
-  ((s.withCode { v with generating := true, again := false, againForce := false }).withMessage msg,
+  ((s.withCode { v with generating := true, again := false, againForce := false, genForce := force,
+                        waiting? := none }).withMessage msg,
     #[.io (.codeSite s.codeRoot force), .redraw])
 
 /-- Blueprint: Open (and its forms) on a project without a Verso blueprint. -/
@@ -184,11 +185,31 @@ def codeSiteCheckedMsg (s : State) (root : System.FilePath) (verso : Bool)
         s!"⟳ Regenerating the blueprint ({why}): the pages reload when it is done")
     | _, _, _ => (s, #[])
 
+/-- How long a generation that waits for another one waits before it is asked again (ms). -/
+def codeSiteRetryMs : Nat := 1000
+
+/-- `AppMsg.codeSiteBusy`: another running generation of the project holds its lock; this one
+stays wanted (`generating`) and is asked again every `codeSiteRetryMs` until it starts, the
+message line saying for whom it waits and how to stop waiting. -/
+def codeSiteBusyMsg (s : State) (root : System.FilePath) (who : String) : State × Array Cmd :=
+  if root.toString != s.codeRoot.toString || !s.codeView.generating then (s, #[]) else
+  ((s.withCode { s.codeView with waiting? := some who, retryAt := s.nowMs + codeSiteRetryMs })
+      |>.withMessage s!"Blueprint: waiting for another generation of this site ({who}); \
+        Build: Cancel stops waiting", #[.redraw])
+
+/-- Build: Cancel while a generation waits for another one: it stops waiting and does not run
+(an open that waited for it is dropped). -/
+def codeSiteStopWaiting (s : State) : State × Array Cmd :=
+  ((s.withCode { s.codeView with waiting? := none, generating := false, again := false,
+                                 againForce := false, pending? := none }).withMessage
+      "Blueprint: stopped waiting for the other generation; this site was not generated",
+    #[.redraw])
+
 /-- `AppMsg.codeSiteDone`. -/
 def codeSiteDoneMsg (s : State) (root : System.FilePath) (ok refused : Bool) (message : String)
     (dir? : Option System.FilePath) : State × Array Cmd :=
   if root.toString != s.codeRoot.toString then (s, #[]) else
-  let v := { s.codeView with generating := false }
+  let v := { s.codeView with generating := false, waiting? := none }
   if refused then s.withCode v |>.codeSiteTrustRefused (v.pending?.getD {}) else
   if !ok then
     let s := (s.withCode { v with pending? := none }).withMessage message
@@ -244,10 +265,22 @@ def codeSiteAfterTrust (s : State) : State × Array Cmd :=
   | some o => (s.withCode { s.codeSite with afterTrust? := none }).openCodeSite o
   | none => (s, #[])
 
+/-- Whether the reducer's commands `cmds` save a file of the project at `root` that is not a Lean
+file (a Lean edit counts once it is built): a leanblueprint TeX file, a README, … . -/
+def savesStatementsSource (s : State) (cmds : Array Cmd) (root : String) : Bool :=
+  let counts (p : String) : Bool :=
+    !p.endsWith ".lean" && !root.isEmpty && p.startsWith (root ++ "/")
+  if cmds.any (· matches .saveAll) then s.allDocs.any fun d => d.doc.dirty && counts d.doc.path.toString
+  else cmds.any (· matches .save) && counts s.doc.path.toString
+
 /-- Update hook: a root with a detected blueprint but no site is asked whether it is a Verso
 one (once, on a tick: the blueprint mirror is applied there); the end of a Lake build while the
-generated site is shown asks whether it is stale. -/
-def codeSiteKick (s : State) (e : Ideil.Term.Event) : State × Array Cmd := Id.run do
+generated site is shown asks whether it is stale, and so does a save of a file of the project
+that is not a Lean file (`savesStatementsSource`: the informal statements' sources), with the same
+debounce as a Verso blueprint's rebuild on save (`BpAuto.debounceMs`); a generation that waits for
+another one is asked again (`codeSiteRetryMs`). -/
+def codeSiteKick (s : State) (e : Ideil.Term.Event) (cmds : Array Cmd := #[]) :
+    State × Array Cmd := Id.run do
   let running := s.build.data.running && s.build.data.kind == .lake
   let v := s.codeView
   let mut s := s
@@ -265,6 +298,22 @@ def codeSiteKick (s : State) (e : Ideil.Term.Event) : State × Array Cmd := Id.r
     out := out.push (.io (.codeSiteCheck s.codeRoot))
   if s.codeSite.buildSeen != running then
     s := s.withCode { s.codeView with buildSeen := running }
+  -- a saved statements source while the site is shown: checked once the saves settle
+  let v := s.codeView
+  if !v.dir.isEmpty && !s.codeSiteTabs.isEmpty && s.savesStatementsSource cmds s.codeRoot.toString
+  then
+    s := s.withCode { v with saveCheckAt? := some (s.nowMs + BpAuto.debounceMs) }
+  if e matches .tick _ then
+    let v := s.codeView
+    if let some t := v.saveCheckAt? then
+      if s.nowMs ≥ t && !v.checking && !v.generating then
+        s := s.withCode { v with saveCheckAt? := none, checking := true }
+        out := out.push (.io (.codeSiteCheck s.codeRoot))
+    -- a generation waiting for another one: asked again (one request at a time)
+    let v := s.codeView
+    if v.generating && v.waiting?.isSome && s.nowMs ≥ v.retryAt then
+      s := s.withCode { v with waiting? := none }
+      out := out.push (.io (.codeSite s.codeRoot v.genForce))
   -- a tab reloaded after a generation: back to where it was; a page of a stale site loaded while
   -- it is generated again: the banner says so
   if let .app (.webEvent "done" id _) := e then
@@ -285,6 +334,7 @@ namespace RunCodeSite
 and Reveal on a project without a Verso blueprint; `none` otherwise (the Verso blueprint's
 handlers take them). -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  if c == .buildCancel && s.codeView.waiting?.isSome then some s.codeSiteStopWaiting else
   if c == .blueprintCodeSite then
     some <| if s.tree.root.toString.isEmpty then
         s.say "The generated blueprint needs an open folder"
