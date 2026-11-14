@@ -145,7 +145,8 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
         let bg := if primary then s.theme.bgOr .button th.accent.fg
           else s.theme.bgOr .buttonSecondary th.tabActiveBg
         let bg := if hov then s.theme.bgOr .buttonHoverBg bg else bg
-        let tfg := if primary then s.theme.fgOr .button (.rgb 255 255 255)
+        let tfg := if primary then
+            ThemePalette.controlText th .button (s.theme.bgOr .button th.accent.fg)
           else s.theme.fgOr .buttonSecondary fg
         out := out.push (.rect bx.x bx.y bx.w bx.h bg 2)
         if sel == some i && k == fb then

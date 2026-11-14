@@ -211,6 +211,10 @@ inductive AppJob where
   | themeProbe (ids : Array Scene.Id) (size : Scene.Size) (fe : ThemeSlot.FrontEnd)
       (spec : ThemeSpec) (caps : Ideil.Term.Ansi.Caps) (metrics : UiMetrics)
       (keys : UInt64 × UInt64)
+  /-- The value probe of scene `scene` built for front end `fe` at `size` under `spec`, decoded
+  (`ThemePreview.runMap`; answer: `AppMsg.themeMap`, made for `key`). -/
+  | themeMap (scene : Scene.Id) (size : Scene.Size) (fe : ThemeSlot.FrontEnd) (spec : ThemeSpec)
+      (metrics : UiMetrics) (key : UInt64)
   /-- The reach of the designer's selection in scene `scene` built for front end `fe` at `size`:
   what differs between `spec` and `nudged` (`spec` with the selection alone nudged), made for
   `key` (`ThemePreview.runReach`; answer: `AppMsg.themeReach`). -/
@@ -222,6 +226,12 @@ inductive AppJob where
   150 ms), off the main thread (answer: `AppMsg.themeRecipe`). -/
   | themeRecipe (spec : ThemeSpec) (fromFile : Bool) (key : UInt64)
       (contrast? : Option ThemeRules.Contrast)
+  /-- The work of the designer's edit `edit` of `recipe` (a mode switch, the other mode generated,
+  following the macOS appearance with the system light when `light?` says so, a contrast level):
+  the other mode generated and the theme shown derived whole, off the main thread
+  (`ThemeEditor.work`; answer: `AppMsg.themeWork`, made for `key`). -/
+  | themeWork (recipe : ThemeRecipe) (edit : ThemeRecipe.Edit) (light? : Option Bool)
+      (key : UInt64)
   -- the theme designer's recipe end
   -- the theme designer's Check page begin
   /-- The pairs of scenes `ids` built for the terminal at `size` under `spec`, as a terminal of
@@ -231,7 +241,7 @@ inductive AppJob where
       (caps : Ideil.Term.Ansi.Caps) (metrics : UiMetrics) (term? : Option (Array UInt32))
       (key : UInt64)
   -- the theme designer's Check page end
-  -- TH8 begin
+  -- a VS Code colour theme imported or exported
   /-- Import the VS Code colour theme file `path` and the files it includes, read and mapped off
   the main thread (`Project.ThemeImport.load`; answer: `AppMsg.themeImported`). -/
   | importTheme (path : System.FilePath)
@@ -239,7 +249,6 @@ inductive AppJob where
   theme already there is replaced only with `replace` (answer: `AppMsg.themeExported`, or
   `AppMsg.themeExportAsk` when one is there and `replace` is off). -/
   | exportTheme (spec : ThemeSpec) (path : System.FilePath) (replace : Bool := false)
-  -- TH8 end
   -- the Library (`Ideil/UI/RunLibrary.lean`)
   /-- Read the Library's catalogue, its folder and the downloads in it (`Project.Library.scan`;
   answer: `AppMsg.libraryScanned`). -/

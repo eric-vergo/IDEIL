@@ -186,18 +186,22 @@ def partsAt (s : State) (q : Squeeze) (fs? : Option (Array ThemeCheck.Failure)) 
 
 /-- The toolbar's parts for an imported theme in the preview: its name, its file and what the
 import counted, shortened to fit `w` cells (whole items of the summary dropped from its end, then
-the file, then the name). -/
-def importParts (s : State) (w : Nat) : Array (String × Option HeaderCtl) :=
+the file, then the name). The contrast problems are the measured failures `fs?` (the count the
+pills and the Check page show), `…` while the scenes are measured. -/
+def importParts (s : State) (w : Nat) (fs? : Option (Array ThemeCheck.Failure)) :
+    Array (String × Option HeaderCtl) :=
   match s.cur.themeEd.importing? with
   | none => #[]
   | some v =>
     let r := v.report
     let x := textX (toolsOf false (imp := true))
+    let n? := fs?.map (·.size)
+    let bad := match n? with | some n => s!"{n} ✗" | none => "✗…"
     -- the summary loses its items from the end, then the file goes, then the name
-    let items := (r.summary.splitOn " · ").toArray
+    let items := ((r.summary n?).splitOn " · ").toArray
     let long := (Array.range items.size).reverse.map fun k =>
       s!"Import \"{r.name}\" ({r.file}): {" · ".intercalate (items.extract 0 (k + 1)).toList}"
-    let forms := long ++ #[s!"Import \"{r.name}\": {r.contrast} ✗", s!"Import: {r.contrast} ✗"]
+    let forms := long ++ #[s!"Import \"{r.name}\": {bad}", s!"Import: {bad}"]
     #[((forms.find? fun t => x + partW s t ≤ w).getD (forms.back?.getD ""), none)]
 
 /-- The width of a toolbar at squeeze `q` (buttons and text). -/
@@ -224,7 +228,7 @@ squeeze that fits, `squeezeFor`; an imported theme's `importParts`). -/
 def toolbarParts (s : State) (w : Nat)
     (fs? : Option (Array ThemeCheck.Failure) := failuresNow? s) :
     Array (String × Option HeaderCtl) :=
-  if importing s then importParts s w else partsAt s (squeezeFor s w fs?) fs?
+  if importing s then importParts s w fs? else partsAt s (squeezeFor s w fs?) fs?
 
 /-- The toolbar's text after the buttons (`toolbarParts` joined). -/
 def toolbarInfo (s : State) (w : Nat)

@@ -107,6 +107,9 @@ inductive KnownSite
   /-- A colour that a branch chose although it is a slot's value: the slot's own value did not
   reproduce the element (substitution failed). -/
   | branch
+  /-- White or black, whichever reads on a control's fill, where the theme sets no text colour for
+  the control (`ThemePalette.controlText`). -/
+  | readable
   /-- A computed colour no other site explains. -/
   | unexplained
 deriving BEq, Hashable, Repr, Inhabited, DecidableEq
@@ -121,6 +124,7 @@ def KnownSite.label : KnownSite → String
   | .program => "colour from the program's output"
   | .constant => "fixed colour, not part of the theme"
   | .branch => "colour chosen by a branch of the drawing code"
+  | .readable => "white or black, whichever reads on the control's fill"
   | .unexplained => "computed colour"
 
 /-- What a drawn colour is, as the value probe and substitution establish it. -/
@@ -273,7 +277,7 @@ structure SlotMap where
   index : Array (Array Nat) := #[]
   /-- Whether the owner column is merged. -/
   owned : Bool := false
-deriving Inhabited
+deriving Inhabited, BEq, Repr
 
 /-- What a cell's ink is for, from the slot whose colour it is (its owner, else the slot whose
 value is drawn): a mark slot's foreground (a border, a guide, a box-drawing line) is a line, judged

@@ -25,8 +25,9 @@ Run from `LeanTests/Gui.lean`'s `main`. Checks of `Ideil/UI/ThemeRules.lean` and
    printed; every derived text and mark of seeded random recipes meets its minimum on its surfaces
    wherever white or black does;
 6. changing one seed changes exactly the slots it feeds, and nothing outside what it can affect;
-7. the Fix: Dark 2026's text on the selection (3.94:1) reaches 4.5 by lightness alone, a default
-   foreground becomes an override, a pinned slot is left alone;
+7. the Fix the designer runs (`ThemeRecipe.fixOn`, as `fixLive` calls it on a slot's colours):
+   Dark 2026's text on the selection (3.94:1) reaches 4.5 by lightness alone, a default foreground
+   becomes an override, a pinned slot is left alone;
 8. the other mode's re-solve, the per-page counts, the presets and the Color Theme pick;
 9. a fidelity report of the default seeds against Dark 2026 and Light 2026 (ΔE OK per slot; report
    only) and the time Fit takes.
@@ -36,6 +37,22 @@ namespace ThRecipe
 
 open Ideil.Core Ideil.Core.Color Ideil.Term Ideil.UI Ideil.UI.ThemeRules
 open LeanTests.Support (Check)
+
+/-- The designer's one-click Fix (`ThemeRecipe.fixOn`, the function `f`, the card's Fix and the
+Check page call) on slot `fg`'s foreground drawn on slot `bg`'s surface (`ThemeRecipe.surfaceIn`,
+with `onFg` its foreground) in `sp`, the colours measured as a scene draws them. -/
+def fixLive (r : ThemeRecipe) (sp : ThemeSpec) (fg bg : ThemeSlot) (target : Float)
+    (onFg : Bool := false) : ThemeRecipe.FixResult :=
+  match drawnFg? sp fg, ThemeRecipe.surfaceIn sp bg onFg with
+  | some f, some b => r.fixOn sp fg false f b target
+  | _, _ => .notExplicit
+
+/-- `fixLive` on the recipe's own theme: the recipe with the pair fixed, or unchanged when Fix
+leaves it alone. -/
+def fixLiveR (r : ThemeRecipe) (fg bg : ThemeSlot) (target : Float) : ThemeRecipe :=
+  match fixLive r (r.derive r.mode) fg bg target with
+  | .fixed r' _ _ => r'
+  | _ => r
 
 /-- A seeded stream of numbers, so that every run checks the same inputs. -/
 private structure Gen where
@@ -306,7 +323,7 @@ private def fixChecks (ck : Check) : IO Unit := do
     | some f, some b => contrast f b
     | _, _ => 0
   let before := pairRatio .dark2026 .editor .selection
-  let fixed := r.fixPair .editor .selection 4.5
+  let fixed := fixLiveR r .editor .selection 4.5
   let sp := fixed.derive .dark
   let after := pairRatio sp .editor .selection
   let f0 := (rgbOf? (ThemeSpec.dark2026.get .editor).fg).getD Rgb.black
@@ -324,15 +341,15 @@ private def fixChecks (ck : Check) : IO Unit := do
     s!"{r2 before} → {r2 after}, C {l0.c} → {l1.c}, also {keys others}"
   -- a default foreground (Dark 2026's identifiers) becomes an override
   let r' := r.setOverride .dark .selection { bg := .rgb 0x70 0x70 0x70 }
-  let fixedIdent := r'.fixPair .tokIdent .selection 4.5
+  let fixedIdent := fixLiveR r' .tokIdent .selection 4.5
   ck "TH3: Fix of a default foreground makes it an override"
     ((r'.override? .dark .tokIdent).isNone &&
       ((fixedIdent.override? .dark .tokIdent).bind fun st => rgbOf? st.fg).isSome &&
       pairRatio (fixedIdent.derive .dark) .tokIdent .selection ≥ 4.5) ""
   let pinned := r.pin .editor
-  ck "TH3: Fix never moves a pinned slot" (pinned.fixPair .editor .selection 4.5 == pinned) ""
+  ck "TH3: Fix never moves a pinned slot" (fixLiveR pinned .editor .selection 4.5 == pinned) ""
   ck "TH3: a pair that meets its target is left alone"
-    (fixed.fixPair .editor .selection 4.5 == fixed) ""
+    (fixLiveR fixed .editor .selection 4.5 == fixed) ""
 
 /-- The other mode, the counts, the presets, the pick. -/
 private def otherChecks (ck : Check) : IO Unit := do

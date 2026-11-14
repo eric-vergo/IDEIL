@@ -226,6 +226,8 @@ def dialogOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
     let bg := if sel then
       s.theme.bgOr .button th.accent.fg else s.theme.bgOr .buttonSecondary th.tabActiveBg
     let bg := if hov && !sel then s.theme.bgOr .buttonHoverBg bg else bg
+    let tfg := if sel then ThemePalette.controlText th .button (s.theme.bgOr .button th.accent.fg)
+      else s.theme.fgOr .buttonSecondary th.editor.fg
     out := out.push (.rect r.x r.y r.w r.h bg 4)
     if sel then
       out := out.push
@@ -240,9 +242,7 @@ def dialogOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
     let l := (G.d.buttons[i]!).1
     let lw := m.widthPt font 400 l
     out := out.push
-      (.text (r.x + (r.w - min r.w lw) / 2) (r.y + (26 - min 26 (m.lineBox font)) / 2) l font
-      (if sel then
-        s.theme.fgOr .button (.rgb 255 255 255) else s.theme.fgOr .buttonSecondary th.editor.fg))
+      (.text (r.x + (r.w - min r.w lw) / 2) (r.y + (26 - min 26 (m.lineBox font)) / 2) l font tfg)
   return out
 
 /-- The cell a point stands for while a dialog is open: a button's cell, else no cell. -/

@@ -121,10 +121,11 @@ def activityOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
       let tw := m.widthPt 9 600 t
       let bw := max 16 (tw + 8)
       let (bx, by0) := (ix + 24 - 10, iy + 24 - 12)
-      out := out.push (.rect bx by0 bw 16 (s.theme.bgOr .badge s.theme.accent.fg) 8)
+      let bbg := s.theme.bgOr .badge s.theme.accent.fg
+      let bfg := ThemePalette.controlText s.theme .badge bbg
+      out := out.push (.rect bx by0 bw 16 bbg 8)
       out := out.push
-        (.text (bx + (bw - tw) / 2) (by0 + (16 - min 16 (m.lineBox 9)) / 2) t 9
-          (s.theme.fgOr .badge (.rgb 255 255 255)) 600)
+        (.text (bx + (bw - tw) / 2) (by0 + (16 - min 16 (m.lineBox 9)) / 2) t 9 bfg 600)
   return out
 
 /-! ### Side bar -/
@@ -677,11 +678,13 @@ def sidebarOps (s : State) (p : PxLayout) (l : Layout := layout s) : Array Chrom
   -- no folder: VS Code's Open Folder button
   if s.tree.root.toString.isEmpty then
     let b := openButton p
-    out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .button th.accent.fg) 2)
+    let bbg := s.theme.bgOr .button th.accent.fg
+    let bfg := ThemePalette.controlText th .button bbg
+    out := out.push (.rect b.x b.y b.w b.h bbg 2)
     let t := "Open Folder"
     out := out.push
       (.text (b.x + (b.w - min b.w (m.widthPt 13 400 t)) / 2)
-        (b.y + (b.h - min b.h (m.lineBox 13)) / 2) t 13 (s.theme.fgOr .button (.rgb 255 255 255)))
+        (b.y + (b.h - min b.h (m.lineBox 13)) / 2) t 13 bfg)
   out := out.push .unclip
   return out
 where
