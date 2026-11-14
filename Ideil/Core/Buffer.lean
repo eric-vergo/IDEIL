@@ -170,7 +170,10 @@ def insertInline (b : Buffer) (t : String) : Buffer :=
 def insertChar (b : Buffer) (c : Char) : Buffer :=
   b.insertInline (String.singleton c)
 
-/-- Split the line at the cursor; the cursor ends at column 0 of the new line. -/
+/-- Split the line at the cursor; the cursor ends at column 0 of the new line. The editor's Enter
+does not call this: it runs `Ideil.Edit.Indent.insertNewline`, which also indents the new line and
+drops the spaces after the cursor, and equals this split when there is nothing to indent or drop.
+The tests and the proofs use it as that reference split. -/
 def insertNewline (b : Buffer) : Buffer :=
   let p := b.cur
   let (l, r) := splitAt (b.getLine p.line) p.col

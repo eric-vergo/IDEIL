@@ -11,8 +11,8 @@ Properties of `Ideil.Project.Git.guardedArgs`, the arguments of every git call I
 own: each starts with `-c core.fsmonitor=false`, switches off every filter driver the repository
 defines, and gives `diff` and `show` `--no-textconv`; a driver name that `-c` cannot carry means no
 call at all. That every such call goes through `guardedArgs` (`Git.git`) runs in `IO` and is not
-proved here; neither is `localFilters`, the reading of the driver names, whose loop over git's
-output is a `for` with `continue` over an array.
+proved here; neither is `localFilters`, the pure reading of the driver names from git's output
+(that it names every driver of a `local` or `worktree` entry), on which the switch-off rests.
 
 ## Main statements
 

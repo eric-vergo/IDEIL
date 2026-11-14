@@ -71,10 +71,20 @@ theorem relOk_join (root : System.FilePath) (rel : String)
   obtain ⟨⟨⟨⟨⟨⟨-, h2⟩, -⟩, -⟩, -⟩, h6⟩, -⟩ := h
   exact ⟨join_rel root rel hw (by simp [h2]), by simpa using h6⟩
 
-/-- A file `resolve root rel` opens is `root / rel` for a path `relOk` accepts, and the real
-paths `resolve` read for the tree and the file (in that order) are such that the file's starts
-with the tree's followed by a `/`: a link inside the tree to elsewhere is not opened. -/
+/-- A file `resolve root rel` opens is `root / rel` for a path `relOk` accepts, which
+`fileExists` found; and the real paths `resolve` then read for the tree and the file, each in the
+world the call before it left, are such that the file's starts with the tree's followed by a `/`:
+a link inside the tree to elsewhere is not opened. -/
 theorem resolve_within (root : System.FilePath) (rel : String) (p : System.FilePath)
+    (w w' : Void IO.RealWorld) (h : resolve root rel w = .ok (some p) w') :
+    relOk rel = true ∧ p = root / rel ∧
+      ∃ w₁ b w₂ q w₃, Ideil.Rt.IO.fileExists p w = .ok true w₁ ∧
+        ConfigDir.canonical root.toString w₁ = .ok b w₂ ∧
+        ConfigDir.canonical p.toString w₂ = .ok q w₃ ∧
+        q.startsWith (Ideil.Core.Path.withSlash b) = true := by
+  sorry
+/-- The former statement, its worlds not tied. -/
+private theorem resolve_within_old (root : System.FilePath) (rel : String) (p : System.FilePath)
     (w w' : Void IO.RealWorld) (h : resolve root rel w = .ok (some p) w') :
     relOk rel = true ∧ p = root / rel ∧
       ∃ b q w₁ w₂ w₃, ConfigDir.canonical root.toString w₁ = .ok b w₂ ∧

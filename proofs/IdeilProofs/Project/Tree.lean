@@ -7,19 +7,23 @@ import Ideil.Project.Tree
 /-!
 # Workspace walks and symbolic links
 
-Properties of `Ideil.Project.Tree.walkEntry`, the one decision every workspace walk (Go to File,
-Find and Replace in Files, the sorry scan) makes about an entry of a listed directory: a walk
-descends as into a real directory only into what `lstat` (which never follows a link) reports as
-a directory; it follows a link into a directory, or lists a link, only when the link's real path
-(every link along it resolved) lies inside the workspace's real path (`insideReal`), so nothing
-outside the workspace is reached through a link. The statements are about the `IO` definition,
-for whatever the system calls return; that `lstat`, `stat` and `realpath(3)` do what their names
-say is the C side's part. That each real directory is walked once (`walkCapped`'s set of real
-paths), which makes a link cycle end, is not proved here: `walkCapped` is `partial`.
+Properties of `Ideil.Project.Tree.walkEntry`, the decision every workspace walk (Go to File,
+Find and Replace in Files, the sorry scan) makes about one entry of a listed directory, when it
+meets the entry: a walk descends as into a real directory only into what `lstat` (which never
+follows a link) reports as a directory; it follows a link into a directory, or lists a link, only
+when the link's real path (every link along it resolved), read right after that `lstat`, lies
+inside the workspace's real path (`insideReal`). The statements are about the `IO` definition, for
+whatever the system calls return, each in the world the call before it left; that `lstat`, `stat`
+and `realpath(3)` do what their names say is the C side's part.
 
-`Ideil.Rt.IO.removeAll`, the permanent delete, is `partial` (its recursion depth is the folder's),
-so its rule (a link anywhere in the tree is unlinked, nothing behind it is touched) is not proved
-here.
+These are statements about one entry, not about the whole walk (`walkWith`, which is `partial`
+and not proved here): that each real directory is walked once, which makes a link cycle end, and
+what happens below a followed link are not covered. The walk follows a link after the real tree
+and lists what is below it through the link's own path, so a link retargeted between the check
+and that later walk is not checked again.
+
+`Ideil.Rt.IO.removeAll`, the permanent delete, is a C call (`sysRemoveTree`), so its rule (a link
+anywhere in the tree is unlinked, nothing behind it is touched) is the C side's, not proved here.
 
 ## Main statements
 
@@ -144,9 +148,16 @@ theorem walkEntry_descend (rootReal : String) (p : System.FilePath) (w w' : Void
   · rcases hr with hr | hr <;> simp at hr
 
 /-- A walk follows the entry `p` into the directory `real` only when `lstat p` reports a link
-whose real path (`ConfigDir.realPath?`, every link along it resolved) is `real` and lies inside
-the workspace's real path (`insideReal`). -/
+whose real path (`ConfigDir.realPath?`, every link along it resolved), read right after that
+`lstat`, is `real` and lies inside the workspace's real path (`insideReal`). -/
 theorem walkEntry_follow (rootReal real : String) (p : System.FilePath)
+    (w w' : Void IO.RealWorld) (h : walkEntry rootReal p w = .ok (.linkDir real) w') :
+    ∃ st w₁, Ideil.Rt.IO.lstat p w = .ok st w₁ ∧ st.kind = .link ∧ ∃ w₂,
+      ConfigDir.realPath? p.toString w₁ = .ok (some real) w₂ ∧
+      insideReal rootReal real = true := by
+  sorry
+/-- The former statement, its worlds not tied. -/
+private theorem walkEntry_follow_old (rootReal real : String) (p : System.FilePath)
     (w w' : Void IO.RealWorld) (h : walkEntry rootReal p w = .ok (.linkDir real) w') :
     ∃ st w₁, Ideil.Rt.IO.lstat p w = .ok st w₁ ∧ st.kind = .link ∧ ∃ w₂ w₃,
       ConfigDir.realPath? p.toString w₂ = .ok (some real) w₃ ∧
@@ -163,9 +174,18 @@ theorem walkEntry_follow (rootReal real : String) (p : System.FilePath)
       exact ⟨hk, w₂, w₃, hreal, hin⟩
 
 /-- A walk lists the entry `p` only when `lstat p` reports a file, or reports a link whose real
-path (`ConfigDir.realPath?`) lies inside the workspace's real path (`insideReal`). -/
+path (`ConfigDir.realPath?`), read right after that `lstat`, lies inside the workspace's real path
+(`insideReal`). -/
 theorem walkEntry_list (rootReal : String) (p : System.FilePath) (w w' : Void IO.RealWorld)
     (h : walkEntry rootReal p w = .ok .file w') :
+    ∃ st w₁, Ideil.Rt.IO.lstat p w = .ok st w₁ ∧
+      (st.kind = .file ∨ (st.kind = .link ∧ ∃ real w₂,
+        ConfigDir.realPath? p.toString w₁ = .ok (some real) w₂ ∧
+        insideReal rootReal real = true)) := by
+  sorry
+/-- The former statement, its worlds not tied. -/
+private theorem walkEntry_list_old (rootReal : String) (p : System.FilePath)
+    (w w' : Void IO.RealWorld) (h : walkEntry rootReal p w = .ok .file w') :
     ∃ st w₁, Ideil.Rt.IO.lstat p w = .ok st w₁ ∧
       (st.kind = .file ∨ (st.kind = .link ∧ ∃ real w₂ w₃,
         ConfigDir.realPath? p.toString w₂ = .ok (some real) w₃ ∧

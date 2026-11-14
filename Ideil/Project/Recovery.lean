@@ -55,12 +55,13 @@ def dirIn (home : Option System.FilePath) : Option System.FilePath :=
 def tempDirIn (base : System.FilePath) : System.FilePath :=
   base / "ideil-recover"
 
-/-- The recovery directory for the settings directory `home` and the per-user temporary folder
-`temp`: the settings directory's (`dirIn`), else the temporary folder's (`tempDirIn`), else none. -/
+/-- The recovery directory for the settings directory `home`, else `temp`: the settings
+directory's (`dirIn`) when there is one, else the recovery directory in the per-user temporary
+folder as `tempDir` answers it (`dir` asks it only when there is no settings directory). -/
 def dirFrom (home temp : Option System.FilePath) : Option System.FilePath :=
   match dirIn home with
   | some d => some d
-  | none => temp.map tempDirIn
+  | none => temp
 
 /-- The 64-bit FNV-1a hash of `s`'s UTF-8 bytes. -/
 def fnv1a64 (s : String) : UInt64 :=
@@ -118,12 +119,13 @@ def tempDir : IO (Option System.FilePath) := do
   return some d
 
 /-- This process's recovery directory: `dirOverride` when set, else `dirFrom` the settings
-directory (`ConfigDir.dir`) and, when there is none, the per-user temporary folder (`tempDir`). -/
+directory (`ConfigDir.dir`) and, asked only when there is none, the per-user temporary folder's
+(`tempDir`). -/
 def dir : IO (Option System.FilePath) := do
   if let some d := ← dirOverride.get then return some d
   let home ← ConfigDir.dir
-  if home.isSome then return dirIn home
-  tempDir
+  let temp ← if home.isSome then pure none else tempDir
+  return dirFrom home temp
 
 /-- Whether `d` is the recovery directory in the per-user temporary folder (`tempDirIn` of
 `userTempDir`). -/

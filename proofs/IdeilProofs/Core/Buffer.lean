@@ -7,11 +7,18 @@ import Ideil.Core.Buffer
 /-!
 # The text buffer
 
-Properties of `Ideil.Core.Buffer`: the buffer's invariant (at least one line, and a stored cursor
-that is already in range, `Valid`) holds for the default buffer and `Buffer.ofString`, and every
-edit and every cursor movement keeps it, from any buffer that has a line; the edits change the
-line count as they should; and typing a character then Backspace, Enter then Backspace, and an
-insertion then the deletion of the inserted range give the lines back.
+Properties of `Ideil.Core.Buffer`, the text buffer's operations: the buffer's invariant (at least
+one line, and a stored cursor that is already in range, `Valid`) holds for the default buffer and
+`Buffer.ofString`, and every edit and every cursor movement keeps it, from any buffer that has a
+line; the edits change the line count as they should; and inserting a character then deleting the
+one before the cursor, splitting the line at the cursor then joining it again, and an insertion
+then the deletion of the inserted range give the lines back.
+
+These are the buffer's own operations. The editor's Enter and Backspace keys run
+`Ideil.Edit.Indent.insertNewline` and `Ideil.Edit.Indent.backspace` (auto-indent, the spaces after
+the cursor dropped, deletion to 2-column stops), whose properties are in
+`IdeilProofs.Edit.Indent`, proved from these; the plain split `Buffer.insertNewline` is what
+the editor's Enter does only when it adds no indentation and drops no space.
 
 Insertion of text with line breaks (`insertText`) is covered for the invariant and the line count;
 its round trip with `deleteRange` is proved for text without a line break (`insertInline`, which is
@@ -29,8 +36,8 @@ facts about `String.splitOn` and the byte scan of `splitLines` that core Lean do
 * `IdeilProofs.Core.Buffer.valid_move`: every cursor movement leaves a valid buffer.
 * `IdeilProofs.Core.Buffer.lineCount_insertInline`, `lineCount_insertNewline`,
   `lineCount_insertText`: the line count after an insertion.
-* `IdeilProofs.Core.Buffer.insertChar_backspace`, `insertNewline_backspace`: typing a character
-  or a line break, then Backspace, gives the lines and the cursor back.
+* `IdeilProofs.Core.Buffer.insertChar_backspace`, `insertNewline_backspace`: inserting a
+  character or splitting the line, then the buffer's backspace, gives the lines and the cursor back.
 * `IdeilProofs.Core.Buffer.insertInline_deleteRange`: deleting the range just inserted gives the
   lines back.
 -/
@@ -173,7 +180,8 @@ theorem valid_insertChar (b : Buffer) (c : Char) (h : 1 ≤ b.lines.size) :
     Valid (b.insertChar c) := by
   exact valid_insertInline b _ h
 
-/-- Splitting the line at the cursor (Enter) leaves a valid buffer, whatever the buffer. -/
+/-- Splitting the line at the cursor (`Buffer.insertNewline`) leaves a valid buffer, whatever the
+buffer. -/
 theorem valid_insertNewline (b : Buffer) : Valid b.insertNewline := by
   apply valid_setCursor
   simp only [Array.size_append, List.size_toArray, List.length_cons, List.length_nil,
@@ -302,7 +310,7 @@ theorem lineCount_insertInline (b : Buffer) (t : String) :
     (b.insertInline t).lineCount = b.lineCount := by
   simp [Buffer.insertInline, Buffer.lineCount, Buffer.setCursor]
 
-/-- Enter adds exactly one line. -/
+/-- Splitting the line at the cursor adds exactly one line. -/
 theorem lineCount_insertNewline (b : Buffer) (h : 1 ≤ b.lines.size) :
     b.insertNewline.lineCount = b.lineCount + 1 := by
   have := (cur_bounds b h).1
@@ -327,7 +335,10 @@ theorem lineCount_insertText (b : Buffer) (t : String) (h : 1 ≤ b.lines.size) 
       List.length_cons, List.length_nil, Array.size_extract, List.length_dropLast]
     omega
 
-/-- Typing a character and then pressing Backspace gives back the lines and the cursor. -/
+/-- Inserting a character at the cursor (`Buffer.insertChar`) and then deleting the character
+before the cursor (`Buffer.backspace`) gives back the lines and the cursor. The editor's Backspace
+is `Indent.backspace`, which agrees with this one except after a space in the leading spaces
+(`IdeilProofs.Edit.Indent.insertChar_backspace`). -/
 theorem insertChar_backspace (b : Buffer) (c : Char) (h : 1 ≤ b.lines.size) :
     (b.insertChar c).backspace.lines = b.lines ∧ (b.insertChar c).backspace.cur = b.cur := by
   obtain ⟨hl, hc⟩ := cur_bounds b h
@@ -385,7 +396,10 @@ theorem insertChar_backspace (b : Buffer) (c : Char) (h : 1 ≤ b.lines.size) :
   show b2.clamp (b2.clamp _) = _
   rw [e, e]
 
-/-- Pressing Enter and then Backspace gives back the lines and the cursor. -/
+/-- Splitting the line at the cursor (`Buffer.insertNewline`) and then the buffer's backspace at
+the new line's start, which joins the two lines, gives back the lines and the cursor. The editor's
+Enter is this split only when it adds no indentation and drops no space
+(`IdeilProofs.Edit.Indent.insertNewline_backspace`). -/
 theorem insertNewline_backspace (b : Buffer) (h : 1 ≤ b.lines.size) :
     b.insertNewline.backspace.lines = b.lines ∧ b.insertNewline.backspace.cur = b.cur := by
   obtain ⟨hl, hc⟩ := cur_bounds b h
@@ -519,8 +533,8 @@ theorem insertInline_deleteRange (b : Buffer) (t : String) (h : 1 ≤ b.lines.si
     rw [hBl', extract_set_left, extract_set_right, ← hget]
     exact extract_split b.lines p.line hl
 
--- The statements are not vacuous: a buffer of two lines, edited, keeps the invariant, and the
--- round trips hold on it (evaluated).
+-- The statements are not vacuous: a buffer of two lines, edited with the buffer's operations,
+-- keeps the invariant, and the round trips hold on it (evaluated).
 #guard
   let b := (Buffer.ofString "ab\ncd").setCursor ⟨1, 1⟩
   (b.insertChar 'x').backspace.lines == b.lines && b.insertNewline.backspace.lines == b.lines &&
