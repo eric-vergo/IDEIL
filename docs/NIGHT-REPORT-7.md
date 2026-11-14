@@ -3,7 +3,7 @@
 **For Eric, to be read cold.** Written by the closing package CL2 (Opus, branch `wt-cl2`, 2026-11-14) from the
 round's records, each named where it is used: the plan [`docs/PLAN-7.md`](PLAN-7.md) (decisions 1–104 in section
 1, the end of the round in sections 3.13 and 3.14), one status file per package `docs/status/WP7-*.md` (146), the
-decision files `docs/decisions/WP7-*.md` (132), the reviews [`docs/review/round7/`](review/round7/README.md), the QA
+decision files `docs/decisions/WP7-*.md` (133), the reviews [`docs/review/round7/`](review/round7/README.md), the QA
 passes [`docs/qa/round8/passes/`](qa/round8/passes/README.md), the acceptance runs
 [`docs/qa/round8/accept/`](qa/round8/accept/README.md), the scale re-measure
 [`docs/qa/round8/PASS-SC1.md`](qa/round8/PASS-SC1.md), the time-spent report
@@ -58,7 +58,7 @@ verification inside packages until the light gate of 13 Nov, which cut a package
 | **Documentation** | The manual written once at the end (decision 99): every package's "Docs to write" list, the theme designer's chapters and screenshots, SECURITY's rows, the review and QA records in the repository | 514 pages |
 
 **The round in numbers.** 1,940 commits on main from round 6's head `fb090bb9` to the final acceptance's
-`b15e8c45` (271 merges). 145 packages merged (markers in `/tmp/ideil-merged/`); FEATURES rows: 1,013 with CL2's,
+`b15e8c45` (271 merges). 145 packages merged (the record is git history and `docs/status/`; the markers in `/tmp/ideil-merged/` are a working aid that a restart wipes); FEATURES rows: 1,013 with CL2's,
 each with a test. Checks at the end: the unit suite 1,083,
 the GUI stub suite 5,849 in four shards plus 74 timing units, the engine unit modes 680 (default), the terminal
 suite 326 tests, the engine suite 457, the fuzz stage at seed 7; 152 theorems in 33 modules; the manual 514 pages;
@@ -123,7 +123,7 @@ of Mathematics in Lean and its pin), BP6 (Create from Code).
 - The whole-frame keystroke with the chrome on is about 10.7 ms on a small file at display scale 1 (9.3 ms at
   scale 2) against the 8 ms budget; the Lean side is about 7 ms, a quarter of it the named-targets file the frame
   writes for the test driver (FX-END's sample). The first performance item of round 8.
-- Typing on a line of 2,000,000 characters costs about 29 ms a key (other lines of that file stay within the
+- Typing on a line of 2,000,000 characters costs about 29 ms a key (stub phases of a frame, compiled, under the timing lock: the median frame 28.6-30.5 ms; not measured in the running app after the change) (other lines of that file stay within the
   budget; very long lines are drawn only as far as shown).
 - The first key of an undo step in a 500,001-line file takes 11–13 ms.
 - The parity rows that are reported, not gated, and miss (final run): M3 keys median 5.9–6.4 ms against VS Code's
@@ -193,7 +193,7 @@ nothing touches your settings); "the bundle" is `bash scripts/bundle-app.sh --dm
    Optional: View: Toggle Smooth Scrolling and the same again.
 8. **Very large files and long lines.** Open a file of 500,001 lines (`python3 -c "print('\n'.join(f'theorem t{i} : True := trivial' for i in range(500001)))" > /tmp/big.lean`): open, typing in the middle, Cmd-End,
    Go to Line, Find and Replace All. Then a line of 2,000,000 characters: moving across other lines stays smooth;
-   typing on it is slower (about 29 ms a key, in (f)).
+   typing on it is slower (about 29 ms a key in the stub measurement, in (f)).
 9. **Goals while checking.** On your Rokicki project (a copy), open `RokickiConstant/PartialSums.lean` fresh and put
    the cursor in its first proof while the status bar still shows progress below: the goals appear before the file
    is done.

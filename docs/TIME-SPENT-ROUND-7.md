@@ -17,7 +17,7 @@ the report names them `time/<table>.csv`).
 | | Round 7 | Round 6 |
 |---|---|---|
 | Work window | 53.1 h (12 Nov 13:05 to 14 Nov 18:13) | 40.6 h |
-| Packages landed | 144 (plus 11 reviews, 10 QA passes, 3 acceptance runs, 8 sentinel runs) | 47 |
+| Packages landed | 144 (plus 11 reviews, nine QA passes and the closing re-check, 3 acceptance runs, 8 sentinel runs) | 47 |
 | Landings per hour of the window | 2.71 | 1.16 |
 | Median coding package | 95 min | 82 min |
 | Agent-hours (all agents but the overseer) / agents at once on average | 318.3 h / 6.0 | 84.6 h / 2.1 |
@@ -133,7 +133,7 @@ round 5 on. The overseer was Fable. Comparisons between rounds 1–4 and rounds 
 |---|---|---|---|---|---|---|---|
 | Work window, hours | 5.6 | 5.3 | 23.1 | 25.6 (two parts) | 29.3 | 40.6 | 53.1 |
 | Clock hours with a commit | 7 | 6 | 24 | 26 | 26 | 37 | 51 |
-| Packages | 16 | 21 | 36 | 29 | 23 | 47 | 144 landed (+11 reviews, 10 QA passes, 3 acceptance runs, 8 sentinel runs) |
+| Packages | 16 | 21 | 36 | 29 | 23 | 47 | 144 landed (+11 reviews, nine QA passes and the closing re-check, 3 acceptance runs, 8 sentinel runs) |
 | Packages per window hour | 2.88 | 3.96 | 1.56 | 1.13 | 0.79 | 1.16 | 2.71 |
 | Code lines changed (Lean, C) | 6,894 | 12,802 | 14,130 | 14,413 | 18,481 | 48,940 | 58,438 |
 | Test lines changed | 10,061 | 3,749 | 7,032 | 9,418 | 8,436 | 26,341 | 57,267 |
@@ -210,7 +210,7 @@ verification.
 |---|---|---|
 | Coding packages (95 landed, plus stopped attempts) | 197.4 | 15.6 M |
 | Fix packages (40: the sentinel's, the reviews', QA's, acceptance) | 62.2 | 8.1 M |
-| QA passes (10, each with an independent re-check; the tenth the closing re-check) | 17.9 | 2.9 M |
+| QA passes (nine, each with an independent re-check, and the closing re-check) | 17.9 | 2.9 M |
 | Reviews (11, two reviewers and a verifier each, or one with both lenses) | 15.5 | 4.5 M |
 | Integrators (132 landings) | 8.3 | (small) |
 | Design workflows (theme designer layouts and architecture, stats page, disk image) | 5.9 | 1.5 M |
@@ -320,7 +320,7 @@ cheapest check of the round**: about 15 minutes of one Sonnet agent per run.
 | | Runs | Agent-hours | Output tokens | Confirmed P1 | Confirmed P2 | Confirmed P3 | Not confirmed (refuted, duplicate, not reproduced) |
 |---|---|---|---|---|---|---|---|
 | Reviews | 11 | 15.5 | 4.50 M | 10 | 37 | (132 minor, unverified) | 12 |
-| QA passes (the closing re-check included) | 10 | 17.9 | 2.86 M | 2 | 26 | 40 | 4 |
+| QA passes (nine, and the closing re-check) | 10 | 17.9 | 2.86 M | 2 | 26 | 40 | 4 |
 
 **75 confirmed P1/P2 findings for 33.3 agent-hours: about 27 agent-minutes and 98k output tokens per serious
 finding.** They included:

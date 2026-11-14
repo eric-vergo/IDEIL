@@ -47,7 +47,7 @@ product does now, and where it differs from VS Code, what VS Code does (the alte
 | 2.2 | QA-TR1 02 (FX-TR2a's default 4) | at a quit when no recovery copy can be written, the Scratchpad's input is not asked about | ask about it as about an unsaved tab |
 | 2.3 | QA-TH | when only the `#@` recipe lines of a theme file the designer wrote are edited by hand, the colour lines win and the slots show as overrides | the recipe wins in exactly that case (the hand edit takes effect) |
 | 2.4 | RV-EN B (EN4's default 6) | a project naming a toolchain that is not installed runs the fallback server, whose `lake setup-file` builds the imports with 4.35.0 into the project's `.lake` | run the fallback where no lakefile is (cwd `/`), or start nothing, as for an unresolved toolchain |
-| 2.5 | QA-FE1 03, FX-FE1c | typing on a line of 2,000,000 characters takes 45–60 ms a key (other lines of that file 11.6 ms) | make the edit of a very long line cost what is shown (round 8) |
+| 2.5 | QA-FE1 03, FX-FE1c | typing on a line of 2,000,000 characters takes about 29 ms a key (stub phases of a frame under the timing lock, 28.6–30.5 ms; the 45–60 ms first written here has no recorded measurement, and 11.6 ms is VS Code's key-to-swap p95, not a figure of IDEiL's other lines) | make the edit of a very long line cost what is shown (round 8) |
 | 2.6 | BP16 | the blueprint site's freshness fingerprint leaves out the files the stats page reads (README, licence, `comparator.json`, the challenge module); Blueprint ▸ Rebuild (force) is the documented way | add them to the fingerprint |
 | 2.7 | DOC6 | the QA evidence in the repository is text only (no screenshots of the passes) | commit the pass images too |
 

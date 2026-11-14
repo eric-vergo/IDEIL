@@ -50,9 +50,13 @@ rebuild what is missing. Nothing below is a large download; stop a step that sta
    three small package fetches (PrimeCert, leancert, LeanArchitect: about 10 MB) need the owner's word first.
 3. **The built Language Reference** (the bundle's offline book) is not rebuilt (decision 102): an APFS copy of the
    kept build, `mkdir -p /tmp/lb2-books/site && cp -c -R <session>/keep/lb2-books/site/reference /tmp/lb2-books/site/`,
-   then `IDEIL_BOOKS_DIR=/tmp/lb2-books` for `bundle-app.sh` (its default is `.lake/books`).
+   then `IDEIL_BOOKS_DIR=/tmp/lb2-books` for `bundle-app.sh` (its default is `.lake/books`). The `keep/` folder is
+   outside the repository and not guaranteed to last; without it, rebuild the Reference with `scripts/books-build.sh`
+   at its pinned source, which downloads that source and needs the owner's permission first.
 4. **The generator's three sources** that live nowhere else on the machine (`lean_vir`, `proofwidgets`,
-   `verso-slides` at the generator's pins) are kept in `<session>/keep/generator-sources/`: point
+   `verso-slides` at the generator's pins) are kept in `<session>/keep/generator-sources/` (outside the repository,
+   not guaranteed to last; they are also part of a rebuilt `/tmp/rok5`, by the test-project recipe in
+   `docs/PLAN-6.md`, so rebuild that if the folder is gone): point
    `IDEIL_GENERATOR_SOURCES` (colon-separated folders of checkouts) at a copy of that folder for
    `scripts/generator-build.sh` and `bundle-app.sh`; without them the bundle needs `--no-generator`.
 5. **The gate-slot helper** `/tmp/ideil-gate-slot.py` and the light-gate notice: copies in `<session>/keep/`.
@@ -92,7 +96,7 @@ Then `touch /tmp/ideil-testprojects.ready`.
 3. **The five packages moved by decision 100**, their briefs kept: PV2, CL1, TX7, LB4, BP6.
 4. **Performance**: the whole-frame keystroke with the chrome on (about 10.7 ms on a small file against 8; a quarter
    of the Lean side is the named-targets file written on every changed frame, in the product too); typing on a
-   2,000,000-character line (about 29 ms a key); the first key of an undo step in a 500,001-line file (11–13 ms);
+   2,000,000-character line (about 29 ms a key: the stub phases of a frame under the timing lock, 28.6-30.5 ms; not measured in the running app); the first key of an undo step in a 500,001-line file (11–13 ms);
    the parity rows reported as misses (M3 medians and woken input, M5, M6 at the file's start, M9, M10, M11 on small
    files); the theme designer's `z` after `m`, `s` to a new scene and a job's answer frame in the real app.
 5. **The rest of SC1** on a quiet machine (`docs/qa/round8/PASS-SC1.md` lists what was not re-measured) and the
