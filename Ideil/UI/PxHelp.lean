@@ -56,6 +56,18 @@ def offsets (vm : HelpVM) (box : PxRect) : Nat × Nat :=
   let maxOff := total - min total v.h
   (min maxOff (vm.scroll * rowH + vm.sub), maxOff)
 
+/-- The page's slider in `box` while its rows are longer than the view: its band (the view's height
+at the box's right edge, 8 points wide) and its thumb (at least 20 high) at the exact share of the
+list's position (`offsets`), which follows the part of a row; `none` while every row fits. -/
+def slider? (vm : HelpVM) (box : PxRect) : Option (PxRect × PxRect) := do
+  let v := viewOf box
+  let (off, maxOff) := offsets vm box
+  if maxOff == 0 || v.h == 0 then none
+  let total := VM.Help.pxPad + vm.rows.size * rowH
+  let sh := min v.h (max 20 (v.h * v.h / total))
+  let x := box.x + box.w - min (box.x + box.w) 10
+  return (⟨x, v.y, 8, v.h⟩, ⟨x, v.y + (v.h - min v.h sh) * off / maxOff, 8, sh⟩)
+
 /-- The drawn row under point `y` of a page in `box` (its index into `HelpVM.rows`): the rows moved
 up by the list's position (`offsets`); `none` outside the view or past the last row. -/
 def rowAt? (vm : HelpVM) (box : PxRect) (x y : Nat) : Option Nat :=
@@ -77,7 +89,7 @@ def ops (vm : HelpVM) (s : State) (hs : Hits Target) : Array ChromeOp := Id.run 
   let border := s.theme.fgOr .widgetBorder th.borderLine
   let v := viewOf b
   -- the position in points (the rows above the first shown and the part of it scrolled out)
-  let (off, maxOff) := offsets vm b
+  let (off, _) := offsets vm b
   let hovRow := s.hoverPt.bind fun (x, y) => rowAt? vm b x y
   let mut out : Array ChromeOp := #[.shadow b.x b.y b.w b.h (.rgb 0 0 0) VsM.radius 20 38,
     .rect b.x b.y b.w b.h bg VsM.radius]
@@ -118,14 +130,9 @@ def ops (vm : HelpVM) (s : State) (hs : Hits Target) : Array ChromeOp := Id.run 
         out.push (.text (r.x + 12) ty (m.ellipsize 13 400 row.title (kx - min kx (r.x + 24))) 13 fg)
   out := out.push .unclip
   -- a slider while the rows are longer than the view, at the exact share of the position (it
-  -- follows the part of a row)
-  let total := VM.Help.pxPad + vm.rows.size * rowH
-  if maxOff > 0 && v.h > 0 then
-    let sh := max 20 (v.h * v.h / total)
-    let sy := v.y + (v.h - min v.h sh) * off / maxOff
-    out := out.push
-      (.rect (b.x + b.w - min (b.x + b.w) 10) sy 8 sh (s.theme.bgOr .scrollbarSliderBg dim)
-        VsM.radiusSmall)
+  -- follows the part of a row; dragged by `PxScroll.overlayEvents`)
+  if let some (_, t) := slider? vm b then
+    out := out.push (.rect t.x t.y t.w t.h (s.theme.bgOr .scrollbarSliderBg dim) VsM.radiusSmall)
   out := out.push (.stroke b.x b.y b.w b.h border 1 VsM.radius)
   return out
 

@@ -21,10 +21,10 @@ mouse drag @scroll:editor by 0 60
 wait 200
 shot targets_scrollbar.png
 mouse release @scroll:editor
-expect scroll = 18
+expect scroll = 23
 mouse press @scroll.track:editor by 0 120
 mouse release @scroll.track:editor by 0 120
-expect scroll = 120
+expect scroll = 146
 wait 200
 shot targets_scrollbar_paged.png
 mouse press @tab:type_error.lean

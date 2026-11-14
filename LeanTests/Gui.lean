@@ -159,6 +159,7 @@ import LeanTests.BuildVerify
 import LeanTests.FolderArg
 import LeanTests.StringSequences
 import LeanTests.SettingsFiles
+import LeanTests.ScrollbarPoints  -- FX-FE2b
 import LeanTests.SmartCase
 import LeanTests.SymbolTiming
 import LeanTests.DialogLayout
@@ -284,6 +285,28 @@ def fxFe2Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UI
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
 -- FX-FE2 end
+
+-- FX-FE2b begin
+/-- `IDEIL_FXFE2B_ONLY=1`: the checks that every scroll bar is dragged and pressed in points and
+that a press acts on the row drawn, with the code they touch (the panes' and lists' scrolling, the
+outline, the key reference, the hover and completion list, the tab strip's thumb, the terminal UI's
+mouse, the hit path), alone, with the exit code; `none` otherwise. -/
+def fxFe2bOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
+  if (← IO.getEnv "IDEIL_FXFE2B_ONLY").isNone then return none
+  ScrollbarPoints.run ck
+  ViewConsistency.run ck
+  PaneScroll.run ck
+  OutlineHelpScratch.run ck
+  LeanTests.PaneMath.run ck
+  LeanTests.VisibleDefects.run ck
+  V5Polish.run ck
+  V6Pages.run ck
+  M2Mouse.run ck
+  R6B5aHit.run ck
+  let res ← r.get
+  IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+  return some (if res.failed == 0 then 0 else 1)
+-- FX-FE2b end
 
 -- FX-FE1b begin
 /-- `IDEIL_FXFE1B_ONLY=1`: the editor-behaviour fixes (smart case, the scroll kept by commands
@@ -800,6 +823,7 @@ def main : IO UInt32 := units% do
   if let some code ← fe17Only r ck then return code  -- FE17: the scrolling checks alone
   if let some code ← fe18Only r ck then return code  -- FE18: the last surfaces by points alone
   if let some code ← fxFe2Only r ck then return code  -- FX-FE2: changed views and presses alone
+  if let some code ← fxFe2bOnly r ck then return code  -- FX-FE2b: scroll bars, presses alone
   -- FX-FE1b begin
   if let some code ← fxFe1bOnly r ck then return code  -- FX-FE1b: the editor-behaviour fixes alone
   -- FX-FE1b end
@@ -1238,6 +1262,9 @@ def main : IO UInt32 := units% do
   -- FX-PV begin
   LeanTests.FolderArg.run ck  -- the folder argument as DIR/, DIR/., ./DIR: the same keys
   -- FX-PV end
+  -- FX-FE2b begin
+  ScrollbarPoints.run ck  -- scroll bars by points; presses against what is drawn
+  -- FX-FE2b end
   -- FX-BN begin
   LeanTests.DialogLayout.run ck  -- every pixel dialog's body wrapped whole, at both window sizes
   -- FX-BN end
