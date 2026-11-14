@@ -311,7 +311,8 @@ def pills.pillText (s : State) (tb : ThemeSlot.Tab) (full : Bool)
   let bad := if bad.isEmpty then "" else " " ++ bad
   s!"{n} {label}{dot}{bad}"
 
-/-- The narrow form's one pill: the current page with its number and counts, ` Syntax 3/9 ●2 ✗1 `. -/
+/-- The narrow form's one pill: the current page with its number and counts,
+` Syntax 3/9 ●2 ✗1 `. -/
 def pills.narrowText (s : State) (fs? : Option (Array ThemeCheck.Failure) := failuresNow? s) :
     String :=
   let tb := s.cur.themeEd.page

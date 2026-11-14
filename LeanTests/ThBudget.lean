@@ -153,7 +153,8 @@ def breakdown (_ck : Check) : IO Unit := do
       n + (ThemeRecipe.surfacesOf e1 b1 sl).length
     let seedOnly (i : Nat) : Nat := seeds.foldl (init := i % 1) fun n ((code, sfs), _) =>
       let sd := ThemeRules.Seed.all[(code - 64) / 8]!
-      let t := #[ThemeRules.Tier.text, .strong, .muted, .comment, .mark, .syntax, .bright][(code - 64) % 8]!
+      let tiers := #[ThemeRules.Tier.text, .strong, .muted, .comment, .mark, .syntax, .bright]
+      let t := tiers[(code - 64) % 8]!
       n + (ThemeRecipe.seedRgb e1.r e1.m sd t sfs).r.toNat
     let st1 ← ThProv.timeRuns 20 sfOnly
     let st2 ← ThProv.timeRuns 20 seedOnly
@@ -214,7 +215,8 @@ def checkBreakdown (_ck : Check) : IO Unit := do
       out := out.push (n, ThProv.stats (← ThProv.timeRuns 20 f))
     return (← ThProv.loadAvg, out)
   IO.println s!"TH18 check breakdown 1440 × 900 (median / p95 ms, load {load}; ↓ to scene \
-    {(ted afterUpd).scene.key}, reach changed {((cacheOf afterUpd).reach.map (·.1.sel)) != ((cacheOf px).reach.map (·.1.sel))}):"
+    {(ted afterUpd).scene.key}, reach changed \
+    {((cacheOf afterUpd).reach.map (·.1.sel)) != ((cacheOf px).reach.map (·.1.sel))}):"
   for (n, (a, b)) in r do IO.println s!"  {n}: {a} / {b}"
 
 end ThBudget

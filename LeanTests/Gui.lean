@@ -127,10 +127,8 @@ import LeanTests.ThCompose
 import LeanTests.ThDraw
 import LeanTests.ThPair
 import LeanTests.ThImport
--- TH18 begin
 import LeanTests.ThBudget
 import LeanTests.ThHeader
--- TH18 end
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath

@@ -331,7 +331,8 @@ def kick (s : State) (live : Bool := false) : State × Array Cmd := Id.run do
     if (c.reach.map (·.1)) != some rk then
       c := { c with reach := none }
       if !redrawn then
-        if let some p := te.port then c := { c with reach := some (rk, reachOf p sp c.frame te.sel) }
+        if let some p := te.port then
+          c := { c with reach := some (rk, reachOf p sp c.frame te.sel) }
       else if te.reachWant? != some rk then
         te := { te with reachWant? := some rk }
         cmds := cmds.push (.io (.themeReach te.scene size rfe sp (nudged sp te.sel) s.uiMetrics

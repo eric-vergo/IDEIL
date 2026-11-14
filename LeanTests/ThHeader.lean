@@ -32,6 +32,7 @@ open Ideil.Core Ideil.Term Ideil.UI Ideil.UI.ThemePreview
 open LeanTests.Support (Check)
 open ThDesigner (ted cacheOf feed runJobs)
 open ThPair (go designer k)
+open Ideil.Core.Color (Rgb Dir Solved)
 
 /-! ## The toolbar at every width -/
 
@@ -262,11 +263,12 @@ def runContrast (ck : Check) : IO Unit := do
 /-! ## Nothing drawn changes -/
 
 /-- `solveL` as it was written before its faster paths: the reference the new one must equal. -/
-def solveRef (h c : Float) (bg : Ideil.Core.Color.Rgb) (target : Float) (dir : Ideil.Core.Color.Dir) : Ideil.Core.Color.Solved :=
+def solveRef (h c : Float) (bg : Rgb) (target : Float) (dir : Dir) : Solved :=
   Id.run do
   let ext := dir.extreme
-  if !Ideil.Core.Color.meets dir bg target ext then return .unreachable ext (Ideil.Core.Color.contrast ext bg)
-  let at? (l : Float) : Ideil.Core.Color.Rgb := Ideil.Core.Color.Rgb.ofOkLch ⟨l, c, h⟩
+  if !Ideil.Core.Color.meets dir bg target ext then
+    return .unreachable ext (Ideil.Core.Color.contrast ext bg)
+  let at? (l : Float) : Rgb := Rgb.ofOkLch ⟨l, c, h⟩
   let mut good : Float := if dir == .lighter then 1 else 0
   let mut bad : Float := if dir == .lighter then 0 else 1
   let mut best := ext
@@ -281,7 +283,7 @@ def solveRef (h c : Float) (bg : Ideil.Core.Color.Rgb) (target : Float) (dir : I
   return .ok good best
 
 /-- The relative luminance by the formula, without the table. -/
-def lumRef (c : Ideil.Core.Color.Rgb) : Float :=
+def lumRef (c : Rgb) : Float :=
   let v := c.toRgbF.toLinear
   0.2126 * v.r + 0.7152 * v.g + 0.0722 * v.b
 
@@ -290,7 +292,7 @@ def runExact (ck : Check) : IO Unit := do
   -- the luminance table: every channel value, and a spread of colours
   let cs := (Array.range 256).flatMap (fun i => #[⟨i.toUInt8, 0, 0⟩, ⟨0, i.toUInt8, 0⟩,
     ⟨0, 0, i.toUInt8⟩]) ++ (Array.range 2000).map fun i =>
-      (⟨(i * 37 % 256).toUInt8, (i * 101 % 256).toUInt8, (i * 59 % 256).toUInt8⟩ : Ideil.Core.Color.Rgb)
+      (⟨(i * 37 % 256).toUInt8, (i * 101 % 256).toUInt8, (i * 59 % 256).toUInt8⟩ : Rgb)
   ck "TH18 exact: relLum from its table equals the formula, bit for bit"
     (cs.all fun c => (Ideil.Core.Color.relLum c).toBits == (lumRef c).toBits) ""
   -- the solver on a grid of hues, chromas, backgrounds, targets and sides
@@ -298,13 +300,13 @@ def runExact (ck : Check) : IO Unit := do
   let mut n := 0
   for h in [0, 25, 90, 145, 200, 250, 300, 359] do
     for c in [0.0, 0.01, 0.05, 0.12, 0.2, 0.3, 0.37] do
-      for bg in [(⟨20, 22, 26⟩ : Ideil.Core.Color.Rgb), ⟨255, 255, 255⟩, ⟨240, 236, 230⟩, ⟨60, 70, 90⟩,
+      for bg in [(⟨20, 22, 26⟩ : Rgb), ⟨255, 255, 255⟩, ⟨240, 236, 230⟩, ⟨60, 70, 90⟩,
           ⟨128, 128, 128⟩] do
         for t in [1.5, 3.0, 4.5, 7.0, 9.0, 13.0] do
-          for d in [Ideil.Core.Color.Dir.lighter, .darker] do
+          for d in [Dir.lighter, .darker] do
             n := n + 1
-            if reprStr (Ideil.Core.Color.solveL h.toFloat c bg t d) != reprStr (solveRef h.toFloat c bg t d)
-            then diff := diff + 1
+            let new := Ideil.Core.Color.solveL h.toFloat c bg t d
+            if reprStr new != reprStr (solveRef h.toFloat c bg t d) then diff := diff + 1
   ck s!"TH18 exact: the solver gives the reference's answer on {n} cases" (diff == 0)
     s!"{diff} differ"
   -- a derive with its memo of solves (and its tasks) gives the theme of one without

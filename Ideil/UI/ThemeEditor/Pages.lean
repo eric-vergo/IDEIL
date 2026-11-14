@@ -197,7 +197,8 @@ def failuresKey (s : State) : UInt64 :=
   let c := te.preview.getD default
   mixHash (mixHash (specHash s.themeSpec) (mixHash c.pairsKeys.1 c.pairsKeys.2))
     (mixHash (mixHash c.scored (if c.pairs.isSome then 1 else 0))
-      (mixHash (hash (reprStr s.frontEnd)) (mixHash (hash term?) (if s.contrastHigh then 7 else 3))))
+      (mixHash (hash (reprStr s.frontEnd))
+        (mixHash (hash term?) (if s.contrastHigh then 7 else 3))))
 
 /-- The Check list of the active tab worked out afresh (`failuresNow?` reads it once per step). -/
 def failuresFresh? (s : State) : Option (Array ThemeCheck.Failure) :=

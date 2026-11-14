@@ -1160,7 +1160,8 @@ def designRecipe (sp : ThemeSpec) (contrast? : Option Contrast := none) : ThemeR
   let fitted (c? : Option Contrast) : ThemeRecipe :=
     let m := ThemeRecipe.modeOfSpec sp
     let r := match c? with
-      | some c => ThemeRecipe.fit sp m { ThemeRecipe.ideil with contrast := c } (keepContrast := true)
+      | some c =>
+        ThemeRecipe.fit sp m { ThemeRecipe.ideil with contrast := c } (keepContrast := true)
       | none => ThemeRecipe.fit sp m
     { r.setName m sp.name with mode := m }
   match sp.recipe?, contrast? with
