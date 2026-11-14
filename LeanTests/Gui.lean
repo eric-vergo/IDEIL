@@ -168,6 +168,7 @@ import LeanTests.SymbolTiming
 import LeanTests.LongLine  -- FX-FE1c
 import LeanTests.JobStart  -- FX-FE1c
 import LeanTests.DialogLayout
+import LeanTests.TestEntryPoints
 
 /-!
 # GUI slice tests
@@ -1340,6 +1341,8 @@ def main : IO UInt32 := units% do
   ThImport.run ck  -- VS Code colour theme import and export, the import preview
   ThHeader.run ck  -- the designer's header at every width, Filter, Contrast, exactness
   ThBudget.timing ck  -- a timing unit: the designer's budgets at both window sizes
+  ThFixes.run ck  -- the designer's fixes: undo, filter, reach, controls, contrast, import, jobs
+  ThFixes.shellTiming ck  -- a timing unit: the slow keys through the shell
   -- FE16 begin
   WorkspaceSymbols.run ck  -- Go to Symbol in Workspace: the index, the picker, the bridge
   WorkspaceSymbols.timing ck  -- a timing unit: ranking an answer on the main thread
@@ -1377,6 +1380,7 @@ def main : IO UInt32 := units% do
   -- FX-BN begin
   LeanTests.DialogLayout.run ck  -- every pixel dialog's body wrapped whole, at both window sizes
   -- FX-BN end
+  LeanTests.TestEntryPoints.run ck  -- every test module's run / timing is run by a gate
   let res ← r.get
   let failed := res.failed + (← LeanTests.Support.unitErrors.get)  -- the units that threw
   IO.println s!"gui stub: {res.passed} passed, {failed} failed{← notComparableNote}"

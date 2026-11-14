@@ -932,8 +932,7 @@ def run (ck : Check) : IO Unit := do
 which adds `runTiming`): the quick run, or with `IDEIL_TH_FULL=1` every preset on the ten scenes
 and the whole-window states (the `th-provenance` row of `scripts/accept.sh`). -/
 def runAll (ck : Check) : IO Unit := do
-  runGuards ck
-  runCodes ck
+  run ck  -- the guards and the codes
   let full := (← IO.getEnv "IDEIL_TH_FULL").isSome
   let keys := if full then matrix.map (·.1) else quickKeys
   let ps := sceneProbes keys

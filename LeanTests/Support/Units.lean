@@ -33,7 +33,9 @@ unit without anyone listing it. What runs is picked by the environment:
   `NOT COMPARABLE: <name> (<why>)` on stderr and counts as not comparable instead of failed
   (`notComparable`); a failure at or below that load under the lock is a failure.
 * `IDEIL_TEST_UNITS=a,b,…`: the units whose function is named `a`, `b`, … (the whole name or its
-  last two components, `V1Pixel.timing`), timing units included.
+  last two components, `V1Pixel.timing`), timing units included. A name that matches no unit is a
+  failed check (`FAIL: IDEIL_TEST_UNITS names no unit: <name>`), so a selector naming a function
+  that is not a unit cannot pass with no checks.
 
 A timing unit runs under the timing stage's rule (the lock, the retry, the not-comparable verdict
 above the load limit) whatever picked it: the timing stage, `IDEIL_TEST_UNITS`, or a run of every
@@ -203,6 +205,9 @@ def runUnitNow (p : UnitPick) (name : String) (i : Nat) (act : IO Unit) : IO Uni
   if (← IO.getEnv "IDEIL_TEST_UNIT_TIMES").isSome then
     IO.println s!"unit\t{i}\t{name}\t{(← IO.monoMsNow) - t0}\t{(← checksSeen.get) - c0}"
 
+/-- The names of `IDEIL_TEST_UNITS` that matched a unit so far (`checkUnitsNamed`). -/
+initialize unitsNamed : IO.Ref (List String) ← IO.mkRef []
+
 /-- The untimed units a shard with a claims folder has seen, in order, to share out at the end
 (`runQueued`): name, number, checks. -/
 initialize queued : IO.Ref (Array (String × Nat × IO Unit)) ← IO.mkRef #[]
@@ -222,7 +227,20 @@ def testUnit (name : String) (i : Nat) (act : IO Unit) : IO Unit := do
   if (← claimsDir? p).isSome then
     if !isTimingUnit name then queued.modify (·.push (name, i, act))
     return
-  if p.runs name i then runUnitNow p name i act
+  if p.runs name i then
+    if let .names ns := p then
+      unitsNamed.modify fun m => m ++ ns.filter fun n => UnitPick.runs (.names [n]) name i
+    runUnitNow p name i act
+
+/-- After the last unit: under `IDEIL_TEST_UNITS`, each name that matched no unit is one failed
+check (counted in `unitErrors`, printed `FAIL: IDEIL_TEST_UNITS names no unit: <name>`). -/
+def checkUnitsNamed : IO Unit := do
+  let .names ns ← unitPick | return
+  let seen ← unitsNamed.get
+  for n in ns do
+    unless seen.contains n do
+      unitErrors.modify (· + 1)
+      IO.eprintln s!"FAIL: IDEIL_TEST_UNITS names no unit: {n}"
 
 /-- The costs (ms) of an earlier run's unit lines (`unit <TAB> i <TAB> name <TAB> ms <TAB> …`), by
 name, the largest when a name has several; empty when the file cannot be read. -/
@@ -237,10 +255,12 @@ def readCosts (f : System.FilePath) : IO (List (String × Nat)) := do
     | _ => pure ()
   return out
 
-/-- A shard with a claims folder: the queued units, the most expensive first by
-`IDEIL_TEST_COSTS` (the unknown ones before all), each run when this shard claims it. -/
+/-- After the last unit line: the names of `IDEIL_TEST_UNITS` checked (`checkUnitsNamed`); a shard
+with a claims folder then runs the queued units, the most expensive first by `IDEIL_TEST_COSTS`
+(the unknown ones before all), each when this shard claims it. -/
 def runQueued : IO Unit := do
   let p ← unitPick
+  checkUnitsNamed
   let some dir ← claimsDir? p | return
   IO.FS.createDirAll dir
   let costs ← match ← IO.getEnv "IDEIL_TEST_COSTS" with

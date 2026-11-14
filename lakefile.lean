@@ -1082,6 +1082,9 @@ test_libs
   -- FX-BN begin
   | DialogLayoutTests DialogLayout  -- every pixel dialog's body wrapped whole, at both sizes
   -- FX-BN end
+  -- FX-END begin
+  | TestEntryPointsTests TestEntryPoints  -- every test module's run / timing is run by a gate
+  -- FX-END end
   -- FX-FE1c begin
   | LongLineTests LongLine  -- very long lines: frames bounded by what is shown
   | JobStartTests JobStart  -- the frame that starts a background job does not do its work
