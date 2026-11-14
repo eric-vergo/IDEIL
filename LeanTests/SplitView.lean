@@ -314,11 +314,28 @@ def properties (check : Check) : IO Unit := do
       ok (sv.resizeView i (s1 r)) && ok (sv.setViewVisible i false) &&
         ok (sv.setViewVisible i true) && ok sv.distributeViewSizes
 
+/-- Proportions that are all 0 (`proportionalOf` of zero sizes) are saved as an even split: the
+layout depends only on the size, whatever the path. -/
+def zeroProportions (check : Check) : IO Unit := do
+  let g : View := { minimumSize := 220 }
+  let sv := SplitView.proportionalOf [(g, 0), (g, 0)]
+  let direct := (sv.layout 1500).sizes
+  check "split view: proportions of zero sizes are an even split, the same by any path"
+    (sv.proportions == some [some 1, some 1] && direct == [750, 750] &&
+      ((sv.layout 600).layout 1500).sizes == direct &&
+      (((sv.layout 300).layout 900).layout 1500).sizes == direct)
+    s!"{direct} {((sv.layout 600).layout 1500).sizes}"
+  let one := SplitView.proportionalOf [(g, 0), (g, 5)]
+  check "split view: one zero size of two keeps the other's whole share (clamped to the minimum)"
+    (one.proportions == some [some 0, some 5] && (one.layout 1500).sizes == [220, 1280])
+    s!"{(one.layout 1500).sizes}"
+
 /-- Run every check. -/
 def run (check : Check) : IO Unit := do
   rowResize check
   editorGroups check
   sashes check
   properties check
+  zeroProportions check
 
 end SplitViewTests

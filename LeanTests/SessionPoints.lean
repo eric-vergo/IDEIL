@@ -97,7 +97,21 @@ def newForm (check : Check) : IO Unit := do
       (t.splitOn "splitRatio = 377 879\n").length == 2 && Session.ofText t == some s) t
   check "session: a ratio without both widths, or with a zero, is not read"
     ((Session.ofText "version = 1\nroot = /r\nsplitRatio = 0 5\n").bind (·.splitRatio) == none &&
+      (Session.ofText "version = 1\nroot = /r\nsplitRatio = 0 0\n").bind (·.splitRatio) == none &&
       (Session.ofText "version = 1\nroot = /r\nsplitRatio = 7\n").bind (·.splitRatio) == none) ""
+  -- a session file whose split has zero sizes (`0 0`, a zero right group) restored into a split:
+  -- the groups are an even split, the same after the window grows
+  let s0 := R6B5aHit.run1 (R6B5aHit.scene 1440 900 #["/w/a.lean", "/w/b.lean"]) .splitEditor
+  let even := PointLayout.groups s0
+  let mut got : Array (Nat × Nat) := #[]
+  for txt in ["splitRatio = 0 0\n", "splitWidthPt = 0\n", "splitWidth = 0\n"] do
+    match Session.ofText s!"version = 1\nroot = /w\n{txt}" with
+    | some x =>
+      let f := R6B5aHit.settle (s0.applySessionPrefs x)
+      got := got.push (PointLayout.groups f)
+    | none => got := got.push (0, 0)
+  check "session: a session file with zero split sizes restores an even split"
+    (got.all (· == even) && even.1 == even.2) s!"{got} want {even}"
 
 /-- Part 3: the split's ratio. -/
 def ratio (check : Check) : IO Unit := do
