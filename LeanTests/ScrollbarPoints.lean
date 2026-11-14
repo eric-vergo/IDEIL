@@ -304,9 +304,9 @@ def designerPress (check : Check) : IO Unit := do
   check "designer press: a key that moves the selection drops the wheel's view"
     (ThDesigner.ted s3).wheelTop?.isNone ""
 
-/-- A press on the Library page after the wheel scrolled it by part of a row selects the item drawn under it and leaves the
-page where it is drawn (its first row and the part of it), on every item row the page draws, the
-one shown in part at the bottom too. -/
+/-- A press on the Library page after the wheel scrolled it by part of a row selects the item drawn
+under it and leaves the page where it is drawn (its first row and the part of it), on every item row
+the page draws, the one shown in part at the bottom too. -/
 def libraryPress (check : Check) : IO Unit := do
   let (items, _) ← LeanTests.Library.shipped
   let s := R6B5aHit.run1 (R6B5aHit.scene 1440 900 #["/w/a.lean"]) .libraryOpen
@@ -332,7 +332,8 @@ def libraryPress (check : Check) : IO Unit := do
     let s2 := ev s1 .press (pl.box.x + 4) y
     let s2 := R6B5aHit.settle (update s2 (.mouse (at_ s2 .release (pl.box.x + 4) y))).1
     if Library.selected? s2 != some i || view s2 != view s1 then
-      bad := bad.push s!"y {y}: item {Library.selected? s2} want {i}, at {view s2} want {view s1}"
+      bad := bad.push
+        s!"y {y}: item {Library.selected? s2} want {i}, at {view s2} want {view s1}"
   check "library press: after the wheel a press selects the item drawn and the page stays where it \
     is drawn" (bad.isEmpty && n ≥ 3 && (view s1).2 > 0) s!"{n} presses, {view s1}: {bad}"
 
