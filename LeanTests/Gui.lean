@@ -159,6 +159,7 @@ import LeanTests.FolderArg
 import LeanTests.StringSequences
 import LeanTests.SettingsFiles
 import LeanTests.LargeFileChrome  -- FX-FE2c
+import LeanTests.FindLarge  -- FX-FE2c
 
 /-!
 # GUI slice tests
@@ -283,6 +284,25 @@ def fxFe2Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UI
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
 -- FX-FE2 end
+
+-- FX-FE2c begin
+/-- `IDEIL_FXFE2C_ONLY=1`: the checks of goals while a file is checked, the find bar and Replace All
+in very large files and the keystrokes in a large file of declarations, with the find and
+large-file checks they touch, alone, with the exit code; `none` otherwise. -/
+def fxFe2cOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
+  if (← IO.getEnv "IDEIL_FXFE2C_ONLY").isNone then return none
+  LargeFileChrome.run ck
+  FindLarge.run ck
+  R6A3Find.run ck
+  LeanTests.GoalTiming.run ck
+  if (← IO.getEnv "IDEIL_FXFE2C_NO_TIMING").isNone then
+    LargeFileChrome.timing ck
+    FindLarge.timing ck
+    LargeFileKeys.timing ck
+  let res ← r.get
+  IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+  return some (if res.failed == 0 then 0 else 1)
+-- FX-FE2c end
 
 -- TX6 begin
 /-- `IDEIL_TX6_ONLY=1`: the checks of formulas in hovers and the infoview, the panes' layout cache
@@ -764,6 +784,8 @@ def main : IO UInt32 := units% do
   if let some code ← fe17Only r ck then return code  -- FE17: the scrolling checks alone
   if let some code ← fe18Only r ck then return code  -- FE18: the last surfaces by points alone
   if let some code ← fxFe2Only r ck then return code  -- FX-FE2: changed views and presses alone
+  -- FX-FE2c: goals while checking, find and keys in large files alone
+  if let some code ← fxFe2cOnly r ck then return code
   -- TR15 begin
   -- `IDEIL_TR15_ONLY=1`: the recovery-copy and hot-exit checks alone
   if (← IO.getEnv "IDEIL_TR15_ONLY").isSome then
@@ -990,6 +1012,8 @@ def main : IO UInt32 := units% do
   -- a timing unit: a 500,001-line file of declarations with the chrome on, by the caret's line
   LargeFileChrome.run ck
   LargeFileChrome.timing ck
+  FindLarge.run ck
+  FindLarge.timing ck  -- a timing unit: keys into the find bar over 500,001 lines
   -- FX-FE2c end
   -- resident blueprint builds (LeanTests/R6S5Resident.lean)
   R6S5Resident.run ck

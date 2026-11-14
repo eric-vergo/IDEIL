@@ -1065,4 +1065,5 @@ test_libs
   -- FX-THb end
   -- FX-FE2c begin
   | LargeFileChromeTests LargeFileChrome  -- keystrokes in a very large file of declarations, chrome on
+  | FindLargeTests FindLarge  -- the find bar in a very large file: batches, Replace All, edits
   -- FX-FE2c end

@@ -79,6 +79,11 @@ inductive AppMsg where
   /-- Search job `id` ended: the hits not sent in a batch yet (`truncated`: the cap was reached,
   or a regular expression's step budget cut a line). -/
   | searchDone (id : Nat) (hits : Array SearchHit) (truncated : Bool)
+  /-- The find bar's search job `id` (`AppJob.findSearch`): the matches `hits` of the lines it
+  searched since its previous batch, up to line `upTo`; `done` at its end, `capped` when `Find.cap`
+  stopped it, `cut` lines the regular expression's step budget cut short. -/
+  | findBatch (id : Nat) (hits : Array (Ideil.Core.Pos × Ideil.Core.Pos)) (upTo : Nat)
+      (done capped : Bool) (cut : Nat)
   /-- `files` other `.lean` files mention `name` (for the message `msg`). -/
   | mentions (msg : String) (name : String) (files : Nat)
   /-- Replace job `id` changed `hits` matches in `files` files on disk. -/

@@ -580,6 +580,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
     -- the lexer's catch-up; a large file's merged outline
     | .lexAhead p a => RunLexAhead.answer s p a
     | .outlineMerge p _ j ss => (s.outlineMergeAnswer p j ss, #[])
+    | .findBatch id hits upTo done capped cut => (s.findBatch id hits upTo done capped cut, #[])
     | _ =>
     -- a pending Revert hunk's HEAD text, the tree operations' answers
     match s.hunkTreeMsg m with
@@ -622,6 +623,8 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   let s' := s'.codeActionsKick e cmds  -- edit generation, debounced code-action requests
   -- the outline's symbols, once per text version
   let (s', cmds) := let (s'', c) := RunChrome.kick s'; (s'', cmds ++ c)
+  -- the find bar's search of a large document, in a task
+  let (s', cmds) := let (s'', c) := s'.findKick; (s'', cmds ++ c)
   -- Markdown previews follow their source (300 ms) and the width
   let s' := s'.refreshPreviews
   let (s', cmds) := let (s'', c) := s'.termSync; (s'', cmds ++ c)  -- pty follows the panel

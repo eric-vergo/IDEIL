@@ -58,6 +58,12 @@ inductive AppJob where
   /-- Search the files under `root` for `q` (answers: `AppMsg.searchBatch id` while it runs, then
   `AppMsg.searchDone id`); a search with a newer `id` stops this one. -/
   | searchFiles (id : Nat) (root : System.FilePath) (q : SearchQuery)
+  /-- Search `lines` for `q` for the find bar, in a task (answers: `AppMsg.findBatch id`, one
+  batch every `Find.batchLines` lines, the last with `done`); a newer search or `findCancel` stops
+  it. -/
+  | findSearch (id : Nat) (lines : Array String) (q : SearchQuery)
+  /-- Stop the find bar's running search (no answer). -/
+  | findCancel
   /-- Count the `.lean` files under `root` (not `exclude`) that mention `name`
   (answer: `AppMsg.mentions msg name n`; `msg` is the message the count completes). -/
   | countMentions (root : System.FilePath) (name : String) (exclude : System.FilePath)

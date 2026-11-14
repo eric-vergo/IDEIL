@@ -75,17 +75,42 @@ def navForward (s : State) : State × Array Cmd :=
 /-- `s` with the find bar open on state `f`. -/
 def setFind (s : State) (f : FindState) : State := { s with find? := some f }
 
-/-- The matches recomputed when the query or the document changed since they were computed. -/
+/-- The matches recomputed when the query or the document changed since they were computed. In a
+large document an edit's change is followed without a new search when it is small
+(`FindState.followEdit`); otherwise the search starts again (in a task, `FindState.recompute`). -/
 def findRefresh (s : State) : State :=
   match s.find? with
   | some f =>
     if f.stale s.doc.path s.buf.lines then
+      let sameDoc := f.forPath == s.doc.path && f.forQuery == f.caseTag ++ f.query
+      let followed := if sameDoc && s.buf.lines.size > Find.bigLines then
+        f.followEdit s.buf.lines else none
+      match followed with
+      | some f' => s.setFind f'
+      | none =>
       let near := match f.currentMatch? with
         | some (a, _) => if f.forPath == s.doc.path then a else s.buf.cur
         | none => s.buf.cur
       s.setFind (f.recompute s.doc.path s.buf.lines near)
     else s
   | none => s
+
+/-- Start the search a large document's find bar wants (`FindState.searchWanted`) in a task
+(`AppJob.findSearch`, a new job number); stop the running one when the bar closed or a newer
+search replaced it (`AppJob.findCancel`). Run after every event (`update`). -/
+def findKick (s : State) : State × Array Cmd :=
+  match s.find? with
+  | some f =>
+    if f.searchWanted then
+      let (s, job) := s.nextJob
+      ({ s.setFind { f with searchWanted := false, searchJob := some job } with
+           findTask := some job },
+       #[.io (.findSearch job f.forLines f.toQuery)])
+    else if s.findTask.isSome && f.searchJob != s.findTask then
+      ({ s with findTask := none }, #[.io .findCancel])
+    else (s, #[])
+  | none =>
+    if s.findTask.isSome then ({ s with findTask := none }, #[.io .findCancel]) else (s, #[])
 
 /-- Show the current match: the cursor goes to its start (to `origin` when there is none, or
 when `keep`), and the message line shows `3/12`. -/
@@ -124,7 +149,7 @@ def findOpen (s : State) (replace : Bool) : State :=
       origin := (s.selection?.map (·.1)).getD s.buf.cur,
       originScroll := (s.scrollLine, s.scrollCol), showReplace := replace,
       field := if replace then .replace else .find }
-    let f := f.recompute s.doc.path s.buf.lines f.origin
+    let f := f.recompute s.doc.path s.buf.lines f.origin (reveal := true)
     let s := { s with overlay := none, focus := .editor }
     if query.isEmpty then s.setFind f else s.findShow f
 
@@ -138,6 +163,17 @@ def findClose (s : State) : State :=
     (s.setCursorAt f.origin).setScroll f.originScroll.1 f.originScroll.2
   | none => s
 
+/-- Next (`fwd`) or previous match while a large document's search runs (`f.searchJob`): among the
+matches found so far, the first after the cursor or the last before it when the search has passed
+it; otherwise the step waits for the batch that brings it (`FindState.pendingStep`). -/
+def findStepRunning (s : State) (f : FindState) (fwd : Bool) : State × Array Cmd :=
+  let cur := s.buf.cur
+  let i? := if fwd then Find.firstFrom? f.hits ⟨cur.line, cur.col + 1⟩
+    else if f.searchedTo > cur.line then Find.lastBefore? f.hits cur else none
+  match i? with
+  | some i => (s.findShow { f with current := some i, navigated := true, pendingStep := none }, #[])
+  | none => (s.setFind { f with pendingStep := some fwd, navigated := true }, #[])
+
 /-- Next (`fwd`) or previous match, wrapping. With the bar closed: reopen it on the last
 query. -/
 def findStep (s : State) (fwd : Bool) : State × Array Cmd :=
@@ -145,6 +181,7 @@ def findStep (s : State) (fwd : Bool) : State × Array Cmd :=
   match s.find? with
   | none => (s, #[])
   | some f =>
+    if f.searchJob.isSome || f.searchWanted then s.findStepRunning f fwd else
     let n := f.hits.size
     if n == 0 then s.say (if f.query.isEmpty then "Type to find" else "No results") else
     let cur := s.buf.cur
@@ -177,11 +214,12 @@ def replaceCurrent (s : State) : State × Array Cmd :=
           .other
       if s2.readOnly then (s2, cs) else
       let after := s2.buf.cur
-      let f := f.recompute s2.doc.path s2.buf.lines after
+      let f := f.recompute s2.doc.path s2.buf.lines after (reveal := true)
       let s3 := s2.findShow { f with navigated := true } (keep := f.current.isNone)
       (s3, cs)
 
-/-- Alt-Enter: replace every match, as one undo step. -/
+/-- Alt-Enter: replace every match, as one undo step: every match of the document, not only the
+`Find.cap` the bar keeps (`Find.replaceEvery`, as VS Code replaces a whole model's matches). -/
 def replaceAllMatches (s : State) : State × Array Cmd :=
   let s := s.findRefresh
   match s.find? with
@@ -190,18 +228,62 @@ def replaceAllMatches (s : State) : State × Array Cmd :=
     let key := if s.isGui then s.keyOf .replaceAll else "Alt-Enter"
     ({ (s.findOpen true) with message := s!"Type the replacement, then {key}" }, #[])
   | some f =>
-    let n := f.hits.size
-    if n == 0 then s.say (if f.query.isEmpty then "Type to find" else "No results") else
-    let ms := f.hits
-    let rs := f.replacementsFor s.buf.lines ms  -- `$1` / `$&` with regex on
+    if f.query.isEmpty then s.say "Type to find" else
+    if f.error.isSome then s.say "No results" else
+    let (lines', n) := Find.replaceEvery s.buf.lines f.toQuery f.replacement
+    if n == 0 then s.say "No results" else
     let (s2, cs) := s.edit (fun buf =>
-      let b' := { buf with lines := Find.replaceAllWith buf.lines (ms.zip rs) }
+      let b' := { buf with lines := lines' }
       b'.setCursor (b'.clamp buf.cur)) .other
     if s2.readOnly then (s2, cs) else
     let f := f.recompute s2.doc.path s2.buf.lines s2.buf.cur
-    let more := if f.capped || !f.hits.isEmpty then s!", {f.countText} left" else ""
+    -- matches the replacement made (it contains the query): counted now, or by the running search
+    let more := if f.searchWanted then ""
+      else if f.capped || !f.hits.isEmpty then s!", {f.countText} left" else ""
     ({ (s2.setFind { f with navigated := true }) with
        message := s!"Replaced {n} occurrence{if n == 1 then "" else "s"}{more}" }, cs)
+
+/-- A batch of the running search `id` (`AppMsg.findBatch`): its matches (lines up to `upTo`)
+added; the current match set when the batch brings the one the search was started for (the first
+at or after `searchNear`, shown when `showWhenFound`) or the one a waiting step asked for; at the
+end, a current match still missing wraps to the first (or the last, for a previous step). A batch
+of another search (an older query, a closed bar) is dropped. -/
+def findBatch (s : State) (id : Nat) (hits : Array (Pos × Pos)) (upTo : Nat) (done capped : Bool)
+    (cut : Nat) : State :=
+  let s := if done && s.findTask == some id then { s with findTask := none } else s
+  match s.find? with
+  | none => s
+  | some f =>
+    if f.searchJob != some id then s else
+    let old := f.hits.size
+    let all := f.hits ++ hits
+    let f := { f with hits := all, capped := f.capped || capped, cutLines := f.cutLines + cut,
+                      searchedTo := upTo, searchJob := if done then none else some id }
+    let fresh (p : Pos) : Option Nat := ((hits.findIdx? fun (a, _) => decide (p ≤ a)).map (old + ·))
+    match f.pendingStep with
+    | some fwd =>
+      let cur := s.buf.cur
+      let i? := if fwd then fresh ⟨cur.line, cur.col + 1⟩
+        else if upTo > cur.line then Find.lastBefore? all cur else none
+      let i? := if i?.isNone && done && !all.isEmpty then
+        some (if fwd then 0 else all.size - 1) else i?
+      match i? with
+      | some i => s.findShow { f with current := some i, pendingStep := none }
+      | none => s.setFind f
+    | none =>
+      if f.current.isSome then s.setFind f else
+      let i? := match fresh f.searchNear with
+        | some i => some i
+        | none => if done && !all.isEmpty then some 0 else none
+      match i? with
+      | some i =>
+        let f := { f with current := some i }
+        if f.showWhenFound then s.findShow f else s.setFind f
+      | none =>
+        -- the count changes: the message line shows it when the bar is too narrow for it (a
+        -- message such as Replace All's stays otherwise)
+        if done && !CellFind.showsCount f.countText s.cols then s.findShow f (keep := true)
+        else s.setFind f
 
 /-! ### The bar's buttons `[↑] [↓] [Aa] [×]` / `[Replace] [All]` -/
 
@@ -267,7 +349,7 @@ def findEdit (s : State) (f : FindState) (k : Key) (m : Mods)
   match mac <|> f.editKey k with
   | some f' =>
     if f.field == .find && f'.query != f.query then
-      (s.findShow (f'.recompute s.doc.path s.buf.lines f.origin), #[])
+      (s.findShow (f'.recompute s.doc.path s.buf.lines f.origin (reveal := true)), #[])
     else (s.setFind f', #[])
   | none => fallback s k m
 
