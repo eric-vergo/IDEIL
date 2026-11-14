@@ -126,10 +126,51 @@ def findNarrow (check : Check) : IO Unit := do
   let some s2 ← tap 1280 800 s1 "find.close" | check "tap shell" false ""; return
   check "find: a press on the widget's × in the narrow group closes it" s2.find?.isNone ""
 
+/-- The cursor line's outline never covers the text's glyphs (VS Code draws it under the text): in
+the GUI frame its left edge is in the gutter, left of the first text cell, and no edge reaches into
+the first text cell but the line's top and bottom points; with the border unset (Dark 2026) every
+edge has the colour of the cells it lies on, and with Dark Modern's border the edges are in it. -/
+def lineOutline (check : Check) : IO Unit := do
+  for (key, sp) in #[("Dark 2026", ThemeSpec.dark2026), ("Dark Modern", ThemeSpec.darkModern)] do
+    let s := V3Chrome.guiDocs 1280 800 #["/w/a.lean"]
+    let s := s.setTheme sp
+    let l := layout s
+    let some p := l.px | check s!"outline {key}: pixel layout" false ""; continue
+    let scr := render s s.cols s.rows
+    let y := l.text.y + (s.buf.cur.line - s.scrollLine)
+    let ds := scr.decos.filter fun
+      | .hline r _ _ _ _ _ => r == y | .vline _ r 1 _ _ _ => r == y | _ => false
+    let pts := PxFrame.placeTiles (PxFrame.tiles s) p.geom.cellH
+    let rects := ds.flatMap fun d => (PxFrame.decoOps s p pts d).filterMap fun
+      | .rect x y w h _ _ _ => some (x, y, w, h) | _ => none
+    let tx := p.colX l.text.x
+    let (cx, cy) := p.cellPt pts l.text.x y
+    let cw := p.geom.cellW / 100
+    let ch := p.geom.cellH / 100
+    -- the first text cell's inside, less its top and bottom point
+    let inner : PxRect := ⟨cx, cy + 1, cw, ch - min ch 2⟩
+    let overlaps := rects.filter fun (x, y, w, h) =>
+      x < inner.x + inner.w && inner.x < x + w && y < inner.y + inner.h && inner.y < y + h
+    check s!"outline {key}: four edges, the left one left of the text, none inside the first cell"
+      (ds.size == 4 && rects.size == 4 && rects.any (fun (x, _, w, h) => h > 1 && x + w ≤ tx) &&
+        overlaps.isEmpty) s!"{rects} text {tx} inner {(inner.x, inner.y, inner.w, inner.h)}"
+    let colours := ds.map fun
+      | .hline _ _ _ _ c _ => c | .vline _ _ _ _ c _ => c | _ => .default
+    let border := (sp.get .currentLineBorder).fg
+    let cellBg (c r : Nat) : Color :=
+      match (scr.get r c).style.bg with | .default => s.theme.editor.bg | b => b
+    let ok := if border == .default then
+        colours == #[cellBg l.text.x y, cellBg l.text.x y, cellBg (l.text.x - 1) y,
+          cellBg l.text.x y]
+      else colours.all (· == border)
+    check s!"outline {key}: the edges' colours (the cells' under an unset border, else the border)"
+      ok s!"{reprStr colours} border {reprStr border}"
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   allMessagesPress check
   promptOutsidePress check
   findNarrow check
+  lineOutline check
 
 end LeanTests.VisibleDefects
