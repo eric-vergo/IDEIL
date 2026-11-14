@@ -396,7 +396,8 @@ Both answer 1,000 rows for a 300,000-character paste well inside a second (the b
 not comparable above the core-count load). -/
 def pasteTests (ck : Check) : IO Unit := do
   let items : Array PickItem := (Array.range 1000).map fun i =>
-    { label := s!"Complex.weierstrassFactor_lemma_{i}", detail := s!"P/Analysis/File{i % 37}.lean" }
+    { label := s!"Complex.weierstrassFactor_lemma_{i}",
+      detail := s!"P/Analysis/File{i % 37}.lean" }
   -- built at run time (a constant paste would be computed once, before the measurement)
   let salt := (← IO.monoMsNow) % 2
   let paste := String.join (List.replicate (30000 + salt) "zeta bound")
