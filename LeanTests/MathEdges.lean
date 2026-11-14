@@ -20,21 +20,19 @@ and the panes' formula checks). The fixtures are the pass's, in `tests/fixtures/
    the caret are never lost to content.
 2. **editor**: an inline formula cut by the text area's right edge starts at its own first cell,
    flush left, and is clipped before the `»` mark (`Long.lean` at 1100 × 640 points); formulas
-   both engines reject keep their red, squiggled source without the web view, with the engine
-   `lean` and with `auto` (`Bad.lean`); the partly visible row under the last whole one shows its
+   LeAnTeX rejects (KaTeX rejects them too) keep their red, squiggled source (`Bad.lean`); the partly visible row under the last whole one shows its
    formulas, not their source (`Dense.lean` at heights that leave such a row, and scrolled by part
    of a row).
 3. **panes**: in the Markdown preview and the infoview a formula wider than its row is drawn once:
    an inline one broken between its parts (each of its ops drawn exactly once, on the rows its
    pieces take), a display one whole on its row, flush left, cut at the pane; no text is drawn in a
    formula's rectangle (`Notes2.md` at 1440 × 900 and 760 × 700 points, a message as `Panes3.lean`'s
-   `#eval` prints it). A formula both engines reject shows its source in the error colour,
-   underlined, as in the editor (`$\eps$`).
+   `#eval` prints it). A formula LeAnTeX rejects shows its source in the error colour, underlined,
+   as in the editor (`$\eps$`).
 4. **advances**: a glyph KaTeX's faces lack (the double bar, the bullet, CJK in
    `\text`, an emoji) is laid out at the advance of the font that draws it, so no two glyphs of a
    line overlap; the shell measures each such character once (`Backend.glyphAdvance`) and lays the
-   formulas out again before the frame, in the editor, the preview, the infoview and the hover;
-   with the engine `auto` and no web view LeAnTeX draws them.
+   formulas out again before the frame, in the editor, the preview, the infoview and the hover.
 -/
 
 namespace LeanTests.MathEdges
@@ -49,17 +47,14 @@ def fixture (name : String) : IO String :=
   IO.FS.readFile (System.FilePath.mk "tests/fixtures/math/qa" / name)
 
 /-- A pixel-chrome GUI state on `txt` (`path`) in a `w × h` point window at 2x, the editor font
-at `fontPt` points (12, the default; each zoom step one point), the math preview on with engine
-`engine`, chrome on. -/
-def gui (txt : String) (path : String) (w h : Nat) (fontPt : Nat := 12)
-    (engine : MathEngine := .auto) (render : Bool := true) : State :=
+at `fontPt` points (12, the default; each zoom step one point), the math preview on, chrome on. -/
+def gui (txt : String) (path : String) (w h : Nat) (fontPt : Nat := 12) : State :=
   let s := V1Pixel.guiPx w h (m := { icons := true })
   let g : PxGeom :=
     { s.pxGeom.get! with cellW := 722 * fontPt / 12, cellH := 150 * fontPt, fontPt := fontPt }
   let d : EditorDoc :=
       ({ buf := Buffer.ofString txt, doc := { path := path } } : EditorDoc).withLang
-  let s := { s with docs := #[d], active := 0, mathPreview := true, mathRender := render,
-                    mathEngine := engine, pxGeom := some g }
+  let s := { s with docs := #[d], active := 0, mathPreview := true, pxGeom := some g }
   let (cols, rows) := PxFrame.gridFor s g
   R6B5aHit.settle { s with cols, rows }
 
@@ -93,18 +88,17 @@ private def storeChecks (check : Check) : IO Unit := do
   -- Dense.lean at 2560 × 1440 points zoomed out three times, the command palette open: more
   -- formula ops than the store's first size, and every chrome and overlay op after them
   let dense ← fixture "Dense.lean"
-  for engine in [MathEngine.auto, .lean] do
-    let s := gui dense "/w/Dense.lean" 2560 1440 (fontPt := 9) (engine := engine)
-    let s := R6B5aHit.run1 s .palette
-    let f := Draw.frame s
-    let labels := #["Ln 1, Col 1", "Dense.lean", "IDEiL commands", "Lean: Restart Engine"]
-    check s!"store: Dense.lean zoomed out, palette open ({repr engine}): more than 500 formulas, \
-        more ops than the store's first {Draw.opStore}, the palette, status bar and breadcrumbs \
-        after them"
-      (f.formulas.size > 500 && PxFrame.storeUse f.chrome > Draw.opStore && chromeKept f labels &&
-        (Probe.overlayText s).startsWith "pick")
-      s!"{f.formulas.size} formulas, {PxFrame.storeUse f.chrome} entries, cut {f.formulasCut}, \
-        {(texts f).filter (·.1 > lastFormulaOp f) |>.map (·.2) |>.filter (· != "")}"
+  let s := gui dense "/w/Dense.lean" 2560 1440 (fontPt := 9)
+  let s := R6B5aHit.run1 s .palette
+  let f := Draw.frame s
+  let labels := #["Ln 1, Col 1", "Dense.lean", "IDEiL commands", "Lean: Restart Engine"]
+  check s!"store: Dense.lean zoomed out, palette open: more than 500 formulas, \
+      more ops than the store's first {Draw.opStore}, the palette, status bar and breadcrumbs \
+      after them"
+    (f.formulas.size > 500 && PxFrame.storeUse f.chrome > Draw.opStore && chromeKept f labels &&
+      (Probe.overlayText s).startsWith "pick")
+    s!"{f.formulas.size} formulas, {PxFrame.storeUse f.chrome} entries, cut {f.formulasCut}, \
+      {(texts f).filter (·.1 > lastFormulaOp f) |>.map (·.2) |>.filter (· != "")}"
   -- Deep.lean at 1100 × 640 points: three very large formulas
   let deep ← fixture "Deep.lean"
   let s := gui deep "/w/Deep.lean" 1100 640
@@ -152,42 +146,39 @@ private def rowFrom (scr : Screen) (y x : Nat) : String :=
 private def editorChecks (check : Check) : IO Unit := do
   -- a formula cut by the right edge: Long.lean's fourth line (a rejected `$\eps > 0$` before it)
   let long ← fixture "Long.lean"
-  for engine in [MathEngine.lean, .auto] do
-    let s := gui long "/w/Long.lean" 1100 640 (engine := engine)
-    let l := layout s
-    let t := l.text
-    let right := t.x + t.w
-    let scr := render s s.cols s.rows
-    let row := t.y + 3
-    let cut := scr.formulas.filter fun d => d.y == row && d.x + d.w ≥ right - 1
-    let text := rowFrom scr row t.x
-    let ok := cut.size == 1 && cut.all fun d =>
-      let a := PxFrame.rectPt l.px.get! (PxFrame.tiles s) ⟨d.x, d.y, d.w, d.h⟩
-      let o := PxFrame.formulaOrigin s.pxGeom.get! a d
-      d.place == 9 && o.1 ≥ a.x * 100 && (d.clip.any fun (cx, _, cw, _) => cx + cw ≤ right - 1)
-    check s!"editor: a formula cut by the right edge starts at its first cell, flush left, \
-        clipped before the » mark ({repr engine})"
-      (ok && has text "and a long " && (scr.rowText row).endsWith "»")
-      s!"{cut.map fun d => (d.x, d.w, d.place, d.clip)} right {right} {text}"
-  -- rejected formulas keep their source in the error colour, squiggled, without the web view
+  let s := gui long "/w/Long.lean" 1100 640
+  let l := layout s
+  let t := l.text
+  let right := t.x + t.w
+  let scr := render s s.cols s.rows
+  let row := t.y + 3
+  let cut := scr.formulas.filter fun d => d.y == row && d.x + d.w ≥ right - 1
+  let text := rowFrom scr row t.x
+  let ok := cut.size == 1 && cut.all fun d =>
+    let a := PxFrame.rectPt l.px.get! (PxFrame.tiles s) ⟨d.x, d.y, d.w, d.h⟩
+    let o := PxFrame.formulaOrigin s.pxGeom.get! a d
+    d.place == 9 && o.1 ≥ a.x * 100 && (d.clip.any fun (cx, _, cw, _) => cx + cw ≤ right - 1)
+  check s!"editor: a formula cut by the right edge starts at its first cell, flush left, \
+      clipped before the » mark"
+    (ok && has text "and a long " && (scr.rowText row).endsWith "»")
+    s!"{cut.map fun d => (d.x, d.w, d.place, d.clip)} right {right} {text}"
+  -- rejected formulas keep their source in the error colour, squiggled
   let bad ← fixture "Bad.lean"
-  for engine in [MathEngine.lean, .auto] do
-    let s := gui bad "/w/Bad.lean" 1100 640 (engine := engine) (render := false)
-    let t := (layout s).text
-    let scr := render s s.cols s.rows
-    let err := (s.theme.diag .error).fg
-    let marked (r : Nat) (src : String) : Bool :=
-      let cs := (scr.cells.getD (t.y + r) #[]).extract t.x (t.x + t.w)
-      let txt := String.ofList (cs.toList.map (·.ch))
-      match (txt.splitOn src) with
-      | pre :: _ :: _ =>
-        let a := pre.length
-        (cs.extract a (a + src.length)).all fun c => c.style.fg == err && c.style.underline
-      | _ => false
-    check s!"editor: formulas both engines reject show their source red and squiggled without \
-        the web view ({repr engine})"
-      (marked 2 "$\\eps > 0$" && marked 3 "$\\frac{a}{b$" && marked 4 "$a $b$")
-      s!"{rowFrom scr (t.y + 2) t.x}"
+  let s := gui bad "/w/Bad.lean" 1100 640
+  let t := (layout s).text
+  let scr := render s s.cols s.rows
+  let err := (s.theme.diag .error).fg
+  let marked (r : Nat) (src : String) : Bool :=
+    let cs := (scr.cells.getD (t.y + r) #[]).extract t.x (t.x + t.w)
+    let txt := String.ofList (cs.toList.map (·.ch))
+    match (txt.splitOn src) with
+    | pre :: _ :: _ =>
+      let a := pre.length
+      (cs.extract a (a + src.length)).all fun c => c.style.fg == err && c.style.underline
+    | _ => false
+  check "editor: formulas LeAnTeX rejects show their source red and squiggled"
+    (marked 2 "$\\eps > 0$" && marked 3 "$\\frac{a}{b$" && marked 4 "$a $b$")
+    s!"{rowFrom scr (t.y + 2) t.x}"
   -- the partly visible row under the last whole one shows its formulas
   let dense ← fixture "Dense.lean"
   let mut tried := 0
@@ -250,7 +241,7 @@ private def paneChecks (check : Check) : IO Unit := do
   let sum := "a_1 + a_2 + a_3 + a_4 + a_5 + a_6 + a_7 + a_8 + a_9 + a_{10} + a_{11} + a_{12} + " ++
     "a_{13} + a_{14} + a_{15} + a_{16} + a_{17} + a_{18} + a_{19} + a_{20}"
   for (w, h) in [(1440, 900), (760, 700)] do
-    let s := gui notes "/w/Notes2.md" w h (engine := .lean)
+    let s := gui notes "/w/Notes2.md" w h
     let (s, _) := s.openPreview false
     let s := R6B5aHit.settle s
     let scr := render s s.cols s.rows
@@ -276,7 +267,7 @@ private def paneChecks (check : Check) : IO Unit := do
       | pre :: _ :: _ => (row.extract pre.length (pre.length + 6)).all fun c =>
           c.style.fg == err && c.style.underline
       | _ => false
-    check s!"panes: a formula both engines reject shows its source, red and underlined, in the \
+    check s!"panes: a formula LeAnTeX rejects shows its source, red and underlined, in the \
         preview ({w} × {h})" marked s!"{rows.size} rows with it"
   -- the same in the infoview: a message's long inline formula and a wide display matrix
   let msg := s!"long ${sum} + {sum}$ end and wide\n$$\\begin\{pmatrix} a & b & c & d & e & f & \
@@ -346,7 +337,7 @@ private def advanceChecks (check : Check) : IO Unit := do
       match TexMath.layout tex false adv with
       | .ok l =>
         check s!"advances: {tex}: glyphs its faces lack, laid out at their fonts' advances, \
-            overlap nothing" (!l0.exact && !l0.missing.isEmpty && l.missing.isEmpty &&
+            overlap nothing" (!l0.missing.isEmpty && l.missing.isEmpty &&
               (overlaps l.dl adv).isEmpty) s!"{l0.missing} {overlaps l.dl adv}"
         if !(overlaps l0.dl adv).isEmpty then fixed := fixed + 1
       | .error e => check s!"advances: {tex} lays out" false e
@@ -355,24 +346,18 @@ private def advanceChecks (check : Check) : IO Unit := do
     (fixed ≥ 3) s!"{fixed}"
   -- the editor: the frame wants them measured, then draws them from the measured layout
   let uni ← fixture "Uni.lean"
-  for engine in [MathEngine.lean, .auto] do
-    let s := gui uni "/w/Uni.lean" 1440 900 (engine := engine) (render := false)
-    let w0 := s.texWants (Draw.frame s)
-    let s := measured s
-    let sp := (s.cur.math.on 2)[0]?
-    let ok := sp.any fun sp => match s.mathShown? sp with
-      | some (.tex l _) => l.missing.isEmpty && (overlaps l.dl s.texAdv).isEmpty
-      | _ => false
-    check s!"advances: the editor measures the characters once and draws them without overlap \
-        ({repr engine}, no web view)"
-      (!w0.isEmpty && (s.texWants (Draw.frame s)).isEmpty && ok) s!"{w0}"
-  -- with the web view, `auto` still sends such a formula to KaTeX
-  let s := gui uni "/w/Uni.lean" 1440 900 (engine := .auto)
-  check "advances: with the web view, `auto` asks KaTeX for a formula with other fonts' glyphs"
-    (s.mathRequests.2.any (·.tex == "‖p n‖ ≤ 1")) s!"{s.mathRequests.2.map (·.tex)}"
+  let s := gui uni "/w/Uni.lean" 1440 900
+  let w0 := s.texWants (Draw.frame s)
+  let s := measured s
+  let sp := (s.cur.math.on 2)[0]?
+  let ok := sp.any fun sp => match s.mathShown? sp with
+    | some (l, _) => l.missing.isEmpty && (overlaps l.dl s.texAdv).isEmpty
+    | none => false
+  check "advances: the editor measures the characters once and draws them without overlap"
+    (!w0.isEmpty && (s.texWants (Draw.frame s)).isEmpty && ok) s!"{w0}"
   -- the shell: the stub measures each character once, before the frame
   let (r, b) ← V3Chrome.pxShell 1440 900
-  let st := gui uni "/w/Uni.lean" 1440 900 (engine := .lean)
+  let st := gui uni "/w/Uni.lean" 1440 900
   let some sh ← step b {} { st } | check "advances: shell step" false ""; return
   let log ← Stub.take r
   let asked := log.filter (·.startsWith "glyph advance")

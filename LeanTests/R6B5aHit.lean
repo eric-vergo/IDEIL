@@ -96,14 +96,13 @@ private def diffScene (s : State) : State :=
   let dd := DiffData.make "a" "b" #["x", "y", "z"] #["x", "Y", "z", "w"]
   settle (s.modifyDoc fun d => { d with kind := .diff dd })
 
-/-- The math scene: inline and display formulas with their bitmaps (the stub renderer's answers). -/
+/-- The math scene: inline and display formulas, laid out by LeAnTeX. -/
 def mathScene (w h : Nat) : State :=
   let txt := "\n".intercalate ((List.range 40).map fun i =>
     if i % 4 == 0 then s!"-- $\\alpha_\{{i}} + x^2$ and $\\beta$" else if i % 4 ==
     1 then "/-- $$\\sum_i i^2$$ -/" else s!"def d{i} : Nat := {i}")
   let s := R6M2Math.gui txt
   let s := { s with pxGeom := s.pxGeom.map fun g => { g with winW := w, winH := h } }
-  let (s, _) := R6M2Math.answer (settle s)
   settle s
 
 /-- Every scene: a name and its state. -/

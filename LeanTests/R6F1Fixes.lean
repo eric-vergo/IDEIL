@@ -24,7 +24,7 @@ Regression tests for the bugs of one QA pass (`docs/qa/BUGS.md`,
 3. Find in Files searches for the query as typed, with `.*` off and after turning it on.
 4. The `KaTeX:` prefix appears once; approximation gaps; no hover pill on a disabled ◀ / ▶.
 5. The pixel web toolbar in the other group of a split; `lean:decl` after unsaved edits above the
-   declaration; inline bitmaps at 1× and the slack beside a blank.
+   declaration; inline formulas at 1× and the slack beside a blank.
 6. After a window size change every docked web view gets its rect again; an overlay opened over a
    page takes the keys.
 -/
@@ -124,7 +124,7 @@ private def gui (path : String) (txt : String) (on : Bool := true) : State :=
   let s := V1Pixel.guiPx 1200 800
   let d : EditorDoc :=
       ({ buf := Buffer.ofString txt, doc := { path := path } } : EditorDoc).withLang
-  { s with docs := #[d], active := 0, mathPreview := on, mathRender := true, mathEngine := .katex }
+  { s with docs := #[d], active := 0, mathPreview := on }
 
 private def at' (s : State) (p : Pos) : State := (s.setBuf (s.buf.setCursor p)).prepareFrame
 
@@ -353,38 +353,33 @@ private def declJumpChecks (check : Check) : IO Unit := do
       (some ("/p/Exact.lean", 4))
   check "QA9-112 a clean tab uses the found line" (opensAt c2 4) s!"{repr c2}"
 
-/-! ### inline bitmaps at 1×, the slack beside a blank -/
+/-! ### inline formulas at 1×, the slack beside a blank -/
 
 private def inlineChecks (check : Check) : IO Unit := do
-  -- The bitmap sits against the text after it when a blank is before it
-  let (s, _) := R6M2Math.answer
-      (R6M2Math.gui "def a := 1\n-- the set $\\mathbb{R}^{23}$. ok\n-- (x $y$) and z $w$\n")
-  let ms := R6M2Math.mems (R6M2Math.frame s)
+  -- The formula sits against the text after it when a blank is before it
+  let s := R6M2Math.gui "def a := 1\n-- the set $\\mathbb{R}^{23}$. ok\n-- (x $y$) and z $w$\n"
+  let ms := (R6M2Math.frame s).formulas
   let places := ms.toList.map (·.place)
   check "QA9-115 `$…$.` after a blank: flush right (5); `$y$)` too; `z $w$` at the end: centred (1)"
     (places == [5, 5, 1]) s!"{ms.map (fun d => (d.y, d.place))}"
-  let (s2, _) := R6M2Math.answer (R6M2Math.gui "def a := 1\n-- a($x$ b\n")
-  let ms2 := R6M2Math.mems (R6M2Math.frame s2)
+  let ms2 := (R6M2Math.frame (R6M2Math.gui "def a := 1\n-- a($x$ b\n")).formulas
   check "QA9-115 `($x$ ` text before, blank after: flush left (9)" (ms2.toList.map (·.place) == [9])
       s!"{ms2.map (·.place)}"
-  -- An inline bitmap that would shrink below 70 % of its height at 1× keeps the approximation
-  let base := R6M2Math.gui "def a := 1\n-- we have $\\frac{a_{22}}{b+1}$ here\n"
-  let sp := (base.cur.math.on 1)[0]!
-  let tall (dpi : Nat) : State :=
+  -- An inline formula that would shrink below 70 % of its height at 1× keeps the approximation
+  let base := R6M2Math.gui
+    "def a := 1\n-- we have $\\begin{matrix}a\\\\b\\\\c\\\\d\\end{matrix}$ and $x^2$ here\n"
+  let (sp, sx) := ((base.cur.math.on 1)[0]!, (base.cur.math.on 1)[1]!)
+  let atDpi (dpi : Nat) : State :=
     let g := base.pxGeom.get!
-    let st := { base with pxGeom := some { g with dpi } }
-    { st with mathImgs :=
-                st.mathImgs.insert (st.mathKeyOf sp.tex sp.display)
-                (.ready 40 (g.cellH * 3 / 100)) }
+    { base with pxGeom := some { g with dpi } }
   let g := base.pxGeom.get!
-  check "QA9-107 1×: a bitmap three rows high is not drawn shrunk; the approximation stays"
-    (((tall 100).mathReadyKey? sp).isNone && (tall 100).mathCells sp == placeholderCells sp)
-        s!"cellH {g.cellH}"
-  check "QA9-107 2×: the same bitmap is drawn" (((tall 200).mathReadyKey? sp).isSome) ""
-  let short := { base with mathImgs :=
-                             base.mathImgs.insert (base.mathKeyOf sp.tex sp.display)
-                             (.ready 40 (g.cellH / 100)) }
-  check "QA9-107 1×: a bitmap one row high is drawn" ((short.mathReadyKey? sp).isSome) ""
+  let ext := ((base.texDrawn? sp.tex false).map (·.extent base.mathEm)).getD 0
+  check "QA9-107 1×: an inline formula over two rows high is not drawn shrunk; the approximation \
+      stays"
+    (ext > g.cellH * 3 && ((atDpi 100).mathSized? sp).isNone &&
+      (atDpi 100).mathCells sp == placeholderCells sp) s!"extent {ext} cellH {g.cellH}"
+  check "QA9-107 2×: the same formula is drawn" (((atDpi 200).mathSized? sp).isSome) ""
+  check "QA9-107 1×: a formula one row high is drawn" (((atDpi 100).mathSized? sx).isSome) ""
 
 /-! ### after a window size change every docked web view gets its rect again -/
 
