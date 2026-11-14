@@ -42,13 +42,31 @@ tag := "trouble-lean"
   notification says so when the project opens), for a file longer than 10,000 lines, and when you
   chose it. See {ref "toolchains"}[Toolchains and Engines].
 
-: A file says its Lean worker `stopped with a fatal error`.
+: A file's Lean worker `stopped with a fatal error`, or `crashed again`.
 
-  The project's Lean server stopped checking that file: usually one of its imports could not be
-  built (the file's first error names it), sometimes a crash. Fix the import and build the
-  project ({kbd}[Cmd-Shift-B]; {kbd}[F7] in the terminal; the engine restarts when the build
-  finishes), or restart the engine with
-  {kbd}[Cmd-R]. Until then requests about the file answer nothing at once.
+  The project's Lean server stopped checking that file, and the engine item says
+  `external ✗ stopped […]`. `stopped with a fatal error`: usually one of its imports could not be
+  built (the file's first error names it). Fix the import and build the project
+  ({kbd}[Cmd-Shift-B]; {kbd}[F7] in the terminal; the engine restarts when the build finishes), or
+  restart the engine with {kbd}[Cmd-R]. `crashed again after it was started again`: the worker
+  crashes every time on this text (a stack overflow or a bug in Lean); an edit or {kbd}[Cmd-R]
+  starts it again. Until then the file shows no goals and requests about it answer nothing at
+  once.
+
+: The project's `lean-toolchain` is not read: `cannot resolve the toolchain of …`.
+
+  IDEiL reads a project's control files (`lean-toolchain`, the lakefile, elan's `settings.toml`)
+  before you trusted the folder, so it reads only regular files of at most 4 KiB (64 KiB for elan's
+  settings). A file that is a symbolic link, a FIFO or a device, or a larger one, is not read, and
+  the message says why: "cannot resolve the toolchain of /x: /x/lean-toolchain is a symbolic link".
+  Replace the link with a copy of the file it points to.
+
+: A file says `toolchain v4.x is not installed`.
+
+  The project names a toolchain elan does not have. IDEiL does not install toolchains; until you
+  install it (`elan toolchain install v4.x`, the message gives the command) the file is checked by
+  IDEiL's own Lean outside the project, so the project's imports are not found
+  ({ref "toolchains"}[Toolchains and Engines]).
 
 : The status bar says `engine: - (no toolchain)`.
 
@@ -122,7 +140,8 @@ tag := "trouble-app"
 
   Started from a shell, the app writes them to the shell. For a Finder launch, start it with
   `open --env IDEIL_GUI_STDERR=log -a IDEiL`: it then writes them to `ideil-gui-stderr-<pid>.log`
-  in `$TMPDIR`, your own temporary folder (removed when empty). The app removes its other files in
+  in `$TMPDIR`, your own private temporary folder (removed when empty), never in a shared folder;
+  the file is always a new one (`ideil-gui-stderr-<pid>-<n>.log` when the name is taken). The app removes its other files in
   `$TMPDIR` when it exits, and those of an app that was killed a day later.
 
 : I want to start from a clean slate.

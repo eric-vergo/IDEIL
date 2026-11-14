@@ -55,7 +55,10 @@ that runs past its 30 s limit says so ("Lake's lookup of this file (lake setup-f
 than its 30 s limit") and names {cmd}[Lean: Restart Engine], which creates the engine again with a
 new lookup.
 
-While Lean is working on the line you are looking at, the infoview's title says `(updating…)`.
+The goals show while the file is still being checked, as soon as Lean has checked past the
+cursor's line. While Lean has not reached the line you are looking at, the infoview shows the last
+goals it has, its title says `(updating…)`, and the goals follow when the check passes the line;
+they are asked for once more when the check ends.
 
 {kbd}[Cmd-R] ({cmd}[Lean: Restart Engine], also a click on the engine's status item, or the
 infoview's {menu}[Restart File] button) starts the engine again and checks the file from
@@ -82,9 +85,17 @@ is not shown runs at a lower priority, so it never slows down the one you are wo
 There is no memory limit: each worker keeps its file's imports in memory (several gigabytes for a
 file that imports Mathlib), so memory grows with the open tabs, and closing a tab frees its
 worker's. With more than one worker the engine's status item shows how many there are and their
-memory together, for example `supervised ✓ (pid 4711, 3 workers) rss=9312M`; resting the pointer on
-it lists each worker's file and size, and {cmd}[Lean: Show Engine Workers] shows the same list on
-the message line (in both the window and the terminal).
+memory together, for example `supervised ✓ (pid 4711, 3 workers) rss=9312M`. Resting the pointer on
+it shows `3 engine workers, 9312 MB resident in total` and then each worker's file and size (a
+project's own Lean server as `Lean server: <folder>`); with two or more workers it adds that the
+pages the workers share, the imported `.olean` files, count in each worker's size, so the total is
+more than the memory they use together. {cmd}[Lean: Show Engine Workers] shows the same list on the
+message line (in both the window and the terminal).
+
+A file deleted, moved or renamed outside IDEiL keeps its worker while its tab is open. A tab that
+is not shown and whose file is reloaded from the disk sends the new text to its worker at once, so
+it is checked when you come back to it. When a project's toolchain changes, the old workers of its
+tabs stop the next time each tab is shown, and a worker of the new version starts.
 
 When a worker stops (it crashed, or it was killed from outside), a new one takes its place for
 that file at once, with your unsaved changes. Until it has checked the file again, the errors and
@@ -138,7 +149,9 @@ tag := "navigation"
 
   {kbd}[F12] (or {kbd}[Cmd-\]], or a {kbd}[Cmd] click on the name) opens the place where the name
   under the cursor is defined: in the same file, in another file of the project, or in a library
-  — Mathlib, Batteries, Lean's own sources. Library files open read-only.
+  — Mathlib, Batteries, Lean's own sources. Library files open read-only. A file of Lean's own
+  sources (the `src/` folder of an installed toolchain, found by its real path) asks no
+  workspace-trust question, and {cmd}[Go Back] returns from it at once.
 
 : Back and Forward
 
@@ -230,6 +243,9 @@ that answers at once). A module that is not built has no `.ilean` file: a row ab
 says how many of the project's modules are missing, for example `104 modules not built: their
 symbols are missing`; {cmd}[Build Project] adds them. An open Lean file's own outline takes the
 place of its built module's declarations, so a declaration added since the last build is found.
+A row from a file edited since its build (saved after it, or with unsaved changes in its tab) ends
+with `(edited since its build)`: its line may have moved. An open file reached through a symbolic
+link is listed once.
 
 For a project on another Lean version the list comes from that version's language server
 (`workspace/symbol`); a server too old to answer says so once and the search stays off.
@@ -291,7 +307,9 @@ the errors also go to the
 Problems tab, and {kbd}[F8] steps through them. A `file:line:col` in the output is a link: a click
 opens the place (the pointer shows it under the mouse). {menu}[Cancel] in the Build tab (or
 {cmd}[Build: Cancel], {menu}[Lean ▸ Cancel Build]) stops the build and everything it started; the
-{menu}[⟳] button runs it again.
+{menu}[⟳] button runs it again. Quitting IDEiL, or IDEiL ending in any other way (a crash, a
+kill), ends a running build at once, Lake and the `lean` processes it started; nothing they were
+writing is finished afterwards.
 
 A project whose dependencies were never built cannot be checked file by file yet: the file's
 message names the first import that is not built and how to build it, `imports not built:
@@ -339,9 +357,32 @@ ask.
   ({ref "workspace-trust"}[Workspace Trust]) asks about it: *Trust* lets Lean, Lake and Git run
   there, *Stay restricted* keeps it in restricted mode until you trust it.
 - A downloaded item has *Open Folder* (the folder becomes your workspace), *Update* (the
-  revision for IDEiL's Lean version: it goes into a fresh folder, the old copy with any changes
-  you made goes to the Trash, and the prompt asks about the new one) and *Remove* (to the Trash;
-  IDEiL forgets that you trusted it). Both ask first.
+  revision for IDEiL's Lean version goes into a fresh folder, and the prompt asks about the new
+  one) and *Remove*. Both ask first, with *Cancel* selected, and say what happens to the copy you
+  have:
+
+  - With a Trash (the default), Update says "The current copy goes to the Trash; you can restore
+    it from there, with any changes you made in it." Remove asks, in VS Code's words for a folder,
+    "Are you sure you want to delete '<id>' and its contents?", adds "You can restore this folder
+    from the Trash, with any changes you made in it." and has the button *Move to Trash*.
+  - Without one (`IDEIL_TRASH=off`), Update says the current copy "is then permanently deleted.
+    This action is irreversible!"; Remove asks "Are you sure you want to permanently delete '<id>'
+    and its contents?" and has the button *Delete*.
+
+  Both end "IDEiL also forgets that you trusted it."; the trust record is dropped only after the
+  old copy has gone. When tabs of the book hold unsaved changes, Update names them ("Unsaved
+  changes in a, b, c and 2 more: the tabs keep them, and Save asks before it writes over the new
+  copy.").
+- A download interrupted by a quit or a crash leaves no hidden folder behind: quitting cancels a
+  running download (git and every process it started end), and the next scan of the Library, or
+  the next *Get*, removes a partial folder (`.<id>.partial-<digits>`) that no running download
+  owns.
+- When the catalogue cannot be read, the tab says so ("Catalogue: The Library catalogue could not
+  be read: <file>: <why>"); a downloaded item whose record cannot be read is listed with "Library
+  folder: the record of <id> could not be read: <why>". A record is read as untrusted text, when
+  it is written and when it is read: its commit must be 40 lowercase hexadecimal digits, and a
+  value longer than 256 characters or with a control, bidirectional or invisible character is
+  left empty.
 - *The Lean Language Reference* comes with IDEiL: *Open* shows it in
   {menu}[Help ▸ Documentation], where it reads offline. *Theorem Proving in Lean* is a link for
   now: it will be bundled when a revision of it for IDEiL's Lean version exists.
@@ -395,11 +436,21 @@ A command that runs away is stopped by {kbd}[Cmd-R].
 
 : From a book
 
-  In the Lean books IDEiL shows in a web tab, each Lean code block has an *Open in Scratchpad*
-  link under it. A click puts the block's code into the Scratchpad, all of its lines (a line break
-  shows as `⏎`), and nothing runs yet. With the book beside a Lean file (two editor groups), that
-  file's group becomes active, so {kbd}[Enter] runs the code after its last command; otherwise
-  open a Lean file first. Typed and pasted text stays on one line.
+  In the Lean books that come with IDEiL ({menu}[Help ▸ Documentation], or *Open* in the
+  Library), each Lean code block has an *Open in Scratchpad* link under it. A click puts the
+  block's code into the Scratchpad and nothing runs yet: the message line says "The code is in the
+  Scratchpad: press its Run button to run it in the active Lean file", the focus stays where it
+  was and no window is raised. The Scratchpad shows "Code from a page: press Run to run it (Enter
+  does not; once edited it is yours)" above the code's lines. {kbd}[Enter] on it answers "This
+  code came from a page: press Run in the Scratchpad to run it (or edit it first)"; once you edit
+  it, it is your own input and {kbd}[Enter] runs it. {menu}[Run] beside a book runs the code after
+  the last command of the Lean file in the other editor group and makes that file active. Code put
+  there by a page gets no recovery copy. Typed and pasted text stays on one line (a line break
+  shows as `⏎`).
+
+  Only the bundled books can do this; a link of the same kind on any other page is ignored with
+  "Only the books that come with IDEiL can put code into the Scratchpad: this page's link was
+  ignored".
 
 # The Comparator Audit
 %%%
@@ -520,6 +571,11 @@ Which engine checks a project depends on the Lean version the project uses:
 
   IDEiL's own engines (supervised by default): everything in this guide.
 
+  The engines and builds are found by their full paths in elan's toolchain folder: IDEiL never
+  runs a `lean`, `lake` or `elan` it finds on `PATH` for a project, and Lake never runs under
+  another toolchain than the project's. When IDEiL's own toolchain is not installed, the external
+  engine does not start and the message names what to install.
+
 : Lean 4.36 or newer
 
   The project's own Lean language server with lean-beam's plugin, the way VS Code runs Lean's
@@ -579,10 +635,34 @@ A feature a project's server does not answer is switched off for that project wi
 naming the Lean version and the request, never an error; asking again (a key, a menu entry) shows
 the same message at once. A feature that needs IDEiL's own engine or lean-beam says so and names
 the project's version, for example `The scratchpad needs lean-beam (a project on Lean 4.36 or
-newer) or a project on Lean 4.35.0; this project uses Lean v4.34.1`. When the project's server
-stops checking a file — usually because one of its imports could not be built — IDEiL says so
-once, the rest of the editor keeps working, and a build or {kbd}[Cmd-R] starts it again; when a
-request makes the server's worker crash, that feature is switched off until the engine restarts.
+newer) or a project on Lean 4.35.0; this project uses Lean v4.34.1`.
+
+The project's server runs a worker per file. A worker that is killed or crashes is started again
+by itself, once per text within a minute, and the file is checked again. A worker that crashes
+again right after that, or one that stopped because the file's imports could not be built, stays
+stopped: the engine item says `external ✗ stopped [v4.34.1 · Lean server]`, the infoview says "The
+worker for this file stopped: no goals until the file is edited or the engine restarts", and one
+note says why, also for a file that stopped while its tab was hidden, when the tab is shown:
+
+- "The Lean v4.34.1 worker for this file stopped with a fatal error (see the file's first error);
+  a build or Restart Engine starts it again";
+- "The Lean v4.34.1 worker for this file crashed again after it was started again (likely a stack
+  overflow or a bug in Lean); an edit or Restart Engine starts it again".
+
+A stopped file is never shown as checked, and the rest of the editor keeps working. A request that
+crashes the worker twice for the same text switches its feature off for that file only, until the
+file is edited or the engine restarts: "Hover is off for this file until it is edited or the
+engine restarts: it crashed the Lean v4.34.1 worker for this file". A server that stops reading
+what IDEiL sends it for 10 s is stopped and reported.
+
+A project whose `lean-toolchain` names a toolchain that is not installed is checked by IDEiL's own
+Lean 4.35.0 *outside the project*: imports from the project are not found and nothing of the
+project is built. The warning says so and how to install it: "toolchain v4.20.0 is not installed
+(install it with `elan toolchain install v4.20.0`; IDEiL does not install toolchains): IDEiL checks
+this file with its own Lean 4.35.0 outside the project, so imports from the project are not found
+and nothing of the project is built". An empty, malformed or unreadable `lean-toolchain` gets the
+same warning with its reason first. elan's short forms (`v4.34.1`) and channels (`stable`: the
+newest installed release) in a project's own `lean-toolchain` work as in a terminal.
 
 A Lake project without a `lean-toolchain` file uses the Lean version elan picks for its folder, as
 `lake build` in a terminal and VS Code do: an override set with `elan override`, a

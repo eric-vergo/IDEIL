@@ -45,7 +45,23 @@ editor scrolls to the nearest match after the cursor.
   {kbd}[Cmd-Option-F] (or {kbd}[Cmd-F] a second time, or the chevron at the bar's left) shows
   the replace row; {kbd}[Tab] moves between the two fields. In the replace field {kbd}[Enter]
   replaces the current match and moves to the next one; {kbd}[Option-Enter] (or the
-  {menu}[Replace All] button, or {kbd}[Cmd-Option-Enter]) replaces every match, as one undo step.
+  {menu}[Replace All] button, or {kbd}[Cmd-Option-Enter]) replaces every match of the file, as
+  one undo step, however many there are.
+
+: Very large files
+
+  In a file of more than 20,000 lines the find bar searches in the background, so typing in it
+  stays quick: the count reads `…` before the first match is found and `12…` while matches
+  arrive. {kbd}[Enter] and {kbd}[Up] during the search go to a match already found, or wait for
+  the next one. The highlight and the count stop at 10,000 matches (`10000+`); Replace All still
+  replaces every match.
+
+: In a narrow editor
+
+  The bar narrows as VS Code's find widget does and stays inside its editor group: the match count
+  is left out when the editor is at most 447 points wide; the bar is 257 points wide when the
+  editor is at most 378; at most 328 it is 170 wide and leaves out the arrows, the toggles and the
+  replace buttons (their keys still work).
 
 :::shot "find" "The find bar with a regular expression, seven matches highlighted"
 The find bar with `.*` on: `oddSum\w*` finds `oddSum` and `oddSum_eq`, seven matches in all.
@@ -62,8 +78,10 @@ and a command in the {menu}[Edit] menu:
 * * `Aa` Match Case
   * {kbd}[Cmd-Option-C]
   * {kbd}[Alt-C]
-  * three states: *smart* (the default: a query with a capital letter matches case exactly, an
-    all-lowercase one ignores case), *on* (always exact), *off* (always ignore case)
+  * three states: *smart* (the default: a query with a capital letter matches case exactly, one
+    without ignores case), *on* (always exact), *off* (always ignore case). A capital is a letter
+    that has case for the search: an ASCII, Latin-1 (`À`–`Þ`) or basic Greek (`Α`–`Ω`) capital;
+    see below for the letters that have no case
 * * `ab` Whole Word
   * {kbd}[Cmd-Option-W]
   * {kbd}[Alt-W]
@@ -134,8 +152,11 @@ Not supported, and reported as an error: back-references (`\1`), look-ahead and 
 (`(?=`, `(?!`, `(?<=`, `(?<!`), named groups and `\p{…}`. A pattern with an error shows `Error:`
 and the reason in place of the count, and matches nothing.
 
-Ignoring case folds ASCII, Latin-1 and Greek letters (`α` matches `Α`). Whole Word with a regular
-expression applies the identifier rule to both ends of the match.
+Ignoring case folds ASCII, Latin-1 and basic Greek letters (`α` matches `Α`), and only those
+letters have case: only their capitals make a smart-case query exact, in the find bar, Find in
+Files and Replace in Files, with or without `.*`. Cyrillic letters, accented Greek capitals and
+the mathematical letters (`𝔸`, `ℝ`) have no case and always match exactly. Whole Word with a
+regular expression applies the identifier rule to both ends of the match.
 
 In the replacement, `$1` to `$99` insert what the groups captured (two digits when the pattern
 has that many groups, else one digit and the second is text), `$&` (or `$0`) the whole match,
@@ -150,8 +171,10 @@ tag := "find-in-files"
 {kbd}[Cmd-Shift-F] ({cmd}[Search: Find in Files…], also the Search button of the activity bar)
 asks for the query, starting with the selected text or the last search. {kbd}[Enter] searches
 every text file of the folder and shows the results in the panel's *Search* tab, one group per
-file with the number of matches, each match with its line. A click on a match (or {kbd}[Enter] on
-it) opens the file there.
+file with the number of matches, each match with its line (on a very long line, about 30
+characters before the match and 250 after it). A click on a match (or {kbd}[Enter] on it) opens
+the file there; a click on a row of a list you scrolled with the wheel selects it without moving
+the list.
 
 :::shot "search-files" "The Search tab of the panel listing two matches of omega in Lemmas.lean"
 Find in Files: the matches of `omega`, grouped by file.
