@@ -12,15 +12,21 @@ Branch `wt-fx-tha` in `../IDEIL-wt-fx-tha`, from main `f5a895b5`. Model: Opus. S
       `fixPairIn`, `fixPair`) removed and the TH3/TH5b checks pointed at `fixOn` through
       `ThRecipe.fixLive` (`a0651299`), generated pages in their own commit. `proofs-check` PASS (127
       theorems, only the three standard axioms).
-- [ ] 2. Undo of a pin and a link (own undo step).
-- [ ] 3. Filter moves a hidden selection to the first kept row.
-- [ ] 4. The reach covers the followers.
-- [ ] 5. Control text against its resolved fill (one helper).
+- [x] 2. Undo of a pin and a link (own undo step): `applyDerived` pushes an undo entry when the
+      design changes but no style does (`ThemeEditor.design`, `pushUndo`). `ea27305b`.
+- [x] 3. Filter moves a hidden selection to the first kept row (`setFilter`, `firstKept?`);
+      stub (cells, pixels), scenario `THFIX_theme_fixes`, step in `tests/gui/th18_header.txt`. `80d3558f`.
+- [x] 4. The reach covers the followers: `ThemeRecipe.readsCh`, `followers`;
+      `ThemePreview.reachChannels`, `ReachKey.follow`. `b8…` (see git log).
+- [x] 5. Control text: `ThemePalette.controlText` (the theme's text where set, else white or black
+      by contrast with the resolved fill); `Paint.KnownSite.readable` in the decoder. `eb7f526d`.
 - [ ] 6. Slow keys (`m`, `z` after `m`, `o`, `C`, `M`, `s`) off the main thread; timing rows.
-- [ ] 7. IDEiL Dark and Light without failures at Contrast High.
-- [ ] 8. The import line's contrast count.
-- [ ] 9. `while` loops in pure theme code; ids in comments.
-- [ ] 10. `P` at a narrow window; picker title on a seed.
+- [x] 7. IDEiL Dark and Light without failures at Contrast High: chrome.accent solved as text
+      (`syntax` tier) on its panes and the tab bar; outline surfaces (rings apart, frame lines).
+      Normal digests unchanged (specHash recorded in the test). `eb7f526d`.
+- [x] 8. The import line counts the measured failures (`…` until measured). `3d1e7f56`.
+- [x] 9. `while` loops (dependsOn, closure, specificity?, allocateCodes); TH/TX6/FX-TX markers. `04526513`.
+- [x] 10. `P` at a narrow window; picker hint on a seed. `50c7ec26`.
 - [ ] 11. Gate (light); main merged.
 
 ## Theorems about theme code, and what the product calls
