@@ -662,3 +662,6 @@ pending	Keystrokes in a large file of declarations	long-lines
 pending	A build ends with the editor	lake-build
 pending	Library Remove names the book's open tabs	library
 # DOC6 end
+# CL2 begin
+pending	The engine item after a tab switch	engine-status
+# CL2 end

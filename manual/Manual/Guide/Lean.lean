@@ -48,6 +48,10 @@ The status bar shows the file's engine and its state, for example `supervised ‚ú
   since it started, as when a macOS permission prompt is waiting for an answer", or "worker not
   responding yet: it is still starting (the machine is busy)".
 
+The item always describes the tab in front: after a switch it shows that tab's state from the first
+frame (`‚ü≥` while a file's worker starts, `engine: -` for a tab without an engine), never the check
+mark of the tab you left.
+
 While Lake works out how to check a file (`lake setup-file`, the first time a project's file is
 opened), the status shows `(waiting for Lake's lookup)`; after 10 s the message line says "Engine:
 still starting: Lake's lookup of this file (lake setup-file) has taken more than 10 s". A lookup
