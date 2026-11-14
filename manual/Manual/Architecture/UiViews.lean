@@ -250,7 +250,11 @@ repeats the diagnostic, cut to the width; the message line shows the diagnostic 
 in full (wrapped onto a few rows when needed); the status bar shows the file and the position, and
 with the chrome on the branch, the problem counts, the blueprint, the engine and the kernel. In the
 GUI the marker cell stays blank and the pixel chrome draws an icon there instead, since a letter
-right before the code would read as part of it.
+right before the code would read as part of it. With the pixel chrome there is no message line:
+`View.render` writes no message rows, a message is a toast ({name}`Ideil.UI.PxDialog.toastOps`),
+and the diagnostic at the caret is in the error lens and the Problems panel. The composed frame
+keeps the cell cursor only beside its point (`Screen.cursorPt`): a renderer that found no point
+would draw the cell cursor at its raw canvas cell.
 
 # The Editor Rows
 %%%

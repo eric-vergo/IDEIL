@@ -135,7 +135,11 @@ the same toolchain code the language server uses; `status` and `diagnostics` onl
 reporter has filled in. Elaboration is asynchronous (`Elab.async`), as in the language server and
 `lean`: proofs and kernel checks run as tasks on all cores, so the snapshot tree gains children
 whose messages arrive out of source order, and the engine sorts the diagnostics by position
-before anyone reads them; `IDEIL_ELAB_ASYNC=0` gives the single-threaded order back.
+before anyone reads them; `IDEIL_ELAB_ASYNC=0` gives the single-threaded order back. Lean 4.35's
+incremental processor drops a reused header's messages on every edit below the header (a reused
+leaf has no info tree), so a deprecated import's warning would vanish at the first edit;
+`Embedded.headerAgain` adds the header's messages back to the report of each version that reuses
+it.
 `scripts/elab-parity.sh` measures a file's elaboration against `lean` run as the language server
 runs it, which is what VS Code does: `lake env lean` with the server's options
 (`-Dinternal.cmdlineSnapshots=false -DElab.inServer=true`) and the project's own options, the
@@ -189,7 +193,10 @@ The embedded engine is also where `#eval` results meet IDEiL's IR interpreter
 ({ref "arch-rt-interp"}[The IR Interpreter]). One limit is deliberate: in the editor's own
 process, a scratchpad command that runs code (`#eval`, `run_cmd`, …) is refused, because a runaway
 evaluation there could neither be stopped nor kept from growing the editor's memory; the supervised
-engine runs it in the worker instead.
+engine runs it in the worker instead. For the same reason the editor's embedded engine
+(`IDEIL_ENGINE=embedded`, or the fallback when the supervised worker cannot start) refuses a file
+whose imports bring precompiled libraries it cannot load in IDEiL's process, and says that the
+supervised engine checks it.
 
 # Starting in a Lake Project
 %%%
@@ -423,8 +430,13 @@ tag := "arch-engine-failure"
 A worker that dies is reported once in the status (`worker exited (exit code N): <the last lines
 of its stderr>`); its pending requests answer their defaults at once, a request to a dead worker is
 refused without waiting for its timeout, and Restart starts a new one. A worker that never says
-`hello` within ten seconds — on macOS, one blocked behind a permission prompt — is shown as not
-responding, with a note saying what may be the cause.
+`hello` within ten seconds is shown as not responding, and the note says which case it is: a
+worker that has used no CPU since it started is waiting for something (on macOS, typically a
+permission prompt); one that has is still starting on a busy machine. While the engine itself is
+still being created after 10 s, because Lake's lookup (`lake setup-file`) has not answered, the
+status detail is `(waiting for Lake's lookup)` and the message says so; a lookup over its 30 s
+limit ends with a warning that names Restart Engine, which creates the engine with a new
+lookup.
 
 ## A Worker per Open Document
 %%%
@@ -448,6 +460,11 @@ state beside it. The pool only decides; the engine bridge carries its decisions 
 * A member whose document is not shown in an editor group is parked
   ({ref "arch-engine-qos"}[Scheduling]), and active again when it is shown
   ({name}`Ideil.Engine.Pool.levelChanges`).
+* After a Lake build, a hidden member whose imports had failed (an error on the first line, or
+  the project's import warning) is marked to restart, and restarts when its tab is shown again
+  (`EngineBridge.markRestartAfterBuild`; the saved view state carries `restartAt`). Back on a
+  checked tab, the kernel marks of the declaration statuses come back with the view state, without
+  a new check (`EngineBridge.restoreKernel`).
 * A member whose document no open tab holds any more is shut down
   ({name}`Ideil.Engine.Pool.unheld`); the quit shuts all of them down side by side
   ({name}`Ideil.Engine.shutdownAll`).
