@@ -362,16 +362,16 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (fr : EditorF
               | _ => ds.fg
             style := { style with fg, underline := ds.underline || style.underline }
             break
-        let ch := Invisible.controlShown glyph
         -- a bidirectional or invisible character: its one-cell marker in the warning colour,
-        -- with pixel chrome also boxed (VS Code's unicode highlight border)
-        let ch ← match Invisible.kind? ch with
+        -- with pixel chrome also boxed (VS Code's unicode highlight border); a control as every
+        -- cell shows it (`Screen.safeChar`: a C0 control's picture, a C1 control as U+FFFD)
+        let ch ← match Invisible.kind? glyph with
           | some k =>
             style := { style with fg := (th.diag .warning).fg }
             if s.pxGeom.isSome then
               scr := { scr with decos := scr.decos.push (.box x y 1 1 (th.diag .warning).fg) }
             pure (Invisible.marker k)
-          | none => pure ch
+          | none => pure (Screen.safeChar glyph)
         -- x advances by the cell width: a wide glyph and its continuation share the
         -- style (so an underline covers both), a zero-width mark is dropped, a wide glyph
         -- that does not fit before the right edge shows as a space
@@ -496,7 +496,7 @@ private def drawDiffHalf (scr : Screen) (s : State) (y x0 w : Nat) (text : Optio
   let mut x := x0
   let mut col := s.scrollCol
   for ch in t.toList.drop s.scrollCol do
-    let ch := Invisible.markerOf (Invisible.controlShown ch)
+    let ch := Screen.safeChar ch
     let cw := charWidth ch
     if x + cw > right then break
     let style := match hl with

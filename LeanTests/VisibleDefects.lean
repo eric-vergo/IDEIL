@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.V3Chrome
 import LeanTests.R6B5aHit
+import LeanTests.FX8
 
 /-!
 # Small visible defects
@@ -229,6 +230,42 @@ def trackJump (check : Check) : IO Unit := do
     (s2.scrollLine > s3.scrollLine && s3.scrollLine > 0 && s2.drag.isNone)
     s!"{s3.scrollLine} → {s2.scrollLine}"
 
+/-- A C1 control character (U+0080 to U+009F) in the editor's text shows as U+FFFD, as in the terminal
+UI and in names (`Screen.safeChar`), in the GUI's cells and in the diff's halves' painter alike. -/
+def c1InText (check : Check) : IO Unit := do
+  let line := "def s_c1 : String := \"a\u0080b\u0085c\u009Bd\u009Fe\""
+  let s := V3Chrome.guiDocs 1280 800 #["/w/c1.lean"]
+  let s := s.modifyDoc fun d => { d with buf := Buffer.ofString line }
+  let scr := render s s.cols s.rows
+  let l := layout s
+  let row := (scr.cells.getD l.text.y #[]).extract l.text.x (l.text.x + 40)
+  let shown := String.ofList (row.toList.map (·.ch))
+  check "C1 controls in the GUI editor's cells show U+FFFD (no raw C1 code point)"
+    ((shown.splitOn "a\uFFFDb\uFFFDc\uFFFDd\uFFFDe").length > 1 &&
+      !shown.any fun c => 0x80 ≤ c.toNat && c.toNat < 0xA0) shown.quote
+
+/-- Every Unicode space other than U+0020 that VS Code's invisible-character highlight boxes shows
+as `␣` in the GUI's pixel chrome, where file names are drawn (a hair space was a point wide, so
+`hairsp<U+200A>x.lean` read as `hairspx.lean`); U+0020, a tab and the other characters as before. -/
+def oddSpacesInNames (check : Check) : IO Unit := do
+  let spaces : List Nat := [0xA0, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007,
+    0x2008, 0x2009, 0x200A, 0x202F, 0x205F, 0x3000]
+  let bad := spaces.filter fun n =>
+    Ideil.Term.Screen.safeText s!"a{Char.ofNat n}b.lean" != "a␣b.lean"
+  check "names: every space other than U+0020 in VS Code's invisible set shows as ␣ in chrome text"
+    bad.isEmpty s!"{bad}"
+  check "names: U+0020, a tab, U+1680 and the cells as before (a space's cell stays a blank)"
+    (Ideil.Term.Screen.safeText "a b\tc\u1680d" == "a b c\u1680d" &&
+      Ideil.Term.Screen.safeChar '\u200A' == '\u200A' &&
+      Ideil.Term.Screen.safeChar '\u00A0' == '\u00A0') ""
+  let (texts, titles) ← LeanTests.FX8.drawn (LeanTests.FX8.bidiState "hairsp\u200Ax.lean")
+  let withName := texts.filter fun l => (l.splitOn "hairsp␣x.lean").length > 1
+  check "names: the tab, the Explorer, the breadcrumbs and the title show hairsp␣x.lean"
+    (withName.size ≥ 3 && !texts.any (fun l => (l.splitOn "hairspx").length > 1 ||
+      (l.splitOn "\u200A").length > 1 || l.contains '\u200A') &&
+      titles.any fun t => (t.splitOn "hairsp␣x.lean").length > 1)
+    s!"{withName.size}: {texts.extract 0 6} {titles}"
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   allMessagesPress check
@@ -237,5 +274,7 @@ def run (check : Check) : IO Unit := do
   lineOutline check
   outlineStays check
   trackJump check
+  c1InText check
+  oddSpacesInNames check
 
 end LeanTests.VisibleDefects

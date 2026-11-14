@@ -534,11 +534,18 @@ def safeChar (ch : Char) : Char :=
   else if 0x80 ≤ ch.toNat && ch.toNat < 0xa0 then '\uFFFD'
   else Ideil.Core.Invisible.markerOf ch
 
-/-- `text` with every character as a cell shows it (`safeChar`): what the GUI draws for a text
-outside the cells (the pixel chrome's `ChromeOp.text`, the window's title), so a file name or
-another untrusted text holding a bidirectional control or an invisible character shows the same
-marker there as in the editor and the terminal. A text without such characters is unchanged. -/
-def safeText (text : String) : String := text.map safeChar
+/-- The character a text drawn in a proportional font shows for `ch`: as a cell does (`safeChar`),
+and a space other than U+0020 (`Ideil.Core.Invisible.isOtherSpace`) as `␣`, where a hair or thin
+space would be a point wide and one name would read as another. -/
+def safeTextChar (ch : Char) : Char :=
+  if Ideil.Core.Invisible.isOtherSpace ch then Ideil.Core.Invisible.spaceMarker else safeChar ch
+
+/-- `text` with every character as `safeTextChar` shows it: what the GUI draws for a text outside
+the cells (the pixel chrome's `ChromeOp.text`, the window's title), so a file name or another
+untrusted text holding a bidirectional control or an invisible character shows the same marker
+there as in the editor and the terminal, and a space other than U+0020 shows as `␣`. A text
+without such characters is unchanged. -/
+def safeText (text : String) : String := text.map safeTextChar
 
 /-- Write `text` at (r, c) with `style`, clipped to `maxCols` cells and the screen edge.
 Characters go through `safeChar` (controls are shown as spaces or U+FFFD). Each character
