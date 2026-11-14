@@ -20,6 +20,8 @@
 # Shell, not Lean: it builds the test app with the bundle step's own tools (codesign, the reference
 # script, identity.sh) and runs the built `ideil` as a user would.
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/crashpad-off.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # HOME is a scratch directory
 root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root" || exit 1
 
 # fixture DIR [TERMINAL]: the test app (see the header)
