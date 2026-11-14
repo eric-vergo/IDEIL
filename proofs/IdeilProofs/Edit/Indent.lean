@@ -41,20 +41,70 @@ namespace IdeilProofs.Edit.Indent
 open Ideil.Core Ideil.Edit IdeilProofs.Core.Buffer
 open Ideil.Core.Text (leadingSpaces)
 
+/-- A list whose run of leading spaces is empty does not start with a space. -/
+private theorem head_ne_space (s : String) (h : leadingSpaces s = 0) :
+    s.toList.head? ≠ some ' ' := by
+  simp only [leadingSpaces] at h
+  rcases hc : s.toList with _ | ⟨x, t⟩
+  · simp
+  · rw [hc] at h
+    by_cases hx : x = ' '
+    · subst hx; simp at h
+    · simp [hx]
+
+/-- The first `k` characters of a list that does not start with a space are all spaces only when
+there are none. -/
+private theorem take_space_nil (cs : List Char) (k : Nat) (h0 : cs.head? ≠ some ' ')
+    (h : (cs.take k).all (· == ' ') = true) : cs.take k = [] := by
+  rcases cs with _ | ⟨x, t⟩
+  · simp
+  · rcases k with _ | k
+    · simp
+    · simp only [List.head?_cons, ne_eq, Option.some.injEq] at h0
+      simp [h0] at h
+
+/-- Dropping the leading spaces of a list that does not start with one changes nothing. -/
+private theorem dropWhile_space (cs : List Char) (h : cs.head? ≠ some ' ') :
+    cs.dropWhile (· == ' ') = cs := by
+  rcases cs with _ | ⟨x, t⟩
+  · rfl
+  · simp only [List.head?_cons, ne_eq, Option.some.injEq] at h
+    simp [h]
+
+/-- No spaces is the empty string. -/
+private theorem spaces_zero : Ideil.Core.Text.spaces 0 = "" := rfl
+
+/-- At column 0 the editor's Backspace is the buffer's (which joins the line to the one above). -/
+private theorem backspace_of_col_zero (b : Buffer) (h : b.cur.col = 0) :
+    Indent.backspace b = b.backspace := by
+  unfold Indent.backspace
+  simp [h]
+
 /-- The editor's Enter leaves a valid buffer, whatever the buffer: it always has a line, and the
 cursor is put on the new line at its indentation. -/
 theorem valid_insertNewline (b : Buffer) : Valid (Indent.insertNewline b) := by
-  sorry
+  unfold Indent.insertNewline
+  apply valid_setCursor
+  simp only [Array.size_append, List.size_toArray, List.length_cons, List.length_nil,
+    Array.size_extract]
+  omega
 
 /-- The editor's Enter adds exactly one line. -/
 theorem lineCount_insertNewline (b : Buffer) (h : 1 ≤ b.lines.size) :
     (Indent.insertNewline b).lineCount = b.lineCount + 1 := by
-  sorry
+  have := (cur_bounds b h).1
+  simp only [Indent.insertNewline, Buffer.lineCount, Buffer.setCursor, Array.size_append,
+    List.size_toArray, List.length_cons, List.length_nil, Array.size_extract]
+  omega
 
 /-- The editor's Backspace keeps the buffer valid, also when it deletes to a 2-column stop or
 joins two lines. -/
 theorem valid_backspace (b : Buffer) (h : 1 ≤ b.lines.size) : Valid (Indent.backspace b) := by
-  sorry
+  unfold Indent.backspace
+  dsimp only
+  split
+  · exact valid_deleteRange b _ _ h
+  · exact IdeilProofs.Core.Buffer.valid_backspace b h
 
 /-- When the line has no indentation, the text before the cursor opens no block and no space
 follows the cursor, the editor's Enter is the buffer's plain split at the cursor
@@ -64,7 +114,18 @@ theorem insertNewline_eq (b : Buffer) (hind : leadingSpaces (b.getLine b.cur.lin
       false)
     (hsp : ((b.getLine b.cur.line).toList.drop b.cur.col).head? ≠ some ' ') :
     Indent.insertNewline b = b.insertNewline := by
-  sorry
+  have h0 : (b.getLine b.cur.line).toList.head? ≠ some ' ' := head_ne_space _ hind
+  unfold Indent.insertNewline
+  rw [insertNewline_def]
+  dsimp only
+  rw [dropWhile_space _ hsp]
+  by_cases hb : ((b.getLine b.cur.line).toList.take b.cur.col).all (· == ' ') = true
+  · have ht := take_space_nil _ _ h0 hb
+    rw [ht] at hb ⊢
+    simp only [hb, ↓reduceIte, hind, spaces_zero, String.empty_append]
+  · simp only [Bool.not_eq_true] at hb
+    simp only [hb, Bool.false_eq_true, ↓reduceIte, Indent.newlineIndent, hind, hopen, Nat.zero_add,
+      spaces_zero, String.empty_append]
 
 /-- The editor's Enter then its Backspace gives back the lines and the cursor, when the line has
 no indentation, the text before the cursor opens no block and no space follows the cursor. Without
@@ -77,7 +138,8 @@ theorem insertNewline_backspace (b : Buffer) (h : 1 ≤ b.lines.size)
     (hsp : ((b.getLine b.cur.line).toList.drop b.cur.col).head? ≠ some ' ') :
     (Indent.backspace (Indent.insertNewline b)).lines = b.lines ∧
       (Indent.backspace (Indent.insertNewline b)).cur = b.cur := by
-  sorry
+  rw [insertNewline_eq b hind hopen hsp, backspace_of_col_zero _ (by rw [cur_insertNewline b h])]
+  exact IdeilProofs.Core.Buffer.insertNewline_backspace b h
 
 /-- Typing a character as the editor does (`Buffer.insertChar`) then the editor's Backspace gives
 back the lines and the cursor, unless the character is a space typed where only spaces are before
@@ -86,7 +148,27 @@ theorem insertChar_backspace (b : Buffer) (c : Char) (h : 1 ≤ b.lines.size)
     (hc : c ≠ ' ' ∨ ((b.getLine b.cur.line).toList.take b.cur.col).all (· == ' ') = false) :
     (Indent.backspace (b.insertChar c)).lines = b.lines ∧
       (Indent.backspace (b.insertChar c)).cur = b.cur := by
-  sorry
+  have hlen : ((b.getLine b.cur.line).toList.take b.cur.col).length = b.cur.col := by
+    have := (cur_bounds b h).2
+    simp only [List.length_take, String.length_toList]
+    omega
+  have hbs : Indent.backspace (b.insertChar c) = (b.insertChar c).backspace := by
+    unfold Indent.backspace
+    dsimp only
+    rw [cur_insertChar b c h]
+    have hall : (((b.insertChar c).getLine b.cur.line).toList.take (b.cur.col + 1)).all
+        (· == ' ') = false := by
+      rw [getLine_insertChar b c h]
+      simp only [String.toList_append, String.toList_ofList, String.toList_singleton,
+        List.append_assoc, List.take_append, hlen, Nat.add_sub_cancel_left, List.take_succ_cons,
+        List.take_zero, List.all_append, List.all_cons, List.all_nil, Bool.and_true,
+        List.take_of_length_le (Nat.le_succ_of_le (Nat.le_of_eq hlen))]
+      rcases hc with hc | hc
+      · simp [hc]
+      · simp [hc]
+    simp [hall]
+  rw [hbs]
+  exact IdeilProofs.Core.Buffer.insertChar_backspace b c h
 
 -- The hypotheses can be met: a line without indentation, the cursor after `a` of `ab`, and a
 -- letter typed in the middle of `ab cd`; the round trips hold there (evaluated).

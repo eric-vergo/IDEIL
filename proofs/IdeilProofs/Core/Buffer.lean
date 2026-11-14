@@ -69,7 +69,7 @@ private theorem clamp_setCursor (b : Buffer) (p q : Pos) : (b.setCursor p).clamp
 
 /-- The cursor clamped into a buffer of at least one line is on one of its lines and at most at
 its end. -/
-private theorem cur_bounds (b : Buffer) (h : 1 ≤ b.lines.size) :
+theorem cur_bounds (b : Buffer) (h : 1 ≤ b.lines.size) :
     b.cur.line < b.lines.size ∧ b.cur.col ≤ (b.getLine b.cur.line).length := by
   simp only [Buffer.cur, Buffer.clamp, Buffer.lineCount, Buffer.lineLen]
   omega
@@ -86,7 +86,7 @@ private theorem extract_split {α : Type} (a : Array α) (L : Nat) (h : L < a.si
     ← List.drop_eq_getElem_cons, List.take_append_drop]
 
 /-- Clamping a position that is already in range changes nothing. -/
-private theorem clamp_of_le (b : Buffer) (p : Pos) (hl : p.line < b.lines.size)
+theorem clamp_of_le (b : Buffer) (p : Pos) (hl : p.line < b.lines.size)
     (hc : p.col ≤ (b.getLine p.line).length) : b.clamp p = p := by
   obtain ⟨l, c⟩ := p
   simp only at hl hc
@@ -96,8 +96,8 @@ private theorem clamp_of_le (b : Buffer) (p : Pos) (hl : p.line < b.lines.size)
   simp only [Pos.mk.injEq, true_and]
   omega
 
-/-- Enter, as the definition computes it (the private `splitAt` unfolded). -/
-private theorem insertNewline_eq (b : Buffer) :
+/-- The split at the cursor, as the definition computes it (the private `splitAt` unfolded). -/
+theorem insertNewline_def (b : Buffer) :
     b.insertNewline =
       ({ b with
           lines := (b.lines.extract 0 b.cur.line ++
@@ -107,13 +107,56 @@ private theorem insertNewline_eq (b : Buffer) :
         ⟨b.cur.line + 1, 0⟩ := rfl
 
 /-- An insertion without a line break, as the definition computes it. -/
-private theorem insertInline_eq (b : Buffer) (t : String) :
+theorem insertInline_def (b : Buffer) (t : String) :
     b.insertInline t =
       ({ b with
           lines := (b.lines.set! b.cur.line
             (String.ofList ((b.getLine b.cur.line).toList.take b.cur.col) ++ t ++
               String.ofList ((b.getLine b.cur.line).toList.drop b.cur.col))) } : Buffer).setCursor
         ⟨b.cur.line, b.cur.col + t.length⟩ := rfl
+
+/-- After the split at the cursor the cursor is at the start of the new line. -/
+theorem cur_insertNewline (b : Buffer) (h : 1 ≤ b.lines.size) :
+    b.insertNewline.cur = ⟨b.cur.line + 1, 0⟩ := by
+  have hl := (cur_bounds b h).1
+  rw [insertNewline_def]
+  let B0 : Buffer := { b with
+    lines := b.lines.extract 0 b.cur.line ++
+      #[String.ofList ((b.getLine b.cur.line).toList.take b.cur.col),
+        String.ofList ((b.getLine b.cur.line).toList.drop b.cur.col)] ++
+      b.lines.extract (b.cur.line + 1) b.lines.size }
+  have e := clamp_of_le B0 ⟨b.cur.line + 1, 0⟩ (by simp [B0]; omega) (by simp)
+  show B0.clamp (B0.clamp _) = _
+  rw [e, e]
+
+/-- After a character is inserted at the cursor, the cursor is one column further right. -/
+theorem cur_insertChar (b : Buffer) (c : Char) (h : 1 ≤ b.lines.size) :
+    (b.insertChar c).cur = ⟨b.cur.line, b.cur.col + 1⟩ := by
+  obtain ⟨hl, hc⟩ := cur_bounds b h
+  let line := b.getLine b.cur.line
+  let line' := String.ofList (line.toList.take b.cur.col) ++ String.singleton c ++
+    String.ofList (line.toList.drop b.cur.col)
+  have hcs : line.toList.length = line.length := String.length_toList
+  have hlen' : line'.length = line.length + 1 := by
+    simp [line', ← String.length_toList]; omega
+  let B0 : Buffer := { b with lines := b.lines.set! b.cur.line line' }
+  have hB : b.insertChar c = B0.setCursor ⟨b.cur.line, b.cur.col + 1⟩ := by
+    simp [Buffer.insertChar, insertInline_def, B0, line', line]
+  have hg : B0.getLine b.cur.line = line' := by simp [B0, Buffer.getLine, hl]
+  have e := clamp_of_le B0 ⟨b.cur.line, b.cur.col + 1⟩ (by simp [B0, hl])
+    (by simp only [hg, hlen']; exact Nat.succ_le_succ hc)
+  rw [hB]
+  show B0.clamp (B0.clamp _) = _
+  rw [e, e]
+
+/-- After a character `c` is inserted at the cursor, the cursor's line is the text before the
+cursor, `c`, and the text after it. -/
+theorem getLine_insertChar (b : Buffer) (c : Char) (h : 1 ≤ b.lines.size) :
+    (b.insertChar c).getLine b.cur.line =
+      String.ofList ((b.getLine b.cur.line).toList.take b.cur.col) ++ String.singleton c ++
+        String.ofList ((b.getLine b.cur.line).toList.drop b.cur.col) := by
+  have hl := (cur_bounds b h).1
+  simp [Buffer.insertChar, insertInline_def, Buffer.setCursor, Buffer.getLine, hl]
 
 /-- A position is before the same position further right on its line. -/
 private theorem pos_le (p : Pos) (k : Nat) : decide (p ≤ ⟨p.line, p.col + k⟩) = true := by
@@ -352,7 +395,7 @@ theorem insertChar_backspace (b : Buffer) (c : Char) (h : 1 ≤ b.lines.size) :
     simp [line', ← String.length_toList]; omega
   let b1 : Buffer := { b with lines := b.lines.set! p.line line' }
   have hb1 : b.insertChar c = b1.setCursor ⟨p.line, p.col + 1⟩ := by
-    simp [Buffer.insertChar, insertInline_eq, hp, hL, b1, line']
+    simp [Buffer.insertChar, insertInline_def, hp, hL, b1, line']
   have hb1l : b1.lines.size = b.lines.size := by simp [b1]
   have hb1g : b1.getLine p.line = line' := by simp [b1, Buffer.getLine, hl]
   have hcur1 : (b.insertChar c).cur = ⟨p.line, p.col + 1⟩ := by
@@ -439,7 +482,7 @@ theorem insertNewline_backspace (b : Buffer) (h : 1 ≤ b.lines.size) :
       List.drop_append]
     simp [htake]
   have hB : b.insertNewline = ({ b with lines := L1 } : Buffer).setCursor ⟨p.line + 1, 0⟩ := by
-    rw [insertNewline_eq, hp, hL]
+    rw [insertNewline_def, hp, hL]
   have hBcur : b.insertNewline.cur = ⟨p.line + 1, 0⟩ := by
     rw [hB]
     let B0 : Buffer := { b with lines := L1 }
@@ -484,7 +527,7 @@ theorem insertInline_deleteRange (b : Buffer) (t : String) (h : 1 ≤ b.lines.si
     simp only [line', String.length_append, ← hlr]; omega
   let B0 : Buffer := { b with lines := b.lines.set! p.line line' }
   have hB : b.insertInline t = B0.setCursor ⟨p.line, p.col + t.length⟩ := by
-    rw [insertInline_eq, hp, hL]
+    rw [insertInline_def, hp, hL]
   have hB0l : B0.lines.size = b.lines.size := by simp [B0]
   have hB0g : B0.getLine p.line = line' := by simp [B0, Buffer.getLine, hl]
   have eB0 := clamp_of_le B0 ⟨p.line, p.col + t.length⟩ (by simp [hB0l, hl])

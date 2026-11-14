@@ -131,12 +131,96 @@ theorem allows_scratch_book (src : WebSource) (h : src.allows true = true) : src
 /-- No link of a page from elsewhere (an internet page, a file) acts, whatever it asks. -/
 theorem allows_elsewhere (scratch : Bool) : WebSource.allows .elsewhere scratch = false := rfl
 
+/-- A hex digit is a character between `0` and `f`. -/
+private theorem hexVal?_toNat (c : Char) (x : Nat) (h : Ideil.Core.Hex.hexVal? c = some x) :
+    0x30 ≤ c.toNat ∧ c.toNat ≤ 0x66 := by
+  have e (a b : Char) : a ≤ b ↔ a.toNat ≤ b.toNat := by
+    rw [Char.le_def, UInt32.le_iff_toNat_le]; rfl
+  unfold Ideil.Core.Hex.hexVal? at h
+  simp only [Bool.and_eq_true, decide_eq_true_eq, e] at h
+  have h0 : ('0' : Char).toNat = 0x30 := rfl
+  have h9 : ('9' : Char).toNat = 0x39 := rfl
+  have ha : ('a' : Char).toNat = 0x61 := rfl
+  have hf : ('f' : Char).toNat = 0x66 := rfl
+  have hA : ('A' : Char).toNat = 0x41 := rfl
+  have hF : ('F' : Char).toNat = 0x46 := rfl
+  rw [h0, h9, ha, hf, hA, hF] at h
+  split at h
+  · omega
+  · split at h
+    · omega
+    · split at h
+      · omega
+      · simp at h
+
+/-- A printable ASCII character is not an `unsafeChar`. -/
+private theorem safe_of (c : Char) (h1 : 0x20 ≤ c.toNat) (h2 : c.toNat < 0x7F) :
+    WebLocation.unsafeChar c = false := by
+  have : c.toNat < 0xAD := by omega
+  simp only [WebLocation.unsafeChar, Ideil.Core.Invisible.isFlagged, Ideil.Core.Invisible.kind?, this, ↓reduceIte, Option.isSome_none, Bool.or_false]
+  have h3 : ¬ 127 ≤ c.toNat := by omega
+  simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not, h3, decide_false, Bool.false_and,
+    and_true]
+  omega
+
+/-- The escapes `chunksOf` keeps as written (`%` and two hex digits) hold no `unsafeChar`. -/
+private theorem chunksOf_kept_safe (cs run : List Char) :
+    ∀ t, (true, t) ∈ WebLocation.chunksOf cs run → t.toList.any WebLocation.unsafeChar = false := by
+  induction cs, run using WebLocation.chunksOf.induct with
+  | case1 run => simp [WebLocation.chunksOf]
+  | case2 a b rest run x y _ _ hk ih =>
+    intro t ht
+    simp only [WebLocation.chunksOf, *, ↓reduceIte, List.mem_cons, Prod.mk.injEq, true_and] at ht
+    rcases ht with ⟨h, -⟩ | rfl | ht
+    · cases h
+    · have ha := hexVal?_toNat a x (by assumption)
+      have hb := hexVal?_toNat b y (by assumption)
+      have hp : WebLocation.unsafeChar '%' = false := by decide
+      simp [hp, safe_of a (by omega) (by omega), safe_of b (by omega) (by omega)]
+    · exact ih t ht
+  | case3 a b rest run x y _ _ hk ih =>
+    intro t ht
+    simp only [WebLocation.chunksOf, *, ↓reduceIte, Bool.false_eq_true] at ht
+    exact ih t ht
+  | case4 a b rest run h ih =>
+    intro t ht
+    apply ih t
+    have e : WebLocation.chunksOf ('%' :: a :: b :: rest) run =
+        WebLocation.chunksOf (a :: b :: rest) ('%' :: run) := by
+      rcases ha : Ideil.Core.Hex.hexVal? a with _ | x <;>
+        rcases hb : Ideil.Core.Hex.hexVal? b with _ | y
+      · simp [WebLocation.chunksOf, ha]
+      · simp [WebLocation.chunksOf, ha]
+      · simp [WebLocation.chunksOf, ha, hb]
+      · exact (h x y ha hb).elim
+    rwa [e] at ht
+  | case5 c rest run h ih =>
+    intro t ht
+    apply ih t
+    have e : WebLocation.chunksOf (c :: rest) run = WebLocation.chunksOf rest (c :: run) := by
+      rcases rest with _ | ⟨a, _ | ⟨b, r⟩⟩
+      · simp [WebLocation.chunksOf]
+      · simp [WebLocation.chunksOf]
+      · by_cases hc : c = '%'
+        · exact absurd rfl (h a b r hc)
+        · simp [WebLocation.chunksOf]
+    rwa [e] at ht
+
 /-- What `WebSource.under?` answers: the rest of `url` after the base `b`, matched whole (`b` with
 its final `/`, token included), and only when `b` is not empty. -/
 theorem under?_eq_some (url b rest : String) (h : WebSource.under? url b = some rest) :
     b ≠ "" ∧ (url ++ "/").startsWith (Ideil.Core.Path.withSlash b) = true ∧
       rest = (url.drop (Ideil.Core.Path.withSlash b).length).toString := by
-  sorry
+  unfold WebSource.under? at h
+  split at h
+  · simp at h
+  · rename_i hb
+    dsimp only at h
+    split at h
+    · rename_i hs
+      simp only [Option.some.injEq] at h
+      exact ⟨by simpa using hb, hs, h.symm⟩
+    · simp at h
 
 /-- A page is classified as a bundled book's (`WebSource.of … = .book`, the one source whose
 `lean:scratch/` links act) only when the documentation server's base is known, the page's address
@@ -152,7 +236,23 @@ theorem of_book (url : String) (docs? : Option String) (books sites : List Strin
       2 ≤ parts.length ∧ parts.headD "" = id ∧
       ∀ p ∈ parts, (Ideil.Core.Url.percentDecode p).getD p ≠ "." ∧
         (Ideil.Core.Url.percentDecode p).getD p ≠ ".." := by
-  sorry
+  unfold WebSource.of at h
+  split at h
+  · rename_i rest hr
+    split at h
+    · rename_i hany
+      obtain ⟨id, hid, hin⟩ := List.any_eq_true.mp hany
+      obtain ⟨d, hd, hu⟩ := Option.bind_eq_some_iff.mp hr
+      refine ⟨d, rest, id, hd, hu, hid, ?_⟩
+      simp only [WebSource.inBook, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq,
+        List.any_eq_false, beq_iff_eq] at hin
+      obtain ⟨⟨⟨hne, hlen⟩, hhd⟩, hdot⟩ := hin
+      refine ⟨by simpa using hne, hlen, hhd, fun p hp => ?_⟩
+      have := hdot p hp
+      simp only [Bool.or_eq_true, beq_iff_eq, not_or] at this
+      exact this
+    · simp at h
+  · split at h <;> simp at h
 
 /-- A location `decodePart` decoded (the path or the fragment of a page of IDEiL's own sites, as
 the toolbar, the tab and the status messages show it) holds no `unsafeChar`: no control
@@ -160,7 +260,51 @@ character, no C1 control and no invisible or direction-changing character. A par
 would show one is shown raw instead (`forDisplay`). -/
 theorem decodePart_safe (part s : String) (h : WebLocation.decodePart part = some s) :
     s.any WebLocation.unsafeChar = false := by
-  sorry
+  have hany (t : String) : t.any WebLocation.unsafeChar = t.toList.any WebLocation.unsafeChar :=
+    String.contains_bool_eq
+  rw [hany]
+  unfold WebLocation.decodePart at h
+  have hk := chunksOf_kept_safe part.toList []
+  generalize WebLocation.chunksOf part.toList [] = cs at h hk
+  revert hk
+  suffices ∀ (out : String), out.toList.any WebLocation.unsafeChar = false →
+      (∀ t, (true, t) ∈ cs → t.toList.any WebLocation.unsafeChar = false) →
+      cs.foldlM (init := out) (fun out (kept, t) =>
+        if kept then some (out ++ t) else
+        match Ideil.Core.Url.percentDecode t with
+        | some d => if d.any WebLocation.unsafeChar then none else some (out ++ d)
+        | none => none) = some s → s.toList.any WebLocation.unsafeChar = false from
+    fun hk => this "" rfl hk h
+  clear h
+  induction cs with
+  | nil =>
+    intro out ho _ h
+    simp only [List.foldlM_nil, Option.pure_def, Option.some.injEq] at h
+    exact h ▸ ho
+  | cons x rest ih =>
+    intro out ho hk h
+    obtain ⟨kept, t⟩ := x
+    simp only [List.foldlM_cons, Option.bind_eq_bind] at h
+    obtain ⟨out', h1, h2⟩ := Option.bind_eq_some_iff.mp h
+    refine ih out' ?_ (fun t' ht' => hk t' (List.mem_cons_of_mem _ ht')) h2
+    split at h1
+    · rename_i hkept
+      subst hkept
+      simp only [Option.some.injEq] at h1
+      subst h1
+      simp only [String.toList_append, List.any_append, ho, hk t (List.mem_cons_self ..),
+        Bool.or_self]
+    · split at h1
+      · rename_i d _
+        split at h1
+        · simp at h1
+        · rename_i hd
+          simp only [Option.some.injEq] at h1
+          subst h1
+          rw [hany] at hd
+          simp only [String.toList_append, List.any_append, ho, Bool.false_or]
+          simpa using hd
+      · simp at h1
 
 -- The classifier on the documentation server's base: a book's page counts, a `..` written as
 -- `%2e%2e` does not, nor does an address on another host, nor a part that decodes to a dot; the
