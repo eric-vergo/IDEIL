@@ -109,7 +109,8 @@ private theorem itemAt_shape {xs ys : List Item} (h : xs.map shape = ys.map shap
   cases hx : xs[i]? <;> cases hy : ys[i]? <;> simp_all
 
 /-- Setting a size keeps the number of views. -/
-private theorem setSize_length (xs : List Item) (i s : Nat) : (setSize xs i s).length = xs.length := by
+private theorem setSize_length (xs : List Item) (i s : Nat) :
+    (setSize xs i s).length = xs.length := by
   simp [setSize]
 
 /-- The view whose size was set has that size. -/
@@ -150,7 +151,8 @@ private theorem ok_setSize (acc : List Item) (h : ∀ it ∈ acc, OK it) (i : Na
 /-- A fold whose every step leaves the views or clamps one to its limits keeps every view fine. -/
 private theorem fold_ok {σ : Type} (f : List Item × σ → Nat → List Item × σ)
     (hf : ∀ acc x i, (f (acc, x) i).1 = acc ∨
-      ∃ v, (f (acc, x) i).1 = setSize acc i (clampSize v (itemAt acc i).minimum (itemAt acc i).maximum))
+      ∃ v, (f (acc, x) i).1 =
+        setSize acc i (clampSize v (itemAt acc i).minimum (itemAt acc i).maximum))
     (o : List Nat) : ∀ (acc : List Item) (x : σ), (∀ it ∈ acc, OK it) →
       ∀ it ∈ (o.foldl f (acc, x)).1, OK it := by
   induction o with
@@ -300,7 +302,8 @@ private theorem pushToEnd_perm (l : List Nat) (v : Nat) : List.Perm (pushToEnd l
   unfold pushToEnd
   split
   · rename_i h
-    exact (List.perm_append_singleton _ _).trans (List.perm_cons_erase (List.contains_iff_mem.mp h)).symm
+    exact (List.perm_append_singleton _ _).trans
+      (List.perm_cons_erase (List.contains_iff_mem.mp h)).symm
   · exact List.Perm.refl _
 
 /-- A fold of reorderings reorders. -/
@@ -311,7 +314,8 @@ private theorem foldl_push_perm (f : List Nat → Nat → List Nat) (hf : ∀ l 
   | cons v vs ih => exact (ih _).trans (hf l v)
 
 /-- `priorityOrder` reorders the indexes it is given. -/
-private theorem priorityOrder_perm (l lows highs : List Nat) : List.Perm (priorityOrder l lows highs) l :=
+private theorem priorityOrder_perm (l lows highs : List Nat) :
+    List.Perm (priorityOrder l lows highs) l :=
   (foldl_push_perm _ pushToEnd_perm lows _).trans (foldl_push_perm _ pushToStart_perm highs _)
 
 /-- Saving the proportions keeps the views. -/
@@ -327,7 +331,8 @@ private theorem ok_setVisible (it : Item) (h : OK it) (visible : Bool) (s? : Opt
   · split
     · rename_i hv
       refine ⟨h.1, ?_⟩
-      have := clampSize_mem ((it.cachedSize.getD 0 : Nat) : Int) it.view.minimumSize it.view.maximumSize h.1
+      have := clampSize_mem ((it.cachedSize.getD 0 : Nat) : Int) it.view.minimumSize
+        it.view.maximumSize h.1
       simpa [InLimits, Item.minimum, Item.maximum] using this
     · refine ⟨h.1, ?_⟩
       simp [InLimits, Item.minimum, Item.maximum]
@@ -393,7 +398,8 @@ private theorem clamp_step (lo size : Nat) (hi : Option Nat) (hlo : lo ≤ size)
           hi = some (clampSize (size + e) lo hi))) ∧
       (e < 0 → e ≤ e - ((clampSize (size + e) lo hi : Nat) - size) ∧
         e - ((clampSize (size + e) lo hi : Nat) - size) ≤ 0 ∧
-        (e - ((clampSize (size + e) lo hi : Nat) - size) < 0 → clampSize (size + e) lo hi = lo)) := by
+        (e - ((clampSize (size + e) lo hi : Nat) - size) < 0 →
+          clampSize (size + e) lo hi = lo)) := by
   cases hi with
   | none =>
     simp only [clampSize, reduceCtorEq]
@@ -428,9 +434,10 @@ private def DInv (n : Nat) (T : Int) (acc : List Item) (e : Int) (S : List Nat) 
 /-- The fold of `distributeEmptySpace` keeps `DInv` over the indexes it visits once each. -/
 private theorem dist_fold (n : Nat) (T : Int) (f : List Item × Int → Nat → List Item × Int)
     (hf : ∀ acc e i, f (acc, e) i = if e == 0 then (acc, e) else
-      (setSize acc i (clampSize ((itemAt acc i).size + e) (itemAt acc i).minimum (itemAt acc i).maximum),
-        e - ((clampSize ((itemAt acc i).size + e) (itemAt acc i).minimum (itemAt acc i).maximum : Nat) -
-          (itemAt acc i).size)))
+      (setSize acc i (clampSize ((itemAt acc i).size + e) (itemAt acc i).minimum
+          (itemAt acc i).maximum),
+        e - ((clampSize ((itemAt acc i).size + e) (itemAt acc i).minimum
+          (itemAt acc i).maximum : Nat) - (itemAt acc i).size)))
     (o : List Nat) (hnd : o.Nodup) (hlt : ∀ i ∈ o, i < n) :
     ∀ acc e S, (∀ i ∈ o, i ∉ S) → DInv n T acc e S →
       DInv n T (o.foldl f (acc, e)).1 (o.foldl f (acc, e)).2 (S ++ o) := by
@@ -485,7 +492,8 @@ private theorem dist_fold (n : Nat) (T : Int) (f : List Item × Int → Nat → 
 /-- A fold that only sets sizes keeps every view's shape. -/
 private theorem fold_shape {σ : Type} (f : List Item × σ → Nat → List Item × σ)
     (hf : ∀ acc x i, (f (acc, x) i).1 = acc ∨ ∃ s, (f (acc, x) i).1 = setSize acc i s)
-    (o : List Nat) : ∀ (acc : List Item) (x : σ), (o.foldl f (acc, x)).1.map shape = acc.map shape := by
+    (o : List Nat) :
+    ∀ (acc : List Item) (x : σ), (o.foldl f (acc, x)).1.map shape = acc.map shape := by
   induction o with
   | nil => intro acc x; rfl
   | cons i o ih =>
@@ -538,11 +546,13 @@ private theorem distribute_shape (sv : SplitView) (lpi : Option Nat) :
   · exact Or.inr ⟨_, rfl⟩
 
 /-- Handing out empty space over a reordering of every index fills a feasible container. -/
-private theorem fold_content (items : List Item) (T : Int) (f : List Item × Int → Nat → List Item × Int)
+private theorem fold_content (items : List Item) (T : Int)
+    (f : List Item × Int → Nat → List Item × Int)
     (hf : ∀ acc e i, f (acc, e) i = if e == 0 then (acc, e) else
-      (setSize acc i (clampSize ((itemAt acc i).size + e) (itemAt acc i).minimum (itemAt acc i).maximum),
-        e - ((clampSize ((itemAt acc i).size + e) (itemAt acc i).minimum (itemAt acc i).maximum : Nat) -
-          (itemAt acc i).size)))
+      (setSize acc i (clampSize ((itemAt acc i).size + e) (itemAt acc i).minimum
+          (itemAt acc i).maximum),
+        e - ((clampSize ((itemAt acc i).size + e) (itemAt acc i).minimum
+          (itemAt acc i).maximum : Nat) - (itemAt acc i).size)))
     (o : List Nat) (hperm : List.Perm o (List.range items.length).reverse)
     (hok : ∀ it ∈ items, OK it) (hminT : (((items.map (·.minimum)).sum : Nat) : Int) ≤ T)
     (hmaxT : ∀ m, ({ items } : SplitView).maximumSize = some m → T ≤ m) (e0 : Int)
@@ -726,7 +736,8 @@ theorem layout_layout_proportional (sv : SplitView) (ps : List (Option Nat)) (s1
   rw [hp1, hp]
   dsimp only
   rw [hlen, hpl1]
-  have hnone : List.filter (fun i => (ps.getD i none).isNone) (List.range sv.items.length) = [] := by
+  have hnone :
+      List.filter (fun i => (ps.getD i none).isNone) (List.range sv.items.length) = [] := by
     rw [List.filter_eq_nil_iff]
     intro i hi
     have := hs i (List.mem_range.mp hi)
@@ -763,9 +774,14 @@ theorem layout_layout_proportional (sv : SplitView) (ps : List (Option Nat)) (s1
 -- of 1 : 2 keep their ratio through 600 points (evaluated).
 #guard
   let sv := SplitView.ofViews [(Part.sideBar, 300), (Part.editorW, 1200)] 1500
-  (sv.layout 900).sizes == [300, 600] && (sv.layout 900).contentSize == 900
+  let within (it : Item) : Bool := it.minimum ≤ it.size && it.maximum.all (it.size ≤ ·)
+  -- the hypotheses: every view within its limits, and 900 between the minimums and maximums
+  sv.items.all within && sv.minimumSize ≤ 900 && sv.maximumSize.isNone &&
+    (sv.layout 900).sizes == [300, 600] && (sv.layout 900).contentSize == 900
 #guard
   let sv := SplitView.proportionalOf [(Part.editorGroup, 400), (Part.editorGroup, 800)]
-  ((sv.layout 600).layout 1500).sizes == (sv.layout 1500).sizes && (sv.layout 1500).sizes == [500, 1000]
+  sv.proportions == some [some 400, some 800] &&
+    ((sv.layout 600).layout 1500).sizes == (sv.layout 1500).sizes &&
+    (sv.layout 1500).sizes == [500, 1000]
 
 end IdeilProofs.UI.Layout.SplitView

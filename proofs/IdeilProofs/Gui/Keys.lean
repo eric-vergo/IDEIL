@@ -107,7 +107,8 @@ private theorem charWord_toNat (cp : Nat) (hc : cp < 2 ^ 21) (s c a u : Bool) :
   have h4 := Bool.toNat_le u
   rw [charWord, UInt32.toNat_or, UInt32.toNat_or, modWord_toNat, Nat.toUInt32,
     UInt32.toNat_ofNat', Nat.mod_eq_of_lt (by omega), show ((1 : UInt32) <<< 30).toNat = 2 ^ 30
-      from rfl, Nat.or_assoc, Nat.or_comm (2 ^ 30), or_eq_add (y := 2 ^ 30) (n := 30) (by omega) (by omega),
+      from rfl, Nat.or_assoc, Nat.or_comm (2 ^ 30),
+    or_eq_add (y := 2 ^ 30) (n := 30) (by omega) (by omega),
     or_eq_add (x := cp) (n := 21) (by omega) (by omega)]
   omega
 

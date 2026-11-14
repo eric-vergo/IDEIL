@@ -93,5 +93,9 @@ theorem get_set_of_ne (ss : Seeds) (s s' : Seed) (m m' : ThemeMode) (c : Rgb) (h
   let r := ThemeRecipe.ideil.pin .editor
   r.fixPair .editor .editor 21 == r
 #guard (Seeds.ideil.set .accent .dark Rgb.white).get .accent .light == Rgb.white
+-- Fix does move a foreground: the editor's text asked for 15 on its own background (evaluated).
+#guard match ThemeRecipe.ideil.fixPairIn ThemeRecipe.ideil.derive .editor .editor 15 with
+  | .fixed .. => true
+  | _ => false
 
 end IdeilProofs.UI.ThemeRecipe

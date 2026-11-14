@@ -56,9 +56,6 @@ theorem clamp_clamp (b : Buffer) (p : Pos) (h : b.lines.size ≥ 1) :
   congr 1
   omega
 
-/-- Setting the cursor keeps the lines. -/
-private theorem setCursor_lines (b : Buffer) (p : Pos) : (b.setCursor p).lines = b.lines := rfl
-
 /-- Clamping reads only the lines. -/
 private theorem clamp_setCursor (b : Buffer) (p q : Pos) : (b.setCursor p).clamp q = b.clamp q :=
   rfl
@@ -377,7 +374,9 @@ theorem insertChar_backspace (b : Buffer) (c : Char) (h : 1 ≤ b.lines.size) :
     · intro i h1 h2
       by_cases hi : p.line = i
       · subst hi; simp [b1, hget]
-      · simp only [b1, Array.set!_eq_setIfInBounds]; rw [Array.getElem_setIfInBounds_ne _ hi, Array.getElem_setIfInBounds_ne _ hi]; simpa using h2
+      · simp only [b1, Array.set!_eq_setIfInBounds]
+        rw [Array.getElem_setIfInBounds_ne _ hi, Array.getElem_setIfInBounds_ne _ hi]
+        simpa using h2
   refine ⟨hlines, ?_⟩
   let b2 : Buffer := { b.insertChar c with lines := (b.insertChar c).lines.set! p.line line }
   have hb2l : b2.lines = b.lines := hlines
@@ -409,7 +408,8 @@ theorem insertNewline_backspace (b : Buffer) (h : 1 ≤ b.lines.size) :
     simp [L1, Array.getD, hm]
     intro; omega
   have htake : (b.lines.toList.take p.line).length = p.line := by simp; omega
-  have hL1l : L1.toList = b.lines.toList.take p.line ++ [l, r] ++ b.lines.toList.drop (p.line + 1) := by
+  have hL1l :
+      L1.toList = b.lines.toList.take p.line ++ [l, r] ++ b.lines.toList.drop (p.line + 1) := by
     simp only [L1, Array.toList_append, Array.toList_extract, List.extract_eq_take_drop,
       List.drop_zero, Nat.sub_zero, List.append_assoc]
     rw [List.take_of_length_le (l := List.drop (p.line + 1) b.lines.toList) (by simp)]

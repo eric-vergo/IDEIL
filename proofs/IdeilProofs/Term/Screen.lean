@@ -7,12 +7,12 @@ import Ideil.Term.Screen
 /-!
 # Characters of the terminal editor's cells, and moved chrome
 
-Properties of `Ideil.Term.Screen`. First `Ideil.Term.Screen.safeChar`, the character a cell of the terminal editor shows for
-any character of a buffer, a message or a file name: it is never a control character (below
-U+0020, DEL, U+0080 to U+009F) and never a bidirectional or invisible format character, so no cell
-can make the terminal act or reorder the text it shows. That every character reaching the
-terminal passes through `safeChar` (`Screen.putStr`, `Ansi.renderUpdates`) is a property of those
-functions' loops, not proved here.
+Properties of `Ideil.Term.Screen`. First `Ideil.Term.Screen.safeChar`, the character a cell of the
+terminal editor shows for any character of a buffer, a message or a file name: it is never a control
+character (below U+0020, DEL, U+0080 to U+009F) and never a bidirectional or invisible format
+character, so no cell can make the terminal act or reorder the text it shows. That every character
+reaching the terminal passes through `safeChar` (`Screen.putStr`, `Ansi.renderUpdates`) is a
+property of those functions' loops, not proved here.
 
 Then `ChromeOp.translate`, which moves a chrome op by whole points (the theme designer's previews,
 the formula embeds): moving by nothing gives back every op that is not already a `shift` and is not

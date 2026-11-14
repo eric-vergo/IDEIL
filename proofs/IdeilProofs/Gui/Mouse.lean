@@ -162,7 +162,8 @@ theorem decode_pair (kv kh av ah x y : UInt32) (s c a : Bool) (hv : kv = 3 ∨ k
       let ev (kind : MouseKind) (amount cross : Nat) : Mouse :=
         { kind, col := x.toNat / max cw 1, row := y.toNat / max ch 1,
           mods := { shift := s, ctrl := c, alt := a }, amount, cross }
-      #[if ah.toNat > av.toNat then ev kindH ah.toNat av.toNat else ev kindV av.toNat ah.toNat] := by
+      #[if ah.toNat > av.toNat then ev kindH ah.toNat av.toNat
+        else ev kindV av.toNat ah.toNat] := by
   have hkv8 : kv.toNat < 8 := by rcases hv with rfl | rfl <;> decide
   have hkh8 : kh.toNat < 8 := by rcases hh with rfl | rfl <;> decide
   obtain ⟨f7, fb, fa, b5, b6, b7, -⟩ := fields _ kv 3 av s c a false hkv8 (by decide) hav
@@ -198,5 +199,10 @@ theorem takeLeft_left :
 #guard
   decode 10 20 #[header 0 1 true false false 0, 130, 41] ==
     #[{ kind := .press, button := .right, col := 13, row := 2, mods := { shift := true } }]
+-- A trackpad event of 0.3 steps down and 1.2 steps right is one event to the right.
+#guard
+  decode 10 20 #[header 4 3 false false false 30, 0, 0,
+    header 7 3 false false false 120 ||| pairBit, 0, 0] ==
+    #[{ kind := .wheelRight, col := 0, row := 0, amount := 120, cross := 30 }]
 
 end IdeilProofs.Gui.Mouse

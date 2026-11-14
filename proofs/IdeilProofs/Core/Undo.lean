@@ -186,9 +186,11 @@ theorem bounded_redo (u u' : Undo) (cur b : Buffer) (h : Bounded u)
     simp only [Bounded, hf, List.length_cons] at h ⊢
     omega
 
--- The statements are not vacuous: the default history is bounded, and an edit, its undo and the
--- redo give the buffers back.
+-- The statements are not vacuous: the default history is bounded; an edit, its undo and the
+-- redo give the buffers back; and a keystroke right after another continues its group.
 example : Bounded ({} : Undo) := by unfold Bounded; decide
+example : Undo.continues (some (.typing, 0, ⟨0, 1⟩)) ⟨0, 1⟩ ⟨0, 2⟩ .typing 10 1000 = true := by
+  decide
 #guard
   let b0 := Buffer.ofString "a"
   let b1 := Buffer.ofString "ab"
