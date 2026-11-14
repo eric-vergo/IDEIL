@@ -164,18 +164,25 @@ The chrome is a store of drawing ops in window points, replayed over every frame
 
 /-- Empties the chrome store. Main thread. -/
 @[extern "ideil_gui_px_clear"] opaque rlPxClear : IO Unit
-/-- Appends one chrome op (dropped when the store is full). `kind` 0 a filled rectangle (`a b c d`
-= x y w h, `e` the corner radius), 1 its outline (`f` the thickness), 2 a line from (`a`, `b`) to
-(`c`, `d`) `e` thick, 4 Codicon `s` at (`a`, `b`) `c` points square, 5 clip to `a b c d`, 6 the
-clip removed, 7 the place of the cell tiles among the ops, 8 a soft shadow (`e` radius, `f`
-blur), all in points; in hundredths of a point, each word a signed 32-bit number (`subWord`): 10 a
-rule (`a b c d`), 11 the glyph of code point `s` with its baseline origin at (`a`, `b`), em `c`,
-face `d`, mirrored when `e` is 1, 12 the canvas cells (`a`, `b`, `c`, `d`) at (`e`, `f`), 13 the
-next op moved by (`a`, `b`). Main thread. -/
+/-- The op store's entries, its pool bytes and the ops it dropped since it was last cleared (it
+grows as a frame needs, up to `Ideil.UI.PxFrame.opMax` ops). -/
+@[extern "ideil_gui_px_stats"] opaque rlPxStats : IO (Array UInt32)
+/-- Appends one chrome op (dropped, and counted, when the store cannot grow). `kind` 0 a filled
+rectangle (`a b c d` = x y w h, `e` the corner radius), 1 its outline (`f` the thickness), 2 a line
+from (`a`, `b`) to (`c`, `d`) `e` thick, 4 Codicon `s` at (`a`, `b`) `c` points square, 5 clip to `a
+b c d`, 6 the clip removed, 7 the place of the cell tiles among the ops, 8 a soft shadow (`e`
+radius, `f` blur), all in points; in hundredths of a point, each word a signed 32-bit number
+(`subWord`): 10 a rule (`a b c d`), 11 the glyph of code point `s` with its baseline origin at (`a`,
+`b`), em `c`, face `d`, mirrored when `e` is 1, 12 the canvas cells (`a`, `b`, `c`, `d`) at (`e`,
+`f`), 13 the next op moved by (`a`, `b`). Main thread. -/
 @[extern "ideil_gui_px_op"] opaque rlPxOp (kind a b c d e f color s : UInt32) : IO Unit
 /-- Makes glyph face `face` (3 to 31) the font file at `path`, `""`: none (`c/ideil_gui_subpt.c`).
 Main thread. -/
 @[extern "ideil_gui_glyph_face"] opaque rlGlyphFace (face : UInt32) (path : @& String) : IO Unit
+/-- The advance of code point `cp` as op kind 11 draws it in glyph face `face` (its font, or the
+font CoreText's cascade picks for a character the font lacks), in hundred-thousandths of an em;
+`0xFFFFFFFF` when no font has it (`c/ideil_gui_pxplay.c`). Main thread. -/
+@[extern "ideil_gui_glyph_advance"] opaque rlGlyphAdvance (face cp : UInt32) : IO UInt32
 /-- Every canvas tile of `rlTiles` drawn moved by (`dx`, `dy`) hundredths of a point, signed
 words as `subWord` packs them (the test hook `guiTileShift`; `c/ideil_gui_tiles.c`). Sets C state
 only. -/
@@ -718,6 +725,9 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     return ls.filter (!·.startsWith "evalr\t")
   pixelChrome := chrome
   chromeClear := rlPxClear
+  chromeStats := do
+    let a ← rlPxStats
+    return ((a.getD 0 0).toNat, (a.getD 1 0).toNat, (a.getD 2 0).toNat)
   drawUiText x y t size col wt := rlPxText x.toUInt32 y.toUInt32 t size.toUInt32 wt.toUInt32 col
   measureUiText t size wt := return (← rlUiMeasure t size.toUInt32 wt.toUInt32).toNat
   uiAdvances cs size wt := return (← rlUiAdvances cs size.toUInt32 wt.toUInt32).map (·.toNat)
@@ -745,6 +755,9 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     rlPxOp 12 c.toUInt32 r.toUInt32 cs.toUInt32 rs.toUInt32 (subWord x) (subWord y) 0 0
   shiftPx dx dy := rlPxOp 13 (subWord dx) (subWord dy) 0 0 0 0 0 0
   glyphFace f p := rlGlyphFace f.toUInt32 p
+  glyphAdvance f ch := do
+    let a ← rlGlyphAdvance f.toUInt32 ch.toNat.toUInt32
+    return if a == 0xFFFFFFFF then none else some a.toNat
   logoPath := logoPath
   windowPt := do
     let (w, h) ← rlRenderSize

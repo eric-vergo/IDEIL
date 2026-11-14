@@ -592,7 +592,14 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
     if shape.code.toNat != sh.pointerShape then
       b.setCursorShape shape
       sh := { sh with pointerShape := shape.code.toNat }
-  let scr := screenOf sh.st h.l  -- the same frame a live frame draws
+  let mut scr := screenOf sh.st h.l  -- the same frame a live frame draws
+  -- formulas with characters KaTeX's faces lack: their advances measured in the font that draws
+  -- them, the formulas laid out again before the frame (once per character)
+  let wants := sh.st.texWants scr
+  if !wants.isEmpty then
+    let got ← wants.mapM fun (f, c) => return ((f, c), ← b.glyphAdvance (TexMath.faceOf f) c)
+    sh := { sh with st := (sh.st.texMeasured got).prepareFrame }
+    scr := screenOf sh.st h.l
   if sh.st.pxGeom.isSome && sh.st.nowMs ≥ sh.st.hoverSince + PxTargets.tooltipDelay then
     sh := { sh with st := { sh.st with tooltipShown := true } }
   if let some g := sh.st.pxGeom then

@@ -412,11 +412,18 @@ structure State where
   /-- A dragged tab (`Drag.tab`) is over the other group (the drop target is highlighted). -/
   splitDropHover : Bool := false
   -- Recovery copies and quitting without the save prompt (`Ideil/UI/RunBackup.lean`)
-  /-- The shell keeps recovery copies of the unsaved buffers (a recovery folder, `IDEIL_RECOVERY`
-  not `off`): a quit then keeps them instead of asking (`quitAsks`). -/
+  /-- Recovery copies are kept at all (a recovery folder is named, `IDEIL_RECOVERY` not `off`): a
+  start and an Open Folder restore the root's copies. -/
+  recoveryOn : Bool := false
+  /-- Recovery copies can be written now (`recoveryOn`, the folder could be written at the start
+  and the last copy write succeeded; the shell keeps it current): a quit then keeps them instead of
+  asking (`quitAsks`). -/
   backupsOn : Bool := false
   /-- The quit that ran keeps the unsaved buffers' copies for the next start (no save prompt). -/
   quitKeeps : Bool := false
+  /-- The quit dialog for unsaved tabs that got no recovery copy is up, or was answered: a quit
+  from it goes on without checking the copies again (`State.uncopiedQuit`). -/
+  quitUncopiedAsked : Bool := false
   /-- Copies this state restored, for the shell to take as its own (removed on save, close, a
   quit that discards). -/
   restoredCopies : Array String := #[]
@@ -566,6 +573,9 @@ structure State where
   /-- The formulas LeAnTeX laid out, by `TexMath.key`: filled by `prepareFrame` for the formulas on
   screen and the Markdown previews', at most `State.texKeep` of them. -/
   texCache : Std.HashMap String TexMath.Entry := {}
+  /-- The advances of characters KaTeX's faces do not have, measured by the shell in the font
+  that draws them (`State.texMeasured`); the formulas are laid out with them. -/
+  texAdv : TexMath.Advances := {}
   /-- Bumped when bitmaps arrive (a Markdown preview lays its rows out again). -/
   mathGen : Nat := 0
   -- The hover's layout cache (`Ideil/UI/HoverFlow.lean`)

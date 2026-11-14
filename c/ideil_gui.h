@@ -61,11 +61,13 @@ int ideil_gui_live_taken(void); void ideil_gui_live_mark(void);
 /* c/ideil_gui_menu.m: regular activation policy + activate, after InitWindow. */
 void ideil_gui_cocoa_activate(void);
 int ideil_gui_title_unify(void);  /* c/ideil_gui_titlebar.m */
-/* Pixel chrome: c/ideil_gui_ui.c (UI font, TrueType helpers), _px.c, _icons.c */
+/* Pixel chrome: c/ideil_gui_ui.c (UI font, TrueType helpers), _px.c, _pxplay.c, _icons.c */
 float ideil_gui_ttf_prep(unsigned char *d, int sz, int face); float ideil_gui_ttf_ratio(const char *path);
 Font ideil_gui_load_face(const char *path, int face, float size, int em, const int *cps, int n);
 float ideil_gui_ui_text(const char *s, float x, float y, int size, int weight, Color c, int draw, float kp);
 void ideil_gui_replay_px(float k); void ideil_gui_ui_unload(void); void ideil_gui_icons_unload(void);
+typedef struct { uint8_t kind; int32_t a, b, c, d, e, f; uint32_t color, s; } IdeilPxOp;  /* _px.c's ops */
+IdeilPxOp *ideil_gui_px_store(int *n, const char **pool);  /* _px.c's store, replayed by _pxplay.c */
 int ideil_gui_icon_draw(int cp, float x, float y, int size, Color c, float kp);
 void ideil_gui_image_px(const char *path, Rectangle r);  /* c/ideil_gui_image.c, chrome op 9 */
 /* c/ideil_gui_tiles.c (the canvas tile by tile, the cursor at a point); _px.c's under layer */

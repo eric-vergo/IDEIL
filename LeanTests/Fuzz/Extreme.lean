@@ -23,7 +23,8 @@ parser's stack), long runs of one delimiter (a quadratic scan), many parameters,
 A case fails when it panics or takes longer than its limit; a stack overflow ends the process,
 which fails the stage too. The limits are far above the times measured on an idle machine, so
 that a loaded machine does not fail them; they catch a parser that has turned quadratic or
-exponential, not one that got a little slower.
+exponential, not one that got a little slower. The cases of linear tokenizers use `strictMs`, with
+inputs sized so that the quadratic scan they replaced takes many times that limit.
 -/
 
 namespace LeanTests.Fuzz.Extreme
@@ -33,6 +34,13 @@ open LeanTests.Fuzz
 
 /-- `s` repeated `n` times. -/
 private def rep (s : String) (n : Nat) : String := String.join (List.replicate n s)
+
+/-- The limit (ms) of the cases that tell a linear tokenizer from a quadratic one. The linear
+versions took 0 to 33 ms on a busy machine (load average 13 to 18) and at most 110 ms inside the
+gate (load average 30); the quadratic scans they replaced took seconds on inputs of these sizes
+(20,000 `[`: 7 s, 20,000 `<a`: 14 s, 50,000 nested `\frac{`: 8 s). One second keeps a ninefold
+margin above the loaded run and sits well below the quadratic times. -/
+private def strictMs : Nat := 1000
 
 /-- One extreme input: its name, the limit in ms, and the work (its result's size, so the
 work is not skipped). -/
@@ -59,28 +67,29 @@ private def cases : List Case := [
       (Lang.MathScan.scanLines .markdown (Array.replicate 20000 "$$")).size },
   { name := "TeX approximation: 100,000 nested braces", run := fun _ =>
       (Lang.TexUnicode.approx (rep "{" 100000 ++ "x" ++ rep "}" 100000)).length },
-  { name := "TeX approximation: 8,000 nested `\\frac{`", limitMs := 50,
+  { name := "TeX approximation: 50,000 nested `\\frac{`", limitMs := strictMs,
     run := fun _ =>
-      (Lang.TexUnicode.approx (rep "\\frac{" 8000)).length },
+      (Lang.TexUnicode.approx (rep "\\frac{" 50000)).length },
   { name := "Markdown: 100,000 nested `>`", run := fun _ =>
       (UI.Markdown.parse #[rep ">" 100000 ++ " x"]).size },
   { name := "Markdown: 2,000 list levels", run := fun _ =>
       (UI.Markdown.parse ((Array.range 2000).map fun i => rep " " i ++ "- x")).size },
   { name := "Markdown: 100,000 `*`, `_` and backticks inline", run := fun _ =>
       (UI.Markdown.parse #[rep "*_`a" 25000]).size },
-  { name := "Markdown: 3,000 `[` inline", limitMs := 50,
-    run := fun _ => (UI.Markdown.parse #[rep "[" 3000]).size },
-  { name := "Markdown: 1,000 `<a` inline", limitMs := 50,
-    run := fun _ => (UI.Markdown.parse #[rep "<a" 1000]).size },
+  { name := "Markdown: 20,000 `[` inline", limitMs := strictMs,
+    run := fun _ => (UI.Markdown.parse #[rep "[" 20000]).size },
+  { name := "Markdown: 20,000 `<a` inline", limitMs := strictMs,
+    run := fun _ => (UI.Markdown.parse #[rep "<a" 20000]).size },
   -- the editor's highlighting of the same lines, which runs on every edit of the line
-  { name := "Markdown highlighting: 100,000 `[`, `![`, `<a` and `\\[` on one line", limitMs := 50,
-    run := fun _ =>
+  { name := "Markdown highlighting: 100,000 `[`, `![`, `<a` and `\\[` on one line",
+    limitMs := strictMs, run := fun _ =>
       (Lang.MarkdownLex.scanLine .text (rep "[![<a\\[" 20000)).1.size },
-  { name := "Markdown highlighting: 20,000 `[a]` without a link", limitMs := 50,
+  { name := "Markdown highlighting: 20,000 `[a]` without a link", limitMs := strictMs,
     run := fun _ => (Lang.MarkdownLex.scanLine .text (rep "[a]" 20000)).1.size },
-  { name := "Markdown highlighting: 10,000 `*a ` and `__a ` without a closer", limitMs := 50,
+  { name := "Markdown highlighting: 10,000 `*a ` and `__a ` without a closer",
+    limitMs := strictMs,
     run := fun _ => (Lang.MarkdownLex.scanLine .text (rep "*a __a " 10000)).1.size },
-  { name := "Markdown highlighting: 400 backtick runs of distinct lengths", limitMs := 50,
+  { name := "Markdown highlighting: 400 backtick runs of distinct lengths", limitMs := strictMs,
     run := fun _ => (Lang.MarkdownLex.scanLine .text
       (String.join ((List.range 400).map fun k => rep "`" (k+1) ++ "a"))).1.size },
   { name := "entities: 100,000 `&#`", run := fun _ =>

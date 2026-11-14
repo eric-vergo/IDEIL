@@ -3,7 +3,7 @@
  * The composed window: the canvas holds a uniform cell grid; the window shows it tile by tile, each tile
  * a block of cells (canvas pixels) drawn at a window point (Lean's `PxLayout.tiles`); without tiles the
  * whole canvas at the origin. Also the text cursor at a point, the scripted window resize, and the
- * sub-point chrome ops (c/ideil_gui_px.c kinds 10-12: rules, glyphs, canvas blocks) placed on device
+ * sub-point chrome ops (c/ideil_gui_pxplay.c kinds 10-12: rules, glyphs, canvas blocks) placed on device
  * pixels. Main thread. C: raylib's DrawTexturePro and DrawRectangleV take structs by value. */
 #ifdef __APPLE__
 #include <math.h>

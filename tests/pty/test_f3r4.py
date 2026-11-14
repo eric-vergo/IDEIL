@@ -15,6 +15,7 @@ repository.
 """
 
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -130,8 +131,13 @@ class F3R4Test(unittest.TestCase):
         self.assertIn("more", rows[23])
         self.assertIn("▼", rows[23])
         self.assertNotIn("Redraw Screen", a.text())
-        # the wheel brings the tail into view
-        self.wheel(a, 25, 10, down=True, n=14)
+        # the wheel brings the tail into view: step until the `▼ … more` mark is gone, however
+        # many entries the menu has (bounded)
+        for _ in range(40):
+            if not re.search(r"▼ \d+ more", a.text().split("\n")[23]):
+                break
+            self.wheel(a, 25, 10, down=True, n=1)
+        self.assertNotRegex(a.text().split("\n")[23], r"▼ \d+ more")
         a.wait_for(r"Redraw Screen")
         rows = a.text().split("\n")
         self.assertIn("▲", rows[0])

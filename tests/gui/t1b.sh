@@ -410,7 +410,28 @@ PY
         echo "t1b: FAIL ($f: $n copies, pid '$pid', file '$(head -1 "$w/proj/ok.lean")', log $w/proj/gui.log)"; fail=1
       elif run tr15_hotexit_restore "$w/proj" "$renv" tests/fixtures/ok.lean; then
         summary="$summary $f:ok"; rm -rf "$w"
-      fi ;;
+      fi
+      # FX-TR2a begin
+      # hotexit-quit also: the close button and the menu's Quit ask when a copy could not be written (a recovery
+      # folder at mode 0500; a file whose name ends in a blank), and the files on disk stay as they were
+      if [ "$f" = hotexit-quit ]; then
+        w="$(mktemp -d /tmp/ideil-t1b-hotexit-nocopy.XXXXXX)"; mkdir -p "$w/proj" "$w/home/recover"
+        chmod 500 "$w/home/recover"; renv="IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_HOME=$w/home"
+        if run tr15_hotexit_nocopy "$w/proj" "$renv" tests/fixtures/ok.lean; then
+          if ! cmp -s tests/fixtures/ok.lean "$w/proj/ok.lean"; then
+            echo "t1b: FAIL ($f nocopy: the file changed)"; fail=1
+          else summary="$summary $f-nocopy:ok"; chmod 700 "$w/home/recover"; rm -rf "$w"; fi
+        else chmod 700 "$w/home/recover"; fi
+        w="$(mktemp -d /tmp/ideil-t1b-hotexit-noname.XXXXXX)"; mkdir -p "$w/proj" "$w/src"
+        cp tests/fixtures/ok.lean "$w/src/notes.lean "; renv="IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_HOME=$w/home"
+        if run tr15_hotexit_noname "$w/proj" "$renv" "$w/src/notes.lean "; then
+          if [ -n "$(ls -A "$w/home/recover" 2>/dev/null)" ]; then
+            echo "t1b: FAIL ($f noname: copies '$(ls -A "$w/home/recover")')"; fail=1
+          else summary="$summary $f-noname:ok"; rm -rf "$w"; fi
+        fi
+      fi
+      # FX-TR2a end
+      ;;
     # TR15 end
     # TR6 begin
     trust)  # SECURITY S-1: a Lake project whose lakefile and Marker.lean write markers when elaborated, in a git

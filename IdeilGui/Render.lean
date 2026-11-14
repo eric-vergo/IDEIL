@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import IdeilGui.Backend
 import Ideil.Rt.TestHooks
 import Ideil.Core.PathFill
+import Ideil.UI.PxFrame
 
 /-!
 # A screen as backend calls
@@ -18,7 +19,9 @@ overhang its cell (`●`, wide symbols), and the old sliver must go. The stored 
 images, pixel chrome, tiles) are sent whole, a clear and then every item, only when they differ from
 the previous frame's (on a repaint: always; the tiles when there are any). `plan` is pure, so the
 stub tests pin the calls; `frame` makes them, after filling the masks of the frame's formulas that
-the backend does not hold (`fillMasks`).
+the backend does not hold (`fillMasks`). A frame that sends its chrome notes what the op store
+holds and dropped (`noteStore`): the probe's `store`, and a count over the run that the stub suite
+requires to stay 0.
 -/
 
 namespace IdeilGui
@@ -224,6 +227,36 @@ def fillMasks (b : Backend) (scr : Screen) : IO Unit := do
         b.memPut m.key px m.w m.h m.dpi
   masksShown.set now
 
+/-- The pool bytes `ops` take in the op store: each string a text, image or mask op copies there
+(a text as `drawOp` sends it), with its terminating zero. -/
+def poolUse (ops : Array ChromeOp) : Nat :=
+  ops.foldl (init := 0) fun n op =>
+    match (ChromeOp.unshift op).2.2 with
+    | .text _ _ t .. => n + (Ideil.Term.Screen.safeText t).utf8ByteSize + 1
+    | .image path .. => n + path.utf8ByteSize + 1
+    | .bitmap key .. => n + key.utf8ByteSize + 1
+    | _ => n
+
+/-- The op store after the last frame that sent its chrome: entries, pool bytes, ops dropped. -/
+initialize storeLast : IO.Ref (Nat × Nat × Nat) ← IO.mkRef (0, 0, 0)
+
+/-- The ops dropped from the op store over the whole run (the stub suite fails unless it is 0). -/
+initialize storeDropped : IO.Ref Nat ← IO.mkRef 0
+
+/-- After `scr`'s chrome was sent: the store's entries, pool bytes and dropped ops as the backend
+reports them (`Backend.chromeStats`), else as a store of `Ideil.UI.PxFrame.opMax` entries and
+`poolMax` bytes would hold them; kept in `storeLast`, the dropped ones added to `storeDropped`. -/
+def noteStore (b : Backend) (scr : Screen) : IO Unit := do
+  let use := Ideil.UI.PxFrame.storeUse scr.chrome
+  let bytes := poolUse scr.chrome
+  let (n, pb, dropC) ← b.chromeStats
+  -- what a store of the C sizes drops: the entries past its last, all of them past the pool's
+  let over := if bytes > Ideil.UI.PxFrame.poolMax then use
+    else use - min use Ideil.UI.PxFrame.opMax
+  let dropped := max dropC over
+  storeLast.set (if n == 0 && pb == 0 then (use, bytes, dropped) else (n, pb, dropped))
+  if dropped > 0 then storeDropped.modify (· + dropped)
+
 /-- Draw one frame of `scr` on `b`, given the previously presented frame. `live` ends it
 with `drawOnly` (a frame drawn from inside a window resize: no pace wait) instead of `endFrame`. -/
 def frame (b : Backend) (prev : Option Screen) (scr : Screen) (live : Bool := false) : IO Unit := do
@@ -235,7 +268,8 @@ def frame (b : Backend) (prev : Option Screen) (scr : Screen) (live : Bool := fa
   if lost && scr.decos.isEmpty && prev.any (!·.decos.isEmpty) then b.decoClear
   if lost && scr.images.isEmpty && prev.any (!·.images.isEmpty) then b.imageClear
   if lost && scr.chrome.isEmpty && prev.any (!·.chrome.isEmpty) then b.chromeClear
-  for op in plan (if lost then none else prev) scr do
+  let ops := plan (if lost then none else prev) scr
+  for op in ops do
     match op with
     | .run c r t st => b.drawRun c r t st
     | .cursor c r => b.drawCursor c r
@@ -247,6 +281,7 @@ def frame (b : Backend) (prev : Option Screen) (scr : Screen) (live : Bool := fa
     | .chrome c => drawChrome b c
     | .tiles ts => b.setTiles ts
     | .cursorPt x y => b.drawCursorPt x y
+  if ops.any (· matches .chromeClear) then noteStore b scr
   if live then b.drawOnly else b.endFrame
 
 end IdeilGui

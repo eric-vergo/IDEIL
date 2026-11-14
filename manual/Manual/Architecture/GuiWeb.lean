@@ -46,25 +46,28 @@ open IdeilGui in
     for n in names do
       let t := "\t" ++ n ++ "\t"
       if (l.splitOn t).length > 1 then
-        IO.println (l.replace "\t" " | ")
+        -- leave out the id: it is the index and moves
+        let f := l.splitOn "\t"
+        IO.println (" | ".intercalate f.dropLast)
 ```
 
 ```leanOutput guiMenuEx
-Edit | Undo | 1z | 30
-Edit | Redo | 3z | 31
-Go | Back | 8- | 112
-Go | Forward | :- | 113
+Edit | Undo | 1z
+Edit | Redo | 3z
+Go | Back | 8-
+Go | Forward | :-
 ```
 
-A key spec is one modifier character — `'0'` plus Cmd 1, Shift 2, Option 4, Control 8 — and the key:
-Cmd-Z, Cmd-Shift-Z, and Go Back's Control-minus and Control-Shift-minus. The labels come from the
-key map ({ref "arch-ui-keymap"}[The Key Map]), so a menu never shows a key that does something
-else. The command menus' key equivalents are *shown only*: the menus' delegate claims none of them,
-so the key still reaches the editor through the window's key events and is handled by the reducer
-in context — Cmd-V in the find bar pastes into the query, not into the text. Chords and the keys
-macOS keeps for itself get no equivalent. The application and Window menus keep their native
-equivalents (Cmd-H, Cmd-Q, Cmd-M), and *About IDEiL* is the native About panel with the bundle's
-Credits.
+The example leaves out the id, which is the entry's position and moves whenever a menu gains an
+entry. A key spec is one modifier character — `'0'` plus Cmd 1, Shift 2, Option 4, Control 8 — and
+the key: Cmd-Z, Cmd-Shift-Z, and Go Back's Control-minus and Control-Shift-minus. The labels come
+from the key map ({ref "arch-ui-keymap"}[The Key Map]), so a menu never shows a key that does
+something else. The command menus' key equivalents are *shown only*: the menus' delegate claims
+none of them, so the key still reaches the editor through the window's key events and is handled
+by the reducer in context — Cmd-V in the find bar pastes into the query, not into the text. Chords
+and the keys macOS keeps for itself get no equivalent. The application and Window menus keep their
+native equivalents (Cmd-H, Cmd-Q, Cmd-M), and *About IDEiL* is the native About panel with the
+bundle's Credits.
 
 # Dialogs and Documents
 %%%
