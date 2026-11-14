@@ -28,6 +28,9 @@ Run from `LeanTests/Engine.lean`'s `main` (`ideil-engine-test`):
 Priorities are read with `ps -M` (each thread's current priority: at most its base priority,
 lower for a thread that used CPU), so the checks compare against bounds between the classes'
 priorities (background 4, utility 20, default 31, user-initiated 37) rather than exact values.
+The bounds hold only for a run at nice 0: started at a raised level (a shell's background job)
+the module checks that first and fails that one check, with the reason, instead of reading
+priorities that are off by a different amount per class (`niceLevel`).
 Parts 1 and 2 use only APIs that existed before the classes (`Build.startResidentBuild`,
 `Supervised.create`, the engine's status label) apart from `setParked`, which the parent commit
 did not have; part 1 fails there.
@@ -48,6 +51,15 @@ def priorities (pid : Nat) : IO (Array Nat) := do
       if t.length ≥ 2 && (t.back.isUpper) && (t.dropEnd 1).all Char.isDigit then
         (t.dropEnd 1).toString.toNat?
       else none
+
+/-- This process's nice level (`ps -o nice=`; 0 when it cannot be read). A shell's background job
+runs at 5 under zsh's `BG_NICE`, and a raised level lowers the readings of some classes and not of
+others (user-initiated's 37 reads 32 at nice 5, the default class's 31 stays), so no offset
+corrects it. -/
+def niceLevel : IO Nat := do
+  let some o ← Ideil.Rt.IO.run { cmd := "/bin/ps", args := #["-o", "nice=", "-p",
+      toString (← IO.Process.getPID)] } | return 0
+  return o.stdout.trimAscii.toString.toNat?.getD 0
 
 /-- Poll `priorities pid` every 50 ms for up to `ms` until `ok` holds for them; the last
 reading. -/
@@ -140,8 +152,13 @@ def afterFix (check : Check) : IO Unit := do
   check "SpawnClass: the park signals are SIGUSR1 and SIGUSR2 (macOS)"
     (Ideil.Rt.Qos.parkSignal true == 30 && Ideil.Rt.Qos.parkSignal false == 31) ""
 
-/-- Every check of the module. -/
+/-- Every check of the module; at a raised nice level only the check that says so. -/
 def run (check : Check) : IO Unit := do
+  let n ← niceLevel
+  check "SpawnClass: the checks run at nice 0" (n == 0)
+    s!"this run is at nice {n} (a shell's background job: zsh's BG_NICE), at which the priorities \
+      read are off; run it in the foreground or after `setopt no_bg_nice`"
+  if n != 0 then return
   behaviour check
   afterFix check
 
