@@ -115,6 +115,23 @@ def treeKey (s : State) (k : Key) : Option (State × Array Cmd) :=
     | none => some (s, #[])
   | _ => none
 
+/-- The tree's view in points with pixel chrome, `(top, bottom)`: from under the side bar's title
+to the side bar card's bottom less the OUTLINE section; `none` without pixel geometry. -/
+def treeView (s : State) (l : Layout := layout s) : Option (Nat × Nat) := do
+  let p ← l.px
+  let orc := Chrome.outlineRect s l
+  let outl := if orc.isEmpty then 0 else FileTree.headerPt + (orc.h - 1) * VsM.rowH
+  let top := p.sidebar.y + 1 + VsM.paneTitleH
+  let bottom := p.sidebar.y + p.sidebar.h - min (p.sidebar.y + p.sidebar.h) 1
+  return (top, max top (bottom - min bottom outl))
+
+/-- The tree's deepest position with pixel chrome, as `(row, points into it)`: the last row at the
+bottom of the tree's view (`treeView`), as VS Code's tree ends; `none` without pixel geometry. -/
+def treeDeepest (s : State) (l : Layout := layout s) : Option (Nat × Nat) := do
+  let (top, bottom) ← s.treeView l
+  let rs := s.tree.rows
+  return RowScroll.maxOf (FileTree.rowPt rs) rs.size (bottom - top)
+
 /-- Mouse over the sidebar: a left press on a row selects it and acts like Enter (directories
 toggle, files open); the wheel scrolls the rows. `none`: not ours (the border drag and the
 other panes stay with `mouseEvent`). -/
@@ -157,16 +174,7 @@ def treeMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
       -- in the terminal by rows
       if s.pxGeom.isSome then
         let (d, s) := s.wheelRows .tree m Wheel.unitsPerPt
-        -- the deepest position: the last row at the bottom of the tree's view (the side bar card
-        -- over the OUTLINE section), as VS Code's tree ends
-        let (mx, mxSub) := match l.px with
-          | some p =>
-            let orc := Chrome.outlineRect s l
-            let outl := if orc.isEmpty then 0 else FileTree.headerPt + (orc.h - 1) * VsM.rowH
-            let top := p.sidebar.y + 1 + VsM.paneTitleH
-            let bottom := p.sidebar.y + p.sidebar.h - min (p.sidebar.y + p.sidebar.h) 1
-            RowScroll.maxOf (FileTree.rowPt rs) n (bottom - min bottom (top + outl))
-          | none => (mx, 0)
+        let (mx, mxSub) := (s.treeDeepest l).getD (mx, 0)
         let (scroll, scrollSub) :=
           RowScroll.move (FileTree.rowPt rs) mx s.tree.scroll s.tree.scrollSub d mxSub
         some ({ s with tree := { s.tree with scroll, scrollSub } }, #[]) else

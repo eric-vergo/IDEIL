@@ -463,7 +463,7 @@ def problemJump (s : State) (i : Nat) : State × Array Cmd :=
   match s.problems[i]? with
   | none => (s, #[])
   | some p =>
-    let s := { s with panel := s.panel.select i s.problems.size s.panelBody }
+    let s := { s with panel := s.panelSelect i s.problems.size s.panelBody }
     if p.path.toString.isEmpty then s.say p.row else
     let (s', cs) := s.pushNav.jumpToLoc ⟨p.path, p.pos⟩
     (s'.withMessage p.row, cs)
@@ -490,7 +490,7 @@ def searchJump (s : State) (i : Nat) : State × Array Cmd :=
   match s.panel.search.hits[i]? with
   | none => (s, #[])
   | some h =>
-    let s := { s with panel := s.panel.select i s.panel.search.hits.size s.panelBody }
+    let s := { s with panel := s.panelSelect i s.panel.search.hits.size s.panelBody }
     let path :=
       ((s.allDocs.find? fun d => Path.absOf d.doc.path s.tree.cwd == h.path).map (·.doc.path)).getD
       h.path
@@ -502,7 +502,7 @@ def auditJump (s : State) (i : Nat) : State × Array Cmd :=
   match s.panel.auditRows[i]? with
   | none => (s, #[])
   | some r =>
-    let s := { s with panel := s.panel.select i s.panel.auditRows.size s.panelBody }
+    let s := { s with panel := s.panelSelect i s.panel.auditRows.size s.panelBody }
     match r.pos with
     | none => s.say r.text
     | some pos =>
@@ -523,7 +523,7 @@ def sorryJump (s : State) (i : Nat) : State × Array Cmd :=
   match s.panel.sorryRows[i]? with
   | none => (s, #[])
   | some r =>
-    let s := { s with panel := s.panel.select i s.panel.sorryRows.size s.panelBody }
+    let s := { s with panel := s.panelSelect i s.panel.sorryRows.size s.panelBody }
     match r.pos with
     | none => s.say r.text
     | some pos => let (s', cs) := s.jumpAbs r.path pos; (s'.withMessage r.text, cs)
@@ -576,7 +576,7 @@ def panelKey (s : State) (k : Key) : Option (State × Array Cmd) :=
       let n := s.panelListSize
       let body := s.panelBody
       let to (i : Int) : Option (State × Array Cmd) :=
-        some ({ s with panel := s.panel.select (Int.toNat (max 0 i)) n body }, #[])
+        some ({ s with panel := s.panelSelect (Int.toNat (max 0 i)) n body (part := false) }, #[])
       match k with
       | .up => to (Int.ofNat sel - 1)
       | .down => to (Int.ofNat sel + 1)
@@ -649,7 +649,7 @@ def findPanelMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
         if m.row < top then some ({ s with focus := .panel }, #[]) else
         let k := sc + (m.row - top)
         if k ≥ n then some ({ s with focus := .panel }, #[]) else
-        let s := { s with panel := s.panel.select k n body, focus := .panel }
+        let s := { s with panel := s.panelSelect k n body, focus := .panel }
         -- one click jumps, on the Search tab as on every list tab
         some (let (s', c) := s.panelListEnter; ({ s' with focus := .editor }, c))
       | _ => none

@@ -50,7 +50,7 @@ done
 out="${out:-/tmp/ideil-gui-smoke.$(basename "$root")}"
 mkdir -p "$out"
 # the flows in report order (the serial run's order); FIRST: the longest, started first
-FLOWS="qa_smoke quickpick image lang m1_math math_store math_masks m2_math m2_markdown m2_verso m2_error a4_resize welcome palette_mru markdown session theme th12_slots split chrome_v3 web_view blueprint_build open_docs scratchpad dialogs targets menus input_picks sorry_tracker outline_external web_tab split_blueprint web_fail blueprint_fresh v5_popups v5_tabs v5_zoom v5_pages v6_infoview v6_pages v6_1x v7_tree v7_split v7_image v7_theme th9_pair th8_import th8_export a3_find a3_web d1_help docs_button point_layout nav_external other_toolchain worker_kill toolchain_back"
+FLOWS="qa_smoke quickpick image lang m1_math math_store math_masks m2_math m2_markdown m2_verso m2_error a4_resize welcome palette_mru markdown session theme th12_slots split chrome_v3 web_view blueprint_build open_docs scratchpad dialogs targets menus input_picks sorry_tracker outline_external web_tab split_blueprint web_fail blueprint_fresh v5_popups v5_tabs v5_zoom v5_pages v6_infoview v6_pages v6_1x v7_tree v7_split v7_image v7_theme th9_pair th8_import th8_export a3_find a3_web d1_help docs_button point_layout nav_external other_toolchain worker_kill toolchain_back scrollbar_points"
 T1B="$(sed -n 's/^flows="\${\*:-\(.*\)}"$/\1/p' tests/gui/t1b.sh)"
 FIRST="t1b_web t1b_fresh t1b_infoview t1b_chrome t1b_noper blueprint_fresh t1b_outline web_tab d1_help"
 
@@ -497,6 +497,16 @@ else
   echo "gui-smoke: toolchain_back SKIP ($ttc not installed)"
 fi
 # FX-ENb end
+;;
+scrollbar_points)  # the editor's and the Explorer's scroll bars dragged and pressed in points
+# FX-FE2b begin: tests/gui/scrollbar_editor_mouse.txt on a copy of tests/fixtures/big5k.lean, then
+# tests/gui/scrollbar_tree_mouse.txt on a folder of 200 files (no file open)
+wSp="$(mktemp -d /tmp/ideil-scrollbar-points.XXXXXX)"; mkdir -p "$wSp/tree"
+for i in $(seq -f "%03g" 1 200); do echo "def f$i := $i" >"$wSp/tree/f$i.lean"; done
+rSp="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off" bash scripts/gui-drive.sh tests/gui/scrollbar_editor_mouse.txt tests/fixtures/big5k.lean)" && res="$res"$'\n'"$rSp" || { echo "$rSp"; echo "gui-smoke: FAIL (tests/gui/scrollbar_editor_mouse.txt)"; rm -rf "$wSp"; exit 1; }
+rSp="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_NOFILE=1 GUI_DRIVE_WORK="$wSp/work" GUI_DRIVE_CWD="$wSp/tree" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off" bash scripts/gui-drive.sh tests/gui/scrollbar_tree_mouse.txt)" && res="$res"$'\n'"$rSp" || { echo "$rSp"; echo "gui-smoke: FAIL (tests/gui/scrollbar_tree_mouse.txt)"; rm -rf "$wSp"; exit 1; }
+rm -rf "$wSp"; res="$res"$'\n'"scrollbar_points: the editor's and the Explorer's thumbs follow the pointer"
+# FX-FE2b end
 ;;
 t1b_*)  # WP5-T1b: one behaviour-asserting flow of tests/gui/t1b.sh (each check is an `expect` step)
 rT1b="$(bash tests/gui/t1b.sh "$out" "${1#t1b_}")" && res="$rT1b" || { echo "$rT1b" | tail -20; echo "gui-smoke: FAIL (tests/gui/t1b.sh ${1#t1b_})"; exit 1; }
