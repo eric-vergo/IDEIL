@@ -1,0 +1,5 @@
+round,agent_hours_classified,"verification (build, tests, gates, docs build) hours","verification (build, tests, gates, docs build) share","model (reading results, thinking, writing) hours","model (reading results, thinking, writing) share","waiting (locks, gate places, background jobs) hours","waiting (locks, gate places, background jobs) share",measuring hours,measuring share,"git, merging, set-up hours","git, merging, set-up share",editing and reading files by tool hours,editing and reading files by tool share,other tools hours,other tools share,"idle (between turns, under 30 min) hours","idle (between turns, under 30 min) share",blocked by the power loss hours,blocked by the power loss share
+R4,18.4,4.2,0.226,7.0,0.38,1.6,0.088,0.0,0.002,0.1,0.004,0.5,0.029,0.3,0.015,4.7,0.255,0.0,0.0
+R5,46.1,13.3,0.288,13.9,0.301,7.2,0.157,0.3,0.006,0.5,0.011,1.1,0.023,1.0,0.022,8.8,0.191,0.0,0.0
+R6,84.6,27.7,0.328,29.3,0.347,10.1,0.119,1.4,0.016,1.7,0.02,2.5,0.029,2.4,0.028,9.6,0.113,0.0,0.0
+R7,321.4,140.7,0.438,106.9,0.333,25.0,0.078,6.8,0.021,8.3,0.026,8.3,0.026,10.4,0.032,4.6,0.014,10.4,0.032
