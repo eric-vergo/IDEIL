@@ -174,23 +174,33 @@ know them skips them as comments. {name}`Ideil.Project.ThemeFile.toText` writes 
 full, as without a recipe, then the recipe's lines; {name}`Ideil.Project.ThemeFile.ofText` reads
 both into {name}`Ideil.Project.ThemeFile.Contents`. The slot lines stay authoritative: a slot line
 that disagrees with what the recipe derives becomes an override and its slot is listed as edited
-outside ({name}`Ideil.Project.ThemeFile.reconcile`). A `#@` line that is too long, holds a control,
+outside ({name}`Ideil.Project.ThemeFile.reconcile`), unless the file's last `#@` line, the digest
+line `#@ digest = <slots> <recipe>` ({name}`Ideil.Project.ThemeFile.digestLine`: a 64-bit FNV-1a
+digest of the slot colours and one of the recipe lines as Save wrote them), shows that only the
+recipe lines were edited by hand: then the recipe wins, the theme is derived from it and nothing
+becomes an override (`Contents.recipeEdited`); when both sides changed the slot lines win and the
+launch message says both were edited (`Contents.bothEdited`). A file without the line, or with one
+that is not understood, loads as if a slot line had been edited. A `#@` line that is too long, holds a control,
 direction-changing or invisible character ({name}`Ideil.Project.ThemeFile.hostileChar`), comes past
 the line cap or is not understood is rejected by its number, and the rest of the file still loads;
 without the `#@ recipe 1` line a file has no recipe and its `#@` lines are plain comments.
 What is saved: the designer's Save ({name}`Ideil.Project.ThemeFile.saveHome` with the designer's
 recipe) writes the slot lines and the whole recipe (seeds of both modes, controls, the overrides of
-both modes, pins, links, both names, the radius); *Preferences: Save Theme* outside the designer
-({name}`Ideil.Project.ThemeFile.save`) writes the slot lines and keeps the file's recipe only when
-the file's slot lines are already the theme's ({name}`Ideil.Project.ThemeFile.keptRecipe`), so a
-theme never opened in the designer gets no recipe. Start-up reads the slot lines only, as before;
-the recipe is read when the designer opens.
+both modes, pins, links, both names, the radius) and the digest line; *Preferences: Save Theme*
+outside the designer writes the same: the designer's recipe when a designer tab holds one
+(`State.designerRecipe?`), else the recipe the designer would open with and save
+({name}`Ideil.Project.ThemeFile.saveRecipeFor`, through {name}`Ideil.Project.ThemeFile.save`: the
+file's own recipe when its slot lines are the theme's, else a fit, off the main thread). Start-up
+reads the theme file once, through the bounded reader ({name}`Ideil.Project.ThemeFile.atLaunch`:
+the start theme, the Custom entry, whether the pair follows the appearance,
+{name}`Ideil.Project.ThemeFile.followOfText`, and the launch message); the recipe is read when the
+designer opens.
 Two `#@` lines are new with the pair: `#@ pair = on` (both modes designed) and `#@ follow = on`
 (the pair follows the macOS appearance); a recipe of one mode writes neither, so its file is
 byte for byte as before. When the theme in use is the file's pair in the mode it was not saved in,
 the designer takes the file's recipe in that mode ({name}`Ideil.Project.ThemeFile.designerRecipe`),
-and a file whose pair follows starts following at launch
-({name}`Ideil.Project.ThemeFile.loadFollow`; the file is derived only when its lines say so).
+and a file whose pair follows starts following at launch (from `atLaunch`; the file is derived
+only when its lines say so).
 {name}`Ideil.UI.ThemeRules.failuresOnTab` counts the declared pairs below their target per designer
 page.
 
@@ -302,7 +312,10 @@ with the edited theme, draws it with the app's own `render`, decodes it with the
 cache ({name}`Ideil.UI.ThemePreview.Cache`, plain data that names no `State`; the built scene is
 reached through closures, {name}`Ideil.UI.ThemePreview.Port`). Drawing copies the cached cells,
 palette-relative colours kept, and underlines the selection's reach: the elements that change when
-it alone is nudged. Two pure jobs run off the main thread: `AppJob.themeOwner` decodes the visible
+it alone is nudged, which are those of the selection's channels and of the values that follow them
+through links ({name}`Ideil.UI.ThemePreview.reachChannels`, from
+{name}`Ideil.UI.ThemeRecipe.readsCh` and {name}`Ideil.UI.ThemeRecipe.followers`; the reach's key
+records them, `ReachKey.follow`). Two pure jobs run off the main thread: `AppJob.themeOwner` decodes the visible
 scene's owner column, merged only into a map of the same shape while its owner key is current, and
 `AppJob.themeProbe` measures the pairs of every scene at the reference size of the front end in
 use, kept while their probe keys are current. A colour edit that changes neither key re-scores every
@@ -347,6 +360,18 @@ A click on the preview selects the slot that controls the element (its owner; be
 answers, the slot whose value is drawn); `g` selects the value it follows. Edits change the theme's
 recipe ({ref "arch-ui-themes-recipes"}[Recipes]) and re-derive only the slots they can reach
 ({name}`Ideil.UI.ThemeEditor.rederive`).
+Two more jobs keep the slow designer keys off the main thread, and every theme job's work runs
+inside its task (`IO.lazyPure`), never in the step that starts it. `AppJob.themeWork` runs
+{name}`Ideil.UI.ThemeRecipe.work`: `pairUp` and a whole derive for the edits
+{name}`Ideil.UI.ThemeRecipe.heavy` names (the Mode switch, generating the other mode, Follow macOS,
+the contrast level); `ThemeEditorState.work?` holds the edit being prepared, `State.startWork`
+starts it, `drainPending` applies the keys pressed meanwhile in order after its answer, and
+`workMsg` drops a stale answer by `workKey`. `AppJob.themeMap`
+({name}`Ideil.UI.ThemePreview.runMap`) decodes the value probe off the main thread for a scene not
+shown yet or after a value-key change: the preview is drawn at once (`Cache.mapPending`), the
+answer is taken by `mapDigest` (`ThemeEditorState.mapWant?`, `mapMsg`), and a press made meanwhile
+is kept (`pickWant?`, made by `State.pickPending`) and selects when the map arrives.
+
 The recipe comes from a third job, `AppJob.themeRecipe`, which `kick` issues when the designer
 shows a theme without a current recipe: the runner reads the theme file's recipe when the theme in
 use is the file's ({name}`Ideil.Project.ThemeFile.designerRecipe`, one derive to reconcile it with
@@ -538,7 +563,12 @@ flags, op geometry, text and tiles ({name}`Ideil.UI.Paint.shapeError?`).
 decodes to its slot channel and is accepted only if the real value of that channel, resolved as the
 GUI backend resolves it, reproduces the real element (substitution); otherwise the element is a
 known site ({name}`Ideil.UI.Paint.KnownSite`: the tab hover tint, the hover's lightened band, the
-scroll slider's unblend, translucent ops, shadows, constants, the terminal program's colours). In
+scroll slider's unblend, translucent ops, shadows, constants, the terminal program's colours, and
+`readable`: the white or black a control's text gets when the theme gives it no text colour,
+{name}`Ideil.UI.ThemePalette.controlText` choosing by {name}`Ideil.UI.ThemePalette.readableOn` and
+`controlRatio`). The surface of an outline drawn apart from the fill under its centre is what lies
+under the middle of its left edge, and a frame's line is judged on the cell under the middle of its
+left edge. In
 the GUI the colours are resolved with the backend's palette, which lives in the UI core for this
 ({name}`Ideil.UI.ThemePalette.ofTheme`, {name}`Ideil.Term.Screen.resolve`); the terminal compares
 colours as they are, its own palette unknown. {name}`Ideil.UI.Paint.decodeOwners` names the owner,
