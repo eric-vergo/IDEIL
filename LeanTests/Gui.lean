@@ -160,6 +160,7 @@ import LeanTests.StringSequences
 import LeanTests.SettingsFiles
 -- FX-FE1b begin
 import LeanTests.SmartCase
+import LeanTests.SymbolTiming
 -- FX-FE1b end
 
 /-!
@@ -294,6 +295,9 @@ with the exit code; `none` otherwise. -/
 def fxFe1bOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
   if (← IO.getEnv "IDEIL_FXFE1B_ONLY").isNone then return none
   LeanTests.SmartCase.run ck
+  LeanTests.SymbolTiming.run ck
+  WorkspaceSymbols.run ck
+  LeanTests.GoalTiming.run ck
   ResizeScroll.run ck
   WheelTests.run ck
   R6A3Regex.run ck
@@ -1215,6 +1219,7 @@ def main : IO UInt32 := units% do
   WorkspaceSymbols.timing ck  -- a timing unit: ranking an answer on the main thread
   -- FX-FE1b begin
   LeanTests.SmartCase.run ck  -- smart case and the capitals outside ASCII
+  LeanTests.SymbolTiming.run ck  -- when Go to Symbol in Workspace asks and shows
   -- FX-FE1b end
   -- FE16 end
   -- PV4 begin

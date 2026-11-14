@@ -995,6 +995,7 @@ test_libs
   -- FX3 end
   -- FX-FE1b begin
   | SmartCaseTests SmartCase  -- smart case and the capitals outside ASCII
+  | SymbolTimingTests SymbolTiming  -- when Go to Symbol in Workspace asks and shows
   -- FX-FE1b end
   -- TH4 begin
   | ThFileTests ThFile  -- the recipe in theme.conf: reader, writer, hostile #@ lines
