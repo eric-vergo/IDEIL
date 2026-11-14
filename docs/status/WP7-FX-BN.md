@@ -71,7 +71,13 @@ DM3, FX-PV: merged (`/tmp/ideil-merged/`). Sources: `/tmp/ideil-qa/QA-BN-result.
 - [x] 9. (item 7) Update names the book's open tabs with unsaved changes (`State.dirtyUnder` on the
       download's folder, `Library.dirtyLine`: up to three names, then a count; "the tab keeps
       them, and Save asks before it writes over the new copy"). Library 75/0 (+2).
-- [ ] 10. Light gate; main merged; digests re-recorded.
+- [x] 10. Main (`5746ce81`, FX-ACC and FX-THb landed) merged; conflicts in Gui.lean, lakefile,
+      BUGS.md, PURITY.md, gui-flow-check.py kept both sides; NonLean chapter regenerated; the
+      handover's self-test folded into FX-ACC's `accept.sh --selftest`. Under pixel chrome the
+      Verify report is no longer broken by characters before the pixel wrap (`pixelWidth`); hidden
+      shots of a fresh `--no-docs` test bundle at 700×450 and 1280×800 show the whole report,
+      the table lined up, the small window scrolling. Gate on the merged head: see the result.
+      Digests: hit digests, TH14 (229/0) and TH15 (27/0) pass unchanged: nothing to re-record.
 
 ## Notes
 
