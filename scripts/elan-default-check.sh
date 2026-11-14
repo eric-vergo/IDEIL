@@ -53,11 +53,11 @@ chmod 0555 "$s/toolchains" "$s/bin"; chmod 0444 "$s/settings.toml"
 touch "$s/start"; sleep 1
 # PATH without the real ELAN_HOME's folders: only the scratch one can be reached
 path="$(printf '%s' "$PATH" | tr ':' '\n' | grep -v -F "$real" | paste -sd: -)"
+dead="http://127.0.0.1:9"  # the discard port: a proxy that refuses every connection
 # under <cmd...>: run it with the scratch ELAN_HOME and that PATH, nothing pinned beforehand, and the
 # network denied to every program that honours the proxy variables (elan's downloads do): they point at
 # the discard port of this machine, so a fetch fails at once and loudly instead of using the connection
 # (the read-only folders alone would stop an install only after its download)
-dead="http://127.0.0.1:9"
 under() {
   env -u IDEIL_SUITE_TOOLCHAIN -u IDEIL_SUITE_TOOLCHAIN_DIR -u ELAN_TOOLCHAIN -u LEAN_SYSROOT -u NO_PROXY \
     -u no_proxy HTTPS_PROXY="$dead" https_proxy="$dead" HTTP_PROXY="$dead" http_proxy="$dead" \
