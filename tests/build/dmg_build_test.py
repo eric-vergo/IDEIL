@@ -1,0 +1,317 @@
+#!/usr/bin/env python3
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+"""The designed disk image, built by `scripts/dmg-build.sh` (the code path of `bundle-app.sh --dmg`)
+around a small stand-in app, so the test needs no 700 MB bundle.
+
+The stand-in is a signed folder `IDEiL.app` with an Info.plist, a two-line executable and the app
+icon. The test builds the image through `dmg-build.sh build`, then checks the shipped (compressed,
+read-only) image on its own, without the script's check: the format and the file system, exactly the
+expected items, the link, the hidden picture equal to a fresh render of the art for that version
+and architecture, the hidden volume icon equal to the app's with the custom-icon bit set, the layout
+read back by `scripts/dmg-layout-read.py` with the design's arguments, and the `.sha256` file. Then
+planted faults, each in its own copy of the image (a moved icon, the picture missing, the volume
+icon missing, the custom-icon bit cleared, an extra visible file, the read-write form), must each be
+reported by `dmg-build.sh check`; a step failing while the image is attached must leave nothing
+attached and no scratch behind; `bundle-app.sh --dmg` must keep refusing the test build.
+
+Every attach is under a scratch folder in /tmp with `-nobrowse -noautoopen`; nothing is opened in
+Finder and nothing is scripted. Needs macOS with hdiutil, tiffutil and Pillow (for the art).
+
+Python like the layout writer's test (`tests/build/dmg_layout_test.py`); a test tool, nothing of it
+ships.
+
+Usage: python3 -I tests/build/dmg_build_test.py
+"""
+
+import os
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+
+sys.dont_write_bytecode = True
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+BUILD = os.path.join(ROOT, "scripts", "dmg-build.sh")
+READER = os.path.join(ROOT, "scripts", "dmg-layout-read.py")
+WRITER = os.path.join(ROOT, "scripts", "dmg-layout.py")
+ART = os.path.join(ROOT, "scripts", "dmg-art.py")
+ICNS = os.path.join(ROOT, "mac", "IDEiL.icns")
+LAYOUT = ["--window", "640x400", "--icon-size", "128", "--text-size", "14",
+          "--item", "IDEiL.app=170,168", "--item", "Applications=470,168",
+          "--background", ".background/background.tiff"]
+VERSION, ARCH = "9.8.7", "arm64"
+ITEMS = [".DS_Store", ".VolumeIcon.icns", ".background", "Applications", "IDEiL.app"]
+CASES = []
+WORK = tempfile.mkdtemp(prefix="ideil-dmg-test.", dir="/tmp")
+IMG = os.path.join(WORK, "out", f"IDEiL-{VERSION}-{ARCH}.dmg")
+
+
+def case(fn):
+    """Register a test case (run in the order defined)."""
+    CASES.append(fn)
+    return fn
+
+
+def check(cond, what):
+    """Fail the current case with `what` unless `cond`."""
+    if not cond:
+        raise AssertionError(what)
+
+
+def run(*args, env=None, cwd=ROOT):
+    """Run a command; the CompletedProcess with its output as text."""
+    return subprocess.run(list(args), capture_output=True, text=True, env=env, cwd=cwd)
+
+
+def attached_under(folder):
+    """The mount points `hdiutil info` lists under `folder`."""
+    real = os.path.realpath(folder)
+    out = run("hdiutil", "info").stdout
+    return [ln for ln in out.splitlines() if real in ln or folder in ln]
+
+
+class Mounted:
+    """An image attached at a scratch mount point (read-only unless `rw`), detached on exit."""
+
+    def __init__(self, img, mnt, rw=False):
+        """Remember what to attach and where."""
+        self.img, self.mnt, self.rw = img, mnt, rw
+
+    def __enter__(self):
+        """Attach, never browsed or opened; the mount point."""
+        os.makedirs(self.mnt, exist_ok=True)
+        opts = ["-noverify"] if self.rw else ["-readonly"]
+        p = run("hdiutil", "attach", "-quiet", "-nobrowse", "-noautoopen", *opts,
+                "-mountpoint", self.mnt, self.img)
+        check(p.returncode == 0, f"attach {self.img}: {p.stderr}")
+        return self.mnt
+
+    def __exit__(self, *exc):
+        """Detach (forced when the plain detach fails)."""
+        if run("hdiutil", "detach", "-quiet", self.mnt).returncode != 0:
+            run("hdiutil", "detach", "-quiet", "-force", self.mnt)
+
+
+def stand_in(folder):
+    """A small signed `IDEiL.app` in `folder`: Info.plist, an executable script, the app icon."""
+    app = os.path.join(folder, "IDEiL.app")
+    for d in ("MacOS", "Resources"):
+        os.makedirs(os.path.join(app, "Contents", d))
+    with open(os.path.join(ROOT, "mac", "Info.plist"), encoding="utf-8") as f:
+        plist = f.read().replace("@VERSION@", VERSION)
+    with open(os.path.join(app, "Contents", "Info.plist"), "w", encoding="utf-8") as f:
+        f.write(plist)
+    exe = os.path.join(app, "Contents", "MacOS", "IDEiL")
+    with open(exe, "w", encoding="utf-8") as f:
+        f.write("#!/bin/sh\nexit 0\n")
+    os.chmod(exe, 0o755)
+    shutil.copy(ICNS, os.path.join(app, "Contents", "Resources", "IDEiL.icns"))
+    p = run("codesign", "--force", "--sign", "-", app)
+    check(p.returncode == 0, f"codesign the stand-in: {p.stderr}")
+    return app
+
+
+def hidden(path):
+    """The UF_HIDDEN flag is set on `path`."""
+    return bool(os.lstat(path).st_flags & stat.UF_HIDDEN)
+
+
+def finder_flags(path):
+    """The Finder flags (bytes 8 and 9 of com.apple.FinderInfo) of `path`, 0 when absent."""
+    p = run("xattr", "-px", "com.apple.FinderInfo", path)
+    raw = bytes.fromhex(p.stdout.replace(" ", "").replace("\n", "")) if p.returncode == 0 else b""
+    return int.from_bytes(raw[8:10], "big") if len(raw) == 32 else 0
+
+
+def fresh_tiff():
+    """The art for VERSION and ARCH rendered now and joined into one TIFF, as the build does."""
+    art = os.path.join(WORK, "art")
+    os.makedirs(art, exist_ok=True)
+    p = run(sys.executable, "-I", "-B", ART, art, "--version", VERSION, "--arch", ARCH)
+    check(p.returncode == 0, f"dmg-art.py: {p.stderr}")
+    tiff = os.path.join(WORK, "fresh.tiff")
+    p = run("tiffutil", "-cathidpicheck", os.path.join(art, "dmg-background.png"),
+            os.path.join(art, "dmg-background@2x.png"), "-out", tiff)
+    check(p.returncode == 0, f"tiffutil: {p.stderr}")
+    return tiff
+
+
+@case
+def refuses_test_build():
+    """`bundle-app.sh --dmg` refuses the test build before building anything."""
+    p = run("bash", os.path.join(ROOT, "scripts", "bundle-app.sh"), "--test", "--dmg")
+    check(p.returncode == 2, f"exit {p.returncode}: {p.stdout}{p.stderr}")
+    check("only the product goes into a disk image" in p.stderr, p.stderr)
+
+
+@case
+def builds():
+    """The build succeeds on the stand-in, checks its image and writes a matching .sha256."""
+    app = stand_in(os.path.join(WORK, "app"))
+    env = dict(os.environ, IDEIL_DMG_SCRATCH=os.path.join(WORK, "scratch"))
+    os.makedirs(env["IDEIL_DMG_SCRATCH"])
+    p = run("bash", BUILD, "build", app, IMG, "--version", VERSION, "--arch", ARCH, env=env)
+    check(p.returncode == 0, f"build exit {p.returncode}: {p.stdout}{p.stderr}")
+    check("check: PASS" in p.stdout, p.stdout)
+    p = run("shasum", "-a", "256", "-c", os.path.basename(IMG) + ".sha256", cwd=os.path.dirname(IMG))
+    check(p.returncode == 0, f"shasum -c: {p.stdout}{p.stderr}")
+    check(os.listdir(env["IDEIL_DMG_SCRATCH"]) == [], "the build left scratch behind")
+    check(attached_under(WORK) == [], f"left attached: {attached_under(WORK)}")
+
+
+@case
+def shipped_image():
+    """The shipped image, checked here without the build script's own check."""
+    info = run("hdiutil", "imageinfo", IMG).stdout
+    check("Format: UDZO" in info.splitlines(), "not UDZO")
+    check(any(ln.strip() == "HFS+:" for ln in info.splitlines()), "no HFS+ volume")
+    tiff = fresh_tiff()
+    with Mounted(IMG, os.path.join(WORK, "ro")) as m:
+        check(sorted(os.listdir(m)) == ITEMS, f"items {sorted(os.listdir(m))}")
+        check(os.readlink(os.path.join(m, "Applications")) == "/Applications", "the link")
+        p = run("diskutil", "info", m)
+        names = [ln.split(":", 1)[1].strip() for ln in p.stdout.splitlines()
+                 if ln.strip().startswith("Volume Name:")]
+        check(names == ["IDEiL"], f"volume name {names}")
+        bg = os.path.join(m, ".background", "background.tiff")
+        check(hidden(os.path.join(m, ".background")), ".background not hidden")
+        with open(bg, "rb") as a, open(tiff, "rb") as b:
+            check(a.read() == b.read(), "the picture is not the art for this version")
+        out = run("tiffutil", "-info", bg).stdout
+        check(out.count("Image Width:") == 2 and "Image Width: 1280 Image Length: 800" in out,
+              "not a two-image Retina TIFF")
+        icon = os.path.join(m, ".VolumeIcon.icns")
+        check(hidden(icon), ".VolumeIcon.icns not hidden")
+        with open(icon, "rb") as a, open(ICNS, "rb") as b:
+            check(a.read() == b.read(), "the volume icon is not the app icon")
+        check(finder_flags(m) & 0x0400, "the volume's custom-icon bit is not set")
+        p = run(sys.executable, "-I", "-B", READER, os.path.join(m, ".DS_Store"), "--volume", m,
+                *LAYOUT)
+        check(p.returncode == 0 and "PASS" in p.stdout, f"reader: {p.stdout}{p.stderr}")
+
+
+def planted(name, mutate, expect):
+    """A copy of the image with `mutate(mount)` applied, re-compressed; `check` must report `expect`."""
+    d = os.path.join(WORK, name)
+    os.makedirs(d)
+    rw, ro = os.path.join(d, "rw.dmg"), os.path.join(d, "IDEiL.dmg")
+    p = run("hdiutil", "convert", "-quiet", IMG, "-format", "UDRW", "-o", rw)
+    check(p.returncode == 0, f"convert: {p.stderr}")
+    if mutate is not None:
+        with Mounted(rw, os.path.join(d, "mnt"), rw=True) as m:
+            mutate(m)
+        p = run("hdiutil", "convert", "-quiet", rw, "-format", "UDZO", "-o", ro)
+        check(p.returncode == 0, f"convert: {p.stderr}")
+    env = dict(os.environ, IDEIL_DMG_SCRATCH=d)
+    p = run("bash", BUILD, "check", ro if mutate is not None else rw, env=env)
+    check(p.returncode == 1, f"{name}: check exit {p.returncode}: {p.stdout}{p.stderr}")
+    check(expect in p.stdout, f"{name}: '{expect}' not in: {p.stdout}{p.stderr}")
+    check(attached_under(d) == [], f"{name}: left attached")
+
+
+def moved_icon(m):
+    """Rewrite the layout with IDEiL.app one point to the right."""
+    args = [a.replace("IDEiL.app=170,168", "IDEiL.app=171,168") for a in LAYOUT]
+    p = run(sys.executable, "-I", "-B", WRITER, "--volume", m, *args)
+    check(p.returncode == 0, f"writer: {p.stdout}{p.stderr}")
+
+
+@case
+def wrong_icon_position():
+    """A moved icon is reported by the layout read-back."""
+    planted("moved", moved_icon, "FAIL: layout:")
+
+
+@case
+def missing_picture():
+    """A missing background picture is reported."""
+    planted("nopicture", lambda m: os.remove(os.path.join(m, ".background", "background.tiff")),
+            "the picture .background/background.tiff is missing")
+
+
+@case
+def missing_volume_icon():
+    """A missing volume icon is reported."""
+    planted("noicon", lambda m: os.remove(os.path.join(m, ".VolumeIcon.icns")),
+            "the volume icon .VolumeIcon.icns is missing")
+
+
+@case
+def custom_icon_bit_cleared():
+    """A volume whose custom-icon bit is clear is reported."""
+    planted("nobit", lambda m: run("xattr", "-d", "com.apple.FinderInfo", m),
+            "custom-icon bit is not set")
+
+
+@case
+def extra_item():
+    """An extra visible file is reported."""
+    def add(m):
+        """Write a stray file at the volume's root."""
+        with open(os.path.join(m, "README"), "w", encoding="utf-8") as f:
+            f.write("x\n")
+    planted("extra", add, "FAIL: the volume holds")
+
+
+@case
+def read_write_form():
+    """The read-write image is not what ships."""
+    planted("rwform", None, "not a compressed read-only (UDZO) image")
+
+
+@case
+def failure_detaches():
+    """A step failing while the image is attached leaves nothing attached and no scratch."""
+    shim = os.path.join(WORK, "shim")
+    os.makedirs(shim)
+    with open(os.path.join(shim, "chflags"), "w", encoding="utf-8") as f:
+        f.write("#!/bin/sh\nexit 1\n")
+    os.chmod(os.path.join(shim, "chflags"), 0o755)
+    scratch = os.path.join(WORK, "failscratch")
+    os.makedirs(scratch)
+    env = dict(os.environ, PATH=shim + ":" + os.environ["PATH"], IDEIL_DMG_SCRATCH=scratch)
+    img = os.path.join(WORK, "fail", "IDEiL.dmg")
+    p = run("bash", BUILD, "build", os.path.join(WORK, "app", "IDEiL.app"), img, env=env)
+    check(p.returncode == 1 and "chflags hidden failed" in p.stderr, f"{p.returncode}: {p.stderr}")
+    check(attached_under(scratch) == [], f"left attached: {attached_under(scratch)}")
+    check(os.listdir(scratch) == [], f"scratch left: {os.listdir(scratch)}")
+    check(not os.path.exists(img), "an image was written")
+
+
+@case
+def scratch_outside_tmp():
+    """A scratch folder outside /tmp is refused."""
+    env = dict(os.environ, IDEIL_DMG_SCRATCH=ROOT)
+    p = run("bash", BUILD, "check", IMG, env=env)
+    check(p.returncode == 1 and "must lie under /tmp" in p.stderr, f"{p.returncode}: {p.stderr}")
+
+
+def main():
+    """Run every case; exit 1 when any fails. The scratch is removed when nothing is attached."""
+    if sys.platform != "darwin":
+        print("dmg-build test: skipped (macOS only)")
+        return 0
+    failed = 0
+    try:
+        for fn in CASES:
+            try:
+                fn()
+                print(f"ok   {fn.__name__}")
+            except Exception as e:  # report every failure kind, then go on
+                failed += 1
+                print(f"FAIL {fn.__name__}: {type(e).__name__}: {e}")
+    finally:
+        left = attached_under(WORK)
+        if left:
+            failed += 1
+            print(f"FAIL still attached under {WORK}: {left}")
+        else:
+            shutil.rmtree(WORK, ignore_errors=True)
+    print(f"dmg-build test: {len(CASES) - failed} passed, {failed} failed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -76,7 +76,8 @@ def menus : Array (String × Array MenuDef) := #[
     c "Error Lens" .toggleErrorLens, c "Unicode Abbreviations" .toggleAbbrev,
     c "Scrollbars" .toggleScrollbars, sep,
     c "Color Theme…" .colorTheme, c "Color Theme Editor" .openThemeEditor,
-    c "Save Theme" .saveTheme, c "Dark 2026 Theme" .resetThemeDark,
+    c "Save Theme" .saveTheme, c "Import VS Code Color Theme…" .importVsCodeTheme,
+    c "Export Color Theme for VS Code…" .exportVsCodeTheme, c "Dark 2026 Theme" .resetThemeDark,
     c "Dark Modern Theme" .themeDarkModern, c "Dark+ Theme" .themeDarkPlus,
     c "Dark Theme (16 Colours)" .themeDark16,
     c "Light+ Theme" .themeLight, c "Light 2026 Theme" .themeLight2026,
@@ -121,7 +122,7 @@ def menus : Array (String × Array MenuDef) := #[
   -- the macOS bar puts Help after its own Window menu (`IdeilGui.Menu.menus`)
   ("Help", #[c "Documentation" .helpDocs, c "Library" .libraryOpen, c "Key Reference" .helpKeys,
     sep,
-    c "About IDEiL" .helpAbout])]
+    c "Verify This Build" .helpVerifyBuild, c "About IDEiL" .helpAbout])]
 
 /-- The menu names, in bar order. -/
 def names : Array String := menus.map (·.1)

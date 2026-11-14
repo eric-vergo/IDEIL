@@ -33,14 +33,29 @@ tag := "trouble-lean"
 
   Restart the engine with {kbd}[Cmd-R]: Lean loads the imports again.
 
-: A feature says `… is not available: the Lean server of v4.x does not answer …`.
+: A feature says `… is not available on Lean v4.x: its server does not answer …`.
 
   The file is checked by the external engine, the project's own Lean language server, and that
   Lean version's server has no answer for the request (rename on Lean 4.3, for example). IDEiL
   says so once and leaves the feature off for the project; the rest works. IDEiL uses it
   when the project is on a different Lean version than IDEiL's own (4.35.0; the
-  notification says so when the file opens), for a file longer than 10,000 lines, and when you
-  chose it. See {ref "engines"}[Engines and Toolchains].
+  notification says so when the project opens), for a file longer than 10,000 lines, and when you
+  chose it. See {ref "toolchains"}[Toolchains and Engines].
+
+: A file says its Lean worker `stopped with a fatal error`.
+
+  The project's Lean server stopped checking that file: usually one of its imports could not be
+  built (the file's first error names it), sometimes a crash. Fix the import and build the
+  project ({kbd}[Cmd-Shift-B]; {kbd}[F7] in the terminal; the engine restarts when the build
+  finishes), or restart the engine with
+  {kbd}[Cmd-R]. Until then requests about the file answer nothing at once.
+
+: The status bar says `engine: - (no toolchain)`.
+
+  The project has no `lean-toolchain` file and elan names no toolchain for its folder (no
+  default), or one that is not installed. IDEiL then starts nothing there, as `lake build` in a
+  terminal would fail too. Add a `lean-toolchain` file, or set elan's default toolchain in a
+  terminal (`elan default leanprover/lean4:v4.35.0`), or install the toolchain it names.
 
 : The engine shows `○` and nothing happens.
 

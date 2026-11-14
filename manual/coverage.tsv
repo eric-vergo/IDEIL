@@ -398,6 +398,12 @@ pending	Navigation over the external engine, on both routes	engines
 pending	A request the project's server does not answer	arch-engine-external-nav
 pending	lean-beam's own requests on the Beam route	arch-engine-external-nav
 # EN3 end
+# EN4 begin
+pending	A project on another toolchain than IDEiL's	toolchains
+pending	What a project on another toolchain lacks says so plainly	toolchains
+pending	A Lake project without `lean-toolchain` uses the toolchain elan picks	toolchains
+pending	The external engine when the server's worker for a file stops	arch-engine-external-nav
+# EN4 end
 # TH3 begin
 command	themeIdeilDark	theme-presets
 command	themeIdeilLight	theme-presets
@@ -459,6 +465,11 @@ pending	Generated blueprint site's build message says how the dependency graph w
 # LB2 begin
 pending	The Lean Language Reference (4.35.0) bundled and read offline	help-menu
 # LB2 end
+# BP5 begin
+pending	Generated blueprint site's informal statements	blueprint-generated-site
+pending	Auto-blueprint extraction on the shared-runtime worker	arch-sites-autobp
+pending	Web tab's page declarations read again	blueprint-generated-site
+# BP5 end
 # LB3 begin
 command	libraryOpen	library
 command	libraryAccept	library
@@ -511,6 +522,17 @@ pending	Sessions in points	sessions
 # PV3 begin
 pending	Build manifests in every bundle	arch-gui-launch
 # PV3 end
+# TH8 begin
+command	importVsCodeTheme	theme-vscode
+command	exportVsCodeTheme	theme-vscode
+pending	VS Code colour theme import	theme-vscode
+pending	VS Code colour theme export	theme-vscode
+# TH8 end
+# PV4 begin
+command	helpVerifyBuild	verify-this-build
+pending	Verify This Build	verify-this-build
+pending	Two-folder rebuild comparison	verify-this-build
+# PV4 end
 # TH9 begin
 command	themeFollowMac	theme-follow
 mouse	15 Polish (V5) | Theme designer's Mode switch, Follow macOS and Pair controls (`theme.mode:dark`, `theme.mode:light`, `theme.follow`, `theme.pair`; the Pair view's second preview `theme.preview.other`)	theme-editor
@@ -523,3 +545,6 @@ pending	Goals after a caret move	arch-ui-shell-bridge
 # FX3 end
 pending	Math in hovers and the infoview	arch-ui-math-panes
 pending	Layout cache of the infoview	arch-ui-math-panes
+# DM3 begin
+pending	Disk image's designed window	install-dmg-window
+# DM3 end

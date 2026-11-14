@@ -162,6 +162,12 @@ if [ $FAILED -eq 0 ]; then
   tstage theme-sync 60 python3 -I scripts/gen-theme-vscode.py --check --self-test  # round 5 V2; round 6 X2: against vendor/vscode-theme, no installed VS Code needed
   tstage icon-sync 120 python3 -I scripts/mac-icon.py --check  # mac/IDEiL.icns and mac/logo.png match the icon script
   tstage dmg-art-sync 120 python3 -I -B scripts/dmg-art.py --check  # mac/dmg-background*.png match the disk-image art script; label plates >= 4.5:1
+  # DM3 begin: the disk image's window layout (writer read back by its independent reader; a scratch HFS+ image
+  # under /tmp) and the designed image built around a small stand-in app by the code path of bundle-app.sh --dmg,
+  # with planted faults (both attach under /tmp with -nobrowse -noautoopen; Finder is never involved)
+  tstage dmg-layout 120 python3 -I tests/build/dmg_layout_test.py
+  tstage dmg-build 300 python3 -I tests/build/dmg_build_test.py
+  # DM3 end
   # QA9-114: mac-menu-check.sh refuses the installed app (with a fake `open`: nothing is launched)
   tstage menu-check-guard 30 bash tests/gui/menu_check_guard.sh
   # WP5-T1: docs/FEATURES.md names a row for every command / menu entry / key / setting, and only tests that exist
@@ -250,7 +256,7 @@ stage crashdump 300 bash scripts/crashdump-check.sh compare "$LOG_DIR/crashdump.
 
 # the results in the serial run's order (the build stages ran before the parallel test stages)
 ORD=(build unit-build unit gui-test-build $(for k in $(seq 1 "$GUI_SHARDS"); do echo "gui-$k"; done) gui-timing th-provenance purity brand-selftest brand crashdump-selftest home-guard-selftest qa-retry-selftest docs-selftest
-  engine-unit-build engine-unit style doc-check abbrev-sync theme-sync icon-sync dmg-art-sync menu-check-guard feature-coverage pty docs crashdump)
+  engine-unit-build engine-unit style doc-check abbrev-sync theme-sync icon-sync dmg-art-sync dmg-layout dmg-build menu-check-guard feature-coverage pty docs crashdump)
 SORTED=()
 for o in "${ORD[@]}"; do for r in "${RESULTS[@]}"; do [ "${r%%=*}" = "$o" ] && SORTED+=("$r"); done; done
 for r in "${RESULTS[@]}"; do case " ${ORD[*]} " in *" ${r%%=*} "*) ;; *) SORTED+=("$r") ;; esac; done

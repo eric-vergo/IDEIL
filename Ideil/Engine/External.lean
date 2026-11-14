@@ -7,6 +7,7 @@ import Std.Data.HashMap
 import Ideil.Engine.Types
 import Ideil.Engine.Client
 import Ideil.Rt.IO
+import Ideil.Engine.External.Limits
 
 /-!
 # External engine
@@ -37,11 +38,15 @@ when the server says the document changed meanwhile (`contentModified`). A dead 
 nothing: its exit is reported through `status.lastError` and pending requests fail at once;
 `restart` respawns it.
 
-A file worker that is killed (by the system, or a crash Lean's watchdog does not see) leaves no
-error and no notification: the server keeps the requests for that document and never answers
-them. A request made with `recover := true` that reaches its deadline therefore re-sends its
-document (`resend`: the same text as a new version), which makes the server start a new worker;
-at most once per `recoverEveryMs`.
+A file worker that stops is reported by the server with a `fatalError` progress (a crash; on
+Lean 4.8, also imports that `lake setup-file` could not build): the document is marked `crashed`,
+one note says so (`Limits.workerCrashed`), requests about it answer nothing at once (the worker
+answers none), and the next edit sends the document again, which starts a new worker; the server
+itself keeps running, so this is no engine error. A file worker that is killed (by the system, or a
+crash Lean's watchdog does not see) leaves no error and no notification: the server keeps the
+requests for that document and never answers them. A request made with `recover := true` that
+reaches its deadline therefore re-sends its document (`resend`: the same text as a new version),
+which makes the server start a new worker; at most once per `recoverEveryMs`.
 
 The navigation requests of both routes (`Ideil.Engine.External.Nav`) and Beam's own
 (`Ideil.Engine.Beam`) are functions over `State` that build their parameters with `docPosParams`
@@ -202,6 +207,9 @@ structure State where
   /-- One-shot notes for the message line (a feature switched off), handed out one at a time by
   `status`. -/
   notes : IO.Ref (Array String)
+  /-- The methods whose request crashed the server's worker for a file: their features are off
+  until `restart` (`Ideil.Engine.External.Nav`). -/
+  crashOff : IO.Ref (Array String)
 
 /-- The current document. -/
 def currentDoc? (st : State) : IO (Option DocInfo) := do
@@ -326,10 +334,6 @@ def DocInfo.withDiagnostics (d : DocInfo) (p : PublishDiagnosticsParams) : DocIn
 def handleDiagnostics (st : State) (p : PublishDiagnosticsParams) : IO Unit :=
   modifyDoc st p.uri (·.withDiagnostics p)
 
-/-- `lastError` while the server's file worker is crashed (a `fatalError` progress). -/
-def workerCrashedMsg : String :=
-  "Lean worker crashed (likely a stack overflow or a bug)"
-
 /-- A `$/lean/fileProgress` notification by the fields IDEiL reads: the document, its version,
 whether a range has kind `fatalError`, and the first range's start line (`none`: nothing is being
 processed). -/
@@ -338,15 +342,15 @@ def handleProgressOf (st : State) (uri : String) (version? : Option Nat) (fatal 
   let some d := (← st.docs.get)[uri]? | return
   let isCurrent := (← st.current.get) == some uri
   -- The server's watchdog reports a crashed `lean --worker` as one `fatalError` range (and
-  -- restarts the worker only on the next `didChange`). Surface it as an error instead of
-  -- "busy" forever; any version.
+  -- restarts the worker only on the next `didChange`). The server runs on: one note says what
+  -- happened (the server's own diagnostic stays on the file), and the document is no longer
+  -- "busy"; any version.
   if fatal then
-    if isCurrent then st.lastError.set (some workerCrashedMsg)
+    if isCurrent && !d.crashed then
+      st.notes.modify (·.push (Limits.workerCrashed st.cfg.toolchain st.cfg.label))
     modifyDoc st uri fun d => { d with busy := false, progressLine := none, crashed := true }
     return
   if version?.getD d.version != d.version then return
-  -- normal progress after a crash: the respawned worker is running again
-  if isCurrent && (← st.lastError.get) == some workerCrashedMsg then st.lastError.set none
   modifyDoc st uri fun d => { d with busy := first?.isSome, progressLine := first? }
 
 /-- Folds a parsed `$/lean/fileProgress` into the state (`handleProgressOf`). -/
@@ -597,6 +601,8 @@ def closeDoc (st : State) (path : System.FilePath) : IO Unit := do
 /-- `Engine.goalsAt`: `$/lean/plainGoal`, else `$/lean/plainTermGoal` (a term goal); each waits
 up to the goal timeout, and a timeout re-sends the document (`callDoc`'s `recover`). -/
 def goalsAt (st : State) (pos : Pos) : IO (Option Goals) := do
+  -- a stopped worker answers nothing until the next edit
+  if (← currentDoc? st).any (·.crashed) then return none
   let t := st.cfg.goalTimeoutMs
   let some j :=
       (← callDoc st "$/lean/plainGoal" (docPosParams · pos) t (recover := true)).result?
@@ -665,6 +671,7 @@ def symbolsOfJson (text : FileMap) (j : Json) : Array Symbol :=
 handler waits for every command), so the bridge asks only while the server is idle. -/
 def symbols (st : State) : IO (Array Symbol) := do
   let some d ← currentDoc? st | return #[]
+  if d.crashed then return #[]
   let some j := (← callDoc st "textDocument/documentSymbol"
       (fun d => json% {textDocument: {uri: $(d.uri)}}) st.cfg.goalTimeoutMs).result?
     | return #[]
@@ -672,12 +679,19 @@ def symbols (st : State) : IO (Array Symbol) := do
 
 /-- `Engine.waitIdle`: `textDocument/waitForDiagnostics` (`{uri, version}`) for the current
 version; on its answer the document is idle unless a newer version was sent meanwhile. True when
-the server answered in time. -/
+the server answered in time, and when the document's worker stopped (`DocInfo.crashed`: the
+server answers nothing more about it, and its diagnostics are final). -/
 def waitIdle (st : State) (timeoutMs : Nat) : IO Bool := do
   let some d ← currentDoc? st | return true
-  match ← call st "textDocument/waitForDiagnostics"
-      ({ uri := d.uri, version := d.version } : WaitForDiagnosticsParams) timeoutMs with
-  | .ok _ =>
+  if d.crashed then return true
+  let t ← IO.asTask (prio := .dedicated) (call st "textDocument/waitForDiagnostics"
+      ({ uri := d.uri, version := d.version } : WaitForDiagnosticsParams) timeoutMs)
+  repeat
+    if ← IO.hasFinished t then break
+    if (← currentDoc? st).any fun d' => d'.version == d.version && d'.crashed then return true
+    IO.sleep 50
+  match t.get with
+  | .ok (.ok _) =>
     modifyDoc st d.uri fun d' => if d'.version == d.version then { d' with busy := false } else d'
     return true
   | _ => return false
@@ -697,6 +711,8 @@ def shutdown (st : State) : IO Unit := do
 forgotten: the editor re-opens a document when it is shown). -/
 def restart (st : State) : IO Unit := do
   st.lastError.set none
+  -- the features a crash switched off are asked again
+  st.crashOff.set #[]
   spawn st
   let cur? ← currentDoc? st
   st.docs.set {}
@@ -781,6 +797,7 @@ def State.new (cfg : Config) : IO State :=
     caps := ← IO.mkRef .null
     off := ← IO.mkRef #[]
     notes := ← IO.mkRef #[]
+    crashOff := ← IO.mkRef #[]
   }
 
 /-- Starts the server for `cfg` (waiting up to `Config.initTimeoutMs` for the handshake) and

@@ -44,6 +44,8 @@ tag := "api-Ideil.UI.State.Engine-defs"
 
 {apiDecl Ideil.UI.State.queueNavAnswers}
 
+{apiDecl Ideil.UI.State.engineRefusal?}
+
 {apiDecl Ideil.UI.State.applyEngineUpdate}
 
 {apiDecl Ideil.UI.Diag.lastLine}

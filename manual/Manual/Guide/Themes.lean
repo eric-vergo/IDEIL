@@ -103,6 +103,62 @@ Choosing a theme changes the colours for this session. To keep a theme, save it 
 it from then on.
 :::
 
+# VS Code Themes
+%%%
+tag := "theme-vscode"
+%%%
+
+IDEiL reads and writes VS Code colour theme files, the `.json` files a VS Code colour theme
+extension ships (comments allowed, as VS Code allows them).
+
+{cmd}[Preferences: Import VS Code Color Theme…] ({menu}[View ▸ Import VS Code Color Theme…], or
+{kbd}[Shift-I] in the theme designer) asks for a theme file (the Open panel in the app, a path
+prompt in the terminal) and opens it in the theme designer as a preview: the whole window shows the
+imported theme, and the designer's toolbar says what the import found:
+
+* *keys read*: the entries of the file's `colors`, `tokenColors` rules and IDEiL entries that gave
+  IDEiL a colour; *ignored*: the rest (colour keys IDEiL has no role for, values that are not
+  colours, rules that match none of Lean's syntax);
+* *slots set*: the colour roles the file coloured; *at default*: the roles it leaves unset, which
+  keep the default colour (in the terminal, the terminal's own colours) rather than one IDEiL
+  invents;
+* *contrast problems*: the pairs of the imported theme below their contrast target (the
+  designer's Check page lists them).
+
+{kbd}[Enter] or {menu}[Accept] makes it the theme you are editing (its seeds and rules are fitted
+in the background, so the designer's tools work on it); {kbd}[Esc] or {menu}[Cancel] puts back the
+theme you had, exactly as it was. While the preview is shown only the pages, the rows and the
+scenes can be looked at. An accepted theme is kept like any other: {cmd}[Preferences: Save Theme]
+(or {kbd}[Ctrl-S] in the designer) writes it to your theme file.
+
+What is read:
+
+* colours written `#RGB`, `#RGBA`, `#RRGGBB` or `#RRGGBBAA`; a colour with transparency is mixed
+  over the surface it is drawn on, as VS Code shows it;
+* the syntax colours from `tokenColors`, matched to Lean's syntax as VS Code matches them (the most
+  specific scope wins); where a theme has no rule for one of Lean's scopes, a related general one
+  is used (`keyword.control` for keywords, `support.function` for functions);
+* `include`, the base theme a file extends, when it is a `.json` file in the theme's own folder or
+  below it, at most four files deep.
+
+A theme file is only data: nothing in it is run. IDEiL refuses an `include` that leads outside the
+theme's folder (an absolute path, `..`, a link), a file over 2 MiB and a file nested too deeply,
+and a damaged file gives one message and changes nothing.
+
+{cmd}[Preferences: Export Color Theme for VS Code…] ({menu}[View ▸ Export Color Theme for VS
+Code…], or {kbd}[Shift-E] in the designer) writes the theme in use as a VS Code colour theme file:
+the path prompt offers a name made from the theme's (`dark-2026-color-theme.json`), and you can type
+another path. The file has VS Code's `colors` and `tokenColors`; where VS Code has no key for one of
+IDEiL's roles, or two of IDEiL's roles share one key with different colours, the role's exact style
+goes into an `ideil` section that VS Code ignores, so importing the file again gives back the same
+theme. Export writes only the file you name: never your theme file, and an existing file only when
+it is a colour theme already.
+
+:::callout "note"
+The colours of an imported theme are its author's; check the theme's licence before you pass on
+a theme exported from it.
+:::
+
 # The Theme Editor
 %%%
 tag := "theme-editor"

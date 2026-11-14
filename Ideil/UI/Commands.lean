@@ -372,6 +372,9 @@ inductive Command where
   | helpDocs
   /-- Help: About IDEiL. -/
   | helpAbout
+  /-- Help: Verify This Build: the app checked against its build manifests, with progress and
+  Cancel, the result per group in a dialog (`Ideil/UI/RunVerify.lean`). -/
+  | helpVerifyBuild
   /-- Copy Line Up: the cursor's lines copied above themselves, the cursor staying on the upper
   copy (VS Code's `editor.action.copyLinesUpAction`; Duplicate Line is Copy Line Down). -/
   | copyLineUp
@@ -396,6 +399,12 @@ inductive Command where
   /-- Preferences: Follow macOS Appearance: the dark theme while the system is dark, the light
   one while it is light (on or off; GUI). -/
   | themeFollowMac
+  /-- Preferences: Import VS Code Color Theme…: a VS Code colour theme file, shown in the theme
+  designer's preview until it is accepted or cancelled. -/
+  | importVsCodeTheme
+  /-- Preferences: Export Color Theme for VS Code…: the theme in use as a VS Code colour theme
+  file. -/
+  | exportVsCodeTheme
   -- The Library (`RunLibrary`): the tab; `libraryAccept` is its dialogs' accept (hidden).
   /-- Help: Library: the Lean books and games, with Get, Update and Remove. -/
   | libraryOpen
@@ -451,11 +460,12 @@ def all : Array Command := #[
   blueprintRebuildForce, blueprintAutoRebuildToggle,
   findToggleWord, findToggleRegex, searchToggleCase, searchToggleWord, searchToggleRegex,
   toggleMathPreview, toggleSmoothScrolling,
-  helpDocs, helpAbout,
+  helpDocs, helpAbout, helpVerifyBuild,
   copyLineUp, indentLines, outdentLines,
   trustManage, trustGrant,
   showEngineWorkers,
   themeIdeilDark, themeIdeilLight, themeFollowMac,
+  importVsCodeTheme, exportVsCodeTheme,
   blueprintExtract,
   libraryOpen, libraryAccept,
   blueprintCodeSite]
@@ -639,6 +649,7 @@ def title : Command → String
   | toggleSmoothScrolling => "View: Toggle Smooth Scrolling"
   | helpDocs => "Help: Documentation"
   | helpAbout => "Help: About IDEiL"
+  | helpVerifyBuild => "Help: Verify This Build"
   | copyLineUp => "Copy Line Up"
   | indentLines => "Indent Line"
   | outdentLines => "Outdent Line"
@@ -648,6 +659,8 @@ def title : Command → String
   | themeIdeilDark => "Preferences: IDEiL Dark Theme"
   | themeIdeilLight => "Preferences: IDEiL Light Theme"
   | themeFollowMac => "Preferences: Follow macOS Appearance"
+  | importVsCodeTheme => "Preferences: Import VS Code Color Theme…"
+  | exportVsCodeTheme => "Preferences: Export Color Theme for VS Code…"
 
 /-- The command's stable name for `~/.config/ideil/commands`: its constructor name
 (`save`, `openThemeEditor`), from `Repr` (`Ideil.UI.Command.save`); a command with arguments

@@ -875,6 +875,9 @@ test_libs
   -- EN3 begin
   | ExternalNavTests ExternalNav  -- navigation over the LSP client: both routes, Beam's extras
   -- EN3 end
+  -- EN4 begin
+  | OtherToolchainsTests OtherToolchains  -- other toolchains: messages, elan's toolchain, hardening
+  -- EN4 end
   -- BP3 begin
   | AutoBlueprintTests AutoBlueprint  -- the auto-blueprint extractor (`ideil-engine-test`)
   | AutoBlueprintUiTests AutoBlueprintUi  -- Blueprint: Extract from Code (`ideil-gui-test`)
@@ -895,6 +898,9 @@ test_libs
   -- LB2 begin
   | DocsBooksTests DocsBooks  -- the bundled books in Help: Documentation and the Library
   -- LB2 end
+  -- PV4 begin
+  | BuildVerifyTests BuildVerify  -- Help: Verify This Build: the command, the dialog, the check
+  -- PV4 end
   -- FX5 begin
   | FX5LinksTests FX5Links  -- symbolic links in removal, the Trash fallback and the tree walks
   -- FX5 end
@@ -952,3 +958,9 @@ test_libs
   -- TH12 begin
   | ThDrawTests ThDraw  -- the slots the views started drawing: clicks, looks, contrast, groups
   -- TH12 end
+  -- BP5 begin
+  | CodeSiteStatementsTests CodeSiteStatements  -- generated sites' statements; page declarations
+  -- BP5 end
+  -- TH8 begin
+  | ThImportTests ThImport  -- VS Code colour theme import and export
+  -- TH8 end

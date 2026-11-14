@@ -62,6 +62,25 @@ bash scripts/bundle-app.sh --dmg
 `bundle-app.sh` writes `dist/IDEiL.app` (with this manual inside it) and, with `--dmg`, the disk
 image next to it; `--install` copies the app to `/Applications`.
 
+## The Disk Image's Window
+%%%
+tag := "install-dmg-window"
+%%%
+
+Opened, the disk image shows one window drawn as a blueprint drafting sheet in the app icon's
+colours: *IDEiL.app* on the left and the *Applications* folder on the right, both as large icons
+inside their corner brackets, with a gold arrow lettered DRAG TO INSTALL between them, the steps
+in the NOTES block at the lower left and the version and architecture of this build in the title
+block at the lower right. The window has no toolbar, sidebar or status bar. While the disk is
+mounted it shows the app's icon on the desktop and in the Finder sidebar; eject it when the app is
+copied, then open IDEiL from Applications.
+
+The build makes this window without driving Finder: `scripts/dmg-build.sh` draws the picture for
+the build's version (`scripts/dmg-art.py`), writes the window's layout file
+(`scripts/dmg-layout.py`), compresses the image and checks the result as shipped. Next to the
+image it writes `IDEiL-<version>-arm64.dmg.sha256`; `shasum -a 256 -c` on that file in the same
+folder confirms a copy is the one built.
+
 # Open a Project
 %%%
 tag := "open-project"

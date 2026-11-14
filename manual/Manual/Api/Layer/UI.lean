@@ -134,6 +134,7 @@ import Manual.Api.Ideil.UI.RunTheme
 import Manual.Api.Ideil.UI.RunTree
 import Manual.Api.Ideil.UI.RunTreeOps
 import Manual.Api.Ideil.UI.RunTrust
+import Manual.Api.Ideil.UI.RunVerify
 import Manual.Api.Ideil.UI.RunWeb
 import Manual.Api.Ideil.UI.RunWebJump
 import Manual.Api.Ideil.UI.RunWebTab
@@ -183,12 +184,14 @@ import Manual.Api.Ideil.UI.ThemeEditor.Card
 import Manual.Api.Ideil.UI.ThemeEditor.Check
 import Manual.Api.Ideil.UI.ThemeEditor.Edit
 import Manual.Api.Ideil.UI.ThemeEditor.Header
+import Manual.Api.Ideil.UI.ThemeEditor.Import
 import Manual.Api.Ideil.UI.ThemeEditor.Keys
 import Manual.Api.Ideil.UI.ThemeEditor.Layout
 import Manual.Api.Ideil.UI.ThemeEditor.List
 import Manual.Api.Ideil.UI.ThemeEditor.Pages
 import Manual.Api.Ideil.UI.ThemeEditor.Preview
 import Manual.Api.Ideil.UI.ThemeEditor.Tray
+import Manual.Api.Ideil.UI.ThemeImportReport
 import Manual.Api.Ideil.UI.ThemePalette
 import Manual.Api.Ideil.UI.ThemePreview.Cache
 import Manual.Api.Ideil.UI.ThemePreview.Kick
@@ -207,6 +210,7 @@ import Manual.Api.Ideil.UI.VM.Find
 import Manual.Api.Ideil.UI.VM.Help
 import Manual.Api.Ideil.UI.VM.Hit
 import Manual.Api.Ideil.UI.VM.Types
+import Manual.Api.Ideil.UI.VerifyBuild
 import Manual.Api.Ideil.UI.View
 import Manual.Api.Ideil.UI.View.Bars
 import Manual.Api.Ideil.UI.View.Editor
@@ -301,7 +305,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.Paint.Types"}[`Ideil.UI.Paint.Types`] — Paint provenance: the types
 * {ref "api-Ideil.UI.Panel"}[`Ideil.UI.Panel`] — Bottom panel with tabs
 * {ref "api-Ideil.UI.PanelRows"}[`Ideil.UI.PanelRows`] — The panel lists' display rows
-* {ref "api-Ideil.UI.PickKind"}[`Ideil.UI.PickKind`] — Path pick kinds (Open Folder, Open File)
+* {ref "api-Ideil.UI.PickKind"}[`Ideil.UI.PickKind`] — Path pick kinds
+  (Open Folder, Open File, a colour theme to import or export)
 * {ref "api-Ideil.UI.PxChrome"}[`Ideil.UI.PxChrome`] — Pixel chrome: the status bar and the frame's
   chrome
 * {ref "api-Ideil.UI.PxCrumbs"}[`Ideil.UI.PxCrumbs`] — The breadcrumbs in pixels
@@ -389,6 +394,7 @@ modules, with the title of each module's docstring:
   Rename… / Delete…
 * {ref "api-Ideil.UI.RunTrust"}[`Ideil.UI.RunTrust`] — Workspace trust: the checks, the prompt's
   answers, the banner's mouse
+* {ref "api-Ideil.UI.RunVerify"}[`Ideil.UI.RunVerify`] — Help: Verify This Build, the reducer's side
 * {ref "api-Ideil.UI.RunWeb"}[`Ideil.UI.RunWeb`] — Open URL in Web View
 * {ref "api-Ideil.UI.RunWebJump"}[`Ideil.UI.RunWebJump`] — Web tab jumps, the blueprint in a web
   tab, Reveal in Blueprint
@@ -445,6 +451,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.ThemeEditor.Edit"}[`Ideil.UI.ThemeEditor.Edit`] — The theme designer's edits
 * {ref "api-Ideil.UI.ThemeEditor.Header"}[`Ideil.UI.ThemeEditor.Header`] — The theme designer's
   header
+* {ref "api-Ideil.UI.ThemeEditor.Import"}[`Ideil.UI.ThemeEditor.Import`] — The theme designer's
+  import preview
 * {ref "api-Ideil.UI.ThemeEditor.Keys"}[`Ideil.UI.ThemeEditor.Keys`] — The theme designer's keys and
   mouse
 * {ref "api-Ideil.UI.ThemeEditor.Layout"}[`Ideil.UI.ThemeEditor.Layout`] — The theme designer's
@@ -456,6 +464,8 @@ modules, with the title of each module's docstring:
   preview
 * {ref "api-Ideil.UI.ThemeEditor.Tray"}[`Ideil.UI.ThemeEditor.Tray`] — The theme designer's tray and
   hint row
+* {ref "api-Ideil.UI.ThemeImportReport"}[`Ideil.UI.ThemeImportReport`] — What an imported VS Code
+  colour theme gave
 * {ref "api-Ideil.UI.ThemePalette"}[`Ideil.UI.ThemePalette`] — The GUI's palette from the theme
 * {ref "api-Ideil.UI.ThemePreview.Cache"}[`Ideil.UI.ThemePreview.Cache`] — The theme designer's
   preview cache
@@ -479,6 +489,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.VM.Help"}[`Ideil.UI.VM.Help`] — The key reference's view model
 * {ref "api-Ideil.UI.VM.Hit"}[`Ideil.UI.VM.Hit`] — The GUI's hit map
 * {ref "api-Ideil.UI.VM.Types"}[`Ideil.UI.VM.Types`] — View-model types
+* {ref "api-Ideil.UI.VerifyBuild"}[`Ideil.UI.VerifyBuild`] — Verify This Build: the report and its
+  text
 * {ref "api-Ideil.UI.View"}[`Ideil.UI.View`] — View
 * {ref "api-Ideil.UI.View.Bars"}[`Ideil.UI.View.Bars`] — Tab bar, breadcrumbs and command bar
 * {ref "api-Ideil.UI.View.Editor"}[`Ideil.UI.View.Editor`] — Editor area
@@ -751,6 +763,8 @@ modules, with the title of each module's docstring:
 
 {include 1 Manual.Api.Ideil.UI.RunTrust}
 
+{include 1 Manual.Api.Ideil.UI.RunVerify}
+
 {include 1 Manual.Api.Ideil.UI.RunWeb}
 
 {include 1 Manual.Api.Ideil.UI.RunWebJump}
@@ -849,6 +863,8 @@ modules, with the title of each module's docstring:
 
 {include 1 Manual.Api.Ideil.UI.ThemeEditor.Header}
 
+{include 1 Manual.Api.Ideil.UI.ThemeEditor.Import}
+
 {include 1 Manual.Api.Ideil.UI.ThemeEditor.Keys}
 
 {include 1 Manual.Api.Ideil.UI.ThemeEditor.Layout}
@@ -860,6 +876,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.ThemeEditor.Preview}
 
 {include 1 Manual.Api.Ideil.UI.ThemeEditor.Tray}
+
+{include 1 Manual.Api.Ideil.UI.ThemeImportReport}
 
 {include 1 Manual.Api.Ideil.UI.ThemePalette}
 
@@ -896,6 +914,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.VM.Hit}
 
 {include 1 Manual.Api.Ideil.UI.VM.Types}
+
+{include 1 Manual.Api.Ideil.UI.VerifyBuild}
 
 {include 1 Manual.Api.Ideil.UI.View}
 

@@ -526,6 +526,9 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.themePairs k ps) => ThemePreview.pairsMsg s k ps
   | .app (.themeRecipe k r o) => s.recipeMsg k r o  -- the designer's recipe
   | .app (.themeDepth k ps) => ThemeCheck.depthMsg s k ps  -- the Check page at a reduced depth
+  -- a VS Code colour theme imported (shown in the designer's preview) or exported
+  | .app (.themeImported p r? e) => s.themeImportedMsg p r? e
+  | .app (.themeExported _ m) => s.themeExportedMsg m
   -- the sorry scan's answer
   | .app (.sorriesScanned root hits) => s.sorriesMsg root hits
   | .app (.declFound n l) => s.declFoundMsg n l  -- a jump's declaration
@@ -539,6 +542,8 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.libraryScanned sc) => s.libraryScannedMsg sc
   | .app (.libraryProgress id ph p) => s.libraryProgressMsg id ph p
   | .app (.libraryDone id op ok msg inst?) => s.libraryDoneMsg id op ok msg inst?
+  | .app (.verifyProgress run p) => s.verifyProgressMsg run p
+  | .app (.verifyDone run r) => s.verifyDoneMsg run r
   | .app (.autoBlueprintDone r ok m) => s.autoBlueprintDoneMsg r ok m  -- Extract from Code
   -- the generated blueprint site
   | .app (.codeSiteDone r ok refused m d) => s.codeSiteDoneMsg r ok refused m d

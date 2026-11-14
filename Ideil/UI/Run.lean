@@ -37,6 +37,7 @@ import Ideil.UI.RunMouse
 import Ideil.UI.RunSorries
 import Ideil.UI.RunHelp
 import Ideil.UI.RunLibrary
+import Ideil.UI.RunVerify
 import Ideil.UI.RunCodeSite
 import Ideil.UI.RunLexAhead
 
@@ -107,6 +108,7 @@ def handlers : List CommandHandler := [
   RunTrust.handle,  -- Workspace: Manage Trust…, the trust prompt's Trust
   RunAutoBlueprint.handle,  -- Blueprint: Extract from Code
   RunLibrary.handle,  -- Help: Library, the Library dialogs' accept
+  RunVerify.handle,  -- Help: Verify This Build
   RunCore.handle]
 
 /-- The state after command `c` and the effects to run: the first handler that implements it, or

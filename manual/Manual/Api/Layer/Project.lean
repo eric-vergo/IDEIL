@@ -12,13 +12,17 @@ import Manual.Api.Ideil.Project.BlueprintCache
 import Manual.Api.Ideil.Project.BlueprintManifest
 import Manual.Api.Ideil.Project.BookLinks
 import Manual.Api.Ideil.Project.Build
+import Manual.Api.Ideil.Project.BuildVerify
 import Manual.Api.Ideil.Project.CacheDir
 import Manual.Api.Ideil.Project.CodeSite
+import Manual.Api.Ideil.Project.CodeSiteStatements
+import Manual.Api.Ideil.Project.CodeSiteTex
 import Manual.Api.Ideil.Project.Config
 import Manual.Api.Ideil.Project.ConfigDir
 import Manual.Api.Ideil.Project.DefaultTarget
 import Manual.Api.Ideil.Project.Docs
 import Manual.Api.Ideil.Project.Document
+import Manual.Api.Ideil.Project.ElanToolchain
 import Manual.Api.Ideil.Project.Engines
 import Manual.Api.Ideil.Project.Git
 import Manual.Api.Ideil.Project.Ignore
@@ -34,6 +38,7 @@ import Manual.Api.Ideil.Project.Session
 import Manual.Api.Ideil.Project.Setup
 import Manual.Api.Ideil.Project.SiteGenerator
 import Manual.Api.Ideil.Project.ThemeFile
+import Manual.Api.Ideil.Project.ThemeImport
 import Manual.Api.Ideil.Project.Tree
 import Manual.Api.Ideil.Project.Trust
 import Manual.Api.Ideil.Project.Viewer
@@ -69,15 +74,23 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.Project.BookLinks"}[`Ideil.Project.BookLinks`] — Open in Scratchpad links for the
   bundled books
 * {ref "api-Ideil.Project.Build"}[`Ideil.Project.Build`] — `lake build` runner
+* {ref "api-Ideil.Project.BuildVerify"}[`Ideil.Project.BuildVerify`] — Verify This Build: an app
+  checked against its build manifests
 * {ref "api-Ideil.Project.CacheDir"}[`Ideil.Project.CacheDir`] — Where IDEiL keeps a cache
 * {ref "api-Ideil.Project.CodeSite"}[`Ideil.Project.CodeSite`] — The generated blueprint site of a
   project without one
+* {ref "api-Ideil.Project.CodeSiteStatements"}[`Ideil.Project.CodeSiteStatements`] — The informal
+  statements of a generated blueprint site
+* {ref "api-Ideil.Project.CodeSiteTex"}[`Ideil.Project.CodeSiteTex`] — Informal statements from TeX:
+  leanblueprint's environments, macros and prose
 * {ref "api-Ideil.Project.Config"}[`Ideil.Project.Config`] — UI config file
 * {ref "api-Ideil.Project.ConfigDir"}[`Ideil.Project.ConfigDir`] — Settings-file plumbing
 * {ref "api-Ideil.Project.DefaultTarget"}[`Ideil.Project.DefaultTarget`] — What a plain `lake build`
   builds
 * {ref "api-Ideil.Project.Docs"}[`Ideil.Project.Docs`] — Where the IDEiL manual is
 * {ref "api-Ideil.Project.Document"}[`Ideil.Project.Document`] — Documents on disk: load and save
+* {ref "api-Ideil.Project.ElanToolchain"}[`Ideil.Project.ElanToolchain`] — The toolchain elan would
+  use for a folder
 * {ref "api-Ideil.Project.Engines"}[`Ideil.Project.Engines`] — Project-aware engine creation
 * {ref "api-Ideil.Project.Git"}[`Ideil.Project.Git`] — Git: the process side
 * {ref "api-Ideil.Project.Ignore"}[`Ideil.Project.Ignore`] — Git ignore rules for quick open
@@ -98,6 +111,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.Project.SiteGenerator"}[`Ideil.Project.SiteGenerator`] — The blueprint site
   generator: which one runs, and how it laid the graph out
 * {ref "api-Ideil.Project.ThemeFile"}[`Ideil.Project.ThemeFile`] — Theme file
+* {ref "api-Ideil.Project.ThemeImport"}[`Ideil.Project.ThemeImport`] — VS Code colour themes: import
+  and export
 * {ref "api-Ideil.Project.Tree"}[`Ideil.Project.Tree`] — File system side of the file tree and quick
   open
 * {ref "api-Ideil.Project.Trust"}[`Ideil.Project.Trust`] — Workspace trust: the store on disk
@@ -121,9 +136,15 @@ modules, with the title of each module's docstring:
 
 {include 1 Manual.Api.Ideil.Project.Build}
 
+{include 1 Manual.Api.Ideil.Project.BuildVerify}
+
 {include 1 Manual.Api.Ideil.Project.CacheDir}
 
 {include 1 Manual.Api.Ideil.Project.CodeSite}
+
+{include 1 Manual.Api.Ideil.Project.CodeSiteStatements}
+
+{include 1 Manual.Api.Ideil.Project.CodeSiteTex}
 
 {include 1 Manual.Api.Ideil.Project.Config}
 
@@ -134,6 +155,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.Project.Docs}
 
 {include 1 Manual.Api.Ideil.Project.Document}
+
+{include 1 Manual.Api.Ideil.Project.ElanToolchain}
 
 {include 1 Manual.Api.Ideil.Project.Engines}
 
@@ -164,6 +187,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.Project.SiteGenerator}
 
 {include 1 Manual.Api.Ideil.Project.ThemeFile}
+
+{include 1 Manual.Api.Ideil.Project.ThemeImport}
 
 {include 1 Manual.Api.Ideil.Project.Tree}
 

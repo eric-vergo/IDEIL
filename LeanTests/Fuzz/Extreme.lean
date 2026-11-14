@@ -12,6 +12,7 @@ import Ideil.Term.Vt
 import Ideil.Term.Input
 import Ideil.Edit.Diff
 import Ideil.Engine.Protocol
+import Ideil.Project.ThemeImport
 import LeanTests.Fuzz.Harness
 
 /-!
@@ -99,7 +100,24 @@ private def cases : List Case := [
       (Edit.Diff.diffWith ((Array.range 3000).map toString)
         ((Array.range 3000).map (s!"x{·}"))).rows.size },
   { name := "import key: 100,000 nested `/-`", run := fun _ =>
-      (Engine.Protocol.importKey (rep "/-" 100000)).length }]
+      (Engine.Protocol.importKey (rep "/-" 100000)).length },
+  -- a VS Code colour theme file (`Project.ThemeImport`)
+  { name := "theme import: 100,000 nested `[`", limitMs := 500, run := fun _ =>
+      (Project.ThemeImport.ofTexts (rep "[" 100000 ++ rep "]" 100000)).toOption.isSome.toNat },
+  { name := "theme import: a number of 1,000,000 digits and one with a huge exponent",
+    limitMs := 500, run := fun _ =>
+      (Project.ThemeImport.ofTexts ("{\"a\": " ++ rep "9" 1000000 ++
+        ", \"b\": 1e999999999}")).toOption.isSome.toNat },
+  { name := "theme import: 5,000 token rules and 5,000 colours", limitMs := 2000,
+    run := fun _ =>
+      let rules := (List.range 5000).map fun i =>
+        s!"\{\"scope\": \"keyword.k{i} string.s{i}\", \"settings\": \{\"foreground\": \"#123456\"}}"
+      let colors := (List.range 5000).map fun i => s!"\"key{i}\": \"#ABCDEF\""
+      (Project.ThemeImport.ofTexts ("{\"colors\": {" ++ ", ".intercalate colors ++
+        "}, \"tokenColors\": [" ++ ", ".intercalate rules ++ "]}")).toOption.isSome.toNat },
+  { name := "theme import: 1 MB of comments and an unclosed one", limitMs := 1000,
+    run := fun _ =>
+      (Project.ThemeImport.ofTexts (rep "// x\n/* y */" 80000 ++ "{} /*")).toOption.isSome.toNat }]
 
 /-- Run every case; the number that failed (each printed as `FAIL: extreme …`). -/
 def run : IO Nat := do

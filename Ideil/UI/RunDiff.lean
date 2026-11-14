@@ -132,9 +132,10 @@ def comparatorPair? (s : State) : Option (System.FilePath × System.FilePath) :=
         | none => "Solution.lean"
       if scan.contains sib then some (s.tree.root / rel, s.tree.root / sib) else none
 
-/-- The engine cannot list declarations (`none`: it can). -/
+/-- The engine cannot list declarations (`none`: it can): the external engine's refusal
+(`engineRefusal?`, which names the project's toolchain), or the engine is off. -/
 def auditUnavailable? (s : State) : Option String :=
-  if s.engineLabel.startsWith "external" then some Comparator.needsEngine
+  if let some m := s.engineRefusal? "Comparator: Audit" then some m
   else if s.engineLabel.startsWith "engine: off" then
     some "Comparator: Audit needs the embedded or supervised engine (the engine is off)"
   else none

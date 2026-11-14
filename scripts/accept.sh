@@ -18,6 +18,8 @@
 #      product-static: the product bundle holds no test hook (scripts/product-check.sh static);
 #      provenance: both bundles match their build manifests, no home path in a shipped binary, the bundled
 #      manual's Source links at the build commit (scripts/bundle-app.sh --provenance-only);
+#      verify-build: Verify This Build on both fresh bundles (`ideil --verify-build`, the terminal editor
+#      beside each app) and on changed copies of a test app (tests/build/verify-build.sh);
 #   3. the short locked tail under the GUI lock /tmp/ideil-gui.lock (scripts/gui-lock.sh): bundle-app's
 #      two launches of the test bundle, product-launch (the product with every hook set: none honoured,
 #      quit by pid), mac-menu-check, mac-smoke's locked part (lights-check; gui-smoke and the bundle test
@@ -101,6 +103,7 @@ summary() {
     elan-default) pat='^elan-default: (PASS|FAIL|SKIP)' ;;  # TR5
     product-static|product-launch) pat='^product-check: |^  [^ ].*(honoured|names the test hook|links the)' ;;  # TR9
     provenance) pat='^   provenance: |^   build-manifest: ' ;;  # PV3
+    verify-build) pat='^This build |^verify-build: ' ;;  # PV4
     th-provenance) pat='^(gui stub|TH14 timing): ' ;;  # TH14
   esac
   grep -E "$pat" "$2" 2>/dev/null | sed 's/(exit 0; window shots .*/(shots in the log)/' | tail -3 | tr '\n' ' ' | cut -c1-150
@@ -242,6 +245,21 @@ if [ "$built" = 1 ] && [ "$mac" = 1 ] && [ -z "${bundle_bad:-}" ] && want proven
   fi
 fi
 # PV3 end
+
+# PV4 begin: Verify This Build on both fresh bundles, as a user runs it (the terminal editor beside each app checks
+# it: `ideil --verify-build`, the same check as Help ▸ Verify This Build), then on changed copies of a small test
+# app (tests/build/verify-build.sh: a flipped byte, a missing and an extra file, a link, damaged manifests)
+if [ "$built" = 1 ] && [ "$mac" = 1 ] && [ -z "${bundle_bad:-}" ] && want verify-build && ! reused verify-build; then
+  ta=$(now)
+  if { IDEIL_CONFIG=off dist/ideil --verify-build && IDEIL_CONFIG=off dist/test/ideil --verify-build \
+       && bash tests/build/verify-build.sh; } >"$L/verify-build.log" 2>&1; then
+    row verify-build PASS "$(python3 -c "print(round($(now) - $ta))")" "$(summary verify-build "$L/verify-build.log")" "$L/verify-build.log" "$ta" "$(now)"
+    IDEIL_STAMP_KEY="$KEY" bash scripts/tree-stamp.sh write accept-verify-build "$L/verify-build.log"
+  else
+    row verify-build FAIL "$(python3 -c "print(round($(now) - $ta))")" "$(summary verify-build "$L/verify-build.log")" "$L/verify-build.log" "$ta" "$(now)"
+  fi
+fi
+# PV4 end
 
 # TR5 begin: the suites under a scratch ELAN_HOME whose default is another toolchain than the checkout's
 # (scripts/elan-default-check.sh: qa.sh --quick, which runs the pty suite, and the engine suite; the real

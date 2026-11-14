@@ -107,6 +107,7 @@ import LeanTests.DocsButton
 import LeanTests.AutoBlueprintUi
 import LeanTests.CodeSiteUi
 import LeanTests.SiteGenerator
+import LeanTests.CodeSiteStatements
 import LeanTests.Library
 import LeanTests.DocsBooks
 import LeanTests.FX5Links
@@ -125,12 +126,14 @@ import LeanTests.ThCheck
 import LeanTests.ThCompose
 import LeanTests.ThDraw
 import LeanTests.ThPair
+import LeanTests.ThImport
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
 import LeanTests.TexBackend
 import LeanTests.R6B5aHit
 import LeanTests.R6B5bVM
+import LeanTests.BuildVerify
 
 /-!
 # GUI slice tests
@@ -917,6 +920,15 @@ def main : IO UInt32 := units% do
   ThPair.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
   -- TH9 end
   -- TH5b end
+  -- BP5 begin
+  LeanTests.CodeSiteStatements.run ck  -- generated sites' statements; declarations after a rebuild
+  -- BP5 end
+  -- TH8 begin
+  ThImport.run ck  -- VS Code colour theme import and export, the import preview
+  -- TH8 end
+  -- PV4 begin
+  BuildVerifyTests.run ck  -- Help: Verify This Build: the command, the dialog, the check
+  -- PV4 end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed{← notComparableNote}"
   return if res.failed == 0 then 0 else 1

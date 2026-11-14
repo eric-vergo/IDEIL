@@ -70,8 +70,8 @@ module's docstring:
 * {ref "api-Ideil.Engine.Embedded.Tokens"}[`Ideil.Engine.Embedded.Tokens`] — Embedded engine:
   semantic tokens
 * {ref "api-Ideil.Engine.External"}[`Ideil.Engine.External`] — External engine
-* {ref "api-Ideil.Engine.External.Limits"}[`Ideil.Engine.External.Limits`] — What the external
-  engine cannot answer, and how it says so
+* {ref "api-Ideil.Engine.External.Limits"}[`Ideil.Engine.External.Limits`] — What a project on
+  another toolchain gets, and how IDEiL says so
 * {ref "api-Ideil.Engine.External.Nav"}[`Ideil.Engine.External.Nav`] — Navigation and completion
   over Lean's language server
 * {ref "api-Ideil.Engine.Pool"}[`Ideil.Engine.Pool`] — Document pool

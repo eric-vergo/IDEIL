@@ -17,6 +17,7 @@ import Ideil.UI.SmoothScroll
 import Ideil.UI.RowScroll
 import Ideil.UI.TrustState
 import Ideil.UI.LibraryState
+import Ideil.UI.VerifyBuild
 
 /-!
 # Editor state record
@@ -235,6 +236,9 @@ structure State where
   theme : Theme := Theme.dark
   /-- The status bar's engine item (`EngineUpdate.engineLabel`). -/
   engineLabel : String := "engine: off"
+  /-- What the active engine cannot do: features and the messages that say so
+  (`EngineUpdate.engineRefusals`, `engineRefusal?`). -/
+  engineRefusals : Array (String × String) := #[]
   /-- The engine workers kept for the open documents (`EngineUpdate.workers`). -/
   engineWorkers : Array EngineWorker := #[]
   /-- The status bar's kernel item (`EngineUpdate.kernelLabel`). -/
@@ -572,6 +576,9 @@ structure State where
   smoothScroll : Bool := false
   /-- The eases in progress (`SmoothScroll.SmoothState`). -/
   smooth : SmoothScroll.SmoothState := {}
+  -- Verify This Build (`Ideil/UI/RunVerify.lean`)
+  /-- The last check's id and whether it still runs (its answers name the id). -/
+  verify : VerifyBuild.RunState := {}
 deriving Inhabited
 
 end Ideil.UI

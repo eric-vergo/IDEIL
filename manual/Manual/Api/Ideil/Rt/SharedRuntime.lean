@@ -30,6 +30,10 @@ tag := "api-Ideil.Rt.SharedRuntime-defs"
 
 {apiDecl Ideil.Rt.sha256File}
 
+{apiDecl Ideil.Rt.sha256Bytes}
+
+{apiDecl Ideil.Rt.bytesFind}
+
 {apiDecl Ideil.Rt.runtimeImage}
 
 {apiDecl Ideil.Rt.runtimeIsShared}

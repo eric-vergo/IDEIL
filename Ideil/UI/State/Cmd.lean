@@ -224,6 +224,14 @@ inductive AppJob where
       (caps : Ideil.Term.Ansi.Caps) (metrics : UiMetrics) (term? : Option (Array UInt32))
       (key : UInt64)
   -- the theme designer's Check page end
+  -- TH8 begin
+  /-- Import the VS Code colour theme file `path` and the files it includes, read and mapped off
+  the main thread (`Project.ThemeImport.load`; answer: `AppMsg.themeImported`). -/
+  | importTheme (path : System.FilePath)
+  /-- Write `spec` as a VS Code colour theme file to `path` (`Project.ThemeImport.save`; answer:
+  `AppMsg.themeExported`). -/
+  | exportTheme (spec : ThemeSpec) (path : System.FilePath)
+  -- TH8 end
   -- the Library (`Ideil/UI/RunLibrary.lean`)
   /-- Read the Library's catalogue, its folder and the downloads in it (`Project.Library.scan`;
   answer: `AppMsg.libraryScanned`). -/
@@ -237,6 +245,13 @@ inductive AppJob where
   /-- **Remove** item `id`'s folder `path` to the Trash and drop its trust record
   (`Project.Library.remove`; answer: `AppMsg.libraryDone`). -/
   | libraryRemove (id : String) (path : System.FilePath)
+  -- Verify This Build (`Ideil/UI/RunVerify.lean`)
+  /-- Check the app this program belongs to against its build manifests
+  (`Project.BuildVerify.check`; answers: `AppMsg.verifyProgress` while it runs, then
+  `AppMsg.verifyDone`). -/
+  | verifyBuild (run : Nat)
+  /-- Cancel check `run` (no answer of its own: the check answers that it was cancelled). -/
+  | verifyCancel (run : Nat)
   /-- The syntactic outline (`Outline.symbols .lean`) of `lines`, text version `gen` of the tab of
   `path`, computed in a task: a large file's scan does not hold up a frame (answer:
   `AppMsg.leanOutline`). -/

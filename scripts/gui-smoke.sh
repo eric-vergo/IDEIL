@@ -50,7 +50,7 @@ done
 out="${out:-/tmp/ideil-gui-smoke.$(basename "$root")}"
 mkdir -p "$out"
 # the flows in report order (the serial run's order); FIRST: the longest, started first
-FLOWS="qa_smoke quickpick image lang m1_math m2_math m2_markdown m2_verso m2_error a4_resize welcome palette_mru markdown session theme th12_slots split chrome_v3 web_view blueprint_build open_docs scratchpad dialogs targets menus input_picks sorry_tracker outline_external web_tab split_blueprint web_fail blueprint_fresh v5_popups v5_tabs v5_zoom v5_pages v6_infoview v6_pages v6_1x v7_tree v7_split v7_image v7_theme th9_pair a3_find a3_web d1_help docs_button point_layout nav_external"
+FLOWS="qa_smoke quickpick image lang m1_math m2_math m2_markdown m2_verso m2_error a4_resize welcome palette_mru markdown session theme th12_slots split chrome_v3 web_view blueprint_build open_docs scratchpad dialogs targets menus input_picks sorry_tracker outline_external web_tab split_blueprint web_fail blueprint_fresh v5_popups v5_tabs v5_zoom v5_pages v6_infoview v6_pages v6_1x v7_tree v7_split v7_image v7_theme th9_pair th8_import a3_find a3_web d1_help docs_button point_layout nav_external other_toolchain"
 T1B="$(sed -n 's/^flows="\${\*:-\(.*\)}"$/\1/p' tests/gui/t1b.sh)"
 FIRST="t1b_web t1b_fresh t1b_infoview t1b_chrome t1b_noper blueprint_fresh t1b_outline web_tab d1_help"
 
@@ -124,6 +124,9 @@ rV3="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRI
 ;;
 th9_pair)  # TH9: the theme designer's Pair view and following the macOS appearance (simulated in the app)
 w13="$(mktemp -d /tmp/ideil-th9-pair.XXXXXX)"; cp tests/fixtures/web/*.html "$w13/"; r13="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w13" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_WEB_TEST_URL=file://$w13/hello.html" bash scripts/gui-drive.sh tests/gui/th9_pair_follow.txt)" && ! echo "$r13" | grep -q "^shot missing" && res="$res"$'\n'"$r13" || { echo "$r13"; echo "gui-smoke: FAIL (tests/gui/th9_pair_follow.txt)"; exit 1; }; rm -rf "$w13"
+;;
+th8_import)  # TH8: a VS Code colour theme imported into the designer's preview, cancelled, accepted, saved, found after a restart
+w14="$(mktemp -d /tmp/ideil-th8-import.XXXXXX)"; cp -R tests/fixtures/theme-import/. "$w14/"; for f14 in th8_import th8_import_restart; do r14="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w14" GUI_DRIVE_CWD="$w14" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_THEME=$w14/theme.conf" bash scripts/gui-drive.sh "tests/gui/$f14.txt")" && ! echo "$r14" | grep -q "^shot missing" && res="$res"$'\n'"$r14" || { echo "$r14"; echo "gui-smoke: FAIL (tests/gui/$f14.txt)"; exit 1; }; done; rm -rf "$w14"
 ;;
 web_view)  # round 4 B3 / round 5 B8: the web view in a tab
 # round 4 B3: the web window by mouse (the fixture copied to /tmp: never a page under ~/Documents);
@@ -403,6 +406,19 @@ for nv in beam plain; do
   rm -rf "$wNv"
 done
 # EN3 end
+;;
+other_toolchain)  # a project on another toolchain: the route in the engine item, the banner, a feature it lacks
+# EN4 begin: tests/gui/other_toolchain_plain.txt on a copy of tests/fixtures/oldtc (4.34.1's plain `lean --server`);
+# skipped with the toolchain's name when it is not installed
+otc="$(cat tests/fixtures/oldtc/lean-toolchain)"
+if ideil_toolchain_dir "$otc" >/dev/null; then
+  wOt="$(mktemp -d /tmp/ideil-other-toolchain.XXXXXX)"; cp -R tests/fixtures/oldtc "$wOt/proj"
+  rOt="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wOt/proj/Oldtc" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT_NAV:-300}" GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh tests/gui/other_toolchain_plain.txt tests/fixtures/oldtc/Oldtc/Outline.lean)" && ! echo "$rOt" | grep -q "^shot missing" && res="$res"$'\n'"$rOt" || { echo "$rOt"; echo "gui-smoke: FAIL (tests/gui/other_toolchain_plain.txt)"; rm -rf "$wOt"; exit 1; }
+  rm -rf "$wOt"
+else
+  echo "gui-smoke: other_toolchain SKIP ($otc not installed)"
+fi
+# EN4 end
 ;;
 t1b_*)  # WP5-T1b: one behaviour-asserting flow of tests/gui/t1b.sh (each check is an `expect` step)
 rT1b="$(bash tests/gui/t1b.sh "$out" "${1#t1b_}")" && res="$rT1b" || { echo "$rT1b" | tail -20; echo "gui-smoke: FAIL (tests/gui/t1b.sh ${1#t1b_})"; exit 1; }

@@ -953,6 +953,16 @@ tag := "commands-themes"
   * —
   * —
   * {ref "theme-follow"}[Following the macOS Appearance]
+* * {cmd}[Preferences: Import VS Code Color Theme…]
+  * {menu}[View ▸ Import VS Code Color Theme…]
+  * —
+  * —
+  * {ref "theme-vscode"}[VS Code Themes]
+* * {cmd}[Preferences: Export Color Theme for VS Code…]
+  * {menu}[View ▸ Export Color Theme for VS Code…]
+  * —
+  * —
+  * {ref "theme-vscode"}[VS Code Themes]
 :::
 
 # The Terminal Editor
@@ -999,6 +1009,24 @@ tag := "commands-mac-app"
   * —
   * —
   * {ref "help-menu"}[The Help Menu]
+:::
+
+# Other
+%%%
+tag := "commands-other"
+%%%
+
+:::table +header
+* * Command
+  * Menu
+  * App
+  * Terminal
+  * See
+* * {cmd}[Help: Verify This Build]
+  * {menu}[Help ▸ Verify This Build]
+  * —
+  * —
+  * —
 :::
 
 # The Menus
@@ -1082,6 +1110,8 @@ same menus and entries, without the app-only ones).
   * {menu}[Color Theme…]: {cmd}[Preferences: Color Theme…]
   * {menu}[Color Theme Editor]: {cmd}[Preferences: Color Theme Editor]
   * {menu}[Save Theme]: {cmd}[Preferences: Save Theme]
+  * {menu}[Import VS Code Color Theme…]: {cmd}[Preferences: Import VS Code Color Theme…]
+  * {menu}[Export Color Theme for VS Code…]: {cmd}[Preferences: Export Color Theme for VS Code…]
   * {menu}[Dark 2026 Theme]: {cmd}[Preferences: Dark 2026 Theme (Reset)]
   * {menu}[Dark Modern Theme]: {cmd}[Preferences: Dark Modern Theme]
   * {menu}[Dark+ Theme]: {cmd}[Preferences: Dark+ Theme]
@@ -1176,4 +1206,5 @@ same menus and entries, without the app-only ones).
   * {menu}[Documentation]: {cmd}[Help: Documentation]
   * {menu}[Library]: {cmd}[Help: Library]
   * {menu}[Key Reference]: {cmd}[Help: Key Reference]
+  * {menu}[Verify This Build]: {cmd}[Help: Verify This Build]
   * {menu}[About IDEiL] (macOS)
