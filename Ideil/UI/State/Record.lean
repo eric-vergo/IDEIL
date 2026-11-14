@@ -232,6 +232,9 @@ structure State where
   theme : Theme := Theme.dark
   /-- The status bar's engine item (`EngineUpdate.engineLabel`). -/
   engineLabel : String := "engine: off"
+  /-- What the active engine cannot do: features and the messages that say so
+  (`EngineUpdate.engineRefusals`, `engineRefusal?`). -/
+  engineRefusals : Array (String × String) := #[]
   /-- The engine workers kept for the open documents (`EngineUpdate.workers`). -/
   engineWorkers : Array EngineWorker := #[]
   /-- The status bar's kernel item (`EngineUpdate.kernelLabel`). -/

@@ -127,6 +127,11 @@ def queueNavAnswers (s : State) (u : EngineUpdate) : State :=
     (u.scratch.map fun (i, d) => NavAnswer.scratch i d).toArray
   if a.isEmpty then s else { s with navInbox := s.navInbox ++ a }
 
+/-- The message for `feature` when the active engine cannot do it (`engineRefusals`, written by
+the engine side: `Ideil.Engine.External.Limits`); `none` when it can. -/
+def engineRefusal? (s : State) (feature : String) : Option String :=
+  (s.engineRefusals.find? (·.1 == feature)).map (·.2)
+
 /-- Merge an engine update into the state: the labels, the message, the build output and the
 blueprint mirror always; the doc-level fields only when the update is for the active document
 (`EngineUpdate.path`), with the infoview update and the navigation answers queued. -/
@@ -158,6 +163,7 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
     else s
   { s with
     engineLabel := u.engineLabel.getD s.engineLabel
+    engineRefusals := u.engineRefusals.getD s.engineRefusals
     engineWorkers := u.workers.getD s.engineWorkers
     kernelLabel := u.kernelLabel.getD s.kernelLabel
     checkLabel := u.checkLabel.getD s.checkLabel

@@ -94,17 +94,17 @@ def importGuardMessage (n : Nat) : String :=
   s!"Imports loaded {n} times (memory is not freed): \
     using the external engine (IDEIL_EMBEDDED_MAX_IMPORTS)"
 
-/-- The message when `ws` is on a toolchain other than IDEiL's (the editor then
-uses the external engine, which runs that toolchain's `lean`); `none` on IDEiL's own. -/
-def foreignToolchainMessage? (ws : Project.Workspace) : Option String :=
-  ws.foreignToolchain?.map fun t =>
-    s!"Project toolchain {Project.Workspace.shortToolchain t} differs from \
-      IDEiL's {Project.Workspace.shortToolchain Project.ideilToolchain}: \
-      using the external engine"
+/-- Why no engine may start for `path`: its project names no toolchain and elan gives none, or
+one that is not installed (`Project.noEngineWhy?`); `none` when one may (a loose file too). -/
+def toolchainRefusal? (path : System.FilePath) : IO (Option String) := do
+  match ← Project.engineWorkspace? path with
+  | some ws => Project.noEngineWhy? ws
+  | none => return none
 
 /--
 Engine guards for the embedded and supervised engines, used by both mains and on every tab
-switch. A project on another toolchain gets the external engine. The embedded engine past
+switch. A project on another toolchain gets the external engine, without a message here: the
+bridge says what that means once per project (`Engine.External.Limits.banner`). The embedded engine past
 `maxImports` gets the external engine. A file with more than `IDEIL_EMBEDDED_MAX_LINES` lines
 (default 10000, 0 = no limit) is opened with the external engine. A file with `#eval` follows
 `IDEIL_EVAL_GUARD`: `warn` (default) stays embedded and says so once, `external` uses the
@@ -120,7 +120,7 @@ def guardEngine (name : String) (path : System.FilePath) (gui : Bool := false)
   -- with the same toolchain) cannot import: only the external engine works there; the
   -- workspace is the one of the file's package
   if let some ws ← Project.engineWorkspace? path then
-    if let some msg := foreignToolchainMessage? ws then return ("external", msg)
+    if ws.foreignToolchain?.isSome then return ("external", "")
   -- the supervised engine imports in its worker and frees that memory on every respawn,
   -- so the import cap is the embedded engine's only
   if name == "embedded" then
