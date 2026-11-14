@@ -48,6 +48,8 @@ tag := "api-Ideil.UI.PxHover-defs"
 
 {apiDecl Ideil.UI.PxHover.hoverGeo?}
 
+{apiDecl Ideil.UI.PxHover.formulasShown}
+
 {apiDecl Ideil.UI.PxHover.hoverOps}
 
 {apiDecl Ideil.UI.PxHover.formulaMasks}

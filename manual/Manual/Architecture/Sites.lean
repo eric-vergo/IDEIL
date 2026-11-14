@@ -421,22 +421,26 @@ cards, dependency graph, node views, summary and Project Stats page with nothing
 {api}`Ideil.Project.CodeSite` joins the two. The project a folder belongs to is decided once
 ({name}`Ideil.Project.AutoBlueprint.projectRoot`: a path package of a Lake workspace belongs to the
 workspace), and `run`, `check`, `generate` and the lookups of an existing site all use it.
-`generate` holds `generating.lock` in the project's cache folder
+`generate` holds an exclusive file lock (`generation.lock`) in the project's cache folder
 ({name}`Ideil.Project.CodeSite.withGenerationLock`), so two generations of one project never run at
-once; it builds the Comparator challenge first ({name}`Ideil.Project.CodeSite.buildChallenge`:
-`lake build` of its module, trusted folders only), then runs the extraction (trust first), writes
-the data in the fork's format beside the auto-blueprint's cache (`code-site.json`), runs the
-generator under the project's root at utility class into `<cache>/<project>/site/` (with
-`--no-comparator` and the headline replaced by {name}`Ideil.Project.CodeSite.notComparedHtml` when
-the challenge did not build), and records the module keys it read, a fingerprint of the files the
-Project Stats page reads, the files the informal statements were read from with their stamps, and
-the generator's identity ({name}`Ideil.Project.CodeSite.generatorId`) in `site.json` (format
-`ideil-code-site-2`). `check` compares the current keys (Lake's `.hash` files, nothing imported),
-that fingerprint, the statements' files and the generator with the record, and names the first that
-changed. The data carries each declaration's informal statement when the project has one
-({api}`Ideil.Project.CodeSiteStatements`), taken from the first of four sources, in this order of
-trust: a built Verso blueprint's manifest (the statement's HTML read back to Markdown with its
-formulas), a leanblueprint folder's TeX ({api}`Ideil.Project.CodeSiteTex`: the statement
+once: the system gives the lock back when its holder ends, however it ends, and the holder is named
+in `generation.owner` ({name}`Ideil.Project.CodeSite.Owner`: process id, start time, program), so a
+generation that has to wait can say for whom. It builds the Comparator challenge first
+({name}`Ideil.Project.CodeSite.buildChallenge`: `lake build` of its module, trusted folders only),
+then runs the extraction (trust first), writes the data in the fork's format beside the
+auto-blueprint's cache (`code-site.json`), runs the generator under the project's root at utility
+class into `<cache>/<project>/site/` (when the challenge did not build, the generator is told why
+with `--challenge-not-built` and the page's headline says it was not compared; a generator too old
+to know the option gets `--no-comparator`; {name}`Ideil.Project.CodeSite.Comparison`,
+{name}`Ideil.Project.CodeSite.generatorArgs`), and records the module keys it read, a fingerprint
+of the files the Project Stats page reads, the files the informal statements were read from with
+their stamps, and the generator's identity ({name}`Ideil.Project.CodeSite.generatorId`) in
+`site.json` (format `ideil-code-site-2`). `check` compares the current keys (Lake's `.hash` files,
+nothing imported), that fingerprint, the statements' files and the generator with the record, and
+names the first that changed. The data carries each declaration's informal statement when the
+project has one ({api}`Ideil.Project.CodeSiteStatements`), taken from the first of four sources, in
+this order of trust: a built Verso blueprint's manifest (the statement's HTML read back to Markdown
+with its formulas), a leanblueprint folder's TeX ({api}`Ideil.Project.CodeSiteTex`: the statement
 environments by their `\lean{…}` names, the macros as the KaTeX prelude, the prose as Markdown;
 `\input` followed only inside the blueprint folder, real paths compared), LeanArchitect's
 `@[blueprint (statement := …)]` docstrings read from the declaration's source, and a docstring with

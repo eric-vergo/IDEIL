@@ -309,7 +309,10 @@ written for a.lean.", the reason, and "Your changes will be lost if you don't sa
 {menu}[Save All], {menu}[Discard] and {menu}[Cancel] ({kbd}[Cmd-Q] again discards, {kbd}[Cmd-S]
 saves them all). Discard keeps the other tabs' copies. When no copy can be written at all (the
 folder cannot be written, the disk is full), the quit asks about every unsaved tab. The
-scratchpad's input line is never asked about.
+scratchpad's input line is asked about only then: the question names "the Scratchpad's input" after
+the tabs, and the quit asks also when no tab is unsaved. An empty input, a page's code in it, and
+recovery copies switched off by choice are not asked about. {menu}[Save All] saves the tabs (the
+input cannot be saved) and stays; {menu}[Discard] quits.
 
 If a command is still running in the terminal panel, {kbd}[Cmd-Q] asks first, since quitting ends
 it. Before quitting, IDEiL saves the window's layout and the project's session.

@@ -730,18 +730,19 @@ precompiled packages' initialisers and elaborators run natively.
 `--auto-blueprint DIR [--force] [--compat] [--dump FILE]` (see the module docstring).
 ```
 
-{apiSource "EngineMain.lean" 858}
+{apiSource "EngineMain.lean" 859}
 
 ```apiMarkdown
 **`codeSite`** (def)
 
 `--code-site DIR [--force]`: the generated blueprint site of the project at `DIR`
 (`Ideil.Project.CodeSite.generate`): the message line, where the data and the site are, and how
-many declarations got an informal statement from each source. Exit 0 when the site was
+many declarations got an informal statement from each source; while another generation of the
+project runs, a line on standard error says for whom it waits. Exit 0 when the site was
 generated, 3 when workspace trust refused it, 2 otherwise.
 ```
 
-{apiSource "EngineMain.lean" 874}
+{apiSource "EngineMain.lean" 879}
 
 ```apiMarkdown
 **`serve`** (def)
@@ -751,7 +752,7 @@ the process (exit 0 on `shutdown`/EOF, 3 for `IDEIL_FAULT=worker-exit-on-goals`)
 at user-initiated's priority, or utility's once the parent parks it (`Ideil.Rt.Qos`).
 ```
 
-{apiSource "EngineMain.lean" 888}
+{apiSource "EngineMain.lean" 893}
 
 ```apiMarkdown
 **`runtimePins`** (def)
@@ -760,7 +761,7 @@ at user-initiated's priority, or utility's once the parent parks it (`Ideil.Rt.Q
 <sha256>` line each (`SharedRuntime.buildPins`).
 ```
 
-{apiSource "EngineMain.lean" 896}
+{apiSource "EngineMain.lean" 901}
 
 ```apiMarkdown
 **`runtimeCheck`** (def)
@@ -771,7 +772,7 @@ it (the second answered from the kept verdict): `verdict=<ok|missing|mismatch> h
 ms=<elapsed>` per check, then the reason. Exit 0 when the libraries match, 1 otherwise.
 ```
 
-{apiSource "EngineMain.lean" 912}
+{apiSource "EngineMain.lean" 917}
 
 ```apiMarkdown
 **`main`** (def)

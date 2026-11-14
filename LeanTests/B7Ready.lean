@@ -139,6 +139,53 @@ def run (check : Check) : IO Unit := do
     (nodeOf m "X.d" == some ("Ch/Sub/index.html", "d")) ""
   check "B7 nodeOf: unknown name, bad JSON" (nodeOf m "X.none" == none && nodeOf "{" "X.t" == none)
     ""
+  -- only the members the readers use are built; the answer is the full parse's
+  let text := "{\"graphs\":[{\"nodes\":[{\"label\":\"X.t\",\"previewKey\":\"k1\",\"visual\":{}},\
+    {\"label\":\"X.t\",\"previewKey\":\"k1\"},{\"label\":\"X.u\",\"previewKey\":\"k9\"}],\
+    \"variants\":[[1,2,{\"deep\":[\"x\\\"y\"]}]],\"edges\":[]}],\"previews\":[{\"key\":\"k1\",\
+    \"facet\":\"statement\",\"kind\":\"theorem\",\"href\":\"Ch/#t\",\"codeData\":{\
+    \"externalDecls\":[{\"canonical\":\"X.t\",\"render\":\"<b>\\u00e9\\ud83d\\ude00</b>\"}]}}],\
+    \"vbpInternalSchemaVersion\":2}"
+  let pruned := (Ideil.Project.JsonCap.parsePruned text.toUTF8
+    Ideil.Project.BlueprintManifest.readKeys.contains).toOption
+  let kept := (Ideil.Project.JsonCap.parsePruned text.toUTF8 (fun _ => true)).toOption
+  check "B7 manifest: read with only the members its readers use, the same answer"
+    (Ideil.Project.BlueprintManifest.graphNodeDecls text == #[("node=X.t", #["X.t"])] &&
+      (pruned.map Ideil.Project.BlueprintManifest.graphNodeDeclsIn) ==
+        some #[("node=X.t", #["X.t"])] &&
+      (pruned.bind (·.getObjVal? "graphs" |>.toOption) |>.map (·.compress)) ==
+        some "[{\"nodes\":[{\"label\":\"X.t\",\"previewKey\":\"k1\"},\
+          {\"label\":\"X.t\",\"previewKey\":\"k1\"},{\"label\":\"X.u\",\"previewKey\":\"k9\"}]}]" &&
+      kept == (Lean.Json.parse text).toOption &&
+      (Ideil.Project.JsonCap.parsePruned "{\"a\":[1,".toUTF8 (fun _ => true)).toOption.isNone)
+    s!"{pruned.map (·.compress)}"
+  -- on a real site, the graph nodes' declarations are those of the whole manifest, read once
+  let rokManifest : System.FilePath :=
+    "/tmp/rok5/_out/site/html-multi/-verso-data/blueprint-manifest.json"
+  if ← Ideil.Rt.IO.fileExists rokManifest then
+    let full ← Ideil.Rt.IO.readFile rokManifest
+    let reference : Array (String × Array String) := Id.run do
+      let some j := (Lean.Json.parse full).toOption | return #[]
+      let arr (x : Lean.Json) (k : String) : Array Lean.Json :=
+        match x.getObjVal? k with | .ok (.arr a) => a | _ => #[]
+      let str (x : Lean.Json) (k : String) : String :=
+        match x.getObjVal? k with | .ok (.str t) => t | _ => ""
+      let mut out : Array (String × Array String) := #[]
+      for g in arr j "graphs" do
+        for n in arr g "nodes" do
+          let frag := "node=" ++ str n "label"
+          if (str n "label").isEmpty || out.any (·.1 == frag) then continue
+          let names := match (arr j "previews").find? (str · "key" == str n "previewKey") with
+            | some e => Ideil.Project.BlueprintManifest.declNames e
+            | none => #[]
+          unless names.isEmpty do out := out.push (frag, names)
+      return out
+    let first ← Ideil.Project.BlueprintAnchors.graphNodeDeclsOf rokManifest
+    let cached ← Ideil.Project.BlueprintAnchors.graphDeclsCache.get
+    let again ← Ideil.Project.BlueprintAnchors.graphNodeDeclsOf rokManifest
+    check "B7 real site (/tmp/rok5): the graph nodes' declarations as from the whole manifest, kept"
+      (first == reference && !first.isEmpty && again == first &&
+        (cached.map (·.1)) == some rokManifest.toString) s!"{first.size} {reference.size}"
   -- 5. the stable port
   let pp := Ideil.Project.Serve.preferredPort "tests/fixtures/web-site"
   check "B7 preferredPort: the same for the same root, in 41000..48999"

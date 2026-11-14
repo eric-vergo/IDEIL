@@ -115,16 +115,37 @@ def siteOfPage (path : System.FilePath) : IO (Option System.FilePath) := do
     | none => return none
   return none
 
+/-- The graph nodes' declarations of the last manifest read (`graphNodeDeclsOf`): its path, its size
+and modification time, the answer. -/
+initialize graphDeclsCache : IO.Ref (Option (String × String × Array (String × Array String))) ←
+  IO.mkRef none
+
+/-- Every graph node's view of the site manifest at `p` with its declarations
+(`BlueprintManifest.graphNodeDeclsIn`), read once per version of the file (size and modification
+time): a dependency graph page asks on every load, and a large site's manifest is hundreds of
+megabytes, of which only the few fields `BlueprintManifest.readKeys` names are built. `#[]` when it
+cannot be read. -/
+def graphNodeDeclsOf (p : System.FilePath) : IO (Array (String × Array String)) := do
+  let some st ← (try some <$> Ideil.Rt.IO.stat p catch _ => pure none) | return #[]
+  let stamp := s!"{st.size}:{st.mtimeSec}.{st.mtimeNsec}"
+  if let some (q, s, ds) ← graphDeclsCache.get then
+    if q == p.toString && s == stamp then return ds
+  let ds ← try
+      pure (((Ideil.Project.BlueprintManifest.parse? (← Ideil.Rt.IO.readBytes p)).map
+        Ideil.Project.BlueprintManifest.graphNodeDeclsIn).getD #[])
+    catch _ => pure #[]
+  graphDeclsCache.set (some (p.toString, stamp, ds))
+  return ds
+
 /-- `declsInPage` of the page file `path` (`#[]` when it cannot be read). On a dependency graph
-page, also every graph node's view (`BlueprintManifest.graphNodeDecls`: the id is the view's URL
-fragment `node=<label>`), so the toolbar's `Lean` follows the node view the URL names. -/
+page, also every graph node's view (`graphNodeDeclsOf` the site's manifest: the id is the view's
+URL fragment `node=<label>`), so the toolbar's `Lean` follows the node view the URL names. -/
 def pageDecls (path : System.FilePath) : IO (Array (String × Array String)) := do
   let html ← try readFile path catch _ => pure ""
   let own := declsInPage html
   if !isGraphPage html then return own
   let some site ← siteOfPage path | return own
-  let m ← try readFile (site / "-verso-data" / "blueprint-manifest.json") catch _ => pure ""
-  return own ++ Ideil.Project.BlueprintManifest.graphNodeDecls m
+  return own ++ (← graphNodeDeclsOf (site / "-verso-data" / "blueprint-manifest.json"))
 
 /-- The `.html` pages under `dir` (relative, `/`-separated), in the order of a depth-first walk by
 name (`Tree.depthFirstLt`). The walk is `Tree.walkWith`: a symbolic link to a directory is not

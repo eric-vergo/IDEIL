@@ -24,12 +24,21 @@ shortTitle := "UI.PxFind"
 
 {apiModule Ideil.UI.PxFind}
 
+# Types
+%%%
+tag := "api-Ideil.UI.PxFind-types"
+%%%
+
+{apiDecl Ideil.UI.PxFind.Fit}
+
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxFind-defs"
 %%%
 
 {apiDecl Ideil.UI.PxFind.font}
+
+{apiDecl Ideil.UI.PxFind.fit}
 
 {apiDecl Ideil.UI.PxFind.hits}
 

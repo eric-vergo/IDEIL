@@ -571,6 +571,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   -- the generated blueprint site
   | .app (.codeSiteDone r ok refused m d) => s.codeSiteDoneMsg r ok refused m d
   | .app (.codeSiteChecked r verso d stale) => s.codeSiteCheckedMsg r verso d stale
+  | .app (.codeSiteBusy r who) => s.codeSiteBusyMsg r who
   | .app (.treeScanned ps) => s.scanArrived ps  -- the workspace scan; a pending Go to File Enter
   | .app m =>
     -- a large file's syntactic outline, from its task
@@ -629,7 +630,7 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   -- a blueprint open after its build
   let (s', cmds) := let (s'', c) := s'.siteKick; (s'', cmds ++ c)
   -- the generated blueprint site: a Verso blueprint or not, stale after a Lake build
-  let (s', cmds) := let (s'', c) := s'.codeSiteKick e; (s'', cmds ++ c)
+  let (s', cmds) := let (s'', c) := s'.codeSiteKick e cmds; (s'', cmds ++ c)
   -- workspace trust: a new root or Lean file is checked; the prompt when nothing else is up
   let (s', cmds) := let (s'', c) := s'.trustKick; (s'', cmds ++ c)
   -- build end, rebuild on save, page loads

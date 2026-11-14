@@ -19,7 +19,8 @@ tag := "api-Ideil.Project.JsonCap"
 shortTitle := "Project.JsonCap"
 %%%
 
-*Layer:* {ref "api-layer-project"}[Project]
+*Layer:* {ref "api-layer-project"}[Project] · *Architecture:* {ref "arch-core"}[The Text Core],
+{ref "arch-project"}[Project Services]
 
 {apiModule Ideil.Project.JsonCap}
 
@@ -31,3 +32,19 @@ tag := "api-Ideil.Project.JsonCap-defs"
 {apiDecl Ideil.Project.JsonCap.parse}
 
 {apiDecl Ideil.Project.JsonCap.parseBytes}
+
+{apiDecl Ideil.Project.JsonCap.Pruned.isWs}
+
+{apiDecl Ideil.Project.JsonCap.Pruned.skipWs}
+
+{apiDecl Ideil.Project.JsonCap.Pruned.skipString}
+
+{apiDecl Ideil.Project.JsonCap.Pruned.skipValue}
+
+{apiDecl Ideil.Project.JsonCap.Pruned.hex4}
+
+{apiDecl Ideil.Project.JsonCap.Pruned.readString}
+
+{apiDecl Ideil.Project.JsonCap.Pruned.readValue}
+
+{apiDecl Ideil.Project.JsonCap.parsePruned}

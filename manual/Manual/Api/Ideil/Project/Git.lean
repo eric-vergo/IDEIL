@@ -49,6 +49,12 @@ tag := "api-Ideil.Project.Git-defs"
 
 {apiDecl Ideil.Project.Git.spawn}
 
+{apiDecl Ideil.Project.Git.filterReadArgs}
+
+{apiDecl Ideil.Project.Git.filtersOf?}
+
+{apiDecl Ideil.Project.Git.guardedArgv}
+
 {apiDecl Ideil.Project.Git.git}
 
 {apiDecl Ideil.Project.Git.status}

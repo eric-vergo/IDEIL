@@ -13,19 +13,23 @@ Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`):
 
 1. **The model**: generating is a blueprint run (it reads the project's environment), serving a
    site; both are refused in restricted mode with an answer; the check runs nothing.
-2. **The data**: the auto-blueprint's entries in the verso-blueprint fork's input format; a Project
-   Stats page whose challenge was not built says the headline was not compared.
+2. **The data**: the auto-blueprint's entries in the verso-blueprint fork's input format, the
+   written names without a tag-like sequence (a property over pseudo-random names); a challenge
+   that was not built is passed to the generator with the reason (`--challenge-not-built`).
 3. **The shell's helpers**: a Verso blueprint is a generator file or `VersoBlueprint` in the
    manifest, not a `blueprint/` folder alone; the freshness record: fresh, stale when the stats
    page's files change, the built modules do, a file the statements were read from or the
    generator does, missing with no site or with a record of the earlier format; a path package
    inside a workspace has the workspace's site (one root, one cache folder, its keys and inputs);
-   one generation at a time per project (the lock in its cache folder).
+   one generation at a time per project (the lock in its cache folder names its holder; one left
+   by a process that ended is free at once).
 4. **The reducer**: Blueprint: Open on a project without a Verso blueprint looks for a generated
    site, generates one, serves and opens it; a generated site is shown at once and generated
    again when stale (only while shown), its pages get the banner meanwhile, and the tabs reload
    when that ends; a Rebuild (force) during a generation runs forced after it, also after a
-   failure; a Lake build's end asks for a check;
+   failure; a Lake build's end asks for a check, and so does a saved file of the project that is
+   not a Lean file (debounced); a generation that waits for another one says for whom, is asked
+   again, and Build: Cancel stops the wait;
    Build and Rebuild (force) generate; Reveal finds the node; a Verso blueprint keeps its own
    path; a detected folder that is not a Verso blueprint gets the generated site; restricted mode
    opens the trust prompt and **Trust** runs the open; the shell's refusal leads to the prompt.
@@ -111,21 +115,58 @@ private def data (check : Check) : IO Unit := do
       (((decl2.getObjValD "occurrences").getArrVal? 0).toOption.bind
         (·.getObjValAs? String "name" |>.toOption)) == some "True") j2.compress
 
+/-- Whether `s` holds `<` followed by an ASCII letter, `/` or `!` (a tag-like sequence). -/
+def tagLike (s : String) : Bool :=
+  let cs := s.toList.toArray
+  (List.range cs.size).any fun i =>
+    cs[i]! == '<' && match cs[i + 1]? with
+      | some c => c.isAlpha || c == '/' || c == '!'
+      | none => false
+
+/-- The written names in the generator's input never hold a tag-like sequence, whatever the
+declaration's name (a property over pseudo-random names of `<`, letters, `/`, `!` and other
+characters, as components of `«…»` names); the data's `name` stays the declaration's own. -/
+private def shownNames (check : Check) : IO Unit := do
+  let alphabet := "<</!aZ.x «»".toList.toArray
+  let mut seed : Nat := 7
+  let mut bad : Array String := #[]
+  let mut same := true
+  for _ in [0:2000] do
+    let mut parts : Array String := #[]
+    for _ in [0:3] do
+      let mut t := ""
+      for _ in [0:6] do
+        seed := (seed * 1103515245 + 12345) % 2147483648
+        t := t.push alphabet[(seed / 65536) % alphabet.size]!
+      parts := parts.push t
+    let n : Lean.Name := parts.foldl (fun acc p => .str acc p) .anonymous
+    let node : Ideil.Project.AutoBlueprintCore.Node :=
+      { name := n, display := n, kind := "def", status := "proved" }
+    let e : Ideil.Project.AutoBlueprint.Entry := {
+      key := "k", module := `A, package := "", source := "A.lean",
+      data := { module := `A, nodes := #[node] }, refs := #[] }
+    let j := Ideil.Project.CodeSite.dataJson "t" { ok := true, message := "", root := "/w" } #[e]
+    let decl := ((j.getObjValD "modules").getArrVal? 0).toOption.bind
+      (fun m => ((m.getObjValD "declarations").getArrVal? 0).toOption) |>.getD .null
+    let shown := (decl.getObjValAs? String "display").toOption.getD ""
+    if tagLike shown then bad := bad.push shown
+    if (decl.getObjValAs? String "name").toOption != some (toString n) then same := false
+  let plain := Ideil.Project.CodeSite.shownName `Comparator.Challenge.rho
+  check "codesite data: no written name holds a tag-like sequence; the name stays its own"
+    (bad.isEmpty && same && plain == `Comparator.Challenge.rho &&
+      Ideil.Project.CodeSite.shownName (.str .anonymous "a<b") == .str .anonymous "a<\u2060b")
+    s!"{bad.extract 0 5}"
+
 private def notCompared (check : Check) : IO Unit := do
-  let band := "<p>a</p><section class=\"bp_stats_band bp_stats_headline\"><h2>Headline result</h2>\
-    <div class=\"bp_stats_theorem\" data-bp-verdict=\"proved\">Proved</div></section><p>b</p>"
-  let hint := "<p>a</p><p class=\"bp_stats_headline_hint\">No headline result.</p><p>b</p>"
-  let why := "lake build failed: error: <x> & y"
-  let nb := Ideil.Project.CodeSite.notComparedHtml band `Comparator.Challenge why
-  let nh := Ideil.Project.CodeSite.notComparedHtml hint `Comparator.Challenge why
-  let says (s : String) := (s.splitOn "Not compared: the challenge module could not be built. \
-    (Comparator.Challenge: lake build failed: error: &lt;x&gt; &amp; y)").length == 2
-  check "codesite headline not compared: the band or the hint replaced, the reason escaped"
-    ((nb.any fun s => says s && (s.splitOn "proved").length == 1 && s.startsWith "<p>a</p>" &&
-        s.endsWith "<p>b</p>") &&
-      (nh.any fun s => says s && (s.splitOn "headline_hint").length == 1 &&
-        s.endsWith "<p>b</p>") &&
-      Ideil.Project.CodeSite.notComparedHtml "<p>x</p>" `C why == none) s!"{nb} {nh}"
+  let args (c : Ideil.Project.CodeSite.Comparison) :=
+    Ideil.Project.CodeSite.generatorArgs "/p" "/p/d.json" "/o" c
+  let base :=
+    #["code-site", "--data", "/p/d.json", "--root", "/p", "--output", "/o", "--reproducible"]
+  check "codesite headline not compared: the generator is told why, or to leave it out"
+    (args .compare == base &&
+      args (.notBuilt "Comparator.Challenge: lake build failed: <x> & y") ==
+        base ++ #["--challenge-not-built", "Comparator.Challenge: lake build failed: <x> & y"] &&
+      args .off == base.push "--no-comparator") ""
 
 private def helpers (check : Check) : IO Unit := withTempDir fun tmp => do
   let tmp ← IO.FS.realPath tmp
@@ -244,24 +285,57 @@ private def nested (check : Check) : IO Unit := withTempDir fun tmp => do
     (fresh == none && stale == some "rebuilt: Root" && rec_.keys.size == 2)
     s!"{fresh} {stale} {rec_.keys}"
 
-/-- One generation at a time per project: the lock is taken and given back, a lock held makes the
-next one wait and then give up, a lock left behind is taken over, two at once never overlap. -/
+/-- One generation at a time per project: the lock is taken and given back, its holder named
+while it is held; a lock left by a generation whose process ended is taken at once; a lock a
+running generation holds makes the next one wait and give up, or answer at once naming the holder;
+two at once never overlap. -/
 private def lock (check : Check) : IO Unit := withTempDir fun tmp => do
   let tmp ← IO.FS.realPath tmp
   let folder := tmp / "proj-cache"
-  let lockDir := folder / Ideil.Project.CodeSite.lockName
+  let ownerFile := folder / Ideil.Project.CodeSite.ownerName
   let ran ← IO.mkRef 0
+  let named ← IO.mkRef (none : Option Ideil.Project.CodeSite.Owner)
   let act : IO Ideil.Project.CodeSite.Result := do
-    ran.modify (· + 1); return { ok := true, message := "done" }
+    ran.modify (· + 1)
+    named.set (← Ideil.Project.CodeSite.ownerOf? folder)
+    return { ok := true, message := "done" }
+  let me ← Ideil.Project.CodeSite.selfOwner
   let r1 ← Ideil.Project.CodeSite.withGenerationLock folder act (some 400)
-  let free := r1.ok && !(← lockDir.pathExists)
-  IO.FS.createDirAll lockDir
-  let r2 ← Ideil.Project.CodeSite.withGenerationLock folder act (some 400) (some 60000)
-  discard <| IO.Process.output { cmd := "touch", args := #["-t", "202001010000", lockDir.toString] }
-  let r3 ← Ideil.Project.CodeSite.withGenerationLock folder act (some 400) (some 60000)
-  check "codesite generation lock: taken, given back; one held waits, gives up; an old one is taken"
-    (free && !r2.ok && (r2.message.splitOn "still running").length == 2 && r3.ok &&
-      (← ran.get) == 2 && !(← lockDir.pathExists)) s!"{repr r2} {repr r3} {← ran.get}"
+  check "codesite generation lock: taken, its holder named, given back"
+    (r1.ok && (← named.get) == some me && !me.started.isEmpty && !(← ownerFile.pathExists))
+    s!"{repr (← named.get)} {repr me}"
+  -- left by a generation whose process ended: the file names a process that no longer runs
+  let gone ← IO.Process.spawn { cmd := "/usr/bin/true" }
+  let gonePid := gone.pid.toNat
+  discard <| gone.wait
+  let dead : Ideil.Project.CodeSite.Owner :=
+    { pid := gonePid, started := "Thu Jan  1 00:00:00 2026", program := "ideil-engine" }
+  IO.FS.writeFile ownerFile (toJson dead).compress
+  let t0 ← IO.monoMsNow
+  let told ← IO.mkRef false
+  let r2 ← Ideil.Project.CodeSite.withGenerationLock folder act (some 60000)
+    (onBusy := fun _ => do told.set true; pure true)
+  let took := (← IO.monoMsNow) - t0
+  check "codesite generation lock: one left by a process that ended is taken at once"
+    (r2.ok && !(← told.get) && took < 2000 && !(← dead.alive) && (← me.alive)) s!"{took} ms"
+  -- held by a running generation (another open of the lock file, as another process has)
+  let h ← IO.FS.Handle.mk (folder / Ideil.Project.CodeSite.lockName) .append
+  let held ← h.tryLock
+  let other : Ideil.Project.CodeSite.Owner := { me with program := "other-window" }
+  IO.FS.writeFile ownerFile (toJson other).compress
+  let r3 ← Ideil.Project.CodeSite.withGenerationLock folder act (some 400)
+  let seen ← IO.mkRef (none : Option Ideil.Project.CodeSite.Owner)
+  let t1 ← IO.monoMsNow
+  let r4 ← Ideil.Project.CodeSite.withGenerationLock folder act (some 60000)
+    (onBusy := fun o => do seen.set o; pure false)
+  let quick := (← IO.monoMsNow) - t1
+  h.unlock
+  let r5 ← Ideil.Project.CodeSite.withGenerationLock folder act (some 400)
+  check "codesite generation lock: held by a running generation, waits and gives up, or answers"
+    (held && !r3.ok && (r3.message.splitOn "still running").length == 2 && !r4.ok &&
+      r4.busy? == some s!"process {me.pid} (other-window)" && (← seen.get) == some other &&
+      quick < 2000 && r5.ok && (← ran.get) == 3)
+    s!"{repr r3} {repr r4} {quick} {← ran.get}"
   let inside ← IO.mkRef 0
   let most ← IO.mkRef 0
   let slow : IO Ideil.Project.CodeSite.Result := do
@@ -341,6 +415,38 @@ private def reducer (check : Check) : IO Unit := do
   let (_, cb2) := evs { b1 with build := { b1.build with data := { running := false } } } [.tick 2]
   check "codesite: the end of a Lake build while the site is shown asks for a check"
     (hasJob cb2 (· == .codeSiteCheck "/w/proj")) s!"{repr cb2}"
+  -- another generation holds the project's lock: said, asked again, Build: Cancel stops waiting
+  let (w1, _) := cmd shown .blueprintRebuildForce
+  let (w2, _) := evs w1 [.app (.codeSiteBusy "/w/proj" "process 42 (ideil-engine)")]
+  let (_, cw3) := evs w2 [.tick (w2.codeSite.retryAt - 500)]
+  let (w4, cw4) := evs w2 [.tick (w2.codeSite.retryAt + 500)]
+  let (w5, cw5) := cmd w2 .buildCancel
+  let (_, cw6) := evs w5 [.tick (w2.codeSite.retryAt + 5000)]
+  check "codesite: waiting for another generation: said, asked again, Build: Cancel stops it"
+    ((w2.message.splitOn "process 42 (ideil-engine)").length == 2 &&
+      (w2.message.splitOn "Build: Cancel stops waiting").length == 2 && w2.codeSite.generating &&
+      !hasJob cw3 (· matches .codeSite ..) && hasJob cw4 (· == .codeSite "/w/proj" true) &&
+      w4.codeSite.waiting?.isNone && !w5.codeSite.generating && w5.codeSite.waiting?.isNone &&
+      (w5.message.splitOn "stopped waiting").length == 2 && !hasJob cw5 (· matches .codeSite ..) &&
+      !hasJob cw6 (· matches .codeSite ..)) s!"{w2.message} {repr cw4} {w5.message}"
+  -- a file of the project saved while the site is shown: a non-Lean one asks for a check once the
+  -- saves settle (a TeX statement), a Lean one does not (it counts once built)
+  let docAt (p : System.FilePath) : State :=
+    let d : EditorDoc :=
+      ({ doc := { path := p }, buf := Ideil.Core.Buffer.ofString "x\n" } : EditorDoc).withLang
+    { LeanTests.Support.guiDocs #[d] (tree := FileTree.ofRoot "/w/proj" "/") with
+      site := shown.site, webTabs := shown.webTabs, codeSite := shown.codeSite, nowMs := 1000 }
+  let (t1, ct1) := (docAt "/w/proj/blueprint/src/content.tex").codeSiteKick (.tick 1) #[.save]
+  let (_, ct2) := { t1 with nowMs := 2500 }.codeSiteKick (.tick 2)
+  let (t3, ct3) := { t1 with nowMs := 3100 }.codeSiteKick (.tick 3)
+  let (l1, _) := (docAt "/w/proj/A.lean").codeSiteKick (.tick 1) #[.save]
+  let (o1, _) := (docAt "/elsewhere/notes.tex").codeSiteKick (.tick 1) #[.save]
+  check "codesite: a saved statements source while the site is shown asks for a check, debounced"
+    (t1.codeSite.saveCheckAt? == some 3000 && !hasJob ct1 (· matches .codeSiteCheck ..) &&
+      !hasJob ct2 (· matches .codeSiteCheck ..) && hasJob ct3 (· == .codeSiteCheck "/w/proj") &&
+      t3.codeSite.saveCheckAt?.isNone && l1.codeSite.saveCheckAt?.isNone &&
+      o1.codeSite.saveCheckAt?.isNone && !shown.codeSiteTabs.isEmpty)
+    s!"{repr t1.codeSite.saveCheckAt?} {repr ct3}"
   -- Build / Rebuild (force) / Reveal
   let (_, cbld) := cmd shown .blueprintBuild
   let (_, cfor) := cmd shown .blueprintRebuildForce
@@ -421,6 +527,7 @@ private def shell (check : Check) : IO Unit := withTempDir fun tmp => do
 def run (check : Check) : IO Unit := do
   model check
   data check
+  shownNames check
   notCompared check
   helpers check
   nested check

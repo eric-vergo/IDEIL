@@ -56,6 +56,12 @@ tag := "api-Ideil.UI.RunCodeSite-defs"
 
 {apiDecl Ideil.UI.State.codeSiteCheckedMsg}
 
+{apiDecl Ideil.UI.State.codeSiteRetryMs}
+
+{apiDecl Ideil.UI.State.codeSiteBusyMsg}
+
+{apiDecl Ideil.UI.State.codeSiteStopWaiting}
+
 {apiDecl Ideil.UI.State.codeSiteDoneMsg}
 
 {apiDecl Ideil.UI.State.revealCodeSite}
@@ -63,6 +69,8 @@ tag := "api-Ideil.UI.RunCodeSite-defs"
 {apiDecl Ideil.UI.State.codeSiteRevealFound?}
 
 {apiDecl Ideil.UI.State.codeSiteAfterTrust}
+
+{apiDecl Ideil.UI.State.savesStatementsSource}
 
 {apiDecl Ideil.UI.State.codeSiteKick}
 

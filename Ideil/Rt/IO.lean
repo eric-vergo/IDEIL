@@ -151,7 +151,8 @@ def readSome (f : Fd) (n : Nat := 65536) : IO ByteArray := sysRead f.fd n.toUInt
 partial def readToEnd (f : Fd) (chunk : Nat := 65536) : IO ByteArray := do
   let rec go (acc : ByteArray) : IO ByteArray := do
     let b ← f.readSome chunk
-    if b.isEmpty then return acc else go (acc ++ b)
+    -- the first chunk is kept as it is: a whole file read at once is never copied
+    if b.isEmpty then return acc else go (if acc.isEmpty then b else acc ++ b)
   go .empty
 
 /-- Write every byte (loops over short writes). -/

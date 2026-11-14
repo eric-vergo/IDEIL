@@ -447,9 +447,12 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
   -- the generated blueprint site: generate (extract, then the generator), check, serve
   | .codeSite root force =>
     let t ← IO.asTask (prio := .dedicated) do
-      let r ← try Ideil.Project.CodeSite.generate root force
+      -- another running generation of the project: answered at once, the reducer asks again
+      let r ← try Ideil.Project.CodeSite.generate root force (onBusy := fun _ => pure false)
         catch e => pure { ok := false, message := s!"Blueprint: generating the site failed: {e}" }
-      return Event.app (.codeSiteDone root r.ok r.refused r.message r.dir?)
+      match r.busy? with
+      | some who => return Event.app (.codeSiteBusy root who)
+      | none => return Event.app (.codeSiteDone root r.ok r.refused r.message r.dir?)
     sh := { sh with jobs := sh.jobs.push t }
   | .codeSiteCheck root =>
     let t ← IO.asTask (prio := .dedicated) do
