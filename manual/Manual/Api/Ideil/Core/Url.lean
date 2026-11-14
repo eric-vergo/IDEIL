@@ -22,7 +22,7 @@ shortTitle := "Core.Url"
 *Layer:* {ref "api-layer-core"}[Core] · *Architecture:* {ref "arch-core"}[The Text Core]
 
 *Proved properties:* {ref "proved-IdeilProofs.Project.Serve"}[The static site server]:
-`resolvePath_nul`
+`resolvePath_nul`; {ref "proved-IdeilProofs.UI.WebPolicy"}[The web tabs' gate]: `of_book`
 
 {apiModule Ideil.Core.Url}
 

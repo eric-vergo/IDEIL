@@ -22,8 +22,10 @@ shortTitle := "Rt.IO"
 *Layer:* {ref "api-layer-rt"}[Rt] · *Architecture:* {ref "arch-core"}[The Text Core],
 {ref "arch-rt"}[The Runtime Layer]
 
-*Proved properties:* {ref "proved-IdeilProofs.Project.Tree"}[Workspace walks and symbolic links]:
-`walkEntry_descend`, `walkEntry_follow`, `walkEntry_list`
+*Proved properties:* {ref "proved-IdeilProofs.Project.OwnSource"}[Links into IDEiL's own source]:
+`resolve_within`; {ref "proved-IdeilProofs.Project.Recovery"}[Recovery copy places]: `dir_some`;
+{ref "proved-IdeilProofs.Project.Tree"}[Workspace walks and symbolic links]: `walkEntry_descend`,
+`walkEntry_follow`, `walkEntry_list`
 
 {apiModule Ideil.Rt.IO}
 

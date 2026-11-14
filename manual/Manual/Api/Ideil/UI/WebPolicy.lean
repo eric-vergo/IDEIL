@@ -24,7 +24,8 @@ shortTitle := "UI.WebPolicy"
 
 *Proved properties:* {ref "proved-IdeilProofs.UI.WebPolicy"}[The web tabs' gate]:
 `admit_allow_recent`, `admit_opens_bounded`, `admit_uses_press`, `allows_elsewhere`,
-`allows_scratch_book`, `bounded_empty`, `bounded_press`
+`allows_scratch_book`, `bounded_empty`, `bounded_press`, `decodePart_safe`, `of_book`,
+`under?_eq_some`
 
 {apiModule Ideil.UI.WebPolicy}
 

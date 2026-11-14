@@ -21,6 +21,9 @@ shortTitle := "UI.Layout.Points"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-views"}[Layout and Cell Views]
 
+*Proved properties:* {ref "proved-IdeilProofs.UI.Layout.SplitView"}[The split view]:
+`groups_inLimits`
+
 {apiModule Ideil.UI.Layout.Points}
 
 # Types

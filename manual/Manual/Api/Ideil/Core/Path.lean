@@ -23,7 +23,7 @@ shortTitle := "Core.Path"
 
 *Proved properties:* {ref "proved-IdeilProofs.Project.OwnSource"}[Links into IDEiL's own source]:
 `resolve_within`; {ref "proved-IdeilProofs.Project.Tree"}[Workspace walks and symbolic links]:
-`insideReal_iff`
+`insideReal_iff`; {ref "proved-IdeilProofs.UI.WebPolicy"}[The web tabs' gate]: `under?_eq_some`
 
 {apiModule Ideil.Core.Path}
 
