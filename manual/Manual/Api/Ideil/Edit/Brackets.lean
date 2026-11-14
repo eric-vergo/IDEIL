@@ -38,4 +38,6 @@ tag := "api-Ideil.Edit.Brackets-defs"
 
 {apiDecl Ideil.Edit.Brackets.isCode}
 
+{apiDecl Ideil.Edit.Brackets.readFrom}
+
 {apiDecl Ideil.Edit.Brackets.matchAt}

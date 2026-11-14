@@ -38,9 +38,15 @@ tag := "api-Ideil.UI.State.Frame-defs"
 
 {apiDecl Ideil.UI.State.symbolsFp}
 
+{apiDecl Ideil.UI.State.enclosingIdx}
+
 {apiDecl Ideil.UI.State.enclosingScan}
 
+{apiDecl Ideil.UI.State.encEntry}
+
 {apiDecl Ideil.UI.EditorDoc.enclosingSyms}
+
+{apiDecl Ideil.UI.EditorDoc.currentSymIdx?}
 
 {apiDecl Ideil.UI.EditorDoc.refreshEnc}
 
@@ -55,9 +61,5 @@ tag := "api-Ideil.UI.State.Frame-defs"
 {apiDecl Ideil.UI.State.prepareTexGroup}
 
 {apiDecl Ideil.UI.State.prepareInfoLay}
-
-{apiDecl Ideil.UI.State.resplit}
-
-{apiDecl Ideil.UI.State.normRowSubs}
 
 {apiDecl Ideil.UI.State.prepareFrame}

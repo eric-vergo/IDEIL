@@ -33,6 +33,8 @@ tag := "api-Ideil.UI.EngineBridge.Ops-defs"
 
 {apiDecl Ideil.UI.EngineBridge.stateText}
 
+{apiDecl Ideil.UI.EngineBridge.stateTextLater}
+
 {apiDecl Ideil.UI.EngineBridge.runOp}
 
 {apiDecl Ideil.UI.EngineBridge.poolSharing}

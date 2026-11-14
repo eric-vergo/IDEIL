@@ -44,4 +44,22 @@ tag := "api-Ideil.Core.Text-defs"
 
 {apiDecl Ideil.Core.Text.prefixOf}
 
+{apiDecl Ideil.Core.Text.window}
+
+{apiDecl Ideil.Core.Text.renderLimit}
+
+{apiDecl Ideil.Core.Text.tokenLimit}
+
+{apiDecl Ideil.Core.Text.tooLongToLex}
+
+{apiDecl Ideil.Core.Text.cutForView}
+
+{apiDecl Ideil.Core.Text.shownPart}
+
+{apiDecl Ideil.Core.Text.lineEndFrom}
+
+{apiDecl Ideil.Core.Text.cutLongLines}
+
+{apiDecl Ideil.Core.Text.overflowCount}
+
 {apiDecl Ideil.Core.Text.colOfUtf16}

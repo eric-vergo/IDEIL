@@ -155,6 +155,8 @@ tag := "api-Ideil.UI.Reduce-defs"
 
 {apiDecl Ideil.UI.State.dragAutoScroll}
 
+{apiDecl Ideil.UI.State.dragAfterWheel}
+
 {apiDecl Ideil.UI.State.mouseEvent}
 
 {apiDecl Ideil.UI.State.modKey}

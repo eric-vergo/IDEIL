@@ -47,17 +47,23 @@ tag := "api-Ideil.UI.RunPanel-defs"
 
 {apiDecl Ideil.UI.State.findRefresh}
 
+{apiDecl Ideil.UI.State.findKick}
+
 {apiDecl Ideil.UI.State.findShow}
 
 {apiDecl Ideil.UI.State.findOpen}
 
 {apiDecl Ideil.UI.State.findClose}
 
+{apiDecl Ideil.UI.State.findStepRunning}
+
 {apiDecl Ideil.UI.State.findStep}
 
 {apiDecl Ideil.UI.State.replaceCurrent}
 
 {apiDecl Ideil.UI.State.replaceAllMatches}
+
+{apiDecl Ideil.UI.State.findBatch}
 
 {apiDecl Ideil.UI.State.findToggleCase}
 

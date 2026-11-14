@@ -112,6 +112,8 @@ tag := "api-Ideil.Core.Buffer-defs"
 
 {apiDecl Ideil.Core.Buffer.wordRight}
 
+{apiDecl Ideil.Core.Buffer.wordWindow}
+
 {apiDecl Ideil.Core.Buffer.wordAt}
 
 {apiDecl Ideil.Core.Buffer.selectAll}

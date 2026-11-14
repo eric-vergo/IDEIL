@@ -53,6 +53,8 @@ tag := "api-Ideil.UI.Update-defs"
 
 {apiDecl Ideil.UI.State.helpKey}
 
+{apiDecl Ideil.UI.State.revealWanted}
+
 {apiDecl Ideil.UI.State.revealAfterKey}
 
 {apiDecl Ideil.UI.State.keyEvent}
@@ -60,6 +62,8 @@ tag := "api-Ideil.UI.Update-defs"
 {apiDecl Ideil.UI.State.menuCommand}
 
 {apiDecl Ideil.UI.State.updateKey}
+
+{apiDecl Ideil.UI.State.releaseOutlines}
 
 {apiDecl Ideil.UI.State.updateCore}
 

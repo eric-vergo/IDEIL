@@ -67,6 +67,8 @@ tag := "api-Ideil.UI.Search-defs"
 
 {apiDecl Ideil.UI.Search.replaceHits}
 
+{apiDecl Ideil.UI.Search.previewAfter}
+
 {apiDecl Ideil.UI.Search.row}
 
 {apiDecl Ideil.UI.Search.label}

@@ -43,6 +43,8 @@ tag := "api-IdeilGui.Probe-defs"
 
 {apiDecl IdeilGui.Probe.lastAppearance}
 
+{apiDecl IdeilGui.Probe.wanted}
+
 {apiDecl IdeilGui.Probe.record}
 
 {apiDecl IdeilGui.Probe.noteWebLine}

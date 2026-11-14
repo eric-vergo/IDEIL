@@ -40,6 +40,8 @@ tag := "api-IdeilGui.Mouse-defs"
 
 {apiDecl IdeilGui.Mouse.pairedAt}
 
+{apiDecl IdeilGui.Mouse.wheelHund}
+
 {apiDecl IdeilGui.Mouse.decode}
 
 {apiDecl IdeilGui.Mouse.leftBit}

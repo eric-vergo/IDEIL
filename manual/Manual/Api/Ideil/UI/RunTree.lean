@@ -50,6 +50,10 @@ tag := "api-Ideil.UI.RunTree-defs"
 
 {apiDecl Ideil.UI.State.treeKey}
 
+{apiDecl Ideil.UI.State.treeView}
+
+{apiDecl Ideil.UI.State.treeDeepest}
+
 {apiDecl Ideil.UI.State.treeMouse}
 
 {apiDecl Ideil.UI.State.quickLabel}

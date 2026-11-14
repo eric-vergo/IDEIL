@@ -31,6 +31,10 @@ tag := "api-Ideil.UI.PxScroll-types"
 
 {apiDecl Ideil.UI.PxScroll.Slider}
 
+{apiDecl Ideil.UI.PxScroll.Overlay}
+
+{apiDecl Ideil.UI.PxScroll.OverlaySlider}
+
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxScroll-defs"
@@ -38,9 +42,33 @@ tag := "api-Ideil.UI.PxScroll-defs"
 
 {apiDecl Ideil.UI.PxScroll.rowY}
 
+{apiDecl Ideil.UI.PxScroll.infoDeepest}
+
+{apiDecl Ideil.UI.PxScroll.listWindow}
+
+{apiDecl Ideil.UI.PxScroll.position?}
+
 {apiDecl Ideil.UI.PxScroll.thumbY}
 
+{apiDecl Ideil.UI.PxScroll.posAt}
+
+{apiDecl Ideil.UI.PxScroll.setPos}
+
 {apiDecl Ideil.UI.PxScroll.sliders}
+
+{apiDecl Ideil.UI.PxScroll.dragTo}
+
+{apiDecl Ideil.UI.PxScroll.press}
+
+{apiDecl Ideil.UI.PxScroll.Overlay.code}
+
+{apiDecl Ideil.UI.PxScroll.Overlay.ofCode?}
+
+{apiDecl Ideil.UI.PxScroll.overlaySliders}
+
+{apiDecl Ideil.UI.PxScroll.setOverlay}
+
+{apiDecl Ideil.UI.PxScroll.overlayEvents}
 
 {apiDecl Ideil.UI.PxScroll.sideSash}
 

@@ -39,3 +39,5 @@ tag := "api-Ideil.UI.EngineBridge.Symbols-defs"
 {apiDecl Ideil.UI.EngineBridge.startWsSymbols}
 
 {apiDecl Ideil.UI.EngineBridge.pollWsSymbols}
+
+{apiDecl Ideil.UI.EngineBridge.pollWsTick}

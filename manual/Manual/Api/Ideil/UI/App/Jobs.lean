@@ -29,4 +29,8 @@ shortTitle := "UI.App.Jobs"
 tag := "api-Ideil.UI.App.Jobs-defs"
 %%%
 
+{apiDecl Ideil.UI.sharedHere}
+
+{apiDecl Ideil.UI.findLatest}
+
 {apiDecl Ideil.UI.runJob}

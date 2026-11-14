@@ -54,7 +54,19 @@ tag := "api-Ideil.UI.Find-defs"
 
 {apiDecl Ideil.UI.Find.cap}
 
+{apiDecl Ideil.UI.Find.bigLines}
+
+{apiDecl Ideil.UI.Find.batchLines}
+
+{apiDecl Ideil.UI.Find.literalAt?}
+
+{apiDecl Ideil.UI.Find.literalInLine}
+
+{apiDecl Ideil.UI.Find.literalReplaceLine}
+
 {apiDecl Ideil.UI.Find.searchLiteral}
+
+{apiDecl Ideil.UI.Find.searchRange}
 
 {apiDecl Ideil.UI.Find.searchCut}
 
@@ -76,6 +88,12 @@ tag := "api-Ideil.UI.Find-defs"
 
 {apiDecl Ideil.UI.Find.replaceAll}
 
+{apiDecl Ideil.UI.Find.replaceEvery}
+
+{apiDecl Ideil.UI.Find.firstFrom?}
+
+{apiDecl Ideil.UI.Find.lastBefore?}
+
 {apiDecl Ideil.UI.FindState.rows}
 
 {apiDecl Ideil.UI.FindState.text}
@@ -93,6 +111,8 @@ tag := "api-Ideil.UI.Find-defs"
 {apiDecl Ideil.UI.FindState.caseOn}
 
 {apiDecl Ideil.UI.FindState.recompute}
+
+{apiDecl Ideil.UI.FindState.followEdit}
 
 {apiDecl Ideil.UI.FindState.replacementsFor}
 

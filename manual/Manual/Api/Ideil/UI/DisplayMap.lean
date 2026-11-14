@@ -45,11 +45,17 @@ tag := "api-Ideil.UI.DisplayMap-defs"
 
 {apiDecl Ideil.UI.spanRevealed}
 
+{apiDecl Ideil.UI.overflowMark}
+
+{apiDecl Ideil.UI.overflowCells}
+
 {apiDecl Ideil.UI.LineMap.identity}
 
 {apiDecl Ideil.UI.LineMap.build}
 
 {apiDecl Ideil.UI.LineMap.isIdentity}
+
+{apiDecl Ideil.UI.LineMap.isCut}
 
 {apiDecl Ideil.UI.LineMap.toDisplay}
 

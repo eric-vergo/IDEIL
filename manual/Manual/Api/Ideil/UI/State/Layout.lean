@@ -107,10 +107,18 @@ tag := "api-Ideil.UI.State.Layout-defs"
 
 {apiDecl Ideil.UI.State.linesOnScreen}
 
+{apiDecl Ideil.UI.State.fitCount}
+
+{apiDecl Ideil.UI.State.fitFrom}
+
 {apiDecl Ideil.UI.State.maxScrollCol}
 
 {apiDecl Ideil.UI.State.scrollColAllowed}
 
 {apiDecl Ideil.UI.State.clampScroll}
+
+{apiDecl Ideil.UI.State.resplit}
+
+{apiDecl Ideil.UI.State.normRowSubs}
 
 {apiDecl Ideil.UI.State.resize}
