@@ -50,6 +50,8 @@ tag := "api-Ideil.UI.PxHover-defs"
 
 {apiDecl Ideil.UI.PxHover.formulasShown}
 
+{apiDecl Ideil.UI.PxHover.hoverSlider?}
+
 {apiDecl Ideil.UI.PxHover.hoverOps}
 
 {apiDecl Ideil.UI.PxHover.formulaMasks}
@@ -61,6 +63,8 @@ tag := "api-Ideil.UI.PxHover-defs"
 {apiDecl Ideil.UI.PxHover.detailsW}
 
 {apiDecl Ideil.UI.PxHover.suggestGeo?}
+
+{apiDecl Ideil.UI.PxHover.suggestSlider?}
 
 {apiDecl Ideil.UI.PxHover.matchPositions}
 

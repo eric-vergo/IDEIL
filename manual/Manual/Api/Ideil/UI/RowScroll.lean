@@ -22,6 +22,9 @@ shortTitle := "UI.RowScroll"
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:*
 {ref "arch-ui-chrome"}[Pixel Chrome and Hit Testing], {ref "arch-ui-themes"}[Themes]
 
+*Proved properties:* {ref "proved-IdeilProofs.UI.RowScroll"}[Scroll positions over rows]:
+`ofPos_sub_lt`, `pos_ofPos`
+
 {apiModule Ideil.UI.RowScroll}
 
 # Definitions

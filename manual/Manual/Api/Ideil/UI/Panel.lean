@@ -69,6 +69,8 @@ tag := "api-Ideil.UI.Panel-defs"
 
 {apiDecl Ideil.UI.PanelState.select}
 
+{apiDecl Ideil.UI.PanelState.setSel}
+
 {apiDecl Ideil.UI.PanelState.scrollList}
 
 {apiDecl Ideil.UI.Panel.buttons}

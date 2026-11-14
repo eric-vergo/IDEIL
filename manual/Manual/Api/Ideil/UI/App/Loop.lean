@@ -35,6 +35,12 @@ tag := "api-Ideil.UI.App.Loop-defs"
 
 {apiDecl Ideil.UI.reportFault}
 
+{apiDecl Ideil.UI.isWheel}
+
+{apiDecl Ideil.UI.isPointerButton}
+
+{apiDecl Ideil.UI.pointerFirst}
+
 {apiDecl Ideil.UI.applyEvents}
 
 {apiDecl Ideil.UI.crashHead}

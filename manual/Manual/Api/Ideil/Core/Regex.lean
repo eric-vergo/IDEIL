@@ -48,6 +48,8 @@ tag := "api-Ideil.Core.Regex-defs"
 
 {apiDecl Ideil.Core.foldCase}
 
+{apiDecl Ideil.Core.isCapital}
+
 {apiDecl Ideil.Core.upperCase}
 
 {apiDecl Ideil.Core.Regex.maxRepeat}

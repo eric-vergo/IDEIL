@@ -53,6 +53,8 @@ tag := "api-Ideil.UI.Update-defs"
 
 {apiDecl Ideil.UI.State.helpKey}
 
+{apiDecl Ideil.UI.State.revealWanted}
+
 {apiDecl Ideil.UI.State.revealAfterKey}
 
 {apiDecl Ideil.UI.State.keyEvent}

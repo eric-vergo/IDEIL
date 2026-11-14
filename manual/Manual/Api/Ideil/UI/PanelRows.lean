@@ -58,4 +58,6 @@ tag := "api-Ideil.UI.PanelRows-defs"
 
 {apiDecl Ideil.UI.State.panelWheelPt}
 
+{apiDecl Ideil.UI.State.panelSelect}
+
 {apiDecl Ideil.UI.State.panelViewNorm}

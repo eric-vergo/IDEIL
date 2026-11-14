@@ -38,6 +38,8 @@ tag := "api-Ideil.UI.RunMouse-defs"
 
 {apiDecl Ideil.UI.State.sbDrag?}
 
+{apiDecl Ideil.UI.State.scrollbarMousePt}
+
 {apiDecl Ideil.UI.State.scrollbarMouse}
 
 {apiDecl Ideil.UI.State.gutterMarker?}
