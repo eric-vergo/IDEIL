@@ -554,7 +554,12 @@ def ofSpec (sp : ThemeSpec) (caps : Ansi.Caps := {}) : Theme :=
   let q (st : Style) : Style :=
     if caps.full then
       st else { st with fg := Ansi.quantize caps st.fg, bg := Ansi.quantize caps st.bg }
-  let g (sl : ThemeSlot) : Style := q (sp.get sl)
+  -- `ThemeSpec.get` for every slot from one pass over the styles (the first entry of a slot wins)
+  let at_ : Array (Option Style) := sp.styles.foldl (init := ThemeSlot.all.map fun _ => none)
+    fun a (sl, st) => if (a.getD sl.index none).isSome then a else a.set! sl.index (some st)
+  let g (sl : ThemeSlot) : Style := q (match at_.getD sl.index none with
+    | some st => st
+    | none => sp.get sl)
   -- on 16 colours a light border can quantise to the pane background itself
   -- (Light+'s `#CECECE` → `std:7` on `std:7`): such a line takes a grey that differs from it
   let paneBgs := [(g .editor).bg, (g .sidebar).bg]

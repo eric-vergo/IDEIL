@@ -77,8 +77,9 @@ def only (sl : ThemeSlot) : Array Bool := ThemeSlot.all.map (· == sl)
 def deriveAll (r : ThemeRecipe) : ThemeSpec × ThemeRecipe.Env :=
   let e := ThemeRecipe.env r r.mode
   let bgs := ThemeRecipe.bgTable e
+  let memo := ThemeRecipe.memoOf e bgs
   ({ name := r.name r.mode, radiusPx := r.radiusPx,
-     styles := ThemeSlot.all.map fun sl => (sl, ThemeRecipe.styleIn e bgs sl) }, e)
+     styles := ThemeSlot.all.map fun sl => (sl, ThemeRecipe.styleIn e bgs sl memo) }, e)
 
 /-- What an edit changed in the recipe, for `rederive`. -/
 inductive Touch
@@ -107,10 +108,11 @@ def rederiveSet (r' : ThemeRecipe) (e : ThemeRecipe.Env) (sp : ThemeSpec)
     for sl in ThemeSlot.all do
       if touched.getD sl.index false then
         bgs := bgs.set! sl.index (ThemeRecipe.bgCh e' fuelSlots sl)
+    let memo := ThemeRecipe.memoOf e' bgs (fun sl => touched.getD sl.index false)
     let mut styles := sp.styles
     for sl in ThemeSlot.all do
       if touched.getD sl.index false then
-        styles := styles.set! sl.index (sl, ThemeRecipe.styleIn e' bgs sl)
+        styles := styles.set! sl.index (sl, ThemeRecipe.styleIn e' bgs sl memo)
     return ({ name := r'.name r'.mode, radiusPx := r'.radiusPx, styles }, e')
   | _, _ => deriveAll r'
 

@@ -964,3 +964,6 @@ test_libs
   -- TH8 begin
   | ThImportTests ThImport  -- VS Code colour theme import and export
   -- TH8 end
+  -- TH18 begin
+  | ThBudgetTests ThBudget  -- the theme designer's budgets, header widths, Filter and Contrast
+  -- TH18 end

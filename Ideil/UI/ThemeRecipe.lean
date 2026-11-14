@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.ThemeRules
+import Std.Data.HashMap
 
 /-!
 # Theme recipes
@@ -385,24 +386,66 @@ def surfacesOf (e : Env) (bgs : Array Color) (sl : ThemeSlot) : List Rgb :=
   | [] => [e.s0]
   | xs => xs.map (solveSurface e bgs)
 
-/-- A foreground rule's colour for slot `sl`; `rec` reads another slot's foreground. -/
-def fgRule (e : Env) (bgs : Array Color) (sl : ThemeSlot) (rec : ThemeSlot → Color) :
-    Rule → Color
+/-- The colour a `.text t` foreground rule solves for on `surfaces`. -/
+def textRgb (e : Env) (t : Tier) (surfaces : List Rgb) : Rgb :=
+  let (h, c) := neutral e.r e.m
+  solveOn h c surfaces (t.design e.r.contrast) (t.minimum e.r.contrast)
+
+/-- The solved foreground colours of one derive (`memoOf`): what a `.text` or `.seed` rule gives
+on a list of surfaces, keyed by the rule's code (`solveCode?`) and the surfaces. Many slots solve
+the same rule on the same surfaces; the memo solves each once. -/
+abbrev Memo := Std.HashMap (Nat × List Rgb) Rgb
+
+/-- The memo key's code of a foreground rule that solves (`.text`, `.seed`). -/
+def solveCode? : Rule → Option Nat
+  | .text t => some t.ctorIdx
+  | .seed s t => some (64 + s.ctorIdx * 8 + t.ctorIdx)
+  | _ => none
+
+/-- A foreground rule's colour for slot `sl`; `rec` reads another slot's foreground; a solved
+colour is read from `memo` when it holds it (the same colour, computed once). -/
+def fgRule (e : Env) (bgs : Array Color) (sl : ThemeSlot) (rec : ThemeSlot → Color)
+    (memo : Memo := {}) : Rule → Color
   | .none => .default
   | .fixed c => ofRgb c
   | .step st => ofRgb (e.step st)
   | .text t =>
-    let (h, c) := neutral e.r e.m
-    ofRgb (solveOn h c (surfacesOf e bgs sl) (t.design e.r.contrast) (t.minimum e.r.contrast))
-  | .seed s t => ofRgb (seedRgb e.r e.m s t (surfacesOf e bgs sl))
+    let sfs := surfacesOf e bgs sl
+    match memo[(t.ctorIdx, sfs)]? with
+    | some c => ofRgb c
+    | none => ofRgb (textRgb e t sfs)
+  | .seed s t =>
+    let sfs := surfacesOf e bgs sl
+    match memo[(64 + s.ctorIdx * 8 + t.ctorIdx, sfs)]? with
+    | some c => ofRgb c
+    | none => ofRgb (seedRgb e.r e.m s t sfs)
   | .solid s hv => ofRgb (solidRgb e.r e.m s hv)
   | .tint s p st => ofRgb (tintRgb e.r e.m s p st)
   | .link t .fg => rec t
   | .link t .bg => bgs.getD t.index .default
-  | .dual d l => if e.m == .dark then fgRule e bgs sl rec d else fgRule e bgs sl rec l
+  | .dual d l => if e.m == .dark then fgRule e bgs sl rec memo d else fgRule e bgs sl rec memo l
 
-/-- A slot's foreground in the environment (override, link, rule), with fuel for links. -/
-def fgCh (e : Env) (bgs : Array Color) : Nat → ThemeSlot → Color
+/-- The memo of the solved foregrounds of the slots `want` holds (every slot by default) that
+follow their own rule (no override; no link that carries the foreground). -/
+def memoOf (e : Env) (bgs : Array Color) (want : ThemeSlot → Bool := fun _ => true) : Memo :=
+  Id.run do
+  let mut m : Memo := {}
+  for sl in ThemeSlot.all do
+    if !want sl || (e.r.override? e.m sl).isSome then continue
+    if (e.r.linkOf? sl).isSome && sl.paints.usesFg then continue
+    let ru := (rule sl).fg.inMode e.m
+    let some code := solveCode? ru | continue
+    let sfs := surfacesOf e bgs sl
+    if m.contains (code, sfs) then continue
+    match ru with
+    | .text t => m := m.insert (code, sfs) (textRgb e t sfs)
+    | .seed s t => m := m.insert (code, sfs) (seedRgb e.r e.m s t sfs)
+    | _ => pure ()
+  return m
+
+/-- A slot's foreground in the environment (override, link, rule), with fuel for links; solved
+colours from `memo` where it holds them. -/
+def fgCh (e : Env) (bgs : Array Color) (memo : Memo := {}) : Nat → ThemeSlot → Color
   | 0, _ => .default
   | n + 1, sl =>
     match e.r.override? e.m sl with
@@ -410,23 +453,25 @@ def fgCh (e : Env) (bgs : Array Color) : Nat → ThemeSlot → Color
     | none =>
       match e.r.linkOf? sl with
       | some t =>
-        if sl.paints.usesFg then fgCh e bgs n t else fgRule e bgs sl (fgCh e bgs n) (rule sl).fg
-      | none => fgRule e bgs sl (fgCh e bgs n) (rule sl).fg
+        if sl.paints.usesFg then fgCh e bgs memo n t
+        else fgRule e bgs sl (fgCh e bgs memo n) memo (rule sl).fg
+      | none => fgRule e bgs sl (fgCh e bgs memo n) memo (rule sl).fg
 
-/-- A slot's style in the environment. -/
-def styleIn (e : Env) (bgs : Array Color) (sl : ThemeSlot) : Style :=
+/-- A slot's style in the environment; solved colours from `memo` where it holds them. -/
+def styleIn (e : Env) (bgs : Array Color) (sl : ThemeSlot) (memo : Memo := {}) : Style :=
   match e.r.override? e.m sl with
   | some st => st
   | none =>
-    (rule sl).style (fgCh e bgs fuelSlots sl) (bgs.getD sl.index .default)
+    (rule sl).style (fgCh e bgs memo fuelSlots sl) (bgs.getD sl.index .default)
 
 /-- The spec of the recipe in mode `m` (the recipe's own mode by default): every slot's style by
 its override, its link or its rule. -/
 def derive (r : ThemeRecipe) (m : ThemeMode := r.mode) : ThemeSpec :=
   let e := env r m
   let bgs := bgTable e
+  let memo := memoOf e bgs
   { name := r.name m, radiusPx := r.radiusPx,
-    styles := ThemeSlot.all.map fun sl => (sl, styleIn e bgs sl) }
+    styles := ThemeSlot.all.map fun sl => (sl, styleIn e bgs sl memo) }
 
 /-- The rule's style of a slot in mode `m`, ignoring its own override and link (what reset gives,
 with the other slots as they are). -/

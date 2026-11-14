@@ -127,6 +127,9 @@ import LeanTests.ThCompose
 import LeanTests.ThDraw
 import LeanTests.ThPair
 import LeanTests.ThImport
+-- TH18 begin
+import LeanTests.ThBudget
+-- TH18 end
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
@@ -297,6 +300,14 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
   -- TX6 begin
   if let some code ← tx6Only r ck then return some code
   -- TX6 end
+  -- TH18 begin
+  -- `IDEIL_TH18_ONLY=1`: the designer's budgets at every size, its header, Filter and Contrast
+  if (← IO.getEnv "IDEIL_TH18_ONLY").isSome then
+    ThBudget.breakdown ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return some (if res.failed == 0 then 0 else 1)
+  -- TH18 end
   return none
 
 /-- The checks of this file: the stub backend, the loop and the shell's jobs (a failed step ends
