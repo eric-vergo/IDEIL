@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.PaneScroll
+import LeanTests.ViewConsistency
 
 /-!
 # Scroll bars by points, and presses against what is drawn
@@ -242,9 +243,85 @@ def listPress (check : Check) : IO Unit := do
       reveals it" (listPos s3 == pos1 && selOf s3 == selOf s2 + 1 && selOf s4 == last && shown &&
         listPos s4 != pos1) s!"{listPos s3} {selOf s3} {selOf s2} {selOf s4} {listPos s4}"
 
+/-- A pointer event of `kind` at window point (`x`, `y`) as the back end hands it over (the shell
+maps it with the frame drawn last). -/
+def raw (kind : MouseKind) (x y : Nat) : Mouse :=
+  { kind, button := if kind == .wheelDown then .none else .left, col := 0, row := 0,
+    pt := some (x, y) }
+
+/-- One batch through the GUI shell's loop on the stub back end (`ViewConsistency.shellStep`). -/
+def batch (s : State) (ms : Array Mouse) : IO State := do
+  return (← ViewConsistency.shellStep s ms).getD s
+
+/-- A press in the same batch as a wheel event on one surface: with the wheel first, and with the
+wheel after the press, the press acts as it does alone (`got`: what it picked) and the wheel moves
+the view (`view`) as it does alone. -/
+def batchSurface (check : Check) (name : String) (s0 : State) (x y : Nat)
+    (got : State → Nat) (view : State → Nat) (viewMoves : Bool := true) : IO Unit := do
+  -- the frame drawn: the shell's own geometry
+  let s ← batch s0 #[]
+  let pressOnly ← batch s #[raw .press x y, raw .release x y]
+  let wheelOnly ← batch s #[raw .wheelDown x y]
+  let wheelFirst ← batch s #[raw .wheelDown x y, raw .press x y, raw .release x y]
+  let wheelAfter ← batch s #[raw .press x y, raw .release x y, raw .wheelDown x y]
+  -- the same press on the frame after the wheel picks another row (what the batch must not do)
+  let nextFrame ← batch wheelOnly #[raw .press x y, raw .release x y]
+  let moved (t : State) : Bool := !viewMoves || view t != view pressOnly
+  check s!"batch {name}: a press after a wheel event in its batch acts on the row drawn"
+    (got wheelFirst == got pressOnly && got nextFrame != got pressOnly)
+    s!"drawn {got pressOnly}, next frame's {got nextFrame}, wheel then press {got wheelFirst}"
+  check s!"batch {name}: the wheel of the batch still moves the view, before or after the press"
+    (moved wheelFirst && moved wheelAfter && got wheelAfter == got pressOnly &&
+      (!viewMoves || view wheelOnly != view s))
+    s!"{view s} {view pressOnly} {view wheelFirst} {view wheelAfter} {view wheelOnly}"
+
+/-- The quick pick of the editor's lines: sixty rows that each move the caret to their line. -/
+def pickScene : State :=
+  let s := R6B5aHit.run1 PaneScroll.base .palette
+  match PaneScroll.pickOf s with
+  | some q =>
+    let items : Array PickItem := (Array.range 60).map fun i =>
+      { label := s!"line {i}", action := .jump ⟨i, 0⟩ }
+    R6B5aHit.settle { s with overlay := some (.quickPick
+      { q with items, filtered := (Array.range 60).map (·, 0), sel := 0, scroll := 0 }) }
+  | none => s
+
+/-- A press in the same batch as a wheel event lands on the row drawn under the pointer, on the
+editor, the Problems and Search lists, the Explorer and the quick pick. -/
+def batches (check : Check) : IO Unit := do
+  -- the order: presses before the wheel events held since the last other event; a key keeps its
+  -- place, each kind its own order
+  let w (n : Nat) : Event := .mouse { raw .wheelDown 0 n with }
+  let pr (k : MouseKind) : Event := .mouse (raw k 1 1)
+  let key : Event := .key (.char 'a') {}
+  let got := pointerFirst #[w 1, key, w 2, pr .press, w 3, pr .release, w 4]
+  check "batch order: pointer button events before the wheel events held since the last other event"
+    (got == #[w 1, key, pr .press, pr .release, w 2, w 3, w 4] &&
+      pointerFirst #[w 1, w 2] == #[w 1, w 2] && pointerFirst #[pr .press, key] == #[pr .press, key])
+    s!"{got.size}"
+  let s := editorScene
+  if let some r := (ViewConsistency.edRect s) then
+    batchSurface check "editor" s (r.x + 200) (r.y + 5 * 18 + 9) (·.buf.cur.line) (·.scrollPos)
+  for tab in [PanelTab.problems, .search] do
+    let s := PaneScroll.panelScene tab
+    if let some p := (layout s).px then
+      let b := PxPanel.bodyRect p
+      batchSurface check (toString (repr tab)) s (b.x + 120) (b.y + 3 * VsM.rowH + 11) selOf
+        fun t => (listPos t).getD 0
+  let s := treeScene
+  if let some p := (layout s).px then
+    batchSurface check "Explorer" s (p.sidebar.x + 60) (p.sidebar.y + 140) (·.tree.sel)
+      fun t => t.tree.scroll * 100 + t.tree.scrollSub
+  let s := pickScene
+  if let some g := PxPick.geo? s then
+    -- the pick closes on the press: what is checked is the line its row moved the caret to
+    batchSurface check "quick pick" s (g.list.x + 40) (g.list.y + 2 * 22 + 11) (·.buf.cur.line)
+      (fun _ => 0) (viewMoves := false)
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   sliders check
   listPress check
+  batches check
 
 end ScrollbarPoints

@@ -7,10 +7,10 @@ import Ideil.UI.App.Commands
 /-!
 # Shell loop
 
-The loop both shells run: `applyEvents` (a tick, then the events, through `update` and
-`runCmds`, then `State.afterEvents`; an exception in one is reported by `reportFault` and the loop
-goes on), `afterTick`
-(tell the engine about an edit, refresh the recovery copy, poll the hooks), `drainJobs`,
+The loop both shells run: `applyEvents` (a tick, then the events with a batch's presses before its
+wheel events, `pointerFirst`, through `update` and `runCmds`, then `State.afterEvents`; an
+exception in one is reported by `reportFault` and the loop goes on), `afterTick` (tell the engine
+about an edit, refresh the recovery copy, poll the hooks), `drainJobs`,
 `tickOnce` (one iteration: read, events, jobs, the terminal panel, tick, present) and `runWith`,
 which iterates it until quit. `stampClicks` counts double and triple clicks.
 -/
@@ -42,14 +42,45 @@ def reportFault (sh : Shell) (what : String) (e : IO.Error) : IO Shell := do
   return { sh with
     st := { sh.st with message := s!"Internal error ({what}): {line}" }, needFrame := true }
 
+/-- Whether `e` is a wheel event (a wheel step or a precise delta, either axis). -/
+def isWheel : Event → Bool
+  | .mouse m => m.kind == .wheelUp || m.kind == .wheelDown || m.kind == .wheelLeft ||
+      m.kind == .wheelRight
+  | _ => false
+
+/-- Whether `e` is a pointer button event: a press, a drag or a release. -/
+def isPointerButton : Event → Bool
+  | .mouse m => m.kind == .press || m.kind == .drag || m.kind == .release
+  | _ => false
+
+/-- A batch's events in the order the reducer takes them: every pointer button event (a press, a
+drag, a release) goes before the wheel events that came earlier in the batch with only wheel and
+pointer button events between them; every other event, and the batch's end, takes the wheel events
+held back so far first. The shell maps a pointer event's point with the frame drawn last, so its
+press lands on the row drawn there, not on the row a wheel event of the same batch has moved under
+it; the wheel still applies, right after. Each kind keeps its own order, and a key or any other
+event keeps its place among the presses (what is typed before a press goes where it was typed). -/
+def pointerFirst (evs : Array Event) : Array Event := Id.run do
+  if !evs.any isWheel || !evs.any isPointerButton then return evs
+  let mut out : Array Event := #[]
+  let mut held : Array Event := #[]
+  for e in evs do
+    if isWheel e then held := held.push e
+    else if isPointerButton e then out := out.push e
+    else
+      out := out ++ held |>.push e
+      held := #[]
+  return out ++ held
+
 /-- Feed one tick's events through the reducer and run their commands: a `.tick` with the
-shell clock first, then `evs`, then the step after the batch (`State.afterEvents`: the eases
-advanced to the tick). Stops at quit (`sh.quit`). An exception from one event's commands is
-reported (`reportFault`) and the next event goes on. -/
+shell clock first, then `evs` with each press before the wheel events of the batch that came before
+it (`pointerFirst`), then the step after the batch (`State.afterEvents`: the eases advanced to the
+tick). Stops at quit (`sh.quit`). An exception from one event's commands is reported
+(`reportFault`) and the next event goes on. -/
 def applyEvents (hooks : Hooks) (pf : Platform) (sh : Shell) (evs : Array Event) : IO Shell := do
   let now ← IO.monoMsNow
   let mut sh := sh
-  for e in #[Event.tick now] ++ evs do
+  for e in #[Event.tick now] ++ pointerFirst evs do
     let e ← match e with
       | .mouse m =>
         let (sh', m') := stampClicks sh now m
