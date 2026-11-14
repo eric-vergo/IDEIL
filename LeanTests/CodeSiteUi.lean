@@ -16,7 +16,8 @@ Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`):
 2. **The data**: the auto-blueprint's entries in the verso-blueprint fork's input format.
 3. **The shell's helpers**: a Verso blueprint is a generator file or `VersoBlueprint` in the
    manifest, not a `blueprint/` folder alone; the freshness record: fresh, stale when the stats
-   page's files change or the built modules do, missing with no site.
+   page's files change or the built modules do, missing with no site; a path package inside a
+   workspace has the workspace's site (one root, one cache folder, its keys and inputs).
 4. **The reducer**: Blueprint: Open on a project without a Verso blueprint looks for a generated
    site, generates one, serves and opens it; a generated site is shown at once and generated
    again when stale, and the tabs reload when that ends; a Lake build's end asks for a check;
@@ -146,6 +147,47 @@ private def helpers (check : Check) : IO Unit := withTempDir fun tmp => do
       (← Ideil.Project.CodeSite.existing? root (some folder)) == some site)
     s!"{none1} {fresh} {readme} {mods}"
 
+/-- Fake build output for module `m` of the package at `pkg`: an `.ilean` file and the `.hash`
+file of its `.olean` holding `key` (what `AutoBlueprint.keyOf` reads). -/
+private def fakeBuilt (pkg : System.FilePath) (m key : String) : IO Unit := do
+  let lib := pkg / ".lake" / "build" / "lib" / "lean"
+  IO.FS.createDirAll lib
+  IO.FS.writeFile (lib / s!"{m}.ilean") "{}"
+  IO.FS.writeFile (lib / s!"{m}.olean.hash") key
+
+/-- A folder that is a path package inside a workspace (a copy of `tests/fixtures/nestedpkg`,
+opened at `Sub/`): its generated site is the workspace's, written, found and checked under one
+cache folder and one set of keys and inputs. -/
+private def nested (check : Check) : IO Unit := withTempDir fun tmp => do
+  let tmp ← IO.FS.realPath tmp
+  let root := tmp / "nest"
+  let o ← IO.Process.output
+    { cmd := "cp", args := #["-R", "tests/fixtures/nestedpkg/.", root.toString] }
+  if o.exitCode != 0 then throw (IO.userError s!"cp: {o.stderr}")
+  let sub := root / "Sub"
+  fakeBuilt root "Root" "1"
+  fakeBuilt sub "Sub" "2"
+  let cache := tmp / "cache"
+  let pr ← Ideil.Project.AutoBlueprint.projectRoot sub
+  let fSub ← Ideil.Project.CodeSite.folderIn cache sub
+  let fRoot ← Ideil.Project.CodeSite.folderIn cache root
+  check "codesite nested package: one project root and one cache folder for both folders"
+    (pr == root && fSub == fRoot) s!"{pr} {fSub} {fRoot}"
+  -- the record a generation of the workspace writes (its keys and inputs), its site
+  let site := Ideil.Project.CodeSite.siteDir fRoot
+  IO.FS.createDirAll site
+  IO.FS.writeFile (site / "index.html") "<html></html>"
+  let rec_ : Ideil.Project.CodeSite.Record :=
+    { keys := ← Ideil.Project.CodeSite.keysOf root,
+      inputs := ← Ideil.Project.CodeSite.inputsOf root }
+  IO.FS.writeFile (fRoot / "site.json") (toJson rec_).compress
+  let fresh ← Ideil.Project.CodeSite.check sub (some fSub)
+  fakeBuilt root "Root" "3"
+  let stale ← Ideil.Project.CodeSite.check sub (some fSub)
+  check "codesite nested package: fresh from the path package, stale once the workspace rebuilds"
+    (fresh == none && stale == some "rebuilt: Root" && rec_.keys.size == 2)
+    s!"{fresh} {stale} {rec_.keys}"
+
 private def reducer (check : Check) : IO Unit := do
   -- Open: look for a site, generate it, serve it, open it
   let (s1, c1) := cmd plain .blueprintOpen
@@ -271,6 +313,7 @@ def run (check : Check) : IO Unit := do
   model check
   data check
   helpers check
+  nested check
   reducer check
   shell check
   -- Verso and LaTeX blueprint folders, honest build messages (LeanTests/BlueprintFolders.lean)

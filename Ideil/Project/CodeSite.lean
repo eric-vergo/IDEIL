@@ -88,10 +88,18 @@ def dataJson (toolchain : String) (s : Summary) (entries : Array Entry)
     ("skipped", toJson (s.skipped.map fun (m, why) =>
       Json.mkObj [("module", toJson m), ("reason", why)]))]
 
-/-- The project's folder in the auto-blueprint cache (`none`: no cache directory). -/
+/-- The folder in the cache directory `cache` of the project `root` belongs to
+(`AutoBlueprint.projectRoot`: a path package inside a workspace is the workspace's), the folder
+`AutoBlueprint.run` and `generate` write into. -/
+def folderIn (cache root : FilePath) : IO FilePath := do
+  let canon ← ConfigDir.canonical (← AutoBlueprint.projectRoot root).toString
+  return AutoBlueprint.projectDir cache canon
+
+/-- The project's folder in the auto-blueprint cache (`folderIn`; `none`: no cache directory). -/
 def folder? (root : FilePath) : IO (Option FilePath) := do
-  let canon ← ConfigDir.canonical root.toString
-  return (← AutoBlueprint.dir).map (AutoBlueprint.projectDir · canon)
+  match ← AutoBlueprint.dir with
+  | some d => return some (← folderIn d root)
+  | none => return none
 
 /-- The generated site's pages in a project folder. -/
 def siteDir (folder : FilePath) : FilePath := folder / "site" / "html-multi"
@@ -107,7 +115,8 @@ structure Record where
   deriving ToJson, FromJson, Inhabited, BEq
 
 /-- The fingerprint of the files the Project Stats page reads (`BlueprintCache.statsInputs`):
-path, size and modification time of each. -/
+path, size and modification time of each. `root` is the project's root
+(`AutoBlueprint.projectRoot`). -/
 def inputsOf (root : FilePath) : IO String := do
   let mut pairs : Array (String × UInt64) := #[]
   for rel in ← BlueprintCache.statsInputs root do
@@ -120,7 +129,8 @@ def toolchainOf (root : FilePath) : IO String := do
   let ws? : Option Workspace ← (try find? root catch _ => pure none)
   return ((ws?.bind (·.toolchain?)).getD ideilToolchain).trimAscii.toString
 
-/-- The current module keys of the project at `root` (no module is read). -/
+/-- The current module keys of the project at `root` (no module is read; `root` is the project's
+root, `AutoBlueprint.projectRoot`). -/
 def keysOf (root : FilePath) : IO (Array (String × String)) := do
   let toolchain ← toolchainOf root
   let p ← AutoBlueprint.plan root
@@ -225,12 +235,14 @@ def generate (root : FilePath) (force : Bool := false) : IO Result := do
              message := s!"{note}Blueprint generated from the code: {s.declarations} \
                declarations in {entries.size} modules{unbuilt}; {g.counts.line}; {layout}" }
 
-/-- Freshness of the generated site of the project at `root`: `none` when it is up to date,
-else why not (no site yet, a module built again, a module built or gone, the files of the
-stats page). `folder?` replaces the cache folder (`folder?`, the tests). -/
+/-- Freshness of the generated site of the project `root` belongs to
+(`AutoBlueprint.projectRoot`): `none` when it is up to date, else why not (no site yet, a module
+built again, a module built or gone, the files of the stats page). `folder?` replaces the cache
+folder (`folder?`, the tests). -/
 def check (root : FilePath) (folder? : Option FilePath := none) : IO (Option String) := do
   let some folder ← (match folder? with | some f => pure (some f) | none => CodeSite.folder? root)
     | return some "no cache folder"
+  let root ← AutoBlueprint.projectRoot root
   unless ← fileExists (siteDir folder / "index.html") do return some "not generated yet"
   let some r ← loadRecord folder | return some "no record of the last generation"
   let now ← keysOf root
@@ -249,7 +261,7 @@ is not one, a LaTeX blueprint has one too). -/
 def versoBlueprint (root : FilePath) : IO Bool :=
   return (← versoMarker? root).isSome
 
-/-- The generated site of the project at `root`, when one was generated. -/
+/-- The generated site of the project `root` belongs to (`folder?`), when one was generated. -/
 def existing? (root : FilePath) (folder? : Option FilePath := none) : IO (Option FilePath) := do
   let some folder ← (match folder? with | some f => pure (some f) | none => CodeSite.folder? root)
     | return none

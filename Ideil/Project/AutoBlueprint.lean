@@ -52,6 +52,7 @@ harness sets `IDEIL_AUTOBP=off`.
 ## Main definitions
 
 * `run`: the whole request; `Summary` its answer, `Entry` one module's data.
+* `projectRoot`: the project a folder belongs to (the enclosing Lake workspace's root).
 * `plan`: the modules, the documents, the skipped and the unbuilt ones.
 * `coreSource`: the extractor's text, for the script route.
 -/
@@ -478,14 +479,22 @@ def Summary.line (s : Summary) : String :=
   s!"Auto-blueprint: {s.declarations} declarations, {s.statementEdges + s.proofEdges} \
     dependencies in {s.extracted + s.cached} modules{unbuilt}"
 
-/-- The auto-blueprint data of the project at `root` (see the module docstring): the summary
-and one `Entry` per module. `cacheDir?` replaces `dir` (`some none`: memory only). -/
+/-- The project a folder belongs to: the root of the Lake workspace whose code runs for it
+(`engineWorkspace?`: a path package with its own lakefile inside a workspace is that workspace's),
+else the folder itself, absolute. Every answer about a project's data, its generated site and
+the site's freshness is about this root and the cache folder named after it. -/
+def projectRoot (root : FilePath) : IO FilePath := do
+  match ← (try engineWorkspace? root catch _ => pure none) with
+  | some ws => return ws.root
+  | none => absolutize root
+
+/-- The auto-blueprint data of the project at `root` (see the module docstring; `root` is
+resolved by `projectRoot`): the summary and one `Entry` per module. `cacheDir?` replaces `dir`
+(`some none`: memory only). -/
 def run (root : FilePath) (opts : Options := {}) (cacheDir? : Option (Option FilePath) := none) :
     IO (Summary × Array Entry) := do
   let t0 ← IO.monoMsNow
-  let root ← match ← (try engineWorkspace? root catch _ => pure none) with
-    | some ws => pure ws.root
-    | none => absolutize root
+  let root ← projectRoot root
   let base : Summary := { ok := false, message := "", root }
   let trust ← Trust.forWorkspace root
   unless trust.permits .blueprint do
