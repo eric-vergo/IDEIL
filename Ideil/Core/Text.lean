@@ -57,11 +57,31 @@ def prefixOf (s : String) (n : Nat) : String := (s.take n).toString
 
 /-- Codepoints `[a, a + n)` of `s` (fewer at its end), in time proportional to `n` when `s` is
 ASCII (its codepoints are its bytes, found in constant time: `length` and `utf8ByteSize` are
-stored), else to `a + n`: the rest of a long line is not read. -/
+stored), else to `n` plus the distance from `a` to the nearer end of `s` (the start is found by
+walking from that end): the rest of a long line is not read, and a window near the end of a long
+line costs what one near its start costs. -/
 def window (s : String) (a n : Nat) : String :=
   if s.length == s.utf8ByteSize then
     String.Pos.Raw.extract s ⟨min a s.utf8ByteSize⟩ ⟨min (a + n) s.utf8ByteSize⟩
-  else ((s.drop a).take n).toString
+  else if 2 * a ≤ s.length then ((s.drop a).take n).toString
+  else ((s.takeEnd (s.length - a)).take n).toString
+
+/-- Line `s` cut at codepoint `col`: the part before `col` and the part from `col` on (all of `s`
+and `""` when `col` is past its end), the same strings as `String.ofList (s.toList.take col)` and
+`String.ofList (s.toList.drop col)`. On an ASCII line (its codepoints are its bytes: `length` and
+`utf8ByteSize` are stored) the cut is the byte offset `col`, found in constant time; on another
+line it is found by walking from the nearer end of the line, so a cut near either end costs what a
+short line costs. The two parts are then copied at memory speed; no list of characters is built. -/
+def splitAtCol (s : String) (col : Nat) : String × String :=
+  let n := s.length
+  if n == s.utf8ByteSize then
+    (String.Pos.Raw.extract s ⟨0⟩ ⟨col⟩, String.Pos.Raw.extract s ⟨col⟩ ⟨n⟩)
+  else if 2 * col ≤ n then
+    let p := s.startPos.nextn col
+    ((s.sliceTo p).copy, (s.sliceFrom p).copy)
+  else
+    let p := s.endPos.prevn (n - col)
+    ((s.sliceTo p).copy, (s.sliceFrom p).copy)
 
 /-! ### Very long lines
 

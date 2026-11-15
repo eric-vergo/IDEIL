@@ -15,6 +15,7 @@ import LeanTests.B8Web
 import LeanTests.B9Fresh
 import LeanTests.BannerSlots
 import LeanTests.Books
+import LeanTests.BufferSplit
 import LeanTests.BuildVerify
 import LeanTests.C1Lang
 import LeanTests.C2Markdown
@@ -340,6 +341,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   TargetsFile.run ck  -- the named-targets file: written for a scripted run only
   IdleFrames.run ck  -- an idle window: a background frame showing what is shown is not drawn
   LongLine.run ck  -- very long lines: what is drawn and done past the render limit
+  BufferSplit.run ck  -- the buffer's line cut on ASCII and other lines: the edits, the work
   LongLine.timing ck  -- very long lines: each frame kind within the budget (a timing unit)
   JobStart.timing ck  -- a job's starting frame does not do its work (a timing unit)
   OutlineHelpScratch.run ck  -- FE18: the outline, the key reference, the scratchpad by points

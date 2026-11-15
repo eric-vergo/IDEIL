@@ -29,3 +29,38 @@ Seat O2, branch `wt-r8-i5b`, worktree `/Users/eric/Github/IDEIL-wt-r8-i5b`, from
 - [x] 9. `qa.sh --quick` on the branch with main `bb8498ae` merged: `QA PASS (quick, 296s)` (gui-4 `ok(retried)`:
       the workspace-symbols wait, load 14). `batch-gate.sh --id FX-S2 --no-build --units ThImport.run`: BATCH GATE
       PASS; not run there: the suites, fuzz, provenance, the disk-image build, proofs (unchanged), docs.
+
+## Part B1: typing on a very long line
+
+The buffer's edits cut the line with `Text.splitAtCol` (bytes on an ASCII line; a walk from the nearer end
+otherwise); `Text.window` walks from the nearer end; `Invisible.mayHold` skips an ASCII line. Proofs:
+`IdeilProofs.Core.Text.splitAtCol_eq` (the cut is the character lists' on every path),
+`IdeilProofs.Core.Buffer.backspace_def`, `delete_def`, `deleteRange_def` (the edits as before); the existing
+theorems unchanged; 164 theorems.
+
+Median frame of a typed character on the long line (`IDEIL_LONG_LINE_TYPE=1 ideil-gui-test`: the pixel GUI
+state 1500 x 900 pt, chrome and math preview on, compiled, 10 keys at the start, middle, end), ms, start /
+middle / end. Before: main `bb58dde3` code, load 7.4-4.6; after: load 9.4-11.8; timing lock. VS Code: no
+recorded figure for a line this long (its piece tree makes an edit independent of the line's length).
+
+| Line | Before | After | Verdict (8 ms budget) |
+|---|---|---|---|
+| 20,000 ASCII | 2.2 / 2.1 / 2.0 | 2.0 / 1.9 / 1.9 | pass |
+| 20,000 non-ASCII | 2.3 / 2.4 / 2.4 | 2.2 / 2.2 / 2.1 | pass |
+| 200,000 ASCII | 4.6 / 5.4 / 5.1 | 2.1 / 2.0 / 1.9 | pass |
+| 200,000 non-ASCII | 4.8 / 6.7 / 7.6 | 2.5 / 4.3 / 2.4 | pass |
+| 2,000,000 ASCII | 28.7 / 40.2 / 37.6 | 3.1 / 2.8 / 2.7 | pass |
+| 2,000,000 non-ASCII | 31.7 / 54.1 / 61.4 | 8.3 / 37.7 / 6.4 | missed |
+| 20,000,000 ASCII | 279.3 / 388.9 / 367.6 | 9.9 / 10.1 / 9.5 | missed |
+| 20,000,000 non-ASCII | 299.7 / 528.3 / 621.3 | 43.5 / 209.8 / 44.6 | missed |
+
+Non-ASCII, the middle of a long line: four walks of half the line per key remain (the cut, the completion
+prefix twice, the bracket window). A cursor byte hint behind `samePtr` (no change to the logic) would remove
+them; not built. 20,000,000 characters: the copies of the line's bytes alone are 8-13 ms.
+
+B1 gate (branch with main `bb58dde3` merged): `qa.sh --quick` (the whole stub suite in four shards, the unit
+suite, the terminal suite, the fuzz stage, the manual): every stage ok but `style` (one double blank line in
+the new proofs file, fixed after) and TH18 `not comparable` (load 27). `batch-gate.sh --id R8-I5b` with every
+executable in `--targets`, `--units BufferSplit.run,LongLine.run,ThImport.run`, the `edit-caches` fuzz target
+(2,000 inputs) and `--manual`: BATCH GATE PASS after the proofs page was regenerated (the gate's proofs step
+caught it). Not run there: the suites (run in `qa.sh --quick` above), provenance, the disk-image build.

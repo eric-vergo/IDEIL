@@ -87,7 +87,12 @@ The operations come in three groups:
   {name}`Ideil.Core.Buffer.insertChar`, {name}`Ideil.Core.Buffer.insertText` (text that may
   contain newlines), `insertNewline`, {name}`Ideil.Core.Buffer.backspace` and `delete` (both join
   lines at a line boundary), and {name}`Ideil.Core.Buffer.deleteRange`. Each leaves the cursor
-  where an editor user expects it: after inserted text, at the start of a deleted range.
+  where an editor user expects it: after inserted text, at the start of a deleted range. Each cuts
+  the edited line with {name}`Ideil.Core.Text.splitAtCol`: on an ASCII line (its codepoint count,
+  a stored number, equals its byte count) the column is the byte offset, so an edit on a line of
+  millions of characters costs the copies of its bytes; on another line the cut is found by a walk
+  from the nearer end of the line. The theorems state the edits as the character lists compute
+  them (`IdeilProofs.Core.Text.splitAtCol_eq` shows the cut equals them on every path).
 
 : Ranges and words
 
