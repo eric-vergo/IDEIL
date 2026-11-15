@@ -356,6 +356,11 @@ there, and the OUTLINE section under it is moved down by as much, as VS Code's s
 the card. Less than a row, or a little more when a 28 point header has scrolled out. -/
 def treeTail (s : State) (l : Layout) (p : PxLayout) (hdr : Array Bool) : Nat :=
   if s.pxGeom.isNone || s.treeInline?.isSome || l.sidebar.isEmpty then 0 else
+  -- the OUTLINE section's height in points (its sash): the tree's view ends at the section's top
+  if let some t := s.outlineTopPt? l then
+    let last := (rowRectH p hdr (treeRows s l)).y
+    t - min t last
+  else
   let last := (rowRectH p hdr l.sidebar.h).y
   let bottom := p.sidebar.y + p.sidebar.h - min (p.sidebar.y + p.sidebar.h) 1
   min (bottom - min bottom last) (2 * VsM.rowH)
@@ -377,7 +382,19 @@ tail): its whole rows, to which its rows are clipped while it is scrolled by par
 def outlineBody (s : State) (l : Layout) (p : PxLayout) (hdr : Array Bool) : PxRect :=
   let orc := Chrome.outlineRect s l
   let r := rowRectH p hdr (treeRows s l + 1)
-  ⟨p.sidebar.x, r.y + treeTail s l p hdr, p.sidebar.w, (orc.h - min orc.h 1) * VsM.rowH⟩
+  let y := r.y + treeTail s l p hdr
+  -- cut to the card (the section's height in points may leave part of a row under its rows)
+  let bottom := p.sidebar.y + p.sidebar.h - min (p.sidebar.y + p.sidebar.h) 1
+  ⟨p.sidebar.x, y, p.sidebar.w, min ((orc.h - min orc.h 1) * VsM.rowH) (bottom - min bottom y)⟩
+
+/-- The sash between the tree and the OUTLINE section (VS Code's pane sash): 4 points centred on
+the section's header's top edge, across the side bar card, while the section is expanded and has
+a body; `none` otherwise. A drag sets the section's height in points (`LayoutPrefs.outlinePt`). -/
+def outlineSash? (s : State) (l : Layout) (p : PxLayout) (hdr : Array Bool) : Option PxRect := do
+  let orc := Chrome.outlineRect s l
+  if orc.h < 2 || !s.outlineOpen then none
+  let y := (rowRectH p hdr (treeRows s l)).y + treeTail s l p hdr
+  return ⟨p.sidebar.x, y - min y 2, p.sidebar.w, 4⟩
 
 /-- The OUTLINE section's drawn row under a point while it is scrolled by part of a row
 (`outlineSub`): its index from 0 (the first symbol row shown; the section's row count for the row
@@ -694,10 +711,25 @@ where
     let r := rowRect p 1
     ⟨r.x + 19, r.y + 2, r.w - min r.w 38, 26⟩
 
+/-- Whether the OUTLINE section's sash is being dragged. -/
+def outlineDragging (s : State) : Bool :=
+  match s.drag with | some (.outlineSash _) => true | _ => false
+
+/-- The OUTLINE section's sash while it is hovered or dragged: `sash.hoverBorder`, 4 points
+across the card (VS Code's sash highlight; VS Code delays it 300 ms, IDEiL shows it at once, as
+its other sashes). -/
+def sashOps (s : State) (l : Layout) (p : PxLayout) : Array ChromeOp :=
+  match outlineSash? s l p (headerFlags s l) with
+  | some r =>
+    if outlineDragging s || s.hoverPt.any (fun (x, y) => r.contains x y) then
+      #[.rect r.x r.y r.w r.h (s.theme.fgOr .sashHover s.theme.accent.fg)]
+    else #[]
+  | none => #[]
+
 /-- Every op of the activity bar and the side bar. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
   match l.px with
-  | some p => activityOps s p ++ sidebarOps s p l
+  | some p => activityOps s p ++ sidebarOps s p l ++ sashOps s l p
   | none => #[]
 
 /-- The column of the side bar's cell under point `x`. -/
@@ -806,7 +838,8 @@ def actionAt? (s : State) (x y : Nat) (gitPt : Option (Nat × Nat)) (l : Layout 
 
 /-- The named targets: `activity:<explorer|search|scm|blueprint|docs|settings>`, `side.title`,
 `side.action:<newFile|newFolder|refresh>`, `tree:<row label>` (the shown rows; the root header as
-`tree:<NAME>`), `section:outline`, `outline:<symbol>`. -/
+`tree:<NAME>`), `section:outline`, `outline:<symbol>`, `sash:outline` (the OUTLINE section's
+sash). -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let some p := l.px | return #[]
   let mut out := (items p).map fun (it, r) => (s!"activity:{it.key}", r)
@@ -842,6 +875,7 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
           (s!"{kind}:{n}", if k < treeH then drawnRect p hdr treeH (treeSub s) k
             else below (rowRectH p hdr k)))
   if s.tree.root.toString.isEmpty then out := out.push ("side.openFolder", sidebarOps.openButton p)
+  if let some r := outlineSash? s l p hdr then out := out.push ("sash:outline", r)
   return out
 
 end Ideil.UI.PxSide

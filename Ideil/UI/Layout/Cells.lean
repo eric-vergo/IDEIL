@@ -137,6 +137,10 @@ structure LayoutPrefs where
   launch without the setting hides it (`State.statusBarAtLaunch`). Hidden, its row goes to the
   panes above (the message line takes the last row). -/
   statusBar : Bool := true
+  /-- The side bar's OUTLINE section's height in points, its header included, as its sash was
+  dragged (VS Code's pane size; the session stores it); 0: the automatic height (one row per
+  symbol, at most half the side bar). Kept while the section is folded. -/
+  outlinePt : Nat := 0
   /-- The split's right group width in points (its border column included), as last laid out;
   the session stores it. 0: none (even when `splitWidth` is 0). -/
   splitPt : Nat := 0

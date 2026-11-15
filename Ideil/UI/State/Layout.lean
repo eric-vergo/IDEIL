@@ -139,6 +139,57 @@ def EditorDoc.subShown (d : EditorDoc) : Nat := if d.scrollsByPt then d.scrollSu
 /-- The rows at the top of a tab's text area that do not scroll: a Markdown preview's toolbar. -/
 def EditorDoc.fixedRows (d : EditorDoc) : Nat := if d.kind.isMarkdown then 1 else 0
 
+/-- The side bar's rows in points with pixel chrome and the OUTLINE section on: `(top, bottom)`,
+from under the side bar's title to the card's bottom edge less its border; `none` otherwise. -/
+def State.sideRowsPt? (s : State) (l : Layout) : Option (Nat × Nat) := do
+  let p ← l.px
+  if l.sidebar.isEmpty || !s.prefs.chrome.outlineSection then none
+  let bottom := p.sidebar.y + p.sidebar.h - min (p.sidebar.y + p.sidebar.h) 1
+  return (p.sidebar.y + 1 + VsM.paneTitleH, bottom)
+
+/-- The smallest OUTLINE section a sash drag leaves: its header and one row (VS Code's pane
+minimum, a header and a little body). -/
+def State.outlineMinPt : Nat := FileTree.headerPt + VsM.rowH
+
+/-- The smallest tree a sash drag leaves above the OUTLINE section: its folder's header and one
+row. -/
+def State.treeMinPt : Nat := FileTree.headerPt + VsM.rowH
+
+/-- The OUTLINE section's height `pt` (header included) clamped to what the side bar's rows
+`(top, bottom)` hold: at least `outlineMinPt`, leaving the tree `treeMinPt`. -/
+def State.outlineClamp (top bottom pt : Nat) : Nat :=
+  let room := bottom - min bottom top
+  max outlineMinPt (min pt (room - min room treeMinPt))
+
+/-- The y of the OUTLINE section's header while its height is set in points
+(`LayoutPrefs.outlinePt`, the section expanded and the side bar tall enough for both minimums):
+the card's bottom less the clamped height; `none` for the automatic height. -/
+def State.outlineTopPt? (s : State) (l : Layout) : Option Nat := do
+  if s.prefs.outlinePt == 0 || !s.outlineOpen then none
+  let (top, bottom) ← s.sideRowsPt? l
+  if bottom < top + outlineMinPt + treeMinPt then none
+  return bottom - outlineClamp top bottom s.prefs.outlinePt
+
+/-- With the OUTLINE section's height in points (`outlineTopPt?`): the tree's whole rows above
+the section (from its first row shown, its folder headers 28 points) and the section's whole
+symbol rows under its header; `none` for the automatic height. -/
+def State.outlineFit? (s : State) (l : Layout) : Option (Nat × Nat) := do
+  let t ← s.outlineTopPt? l
+  let (top, bottom) ← s.sideRowsPt? l
+  let rs := s.tree.rows
+  let (n, _) := (List.range 400).foldl (init := (0, top, false)) (fun (n, y, stop) k =>
+    if stop then (n, y, true) else
+    let h := FileTree.rowPt rs (s.tree.scroll + k)
+    if y + h ≤ t then (n + 1, y + h, false) else (n, y, true)) |> fun (n, y, _) => (n, y)
+  return (n, (bottom - min bottom (t + FileTree.headerPt)) / VsM.rowH)
+
+/-- `l` with its side bar's rows the OUTLINE section's points give (`outlineFit?`: the tree's
+whole rows, the header, the section's whole rows), when its height is set in points. -/
+def Layout.withOutlineFit (l : Layout) (s : State) : Layout :=
+  match s.outlineFit? l with
+  | some (tr, br) => { l with sidebar := { l.sidebar with h := tr + 1 + br } }
+  | none => l
+
 /-- Where every pane goes for the state's window size. In the terminal: `Layout.compute` over the
 cells. With pixel chrome: the point layout (`Layout.Points`) over the window's points, and the
 cells derived from it (`Layout.Points.cells`), so the layout is a function of the state and the
@@ -156,6 +207,8 @@ def layout (s : State) : Layout :=
     -- the tree's 22 point rows, then every pane in points
     |>.pxSidebar s.pxGeom
     |>.withPx s.pxGeom
+    -- the OUTLINE section's height in points, when its sash set one
+    |>.withOutlineFit s
     -- the editor tiles moved by the part of a row their tabs are scrolled by
     |>.scrolledBy s.cur.subShown ((s.otherCur?.map (·.subShown)).getD 0) s.cur.fixedRows
       ((s.otherCur?.map (·.fixedRows)).getD 0)

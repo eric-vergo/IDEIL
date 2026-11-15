@@ -97,6 +97,9 @@ structure Session where
   known yet: a split width not laid out since it was chosen, or an old file's (`splitWidthPt`);
   `none` with no `splitRatio`: half. -/
   splitPt : Option Nat := none
+  /-- The OUTLINE section's height in points, its header included (`outlinePt = <n>`; written
+  once its sash was dragged; `LayoutPrefs.outlinePt`). -/
+  outlinePt : Option Nat := none
   /-- The GUI window's size in points (`window = <w> <h>`; each at least 100). -/
   window : Option (Nat × Nat) := none
 deriving Repr, BEq, Inhabited
@@ -157,6 +160,7 @@ def toLines (s : Session) : Array String :=
   #[s!"panelVisible = {boolStr s.panelVisible}"] ++
   (if s.panelTab.isEmpty then #[] else #[s!"panelTab = {s.panelTab}"]) ++
   (s.splitRatio.map fun (l, r) => #[s!"splitRatio = {l} {r}"]).getD #[] ++
+  (s.outlinePt.map fun n => #[s!"outlinePt = {n}"]).getD #[] ++
   (s.window.map fun (w, h) => #[s!"window = {w} {h}"]).getD #[] ++
   s.tabs.map tabLine
 
@@ -234,6 +238,11 @@ def ofLines (ls : Array String) : Option Session :=
       | "panelVisible" =>
         ({ s with panelVisible := (parseBool? v).getD s.panelVisible }, pts, c)
       | "panelTab" => ({ s with panelTab := v }, pts, c)
+      -- the OUTLINE section's points, at most 4000 (a hand-edited huge value is clamped by the
+      -- layout to the side bar's room)
+      | "outlinePt" =>
+        ((nat.filter (· > 0)).map (fun n => { s with outlinePt := some (min n 4000) }) |>.getD s,
+          pts, c)
       | "splitRatio" =>
         match (v.splitOn " ").filter (!·.isEmpty) |>.map String.toNat? with
         | [some a, some b] =>

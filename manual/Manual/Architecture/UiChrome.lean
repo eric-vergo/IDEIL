@@ -177,9 +177,11 @@ drawn by operations as the scrolled editor is, with one or two rows after its la
 cells the frame keeps in the canvas rows the pixel window never shows from the grid: the row under
 the area and the status row ({name}`Ideil.UI.afterRows`). The painted lists do the same with their
 own view: the tree's view runs down to the OUTLINE section, which sits at the side bar's bottom
-({name}`Ideil.UI.PxSide.treeTail`), and the panel's lists fill the panel's body
-({name}`Ideil.UI.PxPanel.listAfter`). Each surface ends where VS Code's does, with its last row at
-the bottom of its view ({name}`Ideil.UI.RowScroll.maxOf`); the editor keeps its last line's top.
+({name}`Ideil.UI.PxSide.treeTail`) or, once its sash was dragged, at the height in points the drag
+gave it (`LayoutPrefs.outlinePt`, {name}`Ideil.UI.State.outlineFit?`: the tree's whole rows above
+it, its whole rows under its header, the cell layout's side bar cut to them), and the panel's lists
+fill the panel's body ({name}`Ideil.UI.PxPanel.listAfter`). Each surface ends where VS Code's does,
+with its last row at the bottom of its view ({name}`Ideil.UI.RowScroll.maxOf`); the editor keeps its last line's top.
 A press on a line the editor shows in part scrolls the line whole into view
 ({name}`Ideil.UI.State.revealTextRow`, VS Code's reveal); a press on a list's row acts on it and
 does not scroll, as VS Code's lists. The Welcome page scrolls as one page, its top margin with its

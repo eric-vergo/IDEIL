@@ -123,6 +123,8 @@ def treeView (s : State) (l : Layout := layout s) : Option (Nat × Nat) := do
   let outl := if orc.isEmpty then 0 else FileTree.headerPt + (orc.h - 1) * VsM.rowH
   let top := p.sidebar.y + 1 + VsM.paneTitleH
   let bottom := p.sidebar.y + p.sidebar.h - min (p.sidebar.y + p.sidebar.h) 1
+  -- the OUTLINE section's height in points, when its sash set one
+  if let some t := s.outlineTopPt? l then return (top, max top t)
   return (top, max top (bottom - min bottom outl))
 
 /-- The tree's deepest position with pixel chrome, as `(row, points into it)`: the last row at the

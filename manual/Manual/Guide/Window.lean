@@ -79,8 +79,11 @@ The activity bar is the column of icons at the far left. Its buttons:
   command for the same menu is {cmd}[Manage…].
 
 The side bar shows the folder's files (the {ref "explorer"}[Explorer]) and, below them, the
-*Outline* of the active file (see {ref "outline"}[The Outline and Breadcrumbs]). Hovering over
-an icon-only control shows its name in a tooltip.
+*Outline* of the active file (see {ref "outline"}[The Outline and Breadcrumbs]). The line
+between them is a sash: drag it to give the Outline any height (each part keeps at least its header
+and one row), double-click it to give the Outline back its automatic height. The height is kept
+while the Outline is folded and in the folder's session. Hovering over an icon-only control shows
+its name in a tooltip.
 
 # Arranging the Window
 %%%

@@ -680,3 +680,5 @@ pending	The status bar hidden by default	status-bar
 pending	The slim row of IDEiL's own sites	web-tabs
 command	panelTabsMore	panel
 pending	The panel's overflow menu (GUI)	panel
+pending	The OUTLINE section at any height (GUI)	outline
+mouse	3 Pages | Library page slider (`library.slider`, `library.slider.track`)	library

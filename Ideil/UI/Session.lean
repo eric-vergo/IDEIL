@@ -83,6 +83,7 @@ def sessionPanes (s : State) : Session → Session := fun sess =>
       panelPt := p.panelRows.map fun r =>
         (pos p.panelPt).getD (Session.panelHead + (r - min r 1) * ch / 100)
       splitRatio := if p.splitWidth == 0 then none else p.splitProp
+      outlinePt := (some p.outlinePt).filter (· > 0)
       splitPt := if p.splitWidth == 0 || p.splitProp.isSome then none
         else some ((pos p.splitPt).getD (Layout.splitPtOf p.splitWidth cw)) }
   | none =>
@@ -97,6 +98,7 @@ def sessionPanes (s : State) : Session → Session := fun sess =>
       infoPt := some (Session.infoPtOfCols p.infoWidth)
       panelPt := p.panelRows.map Session.panelPtOfRows
       splitRatio := ratio
+      outlinePt := (some p.outlinePt).filter (· > 0)
       splitPt := if p.splitWidth == 0 || ratio.isSome then none
         else some (Session.splitPtOfCols p.splitWidth) }
 
@@ -164,7 +166,8 @@ def applySessionPrefs (s : State) (sess : Session) : State :=
       { p with splitPt := pt, splitWidth := Layout.splitCellsOf pt cw, splitProp := prop }
     | none => { p with splitPt := 0, splitWidth := 0, splitProp := none }
   let s := { s with prefs := { p with sidebar := sess.sidebar.getD p.sidebar,
-                                      infoview := sess.infoview.getD p.infoview },
+                                      infoview := sess.infoview.getD p.infoview,
+                                      outlinePt := sess.outlinePt.getD 0 },
                     paneCell := (cw, ch),
                     build := { s.build with visible := sess.panelVisible },
                     panel := { s.panel with tab := (panelTabOf? sess.panelTab).getD s.panel.tab } }

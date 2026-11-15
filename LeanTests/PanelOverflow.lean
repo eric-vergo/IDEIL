@@ -8,9 +8,9 @@ import LeanTests.R6B5aHit
 /-!
 # The panel's overflow menu
 
-In a window too narrow for every tab of the panel, the tabs that do not fit go into an overflow
-menu behind a `...` button after the last pill, as VS Code's panel does: the button is a named target,
-a press on it lists the hidden tabs (the active one marked), and a row shows its tab. These checks
+In a window too narrow for every tab of the panel, the tabs that do not fit go into an overflow menu
+behind a `...` button after the last pill, as VS Code's panel does: the button is a named target, a
+press on it lists the hidden tabs (the active one marked), and a row shows its tab. These checks
 press the button through the frame's hit map and read the menu and the panel's tab.
 -/
 

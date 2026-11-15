@@ -160,12 +160,16 @@ def crumbAt (s : State) (dx : Nat) : Option Crumb :=
 /-! ### Outline section -/
 
 /-- Rows the sidebar's OUTLINE section takes (header included; 0 when off or the sidebar is
-too short): folded 1, else the header and one row per symbol, at most half the sidebar. -/
+too short): folded 1; with its height set in points by its sash (`State.outlineFit?`) the header
+and the symbol rows that height holds; else the header and one row per symbol, at most half the
+sidebar. -/
 def outlineRows (s : State) (l : Layout) : Nat :=
   let h := l.sidebar.h
   if !s.prefs.chrome.outlineSection || l.sidebar.isEmpty || h < 8 then 0
   else if !s.outlineOpen then 1
-  else min (1 + max 1 s.cur.symbols.size) (h / 2)
+  else match s.outlineFit? l with
+    | some (_, br) => 1 + br
+    | none => min (1 + max 1 s.cur.symbols.size) (h / 2)
 
 /-- The OUTLINE section's rectangle (bottom of the sidebar, its border column included). -/
 def outlineRect (s : State) (l : Layout) : Rect :=

@@ -399,6 +399,42 @@ def infoKey (run : Command → State → State × Array Cmd) (s : State) (k : Ke
   if (st.rowToggles s.infoWidth).getD st.sel none == some .restart then some (run .restartEngine s)
   else none
 
+/-- The OUTLINE section's height for a sash drag to `y` (`grab`: the points between the pointer and
+the section's top at the press): the card's bottom less the section's new top, clamped
+(`State.outlineClamp`), as VS Code's split view follows the pointer from where it was pressed. -/
+def outlineSashTo (s : State) (grab y : Nat) : State :=
+  match s.sideRowsPt? (layout s) with
+  | some (top, bottom) =>
+    let t := y - min y grab
+    let pt := State.outlineClamp top bottom (bottom - min bottom t)
+    { s with prefs := { s.prefs with outlinePt := pt } }.clampScroll
+  | none => s
+
+/-- The OUTLINE section's sash (`PxSide.outlineSash?`): a left press takes it (a double click gives
+the section back its automatic height, as a double click on VS Code's sash resets the panes'
+sizes), a drag moves the section's top with the pointer, the release ends it; `none`: not the sash.
+-/
+def outlineSashMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
+  if s.mode != .normal || s.overlay.isSome then none else
+  match m.kind, s.drag, m.pt with
+  | .drag, some (.outlineSash g), some (_, y) => some (outlineSashTo s g y, #[])
+  | .release, some (.outlineSash _), _ => some ({ s with drag := none }, #[])
+  | .press, _, some (x, y) =>
+    if m.button != .left || m.mods.ctrl || m.mods.shift then none else
+    let l := layout s
+    match l.px with
+    | none => none
+    | some p =>
+      match PxSide.outlineSash? s l p (PxSide.headerFlags s l) with
+      | none => none
+      | some r =>
+        if !r.contains x y then none
+        else if m.clicks ≥ 2 then
+          some ({ s with prefs := { s.prefs with outlinePt := 0 }, drag := none }.clampScroll,
+            #[.redraw])
+        else some ({ s with drag := some (.outlineSash (y - min y (r.y + 2))) }, #[])
+  | _, _, _ => none
+
 /-- The panel header's overflow menu (`Command.panelTabsMore`, the `...` button): the tabs that do
 not fit (`PxPanel.moreItems`), hanging from the button's cell; a message when every tab fits. -/
 def panelTabsMore (s : State) : State × Array Cmd :=

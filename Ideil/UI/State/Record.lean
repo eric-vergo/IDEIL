@@ -74,6 +74,9 @@ inductive Drag where
   | tab (i : Nat)
   /-- A scrollbar thumb being dragged (`State.sbGrab?` holds the grab offset). -/
   | scrollbar (p : Layout.ScrollPane)
+  /-- The sash between the side bar's tree and its OUTLINE section (its height in points;
+  `grab`: the points between the pointer and the section's top when the press took the sash). -/
+  | outlineSash (grab : Nat)
 deriving Repr, BEq, Inhabited
 
 /-- What is open above the panes and captures the keys. -/

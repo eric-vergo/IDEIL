@@ -497,7 +497,8 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
       ((s.findBlur m).openContextMenu m.col m.row (textRow := some (s.textRowOf m)), #[])
     else
     match RunCore.commandBarMouse Command.run s m <|> s.trustBannerMouse m <|>
-      RunChrome.mouse Command.run s m <|> s.boundaryMouse m with
+      RunChrome.outlineSashMouse s m <|> RunChrome.mouse Command.run s m <|>
+      s.boundaryMouse m with
     | some r => r
     | none =>
     -- the theme editor, an image tab's toolbar, a Markdown preview, a web tab's toolbar
