@@ -30,7 +30,8 @@ def Valid (d : Ideil.Core.LineDiff) (old new : Array String) : Prop :=
 
 /-- The prefix loop: from a common prefix of `a` lines below `m` (at most both sizes), it returns
 a longer common prefix, still at most `m`. -/
-theorem preFrom_spec (old new : Array String) (m a : Nat) (ha : a ≤ m) (heq : ∀ i < a, old[i]! = new[i]!) :
+theorem preFrom_spec (old new : Array String) (m a : Nat) (ha : a ≤ m)
+    (heq : ∀ i < a, old[i]! = new[i]!) :
     let r := LineDiff.preFrom old new m a
     a ≤ r ∧ r ≤ m ∧ ∀ i < r, old[i]! = new[i]! := by
   induction a using LineDiff.preFrom.induct old new m with

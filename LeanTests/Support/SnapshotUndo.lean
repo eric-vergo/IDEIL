@@ -84,5 +84,4 @@ def redo (u : SnapshotUndo) (current : Buffer) : Option (SnapshotUndo × Buffer)
 
 end SnapshotUndo
 
-
 end LeanTests.Support

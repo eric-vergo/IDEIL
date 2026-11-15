@@ -409,17 +409,17 @@ to both versions and do not overlap in either.
 
 *About:* {ref "api-Ideil.Core.LineDiff"}[`Ideil.Core.LineDiff`]
 
-{apiSource "proofs/IdeilProofs/Core/LineDiff.lean" 51}
+{apiSource "proofs/IdeilProofs/Core/LineDiff.lean" 52}
 
 {docstring IdeilProofs.Core.LineDiff.sufFrom_spec}
 
 *About:* {ref "api-Ideil.Core.LineDiff"}[`Ideil.Core.LineDiff`]
 
-{apiSource "proofs/IdeilProofs/Core/LineDiff.lean" 71}
+{apiSource "proofs/IdeilProofs/Core/LineDiff.lean" 72}
 
 {docstring IdeilProofs.Core.LineDiff.extract_eq_of}
 
-{apiSource "proofs/IdeilProofs/Core/LineDiff.lean" 84}
+{apiSource "proofs/IdeilProofs/Core/LineDiff.lean" 85}
 
 {docstring IdeilProofs.Core.LineDiff.of_valid}
 
