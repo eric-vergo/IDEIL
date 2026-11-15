@@ -93,7 +93,8 @@ for and the page shown when it answers. -/
 def helpManualAt (s : State) (sub : String) : State × Array Cmd :=
   match s.docsTab?, s.site.docsUrl? with
   | some w, some u =>
-    s.activateWebTab w.id (some (u ++ RunHelp.resolvePage (RunHelp.inManual ++ sub) s.site.docsBooks))
+    let page := RunHelp.resolvePage (RunHelp.inManual ++ sub) s.site.docsBooks
+    s.activateWebTab w.id (some (u ++ page))
   | _, _ =>
     ({ s with site := { s.site with docsPage := RunHelp.inManual ++ sub } }.withMessage
       "Opening the IDEiL documentation…", #[.io .serveDocs])

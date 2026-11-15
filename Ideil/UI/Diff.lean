@@ -257,8 +257,8 @@ structure Report where
   printed type, without `sorry` and without an axiom beyond the standard three. Printed types
   can be equal for different terms: the audit is a drafting aid, not `lake comparator`. -/
   ok : Bool
-  /-- The verdict line (`✓ Printed statements match: …` / `✗ Solution differs: …`): it says what
-  was compared. -/
+  /-- The verdict line (`✓ Printed statements match: …` / `✗ Solution differs: …`): it says
+  what was compared. -/
   verdict : String
   /-- The verdict row first, then one row per declaration. -/
   rows : Array AuditRow

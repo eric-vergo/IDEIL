@@ -163,11 +163,14 @@ toolchain or revision was checked."
    Lean code has no `sorry` but rests on an extra axiom or on compiled code no longer gets the check mark: it
    gets the warning mark with "Lean proof without sorry, resting on an axiom outside Lean's standard three
    (Name)".
-5. **R8-X2-05, Create from Code and the headline.** The created blueprint's site reports on the blueprint
-   package, whose root has no challenge. IDEiL now writes the project's `comparator.json` (or the default
-   layout's module names) and `informal-claims.json` into the new folder, with the challenge's library made
-   available through the project the blueprint requires, so the page shows the project's headline; where the
-   challenge cannot be reached the page says "Not compared" with the reason, never "No headline result".
+5. **R8-X2-05, Create from Code and the headline.** The created blueprint is a Lake package of its own in
+   `blueprint/`, and its site reported on that folder: no licence, three declarations, "No headline result".
+   The fork gained the option `verso.blueprint.projectRoot`; the `BlueprintMain.lean` IDEiL writes sets it to
+   `..`, so the new site's Project Stats page reports on the project (README, licence, sources, the Comparator
+   challenge with its statement and docstring), and the blueprint folder's own files are left out of the
+   project's counts. Where the challenge's compiled module is missing the page says "Not compared" with the
+   reason, never "No headline result". Alternative rejected: copying `comparator.json` into the new folder
+   (the challenge's source stays outside it, so the card had no statement).
 6. **R8-X2-06, the check label of a file with `sorry`.** "check: not run: the file uses sorry" replaces the
    checker's own "declined: not implemented yet: use of the sorryAx axiom".
 7. **R8-X2-07, the title "Readme".** A README heading that names no project (Readme, Introduction, Overview, …)

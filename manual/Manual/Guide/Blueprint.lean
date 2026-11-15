@@ -170,7 +170,8 @@ tag := "blueprint-stats"
 *Project Stats* is the page to read first in a project you do not know: what the project is, its
 headline result, how far along and how big it is, whether it builds and what its Lean code rests
 on, all on one page. Each sentence on it says what was looked at and no more;
-{ref "marks"}[What IDEiL's Marks Mean and Do Not Mean] explains the words. Every site that the project's VersoBlueprint generates has it when that
+{ref "marks"}[What IDEiL's Marks Mean and Do Not Mean] explains the words. Every site that the
+project's VersoBlueprint generates has it when that
 VersoBlueprint is IDEiL's fork; an upstream VersoBlueprint has no such page. It is the last entry
 of the site's own table of contents, the bar on the left of the page, after the dependency graph
 and the summary. There is no IDEiL menu entry for it: it is part of the site. It ends with a link
@@ -233,8 +234,8 @@ tag := "blueprint-stats-sections"
   How many of the Lean files are compiled, either imported by the site (their modules are in the
   environment the blueprint is generated from) or built by another target of the project (Lake
   has written their `.olean` into the project's build folder); the nodes' Lean declarations with
-  a `sorry` of their own; and, by name, the Lean files on disk that are in no build, often files the lakefile
-  forgot. *Compiled* means that the build output is there, not that it is current.
+  a `sorry` of their own; and, by name, the Lean files on disk that are in no build, often files
+  the lakefile forgot. *Compiled* means that the build output is there, not that it is current.
 
 : What the Lean code rests on
 
