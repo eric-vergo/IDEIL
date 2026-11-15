@@ -15,7 +15,10 @@ Turkic ones (`İ`, `ı`) are not part of it.
 The table holds 1454 mappings in 198 runs `(first, last, stride, delta)`: every `stride`-th code
 point from `first` to `last` folds to its own value plus `delta`. `simpleFold` finds the run by a
 binary search; ASCII takes a fast path. `caseVariants` and `anyCaseVariant` read the inverse
-table, sorted by folded character.
+table, sorted by folded character. `foldsLowercase` reads the 13 ranges of the 108 characters the
+fold changes although they are lowercase (Unicode's `Lowercase` property: final sigma, long s,
+the Greek symbol variants, the small Cherokee letters), which smart case does not count as
+capitals.
 -/
 
 namespace Ideil.Core.CaseFold
@@ -415,8 +418,28 @@ private def invSource : Array Nat := #[
   0x1E914, 0x1E915, 0x1E916, 0x1E917, 0x1E918, 0x1E919, 0x1E91A, 0x1E91B, 0x1E91C, 0x1E91D,
   0x1E91E, 0x1E91F, 0x1E920, 0x1E921]
 
-/-- The number of characters the folding changes (the capitals, as smart case counts them). -/
+/-- The first code point of each lowercase range the fold changes, ascending. -/
+private def lowerFirst : Array Nat := #[
+  0xB5, 0x17F, 0x345, 0x3C2, 0x3D0, 0x3D5, 0x3F0, 0x3F5,
+  0x13F8, 0x1C80, 0x1E9B, 0x1FBE, 0xAB70]
+
+/-- The last code point of each lowercase range the fold changes. -/
+private def lowerLast : Array Nat := #[
+  0xB5, 0x17F, 0x345, 0x3C2, 0x3D1, 0x3D6, 0x3F1, 0x3F5,
+  0x13FD, 0x1C88, 0x1E9B, 0x1FBE, 0xABBF]
+
+/-- The number of characters the folding changes. -/
 def mappingCount : Nat := 1454
+
+/-- Whether the fold changes `c` although `c` is a lowercase letter (Unicode's `Lowercase`
+property: `ς`, `ſ`, `ϐ`, `ϑ`, `ϕ`, `ϖ`, `ϰ`, `ϱ`, `ϵ`, `µ`, the small Cherokee letters and the
+like). A linear scan of a few ranges, without allocation; ASCII takes a fast path. -/
+def foldsLowercase (c : Char) : Bool := Id.run do
+  let v := c.val.toNat
+  if v < 0x80 then return false
+  for i in [0:lowerFirst.size] do
+    if lowerFirst[i]! ≤ v && v ≤ lowerLast[i]! then return true
+  return false
 
 /-- The number of runs of the folding table. -/
 def runCount : Nat := runFirst.size
