@@ -89,3 +89,19 @@ scenario F1b; the hidden flows v7_image and image_source; the manual): every ste
 manual, both one line in the Testing chapter, fixed and re-run alone (style PASS, docs-build PASS, 525 pages).
 Beside it, because every whole-file read changed: the whole unit suite (1085/0), the engine unit modes (683/0)
 and the whole terminal suite (OK, 5 skipped). Not run: the whole stub suite (before the F2/F3 landing), fuzz.
+
+## Second landing: what ran
+
+- `batch-gate.sh --id FX-A` with targets ideil, ideil-gui, ideil-test, ideil-gui-test, ideil-engine-test,
+  ideil-fuzz, ideil-product, ideil-gui-product, ideil-engine; units TabCheckStates, StatusBarHidden,
+  PendingFrames, IdleFrames, FramePace, MathCost, HiddenBarSignals, ProcSample, EditDiff, Scaffold, SmartCase,
+  UserFileOpen, C3Image, R6F6Fixes, UnsavedWork; the whole unit suite; `tests/gui/live_present_check.sh`
+  hidden; `mac-drive.sh selftest`; the hidden flow v7_image; `tests/build/scaffold_build.sh` (the real Verso
+  build); `--frames --proofs --manual`: every step passed but style, trust-suites and doc-check (three static
+  findings), fixed; the gate again (static steps, EditDiff, TabCheckStates, frames, the manual): BATCH GATE PASS.
+- Before it, on the branch with F2 and F3: the whole stub suite (6229 passed; the one failure was a module
+  added while it ran) and the whole terminal suite (334 tests OK, 5 skipped); a long differential run
+  (160 runs of 300 steps, 0 failures).
+- Not run: the fuzz stage, provenance, the disk image, the GUI smoke and t1b suites as a whole (one flow ran
+  hidden), the real-display `flicker_check.sh` (it needs the display and the lock; R8-I6 re-runs it after its
+  own change), the timing units.
