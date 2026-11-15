@@ -18,7 +18,7 @@ open Lake DSL
 package «ideil-manual» where
   leanOptions := #[⟨`autoImplicit, false⟩]
 
-require subverso from git "https://github.com/eric-vergo/subverso" @ "sbs"
+require subverso from git "https://github.com/eric-vergo/subverso" @ "release/verso-v4.35.0"
 require verso from git "https://github.com/eric-vergo/verso" @ "sbs"
 require ideil from ".."
 -- the theorems about IDEiL's code, for the chapter "Proved Properties" (built by the docs, never
