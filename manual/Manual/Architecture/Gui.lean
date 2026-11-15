@@ -188,16 +188,16 @@ drawn frame logs an `ft` line ({name}`IdeilGui.FrameTrace.line`: its step's star
 wake, the Lean side's end and the backend's, the layout as drawn, the wheel events, the editor's
 scroll position `sp`, the scrolled pane's `lp` (the panes and lists that scroll by points, the
 OUTLINE section, the Key Reference and the scratchpad included; for a panel list, display rows,
-`PxScroll.listWindow`), the editor groups' width `gw` in
-points and `why`, what asked for the frame: the pacing flags and the causes the loop noted with
-{name}`Ideil.UI.noteCause`, an event's kind or the fields an engine update set), an `fi` line per idle
-wait (whether an event ended it or it timed out, so a trace counts the loop's wakes while it draws
-nothing) and the C side an `ftc` line (the work's end, the swap, the step's poll and the one before
-it, the arrival of the frame's first input at its GLFW callback, the pace) and an `fwh` line per
-scroll event; C and Lean read the same monotonic clock. `scripts/trace-stats.py` turns such a log
-into frame rates, input to swap, scroll distances, the layout's movement during a resize and the
-editor groups' width when the side bar first changes, the figures the Feel gates read (the line
-format is in the module docstring of `IdeilGui.FrameTrace`).
+`PxScroll.listWindow`), the editor groups' width `gw` in points and `why`, what asked for the
+frame: the pacing flags and the causes the loop noted with {name}`Ideil.UI.noteCause`, an event's
+kind or the fields an engine update set), an `fi` line per idle wait (whether an event ended it or
+it timed out, so a trace counts the loop's wakes while it draws nothing) and the C side an `ftc`
+line (the work's end, the swap, the step's poll and the one before it, the arrival of the frame's
+first input at its GLFW callback, the pace) and an `fwh` line per scroll event; C and Lean read the
+same monotonic clock. `scripts/trace-stats.py` turns such a log into frame rates, input to swap,
+scroll distances, the layout's movement during a resize and the editor groups' width when the side
+bar first changes, the figures the Feel gates read (the line format is in the module docstring of
+`IdeilGui.FrameTrace`).
 
 Scroll events reach the reducer one by one, each with its own size: `c/ideil_gui_mbtn.c` queues
 every GLFW scroll callback with its offsets (in hundredths, `hund`, whose Lean model is
