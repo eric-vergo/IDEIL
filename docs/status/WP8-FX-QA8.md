@@ -13,7 +13,7 @@ Seat O1, worktree `/Users/eric/Github/IDEIL-wt-r8-fxqa8`, branch `wt-r8-fxqa8`, 
 | A4 R8-QAR8-04 the guide with the status bar hidden | done |
 | A5 `mac-drive.sh` explicit pid | done; selftest PASS |
 | B trust audit: fixture, spawn gate, fixes, guide page | done; table below |
-| Gate, merge, landing | main `1d5d3744` merged (LeAnTeX `45cae00`); gate second run |
+| Gate, merge, landing | main `1d5d3744` merged (LeAnTeX `45cae00`); `BATCH GATE PASS` (second run; the first failed on line lengths, two manual roles, ledger rows, the stage list, coverage lines and the re-recorded digests); landing |
 
 ## A1: every place that shows a positive verdict
 
@@ -90,3 +90,15 @@ Hardening with it: the engine is asked about the document it is handed; `ps`, `p
 Left as they are, noted: the bounded reads of ancestors' lakefiles, manifests and `lean-toolchain` that the trust
 decision itself makes; `Supervised.findWorker`'s fallback to `PATH` when no worker is beside the app; Lake runs
 between `createEngine`'s gate and the worker's own gate (a trust change in that window).
+
+## Gate
+
+`bash scripts/batch-gate.sh --id FX-QA8 --targets "ideil-gui-test ideil-test ideil-engine-test ideil-gui ideil
+ideil-engine ideil-product ideil-gui-product" --units <26 units> --test <pool, kept engines, t1b hostile and trust,
+mac-drive selftest, casefold sync, goldens> --frames --manual`: **BATCH GATE PASS**. Not run (`qa.sh --quick`
+stages left to the sentinel): auto-blueprint crashdump dmg-build engine-unit fuzz fuzz-build gui-<k> gui-timing
+provenance pty unit unit-timing.
+
+Re-recorded on the merged head, each in its own commit: `tests/b5/hit-digests.txt`, `tests/th/screen-digests.txt`
+(the empty Problems tab's text); the goldens `v3_3_problems`, `v3_4_palette`, `v3_5_tab_menu`, `v3_6_find` (the same
+text; every other golden at 0 px or within its tolerance).
