@@ -46,12 +46,12 @@ tag := "arch-ui-workspace-tree"
 %%%
 
 {name}`Ideil.UI.FileTree` is the side bar's tree, and it is lazy: a folder's children are not
-known until the shell has listed it. Expanding a folder emits `AppJob.listDir`; the answer,
-`AppMsg.dirLoaded`, is applied by {name}`Ideil.UI.FileTree.setChildren`, which keeps the expansion
+known until the shell has listed it. Expanding a folder emits {name Ideil.UI.AppJob.listDir}`AppJob.listDir`; the answer,
+{name Ideil.UI.AppMsg.dirLoaded}`AppMsg.dirLoaded`, is applied by {name}`Ideil.UI.FileTree.setChildren`, which keeps the expansion
 of the folders that are still there. The rows are a pre-order flattening of the expanded nodes.
 Folders sort before files, case-insensitively; `.lake`, `.git`, `node_modules` and `.DS_Store` are
 never shown, nor are recovery copies and build outputs. Quick open draws its candidates from a
-separate scan of the workspace (`AppJob.scanWorkspace`), capped so that a huge folder cannot stall
+separate scan of the workspace ({name Ideil.UI.AppJob.scanWorkspace}`AppJob.scanWorkspace`), capped so that a huge folder cannot stall
 it.
 
 New File, New Folder, Rename and Delete ask for a name in an input prompt (or a confirmation
@@ -106,12 +106,12 @@ tag := "arch-ui-workspace-search"
 
 Find in Files asks for the query in an input prompt and searches as you type: the reducer
 ({name}`Ideil.UI.State.searchTypeTick`, run on every tick and after every key) keeps the box's text
-and the time it last changed in `State.searchTyped?` (the rule of {name}`Ideil.UI.Debounce.decide`,
-the reducer's clock `State.nowMs`) and, `Search.typeDelayMs` (300 ms) after the last key, starts the
-search; a newer search stops the older (`Search.latest`), an empty box stops it
-(`AppJob.searchCancel`) and clears the list, Enter searches at once. Go to Symbol in Workspace
-asks its request the same way, `QuickPick.wsDelayMs` (200 ms) after the last key
-(`QuickPickState.wsPending`). The search emits `AppJob.searchFiles` with a fresh
+and the time it last changed in {name Ideil.UI.State.searchTyped?}`State.searchTyped?` (the rule of {name}`Ideil.UI.Debounce.decide`,
+the reducer's clock {name Ideil.UI.State.nowMs}`State.nowMs`) and, {name Ideil.UI.Search.typeDelayMs}`Search.typeDelayMs` (300 ms) after the last key, starts the
+search; a newer search stops the older ({name Ideil.Project.Search.latest}`Search.latest`), an empty box stops it
+({name Ideil.UI.AppJob.searchCancel}`AppJob.searchCancel`) and clears the list, Enter searches at once. Go to Symbol in Workspace
+asks its request the same way, {name Ideil.UI.QuickPick.wsDelayMs}`QuickPick.wsDelayMs` (200 ms) after the last key
+({name Ideil.UI.QuickPickState.wsPending}`QuickPickState.wsPending`). The search emits {name Ideil.UI.AppJob.searchFiles}`AppJob.searchFiles` with a fresh
 id and shows the Search tab; {ref "arch-ui-state-cmds"}[Commands and Jobs] runs the whole exchange
 as an example. The shell searches the files on disk; the reducer takes only the answer of the
 running id and merges the open buffers in ({name}`Ideil.UI.Search.merge`): an open file's unsaved
@@ -143,7 +143,7 @@ tag := "arch-ui-workspace-terminal"
 
 The terminal tab shows a shell running on a pseudo-terminal. Its state
 ({name}`Ideil.UI.TerminalState`) is the pure emulator of {ref "arch-term-vt"}[The Terminal
-Emulator], fed by `AppMsg.ptyOutput`, with the scrollback offset and the shell's life cycle; the pty
+Emulator], fed by {name Ideil.UI.AppMsg.ptyOutput}`AppMsg.ptyOutput`, with the scrollback offset and the shell's life cycle; the pty
 itself lives in the shell, so the reducer only sends `ptyInput`, `ptyResize` and `ptyKill` jobs.
 While the tab has the focus the keys go to the shell, encoded as an xterm would send them, except a
 pass-through set (Cmd chords in the GUI, F6, Ctrl-Q, the toggle, zoom); the emulator's replies to
@@ -196,7 +196,7 @@ before the editor does; its buffer holds one line per selectable row, so the usu
   A {name}`Ideil.UI.WebTab` is a page as data: an id that is never reused, its URL and title,
   whether it is docked in an editor group or detached into its own window, a load sequence number
   the reducer bumps to ask for a load, whether it failed, and its history flags. The reducer keeps
-  only this data and says, per frame, which rectangle each visible page covers (`Screen.webs`) — no
+  only this data and says, per frame, which rectangle each visible page covers ({name Ideil.Term.Screen.webs}`Screen.webs`) — no
   rectangle while an overlay is open, so a native view never covers a menu. The GUI shell makes the
   native views follow ({ref "arch-gui-web"}[Web Tabs]); the terminal opens pages in the browser.
 
@@ -224,7 +224,7 @@ git state, records the project in the recent list, saves the old root's session 
 new root's ({ref "arch-ui-state-files"}[Settings and Sessions]).
 
 The folder or file comes from a native dialog when the shell has one: the reducer asks with
-`AppJob.pickPath`, and a shell without dialogs — the terminal — answers `unsupported`, upon which
+{name Ideil.UI.AppJob.pickPath}`AppJob.pickPath`, and a shell without dialogs — the terminal — answers `unsupported`, upon which
 the reducer opens a *path prompt*, a quick-pick input that lists a directory's entries and descends
 into them, so the same command works in both front ends.
 
@@ -235,9 +235,9 @@ tag := "arch-ui-workspace-blueprint"
 
 The project services build and serve a Verso blueprint and fingerprint its sources
 ({ref "arch-sites"}[Blueprints and Sites]); the user interface decides when. The build and the
-`vbp` server run in the engine bridge (`Cmd.blueprint`), which reports through
+`vbp` server run in the engine bridge ({name Ideil.UI.Cmd.blueprint}`Cmd.blueprint`), which reports through
 {name}`Ideil.UI.BlueprintState`, a mirror of the build and the server; the site is shown in a web
-tab served by the in-process server (`AppJob.serveSite`).
+tab served by the in-process server ({name Ideil.UI.AppJob.serveSite}`AppJob.serveSite`).
 
 *Blueprint: Open* shows the existing site at once and asks for a freshness check: `fresh` does
 nothing else, `stale` marks the status item, shows a banner on the page and starts a background

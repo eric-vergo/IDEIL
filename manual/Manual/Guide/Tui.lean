@@ -40,15 +40,15 @@ options come before the paths:
 
 : `--engine supervised|embedded|external|off`
 
-  The Lean engine (see {ref "engines"}[Engines and Toolchains]); the same as `IDEIL_ENGINE`.
+  The Lean engine (see {ref "engines"}[Engines and Toolchains]); the same as {env}`IDEIL_ENGINE`.
 
 : `--kernel cpp|lean4lean|skip`
 
-  The kernel that checks finished declarations; the same as `IDEIL_KERNEL`.
+  The kernel that checks finished declarations; the same as {env}`IDEIL_KERNEL`.
 
 : `--checker con-leche|leanchecker|off`
 
-  The independent checker run after a save; the same as `IDEIL_CHECKER`.
+  The independent checker run after a save; the same as {env}`IDEIL_CHECKER`.
 
 : `--blueprint-status <folder>`
 
@@ -131,7 +131,7 @@ Mac and IDEiL.app (or `ideil-gui`) is installed; links from the blueprint to Lea
 still open them in the terminal editor. Over SSH, or with `IDEIL_VIEWER=off`, the page opens in
 your web browser instead; the message says why. The terminal editor reads the manual from
 IDEiL.app: the copy in `/Applications` (or `~/Applications`), or an `IDEiL.app` in the same folder
-as the `ideil` program; `IDEIL_DOCS` names another folder.
+as the `ideil` program; {env}`IDEIL_DOCS` names another folder.
 
 # The Screen
 %%%

@@ -154,7 +154,7 @@ a message for an automatic request.
 : References and rename
 
   References fill the panel's References tab. Rename asks for the new name in an input prompt; its
-  Enter runs the command again with the typed name (`State.pickAccepted?`), and the engine's edits
+  Enter runs the command again with the typed name ({name Ideil.UI.State.pickAccepted?}`State.pickAccepted?`), and the engine's edits
   are applied to every open document as one undo step each.
 
 : Code actions
@@ -280,7 +280,7 @@ tag := "arch-ui-editing-disk"
 
 An open tab is compared with its file when the window regains the focus, when the active tab
 changes, on Refresh, before a diff or an audit, and every few seconds for the active tab: the shell
-stats the files (`Cmd.checkDisk`) and the reducer decides ({name}`Ideil.UI.RunDisk.decide`). A tab
+stats the files ({name Ideil.UI.Cmd.checkDisk}`Cmd.checkDisk`) and the reducer decides ({name}`Ideil.UI.RunDisk.decide`). A tab
 whose file's modification time differs from the one recorded at load or save is reloaded when it is
 unmodified (the caret and scroll kept where the new text allows, the undo history dropped), and
 gets a one-line notice when it is modified; *Revert File* then reloads it. A diff or an audit

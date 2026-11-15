@@ -22,7 +22,7 @@ screen (`less`, `top`, an editor) work in it.
 {menu}[Terminal ▸ Toggle Terminal])
 shows the tab, starts the shell the first time, and gives it the keys; pressed again while the
 terminal has the keys, it hides the panel. The shell is your login shell (`$SHELL`, run with
-`-l`, so your profile is read); `IDEIL_SHELL` and `IDEIL_SHELL_ARGS` choose another one (see
+`-l`, so your profile is read); {env}`IDEIL_SHELL` and {env}`IDEIL_SHELL_ARGS` choose another one (see
 {ref "environment"}[Environment Variables]). The shell's environment has `IDEIL=1`, so a profile
 can tell it runs inside IDEiL.
 

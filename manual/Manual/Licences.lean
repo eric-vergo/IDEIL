@@ -18,7 +18,7 @@ htmlSplit := .never
 IDEiL is released under the Apache License 2.0. The app contains third-party software and data
 under their own licences; their texts are in the app, in `IDEiL.app/Contents/Resources/licenses`,
 and here, one file each (the same files). The About panel ({menu}[IDEiL ▸ About IDEiL]) names
-every component; `docs/THIRD-PARTY.md` in IDEiL's source repository says where each comes from and
+every component; {file}`docs/THIRD-PARTY.md` in IDEiL's source repository says where each comes from and
 what IDEiL uses it for.
 
 * [`IDEiL-Apache-2.0.txt`](licenses/IDEiL-Apache-2.0.txt): IDEiL.

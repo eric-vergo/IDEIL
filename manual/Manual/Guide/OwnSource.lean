@@ -53,7 +53,7 @@ tag := "own-source-where"
   `MANIFEST` lists every file with its SHA-256 hash, and its first line is the app's
   {ref "this-build"}[build identity].
 * Run from a checkout (a binary in `.lake/build/bin`), from that checkout.
-* With `IDEIL_SOURCE` set, from that directory; `IDEIL_SOURCE=off` turns the links off
+* With {env}`IDEIL_SOURCE` set, from that directory; `IDEIL_SOURCE=off` turns the links off
   ({ref "environment"}[Environment Variables]).
 
 In an ordinary web browser the locations are plain text (`Ideil/Core/Buffer.lean:23`), since a

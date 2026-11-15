@@ -87,13 +87,13 @@ tag := "arch-ui-shell-jobs"
 {name}`Ideil.UI.runCmds` runs a step's commands in order, stopping at a quit: save through the
 project services, open a file (probing an image's header first), tell the engine hooks about a
 switch, a change, a save or a restart, set the clipboard and the title, compare the tabs with the
-disk, open a URL with the system's handler, and pass `Cmd.io` to {name}`Ideil.UI.runJob`. A paste
+disk, open a URL with the system's handler, and pass {name Ideil.UI.Cmd.io}`Cmd.io` to {name}`Ideil.UI.runJob`. A paste
 is answered at once by feeding the clipboard's text back through the reducer.
 
 `runJob` has one case per {name}`Ideil.UI.AppJob`. A job that can take time runs in a task
 (`IO.asTask`, with `prio := .dedicated` for those that block in a process or a long walk of the
 file system, so they do not tie up the runtime's thread pool), and the task's result is the one
-event that answers the job; the task joins `Shell.jobs`, and `drainJobs` collects the finished
+event that answers the job; the task joins {name Ideil.UI.Shell.jobs}`Shell.jobs`, and `drainJobs` collects the finished
 ones at the start of each iteration. A job that fails answers nothing rather than crash the loop.
 The synchronous jobs — the small writes that must be on disk before a quit, the native dialogs —
 run before the next command, and their answer is queued the same way. Directory listings, the
@@ -104,15 +104,15 @@ shared in its task (`App.sharedHere`), so a job's starting frame costs what any 
 
 Some of the jobs, by what they keep off the main thread:
 
-* The find bar in a document of more than `Find.bigLines` (20,000) lines: `AppJob.findSearch`
-  searches `Find.batchLines` lines per answer (`AppMsg.findBatch`, `Find.searchRange`,
-  `Find.literalInLine`), a newer search stops an older one through `findLatest`, and
-  `AppJob.findCancel` stops it; the find state records what was asked and how far it got
-  (`FindState.searchWanted`, `searchJob`, `searchedTo`, `searchNear`, `showWhenFound`,
-  `pendingStep`; `State.findTask`), and an edit during the search moves it (`FindState.followEdit`).
-  Replace All replaces every match of the document as one undo step (`Find.replaceEvery`), not only
+* The find bar in a document of more than {name Ideil.UI.Find.bigLines}`Find.bigLines` (20,000) lines: {name Ideil.UI.AppJob.findSearch}`AppJob.findSearch`
+  searches {name Ideil.UI.Find.batchLines}`Find.batchLines` lines per answer ({name Ideil.UI.AppMsg.findBatch}`AppMsg.findBatch`, {name Ideil.UI.Find.searchRange}`Find.searchRange`,
+  {name Ideil.UI.Find.literalInLine}`Find.literalInLine`), a newer search stops an older one through `findLatest`, and
+  {name Ideil.UI.AppJob.findCancel}`AppJob.findCancel` stops it; the find state records what was asked and how far it got
+  ({name Ideil.UI.FindState.searchWanted}`FindState.searchWanted`, `searchJob`, `searchedTo`, `searchNear`, `showWhenFound`,
+  `pendingStep`; {name Ideil.UI.State.findTask}`State.findTask`), and an edit during the search moves it ({name Ideil.UI.FindState.followEdit}`FindState.followEdit`).
+  Replace All replaces every match of the document as one undo step ({name Ideil.UI.Find.replaceEvery}`Find.replaceEvery`), not only
   the 10,000 the highlight keeps.
-* `AppJob.releaseSymbols` frees a replaced large outline on a job thread.
+* {name Ideil.UI.AppJob.releaseSymbols}`AppJob.releaseSymbols` frees a replaced large outline on a job thread.
 * The theme designer's `themeWork` and `themeMap` ({ref "arch-ui-themes"}[Themes]).
 * A large file's catch-up lexing and outline merge ({ref "arch-ui-views-caches"}[Frame Caches]).
 
@@ -121,7 +121,7 @@ the final newline as the document recorded them), the recovery copies of every u
 (`wantedCopies`: a file's tab, a never-saved tab, the scratchpad's input; written one second after
 the last change, at most three seconds after the first change not copied yet, and only when what a
 copy is written from changed; kept in the settings folder,
-{ref "arch-project-modules"}[`Ideil.Project.Recovery`]), and the
+{ref "arch-project-modules"}[{api}`Ideil.Project.Recovery`]), and the
 disk check, which stats the open files and feeds the results to the reducer's pure rule
 ({ref "arch-ui-editing-disk"}[Files Changed on Disk]). The terminal panel's shell is started on a
 pseudo-terminal ({ref "arch-rt-pty"}[Pseudo-Terminals]) with the editor's environment, and its
@@ -129,29 +129,29 @@ output is read without blocking on every iteration.
 
 *Recovery copies and hot exit.* A copy is never written on the main thread: `writeCopyLater` hands
 the buffer to a task, which serializes it, puts the header in front ({name}`Ideil.UI.Backup`) and
-writes the copy durably (`Rt.IO.writeDurable`: a temporary name, `fcntl(F_FULLFSYNC)` through
-`c/ideil_flush.c`, a rename, the folder's entry flushed). The tasks form one chain, so copies land
+writes the copy durably ({name Ideil.Rt.IO.writeDurable}`Rt.IO.writeDurable`: a temporary name, `fcntl(F_FULLFSYNC)` through
+{file}`c/ideil_flush.c`, a rename, the folder's entry flushed). The tasks form one chain, so copies land
 in the order they were made; a removal of a copy, and the read of File ▸ Restore from Recovery Copy,
 wait for the chain. The shell removes the copies it owns (it wrote them, or the state restored them:
-`State.restoredCopies`) once no unsaved buffer wants them. Every write reads its copy back
-(`Recovery.writeChecked`) and records how it ended (`Files.copyOutcomes` by the copy's path,
-`Files.copyReports` by the tab, each a `CopyResult`). `State.recoveryOn` says whether copies are
-kept at all (they are restored at the start and on Open Folder); `State.backupsOn` whether they can
-be written now: a probe of the folder at the start (`Recovery.probe`), then the outcome of each
+{name Ideil.UI.State.restoredCopies}`State.restoredCopies`) once no unsaved buffer wants them. Every write reads its copy back
+({name Ideil.Project.Recovery.writeChecked}`Recovery.writeChecked`) and records how it ended (`Files.copyOutcomes` by the copy's path,
+`Files.copyReports` by the tab, each a `CopyResult`). {name Ideil.UI.State.recoveryOn}`State.recoveryOn` says whether copies are
+kept at all (they are restored at the start and on Open Folder); {name Ideil.UI.State.backupsOn}`State.backupsOn` whether they can
+be written now: a probe of the folder at the start ({name Ideil.Project.Recovery.probe}`Recovery.probe`), then the outcome of each
 write (`noteCopyResults`), so a folder that becomes unwritable or a full disk turns it off with one
-message. A quit that keeps the unsaved buffers (`State.quitKeeps`: the quit key with copies kept,
+message. A quit that keeps the unsaved buffers ({name Ideil.UI.State.quitKeeps}`State.quitKeeps`: the quit key with copies kept,
 the close button, a quit request from the system, a quit signal) runs `Files.quitKeeping`: it writes
 every copy that is not current yet, waits for the chain, and asks `Files.uncopied` which unsaved
 tabs have no copy of their current text (a tab that can have none, or whose last write failed),
-naming the Scratchpad's input after them when its copy is not current (`State.scratchInputName`,
-`State.scratchUnkept`, `State.quitNames`; `quitAsks` asks then even with no unsaved tab). When
+naming the Scratchpad's input after them when its copy is not current ({name Ideil.UI.State.scratchInputName}`State.scratchInputName`,
+{name Ideil.UI.State.scratchUnkept}`State.scratchUnkept`, {name Ideil.UI.State.quitNames}`State.quitNames`; `quitAsks` asks then even with no unsaved tab). When
 there are none the process ends; otherwise the state's `uncopiedQuit` shows the quit dialog for
-those tabs (`State.quitUncopiedAsked`), so the close button and a quit from the system wait on a
+those tabs ({name Ideil.UI.State.quitUncopiedAsked}`State.quitUncopiedAsked`), so the close button and a quit from the system wait on a
 dialog only then. A quit through the dialog's {menu}[Discard] removes the copies of the tabs it
 names and keeps the others'. At the start, `initialState` reads the copies of the workspace root
-(`Recovery.loadFor`; a copy that does not decode is set aside as `.bad`) and the pure
-`State.applyBackups` puts them in their tabs; an Open Folder asks for the new root's copies with
-`AppJob.loadBackups`.
+({name Ideil.Project.Recovery.loadFor}`Recovery.loadFor`; a copy that does not decode is set aside as `.bad`) and the pure
+{name Ideil.UI.State.applyBackups}`State.applyBackups` puts them in their tabs; an Open Folder asks for the new root's copies with
+{name Ideil.UI.AppJob.loadBackups}`AppJob.loadBackups`.
 
 # The Terminal Front End
 %%%
@@ -187,8 +187,8 @@ the loop's
 {name}`Ideil.UI.Hooks`: called on open, on every change, save, switch and restart, on a build or
 blueprint command, once per engine tick (every 100 ms, and in the tick of a tab switch, so the frame
 after a switch shows the new tab's engine item) to *poll*, and on every tick of the loop for
-the goals at the caret (`pollGoals`) and then for the workspace symbol search (`Hooks.pollSymbols`,
-`EngineBridge.pollWsTick`); an answer of either marks the frame an answer's (`Shell.answerFrame`),
+the goals at the caret (`pollGoals`) and then for the workspace symbol search ({name Ideil.UI.Hooks.pollSymbols}`Hooks.pollSymbols`,
+{name Ideil.UI.EngineBridge.pollWsTick}`EngineBridge.pollWsTick`); an answer of either marks the frame an answer's ({name Ideil.UI.Shell.answerFrame}`Shell.answerFrame`),
 so
 the background pacing never holds the frame that shows it. Its rule is that no hook blocks. An
 engine call that
@@ -217,13 +217,13 @@ task of its own, and the hooks only record what is wanted and look at what the t
   ({name}`Ideil.UI.EngineBridge.GoalsPace`). Goals are asked for while the file is still being
   checked, as soon as the check has passed the caret's line: `goalsStep` takes apart whether the
   bridge holds the current text (`stale`), whether the engine is elaborating, and its progress line
-  (`goalsReached`; `Local.elaborating`, `Local.progressAt`, counted only from a poll that holds the
+  (`goalsReached`; {name Ideil.UI.EngineBridge.Local.elaborating}`Local.elaborating`, {name Ideil.UI.EngineBridge.Local.progressAt}`Local.progressAt`, counted only from a poll that holds the
   current text). Before the check passes the line it shows `waitingGoalsNote` ("Waiting for
-  Lean…") in place of the old goals, once per key (`Local.goalsNoteKey`); while the bridge does not
+  Lean…") in place of the old goals, once per key ({name Ideil.UI.EngineBridge.Local.goalsNoteKey}`Local.goalsNoteKey`); while the bridge does not
   hold the current text, so the progress is unknown, it keeps the last goals marked `(updating…)`
-  (`Local.goalsWaitKey`); and it asks once more when the check ends (`Local.goalsWhileBusy`). The
+  ({name Ideil.UI.EngineBridge.Local.goalsWaitKey}`Local.goalsWaitKey`); and it asks once more when the check ends ({name Ideil.UI.EngineBridge.Local.goalsWhileBusy}`Local.goalsWhileBusy`). The
   document's text for an update, an open or a restart is made in the operation's task
-  (`EngineBridge.stateTextLater`), not on the main thread.
+  ({name Ideil.UI.EngineBridge.stateTextLater}`EngineBridge.stateTextLater`), not on the main thread.
 
 : The debounce
 

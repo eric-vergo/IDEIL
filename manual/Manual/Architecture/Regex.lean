@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import VersoManual
 import Manual.Meta
+import Ideil.UI.Find
 import Ideil.Core.Regex
 
 open Verso.Genre Manual
@@ -70,8 +71,8 @@ a short message meant for the find bar's count area (`missing )`, `nothing to re
 `backreferences are not supported`, `repeat count over 1000`, `pattern too large`, …).
 
 Matching is case-sensitive or not by a flag; case-insensitive matching compares Unicode simple case
-folds ({name}`Ideil.Core.foldCase`, from a table `scripts/gen-casefold.py` generates into
-`Ideil.Core.CaseFold` from the Unicode data of the interpreter that ran it: one character to
+folds ({name}`Ideil.Core.foldCase`, from a table {file}`scripts/gen-casefold.py` generates into
+{api}`Ideil.Core.CaseFold` from the Unicode data of the interpreter that ran it: one character to
 one, no `ß` to `ss`, no Turkic folding), and a class compares every case variant of the character
 ({name}`Ideil.Core.CaseFold.anyCaseVariant`). {name}`Ideil.Core.Regex.hasUpperLiteral` implements
 *smart case*: a pattern is case-sensitive when it names a capital outside an escape, and a capital
@@ -231,7 +232,7 @@ line before it settles on a one-character match, which is quadratic over the lin
 search is therefore *time-boxed*: after {lean}`Ideil.Core.Regex.stepBudget` VM steps the search
 stops with the matches found so far, and `scan` (and `findAll`) say that it stopped early. On a
 ten-thousand-character line that budget is reached in well under two seconds, and the editor stays
-responsive. The find bar counts such lines (`FindState.cutLines`) and its count then
+responsive. The find bar counts such lines ({name Ideil.UI.FindState.cutLines}`FindState.cutLines`) and its count then
 ends in `+` with *(stopped early)*; Find in Files marks its result as truncated and goes on with
 the next files.
 
@@ -246,7 +247,7 @@ module.
 tag := "arch-regex-tests"
 %%%
 
-`LeanTests/R6A3Regex.lean` (run by the scripted-GUI suite, `ideil-gui-test`) holds a table of 79
+{file}`LeanTests/R6A3Regex.lean` (run by the scripted-GUI suite, `ideil-gui-test`) holds a table of 79
 patterns with the match columns JavaScript gives for them, nineteen invalid patterns with their
 messages, the group and replacement rules, whole-word edges with Lean identifiers, and time
 bounds: seven patterns that are catastrophic for backtracking engines must each answer on a

@@ -84,7 +84,7 @@ IDEiL has three:
   The toolchain's `lean --server`, spoken to over the language server protocol, as other editors
   do. This works with any Lean version a project asks for.
 
-Each project uses its own toolchain (its `lean-toolchain` file, through elan), and IDEiL asks
+Each project uses its own toolchain (its {file}`lean-toolchain` file, through elan), and IDEiL asks
 Lake for the paths of a file's imports, so a project's dependencies, Mathlib included, work as
 they do on the command line.
 
