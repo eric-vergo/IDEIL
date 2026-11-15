@@ -5,7 +5,9 @@ they said, the state they read, which of the seven claims of the vocabulary that
 accepted by Lean's kernel at elaboration, 3 replayed by a second checker, 4 no `sorry`, 5 which axioms, 6 the
 Comparator relation, 7 the Lean statement says what the informal text says), the verdict, and what they say now.
 "exact" rows are unchanged. Rows marked *(state: FX-QA8)* are displays whose state the batch FX-QA8 fixed
-(`docs/status/WP8-FX-QA8.md`); only their words are judged here.
+(`docs/status/WP8-FX-QA8.md`); only their words are judged here. Rows marked *(state: FX-V)* are the words of
+the batch FX-V (`docs/decisions/WP8-FX-V-verdicts-and-permits.md`), which replace the tick of rows E1 and E10:
+the engine item says `idle`, and a tab has two positive marks, a dimmed `✓` and a `✓✓` in the success colour.
 
 Counts: 62 rows; 31 exact, 15 overstated, 16 ambiguous. Every overstated and ambiguous row is reworded, three
 with a change of what is computed (rows S13, S1, C4), except the three listed under "Left as they are".
@@ -59,7 +61,7 @@ query interface's JSON.
 
 | # | Where | Said | Reads | Supports | Verdict | Says now |
 |---|---|---|---|---|---|---|
-| E1 | status bar, engine item | `supervised ✓` | idle, no engine error | 1 for "finished", nothing more | exact (the guide says `✓` is "Lean has finished the file") *(state: FX-QA8)* | |
+| E1 | status bar, engine item | `supervised ✓` (now E1a) | idle, no engine error | 1 for "finished", nothing more | exact (the guide says `✓` is "Lean has finished the file") *(state: FX-QA8)* | |
 | E2 | status bar, kernel item | `kernel: cpp`, `kernel: lean4lean ✓ 12`, `kernel: lean4lean ✗ 2`, `kernel: NONE` | the route and the replay's outcome | 2, 3 | exact | |
 | E3 | status bar, check item | `check: con-leche ✓ 3066 (1142 ms)` | the checker's exit code 0 and its count | 3 | exact: the count is of the file's declarations and what they use | |
 | E4 | check item, a file with `sorry` | `check: declined: not implemented yet: use of the sorryAx axiom` | the checker's exit code 2 and its own reason | 3 (none) | ambiguous: reads as a limit of the checker (R8-X2-06) | `check: skipped: the file uses sorry` |
@@ -68,7 +70,7 @@ query interface's JSON.
 | E7 | gutter `✓✓`, and its message | "goals accomplished, kernel verified" | the replay or the re-check accepted the declaration's constants | 3 | ambiguous ("verified", by what) | "goals accomplished, accepted by a second checker" |
 | E8 | gutter `?`, `!`, `✗`, `⟳` and messages | "contains sorry", "warning", "error", "kernel check failed", "kernel check pending" | as named | 1, 3, 4 | exact | |
 | E9 | infoview | "Goals accomplished ✓" | no goals at the caret | 1, at that point | exact (Lean's own phrase; the guide says it is not the declaration's verdict) | |
-| E10 | tab mark and hover | check mark; "accepted by …" lines | per document, current *(state: FX-QA8)* | 2 or 3 | exact after FX-QA8 | |
+| E10 | tab mark and hover | check mark; "accepted by …" lines (now E10a, E10b) | per document, current *(state: FX-QA8)* | 2 or 3 | exact after FX-QA8 | |
 | E10a | tab mark `✓` (dimmed) and hover *(state: FX-V)* | "No errors or warnings; accepted by Lean's kernel while it was elaborated, not re-checked by a second checker: <why>" | the engine's statement that it finished this text, its confirmed imports, the inline kernel | 1 and 2 | exact (provisional words of FX-V; never the success colour) | |
 | E10b | tab mark `✓✓` and hover *(state: FX-V)* | "No errors or warnings; this saved version was re-checked by a second checker (the re-check on save / the lean4lean replay), which accepted it" | as E10a, the buffer saved, and the re-check's or the replay's acceptance of this same text | 3 | exact (provisional words of FX-V) | |
 | E10c | tab mark `?` and hover *(state: FX-V)* | "Not confirmed any more: <an import was rebuilt / its engine has not reported a finished check / no engine is kept for it while its tab is hidden> (it is checked again when its tab is shown)" | the engine's answer about the `.olean` files it imported | none (the absence of a claim) | exact (provisional words of FX-V) | |

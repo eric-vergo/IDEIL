@@ -26,7 +26,9 @@ verso-blueprint fork, not from memory.
 - **How it can be wrong.** It is not a statement about truth at all: a declaration with `sorry` elaborates with a
   warning, not an error. A file can switch the kernel off (`set_option debug.skipKernelTC true`,
   `Lean.addDecl` then adds without checking).
-- **Words.** "no errors", the engine item's `✓` (idle without an engine error). Never "proved" or "checked".
+- **Words.** "no errors"; the engine item's word `idle` (the engine states it finished the text it holds, with its
+  imports confirmed); on a tab a single dimmed `✓` (no errors or warnings, Lean's kernel inline, no second checker).
+  Never "proved" or "checked".
 
 ### 2. Accepted by Lean's kernel at elaboration ("kernel: cpp")
 
@@ -38,7 +40,8 @@ verso-blueprint fork, not from memory.
   options in force (item 1).
 - **How it can be wrong.** A kernel bug; the kernel switched off for a declaration; an imported compiled module
   that does not come from an honest build of its source.
-- **Words.** "kernel: cpp"; in a tab's hover "accepted by Lean's kernel while it was elaborated". With
+- **Words.** "kernel: cpp"; in the hover of a tab's dimmed `✓` "accepted by Lean's kernel while it was
+  elaborated". With
   `--kernel skip` the bar says "kernel: NONE" and no positive mark is shown.
 
 ### 3. Replayed by a second checker ("re-checked")
@@ -56,7 +59,7 @@ Three routes exist; they differ in what is replayed and by what.
   `con-leche` declines (exit 2) to decide a file that uses `sorryAx`; a decline is "not re-checked", never a
   failure of the proof and never a pass.
 - **Words.** "re-checked by con-leche" (or the checker's name), "accepted by a second checker" for a declaration's
-  mark, "kernel: lean4lean ✓ N". Never "verified" alone: the word does not say by what.
+  mark and for a tab's `✓✓` in the success colour (the saved text re-checked or replayed), "kernel: lean4lean ✓ N". Never "verified" alone: the word does not say by what.
 
 ### 4. Free of `sorry`
 
