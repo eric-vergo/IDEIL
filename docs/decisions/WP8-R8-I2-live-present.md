@@ -2,8 +2,8 @@
 
 The resize flicker (`docs/qa/round8/flicker/BASELINE.md`: 152 of 155 drags and 82 % of frames affected on
 the owner's display) is fixed by presenting each live frame as the contents of a Core Animation layer set
-inside AppKit's resize transaction, from six IOSurfaces used in turn, instead of swapping the GL view's
-surface. New Objective-C: `c/ideil_gui_livelayer.m` (99 lines); `c/ideil_gui_live.m` calls it and logs how
+inside AppKit's resize transaction, a new IOSurface for every live frame, instead of swapping the GL view's
+surface. New Objective-C: `c/ideil_gui_livelayer.m` (90 lines); `c/ideil_gui_live.m` calls it and logs how
 each live frame was presented; `c/ideil_gui_trace.c` tells it when the loop has swapped. The measurements
 behind every step are in `docs/qa/round8/flicker/RESULT.md`; the brief's ladder was climbed in order and
 each rung measured with the same instrument on the same display on the same day.
@@ -43,22 +43,28 @@ them (rung c falls out of this). The GL surface is not swapped during live resiz
 new size's frame stretched into the old window at the drag's start). After the resize, the loop's first
 swapped frame is followed 50 ms later by the layer's removal, unless a live frame came since.
 
-**Six surfaces, not three.** With three surfaces in turn 3 % of frames were still affected: the frame for
-the next size appeared one refresh before its window size, cropped. The window server composes a surface's
-pixels as they are at composition time, including pixels drawn after the commit that set it, and a commit
-takes two to four refreshes to reach the screen (the trace's live-frame ends against the recorder's display
-times: median 39 ms); `IOSurfaceIsInUse` does not report the window server's pending use. Redrawing a
-surface that is still on its way showed its new pixels early; the affected frames were exactly those shown
-sooner than usual (median 24 ms against 39). With six (a surface is drawn again only after five later
-frames) the 12-drag sample went from 41-177 affected frames to 0, and the pass-bar series below has none.
-Memory: six surfaces of the window's backing size plus 256 pixels each way while a drag runs (about 30 MB
-each for a 1500 x 1000 point window at 2x), released after it.
+**A new surface for every frame.** With three surfaces in turn 3 % of frames were still affected: the
+frame for the next size appeared one refresh before its window size, cropped. The window server composes a
+surface's pixels as they are at composition time, including pixels drawn after the commit that set it,
+and a commit takes two to four refreshes to reach the screen (the trace's live-frame ends against the
+recorder's display times: median 39 ms); `IOSurfaceIsInUse` does not report the window server's pending
+use. Redrawing a surface still on its way showed its new pixels early; the affected frames were exactly
+those shown sooner than usual (median 24 ms against 39). Six surfaces in turn took twelve quiet drags to
+zero, but at load 16 the window server stalled for more than five frames and a surface it still held was
+drawn again (three frames, the content exactly six size steps ahead). So each live frame gets a new
+surface of its size that is never drawn again; ours is released two frames later and the window server
+keeps its own reference while it needs it. Cost: 1.1 ms a frame for the copy, the wait for the GPU and the
+new surface (0.5 ms with reused surfaces), inside a 5-7 ms live frame. No surface is kept between drags.
 
 ## Alternatives tried and rejected
 
 | Tried | Affected frames, 12 drags (same day, same display) | Why rejected |
 |---|---|---|
-| three surfaces | 41 (quiet) to 105 (under load) | a surface still on its way was redrawn |
+| three surfaces in turn | 41 (quiet) to 105 (under load) | a surface still on its way was redrawn |
+| six surfaces in turn | 0 (quiet); 3 in 18 drags at load 16 | the same, during a long stall of the window server |
+| the GL view's own layer gravity top-left (no live layer) | 68-94 % of frames | crops instead of scaling, still mismatched |
+| the docked web view's autoresizing off | no change in the web scenario | its pale strip is WebKit's own painting, not AppKit's resize |
+| the live layer's autoresizing mask pinned top-left | no change (display and window modes) | not needed |
 | `glFlush` instead of `glFinish` | 142 | an unfinished surface may be shown, and no gain |
 | `[CATransaction flush]` after setting the contents | 177 | commits ahead of AppKit's geometry |
 | `preservesContentDuringLiveResize = NO` | 67 | no effect on the residue |
@@ -75,10 +81,14 @@ The baseline's measure looked at text anchors near the top-left, the content's s
 crop instead of a scale, and an empty frame, passed it unseen (the refresh-callback rung reported zero
 affected frames while half its frames were empty). `tests/gui/flicker_measure.py` now also follows chrome
 pinned to the window's bottom-left and top-right corners (the corner symptom) and counts frames whose
-anchors are mostly lost (content lost); both are in its self-test with a planted fault. Two detector
-artefacts were fixed with frames showing them (a one-point line's two edges of equal strength named
-differently from frame to frame; a pane edge's movement taken across a frame in which it was not found).
-No threshold changed.
+anchors are mostly lost (content lost); both are in its self-test with a planted fault. Detector artefacts
+were fixed, each shown with frames whose pixels did not move: a one-point line's two edges of equal
+strength named differently from frame to frame (now named by their run); a pane edge's movement taken
+across a frame in which it was not found; the tracker jumping to a page's text lines or to a second
+strong line 5 points away (now the nearest strong edge); an edge pinned to the window's bottom moving
+more than the 40-point search in one fast step (now searched where the resize moves it). In the `web`
+scenario the horizontal edges inside the page are WebKit's to paint and are counted apart. No threshold
+changed.
 
 ## The proof that stays
 
