@@ -298,7 +298,9 @@ Everything that quotes a line reads only what it shows (`Text.window`, by bytes 
 of 250 characters after its match).
 
 The other tab kinds have painters of their own: the two halves of a diff, the image tab's toolbar
-and box, the Markdown preview's laid-out rows, the theme editor, the Welcome page, a web tab's
+and box (and, for an image that carries PILean's source record, its source line on the bottom row:
+`ImageSource.row`, read by the bounded `ImageSource.read?` when the shell opens the file, the
+manifest's verdict by `App.imageVerdict`, a press or `g` handled by `RunImageSource`), the Markdown preview's laid-out rows, the theme editor, the Welcome page, a web tab's
 toolbar. Display formulas take rows of their own below their line, so a screen row is a pair of a
 buffer line and a sub-row (`State.viewRows`).
 

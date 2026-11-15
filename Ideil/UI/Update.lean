@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.Run
 import Ideil.UI.RunSmooth
+import Ideil.UI.RunImageSource
 import Ideil.UI.ThemePreview.Kick
 import Ideil.UI.ThemeCheck.Depth
 
@@ -251,7 +252,7 @@ def commandKey (s : State) (k : Key) (m : Mods) : State × Array Cmd :=
         #[])
     else
     -- the theme editor tab and its picker, an image tab, a Markdown preview
-    match s.themeEditorKey k m <|> s.imageKey k m <|> s.mdKey k m with
+    match s.themeEditorKey k m <|> s.imageSourceKey k m <|> s.imageKey k m <|> s.mdKey k m with
     | some r => r
     | none =>
     match s.welcomeKey Command.run k m with  -- Enter / Esc on the Welcome tab
@@ -502,7 +503,8 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
     | some r => r
     | none =>
     -- the theme editor, an image tab's toolbar, a Markdown preview, a web tab's toolbar
-    match s.themeEditorMouse m <|> s.imageMouse m <|> s.mdMouse m <|> s.webMouse m with
+    match s.themeEditorMouse m <|> s.imageSourceMouse m <|> s.imageMouse m <|> s.mdMouse m <|>
+      s.webMouse m with
     | some r => r
     | none =>
     match s.welcomeMouse Command.run m with

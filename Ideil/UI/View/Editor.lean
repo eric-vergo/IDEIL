@@ -584,8 +584,11 @@ def drawImage (scr : Screen) (s : State) (l : Layout) (info : ImageInfo) : Scree
     scr := scr.putStr a.y (x0 + RunImage.indicatorCol) ind { th.dim with bg := th.editor.bg }
   if a.h ≥ 2 then
     scr :=
-      scr.putStr (a.y + a.h - 1) x0 (State.imageMessage s.doc.path info)
-        { th.dim with bg := th.editor.bg } w
+      match info.source with
+      | some src => scr.putStr (a.y + a.h - 1) x0 src.row { th.accent with bg := th.editor.bg } w
+      | none =>
+        scr.putStr (a.y + a.h - 1) x0 (State.imageMessage s.doc.path info)
+          { th.dim with bg := th.editor.bg } w
   let r := RunImage.imageRect l
   if s.isGui || r.isEmpty then return scr
   let label := s!"[image {info.dimText}]"

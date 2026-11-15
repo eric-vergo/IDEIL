@@ -63,3 +63,4 @@ worker_kill
 toolchain_back
 scrollbar_points
 child_fds
+image_source

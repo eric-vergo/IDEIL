@@ -72,6 +72,17 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   if a.h ≥ 2 then
     let (_, yb) := p.cellPt p.tiles l.text.x (a.y + a.h - 1)
     out := out.push (.rect x0 yb (x1 - min x1 x0) ch bg)
+    -- the source line of an image PILean generated, in the row the info row had
+    if let .image info := s.cur.kind then
+      if let some src := info.source then
+        let t := src.row
+        let tw := m.widthPt 12 400 t
+        let ty := yb + (ch - min ch (m.lineBox 12 400)) / 2
+        let link := s.theme.fgOr .abbrevFg th.accent.fg
+        if s.hoverPt.any fun (x, y) => x0 ≤ x && x < x0 + 8 + tw && yb ≤ y && y < yb + ch then
+          out := out.push (.rect x0 yb (min (tw + 8) (x1 - min x1 x0)) ch
+            (s.theme.bgOr .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
+        out := out.push (.text (x0 + 4) ty t 12 link 400)
   return out
 
 /-- The cell a point on a control stands for (its label's middle cell). -/
@@ -81,12 +92,26 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s)
   let (_, _, _, _, c) ← cs.find? (·.2.2.2.1.contains x y)
   return (c + 1, l.text.y)
 
+/-- The source line's box in points (the bottom row of the image tab), when the image carries a
+source record. -/
+def sourceBox? (s : State) (l : Layout := layout s) : Option PxRect := do
+  let .image info := s.cur.kind | none
+  let src ← info.source
+  if (controls s l).isEmpty then none
+  let p ← l.px
+  let a := RunImage.area l
+  if a.h < 2 then none
+  let (x0, yb) := p.cellPt p.tiles l.text.x (a.y + a.h - 1)
+  let x1 := p.colX (l.text.x + l.text.w)
+  let w := min (s.uiMetrics.widthPt 12 400 src.row + 8) (x1 - min x1 x0)
+  some ⟨x0, yb, w, p.geom.cellH / 100⟩
+
 /-- The named targets in points: `image.fit`, `image.actual`, `image.zoomIn` and `image.zoomOut`,
-one per shown control. -/
+one per shown control, and `image.source` for the source line. -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) :=
-  (controls s l).map fun (a, _, _, b, _) =>
+  (controls s l).map (fun (a, _, _, b, _) =>
     let name := match a with
       | .fit => "fit" | .actual => "actual" | .zoomIn => "zoomIn" | .zoomOut => "zoomOut"
-    (s!"image.{name}", b)
+    (s!"image.{name}", b)) ++ ((sourceBox? s l).map (("image.source", ·))).toArray
 
 end Ideil.UI.PxImage

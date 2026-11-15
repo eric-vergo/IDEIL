@@ -1,0 +1,192 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import LeanTests.Support
+import Ideil.UI.Update
+import Ideil.UI.App.Files
+
+/-!
+# The source line of generated images
+
+Checks for `Ideil.UI.ImageSource` and the image tab's source line: the records of the PNG, SVG and
+GIF files in `tests/fixtures/pilean/` (written by PILean's site build, with the manifest beside
+them), the manifest's verdicts (verified, stale, not listed, no manifest) through the shell's
+`probeImage` on copies under a scratch folder, hostile files (a wrong CRC, a repeated key, a NUL,
+a long number, a bad fingerprint, two SVG elements, an unknown entity, a missing namespace, a
+carriage return in a GIF comment, a value over the cap, every truncation and many single-byte
+changes of the PNG), the marking of control and invisible characters, and the tab: the terminal's
+bottom row, `g` and a press on that row asking for the declaration, nothing for an image without
+a record.
+-/
+
+namespace LeanTests.ImageSource
+
+open Ideil.Core Ideil.Term Ideil.UI
+open LeanTests.Support (Check)
+
+private def dir : System.FilePath := "tests/fixtures/pilean"
+private def fig : System.FilePath := dir / "Example" / "Figures"
+
+/-- The bytes of `b` with byte `i` replaced by `v`. -/
+def setByte (b : ByteArray) (i : Nat) (v : UInt8) : ByteArray := b.set! i v
+
+/-- A PNG signature and IHDR followed by `iTXt` chunks for `fields`, with correct CRCs. -/
+def pngWith (fields : List (String × String)) : ByteArray := Id.run do
+  let be32 (n : Nat) : ByteArray :=
+    ⟨#[(n / 16777216 % 256).toUInt8, (n / 65536 % 256).toUInt8, (n / 256 % 256).toUInt8,
+      (n % 256).toUInt8]⟩
+  let chunk (ty : String) (data : ByteArray) : ByteArray :=
+    let body := ty.toUTF8 ++ data
+    be32 data.size ++ body ++ be32 (ImageSource.crc32 body 0 body.size).toNat
+  let mut out : ByteArray := ⟨#[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]⟩
+  out := out ++ chunk "IHDR" ⟨#[0, 0, 0, 2, 0, 0, 0, 3, 8, 6, 0, 0, 0]⟩
+  for (k, v) in fields do
+    out := out ++ chunk "iTXt" (s!"PILean:{k}".toUTF8 ++ ⟨#[0, 0, 0, 0, 0]⟩ ++ v.toUTF8)
+  return out ++ chunk "IDAT" ⟨#[]⟩
+
+/-- The fields of a valid record. -/
+def good : List (String × String) :=
+  [("module", "A.B"), ("decl", "A.B.f"), ("file", "A/B.lean"), ("line", "12"), ("column", "0"),
+    ("version", "0.1.0")]
+
+/-- An SVG with the attributes `attrs` on its source element. -/
+def svgWith (attrs : String) : ByteArray :=
+  s!"<svg xmlns=\"http://www.w3.org/2000/svg\"><metadata><pilean:source {attrs}/></metadata>\
+    </svg>".toUTF8
+
+/-- The namespace declaration of the source element. -/
+def ns : String := s!"xmlns:pilean=\"{ImageSource.svgNamespace}\""
+
+/-- The image tab checks. -/
+def run (check : Check) : IO Unit := do
+  let ck (name : String) (ok : Bool) (detail : String := "") : IO Unit := check name ok detail
+  -- 1. the fixtures' records
+  let png ← IO.FS.readBinFile (fig / "Example.divisorGraph.png")
+  let svg ← IO.FS.readBinFile (fig / "Example.divisorGraph.svg")
+  let gif ← IO.FS.readBinFile (fig / "Example.circleAnimation.gif")
+  for (name, b, decl) in [("png", png, "Example.divisorGraph"), ("svg", svg, "Example.divisorGraph"),
+      ("gif", gif, "Example.circleAnimation")] do
+    let r := ImageSource.read? b
+    ck s!"image source: the {name} fixture's record" (r.map (·.decl) == some decl &&
+      r.map (·.file) == some "Example/Figures.lean" &&
+      (r.bind (·.fingerprint)).map (·.length) == some 64 &&
+      (r.bind (·.repo)) == some "https://github.com/eric-vergo/PILean") s!"{repr r}"
+  ck "image source: PNG and SVG name the same line"
+    ((ImageSource.read? png).map (·.line) == (ImageSource.read? svg).map (·.line))
+  -- 2. the manifest's verdicts
+  let manifest ← IO.FS.readFile (dir / "manifest.json")
+  let rel := "Example/Figures/Example.divisorGraph.png"
+  let sha := Ideil.Rt.sha256Bytes png
+  ck "manifest: the fixture is verified"
+    (ImageSource.manifestVerdict manifest rel sha == .verified)
+  ck "manifest: another hash is stale"
+    (ImageSource.manifestVerdict manifest rel (Ideil.Rt.sha256Bytes svg) == .stale)
+  ck "manifest: an unlisted path" (ImageSource.manifestVerdict manifest "x.png" sha == .notListed)
+  ck "manifest: a path with a quote is not matched"
+    (ImageSource.manifestVerdict manifest (rel ++ "\",\"sha256\":\"" ++ sha) sha == .notListed)
+  ck "manifest: another JSON file is not a manifest"
+    (ImageSource.manifestVerdict "{\"files\":[]}" rel sha == .notListed)
+  -- through the shell, on copies
+  let tmp : System.FilePath := s!"/tmp/ideil-image-source-{← IO.monoNanosNow}"
+  let site := tmp / "site"
+  IO.FS.createDirAll (site / "Example" / "Figures")
+  IO.FS.writeFile (site / "manifest.json") manifest
+  IO.FS.writeBinFile (site / rel) png
+  let (info?, _) ← probeImage (site / rel)
+  ck "shell: a listed image is verified"
+    ((info?.bind (·.source)).map (·.verdict) == some ManifestVerdict.verified) s!"{repr info?}"
+  IO.FS.writeBinFile (site / rel) (setByte png (png.size - 20) 1)
+  let (info?, _) ← probeImage (site / rel)
+  ck "shell: a changed image is stale" ((info?.bind (·.source)).map (·.verdict) == some ManifestVerdict.stale)
+  IO.FS.writeBinFile (tmp / "alone.png") png
+  let (info?, _) ← probeImage (tmp / "alone.png")
+  ck "shell: an image without a manifest above says so"
+    ((info?.bind (·.source)).map (·.verdict) == some ManifestVerdict.noManifest)
+  let (info?, _) ← probeImage "tests/fixtures/img/a.png"
+  ck "shell: an ordinary PNG has no record" (info?.isSome && (info?.bind (·.source)).isNone)
+  IO.FS.removeDirAll tmp
+  -- 3. hostile files
+  ck "hostile: a built PNG with the fields is read" ((ImageSource.read? (pngWith good)).isSome)
+  let built := pngWith good
+  ck "hostile: a wrong CRC is refused"
+    ((ImageSource.read? (setByte built (built.size - 20) 0x41)).isNone)
+  ck "hostile: a repeated key is refused"
+    ((ImageSource.read? (pngWith (good ++ [("decl", "B")]))).isNone)
+  ck "hostile: a NUL in a value is refused"
+    ((ImageSource.read? (pngWith (good.map fun (k, v) =>
+      if k == "decl" then (k, "A\u0000B") else (k, v)))).isNone)
+  ck "hostile: a ten-digit line is refused"
+    ((ImageSource.read? (pngWith (good.map fun (k, v) =>
+      if k == "line" then (k, "1234567890") else (k, v)))).isNone)
+  ck "hostile: an upper-case fingerprint is refused"
+    ((ImageSource.read? (pngWith (good ++ [("fingerprint", String.ofList
+      (List.replicate 64 'A'))]))).isNone)
+  ck "hostile: a missing key is refused" ((ImageSource.read? (pngWith (good.drop 1))).isNone)
+  ck "hostile: a value over the cap is refused"
+    ((ImageSource.read? (pngWith (good ++ [("repo", String.ofList
+      (List.replicate 5000 'a'))]))).isNone)
+  ck "hostile: unknown keys are ignored"
+    ((ImageSource.read? (pngWith (good ++ [("other", "x")]))).isSome)
+  let attrs := " ".intercalate (good.map fun (k, v) => s!"{k}=\"{v}\"")
+  ck "hostile: a minimal SVG record is read"
+    ((ImageSource.read? (svgWith s!"{ns} {attrs}")).map (·.decl) == some "A.B.f")
+  ck "hostile: entities in an SVG value are decoded"
+    ((ImageSource.read? (svgWith s!"{ns} {attrs.replace "A.B.f" "A&amp;&#66;"}")).map (·.decl)
+      == some "A&B")
+  ck "hostile: an SVG without the namespace is refused"
+    ((ImageSource.read? (svgWith attrs)).isNone)
+  ck "hostile: an unknown entity is refused"
+    ((ImageSource.read? (svgWith s!"{ns} {attrs.replace "A.B.f" "&foo;"}")).isNone)
+  ck "hostile: a NUL reference is refused"
+    ((ImageSource.read? (svgWith s!"{ns} {attrs.replace "A.B.f" "&#0;"}")).isNone)
+  ck "hostile: two source elements are refused"
+    ((ImageSource.read? ((String.fromUTF8! (svgWith s!"{ns} {attrs}")).replace "</metadata>"
+      s!"<pilean:source {ns} {attrs}/></metadata>").toUTF8).isNone)
+  ck "hostile: the GIF fixture is a GIF89a"
+    (ImageSource.bytesAt gif 0 [0x47, 0x49, 0x46, 0x38, 0x39, 0x61])
+  -- a carriage return in the comment: find "PILean source 1" and put a CR after it
+  let marker := "PILean source 1\n".toUTF8
+  let pos := (List.range gif.size).find? fun i => ImageSource.bytesAt gif i (marker.toList.map
+    (·.toNat))
+  ck "hostile: a carriage return in the GIF comment is refused" (match pos with
+    | some i => (ImageSource.read? (setByte gif (i + marker.size - 1) 13)).isNone
+    | none => false)
+  let mut quiet := true
+  for n in [0:png.size:97] do
+    if (ImageSource.read? (png.extract 0 n)).any (·.decl.isEmpty) then quiet := false
+  for i in [0:min png.size 2048] do
+    let r := ImageSource.read? (setByte png i ((png.get! i) ^^^ 0x5A))
+    if r.any (·.decl.isEmpty) then quiet := false
+  ck "hostile: truncations and single-byte changes end cleanly" quiet
+  -- a figure's Source link on a blueprint page takes the path of every lean:decl link
+  ck "blueprint figure: its Source link is a declaration jump"
+    (RunWebJump.parse? "lean:decl/Example.cubicPlot" == some (.decl "Example.cubicPlot"))
+  -- 4. showing
+  ck "shown: control characters and an override are marked"
+    (!(ImageSource.shown "a\u001b[2Jb‮c").any fun c => c == '\u001b' || c == '‮')
+  let long := ImageSource.shown (String.ofList (List.replicate 500 'x'))
+  ck "shown: long text is cut" (long.length ≤ 120)
+  -- 5. the tab
+  let some src := ImageSource.read? png | check "tab: the fixture has a record" false ""
+  let info : ImageInfo := { w := 10, h := 10, format := "PNG", source := some src }
+  let st0 : State := { cols := 100, rows := 32 }
+  let (st, _) := st0.openImageDoc (fig / "Example.divisorGraph.png") (some info) png.size
+  let scr := render st 100 32
+  let rows := (List.range scr.rows).map scr.rowText
+  ck "tab: the bottom row names the declaration and the file"
+    (rows.any fun r => (r.splitOn "Generated by Example.divisorGraph — Example/Figures.lean:").length
+      > 1) (toString rows)
+  let (_, cmds) := updateKey st (.char 'g')
+  ck "tab: g asks for the declaration" (cmds.any fun
+    | .io (.findDecl _ n) => n == "Example.divisorGraph" | _ => false)
+  let a := RunImage.area (layout st)
+  let bottom := a.y + a.h - 1
+  let (_, cmds) := update st (.mouse { kind := .press, button := .left, col := a.x + 2, row := bottom })
+  ck "tab: a press on the source line asks for the declaration" (cmds.any fun
+    | .io (.findDecl _ n) => n == "Example.divisorGraph" | _ => false)
+  let (plain, _) := st0.openImageDoc (fig / "x.png") (some { info with source := none }) 10
+  ck "tab: an image without a record keeps its info row and g does nothing"
+    ((plain.imageSourceKey (.char 'g') {}).isNone)
+
+end LeanTests.ImageSource
