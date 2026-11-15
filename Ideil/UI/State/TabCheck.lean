@@ -9,7 +9,7 @@ import Ideil.UI.State.Groups
 
 What a Lean tab says about its file's check while the status bar is hidden (`LayoutPrefs.statusBar`
 off): the status bar's engine item and problem counts are then not on screen, so each tab of a Lean
-file carries them (VS Code's problem decorations on tabs: the label in the error or warning colour
+file carries them (and a read-only file a lock, where the bar said `[read-only]`) (VS Code's problem decorations on tabs: the label in the error or warning colour
 and the count after it, `workbench.editor.decorations.colors` and `.badges`), with the states VS Code
 has no item for (checking, checked, stopped, restricted) as one codicon in the same place.
 
@@ -25,6 +25,9 @@ open Ideil.Term
 
 /-- A Lean tab's check state, most urgent first in `State.tabCheck?`'s order. -/
 inductive TabCheck where
+  /-- The file is read-only (a toolchain or package source, or IDEiL's own source: `ownSource`);
+  no engine checks it (VS Code's read-only indicator, a lock). -/
+  | readOnly (ownSource : Bool)
   /-- The folder is in restricted mode: the file is not checked until it is trusted. -/
   | restricted
   /-- The file's worker stopped (or failed): it is not checked until the engine restarts. -/
@@ -45,8 +48,9 @@ namespace TabCheck
 def countText (n : Nat) : String := if n > 99 then "99+" else toString n
 
 /-- The terminal's mark after the tab's name: `⊘` restricted, `✗` stopped, `⟳` checking, `⊗N`
-errors, `⚠N` warnings, `✓` passed. -/
+errors, `⚠N` warnings, `✓` passed, `RO` read-only. -/
 def mark : TabCheck → String
+  | .readOnly _ => "RO"
   | .restricted => "⊘"
   | .stopped => "✗"
   | .checking _ => "⟳"
@@ -61,6 +65,8 @@ def isProblem : TabCheck → Bool
 
 /-- What the tab's hover and the toast of a press say about it. -/
 def describe : TabCheck → String
+  | .readOnly true => "Read-only: IDEiL source"
+  | .readOnly false => "Read-only"
   | .restricted => "Restricted mode: not checked until the folder is trusted"
   | .stopped => "Not checked: its engine stopped (Lean: Restart Engine)"
   | .checking (some l) => s!"Checking… (line {l})"
@@ -77,7 +83,7 @@ def style? (th : Theme) : TabCheck → Option Style
   | .errors .. | .stopped => some { fg := (th.diag .error).fg }
   | .warnings _ | .restricted => some { fg := (th.diag .warning).fg }
   | .passed => some th.success
-  | .checking _ => none
+  | .checking _ | .readOnly _ => none
 
 end TabCheck
 
@@ -102,12 +108,15 @@ def checkOfDiags (ds : Array Diag) (checked : Bool) : Option TabCheck :=
   else if checked then some .passed else none
 
 /-- The check state of the tab of document `i` (`none`: not a Lean file the engine checks, or
-nothing known yet). The active tab's comes from the engine item (`engineLabel`: `engine: -
+nothing known yet; a read-only text file of any language is `readOnly`). The active tab's comes from the engine item (`engineLabel`: `engine: -
 (restricted)`, a `✗` or ` stopped`, a `⟳`, a `✓`) and its diagnostics; another tab's from its
 progress line, its diagnostics and its declaration statuses. -/
 def tabCheck? (s : State) (i : Nat) : Option TabCheck := do
   let d ← s.docs[i]?
-  if d.kind != .text || !d.lang.hasEngine || d.readOnly then none
+  if d.kind != .text then none
+  if d.readOnly then
+    return .readOnly (!s.ownSourceRoot.isEmpty && d.doc.path.toString.startsWith s.ownSourceRoot)
+  if !d.lang.hasEngine then none
   -- the other group's tab drawn as its own (`inactiveLook`) does not have the engine item
   if i == s.active && !s.drawingOther then
     let l := s.engineLabel

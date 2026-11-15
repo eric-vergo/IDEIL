@@ -205,14 +205,16 @@ def activeShape (r : PxRect) (t : Tab) (barBg edBg line : Color) (first last : B
 /-- The colour of a tab's check state: errors and a stopped worker in the error colour, warnings
 and restricted mode in the warning colour, checked in the success colour, checking dimmed. -/
 def checkColor? (s : State) : TabCheck → Option Color
+  | .readOnly _ => some (s.theme.fgOr .iconFg s.theme.dim.fg)
   | .errors .. | .stopped => some (s.theme.diag .error).fg
   | .warnings _ | .restricted => some (s.theme.diag .warning).fg
   | .passed => some s.theme.success.fg
   | .checking _ => some s.theme.dim.fg
 
 /-- The codicon of a check state without a count: `shield` (restricted, VS Code's Restricted Mode
-item), `circle-slash` (stopped), `sync` (checking), `check` (checked). -/
+item), `lock` (read-only), `circle-slash` (stopped), `sync` (checking), `check` (checked). -/
 def checkIcon? : TabCheck → Option Nat
+  | .readOnly _ => some (Codicon.cp "lock")
   | .restricted => some (Codicon.cp "shield")
   | .stopped => some (Codicon.cp "circle-slash")
   | .checking _ => some (Codicon.cp "sync")
@@ -458,6 +460,11 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
       let n := t.label.map fun c => if c == ' ' then '_' else c
       out := out.push (s!"tab:{pre}{n}", clip (⟨t.x, st.rect.y, t.w, st.rect.h⟩ : PxRect))
       out := out.push (s!"tab.close:{pre}{n}", closeBox t st.rect)
+      -- the label and its check state (status bar hidden): the hover's target, by document index
+      if (st.st.tabCheckShown? t.i).isSome then
+        let lx := t.x + State.pxTabPadL + State.pxTabIcon + State.pxTabIconGap
+        let w := t.w - min t.w (lx - t.x + State.pxTabActions)
+        out := out.push (s!"tab.check:{pre}{t.i}", clip (⟨lx, st.rect.y, w, st.rect.h⟩ : PxRect))
     let bs := actionBoxes st
     if let some (_, b) := bs[0]? then
       out := out.push (s!"tabs.split{if k == 0 then "" else "2"}", b)

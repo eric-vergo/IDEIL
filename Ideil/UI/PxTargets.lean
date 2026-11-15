@@ -207,6 +207,19 @@ def tooltipText (name : String) : Option String :=
       some (n.drop 13).toString
     else none
 
+/-- The hover of document `i`'s tab while it shows its check state (status bar hidden): the state
+(`TabCheck.describe`), and for the active tab what the hidden status bar said of it: the engine item
+(the engine, its state, the toolchain), the kernel and check items, the kept workers with their
+memory (`EngineWorkers.hoverText`). -/
+def tabCheckTip (s : State) (i : Nat) : Option String := do
+  let c ← s.tabCheckShown? i
+  if i != s.active || s.drawingOther then return c.describe
+  let items := [s.engineLabel, s.kernelLabel, s.checkLabel].filter (!·.isEmpty)
+  -- the workers' lines without the status item's own `Click: Restart Engine`
+  let ws := ((EngineWorkers.hoverText s).map fun t =>
+    (t.splitOn "\n").filter (· != "Click: Restart Engine")).getD []
+  return "\n".intercalate (c.describe :: items ++ ws)
+
 /-- The tooltip under the resting pointer: its text and its control's box (`none` before the delay).
 -/
 def tooltip? (s : State) (l : Layout := layout s) : Option (String × PxRect) := do
@@ -215,10 +228,17 @@ def tooltip? (s : State) (l : Layout := layout s) : Option (String × PxRect) :=
   let (n, r) ← (targets s l).reverse.find? fun (n, r) => r.contains x y && (tipOf s n).isSome
   return ((tipOf s n).getD "", r)
 where
-  /-- `tooltipText`, and the status bar's engine item: its kept workers and their memory
-  (`EngineWorkers.hoverText`, several lines). -/
+  /-- `tooltipText`, the status bar's engine item (its kept workers and their memory,
+  `EngineWorkers.hoverText`, several lines) and a tab's check state (`tabCheckTip`). -/
   tipOf (s : State) (n : String) : Option String :=
-    if n == "status:engine" then EngineWorkers.hoverText s else tooltipText n
+    if n == "status:engine" then EngineWorkers.hoverText s
+    else if n.startsWith "tab.check:2:" then
+      (n.drop 12).toString.toNat?.bind (tabCheckTip s.inactiveLook)
+    else if n.startsWith "tab.check:" then (n.drop 10).toString.toNat?.bind (tabCheckTip s)
+    -- the branch, which the hidden status bar showed
+    else if n == "activity:scm" && !s.git.branch.isEmpty then
+      some s!"Source Control\n⑂ {s.git.branch}"
+    else tooltipText n
 
 /-- The tooltip's box and ops. -/
 def tooltipOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
