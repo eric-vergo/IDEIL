@@ -19,7 +19,12 @@ tag := "api-Ideil.Core.LineDiff"
 shortTitle := "Core.LineDiff"
 %%%
 
-*Layer:* {ref "api-layer-core"}[Core] · *Architecture:* {ref "arch-ui-views"}[Layout and Cell Views]
+*Layer:* {ref "api-layer-core"}[Core] · *Architecture:* {ref "arch-core"}[The Text Core],
+{ref "arch-ui-views"}[Layout and Cell Views]
+
+*Proved properties:*
+{ref "proved-IdeilProofs.Core.LineDiff"}[What changed between two versions of a document's lines]:
+`of_valid`, `preFrom_spec`, `sufFrom_spec`
 
 {apiModule Ideil.Core.LineDiff}
 
@@ -42,6 +47,10 @@ tag := "api-Ideil.Core.LineDiff-defs"
 {apiDecl Ideil.Core.sameOrEq}
 
 {apiDecl Ideil.Core.samePtr}
+
+{apiDecl Ideil.Core.LineDiff.preFrom}
+
+{apiDecl Ideil.Core.LineDiff.sufFrom}
 
 {apiDecl Ideil.Core.LineDiff.of}
 

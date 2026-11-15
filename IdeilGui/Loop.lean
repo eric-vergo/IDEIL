@@ -795,7 +795,17 @@ def launchTrace (phase : String) : IO Unit := do
   if (← IO.getEnv "IDEIL_GUI_TRACE") == some "1" then
     IO.eprintln s!"gui-launch {← IO.monoMsNow} {phase}"
 
-/-- Frames until quit. -/
+/-- The code points the editor's glyph atlas holds before a file is drawn (`Backend.warmGlyphs`):
+printable ASCII and the symbols Lean source uses most, so the first frame of the first file does not
+rasterise them one by one. -/
+def warmGlyphSet : String := Id.run do
+  let mut s := ""
+  for c in [0x21:0x7f] do s := s.push (Char.ofNat c)
+  return s ++ "→←↔∀∃λ·×∘≤≥≠⟨⟩⊢∧∨¬ℕℤℚℝℂ∑∏∫∈∉⊆⊂∪∩∅↦⁻¹₀₁₂ₙ²αβγδεζηθικμνξπρστφχψω\
+    ΓΔΘΛΣΦΨΩ∞≃≅∣ᶜ⦃⦄…⋯▸⁅⁆‹›«»‖ₖₘᵢ𝓝⊤⊥∂√⊓⊔⨆⨅≪≫⇑↑∠"
+
+/-- Frames until quit; after the first frame the editor's common glyphs are rasterised
+(`warmGlyphSet`). -/
 def loop (b : Backend) (hooks : Hooks) (sh : Shell) : IO Unit := do
   let mut sh := sh
   let mut first := true
@@ -803,7 +813,10 @@ def loop (b : Backend) (hooks : Hooks) (sh : Shell) : IO Unit := do
     match ← step b hooks sh with
     | some sh' =>
       sh := sh'
-      if first then launchTrace "first frame"; first := false
+      if first then
+        launchTrace "first frame"; first := false
+        b.warmGlyphs warmGlyphSet
+        launchTrace "glyphs warmed"
     | none => break
 
 /-- Run the editor on `paths` (one tab each, the first active; `root?` a folder argument) in a

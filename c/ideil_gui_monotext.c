@@ -46,4 +46,18 @@ int ideil_gui_mono_draw(int cp, float x, float y, Color c, int cells, int bold) 
     (Rectangle){gx, gy, e->w, e->h}, (Vector2){0, 0}, 0, c);
   return 1;
 }
+/* Rasterise the code points of the UTF-8 string `cps` at the editor's size, regular and bold, into the
+ * atlas ahead of their first draw (the first frame of a file would otherwise rasterise every glyph it shows). */
+LEAN_EXPORT lean_obj_res ideil_gui_mono_warm(b_lean_obj_arg cps, lean_obj_arg w) {
+  const unsigned char *u = (const unsigned char *)lean_string_cstr(cps);
+  MAIN(
+    if (ideil_gui_uitext_on() && g_em > 0)
+      for (const unsigned char *p = u; *p;) {
+        int cp = *p, n = cp < 0x80 ? 0 : cp < 0xe0 ? 1 : cp < 0xf0 ? 2 : 3;
+        cp &= n ? 0x3f >> n : 0x7f; p++;
+        for (int i = 0; i < n && *p; i++, p++) cp = (cp << 6) | (*p & 0x3f);
+        ideil_gui_glyph(cp, g_em, 1.0f, 400, 1); ideil_gui_glyph(cp, g_em, 1.0f, 700, 1);
+      });
+  return lean_io_result_mk_ok(lean_box(0));
+}
 #endif

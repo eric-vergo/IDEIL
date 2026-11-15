@@ -4,7 +4,7 @@
 # Scripted GUI flows that assert on behaviour: every check is an
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances, round 6 X3).
-# Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate policy ownsrc noper nodeview stats fresh
+# Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate policy ownsrc noper nodeview figures stats fresh
 #        mailto infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off
 #        recover-nohome hotexit hotexit-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
 #        the built manual and books, T1B_DOCS and T1B_BOOKS); trust-fsmonitor (not in the default: its
@@ -189,6 +189,37 @@ open(p, "w").write(s[:i] + "<p>text</p><script id=\"t1b-body-script\">window.__t
           run t1b_web_nodeview "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w"
         else echo "t1b: FAIL (nodeview $nm: $picked)"; fail=1; fi
       done ;;
+    figures)  # PILean's figures on a blueprint site (WebKit): pictures in both themes, the content policy, the
+      # Source and theorem links, the poster for reduced motion, the Figures page, a generated PNG's image tab.
+      # T1B_PILEAN: a PILean checkout whose example generator is built (verso/example: `lake build
+      # example-blueprint`); the checkout is copied (APFS), the copy's site built by that generator (no Lake,
+      # nothing fetched), the example project copied again by tests/gui/site-copy.sh (fresh site, trusted)
+      src="${T1B_PILEAN:-}"; gen="verso/example/.lake/build/bin/example-blueprint"
+      if [ -z "$src" ] || [ ! -x "$src/$gen" ]; then
+        echo "t1b: figures SKIP (T1B_PILEAN names no PILean checkout with $gen built)"; continue; fi
+      w="$(mktemp -d /tmp/ideil-t1b-figures.XXXXXX)"; w="$(cd "$w" && pwd -P)"
+      cp -c -R "$src" "$w/pilean"
+      if ! (cd "$w/pilean/verso/example" && "./${gen#verso/example/}" --output _out/site --omit-build-time \
+          --omit-git-metadata --relative-source-paths >"$w/site-build.log" 2>&1); then
+        echo "t1b: FAIL (figures: the example site did not build; $w/site-build.log)"; fail=1; continue; fi
+      bash tests/gui/site-copy.sh "$w/pilean/verso/example" "$w"
+      bash tests/fixtures/blueprint/mkproj.sh "$w/fake" >/dev/null  # a fake toolchain, as for noper
+      # the policy recorder, first in each page's head (the server's policy admits the head's scripts by hash);
+      # the site's stamp touched again afterwards so the site stays newer than its inputs
+      python3 -I - "$w/proj/_out/site/html-multi" <<'PY'
+import pathlib, sys
+"""Put the content policy's refusal recorder first in the head of every page of the copied site."""
+rec = ("<script>window.__t1bPolicy=[];document.addEventListener('securitypolicyviolation',"
+       "function(e){window.__t1bPolicy.push(e.effectiveDirective+' '+e.blockedURI)});</script>")
+for p in pathlib.Path(sys.argv[1]).rglob("*.html"):
+    s = p.read_text(encoding="utf-8")
+    i = s.find("<head>")
+    if i >= 0:
+        p.write_text(s[:i + 6] + rec + s[i + 6:], encoding="utf-8")
+PY
+      touch "$w/proj/_out/site/html-multi/-verso-data/blueprint-manifest.json"
+      rm -rf "$w/pilean"; mkdir -p "$w/work"
+      run t1b_web_figures "$w/work" "IDEIL_ENGINE=off IDEIL_QUICKOPEN_IGNORED=show ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w" ;;
     # BP13 begin
     stats)  # the Project Stats page on the real sites (WebKit): from the site's left bar, the project's numbers, the
       # headline card (Rokicki's challenge) or the hint (no challenge), light and dark, the Summary link; the copy is

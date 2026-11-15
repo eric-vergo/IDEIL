@@ -744,6 +744,7 @@ def main : IO UInt32 := do
   if ← FarJump.benchesAsked then return 0
   -- FX-FE1c begin
   if ← LongLine.benchAsked then return 0  -- the long-line table only
+  if ← UndoSteps.benchAsked then return 0  -- the undo-step table only
   -- FX-FE1c end
   -- FX-FE2c begin
   -- the phase table of the large file of declarations only (`LeanTests/LargeFileChrome.lean`)

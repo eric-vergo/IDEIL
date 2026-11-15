@@ -72,7 +72,10 @@ a small C or Objective-C file:
 
 * *Cell glyphs* come from a CoreText atlas of the editor font with CoreText's own font cascade, so
   a character Menlo lacks (`∀`, `⟨`, CJK) is drawn from a fallback font, centred in its cell; a
-  code point no loaded font has is remembered and loaded on demand at the next frame.
+  code point no loaded font has is remembered and loaded on demand at the next frame. A glyph is
+  rasterised the first time it is drawn; right after the first frame the loop has the backend
+  rasterise printable ASCII and the symbols Lean source uses most ({name}`IdeilGui.warmGlyphSet`,
+  regular and bold, about 0.1 s once), so the first frame of a file draws from the atlas.
 * *The pixel chrome* is a store of operations in window points (`c/ideil_gui_px.c`), replayed every
   frame (`c/ideil_gui_pxplay.c`). The store starts at {name}`Ideil.UI.Draw.opStore` operations and
   {name}`Ideil.UI.Draw.textPool` bytes of text and doubles as a frame needs, up to

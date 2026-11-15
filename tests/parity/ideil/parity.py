@@ -44,7 +44,7 @@ import time
 VSCODE = {
     "m1_rate": 117.4, "m1_one": 97.8, "m1_tx": 0, "m1_side_ed": 220,
     "m2_notch": 50.0, "m2_precise": 12.8, "m2_rate": 120.0, "m2_lat": 15.8,
-    "m3_med": 5.3, "m3_p95": 10.9, "m4": 800.0, "m5_text": 38.0, "m5_diag": 7800.0,
+    "m3_med": 5.3, "m3_p95": 10.9, "m4": 800.0, "m5_text": 38.0, "m5_diag": 7800.0, "m5_diag_first": 16000.0,
     "m6_open": 113.0, "m6_key_p95": 11.6, "m6_far_cend": 12.0, "m6_far_goline": 9.0, "m7": 91.0, "m8_lean": 5158.0, "m8_feel": 3478.0,
     "m9_lean": 1.7, "m9_feel": 7.1,
 }
@@ -446,7 +446,9 @@ def m5m7m8(rows, d):
     items = read_log(os.path.join(d, "rok", "rok.log"))
     why = "probe missing: no project copy (parity.sh --rok)"
     if items is None:
-        for m, f in (("M5", "text: Go to File Enter to the text drawn"), ("M5", "elaboration: Enter to the end")):
+        for m, f in (("M5", "text: Go to File Enter to the text drawn"),
+                     ("M5", "elaboration, the first open: Enter to the end"),
+                     ("M5", "elaboration, a later open (the tab closed between)")):
             row(rows, m, f, None, note=why)
         alone = read_log(os.path.join(d, "m7", "m7.log"))
         if alone is not None:
@@ -458,11 +460,19 @@ def m5m7m8(rows, d):
         for m, f in (("M8", "memory: GUI and workers"), ("M9", "idle CPU with the file checked")):
             row(rows, m, f, None, note=why)
         return
-    ms, _ = step_latency(items, "expect ok: overlay ~ pick", "expect ok: tab = PartialSums.lean")
+    # from the Enter (the `probe file` step right before it), as VS Code's figures start at Enter
+    ms, _ = step_latency(items, "probe file", "expect ok: tab = PartialSums.lean")
     row(rows, "M5", "text: Go to File Enter to the text drawn", ms, VSCODE["m5_text"], VSCODE["m5_text"], "<=", "ms")
-    ms, _ = step_latency(items, "expect ok: overlay ~ pick", "expect ok: progress = idle")
-    row(rows, "M5", "elaboration: Enter to the end of elaboration (no progress line)", ms, VSCODE["m5_diag"],
-        round(VSCODE["m5_diag"] * 1.1), "<=", "ms", "within 10 % of VS Code")
+    ms, end = step_latency(items, "probe file", "expect ok: progress = idle")
+    row(rows, "M5", "elaboration, the first open: Enter to the end of elaboration (no progress line)", ms,
+        VSCODE["m5_diag_first"], round(VSCODE["m5_diag_first"] * 1.1), "<=", "ms",
+        "within 10 % of VS Code's first open")
+    # the later open: the tab closed, the file opened again (the second `probe file`)
+    second = find_line(items, "probe file", end + 1) if end is not None else None
+    ms2 = step_latency(items, "probe file", "expect ok: progress = idle", second)[0] if second is not None else None
+    row(rows, "M5", "elaboration, a later open (the tab closed between): Enter to the end of elaboration", ms2,
+        VSCODE["m5_diag"], round(VSCODE["m5_diag"] * 1.1), "<=", "ms",
+        "within 10 % of VS Code's later opens" if ms2 is not None else "probe missing: no second open in rok.log")
     m7(rows, items)
     mem = load(os.path.join(d, "rok", "rok.mem"))
     row(rows, "M8", "memory: GUI and workers, PartialSums.lean checked, infoview open (RSS sum)", get(mem, "total_mb"),

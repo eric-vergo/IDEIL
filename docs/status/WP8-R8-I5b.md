@@ -64,3 +64,91 @@ the new proofs file, fixed after) and TH18 `not comparable` (load 27). `batch-ga
 executable in `--targets`, `--units BufferSplit.run,LongLine.run,ThImport.run`, the `edit-caches` fuzz target
 (2,000 inputs) and `--manual`: BATCH GATE PASS after the proofs page was regenerated (the gate's proofs step
 caught it). Not run there: the suites (run in `qa.sh --quick` above), provenance, the disk-image build.
+
+## Part B2: the undo step
+
+The history keeps the change each step replaced (`Ideil.Core.LineChange`, from the `LineDiff` the edit computes
+anyway), not a whole-buffer snapshot; a one-line change is made with one `set!`. `LineDiff.of` is structurally
+recursive (same comparisons). Decision: `docs/decisions/WP8-R8-I5b-undo-changes.md`. Proofs restated:
+`undo_record`, `undo_recordGrouped` (the group's start), `redo_undo`, `undo_redo`, `redo_record`,
+`undo_eq_none_iff`, the trimming and `bounded_*` theorems; new `apply_eq`, `apply_inverse`, `apply_back`,
+`applyAll_invertAll`, `IdeilProofs.Core.LineDiff.of_valid`; 175 theorems. Tests: `UndoSteps.run` (300 random
+sequences against the snapshot history kept in `LeanTests/Support/SnapshotUndo.lean`; a planted fault caught; the
+held-lines count on 500,001 lines).
+
+| Figure | Before (main `9032b40f`) | After | Load |
+|---|---|---|---|
+| First key of a step / other keys, 500,001 lines, compiled stub frame | 4.4 / 4.4 ms | 3.8 / 3.8 ms | 10.7-12.5 / 8.6-9 |
+| The same, a 2,000,000-character line | 2.6 / 2.6 ms | 2.6 / 2.5 ms | same |
+| First key of a step / other keys, hidden test-build GUI, 500,001 lines (Lean side, 10 steps) | about 5.3 / 4.8 ms | about 5.3 / 5.0 ms | 8.7-10.6 |
+| Undo / redo of a one-line step, 500,001 lines | constant (a snapshot swapped) | 2.5 / 3.3 ms | 8.6 |
+| Steps kept on 500,001 lines (200 one-line steps) | 3 (1,500,003 lines held) | 200 (200 lines) | - |
+| Long session, 3,000 frames of mixed edits (`IDEIL_LFC_MEM=3000`) | 828 MB, 3 steps | 794 MB, 524 steps | 9-11 / 6-9 |
+
+The 11-13 ms first key of a step was not reproduced on main before the change: the key's cost is the edit's own
+copy of the line array (the state holds the old buffer while the edit builds the new one) and the `LineDiff`
+pass, with or without a snapshot. Raw lines: before `undo step, 500,001 lines: first key median 4432 µs (max 4507), other keys median 4376 µs (max 5622)`; after `undo step, 500,001 lines: first key median 4227 µs (max 4413), other keys median 4232 µs (max 4658)`; memory
+before `mem: 3000 frames, 828 MB; undo 3 snapshots (1538713 lines), redo 0 (0 lines), lexer log 8, lexer states 0, shown spans 4`, after `mem: 3000 frames, 794 MB; undo 524 steps (525 lines), redo 0 (0 lines), lexer log 8, lexer states 0, shown spans 44, sym`.
+
+B2 gate (main `9032b40f` merged; main had not moved): `qa.sh --quick`: every stage ok but `docs` (an example line in
+the Core chapter over the manual's 60-column code width, fixed after); gui-1 and gui-timing `ok(retried)` (the
+workspace-symbols wait and TH18, load 6-9). `batch-gate.sh --id R8-I5b` with every executable, `--units
+UndoSteps.run,BufferSplit.run,LargeFileChrome.run`, the unit suite (`IDEIL_TEST_SHARD=1/1 ideil-test`), the undo
+terminal scenarios, `--manual`: BATCH GATE PASS (the proofs ran: 175 theorems).
+
+## Part B3: reopening a file, and B4: the small rows
+
+The parity runner (`scripts/parity.sh --rok`, `tests/parity/ideil/parity.py`) now times M5 from Go to File's Enter
+(a `probe file` step right before it), as VS Code's figures start, and records two elaboration rows: the first open
+against VS Code's first open (16.0 s) and a later open (PartialSums.lean's tab closed, its worker ended, the file
+opened again in the same session) against VS Code's later opens (7.8 s; VS Code's runs closed the tab between,
+which ended the file's worker, so its 7.8 s is not a kept worker).
+
+| Figure | IDEiL | VS Code | Load | Verdict |
+|---|---|---|---|---|
+| M5 elaboration, first open, new project copy (`/tmp/r8-i5b-par1`) | 16.0 s | 16.0 s first open | 9.0 | parity |
+| M5 elaboration, first open after an app restart (`par2`, `par3`) | 7.2 s, 7.7 s | - | 9-12.5 | - |
+| M5 elaboration, a later open in the session, the tab closed between (`par2`, `par3`) | 4.1 s, 4.6 s | 7.8 s | 9-12.5 | pass |
+| M5 text, Enter to the text drawn, before (`par2`) | 51.6 ms | 38 ms | 9 | missed |
+| M5 text after the glyph warm-up (`par3`) | 11.0 ms | 38 ms | 12.5 | pass |
+| M7 goals after a move (`par3`) | 49.2 ms | 91 ms | 12.5 | pass |
+| M8 memory (`par3`) | 3,523 MB | 5,158 MB | 12.5 | pass |
+| M6 declarations, a key at line 1 (compiled stub frame, `IDEIL_LFC_PROFILE=1`) | 4.8 ms median | gate 8 ms | 11-14 | inside the budget; see below |
+
+What makes a later open fast is outside the worker: the first open after a reboot or on a new copy pays the
+operating system's file cache for Mathlib's `.olean` files and Lake's first set-up of the workspace; IDEiL's
+engine process keeps its loaded imports across tabs, so a reopen in the same session (4.1-4.6 s) is faster than
+VS Code's (7.8 s, a new worker process). No worker is kept after its tab closes (the owner's decisions 32/33
+stand); nothing was built for it. What is inherent in Lean's server: the file's own elaboration.
+
+M5 text: the 40 ms of the first frame of the first file were the editor's glyphs rasterised one by one at their
+first draw (the hidden GUI's frame trace: Lean 4.5 ms, drawing 40 ms, swap 7 ms; a second open of the same file
+drew in 2.5 ms; 30 files with the same symbols: only the first paid). The loop now has the backend rasterise
+printable ASCII and the symbols Lean source uses most once, right after the first frame (`IdeilGui.warmGlyphSet`,
+`ideil_gui_mono_warm`, about 0.1 s once; `GlyphWarm.run`): the first file's frame drew in 1.5-3.6 ms after.
+
+M6 at line 1 of 500,001 declarations: the key's cost is three passes over the line array (sampled): the
+`LineDiff` walk from the end (about a third), the copy of the array the edit makes because the state still holds
+the old buffer, and the free of the old array. All three are linear in the line count and only a different line
+storage (a persistent array or a rope behind `lines`: 371 read sites) removes them; not started. Indexing without
+`!` in the walk gained nothing measurable (reverted).
+
+Keys typed while the background lexer runs: the hidden-GUI probe on 500,001 lines (`/tmp/r8-i5b-probe`, a Go to
+Line then ten steps of keys, the lexer's catch-up and the outline tasks running) gave 4.0-6.5 ms per key, the same
+as the keys after it; nothing further found. M10 (goals beside 24 burners, 1.26x against 1.2x): not re-measured;
+the previous run's load rose during the phase; it needs a quiet machine.
+
+B3/B4 gate (main `043972cf` merged; it had not moved): `batch-gate.sh --id R8-I5b` with every executable,
+`--units GlyphWarm.run,UndoSteps.run,BufferSplit.run,U3Menus.run,IdleFrames.run`, `parity.sh --selftest`, the hidden
+goldens (`tests/gui/golden.sh`: all PASS, `pane_math` 4 px of 1,255,548 within its tolerance) and `--manual`: every
+step ok but `api` (two new public declarations); after `api-coverage.sh --update` the static steps and the manual:
+BATCH GATE PASS. Not run: the GUI smoke suite, the whole stub and terminal suites (run for B1 and B2), provenance,
+the disk-image build.
+
+## Defaults taken, pending the owner's review
+
+- The editor's common glyphs (printable ASCII and about 120 symbols, regular and bold) are rasterised once right
+  after the first frame, a block of about 0.1 s on the main thread while the window has just appeared.
+- No worker is kept after its tab closes (decisions 32/33 unchanged): IDEiL's reopen is already faster than VS
+  Code's.
+- The undo history keeps up to 1000 steps on any file (it kept three on a file of 500,001 lines).

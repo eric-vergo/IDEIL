@@ -148,15 +148,24 @@ documentation lookup both use it.
 tag := "arch-core-undo"
 %%%
 
-{name}`Ideil.Core.Undo` is a stack of whole-buffer snapshots, newest first, and a redo stack.
-Snapshots rather than an operation log: because buffers share their line strings, a snapshot costs
-one array of pointers (eight bytes a line) and no text, and undoing is a constant-time swap with no
-inverse operation to get wrong. Two limits keep the history bounded: at most
-`limit` snapshots (1000 by default) and at most `lineBudget` lines summed over all of them (two
-million, about 16 MB of pointer arrays); the newest snapshot is always kept. On a 5000-line file
-that still leaves 400 steps of history.
+{name}`Ideil.Core.Undo` is a stack of steps, newest first, and a redo stack. A step holds the
+change that takes the lines after its edits back to the lines before them
+({name}`Ideil.Core.LineChange`: how many lines are kept at the start and at the end, and the lines
+between), and the cursor to give back. The editor records an edit with the
+{name}`Ideil.Core.LineDiff` it finds anyway (the lines the edit kept at both ends,
+{name}`Ideil.Core.LineDiff.of`), so the step holds only the lines the edit replaced: a typed
+character's step holds one line, whatever the size of the file. The buffer's line array is not
+shared with the history, and undo and redo rebuild the array from the change (the cost of an edit
+that changes the line count). Two limits keep the history bounded: at most `limit` steps (1000 by
+default) and at most `lineBudget` lines held over all of them (two million); the newest step is
+always kept. A file of 500,001 lines keeps 1000 steps of typing.
 
-Each `past` entry also records where the cursor was *after* the edit it precedes. Undo restores the
+The theorems say that an undo after an edit gives back exactly the buffer before it (given a
+`LineDiff` that describes the edit, which `LineDiff.of` always is,
+`IdeilProofs.Core.LineDiff.of_valid`), that redo and undo cancel, that a grouped edit's undo goes
+back to the group's start, and that the history stays within its limit.
+
+Each step also records where the cursor was *after* the edit it precedes. Undo restores the
 text before the edit; redo then puts the cursor after the redone edit, not where it happened to be
 when undo was pressed.
 
@@ -175,7 +184,8 @@ open Ideil.Core in
   let mut u : Undo := {}
   for (c, t) in [('a', 0), ('b', 100), ('c', 200)] do
     let b' := b.insertChar c
-    u := u.recordGrouped b b'.cur .typing t
+    let d := LineDiff.of b.lines b'.lines
+    u := u.recordGrouped b d b'.cur .typing t
     b := b'
   let some (_, before) := u.undo b | return ("", 0)
   return (before.toString, u.past.length)

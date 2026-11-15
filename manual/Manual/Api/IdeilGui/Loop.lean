@@ -119,6 +119,8 @@ tag := "api-IdeilGui.Loop-defs"
 
 {apiDecl IdeilGui.launchTrace}
 
+{apiDecl IdeilGui.warmGlyphSet}
+
 {apiDecl IdeilGui.loop}
 
 {apiDecl IdeilGui.run}
