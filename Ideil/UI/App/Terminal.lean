@@ -26,7 +26,8 @@ Nothing is run or read in the folder to do this: elan resolves the toolchain whe
 a command, and no directory the folder chooses is ever put on `PATH`. The level is read when the
 shell starts (`termTrusted`), so the change applies to shells opened after the folder was trusted,
 and a shell opened after Stop Trusting has the restricted `PATH` again; a running shell keeps the
-environment it started with.
+environment it started with, also after a `cd` into another folder (where elan's shims then read
+that folder's `lean-toolchain` when the user runs `lean` or `lake`, as in any terminal).
 -/
 
 namespace Ideil.UI
@@ -41,13 +42,18 @@ def termEnvDropped (k : String) (hooks : Array String := #[]) : Bool :=
   k == "TERM_PROGRAM" || k == "TERM_PROGRAM_VERSION" || k == "TERM_SESSION_ID" ||
     hooks.contains k || k == "TERM" || k == "COLORTERM" || k == "IDEIL"
 
+/-- A directory's spelling with empty and `.` components dropped (`/x//a/./b/` is `/x/a/b`), so
+that two spellings of one directory compare equal; `..` is kept as written. -/
+def dirKey (d : String) : String :=
+  let parts := (d.splitOn "/").filter fun p => !p.isEmpty && p != "."
+  (if d.startsWith "/" then "/" else "") ++ "/".intercalate parts
+
 /-- `path` (a `PATH` value) without the entries in `own` (IDEiL's own toolchain's `bin`, however
-it is spelled there: with or without trailing `/`s), in its order otherwise: the `PATH` of a shell
-opened in a trusted folder. Nothing is added. -/
+it is spelled there or in `own`: doubled or trailing `/`s, `/./`, compared by `dirKey`), in its
+order otherwise: the `PATH` of a shell opened in a trusted folder. Nothing is added. -/
 def trustedPath (path : String) (own : Array String) : String :=
-  let own := own.map Ideil.UI.TrustStore.dropSlashes
-  ":".intercalate ((path.splitOn ":").filter fun e =>
-    !own.contains (Ideil.UI.TrustStore.dropSlashes e))
+  let own := own.map dirKey
+  ":".intercalate ((path.splitOn ":").filter fun e => !own.contains (dirKey e))
 
 /-- The shell's environment: ours minus `termEnvDropped` (with `hooks`), plus
 `TERM=xterm-256color`, `COLORTERM=truecolor`, `IDEIL=1`; with `own` given (the shell's folder is

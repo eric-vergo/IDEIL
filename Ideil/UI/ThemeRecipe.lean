@@ -1233,6 +1233,33 @@ def withRecipe (f : ThemeFollow) (r : ThemeRecipe) : ThemeFollow :=
 def ofRecipe (f : ThemeFollow) : Bool :=
   (f.dark matches .recipe _) || (f.light matches .recipe _)
 
+/-- The themes a choice is remembered by in the settings (`preferredDarkColorTheme`,
+`preferredLightColorTheme`), by name: the Color Theme list's presets as the GUI shows them. -/
+def named : Array ThemeSpec :=
+  #[.dark2026, .darkModern, .darkPlusGui, .dark16, .light, .light2026, ThemeSpec.ideilDark,
+    ThemeSpec.ideilLight]
+
+/-- The name the theme file's theme ("Custom (theme.conf)") is remembered by. -/
+def customName : String := "Custom (theme.conf)"
+
+/-- The name choice `c` for mode `m` is remembered by: a preset's name (`named`; IDEiL's own pair
+by the mode's theme), `customName` for the theme file's spec `custom?`; `none` for any other theme
+(an edited one, a designer's pair not saved), which is then not remembered. No recipe is derived. -/
+def choiceName? (c : ThemeChoice) (m : ThemeMode) (custom? : Option ThemeSpec) : Option String :=
+  match c with
+  | .spec sp =>
+    if let some p := named.find? (· == sp) then some p.name
+    else if custom? == some sp then some customName else none
+  | .recipe r =>
+    if { r with mode := .dark } == ThemeRecipe.ideil then
+      some (if m == .light then ThemeSpec.ideilLight.name else ThemeSpec.ideilDark.name)
+    else none
+
+/-- The choice a remembered name stands for (`choiceName?`); `none` for a name that is not one,
+or `customName` without a theme file. -/
+def choiceOfName? (n : String) (custom? : Option ThemeSpec) : Option ThemeChoice :=
+  if n == customName then custom?.map .spec else (named.find? (·.name == n)).map .spec
+
 end ThemeFollow
 
 /-! ### The designer's heavier edits, worked off the main thread -/

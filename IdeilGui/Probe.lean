@@ -355,7 +355,7 @@ def probe (ask : Nat → String → String → IO Unit) (key : String) : IO Stri
   | "filecount" :: path :: words =>
     -- lines of `path` (`$NAME` from the environment) that contain the text; 0 when it is missing
     let path ← if path.startsWith "$" then do
-        let cs := (path.drop 1).toList
+        let cs := (path.drop 1).toString.toList
         let name := cs.takeWhile fun c => c.isAlphanum || c == '_'
         let rest := String.ofList (cs.drop name.length)
         pure (((← IO.getEnv (String.ofList name)).getD "") ++ rest)

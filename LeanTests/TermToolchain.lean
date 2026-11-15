@@ -13,7 +13,7 @@ the terminal panel opens in a trusted folder gets that `PATH` without it, so ela
 the project's `lean-toolchain` decides (`Ideil.UI.trustedPath`, `termEnv`, `termTrusted`):
 
 1. **The trusted `PATH`**: IDEiL's own toolchain directory is removed however it is spelled (a
-   trailing `/`), every other entry is kept in its order, and nothing is added: no directory the
+   trailing or doubled `/`, `/./`, as an `ELAN_HOME` of `/x/` gives), every other entry is kept in its order, and nothing is added: no directory the
    folder could choose ever reaches `PATH`.
 2. **The environment**: without the trusted flag `PATH` is left exactly as it is; with it only
    `PATH` changes.
@@ -38,6 +38,11 @@ def run (check : Check) : IO Unit := do
   check "terminal toolchain: the trusted PATH drops IDEiL's own toolchain, keeps the rest in order"
     (Ideil.UI.trustedPath path #[own] == "/e/bin:/opt/homebrew/bin:/usr/bin:/bin")
     (Ideil.UI.trustedPath path #[own])
+  check "terminal toolchain: an ELAN_HOME spelled with doubled or trailing slashes or /./ still \
+    matches the app's spelling"
+    (Ideil.UI.trustedPath "/x/toolchains/t/bin:/usr/bin" #["/x//toolchains/t/bin"] == "/usr/bin" &&
+      Ideil.UI.trustedPath "/x/toolchains/t/bin:/usr/bin" #["/x/./toolchains/t/bin/"] ==
+        "/usr/bin") ""
   check "terminal toolchain: the trusted PATH adds nothing"
     ((Ideil.UI.trustedPath "/usr/bin:/bin" #[own, "/x/bin"]) == "/usr/bin:/bin") ""
   let env := #[("PATH", path), ("HOME", "/h")]

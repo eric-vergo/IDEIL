@@ -92,7 +92,13 @@ This is VS Code's `window.autoDetectColorScheme`:
   themes.
 * In the theme designer, {kbd}[Shift-M] or its {menu}[Follow macOS] button follows the
   appearance with the pair you are designing; saving the theme keeps that, and IDEiL follows the
-  appearance from its next start. A theme chosen from the list is not saved, as with any theme.
+  appearance from its next start.
+* Once switched on, following stays on across launches until you switch it off, and IDEiL
+  remembers the theme for each appearance, as VS Code keeps `window.autoDetectColorScheme` and
+  its preferred themes in its settings: the settings folder's `config` file holds
+  `autoDetectColorScheme`, `preferredDarkColorTheme` and `preferredLightColorTheme`. A theme is
+  remembered by its name in the Color Theme list (an edited theme that is not saved has none, and
+  the last name stays).
 
 IDEiL only reads the system's appearance; it never changes it. The terminal `ideil` does not
 follow it (the command says so there).

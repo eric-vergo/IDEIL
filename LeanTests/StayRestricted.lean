@@ -23,7 +23,8 @@ stays; `Workspace: Manage Trust…` shows the choice and can forget it or trust 
    file is untouched); **Trust** forgets it; a path that is not recordable (a line break) is not
    written.
 3. **A tampered file**: hand-written lines (relative paths, blanks, comments, `/` alone, control
-   characters, a trailing `/`) are read by the trust file's rules; a link is followed, as for every
+   characters, a trailing `/`) are read by the trust file's rules; a link to the trust file itself
+   is neither read nor written (a grant would otherwise erase its own record); a link is followed, as for every
    settings file; a FIFO, a file larger than the cap or one that is not text is not read, so
    nothing is remembered and the folder is asked about again, and it is kept as it is; in every
    case the folder's trust is still decided by the trust file alone.
@@ -129,7 +130,22 @@ def disk (check : Check) : IO Unit := withTempDir fun tmp => do
   check "stay restricted on disk: Trust forgets the remembered choice"
     (!(← kept proj) && (← lvl proj) == .trusted && (← IO.FS.readFile rf) == "")
     (← IO.FS.readFile rf).quote
+  check "stay restricted on disk: a stale prompt's Stay restricted on a trusted folder writes nothing"
+    ((← withMode m (Ideil.Project.Trust.rememberRestricted proj)) && !(← kept proj) &&
+      (← lvl proj) == .trusted) ""
   discard <| withMode m (Ideil.Project.Trust.revoke proj)
+  -- the remembered file a link to the trust file: never read or written as such
+  IO.FS.writeFile f ""
+  try IO.FS.removeFile rf catch _ => pure ()
+  discard <| Ideil.Rt.IO.run { cmd := "ln", args := #["-s", f.toString, rf.toString] }
+  let g ← withMode m (Ideil.Project.Trust.grant proj)
+  check "stay restricted, a link to the trust file: a grant keeps its record, nothing remembered"
+    (g && (← lvl proj) == .trusted && !(← kept proj) &&
+      !(← withMode m (Ideil.Project.Trust.rememberRestricted (tmp / "projX"))))
+    (← IO.FS.readFile f).quote
+  discard <| withMode m (Ideil.Project.Trust.revoke proj)
+  try IO.FS.removeFile rf catch _ => pure ()
+  IO.FS.writeFile rf ""
   let nl := tmp / "a\nb"
   IO.FS.createDirAll nl
   check "stay restricted on disk: a path with a line break is not written"

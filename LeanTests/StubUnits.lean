@@ -47,6 +47,7 @@ import LeanTests.FarJump
 import LeanTests.FindLarge
 import LeanTests.FindReferences
 import LeanTests.FolderArg
+import LeanTests.FollowAppearance
 import LeanTests.FramePace
 import LeanTests.FrameTrace
 import LeanTests.GoalTiming
@@ -353,6 +354,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.GoalTiming.run ck  -- when the infoview asks for the goals after cursor moves
   LeanTests.GoalsWhileChecking.runAll ck  -- goals while the file is checked
   LeanTests.TermToolchain.run ck  -- the toolchain the terminal panel's lean and lake find
+  LeanTests.FollowAppearance.run ck  -- Follow macOS Appearance kept across launches
   LeanTests.StayRestricted.reducer ck  -- a remembered Stay restricted: the prompt and Manage Trust
   LeanTests.StayRestricted.disk ck  -- a remembered Stay restricted: the file, tampered files
   ThColor.run ck  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver

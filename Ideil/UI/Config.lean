@@ -9,9 +9,11 @@ import Ideil.Core.Num
 
 What the editor remembers between runs in `~/.config/ideil/config` (`Ideil/Project/Config.lean`
 reads and writes the file): the pane widths and the panel height, which panes are shown, the
-split and web window geometry, and four switches (blueprint rebuild on save, the math preview,
+split and web window geometry, four switches (blueprint rebuild on save, the math preview,
 smooth scrolling: `smoothScrolling`, off by default as VS Code's `editor.smoothScrolling`, whether
-a quit asks to save unsaved buffers: `askToSaveOnQuit`, off by default).
+a quit asks to save unsaved buffers: `askToSaveOnQuit`, off by default), and following the macOS
+appearance with the theme for each appearance (`autoDetectColorScheme`,
+`preferredDarkColorTheme`, `preferredLightColorTheme`, VS Code's settings of those names).
 One `key = value` per line; unknown keys and bad values are skipped, so an old or hand-edited
 file never stops the editor from starting.
 
@@ -111,6 +113,14 @@ structure UIConfig where
   the default: a quit keeps them as recovery copies and the next start restores them). Written
   back as it was read. -/
   askToSaveOnQuit : Option Bool := none
+  /-- The theme follows the macOS appearance (`autoDetectColorScheme`, VS Code's
+  `window.autoDetectColorScheme`; `none`: off; written once switched on). -/
+  autoDetectColorScheme : Option Bool := none
+  /-- The theme for a dark appearance, by name (`preferredDarkColorTheme`, VS Code's
+  `workbench.preferredDarkColorTheme`; written once known). -/
+  preferredDarkColorTheme : Option String := none
+  /-- The theme for a light appearance, by name (`preferredLightColorTheme`). -/
+  preferredLightColorTheme : Option String := none
 deriving Repr, BEq, Inhabited
 
 namespace UIConfig
@@ -130,6 +140,9 @@ def toLines (c : UIConfig) : Array String :=
   (c.mathPreview.map fun b => #[s!"mathPreview = {boolStr b}"]).getD #[] ++
   (c.smoothScrolling.map fun b => #[s!"smoothScrolling = {boolStr b}"]).getD #[] ++
   (c.askToSaveOnQuit.map fun b => #[s!"askToSaveOnQuit = {boolStr b}"]).getD #[] ++
+  (c.autoDetectColorScheme.map fun b => #[s!"autoDetectColorScheme = {boolStr b}"]).getD #[] ++
+  (c.preferredDarkColorTheme.map fun n => #[s!"preferredDarkColorTheme = {n}"]).getD #[] ++
+  (c.preferredLightColorTheme.map fun n => #[s!"preferredLightColorTheme = {n}"]).getD #[] ++
   c.panePts.toLines
 
 /-- The file's text. -/
@@ -161,6 +174,13 @@ def ofLines (ls : Array String) (base : UIConfig := {}) : UIConfig :=
         { c with smoothScrolling := (parseBool? v).orElse fun _ => c.smoothScrolling }
       | "askToSaveOnQuit" =>
         { c with askToSaveOnQuit := (parseBool? v).orElse fun _ => c.askToSaveOnQuit }
+      | "autoDetectColorScheme" =>
+        { c with autoDetectColorScheme := (parseBool? v).orElse fun _ => c.autoDetectColorScheme }
+      -- a theme's name: one line, at most 200 characters (an unknown name is ignored on use)
+      | "preferredDarkColorTheme" =>
+        if v.isEmpty || v.length > 200 then c else { c with preferredDarkColorTheme := some v }
+      | "preferredLightColorTheme" =>
+        if v.isEmpty || v.length > 200 then c else { c with preferredLightColorTheme := some v }
       | "sidebarWidthPt" | "infoWidthPt" | "panelHeightPt" | "splitWidthPt" =>
         match c.panePts.read? k v with | some pp => { c with panePts := pp } | none => c
       | "webFrame" =>  -- four numbers, a positive size
