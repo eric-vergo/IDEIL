@@ -899,6 +899,13 @@ file := "Build-bundle-and-gate-scripts"
   and the other gates as commands. Licence: Apache-2.0. Defines `step`, `cover`, `qa_stages`,
   `not_run`, `summary`, `main_branch`, `proofs_touched`.
 
+: `scripts/merge-marker-check.py` (code)
+
+  Merge-marker gate: no tracked text file holds the opening or closing marker line of an unresolved
+  merge; a self-test plants a conflict in a scratch repository. Why not Lean: Python, not Lean: a
+  gate over plain source text that must run without a build. Licence: Apache-2.0. Defines
+  `tracked`, `scan`, `selftest`, `main`.
+
 : `scripts/open-check.py` (code)
 
   Open gate: every read of a file by path goes through the bounded readers (Ideil.Rt.IO.readUser,

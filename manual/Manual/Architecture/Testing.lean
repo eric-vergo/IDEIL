@@ -384,6 +384,11 @@ tag := "arch-testing-gates"
   `qa.sh --quick` and the engine suite under a scratch `ELAN_HOME` whose default is the 4.36
   toolchain, with the installed toolchains linked in read-only folders.
 
+: `merge-markers`
+
+  {file}`scripts/merge-marker-check.py` fails when a tracked text file holds the opening or closing
+  marker line of an unresolved merge; its self-test plants a conflict in a scratch repository.
+
 : `walk`, `open`, `spawn`, `gui-flows`
 
   Four static checks of the code's shape. {file}`scripts/walk-check.py` names every place in the
