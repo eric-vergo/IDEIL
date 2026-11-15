@@ -8,8 +8,8 @@ import PILean.Raster.Draw
 # The brand's values
 
 The colours and gradients of IDEiL's mark, as the owner tuned them
-(`docs/decisions/WP7-LG1-logo.md`), shared by the app icon (`IdeilArt.Icon`), the disk-image background (`IdeilArt.Dmg`) and the
-manual's brand colours (`manual/Manual/Style.lean` states the same values).
+(`docs/decisions/WP7-LG1-logo.md`), shared by the app icon (`IdeilArt.Icon`), the disk-image
+background (`IdeilArt.Dmg`) and the manual's brand colours (`manual/Manual/Style.lean` states the same values).
 
 Angles are in degrees from vertical: at 0 a gradient's position 0 is at the top and position 1 at
 the bottom; a larger angle swings position 1 toward the bottom right (90 runs left to right, 180
