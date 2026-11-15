@@ -542,7 +542,8 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
       let dir? ← try Ideil.Project.CodeSite.existing? root catch _ => pure none
       let stale? ← if dir?.isNone then pure none else
         try Ideil.Project.CodeSite.check root catch e => pure (some s!"{e}")
-      return Event.app (.codeSiteChecked root verso dir? stale?)
+      let challenge? ← try Ideil.Project.CodeSite.challengeSource? root catch _ => pure none
+      return Event.app (.codeSiteChecked root verso dir? stale? challenge?)
     sh := { sh with jobs := sh.jobs.push t }
   | .serveCodeSite root dir =>
     let ev ← try

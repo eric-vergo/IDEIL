@@ -27,7 +27,9 @@ workspace takes these commands, and they say first that IDEiL does not build it
   when the check found it stale, generated again in the background; with no site the open waits
   for the generation (`AppJob.codeSite`).
 * **Freshness**: the site follows the build. When a Lake build ends while the site is shown, the
-  shell checks it (`codeSiteKick`); out of date → the pages get the blueprint banner
+  shell checks it (`codeSiteKick`), and so does a save of the project's Comparator challenge (no
+  build of the default targets rebuilds it, and the headline's verdict comes from it); out of date →
+  the pages get the blueprint banner
   (`RunBlueprintFresh.bannerJs`, also on a page of it that loads while it is generated again) and
   the site is generated again; when that ends the site's tabs reload where they were
   (`RunBlueprintFresh.keepReloadJs`). A check's answer regenerates in the background only while the
@@ -149,12 +151,14 @@ def openCodeSite (s : State) (o : SiteOpen) (forced : Bool := false) : State × 
         else "No Verso blueprint: looking for a site generated from the compiled code…"),
       #[.io (.codeSiteCheck s.codeRoot), .redraw])
 
-/-- `AppMsg.codeSiteChecked`. -/
+/-- `AppMsg.codeSiteChecked`; `challenge?` is kept as `CodeSiteView.challengeSrc`. -/
 def codeSiteCheckedMsg (s : State) (root : System.FilePath) (verso : Bool)
-    (dir? : Option System.FilePath) (stale? : Option String) : State × Array Cmd :=
+    (dir? : Option System.FilePath) (stale? : Option String)
+    (challenge? : Option System.FilePath := none) : State × Array Cmd :=
   if root.toString != s.codeRoot.toString then (s, #[]) else
   let v := { s.codeView with checking := false, verso? := some verso,
-                             dir := (dir?.map (·.toString)).getD s.codeView.dir }
+                             dir := (dir?.map (·.toString)).getD s.codeView.dir,
+                             challengeSrc := (challenge?.map (·.toString)).getD "" }
   let s := s.withCode v
   match v.pending? with
   | some o =>
@@ -266,10 +270,14 @@ def codeSiteAfterTrust (s : State) : State × Array Cmd :=
   | none => (s, #[])
 
 /-- Whether the reducer's commands `cmds` save a file of the project at `root` that is not a Lean
-file (a Lean edit counts once it is built): a leanblueprint TeX file, a README, … . -/
+file (a Lean edit counts once it is built): a leanblueprint TeX file, a README, … ; or the
+project's Comparator challenge (`CodeSiteView.challengeSrc`), which no build of the default
+targets rebuilds and whose statements and verdict the headline shows. -/
 def savesStatementsSource (s : State) (cmds : Array Cmd) (root : String) : Bool :=
+  let challenge := s.codeView.challengeSrc
   let counts (p : String) : Bool :=
-    !p.endsWith ".lean" && !root.isEmpty && p.startsWith (root ++ "/")
+    !root.isEmpty && p.startsWith (root ++ "/") &&
+      (!p.endsWith ".lean" || (!challenge.isEmpty && p == challenge))
   if cmds.any (· matches .saveAll) then
     s.allDocs.any fun d => d.doc.dirty && counts d.doc.path.toString
   else cmds.any (· matches .save) && counts s.doc.path.toString
@@ -277,7 +285,8 @@ def savesStatementsSource (s : State) (cmds : Array Cmd) (root : String) : Bool 
 /-- Update hook: a root with a detected blueprint but no site is asked whether it is a Verso
 one (once, on a tick: the blueprint mirror is applied there); the end of a Lake build while the
 generated site is shown asks whether it is stale, and so does a save of a file of the project
-that is not a Lean file (`savesStatementsSource`: the informal statements' sources), with the same
+that is not a Lean file or is its Comparator challenge (`savesStatementsSource`: the informal
+statements' sources and the headline's), with the same
 debounce as a Verso blueprint's rebuild on save (`BpAuto.debounceMs`); a generation that waits for
 another one is asked again (`codeSiteRetryMs`). -/
 def codeSiteKick (s : State) (e : Ideil.Term.Event) (cmds : Array Cmd := #[]) :

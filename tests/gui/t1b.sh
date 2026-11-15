@@ -288,7 +288,8 @@ PY
       # from its build-time layout, a node view with Lean alone, its editor link and back, the probe's ego view and its
       # hop count, the search box finding the probe, a hover in its source excerpt; on the Rokicki copy an edit and a
       # Lake build make it
-      # stale, regenerate it and reload the page; a declaration's informal statement (from the Verso blueprint's
+      # stale, regenerate it and reload the page, and a saved edit of its Comparator challenge turns the headline's
+      # verdict to differs without a build; a declaration's informal statement (from the Verso blueprint's
       # manifest, the leanblueprint TeX, an attribute's docstring) beside its Lean side with its formulas typeset;
       # a restricted folder gets the trust prompt and no site. Each project
       # is an APFS clone of a built one, trusted (IDEIL_TRUST); `stmt` is a copy of tests/fixtures/codesite-stmt
