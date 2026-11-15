@@ -253,8 +253,8 @@ it takes about 1.5 ms of layout, 1.5 ms of composition and a swap (`IDEIL_GUI_LI
 each part), and the window follows the pointer at the display's refresh in nine intervals of ten.
 Three costs were removed for that: every cell write of the layout copied its whole row (a shared
 array; now {name}`Ideil.Term.Screen.set` writes in place), each text run and chrome operation was a
-hand-off (above), and raylib's single vertex buffer made the GPU wait at every rounded shape ({ref
-"arch-gui-render"}[Rendering]).
+hand-off (above), and raylib's single vertex buffer made the GPU wait at every rounded shape
+({ref "arch-gui-render"}[Rendering]).
 
 # Launch and the Bundle
 %%%
