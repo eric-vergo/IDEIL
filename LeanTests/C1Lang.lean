@@ -298,7 +298,10 @@ def run (check : Check) : IO Unit := do
      ["e.txt", "f.png"].all (Lang.ofPath · == .text)) ""
   -- 9. stub: a .md tab with the chrome, a click on the language item, TOML picked
   let st0 ← initialState #[fix / "sample.md"] "" 140 40
-  let st := { st0 with isGui := true, theme := Theme.gui, engineLabel := "engine: -" }
+  -- the test executable reads no hook, so `initialState` hides the status bar (the product's
+  -- default); this part is about the bar's language item: shown
+  let st := { st0 with isGui := true, theme := Theme.gui, engineLabel := "engine: -",
+                       prefs := { st0.prefs with statusBar := true } }
   let st := (st.withChrome (some "on")).ensureVisible
   check "C1 initialState: a Markdown tab" (st.cur.lang == .markdown && !st.cur.readOnly) ""
   let r ← Stub.new 140 40

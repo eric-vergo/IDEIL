@@ -51,8 +51,8 @@ at the same time.
 Opening again reuses the blueprint's tab.
 
 :::shot "blueprint" "A built Verso blueprint open in a web tab, the project's files in the Explorer"
-A blueprint open in a web tab: the site's own navigation on the left of the page, the toolbar
-with Lean, Open in Browser and Detach above it, and the status bar's `▤ blueprint` with the port.
+A blueprint open in a web tab: the site's own navigation on the left of the page, the slim row
+with the history buttons and Lean above it.
 :::
 
 {cmd}[Blueprint: Build and Serve] instead runs VersoBlueprint's own preview server
@@ -497,7 +497,14 @@ tag := "web-tabs"
 A web tab holds a web page in the app: a blueprint, this manual ({menu}[Help ▸ Documentation]), a
 documentation page ({cmd}[Go: Open Documentation]), or any address you give
 {cmd}[View: Open URL in Web View…] (a path opens as a local file, a bare host name gets
-`https://`). The toolbar above the page has:
+`https://`).
+
+On IDEiL's own pages (this manual, the bundled books, a blueprint, a site generated from code) the
+row above the page is slim: `◀` `▶` `⟳` on the left and *Lean* on the right, with no address and no
+breadcrumbs. *Open in Browser* and *Detach* are then in the {menu}[View] menu
+({menu}[Open Web Page in Browser], {menu}[Move Web Page to New Window]), the palette and the tab's
+right-click menu. Any other page, and an own page that failed to load, has the full toolbar with
+its address, so you always see where an outside page comes from. The full toolbar has:
 
 : `◀` `▶` `⟳`
 
@@ -505,12 +512,12 @@ documentation page ({cmd}[Go: Open Documentation]), or any address you give
 
 : The address
 
-  Where the page is. A page of IDEiL's own sites (this manual, a blueprint) shows just its path in
-  the site: `/` for the first page, `/Chapter-One/`, `/Dependency-Graph/#node=…`, with its escapes
+  Where the page is. A page of IDEiL's own sites shown with the full toolbar (one that failed to
+  load) shows just its path in the site: `/` for the first page, `/Chapter-One/`, `/Dependency-Graph/#node=…`, with its escapes
   decoded (`/It's ü dir/` rather than `/It%27s%20%C3%BC%20dir/`; the query after `?` is left as it
   is, and so is a part that would decode to an invisible control character or one that reverses
-  the text's direction). The messages in the status bar (*Opening …*, *Cannot load …*, *Blueprint
-  served at /*) name these pages the same way. Any other page shows its whole address (`https://…`,
+  the text's direction). The messages (*Opening …*, *Cannot load …*, *Blueprint served at /*) name these
+  pages the same way. Any other page shows its whole address (`https://…`,
   `file:///…`). After a failed load it is shown with a warning sign, and reload tries again. *Open
   in Browser* always uses the page's full address.
 
@@ -524,7 +531,8 @@ documentation page ({cmd}[Go: Open Documentation]), or any address you give
 
 : Open in Browser
 
-  Opens the page in your web browser.
+  Opens the page in your web browser ({cmd}[View: Open Web Page in Browser], also on the tab's
+  menu).
 
 : ⧉ Detach
 

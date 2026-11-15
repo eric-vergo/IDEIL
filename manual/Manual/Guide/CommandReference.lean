@@ -120,6 +120,11 @@ tag := "commands-window"
   * —
   * app only
   * {ref "scrollbars"}[Scrollbars]
+* * {cmd}[View: Toggle Status Bar Visibility]
+  * {menu}[View ▸ Status Bar]
+  * —
+  * —
+  * {ref "status-bar"}[The Status Bar]
 * * {cmd}[View: Toggle Smooth Scrolling]
   * —
   * —
@@ -751,6 +756,11 @@ tag := "commands-blueprint"
   * —
   * —
   * {ref "blueprint-ready"}[Ready to Prove]
+* * {cmd}[View: Open Web Page in Browser]
+  * {menu}[View ▸ Open Web Page in Browser]
+  * —
+  * app only
+  * {ref "web-tabs"}[Web Tabs]
 * * {cmd}[View: Move Web Page to New Window]
   * {menu}[View ▸ Move Web Page to New Window]
   * —
@@ -1117,6 +1127,7 @@ same menus and entries, without the app-only ones).
   * {menu}[Error Lens]: {cmd}[View: Toggle Error Lens]
   * {menu}[Unicode Abbreviations]: {cmd}[Toggle Unicode Abbreviations]
   * {menu}[Scrollbars]: {cmd}[View: Toggle Scrollbars]
+  * {menu}[Status Bar]: {cmd}[View: Toggle Status Bar Visibility]
   * {menu}[Color Theme…]: {cmd}[Preferences: Color Theme…]
   * {menu}[Color Theme Editor]: {cmd}[Preferences: Color Theme Editor]
   * {menu}[Save Theme]: {cmd}[Preferences: Save Theme]
@@ -1148,6 +1159,7 @@ same menus and entries, without the app-only ones).
   * {menu}[Open to the Side]: {cmd}[View: Open to the Side]
   * {menu}[Open URL in Web View…]: {cmd}[View: Open URL in Web View…]
   * {menu}[Close Web View]: {cmd}[View: Close Web View]
+  * {menu}[Open Web Page in Browser]: {cmd}[View: Open Web Page in Browser]
   * {menu}[Move Web Page to New Window]: {cmd}[View: Move Web Page to New Window]
   * {menu}[Dock Web Page]: {cmd}[View: Dock Web Page]
   * {menu}[Redraw Screen]: {cmd}[Redraw Screen] (terminal only)

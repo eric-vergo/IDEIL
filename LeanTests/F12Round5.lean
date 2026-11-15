@@ -258,9 +258,9 @@ def smallOnes (check : Check) : IO Unit := do
   check "QA8-102 the drawn sidebar says no `unavailable` on the web tab"
     (!(List.range 40).any fun r => ((scr.rowText r).splitOn "symbols unavailable").length > 1) ""
   let titles := (ContextMenu.forWebTab 1 true true).map (·.title)
-  check "QA8-108 the web tab menu: tab rows and Move to New Window, no file rows"
+  check "QA8-108 the web tab menu: tab rows, Open in Browser and Move to New Window, no file rows"
     (titles == #["Close", "Close Others", "Open to the Side", "Move to Other Group",
-      "Move to New Window"]) s!"{titles}"
+      "Open in Browser", "Move to New Window"]) s!"{titles}"
   -- the tab bar's right press on the web tab uses it
   let l := layout w
   let some (i, _) := (List.range l.tabBar.w).findSome? fun c =>

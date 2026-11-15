@@ -40,11 +40,11 @@ namespace State
 -- `identAt` lives in `RunNav.lean` (`renameCmd` uses it too)
 
 /-- View: Toggle Status Bar Visibility: the status bar shown or hidden (`LayoutPrefs.statusBar`;
-the UI config saves the choice as `statusBarVisible`), the editor kept in view in the rows it
-gains or loses. While it is hidden each Lean tab shows its check state (`TabCheck`). -/
+the UI config saves the choice as `statusBarVisible`); the scroll stays where it was (clamped to the
+rows the editor now has), as VS Code's layout change leaves the editor's scroll. While it is hidden each Lean tab shows its check state (`TabCheck`). -/
 def toggleStatusBar (s : State) : State :=
   let on := !s.prefs.statusBar
-  let s := { s with prefs := { s.prefs with statusBar := on } }.ensureVisible
+  let s := { s with prefs := { s.prefs with statusBar := on } }.clampScroll
   s.withMessage (if on then "Status bar shown" else
     "Status bar hidden: each Lean tab shows its check state (View > Status Bar shows the bar)")
 

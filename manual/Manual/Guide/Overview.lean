@@ -52,8 +52,9 @@ From left to right, an IDEiL window holds:
   files), *References*, the Comparator *Audit*, the Lean *Scratchpad* and the project's
   *Sorries*.
 
-At the top is the command bar with the file's path and the command palette; at the bottom, the
-status bar with the cursor position, the language, the engine's state and the diagnostics count.
+At the top is the command bar with the file's path and the command palette. The status bar, with
+the cursor position, the language, the engine's state and the diagnostics count, is hidden until
+{menu}[View ▸ Status Bar] shows it; meanwhile each Lean tab shows its file's check state.
 Everything in the window can be reached with the mouse, from the menus and from the
 keyboard.
 

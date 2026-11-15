@@ -120,15 +120,21 @@ def behaviour (check : Check) : IO Unit := do
   let (d2, _) := evs d [ev "done" (base ++ "Architecture/Web/#tabs") w.id]
   let d2 := d2.prepareFrame
   let row := toolbarRow d2
-  check "location (cells): the manual's page shows its path in the site, no token"
-    ((row.splitOn "/Architecture/Web/#tabs").length > 1 &&
+  -- the slim row of IDEiL's own sites shows no address at all; the full toolbar of the same page
+  -- after a failed load shows its path in the site
+  check "location (cells): the manual's page: the slim row, no address, no token"
+    ((row.splitOn "/Architecture/Web/#tabs").length == 1 &&
       (row.splitOn "0123456789abcdef").length == 1) row
-  let ts := pxTexts d2
-  check "location (pixels): the same in the pixel toolbar"
+  let failedOf (st : State) : State := match st.curWeb? with
+    | some w => (st.setWebTab { w with failed := true }).prepareFrame
+    | none => st
+  let ts := pxTexts (failedOf d2)
+  check "location (pixels): a failed own page shows its path in the site, no token"
     (ts.any (· == "/Architecture/Web/#tabs") && !ts.any (·.contains "0123456789abcdef")) s!"{ts}"
   let (dr, _) := evs d [ev "done" base w.id]
-  check "location: the site's first page shows /" ((pxTexts dr.prepareFrame).any (· == "/"))
-    s!"{pxTexts dr.prepareFrame}"
+  check "location: the site's first page shows / (failed, the full toolbar)"
+    ((pxTexts (failedOf dr.prepareFrame)).any (· == "/"))
+    s!"{pxTexts (failedOf dr.prepareFrame)}"
   let some w2 := d2.curWeb? | return
   let (_, cb) := d2.webAction w2 .browser
   check "location: Open in Browser gets the real address, token and all"
@@ -145,8 +151,9 @@ def behaviour (check : Check) : IO Unit := do
   let bp := { px with blueprint := b0, site := { px.site with pending? := some {} } }
   let (b1, _) := bp.siteServedMsg "/w/_out/site" (some base) ""
   let (b1, _) := evs b1 [ev "done" (base ++ "Chapter-One/") ((b1.curWeb?.map (·.id)).getD 1)]
-  check "location: a blueprint page shows its path in the site"
-    ((pxTexts b1.prepareFrame).any (· == "/Chapter-One/")) s!"{pxTexts b1.prepareFrame}"
+  check "location: a blueprint page shows its path in the site (failed, the full toolbar)"
+    ((pxTexts (failedOf b1.prepareFrame)).any (· == "/Chapter-One/"))
+    s!"{pxTexts (failedOf b1.prepareFrame)}"
 
 /-- Part 3 (see the module doc). -/
 def model (check : Check) : IO Unit := do

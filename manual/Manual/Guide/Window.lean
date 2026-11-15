@@ -16,7 +16,8 @@ htmlSplit := .never
 
 IDEiL's window is laid out the way VS Code's is, so most of it will look familiar: a title row
 across the top, a narrow activity bar and the side bar on the left, the editor in the middle, the
-infoview on the right, the panel below and the status bar at the bottom. This chapter names the
+infoview on the right and the panel below; the status bar along the bottom is hidden until you ask
+for it ({menu}[View ▸ Status Bar]). This chapter names the
 parts, shows how to arrange them, and describes the tools that work everywhere: the command
 palette, the context menus, the dialogs and the notifications.
 
@@ -187,8 +188,30 @@ overflow menu, which IDEiL does not have.
 tag := "status-bar"
 %%%
 
-The bar along the bottom of the window shows the state of the file and of the tools that work on
-it. Every item is also a button:
+IDEiL hides the status bar unless you ask for it: {menu}[View ▸ Status Bar], or
+{cmd}[View: Toggle Status Bar Visibility] in the palette, shows it, and the same command hides it
+again. The choice is kept in your settings (`statusBarVisible`, VS Code's
+`workbench.statusBar.visible`); a settings file without that line, such as one an earlier version
+wrote, keeps the bar hidden. VS Code shows its status bar by default; IDEiL keeps the window quieter.
+The terminal UI follows the same setting and gives the freed row to the editor.
+
+While the bar is hidden, nothing it showed is lost:
+
+* Each Lean file's tab shows its check state after its name: a count in the error colour (and the
+  name in that colour) when it has errors, in the warning colour when it has only warnings, `✓`
+  when it checked clean, `⟳` while it is checked, a slashed circle when its engine stopped, a shield
+  in restricted mode, and a lock on a read-only file. Resting the pointer on the tab shows the state
+  in words with the engine, kernel and checker items and the engine's workers and their memory. In
+  the terminal UI the tab bar shows the same marks (`⊗2`, `⚠1`, `✓`, `⟳`, `✗`, `⊘`, `RO`), and with
+  one file the message line shows the mark beside the {kbd}[F1] hint.
+* Messages appear as notifications at the lower right (on the message line in the terminal UI).
+* The problems of every file are in {menu}[View ▸ Problems]; the branch is in the Source Control
+  button's hover and the {menu}[Git] menu; the sorry count in {menu}[Blueprint ▸ Sorry Tracker]; the
+  language in {cmd}[Change Language Mode]; the engine's workers in
+  {cmd}[Lean: Show Engine Workers]; restricted mode also shows its banner under the title row.
+* The cursor position, the indentation, the encoding and the line ending are shown only on the bar.
+
+The bar shows the state of the file and of the tools that work on it. Every item is also a button:
 
 : `⑂ main`
 
