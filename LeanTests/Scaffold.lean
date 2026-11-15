@@ -140,7 +140,8 @@ def textChecks (check : Check) : IO Unit := do
 /-- Site data with a hostile module name, a module that cannot be imported, a private
 declaration and hostile docstrings. -/
 def siteData : Json :=
-  let decl (n kind : String) (doc? : Option String) (priv := false) (uses : Array (String × String) := #[])
+  let decl (n kind : String) (doc? : Option String) (priv := false)
+      (uses : Array (String × String) := #[])
       (stmt? : Option (String × Option String) := none) : Json :=
     Json.mkObj ([("name", Json.str n), ("kind", Json.str kind), ("isPrivate", Json.bool priv),
       ("uses", Json.arr (uses.map fun (u, k) => Json.mkObj [("name", u), ("kind", k)]))] ++
@@ -179,7 +180,8 @@ def planChecks (check : Check) : IO Unit := do
     s!"{files.map (·.1)} {skipped}"
   check "create from code: nodes link their declarations, theorems get proofs, uses are labels"
     (ch.contains ":::definition \"Proj_double\" (lean := \"Proj.double\")" &&
-      ch.contains ":::theorem \"Proj_double_eq\" (lean := \"Proj.double_eq\") (uses := \"Proj_double\")" &&
+      ch.contains (":::theorem \"Proj_double_eq\" (lean := \"Proj.double_eq\") " ++
+        "(uses := \"Proj_double\")") &&
       ch.contains ":::proof \"Proj_double_eq\"\nBy `rfl`\\." &&
       ch.contains "Doubling $`2n = n + n`\\." && ch.contains "import «Proj».«Basic»" &&
       -- the docstring's hostile lines stay text on one line
@@ -200,7 +202,8 @@ def planChecks (check : Check) : IO Unit := do
   let .ok m := Json.parse (file "lake-manifest.json") | check "create from code: manifest" false ""
   let pk := (m.getObjValAs? (Array Json) "packages").toOption.getD #[]
   let nameIs (n : String) (e : Json) := (e.getObjValAs? String "name").toOption == some n
-  let dirOf (n : String) := (pk.find? (nameIs n)).bind fun e => (e.getObjValAs? String "dir").toOption
+  let dirOf (n : String) :=
+    (pk.find? (nameIs n)).bind fun e => (e.getObjValAs? String "dir").toOption
   let gen := ((Json.parse generatorManifest).toOption.bind fun g =>
     (g.getObjValAs? (Array Json) "packages").toOption).getD #[]
   check "create from code: the manifest takes the project by path, its packages where it keeps \

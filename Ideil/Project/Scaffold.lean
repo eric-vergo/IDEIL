@@ -219,7 +219,8 @@ private declarations left out. -/
 def modulesOf (data : Json) : Except String (Array Module × Nat) := do
   unless strField? data "format" == some CodeSite.formatTag do
     throw s!"the site data is not {CodeSite.formatTag}"
-  let mods ← (data.getObjValAs? (Array Json) "modules").mapError (fun _ => "the site data has no modules")
+  let mods ← (data.getObjValAs? (Array Json) "modules").mapError
+    (fun _ => "the site data has no modules")
   let mut out : Array Module := #[]
   let mut privates := 0
   for m in mods do
@@ -246,7 +247,8 @@ def modulesOf (data : Json) : Except String (Array Module × Nat) := do
 structure Project where
   /-- The package name in the project's `lake-manifest.json` (`name`). -/
   package : String
-  /-- The project's own Lake manifest (`lake-manifest.json`), whose packages the blueprint reuses. -/
+  /-- The project's own Lake manifest (`lake-manifest.json`), whose packages the blueprint
+  reuses. -/
   manifest : Json
   /-- The project's toolchain line (`lean-toolchain`). -/
   toolchain : String
@@ -258,7 +260,8 @@ structure Project where
 /-- The Lean name of the blueprint's library: the package name's ASCII letters and digits, each
 word capitalised, then `Blueprint` (`CodeBlueprint` when that leaves nothing). -/
 def libraryOf (package : String) : String :=
-  let words := package.splitToList (fun c => !(c.isAlphanum && c.toNat < 128)) |>.filter (!·.isEmpty)
+  let words := package.splitToList (fun c => !(c.isAlphanum && c.toNat < 128))
+    |>.filter (!·.isEmpty)
   let base := String.join (words.map String.capitalize)
   let base := if base.toList.head?.any Char.isAlpha then base else "Code" ++ base
   base ++ "Blueprint"
@@ -274,7 +277,8 @@ def nodeOf (labels : Std.HashMap String String) (label : String) (d : Decl) : Ar
     | some md => (paragraphsOf md).toList.intersperse "" |>.toArray
     | none => #[]
   let body := if body.isEmpty then #[textOf "Statement to be written."] else body
-  let node := #[s!":::{directive} {litOf label} (lean := {litOf d.name}){usesOpt d.statementUses}"] ++
+  let opener := s!":::{directive} {litOf label} (lean := {litOf d.name}){usesOpt d.statementUses}"
+  let node := #[opener] ++
     body ++ #[":::"]
   if d.kind != "theorem" then node
   else
@@ -317,7 +321,8 @@ def plan (p : Project) (mods : Array Module) (privates : Nat) :
   for ((m, imp), k) in kept.zipIdx do
     let chapter := s!"{lib}.Chapter{k + 1}"
     includes := includes.push chapter
-    let nodes := m.decls.toList.map fun d => String.intercalate "\n" (nodeOf labels (labels.getD d.name "") d).toList
+    let nodes := m.decls.toList.map fun d =>
+      String.intercalate "\n" (nodeOf labels (labels.getD d.name "") d).toList
     let text := headerOf #[imp] ++ s!"#doc (Manual) {litOf (textOf m.name)} =>\n\n" ++
       String.intercalate "\n\n" nodes ++ "\n"
     files := files.push (s!"{lib}/Chapter{k + 1}.lean", text)
@@ -420,7 +425,8 @@ package name. -/
 def projectOf (root : FilePath) : IO (Except String Project) := do
   let some text ← ConfigDir.readText? (root / "lake-manifest.json") ConfigDir.dataCap
     | return .error "the project has no lake-manifest.json (build it once with Lake)"
-  let .ok manifest := JsonCap.parse text | return .error "the project's lake-manifest.json cannot be read"
+  let .ok manifest := JsonCap.parse text
+    | return .error "the project's lake-manifest.json cannot be read"
   let some package := strField? manifest "name"
     | return .error "the project's lake-manifest.json names no package"
   let toolchain := (← ConfigDir.readText? (root / "lean-toolchain")).getD ""
