@@ -307,11 +307,12 @@ def openFolderButton : String := "[Open Folder…]"
 /-- Draw into the sidebar rect: the rows, then the border column on the right. `dirty` and
 `openPaths` are absolute normalised paths; `active` is the active document. A file with a git
 mark (`git`: its letter and style) shows its name in the mark's colour, a folder holding changes
-(`gitDir`) its name and its `•` in `dirFg`, except on the selected row. -/
+(`gitDir`: its colour, its most important child's) its name and its `•` in that colour, except on
+the selected row. -/
 def draw (scr : Screen) (t : FileTree) (th : Theme) (rc : Rect) (dirty : Array System.FilePath)
     (active : Option System.FilePath) (focused : Bool) (glyph : Char := '│')
     (git : System.FilePath → Option (Char × Style) := fun _ => none)
-    (gitDir : System.FilePath → Bool := fun _ => false) (dirFg : Color := th.dim.fg) :
+    (gitDir : System.FilePath → Option Color := fun _ => none) :
     Screen := Id.run do
   if rc.isEmpty then return scr
   let mut scr := scr
@@ -347,7 +348,7 @@ def draw (scr : Screen) (t : FileTree) (th : Theme) (rc : Rect) (dirty : Array S
       -- the git mark (` M`, in its style) before `●`; a directory with marks below: ` •`
       let g : Option (Char × Style) := match git n.path with
         | some gm => some gm
-        | none => if n.isDir && gitDir n.path then some ('•', { fg := dirFg }) else none
+        | none => if n.isDir then (gitDir n.path).map fun c => ('•', { fg := c }) else none
       let gsuf := match g with | some (c, _) => s!" {c}" | none => ""
       let room := inner - min inner (Ideil.Term.listWidth pre.toList + mark.length + gsuf.length)
       let shown := pre ++ ellipsize n.name room

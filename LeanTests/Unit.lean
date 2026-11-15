@@ -3313,6 +3313,19 @@ def run (r : IO.Ref Result) : IO Unit := do
     "/r" == none)
   check r "U6: dirsOf" (Git.dirsOf "/r" #["/r/a/b/c.lean", "/r/d.lean"] ==
     #[("/r/a" : System.FilePath), "/r/a/b"])
+  -- a folder takes its most important child's mark: conflict, deleted, modified, added, untracked
+  let dm := Git.dirMarksOf "/r" #[("/r/a/b.lean", .modified), ("/r/a/c.lean", .conflict),
+    ("/r/x/y.lean", .untracked), ("/r/x/z.lean", .added), ("/r/m/n.lean", .modified),
+    ("/r/m/o.lean", .deleted), ("/r/a/q/r.lean", .added)]
+  let markAt (d : String) : Option GitMark := (dm.find? (·.1 == ⟨d⟩)).map (·.2)
+  check r "U6: dirMarksOf: each folder its most important child's mark (VS Code's precedence)"
+    (markAt "/r/a" == some .conflict && markAt "/r/x" == some .added &&
+      markAt "/r/m" == some .deleted && markAt "/r/a/q" == some .added && dm.size == 4)
+  let gs : GitState := { dirs := #["/r/a", "/r/b"], dirMarks := #[("/r/a", .added)] }
+  check r "U6: dirFg?: the child's colour, else the modified colour, none without changes"
+    (gs.dirFg? Theme.dark "/r/a" == some (GitMark.added.treeFg Theme.dark) &&
+      gs.dirFg? Theme.dark "/r/b" == some (GitMark.dirFg Theme.dark) &&
+      gs.dirFg? Theme.dark "/r/c" == none)
   -- status bar: ` | ⑂ main` only when everything fits (dropped first)
   let sb : State :=
     { (State.ofDoc { doc := { path := "a.lean" } } 80 24) with git := { branch := "main" } }
@@ -3330,7 +3343,7 @@ def run (r : IO.Ref Result) : IO Unit := do
   let gitOf := fun (p : System.FilePath) => if p == "/r/a.lean" then
     some ('M', Theme.dark.gitModified) else none
   let scrT := FileTree.draw (Screen.blank 20 5) tr Theme.dark ⟨0, 0, 20, 5⟩ #["/r/a.lean"] none
-    false '│' gitOf (· == "/r/d")
+    false '│' gitOf (fun p => if p == "/r/d" then some Theme.dark.dim.fg else none)
   check r
     s!"U6: tree \
     suffix {scrT.rowText 2}|{scrT.rowText 3}|{repr (scrT.get 2 12).style}|{repr (scrT.get 1 8)}"

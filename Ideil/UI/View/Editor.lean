@@ -162,9 +162,9 @@ outlined in the GUI), 10. pending abbreviation underline (`State.pendingAbbrev?`
 underline, and error/warning set the fg to the `std` severity colour (info keeps a token fg), 12. a
 bidirectional or invisible character (`Ideil.Core.Invisible`): its marker in the warning colour,
 boxed with pixel chrome. Without frame data (no `prepareFrame` since the last edit) layers 3-4 are
-skipped. In the GUI the cursor line of the focused group is outlined in `editor.currentLineBorder`
-while nothing is selected, by four 1 point edges that never cover the text's glyphs (the left one in
-the gutter's last point). -/
+skipped. In the GUI the cursor line is outlined in `editor.currentLineBorder` while nothing is
+selected, by four 1 point edges, the left one on the text's left edge as VS Code's; in the unfocused
+group of a split only for a theme without a line background, as VS Code draws it there. -/
 private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (fr : EditorFrame)
     (r line : Nat) : Screen :=
   Id.run do
@@ -371,7 +371,7 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (fr : EditorF
             if s.pxGeom.isSome then
               scr := { scr with decos := scr.decos.push (.box x y 1 1 (th.diag .warning).fg) }
             pure (Invisible.marker k)
-          | none => pure (Screen.safeChar glyph)
+          | none => pure (if s.isGui then Screen.guiCellChar glyph else Screen.safeChar glyph)
         -- x advances by the cell width: a wide glyph and its continuation share the
         -- style (so an underline covers both), a zero-width mark is dropped, a wide glyph
         -- that does not fit before the right edge shows as a space
@@ -430,19 +430,16 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (fr : EditorF
   -- the GUI's outline of the focused group's cursor line while nothing is selected (VS Code's
   -- `current-line-exact`) in `editor.currentLineBorder`; a theme that leaves it unset (VS Code's
   -- presets that give the line a background) draws it in the colour of the cells under each edge.
-  -- VS Code draws it under the text; the cells here are drawn opaque, so it keeps off the glyphs
-  -- instead: its left edge is the gutter's last point, its other edges the line's outer points
-  -- A background left at `.default` is resolved to the colour the backend draws there first: a
-  -- decoration at `.default` would be painted in the decoration line's colour instead
-  if s.isGui && line == cur.line && s.selection?.isNone && !s.drawingOther && w > 0 then
+  -- Its edges are the line's outer points, the left one on the text's left edge as VS Code's.
+  -- In the unfocused group of a split it is drawn for a theme without a line background only, as
+  -- VS Code draws it there. A background left at `.default` is resolved to the colour the backend
+  -- draws there first: a decoration at `.default` would be painted in the decoration line's colour
+  if s.isGui && line == cur.line && s.selection?.isNone && w > 0 &&
+      (!s.drawingOther || th.currentLineBg == .default) then
     let edge := th.fgOr .currentLineBorder (ThemePalette.solidBg th base.bg)
-    let left : Deco :=
-      if l.gutter.w > 0 && l.gutter.x + l.gutter.w == l.text.x then
-        let gbg := ThemePalette.solidBg th (scr.get y (l.text.x - 1)).style.bg
-        .vline (l.text.x - 1) y 1 .right (th.fgOr .currentLineBorder gbg)
-      else .vline l.text.x y 1 .left edge
     scr := { scr with decos := scr.decos ++ #[.hline y l.text.x w .top edge,
-      .hline y l.text.x w .bottom edge, left, .vline (l.text.x + w - 1) y 1 .right edge] }
+      .hline y l.text.x w .bottom edge, .vline l.text.x y 1 .left edge,
+      .vline (l.text.x + w - 1) y 1 .right edge] }
   -- the error lens after the text (never on a `»` row)
   scr := drawLens scr s line y x right base.bg (w > 1 && m.cells > w) w
   if w > 1 && m.cells > w then

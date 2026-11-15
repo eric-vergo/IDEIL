@@ -108,7 +108,7 @@ def findNarrow (check : Check) : IO Unit := do
       PxFind.fit 378 == { w := 257, count := false, controls := true } &&
       PxFind.fit 329 == { w := 257, count := false, controls := true } &&
       PxFind.fit 328 == { w := 170, count := false, controls := false } &&
-      PxFind.fit 150 == { w := 136, count := false, controls := false }) ""
+      PxFind.fit 150 == { w := 170, count := false, controls := false }) ""
   -- one group at every width from 300 to 1440 points: the widget and its buttons inside the editor
   let mut bad : Array Nat := #[]
   for i in [0:58] do
@@ -118,6 +118,21 @@ def findNarrow (check : Check) : IO Unit := do
     if !findInside s1 then bad := bad.push w
   check "find: the widget and its buttons inside the editor at every window width (with replace)"
     bad.isEmpty s!"{bad}"
+  -- an editor narrower than the collapsed widget (the window's own layout with its editor tile
+  -- 150 points wide): the widget runs past the editor's left and is cut there, its hits too
+  let (sn, _) := update (V3Chrome.guiDocs 1280 800 #["/w/a.lean"]) (.app (.command .find))
+  let l0 := layout sn
+  let edn : PxRect := ⟨600, 40, 150, 600⟩
+  let ln := { l0 with px := l0.px.map fun p => { p with editor := edn, tiles := #[] } }
+  let vm? := (PxFind.frame? sn).map (·.1)
+  let hs := (vm?.map fun vm => PxFind.hits vm ln).getD #[]
+  let box := hs.get? .box
+  let ops := (vm?.map fun vm => PxFind.ops vm sn hs).getD #[]
+  let lay := vm?.bind fun vm => PxFind.layer vm ln hs
+  check "find: in an editor narrower than the widget it runs past the editor's left, cut by it"
+    (box.any (·.x < edn.x) && ops.back? == some .unclip &&
+      lay.isSome && (PxFind.cutTo edn (box.getD edn)).any (·.x == edn.x))
+    s!"editor {(edn.x, edn.w)} box {box.map fun b => (b.x, b.w)}"
   -- the flow's case: two groups and the infoview at 1280 × 800, the right group focused
   let base := V3Chrome.guiDocs 1280 800 #["/w/a.lean", "/w/b.lean", "/w/c.lean"]
   let s := R6B5aHit.run1 (R6B5aHit.run1 base .toggleInfoview) .splitEditor
@@ -130,10 +145,10 @@ def findNarrow (check : Check) : IO Unit := do
   let some s2 ← tap 1280 800 s1 "find.close" | check "tap shell" false ""; return
   check "find: a press on the widget's × in the narrow group closes it" s2.find?.isNone ""
 
-/-- The cursor line's outline never covers the text's glyphs (VS Code draws it under the text): in
-the GUI frame its left edge is in the gutter, left of the first text cell, and no edge reaches into
-the first text cell but the line's top and bottom points; with the border unset (Dark 2026) every
-edge has the colour of the cells it lies on, and with Dark Modern's border the edges are in it. -/
+/-- The cursor line's outline sits on the text's edge as VS Code's: in the GUI frame its left edge
+is the first text cell's left point, and no edge reaches further into the first text cell than
+that point and the line's top and bottom points; with the border unset (Dark 2026) every edge has
+the colour of the cells it lies on, and with Dark Modern's border the edges are in it. -/
 def lineOutline (check : Check) : IO Unit := do
   for (key, sp) in #[("Dark 2026", ThemeSpec.dark2026), ("Dark Modern", ThemeSpec.darkModern)] do
     let s := V3Chrome.guiDocs 1280 800 #["/w/a.lean"]
@@ -151,12 +166,12 @@ def lineOutline (check : Check) : IO Unit := do
     let (cx, cy) := p.cellPt pts l.text.x y
     let cw := p.geom.cellW / 100
     let ch := p.geom.cellH / 100
-    -- the first text cell's inside, less its top and bottom point
-    let inner : PxRect := ⟨cx, cy + 1, cw, ch - min ch 2⟩
+    -- the first text cell's inside, less its left, top and bottom point
+    let inner : PxRect := ⟨cx + 1, cy + 1, cw - min cw 1, ch - min ch 2⟩
     let overlaps := rects.filter fun (x, y, w, h) =>
       x < inner.x + inner.w && inner.x < x + w && y < inner.y + inner.h && inner.y < y + h
-    check s!"outline {key}: four edges, the left one left of the text, none inside the first cell"
-      (ds.size == 4 && rects.size == 4 && rects.any (fun (x, _, w, h) => h > 1 && x + w ≤ tx) &&
+    check s!"outline {key}: four edges, the left one on the text's left edge, none further in"
+      (ds.size == 4 && rects.size == 4 && rects.any (fun (x, _, _, h) => h > 1 && x == tx) &&
         overlaps.isEmpty) s!"{rects} text {tx} inner {(inner.x, inner.y, inner.w, inner.h)}"
     let colours := ds.map fun
       | .hline _ _ _ _ c _ => c | .vline _ _ _ _ c _ => c | _ => .default
@@ -164,11 +179,23 @@ def lineOutline (check : Check) : IO Unit := do
     let cellBg (c r : Nat) : Color :=
       match (scr.get r c).style.bg with | .default => s.theme.editor.bg | b => b
     let ok := if border == .default then
-        colours == #[cellBg l.text.x y, cellBg l.text.x y, cellBg (l.text.x - 1) y,
-          cellBg l.text.x y]
+        colours == #[cellBg l.text.x y, cellBg l.text.x y, cellBg l.text.x y, cellBg l.text.x y]
       else colours.all (· == border)
     check s!"outline {key}: the edges' colours (the cells' under an unset border, else the border)"
       ok s!"{reprStr colours} border {reprStr border}"
+
+/-- The cursor line's outline in the unfocused group of a split, as VS Code: drawn there for a
+theme without a line background (Dark Modern, its border), in both groups. -/
+def otherGroupOutline (check : Check) : IO Unit := do
+  let base := V3Chrome.guiDocs 1280 800 #["/w/a.lean", "/w/b.lean"]
+  let s := R6B5aHit.run1 base .splitEditor
+  let s := s.setTheme ThemeSpec.darkModern
+  let border := (ThemeSpec.darkModern.get .currentLineBorder).fg
+  let scr := render s s.cols s.rows
+  let tops := scr.decos.filter fun
+    | .hline _ _ _ .top c _ => c == border | _ => false
+  check "outline: in a split, the unfocused group's cursor line is outlined too (Dark Modern)"
+    (s.theme.currentLineBg == .default && border != .default && tops.size == 2) s!"{tops.size}"
 
 /-- The OUTLINE section does not follow the cursor, as VS Code's Outline view by default (Follow
 Cursor off): the cursor moved to the last symbol leaves it at the top, and the cursor moved after a
@@ -237,8 +264,11 @@ def trackJump (check : Check) : IO Unit := do
     (s2.scrollLine > s3.scrollLine && s3.scrollLine > 0 && s2.drag.isNone)
     s!"{s3.scrollLine} → {s2.scrollLine}"
 
-/-- A C1 control character (U+0080 to U+009F) in the editor's text shows as U+FFFD, as in the
-terminal UI and in names (`Screen.safeChar`), in the GUI editor's cells. -/
+/-- C1 control characters (U+0080 to U+009F) in the editor's text: in the GUI's cells only U+0085
+shows as U+FFFD and the others are drawn as the font draws them, as VS Code's editor
+(`Screen.guiCellChar`); the terminal UI shows every one as U+FFFD (`Screen.safeChar`: raw, a C1
+control would reach the host terminal as a control sequence), and bidirectional controls stay
+marked in both. -/
 def c1InText (check : Check) : IO Unit := do
   let line := "def s_c1 : String := \"a\u0080b\u0085c\u009Bd\u009Fe\""
   let s := V3Chrome.guiDocs 1280 800 #["/w/c1.lean"]
@@ -247,9 +277,19 @@ def c1InText (check : Check) : IO Unit := do
   let l := layout s
   let row := (scr.cells.getD l.text.y #[]).extract l.text.x (l.text.x + 40)
   let shown := String.ofList (row.toList.map (·.ch))
-  check "C1 controls in the GUI editor's cells show U+FFFD (no raw C1 code point)"
-    ((shown.splitOn "a\uFFFDb\uFFFDc\uFFFDd\uFFFDe").length > 1 &&
-      !shown.any fun c => 0x80 ≤ c.toNat && c.toNat < 0xA0) shown.quote
+  check "C1 controls in the GUI editor's cells: U+0085 as U+FFFD, the others as VS Code draws them"
+    ((shown.splitOn "a\u0080b\uFFFDc\u009Bd\u009Fe").length > 1) shown.quote
+  let tdoc : EditorDoc := { buf := Buffer.ofString (line ++ "\u202E") }
+  let t : State := { docs := #[tdoc], cols := 100, rows := 20 }
+  let ts := render t t.cols t.rows
+  let tl := layout t
+  let trow := String.ofList (((ts.cells.getD tl.text.y #[]).extract tl.text.x
+    (tl.text.x + 60)).toList.map (·.ch))
+  check "C1 controls in the terminal UI's cells: every one as U+FFFD, no raw C1 code point"
+    ((trow.splitOn "a\uFFFDb\uFFFDc\uFFFDd\uFFFDe").length > 1 &&
+      !trow.any fun c => 0x80 ≤ c.toNat && c.toNat < 0xA0) trow.quote
+  check "C1 controls: a bidirectional control stays marked in both front ends"
+    (!trow.contains '\u202E' && Screen.guiCellChar '\u202E' != '\u202E') trow.quote
 
 /-- Every Unicode space other than U+0020 that VS Code's invisible-character highlight boxes shows
 as `␣` in the GUI's pixel chrome, where file names are drawn (a hair space was a point wide, so
@@ -279,6 +319,7 @@ def run (check : Check) : IO Unit := do
   promptOutsidePress check
   findNarrow check
   lineOutline check
+  otherGroupOutline check
   outlineStays check
   trackJump check
   c1InText check
