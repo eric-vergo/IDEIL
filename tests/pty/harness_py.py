@@ -793,8 +793,9 @@ class Scenario:
             f.write(unescape(content))
 
     def do_open(self, arg):
-        """open <path>... [COLSxROWS]  (default 80x24; waits for the status bar; several
-        paths open one tab each; a lone `-` path: no file argument)"""
+        """open <path>... [COLSxROWS]  (default 80x24; waits for the status bar, or with the bar
+        hidden for the message line's F1 hint; several paths open one tab each; a lone `-` path: no
+        file argument)"""
         parts = arg.split()
         cols, rows = 80, 24
         if len(parts) > 1 and re.fullmatch(r"\d+[xX]\d+", parts[-1]):
@@ -805,7 +806,7 @@ class Scenario:
         paths = [] if parts == ["-"] else [self.subst(p) for p in parts]
         self.app = App(paths if len(paths) != 1 else paths[0], cols, rows, env=dict(self.env) or None)
         self.apps.append(self.app)
-        self.app.wait_for(r"IDEiL  ", self.timeout)
+        self.app.wait_for(r"IDEiL  |F1 commands", self.timeout)
 
     def do_type(self, arg):
         """type <text with <Enter>-style tokens>  (WP4-W1: `$TMP` is substituted, for path prompts)"""

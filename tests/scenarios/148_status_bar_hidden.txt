@@ -1,0 +1,25 @@
+# The status bar hidden by default (the product's default; the harness keeps it on, so this
+# scenario removes the hook): a settings file written before `statusBarVisible` existed starts with
+# the bar hidden, the message line on the last row with the F1 hint; View: Toggle Status Bar
+# Visibility shows the bar; the quit writes `statusBarVisible = on`; the next start has the bar.
+env IDEIL_ENGINE=off
+unenv IDEIL_STATUS_BAR
+env IDEIL_CONFIG=$TMP/cfg
+write $TMP/cfg version = 1\nsidebar = off\n
+write $TMP/proj/A.lean def a := 1\n
+write $TMP/proj/B.lean def b := 2\n
+open $TMP/proj/A.lean 100x30
+expect_row 0 ^   1  def a := 1
+expect_row -1 F1 commands *$
+expect_not IDEiL  .*Ln 1, Col 1
+type <F1>View: Toggle Status Bar Visibility<Enter>
+expect_row -1 ^IDEiL  .*Ln 1, Col 1
+type <F1>View: Toggle Status Bar Visibility<Enter>
+expect Status bar hidden: each Lean tab shows its check state
+type <F1>View: Toggle Status Bar Visibility<Enter>
+expect_row -1 ^IDEiL  .*Ln 1, Col 1
+key C-q
+wait_exit 0
+run grep -qx 'statusBarVisible = on' cfg
+open $TMP/proj/A.lean 100x30
+expect_row -1 ^IDEiL  .*Ln 1, Col 1

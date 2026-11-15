@@ -23,6 +23,7 @@ theme
 th12_slots
 split
 chrome_v3
+status_bar
 web_view
 blueprint_build
 open_docs
