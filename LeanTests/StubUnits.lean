@@ -61,6 +61,7 @@ import LeanTests.JsonNesting
 import LeanTests.LargeFileChrome
 import LeanTests.Library
 import LeanTests.LibraryPointer
+import LeanTests.ListSliders
 import LeanTests.LocalHardening
 import LeanTests.LongLine
 import LeanTests.M1Dialogs
@@ -414,6 +415,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.JsonNesting.run ck  -- IDEiL's nesting cap on the JSON it reads from a project
   LeanTests.FolderArg.run ck  -- the folder argument as DIR/, DIR/., ./DIR: the same keys
   ScrollbarPoints.run ck  -- scroll bars by points; presses against what is drawn
+  LeanTests.ListSliders.run ck  -- one list slider model: quick pick, Library page, designer list
   LeanTests.DialogLayout.run ck  -- every pixel dialog's body wrapped whole, at both window sizes
   LeanTests.EngineItemSwitch.run ck  -- the engine item in the tick of a tab switch
   LeanTests.TestEntryPoints.run ck  -- every test module's run / timing is run by a gate
