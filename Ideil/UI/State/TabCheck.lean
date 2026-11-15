@@ -15,15 +15,20 @@ the count after it, `workbench.editor.decorations.colors` and `.badges`), with t
 has no item for (checking, the kernel's verdict pending, rejected or not given, checked, stopped,
 restricted) as one codicon in the same place.
 
-A tab never shows "all good" for something the status bar would have qualified: `passed` means
-elaborated without errors or warnings and every declaration accepted by a kernel (Lean's own,
-inline, or a lean4lean replay that passed), and no re-check that declined or failed.
+A tab never shows "all good" for something the status bar would have qualified, nor for a version
+of its text the engine has not reported on: `passed` means that the engine reported this
+document's current text (its `EditorDoc.editGen`) elaborated without errors or warnings, every
+declaration accepted by a kernel (Lean's own, inline, or a lean4lean replay of that same text that
+passed), and no re-check that declined, failed or rejected.
 
-`State.tabCheck?` reads the active tab's state from what the engine reports as data
-(`State.engineRun`, `kernelRun`, `checkRun`; never the labels' text), its diagnostics and its
-declarations' kernel verdicts (`UIDeclStatus.kernel`); another tab's from what it kept: its
-diagnostics, its progress line and its declaration statuses with their kernel verdicts.
-`TabCheck.mark` is the terminal's text for it, `State.tabChecksShown` whether tabs show it.
+`State.tabCheck?` reads every tab's state from what the engine reported of that document, kept
+with it (`EditorDoc.verdict`: the engine, kernel and re-check items as data, never the labels'
+text, each with the text generation it was for), its diagnostics, its progress line and its
+declarations' kernel verdicts (`UIDeclStatus.kernel`). A tab whose text changed since the engine's
+report is `checking` while it is the active one (its engine has the new text) and `outdated`
+otherwise; a tab nothing was reported for shows only the errors or warnings its diagnostics name,
+else nothing. The engine-wide items (`State.engineRun`,
+`kernelRun`, `checkRun`) are the status bar's, never a tab's. `TabCheck.mark` is the terminal's text for it, `State.tabChecksShown` whether tabs show it.
 -/
 
 namespace Ideil.UI
@@ -41,6 +46,9 @@ inductive TabCheck where
   | stopped
   /-- The check is running (`line?`: the 1-based line it has reached, when known). -/
   | checking (line? : Option Nat)
+  /-- The text changed since the engine last reported on it (another tab, edited by Replace in
+  Files or reloaded from disk): not checked in this version until its tab is shown. -/
+  | outdated
   /-- Checked, with `errors` errors and `warnings` warnings (`errors > 0`). -/
   | errors (errors warnings : Nat)
   /-- Elaborated without errors, but a kernel rejected it (`why`: the replay, the re-check). -/
@@ -62,14 +70,15 @@ namespace TabCheck
 /-- A count as a tab shows it: up to 99, then `99+`. -/
 def countText (n : Nat) : String := if n > 99 then "99+" else toString n
 
-/-- The terminal's mark after the tab's name: `⊘` restricted, `✗` stopped, `⟳` checking, `⊗N`
-errors, `K✗` rejected by a kernel, `⚠N` warnings, `K⟳` the kernel's verdict pending, `K-` not
-checked by a kernel, `✓` passed, `RO` read-only. -/
+/-- The terminal's mark after the tab's name: `⊘` restricted, `✗` stopped, `⟳` checking, `?`
+changed since its last check, `⊗N` errors, `K✗` rejected by a kernel, `⚠N` warnings, `K⟳` the
+kernel's verdict pending, `K-` not checked by a kernel, `✓` passed, `RO` read-only. -/
 def mark : TabCheck → String
   | .readOnly _ => "RO"
   | .restricted => "⊘"
   | .stopped => "✗"
   | .checking _ => "⟳"
+  | .outdated => "?"
   | .errors e _ => "⊗" ++ countText e
   | .kernelRejected _ => "K✗"
   | .warnings w => "⚠" ++ countText w
@@ -97,6 +106,7 @@ def describe : TabCheck → String
   | .stopped => "Not checked: its engine stopped (Lean: Restart Engine)"
   | .checking (some l) => s!"Checking… (line {l})"
   | .checking none => "Checking…"
+  | .outdated => "Changed since its last check: not checked yet (it is checked when its tab is shown)"
   | .errors e w =>
     s!"{e} error{if e == 1 then "" else "s"}, {w} warning{if w == 1 then "" else "s"}"
   | .kernelRejected why => s!"Rejected by the kernel: {why}"
@@ -112,7 +122,7 @@ def style? (th : Theme) : TabCheck → Option Style
   | .errors .. | .stopped | .kernelRejected _ => some { fg := (th.diag .error).fg }
   | .warnings _ | .restricted | .kernelNone _ => some { fg := (th.diag .warning).fg }
   | .passed => some th.success
-  | .checking _ | .readOnly _ | .kernelPending => none
+  | .checking _ | .readOnly _ | .kernelPending | .outdated => none
 
 end TabCheck
 
@@ -164,59 +174,67 @@ def checkOf (ds : Array Diag) (k : KernelSays) : Option TabCheck :=
   else if let some why := k.none? then some (.kernelNone why)
   else if k.checked then some .passed else none
 
-/-- What the kernel says of the active document: its kernel item (`kernelRun`), its re-check
-(`checkRun`) and its declarations' verdicts (`decl?`). -/
-def activeKernel (s : State) (decl? : Option UIDeclStatuses) : KernelSays :=
+/-- What the kernel says of a document whose text is at generation `gen`: its kernel item `k?` and
+its re-check item `c?` as kept with it (each with the generation it was reported at) and its
+declarations' verdicts (`decl?`). A replay's verdict (`KernelRun.isVerdict`) counts only for the
+generation it was reported at; a re-check's verdict of an earlier generation is never an
+acceptance, and its rejection, refusal or failure says it was of an earlier version. -/
+def kernelOf (gen : Nat) (k? : Option (KernelRun × Nat)) (c? : Option (CheckRun × Nat))
+    (decl? : Option UIDeclStatuses) : KernelSays :=
   let (failed, declPending) := declKernel decl?
+  -- a replay's verdict of another version is no verdict: the replay of this one is to come
+  let k : KernelRun := match k? with
+    | some (k, g) => if k.isVerdict && g != gen then .replayRunning else k
+    | none => .unknown
+  let (c, cur) : CheckRun × Bool := match c? with
+    | some (c, g) => (c, g == gen || !c.isVerdict)
+    | none => (.none, true)
+  let earlier := if cur then "" else " (of an earlier version; it runs again on save)"
   let rejected? :=
-    match s.kernelRun, s.checkRun with
+    match k, c with
     | .replayRejected n, _ =>
       some s!"lean4lean rejected {n} declaration{if n == 1 then "" else "s"}"
-    | _, .rejected why => some s!"the verified re-check: {why}"
+    | _, .rejected why => some s!"the verified re-check: {why}{earlier}"
     | _, _ =>
       if failed > 0 then some s!"{failed} declaration{if failed == 1 then "" else "s"} failed"
       else none
-  let none? := if s.kernelRun == .skipped then some "the kernel check is switched off"
-    else s.checkRun.qualifier?
+  let none? := if k == .skipped then some "the kernel check is switched off"
+    else c.qualifier?.map (· ++ earlier)
   { rejected?, none?,
-    pending := s.kernelRun.isPending || s.checkRun.isPending || declPending,
-    checked := match s.kernelRun with
+    pending := k.isPending || c.isPending || declPending,
+    checked := match k with
       | .inline | .replayPassed _ => true
       | _ => false }
 
-/-- What the kernel says of another tab's document, from its declarations' verdicts; the kernel
-mode is the engine's (`kernelRun` switched off applies to every tab). -/
-def otherKernel (s : State) (decl? : Option UIDeclStatuses) : KernelSays :=
-  let (failed, pending) := declKernel decl?
-  { rejected? := if failed > 0 then
-      some s!"{failed} declaration{if failed == 1 then "" else "s"} failed" else none,
-    pending, checked := decl?.isSome,
-    none? := if s.kernelRun == .skipped then some "the kernel check is switched off" else none }
-
 /-- The check state of the tab of document `i` (`none`: not a Lean file the engine checks, or
-nothing known yet; a read-only text file of any language is `readOnly`). The active tab's comes from
-the engine's report as data (`engineRun`: none, restricted, stopped, busy, ready), its diagnostics
-and what the kernel says (`activeKernel`); another tab's from its progress line, its diagnostics
-and its declarations' kernel verdicts (`otherKernel`). -/
+nothing known yet, when its diagnostics name no problem; a read-only text file of any language is `readOnly`), from what the engine
+reported of that document (`EditorDoc.verdict`): its engine item (none, restricted, stopped, busy, ready), its progress
+line, its diagnostics and what the kernel says (`kernelOf`). The engine's `ready` counts only for
+the text generation it was reported at: a changed text is `checking` on the active tab, whose
+engine has it, and `outdated` on another. -/
 def tabCheck? (s : State) (i : Nat) : Option TabCheck := do
   let d ← s.docs[i]?
   if d.kind != .text then none
   if d.readOnly then
     return .readOnly (!s.ownSourceRoot.isEmpty && d.doc.path.toString.startsWith s.ownSourceRoot)
   if !d.lang.hasEngine then none
-  -- the other group's tab drawn as its own (`inactiveLook`) does not have the engine's report
-  if i == s.active && !s.drawingOther then
-    match s.engineRun with
-    | .restricted => return .restricted
-    | .none => none
-    | .stopped => return .stopped
-    | .busy => return .checking (d.progressLine.map (· + 1))
-    | .ready =>
-      if d.progressLine.isSome then return .checking (d.progressLine.map (· + 1))
-      checkOf d.diagnostics (s.activeKernel d.declStatus)
-  else
+  -- the other group's tab drawn as its own (`inactiveLook`) is not the engine's active document
+  let active := i == s.active && !s.drawingOther
+  let gen := d.editGen
+  let v := d.verdict
+  -- nothing reported of it: only the problems its diagnostics name (never a positive state)
+  let some (eng, eg) := v.engine |
+    let (e, w) := diagCounts d.diagnostics
+    if e > 0 then some (.errors e w) else if w > 0 then some (.warnings w) else none
+  match eng with
+  | .restricted => return .restricted
+  | .none => none
+  | .stopped => return .stopped
+  | .busy => return .checking (d.progressLine.map (· + 1))
+  | .ready =>
     if d.progressLine.isSome then return .checking (d.progressLine.map (· + 1))
-    checkOf d.diagnostics (s.otherKernel d.declStatus)
+    if eg != gen then return (if active then .checking none else .outdated)
+    checkOf d.diagnostics (kernelOf gen v.kernel v.check d.declStatus)
 
 /-- The check state the tab of document `i` shows: `tabCheck?` while `tabChecksShown`. -/
 def tabCheckShown? (s : State) (i : Nat) : Option TabCheck :=

@@ -131,9 +131,19 @@ def restoreDoc (cur snap : Local) : Local :=
 the checker's verdict, the lean4lean replay and its errors, each kept only when it described the
 text of that moment), moved to op epoch `epoch`, the epoch of the switch that showed the document
 again, when its kept engine still holds that text (`sameText`: nothing was sent on the return);
-else `cur` unchanged. The declaration statuses asked for after the return then merge them, so a
+else `cur` without the replay's and re-check's verdict labels (`KernelRun.isVerdict`,
+`CheckRun.isVerdict`), which then describe another version. The declaration statuses asked for after the return then merge them, so a
 return shows the kernel marks the document had, without a new check. -/
 def restoreKernel (cur snap : Local) (epoch : Nat) (sameText : Bool) : Local :=
+  -- a replay's or re-check's verdict label comes back only with the result it names (kept by
+  -- `onDocSwitched` only when it described the text left, and only for that same text); else the
+  -- labels start again from the initial ones (`kernelLabelSent`), never an older version's
+  let keepRoute := sameText && snap.lastRoute?.isSome
+  let keepCheck := sameText && snap.lastVerdict?.isSome
+  let cur := if !keepRoute && cur.lastKernelRun.any KernelRun.isVerdict then
+      { cur with lastKernelLabel := none, lastKernelRun := none } else cur
+  let cur := if !keepCheck && cur.lastCheckRun.any CheckRun.isVerdict then
+      { cur with lastCheckLabel := none, lastCheckRun := none } else cur
   if !sameText then cur else
   { cur with lastVerdict? := snap.lastVerdict?.map fun (_, v) => (epoch, v),
              lastRoute? := snap.lastRoute?.map fun (_, o) => (epoch, o),
@@ -643,9 +653,17 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     if epoch == (← br.sh.opEpoch.get) && !switching then
       if let some toks := toks? then
         out := { out with semTokens := some (semLinesOf toks lines) }
-  if let some (p, label, run) ← br.sh.checkAnswer.swap none then
-    -- a check of the previous tab's document finishing after a switch is dropped
-    if p == loc.path then out := { out with checkLabel := some label, checkRun := some run }
+  if let some (p, ep, label, run) ← br.sh.checkAnswer.swap none then
+    -- a check of the previous tab's document finishing after a switch is dropped; one of an
+    -- older version of this document (an edit, a restart or a return since it started) is not
+    -- its verdict: the item says the check is still to come (a save asked for it again) or that
+    -- none was made of this version
+    if p == loc.path then
+      if ep == (← br.sh.opEpoch.get) && !loc.pending then
+        out := { out with checkLabel := some label, checkRun := some run }
+      else if loc.checkWanted then
+        out := { out with checkLabel := some "check: pending", checkRun := some .pending }
+      else out := { out with checkLabel := some "check: -", checkRun := some .none }
   -- declaration statuses and kernel results, merged and re-sent when either changes
   let mut declChanged := false
   if let some v ← br.sh.verdictAnswer.swap none then

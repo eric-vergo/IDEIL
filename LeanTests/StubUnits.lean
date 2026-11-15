@@ -175,6 +175,7 @@ import LeanTests.V4Polish
 import LeanTests.V5Polish
 import LeanTests.V6Pages
 import LeanTests.V7Polish
+import LeanTests.VerdictCurrency
 import LeanTests.ViewConsistency
 import LeanTests.VisibleDefects
 import LeanTests.W1Welcome
@@ -453,5 +454,6 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   EditDiff.run ck  -- the editor against a model of its text (differential)
   TexMacrosTest.run ck  -- a project's TeX macros in the editor's formulas
   LeanTests.TabCheckStates.run ck  -- every engine, kernel and check state of a tab
+  LeanTests.VerdictCurrency.run ck  -- a positive mark only for a current verdict
 
 end LeanTests.StubUnits

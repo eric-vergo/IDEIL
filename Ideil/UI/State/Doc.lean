@@ -165,6 +165,15 @@ structure EditorDoc where
   /-- 0-based line elaboration is at while the engine is busy; the gutter draws the lines from
   it on as still in progress. -/
   progressLine : Option Nat := none
+  /-- What the engine last reported of this document's check (engine, kernel and re-check items),
+  each with the `editGen` of the text it was for (`State.tabCheck?` reads it for every tab). -/
+  verdict : DocVerdict := {}
+  /-- The number of leading lines of the text that are as the declaration statuses (`declStatus`)
+  describe them (their common prefix when they arrived, lowered by every edit, undo and redo, and
+  `none` after a reload): a declaration that ends inside them keeps its mark; one below them waits
+  for the next statuses, since an edit above it may change what it means. `none`: no mark is
+  current. -/
+  declFresh : Option Nat := none
   /-- Last audit answer (request id, constants); the Comparator caches it per tab. -/
   audit : Option (Nat × Array UIAuditDecl) := none
   /-- The last audit answer came from a fully elaborated file. -/
