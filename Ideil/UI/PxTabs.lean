@@ -304,8 +304,11 @@ def stripOps (s : State) (st : Strip) (l : Layout := layout s) : Array ChromeOp 
       | .library => (Codicon.cp "library", PxIcons.blue)
       | .markdown _ => (PxIcons.cpPreview, PxIcons.blue)
       | _ => PxIcons.ofName t.label
+    let fi := match (st.st.docs.getD t.i default).kind with
+      | .web _ | .diff _ | .themeEditor | .welcome | .library | .markdown _ => none
+      | _ => FileIcon.ofName t.label
     let x0 := t.x + State.pxTabPadL
-    if m.icons then out := out.push (.icon cp x0 iy 16 ic)
+    if m.icons then out := out.push (PxIcons.iconOp s fi cp ic x0 iy)
     let lx := x0 + State.pxTabIcon + State.pxTabIconGap
     -- the check state while the status bar is hidden (`TabCheck`), in the room `pxTabW` added
     let chk? : Option TabCheck := st.st.tabCheckShown? t.i

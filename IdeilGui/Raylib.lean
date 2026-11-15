@@ -423,6 +423,16 @@ def logoPath : IO String := do
     if ← c.pathExists then return c.toString
   return ""
 
+/-- The drawn file icons' store (`IdeilGui.FileIconStore`): `IDEIL_FILE_ICONS` (`off`: none), else
+next to the app (`IDEiL.app/Contents/Resources/file-icons.bin`) or in the build folder
+(`.lake/build/art/file-icons.bin`, the Lake target `ideil-art-icons`), as `logoPath`. -/
+def fileIconsPath : IO String := do
+  if let some p ← IO.getEnv "IDEIL_FILE_ICONS" then return if p == "off" then "" else p
+  let dir := (← IO.appPath).parent.getD "."
+  for c in [dir / ".." / "Resources" / "file-icons.bin", dir / ".." / "art" / "file-icons.bin"] do
+    if ← c.pathExists then return c.toString
+  return ""
+
 /-- The directory of KaTeX's fonts, which LeAnTeX's formulas are drawn in: `katex/fonts` next to
 the app (`IDEiL.app/Contents/Resources/katex/fonts`) or in the source tree (`vendor/katex/fonts`
 from `.lake/build/bin`), as `codiconPath`; `""` when there is none. -/
@@ -705,6 +715,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     let a ← rlGlyphAdvance f.toUInt32 ch.toNat.toUInt32
     return if a == 0xFFFFFFFF then none else some a.toNat
   logoPath := logoPath
+  fileIconsPath := fileIconsPath
   windowPt := do
     let (w, h) ← rlRenderSize
     let k := max 1 (← rlDpiScale).toNat

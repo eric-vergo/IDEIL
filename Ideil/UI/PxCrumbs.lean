@@ -122,7 +122,8 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
       if let some (cp, ic) := g.icon then
         if m.icons then
           let site := match g.crumb with | .symbol _ => IconGap.Site.symbolCrumb | _ => .label
-          out := out.push (.icon cp (x + IconGap.before site) iy 16 ic)
+          let fi := match g.crumb with | .file => FileIcon.ofName g.text | _ => none
+          out := out.push (PxIcons.iconOp s fi cp ic (x + IconGap.before site) iy)
           x := IconGap.labelX m site x
       out := out.push (.text x ty g.text font c)
     out := out.push .unclip

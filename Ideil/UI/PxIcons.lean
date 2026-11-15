@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.Codicon
 import Ideil.Term.Screen
 import Ideil.UI.State
+import Ideil.UI.FileIcons
 
 /-!
 # File and symbol icons
@@ -12,7 +13,12 @@ import Ideil.UI.State
 VS Code's default file icon theme (Seti) draws coloured glyphs of its own font; IDEiL draws Codicons
 (the vendored font, `docs/THIRD-PARTY.md`) in Seti's colours: a small mapping by extension
 (`docs/decisions/WP5-V3-chrome.md`, "Icons"). Folders: `folder` / `folder-opened` in the icon
-colour. -/
+colour.
+
+IDEiL's own drawn file icons (`Ideil.UI.FileIcon`, drawn by PILean at build time) replace those
+glyphs where the shell has stored them (`UiMetrics.fileIcons`), the `fileIcons` setting is not
+`glyph`, and the backing scale is one they were drawn for: `iconOp` draws the bitmap
+(`ChromeOp.bitmap`) and otherwise the glyph. A name the mapping does not know keeps its glyph. -/
 
 namespace Ideil.UI.PxIcons
 
@@ -124,5 +130,24 @@ def ofName (name : String) : Nat × Color :=
 
 /-- A folder's icon (open / closed), in the icon colour `c`. -/
 def folder (open_ : Bool) : Nat := if open_ then cpFolderOpen else cpFolder
+
+/-- Whether the drawn file icons are shown: the shell stored them and the `fileIcons` setting is
+not `glyph`. -/
+def drawnOn (s : State) : Bool := s.uiMetrics.fileIcons && s.configSaved.fileIcons != some "glyph"
+
+/-- Whether the drawn icons for a light theme are used (the editor background is light). -/
+def drawnLight (s : State) : Bool :=
+  match s.theme.editor.bg with | .rgb r g b => r.toNat + g.toNat + b.toNat > 384 | _ => false
+
+/-- The op drawing a file's or folder's icon, 16 points square with its top-left at (x, y): the
+drawn icon `fi` when it is shown (`drawnOn`, a backing scale of `FileIcon.scales`), else the glyph
+`cp` in colour `c`. -/
+def iconOp (s : State) (fi : Option FileIcon) (cp : Nat) (c : Color) (x y : Nat) : ChromeOp :=
+  let dpi := (s.pxGeom.map (·.dpi)).getD 100
+  let key := if drawnOn s then fi.bind fun i => FileIcon.key? i (drawnLight s) dpi else none
+  match key with
+  | some k => .bitmap k (x * 100 : Nat) (y * 100 : Nat) (FileIcon.pt * 100) (FileIcon.pt * 100)
+      (.rgb 255 255 255)
+  | none => .icon cp x y 16 c
 
 end Ideil.UI.PxIcons

@@ -173,6 +173,8 @@ structure Row where
   twistie : Option Bool := none
   /-- The row's codicon and its colour; `none` for no icon. -/
   icon : Option (Nat × Color) := none
+  /-- The row's drawn file icon, shown in place of `icon` where `PxIcons.iconOp` draws it. -/
+  fileIcon : Option FileIcon := none
   /-- The row's text. -/
   label : String
   /-- The label's colour. -/
@@ -270,6 +272,8 @@ def treeRowsFrom (s : State) (r0 count : Nat) : Array Row := Id.run do
                             (if n.isDir then
                               (PxIcons.folder n.expanded, s.theme.fgOr .iconFg th.dim.fg) else
                                 PxIcons.ofName n.name),
+                          fileIcon := FileIcon.ofName n.name n.isDir n.expanded
+                            (FileIcon.underBlueprint n.path.toString),
                           label := n.name, fg := lfg, right, rightFg := rfg,
                           selected := s.focus == Focus.sidebar && i == t.sel,
                             active := !n.isDir && n.path == activeP }
@@ -660,7 +664,7 @@ def sidebarOps (s : State) (p : PxLayout) (l : Layout := layout s) : Array Chrom
     let x1 := if r.header then
       x0 + IconGap.icon + IconGap.after m .paneHeader else x0 + IconGap.twistieBox
     if let some (cp, c) := r.icon then
-      if m.icons then out := out.push (.icon cp x1 cy 16 c)
+      if m.icons then out := out.push (PxIcons.iconOp s r.fileIcon cp c x1 cy)
     let x2 := if r.icon.isSome then
       IconGap.labelX m .label x1 else if r.twistie.isNone && !r.header then rr.x + 20 else x1
     let rightW := if r.right.isEmpty then 0 else m.widthPt 12 400 r.right + 12

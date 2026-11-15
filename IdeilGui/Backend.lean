@@ -275,6 +275,8 @@ structure Backend where
   drawImagePx : (path : String) → (x y w h : Nat) → IO Unit := fun _ _ _ _ _ => pure ()
   /-- The logo mark's PNG for the Welcome page (`UiMetrics.logo`); empty: none. -/
   logoPath : IO String := pure ""
+  /-- The drawn file icons' store file (`IdeilGui.FileIconStore`); empty: none, the glyphs stay. -/
+  fileIconsPath : IO String := pure ""
   -- Sub-point ops (`ChromeOp.rule`, `glyph`, `tile`, `shift`): coordinates in hundredths of a
   -- point, signed. Stored and replayed like the other chrome ops.
   /-- A filled rectangle `w × h` at (x, y), each edge on the nearest device pixel and at least one
