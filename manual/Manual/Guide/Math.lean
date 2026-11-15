@@ -146,8 +146,16 @@ generated sites do:
   there, such as `macros/common.tex`.
 
 `\newcommand`, `\renewcommand`, `\providecommand`, `\DeclareMathOperator`, `\def` and `\let` are
-understood; a definition with an optional argument's default is left out, as on the site. A later
-definition of a name replaces an earlier one. When you save a file, or come back to IDEiL from
+understood, in the order the files are read; a definition with an optional argument's default is
+left out, as on the site. A later definition of a name replaces an earlier one. A macro takes the
+arguments it declares, also those its body does not use (`\newcommand{\first}[2]{#1}` draws
+`\first{a}{b}` as `a`). `\let\A\B` gives `\A` the meaning `\B` has at that point, so the
+leanblueprint template's pair `\let\oldmathbb\mathbb` and `\let\mathbb\oldmathbb` leaves `\mathbb` as
+it was; a definition whose body is only its own name is ignored. One case differs from the site:
+when a project lets a name stand for a KaTeX command and then redefines that command
+(`\let\oldbb\mathbb` followed by `\renewcommand{\mathbb}…`), the editor cannot reach KaTeX's own
+command through the copy, so it leaves the copy out, and a formula that uses `\oldbb` shows its
+source in red. When you save a file, or come back to IDEiL from
 another app, the definitions are read again, so a macro you add or change takes effect without a
 restart. A formula that uses a macro nobody defines still shows its source in red
 ({ref "math-errors"}[Errors]).
