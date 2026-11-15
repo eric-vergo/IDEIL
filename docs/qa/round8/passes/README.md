@@ -19,6 +19,7 @@ of what was found at the head named.
 | QA-TX | `4f24d848` | pass with defects | QATX-01 (P2); QATX-02 (P2); QATX-03 (P2); QATX-04 (P2); QATX-05 (P3); QATX-06 (P3); QATX-07 (P3) | FX-TX | [PASS-QA-TX.md](PASS-QA-TX.md), [QA-TX/](QA-TX/) |
 | QA-BN | `91db8396` | pass with defects | QABN-01 (P2); QABN-02 (P2); QABN-03 (P3); QABN-04 (P3); QABN-05 (P3); QABN-06 (P3) | FX-ACC, FX-BN | [PASS-QA-BN.md](PASS-QA-BN.md), [QA-BN/](QA-BN/) |
 | QA-I2 | `2b533d39` | pass with defects | R8-QAI2-01 (P2); R8-QAI2-02 (P2); R8-QAI2-03 (P3); R8-QAI2-04 (P3); R8-QAI2-05 (P3); R8-QAI2-06 (P3); R8-QAI2-07 (P3); R8-QAI2-08 (P3); R8-QAI2-09 (P2); R8-QAI2-10 (P2); R8-QAI2-11 (P3) | R8-I2b (01-08, 11), FX-S2 (09), R8-I3 (10) | [PASS-QA-I2.md](PASS-QA-I2.md), [QA-I2/](QA-I2/) |
+| QA-R8 | `a97c7dce` | pass with defects | R8-QAR8-01 (P2); R8-QAR8-02 (P2); R8-QAR8-03 (P2); R8-QAR8-04 (P3) | open | [PASS-QA-R8.md](PASS-QA-R8.md), [qa-r8/](qa-r8/) |
 
 ## The defects
 
@@ -111,3 +112,10 @@ of what was found at the head named.
 ## The acceptance runs
 
 See [accept/README.md](../accept/README.md).
+
+**QA-R8** (round 8's additions to the IDE as a user meets them: the hidden status bar and tab check states, the slim web row, the owner's-list behaviours, the editor core after the buffer and undo rewrite, blueprint, images, project TeX macros, regressions, the manual):
+
+- R8-QAR8-01 (P2): A kernel-rejected file shows a green check and "accepted by the kernel" on its tab once another tab is active (both front ends).
+- R8-QAR8-02 (P2): Project TeX macros keep `\let` as a reference; the leanblueprint template's `\let` pair makes every `\mathbb` formula rejected in a trusted folder.
+- R8-QAR8-03 (P2): Smart case counts lowercase `ς`, `ſ` and other folded lowercase letters as capitals; Greek queries ending in `ς` miss matches.
+- R8-QAR8-04 (P3): The guide sends a new user to the hidden status bar; the macros section claims site parity that a recorded limit breaks.
