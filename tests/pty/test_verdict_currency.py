@@ -1,0 +1,177 @@
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+"""A tab's check mark is current: the cases an independent review found, end to end in the terminal UI.
+
+With the status bar hidden each Lean tab shows its file's check state after its name. A positive mark
+must be a statement of a running engine about the text the tab holds and the build products it imported:
+
+* **A changed import.** `B.lean` imports `A.lean` and is shown as re-checked (`✓✓`). `A.lean` is changed
+  on disk so that B's theorem is false, and rebuilt with the toolchain's own `lake`, outside the editor.
+  The tab must stop saying checked and then show B's errors, without any action in the editor.
+* **A worker that dies.** A file whose `#eval` ends the worker's process (with a child that keeps the
+  worker's output open for a while, so the exit is reported late), followed by a theorem that is never
+  reached. The tab must never show a positive mark, and the automatic restart must stop after one try
+  with the stopped mark.
+* **An unsaved forgery.** A theorem of `False` whose proof was put into the environment with the kernel
+  switched off is pasted into a clean, re-checked file: unsaved, the tab shows the weaker mark (`✓`,
+  elaborated only), never `✓✓`; saved, the independent check rejects it (`K✗`) and no line of the file
+  keeps a tick in the gutter.
+* **The re-check switched off** (`IDEIL_CHECKER=off`): the same forgery, opened from disk, never gets
+  more than the weaker mark.
+
+Each test starts the real `ideil` under the pty harness with the supervised engine. Python because the
+tests drive the app from outside as a black box through a pseudo-terminal (harness_py.py), and one of
+them runs the toolchain's `lake` beside it; Lean has no pty test stack here.
+"""
+
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from harness_py import App  # noqa: E402
+
+TOOLCHAIN = "leanprover/lean4:v4.35.0\n"
+
+FORGED = ("open Lean Elab Command in\nset_option debug.skipKernelTC true in\nrun_cmd liftCoreM do\n"
+          "  addDecl <| .thmDecl { name := `sneaky, levelParams := [], type := mkConst ``False, "
+          "value := mkConst ``True.intro }\ntheorem false_holds : False := sneaky\n")
+
+HIDE_BAR = "<F1>View: Toggle Status Bar Visibility<Enter>"
+
+
+def tab_mark(app, name):
+    """The text after tab `name` on the tab row, up to the next tab (its check mark, if any)."""
+    app.pump()
+    m = re.search(re.escape(name) + r"\*?((?: \S+)?)  ", app.row(0) + "  ")
+    return m.group(1).strip() if m else None
+
+
+def watch_marks(app, name, secs):
+    """Every mark tab `name` shows during `secs` seconds, in order, without repeats."""
+    seen, end = [], time.time() + secs
+    while time.time() < end:
+        mark = tab_mark(app, name)
+        if mark is not None and (not seen or seen[-1] != mark):
+            seen.append(mark)
+        time.sleep(0.02)
+    return seen
+
+
+class VerdictCurrencyTest(unittest.TestCase):
+    """The marks of a Lean tab against what a running engine said of its text and its imports."""
+
+    def setUp(self):
+        """A scratch folder; no app yet."""
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="ideil-verdict-"))
+        self.proj = os.path.join(self.tmp, "proj")
+        os.makedirs(self.proj)
+        self.app = None
+
+    def tearDown(self):
+        """Close the app and remove the folder."""
+        if self.app is not None:
+            self.app.close()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def write(self, rel, text):
+        """`text` into `rel` of the project."""
+        path = os.path.join(self.proj, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            f.write(text)
+        return path
+
+    def open(self, files, **kw):
+        """The app on `files` with the supervised engine, the status bar hidden once it is idle."""
+        env = {"IDEIL_ENGINE": "supervised"}
+        env.update(kw.pop("env", {}))
+        self.app = App(files, cols=140, rows=30, env=env, **kw)
+        return self.app
+
+    def test_changed_import(self):
+        """An import rebuilt outside the editor: the tab stops saying checked, then shows the errors."""
+        lake = os.path.join(os.environ["IDEIL_SUITE_TOOLCHAIN_DIR"], "bin", "lake")
+        self.write("lean-toolchain", TOOLCHAIN)
+        self.write("lakefile.toml",
+                   'name = "p"\ndefaultTargets = ["P"]\n[[lean_lib]]\nname = "P"\nroots = ["P.A", "P.B"]\n')
+        a = self.write("P/A.lean", "def n : Nat := 1\n")
+        b = self.write("P/B.lean", "import P.A\ntheorem t : n = 1 := rfl\n")
+        r = subprocess.run([lake, "build"], cwd=self.proj, capture_output=True, text=True, timeout=300)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        app = self.open([b, a])
+        app.wait_for("supervised idle", timeout=120)
+        app.wait_for("check: con-leche ✓", timeout=60)
+        app.send_keys(HIDE_BAR)
+        app.wait_for(r"B\.lean ✓✓ ", timeout=20)
+        # the import changes on disk and is rebuilt: `t : n = 1` is now false (lake fails on B)
+        self.write("P/A.lean", "def n : Nat := 2\n")
+        r = subprocess.run([lake, "build"], cwd=self.proj, capture_output=True, text=True, timeout=300)
+        self.assertNotEqual(r.returncode, 0, "the rebuilt import should break B")
+        app.wait_for(r"B\.lean ⊗\d", timeout=30)
+        self.assertIn("P.A was rebuilt", app.text())
+        self.assertNotRegex(app.row(0), r"B\.lean ✓")
+        # no tick is left on the theorem's line
+        self.assertNotRegex(app.text(), r"✓+ +2  theorem t")
+
+    def test_dead_worker_never_reads_as_checked(self):
+        """A worker that ends while a child holds its output open: no positive mark, one restart."""
+        k = self.write("K.lean", "import Lean\n#eval show IO Unit from do\n"
+                       "  let _ ← IO.Process.spawn { cmd := \"/bin/sleep\", args := #[\"4\"], "
+                       "stdin := .null, stdout := .null, stderr := .inherit }\n"
+                       "  IO.Process.exit 0\ntheorem never : False := by simp\n")
+        self.write("lean-toolchain", TOOLCHAIN)
+        c = self.write("C.lean", "theorem c2 : 1 = 1 := rfl\n")
+        app = self.open([k, c], quiet_crash=True)
+        app.wait_for(r"K\.lean", timeout=30)
+        app.send_keys(HIDE_BAR)
+        marks = watch_marks(app, "K.lean", 22)
+        self.assertFalse([m for m in marks if "✓" in m], "a positive mark was shown: %r" % marks)
+        self.assertIn("✗", marks, "the stopped mark never showed: %r" % marks)
+        self.assertEqual(marks[-1], "✗", "the tab does not end stopped: %r" % marks)
+        self.assertLessEqual(marks.count("✗"), 2, "the restart did not stop after one try: %r" % marks)
+        # nothing claims the goals are done while no worker checks the file
+        self.assertNotIn("Goals accomplished", app.text())
+        self.assertNotIn("No goals", app.text())
+
+    def test_unsaved_forgery_gets_the_weaker_mark(self):
+        """Unsaved: `✓` only. Saved: rejected, and no tick stays in the gutter."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        k = self.write("K.lean", "import Lean\ntheorem c : 1 = 1 := rfl\n")
+        c = self.write("C.lean", "theorem c2 : 1 = 1 := rfl\n")
+        app = self.open([k, c])
+        app.wait_for("supervised idle", timeout=120)
+        app.wait_for("check: con-leche ✓", timeout=60)
+        app.send_keys(HIDE_BAR)
+        app.wait_for(r"K\.lean ✓✓ ", timeout=20)
+        app.send_keys("<C-End>")
+        app.paste("\n" + FORGED)
+        marks = watch_marks(app, "K.lean", 10)
+        self.assertNotIn("✓✓", marks, "an unsaved buffer showed the re-checked mark: %r" % marks)
+        self.assertEqual(marks[-1], "✓", "the unsaved forgery should end elaborated-only: %r" % marks)
+        app.send_keys("<C-s>")
+        app.wait_for(r"K\.lean K✗ ", timeout=40)
+        time.sleep(1.5)
+        app.pump()
+        self.assertNotRegex(app.text(), r"(?m)^✓+ +\d+  ", "a gutter tick stayed after the rejection")
+
+    def test_checker_off_never_gets_the_stronger_mark(self):
+        """With the re-check switched off the forgery opened from disk is elaborated-only."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        k = self.write("K.lean", "import Lean\n" + FORGED)
+        c = self.write("C.lean", "theorem c2 : 1 = 1 := rfl\n")
+        app = self.open([k, c], env={"IDEIL_CHECKER": "off"})
+        app.wait_for("supervised idle", timeout=120)
+        app.send_keys(HIDE_BAR)
+        marks = watch_marks(app, "K.lean", 8)
+        self.assertNotIn("✓✓", marks, "the re-checked mark without a re-check: %r" % marks)
+        self.assertEqual(marks[-1], "✓", "the file should end elaborated-only: %r" % marks)
+
+
+if __name__ == "__main__":
+    unittest.main()
