@@ -257,8 +257,8 @@ def timing (check : Check) : IO Unit := do
     let us := (t1 - t0) / n / 1000
     times := times.push us
     res := res.push s!"{if on then "on" else "off"} {us} µs ({drawn} formulas)"
-  -- the named targets (set every frame, `Backend.setTargets`) with the formulas' `math:<i>` among
-  -- them
+  -- the named targets (set every frame of a scripted run, `Backend.setTargets`) with the
+  -- formulas' `math:<i>` among them
   for on in [false, true] do
     let s := at' (gui txt (on := on)) ⟨21, 5⟩
     let t0 ← IO.monoNanosNow

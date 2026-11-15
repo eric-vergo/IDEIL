@@ -99,6 +99,14 @@ file := "Terminal-and-system-shims-C"
   `on_park`, `note_main`, `ideil_qos_self`, `ideil_qos_current`, `ideil_qos_threads`,
   `ideil_qos_install_park`, `ideil_qos_parked`.
 
+: `c/ideil_procinfo.c` (code)
+
+  A process's resident memory and CPU time read in this process (Ideil.Rt.Proc.sample), for the
+  supervised engine's watchdog, which polls its worker every few seconds without starting a `ps`
+  each time; Lean falls back to `ps` where it answers nothing. Why not Lean: C:
+  `proc_pidinfo`(`PROC_PIDTASKINFO`) and `mach_timebase_info` are Darwin calls the toolchain does
+  not reach. Licence: Apache-2.0. Defines `ideil_proc_sample`.
+
 : `c/ideil_term.c` (code)
 
   The terminal UI's tty layer: raw mode, the window size, SIGWINCH, and on a fatal signal the dirty

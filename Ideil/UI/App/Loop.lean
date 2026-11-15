@@ -34,6 +34,42 @@ def eventWhat : Event → String
   | .focus _ => "a focus change" | .closeRequest => "the close button" | .tick _ => "a tick"
   | .app _ => "a background job's answer"
 
+/-- With `IDEIL_GUI_TRACE=1` the loop notes what asked for each frame (`noteCause`), for the frame
+trace's `why` field; nothing is gathered otherwise. -/
+initialize causesOn : Bool ← return (← IO.getEnv "IDEIL_GUI_TRACE") == some "1"
+/-- The causes noted since the frame trace last took them (`takeCauses`), each once, at most 16. -/
+initialize causes : IO.Ref (Array String) ← IO.mkRef #[]
+
+/-- Note `c` as a cause of the next frame (only while the frame trace is on). -/
+def noteCause (c : String) : IO Unit := do
+  if causesOn then causes.modify fun a => if a.contains c || a.size ≥ 16 then a else a.push c
+
+/-- The causes noted since the last call, emptied. -/
+def takeCauses : IO (Array String) := causes.modifyGet (·, #[])
+
+/-- A short word for an event's kind, for the frame trace's causes. -/
+def eventTag : Event → String
+  | .key .. => "key" | .mouse _ => "mouse" | .resize .. => "resize" | .focus _ => "focus"
+  | .closeRequest => "close" | .tick _ => "tick" | .app _ => "job"
+
+/-- The fields an engine update sets, joined by `+`, for the frame trace's causes. -/
+def EngineUpdate.tag (u : EngineUpdate) : String :=
+  let fs : List (String × Bool) :=
+    [("path", u.path.isSome), ("label", u.engineLabel.isSome),
+     ("refusals", u.engineRefusals.isSome), ("workers", u.workers.isSome),
+     ("kernel", u.kernelLabel.isSome), ("check", u.checkLabel.isSome),
+     ("diags", u.diagnostics.isSome), ("goalsText", u.goalsText.isSome),
+     ("message", u.message.isSome), ("build", u.build.isSome), ("sem", u.semTokens.isSome),
+     ("goals", u.goals.isSome), ("stale", u.infoStale.isSome), ("hover", u.hover.isSome),
+     ("defs", u.definitions.isSome), ("compl", u.completions.isSome),
+     ("refs", u.references.isSome || u.referencesElsewhere.isSome),
+     ("ws", u.wsSymbols.isSome), ("rename", u.renameEdits.isSome), ("syms", u.symbols.isSome),
+     ("decl", u.declStatus.isSome), ("progress", u.progressLine.isSome),
+     ("audit", u.audit.isSome || u.auditReady.isSome), ("goalHover", u.goalHover.isSome),
+     ("actions", u.codeActions.isSome), ("blueprint", u.blueprint.isSome)]
+  let on := fs.filterMap fun (n, b) => if b then some n else none
+  if on.isEmpty then "none" else "+".intercalate on
+
 /-- An exception while handling `what`: one line on stderr and the status line say so, and the
 loop goes on with `sh` (one bad message must never end the app, and must not be hidden). -/
 def reportFault (sh : Shell) (what : String) (e : IO.Error) : IO Shell := do
@@ -89,8 +125,8 @@ def applyEvents (hooks : Hooks) (pf : Platform) (sh : Shell) (evs : Array Event)
       | e => pure e
     match e with
     | .tick _ => pure ()
-    | .resize .. => sh := { sh with prev := none, needFrame := true }
-    | _ => sh := { sh with needFrame := true }
+    | .resize .. => sh := { sh with prev := none, needFrame := true }; noteCause "resize"
+    | e => sh := { sh with needFrame := true }; noteCause (eventTag e)
     let (st, cmds) := update sh.st e
     -- a Markdown preview re-renders on the tick its debounce ends
     if e matches .tick _ && sh.st.allDocs.any (·.md.dueAt.isSome) then
@@ -192,10 +228,12 @@ def afterTick (hooks : Hooks) (pf : Platform) (sh : Shell) (pollMs : Nat := 0) :
   if pollMs == 0 || now ≥ sh.lastPoll + pollMs then
     sh := { sh with lastPoll := now }
     for u in ← hooks.poll sh.st do
+      noteCause s!"engine:{u.tag}"
       sh := { sh with st := sh.st.applyEngineUpdate u, needFrame := true }
   -- the goals at the cursor on every tick: a move is asked for in its own tick, an answer
   -- shown in the first tick after it came
   for u in ← hooks.pollGoals sh.st do
+    noteCause "goals"
     let st := sh.st.applyEngineUpdate u
     -- goals that change what the infoview shows answer the user's move: drawn at once
     let answer :=

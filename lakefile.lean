@@ -285,6 +285,8 @@ c_objects leanInc
   -- FX-TR2b begin
   -- rm -r relative to open folder descriptors (`Ideil.Rt.IO.removeAll`)
   | ideil_rmtree_o "ideil_rmtree.c"
+  -- a process's resident memory and CPU time, read in this process (`Ideil.Rt.Proc.sample`)
+  | ideil_procinfo_o "ideil_procinfo.c"
   -- FX-TR2b end
 
 c_objects leanDepr
@@ -325,7 +327,8 @@ extern_lib libideil_c pkg := do
   let o9 ← ideil_rtcheck_o.fetch
   let o10 ← ideil_flush_o.fetch
   let o11 ← ideil_rmtree_o.fetch
-  buildStaticLib (pkg.staticLibDir / name) #[o, o2, o3, o4, o5, o6, o7, o8, o9, o10, o11]
+  let o12 ← ideil_procinfo_o.fetch
+  buildStaticLib (pkg.staticLibDir / name) #[o, o2, o3, o4, o5, o6, o7, o8, o9, o10, o11, o12]
 
 /-! ## Lean libraries and executables -/
 

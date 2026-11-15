@@ -208,7 +208,7 @@ def idleSince (cpuMs elapsedMs : Nat) : Bool := cpuMs ≤ 250 || cpuMs * 20 < el
 `stalledNote` when its CPU time says it is idle, `slowStartNote` when it has been working,
 `noAnswerNote` when its CPU time cannot be read. -/
 def noAnswerNoteFor (pid elapsedMs : Nat) : IO String := do
-  match ← Ideil.Rt.Proc.psSample pid with
+  match ← Ideil.Rt.Proc.sample pid with
   | some (_, some cpu) => return if idleSince cpu elapsedMs then stalledNote else slowStartNote
   | _ => return noAnswerNote
 
@@ -602,7 +602,7 @@ def defaultHardMb : IO Nat := do
 /-- RSS (MB) and CPU time (ms) of `pid`; `IDEIL_WORKER_RSS_FAKE=<file>` (tests) replaces the
 RSS by the number in that file. -/
 def sample (pid : Nat) (fake? : Option String) : IO (Option (Nat × Nat)) := do
-  let some (kb, cpu?) ← Ideil.Rt.Proc.psSample pid | return none
+  let some (kb, cpu?) ← Ideil.Rt.Proc.sample pid | return none
   let mb ← match fake? with
     | some f => do
       let t ← try Ideil.Rt.IO.readFile f catch _ => pure ""
@@ -610,7 +610,8 @@ def sample (pid : Nat) (fake? : Option String) : IO (Option (Nat × Nat)) := do
     | none => pure (kb / 1024)
   return some (mb, cpu?.getD 0)
 
-/-- Every `pollMs`: the worker's RSS and CPU time from `ps`; `watchDecide` and `stuckDecide`. -/
+/-- Every `pollMs`: the worker's RSS and CPU time (`Ideil.Rt.Proc.sample`); `watchDecide` and
+`stuckDecide`. -/
 partial def watchdog (st : State) (pollMs : Nat) (cfg : WatchCfg) : IO Unit := do
   let fake? := (← IO.getEnv "IDEIL_WORKER_RSS_FAKE").filter (!·.isEmpty)
   let mut waited := 0

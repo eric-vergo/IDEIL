@@ -178,11 +178,11 @@ or an error for a malformed `lean-toolchain`.
 The clock is {name}`Ideil.Rt.IO.monoMs` (monotonic milliseconds; `monoNanos` for nanoseconds),
 and {name}`Ideil.Rt.IO.environ` and `getEnv` read the process's own environment.
 
-{name}`Ideil.Rt.Proc.psSample` reads a process's resident memory and CPU time from one
-`ps -o rss=,time=` run. The supervised engine's watchdog samples its worker with it, and the engine
-test tool reads the same numbers in its memory checks. It is a subprocess rather than a system
-call because the numbers are needed every few seconds, not every frame, and `ps` gives them the
-same way on every Unix.
+{name}`Ideil.Rt.Proc.sample` reads a process's resident memory and CPU time from the system's task
+information in this process (`c/ideil_procinfo.c`), and {name}`Ideil.Rt.Proc.psSample` from one
+`ps -o rss=,time=` run where that answers nothing. The supervised engine's watchdog samples its
+worker every three seconds with the first, so an idle editor starts no process to do it; the
+engine test tool reads the same numbers through `ps` in its memory checks.
 
 # Scheduling Classes and Crash Ports
 %%%

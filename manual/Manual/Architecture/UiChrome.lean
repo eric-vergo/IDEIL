@@ -411,7 +411,9 @@ Names are `kind:key` — `card:editor`, `tab:Main.lean`, `tab.close:Main.lean`, 
 script says `mouse press @status:gotoLine` and the shell turns the name into a real point event at
 the rectangle's centre, so the point-to-cell path is the one exercised
 ({ref "arch-gui-testing"}[Testing the GUI]); a test with real input clicks a target by name; and
-the shell writes the list to a *targets file* beside the window, one line per target. Later
+while a script runs (the test build's scripted runs, `Backend.wantsTargets`) the shell writes
+the list to a *targets file* beside the window, one line per target; without one, as in the
+product, no frame builds or writes it. Later
 targets are on top of earlier ones: the list is in paint order, which is also the hit order. The
 tooltips are found the same way: once the pointer has rested for a second and a half, the topmost
 target under it is looked up by name in a table of tooltip texts.

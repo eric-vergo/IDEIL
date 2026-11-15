@@ -7,9 +7,10 @@ import Ideil.Rt.IO
 /-!
 # Process sampling
 
-The resident memory and CPU time of a process, from one `ps -o rss=,time=` run: the supervised
-engine's watchdog samples its worker with it, and the `ideil-engine` test tool reads the same
-numbers for its memory and watchdog checks.
+The resident memory and CPU time of a process: read in this process (`sample`, the system's task
+information), else from one `ps -o rss=,time=` run (`psSample`). The supervised engine's watchdog
+samples its worker every few seconds, and the `ideil-engine` test tool reads the same numbers for
+its memory and watchdog checks.
 -/
 
 namespace Ideil.Rt.Proc
@@ -43,5 +44,19 @@ def psSample (pid : Nat) (timeoutMs : Nat := 2000) : IO (Option (Nat × Option N
   let ws := (o.stdout.trimAscii.toString.splitOn " ").filter (!·.isEmpty)
   let some kb := ws[0]?.bind (·.toNat?) | return none
   return some (kb, ws[1]?.bind parseCpuTime)
+
+/-- `pid`'s resident size in KiB (high 32 bits) and CPU time in ms (low 32 bits) from the
+system's task information (`c/ideil_procinfo.c`), read without starting a process; `2^64 - 1` when
+it cannot be read. -/
+@[extern "ideil_proc_sample"] opaque sampleRaw (pid : UInt32) : IO UInt64
+
+/-- `pid`'s resident set size (KB) and CPU time (ms), as `psSample` answers them: read in this
+process (`sampleRaw`), so a watchdog poll starts no `ps`; from `psSample` where the task
+information cannot be read. -/
+def sample (pid : Nat) (timeoutMs : Nat := 2000) : IO (Option (Nat × Option Nat)) := do
+  let r ← sampleRaw pid.toUInt32
+  if r != UInt64.ofNat (2 ^ 64 - 1) && pid < 2 ^ 32 then
+    return some ((r >>> 32).toNat, some (r &&& 0xFFFFFFFF).toNat)
+  psSample pid timeoutMs
 
 end Ideil.Rt.Proc

@@ -29,7 +29,14 @@ ft v=1 n=<frame> k=main|live t0=<step start> tw=<idle wake> tl=<Lean side done> 
    side=<side bar w> info=<infoview w> sl=<scrollLine> sc=<scrollCol> cl=<caret line>
    cc=<caret col> ev=<events> wv=<vertical wheel events> wh=<horizontal> wrem=<remainder>
    sp=<scroll position> lp=<pane scroll position> gw=<editor groups' width>
+   why=<causes>
+fi v=1 t=<return of an idle wait> ms=<its longest wait> woke=<1: an event ended it, 0: timed out>
 ```
+
+`why` lists what asked for the frame, comma-separated (`-`: nothing named): the pacing flags
+(`due`, `fade`, `want`, `answer`) and the causes the loop noted (`Ideil.UI.noteCause`): an event's
+kind (`key`, `mouse`, `resize`, `focus`, `close`, `job` for a background job's answer), and
+`engine:<fields>` (the fields an engine poll's update set, `EngineUpdate.tag`) or `goals`.
 
 `wv` and `wh` list the frame's wheel events as signed hundredths of a step (`+` down / right;
 `+0` and `-0`: a step of unknown size, as a scripted `wheel` step sends), `-` for none; `wrem` is
@@ -200,9 +207,10 @@ def groupsField (st : State) : String :=
 the backend's `te`, the layout fields `g`, the wheel's remainder `wrem`, the editor's scroll
 position `sp`, the pane's `lp`, the editor groups' width `gw`). -/
 def line (n : Nat) (live : Bool) (p : Pending) (tl te : Nat) (g : String) (wrem := "-")
-    (sp := "-") (lp := "-") (gw := "-") : String :=
+    (sp := "-") (lp := "-") (gw := "-") (why := "-") : String :=
   s!"ft v=1 n={n} k={if live then "live" else "main"} t0={p.t0} tw={p.wake} tl={tl} te={te} {g} \
-    ev={p.events} wv={listField p.wv} wh={listField p.wh} wrem={wrem} sp={sp} lp={lp} gw={gw}"
+    ev={p.events} wv={listField p.wv} wh={listField p.wh} wrem={wrem} sp={sp} lp={lp} gw={gw} \
+    why={why}"
 
 /-- The trace clock when main frames are traced, else 0. -/
 def stamp : IO Nat := if mainOn then IO.monoNanosNow else pure 0
@@ -211,21 +219,27 @@ def stamp : IO Nat := if mainOn then IO.monoNanosNow else pure 0
 def noteStep (t0 : Nat) (evs : Array Event) : IO Unit := do
   if mainOn then pending.modify (·.note t0 evs)
 
-/-- The idle wait returned; `woke`: an event ended it. -/
-def noteWake (woke : Bool) : IO Unit := do
-  if mainOn && woke then
-    let t ← IO.monoNanosNow
-    pending.modify fun p => { p with wake := t }
+/-- The idle wait of up to `ms` returned; `woke`: an event ended it. Each wait is one `fi` line
+(`woke=1`: an event ended it, `0`: it timed out), so a trace counts the loop's wakes while it
+draws nothing. -/
+def noteWake (woke : Bool) (ms : Nat := 0) : IO Unit := do
+  if !mainOn then return
+  let t ← IO.monoNanosNow
+  IO.eprintln s!"fi v=1 t={t} ms={ms} woke={if woke then 1 else 0}"
+  if woke then pending.modify fun p => { p with wake := t }
 
-/-- A main frame of `st` (layout `l`) was drawn; `tl`: when the Lean side handed it over. -/
-def emitMain (st : State) (l : Layout) (tl : Nat) : IO Unit := do
+/-- A main frame of `st` (layout `l`) was drawn; `tl`: when the Lean side handed it over;
+`flags`: what the pacing decision saw (`due`, `fade`, `want`, `answer`), joined with the causes
+the loop noted (`Ideil.UI.takeCauses`) into the `why` field (`-`: none named). -/
+def emitMain (st : State) (l : Layout) (tl : Nat) (flags : Array String := #[]) : IO Unit := do
   if !mainOn then return
   let te ← IO.monoNanosNow
   let p ← pending.modifyGet (·, {})
   let n ← frameNo.modifyGet fun n => (n + 1, n + 1)
+  let why := listField (flags ++ (← takeCauses))
   IO.eprintln
     (line n false p tl te (geom st l) (remField st) (toString st.scrollPos) (paneField st)
-      (groupsField st))
+      (groupsField st) why)
 
 /-- A live frame of `st` (layout `l`) was drawn, started at `t0`, handed over at `tl`. -/
 def emitLive (st : State) (l : Layout) (t0 tl : Nat) : IO Unit := do
