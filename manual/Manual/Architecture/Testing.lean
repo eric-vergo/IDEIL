@@ -356,9 +356,9 @@ tag := "arch-testing-gates"
   that lists a directory and fails on one it does not know, so every tree walk goes through
   `Ideil.Project.Tree.walkWith` and its link rules ({ref "arch-project-files"}[Files, Quick
   Open and Search]). `scripts/open-check.py` names every place that opens a file for reading
-  outside the bounded readers ({name}`Ideil.Rt.IO.readUser` and the functions built on it,
-  {name}`Ideil.Rt.IO.readControl`), with its reason, and fails on a new one. `scripts/gui-flow-check.py` keeps the scripted GUI flows honest from their
-  text:
+  outside the bounded readers (`Ideil.Rt.IO.readUser` and the functions built on it,
+  `Ideil.Rt.IO.readControl`), with its reason, and fails on a new one.
+  `scripts/gui-flow-check.py` keeps the scripted GUI flows honest from their text:
   no step aims at a window position (a named target, with an offset if needed), a flow that acts has
   at least one `expect`, an `expect` pattern has no run of spaces (the parser joins a step's words
   with one space), a `*_mouse.txt` flow is mouse-only, a flow that puts a page's code into the
