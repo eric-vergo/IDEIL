@@ -2,11 +2,11 @@ base-1440 54fc5703c300c0ef
 tabs-dirty 0869e95a9b11cd59
 hover-tab a6200a245a3d7440
 sidebar-hidden 7cfbb24589e08494
-panel-problems 7be6176837273117
+panel-problems 5578c8cd570ac22e
 panel-terminal 7b319cd0c149ff14
 infoview 84934f6915395ca7
 split b9daf33e6156eeb4
-split-panel-infoview cf21f632b98ed892
+split-panel-infoview d86fc3426063b531
 find 9ff757074f1ef138
 find-replace dfa68b51f61e01a6
 palette 742d6757970f92e4
@@ -28,7 +28,7 @@ search-side b43d2b1a9bbdbda2
 tree-new-file 70b5c5500987c7e5
 math 00c0c16375ec5deb
 zoom-in 4b24efda63362af0
-zoom-out 807a502461026f1b
-min-window 08242c8e96fdd794
+zoom-out a8ef9ddafeadae3f
+min-window 736a11e95408322e
 min-window-find 52419a6d179fbd98
 dialog-chrome-off b9600e5ed7d5116e
