@@ -388,6 +388,8 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
   let takeShot (p : String) : IO Unit := do
     if d.shotBeforeEnd then d.shot p else pending.set (some p)
   return { b with
+    -- the named targets are written for `scripts/mac-drive.sh` only while a script runs
+    wantsTargets := if steps.isEmpty then b.wantsTargets else pure true
     pollInput := do
       let n ← frames.modifyGet fun n => (n, n + 1)
       let real ← b.pollInput

@@ -127,6 +127,7 @@ import LeanTests.SubPoint
 import LeanTests.SymbolTiming
 import LeanTests.T1Coverage
 import LeanTests.T1bHarness
+import LeanTests.TargetsFile
 import LeanTests.TermToolchain
 import LeanTests.TestEntryPoints
 import LeanTests.TexBackend
@@ -333,6 +334,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   PaneScroll.run ck  -- pixel scrolling in the panes, the lists and the other tab kinds
   SmoothScrollTests.run ck  -- FE17: the smooth-scrolling setting and its eases
   ViewConsistency.run ck  -- FX-FE2: a changed view drawn in its normal form, presses on it
+  TargetsFile.run ck  -- the named-targets file: written for a scripted run only
   LongLine.run ck  -- very long lines: what is drawn and done past the render limit
   LongLine.timing ck  -- very long lines: each frame kind within the budget (a timing unit)
   JobStart.timing ck  -- a job's starting frame does not do its work (a timing unit)

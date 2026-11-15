@@ -626,7 +626,7 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   if sh.st.pxGeom.isSome && sh.st.nowMs ≥ sh.st.hoverSince + PxTargets.tooltipDelay then
     sh := { sh with st := { sh.st with tooltipShown := true } }
   if let some g := sh.st.pxGeom then
-    b.setTargets h.lines
+    if ← b.wantsTargets then b.setTargets h.lines  -- only a scripted run's driver reads them
     b.setTitleNoDrag (PxTitle.noDrag sh.st h.l)  -- the unified title bar's controls
     -- the grid of this window and its extras (not the state's: a resize may still be on its way)
     let (fc, fr) := PxFrame.gridFor sh.st g

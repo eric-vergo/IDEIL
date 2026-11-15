@@ -246,8 +246,13 @@ structure Backend where
   sizes it again when the layout derives another grid (a pane opened), so the script's grid
   stays. -/
   setGrid : (cols rows extraW extraH : Nat) → IO Unit := fun _ _ _ _ => pure ()
-  /-- The named targets' lines (`Ideil.UI.PxTargets.lines`), for `scripts/mac-drive.sh target`. -/
+  /-- The named targets' lines (`Ideil.UI.PxTargets.lines`), for `scripts/mac-drive.sh target`.
+  The loop calls it only while `wantsTargets` says a driver reads them. -/
   setTargets : Array String → IO Unit := fun _ => pure ()
+  /-- Whether a driver reads the named targets: a scripted run of the test build
+  (`IdeilGui.Script.wrap` with steps). When false the loop neither forces the hit map's lines nor
+  calls `setTargets`, so the product writes no targets file and spends nothing on it. -/
+  wantsTargets : IO Bool := pure false
   -- The title bar and the window.
   /-- The unified title bar's left inset for the traffic lights (points; 0: the native title bar,
   or full screen). -/
