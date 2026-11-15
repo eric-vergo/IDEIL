@@ -1219,12 +1219,13 @@ row into the sections above; these rows cover the behaviours that are not regist
 | IDEiL Dark and IDEiL Light have no contrast problem at High either | FX-THa | none | `ThFixes: contrast: ` | none | none | none |
 | The import line counts the measured contrast problems | FX-THa | none | `ThFixes: import: ` | none | none | none |
 | The designer's slow keys are prepared in background jobs | FX-THa | none | `ThFixes: jobs: ` | none | none | none |
+| The cursor line's outline on the text's left edge (VS Code), also in the unfocused group of a split for a theme without a line background; a folder holding changes in its most important child's git colour (conflict, deleted, modified, added, untracked) | R8-I6a | `Unit: U6: dirMarksOf`; `Unit: U6: dirFg?` | `VisibleDefects: outline `; `VisibleDefects: outline: in a split, the unfocused group` | none | none | none |
 | A theme that leaves the cursor line's border unset draws no visible outline | FX-ACC | none | `GuiFeatures: theme: no cursor-line outline edge` | none | none | none |
 | A press in a scroll bar's track centres the thumb on it and holds it for a drag | FX16b | none | `VisibleDefects: track: a press at the track's middle centres the thumb` | none | `targets_mouse` | none |
 | The OUTLINE section does not follow the cursor | FX16b | none | `VisibleDefects: outline: ` | none | none | none |
-| The find widget narrows as VS Code's in a narrow editor | FX16b | none | `VisibleDefects: find: ` | none | `chrome_v3_mouse` | none |
+| The find widget narrows as VS Code's in a narrow editor, and in an editor narrower than it runs past the group's left edge, cut there (VS Code) | FX16b, R8-I6a | none | `VisibleDefects: find: `; `VisibleDefects: find: in an editor narrower than the widget` | none | `chrome_v3_mouse` | none |
 | Names show spaces other than U+0020 as `␣` | FX16b | none | `VisibleDefects: names: ` | none | none | none |
-| A C1 control in the editor shows as U+FFFD in the app | FX16b | none | `VisibleDefects: C1 controls in the GUI editor` | none | none | none |
+| C1 controls in the editor: in the app U+0085 as U+FFFD and the others as the font draws them (VS Code); the terminal UI every one as U+FFFD; bidirectional controls marked in both | FX16b, R8-I6a | none | `VisibleDefects: C1 controls in the GUI editor`; `VisibleDefects: C1 controls in the terminal UI`; `VisibleDefects: C1 controls: a bidirectional control stays marked` | none | none | none |
 | Scroll bar thumbs are dragged and pressed in points on every surface | FX-FE2b | none | `ScrollbarPoints: scroll bar ` | none | `scrollbar_editor_mouse`; `scrollbar_tree_mouse` | none |
 | A press on a list the wheel scrolled selects the row drawn and keeps the view | FX-FE2b | none | `ScrollbarPoints: list press`; `ScrollbarPoints: designer press: `; `ScrollbarPoints: library press: ` | none | none | none |
 | A press in a batch with wheel events acts on the row drawn | FX-FE2b | none | `ScrollbarPoints: batch order: ` | none | none | none |

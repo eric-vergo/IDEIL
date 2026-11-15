@@ -58,10 +58,11 @@ editor scrolls to the nearest match after the cursor.
 
 : In a narrow editor
 
-  The bar narrows as VS Code's find widget does and stays inside its editor group: the match count
-  is left out when the editor is at most 447 points wide; the bar is 257 points wide when the
-  editor is at most 378; at most 328 it is 170 wide and leaves out the arrows, the toggles and the
-  replace buttons (their keys still work).
+  The bar narrows as VS Code's find widget does: the match count is left out when the editor is
+  at most 447 points wide; the bar is 257 points wide when the editor is at most 378; at most 328
+  it is 170 wide and leaves out the arrows, the toggles and the replace buttons (their keys still
+  work). In an editor group narrower than that, the bar runs past the group's left edge and is cut
+  there, as VS Code's.
 
 :::shot "find" "The find bar with a regular expression, seven matches highlighted"
 The find bar with `.*` on: `oddSum\w*` finds `oddSum` and `oddSum_eq`, seven matches in all.

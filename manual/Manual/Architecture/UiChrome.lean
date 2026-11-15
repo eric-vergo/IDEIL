@@ -276,8 +276,13 @@ Code's ({name}`Ideil.UI.PxFind.fit`, a {name}`Ideil.UI.PxFind.Fit`: no match cou
 points wide or less, 257 points wide at 378 or less, 170 wide without the arrows, the toggles and
 the
 replace buttons at 328 or less), its buttons placed from the box's right, inside its editor group.
+In an editor narrower than the widget and its 14 points it runs past the editor's left and is cut
+by it (`PxFind.editorTile`; its ops inside a `clip`, its hit layer's targets cut, `PxFind.cutTo`).
 The cursor line's outline (`editor.currentLineBorder`) is four `hline` / `vline` decorations whose
-left edge is the gutter's last point, so it never covers the text; a decoration at `default` is
+left edge is the text's left edge, as VS Code's; it is drawn in the unfocused group of a split too
+when the theme gives the line no background (VS Code's rule). A folder holding changes in the
+Explorer takes its most important child's git colour (`Git.dirMarksOf`, `GitMark.weight`: a
+conflict, then deleted, modified, added, untracked; `GitState.dirFg?`). A decoration at `default` is
 painted in `chrome.borderLine`, so `ThemePalette.solidBg` resolves a `default` background to the
 palette's colour and an unset border draws no visible edge.
 
