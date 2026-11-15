@@ -54,8 +54,7 @@ ran counts as changed). Not detected: an import edited but not rebuilt (Lean its
 `.olean`: the mark says what Lean would say); on the external engine, a build made outside IDEiL.
 
 For the wording batch (R8-X5), the provisional labels of the new states: `TabCheck.describe` of
-`elaborated`, `passed`, `unconfirmed`; `RunMouse.declStatusText` (" as Lean elaborated it (no second checker has seen this
-version)", ", not accepted: the re-check rejected this file"); `RunBlueprintFresh.unknownLabel` and `unknownBanner`;
+`elaborated`, `passed`, `unconfirmed`; `RunMouse.declStatusText` (", not accepted: the re-check rejected this file"); `RunBlueprintFresh.unknownLabel` and `unknownBanner`;
 `EngineBridge.inputsChangedMessage`; `EngineBridge.unconfirmedWhy`; the image verdict "matches its
 manifest"; `TrustPrompt.afterTrust`; `restrictedShellNotice`; `Git.filtersRefusal`.
 

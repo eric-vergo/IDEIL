@@ -4010,13 +4010,12 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "U8 decl marks: a file the checker rejected without naming a constant is fileRejected" (
     kernelStateOf { rejected := true, okLines := #[0] } 0 0 #["a"] == .fileRejected &&
     kernelStateOf { okLines := #[0] } 0 0 #["a"] == .verified)
-  check r "U8 decl marks: the message line says who accepted it, or that Lean only elaborated it" (
+  check r "U8 decl marks: the message line says who accepted it, and that the re-check rejected" (
     (State.declStatusText (decl "a" 0 0 .accomplished .verified)).endsWith
       ", accepted by a second checker" &&
-    (State.declStatusText (decl "a" 0 0 .accomplished)).endsWith
-      " as Lean elaborated it (no second checker has seen this version)" &&
-    (State.declStatusText (decl "a" 0 0 .ok)).endsWith
-      " as Lean elaborated it (no second checker has seen this version)" &&
+    State.declStatusText (decl "a" 0 0 .accomplished) == "theorem a: goals accomplished" &&
+    (State.declStatusText (decl "a" 0 0 .accomplished .fileRejected)).endsWith
+      ", not accepted: the re-check rejected this file" &&
     State.declStatusText (decl "a" 0 0 .warning) == "theorem a: warning")
   let sM := st0 false
   let fM := frame sM

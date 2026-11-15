@@ -162,10 +162,7 @@ def declStatusText (d : UIDeclStatus) : String :=
     | .verified => ", accepted by a second checker"
     | .failed => ", kernel check failed" | .pending => ", kernel check pending"
     | .fileRejected => ", not accepted: the re-check rejected this file"
-    | .notRun =>
-      match d.status with
-      | .accomplished | .ok => " as Lean elaborated it (no second checker has seen this version)"
-      | _ => ""
+    | .notRun => ""
   s!"{d.kind} {d.name}: {st}{k}"
 
 /-- A press on a declaration mark: its status; for `✗ ? !` also the Problems tab on its row. -/
