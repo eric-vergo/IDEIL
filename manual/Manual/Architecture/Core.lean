@@ -184,7 +184,8 @@ open Ideil.Core in
   let mut u : Undo := {}
   for (c, t) in [('a', 0), ('b', 100), ('c', 200)] do
     let b' := b.insertChar c
-    u := u.recordGrouped b (LineDiff.of b.lines b'.lines) b'.cur .typing t
+    let d := LineDiff.of b.lines b'.lines
+    u := u.recordGrouped b d b'.cur .typing t
     b := b'
   let some (_, before) := u.undo b | return ("", 0)
   return (before.toString, u.past.length)
