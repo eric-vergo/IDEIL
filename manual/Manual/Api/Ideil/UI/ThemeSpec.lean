@@ -93,6 +93,12 @@ tag := "api-Ideil.UI.ThemeSpec-defs"
 
 {apiDecl Ideil.UI.ThemeSpec.get}
 
+{apiDecl Ideil.UI.ThemeSpec.darkPlusTable}
+
+{apiDecl Ideil.UI.ThemeSpec.table}
+
+{apiDecl Ideil.UI.ThemeSpec.Table.get}
+
 {apiDecl Ideil.UI.ThemeSpec.complete}
 
 {apiDecl Ideil.UI.ThemeSpec.colorStr}

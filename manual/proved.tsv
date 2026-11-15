@@ -29,6 +29,7 @@ Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	valid_ofString
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	valid_setCursor
 Ideil.Core.Buffer	IdeilProofs.Core.Undo	The undo history	redo_undo
 Ideil.Core.Buffer	IdeilProofs.Core.Undo	The undo history	undo_recordGrouped
+Ideil.Core.Buffer	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	backspace_def
 Ideil.Core.Buffer	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	insertChar_backspace
 Ideil.Core.Buffer	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	insertNewline_backspace
 Ideil.Core.Buffer	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	insertNewline_eq
@@ -50,7 +51,13 @@ Ideil.Core.LineDiff	IdeilProofs.Core.LineDiff	What changed between two versions 
 Ideil.Core.Path	IdeilProofs.Project.OwnSource	Links into IDEiL's own source	resolve_within
 Ideil.Core.Path	IdeilProofs.Project.Tree	Workspace walks and symbolic links	insideReal_iff
 Ideil.Core.Path	IdeilProofs.UI.WebPolicy	The web tabs' gate	under?_eq_some
+Ideil.Core.Text	IdeilProofs.Core.Text	Cutting a line at a column	posOfColWith_none_splits
+Ideil.Core.Text	IdeilProofs.Core.Text	Cutting a line at a column	posOfCol_eq
+Ideil.Core.Text	IdeilProofs.Core.Text	Cutting a line at a column	posOfCol_hint
+Ideil.Core.Text	IdeilProofs.Core.Text	Cutting a line at a column	posOfCol_splits
 Ideil.Core.Text	IdeilProofs.Core.Text	Cutting a line at a column	splitAtCol_eq
+Ideil.Core.Text	IdeilProofs.Core.Text	Cutting a line at a column	window_eq_of_not_ascii
+Ideil.Core.Text	IdeilProofs.Core.Text	Cutting a line at a column	window_hint
 Ideil.Core.Text	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	insertNewline_backspace
 Ideil.Core.Text	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	insertNewline_eq
 Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	applyAll_invertAll
@@ -75,6 +82,7 @@ Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	undo_recordGrouped
 Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	undo_redo
 Ideil.Core.Url	IdeilProofs.Project.Serve	The static site server	resolvePath_nul
 Ideil.Core.Url	IdeilProofs.UI.WebPolicy	The web tabs' gate	of_book
+Ideil.Edit.Indent	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	backspace_def
 Ideil.Edit.Indent	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	insertChar_backspace
 Ideil.Edit.Indent	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	insertNewline_backspace
 Ideil.Edit.Indent	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	insertNewline_eq

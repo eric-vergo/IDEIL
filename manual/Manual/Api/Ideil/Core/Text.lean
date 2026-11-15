@@ -27,6 +27,13 @@ shortTitle := "Core.Text"
 
 {apiModule Ideil.Core.Text}
 
+# Types
+%%%
+tag := "api-Ideil.Core.Text-types"
+%%%
+
+{apiDecl Ideil.Core.Text.ColHint}
+
 # Definitions
 %%%
 tag := "api-Ideil.Core.Text-defs"
@@ -47,6 +54,18 @@ tag := "api-Ideil.Core.Text-defs"
 {apiDecl Ideil.Core.Text.oneLine}
 
 {apiDecl Ideil.Core.Text.prefixOf}
+
+{apiDecl Ideil.Core.Text.ColHint.none}
+
+{apiDecl Ideil.Core.Text.ColHint.at}
+
+{apiDecl Ideil.Core.Text.Hint}
+
+{apiDecl Ideil.Core.Text.Hint.none}
+
+{apiDecl Ideil.Core.Text.posOfColWith}
+
+{apiDecl Ideil.Core.Text.posOfCol}
 
 {apiDecl Ideil.Core.Text.window}
 

@@ -20,7 +20,7 @@ expect: `IDEIL_NO_SUCH_VARIABLE` is not an environment variable of the registry
 expect: `ideil_no_such_function` is not a function of the purity ledger
 expect: Unknown constant `Ideil.Core.NoSuchDeclaration`
 expect: Unknown constant `Ideil.Core.NoSuchSignature`
-expect: no field or constructor noSuchField (it has lines, cursor, goalCol)
+expect: no field or constructor noSuchField (it has lines, cursor, goalCol, hint)
 -/
 
 open Verso.Genre Manual

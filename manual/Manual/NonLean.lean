@@ -350,10 +350,12 @@ file := "GUI-shims-C-raylib"
 : `c/ideil_gui_shape.c` (code)
 
   Anti-aliased rounded rectangles, filled, stroked inside or as a soft outside shadow, through a
-  fragment shader evaluating the rounded box's signed distance per device pixel; rlgl's
-  multi-buffered batch (each shape flushes it). Why not Lean: C: raylib's Shader, Rectangle and
-  Color pass by value; the GLSL is a string. Licence: Apache-2.0. Defines `ready`,
-  `ideil_gui_shape`, `ideil_gui_batch_init`, `ideil_gui_shape_unload`.
+  shader pair evaluating the rounded box's signed distance per device pixel, the box carried in
+  each shape's vertices so consecutive shapes and the replay's other ops share one batch (the
+  shader draws those as raylib's default does); rlgl's multi-buffered batch with the normals
+  attached. Why not Lean: C: raylib's Shader, Rectangle and Color pass by value; the GLSL is a
+  string. Licence: Apache-2.0. Defines `ready`, `ideil_gui_shape_end`, `qd`, `ideil_gui_shape`,
+  `ideil_gui_batch_init`, `ideil_gui_shape_unload`.
 
 : `c/ideil_gui_runq.c` (code)
 
