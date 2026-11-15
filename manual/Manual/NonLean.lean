@@ -1104,12 +1104,12 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 
 : `c/ideil_gui_livelayer.m` (code)
 
-  The live frame on screen in step with the window's frame: copied into an IOSurface that a layer
-  over the GL view shows, set in the window's resize transaction, so the frame and the window's
-  size reach the screen together (the resize-flicker fix: 82 % of frames affected before,
+  The live frame on screen in step with the window's frame: copied into a new IOSurface that a
+  layer over the GL view shows, set in the window's resize transaction, so the frame and the
+  window's size reach the screen together (the resize-flicker fix: 82 % of frames affected before,
   `docs/qa/round8/flicker/RESULT.md`). Why not Lean: Objective-C (ARC): CALayer, IOSurface and
   NSWindow have no C interface; the GL view's own surface, swapped from C, reaches the screen ahead
-  of the window's size. Licence: Apache-2.0. Defines `drop_surfaces`, `make_surfaces`,
+  of the window's size. Licence: Apache-2.0. Defines `drop_one`, `make_one`,
   `ideil_gui_livelayer_present`, `ideil_gui_livelayer_swapped`.
 
 : `c/ideil_gui_mac.h` (code)
