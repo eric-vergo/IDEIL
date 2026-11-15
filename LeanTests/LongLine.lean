@@ -445,9 +445,10 @@ def budgetUs : Nat := 8000
 characters: a cursor move, a typed character elsewhere, a horizontal wheel step, a live-resize
 step (the four the keystroke budget bounds), a Search list frame (40 rows from the line), the
 infoview and Problems quoting the line, a hover quoting it, and a typed character on the line
-itself (the ASCII line is cut by bytes: `Ideil.Core.Text.splitAtCol`), and a typed character and a
-Backspace in the middle of a line that is not ASCII (the cut walks from the last edit's cut,
-`Ideil.Core.Text.ColHint`, not from an end of the line). -/
+itself (the ASCII line is cut by bytes: `Ideil.Core.Text.splitAtCol`), and a typed character, a
+Backspace and an Enter in the middle of a line that is not ASCII (the cut walks from the last
+edit's cut, `Ideil.Core.Text.ColHint`, not from an end of the line, and Enter reads the two parts
+from the line's bytes, `Ideil.Edit.Indent.insertNewline`). -/
 def frameKinds : List (String × (Nat → IO (Array Phases))) := [
   ("a cursor move", fun n => framesOn (longState n) 12 fun i _ =>
     #[key (if i % 12 < 6 then .down else .up)]),
@@ -471,6 +472,8 @@ def frameKinds : List (String × (Nat → IO (Array Phases))) := [
     framesOn (longState n ⟨0, n / 2⟩ true) 10 fun _ _ => #[key (.char 'x')]),
   ("a Backspace in the middle of a non-ASCII line", fun n =>
     framesOn (longState n ⟨0, n / 2⟩ true) 10 fun _ _ => #[key .backspace]),
+  ("an Enter in the middle of a non-ASCII line", fun n =>
+    framesOn (longState n ⟨0, n / 2⟩ true) 10 fun _ _ => #[key .enter]),
   ("a horizontal wheel step with the render limit off, mid-line", fun n =>
     framesOn ((longState n).modifyDoc fun d => { d with renderAll := true, scrollCol := n / 2 })
       12 hwheel)]
