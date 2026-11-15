@@ -51,8 +51,13 @@ Seat O1. Worktree `/Users/eric/Github/IDEIL-wt-r8-i6`, branch `wt-r8-i6`, from m
 | PV2 (manual roles), rewrap at 100 columns | done | `64de727e`, merge `fa612abf`, rewrap |
 | Live frames (shapes batched) | done | `5d4ace85` |
 | Crash reports of IDEiL's children in test runs | done (IDEiL's children; the engine's not) | `e1f382c3` |
-| M6 row, SymbolTiming, TH18, panel-header menu, TeX macros, large graph | open | |
-| Inventory table, owner's questions, gates, landings | open | |
+| M6 row from Enter | done | parity commit |
+| SymbolTiming load-proof | done | |
+| TH18: slot table, load cap 8 | done | `dd1a5bbd` |
+| Terminal panel header's tab menu | done | `3173347c` |
+| Project TeX macros | not built (row 49) | |
+| Large-graph view | not measured (row 123) | |
+| Inventory, the owner's questions, BUGS rows, decision file | done | |
 
 ## Functions touched (for the independent review)
 
@@ -102,6 +107,14 @@ Live frames (hidden instance, in-process corner drags, `IDEIL_GUI_LIVE_LOG`, com
 | Lean file, 2540 x 1374 pt | 4.8 / 5.6 | 5.0 / 6.3 |
 
 ## Open
+
+- Project TeX macros in the editor's math preview (row 49): the pinned LeAnTeX (`856cb93b`) takes them as they
+  are (`LeAnTeX.Settings.macros`, name and body, `#1`.. arguments); no pin move is needed. Not built: a job that
+  walks the workspace with `Tree.walkWith` for `TeXPrelude.lean` (its `tex_prelude` blocks) and
+  `blueprint/src/**/*.tex|*.sty`, reads them with `Rt.IO.readUser`, parses `\newcommand`, `\renewcommand`,
+  `\providecommand`, `\DeclareMathOperator` and `\def` (bounded counts and sizes), and answers with the macros;
+  a `State.texMacros` field passed to `TexMath.layout` with `texCache` cleared when it changes; the start-up
+  root and `openRoot` asking for it; the trust policy's line for the new command.
 
 - Enter in the middle of a very long non-ASCII line (19.7 ms at 2,000,000): `Indent.insertNewline` builds
   the character lists of the line's two parts and `opensBlock` trims a list of the left part. A byte-level

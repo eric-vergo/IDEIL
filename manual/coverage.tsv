@@ -692,3 +692,4 @@ pending	The frame a live resize leaves on screen looks exactly like the ordinary
 pending	Pane edges stay or follow the window's bottom by points while the window is resized	outline
 pending	PILean figures on a blueprint site	blueprint-navigation
 pending	A file that is not an ordinary file never makes the window wait	status-bar
+pending	A right press on the terminal editor's panel header	tui-differences
