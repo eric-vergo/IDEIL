@@ -9,7 +9,7 @@
  * the Lean thread, raylib calls on the main thread. A size change outside the poll only wakes the loop.
  * IDEIL_GUI_LIVE=off: no hook; =swap: live frames swapped (the flicker's control); IDEIL_GUI_LIVE_LOG=1
  * logs `live <w> <h> <drawn> <ms of the Lean side> <ms> <in-live-resize> t=<s> c=<ms to compose and flush>
- * s=<ms to present>`. Objective-C (ARC): GLFW's C callbacks, raylib's SwapScreenBuffer and NSWindow. */
+ * s=<ms to present> p=layer|swap` (how it was presented). Objective-C (ARC): GLFW's C callbacks, raylib's SwapScreenBuffer and NSWindow. */
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"
 #include <lean/lean.h>
@@ -25,7 +25,7 @@ GLFWwindow *glfwGetCurrentContext(void);
 SizeFn glfwSetWindowSizeCallback(GLFWwindow *, SizeFn);
 ScaleFn glfwSetWindowContentScaleCallback(GLFWwindow *, ScaleFn);
 int ideil_gui_in_poll = 0;  /* set by ideil_gui_poll_events around the poll */
-static int g_drawing = 0, g_taken = 0, g_log = -1; static double g_t1, g_t2, g_t3;
+static int g_drawing = 0, g_taken = 0, g_log = -1, g_layered; static double g_t1, g_t2, g_t3;
 static SizeFn g_size; static ScaleFn g_scale;
 static lean_object *g_fn;  /* the Lean closure (IO Unit), called on the Lean thread only */
 static void call_lean(void) {  /* the Lean thread: run the closure once (kept) */
@@ -42,8 +42,9 @@ void ideil_gui_live_frame(void) {
   if (g_log < 0) { const char *e = getenv("IDEIL_GUI_LIVE_LOG"); g_log = e && e[0] == '1'; }
   if (g_log) {
     NSWindow *w = IDEIL_NSWINDOW(); NSSize s = w.contentView.bounds.size;
-    fprintf(stderr, "live %.0f %.0f %d %.1f %.1f %d t=%.3f c=%.1f s=%.1f\n", s.width, s.height, ok, (g_t1 - t0) * 1000,
-      (CACurrentMediaTime() - t0) * 1000, (int)w.inLiveResize, t0, (g_t2 - g_t1) * 1000, (g_t3 - g_t2) * 1000);
+    fprintf(stderr, "live %.0f %.0f %d %.1f %.1f %d t=%.3f c=%.1f s=%.1f p=%s\n", s.width, s.height, ok, (g_t1 - t0) * 1000,
+      (CACurrentMediaTime() - t0) * 1000, (int)w.inLiveResize, t0, (g_t2 - g_t1) * 1000, (g_t3 - g_t2) * 1000,
+      g_layered ? "layer" : "swap");
   }
 }
 int ideil_gui_livelayer_present(void);  /* c/ideil_gui_livelayer.m */
@@ -63,7 +64,8 @@ void ideil_gui_live_hook(void) {
  * repaints the whole canvas (ideil_gui_live_taken, in ideil_gui_begin). */
 LEAN_EXPORT lean_obj_res ideil_gui_present_only(lean_obj_arg w) {
   ideil_gui_on_main(^{ g_t1 = CACurrentMediaTime(); ideil_gui_compose(); rlDrawRenderBatchActive(); g_t2 = CACurrentMediaTime();
-    if (g_swap || !ideil_gui_livelayer_present()) SwapScreenBuffer();
+    g_layered = !g_swap && ideil_gui_livelayer_present();
+    if (!g_layered) SwapScreenBuffer();
     g_t3 = CACurrentMediaTime(); g_taken = 1; });
   return lean_io_result_mk_ok(lean_box(0));
 }

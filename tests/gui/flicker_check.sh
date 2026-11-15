@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# The resize-flicker check of the acceptance's locked tail: real drags of IDEiL's window edge on the
+# display, recorded and measured (tests/gui/flicker_run.sh, tests/gui/flicker_measure.py), against the pass
+# bar of docs/qa/round8/flicker/RESULT.md: not one affected frame (a text jump, a stretched frame, a pane
+# edge off its place, a corner patch off its corner, content lost).
+#   bash tests/gui/flicker_check.sh [<binary>]   (default dist/IDEiL.app/Contents/MacOS/IDEiL, the product)
+#   bash tests/gui/flicker_check.sh --can-run    exit 0 when a display and the Screen Recording permission
+#                                                are there; else print `flicker: SKIPPED (<why>)`, exit 3
+# The set: the six drag kinds (right edge, bottom edge, corner; 300 and 1500 points a second) twice with
+# one Lean file and the side bar, once with a split, the panel and the side bar; then the control, two
+# drags with IDEIL_GUI_LIVE=swap (live frames swapped as before the fix), of which at least one must be
+# affected, or the instrument is not seeing what it should. Real input: it runs under the GUI lock
+# (flicker_run.sh takes it) and drags only through the guarded `mac-drive.sh edgedrag`.
+# Prints one line per recording and `flicker: PASS|FAIL (...)`; the recordings stay in the printed folder
+# on a failure and are removed after a pass. Exit status: 0 pass, 1 fail, 3 skipped, 2 usage.
+# Shell, not Lean: it drives the app and the recorder from outside, as flicker_run.sh does.
+set -u
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; root="$(cd "$here/../.." && pwd)"
+cd "$root" || exit 2
+# can_run: the display and the permission the recording needs, or the SKIPPED line and status 3.
+can_run() {
+  bash scripts/mac-drive.sh display 2>/dev/null | grep -q . || { echo "flicker: SKIPPED (no display)"; return 3; }
+  local cap; cap="$(bash tests/tools/wincap/build.sh 2>/dev/null)" || { echo "flicker: SKIPPED (no swiftc for the recorder)"; return 3; }
+  "$cap" --pid $$ --list >/dev/null 2>&1
+  [ $? = 4 ] && { echo "flicker: SKIPPED (no Screen Recording permission for this terminal)"; return 3; }
+  return 0
+}
+[ "${1:-}" = --can-run ] && { can_run; exit $?; }
+bin="${1:-dist/IDEiL.app/Contents/MacOS/IDEiL}"
+[ -x "$bin" ] || { echo "flicker: FAIL (no executable $bin)"; exit 1; }
+can_run || exit 3
+out="$(mktemp -d /tmp/ideil-flicker-check.XXXXXX)"
+FLICKER_REPEAT=2 bash tests/gui/flicker_run.sh "$bin" "$out/fix" lean >"$out/run.log" 2>&1; r1=$?
+bash tests/gui/flicker_run.sh "$bin" "$out/fix" full >>"$out/run.log" 2>&1; r2=$?
+IDEIL_GUI_LIVE=swap bash tests/gui/flicker_run.sh "$bin" "$out/control" lean r-fast:r:1500:400,0,0,0 \
+  br-slow:br:300:400,250,0,0 >>"$out/run.log" 2>&1; r3=$?
+recs=("$out"/fix/*/*/ "$out"/control/*/*/)
+printf '%s\n' "${recs[@]}" | xargs -P 8 -n 1 python3 -I tests/gui/flicker_measure.py >"$out/measure.log" 2>&1
+sed 's/^/  /' "$out/measure.log"
+python3 -I - "$out" "$r1$r2$r3" <<'PY'
+import glob, json, os, sys
+out, runs = sys.argv[1], sys.argv[2]
+def affected(kind):
+    got = {}
+    for d in sorted(glob.glob(os.path.join(out, kind, "*", "*", ""))):
+        try:
+            got[d] = json.load(open(os.path.join(d, "flicker.json")))["summary"]["affected_frames"]
+        except (OSError, ValueError, KeyError):
+            got[d] = None
+    return got
+fix, ctl = affected("fix"), affected("control")
+lost = [d for d, v in fix.items() if v is None]
+bad = {d: v for d, v in fix.items() if v}
+frames = sum(json.load(open(os.path.join(d, "flicker.json")))["summary"]["drag_frames"] for d in fix if fix[d] is not None)
+seen = sum(1 for v in ctl.values() if v)
+ok = runs == "000" and len(fix) >= 18 and not lost and not bad and seen >= 1
+why = []
+if runs != "000": why.append("a recording run failed")
+if len(fix) < 18 or lost: why.append("%d of 18 drags measured" % (len(fix) - len(lost)))
+if bad: why.append("affected: " + ", ".join("%s %d" % (os.path.relpath(d, out), v) for d, v in bad.items()))
+if seen < 1: why.append("the control (IDEIL_GUI_LIVE=swap) showed no flicker: the instrument is blind")
+print("flicker: %s (%d drags, %d frames, %d affected; control %d of %d drags affected)%s" % (
+    "PASS" if ok else "FAIL", len(fix), frames, sum(v or 0 for v in fix.values()), seen, len(ctl),
+    "" if ok else "; " + "; ".join(why)))
+sys.exit(0 if ok else 1)
+PY
+st=$?
+if [ $st = 0 ]; then rm -rf "$out"; else echo "flicker: recordings kept in $out"; fi
+exit $st

@@ -9,8 +9,8 @@
  * together; a rare mismatch the window server still lets through is a crop pinned to the top-left, never a
  * scale. Three surfaces in turn (one shown, one queued, one drawn), allocated for the window's size with
  * room to grow and dropped with the layer once a swapped frame after the resize is on screen
- * (ideil_gui_livelayer_swapped, after the loop's swap in c/ideil_gui_trace.c). Main thread, GL context
- * current. Objective-C (ARC): CALayer, IOSurface and NSWindow have no C interface. */
+ * (ideil_gui_livelayer_swapped, after the loop's swap in c/ideil_gui_trace.c; IDEIL_GUI_LIVE_LOG=1 logs
+ * `live layer dropped t=<s>`). Main thread, GL context current. Objective-C (ARC): CALayer, IOSurface and NSWindow have no C interface. */
 #ifdef __APPLE__
 #define GL_SILENCE_DEPRECATION
 #include "ideil_gui_mac.h"
@@ -68,17 +68,20 @@ int ideil_gui_livelayer_present(void) {
   glBindFramebuffer(GL_READ_FRAMEBUFFER, 0); glBindFramebuffer(GL_DRAW_FRAMEBUFFER, g_fbo[i]);
   glBlitFramebuffer(0, 0, fw, fh, 0, fh, fw, 0, GL_COLOR_BUFFER_BIT, GL_NEAREST);
   glBindFramebuffer(GL_FRAMEBUFFER, 0);
-  glFinish();  /* the surface is complete before the window server can show it */
+  if (getenv("IDEIL_LL_FLUSH")) glFlush(); else glFinish();  /* EXPERIMENT */
   if (!g_layer) {
     g_layer = [CALayer layer]; g_layer.anchorPoint = CGPointZero; g_layer.opaque = YES;
     g_layer.contentsGravity = kCAGravityTopLeft; g_layer.masksToBounds = YES;  /* a mismatch crops */
     id none = [NSNull null];
     g_layer.actions = @{@"contents": none, @"bounds": none, @"position": none, @"hidden": none};
   }
+  if (getenv("IDEIL_LL_P1")) win.preservesContentDuringLiveResize = NO;  /* EXPERIMENT */
+  if (getenv("IDEIL_LL_P2")) v.layerContentsRedrawPolicy = NSViewLayerContentsRedrawNever;  /* EXPERIMENT */
   if (g_layer.superlayer != L) [L insertSublayer:g_layer atIndex:0];  /* under the web views' layers */
   g_layer.contentsScale = win.backingScaleFactor; g_layer.frame = L.bounds;
   g_layer.contents = (__bridge id)g_surf[i]; g_layer.hidden = NO;
   g_gen++;
+  if (getenv("IDEIL_LL_CAFLUSH")) [CATransaction flush];  /* EXPERIMENT */
   return 1;
 }
 /* After a swap of the GL surface (the loop's frame): when the layer is shown and no live resize runs,
@@ -90,6 +93,8 @@ void ideil_gui_livelayer_swapped(void) {
     if (gen != g_gen || g_layer.hidden || IDEIL_NSWINDOW().inLiveResize) return;
     g_layer.hidden = YES; g_layer.contents = nil;
     drop_surfaces();
+    const char *e = getenv("IDEIL_GUI_LIVE_LOG");
+    if (e && e[0] == '1') fprintf(stderr, "live layer dropped t=%.3f\n", CACurrentMediaTime());
   });
 }
 #endif
