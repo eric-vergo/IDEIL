@@ -70,7 +70,6 @@ theorem go₂_ascii (l : List Char) (h : ∀ c ∈ l, c.utf8Size = 1) (i k : Nat
       rw [this, show i + (k + 1) = (i + 1) + k by omega, ih (fun d hd => h d (by simp [hd]))]
       simp
 
-
 /-- The seeking loop of `String.Pos.Raw.extract` over one-byte characters: seeking `k` bytes on
 from byte `i` drops `k` characters. -/
 theorem go₁_ascii (l : List Char) (h : ∀ c ∈ l, c.utf8Size = 1) (i k : Nat)
