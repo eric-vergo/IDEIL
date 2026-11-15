@@ -8,7 +8,7 @@ trunk, grouped by theme, what in it assumes IDEiL, what is not yet at upstream q
 trunk is from upstream. Figures are as of 2026-11-14, after `git fetch upstream`. The state of the pull
 requests is in `docs/status/WP8-R8-D1.md`.
 
-IDEiL pins the `sbs` heads: verso `ea2e2ab3`, subverso `7202fb62`, verso-blueprint `0d3ba8fd`
+IDEiL pins the `sbs` heads: verso `ea2e2ab3`, subverso `7202fb62`, verso-blueprint `cd3f3c51`
 (`manual/lake-manifest.json` and the test projects' manifests).
 
 ## subverso

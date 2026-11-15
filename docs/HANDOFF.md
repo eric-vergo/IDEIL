@@ -17,7 +17,7 @@ hand-offs are in git history and in their night reports (`docs/NIGHT-REPORT*.md`
   ships, no test hooks) and the test build (`lake build ideil ideil-gui`) the suites run on.
 - Pins: Lean `v4.35.0` (`lean-toolchain`); LeAnTeX `856cb93b` in the root, `manual/` and `proofs/` manifests (the
   owner's private repository; agents never fetch it, they clone it from the main checkout's
-  `.lake/packages/leantex`); the forks verso `ea2e2ab3`, subverso `7202fb62`, verso-blueprint `5aee6b0d` (branch
+  `.lake/packages/leantex`); the forks verso `ea2e2ab3`, subverso `7202fb62`, verso-blueprint `cd3f3c51` (branch
   `sbs` of the owner's forks); Mathlib `v4.35.0` (`56a00585`) in the test projects.
 - `/Applications/IDEiL.app` is round 6's install; round 7 installed nothing (installs on the owner's request:
   `bash scripts/bundle-app.sh --dmg --install`).
