@@ -9,9 +9,10 @@ import Ideil.UI.State.Groups
 
 What a Lean tab says about its file's check while the status bar is hidden (`LayoutPrefs.statusBar`
 off): the status bar's engine item and problem counts are then not on screen, so each tab of a Lean
-file carries them (and a read-only file a lock, where the bar said `[read-only]`) (VS Code's problem decorations on tabs: the label in the error or warning colour
-and the count after it, `workbench.editor.decorations.colors` and `.badges`), with the states VS Code
-has no item for (checking, checked, stopped, restricted) as one codicon in the same place.
+file carries them (and a read-only file a lock, where the bar said `[read-only]`) (VS Code's problem
+decorations on tabs: the label in the error or warning colour and the count after it,
+`workbench.editor.decorations.colors` and `.badges`), with the states VS Code has no item for
+(checking, checked, stopped, restricted) as one codicon in the same place.
 
 `State.tabCheck?` reads the active tab's state from the engine item (`State.engineLabel`, which
 speaks for the active document) and its diagnostics; another tab's from what it kept: its
@@ -108,9 +109,9 @@ def checkOfDiags (ds : Array Diag) (checked : Bool) : Option TabCheck :=
   else if checked then some .passed else none
 
 /-- The check state of the tab of document `i` (`none`: not a Lean file the engine checks, or
-nothing known yet; a read-only text file of any language is `readOnly`). The active tab's comes from the engine item (`engineLabel`: `engine: -
-(restricted)`, a `✗` or ` stopped`, a `⟳`, a `✓`) and its diagnostics; another tab's from its
-progress line, its diagnostics and its declaration statuses. -/
+nothing known yet; a read-only text file of any language is `readOnly`). The active tab's comes from
+the engine item (`engineLabel`: `engine: - (restricted)`, a `✗` or ` stopped`, a `⟳`, a `✓`) and its
+diagnostics; another tab's from its progress line, its diagnostics and its declaration statuses. -/
 def tabCheck? (s : State) (i : Nat) : Option TabCheck := do
   let d ← s.docs[i]?
   if d.kind != .text then none

@@ -134,17 +134,23 @@ def toolbarLeft (s : State) (p : PxLayout) (l : Layout := layout s) : Nat :=
   let xs := (actions s p l).map (·.2.1.x) ++ (bodyButtons s p l).map (·.2.2.1.x)
   xs.foldl min (h.x + h.w - min (h.x + h.w) 8)
 
+/-- The overflow button's width (VS Code's `...` action, 22 points and its 4 point gaps). -/
+def moreW : Nat := 26
+
 /-- The panel's tab pills that are drawn: those that end left of the header's buttons
-(`toolbarLeft`), so the toolbar is never drawn over a tab's label or count. VS Code's panel moves
-the tabs that do not fit into its overflow menu and keeps the active one shown; here the tabs that
-do not fit are left out (their commands and keys still reach them), and an active tab that does not
-fit takes the place of the last ones that do. -/
+(`toolbarLeft`), so the toolbar is never drawn over a tab's label or count; when some do not fit,
+the room of the overflow button (`moreW`, `more?`) is kept after them, as VS Code's panel moves the
+tabs that do not fit into its overflow menu. The active tab is always shown: when it does not fit
+it takes the place of the last ones that do. -/
 def pills (s : State) (p : PxLayout) (l : Layout := layout s) : Array Pill := Id.run do
   let all := allPills s p
-  let right := toolbarLeft s p l
-  let fits (x w : Nat) : Bool := x + w + 4 ≤ right
+  let right0 := toolbarLeft s p l
+  let fitsIn (r x w : Nat) : Bool := x + w + 4 ≤ r
+  if all.all fun pl => fitsIn right0 pl.box.x pl.box.w then return all
+  let right := right0 - min right0 moreW
+  let fits (x w : Nat) : Bool := fitsIn right x w
   let shown := all.filter fun pl => fits pl.box.x pl.box.w
-  if shown.size == all.size || shown.any (·.tab == s.panel.tab) then return shown
+  if shown.any (·.tab == s.panel.tab) then return shown
   let some act := all.find? (·.tab == s.panel.tab) | return shown
   let next (ps : Array Pill) : Nat :=
     (ps.back?.map fun pl => pl.box.x + pl.box.w + 4).getD ((header p).x + 5)
@@ -152,6 +158,25 @@ def pills (s : State) (p : PxLayout) (l : Layout := layout s) : Array Pill := Id
   while !kept.isEmpty && !fits (next kept) act.box.w do kept := kept.pop
   if !fits (next kept) act.box.w then return kept
   return kept.push { act with box := { act.box with x := next kept } }
+
+/-- The overflow button and the tabs it lists, when some tabs do not fit (`pills`): its box (22
+points square, after the last pill shown) and the hidden pills in header order. -/
+def more? (s : State) (p : PxLayout) (l : Layout := layout s) : Option (PxRect × Array Pill) :=
+  let all := allPills s p
+  let shown := pills s p l
+  if shown.size == all.size then none else
+  let hidden := all.filter fun pl => !shown.any (·.tab == pl.tab)
+  let h := header p
+  let x := (shown.back?.map fun pl => pl.box.x + pl.box.w + 4).getD (h.x + 5)
+  some (⟨x, h.y + (h.h - min h.h 22) / 2, 22, 22⟩, hidden)
+
+/-- The overflow menu's rows: each hidden tab by its name (and count), the active one marked `✓`
+(it is shown as a pill too). -/
+def moreItems (s : State) (hidden : Array Pill) : Array MenuItem :=
+  hidden.map fun pl =>
+    { title := (if pl.tab == s.panel.tab then "✓ " else "") ++ pl.label ++
+        (if pl.badge.isEmpty then "" else s!" ({pl.badge})"),
+      action := .panelTab pl.tab }
 
 /-- An empty list tab's message (the cell body's first row) in the UI font, 22 high and
 20 in (`.markers-panel .message-box-container`), as VS Code shows "No problems have been detected…",
@@ -319,6 +344,13 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
       out := out.push (.rect bx (pl.box.y + 4) bw 16 bbg 8)
       out := out.push
         (.text (bx + 4) (pl.box.y + 4 + (16 - min 16 (m.lineBox 11)) / 2) pl.badge 11 bfg 600)
+  -- the overflow button (`...`) when some tabs do not fit
+  if let some (b, _) := more? s p l then
+    if PxIcons.hovered s b then
+      out := out.push
+        (.rect b.x b.y b.w b.h (s.theme.bgOr .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
+    if m.icons then out := out.push (.icon (Codicon.cp "ellipsis") (b.x + 3) (b.y + 3) 16 fgI)
+    else out := out.push (.text (b.x + 4) (b.y + 3) "…" font fgI)
   if m.icons then
     for (cp, b, a) in actions s p l do
       -- a Search toggle that is on has `inputOption.activeBackground`
@@ -402,7 +434,8 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) : Option (Nat × Na
     return (l.panel.x + a + 1, l.panel.y + 1)
   return (freeCell s l).getD (s.cols, s.rows)
 
-/-- The named targets: `panel.tab:<label>` (`panel.tab:Problems`),
+/-- The named targets: `panel.tab:<label>` (`panel.tab:Problems`), `panel.tab.more` (the
+overflow button),
 `panel.action:<close|max|add|refresh|case|word|regex>`, `panel.sash`. -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let some p := l.px | return #[]
@@ -411,6 +444,7 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
   for pl in pills s p l do
     let n := (pl.label.splitOn ":").head!.map fun c => if c == ' ' then '_' else c
     out := out.push (s!"panel.tab:{n}", pl.box)
+  if let some (b, _) := more? s p l then out := out.push ("panel.tab.more", b)
   for (cp, b, _) in actions s p l do
     let k := if cp == PxIcons.cpClose then
       "close" else if cp == cpMax || cp == cpRestore then "max" else if cp == cpAdd then "add"

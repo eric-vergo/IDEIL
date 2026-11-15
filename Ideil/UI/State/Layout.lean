@@ -38,8 +38,8 @@ def State.webSlim (s : State) (w : WebTab) : Bool :=
 /-- The layout preferences in force for the shown tab: tabs without an engine get no infoview, so
 their room goes to the content (the Color Theme tab, a diff, the Welcome tab, a Markdown preview,
 a web tab; the preference is kept, other tabs show the infoview again); with pixel chrome the tab
-strip is always shown and the Welcome page, the Color Theme editor and a web tab of IDEiL's own sites
-(`webSlim`) have no breadcrumbs. -/
+strip is always shown and the Welcome page, the Color Theme editor and a web tab of IDEiL's own
+sites (`webSlim`) have no breadcrumbs. -/
 def State.layoutPrefs (s : State) : LayoutPrefs :=
   -- The inactive group's drawing takes the rule from the focused group's tab.
   let k := if s.drawingOther then (s.otherCur?.map (·.kind)).getD s.cur.kind else s.cur.kind

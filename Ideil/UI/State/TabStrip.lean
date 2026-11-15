@@ -82,8 +82,8 @@ def pxTabWidth (m : UiMetrics) (d : EditorDoc) : Nat :=
 def pxTabCheckW : Nat := 26
 
 /-- The width in points of document `i`'s pixel tab: `pxTabWidth`, and `pxTabCheckW` for a Lean
-file (or a read-only one) while tabs show their check state (`tabChecksShown`), whatever its state, so a tab keeps its
-width as its check goes on. -/
+file (or a read-only one) while tabs show their check state (`tabChecksShown`), whatever its state,
+so a tab keeps its width as its check goes on. -/
 def pxTabW (s : State) (i : Nat) : Nat :=
   let d := s.docs.getD i default
   pxTabWidth s.uiMetrics d +

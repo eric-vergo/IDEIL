@@ -41,7 +41,8 @@ namespace State
 
 /-- View: Toggle Status Bar Visibility: the status bar shown or hidden (`LayoutPrefs.statusBar`;
 the UI config saves the choice as `statusBarVisible`); the scroll stays where it was (clamped to the
-rows the editor now has), as VS Code's layout change leaves the editor's scroll. While it is hidden each Lean tab shows its check state (`TabCheck`). -/
+rows the editor now has), as VS Code's layout change leaves the editor's scroll. While it is hidden
+each Lean tab shows its check state (`TabCheck`). -/
 def toggleStatusBar (s : State) : State :=
   let on := !s.prefs.statusBar
   let s := { s with prefs := { s.prefs with statusBar := on } }.clampScroll

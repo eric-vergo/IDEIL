@@ -188,12 +188,12 @@ overflow menu, which IDEiL does not have.
 tag := "status-bar"
 %%%
 
-IDEiL hides the status bar unless you ask for it: {menu}[View ▸ Status Bar], or
-{cmd}[View: Toggle Status Bar Visibility] in the palette, shows it, and the same command hides it
-again. The choice is kept in your settings (`statusBarVisible`, VS Code's
-`workbench.statusBar.visible`); a settings file without that line, such as one an earlier version
-wrote, keeps the bar hidden. VS Code shows its status bar by default; IDEiL keeps the window quieter.
-The terminal UI follows the same setting and gives the freed row to the editor.
+IDEiL hides the status bar unless you ask for it: {menu}[View ▸ Status Bar], or {cmd}[View: Toggle
+Status Bar Visibility] in the palette, shows it, and the same command hides it again. The choice is
+kept in your settings (`statusBarVisible`, VS Code's `workbench.statusBar.visible`); a settings file
+without that line, such as one an earlier version wrote, keeps the bar hidden. VS Code shows its
+status bar by default; IDEiL keeps the window quieter. The terminal UI follows the same setting and
+gives the freed row to the editor.
 
 While the bar is hidden, nothing it showed is lost:
 
