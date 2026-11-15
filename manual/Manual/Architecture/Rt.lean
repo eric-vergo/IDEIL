@@ -201,9 +201,13 @@ do; the system's rules decide how:
 
 : Builds
 
-  `lake build`, blueprint builds and the resident blueprint session are spawned with a utility
-  clamp ({name}`Ideil.Rt.IO.SpawnQos`, `Ideil.Project.buildQos`), which every process they start
-  inherits. A clamp is the only class a spawn can set: it can lower a child, never raise it.
+  A build the user starts (F7, Build, Blueprint: Build, Rebuild (force), Build and Serve) runs at
+  the normal priority, as a build typed in a terminal does. The builds IDEiL starts by itself (a
+  blueprint rebuild on save or on opening a stale site, the Library's and the code site's builds)
+  are spawned with a utility clamp ({name}`Ideil.Rt.IO.SpawnQos`, `Ideil.Project.buildQos`), which
+  every process they start inherits. A clamp is the only class a spawn can set: it can lower a
+  child, never raise it. So the resident blueprint session keeps the class it was started at: a
+  build the user starts replaces a session an automatic build started.
 
 : The engine worker
 

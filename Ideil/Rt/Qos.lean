@@ -18,8 +18,9 @@ gives each of its threads and processes the class of what it does:
   worker;
 * a worker whose file is not active (parked): utility's priority (its reader thread: the default
   class's), `park` from the parent;
-* `lake build`, blueprint builds, the resident blueprint session: a utility clamp,
-  `SpawnArgs.qos`;
+* the builds IDEiL starts by itself (a blueprint rebuild on save), the Library's and the code
+  site's builds: a utility clamp, `SpawnArgs.qos`; a build the user starts (F7, the Build and
+  Blueprint commands) runs at the normal priority (`Ideil.Project.buildQos`);
 * everything else (git, the Lake queries the editor waits for): inherited.
 
 Three system rules shape the worker's part. A thread's class can be set only by the thread

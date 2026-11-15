@@ -316,6 +316,9 @@ inductive BlueprintOp
   | cancelBuild
   /-- `build` whatever the fingerprint says (Blueprint: Rebuild (force)). -/
   | buildForce
+  /-- `build` started by IDEiL itself (a rebuild on save): clamped at utility, where `build` and
+  `buildForce`, which the user starts, run at the normal priority (`Ideil.Project.buildQos`). -/
+  | buildAuto
   /-- A `.lean` file of the served blueprint became the active document: a resident
   build session may elaborate it now, so its first rebuild is fast (nothing without a session). -/
   | prepare (path : String)

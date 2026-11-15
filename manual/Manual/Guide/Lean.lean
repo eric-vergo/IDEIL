@@ -60,9 +60,10 @@ than its 30 s limit") and names {cmd}[Lean: Restart Engine], which creates the e
 new lookup.
 
 The goals show while the file is still being checked, as soon as Lean has checked past the
-cursor's line. While Lean has not reached the line you are looking at, the infoview shows the last
-goals it has, its title says `(updating…)`, and the goals follow when the check passes the line;
-they are asked for once more when the check ends.
+cursor's line. While Lean has not reached the line you are looking at, the infoview says
+`Waiting for Lean…` instead of showing goals of an older text, and the goals follow when the check
+passes the line; they are asked for once more when the check ends. Right after an edit, before
+Lean has the new text, the last goals stay with `(updating…)` in the title.
 
 {kbd}[Cmd-R] ({cmd}[Lean: Restart Engine], also a click on the engine's status item, or the
 infoview's {menu}[Restart File] button) starts the engine again and checks the file from

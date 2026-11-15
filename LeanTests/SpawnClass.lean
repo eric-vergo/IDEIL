@@ -13,9 +13,11 @@ import LeanTests.Support.TempDir
 
 Run from `LeanTests/Engine.lean`'s `main` (`ideil-engine-test`):
 
-1. **A build** (`behaviour`): a blueprint build's resident session (here a stand-in `lake`
-   that sleeps) runs clamped at utility, priority 20, whatever class the thread that started it
-   had; so does everything it starts.
+1. **A build** (`behaviour`): a blueprint build IDEiL starts by itself (a rebuild on save) runs
+   its resident session (here a stand-in `lake` that sleeps) clamped at utility, priority 20,
+   whatever class the thread that started it had; so does everything it starts. A build the user
+   starts replaces that session with one at the normal priority (the default class's, 31), and a
+   later automatic build reuses it.
 2. **A parked worker** (`behaviour`): after `Engine.setParked true` every thread of the supervised
    worker runs at utility's priority or below, except the process's main thread and the reader
    thread it waits for, which stay at the default class's (`Ideil.Rt.Qos`); after
@@ -82,17 +84,45 @@ utility's priority, none above the default class's. -/
 def isParked (p : Array Nat) : Bool :=
   p.size ≥ 3 && p.all (· ≤ 31) && (p.filter (· > 22)).size ≤ 2
 
-/-- Part 1: the resident blueprint session of a stand-in `lake` runs at utility (≤ 22). -/
+/-- Part 1: the resident blueprint session of a stand-in `lake` runs at utility (≤ 22) for an
+automatic build, at the normal priority (≥ 24) for a build the user started. -/
 def buildChecks (check : Check) : IO Unit := withTempDir fun tmp => do
   let lake := tmp / "lake"
-  IO.FS.writeFile lake "#!/bin/sh\nexec /bin/sleep 30\n"
+  -- a session that ends its first build and each requested one with the protocol's `done` line
+  let done := "echo 'vbp resident: done exit=0 mode=chapters ms=1'"
+  IO.FS.writeFile lake
+    s!"#!/bin/sh\n{done}\nwhile read l; do {done}; done\nexec /bin/sleep 30\n"
   discard <| Ideil.Rt.IO.run { cmd := "chmod", args := #["+x", lake.toString] }
-  let (run, _) ← Ideil.Project.startResidentBuild tmp lake #["exe", "vbp"] false
+  check "SpawnClass: builds by hand inherit, automatic builds are clamped at utility"
+    (Ideil.Project.buildQos true == .inherit && Ideil.Project.buildQos false == .utility) ""
+  let (run, _) ← Ideil.Project.startResidentBuild tmp lake #["exe", "vbp"] false (byHand := false)
   let some c := run.child?
     | check "SpawnClass: the stand-in build started" false ""; return
   let p ← waitFor c.pid.toNat (fun p => p.all (· ≤ 22))
-  check "SpawnClass: a blueprint build runs at utility" (!p.isEmpty && p.all (· ≤ 22)) s!"{p}"
+  check "SpawnClass: an automatic blueprint build runs at utility" (!p.isEmpty && p.all (· ≤ 22))
+    s!"{p}"
+  -- the first request ends (the stand-in's `done`), so the session is idle for the next one
+  let _ ← waitExit run
+  let (run2, mode2) ← Ideil.Project.startResidentBuild tmp lake #["exe", "vbp"] false
+  let some c2 := run2.child?
+    | check "SpawnClass: the build by hand started" false mode2; return
+  let p2 ← waitFor c2.pid.toNat (fun p => p.all (· ≥ 24))
+  check "SpawnClass: a blueprint build the user starts replaces the utility session with one at \
+    the normal priority" (c2.pid != c.pid && !p2.isEmpty && p2.all (· ≥ 24))
+    s!"{mode2} {c.pid} → {c2.pid}: {p2}"
+  let _ ← waitExit run2
+  let (run3, mode3) ← Ideil.Project.startResidentBuild tmp lake #["exe", "vbp"] false
+    (byHand := false)
+  check "SpawnClass: a later automatic build reuses the session at the normal priority"
+    (mode3 == "resident" && (run3.child?.map (·.pid)) == some c2.pid) mode3
   Ideil.Project.stopResident
+where
+  /-- Wait up to 3 s for `r`'s exit code. -/
+  waitExit (r : Ideil.Project.Run) : IO (Option UInt32) := do
+    for _ in [0:60] do
+      if let some e ← r.exitCode.get then return some e
+      IO.sleep 50
+    return none
 
 /-- Part 2: a parked supervised worker at utility's priority, active again above the default;
 a worker started while parked is parked. -/

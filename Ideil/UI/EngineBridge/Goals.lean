@@ -24,8 +24,11 @@ unsent edit, a tab switch), so it never asks while `poll` would not.
 
 While the engine elaborates, the goals of a position it has passed (`goalsReached`: its progress
 line is below the position's line) are asked for and shown at once, as Lean's infoview shows them
-in VS Code; a position not reached yet keeps the infoview's `(updating…)` mark and is asked for when
-the progress passes it. A request made while elaborating is made once more when the engine is idle.
+in VS Code; at a position not reached yet the infoview shows `waitingGoalsNote` instead of the goals
+it had (they belong to text the check has not reached again) and the position is asked for when the
+progress passes it. While the engine does not hold the current text yet (an op in flight, an unsent
+edit, a switch) its progress is not known: the goals stay, marked `(updating…)`. A request made
+while elaborating is made once more when the engine is idle.
 
 With `IDEIL_GUI_TRACE=1` each step of a request logs one line on stderr,
 `fgo v=1 k=req|ans|shown id=<request> t=<ns> l=<line> c=<column>` (times of the clock the frame
@@ -56,6 +59,9 @@ def askGoals (br : Bridge) (eng : Engine.Engine) (id : Nat) (p : Pos) (width : N
   goalsTrace "req" id p
   startGoals br eng id p width (onAnswer := goalsTrace "ans" id p)
 
+/-- The infoview's text in place of the goals while the check has not reached the position. -/
+def waitingGoalsNote : String := "Waiting for Lean…"
+
 /-- Whether the engine has elaborated line `line`: it is not elaborating (`elaborating` false), or
 its progress (`progress?`, the 0-based line it is elaborating) is past that line. A position not
 reached yet waits, as Lean's infoview waits for the position's snapshot. -/
@@ -69,8 +75,9 @@ error `err`, and the engine has elaborated the position (`goalsReached`: while i
 rest of the file, the goals of the lines it has passed are asked for, as VS Code shows them). The
 position is the pinned one when the infoview is pinned; the width is the infoview's text width (the
 engine prints each part at that width less its row's lead). While the pane is hidden the goals are
-still asked for until the document's auto-show fired. The third result is `true` once for a key
-that has to wait (its position not reached, or the text not held): the infoview then shows
+still asked for until the document's auto-show fired. A key whose position the check has not
+reached is answered once with `waitingGoalsNote` in place of goals (the second result); the third
+result is `true` once for a key that waits for the text to be held: the infoview then shows
 `(updating…)` over the goals it has. -/
 def goalsStep (br : Bridge) (s : State) (loc : Local) (stale elaborating : Bool)
     (progress? : Option Nat) (err : Option String) (eng? : Option Engine.Engine) (now : Nat) :
@@ -101,7 +108,11 @@ def goalsStep (br : Bridge) (s : State) (loc : Local) (stale elaborating : Bool)
       let id := loc.goalsReq + 1
       loc := { loc with goalsReq := id, goalsKey := some key, goalsWhileBusy := elaborating }
       askGoals br eng id gpos gwidth
-    else if wanted && err.isNone && (stale || !reached) && loc.goalsKey != some key &&
+    else if wanted && err.isNone && !stale && !reached && loc.goalsKey != some key &&
+        loc.goalsNoteKey != some key && shown.isNone then
+      loc := { loc with goalsNoteKey := some key, goalsWaitKey := some key }
+      shown := some ({ note? := some waitingGoalsNote }, gpos)
+    else if wanted && err.isNone && stale && loc.goalsKey != some key &&
         loc.goalsWaitKey != some key then
       loc := { loc with goalsWaitKey := some key }
       waiting := true

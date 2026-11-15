@@ -154,12 +154,13 @@ def bpBanners (s : State) : Array Cmd :=
     | some (k, t) => .io (.webTabEval w.id s!"banner-{k}" (RunBlueprintFresh.bannerJs k t))
     | none => .io (.webTabEval w.id "banner-off" RunBlueprintFresh.bannerOffJs)
 
-/-- Start a rebuild in the background: the state says building at once, no Build panel. -/
+/-- Start a rebuild in the background: the state says building at once, no Build panel; IDEiL
+started it, so it runs clamped at utility (`BlueprintOp.buildAuto`). -/
 def bpBackgroundBuild (s : State) : State × Array Cmd :=
   let s := { s with blueprint := { s.blueprint with building := true, lastExit? := none },
                     bpAuto := { s.bpAuto with background := true } }
   let s := s.setFreshness .building
-  (s, #[.blueprint .build] ++ s.bpBanners)
+  (s, #[.blueprint .buildAuto] ++ s.bpBanners)
 
 /-- Blueprint: Rebuild (force). -/
 def bpForce (s : State) : State × Array Cmd :=

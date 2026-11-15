@@ -11,14 +11,17 @@ The engine bridge's goals requests while the engine elaborates the file (`Engine
 `pollGoals`, `goalsReached`), on a stand-in engine that reports its progress line by line, as the
 supervised worker and Lean's server do:
 
-1. **A position not reached yet** waits: no request, the infoview marked `(updating…)` once.
+1. **A position not reached yet** waits: no request, and the infoview shows
+   `EngineBridge.waitingGoalsNote` in place of the goals, once (not the old goals marked
+   `(updating…)`).
 2. **Reached**: once the progress passes the position's line the goals are asked for and shown,
    while the engine still checks the rest of the file.
-3. **A move to a line below the progress** waits again (marked once) and is asked for when the
+3. **A move to a line below the progress** waits again (the note once) and is asked for when the
    progress passes it.
 4. **Idle**: the position asked for while checking is asked for once more when the engine is idle.
 5. **One request in flight** throughout, also when the progress passes many positions at once.
-6. **Not the current text** (an unsent edit): nothing is asked even at a reached line.
+6. **Not the current text** (an unsent edit): nothing is asked even at a reached line, and the
+   goals stay, marked `(updating…)`, since the check's progress on the new text is not known.
 -/
 
 namespace LeanTests.GoalsWhileChecking
@@ -40,9 +43,9 @@ def progressEngine (st : Stub) (pr : Progress) : Ideil.Engine.Engine :=
       return { busy := ← pr.busy.get, progressLine := ← pr.line.get, lastError := none,
                label := "stub" } }
 
-/-- A bridge on `GoalTiming.path` with the progress engine, after its first poll. -/
-def progressBridge (st : Stub) (pr : Progress) : IO Bridge := do
-  let br ← EngineBridge.new { kind := .supervised } path
+/-- A bridge of `kind` on `GoalTiming.path` with the progress engine, after its first poll. -/
+def progressBridge (st : Stub) (pr : Progress) (kind : EngineKind := .supervised) : IO Bridge := do
+  let br ← EngineBridge.new { kind } path
   br.sh.engine.set (some (progressEngine st pr))
   br.loc.modify fun l => { l with noEngine := false, autoShow? := some false }
   return br
@@ -63,12 +66,15 @@ structure Seen where
   shown : Option Nat := none
   /-- The infoview marked `(updating…)`. -/
   marked : Bool := false
+  /-- The infoview shown `waitingGoalsNote` in place of the goals. -/
+  waiting : Bool := false
 deriving Repr
 
 /-- What the updates `us` show. -/
 def seenOf (us : Array EngineUpdate) : Seen :=
-  { shown := us.findSome? fun u => u.goals.map (·.2.line),
-    marked := us.any (·.infoStale == some true) }
+  let isNote (u : EngineUpdate) := u.goals.any (·.1.note? == some waitingGoalsNote)
+  { shown := us.findSome? fun u => if isNote u then none else u.goals.map (·.2.line),
+    marked := us.any (·.infoStale == some true), waiting := us.any isNote }
 
 /-- An engine poll (`poll`) then two ticks (`pollGoals`), with the cursor on `l`, on the monotonic
 clock `poll` reads, after a rest longer than `goalsRestMs` (a move is then asked for at once); the
@@ -83,18 +89,19 @@ def step (br : Bridge) (l : Nat) : IO Seen := do
   let c ← pollGoals br s
   return seenOf (a ++ b ++ c)
 
-/-- The checks (see the module docstring). -/
-def run (check : Check) : IO Unit := do
+/-- The checks (see the module docstring) on a bridge of `kind` (the supervised worker's and the
+external server's take the same steps). -/
+def run (check : Check) (kind : EngineKind := .supervised) : IO Unit := do
   let st ← Stub.new
   let pr : Progress := { busy := ← IO.mkRef true, line := ← IO.mkRef (some 2) }
-  let br ← progressBridge st pr
+  let br ← progressBridge st pr kind
   -- 1. the cursor on line 5, the engine at line 2
   let s1 ← step br 5
   let s1b ← step br 5
   check "goals while checking: a position below the progress is not asked for"
     ((← st.asked.get).isEmpty) s!"{← st.asked.get}"
-  check "goals while checking: the infoview is marked waiting once"
-    (s1.marked && !s1b.marked && s1.shown.isNone) s!"{repr s1} {repr s1b}"
+  check "goals while checking: the infoview says it waits for Lean, once, instead of old goals"
+    (s1.waiting && !s1b.waiting && !s1.marked && s1.shown.isNone) s!"{repr s1} {repr s1b}"
   -- 2. the progress passes line 5 (now at 6): asked and shown while the engine is still busy
   pr.line.set (some 6)
   let s2 ← step br 5
@@ -108,8 +115,8 @@ def run (check : Check) : IO Unit := do
   -- 3. a move to line 300, below the progress at 200: waits, marked once; asked once passed
   let s3 ← step br 300
   let s3b ← step br 300
-  check "goals while checking: a move below the progress waits, marked once"
-    ((← st.asked.get).toList == [5] && s3.marked && !s3b.marked) s!"{repr s3} {repr s3b}"
+  check "goals while checking: a move below the progress waits for Lean, said once"
+    ((← st.asked.get).toList == [5] && s3.waiting && !s3b.waiting) s!"{repr s3} {repr s3b}"
   pr.line.set (some 301)
   let s3c ← step br 300
   check "goals while checking: and is asked for and shown when the progress passes it"
@@ -132,6 +139,8 @@ def run (check : Check) : IO Unit := do
   let s6 ← step br 10
   check "goals while checking: with an edit the engine does not hold yet, nothing is asked"
     ((← st.asked.get).toList == [5, 300, 300] && s6.shown.isNone) s!"{← st.asked.get}"
+  check "goals while checking: and the goals stay, marked updating, not replaced by the note"
+    (s6.marked && !s6.waiting) s!"{repr s6}"
 
 /-- 7. An engine that appears between two polls (its creation was the op in flight): nothing is
 asked before a poll has read its status (a request then went out before the file was checked, and
@@ -156,9 +165,10 @@ def startChecks (check : Check) : IO Unit := do
   check "goals while checking: and is asked once a poll read it idle"
     ((← st.asked.get).toList == [5]) s!"{← st.asked.get}"
 
-/-- Runs the checks of this module. -/
+/-- Runs the checks of this module: steps 1-6 for the supervised and the external engine. -/
 def runAll (check : Check) : IO Unit := do
   run check
+  run (fun n ok d => check s!"{n} (external engine)" ok d) .external
   startChecks check
 
 end LeanTests.GoalsWhileChecking

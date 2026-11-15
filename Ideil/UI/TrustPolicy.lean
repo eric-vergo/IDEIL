@@ -129,7 +129,7 @@ def AppJob.effect : AppJob → Effect
 /-- What running blueprint operation `op` can start: a build, a serve run, or a file sent to a
 running build session, which elaborates it; stopping and cancelling start nothing. -/
 def BlueprintOp.effect : BlueprintOp → Effect
-  | .build | .serve | .buildForce | .prepare _ => .blueprint
+  | .build | .serve | .buildForce | .buildAuto | .prepare _ => .blueprint
   | .stop | .cancelBuild => .inProcess
 
 /-- What running `c` can start. A command that only hands a document to the engine bridge

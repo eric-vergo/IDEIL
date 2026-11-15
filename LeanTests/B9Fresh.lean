@@ -399,7 +399,7 @@ private def reducer (check : Check) : IO Unit := do
     [.app (.command .blueprintOpen)]
   check "B9 Open (site built, served): the web tab at once and a check (.opened)"
     (o1.curWeb?.isSome &&
-    hasJob oc1 (· == .blueprintCheck "/w" .opened) && !oc1.contains (.blueprint .build))
+    hasJob oc1 (· == .blueprintCheck "/w" .opened) && !oc1.contains (.blueprint .buildAuto))
       s!"{repr oc1}"
   let (_, oc2) := evs { g with blueprint := { g.blueprint with building := true } }
     [.app (.command .blueprintOpen)]
@@ -417,9 +417,9 @@ private def reducer (check : Check) : IO Unit := do
     (.blueprintChecked .opened (.stale #["Chapters.Cayley", "Chapters.Main"] false
     "2 chapters changed"))]
   check
-    "B9 verdict stale: a background build (Cmd.blueprint .build), no Build panel, the message says \
-    so"
-    (sc1.contains (.blueprint .build) && !s1.build.visible && s1.blueprint.building &&
+    "B9 verdict stale: a background build (Cmd.blueprint .buildAuto, at utility), no Build panel, \
+      the message says so"
+    (sc1.contains (.blueprint .buildAuto) && !s1.build.visible && s1.blueprint.building &&
      s1.message.startsWith "The blueprint is out of date (Cayley, Main)") s1.message
   check "B9 verdict stale: the status item says rebuilding: Cayley, Main"
     ((Chrome.blueprintItem (Chrome.bpOf s1)) == "▤ blueprint :9 · rebuilding: Cayley, Main")
@@ -484,12 +484,12 @@ private def reducer (check : Check) : IO Unit := do
   let (v5, vc5) :=
     evs v3 [.app (.blueprintChecked .auto (.stale #["Ch1"] false "1 chapter changed"))]
   check "B9 … stale: a background rebuild"
-    (vc5.contains (.blueprint .build) && v5.message.startsWith "Rebuilding the blueprint (Ch1)")
+    (vc5.contains (.blueprint .buildAuto) && v5.message.startsWith "Rebuilding the blueprint (Ch1)")
     v5.message
   let (b1, bc1) := evs { v1 with blueprint := { v1.blueprint with building := true } } [.tick due]
   check "B9 save due while a build runs: queued, no overlapping build"
     (b1.bpAuto.queued && !hasJob bc1 (· matches .blueprintCheck _ _) &&
-    !bc1.contains (.blueprint .build)) ""
+    !bc1.contains (.blueprint .buildAuto)) ""
   let (_, bc2) := endWith b1 { seq := 1, exit := 0 }
   check "B9 … the build ended: the queued check runs" (hasJob bc2 (· == .blueprintCheck "/w" .auto))
     s!"{repr bc2}"
