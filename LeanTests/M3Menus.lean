@@ -92,6 +92,7 @@ def exempt : Array (Command × String) := #[
   (.infoviewNarrower, "drag"),
   (.contextMenu, "mouse"),
   (.acceptPathPick, "hidden"), (.treeOpAccept, "hidden"),
+  (.panelTabsMore, "hidden: the panel header's overflow button"),
   (.scratchRun, "button"), (.scratchClear, "button"), (.scratchHistory, "button"),
   (.resetTheme, "button"),
   (.blueprintAutoRebuildToggle, "palette; the blueprint status item's menu while stale"),
