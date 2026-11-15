@@ -20,6 +20,7 @@ GLFWwindow *glfwGetCurrentContext(void);
 CharFn glfwSetCharCallback(GLFWwindow *, CharFn);
 KeyFn glfwSetKeyCallback(GLFWwindow *, KeyFn);
 uint64_t ideil_gui_pace_interval(void); void ideil_gui_pace_wait(void);  /* c/ideil_gui_pace.c */
+void ideil_gui_livelayer_swapped(void);  /* c/ideil_gui_livelayer.m: the live layer goes after a swap */
 static int g_on = -1;  /* IDEIL_GUI_TRACE=1 */
 static uint64_t g_b, g_first, g_take_first; static unsigned g_n, g_nw, g_take_n, g_take_nw, g_frame;
 static uint64_t g_q, g_qp;  /* the last event poll's start and the one before it */
@@ -66,6 +67,7 @@ void ideil_gui_trace_hook(void) {
 void ideil_gui_end_frame(void) {
   rlDrawRenderBatchActive(); uint64_t w = ideil_gui_now_ns();
   SwapScreenBuffer(); uint64_t s = ideil_gui_now_ns();
+  ideil_gui_livelayer_swapped();
   ideil_gui_pace_wait();
   if (!ideil_gui_trace_on()) return;
   fprintf(stderr, "ftc v=2 n=%u b=%llu w=%llu s=%llu p=%llu in=%llu ni=%u nw=%u q=%llu qp=%llu r=%llu\n",

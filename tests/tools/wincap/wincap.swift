@@ -46,7 +46,7 @@ struct Options {
   var window: CGWindowID = 0
   var out = ""
   var duration = 3.0
-  var fps = 0  // 0: the display's refresh rate (120 when the mode does not say)
+  var fps = 0  // 0: the display's refresh rate (120 when the mode does not say: no frame of a slower one is missed)
   var mode = "display"
   var margin: [CGFloat] = [8, 8, 8, 8]
   var ready = ""

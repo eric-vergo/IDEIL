@@ -14,8 +14,9 @@
 #      window: AppKit hands the move to the window server, which follows the real pointer).
 #   2. pacing: a bottom-right drag with events 4 ms apart (faster than the display) and no captures;
 #      the live frames per second, their intervals in display refreshes and the time of each part;
-#      FAIL below A4_MIN_FPS (default 90) or with fewer than 70 % of the intervals one refresh long (the build
-#      before F-7: 52-73 per second, 28 % at one; after: about 115, 96 %).
+#      FAIL below A4_MIN_FPS (default three quarters of the display's refresh rate, `mac-drive.sh display`:
+#      90 at 120 Hz, 45 at 60 Hz) or with fewer than 70 % of the intervals one refresh long (at 120 Hz the
+#      build before F-7: 52-73 per second, 28 % at one; after: about 115, 96 %).
 #   3. captures: shrink and grow from the bottom-right corner while `screencapture -l <window id>`
 #      (passive) takes captures, and tests/gui/a4_probe.py checks in each that the frame shown was
 #      drawn for the window's size at that moment (the size probe, IDEIL_GUI_LIVE_MARK=1); then `zoom`
@@ -32,7 +33,8 @@
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
 root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root" || exit 2
-n=${1:-20}; live=${2:-on}; bin=${A4_BIN:-.lake/build/bin/ideil-gui}; minfps=${A4_MIN_FPS:-90}
+n=${1:-20}; live=${2:-on}; bin=${A4_BIN:-.lake/build/bin/ideil-gui}; hz=$(bash scripts/mac-drive.sh display 2>/dev/null | awk 'NR == 1 && $NF + 0 >= 24 {print $NF + 0}'); hz=${hz:-120}
+minfps=${A4_MIN_FPS:-$((hz * 3 / 4))}
 tmp="$(mktemp -d /tmp/ideil-a4-live.XXXXXX)"; inj="$tmp/inject"; : >"$inj"
 cp Ideil/UI/Layout/Cells.lean "$tmp/Demo.lean"  # a long Lean file (Layout.lean only re-exports since B5a)
 cp IdeilGui/Loop.lean "$tmp/Loop.lean"          # a second tab
@@ -114,7 +116,7 @@ read -r _ _ w h < <(frame); p0=$(count '^live ')
 echo "drag $((w - 2)) $((h - 2)) -300 -200 375 4" >>"$inj"; sleep 2.2
 read -r _ _ w h < <(frame); echo "drag $((w - 2)) $((h - 2)) 300 200 375 4" >>"$inj"; sleep 2.2
 grep '^live ' "$tmp/out" | tail -n +$((p0 + 1)) >"$tmp/pace.txt"
-python3 -I - "$tmp/pace.txt" "$minfps" <<'PY' || res=1
+python3 -I - "$tmp/pace.txt" "$minfps" "$hz" <<'PY' || res=1
 import sys, statistics as st
 from collections import Counter
 L = [l.split() for l in open(sys.argv[1]) if l.split()[6:7] == ['1']]
@@ -122,10 +124,11 @@ t = [float(l[7][2:]) for l in L]; iv = [(b - a) * 1000 for a, b in zip(t, t[1:])
 if len(iv) < 10: print("pacing: FAIL (fewer than 10 live frames)"); sys.exit(1)
 f = lambda k: [float(l[k].split('=')[-1]) for l in L if len(l) > k]
 q = lambda v, p: sorted(v)[min(len(v) - 1, int(p * len(v)))]
-fps = len(iv) / (sum(iv) / 1000); ticks = Counter(max(1, round(x / (1000 / 120))) for x in iv)
+hz = float(sys.argv[3])
+fps = len(iv) / (sum(iv) / 1000); ticks = Counter(max(1, round(x / (1000 / hz))) for x in iv)
 lean, tot, comp, swap = f(4), f(5), f(8), f(9)
 print(f"pacing: {len(t)} live frames, {fps:.1f} per second; intervals median {st.median(iv):.1f} ms, p90 {q(iv, .9):.1f}, "
-      f"max {max(iv):.1f}; in 120 Hz refreshes {dict(sorted(ticks.items()))} ({100 * ticks[1] / len(iv):.0f} % at one)")
+      f"max {max(iv):.1f}; in {hz:g} Hz refreshes {dict(sorted(ticks.items()))} ({100 * ticks[1] / len(iv):.0f} % at one)")
 print(f"pacing: per frame median Lean side {st.median(lean):.1f} ms, compose {st.median(comp) if comp else 0:.1f}, "
       f"swap {st.median(swap) if swap else 0:.1f}, whole {st.median(tot):.1f} (p90 {q(tot, .9):.1f})")
 one = 100 * ticks[1] / len(iv); ok = fps >= float(sys.argv[2]) and one >= 70

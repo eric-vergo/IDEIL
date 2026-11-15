@@ -149,11 +149,22 @@ async function wheelTrace(s, at, deltas, atMs) {
   await Promise.all(sent);
 }
 
+// The display's refresh rate (Hz) for one-refresh shares: IDEIL_PARITY_REFRESH_HZ, else the common rate
+// nearest to the 10th percentile of the frame intervals (a moving page draws most frames one refresh apart).
+function displayHz(iv) {
+  const fixed = Number(process.env.IDEIL_PARITY_REFRESH_HZ);
+  if (fixed >= 24 && fixed <= 480) return fixed;
+  if (!iv.length) return 120;
+  const p10 = [...iv].sort((a, b) => a - b)[Math.floor(iv.length / 10)];
+  const rates = [48, 50, 60, 75, 90, 100, 120, 144, 165, 240];
+  return rates.reduce((b, r) => (Math.abs(1000 / r - p10) < Math.abs(1000 / b - p10) ? r : b), 120);
+}
+
 // Frames per second and interval stats from requestAnimationFrame times (ms).
 function rafRate(ts) {
   const iv = []; for (let i = 1; i < ts.length; i++) iv.push(ts[i] - ts[i - 1]);
   const span = ts.length > 1 ? ts[ts.length - 1] - ts[0] : 0;
-  const refresh = 1000 / 120;
+  const refresh = 1000 / displayHz(iv);
   const oneRefresh = iv.filter((x) => x < refresh * 1.5).length;
   return { frames: ts.length, fps: span ? Math.round(((ts.length - 1) * 1000 / span) * 10) / 10 : 0,
     oneRefreshShare: iv.length ? Math.round(oneRefresh / iv.length * 1000) / 10 : null, interval: stats(iv) };

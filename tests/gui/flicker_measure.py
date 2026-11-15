@@ -542,13 +542,14 @@ def summarise(rows, frames, sizes, first, last):
         prevpos = None
         for r in rows:
             ed = r["edges"][e]
-            if ed["pos"] is None:
+            ph = phase[r["i"]]  # a new phase starts afresh, also where the edge is not found
+            if ph != last_ph:
+                last_d, last_ph = 0, ph
+            if ed["pos"] is None:  # lost in this frame: the next movement is not taken across the gap
+                prevpos = None
                 continue
             if ed["expected"] is not None and abs(ed["pos"] - ed["expected"]) >= 1:
                 edge_dev.append((r["i"], ed["kind"], ed["ref"], ed["pos"], ed["expected"]))
-            ph = phase[r["i"]]
-            if ph != last_ph:
-                last_d, last_ph = 0, ph
             if prevpos is not None:
                 d = ed["pos"] - prevpos
                 if d:

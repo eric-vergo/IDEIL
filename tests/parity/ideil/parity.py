@@ -207,8 +207,9 @@ def m1(rows, d):
         j = load(os.path.join(d, "feel", sc + ".json"))
         rate, one = get(j, "resize", "pacing", "rate"), get(j, "resize", "pacing", "one_refresh")
         cap = sc.replace("resize-", "caret ")
-        row(rows, "M1", "rate: live frames/s, " + cap, rate, VSCODE["m1_rate"], 90, ">=", "/s",
-            "floor 90 (VS Code's rate is the goal)")
+        hz = get(j, "refresh_hz") or 120  # the display's rate the run paced to (trace-stats)
+        row(rows, "M1", "rate: live frames/s, " + cap, rate, VSCODE["m1_rate"], round(0.75 * hz), ">=", "/s",
+            "floor three quarters of the display's %g Hz (VS Code's rate, at 120 Hz, is the goal)" % hz)
         row(rows, "M1", "one refresh: live frames one refresh apart, " + cap, one, VSCODE["m1_one"], 70, ">=",
             "%", "floor 70 %")
         track = get(j, "resize", "track") or []
@@ -262,7 +263,9 @@ def m2(rows, d):
     dev = round(abs(t60 - t120) * 100 / t120, 2) if t60 is not None and t120 else None
     row(rows, "M2", "trace: a trackpad trace at 60 Hz against 120 Hz, distance off by", dev, None, 5, "<=", "%")
     rate = get(stream, "wheel", "moving", "rate")
-    row(rows, "M2", "rate: frames/s while a 120 Hz notch stream scrolls", rate, VSCODE["m2_rate"], 110, ">=", "/s")
+    hz = get(stream, "refresh_hz") or 120  # the display's rate the run paced to (trace-stats)
+    row(rows, "M2", "rate: frames/s while a 120 Hz notch stream scrolls", rate, VSCODE["m2_rate"],
+        round(110 * hz / 120), ">=", "/s", "floor 11/12 of the display's %g Hz" % hz)
     lat = get(stream, "latency", "input_to_swap_woken", "median")
     row(rows, "M2", "latency: wheel event to swap (woken frames), median", lat, VSCODE["m2_lat"], None, None, "ms",
         "reported only")
@@ -381,8 +384,8 @@ def far_jump_frame(items, start_pat, end_pat, nth=1):
 
 def far_jumps(rows, items):
     """M6's far jumps in fresh copies of the 500,001-line file (FX7): C-End, Go to Line, the scroll bar's thumb
-    dragged to the end; the slowest frame's work (step start to the frame handed to the backend) against one refresh
-    at 120 Hz."""
+    dragged to the end; the slowest frame's work (step start to the frame handed to the backend) against a fixed
+    budget of 8.3 ms (one refresh at 120 Hz, on any display)."""
     for label, a, z, nth, vs in (
             ("C-End", "probe lines", "probe cursor", 1, "m6_far_cend"),
             ("Go to Line", "expect ok: tab = big500k-b.lean", "expect ok: cursor = 375000:1", 1, "m6_far_goline"),
@@ -691,6 +694,20 @@ def selftest():
             errs.append("a good run fails the gate: %s" % gate(res))
         if "| M2 |" not in markdown(res):
             errs.append("the table has no M2 row")
+        # a 60 Hz display: the rate floors follow the rate the run paced to (58 live frames/s passes there)
+        slow = json.loads(json.dumps(good))
+        for sc in ("resize-c5", "resize-c200"):
+            slow[sc]["refresh_hz"], slow[sc]["resize"]["pacing"]["rate"] = 60.0, 58.0
+        slow["wheel-stream"]["refresh_hz"], slow["wheel-stream"]["wheel"]["moving"]["rate"] = 60.0, 58.0
+        rated = lambda: {r["key"]: r["pass"] for r in collect(t)["rows"] if r["key"] in ("M1 rate", "M2 rate")}
+        put(slow)
+        if rated() != {"M1 rate": True, "M2 rate": True}:
+            errs.append("58 frames/s at 60 Hz is not met: %s" % rated())
+        slow["wheel-stream"]["wheel"]["moving"]["rate"] = 40.0
+        put(slow)
+        if rated().get("M2 rate") is not False:
+            errs.append("40 frames/s at 60 Hz is not short of M2 rate: %s" % rated())
+        put(good)
         side = [r for r in res["rows"] if r["key"] == "M1 side bar"]
         if len(side) != 2 or not all(r["pass"] for r in side):
             errs.append("a side bar that never changed is not counted as met: %s" % side)
