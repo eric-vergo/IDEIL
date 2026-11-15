@@ -1096,10 +1096,21 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 : `c/ideil_gui_live.m` (code)
 
   Live resize: while AppKit's live-resize loop runs inside raylib's poll, GLFW's size callbacks ask
-  the waiting Lean thread for a frame at the new size, drawn and swapped without polling. Why not
-  Lean: Objective-C (ARC): GLFW's C callbacks, raylib's SwapScreenBuffer and NSWindow.inLiveResize.
-  Licence: Apache-2.0. Defines `call_lean`, `ideil_gui_live_frame`, `on_size`, `on_scale`,
-  `ideil_gui_live_hook`, `ideil_gui_present_only`, `ideil_gui_live_taken`, `ideil_gui_live_set`.
+  the waiting Lean thread for a frame at the new size, drawn without polling and presented in step
+  with the window's new frame (`c/ideil_gui_livelayer.m`). Why not Lean: Objective-C (ARC): GLFW's
+  C callbacks, raylib's SwapScreenBuffer and NSWindow. Licence: Apache-2.0. Defines `call_lean`,
+  `ideil_gui_live_frame`, `on_size`, `on_scale`, `ideil_gui_live_hook`, `ideil_gui_present_only`,
+  `ideil_gui_live_taken`, `ideil_gui_live_set`.
+
+: `c/ideil_gui_livelayer.m` (code)
+
+  The live frame on screen in step with the window's frame: copied into an IOSurface that a layer
+  over the GL view shows, set in the window's resize transaction, so the frame and the window's
+  size reach the screen together (the resize-flicker fix: 82 % of frames affected before,
+  `docs/qa/round8/flicker/RESULT.md`). Why not Lean: Objective-C (ARC): CALayer, IOSurface and
+  NSWindow have no C interface; the GL view's own surface, swapped from C, reaches the screen ahead
+  of the window's size. Licence: Apache-2.0. Defines `drop_surfaces`, `make_surfaces`,
+  `ideil_gui_livelayer_present`, `ideil_gui_livelayer_swapped`.
 
 : `c/ideil_gui_mac.h` (code)
 
@@ -1469,17 +1480,32 @@ file := "Test-suites-and-harness"
   (`tests/gui/flicker_measure.py`). Why not Lean: Shell, not Lean: it launches the built app and
   drives and records it from outside. Licence: Apache-2.0. Defines `cleanup`, `drive`.
 
+: `tests/gui/flicker_check.sh` (code)
+
+  The resize-flicker check of the acceptance's locked tail: real drags of the product's window edge
+  recorded and measured against the pass bar (no affected frame), with a control drag that must
+  show the flicker; SKIPPED without a display or the Screen Recording permission. Why not Lean:
+  Shell, not Lean: it drives the app and the recorder from outside, as `flicker_run.sh` does.
+  Licence: Apache-2.0. Defines `can_run`.
+
+: `tests/gui/live_present_check.sh` (code)
+
+  How live frames reach the screen, on hidden instances: every live frame of an in-process live
+  resize presented in the window's resize transaction, the layer dropped after the drag, and the
+  swapped control. Why not Lean: Shell, not Lean: it launches the built app and reads its log, as
+  `a4_live_check.sh` does. Licence: Apache-2.0. Defines `stop`, `run`.
+
 : `tests/gui/flicker_measure.py` (code)
 
   Measure resize flicker in a recording of a real window drag (`tests/gui/flicker_run.sh`, wincap):
-  text jumps, stretched frames and sharpness, pane-edge jitter, with a self-test on synthetic
-  drags. Why not Lean: Python because it reads images and needs no build; numpy for the
-  cross-correlation and Pillow, which the GUI checks already use. Licence: Apache-2.0. Defines
-  `window_box`, `load`, `display_of`, `parse_trace`, `parse_live`, `parse_pointer`, `subpixel`,
-  `ncc_map`, `track`, `choose_anchors`, `robust_line`, `edge_profile`, `find_edges`, `edge_at`,
-  `measure`, `scenario`, `sign`, `annotate`, `summarise`, `draw_sheet`, `headline`, `drag_kind`,
-  `wilson_low`, `runs`, `perm_p`, `aggregate`, `print_aggregate`, `synth_frame`, `synth_rec`,
-  `self_test`, `main`.
+  text jumps, stretched frames and sharpness, pane-edge jitter, corner chrome off its corner,
+  content lost, with a self-test on synthetic drags. Why not Lean: Python because it reads images
+  and needs no build; numpy for the cross-correlation and Pillow, which the GUI checks already use.
+  Licence: Apache-2.0. Defines `window_box`, `load`, `display_of`, `parse_trace`, `parse_live`,
+  `parse_pointer`, `subpixel`, `ncc_map`, `track`, `choose_anchors`, `robust_line`, `edge_profile`,
+  `run_start`, `find_edges`, `edge_at`, `measure`, `scenario`, `sign`, `annotate`, `summarise`,
+  `draw_sheet`, `headline`, `drag_kind`, `wilson_low`, `runs`, `perm_p`, `aggregate`,
+  `print_aggregate`, `synth_frame`, `synth_rec`, `self_test`, `main`.
 
 : `tests/gui/contact_sheet.py` (code)
 
@@ -1636,10 +1662,11 @@ file := "Test-suites-and-harness"
   spread, and per metric what the method sees and cannot see. Why not Lean: Node, not Lean: the
   Playwright side of the harness (see drive.mjs). Licence: Apache-2.0. Defines `within`, `step`,
   `waitLineFrom`, `farJumps`, `windowSize`, `resizeTo`, `settle`, `editorCentre`, `wheel`,
-  `scrollTopAfter`, `toTop`, `wheelTrace`, `rafRate`, `tracedRate`, `gestures`, `restoreSidebar`,
-  `m2`, `m3`, `m1`, `launchRuns`, `m5`, `m7`, `infoviewFrame`, `m8m9`, `m10`, `pnt`, `probe`,
-  `obsFixtures`, `mouse`, `dragBy`, `listRows`, `editorView`, `rectOf`, `sashNear`, `sashDrag`,
-  `termView`, `welcomeView`, `click`, `scrollObs`, `sampleDuring`, `easeOf`, `smoothObs`, `main`.
+  `scrollTopAfter`, `toTop`, `wheelTrace`, `displayHz`, `rafRate`, `tracedRate`, `gestures`,
+  `restoreSidebar`, `m2`, `m3`, `m1`, `launchRuns`, `m5`, `m7`, `infoviewFrame`, `m8m9`, `m10`,
+  `pnt`, `probe`, `obsFixtures`, `mouse`, `dragBy`, `listRows`, `editorView`, `rectOf`, `sashNear`,
+  `sashDrag`, `termView`, `welcomeView`, `click`, `scrollObs`, `sampleDuring`, `easeOf`,
+  `smoothObs`, `main`.
 
 : `tests/parity/vscode/hotexit.mjs` (code)
 

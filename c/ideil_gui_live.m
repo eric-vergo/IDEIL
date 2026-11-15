@@ -9,7 +9,8 @@
  * the Lean thread, raylib calls on the main thread. A size change outside the poll only wakes the loop.
  * IDEIL_GUI_LIVE=off: no hook; =swap: live frames swapped (the flicker's control); IDEIL_GUI_LIVE_LOG=1
  * logs `live <w> <h> <drawn> <ms of the Lean side> <ms> <in-live-resize> t=<s> c=<ms to compose and flush>
- * s=<ms to present> p=layer|swap` (how it was presented). Objective-C (ARC): GLFW's C callbacks, raylib's SwapScreenBuffer and NSWindow. */
+ * s=<ms to present> p=layer|swap` (how it was presented). Objective-C (ARC): GLFW's C callbacks,
+ * raylib's SwapScreenBuffer and NSWindow. */
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"
 #include <lean/lean.h>

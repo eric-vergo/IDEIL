@@ -34,7 +34,16 @@ are refused together unless --mixed-displays is given (their figures are not com
     ones (the panel's top) found in the reference frame and followed from frame to frame; against the
     position the layout trace gives for that window size (the editor card's x `ed`, the left group's
     width `gw`) where it names the edge, and in every case for movement against the drag's direction
-    within a phase of the drag (growing or shrinking): a reversal.
+    within a phase of the drag (growing or shrinking): a reversal. An edge drawn as a one-point line
+    has two profile peaks side by side; it is named by the first of the run, so which of the two is
+    the larger does not move it.
+(d) corners: patches of chrome pinned to the window's bottom-left (the status bar's start) and top-right
+    (the title row's last controls), found again in every frame at the same distance from their corner;
+    one more than 1 point away (or not found) means the content shown was drawn for another size and
+    is cropped or has a strip at the far edges: the corner symptom.
+(e) content lost: fewer than half of the anchors inside the frame's window are found (an empty or
+    half-drawn frame).
+Every frame with at least one of these is affected; `affected` in the summary counts them.
 
 Writes <rec>/flicker.json (the summary and every frame's figures) and with --sheet <rec>/sheet.png (a
 timeline of the three measures and the worst frames, each with its neighbours); prints one summary

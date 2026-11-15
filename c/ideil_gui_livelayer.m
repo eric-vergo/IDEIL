@@ -2,15 +2,18 @@
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The live frame on screen in step with the window's frame. A swap of the GL view's surface reaches the
  * screen at once, while AppKit's live resize shows the window's new frame with its Core Animation
- * transaction, one to three refreshes later; the GL view's layer then scales the mismatch (the resize
- * flicker, docs/qa/round8/flicker/RESULT.md). So a live frame is not swapped: the composed frame is copied
- * into an IOSurface that becomes the contents of a layer over the GL view's own contents (below the web
- * views' layers), set inside the transaction that carries the window's new size, so both reach the screen
- * together; a rare mismatch the window server still lets through is a crop pinned to the top-left, never a
- * scale. Three surfaces in turn (one shown, one queued, one drawn), allocated for the window's size with
- * room to grow and dropped with the layer once a swapped frame after the resize is on screen
- * (ideil_gui_livelayer_swapped, after the loop's swap in c/ideil_gui_trace.c; IDEIL_GUI_LIVE_LOG=1 logs
- * `live layer dropped t=<s>`). Main thread, GL context current. Objective-C (ARC): CALayer, IOSurface and NSWindow have no C interface. */
+ * transaction, one to three refreshes later, and the GL view's layer scales the mismatch (the resize
+ * flicker, docs/qa/round8/flicker/RESULT.md). So a live frame is not swapped: the composed frame is
+ * copied into an IOSurface that becomes the contents of a layer over the GL view's own contents (below
+ * the web views' layers), set in the transaction that carries the window's new size, so both reach the
+ * screen together; a mismatch would be a crop pinned to the top-left, never a scale. The window server
+ * shows a surface's pixels as they are when it composes, also pixels drawn after the commit that set
+ * it, and a commit takes two to four refreshes to reach the screen: a surface drawn again too soon
+ * shows the next frame ahead of its window size. So six surfaces in turn, allocated for the window's
+ * size with room to grow, dropped with the layer once a swapped frame after the resize is on screen
+ * (ideil_gui_livelayer_swapped, after the loop's swap in c/ideil_gui_trace.c; IDEIL_GUI_LIVE_LOG=1
+ * logs `live layer dropped t=<s>`). Main thread, GL context current. Objective-C (ARC): CALayer,
+ * IOSurface and NSWindow have no C interface. */
 #ifdef __APPLE__
 #define GL_SILENCE_DEPRECATION
 #include "ideil_gui_mac.h"
@@ -18,13 +21,12 @@
 #import <IOSurface/IOSurface.h>
 #include <OpenGL/gl3.h>
 #include <OpenGL/CGLIOSurface.h>
-#define NBUF 3
-#define SLACK 512     /* pixels of room to grow in each direction before the surfaces are made again */
+#define NBUF 6        /* a surface is drawn again only after five later frames: see the header */
+#define SLACK 256     /* pixels of room to grow in each direction before the surfaces are made again */
 #define HIDE_MS 50    /* a swapped frame is on screen within three refreshes at 60 Hz */
 static CALayer *g_layer;
 static IOSurfaceRef g_surf[NBUF];
-static GLuint g_tex[NBUF], g_fbo[NBUF];
-static int g_w, g_h, g_next, g_gen;
+static GLuint g_tex[NBUF], g_fbo[NBUF]; static int g_w, g_h, g_next, g_gen;
 static void drop_surfaces(void) {  /* the surfaces, textures and framebuffers go (none shown) */
   for (int i = 0; i < NBUF; i++) {
     if (g_fbo[i]) glDeleteFramebuffers(1, &g_fbo[i]);
@@ -68,20 +70,17 @@ int ideil_gui_livelayer_present(void) {
   glBindFramebuffer(GL_READ_FRAMEBUFFER, 0); glBindFramebuffer(GL_DRAW_FRAMEBUFFER, g_fbo[i]);
   glBlitFramebuffer(0, 0, fw, fh, 0, fh, fw, 0, GL_COLOR_BUFFER_BIT, GL_NEAREST);
   glBindFramebuffer(GL_FRAMEBUFFER, 0);
-  if (getenv("IDEIL_LL_FLUSH")) glFlush(); else glFinish();  /* EXPERIMENT */
+  glFinish();  /* the surface is complete before the window server can show it */
   if (!g_layer) {
     g_layer = [CALayer layer]; g_layer.anchorPoint = CGPointZero; g_layer.opaque = YES;
     g_layer.contentsGravity = kCAGravityTopLeft; g_layer.masksToBounds = YES;  /* a mismatch crops */
     id none = [NSNull null];
     g_layer.actions = @{@"contents": none, @"bounds": none, @"position": none, @"hidden": none};
   }
-  if (getenv("IDEIL_LL_P1")) win.preservesContentDuringLiveResize = NO;  /* EXPERIMENT */
-  if (getenv("IDEIL_LL_P2")) v.layerContentsRedrawPolicy = NSViewLayerContentsRedrawNever;  /* EXPERIMENT */
   if (g_layer.superlayer != L) [L insertSublayer:g_layer atIndex:0];  /* under the web views' layers */
   g_layer.contentsScale = win.backingScaleFactor; g_layer.frame = L.bounds;
   g_layer.contents = (__bridge id)g_surf[i]; g_layer.hidden = NO;
   g_gen++;
-  if (getenv("IDEIL_LL_CAFLUSH")) [CATransaction flush];  /* EXPERIMENT */
   return 1;
 }
 /* After a swap of the GL surface (the loop's frame): when the layer is shown and no live resize runs,
