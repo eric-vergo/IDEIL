@@ -71,9 +71,12 @@ def linked_proof_node(site):
             text = f.read()
         if 'class="bp_sbs_run"' not in text:
             continue
-        for chunk in text.split('<div class="bp_sbs" data-bp-node="')[1:]:
+        # each node up to the next node or run: its informal column, then its Lean column
+        starts = re.compile(r'<div class="bp_sbs(?: bp_sbs_single)?" data-bp-node="|<div class="bp_sbs_run">')
+        for chunk in starts.split(text)[1:]:
             label, _, rest = chunk.partition('"')
-            if 'data-bp-facet="proof"' in rest and "bp_decl_source_proof" in rest:
+            informal, _, formal = rest.partition('class="bp_sbs_formal"')
+            if 'data-bp-facet="proof"' in informal and "bp_decl_source_proof" in formal:
                 return d + "/", htmllib.unescape(label)
     return None
 

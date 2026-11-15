@@ -267,7 +267,7 @@ one checks first and recreates it. Current pins (the same in the manifests of `/
 | Mathlib | `v4.35.0`, `56a00585` |
 | verso (`sbs`) | `ea2e2ab3` |
 | subverso (`sbs`) | `7202fb62` |
-| VersoBlueprint (verso-blueprint `sbs`) | `23b31c7e` |
+| VersoBlueprint (verso-blueprint `sbs`) | `5aee6b0d` |
 
 **Offline-friendly recipe** (T0, 2026-11-11, on a phone hotspot: 25 MiB received in all, about
 11 min; `docs/status/WP6-T0.md`): no Mathlib clone and no olean download. The package checkouts come from
@@ -298,7 +298,7 @@ for n in verso subverso verso-blueprint; do t=$n; [ $n = verso-blueprint ] && t=
 # or Lake sees local changes in the working tree and does nothing
 git -C $D/verso checkout -q -f ea2e2ab3
 git -C $D/subverso checkout -q -f 7202fb62
-git -C $D/VersoBlueprint checkout -q -f 23b31c7e
+git -C $D/VersoBlueprint checkout -q -f 5aee6b0d
 # the remote URL must be the one the lakefile names, or Lake deletes the checkout and clones again
 git -C $D/verso remote set-url origin https://github.com/eric-vergo/verso
 git -C $D/subverso remote set-url origin https://github.com/eric-vergo/subverso
