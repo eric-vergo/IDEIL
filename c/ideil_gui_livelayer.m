@@ -8,9 +8,10 @@
  * the web views' layers), set in the transaction that carries the window's new size, so both reach the
  * screen together; a mismatch would be a crop pinned to the top-left, never a scale. The window server
  * shows a surface's pixels as they are when it composes, also pixels drawn after the commit that set
- * it, and a commit takes two to four refreshes to reach the screen: a surface drawn again too soon
- * shows the next frame ahead of its window size. So six surfaces in turn, allocated for the window's
- * size with room to grow, dropped with the layer once a swapped frame after the resize is on screen
+ * it, and a commit can take several refreshes to reach the screen: a surface drawn again shows a later
+ * frame ahead of its window size. So every live frame gets a new surface of its size, never drawn
+ * again; ours is released two frames later (the window server keeps its own reference while it needs
+ * the surface), and the layer goes once a swapped frame after the resize is on screen
  * (ideil_gui_livelayer_swapped, after the loop's swap in c/ideil_gui_trace.c; IDEIL_GUI_LIVE_LOG=1
  * logs `live layer dropped t=<s>`). Main thread, GL context current. Objective-C (ARC): CALayer,
  * IOSurface and NSWindow have no C interface. */
@@ -21,52 +22,42 @@
 #import <IOSurface/IOSurface.h>
 #include <OpenGL/gl3.h>
 #include <OpenGL/CGLIOSurface.h>
-#define NBUF 6        /* a surface is drawn again only after five later frames: see the header */
-#define SLACK 256     /* pixels of room to grow in each direction before the surfaces are made again */
+#define NBUF 3        /* the newest surface, the one before (still the layer's until the commit), one more */
 #define HIDE_MS 50    /* a swapped frame is on screen within three refreshes at 60 Hz */
 static CALayer *g_layer;
 static IOSurfaceRef g_surf[NBUF];
-static GLuint g_tex[NBUF], g_fbo[NBUF]; static int g_w, g_h, g_next, g_gen;
-static void drop_surfaces(void) {  /* the surfaces, textures and framebuffers go (none shown) */
-  for (int i = 0; i < NBUF; i++) {
-    if (g_fbo[i]) glDeleteFramebuffers(1, &g_fbo[i]);
-    if (g_tex[i]) glDeleteTextures(1, &g_tex[i]);
-    if (g_surf[i]) CFRelease(g_surf[i]);
-    g_fbo[i] = g_tex[i] = 0; g_surf[i] = NULL;
-  }
-  g_w = g_h = 0;
+static GLuint g_tex[NBUF], g_fbo[NBUF]; static int g_next, g_gen;
+static void drop_one(int i) {  /* slot i's framebuffer, texture and our reference to its surface go */
+  if (g_fbo[i]) glDeleteFramebuffers(1, &g_fbo[i]);
+  if (g_tex[i]) glDeleteTextures(1, &g_tex[i]);
+  if (g_surf[i]) CFRelease(g_surf[i]);
+  g_fbo[i] = g_tex[i] = 0; g_surf[i] = NULL;
 }
-/* NBUF BGRA surfaces of w x h pixels, each a rectangle texture of a framebuffer; 0 on a failure. */
-static int make_surfaces(int w, int h) {
-  drop_surfaces();
+/* A new BGRA surface of w x h pixels in slot i, the rectangle texture of a framebuffer; 0 on a failure. */
+static int make_one(int i, int w, int h) {
+  drop_one(i);
   NSDictionary *p = @{(id)kIOSurfaceWidth: @(w), (id)kIOSurfaceHeight: @(h), (id)kIOSurfaceBytesPerElement: @4,
     (id)kIOSurfacePixelFormat: @((unsigned)'BGRA')};
-  int ok = 1;
-  for (int i = 0; i < NBUF && ok; i++) {
-    g_surf[i] = IOSurfaceCreate((__bridge CFDictionaryRef)p);
-    if (!g_surf[i]) { ok = 0; break; }
-    glGenTextures(1, &g_tex[i]); glBindTexture(GL_TEXTURE_RECTANGLE, g_tex[i]);
-    ok = CGLTexImageIOSurface2D(CGLGetCurrentContext(), GL_TEXTURE_RECTANGLE, GL_RGBA, w, h, GL_BGRA,
-      GL_UNSIGNED_INT_8_8_8_8_REV, g_surf[i], 0) == kCGLNoError;
-    glGenFramebuffers(1, &g_fbo[i]); glBindFramebuffer(GL_FRAMEBUFFER, g_fbo[i]);
-    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_RECTANGLE, g_tex[i], 0);
-    ok = ok && glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
-  }
+  if (!(g_surf[i] = IOSurfaceCreate((__bridge CFDictionaryRef)p))) return 0;
+  glGenTextures(1, &g_tex[i]); glBindTexture(GL_TEXTURE_RECTANGLE, g_tex[i]);
+  int ok = CGLTexImageIOSurface2D(CGLGetCurrentContext(), GL_TEXTURE_RECTANGLE, GL_RGBA, w, h, GL_BGRA,
+    GL_UNSIGNED_INT_8_8_8_8_REV, g_surf[i], 0) == kCGLNoError;
+  glGenFramebuffers(1, &g_fbo[i]); glBindFramebuffer(GL_FRAMEBUFFER, g_fbo[i]);
+  glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_RECTANGLE, g_tex[i], 0);
+  ok = ok && glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
   glBindTexture(GL_TEXTURE_RECTANGLE, 0); glBindFramebuffer(GL_FRAMEBUFFER, 0);
-  if (!ok) { drop_surfaces(); return 0; }
-  g_w = w; g_h = h; return 1;
+  if (!ok) drop_one(i);
+  return ok;
 }
 /* The live frame's present, after it was composed into the default framebuffer: copied (rows flipped,
- * top-left first) into a free surface, the GPU waited for, and the surface made the layer's contents in
- * the current transaction. 0 when there is no layer or no surface: the caller swaps instead. */
+ * top-left first) into a new surface of its size, the GPU waited for, and the surface made the layer's
+ * contents in the current transaction. 0 when there is no layer or no surface: the caller swaps instead. */
 int ideil_gui_livelayer_present(void) {
   NSWindow *win = IDEIL_NSWINDOW(); NSView *v = win.contentView; CALayer *L = v.layer;
   NSSize b = [v convertRectToBacking:v.bounds].size; int fw = (int)b.width, fh = (int)b.height;
   if (!L || fw <= 0 || fh <= 0) return 0;
-  if ((fw > g_w || fh > g_h) && !make_surfaces(fw + SLACK, fh + SLACK)) return 0;
-  int i = g_next;
-  for (int k = 0; k < NBUF && IOSurfaceIsInUse(g_surf[i]); k++) i = (i + 1) % NBUF;
-  g_next = (i + 1) % NBUF;
+  int i = g_next; g_next = (i + 1) % NBUF;
+  if (!make_one(i, fw, fh)) return 0;
   glBindFramebuffer(GL_READ_FRAMEBUFFER, 0); glBindFramebuffer(GL_DRAW_FRAMEBUFFER, g_fbo[i]);
   glBlitFramebuffer(0, 0, fw, fh, 0, fh, fw, 0, GL_COLOR_BUFFER_BIT, GL_NEAREST);
   glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -91,7 +82,7 @@ void ideil_gui_livelayer_swapped(void) {
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, HIDE_MS * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
     if (gen != g_gen || g_layer.hidden || IDEIL_NSWINDOW().inLiveResize) return;
     g_layer.hidden = YES; g_layer.contents = nil;
-    drop_surfaces();
+    for (int k = 0; k < NBUF; k++) drop_one(k);
     const char *e = getenv("IDEIL_GUI_LIVE_LOG");
     if (e && e[0] == '1') fprintf(stderr, "live layer dropped t=%.3f\n", CACurrentMediaTime());
   });

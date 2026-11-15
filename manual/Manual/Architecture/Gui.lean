@@ -240,12 +240,11 @@ stretched and sharpened, pane edges that jittered, in four frames of five). Inst
 layer over the GL view's own contents and under the web views, inside the transaction that carries
 the window's new size, so the frame and the size reach the screen together; the layer is pinned to
 the top-left, so a mismatch could only crop, never scale. The window server shows a surface's pixels
-as they are when it composes, and a commit takes two to four refreshes to get there, so a surface is
-drawn again only after five later frames (six in turn, allocated for the window's size with room to
-grow). Once the loop has swapped a frame after the resize and it is on screen, the layer and its
-surfaces go and the GL view shows the loop's frames again. `IDEIL_GUI_LIVE=swap` swaps live frames
-as before (the control the flicker check compares with). The measurements are in
-`docs/qa/round8/flicker/RESULT.md`.
+as they are when it composes, and a commit can take several refreshes to get there, so every live
+frame gets a new surface of its size that is never drawn again. Once the loop has swapped a frame
+after the resize and it is on screen, the layer and its surfaces go and the GL view shows the loop's
+frames again. `IDEIL_GUI_LIVE=swap` swaps live frames as before (the control the flicker check
+compares with). The measurements are in `docs/qa/round8/flicker/RESULT.md`.
 
 AppKit sets the next size only when the live frame returns, so the frame's cost is the resize's
 pace: to follow the pointer at the display's refresh (16.7 ms at 60 Hz, 8.3 ms at 120 Hz) a live
