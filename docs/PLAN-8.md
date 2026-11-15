@@ -136,10 +136,12 @@ ideas lists, and the owner's list.
 - **R8-D2 Review and merge.** Review RV-D by a non-author; merge commits after the sync; pins moved in IDEiL; test
   sites and the bundled generator rebuilt; flows checked on the published fork site and in IDEiL's web view.
   State: the owner merged the subverso (`main` <- `sbs-main`) and verso-blueprint (`v4.35.0` <- `sbs`) pull
-  requests inside the forks; the pins moved (VersoBlueprint `17d45f54`, subverso `f53c070f` on
-  `release/verso-v4.35.0`, verso `ea2e2ab3` `sbs`) and the generator library built offline. Pull requests #2
-  (`chore/subverso-release-line`) and #3 (`fix/label-round-trip`) of `eric-vergo/verso-blueprint` are open for
-  the owner to merge; the verso fork is held, untouched.
+  requests inside the forks; then pull requests #2 (`chore/subverso-release-line`), #3 (`fix/label-round-trip`) and #4
+  (build-time math) of `eric-vergo/verso-blueprint`. The pins moved (VersoBlueprint `17d45f54`, on the trunk through #3;
+  subverso `f53c070f` on `release/verso-v4.35.0`; verso `ea2e2ab3` `sbs`), the generator library and both
+  test sites were rebuilt offline, and the site flows pass. The trunk's head `824254d1` (with #4) was tried:
+  build-time math draws in IDEiL's web view under the content policy (flow `staticmath`), but the `codesite`
+  and `policy` flows fail there, so the pin waits for a fix. The verso fork is held, untouched.
 - **R8-L1 Carry-over.** BP6 (Create from Code), LB4, TX7 with lane 3, and the licence flags from round 7
   (verso-blueprint LICENSE, slide fonts, Graphviz/EPL) prepared for the owner; decisions 110, 111 and 112 apply
   (section 8).

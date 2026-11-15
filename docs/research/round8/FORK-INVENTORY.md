@@ -10,8 +10,7 @@ is not yet at upstream quality, and how far the trunk is from upstream (figures 
 `git fetch upstream`).
 
 IDEiL pins: verso `ea2e2ab3` (`sbs`), subverso `f53c070f` (branch `release/verso-v4.35.0`), verso-blueprint
-`17d45f54` (head of `fix/label-round-trip`, ahead of the trunk `v4.35.0` until the owner merges pull requests
-#2 and #3 of the fork) (`manual/lake-manifest.json`, `generator/lake-manifest.json` and the test projects'
+`17d45f54` (on the trunk `v4.35.0`, merged with pull request #3; the trunk's head `824254d1` adds build-time math (#4) and fails IDEiL's `codesite` and `policy` site flows (the TeX prelude table and the KaTeX formulas of the code-site's node preview), so the pin waits for a fix) (`manual/lake-manifest.json`, `generator/lake-manifest.json` and the test projects'
 manifests).
 
 ## subverso
@@ -75,12 +74,14 @@ manifests).
   one branch per Lean release (`v4.28.0` … `v4.35.0`, no `v4.36.0` yet), and the fork's `v4.35.0` equals
   upstream's (0 commits apart). `sbs` contains it and is 139 commits ahead; it merges into upstream's
   `v4.35.0` without a conflict.
-- **Open pull requests inside the fork** (the owner merges):
+- **Pull requests inside the fork, merged by the owner** into `v4.35.0` (head `824254d1`):
   [#2](https://github.com/eric-vergo/verso-blueprint/pull/2) (`chore/subverso-release-line`, `2ed11f5d`): the
   lakefile requires subverso at `f53c070f`, a commit on `release/verso-v4.35.0`, instead of the feature branch
   `feat/declaration-source`; and [#3](https://github.com/eric-vergo/verso-blueprint/pull/3)
-  (`fix/label-round-trip`, `17d45f54`, on top of #2): every label reads back from the render model (a label
-  with `»` made the generator panic), plus a browser test of a live colour-scheme change.
+  (`fix/label-round-trip`, on top of #2): every label reads back from the render model (a label with `»` made
+  the generator panic), a browser test of a live colour-scheme change, and the comparator test's cleanup that
+  no longer deletes the package's build; [#4](https://github.com/eric-vergo/verso-blueprint/pull/4):
+  formulas typeset when the site is built, by LeAnTeX (pinned at `0b90627a`), as inline SVG.
 - **Browser suite baseline** (Chromium): six known failures,
   `test_generated_slides_render_static_shell_and_rewrite_links`,
   `test_single_page_custom_graph_clients_use_generated_api_urls`,

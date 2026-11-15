@@ -55,6 +55,8 @@ tag := "api-Ideil.UI.Library-defs"
 
 {apiDecl Ideil.UI.Library.facts}
 
+{apiDecl Ideil.UI.Library.needsRow}
+
 {apiDecl Ideil.UI.Library.rows}
 
 {apiDecl Ideil.UI.Library.Row.isItem}

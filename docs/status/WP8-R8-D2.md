@@ -29,8 +29,10 @@ https://github.com/eric-vergo/verso-blueprint/pull/2 (not merged).
 
 ## Part C: the two fork fixes
 
-Branch `fix/label-round-trip` (`17d45f54`, on top of `chore/subverso-release-line`), pull request
-https://github.com/eric-vergo/verso-blueprint/pull/3 (not merged).
+Branch `fix/label-round-trip` (on top of `chore/subverso-release-line`), pull request
+https://github.com/eric-vergo/verso-blueprint/pull/3, merged by the owner with #2 and #4 (build-time math,
+seat O3) into `v4.35.0` (head `824254d1`). The branch also carries `d581ad85`, cherry-picked from #4: the
+comparator test's cleanup followed a link to the package's build folder and deleted its `.olean` files.
 
 1. **R8-P5-01, dark-on-dark code (diagnosed; no colour change needed).** Verso's highlighting CSS
    gives every token `transition: all 0.25s`, so a colour-scheme change while a page is open fades
@@ -58,7 +60,7 @@ https://github.com/eric-vergo/verso-blueprint/pull/3 (not merged).
    characters already round-tripped (probed over U+0000-U+001F, U+007F-U+009F, U+2028/9, U+FEFF).
    Test `BlueprintLabelRoundTrip`.
 
-Fork runs at `17d45f54` (GNU coreutils and bash 5.3 first): `lake build`, `lake test` (with
+Fork runs at `17d45f54` and, after the cherry-pick, `lake test` again at `d581ad85` (GNU coreutils and bash 5.3 first): `lake build`, `lake test` (with
 `LAKE_RESTORE_ARTIFACTS=true`), `lake build vbp` exit 0; browser suite: the six baseline failures
 (`test_generated_slides_render_static_shell_and_rewrite_links`,
 `test_single_page_custom_graph_clients_use_generated_api_urls`,
@@ -72,14 +74,29 @@ wait for the fade (dark-theme file 7 passed).
 
 | Package | Pin | On a trunk? |
 |---|---|---|
-| VersoBlueprint | `17d45f54` (`fix/label-round-trip`) | ahead of `v4.35.0` until the owner merges #2 and #3 |
+| VersoBlueprint | `17d45f54` | on the trunk `v4.35.0` (merged with #3); not its head `824254d1`, see below |
 | subverso | `f53c070f` | on `release/verso-v4.35.0`, not on `main` (see above) |
 | verso | `ea2e2ab3` (`sbs`) | unchanged; verso held |
 
 Moved in `generator/lake-manifest.json` and `generator/lakefile.lean`, `manual/lake-manifest.json`
 and `manual/lakefile.lean` (subverso), `/tmp/rok5` and `/tmp/noper5` (manifests and lakefiles;
 packages checked out from the local clones; no `lake update`), and the documents. The generator
-built offline (`libideil_vbp.dylib` 52,237,904 bytes). Both test projects: `lake build` and
+built offline (`libideil_vbp.dylib` 52,237,904 bytes).
+
+## The trunk's head `824254d1` (with build-time math, #4): tried, not pinned
+
+The owner merged #2, #3 and #4 into `v4.35.0` (head `824254d1`, with the dependency `leantex` at
+IDEiL's own pin `0b90627a`). Pinned on a trial: the generator built offline (61,922,576 bytes) and
+both test sites rebuilt with build-time math (Rokicki 451 formulas on 28 pages, Noperthedron 576 on
+19; nothing fetched). New hidden flow `staticmath` (`tests/gui/t1b_web_static_math.txt`): on the
+Rokicki chapter page the formulas are inline SVG with no script, sized, in the text colour under IDEiL
+Light and light under IDEiL Dark, and the content policy refused nothing: PASS (14 expects). But two
+existing flows fail at that head: `codesite` (Rokicki, Noperthedron: the node preview's statement has
+no KaTeX output) and `policy`'s real-site part (`window.bpTexPreludeTable` undefined on the graph page:
+#4 adds the prelude table only from a formula that takes the browser path). So the pins went back to
+`17d45f54` (generator, both test projects and sites rebuilt), and the flow `staticmath` skips until a
+site has build-time math. The fix belongs to the build-time math change and the graph's node view;
+routed to the overseer. Both test projects: `lake build` and
 `lake exe vbp build --output _out/site --reproducible` exit 0 with Git limited to local transports.
 
 ## Defaults taken, pending the owner's review
@@ -89,5 +106,5 @@ built offline (`libideil_vbp.dylib` 52,237,904 bytes). Both test projects: `lake
 2. The test-only commit `fcf17e4` is not on the release line (it needs a helper only upstream's
    later commits add).
 3. Lakefiles name the long-lived branches (`release/verso-v4.35.0`, `v4.35.0`); the manifests pin
-   the commits. VersoBlueprint's pin is ahead of its trunk until #2 and #3 are merged.
+   the commits.
 4. Part C item 1 changes no colours: the cause is a fade that hidden views do not run.

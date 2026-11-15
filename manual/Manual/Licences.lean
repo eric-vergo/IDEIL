@@ -102,4 +102,4 @@ too. Theorem Proving in Lean is not bundled (the Library links to it).
 
 Books that the Library downloads (Mathematics in Lean) are not part of the app. Get shows the
 book's licence (the Apache License 2.0 for Mathematics in Lean) before anything is downloaded, and
-the book's own `LICENSE` file is in its folder.
+the book's own licence file is in its folder.
