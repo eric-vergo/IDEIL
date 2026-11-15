@@ -31,6 +31,8 @@ tag := "api-Ideil.UI.State.TabCheck-types"
 
 {apiDecl Ideil.UI.TabCheck}
 
+{apiDecl Ideil.UI.State.KernelSays}
+
 # Definitions
 %%%
 tag := "api-Ideil.UI.State.TabCheck-defs"
@@ -42,6 +44,8 @@ tag := "api-Ideil.UI.State.TabCheck-defs"
 
 {apiDecl Ideil.UI.TabCheck.isProblem}
 
+{apiDecl Ideil.UI.TabCheck.isError}
+
 {apiDecl Ideil.UI.TabCheck.describe}
 
 {apiDecl Ideil.UI.TabCheck.style?}
@@ -50,7 +54,13 @@ tag := "api-Ideil.UI.State.TabCheck-defs"
 
 {apiDecl Ideil.UI.State.diagCounts}
 
-{apiDecl Ideil.UI.State.checkOfDiags}
+{apiDecl Ideil.UI.State.declKernel}
+
+{apiDecl Ideil.UI.State.checkOf}
+
+{apiDecl Ideil.UI.State.activeKernel}
+
+{apiDecl Ideil.UI.State.otherKernel}
 
 {apiDecl Ideil.UI.State.tabCheck?}
 

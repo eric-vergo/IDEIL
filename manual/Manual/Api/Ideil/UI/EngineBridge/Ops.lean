@@ -75,6 +75,8 @@ tag := "api-Ideil.UI.EngineBridge.Ops-defs"
 
 {apiDecl Ideil.UI.EngineBridge.initialKernelLabel}
 
+{apiDecl Ideil.UI.EngineBridge.initialKernelRun}
+
 {apiDecl Ideil.UI.EngineBridge.onSaved}
 
 {apiDecl Ideil.UI.EngineBridge.stopRefused}

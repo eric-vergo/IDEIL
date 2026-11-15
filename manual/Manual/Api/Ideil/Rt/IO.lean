@@ -191,6 +191,10 @@ tag := "api-Ideil.Rt.IO-defs"
 
 {apiDecl Ideil.Rt.IO.rename}
 
+{apiDecl Ideil.Rt.IO.sysRenameExcl}
+
+{apiDecl Ideil.Rt.IO.renameExclusive}
+
 {apiDecl Ideil.Rt.IO.sysFlushToDisk}
 
 {apiDecl Ideil.Rt.IO.Fd.flushToDisk}
@@ -238,5 +242,7 @@ tag := "api-Ideil.Rt.IO-defs"
 {apiDecl Ideil.Rt.IO.killAll}
 
 {apiDecl Ideil.Rt.IO.stopTree}
+
+{apiDecl Ideil.Rt.IO.termTree}
 
 {apiDecl Ideil.Rt.IO.killTree}
