@@ -94,9 +94,9 @@ for f in $flows; do
     gate)  # SECURITY S-5, S-6: a page's lean: links and links to other sites act only after a press in the page
       w="$(mktemp -d /tmp/ideil-t1b-gate.XXXXXX)"; mkdir -p "$w/docs"; cp tests/fixtures/web/web-gate.html "$w/docs/index.html"; : >"$w/inject"
       printf '#!/bin/sh\necho "$1" >> "%s/opened.txt"\n' "$w" > "$w/open.sh"; chmod +x "$w/open.sh"; : >"$w/opened.txt"
-      # the tap: once the address's place is in the log, at its middle, 200 points lower (in the page)
+      # the tap: once the Reload button's place is in the log, at its middle, 200 points lower (in the page)
       ( for _ in $(seq 1 600); do
-          xy="$(sed -n 's/^probe target web:url	\([0-9]*\) \([0-9]*\) \([0-9]*\) .*/\1 \2 \3/p' "$w/gui.log" 2>/dev/null | tail -1)"
+          xy="$(sed -n 's/^probe target web:reload	\([0-9]*\) \([0-9]*\) \([0-9]*\) .*/\1 \2 \3/p' "$w/gui.log" 2>/dev/null | tail -1)"
           if [ -n "$xy" ]; then set -- $xy; echo "tap $(( $1 + $3 / 2 )) $(( $2 + 200 )) 30" >>"$w/inject"; break; fi
           sleep 0.1; done ) &
       if run t1b_web_gate "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$w/docs IDEIL_OPEN_URL=$w/open.sh IDEIL_GUI_INJECT=$w/inject" "$w"; then

@@ -137,9 +137,10 @@ def trustedSteps (check : Check) (root : System.FilePath) : IO Unit := do
   check "FX4 trusted folder: the graph page's declarations: the node view's from the manifest"
     (w2.leanTargets == #["B.alpha"])
     s!"{w2.decls} on {w2.declsPage} (want {WebTab.pageOf url}); tab at {w2.url}; {sh.st.message}"
-  -- a press and a release on the toolbar's Lean (the stub draws the cell chrome: its cell)
+  -- a press and a release on the toolbar's Lean (the stub draws the cell chrome: its cell; the
+  -- served site's page shows the slim row)
   let a := RunWebTab.area (layout sh.st)
-  let bx := ((RunWebTab.toolbar a.w).find? (·.2.2 == .lean)).map (·.1) |>.getD 0
+  let bx := ((RunWebTab.toolbar a.w (sh.st.webSlim w2)).find? (·.2.2 == .lean)).map (·.1) |>.getD 0
   let some sh ← stepUntil r sh #[LeanTests.Support.Mouse.press (a.x + bx + 1) a.y,
       LeanTests.Support.Mouse.release (a.x + bx + 1) a.y] (atLine alpha 3)
     | check "FX4 trusted: step" false ""; return

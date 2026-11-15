@@ -9,7 +9,8 @@ import Ideil.UI.PxIcons
 # The web tab's toolbar in pixels
 
 The toolbar row of a docked web tab (`RunWebTab.draw`'s cells: `◀ ▶ ⟳`, the URL, `Lean`,
-`Open in Browser`, `⧉ Detach`) drawn the way VS Code's Simple Browser draws its bar: Codicon buttons
+`Open in Browser`, `⧉ Detach`; on IDEiL's own sites the slim row `◀ ▶ ⟳ … Lean`, `State.webSlim`)
+drawn the way VS Code's Simple Browser draws its bar: Codicon buttons
 (`arrow-left`, `arrow-right`, `refresh`), the URL in an input box (`input.background`, its border,
 radius 4, 12 points; a failed page: `⚠` and the URL in the error colour), the actions as 12 point
 labels with their codicons. Every item is drawn inside its own cells, so a press reaches the cell
@@ -47,7 +48,7 @@ def groupOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let iconFg := s.theme.fgOr .iconFg th.dim.fg
   let mut out : Array ChromeOp := #[.rect x0 y0 (right - min right x0) h bar]
   let ty (size : Nat) := y0 + (h - min h (m.lineBox size)) / 2
-  for (bx, label, act) in RunWebTab.toolbar a.w do
+  for (bx, label, act) in RunWebTab.toolbar a.w (s.webSlim w) do
     let cx := colX bx
     match act with
     | .back | .forward | .reload =>
@@ -89,7 +90,7 @@ def groupOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
         s.theme.fgOr .widgetBorder th.borderLine else s.theme.fgOr .abbrevFg th.accent.fg
       out := out.push (.text (lx + (if cp?.isSome && m.icons then 20 else 0)) (ty 12) lab 12 lfg)
   -- the URL in an input box
-  let (ux, uw) := RunWebTab.urlSpan a.w
+  let (ux, uw) := RunWebTab.urlSpan a.w (s.webSlim w)
   if uw > 2 then
     let bx := colX (ux - min ux 1)
     let bw := (uw + 1) * cw / 100
@@ -128,14 +129,14 @@ def groupTargets (s : State) (pre : String) (l : Layout := layout s) :
     | .back => "back" | .forward => "forward" | .reload => "reload" | .lean => "lean"
     | .browser => "browser" | .detach => "detach"
   let mut out : Array (String × PxRect) := #[]
-  for (bx, label, act) in RunWebTab.toolbar a.w do
+  for (bx, label, act) in RunWebTab.toolbar a.w (s.webSlim w) do
     out := out.push
       (s!"web:{pre}{key act}", ⟨colX bx, y0, RunWebTab.buttonW label act * cw / 100, h⟩)
     -- a dimmed `Lean` also names its tooltip's target (later targets win for the tooltip)
     if act == .lean && w.leanOff then
       out := out.push
         (s!"web:{pre}lean.off", ⟨colX bx, y0, RunWebTab.buttonW label act * cw / 100, h⟩)
-  let (ux, uw) := RunWebTab.urlSpan a.w
+  let (ux, uw) := RunWebTab.urlSpan a.w (s.webSlim w)
   if uw > 2 then out := out.push (s!"web:{pre}url", ⟨colX ux, y0, uw * cw / 100, h⟩)
   return out
 

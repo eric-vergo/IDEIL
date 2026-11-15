@@ -59,7 +59,8 @@ shot books_@TAG@_ran.png
 # the book in its own window: a fill raises no window and takes no focus
 menu View Focus Other Editor Group
 expect kind = web 1
-mouse click @web:detach
+# the slim row of IDEiL's own sites has no Detach: the View menu's
+menu View Move Web Page to New Window
 expect 5000 webtabs ~ detached
 web 1 click .ideil-scratch-link a
 expect 10000 scratch ~ @CODE@

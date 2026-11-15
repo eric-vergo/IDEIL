@@ -466,7 +466,7 @@ def webMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   | .press =>
     if m.button != .left then none else
     let s := { s with focus := .editor }
-    match RunWebTab.buttonAt l m.col m.row with
+    match RunWebTab.buttonAt l m.col m.row (s.webSlim w) with
     | some .lean => some (s.webLean w)  -- the page's declarations
     | some a => some (s.webAction w a)
     | none => some (s, #[])

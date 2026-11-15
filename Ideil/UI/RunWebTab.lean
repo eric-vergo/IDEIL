@@ -15,7 +15,9 @@ the data and the shell (`IdeilGui.WebSync`) tells the native side what changed e
 * `State.webTabs` holds every live web tab, docked (a tab in an editor group) or `detached` (its
   own window); the doc's `DocKind.web` copy is refreshed by `setWebTab`. Ids are never reused.
 * The page rect: the editor area of the tab minus its first row, the toolbar
-  `◀ ▶ ⟳ │ url … │ Lean │ Open in Browser │ ⧉ Detach` (`toolbar`). `draws` lists the rects of the
+  `◀ ▶ ⟳ │ url … │ Lean │ Open in Browser │ ⧉ Detach` (`toolbar`), or on IDEiL's own sites the
+  slim row `◀ ▶ ⟳ … Lean` (`State.webSlim`: no address, no breadcrumbs; Open in Browser and Detach
+  in the View menu, the palette and the tab's menu). `draws` lists the rects of the
   active web tab of each visible group (`Screen.webs`); none while an overlay (quick pick, menu,
   dialog, the key reference) is open, so the native views never cover it.
 * Closing the tab (any path) drops it from `webTabs` (`pruneWebTabs`, an update hook) and the
@@ -80,11 +82,13 @@ inductive Action
 deriving Repr, BEq, Inhabited
 
 /-- The toolbar's buttons in a row `w` cells wide: (column offset, label, action). The three
-history buttons on the left; `Lean`, `Open in Browser`, `⧉ Detach` right-aligned. -/
-def toolbar (w : Nat) : Array (Nat × String × Action) := Id.run do
+history buttons on the left; `Lean`, `Open in Browser`, `⧉ Detach` right-aligned, or with `slim`
+(IDEiL's own sites, `State.webSlim`) `Lean` alone (Open in Browser and Detach are in the View menu,
+the palette and the tab's menu). -/
+def toolbar (w : Nat) (slim : Bool := false) : Array (Nat × String × Action) := Id.run do
   let mut out : Array (Nat × String × Action) :=
     #[(1, "◀", .back), (4, "▶", .forward), (7, "⟳", .reload)]
-  let right : List (String × Action) :=
+  let right : List (String × Action) := if slim then [("Lean", .lean)] else
     [("Lean", .lean), ("Open in Browser", .browser), ("⧉ Detach", .detach)]
   let total := right.foldl (fun n (l, _) => n + listWidth l.toList + 3) 0
   if w < 12 + total then return out
@@ -95,8 +99,9 @@ def toolbar (w : Nat) : Array (Nat × String × Action) := Id.run do
     x := x + listWidth l.toList + 1
   return out
 
-/-- Where the URL goes on the toolbar: (column offset, width). -/
-def urlSpan (w : Nat) : Nat × Nat :=
+/-- Where the URL goes on the toolbar: (column offset, width); none on the slim row. -/
+def urlSpan (w : Nat) (slim : Bool := false) : Nat × Nat :=
+  if slim then (0, 0) else
   let rightStart := ((toolbar w).filter (·.1 > 8)).foldl (fun m (x, _, _) => min m x) w
   (11, rightStart - min rightStart 13)
 
@@ -115,11 +120,11 @@ def buttonW (label : String) (a : Action) : Nat :=
   | .back | .forward | .reload => 2
   | _ => listWidth label.toList
 
-/-- The toolbar button under a cell. -/
-def buttonAt (l : Layout) (col row : Nat) : Option Action :=
+/-- The toolbar button under a cell (`slim`: the slim row's buttons). -/
+def buttonAt (l : Layout) (col row : Nat) (slim : Bool := false) : Option Action :=
   let a := area l
   if row != a.y || col < a.x || a.h == 0 then none else
-  ((toolbar a.w).find? fun (bx, label, act) => a.x + bx ≤ col && col < a.x + bx +
+  ((toolbar a.w slim).find? fun (bx, label, act) => a.x + bx ≤ col && col < a.x + bx +
     buttonW label act).map (·.2.2)
 
 /-- The refusal of an address IDEiL does not open outside a page (`WebScheme.outsideOk`): Open
@@ -417,12 +422,12 @@ def draw (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   for r in [0:a.h] do scr := scr.fill (a.y + r) a.x a.w { ch := ' ', style := th.editor }
   let bar : Style := { th.tabBar with bg := th.tabInactiveBg }
   scr := scr.fill a.y a.x a.w { ch := ' ', style := bar }
-  for (bx, label, act) in toolbar a.w do
+  for (bx, label, act) in toolbar a.w (s.webSlim w) do
     -- ◀ / ▶ dim without history
     let off := (act == .back && !w.canBack) || (act == .forward && !w.canForward)
     scr := scr.putStr a.y (a.x + bx) label
       (if off then { bar with fg := th.dim.fg } else { bar with fg := th.accent.fg, bold := true })
-  let (ux, uw) := urlSpan a.w
+  let (ux, uw) := urlSpan a.w (s.webSlim w)
   if uw > 2 then
     scr := scr.putStr a.y (a.x + ux - 2) "│" { bar with fg := th.borderLine } 1
     -- a failed load shows in the toolbar: `⚠ Cannot load` before the URL, in the

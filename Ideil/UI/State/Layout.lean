@@ -25,10 +25,21 @@ namespace Ideil.UI
 
 open Ideil.Core
 
+/-- Whether web tab `w` shows the slim row (Back, Forward, Reload; Lean at the right; no address,
+no breadcrumbs): its page is on one of IDEiL's own sites (the documentation server with the manual
+and the bundled books, the blueprint's or a generated site's server: `WebSource.of`, or the site the
+tab was opened on) and loaded. An external page, and a page that failed to load, keep the full row
+with the address, so the user always sees where an outside page is. -/
+def State.webSlim (s : State) (w : WebTab) : Bool :=
+  !w.failed &&
+    (WebSource.of w.url s.site.docsUrl? s.site.docsBooks s.site.url?.toList != .elsewhere ||
+      (WebSource.under? w.url w.site).isSome)
+
 /-- The layout preferences in force for the shown tab: tabs without an engine get no infoview, so
 their room goes to the content (the Color Theme tab, a diff, the Welcome tab, a Markdown preview,
 a web tab; the preference is kept, other tabs show the infoview again); with pixel chrome the tab
-strip is always shown and the Welcome page and the Color Theme editor have no breadcrumbs. -/
+strip is always shown and the Welcome page, the Color Theme editor and a web tab of IDEiL's own sites
+(`webSlim`) have no breadcrumbs. -/
 def State.layoutPrefs (s : State) : LayoutPrefs :=
   -- The inactive group's drawing takes the rule from the focused group's tab.
   let k := if s.drawingOther then (s.otherCur?.map (·.kind)).getD s.cur.kind else s.cur.kind
@@ -41,7 +52,9 @@ def State.layoutPrefs (s : State) : LayoutPrefs :=
   let p := { p with banner := s.trust.bannerShown }
   -- VS Code's Welcome page and its settings-like pages (the Color Theme editor) have no resource,
   -- so no breadcrumbs; the terminal keeps its row
-  if s.pxGeom.isSome && (k == .welcome || k == .themeEditor || k == .library) then
+  -- the slim row of IDEiL's own sites has no breadcrumbs (`webSlim`)
+  let slimWeb := match k with | .web w => s.webSlim w | _ => false
+  if s.pxGeom.isSome && (k == .welcome || k == .themeEditor || k == .library || slimWeb) then
     { p with chrome := { p.chrome with breadcrumbs := false } } else p
 
 /-- Whether the GUI's command bar row is shown in the window `g`. -/
