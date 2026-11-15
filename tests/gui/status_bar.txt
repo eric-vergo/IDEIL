@@ -1,4 +1,4 @@
-# The status bar hidden by default and View > Status Bar (scripts/gui-smoke.sh `status_bar`;
+# The status bar hidden by default, View > Status Bar and the palette command (scripts/gui-smoke.sh `status_bar`;
 # gui-drive.sh on copies of tests/fixtures/split/{a,b}.lean, IDEIL_CHROME=on, IDEIL_STATUS_BAR=off:
 # the product's default, which the harness otherwise keeps on). Hidden: no status item, the editor
 # card down to the window's margin, the tabs carry their files' check state; the menu shows the
