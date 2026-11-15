@@ -105,6 +105,12 @@ along them (each frame draws the 20,000 characters around the scroll position, s
 drawn in the text colour, without syntax or semantic colours (VS Code's
 `editor.maxTokenizationLineLength`). Neither limit is a setting in IDEiL.
 
+Typing on a long line costs about what typing on a short one costs when the line is plain ASCII:
+a key on a line of 2,000,000 characters takes about 3 ms of the frame. On a line with other
+characters (Greek letters, mathematical symbols) a key near either end of the line is as cheap,
+but one in the middle of a line of millions of characters takes tens of milliseconds, because
+finding the column means walking the characters from the nearer end.
+
 The other places that quote a line read only what they show: a Search row keeps about 30
 characters before its match and 250 after it; the infoview's messages, hovers and Problems rows cut
 a line past 10,000 characters with `…`; a diff tab draws each half of a line up to 10,000
