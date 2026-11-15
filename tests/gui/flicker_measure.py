@@ -375,6 +375,10 @@ def measure(rec, sheet=False):
     sharp_ref = float(np.median([np.abs(np.diff(ref[rbox[1] + y:rbox[1] + y + PH, rbox[0] + x:rbox[0] + x + PW],
                                                 axis=1)).mean() for x, y in anchors]))
     last_pos = [e for _, e in edges]
+    # an edge in the window's bottom half (the panel's and the status bar's tops) or its right quarter
+    # moves with that side of the window: its search starts where the window's resize puts it
+    pinned = [(kind == "h" and e > rh / 2) or (kind == "v" and e > 0.75 * rw) for kind, e in edges]
+    last_size = (rw, rh)
     rows = []
     lo, hi = max(0, first - 4), min(len(frames), last + 6)
     for i in range(lo, hi):
@@ -430,9 +434,11 @@ def measure(rec, sheet=False):
             row["sharp_raw"] = float(np.median(sharp))
         row["edges"] = []
         for ei, (kind, e0) in enumerate(edges):
-            pos = edge_at(g, box, 0 if kind == "v" else 1, last_pos[ei])
+            moved = (w - last_size[0]) if kind == "v" else (h - last_size[1])
+            pos = edge_at(g, box, 0 if kind == "v" else 1, last_pos[ei] + (moved if pinned[ei] else 0))
             last_pos[ei] = pos if pos is not None else last_pos[ei]
             row["edges"].append({"kind": kind, "ref": e0, "pos": pos, "expected": expect(kind, e0, lay)})
+        last_size = (w, h)
         rows.append(row)
     for r in rows:
         r["sharp"] = round(r["sharp_raw"] / sharp_ref, 3) if sharp_ref and "sharp_raw" in r else None
