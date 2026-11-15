@@ -201,6 +201,7 @@ step layers bash scripts/layer-check.sh
 step headers bash tests/build/local_headers.sh
 step walk bash -c 'python3 -I scripts/walk-check.py --selftest && python3 -I scripts/walk-check.py'
 step open bash -c 'python3 -I scripts/open-check.py --selftest && python3 -I scripts/open-check.py'
+step spawn bash -c 'python3 -I scripts/spawn-check.py --selftest && python3 -I scripts/spawn-check.py'
 step gui-flows bash -c 'python3 -I scripts/gui-flow-check.py --selftest && python3 -I scripts/gui-flow-check.py'
 step registry bash -c 'python3 -I scripts/gen-registry.py --selftest && python3 -I scripts/gen-registry.py --check'
 step trust-suites bash -c 'python3 -I scripts/trust-suites-check.py --selftest && python3 -I scripts/trust-suites-check.py'
