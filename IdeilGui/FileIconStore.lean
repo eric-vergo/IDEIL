@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Backend
 import Ideil.UI.FileIcons
+import Ideil.Rt.IO
 
 /-!
 # The drawn file icons in the mask store
@@ -17,7 +18,8 @@ Codicon glyph. The store evicts its least recently used masks past its budget, s
 `ensure` puts back what was evicted: when the store's eviction count moved since the last look, it
 asks for each icon and stores the missing ones again. A frame's own work is one count comparison.
 
-The file is the build's own, but it is read as untrusted input: `parse` checks every length
+The file is the build's own, but it is read as untrusted input: it is read as a control file (a
+regular file, not a link, at most `maxFileBytes`: `Ideil.Rt.IO.readControl`), and `parse` checks every length
 against the bytes that remain and caps the number of entries (`maxEntries`), a key's length
 (`maxKey`, under the C store's 64-byte keys) and a bitmap's side (`maxSide`); a file that breaks a
 rule stores nothing and the glyphs stay.
@@ -33,6 +35,9 @@ def maxKey : Nat := 63
 
 /-- The largest bitmap side, in pixels. -/
 def maxSide : Nat := 256
+
+/-- The largest store file read, in bytes (the set takes about 360 KB). -/
+def maxFileBytes : Nat := 16777216
 
 /-- One stored bitmap: its key, its size and its RGBA pixels. -/
 structure Entry where
@@ -83,7 +88,10 @@ def put (b : Backend) (e : Entry) : IO Unit :=
 stored. -/
 def load (b : Backend) (path : String) : IO Bool := do
   if path.isEmpty then return false
-  let some es := (← IO.FS.readBinFile path |>.toBaseIO).toOption.bind parse | return false
+  let bytes ← match ← Ideil.Rt.IO.readControl path maxFileBytes with
+    | .ok b => pure b
+    | _ => return false
+  let some es := parse bytes | return false
   if es.isEmpty then return false
   for e in es do put b e
   let (_, _, ev, _) ← b.memStats
