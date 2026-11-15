@@ -96,7 +96,7 @@ print(sum(math.dist(a, b) for a, b in zip(p, p[1:])))" "$offs")
     grep -q REFUSED "$rec/drag.out" || break; sleep 3
   done
   wait "$cpid"
-  { echo "drag $name zone=$zone speed=$speed offsets=$offs size=${W}x$H ok=$ok"; cat "$rec/drag.out"; } >"$rec/drag.txt"
+  { echo "drag $name scenario=$scen zone=$zone speed=$speed offsets=$offs size=${W}x$H ok=$ok"; cat "$rec/drag.out"; } >"$rec/drag.txt"
   rm -f "$rec/drag.out"
   tail -n +$((l0 + 1)) "$dir/app.log" | grep -E '^(ft |live )' >"$rec/trace.txt"
   echo "flicker-run: $scen $name: $(cat "$rec/wincap.txt" | tail -1); drag ok=$ok; live frames $(grep -c '^live ' "$rec/trace.txt")"

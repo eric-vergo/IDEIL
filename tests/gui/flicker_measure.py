@@ -12,21 +12,22 @@ frame-trace lines, IDEIL_GUI_TRACE=1: the layout it drew for each window size) a
 frame the window's rectangle is found in the image and everything is measured relative to its
 top-left corner:
 
-(a) text anchors: patches of editor text chosen in the last frame before the drag (textured, unique in
-    their neighbourhood, in the first editor group above the panel), found again in every frame by
-    normalised cross-correlation to a tenth of a pixel. A robust line through their displacements
-    (dx = a + b x, dy = c + d y) gives the text's movement at the field's left and right (top and
-    bottom) ends; less the movement the layout trace expects (the editor text's x, `tx`), a change of
-    more than 1 px between consecutive frames is a jump, and a jump against the previous one a
-    reversal.
-(b) content scale: 1 + b and 1 + d. A frame whose content is a stretched or shrunk copy (the window
+(a) text anchors: patches of text chosen in the last frame before the drag (textured, unique in their
+    neighbourhood, above the panel) in the side bar and in the first editor group (only the side bar
+    when the scenario is `web`: a page reflows with its width), found again in every frame by
+    normalised cross-correlation to a tenth of a pixel. Less the movement the layout trace expects
+    (the editor card's x, `ed`, for the editor's patches), a robust line through their displacements
+    (dx = a + b x, dy = c + d y), one per field, gives the text's movement at each field's left and
+    right (top and bottom) ends; a change of more than 1 px between consecutive frames is a jump, and a jump against
+    the previous one a reversal.
+(b) content scale: 1 + b and 1 + d of the widest field. A frame whose content is a stretched or shrunk copy (the window
     server showing a surface drawn for another size in this frame's rectangle) has a scale other
     than 1; it is counted as stretched when the scale moves the field's ends apart by 1 px or more,
     with the size it was drawn for (the image's size over the scale). Sharpness: the mean horizontal
     gradient over the anchors, against the reference frame's; blur-then-sharpen is a frame below 0.92
     followed within three frames by one at 0.97 or more.
 (c) pane edges: long straight vertical edges (the side bar's edge, a split's divider) and horizontal
-    ones (the panel's top) found in the reference frame and followed in every frame; against the
+    ones (the panel's top) found in the reference frame and followed from frame to frame; against the
     position the layout trace gives for that window size (the editor card's x `ed`, the left group's
     width `gw`) where it names the edge, and in every case for movement against the drag's direction
     within a phase of the drag (growing or shrinking): a reversal.
@@ -203,10 +204,11 @@ def find_edges(g, box, axis):
 
 
 def edge_at(g, box, axis, near):
-    """The edge's position in a frame: the strongest edge-profile position within 40 px of near."""
+    """The edge's position in a frame: the strongest edge-profile position within 40 px of near (the
+    edge's place in the frame before), never on the window's border."""
     lo, hi = (0.15, 0.85) if axis == 0 else (0.3, 0.9)
     p = edge_profile(g, box, axis, lo, hi)
-    a, b = max(0, near - 41), min(len(p), near + 40)
+    a, b = max(6, near - 41), min(len(p) - 6, near + 40)
     if a >= b:
         return None
     i = a + int(p[a:b].argmax())
@@ -238,15 +240,25 @@ def measure(rec, sheet=False):
     for e in hedges:
         if int(0.3 * rh) < e < ybot:
             ybot = e - 8
+    # the fields: the side bar's text (it stays put) and the first editor group's text (it moves with
+    # the card's x); a web tab's page reflows with its width, so there only the side bar
+    scen = scenario(rec)
+    fields = []
     if lay0:
-        xa = lay0["tx"]
-        xb = lay0["edx"] + int(0.85 * (lay0["gw"] or lay0["edw"]))
+        if lay0["side"] > 40:
+            fields.append(("side", (lay0["edx"] - lay0["side"] + 6, ytop, lay0["edx"] - 10, ybot)))
+        if scen != "web":
+            gx = lay0["edx"] + int(0.85 * (lay0["gw"] or lay0["edw"]))
+            fields.append(("editor", (lay0["edx"] + 8, ytop, min(gx, rw - 40), ybot)))
     else:
-        xa, xb = int(0.25 * rw), int(0.85 * rw)
-    region = (xa, ytop, min(xb, rw - 40), ybot)
-    anchors = choose_anchors(ref, rbox, region)
+        fields.append(("editor", (int(0.25 * rw), ytop, int(0.85 * rw), ybot)))
+    anchors, field_of = [], {}
+    for name, region in fields:
+        for a in choose_anchors(ref, rbox, region, n=48 if name == "editor" else 24):
+            anchors.append(a)
+            field_of[a] = name
     if len(anchors) < 6:
-        raise ValueError(f"only {len(anchors)} anchors in {region}")
+        raise ValueError(f"only {len(anchors)} anchors in {fields}")
     vedges = find_edges(ref, rbox, 0)
     edges = [("v", e) for e in vedges] + [("h", e) for e in hedges]
 
@@ -256,11 +268,13 @@ def measure(rec, sheet=False):
             return None
         if abs(e0 - lay0["edx"]) <= 12:
             return e0 + lay["edx"] - lay0["edx"]
-        if lay0["gw"] and lay["gw"] and abs(e0 - (lay0["edx"] + lay0["gw"])) <= 12:
+        split = lay0["gw"] and lay0["gw"] < lay0["edw"] - 20 and e0 < rw - 20
+        if split and lay["gw"] and abs(e0 - (lay0["edx"] + lay0["gw"])) <= 12:
             return e0 + (lay["edx"] + lay["gw"]) - (lay0["edx"] + lay0["gw"])
         return None
 
     sharp_ref = None
+    last_pos = [e for _, e in edges]
     rows = []
     lo, hi = max(0, first - 4), min(len(frames), last + 6)
     for i in range(lo, hi):
@@ -269,35 +283,44 @@ def measure(rec, sheet=False):
         lay = trace.get((w, h))
         pts = []
         sharp = []
+        shift = (lay["edx"] - lay0["edx"]) if (lay and lay0) else 0  # the card's x moved the text
         for (x, y) in anchors:
             r = track(ref, rbox, g, box, x, y)
             if r and r[2] > 0.7:
-                pts.append((x, y, r[0], r[1]))
+                pts.append((x, y, r[0] - (shift if field_of[(x, y)] == "editor" else 0), r[1]))
                 X, Y = box[0] + x + int(round(r[0])), box[1] + y + int(round(r[1]))
                 p = g[Y:Y + PH, X:X + PW]
                 if p.shape == (PH, PW):
                     sharp.append(float(np.abs(np.diff(p, axis=1)).mean()))
         row = {"i": frames[i]["i"], "t": round(frames[i]["t"], 4), "size": [w, h], "anchors": len(pts)}
-        if len(pts) >= 4:
-            P = np.array(pts)
+        # one robust fit per field: every field's ends for the jumps; the widest field for the scale
+        fits = []
+        for name, _ in fields:
+            P = np.array([p for p in pts if field_of[(p[0], p[1])] == name])
+            if len(P) < 4:
+                continue
             ax, bx, xc, _ = robust_line(P[:, 0], P[:, 2])
             ay, by, yc, _ = robust_line(P[:, 1], P[:, 3])
-            xs0, xs1 = P[:, 0].min(), P[:, 0].max()
-            ys0, ys1 = P[:, 1].min(), P[:, 1].max()
-            ex = (lay["tx"] - lay0["tx"]) if (lay and lay0) else 0
+            xs0, xs1, ys0, ys1 = P[:, 0].min(), P[:, 0].max() + PW, P[:, 1].min(), P[:, 1].max() + PH
+            fits.append({"dx": [ax + bx * (xs0 - xc), ax + bx * (xs1 - xc)],
+                         "dy": [ay + by * (ys0 - yc), ay + by * (ys1 - yc)],
+                         "bx": bx, "by": by, "wx": xs1 - xs0, "wy": ys1 - ys0})
+        if fits:
+            fx, fy = max(fits, key=lambda f: f["wx"]), max(fits, key=lambda f: f["wy"])
             row.update({
-                "dx": [round(ax + bx * (xs0 - xc) - ex, 2), round(ax + bx * (xs1 + PW - xc) - ex, 2)],
-                "dy": [round(ay + by * (ys0 - yc), 2), round(ay + by * (ys1 + PH - yc), 2)],
-                "scale": [round(1 + bx, 5), round(1 + by, 5)],
-                "stretch_px": [round(abs(bx) * (xs1 + PW - xs0), 2), round(abs(by) * (ys1 + PH - ys0), 2)],
-                "drawn_for": [round(w / (1 + bx)), round(h / (1 + by))],
-                "expected_tx_shift": ex,
+                "dx": [round(v, 2) for f in fits for v in f["dx"]],
+                "dy": [round(v, 2) for f in fits for v in f["dy"]],
+                "scale": [round(1 + fx["bx"], 5), round(1 + fy["by"], 5)],
+                "stretch_px": [round(abs(fx["bx"]) * fx["wx"], 2), round(abs(fy["by"]) * fy["wy"], 2)],
+                "drawn_for": [round(w / (1 + fx["bx"])), round(h / (1 + fy["by"]))],
+                "expected_shift": shift,
             })
         if sharp:
             row["sharp_raw"] = float(np.median(sharp))
         row["edges"] = []
-        for kind, e0 in edges:
-            pos = edge_at(g, box, 0 if kind == "v" else 1, e0)
+        for k, (kind, e0) in enumerate(edges):
+            pos = edge_at(g, box, 0 if kind == "v" else 1, last_pos[k])
+            last_pos[k] = pos if pos is not None else last_pos[k]
             row["edges"].append({"kind": kind, "ref": e0, "pos": pos, "expected": expect(kind, e0, lay)})
         if i == ri or sharp_ref is None and i >= ri:
             sharp_ref = row.get("sharp_raw") or sharp_ref
@@ -306,7 +329,8 @@ def measure(rec, sheet=False):
         r["sharp"] = round(r["sharp_raw"] / sharp_ref, 3) if sharp_ref and "sharp_raw" in r else None
         r.pop("sharp_raw", None)
     summary = summarise(rows, frames, sizes, first, last)
-    summary.update({"rec": rec, "frames": len(frames), "anchors": len(anchors), "anchor_region": region,
+    summary.update({"rec": rec, "frames": len(frames), "anchors": len(anchors), "scenario": scen,
+                    "anchor_fields": {n: [a for a in anchors if field_of[a] == n].__len__() for n, _ in fields},
                     "edges_ref": edges, "reference_frame": frames[ri]["i"], "trace_sizes": len(trace)})
     if os.path.exists(os.path.join(rec, "drag.txt")):
         summary["drag"] = open(os.path.join(rec, "drag.txt")).readline().strip()
@@ -315,6 +339,17 @@ def measure(rec, sheet=False):
     if sheet:
         draw_sheet(rec, frames, rows, summary, anchors)
     return summary
+
+
+def scenario(rec):
+    """The recording's scenario: `scenario=` on drag.txt's first line, else the parent folder's name
+    (tests/gui/flicker_run.sh writes <out>/<scenario>/<drag>)."""
+    d = os.path.join(rec, "drag.txt")
+    if os.path.exists(d):
+        for kv in open(d).readline().split():
+            if kv.startswith("scenario="):
+                return kv.split("=", 1)[1]
+    return os.path.basename(os.path.dirname(os.path.abspath(rec)))
 
 
 def sign(v):
@@ -344,7 +379,9 @@ def summarise(rows, frames, sizes, first, last):
         if "dx" not in a or "dx" not in b:
             continue
         for ax in ("x", "y"):
-            d = [b["d" + ax][j] - a["d" + ax][j] for j in (0, 1)]
+            if len(a["d" + ax]) != len(b["d" + ax]):
+                continue  # a field lost its anchors in one of the two frames
+            d = [vb - va for va, vb in zip(a["d" + ax], b["d" + ax])]
             m = max(d, key=abs)
             if abs(m) > JUMP_PX:
                 jumps.append((b["i"], ax, round(m, 2)))
@@ -421,8 +458,8 @@ def draw_sheet(rec, frames, rows, s, anchors):
     dr = [r for r in rows if "dx" in r]
     if dr:
         n = len(dr)
-        series = [("text dx far end (px)", [r["dx"][1] for r in dr], (240, 200, 80), 1),
-                  ("text dy far end (px)", [r["dy"][1] for r in dr], (240, 120, 80), 1),
+        series = [("text dx far end (px)", [r["dx"][-1] for r in dr], (240, 200, 80), 1),
+                  ("text dy far end (px)", [r["dy"][-1] for r in dr], (240, 120, 80), 1),
                   ("scale dev x1000", [1000 * (max(r["scale"], key=lambda v: abs(v - 1)) - 1) for r in dr], (90, 180, 255), 1),
                   ("sharpness-1 x20", [20 * ((r["sharp"] or 1) - 1) for r in dr], (120, 220, 120), 1)]
         lim = max(4.0, max(abs(v) for _, vs, _, _ in series for v in vs))
@@ -463,7 +500,7 @@ def draw_sheet(rec, frames, rows, s, anchors):
 def headline(s):
     """One line for a recording: drag frames and the three symptoms' figures."""
     t, c, p = s["text"], s["scale"], s["panes"]
-    return (f"{os.path.basename(os.path.dirname(s['rec']))}/{os.path.basename(s['rec'])}: "
+    return (f"{'/'.join(os.path.abspath(s['rec']).split(os.sep)[-3:])}: "
             f"{s['drag_frames']} frames; text jumps {t['jumps']} (max x {t['max_jump_x_px']} y {t['max_jump_y_px']} px, "
             f"{t['reversals']} reversals); stretched {c['stretched_frames']} ({100 * c['stretched_share']:.0f} %, "
             f"max scale dev {c['max_scale_dev']}), sharpness min {c['min_sharpness']}, blur-then-sharpen "

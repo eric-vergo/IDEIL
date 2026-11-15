@@ -65,11 +65,22 @@ The owner's hard rule, built into the tools and inherited by every agent (the in
 6. AX presses (`AXPress`, `menu <Menu> <Item>`) only on elements of the pinned pid; `menu` refuses the
    Apple menu and any power / session item; `activate` works by pid (never by bundle id: a
    user-launched `/Applications/IDEiL.app` shares it). `axsize <w> <h>` sets the pinned pid's window
-   size by AX (no event is posted; 640 × 420 to 6000 × 4000 points). A window resize by mouse is done
-   in-process (`drag`, `anim`, `zoom`, `fullscreen` lines of `IDEIL_GUI_INJECT`, `c/ideil_gui_inject3.m`;
-   `tests/gui/a4_live_check.sh`), never by a posted drag on the window edge.
+   size by AX (no event is posted; 640 × 420 to 6000 × 4000 points). A window resize by mouse in the
+   scripted checks is done in-process (`drag`, `anim`, `zoom`, `fullscreen` lines of `IDEIL_GUI_INJECT`,
+   `c/ideil_gui_inject3.m`; `tests/gui/a4_live_check.sh`).
 7. The global HID tap is not used (`IDEIL_DRIVE_POST=hid` is a guarded override that is not to be
-   used).
+   used), with one exception: `mac-drive.sh edgedrag`, the real resize drag of the flicker recordings
+   (`tests/gui/flicker_run.sh`). A press posted to the pid on the window's edge does not start AppKit's
+   resize (nothing happens), so this one verb posts through the HID event stream and moves the real
+   pointer. Its guards: it refuses outside `gui-lock.sh run` (the lock's token), after mouse or keyboard
+   use in the last 2 s (the owner's hand), when the pinned pid is not frontmost (checked before every
+   event) or when the topmost window of any layer at the press is not the pid's (a banner, a menu or
+   another app's window); the path is at most 10 s and 1500 points from the press, mouse events only
+   (never a key), the release is posted on every exit path (a `finally` in the helper, and the
+   script's EXIT trap when the helper was killed or the shell interrupted; the helper is stopped after
+   15 s), and the pointer is put back where it was. `mac-drive.sh selftest` checks the dry run, the
+   refusals and the release after an interrupted drag
+   (`docs/decisions/WP8-R8-I1-real-edge-drag.md`).
 
 ## Parallel suites, background instances and the GUI lock
 
@@ -114,7 +125,7 @@ table: "Reading accept.sh" below); which agent runs it, and which lighter gate a
   around anything that activates an app, posts real input or needs the visible frontmost window:
   `mac-menu-check.sh`, `tests/gui/mac_lights_check.sh`, `a3_firstclick_check.sh`, `a4_live_check.sh`,
   `mac_tap_check.sh`, `mac_qa6_a04_a08.sh`, `idle_cpu.sh`, `bundle-app.sh --test`'s two launches (it
-  takes the lock itself), every `mac-drive.sh` stretch and any `GUI_FOREGROUND=1` run. It keeps the
+  takes the lock itself), `tests/gui/flicker_run.sh` (it takes the lock itself), every `mac-drive.sh` stretch and any `GUI_FOREGROUND=1` run. It keeps the
   directory `/tmp/ideil-gui.lock` (an empty directory left by an older holder is waited for, never
   removed), writes `owner` inside (pid, the pid's start time, worktree, start, why), removes a stale
   lock (holder dead or its pid reused) with a message, prints the holder every minute while waiting,
@@ -323,6 +334,7 @@ bash scripts/mac-drive.sh menus               # menu bar item names of the IDEiL
 bash scripts/mac-drive.sh menu File Save      # click a real menu-bar item
 bash scripts/mac-drive.sh shot /tmp/<pkg>-qa/step3.png      # the IDEiL window only
 bash scripts/mac-drive.sh fullshot /tmp/<pkg>-qa/screen.png # the whole screen
+bash scripts/mac-drive.sh edgedrag br 300 400 250 0 0     # a real resize drag (Safety 7): zone, points/s, offsets
 ```
 
 The installed `/Applications/IDEiL.app` is the owner's: never launch, drive or replace it. All of this
@@ -335,6 +347,26 @@ case-insensitively). `scripts/mac-window-shot.sh <png>` is `shot` with a permiss
 The helpers are bash and `osascript`; mouse events, the window list and modifier chords use Quartz
 through JXA (`osascript -l JavaScript scripts/mac-drive.js`), because the system Python has no `Quartz`
 module and AppleScript cannot right-click or drag.
+
+### Recording a real resize: the flicker instrument
+
+```
+bash tests/gui/flicker_run.sh dist/IDEiL.app/Contents/MacOS/IDEiL /tmp/<pkg>-flicker lean   # takes the lock
+python3 -I tests/gui/flicker_measure.py /tmp/<pkg>-flicker/lean/br-fast --sheet
+python3 -I tests/gui/flicker_measure.py --self-test
+```
+
+`flicker_run.sh <binary> <out> <scenario> [<drag>...]` starts the binary under a scratch home with its
+work folder trusted (scenarios `lean`, `split`, `panel`, `web`, `full`, set up through IDEiL's own menus),
+and for each drag (default: right edge, bottom edge, bottom-right corner, each at 300 and 1500 points a
+second, out and back) records with `tests/tools/wincap` while `mac-drive.sh edgedrag` drags, then keeps
+the frames, `frames.json`, the app's frame-trace lines of the drag (`trace.txt`) and the drag's line.
+`FLICKER_LAYERDUMP=1` loads `tests/tools/layerdump` into the instance (`layers.txt`: the view and layer
+tree at the start, after the set-up and inside the first live resize); `FLICKER_MODE=window` records the
+window's own surface instead of the screen. wincap needs the Screen Recording permission of the app the
+terminal runs in (System Settings ▸ Privacy & Security ▸ Screen & System Audio Recording); without it,
+it exits 4 and says so. `flicker_measure.py` writes `flicker.json` and, with `--sheet`, `sheet.png` (a
+timeline and the worst frames between their neighbours) into the recording; it needs numpy and Pillow.
 
 ### Cell coordinates to screen points
 

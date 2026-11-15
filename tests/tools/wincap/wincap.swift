@@ -198,6 +198,7 @@ struct WinCap {
   // main(): the program (see the header).
   static func main() async {
     let o = parseOptions(Array(CommandLine.arguments.dropFirst()))
+    _ = NSApplication.shared  // the window server connection, which the single-window filter needs
     let content: SCShareableContent
     do {
       content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)

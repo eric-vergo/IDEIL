@@ -140,6 +140,30 @@ test cannot click into another application. On a display without Retina density 
 launchers set the 2× offscreen frame ({ref "arch-gui-render-2x"}[The 2× Offscreen Frame]), so the
 golden images compare at the scale they were recorded at.
 
+# Recording a Real Resize
+%%%
+tag := "arch-gui-testing-flicker"
+%%%
+
+What a user sees while dragging the window's edge is decided by the window server, which composes
+the app's GL surface into the window's frame; neither the app's own frame trace nor a capture of the
+window's surface shows it. `tests/gui/flicker_run.sh` therefore drags the edge for real and records
+the screen: the drag is `mac-drive.sh edgedrag` (under the GUI lock, only while the instance is
+frontmost and its window is the topmost one at the press, after two seconds without mouse or
+keyboard use, bounded in time and distance, the button released on every exit path, no key), the
+one action that posts through the system's input stream, because AppKit starts a resize only for a
+press that comes through the window server; the recorder is `tests/tools/wincap`, a test-only
+ScreenCaptureKit tool that records the display's region around the window with only the app's
+windows drawn, at the display's refresh rate, with the window's bounds and the pointer per frame.
+`tests/gui/flicker_measure.py` reads a recording against the app's frame trace of the same drag and
+reports the three things a user notices: text that jumps (patches of editor text followed to a tenth
+of a pixel, against the movement the layout expects), frames whose content is a scaled copy drawn for
+another size (the scale the text patches imply, and their sharpness), and pane edges that move
+against the drag or away from where the layout puts them. `tests/tools/layerdump` is a test-only
+probe, loaded into a test run with `DYLD_INSERT_LIBRARIES`, that writes the window's view and layer
+tree with the properties that decide how it resizes. The baseline and its reading are in
+`docs/qa/round8/flicker/BASELINE.md`.
+
 # Measuring Against VS Code
 %%%
 tag := "arch-gui-testing-parity"
