@@ -353,20 +353,33 @@ module and AppleScript cannot right-click or drag.
 ```
 bash tests/gui/flicker_run.sh dist/IDEiL.app/Contents/MacOS/IDEiL /tmp/<pkg>-flicker lean   # takes the lock
 python3 -I tests/gui/flicker_measure.py /tmp/<pkg>-flicker/lean/br-fast --sheet
+python3 -I tests/gui/flicker_measure.py --aggregate /tmp/<pkg>-flicker/lean/*/       # rates over many drags
 python3 -I tests/gui/flicker_measure.py --self-test
+FLICKER_REPEAT=10 bash tests/gui/flicker_run.sh <binary> <out> lean br-human:br:human/1/700:400,250,0,0
 ```
 
 `flicker_run.sh <binary> <out> <scenario> [<drag>...]` starts the binary under a scratch home with its
 work folder trusted (scenarios `lean`, `split`, `panel`, `web`, `full`, set up through IDEiL's own menus),
-and for each drag (default: right edge, bottom edge, bottom-right corner, each at 300 and 1500 points a
-second, out and back) records with `tests/tools/wincap` while `mac-drive.sh edgedrag` drags, then keeps
-the frames, `frames.json`, the app's frame-trace lines of the drag (`trace.txt`) and the drag's line.
+places and sizes the window (`FLICKER_AT`, `FLICKER_SIZE`, points) and for each drag (default: right
+edge, bottom edge, bottom-right corner, each at 300 and 1500 points a second, out and back;
+`FLICKER_REPEAT=n` runs each n times) records with `tests/tools/wincap` while `mac-drive.sh edgedrag`
+drags, then keeps the frames, `frames.json` (with the display's configuration), what the app wrote during
+the drag (`trace.txt`: its frame trace and live-frame log on the same clock as the frames), the commanded
+pointer (`pointer.txt`) and the drag's line. A drag's speed is a motion profile: `N` points a second,
+`ramp/A/B`, `step/A/B`, `stopgo/V/MS`, `sine/M/A/HZ`, `human/SEED/M` (a seeded random walk of the
+speed: the same seed, the same path). A refused drag (the owner's hand, another app in front) is retried
+with a new recording; a display change stops the run (the button released).
 `FLICKER_LAYERDUMP=1` loads `tests/tools/layerdump` into the instance (`layers.txt`: the view and layer
 tree at the start, after the set-up and inside the first live resize); `FLICKER_MODE=window` records the
 window's own surface instead of the screen. wincap needs the Screen Recording permission of the app the
 terminal runs in (System Settings ▸ Privacy & Security ▸ Screen & System Audio Recording); without it,
-it exits 4 and says so. `flicker_measure.py` writes `flicker.json` and, with `--sheet`, `sheet.png` (a
-timeline and the worst frames between their neighbours) into the recording; it needs numpy and Pillow.
+it exits 4 and says so. `flicker_measure.py` works in points on any display, writes `flicker.json` and,
+with `--sheet`, `sheet.png` (a timeline and the worst frames between their neighbours) into the
+recording, and refuses to put recordings from different display configurations together (unless
+`--mixed-displays`); `--aggregate` gives per drag kind the share of drags, frames and display time with
+each symptom, the longest burst, the factors the affected frames cluster with (with a permutation test),
+how far behind the app's newest live frame the content and the window's frame are, and the number of
+clean drags a fix must show. It needs numpy and Pillow.
 
 ### Cell coordinates to screen points
 

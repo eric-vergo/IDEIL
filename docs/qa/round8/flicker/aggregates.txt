@@ -1,0 +1,492 @@
+=== aggB
+57 drags
+kind        symptom  drags affected  frame share  time share  longest burst  pass bar N
+b-fast      jump      10/10  (100 %)         56 %        57 %    18 fr    317 ms  4
+b-fast      stretch   10/10  (100 %)         62 %        63 %    20 fr    350 ms  4
+b-fast      pane      10/10  (100 %)         66 %        67 %    20 fr    350 ms  4
+b-fast      any       10/10  (100 %)         71 %        72 %    21 fr    367 ms  4
+b-slow      jump      10/10  (100 %)         68 %        68 %    26 fr    450 ms  4
+b-slow      stretch   10/10  (100 %)         72 %        72 %    77 fr   1334 ms  4
+b-slow      pane      10/10  (100 %)         84 %        84 %    88 fr   1534 ms  4
+b-slow      any       10/10  (100 %)         91 %        91 %    97 fr   1667 ms  4
+br-fast     jump       9/9   (100 %)         60 %        60 %    14 fr    233 ms  4
+br-fast     stretch    9/9   (100 %)         70 %        70 %    36 fr    633 ms  4
+br-fast     pane       9/9   (100 %)         77 %        77 %    36 fr    633 ms  4
+br-fast     any        9/9   (100 %)         80 %        80 %    38 fr    650 ms  4
+br-slow     jump      10/10  (100 %)         69 %        68 %    32 fr    550 ms  4
+br-slow     stretch   10/10  (100 %)         75 %        75 %   114 fr   1967 ms  4
+br-slow     pane      10/10  (100 %)         90 %        90 %   149 fr   2567 ms  4
+br-slow     any       10/10  (100 %)         95 %        95 %   182 fr   3167 ms  4
+r-fast      jump       9/9   (100 %)         63 %        62 %    33 fr    567 ms  4
+r-fast      stretch    9/9   (100 %)         50 %        50 %    16 fr    300 ms  4
+r-fast      pane       9/9   (100 %)         66 %        66 %    31 fr    533 ms  4
+r-fast      any        9/9   (100 %)         70 %        70 %    33 fr    567 ms  4
+r-slow      jump       9/9   (100 %)         66 %        66 %    31 fr    533 ms  4
+r-slow      stretch    9/9   (100 %)         61 %        61 %    77 fr   1334 ms  4
+r-slow      pane       9/9   (100 %)         71 %        71 %    84 fr   1467 ms  4
+r-slow      any        9/9   (100 %)         80 %        80 %   155 fr   2684 ms  4
+live frames behind the app's newest, content / window frame: frames
+  content 1 / window 2: 1986
+  content 1 / window 1: 1152
+  content 1 / window 3: 1063
+  content 0 / window 0: 412
+  content 1 / window 4: 222
+  content 0 / window 2: 123
+  content 1 / window None: 121
+  content None / window None: 66
+  content 1 / window 5: 56
+  content 0 / window 1: 33
+factor                                                        frames  affected with / without  p
+size acceleration in the top quarter                            1263  0.961 / 0.832  0.0005
+size speed in the top quarter                                   1315  0.963 / 0.829  0.0005
+the drag turns within 2 frames                                   177  0.977 / 0.858  0.0005
+the drag's first 10 moving frames                                570  0.947 / 0.852  0.0005
+the live frame took over one refresh                              30  0.9 / 0.862  0.6202
+the live frame came over 1.5 refreshes after the one before       33  0.727 / 0.863  0.041
+pointer acceleration in the top quarter                            0  None / 0.862  None
+the window's size is not the size the app last drew for         4913  0.936 / 0.146  0.0005
+the content and the window's frame are from different live frames   3526  1.0 / 0.605  0.0005
+=== aggC
+38 drags
+kind        symptom  drags affected  frame share  time share  longest burst  pass bar N
+b-human3    jump       2/2   (100 %)         23 %        23 %     5 fr     83 ms  11
+b-human3    stretch    2/2   (100 %)         66 %        66 %    21 fr    350 ms  11
+b-human3    pane       2/2   (100 %)         83 %        83 %    60 fr   1034 ms  11
+b-human3    any        2/2   (100 %)         89 %        89 %    67 fr   1150 ms  11
+b-rampup    jump       2/2   (100 %)         14 %        14 %     3 fr     67 ms  11
+b-rampup    stretch    2/2   (100 %)         36 %        36 %    26 fr    450 ms  11
+b-rampup    pane       2/2   (100 %)         64 %        64 %    41 fr    700 ms  11
+b-rampup    any        2/2   (100 %)         72 %        72 %    43 fr    750 ms  11
+br-const1500 jump       3/3   (100 %)         33 %        32 %     5 fr     83 ms  8
+br-const1500 stretch    3/3   (100 %)         80 %        81 %    37 fr    633 ms  8
+br-const1500 pane       3/3   (100 %)         74 %        74 %    24 fr    400 ms  8
+br-const1500 any        3/3   (100 %)         83 %        83 %    38 fr    650 ms  8
+br-const300 jump       3/3   (100 %)         13 %        12 %     5 fr     83 ms  8
+br-const300 stretch    3/3   (100 %)         64 %        64 %    91 fr   1567 ms  8
+br-const300 pane       3/3   (100 %)         83 %        83 %   155 fr   2684 ms  8
+br-const300 any        3/3   (100 %)         93 %        92 %   182 fr   3134 ms  8
+br-human1   jump       3/3   (100 %)         33 %        34 %     5 fr    100 ms  8
+br-human1   stretch    3/3   (100 %)         78 %        79 %    50 fr    867 ms  8
+br-human1   pane       3/3   (100 %)         81 %        81 %    42 fr    717 ms  8
+br-human1   any        3/3   (100 %)         92 %        92 %    93 fr   1617 ms  8
+br-human2   jump       3/3   (100 %)         37 %        38 %     5 fr     83 ms  8
+br-human2   stretch    3/3   (100 %)         84 %        84 %    56 fr    967 ms  8
+br-human2   pane       3/3   (100 %)         78 %        78 %    39 fr    683 ms  8
+br-human2   any        3/3   (100 %)         88 %        88 %    79 fr   1367 ms  8
+br-rampdown jump       3/3   (100 %)         28 %        28 %     9 fr    167 ms  8
+br-rampdown stretch    3/3   (100 %)         88 %        87 %    97 fr   1667 ms  8
+br-rampdown pane       3/3   (100 %)         75 %        75 %    39 fr    683 ms  8
+br-rampdown any        3/3   (100 %)         92 %        92 %   107 fr   1834 ms  8
+br-rampup   jump       3/3   (100 %)         20 %        20 %     6 fr    100 ms  8
+br-rampup   stretch    3/3   (100 %)         76 %        77 %    78 fr   1350 ms  8
+br-rampup   pane       3/3   (100 %)         87 %        88 %    35 fr    617 ms  8
+br-rampup   any        3/3   (100 %)         93 %        93 %   104 fr   1800 ms  8
+br-reversals jump       2/3   ( 67 %)         14 %        15 %     5 fr    100 ms  20
+br-reversals stretch    2/3   ( 67 %)         60 %        60 %    88 fr   1517 ms  20
+br-reversals pane       3/3   (100 %)         87 %        86 %    88 fr   1517 ms  8
+br-reversals any        3/3   (100 %)         88 %        87 %    89 fr   1534 ms  8
+br-sine     jump       3/3   (100 %)         48 %        48 %     8 fr    150 ms  8
+br-sine     stretch    3/3   (100 %)         82 %        82 %    27 fr    467 ms  8
+br-sine     pane       3/3   (100 %)         78 %        78 %    30 fr    517 ms  8
+br-sine     any        3/3   (100 %)         89 %        89 %    66 fr   1134 ms  8
+br-step     jump       3/3   (100 %)         10 %        10 %     3 fr     50 ms  8
+br-step     stretch    3/3   (100 %)         73 %        73 %    18 fr    317 ms  8
+br-step     pane       3/3   (100 %)         56 %        56 %    40 fr    700 ms  8
+br-step     any        3/3   (100 %)         90 %        90 %    59 fr   1017 ms  8
+br-stopgo   jump       3/3   (100 %)         22 %        22 %     6 fr    100 ms  8
+br-stopgo   stretch    3/3   (100 %)         42 %        42 %    10 fr    167 ms  8
+br-stopgo   pane       3/3   (100 %)         93 %        93 %   128 fr   2234 ms  8
+br-stopgo   any        3/3   (100 %)         94 %        94 %   130 fr   2250 ms  8
+r-rampup    jump       2/2   (100 %)         16 %        16 %     6 fr    100 ms  11
+r-rampup    stretch    2/2   (100 %)         40 %        39 %    59 fr   1017 ms  11
+r-rampup    pane       2/2   (100 %)         43 %        42 %    31 fr    533 ms  11
+r-rampup    any        2/2   (100 %)         47 %        46 %    88 fr   1517 ms  11
+r-stopgo    jump       2/2   (100 %)         24 %        24 %     5 fr     83 ms  11
+r-stopgo    stretch    2/2   (100 %)         52 %        52 %    10 fr    167 ms  11
+r-stopgo    pane       2/2   (100 %)         53 %        53 %    11 fr    183 ms  11
+r-stopgo    any        2/2   (100 %)         58 %        58 %    11 fr    183 ms  11
+live frames behind the app's newest, content / window frame: frames
+  content 1 / window 2: 2032
+  content 0 / window 0: 638
+  content 0 / window 1: 608
+  content 1 / window 1: 541
+  content 0 / window 2: 105
+  content None / window None: 36
+  content 1 / window None: 28
+  content 1 / window 0: 13
+  content 0 / window None: 11
+  content 1 / window 3: 2
+factor                                                        frames  affected with / without  p
+size acceleration in the top quarter                             856  0.915 / 0.848  0.0005
+size speed in the top quarter                                   1001  0.978 / 0.824  0.0005
+the drag turns within 2 frames                                   176  0.977 / 0.856  0.0005
+the drag's first 10 moving frames                                380  0.9 / 0.858  0.0275
+the live frame took over one refresh                               1  1.0 / 0.862  1.0
+the live frame came over 1.5 refreshes after the one before       55  0.727 / 0.864  0.008
+pointer acceleration in the top quarter                         1023  0.891 / 0.852  0.003
+the window's size is not the size the app last drew for         3545  0.938 / 0.367  0.0005
+the content and the window's frame are from different live frames   2761  0.991 / 0.594  0.0005
+=== aggD-split
+12 drags
+kind        symptom  drags affected  frame share  time share  longest burst  pass bar N
+b-fast      jump       0/2   (  0 %)          0 %         0 %     0 fr      0 ms  None
+b-fast      stretch    0/2   (  0 %)          0 %         0 %     0 fr      0 ms  None
+b-fast      pane       0/2   (  0 %)          0 %         0 %     0 fr      0 ms  None
+b-fast      any        0/2   (  0 %)          0 %         0 %     0 fr      0 ms  None
+b-slow      jump       2/2   (100 %)         12 %        12 %     2 fr     33 ms  11
+b-slow      stretch    2/2   (100 %)         90 %        91 %    94 fr   1634 ms  11
+b-slow      pane       2/2   (100 %)         17 %        17 %     4 fr     67 ms  11
+b-slow      any        2/2   (100 %)         92 %        92 %    97 fr   1667 ms  11
+br-fast     jump       2/2   (100 %)         23 %        22 %     2 fr     33 ms  11
+br-fast     stretch    2/2   (100 %)         78 %        78 %    36 fr    617 ms  11
+br-fast     pane       2/2   (100 %)         79 %        79 %    37 fr    634 ms  11
+br-fast     any        2/2   (100 %)         82 %        81 %    38 fr    650 ms  11
+br-slow     jump       2/2   (100 %)          3 %         3 %     3 fr     50 ms  11
+br-slow     stretch    2/2   (100 %)         32 %        32 %    62 fr   1084 ms  11
+br-slow     pane       2/2   (100 %)         48 %        48 %   180 fr   3117 ms  11
+br-slow     any        2/2   (100 %)         49 %        49 %   181 fr   3134 ms  11
+r-fast      jump       2/2   (100 %)         16 %        18 %     4 fr     67 ms  11
+r-fast      stretch    2/2   (100 %)         41 %        41 %    31 fr    533 ms  11
+r-fast      pane       2/2   (100 %)         45 %        46 %    32 fr    567 ms  11
+r-fast      any        2/2   (100 %)         45 %        46 %    32 fr    567 ms  11
+r-slow      jump       2/2   (100 %)          8 %         8 %     3 fr     67 ms  11
+r-slow      stretch    2/2   (100 %)         77 %        77 %    54 fr    934 ms  11
+r-slow      pane       2/2   (100 %)         86 %        86 %   153 fr   2650 ms  11
+r-slow      any        2/2   (100 %)         86 %        86 %   153 fr   2650 ms  11
+live frames behind the app's newest, content / window frame: frames
+  content 1 / window 2: 655
+  content 1 / window 1: 272
+  content 0 / window 0: 82
+  content 0 / window 2: 72
+  content None / window None: 12
+  content 0 / window 1: 10
+  content 1 / window None: 9
+  content 1 / window 0: 2
+factor                                                        frames  affected with / without  p
+size acceleration in the top quarter                             226  0.606 / 0.687  0.02
+size speed in the top quarter                                    261  0.625 / 0.685  0.0725
+the drag turns within 2 frames                                    47  0.66 / 0.672  0.8876
+the drag's first 10 moving frames                                120  0.7 / 0.668  0.5432
+the live frame took over one refresh                               2  0.0 / 0.673  0.1164
+the live frame came over 1.5 refreshes after the one before        4  0.5 / 0.672  0.5887
+pointer acceleration in the top quarter                          283  0.682 / 0.668  0.6442
+the window's size is not the size the app last drew for         1040  0.732 / 0.05  0.0005
+the content and the window's frame are from different live frames    739  1.0 / 0.067  0.0005
+=== aggD-panel
+12 drags
+kind        symptom  drags affected  frame share  time share  longest burst  pass bar N
+b-fast      jump       2/2   (100 %)         31 %        30 %     3 fr     50 ms  11
+b-fast      stretch    2/2   (100 %)         69 %        67 %    20 fr    333 ms  11
+b-fast      pane       2/2   (100 %)         66 %        63 %    20 fr    333 ms  11
+b-fast      any        2/2   (100 %)         72 %        70 %    21 fr    350 ms  11
+b-slow      jump       1/2   ( 50 %)          6 %         6 %     4 fr     67 ms  47
+b-slow      stretch    1/2   ( 50 %)          6 %         6 %     7 fr    117 ms  47
+b-slow      pane       2/2   (100 %)         81 %        81 %    86 fr   1484 ms  11
+b-slow      any        2/2   (100 %)         82 %        82 %    89 fr   1534 ms  11
+br-fast     jump       2/2   (100 %)         25 %        25 %     5 fr     83 ms  11
+br-fast     stretch    2/2   (100 %)         66 %        65 %    37 fr    633 ms  11
+br-fast     pane       2/2   (100 %)         74 %        72 %    21 fr    367 ms  11
+br-fast     any        2/2   (100 %)         82 %        79 %    38 fr    650 ms  11
+br-slow     jump       2/2   (100 %)         19 %        18 %     4 fr     67 ms  11
+br-slow     stretch    2/2   (100 %)         74 %        74 %   149 fr   2567 ms  11
+br-slow     pane       2/2   (100 %)         85 %        85 %    98 fr   1684 ms  11
+br-slow     any        2/2   (100 %)         94 %        94 %   183 fr   3150 ms  11
+r-fast      jump       2/2   (100 %)         28 %        29 %     5 fr     83 ms  11
+r-fast      stretch    2/2   (100 %)         76 %        76 %    31 fr    533 ms  11
+r-fast      pane       2/2   (100 %)         71 %        71 %    23 fr    400 ms  11
+r-fast      any        2/2   (100 %)         79 %        79 %    32 fr    550 ms  11
+r-slow      jump       2/2   (100 %)         18 %        19 %     4 fr     67 ms  11
+r-slow      stretch    2/2   (100 %)         91 %        91 %   144 fr   2467 ms  11
+r-slow      pane       2/2   (100 %)         91 %        91 %   144 fr   2467 ms  11
+r-slow      any        2/2   (100 %)         92 %        92 %   154 fr   2667 ms  11
+live frames behind the app's newest, content / window frame: frames
+  content 1 / window 2: 691
+  content 1 / window 1: 256
+  content 0 / window 0: 104
+  content 0 / window 1: 29
+  content 1 / window None: 10
+  content None / window None: 9
+  content 0 / window 2: 9
+  content None / window 0: 3
+  content 1 / window 0: 2
+  content 0 / window 3: 2
+factor                                                        frames  affected with / without  p
+size acceleration in the top quarter                             275  0.924 / 0.869  0.016
+size speed in the top quarter                                    263  0.981 / 0.852  0.0005
+the drag turns within 2 frames                                    48  1.0 / 0.877  0.007
+the drag's first 10 moving frames                                120  0.917 / 0.878  0.2474
+the live frame took over one refresh                              16  1.0 / 0.88  0.2319
+the live frame came over 1.5 refreshes after the one before       12  1.0 / 0.881  0.3788
+pointer acceleration in the top quarter                          283  0.894 / 0.878  0.5197
+the window's size is not the size the app last drew for         1035  0.959 / 0.147  0.0005
+the content and the window's frame are from different live frames    733  1.0 / 0.672  0.0005
+=== aggD-full
+12 drags
+kind        symptom  drags affected  frame share  time share  longest burst  pass bar N
+b-fast      jump       2/2   (100 %)         26 %        27 %     4 fr     83 ms  11
+b-fast      stretch    2/2   (100 %)         68 %        70 %    20 fr    350 ms  11
+b-fast      pane       2/2   (100 %)         10 %        12 %     2 fr     33 ms  11
+b-fast      any        2/2   (100 %)         72 %        73 %    21 fr    367 ms  11
+b-slow      jump       2/2   (100 %)         12 %        12 %     4 fr     67 ms  11
+b-slow      stretch    2/2   (100 %)         90 %        90 %    48 fr    834 ms  11
+b-slow      pane       2/2   (100 %)         21 %        21 %     5 fr     83 ms  11
+b-slow      any        2/2   (100 %)         92 %        93 %    97 fr   1667 ms  11
+br-fast     jump       2/2   (100 %)         24 %        24 %     4 fr     67 ms  11
+br-fast     stretch    2/2   (100 %)         80 %        81 %    37 fr    633 ms  11
+br-fast     pane       2/2   (100 %)         72 %        73 %    22 fr    383 ms  11
+br-fast     any        2/2   (100 %)         82 %        83 %    38 fr    650 ms  11
+br-slow     jump       2/2   (100 %)          6 %         6 %     4 fr     67 ms  11
+br-slow     stretch    2/2   (100 %)         63 %        63 %    57 fr    984 ms  11
+br-slow     pane       2/2   (100 %)         95 %        95 %   183 fr   3150 ms  11
+br-slow     any        2/2   (100 %)         96 %        96 %   183 fr   3150 ms  11
+r-fast      jump       2/2   (100 %)         26 %        25 %     4 fr     67 ms  11
+r-fast      stretch    2/2   (100 %)         76 %        76 %    31 fr    533 ms  11
+r-fast      pane       2/2   (100 %)         76 %        75 %    25 fr    417 ms  11
+r-fast      any        2/2   (100 %)         80 %        80 %    32 fr    550 ms  11
+r-slow      jump       2/2   (100 %)          6 %         6 %     3 fr     67 ms  11
+r-slow      stretch    2/2   (100 %)         70 %        71 %    56 fr    967 ms  11
+r-slow      pane       2/2   (100 %)         78 %        78 %   147 fr   2550 ms  11
+r-slow      any        2/2   (100 %)         78 %        79 %   154 fr   2667 ms  11
+live frames behind the app's newest, content / window frame: frames
+  content 1 / window 2: 827
+  content 0 / window 2: 115
+  content 0 / window 0: 80
+  content 1 / window 1: 59
+  content None / window None: 12
+  content 1 / window None: 12
+  content 0 / window 1: 10
+  content 1 / window 0: 2
+factor                                                        frames  affected with / without  p
+size acceleration in the top quarter                             222  0.896 / 0.862  0.2059
+size speed in the top quarter                                    255  0.98 / 0.836  0.0005
+the drag turns within 2 frames                                    48  1.0 / 0.863  0.0075
+the drag's first 10 moving frames                                120  1.0 / 0.853  0.0005
+the live frame took over one refresh                               0  None / 0.869  None
+the live frame came over 1.5 refreshes after the one before        1  1.0 / 0.868  1.0
+pointer acceleration in the top quarter                          280  0.904 / 0.857  0.0555
+the window's size is not the size the app last drew for         1044  0.938 / 0.124  0.0005
+the content and the window's frame are from different live frames    954  1.0 / 0.198  0.0005
+=== aggD-web
+12 drags
+kind        symptom  drags affected  frame share  time share  longest burst  pass bar N
+b-fast      jump       2/2   (100 %)         26 %        27 %     3 fr     50 ms  11
+b-fast      stretch    2/2   (100 %)         61 %        61 %    10 fr    167 ms  11
+b-fast      pane       2/2   (100 %)         14 %        15 %     2 fr     33 ms  11
+b-fast      any        2/2   (100 %)         72 %        73 %    21 fr    367 ms  11
+b-slow      jump       2/2   (100 %)          2 %         3 %     2 fr     33 ms  11
+b-slow      stretch    2/2   (100 %)          1 %         1 %     1 fr     17 ms  11
+b-slow      pane       2/2   (100 %)         11 %        11 %     3 fr     50 ms  11
+b-slow      any        2/2   (100 %)         13 %        13 %     3 fr     50 ms  11
+br-fast     jump       2/2   (100 %)         18 %        17 %     2 fr     33 ms  11
+br-fast     stretch    2/2   (100 %)         78 %        79 %    18 fr    317 ms  11
+br-fast     pane       2/2   (100 %)         63 %        65 %    18 fr    317 ms  11
+br-fast     any        2/2   (100 %)         82 %        83 %    37 fr    650 ms  11
+br-slow     jump       1/2   ( 50 %)          0 %         0 %     1 fr     17 ms  47
+br-slow     stretch    1/2   ( 50 %)          0 %         0 %     1 fr     17 ms  47
+br-slow     pane       2/2   (100 %)         72 %        72 %    86 fr   1500 ms  11
+br-slow     any        2/2   (100 %)         72 %        73 %    87 fr   1517 ms  11
+r-fast      jump       2/2   (100 %)         24 %        25 %     4 fr     83 ms  11
+r-fast      stretch    2/2   (100 %)         55 %        53 %    15 fr    250 ms  11
+r-fast      pane       2/2   (100 %)         49 %        47 %    17 fr    283 ms  11
+r-fast      any        2/2   (100 %)         62 %        61 %    33 fr    567 ms  11
+r-slow      jump       2/2   (100 %)          2 %         2 %     2 fr     50 ms  11
+r-slow      stretch    1/2   ( 50 %)          0 %         0 %     1 fr     17 ms  47
+r-slow      pane       2/2   (100 %)         55 %        55 %    57 fr    983 ms  11
+r-slow      any        2/2   (100 %)         56 %        56 %    57 fr    983 ms  11
+live frames behind the app's newest, content / window frame: frames
+  content 1 / window 2: 395
+  content 1 / window 1: 195
+  content None / window 2: 148
+  content 0 / window 2: 103
+  content 0 / window 0: 99
+  content 2 / window 2: 86
+  content 0 / window 1: 47
+  content None / window None: 12
+  content 1 / window None: 9
+  content None / window 1: 9
+factor                                                        frames  affected with / without  p
+size acceleration in the top quarter                             263  0.639 / 0.548  0.0105
+size speed in the top quarter                                    264  0.799 / 0.5  0.0005
+the drag turns within 2 frames                                    45  0.689 / 0.564  0.1164
+the drag's first 10 moving frames                                120  0.783 / 0.544  0.0005
+the live frame took over one refresh                              28  0.321 / 0.576  0.0125
+the live frame came over 1.5 refreshes after the one before       13  0.615 / 0.569  0.7786
+pointer acceleration in the top quarter                          282  0.649 / 0.543  0.0045
+the window's size is not the size the app last drew for         1035  0.615 / 0.114  0.0005
+the content and the window's frame are from different live frames    551  0.757 / 0.394  0.0005
+=== aggD-window
+2 drags
+kind        symptom  drags affected  frame share  time share  longest burst  pass bar N
+br-fast     jump       1/1   (100 %)         40 %        41 %     6 fr    103 ms  20
+br-fast     stretch    1/1   (100 %)         62 %        62 %    15 fr    256 ms  20
+br-fast     pane       1/1   (100 %)         70 %        70 %    22 fr    380 ms  20
+br-fast     any        1/1   (100 %)         79 %        79 %    37 fr    636 ms  20
+r-slow      jump       1/1   (100 %)         40 %        41 %     8 fr    137 ms  20
+r-slow      stretch    1/1   (100 %)         79 %        79 %    33 fr    564 ms  20
+r-slow      pane       1/1   (100 %)         86 %        87 %    72 fr   1233 ms  20
+r-slow      any        1/1   (100 %)         89 %        89 %    72 fr   1233 ms  20
+live frames behind the app's newest, content / window frame: frames
+  content 0 / window 1: 95
+  content 1 / window 2: 42
+  content 0 / window 0: 29
+  content 1 / window 1: 12
+  content 1 / window 3: 6
+  content 2 / window 2: 4
+  content None / window 1: 2
+  content 1 / window None: 2
+  content 1 / window 4: 2
+  content 1 / window 5: 2
+factor                                                        frames  affected with / without  p
+size acceleration in the top quarter                              50  0.88 / 0.863  0.8056
+size speed in the top quarter                                     51  0.961 / 0.836  0.033
+the drag turns within 2 frames                                     8  1.0 / 0.861  0.3928
+the drag's first 10 moving frames                                 20  0.95 / 0.858  0.3228
+the live frame took over one refresh                               2  1.0 / 0.865  1.0
+the live frame came over 1.5 refreshes after the one before        1  1.0 / 0.866  1.0
+pointer acceleration in the top quarter                           53  0.906 / 0.854  0.3668
+the window's size is not the size the app last drew for          178  0.972 / 0.281  0.0005
+the content and the window's frame are from different live frames    153  1.0 / 0.509  0.0005
+=== aggD-test
+12 drags
+kind        symptom  drags affected  frame share  time share  longest burst  pass bar N
+b-fast      jump       2/2   (100 %)         35 %        37 %     6 fr    100 ms  11
+b-fast      stretch    2/2   (100 %)         68 %        68 %    20 fr    333 ms  11
+b-fast      pane       2/2   (100 %)         60 %        59 %    17 fr    283 ms  11
+b-fast      any        2/2   (100 %)         72 %        73 %    21 fr    367 ms  11
+b-slow      jump       2/2   (100 %)         12 %        11 %     4 fr     67 ms  11
+b-slow      stretch    2/2   (100 %)         33 %        33 %    40 fr    700 ms  11
+b-slow      pane       2/2   (100 %)         82 %        81 %    83 fr   1434 ms  11
+b-slow      any        2/2   (100 %)         85 %        85 %    88 fr   1534 ms  11
+br-fast     jump       2/2   (100 %)         19 %        19 %     6 fr    117 ms  11
+br-fast     stretch    2/2   (100 %)         68 %        68 %    36 fr    633 ms  11
+br-fast     pane       2/2   (100 %)         77 %        79 %    33 fr    600 ms  11
+br-fast     any        2/2   (100 %)         83 %        84 %    37 fr    650 ms  11
+br-slow     jump       2/2   (100 %)         14 %        14 %     4 fr     67 ms  11
+br-slow     stretch    2/2   (100 %)         62 %        62 %    91 fr   1567 ms  11
+br-slow     pane       2/2   (100 %)         84 %        84 %   139 fr   2417 ms  11
+br-slow     any        2/2   (100 %)         96 %        96 %   182 fr   3134 ms  11
+r-fast      jump       1/2   ( 50 %)         14 %        13 %     4 fr     67 ms  47
+r-fast      stretch    1/2   ( 50 %)         22 %        22 %    12 fr    200 ms  47
+r-fast      pane       1/2   ( 50 %)         22 %        22 %    12 fr    200 ms  47
+r-fast      any        1/2   ( 50 %)         25 %        24 %    13 fr    217 ms  47
+r-slow      jump       2/2   (100 %)         19 %        19 %     4 fr     67 ms  11
+r-slow      stretch    2/2   (100 %)         67 %        67 %   113 fr   1967 ms  11
+r-slow      pane       2/2   (100 %)         68 %        68 %   154 fr   2684 ms  11
+r-slow      any        2/2   (100 %)         70 %        70 %   154 fr   2684 ms  11
+live frames behind the app's newest, content / window frame: frames
+  content 1 / window 2: 553
+  content 1 / window 1: 365
+  content 0 / window 0: 99
+  content 0 / window 1: 29
+  content None / window 0: 19
+  content None / window None: 11
+  content 1 / window None: 10
+  content 0 / window 2: 10
+  content 0 / window 3: 3
+  content 1 / window 0: 3
+factor                                                        frames  affected with / without  p
+size acceleration in the top quarter                             258  0.81 / 0.785  0.4298
+size speed in the top quarter                                    243  0.79 / 0.791  1.0
+the drag turns within 2 frames                                    45  0.778 / 0.792  0.8496
+the drag's first 10 moving frames                                120  0.767 / 0.794  0.5717
+the live frame took over one refresh                              14  0.929 / 0.789  0.3463
+the live frame came over 1.5 refreshes after the one before       13  1.0 / 0.789  0.0845
+pointer acceleration in the top quarter                          282  0.823 / 0.78  0.1404
+the window's size is not the size the app last drew for         1001  0.859 / 0.258  0.0005
+the content and the window's frame are from different live frames    598  1.0 / 0.556  0.0005
+=== aggA
+30 drags
+kind        symptom  drags affected  frame share  time share  longest burst  pass bar N
+b-fast      jump       5/5   (100 %)         24 %        23 %     6 fr     50 ms  6
+b-fast      stretch    5/5   (100 %)         77 %        76 %    37 fr    325 ms  6
+b-fast      pane       5/5   (100 %)         42 %        41 %    33 fr    283 ms  6
+b-fast      any        5/5   (100 %)         82 %        80 %    38 fr    333 ms  6
+b-slow      jump       5/5   (100 %)         26 %        26 %     8 fr     67 ms  6
+b-slow      stretch    5/5   (100 %)         33 %        32 %    13 fr    108 ms  6
+b-slow      pane       4/5   ( 80 %)         35 %        34 %   165 fr   1467 ms  10
+b-slow      any        5/5   (100 %)         62 %        62 %   172 fr   1517 ms  6
+br-fast     jump       5/5   (100 %)         32 %        31 %    11 fr    108 ms  6
+br-fast     stretch    5/5   (100 %)         69 %        67 %    33 fr    292 ms  6
+br-fast     pane       5/5   (100 %)         86 %        84 %    71 fr    625 ms  6
+br-fast     any        5/5   (100 %)         89 %        87 %    71 fr    625 ms  6
+br-slow     jump       5/5   (100 %)         36 %        36 %    14 fr    133 ms  6
+br-slow     stretch    5/5   (100 %)         28 %        28 %    25 fr    225 ms  6
+br-slow     pane       5/5   (100 %)         67 %        66 %   136 fr   1217 ms  6
+br-slow     any        5/5   (100 %)         80 %        80 %   165 fr   1467 ms  6
+r-fast      jump       5/5   (100 %)         31 %        31 %     7 fr     58 ms  6
+r-fast      stretch    5/5   (100 %)         68 %        67 %    41 fr    358 ms  6
+r-fast      pane       5/5   (100 %)         86 %        84 %    61 fr    542 ms  6
+r-fast      any        5/5   (100 %)         88 %        86 %    61 fr    542 ms  6
+r-slow      jump       5/5   (100 %)         29 %        28 %    16 fr    142 ms  6
+r-slow      stretch    5/5   (100 %)         31 %        31 %    10 fr     92 ms  6
+r-slow      pane       5/5   (100 %)         76 %        76 %   102 fr    908 ms  6
+r-slow      any        5/5   (100 %)         83 %        83 %   149 fr   1325 ms  6
+live frames behind the app's newest, content / window frame: frames
+  content 0 / window 1: 2021
+  content 1 / window 1: 1243
+  content 1 / window 2: 604
+  content 0 / window 0: 601
+  content 0 / window 2: 365
+  content 2 / window 2: 81
+  content None / window 2: 61
+  content 0 / window 3: 51
+  content 1 / window 3: 35
+  content None / window None: 32
+factor                                                        frames  affected with / without  p
+size acceleration in the top quarter                            1216  0.89 / 0.756  0.0005
+size speed in the top quarter                                   1150  0.974 / 0.735  0.0005
+the drag turns within 2 frames                                    98  0.806 / 0.787  0.7236
+the drag's first 10 moving frames                                300  0.873 / 0.782  0.0005
+the live frame took over one refresh                               3  0.0 / 0.788  0.0065
+the live frame came over 1.5 refreshes after the one before        1  0.0 / 0.787  0.2224
+pointer acceleration in the top quarter                            0  None / 0.787  None
+the window's size is not the size the app last drew for         4970  0.822 / 0.188  0.0005
+the content and the window's frame are from different live frames   3098  0.873 / 0.664  0.0005
+=== aggA-test
+6 drags
+kind        symptom  drags affected  frame share  time share  longest burst  pass bar N
+b-fast      jump       1/1   (100 %)         40 %        39 %     9 fr     83 ms  20
+b-fast      stretch    1/1   (100 %)         76 %        74 %    17 fr    150 ms  20
+b-fast      pane       1/1   (100 %)         78 %        76 %    33 fr    292 ms  20
+b-fast      any        1/1   (100 %)         82 %        80 %    37 fr    325 ms  20
+b-slow      jump       1/1   (100 %)         48 %        47 %    10 fr     83 ms  20
+b-slow      stretch    1/1   (100 %)         45 %        45 %    12 fr    100 ms  20
+b-slow      pane       1/1   (100 %)         90 %        89 %   162 fr   1458 ms  20
+b-slow      any        1/1   (100 %)         95 %        94 %   176 fr   1583 ms  20
+br-fast     jump       1/1   (100 %)         48 %        45 %     8 fr     75 ms  20
+br-fast     stretch    1/1   (100 %)         76 %        75 %    25 fr    225 ms  20
+br-fast     pane       1/1   (100 %)         88 %        87 %    67 fr    600 ms  20
+br-fast     any        1/1   (100 %)         89 %        88 %    68 fr    608 ms  20
+br-slow     jump       1/1   (100 %)         51 %        50 %    15 fr    133 ms  20
+br-slow     stretch    1/1   (100 %)         28 %        28 %     6 fr     58 ms  20
+br-slow     pane       1/1   (100 %)         71 %        70 %   112 fr   1008 ms  20
+br-slow     any        1/1   (100 %)         74 %        74 %   193 fr   1733 ms  20
+r-fast      jump       1/1   (100 %)         49 %        48 %     9 fr     83 ms  20
+r-fast      stretch    1/1   (100 %)         78 %        74 %    18 fr    158 ms  20
+r-fast      pane       1/1   (100 %)         82 %        79 %    36 fr    317 ms  20
+r-fast      any        1/1   (100 %)         85 %        82 %    55 fr    483 ms  20
+r-slow      jump       1/1   (100 %)         56 %        57 %    15 fr    133 ms  20
+r-slow      stretch    1/1   (100 %)         52 %        52 %    12 fr    108 ms  20
+r-slow      pane       1/1   (100 %)         74 %        74 %    22 fr    200 ms  20
+r-slow      any        1/1   (100 %)         80 %        80 %    22 fr    200 ms  20
+live frames behind the app's newest, content / window frame: frames
+  content 0 / window 1: 390
+  content 1 / window 1: 243
+  content 0 / window 0: 123
+  content 0 / window 2: 103
+  content 1 / window 2: 101
+  content 0 / window 3: 20
+  content 1 / window 3: 14
+  content 0 / window 4: 11
+  content None / window None: 6
+  content 1 / window None: 5
+factor                                                        frames  affected with / without  p
+size acceleration in the top quarter                             211  0.934 / 0.789  0.0005
+size speed in the top quarter                                    225  0.964 / 0.778  0.0005
+the drag turns within 2 frames                                    18  0.833 / 0.818  1.0
+the drag's first 10 moving frames                                 60  0.817 / 0.818  1.0
+the live frame took over one refresh                               1  0.0 / 0.819  0.1734
+the live frame came over 1.5 refreshes after the one before        0  None / 0.818  None
+pointer acceleration in the top quarter                            0  None / 0.818  None
+the window's size is not the size the app last drew for          984  0.853 / 0.25  0.0005
+the content and the window's frame are from different live frames    650  0.877 / 0.721  0.0005

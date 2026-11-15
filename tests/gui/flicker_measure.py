@@ -377,7 +377,7 @@ def measure(rec, sheet=False):
                 "dx": [round(v, 2) for f in fits for v in f["dx"]],
                 "dy": [round(v, 2) for f in fits for v in f["dy"]],
                 "scale": [round(1 + fx["bx"], 5), round(1 + fy["by"], 5)],
-                "stretch_px": [round(abs(fx["bx"]) * fx["wx"], 2), round(abs(fy["by"]) * fy["wy"], 2)],
+                "stretch_pt": [round(abs(fx["bx"]) * fx["wx"], 2), round(abs(fy["by"]) * fy["wy"], 2)],
                 "drawn_for": [round(w / (1 + fx["bx"])), round(h / (1 + fy["by"]))],
                 "expected_shift": shift,
             })
@@ -425,7 +425,9 @@ def sign(v):
 def annotate(rows, idx, rec):
     """Line each measured frame up with what drove it: its display time on the shared clock (`t_abs`);
     the last live frame the app had finished before it (`app_drew`: the size it drew for, against the
-    window's size in the frame; `live_ms`, `live_gap_ms` since the live frame before); the commanded
+    window's size in the frame; `live_ms`, `live_gap_ms` since the live frame before); how many live
+    frames behind that newest one the content on screen and the window's frame are (`content_lag`,
+    `window_lag`: the content is right when they agree); the commanded
     pointer then (`pointer`); and the window size's change per frame (`dsize`, points, width plus
     height), its first difference (`dsize2`, the change of speed) and whether the drag turned within
     two frames (`turn`)."""
@@ -444,6 +446,16 @@ def annotate(rows, idx, rec):
             r["app_drew"] = [lv[2], lv[3]]
             r["live_ms"] = round((lv[1] - lv[0]) * 1000, 2)
             r["live_gap_ms"] = round((lv[0] - live[j - 1][0]) * 1000, 2) if j > 0 else None
+        if j >= 0 and "drawn_for" in r:
+            # how many live frames behind the app's newest are the content shown (the size it was drawn
+            # for, from its scale) and the window's frame (its size), within 3 points; None: neither
+            def lag(size):
+                for back in range(0, min(6, j + 1)):
+                    lv = live[j - back]
+                    if abs(lv[2] - size[0]) <= 3 and abs(lv[3] - size[1]) <= 3:
+                        return back
+                return None
+            r["content_lag"], r["window_lag"] = lag(r["drawn_for"]), lag(r["size"])
         q = bisect.bisect_right(pts, ta) - 1
         if q >= 0:
             r["pointer"] = [round(ptr[q][1], 1), round(ptr[q][2], 1)]
@@ -488,7 +500,7 @@ def summarise(rows, frames, sizes, first, last):
                     revs.append((b["i"], ax, round(m, 2)))
                 last_move[ax] = m
     for r in rows:
-        if "stretch_px" in r and max(r["stretch_px"]) >= STRETCH_PX:
+        if "stretch_pt" in r and max(r["stretch_pt"]) >= STRETCH_PX:
             stretched.append((r["i"], r["scale"], r["size"], r["drawn_for"]))
     sh = [r for r in rows if r.get("sharp") is not None]
     for k, r in enumerate(sh):
@@ -536,7 +548,7 @@ def summarise(rows, frames, sizes, first, last):
     return {
         "drag_frames": len(drag_rows),
         "duration_s": round(t_by_i[rows[-1]["i"]] - t_by_i[rows[0]["i"]], 3) if rows else 0,
-        "text": {"jumps": len(jumps), "max_jump_x_px": maxj["x"], "max_jump_y_px": maxj["y"],
+        "text": {"jumps": len(jumps), "max_jump_x_pt": maxj["x"], "max_jump_y_pt": maxj["y"],
                  "reversals": len(revs), "worst": sorted(jumps, key=lambda j: -abs(j[2]))[:8],
                  "reproduced": bool(jumps)},
         "scale": {"stretched_frames": len(stretched),
@@ -547,7 +559,7 @@ def summarise(rows, frames, sizes, first, last):
                   "worst": sorted(stretched, key=lambda s: -max(abs(s[1][0] - 1), abs(s[1][1] - 1)))[:8],
                   "reproduced": bool(stretched)},
         "panes": {"deviating_frames": len({d[0] for d in edge_dev}), "deviations": edge_dev[:12],
-                  "max_dev_px": max([abs(d[3] - d[4]) for d in edge_dev] or [0]),
+                  "max_dev_pt": max([abs(d[3] - d[4]) for d in edge_dev] or [0]),
                   "reversals": len(edge_revs), "reversal_list": edge_revs[:12],
                   "reproduced": bool(edge_dev or edge_revs)},
     }
@@ -617,10 +629,10 @@ def headline(s):
     disp = (f"{d['points'][0]}x{d['points'][1]} pt @{d['scale']:g}x {d['refresh_hz']:g} Hz"
             if d.get("points") else "display unknown")
     return (f"{'/'.join(os.path.abspath(s['rec']).split(os.sep)[-3:])} [{disp}]: "
-            f"{s['drag_frames']} frames; text jumps {t['jumps']} (max x {t['max_jump_x_px']} y {t['max_jump_y_px']} px, "
+            f"{s['drag_frames']} frames; text jumps {t['jumps']} (max x {t['max_jump_x_pt']} y {t['max_jump_y_pt']} pt, "
             f"{t['reversals']} reversals); stretched {c['stretched_frames']} ({100 * c['stretched_share']:.0f} %, "
             f"max scale dev {c['max_scale_dev']}), sharpness min {c['min_sharpness']}, blur-then-sharpen "
-            f"{c['blur_then_sharpen']}; pane edges off {p['deviating_frames']} frames (max {p['max_dev_px']} px), "
+            f"{c['blur_then_sharpen']}; pane edges off {p['deviating_frames']} frames (max {p['max_dev_pt']} pt), "
             f"{p['reversals']} reversals")
 
 
@@ -685,7 +697,7 @@ def aggregate(recs):
         if os.path.exists(f):
             d = json.load(open(f))
             data.append((drag_kind(rec), d["summary"], [r for r in d["rows"] if "dx" in r]))
-    out = {"drags": len(data), "kinds": {}, "factors": {}}
+    out = {"drags": len(data), "kinds": {}, "factors": {}, "lags": {}}
     hz = next((s["display"]["refresh_hz"] for _, s, _ in data if s.get("display")), 60) or 60
     for kind in sorted({k for k, _, _ in data}):
         ds = [(s, rows) for k, s, rows in data if k == kind]
@@ -750,6 +762,12 @@ def aggregate(recs):
         "pointer acceleration in the top quarter": [x > qp and x > 0 for x in pacc],
         "the window's size is not the size the app last drew for": ["drawn_vs_window" in r for r in allrows],
     }
+    factors["the content and the window's frame are from different live frames"] = [
+        r.get("content_lag") is not None and r.get("window_lag") is not None and r["content_lag"] != r["window_lag"]
+        for r in allrows]
+    from collections import Counter
+    pairs = Counter((r.get("content_lag"), r.get("window_lag")) for r in allrows if "content_lag" in r)
+    out["lags"] = {f"content {a} / window {b}": n for (a, b), n in pairs.most_common(10)}
     rnd = random.Random(7)
     for name, fac in factors.items():
         a = [f for f, x in zip(flags, fac) if x]
@@ -770,6 +788,9 @@ def print_aggregate(a):
             print(f"{kind:11} {sym:8} {x['drags_affected']:>3}/{row['drags']:<3} ({100 * x['drag_share']:3.0f} %)"
                   f"  {100 * x['frame_share']:9.0f} %  {100 * x['time_share']:8.0f} %"
                   f"  {x['longest_burst_frames']:4} fr {x['longest_burst_ms']:6.0f} ms  {x['pass_bar_drags']}")
+    print("live frames behind the app's newest, content / window frame: frames")
+    for k, n in a["lags"].items():
+        print(f"  {k}: {n}")
     print("factor                                                        frames  affected with / without  p")
     for name, f in a["factors"].items():
         print(f"{name:61} {f['frames_with']:6}  {f['affected_with']} / {f['affected_without']}  {f['p']}")
@@ -859,7 +880,7 @@ def self_test():
             else:
                 ok = got[fault] and k in at[fault] and not any(v for f, v in got.items() if f != fault)
             if scale != 1:  # the planted 3 points must read as 3 points, not 6 pixels
-                ok = ok and abs(t["max_jump_x_px"] - 3) < 0.5 and s["display"]["scale"] == 2
+                ok = ok and abs(t["max_jump_x_pt"] - 3) < 0.5 and s["display"]["scale"] == 2
             print(f"self-test {name}: {'PASS' if ok else 'FAIL'}  {headline(s)}")
             bad += not ok
     print("flicker_measure self-test: " + ("PASS" if bad == 0 else f"FAIL ({bad})"))
