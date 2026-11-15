@@ -162,7 +162,7 @@ with open(sys.argv[1], "w") as f:
     # two more copies, opened fresh for the far jumps (Go to Line, a scroll-bar click): nothing lexed below their top
     cp "$scratch/big/big500k.lean" "$scratch/big/big500k-b.lean"; cp "$scratch/big/big500k.lean" "$scratch/big/big500k-c.lean"
     { echo "resize 1440 900 pt"; echo "wait 1500"; echo "key s-p"; echo "expect 10000 overlay ~ pick"
-      echo "type big500k.lean"; echo "key Enter"; echo "expect 60000 tab = big500k.lean"; echo "probe lines"
+      echo "type big500k.lean"; echo "probe file"; echo "key Enter"; echo "expect 60000 tab = big500k.lean"; echo "probe lines"
       echo "wait 1000"; echo "key C-End"; echo "probe cursor"
       for i in $(seq 1 30); do echo "type x"; echo "wait 60"; done; echo "wait 300"
       # far jumps (M6): Go to Line in a fresh copy (the frame of its Enter follows the first `probe tab`), the scroll bar's
