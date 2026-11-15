@@ -4,12 +4,15 @@
 # The resize-flicker check of the acceptance's locked tail: real drags of IDEiL's window edge on the
 # display, recorded and measured (tests/gui/flicker_run.sh, tests/gui/flicker_measure.py), against the pass
 # bar of docs/qa/round8/flicker/RESULT.md: not one affected frame (a text jump, a stretched frame, a pane
-# edge off its place, a corner patch off its corner, content lost).
+# edge off its place, a corner patch off its corner, content lost, a near-black strip along an edge, a
+# weight shift: the frame a resize left on screen unlike the ordinary frame of that size).
 #   bash tests/gui/flicker_check.sh [<binary>]   (default dist/IDEiL.app/Contents/MacOS/IDEiL, the product)
 #   bash tests/gui/flicker_check.sh --can-run    exit 0 when a display and the Screen Recording permission
 #                                                are there; else print `flicker: SKIPPED (<why>)`, exit 3
 # The set: the six drag kinds (right edge, bottom edge, corner; 300 and 1500 points a second) twice with
-# one Lean file and the side bar, once with a split, the panel and the side bar; then the control, two
+# one Lean file and the side bar, once with a split, the panel and the side bar; the left and top edges
+# and the other three corners once each (the window placed at 600 400); Window > Zoom chosen in the menu
+# bar, out and back (AppKit's animated resize); then the control, two
 # drags with IDEIL_GUI_LIVE=swap (live frames swapped as before the fix), of which at least one must be
 # affected, or the instrument is not seeing what it should. Real input: it runs under the GUI lock
 # (flicker_run.sh takes it) and drags only through the guarded `mac-drive.sh edgedrag`.
@@ -34,6 +37,9 @@ can_run || exit 3
 out="$(mktemp -d /tmp/ideil-flicker-check.XXXXXX)"
 FLICKER_REPEAT=2 bash tests/gui/flicker_run.sh "$bin" "$out/fix" lean >"$out/run.log" 2>&1; r1=$?
 bash tests/gui/flicker_run.sh "$bin" "$out/fix" full >>"$out/run.log" 2>&1; r2=$?
+FLICKER_AT="600 400" bash tests/gui/flicker_run.sh "$bin" "$out/fix" lean l-fast:l:1500:-400,0,0,0 \
+  t-slow:t:300:0,-250,0,0 tl-fast:tl:1500:-400,-250,0,0 tr-slow:tr:300:400,-250,0,0 bl-fast:bl:1500:-400,250,0,0 \
+  zin:zoom:in zout:zoom:out >>"$out/run.log" 2>&1; r2=$((r2 | $?))
 IDEIL_GUI_LIVE=swap bash tests/gui/flicker_run.sh "$bin" "$out/control" lean r-fast:r:1500:400,0,0,0 \
   br-slow:br:300:400,250,0,0 >>"$out/run.log" 2>&1; r3=$?
 recs=("$out"/fix/*/*/ "$out"/control/*/*/)
@@ -55,10 +61,10 @@ lost = [d for d, v in fix.items() if v is None]
 bad = {d: v for d, v in fix.items() if v}
 frames = sum(json.load(open(os.path.join(d, "flicker.json")))["summary"]["drag_frames"] for d in fix if fix[d] is not None)
 seen = sum(1 for v in ctl.values() if v)
-ok = runs == "000" and len(fix) >= 18 and not lost and not bad and seen >= 1
+ok = runs == "000" and len(fix) >= 25 and not lost and not bad and seen >= 1
 why = []
 if runs != "000": why.append("a recording run failed")
-if len(fix) < 18 or lost: why.append("%d of 18 drags measured" % (len(fix) - len(lost)))
+if len(fix) < 25 or lost: why.append("%d of 25 drags measured" % (len(fix) - len(lost)))
 if bad: why.append("affected: " + ", ".join("%s %d" % (os.path.relpath(d, out), v) for d, v in bad.items()))
 if seen < 1: why.append("the control (IDEIL_GUI_LIVE=swap) showed no flicker: the instrument is blind")
 print("flicker: %s (%d drags, %d frames, %d affected; control %d of %d drags affected)%s" % (
