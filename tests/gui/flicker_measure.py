@@ -178,11 +178,12 @@ def ncc_map(patch, region):
     return (((w - m) / s) * p).mean((2, 3))
 
 
-def track(ref, rbox, img, box, x, y):
-    """Where the reference patch at window point (x, y) is in a frame: (dx, dy, score), or None when
-    the search region leaves the frame."""
+def track(ref, rbox, img, box, x, y, at=None):
+    """Where the reference patch at window point (x, y) is in a frame: (dx, dy, score) from its place
+    in the frame (the same window point, or the window point `at`), or None when the search region
+    leaves the frame."""
     patch = ref[rbox[1] + y:rbox[1] + y + PH, rbox[0] + x:rbox[0] + x + PW]
-    X, Y = box[0] + x, box[1] + y
+    X, Y = (box[0] + x, box[1] + y) if at is None else (box[0] + at[0], box[1] + at[1])
     if X - RX < 0 or Y - RY < 0 or Y + RY + PH > img.shape[0] or X + RX + PW > img.shape[1]:
         return None
     c = ncc_map(patch, img[Y - RY:Y + RY + PH, X - RX:X + RX + PW])
@@ -252,6 +253,15 @@ def edge_profile(g, box, axis, lo, hi):
     return (np.abs(np.diff(band, axis=0)) > 10).mean(1)
 
 
+def run_start(p, i, lo=0):
+    """The first position of the run of strong edge-profile values that holds i: a one-point line has
+    two edges side by side of nearly equal strength, and which of the two is the larger varies with
+    the rows the profile is taken over, so an edge is always named by the run's first position."""
+    while i - 1 >= lo and p[i - 1] > 0.5 and p[i - 1] >= p[i] - 0.05:
+        i -= 1
+    return i
+
+
 def find_edges(g, box, axis):
     """The long straight edges of the reference window: positions (1-based offsets of the second
     pixel) where the edge profile is over 0.8 and a local maximum, away from the window's border."""
@@ -261,7 +271,7 @@ def find_edges(g, box, axis):
     for i in range(8, len(p) - 8):
         if p[i] > 0.8 and p[i] == p[max(0, i - 3):i + 4].max() and (not out or i - out[-1] > 6):
             out.append(i)
-    return [i + 1 for i in out]
+    return sorted({run_start(p, i, 8) + 1 for i in out})
 
 
 def edge_at(g, box, axis, near):
@@ -273,7 +283,7 @@ def edge_at(g, box, axis, near):
     if a >= b:
         return None
     i = a + int(p[a:b].argmax())
-    return i + 1 if p[i] > 0.5 else None
+    return run_start(p, i, a) + 1 if p[i] > 0.5 else None
 
 
 def measure(rec, sheet=False):
@@ -324,6 +334,13 @@ def measure(rec, sheet=False):
             field_of[a] = name
     if len(anchors) < 6:
         raise ValueError(f"only {len(anchors)} anchors in {fields}")
+    # the corner patches: chrome pinned to the window's bottom-left (the status bar's start) and
+    # top-right (the title row's last controls), which a frame drawn for another size, cropped or with
+    # a strip, shows away from its corner
+    corners = []
+    for name, region in (("bottom-left", (8, rh - 28, min(360, rw // 3), rh - 2)),
+                         ("top-right", (rw - 160, 4, rw - 8, 30))):
+        corners += [(name, x, y) for x, y in choose_anchors(ref, rbox, region, n=4)]
     vedges = find_edges(ref, rbox, 0)
     edges = [("v", e) for e in vedges] + [("h", e) for e in hedges]
 
@@ -359,6 +376,17 @@ def measure(rec, sheet=False):
                 if p.shape == (PH, PW):
                     sharp.append(float(np.abs(np.diff(p, axis=1)).mean()))
         row = {"i": frames[i]["i"], "t": round(frames[i]["t"], 4), "size": [w, h], "anchors": len(pts)}
+        # content lost: fewer than half of the anchors that lie inside this frame's window are found
+        inside = sum(1 for x, y in anchors if x + PW < w - 2 and y + PH < h - 2)
+        row["lost"] = bool(inside >= 6 and len(pts) < 0.5 * inside)
+        row["corners"] = []
+        for name, x, y in corners:
+            at = (x, h - (rh - y)) if name == "bottom-left" else (w - (rw - x), y)
+            r = track(ref, rbox, g, box, x, y, at)
+            if r is not None:
+                off = bool(r[2] < 0.7 or max(abs(r[0]), abs(r[1])) > JUMP_PX)
+                row["corners"].append({"at": name, "dx": round(r[0], 2), "dy": round(r[1], 2),
+                                       "score": round(r[2], 3), "off": off})
         # one robust fit per field: every field's ends for the jumps; the widest field for the scale
         fits = []
         for name, _ in fields:
@@ -394,7 +422,7 @@ def measure(rec, sheet=False):
         r.pop("sharp_raw", None)
     annotate(rows, idx, rec)
     summary = summarise(rows, frames, sizes, first, last)
-    summary.update({"rec": rec, "display": disp, "units": "points", "frames": len(frames), "anchors": len(anchors), "scenario": scen,
+    summary.update({"corner_patches": len(corners), "rec": rec, "display": disp, "units": "points", "frames": len(frames), "anchors": len(anchors), "scenario": scen,
                     "anchor_fields": {n: [a for a in anchors if field_of[a] == n].__len__() for n, _ in fields},
                     "edges_ref": edges, "reference_frame": frames[ri]["i"], "trace_sizes": len(trace)})
     if os.path.exists(os.path.join(rec, "drag.txt")):
@@ -538,6 +566,13 @@ def summarise(rows, frames, sizes, first, last):
     for e in edge_dev + edge_revs:
         if "pane" not in by_i[e[0]]["affected"]:
             by_i[e[0]]["affected"].append("pane")
+    corner_off = [(r["i"], c["at"], c["dx"], c["dy"], c["score"]) for r in rows for c in r.get("corners", [])
+                  if c["off"]]
+    lost = [r["i"] for r in rows if r.get("lost")]
+    for c in corner_off:
+        by_i[c[0]]["affected"].append("corner")
+    for i in lost:
+        by_i[i]["affected"].append("lost")
     for r in rows:
         r["affected"] = sorted(set(r["affected"]))
         if r.get("app_drew") and r["app_drew"] != r["size"]:
@@ -562,6 +597,10 @@ def summarise(rows, frames, sizes, first, last):
                   "max_dev_pt": max([abs(d[3] - d[4]) for d in edge_dev] or [0]),
                   "reversals": len(edge_revs), "reversal_list": edge_revs[:12],
                   "reproduced": bool(edge_dev or edge_revs)},
+        "corners": {"off_frames": len({c[0] for c in corner_off}), "off": corner_off[:12],
+                    "reproduced": bool(corner_off)},
+        "lost": {"frames": len(lost), "list": lost[:12], "reproduced": bool(lost)},
+        "affected_frames": sum(1 for r in rows if r["affected"]),
     }
 
 
@@ -633,12 +672,14 @@ def headline(s):
             f"{t['reversals']} reversals); stretched {c['stretched_frames']} ({100 * c['stretched_share']:.0f} %, "
             f"max scale dev {c['max_scale_dev']}), sharpness min {c['min_sharpness']}, blur-then-sharpen "
             f"{c['blur_then_sharpen']}; pane edges off {p['deviating_frames']} frames (max {p['max_dev_pt']} pt), "
-            f"{p['reversals']} reversals")
+            f"{p['reversals']} reversals; corners off {s['corners']['off_frames']} frames "
+            f"({s.get('corner_patches', 0)} patches); content lost {s['lost']['frames']} frames; "
+            f"affected {s['affected_frames']}")
 
 
 # ---------------------------------------------------------------- many drags
 
-SYMPTOMS = ("jump", "stretch", "pane")
+SYMPTOMS = ("jump", "stretch", "pane", "corner", "lost")
 
 
 def drag_kind(rec):
@@ -813,7 +854,9 @@ def synth_frame(w, h, text_dx=0, text_dy=0, side=200):
         s = "".join(rnd.choice("abcdefghijklmnop qrstuvw:=()[]{}") for _ in range(rnd.randint(20, 60)))
         d.text((240 + text_dx, 44 + 18 * k + text_dy), s, fill=(210, 210, 200), font=font)
         d.text((14, 44 + 18 * k), s[:14], fill=(190, 190, 190), font=font)
+    d.text((w - 76, 8), "[=] [|] [x]", fill=(220, 220, 220), font=font)
     d.rectangle([0, h - 22, w, h], fill=(0, 110, 190))
+    d.text((10, h - 17), "IDEiL  (x) 0  /!\\ 0  Demo", fill=(240, 240, 240), font=font)
     canvas = Image.new("RGB", (w + 240, h + 120), (255, 0, 255))
     canvas.paste(win, (40, 40))
     return canvas
@@ -822,7 +865,9 @@ def synth_frame(w, h, text_dx=0, text_dy=0, side=200):
 def synth_rec(folder, fault=None, k=None, scale=1):
     """A synthetic right-edge drag (600 -> 760 -> 600 points wide, 8 a frame) in folder, with one
     planted fault at frame number k: 'jump' (the text 3 points right and 2 down), 'stretch' (the next
-    size's frame shown at this size) or 'pane' (the side bar edge 4 points out); a trace.txt with the
+    size's frame shown at this size), 'pane' (the side bar edge 4 points out), 'crop' (the next size's
+    frame shown at this size pinned to the top-left, its right part cut off) or 'lost' (an empty
+    window); a trace.txt with the
     honest layout of every size; with scale 2 the frames are stored at twice the size, as a Retina
     display records them, with a display_config saying so."""
     widths = [600] * 3 + list(range(608, 768, 8)) + list(range(752, 592, -8)) + [600] * 3
@@ -839,6 +884,13 @@ def synth_rec(folder, fault=None, k=None, scale=1):
             im.paste(big, (40, 40))
         elif fault == "pane" and n == k:
             im = synth_frame(w, h, side=204)
+        elif fault == "crop" and n == k:
+            nxt = widths[n] if n < len(widths) else w
+            im = Image.new("RGB", (w + 240, h + 120), (255, 0, 255))
+            im.paste(synth_frame(nxt, h).crop((40, 40, 40 + w, 40 + h)), (40, 40))
+        elif fault == "lost" and n == k:
+            im = Image.new("RGB", (w + 240, h + 120), (255, 0, 255))
+            im.paste(Image.new("RGB", (w, h), (30, 30, 32)), (40, 40))
         else:
             im = synth_frame(w, h)
         full = Image.new("RGB", (1000, h + 120), (255, 0, 255))
@@ -860,21 +912,26 @@ def self_test():
     bad = 0
     with tempfile.TemporaryDirectory(prefix="ideil-flicker-selftest.") as tmp:
         cases = [("clean", None, None, 1), ("jump", "jump", 12, 1), ("stretch", "stretch", 15, 1),
-                 ("pane", "pane", 18, 1), ("jump at a backing scale of 2", "jump", 12, 2)]
+                 ("pane", "pane", 18, 1), ("crop", "corner", 9, 1), ("lost", "lost", 14, 1),
+                 ("jump at a backing scale of 2", "jump", 12, 2)]
         for name, fault, k, scale in cases:
             folder = os.path.join(tmp, name.replace(" ", "-"))
-            synth_rec(folder, fault, k, scale)
+            synth_rec(folder, {"corner": "crop"}.get(fault, fault), k, scale)
             s = measure(folder)
             t, c, p = s["text"], s["scale"], s["panes"]
             got = {"jump": t["reproduced"] and t["reversals"] > 0,
                    "stretch": c["reproduced"] and c["blur_then_sharpen"] > 0,
-                   "pane": p["reproduced"] and p["reversals"] > 0}
+                   "pane": p["reproduced"] and p["reversals"] > 0,
+                   "corner": s["corners"]["reproduced"], "lost": s["lost"]["reproduced"]}
             at = {"jump": [j[0] for j in t["worst"]], "stretch": [w[0] for w in c["worst"]],
-                  "pane": [d[0] for d in p["deviations"]] + [r[0] for r in p["reversal_list"]]}
+                  "pane": [d[0] for d in p["deviations"]] + [r[0] for r in p["reversal_list"]],
+                  "corner": [c[0] for c in s["corners"]["off"]], "lost": s["lost"]["list"]}
             # a stretched frame also moves the text and the edges (that is what the user sees); a text
             # jump or a pane jitter alone must not be taken for anything else
             if fault is None:
-                ok = not any(got.values())
+                ok = not any(got.values()) and s["corner_patches"] >= 2
+            elif fault == "lost":  # an empty frame: nothing to follow, so only the loss is judged
+                ok = got[fault] and k in at[fault]
             elif fault == "stretch":
                 ok = got[fault] and k in at[fault]
             else:

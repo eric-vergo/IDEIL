@@ -537,6 +537,7 @@ c_objects objc
 c_objects objcLean
   -- live frames during a window resize
   | ideil_gui_live_o "ideil_gui_live.m"
+  | ideil_gui_livelayer_o "ideil_gui_livelayer.m"
   -- the idle wait for a Cocoa event, without taking it from the queue
   | ideil_gui_idle_o "ideil_gui_idle.m"
   -- a WKWebView per web tab: show, hide, the event queue, snapshots
@@ -574,7 +575,7 @@ literal of targets, which stops elaborating past 32 entries; the executables' li
 further objects go in here. -/
 target ideil_gui_extra_a pkg : System.FilePath := do
   let os := #[← ideil_gui_imgmem_o.fetch, ← ideil_gui_webview5_o.fetch,
-    ← ideil_gui_live_o.fetch, ← ideil_gui_runq_o.fetch, ← ideil_gui_trace_o.fetch,
+    ← ideil_gui_live_o.fetch, ← ideil_gui_livelayer_o.fetch, ← ideil_gui_runq_o.fetch, ← ideil_gui_trace_o.fetch,
     ← ideil_gui_webq_o.fetch, ← ideil_gui_pace_o.fetch, ← ideil_gui_pointer_o.fetch,
     ← ideil_gui_appear_o.fetch, ← ideil_gui_pxplay_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_gui_extra.a") os
@@ -624,7 +625,7 @@ def guiLinkArgs : IO (Array String) := do
   return #[rl ++ "/lib/libraylib.a", "-F" ++ sdk ++ "/System/Library/Frameworks",
     "-L" ++ sdk ++ "/usr/lib",
     "-framework", "Cocoa", "-framework", "IOKit",
-    "-framework", "OpenGL", "-framework", "CoreVideo", "-framework", "QuartzCore",
+    "-framework", "OpenGL", "-framework", "CoreVideo", "-framework", "QuartzCore", "-framework", "IOSurface",
     "-framework", "CoreGraphics", "-framework", "CoreText", "-framework", "CoreServices",
     "-framework", "Foundation",
     "-framework", "AppKit", "-framework", "UniformTypeIdentifiers", "-framework", "WebKit",
