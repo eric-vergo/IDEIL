@@ -496,17 +496,12 @@ declaration of the solution may use `sorry`; and none may use an axiom beyond `p
 in the project.
 
 The verdict and one row per declaration appear in the panel's *Audit* tab, and a diff of the two
-<<<<<<< HEAD
-files opens. Both files are read from disk first, so the audit never certifies stale text. A pass
-reads "✓ Printed statements match: …": the audit compares the types as Lean prints them, and two
-different terms can print alike, so it is an aid while you write, not a judgement. The judgement
-is `lake comparator`'s, which compares the terms and replays the proofs in a kernel
-({ref "marks"}[What IDEiL's Marks Mean and Do Not Mean]).
-=======
 files opens. Both files are read from disk first, so the audit never certifies stale text, and
 neither file may have errors: the verdict then says "Audit incomplete" with the reason. The answers
-of a file are reused only until another file is saved.
->>>>>>> origin/claude/ideil-research-scope-az6yia
+of a file are reused only until another file is saved. A pass reads "✓ Printed statements match: …":
+the audit compares the types as Lean prints them, and two different terms can print alike, so it is
+an aid while you write, not a judgement. The judgement is `lake comparator`'s, which compares the
+terms and replays the proofs in a kernel ({ref "marks"}[What IDEiL's Marks Mean and Do Not Mean]).
 
 # Engines and Toolchains
 %%%
