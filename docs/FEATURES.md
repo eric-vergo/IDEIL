@@ -753,6 +753,7 @@ and the command row says whether the behaviour is tested.
 | `IDEIL_FAULT` | env | `Engine: QA6-102: a worker without hello is reported (label)` | none | none | none | test hook |
 | `IDEIL_FAULT_HANG_MS` | env | `Engine: QA6-102: a worker without hello is reported (label)` | none | none | none | test hook |
 | `IDEIL_GOALS_DELAY_MS` | env | none | none | none | none | test hook, the test build only (holds the infoview's goals answer back by that many milliseconds, for timing runs) |
+| `IDEIL_KEEP_CRASH_PORTS` | env | none | none | `QA1-01_embedded_stack_overflow_survives`; `QA1-05_external_worker_crash_reported` | none | test hook, the test build only (the programs IDEiL starts keep an inherited crash handler: a test's quiet one answers a deliberate crash, no report) |
 | `IDEIL_STATUS_BAR` | env | none | `StatusBarHidden: setting: the test build's hook keeps it on when the file does not say`; `ProductBuild: product: the status bar is hidden at launch (IDEIL_STATUS_BAR not honoured)` | `148_status_bar_hidden` | `status_bar` | test hook, the test build only (`on`/`off`: whether the status bar shows when the settings file does not say; the suites set `on`) |
 | `IDEIL_GIT` | env | `Unit: U6: disabled (IDEIL_GIT=off) -> no git jobs` | none | `68_git_marks`; `T1_git_stash_refresh` | none | none |
 | `IDEIL_CODICONS` | env | none | `V1Pixel: V1 status ops: no Codicons → the glyphs stay text`; `V1Pixel: V1 status ops: 12 pt text inside the item band` | n.a. (GUI only) | none | `scripts/bundle-app.sh` (ships `codicon.ttf`; WP5-V1) |
