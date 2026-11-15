@@ -32,6 +32,8 @@ shortTitle := "UI.State.Layout"
 tag := "api-Ideil.UI.State.Layout-defs"
 %%%
 
+{apiDecl Ideil.UI.State.webSlim}
+
 {apiDecl Ideil.UI.State.layoutPrefs}
 
 {apiDecl Ideil.UI.State.barShownPx}

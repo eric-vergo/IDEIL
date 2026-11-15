@@ -54,7 +54,13 @@ tag := "api-Ideil.UI.PxPanel-defs"
 
 {apiDecl Ideil.UI.PxPanel.toolbarLeft}
 
+{apiDecl Ideil.UI.PxPanel.moreW}
+
 {apiDecl Ideil.UI.PxPanel.pills}
+
+{apiDecl Ideil.UI.PxPanel.more?}
+
+{apiDecl Ideil.UI.PxPanel.moreItems}
 
 {apiDecl Ideil.UI.PxPanel.emptyOps}
 

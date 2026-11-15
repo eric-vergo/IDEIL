@@ -176,6 +176,7 @@ import Manual.Api.Ideil.UI.State.Math
 import Manual.Api.Ideil.UI.State.Nav
 import Manual.Api.Ideil.UI.State.Problems
 import Manual.Api.Ideil.UI.State.Record
+import Manual.Api.Ideil.UI.State.TabCheck
 import Manual.Api.Ideil.UI.State.TabStrip
 import Manual.Api.Ideil.UI.Terminal
 import Manual.Api.Ideil.UI.TexMath
@@ -444,6 +445,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.State.Problems"}[`Ideil.UI.State.Problems`] — Problems rows and the outline's
   empty text
 * {ref "api-Ideil.UI.State.Record"}[`Ideil.UI.State.Record`] — Editor state record
+* {ref "api-Ideil.UI.State.TabCheck"}[`Ideil.UI.State.TabCheck`] — A Lean tab's check state
 * {ref "api-Ideil.UI.State.TabStrip"}[`Ideil.UI.State.TabStrip`] — Tab strip metrics
 * {ref "api-Ideil.UI.Terminal"}[`Ideil.UI.Terminal`] — Integrated terminal: state and drawing
 * {ref "api-Ideil.UI.TexMath"}[`Ideil.UI.TexMath`] — Rendered math laid out in Lean
@@ -856,6 +858,7 @@ modules, with the title of each module's docstring:
 
 {include 1 Manual.Api.Ideil.UI.State.Record}
 
+{include 1 Manual.Api.Ideil.UI.State.TabCheck}
 
 {include 1 Manual.Api.Ideil.UI.State.TabStrip}
 

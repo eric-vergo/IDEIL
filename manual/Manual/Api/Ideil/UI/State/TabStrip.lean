@@ -52,6 +52,12 @@ tag := "api-Ideil.UI.State.TabStrip-defs"
 
 {apiDecl Ideil.UI.State.pxTabWidth}
 
+{apiDecl Ideil.UI.State.pxTabCheckW}
+
+{apiDecl Ideil.UI.State.pxTabW}
+
+{apiDecl Ideil.UI.State.pxTabWs}
+
 {apiDecl Ideil.UI.State.pxActionCells}
 
 {apiDecl Ideil.UI.State.fitCells}

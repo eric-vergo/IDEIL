@@ -29,6 +29,8 @@ shortTitle := "UI.RunMenu"
 tag := "api-Ideil.UI.RunMenu-defs"
 %%%
 
+{apiDecl Ideil.UI.State.toggleStatusBar}
+
 {apiDecl Ideil.UI.State.showMenu}
 
 {apiDecl Ideil.UI.State.openMenuWith}

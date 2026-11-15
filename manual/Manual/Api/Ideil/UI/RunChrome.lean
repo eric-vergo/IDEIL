@@ -82,3 +82,7 @@ tag := "api-Ideil.UI.RunChrome-defs"
 {apiDecl Ideil.UI.RunChrome.infoClickable}
 
 {apiDecl Ideil.UI.RunChrome.infoKey}
+
+{apiDecl Ideil.UI.RunChrome.panelTabsMore}
+
+{apiDecl Ideil.UI.RunChrome.handle}

@@ -126,6 +126,8 @@ tag := "api-Ideil.UI.Layout.Cells-defs"
 
 {apiDecl Ideil.UI.Layout.cardsTop}
 
+{apiDecl Ideil.UI.Layout.statusTopOf}
+
 {apiDecl Ideil.UI.Layout.cardsBottom}
 
 {apiDecl Ideil.UI.Layout.compose}

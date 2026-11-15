@@ -60,6 +60,8 @@ tag := "api-Ideil.UI.PxTargets-defs"
 
 {apiDecl Ideil.UI.PxTargets.tooltipText}
 
+{apiDecl Ideil.UI.PxTargets.tabCheckTip}
+
 {apiDecl Ideil.UI.PxTargets.tooltip?}
 
 {apiDecl Ideil.UI.PxTargets.tooltipOps}
