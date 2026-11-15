@@ -45,6 +45,11 @@ Checked in the source of Lean 4.35's server (the toolchain's `src/lean/Lean/Serv
   in `Ideil/Engine/External/Nav.lean`). A server that lacks it ("method not found") switches the feature off
   once with a note, as every other request of that client (`Limits.serverLacks`): "Go to Symbol in Workspace
   is not available on Lean v…: its server does not answer workspace/symbol", shown in the picker.
+- **The wait.** The query is asked 200 ms after the last key that changed it (VS Code's delay;
+  `QuickPickState.wsPending`, `QuickPick.wsDelayMs`, `State.wsSync` on keys and ticks); the empty
+  query that starts the index's reading is asked at once. This replaced asking on every key (the
+  owner's decision 108); the key-to-row figures of `docs/status/WP7-FX-FE1b.md` were measured
+  before it and do not include the wait.
 - **Off the main thread.** The bridge runs one search at a time on a dedicated task; keys typed meanwhile are
   answered once, for the newest query. The main thread only re-ranks the rows it has (VS Code's scorer over at
   most 1,000 rows, under 16 ms: the timing unit `WorkspaceSymbols.timing`).

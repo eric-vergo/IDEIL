@@ -73,7 +73,9 @@ to another package's area, and the two have nothing in common but the cadence.
 Measured on a copy of `/tmp/pnt7` (21 queries, key to row drawn, hidden instance, timing lock): before
 median 200 ms, max 226 ms, 5 of 21 over 200 ms (load 13); after median 26 and 34 ms, max 100 and
 108 ms, none over 200 ms (two runs, load 6–7). The longest query is `a`, whose search alone takes
-about 90 ms.
+about 90 ms. These figures were taken before Go to Symbol in Workspace began to wait 200 ms after
+the last key (decision 108): a key-to-row time now includes that wait; they were not measured
+again.
 
 ## 4. The wheel during a selection drag
 
