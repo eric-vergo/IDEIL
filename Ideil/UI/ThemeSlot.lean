@@ -304,6 +304,12 @@ inductive ThemeSlot where
   | pickerGroup
   /-- The separator line between the groups of a quick pick, in the GUI. -/
   | pickerGroupBorder
+  /-- The restricted-mode banner: its text, its button and its fill (`banner.foreground`,
+  `banner.background`); default, the list's active selection. -/
+  | banner
+  /-- The restricted-mode banner's shield icon (`banner.iconForeground`); default, the banner's
+  text colour. -/
+  | bannerIcon
   -- Infoview
   /-- The goal text in the infoview. -/
   | infoGoal
@@ -457,7 +463,7 @@ def all : Array ThemeSlot := #[
   .suggestHighlight, .hover, .hoverBorder, .notification, .notificationBorder, .notificationHeader,
   .peekBorder, .peekTitle, .peekEditorBg, .peekResult, .peekMatchBg, .titleBar, .titleBarBorder,
   .commandBarBorder, .editorGroupBorder, .iconFg, .toolbarHoverBg, .sashHover, .pickerGroup,
-  .pickerGroupBorder,
+  .pickerGroupBorder, .banner, .bannerIcon,
   .infoGoal, .infoHyp, .infoTurnstile, .infoCase, .infoStale,
   .panelHeader, .panelSel, .panelError, .panelEdge, .findEdge, .progress, .panel, .panelBorder,
   .panelTitleInactive,
@@ -605,6 +611,8 @@ def group : ThemeSlot → String
   | .sashHover => "Chrome"
   | .pickerGroup => "Chrome"
   | .pickerGroupBorder => "Chrome"
+  | .banner => "Chrome"
+  | .bannerIcon => "Chrome"
   | .infoGoal => "Infoview"
   | .infoHyp => "Infoview"
   | .infoTurnstile => "Infoview"
@@ -796,6 +804,8 @@ def key : ThemeSlot → String
   | .sashHover => "chrome.sashHover"
   | .pickerGroup => "chrome.pickerGroup"
   | .pickerGroupBorder => "chrome.pickerGroupBorder"
+  | .banner => "chrome.banner"
+  | .bannerIcon => "chrome.bannerIcon"
   | .infoGoal => "infoview.goal"
   | .infoHyp => "infoview.hyp"
   | .infoTurnstile => "infoview.turnstile"
@@ -1163,6 +1173,8 @@ def info : ThemeSlot → Info
   | .sashHover => ⟨.workbench, "Borders", .mark, [.titleBar], g⟩
   | .pickerGroup => ⟨.widgets, "Popups and quick pick", .text, [.popup], g⟩
   | .pickerGroupBorder => ⟨.widgets, "Popups and quick pick", .mark, [.popup], g⟩
+  | .banner => ⟨.workbench, "Title and command bar", .textFill, [.banner], gct⟩
+  | .bannerIcon => ⟨.workbench, "Title and command bar", .mark, [.banner], g⟩
   -- Infoview
   | .infoGoal => ⟨.infoPanel, "Infoview", .text, [.editor], g⟩
   | .infoHyp => ⟨.infoPanel, "Infoview", .text, [.editor], g⟩

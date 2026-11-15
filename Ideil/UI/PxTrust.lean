@@ -13,9 +13,10 @@ import Ideil.Core.Color
 VS Code's banner part (26 points under the title bar, across the window: `PxLayout.banner`) for
 IDEiL's workspace trust (`Ideil.UI.Banner`): the `shield` codicon and the notice at the left in 12
 point text, a **Trust…** button and the `×` (`close`) at the right. The colours are VS Code's banner
-colours, whose defaults follow the list's active selection (`banner.background` is
-`list.activeSelectionBackground`, `banner.foreground` is `list.activeSelectionForeground`): the pair
-the theme designer's Check page measures for that slot (`colors`). Each control stands for its cells
+colours, the theme's `banner` and `bannerIcon` slots (`banner.background`, `banner.foreground`,
+`banner.iconForeground`), whose defaults follow the list's active selection
+(`list.activeSelectionBackground`, `list.activeSelectionForeground`): the pair the theme designer's
+Check page measures for that slot (`colors`). Each control stands for its cells
 of the banner row (`Banner.cols`), so the cell rule (`State.trustBannerMouse`) handles a press in
 either front end; the rest of the band stands for no control. The controls are named targets:
 `banner.trust`, `banner.close`.
@@ -42,30 +43,9 @@ def cellOf (l : Layout) : Target → Nat × Nat
   | .trust => let (tx, _, _) := Banner.cols l.banner; (tx, l.banner.y)
   | .close => let (_, _, cx) := Banner.cols l.banner; (cx, l.banner.y)
 
-/-- An explicit colour's 8-bit value (`none` for the default and the ANSI colours). -/
-private def rgb? : Color → Option Core.Color.Rgb
-  | .rgb r g b => some ⟨r, g, b⟩
-  | _ => none
-
-/-- The contrast the banner's text needs on its background: WCAG's 4.5:1 for text. -/
-def minContrast : Float := 4.5
-
-/-- The banner's background and foreground in theme `th`: the list's active selection, as VS
-Code's banner (a theme that leaves that background default gets the accent). The foreground is the
-selection's own when it reaches `minContrast` on that background, else white or black, whichever
-contrasts more, so the text stays readable in any theme. -/
-def colors (th : Theme) : Color × Color :=
-  let accent := match th.accent.fg with | .default => th.tabUnderline | c => c
-  let bg := th.bgOr .listActiveSel accent
-  let fg := th.fgOr .listActiveSel th.editor.fg
-  match rgb? bg with
-  | none => (bg, fg)
-  | some b =>
-    if (rgb? fg).any (Core.Color.contrast · b ≥ minContrast) then (bg, fg)
-    else if Core.Color.contrast Core.Color.Rgb.white b ≥
-        Core.Color.contrast Core.Color.Rgb.black b then
-      (bg, .rgb 255 255 255)
-    else (bg, .rgb 0 0 0)
+/-- The banner's background and foreground in theme `th` (`Banner.colors`): the `banner` slot, whose
+defaults are the list's active selection's colours, with the readable fallback. -/
+def colors (th : Theme) : Color × Color := Banner.colors th
 
 /-- The **Trust…** button's width in points for metrics `m`. -/
 def trustW (m : UiMetrics) : Nat := m.widthPt 12 400 Banner.trustLabel + 16
@@ -106,7 +86,7 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let ty := b.y + (b.h - min b.h (m.lineBox 12)) / 2
   let mut x := b.x + 12
   if m.icons then
-    out := out.push (.icon cpShield x (b.y + (b.h - min b.h 16) / 2) 16 fg)
+    out := out.push (.icon cpShield x (b.y + (b.h - min b.h 16) / 2) 16 (Banner.iconColor th))
     x := x + 22
   let room := tb.x - min tb.x (x + 12)
   let txt := m.ellipsize 12 400 (Banner.text s.trust.bannerSubjects) room

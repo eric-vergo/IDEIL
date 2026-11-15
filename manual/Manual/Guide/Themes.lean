@@ -14,7 +14,7 @@ tag := "themes"
 htmlSplit := .never
 %%%
 
-IDEiL's colours come from a *theme*: a style for each of its 188 colour roles, from the syntax
+IDEiL's colours come from a *theme*: a style for each of its 190 colour roles, from the syntax
 colours of Lean to the selection, the status bar and the terminal's sixteen colours. It ships the
 themes of VS Code — Dark 2026, its current default, among them — so the window looks the way a VS
 Code user expects, and it has an editor for making your own. A theme applies at once to every tab
@@ -146,6 +146,12 @@ What is read:
   is used (`keyword.control` for keywords, `support.function` for functions);
 * `include`, the base theme a file extends, when it is a `.json` file in the theme's own folder or
   below it, at most four files deep.
+* `banner.background`, `banner.foreground` and `banner.iconForeground`, the colours of the banner
+  that says a folder is in restricted mode. A theme that sets none of them (every built-in theme)
+  shows the banner in the colours of the list's active selection, as VS Code does; a text colour
+  that is too faint on the banner's background (below 4.5:1) is replaced by white or black, an
+  icon colour below 3:1 by the text's. The designer's Workbench page lists the two roles
+  (`chrome.banner`, `chrome.bannerIcon`) and its Check page measures the banner's pair.
 
 A theme file is only data: nothing in it is run. IDEiL refuses an `include` that leads outside the
 theme's folder (an absolute path, `..`, a link), a file over 2 MiB and a file nested too deeply,

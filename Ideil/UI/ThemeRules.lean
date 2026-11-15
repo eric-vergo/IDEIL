@@ -8,7 +8,7 @@ import Ideil.UI.ThemeSpec
 /-!
 # Theme rules
 
-The written rule behind every one of the 188 theme slots: how its foreground and background follow
+The written rule behind every one of the 190 theme slots: how its foreground and background follow
 from a few seed colours and controls, and which contrast target each colour is solved for. A recipe
 (`Ideil/UI/ThemeRecipe.lean`) holds the seeds; `ThemeRecipe.derive` evaluates these rules into a
 full `ThemeSpec`, in the dark or the light mode.
@@ -33,7 +33,7 @@ surface `ThemeSlot.surfaces` lists) and the per-page count of those below their 
 ## Main definitions
 
 * `ThemeMode`, `Seed`, `Contrast`, `Step`, `Tier`, `Ch`, `Rule`, `SlotRule`.
-* `rule`: the 188-row table. `Seed.anchor`: the slot that shows a seed as it is.
+* `rule`: the 190-row table. `Seed.anchor`: the slot that shows a seed as it is.
 * `Rule.carries`, `Rule.seedsVia`, `chanSeeds`, `linkDepth`: what a rule reads.
 * `Pair`, `declaredPairs`, `failures`, `failuresOnTab`.
 
@@ -529,6 +529,8 @@ def rule : ThemeSlot → SlotRule
   | .sashHover => sd .accent .mark
   | .pickerGroup => tx .text
   | .pickerGroupBorder => mk
+  | .banner => { fg := .link .listActiveSel .fg, bg := .link .listActiveSel .bg }
+  | .bannerIcon => fgOf .banner
   -- Infoview
   | .infoGoal => fgOf .editor
   | .infoHyp => sd .warning .syntax

@@ -472,6 +472,8 @@ def reachExceptions : Array (ThemeSlot × Array ThemeSlot.FrontEnd × Bool × St
     (.breadcrumbFocusFg, gui, false, "focused breadcrumbs"),
     (.listActiveSel, gui, false, "the selected row of a focused panel list"),
     -- states no scene is in
+    (.banner, all, false, "the restricted-mode banner: no scene shows it"),
+    (.bannerIcon, gui, false, "the restricted-mode banner's shield"),
     (.semProperty, all, false, "a semantic token from the engine"),
     (.success, all, false, "a successful check's mark"),
     (.infoStale, all, false, "a stale infoview"),

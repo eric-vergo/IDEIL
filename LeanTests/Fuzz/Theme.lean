@@ -112,7 +112,7 @@ private def fetched (t : String) : Array String :=
 /-- The import never panics; its error is one clean line; a theme has every slot and counts
 that add up; it asks only for paths inside the folder; export then import is the identity. -/
 private def themeImport : Target := .pure "theme-import"
-  ("ThemeImport.ofTexts: total; one clean error line; 188 slots and counts that add up; " ++
+  ("ThemeImport.ofTexts: total; one clean error line; 190 slots and counts that add up; " ++
     "includes only inside the folder, at most 4; export then import gives the same theme")
   (weight := 1) themeGen fun b =>
     let t := text b

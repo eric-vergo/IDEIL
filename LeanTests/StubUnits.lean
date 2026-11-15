@@ -13,6 +13,7 @@ import LeanTests.B6Scratch
 import LeanTests.B7Ready
 import LeanTests.B8Web
 import LeanTests.B9Fresh
+import LeanTests.BannerSlots
 import LeanTests.Books
 import LeanTests.BuildVerify
 import LeanTests.C1Lang
@@ -422,6 +423,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.ListSliders.run ck  -- one list slider model: quick pick, Library page, designer list
   LeanTests.DialogLayout.run ck  -- every pixel dialog's body wrapped whole, at both window sizes
   LeanTests.EngineItemSwitch.run ck  -- the engine item in the tick of a tab switch
+  LeanTests.BannerSlots.run ck  -- the restricted-mode banner reads an imported theme's banner keys
   LeanTests.TestEntryPoints.run ck  -- every test module's run / timing is run by a gate
 
 end LeanTests.StubUnits

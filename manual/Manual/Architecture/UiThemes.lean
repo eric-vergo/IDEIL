@@ -20,7 +20,7 @@ htmlSplit := .never
 %%%
 
 Every colour IDEiL draws comes from one value in the state, the theme. A theme is data: a style for
-each of 188 named *slots*, which can be written to a text file, edited in a tab, generated from VS
+each of 190 named *slots*, which can be written to a text file, edited in a tab, generated from VS
 Code's own themes, and turned into the record the views draw with. This chapter describes the
 three layers — the record, the slots and specs, the generated VS Code tables — and the theme editor;
 the User Guide's {ref "themes"}[Themes] chapter describes them from the user's side.
@@ -255,7 +255,13 @@ trailing commas, refuses nesting deeper than 64 levels and reads a long number, 
 exponent, as 0 before the JSON parser sees it. A colour with alpha is blended with
 `ThemeVsCode.blend` over the slot's surface, as the presets are; a token slot takes the best
 `tokenColors` rule for its scope stack under VS Code's TextMate ordering, then its fallbacks; a key
-the file leaves unset leaves the slot `.default`. The counts it reports are
+the file leaves unset leaves the slot `.default`. The restricted-mode banner's keys
+(`banner.background`, `banner.foreground`, `banner.iconForeground`) map to the slots `banner` and
+`bannerIcon`, which VS Code's presets leave default (IDEiL's two themes link them to the list
+selection): {name}`Ideil.UI.Banner.colors` then follows the list's active selection, as VS Code's
+registry defaults do, and in every case keeps the notice readable (4.5:1, white or black
+otherwise); {name}`Ideil.UI.Banner.iconColor` and {name}`Ideil.UI.Banner.style` give the shield's
+colour (3:1) and the terminal UI's style. The counts it reports are
 {name}`Ideil.UI.ThemeImportReport`.
 
 The import runs as a job (`AppJob.importTheme`); its answer starts the theme designer's preview

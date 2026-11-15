@@ -810,6 +810,12 @@ SLOTS = [
     ("sashHover", "sash.hoverBorder", "", "", SB, True),
     ("pickerGroup", "pickerGroup.foreground", "", "", QI, True),
     ("pickerGroupBorder", "pickerGroup.border", "", "", QI, True),
+    # The restricted-mode banner: VS Code's presets leave these to the registry defaults, which
+    # are the list's active selection (and `editorInfo.foreground` for the icon); the snapshot
+    # has no value for them (OPTIONAL_KEYS), so the presets leave the slots unset and the
+    # painters follow the list selection, the same colours.
+    ("banner", "banner.foreground", "banner.background", "", "banner.background", True),
+    ("bannerIcon", "banner.iconForeground", "", "", "banner.background", True),
     # Infoview (the Lean infoview is drawn with the editor's colours)
     # round 5 V6: the names, the turnstile and the case labels in the Lean 4 extension's colours
     # (`lean4.infoView.*`, the infoview's `.goal-hyp` / `.goal-vdash` / `.goal-case` CSS)
@@ -874,7 +880,14 @@ NULL_FALLBACK = {
     "breadcrumb.background": "editor.background",
     "sideBarSectionHeader.background": "sideBar.background",
     "commandCenter.background": "titleBar.activeBackground",
+    "banner.background": "list.activeSelectionBackground",
+    "banner.foreground": "list.activeSelectionForeground",
+    "banner.iconForeground": "editorInfo.foreground",
 }
+
+# Keys the vendored snapshot may lack: a preset that does not set them leaves their slots unset
+# (`rows_of`); an imported theme that sets them gets them (the importer reads every mapped key).
+OPTIONAL_KEYS = {"banner.background", "banner.foreground", "banner.iconForeground"}
 
 
 # The importer's fallbacks for a token slot (Ideil/Project/ThemeImport.lean): scope stacks tried in
@@ -1036,6 +1049,8 @@ def rows_of(pre, slots=SLOTS):
         ExtractError when the snapshot lacks the key.
         """
         if not k:
+            return "", ""
+        if k not in ks and k in OPTIONAL_KEYS:
             return "", ""
         if k not in ks:
             raise ExtractError(f"the snapshot has no key {k} (preset {pre['file']}): run --refresh")
