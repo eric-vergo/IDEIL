@@ -8,6 +8,7 @@ import Manual.Guide.Overview
 import Manual.Guide.GettingStarted
 import Manual.Guide.Window
 import Manual.Guide.Files
+import Manual.Guide.HostileProjects
 import Manual.Guide.Editing
 import Manual.Guide.Search
 import Manual.Guide.Lean
@@ -78,6 +79,8 @@ terminal does not behave.
 {include 1 Manual.Guide.Window}
 
 {include 1 Manual.Guide.Files}
+
+{include 1 Manual.Guide.HostileProjects}
 
 {include 1 Manual.Guide.Editing}
 

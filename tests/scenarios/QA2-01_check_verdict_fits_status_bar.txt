@@ -9,5 +9,5 @@ write $TMP/Basic.lean theorem t : 1 = 1 := sorry\n
 open $TMP/Basic.lean 80x24
 expect_row -1 embedded ✓
 key C-s
-expect_row -1 \| check: not re-checked\s*$
-expect check: not re-checked: the file uses sorry
+expect_row -1 \| check: skipped\s*$
+expect check: skipped: the file uses sorry

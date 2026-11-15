@@ -15,7 +15,8 @@ htmlSplit := .never
 %%%
 
 When the folder is a git repository, IDEiL shows what changed since the last commit: in the
-Explorer, in the editor's gutter and in the status bar, and it offers the everyday git commands
+Explorer, in the editor's gutter and in the status bar when it is shown, and it offers the everyday
+git commands
 and side-by-side diffs. It runs your `git` in the background, never while you type, and without
 taking git's index lock, so a `git` command of your own in the terminal is never blocked. Without
 git, or outside a repository, these features stay out of the way.
@@ -49,7 +50,8 @@ tag := "git-marks"
 
 : In the status bar and the activity bar
 
-  The branch (`⑂ main`), and the number of changed files as the Source Control button's badge.
+  The branch (`⑂ main`) in the status bar, or with the bar hidden in the Source Control button's
+  hover, and the number of changed files as that button's badge.
 
 The marks are refreshed when you save, when the window comes back to the front, on {cmd}[Sidebar:
 Refresh], on
@@ -60,7 +62,8 @@ Refresh], on
 tag := "git-commands"
 %%%
 
-The {menu}[Git] menu, the Source Control button and a click on the branch in the status bar offer:
+The {menu}[Git] menu, the Source Control button and a click on the branch in the status bar (when
+it is shown) offer:
 
 : {menu}[Commit…] — {cmd}[Git: Commit…]
 

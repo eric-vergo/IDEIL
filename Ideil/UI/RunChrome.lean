@@ -341,7 +341,7 @@ def mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mous
     | some .engine => some (run .restartEngine s)
     | some .kernel | some .check =>
       some
-        (s.showMenu (ContextMenu.forStatusKernel s.kernelLabel s.checkLabel s.isGui) m.col m.row
+        (s.showMenu (ContextMenu.forStatusKernel s.kernelLabel (checkShown s) s.isGui) m.col m.row
           .status, #[])
     | some .fixes => some (run .quickFix s)
     | some .help => some (run .palette s)

@@ -125,7 +125,7 @@ tag := "marks-editor"
 * * `check: con-leche ✓ 3066`
   * the checker accepted the file's declarations and what they use: 3066 declarations
   * that the imports it did not need were checked
-* * `check: not re-checked: the file uses sorry`
+* * `check: skipped: the file uses sorry`
   * the checker gives no verdict on a file with a `sorry`, so nothing was re-checked
   * that the proofs without `sorry` in the file are wrong
 * * `kernel: NONE`

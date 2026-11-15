@@ -403,10 +403,11 @@ namespace Comparator
 def waitCapMs : Nat := 60000
 
 /-- Why the two answers cannot give a verdict (`none`: compare them). A ✓
-needs a non-empty Challenge and a Solution that elaborated without errors. -/
+needs a non-empty Challenge and a Solution, both elaborated without errors. -/
 def incomplete? (chal sol : AuditCacheEntry) : Option String :=
   if !chal.ready then some "engine answered nothing for Challenge.lean (still elaborating?)"
   else if chal.decls.isEmpty then some "Challenge.lean has no declarations"
+  else if chal.errors > 0 then some s!"Challenge.lean has errors: {chal.errors}"
   else if !sol.ready then some "engine answered nothing for Solution.lean (still elaborating?)"
   else if sol.errors > 0 then some s!"Solution.lean has errors: {sol.errors}"
   else none

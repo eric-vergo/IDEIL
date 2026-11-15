@@ -894,11 +894,15 @@ def run (a : SpawnArgs) (timeoutMs? : Option Nat := none) (pollMs : Nat := 10) :
   let err := match ← IO.wait errT with | .ok s => s | .error _ => ""
   return some { exitCode := code, stdout := out, stderr := err }
 
+/-- `pgrep` by full path on macOS (never one that `PATH` or the working directory, an opened
+folder, could name); by name elsewhere. -/
+def pgrepCmd : String := if System.Platform.isOSX then "/usr/bin/pgrep" else "pgrep"
+
 /-- The descendants of process `pid` (`pgrep -P`, children before their own
 children, at most `depth` levels); empty when `pgrep` is missing or fails. -/
 partial def descendants (pid : Nat) (depth : Nat := 6) : IO (Array Nat) := do
   if depth == 0 then return #[]
-  let o? ← try run { cmd := "pgrep", args := #["-P", toString pid] } (some 2000)
+  let o? ← try run { cmd := pgrepCmd, args := #["-P", toString pid] } (some 2000)
     catch _ => pure none
   let some o := o? | return #[]
   let kids := ((o.stdout.splitOn "\n").filterMap (·.trimAscii.toString.toNat?)).toArray
@@ -922,7 +926,7 @@ partial def stopTree (pid : Nat) (depth : Nat := 6) : IO (Array Nat) := do
   -- the process is stopped, so its children stay as they are: `pgrep` may take its time (a
   -- loaded machine took more than 2 s), and one that did not answer is asked once more
   let ask : IO (Option Output) :=
-    try run { cmd := "pgrep", args := #["-P", toString pid] } (some 30000) catch _ => pure none
+    try run { cmd := pgrepCmd, args := #["-P", toString pid] } (some 30000) catch _ => pure none
   let o? ← match ← ask with
     | some o => pure (some o)
     | none => ask

@@ -207,11 +207,15 @@ While the bar is hidden, nothing it showed is lost:
   still running, an error mark (and the name in the error colour) when a kernel or the re-check
   rejected it, an unverified mark in the warning colour when it was not checked by a kernel (the
   kernel check switched off, the re-check declined or ended without a verdict), a slashed circle
-  when its engine stopped, a shield in restricted mode, and a lock on a read-only file. A tab never
-  shows `✓` for something the bar would have qualified. Resting the pointer on the tab shows the
+  when its engine stopped, a shield in restricted mode, a history mark (`?` in the terminal UI)
+  when its text changed after its last check while it was not shown (Replace in Files, a reload
+  from disk; it is checked when you show it), and a lock on a read-only file. Each tab says what
+  the engine reported of that file and of its text as it is now: `✓` only for a check of its
+  current text, never for another file's or an earlier version's, and never for something the bar
+  would have qualified. Resting the pointer on the tab shows the
   state in words with the engine, kernel and checker items and the engine's workers and their
   memory. In the terminal UI the tab bar shows the same marks (`⊗2`, `K✗`, `⚠1`, `K⟳`, `K-`, `✓`,
-  `⟳`, `✗`, `⊘`, `RO`), and with one file the message line shows the mark beside the {kbd}[F1]
+  `⟳`, `?`, `✗`, `⊘`, `RO`), and with one file the message line shows the mark beside the {kbd}[F1]
   hint.
 * Messages appear as notifications at the lower right (on the message line in the terminal UI). A
   build says when it starts and ends; a search in files that ends while its results are not shown

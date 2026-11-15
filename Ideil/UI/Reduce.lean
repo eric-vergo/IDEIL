@@ -147,6 +147,7 @@ def edit (s : State) (f : Buffer → Buffer) (kind : EditKind := .other) : State
     let hlDiff := if sameLines d.hl.snap d.buf.lines then some diff else none
     { d with buf := b, undo := d.undo.recordGrouped d.buf diff b.cur kind now,
              doc := { d.doc with dirty }, savedLines, diagnostics, anchor := none,
+             declFresh := d.declFresh.map (min diff.pre),
              hl := d.hl.invalidateFrom b.lines hlDiff },
    #[.docChanged])
 
@@ -332,6 +333,12 @@ def closeTab (s : State) (i : Nat) : State × Array Cmd :=
 def normalizePaste (t : String) : String :=
   (t.replace "\r\n" "\n").replace "\r" "\n"
 
+/-- `d`'s `declFresh` after its text became `b`: at most their common prefix. -/
+def freshAfter (d : EditorDoc) (b : Buffer) : Option Nat :=
+  d.declFresh.map fun n =>
+    let m := min n (min d.buf.lines.size b.lines.size)
+    LineDiff.preFrom d.buf.lines b.lines m 0
+
 /-- Undo the last edit group of the active document (its dirty flag follows the saved text);
 `Nothing to undo` when there is none. -/
 def doUndo (s : State) : State × Array Cmd :=
@@ -339,7 +346,8 @@ def doUndo (s : State) : State × Array Cmd :=
   | some (u, b) =>
     (s.modifyDoc fun d =>
       let (dirty, savedLines) := dirtyAfter d b
-      { d with buf := b, undo := u, doc := { d.doc with dirty }, savedLines, anchor := none },
+      { d with buf := b, undo := u, doc := { d.doc with dirty }, savedLines, anchor := none,
+               declFresh := freshAfter d b },
      #[.docChanged])
   | none => s.say "Nothing to undo"
 
@@ -350,7 +358,8 @@ def doRedo (s : State) : State × Array Cmd :=
   | some (u, b) =>
     (s.modifyDoc fun d =>
       let (dirty, savedLines) := dirtyAfter d b
-      { d with buf := b, undo := u, doc := { d.doc with dirty }, savedLines, anchor := none },
+      { d with buf := b, undo := u, doc := { d.doc with dirty }, savedLines, anchor := none,
+               declFresh := freshAfter d b },
      #[.docChanged])
   | none => s.say "Nothing to redo"
 
@@ -951,6 +960,9 @@ def markSaved (s : State) (doc : Document) : State :=
     let ro := FileTree.readOnlyUnder s.tree.root abs
     s.modifyDoc fun d => { d with readOnly := ro, roByWorkspace := ro }
   let s := s.modifyDoc fun d => { d with restored := none }
+  -- the Comparator's kept answers of other files may name what this file defined: they describe
+  -- an earlier state of the project, so the next audit asks again (an answer still awaited stays)
+  let s := { s with auditCache := s.auditCache.filter fun e => !e.ready || e.path == doc.path }
   let s := { (s.setDoc doc).setOverwriteArmed false with
     message := s!"Saved {doc.displayName} ({n} line{if n == 1 then "" else "s"})" }
   -- saving lakefile / manifest / toolchain changes the engine's search path

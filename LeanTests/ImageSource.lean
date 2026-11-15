@@ -97,6 +97,14 @@ def run (check : Check) : IO Unit := do
   let info? := (← probeImage (site / rel)).toOption
   ck "shell: a listed image is verified"
     ((info?.bind (·.source)).map (·.verdict) == some ManifestVerdict.verified) s!"{repr info?}"
+  -- inside a workspace below the manifest's folder: nothing above the workspace is read
+  let inner := (← probeImage (site / rel) (root := (site / "Example").toString)).toOption
+  ck "shell: the manifest lookup stops at the workspace folder (one above it is not read)"
+    ((inner.bind (·.source)).map (·.verdict) == some ManifestVerdict.noManifest)
+    s!"{repr (inner.bind (·.source))}"
+  let atTop := (← probeImage (site / rel) (root := site.toString)).toOption
+  ck "shell: a manifest at the workspace's top is read"
+    ((atTop.bind (·.source)).map (·.verdict) == some ManifestVerdict.verified)
   IO.FS.writeBinFile (site / rel) (setByte png (png.size - 20) 1)
   let info? := (← probeImage (site / rel)).toOption
   ck "shell: a changed image is stale"
@@ -107,6 +115,17 @@ def run (check : Check) : IO Unit := do
     ((info?.bind (·.source)).map (·.verdict) == some ManifestVerdict.noManifest)
   let info? := (← probeImage "tests/fixtures/img/a.png").toOption
   ck "shell: an ordinary PNG has no record" (info?.isSome && (info?.bind (·.source)).isNone)
+  -- opening an image whose tab is open reads it again: the verdict is of the file as it is now
+  let s0 : State := {}
+  let (s1, _) := s0.openImageChecking (site / rel) 1
+  let (s2, _) := s1.imageProbedMsg 1 (site / rel)
+    (some { w := 1, h := 1, format := "PNG", source := none }) ""
+  let (s3, _) := s2.openImageChecking (site / rel) 2
+  let waits := s3.docs.any fun d => match d.kind with
+    | .image i => i.checking == some 2
+    | _ => false
+  ck "shell: opening an image that has a tab reads it again (its verdict is current)"
+    (s3.docs.size == s2.docs.size && waits) s!"{s3.docs.size}"
   IO.FS.removeDirAll tmp
   -- 3. hostile files
   ck "hostile: a built PNG with the fields is read" ((ImageSource.read? (pngWith good)).isSome)

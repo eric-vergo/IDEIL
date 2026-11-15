@@ -279,8 +279,9 @@ structure Shared where
   /-- A verified re-check is in flight. -/
   checkBusy : IO.Ref Bool
   /-- Label of the last finished check, taken by `poll`, with the path of the document it
-  checked (a check finishing after a tab switch is dropped). -/
-  checkAnswer : IO.Ref (Option (System.FilePath × String × CheckRun))
+  checked and the op epoch it ran at (a check finishing after a tab switch is dropped; one of an
+  older epoch is not the current version's verdict). -/
+  checkAnswer : IO.Ref (Option (System.FilePath × Nat × String × CheckRun))
   /-- A lean4lean replay is in flight. -/
   routeBusy : IO.Ref Bool
   /-- Set when the supervised worker was replaced while a check ran (the request failed):

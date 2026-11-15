@@ -97,7 +97,7 @@ class KernelUI(unittest.TestCase):
         app = self.open("sorry.lean")
         self.wait_status(app, self.ENGINE + " ✓", 30)
         app.send_keys("<C-s>")
-        bar = self.wait_status(app, "check: not re-checked", 15)
+        bar = self.wait_status(app, "check: skipped", 15)
         self.assertNotIn("not implemented yet", bar)
 
     def test_kernel_lean4lean(self):

@@ -186,7 +186,7 @@ def declinedForSorry (reason : String) : Bool :=
 /-- The badge of a file the checker declined because it uses `sorry`. The checker's own words
 ("not implemented yet: use of the sorryAx axiom") read as a limit of the checker; what the user
 needs to know is that nothing was re-checked, and why. -/
-def sorryLabel : String := "check: not re-checked: the file uses sorry"
+def sorryLabel : String := "check: skipped: the file uses sorry"
 
 /-- The status-bar badge. It says what the checker did: `✓` with a count when it accepted that
 many declarations, and for a decline that nothing was re-checked. -/

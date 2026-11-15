@@ -88,6 +88,8 @@ tag := "api-Ideil.Project.Scaffold-defs"
 
 {apiDecl Ideil.Project.Scaffold.nodeOf}
 
+{apiDecl Ideil.Project.Scaffold.projectRootOption}
+
 {apiDecl Ideil.Project.Scaffold.headerOf}
 
 {apiDecl Ideil.Project.Scaffold.File}

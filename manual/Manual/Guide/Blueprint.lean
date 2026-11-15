@@ -35,7 +35,8 @@ tag := "blueprint-open"
 %%%
 
 {cmd}[Blueprint: Open] ({menu}[Blueprint ▸ Open], or the Blueprint button of the activity bar, or a
-click on the status bar's `▤ blueprint`) shows the project's blueprint in a web tab:
+click on the status bar's `▤ blueprint` when the bar is shown) shows the project's blueprint in a
+web tab:
 
 * if the site has been built and is up to date, it opens at once, without running Lake or
   `vbp` at all;
@@ -73,7 +74,9 @@ dependency's version), the lakefiles, the generator, and every Lean file of the 
 blueprint imports, one fingerprint per chapter. Comparing the fingerprint with the one the site was
 built from says whether the site is *fresh* or *stale*, and which chapters changed; for an
 unchanged project the check reads no file at all. The status bar's blueprint item shows the result:
-`fresh`, `stale: Cayley, Main` (the chapters that changed), or `building`.
+`fresh`, `stale: Cayley, Main` (the chapters that changed), or `building`; with the bar hidden, a
+stale site puts the number of stale chapters on the Blueprint button of the activity bar, whose
+hover says the state, and no badge means the check found nothing stale.
 
 : Rebuild on save
 

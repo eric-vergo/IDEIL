@@ -16,7 +16,7 @@ The wording of the displays that say something was checked, pinned to the state 
 (`docs/decisions/WP8-R8-X5-what-proved-means.md`):
 
 1. **The re-check's label.** A checker that declines a file because it uses `sorry` is shown as
-   "not re-checked: the file uses sorry", never as the checker's own "not implemented yet"; any
+   "skipped: the file uses sorry", never as the checker's own "not implemented yet"; any
    other decline keeps its reason; an accept names the checker and its count. The bar cuts the
    label to its verdict, and the full text replaces "Saved …" once.
 2. **Create from Code.** A declaration without a statement or a docstring gets an empty statement,
@@ -42,7 +42,7 @@ def labelChecks (check : Check) : IO Unit := do
       Ideil.Kernel.Verify.Verdict := { outcome, reason, accepted := 26, ms := 70 }
   let sorryReason := "not implemented yet: use of the sorryAx axiom in value of bad"
   check "check label: a file with sorry says nothing was re-checked, and why"
-    ((v .declined sorryReason).label == "check: not re-checked: the file uses sorry" &&
+    ((v .declined sorryReason).label == "check: skipped: the file uses sorry" &&
       ((v .declined sorryReason).label.splitOn "not implemented").length == 1)
     (v .declined sorryReason).label
   check "check label: another decline keeps the checker's reason"
@@ -57,7 +57,7 @@ def labelChecks (check : Check) : IO Unit := do
         "check: off")
     ""
   check "check label: the bar keeps the verdict of the sorry label"
-    (compactCheck Ideil.Kernel.Verify.sorryLabel == "check: not re-checked")
+    (compactCheck Ideil.Kernel.Verify.sorryLabel == "check: skipped")
     (compactCheck Ideil.Kernel.Verify.sorryLabel)
   let s0 := base
   let saved := { s0 with message := "Saved a.lean (1 line)" }.applyEngineUpdate

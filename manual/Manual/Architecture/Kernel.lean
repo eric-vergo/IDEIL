@@ -38,8 +38,7 @@ declarations. The kernel route replays the file's own constants, starting from t
 environment as the `.olean` files give it. The re-check exports the file's own constants together
 with everything they use, directly or indirectly, so the checker sees those declarations of the
 imports too (a few thousand for a typical Mathlib file), but not the rest of the imports. What
-each establishes, what it trusts and how it can be wrong is set out in
-`docs/decisions/WP8-R8-X5-what-proved-means.md`; the user's version is
+each establishes and what it takes on trust is set out for users in
 {ref "marks"}[What IDEiL's Marks Mean and Do Not Mean].
 
 # The Kernel Route
@@ -87,7 +86,7 @@ a checker on it:
 : `con-leche --verified --jobs=2 FILE` (the default)
 
   Exit 0 accepts, 1 rejects, 2 declines (for instance a proof that uses `sorryAx`), 3 is an error.
-  A decline for `sorryAx` is shown as "not re-checked: the file uses sorry"
+  A decline for `sorryAx` is shown as "skipped: the file uses sorry"
   ({name}`Ideil.Kernel.Verify.sorryLabel`), since the checker's own reason reads as a limit of
   the checker.
 
@@ -115,7 +114,7 @@ open Ideil.Kernel in
 
 ```leanOutput kernelLabelEx
 check: con-leche ✓ 26 (140 ms)
-check: not re-checked: the file uses sorry
+check: skipped: the file uses sorry
 kernel: lean4lean ✓ 12
 ```
 

@@ -248,7 +248,9 @@ def createEngine (cfg : Config) (kind : EngineKind) (path : System.FilePath) :
   -- a text given to an engine is elaborated (in IDEiL's own process for the built-in engine): a
   -- file reloaded after its folder was replaced by a link to an untrusted one is refused too
   return ({ eng with
-    openDoc := fun p t => do engineGate path; eng.openDoc p t
+    -- the document opened is asked about too: an engine is never handed a file of a folder that is
+    -- restricted, whatever path the engine was made for
+    openDoc := fun p t => do engineGate path; engineGate p; eng.openDoc p t
     update := fun v t => do engineGate path; eng.update v t
     restart := do engineGate path; eng.restart }, info)
 

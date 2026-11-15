@@ -28,6 +28,10 @@ shortTitle := "Project.TexMacros"
 tag := "api-Ideil.Project.TexMacros-types"
 %%%
 
+{apiDecl Ideil.Project.TexMacros.Def}
+
+{apiDecl Ideil.Project.TexMacros.Meaning}
+
 {apiDecl Ideil.Project.TexMacros.Found}
 
 # Definitions
@@ -57,7 +61,15 @@ tag := "api-Ideil.Project.TexMacros-defs"
 
 {apiDecl Ideil.Project.TexMacros.nameOk}
 
-{apiDecl Ideil.Project.TexMacros.macroOf?}
+{apiDecl Ideil.Project.TexMacros.defOf?}
+
+{apiDecl Ideil.Project.TexMacros.usedArgs}
+
+{apiDecl Ideil.Project.TexMacros.bodyFor}
+
+{apiDecl Ideil.Project.TexMacros.meaningsOf}
+
+{apiDecl Ideil.Project.TexMacros.macrosFor}
 
 {apiDecl Ideil.Project.TexMacros.macrosOf}
 

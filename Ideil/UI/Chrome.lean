@@ -77,10 +77,15 @@ def declAt (ds : UIDeclStatuses) (b : Buffer) (line : Nat) : Option UIDeclStatus
     if StaleLines.index? ds.text n l (b.getLine l) != some (d.sel.line + k) then none
   return d
 
-/-- The mark of buffer line `line` of the active document. -/
+/-- The mark of buffer line `line` of the active document: none for a declaration that reaches
+below the leading lines the statuses still describe (`EditorDoc.declFresh`): an edit above it may
+have changed what it means, so its mark waits for the next statuses. -/
 def declMark (s : State) (line : Nat) : Option (String × MarkKind) := do
   let ds ← s.cur.declStatus
-  declGlyph (← declAt ds s.buf line)
+  let d ← declAt ds s.buf line
+  if let some n := s.cur.declFresh then
+    if d.stop.line - d.sel.line + line ≥ n then none
+  declGlyph d
 
 /-- The style of a mark: proved in the success colour, sorry and warning in the warning
 colour, failed in the error colour (all bold), pending dimmed. -/

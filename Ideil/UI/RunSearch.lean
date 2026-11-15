@@ -218,7 +218,9 @@ def replaceInBufs (s : State) (bufs : Array (Nat × Array SearchHit)) (r : Strin
     let (s', cs) := s.edit (fun b =>
       let b' := { b with lines }
       b'.setCursor (b'.clamp b.cur)) .other
-    s := s'.modifyDoc fun d => { d with undo := d.undo.breakGroup }
+    -- the text changed: what the engine said of the tab is of an older version
+    -- (`EditorDoc.verdict`), also for a tab that is not shown, which no `Cmd.docChanged` reaches
+    s := s'.modifyDoc fun d => { d with undo := d.undo.breakGroup, editGen := d.editGen + 1 }
     if i == active then cmds := cmds ++ cs
     nb := nb + k
     fb := fb + 1

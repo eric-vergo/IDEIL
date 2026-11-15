@@ -62,7 +62,7 @@ query interface's JSON.
 | E1 | status bar, engine item | `supervised ✓` | idle, no engine error | 1 for "finished", nothing more | exact (the guide says `✓` is "Lean has finished the file") *(state: FX-QA8)* | |
 | E2 | status bar, kernel item | `kernel: cpp`, `kernel: lean4lean ✓ 12`, `kernel: lean4lean ✗ 2`, `kernel: NONE` | the route and the replay's outcome | 2, 3 | exact | |
 | E3 | status bar, check item | `check: con-leche ✓ 3066 (1142 ms)` | the checker's exit code 0 and its count | 3 | exact: the count is of the file's declarations and what they use | |
-| E4 | check item, a file with `sorry` | `check: declined: not implemented yet: use of the sorryAx axiom` | the checker's exit code 2 and its own reason | 3 (none) | ambiguous: reads as a limit of the checker (R8-X2-06) | `check: not re-checked: the file uses sorry` |
+| E4 | check item, a file with `sorry` | `check: declined: not implemented yet: use of the sorryAx axiom` | the checker's exit code 2 and its own reason | 3 (none) | ambiguous: reads as a limit of the checker (R8-X2-06) | `check: skipped: the file uses sorry` |
 | E5 | check item, other outcomes | `check: rejected: …`, `check: error`, `check: timeout`, `check: off`, `check: n/a (…)`, `check: - (unsaved)`, `partial` | as named | 3 | exact | |
 | E6 | gutter `✓` beside a theorem | – | no error, no `sorry` in that declaration | 1 and 4 | exact (the guide's words corrected: "a proof elaborated without errors or sorry") | |
 | E7 | gutter `✓✓`, and its message | "goals accomplished, kernel verified" | the replay or the re-check accepted the declaration's constants | 3 | ambiguous ("verified", by what) | "goals accomplished, accepted by a second checker" |

@@ -229,10 +229,13 @@ def walk (root : System.FilePath) (ignore : List String := FileTree.ignored) (ca
 
 /-- Quick open's rules for `root`: `Ignore.defaults`, then the root's `.gitignore` and
 `.git/info/exclude` (VS Code's `search.useIgnoreFiles`); `IDEIL_QUICKOPEN_IGNORED=show` lists
-everything. -/
+everything. Each is read as a control file (`Rt.IO.readControl`: a regular file, never through a
+symbolic link, at most 1 MiB), so a folder's `.gitignore` that links out of it reads nothing
+outside the folder. -/
 def quickOpenRules (root : System.FilePath) : IO (Array Ignore.Rule) := do
   if (← IO.getEnv "IDEIL_QUICKOPEN_IGNORED") == some "show" then return #[]
-  let rd (f : System.FilePath) : IO String := try Ideil.Rt.IO.readFile f catch _ => pure ""
+  let rd (f : System.FilePath) : IO String :=
+    try Ideil.Rt.IO.readControlText f (1024 * 1024) catch _ => pure ""
   return Ignore.defaults ++ Ignore.parse (← rd (root / ".gitignore")) ++
     Ignore.parse (← rd (root / ".git" / "info" / "exclude"))
 

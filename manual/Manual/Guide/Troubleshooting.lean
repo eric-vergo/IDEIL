@@ -15,7 +15,9 @@ htmlSplit := .never
 %%%
 
 Answers to the questions that come up most, grouped by topic. The notification at the bottom right
-and the status bar usually say what is wrong; the Build tab shows what Lake printed.
+and the file's tab (its mark, and its hover with the engine, kernel and check items) usually say
+what is wrong, as the status bar does when it is shown ({menu}[View ▸ Status Bar]); the Build tab
+shows what Lake printed.
 
 # Lean
 %%%
@@ -69,7 +71,8 @@ tag := "trouble-lean"
   IDEiL's own Lean outside the project, so the project's imports are not found
   ({ref "toolchains"}[Toolchains and Engines]).
 
-: The status bar says `engine: - (no toolchain)`.
+: The status bar says `engine: - (no toolchain)` (with the bar hidden, the file's tab shows no check
+mark).
 
   The project has no {file}`lean-toolchain` file and elan names no toolchain for its folder (no
   default), or one that is not installed. IDEiL then starts nothing there, as `lake build` in a
