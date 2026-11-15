@@ -58,6 +58,14 @@ tag := "api-Ideil.Project.Trust-defs"
 
 {apiDecl Ideil.Project.Trust.forGit}
 
+{apiDecl Ideil.Project.Trust.effectOf}
+
+{apiDecl Ideil.Project.Trust.gateName}
+
+{apiDecl Ideil.Project.Trust.lets}
+
+{apiDecl Ideil.Project.Trust.decide}
+
 {apiDecl Ideil.Project.Trust.gitTop?}
 
 {apiDecl Ideil.Project.Trust.recordsFor}

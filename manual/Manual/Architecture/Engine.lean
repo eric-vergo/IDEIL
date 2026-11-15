@@ -100,6 +100,21 @@ the fly (Restart, a change of engine), and wrap it in tests. Its contract, state
   elaboration got, the last error, a label for the status bar, a one-shot note) and
   {name}`Ideil.Engine.Engine.diagnostics` (the latest diagnostics, possibly partial while busy)
   only read state and never wait.
+* *Finished is said, never inferred.*
+  {name Ideil.Engine.EngineStatus.finished}`EngineStatus.finished`
+  is the version whose check the running engine states as finished: the embedded engine at the
+  end of a reporter that walked that version's whole tree, the supervised engine from what its
+  live worker pushed for the version it was last given (cleared by every mutation, start, kill and
+  end of the worker), the external engine from the server's own progress or answer for the
+  current version. `busy = false` alone means nothing: a worker whose output ended and whose
+  exit is not reported yet, or one just started, has finished nothing. The editor shows a file as
+  checked only on this statement.
+* *The inputs can be asked about.* {name}`Ideil.Engine.Engine.inputs` says whether the `.olean`
+  files the current check imported, outside the toolchain's own library, are still the files on
+  disk, by modification time and size as they were when the header was imported
+  ({name}`Ideil.Engine.InputsState`; one `stat` per file in the engine's process, the list made
+  once per import; a file written while the import ran counts as changed). The external engine
+  does not track them.
 * *Queries block at most for a timeout.* {name}`Ideil.Engine.Engine.goalsAt`, `hoverAt`,
   `definitionAt`, `completionsAt` and the rest wait at most for the engine's goal timeout (five
   seconds by default) and answer a default — `none`, an empty array — when it passes, so a slow
@@ -455,7 +470,12 @@ tag := "arch-engine-failure"
 
 A worker that dies is reported once in the status (`worker exited (exit code N): <the last lines
 of its stderr>`); its pending requests answer their defaults at once, a request to a dead worker is
-refused without waiting for its timeout, and Restart starts a new one. A worker that never says
+refused without waiting for its timeout, and Restart starts a new one. Between the end of its
+output and that report (the reader waits up to a second for the exit code and the rest of its
+stderr) the status is busy and states nothing finished, so a dead worker never reads as idle and
+clean. The bridge restarts a dead worker once by itself and arms that again only when an engine
+states a finished check; a worker that dies every time is therefore restarted once and then
+shown stopped. A worker that never says
 `hello` within ten seconds is shown as not responding, and the note says which case it is: a
 worker that has used no CPU since it started is waiting for something (on macOS, typically a
 permission prompt); one that has is still starting on a busy machine. While the engine itself is
@@ -593,7 +613,8 @@ the project names itself; the build commands run its `lake` too.
 On the `beam` and `plain` routes the server starts by full path in the project root with Lake's
 search paths (`LEAN_PATH`, `LEAN_SRC_PATH` from one `lake env printenv`), as `lake serve` gives them
 to the server under VS Code; its file workers run `lake setup-file` themselves. Every start goes
-through {name}`Ideil.Rt.IO.spawn` (the crash-port reset of IDEiL's children) and through the engine
+through {name}`Ideil.Rt.Permit.spawn` (with the permit its gate gives; the crash-port reset of
+IDEiL's children) and through the engine
 bridge's single start path, so a folder in restricted mode starts no server: the server runs the
 project's code, and Beam's `$/lean/runAt` runs any Lean, IO included.
 

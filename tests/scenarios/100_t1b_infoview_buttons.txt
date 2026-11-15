@@ -5,7 +5,7 @@ env IDEIL_CHROME=on
 timeout 60
 copy $FIXTURES/ok.lean $TMP/ok.lean
 open $TMP/ok.lean 100x30
-expect_row -1 embedded ✓
+expect_row -1 embedded idle
 key F9
 key Down End
 expect ▾ Tactic state
@@ -31,4 +31,4 @@ expect Infoview resumed
 expect_row 9 \[ Restart File \]
 raw \e[<0;64;10M\e[<0;64;10m
 expect Restarting engine
-expect_row -1 embedded ✓
+expect_row -1 embedded idle

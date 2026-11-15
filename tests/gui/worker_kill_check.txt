@@ -8,7 +8,7 @@ expect 180000 engine ~ external ⟳
 probe engine
 wait 2500
 expect 120000 diags = 2
-expect 30000 engine ~ external ✓
+expect 30000 engine ~ external idle
 probe engine
 shot worker_kill_check.png
 quit

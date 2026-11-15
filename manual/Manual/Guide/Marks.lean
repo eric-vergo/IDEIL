@@ -106,10 +106,11 @@ tag := "marks-editor"
 * * You see
   * It means
   * It does not mean
-* * `✓` after the engine's name
-  * Lean has finished the file and the engine is running
+* * `idle` after the engine's name
+  * the running engine says it has finished the file as it is now, with the imports as they are
+    built now
   * that the file has no errors
-* * `✓` beside a theorem
+* * `✓` (dim) beside a theorem
   * Lean elaborated its proof without errors or `sorry`
   * that a second checker has seen it
 * * `✓✓` beside a theorem
@@ -135,10 +136,21 @@ tag := "marks-editor"
 * * *Goals accomplished*
   * no goals remain at this point of the proof, as Lean's elaborator sees it
   * that the theorem's declaration is finished
-* * A tab's check mark
-  * the tab's file, as it is now, has no problems and a kernel accepted it
+* * `✓` (dim) on a tab
+  * the tab's file, as it is now and with its imports as they are built now, has no errors or
+    warnings, and Lean's kernel accepted it while it was elaborated
     ({ref "files"}[Files, Tabs and Editor Groups] lists the tab's states)
-  * anything about another tab or an earlier text
+  * that a second checker has seen this version: an unsaved file, and a file checked with the
+    re-check switched off, never get more than this
+* * `✓✓` on a tab
+  * as the dim `✓`, the file is saved, and a second checker accepted this same version (the
+    re-check after a save, or lean4lean's replay)
+  * anything about another tab, an earlier text, or imports that were edited but not built again
+    (Lean itself would still use the built ones)
+* * `?` on a tab
+  * its text changed since its last check, or the check is no longer confirmed (an import was
+    built again; its engine does not answer); it is checked again when the tab is shown
+  * that it has a problem
 * * *Printed statements match* in the Comparator audit
   * the two open files declare the same names with the same printed types, without `sorry` or an
     extra axiom ({ref "comparator"}[The Comparator Audit])

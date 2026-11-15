@@ -12,7 +12,7 @@
 # deletes anything there.
 #
 # Then, for each engine (embedded, external), through the tests/harness CLI at 120x40:
-# open Check/Basic.lean, wait for the engine label `✓` (180 s), record open-to-idle time and RSS,
+# open Check/Basic.lean, wait for the engine label `idle` (180 s), record open-to-idle time and RSS,
 # Ctrl-G with the cursor in the unsolved `by`, check the goal and that no import/unknown-identifier
 # error is shown; Ctrl-B and wait for the build panel's exit line; open Check/Bad.lean, Ctrl-B,
 # Ctrl-E and check the cursor lands on the error; open Check/Heavy.lean and measure again (an
@@ -198,7 +198,7 @@ open_file() {
   "${H[@]}" expect --timeout 20000 "IDEiL  " >/dev/null || return
   local deadline; deadline=$(python3 -c "print(int($(now)) + 180)")
   while [ "$(python3 -c 'import time; print(int(time.time()))')" -lt "$deadline" ]; do
-    if "${H[@]}" expect --timeout 500 "$e ✓" >/dev/null 2>&1; then OPEN_OK=1; break; fi
+    if "${H[@]}" expect --timeout 500 "$e idle" >/dev/null 2>&1; then OPEN_OK=1; break; fi
     r=$(rss_mb); [ "$r" -gt "$PEAK_MB" ] && PEAK_MB=$r
     if [ $((r * 1024)) -gt $RSS_LIMIT_KB ]; then echo "   RSS ${r} MB > 8 GB: stopping"; OPEN_OK=2; break; fi
   done

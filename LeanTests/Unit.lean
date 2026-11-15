@@ -7,6 +7,7 @@ import LeanTests.Support.Check
 import LeanTests.Support.TempDir
 import LeanTests.Support.Timing
 import LeanTests.Support.Units
+import LeanTests.Support.Permits
 import Ideil.Project.Config
 import Ideil.Project.Session
 import Ideil.UI.View
@@ -1624,7 +1625,7 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
   -- the tab counter goes before the check label
   let s5 : State := { docs := #[mk "/private/tmp/claude-501/q/ok.lean", mk "b.lean", mk "c.lean"],
                       cols := 80,
-                      engineLabel := "embedded ✓", kernelLabel := "kernel: cpp",
+                      engineLabel := "embedded idle", kernelLabel := "kernel: cpp",
                       checkLabel := "check: con-leche ✓" }
   let t5 := statusText s5
   check r "QA5-05 check label fits"
@@ -2358,7 +2359,8 @@ private partial def waitExit (p : Pty) (ms : Nat) : IO (Option UInt32) := do
 private def withPty (prog : String) (args : Array String) (cols rows : Nat) (k : Pty → IO Unit) : IO
   Unit := do
   -- HISTFILE empty, so the interactive `/bin/sh -i` below writes no ~/.bash_history
-  let p ← Pty.spawn prog args (((← environ).filter (·.1 != "HISTFILE")).push ("HISTFILE", "")) ""
+  let p ← Pty.spawnUngated prog args
+    (((← environ).filter (·.1 != "HISTFILE")).push ("HISTFILE", "")) ""
     cols rows
   try k p finally discard <| p.close 100
 
@@ -2386,7 +2388,7 @@ def run (r : IO.Ref Result) : IO Unit := do
       ((out.splitOn "leak").length == 1 && (out.splitOn "end").length == 2)
   for f in fs do Ideil.Rt.IO.Fd.close f
   -- window size, echo through the line discipline, close reaps
-  let p ← Pty.spawn "/bin/sh" #["-c", "stty size; cat"] (← environ) "" 80 25
+  let p ← Pty.spawnUngated "/bin/sh" #["-c", "stty size; cat"] (← environ) "" 80 25
   try
     let (out, _) ← collect p 3000 (·.contains '\n')
     p.write "abc\n".toUTF8
@@ -3448,26 +3450,26 @@ def run (r : IO.Ref Result) : IO Unit := do
     ((Command.run .gitRefresh { sg with git := {} }).1.message.startsWith "Git is off")
   -- IO: a real repository (skipped when git is not installed)
   withTempDir fun tmp => do
-    let ok ← Ideil.Project.Git.git tmp #["init", "-q"]
+    let ok ← Ideil.Project.Git.git (← LeanTests.Support.permit .git) tmp #["init", "-q"]
     if ok.any (·.exitCode == 0) then
       Ideil.Rt.IO.writeFile (tmp / "a.lean") "a\nb\nc\n"
-      discard <| Ideil.Project.Git.git tmp #["add", "-A"]
-      discard <| Ideil.Project.Git.git tmp
+      discard <| Ideil.Project.Git.git (← LeanTests.Support.permit .git) tmp #["add", "-A"]
+      discard <| Ideil.Project.Git.git (← LeanTests.Support.permit .git) tmp
         #["-c", "user.email=a@b", "-c", "user.name=t", "commit", "-q", "-m", "i"]
       Ideil.Rt.IO.writeFile (tmp / "a.lean") "a\nB\nc\n"
       Ideil.Rt.IO.writeFile (tmp / "u.lean") "u\n"
-      let st ← Ideil.Project.Git.status tmp
+      let st ← Ideil.Project.Git.status (← LeanTests.Support.permit .git) tmp
       check r s!"U6: status on a temp repo {repr st}" (match st with
         | some (_, es) => es.contains (tmp / "a.lean", .modified) && es.contains
                            (tmp / "u.lean", .untracked)
         | none => false)
-      let d ← Ideil.Project.Git.diffU0 tmp (tmp / "a.lean")
+      let d ← Ideil.Project.Git.diffU0 (← LeanTests.Support.permit .git) tmp (tmp / "a.lean")
       check r s!"U6: diffU0 on a temp repo {repr d}"
         (d == some #[{ newStart := 2, newCount := 1, oldCount := 1 }])
-      let sh ← Ideil.Project.Git.«show» tmp (tmp / "a.lean")
+      let sh ← Ideil.Project.Git.«show» (← LeanTests.Support.permit .git) tmp (tmp / "a.lean")
       check r "U6: show HEAD" (sh == some "a\nb\nc\n")
   withTempDir fun d => do
-    let nr ← Ideil.Project.Git.status d
+    let nr ← Ideil.Project.Git.status (← LeanTests.Support.permit .git) d
     check r "U6: not a repository -> none" (nr.isNone)
 
 end GitT
@@ -3621,7 +3623,7 @@ def run (r : IO.Ref Result) : IO Unit := do
   let ch : EditorDoc := docOf "/p/Challenge.lean" "def double (n : Nat) : Nat := n + n\n"
   let sl : EditorDoc := docOf "/p/Solution.lean" "def double (n : Nat) : Nat := n + n\n-- proof\n"
   let sa : State :=
-    { (State.ofDoc ch 100 30) with docs := #[ch, sl], active := 1, engineLabel := "embedded ✓" }
+    { (State.ofDoc ch 100 30) with docs := #[ch, sl], active := 1, engineLabel := "embedded idle" }
   let (sa1, _) := Command.comparatorAudit.run sa
   let (sa2, ca2) := sa1.update (.tick 1)
   -- the active Solution is asked first, without a tab switch
@@ -3652,7 +3654,7 @@ def run (r : IO.Ref Result) : IO Unit := do
   -- the external engine: the message, and the diff still opens
   let refusal := "Comparator: Audit needs a project on Lean 4.35.0"
   let (se1, _) := Command.comparatorAudit.run
-    { sa with engineLabel := "external ✓", engineRefusals := #[("Comparator: Audit", refusal)] }
+    { sa with engineLabel := "external idle", engineRefusals := #[("Comparator: Audit", refusal)] }
   let (se2, _) := se1.update (.tick 1)
   check r s!"U7: external engine message: {se2.message}" (se2.message == refusal &&
     se2.cur.kind.isDiff && se2.comparator?.isNone)
@@ -3818,7 +3820,7 @@ def run (r : IO.Ref Result) : IO Unit := do
   -- engine; the default label `engine: off` answers at once)
   let w :=
     { (st0 #[]).modifyDoc (fun d => { d with codeActions := none }) with
-      engineLabel := "embedded ✓" }
+      engineLabel := "embedded idle" }
   let (w1, _) := update w (.key .enter { alt := true })
   check r "E3: Alt-Enter without an answer asks" (navKind? w1 == some (.codeActions 1) &&
     !(w1.navReq?.any (·.auto)) &&
@@ -3996,13 +3998,32 @@ def run (r : IO.Ref Result) : IO Unit := do
     (Chrome.declGlyph (decl "a" 0 0 .accomplished .failed)).map (·.1) == some "✗" &&
     (Chrome.declGlyph (decl "a" 0 0 .error)).map (·.1) == some "✗" &&
     (Chrome.declGlyph (decl "a" 0 0 .pending)).map (·.1) == some "⟳")
+  -- the weaker mark is `elaborated` (dim), the independent acceptance `proved`; a rejected file
+  -- proves none of its declarations
+  check r "U8 decl glyphs: ✓ alone is elaborated, ✓✓ is proved, a rejected file has no mark" (
+    (Chrome.declGlyph (decl "a" 0 0 .accomplished)).map (·.2) == some .elaborated &&
+    (Chrome.declGlyph (decl "a" 0 0 .accomplished .verified)).map (·.2) == some .proved &&
+    (Chrome.declGlyph (decl "a" 0 0 .accomplished .fileRejected)).isNone &&
+    (Chrome.declGlyph (decl "a" 0 0 .ok .fileRejected)).isNone &&
+    (Chrome.declGlyph (decl "a" 0 0 .warning .fileRejected)).map (·.1) == some "!" &&
+    Chrome.markStyle {} .elaborated == ({} : Theme).dim)
+  check r "U8 decl marks: a file the checker rejected without naming a constant is fileRejected" (
+    kernelStateOf { rejected := true, okLines := #[0] } 0 0 #["a"] == .fileRejected &&
+    kernelStateOf { okLines := #[0] } 0 0 #["a"] == .verified)
+  check r "U8 decl marks: the message line says who accepted it, and that the re-check rejected" (
+    (State.declStatusText (decl "a" 0 0 .accomplished .verified)).endsWith
+      ", accepted by a second checker" &&
+    State.declStatusText (decl "a" 0 0 .accomplished) == "theorem a: goals accomplished" &&
+    (State.declStatusText (decl "a" 0 0 .accomplished .fileRejected)).endsWith
+      ", not accepted: the re-check rejected this file" &&
+    State.declStatusText (decl "a" 0 0 .warning) == "theorem a: warning")
   let sM := st0 false
   let fM := frame sM
   let gx := (layout sM).gutter.x
   check r "U8 decl marks: ✓ on the theorem's first line only, ? on the sorry one (chrome off too)"
     ((fM.get 2 gx).ch == '✓' && (fM.get 3 gx).ch == ' ' && (fM.get 5 gx).ch == '?' &&
       (fM.get 0 gx).ch == ' ' &&
-      (fM.get 2 gx).style.fg == sM.theme.success.fg)
+      (fM.get 2 gx).style.fg == sM.theme.dim.fg && (fM.get 2 gx).style.fg != sM.theme.success.fg)
   let sE := (st0 false).setBuf
     ((Buffer.ofString (text.replace "  decide" "  decide!")).setCursor ⟨3, 2⟩)
   check r "U8 decl marks: an edit in the body clears the mark until the next status"
@@ -4010,7 +4031,8 @@ def run (r : IO.Ref Result) : IO Unit := do
   let sV := (st0 false).modifyDoc fun d => { d with declStatus := d.declStatus.map fun ds =>
     { ds with decls := ds.decls.modify 0 fun x => { x with kernel := .verified } } }
   check r "U8 decl marks: ✓✓ when verified and two cells are free"
-    (((frame sV).get 2 gx).ch == '✓' && ((frame sV).get 2 (gx + 1)).ch == '✓')
+    (((frame sV).get 2 gx).ch == '✓' && ((frame sV).get 2 (gx + 1)).ch == '✓' &&
+      ((frame sV).get 2 gx).style.fg == sV.theme.success.fg)
   -- outline: rows, the current one, a press jumps (Go Back returns), the header folds
   let sO := { s with prefs := { s.prefs with sidebar := true } }
   let lO := layout sO

@@ -90,7 +90,7 @@ def model (check : Check) : IO Unit := do
 
 /-- `curl`'s body of `url`. -/
 def fetch (url : String) : IO String := do
-  let c ← Ideil.Rt.IO.spawn
+  let c ← Ideil.Rt.IO.spawnUngated
     { cmd := "/usr/bin/curl", args := #["-s", "--max-time", "5", url], stderr := .null }
   let out ← match c.stdout? with | some f => f.readToEnd | none => pure .empty
   discard <| c.wait

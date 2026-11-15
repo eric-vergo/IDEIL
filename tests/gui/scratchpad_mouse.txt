@@ -7,7 +7,7 @@
 # the rows. Mouse-only: wait/move/mouse/menu/resize/shot/quit steps, pressed on the pixel chrome's named
 # targets (`panel.button:*`, `pick.row:0`); each step's effect is checked by an `expect` on its probe.
 resize 140 40
-expect 60000 engine ~ ✓
+expect 60000 engine ~ idle
 menu Lean Scratchpad
 expect 5000 panel ~ scratch
 shot scratchpad_open.png

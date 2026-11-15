@@ -22,7 +22,7 @@ def build (m : UiMetrics) (sz : Size) : State :=
   let sample := { sample with doc := { sample.doc with dirty := true },
                               buf := sample.buf.setCursor ⟨5, 0⟩, scrollLine := 2 }
   let s := Build.atSize (Build.start #[sample] (Build.isPx sz)) m sz
-  let s := { s with engineLabel := "engine: embedded ✓", kernelLabel := "kernel: lean4lean ✗ 2",
+  let s := { s with engineLabel := "engine: embedded idle", kernelLabel := "kernel: lean4lean ✗ 2",
                     engineRun := .ready, kernelRun := .replayRejected 2 }
   Build.run (Build.settle s) .closeTab
 

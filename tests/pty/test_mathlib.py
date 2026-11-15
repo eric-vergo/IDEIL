@@ -8,7 +8,7 @@ by scripts/mathlib-check.sh:
     bash scripts/mathlib-check.sh --reuse-preflight      # once
     IDEIL_MATHLIB_DIR=/tmp/ideil-preflight-mathlib python3 -m unittest tests/pty/test_mathlib.py -v
 
-Opens Check/Basic.lean, waits for the engine label `✓` (180 s), asserts the goal of the unsolved
+Opens Check/Basic.lean, waits for the engine label `idle` (180 s), asserts the goal of the unsolved
 `by` in the infoview and that no import or unknown-identifier error is shown. The engines run one
 after the other (never two Mathlib-importing embedded instances).
 
@@ -81,7 +81,7 @@ class _Mathlib:
         a = App(BASIC, COLS, ROWS, env={"IDEIL_ENGINE": self.ENGINE, "IDEIL_DEBOUNCE_MS": "0"})
         self.apps.append(a)
         a.wait_for(r"IDEiL  ", timeout=20)
-        a.wait_until(lambda x: (self.ENGINE + " ✓") in x.row(STATUS_ROW), "engine idle", IDLE_TIMEOUT)
+        a.wait_until(lambda x: (self.ENGINE + " idle") in x.row(STATUS_ROW), "engine idle", IDLE_TIMEOUT)
         log("%s: open Check/Basic.lean to idle %.2f s, app RSS %d MB"
             % (self.ENGINE, time.time() - t0, a.proc_rss() // 1024))
         self.assertIsNone(BAD.search(a.text()), a.text())
@@ -122,7 +122,7 @@ class TestMathlibWatchdog(unittest.TestCase):
         """
         a = self.a = App(HEAVY, 200, ROWS, env={"IDEIL_ENGINE": None, "IDEIL_WORKER_MAX_RSS_MB": "1500",
                                                 "IDEIL_DEBOUNCE_MS": "0"})
-        a.wait_until(lambda x: "supervised ✓" in x.row(STATUS_ROW), "engine idle", IDLE_TIMEOUT)
+        a.wait_until(lambda x: "supervised idle" in x.row(STATUS_ROW), "engine idle", IDLE_TIMEOUT)
         workers = lambda: sorted(a.engine_workers())
         first = workers()
         self.assertEqual(len(first), 1, first)

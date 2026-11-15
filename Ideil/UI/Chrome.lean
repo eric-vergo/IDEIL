@@ -36,8 +36,11 @@ namespace Chrome
 
 /-- What a gutter mark says (its colour comes from the theme). -/
 inductive MarkKind
-  /-- Accomplished, or verified by the kernel. -/
+  /-- Accepted by an independent check of this version (the re-check, the lean4lean replay). -/
   | proved
+  /-- Accomplished as Lean elaborated it, with no independent check of this version: the weaker
+  mark, never in the success colour. -/
+  | elaborated
   /-- Uses `sorry`. -/
   | sorry
   /-- Has a warning. -/
@@ -49,16 +52,19 @@ inductive MarkKind
 deriving Repr, BEq, Inhabited
 
 /-- The mark of a declaration, most severe first: `✗` an error or a kernel failure, `?` sorry,
-`!` a warning, `⟳` still elaborating, `✓✓` accomplished and accepted by a second checker, `✓`
-accomplished (or `ok` and accepted by one); nothing for a plain `ok` declaration that no second
-checker has seen. -/
+`!` a warning, `⟳` still elaborating, `✓✓` (`proved`) accomplished and accepted by a second
+checker in this version, `✓` (`elaborated`, never the success colour) accomplished as Lean
+elaborated it only, `✓` (`proved`) `ok` and accepted by one; nothing for a plain `ok` declaration
+that no second checker has seen, and nothing positive for any declaration of a file the re-check
+rejected. -/
 def declGlyph (d : UIDeclStatus) : Option (String × MarkKind) :=
   if d.status == .error || d.kernel == .failed then some ("✗", .failed)
   else if d.status == .sorry then some ("?", .sorry)
   else if d.status == .warning then some ("!", .warning)
   else if d.status == .pending then some ("⟳", .pending)
+  else if d.kernel == .fileRejected then none
   else if d.status == .accomplished then
-    some (if d.kernel == .verified then "✓✓" else "✓", .proved)
+    some (if d.kernel == .verified then ("✓✓", .proved) else ("✓", .elaborated))
   else if d.kernel == .verified then some ("✓", .proved)
   else none
 
@@ -88,12 +94,12 @@ def declMark (s : State) (line : Nat) : Option (String × MarkKind) := do
   declGlyph d
 
 /-- The style of a mark: proved in the success colour, sorry and warning in the warning
-colour, failed in the error colour (all bold), pending dimmed. -/
+colour, failed in the error colour (all bold), pending and elaborated-only dimmed. -/
 def markStyle (th : Theme) : MarkKind → Style
   | .proved => { th.success with bold := true }
   | .sorry | .warning => { fg := (th.diag .warning).fg, bold := true }
   | .failed => { fg := (th.diag .error).fg, bold := true }
-  | .pending => th.dim
+  | .pending | .elaborated => th.dim
 
 /-! ### Breadcrumbs -/
 

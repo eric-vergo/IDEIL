@@ -162,6 +162,10 @@ structure Config where
   progressiveAfterMs : Nat := 1000
   /-- Diagnostics poll interval while the engine is idle (every tick while busy). -/
   idlePollMs : Nat := 500
+  /-- How often (ms) the engines are asked whether the build products their checks imported are
+  still the ones on disk (`Engine.inputs`); the active engine is also asked once before its
+  document is reported checked, and every engine when a build ends. -/
+  inputsPollMs : Nat := 2000
   /-- On-save verified re-check. -/
   checker : Kernel.Verify.Checker := .conLeche
   /-- The verified re-check's time bound, in ms. -/
@@ -181,14 +185,17 @@ def kindFor (cfg : Config) (path : System.FilePath) (lines? : Option (Array Stri
 /-- Workspace trust at the engine's start path: an engine may elaborate `path` (its Lake
 workspace's root, else the loose file, is not in restricted mode: `Project.Trust.forWorkspace`). -/
 def engineAllowed (path : System.FilePath) : IO Bool := do
-  return (← Project.Trust.forWorkspace path).permits .engine
+  Project.Trust.lets (← Project.Trust.forWorkspace path) .engine
 
-/-- The trust gate of an engine for `path`: throws `Trust.refusal .engine` unless `engineAllowed`,
-asked again (the path made canonical at that moment) before every start of the engine's process,
-every restart and every text it elaborates, so a trusted folder replaced by a link to an untrusted
-one runs nothing from then on. -/
-def engineGate (path : System.FilePath) : IO Unit := do
-  unless ← engineAllowed path do throw (IO.userError (Trust.refusal .engine))
+/-- The trust gate of an engine for `path`: the proof that workspace trust allows an engine there
+now (`Ideil.Rt.Permit.ask .engine`, the process's trust decision), or the throw of
+`Trust.refusal .engine`. Asked again (the path made canonical at that moment) before every start
+of the engine's process, every restart and every text it elaborates, so a trusted folder replaced
+by a link to an untrusted one runs nothing from then on; the starts themselves take the permit it
+returns (`Engine.Supervised.State.gate`, `Engine.External.Config.gate`, `Engine.Embedded.create`),
+so an engine start without this check does not compile. -/
+def engineGate (path : System.FilePath) : IO (Ideil.Rt.Permit .engine) :=
+  Ideil.Rt.Permit.ask .engine path
 
 /-- Why the editor's own process must not elaborate a file of the project `info` describes with the
 embedded engine: its imports bring precompiled libraries (Lake's plugins, `extern_lib`s) that a
@@ -209,15 +216,15 @@ def embeddedRefusal? (info : Project.ProjectInfo) (precompiles : Bool := false) 
     where running it could stop IDEiL; the supervised engine (IDEIL_ENGINE=supervised, the \
     default) checks this file"
 
-/-- `createEngine` without its first check and the restart's gate (the worker and server starts
-get theirs here). -/
-private def createUngated (cfg : Config) (kind : EngineKind) (path : System.FilePath) :
-    IO (Engine.Engine × Project.ProjectInfo) := do
+/-- `createEngine` after its first check, whose permit (`permit`) the built-in engine and Lake's
+lookup of the file take; the worker and server starts get their gate here. -/
+private def createUngated (permit : Ideil.Rt.Permit .engine) (cfg : Config) (kind : EngineKind)
+    (path : System.FilePath) : IO (Engine.Engine × Project.ProjectInfo) := do
   match kind with
   | .embedded =>
     -- show `#eval` results computed by `Ideil.Rt.Interp` (IDEIL_INTERP=off disables)
     Engine.Embedded.interpDisplay.set true
-    let (eng, info) ← Project.createEmbedded path (skipKernelTC := cfg.kernel.skipsCpp)
+    let (eng, info) ← Project.createEmbedded permit path (skipKernelTC := cfg.kernel.skipsCpp)
     let precompiles ← match info.ws? with
       | some ws => Project.workspacePrecompiles ws
       | none => pure false
@@ -227,10 +234,10 @@ private def createUngated (cfg : Config) (kind : EngineKind) (path : System.File
     -- this engine runs in the app's process: the scratchpad refuses `#eval`
     -- (a runaway one would grow the app without a cap; `ideil-engine --engine embedded` keeps it)
     return ({ eng with evalScratch := Engine.guardEmbeddedScratch eng.evalScratch }, info)
-  | .external => Project.createExternal path (gate := engineGate path)
+  | .external => Project.createExternal permit path (gate := engineGate path)
   -- the worker shows `#eval` results the same way (`--interp`; it inherits IDEIL_INTERP)
   | .supervised =>
-    Project.createSupervised path (skipKernelTC := cfg.kernel.skipsCpp) (interp := true)
+    Project.createSupervised permit path (skipKernelTC := cfg.kernel.skipsCpp) (interp := true)
       (gate := engineGate path)
 
 /-- Create the engine of `kind` for `path`, Lake-project aware. Throws `Trust.refusal .engine`,
@@ -243,16 +250,19 @@ imports bring precompiled code it cannot load (`embeddedRefusal?`), before anyth
 it runs in the editor's own process. -/
 def createEngine (cfg : Config) (kind : EngineKind) (path : System.FilePath) :
     IO (Engine.Engine × Project.ProjectInfo) := do
-  engineGate path
-  let (eng, info) ← createUngated cfg kind path
+  let permit ← engineGate path
+  let (eng, info) ← createUngated permit cfg kind path
   -- a text given to an engine is elaborated (in IDEiL's own process for the built-in engine): a
   -- file reloaded after its folder was replaced by a link to an untrusted one is refused too
   return ({ eng with
     -- the document opened is asked about too: an engine is never handed a file of a folder that is
     -- restricted, whatever path the engine was made for
-    openDoc := fun p t => do engineGate path; engineGate p; eng.openDoc p t
-    update := fun v t => do engineGate path; eng.update v t
-    restart := do engineGate path; eng.restart }, info)
+    openDoc := fun p t => do
+      discard <| engineGate path
+      discard <| engineGate p
+      eng.openDoc p t
+    update := fun v t => do discard <| engineGate path; eng.update v t
+    restart := do discard <| engineGate path; eng.restart }, info)
 
 /-- The message when the supervised engine cannot be started. -/
 def supervisedFallbackMessage (e : String) : String :=

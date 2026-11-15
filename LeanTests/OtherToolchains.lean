@@ -8,6 +8,7 @@ import Ideil.UI.EngineBridge.Poll
 import Ideil.UI.RunInfoview
 import Ideil.UI.RunDiff
 import LeanTests.Support.Check
+import LeanTests.Support.Permits
 import LeanTests.R6B3Client
 
 /-!
@@ -103,7 +104,7 @@ def messages (check : Check) : IO Unit := do
   -- the UI core shows them
   let s0 : Ideil.UI.State :=
     Ideil.UI.State.ofDoc { buf := Ideil.Core.Buffer.ofString "", doc := { path := "/p/A.lean" } }
-  let s1 := { s0 with engineLabel := "external ✓", engineRefusals := rs }
+  let s1 := { s0 with engineLabel := "external idle", engineRefusals := rs }
   let (s2, _) := Ideil.UI.RunInfoview.hoverCmd s1
   check "limits: the infoview's hover says what it needs, with the toolchain"
     (s2.message == (key "Hover in the goals").getD "-") s2.message
@@ -301,8 +302,10 @@ def misbehaving (check : Check) : IO Unit := do
     let log := dir / "lsp.log"
     let a := dir / "A.lean"
     IO.FS.writeFile a "def a := 1\n"
-    let st ← External.start { cwd := some dir, serverArgs := #[log.toString], goalTimeoutMs := 1500,
-                              leanCmd := fake, toolchain := "v4.8.0" }
+    let st ← External.start
+      { gate := LeanTests.Support.permit .engine,
+        cwd := some dir, serverArgs := #[log.toString], goalTimeoutMs := 1500,
+        leanCmd := fake, toolchain := "v4.8.0" }
     let eng := External.Nav.extend st (External.engineOf st)
     eng.openDoc a "def a := 1\n"
     let attempt (act : IO Unit) : IO (String × Nat) := do
@@ -411,7 +414,8 @@ def crashProbe (args : List String) : IO UInt32 := do
     if ok then passed.modify (· + 1); IO.println s!"PASS {name}"
     else failed.modify (· + 1); IO.println s!"FAIL {name}: {detail}"
   let goalMs := 20000
-  let (eng, info) ← Ideil.Project.createExternal file (goalTimeoutMs := goalMs)
+  let (eng, info) ← Ideil.Project.createExternal (← LeanTests.Support.permit .engine)
+    file (goalTimeoutMs := goalMs)
   IO.println s!"route {(info.route?.map (·.name)).getD "none"}"
   eng.openDoc file (← IO.FS.readFile file)
   let idle ← eng.waitIdle 300000

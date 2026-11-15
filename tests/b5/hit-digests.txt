@@ -22,7 +22,7 @@ web-side a8c359344cd3178c 38095
 image 1638c8dac2f06095 28307
 diff f3afc74846b03b62 28145
 welcome 447cba4f025442f5 28119
-theme-editor e0324c9e47feec07 30333
+theme-editor 32a64457d6402533 30333
 markdown 0e42557e779b33f2 28199
 search-side 186aa10a2e24e4ad 38337
 tree-new-file 117efe4cac62bbdb 38256

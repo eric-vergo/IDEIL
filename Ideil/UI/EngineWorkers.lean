@@ -9,7 +9,7 @@ import Ideil.UI.State.Record
 
 The supervised engine keeps one worker process per open document (`Ideil.Engine.Pool`), and
 nothing stops a worker to save memory, so the memory grows with the open tabs. The status bar's
-engine item shows the total (`supervised ✓ (pid N, K workers) rss=TM`); these functions write the
+engine item shows the total (`supervised idle (pid N, K workers) rss=TM`); these functions write the
 per-worker list: the item's hover in the GUI (`hoverText`) and the message of the command
 *Lean: Show Engine Workers* in both shells (`message`).
 

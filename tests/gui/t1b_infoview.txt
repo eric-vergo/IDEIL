@@ -70,5 +70,5 @@ expect cursor = 8:1
 # [ Restart File ] by press restarts the engine
 mouse press @text:[_Restart_File_]
 expect message ~ Restarting engine
-expect 30000 screen ~ embedded ✓
+expect 30000 screen ~ embedded idle
 quit

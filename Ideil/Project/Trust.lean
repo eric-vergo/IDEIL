@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.ConfigDir
 import Ideil.Project.Setup
+import Ideil.Rt.Permit
 import Ideil.Rt.TestHooks
 import Ideil.UI.TrustPolicy
 
@@ -156,6 +157,46 @@ def forWorkspace (path : System.FilePath) : IO Trust := do
 def forGit (root : System.FilePath) : IO Trust := do
   if (← mode) == .off then return .unchecked
   levelOf (← gitSubject root)
+
+/-- The effect a permit of kind `e` allows (`Ideil.Rt.Permit.For`). -/
+def effectOf : Ideil.Rt.Permit.For → Effect
+  | .engine => .engine
+  | .lake => .lake
+  | .git => .git
+  | .blueprint => .blueprint
+
+/-- The name of each effect's gate as the test build's `trustHole` hook spells it (`""`: an
+effect that runs none of a folder's code has no gate). -/
+def gateName : Effect → String
+  | .engine => "engine"
+  | .lake => "lake"
+  | .git => "git"
+  | .blueprint | .site => "blueprint"
+  | .inProcess | .tool | .terminal => ""
+
+/-- Whether trust `t` lets effect `e` run, as every check that decides about a start asks it:
+`Trust.permits`, or, in the test build only, the `trustHole` hook naming `e`'s gate (the trust
+suites open one gate at a time to show that their detectors fire; the product reads no hook). -/
+def lets (t : Trust) (e : Effect) : IO Bool := do
+  if t.permits e then return true
+  let g := gateName e
+  if g.isEmpty then return false
+  Ideil.Rt.TestHooks.holeOpen g
+
+/-- The process's trust decision (`Ideil.Rt.Permit.Decider`): `e` at `path` is allowed when the
+trust of its subject permits the effect (`forGit` for git, `forWorkspace` for the rest); the
+refusal otherwise. Asked at every start of a process that runs a folder's code and before any of
+its code is loaded, through `Ideil.Rt.Permit.ask`. -/
+def decide (e : Ideil.Rt.Permit.For) (path : System.FilePath) : IO (Except String String) := do
+  let t ← match e with
+    | .git => forGit path
+    | _ => forWorkspace path
+  if ← lets t (effectOf e) then return .ok path.toString
+  return .error (Trust.refusal (effectOf e))
+
+/-- The one installation of the process's trust decision, as the program starts
+(`Ideil.Rt.Permit.installTrustDecision` refuses a second one). -/
+initialize Ideil.Rt.Permit.installTrustDecision decide
 
 /-- The nearest directory at or above `root` with a `.git` (a directory, or a file for a worktree
 or submodule); `none` when there is none. -/

@@ -5,7 +5,7 @@ env IDEIL_ENGINE=embedded
 timeout 60
 copy $FIXTURES/nav.lean $TMP/nav.lean
 open $TMP/nav.lean 100x30
-expect_row -1 embedded ✓
+expect_row -1 embedded idle
 key C-End Enter Enter
 type #check Nat.suc
 expect_row 11 #check Nat\.suc$

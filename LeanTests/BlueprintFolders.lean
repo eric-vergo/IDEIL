@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import LeanTests.TrustPrompt
 import Ideil.UI.EngineBridge
 import Ideil.Project.Build
+import LeanTests.Support.Permits
 
 /-!
 # Verso and LaTeX blueprint folders, and honest build messages
@@ -220,7 +221,7 @@ def summary (check : Check) : IO Unit := withTempDir fun tmp => do
   let tmp ← IO.FS.realPath tmp
   let w ← mkWs (tmp / "fail")
   IO.FS.writeFile w.lakefile "name = \"p\"\ndefaultTargets = [\"Missing\"]\n"
-  let r ← Ideil.Project.start w
+  let r ← Ideil.Project.start (← LeanTests.Support.permit .lake) w
   let deadline := (← IO.monoMsNow) + 60000
   while (← r.running) && (← IO.monoMsNow) < deadline do IO.sleep 50
   let snap ← r.snapshot

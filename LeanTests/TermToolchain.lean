@@ -21,7 +21,11 @@ project's `lean-toolchain` decides (`Ideil.UI.trustedPath`, `termEnv`, `termTrus
    folder no record covers, an empty working directory, a sibling whose name only starts like the
    trusted folder and a link inside the trusted folder that points outside it keep the restricted
    `PATH`; the trusted folder, a folder inside it and a link to it get the trusted one; after the
-   record is removed (Stop Trusting) the restricted one again.
+   record is removed (Stop Trusting) the restricted one again;
+4. **Where the shell starts** (`termStart`, `restrictedShellNotice`, `shellWord`): in a trusted
+   folder it starts there with no notice; in a restricted folder that exists it starts in the home
+   folder (`/` when `HOME` is not absolute) with the notice that says the folder is restricted and
+   how to `cd` there; with no folder, as it is.
 
 The same in the real app, with elan's shims as stubs that log their calls, is the `launch-elan` flow
 of `tests/gui/t1b.sh` (trusted at launch, trusted mid-session, after Stop Trusting).
@@ -66,8 +70,9 @@ def run (check : Check) : IO Unit := do
     IO.FS.createDirAll outside
     let link := tmp / "link"
     let escape := proj / "escape"
-    discard <| Ideil.Rt.IO.run { cmd := "ln", args := #["-s", proj.toString, link.toString] }
-    discard <| Ideil.Rt.IO.run { cmd := "ln", args := #["-s", outside.toString, escape.toString] }
+    discard <| Ideil.Rt.IO.runUngated { cmd := "ln", args := #["-s", proj.toString, link.toString] }
+    discard <| Ideil.Rt.IO.runUngated
+      { cmd := "ln", args := #["-s", outside.toString, escape.toString] }
     IO.FS.writeFile f s!"{proj}\n"
     let old ← Ideil.Project.Trust.override.get
     Ideil.Project.Trust.override.set (some (.store (some f)))
@@ -90,6 +95,25 @@ def run (check : Check) : IO Unit := do
       IO.FS.writeFile f ""
       check "terminal toolchain: after Stop Trusting a new shell is restricted again"
         (!(← t proj) && !(← t (proj / "sub"))) ""
+      -- where the shell starts: the trusted folder as it is, any other in the home folder
+      IO.FS.createDirAll (proj / ".git")
+      IO.FS.writeFile f s!"{proj}\n"
+      let home := ((← Ideil.Rt.IO.getEnv "HOME").filter (·.startsWith "/")).getD "/"
+      let (startT, noticeT) ← Ideil.UI.termStart proj
+      check "terminal start: a trusted folder is where the shell starts, with no notice"
+        (startT == proj && noticeT.isNone) s!"{startT} {noticeT}"
+      let (startU, noticeU) ← Ideil.UI.termStart outside
+      check "terminal start: a restricted folder starts the shell in the home folder, with a notice"
+        (startU == System.FilePath.mk home &&
+          noticeU == some (Ideil.UI.restrictedShellNotice outside)) s!"{startU} {noticeU}"
+      let said := noticeU.getD ""
+      check "terminal start: the notice says restricted and gives the quoted cd to the folder"
+        ((said.splitOn "restricted").length > 1 && (said.splitOn s!"cd '{outside}'").length > 1)
+        said.quote
+      check "terminal start: no folder starts the shell as it is, with no notice"
+        ((← Ideil.UI.termStart "") == (("" : System.FilePath), none)) ""
+      check "terminal start: shellWord quotes a quote as '\\''"
+        (Ideil.UI.shellWord "a'b" == "'a'\\''b'") (Ideil.UI.shellWord "a'b")
     finally
       Ideil.Project.Trust.override.set old
 

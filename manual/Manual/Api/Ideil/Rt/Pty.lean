@@ -49,7 +49,7 @@ tag := "api-Ideil.Rt.Pty-defs"
 
 {apiDecl Ideil.Rt.Pty.resolveProgram}
 
-{apiDecl Ideil.Rt.Pty.spawn}
+{apiDecl Ideil.Rt.Pty.spawnUngated}
 
 {apiDecl Ideil.Rt.Pty.resize}
 

@@ -19,7 +19,7 @@ mouse press @menu.item:Restart_Engine
 mouse release @menu.item:Restart_Engine
 expect 3000 message ~ Restarting engine
 expect 5000 overlay = none
-expect 60000 engine ~ ✓
+expect 60000 engine ~ idle
 shot menus_restart.png
 menu Git Refresh
 expect 5000 message ~ Git is off

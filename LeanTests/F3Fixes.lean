@@ -43,7 +43,7 @@ def pairState (chalBusy : Bool := false) : State :=
   let ch := docAt "/p/Challenge.lean" "def double (n : Nat) : Nat := n + n\n"
   let sl := docAt "/p/Solution.lean" "import P\ndef double (n : Nat) : Nat := n + n\n"
   let ch := if chalBusy then { ch with progressLine := some 0 } else ch
-  { (State.ofDoc ch 120 40) with docs := #[ch, sl], active := 0, engineLabel := "supervised ✓" }
+  { (State.ofDoc ch 120 40) with docs := #[ch, sl], active := 0, engineLabel := "supervised idle" }
 
 /-- Answer the pending audit request of the active tab. -/
 def answer (s : State) (ds : Array UIAuditDecl) (ready : Bool := true)
@@ -130,14 +130,14 @@ def auditTests (check : Check) : IO Unit := do
     sk.message
   -- the Challenge is missing (scan) / opened but not on disk
   let sol := docAt "/w/C/Solution.lean" "theorem t : True := trivial\n"
-  let sp0 := { (State.ofDoc sol 120 40) with engineLabel := "supervised ✓" }
+  let sp0 := { (State.ofDoc sol 120 40) with engineLabel := "supervised idle" }
   let sp := { sp0 with tree := FileTree.ofRoot "/w" "/w", scan := some #["C/Solution.lean"] }
   let (sp1, cp1) := Command.comparatorAudit.run sp
   -- `checkDisk` first
   check "QA6-303: no Challenge.lean in the scan → no-pair message"
     (sp1.message == "Comparator: no Challenge.lean next to Solution.lean" && sp1.comparator?.isNone
       && (cp1.filter (· != .checkDisk true)).isEmpty) sp1.message
-  let sq := { (State.ofDoc sol 120 40) with engineLabel := "supervised ✓" }
+  let sq := { (State.ofDoc sol 120 40) with engineLabel := "supervised idle" }
   let (sq1, _) := Command.comparatorAudit.run sq
   -- the active Solution is asked first; then the Challenge is opened
   let (sq1, _) := sq1.update (.tick 1)
@@ -226,7 +226,7 @@ def p3Tests (check : Check) : IO Unit := do
   let d0 := { d0 with buf := d0.buf.setCursor ⟨3, 2⟩, codeActions := some (3, 0, #[ca]) }
   let g : State := { (State.ofDoc d0 140 40) with isGui := true }
   let g :=
-    { g with engineLabel := "supervised ✓ (pid 60204) rss=5482M", kernelLabel := "kernel: cpp" }
+    { g with engineLabel := "supervised idle (pid 60204) rss=5482M", kernelLabel := "kernel: cpp" }
   let g := { g with checkLabel := "check: -" }
   let g :=
     { g with prefs := { g.prefs with chrome := { g.prefs.chrome with statusItems := true } } }

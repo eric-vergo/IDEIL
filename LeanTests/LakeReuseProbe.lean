@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.Engines
+import LeanTests.Support.Permits
 
 /-!
 # Open-to-engine probe
@@ -35,7 +36,7 @@ def run (files : List String) : IO UInt32 := do
     let path : System.FilePath := f
     let text ← IO.FS.readFile path
     let t0 ← IO.monoMsNow
-    let (eng, info) ← Ideil.Project.createSupervised path
+    let (eng, info) ← Ideil.Project.createSupervised (← LeanTests.Support.permit .engine) path
     let t1 ← IO.monoMsNow
     eng.openDoc path text
     let idle ← IO.asTask (prio := .dedicated) (eng.waitIdle 600000)
@@ -60,7 +61,8 @@ def runLate (serve? : Option Bool) (files : List String) : IO UInt32 := do
     let path ← Ideil.Project.absolutize f
     let text ← IO.FS.readFile path
     let t0 ← IO.monoMsNow
-    let (eng0, info0) ← Ideil.Project.createSupervised path (servePrecompiled? := serve?)
+    let (eng0, info0) ← Ideil.Project.createSupervised (← LeanTests.Support.permit .engine)
+      path (servePrecompiled? := serve?)
     let t1 ← IO.monoMsNow
     let fast := info0.check?.isSome
     eng0.openDoc path text
@@ -73,7 +75,8 @@ def runLate (serve? : Option Bool) (files : List String) : IO UInt32 := do
       if !restarted then
         if let some (.restart _) ← info.lateVerdict? (some path) then
           eng.shutdown
-          let (e, i) ← Ideil.Project.createSupervised path (servePrecompiled? := serve?)
+          let (e, i) ← Ideil.Project.createSupervised (← LeanTests.Support.permit .engine)
+            path (servePrecompiled? := serve?)
           e.openDoc path text
           eng := e
           info := { i with check? := none }

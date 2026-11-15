@@ -8,6 +8,7 @@ import Ideil.Engine.Types
 import Ideil.Engine.Protocol
 import Ideil.Engine.Client
 import Ideil.Rt.IO
+import Ideil.Rt.Permit
 import Ideil.Rt.Qos
 import Ideil.Rt.Proc
 
@@ -143,6 +144,10 @@ structure State where
   headerKey : IO.Ref String
   /-- The worker's `busy`, from its latest current push; set at once by a mutation. -/
   busy : IO.Ref Bool
+  /-- The version the current worker stated as finished (`EngineStatus.finished` of its latest
+  current push), when it is the version it was last given; cleared by every mutation, start, kill
+  and end of a worker. `status` reports a finished check only from this. -/
+  finished : IO.Ref (Option Nat)
   /-- The worker's `progressLine`, from its latest current push. -/
   progressLine : IO.Ref (Option Nat)
   /-- The worker's own `lastError` (from `Notify.status`). -/
@@ -178,9 +183,10 @@ structure State where
   pending (`IDEIL_SCRATCH_RSS_POLL_MS`, default 500). -/
   scratchPollMs : Nat := 500
   /-- Asked before every worker start, the first and every replacement (a restart, a later
-  `openDoc`, a header change, the watchdog's): it throws when no worker may start now (the
-  folder's workspace trust), after the old worker was killed. -/
-  gate : IO Unit := pure ()
+  `openDoc`, a header change, the watchdog's), after the old worker was killed: the proof that
+  workspace trust allows an engine for the folder now (`Ideil.Rt.Permit.ask .engine`); it throws
+  when it does not, and no worker starts without the permit it gives. -/
+  gate : IO (Ideil.Rt.Permit .engine)
 
 /-- Appended to the status label while the worker has not said `hello`. -/
 def noAnswerTag : String := " [no answer]"
@@ -269,6 +275,9 @@ def handleMsg (st : State) (c : Conn) : Msg → IO Unit
     st.busy.set s.busy
     st.progressLine.set s.progressLine
     st.workerError.set s.lastError
+    -- the worker's statement, kept only for the version this side last gave it
+    let version? := (← st.current.get).map (·.2.1)
+    st.finished.set (if s.finished.isSome && s.finished == version? then s.finished else none)
   | .notify (.diagnostics seq ds) => do
     if seq < (← c.seq.get) then return
     st.diags.set ds
@@ -287,6 +296,7 @@ def exitReportMs : Nat := 1000
 current. -/
 def kill (st : State) (why : String := "worker restarted") : IO Unit := do
   let some c ← st.conn.get | return
+  st.finished.set none
   st.client.kill c.toLink (st.conn.set none) (why := why) do
     try c.child.kill catch _ => pure ()
     st.client.writeLock.atomically (m := IO) (c.stdin.close)
@@ -310,6 +320,7 @@ def mutate (st : State) (req : Req) : IO Unit := do
   unless ← c.alive.get do return
   c.seq.modify (· + 1)
   st.busy.set true
+  st.finished.set none
   st.workEpoch.modify (· + 1)
   let id ← st.client.allocId
   send st id req
@@ -339,7 +350,7 @@ mutual
 with its waiter, reader and stderr tasks. Throws when the process cannot be started. -/
 partial def spawn (st : State) : IO Unit := do
   kill st
-  st.gate
+  let permit ← st.gate
   let gen ← st.client.nextGen
   st.client.stderrTail.set #[]
   st.sawOverflow.set false
@@ -352,7 +363,7 @@ partial def spawn (st : State) : IO Unit := do
     stdout := .piped
     stderr := .piped
   }
-  let child ← Ideil.Rt.IO.spawn sa
+  let child ← permit.spawn sa
   let (some stdin, some stdout, some stderr) := (child.stdin?, child.stdout?, child.stderr?)
     | throw <| .userError "worker spawn: missing pipe"
   let c : Conn := { toLink := ← Client.Link.new gen, child, stdin, seq := ← IO.mkRef 0,
@@ -360,8 +371,11 @@ partial def spawn (st : State) : IO Unit := do
                     baseline := ← IO.mkRef none, idleRef := ← IO.mkRef none,
                     hello := ← IO.mkRef false, pid := ← IO.mkRef child.pid.toNat }
   st.helloWarned.set false
+  -- a worker that has checked nothing: busy until it says otherwise for a document (`replay`
+  -- follows under the same lock; a reader of the status in between sees no finished check)
+  st.finished.set none
+  st.busy.set true
   st.conn.set (some c)
-  st.busy.set false
   st.progressLine.set none
   st.workerError.set none
   st.diags.set #[]
@@ -439,6 +453,7 @@ partial def readerLoop (st : State) (c : Conn) (rd : LineReader) (fd : Fd) : IO 
             st.client.pushTail (line.take 200).copy)
     (do
       c.alive.set false
+      if ← isCurrent st c then st.finished.set none
       fd.close
       st.client.endOfOutput c.toLink (isCurrent st c) exitReportMs (stderr := true)
         (fun code tail => do
@@ -596,7 +611,7 @@ def defaultHardMb : IO Nat := do
   let sa : SpawnArgs :=
     { cmd := if System.Platform.isOSX then "/usr/sbin/sysctl" else "sysctl",
       args := #["-n", "hw.memsize"] }
-  let o? ← try Ideil.Rt.IO.run sa (timeoutMs? := some 2000) catch _ => pure none
+  let o? ← try Ideil.Rt.IO.runUngated sa (timeoutMs? := some 2000) catch _ => pure none
   match o?.bind (·.stdout.trimAscii.toString.toNat?) with
   | some b => return b / 1048576 * 6 / 10
   | none => return 14000
@@ -635,7 +650,7 @@ partial def watchdog (st : State) (pollMs : Nat) (cfg : WatchCfg) : IO Unit := d
     unless ← isCurrent st c do continue
     st.rssMb.set (some mb)
     let now ← IO.monoMsNow
-    let idle := (← c.hasDoc.get) && !(← st.busy.get)
+    let idle := (← c.hasDoc.get) && !(← st.busy.get) && (← st.finished.get).isSome
     let inFlight ← st.client.inFlight
     -- wall and CPU time since the last poll (same worker only)
     let (wallMs, cpuMs) := match prev? with
@@ -672,20 +687,22 @@ partial def watchdog (st : State) (pollMs : Nat) (cfg : WatchCfg) : IO Unit := d
       if killed then lastKill? := some now
 
 /-- The worker executable: the test build's `workerExe` hook (`IDEIL_WORKER_EXE`,
-`Ideil.Rt.TestHooks`; the product reads none), else `ideil-engine` next to this program, else on
-`PATH`. Throws when none exists. -/
+`Ideil.Rt.TestHooks`; the product reads none), else `ideil-engine` next to this program; in the
+test build only, else the one on `PATH`. Throws when none exists. -/
 def findWorker : IO String := do
   if let some e ← Ideil.Rt.TestHooks.get .workerExe then
     if !e.isEmpty then return e
   if let some d := (← IO.appPath).parent then
     let p := d / "ideil-engine"
     if ← fileExists p then return p.toString
-  for dir in ((← IO.getEnv "PATH").getD "").splitOn ":" do
-    if dir.isEmpty then continue
-    let p := System.FilePath.mk dir / "ideil-engine"
-    if ← fileExists p then return p.toString
-  throw <|
-    .userError "ideil-engine (the engine worker) not found beside this program or on the PATH"
+  -- `PATH` only in the test build: the product runs the worker beside it and no other, so no
+  -- folder on the `PATH` of the app's environment can supply the program that elaborates
+  if ← Ideil.Rt.TestHooks.isTestBuild then
+    for dir in ((← IO.getEnv "PATH").getD "").splitOn ":" do
+      if dir.isEmpty then continue
+      let p := System.FilePath.mk dir / "ideil-engine"
+      if ← fileExists p then return p.toString
+  throw <| .userError "ideil-engine (the engine worker) not found beside this program"
 
 /-- `IDEIL_SCRATCH_RSS_MB`: the growth cap of a scratch evaluation in MB
 (default 8192); `off` or `0` disables it. -/
@@ -704,7 +721,7 @@ when it cannot be started. -/
 def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat := 5000)
     (env : Array (String × Option String) := #[]) (helloMs? : Option Nat := none)
     (scratchRssCapMb? : Option (Option Nat) := none) (fallback? : Option Fallback := none)
-    (note? : Option String := none) (gate : IO Unit := pure ()) : IO Engine := do
+    (note? : Option String := none) (gate : IO (Ideil.Rt.Permit .engine)) : IO Engine := do
   let helloMs ← match helloMs? with
     | some n => pure n
     | none => envNat "IDEIL_WORKER_HELLO_MS" 10000
@@ -726,6 +743,7 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
     current := ← IO.mkRef none
     headerKey := ← IO.mkRef ""
     busy := ← IO.mkRef false
+    finished := ← IO.mkRef none
     progressLine := ← IO.mkRef none
     workerError := ← IO.mkRef none
     diags := ← IO.mkRef #[]
@@ -801,9 +819,19 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
           let (pid, elapsed) := noAnswer?.getD (0, 0)
           pure (some (← noAnswerNoteFor pid elapsed))
         else pure note?
-      return { busy := alive && (← st.busy.get), progressLine := ← st.progressLine.get,
+      -- a worker whose output ended is not idle: until its exit is reported (`lastError`, after
+      -- the reader waited for its exit code) the engine is busy finding out, never finished
+      let ending := !alive && lastError.isNone && (← st.conn.get).isSome
+      -- finished: the live worker's own statement for the version it was last given
+      let finished ← if alive && lastError.isNone then st.finished.get else pure none
+      return { busy := (alive && (← st.busy.get)) || ending,
+               progressLine := ← st.progressLine.get,
                lastError, label := s!"supervised{pid}{rss}{if noAnswer then noAnswerTag else ""}",
-               note? }
+               note?, finished }
+    inputs := do
+      match ← call st .inputs q with
+      | some (.inputs i) => return i
+      | _ => return .untracked
     diagnostics := st.diags.get
     goalsAt := fun pos => do
       match ← call st (.goalsAt pos) q with

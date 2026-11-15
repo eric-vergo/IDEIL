@@ -94,6 +94,8 @@ inductive Req where
   | codeActionsAt (range : Range)
   /-- `Engine.evalScratch`; answered by `Resp.scratch`. -/
   | evalScratch (text : String)
+  /-- `Engine.inputs`; answered by `Resp.inputs`. -/
+  | inputs
   /-- Not an `Engine` field: the auto-blueprint extraction (`Ideil.Project.AutoBlueprintCore`),
   sent to a worker started for it alone. Imports `modules` (running their initialisers), reads
   their declarations, with `own` the project's modules (edges and ownership), and writes the
@@ -179,6 +181,8 @@ inductive Resp where
   | codeActions (cas : Array CodeAction)
   /-- `evalScratch`'s answer. -/
   | scratch (ds : Array Diagnostic)
+  /-- `inputs`' answer. -/
+  | inputs (i : InputsState)
   /-- `Req.autoBlueprint`'s answer: the result is in the request's file; the counts and timings
   (ms) of the extraction. -/
   | autoBlueprint (modules declarations importMs extractMs : Nat)

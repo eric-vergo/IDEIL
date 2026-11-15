@@ -102,9 +102,9 @@ class _EngineUI:
         return a
 
     def idle(self, a, timeout=20):
-        """Wait until the status bar shows this engine idle (`<engine> ✓`), up to `timeout` seconds.
+        """Wait until the status bar shows this engine idle (`<engine> idle`), up to `timeout` seconds.
         """
-        a.wait_until(lambda x: (self.ENGINE + " ✓") in x.row(STATUS_ROW), "engine idle", timeout)
+        a.wait_until(lambda x: (self.ENGINE + " idle") in x.row(STATUS_ROW), "engine idle", timeout)
 
     def marker(self, a, line):
         """The diagnostic marker character in the gutter at screen row `line` (0-based)."""

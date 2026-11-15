@@ -69,6 +69,11 @@ structure EngineUpdate where
   kernelRun : Option KernelRun := none
   /-- What `checkLabel` says, as data (sent with it). -/
   checkRun : Option CheckRun := none
+  /-- The `EditorDoc.editGen` of the text the engine holds, which `engineRun`, `kernelRun` and
+  `checkRun` describe (`none`: not known, so no item that asserts something of a version is
+  recorded: `DocVerdict.record`). The bridge names the generation it last handed to the engine;
+  the reducer never substitutes the document's generation at the time the report arrives. -/
+  gen : Option Nat := none
   /-- The document's diagnostics (doc-level). -/
   diagnostics : Option (Array Diag) := none
   /-- The goals pane's lines (doc-level). -/
@@ -191,7 +196,10 @@ structure EditorDoc where
   themeEd : ThemeEditorState := {}
   /-- Code actions of (line, edit generation); shown only while both are the cursor's. -/
   codeActions : Option (Nat × Nat × Array UICodeAction) := none
-  /-- Bumped by every change of the text (`State.codeActionsKick` sees `Cmd.docChanged`). -/
+  /-- The version tag of the text: moved by every change of the tab's lines, inside the
+  function that changes them (`EditorDoc.withText`: an edit, undo, redo, a reload from the disk, a
+  restored recovery copy, Replace in Files), for the active tab and every other. What the engine
+  reported is kept with the tag it was for (`verdict`). -/
   editGen : Nat := 0
   /-- The automatic code-action requests' bookkeeping (debounce, in flight). -/
   caTrack : CodeActionTrack := {}
@@ -252,6 +260,13 @@ structure EditorDoc where
   `State.prepareFrame` (the tab's Problems row, `State.problems`). -/
   invisible : Ideil.Core.Invisible.Scan := {}
 deriving Inhabited
+
+/-- `d` with the text `b`: the one way an open tab's lines change. The version tag moves with
+them (`editGen`), so nothing said of the text before (a check, code actions, an outline) is read
+as said of this one, whichever caller changed it and whether or not the tab is shown. A change of
+the cursor alone assigns `buf` directly. -/
+def EditorDoc.withText (d : EditorDoc) (b : Buffer) : EditorDoc :=
+  { d with buf := b, editGen := d.editGen + 1 }
 
 /-- A tab with no file behind it: File > New File's `untitled-N.lean`
 (`untitled`), or the placeholder `untitled.lean` left when the last tab closes (the default

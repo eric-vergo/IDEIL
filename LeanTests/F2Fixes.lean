@@ -146,11 +146,12 @@ def run (check : Check) : IO Unit := do
     let st0 : State :=
       { docs := #[tab "Chi4", tab "Heavy"], cols := cols, rows := 40, isGui := true }
     let st :=
-      { st0 with engineLabel := "supervised ✓ (pid 76275) rss=2168M", kernelLabel := "kernel: cpp" }
+      { st0 with engineLabel := "supervised idle (pid 76275) rss=2168M",
+                 kernelLabel := "kernel: cpp" }
     let st := { st with checkLabel := "check: con-leche ✓ 26 (56 ms)" }
     let st := st.withChrome (if chrome then none else some "off")
     let t := statusText st
-    let items := ["supervised ✓", "kernel: cpp", "check: con-leche ✓ 26 (56 ms)",
+    let items := ["supervised idle", "kernel: cpp", "check: con-leche ✓ 26 (56 ms)",
       "check: con-leche ✓",
       "F1 commands", "Lean 4", "LF", "UTF-8", "Spaces: 2", "rss=2168M", "Col 1"]
     let tr := (t.trimAsciiEnd.toString)
@@ -185,9 +186,9 @@ def run (check : Check) : IO Unit := do
   -- OUTLINE and `[ Restart File ]` without an engine
   let roBase : State :=
     { iv0 with prefs := { iv0.prefs with sidebar := true, infoview := true },
-               engineLabel := "supervised ✓" }
+               engineLabel := "supervised idle" }
   let ro := roBase.modifyDoc fun d => { d with readOnly := true }
-  let ext := { roBase with engineLabel := "external ✓" }
+  let ext := { roBase with engineLabel := "external idle" }
   let scrText (s : State) : String := "\n".intercalate
     ((List.range 40).map (render s 140 40).rowText)
   let has (s : State) (t : String) : Bool := ((scrText s).splitOn t).length > 1

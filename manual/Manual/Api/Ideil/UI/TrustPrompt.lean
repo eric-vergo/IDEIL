@@ -47,6 +47,8 @@ tag := "api-Ideil.UI.TrustPrompt-defs"
 
 {apiDecl Ideil.UI.TrustPrompt.names}
 
+{apiDecl Ideil.UI.TrustPrompt.afterTrust}
+
 {apiDecl Ideil.UI.TrustPrompt.body}
 
 {apiDecl Ideil.UI.TrustPrompt.trustDialog}

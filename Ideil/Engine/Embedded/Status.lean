@@ -128,6 +128,7 @@ def DeclState.name : DeclState → String
 /-- The kernel state's name (the constructor's). -/
 def KernelState.name : KernelState → String
   | .notRun => "notRun" | .pending => "pending" | .verified => "verified" | .failed => "failed"
+  | .fileRejected => "fileRejected"
 
 /-- The codepoint range of `stx`; `none` for syntax without position. -/
 def stxRange (text : FileMap) (stx : Syntax) : Option Range := do

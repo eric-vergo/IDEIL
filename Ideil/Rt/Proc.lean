@@ -42,7 +42,7 @@ def psSample (pid : Nat) (timeoutMs : Nat := 2000) : IO (Option (Nat × Option N
     -- could name
     { cmd := if System.Platform.isOSX then "/bin/ps" else "ps",
       args := #["-o", "rss=,time=", "-p", toString pid] }
-  let o? ← try Ideil.Rt.IO.run ps (timeoutMs? := some timeoutMs) catch _ => pure none
+  let o? ← try Ideil.Rt.IO.runUngated ps (timeoutMs? := some timeoutMs) catch _ => pure none
   let some o := o? | return none
   let ws := (o.stdout.trimAscii.toString.splitOn " ").filter (!·.isEmpty)
   let some kb := ws[0]?.bind (·.toNat?) | return none

@@ -8,6 +8,7 @@ import Ideil.Project.Trust
 import Ideil.UI.EngineBridge
 import LeanTests.Support.Check
 import LeanTests.Support.TempDir
+import LeanTests.Support.Permits
 
 /-!
 # The Lake lookup reused across the files of a project
@@ -182,7 +183,7 @@ case \"$1 $2\" in
   *) echo \"other $*\" >> '{log}'; exit 1 ;;
 esac
 "
-  discard <| Ideil.Rt.IO.run { cmd := "chmod", args := #["+x", lake.toString] }
+  discard <| Ideil.Rt.IO.runUngated { cmd := "chmod", args := #["+x", lake.toString] }
   IO.FS.writeFile log ""
   return lake
 
@@ -227,7 +228,7 @@ def fastStart (check : Check) : IO Unit := withTempDir fun tmp => do
   let ws := wsAt root
   withLake lake do
     IO.FS.writeFile (tmp / "release-A.lean") ""
-    let (ea, ia) ← createSupervised (root / "A.lean")
+    let (ea, ia) ← createSupervised (← LeanTests.Support.permit .engine) (root / "A.lean")
     ea.shutdown
     let ls ← logLines tmp
     let rec? ← record? ws
@@ -239,7 +240,7 @@ def fastStart (check : Check) : IO Unit := withTempDir fun tmp => do
       ((rec?.map (·.leanPath)) == some #[lib] && (rec?.map (·.precompiled)) == some false)
       s!"{repr rec?}"
     -- the second file: B's setup-file is held until the engine exists
-    let (eb, ib) ← createSupervised (root / "B.lean")
+    let (eb, ib) ← createSupervised (← LeanTests.Support.permit .engine) (root / "B.lean")
     logEvent tmp "engine started B.lean"
     let started ← waitUntil (return (← logLines tmp).contains "start setup-file B.lean")
     IO.FS.writeFile (tmp / "release-B.lean") ""
@@ -259,7 +260,7 @@ def fastStart (check : Check) : IO Unit := withTempDir fun tmp => do
       ((← cached? ws (root / "B.lean")).isSome) ""
     -- the running engine pointed at a third file: judged behind it
     IO.FS.writeFile (tmp / "release-C.lean") ""
-    let ic ← ib.recheck (root / "C.lean")
+    let ic ← ib.recheck (← LeanTests.Support.permit .engine) (root / "C.lean")
     let doneC ← match ic.check? with
       | some t => waitUntil (IO.hasFinished t)
       | none => pure false
@@ -286,7 +287,8 @@ def restart (check : Check) : IO Unit := withTempDir fun tmp => do
   IO.FS.createDirAll (tmp / "src")
   IO.FS.writeFile (tmp / "src" / "Dep.lean") "def Dep.v : Nat := 1\n"
   let lean := (← Ideil.Rt.sysroot) / "bin" / "lean"
-  let c ← Ideil.Rt.IO.run { cmd := lean.toString, args := #["Dep.lean", "-o",
+  let c ← Ideil.Rt.IO.runUngated
+    { cmd := lean.toString, args := #["Dep.lean", "-o",
     (libB / "Dep.olean").toString], cwd := some (tmp / "src") }
   project root #[("A.lean", "def a := 1\n"),
     ("B.lean", "import Dep\nexample : Dep.v = 1 := rfl\n")]
@@ -296,7 +298,7 @@ def restart (check : Check) : IO Unit := withTempDir fun tmp => do
   let ws := wsAt root
   withLake lake do
     IO.FS.writeFile (tmp / "release-A.lean") ""
-    discard <| searchPath ws (root / "A.lean")
+    discard <| searchPath (← LeanTests.Support.permit .engine) ws (root / "A.lean")
     let file := root / "B.lean"
     let (doc, buf) ← Ideil.Core.Document.load file
     let s : State := { docs := #[({ doc, buf } : EditorDoc).withLang], cols := 120, rows := 30,
@@ -352,7 +354,7 @@ def restartCheck (check : Check) : IO Unit := withTempDir fun tmp => do
   let ws := wsAt root
   withLake lake do
     IO.FS.writeFile (tmp / "release-A.lean") ""
-    discard <| searchPath ws (root / "A.lean")
+    discard <| searchPath (← LeanTests.Support.permit .engine) ws (root / "A.lean")
     let file := root / "B.lean"
     let (doc, buf) ← Ideil.Core.Document.load file
     let s : State := { docs := #[({ doc, buf } : EditorDoc).withLang], cols := 120, rows := 30,

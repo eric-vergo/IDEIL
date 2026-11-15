@@ -63,4 +63,6 @@ tag := "api-Ideil.Project.Git-defs"
 
 {apiDecl Ideil.Project.Git.show}
 
+{apiDecl Ideil.Project.Git.filtersRefusal}
+
 {apiDecl Ideil.Project.Git.run}

@@ -32,6 +32,10 @@ tag := "api-Ideil.Engine.Embedded.Requests-types"
 
 {apiDecl Ideil.Engine.Embedded.ReportState}
 
+{apiDecl Ideil.Engine.Embedded.InputFile}
+
+{apiDecl Ideil.Engine.Embedded.InputsBase}
+
 {apiDecl Ideil.Engine.Embedded.CmdData}
 
 {apiDecl Ideil.Engine.Embedded.StatusCache}

@@ -45,6 +45,10 @@ tag := "api-Ideil.UI.RunBlueprintFresh-defs"
 
 {apiDecl Ideil.UI.RunBlueprintFresh.pageOf}
 
+{apiDecl Ideil.UI.RunBlueprintFresh.unknownLabel}
+
+{apiDecl Ideil.UI.RunBlueprintFresh.unknownBanner}
+
 {apiDecl Ideil.UI.RunBlueprintFresh.label}
 
 {apiDecl Ideil.UI.RunBlueprintFresh.bannerText}

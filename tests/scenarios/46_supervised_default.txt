@@ -5,7 +5,7 @@ unenv IDEIL_ENGINE
 timeout 60
 copy $FIXTURES/ok.lean $TMP/ok.lean
 open $TMP/ok.lean 100x24
-expect_row -1 supervised ✓
+expect_row -1 supervised idle
 expect_row -1 kernel: cpp
 expect_row -1 check: con-leche ✓
 assert_alive

@@ -16,8 +16,10 @@ htmlSplit := .never
 %%%
 
 A Lean project is a program. Checking it runs its code: Lake runs the project's
-{file}`lakefile.lean` to learn how to build it, and Lean runs every `#eval`, `run_cmd`,
-`initialize` and elaborator of a file while it checks the file. On macOS nothing confines that
+{file}`lakefile.lean` to learn how to build it, and Lean runs every `#eval`, `run_cmd` and
+elaborator of a file while it checks the file, the `initialize` blocks of the modules the file
+imports, and the native libraries and plugins the project was built with. On macOS nothing
+confines that
 code: it runs as you, with access to your files and the network. So a project you download, are
 sent, or check out from someone else's repository should be opened in *restricted mode* first,
 and trusted only once you have looked at it. IDEiL asks the first time you open such a folder
@@ -32,9 +34,10 @@ While a folder is restricted, IDEiL runs nothing the folder chooses:
 
 - no Lake: the lakefile is not elaborated, nothing is built ({menu}[Lean ▸ Build Project] says
   "Lake builds are off"), and no build starts by itself;
-- no Lean engine: no file of the folder is checked, so no `#eval`, `run_cmd`, `initialize`, macro
-  or plugin of the project runs, and the tabs say "Restricted mode: not checked until the folder
-  is trusted";
+- no Lean engine: no file of the folder is checked, so no `#eval`, `run_cmd`, macro or elaborator
+  of the project runs, no `initialize` block of a module it imports, and none of its precompiled
+  libraries or plugins is loaded, neither into a worker nor into IDEiL itself; the tabs say
+  "Restricted mode: not checked until the folder is trusted";
 - no program of the toolchain the folder's {file}`lean-toolchain` names, and elan is not asked
   about it;
 - no git: the repository's own settings (programs it names for file monitoring, filters, text
@@ -44,14 +47,19 @@ While a folder is restricted, IDEiL runs nothing the folder chooses:
 - the project's TeX macros are not read: formulas use only the built-in ones.
 
 You can still read, edit, save and search the folder's files, see its outline and Markdown, and
-look at its images. The terminal panel opens your own shell in the folder, with IDEiL's own `lean`
-and `lake` on its `PATH`, never the project's.
+look at its images. The terminal panel opens your own shell, but not in the folder: it starts in
+your home folder, with a line above the prompt that says why and gives the `cd` that takes you
+there, and with IDEiL's own `lean` and `lake` on its `PATH`, never the project's. (A shell prompt
+that shows the git branch runs `git` in the folder it starts in, with that repository's settings,
+before you type anything; so entering a restricted folder is left to you.)
 
 Restricted mode also keeps IDEiL's reading inside the folder. Its walks (the Explorer's lists for
 Quick Open, Find in Files, Replace in Files, the outline of the workspace) do not follow a link that
 leads out of the folder; Go to Symbol's index skips a package folder or library folder that links
 out; the `.gitignore` is not followed when it is a link; an image's source record is checked
-against a `manifest.json` inside the folder only; and a TeX file of a trusted blueprint is read
+against a `manifest.json` inside the folder only (and "matches its manifest" on an image tab means
+just that: the file's SHA-256 is the one the manifest shipped beside it lists; whoever ships the
+image ships the manifest too); and a TeX file of a trusted blueprint is read
 only from inside its blueprint folder. Files that would stall or exhaust the editor (a FIFO, a
 device, a huge file, deeply nested JSON) are refused with a reason.
 
@@ -62,16 +70,34 @@ tag := "hostile-limits"
 
 - *Trusting a folder lets its code run as you.* IDEiL is not a sandbox: once you choose
   {menu}[Trust], Lake, Lean and git run the project's code with your permissions, as they do on
-  the command line. Trusting a folder also trusts every folder inside it.
+  the command line. Trusting a folder also trusts every folder inside it. What then runs, as the
+  prompt says in short:
+  - Lake elaborates the lakefile whenever IDEiL looks a file up or builds. When the project's
+    dependencies were never resolved, that first lookup resolves them: Lake then runs the
+    `post_update` hooks of the project and its packages, and may fetch packages from the network.
+    IDEiL never asks Lake to update; it does not stop Lake from resolving. A lakefile's `script`s
+    run only when you run them.
+  - Checking a file runs its `#eval`s, `run_cmd`s, macros and elaborators, and the `initialize`
+    blocks of the modules it imports (a file's own `initialize` runs where the file is imported,
+    not while it is checked); the project's precompiled libraries and plugins are loaded into the
+    engine's worker, and into IDEiL itself only with the built-in engine, which refuses a project
+    that has any.
+  - IDEiL's own git calls (the status, the gutter's diff) run with the repository's file monitor,
+    filters and text conversion switched off, and run no hooks. A commit, stash, add or unstage
+    that you make from IDEiL is your own git command: it runs the repository's hooks, as `git` in
+    a terminal does. In a repository whose own settings define a filter driver (as a large-file
+    extension set up per repository does) IDEiL refuses these four with a message that names the
+    drivers, and you use git in a terminal there.
 - *What you open yourself.* A file you open by name, or a link you click in the Explorer, is read,
   wherever it points. A program you type in the terminal panel runs, and your shell's own start-up
-  files (and tools they load that react to a folder) apply there as anywhere else.
-- *Your own commands.* git commands you run yourself in the folder use the repository's settings;
-  IDEiL's own git calls, once trusted, switch off its file monitor, its filters and its text
-  conversion, but that does not protect a command you type.
-- *Mistakes in IDEiL.* Restricted mode is IDEiL's own rule, checked at every place where IDEiL
-  starts a program and at every reader of the folder's files, and tested against a deliberately
-  hostile project (below). It is not a guarantee from the operating system.
+  files (and tools they load that react to a folder) apply once you `cd` into the folder, as
+  anywhere else.
+- *Your own commands.* git commands you type in a terminal in the folder use the repository's
+  settings, whatever IDEiL's own calls switch off.
+- *Mistakes in IDEiL.* Restricted mode is IDEiL's own rule, held by the compiler at every place
+  where IDEiL starts a program that runs a folder's code or loads its code, checked at every
+  reader of the folder's files, and tested against a deliberately hostile project (below). It is
+  not a guarantee from the operating system.
 
 # Before You Trust a Folder
 %%%
@@ -98,12 +124,31 @@ restricted: IDEiL remembers {menu}[Stay restricted] for that folder.
 tag := "hostile-tests"
 %%%
 
-Two checks keep restricted mode honest. A static gate, {file}`scripts/spawn-check.py`, names every
-place in IDEiL's code that starts a process with why it may, and for each one that could run a
-folder's code the trust check on its path; a new place, or a check that is removed, fails it. And a
-GUI flow opens a hostile project whose lakefile, Lean file, git settings and hooks write marker
-files when they run, whose blueprint and figure reach outside through inputs, links and FIFOs, and
-whose files are named like command-line options: in restricted mode, on every path above and across
-a restart, no marker appears, nothing outside the folder is opened or read, and none of git, Lake,
-Lean or elan is called; trusted, the lakefile and the file run and nothing else does
+Three things keep restricted mode honest.
+
+*The compiler.* A program that runs a folder's code (the engine's worker, Lean's server, Lake, git
+with the folder's settings, the site generator, the extraction) and code loaded into IDEiL (a
+project's libraries and plugins) start only through functions that take a *permit*: a value that
+only the trust decision can make. A place whose trust check was removed has no permit to pass,
+and IDEiL does not compile ({api}`Ideil.Rt.Permit`).
+
+*A listing.* {file}`scripts/spawn-check.py` reads IDEiL's sources and names every use of what goes
+around a permit: the ungated start (for IDEiL's own tools by full path, your shell, the browser,
+the bin), Lean's own process calls, raw code loading, the two other makers of a permit, the test
+build's switches, and in the C layer every mention of a start or load function, also through a
+function pointer. A new use anywhere fails it. Its self-tests plant each kind of bypass and
+require that the listing or the compiler refuses it.
+
+*A hostile project.* A GUI flow opens a project whose lakefile, Lean files, git settings and
+hooks write marker files when they run, whose blueprint and figure reach outside through inputs,
+links and FIFOs, whose files are named like command-line options, and one of whose folders names
+another toolchain. In restricted mode, on every path above and across a restart, no marker
+appears, nothing outside the folder is opened or read, IDEiL's own record of every program it
+starts (by the path it started) names no git, Lake, Lean, elan or engine worker, and the terminal's
+shell is outside the folder; trusted, the lakefile and the file run and nothing else does. The
+flow then checks its own detectors: it opens the project restricted again with one gate left open
+by a switch that exists in the test build only (the engine and Lake's lookup, the build, git, the
+TeX macros, the image manifest, the symbol index), and requires the detector of that gate to
+fire. The gates of the site generator and the extraction are held by the compiler and by unit
+tests; the flow does not open them, because the hostile project has no build for them to read
 ({ref "arch-testing"}[Testing]).

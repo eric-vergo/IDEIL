@@ -200,8 +200,8 @@ def run (check : Check) : IO Unit := do
   check "theme lightness for the title bar (QA6-112)"
     (themeIsLight tl.theme && !themeIsLight td.theme && !themeIsLight tg.theme) ""
   -- the quit finds the app's descendants (grandchildren too) and kills them
-  let sh ← Ideil.Rt.IO.spawn { cmd := "sh", args := #["-c", "sleep 30 & wait"], stdout := .null,
-                               stderr := .null }
+  let sh ← Ideil.Rt.IO.spawnUngated
+    { cmd := "sh", args := #["-c", "sleep 30 & wait"], stdout := .null, stderr := .null }
   IO.sleep 300
   let ds ← Ideil.Rt.IO.descendants (← IO.Process.getPID).toNat
   let grand ← Ideil.Rt.IO.descendants sh.pid.toNat

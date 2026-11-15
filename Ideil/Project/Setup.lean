@@ -7,6 +7,7 @@ import Ideil.Project.Workspace
 import Ideil.Project.ConfigDir
 import Ideil.Project.DefaultTarget
 import Ideil.Rt.IO
+import Ideil.Rt.Permit
 import Ideil.Core.Path
 import Ideil.Project.JsonCap
 
@@ -89,14 +90,45 @@ structure SetupResult where
   srcPath : Array System.FilePath := #[]
   deriving Repr, Inhabited, BEq
 
-/-- Output of a subprocess with a deadline. `none` on timeout (the child is killed).
-Runs on `Ideil.Rt.IO.run`. -/
-def runWithTimeout (cfg : Ideil.Rt.IO.SpawnArgs) (timeoutMs : Nat) :
+/-- How often (ms) a running Lake lookup asks again whether workspace trust still allows it. -/
+def trustRecheckMs : Nat := 250
+
+/-- Output of a subprocess with a deadline. `none` on timeout, and when workspace trust for the
+folder it runs in (`cfg.cwd`) is taken back while it runs: the child and everything it started
+are then killed (`Ideil.Rt.IO.killTree`), within `trustRecheckMs`. Starts through
+`Ideil.Rt.Permit.spawn`: `p` is the proof that workspace trust allows running the workspace's
+code (Lake elaborates its lakefile), which every Lake lookup of this module takes. -/
+def runWithTimeout {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
+    (cfg : Ideil.Rt.IO.SpawnArgs) (timeoutMs : Nat) :
     IO (Option (UInt32 × String × String)) := do
-  let some o ← Ideil.Rt.IO.run { cfg with stdin := .null } (timeoutMs? := some timeoutMs)
-      (pollMs := 20)
-    | return none
-  return some (o.exitCode, o.stdout, o.stderr)
+  let c ← p.spawn { cfg with stdin := .null, stdout := .piped, stderr := .piped }
+  let outT ← Ideil.Rt.IO.drainTask c.stdout?
+  let errT ← Ideil.Rt.IO.drainTask c.stderr?
+  let t0 ← Ideil.Rt.IO.monoMs
+  let mut code? : Option UInt32 := none
+  let mut asked := t0
+  repeat
+    if let some s ← c.tryWait then
+      code? := some s
+      break
+    let now ← Ideil.Rt.IO.monoMs
+    if now ≥ t0 + timeoutMs then break
+    -- trust taken back since the start (Stop Trusting): the lookup ends now
+    if now ≥ asked + trustRecheckMs then
+      asked := now
+      if let some dir := cfg.cwd then
+        let still ← (try discard <| Ideil.Rt.Permit.ask e dir; pure true catch _ => pure false)
+        if !still then break
+    IO.sleep 20
+  let some code := code?
+    | try
+        Ideil.Rt.IO.killTree c.pid.toNat
+        discard c.wait
+      catch _ => pure ()
+      return none
+  let out := match ← IO.wait outT with | .ok s => s | .error _ => ""
+  let err := match ← IO.wait errT with | .ok s => s | .error _ => ""
+  return some (code, out, err)
 
 /-- `lib/lean` root of an olean of module `mod`: strip `A/B/C.olean`. -/
 def oleanRoot (mod : Name) (olean : System.FilePath) : System.FilePath := Id.run do
@@ -185,9 +217,10 @@ def lakeRunEnv (lake : System.FilePath) : IO (Array (String × Option String)) :
 /-- Lake's view of the whole workspace, from one `lake env printenv`: `LEAN_PATH` (every package's
 library directory, built or not, minus the toolchain's own `lib/lean`) and `LEAN_SRC_PATH` (the
 package and dependency source directories, for go-to-definition). `none` when Lake fails. -/
-def lakeEnv (ws : Workspace) (lake : System.FilePath) (timeoutMs : Nat) :
+def lakeEnv {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
+    (ws : Workspace) (lake : System.FilePath) (timeoutMs : Nat) :
     IO (Option (Array System.FilePath × Array System.FilePath)) := do
-  let some (0, out, _) ← runWithTimeout
+  let some (0, out, _) ← runWithTimeout p
       { cmd := lake.toString, args := #["env", "printenv"], cwd := some ws.root,
         env := ← lakeRunEnv lake }
       timeoutMs
@@ -430,9 +463,10 @@ def isLookupTimeout (w : String) : Bool := w.startsWith lookupTimeoutLead
 /-- `lake --no-build setup-file <file>` alone: the `.olean` roots of the file's imports and the
 shared libraries they need, or a result holding only a warning (not built, failed, timed out, bad
 output). `qos`: the scheduling class Lake runs at (`.utility` for the check behind a fast start). -/
-def runSetupFile (ws : Workspace) (lake file : System.FilePath) (timeoutMs : Nat)
+def runSetupFile {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
+    (ws : Workspace) (lake file : System.FilePath) (timeoutMs : Nat)
     (qos : Ideil.Rt.IO.SpawnQos := .inherit) : IO SetupResult := do
-  let r? ← runWithTimeout
+  let r? ← runWithTimeout p
     { cmd := lake.toString, args := #["--no-build", "setup-file", file.toString],
       cwd := some ws.root, qos, env := ← lakeRunEnv lake }
     timeoutMs
@@ -582,7 +616,8 @@ private def putCache (root file : System.FilePath) (stamp : Array FileStamp)
 roots followed by the project's library directories (`projectLibDirs`), Lake's `LEAN_SRC_PATH`;
 `LEAN_PATH` stands in for the roots when `setup-file` fails. No Lake runs while dependencies are
 missing (`setup-file` and `lake env` would clone them) or the toolchain cannot be used. -/
-def computeFull (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000) :
+def computeFull {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
+    (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000) :
     IO (SetupResult × Option ProjectRecord) := do
   let miss ← missingDeps ws
   if !miss.isEmpty then return ({ warning? := some (missingDepsMessage ws miss) }, none)
@@ -590,8 +625,8 @@ def computeFull (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30
   let lake ← lakeFor ws
   let file ← absolutize file
   let stamp ← stampOf ws.root
-  let env ← IO.asTask (prio := .dedicated) (lakeEnv ws lake timeoutMs)
-  let r ← runSetupFile ws lake file timeoutMs
+  let env ← IO.asTask (prio := .dedicated) (lakeEnv p ws lake timeoutMs)
+  let r ← runSetupFile p ws lake file timeoutMs
   let env? := match ← IO.wait env with
     | .ok e => e
     | .error _ => none
@@ -608,20 +643,22 @@ def computeFull (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30
   return ({ r with searchPath := appendNew r.searchPath libs, srcPath }, rec?)
 
 /-- The uncached full lookup's result (`computeFull`). -/
-def computeSearchPath (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000) :
+def computeSearchPath {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
+    (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000) :
     IO SetupResult :=
-  (·.1) <$> computeFull ws file timeoutMs
+  (·.1) <$> computeFull p ws file timeoutMs
 
 /-- The search path of `file` in `ws` from its own lookup (`computeFull`): cached per (workspace
 root, file) while the `watchedFiles` keep their stamps; the lookup also fills the project record.
 A result with a warning (e.g. not built yet) is not cached. Runs Lake: call it from a background
 task, never the UI thread. -/
-def searchPath (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000) :
+def searchPath {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
+    (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000) :
     IO SetupResult := do
   let file ← absolutize file
   if let some r ← cached? ws file then return r
   let stamp ← stampOf ws.root
-  let (r, rec?) ← computeFull ws file timeoutMs
+  let (r, rec?) ← computeFull p ws file timeoutMs
   if let some rec := rec? then putRecord rec
   if r.warning?.isNone then putCache ws.root file stamp r
   return r
@@ -631,24 +668,26 @@ def searchPath (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 300
 file's own cached answer when there is one; else the record when it serves the file
 (`ProjectRecord.serves`, with `servePrecompiled` for an engine that cannot load plugins) and no
 dependency is missing; else the full lookup (`searchPath`), which fills the record. -/
-def startSetup (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000)
+def startSetup {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
+    (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000)
     (servePrecompiled : Bool := false) : IO (SetupResult × Bool) := do
   let file ← absolutize file
   if let some r ← cached? ws file then return (r, false)
   if let some rec ← record? ws then
     if rec.serves ws.root rec.stamp file servePrecompiled && (← missingDeps ws).isEmpty then
       return (rec.setup, true)
-  return (← searchPath ws file timeoutMs, false)
+  return (← searchPath p ws file timeoutMs, false)
 
 /-- The file's own check behind an engine that started from the record: `setup-file` at utility
 class. An answer without a warning is cached for the file (with the project's library directories
 and the record's source path, as a full lookup gives) and merged into the record
 (`ProjectRecord.merge`). -/
-def checkFile (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000) :
+def checkFile {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
+    (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000) :
     IO SetupResult := do
   let file ← absolutize file
   let stamp ← stampOf ws.root
-  let r ← runSetupFile ws (← lakeFor ws) file timeoutMs (qos := .utility)
+  let r ← runSetupFile p ws (← lakeFor ws) file timeoutMs (qos := .utility)
   if r.warning?.isSome then return r
   let rec? ← record? ws
   let r := { r with searchPath := appendNew r.searchPath (← projectLibDirs ws),

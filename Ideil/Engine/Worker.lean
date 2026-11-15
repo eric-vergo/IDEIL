@@ -205,6 +205,7 @@ def query (eng : Engine) : Req → IO Resp
     return .goalHover (← eng.hoverGoalTerm pos g part line col w)
   | .codeActionsAt r => return .codeActions (← eng.codeActionsAt r)
   | .evalScratch t => return .scratch (capMessages (← eng.evalScratch t))
+  | .inputs => return .inputs (← eng.inputs)
   | r => return .error s!"not a query: {repr r}"
 
 /-- The project's options of `a` (`Args.options`, checked by `parseArgs`). -/
@@ -215,11 +216,12 @@ def Args.leanOptions (a : Args) : Lean.LeanOptions :=
 50 ms poller and serves requests from stdin until EOF or `shutdown`; then calls `exit 0`. A
 request `extra` answers (`some`) runs on a thread of its own like a query: the caller's handler
 for the requests that are not `Engine` fields (`Req.autoBlueprint`). -/
-partial def serve (a : Args) (pid : Nat) (exit : UInt8 → IO Unit)
+partial def serve (permit : Ideil.Rt.Permit .engine) (a : Args) (pid : Nat)
+    (exit : UInt8 → IO Unit)
     (extra : Req → Option (IO Resp) := fun _ => none) : IO Unit := do
   if (← IO.getEnv "IDEIL_FAULT") == some "worker-hang-hello" then
     IO.sleep (((← IO.getEnv "IDEIL_FAULT_HANG_MS").bind String.toNat?).getD 60000).toUInt32
-  let eng ← Embedded.create a.goalTimeoutMs a.skipKernelTC (searchPath := a.searchPath)
+  let eng ← Embedded.create permit a.goalTimeoutMs a.skipKernelTC (searchPath := a.searchPath)
     (dynlibs := a.dynlibs) (srcRoots := a.srcRoots) (options := a.leanOptions)
     (plugins := a.plugins)
   Embedded.interpDisplay.set a.interp

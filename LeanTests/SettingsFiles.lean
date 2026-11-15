@@ -82,7 +82,7 @@ def writerChild : IO (Option UInt32) := do
 
 /-- Run `sh -c cmd`; whether it exited 0. -/
 private def sh (cmd : String) : IO Bool := do
-  let o? ← Ideil.Rt.IO.run { cmd := "sh", args := #["-c", cmd] }
+  let o? ← Ideil.Rt.IO.runUngated { cmd := "sh", args := #["-c", cmd] }
   return o?.any (·.exitCode == 0)
 
 /-- The reader's checks (module doc, 1 and 2). -/
@@ -218,7 +218,7 @@ def processes (ck : Check) : IO Unit := withRtTempDir fun d => do
   let f := d / "theme.conf"
   let exe := (← IO.appPath).toString
   let spawn (v : String) : IO Ideil.Rt.IO.Child :=
-    Ideil.Rt.IO.spawn
+    Ideil.Rt.IO.spawnUngated
       { cmd := exe, env := #[(writerVar, some v)], stdout := .null, stderr := .null }
   let _ ← ConfigDir.writeText f (textOf 'o' 100)
   -- two writer processes at once, this process reading

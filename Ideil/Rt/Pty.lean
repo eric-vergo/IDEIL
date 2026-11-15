@@ -83,8 +83,9 @@ def resolveProgram (name : String) : IO (Option System.FilePath) := do
 
 /-- Start `prog args` on a new pty of `cols × rows`. `prog` should be absolute
 (`resolveProgram`); `env` is the child's whole environment; `cwd` empty = inherit. A failing
-`execve` shows up as exit status 127. -/
-def spawn (prog : System.FilePath) (args : Array String) (env : Array (String × String))
+`execve` shows up as exit status 127. Ungated (no workspace trust is asked): the terminal panel's
+shell is the user's own program. -/
+def spawnUngated (prog : System.FilePath) (args : Array String) (env : Array (String × String))
     (cwd : System.FilePath) (cols rows : Nat) : IO Pty := do
   let r ← sysPtySpawn prog.toString (#[prog.toString] ++ args) (env.map fun (k, v) => s!"{k}={v}")
     cwd.toString cols.toUInt32 rows.toUInt32

@@ -159,7 +159,8 @@ def exclusiveChecks (check : Check) : IO Unit := withTempDir fun d => do
   Ideil.Rt.IO.mkdir src
   IO.FS.writeFile (src / "f") "x"
   Ideil.Rt.IO.mkdir (d / "empty")
-  discard <| Ideil.Rt.IO.run { cmd := "/bin/ln", args := #["-s", (d / "nowhere").toString,
+  discard <| Ideil.Rt.IO.runUngated
+    { cmd := "/bin/ln", args := #["-s", (d / "nowhere").toString,
     (d / "dangling").toString] }
   let tryMove (dst : System.FilePath) : IO Bool := do
     try Ideil.Rt.IO.renameExclusive src dst; return true catch _ => return false

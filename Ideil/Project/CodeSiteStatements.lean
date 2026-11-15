@@ -646,6 +646,8 @@ paths: a link out of it is not followed), at most `maxTexFiles` files of at most
 `maxTexBytes` in all; each by its real path. -/
 def texFilesRead (b : LatexBlueprint) : IO (Array (String × String)) := do
   let top := (← ConfigDir.canonical b.dir.toString) ++ "/"
+  -- (the test build's `trustHole` named `tex` leaves the folder's bounds open)
+  let hole ← Ideil.Rt.TestHooks.holeOpen "tex"
   let mut queue := (← b.texFiles)
   let mut seen : Std.HashSet String := {}
   let mut out := #[]
@@ -656,7 +658,7 @@ def texFilesRead (b : LatexBlueprint) : IO (Array (String × String)) := do
     i := i + 1
     if out.size ≥ maxTexFiles then break
     let real ← ConfigDir.canonical f.toString
-    if !real.startsWith top || seen.contains real then continue
+    if (!real.startsWith top && !hole) || seen.contains real then continue
     seen := seen.insert real
     let some text ← readBounded? real maxFileBytes | continue
     if total + text.utf8ByteSize > maxTexBytes then break
@@ -664,7 +666,9 @@ def texFilesRead (b : LatexBlueprint) : IO (Array (String × String)) := do
     out := out.push (real, text)
     for n in inputsOf text do
       let n := if n.endsWith ".tex" then n else n ++ ".tex"
-      if (n : System.FilePath).isAbsolute then continue
+      if (n : System.FilePath).isAbsolute then
+        if hole && (← Ideil.Rt.IO.fileExists n) then queue := queue.push n
+        continue
       let dir := (System.FilePath.mk real).parent.getD b.srcDir
       for cand in #[b.srcDir / n, dir / n] do
         if ← Ideil.Rt.IO.fileExists cand then queue := queue.push cand

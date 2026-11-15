@@ -541,8 +541,8 @@ def verifySignature (app : System.FilePath) (cancelled : IO Bool) (deep : Bool :
   let cs := "/usr/bin/codesign"
   unless ← fileExists cs do return none
   let args := (if deep then #["--verify", "--deep", "--strict"] else #["--verify", "--strict"])
-  let c ← spawn { cmd := cs, args := args.push app.toString,
-                  stdout := .null, stderr := .piped }
+  let c ← spawnUngated { cmd := cs, args := args.push app.toString,
+                         stdout := .null, stderr := .piped }
   let errT ← drainTask c.stderr?
   let mut exit? := none
   repeat

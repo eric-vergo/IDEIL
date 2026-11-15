@@ -201,8 +201,11 @@ gives the freed row to the editor.
 While the bar is hidden, nothing it showed is lost:
 
 * Each Lean file's tab shows its check state after its name: a count in the error colour (and the
-  name in that colour) when it has errors, in the warning colour when it has only warnings, `✓`
-  only when it checked clean and the kernel accepted every declaration, `⟳` while it is checked,
+  name in that colour) when it has errors, in the warning colour when it has only warnings, `✓✓`
+  in the success colour only when it checked clean, is saved, and an independent check of that
+  same text accepted it (the verified re-check, the lean4lean replay), a dim `✓` when it checked
+  clean as Lean elaborated it without such a check (unsaved changes, the re-check not run yet),
+  `⟳` while it is checked,
   a clock while the kernel's check (a lean4lean replay, the verified re-check after a save) is
   still running, an error mark (and the name in the error colour) when a kernel or the re-check
   rejected it, an unverified mark in the warning colour when it was not checked by a kernel (the
@@ -210,13 +213,13 @@ While the bar is hidden, nothing it showed is lost:
   when its engine stopped, a shield in restricted mode, a history mark (`?` in the terminal UI)
   when its text changed after its last check while it was not shown (Replace in Files, a reload
   from disk; it is checked when you show it), and a lock on a read-only file. Each tab says what
-  the engine reported of that file and of its text as it is now: `✓` only for a check of its
+  the engine reported of that file and of its text as it is now: `✓✓` only for a check of its
   current text, never for another file's or an earlier version's, and never for something the bar
   would have qualified. Resting the pointer on the tab shows the
   state in words with the engine, kernel and checker items and the engine's workers and their
   memory. In the terminal UI the tab bar shows the same marks (`⊗2`, `K✗`, `⚠1`, `K⟳`, `K-`, `✓`,
-  `⟳`, `?`, `✗`, `⊘`, `RO`), and with one file the message line shows the mark beside the {kbd}[F1]
-  hint.
+  `✓✓`, `⟳`, `?`, `✗`, `⊘`, `RO`), and with one file the message line shows the mark beside the
+  {kbd}[F1] hint.
 * Messages appear as notifications at the lower right (on the message line in the terminal UI). A
   build says when it starts and ends; a search in files that ends while its results are not shown
   says so ("Search finished: 12 results").
@@ -261,8 +264,9 @@ The bar shows the state of the file and of the tools that work on it. Every item
 
 : The engine
 
-  The Lean engine of the file and its state: `✓` idle, `⟳` checking, `✗` failed, `○` not
-  responding. A click restarts it. See {ref "engine-status"}[Elaboration and the Engine].
+  The Lean engine of the file and its state: `idle` when it states the file checked, `⟳`
+  checking, `✗` failed, `○` not responding. A click restarts it. See
+  {ref "engine-status"}[Elaboration and the Engine].
 
 : The kernel and checker labels
 

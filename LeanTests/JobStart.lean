@@ -36,7 +36,8 @@ def budgetNs : Nat := 8000000
 def recorder (sent : IO.Ref (Array Nat)) : Ideil.Engine.Engine where
   openDoc _ t := sent.modify (·.push t.length)
   update _ t := sent.modify (·.push t.length)
-  status := pure { busy := false, progressLine := none, lastError := none, label := "stub" }
+  status := pure { busy := false, progressLine := none, lastError := none, label := "stub",
+                   finished := some 0 }
   diagnostics := pure #[]
   goalsAt _ := pure none
   waitIdle _ := pure true

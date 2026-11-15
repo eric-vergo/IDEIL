@@ -298,7 +298,8 @@ def fakeEngine (ws : String → IO (Option (Array Ideil.Engine.WorkspaceSymbol))
     Ideil.Engine.Engine :=
   { openDoc := fun _ _ => pure (), update := fun _ _ => pure (),
     status := pure
-      { busy := false, label := "embedded", progressLine := none, lastError := none },
+      { busy := false, label := "embedded", progressLine := none, lastError := none,
+        finished := some 0 },
     diagnostics := pure #[], goalsAt := fun _ => pure none, waitIdle := fun _ => pure true,
     restart := pure (), shutdown := pure (), workspaceSymbols := ws }
 
@@ -386,7 +387,8 @@ index's spelling would (no row twice); the index's rows of a file edited since i
 disk or unsaved in its tab, say so. -/
 def freshTests (ck : Check) (root : System.FilePath) : IO Unit := do
   let link : System.FilePath := s!"{root}-link"
-  discard <| Ideil.Rt.IO.run { cmd := "/bin/ln", args := #["-s", root.toString, link.toString] }
+  discard <| Ideil.Rt.IO.runUngated
+    { cmd := "/bin/ln", args := #["-s", root.toString, link.toString] }
   try
     let br ← EngineBridge.new {} (root / "W" / "B.lean")
     WorkspaceSymbols.current.set none

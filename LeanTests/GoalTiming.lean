@@ -57,7 +57,8 @@ def Stub.new : IO Stub := do
 def stubEngine (st : Stub) : Ideil.Engine.Engine where
   openDoc _ _ := pure ()
   update _ _ := pure ()
-  status := pure { busy := false, progressLine := none, lastError := none, label := "stub" }
+  status := pure { busy := false, progressLine := none, lastError := none, label := "stub",
+                   finished := some 0 }
   diagnostics := pure #[]
   goalsAt p := do
     st.asked.modify (·.push p.line)

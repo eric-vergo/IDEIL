@@ -5,15 +5,15 @@ timeout 60
 write $TMP/a.lean def a : Nat := 1\n
 write $TMP/b.lean def b : Nat := "x"\n
 open $TMP/a.lean $TMP/b.lean 100x24
-expect_row -1 embedded ✓
+expect_row -1 embedded idle
 expect_row 1 ^.  1  def a
 key C-PgDn
 expect_row -1 b\.lean  \[2/2\]
 expect_row 1 ^.  1 Edef b
-expect_row -1 embedded ✓
+expect_row -1 embedded idle
 key C-PgUp
 expect_row -1 a\.lean  \[1/2\]
-expect_row -1 embedded ✓
+expect_row -1 embedded idle
 expect_row 1 ^.  1  def a
 sleep 1000
 expect_row 1 ^.  1  def a

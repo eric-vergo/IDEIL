@@ -97,7 +97,7 @@ structure Local where
   wasBusy : Bool := true
   /-- When the engine last went busy (ms). -/
   busySinceMs : Nat := 0
-  /-- The engine label last sent (`supervised ✓`, …). -/
+  /-- The engine label last sent (`supervised idle`, …). -/
   label : String := ""
   /-- The engine error last announced (an error is announced once). -/
   shownError : Option String := none
@@ -226,6 +226,23 @@ structure Local where
   workersSent : Array Engine.Pool.Usage := #[]
   /-- When the pool's members were last checked against the open tabs (ms). -/
   lastUpkeepMs : Nat := 0
+  /-- The `EditorDoc.editGen` of the text last handed to the engine (`openDoc`, `update`, a
+  restart, a return): the generation the engine's statements are about (`EngineUpdate.gen`). -/
+  sentGen : Option Nat := none
+  /-- The op epoch at which the active engine last answered that the build products its check
+  imported are the ones on disk (or that it does not track them): the document is `ready` only
+  while this is the current epoch. Cleared when a build ends. -/
+  inputsEpoch? : Option Nat := none
+  /-- When the engines were last asked about their inputs (ms). -/
+  lastInputsMs : Nat := 0
+  /-- A build ended: every kept engine is asked about its inputs at once, and the documents of an
+  engine that does not track them count as changed. -/
+  inputsSweep : Bool := false
+  /-- Which kept engine of a hidden tab is asked next (one per round). -/
+  inputsCursor : Nat := 0
+  /-- The document just left whose engine is not kept for it (an engine outside the pool follows
+  the active tab): the next poll reports its check as no longer confirmed. -/
+  leftUnkept : Option System.FilePath := none
 
 /-- What the bridge keeps beside each engine of its document pool (`Shared.pool`): the kind and
 workspace it was created for, its project, the text it holds, and the document's view state
@@ -251,6 +268,9 @@ structure DocMember where
   /-- The documents a per-project engine holds open (canonical paths, `docKey`): each is closed
   on the engine (`Engine.closeDoc`) once no tab holds it (`poolUpkeep`). -/
   docs : Array String := #[]
+  /-- The member's hidden documents were reported as no longer confirmed (`inputsAnswers`); said
+  once, until its tab is shown again. -/
+  unconfirmed : Bool := false
 
 /-- Refs written by background tasks (and read by the UI thread). -/
 structure Shared where
@@ -345,6 +365,11 @@ structure Shared where
   /-- The projects (workspace roots) whose banner (`Engine.External.Limits.banner`) was shown in
   this run: once per project. -/
   bannerShown : IO.Ref (Array String)
+  /-- A round of questions about the engines' inputs is in flight (`startInputs`). -/
+  inputsBusy : IO.Ref Bool
+  /-- The answers of the last round: the pool key of the engine asked (`""`: the active engine),
+  the op epoch it was asked at, whether the round followed a build, and its answer. -/
+  inputsAnswers : IO.Ref (Array (String × Nat × Bool × Engine.InputsState))
 
 /-- The engine bridge: its configuration, the refs it shares with its tasks and its UI-thread
 state. `EngineBridge.hooks` turns it into the editor's `Hooks`. -/

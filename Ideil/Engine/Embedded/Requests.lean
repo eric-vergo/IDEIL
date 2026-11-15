@@ -51,8 +51,36 @@ structure ReportState where
   silent : Array Diagnostic := #[]
   /-- The reporter has walked the whole tree (the version is fully elaborated). -/
   done : Bool := true
+  /-- The reporter of this generation walked the whole tree without an engine-level failure:
+  the engine's statement that the version is checked (`EngineStatus.finished`). Never set by a
+  failed run, by `shutdown`, or before a document. -/
+  finished : Bool := false
   /-- The 0-based line being elaborated, if known. -/
   progressLine : Option Nat := none
+  deriving Inhabited
+
+/-- One build product the header's import read: its module, the `.olean` file, and the file's
+modification time (ns since the Unix epoch) and size when it was listed. -/
+structure InputFile where
+  /-- The module's name. -/
+  module : String
+  /-- Its `.olean` file. -/
+  path : System.FilePath
+  /-- The file's modification time, in ns since the Unix epoch. -/
+  mtimeNs : Nat
+  /-- The file's size in bytes. -/
+  size : Nat
+  deriving Inhabited
+
+/-- The build products of one import (`Embedded.inputs`). -/
+structure InputsBase where
+  /-- The import they were listed for (`State.importAt`). -/
+  importAt : Nat
+  /-- The `.olean` files outside the toolchain's own library. -/
+  files : Array InputFile := #[]
+  /-- The module of a file that was written while or after the import ran, found when the list
+  was made: which version the import read is not known, so the inputs count as changed. -/
+  tainted? : Option String := none
   deriving Inhabited
 
 /-- What `declStatus` derives from one finished command (`Ideil.Engine.Embedded.Status`). -/
@@ -112,6 +140,11 @@ structure State where
   header's source text: a version whose header Lean's processor reused gets them again
   (`Embedded.headerAgain`). -/
   headerDiags : IO.Ref (String × Array Diagnostic × Array Diagnostic)
+  /-- When this engine last started an import (ns since the Unix epoch, taken as
+  `Embedded.setupImports` starts; `0`: never). -/
+  importAt : IO.Ref Nat
+  /-- The build products the last import read, listed at the first `Embedded.inputs` after it. -/
+  inputsBase : IO.Ref (Option InputsBase)
 
 /-- Inclusive containment of a position in a range (messages and declarations). -/
 def _root_.Ideil.Engine.Range.containsPos (r : Range) (p : Pos) : Bool :=
