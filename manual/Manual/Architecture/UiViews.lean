@@ -298,11 +298,16 @@ Everything that quotes a line reads only what it shows (`Text.window`, by bytes 
 of 250 characters after its match).
 
 The other tab kinds have painters of their own: the two halves of a diff, the image tab's toolbar
-and box (and, for an image that carries PILean's source record, its source line on the bottom row:
-`ImageSource.row`, read by the bounded `ImageSource.read?` when the shell opens the file, the
-manifest's verdict by `App.imageVerdict`, a press or `g` handled by `RunImageSource`), the Markdown preview's laid-out rows, the theme editor, the Welcome page, a web tab's
+and box, the Markdown preview's laid-out rows, the theme editor, the Welcome page, a web tab's
 toolbar. Display formulas take rows of their own below their line, so a screen row is a pair of a
 buffer line and a sub-row (`State.viewRows`).
+
+An image PILean generated carries the declaration that made it. `Ideil.UI.ImageSource` reads that
+record from the file's first bytes (bounded: PNG `iTXt` chunks before the image data with their
+CRCs, a GIF comment, an SVG element) and decides what a `manifest.json` beside the file says
+(`ImageSource.manifestVerdict`, given the file's SHA-256 by the shell's `imageVerdict`); the image
+tab draws `ImageSource.row` on its bottom row, and `Ideil.UI.RunImageSource` turns a press on that
+row, or `g`, into the declaration lookup a `lean:decl/` link takes.
 
 # Frame Caches
 %%%

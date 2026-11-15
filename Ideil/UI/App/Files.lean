@@ -160,7 +160,8 @@ for its path relative to that folder (`ImageSource.manifestVerdict`). The image 
 are read only as regular files (no symbolic link) of at most `ImageSource.maxInput` and 16 MiB.
 `Ideil.Rt.IO` only. -/
 def imageVerdict (path : System.FilePath) (src : ImageSource) : IO ImageSource := do
-  let abs ← try IO.FS.realPath path catch _ => pure path
+  let cwd ← IO.currentDir
+  let abs := if path.isAbsolute then path else cwd / path
   let comps := abs.components.filter (!·.isEmpty)
   for up in [1:manifestLevels + 2] do
     if up > comps.length then break

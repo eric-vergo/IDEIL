@@ -273,8 +273,8 @@ def read? (b : ByteArray) : Option ImageSource :=
 
 /-- What the manifest text `m` says about the file at `rel` (relative to the manifest's folder,
 `/` as separator) whose SHA-256 is `sha`: PILean writes one object per line,
-`{"path":"<rel>",...,"sha256":"<hex>",...}`. A path PILean writes has only ASCII letters, digits, `.`, `_`, `-` and
-`/`, so
+`{"path":"<rel>",...,"sha256":"<hex>",...}`. A path PILean writes has only ASCII letters,
+digits, `.`, `_`, `-` and `/`, so
 the line is matched as text; a manifest that does not start as PILean's is `notListed`. -/
 def manifestVerdict (m : String) (rel sha : String) : ManifestVerdict := Id.run do
   if !m.startsWith "{\"format\":\"pilean-manifest-1\"" then return .notListed
