@@ -121,15 +121,21 @@ layers that the terminal ignores and the GUI draws, in this order, over the cell
   the window is dropped (judged by {name}`Ideil.Term.ChromeOp.bounds`, which may overstate an
   operation's extent but never understates it), one partly outside is kept for the clip to cut, a
   clip is moved and never dropped, so its matching unclip still pairs with it. Coordinates are
-  bounded before they reach the backend ({name Ideil.Term.ChromeOp.fitSub}`ChromeOp.fitSub`, with {name Ideil.Term.ChromeOp.subBound}`ChromeOp.subBound`): an operation
-  past 2^30 hundredths of a point is dropped and a rule is cut to the bound; {name}`IdeilGui.drawChrome`
+  bounded before they reach the backend ({name Ideil.Term.ChromeOp.fitSub}`ChromeOp.fitSub`, with
+  {name Ideil.Term.ChromeOp.subBound}`ChromeOp.subBound`): an operation
+  past 2^30 hundredths of a point is dropped and a rule is cut to the bound;
+  {name}`IdeilGui.drawChrome`
   applies it, again after a `shift` moves an operation in its fields, and `subWord` saturates.
 
   Cells written from text IDEiL did not write go through {name}`Ideil.Term.Screen.safeChar` (a C0
   or C1 control as its picture or `�`, a bidirectional or invisible character as its marker), and
-  the pixel chrome's text through {name Ideil.Term.Screen.safeTextChar}`Screen.safeTextChar`, which also shows the spaces other than
-  U+0020 that VS Code boxes as `␣` ({name Ideil.Core.Invisible.isOtherSpace}`Invisible.isOtherSpace`, {name Ideil.Core.Invisible.spaceMarker}`Invisible.spaceMarker`).
-  {name Ideil.Term.Screen.putStr}`Screen.putStr`, `Layout.ellipsize` and {name Ideil.UI.UiMetrics.ellipsize}`UiMetrics.ellipsize` read their text once, and only up to
+  the pixel chrome's text through {name Ideil.Term.Screen.safeTextChar}`Screen.safeTextChar`, which
+  also shows the spaces other than
+  U+0020 that VS Code boxes as `␣`
+  ({name Ideil.Core.Invisible.isOtherSpace}`Invisible.isOtherSpace`,
+  {name Ideil.Core.Invisible.spaceMarker}`Invisible.spaceMarker`).
+  {name Ideil.Term.Screen.putStr}`Screen.putStr`, `Layout.ellipsize` and
+  {name Ideil.UI.UiMetrics.ellipsize}`UiMetrics.ellipsize` read their text once, and only up to
   what they write, so a very long line costs what is shown.
 
 The terminal shell renders the cells and the cursor and nothing else, so a view that draws its
@@ -158,7 +164,9 @@ the VT emulator of the terminal panel drops them, as terminals that give them no
 GUI draws the texts outside the cells the same way: {name}`Ideil.Term.Screen.safeText` maps a
 string through `safeChar`, and the GUI applies it to every text op of the pixel chrome as it draws
 it, to the window's title and to a detached web window's title, while the UI font's metrics
-({name Ideil.UI.UiMetrics.advance}`UiMetrics.advance`, {name Ideil.UI.UiMetrics.width}`UiMetrics.width`) measure each character as `safeChar` shows it, so a
+({name Ideil.UI.UiMetrics.advance}`UiMetrics.advance`,
+{name Ideil.UI.UiMetrics.width}`UiMetrics.width`) measure each character as `safeChar` shows it, so
+a
 measured width stays the drawn width. The shell writes that string with a single `putStr` and a
 flush ({name}`Ideil.Term.Ansi.write`), so a frame never appears half-drawn.
 
@@ -182,7 +190,8 @@ goes through {name}`Ideil.Term.Screen.safeText` ({name}`Ideil.Term.Ansi.osc2`: b
 invisible characters shown as markers, a control as its Control Pictures glyph,
 {name}`Ideil.Core.Invisible.controlShown`).
 {name}`Ideil.Term.Ansi.Caps` describes what the terminal can show; it comes from
-{env}`IDEIL_COLORS`, else `COLORTERM`, else `TERM` ({name}`Ideil.Term.Ansi.Caps.ofEnv`), and colours a
+{env}`IDEIL_COLORS`, else `COLORTERM`, else `TERM` ({name}`Ideil.Term.Ansi.Caps.ofEnv`), and colours
+a
 terminal cannot show are quantised to the nearest one it can, so themes written in 24-bit colour
 work on a 16-colour terminal.
 
@@ -228,7 +237,8 @@ unfinished `ESC [ ?`; when a timeout has already delivered an answer's `ESC` as 
 next read is decoded behind a virtual `ESC` that only ever completes an answer. The one key a split
 answer can still produce is that Esc. The window closes at the attributes answer or after
 {name}`Ideil.Term.ColorQuery.limitMs`; the shell then hands what was answered to the state as an
-{name Ideil.UI.AppMsg.termColors}`AppMsg.termColors` message, and later answers change nothing. A quit while the attributes answer
+{name Ideil.UI.AppMsg.termColors}`AppMsg.termColors` message, and later answers change nothing. A
+quit while the attributes answer
 is outstanding reads the input for the rest of the window before leaving raw mode, so no answer
 reaches the shell after IDEiL exits.
 
@@ -320,7 +330,8 @@ open Ideil.Term in
 tag := "arch-term-raw"
 %%%
 
-{api}`Ideil.Term.Raw` binds the small C shim {file}`c/ideil_term.c`: raw mode on and off (no echo, no line
+{api}`Ideil.Term.Raw` binds the small C shim {file}`c/ideil_term.c`: raw mode on and off (no echo,
+no line
 buffering, no signals from keys), the window size, and whether a `SIGWINCH` arrived. Raw mode sets
 `VMIN=0, VTIME=1`, so a read of standard input returns after at most 100 ms with or without input;
 the terminal editor's main loop uses that as its clock tick. The shim also installs the signal
@@ -331,7 +342,8 @@ The shell hands the handler the text after every edit; the text of a tab over 10
 serialized by a task and handed over when ready, so the handler may hold the text of an edit a
 few milliseconds older.
 While raw, standard error goes to `ideil-stderr-<pid>.log` in `$TMPDIR` or the per-user temporary
-folder, opened by {file}`c/ideil_errlog.c` (mode 0600, never through a link, never in the shared `/tmp`).
+folder, opened by {file}`c/ideil_errlog.c` (mode 0600, never through a link, never in the shared
+`/tmp`).
 The file is always created new (`O_EXCL`): when the name is taken, the next free
 `ideil-stderr-<pid>-<k>.log` is used, and the clean-up of a killed run's files reads the process id
 of either form ({name Ideil.UI.Launch.processFilePid?}`Launch.processFilePid?`).
@@ -343,15 +355,18 @@ tag := "arch-term-tests"
 
 The unit suite checks the screen's wide-glyph invariant, the diff and the escape output byte for
 byte, the colour quantisation, and the decoder on every key form, mouse report, focus report, split
-sequences and long pastes. The emulator is tested against fixtures in {file}`tests/fixtures/vt/`: raw
+sequences and long pastes. The emulator is tested against fixtures in {file}`tests/fixtures/vt/`:
+raw
 program output and the screen it must produce. Some are hand-written for the semantics that matter
 most (scroll regions, the alternate screen, deferred wrap, insert mode, device-status replies,
 colon-separated colours, OSC split across reads); others are recordings of real programs (`ls -G`,
 `git log`, `zsh`, `vim`) whose expected screens come from the `pyte` terminal model.
-{file}`scripts/gen-vt-fixtures.py` writes them; the committed recordings are reused, so the fixtures are
+{file}`scripts/gen-vt-fixtures.py` writes them; the committed recordings are reused, so the fixtures
+are
 deterministic. The key encoder is tested by round trip: every key, with every combination of
 modifiers and in both cursor-key modes, must encode to bytes that the decoder reads back as the same
-key. The pty suite ({file}`tests/pty/`) then drives the real terminal editor through a pseudo-terminal,
+key. The pty suite ({file}`tests/pty/`) then drives the real terminal editor through a
+pseudo-terminal,
 which tests this layer end to end.
 
 # Modules

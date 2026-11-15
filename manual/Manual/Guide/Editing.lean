@@ -277,8 +277,10 @@ character or a soft hyphen; otherwise it is shown as encoded.
 tag := "languages"
 %%%
 
-IDEiL picks a file's language from its name: Lean 4 (`.lean`, {file}`lakefile.lean`), Markdown (`.md`),
-TOML (`.toml`, `lakefile.toml`), JSON (`.json`, {file}`lake-manifest.json`), YAML, Shell (`.sh`, `.bash`,
+IDEiL picks a file's language from its name: Lean 4 (`.lean`, {file}`lakefile.lean`), Markdown
+(`.md`),
+TOML (`.toml`, `lakefile.toml`), JSON (`.json`, {file}`lake-manifest.json`), YAML, Shell (`.sh`,
+`.bash`,
 `.zsh`), Python and Plain Text ({file}`lean-toolchain` and everything else). Each has its own syntax
 colours; a Lean file's colours are refined by Lean itself (semantic highlighting) once it is
 checked. Only Lean files have an engine.

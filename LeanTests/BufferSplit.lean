@@ -172,7 +172,8 @@ def run (check : Check) : IO Unit := do
     ok s!"{rows}"
   -- the reads at the caret walk from the edit's cut (`Text.ColHint`), not from an end of the line
   let (nr, msr, _) ← LeanTests.Support.timedPure fun _ => readsAtCaret lm (n / 2) 1000
-  IO.println s!"line cut: 1,000 reads at the caret in the middle of the non-ASCII line, CPU: {msr} ms"
+  IO.println s!"line cut: 1,000 reads at the caret in the middle of the non-ASCII line, CPU: \
+    {msr} ms"
   check "line cut: 1,000 reads at the caret after an edit in the middle of a 2,000,000-character \
     non-ASCII line cost at most 200 ms of CPU time (a walk from the edit's cut, not from an end)"
     (nr == 3000 && msr ≤ 200) s!"{nr} codepoints, {msr} ms"

@@ -141,9 +141,11 @@ whose messages arrive out of source order, and the engine sorts the diagnostics 
 before anyone reads them; `IDEIL_ELAB_ASYNC=0` gives the single-threaded order back. Lean 4.35's
 incremental processor drops a reused header's messages on every edit below the header (a reused
 leaf has no info tree), so a deprecated import's warning would vanish at the first edit;
-{name Ideil.Engine.Embedded.headerAgain}`Embedded.headerAgain` adds the header's messages back to the report of each version that reuses
+{name Ideil.Engine.Embedded.headerAgain}`Embedded.headerAgain` adds the header's messages back to
+the report of each version that reuses
 it.
-{file}`scripts/elab-parity.sh` measures a file's elaboration against `lean` run as the language server
+{file}`scripts/elab-parity.sh` measures a file's elaboration against `lean` run as the language
+server
 runs it, which is what VS Code does: `lake env lean` with the server's options
 (`-Dinternal.cmdlineSnapshots=false -DElab.inServer=true`) and the project's own options, the
 baseline of its gate; plain `lean` is reported beside it.
@@ -245,7 +247,8 @@ Mathlib's linter set) become the elaboration's options, under `Elab.async` and `
 answer with other options restarts its engine. Its `plugins` — the shared libraries of precompiled
 packages, which a Verso blueprint chapter imports fourteen of — are handed to the import, each once
 per process, when the process can load them ({name}`Ideil.Engine.Embedded.hostsPlugins`, in
-{api}`Ideil.Engine.Embedded.Plugins`). A plugin is linked against the toolchain's shared Lean runtime,
+{api}`Ideil.Engine.Embedded.Plugins`). A plugin is linked against the toolchain's shared Lean
+runtime,
 `libleanshared.dylib`, so only a process that runs on that runtime can load it: the supervised
 engine's default worker does ({ref "arch-engine-shared-runtime"}[The Shared-Runtime Worker]); the
 built-in `ideil-engine` and the embedded engine carry the runtime statically, as every Lake
@@ -326,13 +329,15 @@ them:
 libraries only, with no rpath; the supervisor passes it the toolchain's library folder and the
 engine library, so no user's path is built into anything IDEiL ships. `libideil_engine.dylib` is
 `ideil-engine`'s own objects linked as Lake links a plugin (the lakefile's `ideil-engine-lib`),
-with `@rpath` install names and an exported entry ({file}`c/ideil_engine_entry.c`). A worker knows it
+with `@rpath` install names and an exported entry ({file}`c/ideil_engine_entry.c`). A worker knows
+it
 may load plugins because the image that holds its Lean runtime is `libleanshared.dylib`
 ({name}`Ideil.Rt.runtimeIsShared`).
 
 Before the first such worker, the supervisor checks the toolchain's five runtime libraries against
 the sizes and sha256 that IDEiL's build recorded ({name}`Ideil.Engine.SharedRuntime.buildPins`, a
-constant computed while {api}`Ideil.Engine.RuntimePins` is compiled, from the toolchain that compiles
+constant computed while {api}`Ideil.Engine.RuntimePins` is compiled, from the toolchain that
+compiles
 it): sizes first, the hashes (about 0.09 s for all five) only when every size matches
 ({name}`Ideil.Engine.SharedRuntime.verify`). The verdict is kept for the process with each file's
 path, size and modification time ({name}`Ideil.Engine.SharedRuntime.check`); a later engine
@@ -353,7 +358,8 @@ removed from its environment ({name}`Ideil.Engine.SharedRuntime.loaderEnv`), and
 itself refuses to run when one is set (exit status 70). The blueprint site generator, which loads
 the generator library the same way, is started the same way. `IDEIL_WORKER_RUNTIME=builtin` chooses
 the built-in engine from the start;
-in the test build {env}`IDEIL_WORKER_EXE` names a worker program of one's own; the product ignores it.
+in the test build {env}`IDEIL_WORKER_EXE` names a worker program of one's own; the product ignores
+it.
 
 A plugin's code runs inside the worker: a crash in it ends that document's worker only, which the
 supervised engine replaces as it replaces any worker that died (the document keeps its diagnostics,
@@ -438,7 +444,8 @@ an idle worker, which uses next to no CPU however busy the machine is, never add
 scratchpad evaluation the worker is sampled more often, and replaced when it grows by more than a
 cap (8 GB by default). Each replacement leaves a one-line note in the status, so the user learns
 why an answer took longer. The thresholds are environment variables ({env}`IDEIL_WORKER_GROWTH_MB`,
-{env}`IDEIL_WORKER_MAX_RSS_MB`, {env}`IDEIL_WORKER_RSS_POLL_MS`, {env}`IDEIL_SCRATCH_RSS_MB`, …), listed in the
+{env}`IDEIL_WORKER_MAX_RSS_MB`, {env}`IDEIL_WORKER_RSS_POLL_MS`, {env}`IDEIL_SCRATCH_RSS_MB`, …),
+listed in the
 User Guide's {ref "env-worker"}[environment variables] chapter.
 
 ## Failure
@@ -481,7 +488,8 @@ state beside it. The pool only decides; the engine bridge carries its decisions 
   ({name}`Ideil.Engine.Pool.levelChanges`).
 * After a Lake build, a hidden member whose imports had failed (an error on the first line, or
   the project's import warning) is marked to restart, and restarts when its tab is shown again
-  ({name Ideil.UI.EngineBridge.markRestartAfterBuild}`EngineBridge.markRestartAfterBuild`; the saved view state carries `restartAt`). Back on a
+  ({name Ideil.UI.EngineBridge.markRestartAfterBuild}`EngineBridge.markRestartAfterBuild`; the saved
+  view state carries `restartAt`). Back on a
   checked tab, the kernel marks of the declaration statuses come back with the view state, without
   a new check ({name Ideil.UI.EngineBridge.restoreKernel}`EngineBridge.restoreKernel`).
 * A member whose document no open tab holds any more is shut down
@@ -490,7 +498,8 @@ state beside it. The pool only decides; the engine bridge carries its decisions 
 
 Memory therefore grows with the open tabs (a worker on a large Mathlib file takes several
 gigabytes). The status bar shows it: each engine reports its process's resident size as last
-sampled by its watchdog ({name Ideil.Engine.Engine.memoryMb}`Engine.memoryMb`), the engine label's tail becomes
+sampled by its watchdog ({name Ideil.Engine.Engine.memoryMb}`Engine.memoryMb`), the engine label's
+tail becomes
 `(pid N, K workers) rss=TM` with the total of all workers, and the item's hover (and the command
 *Lean: Show Engine Workers*) lists each worker's file and size, parked ones marked.
 
@@ -498,7 +507,8 @@ The embedded engine stays outside the pool (one per process: the search path is 
 The external engine is one member per project (its key is the workspace root): Lean's server keeps
 a worker per open file itself, so the member is re-pointed at each document of its project, a
 document it already holds is shown again without being elaborated, and a document is closed on the
-server ({name Ideil.Engine.Engine.closeDoc}`Engine.closeDoc`, its worker ends) when its last tab closes; the member is shut down with
+server ({name Ideil.Engine.Engine.closeDoc}`Engine.closeDoc`, its worker ends) when its last tab
+closes; the member is shut down with
 the project's last tab ({name}`Ideil.Engine.Pool.covers`).
 
 When a document's worker dies, its supervised engine is restarted for that document only. The
@@ -508,11 +518,16 @@ them. The same holds when the watchdog replaces a worker.
 
 A kept tab always shows its own text's results, which the pool keeps by these rules:
 
-* A member's key is computed once per tab path ({name Ideil.UI.EngineBridge.docKey}`EngineBridge.docKey`, kept in {name Ideil.UI.EngineBridge.Shared.keys}`Shared.keys`; a
-  file that no longer exists keys by {name Ideil.Project.ConfigDir.canonicalPath}`ConfigDir.canonicalPath`), so a file deleted, moved or
+* A member's key is computed once per tab path
+  ({name Ideil.UI.EngineBridge.docKey}`EngineBridge.docKey`, kept in
+  {name Ideil.UI.EngineBridge.Shared.keys}`Shared.keys`; a
+  file that no longer exists keys by
+  {name Ideil.Project.ConfigDir.canonicalPath}`ConfigDir.canonicalPath`), so a file deleted, moved
+  or
   renamed outside IDEiL keeps its worker while its tab is open; the active member is found by
   {name Ideil.UI.EngineBridge.Shared.activeKey}`Shared.activeKey`.
-* Each hand-over records the text and generation the member was given ({name Ideil.UI.EngineBridge.DocMember.text}`DocMember.text`, `gen`,
+* Each hand-over records the text and generation the member was given
+  ({name Ideil.UI.EngineBridge.DocMember.text}`DocMember.text`, `gen`,
   `noteActive`); a hidden tab whose file was reloaded from the disk is sent its new text at once
   (`sendHidden`, from `poolUpkeep`), and members of another kind for the same document are closed
   (`closeOtherKinds`).
@@ -542,7 +557,8 @@ Which server it starts is the workspace's *route* ({name}`Ideil.Project.route`),
 * 4.36 or newer, with lean-beam's plugin in the toolchain (`beam`): that toolchain's
   `lean --server --plugin=…/libbeam_Beam_LSP.dylib -Dexperimental.module=true`.
 * Any other installed toolchain (`plain`): that toolchain's `lean --server`.
-* A toolchain the project's {file}`lean-toolchain` names but that is not installed, or a {file}`lean-toolchain`
+* A toolchain the project's {file}`lean-toolchain` names but that is not installed, or a
+  {file}`lean-toolchain`
   that is empty, malformed or not read (`missing`): IDEiL's own `lean`, started in `/` outside the
   project ({name}`Ideil.Project.serverCwd`), with a warning
   ({name}`Ideil.Project.missingWarning`): imports from the project are not found and nothing of
@@ -558,7 +574,9 @@ worker or search path ({name}`Ideil.Project.toolchainVars`: `LEAN_WORKER_PATH`, 
 `LAKE_HOME`, `LAKE_OVERRIDE_LEAN`, `LEAN`, `LEAN_GITHASH`, `LEAN_PATH`, `LEAN_SRC_PATH`) are
 cleared and `LEAN_SYSROOT` is set to the toolchain's root; the server's own environment is
 {name}`Ideil.Project.serverEnv`, with the project's search paths added. `Setup.lakeFor` refuses a
-workspace whose toolchain cannot be used ({name Ideil.Project.Workspace.toolchainProblem?}`Workspace.toolchainProblem?`) instead of falling back to
+workspace whose toolchain cannot be used
+({name Ideil.Project.Workspace.toolchainProblem?}`Workspace.toolchainProblem?`) instead of falling
+back to
 another `lake`, and the external engine's server for the `missing` route names IDEiL's own server in
 its messages ({name}`Ideil.Engine.External.Limits.outsideProject`), while the status tag keeps the
 project's toolchain.
@@ -656,7 +674,8 @@ IDEiL's own engines have included, is worded in one module, {api}`Ideil.Engine.E
 {name}`Ideil.Engine.External.Limits.needsOwnEngine`).
 
 A worker that stops is hardened against too. Each document's state says whether its worker is
-running, being probed or stopped by a crash ({name Ideil.Engine.External.Stop}`External.Stop`). The server reports a stopped file
+running, being probed or stopped by a crash ({name Ideil.Engine.External.Stop}`External.Stop`). The
+server reports a stopped file
 worker with a `fatalError` progress (never rate-limited, `fatalProgress`) or, on newer servers, a
 `workerCrashed` or `workerExited` answer ({name}`Ideil.Engine.External.reportStopped`; an answer
 about an older version is dropped). A crash is first probed with
@@ -664,10 +683,13 @@ about an older version is dropped). A crash is first probed with
 {name}`Ideil.Engine.External.probeStopped`): a worker whose imports could not be built answers it
 and stays stopped, with the note {name}`Ideil.Engine.External.Limits.workerCrashed`; a crashed one
 is sent its text again as a new version ({name}`Ideil.Engine.External.sendAgain`), once per text
-within {name}`Ideil.Engine.External.crashLoopMs` (a minute, {name Ideil.Engine.External.DocInfo.crashResentAt}`DocInfo.crashResentAt`), and a second
+within {name}`Ideil.Engine.External.crashLoopMs` (a minute,
+{name Ideil.Engine.External.DocInfo.crashResentAt}`DocInfo.crashResentAt`), and a second
 crash within that time stops it with {name}`Ideil.Engine.External.Limits.workerCrashLoop`. A stopped
-document's status is {name Ideil.Engine.EngineStatus.stopped}`EngineStatus.stopped`, which the bridge shows as `✗ stopped`, never as
-checked, with no goals ({name Ideil.UI.EngineBridge.Local.stopped}`Local.stopped`, `stoppedGoalsNote`); its note is shown once
+document's status is {name Ideil.Engine.EngineStatus.stopped}`EngineStatus.stopped`, which the
+bridge shows as `✗ stopped`, never as
+checked, with no goals ({name Ideil.UI.EngineBridge.Local.stopped}`Local.stopped`,
+`stoppedGoalsNote`); its note is shown once
 (`stopNoted`), also for a document that stopped while hidden, when it is shown. Every request about
 a stopped document, Beam's too, is answered `failed` with
 {name}`Ideil.Engine.External.stoppedReason`
@@ -683,11 +705,16 @@ off for that document only (`crashOff`, `crashStrikes`, keyed by URI), with
 ({name}`Ideil.Engine.External.forgetCrashes`), so an automatic request cannot crash a worker over
 and over and a crash in one file leaves the feature on in the others. A request the server never
 answers ends at its deadline. A server that stops reading what IDEiL writes is stopped too: every
-frame is written under a deadline ({name Ideil.Engine.Client.Link.writingSince}`Client.Link.writingSince`, {name Ideil.Engine.Client.Link.watchWrites}`Link.watchWrites`,
-{name Ideil.Engine.Client.writeDeadlineMs}`Client.writeDeadlineMs`, 10 s), the server is killed and reported
-({name}`Ideil.Engine.External.stoppedReadingNote`), and {name Ideil.Engine.External.shutdown}`External.shutdown` kills a server whose
+frame is written under a deadline
+({name Ideil.Engine.Client.Link.writingSince}`Client.Link.writingSince`,
+{name Ideil.Engine.Client.Link.watchWrites}`Link.watchWrites`,
+{name Ideil.Engine.Client.writeDeadlineMs}`Client.writeDeadlineMs`, 10 s), the server is killed and
+reported
+({name}`Ideil.Engine.External.stoppedReadingNote`), and
+{name Ideil.Engine.External.shutdown}`External.shutdown` kills a server whose
 frame is still being written. A server that exits answers every pending and later request at once
-and its exit is the engine error, which restarts it once; {name Ideil.Engine.Client.Client.endOfOutput}`Client.endOfOutput` checks after
+and its exit is the engine error, which restarts it once;
+{name Ideil.Engine.Client.Client.endOfOutput}`Client.endOfOutput` checks after
 waiting for the exit code that the child is still the current one. The external engine's memory is
 the resident size of the server's whole process tree, read from one `/bin/ps -ax` per sample
 ({name}`Ideil.Engine.External.treeRssKb`).
@@ -782,7 +809,8 @@ child that dies, the order of a shutdown.
 tag := "arch-engine-tool"
 %%%
 
-{file}`EngineMain.lean` is the `ideil-engine` executable, which has two roles. With `--serve` it is the
+{file}`EngineMain.lean` is the `ideil-engine` executable, which has two roles. With `--serve` it is
+the
 supervised engine's worker. Otherwise it runs one query against a file without any user interface —
 `--diags`, `--goals L:C`, `--hover`, `--goals-structured`, `--def`, `--refs`, `--rename`,
 `--symbols`, `--tokens`, `--complete`, `--decl-status`, `--audit`, `--code-actions`,
@@ -815,14 +843,17 @@ supervised engine's output against the embedded engine's directly: the worker ru
 so the two must agree everywhere. {file}`tests/engine/watchdog.sh` drives the watchdog through
 `ideil-engine --watch`: with a faked memory figure, no respawn below the limit, exactly one above
 it and none again within the gap; a runaway `#eval` deleted by an update is stopped by replacing
-the worker. `ideil-engine-test` ({file}`LeanTests/Engine.lean`) covers the pure pieces that need `Lean.*`:
+the worker. `ideil-engine-test` ({file}`LeanTests/Engine.lean`) covers the pure pieces that need
+`Lean.*`:
 message tags, declaration classification, the protocol's JSON round trips, `WireTokens`,
-`importKey`, goal spans, and the watchdog's decisions. {file}`LeanTests/R6B3Client.lean` tests the client
+`importKey`, goal spans, and the watchdog's decisions. {file}`LeanTests/R6B3Client.lean` tests the
+client
 core and what each out-of-process engine puts on the wire against scripted fake children.
 {file}`LeanTests/ExternalEngine.lean` checks the external engine's routing table, framing, Beam's
 structured goals, the handshake order and the documents it keeps open against a fake server, and
 that a restricted folder starts no server; the engine suite's lanes `beam436`, `oldtclsp` and
-`oldtc48` run `ideil-engine-test --external-suite` ({file}`LeanTests/ExternalProbe.lean`) against the
+`oldtc48` run `ideil-engine-test --external-suite` ({file}`LeanTests/ExternalProbe.lean`) against
+the
 real servers of Lean 4.36 with Beam, 4.34.1 and 4.8.0: diagnostics, goals at a position, a killed
 file worker (the request ends at its deadline, the document is re-sent and checked again), the
 server killed and restarted, and shutdown; `--external-pool` drives the bridge with one server for
@@ -832,11 +863,13 @@ note); the same lanes and `oldtc43` (4.3.0, whose server has no rename) run its 
 `--external-nav` against the real servers: hover, definition, references in other files,
 completion with types, rename, semantic tokens and code actions on every route, and on Beam the
 removed goals, `Try exact? here` and the scratchpad. The
-{file}`LeanTests/DocumentPool.lean` checks the pool's decisions and drives the bridge with real workers
+{file}`LeanTests/DocumentPool.lean` checks the pool's decisions and drives the bridge with real
+workers
 on two files: the first file's worker is kept and parked while the second is shown, Back reaches
 it within a second without elaborating again, closing a tab stops its worker, and a killed worker's
 document keeps its diagnostics, marked stale, until the replacement has checked it. The
-{env}`IDEIL_FAULT` hooks of the worker (exit on the first goal request, hang before `hello`) let these
+{env}`IDEIL_FAULT` hooks of the worker (exit on the first goal request, hang before `hello`) let
+these
 suites produce crashes and stalls on demand. {file}`LeanTests/SharedRuntime.lean` checks the
 shared-runtime worker: the build's pins against the installed toolchain, the check's verdicts and
 when it is made again, the worker chosen by default and its diagnostics against the built-in
@@ -850,7 +883,8 @@ a crash in it ends the worker only; the lane `runtime` runs the supervised engin
 The toolchain rules have their own lanes: `lakerule` checks that Lake never runs under another
 toolchain and that a project on a toolchain that is not installed is checked outside the project
 with nothing of it built, and `ideil-engine-test --project-toolchain` checks the project's own
-{file}`lean-toolchain` in elan's short forms and channels and the control files that are refused. The
+{file}`lean-toolchain` in elan's short forms and channels and the control files that are refused.
+The
 engine suite fails when the suite's own toolchain is not installed. `ideil-engine-test
 --worker-stop` (`LeanTests/WorkerStop.lean`) drives a fake server's stopped documents, a server that
 stops reading, the process-table memory and IDEiL's own server on a missing toolchain;
@@ -860,7 +894,8 @@ worker is started again (`recovered: …`), and the misc lane checks a dead serv
 toolchain. `ideil-engine-test --kept-engines` checks that a kept tab shows its own text's results,
 that a file renamed or deleted outside IDEiL keeps its worker and that Stop Trusting stops the
 folder's kept workers; `--lake-reuse` checks the reuse of Lake's lookup; `--goals-slow-tail` checks
-that goals show while the file is checked. {file}`LeanTests/ToolchainSources.lean` checks that Lean's own
+that goals show while the file is checked. {file}`LeanTests/ToolchainSources.lean` checks that
+Lean's own
 sources ask no trust question. The GUI flows `worker_kill` ({file}`tests/gui/worker_kill_check.txt`,
 `worker_kill_goals.txt`) and `toolchain_back` run in {file}`scripts/gui-smoke.sh`.
 

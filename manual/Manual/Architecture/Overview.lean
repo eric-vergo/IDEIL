@@ -45,7 +45,8 @@ IDEiL is one Lake package that builds three programs from one code base:
   ({ref "arch-engine-tool"}[The `ideil-engine` Tool]).
 
 The terminal editor and the app are each built twice from the same modules: as the *product*
-(`ideil-product`, `ideil-gui-product`; roots {file}`ProductMain.lean`, {file}`IdeilGui/ProductMain.lean`), which
+(`ideil-product`, `ideil-gui-product`; roots {file}`ProductMain.lean`,
+{file}`IdeilGui/ProductMain.lean`), which
 is what the bundle ships, and as the *test build* (`ideil`, `ideil-gui`; the roots above), which
 also honours the test hooks the suites drive it with: step scripts, injected input, a URL program,
 the terminal panel's shell, shots and background instances. The product reads none of them and
@@ -158,8 +159,10 @@ column is pure Lean (the terminal layer's raw mode aside), so the user interface
 and tested with no runtime, engine or file system in it; the right column is where IDEiL meets the
 operating system and the elaborator; the project services may use both, since they read and write
 the user interface's own formats (settings, sessions, themes, the search's hits), and the shell
-loop on top joins the reducer to them. The table of layers is {file}`scripts/layers.txt` and the gate is
-{file}`scripts/layer-check.sh`, a stage of the QA suite: it fails on an upward import, a cycle between
+loop on top joins the reducer to them. The table of layers is {file}`scripts/layers.txt` and the
+gate is
+{file}`scripts/layer-check.sh`, a stage of the QA suite: it fails on an upward import, a cycle
+between
 layers, a module the table does not place, and an import of the `Lean` library anywhere in the user
 interface's core. The table has no exceptions.
 
@@ -188,7 +191,8 @@ of a background job is an {name}`Ideil.Term.Event`; `update` turns the current
 values — save, quit, put this on the clipboard, open this file, start a build, run this
 asynchronous job ({name}`Ideil.UI.AppJob`: list a directory, search the project, run git, serve a
 site, load a session, …) — which a thin *shell* carries out. A job's answer comes back as one more
-event ({name}`Ideil.UI.AppMsg` inside {name Ideil.Term.Event.app}`Event.app`), and so does everything else the outside world
+event ({name}`Ideil.UI.AppMsg` inside {name Ideil.Term.Event.app}`Event.app`), and so does
+everything else the outside world
 has to say.
 
 ```
@@ -285,13 +289,15 @@ IDEiL aims to be Lean all the way down to the system calls, and keeps account of
   wrappers, with a fourth, {file}`c/ideil_term.c`, for the terminal's raw mode and signals
   ({ref "arch-rt"}[The Runtime Layer]); the policy is Lean.
 * The toolchain's own IO (`IO.FS`, `IO.Process`, `Std.Internal`) appears in a handful of named
-  places, each with its reason, on the allow list of {file}`docs/PURITY.md`: the external engine's pipes
+  places, each with its reason, on the allow list of {file}`docs/PURITY.md`: the external engine's
+  pipes
   to `lean --server` (whose LSP framing the toolchain types on its streams), the terminal's output
   stream, `realpath(3)`, and capturing a library's printed output.
 * The *GUI's native layer* — raylib, AppKit, WebKit — is C and Objective-C behind Lean bindings, in
   files kept under a hundred lines each.
 
-{file}`scripts/purity-check.sh` enforces all of it: no runtime IO under {file}`Ideil/Rt/`, no use elsewhere
+{file}`scripts/purity-check.sh` enforces all of it: no runtime IO under {file}`Ideil/Rt/`, no use
+elsewhere
 beyond the allow list's count per file, every C file under a hundred lines and in the ledger, every
 non-Lean file documented down to its functions. The ledger is published as the
 {ref "non-lean-surface"}[Non-Lean Surface] part of this manual.

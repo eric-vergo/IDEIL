@@ -127,7 +127,8 @@ open Ideil.Core Ideil.Edit in
 ```
 
 *Line comments* ({name}`Ideil.Edit.Comment.toggleComment`) take the comment prefix as an argument
-(`--` for Lean, `#` for TOML, YAML, shell and Python, from {name}`Ideil.Lang.Lang.commentPrefix`). Over a
+(`--` for Lean, `#` for TOML, YAML, shell and Python, from {name}`Ideil.Lang.Lang.commentPrefix`).
+Over a
 range of lines: when every non-blank line is already commented, the prefix (and one space after it)
 is removed; otherwise `-- ` is inserted at the smallest indentation of the non-blank lines, so a
 commented block stays aligned. Blank lines are left alone unless every line is blank. Toggling twice
@@ -168,7 +169,8 @@ drawn, so a backward scan never re-lexes from the top of the file, and a forward
 state along from the cursor's line. The scan stops after {lean}`Ideil.Edit.Brackets.maxLines` lines
 either way, which bounds the cost of a lone bracket in a long file. Only brackets of the same pair
 are counted, as in VS Code. On a line too long to tokenise every bracket counts, and the scan reads
-at most {name}`Ideil.Core.Text.tokenLimit` codepoints of it ({name Ideil.Edit.Brackets.readFrom}`Brackets.readFrom`).
+at most {name}`Ideil.Core.Text.tokenLimit` codepoints of it
+({name Ideil.Edit.Brackets.readFrom}`Brackets.readFrom`).
 
 # Line Diff
 %%%
@@ -220,7 +222,8 @@ previous-change navigation. The module is pure and imports nothing but the core 
 tag := "arch-edit-run"
 %%%
 
-{name}`Ideil.UI.RunEdit.handle` maps the editing commands — Toggle Line Comment, Duplicate Line, Move
+{name}`Ideil.UI.RunEdit.handle` maps the editing commands — Toggle Line Comment, Duplicate Line,
+Move
 Line Up and Down, Delete Word Left and Right, and the abbreviation toggle — to the operations above.
 It is one of the editor's command handlers ({ref "arch-ui"}[the user interface]), not a module of
 this layer, since it knows the editor's state: it picks the lines (the selection's or the cursor's),
@@ -239,7 +242,8 @@ the editor's highlighting; the scripted-GUI suite types `\alpha` through the who
 dialog suite ({file}`LeanTests/M1Dialogs.lean`) runs Toggle Line Comment as a command. The diff has
 direct tests of empty sides, insertions, the pairing into `changed` rows and the positional
 fallback past the cap.
-{file}`scripts/qa.sh`'s stage `abbrev-sync` regenerates the abbreviation table from the vendored JSON and
+{file}`scripts/qa.sh`'s stage `abbrev-sync` regenerates the abbreviation table from the vendored
+JSON and
 fails when the checked-in table differs.
 
 # Modules

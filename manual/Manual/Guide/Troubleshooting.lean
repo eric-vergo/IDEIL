@@ -55,7 +55,8 @@ tag := "trouble-lean"
 
 : The project's {file}`lean-toolchain` is not read: `cannot resolve the toolchain of …`.
 
-  IDEiL reads a project's control files ({file}`lean-toolchain`, the lakefile, elan's `settings.toml`)
+  IDEiL reads a project's control files ({file}`lean-toolchain`, the lakefile, elan's
+  `settings.toml`)
   before you trusted the folder, so it reads only regular files of at most 4 KiB (64 KiB for elan's
   settings). A file that is a symbolic link, a FIFO or a device, or a larger one, is not read, and
   the message says why: "cannot resolve the toolchain of /x: /x/lean-toolchain is a symbolic link".

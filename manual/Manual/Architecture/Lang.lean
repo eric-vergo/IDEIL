@@ -44,7 +44,8 @@ tag := "arch-lang-lang"
 
 {name}`Ideil.Lang.Lang` is the closed list of languages IDEiL knows: Lean, Markdown, TOML, JSON,
 YAML, shell, Python and plain text. {name}`Ideil.Lang.Lang.ofPath` picks one from the lowercased
-extension, with Lake's own files named explicitly ({file}`lakefile.lean` is Lean, `lakefile.toml` TOML,
+extension, with Lake's own files named explicitly ({file}`lakefile.lean` is Lean, `lakefile.toml`
+TOML,
 {file}`lake-manifest.json` JSON, {file}`lean-toolchain` plain text). The language decides the rest:
 {name}`Ideil.Lang.Lang.hasEngine` (only Lean has one), {name}`Ideil.Lang.Lang.abbrevs` (Lean and
 Markdown accept `\alpha`), {name}`Ideil.Lang.Lang.commentPrefix` (the line comment Toggle Line
@@ -321,16 +322,19 @@ tag := "arch-lang-tests"
 The unit suite has the Lean lexer's cases (comments nested and across lines, every string form,
 interpolation holes, attributes over lines, identifiers with subscripts and letter-like symbols)
 and the cache's convergence (how many lines an edit, an opened and a closed block comment
-re-lex, and the splices). {file}`LeanTests/AttrMath.lean` has the comments inside attributes (their spans,
+re-lex, and the splices). {file}`LeanTests/AttrMath.lean` has the comments inside attributes (their
+spans,
 the state over lines, the math scanner and the stub GUI's rendered formulas on them) and the
 lexer's properties over random lines from every start state (spans in bounds, non-empty, ordered
 and disjoint; an edit re-lexed through the cache gives the states of a fresh build).
 {file}`LeanTests/C1Lang.lean` covers the language table and the six other scanners.
 {file}`LeanTests/R6M1Math.lean` holds a table of math cases for Lean, Markdown and Verso text
 (each delimiter, escapes, `$` in strings and code, code spans, fences, multi-line display blocks,
-typing into a formula), runs the scanner over the fixture files in {file}`tests/fixtures/math/`, and a
+typing into a formula), runs the scanner over the fixture files in {file}`tests/fixtures/math/`, and
+a
 table of TeX approximations. The declaration heads are pinned by the shared-helpers suite
-({file}`LeanTests/R6B2Helpers.lean`, which runs Go to Symbol, the sorry tracker and the outline over the
+({file}`LeanTests/R6B2Helpers.lean`, which runs Go to Symbol, the sorry tracker and the outline over
+the
 same lines) and by the sorry tracker's own tests.
 
 # Modules

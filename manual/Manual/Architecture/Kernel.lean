@@ -144,12 +144,14 @@ redirecting the runtime's own output streams is something only the runtime can d
 tag := "arch-kernel-tests"
 %%%
 
-{file}`tests/kernel/run.sh` runs `ideil-engine --check` with con-leche on fixtures (a correct file is
+{file}`tests/kernel/run.sh` runs `ideil-engine --check` with con-leche on fixtures (a correct file
+is
 accepted; files with `sorry` and with an axiom are declined or rejected with their reasons), feeds
 a hand-corrupted export — a theorem retyped as `False` — to the checker directly, which must not
 accept it, runs the same with `leanchecker`, and runs `--kernel-check` (the lean4lean replay); the
 engine checks run with the embedded and the supervised engine. `ideil-kernel-test`
-({file}`LeanTests/Kernel.lean`) builds declarations by hand against `Init`: an ill-typed theorem must be
+({file}`LeanTests/Kernel.lean`) builds declarations by hand against `Init`: an ill-typed theorem
+must be
 rejected by lean4lean (and, as a check of the test itself, by the C++ kernel), well-typed ones
 accepted, and an error in one command reported at its line with the later commands still checked.
 The suite is not part of {file}`scripts/qa.sh`; it needs the checkers in the toolchain.

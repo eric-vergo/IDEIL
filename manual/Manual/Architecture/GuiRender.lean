@@ -76,12 +76,15 @@ a small C or Objective-C file:
   rasterised the first time it is drawn; right after the first frame the loop has the backend
   rasterise printable ASCII and the symbols Lean source uses most ({name}`IdeilGui.warmGlyphSet`,
   regular and bold, about 0.1 s once), so the first frame of a file draws from the atlas.
-* *The pixel chrome* is a store of operations in window points ({file}`c/ideil_gui_px.c`), replayed every
-  frame ({file}`c/ideil_gui_pxplay.c`). The store starts at {name}`Ideil.UI.Draw.opStore` operations and
+* *The pixel chrome* is a store of operations in window points ({file}`c/ideil_gui_px.c`), replayed
+  every
+  frame ({file}`c/ideil_gui_pxplay.c`). The store starts at {name}`Ideil.UI.Draw.opStore` operations
+  and
   {name}`Ideil.UI.Draw.textPool` bytes of text and doubles as a frame needs, up to
   {name}`Ideil.UI.PxFrame.opMax` operations and {name}`Ideil.UI.PxFrame.poolMax` bytes; a
   composed frame always fits. Should an operation find no room it is counted, never drawn half
-  ({name IdeilGui.Backend.chromeStats}`Backend.chromeStats`, the scripted GUI's probe key `store`: `ops N pool B dropped D cut C`),
+  ({name IdeilGui.Backend.chromeStats}`Backend.chromeStats`, the scripted GUI's probe key `store`:
+  `ops N pool B dropped D cut C`),
   and {name}`Ideil.UI.PxFrame.screen` leaves out whole formulas past the store's room (counted in
   {name Ideil.Term.Screen.formulasCut}`Screen.formulasCut`), never the chrome. Rounded
   rectangles, strokes and soft shadows are drawn by a fragment shader that evaluates the rounded
@@ -94,13 +97,16 @@ a small C or Objective-C file:
   advances that were measured for the layout ({ref "arch-ui-chrome-ops"}[The Chrome as
   Operations]). Icons are glyphs of the Codicons font.
 * *Images* are of two kinds: files (an image tab), kept as textures in a small cache; and the masks
-  of the formulas' paths, filled in Lean and held in memory under a key ({file}`c/ideil_gui_imgmem.c`),
+  of the formulas' paths, filled in Lean and held in memory under a key
+  ({file}`c/ideil_gui_imgmem.c`),
   uploaded as textures on their first draw and evicted, least recently used, past 64 MB or 2048
   entries; a mask over 16 MB is refused; keys are found through a hash index, and the store's
-  counts are read with {name IdeilGui.Backend.memStats}`Backend.memStats` (the probe `masks`). {api}`IdeilGui.MaskStore` is that
+  counts are read with {name IdeilGui.Backend.memStats}`Backend.memStats` (the probe `masks`).
+  {api}`IdeilGui.MaskStore` is that
   store as a Lean model,
   read off the C source, which the stub backend keeps its masks in. A mask is drawn tinted in
-  operation order (chrome op 14, {name Ideil.Term.ChromeOp.bitmap}`ChromeOp.bitmap`) at its own pixel size, its top-left corner on
+  operation order (chrome op 14, {name Ideil.Term.ChromeOp.bitmap}`ChromeOp.bitmap`) at its own
+  pixel size, its top-left corner on
   the nearest device pixel.
 
 # The Palette and the Title Bar
@@ -117,7 +123,8 @@ defined in the UI core so that the theme designer resolves a frame as the backen
 
 The window keeps the native macOS title bar, made transparent and full-size, so that IDEiL's own
 32-point title row is drawn under the traffic lights. A press on that row is decided in
-{file}`c/ideil_gui_titlebar.m`, in this order: in AppKit's resize margin (where the window's frame view
+{file}`c/ideil_gui_titlebar.m`, in this order: in AppKit's resize margin (where the window's frame
+view
 answers its own hit test: about 2 points inside the top edge and more at the corners) it is left
 to AppKit, which resizes; on one of IDEiL's controls (the rectangles {name}`Ideil.UI.PxTitle.noDrag`
 sends each frame) or a traffic light it is a press; elsewhere it moves the window, and a double

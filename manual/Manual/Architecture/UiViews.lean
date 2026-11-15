@@ -101,7 +101,8 @@ bar fixed, side bar Low with 170 points and snap, editor High with 220, infoview
 window resize moves only the editor's right edge until the editor is at its minimum. A
 proportional split view (the editor groups) keeps each view's saved share instead, so a split's
 ratio survives any window size; the shares of views that are all zero in size are an even split
-({name Ideil.UI.SplitView.proportionalOf}`SplitView.proportionalOf`), so the layout does not depend on the order it was reached in. A
+({name Ideil.UI.SplitView.proportionalOf}`SplitView.proportionalOf`), so the layout does not depend
+on the order it was reached in. A
 dragged sash ({name}`Ideil.UI.SplitView.dragTo`) moves the views
 on both sides of it, and dragging a snap view more than half its minimum below that minimum hides
 it with its size remembered; {name}`Ideil.UI.SplitView.setViewVisible` hides and shows a view at
@@ -255,7 +256,8 @@ GUI the marker cell stays blank and the pixel chrome draws an icon there instead
 right before the code would read as part of it. With the pixel chrome there is no message line:
 `View.render` writes no message rows, a message is a toast ({name}`Ideil.UI.PxDialog.toastOps`),
 and the diagnostic at the caret is in the error lens and the Problems panel. The composed frame
-keeps the cell cursor only beside its point ({name Ideil.Term.Screen.cursorPt}`Screen.cursorPt`): a renderer that found no point
+keeps the cell cursor only beside its point ({name Ideil.Term.Screen.cursorPt}`Screen.cursorPt`): a
+renderer that found no point
 would draw the cell cursor at its raw canvas cell.
 
 # The Editor Rows
@@ -276,25 +278,35 @@ concealed formulas do not shift a decoration onto the wrong text.
 
 A very long line is drawn only up to {name}`Ideil.Core.Text.renderLimit` (10,000 codepoints), as VS
 Code's `editor.stopRenderingLineAfter`: the line's `LineMap` holds the drawn part
-({name Ideil.Core.Text.shownPart}`Text.shownPart`), the whole line's length `len` and the cells of the `Show more (…)` marker after
-it (`DisplayMap.overflowMark`, `overflowCells`, {name Ideil.UI.LineMap.markCells}`LineMap.markCells`, {name Ideil.UI.LineMap.isCut}`LineMap.isCut`). `toDisplay`
+({name Ideil.Core.Text.shownPart}`Text.shownPart`), the whole line's length `len` and the cells of
+the `Show more (…)` marker after
+it (`DisplayMap.overflowMark`, `overflowCells`,
+{name Ideil.UI.LineMap.markCells}`LineMap.markCells`, {name Ideil.UI.LineMap.isCut}`LineMap.isCut`).
+`toDisplay`
 of a column past the drawn part is the end of the drawn line (the caret is drawn after the marker),
 and `toBuffer` of a cell past the text is the line's end, so a click after the marker puts the caret
-there. A press on the marker ({name Ideil.UI.State.onLongLineMark}`State.onLongLineMark`, {name Ideil.UI.State.showWholeLines}`State.showWholeLines`) sets
+there. A press on the marker ({name Ideil.UI.State.onLongLineMark}`State.onLongLineMark`,
+{name Ideil.UI.State.showWholeLines}`State.showWholeLines`) sets
 {name}`Ideil.UI.EditorDoc.renderAll` for the tab, VS Code's `stopRenderingLineAfter` of -1 for that
 editor: its long lines are then mapped by {name}`Ideil.UI.LineMap.identityAll`, a window of
-`2 * renderLimit` codepoints from {name Ideil.UI.LineMap.base}`LineMap.base`, the multiple of `renderLimit` at or before the
+`2 * renderLimit` codepoints from {name Ideil.UI.LineMap.base}`LineMap.base`, the multiple of
+`renderLimit` at or before the
 scroll, with no marker, and `fitFrom` measures the whole line from its end; a frame costs what the
 window costs at any line length (measured at 2,000,000 characters: a horizontal wheel step mid-line
 as fast as on a 2,000-character line, `LongLine.timing`). A line of
 {name}`Ideil.Core.Text.tokenLimit` (20,000) codepoints or more is not tokenised at
-all ({name Ideil.Core.Text.tooLongToLex}`Text.tooLongToLex`: every `scanLine` returns no spans and the state unchanged on it,
-{name Ideil.Lang.MathScan.scanLine}`MathScan.scanLine` and `inMathAt` likewise, and {name Ideil.UI.SemLines.forLine}`SemLines.forLine` gives it no tokens), as VS
+all ({name Ideil.Core.Text.tooLongToLex}`Text.tooLongToLex`: every `scanLine` returns no spans and
+the state unchanged on it,
+{name Ideil.Lang.MathScan.scanLine}`MathScan.scanLine` and `inMathAt` likewise, and
+{name Ideil.UI.SemLines.forLine}`SemLines.forLine` gives it no tokens), as VS
 Code's `editor.maxTokenizationLineLength`. The horizontal clamp reads each line from its drawn end
-back over the room's cells (`maxScrollCol`, `scrollColAllowed`; {name Ideil.UI.State.fitFrom}`State.fitFrom` and `fitCount` for
+back over the room's cells (`maxScrollCol`, `scrollColAllowed`;
+{name Ideil.UI.State.fitFrom}`State.fitFrom` and `fitCount` for
 the rows that fit), and the math preview's reveal in `ensureVisible` finds its scroll by halving.
-Everything that quotes a line reads only what it shows ({name Ideil.Core.Text.window}`Text.window`, by bytes on an ASCII line,
-`cutForView`, `lineEndFrom`, `cutLongLines`, {name Ideil.Core.Buffer.wordWindow}`Buffer.wordWindow`; a Search row's `previewAfter`
+Everything that quotes a line reads only what it shows ({name Ideil.Core.Text.window}`Text.window`,
+by bytes on an ASCII line,
+`cutForView`, `lineEndFrom`, `cutLongLines`, {name Ideil.Core.Buffer.wordWindow}`Buffer.wordWindow`;
+a Search row's `previewAfter`
 of 250 characters after its match).
 
 The other tab kinds have painters of their own: the two halves of a diff, the image tab's toolbar
@@ -302,11 +314,14 @@ and box, the Markdown preview's laid-out rows, the theme editor, the Welcome pag
 toolbar. Display formulas take rows of their own below their line, so a screen row is a pair of a
 buffer line and a sub-row ({name Ideil.UI.State.viewRows}`State.viewRows`).
 
-An image PILean generated carries the declaration that made it. {api}`Ideil.UI.ImageSource` reads that
+An image PILean generated carries the declaration that made it. {api}`Ideil.UI.ImageSource` reads
+that
 record from the file's first bytes (bounded: PNG `iTXt` chunks before the image data with their
 CRCs, a GIF comment, an SVG element) and decides what a `manifest.json` beside the file says
-({name Ideil.UI.ImageSource.manifestVerdict}`ImageSource.manifestVerdict`, given the file's SHA-256 by the shell's `imageVerdict`); the image
-tab draws {name Ideil.UI.ImageSource.row}`ImageSource.row` on its bottom row, and {api}`Ideil.UI.RunImageSource` turns a press on that
+({name Ideil.UI.ImageSource.manifestVerdict}`ImageSource.manifestVerdict`, given the file's SHA-256
+by the shell's `imageVerdict`); the image
+tab draws {name Ideil.UI.ImageSource.row}`ImageSource.row` on its bottom row, and
+{api}`Ideil.UI.RunImageSource` turns a press on that
 row, or `g`, into the declaration lookup a `lean:decl/` link takes.
 
 # Frame Caches
@@ -371,8 +386,10 @@ the tab; the views only read it.
 
   The formulas of the lines down to the bottom of the screen, and the outline symbols around the
   caret (the breadcrumbs), each recomputed only when the text or the caret moved; the symbols'
-  cache ({name Ideil.UI.EditorDoc.encCache}`EditorDoc.encCache`) also holds the innermost symbol's index ({name Ideil.UI.EditorDoc.currentSymIdx?}`EditorDoc.currentSymIdx?`,
-  `enclosingIdx`, `encEntry`), which the outline's highlight reads ({name Ideil.UI.Chrome.currentSymbol?}`Chrome.currentSymbol?`)
+  cache ({name Ideil.UI.EditorDoc.encCache}`EditorDoc.encCache`) also holds the innermost symbol's
+  index ({name Ideil.UI.EditorDoc.currentSymIdx?}`EditorDoc.currentSymIdx?`,
+  `enclosingIdx`, `encEntry`), which the outline's highlight reads
+  ({name Ideil.UI.Chrome.currentSymbol?}`Chrome.currentSymbol?`)
   instead of searching the outline every frame. The math cache
   also lists the lines that end display math, so the editor's scrollbar adds up the block rows of
   those lines only, not of every line above the view.
@@ -383,7 +400,8 @@ the tab; the views only read it.
   the document's summary, which the Problems tab's row for the file is made of. The lines the text
   shares with the last frame keep their counts (the common prefix and suffix, one pointer
   comparison per line); only the lines between are read again. A tab's scan is skipped when it
-  already holds the tab's very lines ({name Ideil.Core.Invisible.Scan.update}`Invisible.Scan.update` always ends with the lines it was
+  already holds the tab's very lines ({name Ideil.Core.Invisible.Scan.update}`Invisible.Scan.update`
+  always ends with the lines it was
   brought to), so a background tab reloaded from disk is compared once.
 
 The rule that `prepareFrame` is the only place that lexes keeps the reducer cheap — a key press
@@ -425,7 +443,8 @@ tag := "arch-ui-views-modules"
 
 : {api}`Ideil.UI.Layout`, {api}`Ideil.UI.Layout.Rect`, {api}`Ideil.UI.Layout.Cells`
 
-  The umbrella; `Rect` in cells and `PxRect` in points; the preferences, {name Ideil.UI.Layout.compute}`Layout.compute` (the
+  The umbrella; `Rect` in cells and `PxRect` in points; the preferences,
+  {name Ideil.UI.Layout.compute}`Layout.compute` (the
   terminal's layout on the split views, in cells), the hit regions and the composition into the
   pixel layout.
 

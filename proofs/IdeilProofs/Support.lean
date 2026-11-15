@@ -10,9 +10,9 @@ import Ideil.Core.Buffer
 The lemmas several modules of theorems use: running an `IO` action from a world and splitting a
 bind, a `pure`, a `tryCatch` and a map (the statements about `IO` definitions are made with them);
 joining a relative path; two buffers equal by their lines, cursor and goal column (the remembered
-cut is equal for every two, a `Squash`); and the bit arithmetic of the GUI's packed event words. They are checked
-like every module here (the kernel replay, the axioms, the source scan) and are not about IDEiL's
-code, so the chapter "Proved Properties" does not list them.
+cut is equal for every two, a `Squash`); and the bit arithmetic of the GUI's packed event words.
+They are checked like every module here (the kernel replay, the axioms, the source scan) and are
+not about IDEiL's code, so the chapter "Proved Properties" does not list them.
 -/
 
 namespace IdeilProofs.Support

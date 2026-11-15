@@ -59,7 +59,8 @@ take the editor down with it.
 : Finding the workspace
 
   {name}`Ideil.Project.find?` walks up from a file to the nearest directory with a
-  {file}`lakefile.lean` or `lakefile.toml` and reads its {file}`lean-toolchain`; without one, the toolchain
+  {file}`lakefile.lean` or `lakefile.toml` and reads its {file}`lean-toolchain`; without one, the
+  toolchain
   elan picks for the folder ({api}`Ideil.Project.ElanToolchain`,
 {name}`Ideil.Project.ElanToolchain.forDir`:
   elan's settings and toolchains are read, never changed).
@@ -72,10 +73,12 @@ take the editor down with it.
 
   {name}`Ideil.Project.toolchainBin?` resolves the project's {file}`lean-toolchain` to elan's
   toolchain directory, so `lake` and the external engine run the project's own toolchain by full
-  path rather than relying on elan's default. The project's own {file}`lean-toolchain` goes through the
+  path rather than relying on elan's default. The project's own {file}`lean-toolchain` goes through
+  the
   same resolver as elan's default ({name}`Ideil.Project.ElanToolchain.resolveName`), so elan's short
   forms (`v4.34.1`) and channels (`stable`: the newest installed release) work as in a terminal;
-  elan's overrides and the {file}`lean-toolchain` files of parent folders are looked up along the real
+  elan's overrides and the {file}`lean-toolchain` files of parent folders are looked up along the
+  real
   path. The directory is one path component under `toolchains/`
   ({name}`Ideil.Project.toolchainDir?`): a name that starts with `.`, such as `..`, is refused with
   a message instead of being resolved outside it. A project on another Lean version than IDEiL's
@@ -88,10 +91,12 @@ take the editor down with it.
   opened without following a link and without blocking, up to a cap
   ({name}`Ideil.Rt.IO.controlFileMax`, 4 KiB; 64 KiB for elan's settings,
   {name}`Ideil.Project.ElanToolchain.settingsMax`), so a FIFO, a device, a link or a huge file
-  cannot stall the editor. A file that cannot be read gives {name Ideil.Project.ToolchainOrigin.unreadable}`ToolchainOrigin.unreadable` and the
+  cannot stall the editor. A file that cannot be read gives
+  {name Ideil.Project.ToolchainOrigin.unreadable}`ToolchainOrigin.unreadable` and the
   message "cannot resolve the toolchain of …: …"; `find? (toolchain := false)` and
   `engineWorkspace? (toolchain := false)` find the workspace without reading its toolchain at all
-  ({name Ideil.Project.ToolchainOrigin.notRead}`ToolchainOrigin.notRead`), which is what the trust check uses.
+  ({name Ideil.Project.ToolchainOrigin.notRead}`ToolchainOrigin.notRead`), which is what the trust
+  check uses.
 
 : The search path
 
@@ -106,7 +111,8 @@ take the editor down with it.
   ({ref "arch-engine-start"}[Starting in a Lake Project]). Results are cached per workspace and
   file, records per workspace, in the app's process only, together with the modification times
   and sizes of the root's {file}`lakefile.lean`, `lakefile.toml`, {file}`lake-manifest.json` and
-  {file}`lean-toolchain`; a changed configuration runs Lake again. Every call has a timeout. A workspace
+  {file}`lean-toolchain`; a changed configuration runs Lake again. Every call has a timeout. A
+  workspace
   whose dependencies are not downloaded runs no Lake at all ({name}`Ideil.Project.missingDeps`):
   Lake would start downloading, and that is Build's job.
 
@@ -190,7 +196,8 @@ tree gets `SIGTERM`, and `SIGKILL` 300 ms later if anything is left. The run the
 130 and a last line `cancelled`.
 
 A build also ends with the editor, however the editor ends. `startWith` and the resident blueprint
-session start their child with {name Ideil.Rt.IO.SpawnArgs.ownGroup}`SpawnArgs.ownGroup`: it runs in a process group led by a stopped
+session start their child with {name Ideil.Rt.IO.SpawnArgs.ownGroup}`SpawnArgs.ownGroup`: it runs in
+a process group led by a stopped
 `/bin/sleep` placeholder, so when the editor's process ends in any way (a quit, a crash, a kill)
 the group is orphaned and the system sends it `SIGHUP` and `SIGCONT`, which ends Lake and the
 `lean` processes it started ({ref "arch-rt-proc"}[Processes]).
@@ -208,7 +215,8 @@ and the Explorer then asks VS Code's question before a permanent delete).
 {name}`Ideil.Project.Tree.walkWith` is the one recursive tree walk, and every recursive walk of the
 code goes through it with its rules ({name}`Ideil.Project.Tree.WalkRules`: what to skip, a file cap,
 and how to treat links, {name}`Ideil.Project.Tree.WalkLinks`: follow those inside the workspace,
-list linked files only, or follow none); {file}`scripts/walk-check.py` (the `walk` stage of `qa.sh`) names
+list linked files only, or follow none); {file}`scripts/walk-check.py` (the `walk` stage of `qa.sh`)
+names
 every listing site and fails on a new one, and the table of walks is in the decision records. The
 workspace walk follows a symbolic link only when its target, fully resolved at the time of the walk,
 lies inside the workspace ({name}`Ideil.Project.Tree.walkEntryWith`,
@@ -222,12 +230,14 @@ in; its order is depth first by name ({name}`Ideil.Project.Tree.depthFirstLt`).
 {name}`Ideil.Project.ConfigDir.canonicalPath` spells a path that may not exist yet canonically.
 {name}`Ideil.Project.Search.replaceOnDisk` checks each file's real path against the workspace's
 before it reads the file and again just before it writes. Every permanent delete is
-{name}`Ideil.Rt.IO.removeAll` ({file}`c/ideil_rmtree.c`: relative to open directory descriptors, at most
+{name}`Ideil.Rt.IO.removeAll` ({file}`c/ideil_rmtree.c`: relative to open directory descriptors, at
+most
 100 levels deep, a deeper folder refused by name), which decides by `lstat(2)` and unlinks a link
 instead of following it; the other recursive walks (the blueprint site's pages, the `.ilean` index)
 descend only into real directories ({name}`Ideil.Rt.IO.isRealDir`). The audit of every tree walk,
 with what each does with a link, is in the decision records ({file}`docs/decisions/`).
-{api}`Ideil.Project.Ignore` reads the root's {file}`.gitignore` and `.git/info/exclude`, with the common
+{api}`Ideil.Project.Ignore` reads the root's {file}`.gitignore` and `.git/info/exclude`, with the
+common
 subset of git's syntax — comments, `!` to re-include, a trailing `/` for directories only, patterns
 anchored by an inner `/`, `*` and `?` within one name, a leading `**/` — and the rule that the last
 matching line wins. Quick open leaves out what they ignore, as VS Code does. A {file}`.gitignore` is
@@ -315,14 +325,17 @@ lean-beam and plain `lean --server` routes, else from the index, with the open d
 in place of their files' declarations. A burst of keys while a search runs is answered once, for the
 newest query. The picker then orders the rows as VS Code does: by VS Code's own fuzzy score
 ({api}`Ideil.UI.FuzzyScore`, ported from Code-OSS and checked value for value against VS Code's
-scorer; a symbol query is prepared once, {name Ideil.UI.FuzzyScore.symbolQuery}`FuzzyScore.symbolQuery`, and scored with
+scorer; a symbol query is prepared once,
+{name Ideil.UI.FuzzyScore.symbolQuery}`FuzzyScore.symbolQuery`, and scored with
 `symbolScoreIn?`, at most `maxQueryLen` characters), then by name. The fuzzy matchers give up at
 once
-on a query longer than the candidate ({name Ideil.UI.Fuzzy.score}`Fuzzy.score`, `pathScore`). A row from a file edited since
+on a query longer than the candidate ({name Ideil.UI.Fuzzy.score}`Fuzzy.score`, `pathScore`). A row
+from a file edited since
 its
 build (saved after it, or unsaved in a tab) is marked `(edited since its build)`, and an open file
 reached through a link is listed once. The search step runs on every tick
-({name Ideil.UI.EngineBridge.pollWsTick}`EngineBridge.pollWsTick`, not inside {name Ideil.UI.Hooks.poll}`Hooks.poll`), and a finished search wakes the frame loop
+({name Ideil.UI.EngineBridge.pollWsTick}`EngineBridge.pollWsTick`, not inside
+{name Ideil.UI.Hooks.poll}`Hooks.poll`), and a finished search wakes the frame loop
 after it is marked finished (`answerWake`), so the answer is drawn in the next frame.
 
 # Git
@@ -360,7 +373,8 @@ call IDEiL makes on its own, the Library's fetches included, goes through one ru
 {name}`Ideil.Project.Git.guardedArgv`: the drivers are read first
 ({name}`Ideil.Project.Git.filterReadArgs`), and only when that read succeeded
 ({name}`Ideil.Project.Git.filtersOf?`: exit 0 lists entries, 1 means none, anything else is a
-failure) is the call made, with them switched off; the runner is a parameter, so {name Ideil.Project.Git.git}`Git.git` and the
+failure) is the call made, with them switched off; the runner is a parameter, so
+{name Ideil.Project.Git.git}`Git.git` and the
 Library's `guardedGit` share it. The user's own commands (`run`) get only the first option. The
 functions are pure, so the tests check them directly; workspace trust
 ({ref "arch-project-trust"}[Workspace Trust]) is the gate above them.
@@ -386,8 +400,10 @@ is not the folder's and is served in any mode). The tree, the editor, highlighti
 Markdown, images, the text outline and the terminal stay.
 
 {api}`Ideil.Project.Trust` is the store: one canonical real path per line in the settings folder's
-`trust` file. In the test build {env}`IDEIL_TRUST` names another file or, with `off`, switches trust off
-({name Ideil.UI.TrustMode.of}`TrustMode.of` allows `off` only when told to, and only the test build tells it); the product reads
+`trust` file. In the test build {env}`IDEIL_TRUST` names another file or, with `off`, switches trust
+off
+({name Ideil.UI.TrustMode.of}`TrustMode.of` allows `off` only when told to, and only the test build
+tells it); the product reads
 the settings folder's file only. A record covers its path and everything below it. A path is
 recorded only when its line reads back as exactly its record
 ({name}`Ideil.UI.TrustStore.recordable`: absolute, no control character, no blank at an edge;
@@ -397,10 +413,13 @@ subject of a check is the directory whose code would run: the Lake workspace's r
 and builds ({name}`Ideil.Project.Trust.workspaceSubject`), the repository's top for git
 ({name}`Ideil.Project.Trust.gitSubject`, which walks the parents of the real path). Trust is on by
 default ({name}`Ideil.Project.Trust.onByDefault`). The test suites name their own store: the scratch
-home of every suite ({file}`scripts/home-isolate.sh`, {file}`scripts/home_isolate.py`) holds a trust file naming
-the fixture roots (`/tmp`, `$TMPDIR` and the checkout), exported as {env}`IDEIL_TRUST` to every launch,
+home of every suite ({file}`scripts/home-isolate.sh`, {file}`scripts/home_isolate.py`) holds a trust
+file naming
+the fixture roots (`/tmp`, `$TMPDIR` and the checkout), exported as {env}`IDEIL_TRUST` to every
+launch,
 and the Lean test mains set {name}`Ideil.Project.Trust.override` to such a file; the tests of trust
-itself name an empty file. {file}`scripts/trust-suites-check.py` (a `qa.sh` stage) fails when a script
+itself name an empty file. {file}`scripts/trust-suites-check.py` (a `qa.sh` stage) fails when a
+script
 starts IDEiL without going through that set-up.
 
 The decision is applied where processes start, in two places. The job interpreter,
@@ -426,18 +445,21 @@ asked about in this session. *Trust* records exactly those subjects
 path runs again for the active tab, and with it a git status. *Stay restricted* writes the
 subjects to `trust.restricted` beside the trust file ({name}`Ideil.UI.AppJob.rememberRestricted`,
 {name}`Ideil.Project.Trust.rememberRestricted`), by the trust file's rules (canonical real paths,
-{name Ideil.UI.TrustStore.recordable}`TrustStore.recordable`, the bounded reader); a subject whose exact path is there
+{name Ideil.UI.TrustStore.recordable}`TrustStore.recordable`, the bounded reader); a subject whose
+exact path is there
 ({name}`Ideil.UI.TrustStore.remembers`, never a folder below it) is marked
 {name}`Ideil.UI.TrustSubject.remembered` and left out of the prompt's automatic opening
 ({name}`Ideil.UI.TrustView.toAsk`); no trust decision reads that file. *Forget Choice* and
 *Trust* remove it. A project of the recent list, which has no record, asks on its next open
 (there is no migration).
 
-The terminal panel's shell ({name}`Ideil.UI.spawnTermPty`) reads the trust of its working folder when it
+The terminal panel's shell ({name}`Ideil.UI.spawnTermPty`) reads the trust of its working folder
+when it
 starts ({name}`Ideil.UI.termTrusted`): trusted, its `PATH` is the app's without IDEiL's own
 toolchain directory ({name}`Ideil.UI.trustedPath`), so elan's shims lead; restricted, it is the
 app's `PATH` unchanged. Nothing is run or read in the folder for it.
-While a subject is restricted a banner row sits under the title bar ({name Ideil.UI.Layout.banner}`Layout.banner`; in pixels
+While a subject is restricted a banner row sits under the title bar
+({name Ideil.UI.Layout.banner}`Layout.banner`; in pixels
 {api}`Ideil.UI.PxTrust`, VS Code's 26 point banner part), with *Trust…* and a close button. The
 blueprint's entry points (`openSite`, `buildAndServe`) refuse before anything is served and open
 the prompt, keeping the open for after *Trust*; the shell's refusal of
@@ -446,11 +468,16 @@ selection's, VS Code's banner defaults, with a fallback that keeps its text at 4
 preset ({name Ideil.UI.PxTrust.colors}`PxTrust.colors`, `PxTrust.minContrast`).
 
 *Workspace: Manage Trust…* on a trusted subject shows the records that cover it
-({name Ideil.UI.TrustSubject.records}`TrustSubject.records`, {name}`Ideil.Project.Trust.recordsFor`) in {name Ideil.UI.TrustPrompt.manageDialog}`TrustPrompt.manageDialog`,
+({name Ideil.UI.TrustSubject.records}`TrustSubject.records`, {name}`Ideil.Project.Trust.recordsFor`)
+in {name Ideil.UI.TrustPrompt.manageDialog}`TrustPrompt.manageDialog`,
 with *Stop Trusting* and *Close* (selected); the subjects are taken one per path
-({name Ideil.UI.TrustView.subjects}`TrustView.subjects`, {name Ideil.UI.TrustView.onePerPath}`TrustView.onePerPath`), so a root and an active file in the same Lake
-project are listed once. *Stop Trusting* is {name Ideil.UI.AppJob.revokeTrust}`AppJob.revokeTrust`: the shell removes the records and
-answers {name Ideil.UI.AppMsg.trustRevoked}`AppMsg.trustRevoked`; {name Ideil.UI.State.trustRevokedMsg}`State.trustRevokedMsg` then stops every engine member of the
+({name Ideil.UI.TrustView.subjects}`TrustView.subjects`,
+{name Ideil.UI.TrustView.onePerPath}`TrustView.onePerPath`), so a root and an active file in the
+same Lake
+project are listed once. *Stop Trusting* is {name Ideil.UI.AppJob.revokeTrust}`AppJob.revokeTrust`:
+the shell removes the records and
+answers {name Ideil.UI.AppMsg.trustRevoked}`AppMsg.trustRevoked`;
+{name Ideil.UI.State.trustRevokedMsg}`State.trustRevokedMsg` then stops every engine member of the
 subjects, hidden tabs' included, cancels a running build, stops the served site and shows the
 banner, without the prompt.
 
@@ -470,7 +497,10 @@ scratchpad's history), `theme.conf` (a custom theme), `sessions/` (one file per 
 tabs and their cursors, the pane sizes in points and the editor groups' ratio; the text format and
 its reader of the older form in cells are {api}`Ideil.UI.SessionText`), `recent` and `projects`
 (recently opened files and folders), and the blueprint freshness cache elsewhere. Each owning
-module keeps its own API — {name Ideil.Project.Config.load}`Config.load`, {name Ideil.Project.Session.save}`Session.save`, {name Ideil.Project.ThemeFile.load}`ThemeFile.load`, {name Ideil.Project.ScratchFile.load}`ScratchFile.load`, …
+module keeps its own API — {name Ideil.Project.Config.load}`Config.load`,
+{name Ideil.Project.Session.save}`Session.save`,
+{name Ideil.Project.ThemeFile.load}`ThemeFile.load`,
+{name Ideil.Project.ScratchFile.load}`ScratchFile.load`, …
 — and {api}`Ideil.Project.ConfigDir` holds what they share.
 
 *Every file can be redirected or switched off.* Each has an `IDEIL_*` variable: a path uses another
@@ -504,15 +534,19 @@ only a regular file through {name}`Ideil.Rt.IO.readControl`, within the file's c
 ({name}`Ideil.Project.ConfigDir.smallCap`, 1 MiB, for `config`, `commands`, `scratch`, `recent`,
 `projects` and the trust records; {name}`Ideil.Project.ConfigDir.sessionCap` and
 {name}`Ideil.Project.ConfigDir.themeCap`, 4 MiB), as UTF-8. A refused file is noted once per path
-({name Ideil.Project.ConfigDir.note}`ConfigDir.note`, shown on the message line through `takeNotes`) as `<file> not read: <why>; <what
+({name Ideil.Project.ConfigDir.note}`ConfigDir.note`, shown on the message line through `takeNotes`)
+as `<file> not read: <why>; <what
 is used>`, and the default applies.
 
 *Every write is atomic and durable.* {name}`Ideil.Project.ConfigDir.writeText` writes the whole file
 to a temporary name of its own beside it (`<file>.<pid>-<n>.tmp`, mode 0600, never through a link),
-flushes it to the disk ({name Ideil.Rt.IO.writeDurable}`Rt.IO.writeDurable`) and renames it over the file, so neither another
+flushes it to the disk ({name Ideil.Rt.IO.writeDurable}`Rt.IO.writeDurable`) and renames it over the
+file, so neither another
 reader nor a crash ever sees half a file; writes are serialised within the process
-({name Ideil.Project.ConfigDir.writeLock}`ConfigDir.writeLock`), and the temporaries of processes that are gone are swept
-({name Ideil.Project.ConfigDir.sweepTemps}`ConfigDir.sweepTemps`). A settings file that is a symbolic link is written through the link, so
+({name Ideil.Project.ConfigDir.writeLock}`ConfigDir.writeLock`), and the temporaries of processes
+that are gone are swept
+({name Ideil.Project.ConfigDir.sweepTemps}`ConfigDir.sweepTemps`). A settings file that is a
+symbolic link is written through the link, so
 dotfile managers keep working. A file that cannot be read gives `none` and the defaults apply; a
 session file that cannot be parsed is moved aside to `.bad` rather than overwritten.
 
@@ -530,7 +564,8 @@ an earlier one, and the next open of the file finds its copy); a never-saved tab
 scratchpad's are named after the workspace root and the tab's name
 ({name}`Ideil.Project.Recovery.untitledName`, {name}`Ideil.Project.Recovery.scratchName`), never
 after the text. {name}`Ideil.Project.Recovery.write` creates the folder with mode 0700 and writes
-the copy durably with mode 0600 ({name Ideil.Rt.IO.writeDurable}`Rt.IO.writeDurable`: a temporary name opened without following a
+the copy durably with mode 0600 ({name Ideil.Rt.IO.writeDurable}`Rt.IO.writeDurable`: a temporary
+name opened without following a
 link, flushed to the disk itself with `fcntl(F_FULLFSYNC)`, renamed into place, the folder's entry
 flushed), so once a write returns the copy survives a power cut. A copy is a header and the text
 ({name}`Ideil.UI.Backup`); read back it is untrusted input: {name}`Ideil.Project.Recovery.scan`
@@ -552,7 +587,8 @@ the shared `/tmp` ({file}`c/ideil_errlog.c`, which finds the stderr logs' folder
 {name}`Ideil.Project.Recovery.privateDir` checks the folder is this user's own directory and not a
 link before any copy is read or written there. The open message names the copy's path. The test
 executables point {name}`Ideil.Project.Recovery.dirOverride` at a scratch folder; the terminal
-harness ({file}`tests/pty/harness_py.py`) and {file}`scripts/gui-drive.sh` give a launch without a settings
+harness ({file}`tests/pty/harness_py.py`) and {file}`scripts/gui-drive.sh` give a launch without a
+settings
 folder the run's own `TMPDIR`, so no test sees another run's copies.
 
 The formats themselves — `key = value` lines — are the user interface's data types (`UIConfig`,
@@ -565,7 +601,8 @@ tag := "arch-project-tests"
 
 The project services are tested at three levels. Their pure parts — build-output parsing, the
 ignore rules, the per-file settings rules, `setup-file` output, manifest and lakefile parsing — are
-unit tests ({file}`LeanTests/Unit.lean`, {file}`LeanTests/R6B2Helpers.lean` for the settings plumbing). The
+unit tests ({file}`LeanTests/Unit.lean`, {file}`LeanTests/R6B2Helpers.lean` for the settings
+plumbing). The
 parts that touch the disk run against temporary directories: project search and replace with CRLF
 files and files without a final newline, the tree and its ignore rules, the settings files with
 their overrides, and every test executable sets the settings files' `disabled` flags so it never
@@ -598,7 +635,8 @@ tag := "arch-project-modules"
 
 : {api}`Ideil.Project.Tree`, {api}`Ideil.Project.Ignore`, {api}`Ideil.Project.Search`
 
-  Directory listings, quick open, recent lists, the Trash; {file}`.gitignore` rules; project-wide search,
+  Directory listings, quick open, recent lists, the Trash; {file}`.gitignore` rules; project-wide
+  search,
   replace, symbols and sorries.
 
 : {api}`Ideil.Project.Ilean`, {api}`Ideil.Project.IleanRefs`

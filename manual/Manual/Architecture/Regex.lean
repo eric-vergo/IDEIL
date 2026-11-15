@@ -232,7 +232,8 @@ line before it settles on a one-character match, which is quadratic over the lin
 search is therefore *time-boxed*: after {lean}`Ideil.Core.Regex.stepBudget` VM steps the search
 stops with the matches found so far, and `scan` (and `findAll`) say that it stopped early. On a
 ten-thousand-character line that budget is reached in well under two seconds, and the editor stays
-responsive. The find bar counts such lines ({name Ideil.UI.FindState.cutLines}`FindState.cutLines`) and its count then
+responsive. The find bar counts such lines ({name Ideil.UI.FindState.cutLines}`FindState.cutLines`)
+and its count then
 ends in `+` with *(stopped early)*; Find in Files marks its result as truncated and goes on with
 the next files.
 
@@ -247,7 +248,8 @@ module.
 tag := "arch-regex-tests"
 %%%
 
-{file}`LeanTests/R6A3Regex.lean` (run by the scripted-GUI suite, `ideil-gui-test`) holds a table of 79
+{file}`LeanTests/R6A3Regex.lean` (run by the scripted-GUI suite, `ideil-gui-test`) holds a table of
+79
 patterns with the match columns JavaScript gives for them, nineteen invalid patterns with their
 messages, the group and replacement rules, whole-word edges with Lean identifiers, and time
 bounds: seven patterns that are catastrophic for backtracking engines must each answer on a

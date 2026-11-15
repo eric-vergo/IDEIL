@@ -93,13 +93,16 @@ appending), `readSome`, `readToEnd`, `writeAll` (looping over short writes), `se
   {name}`Ideil.Rt.IO.readControlText`: only a regular file is read, decided without following a
   link and again on the open descriptor, opened without blocking
   ({name}`Ideil.Rt.IO.Fd.openNoFollow`, `O_NONBLOCK | O_NOFOLLOW`, open kind 4 of
-  {file}`c/ideil_sys.c`), and at most a cap ({name}`Ideil.Rt.IO.controlFileMax`, 4 KiB, by default), so
-  a FIFO, a device, a link or a huge file cannot stall the editor. {name Ideil.Rt.IO.Fd.readToEnd}`Fd.readToEnd` keeps a file
+  {file}`c/ideil_sys.c`), and at most a cap ({name}`Ideil.Rt.IO.controlFileMax`, 4 KiB, by default),
+  so
+  a FIFO, a device, a link or a huge file cannot stall the editor.
+  {name Ideil.Rt.IO.Fd.readToEnd}`Fd.readToEnd` keeps a file
   read whole in one read as it is, without a copy.
 
 Settings files are written whole to a temporary file of their own, flushed to the disk and renamed
 over the target (see {ref "arch-project-config"}[Settings Files]); that policy lives with the
-settings code, built from {name Ideil.Rt.IO.writeDurable}`Rt.IO.writeDurable`. Editor documents are written in place, after the
+settings code, built from {name Ideil.Rt.IO.writeDurable}`Rt.IO.writeDurable`. Editor documents are
+written in place, after the
 check that the file did
 not change on disk ({ref "arch-core-document"}[Files on Disk]).
 
@@ -117,10 +120,13 @@ reference that records the exit status once the child is reaped, so
 {name}`Ideil.Rt.IO.Child.tryWait` never blocks; `wait` does.
 
 A child gets exactly the descriptors 0, 1 and 2 that its `SpawnArgs` name: every other descriptor
-is close-on-exec, {name Ideil.Rt.IO.Stdio.inherit}`Stdio.inherit` hands on the parent's stream as itself, every signal is at its
+is close-on-exec, {name Ideil.Rt.IO.Stdio.inherit}`Stdio.inherit` hands on the parent's stream as
+itself, every signal is at its
 default action and none is blocked, and `spawn` closes every descriptor it opened when any step
-fails. With {name Ideil.Rt.IO.SpawnArgs.ownGroup}`SpawnArgs.ownGroup` (builds and the resident blueprint session) the child runs in a
-process group of its own, led by a stopped `/bin/sleep` placeholder ({name Ideil.Rt.IO.Child.guard?}`Child.guard?`): when the
+fails. With {name Ideil.Rt.IO.SpawnArgs.ownGroup}`SpawnArgs.ownGroup` (builds and the resident
+blueprint session) the child runs in a
+process group of its own, led by a stopped `/bin/sleep` placeholder
+({name Ideil.Rt.IO.Child.guard?}`Child.guard?`): when the
 editor ends in any way, the group is orphaned with a stopped member, and the system sends it SIGHUP
 and SIGCONT, which ends the child and everything it started; the placeholder is killed when the
 child is reaped.
@@ -168,7 +174,8 @@ while the manual is built.
 (and forgotten when reaped): at an exit, and when a quit signal is not handled in time, each one
 still running is ended, so no child outlives the app. {name}`Ideil.Rt.Signal.install` turns
 SIGTERM, SIGHUP and SIGINT into a flag ({name}`Ideil.Rt.Signal.pending`) that the shells' loop
-polls for an orderly quit; the C side is {file}`c/ideil_signal.c`, since a signal handler may run only
+polls for an orderly quit; the C side is {file}`c/ideil_signal.c`, since a signal handler may run
+only
 async-signal-safe C.
 
 {api}`Ideil.Rt.Sysroot`: IDEiL's own Lean toolchain is {name}`Ideil.Rt.sysroot`: `LEAN_SYSROOT`,
@@ -181,7 +188,8 @@ The clock is {name}`Ideil.Rt.IO.monoMs` (monotonic milliseconds; `monoNanos` for
 and {name}`Ideil.Rt.IO.environ` and `getEnv` read the process's own environment.
 
 {name}`Ideil.Rt.Proc.sample` reads a process's resident memory and CPU time from the system's task
-information in this process ({file}`c/ideil_procinfo.c`), and {name}`Ideil.Rt.Proc.psSample` from one
+information in this process ({file}`c/ideil_procinfo.c`), and {name}`Ideil.Rt.Proc.psSample` from
+one
 `ps -o rss=,time=` run where that answers nothing. The supervised engine's watchdog samples its
 worker every three seconds with the first, so an idle editor starts no process to do it; the
 engine test tool reads the same numbers through `ps` in its memory checks.
@@ -206,7 +214,8 @@ do; the system's rules decide how:
   A build the user starts (F7, Build, Blueprint: Build, Rebuild (force), Build and Serve) runs at
   the normal priority, as a build typed in a terminal does. The builds IDEiL starts by itself (a
   blueprint rebuild on save or on opening a stale site, the Library's and the code site's builds)
-  are spawned with a utility clamp ({name}`Ideil.Rt.IO.SpawnQos`, {name}`Ideil.Project.buildQos`), which
+  are spawned with a utility clamp ({name}`Ideil.Rt.IO.SpawnQos`, {name}`Ideil.Project.buildQos`),
+  which
   every process they start inherits. A clamp is the only class a spawn can set: it can lower a
   child, never raise it. So the resident blueprint session keeps the class it was started at: a
   build the user starts replaces a session an automatic build started.
@@ -221,7 +230,8 @@ do; the system's rules decide how:
   file is active, utility's while it is parked, re-applied every
   {name}`Ideil.Rt.Qos.periodMs` milliseconds so that the runtime's later threads follow
   ({name}`Ideil.Rt.Qos.keepWorkerClass`). The parent parks and unparks it with SIGUSR1 and SIGUSR2
-  ({name}`Ideil.Rt.Qos.parkSignal`; {name Ideil.Engine.Engine.setParked}`Engine.setParked`), which reach it at once even while its
+  ({name}`Ideil.Rt.Qos.parkSignal`; {name Ideil.Engine.Engine.setParked}`Engine.setParked`), which
+  reach it at once even while its
   reader thread is busy. The process's main thread, which in a Lean program only waits for the
   thread that runs `main`, is left alone: a waiting thread lends its priority to the one it waits
   for, so the reader thread of a parked worker stays at the default class's priority.
@@ -229,7 +239,8 @@ do; the system's rules decide how:
 Every child is also started clear of a terminal's crash reporter. A process inside VS Code's
 terminal has a task-level `EXC_CRASH` handler (Crashpad), which children inherit across fork and
 exec, so a child that aborts — a worker on a runaway recursion — would leave a memory dump of up
-to 2 GiB. When {name}`Ideil.Rt.IO.spawn` finds such a handler on its own task ({file}`c/ideil_spawn.c`),
+to 2 GiB. When {name}`Ideil.Rt.IO.spawn` finds such a handler on its own task
+({file}`c/ideil_spawn.c`),
 it resets the child's crash, resource and guard exception ports, and the crash falls through to
 the system's small report; started from Finder or the Dock there is no such handler and nothing
 changes. The test suites do the same for their whole process tree with
@@ -241,7 +252,8 @@ tag := "arch-rt-pty"
 %%%
 
 {name}`Ideil.Rt.Pty` runs a program on a pseudo-terminal for the terminal panel. The C side
-({file}`c/ideil_pty.c`) opens the pair, forks a child that becomes a session leader with the slave as its
+({file}`c/ideil_pty.c`) opens the pair, forks a child that becomes a session leader with the slave
+as its
 controlling terminal — so Ctrl-C in the line discipline is a `SIGINT` to the foreground job, as in
 any terminal — and wraps the window-size call and `poll(2)`. Everything else is Lean:
 
@@ -337,7 +349,8 @@ directory, an environment, a timeout and a missing program, and line-by-line rea
 output. The unit suite runs real programs on pseudo-terminals (and closes and reaps every one),
 and the engine suite tests the `ps` time parser. `ideil-interp-test` ({file}`LeanTests/Interp.lean`)
 elaborates the fifty programs of {file}`tests/interp/corpus.lean`, evaluates each with Lean's own
-evaluator and with the interpreter, and fails when fewer than 45 agree. {file}`LeanTests/SpawnClass.lean`
+evaluator and with the interpreter, and fails when fewer than 45 agree.
+{file}`LeanTests/SpawnClass.lean`
 (in the engine suite) reads the priorities of a build, a parked and an active worker and of
 clamped children with `ps`; {file}`tests/pty/test_spawn_attrs.py` installs a stand-in crash reporter
 and checks that an aborting worker reaches it no more.

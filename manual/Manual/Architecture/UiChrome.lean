@@ -96,17 +96,21 @@ into the canvas row under the text area, which the window never shows from the g
 tag := "arch-ui-status-hidden"
 %%%
 
-The status bar is a layout preference ({name Ideil.UI.LayoutPrefs.statusBar}`LayoutPrefs.statusBar`, the `statusBarVisible` setting).
+The status bar is a layout preference ({name Ideil.UI.LayoutPrefs.statusBar}`LayoutPrefs.statusBar`,
+the `statusBarVisible` setting).
 Hidden, {name}`Ideil.UI.Layout.place` gives the grid no status row (the message line is the last
 row), and {name}`Ideil.UI.Layout.compose` gives the window no status area: the cards reach the
-window's bottom margin ({name Ideil.UI.Layout.cardsBottom}`Layout.cardsBottom`), the status card is an empty band at the bottom that
+window's bottom margin ({name Ideil.UI.Layout.cardsBottom}`Layout.cardsBottom`), the status card is
+an empty band at the bottom that
 the toasts stand on, and no status target is named. The record's default is on, as every test
 builds its state from it; a launch hides it unless the settings file says otherwise or the test
-build's {env}`IDEIL_STATUS_BAR` hook does ({name Ideil.UI.State.withStatusBar}`State.withStatusBar`).
+build's {env}`IDEIL_STATUS_BAR` hook does
+({name Ideil.UI.State.withStatusBar}`State.withStatusBar`).
 
 While it is hidden each Lean tab carries its file's check state ({api}`Ideil.UI.State.TabCheck`):
 the active tab's from the engine item and its diagnostics, another tab's from what it kept. The
-pixel tab draws it after the label in a room every Lean tab reserves ({name Ideil.UI.State.pxTabW}`State.pxTabW`, so a tab
+pixel tab draws it after the label in a room every Lean tab reserves
+({name Ideil.UI.State.pxTabW}`State.pxTabW`, so a tab
 keeps its width as its check goes on); the terminal's tab bar appends its mark to the label, and
 with one file the message line shows it beside the {kbd}[F1] hint. The tab's hover target
 (`tab.check:<index>`) carries the engine, kernel and check items the bar showed.
@@ -125,7 +129,8 @@ UI keeps lines (`scrollSub` stays 0). The window shows one row more than the cel
 point on the partly shown bottom row is given its last row by the hit map (the region stays the
 text) and the reducer reads the drawn row from the point ({name}`Ideil.UI.State.textRowOf`): a
 press, a drag, Ctrl-click, the hover at rest and the context menu land on the line drawn there. The
-highlight data covers that row too ({name Ideil.UI.State.prepareFrameGroup}`State.prepareFrameGroup`). The choices between the ways to
+highlight data covers that row too
+({name Ideil.UI.State.prepareFrameGroup}`State.prepareFrameGroup`). The choices between the ways to
 show that row and to name it in the hit map are in the decision records ({file}`docs/decisions/`).
 
 # Pixel Scrolling in the Panes and Lists
@@ -150,13 +155,18 @@ it. Their rows after the area are drawn in the frame's one pass ({name}`Ideil.UI
 hover scrolls its laid-out contents by points; the GUI shell gives it its scroll range before the
 reducer moves it ({name}`Ideil.UI.PxHover.wheelEvents`). The sliders of the surfaces that scroll by
 points sit at their exact share of the position ({name}`Ideil.UI.PxScroll.thumbY`), and they move
-by points too: {name Ideil.UI.PxScroll.position?}`PxScroll.position?` gives a pane's position and deepest position in hundredths of a
+by points too: {name Ideil.UI.PxScroll.position?}`PxScroll.position?` gives a pane's position and
+deepest position in hundredths of a
 point, `posAt` is `thumbY`'s inverse, and `setPos`, `press` and `dragTo` make a thumb drag follow
 the pointer exactly and a track press centre the thumb on the press and hold it for a drag (VS
-Code's default, `editor.scrollbar.scrollByPage` off; {name Ideil.UI.Scrollbar.jump}`Scrollbar.jump` is the cell rule). The
+Code's default, `editor.scrollbar.scrollByPage` off; {name Ideil.UI.Scrollbar.jump}`Scrollbar.jump`
+is the cell rule). The
 sliders drawn over the overlays (a hover, the completion list, the key reference) are the same
-({name Ideil.UI.PxScroll.Overlay}`PxScroll.Overlay`, `overlaySliders`, `setOverlay`, `overlayEvents`), held by
-{name Ideil.UI.State.scrollbarMousePt}`State.scrollbarMousePt`, {name Ideil.UI.State.sbGrabPt?}`State.sbGrabPt?` and {name Ideil.UI.State.overlayDrag?}`State.overlayDrag?`; cell events keep the cell
+({name Ideil.UI.PxScroll.Overlay}`PxScroll.Overlay`, `overlaySliders`, `setOverlay`,
+`overlayEvents`), held by
+{name Ideil.UI.State.scrollbarMousePt}`State.scrollbarMousePt`,
+{name Ideil.UI.State.sbGrabPt?}`State.sbGrabPt?` and
+{name Ideil.UI.State.overlayDrag?}`State.overlayDrag?`; cell events keep the cell
 rules. The lists that draw their own slider over their right edge (the quick pick, the Library page
 and the theme designer's list) share one model in points, {name}`Ideil.UI.ListSlider`: the thumb's
 height and offset, the drag's and the press's arithmetic and the painter (the thumb in
@@ -165,8 +175,11 @@ dragged, translucent, drawn while the pointer is over the list or the thumb is d
 surface gives it its content height, view and position in points and takes its position back
 (`setOverlay`), and the point pass above drags it like the others. A press on a row of a list the
 wheel scrolled selects it without moving the list
-({name Ideil.UI.State.panelSelect}`State.panelSelect` and {name Ideil.UI.PanelState.setSel}`PanelState.setSel` keep the wheel's view while the selected row is drawn;
-{name Ideil.UI.PanelState.select}`PanelState.select` drops it; the theme designer's list keeps it with {name Ideil.UI.State.holdListView}`State.holdListView`). A press
+({name Ideil.UI.State.panelSelect}`State.panelSelect` and
+{name Ideil.UI.PanelState.setSel}`PanelState.setSel` keep the wheel's view while the selected row is
+drawn;
+{name Ideil.UI.PanelState.select}`PanelState.select` drops it; the theme designer's list keeps it
+with {name Ideil.UI.State.holdListView}`State.holdListView`). A press
 on the
 row a list shows in part under its last whole row is that row's: the hit map gives the last whole
 row's cell and marks the event with how many rows after it the point is ({name}`Ideil.Term.Mouse`'s
@@ -181,7 +194,8 @@ cells the frame keeps in the canvas rows the pixel window never shows from the g
 the area and the status row ({name}`Ideil.UI.afterRows`). The painted lists do the same with their
 own view: the tree's view runs down to the OUTLINE section, which sits at the side bar's bottom
 ({name}`Ideil.UI.PxSide.treeTail`) or, once its sash was dragged, at the height in points the drag
-gave it ({name Ideil.UI.LayoutPrefs.outlinePt}`LayoutPrefs.outlinePt`, {name}`Ideil.UI.State.outlineFit?`: the tree's whole rows above
+gave it ({name Ideil.UI.LayoutPrefs.outlinePt}`LayoutPrefs.outlinePt`,
+{name}`Ideil.UI.State.outlineFit?`: the tree's whole rows above
 it, its whole rows under its header, the cell layout's side bar cut to them), and the panel's lists
 fill the panel's body ({name}`Ideil.UI.PxPanel.listAfter`). Each surface ends where VS Code's does,
 with its last row at the bottom of its view ({name}`Ideil.UI.RowScroll.maxOf`); the editor keeps its
@@ -199,34 +213,43 @@ panel's tile moved up by the part of a line ({name}`Ideil.UI.BuildPanel.subShown
 Two normal forms keep what is drawn and what a press reads the same. Every position kept as a row
 and a part of it (each tab's editor and infoview position, the build output's, the completion
 list's, the scratchpad output's) is brought below the row height before every frame
-({name Ideil.UI.State.normRowSubs}`State.normRowSubs`, with {name Ideil.UI.State.resplit}`State.resplit`, in {api}`Ideil.UI.State.Layout`; also run by the reducer's
+({name Ideil.UI.State.normRowSubs}`State.normRowSubs`, with
+{name Ideil.UI.State.resplit}`State.resplit`, in {api}`Ideil.UI.State.Layout`; also run by the
+reducer's
 `resize` and by the shell's `pxSync` when the cell height changes), so a zoom in or out moves the
 line on by the whole rows of the offset. And a panel list's wheel view is brought to its normal form
-against the list before every frame ({name Ideil.UI.State.panelViewNorm}`State.panelViewNorm` in `prepareFrame`: within the body's
+against the list before every frame ({name Ideil.UI.State.panelViewNorm}`State.panelViewNorm` in
+`prepareFrame`: within the body's
 deepest position, the tab's cell scroll at its first row); a list that is replaced (a new search,
 references answered again, an audit or a Sorries refresh) is shown from its top
-({name Ideil.UI.PanelState.dropView}`PanelState.dropView`). A batch of events is applied with the pointer's buttons first
+({name Ideil.UI.PanelState.dropView}`PanelState.dropView`). A batch of events is applied with the
+pointer's buttons first
 (`App.pointerFirst`: the button events before the wheel events held since the last other event), so
 a press in a batch with wheel turns acts on the row that was drawn.
 
 Three more lists scroll by points with the same pair. The OUTLINE section keeps its first symbol row
 (it does not follow the cursor, as VS Code's Outline view with Follow Cursor off:
-{name Ideil.UI.Chrome.outlineScroll}`Chrome.outlineScroll`) and the points of it scrolled out ({name Ideil.UI.State.outlineSub}`State.outlineSub`, read through
+{name Ideil.UI.Chrome.outlineScroll}`Chrome.outlineScroll`) and the points of it scrolled out
+({name Ideil.UI.State.outlineSub}`State.outlineSub`, read through
 {name}`Ideil.UI.Chrome.outlineSub` and {name}`Ideil.UI.PxSide.outlineSub`, rows of 22 points moved
-by {name Ideil.UI.RowScroll.move}`RowScroll.move`); {name}`Ideil.UI.PxSide.sidebarOps` draws the symbol rows moved up and the row
+by {name Ideil.UI.RowScroll.move}`RowScroll.move`); {name}`Ideil.UI.PxSide.sidebarOps` draws the
+symbol rows moved up and the row
 after them in part ({name}`Ideil.UI.PxSide.outlineAfter?`), clipped to
 {name}`Ideil.UI.PxSide.outlineBody`, and a press on that row is marked with `nextRow`
 ({name}`Ideil.UI.PxSide.outlineRowAt?`); its slider ({name}`Ideil.UI.PxSide.outlineThumb?`) is drawn
-while the pointer is over the section. The Key Reference keeps {name Ideil.UI.State.helpSub}`State.helpSub` beside its first row,
+while the pointer is over the section. The Key Reference keeps
+{name Ideil.UI.State.helpSub}`State.helpSub` beside its first row,
 its end at {name}`Ideil.UI.VM.Help.pxMax` (rows of 22 points under a heading of its own height), and
 {name}`Ideil.UI.PxHelp.offsets` and {name}`Ideil.UI.PxHelp.rowAt?` give the drawn and the hovered
-row. The scratchpad keeps {name Ideil.UI.ScratchState.scrollSub}`ScratchState.scrollSub` (hundredths of a point up from its position,
+row. The scratchpad keeps {name Ideil.UI.ScratchState.scrollSub}`ScratchState.scrollSub` (hundredths
+of a point up from its position,
 {name}`Ideil.UI.ScratchState.subShown`, {name}`Ideil.UI.ScratchState.scrollByHund`); while it is
 scrolled by part of a row its cells are drawn one row taller ({name}`Ideil.UI.scratchSub`: the
 window over the body one row longer and the input line in the row under the panel), and
 {name}`Ideil.UI.PxPanel.scratchOps` draws the window moved and the input line in place over the
 panel's tile at rest; {name}`Ideil.UI.PxPanel.scratchNextRow` feeds the hit map's `nextRow`. The GUI
-shell runs the point pass ({name}`IdeilGui.pxEvents`) through {name}`IdeilGui.pxPass`, which returns the whole
+shell runs the point pass ({name}`IdeilGui.pxEvents`) through {name}`IdeilGui.pxPass`, which returns
+the whole
 state, the events left for the reducer and whether anything changed, and keeps the whole returned
 state, so a wheel over a hover scrolls it and no list of fields has to be kept up to date. The
 terminal UI scrolls by rows and its frames are unchanged; the terminal panel, the menus, an image
@@ -298,24 +321,33 @@ theme colours (the theme's slots name VS Code's keys, {ref "arch-ui-themes"}[The
   {api}`Ideil.UI.PxHover` (the hover and the suggest widget), {api}`Ideil.UI.PxFind` (the find
   widget), {api}`Ideil.UI.PxHelp` (the key reference).
 
-A dialog wraps its text by measured width ({name Ideil.UI.PxDialog.wrapPt}`PxDialog.wrapPt`, `bodyLines`, a word longer than a
+A dialog wraps its text by measured width ({name Ideil.UI.PxDialog.wrapPt}`PxDialog.wrapPt`,
+`bodyLines`, a word longer than a
 line broken between its characters), grows with it up to the window less 20 points above and below
-(`margin`, `chromeH`, `lineH`) and then scrolls with the wheel ({name Ideil.UI.Dialog.scroll}`Dialog.scroll`, `scrollMax`,
-{name Ideil.UI.Wheel.Surface.dialog}`Wheel.Surface.dialog`) and shows a slider (`VLine`); table rows keep their columns ({name Ideil.UI.Dialog.stops}`Dialog.stops`,
-in characters, `rowCells?`, `colGap`, `minCol`; Verify This Build's {name Ideil.UI.VerifyBuild.Report.groupStops}`Report.groupStops`), and the
-cell dialog keeps its own geometry ({name Ideil.UI.PxDialog.Geo.lines}`Geo.lines`, `top`, `shown`). The find widget narrows as VS
+(`margin`, `chromeH`, `lineH`) and then scrolls with the wheel
+({name Ideil.UI.Dialog.scroll}`Dialog.scroll`, `scrollMax`,
+{name Ideil.UI.Wheel.Surface.dialog}`Wheel.Surface.dialog`) and shows a slider (`VLine`); table rows
+keep their columns ({name Ideil.UI.Dialog.stops}`Dialog.stops`,
+in characters, `rowCells?`, `colGap`, `minCol`; Verify This Build's
+{name Ideil.UI.VerifyBuild.Report.groupStops}`Report.groupStops`), and the
+cell dialog keeps its own geometry ({name Ideil.UI.PxDialog.Geo.lines}`Geo.lines`, `top`, `shown`).
+The find widget narrows as VS
 Code's ({name}`Ideil.UI.PxFind.fit`, a {name}`Ideil.UI.PxFind.Fit`: no match count at an editor 447
 points wide or less, 257 points wide at 378 or less, 170 wide without the arrows, the toggles and
 the
 replace buttons at 328 or less), its buttons placed from the box's right, inside its editor group.
 In an editor narrower than the widget and its 14 points it runs past the editor's left and is cut
-by it ({name Ideil.UI.PxFind.editorTile}`PxFind.editorTile`; its ops inside a `clip`, its hit layer's targets cut, {name Ideil.UI.PxFind.cutTo}`PxFind.cutTo`).
+by it ({name Ideil.UI.PxFind.editorTile}`PxFind.editorTile`; its ops inside a `clip`, its hit
+layer's targets cut, {name Ideil.UI.PxFind.cutTo}`PxFind.cutTo`).
 The cursor line's outline (`editor.currentLineBorder`) is four `hline` / `vline` decorations whose
 left edge is the text's left edge, as VS Code's; it is drawn in the unfocused group of a split too
 when the theme gives the line no background (VS Code's rule). A folder holding changes in the
-Explorer takes its most important child's git colour ({name Ideil.UI.Git.dirMarksOf}`Git.dirMarksOf`, {name Ideil.UI.GitMark.weight}`GitMark.weight`: a
-conflict, then deleted, modified, added, untracked; {name Ideil.UI.GitState.dirFg?}`GitState.dirFg?`). A decoration at `default` is
-painted in `chrome.borderLine`, so {name Ideil.UI.ThemePalette.solidBg}`ThemePalette.solidBg` resolves a `default` background to the
+Explorer takes its most important child's git colour
+({name Ideil.UI.Git.dirMarksOf}`Git.dirMarksOf`, {name Ideil.UI.GitMark.weight}`GitMark.weight`: a
+conflict, then deleted, modified, added, untracked;
+{name Ideil.UI.GitState.dirFg?}`GitState.dirFg?`). A decoration at `default` is
+painted in `chrome.borderLine`, so {name Ideil.UI.ThemePalette.solidBg}`ThemePalette.solidBg`
+resolves a `default` background to the
 palette's colour and an unset border draws no visible edge.
 
 Most surfaces draw *over* cells that the cell views still fill: the tab strip's tabs are the cell
@@ -413,7 +445,8 @@ Names are `kind:key` — `card:editor`, `tab:Main.lean`, `tab.close:Main.lean`, 
 script says `mouse press @status:gotoLine` and the shell turns the name into a real point event at
 the rectangle's centre, so the point-to-cell path is the one exercised
 ({ref "arch-gui-testing"}[Testing the GUI]); a test with real input clicks a target by name; and
-while a script runs (the test build's scripted runs, {name IdeilGui.Backend.wantsTargets}`Backend.wantsTargets`) the shell writes
+while a script runs (the test build's scripted runs,
+{name IdeilGui.Backend.wantsTargets}`Backend.wantsTargets`) the shell writes
 the list to a *targets file* beside the window, one line per target; without one, as in the
 product, no frame builds or writes it. Later
 targets are on top of earlier ones: the list is in paint order, which is also the hit order. The

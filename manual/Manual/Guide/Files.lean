@@ -80,14 +80,16 @@ You can also open a folder or files from the command line or the Finder; see
 tag := "workspace-trust"
 %%%
 
-Opening a Lean project can run its code: Lake runs the project's {file}`lakefile.lean` before it checks a
+Opening a Lean project can run its code: Lake runs the project's {file}`lakefile.lean` before it
+checks a
 file, the file's own `#eval` and `initialize` run when Lean checks it, git reads the repository's
 own settings, and a blueprint site built inside the folder runs its pages' scripts. So, when
 workspace trust is on, IDEiL asks before any of that happens.
 
 The first time you open a folder (or a Lean file outside any project) that you have not trusted, a
 dialog asks *Trust this folder?*. It names the folders whose code would run: the *Lake project*
-(the folder with the {file}`lakefile.lean` or `lakefile.toml`, which can be above the folder you opened)
+(the folder with the {file}`lakefile.lean` or `lakefile.toml`, which can be above the folder you
+opened)
 and the *Git repository* (the folder with `.git`), or the *Lean file* itself; for a folder it adds
 "Trusting a folder also trusts every folder inside it." In the terminal editor the message line
 asks the same question.
@@ -134,7 +136,8 @@ other ways to the site lead to the trust dialog, and the site opens once you tru
 IDEiL's own manual is not the folder's and opens in any mode. Deleting to the Trash, opening a link
 in the browser and the terminal panel keep working. In a restricted folder `lean` and `lake` typed
 in the terminal panel are IDEiL's own toolchain's; a shell opened in a trusted folder finds them
-through elan, as an ordinary terminal does, so they follow the project's {file}`lean-toolchain`. A shell
+through elan, as an ordinary terminal does, so they follow the project's {file}`lean-toolchain`. A
+shell
 keeps the toolchain it started with: open a new one ({menu}[Terminal ▸ New Shell]) after trusting
 or after {menu}[Stop Trusting].
 

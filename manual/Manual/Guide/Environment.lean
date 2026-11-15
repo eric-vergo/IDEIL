@@ -185,7 +185,8 @@ programs it uses. A path moves the file; `off` neither reads nor writes it.
     ({ref "no-settings-folder"}[Without a Settings Folder]).
 * * {env}`IDEIL_CONFIG`
   * The settings file (default `~/.config/ideil/config`). A path also moves the other settings
-    files and the blueprint cache next to it (unless {env}`IDEIL_HOME` is set), and with a path or `off`
+    files and the blueprint cache next to it (unless {env}`IDEIL_HOME` is set), and with a path or
+    `off`
     the app's web views keep no website data.
 * * {env}`IDEIL_SESSION`
   * The folder of the per-project sessions (default `~/.config/ideil/sessions`).
@@ -311,16 +312,21 @@ tag := "scripted-runs"
 IDEiL's tests drive the real app from scripts and inspect what it draws; these variables are their
 interface. Those that drive the app or run a program in its place — the step script, the demo,
 shots, the timed close, the unfocused look, injected input, background instances, the two
-sub-point drawing tests ({env}`IDEIL_GUI_TILE_SHIFT`, {env}`IDEIL_GUI_SUBPT_SAMPLE`), the Library's test
-catalogue ({env}`IDEIL_LIBRARY_CATALOGUE`), and from other tables {env}`IDEIL_OPEN_URL`, {env}`IDEIL_SHELL`,
-{env}`IDEIL_SHELL_ARGS`, {env}`IDEIL_WORKER_EXE`, {env}`IDEIL_BLUEPRINT_GENERATOR`, {env}`IDEIL_GUI_BIN`, {env}`IDEIL_TRUST`,
-{env}`IDEIL_TOOLCHAIN`, {env}`IDEIL_GUI_NO_DIALOGS`, {env}`IDEIL_WEB_TEST_URL`, {env}`IDEIL_WEB_EXTERNAL`,
+sub-point drawing tests ({env}`IDEIL_GUI_TILE_SHIFT`, {env}`IDEIL_GUI_SUBPT_SAMPLE`), the Library's
+test
+catalogue ({env}`IDEIL_LIBRARY_CATALOGUE`), and from other tables {env}`IDEIL_OPEN_URL`,
+{env}`IDEIL_SHELL`,
+{env}`IDEIL_SHELL_ARGS`, {env}`IDEIL_WORKER_EXE`, {env}`IDEIL_BLUEPRINT_GENERATOR`,
+{env}`IDEIL_GUI_BIN`, {env}`IDEIL_TRUST`,
+{env}`IDEIL_TOOLCHAIN`, {env}`IDEIL_GUI_NO_DIALOGS`, {env}`IDEIL_WEB_TEST_URL`,
+{env}`IDEIL_WEB_EXTERNAL`,
 {env}`IDEIL_DOCS_BASE`, {env}`IDEIL_GOALS_DELAY_MS` and {env}`IDEIL_STATUS_BAR` — are *test hooks*:
 only the test build honours them (`lake build ideil ideil-gui`, `scripts/bundle-app.sh --flavour
 test`), and its window and terminal titles then end with "test mode". The app as shipped (`dist/`,
 `lake build ideil-product ideil-gui-product`) ignores them, so a program that can change your
 environment cannot use them to drive IDEiL or to run something whenever it opens a link; the
-other variables here are diagnostics and work in both. {env}`IDEIL_GUI_SCRIPT` names a file of steps, one
+other variables here are diagnostics and work in both. {env}`IDEIL_GUI_SCRIPT` names a file of
+steps, one
 per line: `wait <ms>`, `key <name>`, `type <text>`, `mouse press|release|drag|wheel <col> <row>` (or
 `@<target>`, a named item of the window such as `@status:gotoLine` or `@web:back`), `move`,
 `menu <Menu> <Item>`, `resize`, `shot <file.png>`, `expect <probe> <op> <text>` (wait until the
@@ -387,7 +393,8 @@ window's state matches, else fail), `probe`, `web <tab> <action>` and `quit`. Th
 * * {env}`IDEIL_GUI_TRACE`
   * App: `1` logs the launch's phases and the frame trace: for every drawn frame its timestamps
     (the step's start, its event poll, the end of its work, the swap, the arrival of its first
-    input, the pace), the layout as drawn and the wheel events, read by {file}`scripts/trace-stats.py`.
+    input, the pace), the layout as drawn and the wheel events, read by
+    {file}`scripts/trace-stats.py`.
 * * {env}`IDEIL_GUI_LIVE_LOG`
   * App: `1` logs the frames drawn during a live resize (with the time of each part and the frame
     trace's line for each) and what the title row did with each press on it (a resize left to the

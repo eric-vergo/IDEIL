@@ -205,7 +205,8 @@ def insertText (b : Buffer) (t : String) : Buffer :=
     let before := b.lines.extract 0 p.line
     let after := b.lines.extract (p.line + 1) b.lines.size
     let h := Text.ColHint.at last r
-    let b := { b with lines := before ++ #[l ++ first] ++ mid ++ #[h.line] ++ after, hint := Squash.mk h }
+    let b := { b with
+      lines := before ++ #[l ++ first] ++ mid ++ #[h.line] ++ after, hint := Squash.mk h }
     b.setCursor ⟨p.line + rest.length, lineLen last⟩
 
 /-- Delete the character before the cursor, joining lines at column 0. -/
@@ -214,7 +215,8 @@ def backspace (b : Buffer) : Buffer :=
   if p.col > 0 then
     let (l, r) := Text.splitAtCol (b.getLine p.line) p.col b.hint
     let h := Text.ColHint.at (Text.splitAtCol l (p.col - 1)).1 r
-    ({ b with lines := b.lines.set! p.line h.line, hint := Squash.mk h }).setCursor ⟨p.line, p.col - 1⟩
+    ({ b with lines := b.lines.set! p.line h.line, hint := Squash.mk h }).setCursor
+      ⟨p.line, p.col - 1⟩
   else if p.line > 0 then
     let prev := b.getLine (p.line - 1)
     let joined := prev ++ b.getLine p.line

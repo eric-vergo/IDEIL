@@ -118,7 +118,8 @@ so is the blueprint cache (below); `IDEIL_HOME=off` keeps none of them, except t
 recovery copies then go to your temporary folder ({ref "recovery"}[Recovery of Unsaved Changes]).
 `IDEIL_CONFIG=<folder>/config` moves the folder the same way: the other files go next to that config
 file. Each file can still be moved or turned off on its own with an environment variable
-({env}`IDEIL_RECENT`, {env}`IDEIL_SESSION`, {env}`IDEIL_SCRATCH_HISTORY`, {env}`IDEIL_THEME`, {env}`IDEIL_RECOVERY`); see
+({env}`IDEIL_RECENT`, {env}`IDEIL_SESSION`, {env}`IDEIL_SCRATCH_HISTORY`, {env}`IDEIL_THEME`,
+{env}`IDEIL_RECOVERY`); see
 {ref "environment"}[Environment Variables]. With `IDEIL_THEME=off` the theme editor's {menu}[Save]
 writes nothing and says so. Deleting a file resets what it held.
 
@@ -161,15 +162,20 @@ The blueprint's freshness records — the fingerprints the built sites came from
 `~/Library/Caches/ideil/blueprint/` on macOS (elsewhere under `$XDG_CACHE_HOME` or `~/.cache`).
 They are only a cache: deleting them makes the next {cmd}[Blueprint: Open] check the site
 against its sources again. {env}`IDEIL_BLUEPRINT_CACHE` moves them, and `off` keeps them in memory;
-with {env}`IDEIL_HOME` or {env}`IDEIL_CONFIG` set they are kept in `blueprint-cache/` of that folder.
+with {env}`IDEIL_HOME` or {env}`IDEIL_CONFIG` set they are kept in `blueprint-cache/` of that
+folder.
 
 The declarations {cmd}[Blueprint: Extract from Code] reads are kept in
-`~/Library/Caches/ideil/autobp/`, one folder per project; {env}`IDEIL_AUTOBP` moves them, `off` keeps
-them in memory, and with {env}`IDEIL_HOME` or {env}`IDEIL_CONFIG` set they are kept in `autobp/` of that
+`~/Library/Caches/ideil/autobp/`, one folder per project; {env}`IDEIL_AUTOBP` moves them, `off`
+keeps
+them in memory, and with {env}`IDEIL_HOME` or {env}`IDEIL_CONFIG` set they are kept in `autobp/` of
+that
 folder.
 
 What {cmd}[Help: Library] downloads is kept in `~/Library/Caches/ideil/library/`, one folder per
-item ({ref "library"}[The Library]); {env}`IDEIL_LIBRARY` moves it, `off` turns downloads off, and with
-{env}`IDEIL_HOME` or {env}`IDEIL_CONFIG` set it is `library/` of that folder. Unlike the other caches it
+item ({ref "library"}[The Library]); {env}`IDEIL_LIBRARY` moves it, `off` turns downloads off, and
+with
+{env}`IDEIL_HOME` or {env}`IDEIL_CONFIG` set it is `library/` of that folder. Unlike the other
+caches it
 holds your copies of the books, with any changes you made in them: remove an item with its
 *Remove* button.

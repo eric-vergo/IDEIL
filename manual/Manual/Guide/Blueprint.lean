@@ -191,7 +191,8 @@ tag := "blueprint-stats-sections"
   file at the project's root, named by its SPDX identifier when the text is one the generator
   knows (`Apache-2.0` for Rokicki's constant), or *No license file*. The Lean version from
   {file}`lean-toolchain`. The packages the project requires directly, each with the revision its
-  lakefile asks for and the commit {file}`lake-manifest.json` locks (`mathlib v4.35.0 · 56a0058`). The
+  lakefile asks for and the commit {file}`lake-manifest.json` locks (`mathlib v4.35.0 · 56a0058`).
+  The
   links of the site's sidebar, such as the repository.
 
 : Headline result
@@ -452,7 +453,8 @@ beside the declarations it was drawn from. Generating it reads the project's bui
 project's code, so like the site of a Verso blueprint it is generated and shown only in a folder you
 trust ({ref "workspace-trust"}[Workspace Trust]); in restricted mode {cmd}[Blueprint: Open] opens
 the trust prompt first. The generator is the verso-blueprint fork's `vbp` (its `code-site`
-command), and the app ships one: IDEiL uses the one named by {env}`IDEIL_BLUEPRINT_GENERATOR`, else its
+command), and the app ships one: IDEiL uses the one named by {env}`IDEIL_BLUEPRINT_GENERATOR`, else
+its
 own, else the project's own VersoBlueprint build; without one the message line says so. The app's
 generator runs on the Lean toolchain IDEiL itself uses (4.35.0) once that toolchain's runtime
 passed the check the engine worker makes; when it does not, the message line says what is wrong.
@@ -482,7 +484,8 @@ that exists is ever replaced):
   written."; the dependency graph and the summary pages. Private declarations are left out, and so
   is a module whose name cannot be written in an `import` line (the folder's `README.md` lists it);
 - its own Lake package: `lakefile.toml` requires the project by path and the verso-blueprint,
-  verso and subverso forks at the revisions IDEiL's generator is built from; {file}`lake-manifest.json`
+  verso and subverso forks at the revisions IDEiL's generator is built from;
+  {file}`lake-manifest.json`
   takes the project's own dependencies (Mathlib and the rest) from where the project keeps them, so
   building the blueprint reuses the project's build; `BlueprintMain.lean`, which `lake exe vbp
   build` runs.
@@ -525,7 +528,8 @@ its address, so you always see where an outside page comes from. The full toolba
   `/Dependency-Graph/#node=…`, with its escapes decoded (`/It's ü dir/` rather than
   `/It%27s%20%C3%BC%20dir/`; the query after `?` is left as it is, and so is a part that would
   decode to an invisible control character or one that reverses the text's direction). The messages
-  (*Opening …*, *Cannot load …*, *Blueprint served at /*) name these pages the same way. Any other page shows its whole address (`https://…`,
+  (*Opening …*, *Cannot load …*, *Blueprint served at /*) name these pages the same way. Any other
+  page shows its whole address (`https://…`,
   `file:///…`). After a failed load it is shown with a warning sign, and reload tries again. *Open
   in Browser* always uses the page's full address.
 
