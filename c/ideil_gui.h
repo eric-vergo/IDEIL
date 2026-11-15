@@ -77,6 +77,7 @@ void ideil_gui_rule_sub(float x, float y, float w, float h, Color c, float kp);
 void ideil_gui_glyph_sub(int cp, float x, float y, float size, int face, int mirror, Color c, float kp);
 /* c/ideil_gui_shape.c (anti-aliased rounded rectangles) */
 void ideil_gui_shape(Rectangle r, float rad, float thick, Color c, float kp); void ideil_gui_shape_unload(void);
+void ideil_gui_shape_end(void);  /* the shapes' shader ended (the replay, before another kind of op) */
 void ideil_gui_batch_init(void);  /* rlgl's multi-buffered batch */
 /* c/ideil_gui_uitext.c (UI text from CoreText glyphs, c/ideil_gui_ct.m) */
 int ideil_gui_uitext_on(void); float ideil_gui_uitext_box(int size, int weight); void ideil_gui_uitext_unload(void);

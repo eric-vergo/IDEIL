@@ -88,11 +88,17 @@ a small C or Objective-C file:
   and {name}`Ideil.UI.PxFrame.screen` leaves out whole formulas past the store's room (counted in
   {name Ideil.Term.Screen.formulasCut}`Screen.formulasCut`), never the chrome. Rounded
   rectangles, strokes and soft shadows are drawn by a fragment shader that evaluates the rounded
-  box's signed distance per device pixel, so corners are anti-aliased at any radius. Each shape
-  (and each clip) flushes raylib's vertex batch; raylib's own batch has one vertex buffer, which
-  every flush refilled while the GPU could still be reading it, so each flush waited for the GPU
-  (9 ms of every frame at 1000 points wide). The batch is therefore replaced by one of 16 buffers
-  used in turn ({env}`IDEIL_GUI_BATCH`), and composing a frame takes 1.5 ms. UI text comes
+  box's signed distance per device pixel, so corners are anti-aliased at any radius. A shape's box
+  travels in its own four vertices (its offset from the centre as the texture coordinate; the half
+  size, the radius and the thickness as the normal), so the shader needs no per-shape setting, and
+  it draws every other operation of the replay exactly as raylib's default shader does: it stays
+  bound through the replay, and the batch is no longer flushed between a shape and the text beside
+  it (a texture change only starts a new draw in the same upload). Each flush with
+  `glBufferSubData` made the driver wait for the GPU; the theme designer's live-resize frames
+  composed in 9.4 ms at 1500 by 894 points and 11 ms at 2540 by 1374 with a flush per shape, and
+  compose in 2.9 and 4.5 ms now. raylib's own batch has one vertex buffer; it is replaced by one
+  of 16 buffers used in turn ({env}`IDEIL_GUI_BATCH`), with the normals attached (rlgl attaches
+  them to its own batch only). UI text comes
   from a second CoreText atlas, drawn glyph by glyph on whole device pixels with exactly the
   advances that were measured for the layout ({ref "arch-ui-chrome-ops"}[The Chrome as
   Operations]). Icons are glyphs of the Codicons font.

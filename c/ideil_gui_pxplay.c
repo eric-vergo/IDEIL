@@ -1,7 +1,7 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The pixel chrome's op store (c/ideil_gui_px.c) replayed into the frame, in window points: filled / stroked /
- * anti-aliased rounded rectangles (c/ideil_gui_shape.c), lines, UI text, Codicons, images, clip rectangles (a
+ * anti-aliased rounded rectangles (c/ideil_gui_shape.c, whose shader then draws the rest of the replay), lines, UI text, Codicons, images, clip rectangles (a
  * stack, each intersected with the one below), the sub-point ops; and the advance of a glyph op's character.
  * Main thread, inside ideil_gui_end's MAIN.
  * C: raylib's Rectangle, Vector2 and Color pass by value. */
@@ -54,6 +54,7 @@ static void replay(float k, int from, int to) {
             if (depth > 0) scissor(stack[depth - 1]); else EndScissorMode(); break;
     }
   }
+  ideil_gui_shape_end();
   if (depth > 0) EndScissorMode();
 }
 /* The advance of code point `cp` as kind 11 draws it in glyph face `face` (3-31: its font, or the font CoreText's
