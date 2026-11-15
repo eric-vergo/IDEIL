@@ -156,9 +156,9 @@ def moveDocEnd (b : Buffer) : Buffer :=
 
 /-! ## Editing -/
 
-private def splitAt (s : String) (col : Nat) : String × String :=
-  let cs := s.toList
-  (String.ofList (cs.take col), String.ofList (cs.drop col))
+/-- The line cut at a column (`Text.splitAtCol`: constant time to find the cut on an ASCII line,
+a walk from the nearer end otherwise; the parts copied at memory speed). -/
+private def splitAt (s : String) (col : Nat) : String × String := Text.splitAtCol s col
 
 /-- Insert a string that contains no newline at the cursor. -/
 def insertInline (b : Buffer) (t : String) : Buffer :=
@@ -203,8 +203,8 @@ def insertText (b : Buffer) (t : String) : Buffer :=
 def backspace (b : Buffer) : Buffer :=
   let p := b.cur
   if p.col > 0 then
-    let cs := (b.getLine p.line).toList
-    let s := String.ofList (cs.take (p.col - 1) ++ cs.drop p.col)
+    let (l, r) := splitAt (b.getLine p.line) p.col
+    let s := (splitAt l (p.col - 1)).1 ++ r
     ({ b with lines := b.lines.set! p.line s }).setCursor ⟨p.line, p.col - 1⟩
   else if p.line > 0 then
     let prev := b.getLine (p.line - 1)
@@ -219,8 +219,8 @@ def delete (b : Buffer) : Buffer :=
   let p := b.cur
   let line := b.getLine p.line
   if p.col < lineLen line then
-    let cs := line.toList
-    let s := String.ofList (cs.take p.col ++ cs.drop (p.col + 1))
+    let (l, r) := splitAt line p.col
+    let s := l ++ (splitAt r 1).2
     ({ b with lines := b.lines.set! p.line s }).setCursor p
   else if p.line + 1 < b.lineCount then
     let joined := line ++ b.getLine (p.line + 1)
@@ -251,8 +251,8 @@ def textRange (b : Buffer) (a c : Pos) : String :=
 def deleteRange (b : Buffer) (a c : Pos) : Buffer :=
   let (a, c) := b.ordered a c
   if a == c then b.setCursor a else
-  let l := String.ofList ((b.getLine a.line).toList.take a.col)
-  let r := String.ofList ((b.getLine c.line).toList.drop c.col)
+  let l := (splitAt (b.getLine a.line) a.col).1
+  let r := (splitAt (b.getLine c.line) c.col).2
   let before := b.lines.extract 0 a.line
   let after := b.lines.extract (c.line + 1) b.lines.size
   ({ b with lines := before ++ #[l ++ r] ++ after }).setCursor a
