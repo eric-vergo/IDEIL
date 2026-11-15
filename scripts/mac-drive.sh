@@ -42,9 +42,13 @@
 #                             (l r t b tl tr bl br: an edge or a corner, AppKit's resize margin),
 #                             dragged through the waypoints (offsets from the press, points) at the
 #                             speed, one event every IDEIL_DRIVE_STEP_MS (default 8) ms, released at
-#                             the last one; only under the GUI lock (scripts/gui-lock.sh run), only
-#                             while the pinned pid is frontmost, at most 10 s, no key ever; the
-#                             button is released on every exit path
+#                             the last one; only under the GUI lock (scripts/gui-lock.sh run), after
+#                             2 s without any mouse or keyboard use, only while the pinned pid is
+#                             frontmost and its window is the topmost one at the press, at most 10 s,
+#                             no key ever; the button is released on every exit path and the pointer
+#                             put back. The one verb that posts through the HID event stream (it moves
+#                             the real pointer): AppKit starts a resize only for a press that comes
+#                             through the window server
 #   shot <png>                screencapture of the IDEiL window only (-l <window id>)
 #   fullshot <png>            screencapture of the whole screen
 #   pid                       the IDEiL process id
@@ -271,6 +275,12 @@ edgedrag() {
     [[ "$1" =~ ^-?[0-9]+$ && "$2" =~ ^-?[0-9]+$ ]] || die "REFUSED: waypoint '$1 $2' is not whole points"
     pts+=($((px + $1)) $((py + $2))); shift 2
   done
+  # the pointer is the owner's too: refuse while someone used the mouse or keyboard in the last 2 s
+  local idle
+  if [ "${IDEIL_DRIVE_DRYRUN:-}" != 1 ]; then
+    idle="$(ioreg -c IOHIDSystem -d 4 | awk '/HIDIdleTime/ { print int($NF / 1000000); exit }')"
+    [ "${idle:-0}" -ge 2000 ] || die "REFUSED: the mouse or keyboard was used ${idle:-?} ms ago (wait for 2 s of rest)"
+  fi
   local step="${IDEIL_DRIVE_STEP_MS:-8}" out rc jpid
   out="$(mktemp /tmp/ideil-edgedrag.XXXXXX)"
   ED_X=$px; ED_Y=$py; ED_OUT=$out
@@ -289,7 +299,7 @@ edgedrag() {
   [ "$rc" = 0 ] || exit "$rc"
 }
 
-cmd="${1:-}"; [ -n "$cmd" ] || { sed -n '4,51p' "$0"; exit 2; }
+cmd="${1:-}"; [ -n "$cmd" ] || { sed -n '4,55p' "$0"; exit 2; }
 shift
 case "$cmd" in
   pid) need_pid; echo "$pid" ;;

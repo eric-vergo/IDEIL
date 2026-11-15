@@ -1,0 +1,578 @@
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+"""Measure resize flicker in a recording of a real window drag (tests/gui/flicker_run.sh, wincap).
+
+    python3 -I tests/gui/flicker_measure.py <rec>... [--sheet] [--json]
+    python3 -I tests/gui/flicker_measure.py --self-test
+
+<rec> is a folder written by tests/tools/wincap in display mode (f00001.png ..., frames.json: every
+pixel that is not one of the app's windows is pure magenta), optionally with trace.txt (the app's
+frame-trace lines, IDEIL_GUI_TRACE=1: the layout it drew for each window size) and drag.txt. For each
+frame the window's rectangle is found in the image and everything is measured relative to its
+top-left corner:
+
+(a) text anchors: patches of editor text chosen in the last frame before the drag (textured, unique in
+    their neighbourhood, in the first editor group above the panel), found again in every frame by
+    normalised cross-correlation to a tenth of a pixel. A robust line through their displacements
+    (dx = a + b x, dy = c + d y) gives the text's movement at the field's left and right (top and
+    bottom) ends; less the movement the layout trace expects (the editor text's x, `tx`), a change of
+    more than 1 px between consecutive frames is a jump, and a jump against the previous one a
+    reversal.
+(b) content scale: 1 + b and 1 + d. A frame whose content is a stretched or shrunk copy (the window
+    server showing a surface drawn for another size in this frame's rectangle) has a scale other
+    than 1; it is counted as stretched when the scale moves the field's ends apart by 1 px or more,
+    with the size it was drawn for (the image's size over the scale). Sharpness: the mean horizontal
+    gradient over the anchors, against the reference frame's; blur-then-sharpen is a frame below 0.92
+    followed within three frames by one at 0.97 or more.
+(c) pane edges: long straight vertical edges (the side bar's edge, a split's divider) and horizontal
+    ones (the panel's top) found in the reference frame and followed in every frame; against the
+    position the layout trace gives for that window size (the editor card's x `ed`, the left group's
+    width `gw`) where it names the edge, and in every case for movement against the drag's direction
+    within a phase of the drag (growing or shrinking): a reversal.
+
+Writes <rec>/flicker.json (the summary and every frame's figures) and with --sheet <rec>/sheet.png (a
+timeline of the three measures and the worst frames, each with its neighbours); prints one summary
+line per recording (all of flicker.json with --json). Exit status: 0 when every recording was
+measured (the measure reports, it does not judge); 1 when one could not be; for --self-test 0 iff
+synthetic sequences with a planted fault of each kind are each caught at the planted frame and a clean
+sequence shows none. Test tooling, never shipped. Python because it reads images and needs no build;
+numpy for the cross-correlation (pure Python is orders of magnitude too slow) and Pillow, which the
+GUI checks already use.
+"""
+import json
+import os
+import sys
+import tempfile
+
+try:
+    import numpy as np
+    from numpy.lib.stride_tricks import sliding_window_view
+except ImportError:  # pragma: no cover
+    sys.exit("flicker_measure: needs numpy (installed with the system's python3 here)")
+from PIL import Image, ImageDraw, ImageFont
+
+PW, PH = 36, 16          # anchor patch (pixels)
+RX, RY = 36, 24          # search radius
+JUMP_PX = 1.0            # the pass bar: no text movement over 1 px between frames
+STRETCH_PX = 1.0         # a scale that moves the field's ends apart by this much is a stretch
+BLUR, SHARP = 0.92, 0.97
+
+
+def window_box(rgb):
+    """The window's rectangle (x0, y0, x1, y1) in a display-mode frame: the bounding box of the pixels
+    that are not pure magenta; None when there are none."""
+    m = ~((rgb[..., 0] > 240) & (rgb[..., 1] < 16) & (rgb[..., 2] > 240))
+    rows, cols = np.where(m.any(1))[0], np.where(m.any(0))[0]
+    if len(rows) == 0:
+        return None
+    return int(cols[0]), int(rows[0]), int(cols[-1]) + 1, int(rows[-1]) + 1
+
+
+def load(path):
+    """A frame as (grey levels as float32, window rectangle)."""
+    rgb = np.asarray(Image.open(path).convert("RGB"))
+    return rgb.astype(np.float32).mean(2), window_box(rgb)
+
+
+def parse_trace(path):
+    """The layout per window size from frame-trace lines (`ft ... win=WxH tx= ed=X:W side= gw=`): a
+    dict (w, h) -> {tx, edx, edw, side, gw} (the last line for a size wins); empty without a file."""
+    out = {}
+    if not path or not os.path.exists(path):
+        return out
+    for line in open(path, encoding="utf-8", errors="replace"):
+        if not line.startswith("ft "):
+            continue
+        f = dict(kv.split("=", 1) for kv in line.split()[1:] if "=" in kv)
+        try:
+            w, h = (int(v) for v in f["win"].split("x"))
+            ex, ew = (int(v) for v in f["ed"].split(":"))
+            gw = int(f["gw"]) if f.get("gw", "-").lstrip("-").isdigit() else None
+            out[(w, h)] = {"tx": int(f["tx"]), "edx": ex, "edw": ew, "side": int(f["side"]), "gw": gw}
+        except (KeyError, ValueError):
+            continue
+    return out
+
+
+def subpixel(c, i):
+    """The parabola vertex through c[i-1], c[i], c[i+1] (i itself at an end or on a flat top)."""
+    if 0 < i < len(c) - 1:
+        den = c[i - 1] - 2 * c[i] + c[i + 1]
+        if den < 0:
+            return i + 0.5 * (c[i - 1] - c[i + 1]) / den
+    return float(i)
+
+
+def ncc_map(patch, region):
+    """Normalised cross-correlation of a patch at every position of a larger region."""
+    p = (patch - patch.mean()) / (patch.std() + 1e-6)
+    w = sliding_window_view(region, patch.shape)
+    m = w.mean((2, 3), keepdims=True)
+    s = w.std((2, 3), keepdims=True) + 1e-6
+    return (((w - m) / s) * p).mean((2, 3))
+
+
+def track(ref, rbox, img, box, x, y):
+    """Where the reference patch at window point (x, y) is in a frame: (dx, dy, score), or None when
+    the search region leaves the frame."""
+    patch = ref[rbox[1] + y:rbox[1] + y + PH, rbox[0] + x:rbox[0] + x + PW]
+    X, Y = box[0] + x, box[1] + y
+    if X - RX < 0 or Y - RY < 0 or Y + RY + PH > img.shape[0] or X + RX + PW > img.shape[1]:
+        return None
+    c = ncc_map(patch, img[Y - RY:Y + RY + PH, X - RX:X + RX + PW])
+    iy, ix = np.unravel_index(int(c.argmax()), c.shape)
+    return subpixel(c[iy], ix) - RX, subpixel(c[:, ix], iy) - RY, float(c[iy, ix])
+
+
+def choose_anchors(ref, rbox, region, n=48):
+    """Up to n anchor points (window coordinates) in region (x0, y0, x1, y1): textured patches whose
+    best match in the reference itself, away from their own place, scores under 0.8."""
+    x0, y0, x1, y1 = region
+    cands = []
+    for y in range(y0, max(y0 + 1, y1 - PH), 18):
+        for x in range(x0, max(x0 + 1, x1 - PW), 24):
+            p = ref[rbox[1] + y:rbox[1] + y + PH, rbox[0] + x:rbox[0] + x + PW]
+            if p.shape != (PH, PW):
+                continue
+            g = float(np.abs(np.diff(p, axis=1)).mean())
+            if g > 5 and p.std() > 12:
+                cands.append((g, x, y))
+    cands.sort(reverse=True)
+    out = []
+    for _, x, y in cands:
+        if len(out) >= n:
+            break
+        X, Y = rbox[0] + x, rbox[1] + y
+        if X - RX < 0 or Y - RY < 0:
+            continue
+        reg = ref[Y - RY:Y + RY + PH, X - RX:X + RX + PW]
+        if reg.shape != (2 * RY + PH, 2 * RX + PW):
+            continue
+        c = ncc_map(ref[Y:Y + PH, X:X + PW], reg)
+        c[max(0, RY - 2):RY + 3, max(0, RX - 2):RX + 3] = -1  # its own place
+        if c.max() < 0.8:
+            out.append((x, y))
+    return out
+
+
+def robust_line(xs, vs):
+    """A line v = a + b (x - mean x) through the points, refitted twice without the points more than
+    max(0.6, 3 MAD) from it: (a, b, the x mean, inlier count)."""
+    xs, vs = np.asarray(xs, float), np.asarray(vs, float)
+    keep = np.ones(len(xs), bool)
+    xc = xs.mean()
+    a, b = float(np.median(vs)), 0.0
+    for _ in range(3):
+        if keep.sum() < 3:
+            break
+        A = np.vstack([np.ones(keep.sum()), xs[keep] - xc]).T
+        a, b = (float(v) for v in np.linalg.lstsq(A, vs[keep], rcond=None)[0])
+        r = np.abs(vs - (a + b * (xs - xc)))
+        mad = float(np.median(r[keep]))
+        keep = r <= max(0.6, 3 * 1.4826 * mad)
+    return a, b, float(xc), int(keep.sum())
+
+
+def edge_profile(g, box, axis, lo, hi):
+    """The fraction of pixels along each column (axis 0: vertical edges) or row (axis 1) of the
+    window, taken between the fractions lo..hi of the other direction, where the level changes by more
+    than 10 from the previous column / row."""
+    x0, y0, x1, y1 = box
+    w = g[y0:y1, x0:x1]
+    if axis == 0:
+        band = w[int(lo * w.shape[0]):int(hi * w.shape[0])]
+        return (np.abs(np.diff(band, axis=1)) > 10).mean(0)
+    band = w[:, int(lo * w.shape[1]):int(hi * w.shape[1])]
+    return (np.abs(np.diff(band, axis=0)) > 10).mean(1)
+
+
+def find_edges(g, box, axis):
+    """The long straight edges of the reference window: positions (1-based offsets of the second
+    pixel) where the edge profile is over 0.8 and a local maximum, away from the window's border."""
+    lo, hi = (0.15, 0.85) if axis == 0 else (0.3, 0.9)
+    p = edge_profile(g, box, axis, lo, hi)
+    out = []
+    for i in range(8, len(p) - 8):
+        if p[i] > 0.8 and p[i] == p[max(0, i - 3):i + 4].max() and (not out or i - out[-1] > 6):
+            out.append(i)
+    return [i + 1 for i in out]
+
+
+def edge_at(g, box, axis, near):
+    """The edge's position in a frame: the strongest edge-profile position within 40 px of near."""
+    lo, hi = (0.15, 0.85) if axis == 0 else (0.3, 0.9)
+    p = edge_profile(g, box, axis, lo, hi)
+    a, b = max(0, near - 41), min(len(p), near + 40)
+    if a >= b:
+        return None
+    i = a + int(p[a:b].argmax())
+    return i + 1 if p[i] > 0.5 else None
+
+
+def measure(rec, sheet=False):
+    """Measure one recording folder (see the module docstring); returns the summary dict and writes
+    flicker.json (and sheet.png)."""
+    idx = json.load(open(os.path.join(rec, "frames.json")))
+    frames = [f for f in idx["frames"] if f.get("written", True)]
+    if idx.get("mode") != "display":
+        raise ValueError("the measure needs a display-mode recording")
+    trace = parse_trace(os.path.join(rec, "trace.txt"))
+    boxes = []
+    for f in frames:
+        rgb = np.asarray(Image.open(os.path.join(rec, f["file"])).convert("RGB"))
+        boxes.append(window_box(rgb))
+    sizes = [(b[2] - b[0], b[3] - b[1]) if b else None for b in boxes]
+    changed = [i for i in range(1, len(sizes)) if sizes[i] != sizes[i - 1]]
+    if not changed:
+        raise ValueError("the window never changed size")
+    first, last = changed[0], changed[-1]
+    ri = max(0, first - 2)
+    ref, rbox = load(os.path.join(rec, frames[ri]["file"]))
+    rw, rh = rbox[2] - rbox[0], rbox[3] - rbox[1]
+    lay0 = trace.get((rw, rh))
+    # the anchor field: the first editor group's text, below the tab row, above the panel
+    hedges = find_edges(ref, rbox, 1)
+    ytop = 60
+    ybot = int(0.55 * rh)
+    for e in hedges:
+        if int(0.3 * rh) < e < ybot:
+            ybot = e - 8
+    if lay0:
+        xa = lay0["tx"]
+        xb = lay0["edx"] + int(0.85 * (lay0["gw"] or lay0["edw"]))
+    else:
+        xa, xb = int(0.25 * rw), int(0.85 * rw)
+    region = (xa, ytop, min(xb, rw - 40), ybot)
+    anchors = choose_anchors(ref, rbox, region)
+    if len(anchors) < 6:
+        raise ValueError(f"only {len(anchors)} anchors in {region}")
+    vedges = find_edges(ref, rbox, 0)
+    edges = [("v", e) for e in vedges] + [("h", e) for e in hedges]
+
+    # expected edge position: the side bar's edge follows the card's x, a split's divider the group
+    def expect(kind, e0, lay):
+        if not (lay0 and lay) or kind != "v":
+            return None
+        if abs(e0 - lay0["edx"]) <= 12:
+            return e0 + lay["edx"] - lay0["edx"]
+        if lay0["gw"] and lay["gw"] and abs(e0 - (lay0["edx"] + lay0["gw"])) <= 12:
+            return e0 + (lay["edx"] + lay["gw"]) - (lay0["edx"] + lay0["gw"])
+        return None
+
+    sharp_ref = None
+    rows = []
+    lo, hi = max(0, first - 4), min(len(frames), last + 6)
+    for i in range(lo, hi):
+        g, box = load(os.path.join(rec, frames[i]["file"]))
+        w, h = box[2] - box[0], box[3] - box[1]
+        lay = trace.get((w, h))
+        pts = []
+        sharp = []
+        for (x, y) in anchors:
+            r = track(ref, rbox, g, box, x, y)
+            if r and r[2] > 0.7:
+                pts.append((x, y, r[0], r[1]))
+                X, Y = box[0] + x + int(round(r[0])), box[1] + y + int(round(r[1]))
+                p = g[Y:Y + PH, X:X + PW]
+                if p.shape == (PH, PW):
+                    sharp.append(float(np.abs(np.diff(p, axis=1)).mean()))
+        row = {"i": frames[i]["i"], "t": round(frames[i]["t"], 4), "size": [w, h], "anchors": len(pts)}
+        if len(pts) >= 4:
+            P = np.array(pts)
+            ax, bx, xc, _ = robust_line(P[:, 0], P[:, 2])
+            ay, by, yc, _ = robust_line(P[:, 1], P[:, 3])
+            xs0, xs1 = P[:, 0].min(), P[:, 0].max()
+            ys0, ys1 = P[:, 1].min(), P[:, 1].max()
+            ex = (lay["tx"] - lay0["tx"]) if (lay and lay0) else 0
+            row.update({
+                "dx": [round(ax + bx * (xs0 - xc) - ex, 2), round(ax + bx * (xs1 + PW - xc) - ex, 2)],
+                "dy": [round(ay + by * (ys0 - yc), 2), round(ay + by * (ys1 + PH - yc), 2)],
+                "scale": [round(1 + bx, 5), round(1 + by, 5)],
+                "stretch_px": [round(abs(bx) * (xs1 + PW - xs0), 2), round(abs(by) * (ys1 + PH - ys0), 2)],
+                "drawn_for": [round(w / (1 + bx)), round(h / (1 + by))],
+                "expected_tx_shift": ex,
+            })
+        if sharp:
+            row["sharp_raw"] = float(np.median(sharp))
+        row["edges"] = []
+        for kind, e0 in edges:
+            pos = edge_at(g, box, 0 if kind == "v" else 1, e0)
+            row["edges"].append({"kind": kind, "ref": e0, "pos": pos, "expected": expect(kind, e0, lay)})
+        if i == ri or sharp_ref is None and i >= ri:
+            sharp_ref = row.get("sharp_raw") or sharp_ref
+        rows.append(row)
+    for r in rows:
+        r["sharp"] = round(r["sharp_raw"] / sharp_ref, 3) if sharp_ref and "sharp_raw" in r else None
+        r.pop("sharp_raw", None)
+    summary = summarise(rows, frames, sizes, first, last)
+    summary.update({"rec": rec, "frames": len(frames), "anchors": len(anchors), "anchor_region": region,
+                    "edges_ref": edges, "reference_frame": frames[ri]["i"], "trace_sizes": len(trace)})
+    if os.path.exists(os.path.join(rec, "drag.txt")):
+        summary["drag"] = open(os.path.join(rec, "drag.txt")).readline().strip()
+    out = {"summary": summary, "rows": rows}
+    json.dump(out, open(os.path.join(rec, "flicker.json"), "w"), indent=1)
+    if sheet:
+        draw_sheet(rec, frames, rows, summary, anchors)
+    return summary
+
+
+def sign(v):
+    """-1, 0 or 1."""
+    return int(v > 0) - int(v < 0)
+
+
+def summarise(rows, frames, sizes, first, last):
+    """The three symptoms over the drag's frames: jumps and reversals of the text, stretched frames and
+    blur-then-sharpen, pane-edge deviations and reversals; each with its worst frames."""
+    t_by_i = {f["i"]: f["t"] for f in frames}
+    # the drag's phase per frame: growing (+1) or shrinking (-1), from the window's area
+    area = {r["i"]: r["size"][0] * r["size"][1] for r in rows}
+    phase, cur = {}, 0
+    prev = None
+    for r in rows:
+        a = area[r["i"]]
+        if prev is not None and a != prev:
+            cur = sign(a - prev)
+        phase[r["i"]] = cur
+        prev = a
+    jumps, revs, worst_jump = [], [], []
+    stretched, blur_events = [], []
+    last_move = {"x": 0, "y": 0}
+    for k in range(1, len(rows)):
+        a, b = rows[k - 1], rows[k]
+        if "dx" not in a or "dx" not in b:
+            continue
+        for ax in ("x", "y"):
+            d = [b["d" + ax][j] - a["d" + ax][j] for j in (0, 1)]
+            m = max(d, key=abs)
+            if abs(m) > JUMP_PX:
+                jumps.append((b["i"], ax, round(m, 2)))
+                if last_move[ax] and sign(m) != sign(last_move[ax]):
+                    revs.append((b["i"], ax, round(m, 2)))
+                last_move[ax] = m
+    for r in rows:
+        if "stretch_px" in r and max(r["stretch_px"]) >= STRETCH_PX:
+            stretched.append((r["i"], r["scale"], r["size"], r["drawn_for"]))
+    sh = [r for r in rows if r.get("sharp") is not None]
+    for k, r in enumerate(sh):
+        if r["sharp"] < BLUR and any(s["sharp"] >= SHARP for s in sh[k + 1:k + 4]):
+            blur_events.append((r["i"], r["sharp"]))
+    # pane edges
+    edge_dev, edge_revs = [], []
+    ne = len(rows[0]["edges"]) if rows else 0
+    for e in range(ne):
+        last_d, last_ph = 0, None
+        prevpos = None
+        for r in rows:
+            ed = r["edges"][e]
+            if ed["pos"] is None:
+                continue
+            if ed["expected"] is not None and abs(ed["pos"] - ed["expected"]) >= 1:
+                edge_dev.append((r["i"], ed["kind"], ed["ref"], ed["pos"], ed["expected"]))
+            ph = phase[r["i"]]
+            if ph != last_ph:
+                last_d, last_ph = 0, ph
+            if prevpos is not None:
+                d = ed["pos"] - prevpos
+                if d:
+                    if last_d and sign(d) != sign(last_d):
+                        edge_revs.append((r["i"], ed["kind"], ed["ref"], d))
+                    last_d = d
+            prevpos = ed["pos"]
+    drag_rows = [r for r in rows if "dx" in r]
+    maxj = {ax: max([abs(j[2]) for j in jumps if j[1] == ax] or [0]) for ax in ("x", "y")}
+    scales = [max(abs(r["scale"][0] - 1), abs(r["scale"][1] - 1)) for r in drag_rows]
+    return {
+        "drag_frames": len(drag_rows),
+        "duration_s": round(t_by_i[rows[-1]["i"]] - t_by_i[rows[0]["i"]], 3) if rows else 0,
+        "text": {"jumps": len(jumps), "max_jump_x_px": maxj["x"], "max_jump_y_px": maxj["y"],
+                 "reversals": len(revs), "worst": sorted(jumps, key=lambda j: -abs(j[2]))[:8],
+                 "reproduced": bool(jumps)},
+        "scale": {"stretched_frames": len(stretched),
+                  "stretched_share": round(len(stretched) / max(1, len(drag_rows)), 3),
+                  "max_scale_dev": round(max(scales or [0]), 5),
+                  "min_sharpness": min([r["sharp"] for r in sh] or [None], key=lambda v: v or 9),
+                  "blur_then_sharpen": len(blur_events), "blur_events": blur_events[:12],
+                  "worst": sorted(stretched, key=lambda s: -max(abs(s[1][0] - 1), abs(s[1][1] - 1)))[:8],
+                  "reproduced": bool(stretched)},
+        "panes": {"deviating_frames": len({d[0] for d in edge_dev}), "deviations": edge_dev[:12],
+                  "max_dev_px": max([abs(d[3] - d[4]) for d in edge_dev] or [0]),
+                  "reversals": len(edge_revs), "reversal_list": edge_revs[:12],
+                  "reproduced": bool(edge_dev or edge_revs)},
+    }
+
+
+def draw_sheet(rec, frames, rows, s, anchors):
+    """sheet.png: a timeline (text movement at the field's far end, scale deviation x 1000, sharpness,
+    pane-edge deviation) and the worst frames, each between its neighbours, cropped around the
+    rightmost anchor at 2x with its place before the drag marked in red."""
+    font = ImageFont.load_default()
+    W, TH = 1100, 220
+    worst = []
+    for lst in (s["text"]["worst"], s["scale"]["worst"], [(d[0],) for d in s["panes"]["deviations"]]):
+        for item in lst:
+            if item[0] not in worst:
+                worst.append(item[0])
+    worst = worst[:4]
+    cw, ch = 340, 120
+    sheet = Image.new("RGB", (W, TH + 20 + len(worst) * (ch + 22)), (24, 24, 24))
+    d = ImageDraw.Draw(sheet)
+    dr = [r for r in rows if "dx" in r]
+    if dr:
+        n = len(dr)
+        series = [("text dx far end (px)", [r["dx"][1] for r in dr], (240, 200, 80), 1),
+                  ("text dy far end (px)", [r["dy"][1] for r in dr], (240, 120, 80), 1),
+                  ("scale dev x1000", [1000 * (max(r["scale"], key=lambda v: abs(v - 1)) - 1) for r in dr], (90, 180, 255), 1),
+                  ("sharpness-1 x20", [20 * ((r["sharp"] or 1) - 1) for r in dr], (120, 220, 120), 1)]
+        lim = max(4.0, max(abs(v) for _, vs, _, _ in series for v in vs))
+        y0 = TH // 2
+        d.line([(40, y0), (W - 10, y0)], fill=(80, 80, 80))
+        for k, (name, vs, col, _) in enumerate(series):
+            ptsl = [(40 + (W - 50) * j / max(1, n - 1), y0 - (TH / 2 - 14) * v / lim) for j, v in enumerate(vs)]
+            d.line(ptsl, fill=col, width=1)
+            d.text((44 + 230 * k, 4), name, fill=col, font=font)
+        d.text((4, y0 - 6), "0", fill=(160, 160, 160), font=font)
+        d.text((4, 16), f"+{lim:.0f}", fill=(160, 160, 160), font=font)
+    ax, ay = max(anchors)  # the rightmost anchor: the largest movement of a stale frame
+    byi = {f["i"]: k for k, f in enumerate(frames)}
+    rmap = {r["i"]: r for r in rows}
+    y = TH + 20
+    for wi in worst:
+        k = byi[wi]
+        for j, kk in enumerate((k - 1, k, k + 1)):
+            if not 0 <= kk < len(frames):
+                continue
+            im = Image.open(os.path.join(rec, frames[kk]["file"])).convert("RGB")
+            b = window_box(np.asarray(im))
+            box = (b[0] + ax - 60, b[1] + ay - 22, b[0] + ax + 110, b[1] + ay + 38)
+            crop = im.crop(box).resize((cw, ch), Image.NEAREST)
+            cd = ImageDraw.Draw(crop)
+            cd.line([(120, 0), (120, ch)], fill=(255, 60, 60))  # the anchor's place before the drag
+            cd.line([(0, 44), (cw, 44)], fill=(255, 60, 60))
+            sheet.paste(crop, (10 + j * (cw + 10), y))
+            r = rmap.get(frames[kk]["i"], {})
+            cap = (f"#{frames[kk]['i']} {r.get('size')} dx {(r.get('dx') or [None])[-1]} "
+                   f"scale {r.get('scale')} sharp {r.get('sharp')}")
+            d.text((10 + j * (cw + 10), y + ch + 4), cap[:64], fill=(220, 220, 220), font=font)
+        y += ch + 22
+    sheet.save(os.path.join(rec, "sheet.png"), optimize=True)
+
+
+def headline(s):
+    """One line for a recording: drag frames and the three symptoms' figures."""
+    t, c, p = s["text"], s["scale"], s["panes"]
+    return (f"{os.path.basename(os.path.dirname(s['rec']))}/{os.path.basename(s['rec'])}: "
+            f"{s['drag_frames']} frames; text jumps {t['jumps']} (max x {t['max_jump_x_px']} y {t['max_jump_y_px']} px, "
+            f"{t['reversals']} reversals); stretched {c['stretched_frames']} ({100 * c['stretched_share']:.0f} %, "
+            f"max scale dev {c['max_scale_dev']}), sharpness min {c['min_sharpness']}, blur-then-sharpen "
+            f"{c['blur_then_sharpen']}; pane edges off {p['deviating_frames']} frames (max {p['max_dev_px']} px), "
+            f"{p['reversals']} reversals")
+
+
+# ---------------------------------------------------------------- the self-test
+
+def synth_frame(w, h, text_dx=0, text_dy=0, side=200):
+    """A synthetic window w x h on a magenta canvas: a side bar of the given width with its edge, a
+    tab row, lines of code-like text (at a fixed x, as the editor's text) and a status bar."""
+    rnd = __import__("random").Random(7)
+    font = ImageFont.load_default()
+    win = Image.new("RGB", (w, h), (30, 30, 32))
+    d = ImageDraw.Draw(win)
+    d.rectangle([0, 0, side - 1, h], fill=(48, 48, 52))
+    d.line([(side, 0), (side, h)], fill=(110, 110, 110), width=1)
+    d.rectangle([side + 1, 0, w, 28], fill=(40, 40, 44))
+    d.text((side + 12, 8), "Demo.lean", fill=(220, 220, 220), font=font)
+    for k in range(18):
+        s = "".join(rnd.choice("abcdefghijklmnop qrstuvw:=()[]{}") for _ in range(rnd.randint(20, 60)))
+        d.text((240 + text_dx, 44 + 18 * k + text_dy), s, fill=(210, 210, 200), font=font)
+        d.text((14, 44 + 18 * k), s[:14], fill=(190, 190, 190), font=font)
+    d.rectangle([0, h - 22, w, h], fill=(0, 110, 190))
+    canvas = Image.new("RGB", (w + 240, h + 120), (255, 0, 255))
+    canvas.paste(win, (40, 40))
+    return canvas
+
+
+def synth_rec(folder, fault=None, k=None):
+    """A synthetic right-edge drag (600 -> 760 -> 600 points wide, 8 a frame) in folder, with one
+    planted fault at frame number k: 'jump' (the text 3 px right and 2 px down), 'stretch' (the next
+    size's frame shown at this size) or 'pane' (the side bar edge 4 px out); a trace.txt with the
+    honest layout of every size."""
+    widths = [600] * 3 + list(range(608, 768, 8)) + list(range(752, 592, -8)) + [600] * 3
+    h = 420
+    os.makedirs(folder, exist_ok=True)
+    rows, tr = [], []
+    for n, w in enumerate(widths, 1):
+        if fault == "jump" and n == k:
+            im = synth_frame(w, h, text_dx=3, text_dy=2)
+        elif fault == "stretch" and n == k:
+            nxt = widths[n] if n < len(widths) else w
+            big = synth_frame(nxt, h).crop((40, 40, 40 + nxt, 40 + h)).resize((w, h), Image.BILINEAR)
+            im = Image.new("RGB", (w + 240, h + 120), (255, 0, 255))
+            im.paste(big, (40, 40))
+        elif fault == "pane" and n == k:
+            im = synth_frame(w, h, side=204)
+        else:
+            im = synth_frame(w, h)
+        full = Image.new("RGB", (1000, h + 120), (255, 0, 255))
+        full.paste(im, (0, 0))
+        name = f"f{n:05d}.png"
+        full.save(os.path.join(folder, name))
+        rows.append({"i": n, "file": name, "t": n / 120, "written": True})
+        tr.append(f"ft v=1 n={n} k=live win={w}x{h} tx=240 ed=200:{w - 200} side=200 gw={w - 202}")
+    json.dump({"mode": "display", "frames": rows}, open(os.path.join(folder, "frames.json"), "w"))
+    open(os.path.join(folder, "trace.txt"), "w").write("\n".join(tr) + "\n")
+
+
+def self_test():
+    """Planted faults of each kind are caught at their frame; the clean drag shows none."""
+    bad = 0
+    with tempfile.TemporaryDirectory(prefix="ideil-flicker-selftest.") as tmp:
+        cases = [("clean", None, None), ("jump", "jump", 12), ("stretch", "stretch", 15), ("pane", "pane", 18)]
+        for name, fault, k in cases:
+            folder = os.path.join(tmp, name)
+            synth_rec(folder, fault, k)
+            s = measure(folder)
+            t, c, p = s["text"], s["scale"], s["panes"]
+            got = {"jump": t["reproduced"] and t["reversals"] > 0,
+                   "stretch": c["reproduced"] and c["blur_then_sharpen"] > 0,
+                   "pane": p["reproduced"] and p["reversals"] > 0}
+            at = {"jump": [j[0] for j in t["worst"]], "stretch": [w[0] for w in c["worst"]],
+                  "pane": [d[0] for d in p["deviations"]] + [r[0] for r in p["reversal_list"]]}
+            # a stretched frame also moves the text and the edges (that is what the user sees); a text
+            # jump or a pane jitter alone must not be taken for anything else
+            if fault is None:
+                ok = not any(got.values())
+            elif fault == "stretch":
+                ok = got[fault] and k in at[fault]
+            else:
+                ok = got[fault] and k in at[fault] and not any(v for f, v in got.items() if f != fault)
+            print(f"self-test {name}: {'PASS' if ok else 'FAIL'}  {headline(s)}")
+            bad += not ok
+    print("flicker_measure self-test: " + ("PASS" if bad == 0 else f"FAIL ({bad})"))
+    return 1 if bad else 0
+
+
+def main(argv):
+    """The command line (see the module docstring)."""
+    if argv[:1] == ["--self-test"]:
+        return self_test()
+    sheet = "--sheet" in argv
+    as_json = "--json" in argv
+    recs = [a for a in argv if not a.startswith("--")]
+    if not recs:
+        print(__doc__.split("\n\n")[1])
+        return 2
+    rc = 0
+    for rec in recs:
+        try:
+            s = measure(rec.rstrip("/"), sheet=sheet)
+        except (ValueError, OSError, KeyError) as e:
+            print(f"{rec}: not measured ({e})")
+            rc = 1
+            continue
+        print(json.dumps(s, indent=1) if as_json else headline(s))
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

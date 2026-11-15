@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Recorded real resize drags of IDEiL's window, for the resize-flicker measurement
+# (tests/gui/flicker_measure.py). Real input on the owner's display: it runs under the GUI lock (it
+# takes it itself when not inside `scripts/gui-lock.sh run`), drags with `mac-drive.sh edgedrag` (the
+# guarded real drag: lock, frontmost pid, topmost window at the press, 2 s of rest first, bounded,
+# released on every exit path) and records with tests/tools/wincap (ScreenCaptureKit, the display's
+# region around the window with only IDEiL's windows drawn, at the display's refresh rate).
+#   bash tests/gui/flicker_run.sh <binary> <out> <scenario> [<drag>...]
+#     <binary>    IDEiL's executable (dist/IDEiL.app/Contents/MacOS/IDEiL, .lake/build/bin/ideil-gui)
+#     <scenario>  lean (one Lean file, the side bar), split (two editor groups), panel (the panel
+#                 open), web (a web tab: Help > Documentation), full (split, panel and the side bar)
+#     <drag>      name:zone:speed:dx,dy[,dx,dy...] (zone l r t b tl tr bl br; speed in points a
+#                 second; offsets from the press); default: right, bottom and bottom-right corner,
+#                 each slow (300) and fast (1500), out and back
+# Per drag <out>/<scenario>/<name>/: wincap's frames and frames.json, drag.txt (the drag and the
+# driver's answer) and trace.txt (the app's frame-trace lines of the drag, IDEIL_GUI_TRACE=1 and
+# IDEIL_GUI_LIVE_LOG=1: each live frame's window size and pane layout); <out>/<scenario>/app.log.
+# FLICKER_SIZE="w h" (default 1100 750), FLICKER_ENGINE=on (default off), FLICKER_MODE=window (default
+# display). Exit status: 0 when every drag was recorded; 1 otherwise; 2 on a usage error.
+# Shell, not Lean: it launches the built app and drives and records it from outside.
+set -u
+source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/crashpad-off.sh"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; root="$(cd "$here/../.." && pwd)"
+[ $# -ge 3 ] || { sed -n '4,23p' "$0"; exit 2; }
+bin="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; out="$2"; scen="$3"; shift 3
+case "$scen" in lean|split|panel|web|full) ;; *) echo "flicker-run: unknown scenario $scen" >&2; exit 2 ;; esac
+if [ -z "${IDEIL_GUI_LOCK_TOKEN:-}" ]; then
+  exec bash "$root/scripts/gui-lock.sh" run --why "flicker recording ($scen)" bash "$0" "$bin" "$out" "$scen" "$@"
+fi
+source "$root/scripts/home-isolate.sh"
+cd "$root" || exit 2
+drags=("$@")
+[ ${#drags[@]} -gt 0 ] || drags=(r-slow:r:300:400,0,0,0 r-fast:r:1500:400,0,0,0 b-slow:b:300:0,250,0,0
+  b-fast:b:1500:0,250,0,0 br-slow:br:300:400,250,0,0 br-fast:br:1500:400,250,0,0)
+cap="$(bash tests/tools/wincap/build.sh)" || exit 1
+read -r W H <<<"${FLICKER_SIZE:-1100 750}"
+dir="$out/$scen"; mkdir -p "$dir"
+tmp="$(mktemp -d /tmp/ideil-flicker.XXXXXX)"; work="$(cd "$tmp" && pwd -P)/work"; mkdir -p "$work"
+cp Ideil/UI/Layout/Cells.lean "$work/Demo.lean"; cp IdeilGui/Loop.lean "$work/Loop.lean"
+echo "$work" >"$tmp/trust"  # the folder trusted in the run's own settings directory: no trust prompt
+eng=off; [ "${FLICKER_ENGINE:-off}" = on ] && eng=on
+env_args=(IDEIL_CONFIG="$tmp/config" IDEIL_RECENT=off IDEIL_THEME=off IDEIL_SESSION=off IDEIL_RECOVERY=off
+  IDEIL_BLUEPRINT_CACHE="$tmp/bp" IDEIL_TRASH="$tmp/trash" IDEIL_GUI_TRACE=1 IDEIL_GUI_LIVE_LOG=1)
+[ "$eng" = off ] && env_args+=(IDEIL_ENGINE=off)
+env "${env_args[@]}" "$bin" "$work/Demo.lean" "$work/Loop.lean" >"$dir/app.log" 2>&1 &
+pid=$!
+# cleanup: stop the instance this script started (by its pid) and remove the scratch folder.
+cleanup() { kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; rm -rf "$tmp"; }
+trap cleanup EXIT
+export IDEIL_PID=$pid
+drive() { bash scripts/mac-drive.sh "$@"; }  # the guarded driver, pinned to this instance
+for _ in $(seq 1 60); do drive window >/dev/null 2>&1 && break; sleep 0.5; done
+drive window >/dev/null || { echo "flicker-run: no window" >&2; exit 1; }
+sleep 1.5; drive activate; drive axsize "$W" "$H"; sleep 1
+case "$scen" in
+  split) drive menu View "Split Editor Right" ;;
+  panel) drive menu View "Toggle Panel" ;;
+  web) drive menu Help Documentation; sleep 3 ;;
+  full) drive menu View "Split Editor Right"; sleep 0.5; drive menu View "Toggle Panel" ;;
+esac
+sleep 2
+res=0
+for d in "${drags[@]}"; do
+  IFS=: read -r name zone speed offs <<<"$d"
+  IFS=, read -r -a o <<<"$offs"
+  rec="$dir/$name"; rm -rf "$rec"; mkdir -p "$rec"
+  drive activate; drive axsize "$W" "$H"; sleep 0.8
+  # the recorded region: the window widened by the drag's largest outward offsets
+  mr=8; mb=8; ml=8; mt=8
+  for ((i = 0; i < ${#o[@]}; i += 2)); do
+    [ "${o[i]}" -gt "$mr" ] && mr=${o[i]}; [ $((-o[i])) -gt "$ml" ] && ml=$((-o[i]))
+    [ "${o[i+1]}" -gt "$mb" ] && mb=${o[i+1]}; [ $((-o[i+1])) -gt "$mt" ] && mt=$((-o[i+1]))
+  done
+  len=$(python3 -I -c "import sys, math; o = list(map(int, sys.argv[1].split(','))); p = [(0, 0)] + list(zip(o[::2], o[1::2]))
+print(sum(math.dist(a, b) for a, b in zip(p, p[1:])))" "$offs")
+  dur=$(python3 -I -c "import sys; print(round(float(sys.argv[1]) / float(sys.argv[2]) + 1.4, 2))" "$len" "$speed")
+  l0=$(wc -l <"$dir/app.log")
+  "$cap" --pid "$pid" --out "$rec" --duration "$dur" --mode "${FLICKER_MODE:-display}" \
+    --margin "$((ml + 40)),$((mt + 40)),$((mr + 40)),$((mb + 40))" --ready "$tmp/ready" >"$rec/wincap.txt" 2>&1 &
+  cpid=$!
+  for _ in $(seq 1 100); do [ -f "$tmp/ready" ] && break; sleep 0.05; done; rm -f "$tmp/ready"
+  sleep 0.3
+  ok=0
+  for _ in 1 2 3 4 5 6; do  # the owner's input or another app in front: wait and retry, never fight
+    if drive edgedrag "$zone" "$speed" "${o[@]}" >"$rec/drag.out" 2>&1; then ok=1; break; fi
+    grep -q REFUSED "$rec/drag.out" || break; sleep 3
+  done
+  wait "$cpid"
+  { echo "drag $name zone=$zone speed=$speed offsets=$offs size=${W}x$H ok=$ok"; cat "$rec/drag.out"; } >"$rec/drag.txt"
+  rm -f "$rec/drag.out"
+  tail -n +$((l0 + 1)) "$dir/app.log" | grep -E '^(ft |live )' >"$rec/trace.txt"
+  echo "flicker-run: $scen $name: $(cat "$rec/wincap.txt" | tail -1); drag ok=$ok; live frames $(grep -c '^live ' "$rec/trace.txt")"
+  [ "$ok" = 1 ] || res=1
+  sleep 2.2
+done
+exit $res

@@ -20,12 +20,14 @@
 //                                   few microseconds) reaches the app without its modifier
 //   type <text>                  -> the text as Unicode key events (no System Events)
 //   edgedrag <x0> <y0> <pt/s> <step ms> <x1> <y1> [<x2> <y2> ...]
-//                                -> a left press at (x0, y0) (on the pid's window: its resize
-//                                   margin), drags along the waypoints at the speed, one event every
-//                                   step, and the release at the last one; mouse events only, the
-//                                   release posted on every exit path; at most 10 s and 1500 points
-//                                   from the press (mac-drive.sh edgedrag)
-//   release <x> <y>              -> a left release at (x, y) to the pinned pid, without the
+//                                -> a left press at (x0, y0) (the topmost window there is the pid's:
+//                                   its resize margin), drags along the waypoints at the speed, one
+//                                   event every step, and the release at the last one, through the
+//                                   HID event stream (the one verb that does: AppKit resizes only for
+//                                   a press from the window server), the pointer put back after;
+//                                   mouse events only, the release posted on every exit path; at
+//                                   most 10 s and 1500 points from the press (mac-drive.sh edgedrag)
+//   release <x> <y>              -> a left release at (x, y) into the HID event stream, without the
 //                                   frontmost check (the exit path of an interrupted edgedrag)
 // Coordinates are screen points. Environment: IDEIL_DRIVE_PID (the pinned pid, required for
 // events), IDEIL_DRIVE_POST=hid, IDEIL_DRIVE_DRYRUN=1 and IDEIL_DRIVE_DRYFRAME="x y w h" (see
@@ -37,7 +39,8 @@
 //   - is only ever given LeftMouseDown/Up/Dragged, RightMouseDown/Up, OtherMouseDown/Up,
 //     MouseMoved, ScrollWheel and KeyDown/KeyUp events (no system-defined / NX events, no taps);
 //   - posts to the pinned pid (IDEIL_DRIVE_PID) with CGEventPostToPid, never to the HID tap unless
-//     IDEIL_DRIVE_POST=hid (then still guarded);
+//     IDEIL_DRIVE_POST=hid (then still guarded); the one exception is edgedrag (postDrag, release),
+//     guarded by the GUI lock, the frontmost check per event, guardTop at the press and its bounds;
 //   - refuses (exit 3, nothing posted) when the pinned pid is not the frontmost application, when a
 //     pointer event's point is outside the pid's on-screen windows, for a key code off the
 //     allow-list, and for the dangerous chords (Ctrl+Option+Cmd together, Cmd-Q with Shift / Option /
@@ -130,27 +133,47 @@ function post(type, x, y, button, clicks) {
   $.CGEventSetFlags(e, 0);
   emit(e, 'mouse type=' + type + ' x=' + x + ' y=' + y + ' button=' + button + ' clicks=' + (clicks || 0));
 }
-// postDrag(type, x, y, win, clicks): post one event of an edge drag after guardFront only: the
-// pointer may run outside the window while it resizes, so the point is checked against the drag's
-// own bounds (edgeDrag) and the event carries the window number of the press.
-function postDrag(type, x, y, win, clicks) {
+// postDrag(type, x, y, clicks): post one event of an edge drag into the HID event stream after
+// guardFront: AppKit starts a window resize only for a press that comes through the window server
+// (a pid-posted press on the frame does nothing), so this verb, unlike the others, moves the real
+// pointer. The press point was checked by guardTop; the drag's points lie on its own bounded path.
+function postDrag(type, x, y, clicks) {
   if (!MOUSE[type]) refuse('mouse event type ' + type);
   guardFront();
   var e = $.CGEventCreateMouseEvent($(), type, $.CGPointMake(x, y), $.kCGMouseButtonLeft);
   $.CGEventSetIntegerValueField(e, $.kCGMouseEventClickState, clicks);
-  $.CGEventSetIntegerValueField(e, 91, win); $.CGEventSetIntegerValueField(e, 92, win);
   $.CGEventSetFlags(e, 0);
-  emit(e, 'mouse type=' + type + ' x=' + Math.round(x) + ' y=' + Math.round(y) + ' button=0 clicks=' + clicks);
+  if (DRY) { OUT.push('mouse type=' + type + ' x=' + Math.round(x) + ' y=' + Math.round(y) + ' button=0 clicks=' + clicks + ' hid'); return; }
+  $.CGEventPost($.kCGHIDEventTap, e);
 }
-// release(x, y): post a left release at (x, y) to the pinned pid; no frontmost check (an up to the
-// one pinned process ends a drag that was cut short and is harmless otherwise).
+// passive(w): a window that never takes a press: fully transparent, the pointer's own window, or the
+// Dock's window over the whole desktop (its click-through backdrop at layer 20).
+function passive(w) {
+  var b = w.kCGWindowBounds, f = $.NSScreen.mainScreen.frame;
+  return w.kCGWindowAlpha === 0 || (w.kCGWindowOwnerName === 'Window Server' && w.kCGWindowName === 'Cursor') ||
+    (w.kCGWindowOwnerName === 'Dock' && b.X === 0 && b.Y === 0 && b.Width >= f.size.width && b.Height >= f.size.height);
+}
+// guardTop(x, y): refuse unless the frontmost on-screen window at (x, y), of any layer (a banner, a
+// panel or a menu of another app included; passive windows skipped), belongs to the pinned pid, so
+// that a press through the window server lands on IDEiL's window.
+function guardTop(x, y) {
+  if (!(isFinite(x) && isFinite(y))) refuse('bad point ' + x + ' ' + y);
+  if (DRY) { guardPt(x, y); return; }
+  var hit = allWindows().find(function (w) { var b = w.kCGWindowBounds;
+    return !passive(w) && x >= b.X && y >= b.Y && x < b.X + b.Width && y < b.Y + b.Height; });
+  if (!hit || hit.kCGWindowOwnerPID !== PID)
+    refuse('the window at ' + x + ' ' + y + ' is not one of pid ' + PID + (hit ? ' (' + hit.kCGWindowOwnerName + ')' : ''));
+}
+// release(x, y): a left release at (x, y) into the HID event stream, without the frontmost check: it
+// ends a drag that was cut short and is harmless when no button is down.
 function release(x, y) {
   if (!PID) refuse('no pinned pid (IDEIL_DRIVE_PID)');
   if (!(isFinite(x) && isFinite(y))) refuse('bad point ' + x + ' ' + y);
   var e = $.CGEventCreateMouseEvent($(), $.kCGEventLeftMouseUp, $.CGPointMake(x, y), $.kCGMouseButtonLeft);
   $.CGEventSetIntegerValueField(e, $.kCGMouseEventClickState, 1);
   $.CGEventSetFlags(e, 0);
-  emit(e, 'mouse type=' + $.kCGEventLeftMouseUp + ' x=' + Math.round(x) + ' y=' + Math.round(y) + ' button=0 clicks=1');
+  if (DRY) { OUT.push('mouse type=' + $.kCGEventLeftMouseUp + ' x=' + Math.round(x) + ' y=' + Math.round(y) + ' button=0 clicks=1 hid'); return; }
+  $.CGEventPost($.kCGHIDEventTap, e);
 }
 // edgeDrag(a): the edgedrag verb (a: x0 y0 speed step x1 y1 ...): refuses before posting anything
 // when a waypoint is more than 1500 points from the press, the path takes more than 10 s, the speed
@@ -173,11 +196,13 @@ function edgeDrag(a) {
   }
   var total = len / speed * 1000;
   if (total > 10000) refuse('the path takes ' + Math.round(total) + ' ms (at most 10000)');
-  guardFront(); var win = guardPt(x0, y0);
+  guardFront(); guardTop(x0, y0);
+  var home = DRY ? null : $.CGEventGetLocation($.CGEventCreate($()));  // the pointer, put back after
   var last = [x0, y0], down = false, posted = 0;
   try {
-    postDrag($.kCGEventMouseMoved, x0, y0, win, 0); sleepMs(50);
-    postDrag($.kCGEventLeftMouseDown, x0, y0, win, 1); down = true; sleepMs(60);
+    postDrag($.kCGEventMouseMoved, x0, y0, 0); sleepMs(50);
+    guardTop(x0, y0);
+    postDrag($.kCGEventLeftMouseDown, x0, y0, 1); down = true; sleepMs(60);
     var n = Math.max(1, Math.ceil(total / step)), t0 = Date.now();
     for (var k = 1; k <= n; k++) {
       var s = len * k / n, q = 1;  // the point at arc length s along the path
@@ -185,13 +210,14 @@ function edgeDrag(a) {
       var f = seg[q - 1] > 0 ? Math.min(1, s / seg[q - 1]) : 1;
       last = [path[q - 1][0] + (path[q][0] - path[q - 1][0]) * f, path[q - 1][1] + (path[q][1] - path[q - 1][1]) * f];
       if (!DRY) { var wait = t0 + k * step - Date.now(); if (wait > 0) sleepMs(wait); }
-      postDrag($.kCGEventLeftMouseDragged, last[0], last[1], win, 1); posted++;
+      postDrag($.kCGEventLeftMouseDragged, last[0], last[1], 1); posted++;
       if (DRY && posted === Number(env('IDEIL_DRIVE_DRYSTOP'))) refuse('dry run stopped after ' + posted + ' drags');
     }
     sleepMs(30);
-    postDrag($.kCGEventLeftMouseUp, last[0], last[1], win, 1); down = false;
+    postDrag($.kCGEventLeftMouseUp, last[0], last[1], 1); down = false;
   } finally {
     if (down) release(last[0], last[1]);
+    if (home) { var mv = $.CGEventCreateMouseEvent($(), $.kCGEventMouseMoved, home, $.kCGMouseButtonLeft); $.CGEventPost($.kCGHIDEventTap, mv); }
   }
   return 'ok ' + posted + ' drags in ' + Math.round(total) + ' ms';
 }
