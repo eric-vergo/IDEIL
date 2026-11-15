@@ -58,6 +58,14 @@ LEAN_EXPORT lean_obj_res ideil_sys_mkdir(b_lean_obj_arg p, uint32_t mode, lean_o
 LEAN_EXPORT lean_obj_res ideil_sys_unlink(b_lean_obj_arg p, lean_obj_arg w) { return OKU(unlink(S(p)), p); }  /* unlink(2) of a file */
 LEAN_EXPORT lean_obj_res ideil_sys_rmdir(b_lean_obj_arg p, lean_obj_arg w) { return OKU(rmdir(S(p)), p); }  /* rmdir(2) of an empty directory */
 LEAN_EXPORT lean_obj_res ideil_sys_rename(b_lean_obj_arg a, b_lean_obj_arg b, lean_obj_arg w) { return OKU(rename(S(a), S(b)), a); }  /* rename(2) a to b */
+/* rename(2) that fails (EEXIST) when dst names anything, a dangling link or an empty folder too */
+LEAN_EXPORT lean_obj_res ideil_sys_rename_excl(b_lean_obj_arg a, b_lean_obj_arg b, lean_obj_arg w) {
+#ifdef __APPLE__
+  return OKU(renamex_np(S(a), S(b), RENAME_EXCL), b);
+#else
+  return OKU(renameat2(AT_FDCWD, S(a), AT_FDCWD, S(b), RENAME_NOREPLACE), b);
+#endif
+}
 LEAN_EXPORT lean_obj_res ideil_sys_list_dir(b_lean_obj_arg p, lean_obj_arg w) {  /* the entry names, without . and .. */
   DIR *d = opendir(S(p)); if (!d) return ERR(p);
   lean_object *a = lean_mk_empty_array(); struct dirent *e;

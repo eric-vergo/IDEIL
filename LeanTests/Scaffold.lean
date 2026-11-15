@@ -137,6 +137,39 @@ def textChecks (check : Check) : IO Unit := do
       labelOf {} "1x" == "d_1x")
     s!"{paragraphOf "Let $x$ be `n` and $$y$$, \\* kept"}"
 
+/-- Spans that touch: Verso reads a run of backticks as one delimiter and refuses `$`a``b``, so
+two spans are never left touching (checked against the real Verso build by
+`tests/build/scaffold_build.sh`). -/
+def touchingChecks (check : Check) : IO Unit := do
+  let j := spanJoiner
+  check "create from code: touching spans are kept apart by a word joiner"
+    (paragraphOf "$p$`q` and `r``s` and `t`$u$" ==
+      s!"$`p`{j}`q` and `r`{j}`s` and `t`{j}$`u`") (paragraphOf "$p$`q` and `r``s` and `t`$u$")
+  let samples := (List.range 2000).toArray.map sample ++ hostile ++
+    #["$a$$b$`c``d`$e$", "``x``", "`$`$`", "$$a$$`b`"]
+  let bad := samples.filter fun s => ((paragraphOf s).splitOn "``").length > 1
+  check "create from code: no paragraph holds a run of two backticks" bad.isEmpty
+    s!"{(bad.extract 0 3).map paragraphOf}"
+
+/-- The folder goes into place in one step that never replaces anything
+(`Ideil.Rt.IO.renameExclusive`): an empty folder or a dangling link made at its name meanwhile
+stays, and the move fails. -/
+def exclusiveChecks (check : Check) : IO Unit := withTempDir fun d => do
+  let src := d / "src"
+  Ideil.Rt.IO.mkdir src
+  IO.FS.writeFile (src / "f") "x"
+  Ideil.Rt.IO.mkdir (d / "empty")
+  discard <| Ideil.Rt.IO.run { cmd := "/bin/ln", args := #["-s", (d / "nowhere").toString,
+    (d / "dangling").toString] }
+  let tryMove (dst : System.FilePath) : IO Bool := do
+    try Ideil.Rt.IO.renameExclusive src dst; return true catch _ => return false
+  let ontoEmpty ← tryMove (d / "empty")
+  let ontoLink ← tryMove (d / "dangling")
+  let fresh ← tryMove (d / "new")
+  check "create from code: the move into place fails on an empty folder and a dangling link,     and works onto nothing" (!ontoEmpty && !ontoLink && fresh &&
+      (← Ideil.Rt.IO.isLink (d / "dangling")) && (← Ideil.Rt.IO.fileExists (d / "new" / "f")))
+    s!"{ontoEmpty} {ontoLink} {fresh}"
+
 /-! ## 2. The plan -/
 
 /-- Site data with a hostile module name, a module that cannot be imported, a private
@@ -305,6 +338,8 @@ def commandChecks (check : Check) : IO Unit := do
 /-- The checks (see the module docstring). -/
 def run (check : Check) : IO Unit := do
   textChecks check
+  touchingChecks check
+  exclusiveChecks check
   planChecks check
   folderChecks check
   commandChecks check

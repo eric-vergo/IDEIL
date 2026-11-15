@@ -73,8 +73,8 @@ file := "Terminal-and-system-shims-C"
   `IO.Process`. Licence: Apache-2.0. Defines `ideil_sys_open`, `ideil_sys_close`, `ideil_sys_read`,
   `ideil_sys_write`, `ideil_sys_lseek`, `stat4`, `ideil_sys_stat`, `ideil_sys_lstat`,
   `ideil_sys_fstat`, `ideil_sys_mkdir`, `ideil_sys_unlink`, `ideil_sys_rmdir`, `ideil_sys_rename`,
-  `ideil_sys_list_dir`, `ideil_sys_pipe`, `ideil_sys_wait`, `ideil_sys_kill`, `ideil_sys_environ`,
-  `ideil_sys_mono_ns`.
+  `ideil_sys_rename_excl`, `ideil_sys_list_dir`, `ideil_sys_pipe`, `ideil_sys_wait`,
+  `ideil_sys_kill`, `ideil_sys_environ`, `ideil_sys_mono_ns`.
 
 : `c/ideil_spawn.c` (code)
 

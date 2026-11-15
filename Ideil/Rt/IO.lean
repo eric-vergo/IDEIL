@@ -494,6 +494,16 @@ def removeAll (p : System.FilePath) : IO Unit := sysRemoveTree p.toString
 def rename (src dst : System.FilePath) : IO Unit :=
   discard <| sysRename src.toString dst.toString
 
+/-- The C binding of an exclusive rename (`renamex_np` with `RENAME_EXCL` on macOS,
+`renameat2` with `RENAME_NOREPLACE` on Linux). -/
+@[extern "ideil_sys_rename_excl"] opaque sysRenameExcl (src dst : @& String) : IO UInt64
+
+/-- Move `src` to `dst` only when `dst` names nothing, in one step: it fails when `dst` is
+anything, also an empty directory or a dangling symbolic link, which a plain rename would replace or
+follow. -/
+def renameExclusive (src dst : System.FilePath) : IO Unit :=
+  discard <| sysRenameExcl src.toString dst.toString
+
 /-- `c/ideil_flush.c`: flush the file of descriptor `fd` to the disk itself (`fcntl(F_FULLFSYNC)` on
 macOS, where `fsync` alone leaves the data in the drive's cache; `fsync` on a file system without
 it). On a folder's descriptor this flushes its entries (a rename into it). -/
