@@ -35,6 +35,8 @@ tag := "api-Ideil.UI.RunBounds-defs"
 
 {apiDecl Ideil.UI.State.uiConfig}
 
+{apiDecl Ideil.UI.State.followOfConfig}
+
 {apiDecl Ideil.UI.State.withConfig}
 
 {apiDecl Ideil.UI.State.barPrefs}

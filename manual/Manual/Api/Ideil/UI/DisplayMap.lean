@@ -51,17 +51,23 @@ tag := "api-Ideil.UI.DisplayMap-defs"
 
 {apiDecl Ideil.UI.LineMap.identity}
 
+{apiDecl Ideil.UI.LineMap.identityAll}
+
 {apiDecl Ideil.UI.LineMap.build}
 
 {apiDecl Ideil.UI.LineMap.isIdentity}
 
 {apiDecl Ideil.UI.LineMap.isCut}
 
+{apiDecl Ideil.UI.LineMap.drawnEnd}
+
 {apiDecl Ideil.UI.LineMap.toDisplay}
 
 {apiDecl Ideil.UI.LineMap.toBuffer}
 
 {apiDecl Ideil.UI.LineMap.cells}
+
+{apiDecl Ideil.UI.LineMap.onMark}
 
 {apiDecl Ideil.UI.ViewRows.build}
 

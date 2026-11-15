@@ -30,6 +30,8 @@ tag := "api-Ideil.UI.RunHelp-defs"
 
 {apiDecl Ideil.UI.RunHelp.docsTitle}
 
+{apiDecl Ideil.UI.RunHelp.manualPage}
+
 {apiDecl Ideil.UI.RunHelp.aboutMsg}
 
 {apiDecl Ideil.UI.State.docsTab?}

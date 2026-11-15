@@ -31,7 +31,15 @@ tag := "api-Ideil.UI.App.Terminal-defs"
 
 {apiDecl Ideil.UI.termEnvDropped}
 
+{apiDecl Ideil.UI.dirKey}
+
+{apiDecl Ideil.UI.trustedPath}
+
 {apiDecl Ideil.UI.termEnv}
+
+{apiDecl Ideil.UI.ownToolchainBins}
+
+{apiDecl Ideil.UI.termTrusted}
 
 {apiDecl Ideil.UI.termCommand}
 

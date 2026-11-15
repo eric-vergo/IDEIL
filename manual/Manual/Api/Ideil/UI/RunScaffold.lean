@@ -19,7 +19,7 @@ tag := "api-Ideil.UI.RunScaffold"
 shortTitle := "UI.RunScaffold"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-sites"}[Blueprints and Sites]
 
 {apiModule Ideil.UI.RunScaffold}
 

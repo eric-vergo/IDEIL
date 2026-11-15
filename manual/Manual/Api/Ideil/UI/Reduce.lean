@@ -141,6 +141,10 @@ tag := "api-Ideil.UI.Reduce-defs"
 
 {apiDecl Ideil.UI.State.placeCursor}
 
+{apiDecl Ideil.UI.State.onLongLineMark}
+
+{apiDecl Ideil.UI.State.showWholeLines}
+
 {apiDecl Ideil.UI.State.pressText}
 
 {apiDecl Ideil.UI.State.wheelUnit}

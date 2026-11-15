@@ -40,6 +40,10 @@ tag := "api-Ideil.UI.PxFind-defs"
 
 {apiDecl Ideil.UI.PxFind.fit}
 
+{apiDecl Ideil.UI.PxFind.editorTile}
+
+{apiDecl Ideil.UI.PxFind.cutTo}
+
 {apiDecl Ideil.UI.PxFind.hits}
 
 {apiDecl Ideil.UI.PxFind.ops}
