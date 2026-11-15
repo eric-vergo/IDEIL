@@ -214,6 +214,8 @@ tag := "api-IdeilGui.Raylib-defs"
 
 {apiDecl IdeilGui.Raylib.logoPath}
 
+{apiDecl IdeilGui.Raylib.fileIconsPath}
+
 {apiDecl IdeilGui.Raylib.mathFontsDir}
 
 {apiDecl IdeilGui.Raylib.webTrace}

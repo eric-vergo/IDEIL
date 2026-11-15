@@ -15,8 +15,8 @@ the site to `_out/html-multi`. The options are Verso's (`manualMain`); this file
 configuration:
 
 * the logo, the Welcome mark drawn by PILean into the root's `.lake/build/art/logo.png`
-  (`IDEIL_MANUAL_LOGO` overrides the path) and written as `-verso-data/ideil-logo.png`: the header shows it and the landing page's banner
-  uses it;
+  (`IDEIL_MANUAL_LOGO` overrides the path) and written as `-verso-data/ideil-logo.png`: the
+  header shows it and the landing page's banner uses it;
 * the stylesheet of `Manual.Style`;
 * the screenshots, `static/shots/` (written by `scripts/docs-shots.sh`), as `shots/`;
 * the licence texts, the repository's `vendor/licenses/`, as `licenses/` (the *Licences* page links

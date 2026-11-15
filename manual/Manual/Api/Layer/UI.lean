@@ -29,6 +29,7 @@ import Manual.Api.Ideil.UI.Draw.Frame
 import Manual.Api.Ideil.UI.EngineReport
 import Manual.Api.Ideil.UI.EngineWorkers
 import Manual.Api.Ideil.UI.Event
+import Manual.Api.Ideil.UI.FileIcons
 import Manual.Api.Ideil.UI.FileTree
 import Manual.Api.Ideil.UI.Find
 import Manual.Api.Ideil.UI.Fuzzy
@@ -278,6 +279,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.EngineWorkers"}[`Ideil.UI.EngineWorkers`] — Engine workers, as the user sees
   them
 * {ref "api-Ideil.UI.Event"}[`Ideil.UI.Event`] — Events
+* {ref "api-Ideil.UI.FileIcons"}[`Ideil.UI.FileIcons`] — Drawn file icons: the set and the mapping
 * {ref "api-Ideil.UI.FileTree"}[`Ideil.UI.FileTree`] — File tree
 * {ref "api-Ideil.UI.Find"}[`Ideil.UI.Find`] — Find / replace bar
 * {ref "api-Ideil.UI.Fuzzy"}[`Ideil.UI.Fuzzy`] — Fuzzy matching
@@ -573,6 +575,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.EngineWorkers}
 
 {include 1 Manual.Api.Ideil.UI.Event}
+
+{include 1 Manual.Api.Ideil.UI.FileIcons}
 
 {include 1 Manual.Api.Ideil.UI.FileTree}
 
