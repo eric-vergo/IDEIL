@@ -100,7 +100,8 @@ What a match proves, in the report's own words: "It finds damage and any change 
 signing again; the signature is ad hoc, so someone who can change the app and sign it again can
 make it match." A match says that the app is the one the records describe and that nothing was
 damaged or changed without signing again; it does not say who built it, since an ad-hoc signature
-names no signer. When a group could not be checked on this Mac (no `codesign`), the verdict says "matches in
+names no signer. When a group could not be checked on this Mac (no `codesign`), the verdict says
+"matches in
 what was checked; not checked here:" with the group's name, and the message line "matches, 1 not
 checked": a plain "matches" is only said when every group was checked.
 
