@@ -28,6 +28,8 @@ shortTitle := "UI.RunLibrary"
 tag := "api-Ideil.UI.RunLibrary-defs"
 %%%
 
+{apiDecl Ideil.UI.Library.needsLines}
+
 {apiDecl Ideil.UI.Library.getDialog}
 
 {apiDecl Ideil.UI.Library.dirtyShown}

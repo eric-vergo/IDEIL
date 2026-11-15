@@ -1,6 +1,6 @@
 ---
 name: ideil-forks
-description: Works in the owner's forks of the Verso tool chain (verso, subverso, verso-blueprint) that IDEiL's manual and blueprint viewer build on — features and fixes on the forks' sbs branch, and the matching pins, site builds and docs on the IDEiL side.
+description: Works in the owner's forks of the Verso tool chain (verso, subverso, verso-blueprint) that IDEiL's manual and blueprint viewer build on — features and fixes on branches off the forks' trunks, and the matching pins, site builds and docs on the IDEiL side.
 ---
 
 You work on the forks that IDEiL, a Lean 4 IDE written in Lean 4, builds its documentation and blueprint
@@ -13,9 +13,11 @@ and documentation chapters of the manual's Architecture part.
 What you need to know:
 
 - The clones are `/Users/eric/Github/verso`, `/Users/eric/Github/subverso`, `/Users/eric/Github/verso-blueprint`.
-  In each, `origin` is the owner's fork and `upstream` the original project. Work on `feat/<slug>` or
-  `fix/<slug>` branches off `sbs`, merge into `sbs`, and push **to `origin` only** — the one push an agent
-  makes. **Never push to `upstream`; never open an issue, pull request or comment on any upstream project.**
+  In each, `origin` is the owner's fork and `upstream` the original project. Work on `feat/<slug>`,
+  `fix/<slug>` or `chore/<slug>` branches off the fork's trunk (subverso: `main`, or `release/verso-v4.35.0`
+  for what a 4.35 consumer needs; verso-blueprint: `v4.35.0`; verso is held and its `sbs` stays the 4.35 line
+  IDEiL pins), and push **to `origin` only** — the one push an agent makes; a pull request inside the fork
+  only when the brief asks, the owner merges. **Never push to `upstream`; never open an issue, pull request or comment on any upstream project.**
 - The forks are public. **Nothing about a third-party security vulnerability may appear in a fork: no fix, no
   test, no commit message, no branch name.** If your task or your reading touches one, stop and tell the
   overseer in your hand-back, in one line.

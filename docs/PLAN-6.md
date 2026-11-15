@@ -266,8 +266,8 @@ one checks first and recreates it. Current pins (the same in the manifests of `/
 |---|---|
 | Mathlib | `v4.35.0`, `56a00585` |
 | verso (`sbs`) | `ea2e2ab3` |
-| subverso (`sbs`) | `7202fb62` |
-| VersoBlueprint (verso-blueprint `sbs`) | `cd3f3c51` |
+| subverso (`release/verso-v4.35.0`) | `f53c070f` |
+| VersoBlueprint (verso-blueprint, on `v4.35.0`) | `17d45f54` |
 
 **Offline-friendly recipe** (T0, 2026-11-11, on a phone hotspot: 25 MiB received in all, about
 11 min; `docs/status/WP6-T0.md`): no Mathlib clone and no olean download. The package checkouts come from
@@ -285,9 +285,9 @@ git clone --reference /Users/eric/Github/Rokicki-s-Constant --dissociate -b lean
   https://github.com/eric-vergo/Rokicki-s-Constant /tmp/rok5
 cd /tmp/rok5
 # lakefile.toml: replace the upstream VersoBlueprint [[require]] (rev 4943d333…) by three tables before mathlib:
-#   name = "subverso", git = "https://github.com/eric-vergo/subverso", rev = "sbs"
+#   name = "subverso", git = "https://github.com/eric-vergo/subverso", rev = "release/verso-v4.35.0"
 #   name = "verso", git = "https://github.com/eric-vergo/verso", rev = "sbs"
-#   name = "VersoBlueprint", git = "https://github.com/eric-vergo/verso-blueprint.git", rev = "sbs"
+#   name = "VersoBlueprint", git = "https://github.com/eric-vergo/verso-blueprint.git", rev = "v4.35.0"
 # never push this edit; plus the local generator edits below
 D=.lake/packages; mkdir -p $D
 for p in mathlib batteries aesop Qq plausible LeanSearchClient importGraph proofwidgets Cli illuminate MD4Lean verso-slides; do
@@ -297,8 +297,10 @@ for n in verso subverso verso-blueprint; do t=$n; [ $n = verso-blueprint ] && t=
 # a --no-checkout clone has no files: check each out at its pin (the table above) before `lake update`,
 # or Lake sees local changes in the working tree and does nothing
 git -C $D/verso checkout -q -f ea2e2ab3
-git -C $D/subverso checkout -q -f 7202fb62
-git -C $D/VersoBlueprint checkout -q -f cd3f3c51
+git -C $D/subverso checkout -q -f f53c070f
+git -C $D/VersoBlueprint checkout -q -f 17d45f54
+# from verso-blueprint 824254d1 on (build-time math) also leantex: an APFS clone of the main checkout's
+# .lake/packages/leantex (never fetched), its origin set to https://github.com/eric-vergo/LeAnTeX
 # the remote URL must be the one the lakefile names, or Lake deletes the checkout and clones again
 git -C $D/verso remote set-url origin https://github.com/eric-vergo/verso
 git -C $D/subverso remote set-url origin https://github.com/eric-vergo/subverso
@@ -313,9 +315,9 @@ cd /tmp/noper5 && git submodule update --init --recursive   # 18 MiB (Noperthedr
 # lakefile.lean: replace
 #   require VersoBlueprint from git "https://github.com/leanprover/verso-blueprint.git" @ "v4.35.0"
 # by (mathlib stays after them):
-#   require subverso from git "https://github.com/eric-vergo/subverso" @ "sbs"
+#   require subverso from git "https://github.com/eric-vergo/subverso" @ "release/verso-v4.35.0"
 #   require verso from git "https://github.com/eric-vergo/verso" @ "sbs"
-#   require VersoBlueprint from git "https://github.com/eric-vergo/verso-blueprint.git" @ "sbs"
+#   require VersoBlueprint from git "https://github.com/eric-vergo/verso-blueprint.git" @ "v4.35.0"
 # plus the local generator edits below
 mkdir -p .lake && cp -c -R /tmp/rok5/.lake/packages .lake/packages
 ~/.elan/bin/lake update VersoBlueprint verso subverso   # tryAtEachStep, checkdecls: < 1 MiB
@@ -342,7 +344,7 @@ href := "https://github.com/eric-vergo/Rokicki-s-Constant" }`) / `Main.lean` (No
 `https://github.com/ejgallego/verso-noperthedron`, Upstream `https://github.com/jcreedcmu/Noperthedron`; in
 `Main.lean` the two arguments go after the `(extraSteps := [ ... ])` argument), and a
 line `{blueprint_work_queue}` before `{blueprint_graph}` in `blueprint/RokickiBlueprint.lean` / `Contents.lean`
-(`t1b_web_noper` opens Ready to Prove). After each push to a fork's `sbs`: `~/.elan/bin/lake update VersoBlueprint
+(`t1b_web_noper` opens Ready to Prove). After a pin moves: `~/.elan/bin/lake update VersoBlueprint
 verso subverso && ~/.elan/bin/lake exe vbp build --output _out/site --reproducible` in both copies. Packages work
 on APFS clones (`cp -c -R /tmp/rok5 /tmp/<pkg>-rok`), never on the originals, so parallel packages do not race.
 The 4.34.1 toolchain must stay installed for `tests/fixtures/oldtc`.

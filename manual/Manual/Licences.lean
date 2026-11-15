@@ -99,3 +99,7 @@ manual's own search box carries its licence notices in `-verso-search/licenses.m
 Reference is built by IDEiL's Verso pipeline from its repository's `v4.35.0` tag and uses the same
 Verso assets as this manual; its fonts carry their licence files in its own `static/fonts` folders
 too. Theorem Proving in Lean is not bundled (the Library links to it).
+
+Books that the Library downloads (Mathematics in Lean) are not part of the app. Get shows the
+book's licence (the Apache License 2.0 for Mathematics in Lean) before anything is downloaded, and
+the book's own licence file is in its folder.

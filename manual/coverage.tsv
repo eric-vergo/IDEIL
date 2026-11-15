@@ -694,4 +694,5 @@ pending	PILean figures on a blueprint site	blueprint-navigation
 pending	A file that is not an ordinary file never makes the window wait	status-bar
 pending	A right press on the terminal editor's panel header	tui-differences
 pending	With the status bar hidden a Lean tab never shows all good for what the bar would qualify	status-bar
+pending	Mathematics in Lean is pinned to one commit	library
 pending	A project's own TeX macros in the formulas	math-macros

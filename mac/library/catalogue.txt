@@ -19,12 +19,17 @@ licence-note = Apache License 2.0 at repository level; the prose is not licensed
 licence-url = https://github.com/leanprover-community/mathematics_in_lean/blob/HEAD/LICENSE
 source = https://github.com/leanprover-community/mathematics_in_lean.git
 page = https://leanprover-community.github.io/mathematics_in_lean/
-# the default branch, recorded on Get; the commit pin is set from the one real fetch
-ref =
-commit =
+# the newest commit of the default branch, master (the book publishes no tags and has no revision
+# for Lean 4.35.0); Get fetches exactly this commit and checks it. Update fetches the tag for
+# IDEiL's Lean version once the book publishes one.
+ref = cff01285931648054c4fe6817baed0ccd45c0372
+commit = cff01285931648054c4fe6817baed0ccd45c0372
 toolchain = v4.34.0 (Mathlib 5ed29652)
 update-tag = v{lean}
 size = about 70 MB
+# what Get does not download: the book's Lake dependencies (Mathlib v4.35.0 with its build takes
+# 7.3 GB here, its dependencies 0.4 GB more) and its toolchain
+needs = Lean v4.34.0 and Mathlib v4.34.0 with its dependencies (about 8 GB on disk once built)
 
 # not bundled yet: the book has no revision for IDEiL's Lean version (4.35.0), and three of its Type
 # Classes examples do not elaborate on it; a link until such a revision exists

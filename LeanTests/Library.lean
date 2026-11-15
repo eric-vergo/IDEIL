@@ -99,6 +99,14 @@ def catalogue (check : Check) : IO Unit := do
       Library.actions vs[3]! mil == #[.openFolder, .update, .remove, .openPage] &&
       Library.actions vs[4]! mil == #[.cancel] && Library.actions vs[5]! mil == #[.get, .openPage])
     s!"{vs.map fun v => repr (Library.actions v mil)}"
+  check "LB4 catalogue: Mathematics in Lean is pinned: Get fetches exactly its commit and checks it"
+    (Ideil.Project.Library.commitOk mil.commit && mil.ref == mil.commit) s!"{mil.ref} {mil.commit}"
+  check "LB4 catalogue: Mathematics in Lean says what Get does not download, with its size"
+    (mil.needs.contains "Mathlib" && mil.needs.contains "GB" &&
+      Library.needsRow mil == some s!"Needs {mil.needs}: not part of Get; Build (F7) in its \
+        folder downloads it" &&
+      Library.needsRow { mil with needs := "" } == none &&
+      Library.needsLines { mil with needs := "" } == #[]) mil.needs
   -- the parser's rules
   let (p, e) := Catalogue.parse
     "# c\n[a]\ntitle = A\nkind = get\nsource = https://x/a.git\n\n[b]\ntitle = B\nkind = get\n\
@@ -180,6 +188,8 @@ def reducer (check : Check) : IO Unit := do
     (text.any (·.contains Library.heading) && text.any (·.contains "Mathematics in Lean") &&
       text.any (·.contains " Get ") && text.any (·.contains "Included with IDEiL") &&
       text.any (·.contains "Natural Number Game")) s!"{text}"
+  check "LB4 page: Mathematics in Lean's row says what Get does not download"
+    (text.any (·.contains "Needs Lean v4.34.0 and Mathlib")) s!"{text}"
   -- Get: the licence dialog, nothing sent
   let s := s.librarySelect milIdx 0
   let (g, cs) := keys s [.enter]
@@ -188,6 +198,9 @@ def reducer (check : Check) : IO Unit := do
         d.body.any (·.contains "Licence: Apache-2.0") && d.sel == 1 &&
         d.body.any (·.contains "github.com/leanprover-community/mathematics_in_lean")) &&
       !hasJob cs (· matches .libraryFetch ..)) s!"{repr g.dialog?}"
+  check "LB4 Get: the dialog says, before Accept, what Get does not download and what does"
+    (g.dialog?.any fun d => d.body.any (·.contains s!"Its Lean files need {mil.needs}.") &&
+      d.body.any (·.contains "Get does not download that: Build (F7)")) s!"{repr g.dialog?}"
   -- a refused licence fetches nothing
   let (r, cs) := pressButton g "Cancel"
   let (r2, cs2) := keys g [.esc]

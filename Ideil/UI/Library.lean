@@ -149,6 +149,11 @@ def facts (it : LibraryItem) : String :=
     shortUrl (if it.source.isEmpty then it.page else it.source)]
   " · ".intercalate (parts.filter (!·.isEmpty)).toList
 
+/-- The row about what item `it` needs that **Get** does not download (`LibraryItem.needs`). -/
+def needsRow (it : LibraryItem) : Option String :=
+  if it.needs.isEmpty || it.kind != .get then none else
+    some s!"Needs {it.needs}: not part of Get; Build (F7) in its folder downloads it"
+
 /-- Every row, top to bottom. -/
 def rows (v : LibraryView) : Array Row := Id.run do
   let mut out : Array Row := #[.title, .note subtitle]
@@ -166,7 +171,8 @@ def rows (v : LibraryView) : Array Row := Id.run do
       let it := items[i]
       if it.group != g then continue
       out := out ++ #[.item i, .detail i (if it.authors.isEmpty then "—" else it.authors),
-        .detail i (facts it), .detail i (status v it)]
+        .detail i (facts it)] ++ (needsRow it).toArray.map (.detail i) ++
+        #[.detail i (status v it)]
   return out ++
     #[.blank, .note "Up/Down select, Left/Right choose a button, Enter presses it, Esc closes"]
 

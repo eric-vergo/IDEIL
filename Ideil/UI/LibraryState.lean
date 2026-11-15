@@ -100,6 +100,10 @@ structure LibraryItem where
   updateTag : String := ""
   /-- The size of the download as the catalogue states it (`about 70 MB`). -/
   size : String := ""
+  /-- What the item's Lean files need that **Get** does not download, with its size (`Mathlib
+  v4.34.0 and its dependencies, about 8 GB on disk`); empty: nothing. Shown before Get and on the
+  item's row. -/
+  needs : String := ""
   /-- A status line shown under the item (a `waiting` item's reason). -/
   note : String := ""
 deriving Repr, BEq, Inhabited
@@ -259,6 +263,7 @@ def setField (it : LibraryItem) (key value : String) : Option LibraryItem :=
   | "toolchain" => some { it with toolchain := value }
   | "update-tag" => some { it with updateTag := value }
   | "size" => some { it with size := value }
+  | "needs" => some { it with needs := value }
   | "note" => some { it with note := value }
   | _ => none
 

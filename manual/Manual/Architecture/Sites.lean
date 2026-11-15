@@ -713,17 +713,18 @@ The Library page lists the books and games of a catalogue that ships with IDEiL
 ({file}`mac/library/catalogue.txt`, read by {api}`Ideil.Project.Library` from the bundle's resources
 or
 the source tree; the test build may name another file, so that a test's book is a local `file://`
-repository). Its format and rules are pure ({api}`Ideil.UI.LibraryState`): one `[id]` per item,
-`key = value` lines with the title, the authors, the licence as the item's files state it, the
-source, the revision Get fetches and the commit it must arrive at, the toolchain, Update's tag
-(`v{lean}`) and the size. The kind follows the licence table of the release-rights audit: `get`
+repository). Its format and rules are pure ({api}`Ideil.UI.LibraryState`): one `[id]` per item, `key
+= value` lines with the title, the authors, the licence as the item's files state it, the source,
+the revision Get fetches and the commit it must arrive at, the toolchain, Update's tag (`v{lean}`),
+the size and `needs`, what the item's Lean files need that Get does not download (shown in Get's
+dialog and on the row). The kind follows the licence table of the release-rights audit: `get`
 (downloadable: Mathematics in Lean), `included` (built and bundled: the Reference), `link` (Theorem
 Proving in Lean among them, with a note that it will be bundled when a revision for IDEiL's Lean
-version exists) and `waiting` (opened in the browser only). The parser turns a `get` row without
-a stated licence, or with a source that is not `https://`, into a link, and the buttons of a row
+version exists) and `waiting` (opened in the browser only). The parser turns a `get` row without a
+stated licence, or with a source that is not `https://`, into a link, and the buttons of a row
 ({name}`Ideil.UI.Library.actions`) never include Get for any other kind, which the theorem
-`IdeilProofs.UI.Library.actions_get_only` proves
-({ref "proved-IdeilProofs.UI.Library"}[Proved Properties: the Library]).
+`IdeilProofs.UI.Library.actions_get_only` proves ({ref "proved-IdeilProofs.UI.Library"}[Proved
+Properties: the Library]).
 
 Get and Update run git as a call of IDEiL's own in IDEiL's own folder, so workspace trust classes
 them as a program IDEiL chooses ({name}`Ideil.UI.Effect.tool`): an empty repository made with no

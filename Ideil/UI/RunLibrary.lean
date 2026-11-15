@@ -38,8 +38,16 @@ open Ideil.Core Ideil.Term
 
 namespace Library
 
-/-- The licence dialog of **Get** for item `it` going into the Library's folder `dir`. The
-selection starts on **Cancel**, so Enter alone never accepts. -/
+/-- The lines of **Get**'s dialog about what item `it` needs that Get does not download (none when
+it needs nothing). -/
+def needsLines (it : LibraryItem) : Array String :=
+  if it.needs.isEmpty then #[] else
+    #["", s!"Its Lean files need {it.needs}.",
+      "Get does not download that: Build (F7) in the book's folder does, once you trust it."]
+
+/-- The licence dialog of **Get** for item `it` going into the Library's folder `dir`, with what
+its Lean files need that Get does not download (`LibraryItem.needs`). The selection starts on
+**Cancel**, so Enter alone never accepts. -/
 def getDialog (it : LibraryItem) (dir : String) : Dialog :=
   let rev := if it.ref.isEmpty then "its default branch" else it.ref
   let lic := #[s!"Licence: {it.licence}"] ++
@@ -47,7 +55,8 @@ def getDialog (it : LibraryItem) (dir : String) : Dialog :=
     (if it.licenceUrl.isEmpty then #[] else #[s!"  {it.licenceUrl}"])
   { title := s!"Get {it.title}?",
     body := lic ++ #[s!"From: {shortUrl it.source}, {rev}",
-      s!"Size: {if it.size.isEmpty then "not stated" else it.size}, into {dir}/{it.id}", "",
+      s!"Size: {if it.size.isEmpty then "not stated" else it.size}, into {dir}/{it.id}"] ++
+      needsLines it ++ #["",
       "Accepting the licence downloads the authors' files.",
       "IDEiL runs none of their code until you trust the folder."],
     buttons := #[("Accept and Get", .run .libraryAccept), ("Cancel", .cancel)], sel := 1 }

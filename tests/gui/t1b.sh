@@ -4,7 +4,7 @@
 # Scripted GUI flows that assert on behaviour: every check is an
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances, round 6 X3).
-# Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate policy ownsrc noper nodeview figures stats fresh
+# Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate policy staticmath ownsrc noper nodeview figures stats fresh
 #        mailto infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off
 #        recover-nohome hotexit hotexit-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
 #        the built manual and books, T1B_DOCS and T1B_BOOKS); trust-fsmonitor (not in the default: its
@@ -138,6 +138,28 @@ open(p, "w").write(s[:i] + "<p>text</p><script id=\"t1b-body-script\">window.__t
           "$w/proj" && rm -rf "$w"
       else echo "t1b: policy site SKIP (no built site at /tmp/rok5/_out/site)"; fi
       unset GUI_DRIVE_BIN ;;
+    staticmath)  # formulas typeset when the site was built (inline SVG, no script) on a copy of the Rokicki site,
+      # in IDEiL's web view under the site server's content policy: drawn, sized, in the text colour of both themes,
+      # and nothing refused; the runner puts the policy's refusal recorder first in each page's head, as for figures
+      if grep -qs bp_math_static /tmp/rok5/_out/site/html-multi/Binary-expansions-of-rational-numbers/index.html; then
+        w="$(mktemp -d /tmp/ideil-t1b-staticmath.XXXXXX)"; w="$(cd "$w" && pwd -P)"
+        bash tests/gui/site-copy.sh /tmp/rok5 "$w"
+        bash tests/fixtures/blueprint/mkproj.sh "$w/fake" >/dev/null  # a fake toolchain, as for noper
+        python3 -I - "$w/proj/_out/site/html-multi" <<'PY'
+import pathlib, sys
+"""Put the content policy's refusal recorder first in the head of every page of the copied site."""
+rec = ("<script>window.__t1bPolicy=[];document.addEventListener('securitypolicyviolation',"
+       "function(e){window.__t1bPolicy.push(e.effectiveDirective+' '+e.blockedURI)});</script>")
+for p in pathlib.Path(sys.argv[1]).rglob("*.html"):
+    s = p.read_text(encoding="utf-8")
+    i = s.find("<head>")
+    if i >= 0:
+        p.write_text(s[:i + 6] + rec + s[i + 6:], encoding="utf-8")
+PY
+        touch "$w/proj/_out/site/html-multi/-verso-data/blueprint-manifest.json"; mkdir -p "$w/work"
+        run t1b_web_static_math "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" &&
+          rm -rf "$w"
+      else echo "t1b: staticmath SKIP (no build-time math in /tmp/rok5/_out/site)"; fi ;;
     docs)  # the manual and the books under the site server's policy (not in the default: it needs the built manual,
       # T1B_DOCS, default manual/_out/html-multi, and built books with the Reference, T1B_BOOKS, default
       # .lake/books/site): search pages, a hover, formulas, nothing fetched from elsewhere, the Library's Open

@@ -267,7 +267,12 @@ checks its own rows).
 ## Forks
 
 `/Users/eric/Github/{verso,subverso,verso-blueprint}`: `origin` is the owner's fork, `upstream` the original.
-Work on `feat/<slug>` or `fix/<slug>` branches off `sbs`, merged into `sbs`, pushed to `origin` only. The
+Work on a `feat/<slug>`, `fix/<slug>` or `chore/<slug>` branch off the fork's trunk, pushed to `origin` only:
+subverso: `main` for the Lean 4.36 line, `release/verso-v4.35.0` for what a 4.35 consumer (Verso `v4.35.0`,
+IDEiL) needs; verso-blueprint: `v4.35.0`; verso is held (no pull request, untouched): its `sbs` stays the 4.35
+line IDEiL pins. A pull request inside the fork into that trunk is opened only when the brief asks, and the
+owner merges it. The `sbs` branches of subverso and verso-blueprint are kept as history (IDEiL's records name
+them); new work does not go there. The
 forks are public: commit messages, branch names and comments are neutral and written for upstream readers (no
 IDEiL-internal identifiers, no rounds or packages, nothing about a weakness). Their own test suites need two GNU
 tools first on `PATH` (coreutils and bash 4 or later; two `SorryImport` tests use `chmod --` and `[[ -v`). The
