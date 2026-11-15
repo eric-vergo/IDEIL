@@ -138,10 +138,11 @@ def reader (ck : Check) : IO Unit := withRtTempDir fun d => do
     (ConfigDir.smallCap == 1048576 && ConfigDir.sessionCap == 4194304 &&
       ConfigDir.themeCap == 4194304 && ConfigDir.dataCap == 67108864) ""
   -- the trust records: a store that cannot be read is not replaced
+  let old ← Ideil.Project.Trust.override.get
   Ideil.Project.Trust.override.set (some (.store (some (d / "fifo.conf"))))
-  let g ← Ideil.Project.Trust.grant d
-  let r ← Ideil.Project.Trust.revoke d
-  Ideil.Project.Trust.override.set none
+  let (g, r) ← try
+      pure (← Ideil.Project.Trust.grant d, ← Ideil.Project.Trust.revoke d)
+    finally Ideil.Project.Trust.override.set old
   let st ← Ideil.Rt.IO.lstat (d / "fifo.conf")
   ck "settings reader: a trust store that cannot be read is kept (grant and revoke fail)"
     (!g && !r && st.kind == .other) ""

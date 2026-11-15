@@ -93,6 +93,8 @@ def trustFixtureRoots : IO Unit := do
   let f := (← Ideil.Rt.IO.createTempDir) / "trust"
   IO.FS.writeFile f text
   Ideil.Project.Trust.override.set (some (.store (some f)))
+  kept "the trust mode (Ideil.Project.Trust.override)" do
+    return toString (repr (← Ideil.Project.Trust.override.get))
 
 /-- The test mains never touch the user's settings files: config, recent list, theme, sessions,
 scratch history, blueprint fingerprints, trust records (`trustFixtureRoots`); crash-recovery
@@ -108,6 +110,12 @@ def disableHomeFiles : IO Unit := do
   Ideil.Project.Library.disabled.set true  -- nor the Library's downloads
   -- nor its recover/ folder
   Ideil.Project.Recovery.dirOverride.set (some ((← Ideil.Rt.IO.createTempDir) / "recover"))
+  kept "the settings files switched off (Ideil.Project.*.disabled, Recovery.dirOverride)" do
+    return toString [← Ideil.Project.Config.disabled.get, ← Ideil.Project.Tree.recentDisabled.get,
+      ← Ideil.Project.ThemeFile.disabled.get, ← Ideil.Project.Session.disabled.get,
+      ← Ideil.Project.ScratchFile.disabled.get, ← Ideil.Project.BlueprintCache.disabled.get,
+      ← Ideil.Project.AutoBlueprint.disabled.get, ← Ideil.Project.Library.disabled.get] ++
+      s!" {(← Ideil.Project.Recovery.dirOverride.get).isSome}"
   trustFixtureRoots  -- nor its trust file: the fixture roots are trusted
 
 end LeanTests.Support
