@@ -198,6 +198,12 @@ inductive AppJob where
   (`Project.AutoBlueprint.run`: a worker started for it, which imports the project's modules and
   so runs its code; refused in restricted mode; answer: `AppMsg.autoBlueprintDone`). -/
   | autoBlueprint (root : System.FilePath)
+  -- Blueprint: Create from Code (`Ideil/UI/RunScaffold.lean`)
+  /-- Write a Verso blueprint for the Lake project at `root` into the new folder `folder?`
+  (`blueprint` when `none`) from its generated site's data (`Project.Scaffold.create`; never into a
+  folder that exists; refused in restricted mode; answer: `AppMsg.scaffoldDone`, or
+  `AppMsg.scaffoldAsk` when the folder exists). -/
+  | scaffold (root : System.FilePath) (folder? : Option String)
   -- the generated blueprint site (`Ideil/UI/RunCodeSite.lean`)
   /-- Generate the blueprint site of the Lake project at `root` from its build
   (`Project.CodeSite.generate`: the auto-blueprint's extraction, which runs the project's code,

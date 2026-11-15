@@ -485,6 +485,19 @@ when they do not, the project's own generator is used if there is one, else the 
 A project on another toolchain still gets its site; its headline says "not compared", with the
 reason, because the generator (on IDEiL's toolchain) cannot import that project's build.
 
+{cmd}[Blueprint: Create from Code] ({api}`Ideil.Project.Scaffold`, the command
+`Ideil.UI.RunScaffold`) writes a Verso blueprint from a generated site's data into a new folder
+beside the project's library, never into one that exists (the shell answers with a free name, which
+a dialog offers): its own Lake package requiring the project by path and the forks at the
+generator's pins (`Ideil.Project.Scaffold.generatorManifest`, the generator package's manifest
+compiled in), with the project's own dependencies as path entries into the project's packages
+folder, so that building it reuses the project's build. Every text from
+the project reaches the generated files only as a Lean string literal or as Verso inline text with
+each ASCII punctuation character escaped (a formula or inline code as a code span, which holds
+anything but a backtick); labels and file names come from a fixed alphabet, and a module name goes
+into an `import` line only as guillemet-quoted components. The folder is filled under a temporary
+name and renamed into place, so a failure leaves nothing.
+
 The generator lays the dependency graph out while it builds the site when Graphviz's `dot` is on
 the `PATH` it inherits (an app run from the Finder puts the toolchain's, Homebrew's and
 `/usr/local`'s `bin` first), and otherwise leaves the layout to the page. `SiteGenerator.layoutNote`

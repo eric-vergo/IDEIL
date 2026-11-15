@@ -11,6 +11,7 @@ import Ideil.Core.Version
 import Ideil.Rt.Qos
 import Ideil.Project.AutoBlueprint
 import Ideil.Project.CodeSite
+import Ideil.Project.Scaffold
 
 /-!
 # The `ideil-engine` tool
@@ -44,6 +45,7 @@ output.
     ideil-engine --export FILE
     ideil-engine --auto-blueprint DIR [--force] [--compat] [--dump FILE]
     ideil-engine --code-site DIR [--force]
+    ideil-engine --create-blueprint DIR [--folder NAME]
     ideil-engine --runtime-pins
     ideil-engine --runtime-check [DIR]
     ideil-engine --serve [--search-path P]* [--dynlib D]* [--src-root R]* [--skip-kernel-tc]
@@ -112,6 +114,12 @@ prints
 
 (`site:` only when one was generated). The counts are those of the data, also when no generator is
 found. Exit codes as for `--auto-blueprint`.
+
+`--create-blueprint DIR [--folder NAME]` writes a Verso blueprint for the project at `DIR` into a
+new folder beside its library from its generated site's data (`Ideil.Project.Scaffold.create`,
+**Blueprint: Create from Code**) and prints `created: <folder>` and `message: <the message line>`;
+when the folder exists it writes nothing and prints `exists: <folder>` and `free: <a free name>`
+(exit 4). Exit 0 created, 3 refused by workspace trust, 2 refused otherwise.
 
 ## Output of the queries
 
@@ -240,6 +248,7 @@ def usage : String :=
    \x20      ideil-engine --export FILE\n\
    \x20      ideil-engine --auto-blueprint DIR [--force] [--compat] [--dump FILE]\n\
    \x20      ideil-engine --code-site DIR [--force]\n\
+   \x20      ideil-engine --create-blueprint DIR [--folder NAME]\n\
    \x20      ideil-engine --runtime-pins | --runtime-check [DIR]\n\
    \x20      ideil-engine --serve [--search-path P]* [--dynlib D]* [--src-root R]* \
    [--skip-kernel-tc] [--interp] [--goal-timeout MS]"
@@ -873,6 +882,25 @@ def codeSite (args : List String) : IO UInt32 := do
   if let some d := r.dir? then IO.println s!"site: {d}"
   return if r.refused then 3 else if r.ok then 0 else 2
 
+/-- `--create-blueprint DIR [--folder NAME]`: the blueprint written from the project's generated
+site (`Ideil.Project.Scaffold.create`); see the module docstring for the output and exit codes.
+Workspace trust is checked first, as for the command. -/
+def createBlueprint (args : List String) : IO UInt32 := do
+  let (dir?, folder?) := args.foldl (init := ((none : Option String), (none : Option String)))
+    fun (d, f) a => if d.isNone && !a.startsWith "--" then (some a, f) else (d, f)
+  let folder? := match args.dropWhile (· != "--folder") with
+    | _ :: n :: _ => some n
+    | _ => folder?
+  let some dir := dir? | IO.eprintln "usage: ideil-engine --create-blueprint DIR [--folder NAME]"
+                         return 1
+  unless (← Ideil.Project.Trust.forWorkspace dir).permits Ideil.UI.Effect.blueprint do
+    IO.println s!"message: {Ideil.UI.Trust.refusal .blueprint}"
+    return 3
+  match ← Ideil.Project.Scaffold.create dir folder? with
+  | .created d m => IO.println s!"created: {d}"; IO.println s!"message: {m}"; return 0
+  | .ask d free => IO.println s!"exists: {d}"; IO.println s!"free: {free}"; return 4
+  | .refused m => IO.println s!"message: {m}"; return 2
+
 /-- `ideil-engine --serve …`, the supervised engine's worker. Never returns: it ends
 the process (exit 0 on `shutdown`/EOF, 3 for `IDEIL_FAULT=worker-exit-on-goals`). Its threads run
 at user-initiated's priority, or utility's once the parent parks it (`Ideil.Rt.Qos`). -/
@@ -921,6 +949,7 @@ def main (args : List String) : IO UInt32 := do
   if let "--serve" :: rest := args then return ← serve rest
   if let "--auto-blueprint" :: rest := args then return ← autoBlueprint rest
   if let "--code-site" :: rest := args then return ← codeSite rest
+  if let "--create-blueprint" :: rest := args then return ← createBlueprint rest
   if args == ["--runtime-pins"] then return ← runtimePins
   if let "--runtime-check" :: rest := args then return ← runtimeCheck rest.head?
   match parseArgs {} args with

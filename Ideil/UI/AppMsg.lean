@@ -186,6 +186,12 @@ inductive AppMsg where
   /-- `AppJob.autoBlueprint root` finished (`ok = false`: refused or failed); `message` is the
   message line's text. -/
   | autoBlueprintDone (root : System.FilePath) (ok : Bool) (message : String)
+  /-- `AppJob.scaffold` ended: the blueprint's folder when it was written (`none`: nothing was), and
+  the message line's text. -/
+  | scaffoldDone (root : System.FilePath) (dir? : Option System.FilePath) (message : String)
+  /-- `AppJob.scaffold` found the folder `dir` taken and wrote nothing; `free` is a free name to
+  ask the user about. -/
+  | scaffoldAsk (root dir : System.FilePath) (free : String)
   -- the generated blueprint site (`Ideil/UI/RunCodeSite.lean`)
   /-- `AppJob.codeSite root` finished: `ok`, refused by workspace trust, the message line's text,
   and the site's pages when it was generated. -/

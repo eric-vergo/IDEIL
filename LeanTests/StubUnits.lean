@@ -103,6 +103,7 @@ import LeanTests.R6RFixes
 import LeanTests.R6S5Resident
 import LeanTests.RepoHardening
 import LeanTests.ResizeScroll
+import LeanTests.Scaffold
 import LeanTests.ScrollbarPoints
 import LeanTests.SearchScale
 import LeanTests.ServeHardening
@@ -340,6 +341,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   DocsButton.run ck  -- the activity bar's Documentation item
   LeanTests.AutoBlueprintUi.run ck  -- Blueprint: Extract from Code
   LeanTests.CodeSiteUi.run ck  -- the generated blueprint site
+  LeanTests.Scaffold.run ck  -- Blueprint: Create from Code
   LeanTests.SiteGenerator.run ck  -- the generator IDEiL runs and the Graphviz clause
   LeanTests.Library.run ck  -- the Library: catalogue, page, Get / Update / Remove, trust on Get
   LeanTests.Library.cancelTiming ck  -- a timing unit: Cancel's latency

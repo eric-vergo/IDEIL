@@ -109,6 +109,7 @@ def handlers : List CommandHandler := [
   RunHelp.handle,  -- Help: Documentation, About IDEiL
   RunTrust.handle,  -- Workspace: Manage Trust…, the trust prompt's Trust
   RunAutoBlueprint.handle,  -- Blueprint: Extract from Code
+  RunScaffold.handle,  -- Blueprint: Create from Code
   RunLibrary.handle,  -- Help: Library, the Library dialogs' accept
   RunVerify.handle,  -- Help: Verify This Build
   RunCore.handle]

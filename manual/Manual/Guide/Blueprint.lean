@@ -456,6 +456,39 @@ the site is open: it ends with `the graph was laid out with Graphviz (/opt/homeb
 naming the `dot` that ran, or with `the graph is laid out in the page`, followed by the reason.
 IDEiL does not bundle Graphviz.
 
+
+## Creating a Blueprint from Code
+%%%
+tag := "blueprint-create-from-code"
+%%%
+
+{cmd}[Blueprint: Create from Code] turns the generated site into a Verso blueprint of your own, to
+continue by hand. It writes a new folder `blueprint/` beside the project's library (when that name
+is taken, a dialog asks whether to use `blueprint-2/` instead; Cancel writes nothing, and nothing
+that exists is ever replaced):
+
+- one chapter per module and one node per declaration, its Lean side linked
+  (`(lean := …)`) and the declarations its statement and proof use (`(uses := …)`); the node's text
+  is the informal statement the generated site found, else the docstring, else "Statement to be
+  written."; each theorem gets a proof block, with the proof the site found or "Proof to be
+  written."; the dependency graph and the summary pages. Private declarations are left out, and so
+  is a module whose name cannot be written in an `import` line (the folder's `README.md` lists it);
+- its own Lake package: `lakefile.toml` requires the project by path and the verso-blueprint,
+  verso and subverso forks at the revisions IDEiL's generator is built from; `lake-manifest.json`
+  takes the project's own dependencies (Mathlib and the rest) from where the project keeps them, so
+  building the blueprint reuses the project's build; `BlueprintMain.lean`, which `lake exe vbp
+  build` runs.
+
+The project's own text (names, docstrings, statements, TeX) is written as text: it cannot change
+the structure of the generated files. When the folder is written, its `BlueprintMain.lean` opens.
+The Blueprint commands act on the open folder, so open the new folder ({menu}[File ▸ Open Folder…])
+to build it: {cmd}[Blueprint: Build] there builds the new blueprint (the forks are fetched the first
+time unless the project already has them) and {cmd}[Blueprint: Open] opens it. Nothing outside the
+new folder is changed; to undo the command, delete the folder. It needs the generated site
+({cmd}[Blueprint: Open Site Generated from Code] first) and a folder you trust
+({ref "workspace-trust"}[Workspace Trust]); `ideil-engine --create-blueprint DIR [--folder NAME]`
+does the same from a terminal.
+
 # Web Tabs
 %%%
 tag := "web-tabs"

@@ -1,0 +1,40 @@
+# Blueprint: Create from Code in the terminal. A small built Lake project, trusted, with the data of
+# a site generated from its code (`ideil-engine --code-site`, run in the setup with its own trust
+# folder; there is no site generator here and the data is written all the same). 1. the command
+# writes blueprint/ beside the library: the message line and the new BlueprintMain.lean tab;
+# 2. again: blueprint/ exists, nothing is written and a dialog names blueprint-2 (Cancel is
+# selected); choosing Create writes blueprint-2/; 3. once more: the dialog names blueprint-3 and Esc
+# leaves nothing new.
+env IDEIL_TRUST=$TMP/trust
+env IDEIL_AUTOBP=$TMP/cache
+timeout 60
+run mkdir proj && cp $ROOT/lean-toolchain proj/ && printf 'name = "proj"\ndefaultTargets = ["Proj"]\n\n[[lean_lib]]\nname = "Proj"\n' >proj/lakefile.toml && printf '/-- Twice. -/\ndef double (n : Nat) : Nat := n + n\n\n/-- Doubling is addition. -/\ntheorem double_eq (n : Nat) : double n = n + n := rfl\n' >proj/Proj.lean
+run cd proj && lake build >/dev/null 2>&1
+run (cd proj && pwd -P) >trust && mkdir ehome && cp trust ehome/trust
+run env -u IDEIL_TRUST IDEIL_HOME=$TMP/ehome IDEIL_AUTOBP=$TMP/cache $ROOT/.lake/build/bin/ideil-engine --code-site $TMP/proj >/dev/null 2>&1; ls $TMP/cache/*/code-site.json
+open $TMP/proj/Proj.lean 120x30
+expect Proj\.lean
+# 1. the first run writes blueprint/
+key F1
+type Blueprint: Create from Code<Enter>
+expect Blueprint created in blueprint/: 1 chapters, 2 nodes
+expect BlueprintMain\.lean
+run test -f proj/blueprint/BlueprintMain.lean && test -f proj/blueprint/ProjBlueprint/Chapter1.lean && test -f proj/blueprint/lakefile.toml
+# 2. blueprint/ exists: a question, nothing written; Create writes blueprint-2/
+key F1
+type Blueprint: Create from Code<Enter>
+expect blueprint/ already exists in this folder
+expect \[Create in blueprint-2\]
+run test ! -e proj/blueprint-2
+key Left Enter
+expect Blueprint created in blueprint-2/
+run test -f proj/blueprint-2/BlueprintMain.lean
+# 3. both exist: the question names blueprint-3; Esc writes nothing
+key F1
+type Blueprint: Create from Code<Enter>
+expect \[Create in blueprint-3\]
+key Esc
+expect_not Create in blueprint-3
+run sleep 1; test ! -e proj/blueprint-3
+assert_alive
+shot blueprint_create_from_code

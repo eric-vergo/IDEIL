@@ -6,7 +6,7 @@
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances, round 6 X3).
 # Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate policy ownsrc noper nodeview stats fresh
 #        mailto infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off
-#        recover-nohome hotexit hotexit-quit bidi books library launch-elan (default: all); docs (not in the default:
+#        recover-nohome hotexit hotexit-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
 #        the built manual and books, T1B_DOCS and T1B_BOOKS); trust-fsmonitor (not in the default: its
 #        row in scripts/accept.sh); codesite (not in the default: it clones real built projects; its row in
 #        scripts/accept.sh); bundle-books (not in the default: it runs a built bundle, IDEIL_BUNDLE_APP, default
@@ -309,6 +309,57 @@ PY
         esac
         [ $ok = 1 ] && rm -rf "$w"
       done ;;
+    scaffold)  # Blueprint: Create from Code in the app (it clones a real built project and builds a blueprint in it; SKIP
+      # when the project is not built): an APFS clone of the Rokicki project (it has a blueprint/ folder),
+      # trusted, with the data of its generated site made beforehand by `ideil-engine --code-site`; the palette command
+      # asks for blueprint-2, Create writes it and opens its BlueprintMain.lean; with blueprint-2/ as the open folder
+      # Blueprint: Build and Blueprint: Open build and show its site, whose chapter list and node pages are the project's; the project's own files are
+      # unchanged (a hash of each, outside blueprint-2/ and .lake). T1B_SCAFFOLD_PROJECT (default /tmp/rok5)
+      pj="${T1B_SCAFFOLD_PROJECT:-/tmp/rok5}"
+      if [ ! -d "$pj/.lake/build/lib/lean" ] || [ ! -x .lake/build/bin/ideil-engine ]; then
+        echo "t1b: scaffold SKIP (not built: $pj, or ideil-engine)"; continue; fi
+      w="$(mktemp -d /tmp/ideil-t1b-scaffold.XXXXXX)"; w="$(cd "$w" && pwd -P)"
+      cp -c -R "$pj" "$w/proj"; mkdir -p "$w/work" "$w/work2" "$w/ehome"
+      (cd "$w/proj" && pwd -P) > "$w/trust"; cp "$w/trust" "$w/ehome/trust"
+      if [ -e "$w/proj/blueprint-2" ]; then echo "t1b: scaffold SKIP ($pj has a blueprint-2/ already)"; rm -rf "$w"; continue; fi
+      # the generated site's data (no generator is needed for it: the engine writes it and says so when it has none)
+      env -u IDEIL_TRUST HOME="$w/ehome" IDEIL_HOME="$w/ehome" IDEIL_AUTOBP="$w/autobp" .lake/build/bin/ideil-engine \
+        --code-site "$w/proj" >"$w/code-site.out" 2>&1
+      data="$(ls "$w"/autobp/*/code-site.json 2>/dev/null | head -1)"
+      if [ -z "$data" ]; then echo "t1b: FAIL (scaffold: no site data; $w/code-site.out)"; fail=1; continue; fi
+      # snap: the shasum of every file of the project outside .lake and blueprint-2/, sorted
+      snap() { (cd "$w/proj" && find . \( -path ./.lake -o -path ./blueprint-2 \) -prune -o -type f -print | LC_ALL=C sort |
+        while IFS= read -r f; do shasum "$f"; done); }
+      snap >"$w/before.txt"
+      python3 -I - tests/gui/t1b_web_scaffold_build.txt "$w/work2/t1b_web_scaffold_build.txt" "$data" <<'PY'
+import json, sys
+"""Fill in the scaffold flow's template: the first module of the data with declarations (not the Comparator's),
+the folder of its page in the built site, one of its public declarations."""
+tpl, out, data = sys.argv[1:4]
+for m in json.load(open(data, encoding="utf-8"))["modules"]:
+    ds = [d["name"] for d in m.get("declarations", []) if not d.get("isPrivate")]
+    if ds and not m["module"].startswith("Comparator."):
+        break
+else:
+    sys.exit("no module with declarations")
+slug = m["module"].replace(".", "___")
+text = open(tpl, encoding="utf-8").read()
+open(out, "w", encoding="utf-8").write(
+    text.replace("@CHAPTER@", m["module"]).replace("@SLUG@", slug).replace("@DECL@", ds[0]))
+PY
+      [ -s "$w/work2/t1b_web_scaffold_build.txt" ] || { echo "t1b: FAIL (scaffold: no flow made)"; fail=1; continue; }
+      ok=1; env_="IDEIL_ENGINE=off IDEIL_TRUST=$w/trust IDEIL_AUTOBP=$w/autobp IDEIL_BLUEPRINT_CACHE=$w/bpcache"
+      # the project is the open folder: Create from Code asks, Create writes blueprint-2/
+      GUI_SMOKE_TIMEOUT=${GUI_SMOKE_TIMEOUT:-1800} run t1b_web_scaffold "$w/work" "$env_" "$w/proj" || ok=0
+      # then blueprint-2/ is the open folder: Blueprint: Build and Blueprint: Open work on it
+      if [ $ok = 1 ] && [ -f "$w/proj/blueprint-2/BlueprintMain.lean" ]; then
+        GUI_SMOKE_TIMEOUT=${GUI_SMOKE_TIMEOUT:-1800} run t1b_web_scaffold_build "$w/work2" "$env_" "$w/proj/blueprint-2" || ok=0
+      else ok=0; echo "t1b: FAIL (scaffold: blueprint-2/ was not written)"; fi
+      snap >"$w/after.txt"
+      if ! cmp -s "$w/before.txt" "$w/after.txt"; then
+        echo "t1b: FAIL (scaffold: the project's own files changed: $(diff "$w/before.txt" "$w/after.txt" | head -3 | tr '\n' ' '))"
+        fail=1; ok=0; fi
+      [ $ok = 1 ] && rm -rf "$w" ;;
     # BP4 end
     fresh)  # stale → banner → rebuild → reload of the changed page only, fresh → no build, force, rebuild on save, failure
       w="$(bpproj)"; sleep 1

@@ -57,6 +57,9 @@ inductive DialogAction where
   /-- Export the theme in use for VS Code to `p`, replacing the colour theme there
   (`AppJob.exportTheme` with `replace`). -/
   | exportTheme (p : System.FilePath)
+  /-- Write the blueprint of the project at `root` into the new folder `folder`
+  (`AppJob.scaffold`, Blueprint: Create from Code when its usual folder is taken). -/
+  | createBlueprint (root : System.FilePath) (folder : String)
 deriving Repr, BEq, Inhabited
 
 /-- A modal dialog: title, body lines, buttons `(label, action)`, the selected button. -/

@@ -32,6 +32,7 @@ import Manual.Api.Ideil.Project.JsonCap
 import Manual.Api.Ideil.Project.Library
 import Manual.Api.Ideil.Project.OwnSource
 import Manual.Api.Ideil.Project.Recovery
+import Manual.Api.Ideil.Project.Scaffold
 import Manual.Api.Ideil.Project.ScratchFile
 import Manual.Api.Ideil.Project.Search
 import Manual.Api.Ideil.Project.Serve
@@ -104,6 +105,7 @@ modules, with the title of each module's docstring:
   catalogue, Get, Update and Remove
 * {ref "api-Ideil.Project.OwnSource"}[`Ideil.Project.OwnSource`] — IDEiL's own source
 * {ref "api-Ideil.Project.Recovery"}[`Ideil.Project.Recovery`] — Where crash-recovery copies live
+* {ref "api-Ideil.Project.Scaffold"}[`Ideil.Project.Scaffold`] — Blueprint: Create from Code
 * {ref "api-Ideil.Project.ScratchFile"}[`Ideil.Project.ScratchFile`] — Scratchpad history file
 * {ref "api-Ideil.Project.Search"}[`Ideil.Project.Search`] — Project-wide search and replace: the
   file system side
@@ -180,6 +182,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.Project.OwnSource}
 
 {include 1 Manual.Api.Ideil.Project.Recovery}
+
+{include 1 Manual.Api.Ideil.Project.Scaffold}
 
 {include 1 Manual.Api.Ideil.Project.ScratchFile}
 

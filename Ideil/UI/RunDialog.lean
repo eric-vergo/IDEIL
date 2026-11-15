@@ -72,6 +72,8 @@ def dialogRun (run : Command → State → State × Array Cmd) (s : State) (a : 
   | .deletePath p toTrash =>
     (s0.withMessage s!"Deleting {p.fileName.getD p.toString}…", #[.io (.deletePath p toTrash)])
   | .exportTheme p => (s0.withMessage "Exporting theme…", #[.io (.exportTheme s0.themeSpec p true)])
+  | .createBlueprint r f =>
+    (s0.withMessage "Creating a blueprint from the project's code…", #[.io (.scaffold r (some f))])
 
 /-- Keys while a dialog is up: Left / Right / Tab (Shift-Tab) move the selection, Enter runs the
 selected button, Esc the cancel one, the dialog's own keys their button; everything else is

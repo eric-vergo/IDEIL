@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.RunWebJump
 import Ideil.UI.RunAutoBlueprint
+import Ideil.UI.RunScaffold
 import Ideil.UI.RunCodeSite
 
 /-!

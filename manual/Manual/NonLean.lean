@@ -1376,6 +1376,16 @@ file := "Test-suites-and-harness"
   pins equal to the shared test projects'. Why not Lean: Shell, not Lean: it drives a shell script,
   git and lake on scratch trees. Licence: Apache-2.0. Defines `ok`, `has`.
 
+: `tests/build/scaffold_build.sh` (code)
+
+  Blueprint: Create from Code with hostile text and the real Verso parser: a scratch Lake project
+  whose generated-site data holds text built to leave its place in the generated source, through
+  ideil-engine --code-site and --create-blueprint, then lake build and lake exe vbp build of the
+  new folder offline; every text shown literally, no block made from it, the project's files
+  unchanged. Why not Lean: Shell, not Lean: it drives ideil-engine, git and lake on scratch trees,
+  and checks rendered HTML with Python's standard library. Licence: Apache-2.0. Defines `why`,
+  `eng`, `snapshot`.
+
 : `tests/build/verify-build.sh` (code)
 
   Verify This Build through `ideil --verify-build` on a small test app it makes (`fixture`: a

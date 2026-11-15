@@ -786,6 +786,11 @@ tag := "commands-blueprint"
   * —
   * —
   * {ref "blueprint-generated-site"}[A Site for Any Project]
+* * {cmd}[Blueprint: Create from Code]
+  * —
+  * —
+  * —
+  * {ref "blueprint-create-from-code"}[Creating a Blueprint from Code]
 :::
 
 # Markdown

@@ -210,6 +210,7 @@ and the command row says whether the behaviour is tested.
 <!-- BP3 end -->
 <!-- BP4 begin -->
 | `blueprintCodeSite` | Blueprint: Open Site Generated from Code | none | `CodeSiteUi: codesite: Open Site Generated from Code in a Verso project generates it all the same` | none | `t1b_web_codesite` | `docs/status/WP7-BP4.md` |
+| `blueprintScaffold` | Blueprint: Create from Code | none | `Scaffold: create from code: the command sends the job for the folder` | `blueprint_create_from_code` | `t1b_web_scaffold`; `t1b_web_scaffold_build` | `docs/status/WP8-R8-L1.md` |
 <!-- BP4 end -->
 <!-- LB3 begin -->
 | `libraryOpen` | Help: Library | none | `Library: LB3 open: the Library tab, active, and the scan asked for`; `Library: LB3 page: the heading, Mathematics in Lean with Get, the included books, the games` | none | `t1b_library` | none |

@@ -279,6 +279,9 @@ inductive Command where
   /-- Blueprint: Open Site Generated from Code (`RunCodeSite`): the site generated from the
   project's build, also for a project that has a Verso blueprint. -/
   | blueprintCodeSite
+  /-- Blueprint: Create from Code (`RunScaffold`): a Verso blueprint written from the generated
+  site into a new folder beside the project's library. -/
+  | blueprintScaffold
   /-- Build: Cancel. -/
   | buildCancel
   /-- The hosted documentation page of the identifier at the cursor (`RunDocs`). -/
@@ -470,6 +473,7 @@ def all : Array Command := #[
   blueprintExtract,
   libraryOpen, libraryAccept,
   blueprintCodeSite,
+  blueprintScaffold,
   workspaceSymbols]
 
 /-- Commands only the GUI shell can carry out (the palette hides them in the
@@ -613,6 +617,7 @@ def title : Command → String
   | blueprintOpenWeb => "Blueprint: Open in Web View"
   | blueprintExtract => "Blueprint: Extract from Code"
   | blueprintCodeSite => "Blueprint: Open Site Generated from Code"
+  | blueprintScaffold => "Blueprint: Create from Code"
   | libraryOpen => "Help: Library"
   | libraryAccept => "Library: Accept"
   | workspaceSymbols => "Go to Symbol in Workspace…"
