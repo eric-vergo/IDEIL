@@ -24,7 +24,9 @@ Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`; one unit, `SiteGenerat
 4. **The run** (`CodeSite.runGenerator`, a stand-in generator script): the launcher's arguments
    come before `code-site`; the generator gets the `PATH` given, and the message's clause follows
    it: a `PATH` with a stand-in `dot` (Graphviz), one without (the page), and one whose `dot` the
-   generator cannot run (the page, after its warning); a failing generator's last line.
+   generator cannot run (the page, after its warning); the app's generator gets the bundle's math
+   font folder in its environment (`mathFontsDir?`), another generator none; a failing
+   generator's last line.
 5. **The message line** (the reducer): after Blueprint: Open generated the site, the build message
    with its Graphviz clause goes with the open and is on the message line once the tab is open.
 -/
@@ -140,6 +142,7 @@ private def graphviz (check : Check) : IO Unit := withTempDir fun tmp => do
 no `dot` it can run is on the `PATH`, and writes a page. -/
 def fakeGenerator (log : System.FilePath) : String :=
   s!"#!/bin/sh\nprintf '%s\\n' \"$@\" > '{log}'\necho \"PATH=$PATH\" >> '{log}'\n\
+  echo \"FONTS=$VERSO_BLUEPRINT_MATH_FONTS\" >> '{log}'\n\
   command -v dot >/dev/null 2>&1 || \
   echo 'Blueprint graph: no Graphviz `dot`; the page lays the graph out' >&2\n\
   mkdir -p \"$7/html-multi\" && echo '<html></html>' > \"$7/html-multi/index.html\"\n"
@@ -181,6 +184,27 @@ private def runs (check : Check) : IO Unit := withTempDir fun tmp => do
   let lines := (← IO.FS.readFile log).splitOn "\n"
   check "run: the launcher's arguments before code-site"
     (r.toOption.isSome && lines.take 3 == ["code-site", "--data", data.toString]) s!"{lines}"
+  -- the app's generator is given the bundle's math fonts; any other generator is not
+  let app := tmp / "IDEiL.app" / "Contents"
+  put (app / "MacOS" / "gen.sh") (fakeGenerator log) (exec := true)
+  let appGen : Generator := { cmd := app / "MacOS" / "gen.sh", origin := .app }
+  let none' ← mathFontsDir? appGen
+  let fonts := app / mathFontsFolder
+  put (fonts / "NewCMMath-Book.otf") "a font"
+  let found ← mathFontsDir? appGen
+  let other ← mathFontsDir? { appGen with origin := .project }
+  check "fonts: the app's generator's font folder, when the bundle has the math font"
+    (none'.isNone && found == some fonts && other.isNone) s!"{none'} {found} {other}"
+  let r ← Ideil.Project.CodeSite.runGenerator appGen proj data (tmp / "out")
+    (path? := some "/usr/bin:/bin")
+  let lines := (← IO.FS.readFile log).splitOn "\n"
+  check "run: the app's generator gets the font folder in its environment"
+    (r.toOption.isSome && lines.contains s!"FONTS={fonts}") s!"{shown r} {lines}"
+  let r ← Ideil.Project.CodeSite.runGenerator g proj data (tmp / "out")
+    (path? := some "/usr/bin:/bin")
+  let lines := (← IO.FS.readFile log).splitOn "\n"
+  check "run: another generator's environment has no font folder from IDEiL"
+    (r.toOption.isSome && lines.contains "FONTS=") s!"{shown r} {lines}"
   put gen "#!/bin/sh\necho 'the last line' >&2\nexit 3\n" (exec := true)
   let r ← Ideil.Project.CodeSite.runGenerator g proj data (tmp / "out") (path? := some "/usr/bin")
   check "run: a failing generator: its exit code and last line"
