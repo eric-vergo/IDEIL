@@ -12,7 +12,7 @@ What ships, checked against a built `dist/IDEiL.app` (`otool -L`, `nm`, `find Co
   `libSystem` only, no bundled dylib (raylib is linked statically; `Contents/Frameworks/` exists
   only for a build linked to raylib's dylib); the Lean runtime and libraries, mimalloc, libuv, GMP,
   lean4lean, raylib with GLFW, stb, QOI, sdefl, sinfl and rprand are compiled in (sections below);
-- `Contents/Resources/`: `IDEiL.icns` and `logo.png` (IDEiL's own), `codicon.ttf` (Codicons),
+- `Contents/Resources/`: `IDEiL.icns`, `logo.png` and `file-icons.bin` (IDEiL's own pictures, drawn at build time by PILean), `codicon.ttf` (Codicons),
   `Credits.html` (the About panel, IDEiL's text naming every component), `katex/` (KaTeX's fonts and its
   licence), `licenses/` (the licence texts: `vendor/licenses/`, see its `README.md`),
   `docs/html-multi/` (the manual: IDEiL's text and Verso's assets; it carries `licenses/` too),
@@ -383,6 +383,14 @@ To update: download the release's `katex.tar.gz`, check its sha256 against the r
 and the tag's `LICENSE` into `vendor/katex/`, move LeAnTeX to the same release (its metric tables are generated
 from it), run `tests/gui/m2_*_mouse.txt` and `tests/gui/math_parity.sh`, and update the version, date and hashes
 here.
+
+## PILean (build time only)
+
+- What: the owner's image library in pure Lean. `ideil-art` (IdeilArt/) uses it to draw IDEiL's own pictures:
+  the app icon, the Welcome mark, the disk-image art and the drawn file icons. Its code is not in the app: no
+  IDEiL executable links it, and only the pictures it draws ship.
+- Source: <https://github.com/eric-vergo/PILean>, pinned by git in `lakefile.lean` and `lake-manifest.json`.
+- Copyright: Eric Vergo (Two-Circle Solutions), Claude (Anthropic). Licence: Apache License 2.0.
 
 ## Lean 4 runtime and libraries (statically linked)
 

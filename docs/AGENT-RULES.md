@@ -67,7 +67,7 @@ A Lean 4 IDE written in Lean 4 (toolchain in `lean-toolchain`), for macOS today.
   .lake`, the same for `manual/.lake` and `proofs/.lake`. The three LeAnTeX folders
   (`.lake/packages/leantex`, `manual/.lake/packages/leantex`, `proofs/.lake/packages/leantex`) must exist at the
   pinned revision: when one is missing or empty, clone it from the main checkout (`cp -c -R`) and check its
-  `HEAD`; **never fetch it, never change the pin to make a build pass**. If the worktree already exists, an
+  `HEAD`; **never fetch it, never change the pin to make a build pass**. `.lake/packages/pilean` (PILean, the owner's PUBLIC image library `eric-vergo/PILean`, which `ideil-art` draws the pictures with) must exist at the revision `lake-manifest.json` pins too: when it is missing, `cp -c -R` it from the main checkout's `.lake/packages/pilean`, or clone it locally (`git clone /Users/eric/Github/PILean .lake/packages/pilean`, check out the manifest's `rev`, set `origin` to `https://github.com/eric-vergo/PILean.git`); never fetch under a changed HOME, never change the pin to make a build pass. If the worktree already exists, an
   earlier attempt was interrupted: read its status file, `git log` and `git status`, and continue.
 - Commit after every completed step and keep the status file current (`docs/status/<pkg>.md`): sessions are
   resumed from it. A decision file (`docs/decisions/<pkg>-<topic>.md`) when you chose between real

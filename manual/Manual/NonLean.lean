@@ -2489,6 +2489,13 @@ file := "Test-data"
   and checked by `LeanTests/R6B5aHit.lean`. Why not Lean: A table of digests read by a Lean test.
   Licence: Apache-2.0.
 
+: `tests/art/hashes.txt` (fixture)
+
+  The SHA-256 of every picture `ideil-art` draws (the Welcome mark, the ten icon-set images, both
+  disk-image backgrounds and the drawn file icons), written by `ideil-art check --record` and read
+  by `ideil-art check` (the `art-sync` stage). Why not Lean: A table of digests read by a Lean
+  program. Licence: Apache-2.0.
+
 : `tests/th/frame-digests.txt` (fixture)
 
   The digests of every preset's frame of every sample scene in the GUI with and without pixel

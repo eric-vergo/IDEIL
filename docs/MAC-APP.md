@@ -43,13 +43,13 @@ dates, and the compressed chunks follow from those bytes. Finder's own rendering
 picture's fit, the label colours in Light and Dark appearance, whether the window's content is the full
 640 x 400 points) is checked by eye by the owner, since no tool or test opens a Finder window.
 
-The background is drawn by `scripts/dmg-art.py` at 640 x 400 points, once at 1 and once at 2 pixels per
-point, with the version and the architecture as arguments, from `scripts/mac-icon.py`'s settings;
-`mac/dmg-background.png` and `@2x` are its default render for the current version, and `--check` (the
-`dmg-art-sync` stage of `scripts/qa.sh`) fails when they are not what the script draws; the build draws
-its own pair for the version it ships and joins them into the image's Retina TIFF (`tiffutil
--cathidpicheck`). Its lettering is drawn by the script (single-stroke drafting letters), so no font is
-involved. `tests/build/dmg_layout_test.py` and `tests/build/dmg_build_test.py` (the `dmg-layout` and
+The background is drawn by `ideil-art dmg DIR --version V --arch A` (IdeilArt/Dmg.lean, with PILean) at
+640 x 400 points, once at 1 and once at 2 pixels per point, in the app icon's colours; nothing of it is
+committed. The `art-sync` stage of `scripts/qa.sh` (`ideil-art check`) compares the SHA-256 of both
+renders, of the icon and of the Welcome mark with `tests/art/hashes.txt` and checks the label plates'
+contrast (4.5:1 at least) and glyph coverage; the build joins the pair into the image's Retina TIFF
+(`tiffutil -cathidpicheck`). Its lettering is drawn by the program (single-stroke drafting letters), so
+no font is involved. `tests/build/dmg_layout_test.py` and `tests/build/dmg_build_test.py` (the `dmg-layout` and
 `dmg-build` stages) test the writer, the reader and the build.
 
 ## What is inside
@@ -61,7 +61,7 @@ involved. `tests/build/dmg_layout_test.py` and `tests/build/dmg_build_test.py` (
 | `Contents/MacOS/ideil-engine-rt` | the shared-runtime worker's launcher (`c/ideil_engine_rt.c`, plain C, system libraries only, no rpath) |
 | `Contents/Frameworks/libideil_engine.dylib` | the engine library the launcher runs on the installed toolchain's shared runtime, after the supervisor checked that runtime against the hashes compiled into the app (`docs/decisions/WP7-EN9-shared-runtime-worker.md`) |
 | `Contents/Frameworks/libideil_vbp.dylib` | the blueprint site generator (verso-blueprint's `vbp` from the owner's forks at the revisions `generator/lake-manifest.json` pins), built offline by `scripts/generator-build.sh` and run by `ideil-engine-rt` after the same runtime check |
-| `Contents/Resources/IDEiL.icns`, `logo.png` | `mac/IDEiL.icns` (`CFBundleIconFile`) and `mac/logo.png` (the Welcome page's mark and the manual's logo), both drawn by `scripts/mac-icon.py` (a turnstile in a gold gradient on a teal-to-navy tile; the values are `IDEIL_BACKGROUND` and `IDEIL_TURNSTILE` in the script); `--check` (the `icon-sync` stage) fails when the committed files are not what the script draws |
+| `Contents/Resources/IDEiL.icns`, `logo.png`, `file-icons.bin` | drawn by `ideil-art` from Lean values (IdeilArt/, with PILean; a turnstile in a gold gradient on a teal-to-navy tile): the icon set (`ideil-art iconset`, joined by `iconutil`; `CFBundleIconFile`), the Welcome page's mark and the manual's logo (`.lake/build/art/logo.png`) and the drawn file icons the Explorer, tabs and breadcrumbs show (`.lake/build/art/file-icons.bin`); `art-sync` fails when a picture is not what `tests/art/hashes.txt` records |
 | `Contents/Resources/codicon.ttf` | `vendor/codicons/codicon.ttf` (CC BY 4.0), the pixel chrome's icons |
 | `Contents/Resources/katex/` | KaTeX 0.19.1's fonts (OFL 1.1) and KaTeX's MIT licence, which also covers the KaTeX-derived layout LeAnTeX compiles into the app; the formulas are laid out in Lean by LeAnTeX, so no KaTeX page, script or style sheet is shipped |
 | `Contents/Resources/licenses/` | `vendor/licenses/`: the licence texts of IDEiL and of every third-party component in the bundle, with its index |
