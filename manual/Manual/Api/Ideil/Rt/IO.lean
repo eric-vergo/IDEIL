@@ -42,6 +42,10 @@ tag := "api-Ideil.Rt.IO-types"
 
 {apiDecl Ideil.Rt.IO.ControlRead}
 
+{apiDecl Ideil.Rt.IO.UserRefusal}
+
+{apiDecl Ideil.Rt.IO.UserRead}
+
 {apiDecl Ideil.Rt.IO.Stdio}
 
 {apiDecl Ideil.Rt.IO.SpawnQos}
@@ -113,6 +117,8 @@ tag := "api-Ideil.Rt.IO-defs"
 
 {apiDecl Ideil.Rt.IO.Fd.openNoFollow}
 
+{apiDecl Ideil.Rt.IO.Fd.openUser}
+
 {apiDecl Ideil.Rt.IO.Fd.close}
 
 {apiDecl Ideil.Rt.IO.Fd.readSome}
@@ -141,21 +147,31 @@ tag := "api-Ideil.Rt.IO-defs"
 
 {apiDecl Ideil.Rt.IO.withFd}
 
-{apiDecl Ideil.Rt.IO.readBytes}
-
 {apiDecl Ideil.Rt.IO.firstInvalidUtf8}
 
 {apiDecl Ideil.Rt.IO.decodeUtf8}
 
 {apiDecl Ideil.Rt.IO.decodeLossy}
 
-{apiDecl Ideil.Rt.IO.readFile}
-
 {apiDecl Ideil.Rt.IO.controlFileMax}
+
+{apiDecl Ideil.Rt.IO.readCapped}
 
 {apiDecl Ideil.Rt.IO.readControl}
 
 {apiDecl Ideil.Rt.IO.readControlText}
+
+{apiDecl Ideil.Rt.IO.userFileMax}
+
+{apiDecl Ideil.Rt.IO.mibText}
+
+{apiDecl Ideil.Rt.IO.UserRefusal.text}
+
+{apiDecl Ideil.Rt.IO.readUser}
+
+{apiDecl Ideil.Rt.IO.readBytes}
+
+{apiDecl Ideil.Rt.IO.readFile}
 
 {apiDecl Ideil.Rt.IO.writeBytes}
 

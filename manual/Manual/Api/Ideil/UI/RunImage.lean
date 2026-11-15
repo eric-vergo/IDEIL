@@ -54,6 +54,14 @@ tag := "api-Ideil.UI.RunImage-defs"
 
 {apiDecl Ideil.UI.State.openImageDoc}
 
+{apiDecl Ideil.UI.State.checkingImageDoc}
+
+{apiDecl Ideil.UI.State.openImageChecking}
+
+{apiDecl Ideil.UI.State.checkingIndex}
+
+{apiDecl Ideil.UI.State.imageProbedMsg}
+
 {apiDecl Ideil.UI.State.imageAct}
 
 {apiDecl Ideil.UI.State.imageKey}

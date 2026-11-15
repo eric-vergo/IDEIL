@@ -691,3 +691,4 @@ pending	Window > Zoom (the menu item, the title row's double click, the green bu
 pending	The frame a live resize leaves on screen looks exactly like the ordinary frame of that size	arch-gui-resize
 pending	Pane edges stay or follow the window's bottom by points while the window is resized	outline
 pending	PILean figures on a blueprint site	blueprint-navigation
+pending	A file that is not an ordinary file never makes the window wait	status-bar

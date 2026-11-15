@@ -123,6 +123,8 @@ tag := "api-Ideil.Project.BuildVerify-defs"
 
 {apiDecl Ideil.Project.BuildVerify.editorProblems}
 
+{apiDecl Ideil.Project.BuildVerify.programMax}
+
 {apiDecl Ideil.Project.BuildVerify.entryOf}
 
 {apiDecl Ideil.Project.BuildVerify.walk}

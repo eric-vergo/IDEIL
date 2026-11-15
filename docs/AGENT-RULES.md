@@ -44,7 +44,7 @@ A Lean 4 IDE written in Lean 4 (toolchain in `lean-toolchain`), for macOS today.
 | Third-party code and licences | `docs/THIRD-PARTY.md`, `vendor/licenses/` |
 | Known bugs | `docs/qa/BUGS.md` |
 | Security of IDEiL's own code | `docs/research/round7/SECURITY.md`, `HARDENING.md` |
-| Reviews and QA passes | `docs/review/round7/README.md`, `docs/qa/round8/passes/README.md` |
+| Reviews and QA passes | `docs/review/round7/README.md`, `docs/review/round8/README.md`, `docs/qa/round8/passes/README.md` |
 | Why something is the way it is | `docs/decisions/*.md` |
 | Test projects and their recipe | `docs/PLAN-6.md` "Test projects" |
 
