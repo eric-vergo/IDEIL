@@ -12,7 +12,8 @@ The caches a frame brings up to the text after an edit, by the change since thei
 (the highlight cache's lexer states, the math spans, the scan for invisible characters;
 `Ideil.Core.LineLog`), must hold what a scan of the whole text from nothing gives.
 
-* `edit-caches`: a Lean document, then a stream of operations through the reducer (text typed at
+* `edit-caches`: a Lean document (with lines longer than the lexer reads, ASCII and not), then a
+  stream of operations through the reducer (text typed at
   a position, a line break, a deleted range, undo and redo, a frame at a scroll position, several
   edits between two frames); after each frame the lexer states of the valid lines equal
   `Scan.Cache.build`'s, the math spans and display lines of the scanned lines equal a fresh math
@@ -33,11 +34,14 @@ open Ideil.Core Ideil.Lang Ideil.UI
 open LeanTests.Fuzz
 
 /-- Texts typed by the operations and the document's first lines: comments, strings, math,
-invisible and bidirectional characters, line breaks. -/
+invisible and bidirectional characters, line breaks, and runs longer than the lexer reads
+(`Text.tokenLimit`), ASCII and not, so that lines are cut by both of the buffer's paths
+(`Text.splitAtCol`). -/
 private def toks : Array String :=
   chars "$\\()[]`-/!*\"' a{}" ++
     #["\n", "\n", "$$", "\\[", "\\]", "/--", "/-", "-/", "--", "```", "def x := 1", "​",
-      "‮", "theorem", "-- $x^2$ ", "/-- $$\\sum$$ -/"]
+      "‮", "theorem", "-- $x^2$ ", "/-- $$\\sum$$ -/",
+      String.ofList (List.replicate 21000 'a'), String.ofList (List.replicate 10500 'α') ++ "∀ ‮x"]
 
 /-- The first failed comparison of the caches of `s`'s active tab with fresh ones. -/
 private def cachesBad (s : State) : Option String := Id.run do
