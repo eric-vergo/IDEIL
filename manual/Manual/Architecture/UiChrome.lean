@@ -135,7 +135,13 @@ Code's default, `editor.scrollbar.scrollByPage` off; `Scrollbar.jump` is the cel
 sliders drawn over the overlays (a hover, the completion list, the key reference) are the same
 (`PxScroll.Overlay`, `overlaySliders`, `setOverlay`, `overlayEvents`), held by
 `State.scrollbarMousePt`, `State.sbGrabPt?` and `State.overlayDrag?`; cell events keep the cell
-rules. A press on a row of a list the wheel scrolled selects it without moving the list
+rules. The lists that draw their own slider over their right edge (the quick pick, the Library page
+and the theme designer's list) share one model in points, {name}`Ideil.UI.ListSlider`: the thumb's
+height and offset, the drag's and the press's arithmetic and the painter (the thumb in
+`scrollbarSlider.background`, `.hoverBackground` under the pointer, `.activeBackground` while
+dragged, translucent, drawn while the pointer is over the list or the thumb is dragged); each
+surface gives it its content height, view and position in points and takes its position back
+(`setOverlay`), and the point pass above drags it like the others. A press on a row of a list the wheel scrolled selects it without moving the list
 (`State.panelSelect` and `PanelState.setSel` keep the wheel's view while the selected row is drawn;
 `PanelState.select` drops it; the theme designer's list keeps it with `State.holdListView`). A press
 on the
@@ -477,7 +483,7 @@ tag := "arch-ui-chrome-modules"
   meet; the frame's operations and the status bar.
 
 : {api}`Ideil.UI.PxTitle`, {api}`Ideil.UI.PxSide`, {api}`Ideil.UI.PxTabs`, {api}`Ideil.UI.PxCrumbs`,
-  {api}`Ideil.UI.PxGutter`, {api}`Ideil.UI.PxScroll`
+  {api}`Ideil.UI.PxGutter`, {api}`Ideil.UI.PxScroll`, {api}`Ideil.UI.ListSlider`
 
   The window frame's surfaces.
 

@@ -41,6 +41,8 @@ tag := "api-Ideil.UI.PxLibrary-defs"
 
 {apiDecl Ideil.UI.PxLibrary.scrollH}
 
+{apiDecl Ideil.UI.PxLibrary.slider?}
+
 {apiDecl Ideil.UI.PxLibrary.placed}
 
 {apiDecl Ideil.UI.PxLibrary.buttons}

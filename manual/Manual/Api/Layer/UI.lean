@@ -50,6 +50,7 @@ import Manual.Api.Ideil.UI.Layout.SplitView
 import Manual.Api.Ideil.UI.LexAhead
 import Manual.Api.Ideil.UI.Library
 import Manual.Api.Ideil.UI.LibraryState
+import Manual.Api.Ideil.UI.ListSlider
 import Manual.Api.Ideil.UI.Markdown
 import Manual.Api.Ideil.UI.MarkdownState
 import Manual.Api.Ideil.UI.MathView
@@ -295,6 +296,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.Library"}[`Ideil.UI.Library`] — The Library tab
 * {ref "api-Ideil.UI.LibraryState"}[`Ideil.UI.LibraryState`] — The Library: its catalogue, what is
   downloaded, and the reducer's view of them
+* {ref "api-Ideil.UI.ListSlider"}[`Ideil.UI.ListSlider`] — The overlay slider of a list in points
 * {ref "api-Ideil.UI.Markdown"}[`Ideil.UI.Markdown`] — Markdown rendering
 * {ref "api-Ideil.UI.MarkdownState"}[`Ideil.UI.MarkdownState`] — Markdown preview tab state
 * {ref "api-Ideil.UI.MathView"}[`Ideil.UI.MathView`] — Rendered math: hovers, targets and counts
@@ -602,6 +604,8 @@ modules, with the title of each module's docstring:
 
 {include 1 Manual.Api.Ideil.UI.LibraryState}
 
+{include 1 Manual.Api.Ideil.UI.ListSlider}
+
 {include 1 Manual.Api.Ideil.UI.Markdown}
 
 {include 1 Manual.Api.Ideil.UI.MarkdownState}
@@ -851,6 +855,7 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.State.Problems}
 
 {include 1 Manual.Api.Ideil.UI.State.Record}
+
 
 {include 1 Manual.Api.Ideil.UI.State.TabStrip}
 

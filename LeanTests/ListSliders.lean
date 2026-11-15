@@ -83,10 +83,12 @@ def allViolations (f : Formulas) : Array String :=
 /-- The planted faults: a thumb that never reaches the bottom, one that moves against the
 position, one that cannot be inverted (a drag never lands where the thumb is drawn). -/
 def planted : List (String × Formulas) :=
-  [("never reaches the bottom", { real with off := fun room mx pos => min pos mx * room / (mx + 1) }),
+  [("never reaches the bottom",
+     { real with off := fun room mx pos => min pos mx * room / (mx + 1) }),
    ("moves against the position",
      { real with off := fun room mx pos => (mx - min pos mx) * room / max mx 1 }),
-   ("cannot be inverted", { real with at_ := fun room mx t => min mx (min t room * mx / max room 1 + 3) }),
+   ("cannot be inverted",
+     { real with at_ := fun room mx t => min mx (min t room * mx / max room 1 + 3) }),
    ("shorter than the smallest thumb", { real with len := fun trackH c v => trackH * v / c })]
 
 /-- The model's checks on `ListSlider.of?` and the press. -/
@@ -123,14 +125,15 @@ def model (check : Check) : IO Unit := do
   for y in [view.y:view.y + view.h] do
     let (p, grab) := sl.press y
     if sl.onThumb y then
-      if p != sl.pos || grab != y - sl.thumb.y then bad := bad2.push s!"y {y}: on the thumb {p} {grab}"
+      if p != sl.pos || grab != y - sl.thumb.y then
+        bad2 := bad2.push s!"y {y}: on the thumb {p} {grab}"
     else
       -- centred: the thumb's centre within 1 point of the press, clamped to where it can be
       let t := view.y + ListSlider.thumbOff sl.room sl.mx p
       let want := max (view.y + sl.thumb.h / 2) (min y (view.y + sl.room + sl.thumb.h / 2))
       let got := t + sl.thumb.h / 2
       if (got : Int) - want > 1 || (want : Int) - got > 1 || grab ≥ sl.thumb.h then
-        bad := bad2.push s!"y {y}: centre {got} want {want} grab {grab}"
+        bad2 := bad2.push s!"y {y}: centre {got} want {want} grab {grab}"
   check "list slider model: a press on the thumb holds it, one off it centres the thumb on the \
     press (within 1 point) and holds it" bad2.isEmpty s!"{bad2.extract 0 3}"
 
@@ -252,7 +255,8 @@ def designerSurface (check : Check) : IO Unit := do
               ThemeEditor.listTop s rg * ThemeEditor.listRowPt s + ThemeEditor.listSub s rg)
     "theme.slider" "theme.slider.track"
   -- a window tall enough for the whole page shows none
-  let tall := ThPixel.feedG (ThPixel.openAt 1440 3000 .dark2026) [.key (.char (Char.ofNat (49 + i)))]
+  let tall := ThPixel.feedG (ThPixel.openAt 1440 3000 .dark2026)
+    [.key (.char (Char.ofNat (49 + i)))]
   check "list slider theme designer: no slider while every row fits" (
     (slider tall).isNone && !(PxThemeEd.targets tall).any (·.1.startsWith "theme.slider"))
     s!"{(slider tall).map (·.mx)}"
