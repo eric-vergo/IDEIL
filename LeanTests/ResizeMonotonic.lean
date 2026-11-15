@@ -55,7 +55,9 @@ def run (check : Check) : IO Unit := do
     ("the OUTLINE section at its automatic height, many symbols", fun h => OutlineSash.state h 40),
     ("the OUTLINE section at its automatic height, three symbols", fun h => OutlineSash.state h 3),
     ("the OUTLINE section's height set by its sash",
-      fun h => let s := OutlineSash.state h 40; { s with prefs := { s.prefs with outlinePt := 157 } }),
+      fun h =>
+        let s := OutlineSash.state h 40
+        { s with prefs := { s.prefs with outlinePt := 157 } }),
     ("the panel open", fun h => withPanel (OutlineSash.state h 40))]
   for (name, mk) in cases do
     let r := firstBack mk 560 1300

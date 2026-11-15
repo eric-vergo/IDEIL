@@ -162,24 +162,31 @@ whose content is a scaled copy drawn for another size (the scale the text patche
 sharpness), and pane edges that move against the drag or away from where the layout puts them; and
 two more that a crop instead of a scale would show: chrome pinned to the window's bottom-left and
 top-right corners found away from its corner (a frame drawn for another size), and content lost (an
-empty or half-drawn frame); each frame is lined up with the live frame the app had last drawn, so a
+empty or half-drawn frame); a near-black strip along an edge (a part of the window no frame covers);
+and a weight shift (the frame a resize left on screen compared with the ordinary frame of that size
+shown after it, over edge and flat pixels: text drawn bolder or a colour converted differently);
+each frame is lined up with the live frame the app had last drawn, so a
 frame whose window size is not the size the app drew for shows as such. Over many drags
 (`--aggregate`) it gives per drag kind the share of drags, frames and display time affected, the
 longest burst, the factors the affected frames cluster with, and the number of clean drags a fix
 must show. The drag follows a motion profile (constant, ramps, steps, stop-and-go, sine, a seeded
-random walk), and the display's configuration is recorded with every recording; recordings from
+random walk) or is one of AppKit's animated resizes chosen in the menu bar (Window > Zoom, View >
+Enter / Exit Full Screen; the frames of full screen's own snapshot animation are counted apart), and
+the display's configuration is recorded with every recording; recordings from
 different displays are not compared. `tests/tools/layerdump` is a test-only probe, loaded into a
 test run with `DYLD_INSERT_LIBRARIES`, that writes the window's view and layer tree with the
 properties that decide how it resizes. The baseline and its reading are in
 `docs/qa/round8/flicker/BASELINE.md`, the fix and its measurement in
 `docs/qa/round8/flicker/RESULT.md`. Two checks keep it: `tests/gui/flicker_check.sh`, in the
 acceptance's locked tail, drags the product's window edge eighteen times (one Lean file, then two
-editor groups) and requires not one affected frame, with two drags of the old swapped present
+editor groups), its left and top edges and other corners five times, and zooms the window out and
+back, and requires not one affected frame, with two drags of the old swapped present
 (`IDEIL_GUI_LIVE=swap`) that must show the flicker, so a blind instrument cannot pass; without a
 display or the Screen Recording permission its row is `SKIPPED` with the reason.
 `tests/gui/live_present_check.sh` (the `live_present` flow of gui-smoke, hidden) checks in the app's
 log that every live frame of an in-process live resize is presented in the window's transaction and
-that the layer goes after the drag.
+that the layer goes after the drag, and that a zoom performed from the run loop, as a menu item
+chosen through Accessibility is, draws live frames too.
 
 # Measuring Against VS Code
 %%%

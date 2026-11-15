@@ -556,8 +556,8 @@ pixel chrome the composed window with the theme designer's preview embedded, and
 the pointer rested). -/
 def screenOf (st : State) (l : Layout := layout st) : Screen := Draw.frame st l
 
-/-- The shell last drawn, while the step's event poll or the idle wait runs (a live frame lays it out
-again). -/
+/-- The shell last drawn, while the step's event poll or the idle wait runs (a live frame lays it
+out again). -/
 initialize liveShown : IO.Ref (Option Shell) ← IO.mkRef none
 /-- Whether the next step polls the window system's events: after a drawn frame, a held background
 frame or an idle wait that an event ended. An idle wait that timed out saw an empty queue, so the

@@ -235,8 +235,11 @@ composed grid, the reducer's pure resize, `prepareFrame`), draws it whole and mo
 it reads no input, runs no reducer step, no command and no engine poll, and keeps nothing but the
 web views' positions, so the same step, once the poll returns, handles the real resize and draws
 its frame at the new size, repainting everything. A nested resize during a live frame is ignored.
-The same path serves the green button's zoom animation. `IDEIL_GUI_LIVE=off` restores the old
-behaviour.
+The same path serves AppKit's other resizes: the zoom animation (Window > Zoom, the title row's
+double click, the green button) and entering and leaving full screen. A menu item chosen through
+Accessibility, as the menu bar's own items can be, is performed where the run loop next runs,
+mostly in the idle wait (`Backend.idle`), so the idle wait serves live frames as the poll does,
+with the state last drawn. `IDEIL_GUI_LIVE=off` restores the old behaviour.
 
 A live frame is not swapped. A swap of the GL view's surface reaches the screen at once, while
 AppKit shows the window's new size with its Core Animation transaction one to three refreshes later,
@@ -247,7 +250,10 @@ layer over the GL view's own contents and under the web views, inside the transa
 the window's new size, so the frame and the size reach the screen together; the layer is pinned to
 the top-left, so a mismatch could only crop, never scale. The window server shows a surface's pixels
 as they are when it composes, and a commit can take several refreshes to get there, so every live
-frame gets a new surface of its size that is never drawn again. Once the loop has swapped a frame
+frame gets a new surface of its size that is never drawn again. The surface's alpha is set to 1
+after the copy: blending leaves it below 1 at anti-aliased edges, and the window server composites a
+layer's contents as premultiplied over what lies below, which drew text and icons bolder while the
+layer was shown; the GL surface itself is opaque. Once the loop has swapped a frame
 after the resize and it is on screen, the layer and its surfaces go and the GL view shows the loop's
 frames again. `IDEIL_GUI_LIVE=swap` swaps live frames as before (the control the flicker check
 compares with). The measurements are in `docs/qa/round8/flicker/RESULT.md`.

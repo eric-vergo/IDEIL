@@ -98,3 +98,32 @@ present) of which at least one must be affected, so a blind instrument fails; `S
 display or the Screen Recording permission. `tests/gui/live_present_check.sh` (gui-smoke's `live_present`,
 hidden): every live frame of an in-process live resize logs `p=layer`, the layer is dropped after the drag,
 and the control logs `p=swap`.
+
+## The residue the independent check found (R8-I2b)
+
+**Text bolder while the layer is shown (R8-QAI2-01).** The cause was alpha, not colour: raylib blends
+with the alpha channel too, so the composed frame's alpha is below 1 at every anti-aliased edge, and the
+window server composites a layer's IOSurface contents as premultiplied over what lies below it (the GL
+surface's last frame), which brightened exactly the edge pixels; the GL surface itself is opaque, so its
+alpha is ignored. Measured with the flicker measure's weight-shift symptom (each frame at the final
+size before the layer is dropped against the ordinary frame after it): before, 10 of 12 drags with 4-6
+such frames, mean difference over edge pixels 6.3 levels of 255 and over flat pixels 0.02; with the
+surface's alpha set to 1 after the copy (a colour-masked clear, four lines of GL in
+`c/ideil_gui_livelayer.m`), 12 of 12 drags with none, edge and flat differences 0.0. Tagging the surface
+or the layer with a colour space, the QA pass's first suspect, was not needed (flat colours were already
+equal) and was not added. Alternatives not taken: an IOSurface format without alpha (Core Animation's
+handling of it is not documented for layer contents), drawing with a separate alpha blend function in
+raylib (touches every draw call).
+
+**Zoom and full screen stretched (R8-QAI2-02).** The zoom animation already ran through the live-frame
+path when its click came through the event poll (the in-process hook showed live frames inside it). A
+menu item chosen through Accessibility, as the instrument chooses Window > Zoom, is performed where the
+main run loop next runs, which is mostly the loop's idle wait, and there a size change only woke the
+loop: about 20 frames of the old frame stretched, and five after entering full screen. The idle wait now
+serves live frames as the poll does (`c/ideil_gui_idle.m` marks it, `IdeilGui.Loop.present` lays out
+the state last drawn there, and asks the next step to poll and repaint): ten zooms each way and full
+screen in and out, none stretched. Full screen's own animation (the system's crossfade of a snapshot
+before and one after) is the system's, as in every app; its "after" snapshot is now the frame drawn for
+the full-screen size. Alternatives not taken: observing the window's frame during the animation from a
+notification (the size callback already fires at every step), disabling the animation (unlike any macOS
+app).
