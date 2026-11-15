@@ -6,9 +6,15 @@
 # bar of docs/qa/round8/flicker/RESULT.md: not one affected frame (a text jump, a stretched frame, a pane
 # edge off its place, a corner patch off its corner, content lost, a near-black strip along an edge, a
 # weight shift: the frame a resize left on screen unlike the ordinary frame of that size).
-#   bash tests/gui/flicker_check.sh [<binary>]   (default dist/IDEiL.app/Contents/MacOS/IDEiL, the product)
+#   bash tests/gui/flicker_check.sh <binary>     IDEiL's executable: a build, the test bundle's or one under
+#                                                /tmp (`mac-drive.sh buildpath`); there is no default, and
+#                                                the owner's dist/ product bundle is refused (copy it to
+#                                                /tmp first)
 #   bash tests/gui/flicker_check.sh --can-run    exit 0 when a display and the Screen Recording permission
 #                                                are there; else print `flicker: SKIPPED (<why>)`, exit 3
+#   bash tests/gui/flicker_check.sh --selftest   the binary guard: no argument, the main checkout's dist/
+#                                                product, an installed app and a home-folder path refused
+#                                                before anything runs; a build and a /tmp copy accepted
 # The set: the six drag kinds (right edge, bottom edge, corner; 300 and 1500 points a second) twice with
 # one Lean file and the side bar, once with a split, the panel and the side bar; the left and top edges
 # and the other three corners once each (the window placed at 600 400); Window > Zoom chosen in the menu
@@ -31,7 +37,31 @@ can_run() {
   return 0
 }
 [ "${1:-}" = --can-run ] && { can_run; exit $?; }
-bin="${1:-dist/IDEiL.app/Contents/MacOS/IDEiL}"
+# selftest: the guard below, on paths that must be refused (status 2, nothing run: none, the main
+# checkout's dist/ product, installed apps, files elsewhere in the home folder) and paths it accepts.
+selftest() {
+  local t fails=0 o main; t="$(mktemp -d /tmp/ideil-flicker-guard.XXXXXX)"
+  main="$(git -C "$root" worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')"
+  mkdir -p "$t/IDEiL.app/Contents/MacOS" "$t/Applications/IDEiL.app/Contents/MacOS"
+  : >"$t/IDEiL.app/Contents/MacOS/IDEiL"; : >"$t/Applications/IDEiL.app/Contents/MacOS/IDEiL"
+  chmod +x "$t/IDEiL.app/Contents/MacOS/IDEiL" "$t/Applications/IDEiL.app/Contents/MacOS/IDEiL"
+  for p in "" "${main:-$root}/dist/IDEiL.app/Contents/MacOS/IDEiL" "$t/Applications/IDEiL.app/Contents/MacOS/IDEiL" \
+      "/Applications/IDEiL.app/Contents/MacOS/IDEiL" "$HOME/Desktop/IDEiL" "${main:-$root}/scripts/env.sh"; do
+    o="$(bash "$0" "$p" 2>&1)"; st=$?
+    if [ $st = 2 ] && printf '%s' "$o" | grep -q REFUSED; then echo "  refused as wanted: '${p}'"
+    else echo "FAIL: '${p}' not refused (status $st): $o"; fails=$((fails+1)); fi
+  done
+  for p in "$t/IDEiL.app/Contents/MacOS/IDEiL" "$root/.lake/build/bin/ideil-gui"; do
+    [ -e "$p" ] || continue
+    if bash scripts/mac-drive.sh buildpath "$p" >/dev/null 2>&1; then echo "  accepted as wanted: $p"
+    else echo "FAIL: $p refused"; fails=$((fails+1)); fi
+  done
+  rm -rf "$t"
+  [ $fails = 0 ] && echo "flicker guard selftest: PASS" || { echo "flicker guard selftest: FAIL ($fails)"; return 1; }
+}
+[ "${1:-}" = --selftest ] && { selftest; exit $?; }
+[ $# -ge 1 ] || { echo "flicker: REFUSED (name the binary: a build, the test bundle or a /tmp copy; no default)"; exit 2; }
+bin="$(bash scripts/mac-drive.sh buildpath "$1" 2>&1)" || { echo "flicker: $bin"; exit 2; }
 [ -x "$bin" ] || { echo "flicker: FAIL (no executable $bin)"; exit 1; }
 can_run || exit 3
 out="$(mktemp -d /tmp/ideil-flicker-check.XXXXXX)"

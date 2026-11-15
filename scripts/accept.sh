@@ -398,7 +398,8 @@ if [ "$built" = 1 ] && [ -z "${bundle_bad:-}" ]; then
   # the resize flicker on the product: real drags recorded on the display (it needs the display and
   # the Screen Recording permission; without them a SKIPPED row says which)
   if want flicker && ! reused flicker; then
-    if fl="$(bash tests/gui/flicker_check.sh --can-run)"; then tjob flicker "bash tests/gui/flicker_check.sh dist/IDEiL.app/Contents/MacOS/IDEiL"
+    # on a /tmp clone of the product bundle accept.sh built: the check runs no bundle in dist/
+    if fl="$(bash tests/gui/flicker_check.sh --can-run)"; then tjob flicker "fa=\$(mktemp -d /tmp/ideil-accept-flicker.XXXXXX) && cp -c -R dist/IDEiL.app \"\$fa/IDEiL.app\" && bash tests/gui/flicker_check.sh \"\$fa/IDEiL.app/Contents/MacOS/IDEiL\"; r=\$?; rm -rf \"\$fa\"; exit \$r"
     else skip "$(sed -n 's/^flicker: SKIPPED (\(.*\))$/\1/p' <<<"$fl")" flicker; fi
   fi
 fi
