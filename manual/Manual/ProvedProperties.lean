@@ -416,23 +416,23 @@ parts are the line's characters before the column and from the column on.
 
 {docstring IdeilProofs.Core.Text.go₂_ascii}
 
-{apiSource "proofs/IdeilProofs/Core/Text.lean" 76}
+{apiSource "proofs/IdeilProofs/Core/Text.lean" 75}
 
 {docstring IdeilProofs.Core.Text.go₁_ascii}
 
-{apiSource "proofs/IdeilProofs/Core/Text.lean" 97}
+{apiSource "proofs/IdeilProofs/Core/Text.lean" 96}
 
 {docstring IdeilProofs.Core.Text.ascii_of}
 
-{apiSource "proofs/IdeilProofs/Core/Text.lean" 106}
+{apiSource "proofs/IdeilProofs/Core/Text.lean" 105}
 
 {docstring IdeilProofs.Core.Text.extract_prefix}
 
-{apiSource "proofs/IdeilProofs/Core/Text.lean" 120}
+{apiSource "proofs/IdeilProofs/Core/Text.lean" 119}
 
 {docstring IdeilProofs.Core.Text.extract_suffix}
 
-{apiSource "proofs/IdeilProofs/Core/Text.lean" 139}
+{apiSource "proofs/IdeilProofs/Core/Text.lean" 138}
 
 {docstring IdeilProofs.Core.Text.splitAtCol_eq}
 
