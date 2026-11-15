@@ -2337,6 +2337,18 @@ tag := "non-lean-test-data"
 file := "Test-data"
 %%%
 
+: `tests/gui/smoke-flows.list` (data)
+
+  The flows `scripts/gui-smoke.sh` runs by default, one per line; union-merged, checked by
+  `scripts/gen-registry.py`. Why not Lean: A plain list read by a shell script. Licence:
+  Apache-2.0.
+
+: `tests/gui/t1b-flows.list` (data)
+
+  The flows `tests/gui/t1b.sh` runs when none is named, one per line; union-merged, checked by
+  `scripts/gen-registry.py`. Why not Lean: A plain list read by a shell script. Licence:
+  Apache-2.0.
+
 : `tests/parity/vscode/pins.txt` (data)
 
   The pinned VS Code version, commit, download URL, SHA-256 and size, and the lean4 extension's,
