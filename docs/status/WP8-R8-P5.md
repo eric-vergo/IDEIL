@@ -24,13 +24,21 @@ Part A (PILean), then Part B (LeAnTeX).
   system appearance, the Lean code blocks of the blueprint's "Lean code for ..." panels are drawn dark on
   dark (fork-side styling; forks out of scope).
 
-## Part A: PILean graph layout
+## Part A: PILean graph layout (landed on PILean `main`, `db28dcc`)
 
-Not started.
+Nested clusters with straight sides (border nodes, contiguous constrained ordering, shared border
+variables in the coordinate simplex, group compaction of layers), checks `clusterProblems` and
+`clearanceProblems`, edges straight through dummy bands with ordered horizontal runs in gaps,
+tie swaps in transposition, partial pricing in the coordinate simplex, DOT reader and writer
+(`layoutDot`), quality report `--graph-quality` with bounds in `lake test` (1,200 checks hold).
+Measurements against `dot` in PILean's `docs/DESIGN.md`.
 
-## Part B: LeAnTeX
+## Part B: LeAnTeX (pushed to LeAnTeX `main`, `b5bf344`; IDEiL's pin not moved)
 
-Not started.
+Bibliographies; lists after a heading (`\@nbitem`); `\addpenalty` with `\prevdepth`;
+`--show-vlist`; ten fresh documents (0 of 10 agree, 212 of 398 lines); counter recorder fixed for
+amsmath documents. 49 of 74 documents agree (47 of the original 61, 2 of 3 bibliography
+documents); math parity 11,885 of 11,885 (committed corpus).
 
 ## Defaults taken, pending the owner's review
 
