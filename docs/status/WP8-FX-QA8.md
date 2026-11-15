@@ -1,0 +1,52 @@
+# WP8-FX-QA8: the QA pass's defects and the trust audit
+
+Seat O1, worktree `/Users/eric/Github/IDEIL-wt-r8-fxqa8`, branch `wt-r8-fxqa8`, from main `d8016c95`. The pass:
+`docs/qa/round8/passes/PASS-QA-R8.md`.
+
+## State
+
+| Item | State |
+|---|---|
+| A1 R8-QAR8-01 verdicts per document, every positive display | done on the branch; table below |
+| A2 R8-QAR8-02 project TeX macros (`\let`, own name, argument count) | done; PNT copy: 6,899 formulas, 6 rejected with the macros, 107 without |
+| A3 R8-QAR8-03 smart case and lowercase letters that fold | done |
+| A4 R8-QAR8-04 the guide with the status bar hidden | pending |
+| A5 `mac-drive.sh` explicit pid | done; selftest PASS |
+| B trust audit: fixture, spawn gate, fixes, guide page | in progress |
+| Gate, merge, landing | pending |
+
+## A1: every place that shows a positive verdict
+
+Each row: what it reads; whether that is per document and current; what it shows when the state is missing,
+stale or another document's; what changed.
+
+| Display | Reads | Per document, current? | Missing / stale / other document | Change |
+|---|---|---|---|---|
+| Tab mark and hover (GUI `PxTabs`, terminal tab bar and last row) | `EditorDoc.verdict` (engine, kernel, re-check items, each with the `editGen` it was reported at), the document's diagnostics, progress line, declaration statuses | per document; current only at the reported generation | nothing reported: only the errors or warnings its diagnostics name, never a positive state; text changed since: `checking` (active) or `outdated` (`?`, `history` codicon, "Changed since its last check"); a replay pass of an earlier text: pending; a re-check rejection, refusal or failure of an earlier text: said to be of an earlier version | was: the active tab from the engine-wide items, another tab `passed` on any declaration statuses (`checked := decl?.isSome`); the QA case |
+| Tab hover's item lines | `engineLabel`, `kernelLabel`, `checkShown` | active document (the poll after a switch is made due in the same tick) | `checkShown`: unsaved and partial qualifiers | the raw check label was shown |
+| Status bar kernel and check items, their menu | `kernelLabel`/`kernelRun`, `checkShown` | active document; the bridge keeps labels per document (`Local.lastKernelLabel`, `lastCheckLabel`) | a re-check answer of an older op epoch (an edit, a restart or a return since it started) is not shown as the verdict ("check: -", or pending when a save asked again); a replay's or re-check's verdict label comes back on a return only with the result it names, for the same text; a save keeps "check: pending" with the document | were restored for another text; the answer was matched by path only; the menu showed the raw label |
+| Status bar engine item | the engine's status | active document | `✓` means idle without an engine error, never "no problems" | unchanged |
+| Gutter marks `✓` `✓✓`, the message line's "kernel verified" | declaration statuses, `EditorDoc.declFresh` | per document; a declaration counts while it ends inside the leading lines the statuses still describe | an edit, undo or redo lowers the fresh prefix; a reload clears it; a declaration below an edit has no mark until the next statuses | marks of declarations below an edit stayed |
+| Infoview "Goals accomplished" | the goals answer, checked by generation in the engine | per document | the title says `(updating…)` until fresh goals; "Waiting for Lean…" before the check reached the caret | unchanged |
+| Problems counts and the empty Problems tab | every open tab's diagnostics | per tab snapshot | the empty tab says how many open Lean files have no finished check of their current text (`State.uncheckedOpen`) | "No problems in the open files" was said with unchecked tabs |
+| Sorries status item and empty tab | `SorryState` (`scanned`, `pending`) | workspace, refreshed on save and F5 | the empty tab says it is scanning until a scan answered and while one runs | "No sorry" was said before any scan |
+| Blueprint button badge, stale label | `blueprint.freshness`, `bpAuto` | workspace, by the inputs' fingerprint on disk | no positive mark exists: fresh is shown by the absence of a badge | unchanged (no positive display) |
+| Comparator headline `✓ Solution matches` | both files' audit answers (`auditCache`, keyed by each file's text hash), their errors | per file | a Challenge with errors gives no match; a save of any other file drops the kept answers (they may name what it defined) | Challenge errors were not checked; answers of a project changed since were reused |
+| Verify This Build `matches` | the report's groups | one run, nothing kept | a match with a group not checked here (no `codesign`) names it ("matches in what was checked; not checked here: Signature", "matches, 1 not checked") | said plain "matches" |
+| Image tab `verified` | the image's record and a `manifest.json` above it, the file's SHA-256 | per tab | opening an image whose tab is open reads it again (the verdict is of the file as it is now); the verdict is self-attested by the manifest beside the image (S-28) | was computed once at the first open |
+| Library "Included with IDEiL", "In the Library: … trusted" | the catalogue, the scan of the Library folder, the trust record at the scan | Library-wide snapshot | the commit shown is the record's; "trusted" is the record at the last scan | unchanged (noted) |
+| Build panel "exit 0 … 0 errors", "up to date: nothing to build", Scratchpad `✓` | the run's exit code and output; the blueprint fingerprint; the scratch answer by request id | the run | neutral facts of that run | unchanged |
+
+Tests: `LeanTests/VerdictCurrency.lean` (the QA case through the reducer, out-of-date reports, the property over
+generated engine states, the bridge's restore, the gutter), `LeanTests/TabCheckStates.lean`,
+`LeanTests/StatusBarHidden.lean`, `LeanTests/BuildVerify.lean`, `LeanTests/B5Sorries.lean`,
+`LeanTests/F3Fixes.lean`, `LeanTests/ImageSource.lean`.
+
+## Defaults taken, pending the owner's review
+
+1. A tab whose text changed while it was not shown says `?` / "Changed since its last check" (dim), and is
+   checked when shown; VS Code has no such state (its problem decorations stay as they were).
+2. With the kernel check inline (`cpp`), "accepted by the kernel" means Lean's own kernel accepted what it was
+   given; a file that turns the kernel check off for some declarations (`debug.skipKernelTC`) is caught only by
+   the verified re-check, which is on by default.
+3. Gutter marks of declarations below an edit disappear until the next statuses arrive, rather than stay.
