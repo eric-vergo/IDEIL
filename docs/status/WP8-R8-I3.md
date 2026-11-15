@@ -1,8 +1,8 @@
 # R8-I3 + R8-I6b: less chrome; scroll bars, Outline height, banner colours, panel overflow
 
 Seat O2, round 8. Worktree `/Users/eric/Github/IDEIL-wt-r8-i3`, branch `wt-r8-i3`. Scratch `/tmp/r8-i3-*`.
-Choices: `docs/decisions/WP8-R8-I3-chrome.md`. First landing: Part A, B1 (1.7), B2 (1.6), B3(ii) (panel overflow) and
-the hidden-capture fix; B3(i) (banner keys) follows.
+Choices: `docs/decisions/WP8-R8-I3-chrome.md`. First landing: one landing with everything: Part A, B1 (1.7), B2 (1.6), B3 (1.15b) and the
+hidden-capture fix.
 
 ## Steps
 
@@ -16,7 +16,7 @@ the hidden-capture fix; B3(i) (banner keys) follows.
 | B1 (1.7) shared list slider: quick pick, Library, designer list | done (Sonnet subagent, reviewed) | `ListSliders` (planted faults caught) |
 | B3(ii) (1.15b) panel overflow menu | done | `PanelOverflow` |
 | B2 (1.6) Outline any height: a sash in points, kept folded and in the session | done | `OutlineSash` |
-| B3(i) (1.15b) `banner.*` theme keys | not started | |
+| B3(i) (1.15b) `banner.*` theme keys: slots `chrome.banner`, `chrome.bannerIcon` | done (Sonnet subagent, reviewed) | `BannerSlots` (every preset's banner 6.1 to 12.03 : 1) |
 
 ## Every status item with the bar hidden
 

@@ -71,3 +71,27 @@ the shot read the window's framebuffer, which a hidden window had not resized (t
 the live-resize hook outside the event poll). The test hook now uses the offscreen frame on any
 backing under `IDEIL_GUI_SCALE=2` (one condition removed, plain C), and `tests/gui/golden.sh` fails a
 shot with a pure black corner, naming the cause. No golden was re-recorded for it.
+
+## The owner's-list items of this batch (R8-I6b)
+
+- **1.7 list sliders**: one model, `Ideil.UI.ListSlider` (VS Code's `ScrollbarState` arithmetic: the
+  thumb at the view's share, at least 20 points, exact at both ends); the quick pick, the Library page
+  and the theme designer's list use it, and the overlay point pass takes its drag arithmetic from it.
+  A track press centres the thumb on the press (VS Code's default, `scrollByPage` off). The sliders show
+  while the pointer is over the list and do not fade (the fade timers live in the frame loop, outside
+  this batch). The colour pickers have no list to scroll. The tab strip's and the dialog's sliders keep
+  their own arithmetic (other minimums; changing them would change their frames).
+- **1.6 the OUTLINE section at any height**: a sash in points between the tree and the section
+  (`LayoutPrefs.outlinePt`, the session's `outlinePt`); the tree keeps its whole rows above it, the
+  section its whole rows under its header (the part of a row left over stays blank); each keeps a
+  header and one row; a double click gives back the automatic height (VS Code's sash double click
+  resets the panes' sizes); folding keeps the height. Without a drag the section is as before, so the
+  recorded frames change only by the sash's named target.
+- **1.15b banner keys**: two slots, `chrome.banner` (text and fill) and `chrome.bannerIcon` (the shield,
+  3:1 or the text colour). VS Code's presets do not set the keys; the generator falls back to the keys
+  VS Code defaults them to (`list.activeSelection*`), so the presets look as before. Not established:
+  VS Code's light default for `banner.background` (possibly a darkened selection). IDEiL Dark and
+  Light link `chrome.banner` to their list selection; their terminal banner now takes those colours
+  instead of the panel header's.
+- **1.15b panel overflow**: a `...` button after the last tab that fits, its menu listing the hidden
+  tabs, as VS Code's panel; the active tab always keeps its pill.
