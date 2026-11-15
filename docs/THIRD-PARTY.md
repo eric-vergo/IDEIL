@@ -506,8 +506,9 @@ here.
   `docs/decisions/WP7-BP4c-bundled-generator.md`). IDEiL runs it as a child process to write the
   generated blueprint site of a project without a Verso blueprint; it is not linked into IDEiL.
 - Source: the `eric-vergo` forks at the revisions `generator/lake-manifest.json` pins (recorded in
-  `BUILD-INPUTS.json`, key `generator`): verso-blueprint `17d45f54`, verso `ea2e2ab3`, subverso
-  `f53c070f`, and their dependencies verso-slides `b43d452d`, Illuminate `f77493ba`, MD4Lean `31907cc1`
+  `BUILD-INPUTS.json`, key `generator`): verso-blueprint `9f432f0d`, verso `ea2e2ab3`, subverso
+  `f53c070f`, and their dependencies LeAnTeX `45cae009` (the same library IDEiL links, section above),
+  verso-slides `b43d452d`, Illuminate `f77493ba`, MD4Lean `31907cc1`
   (plus ProofWidgets, lean-vir, plausible and Cli, which the workspace needs and the library does not
   link). Modifications by IDEiL: none to any source; MD4Lean's C wrapper is compiled again with
   `-ffile-prefix-map` so that no builder's path is recorded, and the objects are linked as a library.
@@ -520,6 +521,15 @@ here.
     (`Verso-Apache-2.0.txt`, `SubVerso-Apache-2.0.txt`, `Verso-Slides-Apache-2.0.txt`,
     `Illuminate-Apache-2.0.txt`).
   - MD4Lean (Jz Pan): MIT (`MD4Lean-MIT.txt`), with md4c (Martin Mitáš): MIT (`md4c-MIT.txt`).
+  - LeAnTeX: Apache 2.0, with its KaTeX-derived parts under KaTeX's MIT licence (the notices of the
+    LeAnTeX section above, which the app already ships).
+- Written into generated pages: verso-blueprint typesets formulas when a site is built and writes
+  them as inline SVG whose glyphs are outlines of New Computer Modern fonts (`NewCMMath-Book`,
+  `NewCMMath-Bold`, `NewCM10-Book`, `NewCM10-BookItalic`, `NewCM10-BoldItalic`; GUST Font License,
+  the LaTeX Project Public License with a request to rename modified versions). The generator reads
+  the font files at run time from the project's `leantex` package or the folder named by
+  `VERSO_BLUEPRINT_MATH_FONTS`. Without them the formulas are left to KaTeX in the browser, with one
+  warning. The library contains no font file.
 - Web assets compiled into the library and written into every generated site (`-verso-data/`,
   `-verso-search/`):
   - verso-blueprint's own scripts and styles (Apache 2.0, as above);

@@ -20,9 +20,10 @@ places, in this order of trust, and takes the first that has a statement for a d
 1. **The blueprint manifest** of a built Verso blueprint (in its site's `-verso-data` folder:
    `blueprint-manifest.json` names each node's Lean declarations, `blueprint-html-cache.json`
    holds its rendered statement and proof). The HTML is read back to Markdown with math
-   (`htmlToMarkdown`): paragraphs, lists, emphasis, code, web links and formulas; scripts, styles
-   and every attribute but a web link's target are dropped. The written blueprint's TeX prelude
-   is read from its front page.
+   (`htmlToMarkdown`): paragraphs, lists, emphasis, code, web links and formulas (those left to
+   KaTeX, and those typeset when the site was built, by their copyable source); scripts, styles,
+   pictures and every attribute but a web link's target are dropped. The written blueprint's TeX
+   prelude is read from its front page.
 2. **A leanblueprint folder** (`latexBlueprintAt?`): the statement environments of its TeX files
    (`CodeSiteTex.nodes`, matched to declarations by their `\lean{…}` names), with the TeX macros
    of those files as the prelude (`CodeSiteTex.prelude`). The files are those the LaTeX blueprint
@@ -502,6 +503,21 @@ def htmlToMarkdown (html : String) : String := Id.run do
         let m := CodeSiteTex.cleanMath inner
         o := o.math m (words.contains "display")
       else if !inner.trimAscii.isEmpty then o := o.add (codeSpan inner)
+      j := (tagAt cs e).map (·.2.2.2) |>.getD cs.size
+      continue
+    -- a formula typeset when the site was built: its picture and MathML are skipped (`svg`,
+    -- `math`), and its copyable source (`$…$` or `\[…\]`) is the formula
+    if !closing && name == "span" &&
+        (((attrValue? attrs "class").getD "").splitOn " ").contains "bp_math_source" then
+      let e := closingTag cs k "span"
+      let src := (textOf cs k e).trimAscii.toString
+      let (m, display) : String × Bool :=
+        if src.startsWith "\\[" && src.endsWith "\\]" then
+          (((src.drop 2).dropEnd 2).toString, true)
+        else if src.startsWith "$" && src.endsWith "$" && src.length ≥ 2 then
+          (((src.drop 1).dropEnd 1).toString, false)
+        else (src, false)
+      if !m.trimAscii.isEmpty then o := o.math (CodeSiteTex.cleanMath m) display
       j := (tagAt cs e).map (·.2.2.2) |>.getD cs.size
       continue
     if blockElements.contains name then

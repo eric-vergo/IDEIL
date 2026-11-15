@@ -477,7 +477,8 @@ nothing imported), that fingerprint, the statements' files and the generator wit
 names the first that changed. The data carries each declaration's informal statement when the
 project has one ({api}`Ideil.Project.CodeSiteStatements`), taken from the first of four sources, in
 this order of trust: a built Verso blueprint's manifest (the statement's HTML read back to Markdown
-with its formulas), a leanblueprint folder's TeX ({api}`Ideil.Project.CodeSiteTex`: the statement
+with its formulas, a formula typeset when that site was built by its copyable source), a
+leanblueprint folder's TeX ({api}`Ideil.Project.CodeSiteTex`: the statement
 environments by their `\lean{…}` names, the macros as the KaTeX prelude, the prose as Markdown;
 `\input` followed only inside the blueprint folder, real paths compared), LeanArchitect's
 `@[blueprint (statement := …)]` docstrings read from the declaration's source, and a docstring with
