@@ -104,6 +104,8 @@ tag := "api-Ideil.Project.Library-defs"
 
 {apiDecl Ideil.Project.Library.runGit}
 
+{apiDecl Ideil.Project.Library.ownGit}
+
 {apiDecl Ideil.Project.Library.guardedGit}
 
 {apiDecl Ideil.Project.Library.sizeOf}

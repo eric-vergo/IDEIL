@@ -215,7 +215,7 @@ tag := "api-Ideil.Rt.IO-defs"
 
 {apiDecl Ideil.Rt.IO.SpawnQos.code}
 
-{apiDecl Ideil.Rt.IO.spawn}
+{apiDecl Ideil.Rt.IO.spawnUngated}
 
 {apiDecl Ideil.Rt.IO.Child.tryWait}
 
@@ -235,7 +235,7 @@ tag := "api-Ideil.Rt.IO-defs"
 
 {apiDecl Ideil.Rt.IO.drainTask}
 
-{apiDecl Ideil.Rt.IO.run}
+{apiDecl Ideil.Rt.IO.runUngated}
 
 {apiDecl Ideil.Rt.IO.pgrepCmd}
 

@@ -41,4 +41,6 @@ tag := "api-Ideil.UI.State.Doc-types"
 tag := "api-Ideil.UI.State.Doc-defs"
 %%%
 
+{apiDecl Ideil.UI.EditorDoc.withText}
+
 {apiDecl Ideil.UI.EditorDoc.isUntitled}

@@ -42,6 +42,8 @@ tag := "api-Ideil.Engine.Types-types"
 
 {apiDecl Ideil.Engine.EngineStatus}
 
+{apiDecl Ideil.Engine.InputsState}
+
 {apiDecl Ideil.Engine.HoverInfo}
 
 {apiDecl Ideil.Engine.Location}

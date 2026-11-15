@@ -39,6 +39,8 @@ tag := "api-Ideil.Project.Setup-types"
 tag := "api-Ideil.Project.Setup-defs"
 %%%
 
+{apiDecl Ideil.Project.trustRecheckMs}
+
 {apiDecl Ideil.Project.runWithTimeout}
 
 {apiDecl Ideil.Project.oleanRoot}

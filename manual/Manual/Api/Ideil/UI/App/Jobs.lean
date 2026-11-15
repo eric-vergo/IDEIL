@@ -33,4 +33,6 @@ tag := "api-Ideil.UI.App.Jobs-defs"
 
 {apiDecl Ideil.UI.findLatest}
 
+{apiDecl Ideil.UI.refusedJob}
+
 {apiDecl Ideil.UI.runJob}
