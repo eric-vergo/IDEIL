@@ -19,9 +19,17 @@
 //                                   System Events `keystroke ... using {control down}` (all in a
 //                                   few microseconds) reaches the app without its modifier
 //   type <text>                  -> the text as Unicode key events (no System Events)
+//   edgedrag <x0> <y0> <pt/s> <step ms> <x1> <y1> [<x2> <y2> ...]
+//                                -> a left press at (x0, y0) (on the pid's window: its resize
+//                                   margin), drags along the waypoints at the speed, one event every
+//                                   step, and the release at the last one; mouse events only, the
+//                                   release posted on every exit path; at most 10 s and 1500 points
+//                                   from the press (mac-drive.sh edgedrag)
+//   release <x> <y>              -> a left release at (x, y) to the pinned pid, without the
+//                                   frontmost check (the exit path of an interrupted edgedrag)
 // Coordinates are screen points. Environment: IDEIL_DRIVE_PID (the pinned pid, required for
 // events), IDEIL_DRIVE_POST=hid, IDEIL_DRIVE_DRYRUN=1 and IDEIL_DRIVE_DRYFRAME="x y w h" (see
-// below).
+// below); IDEIL_DRIVE_DRYSTOP=<n> stops a dry-run edgedrag after n drags (its release path).
 // Exit status: 0; 3 when an event is refused (nothing posted).
 //
 // SAFETY (docs/QA-GUI.md "Safety"): every event
@@ -122,6 +130,72 @@ function post(type, x, y, button, clicks) {
   $.CGEventSetFlags(e, 0);
   emit(e, 'mouse type=' + type + ' x=' + x + ' y=' + y + ' button=' + button + ' clicks=' + (clicks || 0));
 }
+// postDrag(type, x, y, win, clicks): post one event of an edge drag after guardFront only: the
+// pointer may run outside the window while it resizes, so the point is checked against the drag's
+// own bounds (edgeDrag) and the event carries the window number of the press.
+function postDrag(type, x, y, win, clicks) {
+  if (!MOUSE[type]) refuse('mouse event type ' + type);
+  guardFront();
+  var e = $.CGEventCreateMouseEvent($(), type, $.CGPointMake(x, y), $.kCGMouseButtonLeft);
+  $.CGEventSetIntegerValueField(e, $.kCGMouseEventClickState, clicks);
+  $.CGEventSetIntegerValueField(e, 91, win); $.CGEventSetIntegerValueField(e, 92, win);
+  $.CGEventSetFlags(e, 0);
+  emit(e, 'mouse type=' + type + ' x=' + Math.round(x) + ' y=' + Math.round(y) + ' button=0 clicks=' + clicks);
+}
+// release(x, y): post a left release at (x, y) to the pinned pid; no frontmost check (an up to the
+// one pinned process ends a drag that was cut short and is harmless otherwise).
+function release(x, y) {
+  if (!PID) refuse('no pinned pid (IDEIL_DRIVE_PID)');
+  if (!(isFinite(x) && isFinite(y))) refuse('bad point ' + x + ' ' + y);
+  var e = $.CGEventCreateMouseEvent($(), $.kCGEventLeftMouseUp, $.CGPointMake(x, y), $.kCGMouseButtonLeft);
+  $.CGEventSetIntegerValueField(e, $.kCGMouseEventClickState, 1);
+  $.CGEventSetFlags(e, 0);
+  emit(e, 'mouse type=' + $.kCGEventLeftMouseUp + ' x=' + Math.round(x) + ' y=' + Math.round(y) + ' button=0 clicks=1');
+}
+// edgeDrag(a): the edgedrag verb (a: x0 y0 speed step x1 y1 ...): refuses before posting anything
+// when a waypoint is more than 1500 points from the press, the path takes more than 10 s, the speed
+// is outside 10..10000 points a second or the step outside 1..100 ms; then the press, the drags on
+// a fixed schedule (each event at its planned time, so a slow post does not stretch the path) and
+// the release, which a finally block posts when anything stops the drag on the way.
+function edgeDrag(a) {
+  var x0 = a[0], y0 = a[1], speed = a[2], step = a[3], pts = [], len = 0;
+  if (!(speed >= 10 && speed <= 10000)) refuse('speed ' + speed + ' (10..10000 points a second)');
+  if (!(step >= 1 && step <= 100)) refuse('step ' + step + ' (1..100 ms)');
+  if (a.length < 6 || a.length % 2) refuse('edgedrag needs waypoints');
+  for (var i = 4; i < a.length; i += 2) {
+    if (!(isFinite(a[i]) && isFinite(a[i + 1]))) refuse('bad waypoint');
+    if (Math.abs(a[i] - x0) > 1500 || Math.abs(a[i + 1] - y0) > 1500) refuse('waypoint more than 1500 points from the press');
+    pts.push([a[i], a[i + 1]]);
+  }
+  var path = [[x0, y0]].concat(pts), seg = [];
+  for (var j = 1; j < path.length; j++) {
+    var d = Math.hypot(path[j][0] - path[j - 1][0], path[j][1] - path[j - 1][1]); seg.push(d); len += d;
+  }
+  var total = len / speed * 1000;
+  if (total > 10000) refuse('the path takes ' + Math.round(total) + ' ms (at most 10000)');
+  guardFront(); var win = guardPt(x0, y0);
+  var last = [x0, y0], down = false, posted = 0;
+  try {
+    postDrag($.kCGEventMouseMoved, x0, y0, win, 0); sleepMs(50);
+    postDrag($.kCGEventLeftMouseDown, x0, y0, win, 1); down = true; sleepMs(60);
+    var n = Math.max(1, Math.ceil(total / step)), t0 = Date.now();
+    for (var k = 1; k <= n; k++) {
+      var s = len * k / n, q = 1;  // the point at arc length s along the path
+      while (q < path.length - 1 && s > seg[q - 1]) { s -= seg[q - 1]; q++; }
+      var f = seg[q - 1] > 0 ? Math.min(1, s / seg[q - 1]) : 1;
+      last = [path[q - 1][0] + (path[q][0] - path[q - 1][0]) * f, path[q - 1][1] + (path[q][1] - path[q - 1][1]) * f];
+      if (!DRY) { var wait = t0 + k * step - Date.now(); if (wait > 0) sleepMs(wait); }
+      postDrag($.kCGEventLeftMouseDragged, last[0], last[1], win, 1); posted++;
+      if (DRY && posted === Number(env('IDEIL_DRIVE_DRYSTOP'))) refuse('dry run stopped after ' + posted + ' drags');
+    }
+    sleepMs(30);
+    postDrag($.kCGEventLeftMouseUp, last[0], last[1], win, 1); down = false;
+  } finally {
+    if (down) release(last[0], last[1]);
+  }
+  return 'ok ' + posted + ' drags in ' + Math.round(total) + ' ms';
+}
+
 // scroll(x, y, dir, shift): post one line-unit scroll wheel event at (x, y) (points) with the
 // signed line delta dir (wheel passes -1 for a downward notch, +1 for an upward one); shift sets
 // the Shift flag.
@@ -158,19 +232,20 @@ function chordOk(code, held) {
 
 // run(argv): the entry point osascript calls with the arguments (argv[0] is the verb): runs main
 // and returns its output (in a dry run: that followed by the recorded events, one per line). A
-// refusal prints `mac-drive: REFUSED: ...` on stderr and exits with status 3; other errors
-// propagate.
+// refusal prints `mac-drive: REFUSED: ...` on stderr (in a dry run after the events recorded before
+// it, on stdout) and exits with status 3; other errors propagate.
 function run(argv) {
   try { var r = main(argv); return DRY ? [r].concat(OUT).join('\n') : r; }
   catch (err) {
     if (String(err.message).indexOf('REFUSED') !== 0) throw err;
+    if (DRY && OUT.length) $.NSFileHandle.fileHandleWithStandardOutput.writeData($(OUT.join('\n') + '\n').dataUsingEncoding($.NSUTF8StringEncoding));
     $.NSFileHandle.fileHandleWithStandardError.writeData($('mac-drive: ' + err.message + '\n').dataUsingEncoding($.NSUTF8StringEncoding));
     $.exit(3);
   }
 }
 
 // main(argv): execute one verb (window, webwindow, frontpid, click, tap, drag, key, type, move,
-// wheel; see the header) and return its output text: window data, the pid, 'ok' after an event
+// wheel, edgedrag, release; see the header) and return its output text: window data, the pid, 'ok' after an event
 // verb, or `unknown command <verb>`. Coordinates are screen points; pauses are in milliseconds.
 function main(argv) {
   var cmd = argv[0];
@@ -260,6 +335,8 @@ function main(argv) {
     }
     return 'ok';
   }
+  if (cmd === 'edgedrag') return edgeDrag(n.slice(1));
+  if (cmd === 'release') { release(n[1], n[2]); return 'ok'; }
   if (cmd === 'move') { post($.kCGEventMouseMoved, n[1], n[2], $.kCGMouseButtonLeft, 0); return 'ok'; }
   if (cmd === 'wheel') {
     // WP4-W5: n[3] line notches (positive: down), one event each; `shift` holds Shift

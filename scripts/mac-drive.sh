@@ -37,6 +37,14 @@
 #   menu <Menu> <Item>        click a menu-bar item of the IDEiL process
 #   menus                     the IDEiL process's menu bar item names, one per line
 #   axsize <w> <h>            set the IDEiL window's size (points) through Accessibility
+#   edgedrag <zone> <pt/s> <dx> <dy> [<dx> <dy> ...]
+#                             a real resize drag: a left press 2 points inside the window's zone
+#                             (l r t b tl tr bl br: an edge or a corner, AppKit's resize margin),
+#                             dragged through the waypoints (offsets from the press, points) at the
+#                             speed, one event every IDEIL_DRIVE_STEP_MS (default 8) ms, released at
+#                             the last one; only under the GUI lock (scripts/gui-lock.sh run), only
+#                             while the pinned pid is frontmost, at most 10 s, no key ever; the
+#                             button is released on every exit path
 #   shot <png>                screencapture of the IDEiL window only (-l <window id>)
 #   fullshot <png>            screencapture of the whole screen
 #   pid                       the IDEiL process id
@@ -225,7 +233,63 @@ key() {
   fi
 }
 
-cmd="${1:-}"; [ -n "$cmd" ] || { sed -n '4,32p' "$0"; exit 2; }
+# under_lock: succeed when this process runs inside `scripts/gui-lock.sh run` that holds the GUI lock
+# now (the lock's owner file carries the token the run exported); IDEIL_GUI_LOCK_DIR as there.
+under_lock() {
+  local f="${IDEIL_GUI_LOCK_DIR:-/tmp/ideil-gui.lock}/owner"
+  [ -n "${IDEIL_GUI_LOCK_TOKEN:-}" ] && [ -f "$f" ] && [ "$(sed -n 's/^token=//p' "$f" | head -1)" = "$IDEIL_GUI_LOCK_TOKEN" ]
+}
+
+# zone_point <zone> <x> <y> <w> <h>: print the screen point 2 points inside the frame (x y w h) in
+# the zone (l r t b tl tr bl br: the middle of an edge, or a corner); returns 1 for another zone.
+zone_point() {
+  local z=$1 x=$(($2 + $4 / 2)) y=$(($3 + $5 / 2))
+  case $z in l|r|t|b|tl|tr|bl|br) ;; *) return 1 ;; esac
+  case $z in l|tl|bl) x=$(($2 + 2)) ;; r|tr|br) x=$(($2 + $4 - 2)) ;; esac
+  case $z in t|tl|tr) y=$(($3 + 2)) ;; b|bl|br) y=$(($3 + $5 - 2)) ;; esac
+  echo "$x $y"
+}
+
+# edgedrag <zone> <speed> <dx> <dy> [...]: the verb (see the header). The JXA helper does the drag,
+# its own refusals (before posting anything) and the release when the drag stops on the way; this side
+# checks the lock, computes the press and the waypoints, bounds the helper's run (it is killed after
+# 15 s) and posts the release at the press when the helper was killed or this shell interrupted while
+# it ran (ED_RUNNING; globals, since the EXIT trap runs after the function returned).
+ED_RUNNING=0; ED_X=0; ED_Y=0; ED_OUT=""
+edgedrag() {
+  [ $# -ge 4 ] && [ $(( ($# - 2) % 2 )) -eq 0 ] || die "usage: edgedrag <zone> <pt/s> <dx> <dy> [<dx> <dy> ...]"
+  under_lock || die "REFUSED: edgedrag runs only under the GUI lock (bash scripts/gui-lock.sh run ...)"
+  local z=$1 speed=$2; shift 2
+  need_pid
+  local id fx fy fw fh px py
+  if [ "${IDEIL_DRIVE_DRYRUN:-}" = 1 ]; then read -r fx fy fw fh <<<"${IDEIL_DRIVE_DRYFRAME:-100 100 800 600}"
+  else read -r id fx fy fw fh < <(window); fi
+  read -r px py < <(zone_point "$z" "${fx%.*}" "${fy%.*}" "${fw%.*}" "${fh%.*}") || die "REFUSED: zone '$z' (l r t b tl tr bl br)"
+  [[ "$speed" =~ ^[0-9]+$ ]] || die "REFUSED: speed '$speed' is not whole points a second"
+  local pts=()
+  while [ $# -ge 2 ]; do
+    [[ "$1" =~ ^-?[0-9]+$ && "$2" =~ ^-?[0-9]+$ ]] || die "REFUSED: waypoint '$1 $2' is not whole points"
+    pts+=($((px + $1)) $((py + $2))); shift 2
+  done
+  local step="${IDEIL_DRIVE_STEP_MS:-8}" out rc jpid
+  out="$(mktemp /tmp/ideil-edgedrag.XXXXXX)"
+  ED_X=$px; ED_Y=$py; ED_OUT=$out
+  trap '[ "$ED_RUNNING" = 1 ] && ev release "$ED_X" "$ED_Y" >&2; rm -f "$ED_OUT"' EXIT
+  trap 'exit 130' INT; trap 'exit 143' TERM
+  ED_RUNNING=1
+  ev edgedrag "$px" "$py" "$speed" "$step" "${pts[@]}" >"$out" 2>&1 &
+  jpid=$!
+  for _ in $(seq 1 300); do kill -0 "$jpid" 2>/dev/null || break; sleep 0.05; done
+  if kill -0 "$jpid" 2>/dev/null; then
+    kill "$jpid" 2>/dev/null; wait "$jpid" 2>/dev/null; cat "$out" >&2
+    die "edgedrag: the helper ran past 15 s and was stopped"
+  fi
+  wait "$jpid"; rc=$?; ED_RUNNING=0
+  cat "$out"
+  [ "$rc" = 0 ] || exit "$rc"
+}
+
+cmd="${1:-}"; [ -n "$cmd" ] || { sed -n '4,51p' "$0"; exit 2; }
 shift
 case "$cmd" in
   pid) need_pid; echo "$pid" ;;
@@ -284,6 +348,7 @@ case "$cmd" in
     [ $# -eq 2 ] && [ "$1" -ge 640 ] && [ "$2" -ge 420 ] && [ "$1" -le 6000 ] && [ "$2" -le 4000 ] || die "usage: axsize <w> <h> (points, 640x420 .. 6000x4000)"
     need_pid
     osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to set size of window 1 to {$1, $2}" >/dev/null ;;
+  edgedrag) edgedrag "$@" ;;
   menus)
     need_pid
     # before U3 the bundled app (launcher exec'ing ideil-gui) had no menu bar at all
@@ -319,6 +384,24 @@ case "$cmd" in
     want_no ev key 12 cmd alt; want_no ev key 1 ctrl alt cmd; want_no ev key 53 cmd alt; want_no ev key 48 cmd
     want_no ev key 49 cmd; want_no ev key 126 ctrl; want_no ev key 63; want_no ev key 57; want_no ev key 145
     want_no bash "$0" menu Apple "About This Mac"; want_no bash "$0" menu IDEiL "Shut Down…"
+    echo "== edgedrag (dry run, under a private lock)"
+    lk="$(mktemp -d /tmp/ideil-drive-lock.XXXXXX)"; mkdir "$lk/lock"; printf 'token=selftest\n' >"$lk/lock/owner"
+    export IDEIL_GUI_LOCK_DIR="$lk/lock"
+    IDEIL_GUI_LOCK_TOKEN=other want_no bash "$0" edgedrag br 400 -100 -50
+    export IDEIL_GUI_LOCK_TOKEN=selftest
+    o="$(bash "$0" edgedrag br 2000 -100 -50 0 0 2>&1)" || { echo "FAIL (refused): edgedrag br: $o"; fails=$((fails+1)); }
+    # the press 2 points inside the corner, only mouse events, the release last
+    printf '%s\n' "$o" | sed -n '1p;2,3p;$p' | sed 's/^/  /'
+    printf '%s\n' "$o" | grep -q 'type=1 x=898 y=698' || { echo "FAIL: edgedrag br pressed elsewhere"; fails=$((fails+1)); }
+    printf '%s\n' "$o" | grep -qi 'key\|scroll\|type ' && { echo "FAIL: edgedrag sent a key or a scroll"; fails=$((fails+1)); }
+    [ "$(printf '%s\n' "$o" | tail -1 | cut -d' ' -f2)" = type=2 ] || { echo "FAIL: edgedrag did not end with the release"; fails=$((fails+1)); }
+    o="$(IDEIL_DRIVE_DRYSTOP=3 bash "$0" edgedrag r 400 200 0 2>&1)"
+    printf '%s\n' "$o" | grep -A9 'type=6' | grep -q 'type=2' && echo "  stopped after 3 drags: released" \
+      || { echo "FAIL: an interrupted edgedrag was not released: $o"; fails=$((fails+1)); }
+    want_no bash "$0" edgedrag xx 400 10 10; want_no bash "$0" edgedrag br 400 2000 0
+    want_no bash "$0" edgedrag br 10 -300 0; want_no bash "$0" edgedrag br 0 -30 0
+    want_no bash "$0" edgedrag br 400 1.5x 0
+    rm -rf "$lk"; unset IDEIL_GUI_LOCK_DIR IDEIL_GUI_LOCK_TOKEN
     [ $fails -eq 0 ] && echo "selftest: PASS" || { echo "selftest: FAIL ($fails)"; exit 1; } ;;
   *) die "unknown command $cmd (run without arguments for help)" ;;
 esac
