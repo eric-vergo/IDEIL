@@ -18,7 +18,7 @@ hand-offs are in git history and in their night reports (`docs/NIGHT-REPORT*.md`
 - Pins: Lean `v4.35.0` (`lean-toolchain`); LeAnTeX `45cae009` in the root, `manual/` and `proofs/` manifests (the
   owner's public repository; agents never fetch it, they clone it from the main checkout's
   `.lake/packages/leantex`); the forks verso `ea2e2ab3` (`sbs`), subverso `f53c070f` (branch `release/verso-v4.35.0`, not on the
-  fork's `main`), verso-blueprint `f9827e73` (the trunk `v4.35.0` with pull request #5 of `eric-vergo/verso-blueprint`: build-time math with MathML, wrapping and per-page glyphs, and the prelude table and KaTeX script on every page), with its dependency `leantex` at IDEiL's own pin; Mathlib `v4.35.0` (`56a00585`) in the test projects.
+  fork's `main`), verso-blueprint `9f432f0d` (the trunk `v4.35.0` with pull requests #5 and #6 of `eric-vergo/verso-blueprint`: build-time math with MathML, wrapping and per-page glyphs, and the prelude table and KaTeX script on every page), with its dependency `leantex` at IDEiL's own pin; Mathlib `v4.35.0` (`56a00585`) in the test projects.
 - `/Applications/IDEiL.app` is round 6's install; round 7 installed nothing (installs on the owner's request:
   `bash scripts/bundle-app.sh --dmg --install`).
 - Checks at the end: unit 1,083; GUI stub 5,849 in four shards plus 74 timing units; engine unit modes 680; terminal
