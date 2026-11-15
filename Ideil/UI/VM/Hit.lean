@@ -18,7 +18,7 @@ named targets. Every pointer question of the frame is a lookup in it:
 - `pointAt?`: what a pointer at a window point stands for (`none`: a gap between the cards);
 - `cellAt?`: the same as the grid cell of a mouse event (no cell: the cell just outside the grid);
 - `actionAt?`: the pixel action of a left press (the find widget's chevron, the tab strips' group
-  actions, the activity bar and the side bar's title actions);
+  actions, the panel's overflow button, the activity bar and the side bar's title actions);
 - `frac`: where a point lies inside its text cell;
 - `targets`, `find?`, `lines`: the named targets (`PxTargets`).
 
@@ -133,6 +133,9 @@ def actionsOf (s : State) (l : Layout) (strips : Thunk (Array PxTabs.Strip))
     { surface := .tabs, action? := fun x y =>
         (PxTabs.actionAt? s x y l strips.get).map
           fun | .inl c => .cmd c | .inr (c, r) => .rightCell c r },
+    { surface := .panel, action? := fun x y =>  -- the panel header's overflow button
+        l.px.bind fun p => (PxPanel.more? s p l).bind fun (b, _) =>
+          if b.contains x y then some (.cmd .panelTabsMore) else none },
     { surface := .side, action? := fun x y =>
         (PxSide.actionAt? s x y (gitPt ()) l).map fun
           | .cmd c => .cmd c | .pressPt a b => .pressPt a b | .pressCell c r => .pressCell c r }]

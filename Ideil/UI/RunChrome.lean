@@ -399,6 +399,25 @@ def infoKey (run : Command → State → State × Array Cmd) (s : State) (k : Ke
   if (st.rowToggles s.infoWidth).getD st.sel none == some .restart then some (run .restartEngine s)
   else none
 
+/-- The panel header's overflow menu (`Command.panelTabsMore`, the `...` button): the tabs that do
+not fit (`PxPanel.moreItems`), hanging from the button's cell; a message when every tab fits. -/
+def panelTabsMore (s : State) : State × Array Cmd :=
+  let l := layout s
+  match l.px with
+  | none => s.say "Every panel tab is shown"
+  | some p =>
+    match PxPanel.more? s p l with
+    | none => s.say "Every panel tab is shown"
+    | some (b, hidden) =>
+      let col := l.panel.x + (b.x - min b.x p.panel.x) * 100 / max p.geom.cellW 1
+      (s.showMenu (PxPanel.moreItems s hidden) col l.panel.y .panelHeader, #[])
+
+/-- The chrome's commands (the panel's overflow menu); `none` for the rest. -/
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  match c with
+  | .panelTabsMore => some (panelTabsMore s)
+  | _ => none
+
 end RunChrome
 
 end Ideil.UI

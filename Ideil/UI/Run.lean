@@ -80,6 +80,7 @@ def handlers : List CommandHandler := [
   RunNav.handle,  -- definition, hover, references, rename, outline (before core), completion
   RunSymbols.handle,  -- Go to Symbol in Workspace…
   RunMenu.handle,  -- the context menu (Shift-F10), Close Other Tabs, Copy Path
+  RunChrome.handle,  -- the panel's overflow menu
   ThemeEditor.handle,  -- the theme editor tab (its Save before RunTheme's)
   RunTheme.handle,  -- Color Theme…, Save Theme, the presets
   -- toggle / kill the terminal panel's shell, Terminal: New Shell

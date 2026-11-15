@@ -177,9 +177,9 @@ Click a tab to show it. In a list tab, {kbd}[Up] and {kbd}[Down] move the select
 {kbd}[Enter] (or a click on a row) jumps to the place it names. The buttons at the right of the
 panel's header maximise the panel (the editor gets out of the way) and close it; a tab's own
 buttons, such as the Terminal's {menu}[+] and the Build tab's {menu}[⟳], sit there too. In a
-narrow window the tabs that would run into those buttons are not shown (the active one always is);
-a right click on the status bar lists every tab of the panel. VS Code puts the hidden tabs in an
-overflow menu, which IDEiL does not have.
+narrow window the tabs that would run into those buttons move into an overflow menu, as in VS Code:
+a `...` button after the last tab lists them, and a row shows its tab (the active tab is always
+shown as a tab itself).
 
 {kbd}[Cmd-J] hides the panel, or shows it again on the tab it showed last.
 

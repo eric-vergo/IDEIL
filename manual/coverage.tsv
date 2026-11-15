@@ -678,3 +678,5 @@ setting	statusBarVisible	status-bar
 setting	IDEIL_STATUS_BAR	status-bar
 pending	The status bar hidden by default	status-bar
 pending	The slim row of IDEiL's own sites	web-tabs
+command	panelTabsMore	panel
+pending	The panel's overflow menu (GUI)	panel

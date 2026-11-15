@@ -75,6 +75,7 @@ import LeanTests.OutlineHelpScratch
 import LeanTests.P1PickMouse
 import LeanTests.PaneMath
 import LeanTests.PaneScroll
+import LeanTests.PanelOverflow
 import LeanTests.ParityHarness
 import LeanTests.PixelScroll
 import LeanTests.PointLayout
@@ -409,6 +410,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.LibraryPointer.run ck
   LeanTests.VisibleDefects.run ck  -- small visible defects: presses, outlines, scroll bars, marks
   LeanTests.StatusBarHidden.run ck  -- the status bar hidden by default; the tabs' check state
+  LeanTests.PanelOverflow.run ck  -- the panel's overflow menu for the tabs that do not fit
   LeanTests.WebSlimRow.run ck  -- the slim row of IDEiL's own sites; external pages keep the address
   LeanTests.MathEdges.noDrops ck  -- no frame of the run dropped an op from the op store
   LeanTests.JsonNesting.run ck  -- IDEiL's nesting cap on the JSON it reads from a project

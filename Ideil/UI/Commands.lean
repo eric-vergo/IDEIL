@@ -420,6 +420,9 @@ inductive Command where
   /-- View: Open Web Page in Browser: the active web tab's page in the system browser (the full
   toolbar's Open in Browser; the slim row of IDEiL's own sites has it in the menus only). -/
   | webOpenBrowser
+  /-- The panel header's overflow button (`...`): the menu of the tabs that do not fit
+  (`PxPanel.more?`); an internal step of the button, never in the palette. -/
+  | panelTabsMore
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -481,7 +484,7 @@ def all : Array Command := #[
   blueprintCodeSite,
   blueprintScaffold,
   workspaceSymbols,
-  toggleStatusBar, webOpenBrowser]
+  toggleStatusBar, webOpenBrowser, panelTabsMore]
 
 /-- Commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -492,6 +495,7 @@ def guiOnly : Command → Bool
   | toggleScrollbars => true  -- the terminal draws no scrollbars
   | toggleSmoothScrolling => true  -- the terminal scrolls by rows
   | webDetach | webDock | webOpenBrowser => true  -- web tabs are GUI only
+  | panelTabsMore => true  -- the pixel panel's overflow button
   | manageMenu => true  -- the activity bar's gear
   | _ => false
 
@@ -503,6 +507,7 @@ def hidden : Command → Bool
   | treeOpAccept => true  -- the name prompt's accept
   | trustGrant => true  -- the trust prompt's button
   | libraryAccept => true  -- the Library dialog's button
+  | panelTabsMore => true  -- the panel's overflow button
   | _ => false
 
 /-- Palette and key-reference title. -/
@@ -630,6 +635,7 @@ def title : Command → String
   | workspaceSymbols => "Go to Symbol in Workspace…"
   | toggleStatusBar => "View: Toggle Status Bar Visibility"
   | webOpenBrowser => "View: Open Web Page in Browser"
+  | panelTabsMore => "Panel: More Tabs…"
   | blueprintOpenBrowser => "Blueprint: Open in Browser"
   | buildCancel => "Build: Cancel"
   | openDocs => "Go: Open Documentation"
