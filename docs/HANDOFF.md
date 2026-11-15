@@ -53,7 +53,19 @@ rebuild what is missing. Nothing below is a large download; stop a step that sta
    kept build, `mkdir -p /tmp/lb2-books/site && cp -c -R <session>/keep/lb2-books/site/reference /tmp/lb2-books/site/`,
    then `IDEIL_BOOKS_DIR=/tmp/lb2-books` for `bundle-app.sh` (its default is `.lake/books`). The `keep/` folder is
    outside the repository and not guaranteed to last; without it, rebuild the Reference with `scripts/books-build.sh`
-   at its pinned source, which downloads that source and needs the owner's permission first.
+   at its pinned source, which downloads that source (a 30 MiB shallow clone of leanprover/reference-manual at
+   v4.35.0) and needs the owner's permission first.
+   The kept copy was rebuilt at pins verso `ea2e2ab3`, subverso `f53c070f`, VersoBlueprint `10e889c1`,
+   LeAnTeX `9badbe4c`, with the Reference at `54e83e8e` and Lean 4.35.0 (fingerprint `29d1a9f5`; 235 pages, 864
+   files, 163128 KiB). It was produced by `books-build.sh --fetch reference` (offline after the fetch; the
+   packages are the manual's own clones) with `IDEIL_BOOKS_DIR=/tmp/lb2-books-new`, then only `site/reference` was
+   kept. `books-build.sh --fingerprint reference` prints the fingerprint the copy must carry (its
+   `site/reference/.fingerprint`); the books-build fingerprint covers the Reference's pin, the manual's verso and
+   subverso revisions, `lean-toolchain`, `scripts/books-build.sh`, `manual/BookLinks.lean`,
+   `Ideil/Project/BookLinks.lean`, `Ideil/Core/Url.lean` and `Ideil/UI/Scratch.lean`, so a move of the subverso pin
+   (or of verso) makes the script refuse the kept copy and rebuild it. A pin move whose book output cannot change
+   may instead stamp the new fingerprint into the kept copy's `.fingerprint` after comparing a rebuilt site with it
+   (the rebuild at subverso `f53c070f` was byte-identical to the one at `7202fb62`, apart from the stamp).
 4. **The generator's three sources** that live nowhere else on the machine (`lean_vir`, `proofwidgets`,
    `verso-slides` at the generator's pins) are kept in `<session>/keep/generator-sources/` (outside the repository,
    not guaranteed to last; they are also part of a rebuilt `/tmp/rok5`, by the test-project recipe in
