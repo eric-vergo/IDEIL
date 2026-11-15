@@ -97,6 +97,17 @@ apart (below). Live frames came at 59.2-60.5 a second and 95-100 % of them one r
 after alike.
 
 
+## Frame pacing at 60 Hz
+
+The display now runs at 60 Hz; the pace (`c/ideil_gui_pace.c`) reads the window's display's rate and
+paced every run here to 60. Live resize, from the app's own trace of the recorded drags: 59.2-60.5 live
+frames a second, 95-100 % of them one refresh apart, before and after the fix; the in-process check
+(`tests/gui/a4_live_check.sh`): 59.9 a second, all one refresh apart. Scrolling (the feel set's
+`wheel-stream`, 240 notches through GLFW's input on a hidden instance): 60.2 frames a second while the
+view moves, all one refresh apart. The checks that assumed 120 Hz now take the display's rate: the a4
+check's floor (three quarters of the rate, 45 at 60 Hz), the parity rows M1 and M2 (their floors scale
+with the paced rate), the VS Code harness's one-refresh share (the measured rate).
+
 ## The mechanism, in plain words
 
 While the edge is dragged, AppKit runs its own loop: for every pointer movement it sets the window's new
