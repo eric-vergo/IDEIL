@@ -27,9 +27,67 @@ verso-blueprint: branch `chore/subverso-release-line` (`2ed11f5d`) requires subv
 exit 0; browser suite 134 passed, 6 failed (the known six), 134 skipped. Pull request
 https://github.com/eric-vergo/verso-blueprint/pull/2 (not merged).
 
-## Progress
+## Part C: the two fork fixes
 
-- [x] Part A item 2 (above)
-- [ ] Part C fixes (branch on top of `chore/subverso-release-line`)
-- [ ] IDEiL pins, generator, test sites, flows
-- [ ] documents
+Branch `fix/label-round-trip` (`17d45f54`, on top of `chore/subverso-release-line`), pull request
+https://github.com/eric-vergo/verso-blueprint/pull/3 (not merged).
+
+1. **R8-P5-01, dark-on-dark code (diagnosed; no colour change needed).** Verso's highlighting CSS
+   gives every token `transition: all 0.25s`, so a colour-scheme change while a page is open fades
+   the tokens to the new colours. A hidden instance's web view does not advance animations, so in
+   hidden flows the tokens keep the light colour. Evidence in IDEiL's hidden WebKit view (probe
+   lines in the figures flow, not committed): 72 of 72 rendered tokens `rgb(0, 0, 0)` after the
+   switch, with the token's own `--verso-code-keyword-color` already `#e5e7eb`; not changed by
+   literal token variables, by fallback rules, by rules inside the dark blocks, by a full restyle,
+   nor by a red `!important` rule (a running transition keeps its start); unrendered tokens take
+   the new value; after a reload 0 of 144 low. Chromium: a `CSSTransition` on `color` on each token
+   (480 on the fixture page) right after the switch; once it ends every token is readable, and
+   fresh loads are readable in both engines (sweep of every page of the Rokicki and PILean sites,
+   0 low tokens). The fork gets a browser test of the live switch
+   (`test_code_tokens_are_readable_after_the_scheme_changes`, waits for the fade). Not checked in a
+   visible window (GUI work stays hidden).
+2. **Labels that read back.** A label with `»` (also `«»`, `«quoted»`) made the generator panic
+   reading its render model (reproduced: `PANIC at Informal.RenderModel.fromJsonString!`).
+   `VersoBlueprint/NameJson.lean`: names are written as `Name.toString` writes them whenever that
+   reads back as the same name (unchanged output for every name writable in Lean syntax), else
+   escaped (each component in guillemets, `»` doubled); read back from both; text that is neither
+   is an error naming it. The instances are scoped to `Informal` with high priority, so the whole
+   class is covered: labels, parents, the `Name`-typed label fields of the graph, summary and
+   statistics, declaration names. `blueprint_render_model%` checks the model reads back
+   (elaboration error otherwise); `RenderModel.fromJsonString?` returns the error. Control
+   characters already round-tripped (probed over U+0000-U+001F, U+007F-U+009F, U+2028/9, U+FEFF).
+   Test `BlueprintLabelRoundTrip`.
+
+Fork runs at `17d45f54` (GNU coreutils and bash 5.3 first): `lake build`, `lake test` (with
+`LAKE_RESTORE_ARTIFACTS=true`), `lake build vbp` exit 0; browser suite: the six baseline failures
+(`test_generated_slides_render_static_shell_and_rewrite_links`,
+`test_single_page_custom_graph_clients_use_generated_api_urls`,
+`test_graph_remains_interactive_after_variant_switch`,
+`test_external_declaration_docstrings_render_markdown`,
+`test_proof_uses_multiple_dependencies_loads_panel_previews`,
+`test_grouped_statement_and_proof_uses_columns_align`); the new test passes after it was made to
+wait for the fade (dark-theme file 7 passed).
+
+## IDEiL pins
+
+| Package | Pin | On a trunk? |
+|---|---|---|
+| VersoBlueprint | `17d45f54` (`fix/label-round-trip`) | ahead of `v4.35.0` until the owner merges #2 and #3 |
+| subverso | `f53c070f` | on `release/verso-v4.35.0`, not on `main` (see above) |
+| verso | `ea2e2ab3` (`sbs`) | unchanged; verso held |
+
+Moved in `generator/lake-manifest.json` and `generator/lakefile.lean`, `manual/lake-manifest.json`
+and `manual/lakefile.lean` (subverso), `/tmp/rok5` and `/tmp/noper5` (manifests and lakefiles;
+packages checked out from the local clones; no `lake update`), and the documents. The generator
+built offline (`libideil_vbp.dylib` 52,237,904 bytes). Both test projects: `lake build` and
+`lake exe vbp build --output _out/site --reproducible` exit 0 with Git limited to local transports.
+
+## Defaults taken, pending the owner's review
+
+1. subverso's 4.35 line is a new long-lived branch `release/verso-v4.35.0` (named after the
+   upstream tag it starts from) rather than the fork's `main`, which no released Verso builds with.
+2. The test-only commit `fcf17e4` is not on the release line (it needs a helper only upstream's
+   later commits add).
+3. Lakefiles name the long-lived branches (`release/verso-v4.35.0`, `v4.35.0`); the manifests pin
+   the commits. VersoBlueprint's pin is ahead of its trunk until #2 and #3 are merged.
+4. Part C item 1 changes no colours: the cause is a fade that hidden views do not run.
