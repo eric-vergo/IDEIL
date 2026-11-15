@@ -5,6 +5,7 @@
 # `workerCrashed`) is longer than a 100-column row: it wraps onto the two rows above the status bar and
 # its first row, -3, carries the words "stopped with a fatal error".
 env IDEIL_ENGINE=external
+quiet_crash
 timeout 45
 copy $FIXTURES/faults/deep_recursion.lean $TMP/deep.lean
 open $TMP/deep.lean 100x24

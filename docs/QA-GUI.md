@@ -302,8 +302,12 @@ or `ideil-engine` on purpose) would get a full dump of 1–2 GiB in
    script gets the same line; a one-off command: `python3 -I scripts/crashpad_off.py <cmd> ...`.
    A test whose own child crashes on purpose starts it under `crashpad_off.QuietCrashes` (a handler
    that answers the crash as handled: no report, no "quit unexpectedly" dialog; the terminal harness:
-   `App(quiet_crash=True)`); the children IDEiL starts itself (workers, Lean's server) are not
-   covered, since IDEiL resets their crash ports under any inherited handler, and still leave a report.
+   `App(quiet_crash=True)`, a scenario's `quiet_crash` line). The children IDEiL starts itself
+   (workers, Lean's server, builds) keep that handler only in the test build with
+   `IDEIL_KEEP_CRASH_PORTS=1`, which `App(quiet_crash=True)` sets (otherwise IDEiL resets their crash
+   ports under any inherited handler, as it must under a terminal's crash reporter); the processes
+   the engine starts in turn (its runtime, Lean's workers under Lake) are reset by the engine, which
+   has no test build, and still leave a report.
    Never use an app bundle (Python is one) as a child that crashes on purpose: macOS shows a dialog.
 2. `scripts/qa.sh` ends with the `crashdump` stage: it fails when the run added a dump that names this
    checkout and prints `<size> <executable> <dump>` for each. Any other suite:

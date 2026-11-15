@@ -260,6 +260,10 @@ class App:
         paths = list(path) if isinstance(path, (list, tuple)) else [path]
         quiet = quiet_crashes() if quiet_crash else None
         if quiet is not None:
+            # the app's own children (workers, Lean's server) keep the handler too (the test build's
+            # keepCrashPorts), so a crash the test causes in them leaves no report either
+            e["IDEIL_KEEP_CRASH_PORTS"] = "1"
+        if quiet is not None:
             quiet.install()
         try:
             self.proc = pexpect.spawn(binary, paths, env=e, dimensions=(rows, cols), cwd=ROOT,
@@ -710,6 +714,8 @@ class Scenario:
         self.apps = []
         # Scenarios are editor-level and deterministic: no engine unless a scenario sets `env IDEIL_ENGINE ...`.
         self.env = {"IDEIL_ENGINE": "off"}
+        # `quiet_crash`: the app (and its children) crash on purpose; no report (App(quiet_crash))
+        self.quiet_crash = False
         self.timeout = 10.0
         with open(path, encoding="utf-8") as f:
             self.lines = f.read().split("\n")
@@ -780,6 +786,11 @@ class Scenario:
         """timeout <seconds>  (for later expect/assert steps; default 10)"""
         self.timeout = float(arg)
 
+    def do_quiet_crash(self, arg):
+        """quiet_crash  (the app opened after this crashes on purpose, or a child of it does: started
+        under the quiet crash handler, which its children keep; no crash report, no dialog)"""
+        self.quiet_crash = True
+
     def do_copy(self, arg):
         """copy <src> <dst>  (copies a file; both paths have $TMP/$ROOT/$FIXTURES substituted)."""
         src, dst = [self.subst(x) for x in shlex.split(arg)]
@@ -804,7 +815,8 @@ class Scenario:
             self.app.close()
         # WP4-P1: `open - WxH`: a lone `-` launches with no file argument
         paths = [] if parts == ["-"] else [self.subst(p) for p in parts]
-        self.app = App(paths if len(paths) != 1 else paths[0], cols, rows, env=dict(self.env) or None)
+        self.app = App(paths if len(paths) != 1 else paths[0], cols, rows, env=dict(self.env) or None,
+                       quiet_crash=self.quiet_crash)
         self.apps.append(self.app)
         self.app.wait_for(r"IDEiL  |F1 commands", self.timeout)
 

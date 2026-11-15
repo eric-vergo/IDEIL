@@ -320,7 +320,8 @@ catalogue ({env}`IDEIL_LIBRARY_CATALOGUE`), and from other tables {env}`IDEIL_OP
 {env}`IDEIL_GUI_BIN`, {env}`IDEIL_TRUST`,
 {env}`IDEIL_TOOLCHAIN`, {env}`IDEIL_GUI_NO_DIALOGS`, {env}`IDEIL_WEB_TEST_URL`,
 {env}`IDEIL_WEB_EXTERNAL`,
-{env}`IDEIL_DOCS_BASE`, {env}`IDEIL_GOALS_DELAY_MS` and {env}`IDEIL_STATUS_BAR` — are *test hooks*:
+{env}`IDEIL_DOCS_BASE`, {env}`IDEIL_GOALS_DELAY_MS`, {env}`IDEIL_STATUS_BAR` and
+{env}`IDEIL_KEEP_CRASH_PORTS` — are *test hooks*:
 only the test build honours them (`lake build ideil ideil-gui`, `scripts/bundle-app.sh --flavour
 test`), and its window and terminal titles then end with "test mode". The app as shipped (`dist/`,
 `lake build ideil-product ideil-gui-product`) ignores them, so a program that can change your
@@ -420,6 +421,11 @@ window's state matches, else fail), `probe`, `web <tab> <action>` and `quit`. Th
   * Test build only: `on` or `off`, whether the status bar shows when the settings file does not
     say (the app hides it; the test suites set `on`, and this one does not make the title say "test
     mode").
+* * {env}`IDEIL_KEEP_CRASH_PORTS`
+  * Test build only: `1` lets the programs IDEiL starts (workers, Lean's server, builds) keep a crash
+    handler they inherit, instead of having it reset as under a terminal's crash reporter: a test
+    that makes one of them crash on purpose answers the crash itself, so no crash report is
+    written and no dialog shows.
 * * {env}`IDEIL_BUILD_TRACE`
   * Set: log the processes a build cancellation stops.
 * * {env}`IDEIL_INTERP_DEBUG`

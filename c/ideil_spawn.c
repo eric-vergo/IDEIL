@@ -40,8 +40,9 @@ static int foreign_crash_handler(void) {
  * crash, resource and guard exception ports set to no port when a foreign crash handler is inherited (the
  * mask of scripts/crashpad_off.py), so crashes fall through to the host's handler (ReportCrash). */
 static void child_attrs(posix_spawnattr_t *at, uint32_t qos) {
-  if (qos == 1 || qos == 2) posix_spawnattr_set_qos_class_np(at, qos == 1 ? QOS_CLASS_UTILITY : QOS_CLASS_BACKGROUND);
-  if (foreign_crash_handler())
+  uint32_t c = qos & 0xff;  /* bit 8: keep an inherited handler (the test build's keepCrashPorts) */
+  if (c == 1 || c == 2) posix_spawnattr_set_qos_class_np(at, c == 1 ? QOS_CLASS_UTILITY : QOS_CLASS_BACKGROUND);
+  if (!(qos & 0x100) && foreign_crash_handler())
     posix_spawnattr_setexceptionports_np(at, EXC_MASK_CRASH | EXC_MASK_RESOURCE | EXC_MASK_GUARD, MACH_PORT_NULL,
                                          EXCEPTION_DEFAULT, THREAD_STATE_NONE);
 }
@@ -49,7 +50,8 @@ static void child_attrs(posix_spawnattr_t *at, uint32_t qos) {
 static void child_attrs(posix_spawnattr_t *at, uint32_t qos) { (void)at; (void)qos; }  /* no classes here */
 #endif
 /* posix_spawnp: argv (argv[0] looked up on PATH), envp (empty: inherit), cwd ("": inherit), child fds 0/1/2
- * (f_i == i: this process's own stream i, inherited as itself), qos (0 inherit, 1 utility, 2 background),
+ * (f_i == i: this process's own stream i, inherited as itself), qos (0 inherit, 1 utility, 2 background;
+ * plus 0x100: an inherited crash handler kept, never set by the product),
  * pg (0 this process's group, 1 a new group of its own, else the group pg); the pid */
 LEAN_EXPORT lean_obj_res ideil_sys_spawn(b_lean_obj_arg argv, b_lean_obj_arg envp, b_lean_obj_arg cwd,
     uint32_t f0, uint32_t f1, uint32_t f2, uint32_t qos, uint64_t pg, lean_obj_arg w) {
