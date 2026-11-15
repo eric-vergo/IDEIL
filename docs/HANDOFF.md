@@ -15,7 +15,7 @@ hand-offs are in git history and in their night reports (`docs/NIGHT-REPORT*.md`
   fixed by CL2, after which the whole GUI smoke suite passed.
 - Two builds of one tree: the product (`lake build ideil-product ideil-gui-product`, what `scripts/bundle-app.sh`
   ships, no test hooks) and the test build (`lake build ideil ideil-gui`) the suites run on.
-- Pins: Lean `v4.35.0` (`lean-toolchain`); LeAnTeX `856cb93b` in the root, `manual/` and `proofs/` manifests (the
+- Pins: Lean `v4.35.0` (`lean-toolchain`); LeAnTeX `0b90627a` in the root, `manual/` and `proofs/` manifests (the
   owner's private repository; agents never fetch it, they clone it from the main checkout's
   `.lake/packages/leantex`); the forks verso `ea2e2ab3` (`sbs`), subverso `f53c070f` (branch `release/verso-v4.35.0`, not on the
   fork's `main`), verso-blueprint `17d45f54` (head of `fix/label-round-trip`, ahead of the trunk `v4.35.0` until
