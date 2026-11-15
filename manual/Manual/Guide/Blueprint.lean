@@ -425,7 +425,8 @@ changed) the page gets the *out of date* banner, the site is generated again fro
 modules, and the open pages reload where they were. The site is also out of date when a file its
 informal statements were read from changes (a leanblueprint TeX file, as soon as it is saved: a
 saved file of the project that is not a Lean file, such as a TeX statement, the README or the
-licence, is checked two seconds after the last save while the site is shown; a Verso blueprint's
+licence, is checked two seconds after the last save while the site is shown, and so is the
+project's Comparator challenge, which no build of the default targets rebuilds; a Verso blueprint's
 manifest, HTML cache or front page) or when the generator changes (an update of
 the app, the project's VersoBlueprint rebuilt); the banner then says "the informal statements'
 source changed: <file>" or "the site generator changed". A stale site opened with

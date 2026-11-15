@@ -536,8 +536,10 @@ project), `codeSiteCheck` (in process) and `serveCodeSite`, whose trust subject 
 the cache folder that holds the site; the server is the project's in-process one, so the web tab's
 toolbar, its `Lean` button and the `lean:` links work as on any site. Freshness follows the build:
 the end of a Lake build while the site is shown asks for a check, and so does a saved file of the
-project that is not a Lean file (a TeX statement, the README, the licence), two seconds after the
-last save; a stale site is regenerated in the background under the freshness banner, and its tabs
+project that is not a Lean file (a TeX statement, the README, the licence) or is its Comparator
+challenge (`challengeSource?`: no build of the default targets rebuilds it, and the headline's
+verdict comes from it), two seconds after the last save; a stale site is regenerated in the
+background under the freshness banner, and its tabs
 reload in place. When a blueprint build or a
 regeneration ends, the site's web tabs also forget the page declarations they read
 ({name Ideil.UI.State.webDeclsRefresh}`State.webDeclsRefresh` in {api}`Ideil.UI.RunWebJump`) and ask

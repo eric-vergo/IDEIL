@@ -11,7 +11,8 @@
 # statement beside its Lean side with its formulas typeset (the project's TeX macros known); the view's Neighbourhood link opens the
 # probe's ego view, whose hop count can be raised; the search box finds the probe by name and opens its module's
 # page, where a constant in the probe's highlighted source excerpt shows its hover; after an edit and a build the
-# graph page gets the out-of-date banner and reloads with the new declaration. On the Rokicki copy the Project Stats
+# graph page gets the out-of-date banner and reloads with the new declaration, and a saved edit of the Comparator
+# challenge's statement turns the headline's verdict from proved to differs without a build. On the Rokicki copy the Project Stats
 # page says every node is proved (the Comparator challenge left out, its solution counted) and a module docstring's
 # display math is no literal `$$`.
 resize 1440 900 pt
@@ -107,4 +108,24 @@ expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas svg g.node').
 #FRESH expect 900000 page 1 js (document.querySelector('script.bp-graph-data')||{textContent:''}).textContent.includes('codesite_fresh_probe') = true
 #FRESH expect page 1 count #ideil-bp-banner = 0
 #FRESH shot codesite_@NAME@_fresh.png
+#FRESH # the Comparator challenge's statement edited and saved: no build of the default targets rebuilds the
+#FRESH # challenge, so its save asks for a check and the headline turns from proved to differs without a build
+#FRESH web 1 eval (location.href=new URL('Project-Stats/',document.baseURI).href,'stats')
+#FRESH expect 20000 page 1 attr data-bp-verdict .bp_stats_theorem = proved
+#FRESH key s-p
+#FRESH type Comparator/Challenge.lean
+#FRESH expect 10000 picksel ~ Challenge.lean
+#FRESH key Enter
+#FRESH expect 20000 file ~ Comparator/Challenge.lean
+#FRESH key C-g
+#FRESH type 29:1
+#FRESH key Enter
+#FRESH expect line ~ theorem rho_irrational : Irrational rho
+#FRESH key End
+#FRESH key S-Home
+#FRESH type theorem rho_irrational : Irrational (rho + 0) := by
+#FRESH key s-s
+#FRESH expect 5000 dirty = false
+#FRESH expect 600000 page 1 attr data-bp-verdict .bp_stats_theorem = differs
+#FRESH shot codesite_@NAME@_challenge.png
 quit

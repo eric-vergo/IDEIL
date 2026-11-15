@@ -28,7 +28,8 @@ Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`):
    again when stale (only while shown), its pages get the banner meanwhile, and the tabs reload
    when that ends; a Rebuild (force) during a generation runs forced after it, also after a
    failure; a Lake build's end asks for a check, and so does a saved file of the project that is
-   not a Lean file (debounced); a generation that waits for another one says for whom, is asked
+   not a Lean file or is the Comparator challenge's source (debounced); a generation that waits
+   for another one says for whom, is asked
    again, and Build: Cancel stops the wait;
    Build and Rebuild (force) generate; Reveal finds the node; a Verso blueprint keeps its own
    path; a detected folder that is not a Verso blueprint gets the generated site; restricted mode
@@ -447,6 +448,20 @@ private def reducer (check : Check) : IO Unit := do
       t3.codeSite.saveCheckAt?.isNone && l1.codeSite.saveCheckAt?.isNone &&
       o1.codeSite.saveCheckAt?.isNone && !shown.codeSiteTabs.isEmpty)
     s!"{repr t1.codeSite.saveCheckAt?} {repr ct3}"
+  -- the Comparator challenge's source is the exception: no build the user runs rebuilds it, and
+  -- the headline's verdict and statement come from it, so its save asks for a check too
+  let (cs, _) := evs shown [.app (.codeSiteChecked "/w/proj" false (some siteDir) none
+    (some "/w/proj/Comparator/Challenge.lean"))]
+  let withChallenge (p : System.FilePath) : State :=
+    { docAt p with codeSite := cs.codeSite }
+  let (c1, _) := (withChallenge "/w/proj/Comparator/Challenge.lean").codeSiteKick (.tick 1) #[.save]
+  let (_, cc3) := { c1 with nowMs := 3100 }.codeSiteKick (.tick 3)
+  let (s1, _) := (withChallenge "/w/proj/Comparator/Solution.lean").codeSiteKick (.tick 1) #[.save]
+  check "codesite: a saved Comparator challenge while the site is shown asks for a check"
+    (cs.codeSite.challengeSrc == "/w/proj/Comparator/Challenge.lean" &&
+      c1.codeSite.saveCheckAt? == some 3000 && hasJob cc3 (· == .codeSiteCheck "/w/proj") &&
+      s1.codeSite.saveCheckAt?.isNone)
+    s!"{repr c1.codeSite.saveCheckAt?} {repr cc3}"
   -- Build / Rebuild (force) / Reveal
   let (_, cbld) := cmd shown .blueprintBuild
   let (_, cfor) := cmd shown .blueprintRebuildForce
