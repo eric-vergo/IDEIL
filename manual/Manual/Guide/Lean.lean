@@ -360,18 +360,23 @@ state it, where it comes from, its size and what IDEiL has of it. Nothing is dow
 ask.
 
 - *Mathematics in Lean* can be downloaded: *Get* shows its licence, the source and revision, the
-  size and the folder it goes into, and downloads only after *Accept and Get* (*Cancel* is
-  selected, so {kbd}[Enter] alone accepts nothing). The download is the book's own repository,
-  fetched with `git` into IDEiL's Library folder; the row shows git's progress and a *Cancel*
-  button while it runs. Cancel ends git and every process git started, also one starting while
-  the cancel runs; a cancelled or failed download leaves nothing behind.
+  size and the folder it goes into, and downloads only after *Accept and Get* (*Cancel* is selected,
+  so {kbd}[Enter] alone accepts nothing). The download is one pinned revision of the book's own
+  repository (the newest; the book is on Lean v4.34.0), fetched with `git` into IDEiL's Library
+  folder and checked on arrival; the row shows git's progress and a *Cancel* button while it runs.
+  The dialog and the row also say what the book needs that *Get* does not download: Lean v4.34.0,
+  Mathlib and its dependencies (about 8 GB on disk once built). Building in the book's folder
+  ({cmd}[Lean: Build Project (lake build)], {kbd}[F7]) downloads them once you trust it; opening the
+  folder downloads nothing, and IDEiL says that the folder's dependencies are not downloaded. Cancel
+  ends git and every process git started, also one starting while the cancel runs; a cancelled or
+  failed download leaves nothing behind.
 - The downloaded folder is someone else's code. When the download ends, the trust prompt
   ({ref "workspace-trust"}[Workspace Trust]) asks about it: *Trust* lets Lean, Lake and Git run
   there, *Stay restricted* keeps it in restricted mode until you trust it.
-- A downloaded item has *Open Folder* (the folder becomes your workspace), *Update* (the
-  revision for IDEiL's Lean version goes into a fresh folder, and the prompt asks about the new
-  one) and *Remove*. Both ask first, with *Cancel* selected, and say what happens to the copy you
-  have:
+- A downloaded item has *Open Folder* (the folder becomes your workspace), *Update* (the tag for
+  IDEiL's Lean version, which the book does not publish yet, goes into a fresh folder, and the
+  prompt asks about the new one) and *Remove*. Both ask first, with *Cancel* selected, and say what
+  happens to the copy you have:
 
   - With a Trash (the default), Update says "The current copy goes to the Trash; you can restore
     it from there, with any changes you made in it." Remove asks, in VS Code's words for a folder,

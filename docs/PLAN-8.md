@@ -135,6 +135,11 @@ ideas lists, and the owner's list.
   variants go to the owner.
 - **R8-D2 Review and merge.** Review RV-D by a non-author; merge commits after the sync; pins moved in IDEiL; test
   sites and the bundled generator rebuilt; flows checked on the published fork site and in IDEiL's web view.
+  State: the owner merged the subverso (`main` <- `sbs-main`) and verso-blueprint (`v4.35.0` <- `sbs`) pull
+  requests inside the forks; the pins moved (VersoBlueprint `17d45f54`, subverso `f53c070f` on
+  `release/verso-v4.35.0`, verso `ea2e2ab3` `sbs`) and the generator library built offline. Pull requests #2
+  (`chore/subverso-release-line`) and #3 (`fix/label-round-trip`) of `eric-vergo/verso-blueprint` are open for
+  the owner to merge; the verso fork is held, untouched.
 - **R8-L1 Carry-over.** BP6 (Create from Code), LB4, TX7 with lane 3, and the licence flags from round 7
   (verso-blueprint LICENSE, slide fonts, Graphviz/EPL) prepared for the owner; decisions 110, 111 and 112 apply
   (section 8).

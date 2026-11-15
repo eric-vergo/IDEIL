@@ -465,7 +465,7 @@ here.
   exists, and nothing of it ships).
 - Source: <https://github.com/leanprover/reference-manual>, tag `v4.35.0` =
   `54e83e8e886c960ae86deb160e52c8f234290364`, fetched shallow by `scripts/books-build.sh --fetch` and built
-  offline by it with the forks' Verso (`verso` `ea2e2ab3`, `subverso` `7202fb62`, the manual's pins).
+  offline by it with the forks' Verso (`verso` `ea2e2ab3`, `subverso` `f53c070f`, the manual's pins).
 - Licence: the repository's `LICENSE` is the Apache License 2.0, at repository level; the prose is not
   licensed separately, so the whole book is treated as Apache-2.0 (a row of the release-rights audit). The
   repository has no `NOTICE` file. Text: `vendor/licenses/Lean-Language-Reference-Apache-2.0.txt`
@@ -486,6 +486,18 @@ here.
   (`ideil-book-links`, IDEiL's). The fonts are unmodified. Ships in: `Contents/Resources/books/reference/`.
 <!-- LB2 end -->
 
+## Mathematics in Lean (downloaded on request, not bundled)
+
+- What: the book *Mathematics in Lean*, a Library item of kind `get`. IDEiL ships none of it.
+- Source: <https://github.com/leanprover-community/mathematics_in_lean.git>, the commit
+  `cff01285931648054c4fe6817baed0ccd45c0372` (the default branch `master`; the repository has no tags). Its
+  `lean-toolchain` is `leanprover/lean4:v4.34.0`.
+- Licence: the Apache License 2.0 at repository level (the repository's `LICENSE`, the standard text).
+- Use: the Library downloads exactly that commit with `git` into the user's own Library folder, and only after
+  the user has accepted the licence shown in Get's dialog; it checks that the commit arrived. What the book's
+  Lean files need beyond that (Lean, Mathlib and its dependencies) is not downloaded by Get. The catalogue row
+  in `mac/library/catalogue.txt` records the licence and the pin.
+
 <!-- BP4c begin -->
 ## The blueprint site generator (verso-blueprint's `vbp`)
 
@@ -494,8 +506,8 @@ here.
   `docs/decisions/WP7-BP4c-bundled-generator.md`). IDEiL runs it as a child process to write the
   generated blueprint site of a project without a Verso blueprint; it is not linked into IDEiL.
 - Source: the `eric-vergo` forks at the revisions `generator/lake-manifest.json` pins (recorded in
-  `BUILD-INPUTS.json`, key `generator`): verso-blueprint `5c89fe5d`, verso `ea2e2ab3`, subverso
-  `7202fb62`, and their dependencies verso-slides `b43d452d`, Illuminate `f77493ba`, MD4Lean `31907cc1`
+  `BUILD-INPUTS.json`, key `generator`): verso-blueprint `17d45f54`, verso `ea2e2ab3`, subverso
+  `f53c070f`, and their dependencies verso-slides `b43d452d`, Illuminate `f77493ba`, MD4Lean `31907cc1`
   (plus ProofWidgets, lean-vir, plausible and Cli, which the workspace needs and the library does not
   link). Modifications by IDEiL: none to any source; MD4Lean's C wrapper is compiled again with
   `-ffile-prefix-map` so that no builder's path is recorded, and the objects are linked as a library.
