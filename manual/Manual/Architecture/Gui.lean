@@ -156,7 +156,10 @@ tab changes nothing: the wait itself runs the main run loop, where WebKit does i
 event a page sends (a navigation, a title, a click) ends the wait, so an idle page costs what an
 idle editor costs. Frames that only follow background work, such as the
 engine's progress, come at most twice a second once the user has not typed for 300 ms, so a long
-elaboration does not keep the app drawing at the display's rate. An engine answer that brings new
+elaboration does not keep the app drawing at the display's rate; and such a frame whose screen is
+the one shown ({name}`IdeilGui.sameShown`, {name}`IdeilGui.sameScreen`: an engine update that only
+the hidden status bar would show) is not drawn at all, so an idle window with a checked file draws
+no frames. An engine answer that brings new
 goals or workspace symbols is never held by that pacing: the bridge wakes the loop when it marks
 the answer finished (`EngineBridge.answerWake`, `answerWoke`; `Raylib.rlWake`, through
 `ideil_gui_wake_loop`), and the frame that shows it is an answer's frame (`Shell.answerFrame`,
@@ -185,8 +188,11 @@ drawn frame logs an `ft` line ({name}`IdeilGui.FrameTrace.line`: its step's star
 wake, the Lean side's end and the backend's, the layout as drawn, the wheel events, the editor's
 scroll position `sp`, the scrolled pane's `lp` (the panes and lists that scroll by points, the
 OUTLINE section, the Key Reference and the scratchpad included; for a panel list, display rows,
-`PxScroll.listWindow`) and the editor groups' width `gw` in
-points) and the C side an `ftc` line (the work's end, the swap, the step's poll and the one before
+`PxScroll.listWindow`), the editor groups' width `gw` in
+points and `why`, what asked for the frame: the pacing flags and the causes the loop noted with
+{name}`Ideil.UI.noteCause`, an event's kind or the fields an engine update set), an `fi` line per idle
+wait (whether an event ended it or it timed out, so a trace counts the loop's wakes while it draws
+nothing) and the C side an `ftc` line (the work's end, the swap, the step's poll and the one before
 it, the arrival of the frame's first input at its GLFW callback, the pace) and an `fwh` line per
 scroll event; C and Lean read the same monotonic clock. `scripts/trace-stats.py` turns such a log
 into frame rates, input to swap, scroll distances, the layout's movement during a resize and the
