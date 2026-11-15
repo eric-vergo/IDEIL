@@ -131,6 +131,9 @@ structure Local where
   /-- The goals key last marked as waiting (`(updating…)`: its position not elaborated yet, or the
   engine not holding the current text), so the mark is sent once per key. -/
   goalsWaitKey : Option (Pos × Nat × Nat) := none
+  /-- The goals key whose position the check had not reached when last seen: the infoview was
+  sent `EngineBridge.waitingGoalsNote` for it, once per key. -/
+  goalsNoteKey : Option (Pos × Nat × Nat) := none
   /-- `IDEIL_INFOVIEW_AUTO=off` disables auto-show (read once; `none` until then). -/
   autoShow? : Option Bool := none
   /-- A check is due on the next idle poll (Ctrl-S, or the one after open). -/

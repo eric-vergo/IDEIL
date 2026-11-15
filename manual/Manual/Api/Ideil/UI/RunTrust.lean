@@ -42,6 +42,12 @@ tag := "api-Ideil.UI.RunTrust-defs"
 
 {apiDecl Ideil.UI.State.trustRevokedMsg}
 
+{apiDecl Ideil.UI.State.markRemembered}
+
+{apiDecl Ideil.UI.State.restrictedRememberedMsg}
+
+{apiDecl Ideil.UI.State.restrictedForgottenMsg}
+
 {apiDecl Ideil.UI.State.trustBannerMouse}
 
 {apiDecl Ideil.UI.RunTrust.handle}

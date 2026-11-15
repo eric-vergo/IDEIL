@@ -58,6 +58,8 @@ inductive AppJob where
   /-- Search the files under `root` for `q` (answers: `AppMsg.searchBatch id` while it runs, then
   `AppMsg.searchDone id`); a search with a newer `id` stops this one. -/
   | searchFiles (id : Nat) (root : System.FilePath) (q : SearchQuery)
+  /-- Stop the running search in files (no answer): its older answers are dropped as well. -/
+  | searchCancel
   /-- Search `lines` for `q` for the find bar, in a task (answers: `AppMsg.findBatch id`, one
   batch every `Find.batchLines` lines, the last with `done`); a newer search or `findCancel` stops
   it. -/
@@ -193,6 +195,12 @@ inductive AppJob where
   /-- Remove the trust `records` (`Project.Trust.revoke` each), the answer to **Stop Trusting** in
   `Workspace: Manage Trust…` (synchronous; answer: `AppMsg.trustRevoked`). -/
   | revokeTrust (records : Array String)
+  /-- Remember **Stay restricted** for `paths` (`Project.Trust.rememberRestricted` each), so the
+  prompt is not shown for them again (synchronous; answer: `AppMsg.restrictedRemembered`). -/
+  | rememberRestricted (paths : Array String)
+  /-- Forget the remembered **Stay restricted** of `paths` (`Project.Trust.forgetRestricted`
+  each), from `Workspace: Manage Trust…` (synchronous; answer: `AppMsg.restrictedForgotten`). -/
+  | forgetRestricted (paths : Array String)
   -- the auto-blueprint (`Ideil/UI/RunAutoBlueprint.lean`)
   /-- Read the declarations of the Lake project at `root` from its build
   (`Project.AutoBlueprint.run`: a worker started for it, which imports the project's modules and
@@ -316,6 +324,9 @@ inductive BlueprintOp
   | cancelBuild
   /-- `build` whatever the fingerprint says (Blueprint: Rebuild (force)). -/
   | buildForce
+  /-- `build` started by IDEiL itself (a rebuild on save): clamped at utility, where `build` and
+  `buildForce`, which the user starts, run at the normal priority (`Ideil.Project.buildQos`). -/
+  | buildAuto
   /-- A `.lean` file of the served blueprint became the active document: a resident
   build session may elaborate it now, so its first rebuild is fast (nothing without a session). -/
   | prepare (path : String)

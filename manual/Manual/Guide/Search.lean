@@ -58,10 +58,11 @@ editor scrolls to the nearest match after the cursor.
 
 : In a narrow editor
 
-  The bar narrows as VS Code's find widget does and stays inside its editor group: the match count
-  is left out when the editor is at most 447 points wide; the bar is 257 points wide when the
-  editor is at most 378; at most 328 it is 170 wide and leaves out the arrows, the toggles and the
-  replace buttons (their keys still work).
+  The bar narrows as VS Code's find widget does: the match count is left out when the editor is
+  at most 447 points wide; the bar is 257 points wide when the editor is at most 378; at most 328
+  it is 170 wide and leaves out the arrows, the toggles and the replace buttons (their keys still
+  work). In an editor group narrower than that, the bar runs past the group's left edge and is cut
+  there, as VS Code's.
 
 :::shot "find" "The find bar with a regular expression, seven matches highlighted"
 The find bar with `.*` on: `oddSum\w*` finds `oddSum` and `oddSum_eq`, seven matches in all.
@@ -80,8 +81,9 @@ and a command in the {menu}[Edit] menu:
   * {kbd}[Alt-C]
   * three states: *smart* (the default: a query with a capital letter matches case exactly, one
     without ignores case), *on* (always exact), *off* (always ignore case). A capital is a letter
-    that has case for the search: an ASCII, Latin-1 (`À`–`Þ`) or basic Greek (`Α`–`Ω`) capital;
-    see below for the letters that have no case
+    that has case for the search: any character Unicode's simple case folding changes (ASCII, Latin,
+    Greek, Cyrillic, Armenian, Georgian and fullwidth capitals, and more); see below for the
+    letters that have no case
 * * `ab` Whole Word
   * {kbd}[Cmd-Option-W]
   * {kbd}[Alt-W]
@@ -152,11 +154,13 @@ Not supported, and reported as an error: back-references (`\1`), look-ahead and 
 (`(?=`, `(?!`, `(?<=`, `(?<!`), named groups and `\p{…}`. A pattern with an error shows `Error:`
 and the reason in place of the count, and matches nothing.
 
-Ignoring case folds ASCII, Latin-1 and basic Greek letters (`α` matches `Α`), and only those
-letters have case: only their capitals make a smart-case query exact, in the find bar, Find in
-Files and Replace in Files, with or without `.*`. Cyrillic letters, accented Greek capitals and
-the mathematical letters (`𝔸`, `ℝ`) have no case and always match exactly. Whole Word with a
-regular expression applies the identifier rule to both ends of the match.
+Ignoring case uses Unicode's simple case folding (`α` matches `Α`, `д` matches `Д`, `ａ` matches
+`Ａ`; the Kelvin sign `K` matches `k`), and only characters it changes have case: only their
+capitals make a smart-case query exact, in the find bar, Find in Files and Replace in Files, with
+or without `.*`. Folding keeps one character for one, as VS Code's does: `ß` and `ẞ` match each
+other but `ss` does not match `ß`; `I` folds to `i` and the Turkish `İ` and `ı` match only
+themselves; the mathematical letters (`𝔸`, `ℝ`) have no case and always match exactly. Whole
+Word with a regular expression applies the identifier rule to both ends of the match.
 
 In the replacement, `$1` to `$99` insert what the groups captured (two digits when the pattern
 has that many groups, else one digit and the second is text), `$&` (or `$0`) the whole match,
@@ -169,12 +173,15 @@ tag := "find-in-files"
 %%%
 
 {kbd}[Cmd-Shift-F] ({cmd}[Search: Find in Files…], also the Search button of the activity bar)
-asks for the query, starting with the selected text or the last search. {kbd}[Enter] searches
-every text file of the folder and shows the results in the panel's *Search* tab, one group per
-file with the number of matches, each match with its line (on a very long line, about 30
-characters before the match and 250 after it). A click on a match (or {kbd}[Enter] on it) opens
-the file there; a click on a row of a list you scrolled with the wheel selects it without moving
-the list.
+asks for the query, starting with the selected text or the last search. The search starts by
+itself 300 ms after the last key you type in the box (VS Code's `search.searchOnType` and
+`search.searchOnTypeDebounce`): a newer query stops the older search, and emptying the box clears
+the list. {kbd}[Enter] searches at once and closes the box; Replace in Files never searches by
+itself. The search covers every text file of the folder and shows the results in the panel's
+*Search* tab, one group per file with the number of matches, each match with its line (on a very
+long line, about 30 characters before the match and 250 after it). A click on a match (or
+{kbd}[Enter] on it) opens the file there; a click on a row of a list you scrolled with the wheel
+selects it without moving the list.
 
 :::shot "search-files" "The Search tab of the panel listing two matches of omega in Lemmas.lean"
 Find in Files: the matches of `omega`, grouped by file.

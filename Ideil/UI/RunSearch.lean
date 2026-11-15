@@ -6,6 +6,7 @@ import Ideil.UI.RunCore
 import Ideil.UI.RunPanel
 import Ideil.UI.RunNav
 import Ideil.Core.Text
+import Ideil.UI.Debounce
 
 /-!
 # Find / Replace in Files: reducer
@@ -121,12 +122,48 @@ def openSearchQuery (s : State) (thenReplace : Bool) : State :=
         replaceInFilesPrompt else findInFilesPrompt) fun _ => some c) (query := q)).withInputRow
     (if thenReplace then "[Replace]" else "[Search]")
 
-/-- Alt-Shift-F: ask for the query; on Enter, search. -/
+/-- Find in Files' query step is open: its text, else `none` (Replace in Files' steps never
+search by themselves). -/
+def findQueryBox? (s : State) : Option String :=
+  match s.overlay with
+  | some (.quickPick q) =>
+    match q.effMode, s.search.phase with
+    | .input p _, .askQuery false => if p == findInFilesPrompt then some q.query else none
+    | _, _ => none
+  | _ => none
+
+/-- Search as you type (VS Code's `search.searchOnType`), run on every tick and after each key:
+the query box's text is searched `Search.typeDelayMs` after it last changed, the older search
+stopped by the newer; an empty box stops the search and clears the list. Focus stays in the box. -/
+def searchTypeTick (s : State) : State × Array Cmd :=
+  match s.findQueryBox? with
+  | none => ({ s with searchTyped? := none }, #[])
+  | some cur =>
+    if cur.isEmpty then
+      let stop : Array Cmd := if s.search.running.isSome then #[.io .searchCancel] else #[]
+      ({ s with searchTyped? := none }.setSearch fun st =>
+        if st.query.isEmpty && st.running.isNone then st else
+        { st with query := "", hits := #[], truncated := false, running := none, openPaths := #[],
+                  pendingOpen := #[], filesDone := 0, filesTotal := 0 }, stop)
+    else
+    match Debounce.decide (cur == s.search.query) s.searchTyped? cur s.nowMs Search.typeDelayMs
+        false with
+    | .idle => (s, #[])
+    | .clearPending => ({ s with searchTyped? := none }, #[])
+    | .wait p => ({ s with searchTyped? := some p }, #[])
+    | .save =>
+      let (s', cs) := { s with searchTyped? := none }.startSearch cur
+      ({ s' with focus := s.focus }, cs)
+
+/-- Alt-Shift-F: ask for the query; on Enter, search at once (the pending wait of a typed search
+dropped; a search already running, typed or not, is replaced by the newer one, as VS Code's Enter
+searches again). -/
 def findInFilesCmd (s : State) : State × Array Cmd :=
   match s.pickAccepted? with
   | some q =>
-    { s with pickAccepted? := none }.setSearch (fun st => { st with phase := .idle }) |>.startSearch
-      q
+    let s := { s with pickAccepted? := none, searchTyped? := none }.setSearch
+      (fun st => { st with phase := .idle })
+    s.startSearch q
   | none => (s.openSearchQuery false, #[])
 
 /-- What a replace changes: the open documents' hits (from their buffers, tab index with each)

@@ -46,6 +46,8 @@ tag := "api-Ideil.UI.QuickPick-defs"
 
 {apiDecl Ideil.UI.QuickPick.Mode.tag}
 
+{apiDecl Ideil.UI.QuickPick.wsDelayMs}
+
 {apiDecl Ideil.UI.QuickPick.maxRows}
 
 {apiDecl Ideil.UI.QuickPick.commandsTitle}

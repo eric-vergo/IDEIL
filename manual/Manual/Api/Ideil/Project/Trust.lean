@@ -38,6 +38,8 @@ tag := "api-Ideil.Project.Trust-defs"
 
 {apiDecl Ideil.Project.Trust.sessionOnly}
 
+{apiDecl Ideil.Project.Trust.sessionRestricted}
+
 {apiDecl Ideil.Project.Trust.unreadNote}
 
 {apiDecl Ideil.Project.Trust.entries}
@@ -60,10 +62,22 @@ tag := "api-Ideil.Project.Trust-defs"
 
 {apiDecl Ideil.Project.Trust.recordsFor}
 
-{apiDecl Ideil.Project.Trust.subjectsOf}
-
 {apiDecl Ideil.Project.Trust.file?}
+
+{apiDecl Ideil.Project.Trust.restrictedFile?}
+
+{apiDecl Ideil.Project.Trust.sameAsTrustFile}
+
+{apiDecl Ideil.Project.Trust.restrictedEntries}
+
+{apiDecl Ideil.Project.Trust.remembered}
+
+{apiDecl Ideil.Project.Trust.rememberRestricted}
+
+{apiDecl Ideil.Project.Trust.forgetRestricted}
 
 {apiDecl Ideil.Project.Trust.grant}
 
 {apiDecl Ideil.Project.Trust.revoke}
+
+{apiDecl Ideil.Project.Trust.subjectsOf}

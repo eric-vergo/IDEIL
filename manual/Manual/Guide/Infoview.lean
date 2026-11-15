@@ -25,7 +25,8 @@ tag := "infoview-goals"
 %%%
 
 The title strip names the position the infoview shows (`Basic.lean:12:5`) and says `(updating…)`
-while Lean is still working there. Below it come the sections:
+while Lean does not have the text you typed yet. While the check has not reached that line, the
+infoview says `Waiting for Lean…` in place of the goals. Below it come the sections:
 
 : Tactic state
 

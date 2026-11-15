@@ -9,22 +9,27 @@ import LeanTests.Support
 
 Run from `LeanTests/Gui.lean`'s `main`. Smart case (a capital in the query makes the search
 case-sensitive) and the case-insensitive matcher must agree on what a capital is, or a query
-whose only capitals are Greek or Latin-1 is searched folded and Replace in Files rewrites the
-lowercase letters too. The rule is `Ideil.Core.isCapital`: a character that the matcher's folding
-(`Ideil.Core.foldCase`) changes.
+whose only capitals are Greek, Cyrillic or Latin-1 is searched folded and Replace in Files
+rewrites the lowercase letters too. The rule is `Ideil.Core.isCapital`: a character that the
+matcher's folding (`Ideil.Core.foldCase`, Unicode simple case folding) changes.
 
 1. The rule over every character: each one `foldCase` changes makes a one-character query
    case-sensitive, literal and as a pattern; its folded form and every character `foldCase` leaves
-   alone (Cyrillic, `𝔸`, `ℝ`) do not; a capital inside an escape (`Γ`) does not count.
-2. Characters without case here are matched exactly: `ℝ`, `𝔸`, `Д` and `д`.
+   alone (`𝔸`, `ℝ`, `İ`, `ı`, `ß`) do not; the count is the generated table's and above 1000; a
+   capital inside an escape (`Γ`) does not count.
+2. Characters without case here are matched exactly: `ℝ`, `𝔸`; Cyrillic `Д` is exact and `д`
+   finds both.
 3. The find bar (`Find.searchCut`, with and without `.*`) and the project search
    (`Search.inLines`): `Γ` in `-- Γ and γ` is one hit, `γ` two.
 4. A property: for random queries and lines over ASCII, Latin-1 and Greek letters, a query that
    holds a capital by the rule finds only text equal to it, literal and as a pattern; a query
-   without one finds text equal to it up to folding.
+   without one finds text equal to it up to folding. The alphabet holds Latin-1, Greek, Cyrillic,
+   Armenian, Georgian and fullwidth letters.
 5. Find in Files and Replace in Files through the shared loop (`App.applyEvents` and its jobs) on
-   a fixture with Greek and Latin-1 pairs: the counts are the case-sensitive ones and the replaced
-   files have only the capitals changed.
+   a fixture with Greek, Latin-1 and Cyrillic pairs: the counts are the case-sensitive ones and the
+   replaced files have only the capitals changed; a lowercase query replaces both cases.
+6. Per script (`fold:` checks): Greek, Cyrillic, Armenian, Georgian, fullwidth, Turkish, sharp s,
+   Kelvin sign and final sigma, a character class `[а-я]`, and the pickers' fuzzy scorer.
 -/
 
 namespace LeanTests.SmartCase
@@ -53,12 +58,16 @@ def ruleChecks (check : Check) : IO Unit := do
           foldCase low != low then bad := bad.push v
     else if caseOf c != (false, false) then bad := bad.push v
   check "smart case: every character the folding changes is a capital, and only those"
-    (bad.isEmpty && capitals == 26 + 30 + 24) s!"{capitals} capitals; wrong: {bad.toList.take 20}"
+    (bad.isEmpty && capitals == CaseFold.mappingCount && capitals > 1000)
+    s!"{capitals} capitals (table {CaseFold.mappingCount}); wrong: {bad.toList.take 20}"
   check "smart case: Ω, É, Γ (pattern) are capitals; ω, é are not"
     (caseOf 'Ω' == (true, true) && caseOf 'É' == (true, true) && caseOf 'ω' == (false, false) &&
       caseOf 'é' == (false, false)) ""
-  check "smart case: Д, 𝔸, ℝ have no case here" (caseOf 'Д' == (false, false) &&
-      caseOf '𝔸' == (false, false) && caseOf 'ℝ' == (false, false)) ""
+  check "smart case: 𝔸, ℝ, İ, ı, ß have no case; Д is a capital and д is not"
+    (caseOf '𝔸' == (false, false) && caseOf 'ℝ' == (false, false) &&
+      caseOf 'İ' == (false, false) && caseOf 'ı' == (false, false) &&
+      caseOf 'ß' == (false, false) && caseOf 'Д' == (true, true) && caseOf 'д' == (false, false))
+    ""
   check "smart case: a capital inside an escape does not count (\\u0393, \\x41)"
     (!({ text := "\\u0393x", regex := true } : SearchQuery).caseOn &&
       !({ text := "\\x41", regex := true } : SearchQuery).caseOn &&
@@ -72,9 +81,9 @@ def found (lines : Array String) (q : SearchQuery) : Array String :=
 /-- 2. and 3. Exact matches without case; the find bar and the project search. -/
 def matchChecks (check : Check) : IO Unit := do
   let ls := #["ℝ r R ℝ 𝔸 𝕒 Д д"]
-  check "smart case: ℝ, 𝔸, Д and д are matched exactly"
+  check "smart case: ℝ and 𝔸 are matched exactly; Д exactly, д with its capital"
     (found ls "ℝ" == #["ℝ", "ℝ"] && found ls "𝔸" == #["𝔸"] && found ls "Д" == #["Д"] &&
-      found ls "д" == #["д"]) s!"{found ls "ℝ"} {found ls "Д"} {found ls "д"}"
+      found ls "д" == #["Д", "д"]) s!"{found ls "ℝ"} {found ls "Д"} {found ls "д"}"
   let g := #["-- Γ and γ"]
   for rx in [false, true] do
     let tag := if rx then "pattern" else "literal"
@@ -101,7 +110,7 @@ def nextRand (x : Nat) : Nat := (x * 1103515245 + 12345) % 2147483648
 
 /-- 4. The property over random queries and lines. -/
 def propertyChecks (check : Check) : IO Unit := do
-  let pool := "aAbBéÉøØγΓδΔωΩσΣςµßÿ".toList.toArray
+  let pool := ("aAbBéÉøØγΓδΔωΩσΣςµßÿдДжЖԱաႠⴀＡａİı".toList ++ ['\u212A']).toArray
   let mut seed := 7
   let mut bad : Array String := #[]
   let mut withCap := 0
@@ -172,11 +181,89 @@ def flowChecks (check : Check) : IO Unit := withRtTempDir fun root => do
     (ta == "-- G and γ\n-- Ω ω Δ δ\n" && tb == "E é Gγ GG\n" && to == "-- γ only\n")
     s!"{ta.quote} {tb.quote} {to.quote}"
 
+/-- Hits of `q` in the one line `l`, as texts. -/
+def foundIn (l : String) (q : SearchQuery) : Array String := found #[l] q
+
+/-- One script's pair: a capital finds only itself, its lowercase finds both, in the find bar
+literally and as a pattern and in the project search. -/
+def pairCheck (check : Check) (name : String) (cap low : Char) : IO Unit := do
+  let line := s!"-- {cap} and {low}"
+  for rx in [false, true] do
+    let tag := if rx then "pattern" else "literal"
+    let a := foundIn line { text := cap.toString, regex := rx }
+    let b := foundIn line { text := low.toString, regex := rx }
+    check s!"smart case: fold: {name} ({tag}): {cap} finds {cap} only, {low} finds both"
+      (a == #[cap.toString] && b == #[cap.toString, low.toString]) s!"{a} {b}"
+    let (hs, _) := Search.inLines "/w/a.lean" #[line] { text := cap.toString, regex := rx }
+    check s!"smart case: fold: {name} ({tag}): the project search finds {cap} once"
+      (hs.size == 1) s!"{hs.size}"
+
+/-- 6. The scripts, the special cases of simple folding, a class and the fuzzy scorer. -/
+def foldChecks (check : Check) : IO Unit := do
+  pairCheck check "Cyrillic" 'Д' 'д'
+  pairCheck check "Armenian" 'Ա' 'ա'
+  pairCheck check "Georgian" 'Ⴀ' 'ⴀ'
+  pairCheck check "Georgian Mtavruli" '\u1C90' 'ა'
+  pairCheck check "fullwidth" 'Ａ' 'ａ'
+  pairCheck check "Greek" 'Γ' 'γ'
+  let tr := "I i İ ı"
+  let tq := fun (t : String) => foundIn tr { text := t }
+  check "smart case: fold: Turkish: i finds I and i only, not İ or ı"
+    (tq "i" == #["I", "i"] && tq "I" == #["I"] && tq "İ" == #["İ"] && tq "ı" == #["ı"])
+    s!"{tq "i"} {tq "I"} {tq "İ"} {tq "ı"}"
+  let ss := "ẞ ß ss SS"
+  let sa := fun (t : String) => foundIn ss { text := t }
+  check "smart case: fold: sharp s: ß and ẞ match each other, ss matches neither"
+    (sa "ß" == #["ẞ", "ß"] && sa "ẞ" == #["ẞ"] && sa "ss" == #["ss", "SS"] &&
+      foundIn "ß" { text := "ss" } == #[] && foundIn "ẞ" { text := "ss" } == #[])
+    s!"{sa "ß"} {sa "ẞ"} {sa "ss"}"
+  let kk := "K k \u212A"
+  let ka := fun (t : String) => foundIn kk { text := t }
+  check "smart case: fold: Kelvin sign: k finds K, k and the Kelvin sign, which finds itself only"
+    (ka "k" == #["K", "k", "\u212A"] && ka "\u212A" == #["\u212A"] && ka "K" == #["K"]) s!"{ka "k"}"
+  let sg := "Σ σ ς"
+  let sga := fun (t : String) => foundIn sg { text := t }
+  check "smart case: fold: final sigma: σ finds all three, ς and Σ only themselves"
+    (sga "σ" == #["Σ", "σ", "ς"] && sga "ς" == #["ς"] && sga "Σ" == #["Σ"]) s!"{sga "σ"}"
+  let cls := foundIn "Д д x ж Ж" { text := "[а-я]", regex := true }
+  check "smart case: fold: the class [а-я] matches Д case-insensitively"
+    (cls == #["Д", "д", "ж", "Ж"]) s!"{cls}"
+  check "smart case: fold: a negated class [^а-я] skips both cases"
+    (foundIn "Д д x" { text := "[^а-я ]", regex := true } == #["x"]) ""
+  check "smart case: fold: the fuzzy scorer matches д against Д"
+    ((FuzzyScore.score? "д" "Д").isSome && (FuzzyScore.score? "Д" "д").isSome) ""
+
+/-- Find in Files and Replace in Files of Cyrillic text (7): a capital query replaces only that
+capital, a lowercase query both cases. -/
+def cyrillicFlowChecks (check : Check) : IO Unit := do
+  for (q, r, want) in [("Д", "D", "D д Dд\n"), ("д", "x", "x x xx\n")] do
+    withRtTempDir fun root => do
+      let a := root / "c.txt"
+      IO.FS.writeFile a "Д д Дд\n"
+      let d : Document := { path := root / "o.lean" }
+      let s : State := { docs := #[{ buf := Buffer.ofString "", doc := d }], cols := 120,
+                         rows := 30, tree := FileTree.ofRoot root.toString "/" }
+      let sh ← drive { st := s } #[.app (.command .findInFiles)]
+      let sh ← drive sh (typing q ++ #[.key .enter {}])
+      let n := sh.st.panel.search.hits.size
+      let cnt := if q == "Д" then 2 else 4
+      check s!"smart case: fold: Find in Files for {q} in `Д д Дд` counts {cnt}" (n == cnt)
+        s!"{n}"
+      let sh ← drive { st := s } #[.app (.command .replaceInFiles)]
+      let sh ← drive sh (typing q ++ #[.key .enter {}])
+      let sh ← drive sh (typing r ++ #[.key .enter {}])
+      let _ ← drive sh #[.key .enter {}]
+      let t ← IO.FS.readFile a
+      check s!"smart case: fold: Replace in Files {q} → {r} rewrites only what the case matched"
+        (t == want) s!"{t.quote}"
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   ruleChecks check
   matchChecks check
   propertyChecks check
   flowChecks check
+  foldChecks check
+  cyrillicFlowChecks check
 
 end LeanTests.SmartCase

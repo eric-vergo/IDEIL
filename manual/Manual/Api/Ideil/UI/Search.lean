@@ -41,6 +41,8 @@ tag := "api-Ideil.UI.Search-defs"
 
 {apiDecl Ideil.UI.Search.cap}
 
+{apiDecl Ideil.UI.Search.typeDelayMs}
+
 {apiDecl Ideil.UI.Search.grouped}
 
 {apiDecl Ideil.UI.Search.cutText}

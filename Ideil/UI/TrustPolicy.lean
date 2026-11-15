@@ -105,14 +105,16 @@ def AppJob.effect : AppJob → Effect
   | .autoBlueprint .. | .codeSite .. | .scaffold .. => .blueprint
   | .serveCodeSite .. => .site
   | .listDir .. | .scanWorkspace .. | .setFontSize .. | .readRecovery .. | .saveTheme ..
-  | .saveConfig .. | .searchFiles .. | .countMentions .. | .replaceInFiles .. | .readFile ..
+  | .saveConfig .. | .searchFiles .. | .searchCancel | .countMentions .. | .replaceInFiles ..
+  | .readFile ..
   | .saveThemeHome .. | .pickPath .. | .checkPath .. | .recordProject .. | .saveRecent ..
   | .saveProjects .. | .saveCommandMru .. | .loadSession .. | .saveSession .. | .loadBackups ..
   | .saveScratchHistory .. | .loadScratchHistory | .createFile .. | .createDir .. | .renamePath ..
   | .findDecl .. | .scanSorries .. | .webTabGo .. | .findNode .. | .viewerNext
   | .findSource .. | .stopSite | .findReadyPage .. | .blueprintCheck .. | .webTabEval ..
   | .readThemeFile | .serveDocs | .pageDecls .. | .findOwnSource .. | .checkTrust ..
-  | .grantTrust .. | .revokeTrust .. | .libraryScan | .libraryCancel .. | .themeOwner ..
+  | .grantTrust .. | .revokeTrust .. | .rememberRestricted .. | .forgetRestricted ..
+  | .libraryScan | .libraryCancel .. | .themeOwner ..
   | .themeProbe ..
   | .themeReach ..
   | .leanOutline .. | .themeRecipe .. | .themeDepth .. => .inProcess
@@ -129,7 +131,7 @@ def AppJob.effect : AppJob → Effect
 /-- What running blueprint operation `op` can start: a build, a serve run, or a file sent to a
 running build session, which elaborates it; stopping and cancelling start nothing. -/
 def BlueprintOp.effect : BlueprintOp → Effect
-  | .build | .serve | .buildForce | .prepare _ => .blueprint
+  | .build | .serve | .buildForce | .buildAuto | .prepare _ => .blueprint
   | .stop | .cancelBuild => .inProcess
 
 /-- What running `c` can start. A command that only hands a document to the engine bridge
@@ -260,6 +262,12 @@ def add (text p : String) : String :=
   else
     let base := if text.isEmpty || text.endsWith "\n" then text else text ++ "\n"
     base ++ line ++ "\n"
+
+/-- Some record of a remembered **Stay restricted** (the same lines, read by `parse`) is exactly
+the canonical path `p`. Unlike `covers`, a record never reaches the paths below it: a folder
+remembered as restricted says nothing about the folders inside it, and nothing about trust
+(`decide` never reads these records). -/
+def remembers (entries : Array String) (p : String) : Bool := entries.contains (dropSlashes p)
 
 /-- The file's text without the record lines that are exactly `p`; other lines are kept. -/
 def remove (text p : String) : String :=

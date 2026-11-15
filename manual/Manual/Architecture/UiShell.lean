@@ -218,10 +218,12 @@ task of its own, and the hooks only record what is wanted and look at what the t
   checked, as soon as the check has passed the caret's line: `goalsStep` takes apart whether the
   bridge holds the current text (`stale`), whether the engine is elaborating, and its progress line
   (`goalsReached`; `Local.elaborating`, `Local.progressAt`, counted only from a poll that holds the
-  current text), keeps the last goals marked `(updating…)` before that (`Local.goalsWhileBusy`), and
-  asks once more when the check ends (`Local.goalsWaitKey`). The document's text for an update, an
-  open or a restart is made in the operation's task (`EngineBridge.stateTextLater`), not on the main
-  thread.
+  current text). Before the check passes the line it shows `waitingGoalsNote` ("Waiting for
+  Lean…") in place of the old goals, once per key (`Local.goalsNoteKey`); while the bridge does not
+  hold the current text, so the progress is unknown, it keeps the last goals marked `(updating…)`
+  (`Local.goalsWaitKey`); and it asks once more when the check ends (`Local.goalsWhileBusy`). The
+  document's text for an update, an open or a restart is made in the operation's task
+  (`EngineBridge.stateTextLater`), not on the main thread.
 
 : The debounce
 

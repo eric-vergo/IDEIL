@@ -305,10 +305,14 @@ def texMeasured (s : State) (got : Array ((String × Char) × Option Nat)) : Sta
 /-- The display map of buffer line `line` shown from buffer column `origin`: the identity unless
 the math preview is active and the line ends spans. A span LeAnTeX rejects shows its source; a
 drawn one takes the cells of its laid-out width. `also` is revealed too (a vertical move landing in
-it). -/
+it). With the render limit off for the editor a long line is the windowed identity
+(`LineMap.identityAll`). -/
 def lineMapAt (s : State) (line origin : Nat) (also : Option Ideil.Lang.MathScan.MathSpan := none) :
     LineMap :=
   let text := s.buf.getLine line
+  -- the render limit turned off for this editor (`EditorDoc.renderAll`): a long line is drawn
+  -- whole as the scroll reaches it, its formulas as source
+  if s.cur.renderAll && Text.cutForView text then LineMap.identityAll line text origin else
   if !s.mathActive then LineMap.identity line text origin else
   let spans := s.cur.math.on line
   if spans.isEmpty then LineMap.identity line text origin else

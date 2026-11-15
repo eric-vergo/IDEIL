@@ -104,7 +104,14 @@ file only.
 tag := "arch-ui-workspace-search"
 %%%
 
-Find in Files asks for the query in an input prompt, then emits `AppJob.searchFiles` with a fresh
+Find in Files asks for the query in an input prompt and searches as you type: the reducer
+({name}`Ideil.UI.State.searchTypeTick`, run on every tick and after every key) keeps the box's text
+and the time it last changed in `State.searchTyped?` (the rule of {name}`Ideil.UI.Debounce.decide`,
+the reducer's clock `State.nowMs`) and, `Search.typeDelayMs` (300 ms) after the last key, starts the
+search; a newer search stops the older (`Search.latest`), an empty box stops it
+(`AppJob.searchCancel`) and clears the list, Enter searches at once. Go to Symbol in Workspace
+asks its request the same way, `QuickPick.wsDelayMs` (200 ms) after the last key
+(`QuickPickState.wsPending`). The search emits `AppJob.searchFiles` with a fresh
 id and shows the Search tab; {ref "arch-ui-state-cmds"}[Commands and Jobs] runs the whole exchange
 as an example. The shell searches the files on disk; the reducer takes only the answer of the
 running id and merges the open buffers in ({name}`Ideil.UI.Search.merge`): an open file's unsaved

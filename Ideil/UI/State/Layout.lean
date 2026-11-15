@@ -392,7 +392,7 @@ def ensureVisible (s : State) : State :=
     -- a caret past the drawn part of a line the editor cuts (`Text.renderLimit`) is drawn after
     -- the marker: the cells up to the marker's end are revealed, and only the drawn part is read
     let line := s.buf.getLine p.line
-    let cut := Text.cutForView line && p.col > Text.renderLimit
+    let cut := Text.cutForView line && p.col > Text.renderLimit && !s.cur.renderAll
     let pc := if cut then Text.renderLimit else p.col
     let seg := (Text.window line s.scrollCol (pc - min pc s.scrollCol)).toList
     let mut sc := s.scrollCol
@@ -523,15 +523,19 @@ def fitCount (cs : List Char) (budget : Nat) : Nat × Bool := Id.run do
 `Text.shownPart`, and a cut line's marker, `overflowCells`) fits in `room` cells: 0 when it fits
 whole. Read from the end of the drawn part backwards: the last `room + 1` codepoints, which are
 enough unless zero-width marks among them leave cells over (then the whole drawn part). The cost
-is the cells shown, at most `Text.renderLimit` codepoints, whatever the line's length. -/
-def fitFrom (l : String) (room : Nat) : Nat :=
-  let t := Text.shownPart l
+is the cells shown, at most `Text.renderLimit` codepoints, whatever the line's length. With `all`
+(the render limit off for the editor) the whole line is drawn, without a marker, and read from its
+end back over at most `room + 1 + Text.renderLimit` codepoints. -/
+def fitFrom (l : String) (room : Nat) (all : Bool := false) : Nat :=
+  let t := if all then l else Text.shownPart l
   let n := t.length
-  let budget := room - min room (overflowCells l.length)
+  let budget := room - min room (if all then 0 else overflowCells l.length)
   let tail (k : Nat) : List Char := (t.takeEnd k).toString.toList.reverse
   let k := budget + 1
   let (j, full) := fitCount (tail k) budget
-  if full || k ≥ n then n - j else n - (fitCount (tail n) budget).1
+  if full || k ≥ n then n - j else
+  let k2 := min n (k + Text.renderLimit)
+  n - (fitCount (tail k2) budget).1
 
 /-- The largest horizontal scroll (a codepoint index, as `scrollCol`) the lines on screen allow:
 the first column from which the widest of them, with `scrollBeyondCols` after its end, still
@@ -541,14 +545,14 @@ at `editor.stopRenderingLineAfter` with their marker). Each line is read from it
 over the room's cells only. -/
 def maxScrollCol (s : State) : Nat :=
   let room := s.scrollRoom
-  s.linesOnScreen.foldl (fun m l => max m (fitFrom l room)) 0
+  s.linesOnScreen.foldl (fun m l => max m (fitFrom l room s.cur.renderAll)) 0
 
 /-- `sc ≤ maxScrollCol`: some line on screen, shown from codepoint `sc - 1`, is wider than
 `scrollRoom` (`fitFrom`, which reads each line from its drawn end back over the room's cells
 only, so a very long line costs no more than a short one). -/
 def scrollColAllowed (s : State) (sc : Nat) : Bool :=
   let room := s.scrollRoom
-  sc == 0 || s.linesOnScreen.any fun l => fitFrom l room ≥ sc
+  sc == 0 || s.linesOnScreen.any fun l => fitFrom l room s.cur.renderAll ≥ sc
 
 /-- The scroll of the shown text kept and only clamped to the new maximum, in both axes: the
 vertical one to the last line (the wheel's maximum), the horizontal one to `maxScrollCol`.

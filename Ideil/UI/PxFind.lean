@@ -51,10 +51,24 @@ deriving Repr, BEq
 /-- The widget's fit in an editor `edW` points wide: 419 wide (`FIND_WIDGET_INITIAL_WIDTH`) and at
 most `edW - 43`; without the match count (69 wide) at `edW ≤ 447`; 257 wide at `edW ≤ 378`
 (`narrow-find-widget`); 170 wide without ↑ ↓, the toggles and the replace buttons at `edW ≤ 328`
-(`collapsed-find-widget`). Never wider than the editor less the 14 points right of it. -/
+(`collapsed-find-widget`). In an editor narrower than the widget and its 14 points from the right
+the widget runs past the editor's left edge and is cut there, as VS Code's (`editorTile`). -/
 def fit (edW : Nat) : Fit :=
   let w := if edW + 50 ≤ 378 then 170 else if edW ≤ 378 then 257 else min 419 (edW - min edW 43)
-  { w := min w (edW - min edW 14), count := edW > 447, controls := edW + 50 > 378 }
+  { w, count := edW > 447, controls := edW + 50 > 378 }
+
+/-- The editor tile the widget sits in and is cut by (`none` without pixel geometry). -/
+def editorTile (l : Layout) : Option PxRect := do
+  let p ← l.px
+  return p.tiles.find? (·.name == "editor") |>.map p.tileRect |>.getD p.editor
+
+/-- `r` cut to `c` (`none` when they do not meet). -/
+def cutTo (c r : PxRect) : Option PxRect :=
+  let x := max c.x r.x
+  let y := max c.y r.y
+  let x2 := min (c.x + c.w) (r.x + r.w)
+  let y2 := min (c.y + c.h) (r.y + r.h)
+  if x < x2 && y < y2 then some ⟨x, y, x2 - x, y2 - y⟩ else none
 
 /-- The widget's targets in points (later entries on top): the box, the find input, the chevron, the
 replace input, then the buttons (↑ ↓ ×, the option toggles inside the find input, Replace and
@@ -94,13 +108,15 @@ def hits (vm : FindVM) (l : Layout) : Hits Target := Id.run do
 def ops (vm : FindVM) (s : State) (hs : Hits Target) : Array ChromeOp := Id.run do
   let some b := hs.get? .box | return #[]
   let some input := hs.get? .input | return #[]
+  let ed := (editorTile (layout s)).getD b
   let m := s.uiMetrics
   let th := s.theme
   let bg := s.theme.bgOr .widget th.tabActiveBg
   let fg := th.editor.fg
   let shadow := s.theme.fgOr .widgetShadow (.rgb 0 0 0)
   let hover := hs.hover? s.hoverPt
-  let mut out : Array ChromeOp := #[]
+  -- cut by the editor, as VS Code's widget in a very narrow editor
+  let mut out : Array ChromeOp := #[.clip ed.x ed.y ed.w ed.h]
   -- `box-shadow: var(--vscode-shadow-lg)` (`0 0 12px`, black at 14 %)
   out := out.push (.shadow b.x b.y b.w b.h shadow VsM.radius 12 36)
   out := out.push (.rect b.x b.y b.w b.h bg VsM.radius)
@@ -148,7 +164,7 @@ def ops (vm : FindVM) (s : State) (hs : Hits Target) : Array ChromeOp := Id.run 
       else if hover == some t then
         out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .toolbarHoverBg bg) 3)
       out := out.push (.icon bv.icon (r.x + 2) (r.y + 2) 16 fg)
-  return out
+  return out.push .unclip
 
 /-- The focused field's text cursor. -/
 def cursor? (vm : FindVM) (s : State) (hs : Hits Target) : Option (Nat × Nat) := do
@@ -174,8 +190,12 @@ def hitOf (vm : FindVM) (l : Layout) : Target → PointHit :=
   | .replaceInput => .cell (rc.x + CellFind.labelW + 1) (rc.y + 1)
   | .box | .toggle => .offGrid
 
-/-- The widget's layer of the GUI hit map (`none` while closed). -/
+/-- The widget's layer of the GUI hit map (`none` while closed): its targets cut to the editor
+(`cutTo`), so a press beside a very narrow editor never lands on the part of the widget cut off. -/
 def layer (vm : FindVM) (l : Layout) (hs : Hits Target) : Option Layer := do
+  let hs := match editorTile l with
+    | some ed => hs.filterMap fun (t, r) => (cutTo ed r).map (t, ·)
+    | none => hs
   let box ← hs.get? .box
   return Layer.ofHits .find box hs (hitOf vm l)
 

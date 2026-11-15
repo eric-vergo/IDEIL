@@ -260,6 +260,14 @@ tag := "api-Ideil.UI.ThemeRecipe-defs"
 
 {apiDecl Ideil.UI.ThemeFollow.ofRecipe}
 
+{apiDecl Ideil.UI.ThemeFollow.named}
+
+{apiDecl Ideil.UI.ThemeFollow.customName}
+
+{apiDecl Ideil.UI.ThemeFollow.choiceName?}
+
+{apiDecl Ideil.UI.ThemeFollow.choiceOfName?}
+
 {apiDecl Ideil.UI.ThemeRecipe.heavy}
 
 {apiDecl Ideil.UI.ThemeRecipe.work}

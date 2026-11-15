@@ -54,7 +54,29 @@ def uiConfig (s : State) : UIConfig :=
       then s.configSaved.mathPreview else some s.mathPreview
     -- smooth scrolling: written once toggled away from what the file said (default off)
     smoothScrolling := if s.smoothScroll == s.configSaved.smoothScrolling.getD false
-      then s.configSaved.smoothScrolling else some s.smoothScroll }
+      then s.configSaved.smoothScrolling else some s.smoothScroll
+    -- following the macOS appearance: written once switched away from the file's value (default
+    -- off), with the theme for each appearance once known by a name (`ThemeFollow.choiceName?`)
+    autoDetectColorScheme :=
+      if s.themeFollow.on == s.configSaved.autoDetectColorScheme.getD false
+      then s.configSaved.autoDetectColorScheme else some s.themeFollow.on
+    preferredDarkColorTheme :=
+      (ThemeFollow.choiceName? s.themeFollow.dark .dark s.themeCustom?).orElse
+        fun _ => s.configSaved.preferredDarkColorTheme
+    preferredLightColorTheme :=
+      (ThemeFollow.choiceName? s.themeFollow.light .light s.themeCustom?).orElse
+        fun _ => s.configSaved.preferredLightColorTheme }
+
+/-- Following the macOS appearance at launch: the theme file's own (`#@ follow = on`, a pair)
+when it follows, else the config's switch with the remembered theme for each appearance (a name
+that stands for no theme keeps the default, Dark 2026 or Light 2026). -/
+def followOfConfig (s : State) (c : UIConfig) : ThemeFollow :=
+  if s.themeFollow.on then s.themeFollow else
+  let pick (n? : Option String) (d : ThemeChoice) : ThemeChoice :=
+    (n?.bind (ThemeFollow.choiceOfName? · s.themeCustom?)).getD d
+  { on := c.autoDetectColorScheme.getD false,
+    dark := pick c.preferredDarkColorTheme s.themeFollow.dark,
+    light := pick c.preferredLightColorTheme s.themeFollow.light }
 
 /-- Start from a config read at launch (`none`: `IDEIL_CONFIG=off`, nothing is saved;
 `some none`: no file yet). -/
@@ -78,7 +100,8 @@ def withConfig (s : State) (cfg? : Option (Option UIConfig)) : State :=
     { s with configOn := true, configSaved := raw, web := { s.web with frame? := raw.webFrame },
              bpAuto := { s.bpAuto with enabled := raw.blueprintAutoRebuild.getD true },
              mathPreview := raw.mathPreview.getD mathPreviewDefault,
-             smoothScroll := raw.smoothScrolling.getD false }
+             smoothScroll := raw.smoothScrolling.getD false,
+             themeFollow := s.followOfConfig raw }
 
 /-- `(commandBar, commandBarMinCols)` for `IDEIL_COMMAND_BAR` (`on`/`off` override) and the
 shell: on in the GUI; in the terminal on in windows of 100 columns or more (whatever
@@ -109,9 +132,11 @@ def withChrome (s : State) (env : Option String) : State :=
                               (chromeOn env s.configSaved.chrome s.isGui) } }
 
 /-- The settings of `c` a user switches (the side bar, the infoview, the blueprint's automatic
-rebuild, the math preview, smooth scrolling), without the pane sizes, which follow the window. -/
+rebuild, the math preview, smooth scrolling, following the macOS appearance), without the pane
+sizes, which follow the window. -/
 def switched (c : UIConfig) : List (Option Bool) :=
-  [c.sidebar, c.infoview, c.blueprintAutoRebuild, c.mathPreview, c.smoothScrolling]
+  [c.sidebar, c.infoview, c.blueprintAutoRebuild, c.mathPreview, c.smoothScrolling,
+    c.autoDetectColorScheme]
 
 /-- Milliseconds between the last change and the save. -/
 def configDebounceMs : Nat := 2000

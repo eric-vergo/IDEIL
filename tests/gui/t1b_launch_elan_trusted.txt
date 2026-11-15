@@ -1,0 +1,19 @@
+# IDEiL.app opened on a trusted folder whose lean-toolchain names a toolchain of its own (tests/gui/t1b.sh flow
+# launch-elan, its trusted run): no prompt, no banner; the terminal panel's shell writes its PATH and runs
+# `lean --version`, which the runner checks went to elan's shim in the folder (the project's toolchain), not to
+# IDEiL's own toolchain (@OUT@ is the run's folder, filled in by the runner).
+resize 1100 700 pt
+wait 1500
+expect overlay = none
+expect chrome !~ Restricted mode
+menu Terminal Toggle Terminal
+expect 10000 panel ~ terminal
+wait 2500
+type echo PATH=$PATH > @OUT@/path.txt
+key Enter
+wait 1000
+type lean --version > @OUT@/leanver.txt 2>&1
+key Enter
+wait 3000
+expect chrome !~ Restricted mode
+quit

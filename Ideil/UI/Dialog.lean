@@ -54,6 +54,12 @@ inductive DialogAction where
   | deletePath (p : System.FilePath) (toTrash : Bool)
   /-- Remove the trust `records` (**Stop Trusting** in `Workspace: Manage Trust…`). -/
   | revokeTrust (records : Array String)
+  /-- **Stay restricted** in the trust prompt: remember it for `paths`
+  (`AppJob.rememberRestricted`), so the prompt is not shown for them again. -/
+  | stayRestricted (paths : Array String)
+  /-- **Forget Choice** in the trust prompt: forget the remembered **Stay restricted** of `paths`
+  (`AppJob.forgetRestricted`). -/
+  | forgetRestricted (paths : Array String)
   /-- Export the theme in use for VS Code to `p`, replacing the colour theme there
   (`AppJob.exportTheme` with `replace`). -/
   | exportTheme (p : System.FilePath)

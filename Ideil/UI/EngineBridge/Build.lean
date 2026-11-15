@@ -79,8 +79,10 @@ build every input is read and hashed); when the site is up to date with it and `
 `vbp` runs: the
 Build panel says so (a finished run, exit 0, `skipped`). Otherwise `lake exe vbp build --verbose`
 (+ the generic `--reproducible` when the project's VersoBlueprint has it) runs; the fingerprint
-and the site's page hashes are kept in `bpRun` for `pollBlueprint`. -/
-def startBlueprintBuild (br : Bridge) (ws : Project.Workspace) (force : Bool) : IO Unit := do
+and the site's page hashes are kept in `bpRun` for `pollBlueprint`. `byHand`: the user started it
+(the normal priority, `Project.buildQos`). -/
+def startBlueprintBuild (br : Bridge) (ws : Project.Workspace) (force : Bool)
+    (byHand : Bool := true) : IO Unit := do
   let t0 ← Ideil.Rt.IO.monoMs
   let info? ← try ws.blueprint? catch _ => pure none
   let flags ← try Project.BlueprintCache.generatorFlags ws catch _ => pure #[]
@@ -114,7 +116,7 @@ def startBlueprintBuild (br : Bridge) (ws : Project.Workspace) (force : Bool) : 
       | some info => try Project.BlueprintCache.pageHashes info.outDir catch _ => pure #[]
       | none => pure #[]
     let resident ← try Project.BlueprintCache.residentAvailable ws catch _ => pure false
-    let (r, mode) ← Project.startBlueprint ws flags resident (full := force)
+    let (r, mode) ← Project.startBlueprint ws flags resident (full := force) byHand
     br.sh.build.set (some r)
     br.sh.bpRun.set (some { seq, run? := some r, ws, info?, fp?, flags, pages })
     Project.BlueprintCache.trace
@@ -179,7 +181,7 @@ def onBlueprint (br : Bridge) (s : State) (op : BlueprintOp) : IO Unit := do
     br.loc.modify fun l => { l with buildSent := none }
     return true
   match op with
-  | .build | .buildForce =>
+  | .build | .buildForce | .buildAuto =>
     if let some r ← br.sh.build.get then
       if (← r.running) && r.kind != .blueprintServe then return
     match ← blueprintWs s with
@@ -191,7 +193,7 @@ def onBlueprint (br : Bridge) (s : State) (op : BlueprintOp) : IO Unit := do
       -- the poll that sees the start finished sends the new run (`Local.bpWasStarting`)
       br.loc.modify fun l => { l with bpWasStarting := true }
       discard <| IO.asTask (prio := .dedicated) do
-        try startBlueprintBuild br ws (force := op == .buildForce)
+        try startBlueprintBuild br ws (force := op == .buildForce) (byHand := op != .buildAuto)
         catch e => Project.BlueprintCache.trace s!"build start failed: {e}"
         finally br.sh.bpStarting.set false
   | .serve =>

@@ -47,6 +47,7 @@ import LeanTests.FarJump
 import LeanTests.FindLarge
 import LeanTests.FindReferences
 import LeanTests.FolderArg
+import LeanTests.FollowAppearance
 import LeanTests.FramePace
 import LeanTests.FrameTrace
 import LeanTests.GoalTiming
@@ -105,6 +106,7 @@ import LeanTests.RepoHardening
 import LeanTests.ResizeScroll
 import LeanTests.Scaffold
 import LeanTests.ScrollbarPoints
+import LeanTests.SearchOnType
 import LeanTests.SearchScale
 import LeanTests.ServeHardening
 import LeanTests.ServePolicy
@@ -114,11 +116,13 @@ import LeanTests.SiteGenerator
 import LeanTests.SmartCase
 import LeanTests.SmoothScroll
 import LeanTests.SplitView
+import LeanTests.StayRestricted
 import LeanTests.StringSequences
 import LeanTests.SubPoint
 import LeanTests.SymbolTiming
 import LeanTests.T1Coverage
 import LeanTests.T1bHarness
+import LeanTests.TermToolchain
 import LeanTests.TestEntryPoints
 import LeanTests.TexBackend
 import LeanTests.ThBudget
@@ -330,6 +334,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   CellLayoutTests.run ck  -- the terminal's layout on the split views, in cells
   SessionPoints.run ck  -- sessions in points: the old form, the split's ratio
   SearchScaleTests.run ck  -- search box and pickers at scale
+  SearchOnTypeTests.run ck  -- Find in Files searches 300 ms after the last key
   FramePace.run ck  -- the frame loop's pace decision and its event poll
   ParityHarness.run ck  -- the parity runner's script step and probe
   AttrMath.run ck  -- comments inside attributes: colour and the math preview
@@ -350,6 +355,10 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.FX8.run ck  -- links in the workspace scan, shown names, delete dialogs
   LeanTests.GoalTiming.run ck  -- when the infoview asks for the goals after cursor moves
   LeanTests.GoalsWhileChecking.runAll ck  -- goals while the file is checked
+  LeanTests.TermToolchain.run ck  -- the toolchain the terminal panel's lean and lake find
+  LeanTests.FollowAppearance.run ck  -- Follow macOS Appearance kept across launches
+  LeanTests.StayRestricted.reducer ck  -- a remembered Stay restricted: the prompt and Manage Trust
+  LeanTests.StayRestricted.disk ck  -- a remembered Stay restricted: the file, tampered files
   ThColor.run ck  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   ThRecipe.run ck  -- theme rules and recipes: derive, Fit, the #@ lines, the IDEiL presets
   ThFile.run ck  -- the recipe in theme.conf: reader, writer, hostile #@ lines

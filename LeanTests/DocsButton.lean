@@ -74,6 +74,9 @@ def run (check : Check) : IO Unit := do
     | check "FE14 docs: the answer opens the manual's tab" false ""; return
   check "FE14 docs: the answer opens the manual's tab and records the manual's URL"
     (s2.cur.kind.isWeb && s2.site.docsUrl? == some url && w.site == url) ""
+  let (sb, _) := evs s1 [.app (.docsServed (some url) "" ["reference"])]
+  check "FE14 docs: with the bundled books the item opens the manual itself, not the listing"
+    (sb.webTabs.any (·.url == url ++ "manual/")) s!"{sb.webTabs.map (·.url)}"
   -- the reader moves to another page of the manual, then to the Lean file
   let page := url ++ "Chapter-One/"
   let s3 := s2.setWebTab { w with url := page }

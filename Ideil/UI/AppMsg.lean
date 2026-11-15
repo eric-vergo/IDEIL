@@ -182,6 +182,12 @@ inductive AppMsg where
   /-- `AppJob.revokeTrust`: the records removed (`ok = false`: no trust file, or it could not be
   written). -/
   | trustRevoked (records : Array String) (ok : Bool)
+  /-- `AppJob.rememberRestricted`: **Stay restricted** remembered for `paths` (`ok = false`: no
+  file for it, it could not be written, or a path cannot be recorded). -/
+  | restrictedRemembered (paths : Array String) (ok : Bool)
+  /-- `AppJob.forgetRestricted`: the remembered choice of `paths` forgotten (`ok = false`: no file
+  for it, or it could not be written). -/
+  | restrictedForgotten (paths : Array String) (ok : Bool)
   -- the auto-blueprint (`Ideil/UI/RunAutoBlueprint.lean`)
   /-- `AppJob.autoBlueprint root` finished (`ok = false`: refused or failed); `message` is the
   message line's text. -/

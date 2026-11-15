@@ -51,6 +51,8 @@ tag := "api-Ideil.UI.Git-defs"
 
 {apiDecl Ideil.UI.GitMark.dirFg}
 
+{apiDecl Ideil.UI.GitMark.weight}
+
 {apiDecl Ideil.UI.GitMark.diffable}
 
 {apiDecl Ideil.UI.GitMark.ofXY}
@@ -75,8 +77,12 @@ tag := "api-Ideil.UI.Git-defs"
 
 {apiDecl Ideil.UI.Git.revertHunk}
 
+{apiDecl Ideil.UI.Git.dirMarksOf}
+
 {apiDecl Ideil.UI.Git.dirsOf}
 
 {apiDecl Ideil.UI.GitState.markOf}
+
+{apiDecl Ideil.UI.GitState.dirFg?}
 
 {apiDecl Ideil.UI.Git.failReason}

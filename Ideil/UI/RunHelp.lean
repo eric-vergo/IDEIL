@@ -17,7 +17,9 @@ import Ideil.Core.Version
   tab shows the manual (`docsTab?`), the command brings that tab forward on the page it shows. The
   activity bar's Documentation item (`PxSide.Item.docs`) runs the same command. With the bundled
   books (`Project.Docs.sites`) the server's root lists the manual (`manual/`) and each book
-  (`reference/`); the Library's **Open** of a bundled book shows its page (`helpDocsAt`).
+  (`reference/`); Help: Documentation opens the manual itself (`RunHelp.manualPage`), whose front
+  page links the books and that listing; the Library's **Open** of a bundled book shows its page
+  (`helpDocsAt`).
 * **Help: Key Reference** is the key reference (`Command.help`, alias `helpKeys`; F1's palette
   entry), run by `RunCore`.
 * **Help: About IDEiL** (`helpAbout`) shows the product line and the version. On macOS the Help
@@ -30,6 +32,10 @@ namespace RunHelp
 
 /-- The web tab's title for the manual. -/
 def docsTitle : String := "IDEiL Documentation"
+
+/-- The manual's page below the documentation's URL when books are served with it (the listing
+is the root then); the manual alone is served at the root. -/
+def manualPage : String := "manual/"
 
 /-- The message of Help: About IDEiL. -/
 def aboutMsg : String :=
@@ -61,10 +67,12 @@ def helpDocsAt (s : State) (page : String) : State × Array Cmd :=
       "Opening the IDEiL documentation…", #[.io .serveDocs])
 
 /-- `AppMsg.docsServed`: open the manual at `url` (at `SiteState.docsPage` below it when one was
-asked for; `books`: the bundled books served with it), or say why there is none. -/
+asked for, else the manual itself: `RunHelp.manualPage` when `books`, the bundled books, are
+served with it, the root otherwise), or say why there is none. -/
 def docsServedMsg (s : State) (url? : Option String) (err : String) (books : List String := []) :
     State × Array Cmd :=
-  let page := s.site.docsPage
+  let page := if s.site.docsPage.isEmpty && !books.isEmpty then RunHelp.manualPage
+    else s.site.docsPage
   let s := { s with site := { s.site with docsPage := "" } }
   match url? with
   | none => s.say err

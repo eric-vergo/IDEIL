@@ -206,9 +206,16 @@ structure QuickPickState where
   wsAsked : Option (Nat × String) := none
   /-- The id of the newest answer shown. -/
   wsGot : Nat := 0
+  /-- The query typed but not yet asked for and the time (`nowMs`) it last changed: it is asked
+  `QuickPick.wsDelayMs` after the last key. -/
+  wsPending : Option (String × Nat) := none
 deriving Repr, BEq, Inhabited
 
 namespace QuickPick
+
+/-- Go to Symbol in Workspace asks its provider this long (ms) after the last key: the delay of
+VS Code's workspace symbol quick access. -/
+def wsDelayMs : Nat := 200
 
 /-- Most item rows shown. -/
 def maxRows : Nat := 12
@@ -286,7 +293,7 @@ def filterText (q : QuickPickState) : String :=
 
 /-- A workspace symbol request has no answer yet. -/
 def wsWaiting (q : QuickPickState) : Bool :=
-  match q.wsAsked with
+  q.wsPending.isSome || match q.wsAsked with
   | some (id, _) => q.wsGot < id
   | none => false
 

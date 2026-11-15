@@ -98,7 +98,10 @@ A line longer than 10,000 characters is drawn up to there and ends with a `Show 
 marker that gives the size of the rest, as VS Code's `editor.stopRenderingLineAfter` does. The
 cursor past that point is drawn after the marker, a click after the marker puts the cursor at the
 line's end, and sideways scrolling stops where the marker fits. Everything else works on the whole
-line: typing, selection, find, brackets, copy and save. A line of 20,000 characters or more is
+line: typing, selection, find, brackets, copy and save. A click on the marker draws the rest of
+the line, as in VS Code: from then on that editor tab draws its long lines whole as you scroll
+along them (each frame draws the 20,000 characters around the scroll position, so even a line of
+2,000,000 characters scrolls as fast as a short one). A line of 20,000 characters or more is
 drawn in the text colour, without syntax or semantic colours (VS Code's
 `editor.maxTokenizationLineLength`). Neither limit is a setting in IDEiL.
 
@@ -250,8 +253,10 @@ app shows a file name or another text it did not write: the tabs, the Explorer, 
 the breadcrumbs, the title bar and the window's title, so a name holding U+202E cannot pass for
 another name. A control character (U+0000 to U+001F, and DEL) shows as its picture from Unicode's
 Control Pictures (`␇` for BEL, `␛` for ESC, `␡` for DEL), as VS Code draws them, in names, titles,
-the editor and the terminal editor's cells; a tab character is a blank. A C1 control (U+0080 to
-U+009F) in the editor shows as `�` (U+FFFD), in the app as in the terminal editor. In the app's
+the editor and the terminal editor's cells; a tab character is a blank. Of the C1 controls (U+0080
+to U+009F), the app's editor shows U+0085 as `�` (U+FFFD) and draws the others as its font does, as
+VS Code's editor; the terminal editor shows every one as `�`, since written to a terminal a C1
+control would be a control sequence. In the app's
 file names, titles and every other text of its own chrome, and in the window's title, the spaces
 other than the plain space that VS Code's invisible-character highlight boxes (U+00A0, U+2000 to
 U+200A, U+202F, U+205F, U+3000) show as `␣`; the editor and the terminal editor show them as

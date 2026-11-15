@@ -65,8 +65,21 @@ def treeFg (th : Theme) : GitMark → Color
   | deleted => th.fgOr .gitTreeDeleted th.gitDeleted.fg
   | conflict => th.fgOr .gitTreeConflict th.gitDeleted.fg
 
-/-- The colour of a folder holding changes, in the file tree (its name and its `•`). -/
+/-- The colour of a folder holding changes, in the file tree (its name and its `•`), when its
+children's marks are not known: the modified colour. -/
 def dirFg (th : Theme) : Color := th.fgOr .gitTreeModified th.gitModified.fg
+
+/-- How important a mark is when a folder takes the colour of its most important child: a
+conflict, then deleted, then modified (and renamed), then added, then untracked. VS Code's git
+extension ranks a conflict above a modified file above the rest (`Resource.priority`: 4, 2, 1), and
+a folder shows its most important child's decoration; where that ranking ties (deleted against
+modified, added against untracked), deleted and added come first here. -/
+def weight : GitMark → Nat
+  | conflict => 5
+  | deleted => 4
+  | modified | renamed => 3
+  | added => 2
+  | untracked => 1
 
 /-- `git diff HEAD` has something to say about the file (the others get no gutter marks). -/
 def diffable : GitMark → Bool
@@ -256,6 +269,22 @@ def revertHunk (hunks : Array Hunk) (i : Nat) (head buf : Array String) :
   let lines := if lines.isEmpty then #[""] else lines
   return (lines, min from_ (lines.size - 1))
 
+/-- The directories strictly between `root` and each marked path, each with its most important
+child's mark (`GitMark.weight`): the colour of a folder holding changes. -/
+def dirMarksOf (root : System.FilePath) (entries : Array (System.FilePath × GitMark)) :
+    Array (System.FilePath × GitMark) := Id.run do
+  let mut ds : Array (System.FilePath × GitMark) := #[]
+  for (p, m) in entries do
+    let some rel := Ideil.Core.Path.relTo? p root | continue
+    let parts := rel.splitOn "/"
+    let mut cur := root
+    for part in parts.dropLast do
+      cur := cur / part
+      match ds.findIdx? (·.1 == cur) with
+      | some i => if m.weight > ds[i]!.2.weight then ds := ds.set! i (cur, m)
+      | none => ds := ds.push (cur, m)
+  return ds
+
 /-- The directories strictly between `root` and each marked path (the tree's `•`). -/
 def dirsOf (root : System.FilePath) (paths : Array System.FilePath) :
     Array System.FilePath := Id.run do
@@ -296,6 +325,9 @@ structure GitState where
   marks : Array (System.FilePath × GitMark) := #[]
   /-- Directories with something marked below them. -/
   dirs : Array System.FilePath := #[]
+  /-- Those directories with their most important child's mark (`Git.dirMarksOf`; a directory not
+  here takes the modified colour, `GitMark.dirFg`). -/
+  dirMarks : Array (System.FilePath × GitMark) := #[]
   /-- The status job in flight. -/
   pending : Option Nat := none
   /-- The id the next status job gets. -/
@@ -318,6 +350,13 @@ namespace GitState
 /-- The mark of `p` (absolute); `none` when it has none. -/
 def markOf (g : GitState) (p : System.FilePath) : Option GitMark :=
   (g.marks.find? (·.1 == p)).map (·.2)
+
+/-- The tree colour of directory `p` when it holds changes (`none`: it holds none): its most
+important child's (`dirMarks`), else the modified colour. -/
+def dirFg? (g : GitState) (th : Theme) (p : System.FilePath) : Option Color :=
+  match g.dirMarks.find? (·.1 == p) with
+  | some (_, m) => some (m.treeFg th)
+  | none => if g.dirs.contains p then some (GitMark.dirFg th) else none
 
 end GitState
 

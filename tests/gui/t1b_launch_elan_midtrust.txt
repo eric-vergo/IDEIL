@@ -1,0 +1,34 @@
+# IDEiL.app opened on a restricted folder (tests/gui/t1b.sh flow launch-elan, its mid-session run): a shell opened
+# before the folder is trusted keeps IDEiL's own toolchain on PATH (path1.txt, leanver1.txt); the banner's Trust…
+# and the prompt's Trust trust it; a new shell then has the trusted PATH and its `lean --version` goes to elan's
+# shim (path2.txt and the stubs' log, checked by the runner; @OUT@ is the run's folder).
+resize 1100 700 pt
+wait 1500
+expect overlay ~ dialog Trust this folder?
+menu Terminal Toggle Terminal
+expect 10000 panel ~ terminal
+wait 2500
+type echo PATH=$PATH > @OUT@/path1.txt
+key Enter
+wait 1000
+type lean --version > @OUT@/leanver1.txt 2>&1
+key Enter
+wait 3000
+expect chrome ~ Restricted mode
+mouse press @banner.trust
+mouse release @banner.trust
+expect overlay ~ dialog Trust this folder?
+mouse press @dialog.button:Trust
+mouse release @dialog.button:Trust
+expect overlay = none
+expect 5000 chrome !~ Restricted mode: Lean
+menu Terminal New Shell
+expect 10000 panel ~ terminal
+wait 2500
+type echo PATH=$PATH > @OUT@/path2.txt
+key Enter
+wait 1000
+type lean --version > @OUT@/leanver2.txt 2>&1
+key Enter
+wait 3000
+quit

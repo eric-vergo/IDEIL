@@ -25,7 +25,12 @@ The reducer side of the trust prompt and banner (`Ideil/UI/TrustPrompt.lean`). W
   engine bridge's start path runs again for the active tab and opens the engine) and a git status
   (`gitKick` asks for one after a `docSwitched`), and runs a blueprint open or an extraction the
   refusal kept (`SiteState.afterTrust?`, `SiteState.extractAfterTrust`).
-* **Stay restricted** closes the prompt and writes nothing.
+* **Stay restricted** (`AppJob.rememberRestricted`) remembers the choice for the subjects named;
+  the answer (`restrictedRememberedMsg`) marks them remembered, so the prompt does not open for
+  them by itself again (`TrustView.toAsk`); the banner stays. Esc only closes the prompt.
+* **Forget Choice** (`AppJob.forgetRestricted`), in the prompt that `Workspace: Manage Trust…` or
+  the banner opens for a remembered folder: the answer (`restrictedForgottenMsg`) clears the mark,
+  and the next session asks again.
 * `Workspace: Manage Trust…` (`trustManage`) opens the prompt for the restricted subjects; when
   everything here is trusted it shows the folder's state and the trusted folders that cover it
   (`TrustPrompt.manageDialog`), with **Stop Trusting**, as VS Code's Manage Workspace Trust can
@@ -161,6 +166,34 @@ def trustRevokedMsg (s : State) (rs : Array String) (ok : Bool) : State × Array
     (if v.docAsked.isEmpty then #[] else #[.io (.checkTrust v.docAsked true)])
   (s.withMessage s!"Stopped trusting {names}: restricted mode",
     site ++ build ++ #[.restartEngine] ++ again ++ #[.redraw])
+
+/-- Mark the subjects at `ps` of the root's and the file's answers remembered (`b`) or not. -/
+def markRemembered (s : State) (ps : Array String) (b : Bool) : State :=
+  let up (i : TrustInfo) : TrustInfo :=
+    { i with subjects := i.subjects.map fun t =>
+               if ps.contains t.path && t.level == .restricted then { t with remembered := b }
+               else t }
+  { s with trust := { s.trust with root? := s.trust.root?.map up, doc? := s.trust.doc?.map up } }
+
+/-- `AppMsg.restrictedRemembered`: **Stay restricted** was remembered for `ps`; on failure the
+choice holds for this session only, and the message says why. -/
+def restrictedRememberedMsg (s : State) (ps : Array String) (ok : Bool) : State × Array Cmd :=
+  let names := ", ".intercalate (ps.map fun p => (System.FilePath.mk p).fileName.getD p).toList
+  if !ok then
+    s.say s!"Restricted mode stays on for {names} in this session; the choice could not be \
+      remembered (no settings folder, the file cannot be written, or the folder's name holds a \
+      line break, a control character or a blank at its end)"
+  else
+  ((s.markRemembered ps true).withMessage
+    s!"Restricted mode stays on for {names}; IDEiL will not ask again \
+      (Workspace: Manage Trust… changes it)", #[.redraw])
+
+/-- `AppMsg.restrictedForgotten`: the remembered choice of `ps` was forgotten. -/
+def restrictedForgottenMsg (s : State) (ps : Array String) (ok : Bool) : State × Array Cmd :=
+  let names := ", ".intercalate (ps.map fun p => (System.FilePath.mk p).fileName.getD p).toList
+  if !ok then s.say s!"Could not forget the choice for {names}: the file cannot be written" else
+  ((s.markRemembered ps false).withMessage
+    s!"Forgot Stay restricted for {names}: IDEiL asks again when the folder is opened", #[.redraw])
 
 /-- The mouse on the banner: a left press on **Trust…** opens the prompt, on `×` closes the banner
 for its subjects (this session); elsewhere on the row nothing. `none`: not on the banner. -/

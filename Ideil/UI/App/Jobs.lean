@@ -138,6 +138,7 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
       return Event.app (.findBatch id #[] li true false 0)
     sh := { sh with jobs := sh.jobs.push t }
   | .findCancel => findLatest.set 0
+  | .searchCancel => Ideil.Project.Search.latest.set 0
   -- a replaced large outline is let go on a job thread half a second later: by then the frame
   -- loop's states no longer hold it, so its symbols are freed there, not in a frame
   | .releaseSymbols old =>
@@ -419,6 +420,16 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     for r in records do
       ok := (← try Ideil.Project.Trust.revoke r catch _ => pure false) && ok
     sh := pushEvent sh (.app (.trustRevoked records ok))
+  | .rememberRestricted paths =>
+    let mut ok := !paths.isEmpty
+    for p in paths do
+      ok := (← try Ideil.Project.Trust.rememberRestricted p catch _ => pure false) && ok
+    sh := pushEvent sh (.app (.restrictedRemembered paths ok))
+  | .forgetRestricted paths =>
+    let mut ok := !paths.isEmpty
+    for p in paths do
+      ok := (← try Ideil.Project.Trust.forgetRestricted p catch _ => pure false) && ok
+    sh := pushEvent sh (.app (.restrictedForgotten paths ok))
   -- web tabs, the site server, Reveal in Blueprint, the terminal's viewer
   | .webTabGo id verb => if let some go := pf.webTabGo then go id verb
   | .serveSite dir =>

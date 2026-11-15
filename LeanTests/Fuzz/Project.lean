@@ -53,6 +53,10 @@ settings files are read back after any edit by hand.
   bidirectional or invisible character in any value), and what it reads writes five lines and
   reads back the same; a download with hostile values (line breaks, a second `commit = …` line in
   its toolchain) still writes exactly five lines.
+* `trust-records`: a trust file's or a remembered **Stay restricted** file's text (`TrustStore`,
+  written by whoever can write the settings folder) reads as absolute records without a trailing
+  `/`; a remembered record matches exactly its own path, never one below it; a recordable path
+  added reads back and is removed again, the other records kept.
 * `image-probe`: the image header probe is total and never gives a zero size.
 * `diff`: every line of both sides is in the side-by-side rows once, in order; equal rows hold
   equal lines; without the cap the equal rows are a longest common subsequence.
@@ -148,6 +152,24 @@ private def toolchain : Target := .pure "toolchain"
     | some d => expect (isOneComponent d && !d.startsWith "." && !d.contains '\\')
       fun _ => s!"directory {d.quote}"
     | none => none
+
+/-- The trust records' text: absolute, no trailing `/`; `remembers` exact; `add` and `remove`. -/
+private def trustRecords : Target := .pure "trust-records"
+  "TrustStore.parse: absolute records without a trailing /; remembers exact; add/remove round trip"
+  (Gen.tokens (chars "/ab. \n\t#" ++ #["/a", "/a/b", "//", "\r", "\x00", "\x85", "é", "\u202e",
+    "../", "/a/b/"]) 40) fun b =>
+    let t := text b
+    let es := TrustStore.parse t
+    let shape := es.all fun e => (e.isEmpty || e.startsWith "/") && !e.endsWith "/" &&
+      !e.contains '\n'
+    let exact := es.all fun e =>
+      TrustStore.remembers es e && (TrustStore.remembers es (e ++ "/x") == es.contains (e ++ "/x"))
+    let p := "/a/b"
+    let added := TrustStore.parse (TrustStore.add t p)
+    let removed := TrustStore.parse (TrustStore.remove (TrustStore.add t p) p)
+    expect (shape && exact && added.contains p &&
+        !removed.contains p && removed == es.filter (· != p)) fun _ =>
+      s!"text {t.quote}: {es}"
 
 /-- A recovery copy's name is one safe component: hex, `-`, then `nameChar`s only. -/
 private def recoveryName : Target := .pure "recovery-name"
@@ -571,6 +593,6 @@ def targets : List Target :=
   [ignoreGlob, gitStatus, gitHunks, toolchain, recoveryName, recoveryCopy, buildOutput,
     settingsConfig,
     settingsSession, settingsTheme, settingsRecipe, settingsThemeFile,
-    libraryRecord, imageProbe, diff]
+    libraryRecord, trustRecords, imageProbe, diff]
 
 end LeanTests.Fuzz.Project

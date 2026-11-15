@@ -646,6 +646,20 @@ def placeCursor (s : State) (col row : Nat) (frac : Nat := 0) : State :=
     else s.placeCursorOn line col frac
   | none => s.placeCursorOn (min (s.scrollLine + (row - t.y)) (s.buf.lineCount - 1)) col frac
 
+/-- Whether screen cell (`col`, `row`) of the text area is on the `Show more` marker of a line the
+editor cuts (`LineMap.onMark`). -/
+def onLongLineMark (s : State) (col row : Nat) : Bool :=
+  let t := (layout s).text
+  match (s.viewRows (t.h + 2)).rowAt (row - min row t.y) with
+  | some (line, 0) => col ≥ t.x && (s.lineMap line).onMark (col - t.x)
+  | _ => false
+
+/-- A press on the `Show more` marker: the render limit is off for this editor
+(`EditorDoc.renderAll`), so its long lines are drawn whole as VS Code draws them after that press;
+the caret stays. -/
+def showWholeLines (s : State) : State :=
+  { s.modifyDoc fun d => { d with renderAll := true } with drag := none }
+
 /-- A left press in the text: 1 click places the cursor and starts a selection drag (Shift
 extends the selection instead), 2 select the word, 3 the line. Closes the undo group. The row
 pressed is made whole when it was shown in part (`State.revealTextRow`), as VS Code reveals the
@@ -658,6 +672,7 @@ where
   /-- The press's effect on the caret and the selection at screen row `row`. -/
   pressTextAt (s : State) (m : Mouse) (col row : Nat) : State :=
   let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
+  if !m.mods.shift && s.onLongLineMark col row then s.showWholeLines else
   if m.mods.shift then
     let a := s.anchor.getD s.buf.cur
     (s.placeCursor col row m.frac).setAnchor (some a)

@@ -41,6 +41,10 @@ tag := "api-Ideil.UI.TrustPrompt-defs"
 
 {apiDecl Ideil.UI.TrustPrompt.stayLabel}
 
+{apiDecl Ideil.UI.TrustPrompt.forgetLabel}
+
+{apiDecl Ideil.UI.TrustPrompt.remembered}
+
 {apiDecl Ideil.UI.TrustPrompt.names}
 
 {apiDecl Ideil.UI.TrustPrompt.body}

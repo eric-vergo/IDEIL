@@ -184,8 +184,24 @@ def reducerTests (ck : Check) (root : System.FilePath) : IO Unit := do
     s!"{repr s.wsSymReq?}"
   ck "workspace symbols: nothing typed: VS Code's empty text"
     ((q?.map (·.emptyText)) == some "No matching workspace symbols") ""
+  -- a key does not ask at once: the query is asked 200 ms after the last key
+  let (sK, _) := s.update (.key (.char 'f'))
+  ck "workspace symbols: a typed key is not asked for before the 200 ms delay"
+    ((sK.wsSymReq?.map (·.id)) == some 1 &&
+      (match sK.overlay with | some (.quickPick q) => q.wsPending.isSome | _ => false)) ""
+  let (sK, _) := sK.update (.tick 100)
+  let (sK, _) := sK.update (.key (.char 'o'))
+  let (sK, _) := sK.update (.tick 250)
+  ck "workspace symbols: a later key restarts the delay (nothing asked 250 ms after the first)"
+    ((sK.wsSymReq?.map (·.id)) == some 1) s!"{repr sK.wsSymReq?}"
+  let (sK, _) := sK.update (.tick 300)
+  ck "workspace symbols: only the last query is asked, 200 ms after its key"
+    ((sK.wsSymReq?.map fun r => (r.id, r.query)) == some (2, "fo")) s!"{repr sK.wsSymReq?}"
+  -- the same typing with the clock moving on between the keys: one request each
   let (s, _) := s.update (.key (.char 'f'))
+  let (s, _) := s.update (.tick 1000)
   let (s, _) := s.update (.key (.char 'o'))
+  let (s, _) := s.update (.tick 2000)
   ck "workspace symbols: each new query is asked for (the index looked at again until an answer)"
     ((s.wsSymReq?.map fun r => (r.id, r.query, r.refresh)) == some (3, "fo", true)) ""
   ck "workspace symbols: searching until the answer comes"
@@ -208,6 +224,7 @@ def reducerTests (ck : Check) (root : System.FilePath) : IO Unit := do
     ((rows s).map (·.1) == #["1 module not built: its symbols are missing", "fo", "Fo", "W.foo"])
     s!"{rows s}"
   let (sR, _) := s.update (.key (.char 'x'))
+  let (sR, _) := sR.update (.tick 3000)
   ck "workspace symbols: after an answer the index is not looked at again"
     ((sR.wsSymReq?.map fun r => (r.query, r.refresh)) == some ("fox", false)) ""
   ck "workspace symbols: the selection on the first row found, not on the note"
@@ -228,6 +245,7 @@ def reducerTests (ck : Check) (root : System.FilePath) : IO Unit := do
   let sE := stateAt root (root / "W" / "E.lean") textE
   let (sE, _) := Command.workspaceSymbols.run sE
   let (sE, _) := sE.update (.key (.char 'e'))
+  let (sE, _) := sE.update (.tick 1000)
   let idE := (sE.wsSymReq?.map (·.id)).getD 0
   let sE := sE.applyEngineUpdate
     { wsSymbols := some { id := idE, rows := #[row "W.emoji" "W/E.lean" 1 13] } }
@@ -320,14 +338,15 @@ def bridgeTests (ck : Check) (root : System.FilePath) : IO Unit := do
   let (s, _) := s.update (.key (.char 'f'))
   let (s, _) := s.update (.key (.char 'o'))
   let (s, _) := s.update (.key (.char 'o'))
+  let (s, _) := s.update (.tick 1000)
   let (st, a?) ← pollAnswer br s
   ck "workspace symbols bridge: the index answers off the main thread, read on the first request"
     ((a?.map fun a => (a.unbuilt, decide (a.modules > 0), a.loadMs?.isSome)) ==
       some (1, true, true))
     s!"{repr a?}"
-  let (st, a?) ← if a?.any (·.id == 4) then pure (st, a?) else pollNewest br st
+  let (st, a?) ← if a?.any (·.id == 2) then pure (st, a?) else pollNewest br st
   ck "workspace symbols bridge: a burst of queries answered for the newest"
-    ((a?.map (·.id)) == some 4 && rows st == #[("1 module not built: its symbols are missing", ""),
+    ((a?.map (·.id)) == some 2 && rows st == #[("1 module not built: its symbols are missing", ""),
       ("W.foo", "W/A.lean")]) s!"{rows st}"
   -- the external engine's own index
   let br2 ← EngineBridge.new {} path
@@ -338,6 +357,7 @@ def bridgeTests (ck : Check) (root : System.FilePath) : IO Unit := do
                     line := 2, character := 6 }]))
   let (s2, _) := Command.workspaceSymbols.run s0
   let (s2, _) := s2.update (.key (.char 'f'))
+  let (s2, _) := s2.update (.tick 1000)
   let (st2, _) ← pollNewest br2 s2
   ck "workspace symbols bridge: the language server's own index on the external engine"
     (rows st2 == #[("Mathlib.foo", ".lake/packages/M/F.lean")] &&
@@ -348,6 +368,7 @@ def bridgeTests (ck : Check) (root : System.FilePath) : IO Unit := do
     throw (Ideil.Engine.External.Limits.unavailable "Go to Symbol in Workspace is not available")))
   let (s3, _) := Command.workspaceSymbols.run s0
   let (s3, _) := s3.update (.key (.char 'x'))
+  let (s3, _) := s3.update (.tick 1000)
   let (st3, _) ← pollNewest br3 s3
   ck "workspace symbols bridge: a server that lacks the request says so in the picker"
     (rows st3 == #[("Go to Symbol in Workspace is not available", "")]) s!"{rows st3}"

@@ -81,8 +81,9 @@ the text on screen, the named targets) instead of on pixels.
   selected row (`none`), so a script waits for the condition instead of a fixed time.
 * `page <id> <query>`: the page's answer (`IdeilGui.WebTest.query`; asked again every 150 ms
   while an `expect` waits).
-* `filecount <path> <text…>`: how many lines of the file contain the text (`$NAME` paths from
-  the environment; `0` when missing).
+* `filecount <path> <text…>`: how many lines of the file contain the text (a path starting with
+  `$NAME` takes that variable from the environment, the rest appended: `$IDEIL_TRUST.restricted`;
+  `0` when missing).
 * `log <text>`: `true` once a web event line containing `text` was seen.
 
 Script targets read here too: `mouse <kind> @text:<s>` / `@chrome:<s>` is the first cell showing
@@ -353,8 +354,12 @@ def probe (ask : Nat → String → String → IO Unit) (key : String) : IO Stri
   | "page" :: id :: words => pageValue (id.toNat?.getD 0) words ask
   | "filecount" :: path :: words =>
     -- lines of `path` (`$NAME` from the environment) that contain the text; 0 when it is missing
-    let path ←
-      if path.startsWith "$" then pure ((← IO.getEnv (path.drop 1).toString).getD "") else pure path
+    let path ← if path.startsWith "$" then do
+        let cs := (path.drop 1).toString.toList
+        let name := cs.takeWhile fun c => c.isAlphanum || c == '_'
+        let rest := String.ofList (cs.drop name.length)
+        pure (((← IO.getEnv (String.ofList name)).getD "") ++ rest)
+      else pure path
     let t := " ".intercalate words
     let text ← try IO.FS.readFile path catch _ => pure ""
     return toString ((text.splitOn "\n").filter (·.contains t)).length

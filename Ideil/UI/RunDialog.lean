@@ -69,6 +69,11 @@ def dialogRun (run : Command → State → State × Array Cmd) (s : State) (a : 
   -- the shell deletes, `treeMsg` answers
   -- the shell removes the records, `trustRevokedMsg` answers
   | .revokeTrust rs => (s0.withMessage "Stopping trust…", #[.io (.revokeTrust rs)])
+  -- the shell writes the remembered choice, `restrictedRememberedMsg` answers
+  | .stayRestricted ps =>
+    ({ s0 with trust := { s0.trust with prompting := #[] } }, #[.io (.rememberRestricted ps)])
+  | .forgetRestricted ps =>
+    ({ s0 with trust := { s0.trust with prompting := #[] } }, #[.io (.forgetRestricted ps)])
   | .deletePath p toTrash =>
     (s0.withMessage s!"Deleting {p.fileName.getD p.toString}…", #[.io (.deletePath p toTrash)])
   | .exportTheme p => (s0.withMessage "Exporting theme…", #[.io (.exportTheme s0.themeSpec p true)])

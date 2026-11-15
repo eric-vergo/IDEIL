@@ -72,7 +72,7 @@ def drawSidebar (scr : Screen) (s : State) (l : Layout) : Screen :=
     (some (abs s.doc.path)) (s.focus == .sidebar)
     (borderGlyph s)
     (fun p => (s.git.markOf p).map fun m => (m.glyph, ({ fg := m.treeFg s.theme } : Style)))
-    (s.git.dirs.contains ·) (GitMark.dirFg s.theme)
+    (s.git.dirFg? s.theme)
   -- no folder open: an `[Open Folder…]` button on the first row
   let scr := if !s.tree.root.toString.isEmpty || l.sidebar.h ≤ orc.h then scr else
     scr.putStr l.sidebar.y l.sidebar.x (" " ++ FileTree.openFolderButton)

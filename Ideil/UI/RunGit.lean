@@ -106,7 +106,8 @@ def gitMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
     else
       let root := s.tree.root
       let g := { g with root? := some root, branch := ans.branch, marks := ans.entries,
-                        dirs := Git.dirsOf root (ans.entries.map (·.1)) }
+                        dirs := Git.dirsOf root (ans.entries.map (·.1)),
+                        dirMarks := Git.dirMarksOf root ans.entries }
       some ({ s with git := g }.gitResetHunks, #[])
   | .gitDiff id p hunks =>
     if (s.git.diffPending.map (·.1)) != some id then some (s, #[]) else

@@ -1,0 +1,29 @@
+# IDEiL.app opened on a trusted folder (tests/gui/t1b.sh flow launch-elan, its Stop Trusting run): Workspace: Manage
+# Trust… and Stop Trusting put the folder in restricted mode; the shell opened after that has IDEiL's own toolchain
+# on PATH again and `lean --version` runs IDEiL's own lean (path.txt, leanver.txt, checked by the runner; @OUT@ is
+# the run's folder).
+resize 1100 700 pt
+wait 1500
+expect overlay = none
+expect chrome !~ Restricted mode
+key C-S-p
+expect overlay ~ pick
+type Manage Trust
+expect overlay ~ Manage Trust
+key Enter
+expect overlay ~ dialog Workspace Trust
+mouse press @dialog.button:Stop_Trusting
+mouse release @dialog.button:Stop_Trusting
+expect overlay = none
+expect 5000 chrome ~ Restricted mode
+menu Terminal Toggle Terminal
+expect 10000 panel ~ terminal
+wait 2500
+type echo PATH=$PATH > @OUT@/path.txt
+key Enter
+wait 1000
+type lean --version > @OUT@/leanver.txt 2>&1
+key Enter
+wait 3000
+expect chrome ~ Restricted mode
+quit

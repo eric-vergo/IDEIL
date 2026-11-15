@@ -23,7 +23,12 @@ replaces formulas by their rendered images.
   Code's `editor.stopRenderingLineAfter`) is mapped from its drawn part only and ends with VS
   Code's marker (`overflowMark`): a column past that part is drawn after the marker, a cell past it
   stands for the line's end (as VS Code places the caret and a click there), so every pass over the
-  map costs what a line of `renderLimit` codepoints costs.
+  map costs what a line of `renderLimit` codepoints costs. With the limit turned off for the
+  editor (a press on the marker, `EditorDoc.renderAll`, VS Code's `stopRenderingLineAfter` of -1)
+  such a line is drawn whole as the horizontal scroll reaches each part of it: the map holds a
+  window of `2 * renderLimit` codepoints from `base`, the multiple of `renderLimit` at or before
+  the scroll (`identityAll`), so a frame still costs what that window costs whatever the line's
+  length.
 * `ViewRows`: screen rows of the editor from `scrollLine` on; a line holding display math gets
   `extraRows` rows below it (one per display span ending on it). Without math every row is its
   own line (`rowAt r = (scrollLine + r, 0)`).
@@ -59,12 +64,16 @@ structure LineMap where
   extraRows : Nat := 0
   /-- The first buffer column shown (the editor's `scrollCol`). -/
   origin : Nat := 0
-  /-- The characters of the line's drawn part (`Ideil.Core.Text.shownPart`). -/
+  /-- The buffer column of `chars[0]`: 0, or with the render limit off the start of the window
+  drawn (`identityAll`). -/
+  base : Nat := 0
+  /-- The characters of the line's drawn part (`Ideil.Core.Text.shownPart`), from `base`. -/
   chars : Array Char := #[]
   /-- The line's length in codepoints: more than `chars.size` when the line is cut at
   `Ideil.Core.Text.renderLimit` (`isCut`). -/
   len : Nat := 0
-  /-- The cells of the marker drawn after a cut line's text (`overflowMark`; 0 otherwise). -/
+  /-- The cells of the marker drawn after a cut line's text (`overflowMark`; 0 otherwise, also for
+  a line drawn whole with the render limit off). -/
   markCells : Nat := 0
 deriving Inhabited
 
@@ -107,6 +116,19 @@ def identity (line : Nat) (text : String) (origin : Nat) : LineMap :=
   { line, origin, chars, len, markCells := overflowCells len,
     segs := if origin < chars.size then #[.text origin chars.size] else #[] }
 
+/-- The identity map of `text` from `origin` with the render limit off: a window of
+`2 * renderLimit` codepoints from `base`, the multiple of `renderLimit` at or before `origin`
+(more than any text area shows past `origin`), and no marker; built in time proportional to the
+window (`Ideil.Core.Text.window`), whatever the line's length. -/
+def identityAll (line : Nat) (text : String) (origin : Nat) : LineMap :=
+  let len := text.length
+  if len ≤ Text.renderLimit then identity line text origin else
+  let base := origin / Text.renderLimit * Text.renderLimit
+  let chars := (Text.window text base (2 * Text.renderLimit)).toList.toArray
+  let stop := base + chars.size
+  { line, origin, base, chars, len,
+    segs := if origin < stop then #[.text origin stop] else #[] }
+
 /-- Build the map of line `line` (text `text`) shown from `origin`: the one-line spans of `spans`
 (those ending on the line) that are not `shown` are concealed in `cells sp` cells; every display
 span ending on the line adds a row below it. -/
@@ -132,11 +154,14 @@ def isIdentity (m : LineMap) : Bool := m.segs.all fun | .text .. => true | .conc
 
 /-- Whether the line is longer than the editor draws: its text stops after `chars` and the marker
 follows (`overflowMark`). -/
-def isCut (m : LineMap) : Bool := m.len > m.chars.size
+def isCut (m : LineMap) : Bool := m.markCells > 0
+
+/-- The buffer column after the last character of `chars`. -/
+def drawnEnd (m : LineMap) : Nat := m.base + m.chars.size
 
 private def width (m : LineMap) (a b : Nat) : Nat := Id.run do
   let mut w := 0
-  for i in [a:b] do w := w + charWidth (m.chars.getD i ' ')
+  for i in [a:b] do w := w + charWidth (m.chars.getD (i - m.base) ' ')
   return w
 
 /-- `toDisplay` over the drawn text: the cell offset of buffer column `bufCol`, past the text's
@@ -151,14 +176,14 @@ private def textDisplay (m : LineMap) (bufCol : Nat) : Nat := Id.run do
     | .conceal sp cells =>
       if bufCol < sp.stop then return acc
       acc := acc + cells
-  return acc + (bufCol - max m.chars.size m.origin)
+  return acc + (bufCol - max m.drawnEnd m.origin)
 
 /-- The cell offset (from `origin`) of buffer column `bufCol` (`bufCol ≥ origin`); columns past
 the end of the line count one cell each; a column inside a concealed span maps to its first
 cell. On a cut line (`isCut`) a column past the drawn text is drawn after the marker, the end of
 what is drawn (VS Code's visible range of a column past `stopRenderingLineAfter`). -/
 def toDisplay (m : LineMap) (bufCol : Nat) : Nat :=
-  if m.isCut && bufCol > m.chars.size then m.textDisplay m.chars.size + m.markCells
+  if m.isCut && bufCol > m.drawnEnd then m.textDisplay m.drawnEnd + m.markCells
   else m.textDisplay bufCol
 
 /-- `toBuffer` over the drawn text: the buffer column under cell offset `dispCol`, past the text's
@@ -171,7 +196,7 @@ private def textBuffer (m : LineMap) (dispCol : Nat) (frac : Nat) : Nat := Id.ru
     | .text a b =>
       let w := m.width a b
       if k + 1 == n || dispCol < acc + w then
-        let cs := (m.chars.extract a b).toList
+        let cs := (m.chars.extract (a - m.base) (b - m.base)).toList
         let x := dispCol - acc
         let r :=
           if frac == 0 then listColAtWidth cs x else listColNearest cs (x * 100 + min frac 99)
@@ -182,7 +207,7 @@ private def textBuffer (m : LineMap) (dispCol : Nat) (frac : Nat) : Nat := Id.ru
         let pos := (dispCol - acc) * 100 + (if frac == 0 then 0 else min frac 99)
         return if 2 * pos < cells * 100 then sp.start else sp.stop
       acc := acc + cells
-  return max m.chars.size m.origin + (dispCol - acc)
+  return max m.drawnEnd m.origin + (dispCol - acc)
 
 /-- The buffer column under cell offset `dispCol` (from `origin`). `frac = 0` (the terminal): the
 glyph covering the cell; `frac > 0` (the GUI, the point inside the cell in percent): the nearest
@@ -192,10 +217,15 @@ past the drawn text, the marker's included, gives the line's end (as a click aft
 in VS Code). -/
 def toBuffer (m : LineMap) (dispCol : Nat) (frac : Nat := 50) : Nat :=
   let c := m.textBuffer dispCol frac
-  if m.isCut && c > m.chars.size then m.len else c
+  if m.isCut && c > m.drawnEnd then m.len else c
 
 /-- Cells of the whole displayed line from `origin`, a cut line's marker included. -/
-def cells (m : LineMap) : Nat := m.textDisplay (max m.chars.size m.origin) + m.markCells
+def cells (m : LineMap) : Nat := m.textDisplay (max m.drawnEnd m.origin) + m.markCells
+
+/-- Whether display cell `dispCol` (from `origin`) is on the marker of a cut line: a press there
+turns the render limit off for the editor (`State.showWholeLines`). -/
+def onMark (m : LineMap) (dispCol : Nat) : Bool :=
+  m.isCut && (let a := m.textDisplay m.drawnEnd; a ≤ dispCol && dispCol < a + m.markCells)
 
 end LineMap
 

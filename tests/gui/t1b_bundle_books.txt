@@ -1,8 +1,8 @@
 # The bundled Lean Language Reference, offline, in a bundle (tests/gui/t1b.sh flow bundle-books, which runs it on
 # the app IDEIL_BUNDLE_APP, default dist/test/IDEiL.app; scripts/bundle-app.sh --test runs it on the test bundle).
 # The supervised engine on a copy of tests/fixtures/ok.lean; the browser is a stand-in (IDEIL_OPEN_URL) that logs
-# each address to $BOOKS_OPENED. Help ▸ Documentation shows the listing (the manual and the Reference, nothing of
-# Theorem Proving in Lean); the Reference opens from the bundle, a link inside it is followed, every resource the
+# each address to $BOOKS_OPENED. Help ▸ Documentation shows the manual, whose top links the Reference and the listing
+# (the manual and the Reference, nothing of Theorem Proving in Lean); the Reference opens from the bundle, a link inside it is followed, every resource the
 # pages load is the local server's (no request leaves), the toolbar shows the page path; the code of an example
 # goes into the Scratchpad without taking the focus, Enter does not run it and the Scratchpad's Run button does;
 # a link into the tutorials (online) goes to the browser, not into the tab; the Library shows the Reference as
@@ -12,8 +12,11 @@ resize 140 40
 wait 1500
 expect 90000 chrome ~ supervised ✓
 menu Help Documentation
-expect 20000 page 1 title = IDEiL Documentation
+expect 20000 page 1 url ~ /manual/
 expect kind = web 1
+expect page 1 count a[href="../reference/"] = 1
+web 1 click a[href="../"]
+expect 20000 page 1 title = IDEiL Documentation
 expect page 1 count a[href="manual/"] = 1
 expect page 1 count a[href="reference/"] = 1
 expect page 1 text h2 = Lean books (community)

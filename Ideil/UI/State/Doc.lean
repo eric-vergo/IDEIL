@@ -122,6 +122,11 @@ structure EditorDoc where
   /-- The file behind the tab: its path, display name, whether it is dirty, and what was read
   from disk. -/
   doc : Document := { path := "untitled.lean" }
+  /-- The render limit is off for this editor (a press on a cut line's `Show more` marker, VS
+  Code's `stopRenderingLineAfter` of -1 for that editor): a line longer than
+  `Ideil.Core.Text.renderLimit` is drawn whole as the horizontal scroll reaches each part of it
+  (`LineMap.identityAll`). For the tab's life. -/
+  renderAll : Bool := false
   /-- First buffer line shown in the editor area (0-based). -/
   scrollLine : Nat := 0
   /-- The scroll position's part below `scrollLine`, in hundredths of a point (GUI with pixel
