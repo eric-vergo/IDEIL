@@ -117,7 +117,7 @@ private def manifest (check : Check) : IO Unit := do
     (has smd "$q_k \\equiv 1$" && has smd "$$a < b$$" && !has smd "M0 0" && !has smd "<mi>" &&
       !has smd "\\$" && !has smd "q_k\n") smd
   -- a formula kept in the page's templates leaves a reference with its source in the fragment
-  let stored := "<p>Hence <code class=\"bp_math_ref bp_math inline\" data-bp-math-key=\"bpm-1f-2a\" \
+  let stored := "<p>Hence <code class=\"bp_math_ref bp_math inline\" data-bp-math-key=\"bpm-1f\" \
     data-bp-tex-prelude-id=\"default\">q_k \\equiv 1</code> and <code class=\"bp_math_ref bp_math \
     display\" data-bp-math-key=\"bpm-2e-3b\" data-bp-tex-prelude-id=\"default\">a &lt; b</code>, \
     beside <span class=\"bp_math inline bp_math_static\"><svg></svg><span \
