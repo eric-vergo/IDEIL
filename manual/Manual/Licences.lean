@@ -74,6 +74,11 @@ what IDEiL uses it for.
   [`Verso-Slides-Apache-2.0.txt`](licenses/Verso-Slides-Apache-2.0.txt),
   [`Illuminate-Apache-2.0.txt`](licenses/Illuminate-Apache-2.0.txt): SubVerso, verso-slides and
   Illuminate, in the generator.
+* [`New-Computer-Modern-License.txt`](licenses/New-Computer-Modern-License.txt): New Computer
+  Modern 8.1.1 by Antonis Tsolomitis: the five font files the blueprint site generator typesets
+  formulas with, unmodified (GUST Font License).
+* [`LPPL-1.3c.txt`](licenses/LPPL-1.3c.txt): the LaTeX Project Public License 1.3c, which the GUST
+  Font License is, with a request to rename modified fonts.
 * [`MD4Lean-MIT.txt`](licenses/MD4Lean-MIT.txt), [`md4c-MIT.txt`](licenses/md4c-MIT.txt): MD4Lean
   and md4c, in the generator.
 * [`D3-ISC.txt`](licenses/D3-ISC.txt),

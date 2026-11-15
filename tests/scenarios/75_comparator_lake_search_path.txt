@@ -13,7 +13,7 @@ key F1
 type comparator audit
 expect Comparator: Audit Challenge vs Solution
 key Enter
-expect ✓ Solution matches: 3 declarations, 0 sorry
+expect ✓ Printed statements match: 3 declarations, 0 sorry
 expect Challenge\.lean ⇄ Solution\.lean
 expect_not unknown module prefix
 shot comparator_lake_search_path

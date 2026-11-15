@@ -159,6 +159,8 @@ tag := "env-look"
   * App: the icon font (by default the bundled Codicons); `off` shows text glyphs.
 * * {env}`IDEIL_LOGO`
   * App: the logo of the Welcome tab (a PNG); `off` shows the title alone.
+* * {env}`IDEIL_FILE_ICONS`
+  * App: the file of drawn file icons (by default the bundled one); `off` shows the glyphs.
 * * {env}`IDEIL_UI_TEXT`
   * App: `stb` draws the interface text with the older font renderer, for comparison.
 * * {env}`IDEIL_GUI_LIVE`

@@ -159,12 +159,12 @@ def declStatusText (d : UIDeclStatus) : String :=
       "elaborating" | .error => "error" | .sorry => "contains sorry" | .warning => "warning"
     | .accomplished => "goals accomplished" | .ok => "ok"
   let k := match d.kernel with
-    | .verified => ", accepted by the independent check of this version"
+    | .verified => ", accepted by a second checker"
     | .failed => ", kernel check failed" | .pending => ", kernel check pending"
-    | .fileRejected => ", not accepted: the verified re-check rejected this file"
+    | .fileRejected => ", not accepted: the re-check rejected this file"
     | .notRun =>
       match d.status with
-      | .accomplished | .ok => " as Lean elaborated it (not independently re-checked)"
+      | .accomplished | .ok => " as Lean elaborated it (no second checker has seen this version)"
       | _ => ""
   s!"{d.kind} {d.name}: {st}{k}"
 

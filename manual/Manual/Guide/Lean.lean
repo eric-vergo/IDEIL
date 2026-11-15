@@ -287,10 +287,10 @@ Left of a declaration's first line the gutter shows how that declaration stands:
 * * Mark
   * Meaning
 * * `✓` (dim)
-  * elaborated without errors as Lean elaborated it, with no independent check of this version
+  * a proof elaborated without errors or `sorry`, as Lean elaborated it; no second checker has
+    seen this version
 * * `✓✓` (green)
-  * accepted by an independent check of this version (the kernel replay below, the verified
-    re-check)
+  * a second checker (below) accepted it too, in this version
 * * `?`
   * uses `sorry`
 * * `!`
@@ -309,9 +309,12 @@ The status bar's *kernel* and *check* labels say who checks the finished declara
 bar hidden they are in the hover of the file's tab, and the tab's mark says the verdict. The kernel
 is Lean's own (`kernel: cpp`), or the Lean-written kernel lean4lean, which replays the file's
 declarations in the background (`IDEIL_KERNEL=lean4lean`). After each save, and once after a
-file opens without errors, an independent checker re-verifies the file's declarations in the
-background; its verdict is the *check* label (`check: pending`, then the result). See
-{ref "environment"}[Environment Variables] for the choices.
+file opens without errors, a second checker (con-leche by default) checks the file's declarations
+and everything they use again in the background; its verdict is the *check* label
+(`check: pending`, then `check: con-leche ✓` with the number of declarations it accepted; for a
+file with a `sorry`, `check: skipped: the file uses sorry`). See
+{ref "environment"}[Environment Variables] for the choices, and
+{ref "marks"}[What IDEiL's Marks Mean and Do Not Mean] for what each mark establishes.
 
 # Building the Project
 %%%
@@ -486,14 +489,23 @@ tag := "comparator"
 For challenge-style projects, where `Challenge.lean` states theorems with `sorry` and
 `Solution.lean` proves them, {cmd}[Comparator: Audit Challenge vs Solution]
 ({menu}[Lean ▸ Comparator: Audit]) checks the solution against the challenge: every declaration
-of the challenge must be in the solution, with the same name and the same type; no declaration of
-the solution may use `sorry`; and none may use an axiom beyond `propext`, `Classical.choice` and
-`Quot.sound`. It uses the pair next to the active file, or the first pair in the project.
+of the challenge must be in the solution, with the same name and the same printed type; no
+declaration of the solution may use `sorry`; and none may use an axiom beyond `propext`,
+`Classical.choice` and `Quot.sound`. It uses the pair next to the active file, or the first pair
+in the project.
 
 The verdict and one row per declaration appear in the panel's *Audit* tab, and a diff of the two
+<<<<<<< HEAD
+files opens. Both files are read from disk first, so the audit never certifies stale text. A pass
+reads "✓ Printed statements match: …": the audit compares the types as Lean prints them, and two
+different terms can print alike, so it is an aid while you write, not a judgement. The judgement
+is `lake comparator`'s, which compares the terms and replays the proofs in a kernel
+({ref "marks"}[What IDEiL's Marks Mean and Do Not Mean]).
+=======
 files opens. Both files are read from disk first, so the audit never certifies stale text, and
 neither file may have errors: the verdict then says "Audit incomplete" with the reason. The answers
 of a file are reused only until another file is saved.
+>>>>>>> origin/claude/ideil-research-scope-az6yia
 
 # Engines and Toolchains
 %%%

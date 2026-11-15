@@ -179,8 +179,9 @@ if [ $FAILED -eq 0 ]; then
   tstage doc-check 600 bash -c 'lake build --wfail ideil-doc-check ideil-features ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-product && lake exe ideil-doc-check --selftest && lake exe ideil-doc-check'
   tstage abbrev-sync 30 python3 -I scripts/gen-abbrev.py --check vendor/vscode-lean4-abbreviations.json Ideil/Lang/AbbrevTable.lean
   tstage theme-sync 60 python3 -I scripts/gen-theme-vscode.py --check --self-test  # round 5 V2; round 6 X2: against vendor/vscode-theme, no installed VS Code needed
-  tstage icon-sync 120 python3 -I scripts/mac-icon.py --check  # mac/IDEiL.icns and mac/logo.png match the icon script
-  tstage dmg-art-sync 120 python3 -I -B scripts/dmg-art.py --check  # mac/dmg-background*.png match the disk-image art script; label plates >= 4.5:1
+  # the pictures ideil-art draws with PILean (icon, Welcome mark, disk-image art, file icons) against
+  # tests/art/hashes.txt, label plates >= 4.5:1, glyph coverage; its self-test plants changes
+  tstage art-sync 600 bash -c 'lake build ideil-art && .lake/build/bin/ideil-art check --selftest && .lake/build/bin/ideil-art check'
   # DM3 begin: the disk image's window layout (writer read back by its independent reader; a scratch HFS+ image
   # under /tmp) and the designed image built around a small stand-in app by the code path of bundle-app.sh --dmg,
   # with planted faults (both attach under /tmp with -nobrowse -noautoopen; Finder is never involved)
@@ -277,7 +278,7 @@ stage crashdump 300 bash scripts/crashdump-check.sh compare "$LOG_DIR/crashdump.
 
 # the results in the serial run's order (the build stages ran before the parallel test stages)
 ORD=(build unit-build unit unit-timing gui-test-build $(for k in $(seq 1 "$GUI_SHARDS"); do echo "gui-$k"; done) gui-timing purity brand-selftest brand crashdump-selftest home-guard-selftest qa-retry-selftest par-selftest docs-selftest accept-selftest
-  engine-unit-build engine-unit style doc-check abbrev-sync theme-sync icon-sync dmg-art-sync dmg-layout dmg-build menu-check-guard feature-coverage pty docs crashdump)
+  engine-unit-build engine-unit style doc-check abbrev-sync theme-sync art-sync dmg-layout dmg-build menu-check-guard feature-coverage pty docs crashdump)
 SORTED=()
 for o in "${ORD[@]}"; do for r in "${RESULTS[@]}"; do [ "${r%%=*}" = "$o" ] && SORTED+=("$r"); done; done
 for r in "${RESULTS[@]}"; do case " ${ORD[*]} " in *" ${r%%=*} "*) ;; *) SORTED+=("$r") ;; esac; done

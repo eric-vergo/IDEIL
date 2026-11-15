@@ -22,6 +22,7 @@ import LeanTests.C2Markdown
 import LeanTests.C3Image
 import LeanTests.C4Split
 import LeanTests.CellLayout
+import LeanTests.CheckedWords
 import LeanTests.CodeSiteStatements
 import LeanTests.CodeSiteUi
 import LeanTests.DialogLayout
@@ -47,6 +48,7 @@ import LeanTests.FVRound4
 import LeanTests.FX5Links
 import LeanTests.FX8
 import LeanTests.FarJump
+import LeanTests.FileIconsDrawn
 import LeanTests.FindLarge
 import LeanTests.FindReferences
 import LeanTests.FolderArg
@@ -375,6 +377,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.AutoBlueprintUi.run ck  -- Blueprint: Extract from Code
   LeanTests.CodeSiteUi.run ck  -- the generated blueprint site
   LeanTests.Scaffold.run ck  -- Blueprint: Create from Code
+  LeanTests.CheckedWords.run ck  -- what each mark says was checked: labels, audit, help link
   LeanTests.SiteGenerator.run ck  -- the generator IDEiL runs and the Graphviz clause
   LeanTests.Library.run ck  -- the Library: catalogue, page, Get / Update / Remove, trust on Get
   LeanTests.Library.cancelTiming ck  -- a timing unit: Cancel's latency
@@ -456,6 +459,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   EditDiff.run ck  -- the editor against a model of its text (differential)
   TexMacrosTest.run ck  -- a project's TeX macros in the editor's formulas
   LeanTests.TabCheckStates.run ck  -- every engine, kernel and check state of a tab
+  LeanTests.FileIconsDrawn.run ck  -- drawn file icons: the mapping, the op, the setting, the store
   LeanTests.VerdictCurrency.run ck  -- a positive mark only for a current verdict
   LeanTests.VerdictOracle.run ck  -- a positive mark against ground truth, through the real loop
   LeanTests.HostileFolder.run ck  -- links in a hostile folder never lead its readers out

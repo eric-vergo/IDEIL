@@ -94,3 +94,9 @@ tag := "api-Ideil.UI.PxIcons-defs"
 {apiDecl Ideil.UI.PxIcons.ofName}
 
 {apiDecl Ideil.UI.PxIcons.folder}
+
+{apiDecl Ideil.UI.PxIcons.drawnOn}
+
+{apiDecl Ideil.UI.PxIcons.drawnLight}
+
+{apiDecl Ideil.UI.PxIcons.iconOp}

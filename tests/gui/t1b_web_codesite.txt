@@ -8,7 +8,7 @@
 # The site is generated, served and opened; it says what it is; the graph has the project's nodes, drawn from the
 # layout computed when the site was generated; the probe's node view shows its Lean side alone, its editor link
 # opens the declaration, and the tab is still on the view after going back; @SNODE@'s view shows its informal
-# statement beside its Lean side with its formulas typeset (the project's TeX macros known); the view's Neighbourhood link opens the
+# statement beside its Lean side with its formulas typeset when the site was built (the project's TeX macros known); the view's Neighbourhood link opens the
 # probe's ego view, whose hop count can be raised; the search box finds the probe by name and opens its module's
 # page, where a constant in the probe's highlighted source excerpt shows its hover; after an edit and a build the
 # graph page gets the out-of-date banner and reloads with the new declaration, and a saved edit of the Comparator
@@ -25,9 +25,9 @@ expect 20000 page 1 count [data-verso-theme-toggle] = 1
 expect 20000 page 1 js document.body.innerText.includes('generated from the compiled Lean code') = true
 web 1 eval (localStorage.setItem('verso-theme','light'), document.documentElement.setAttribute('data-theme','light'), 'light')
 expect page 1 js document.querySelectorAll('#toc a[href*="Project-Stats"]').length>0 = true
-# Rokicki: the Comparator challenge is left out (its solution counted), so the Project Stats page says every node
-# is proved; the module docstring's display math is a formula, not `$$` before code
-#FRESH expect page 1 js (()=>{const x=new XMLHttpRequest();x.open('GET','Project-Stats/',false);x.send();const t=x.responseText;return t.includes('100% fully proved')&&t.includes('No declaration has a sorry of its own')})() = true
+# Rokicki: the Comparator challenge is left out (its solution counted), so the Project Stats page counts every
+# node as Lean complete (no sorry), never as "fully proved"; the module docstring's display math is a formula, not `$$` before code
+#FRESH expect page 1 js (()=>{const x=new XMLHttpRequest();x.open('GET','Project-Stats/',false);x.send();const t=x.responseText;return t.includes('Lean complete (no sorry in a node')&&!t.includes('fully proved')&&t.includes('No Lean declaration of a node has a sorry of its own')})() = true
 #FRESH expect page 1 js (()=>{const x=new XMLHttpRequest();x.open('GET','RokickiConstant___Defs/',false);x.send();return x.status===200&&!x.responseText.includes('$$<code>')})() = true
 web 1 clicktext Dependency Graph
 expect 20000 page 1 url ~ Dependency-Graph
@@ -81,15 +81,20 @@ web 1 eval (location.href=new URL('Dependency-Graph/',document.baseURI).href,'gr
 expect 20000 page 1 url ~ Dependency-Graph
 expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas svg g.node').length>0 = true
 # a declaration with an informal statement: its node view (its view chosen and its node clicked, as for the probe)
-# has the LaTeX column beside Lean, its formulas typeset by KaTeX without an error
+# has the LaTeX column beside Lean, its formulas typeset: copies of the page's templates of the formulas
+# typeset when the site was built (every reference to one replaced), by KaTeX without an error where the
+# generator left one to it
 web 1 eval (window.__ss=(()=>{const d=JSON.parse(document.querySelector('script.bp-graph-data').textContent);const n=d.nodes.find(n=>n.label==='@SNODE@');const has=v=>v.previewKeyByNodeId.some(p=>p[1]===n.previewKey);const v=d.variants.find(v=>v.key!=='full'&&v.key!=='group'&&has(v))||d.variants.find(has);return [v.key,v.previewKeyByNodeId.find(p=>p[1]===n.previewKey)[0]]})(), window.__ss[0])
 expect 60000 page 1 js Array.isArray(window.__ss) = true
 # (a large graph draws the chosen view in steps: the view is chosen and the node clicked again until its view opens)
 web 1 eval (()=>{const [k,id]=window.__ss;let n=0;const t=setInterval(()=>{const v=document.querySelector('.bp_graph_preview .bp_node_view');if((v&&v.getAttribute('data-bp-node-view')==='@SNODE@')||++n>200){clearInterval(t);return}const sel=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value===k));if(sel&&sel.value!==k){sel.value=k;sel.dispatchEvent(new Event('change',{bubbles:true}));return}const b=document.querySelector('.bp_graph_fullwidth'),st=b&&b.__bpGraphState,e=document.getElementById(id);if(e&&e.__data__&&(!st||st.renderFinalizedToken===st.renderToken))e.dispatchEvent(new MouseEvent('click',{bubbles:true}))},500);return id})()
 expect 120000 page 1 attr data-bp-node-view .bp_graph_preview .bp_node_view = @SNODE@
 expect 60000 page 1 attr data-bp-node-view-layout .bp_graph_preview .bp_node_view = both
-expect 30000 page 1 js document.querySelectorAll('.bp_graph_preview .bp_sbs_informal .katex').length>0 = true
+expect 30000 page 1 js document.querySelectorAll('.bp_graph_preview .bp_sbs_informal .bp_math_static > svg, .bp_graph_preview .bp_sbs_informal .katex').length>0 = true
 expect page 1 count .bp_graph_preview .bp_sbs_informal .katex-error = 0
+expect page 1 count .bp_graph_preview .bp_sbs_informal code[data-bp-math-key] = 0
+expect page 1 js [...document.querySelectorAll('.bp_graph_preview .bp_sbs_informal .bp_math_static > svg')].every(s=>{const r=s.getBoundingClientRect();return r.width>0&&r.height>0&&[...s.querySelectorAll('use')].every(u=>document.getElementById(u.getAttribute('xlink:href').slice(1)))}) = true
+expect page 1 js (()=>{const i=[...document.querySelectorAll('[id^="bpg-"]')].map(e=>e.id);return new Set(i).size===i.length})() = true
 expect page 1 count .bp_graph_preview .bp_sbs_formal = 1
 shot codesite_@NAME@_statement.png
 web 1 eval (location.href=new URL('Dependency-Graph/',document.baseURI).href,'graph')

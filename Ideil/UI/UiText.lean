@@ -47,6 +47,9 @@ structure UiMetrics where
   /-- The logo mark's PNG (`IdeilGui.Raylib.logoPath`; empty: none, the Welcome page
   shows its title alone). -/
   logo : String := ""
+  /-- The shell stored the drawn file icons (`IdeilGui.FileIconStore`; `Ideil.UI.PxIcons.iconOp`
+  draws them). -/
+  fileIcons : Bool := false
 deriving Repr, BEq, Inhabited
 
 namespace UiMetrics

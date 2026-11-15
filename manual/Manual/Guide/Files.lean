@@ -172,6 +172,30 @@ that starts with it.
 again with {cmd}[Sidebar: Refresh] (the refresh button of the Explorer's title; {kbd}[F5] in the
 terminal).
 
+# File Icons
+%%%
+tag := "file-icons"
+%%%
+
+Every file and folder in the {ref "explorer"}[Explorer], on a tab, in the breadcrumbs and in the
+panel's file lists has a small icon that says what kind it is: a Lean file, a Markdown file, an
+image, a configuration file, a folder of tests or sources, and so on. The icons are drawn by IDEiL
+itself when it is built, one for each of 35 kinds, chosen by the file's name (its extension, or a
+well-known name such as the Lake file) without regard to case; a name of no known kind keeps the
+generic file icon. The quick-open list shows no icons. A light theme gets the light variants.
+
+The drawn icons are bitmaps at 100 and 200 % display scale. At any other scale, when the icons file
+is missing, or when you ask for them, IDEiL shows its Codicon glyphs in Seti's colours instead. The
+setting is `fileIcons` in `~/.config/ideil/config`:
+
+```
+fileIcons = glyph
+```
+
+`drawn` (the default) shows the drawn icons and `glyph` the glyphs; any other value is ignored.
+Setting the environment variable {env}`IDEIL_FILE_ICONS` to `off` has the same effect for one run,
+and to a path uses that icons file.
+
 # Creating, Renaming and Deleting Files
 %%%
 tag := "explorer-files"

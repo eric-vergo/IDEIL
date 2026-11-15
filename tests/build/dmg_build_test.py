@@ -19,8 +19,8 @@ Every attach is under a scratch folder in /tmp with `-nobrowse -noautoopen`; not
 Finder and nothing is scripted. While the build runs, a watcher lists `/Volumes` and `hdiutil info`
 every 50 ms: no new entry may appear under `/Volumes` (before, during and after the build), and the
 build's own images may be attached only under its scratch folder; the volumes already there (the
-owner's among them) are only listed, never touched. Needs macOS with hdiutil, tiffutil and Pillow
-(for the art).
+owner's among them) are only listed, never touched. Needs macOS with hdiutil, tiffutil, iconutil
+and a built `ideil-art` (`lake build ideil-art`, the art and the stand-in's icon).
 
 Python like the layout writer's test (`tests/build/dmg_layout_test.py`); a test tool, nothing of it
 ships.
@@ -43,8 +43,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 BUILD = os.path.join(ROOT, "scripts", "dmg-build.sh")
 READER = os.path.join(ROOT, "scripts", "dmg-layout-read.py")
 WRITER = os.path.join(ROOT, "scripts", "dmg-layout.py")
-ART = os.path.join(ROOT, "scripts", "dmg-art.py")
-ICNS = os.path.join(ROOT, "mac", "IDEiL.icns")
+ART = os.path.join(ROOT, ".lake", "build", "bin", "ideil-art")  # `lake build ideil-art`
 LAYOUT = ["--window", "640x400", "--icon-size", "128", "--text-size", "14",
           "--item", "IDEiL.app=170,168", "--item", "Applications=470,168",
           "--background", ".background/background.tiff"]
@@ -164,7 +163,11 @@ def stand_in(folder):
     with open(exe, "w", encoding="utf-8") as f:
         f.write("#!/bin/sh\nexit 0\n")
     os.chmod(exe, 0o755)
-    shutil.copy(ICNS, os.path.join(app, "Contents", "Resources", "IDEiL.icns"))
+    iconset = os.path.join(folder, "IDEiL.iconset")
+    p = run(ART, "iconset", iconset)
+    check(p.returncode == 0, f"ideil-art iconset: {p.stderr}")
+    p = run("iconutil", "-c", "icns", iconset, "-o", os.path.join(app, "Contents", "Resources", "IDEiL.icns"))
+    check(p.returncode == 0, f"iconutil: {p.stderr}")
     p = run("codesign", "--force", "--sign", "-", app)
     check(p.returncode == 0, f"codesign the stand-in: {p.stderr}")
     return app
@@ -186,8 +189,8 @@ def fresh_tiff():
     """The art for VERSION and ARCH rendered now and joined into one TIFF, as the build does."""
     art = os.path.join(WORK, "art")
     os.makedirs(art, exist_ok=True)
-    p = run(sys.executable, "-I", "-B", ART, art, "--version", VERSION, "--arch", ARCH)
-    check(p.returncode == 0, f"dmg-art.py: {p.stderr}")
+    p = run(ART, "dmg", art, "--version", VERSION, "--arch", ARCH)
+    check(p.returncode == 0, f"ideil-art dmg: {p.stderr}")
     tiff = os.path.join(WORK, "fresh.tiff")
     p = run("tiffutil", "-cathidpicheck", os.path.join(art, "dmg-background.png"),
             os.path.join(art, "dmg-background@2x.png"), "-out", tiff)
@@ -245,7 +248,7 @@ def shipped_image():
               "not a two-image Retina TIFF")
         icon = os.path.join(m, ".VolumeIcon.icns")
         check(hidden(icon), ".VolumeIcon.icns not hidden")
-        with open(icon, "rb") as a, open(ICNS, "rb") as b:
+        with open(icon, "rb") as a, open(os.path.join(m, "IDEiL.app", "Contents", "Resources", "IDEiL.icns"), "rb") as b:
             check(a.read() == b.read(), "the volume icon is not the app icon")
         check(finder_flags(m) & 0x0400, "the volume's custom-icon bit is not set")
         p = run(sys.executable, "-I", "-B", READER, os.path.join(m, ".DS_Store"), "--volume", m,

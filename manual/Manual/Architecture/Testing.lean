@@ -320,16 +320,18 @@ tag := "arch-testing-gates"
   ({file}`proofs/ProofsCheck.lean`) with a self-test on planted faults
   ({file}`tests/fixtures/proofs/`).
 
-: `abbrev-sync`, `theme-sync`, `icon-sync`, `dmg-art-sync`
+: `abbrev-sync`, `theme-sync`, `art-sync`
 
   The generated abbreviation table and the VS Code theme tables are regenerated from their vendored
-  sources and must match the committed ones; the app icon ({file}`mac/IDEiL.icns`) and the Welcome
-  page's mark ({file}`mac/logo.png`) are redrawn by `scripts/mac-icon.py --check` and must match the
-  committed images pixel for pixel. The disk-image window's background
-  ({file}`mac/dmg-background.png`
-  and its `@2x`) is redrawn by `scripts/dmg-art.py --check` and must match byte for byte; the same
-  check asserts that black and white label text both reach 4.5 to 1 on the label plates, that every
-  letter the art needs has a drawn glyph, and that `tiffutil` makes the pair one Retina TIFF.
+  sources and must match the committed ones. The pictures are Lean values drawn by `ideil-art`
+  ({file}`IdeilArt/Main.lean`, with PILean): `ideil-art check` renders the app icon set, the Welcome
+  page's mark, both
+  disk-image backgrounds and the drawn file icons, compares the SHA-256 of each with
+  {file}`tests/art/hashes.txt` (written by `ideil-art check --record`), asserts that black and white
+  label text both reach 4.5 to 1 on the disk image's label plates, that the plates sit at the label
+  rows and that every letter the art needs has a drawn glyph. `ideil-art check --selftest` plants a
+  changed pixel, a changed recorded hash, a missing picture and a text without glyphs, and expects
+  each to be found.
 
 : `dmg-layout`, `dmg-build`
 

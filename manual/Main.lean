@@ -14,9 +14,9 @@ import Manual.Style
 the site to `_out/html-multi`. The options are Verso's (`manualMain`); this file adds the
 configuration:
 
-* the logo, read from the repository's `mac/logo.png` (`IDEIL_MANUAL_LOGO` overrides the path)
-  and written as `-verso-data/ideil-logo.png`: the header shows it and the landing page's banner
-  uses it;
+* the logo, the Welcome mark drawn by PILean into the root's `.lake/build/art/logo.png`
+  (`IDEIL_MANUAL_LOGO` overrides the path) and written as `-verso-data/ideil-logo.png`: the
+  header shows it and the landing page's banner uses it;
 * the stylesheet of `Manual.Style`;
 * the screenshots, `static/shots/` (written by `scripts/docs-shots.sh`), as `shots/`;
 * the licence texts, the repository's `vendor/licenses/`, as `licenses/` (the *Licences* page links
@@ -45,13 +45,15 @@ configuration:
 
 open Verso.Genre.Manual
 
-/-- The logo's path: `IDEIL_MANUAL_LOGO`, else `mac/logo.png` above `manual/`. -/
+/-- The logo's path: `IDEIL_MANUAL_LOGO`, else the Welcome mark the root's build draws
+(`.lake/build/art/logo.png` above `manual/`, the Lake target `ideil-art-logo`). -/
 def logoPath : IO System.FilePath := do
   if let some p ← IO.getEnv "IDEIL_MANUAL_LOGO" then return p
-  for c in ["../mac/logo.png", "mac/logo.png"] do
+  for c in ["../.lake/build/art/logo.png", ".lake/build/art/logo.png"] do
     if ← System.FilePath.pathExists c then return c
   throw <| IO.userError
-    "ideil-manual: mac/logo.png not found (run in manual/ or set IDEIL_MANUAL_LOGO)"
+    "ideil-manual: .lake/build/art/logo.png not found (lake build ideil-art-logo in the root, \
+      or set IDEIL_MANUAL_LOGO)"
 
 /-- The private repository that holds IDEiL's source and its issues. -/
 def repositoryUrl : String := "https://github.com/eric-vergo/IDEIL"

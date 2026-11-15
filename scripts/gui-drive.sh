@@ -45,7 +45,7 @@ shift
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "gui-drive: SKIP (not macOS)"; exit 0; }
 bin="${GUI_DRIVE_BIN:-$root/.lake/build/bin/ideil-gui}"
-[ "${GUI_DRIVE_NOBUILD:-0}" = 1 ] || [ -n "${GUI_DRIVE_BIN:-}" ] || lake build ideil-gui >/dev/null || { echo "gui-drive: FAIL (build)"; exit 1; }
+[ "${GUI_DRIVE_NOBUILD:-0}" = 1 ] || [ -n "${GUI_DRIVE_BIN:-}" ] || lake build ideil-gui ideil-art-logo ideil-art-icons >/dev/null || { echo "gui-drive: FAIL (build)"; exit 1; }
 # a binary that was not just built is checked against the checkout's sources (GUI_DRIVE_STALE_OK=1 runs a
 # stale one on purpose)
 bash "$root/scripts/fresh-binary.sh" "$bin" || { echo "gui-drive: FAIL (stale binary)"; exit 1; }

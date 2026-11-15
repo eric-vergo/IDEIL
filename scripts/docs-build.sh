@@ -10,7 +10,8 @@
 # docstrings of the API reference). This script
 #   1. computes the fingerprint of its inputs: every manual/**/*.lean, the screenshots in
 #      manual/static/, the licence texts in vendor/licenses/, manual/lakefile.lean,
-#      manual/lake-manifest.json, manual/lean-toolchain, mac/logo.png, IDEiL's Lean sources
+#      manual/lake-manifest.json, manual/lean-toolchain, the root's lake-manifest.json (the PILean pin) and
+#      IdeilArt/ (the logo's sources), IDEiL's Lean sources
 #      (*.lean under Ideil/ IdeilGui/ and the root), whose docstrings the API reference shows and
 #      whose code the excerpts quote, and what the checked roles read (docs/FEATURES.md,
 #      docs/PURITY.md, the C and Objective-C sources, the list of tracked paths); shasum of the
@@ -105,8 +106,8 @@ fingerprint() {
     find manual -name '*.lean' -not -path 'manual/.lake/*' -not -path 'manual/_out/*'
     find manual/static -type f 2>/dev/null
     find vendor/licenses -type f
-    printf '%s\n' manual/lakefile.lean manual/lake-manifest.json manual/lean-toolchain mac/logo.png
-    find Ideil/ IdeilGui/ -name '*.lean'
+    printf '%s\n' manual/lakefile.lean manual/lake-manifest.json manual/lean-toolchain lake-manifest.json
+    find Ideil/ IdeilGui/ IdeilArt/ -name '*.lean'
     ls ./*.lean | sed 's|^\./||'
     # what the checked roles read: the registries ({env}, {cfun}), the C sources ({cfun}'s lines)
     printf '%s\n' docs/FEATURES.md docs/PURITY.md
@@ -212,6 +213,9 @@ if [ "$force" = 0 ] && [ -f "$site/index.html" ] && [ "$(cat "$stamp" 2>/dev/nul
 else
   t0=$(date +%s)
   highlight || { echo "docs-build: FAIL (highlighted sources)"; exit 1; }
+  # the logo the manual shows, drawn by PILean into the root's build folder (IdeilArt)
+  echo "== lake build ideil-art-logo (the manual's logo)"
+  lake build ideil-art-logo >/dev/null || { echo "docs-build: FAIL (lake build ideil-art-logo)"; exit 1; }
   echo "== lake build (manual/)"
   log="$(mktemp /tmp/ideil-docs-build.XXXXXX)"
   if ! (cd manual && "${ELAN_HOME:-$HOME/.elan}/bin/lake" build) >"$log" 2>&1; then

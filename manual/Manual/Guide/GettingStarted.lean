@@ -85,7 +85,7 @@ The build makes this window without driving Finder and without opening the image
 {file}`scripts/dmg-build.sh` creates a blank image, attaches it under the build's own scratch folder
 (nothing is mounted under `/Volumes`, so the desktop and the Finder sidebar never show it while it
 is built), copies the app in, draws the picture for the build's version
-({file}`scripts/dmg-art.py`),
+(`ideil-art dmg`, which draws it in Lean),
 writes the window's layout file ({file}`scripts/dmg-layout.py`), compresses the image and checks the
 result as shipped, attached read-only under the same scratch folder. Next to the
 image it writes `IDEiL-<version>-arm64.dmg.sha256`; `shasum -a 256 -c` on that file in the same

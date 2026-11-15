@@ -414,12 +414,22 @@ def codiconPath : IO String := do
   return ""
 
 /-- The Welcome page's logo mark: `IDEIL_LOGO` (`off`: none), else next to the app
-(`IDEiL.app/Contents/Resources/logo.png`) or in the source tree (`mac/logo.png` from
-`.lake/build/bin`), as `codiconPath`. -/
+(`IDEiL.app/Contents/Resources/logo.png`) or in the build folder (`.lake/build/art/logo.png`, drawn
+by the Lake target `ideil-art-logo`, from `.lake/build/bin`), as `codiconPath`. -/
 def logoPath : IO String := do
   if let some p ← IO.getEnv "IDEIL_LOGO" then return if p == "off" then "" else p
   let dir := (← IO.appPath).parent.getD "."
-  for c in [dir / ".." / "Resources" / "logo.png", dir / ".." / ".." / ".." / "mac" / "logo.png"] do
+  for c in [dir / ".." / "Resources" / "logo.png", dir / ".." / "art" / "logo.png"] do
+    if ← c.pathExists then return c.toString
+  return ""
+
+/-- The drawn file icons' store (`IdeilGui.FileIconStore`): `IDEIL_FILE_ICONS` (`off`: none), else
+next to the app (`IDEiL.app/Contents/Resources/file-icons.bin`) or in the build folder
+(`.lake/build/art/file-icons.bin`, the Lake target `ideil-art-icons`), as `logoPath`. -/
+def fileIconsPath : IO String := do
+  if let some p ← IO.getEnv "IDEIL_FILE_ICONS" then return if p == "off" then "" else p
+  let dir := (← IO.appPath).parent.getD "."
+  for c in [dir / ".." / "Resources" / "file-icons.bin", dir / ".." / "art" / "file-icons.bin"] do
     if ← c.pathExists then return c.toString
   return ""
 
@@ -705,6 +715,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     let a ← rlGlyphAdvance f.toUInt32 ch.toNat.toUInt32
     return if a == 0xFFFFFFFF then none else some a.toNat
   logoPath := logoPath
+  fileIconsPath := fileIconsPath
   windowPt := do
     let (w, h) ← rlRenderSize
     let k := max 1 (← rlDpiScale).toNat

@@ -242,8 +242,11 @@ def generatorArgs (root data out : FilePath) (c : Comparison) : Array String :=
 (`generatorArgs` with the comparison `comparison`): the build message's clause on the graph's layout
 (`SiteGenerator.layoutNote`), or the error text. A generator that does not know
 `--challenge-not-built` is run again with `--no-comparator`. `path?` replaces the `PATH` the
-generator gets (the tests; default IDEiL's own). The generator starts without the dynamic loader's
-`DYLD_` variables (`Ideil.Engine.SharedRuntime.loaderEnv`). -/
+generator gets (the tests; default IDEiL's own). The app's generator is told where the bundle's
+math fonts are (`SiteGenerator.mathFontsDir?`), so it typesets the statements' formulas while it
+builds the site. The generator starts without the dynamic loader's `DYLD_` variables
+(`Ideil.Engine.SharedRuntime.loaderEnv`). `permit`: the proof that workspace trust allows the
+generator to run in the project. -/
 partial def runGenerator {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
     (g : SiteGenerator.Generator) (root data out : FilePath)
     (path? : Option String := none) (comparison : Comparison := .compare) :
@@ -252,12 +255,14 @@ partial def runGenerator {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
   let sysroot? ← sysrootOf? root
   let path ← match path? with | some p => pure p | none => pure ((← IO.getEnv "PATH").getD "")
   let dot? ← SiteGenerator.dotOnPath? path
+  let fonts? ← SiteGenerator.mathFontsDir? g
   let child ← permit.spawn {
     cmd := exe.toString, cwd := some root, stdin := .null, stdout := .piped, stderr := .piped
     args := g.pre ++ generatorArgs root data out comparison
     -- the app's generator runs under the shared-runtime launcher, which refuses DYLD_ variables
     env := (sysroot?.map fun d => #[("LEAN_SYSROOT", some d.toString)]).getD #[] ++
       (path?.map fun p => #[("PATH", some p)]).getD #[] ++
+      (fonts?.map fun d => #[(SiteGenerator.mathFontsVar, some d.toString)]).getD #[] ++
       (← Ideil.Engine.SharedRuntime.loaderEnv)
     qos := .utility }
   let (some stdout, some stderr) := (child.stdout?, child.stderr?)

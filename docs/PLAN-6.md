@@ -267,8 +267,8 @@ one checks first and recreates it. Current pins (the same in the manifests of `/
 | Mathlib | `v4.35.0`, `56a00585` |
 | verso (`sbs`) | `ea2e2ab3` |
 | subverso (`release/verso-v4.35.0`) | `f53c070f` |
-| VersoBlueprint (verso-blueprint, on `v4.35.0`) | `9f432f0d` |
-| leantex (dependency of VersoBlueprint) | `45cae009` |
+| VersoBlueprint (verso-blueprint, on `v4.35.0`) | `10e889c1` |
+| leantex (dependency of VersoBlueprint) | `9badbe4c` |
 
 **Offline-friendly recipe** (T0, 2026-11-11, on a phone hotspot: 25 MiB received in all, about
 11 min; `docs/status/WP6-T0.md`): no Mathlib clone and no olean download. The package checkouts come from
@@ -299,7 +299,7 @@ for n in verso subverso verso-blueprint; do t=$n; [ $n = verso-blueprint ] && t=
 # or Lake sees local changes in the working tree and does nothing
 git -C $D/verso checkout -q -f ea2e2ab3
 git -C $D/subverso checkout -q -f f53c070f
-git -C $D/VersoBlueprint checkout -q -f 9f432f0d
+git -C $D/VersoBlueprint checkout -q -f 10e889c1
 # from verso-blueprint 824254d1 on (build-time math) also leantex: an APFS clone of the main checkout's
 # .lake/packages/leantex (never fetched), its origin set to https://github.com/eric-vergo/LeAnTeX
 # the remote URL must be the one the lakefile names, or Lake deletes the checkout and clones again

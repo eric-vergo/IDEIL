@@ -34,9 +34,15 @@
 #                           shared runtime and run by ideil-engine-rt after the same runtime check
 #                           (Ideil.Project.SiteGenerator; docs/decisions/WP7-BP4c-bundled-generator.md);
 #                           its third-party notices are in licenses/ and Credits.html
-# Contents/Resources/       IDEiL.icns (mac/IDEiL.icns) and logo.png (mac/logo.png, the Welcome
-#                           page's mark, found by IdeilGui.Raylib.logoPath); both drawn by
-#                           scripts/mac-icon.py, regenerated when missing;
+# Contents/Resources/fonts/newcomputermodern/  the five New Computer Modern font files the generator
+#                           typesets formulas with (GUST Font License), unmodified from the
+#                           generator's leantex package, with the package's License.txt and README
+#                           (Ideil.Project.SiteGenerator.mathFontsDir?); not with --no-generator;
+# Contents/Resources/       IDEiL.icns (ideil-art iconset, packed by iconutil), logo.png (the
+#                           Welcome page's mark, found by IdeilGui.Raylib.logoPath) and
+#                           file-icons.bin (the drawn file icons, IdeilGui.FileIconStore); all
+#                           drawn by PILean at build time (IdeilArt, lake targets ideil-art-logo
+#                           and ideil-art-icons);
 #                           codicon.ttf (vendor/codicons, CC BY 4.0; the pixel chrome's icons,
 #                           found by IdeilGui.Raylib.codiconPath) and Credits.html (mac/, the About
 #                           panel's credits with the Codicons attribution);
@@ -233,6 +239,8 @@ print(v)' "$1/Contents/Resources/BUILD-INPUTS.json" "$2" 2>/dev/null || true
 }
 # PV3 end
 # BP4c begin
+# The font files the generator typesets formulas with (verso-blueprint's `Informal.StaticMath.fontFiles`).
+math_fonts="NewCMMath-Book.otf NewCMMath-Bold.otf NewCM10-Book.otf NewCM10-BookItalic.otf NewCM10-BoldItalic.otf"
 # generator_problems APP: prints what is wrong with the blueprint site generator in bundle APP (nothing
 # when all is well): the library missing, different from the build's (normalised hashes), not runnable
 # by the launcher on the installed toolchain's runtime, without code-site; a licence text of its
@@ -267,6 +275,23 @@ generator_problems() {
       "Source Sans Pro"; do
     grep -qF -- "$n" "$r/Credits.html" || echo "Credits.html does not name $n"
   done
+  # the math fonts: each file there and, when the generator's leantex package is, identical to it;
+  # nothing else in the folder; the licence texts those of the package
+  for f in $math_fonts License.txt README; do
+    [ -s "$r/fonts/newcomputermodern/$f" ] || { echo "Contents/Resources/fonts/newcomputermodern/$f missing"; continue; }
+    if [ -f "$p/leantex/fonts/newcomputermodern/$f" ]; then
+      cmp -s "$p/leantex/fonts/newcomputermodern/$f" "$r/fonts/newcomputermodern/$f" || echo "fonts/newcomputermodern/$f differs from generator/.lake/packages/leantex"
+    fi
+  done
+  for f in "$r/fonts/newcomputermodern"/*; do
+    case " $math_fonts License.txt README " in *" $(basename "$f") "*) ;; *) echo "Contents/Resources/fonts/newcomputermodern/$(basename "$f"): not one of the generator's font files" ;; esac
+  done
+  for f in New-Computer-Modern-License.txt=leantex/fonts/newcomputermodern/License.txt LPPL-1.3c.txt=leantex/fonts/LPPL-1.3c.txt; do
+    n="${f%%=*}"
+    [ -s "$r/licenses/$n" ] || { echo "licenses/$n missing"; continue; }
+    if [ -f "$p/${f#*=}" ]; then cmp -s "$p/${f#*=}" "$r/licenses/$n" || echo "licenses/$n differs from generator/.lake/packages/${f#*=}"; fi
+  done
+  grep -qF -- "New Computer Modern 8.1.1" "$r/Credits.html" || echo "Credits.html does not name New Computer Modern 8.1.1"
   slide_font_problems "$1"
 }
 # slide_font_problems APP: prints each reveal.js theme font that scripts/generator-build.sh leaves out
@@ -370,10 +395,17 @@ if [ -n "$dylib" ]; then
 fi
 sed "s/@VERSION@/$version/g" mac/Info.plist >"$app/Contents/Info.plist"
 printf 'APPL????' >"$app/Contents/PkgInfo"
-[ -f mac/IDEiL.icns ] || python3 scripts/mac-icon.py mac/IDEiL.icns
-cp mac/IDEiL.icns "$app/Contents/Resources/IDEiL.icns"
-[ -f mac/logo.png ] || python3 scripts/mac-icon.py --logo mac/logo.png  # round 6 A1b
-cp mac/logo.png "$app/Contents/Resources/logo.png"
+# IDEiL's pictures, drawn by PILean at build time (ideil-art): the iconset packed by iconutil, the
+# Welcome mark and the drawn file icons from the build folder (lake targets ideil-art-logo, -icons)
+echo "== lake build ideil-art ideil-art-logo ideil-art-icons (the pictures, drawn by PILean)"
+lake build ideil-art ideil-art-logo ideil-art-icons || { echo "FAIL: ideil-art"; exit 1; }
+art_tmp="$(mktemp -d /tmp/ideil-bundle-art.XXXXXX)"
+.lake/build/bin/ideil-art iconset "$art_tmp/IDEiL.iconset" || { echo "FAIL: ideil-art iconset"; exit 1; }
+iconutil -c icns "$art_tmp/IDEiL.iconset" -o "$app/Contents/Resources/IDEiL.icns" \
+  || { echo "FAIL: iconutil"; exit 1; }
+rm -rf "$art_tmp"
+cp .lake/build/art/logo.png "$app/Contents/Resources/logo.png"
+cp .lake/build/art/file-icons.bin "$app/Contents/Resources/file-icons.bin"
 cp vendor/codicons/codicon.ttf "$app/Contents/Resources/codicon.ttf"  # round 5 V1
 cp mac/Credits.html "$app/Contents/Resources/Credits.html"
 echo "== source, input manifest and identity (scripts/identity.sh, scripts/build-manifest.py)"
@@ -454,6 +486,15 @@ if [ "$gen" = 1 ]; then
   if otool -l "$fw/libideil_vbp.dylib" | grep -q LC_RPATH; then echo "bundle-app: libideil_vbp.dylib has an rpath" >&2; exit 1; fi
   codesign --force --sign "$sign" "$fw/libideil_vbp.dylib"
   echo "   Contents/Frameworks/libideil_vbp.dylib: $(stat -f %z "$fw/libideil_vbp.dylib") bytes"
+  # the fonts the generator typesets formulas with (New Computer Modern, GUST Font License): the
+  # files of the generator's leantex package, unmodified, with the package's licence and README
+  ncm=generator/.lake/packages/leantex/fonts/newcomputermodern
+  rm -rf "$app/Contents/Resources/fonts/newcomputermodern"; mkdir -p "$app/Contents/Resources/fonts/newcomputermodern"
+  for f in $math_fonts License.txt README; do
+    cp "$ncm/$f" "$app/Contents/Resources/fonts/newcomputermodern/$f" \
+      || { echo "bundle-app: $ncm/$f missing (the generator's math fonts)" >&2; exit 1; }
+  done
+  echo "   Contents/Resources/fonts/newcomputermodern: $(du -sk "$app/Contents/Resources/fonts/newcomputermodern" | cut -f1) KiB"
 fi
 # BP4c end
 
@@ -533,14 +574,14 @@ if [ "$test" = 1 ]; then
   [ "$fl" = test ] || { echo "   FAIL: BUILD-INPUTS.json says the '$fl' build, not the test build"; exit 1; }
   provenance_check "$app" "$out" "$docs" "$gui_exe" "$tui_exe" || exit 1
   # round 5 V1: the icon font and its attribution ship in the bundle
-  for f in codicon.ttf Credits.html IDEiL.icns logo.png; do  # round 6 A1b: the icon and the Welcome mark
+  for f in codicon.ttf Credits.html IDEiL.icns logo.png file-icons.bin; do  # the icon, the Welcome mark, the file icons
     [ -s "$app/Contents/Resources/$f" ] || { echo "   FAIL: Contents/Resources/$f missing"; exit 1; }
   done
   grep -q "Codicons © Microsoft Corporation, CC BY 4.0" "$app/Contents/Resources/Credits.html" || grep -q "Codicons &copy; Microsoft Corporation, CC BY 4.0" "$app/Contents/Resources/Credits.html" \
     || { echo "   FAIL: Credits.html lacks the Codicons attribution"; exit 1; }
   icon="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$app/Contents/Info.plist")"
   [ "$icon" = IDEiL.icns ] || { echo "   FAIL: CFBundleIconFile is '$icon', not IDEiL.icns"; exit 1; }
-  echo "   resources: PASS (codicon.ttf, Credits.html with the Codicons attribution, IDEiL.icns = CFBundleIconFile, logo.png)"
+  echo "   resources: PASS (codicon.ttf, Credits.html with the Codicons attribution, IDEiL.icns = CFBundleIconFile, logo.png, file-icons.bin)"
   # KaTeX's fonts (LeAnTeX draws the formulas in them), its licence and its attribution; no
   # web-view renderer (LeAnTeX is the only math engine)
   for f in katex/LICENSE katex/fonts/KaTeX_Main-Regular.woff2; do

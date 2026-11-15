@@ -44,6 +44,12 @@ tag := "api-Ideil.Project.SiteGenerator-defs"
 
 {apiDecl Ideil.Project.SiteGenerator.findShared}
 
+{apiDecl Ideil.Project.SiteGenerator.mathFontsVar}
+
+{apiDecl Ideil.Project.SiteGenerator.mathFontsFolder}
+
+{apiDecl Ideil.Project.SiteGenerator.mathFontsDir?}
+
 {apiDecl Ideil.Project.SiteGenerator.projectGenerator}
 
 {apiDecl Ideil.Project.SiteGenerator.missingMessage}

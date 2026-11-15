@@ -477,7 +477,8 @@ nothing imported), that fingerprint, the statements' files and the generator wit
 names the first that changed. The data carries each declaration's informal statement when the
 project has one ({api}`Ideil.Project.CodeSiteStatements`), taken from the first of four sources, in
 this order of trust: a built Verso blueprint's manifest (the statement's HTML read back to Markdown
-with its formulas, a formula typeset when that site was built by its copyable source), a
+with its formulas, a formula typeset when that site was built by its copyable source, a reference
+to a stored formula by the source it carries), a
 leanblueprint folder's TeX ({api}`Ideil.Project.CodeSiteTex`: the statement
 environments by their `\lean{…}` names, the macros as the KaTeX prelude, the prose as Markdown;
 `\input` followed only inside the blueprint folder, real paths compared), LeanArchitect's
@@ -485,8 +486,12 @@ environments by their `\lean{…}` names, the macros as the KaTeX prelude, the p
 math. Everything read is the project's text: the readers are linear with bounded nesting and sizes,
 escape every Markdown-active character of the prose, keep links only to web and mail addresses and
 never put a `$` inside a formula (fuzz targets `tex-statement`, `attr-statement`, `html-statement`);
-the generator reads the Markdown with raw HTML as text and renders the formulas as Blueprint math
-after the prelude, so the graph's node view shows them too. `generator?` finds the generator through
+the generator reads the Markdown with raw HTML as text and typesets the formulas as Blueprint math
+after the prelude while it builds the site: pictures on the chapter pages, and for the graph's node
+views one inert template per formula in the page of the graph, which the page's script copies into
+the view in place of the reference the view's data carries (nothing is made into markup from a
+text there). A formula the generator does not accept stays TeX for the page's KaTeX, and a site
+whose formulas were all accepted loads no KaTeX file. `generator?` finds the generator through
 {api}`Ideil.Project.SiteGenerator`: in the test build {env}`IDEIL_BLUEPRINT_GENERATOR`; else the
 generator shipped in the app; else the project's own VersoBlueprint build.
 
@@ -499,7 +504,12 @@ plugin, into `libideil_vbp.dylib` against the toolchain's shared runtime.
 offline,
 leaving out of verso-slides' copy the reveal.js theme fonts that only slide decks use (Source Sans
 Pro stays), and {file}`scripts/bundle-app.sh` puts the library in `Contents/Frameworks` and fails a
-bundle in which one of those fonts appears. It runs as the engine
+bundle in which one of those fonts appears. The bundle also carries the five New Computer Modern
+font files the generator typesets formulas with (`Contents/Resources/fonts/newcomputermodern`, the
+files of the generator's `leantex` package, unmodified, with the package's licence and README),
+and IDEiL names that folder to the app's generator in its environment
+({name}`Ideil.Project.SiteGenerator.mathFontsDir?`); a project's own generator finds the fonts in
+the project's packages. It runs as the engine
 worker does ({ref "arch-engine"}[the shared-runtime worker]):
 `ideil-engine-rt <toolchain>/lib/lean …/libideil_vbp.dylib code-site …`, after IDEiL's own
 toolchain's runtime libraries passed the same check against the hashes compiled into the app;

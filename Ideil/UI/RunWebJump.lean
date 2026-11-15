@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.RunWebTab
+import Ideil.UI.RunHelp
 import Ideil.UI.RunNav
 import Ideil.UI.RunBlueprint
 import Ideil.UI.RunWeb
@@ -72,6 +73,9 @@ inductive Jump where
   | ownSource (path : String) (line col : Nat)
   /-- `lean:scratch/<code>`: put `code` into the Scratchpad's input (it is not run). -/
   | scratch (code : String)
+  /-- `lean:help/<topic>`: the manual's page on `topic` (a generated site's link to what its
+  marks mean, `RunHelp.topicPage?`). -/
+  | help (topic : String)
 deriving Repr, BEq, Inhabited
 
 /-- Percent-decoding (UTF-8); the text unchanged when malformed. -/
@@ -117,6 +121,10 @@ def parse? (url : String) : Option Jump :=
   if !url.toLower.startsWith "lean:" then none else
   let rest := (url.drop 5).toString
   let rest := if rest.startsWith "//" then (rest.drop 2).toString else rest
+  if rest.startsWith "help/" then
+    let t := (rest.drop 5).toString
+    if t.isEmpty || !t.all (fun c => c.isAlphanum || c == '-') then none else some (.help t)
+  else
   if rest.startsWith "decl/" then
     let n := pctDecode (rest.drop 5).toString
     if n.isEmpty then none else some (.decl n)
@@ -224,6 +232,10 @@ def webJump (s : State) (url : String) : State × Array Cmd :=
     let msg := if ctx.scratchBlocked? (label := false) == some RunScratch.needsLeanTabMsg then
       RunScratch.needsLeanTabMsg else RunWebJump.scratchFilledMsg
     (s.withMessage msg, c)
+  | some (.help topic) =>
+    match RunHelp.topicPage? topic with
+    | some page => s.helpManualAt page
+    | none => s.say s!"The manual has no page for: {topic}"
   | none => s.say s!"Not a Lean link: {s.siteShown url}"
 
 /-- `AppMsg.ownSourceFound`: open the file of IDEiL's own source read-only at its line (`root`

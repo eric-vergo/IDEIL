@@ -45,6 +45,8 @@ excerpt comes from when the text is a notice taken out of a source file.
 | `SubVerso-Apache-2.0.txt` | SubVerso (in the generator) | `libideil_vbp.dylib` | the `subverso` fork's `LICENSE` at the generator's pin (`generator/lake-manifest.json`) |
 | `Verso-Slides-Apache-2.0.txt` | verso-slides (in the generator) | `libideil_vbp.dylib` | verso-slides' `LICENSE` at the generator's pin |
 | `Illuminate-Apache-2.0.txt` | Illuminate (in the generator) | `libideil_vbp.dylib` | Illuminate's `LICENSE` at the generator's pin |
+| `New-Computer-Modern-License.txt` | New Computer Modern 8.1.1 (Antonis Tsolomitis): five of its font files, unmodified, which the generator typesets formulas with (`NewCMMath-Book`, `NewCMMath-Bold`, `NewCM10-Book`, `NewCM10-BookItalic`, `NewCM10-BoldItalic`; all under the GUST Font License) | `Contents/Resources/fonts/newcomputermodern/` | the package's `License.txt` as LeAnTeX's `fonts/newcomputermodern/` holds it (checked identical at the generator's pin) |
+| `LPPL-1.3c.txt` | the LaTeX Project Public License 1.3c, which the GUST Font License is (with a request to rename modified fonts; <http://tug.org/fonts/licenses/GUST-FONT-LICENSE.txt>) | — | LeAnTeX's `fonts/LPPL-1.3c.txt`, copied from TeX Live (checked identical at the generator's pin) |
 | `MD4Lean-MIT.txt` | MD4Lean (in the generator) | `libideil_vbp.dylib` | MD4Lean's `LICENSE` at the generator's pin |
 | `md4c-MIT.txt` | md4c (in MD4Lean) | `libideil_vbp.dylib` | MD4Lean's `md4c/LICENSE.md` |
 | `D3-ISC.txt` | D3 7.9.0 (the generated sites' graph) | `libideil_vbp.dylib`, the sites it writes | verso-blueprint `static-web/vendor/d3/LICENSE` |

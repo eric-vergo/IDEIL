@@ -197,13 +197,16 @@ def webTabEventsOf (l : String) : Array Event :=
   | _ => #[]
 
 /-- The UI font's width table from the backend (`UiMetrics.faceKeys`), with whether the icons and
-the logo are there. -/
+the logo are there and whether the drawn file icons are stored (read and stored the first time,
+`IdeilGui.FileIconStore.load`). -/
 def uiMetricsOf (b : Backend) : IO UiMetrics := do
   let cs := String.ofList UiMetrics.chars.toList
   let mut faces := #[]
   for (size, wt) in UiMetrics.faceKeys do
     faces := faces.push (UiMetrics.faceOf size wt (← b.uiAdvances cs size wt))
-  return { faces, icons := ← b.iconsAvailable, logo := ← b.logoPath }
+  let fileIcons ← if (← FileIconStore.stored.get).1.isEmpty then
+      FileIconStore.load b (← b.fileIconsPath) else pure true
+  return { faces, icons := ← b.iconsAvailable, logo := ← b.logoPath, fileIcons }
 
 /-- With pixel chrome, `State.pxGeom` follows the window (points), the cell and the DPI scale (the
 width table is measured again when the scale changes); a new cell height brings every part-row

@@ -15,7 +15,8 @@ a quit asks to save unsaved buffers: `askToSaveOnQuit`, off by default), and fol
 appearance with the theme for each appearance (`autoDetectColorScheme`,
 `preferredDarkColorTheme`, `preferredLightColorTheme`, VS Code's settings of those names), and
 whether the status bar is shown (`statusBarVisible`, VS Code's `workbench.statusBar.visible`; off
-when the file does not say, so a file written before the key existed hides it too).
+when the file does not say, so a file written before the key existed hides it too), and which file
+icons the GUI draws (`fileIcons = drawn | glyph`, drawn when the file does not say).
 One `key = value` per line; unknown keys and bad values are skipped, so an old or hand-edited
 file never stops the editor from starting.
 
@@ -126,6 +127,10 @@ structure UIConfig where
   /-- The status bar is shown (`statusBarVisible`, VS Code's `workbench.statusBar.visible`;
   `none`: hidden, IDEiL's default; written once toggled away from the file's value). -/
   statusBarVisible : Option Bool := none
+  /-- The file icons of the explorer, tabs, breadcrumbs and pickers: `drawn`, IDEiL's own (the
+  default, `none`), or `glyph`, the Codicon glyphs in Seti's colours (`fileIcons`; VS Code's
+  `workbench.iconTheme` chooses a theme the same way). Written back as it was read. -/
+  fileIcons : Option String := none
 deriving Repr, BEq, Inhabited
 
 namespace UIConfig
@@ -149,6 +154,7 @@ def toLines (c : UIConfig) : Array String :=
   (c.preferredDarkColorTheme.map fun n => #[s!"preferredDarkColorTheme = {n}"]).getD #[] ++
   (c.preferredLightColorTheme.map fun n => #[s!"preferredLightColorTheme = {n}"]).getD #[] ++
   (c.statusBarVisible.map fun b => #[s!"statusBarVisible = {boolStr b}"]).getD #[] ++
+  (c.fileIcons.map fun v => #[s!"fileIcons = {v}"]).getD #[] ++
   c.panePts.toLines
 
 /-- The file's text. -/
@@ -182,6 +188,7 @@ def ofLines (ls : Array String) (base : UIConfig := {}) : UIConfig :=
         { c with askToSaveOnQuit := (parseBool? v).orElse fun _ => c.askToSaveOnQuit }
       | "statusBarVisible" =>
         { c with statusBarVisible := (parseBool? v).orElse fun _ => c.statusBarVisible }
+      | "fileIcons" => if v == "drawn" || v == "glyph" then { c with fileIcons := some v } else c
       | "autoDetectColorScheme" =>
         { c with autoDetectColorScheme := (parseBool? v).orElse fun _ => c.autoDetectColorScheme }
       -- a theme's name: one line, at most 200 characters (an unknown name is ignored on use)

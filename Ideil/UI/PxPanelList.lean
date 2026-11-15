@@ -130,7 +130,7 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
                 "chevron-down" else
                   "chevron-right")) (r.x + 8) (r.y + 3) 16 (s.theme.fgOr .iconFg th.editor.fg))
         let (cp, col) := PxIcons.ofName name
-        out := out.push (.icon cp (r.x + 26) (r.y + 3) 16 col)
+        out := out.push (PxIcons.iconOp s (FileIcon.ofPath name) cp col (r.x + 26) (r.y + 3))
       out := out.push (.text (r.x + 48) ty name font fg)
       let nw := m.widthPt font 400 name
       let badge := toString cnt

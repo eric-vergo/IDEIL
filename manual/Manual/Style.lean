@@ -14,7 +14,8 @@ variables with light values on `:root` and dark values under the two triggers Ve
 uses (`html[data-theme="dark"]`, and `prefers-color-scheme: dark` without `data-theme="light"`), so
 the Light / Dark / Auto switch at the foot of the table of contents drives these too.
 
-The brand colours come from the logo (`mac/logo.png`): a teal-to-navy tile with a gold turnstile.
+The brand colours come from the logo (`IdeilArt.Brand`, drawn by PILean): a teal-to-navy tile with
+a gold turnstile.
 -/
 
 namespace IdeilManual

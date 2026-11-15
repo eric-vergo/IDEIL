@@ -79,6 +79,7 @@ def sideSites : Array SideSite := #[
   { slot := .editor, ch := .bg, test := .sum384, site := "PxFrame.cardOps: inactive window shell" },
   { slot := .editor, ch := .bg, test := .sum384, site := "PxSide.validationColors" },
   { slot := .editor, ch := .bg, test := .sum384, site := "PxPick.lightTheme" },
+  { slot := .editor, ch := .bg, test := .sum384, site := "PxIcons.drawnLight" },
   { slot := .tabActiveBg, ch := .bg, test := .luma, site := "PxPick: key caps" },
   { slot := .tabActiveBg, ch := .bg, test := .luma,
     site := "IdeilGui.Loop: following the macOS appearance (outside any scene)" }]

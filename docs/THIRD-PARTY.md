@@ -12,7 +12,7 @@ What ships, checked against a built `dist/IDEiL.app` (`otool -L`, `nm`, `find Co
   `libSystem` only, no bundled dylib (raylib is linked statically; `Contents/Frameworks/` exists
   only for a build linked to raylib's dylib); the Lean runtime and libraries, mimalloc, libuv, GMP,
   lean4lean, raylib with GLFW, stb, QOI, sdefl, sinfl and rprand are compiled in (sections below);
-- `Contents/Resources/`: `IDEiL.icns` and `logo.png` (IDEiL's own), `codicon.ttf` (Codicons),
+- `Contents/Resources/`: `IDEiL.icns`, `logo.png` and `file-icons.bin` (IDEiL's own pictures, drawn at build time by PILean), `codicon.ttf` (Codicons),
   `Credits.html` (the About panel, IDEiL's text naming every component), `katex/` (KaTeX's fonts and its
   licence), `licenses/` (the licence texts: `vendor/licenses/`, see its `README.md`),
   `docs/html-multi/` (the manual: IDEiL's text and Verso's assets; it carries `licenses/` too),
@@ -384,6 +384,14 @@ and the tag's `LICENSE` into `vendor/katex/`, move LeAnTeX to the same release (
 from it), run `tests/gui/m2_*_mouse.txt` and `tests/gui/math_parity.sh`, and update the version, date and hashes
 here.
 
+## PILean (build time only)
+
+- What: the owner's image library in pure Lean. `ideil-art` (IdeilArt/) uses it to draw IDEiL's own pictures:
+  the app icon, the Welcome mark, the disk-image art and the drawn file icons. Its code is not in the app: no
+  IDEiL executable links it, and only the pictures it draws ship.
+- Source: <https://github.com/eric-vergo/PILean>, pinned by git in `lakefile.lean` and `lake-manifest.json`.
+- Copyright: Eric Vergo (Two-Circle Solutions), Claude (Anthropic). Licence: Apache License 2.0.
+
 ## Lean 4 runtime and libraries (statically linked)
 
 - What: every Lean executable links the toolchain's runtime and the libraries it uses; `IDEiL` and
@@ -506,8 +514,8 @@ here.
   `docs/decisions/WP7-BP4c-bundled-generator.md`). IDEiL runs it as a child process to write the
   generated blueprint site of a project without a Verso blueprint; it is not linked into IDEiL.
 - Source: the `eric-vergo` forks at the revisions `generator/lake-manifest.json` pins (recorded in
-  `BUILD-INPUTS.json`, key `generator`): verso-blueprint `9f432f0d`, verso `ea2e2ab3`, subverso
-  `f53c070f`, and their dependencies LeAnTeX `45cae009` (the same library IDEiL links, section above),
+  `BUILD-INPUTS.json`, key `generator`): verso-blueprint `10e889c1`, verso `ea2e2ab3`, subverso
+  `f53c070f`, and their dependencies LeAnTeX `9badbe4c` (the same library IDEiL links, section above),
   verso-slides `b43d452d`, Illuminate `f77493ba`, MD4Lean `31907cc1`
   (plus ProofWidgets, lean-vir, plausible and Cli, which the workspace needs and the library does not
   link). Modifications by IDEiL: none to any source; MD4Lean's C wrapper is compiled again with
@@ -527,9 +535,22 @@ here.
   them as inline SVG whose glyphs are outlines of New Computer Modern fonts (`NewCMMath-Book`,
   `NewCMMath-Bold`, `NewCM10-Book`, `NewCM10-BookItalic`, `NewCM10-BoldItalic`; GUST Font License,
   the LaTeX Project Public License with a request to rename modified versions). The generator reads
-  the font files at run time from the project's `leantex` package or the folder named by
-  `VERSO_BLUEPRINT_MATH_FONTS`. Without them the formulas are left to KaTeX in the browser, with one
+  the font files at run time from the folder named by `VERSO_BLUEPRINT_MATH_FONTS`, else from the
+  project's `leantex` package. Without them the formulas are left to KaTeX in the browser, with one
   warning. The library contains no font file.
+- Shipped beside the library for that, in `Contents/Resources/fonts/newcomputermodern/`: those five
+  font files of New Computer Modern 8.1.1 (Antonis Tsolomitis; CTAN,
+  <https://ctan.org/pkg/newcomputermodern>), byte for byte as LeAnTeX's repository holds them at
+  the generator's pin (`fonts/newcomputermodern/`, with `fonts/MANIFEST.tsv` giving each file's
+  SHA-256), with the package's `License.txt` and `README`; nothing is renamed, subset or changed.
+  All five are under the GUST Font License (`License.txt` names the package's fonts that are not:
+  `NewCM10-Regular`, the Uncial and the Devanagari fonts, none of which is shipped). The GUST Font
+  License is the LaTeX Project Public License 1.3c with a request, not a requirement, to rename
+  modified fonts (`New-Computer-Modern-License.txt`, `LPPL-1.3c.txt`). The bundle carries a
+  selection of the package's files; the complete package is at the CTAN address. IDEiL names the
+  folder to its generator (`Ideil.Project.SiteGenerator.mathFontsDir?`); the app's own drawing
+  does not use these files. `bundle-app.sh --test` checks each file against the generator's
+  `leantex` package.
 - Web assets compiled into the library and written into every generated site (`-verso-data/`,
   `-verso-search/`):
   - verso-blueprint's own scripts and styles (Apache 2.0, as above);

@@ -108,6 +108,10 @@ a small C or Objective-C file:
   uploaded as textures on their first draw and evicted, least recently used, past 64 MB or 2048
   entries; a mask over 16 MB is refused; keys are found through a hash index, and the store's
   counts are read with {name IdeilGui.Backend.memStats}`Backend.memStats` (the probe `masks`).
+  The drawn file icons ({api}`IdeilGui.FileIconStore`) are masks of this kind: the GUI loads the
+  file `file-icons.bin`, which the program `ideil-art` ({file}`IdeilArt/Main.lean`, drawing with
+  PILean) writes at build time, into the store and puts back an icon the store evicted; the
+  mapping from a name to an icon is data in {api}`Ideil.UI.FileIcons`.
   {api}`IdeilGui.MaskStore` is that
   store as a Lean model,
   read off the C source, which the stub backend keeps its masks in. A mask is drawn tinted in

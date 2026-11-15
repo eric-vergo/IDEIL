@@ -7,6 +7,7 @@ import Ideil.Rt.TestHooks
 import Ideil.Core.PathFill
 import Ideil.UI.PxFrame
 import IdeilGui.MaskStore
+import IdeilGui.FileIconStore
 
 /-!
 # A screen as backend calls
@@ -373,6 +374,7 @@ def frame (b : Backend) (prev : Option Screen) (scr : Screen) (live : Bool := fa
   let on ← subPointSampleOn
   let (prev, scr) := (prev.map (withSample on), withSample on scr)
   let later ← fillMasks b scr
+  FileIconStore.ensure b
   let lost ← b.beginFrame
   -- a repaint without decorations still has to drop the ones the backend keeps
   if lost && scr.decos.isEmpty && prev.any (!·.decos.isEmpty) then b.decoClear

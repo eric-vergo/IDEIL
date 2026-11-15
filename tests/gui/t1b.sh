@@ -426,6 +426,13 @@ PY
     chrome)  # every chrome target by name with its effect
       w="$(mktemp -d /tmp/ideil-t1b-chrome.XXXXXX)"
       run t1b_chrome "$w" "IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off" tests/fixtures/split/a.lean tests/fixtures/split/b.lean tests/fixtures/split/c.lean tests/fixtures/type_error.lean && rm -rf "$w" ;;
+    fileicons)  # IDEiL's drawn file icons in the explorer: a folder with a file of every type
+      w="$(mktemp -d /tmp/ideil-t1b-fileicons.XXXXXX)"; mkdir -p "$w/blueprint" "$w/tests" "$w/src"
+      for f in lakefile.lean lake-manifest.json lean-toolchain README.md paper.tex refs.bib data.json cfg.toml \
+          ci.yml pic.png notes.txt run.sh tool.py main.c main.h app.m index.html style.css app.js doc.pdf \
+          pack.zip .gitignore LICENSE Makefile blueprint/Chapter.lean; do : > "$w/$f"; done
+      mkdir -p "$w/in"; echo 'def a := 1' > "$w/in/a.lean"
+      run t1b_fileicons "$w" "IDEIL_ENGINE=off" "$w/in/a.lean" && rm -rf "$w" ;;
     search)  # Find in Files, a press on a result row, Replace in Files
       w="$(mktemp -d /tmp/ideil-t1b-search.XXXXXX)"
       run t1b_search "$w" "IDEIL_ENGINE=off" tests/fixtures/split/a.lean tests/fixtures/split/b.lean && rm -rf "$w" ;;
@@ -963,13 +970,17 @@ PY
       # first of those that has one); then the same files in a folder not named .app, which keeps the PATH it is
       # given: with a stand-in `dot` first (it logs each call and runs Graphviz's dot when the machine has one),
       # and without one. Each run checks the build message's clause, the site, its graph and, when it can be told
-      # apart, where the graph's layout came from; the stand-in is called in its run only.
+      # apart, where the graph's layout came from; the stand-in is called in its run only. The copy gets a theorem
+      # with formulas in its docstring: every run checks that they were typeset when the site was built (the
+      # bundle's math fonts) and that the page has no KaTeX.
       app="${IDEIL_BUNDLE_APP:-$root/dist/test/IDEiL.app}"
       if [ ! -f "$app/Contents/Frameworks/libideil_vbp.dylib" ]; then
         echo "t1b: FAIL (bundle-codesite: no generator in $app)"; fail=1
       else
         w="$(mktemp -d /tmp/ideil-t1b-bundle-codesite.XXXXXX)"; w="$(cd "$w" && pwd -P)"
         cp -c -R tests/fixtures/autobp "$w/proj"; rm -rf "$w/proj/.lake"; printf '%s\n' "$w/proj" > "$w/trust"
+        # one more theorem, with formulas in its docstring: its statement, typeset by the bundle's generator
+        printf '\n/-- For every $n$ we have $$n + 0 = n.$$ -/\ntheorem with_math (n : Nat) : n + 0 = n := rfl\n' >> "$w/proj/AutoBpFix/Sorry.lean"
         (cd "$w/proj" && lake build >"$w/build.log" 2>&1) || { echo "t1b: FAIL (bundle-codesite: the fixture did not build; $w/build.log)"; fail=1; }
         cp -c -R "$app" "$w/plain"
         real_dot=""; for d in /opt/homebrew/bin/dot /usr/local/bin/dot; do [ -z "$real_dot" ] && [ -x "$d" ] && real_dot="$d"; done
