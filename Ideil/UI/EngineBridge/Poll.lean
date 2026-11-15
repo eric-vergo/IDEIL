@@ -309,13 +309,10 @@ def poolMemory (br : Bridge) (loc : Local) (now : Nat) :
 
 A document is shown as checked only while its engine confirms that the build products its check
 imported are the ones on disk (`Engine.inputs`). The bridge asks the active engine once per op
-epoch before it reports `EngineRun.ready`, then every `inputsPollMs`; one kept engine of a hidden
+epoch before it reports `EngineRun.ready`, then every `Config.inputsPollMs`; one kept engine of a hidden
 tab per round; and every engine at once when a build ends. An answer of `changed` restarts the
 active document's engine and reports a hidden document as no longer confirmed, with a restart for
 when its tab is shown. -/
-
-/-- How often (ms) the engines are asked whether their inputs changed. -/
-def inputsPollMs : Nat := 2000
 
 /-- The message when the active document is checked again because an import was rebuilt. -/
 def inputsChangedMessage (what : String) : String :=
@@ -407,7 +404,7 @@ def takeInputs (br : Bridge) (s : State) (loc : Local) (now : Nat) :
 
 /-- Starts the next round of questions about the engines' inputs when one is due and none is in
 flight: the active engine (`active?`, given only while it states its check finished) at once
-while its epoch is not confirmed, else every `inputsPollMs`; with it one kept engine of a hidden
+while its epoch is not confirmed, else every `Config.inputsPollMs`; with it one kept engine of a hidden
 tab (in turn), or every one after a build (`Local.inputsSweep`). The external engine's members
 are asked only after a build. -/
 def askInputs (br : Bridge) (loc : Local) (now : Nat) (active? : Option Engine.Engine) :
@@ -415,13 +412,13 @@ def askInputs (br : Bridge) (loc : Local) (now : Nat) (active? : Option Engine.E
   if ← br.sh.inputsBusy.get then return loc
   let epoch ← br.sh.opEpoch.get
   let unconfirmed := active?.isSome && loc.inputsEpoch? != some epoch
-  if !unconfirmed && !loc.inputsSweep && now < loc.lastInputsMs + inputsPollMs then return loc
+  if !unconfirmed && !loc.inputsSweep && now < loc.lastInputsMs + br.cfg.inputsPollMs then return loc
   let activeKey ← br.sh.activeKey.get
   let hidden := (← br.sh.pool.get).members.filter fun m =>
     some m.key != activeKey && !m.state.unconfirmed &&
       (loc.inputsSweep || m.state.kind != .external)
   -- an unconfirmed epoch asks the active engine alone, so its answer is not kept waiting
-  let periodic := loc.inputsSweep || now ≥ loc.lastInputsMs + inputsPollMs
+  let periodic := loc.inputsSweep || now ≥ loc.lastInputsMs + br.cfg.inputsPollMs
   let members := if loc.inputsSweep then hidden
     else if periodic then hidden[loc.inputsCursor % max hidden.size 1]?.toArray
     else #[]

@@ -162,6 +162,10 @@ structure Config where
   progressiveAfterMs : Nat := 1000
   /-- Diagnostics poll interval while the engine is idle (every tick while busy). -/
   idlePollMs : Nat := 500
+  /-- How often (ms) the engines are asked whether the build products their checks imported are
+  still the ones on disk (`Engine.inputs`); the active engine is also asked once before its
+  document is reported checked, and every engine when a build ends. -/
+  inputsPollMs : Nat := 2000
   /-- On-save verified re-check. -/
   checker : Kernel.Verify.Checker := .conLeche
   /-- The verified re-check's time bound, in ms. -/
