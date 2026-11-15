@@ -21,6 +21,12 @@
 # x-dark.targets.txt and x-light.targets.txt beside them: the annotated figures of the manual
 # (manual/Manual/Figures/Shots.lean) place their callouts from these.
 #
+# A script may ask for more environment with header lines `# docs-env: K=V K=V` (values without
+# spaces; every such line is taken, before the script's first step). Two names expand per run:
+# `@EMPTY@` is an empty file made in the run's folder (IDEIL_TRUST=@EMPTY@ runs the folder
+# untrusted: the trust prompt and restricted mode), `@RUN@` is the run's own folder (a scratch
+# place for IDEIL_LIBRARY=@RUN@/library). The variables follow the common ones, so they win.
+#
 # docs_blueprint needs a project with a built Verso blueprint: DOCS_SHOTS_BLUEPRINT=<dir> (an APFS
 # clone is made under /tmp and removed afterwards); without it that script is skipped.
 # DOCS_SHOTS_TIMEOUT: seconds before one run of the app is killed (default 90).
@@ -78,6 +84,11 @@ for n in "${names[@]}"; do
         printf 'menu View Light 2026 Theme\nwait 500\n'
         tail -n +"$(( $(grep -n -m1 '^resize' "$script" | cut -d: -f1) + 1 ))" "$script"; } >"$run"
     fi
+    # the script's own `# docs-env:` lines (see the header)
+    mkdir -p "$tmp/$n-$theme"; : >"$tmp/$n-$theme/empty"
+    extra="$(sed -n 's/^# docs-env: *//p' "$script" | tr '\n' ' ' \
+      | sed -e "s|@EMPTY@|$tmp/$n-$theme/empty|g" -e "s|@RUN@|$tmp/$n-$theme|g")"
+    [ -n "$extra" ] && envs="$envs $extra"
     if [ "$n" = blueprint ]; then
       if [ -z "${DOCS_SHOTS_BLUEPRINT:-}" ]; then echo "docs-shots: docs_blueprint SKIP (DOCS_SHOTS_BLUEPRINT not set)"; continue 2; fi
       proj="$tmp/$n-$theme/$(basename "$DOCS_SHOTS_BLUEPRINT")"

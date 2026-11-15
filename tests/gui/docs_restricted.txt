@@ -1,0 +1,19 @@
+# Manual screenshot (scripts/docs-shots.sh): restricted mode after Stay restricted: the banner
+# under the title bar with its Trust... control, a Lean file open (its engine is off).
+# docs-env: IDEIL_TRUST=@EMPTY@
+resize 1440 900 pt
+wait 1500
+expect overlay ~ dialog Trust this folder? [Trust, Stay restricted]
+mouse press @dialog.button:Stay_restricted
+mouse release @dialog.button:Stay_restricted
+expect overlay = none
+expect chrome ~ Restricted mode: Lean, Lake, Git and the blueprint site are off
+key C-p
+type Basic.lean
+expect overlay ~ Basic.lean
+key Enter
+expect 30000 tab = Basic.lean
+expect 10000 goals ~ Restricted mode
+wait 1000
+shot restricted.png
+quit
