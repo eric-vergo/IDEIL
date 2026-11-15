@@ -5,10 +5,10 @@ unenv IDEIL_ENGINE
 timeout 60
 copy $FIXTURES/type_error.lean $TMP/t.lean
 open $TMP/t.lean 100x24
-expect_row -1 supervised ✓
+expect_row -1 supervised idle
 kill_child ideil-engine-rt|ideil-engine
 expect_row -1 supervised ✗
 expect engine error: worker exited
-expect_row -1 supervised ✓
+expect_row -1 supervised idle
 expect_not engine error
 assert_alive

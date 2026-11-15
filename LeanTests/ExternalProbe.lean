@@ -256,12 +256,12 @@ def runPool (args : List String) : IO UInt32 := do
     return pidOf (← e.status).label
   try
     hk.onOpen sA
-    let (okA, labA, _) ← pollDoc hk sA "external ✓" 1 300000
+    let (okA, labA, _) ← pollDoc hk sA "external idle" 1 300000
     let pidA ← serverPid
     check "pool: the first file is checked by the project's server" (okA && pidA.isSome)
       s!"{labA}"
     hk.onDocSwitched sB
-    let (okB, labB, _) ← pollDoc hk sB "external ✓" 1 300000
+    let (okB, labB, _) ← pollDoc hk sB "external idle" 1 300000
     let pidB ← serverPid
     let keys := (← br.sh.pool.get).keys
     check "pool: the second file of the project uses the same server, one member per project"
@@ -270,7 +270,7 @@ def runPool (args : List String) : IO UInt32 := do
     check "pool: the server keeps a worker per open file" (w2.size == 2) s!"{w2}"
     let t0 ← IO.monoMsNow
     hk.onDocSwitched sA
-    let (back, labBack, dBack) ← pollDoc hk sA "external ✓" 1 10000
+    let (back, labBack, dBack) ← pollDoc hk sA "external idle" 1 10000
     let backMs := (← IO.monoMsNow) - t0
     check "pool: Back shows the first file's diagnostics again, without elaborating it"
       (back && backMs ≤ 1500 && !labBack.any hasProgressTag && !dBack.contains 0 &&
@@ -347,13 +347,13 @@ def runRoutes (args : List String) : IO UInt32 := do
   let beamTag := " [v4.36.0-rc2 · lean-beam]"
   try
     hk.onOpen sP
-    let (ok1, l1, k1, m1) ← pollLabels hk sP "external ✓" plainTag 300000
+    let (ok1, l1, k1, m1) ← pollLabels hk sP "external idle" plainTag 300000
     check "routes: the plain project's tab: its tag and kernel item"
       (ok1 && k1 == "kernel: cpp (Lean v4.34.1)") s!"{l1} / {k1}"
     check "routes: the plain project's banner" (m1.any (·.startsWith "Lean v4.34.1 project"))
       s!"{m1}"
     hk.onDocSwitched sB
-    let (ok2, l2, k2, m2) ← pollLabels hk sB "external ✓" beamTag 300000
+    let (ok2, l2, k2, m2) ← pollLabels hk sB "external idle" beamTag 300000
     check "routes: switched to the lean-beam project: its own tag and kernel item, not the \
       previous project's"
       (ok2 && k2 == "kernel: cpp (Lean v4.36.0-rc2)" && (l2.splitOn plainTag).length == 1)
@@ -362,11 +362,11 @@ def runRoutes (args : List String) : IO UInt32 := do
       (m2.any (·.startsWith "Lean v4.36.0-rc2 project") && !m2.any (·.startsWith "Lean v4.34.1"))
       s!"{m2}"
     hk.onDocSwitched sP
-    let (ok3, l3, k3, _) ← pollLabels hk sP "external ✓" plainTag 30000
+    let (ok3, l3, k3, _) ← pollLabels hk sP "external idle" plainTag 30000
     check "routes: back on the plain project's tab: its own tag and kernel item again"
       (ok3 && k3 == "kernel: cpp (Lean v4.34.1)") s!"{l3} / {k3}"
     hk.onDocSwitched sB
-    let (ok4, l4, k4, _) ← pollLabels hk sB "external ✓" beamTag 30000
+    let (ok4, l4, k4, _) ← pollLabels hk sB "external idle" beamTag 30000
     check "routes: back on the lean-beam project's tab: its own tag and kernel item again"
       (ok4 && k4 == "kernel: cpp (Lean v4.36.0-rc2)") s!"{l4} / {k4}"
     hk.onQuit

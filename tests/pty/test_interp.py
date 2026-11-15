@@ -68,7 +68,7 @@ class InterpUI(unittest.TestCase):
         e.update(env)
         a = App(path, COLS, ROWS, env=e)
         self.apps.append(a)
-        a.wait_until(lambda x: (self.ENGINE + " ✓") in x.row(STATUS_ROW), "engine idle", timeout=60)
+        a.wait_until(lambda x: (self.ENGINE + " idle") in x.row(STATUS_ROW), "engine idle", timeout=60)
         return a
 
     def msg_at(self, a, down, needle):

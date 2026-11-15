@@ -100,7 +100,7 @@ def pure' (check : Check) : IO Unit := do
     { version := 4, lastDiags := #[{ range := ⟨⟨1, 0⟩, ⟨1, 3⟩⟩, severity := .error,
                                      message := "x" }],
       openCheckDone := true, projectShown := true, toolchainTag := " [v4.34.1]",
-      lastCheckLabel := some "check: ✓", label := "supervised ✓", wasBusy := false }
+      lastCheckLabel := some "check: ✓", label := "supervised idle", wasBusy := false }
   let cur : EngineBridge.Local := { path := "/a", wasBusy := true, label := "" }
   let r := EngineBridge.restoreDoc cur snap
   check "return: the document's view state comes back, the engine is read afresh"
@@ -110,7 +110,8 @@ def pure' (check : Check) : IO Unit := do
   let ws : Array EngineWorker := #[{ file := "/w/src/A.lean", mb? := some 3104, parked := false },
     { file := "/w/B.lean", mb? := some 2900, parked := true },
     { file := "/elsewhere/C.lean", mb? := none, parked := true }]
-  let s : State := { engineWorkers := ws, tree := { root := "/w" }, engineLabel := "supervised ✓" }
+  let s : State :=
+    { engineWorkers := ws, tree := { root := "/w" }, engineLabel := "supervised idle" }
   let hov := (EngineWorkers.hoverText s).getD ""
   check "hover: the workers, their files and memory, and the total"
     (hov.startsWith "3 engine workers, 6004 MB resident in total\nsrc/A.lean  3104 MB\nB.lean  \
@@ -199,7 +200,7 @@ def pollForLevel (hk : Hooks) (s : State) (seen : IO.Ref Seen) (pid : Nat) (ok :
 
 /-- The document's finished state: the label idle and the one error of the file shown. -/
 def finished (v : Seen) : Bool :=
-  v.label.startsWith "supervised ✓" && (v.diags.map (·.size)) == some 1
+  v.label.startsWith "supervised idle" && (v.diags.map (·.size)) == some 1
 
 /-- The bridge on two loose files (see the module docstring, part 2). -/
 def bridge (check : Check) : IO Unit := withTempDir fun tmp => do
@@ -307,7 +308,7 @@ def bridge (check : Check) : IO Unit := withTempDir fun tmp => do
 /-- A kept document's view state with `diags` and a checker verdict of op epoch `ep`. -/
 def keptSnap (path : System.FilePath) (diags : Array Diagnostic) (ep : Nat := 0) :
     EngineBridge.Local :=
-  { path, kind := .supervised, version := 1, lastDiags := diags, label := "supervised ✓",
+  { path, kind := .supervised, version := 1, lastDiags := diags, label := "supervised idle",
     wasBusy := false, lastVerdict? := some (ep, { outcome := .accepted, accepted := 1 }) }
 
 /-- The import error a worker shows when an import is not built (an error on the first line). -/

@@ -46,7 +46,7 @@ on `tests/fixtures/ok.lean`'s text). -/
 def gui (text : String) (cols := 140) (rows := 40) : State :=
   let s : State := { docs := #[{ doc := { path := "/w/a.lean" }, buf := Buffer.ofString text }],
                      cols, rows, isGui := true,
-                     engineLabel := "embedded ✓" }
+                     engineLabel := "embedded idle" }
   let s :=
     { s with tree := FileTree.ofRoot "/w" "/", prefs := { s.prefs with sidebar := true } }.initTheme
     {}
@@ -56,7 +56,7 @@ def gui (text : String) (cols := 140) (rows := 40) : State :=
 def tui (text : String) : State :=
   { docs := #[{ doc := { path := "/w/a.lean" }, buf := Buffer.ofString text }], cols := 100,
     rows := 30,
-    tree := FileTree.ofRoot "/w" "/", engineLabel := "embedded ✓" }
+    tree := FileTree.ofRoot "/w" "/", engineLabel := "embedded idle" }
 
 /-- The cells `tests/gui/scratchpad_mouse.txt` presses (140×40, chrome on): the panel's button row
 (`[Run] [Clear] [History]`) and the first row of the history pick. -/

@@ -90,7 +90,7 @@ class B8ViewerTest(unittest.TestCase):
         # it checks the file) come before its check; on a loaded machine one that came after the
         # command below replaced the viewer's message before the test read it
         a.wait_for(r"\| blueprint", timeout=15)
-        a.wait_until(lambda x: re.search(r"embedded ✓ .*check: \S+ ✓", x.row(39)) is not None,
+        a.wait_until(lambda x: re.search(r"embedded idle .*check: \S+ ✓", x.row(39)) is not None,
                      "the engine idle and the file checked", timeout=30)
         a.send_keys("<F1>")
         a.wait_for(r"IDEiL commands")

@@ -9,7 +9,7 @@ env IDEIL_INFOVIEW_AUTO=off
 timeout 60
 copy $ROOT/tests/engine/fixtures/status.lean $TMP/status.lean
 open $TMP/status.lean 100x30
-expect_row -1 embedded ✓
+expect_row -1 embedded idle
 expect_cell 0 0 data=✓ fg=green
 expect_cell 1 0 data=? fg=brown
 expect_cell 3 0 data=!

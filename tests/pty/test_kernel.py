@@ -78,7 +78,7 @@ class KernelUI(unittest.TestCase):
         ✓`.
         """
         app = self.open("ok.lean")
-        self.wait_status(app, self.ENGINE + " ✓", 30)
+        self.wait_status(app, self.ENGINE + " idle", 30)
         self.wait_status(app, "kernel: cpp", 5)
         # the automatic check after open finishes first; then a save re-checks
         self.wait_status(app, "check: con-leche ✓", 15)
@@ -95,7 +95,7 @@ class KernelUI(unittest.TestCase):
     def test_save_sorry_declined(self):
         """Saving a file that uses `sorry` shows `check: declined` mentioning sorryAx."""
         app = self.open("sorry.lean")
-        self.wait_status(app, self.ENGINE + " ✓", 30)
+        self.wait_status(app, self.ENGINE + " idle", 30)
         app.send_keys("<C-s>")
         bar = self.wait_status(app, "check: declined", 15)
         self.assertIn("sorryAx", bar)
@@ -124,7 +124,7 @@ class KernelUI(unittest.TestCase):
     def test_kernel_skip(self):
         """IDEIL_KERNEL=skip shows `kernel: NONE`."""
         app = self.open("ok.lean", IDEIL_KERNEL="skip")
-        self.wait_status(app, self.ENGINE + " ✓", 30)
+        self.wait_status(app, self.ENGINE + " idle", 30)
         self.wait_status(app, "kernel: NONE", 5)
 
     def test_kernel_external(self):

@@ -8,10 +8,13 @@ import Ideil.UI.EngineBridge
 /-!
 # A positive mark only for a current verdict of that same document
 
-A tab says "checked" (`TabCheck.passed`: the success colour, the `check` codicon, the hover
-"Checked: no errors or warnings, accepted by the kernel") only when the engine reported, of that
-document and of its text as it is now, a finished check with no errors or warnings, a kernel that
-accepted it and no re-check that rejected, declined or failed. This module checks that rule:
+A tab says "checked" (`TabCheck.passed`: the success colour, the `check-all` codicon, the hover
+"Checked: no errors or warnings; this saved version was re-checked and accepted by …") only when
+the engine reported, of that document and of the text as it is now (the report names the
+generation it is about), a finished check with no errors or warnings, the buffer saved, and an
+independent acceptance of that same text (the re-check's, or a passed lean4lean replay), and no
+re-check that rejected, declined or failed; Lean's own kernel inline alone is the weaker
+`TabCheck.elaborated`. This module checks that rule:
 
 1. The reproduction of the QA pass: a file the verified re-check rejected, then another tab shown,
    through the reducer (`State.applyEngineUpdate`) as the engine bridge sends the items; the left
@@ -23,8 +26,10 @@ accepted it and no re-check that rejected, declined or failed. This module check
 3. A property over generated engine states: random sequences of engine reports for random
    documents, edits of random documents and tab switches; after every step, every tab that shows
    `passed` has, in an independent model of what was reported, a report of that same document at
-   its current text generation saying `ready`, a kernel that accepted (`inline`, or a replay pass of
-   that generation) and no negative re-check, and its diagnostics are clean.
+   its current text generation saying `ready`, an independent acceptance of that generation (the
+   re-check's `accepted`, or a replay pass) and no negative re-check, and its diagnostics are
+   clean; every tab that shows `elaborated` has the same without an acceptance, on Lean's inline
+   kernel.
 4. The bridge keeps a replay's or re-check's verdict label for a return only with the result it
    names (`EngineBridge.restoreKernel`).
 5. The gutter's declaration marks: a declaration below an edit loses its mark until the next
@@ -37,10 +42,23 @@ open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check)
 open LeanTests.TabCheckStates (base withDoc declsOf)
 
-/-- An engine report for `path` with the given items. -/
-def report (path : System.FilePath) (e? : Option EngineRun := none) (k? : Option KernelRun := none)
-    (c? : Option CheckRun := none) (ds? : Option (Array Diag) := none) : EngineUpdate :=
-  { path := some path, engineRun := e?, kernelRun := k?, checkRun := c?, diagnostics := ds? }
+/-- An engine report for `path` with the given items, about the text generation `gen?` (the
+reducer records a `ready`, a replay's verdict and a re-check's verdict only with one). -/
+def report (path : System.FilePath) (gen? : Option Nat := none) (e? : Option EngineRun := none)
+    (k? : Option KernelRun := none) (c? : Option CheckRun := none)
+    (ds? : Option (Array Diag) := none) : EngineUpdate :=
+  { path := some path, gen := gen?, engineRun := e?, kernelRun := k?, checkRun := c?,
+    diagnostics := ds? }
+
+/-- Whether `c` is the state of an independent acceptance. -/
+def isPassed : Option TabCheck → Bool
+  | some (.passed _) => true
+  | _ => false
+
+/-- Whether `c` is the weaker positive state (Lean's own kernel only). -/
+def isElaborated : Option TabCheck → Bool
+  | some (.elaborated _) => true
+  | _ => false
 
 /-- `s` with tab `i` active (as a tab switch leaves it). -/
 def showTab (s : State) (i : Nat) : State := { s with active := i }
@@ -50,8 +68,12 @@ def qaCase (check : Check) : IO Unit := do
   let a := base.docs[0]!.doc.path
   let b := base.docs[1]!.doc.path
   -- `a.lean` active: checked, Lean's kernel inline, then the re-check rejects it
-  let s := base.applyEngineUpdate (report a (some .ready) (some .inline) (some .none) (some #[]))
-  let s := s.applyEngineUpdate (report a (c? := some (.rejected "sneaky: not type correct")))
+  let ga := base.docs[0]!.editGen
+  let gb := base.docs[1]!.editGen
+  let s := base.applyEngineUpdate
+    (report a (some ga) (some .ready) (some .inline) (some .none) (some #[]))
+  let s := s.applyEngineUpdate
+    (report a (some ga) (c? := some (.rejected "sneaky: not type correct")))
   -- its declarations elaborated, each one merged as verified (the re-check's failing constant,
   -- added by a command, is no declaration's), as in the QA pass's file
   let s := s.applyEngineUpdate { path := some a, declStatus := some (declsOf [.verified]) }
@@ -59,18 +81,21 @@ def qaCase (check : Check) : IO Unit := do
     (TabCheckStates.tag (s.tabCheck? 0) == "kernelRejected") s!"{repr (s.tabCheck? 0)}"
   -- `b.lean` shown: the bridge reports it (busy, then ready, its kernel and an accepted check)
   let s := showTab s 1
-  let s := s.applyEngineUpdate (report b (some .busy) (some .inline) (some .none))
-  let s := s.applyEngineUpdate (report b (some .ready) (ds? := some #[]))
-  let s := s.applyEngineUpdate (report b (c? := some .accepted))
+  let s := s.applyEngineUpdate (report b none (some .busy) (some .inline) (some .none))
+  let s := s.applyEngineUpdate (report b (some gb) (some .ready) (ds? := some #[]))
+  -- Lean's inline kernel alone: the weaker state
+  check "verdicts: the shown tab with only Lean's own kernel is elaborated, not passed"
+    (isElaborated (s.tabCheck? 1)) s!"{repr (s.tabCheck? 1)}"
+  let s := s.applyEngineUpdate (report b (some gb) (c? := some .accepted))
   let r := s.tabCheck? 0
   check "verdicts: the rejected file keeps its rejection once another tab is active (QA-R8 01)"
-    (TabCheckStates.tag r == "kernelRejected" && r != some .passed) s!"{repr r}"
+    (TabCheckStates.tag r == "kernelRejected" && !isPassed r) s!"{repr r}"
   let tip := (s.tabCheck? 0).map TabCheck.describe
   check "verdicts: its hover names the rejection, never \"accepted by the kernel\""
     (tip.any (fun t => (t.splitOn "Rejected by the kernel").length > 1 &&
       (t.splitOn "accepted").length == 1)) s!"{tip}"
-  check "verdicts: the shown tab is its own: passed"
-    (s.tabCheck? 1 == some .passed) s!"{repr (s.tabCheck? 1)}"
+  check "verdicts: the shown tab is its own: passed once the re-check accepted this text"
+    (isPassed (s.tabCheck? 1)) s!"{repr (s.tabCheck? 1)}"
   -- the terminal UI's mark: `K✗`, not `✓`
   check "verdicts: the terminal mark of the left tab is K✗"
     ((s.tabCheck? 0).map TabCheck.mark == some "K✗") ""
@@ -82,9 +107,24 @@ def qaCase (check : Check) : IO Unit := do
 /-- 2. Out-of-date reports. -/
 def staleCases (check : Check) : IO Unit := do
   let a := base.docs[0]!.doc.path
+  let g := base.docs[0]!.editGen
   let s := base.applyEngineUpdate
-    (report a (some .ready) (some .inline) (some .accepted) (some #[]))
-  check "verdicts: a clean, accepted file passes" (s.tabCheck? 0 == some .passed) ""
+    (report a (some g) (some .ready) (some .inline) (some .accepted) (some #[]))
+  check "verdicts: a clean, saved file the re-check accepted passes" (isPassed (s.tabCheck? 0)) ""
+  let w := base.applyEngineUpdate
+    (report a (some g) (some .ready) (some .inline) (some .none) (some #[]))
+  check "verdicts: a clean file with Lean's own kernel only is elaborated, not passed"
+    (isElaborated (w.tabCheck? 0)) s!"{repr (w.tabCheck? 0)}"
+  -- an update that does not name the generation records no `ready` and no verdict
+  let u := base.applyEngineUpdate
+    (report a none (some .ready) (some (.replayPassed 3)) (some .accepted) (some #[]))
+  check "verdicts: a report that names no generation records no ready and no verdict"
+    (u.docs[0]!.verdict.engine.isNone && u.docs[0]!.verdict.kernel.isNone &&
+      u.docs[0]!.verdict.check.isNone) s!"{repr u.docs[0]!.verdict.engine}"
+  -- an unsaved buffer is never passed, whatever was accepted of its text
+  let dirty := { s with docs := s.docs.modify 0 fun d => { d with doc := { d.doc with dirty := true } } }
+  check "verdicts: an unsaved buffer is elaborated, never passed"
+    (isElaborated (dirty.tabCheck? 0)) s!"{repr (dirty.tabCheck? 0)}"
   -- the active tab edited: the report is of the text before
   let e := s.modifyDoc fun d => { d with editGen := d.editGen + 1 }
   check "verdicts: an edited active tab is checking, not passed"
@@ -115,14 +155,14 @@ def staleCases (check : Check) : IO Unit := do
   check "verdicts: a tab reloaded from disk is outdated"
     (rl.tabCheck? 0 == some .outdated) s!"{repr (rl.tabCheck? 0)}"
   -- a replay pass of an earlier text is pending; the replay of this one is to come
-  let k := s.applyEngineUpdate (report a (k? := some (.replayPassed 3)))
+  let k := s.applyEngineUpdate (report a (some g) (k? := some (.replayPassed 3)))
   let k := { k with docs := k.docs.modify 0 fun d =>
     { d with editGen := d.editGen + 1,
              verdict := { d.verdict with engine := some (.ready, d.editGen + 1) } } }
   check "verdicts: a replay's pass of an earlier text is pending, not passed"
     (k.tabCheck? 0 == some .kernelPending) s!"{repr (k.tabCheck? 0)}"
   -- a re-check rejection of an earlier text says so
-  let c := s.applyEngineUpdate (report a (c? := some (.rejected "x")))
+  let c := s.applyEngineUpdate (report a (some g) (c? := some (.rejected "x")))
   let c := { c with docs := c.docs.modify 0 fun d =>
     { d with editGen := d.editGen + 1,
              verdict := { d.verdict with engine := some (.ready, d.editGen + 1) } } }
@@ -146,20 +186,58 @@ structure Known where
   check : Option (CheckRun × Nat) := none
 deriving Inhabited
 
-/-- Whether the model allows `passed` for a document at generation `gen` with clean diagnostics
-`clean`: ready at `gen`, a kernel that accepts (Lean's inline at any generation, a replay pass at
-`gen`), no rejection, refusal or failure of the re-check of any generation, nothing pending. -/
+/-- The model's record of an engine report for a document at text generation `gen`, the report
+naming `g?`: an item that asserts something of one version (`ready`, a replay's or a re-check's
+verdict) is kept only at the named generation (without one the report's item is dropped); the
+others at `gen`. -/
+def Known.record (m : Known) (gen : Nat) (g? : Option Nat) (e? : Option EngineRun)
+    (k? : Option KernelRun) (c? : Option CheckRun) : Known :=
+  let upd {α : Type} (versioned : α → Bool) (x? : Option α) (old : Option (α × Nat)) :
+      Option (α × Nat) :=
+    match x?, g? with
+    | some x, some g => some (x, g)
+    | some x, none => if versioned x then old else some (x, gen)
+    | none, _ => old
+  { engine := upd (fun e => match e with | .ready => true | _ => false) e? m.engine
+    kernel := upd (fun k => match k with | .replayPassed _ | .replayRejected _ => true | _ => false)
+      k? m.kernel
+    check := upd (fun c => match c with
+      | .accepted | .declined _ | .rejected _ | .failed _ => true | _ => false) c? m.check }
+
+/-- Whether the model's record has a re-check or kernel verdict that qualifies the file at `gen`
+(a rejection, refusal or failure of the re-check of any generation, a replay's rejection or run,
+the kernel check switched off, a replay pass of another generation) or something pending. -/
+def Known.qualified (k : Known) (gen : Nat) : Bool :=
+  (match k.check with
+    | some (.rejected _, _) | some (.declined _, _) | some (.failed _, _) => true
+    | some (.pending, _) | some (.running, _) => true
+    | _ => false) ||
+  (match k.kernel with
+    | some (.skipped, _) | some (.replayRunning, _) | some (.replayRejected _, _) => true
+    | some (.replayPassed _, g) => g != gen
+    | _ => false)
+
+/-- Whether the model has an independent acceptance of generation `gen`: the re-check's
+`accepted` or a replay pass, each at `gen`. -/
+def Known.accepted (k : Known) (gen : Nat) : Bool :=
+  (match k.check with | some (.accepted, g) => g == gen | _ => false) ||
+  (match k.kernel with | some (.replayPassed _, g) => g == gen | _ => false)
+
+/-- Whether the model allows `passed` for a saved document at generation `gen` with clean
+diagnostics `clean`: ready at `gen`, an independent acceptance of `gen`, nothing qualifying it. -/
 def allows (k : Known) (gen : Nat) (clean : Bool) : Bool :=
   clean &&
   (match k.engine with | some (.ready, g) => g == gen | _ => false) &&
-  (match k.kernel with
-    | some (.inline, _) => true
-    | some (.replayPassed _, g) => g == gen
-    | _ => false) &&
-  (match k.check with
-    | some (.rejected _, _) | some (.declined _, _) | some (.failed _, _) => false
-    | some (.pending, _) | some (.running, _) => false
-    | _ => true)
+  k.accepted gen && !k.qualified gen
+
+/-- Whether the model allows `elaborated` for a saved document at generation `gen`: ready at
+`gen` with clean diagnostics, Lean's own kernel inline, nothing qualifying it, and no independent
+acceptance of `gen`. -/
+def allowsElaborated (k : Known) (gen : Nat) (clean : Bool) : Bool :=
+  clean &&
+  (match k.engine with | some (.ready, g) => g == gen | _ => false) &&
+  (match k.kernel with | some (.inline, _) => true | _ => false) &&
+  !k.accepted gen && !k.qualified gen
 
 /-- 3. The property over generated engine states. -/
 def property (check : Check) : IO Unit := do
@@ -171,6 +249,7 @@ def property (check : Check) : IO Unit := do
   let mut seed := 2026
   let mut bad : Array String := #[]
   let mut passedSeen := 0
+  let mut elaboratedSeen := 0
   let mut steps := 0
   for _run in [0:200] do
     let mut s := base
@@ -192,18 +271,21 @@ def property (check : Check) : IO Unit := do
         let k? := if seed % 3 == 0 then none else some kernels[(seed / 7) % kernels.size]!
         seed := nextRand seed
         let c? := if seed % 3 == 0 then none else some checks[(seed / 7) % checks.size]!
+        -- the generation the report names: the text's now, an earlier one, or none
+        seed := nextRand seed
+        let g? : Option Nat :=
+          match (seed / 11) % 5 with
+          | 0 => none
+          | 1 => some (gen - 1)
+          | _ => some gen
         seed := nextRand seed
         let ds? : Option (Array Diag) :=
           if seed % 4 == 0 then some #[LeanTests.TabCheckStates.warnDiag]
           else if seed % 4 == 1 then some #[] else none
         -- the bridge reports the active document; a report about another is what a late poll of
         -- a tab just left carries
-        s := s.applyEngineUpdate (report path e? k? c? ds?)
-        let m := model[i]!
-        model := model.set! i
-          { engine := (e?.map (·, gen)).orElse fun _ => m.engine
-            kernel := (k?.map (·, gen)).orElse fun _ => m.kernel
-            check := (c?.map (·, gen)).orElse fun _ => m.check }
+        s := s.applyEngineUpdate (report path g? e? k? c? ds?)
+        model := model.set! i (model[i]!.record gen g? e? k? c?)
         -- diagnostics land only for the active document
         if i == s.active then
           if let some ds := ds? then clean := clean.set! i ds.isEmpty
@@ -214,16 +296,22 @@ def property (check : Check) : IO Unit := do
         -- a tab switch
         s := showTab s i
       for j in [0:2] do
-        if s.tabCheck? j == some .passed then
+        let d := s.docs[j]!
+        let cl := clean[j]! && d.diagnostics.isEmpty
+        if isPassed (s.tabCheck? j) then
           passedSeen := passedSeen + 1
-          let d := s.docs[j]!
-          let ok := allows model[j]! d.editGen (clean[j]! && d.diagnostics.isEmpty)
-          if !ok then
+          if !allows model[j]! d.editGen cl then
             bad := bad.push s!"tab {j} gen {d.editGen} {repr model[j]!.engine} \
               {repr model[j]!.kernel} {repr model[j]!.check}"
-  check s!"verdicts: property: a passed mark implies a current positive verdict for that \
-      document and text ({steps} steps, {passedSeen} passed marks)"
-    (bad.isEmpty && passedSeen > 50) s!"{bad.toList.take 3}"
+        if isElaborated (s.tabCheck? j) then
+          elaboratedSeen := elaboratedSeen + 1
+          if !allowsElaborated model[j]! d.editGen cl then
+            bad := bad.push s!"elaborated: tab {j} gen {d.editGen} {repr model[j]!.engine} \
+              {repr model[j]!.kernel} {repr model[j]!.check}"
+  check s!"verdicts: property: a passed mark implies an independent acceptance of that document's \
+      current text, an elaborated mark Lean's own kernel only ({steps} steps, {passedSeen} passed \
+      and {elaboratedSeen} elaborated marks)"
+    (bad.isEmpty && passedSeen > 50 && elaboratedSeen > 50) s!"{bad.toList.take 3}"
 
 /-- 4. The bridge's labels on a return. -/
 def bridge (check : Check) : IO Unit := do
@@ -272,8 +360,10 @@ def problemsText (check : Check) : IO Unit := do
     (b.problemsEmptyText ==
       "No problems found in the open files or the last build; 2 open Lean files are not checked")
     b.problemsEmptyText
-  let s := b.applyEngineUpdate (report base.docs[0]!.doc.path (some .ready) (some .inline))
-  let s := s.applyEngineUpdate (report base.docs[1]!.doc.path (some .ready) (some .inline))
+  let s := b.applyEngineUpdate
+    (report base.docs[0]!.doc.path (some base.docs[0]!.editGen) (some .ready) (some .inline))
+  let s := s.applyEngineUpdate
+    (report base.docs[1]!.doc.path (some base.docs[1]!.editGen) (some .ready) (some .inline))
   check "verdicts: with every open Lean file checked it says no problems, plainly"
     (s.problemsEmptyText == "No problems in the open files or the last build") s.problemsEmptyText
 

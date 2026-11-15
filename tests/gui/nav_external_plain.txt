@@ -5,7 +5,7 @@
 # Outline.lean too), the quick fixes of `exact?` (Lean's `Try this`), the completion list, and the scratchpad saying
 # what it needs on this route.
 resize 120 36
-expect 180000 engine ~ external ✓
+expect 180000 engine ~ external idle
 key C-g
 type 6:15
 key Enter

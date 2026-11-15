@@ -27,14 +27,14 @@ scratchpad and the Comparator audit. The goal view has a chapter of its own,
 tag := "engine-status"
 %%%
 
-The status bar shows the file's engine and its state, for example `supervised ✓`. The bar is
+The status bar shows the file's engine and its state, for example `supervised idle`. The bar is
 hidden until you show it ({menu}[View ▸ Status Bar]); while it is hidden, the file's tab shows the
 state as a mark after its name, and resting the pointer on the tab shows the engine, kernel and
 check items in words ({ref "status-bar"}[The Status Bar]):
 
-: `✓`
+: `idle`
 
-  Lean has finished the file.
+  The engine states that it has finished checking the version of the file it holds.
 
 : `⟳`
 
@@ -93,8 +93,8 @@ is not shown runs at a lower priority, so it never slows down the one you are wo
 There is no memory limit: each worker keeps its file's imports in memory (several gigabytes for a
 file that imports Mathlib), so memory grows with the open tabs, and closing a tab frees its
 worker's. With more than one worker the engine's status item shows how many there are and their
-memory together, for example `supervised ✓ (pid 4711, 3 workers) rss=9312M`. Resting the pointer on
-it shows `3 engine workers, 9312 MB resident in total` and then each worker's file and size (a
+memory together, for example `supervised idle (pid 4711, 3 workers) rss=9312M`. Resting the
+pointer on it shows `3 engine workers, 9312 MB resident in total` and then each worker's file and size (a
 project's own Lean server as `Lean server: <folder>`); with two or more workers it adds that the
 pages the workers share, the imported `.olean` files, count in each worker's size, so the total is
 more than the memory they use together. {cmd}[Lean: Show Engine Workers] shows the same list on the
@@ -286,8 +286,11 @@ Left of a declaration's first line the gutter shows how that declaration stands:
 :::table +header
 * * Mark
   * Meaning
-* * `✓`
-  * elaborated without errors; `✓✓` once the kernel replay below verified it too
+* * `✓` (dim)
+  * elaborated without errors as Lean elaborated it, with no independent check of this version
+* * `✓✓` (green)
+  * accepted by an independent check of this version (the kernel replay below, the verified
+    re-check)
 * * `?`
   * uses `sorry`
 * * `!`
@@ -612,8 +615,8 @@ Which engine checks a project depends on the Lean version the project uses:
 
 On the last two, the status bar's engine item (with the bar hidden, the hover of the file's tab)
 names the version and the server
-(`external ✓ [v4.34.1 · Lean server]`, `external ✓ [v4.36.0 · lean-beam]`), the kernel and check
-items name the version (`kernel: cpp (Lean v4.34.1)`: the project's Lean checks the declarations
+(`external idle [v4.34.1 · Lean server]`, `external idle [v4.36.0 · lean-beam]`), the kernel and
+check items name the version (`kernel: cpp (Lean v4.34.1)`: the project's Lean checks the declarations
 itself), and the first time a project opens IDEiL says once what works and what does not. What
 works where:
 

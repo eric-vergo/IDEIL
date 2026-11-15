@@ -285,7 +285,7 @@ class CrashTest(unittest.TestCase):
         # delete the #eval line (the last one): the old worker keeps spinning
         a.send_keys("<C-End><S-Home><Del>")
         a.wait_for(r"loop\.lean\*")
-        a.wait_for(r"\| supervised ✓", timeout=30)
+        a.wait_for(r"\| supervised idle", timeout=30)
         a.send_keys("<C-r>")
         a.wait_for(r"Restarting engine")
         deadline = time.time() + 15
@@ -295,7 +295,7 @@ class CrashTest(unittest.TestCase):
                 break
             self.assertLess(time.time(), deadline, "worker not replaced: old %r now %r" % (old, new))
             time.sleep(0.2)
-        a.wait_for(r"\| supervised ✓", timeout=30)
+        a.wait_for(r"\| supervised idle", timeout=30)
         time.sleep(1)
         c0 = self.cpu_seconds(a)
         time.sleep(3)
@@ -308,7 +308,7 @@ class CrashTest(unittest.TestCase):
         """QA6-208 (F-2): deleting a runaway #eval leaves the old elaboration spinning in the
         worker (it cannot be cancelled); the supervisor sees the worker idle but CPU-busy after
         the update and replaces it: `worker restarted (previous elaboration did not stop)`,
-        `supervised ✓`, the CPU goes idle without Ctrl-R."""
+        `supervised idle`, the CPU goes idle without Ctrl-R."""
         path = os.path.join(self.tmp, "loop.lean")
         with open(os.path.join(FIXTURES, "faults", "infinite_loop.lean")) as f:
             src = f.read().replace("-- #eval loop 0", "#eval loop 0")
@@ -340,7 +340,7 @@ class CrashTest(unittest.TestCase):
         # rule counts CPU time, so on a loaded machine it takes longer but still fires
         limit = max(stuck_ms, 3 * poll_ms) / 1000 + poll_ms / 1000 + 8 + 10
         a.wait_for(r"worker restarted \(previous elaboration did not stop\)", timeout=limit)
-        a.wait_for(r"\| supervised ✓", timeout=10)
+        a.wait_for(r"\| supervised idle", timeout=10)
         sys.stderr.write("\n    [stuck worker replaced %.1f s after the delete]\n" % (time.time() - t0))
         self.assertLess(time.time() - t0, limit + 4)
         new = self.workers(a)

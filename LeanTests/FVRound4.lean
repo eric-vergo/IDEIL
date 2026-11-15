@@ -139,13 +139,13 @@ def run (check : Check) : IO Unit := do
       s!"{h1.isSplit} {h1.activeGroup} {h1.docs.map (·.tabName)} \
         → {h2.isSplit} {h2.docs.map (·.tabName)} {h2.message}"
   -- the file label keeps its slot as the engine text changes length
-  let engs := ["external ✓", "external ◦ L1 [v4.34.1]", "external ◦ L1 [v4.34.1] (updating…)"]
+  let engs := ["external idle", "external ◦ L1 [v4.34.1]", "external ◦ L1 [v4.34.1] (updating…)"]
   for cols in [120, 140, 160] do
     let rows := engs.map fun e => hitRow (rok cols e)
     let texts := engs.map fun e => statusText (rok cols e)
-    -- up to the engine item's start plus the shortest engine label (`external ✓`, its cells)
+    -- up to the engine item's start plus the shortest engine label (`external idle`, its cells)
     let engAt := ((rows.headD "").toList.findIdx? (· == 'E')).getD 0
-    let upto := engAt + "| external ✓ |".length
+    let upto := engAt + "| external idle |".length
     let pre := rows.map fun r => String.ofList (r.toList.take upto)
     check
       s!"QA7-505 {cols} cols: the hit table up to the engine item is the same for the three engine \
@@ -154,13 +154,13 @@ def run (check : Check) : IO Unit := do
     let labels := texts.map fun t => (t.splitOn "Defs.lean").headD ""
     check s!"QA7-505 {cols} cols: one file label spelling for the three engine texts"
       (labels.all (· == labels.headD "")) s!"{texts}"
-    check s!"QA7-505 {cols} cols: a click on `external ✓` lands on the engine item in every frame"
-      (rows.all fun r => (List.range "| external ✓ |".length).all fun j => r.toList[engAt + j]? ==
-        some 'E') s!"{rows}"
+    check s!"QA7-505 {cols} cols: a click on `external idle` lands on the engine item in every frame"
+      (rows.all fun r => (List.range "| external idle |".length).all fun j =>
+        r.toList[engAt + j]? == some 'E') s!"{rows}"
   check "QA7-505 120 cols: the short spelling, 160 cols: the whole path"
-    ((statusText (rok 120 "external ✓")).contains "…/Defs.lean" &&
+    ((statusText (rok 120 "external idle")).contains "…/Defs.lean" &&
      (statusText (rok 160 "external ◦ L1 [v4.34.1] (updating…)")).contains
        "RokickiConstant/Defs.lean")
-    s!"{statusText (rok 120 "external ✓")}"
+    s!"{statusText (rok 120 "external idle")}"
 
 end FVRound4

@@ -10,7 +10,7 @@
 # documentation's tab.
 resize 140 40
 wait 1500
-expect 90000 chrome ~ supervised ✓
+expect 90000 chrome ~ supervised idle
 menu Help Documentation
 expect 20000 page 1 url ~ /manual/
 expect kind = web 1

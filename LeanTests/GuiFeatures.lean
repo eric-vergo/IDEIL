@@ -225,8 +225,9 @@ def run (check : Check) : IO Unit := do
     check "recovery: never for a read-only tab (QA5-02)" (!(← libCopy.pathExists)) ""
     -- 12. F2 with the external engine asks for the name as with the others (the language server
     -- renames)
-    let (es, _) := ({ stateOf "def double := 1" 80 20 with engineLabel := "external ✓" }.setCursorAt
-      ⟨0, 5⟩).renameCmd
+    let (es, _) :=
+      ({ stateOf "def double := 1" 80 20 with engineLabel := "external idle" }.setCursorAt
+        ⟨0, 5⟩).renameCmd
     check "rename: the external engine gets the name prompt"
       (es.overlay.isSome && es.message != "Not available with the external engine") es.message
     -- 13. decorations: two tabs (the second active), F9 at 100x30 with the GUI theme

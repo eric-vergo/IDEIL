@@ -6,7 +6,7 @@ env IDEIL_EVAL_GUARD=off
 timeout 30
 write $TMP/Basic.lean theorem t : 1 = 1 := sorry\n
 open $TMP/Basic.lean 80x24
-expect_row -1 embedded ✓
+expect_row -1 embedded idle
 key C-s
 expect_row -1 \| check: declined\s*$
 expect check: declined: .*sorryAx

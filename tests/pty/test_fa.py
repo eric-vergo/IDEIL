@@ -69,7 +69,7 @@ class FATest(unittest.TestCase):
         # supervised engine elaborates in its worker, a child process, so the app's CPU time is
         # the paste's work alone.
         a = self.open(IDEIL_ENGINE="supervised")
-        a.wait_for(r"supervised ✓", 60)
+        a.wait_for(r"supervised idle", 60)
         text = "".join("def p%d := %d -- padding padding padding padding\n" % (i, i) for i in range(40000))
         c0, t0 = self.cpu_seconds(a.pid), time.monotonic()
         a.paste(text)

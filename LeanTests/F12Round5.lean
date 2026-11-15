@@ -300,8 +300,8 @@ def smallOnes (check : Check) : IO Unit := do
     j2.message
   let (r, _) := Command.run .restartEngine (gui)
   let r2 := r.applyEngineUpdate { path := some r.doc.path, engineLabel := some "embedded ◐" }
-  let r3 := r2.applyEngineUpdate { path := some r.doc.path, engineLabel := some "embedded ✓" }
-  check "F-12 stale: `Restarting engine` stays while busy, goes once the engine is idle (✓)"
+  let r3 := r2.applyEngineUpdate { path := some r.doc.path, engineLabel := some "embedded idle" }
+  check "F-12 stale: `Restarting engine` stays while busy, goes once the engine says it is idle"
     (r.message == "Restarting engine" && r2.message == "Restarting engine" && r3.message.isEmpty)
       r3.message
 

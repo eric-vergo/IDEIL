@@ -1624,7 +1624,7 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
   -- the tab counter goes before the check label
   let s5 : State := { docs := #[mk "/private/tmp/claude-501/q/ok.lean", mk "b.lean", mk "c.lean"],
                       cols := 80,
-                      engineLabel := "embedded ✓", kernelLabel := "kernel: cpp",
+                      engineLabel := "embedded idle", kernelLabel := "kernel: cpp",
                       checkLabel := "check: con-leche ✓" }
   let t5 := statusText s5
   check r "QA5-05 check label fits"
@@ -3620,7 +3620,7 @@ def run (r : IO.Ref Result) : IO Unit := do
   let ch : EditorDoc := docOf "/p/Challenge.lean" "def double (n : Nat) : Nat := n + n\n"
   let sl : EditorDoc := docOf "/p/Solution.lean" "def double (n : Nat) : Nat := n + n\n-- proof\n"
   let sa : State :=
-    { (State.ofDoc ch 100 30) with docs := #[ch, sl], active := 1, engineLabel := "embedded ✓" }
+    { (State.ofDoc ch 100 30) with docs := #[ch, sl], active := 1, engineLabel := "embedded idle" }
   let (sa1, _) := Command.comparatorAudit.run sa
   let (sa2, ca2) := sa1.update (.tick 1)
   -- the active Solution is asked first, without a tab switch
@@ -3651,7 +3651,7 @@ def run (r : IO.Ref Result) : IO Unit := do
   -- the external engine: the message, and the diff still opens
   let refusal := "Comparator: Audit needs a project on Lean 4.35.0"
   let (se1, _) := Command.comparatorAudit.run
-    { sa with engineLabel := "external ✓", engineRefusals := #[("Comparator: Audit", refusal)] }
+    { sa with engineLabel := "external idle", engineRefusals := #[("Comparator: Audit", refusal)] }
   let (se2, _) := se1.update (.tick 1)
   check r s!"U7: external engine message: {se2.message}" (se2.message == refusal &&
     se2.cur.kind.isDiff && se2.comparator?.isNone)
@@ -3817,7 +3817,7 @@ def run (r : IO.Ref Result) : IO Unit := do
   -- engine; the default label `engine: off` answers at once)
   let w :=
     { (st0 #[]).modifyDoc (fun d => { d with codeActions := none }) with
-      engineLabel := "embedded ✓" }
+      engineLabel := "embedded idle" }
   let (w1, _) := update w (.key .enter { alt := true })
   check r "E3: Alt-Enter without an answer asks" (navKind? w1 == some (.codeActions 1) &&
     !(w1.navReq?.any (·.auto)) &&
@@ -4001,7 +4001,7 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "U8 decl marks: ✓ on the theorem's first line only, ? on the sorry one (chrome off too)"
     ((fM.get 2 gx).ch == '✓' && (fM.get 3 gx).ch == ' ' && (fM.get 5 gx).ch == '?' &&
       (fM.get 0 gx).ch == ' ' &&
-      (fM.get 2 gx).style.fg == sM.theme.success.fg)
+      (fM.get 2 gx).style.fg == sM.theme.dim.fg && (fM.get 2 gx).style.fg != sM.theme.success.fg)
   let sE := (st0 false).setBuf
     ((Buffer.ofString (text.replace "  decide" "  decide!")).setCursor ⟨3, 2⟩)
   check r "U8 decl marks: an edit in the body clears the mark until the next status"
@@ -4009,7 +4009,8 @@ def run (r : IO.Ref Result) : IO Unit := do
   let sV := (st0 false).modifyDoc fun d => { d with declStatus := d.declStatus.map fun ds =>
     { ds with decls := ds.decls.modify 0 fun x => { x with kernel := .verified } } }
   check r "U8 decl marks: ✓✓ when verified and two cells are free"
-    (((frame sV).get 2 gx).ch == '✓' && ((frame sV).get 2 (gx + 1)).ch == '✓')
+    (((frame sV).get 2 gx).ch == '✓' && ((frame sV).get 2 (gx + 1)).ch == '✓' &&
+      ((frame sV).get 2 gx).style.fg == sV.theme.success.fg)
   -- outline: rows, the current one, a press jumps (Go Back returns), the header folds
   let sO := { s with prefs := { s.prefs with sidebar := true } }
   let lO := layout sO

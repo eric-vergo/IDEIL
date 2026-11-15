@@ -4,7 +4,7 @@
 # needs a project on Lean 4.35.0 or lean-beam, and a feature this route does not have (the scratchpad, which needs
 # lean-beam) says so, naming the project's toolchain, instead of failing. Each step is checked by an `expect`.
 resize 140 36
-expect 180000 engine ~ external ✓
+expect 180000 engine ~ external idle
 expect 30000 engine ~ [v4.34.1 · Lean server]
 expect 30000 message ~ Lean v4.34.1 project, on its own Lean server
 shot other_tc_banner.png

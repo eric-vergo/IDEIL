@@ -103,7 +103,7 @@ def messages (check : Check) : IO Unit := do
   -- the UI core shows them
   let s0 : Ideil.UI.State :=
     Ideil.UI.State.ofDoc { buf := Ideil.Core.Buffer.ofString "", doc := { path := "/p/A.lean" } }
-  let s1 := { s0 with engineLabel := "external ✓", engineRefusals := rs }
+  let s1 := { s0 with engineLabel := "external idle", engineRefusals := rs }
   let (s2, _) := Ideil.UI.RunInfoview.hoverCmd s1
   check "limits: the infoview's hover says what it needs, with the toolchain"
     (s2.message == (key "Hover in the goals").getD "-") s2.message

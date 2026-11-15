@@ -143,7 +143,7 @@ def shownIsBuffer (s : State) (held : IO.Ref String) (seen : IO.Ref Shown) :
   let text := EngineBridge.stateText s
   let v ← seen.get
   let want := if (text.splitOn "1 = 2").length > 1 then 1 else 0
-  let ok := (← held.get) == text && v.diags == some want && v.label.startsWith "supervised ✓"
+  let ok := (← held.get) == text && v.diags == some want && v.label.startsWith "supervised idle"
   return (ok, s!"buffer {repr text}, engine {repr (← held.get)}, diags {v.diags}, {v.label}")
 
 /-- The four returns of the module docstring, part 1. -/
@@ -273,7 +273,7 @@ def stableKey (check : Check) : IO Unit := do
   let seen ← IO.mkRef ({} : Shown)
   let pids ← IO.mkRef (#[] : Array Nat)
   let finished (n : Nat) (v : Shown) : Bool :=
-    v.label.startsWith "supervised ✓" && v.diags == some n && (pidIn v.label).isSome
+    v.label.startsWith "supervised idle" && v.diags == some n && (pidIn v.label).isSome
   try
     hk.onOpen sA
     let ok ← pollUntil hk sA seen (finished 1)

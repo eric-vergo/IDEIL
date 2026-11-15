@@ -105,9 +105,9 @@ class _Project:
         return a
 
     def idle(self, a, timeout=40):
-        """Wait until the status bar shows this engine idle (`<engine> ✓`), up to `timeout` seconds.
+        """Wait until the status bar shows this engine idle (`<engine> idle`), up to `timeout` seconds.
         """
-        a.wait_until(lambda x: (self.ENGINE + " ✓") in x.row(STATUS_ROW), "engine idle", timeout)
+        a.wait_until(lambda x: (self.ENGINE + " idle") in x.row(STATUS_ROW), "engine idle", timeout)
 
     def markers(self, a, n):
         """The diagnostic marker characters of the first `n` screen rows as one string."""
