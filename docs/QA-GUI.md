@@ -349,10 +349,10 @@ bash scripts/mac-drive.sh edgedrag br 300 400 250 0 0     # a real resize drag (
 ```
 
 The installed `/Applications/IDEiL.app` is the owner's: never launch, drive or replace it. All of this
-runs under the GUI lock. `IDEIL_PID=<pid>` picks the process when several IDEiL processes run — pass it:
-other worktrees' scripted runs start ideil-gui processes all the time (default: the newest that is not a
-background instance, found with `ps`, matching `.../ideil-gui` or `IDEiL.app/Contents/MacOS/IDEiL`,
-case-insensitively). `scripts/mac-window-shot.sh <png>` is `shot` with a permission hint, and
+runs under the GUI lock. Every verb that looks at or drives the app needs `IDEIL_PID=<pid>`, the
+instance under test: there is no default (never "the newest IDEiL", which can be the owner's own app),
+and a pid that is not a running process whose executable `mac-drive.sh buildpath` accepts (a build in a
+worktree or this repository, the test bundle, or under `/tmp`) is refused, as `selftest` checks. `scripts/mac-window-shot.sh <png>` is `shot` with a permission hint, and
 `scripts/mac-menu-check.sh` launches the app and passes when an `IDEiL` menu exists.
 
 The helpers are bash and `osascript`; mouse events, the window list and modifier chords use Quartz
@@ -546,7 +546,7 @@ after every step: a click that landed one row off looks like success in the exit
   a bare key. `mac-drive.sh key` therefore posts Quartz events that hold the modifiers for 60 ms.
 - **Focus stealing.** Real input goes to the frontmost app. Run `activate` before input, and do not
   touch the machine. Other agents' IDEiL windows (and `bundle-app.sh --test`, which opens two app
-  instances) can take focus or be the "newest" process: pass `IDEIL_PID`. Background instances never
+  instances) can take focus: `IDEIL_PID` names the one under test. Background instances never
   take focus and have no window on a screen.
 - **Points vs pixels.** Clicks and `window` are in points; PNGs, the cell size and the render size are
   pixels (2x on Retina). The title bar (32 pt on macOS 26) is inside the window frame but not inside the
