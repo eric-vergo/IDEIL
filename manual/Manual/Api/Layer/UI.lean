@@ -124,6 +124,7 @@ import Manual.Api.Ideil.UI.RunMru
 import Manual.Api.Ideil.UI.RunNav
 import Manual.Api.Ideil.UI.RunPanel
 import Manual.Api.Ideil.UI.RunPick
+import Manual.Api.Ideil.UI.RunScaffold
 import Manual.Api.Ideil.UI.RunScratch
 import Manual.Api.Ideil.UI.RunSearch
 import Manual.Api.Ideil.UI.RunSmooth
@@ -383,6 +384,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.RunPanel"}[`Ideil.UI.RunPanel`] — Find bar, panel tabs, diagnostics navigation,
   back / forward
 * {ref "api-Ideil.UI.RunPick"}[`Ideil.UI.RunPick`] — The quick pick and the mouse
+* {ref "api-Ideil.UI.RunScaffold"}[`Ideil.UI.RunScaffold`] — Blueprint: Create from Code
 * {ref "api-Ideil.UI.RunScratch"}[`Ideil.UI.RunScratch`] — Scratchpad: reducer
 * {ref "api-Ideil.UI.RunSearch"}[`Ideil.UI.RunSearch`] — Find / Replace in Files: reducer
 * {ref "api-Ideil.UI.RunSmooth"}[`Ideil.UI.RunSmooth`] — Smooth scrolling in the reducer
@@ -747,6 +749,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.RunPanel}
 
 {include 1 Manual.Api.Ideil.UI.RunPick}
+
+{include 1 Manual.Api.Ideil.UI.RunScaffold}
 
 {include 1 Manual.Api.Ideil.UI.RunScratch}
 

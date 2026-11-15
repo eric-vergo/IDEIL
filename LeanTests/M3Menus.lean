@@ -113,7 +113,8 @@ def exempt : Array (Command × String) := #[
   (.blueprintExtract, "palette; the generated site's entry point is Blueprint: Open"),
   -- BP3 end
   -- BP4 begin
-  (.blueprintCodeSite, "palette; Blueprint: Open opens it in a project without a Verso blueprint")]
+  (.blueprintCodeSite, "palette; Blueprint: Open opens it in a project without a Verso blueprint"),
+  (.blueprintScaffold, "palette; it writes a new folder, from the generated site it reads")]
   -- BP4 end
 
 private def part1 (check : Check) : IO Unit := do
