@@ -7,7 +7,7 @@ Seat O2, worktree `/Users/eric/Github/IDEIL-wt-r8-fxa`, branch `wt-r8-fxa`. The 
 
 | Item | State |
 |---|---|
-| F1 image tab on a FIFO; the file-open class | done on the branch, not landed |
+| F1 image tab on a FIFO; the file-open class | landed (first landing) |
 | F3 tab check from structured state | to do |
 | F2 frames asked for by pending work never skipped | to do |
 | Status-item gaps (toasts, Blueprint badge) | to do |
@@ -51,6 +51,11 @@ through `readUser` (directly, or through `readBytes`/`readFile`). Opens left wit
 - Text files over 256 MiB are not opened (load error with the size); images over 64 MiB are not shown.
 - A refused image's tab opens and then closes with the reason on the message line.
 
-## Checks not run yet
+## F1 landing: what ran
 
-The batch gate.
+`batch-gate.sh --id FX-A` (targets ideil, ideil-gui, ideil-test, ideil-gui-test, ideil-engine-test, ideil-fuzz,
+ideil-product, ideil-gui-product; units UserFileOpen, ImageSource, C3Image, W2Session, SettingsFiles; the pty
+scenario F1b; the hidden flows v7_image and image_source; the manual): every step passed except style and the
+manual, both one line in the Testing chapter, fixed and re-run alone (style PASS, docs-build PASS, 525 pages).
+Beside it, because every whole-file read changed: the whole unit suite (1085/0), the engine unit modes (683/0)
+and the whole terminal suite (OK, 5 skipped). Not run: the whole stub suite (before the F2/F3 landing), fuzz.
