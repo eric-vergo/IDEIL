@@ -89,3 +89,9 @@ The 11-13 ms first key of a step was not reproduced on main before the change: t
 copy of the line array (the state holds the old buffer while the edit builds the new one) and the `LineDiff`
 pass, with or without a snapshot. Raw lines: before `undo step, 500,001 lines: first key median 4432 µs (max 4507), other keys median 4376 µs (max 5622)`; after `undo step, 500,001 lines: first key median 4227 µs (max 4413), other keys median 4232 µs (max 4658)`; memory
 before `mem: 3000 frames, 828 MB; undo 3 snapshots (1538713 lines), redo 0 (0 lines), lexer log 8, lexer states 0, shown spans 4`, after `mem: 3000 frames, 794 MB; undo 524 steps (525 lines), redo 0 (0 lines), lexer log 8, lexer states 0, shown spans 44, sym`.
+
+B2 gate (main `9032b40f` merged; main had not moved): `qa.sh --quick`: every stage ok but `docs` (an example line in
+the Core chapter over the manual's 60-column code width, fixed after); gui-1 and gui-timing `ok(retried)` (the
+workspace-symbols wait and TH18, load 6-9). `batch-gate.sh --id R8-I5b` with every executable, `--units
+UndoSteps.run,BufferSplit.run,LargeFileChrome.run`, the unit suite (`IDEIL_TEST_SHARD=1/1 ideil-test`), the undo
+terminal scenarios, `--manual`: BATCH GATE PASS (the proofs ran: 175 theorems).
