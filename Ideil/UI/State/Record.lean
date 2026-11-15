@@ -386,6 +386,9 @@ structure State where
   /-- The newest workspace symbol search; the bridge answers each id once (the newest when
   several came while one ran) through `EngineUpdate.wsSymbols`. -/
   wsSymReq? : Option WsRequest := none
+  /-- Find in Files' query box: the text last seen there and the time (`nowMs`) it last changed;
+  once it stayed for `Search.typeDelayMs` the search runs (`State.searchTypeTick`). -/
+  searchTyped? : Option (String × Nat) := none
   /-- The sidebar's OUTLINE section is unfolded (`prefs.chrome.outlineSection`). -/
   outlineOpen : Bool := true
   /-- A single press on this file's Explorer row opened it: when it arrives the keyboard focus

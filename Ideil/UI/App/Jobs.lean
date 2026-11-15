@@ -138,6 +138,7 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
       return Event.app (.findBatch id #[] li true false 0)
     sh := { sh with jobs := sh.jobs.push t }
   | .findCancel => findLatest.set 0
+  | .searchCancel => Ideil.Project.Search.latest.set 0
   -- a replaced large outline is let go on a job thread half a second later: by then the frame
   -- loop's states no longer hold it, so its symbols are freed there, not in a frame
   | .releaseSymbols old =>

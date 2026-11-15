@@ -91,6 +91,10 @@ namespace Search
 /-- At most this many hits are listed: VS Code's `search.maxResults` default. -/
 def cap : Nat := 20000
 
+/-- Find in Files searches this long (ms) after the last key typed in its query box: VS Code's
+`search.searchOnTypeDebounce` default. -/
+def typeDelayMs : Nat := 300
+
 /-- `n` with a comma between groups of three digits (`20,000`). -/
 def grouped (n : Nat) : String :=
   let ds := (toString n).toList.reverse
