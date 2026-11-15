@@ -319,9 +319,12 @@ def module_page(mod, path):
     defs += [r for r in inner if r["name"].rsplit(".", 1)[0] not in names]
     defs.sort(key=lambda r: (r["line"], r["name"]))
     short = mod[len("Ideil."):] if mod.startswith("Ideil.") else mod
-    # a type with many constructors (AppJob, Cmd) is one deep block term to elaborate
+    # a type with many constructors (AppJob, Cmd) or fields (State) is one deep block term to
+    # elaborate
     ctors = collections.Counter(r["name"].rsplit(".", 1)[0] for r in inner if r["kind"] == "constructor")
-    out = doc_header([mod], mod, f"api-{mod}", short, deep=max(ctors.values(), default=0) >= 40)
+    fields = collections.Counter(r["name"].rsplit(".", 1)[0] for r in inner if r["kind"] == "field")
+    deep = max(ctors.values(), default=0) >= 40 or max(fields.values(), default=0) >= 120
+    out = doc_header([mod], mod, f"api-{mod}", short, deep=deep)
     out += context_line(mod, path)
     out += f"{{apiModule {ident(mod)}{flag}}}\n"
     for title, group, sfx in (("Types", types, "types"), ("Definitions", defs, "defs")):

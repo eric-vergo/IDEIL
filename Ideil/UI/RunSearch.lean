@@ -155,14 +155,14 @@ def searchTypeTick (s : State) : State × Array Cmd :=
       let (s', cs) := { s with searchTyped? := none }.startSearch cur
       ({ s' with focus := s.focus }, cs)
 
-/-- Alt-Shift-F: ask for the query; on Enter, search at once (a search of the same query already
-running from typing goes on). -/
+/-- Alt-Shift-F: ask for the query; on Enter, search at once (the pending wait of a typed search
+dropped; a search already running, typed or not, is replaced by the newer one, as VS Code's Enter
+searches again). -/
 def findInFilesCmd (s : State) : State × Array Cmd :=
   match s.pickAccepted? with
   | some q =>
     let s := { s with pickAccepted? := none, searchTyped? := none }.setSearch
       (fun st => { st with phase := .idle })
-    if q == s.search.query && s.search.running.isSome then (s.showSearchTab, #[]) else
     s.startSearch q
   | none => (s.openSearchQuery false, #[])
 

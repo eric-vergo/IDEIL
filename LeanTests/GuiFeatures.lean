@@ -425,19 +425,11 @@ def run (check : Check) : IO Unit := do
     check "theme: GUI start spec = darkPlus + gui overlay (U10a)" (gNew.themeSpec == .darkPlusGui &&
       ThemeSpec.darkPlus.overlay ThemeSpec.guiOverlay == .darkPlusGui) ""
     let fr (s : State) := render s.prepareFrame 100 30
-    -- One difference on purpose: the cursor line outline's left edge (the gutter's last point)
-    -- takes `editor.currentLineBorder`, a colour only a theme spec carries (Dark+'s `#282828`);
-    -- the hand-built `Theme.gui` has no slots, so there it takes the gutter's own colour, `#1E1E1E`
-    let ty := (layout gs.prepareFrame).text.y
-    let leftEdge (c : Color) : Deco → Bool
-      | .vline _ r 1 .right c' _ => r == ty && c' == c
-      | _ => false
-    let onlyLeftEdge (a b : Array Deco) : Bool :=
-      a.size == b.size &&
-        (((a.zip b).filter fun (x, y) => x != y).map fun (x, y) =>
-          leftEdge (.rgb 0x28 0x28 0x28) x && leftEdge (.rgb 0x1E 0x1E 0x1E) y) == #[true]
-    check "theme: GUI frame identical to Theme.gui's (U10a), but for the outline's left edge"
-      ((fr gNew).cells == (fr gOld).cells && onlyLeftEdge (fr gNew).decos (fr gOld).decos)
+    -- the cursor line's outline takes `editor.currentLineBorder` (Dark+'s `#282828`), and the
+    -- hand-built `Theme.gui`, which has no slots, the line's own colour, the same `#282828`; its left
+    -- edge is on the text's edge in that colour too, so the two frames are the same
+    check "theme: GUI frame identical to Theme.gui's (U10a), the outline's edges included"
+      ((fr gNew).cells == (fr gOld).cells && (fr gNew).decos == (fr gOld).decos)
       s!"{repr ((fr gNew).decos.zip (fr gOld).decos |>.filter fun (x, y) => x != y)}"
     let logOf (s : State) : IO (Array String) := do
       let tr ← Stub.new 100 30
@@ -446,10 +438,8 @@ def run (check : Check) : IO Unit := do
     let lNew ← logOf gNew
     let lOld ← logOf gOld
     let logDiff := (lNew.zip lOld).filter fun (x, y) => x != y
-    check "theme: GUI draw log identical to Theme.gui's (U10a), but for the outline's left edge"
-      (lNew.size == lOld.size && logDiff.size == 1 && logDiff.all fun (x, y) =>
-        x.startsWith "deco vline " && x.endsWith " right rgb 40 40 40" &&
-        y == x.replace " right rgb 40 40 40" " right rgb 30 30 30") s!"{logDiff}"
+    check "theme: GUI draw log identical to Theme.gui's (U10a), the outline's edges included"
+      (lNew.size == lOld.size && logDiff.isEmpty) s!"{logDiff}"
     -- The outline's edges never carry `default` (a decoration at `default` is painted in the
     -- border line's colour): every built-in preset, the hand-built themes and a theme file that
     -- sets no colour at all (its editor background, line background and border all default)

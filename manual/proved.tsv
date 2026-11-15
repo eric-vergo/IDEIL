@@ -158,6 +158,7 @@ Ideil.UI.TrustPolicy	IdeilProofs.UI.TrustPolicy	Workspace trust	decide_store
 Ideil.UI.TrustPolicy	IdeilProofs.UI.TrustPolicy	Workspace trust	mode_off_iff
 Ideil.UI.TrustPolicy	IdeilProofs.UI.TrustPolicy	Workspace trust	mode_product_ne_off
 Ideil.UI.TrustPolicy	IdeilProofs.UI.TrustPolicy	Workspace trust	permits_unchecked
+Ideil.UI.TrustPolicy	IdeilProofs.UI.TrustPolicy	Workspace trust	remembers_iff
 Ideil.UI.TrustPolicy	IdeilProofs.UI.TrustPolicy	Workspace trust	runsFolderCode_iff
 Ideil.UI.WebPolicy	IdeilProofs.UI.WebPolicy	The web tabs' gate	admit_allow_recent
 Ideil.UI.WebPolicy	IdeilProofs.UI.WebPolicy	The web tabs' gate	admit_opens_bounded

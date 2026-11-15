@@ -20,7 +20,7 @@ two behaviours to VS Code's.
   search (`startSearch`; focus stays in the box). The newer search's id stops the older job at its next
   file (`Search.latest`), so at most one search runs. An empty box sends `AppJob.searchCancel` (new;
   it sets `Search.latest` to 0) when a search runs and clears the list. Enter searches at once and
-  forgets the wait; when the typed search for the same text is already running, Enter lets it go on.
+  forgets the wait and searches again even when a search of the same text runs (VS Code's Enter does).
   Only the Find in Files query step searches by itself: Replace in Files' steps never do.
 - **Go to Symbol in Workspace.** `State.wsSync` (`Ideil/UI/RunSymbols.lean`), also run on every tick,
   asks `QuickPick.wsDelayMs` (200 ms) after the last key that changed the query

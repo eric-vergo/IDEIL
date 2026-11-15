@@ -70,10 +70,11 @@ def run (check : Check) : IO Unit := do
     let (_, c11) := evs s10 [.tick 6000]
     check s!"search on type: and the pending wait does not search a second time ({ui})"
       (jobs c11).isEmpty ""
-    -- Enter after the typed search has started does not start it again
+    -- Enter after the typed search has started searches again at once, as VS Code's Enter does
     let (sa, ca) := evs s5 [.key .enter {}]
-    check s!"search on type: Enter on the query already searching starts nothing new ({ui})"
-      ((jobs ca).isEmpty && sa.overlay.isNone && sa.search.running == s5.search.running) ""
+    check s!"search on type: Enter searches again at once, the newer search replacing it ({ui})"
+      ((jobs ca).map (·.2) == #["nee"] && sa.overlay.isNone &&
+        sa.search.running == s5.search.running.map (· + 1)) s!"{jobs ca}"
     -- an empty box stops the search and clears the list
     let sd := (evs s5 [.app (.searchDone (s5.search.running.getD 0)
       #[{ path := "/w/B.lean", pos := ⟨0, 0⟩, len := 3, text := "nee" }] false)]).1
