@@ -79,6 +79,14 @@ def run (check : Check) : IO Unit := do
       check "terminal toolchain: no folder, another folder, a prefix sibling, a link out stay \
         restricted"
         (!(← t "") && !(← t outside) && !(← t sibling) && !(← t escape)) ""
+      -- a Lake project that is restricted, with only a folder inside it trusted
+      let lk := tmp / "lakeproj"
+      IO.FS.createDirAll (lk / "inner")
+      IO.FS.writeFile (lk / "lakefile.toml") "name = \"lk\"\n"
+      IO.FS.writeFile (lk / "lean-toolchain") "leanprover/lean4:v4.35.0\n"
+      IO.FS.writeFile f s!"{proj}\n{lk / "inner"}\n"
+      check "terminal toolchain: a trusted folder inside a restricted Lake project stays restricted"
+        (!(← t (lk / "inner")) && (← t proj)) ""
       IO.FS.writeFile f ""
       check "terminal toolchain: after Stop Trusting a new shell is restricted again"
         (!(← t proj) && !(← t (proj / "sub"))) ""

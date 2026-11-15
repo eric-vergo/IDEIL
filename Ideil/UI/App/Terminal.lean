@@ -77,12 +77,15 @@ def ownToolchainBins : IO (Array String) := do
     if !r.isEmpty then out := out.push ((r : System.FilePath) / "bin").toString
   return out
 
-/-- Whether a shell started in `cwd` gets the trusted `PATH`: its folder is trusted (or trust is
-switched off, a test run). A shell with no folder (`cwd` empty) keeps the restricted one. -/
+/-- Whether a shell started in `cwd` gets the trusted `PATH`: its folder is trusted and so is the
+Lake workspace it belongs to (`Trust.forWorkspace`: a trusted folder inside a restricted project
+stays restricted), or trust is switched off (a test run). A shell with no folder (`cwd` empty)
+keeps the restricted one. -/
 def termTrusted (cwd : System.FilePath) : IO Bool := do
   if cwd.toString.isEmpty then return false
   let t ← try Ideil.Project.Trust.levelOf cwd catch _ => pure .restricted
-  return t != .restricted
+  let w ← try Ideil.Project.Trust.forWorkspace cwd catch _ => pure .restricted
+  return t != .restricted && w != .restricted
 
 /-- Program and arguments: `SHELL`, else `/bin/zsh`, as a login shell (`-l`). In the test build
 the `shell` hook names another program and the `shellArgs` hook its arguments, split on spaces

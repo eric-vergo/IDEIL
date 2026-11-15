@@ -59,6 +59,7 @@ import LeanTests.GoalsWhileChecking
 import LeanTests.GuiFeatures
 import LeanTests.GuiFlowHarness
 import LeanTests.HiddenBarSignals
+import LeanTests.HostileFolder
 import LeanTests.HotExit
 import LeanTests.IdleFrames
 import LeanTests.ImageSource
@@ -455,5 +456,6 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   TexMacrosTest.run ck  -- a project's TeX macros in the editor's formulas
   LeanTests.TabCheckStates.run ck  -- every engine, kernel and check state of a tab
   LeanTests.VerdictCurrency.run ck  -- a positive mark only for a current verdict
+  LeanTests.HostileFolder.run ck  -- links in a hostile folder never lead its readers out
 
 end LeanTests.StubUnits

@@ -593,7 +593,9 @@ export Ideil.Rt.Proc (parseCpuTime)
 
 /-- Hard cap default: 60 % of `sysctl -n hw.memsize` (14 000 MB when unknown). -/
 def defaultHardMb : IO Nat := do
-  let sa : SpawnArgs := { cmd := "sysctl", args := #["-n", "hw.memsize"] }
+  let sa : SpawnArgs :=
+    { cmd := if System.Platform.isOSX then "/usr/sbin/sysctl" else "sysctl",
+      args := #["-n", "hw.memsize"] }
   let o? ← try Ideil.Rt.IO.run sa (timeoutMs? := some 2000) catch _ => pure none
   match o?.bind (·.stdout.trimAscii.toString.toNat?) with
   | some b => return b / 1048576 * 6 / 10
