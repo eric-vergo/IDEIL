@@ -25,6 +25,8 @@ covered.
 
 ## Main statements
 
+* `IdeilProofs.Edit.Indent.backspace_def`: Backspace's test for "only spaces before the cursor",
+  which cuts the line through the buffer's hint, is the test on the line's characters.
 * `IdeilProofs.Edit.Indent.valid_insertNewline`, `valid_backspace`: Enter and Backspace keep the
   buffer valid.
 * `IdeilProofs.Edit.Indent.lineCount_insertNewline`: Enter adds exactly one line.
@@ -101,10 +103,23 @@ private theorem dropWhile_space (cs : List Char) (h : cs.head? ≠ some ' ') :
 /-- No spaces is the empty string. -/
 private theorem spaces_zero : Ideil.Core.Text.spaces 0 = "" := rfl
 
+/-- Backspace as the character lists compute it: its test reads the part of the line before the
+position found through the buffer's hint (`Text.posOfCol`), which is the line's first `p.col`
+characters whatever the hint (`IdeilProofs.Core.Text.posOfCol_splits`). -/
+theorem backspace_def (b : Buffer) :
+    Indent.backspace b =
+      let p := b.cur
+      let cs := (b.getLine p.line).toList
+      if p.col > 0 && (cs.take p.col).all (· == ' ') then
+        b.deleteRange ⟨p.line, (p.col - 1) / Indent.unit * Indent.unit⟩ p
+      else b.backspace := by
+  simp only [Indent.backspace, String.Slice.all_bool_eq,
+    (IdeilProofs.Core.Text.posOfCol_splits _ _ _).copy_sliceTo_eq, String.toList_ofList]
+
 /-- At column 0 the editor's Backspace is the buffer's (which joins the line to the one above). -/
 private theorem backspace_of_col_zero (b : Buffer) (h : b.cur.col = 0) :
     Indent.backspace b = b.backspace := by
-  unfold Indent.backspace
+  rw [backspace_def]
   simp [h]
 
 /-- The editor's Enter leaves a valid buffer, from a buffer that has a line: the cursor is put on
@@ -133,7 +148,7 @@ theorem lineCount_insertNewline (b : Buffer) (h : 1 ≤ b.lines.size) :
 /-- The editor's Backspace keeps the buffer valid, also when it deletes to a 2-column stop or
 joins two lines. -/
 theorem valid_backspace (b : Buffer) (h : 1 ≤ b.lines.size) : Valid (Indent.backspace b) := by
-  unfold Indent.backspace
+  rw [backspace_def]
   dsimp only
   split
   · exact valid_deleteRange b _ _ h
@@ -187,7 +202,7 @@ theorem insertChar_backspace (b : Buffer) (c : Char) (h : 1 ≤ b.lines.size)
     simp only [List.length_take, String.length_toList]
     omega
   have hbs : Indent.backspace (b.insertChar c) = (b.insertChar c).backspace := by
-    unfold Indent.backspace
+    rw [backspace_def]
     dsimp only
     rw [cur_insertChar b c h]
     have hall : (((b.insertChar c).getLine b.cur.line).toList.take (b.cur.col + 1)).all

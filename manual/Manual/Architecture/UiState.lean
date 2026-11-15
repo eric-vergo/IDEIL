@@ -86,11 +86,13 @@ a Markdown preview, or a web page. Every kind but text is read-only, and each sp
 one line per selectable row in its buffer, so the movement keys, `Ln N` and scrolling work on it
 without code of their own.
 
-The reducer is written against *the active document*. `State.docs` and `State.active` are the tabs
+The reducer is written against *the active document*. `State.docs` and
+{name Ideil.UI.State.active}`State.active` are the tabs
 of the focused editor group, and the accessors {name}`Ideil.UI.State.cur`,
 {name}`Ideil.UI.State.buf` and {name}`Ideil.UI.State.doc` read `docs[active]`; every setter
 replaces it through {name}`Ideil.UI.State.modifyDoc`. No handler indexes `docs` itself. The split
-editor keeps the other group in `State.other?` (an {name}`Ideil.UI.EditorGroup`), and focusing the
+editor keeps the other group in {name Ideil.UI.State.other?}`State.other?` (an
+{name}`Ideil.UI.EditorGroup`), and focusing the
 other group swaps the two ({name}`Ideil.UI.State.focusGroup`), so every handler that works on "the
 tabs" works on the focused group without knowing that a split exists.
 
@@ -199,7 +201,8 @@ is still the active tab's path; otherwise they are dropped. Answers are computed
 and may arrive after a tab switch, and a late answer for the tab the user left must not land on the
 one they are looking at. Navigation answers (a definition, a hover, completions) may need to emit
 commands — opening a file — which a `State → State` merge cannot do, so they are queued as
-{name}`Ideil.UI.NavAnswer`s in `State.navInbox` and handled by the next tick, which goes through
+{name}`Ideil.UI.NavAnswer`s in {name Ideil.UI.State.navInbox}`State.navInbox` and handled by the
+next tick, which goes through
 the reducer and can.
 
 ```lean (name := uiStateEngineEx)
@@ -250,7 +253,8 @@ Two files are the user interface's own formats, read and written by the project 
   One file per project root: the open tabs with their cursors, scroll and group, the active tab,
   the layout and the window size. {name}`Ideil.UI.Session.ofState` computes what would be saved
   (text tabs with a path inside the root; diff, theme, image, preview and web tabs never), and
-  {name}`Ideil.UI.State.applySession` restores it as one `Cmd.openFile` per tab, the active tab
+  {name}`Ideil.UI.State.applySession` restores it as one {name Ideil.UI.Cmd.openFile}`Cmd.openFile`
+  per tab, the active tab
   last. A file of another version, or without a root, reads as nothing, so the editor opens empty
   rather than with another project's tabs. `applySessionPrefs` notes the cell size it derived the
   panes' cells at also before the window's size is known, so the first frame does not lay them out
@@ -335,5 +339,6 @@ tag := "arch-ui-state-modules"
 : {api}`Ideil.UI.BackupText`, {api}`Ideil.UI.RunBackup`
 
   A recovery copy's text (the header, `decode`'s checks) and the reducer's side of hot exit: the
-  restore of the unsaved buffers at the start (`State.applyBackups`), the close request that never
+  restore of the unsaved buffers at the start
+  ({name Ideil.UI.State.applyBackups}`State.applyBackups`), the close request that never
   waits on a dialog.

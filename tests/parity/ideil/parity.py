@@ -315,7 +315,8 @@ def m6(rows, d):
         for f in ("open: Go to File Enter to the text drawn", "key work: step start to the work's end, p95"):
             row(rows, "M6", f, None, note="probe missing: no big/big.log")
         return
-    ms, b = step_latency(items, "expect ok: overlay ~ pick", "expect ok: tab = big500k.lean")
+    # from the Enter (the `probe file` step right before it), as VS Code's figure starts at Enter
+    ms, b = step_latency(items, "probe file", "expect ok: tab = big500k.lean")
     row(rows, "M6", "open: Go to File Enter to the text drawn", ms, VSCODE["m6_open"], 1000, "<=", "ms")
     work = []
     if b is not None:

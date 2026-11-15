@@ -4,6 +4,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import VersoManual
 import Manual.Meta
+import Ideil.Term.Width
+import Ideil.Term.Screen
 import Ideil.Core.Buffer
 import Ideil.Core.Undo
 import Ideil.Core.Document
@@ -91,8 +93,17 @@ The operations come in three groups:
   the edited line with {name}`Ideil.Core.Text.splitAtCol`: on an ASCII line (its codepoint count,
   a stored number, equals its byte count) the column is the byte offset, so an edit on a line of
   millions of characters costs the copies of its bytes; on another line the cut is found by a walk
-  from the nearer end of the line. The theorems state the edits as the character lists compute
-  them (`IdeilProofs.Core.Text.splitAtCol_eq` shows the cut equals them on every path).
+  from the last edit's cut on that line, or from the nearer end of the line.
+  The buffer keeps that cut (`hint`, a {name}`Ideil.Core.Text.ColHint` made by the edit at the
+  caret): its line, the position and the column, with a proof that the position is that cut. The
+  reads at the caret (the completion prefix, the bracket match, the word) walk from it too, so a
+  key in the middle of a long line walks as far as the caret moved. Whether the hint is about the
+  line asked about is string equality, which the runtime answers by a pointer comparison first.
+  The hint is held as a `Squash` (every two are equal in the logic), so no statement about a
+  buffer sees it, and {name}`Ideil.Core.Text.posOfCol` reads it only through the proof that its
+  answer does not depend on it. The theorems state the edits as the character lists compute them
+  (`IdeilProofs.Core.Text.splitAtCol_eq` shows the cut equals them on every path and with every
+  hint; `posOfCol_eq` and `window_hint` that a hint changes no position and no window).
 
 : Ranges and words
 
@@ -161,7 +172,7 @@ default) and at most `lineBudget` lines held over all of them (two million); the
 always kept. A file of 500,001 lines keeps 1000 steps of typing.
 
 The theorems say that an undo after an edit gives back exactly the buffer before it (given a
-`LineDiff` that describes the edit, which `LineDiff.of` always is,
+`LineDiff` that describes the edit, which {name Ideil.Core.LineDiff.of}`LineDiff.of` always is,
 `IdeilProofs.Core.LineDiff.of_valid`), that redo and undo cancel, that a grouped edit's undo goes
 back to the group's start, and that the history stays within its limit.
 
@@ -325,13 +336,15 @@ including the places where two similar-looking functions must stay different.
 
   {name}`Ideil.Core.Invisible.kind?` classes the characters that make text read differently from
   what Lean reads: the bidirectional controls and the invisible format characters. The screen draws
-  each as its one-cell marker ({name}`Ideil.Core.Invisible.markerOf`; `Ideil.Term.charWidth` gives
+  each as its one-cell marker ({name}`Ideil.Core.Invisible.markerOf`; {name}`Ideil.Term.charWidth`
+  gives
   them one cell, U+034F, U+115F and U+3164 included), and {name}`Ideil.Core.Invisible.Scan` keeps a
   document's per-line counts, read again only for the lines that changed, for the Problems row of a
   file that holds any. A byte check ({name}`Ideil.Core.Invisible.mayHold`, on the lead bytes `C2 CD
   D8 E1 E2 E3 EF F3`) passes over lines without any at the cost of a copy. A C0 control or DEL is
   shown as its glyph from Unicode's Control Pictures ({name}`Ideil.Core.Invisible.controlShown`; a
-  tab as a blank), as VS Code's `editor.renderControlCharacters` draws them; `Screen.safeChar`
+  tab as a blank), as VS Code's `editor.renderControlCharacters` draws them;
+  {name Ideil.Term.Screen.safeChar}`Screen.safeChar`
   combines the two for every cell and every text the app did not write.
 
 : {api}`Ideil.Core.Color` — colour science
@@ -370,15 +383,18 @@ open Ideil.Core in
 tag := "arch-core-tests"
 %%%
 
-The core is covered by the unit suite (`ideil-test`, `LeanTests/Unit.lean`): buffer editing and
+The core is covered by the unit suite (`ideil-test`, {file}`LeanTests/Unit.lean`): buffer editing
+and
 motions through the reducer, the final-newline and CRLF round trips, an empty file that stays empty,
 and a file that is not text (the editor opens no tab for it); the overwrite dialog that a
-`changedOnDisk` answer opens has stub tests of its own (`LeanTests/M1Dialogs.lean`), and the runtime
+`changedOnDisk` answer opens has stub tests of its own ({file}`LeanTests/M1Dialogs.lean`), and the
+runtime
 suite checks the UTF-8 error that names the offending byte. The shared helpers have their own suite
-(`LeanTests/R6B2Helpers.lean`), which pins the rules this chapter calls deliberate — both path
+({file}`LeanTests/R6B2Helpers.lean`), which pins the rules this chapter calls deliberate — both path
 normalisations on the same inputs, both `relTo`s, the output case of every hex formatter, the
 `=`-in-value rule of each settings format — so a future clean-up cannot merge them by accident.
-The colour core has its own suite (`LeanTests/ThColor.lean`): published OKLab values of the sRGB
+The colour core has its own suite ({file}`LeanTests/ThColor.lean`): published OKLab values of the
+sRGB
 primaries and white, known WCAG ratios, and seeded property tests of the round trips, the gamut
 mapping and the lightness solver. See
 {ref "arch-testing"}[The Test System].

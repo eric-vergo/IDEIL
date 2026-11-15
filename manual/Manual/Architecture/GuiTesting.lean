@@ -133,9 +133,11 @@ active application and none of its windows is ever on a screen, while it still d
 takes screenshots. Such *background instances* run side by side, and beside a run that does need
 the screen. Only what activates an app, posts real input or needs the visible frontmost window —
 the menu-bar check, the first-click and live-resize checks, real input through
-`scripts/mac-drive.sh` — takes the GUI lock (`/tmp/ideil-gui.lock`, through `scripts/gui-lock.sh`),
+{file}`scripts/mac-drive.sh` — takes the GUI lock (`/tmp/ideil-gui.lock`, through
+{file}`scripts/gui-lock.sh`),
 so those runs never compete for the screen. Pointer presses that must go through AppKit's own
-event path are injected *inside* the process (`IDEIL_GUI_INJECT`), never posted to the system, so a
+event path are injected *inside* the process ({env}`IDEIL_GUI_INJECT`), never posted to the system,
+so a
 test cannot click into another application. On a display without Retina density the scripted
 launchers set the 2× offscreen frame ({ref "arch-gui-render-2x"}[The 2× Offscreen Frame]), so the
 golden images compare at the scale they were recorded at.
@@ -147,7 +149,8 @@ tag := "arch-gui-testing-flicker"
 
 What a user sees while dragging the window's edge is decided by the window server, which composes
 the app's GL surface into the window's frame; neither the app's own frame trace nor a capture of the
-window's surface shows it. `tests/gui/flicker_run.sh` therefore drags the edge for real and records
+window's surface shows it. {file}`tests/gui/flicker_run.sh` therefore drags the edge for real and
+records
 the screen: the drag is `mac-drive.sh edgedrag` (under the GUI lock, only while the instance is
 frontmost and its window is the topmost one at the press, after two seconds without mouse or
 keyboard use, bounded in time and distance, the button released on every exit path, no key), the one
@@ -155,7 +158,8 @@ action that posts through the system's input stream, because AppKit starts a res
 that comes through the window server; the recorder is `tests/tools/wincap`, a test-only
 ScreenCaptureKit tool that records the display's region around the window with only the app's
 windows drawn, at the display's refresh rate, with the window's bounds and the pointer per frame.
-`tests/gui/flicker_measure.py` reads a recording against the app's frame trace of the same drag and
+{file}`tests/gui/flicker_measure.py` reads a recording against the app's frame trace of the same
+drag and
 reports, in points on any display, the three things a user notices: text that jumps (patches of side
 bar and editor text followed to a tenth of a point, against the movement the layout expects), frames
 whose content is a scaled copy drawn for another size (the scale the text patches imply, and their
@@ -176,14 +180,16 @@ the display's configuration is recorded with every recording; recordings from
 different displays are not compared. `tests/tools/layerdump` is a test-only probe, loaded into a
 test run with `DYLD_INSERT_LIBRARIES`, that writes the window's view and layer tree with the
 properties that decide how it resizes. The baseline and its reading are in
-`docs/qa/round8/flicker/BASELINE.md`, the fix and its measurement in
-`docs/qa/round8/flicker/RESULT.md`. Two checks keep it: `tests/gui/flicker_check.sh`, in the
+{file}`docs/qa/round8/flicker/BASELINE.md`, the fix and its measurement in
+{file}`docs/qa/round8/flicker/RESULT.md`. Two checks keep it: {file}`tests/gui/flicker_check.sh`, in
+the
 acceptance's locked tail, drags the product's window edge eighteen times (one Lean file, then two
 editor groups), its left and top edges and other corners five times, and zooms the window out and
 back, and requires not one affected frame, with two drags of the old swapped present
 (`IDEIL_GUI_LIVE=swap`) that must show the flicker, so a blind instrument cannot pass; without a
 display or the Screen Recording permission its row is `SKIPPED` with the reason.
-`tests/gui/live_present_check.sh` (the `live_present` flow of gui-smoke, hidden) checks in the app's
+{file}`tests/gui/live_present_check.sh` (the `live_present` flow of gui-smoke, hidden) checks in the
+app's
 log that every live frame of an in-process live resize is presented in the window's transaction and
 that the layer goes after the drag, and that a zoom performed from the run loop, as a menu item
 chosen through Accessibility is, draws live frames too.
@@ -195,15 +201,19 @@ tag := "arch-gui-testing-parity"
 
 The Feel track's metrics (live resize, scrolling, input to swap, launch, file open, the 500,001-line
 file, the infoview after a cursor move, memory, idle CPU, typing beside a busy machine, elaboration)
-are measured on background instances by `scripts/parity.sh` and set beside the numbers the VS Code
-harness of `tests/parity/vscode/` took on the same Mac and files. Every figure comes from the app's
+are measured on background instances by {file}`scripts/parity.sh` and set beside the numbers the VS
+Code
+harness of {file}`tests/parity/vscode/` took on the same Mac and files. Every figure comes from the
+app's
 own frame trace: a scripted step's input enters at the start of the first frame drawn after its
 marker line, and an `expect` is satisfied by the frame drawn before its `expect ok` line, so
 latencies are exact to a frame while the script keeps the loop drawing. Memory and CPU are sampled
-from outside over the app's process tree, inside an `idle` step. `tests/parity/ideil/parity.py`
+from outside over the app's process tree, inside an `idle` step.
+{file}`tests/parity/ideil/parity.py`
 writes one JSON and one table per run and gates the rows that are switched to failing; the
 acceptance runs its quick set (no test project) under the machine-wide timing lock. The wheel stream
-and the taps go through GLFW's own input inside the process (`IDEIL_GUI_INJECT`), the wheel at a
+and the taps go through GLFW's own input inside the process ({env}`IDEIL_GUI_INJECT`), the wheel at
+a
 fixed rate on a grid of absolute times.
 
 # Modules

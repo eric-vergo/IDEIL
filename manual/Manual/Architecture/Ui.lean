@@ -136,7 +136,8 @@ drawn in the handler's module or above it, which is why some cell painters live 
 Three conventions hold everywhere:
 
 * Every function of the core is a function of its arguments. Time is the state's `nowMs`, set by
-  the clock tick; sizes come in through `Event.resize`; the GUI's measurements (the cell size in
+  the clock tick; sizes come in through {name Ideil.Term.Event.resize}`Event.resize`; the GUI's
+  measurements (the cell size in
   points, the UI font's advances) are fields the GUI shell sets before a frame.
 * The core imports nothing of the `Lean` library and nothing of the engines or the project
   services. Where it needs their data — diagnostics, goals, symbols, locations — it has its own

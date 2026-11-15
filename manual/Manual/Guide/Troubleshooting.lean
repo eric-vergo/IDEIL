@@ -53,9 +53,10 @@ tag := "trouble-lean"
   starts it again. Until then the file shows no goals and requests about it answer nothing at
   once.
 
-: The project's `lean-toolchain` is not read: `cannot resolve the toolchain of …`.
+: The project's {file}`lean-toolchain` is not read: `cannot resolve the toolchain of …`.
 
-  IDEiL reads a project's control files (`lean-toolchain`, the lakefile, elan's `settings.toml`)
+  IDEiL reads a project's control files ({file}`lean-toolchain`, the lakefile, elan's
+  `settings.toml`)
   before you trusted the folder, so it reads only regular files of at most 4 KiB (64 KiB for elan's
   settings). A file that is a symbolic link, a FIFO or a device, or a larger one, is not read, and
   the message says why: "cannot resolve the toolchain of /x: /x/lean-toolchain is a symbolic link".
@@ -70,9 +71,9 @@ tag := "trouble-lean"
 
 : The status bar says `engine: - (no toolchain)`.
 
-  The project has no `lean-toolchain` file and elan names no toolchain for its folder (no
+  The project has no {file}`lean-toolchain` file and elan names no toolchain for its folder (no
   default), or one that is not installed. IDEiL then starts nothing there, as `lake build` in a
-  terminal would fail too. Add a `lean-toolchain` file, or set elan's default toolchain in a
+  terminal would fail too. Add a {file}`lean-toolchain` file, or set elan's default toolchain in a
   terminal (`elan default leanprover/lean4:v4.35.0`), or install the toolchain it names.
 
 : The engine shows `○` and nothing happens.

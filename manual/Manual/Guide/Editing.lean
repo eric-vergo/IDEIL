@@ -107,9 +107,11 @@ drawn in the text colour, without syntax or semantic colours (VS Code's
 
 Typing on a long line costs about what typing on a short one costs when the line is plain ASCII:
 a key on a line of 2,000,000 characters takes about 3 ms of the frame. On a line with other
-characters (Greek letters, mathematical symbols) a key near either end of the line is as cheap,
-but one in the middle of a line of millions of characters takes tens of milliseconds, because
-finding the column means walking the characters from the nearer end.
+characters (Greek letters, mathematical symbols) a typed character or a Backspace takes about 6 ms
+of the frame anywhere on such a line: the editor remembers where its last edit cut the line and
+finds the next column from there. Enter in the middle of such a line still takes about 20 ms, and
+on a line of 20,000,000 characters with other characters each key takes about 40 ms (the check
+for invisible characters reads the changed line once).
 
 The other places that quote a line read only what they show: a Search row keeps about 30
 characters before its match and 250 after it; the infoview's messages, hovers and Problems rows cut
@@ -275,9 +277,11 @@ character or a soft hyphen; otherwise it is shown as encoded.
 tag := "languages"
 %%%
 
-IDEiL picks a file's language from its name: Lean 4 (`.lean`, `lakefile.lean`), Markdown (`.md`),
-TOML (`.toml`, `lakefile.toml`), JSON (`.json`, `lake-manifest.json`), YAML, Shell (`.sh`, `.bash`,
-`.zsh`), Python and Plain Text (`lean-toolchain` and everything else). Each has its own syntax
+IDEiL picks a file's language from its name: Lean 4 (`.lean`, {file}`lakefile.lean`), Markdown
+(`.md`),
+TOML (`.toml`, `lakefile.toml`), JSON (`.json`, {file}`lake-manifest.json`), YAML, Shell (`.sh`,
+`.bash`,
+`.zsh`), Python and Plain Text ({file}`lean-toolchain` and everything else). Each has its own syntax
 colours; a Lean file's colours are refined by Lean itself (semantic highlighting) once it is
 checked. Only Lean files have an engine.
 

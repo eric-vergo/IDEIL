@@ -395,6 +395,30 @@ def run (ck : Check) : IO Unit := do
       let k := keys tb
       (k.splitOn "a fix all").length > 1 && (k.splitOn "F fit").length > 1 &&
         (k.splitOn "q depth").length > 1) (keys .check)
+  -- the slot table the rules read: what `get` gives, on every slot of every named theme and of a
+  -- spec that lists a slot twice (the first wins); and the declared pairs as `get` makes them
+  let twice : ThemeSpec := { ThemeSpec.darkPlus with
+    styles := #[(.editor, { fg := .rgb 1 2 3 }), (.editor, { fg := .rgb 4 5 6 })] ++
+      ThemeSpec.darkPlus.styles }
+  let specs := ThemeFollow.named.push twice
+  let badT := specs.filter fun sp =>
+    let t := sp.table
+    !(ThemeSlot.all.all fun sl => ThemeSpec.Table.get t sl == sp.get sl)
+  ck "theme rules: the slot table gives each slot's style as `get` does, the first one listed"
+    badT.isEmpty s!"{badT.map (·.name)}"
+  let refPairs (sp : ThemeSpec) : Array ThemeRules.Pair :=
+    ThemeSlot.all.flatMap fun sl =>
+      if !sl.paints.usesFg then #[] else
+      match ThemeRules.drawnFg? sp sl with
+      | none => #[]
+      | some f => (ThemeRules.drawnOn (fun su => (sp.get su).bg) sl).toArray.filterMap fun su =>
+        (ThemeRules.rgbOf? (sp.get su).bg).map fun b =>
+          { fg := sl, surface := su, ratio := Ideil.Core.Color.contrast f b,
+            target := ThemeRules.target sl false }
+  let badP := specs.filter fun sp =>
+    toString (repr (ThemeRules.declaredPairs sp)) != toString (repr (refPairs sp))
+  ck "theme rules: the declared pairs read from the table are those read through `get`"
+    badP.isEmpty s!"{badP.map (·.name)}"
 
 /-- Every check that probes scenes (`IDEIL_TH_ONLY=1`, `IDEIL_TH7_ONLY=1`). -/
 def runAll (ck : Check) : IO Unit := do

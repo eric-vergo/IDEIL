@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import VersoManual
 import Manual.Meta
+import Ideil.UI.EngineBridge.Requests
 import IdeilGui.Loop
 import IdeilGui.Raylib
 import IdeilGui.Stub
@@ -80,7 +81,8 @@ window points for the pixel chrome, the web views and the title bar (the backend
 backing scale), and `0xRRGGBBAA` for colours.
 
 Two backends implement the record. {name}`IdeilGui.Raylib.backend` is the app's window: Lean
-bindings (`@[extern]`) to the C and Objective-C files under `c/`, each documented with its exports
+bindings (`@[extern]`) to the C and Objective-C files under {file}`c/`, each documented with its
+exports
 in {ref "non-lean-surface"}[Non-Lean Surface]. {name}`IdeilGui.Stub.backend` is the tests': no
 window and no native code, every drawing call appended to a log as a line of text, every input
 call reading what the test put in its refs ({ref "arch-gui-testing"}[Testing the GUI]). Only the
@@ -94,7 +96,8 @@ tag := "arch-gui-threads"
 
 Cocoa, and so raylib and GLFW, must run on the process's main thread, while Lean's runtime runs the
 Lean `main` on a thread of its own. The app is linked with a C entry point
-(`c/ideil_gui_main.c`) that starts Lean's `main` on a second thread and keeps the main thread to
+({file}`c/ideil_gui_main.c`) that starts Lean's `main` on a second thread and keeps the main thread
+to
 serve *jobs*: every binding is called from the Lean thread, and a C function that touches raylib
 or AppKit runs that part as a job on the main thread and waits for it, so the calls stay in
 program order and the window system is only ever touched where it allows. A hand-off costs about
@@ -127,8 +130,10 @@ the command bar and the chrome, the theme, KaTeX's fonts as glyph faces), opens 
 the menu bar, installs the live-resize hook and repeats {name}`IdeilGui.step`, one iteration of
 the shared loop per frame:
 
-* the window system's event poll (`Backend.gatherInput`, raylib's `PollInputEvents` in
-  `c/ideil_gui_pace.c`): GLFW's callbacks fill the input queues, AppKit dispatches every queued
+* the window system's event poll ({name IdeilGui.Backend.gatherInput}`Backend.gatherInput`, raylib's
+  `PollInputEvents` in
+  {file}`c/ideil_gui_pace.c`): GLFW's callbacks fill the input queues, AppKit dispatches every
+  queued
   event (a web page's scroll goes to its view here) and a window resize draws live frames
   ({ref "arch-gui-resize"}[Live Resize]); the poll comes first so that the input that woke the
   idle wait is read, and drawn, in this step (after an idle wait that timed out the queue was
@@ -148,7 +153,8 @@ the shared loop per frame:
 
 `present` draws a frame only when something changed (a state change, a timed change due such as a
 toast expiring or a tooltip's delay, or the backend asking: {name}`IdeilGui.tickPlan`, a pure
-function); otherwise it waits in `Backend.idle` — on the main thread, for a Cocoa event or a
+function); otherwise it waits in {name IdeilGui.Backend.idle}`Backend.idle` — on the main thread,
+for a Cocoa event or a
 timeout — so an idle editor uses no CPU. The wait is 16 ms while input is recent and 200 ms
 otherwise; input ends it at once, and the next step's poll takes the event: a frame follows only if
 the event changed something, so a web page's scroll or a wake-up draws nothing. An open web
@@ -160,24 +166,32 @@ elaboration does not keep the app drawing at the display's rate; and such a fram
 the one shown ({name}`IdeilGui.sameShown`, {name}`IdeilGui.sameScreen`: an engine update that only
 the hidden status bar would show) is not drawn at all, so an idle window with a checked file draws
 no frames. A frame that work outside the screen comparison asked for is always drawn: a formula's
-mask filled in the background is stored by the frame that draws it (`Shell.framePending`,
-`TickIn.pending`); every other producer of a later frame either changes the state the screen is
+mask filled in the background is stored by the frame that draws it
+({name Ideil.UI.Shell.framePending}`Shell.framePending`,
+{name IdeilGui.TickIn.pending}`TickIn.pending`); every other producer of a later frame either
+changes the state the screen is
 made from or forgets the shown frame. An engine answer that brings new
 goals or workspace symbols is never held by that pacing: the bridge wakes the loop when it marks
-the answer finished (`EngineBridge.answerWake`, `answerWoke`; `Raylib.rlWake`, through
-`ideil_gui_wake_loop`), and the frame that shows it is an answer's frame (`Shell.answerFrame`,
-`TickIn.answer`). Before a frame, `present` sends
+the answer finished ({name Ideil.UI.EngineBridge.answerWake}`EngineBridge.answerWake`, `answerWoke`;
+{name IdeilGui.Raylib.rlWake}`Raylib.rlWake`, through
+{cfun}`ideil_gui_wake_loop`), and the frame that shows it is an answer's frame
+({name Ideil.UI.Shell.answerFrame}`Shell.answerFrame`,
+{name IdeilGui.TickIn.answer}`TickIn.answer`). Before a frame, `present` sends
 what changed of the window's title, appearance (light or dark, from the theme), palette and pointer
 shape; it builds the frame's hit map, composes the screen ({name}`IdeilGui.screenOf`, the
-window's pure frame `Draw.frame`: the cells, the pixel chrome with the theme designer's preview
+window's pure frame {name Ideil.UI.Draw.frame}`Draw.frame`: the cells, the pixel chrome with the
+theme designer's preview
 embedded, a tooltip), draws it, records it for the scripted runs' probes (in the test build only:
-`IdeilGui.Probe`
-keeps presented frames only when `Probe.wanted`; the product keeps none), and makes the native web
+{api}`IdeilGui.Probe`
+keeps presented frames only when {name IdeilGui.Probe.wanted}`Probe.wanted`; the product keeps
+none), and makes the native web
 views follow ({ref "arch-gui-web"}[Web Tabs]).
 
-The frame ends in `c/ideil_gui_trace.c`, which does raylib's `EndDrawing` in its steps, less the
+The frame ends in {file}`c/ideil_gui_trace.c`, which does raylib's `EndDrawing` in its steps, less
+the
 event poll (the next step's first call): flush the GL batch, swap, then wait to the display's pace
-(`c/ideil_gui_pace.c`). Frames that follow each other end on a grid one refresh interval apart: the
+({file}`c/ideil_gui_pace.c`). Frames that follow each other end on a grid one refresh interval
+apart: the
 interval is the refresh rate of the display the window is on, from GLFW (120 Hz on a 120 Hz or
 ProMotion display, 60 on a 60 Hz one), asked again on the first frame half a second after the last
 query, so a window moved to another display takes its rate; `IDEIL_GUI_REFRESH=<hz>` fixes it for
@@ -191,30 +205,38 @@ drawn frame logs an `ft` line ({name}`IdeilGui.FrameTrace.line`: its step's star
 wake, the Lean side's end and the backend's, the layout as drawn, the wheel events, the editor's
 scroll position `sp`, the scrolled pane's `lp` (the panes and lists that scroll by points, the
 OUTLINE section, the Key Reference and the scratchpad included; for a panel list, display rows,
-`PxScroll.listWindow`), the editor groups' width `gw` in points and `why`, what asked for the
+{name Ideil.UI.PxScroll.listWindow}`PxScroll.listWindow`), the editor groups' width `gw` in points
+and `why`, what asked for the
 frame: the pacing flags and the causes the loop noted with {name}`Ideil.UI.noteCause`, an event's
 kind or the fields an engine update set), an `fi` line per idle wait (whether an event ended it or
 it timed out, so a trace counts the loop's wakes while it draws nothing) and the C side an `ftc`
 line (the work's end, the swap, the step's poll and the one before it, the arrival of the frame's
 first input at its GLFW callback, the pace) and an `fwh` line per scroll event; C and Lean read the
-same monotonic clock. `scripts/trace-stats.py` turns such a log into frame rates, input to swap,
+same monotonic clock. {file}`scripts/trace-stats.py` turns such a log into frame rates, input to
+swap,
 scroll distances, the layout's movement during a resize and the editor groups' width when the side
 bar first changes, the figures the Feel gates read (the line format is in the module docstring of
-`IdeilGui.FrameTrace`).
+{api}`IdeilGui.FrameTrace`).
 
-Scroll events reach the reducer one by one, each with its own size: `c/ideil_gui_mbtn.c` queues
+Scroll events reach the reducer one by one, each with its own size: {file}`c/ideil_gui_mbtn.c`
+queues
 every GLFW scroll callback with its offsets (in hundredths, `hund`, whose Lean model is
-`IdeilGui.Mouse.wheelHund`: a NaN offset is no step), `IdeilGui.Mouse.decode` makes one mouse event
+{name}`IdeilGui.Mouse.wheelHund`: a NaN offset is no step), {name}`IdeilGui.Mouse.decode` makes one
+mouse event
 of each
-(an event over both axes on its larger axis, the other kept as `Mouse.cross`), `Ideil.UI.update`
+(an event over both axes on its larger axis, the other kept as
+{name Ideil.Term.Mouse.cross}`Mouse.cross`), `Ideil.UI.update`
 gives it to the wheel's notch-or-trackpad classifier first, and every scrollable surface turns it
-into rows through `State.wheelRows` (`Ideil.UI.Wheel`: VS Code's 50 points a notch, a
+into rows through {name Ideil.UI.State.wheelRows}`State.wheelRows` ({api}`Ideil.UI.Wheel`: VS Code's
+50 points a notch, a
 trackpad delta at 1.25 points a point, Option × 5, the remainder carried to the next event; a
 text tab by whole points, {ref "arch-ui-pixel-scroll"}[Pixel Scrolling]). A
 wheel over the editor group without the focus is handled on the swapped groups
-(`State.swapped`) and the groups swap back, so that group scrolls while the focus, the popups and
+({name Ideil.UI.State.swapped}`State.swapped`) and the groups swap back, so that group scrolls while
+the focus, the popups and
 the focused group's caret and selection stay. The test hook
-`c/ideil_gui_wheelinj.c` feeds `IDEIL_GUI_INJECT`'s `wheel` lines into GLFW's own scroll input, so
+{file}`c/ideil_gui_wheelinj.c` feeds {env}`IDEIL_GUI_INJECT`'s `wheel` lines into GLFW's own scroll
+input, so
 hidden instances exercise the same path.
 
 # Live Resize
@@ -241,14 +263,16 @@ its frame at the new size, repainting everything. A nested resize during a live 
 The same path serves AppKit's other resizes: the zoom animation (Window > Zoom, the title row's
 double click, the green button) and entering and leaving full screen. A menu item chosen through
 Accessibility, as the menu bar's own items can be, is performed where the run loop next runs,
-mostly in the idle wait (`Backend.idle`), so the idle wait serves live frames as the poll does,
+mostly in the idle wait ({name IdeilGui.Backend.idle}`Backend.idle`), so the idle wait serves live
+frames as the poll does,
 with the state last drawn. `IDEIL_GUI_LIVE=off` restores the old behaviour.
 
 A live frame is not swapped. A swap of the GL view's surface reaches the screen at once, while
 AppKit shows the window's new size with its Core Animation transaction one to three refreshes later,
 and the GL view's layer scales whatever does not fit: that was the resize flicker (text that jumped,
 stretched and sharpened, pane edges that jittered, in four frames of five). Instead
-`c/ideil_gui_livelayer.m` copies the composed frame into an IOSurface and makes it the contents of a
+{file}`c/ideil_gui_livelayer.m` copies the composed frame into an IOSurface and makes it the
+contents of a
 layer over the GL view's own contents and under the web views, inside the transaction that carries
 the window's new size, so the frame and the size reach the screen together; the layer is pinned to
 the top-left, so a mismatch could only crop, never scale. The window server shows a surface's pixels
@@ -259,7 +283,7 @@ layer's contents as premultiplied over what lies below, which drew text and icon
 layer was shown; the GL surface itself is opaque. Once the loop has swapped a frame
 after the resize and it is on screen, the layer and its surfaces go and the GL view shows the loop's
 frames again. `IDEIL_GUI_LIVE=swap` swaps live frames as before (the control the flicker check
-compares with). The measurements are in `docs/qa/round8/flicker/RESULT.md`.
+compares with). The measurements are in {file}`docs/qa/round8/flicker/RESULT.md`.
 
 AppKit sets the next size only when the live frame returns, so the frame's cost is the resize's
 pace: to follow the pointer at the display's refresh (16.7 ms at 60 Hz, 8.3 ms at 120 Hz) a live
@@ -277,10 +301,11 @@ tag := "arch-gui-launch"
 %%%
 
 {api}`IdeilGui.Entry` is the executable's body: the engine, kernel route and checker chosen as in
-the terminal editor, the editor font from `IDEIL_GUI_FONT`, the loop over the raylib backend wrapped
+the terminal editor, the editor font from {env}`IDEIL_GUI_FONT`, the loop over the raylib backend
+wrapped
 by the script runner. Two roots run it. {api}`IdeilGui.ProductMain` is the product, the app as
 shipped (`ideil-gui-product`): it honours no test hook and links none of the C test objects, but
-`c/ideil_gui_nohooks.c` in their place. {api}`IdeilGui.Main` is the test build the suites run
+{file}`c/ideil_gui_nohooks.c` in their place. {api}`IdeilGui.Main` is the test build the suites run
 (`ideil-gui`): it installs the test hooks first (`install` of {api}`Ideil.Rt.TestBuild`), so step
 scripts, injected input, shots, a timed close and background instances work, and its title ends
 with "test mode" while one is set. Every hook is read through {name}`Ideil.Rt.TestHooks.get`,
@@ -289,23 +314,27 @@ so the product's binary does not contain them. Started as `ideil-gui --viewer <u
 web view, which the terminal editor uses to show a site
 ({ref "arch-sites-viewer"}[The Viewer for the Terminal Editor]).
 
-Before any Lean code, the app's start-up code (`c/ideil_gui_cocoa.m`) receives the documents macOS
+Before any Lean code, the app's start-up code ({file}`c/ideil_gui_cocoa.m`) receives the documents
+macOS
 opens it with and puts IDEiL's own toolchain's `bin` on `PATH` when that toolchain is installed (so
 the bundled kernel checkers and the tools find their Lean); it runs nothing to find it, and in
 particular never runs elan in the opened folder. Documents sent to the running app later
 (`open -a IDEiL x`, a drop on the Dock icon, *Open With*) are queued by the native side and arrive
-as `AppMsg.openPaths`. With `IDEIL_GUI_TRACE=1` the launch logs its phases, from `main` to the first
+as {name Ideil.UI.AppMsg.openPaths}`AppMsg.openPaths`. With `IDEIL_GUI_TRACE=1` the launch logs its
+phases, from `main` to the first
 frame.
 
-`IDEiL.app` is assembled by `scripts/bundle-app.sh` (the product by default; `--flavour test` the
+`IDEiL.app` is assembled by {file}`scripts/bundle-app.sh` (the product by default; `--flavour test`
+the
 test build, into `dist/test/`): the executable, the icon and the Welcome
 page's logo, the Codicons font, the Credits, KaTeX's fonts for the formulas, the built manual for
 *Help: Documentation*, and the app's own Lean source with a manifest
 ({ref "own-source"}[Reading IDEiL's Own Source]). The bundle's identity is stamped into the
 Credits and the manual's pages, and the script checks that every resource is in place and that a
-product bundle holds no test hook (`scripts/product-check.sh`).
+product bundle holds no test hook ({file}`scripts/product-check.sh`).
 
-Every bundle carries two build manifests in `Contents/Resources` (`scripts/build-manifest.py`):
+Every bundle carries two build manifests in `Contents/Resources`
+({file}`scripts/build-manifest.py`):
 `BUILD-INPUTS.json` names what went into the build (the flavour, product or test; the commit,
 tree and dirty flag; the hash of the shipped source; the Lean toolchain and hashes of its key
 files; the vendored dependencies; raylib; the C compiler, the linkers and the SDK; the build
@@ -315,7 +344,7 @@ slot reset) so that the hashes hold before and after stamping and signing, and t
 tree hash. The script refuses a bundle whose binaries hold a `/Users/` path other than the Lean
 toolchain's own, and points the bundled manual's *Source* links at the commit the app was built
 from (`main` when the tree had uncommitted changes). The GUI builds only against the raylib that
-`lakefile.lean` pins by version and hash (`raylibPin`).
+{file}`lakefile.lean` pins by version and hash (`raylibPin`).
 
 *Help: Verify This Build* ({ref "verify-this-build"}[Verify This Build]) checks the running app
 against these manifests in Lean, by the same rules as `scripts/build-manifest.py check`
@@ -329,7 +358,8 @@ slot found with the C library's `memmem` and hashed with CommonCrypto through
 {file}`c/ideil_rtcheck.c`); the result is grouped (source, build record, programs, other files,
 manual, terminal editor, signature) with every problem kept for the printed form. The shell runs it
 as a job on its own thread with progress at most every 100 ms and a cancel flag checked between
-files (`AppJob.verifyBuild`, `verifyCancel`); the reducer's side, a dialog that shows the progress
+files ({name Ideil.UI.AppJob.verifyBuild}`AppJob.verifyBuild`, `verifyCancel`); the reducer's side,
+a dialog that shows the progress
 and then the report, is {api}`Ideil.UI.RunVerify`, and the report's types and text, shared with
 `ideil --verify-build`, are {api}`Ideil.UI.VerifyBuild`. The Lean toolchain's runtime libraries are
 not in the bundle and not part of this check: the engine checks them when it starts

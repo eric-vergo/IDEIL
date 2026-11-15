@@ -726,15 +726,24 @@ def drawnOn (bgOf : ThemeSlot → Color) (sl : ThemeSlot) : List ThemeSlot :=
       (if bgOf sl == .default then rest else [su]) else su :: rest
   | [] => []
 
+/-- `drawnFg?` read from the spec's `ThemeSpec.table` (the same colour). -/
+private def drawnFgIn? (t : Array Style) (sl : ThemeSlot) : Option Rgb :=
+  match rgbOf? (ThemeSpec.Table.get t sl).fg with
+  | some c => some c
+  | none => if (ThemeSpec.Table.get t sl).fg == .default then
+      rgbOf? (ThemeSpec.Table.get t .editor).fg else none
+
 /-- Every declared pair of a spec: each slot that draws a foreground, against each surface it is
-drawn on (`drawnOn`) whose background is an explicit colour. -/
+drawn on (`drawnOn`) whose background is an explicit colour. The slots' styles are read from the
+spec's `ThemeSpec.table`, built once, not looked up by a scan each. -/
 def declaredPairs (sp : ThemeSpec) (high : Bool := false) : Array Pair :=
+  let t := sp.table
   ThemeSlot.all.flatMap fun sl =>
     if !sl.paints.usesFg then #[] else
-    match drawnFg? sp sl with
+    match drawnFgIn? t sl with
     | none => #[]
-    | some f => (drawnOn (fun su => (sp.get su).bg) sl).toArray.filterMap fun su =>
-      (rgbOf? (sp.get su).bg).map fun b =>
+    | some f => (drawnOn (fun su => (ThemeSpec.Table.get t su).bg) sl).toArray.filterMap fun su =>
+      (rgbOf? (ThemeSpec.Table.get t su).bg).map fun b =>
         { fg := sl, surface := su, ratio := Ideil.Core.Color.contrast f b,
           target := target sl high }
 

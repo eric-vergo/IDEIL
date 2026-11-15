@@ -83,7 +83,7 @@ def isIdChar (c : Char) : Bool := Buffer.isWordChar c
 from the cursor. -/
 def prefixStartAt (b : Buffer) (p : Pos) : Pos :=
   let a := p.col - min p.col Buffer.wordWindow
-  let before := (Text.window (b.getLine p.line) a (p.col - a)).toSlice
+  let before := (Text.window (b.getLine p.line) a (p.col - a) b.hint).toSlice
   ⟨p.line, p.col - (before.takeEndWhile isIdChar).copy.length⟩
 
 /-- The text between `start` and the cursor, when it is a (possibly empty) identifier component
@@ -91,7 +91,7 @@ on the cursor's line; `none` when the cursor left it. -/
 def prefixOf (b : Buffer) (start : Pos) : Option String :=
   let p := b.cur
   if p.line != start.line || p.col < start.col then none else
-  let pre := Text.window (b.getLine p.line) start.col (p.col - start.col)
+  let pre := Text.window (b.getLine p.line) start.col (p.col - start.col) b.hint
   if pre.all isIdChar then some pre else none
 
 /-- Items matching `pre`: label prefix matches (ignoring case) first, then other fuzzy

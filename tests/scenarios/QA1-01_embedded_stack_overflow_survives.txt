@@ -4,6 +4,7 @@ env IDEIL_ENGINE=embedded
 # WP2-C: the #eval guard default is now `warn` (stay embedded, where this overflow aborts the
 # process); the survival this scenario checks is the `external` routing, so it asks for it
 env IDEIL_EVAL_GUARD=external
+quiet_crash
 timeout 60
 copy $FIXTURES/faults/deep_recursion.lean $TMP/deep.lean
 open $TMP/deep.lean 100x24

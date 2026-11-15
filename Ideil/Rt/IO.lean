@@ -117,7 +117,8 @@ for stream `i`: this process's own, inherited as itself; no other descriptor rea
 its class `qos` (`SpawnQos.code`) and its process group `pg` (`0`: this process's, `1`: a new
 group led by the child, else the existing group `pg`); the pid. Every signal starts at its
 default action and none is blocked; under a terminal's crash reporter the child's crash exception
-ports are reset (module docstring). -/
+ports are reset (module docstring), unless `qos` has bit 8 set (`0x100`, the test build's
+`keepCrashPorts`: an inherited handler stays). -/
 @[extern "ideil_sys_spawn"] opaque sysSpawn (argv envp : @& Array String) (cwd : @& String)
     (f0 f1 f2 qos : UInt32) (pg : UInt64) : IO UInt64
 /-- The C binding of `waitpid`: 0 while the child runs, else 1 plus its exit status (128 + signal
@@ -696,8 +697,10 @@ def spawn (a : SpawnArgs) : IO Child := do
         guard.set (some g)
         pure g
       else pure 0
+    -- the test build's `keepCrashPorts`: an inherited crash handler stays (bit 8 of the class)
+    let keep : UInt32 := if ← TestHooks.flag .keepCrashPorts then 0x100 else 0
     let pid ← sysSpawn (#[a.cmd] ++ a.args) env cwd childFds[0]! childFds[1]! childFds[2]!
-      a.qos.code pg
+      (a.qos.code ||| keep) pg
     -- the child has its copies: only the parent's ends stay open here
     for f in ← opened.get do
       unless parent.contains (some f) do f.close

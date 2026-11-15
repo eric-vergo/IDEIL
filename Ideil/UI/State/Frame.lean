@@ -162,7 +162,7 @@ def prepareFrameGroup (s : State) : State :=
       | none => sp
     let key := some (hl.gen, cur)
     let (bracket?, bracketKey) := if hl.bracketKey == key then (hl.bracket?, key)
-      else (Ideil.Edit.Brackets.matchAt lines hl.startOfLean cur, key)
+      else (Ideil.Edit.Brackets.matchAt lines hl.startOfLean cur d.buf.hint, key)
     -- math preview: the spans of the lines lexed above
     let kind := if s.mathPreview && d.kind == .text then
         Ideil.Lang.MathScan.DocLang.ofLang d.lang

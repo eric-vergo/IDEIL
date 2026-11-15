@@ -139,4 +139,4 @@ green button, or {menu}[View ▸ Enter Full Screen]) works as in
 any app.
 
 The app draws with the GPU at the display's resolution; the editor text is Menlo (or the font
-`IDEIL_GUI_FONT` names), the rest of the window the system's UI font, as in VS Code.
+{env}`IDEIL_GUI_FONT` names), the rest of the window the system's UI font, as in VS Code.

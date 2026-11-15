@@ -29,9 +29,9 @@ open LeanTests.Support (Check)
 def quietShell (s : State) (now : Nat) : Shell :=
   { st := s, lastPoll := now, diskCheckFor := (s.active, s.doc.path.toString), diskCheckAt := now }
 
-/-- Waits (real time, 5 s at most) until no workspace symbol search runs. -/
+/-- Waits (real time, 20 s at most: a loaded machine) until no workspace symbol search runs. -/
 def settle (br : Bridge) : IO Unit := do
-  for _ in [0:5000] do
+  for _ in [0:20000] do
     if !(← br.sh.wsBusy.get) then return
     IO.sleep 1
 
@@ -95,9 +95,10 @@ def run (check : Check) : IO Unit := do
     let (sa, _) := sh2.st.update (.key (.char 'o'))
     let (sa, _) := sa.update (.tick (now + 400))
     let sh3 ← afterTick (EngineBridge.hooks br) {} { sh2 with st := sa } (pollMs := 100000)
-    -- the task has reached the engine (it waits there for the gate)
-    for _ in [0:5000] do
-      if (← asked.get).size ≥ 2 then break
+    -- the task has reached the engine with "fo" (it waits there for the gate); `asked` already
+    -- holds the opening's empty query and "f", so the wait is for "fo" itself, not a count
+    for _ in [0:20000] do
+      if (← asked.get).contains "fo" then break
       IO.sleep 1
     let (sb, _) := sh3.st.update (.key (.char 'x'))
     let (sb, _) := sb.update (.tick (now + 600))

@@ -190,8 +190,9 @@ tag := "blueprint-stats-sections"
   `README.md` (the blueprint's title when the README has no heading). Its licence: the licence
   file at the project's root, named by its SPDX identifier when the text is one the generator
   knows (`Apache-2.0` for Rokicki's constant), or *No license file*. The Lean version from
-  `lean-toolchain`. The packages the project requires directly, each with the revision its
-  lakefile asks for and the commit `lake-manifest.json` locks (`mathlib v4.35.0 · 56a0058`). The
+  {file}`lean-toolchain`. The packages the project requires directly, each with the revision its
+  lakefile asks for and the commit {file}`lake-manifest.json` locks (`mathlib v4.35.0 · 56a0058`).
+  The
   links of the site's sidebar, such as the repository.
 
 : Headline result
@@ -328,7 +329,7 @@ The page has no git data at all: no commits, contributors, dates or activity. It
 relative to the project's root, so two builds of the same files give the same page, which IDEiL's
 builds rely on: they run `vbp build --reproducible`, which also leaves the build time and the git
 metadata out of the rest of the site. The revisions in the identity come from
-`lake-manifest.json`, a file of the project, not from git.
+{file}`lake-manifest.json`, a file of the project, not from git.
 
 ## When the Numbers Change
 %%%
@@ -452,7 +453,8 @@ beside the declarations it was drawn from. Generating it reads the project's bui
 project's code, so like the site of a Verso blueprint it is generated and shown only in a folder you
 trust ({ref "workspace-trust"}[Workspace Trust]); in restricted mode {cmd}[Blueprint: Open] opens
 the trust prompt first. The generator is the verso-blueprint fork's `vbp` (its `code-site`
-command), and the app ships one: IDEiL uses the one named by `IDEIL_BLUEPRINT_GENERATOR`, else its
+command), and the app ships one: IDEiL uses the one named by {env}`IDEIL_BLUEPRINT_GENERATOR`, else
+its
 own, else the project's own VersoBlueprint build; without one the message line says so. The app's
 generator runs on the Lean toolchain IDEiL itself uses (4.35.0) once that toolchain's runtime
 passed the check the engine worker makes; when it does not, the message line says what is wrong.
@@ -482,7 +484,8 @@ that exists is ever replaced):
   written."; the dependency graph and the summary pages. Private declarations are left out, and so
   is a module whose name cannot be written in an `import` line (the folder's `README.md` lists it);
 - its own Lake package: `lakefile.toml` requires the project by path and the verso-blueprint,
-  verso and subverso forks at the revisions IDEiL's generator is built from; `lake-manifest.json`
+  verso and subverso forks at the revisions IDEiL's generator is built from;
+  {file}`lake-manifest.json`
   takes the project's own dependencies (Mathlib and the rest) from where the project keeps them, so
   building the blueprint reuses the project's build; `BlueprintMain.lean`, which `lake exe vbp
   build` runs.
@@ -525,7 +528,8 @@ its address, so you always see where an outside page comes from. The full toolba
   `/Dependency-Graph/#node=…`, with its escapes decoded (`/It's ü dir/` rather than
   `/It%27s%20%C3%BC%20dir/`; the query after `?` is left as it is, and so is a part that would
   decode to an invisible control character or one that reverses the text's direction). The messages
-  (*Opening …*, *Cannot load …*, *Blueprint served at /*) name these pages the same way. Any other page shows its whole address (`https://…`,
+  (*Opening …*, *Cannot load …*, *Blueprint served at /*) name these pages the same way. Any other
+  page shows its whole address (`https://…`,
   `file:///…`). After a failed load it is shown with a warning sign, and reload tries again. *Open
   in Browser* always uses the page's full address.
 

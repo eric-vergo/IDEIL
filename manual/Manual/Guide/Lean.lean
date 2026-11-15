@@ -411,7 +411,7 @@ ask.
 {kbd}[Up] and {kbd}[Down] choose an item, {kbd}[Left] and {kbd}[Right] one of its buttons,
 {kbd}[Enter] presses it, {kbd}[Esc] closes the tab; in the app the pointer is a hand over the
 buttons, as on the Welcome page. The Library folder is
-`~/Library/Caches/ideil/library/` ({ref "caches"}[Caches]); `IDEIL_LIBRARY` moves it, and `off`
+`~/Library/Caches/ideil/library/` ({ref "caches"}[Caches]); {env}`IDEIL_LIBRARY` moves it, and `off`
 turns downloads off (the links still open).
 
 # The Sorry Tracker
@@ -566,13 +566,13 @@ Choose the engine with `IDEIL_ENGINE=supervised|embedded|external|off` in the en
 `--engine` on the command line (see {ref "environment"}[Environment Variables]); `off` opens files
 without Lean.
 
-Each project uses its own Lean version, the one its `lean-toolchain` file names, through elan,
+Each project uses its own Lean version, the one its {file}`lean-toolchain` file names, through elan,
 and Lake supplies the paths of the file's imports. The supervised and embedded engines run the
 Lean version IDEiL is built with (4.35.0); a project on another version is opened with the
 external engine running the project's `lean`, and IDEiL says so once ({ref "toolchains"}[Toolchains
 and Engines]). Two more rules choose the
 external engine for a file: a file longer than 10,000 lines, and (if you ask for it with
-`IDEIL_EVAL_GUARD=external`) a file with `#eval`. A `lean-toolchain` that does not name a
+`IDEIL_EVAL_GUARD=external`) a file with `#eval`. A {file}`lean-toolchain` that does not name a
 toolchain (more than one line, odd characters, or a name starting with `.` such as `..`) is
 reported, and IDEiL neither builds nor asks Lake anything in that project until it is fixed.
 
@@ -673,18 +673,22 @@ file is edited or the engine restarts: "Hover is off for this file until it is e
 engine restarts: it crashed the Lean v4.34.1 worker for this file". A server that stops reading
 what IDEiL sends it for 10 s is stopped and reported.
 
-A project whose `lean-toolchain` names a toolchain that is not installed is checked by IDEiL's own
+A project whose {file}`lean-toolchain` names a toolchain that is not installed is checked by IDEiL's
+own
 Lean 4.35.0 *outside the project*: imports from the project are not found and nothing of the
 project is built. The warning says so and how to install it: "toolchain v4.20.0 is not installed
 (install it with `elan toolchain install v4.20.0`; IDEiL does not install toolchains): IDEiL checks
 this file with its own Lean 4.35.0 outside the project, so imports from the project are not found
-and nothing of the project is built". An empty, malformed or unreadable `lean-toolchain` gets the
+and nothing of the project is built". An empty, malformed or unreadable {file}`lean-toolchain` gets
+the
 same warning with its reason first. elan's short forms (`v4.34.1`) and channels (`stable`: the
-newest installed release) in a project's own `lean-toolchain` work as in a terminal.
+newest installed release) in a project's own {file}`lean-toolchain` work as in a terminal.
 
-A Lake project without a `lean-toolchain` file uses the Lean version elan picks for its folder, as
+A Lake project without a {file}`lean-toolchain` file uses the Lean version elan picks for its
+folder, as
 `lake build` in a terminal and VS Code do: an override set with `elan override`, a
-`lean-toolchain` in a folder above it, else elan's default toolchain (the newest installed release
+{file}`lean-toolchain` in a folder above it, else elan's default toolchain (the newest installed
+release
 for `stable`). IDEiL only reads elan's settings; it never changes them and never downloads a
 toolchain. When that version is not 4.35.0 the project runs on its own Lean server as above, and the
 first message says the version came from elan; builds use the same version. When elan has no

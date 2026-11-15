@@ -4,6 +4,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import VersoManual
 import Manual.Meta
+import Ideil.UI.RunWebJump
+import Ideil.Project.Scaffold
 import Ideil.Project.Build
 import Ideil.Project.BlueprintCache
 import Ideil.Project.BlueprintAnchors
@@ -73,7 +75,8 @@ that one request and ends at the session's `vbp resident: done exit=… mode=…
 freshness, page reloads and Cancel are the same code for both. A session that ends — cancelled,
 crashed, or restarting itself after a lakefile change — is started again by the next request; a
 request for another workspace ends the previous session; an idle session ends after twenty minutes
-(`IDEIL_BLUEPRINT_RESIDENT_IDLE`), since it holds its chapters' environments in memory; quitting
+({env}`IDEIL_BLUEPRINT_RESIDENT_IDLE`), since it holds its chapters' environments in memory;
+quitting
 IDEiL closes its input, which ends it. While a chapter's source is the active document, IDEiL asks
 the session to *prepare* it ({name}`Ideil.Project.prepareResident`), so that the first edit of the
 chapter is fast too. A generator without `--resident` — an unmodified upstream verso-blueprint —
@@ -91,7 +94,8 @@ what a build writes ({name}`Ideil.Project.BlueprintCache.compute`):
 
 : Global inputs
 
-  `lean-toolchain`, `lake-manifest.json` (so every package revision, the generator's own included),
+  {file}`lean-toolchain`, {file}`lake-manifest.json` (so every package revision, the generator's own
+  included),
   `.lake/package-overrides.json`, the root lakefile and the lakefile of each path package, the
   generator flags IDEiL passes, and a format tag.
 
@@ -141,8 +145,9 @@ record (or for which there is no record) and is newer than every input was built
 is `fresh (adopted)`. Otherwise it is `stale`, with the chapters whose hash differs — or all of them
 when a global input, the generator or the document module changed — and a few words saying why. The
 records are JSON files in a cache directory, one per project, keyed on the project's real path
-(`IDEIL_BLUEPRINT_CACHE`; `off` keeps them in memory only, which the test executables use).
-`IDEIL_BLUEPRINT_TRACE` appends one line per check, build start and commit, with the verdict, the
+({env}`IDEIL_BLUEPRINT_CACHE`; `off` keeps them in memory only, which the test executables use).
+{env}`IDEIL_BLUEPRINT_TRACE` appends one line per check, build start and commit, with the verdict,
+the
 time and the number of files read, which the tests and the real-project checks assert on.
 `ideil --blueprint-status <folder>` prints the same verdict from the command line.
 
@@ -198,7 +203,9 @@ dependency, loopback only. {name}`Ideil.Project.Serve.listen` serves the files u
   in depth for the manual, the books, blueprint sites and generated sites: everything from the site
   itself; scripts from the site's files and, for an HTML page, the inline script elements of its
   head by their hashes ({name}`Ideil.Project.Serve.inlineScriptHashes`, which finds the head's end
-  with `Serve.headEndIn` and `Serve.endsTagName`; {name}`Ideil.Project.Serve.policyFor`), so an
+  with {name Ideil.Project.Serve.headEndIn}`Serve.headEndIn` and
+  {name Ideil.Project.Serve.endsTagName}`Serve.endsTagName`; {name}`Ideil.Project.Serve.policyFor`),
+  so an
   inline script in a page's body never runs, with WebAssembly allowed; no script in attributes, no
   plugins, no frames in or around the page, no form submissions, the base address fixed to the
   site. Every response also carries `X-Content-Type-Options: nosniff`, so a file is never run as
@@ -243,7 +250,7 @@ the path, below the system's range of ephemeral ports): a page's origin, and wit
 storage — a blueprint's light or dark choice, its sidebar — then survives a restart of IDEiL.
 
 {api}`Ideil.Project.Docs` finds the manual to serve ({name}`Ideil.Project.Docs.locate`):
-`IDEIL_DOCS`
+{env}`IDEIL_DOCS`
 (`off`, or a site directory), else the copy inside the app bundle, else the copy in an `IDEiL.app`
 beside the executable (the terminal `ideil` that the bundle script writes next to the app), else the
 source tree's build output, `manual/_out/html-multi`, else an installed app in `/Applications` or
@@ -263,9 +270,13 @@ every node with Lean references) and returns the page and the element's `id`. Fo
 an upstream verso-blueprint, whose pages carry no such attribute, it falls back to the site's
 manifest ({name}`Ideil.Project.BlueprintManifest.findNode`), whose entries know their declarations,
 page and anchor; the manifest is read tolerantly, for both of the schema versions in use. It is
-read pruned (`JsonCap.parsePruned`, `BlueprintManifest.readKeys`): only the members the lookups use
+read pruned ({name Ideil.Project.JsonCap.parsePruned}`JsonCap.parsePruned`,
+{name Ideil.Project.BlueprintManifest.readKeys}`BlueprintManifest.readKeys`): only the members the
+lookups use
 are built, the others stepped over, and the graph's node declarations of a page are kept per site
-(`BlueprintAnchors.graphNodeDeclsOf`, `graphDeclsCache`, from `BlueprintManifest.graphNodeDeclsIn`).
+({name Ideil.Project.BlueprintAnchors.graphNodeDeclsOf}`BlueprintAnchors.graphNodeDeclsOf`,
+`graphDeclsCache`, from
+{name Ideil.Project.BlueprintManifest.graphNodeDeclsIn}`BlueprintManifest.graphNodeDeclsIn`).
 
 ```lean (name := sitesAnchorEx)
 open Ideil.Project.BlueprintAnchors in
@@ -334,8 +345,9 @@ trusted to show and what it costs a build:
 
   The files at the root are read again (`refreshStats`), so an edit that no Lean module depends
   on reaches the page without rebuilding the generator: the README's heading and first paragraph,
-  the licence file and its SPDX guess, `lean-toolchain`, the locked revisions of
-  `lake-manifest.json`, and a scan of every `.lean` file under the root for its blank, comment and
+  the licence file and its SPDX guess, {file}`lean-toolchain`, the locked revisions of
+  {file}`lake-manifest.json`, and a scan of every `.lean` file under the root for its blank, comment
+  and
   code lines. A file is *imported* when its module is in the generator's environment, *compiled*
   when a library directory of the project holds its `.olean`, and in no build otherwise.
 
@@ -374,16 +386,18 @@ tag := "arch-sites-autobp"
 A project without a blueprint still has the data a blueprint is drawn from: its declarations, what
 they depend on and how far they are proved. {api}`Ideil.Project.AutoBlueprint` reads it from the
 project's build, without elaborating anything and without writing into the project
-(`docs/research/round7/AUTO-BLUEPRINT.md` §2; the choices and the data's schema are in the
+({file}`docs/research/round7/AUTO-BLUEPRINT.md` §2; the choices and the data's schema are in the
 decision records).
 
 *Where it runs.* Reading the declarations means importing the project's modules, which runs the
 project's `initialize` code, so it happens only for a folder the user trusts
 ({ref "arch-project-trust"}[Workspace Trust]: {name}`Ideil.Project.AutoBlueprint.run` checks
 {name}`Ideil.Project.Trust.forWorkspace` itself, and the shell's chokepoint refuses
-`AppJob.autoBlueprint` first) and never in the editor's process. For a project on IDEiL's toolchain
+{name Ideil.UI.AppJob.autoBlueprint}`AppJob.autoBlueprint` first) and never in the editor's process.
+For a project on IDEiL's toolchain
 it runs in an `ideil-engine --serve` worker started for that request alone, through the supervised
-engine's executable and the same spawn: the request `Req.autoBlueprint` is the one worker request
+engine's executable and the same spawn: the request
+{name Ideil.Engine.Protocol.Req.autoBlueprint}`Req.autoBlueprint` is the one worker request
 that is not an `Engine` field, answered through the handler `EngineMain` passes to
 {name}`Ideil.Engine.Worker.serve`, and the worker is shut down after the answer, so the imported
 environment (2–3 GB with Mathlib) never stays in a document's worker. The worker is the one a
@@ -414,7 +428,8 @@ skipped, and its solution is counted.
 
 *The cache.* One JSON file per module, keyed by the `.hash` files Lake writes beside the module's
 `.olean`, `.olean.server`, `.olean.private` and `.ilean`, under
-{api}`Ideil.Project.AutoBlueprintCache`'s directory (`IDEIL_AUTOBP`); a run reads only the modules
+{api}`Ideil.Project.AutoBlueprintCache`'s directory ({env}`IDEIL_AUTOBP`); a run reads only the
+modules
 whose key changed and starts no process when none did. `Blueprint: Extract from Code`
 ({api}`Ideil.UI.RunAutoBlueprint`) runs it from the editor and puts the counts on the message
 line; the generated site reads the cache.
@@ -438,11 +453,15 @@ workspace), and `run`, `check`, `generate` and the lookups of an existing site a
 ({name}`Ideil.Project.CodeSite.withGenerationLock`), so two generations of one project never run at
 once: the system gives the lock back when its holder ends, however it ends, and the holder is named
 in `generation.owner` ({name}`Ideil.Project.CodeSite.Owner`: process id, start time, program;
-`selfOwner`, `ownerOf?`, `Owner.alive`), so a generation that has to wait can say for whom. A busy
-lock is answered through `withGenerationLock`'s `onBusy` as `Result.busy?` and, in the editor,
-`AppMsg.codeSiteBusy`: the view waits (`CodeSiteView.waiting?`, `retryAt`, `genForce` kept for a
+`selfOwner`, `ownerOf?`, {name Ideil.Project.CodeSite.Owner.alive}`Owner.alive`), so a generation
+that has to wait can say for whom. A busy
+lock is answered through `withGenerationLock`'s `onBusy` as
+{name Ideil.Project.CodeSite.Result.busy?}`Result.busy?` and, in the editor,
+{name Ideil.UI.AppMsg.codeSiteBusy}`AppMsg.codeSiteBusy`: the view waits
+({name Ideil.UI.CodeSiteView.waiting?}`CodeSiteView.waiting?`, `retryAt`, `genForce` kept for a
 forced build) and Build: Cancel ends the wait. Names on the generated pages are shown with a word
-joiner after each `<` (`CodeSite.shownName`), so a declaration's name can never read as a tag, while
+joiner after each `<` ({name Ideil.Project.CodeSite.shownName}`CodeSite.shownName`), so a
+declaration's name can never read as a tag, while
 ids and `lean:` targets keep the real name. It builds the Comparator challenge first
 ({name}`Ideil.Project.CodeSite.buildChallenge`: `lake build` of its module, trusted folders only),
 then runs the extraction (trust first), writes the data in the fork's format beside the
@@ -467,16 +486,18 @@ escape every Markdown-active character of the prose, keep links only to web and 
 never put a `$` inside a formula (fuzz targets `tex-statement`, `attr-statement`, `html-statement`);
 the generator reads the Markdown with raw HTML as text and renders the formulas as Blueprint math
 after the prelude, so the graph's node view shows them too. `generator?` finds the generator through
-{api}`Ideil.Project.SiteGenerator`: in the test build `IDEIL_BLUEPRINT_GENERATOR`; else the
+{api}`Ideil.Project.SiteGenerator`: in the test build {env}`IDEIL_BLUEPRINT_GENERATOR`; else the
 generator shipped in the app; else the project's own VersoBlueprint build.
 
-The app's generator is built by the Lake package `generator/` (beside `manual/` and `proofs/`, so
+The app's generator is built by the Lake package {file}`generator/` (beside {file}`manual/` and
+{file}`proofs/`, so
 IDEiL's own library depends on no Verso): it requires verso-blueprint, verso and subverso from the
 owner's forks at the revisions its manifest pins, and links `vbp`'s objects, as Lake would link a
 plugin, into `libideil_vbp.dylib` against the toolchain's shared runtime.
-`scripts/generator-build.sh` fills its packages from checkouts already on the machine, offline,
+{file}`scripts/generator-build.sh` fills its packages from checkouts already on the machine,
+offline,
 leaving out of verso-slides' copy the reveal.js theme fonts that only slide decks use (Source Sans
-Pro stays), and `scripts/bundle-app.sh` puts the library in `Contents/Frameworks` and fails a
+Pro stays), and {file}`scripts/bundle-app.sh` puts the library in `Contents/Frameworks` and fails a
 bundle in which one of those fonts appears. It runs as the engine
 worker does ({ref "arch-engine"}[the shared-runtime worker]):
 `ideil-engine-rt <toolchain>/lib/lean …/libideil_vbp.dylib code-site …`, after IDEiL's own
@@ -486,10 +507,10 @@ A project on another toolchain still gets its site; its headline says "not compa
 reason, because the generator (on IDEiL's toolchain) cannot import that project's build.
 
 {cmd}[Blueprint: Create from Code] ({api}`Ideil.Project.Scaffold`, the command
-`Ideil.UI.RunScaffold`) writes a Verso blueprint from a generated site's data into a new folder
+{api}`Ideil.UI.RunScaffold`) writes a Verso blueprint from a generated site's data into a new folder
 beside the project's library, never into one that exists (the shell answers with a free name, which
 a dialog offers): its own Lake package requiring the project by path and the forks at the
-generator's pins (`Ideil.Project.Scaffold.generatorManifest`, the generator package's manifest
+generator's pins ({name}`Ideil.Project.Scaffold.generatorManifest`, the generator package's manifest
 compiled in), with the project's own dependencies as path entries into the project's packages
 folder, so that building it reuses the project's build. Every text from
 the project reaches the generated files only as a Lean string literal or as Verso inline text with
@@ -500,15 +521,17 @@ name and renamed into place, so a failure leaves nothing.
 
 The generator lays the dependency graph out while it builds the site when Graphviz's `dot` is on
 the `PATH` it inherits (an app run from the Finder puts the toolchain's, Homebrew's and
-`/usr/local`'s `bin` first), and otherwise leaves the layout to the page. `SiteGenerator.layoutNote`
+`/usr/local`'s `bin` first), and otherwise leaves the layout to the page.
+{name Ideil.Project.SiteGenerator.layoutNote}`SiteGenerator.layoutNote`
 ends the build message with which of the two happened (from the `PATH`, and the generator's own
 warning when its `dot` did not run); the message is shown once the site is open, in place of the
-opening message (`SiteOpen.note?`).
+opening message ({name Ideil.UI.SiteOpen.note?}`SiteOpen.note?`).
 
 {api}`Ideil.UI.RunCodeSite` takes Blueprint: Open, Build, Rebuild (force) and Reveal before the
 Verso blueprint's handlers when the workspace has none (no Verso blueprint detected, or the shell's
 check found that the detected one has no Verso generator), and Open Site Generated from
-Code in any workspace. The jobs are `AppJob.codeSite` (a `blueprint` effect: it imports the
+Code in any workspace. The jobs are {name Ideil.UI.AppJob.codeSite}`AppJob.codeSite` (a `blueprint`
+effect: it imports the
 project), `codeSiteCheck` (in process) and `serveCodeSite`, whose trust subject is the project, not
 the cache folder that holds the site; the server is the project's in-process one, so the web tab's
 toolbar, its `Lean` button and the `lean:` links work as on any site. Freshness follows the build:
@@ -517,7 +540,8 @@ project that is not a Lean file (a TeX statement, the README, the licence), two 
 last save; a stale site is regenerated in the background under the freshness banner, and its tabs
 reload in place. When a blueprint build or a
 regeneration ends, the site's web tabs also forget the page declarations they read
-(`State.webDeclsRefresh` in `Ideil.UI.RunWebJump`) and ask again: a rebuild can change only the
+({name Ideil.UI.State.webDeclsRefresh}`State.webDeclsRefresh` in {api}`Ideil.UI.RunWebJump`) and ask
+again: a rebuild can change only the
 manifest, from
 which a graph page's node declarations are read, so the toolbar's `Lean` would otherwise keep the
 old answer.
@@ -538,9 +562,10 @@ a viewer — `ideil-gui --viewer <url>`: one native window, one web view, no edi
 its standard output, and hands the lines it prints to the terminal editor's shell, one job per line.
 Each line is an event, `kind<TAB>id<TAB>arg`: `jump` for a Lean link (the terminal editor then opens
 the declaration), `closed` when the window closes. {name}`Ideil.Project.Viewer.available` decides
-whether a window can appear at all — `IDEIL_VIEWER` is not `off`, there is no `SSH_CONNECTION`,
+whether a window can appear at all — {env}`IDEIL_VIEWER` is not `off`, there is no `SSH_CONNECTION`,
 `launchctl managername` reports a GUI login session, and a binary exists (in the test build
-`IDEIL_GUI_BIN`; else beside the running executable, else the installed app) — and the caller falls
+{env}`IDEIL_GUI_BIN`; else beside the running executable, else the installed app) — and the caller
+falls
 back to the system browser otherwise. Help ▸ Documentation in the terminal editor takes the same
 path.
 
@@ -551,19 +576,21 @@ tag := "arch-sites-tests"
 
 The server is tested on its pure parts (request heads, paths, ranges, content types) and by running
 a real server against a temporary directory, including two keys at once and a second key that must
-not stop the first (`LeanTests/R6D1Help.lean`). `LeanTests/ServeHardening.lean` tests who may read
+not stop the first ({file}`LeanTests/R6D1Help.lean`). {file}`LeanTests/ServeHardening.lean` tests
+who may read
 through it: the checks of `Host`, `Origin` and the token, {name}`Ideil.Project.Serve.respond` over a
 model file system (a link out of the root refused and never read), and a real server with links to
 a file and to a directory outside its root, foreign headers, missing and wrong tokens, 32 idle
-connections and a silent one. The freshness logic (`LeanTests/B9Fresh.lean`) is
+connections and a silent one. The freshness logic ({file}`LeanTests/B9Fresh.lean`) is
 tested on its pure parts — every case of the verdict, the stale chapters, the changed pages — and
 on projects written to a temporary directory: the fingerprint is stable and reads nothing the second
 time, each class of input changes it while unrelated files do not, only the chapter that was edited
 is stale, a site built outside IDEiL is adopted, and records survive into a new process.
-`LeanTests/R6S5Resident.lean` drives a resident session through a fake `lake` that speaks its
+{file}`LeanTests/R6S5Resident.lean` drives a resident session through a fake `lake` that speaks its
 protocol: requests and their `done` lines, the `prepare` hint, a failing build, a session that
 restarts itself, Cancel, and a request for another workspace. The pty suite runs the
-blueprint flows end to end on a fixture project with a fake `lake` (`tests/fixtures/blueprint/`),
+blueprint flows end to end on a fixture project with a fake `lake`
+({file}`tests/fixtures/blueprint/`),
 and the GUI suites open sites in real web views; the flow `stats` of {file}`tests/gui/t1b.sh`
 opens each test project's Project Stats page from the site's left bar in IDEiL's web view and
 checks its numbers, the headline card or the hint, light and dark, and the link to the summary.
@@ -576,10 +603,11 @@ edit rebuilds through the resident session in a few seconds.
 The auto-blueprint is tested on a fixture project (`tests/fixtures/autobp`: a `sorry`, a theorem
 that depends on it, an axiom, `native_decide`, a private theorem, an edge only through an auxiliary
 lemma, a `module` file, two modules that declare one name), built in a temporary directory by
-`ideil-engine-test --auto-blueprint` (`LeanTests/AutoBlueprint.lean`): restricted mode starts
+`ideil-engine-test --auto-blueprint` ({file}`LeanTests/AutoBlueprint.lean`): restricted mode starts
 nothing; the worker's data is checked declaration by declaration; a second run reads no module and a
 rebuilt module alone is read again; under 4.34.1 and 4.36.0-rc2, when installed, the script route
-gives the same declarations. `LeanTests/AutoBlueprintUi.lean` checks the command, its trust prompt
+gives the same declarations. {file}`LeanTests/AutoBlueprintUi.lean` checks the command, its trust
+prompt
 and the shell's chokepoint.
 
 # The Bundled Books
@@ -592,7 +620,7 @@ Two Lean books are built with the same pipeline as the manual: the Lean Language
 4.34: the document is built on IDEiL's 4.35.0 toolchain, its examples on Lean 4.34.0, whose
 definitions match the text). Both are Apache-2.0 at repository level. Only the Reference is
 bundled: Theorem Proving in Lean has no revision for IDEiL's Lean version, so it stays a link of
-the Library until one exists, and nothing of it enters the app. `scripts/books-build.sh`
+the Library until one exists, and nothing of it enters the app. {file}`scripts/books-build.sh`
 fetches each pinned source once (a shallow clone, `--fetch`), builds a patched copy against the
 forks of verso and subverso that the manual pins, with their packages cloned from the manual's own
 build so that Lake fetches nothing, and generates the site. The patches make a site work offline
@@ -610,23 +638,31 @@ The code is the block's text without what Verso puts inside a block that is not 
 show only in IDEiL's web view: the page's style hides them unless the root element has
 `data-lean-links`, which the web view sets. A press on one puts the code into the Scratchpad's
 input with its newlines and keeps the focus where it was, raising no window (`RunWebJump`,
-`Jump.scratch`, `State.scratchFillFromPage`, `showScratchPanel`): the input is marked as a page's
-(`ScratchState.fromPage`, set by `setPageInput`; the panel's head row and the code's lines,
+{name Ideil.UI.RunWebJump.Jump.scratch}`Jump.scratch`,
+{name Ideil.UI.State.scratchFillFromPage}`State.scratchFillFromPage`, `showScratchPanel`): the input
+is marked as a page's
+({name Ideil.UI.ScratchState.fromPage}`ScratchState.fromPage`, set by `setPageInput`; the panel's
+head row and the code's lines,
 `pageRows`) until it is `edited`. The Scratchpad's Run button runs it after the last command of the
 Lean file in the other group, which it focuses (`scratchRun`), and Enter does not; a page's code
 gets no recovery copy (`copyPlan` skips it); a page cannot run code by itself.
 
 Which links act depends on where their page comes from ({name}`Ideil.UI.WebSource`, from the
-documentation server's base, the bundled books it serves, `SiteState.docsBooks` from
-`AppMsg.docsServed`, and the blueprint's or generated site's server): `WebSource.allows` lets
+documentation server's base, the bundled books it serves,
+{name Ideil.UI.SiteState.docsBooks}`SiteState.docsBooks` from
+{name Ideil.UI.AppMsg.docsServed}`AppMsg.docsServed`, and the blueprint's or generated site's
+server): {name Ideil.UI.WebSource.allows}`WebSource.allows` lets
 `lean:scratch/…` act only on the bundled books' pages, and `lean:decl`, `lean:source` and IDEiL's
 source links on IDEiL's own pages (the manual, the books, blueprint and generated sites); on an
-internet page or a file neither acts (`State.webLinkRefusal?`). A tab's link may come from the page
-shown or the one a navigation under way is going to (`WebTab.navTo`, `WebTab.loading`). Addresses
+internet page or a file neither acts ({name Ideil.UI.State.webLinkRefusal?}`State.webLinkRefusal?`).
+A tab's link may come from the page
+shown or the one a navigation under way is going to ({name Ideil.UI.WebTab.navTo}`WebTab.navTo`,
+{name Ideil.UI.WebTab.loading}`WebTab.loading`). Addresses
 are judged by `WebScheme`: `outsideOk` (http, https and mailto go to the system), `navOk` (what a
 page may load in the tab itself: http, https, `about:`, and from a local file another local file)
 and `verdict`. The native delegate reports every navigation to another origin and every new window
-as an `open`, which `State.webAskOutside` passes through the press gate and `WebScheme.verdict`; a
+as an `open`, which {name Ideil.UI.State.webAskOutside}`State.webAskOutside` passes through the
+press gate and {name Ideil.UI.WebScheme.verdict}`WebScheme.verdict`; a
 `mailto:` navigation goes the same way, and its `fail` changes nothing. The terminal editor's viewer
 window reports a press on a link as `jump\t1\t<link>\t<page>\t<next>` and reads its address from
 standard input with `--viewer -`.
@@ -637,13 +673,14 @@ standard input with `--viewer -`.
      manual/.lake/packages (forks of verso, subverso)
 ```
 
-`scripts/bundle-app.sh` runs the script for the Reference (a fresh site is not rebuilt, and no
+{file}`scripts/bundle-app.sh` runs the script for the Reference (a fresh site is not rebuilt, and no
 build touches the network) and copies the site into the bundle as
 `Contents/Resources/books/reference`, with the Library's catalogue as
 `Contents/Resources/library/catalogue.txt`. Help: Documentation
 serves the manual and the books from one server, {api}`Ideil.Project.Docs`'s
 {name}`Ideil.Project.Docs.sites`: the server's mounts ({name}`Ideil.Project.Serve.Site.mounts`)
-put the manual at `manual/` and each book at its id below the one path token, and the token's root
+put the manual at {file}`manual/` and each book at its id below the one path token, and the token's
+root
 is a page listing them ({name}`Ideil.Project.Docs.indexPage`: the manual, then under "Lean books
 (community)" each book with its authors, its licence as its files state it, the licence text and
 its source). Help: Documentation opens the manual itself ({name}`Ideil.UI.RunHelp.manualPage`);
@@ -655,7 +692,8 @@ manual and the books inside the web tab, while a link to any other site (the Ref
 into the tutorials, its source links) opens the browser as on every IDEiL site, so nothing in a
 bundled book needs the network. The books are found beside the manual
 ({name}`Ideil.Project.Docs.booksBeside`: the bundle's `books/`, the source tree's
-`.lake/books/site`) or in `IDEIL_BOOKS`; a stand-in manual (`IDEIL_DOCS`) comes alone, and without
+`.lake/books/site`) or in {env}`IDEIL_BOOKS`; a stand-in manual ({env}`IDEIL_DOCS`) comes alone, and
+without
 a book the manual is served alone, at the root. The Library's scan records which books are
 served ({name}`Ideil.UI.LibraryScan.books`), so the Reference's *Open* shows its page in the
 documentation's tab ({name}`Ideil.UI.State.helpDocsAt`) and a build without it says so.
@@ -672,7 +710,8 @@ tag := "arch-sites-library"
 %%%
 
 The Library page lists the books and games of a catalogue that ships with IDEiL
-(`mac/library/catalogue.txt`, read by {api}`Ideil.Project.Library` from the bundle's resources or
+({file}`mac/library/catalogue.txt`, read by {api}`Ideil.Project.Library` from the bundle's resources
+or
 the source tree; the test build may name another file, so that a test's book is a local `file://`
 repository). Its format and rules are pure ({api}`Ideil.UI.LibraryState`): one `[id]` per item, `key
 = value` lines with the title, the authors, the licence as the item's files state it, the source,
@@ -695,10 +734,12 @@ Each call has the guarded arguments of IDEiL's own git calls
 the source's protocol, no hooks, no submodules, symbolic links checked out as plain files, and the
 source and the ref after `--end-of-options`. The processes start at utility class, their progress
 lines go to the item's row, and Cancel ends git and every process it started. Every git call goes
-through `Git.guardedArgv` with the Library's runner (`Library.guardedGit`), so it is made only after
+through {name Ideil.Project.Git.guardedArgv}`Git.guardedArgv` with the Library's runner
+({name Ideil.Project.Library.guardedGit}`Library.guardedGit`), so it is made only after
 the repository's filter drivers were read. Only a complete fetch replaces anything: the partial
 folder is renamed into place; Update first moves the old copy to the Trash (or deletes it with
-`IDEIL_TRASH=off`, which its dialog then says, `Library.updateDialog`'s `trash`) and drops its trust
+`IDEIL_TRASH=off`, which its dialog then says,
+{name Ideil.UI.Library.updateDialog}`Library.updateDialog`'s `trash`) and drops its trust
 record only after the copy has gone (`trustRecorded`). Remove (`removeDialog`) does the same with
 the folder. A partial folder `.<id>.partial-<digits>` (`partialId?`) holds an owner file
 (`.git/ideil-library-owner`, the fetching process); `running` lists the fetches of this process,
@@ -709,11 +750,15 @@ The record a download leaves (`ideil-library`) and the catalogue are read as unt
 {name}`Ideil.Project.Library.recordSafe` keeps only values within their rules
 (`recordValueOk`: at most 256 characters, no control, bidirectional or invisible character, the
 first line of a key counting; `commitOk`: 40 lowercase hexadecimal digits), when the record is
-written and when it is read; `lean-toolchain` and the record are read with
-`Rt.IO.readControlText`. A catalogue that cannot be read is an error on the page
-(`Library.unreadableCatalogue`), a record that cannot be read a folder error
-(`LibraryScan.folderErrors`, `Library.installedScan`), and Update names the book's open tabs with
-unsaved changes (`Library.dirtyLine`, at most `dirtyShown` names).
+written and when it is read; {file}`lean-toolchain` and the record are read with
+{name Ideil.Rt.IO.readControlText}`Rt.IO.readControlText`. A catalogue that cannot be read is an
+error on the page
+({name Ideil.Project.Library.unreadableCatalogue}`Library.unreadableCatalogue`), a record that
+cannot be read a folder error
+({name Ideil.UI.LibraryScan.folderErrors}`LibraryScan.folderErrors`,
+{name Ideil.Project.Library.installedScan}`Library.installedScan`), and Update names the book's open
+tabs with
+unsaved changes ({name Ideil.UI.Library.dirtyLine}`Library.dirtyLine`, at most `dirtyShown` names).
 
 The downloaded folder is someone else's code, so the reducer ({api}`Ideil.UI.RunLibrary`) asks for
 its trust when a download ends and opens the trust prompt for exactly its subjects
@@ -726,7 +771,7 @@ its trust when a download ends and opens the trust prompt for exactly its subjec
                               nothing fetched                     trust check ─▶ trust prompt
 ```
 
-The folder is `IDEIL_LIBRARY`, else the rule of IDEiL's caches ({api}`Ideil.Project.CacheDir`);
+The folder is {env}`IDEIL_LIBRARY`, else the rule of IDEiL's caches ({api}`Ideil.Project.CacheDir`);
 the test harnesses set `IDEIL_LIBRARY=off` and the test executables switch it off, so no suite
 writes a user's Library.
 

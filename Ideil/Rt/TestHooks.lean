@@ -103,6 +103,10 @@ inductive Hook where
   /-- `on` or `off`: whether the status bar shows when the settings file does not say (the
   product hides it; the suites keep it on, so their frames keep the bar). -/
   | statusBar
+  /-- `1`: the children this process starts keep a crash handler they would inherit (a test's own,
+  which answers a crash it causes on purpose: no report, no dialog), instead of having it reset as
+  under a terminal's crash reporter (`Ideil.Rt.IO.spawn`). -/
+  | keepCrashPorts
 deriving BEq, Inhabited
 
 /-- Every hook, in declaration order. -/
@@ -111,7 +115,7 @@ def Hook.all : Array Hook :=
     .guiUnfocused, .guiInject, .guiBackground, .openUrl, .shell, .shellArgs, .guiTileShift,
     .guiSubptSample, .libraryCatalogue, .workerExe, .guiBin, .blueprintGenerator, .trust,
     .toolchain, .guiNoDialogs, .webTestUrl, .webExternal, .docsBase,
-    .goalsDelayMs, .statusBar]
+    .goalsDelayMs, .statusBar, .keepCrashPorts]
 
 /-- What a build reads its hooks through: the value of each hook and the variable names to keep
 out of the terminal panel's environment. -/

@@ -30,8 +30,8 @@ shortTitle := "Core.Buffer"
 `valid_delete`, `valid_deleteRange`, `valid_insertChar`, `valid_insertInline`,
 `valid_insertNewline`, `valid_insertText`, `valid_move`, `valid_ofString`, `valid_setCursor`;
 {ref "proved-IdeilProofs.Core.Undo"}[The undo history]: `redo_undo`, `undo_recordGrouped`;
-{ref "proved-IdeilProofs.Edit.Indent"}[The editor's Enter and Backspace]: `insertChar_backspace`,
-`insertNewline_backspace`, `insertNewline_eq`, `lineCount_insertNewline`;
+{ref "proved-IdeilProofs.Edit.Indent"}[The editor's Enter and Backspace]: `backspace_def`,
+`insertChar_backspace`, `insertNewline_backspace`, `insertNewline_eq`, `lineCount_insertNewline`;
 {ref "proved-IdeilProofs.UI.State.Layout"}[The editor's scroll position]: `scrollByPt_normal`
 
 {apiModule Ideil.Core.Buffer}

@@ -141,7 +141,7 @@ def occurrences (cs needle : Array Char) : Array Nat := Id.run do
 def EditorFrame.of (s : State) (top bot : Nat) : EditorFrame :=
   let selText? := s.selection?.bind fun (a, b) =>
     if a.line != b.line || b.col ≤ a.col || b.col - a.col > 200 then none else
-    let cs := (Text.window (s.buf.getLine a.line) a.col (b.col - a.col)).toList.toArray
+    let cs := (Text.window (s.buf.getLine a.line) a.col (b.col - a.col) s.buf.hint).toList.toArray
     if cs.all (fun c => c == ' ' || c == '\t') then none else some cs
   let hoverWord? := s.hover?.bind fun h =>
     if h.infoAt?.isSome then none else

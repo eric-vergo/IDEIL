@@ -164,13 +164,27 @@ def timingAttempt (name : String) (act : IO Unit) : IO (Array Held × Float × B
     timingLockHeld.set false
     if locked then releaseTimingLock
 
+/-- The load limit the running timing unit asked for (`capTimingLoad`), for this run of it only. -/
+initialize unitLoadCap : IO.Ref (Option Float) ← IO.mkRef none
+
+/-- Called by a timing unit whose times a lower load than the stage's limit already distorts (a
+step of a few milliseconds on a machine whose efficiency cores take work at moderate load): its
+failed checks measured above `load` are reported not comparable, as above the stage's limit. -/
+def capTimingLoad (load : Float) : IO Unit := unitLoadCap.set (some load)
+
 /-- A timing unit in the timing stage (`timingAttempt`): once more when a check failed above the
-load limit or without the lock, then its checks counted, or the failed ones reported not
-comparable when it failed again so. -/
+load limit (the stage's, or the lower one the unit asked for with `capTimingLoad`) or without the
+lock, then its checks counted, or the failed ones reported not comparable when it failed again
+so. -/
 def runTimingUnit (name : String) (act : IO Unit) : IO Unit := do
-  let maxLoad ← timingMaxLoad
-  let unfair (r : Array Held × Float × Bool) := r.2.1 > maxLoad || !r.2.2
+  unitLoadCap.set none
   let first ← timingAttempt name act
+  let stage ← timingMaxLoad
+  let maxLoad := match ← unitLoadCap.get with
+    | some c => min stage c
+    | none => stage
+  unitLoadCap.set none
+  let unfair (r : Array Held × Float × Bool) := r.2.1 > maxLoad || !r.2.2
   let (hs, load, locked) ← if first.1.any (!·.ok) && unfair first then timingAttempt name act
     else pure first
   for h in hs do

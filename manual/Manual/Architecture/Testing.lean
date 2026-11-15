@@ -4,8 +4,11 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import VersoManual
 import Manual.Meta
+import Ideil.Project.Tree
+import Ideil.Rt.IO
 
 open Verso.Genre Manual
+open Verso.Genre.Manual.InlineLean
 open IdeilManual
 
 #doc (Manual) "The Test System" =>
@@ -16,7 +19,8 @@ htmlSplit := .never
 
 IDEiL is tested in layers, from pure functions to the real app driven by a script, and its
 repository is held to a handful of *gates* — checks that fail the build of a release when a rule is
-broken, rather than documents that ask people to follow it. `scripts/qa.sh` runs all of them that
+broken, rather than documents that ask people to follow it. {file}`scripts/qa.sh` runs all of them
+that
 need no display (about eight minutes); the GUI suites run their windows as background instances,
 and only the few checks that need the visible screen or real input take a lock.
 
@@ -31,13 +35,13 @@ layers.
 tag := "arch-testing-layers"
 %%%
 
-: Unit — `ideil-test` (`LeanTests/Unit.lean`)
+: Unit — `ideil-test` ({file}`LeanTests/Unit.lean`)
 
   The core, the lexers, the terminal layer, the runtime's pty calls, the project services' pure
   parts and the reducer driven by keys: open, type, save, undo, find, the file tree, git, the diff,
   the terminal emulator against its fixtures.
 
-: Stub — `ideil-gui-test` (`LeanTests/Gui.lean` and the modules it runs)
+: Stub — `ideil-gui-test` ({file}`LeanTests/Gui.lean` and the modules it runs)
 
   The GUI shell's own loop on a *stub backend* ({api}`IdeilGui.Stub`), which records what would be
   drawn and lets the test inject input: the menus, mouse handling, dialogs, the pixel chrome, the
@@ -45,18 +49,18 @@ tag := "arch-testing-layers"
   stub runs the same code as the real app, and the scripted-GUI step language (below) runs on it
   too, so a script can be checked without a window.
 
-: Engine — `ideil-engine-test`, `tests/engine/run.sh`
+: Engine — `ideil-engine-test`, {file}`tests/engine/run.sh`
 
   The engines' pure helpers that need `Lean.*`, then the three engines against fixture files with
   expected outputs, and the supervised engine against the embedded one directly; the watchdog
   through `ideil-engine --watch` ({ref "arch-engine-tests"}[The Engines]).
 
-: Runtime, interpreter, kernel — `ideil-rt-test`, `ideil-interp-test`, `tests/kernel/run.sh`
+: Runtime, interpreter, kernel — `ideil-rt-test`, `ideil-interp-test`, {file}`tests/kernel/run.sh`
 
   File and process calls against the real system; the IR interpreter against Lean's own evaluator
   on a corpus of fifty programs; the kernel checks ({ref "arch-kernel-tests"}[Kernel Checks]).
 
-: Fuzz — `ideil-fuzz` (`LeanTests/FuzzMain.lean`, `LeanTests/Fuzz/`)
+: Fuzz — `ideil-fuzz` ({file}`LeanTests/FuzzMain.lean`, {file}`LeanTests/Fuzz/`)
 
   Random inputs for every parser and pure helper that reads text IDEiL did not write, each
   checked against an oracle; failing inputs are shrunk and kept as regression cases
@@ -65,11 +69,12 @@ tag := "arch-testing-layers"
 : Pty — `python3 -m unittest discover -s tests/pty`
 
   The real terminal editor `ideil`, run in a pseudo-terminal and read through the `pyte` terminal
-  model: 136 *scenarios* in `tests/scenarios/` and Python test modules for the flows that need more
+  model: 136 *scenarios* in {file}`tests/scenarios/` and Python test modules for the flows that need
+  more
   (projects and builds, blueprints, crashes and recovery, the engines in the editor, a Mathlib
   project when `IDEIL_MATHLIB_DIR` is set, a stress run).
 
-: Scripted GUI — `scripts/gui-smoke.sh`, `scripts/gui-regress.sh`
+: Scripted GUI — {file}`scripts/gui-smoke.sh`, {file}`scripts/gui-regress.sh`
 
   The real macOS app under a step script, with screenshots, assertions on the app's state, pixel
   checks and golden images.
@@ -99,11 +104,12 @@ key C-q
 wait_exit 0
 ```
 
-The runner (`tests/pty/harness_py.py`) gives each scenario its own temporary directory, a time
+The runner ({file}`tests/pty/harness_py.py`) gives each scenario its own temporary directory, a time
 limit, and the isolation variables. Scenarios are the regression tests of choice for a reported
 bug: the bug's steps become a file, and the file stays.
 
-For interactive investigation, `tests/harness/` drives the same binary from the command line — a
+For interactive investigation, {file}`tests/harness/` drives the same binary from the command line —
+a
 daemon that runs the app under a pty, an `xterm.js` oracle for the text, cursor and attributes, and
 a headless browser for PNG screenshots of the terminal — so that a person or an agent can explore
 the terminal editor step by step and turn what they find into a scenario.
@@ -113,7 +119,8 @@ the terminal editor step by step and turn what they find into a scenario.
 tag := "arch-testing-gui"
 %%%
 
-The macOS app reads a step script from `IDEIL_GUI_SCRIPT` ({api}`IdeilGui.Script`): `wait`, `key`,
+The macOS app reads a step script from {env}`IDEIL_GUI_SCRIPT` ({api}`IdeilGui.Script`): `wait`,
+`key`,
 `type`, `mouse press|release|drag|wheel` at a cell or *at a named target*, `move`, `menu <Menu>
 <Item>`, `resize`, `shot <png>`, `quit`, and two assertion steps, `expect` and `probe`, which read
 the state and the composed screen of the last frame
@@ -128,7 +135,8 @@ first shown line, 1-based), `cell` (the editor font's cell in hundredths of a po
 (`masks N bytes B evicted E refused R within caps`, the formula mask store). `masks <n> <w> <h>`
 stores masks of that size, and `web <id> flood <n> <link>` (test build only:
 `ideil_gui_webview_flood`
-in `c/ideil_gui_testhooks.c`, a stand-in in `c/ideil_gui_nohooks.c`) queues in one native call `n`
+in {file}`c/ideil_gui_testhooks.c`, a stand-in in {file}`c/ideil_gui_nohooks.c`) queues in one
+native call `n`
 lines a page could cause in bulk, then a press in the page and a jump to `link`, which the web
 gate's flow ends with. A `quit` step repeats its Ctrl-Q confirmation every 30 frames, at most ten
 times.
@@ -153,9 +161,11 @@ target that disappeared does. Each user-visible feature gets a *mouse-only* scri
 without a keyboard shortcut. The named targets are part of the user interface's hit testing,
 documented with it ({ref "arch-ui-chrome-targets"}[Named Targets]).
 
-`scripts/gui-smoke.sh` runs a smoke script and the per-feature scripts; `scripts/gui-regress.sh`
+{file}`scripts/gui-smoke.sh` runs a smoke script and the per-feature scripts;
+{file}`scripts/gui-regress.sh`
 runs regression scripts with pixel checks on their shots, and the *golden-image* comparison
-(`tests/gui/golden.sh`): the chrome's stable states — the empty window, a project, split tabs, the
+({file}`tests/gui/golden.sh`): the chrome's stable states — the empty window, a project, split tabs,
+the
 problems panel, the palette, a tab menu, the find bar, the rendered math — at a fixed size and
 theme, compared with `tests/gui/golden/*.png` within a small per-channel tolerance, with the
 blinking cursor and the timing-dependent status card masked. Running it with the text renderer
@@ -166,11 +176,12 @@ committed.
 A further golden pins the GUI's hit testing without pixels: for a matrix of chrome states, the stub
 suite probes a grid of window points and digests what a press, a drag and a hover at each point
 would do, along with the named targets and the composed frame, and compares the digests with
-`tests/b5/hit-digests.txt`. A refactor of the hit path or the painters must leave every digest
+{file}`tests/b5/hit-digests.txt`. A refactor of the hit path or the painters must leave every digest
 unchanged; a change that is meant to change them says so and regenerates the file.
 
 Real input — clicking from another app, physical window drags — is checked by hand or with
-`scripts/mac-drive.sh`, which posts events only to a process it started, after checking that the
+{file}`scripts/mac-drive.sh`, which posts events only to a process it started, after checking that
+the
 window is frontmost and the pointer inside it, from an allow-list of keys.
 
 Scripted runs are background instances, which are never active and never on a screen, so many run
@@ -180,22 +191,25 @@ lock (`/tmp/ideil-gui.lock`), so two such runs never compete for the screen
 records how long a run waited for the lock, and `scripts/mac-smoke.sh --selftest` checks the
 smoke runner without a window.
 
-The manual's screenshots are taken by the same scripts: `scripts/docs-shots.sh` runs the
+The manual's screenshots are taken by the same scripts: {file}`scripts/docs-shots.sh` runs the
 `tests/gui/docs_*.txt` flows hidden and writes their shots into the manual's image folder;
 `bash scripts/docs-shots.sh --list` prints the flows a run without names takes, which leaves out
-the `docs_*_mouse.txt` flows (`scripts/gui-smoke.sh`'s smoke flows, not pictures).
+the `docs_*_mouse.txt` flows ({file}`scripts/gui-smoke.sh`'s smoke flows, not pictures).
 
 # The Feature Registry
 %%%
 tag := "arch-testing-features"
 %%%
 
-`docs/FEATURES.md` is a matrix with one row per registered feature — every palette command, menu
+{file}`docs/FEATURES.md` is a matrix with one row per registered feature — every palette command,
+menu
 entry, key binding, mouse target and setting — and one column per test layer, each cell naming the
 tests that exercise it (by check name, scenario, test method or script). The registry is read from
-the code, not maintained by hand: `ideil-features` (`LeanTests/FeatureDump.lean`) prints the command
+the code, not maintained by hand: `ideil-features` ({file}`LeanTests/FeatureDump.lean`) prints the
+command
 table, the macOS menu bar and the terminal's menu tree, the key map and its chords, and the
-configuration keys, and `scripts/feature-coverage.sh` checks the matrix against it. It fails when a
+configuration keys, and {file}`scripts/feature-coverage.sh` checks the matrix against it. It fails
+when a
 feature has no row, when a row names a feature that is gone, and when a row cites a test that does
 not exist. A new command without a test therefore cannot land unnoticed, and a renamed test cannot
 silently orphan its rows.
@@ -213,7 +227,8 @@ An opened project's files, the output of the tools run on it, the bytes a progra
 terminal and the requests a local process sends to the site server are all input IDEiL did not
 write. `ideil-fuzz` feeds the code that reads them random inputs and checks each result against an
 *oracle*: a round trip (decoding what the encoder wrote, parsing what the printer wrote), a
-reference (the linear `.gitignore` glob against the backtracking definition it replaced, the find
+reference (the linear {file}`.gitignore` glob against the backtracking definition it replaced, the
+find
 bar's matcher against a set-based matcher, the diff against a longest common subsequence), an
 equivalence (a stream fed whole or in reads of any size, a lexer cache updated after an edit or
 built from scratch) or an invariant (spans inside their line and in order, the terminal's cursor
@@ -238,10 +253,12 @@ Inputs too large for the random targets run once each and are timed: nesting a h
 deep, a megabyte of one delimiter, a hundred thousand terminal parameters, a glob of twenty stars.
 They catch a recursive parser that would exhaust the stack and a scan that has turned quadratic.
 
-The `fuzz` stage of `scripts/qa.sh` runs the replay, a self-test of the harness (bugs planted in
+The `fuzz` stage of {file}`scripts/qa.sh` runs the replay, a self-test of the harness (bugs planted
+in
 copies of two real parsers must be found and shrunk to the smallest failing input, a planted panic
 caught, a written case replayed), the extreme inputs and every target on a fixed number of inputs
-from a fixed seed, so the stage is the same on every run. `scripts/fuzz-long.sh` runs the targets
+from a fixed seed, so the stage is the same on every run. {file}`scripts/fuzz-long.sh` runs the
+targets
 on request at fresh random seeds with longer inputs for a given time, printing each seed it used.
 
 A target whose oracle refuses most random inputs before its real check (a recovery copy's header, a
@@ -263,29 +280,34 @@ tag := "arch-testing-gates"
   Every target, test executables included, with warnings as errors; every C and Objective-C object
   is compiled with `-Werror`.
 
-: `purity` — `scripts/purity-check.sh`
+: `purity` — {file}`scripts/purity-check.sh`
 
-  The toolchain's runtime IO appears only on the allow list of `docs/PURITY.md` and never under
-  `Ideil/Rt/`; every C file is under a hundred lines; every non-Lean file in the repository is in
+  The toolchain's runtime IO appears only on the allow list of {file}`docs/PURITY.md` and never
+  under
+  {file}`Ideil/Rt/`; every C file is under a hundred lines; every non-Lean file in the repository is
+  in
   the ledger, with a header comment, a purpose and a comment on every function; and the manual's
   Non-Lean Surface part matches the ledger ({ref "arch-overview-io"}[Where IO Happens]).
 
 : `brand`
 
   The product is written *IDEiL* in everything a person reads; environment variables stay
-  `IDEIL_*` and Lean names `Ideil`. The gate has a self-test.
+  `IDEIL_*` and Lean names {api}`Ideil`. The gate has a self-test.
 
 : `feature-coverage`, `docs`
 
-  The feature matrix above; and `scripts/docs-build.sh`, which builds this manual (a warning fails
+  The feature matrix above; and {file}`scripts/docs-build.sh`, which builds this manual (a warning
+  fails
   it — a missing docstring, a broken reference, an example whose output changed), checks the site,
-  and runs `scripts/docs-coverage.sh`: every feature row has a User Guide section, every `IDEIL_*`
+  and runs {file}`scripts/docs-coverage.sh`: every feature row has a User Guide section, every
+  `IDEIL_*`
   variable is described, the generated references are current, and every module outside the user
   interface is described by an Architecture chapter.
 
-: `proofs` — `scripts/proofs-check.sh`
+: `proofs` — {file}`scripts/proofs-check.sh`
 
-  The theorems about IDEiL's code, in the separate Lake package `proofs/`, build with warnings as
+  The theorems about IDEiL's code, in the separate Lake package {file}`proofs/`, build with warnings
+  as
   errors with the pinned toolchain by full path (the stage fails when it is missing; elan's
   proxies are never called); every built module is replayed through the kernel by the
   toolchain's `leanchecker`, so a declaration the kernel never checked fails the stage; every
@@ -295,25 +317,29 @@ tag := "arch-testing-gates"
   definition the compiler replaces; every theorem has a docstring; and the chapter
   {ref "proved-properties"}[Proved Properties] (its theorems chosen by kind and origin, not by
   name) and the API pages' links to it are current. The check is a Lean program
-  (`proofs/ProofsCheck.lean`) with a self-test on planted faults (`tests/fixtures/proofs/`).
+  ({file}`proofs/ProofsCheck.lean`) with a self-test on planted faults
+  ({file}`tests/fixtures/proofs/`).
 
 : `abbrev-sync`, `theme-sync`, `icon-sync`, `dmg-art-sync`
 
   The generated abbreviation table and the VS Code theme tables are regenerated from their vendored
-  sources and must match the committed ones; the app icon (`mac/IDEiL.icns`) and the Welcome
-  page's mark (`mac/logo.png`) are redrawn by `scripts/mac-icon.py --check` and must match the
-  committed images pixel for pixel. The disk-image window's background (`mac/dmg-background.png`
+  sources and must match the committed ones; the app icon ({file}`mac/IDEiL.icns`) and the Welcome
+  page's mark ({file}`mac/logo.png`) are redrawn by `scripts/mac-icon.py --check` and must match the
+  committed images pixel for pixel. The disk-image window's background
+  ({file}`mac/dmg-background.png`
   and its `@2x`) is redrawn by `scripts/dmg-art.py --check` and must match byte for byte; the same
   check asserts that black and white label text both reach 4.5 to 1 on the label plates, that every
   letter the art needs has a drawn glyph, and that `tiffutil` makes the pair one Retina TIFF.
 
 : `dmg-layout`, `dmg-build`
 
-  The disk image's window layout: `tests/build/dmg_layout_test.py` reads what
-  `scripts/dmg-layout.py` writes back with the independent reader `scripts/dmg-layout-read.py`
+  The disk image's window layout: {file}`tests/build/dmg_layout_test.py` reads what
+  {file}`scripts/dmg-layout.py` writes back with the independent reader
+  {file}`scripts/dmg-layout-read.py`
   (every field, Finder's record order, planted faults, hostile input) and checks the background
-  alias on a scratch HFS+ image. `tests/build/dmg_build_test.py` builds the designed image through
-  `scripts/dmg-build.sh`, the code path of `bundle-app.sh --dmg`, around a small stand-in app,
+  alias on a scratch HFS+ image. {file}`tests/build/dmg_build_test.py` builds the designed image
+  through
+  {file}`scripts/dmg-build.sh`, the code path of `bundle-app.sh --dmg`, around a small stand-in app,
   checks the shipped image on its own (the items, the hidden picture equal to a fresh render, the
   volume icon and its custom-icon bit, the layout read back, the `.sha256` file), and expects a
   moved icon, a missing picture, a missing volume icon, a cleared custom-icon bit, an extra file
@@ -326,45 +352,52 @@ tag := "arch-testing-gates"
 
   A test executable run with a throwaway home directory must leave it empty (every shard of the stub
   suite runs this way, below); and a QA run must
-  leave no new crash dumps behind (`scripts/crashdump-check.sh`, which only reads the crash
+  leave no new crash dumps behind ({file}`scripts/crashdump-check.sh`, which only reads the crash
   folders). Test scripts detach from an inherited crash reporter first, so a child that aborts
   writes a small report instead of a full memory dump. A test whose own child crashes on purpose
   starts it under a handler of the test's own that answers the crash as handled
-  (`QuietCrashes` in `scripts/crashpad_off.py`; `App(quiet_crash=True)` in the terminal harness), so
+  (`QuietCrashes` in {file}`scripts/crashpad_off.py`; `App(quiet_crash=True)` in the terminal
+  harness), so
   the system writes no report and shows no dialog for it; the children IDEiL starts itself still
   reach the system's reporter, since IDEiL resets their crash ports under any inherited handler.
 
 : `toolchain-suites`, `elan-default`
 
-  No suite depends on the toolchain `elan default` names. `scripts/env.sh` (sourced by
-  `scripts/home-isolate.sh`, so by every suite; `scripts/home_isolate.py` is its Python twin) puts
-  the `bin` of the toolchain the checkout's `lean-toolchain` names first on `PATH`, found in elan's
-  folder by name without asking elan. A fixture names its own toolchain in its `lean-toolchain`;
+  No suite depends on the toolchain `elan default` names. {file}`scripts/env.sh` (sourced by
+  {file}`scripts/home-isolate.sh`, so by every suite; {file}`scripts/home_isolate.py` is its Python
+  twin) puts
+  the `bin` of the toolchain the checkout's {file}`lean-toolchain` names first on `PATH`, found in
+  elan's
+  folder by name without asking elan. A fixture names its own toolchain in its
+  {file}`lean-toolchain`;
   its tests run that toolchain by full path, or skip and name it when it is not installed.
-  `scripts/toolchain-suites-check.py` fails on a bare `lean`, `lake` or `elan` that could reach
-  elan's choice, on a Lake project among the fixtures without a `lean-toolchain` and on elan's
+  {file}`scripts/toolchain-suites-check.py` fails on a bare `lean`, `lake` or `elan` that could
+  reach
+  elan's choice, on a Lake project among the fixtures without a {file}`lean-toolchain` and on elan's
   proxies ahead of the pinned toolchain, and probes the set-up under a fake elan whose default is
-  another toolchain; its rule H requires `proofs/` and `manual/` to name the root's toolchain and
-  checks their pins of shared packages. `scripts/elan-default-check.sh` (a row of
-  `scripts/accept.sh`) runs
+  another toolchain; its rule H requires {file}`proofs/` and {file}`manual/` to name the root's
+  toolchain and
+  checks their pins of shared packages. {file}`scripts/elan-default-check.sh` (a row of
+  {file}`scripts/accept.sh`) runs
   `qa.sh --quick` and the engine suite under a scratch `ELAN_HOME` whose default is the 4.36
   toolchain, with the installed toolchains linked in read-only folders.
 
 : `walk`, `open`, `gui-flows`
 
-  Three static checks of the code's shape. `scripts/walk-check.py` names every place in the code
-  that lists a directory and fails on one it does not know, so every tree walk goes through
-  `Ideil.Project.Tree.walkWith` and its link rules ({ref "arch-project-files"}[Files, Quick
-  Open and Search]). `scripts/open-check.py` names every place that opens a file for reading
-  outside the bounded readers (`Ideil.Rt.IO.readUser` and the functions built on it,
-  `Ideil.Rt.IO.readControl`), with its reason, and fails on a new one.
-  `scripts/gui-flow-check.py` keeps the scripted GUI flows honest from their text:
+  Three static checks of the code's shape. {file}`scripts/walk-check.py` names every place in the
+  code that lists a directory and fails on one it does not know, so every tree walk goes through
+  {name}`Ideil.Project.Tree.walkWith` and its link rules ({ref "arch-project-files"}[Files, Quick
+  Open and Search]). {file}`scripts/open-check.py` names every place that opens a file for reading
+  outside the bounded readers ({name}`Ideil.Rt.IO.readUser` and the functions built on it,
+  {name}`Ideil.Rt.IO.readControl`), with its reason, and fails on a new one.
+  {file}`scripts/gui-flow-check.py` keeps the scripted GUI flows honest from their text:
   no step aims at a window position (a named target, with an offset if needed), a flow that acts has
   at least one `expect`, an `expect` pattern has no run of spaces (the parser joins a step's words
   with one space), a `*_mouse.txt` flow is mouse-only, a flow that puts a page's code into the
   Scratchpad checks that Enter is refused and runs it with the Run button before it expects result
   rows, `docs-shots.sh --list` takes no mouse-only flow, and no page served from
-  `tests/fixtures/web/` has an inline script in its body, which the content policy would never run
+  {file}`tests/fixtures/web/` has an inline script in its body, which the content policy would never
+  run
   (`served-policy.html` keeps one on purpose); and no flow, served page or runner source pins a line
   number of IDEiL's own source (`Ideil/…/X.lean:<line>`, or `expect cursor = <line>:…` in such a
   file), which moves whenever the file changes: the runner computes the line from the file it
@@ -374,18 +407,23 @@ tag := "arch-testing-gates"
 : `registry`, `batch-gate-selftest`
 
   The lists that many branches add to are generated or merged with git's `union` driver
-  (`.gitattributes`): the stub suite's units, the default GUI flows (`tests/gui/smoke-flows.list`,
-  `tests/gui/t1b-flows.list`), `manual/coverage.tsv`, the recorded digests, the ledger of
-  `docs/PURITY.md`, the allow-lists and the tables of `docs/FEATURES.md` and `docs/qa/BUGS.md`.
+  ({file}`.gitattributes`): the stub suite's units, the default GUI flows
+  ({file}`tests/gui/smoke-flows.list`,
+  {file}`tests/gui/t1b-flows.list`), {file}`manual/coverage.tsv`, the recorded digests, the ledger
+  of
+  {file}`docs/PURITY.md`, the allow-lists and the tables of {file}`docs/FEATURES.md` and
+  {file}`docs/qa/BUGS.md`.
   `scripts/gen-registry.py --check` fails on a line or a key kept twice (what a union merge of two
   edits of one line leaves), on a listed flow without its arm in the runner and on a list without
   its merge rule; its self-test makes two scratch branches that each add to every list and merges
   them. Test modules need no entry in the lakefile: one library covers every module under
-  `LeanTests/`. `scripts/batch-gate.sh` is the one gate a batch runs before it lands (the build
+  {file}`LeanTests/`. {file}`scripts/batch-gate.sh` is the one gate a batch runs before it lands
+  (the build
   with warnings as errors, the batch's own tests with the stub units that pin recorded values
   across themes, every fast static and documentation check `qa.sh --quick` runs: these checks and
   their self-tests, the syncs, `doc-check`, `feature-coverage`, the API pages; the proofs when the
-  branch changed `proofs/` or a module they import; the digests' guards and the manual build when
+  branch changed {file}`proofs/` or a module they import; the digests' guards and the manual build
+  when
   asked). Its summary names the `qa.sh --quick` stages it did not run, the whole suites left to the
   sentinel; the second stage checks the summary on stand-in steps and that every stage of `qa.sh`
   is named in the gate as run or as left out.
@@ -406,7 +444,7 @@ tag := "arch-testing-gates"
   every check passed. `bash scripts/accept.sh --selftest` checks those rows and the last line on
   made-up rows, and the hand-over between the bundle checks, without running a check (the
   `accept-selftest` stage of `qa.sh`).
-  `scripts/elan-default-check.sh` denies the network except the loopback names (`NO_PROXY`).
+  {file}`scripts/elan-default-check.sh` denies the network except the loopback names (`NO_PROXY`).
 
 The gates are shell or Python, not Lean, on purpose: each must run before anything is built, or
 around binaries from outside, and each says so in its header.
@@ -416,8 +454,9 @@ around binaries from outside, and each says so in its header.
 tag := "arch-testing-gate-run"
 %%%
 
-`scripts/qa.sh` builds first, one target after the other, then hands its test stages to
-`scripts/par.py`, which runs them side by side. It starts the long stages first, runs at most a few
+{file}`scripts/qa.sh` builds first, one target after the other, then hands its test stages to
+{file}`scripts/par.py`, which runs them side by side. It starts the long stages first, runs at most
+a few
 *heavy* ones at once (those that start a build or many processes of their own: the pty suite, the
 manual, the doc check, the engine suite, the auto-blueprint fixtures), and starts fewer stages
 while the load average is above the number of cores, so a gate beside other gates does not starve
@@ -425,14 +464,17 @@ its own stages into their time limits. Every stage has a limit at least one and 
 longest run seen beside other gates; a failed test binary runs once more alone, again through
 `par.py`, and is reported `ok(retried)` with the checks that failed the first time. `par.py` runs
 each job in a process group of its own and ends the group when the job ends, so no child of a
-finished or timed-out stage runs on; the stage `par-selftest` (`tests/build/par_groups.sh`) checks
+finished or timed-out stage runs on; the stage `par-selftest` ({file}`tests/build/par_groups.sh`)
+checks
 that. A terminal scenario's alarm is the larger of 90 s and three times its longest `timeout`
 step.
 
 The stub suite's units are the lines of `LeanTests.StubUnits.all`, written `units% do`
-({ref "arch-testing-layers"}[The Test Layers]; `LeanTests/Support/Units.lean`): each of its lines
+({ref "arch-testing-layers"}[The Test Layers]; {file}`LeanTests/Support/Units.lean`): each of its
+lines
 that calls a test module with the check callback is a *unit*, numbered in order. A new module adds
-one line there, anywhere in the list, and `scripts/gen-registry.py` writes the file's imports from
+one line there, anywhere in the list, and {file}`scripts/gen-registry.py` writes the file's imports
+from
 the lines; the file is merged with git's `union` driver, so two branches that each add a unit merge
 without a conflict, and the stage `registry` fails on a unit listed twice or imports out of step.
 The gate runs the suite as four shards that share the units out as they go: each unit runs in the
@@ -446,14 +488,15 @@ units, one after the other under the timing lock, late in the run. A timing unit
 (`IDEIL_TEST_UNITS`), or run in a run of every unit, is judged by the timing stage's rule below
 (the lock, one retry, *not comparable* above `IDEIL_TIMING_MAX_LOAD`), wherever it runs. A unit
 that throws is one failed check (`FAIL: unit <name> ended with an error`, `guardUnit` in
-`LeanTests/Support/Units.lean`) and the units after it run; a name in `IDEIL_TEST_UNITS` that
+{file}`LeanTests/Support/Units.lean`) and the units after it run; a name in `IDEIL_TEST_UNITS` that
 matches no unit is a failed check. The stub main installs a hook table that reads no hook, so the
 frame loop keeps frames for the probes and the `@text:` targets as the test build does. Single
 test modules have selectors of their own for a package's own runs (`IDEIL_FXFE1C_ONLY=1`,
 `IDEIL_FXENA_ONLY=1`, `IDEIL_MATH_COST_ONLY=1`, `IDEIL_TH12_ONLY=1`, …), and the long-line bench
 runs with `IDEIL_LONG_LINE_BENCH=1` (`IDEIL_LONG_LINE_PROFILE=<kind>`, `IDEIL_LONG_LINE_N`).
 Selectors are for a package's own runs only: the stub check `TestEntryPoints` names every `run` or
-timing entry point under `LeanTests/` that no main's unit lines reach, so a module only a selector
+timing entry point under {file}`LeanTests/` that no main's unit lines reach, so a module only a
+selector
 runs fails the gate.
 
 A unit whose function's last name component contains `timing` bounds a measured time. These run
@@ -463,7 +506,8 @@ such a check fails while the load average stays above the number of cores (the p
 for a core, and a measured time measures the wait), its unit runs once more; when it fails
 again above that load it is reported *not comparable* instead of failed (the stage passes and names
 it); at or below that load a failure fails the gate. A latency bound checked outside the timing
-stages goes through `loadBoundCheck` (`LeanTests/Support/Units.lean`), which reports a failure above
+stages goes through `loadBoundCheck` ({file}`LeanTests/Support/Units.lean`), which reports a failure
+above
 that load the same way; the functional half of such a property is a check of its own, with a wait
 that does not measure the machine.
 
@@ -471,7 +515,8 @@ The engine suite's scheduling checks (`ideil-engine-test --spawn-class`, the poo
 the class a child runs at; they fail with the reason at a raised nice level, which is where a shell
 detached with `&` puts its jobs, so a gate is started as an ordinary command. The parity runner's
 idle-CPU row is refused at a raised nice level the same way. The smoke flow `child_fds` and
-`tests/pty/test_child_fds.py` check that a child gets only its three descriptors and that a build
+{file}`tests/pty/test_child_fds.py` check that a child gets only its three descriptors and that a
+build
 ends with the editor.
 
 # Modules
@@ -479,13 +524,16 @@ ends with the editor.
 tag := "arch-testing-modules"
 %%%
 
-The test code lives outside the `Ideil` library: `LeanTests/` (the test executables' mains and
+The test code lives outside the {api}`Ideil` library: {file}`LeanTests/` (the test executables'
+mains and
 modules, and `LeanTests/Support`, the shared helpers: the check callback and counter, event
 builders, mouse helpers, GUI fixtures, temporary directories, and `ctorNames%`
-(`LeanTests/Support/Ctors.lean`: the constructors of an inductive type read from the type, for the
+({file}`LeanTests/Support/Ctors.lean`: the constructors of an inductive type read from the type, for
+the
 tables that must cover every constructor); `LeanTests/Fuzz`, the fuzz harness
-and its targets), `tests/` (fixtures, scenarios, the
+and its targets), {file}`tests/` (fixtures, scenarios, the
 pty suite, the engine and kernel suites, the GUI scripts and goldens, the terminal harness) and
-`scripts/` (the gates and the suite runners). The two production modules written for the tests are
+{file}`scripts/` (the gates and the suite runners). The two production modules written for the tests
+are
 {api}`IdeilGui.Script` and {api}`IdeilGui.Probe` in the GUI shell, and {api}`IdeilGui.Stub`, the
 stub backend.

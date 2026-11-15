@@ -40,15 +40,15 @@ options come before the paths:
 
 : `--engine supervised|embedded|external|off`
 
-  The Lean engine (see {ref "engines"}[Engines and Toolchains]); the same as `IDEIL_ENGINE`.
+  The Lean engine (see {ref "engines"}[Engines and Toolchains]); the same as {env}`IDEIL_ENGINE`.
 
 : `--kernel cpp|lean4lean|skip`
 
-  The kernel that checks finished declarations; the same as `IDEIL_KERNEL`.
+  The kernel that checks finished declarations; the same as {env}`IDEIL_KERNEL`.
 
 : `--checker con-leche|leanchecker|off`
 
-  The independent checker run after a save; the same as `IDEIL_CHECKER`.
+  The independent checker run after a save; the same as {env}`IDEIL_CHECKER`.
 
 : `--blueprint-status <folder>`
 
@@ -84,7 +84,9 @@ tag := "tui-differences"
   shows one) is `IDEiL - Basic.lean`, with a `*` while the file has unsaved changes. The title
   row is shown when the terminal is at least 100 columns wide (`IDEIL_COMMAND_BAR=on` shows it
   always); without it, a right click on the status bar opens a menu whose first row leads to the
-  menus.
+  menus. The same menu lists the panel's tabs (Problems, Build, Terminal, Search, Audit, Sorries,
+  Scratchpad); a right click on the panel's header lists them too, after the header's own rows, so
+  the tabs are reachable by the mouse while the status bar is hidden.
 
 : Layout
 
@@ -131,7 +133,7 @@ Mac and IDEiL.app (or `ideil-gui`) is installed; links from the blueprint to Lea
 still open them in the terminal editor. Over SSH, or with `IDEIL_VIEWER=off`, the page opens in
 your web browser instead; the message says why. The terminal editor reads the manual from
 IDEiL.app: the copy in `/Applications` (or `~/Applications`), or an `IDEiL.app` in the same folder
-as the `ideil` program; `IDEIL_DOCS` names another folder.
+as the `ideil` program; {env}`IDEIL_DOCS` names another folder.
 
 # The Screen
 %%%

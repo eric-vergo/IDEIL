@@ -55,7 +55,8 @@ writes the settings and the session first.
   run: the completion and hover pop-ups follow the edit, the focus is normalised (a hidden pane
   cannot keep it) and the find matches follow the text. Every key, menu command and dialog answer
   ends with {name}`Ideil.UI.State.revealAfterKey` (with {name}`Ideil.UI.State.revealWanted`): the
-  editor scrolls to its caret only when the caret, the text (`Cmd.docChanged`), the tab or the group
+  editor scrolls to its caret only when the caret, the text
+  ({name Ideil.UI.Cmd.docChanged}`Cmd.docChanged`), the tab or the group
   changed, or a jump asked for it; otherwise its scroll is only clamped (`clampScroll`), so a
   toggle of a pane, Esc or a copy leaves it where it was, as a pane-size change does.
 
@@ -70,7 +71,8 @@ writes the settings and the session first.
   terminal panel, the scratchpad, the panel's lists, the file tree, the infoview; and last
   {name}`Ideil.UI.State.mouseEvent`, the editor text's own presses, drags and wheel. A wheel turn
   during a drag selection extends the selection to the text under the pointer
-  (`State.dragAfterWheel`, from the drag kept in `State.dragMouse?`).
+  ({name Ideil.UI.State.dragAfterWheel}`State.dragAfterWheel`, from the drag kept in
+  {name Ideil.UI.State.dragMouse?}`State.dragMouse?`).
 
 : `resize`, `tick`, `closeRequest`, `focus`
 
@@ -83,7 +85,7 @@ writes the settings and the session first.
 
   The common answers have a line each; the others go down a chain of per-feature handlers
   (search, diff, git, the terminal, the scratchpad, the workspace) that ignore what is not theirs.
-  A menu-bar choice arrives as `AppMsg.command` and is run by
+  A menu-bar choice arrives as {name Ideil.UI.AppMsg.command}`AppMsg.command` and is run by
   {name}`Ideil.UI.State.menuCommand`, which first closes whatever modal state is open, as a click
   on a menu does.
 
@@ -145,7 +147,8 @@ zoom replaces the font zoom while an image tab is active.
 
 This design keeps a feature in one place. Adding a command touches the command list (a
 constructor, its title, its place in `all`), the handler of its family, and the key map or menu
-that offers it; no central `match` over all commands exists. `Command.run` adds two follow-ups
+that offers it; no central `match` over all commands exists.
+{name Ideil.UI.Command.run}`Command.run` adds two follow-ups
 that every command shares: commands that rely on the disk (Refresh, a diff, an audit) first ask
 the shell to compare the open tabs with their files, and an undo or redo while the Search tab
 shows hits searches again, so the list never shows lines that are gone.
@@ -229,7 +232,8 @@ tag := "arch-ui-reducer-menus"
   ({name}`Ideil.UI.QuickPick.Mode`) says what the rows are and what Enter does; an input prompt
   carries the command its Enter runs, so a multi-step command (Replace in Files asks for the
   query, the replacement, then a confirmation) runs again with the typed text and moves on a step.
-  The palette lists the recently used commands first (`State.commandMru`, saved between runs);
+  The palette lists the recently used commands first
+  ({name Ideil.UI.State.commandMru}`State.commandMru`, saved between runs);
   only the palette and the menu bar record them, since a key is a shortcut, not a choice.
 
 The palette, quick open and the outline share one matcher, {name}`Ideil.UI.Fuzzy.score`: every
@@ -289,7 +293,8 @@ tag := "arch-ui-reducer-modules"
 
 : {api}`Ideil.UI.Commands`, {api}`Ideil.UI.Run`, {api}`Ideil.UI.RunCore`, {api}`Ideil.UI.RunEdit`
 
-  The command list and titles; `Command.run` and the handler list; the basic commands; the
+  The command list and titles; {name Ideil.UI.Command.run}`Command.run` and the handler list; the
+  basic commands; the
   editing operations as commands.
 
 : {api}`Ideil.UI.KeyMap`

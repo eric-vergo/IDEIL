@@ -572,7 +572,8 @@ def abbrevFresh (s : State) (k : Key) : State × Array Cmd :=
   if !(s.abbrevOn && Ideil.Edit.Abbrev.startsPending k) then (s', cs) else
   if s.typingTex s.buf.cur then (s', cs) else  -- TeX in a formula
   let c := s'.buf.cur
-  if c.col > 0 && (Text.window (s'.buf.getLine c.line) (c.col - 1) 1).toList == ['\\'] then
+  if c.col > 0 &&
+      (Text.window (s'.buf.getLine c.line) (c.col - 1) 1 s'.buf.hint).toList == ['\\'] then
     (s'.setAbbrev (some (Ideil.Edit.Abbrev.Pending.begin ⟨c.line, c.col - 1⟩)), cs)
   else (s', cs)
 
