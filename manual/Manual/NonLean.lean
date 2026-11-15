@@ -773,10 +773,10 @@ file := "Build-bundle-and-gate-scripts"
 
   Drive the real IDEiL app with real input (`docs/QA-GUI.md`). Why not Lean: Shell, not Lean: it
   orchestrates osascript, screencapture and ps to observe and drive the app from outside, and must
-  work with any build of it, installed or not. Licence: Apache-2.0. Defines `die`, `jxa`, `ev`,
-  `ideil_pid`, `need_pid`, `window`, `geometry_file`, `targets_file`, `content_origin`, `target`,
-  `cell_tiles`, `cell`, `keycode`, `lettercode`, `shiftcode`, `key`, `under_lock`, `zone_point`,
-  `edgedrag`, `edge_target`.
+  work with any build of it, installed or not. Licence: Apache-2.0. Defines `die`, `build_path`,
+  `jxa`, `ev`, `ideil_pid`, `need_pid`, `window`, `geometry_file`, `targets_file`,
+  `content_origin`, `target`, `cell_tiles`, `cell`, `keycode`, `lettercode`, `shiftcode`, `key`,
+  `under_lock`, `zone_point`, `edgedrag`, `edge_target`.
 
 : `scripts/mac-menu-check.sh` (code)
 
@@ -1537,7 +1537,7 @@ file := "Test-suites-and-harness"
   recorded and measured against the pass bar (no affected frame), with a control drag that must
   show the flicker; SKIPPED without a display or the Screen Recording permission. Why not Lean:
   Shell, not Lean: it drives the app and the recorder from outside, as `flicker_run.sh` does.
-  Licence: Apache-2.0. Defines `can_run`.
+  Licence: Apache-2.0. Defines `can_run`, `selftest`.
 
 : `tests/gui/live_present_check.sh` (code)
 
