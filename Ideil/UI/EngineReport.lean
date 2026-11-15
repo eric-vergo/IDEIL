@@ -116,7 +116,7 @@ off, no checker on this route), if so: the file is then elaborated but not re-ch
 def notRun? : CheckRun → Option String
   | .none => some "not re-checked yet (the re-check runs on save)"
   | .off => some "the re-check is switched off"
-  | .unavailable why => some s!"no independent checker on this route ({why})"
+  | .unavailable why => some s!"no second checker on this route ({why})"
   | _ => Option.none
 
 /-- The reason the re-check qualifies a clean file (declined, failed), if it does. -/

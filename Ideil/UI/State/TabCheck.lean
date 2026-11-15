@@ -145,9 +145,10 @@ def describe : TabCheck → String
   | .kernelPending => "No errors or warnings; the kernel's check is still running"
   | .kernelNone why => s!"No errors or warnings, but not checked by the kernel: {why}"
   | .elaborated why =>
-    s!"No errors or warnings as Lean elaborated it; not independently re-checked: {why}"
+    s!"No errors or warnings; accepted by Lean's kernel while it was elaborated, not re-checked \
+      by a second checker: {why}"
   | .passed route =>
-    s!"Checked: no errors or warnings; this saved version was re-checked and accepted by {route}"
+    s!"No errors or warnings; this saved version was re-checked by {route}, which accepted it"
   | .unconfirmed why =>
     s!"Not confirmed any more: {why} (it is checked again when its tab is shown)"
 
@@ -248,9 +249,9 @@ def kernelOf (gen : Nat) (dirty : Bool) (k? : Option (KernelRun × Nat))
     else c.qualifier?.map (· ++ earlier)
   let accepted? :=
     if dirty then none
-    else if c == .accepted && cur then some "the independent checker"
+    else if c == .accepted && cur then some "a second checker (the re-check on save)"
     else match k with
-      | .replayPassed _ => some "the lean4lean replay"
+      | .replayPassed _ => some "a second checker (the lean4lean replay)"
       | _ => none
   let weak :=
     if dirty then "it has unsaved changes (the re-check runs on save)"

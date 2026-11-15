@@ -283,7 +283,7 @@ def texts (check : Check) : IO Unit := do
     (distinct ds && (ds.take 3).all (has · "kernel")) s!"{ds}"
   check "tab states: the hover text of passed names the independent check of this saved version"
     (has (TabCheck.passed "the lean4lean replay").describe
-      "re-checked and accepted by the lean4lean replay") ""
+      "re-checked by the lean4lean replay, which accepted it") ""
   let ms := allStates.map TabCheck.mark
   check "tab states: the marks are distinct across all states" (distinct ms) s!"{ms}"
   -- a check no longer confirmed shares the changed-since mark `?` and has its own hover text
