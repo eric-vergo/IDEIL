@@ -206,6 +206,7 @@ step registry bash -c 'python3 -I scripts/gen-registry.py --selftest && python3 
 step trust-suites bash -c 'python3 -I scripts/trust-suites-check.py --selftest && python3 -I scripts/trust-suites-check.py'
 step toolchain bash -c 'python3 -I scripts/toolchain-suites-check.py --selftest && python3 -I scripts/toolchain-suites-check.py'
 step selftests bash -c 'bash scripts/batch-gate.sh --selftest && python3 -I scripts/gate-slot.py selftest &&
+  bash scripts/fresh-binary.sh --selftest &&
   bash scripts/crashdump-check.sh selftest &&
   python3 -I scripts/home_guard.py selftest && bash tests/build/qa_first_failures.sh &&
   bash tests/build/par_groups.sh && bash scripts/docs-build.sh --selftest && bash scripts/accept.sh --selftest &&

@@ -166,7 +166,9 @@ def exclusiveChecks (check : Check) : IO Unit := withTempDir fun d => do
   let ontoEmpty ← tryMove (d / "empty")
   let ontoLink ← tryMove (d / "dangling")
   let fresh ← tryMove (d / "new")
-  check "create from code: the move into place fails on an empty folder and a dangling link,     and works onto nothing" (!ontoEmpty && !ontoLink && fresh &&
+  check ("create from code: the move into place fails on an empty folder and a dangling " ++
+      "link, and works onto nothing")
+    (!ontoEmpty && !ontoLink && fresh &&
       (← Ideil.Rt.IO.isLink (d / "dangling")) && (← Ideil.Rt.IO.fileExists (d / "new" / "f")))
     s!"{ontoEmpty} {ontoLink} {fresh}"
 
