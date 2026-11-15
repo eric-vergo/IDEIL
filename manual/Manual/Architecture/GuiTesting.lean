@@ -160,7 +160,9 @@ reports, in points on any display, the three things a user notices: text that ju
 side bar and editor text followed to a tenth of a point, against the movement the layout expects),
 frames whose content is a scaled copy drawn for another size (the scale the text patches imply, and
 their sharpness), and pane edges that move against the drag or away from where the layout puts
-them; each frame is lined up with the live frame the app had last drawn, so a frame whose window
+them; and two more that a crop instead of a scale would show: chrome pinned to the window's
+bottom-left and top-right corners found away from its corner (a frame drawn for another size), and
+content lost (an empty or half-drawn frame); each frame is lined up with the live frame the app had last drawn, so a frame whose window
 size is not the size the app drew for shows as such. Over many drags (`--aggregate`) it gives per
 drag kind the share of drags, frames and display time affected, the longest burst, the factors the
 affected frames cluster with, and the number of clean drags a fix must show. The drag follows a
@@ -169,7 +171,14 @@ configuration is recorded with every recording; recordings from different displa
 compared. `tests/tools/layerdump` is a test-only
 probe, loaded into a test run with `DYLD_INSERT_LIBRARIES`, that writes the window's view and layer
 tree with the properties that decide how it resizes. The baseline and its reading are in
-`docs/qa/round8/flicker/BASELINE.md`.
+`docs/qa/round8/flicker/BASELINE.md`, the fix and its measurement in
+`docs/qa/round8/flicker/RESULT.md`. Two checks keep it: `tests/gui/flicker_check.sh`, in the
+acceptance's locked tail, drags the product's window edge eighteen times and requires not one
+affected frame, with two drags of the old swapped present (`IDEIL_GUI_LIVE=swap`) that must show the
+flicker, so a blind instrument cannot pass; without a display or the Screen Recording permission its
+row is `SKIPPED` with the reason. `tests/gui/live_present_check.sh` (the `live_present` flow of
+gui-smoke, hidden) checks in the app's log that every live frame of an in-process live resize is
+presented in the window's transaction and that the layer goes after the drag.
 
 # Measuring Against VS Code
 %%%

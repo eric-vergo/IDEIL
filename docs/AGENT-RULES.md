@@ -231,7 +231,9 @@ checks its own rows).
   `bash scripts/gui-lock.sh run --why "<what>" <cmd…>`, for short stretches, through the guarded
   `scripts/mac-drive.sh` only (pinned pid, frontmost check, in-process presses). **No global input tap. No
   ad-hoc `osascript` to Finder, System Events or loginwindow.** If the owner has another app in front, wait and
-  retry; do not fight for focus.
+  retry; do not fight for focus. The one guarded exception to the tap rule is `mac-drive.sh edgedrag`, the
+  flicker instrument's real window-edge drag (the lock's token, the pointer at rest first, mouse events only,
+  bounded, the button released on every exit; `docs/QA-GUI.md` "Safety" item 7).
 - Test entry points source `scripts/crashpad-off.sh` so crashing children do not write dumps into the editor's
   crash folder; `scripts/crashdump-check.sh` guards other runs. A test whose own child crashes on purpose starts
   it under `crashpad_off.QuietCrashes` (the terminal harness: `App(quiet_crash=True)`), so the system writes no

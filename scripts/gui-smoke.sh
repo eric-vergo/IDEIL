@@ -123,6 +123,9 @@ rm2d="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DR
 a4_resize)  # round 6 A4: the layout follows the window
 rA4="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off" bash scripts/gui-drive.sh tests/gui/a4_resize_mouse.txt tests/fixtures/ok.lean)" && ! echo "$rA4" | grep -q "^shot missing" && res="$res"$'\n'"$rA4" || { echo "$rA4"; echo "gui-smoke: FAIL (tests/gui/a4_resize_mouse.txt)"; exit 1; }  # round 6 A4: the layout follows the window
 ;;
+live_present)  # live frames presented in the window's resize transaction (tests/gui/live_present_check.sh)
+rLp="$(bash tests/gui/live_present_check.sh 2>&1)" && res="$res"$'\n'"$(tail -1 <<<"$rLp")" || { echo "$rLp"; echo "gui-smoke: FAIL (tests/gui/live_present_check.sh)"; exit 1; }
+;;
 welcome)  # WP4-W1: the Welcome tab by mouse
 w1="$(mktemp -d /tmp/ideil-welcome.XXXXXX)"; mkdir -p "$w1/start" "$w1/proj"; cp tests/fixtures/ok.lean "$w1/proj/A.lean"  # WP4-W1
 r4="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_NOFILE=1 GUI_DRIVE_WORK="$w1" GUI_DRIVE_CWD="$w1/start" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off" bash scripts/gui-drive.sh tests/gui/welcome_mouse.txt)" && ! echo "$r4" | grep -q "^shot missing" && res="$res"$'\n'"$r4" && rm -rf "$w1" || { echo "$r4"; echo "gui-smoke: FAIL (tests/gui/welcome_mouse.txt)"; exit 1; }
