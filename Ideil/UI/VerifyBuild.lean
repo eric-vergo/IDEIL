@@ -173,14 +173,23 @@ def problemCount (r : Report) : Nat := r.groups.foldl (· + ·.count) 0
 /-- Whether the check ran to its end and found nothing wrong. -/
 def ok (r : Report) : Bool := r.error?.isNone && !r.cancelled && r.problemCount == 0
 
-/-- The report's first line: the verdict. -/
+/-- The names of the groups that could not be checked here (`Verdict.notChecked`). -/
+def unchecked (r : Report) : Array String :=
+  (r.groups.filter (·.verdict == .notChecked)).map (·.name)
+
+/-- The report's first line: the verdict. A match with groups that could not be checked here
+names them: "matches" is never said of what was not checked. -/
 def headline (r : Report) : String :=
   if r.cancelled then "Verify This Build was cancelled; nothing was concluded."
   else match r.error? with
   | some e => s!"This build could not be verified: {e}"
   | none =>
     let n := r.problemCount
-    if n == 0 then "This build matches its build manifests."
+    let u := r.unchecked
+    if n == 0 && !u.isEmpty then
+      s!"This build matches its build manifests in what was checked; not checked here: \
+        {", ".intercalate u.toList}."
+    else if n == 0 then "This build matches its build manifests."
     else s!"This build differs from its build manifests: {commas n} problem\
       {if n == 1 then "" else "s"}."
 
@@ -188,6 +197,8 @@ def headline (r : Report) : String :=
 def short (r : Report) : String :=
   if r.cancelled then "Verify This Build: cancelled"
   else if r.error?.isSome then "Verify This Build: could not verify"
+  else if r.ok && !r.unchecked.isEmpty then
+    s!"Verify This Build: matches, {commas r.unchecked.size} not checked"
   else if r.ok then "Verify This Build: matches"
   else s!"Verify This Build: differs ({commas r.problemCount})"
 

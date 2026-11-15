@@ -154,6 +154,12 @@ def mergeSorries (root cwd : System.FilePath) (disk : Array SorryHit) (docs : Ar
             ok := false, path := abs, pos := some x.sel }
   return sortRows out
 
+/-- What the Sorries tab says while it has no row: that the scan is still to come or running, or,
+once a scan answered, that it found none. "No sorry" is never said before a scan has answered. -/
+def emptyText (scanned pending : Bool) : String :=
+  if pending || !scanned then "Scanning the project's .lean files for sorry…"
+  else "No sorry in the project's .lean files (Refresh or F5 scans again)"
+
 /-- `? 4 sorries` / `? 1 sorry`; `""` when nothing was found and no scan ran yet. -/
 def statusItem (rows : Array AuditRow) (scanned : Bool) : String :=
   let n := rows.size

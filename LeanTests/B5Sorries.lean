@@ -318,9 +318,16 @@ def run (check : Check) : IO Unit := do
       ({ p0 with tab := .build, sorriesUsed := true }).nextTab false == .sorries) ""
   check "B5 session tab names round trip" (panelTabOf? (panelTabName .sorries) == some .sorries) ""
   check "B5 panelListSize" (s2.panelListSize == 4) ""
-  check "B5 drawn: the empty hint" (
-    (((render { s1 with panel := s1.panel.setList .sorries #[] } 140 40).rowText
+  let e1 := { s1 with panel := s1.panel.setList .sorries #[] }
+  check "B5 drawn: the empty hint once a scan answered" (
+    (((render { e1 with sorries := { e1.sorries with scanned := true, pending := false } } 140
+      40).rowText
       (l1.panel.y + 2)).splitOn "No sorry in the project").length > 1) ""
+  check "B5 drawn: before a scan answered, or while one runs, it says it is scanning, not \"No sorry\""
+    ((((render { e1 with sorries := { e1.sorries with scanned := false } } 140 40).rowText
+      (l1.panel.y + 2)).splitOn "Scanning the project").length > 1 &&
+     (((render { e1 with sorries := { e1.sorries with scanned := true, pending := true } } 140
+      40).rowText (l1.panel.y + 2)).splitOn "No sorry").length == 1) ""
   -- 10. commands, menu, scripts
   check "B5 commands: titles, all, noMru"
     (Command.blueprintWorkQueue.title == "Blueprint: Ready to Prove" &&

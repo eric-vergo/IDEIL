@@ -444,7 +444,10 @@ def fitHint (keys : String) (room : Nat) : String :=
 cells on the right the shell draws over afterwards (` ⤢ ×` and the ` [⟳]` / ` [+]` buttons): the
 key hint stops before them. -/
 def draw (scr : Screen) (p : PanelState) (b : BuildPanel) (problems : Array Problem) (rc : Rect)
-    (th : Theme) (reserveRight : Nat := 0) (gui : Bool := false) : Screen := Id.run do
+    (th : Theme) (reserveRight : Nat := 0) (gui : Bool := false)
+    (sorryEmpty : String := "No sorry in the project's .lean files (Refresh or F5 scans again)")
+    (problemsEmpty : String := "No problems in the open files or the last build") :
+    Screen := Id.run do
   if rc.isEmpty then return scr
   -- the button row (`[Cancel]` while a run is in progress) takes body row 0
   let bRows := buttonRows p.tab b.data.running
@@ -502,10 +505,9 @@ def draw (scr : Screen) (p : PanelState) (b : BuildPanel) (problems : Array Prob
     | .sorries => (p.sorryRows.map (·.text), p.sorryRows.map fun r => Panel.glyphStyle th r.text)
     | _ => (p.refs.map (·.row), p.refs.map fun _ => {})
   if rows.isEmpty then
-    let msg := if p.tab == .problems then " No problems in the open files or the last build"
+    let msg := if p.tab == .problems then " " ++ problemsEmpty
       else if p.tab == .audit then " No audit yet (Comparator: Audit Challenge vs Solution)"
-      else if p.tab == .sorries then
-        " No sorry in the project's .lean files ([Refresh] / F5 re-scan)"
+      else if p.tab == .sorries then " " ++ sorryEmpty
       else s!" No references ({KeyMap.keyName gui .references} on an identifier lists them here)"
     if body > 0 then scr := scr.putStr top rc.x msg th.dim rc.w
     return scr
