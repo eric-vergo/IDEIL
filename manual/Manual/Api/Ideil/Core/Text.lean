@@ -25,7 +25,7 @@ shortTitle := "Core.Text"
 `posOfColWith_none_splits`, `posOfCol_eq`, `posOfCol_hint`, `posOfCol_splits`, `splitAtCol_eq`,
 `window_eq_of_not_ascii`, `window_hint`;
 {ref "proved-IdeilProofs.Edit.Indent"}[The editor's Enter and Backspace]: `insertNewline_backspace`,
-`insertNewline_eq`
+`insertNewline_def`, `insertNewline_eq`, `newlineIndent_def`
 
 {apiModule Ideil.Core.Text}
 
