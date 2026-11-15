@@ -257,7 +257,8 @@ def grant (p : System.FilePath) : IO Bool := do
   return ok
 
 /-- Remove the record of exactly `p` (records above or below it stay), and a remembered **Stay
-restricted** of it; `false` when there is no store file, it cannot be read (it is kept as it is) or it could not be written. -/
+restricted** of it; `false` when there is no store file, it cannot be read (it is kept as it is)
+or it could not be written. -/
 def revoke (p : System.FilePath) : IO Bool := do
   let some f ← file? | do
     if !(← sessionOnly (← mode)) then return false

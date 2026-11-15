@@ -542,9 +542,9 @@ def safeChar (ch : Char) : Char :=
 
 /-- The character an editor cell of the GUI shows for `ch`: as `safeChar`, except that a C1 control
 other than U+0085 (NEL, a line break elsewhere) is drawn as the font draws it, as VS Code's editor
-draws them; U+0085 shows as U+FFFD, as there. Never for a terminal: written to one, a C1 control is a
-control sequence, so the terminal UI's cells keep `safeChar`. Bidirectional and invisible characters
-are marked as by `safeChar`. -/
+draws them; U+0085 shows as U+FFFD, as there. Never for a terminal: written to one, a C1 control is
+a control sequence, so the terminal UI's cells keep `safeChar`. Bidirectional and invisible
+characters are marked as by `safeChar`. -/
 def guiCellChar (ch : Char) : Char :=
   if 0x80 ≤ ch.toNat && ch.toNat < 0xa0 && ch.toNat != 0x85 then ch else safeChar ch
 

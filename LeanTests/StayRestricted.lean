@@ -12,11 +12,11 @@ Run from the stub suite. The trust prompt's **Stay restricted** is remembered on
 stays; `Workspace: Manage Trust…` shows the choice and can forget it or trust the folder.
 
 1. **The reducer**: **Stay restricted** asks the shell to remember exactly the subjects the prompt
-   named; Esc remembers nothing; a check that answers a remembered subject opens no prompt by
-   itself (a later session) while the banner shows; Manage Trust and the banner's **Trust…** open
-   the prompt with **Forget Choice** and a line saying the choice is remembered, **Stay
-   restricted** still selected; **Forget Choice** asks the shell to forget exactly those paths, and
-   once forgotten the prompt opens by itself again; a failed write is said.
+   named; Esc remembers nothing; a check that answers a remembered subject opens no prompt by itself
+   (a later session) while the banner shows; Manage Trust and the banner's **Trust…** open the
+   prompt with **Forget Choice** and a line saying the choice is remembered, **Stay restricted**
+   still selected; **Forget Choice** asks the shell to forget exactly those paths, and once
+   forgotten the prompt opens by itself again; a failed write is said.
 2. **The store on disk** (a trust file of its own and the file beside it): the record is written by
    canonical path (a link resolved); it matches only its own path, never a folder inside it nor a
    sibling with the same prefix; it is never a trust record (the folder stays restricted, the trust
@@ -24,12 +24,13 @@ stays; `Workspace: Manage Trust…` shows the choice and can forget it or trust 
    written.
 3. **A tampered file**: hand-written lines (relative paths, blanks, comments, `/` alone, control
    characters, a trailing `/`) are read by the trust file's rules; a link to the trust file itself
-   is neither read nor written (a grant would otherwise erase its own record); a link is followed, as for every
-   settings file; a FIFO, a file larger than the cap or one that is not text is not read, so
-   nothing is remembered and the folder is asked about again, and it is kept as it is; in every
-   case the folder's trust is still decided by the trust file alone.
+   is neither read nor written (a grant would otherwise erase its own record); a link is followed,
+   as for every settings file; a FIFO, a file larger than the cap or one that is not text is not
+   read, so nothing is remembered and the folder is asked about again, and it is kept as it is; in
+   every case the folder's trust is still decided by the trust file alone.
 4. **No trust file** (a mode that names none): nothing is remembered, as nothing is trusted (fail
    closed).
+
 -/
 
 namespace LeanTests.StayRestricted
@@ -130,7 +131,8 @@ def disk (check : Check) : IO Unit := withTempDir fun tmp => do
   check "stay restricted on disk: Trust forgets the remembered choice"
     (!(← kept proj) && (← lvl proj) == .trusted && (← IO.FS.readFile rf) == "")
     (← IO.FS.readFile rf).quote
-  check "stay restricted on disk: a stale prompt's Stay restricted on a trusted folder writes nothing"
+  check "stay restricted on disk: a stale prompt's Stay restricted on a trusted folder writes \
+    nothing"
     ((← withMode m (Ideil.Project.Trust.rememberRestricted proj)) && !(← kept proj) &&
       (← lvl proj) == .trusted) ""
   discard <| withMode m (Ideil.Project.Trust.revoke proj)

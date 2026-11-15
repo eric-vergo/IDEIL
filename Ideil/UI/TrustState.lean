@@ -19,11 +19,11 @@ not always the folder that was opened: the Lake workspace's root (its lakefile r
 Lean file outside any Lake workspace, the file itself. The prompt names these, and **Trust**
 records exactly these (`Ideil.Project.Trust.subjectsOf`, `grant`).
 
-**The view** (`TrustView`): whether trust is on in this process, the subjects of the workspace
-root and of the active Lean file as last checked, the subjects already put to the user in this
-session (they are not asked again in it; Esc closes the prompt for this session only, while
-**Stay restricted** is remembered on disk per folder, `TrustSubject.remembered`, and the prompt is
-not shown for that folder again) and the subjects whose banner the user closed. The banner shows while a
+**The view** (`TrustView`): whether trust is on in this process, the subjects of the workspace root
+and of the active Lean file as last checked, the subjects already put to the user in this session
+(they are not asked again in it; Esc closes the prompt for this session only, while **Stay
+restricted** is remembered on disk per folder, `TrustSubject.remembered`, and the prompt is not
+shown for that folder again) and the subjects whose banner the user closed. The banner shows while a
 subject of the root or the active file is restricted and its banner is not closed
 (`TrustView.bannerShown`).
 

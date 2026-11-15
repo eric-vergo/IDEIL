@@ -44,7 +44,8 @@ def run (check : Check) : IO Unit := do
       preferredLightColorTheme := some "Light+" }
   let back := UIConfig.ofText c.toText
   check "follow appearance: the three keys are written and read back"
-    (back.autoDetectColorScheme == some true && back.preferredDarkColorTheme == some "Dark Modern" &&
+    (back.autoDetectColorScheme == some true &&
+      back.preferredDarkColorTheme == some "Dark Modern" &&
       back.preferredLightColorTheme == some "Light+") c.toText
   let long := String.ofList (List.replicate 201 'x')
   check "follow appearance: an empty or overlong name is not read"

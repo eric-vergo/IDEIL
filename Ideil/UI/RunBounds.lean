@@ -132,7 +132,8 @@ def withChrome (s : State) (env : Option String) : State :=
                               (chromeOn env s.configSaved.chrome s.isGui) } }
 
 /-- The settings of `c` a user switches (the side bar, the infoview, the blueprint's automatic
-rebuild, the math preview, smooth scrolling, following the macOS appearance), without the pane sizes, which follow the window. -/
+rebuild, the math preview, smooth scrolling, following the macOS appearance), without the pane
+sizes, which follow the window. -/
 def switched (c : UIConfig) : List (Option Bool) :=
   [c.sidebar, c.infoview, c.blueprintAutoRebuild, c.mathPreview, c.smoothScrolling,
     c.autoDetectColorScheme]

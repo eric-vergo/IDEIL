@@ -648,7 +648,7 @@ pending	A press in a scroll bar's track	scrollbars
 pending	The OUTLINE section does not follow	outline
 pending	The find widget narrows	find-bar
 pending	Names show spaces other than U+0020	abbreviations
-pending	A C1 control in the editor	abbreviations
+pending	C1 controls in the editor	abbreviations
 pending	Scroll bar thumbs are dragged	scrollbars
 pending	A press on a list the wheel scrolled	scrollbars
 pending	A press in a batch with wheel	scrollbars
@@ -669,3 +669,6 @@ pending	The engine item after a tab switch	engine-status
 # CL2 end
 pending	Find in Files searches as you type	find-in-files
 pending	Go to Symbol in Workspace asks 200 ms	workspace-symbols
+pending	Stay restricted remembered per folder	workspace-trust
+pending	The terminal panel's `lean` and `lake`	workspace-trust
+pending	The cursor line's outline on the text's left edge	arch-ui-chrome-ops

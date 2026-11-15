@@ -8,13 +8,13 @@ import LeanTests.Support
 /-!
 # The toolchain the terminal panel's `lean` and `lake` find
 
-Run from the stub suite. IDEiL.app puts its own toolchain's `bin` at the head of `PATH`; a shell
-the terminal panel opens in a trusted folder gets that `PATH` without it, so elan's shims lead and
-the project's `lean-toolchain` decides (`Ideil.UI.trustedPath`, `termEnv`, `termTrusted`):
+Run from the stub suite. IDEiL.app puts its own toolchain's `bin` at the head of `PATH`; a shell the
+terminal panel opens in a trusted folder gets that `PATH` without it, so elan's shims lead and the
+project's `lean-toolchain` decides (`Ideil.UI.trustedPath`, `termEnv`, `termTrusted`):
 
 1. **The trusted `PATH`**: IDEiL's own toolchain directory is removed however it is spelled (a
-   trailing or doubled `/`, `/./`, as an `ELAN_HOME` of `/x/` gives), every other entry is kept in its order, and nothing is added: no directory the
-   folder could choose ever reaches `PATH`.
+   trailing or doubled `/`, `/./`, as an `ELAN_HOME` of `/x/` gives), every other entry is kept in
+   its order, and nothing is added: no directory the folder could choose ever reaches `PATH`.
 2. **The environment**: without the trusted flag `PATH` is left exactly as it is; with it only
    `PATH` changes.
 3. **The level read at the shell's start** (`termTrusted`, against a trust file of its own): a
@@ -23,8 +23,9 @@ the project's `lean-toolchain` decides (`Ideil.UI.trustedPath`, `termEnv`, `term
    `PATH`; the trusted folder, a folder inside it and a link to it get the trusted one; after the
    record is removed (Stop Trusting) the restricted one again.
 
-The same in the real app, with elan's shims as stubs that log their calls, is the `launch-elan`
-flow of `tests/gui/t1b.sh` (trusted at launch, trusted mid-session, after Stop Trusting).
+The same in the real app, with elan's shims as stubs that log their calls, is the `launch-elan` flow
+of `tests/gui/t1b.sh` (trusted at launch, trusted mid-session, after Stop Trusting).
+
 -/
 
 namespace LeanTests.TermToolchain
@@ -72,7 +73,8 @@ def run (check : Check) : IO Unit := do
     Ideil.Project.Trust.override.set (some (.store (some f)))
     try
       let t := Ideil.UI.termTrusted
-      check "terminal toolchain: the trusted folder, a folder inside it and a link to it are trusted"
+      check "terminal toolchain: the trusted folder, a folder inside it and a link to it are \
+        trusted"
         ((← t proj) && (← t (proj / "sub")) && (← t link)) ""
       check "terminal toolchain: no folder, another folder, a prefix sibling, a link out stay \
         restricted"

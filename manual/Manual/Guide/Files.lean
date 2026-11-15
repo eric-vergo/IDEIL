@@ -112,7 +112,8 @@ asks the same question.
 
 {cmd}[Workspace: Manage Trust…] on a restricted folder asks again; for a folder whose
 {menu}[Stay restricted] was remembered the dialog says so and adds {menu}[Forget Choice], after
-which IDEiL asks about the folder again when it is opened. {menu}[Trust] also forgets the choice. On a trusted one it opens the
+which IDEiL asks about the folder again when it is opened. {menu}[Trust] also forgets the choice. On
+a trusted one it opens the
 *Workspace Trust* dialog: what is on for the folder, the trusted folders that cover it (a parent
 folder's record included; each folder once, also when the folder and the active file are in the
 same Lake project), and {menu}[Stop Trusting] and {menu}[Close] (Close is selected).

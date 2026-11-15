@@ -286,7 +286,8 @@ editor: its long lines are then mapped by {name}`Ideil.UI.LineMap.identityAll`, 
 `2 * renderLimit` codepoints from `LineMap.base`, the multiple of `renderLimit` at or before the
 scroll, with no marker, and `fitFrom` measures the whole line from its end; a frame costs what the
 window costs at any line length (measured at 2,000,000 characters: a horizontal wheel step mid-line
-as fast as on a 2,000-character line, `LongLine.timing`). A line of {name}`Ideil.Core.Text.tokenLimit` (20,000) codepoints or more is not tokenised at
+as fast as on a 2,000-character line, `LongLine.timing`). A line of
+{name}`Ideil.Core.Text.tokenLimit` (20,000) codepoints or more is not tokenised at
 all (`Text.tooLongToLex`: every `scanLine` returns no spans and the state unchanged on it,
 `MathScan.scanLine` and `inMathAt` likewise, and `SemLines.forLine` gives it no tokens), as VS
 Code's `editor.maxTokenizationLineLength`. The horizontal clamp reads each line from its drawn end
