@@ -22,10 +22,11 @@ shortTitle := "Core.Undo"
 *Layer:* {ref "api-layer-core"}[Core] · *Architecture:* {ref "arch-core"}[The Text Core],
 {ref "arch-ui-state"}[State and Events]
 
-*Proved properties:* {ref "proved-IdeilProofs.Core.Undo"}[The undo history]: `bounded_record`,
-`bounded_recordGrouped`, `bounded_redo`, `bounded_undo`, `keepWithin_cons`,
-`keepWithin_go_length_le`, `keepWithin_length_le`, `keepWithin_prefix`, `recordGrouped_past`,
-`redo_record`, `redo_undo`, `undo_eq_none_iff`, `undo_record`, `undo_redo`
+*Proved properties:* {ref "proved-IdeilProofs.Core.Undo"}[The undo history]: `applyAll_invertAll`,
+`apply_back`, `apply_congr`, `apply_inverse`, `bounded_record`, `bounded_recordGrouped`,
+`bounded_redo`, `bounded_undo`, `keepWithin_cons`, `keepWithin_go_length_le`,
+`keepWithin_length_le`, `keepWithin_prefix`, `redo_record`, `redo_undo`, `restore_reverse`,
+`undo_eq_none_iff`, `undo_record`, `undo_recordGrouped`, `undo_redo`
 
 {apiModule Ideil.Core.Undo}
 
@@ -36,12 +37,34 @@ tag := "api-Ideil.Core.Undo-types"
 
 {apiDecl Ideil.Core.EditKind}
 
+{apiDecl Ideil.Core.LineChange}
+
+{apiDecl Ideil.Core.UndoStep}
+
 {apiDecl Ideil.Core.Undo}
 
 # Definitions
 %%%
 tag := "api-Ideil.Core.Undo-defs"
 %%%
+
+{apiDecl Ideil.Core.LineChange.kept}
+
+{apiDecl Ideil.Core.LineChange.apply}
+
+{apiDecl Ideil.Core.LineChange.inverse}
+
+{apiDecl Ideil.Core.LineChange.back}
+
+{apiDecl Ideil.Core.LineChange.applyAll}
+
+{apiDecl Ideil.Core.LineChange.invertAll}
+
+{apiDecl Ideil.Core.UndoStep.lines}
+
+{apiDecl Ideil.Core.UndoStep.restore}
+
+{apiDecl Ideil.Core.UndoStep.reverse}
 
 {apiDecl Ideil.Core.keepWithin}
 

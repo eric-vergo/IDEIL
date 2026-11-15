@@ -115,8 +115,8 @@ partial def withJobs (s : State) (cmds : Array Cmd) (rounds : Nat := 3) : IO Sta
 
 /-- Mixed edits on the declarations file (typing, Enter, Backspace, a paste of 100 lines, undo,
 redo, far jumps), a frame each, the in-process jobs run once every 23 frames (`withJobs`), with
-the resident memory and what the tab keeps (the undo history's snapshots and their lines, the redo
-list, the lexer's change log, its per-line states, the outline) every `every` frames:
+the resident memory and what the tab keeps (the undo history's steps and the lines they hold, the
+redo list, the lexer's change log, its per-line states, the outline) every `every` frames:
 `IDEIL_LFC_MEM=<frames>`. -/
 def memBench (frames : Nat) (every : Nat := 500) : IO Unit := do
   IO.println s!"mem: process {(← rssKb) / 1024} MB"
@@ -158,9 +158,9 @@ def memBench (frames : Nat) (every : Nat := 500) : IO Unit := do
     now := now + 60
     if (i + 1) % every == 0 then
       let u := s.cur.undo
-      let pastLines := u.past.foldl (fun n (b, _) => n + b.lineCount) 0
-      let futLines := u.future.foldl (fun n b => n + b.lineCount) 0
-      IO.println s!"mem: {i + 1} frames, {(← rssKb) / 1024} MB; undo {u.past.length} snapshots \
+      let pastLines := u.past.foldl (fun n st => n + st.lines) 0
+      let futLines := u.future.foldl (fun n st => n + st.lines) 0
+      IO.println s!"mem: {i + 1} frames, {(← rssKb) / 1024} MB; undo {u.past.length} steps \
         ({pastLines} lines), redo {u.future.length} ({futLines} lines), lexer log \
         {s.cur.hl.log.steps.size}, lexer states {s.cur.hl.prov.size}, shown spans \
         {s.cur.hl.vis.size}, symbols {s.cur.symbols.size}, {s.buf.lineCount} lines"

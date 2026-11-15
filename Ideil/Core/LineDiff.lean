@@ -54,21 +54,24 @@ deriving Repr, BEq, Inhabited
 
 namespace LineDiff
 
+/-- The length of the common prefix of `old` and `new` from line `a` on, at most `m`. -/
+def preFrom (old new : Array String) (m a : Nat) : Nat :=
+  if a < m ∧ old[a]! == new[a]! then preFrom old new m (a + 1) else a
+termination_by m - a
+
+/-- The length of the common suffix of `old` and `new` from `k` lines on, not reaching into the
+first `a` lines of either. -/
+def sufFrom (old new : Array String) (a k : Nat) : Nat :=
+  if a + k < old.size ∧ a + k < new.size ∧ old[old.size - 1 - k]! == new[new.size - 1 - k]! then
+    sufFrom old new a (k + 1)
+  else k
+termination_by old.size - (a + k)
+
 /-- The diff of `old` to `new`, by comparison: one comparison per unchanged line, pointer first
 (a caller that may hand two versions that are the same array checks `sameLines` first). -/
-def of (old new : Array String) : LineDiff := Id.run do
-  let on := old.size
-  let nn := new.size
-  let m := min on nn
-  let mut a := 0
-  while a < m && old[a]! == new[a]! do a := a + 1
-  -- the suffix: `i` and `j` the ends of the parts of `old` and `new` not matched yet
-  let mut i := on
-  let mut j := nn
-  while i > a && j > a && old[i - 1]! == new[j - 1]! do
-    i := i - 1
-    j := j - 1
-  return ⟨a, on - i⟩
+def of (old new : Array String) : LineDiff :=
+  let a := preFrom old new (min old.size new.size) 0
+  ⟨a, sufFrom old new a 0⟩
 
 /-- The diff over two steps, `d₁` from a version of `n₀` lines to the next and `d₂` from there to
 one of `n₂` lines: a line both steps kept is kept. -/

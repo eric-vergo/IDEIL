@@ -157,6 +157,7 @@ import LeanTests.TrustPrompt
 import LeanTests.TrustRecords
 import LeanTests.U3Menus
 import LeanTests.U9Bounds
+import LeanTests.UndoSteps
 import LeanTests.UnsavedWork
 import LeanTests.V1Pixel
 import LeanTests.V2Theme
@@ -341,6 +342,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   IdleFrames.run ck  -- an idle window: a background frame showing what is shown is not drawn
   LongLine.run ck  -- very long lines: what is drawn and done past the render limit
   BufferSplit.run ck  -- the buffer's line cut on ASCII and other lines: the edits, the work
+  UndoSteps.run ck  -- the undo history of changes: against the snapshots it replaced, the cost
   LongLine.timing ck  -- very long lines: each frame kind within the budget (a timing unit)
   JobStart.timing ck  -- a job's starting frame does not do its work (a timing unit)
   OutlineHelpScratch.run ck  -- FE18: the outline, the key reference, the scratchpad by points
