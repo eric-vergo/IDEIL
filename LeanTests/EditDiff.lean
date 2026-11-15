@@ -33,6 +33,7 @@ open LeanTests.Support
 
 /-- A small linear congruential generator: the runs are reproducible from their seed. -/
 structure Rng where
+  /-- The state. -/
   s : UInt64
 
 /-- The next state and a 31-bit number. -/
@@ -46,8 +47,8 @@ def Rng.below (r : Rng) (n : Nat) : Rng × Nat :=
 
 /-- Characters that trigger no auto-close, abbreviation or block indent. -/
 def asciiAlpha : Array Char := #['x', 'z', 'q', 'k', 'w', '1', '7', '.', ';', '!']
-/-- Characters beyond ASCII: combining marks, a joiner, a byte-order mark, a direction override, astral
-characters, `İ`. -/
+/-- Characters beyond ASCII: combining marks, a joiner, a byte-order mark, a direction override,
+astral characters, `İ`. -/
 def uniAlpha : Array Char := #['é', 'α', '∀', '𝔸', '́', '‍', '﻿', '‮',
   'ß', 'ﬁ', '😀', ' ', 'Σ', 'İ']
 
@@ -82,7 +83,8 @@ def mDelRange (ls : Array String) (a c : Pos) : Array String :=
 /-- The leading spaces of a line. -/
 def leadSp (cs : List Char) : Nat := (cs.takeWhile (· == ' ')).length
 
-/-- The model of Backspace at `p` (a run of leading spaces goes back to the previous tab stop of 2). -/
+/-- The model of Backspace at `p` (a run of leading spaces goes back to the previous tab stop
+of 2). -/
 def mBackspace (ls : Array String) (p : Pos) : Array String :=
   let cs := lineOf ls p.line
   if p.col > 0 && (cs.take p.col).all (· == ' ') then
@@ -117,14 +119,16 @@ def mEnter (ls : Array String) (p : Pos) : Array String :=
 def norm (t : String) : String := (t.replace "\r\n" "\n").replace "\r" "\n"
 
 /-- Equal line arrays, element by element. -/
-def sameArr (a b : Array String) : Bool := a.size == b.size && (List.range a.size).all fun i => a[i]! == b[i]!
+def sameArr (a b : Array String) : Bool :=
+  a.size == b.size && (List.range a.size).all fun i => a[i]! == b[i]!
 
-/-- What is wrong with the buffer's shape, if anything: no lines, a break inside a line, the cursor out
-of range. -/
+/-- What is wrong with the buffer's shape, if anything: no lines, a break inside a line, the
+cursor out of range. -/
 def wellFormed (s : State) : Option String :=
   let b := s.buf
   if b.lines.isEmpty then some "no lines" else
-  if b.lines.any (fun l => l.contains '\n' || l.contains '\r') then some "line break inside a line" else
+  if b.lines.any (fun l => l.contains '\n' || l.contains '\r') then
+    some "line break inside a line" else
   if b.cur.line ≥ b.lines.size then some "cursor line out of range" else
   if b.cur.col > (b.lines[b.cur.line]!).length then some "cursor col out of range" else none
 
@@ -195,11 +199,15 @@ def run1 (seed : Nat) (init : String) (steps : Nat) (gap : Nat) (uni : Bool)
       s := (update s (.key (.paste t))).1
     else if op < 46 then
       kind := "backspace"
-      expect := some (match sel with | some (a, c) => mDelRange before a c | none => mBackspace before p)
+      expect := some (match sel with
+        | some (a, c) => mDelRange before a c
+        | none => mBackspace before p)
       s := (update s (.key .backspace)).1
     else if op < 52 then
       kind := "delete"
-      expect := some (match sel with | some (a, c) => mDelRange before a c | none => mDelete before p)
+      expect := some (match sel with
+        | some (a, c) => mDelRange before a c
+        | none => mDelete before p)
       s := (update s (.key .delete)).1
     else if op < 57 then
       kind := "enter"
@@ -225,7 +233,8 @@ def run1 (seed : Nat) (init : String) (steps : Nat) (gap : Nat) (uni : Bool)
       let got := s.buf.lines
       if exact then
         if idx == 0 then
-          if !sameArr got before then return some s!"step {step} undo with nothing to undo changed text"
+          if !sameArr got before then
+            return some s!"step {step} undo with nothing to undo changed text"
         else
           if !sameArr got vers[idx - 1]! then
             return some s!"step {step} undo: expected {shw vers[idx-1]!} got {shw got}"
@@ -261,7 +270,8 @@ def run1 (seed : Nat) (init : String) (steps : Nat) (gap : Nat) (uni : Bool)
     let got := s.buf.lines
     if let some ex := expect then
       if !sameArr got ex then
-        return some s!"step {step} ({kind}) at {p.line}:{p.col} sel {repr sel}: expected {shw ex} got {shw got} (before {shw before})"
+        return some (s!"step {step} ({kind}) at {p.line}:{p.col} sel {repr sel}: " ++
+          s!"expected {shw ex} got {shw got} (before {shw before})")
     if kind != "undo" && kind != "redo" && !sameArr got before then
       vers := (vers.extract 0 (idx + 1)).push got
       idx := idx + 1
@@ -276,7 +286,6 @@ def run1 (seed : Nat) (init : String) (steps : Nat) (gap : Nat) (uni : Bool)
     if !sameArr s.buf.lines vers[vers.size - 1]! then
       return some s!"redo all: expected {shw vers[vers.size-1]!} got {shw s.buf.lines}"
   return none
-
 
 /-- The starting texts. -/
 def inits : Array String := #["", "x", "xzq\nkw\n\n17", "é𝔸α\n∀x́z\n😀",
@@ -342,8 +351,9 @@ def loadChecks (check : Check) : IO Unit := withRtTempDir fun d => do
   check "edit diff: CRLF and byte-order-mark files load as their lines and save as their bytes"
     bad.isEmpty s!"{bad}"
 
-/-- A recovery copy restored: the copy's text, as one edit that one undo takes back exactly and one
-redo makes again; a reload from disk: the file's text, and no undo into a text the file never had. -/
+/-- A recovery copy restored: the copy's text, as one edit that one undo takes back exactly and
+one redo makes again; a reload from disk: the file's text, and no undo into a text the file never
+had. -/
 def restoreChecks (check : Check) : IO Unit := do
   let s0 := guiDoc "/w/c.txt" "first\nsecond é"
   let (s1, _) := s0.restoreRecovery "/w/c.txt" (some "copy\r\nof 𝔸\r\n")
