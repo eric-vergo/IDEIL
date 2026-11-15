@@ -238,6 +238,8 @@ if want rok && [ -n "$rok" ]; then
       for _ in 1 2 3 4 5 6; do echo "wait 500"; echo "probe progress"; done
     done
     # M5 again, a later open: the tab closed (its worker ends, as VS Code's later opens), then opened again
+    echo "key s-p"; echo "expect 10000 overlay ~ pick"; echo "type RokickiConstant/PartialSums.lean"; echo "key Enter"
+    echo "expect 30000 tab = PartialSums.lean"
     echo "menu File Close Tab"; echo "expect 10000 tab = Chi4.lean"; echo "wait 3000"
     echo "key s-p"; echo "expect 10000 overlay ~ pick"; echo "type RokickiConstant/PartialSums.lean"; echo "probe file"
     echo "key Enter"; echo "expect 30000 tab = PartialSums.lean"; echo "expect 300000 progress ~ line"
