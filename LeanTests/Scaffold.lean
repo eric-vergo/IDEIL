@@ -120,7 +120,7 @@ def textChecks (check : Check) : IO Unit := do
   let imports := samples.filterMap importOf?
   check "create from code: an import takes guillemet-quoted components, or nothing"
     (imports.all fun i => (i.splitOn ".").all fun c =>
-      c.startsWith "«" && c.endsWith "»" && ((c.drop 1).dropRight 1).toString.all
+      c.startsWith "«" && c.endsWith "»" && ((c.drop 1).dropEnd 1).toString.all
         (fun ch => ch != '«' && ch != '»' && !dropped ch && ch != ' ' && ch != '\n') &&
       c.length > 2)
     s!"{imports.extract 0 3}"

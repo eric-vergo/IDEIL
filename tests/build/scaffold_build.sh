@@ -27,8 +27,9 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root" || exit 1
 source scripts/env.sh || { echo "scaffold_build: SKIP (toolchain not installed)"; exit 0; }
 engine="$root/.lake/build/bin/ideil-engine"
 [ -x "$engine" ] || { echo "scaffold_build: SKIP (ideil-engine not built)"; exit 0; }
-tmp="$(mktemp -d /tmp/r8-l1-sbuild.XXXXXX)"; tmp="$(cd "$tmp" && pwd -P)"
+tmp="$(mktemp -d /tmp/ideil-scaffold-build.XXXXXX)"; tmp="$(cd "$tmp" && pwd -P)"
 trap 'rm -rf "$tmp"' EXIT
+# why REASON: report the failure and stop
 why() { echo "scaffold_build: FAIL ($1)"; exit 1; }
 export LEAN_NUM_THREADS="${LEAN_NUM_THREADS:-8}" GIT_ALLOW_PROTOCOL=file
 
@@ -60,6 +61,7 @@ printf 'import Hostile.Basic\n\nnamespace Hostile\n\ndef odd : Nat := one + 1\n\
 
 # workspace trust for the engine's children: a scratch home whose `trust` file names the project
 mkdir -p "$tmp/home" "$tmp/cache"; echo "$p" >"$tmp/home/trust"
+# eng ARGS…: ideil-engine with that trust and a scratch auto-blueprint cache
 eng() { env -u IDEIL_TRUST HOME="$tmp/home" IDEIL_HOME="$tmp/home" IDEIL_AUTOBP="$tmp/cache" \
   "$engine" "$@"; }
 # exit 2 is expected: there is no generator here, and the data is written all the same
@@ -111,8 +113,10 @@ mkdir -p "$bp/.lake/packages"
 python3 -I - "$bp/lake-manifest.json" "$bp/.lake/packages" "$root" <<'PY' ||
 import json, os, subprocess, sys
 manifest, dest, root = sys.argv[1:4]
-home = os.environ.get("IDEIL_REAL_HOME") or os.path.expanduser("~")
-sources = [os.path.join(home, "Github", "IDEIL", "generator", ".lake", "packages"),
+common = subprocess.run(["git", "-C", root, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                        capture_output=True, text=True).stdout.strip()
+main = os.path.dirname(common) if common else root
+sources = [os.path.join(main, "generator", ".lake", "packages"),
            os.path.join(root, "generator", ".lake", "packages"), "/tmp/rok5/.lake/packages"]
 def head(d):
     r = subprocess.run(["git", "-C", d, "rev-parse", "HEAD"], capture_output=True, text=True)

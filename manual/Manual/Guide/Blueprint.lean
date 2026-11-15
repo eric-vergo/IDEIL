@@ -483,8 +483,8 @@ The project's own text (names, docstrings, statements, TeX) is written as text: 
 the structure of the generated files. When the folder is written, its `BlueprintMain.lean` opens.
 The Blueprint commands act on the open folder, so open the new folder ({menu}[File ▸ Open Folder…])
 to build it: {cmd}[Blueprint: Build] there builds the new blueprint (the forks are fetched the first
-time unless the project already has them) and {cmd}[Blueprint: Open] opens it. Nothing outside the new folder
-is changed; to undo the command, delete the folder. It needs the generated site
+time unless the project already has them) and {cmd}[Blueprint: Open] opens it. Nothing outside the
+new folder is changed; to undo the command, delete the folder. It needs the generated site
 ({cmd}[Blueprint: Open Site Generated from Code] first) and a folder you trust
 ({ref "workspace-trust"}[Workspace Trust]); `ideil-engine --create-blueprint DIR [--folder NAME]`
 does the same from a terminal.

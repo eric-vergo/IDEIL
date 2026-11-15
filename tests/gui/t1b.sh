@@ -327,6 +327,7 @@ PY
         --code-site "$w/proj" >"$w/code-site.out" 2>&1
       data="$(ls "$w"/autobp/*/code-site.json 2>/dev/null | head -1)"
       if [ -z "$data" ]; then echo "t1b: FAIL (scaffold: no site data; $w/code-site.out)"; fail=1; continue; fi
+      # snap: the shasum of every file of the project outside .lake and blueprint-2/, sorted
       snap() { (cd "$w/proj" && find . \( -path ./.lake -o -path ./blueprint-2 \) -prune -o -type f -print | LC_ALL=C sort |
         while IFS= read -r f; do shasum "$f"; done); }
       snap >"$w/before.txt"

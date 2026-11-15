@@ -489,7 +489,7 @@ reason, because the generator (on IDEiL's toolchain) cannot import that project'
 `Ideil.UI.RunScaffold`) writes a Verso blueprint from a generated site's data into a new folder
 beside the project's library, never into one that exists (the shell answers with a free name, which
 a dialog offers): its own Lake package requiring the project by path and the forks at the
-generator's pins ({api}`Ideil.Project.Scaffold.generatorManifest`, the generator package's manifest
+generator's pins (`Ideil.Project.Scaffold.generatorManifest`, the generator package's manifest
 compiled in), with the project's own dependencies as path entries into the project's packages
 folder, so that building it reuses the project's build. Every text from
 the project reaches the generated files only as a Lean string literal or as Verso inline text with
