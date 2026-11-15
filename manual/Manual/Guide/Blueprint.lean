@@ -140,8 +140,8 @@ tag := "blueprint-navigation"
   On a site built with VersoBlueprint's side-by-side layout, each node shows its statement on the
   left and its Lean declarations on the right. Consecutive nodes share one thin divider between
   the two columns; prose between nodes ends it, and a narrow tab stacks the columns instead.
-  *Proof [show]* opens the prose proof and the Lean proof together; a node with only a Lean proof
-  keeps its own *Lean proof [show]*. The node a link brought you to is tinted.
+  *Proof \[show\]* opens the prose proof and the Lean proof together; a node with only a Lean
+  proof keeps its own *Lean proof \[show\]*. The node a link brought you to is tinted.
 
 These links need the project's VersoBlueprint to write them into its pages; with a site from a
 VersoBlueprint that does not, Reveal still finds nodes through the site's manifest.
