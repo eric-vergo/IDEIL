@@ -7,7 +7,7 @@ Seat O3, round 8. Worktree `IDEIL-wt-r8-x6`, branch `wt-r8-x6`. Decision record:
 
 | Package | Pin | Where |
 |---|---|---|
-| VersoBlueprint | `10e889c1` (trunk `v4.35.0`, with pull requests #7 and #8 of `eric-vergo/verso-blueprint` merged) | `generator/lake-manifest.json`; `/tmp/rok5`, `/tmp/noper5` (manifests; packages checked out from the local clone; sites rebuilt offline) |
+| VersoBlueprint | `10e889c1` (trunk `v4.35.0` with pull requests #7 and #8 of `eric-vergo/verso-blueprint` merged; the trunk's head `2904f44c`, pull request #9, differs only in two browser test files) | `generator/lake-manifest.json`; `/tmp/rok5`, `/tmp/noper5` (manifests; packages checked out from the local clone; sites rebuilt offline) |
 | LeAnTeX | `9badbe4c` (origin `main`: the SVG writer writes no empty `preserveAspectRatio`) | root `lakefile.lean` and manifest, `manual/`, `proofs/` and `generator/` manifests; the three package folders checked out from the local worktree (nothing fetched); the fork's lakefile and manifests |
 
 ## What was built
@@ -18,7 +18,8 @@ Seat O3, round 8. Worktree `IDEIL-wt-r8-x6`, branch `wt-r8-x6`. Decision record:
   dependency graph; its glyph outlines join the page's one set. The page's script replaces a reference
   by a copy of the template's nodes. A formula LeAnTeX rejects stays TeX for KaTeX, alone. The
   statements of `vbp code-site` are typeset at build time. A dollar sign in a site's data no longer
-  keeps KaTeX. The showcase test blueprint's manifest names `leantex`.
+  keeps KaTeX. The showcase test blueprint's manifest names `leantex`. Pull request #9: two browser
+  tests follow the statement's source line and the reworded mark titles.
 - **The app's generator**: the bundle carries the five New Computer Modern files the generator reads
   (`Contents/Resources/fonts/newcomputermodern`, with the package's `License.txt` and `README`), and
   IDEiL names the folder in the generator's environment (`SiteGenerator.mathFontsDir?`,
@@ -108,4 +109,54 @@ sets it with that font), KaTeX's and Computer Modern's are 0.215 em.
 
 ## Gate
 
-@GATE@
+Two runs on the branch with main `054aac59` merged in:
+
+1. `bash scripts/batch-gate.sh --id R8-X6 --targets "ideil ideil-gui ideil-gui-test ideil-test ideil-engine"
+   --units LeanTests.TexBackend.run,LeanTests.MathEdges.run,LeanTests.MathCost.run,LeanTests.PaneMath.run,AttrMath.run,TexMacrosTest.run,LeanTests.SubPoint.run,LeanTests.SiteGenerator.run,LeanTests.CodeSiteUi.run,LeanTests.CodeSiteStatements.run
+   --test "bash tests/gui/math_parity.sh" --test "T1B_PILEAN=/tmp/r8-x6-pilean bash tests/gui/t1b.sh … nodeview
+   stats codesite policy staticmath books library figures" --test "IDEIL_BUNDLE_APP=/tmp/r8-x6-dist/IDEiL.app bash
+   tests/gui/t1b.sh … bundle-codesite" --manual`. Every step passed except `style` (one test line of 101
+   columns) and `api` (the API page of `SiteGenerator` not regenerated).
+   - The flows passed on the shared test projects rebuilt at the new pins: nodeview (Rokicki, Noperthedron; 36
+     expects each), stats, codesite (Rokicki 53 expects and the restricted run, Noperthedron, pnt7, stmt),
+     policy, staticmath (14), books, library, figures (47; PILean `372f5de`, its example generator built in a
+     scratch copy from an earlier build's packages), bundle-codesite (three runs).
+   - `books-tpil` was skipped (the book is not built).
+2. After the line was shortened and the API page regenerated: the same gate without the three `--test`
+   commands: **BATCH GATE PASS** (build, units, every static and documentation check, proofs, manual).
+
+Not run (left to the sentinel): auto-blueprint crashdump dmg-build engine-unit engine-unit-build fuzz
+fuzz-build gui-<k> gui-timing provenance pty unit unit-timing.
+
+Fork: `lake build` and `lake test` exit 0 at the pull request's head; browser suite (Chromium) on the
+trunk head `2904f44c`: 140 passed, 6 failed, 140 skipped; the six are the baseline recorded in
+`docs/status/WP8-R8-FXD.md`. LeAnTeX: `lake build --wfail`, `lake test`, the style checker on the changed
+files.
+
+An independent check (a Sonnet agent that wrote none of it) on the sites built at the branch head: the
+files of five sites (2,225 references, each with exactly one template whose source equals the
+reference's text; ids unique; template contents only pictures, MathML and text; KaTeX loaded on one
+page, for a docstring formula), 47 node views in headless Chromium (no reference left, no KaTeX loaded
+or requested, glyphs found, theme colours, MathML and copyable source, keyboard, 390 px), and the
+`nodeview` flow in the hidden web view. It reported the empty `preserveAspectRatio` attribute, fixed in
+LeAnTeX `9badbe4c` before the merge. Its `codesite` run failed for a reason of the brief it was given
+(a generator built against upstream Verso, whose pages have no theme switch); the gate's `codesite`
+run above is the valid one.
+
+## For later batches
+
+Reported against the public Rokicki site, outside build-time math, not taken here:
+
+1. The graph page logs a d3-graphviz `useWorker` warning (no worker script; the graph draws).
+2. The graph is clipped at the left and right edges at 1500 px, and the "used by" popover is partly
+   under the sidebar.
+3. "Open in editor" links use the `lean:` scheme, which does nothing in a public browser.
+4. Data files carry absolute build paths (`sourcePath`) unless `--reproducible` is given, which also
+   drops the commit and build time from the front page.
+
+The Rokicki repository's pin of the fork: `10e889c1fd8ce6cab08a450ea1247feff775d0d7` (or the trunk
+head `2904f44c`, which differs only in two browser test files).
+
+The fork's `tests/browser` suite ran `lake update` in `project_template/` and cloned the packages of
+`tests/test_blueprints/preview_runtime_showcase` from the network when first run in the new worktree
+(the suite's own fixtures do that); the changed template files were restored each time.
