@@ -515,6 +515,9 @@ structure TickIn where
   /-- An engine answer changed what the infoview shows (`Shell.answerFrame`): it answers the user's
   move, so it is drawn at once. -/
   answer : Bool := false
+  /-- The last frame left work that only a drawn frame finishes (`Shell.framePending`: a formula's
+  mask filled in the background); the screen comparison cannot see it. -/
+  pending : Bool := false
   /-- The time now, in ms of the monotonic clock. -/
   now : Nat
   /-- Short idle waits until then (`Shell.activeUntil`, 500 ms after the last drawn frame). -/
@@ -546,10 +549,16 @@ def traceFlags (i : TickIn) : Array String :=
     ("answer", i.answer)].filterMap fun (n, b) => if b then some n else none
 
 /-- Whether a frame `i` asked for comes from background work alone, so that it may be left
-undrawn when its screen is the one shown: a frame was drawn before, nothing is due, fading,
-wanted by the backend or answering a move, and no input came for `bgQuietMs`. -/
+undrawn when its screen is the one shown (`sameScreen`: the cells, the chrome and pixel ops, the
+images, the tiles, the cursor, the web views and the formulas' count). A frame was drawn before,
+nothing is due, fading, wanted by the backend, answering a move or pending (work only a drawn frame
+finishes: a background mask is stored by the frame that draws it), and no input came for
+`bgQuietMs`. Every other producer of a later frame either changes the state the screen is made from
+(so an unchanged screen is a frame with nothing new) or forgets the shown frame (`Shell.prev`: a
+resize, a zoom, a native dialog, a web view's change), which is always drawn. -/
 def sameShown (i : TickIn) : Bool :=
-  i.drawn && !i.due && !i.wanted && !i.fading && !i.answer && i.now ≥ i.inputAt + bgQuietMs
+  i.drawn && !i.due && !i.wanted && !i.fading && !i.answer && !i.pending &&
+    i.now ≥ i.inputAt + bgQuietMs
 
 /-- The frame of `st` as `present` draws it: the window's frame (`Draw.frame`: the cells, with
 pixel chrome the composed window with the theme designer's preview embedded, and the tooltip once
@@ -584,7 +593,7 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   let plan0 : TickIn :=
     { needFrame := sh.needFrame, due := expired, drawn := sh.prev.isSome,
       wanted := ← b.frameWanted, fading := !sh.st.sliderFades.isEmpty || sh.st.tabBarFade?.isSome ||
-        sh.st.smooth.active, answer := sh.answerFrame,
+        sh.st.smooth.active, answer := sh.answerFrame, pending := sh.framePending,
       now, activeUntil := sh.activeUntil, inputAt := sh.inputAt, frameAt := sh.frameAt }
   let plan := tickPlan plan0
   match plan with
@@ -675,7 +684,8 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   let fading := fading || tabFading
   -- And while a smooth scroll eases (`Ideil.UI.RunSmooth`; the next tick moves it on).
   let fading := fading || st.smooth.active
-  return { sh with st, prev := some scr, needFrame := fading || later, webSync }
+  return { sh with st, prev := some scr, needFrame := fading || later, framePending := later,
+                   webSync }
 
 /-- A frame drawn from inside a window resize (AppKit's live-resize loop, the zoom animation, full
 screen, a display with another scale), while the loop waits in the step's event poll
