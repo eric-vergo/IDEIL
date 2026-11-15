@@ -107,6 +107,13 @@ inductive Hook where
   which answers a crash it causes on purpose: no report, no dialog), instead of having it reset as
   under a terminal's crash reporter (`Ideil.Rt.IO.spawn`). -/
   | keepCrashPorts
+  /-- The name of one trust gate to leave open (`engine`, `lake`, `git`, `blueprint`, `tex`,
+  `image`, `symbols`): the trust suites run the hostile project once per gate with that gate alone
+  open and require their detectors to fire, so a detector that cannot fire is found. -/
+  | trustHole
+  /-- A file that gets one line per process IDEiL starts (the program as started and its working
+  directory), whatever `PATH` holds: the trust suites' record of every start. -/
+  | spawnLog
 deriving BEq, Inhabited
 
 /-- Every hook, in declaration order. -/
@@ -115,7 +122,7 @@ def Hook.all : Array Hook :=
     .guiUnfocused, .guiInject, .guiBackground, .openUrl, .shell, .shellArgs, .guiTileShift,
     .guiSubptSample, .libraryCatalogue, .workerExe, .guiBin, .blueprintGenerator, .trust,
     .toolchain, .guiNoDialogs, .webTestUrl, .webExternal, .docsBase,
-    .goalsDelayMs, .statusBar, .keepCrashPorts]
+    .goalsDelayMs, .statusBar, .keepCrashPorts, .trustHole, .spawnLog]
 
 /-- What a build reads its hooks through: the value of each hook and the variable names to keep
 out of the terminal panel's environment. -/
@@ -137,6 +144,11 @@ def get (h : Hook) : IO (Option String) := do
   match ← table.get with
   | some t => t.read h
   | none => return none
+
+/-- Whether the test build's `trustHole` hook names `gate`: that one trust gate is then left open,
+so the trust suites can show that their detectors fire when a gate is missing. Always `false` in
+the product, which reads no hook. -/
+def holeOpen (gate : String) : IO Bool := return (← get .trustHole) == some gate
 
 /-- Whether hook `h` is `1`. -/
 def flag (h : Hook) : IO Bool := return (← get h) == some "1"

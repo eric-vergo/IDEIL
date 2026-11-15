@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Ideil.Rt.Permit
 import Ideil.Project.Workspace
 import Ideil.Rt.IO
 
@@ -297,7 +298,7 @@ def buildQos (byHand : Bool) : Ideil.Rt.IO.SpawnQos := if byHand then .inherit e
 
 /-- Start `<binDir>/lake <sub>` in the workspace root as a run of `kind`, at `buildQos byHand`, in
 a process group that ends with the editor (`Ideil.Rt.IO.SpawnArgs.ownGroup`). -/
-def startWith (ws : Workspace) (kind : BuildKind) (sub : Array String) (byHand : Bool := true) :
+def startWith {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (ws : Workspace) (kind : BuildKind) (sub : Array String) (byHand : Bool := true) :
     IO Run := do
   -- a malformed or missing toolchain: the reason, and no build with another toolchain
   if let some why ← ws.toolchainProblem? then
@@ -311,7 +312,7 @@ def startWith (ws : Workspace) (kind : BuildKind) (sub : Array String) (byHand :
   let cancelled ← IO.mkRef false
   let startMs ← Ideil.Rt.IO.monoMs
   let child? ← try
-      some <$> Ideil.Rt.IO.spawn {
+      some <$> permit.spawn {
         cmd := lake.toString, args := sub, cwd := some ws.root
         stdin := .null, stdout := .piped, stderr := .piped, qos := buildQos byHand,
         ownGroup := true }
@@ -338,8 +339,8 @@ def startWith (ws : Workspace) (kind : BuildKind) (sub : Array String) (byHand :
 
 /-- Start `lake build` (extra `args` appended) in the workspace root, at the normal priority
 (`byHand`, the default: F7) or clamped at utility. -/
-def start (ws : Workspace) (args : Array String := #[]) (byHand : Bool := true) : IO Run :=
-  startWith ws .lake (vbpArgs .lake ++ args) byHand
+def start {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (ws : Workspace) (args : Array String := #[]) (byHand : Bool := true) : IO Run :=
+  startWith permit ws .lake (vbpArgs .lake ++ args) byHand
 
 /-! ## Resident blueprint builds
 
@@ -505,10 +506,10 @@ private partial def residentWatch (s : ResidentSession) (idle : Nat) : IO Unit :
 
 /-- Start a session whose first build is `r`'s, at `qos`, in a process group that ends with the
 editor (`Ideil.Rt.IO.SpawnArgs.ownGroup`). -/
-partial def spawnResident (root lake : System.FilePath) (args : Array String) (r : Run)
+partial def spawnResident {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (root lake : System.FilePath) (args : Array String) (r : Run)
     (qos : Ideil.Rt.IO.SpawnQos := buildQos false) : IO (Option ResidentSession) := do
   let child ← try
-      some <$> Ideil.Rt.IO.spawn {
+      some <$> permit.spawn {
         cmd := lake.toString, args, cwd := some root
         stdin := .piped, stdout := .piped, stderr := .piped, qos, ownGroup := true }
     catch e =>
@@ -544,7 +545,7 @@ partial def spawnResident (root lake : System.FilePath) (args : Array String) (r
       if (← s.restarting.get) && !(← p.cancelled.get) then
         -- the workspace configuration changed: a new session builds this request
         p.lines.modify (·.push s!"$ lake {" ".intercalate args.toList}")
-        discard <| spawnResident root lake args p qos
+        discard <| spawnResident permit root lake args p qos
       else
         finishRun p (if code == 0 then 1 else code) "the resident blueprint build ended"
   return some s
@@ -564,7 +565,7 @@ def stopResident : IO Unit := do
 it ended, or it is another workspace's). A build the user started (`byHand`) needs a session at the
 normal priority: one that an automatic build started at utility is replaced (a session cannot be
 raised once spawned, `Ideil.Rt.Qos`); an automatic build uses whichever session is live. -/
-def startResidentBuild (root lake : System.FilePath) (args : Array String) (full : Bool)
+def startResidentBuild {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (root lake : System.FilePath) (args : Array String) (full : Bool)
     (byHand : Bool := true) : IO (Run × String) := do
   let qos := buildQos byHand
   let live ← match ← residentSession.get with
@@ -595,7 +596,7 @@ where
   spawnRequest (root lake : System.FilePath) (args : Array String) (qos : Ideil.Rt.IO.SpawnQos) :
       IO (Run × String) := do
     let r ← requestRun root s!"$ lake {" ".intercalate args.toList}" none
-    match ← spawnResident root lake args r qos with
+    match ← spawnResident permit root lake args r qos with
     | some s => return ({ r with child? := some s.child }, "resident (new session)")
     | none => return (r, "resident (failed)")
 
@@ -617,10 +618,11 @@ otherwise (or when it cannot be used) `lake exe vbp build --verbose <flags>` run
 `full` asks the session for a Lake build first (Rebuild (force)); `byHand` is a build the user
 started (`buildQos`). The mode is returned for the trace: `one-shot`, `resident (new session)` or
 `resident`. -/
-def startBlueprint (ws : Workspace) (flags : Array String) (resident full : Bool)
+def startBlueprint {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (ws : Workspace) (flags : Array String) (resident full : Bool)
     (byHand : Bool := true) : IO (Run × String) := do
   if !resident || (← ws.toolchainProblem?).isSome then
-    return (← startWith ws .blueprint (vbpArgs .blueprint ++ flags) byHand, "one-shot")
-  startResidentBuild ws.root ((← binDir (some ws)) / "lake") (residentArgs flags) full byHand
+    return (← startWith permit ws .blueprint (vbpArgs .blueprint ++ flags) byHand, "one-shot")
+  startResidentBuild permit ws.root ((← binDir (some ws)) / "lake") (residentArgs flags) full
+    byHand
 
 end Ideil.Project

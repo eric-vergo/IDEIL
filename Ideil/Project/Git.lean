@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Rt.IO
+import Ideil.Rt.Permit
 import Ideil.UI.Git
 
 /-!
@@ -42,7 +43,8 @@ that file can name programs for git to run. What IDEiL starts on its own — `st
 
 Filters defined in the user's own (global or system) configuration, such as a large-file
 extension's, are left alone. The user's own commands (`run`: commit, stash, add, reset) get the
-first item only. `guardedArgs` and `localFilters` are pure, so the tests (and proofs) state these
+first item only, run the repository's hooks, and are refused in a repository whose own
+configuration defines a filter driver (`filtersRefusal`). `guardedArgs` and `localFilters` are pure, so the tests (and proofs) state these
 properties directly. The real gate for an untrusted folder is workspace trust; this is defence in
 depth beneath it.
 -/
@@ -125,10 +127,13 @@ def callEnv : Array (String × Option String) :=
       ("GIT_TERMINAL_PROMPT", some "0")]
 
 /-- Start `git` with exactly `argv` in `root` (environment `callEnv`); `none` when it could not be
-started or timed out. -/
-def spawn (root : System.FilePath) (argv : Array String) : IO (Option Ideil.Rt.IO.Output) := do
+started or timed out. `p`: the proof that workspace trust allows git with this repository's
+configuration (`Ideil.Rt.Permit.ask .git`); every function of this module that runs git takes
+it. -/
+def spawn (p : Ideil.Rt.Permit .git) (root : System.FilePath) (argv : Array String) :
+    IO (Option Ideil.Rt.IO.Output) := do
   let o? ← try
-      Ideil.Rt.IO.run { cmd := "git", args := argv, cwd := some root, env := callEnv }
+      p.run { cmd := "git", args := argv, cwd := some root, env := callEnv }
         (timeoutMs? := some 5000)
     catch _ =>
       missing.set true
@@ -164,28 +169,28 @@ def guardedArgv {m : Type → Type} [Monad m] (read : Array String → m (Option
 repository's filter drivers are read (configuration only), then the call is made with them
 switched off. `none` when git could not be started, timed out, the drivers could not be read, or
 one of them cannot be switched off. `fullSubmodules` as for `guardedArgs`. -/
-def git (root : System.FilePath) (args : Array String) (fullSubmodules : Bool := false) :
-    IO (Option Ideil.Rt.IO.Output) := do
+def git (p : Ideil.Rt.Permit .git) (root : System.FilePath) (args : Array String)
+    (fullSubmodules : Bool := false) : IO (Option Ideil.Rt.IO.Output) := do
   let read (a : Array String) : IO (Option (Nat × String)) := do
-    return (← spawn root a).map fun o => (o.exitCode.toNat, o.stdout)
+    return (← spawn p root a).map fun o => (o.exitCode.toNat, o.stdout)
   let some argv ← guardedArgv read args fullSubmodules | return none
-  spawn root argv
+  spawn p root argv
 
 /-- `git status --porcelain=v1 -z -b` in `root`: the branch (`HEAD@abc1234` when detached) and
 the marked paths below `root` (absolute). `none`: not a repository, or git failed.
 `fullSubmodules` (a trusted folder) also marks a submodule with changes inside it. -/
-def status (root : System.FilePath) (fullSubmodules : Bool := false) :
+def status (p : Ideil.Rt.Permit .git) (root : System.FilePath) (fullSubmodules : Bool := false) :
     IO (Option (String × Array (System.FilePath × GitMark))) := do
-  let some o ← git root #["status", "--porcelain=v1", "-z", "-b"] fullSubmodules | return none
+  let some o ← git p root #["status", "--porcelain=v1", "-z", "-b"] fullSubmodules | return none
   if o.exitCode != 0 then return none
-  let pfx : String := match ← git root #["rev-parse", "--show-prefix"] with
+  let pfx : String := match ← git p root #["rev-parse", "--show-prefix"] with
     | some p => if p.exitCode == 0 then p.stdout.trimAscii.toString else ""
     | none => ""
   let (branch?, es) := Git.parseStatus o.stdout
   let branch ← match branch? with
     | some b => pure b
     | none =>
-      let h := match ← git root #["rev-parse", "--short", "HEAD"] with
+      let h := match ← git p root #["rev-parse", "--short", "HEAD"] with
         | some h => if h.exitCode == 0 then h.stdout.trimAscii.toString else "?"
         | none => "?"
       pure s!"HEAD@{h}"
@@ -196,24 +201,42 @@ def status (root : System.FilePath) (fullSubmodules : Bool := false) :
   return some (branch, es)
 
 /-- `git diff -U0 HEAD -- path` (`path` absolute, below `root`): its hunks. -/
-def diffU0 (root path : System.FilePath) : IO (Option (Array Hunk)) := do
+def diffU0 (p : Ideil.Rt.Permit .git) (root path : System.FilePath) :
+    IO (Option (Array Hunk)) := do
   let some rel := Ideil.Core.Path.relTo? path root | return none
   let some o ←
-    git root #["diff", "-U0", "--no-color", "--no-ext-diff", "HEAD", "--", rel] | return none
+    git p root #["diff", "-U0", "--no-color", "--no-ext-diff", "HEAD", "--", rel] | return none
   if o.exitCode != 0 then return none
   return some (Git.parseHunks o.stdout)
 
 /-- `git show HEAD:./path` (`path` absolute, below `root`): the committed text, for the diff. -/
-def «show» (root path : System.FilePath) : IO (Option String) := do
+def «show» (p : Ideil.Rt.Permit .git) (root path : System.FilePath) : IO (Option String) := do
   let some rel := Ideil.Core.Path.relTo? path root | return none
-  let some o ← git root #["show", s!"HEAD:./{rel}"] | return none
+  let some o ← git p root #["show", s!"HEAD:./{rel}"] | return none
   if o.exitCode != 0 then return none
   return some o.stdout
 
+/-- What `run` answers in a repository whose own configuration defines the filter drivers
+`filters`: the command is not made. -/
+def filtersRefusal (filters : Array String) : String :=
+  s!"This repository's configuration defines git filter driver\
+    {if filters.size == 1 then "" else "s"} ({", ".intercalate filters.toList}), which IDEiL \
+    does not run: use git in a terminal for this repository"
+
 /-- `git <args>` in `root` (commit, stash, add, reset: the user's own commands, with `baseArgs`):
-exit code and the output (stdout, then stderr). -/
-def run (root : System.FilePath) (args : Array String) : IO (Option (Nat × String)) := do
-  let some o ← spawn root (baseArgs ++ args) | return none
+exit code and the output (stdout, then stderr). The repository's hooks run, as for the user's own
+`git`. Its filter drivers (scope `local` or `worktree`: a program the repository's configuration
+names for `add`, `commit`, `stash` and `checkout` to pipe file contents through) do not: they are
+read first (configuration only), and in a repository that defines any the command is refused
+with `filtersRefusal` (exit code 1), since running it with the drivers off would store other
+contents than the repository means. `none` when git could not run or the drivers could not be
+read. -/
+def run (p : Ideil.Rt.Permit .git) (root : System.FilePath) (args : Array String) :
+    IO (Option (Nat × String)) := do
+  let some r ← spawn p root filterReadArgs | return none
+  let some filters := filtersOf? r.exitCode.toNat r.stdout | return none
+  if !filters.isEmpty then return some (1, filtersRefusal filters)
+  let some o ← spawn p root (baseArgs ++ args) | return none
   return some (o.exitCode.toNat, o.stdout ++ o.stderr)
 
 end Ideil.Project.Git

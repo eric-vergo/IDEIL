@@ -130,7 +130,7 @@ def parseFailingDecl? (out : String) : Option Name := do
 /-- Runs `cmd args` with a timeout; `none` on timeout (the child is killed). -/
 def runWithTimeout (cmd : String) (args : Array String) (timeoutMs : Nat) :
     IO (Option (UInt32 × String)) := do
-  let some o ← Ideil.Rt.IO.run { cmd, args } (timeoutMs? := some timeoutMs) | return none
+  let some o ← Ideil.Rt.IO.runUngated { cmd, args } (timeoutMs? := some timeoutMs) | return none
   return some (o.exitCode, o.stdout ++ o.stderr)
 
 /-- Runs `checker` on an NDJSON file. -/

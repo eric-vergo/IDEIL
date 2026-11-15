@@ -180,11 +180,11 @@ def fileDir (file : System.FilePath) : IO System.FilePath := do
 
 /-- Lake's search paths for the server of `ws` (`LEAN_PATH`, `LEAN_SRC_PATH`), from one
 `lake env printenv` of the workspace toolchain's `lake`; none when Lake fails or times out. -/
-def lakeServerEnv (ws : Workspace) (timeoutMs : Nat := 30000) :
+def lakeServerEnv {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (ws : Workspace) (timeoutMs : Nat := 30000) :
     IO (Array (String × Option String)) := do
   let join (ps : Array System.FilePath) : String :=
     System.SearchPath.separator.toString.intercalate (ps.map (·.toString)).toList
-  match ← lakeEnv ws (← lakeFor ws) timeoutMs with
+  match ← lakeEnv permit ws (← lakeFor ws) timeoutMs with
   | some (lp, sp) => return #[("LEAN_PATH", some (join lp)), ("LEAN_SRC_PATH", some (join sp))]
   | none => return #[]
 
@@ -220,8 +220,9 @@ def missingWarning (ws : Workspace) (t : String) : IO String := do
 `route` (the list in the module docstring), with the project's info. `goalTimeoutMs` is the time
 bound of one goal request, in milliseconds. `gate` is asked before every start of the server
 (`External.Config.gate`). -/
-def createExternal (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
-    (gate : IO Unit := pure ()) : IO (Engine.Engine × ProjectInfo) := do
+def createExternal (permit : Ideil.Rt.Permit .engine) (file : System.FilePath)
+    (goalTimeoutMs : Nat := 5000) (gate : IO (Ideil.Rt.Permit .engine) := pure permit) :
+    IO (Engine.Engine × ProjectInfo) := do
   match ← engineWorkspace? file with
   | none =>
     -- a loose file: IDEiL's own toolchain by full path, never elan's default channel (which
@@ -249,7 +250,7 @@ def createExternal (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
       | _, false => some (missingDepsMessage ws miss)
     -- Lake's search paths, as `lake serve` gives them to the server (the project's own toolchain)
     let lakeEnv ← match r with
-      | .beam .. | .plain _ => if miss.isEmpty then lakeServerEnv ws else pure #[]
+      | .beam .. | .plain _ => if miss.isEmpty then lakeServerEnv permit ws else pure #[]
       | _ => pure #[]
     -- the messages about the server and its workers name the Lean that runs: IDEiL's own on
     -- route `missing` (the status bar's tag still names the project's toolchain)
@@ -267,24 +268,25 @@ def createExternal (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
 
 /-- `info` with `file`'s own check started behind its engine (`checkFile` on a dedicated task)
 when `fast` (the engine started from the project record). -/
-def withCheck (info : ProjectInfo) (ws : Workspace) (file : System.FilePath) (fast : Bool) :
-    IO ProjectInfo := do
+def withCheck {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (info : ProjectInfo) (ws : Workspace)
+    (file : System.FilePath) (fast : Bool) : IO ProjectInfo := do
   if !fast then return info
   let file ← absolutize file
-  let t ← IO.asTask (prio := .dedicated) (checkFile ws file)
+  let t ← IO.asTask (prio := .dedicated) (checkFile permit ws file)
   return { info with check? := some t, checkFile? := some file }
 
 /-- `info` after its engine was pointed at `file`, another file of the same workspace: `file`'s
 own answer judged against the engine's setup, at once when it is cached, else by `checkFile`
 behind the engine. An engine without a setup (external, outside a project) is left alone, and so
 is a workspace whose dependencies are missing (no Lake runs there). -/
-def ProjectInfo.recheck (info : ProjectInfo) (file : System.FilePath) : IO ProjectInfo := do
+def ProjectInfo.recheck {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (info : ProjectInfo)
+    (file : System.FilePath) : IO ProjectInfo := do
   let (some ws, some _) := (info.ws?, info.setup?) | return info
   let file ← absolutize file
   if let some r ← cached? ws file then
     return { info with check? := some (Task.pure (.ok r)), checkFile? := some file }
   if !(← missingDeps ws).isEmpty then return { info with check? := none, checkFile? := none }
-  withCheck info ws file true
+  withCheck permit info ws file true
 
 /-- The verdict of `info`'s finished check for the engine's document `doc?` (`judge` against
 `info.setup?`): `none` while it runs, when there is none, or when the engine has moved on to
@@ -303,13 +305,14 @@ def ProjectInfo.lateVerdict? (info : ProjectInfo) (doc? : Option System.FilePath
 /-- An engine that runs Lean inside this process for `file`, with the project's `.olean` roots on
 its search path, and the project's info. `goalTimeoutMs` as in `createExternal`; `skipKernelTC`
 turns off the kernel typechecking of the declarations. -/
-def createEmbedded (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
-    (skipKernelTC : Bool := false) : IO (Engine.Engine × ProjectInfo) := do
+def createEmbedded (permit : Ideil.Rt.Permit .engine) (file : System.FilePath)
+    (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false) :
+    IO (Engine.Engine × ProjectInfo) := do
   match ← engineWorkspace? file with
-  | none => return (← Engine.Embedded.create goalTimeoutMs skipKernelTC, {})
+  | none => return (← Engine.Embedded.create permit goalTimeoutMs skipKernelTC, {})
   | some ws =>
     let hostsPlugins ← Engine.Embedded.hostsPlugins
-    let (r, fast) ← startSetup ws file (servePrecompiled := !hostsPlugins)
+    let (r, fast) ← startSetup permit ws file (servePrecompiled := !hostsPlugins)
     let tag := ws.foreignToolchain?.map Workspace.shortToolchain
     -- oleans of another toolchain cannot be imported by this process
     let warning? := match ws.foreignToolchain? with
@@ -318,19 +321,20 @@ def createEmbedded (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
       | none => r.warning?
     -- go-to-definition sources: Lake's `LEAN_SRC_PATH`, else root + `.lake/packages/*`
     let srcRoots ← Engine.SrcPath.projectRoots ws.root r.srcPath
-    let eng ← Engine.Embedded.create goalTimeoutMs skipKernelTC (searchPath := r.searchPath)
+    let eng ← Engine.Embedded.create permit goalTimeoutMs skipKernelTC
+      (searchPath := r.searchPath)
       (dynlibs := r.dynlibs) (srcRoots := srcRoots) (plugins := r.plugins)
       (options := ((Lean.Json.parse r.options >>= Lean.fromJson?).toOption).getD {})
     let info : ProjectInfo :=
       { ws? := some ws, toolchainTag? := tag, warning?, setup? := some r, hostsPlugins }
-    return (eng, ← withCheck info ws file fast)
+    return (eng, ← withCheck permit info ws file fast)
 
 /-- The supervised engine for worker `cmd` (`SharedRuntime.workerCommand`) with the worker's own
 command line `args`: the launcher's arguments first, and the built-in engine as the fallback of a
 shared-runtime worker whose launch fails (`SharedRuntime.noteLaunchFailure` gives its message).
 `gate` is asked before every start of a worker (`Supervised.State.gate`). -/
 def startWorker (cmd : Engine.SharedRuntime.WorkerCmd) (args : Array String)
-    (goalTimeoutMs : Nat) (gate : IO Unit := pure ()) : IO Engine.Engine :=
+    (goalTimeoutMs : Nat) (gate : IO (Ideil.Rt.Permit .engine)) : IO Engine.Engine :=
   let fallback? := cmd.fallback?.map fun exe =>
     { code := Engine.SharedRuntime.launchFailedCode, exe := exe.toString, args
       onSwitch := fun tail => some <$> Engine.SharedRuntime.noteLaunchFailure tail }
@@ -347,11 +351,11 @@ the project record (default: only for a worker that cannot load plugins; see `st
 `worker?`: the worker to run instead of `workerCommand`'s choice. `gate`: asked before every
 start of a worker (`Supervised.State.gate`). Throws when the worker executable is missing
 (`Supervised.findWorker`). -/
-def createSupervised (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
-    (skipKernelTC : Bool := false) (interp : Bool := true)
+def createSupervised (permit : Ideil.Rt.Permit .engine) (file : System.FilePath)
+    (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false) (interp : Bool := true)
     (servePrecompiled? : Option Bool := none)
-    (worker? : Option Engine.SharedRuntime.WorkerCmd := none) (gate : IO Unit := pure ()) :
-    IO (Engine.Engine × ProjectInfo) := do
+    (worker? : Option Engine.SharedRuntime.WorkerCmd := none)
+    (gate : IO (Ideil.Rt.Permit .engine) := pure permit) : IO (Engine.Engine × ProjectInfo) := do
   let cmd ← match worker? with
     | some w => pure w
     | none => Engine.SharedRuntime.workerCommand
@@ -361,7 +365,7 @@ def createSupervised (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
     return (← startWorker cmd base.toList goalTimeoutMs gate, {})
   | some ws =>
     let hostsPlugins := cmd.shared
-    let (r, fast) ← startSetup ws file
+    let (r, fast) ← startSetup permit ws file
       (servePrecompiled := servePrecompiled?.getD !hostsPlugins)
     let tag := ws.foreignToolchain?.map Workspace.shortToolchain
     let warning? := match ws.foreignToolchain? with
@@ -375,6 +379,6 @@ def createSupervised (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
     let eng ← startWorker cmd args.toList goalTimeoutMs gate
     let info : ProjectInfo :=
       { ws? := some ws, toolchainTag? := tag, warning?, setup? := some r, hostsPlugins }
-    return (eng, ← withCheck info ws file fast)
+    return (eng, ← withCheck permit info ws file fast)
 
 end Ideil.Project

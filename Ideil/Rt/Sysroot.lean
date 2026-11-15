@@ -56,7 +56,7 @@ def askPrefix : IO (Except String System.FilePath) := do
   let a : Ideil.Rt.IO.SpawnArgs :=
     { cmd := "lean", args := #["--print-prefix"], cwd := some "/"
       env := #[("ELAN_TOOLCHAIN", some ownToolchain)] }
-  let r? ← try Ideil.Rt.IO.run a (some lookupMs)
+  let r? ← try Ideil.Rt.IO.runUngated a (some lookupMs)
     catch e => return .error s!"cannot run `lean`: {e}"
   match r? with
   | none => return .error s!"`lean --print-prefix` gave no answer in {lookupMs / 1000} s"

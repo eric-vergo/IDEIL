@@ -62,6 +62,17 @@ def remembered (ts : Array TrustSubject) : Array TrustSubject := ts.filter (·.r
 /-- What `ts` are called in one line: the names, joined (`proj`, `proj, notes.lean`). -/
 def names (ts : Array TrustSubject) : String := ", ".intercalate (ts.map (·.name)).toList
 
+/-- What the prompt says will run once the folder is trusted, beyond checking a file: Lake
+elaborates the lakefile, runs the project's `post_update` hooks when it first resolves the
+dependencies and may fetch them from the network; a file's own commands (`#eval`, `run_cmd`) and
+the `initialize` blocks of the modules it imports run as it is checked, and the project's native
+libraries and plugins are loaded; and the user's commit and stash from IDEiL run the repository's
+git hooks, as `git` in a terminal would. -/
+def afterTrust : Array String :=
+  #["After Trust, IDEiL runs its lakefile and Lean files;",
+    "Lake may run its update hooks and fetch dependencies;",
+    "your commits and stashes run its git hooks."]
+
 /-- The body of the prompt for subjects `ts`; `why` are optional first lines (what was refused).
 Each line fits the GUI's dialog (480 points); a subject's kind comes before its path, so a long path
 loses its end, not its kind. For a folder the body says that its trust covers every folder inside
@@ -74,6 +85,7 @@ def body (ts : Array TrustSubject) (why : Array String := #[]) : Array String :=
   head ++ #[s!"{what} can run code when IDEiL checks {if one then "it" else "them"}:"] ++
     ts.map (fun t => s!"  {t.kind.noun}: {t.path}") ++
     #["", s!"Trust {if one then "it" else "them"} only if you trust the authors."] ++
+    afterTrust ++
     (if ts.all (·.kind == .file) then #[]
      else #["Trusting a folder also trusts every folder inside it."]) ++
     #["Restricted mode: you can read, search and edit;",

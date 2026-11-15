@@ -171,14 +171,21 @@ def imageVerdict (path : System.FilePath) (src : ImageSource) (live : IO Bool :=
   let rootComps := (System.FilePath.mk root).components.filter (!·.isEmpty)
   let inside := !rootComps.isEmpty && rootComps.length < comps.length &&
     comps.take rootComps.length == rootComps
-  let most := if inside then comps.length - rootComps.length else manifestLevels + 1
+  -- (the test build's `trustHole` named `image` leaves the lookup's bounds and the regular-file
+  -- rule open)
+  let hole ← Ideil.Rt.TestHooks.holeOpen "image"
+  let most := if inside && !hole then comps.length - rootComps.length else manifestLevels + 1
   for up in [1:(min most (manifestLevels + 1)) + 1] do
     if up > comps.length then break
     unless ← live do return src
     let dirComps := comps.take (comps.length - up)
     let dir : System.FilePath := "/" ++ "/".intercalate dirComps
     let rel := "/".intercalate (comps.drop (comps.length - up))
-    match ← Ideil.Rt.IO.readControl (dir / "manifest.json") (16 * 1024 * 1024) with
+    let manifest ← if hole then
+        (try Ideil.Rt.IO.ControlRead.ok <$> IO.FS.readBinFile (dir / "manifest.json")
+         catch _ => pure .absent)
+      else Ideil.Rt.IO.readControl (dir / "manifest.json") (16 * 1024 * 1024)
+    match manifest with
     | .ok m =>
       unless ← live do return src
       let .ok bytes ← Ideil.Rt.IO.readControl abs ImageSource.maxInput
@@ -264,7 +271,7 @@ def openUrl (url : String) : IO Unit := do
   try
     let system := if System.Platform.isOSX then "/usr/bin/open" else "xdg-open"
     let cmd := ((← Ideil.Rt.TestHooks.get .openUrl).filter (!·.isEmpty)).getD system
-    let c ← Ideil.Rt.IO.spawn { cmd, args := #[url], stdout := .null, stderr := .null }
+    let c ← Ideil.Rt.IO.spawnUngated { cmd, args := #[url], stdout := .null, stderr := .null }
     discard <| IO.asTask (do discard <| c.wait)
   catch _ => pure ()
 

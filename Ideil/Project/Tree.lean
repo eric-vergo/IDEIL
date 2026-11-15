@@ -410,7 +410,7 @@ def trashWith (t : Option String) (p : System.FilePath) : IO Unit := do
       Ideil.Rt.IO.rename p dst
       return
     throw (IO.userError s!"the Trash folder {d} has no free name for {name}")
-  let some o ← Ideil.Rt.IO.run { cmd := "/usr/bin/trash", args := #[p.toString], stdin := .null }
+  let some o ← Ideil.Rt.IO.runUngated { cmd := "/usr/bin/trash", args := #[p.toString], stdin := .null }
       (timeoutMs? := some 30000) (pollMs := 20)
     | throw (IO.userError "trash timed out")
   if o.exitCode != 0 then throw (IO.userError s!"trash: {(o.stdout ++ o.stderr).trimAscii}")

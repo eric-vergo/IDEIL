@@ -256,7 +256,8 @@ def switchOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : 
       -- the engine's setup is another file's: this file's own Lake answer is judged behind it
       -- (Lake runs only where the engine may: the same trust question as `openOp`)
       if let some info ← br.sh.project.get then
-        if ← engineAllowed abs then br.sh.project.set (some (← info.recheck abs))
+        if let some permit ← (try some <$> Ideil.Rt.Permit.ask .engine abs catch _ => pure none)
+          then br.sh.project.set (some (← info.recheck permit abs))
     else
       e.shutdown
       detach br

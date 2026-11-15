@@ -49,6 +49,8 @@ def envName : Hook → String
   | .goalsDelayMs => "IDEIL_GOALS_DELAY_MS"
   | .statusBar => "IDEIL_STATUS_BAR"
   | .keepCrashPorts => "IDEIL_KEEP_CRASH_PORTS"
+  | .trustHole => "IDEIL_TRUST_HOLE"
+  | .spawnLog => "IDEIL_SPAWN_LOG"
 
 /-- The table that reads the real variables. -/
 def table : Table where

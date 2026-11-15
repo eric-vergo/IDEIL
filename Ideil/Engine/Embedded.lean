@@ -16,6 +16,7 @@ import Ideil.Engine.Embedded.Status
 import Ideil.Engine.Embedded.Plugins
 import Ideil.Engine.SrcPath
 import Ideil.Rt.Interp
+import Ideil.Rt.Permit
 import Ideil.Kernel.Route
 import Ideil.Kernel.Verify
 import Std.Time
@@ -511,8 +512,12 @@ search path is process-global, so the last `create` wins. `dynlibs` are
 loaded once (precompiled modules of the project). `srcRoots`: source
 directories of the project for go-to-definition (`Ideil.Engine.SrcPath.projectRoots`);
 `LEAN_SRC_PATH` and the sysroot's `src/lean{/lake,}` are added around them. `options`: the
-project's options from Lake (`elabOpts`); `plugins`: its plugin libraries (`setupImports`). -/
-def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
+project's options from Lake (`elabOpts`); `plugins`: its plugin libraries (`setupImports`).
+`permit`: the proof that workspace trust allows an engine for the folder whose files this engine
+will elaborate (`Ideil.Rt.Permit.ask .engine`): an elaboration runs the file's code in this
+process and loads the project's native code into it, so no embedded engine exists without it. -/
+def create (permit : Ideil.Rt.Permit .engine) (goalTimeoutMs : Nat := 5000)
+    (skipKernelTC : Bool := false)
     (searchPath : Array System.FilePath := #[]) (dynlibs : Array System.FilePath := #[])
     (srcRoots : Array System.FilePath := #[]) (options : LeanOptions := {})
     (plugins : Array System.FilePath := #[]) :
@@ -521,7 +526,7 @@ def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
   unless searchPath.isEmpty do
     Lean.initSearchPath (← Ideil.Rt.sysroot) searchPath.toList
   for d in dynlibs do
-    try Lean.loadDynlib d catch _ => pure ()
+    try permit.loadDynlib d catch _ => pure ()
   let importAt ← IO.mkRef 0
   let noteImport : IO Unit := do importAt.set (← nowNs)
   -- set by `shutdown`: a stopped engine never states a finished check

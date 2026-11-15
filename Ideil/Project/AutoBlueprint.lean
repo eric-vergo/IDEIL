@@ -334,10 +334,10 @@ structure WorkerRun where
 /-- One extraction in `exe pre… <worker arguments>`: `Req.autoBlueprint` to the worker serving
 with `args`, started with the environment overrides `env` (`WorkerCmd.env`); the worker is shut
 down after the answer (killed on a timeout). -/
-def runWorker (exe : System.FilePath) (pre : Array String) (args : Ideil.Engine.Worker.Args)
+def runWorker {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (exe : System.FilePath) (pre : Array String) (args : Ideil.Engine.Worker.Args)
     (req : Request) (env : Array (String × Option String) := #[]) : IO WorkerRun := do
-  let child ← spawn { cmd := exe.toString, args := pre ++ args.toList, stdin := .piped,
-                      stdout := .piped, stderr := .piped, env }
+  let child ← permit.spawn { cmd := exe.toString, args := pre ++ args.toList, stdin := .piped,
+                             stdout := .piped, stderr := .piped, env }
   let (some stdin, some stdout, some stderr) := (child.stdin?, child.stdout?, child.stderr?)
     | child.kill; return { result := .error "worker spawn: missing pipe" }
   let tail ← IO.mkRef #[]
@@ -374,46 +374,47 @@ def runWorker (exe : System.FilePath) (pre : Array String) (args : Ideil.Engine.
 give them to a file importing them: what `lake --no-build setup-file` lists under `plugins` for a
 header in `work` that imports them. Asked only when a lakefile of the project precompiles
 (`workspacePrecompiles`); `#[]` otherwise and when Lake answers nothing usable. -/
-def pluginsFor (ws : Workspace) (modules : Array Name) (work : FilePath) :
+def pluginsFor {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (ws : Workspace) (modules : Array Name) (work : FilePath) :
     IO (Array FilePath) := do
   unless ← workspacePrecompiles ws do return #[]
   let header := work / "AutoBlueprintPlugins.lean"
   writeFile header (String.join (modules.toList.map fun m => s!"import {m}\n"))
   -- a toolchain that cannot be used runs no Lake (`lakeFor` refuses): no plugins
   let some lake ← (try some <$> lakeFor ws catch _ => pure none) | return #[]
-  let r ← runSetupFile ws lake header (← timeoutMs) (qos := .utility)
+  let r ← runSetupFile permit ws lake header (← timeoutMs) (qos := .utility)
   return r.plugins
 
 /-- The extraction in a worker started for it (see the module docstring, point 4), with the
 project's `.olean` directories as its search path and `plugins` for the shared-runtime worker.
 Returns the error text on failure, the route, and the fallback message to show once. -/
-def viaWorker (searchPath : Array FilePath) (req : Request) (plugins : Array FilePath := #[]) :
+def viaWorker {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (searchPath : Array FilePath) (req : Request)
+    (plugins : Array FilePath := #[]) :
     IO (Except String Unit × String × Option String) := do
   let cmd ← Ideil.Engine.SharedRuntime.workerCommand
   let args : Ideil.Engine.Worker.Args :=
     { searchPath, plugins := if cmd.shared then plugins else #[] }
   let route := if cmd.shared then s!"worker (shared runtime, {args.plugins.size} plugins)"
     else "worker (built-in)"
-  let r ← runWorker cmd.exe cmd.pre args req cmd.env
+  let r ← runWorker permit cmd.exe cmd.pre args req cmd.env
   -- the shared runtime did not load: once more on the built-in engine, without plugins
   if let (some fb, some c) := (cmd.fallback?, r.exit?) then
     if c == Ideil.Engine.SharedRuntime.launchFailedCode then
       let note ← Ideil.Engine.SharedRuntime.noteLaunchFailure r.tail
-      let r2 ← runWorker fb #[] { searchPath } req
+      let r2 ← runWorker permit fb #[] { searchPath } req
       return (r2.result, "worker (built-in)", some note)
   return (r.result, route, cmd.note?)
 
 /-- The extraction under another toolchain: `scriptText` under `bin/lean --run` with `LEAN_PATH`
 the project's `.olean` directories, at utility class. `work` holds the script and the request.
 Returns the error text on failure. -/
-def viaScript (bin : FilePath) (searchPath : Array FilePath) (req : Request) (work : FilePath) :
+def viaScript {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (bin : FilePath) (searchPath : Array FilePath) (req : Request) (work : FilePath) :
     IO (Except String Unit) := do
   let script := work / "AutoBlueprintScript.lean"
   let reqFile := work / "request.json"
   writeFile script scriptText
   writeFile reqFile (toJson req).compress
   let sysroot := (bin.parent.map (·.toString)).getD ""
-  let child ← spawn {
+  let child ← permit.spawn {
     cmd := (bin / "lean").toString, args := #["--run", script.toString, reqFile.toString]
     cwd := some work, stdin := .null, stdout := .piped, stderr := .piped, qos := .utility
     env := #[("LEAN_PATH", some (":".intercalate (searchPath.map (·.toString)).toList)),
@@ -542,9 +543,10 @@ def run (root : FilePath) (opts : Options := {}) (cacheDir? : Option (Option Fil
   let t0 ← IO.monoMsNow
   let root ← projectRoot root
   let base : Summary := { ok := false, message := "", root }
-  let trust ← Trust.forWorkspace root
-  unless trust.permits .blueprint do
-    return ({ base with refused := true, message := Ideil.UI.Trust.refusal .blueprint }, #[])
+  -- the proof that workspace trust allows the extraction (it runs the project's Lean and, through
+  -- Lake's lookup, its lakefile): every start below takes it
+  let some permit ← (try some <$> Ideil.Rt.Permit.ask .blueprint root catch _ => pure none)
+    | return ({ base with refused := true, message := Ideil.UI.Trust.refusal .blueprint }, #[])
   let ws? : Option Workspace ← (try find? root catch _ => pure none)
   let toolchain := ((ws?.bind (·.toolchain?)).getD ideilToolchain).trimAscii.toString
   let p ← plan root
@@ -587,13 +589,13 @@ def run (root : FilePath) (opts : Options := {}) (cacheDir? : Option (Option Fil
             match bin? with
             | some bin => do
               s := { s with route := s!"lean --run ({toolchain})" }
-              viaScript bin p.searchPath req work
+              viaScript permit bin p.searchPath req work
             | none => pure (.error s!"the project's toolchain {toolchain} is not installed")
           else do
             let plugins ← match ws? with
-              | some ws => pluginsFor ws req.modules work
+              | some ws => pluginsFor permit ws req.modules work
               | none => pure #[]
-            let (r, route, note?) ← viaWorker p.searchPath req plugins
+            let (r, route, note?) ← viaWorker permit p.searchPath req plugins
             s := { s with route, note? }
             pure r
         match r with

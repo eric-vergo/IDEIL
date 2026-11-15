@@ -335,8 +335,8 @@ to `emit`; Cancel (`cancel id`) ends it and everything it started. -/
 def runGit (cwd : FilePath) (argv : Array String) (id : String)
     (emit : String → Nat → IO Unit := fun _ _ => pure ()) : IO Ran := do
   let c ← try
-      spawn { cmd := "git", args := argv, cwd := some cwd, env := gitEnv, stdin := .null,
-              stdout := .piped, stderr := .piped, qos := .utility }
+      spawnUngated { cmd := "git", args := argv, cwd := some cwd, env := gitEnv, stdin := .null,
+                     stdout := .piped, stderr := .piped, qos := .utility }
     catch e => return .failed s!"git could not start: {e}"
   let outT ← drainTask c.stdout?
   let err ← IO.mkRef ""
@@ -369,6 +369,14 @@ def runGit (cwd : FilePath) (argv : Array String) (id : String)
   | some s => return .exited s.toNat (errTail (← err.get))
   | none => return .cancelled
 
+/-- A short git call in a repository of IDEiL's own Library folder (never a folder the user
+opened: no workspace trust applies), with the environment of every git call
+(`Ideil.Project.Git.callEnv`); `none` when it could not start or took more than 5 s. -/
+def ownGit (repo : FilePath) (argv : Array String) : IO (Option Output) := do
+  let a : SpawnArgs :=
+    { cmd := "git", args := argv, cwd := some repo, env := Ideil.Project.Git.callEnv }
+  try runUngated a (timeoutMs? := some 5000) catch _ => pure none
+
 /-- Run a git call of a fetch with the guarded arguments of IDEiL's own git calls and the fetch's
 guards for `source`: the repository's own filters are read first (configuration only) and
 switched off, by the one rule of IDEiL's own git calls (`Ideil.Project.Git.guardedArgv`): when the
@@ -376,7 +384,7 @@ read fails, no call is made. -/
 def guardedGit (repo : FilePath) (source : String) (args : Array String) (id : String)
     (emit : String → Nat → IO Unit := fun _ _ => pure ()) : IO Ran := do
   let read (a : Array String) : IO (Option (Nat × String)) := do
-    return (← Ideil.Project.Git.spawn repo a).map fun o => (o.exitCode.toNat, o.stdout)
+    return (← ownGit repo a).map fun o => (o.exitCode.toNat, o.stdout)
   let some argv ← Ideil.Project.Git.guardedArgv read args
     | return .failed "the repository's filters could not be read or switched off; git did not run"
   runGit repo (fetchGuards source ++ argv) id emit
@@ -471,7 +479,7 @@ where
     unless r matches .exited 0 _ do return ← done (false, failure "The checkout" r, none)
     if ← isCancelled item.id then return ← done (false, "Cancelled", none)
     let commit ← do
-      let o? ← Ideil.Project.Git.spawn tmp (Ideil.Project.Git.baseArgs ++ #["rev-parse", "HEAD"])
+      let o? ← ownGit tmp (Ideil.Project.Git.baseArgs ++ #["rev-parse", "HEAD"])
       pure ((o?.map (·.stdout.trimAscii.toString)).getD "")
     if !item.commit.isEmpty && !update && commit != item.commit then
       let what := if ref.isEmpty then "default branch" else ref

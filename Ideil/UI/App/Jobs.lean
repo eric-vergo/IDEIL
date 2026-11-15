@@ -62,6 +62,12 @@ def sharedHere (e : Event) : IO Event := Runtime.markMultiThreaded e
 this one stops at its next batch (`AppJob.findCancel` sets it to 0). -/
 initialize findLatest : IO.Ref Nat ← IO.mkRef 0
 
+/-- `sh` with the answer of job `job` refused by workspace trust (`AppJob.refusedAnswer`). -/
+def refusedJob (sh : Shell) (job : AppJob) : Shell :=
+  match job.refusedAnswer with
+  | some m => pushEvent sh (.app m)
+  | none => sh
+
 /-- Run one asynchronous job of `Cmd.io` (the `io` case of `runCmd`): most start a task
 whose answer `drainJobs` hands to the reducer as an `Event.app`; the rest act at once. -/
 def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
@@ -84,6 +90,12 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
   if !allowed trust (.io job) then
     if let some m := job.refusedAnswer then sh := pushEvent sh (.app m)
     return sh
+  -- the proof that git may run with the repository's configuration: every git job takes it to
+  -- `Ideil.Project.Git`, which starts nothing without one
+  let gitPermit? ← match job with
+    | .gitStatus _ root | .gitDiff _ root _ | .gitShow root _ | .gitRun root .. =>
+      (try some <$> Ideil.Rt.Permit.ask .git root catch _ => pure none)
+    | _ => pure none
   match job with
   -- directory listings and the workspace scan run as tasks; `tickOnce` feeds the answers
   | .listDir p =>
@@ -228,11 +240,13 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     if let some (oid, _) := old then
       if oid != id then sh := pushEvent sh (.app (.ptyExited oid 0))
     match ← (spawnTermPty cwd cols rows).toBaseIO with
-    | .ok pty =>
+    | .ok (pty, notice?) =>
       sh :=
         pushEvent
           { sh with term? := some { id, pty }, wakeFds := #[pty.master] }
           (.app (.ptySpawned id true ""))
+      -- a shell started outside its restricted folder says so above its first prompt
+      if let some n := notice? then sh := pushEvent sh (.app (.ptyOutput id ⟨n.toUTF8⟩))
     | .error e => sh := pushEvent sh (.app (.ptySpawned id false (toString e)))
   | .ptyInput id b =>
     if let some tc := sh.term? then
@@ -275,24 +289,28 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     sh := { sh with jobs := sh.jobs.push t }
   -- git on job threads (5 s timeout each)
   | .gitStatus id root =>
+    let some p := gitPermit? | return refusedJob sh job
     let t ← IO.asTask (prio := .dedicated) do
-      let r ← Ideil.Project.Git.status root (fullSubmodules := trust.fullSubmodules)
+      let r ← Ideil.Project.Git.status p root (fullSubmodules := trust.fullSubmodules)
       let ans : GitAnswer := match r with
         | some (branch, entries) => { ok := true, branch, entries }
         | none => {}
       return Event.app (.gitStatus id { ans with missing := ← Ideil.Project.Git.missing.get })
     sh := { sh with jobs := sh.jobs.push t }
   | .gitDiff id root p =>
+    let some g := gitPermit? | return refusedJob sh job
     let t ← IO.asTask (prio := .dedicated) do
-      return Event.app (.gitDiff id p ((← Ideil.Project.Git.diffU0 root p).getD #[]))
+      return Event.app (.gitDiff id p ((← Ideil.Project.Git.diffU0 g root p).getD #[]))
     sh := { sh with jobs := sh.jobs.push t }
   | .gitShow root p =>
+    let some g := gitPermit? | return refusedJob sh job
     let t ← IO.asTask (prio := .dedicated) do
-      return Event.app (.gitShown p (← Ideil.Project.Git.«show» root p))
+      return Event.app (.gitShown p (← Ideil.Project.Git.«show» g root p))
     sh := { sh with jobs := sh.jobs.push t }
   | .gitRun root args what =>
+    let some g := gitPermit? | return refusedJob sh job
     let t ← IO.asTask (prio := .dedicated) do
-      let (code, out) := (← Ideil.Project.Git.run root args).getD (1, "git did not answer")
+      let (code, out) := (← Ideil.Project.Git.run g root args).getD (1, "git did not answer")
       return Event.app (.gitDone what code out)
     sh := { sh with jobs := sh.jobs.push t }
   -- a file's text for "Compare: Active File with…"
@@ -312,7 +330,8 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     let t ← IO.asTask (prio := .dedicated) do
       let key := root.toString
       let trust ← try Ideil.Project.Trust.forWorkspace root catch _ => pure .restricted
-      if trust == .restricted then return Event.app (.texMacrosRead key 0 (some #[]))
+      if trust == .restricted && !(← Ideil.Rt.TestHooks.holeOpen "tex") then
+        return Event.app (.texMacrosRead key 0 (some #[]))
       let found? ← try Ideil.Project.TexMacros.load root stamp catch _ => pure (some {})
       return Event.app <| match found? with
         | some f => .texMacrosRead key f.stamp (some f.macros)
@@ -501,6 +520,12 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
   | .blueprintCheck root why =>
     let t ← IO.asTask (prio := .dedicated) do
       let v ← try
+          -- its own trust check: the check reads the project's sources and site and its verdict
+          -- starts a background build, so a restricted folder gets none (the build has its own
+          -- gate too)
+          if !(← Ideil.Project.Trust.forWorkspace root).permits .blueprint then
+            pure (.failed (Trust.refusal .blueprint))
+          else
           match ← Ideil.Project.find? root with
           | none => pure (.failed "not in a Lake project")
           | some ws =>

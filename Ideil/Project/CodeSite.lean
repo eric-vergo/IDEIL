@@ -244,14 +244,14 @@ def generatorArgs (root data out : FilePath) (c : Comparison) : Array String :=
 `--challenge-not-built` is run again with `--no-comparator`. `path?` replaces the `PATH` the
 generator gets (the tests; default IDEiL's own). The generator starts without the dynamic loader's
 `DYLD_` variables (`Ideil.Engine.SharedRuntime.loaderEnv`). -/
-partial def runGenerator (g : SiteGenerator.Generator) (root data out : FilePath)
+partial def runGenerator {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (g : SiteGenerator.Generator) (root data out : FilePath)
     (path? : Option String := none) (comparison : Comparison := .compare) :
     IO (Except String String) := do
   let exe := g.cmd
   let sysroot? ← sysrootOf? root
   let path ← match path? with | some p => pure p | none => pure ((← IO.getEnv "PATH").getD "")
   let dot? ← SiteGenerator.dotOnPath? path
-  let child ← spawn {
+  let child ← permit.spawn {
     cmd := exe.toString, cwd := some root, stdin := .null, stdout := .piped, stderr := .piped
     args := g.pre ++ generatorArgs root data out comparison
     -- the app's generator runs under the shared-runtime launcher, which refuses DYLD_ variables
@@ -275,7 +275,7 @@ partial def runGenerator (g : SiteGenerator.Generator) (root data out : FilePath
       return .error s!"{exe} has no code-site command (verso-blueprint is too old)"
     if comparison matches .notBuilt _ &&
         lines.any (·.startsWith "unknown code-site option '--challenge-not-built'") then
-      return ← runGenerator g root data out path? .off
+      return ← runGenerator permit g root data out path? .off
     let last := (lines.filter (!·.trimAscii.isEmpty)).back?.getD ""
     return .error s!"the generator exited with code {c}{if last.isEmpty then "" else ": " ++ last}"
   | none =>
@@ -331,11 +331,11 @@ project's own Lake, `lake build <module>`, within `timeoutMs`. Only in a trusted
 elaborates the folder's lakefile): in a restricted one the answer is `notBuilt` without a build. -/
 def buildChallenge (root : FilePath) : IO Challenge := do
   let some m ← challengeModule? root | return .absent
-  unless (← Trust.forWorkspace root).permits .lake do
-    return .notBuilt m (Ideil.UI.Trust.refusal .lake)
+  let some permit ← (try some <$> Ideil.Rt.Permit.ask .lake root catch _ => pure none)
+    | return .notBuilt m (Ideil.UI.Trust.refusal .lake)
   let some ws ← (try find? root catch _ => pure none)
     | return .notBuilt m "no Lake workspace"
-  let r ← Ideil.Project.start ws #[m.toString (escape := false)]
+  let r ← Ideil.Project.start permit ws #[m.toString (escape := false)]
   let deadline := (← IO.monoMsNow) + (← timeoutMs)
   repeat
     if (← r.exitCode.get).isSome then break
@@ -388,7 +388,7 @@ structure Owner where
 /-- The start time of the process `pid` as `ps` reports it (`lstart`); `none` when there is no
 such process. -/
 def startOf? (pid : Nat) : IO (Option String) := do
-  let o? ← try run { cmd := "/bin/ps", args := #["-o", "lstart=", "-p", toString pid] } (some 5000)
+  let o? ← try runUngated { cmd := "/bin/ps", args := #["-o", "lstart=", "-p", toString pid] } (some 5000)
     catch _ => pure none
   let some o := o? | return none
   let t := o.stdout.trimAscii.toString
@@ -472,17 +472,18 @@ def generate (root : FilePath) (force : Bool := false)
     (onBusy : Option Owner → IO Bool := fun _ => pure true) : IO Result := do
   let root ← AutoBlueprint.projectRoot root
   -- the challenge's build runs the folder's lakefile: nothing before the trust check
-  unless (← Trust.forWorkspace root).permits .blueprint do
-    return { ok := false, refused := true, message := Ideil.UI.Trust.refusal .blueprint }
+  let some permit ← (try some <$> Ideil.Rt.Permit.ask .blueprint root catch _ => pure none)
+    | return { ok := false, refused := true, message := Ideil.UI.Trust.refusal .blueprint }
   let cache ← match cache? with | some d => pure (some d) | none => AutoBlueprint.dir
   match cache with
   | some d =>
-    withGenerationLock (← folderIn d root) (generateHeld root force gen? cache?) (onBusy := onBusy)
-  | none => generateHeld root force gen? cache?
+    withGenerationLock (← folderIn d root) (generateHeld permit root force gen? cache?)
+      (onBusy := onBusy)
+  | none => generateHeld permit root force gen? cache?
 where
   /-- `generate` once the lock is held. -/
-  generateHeld (root : FilePath) (force : Bool) (gen? : Option SiteGenerator.Generator)
-      (cache? : Option FilePath) : IO Result := do
+  generateHeld (permit : Ideil.Rt.Permit .blueprint) (root : FilePath) (force : Bool)
+      (gen? : Option SiteGenerator.Generator) (cache? : Option FilePath) : IO Result := do
     let challenge ← buildChallenge root
     let (s, entries) ← AutoBlueprint.run root { force } (cache?.map some)
     if s.refused then return { ok := false, refused := true, message := s.message }
@@ -508,7 +509,7 @@ where
         let what := s!"{m.toString (escape := false)}: {why}"
         (Comparison.notBuilt what, s!"; the headline was not compared ({what})")
       | _ => (.compare, "")
-    match ← runGenerator exe root data (folder / "site") (comparison := comparison) with
+    match ← runGenerator permit exe root data (folder / "site") (comparison := comparison) with
     | .error e => return { ok := false, counts := g.counts,
                            message := s!"Blueprint: generating the site failed: {e}" }
     | .ok layout =>

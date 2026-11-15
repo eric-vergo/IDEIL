@@ -7,6 +7,7 @@ import Std.Data.HashMap
 import Ideil.Engine.Types
 import Ideil.Engine.Client
 import Ideil.Rt.IO
+import Ideil.Rt.Permit
 import Ideil.Engine.External.Limits
 
 /-!
@@ -116,9 +117,11 @@ structure Config where
   /-- The project's toolchain as the status bar tags it (`v4.8.0`), for the messages about what
   its server does not answer; empty for IDEiL's own. -/
   toolchain : String := ""
-  /-- Asked before every server start, the first and every restart: it throws when no server
-  may start now (the folder's workspace trust), after the old server was killed. -/
-  gate : IO Unit := pure ()
+  /-- Asked before every server start, the first and every restart, after the old server was
+  killed: the proof that workspace trust allows an engine for the folder now
+  (`Ideil.Rt.Permit.ask .engine`); it throws when it does not, and no server starts without the
+  permit it gives. -/
+  gate : IO (Ideil.Rt.Permit .engine)
   /-- How long (ms) one frame may wait for the server to take it before the server is stopped
   (`Client.Link.watchWrites`). -/
   writeDeadlineMs : Nat := Client.writeDeadlineMs
@@ -647,12 +650,13 @@ def kill (st : State) : IO Unit := do
 def stoppedReadingNote (label : String) (ms : Nat) : String :=
   s!"{label} stopped reading its input (a message waited {ms} ms), so it was stopped"
 
-/-- Spawns the server (through `Ideil.Rt.IO.spawn`) and performs the `initialize` handshake. -/
+/-- Spawns the server (through `Ideil.Rt.Permit.spawn`, with the permit `Config.gate` gives) and
+performs the `initialize` handshake. -/
 def spawn (st : State) : IO Unit := do
   kill st
-  st.cfg.gate
+  let permit ← st.cfg.gate
   let gen ← st.client.nextGen
-  let child ← Ideil.Rt.IO.spawn {
+  let child ← permit.spawn {
     cmd := st.cfg.leanCmd
     args := #["--server"] ++ st.cfg.serverArgs
     cwd := st.cfg.cwd
@@ -922,7 +926,7 @@ def treeRssKb (pid : Nat) (table : String) : Nat := Id.run do
 `/bin/ps` over the whole process table per sample, its tree taken from the parent ids
 (`treeRssKb`). -/
 def sampleRss (pid : Nat) : IO (Option Nat) := do
-  let some o ← Ideil.Rt.IO.run { cmd := "/bin/ps", args := #["-ax", "-o", "pid=,ppid=,rss="] }
+  let some o ← Ideil.Rt.IO.runUngated { cmd := "/bin/ps", args := #["-ax", "-o", "pid=,ppid=,rss="] }
       (some 2000)
     | return none
   let kb := treeRssKb pid o.stdout
@@ -1027,10 +1031,11 @@ it finds a Lake project there, so pass the project root (or a directory without
 a lakefile for standalone files). `leanCmd`: the `lean` to spawn; inside a
 Lake project the full path of the project's toolchain (see
 `Ideil.Project.binDir`), so its `lean-toolchain` is honoured without elan's
-default.
+default. `gate`: asked before every server start (`Config.gate`).
 -/
-def create (cwd : Option System.FilePath := none) (serverArgs : Array String := #[])
-    (goalTimeoutMs : Nat := 5000) (leanCmd : String := "lean") : IO Engine := do
-  return engineOf (← start { cwd, serverArgs, goalTimeoutMs, leanCmd })
+def create (gate : IO (Ideil.Rt.Permit .engine)) (cwd : Option System.FilePath := none)
+    (serverArgs : Array String := #[]) (goalTimeoutMs : Nat := 5000) (leanCmd : String := "lean") :
+    IO Engine := do
+  return engineOf (← start { cwd, serverArgs, goalTimeoutMs, leanCmd, gate })
 
 end Ideil.Engine.External

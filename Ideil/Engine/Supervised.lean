@@ -8,6 +8,7 @@ import Ideil.Engine.Types
 import Ideil.Engine.Protocol
 import Ideil.Engine.Client
 import Ideil.Rt.IO
+import Ideil.Rt.Permit
 import Ideil.Rt.Qos
 import Ideil.Rt.Proc
 
@@ -182,9 +183,10 @@ structure State where
   pending (`IDEIL_SCRATCH_RSS_POLL_MS`, default 500). -/
   scratchPollMs : Nat := 500
   /-- Asked before every worker start, the first and every replacement (a restart, a later
-  `openDoc`, a header change, the watchdog's): it throws when no worker may start now (the
-  folder's workspace trust), after the old worker was killed. -/
-  gate : IO Unit := pure ()
+  `openDoc`, a header change, the watchdog's), after the old worker was killed: the proof that
+  workspace trust allows an engine for the folder now (`Ideil.Rt.Permit.ask .engine`); it throws
+  when it does not, and no worker starts without the permit it gives. -/
+  gate : IO (Ideil.Rt.Permit .engine)
 
 /-- Appended to the status label while the worker has not said `hello`. -/
 def noAnswerTag : String := " [no answer]"
@@ -348,7 +350,7 @@ mutual
 with its waiter, reader and stderr tasks. Throws when the process cannot be started. -/
 partial def spawn (st : State) : IO Unit := do
   kill st
-  st.gate
+  let permit ← st.gate
   let gen ← st.client.nextGen
   st.client.stderrTail.set #[]
   st.sawOverflow.set false
@@ -361,7 +363,7 @@ partial def spawn (st : State) : IO Unit := do
     stdout := .piped
     stderr := .piped
   }
-  let child ← Ideil.Rt.IO.spawn sa
+  let child ← permit.spawn sa
   let (some stdin, some stdout, some stderr) := (child.stdin?, child.stdout?, child.stderr?)
     | throw <| .userError "worker spawn: missing pipe"
   let c : Conn := { toLink := ← Client.Link.new gen, child, stdin, seq := ← IO.mkRef 0,
@@ -609,7 +611,7 @@ def defaultHardMb : IO Nat := do
   let sa : SpawnArgs :=
     { cmd := if System.Platform.isOSX then "/usr/sbin/sysctl" else "sysctl",
       args := #["-n", "hw.memsize"] }
-  let o? ← try Ideil.Rt.IO.run sa (timeoutMs? := some 2000) catch _ => pure none
+  let o? ← try Ideil.Rt.IO.runUngated sa (timeoutMs? := some 2000) catch _ => pure none
   match o?.bind (·.stdout.trimAscii.toString.toNat?) with
   | some b => return b / 1048576 * 6 / 10
   | none => return 14000
@@ -685,20 +687,22 @@ partial def watchdog (st : State) (pollMs : Nat) (cfg : WatchCfg) : IO Unit := d
       if killed then lastKill? := some now
 
 /-- The worker executable: the test build's `workerExe` hook (`IDEIL_WORKER_EXE`,
-`Ideil.Rt.TestHooks`; the product reads none), else `ideil-engine` next to this program, else on
-`PATH`. Throws when none exists. -/
+`Ideil.Rt.TestHooks`; the product reads none), else `ideil-engine` next to this program; in the
+test build only, else the one on `PATH`. Throws when none exists. -/
 def findWorker : IO String := do
   if let some e ← Ideil.Rt.TestHooks.get .workerExe then
     if !e.isEmpty then return e
   if let some d := (← IO.appPath).parent then
     let p := d / "ideil-engine"
     if ← fileExists p then return p.toString
-  for dir in ((← IO.getEnv "PATH").getD "").splitOn ":" do
-    if dir.isEmpty then continue
-    let p := System.FilePath.mk dir / "ideil-engine"
-    if ← fileExists p then return p.toString
-  throw <|
-    .userError "ideil-engine (the engine worker) not found beside this program or on the PATH"
+  -- `PATH` only in the test build: the product runs the worker beside it and no other, so no
+  -- folder on the `PATH` of the app's environment can supply the program that elaborates
+  if ← Ideil.Rt.TestHooks.isTestBuild then
+    for dir in ((← IO.getEnv "PATH").getD "").splitOn ":" do
+      if dir.isEmpty then continue
+      let p := System.FilePath.mk dir / "ideil-engine"
+      if ← fileExists p then return p.toString
+  throw <| .userError "ideil-engine (the engine worker) not found beside this program"
 
 /-- `IDEIL_SCRATCH_RSS_MB`: the growth cap of a scratch evaluation in MB
 (default 8192); `off` or `0` disables it. -/
@@ -717,7 +721,7 @@ when it cannot be started. -/
 def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat := 5000)
     (env : Array (String × Option String) := #[]) (helloMs? : Option Nat := none)
     (scratchRssCapMb? : Option (Option Nat) := none) (fallback? : Option Fallback := none)
-    (note? : Option String := none) (gate : IO Unit := pure ()) : IO Engine := do
+    (note? : Option String := none) (gate : IO (Ideil.Rt.Permit .engine)) : IO Engine := do
   let helloMs ← match helloMs? with
     | some n => pure n
     | none => envNat "IDEIL_WORKER_HELLO_MS" 10000
