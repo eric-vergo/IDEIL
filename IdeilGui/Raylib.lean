@@ -116,8 +116,8 @@ theme (`c/ideil_gui_idle.m`). Main thread. -/
 /-- Whether the last frame met code points no loaded font has (`c/ideil_gui_glyphs.c`): the next
 frame loads fallback fonts for them, so the loop draws one more frame. Reads C state only. -/
 @[extern "ideil_gui_dyn_pending"] opaque rlDynPending : IO Bool
-/-- Rasterise the code points of `cps` at the editor's size into the glyph atlas ahead of their first
-draw (`c/ideil_gui_monotext.c`). -/
+/-- Rasterise the code points of `cps` at the editor's size into the glyph atlas ahead of their
+first draw (`c/ideil_gui_monotext.c`). -/
 @[extern "ideil_gui_mono_warm"] opaque rlMonoWarm (cps : @& String) : IO Unit
 /-- The key and character events since the last call, in arrival order, packed as
 `IdeilGui.Keys` decodes them (with the modifiers held now). Main thread. -/
