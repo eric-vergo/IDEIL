@@ -69,11 +69,16 @@ Branch `wt-r8-e1`, worktree `/Users/eric/Github/IDEIL-wt-r8-e1`. Seat O2.
   ideil-test ideil-engine-test ideil-fuzz` (warnings as errors), the whole stub suite in one process, the
   four changed terminal tests (18 tests, OK), both self-tests, every static check and the full manual build:
   every step ok except two found and fixed (a long line in the Testing chapter; `gui-flow-check` read the
-  flow lists as flows while they were `.txt` files under `tests/gui/`, so they are `.list` files). Re-run after
-  the fixes: see the landing line below.
+  flow lists as flows while they were `.txt` files under `tests/gui/`, so they are `.list` files), and the
+  ledger rows of the two lists.
+- **The landing gate** (`a4ce9aaa`): `BATCH GATE PASS`: build of the eight executables, the stub suite as
+  `qa.sh` runs it (four claiming shards 1,399 + 1,652 + 868 + 1,930 = 5,849 passed, 0 failed; the timing
+  units 74 passed), `test_load_bound`, both self-tests, every static check, the full manual build.
 - The whole stub suite in one process: 5,922 passed, 1 failed: `engine item: a switch to a Lean file without a
   worker shows it starting in the tick of the switch` (`LeanTests.EngineItemSwitch.run`); it passes alone
-  (3 / 3). The comparison run of main's binary: see below.
+  (3 / 3), and main's binary at `e6564ca2` fails it the same way in one process; likewise
+  `IDEIL_TEST_SHARD=2/4` without claims fails `shown: after an eviction, the next frame fills the mask it draws
+  again` on both binaries. Both are order-dependent checks that came with main: BUGS row R8E1-01.
 
 ## Not run
 
