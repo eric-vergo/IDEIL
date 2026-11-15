@@ -18,7 +18,8 @@
 #   --pnt DIR   M11: scripts/elab-parity.sh --server on DIR (an APFS copy of /tmp/pnt7) for --m11-files (default
 #     the small reference file ZetaConj.lean), --m11-runs each (default 3).
 #     With --rok also M12: a second file (Chi4.lean) checked, four switches between the two, the time to each tab
-#     and whether a progress line (a re-elaboration) shows in the 3 s after it.
+#     and whether a progress line (a re-elaboration) shows in the 3 s after it; then M5 again: PartialSums.lean's tab
+#     closed and the file opened again (a later open, as VS Code's later opens).
 #   --only m7 (with --rok DIR): M7 alone, the rok part's open and moves without the rest (a shorter stretch under
 #     the lock); the bridge's goal trace splits each move (the wait before the request, the engine, the frame).
 # Every measured stretch holds the machine-wide timing lock /tmp/ideil-timing.lock (run.sh and elab-parity.sh take it
@@ -205,7 +206,7 @@ fi
 # differ by the hypothesis hN), each waited for by its `expect`: the steps M5 and M7 read.
 m7steps() {
   echo "resize 1440 900 pt"; echo "wait 2000"; echo "menu View Toggle Infoview"; echo "key s-p"
-  echo "expect 10000 overlay ~ pick"; echo "type RokickiConstant/PartialSums.lean"; echo "key Enter"
+  echo "expect 10000 overlay ~ pick"; echo "type RokickiConstant/PartialSums.lean"; echo "probe file"; echo "key Enter"
   echo "expect 30000 tab = PartialSums.lean"; echo "expect 300000 progress ~ line"; echo "expect 1800000 progress = idle"
   echo "probe diags"; echo "menu Go Go to Line…"; echo "type 60:3"; echo "key Enter"
   echo "expect 60000 goals ~ ⊢"; echo "expect 30000 goals !~ hN :"
@@ -236,8 +237,11 @@ if want rok && [ -n "$rok" ]; then
       echo "key Enter"; echo "expect 30000 tab = $f.lean"
       for _ in 1 2 3 4 5 6; do echo "wait 500"; echo "probe progress"; done
     done
-    echo "key s-p"; echo "expect 10000 overlay ~ pick"; echo "type RokickiConstant/PartialSums.lean"; echo "key Enter"
-    echo "expect 30000 tab = PartialSums.lean"
+    # M5 again, a later open: the tab closed (its worker ends, as VS Code's later opens), then opened again
+    echo "menu File Close Tab"; echo "expect 10000 tab = Chi4.lean"; echo "wait 3000"
+    echo "key s-p"; echo "expect 10000 overlay ~ pick"; echo "type RokickiConstant/PartialSums.lean"; echo "probe file"
+    echo "key Enter"; echo "expect 30000 tab = PartialSums.lean"; echo "expect 300000 progress ~ line"
+    echo "expect 1800000 progress = idle"
     echo "probe tab"; echo "idle 30000"; echo "quit"
   } >> "$scratch/rok.txt"
   mkdir -p "$out/rok"
