@@ -154,11 +154,14 @@ private def shownChecks (check : Check) : IO Unit := do
   check "shown: after an eviction, the next frame fills the mask it draws again"
     (key.isSome && gone && log2.any fun l => l.startsWith "mem put" && has l (key.getD "?"))
     s!"{key} {gone} {log2.filter (·.startsWith "mem")}"
-  -- a backend made afterwards in the same process holds none of those masks: its first frame of
-  -- the same file stores them, whatever the last backend drew
+  -- a backend made afterwards in the same process holds none of the masks the last one drew, even
+  -- when that one evicted nothing (its counts are a fresh store's): its first frame stores them
   let (r2, b2) ← V3Chrome.pxShell 1200 800
   let some _ ← step b2 {} { st } | check "shown: shell step 3" false ""; return
-  let log3 ← Stub.take r2
+  let _ ← Stub.take r2
+  let (r3, b3) ← V3Chrome.pxShell 1200 800
+  let some _ ← step b3 {} { st } | check "shown: shell step 4" false ""; return
+  let log3 ← Stub.take r3
   check "shown: the first frame on a new backend fills the masks the last backend drew"
     (log3.any fun l => l.startsWith "mem put" && has l (key.getD "?"))
     s!"{key} {log3.filter (·.startsWith "mem")}"
