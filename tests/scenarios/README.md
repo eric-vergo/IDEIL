@@ -125,7 +125,8 @@ the symbols arrived, the status bar has `⊗ 0 ⚠ 0`; quick open of `B.lean` gi
 on row 1, `click 20 2` on B's `×` closes it; F9 shows ` ok.lean:1:1  ⌖ ‖`, F10 a panel header ending
 in ` ⤢ ×`, Ctrl-B the sidebar's `▾ OUTLINE` with `ƒ t` / `ƒ double`. `74_decl_marks`
 (`env IDEIL_CHROME=off`, embedded engine, E1a's `status.lean`): the gutter's leading cell has `✓`
-(`fg=green`) on `fine`, `?` (`fg=brown`) on `holed`, `!` on `dropsArg`, `✗` (`fg=red`) on `broken`;
+(`fg=brightblack`: dim, an accomplished declaration without an independent check; `✓✓` in the
+success colour only when the kernel re-checked it) on `fine`, `?` (`fg=brown`) on `holed`, `!` on `dropsArg`, `✗` (`fg=red`) on `broken`;
 a space typed at the end of line 1 clears its mark until the next status brings it back. The
 harness starts every app with `IDEIL_CHROME=off`; `64_boundaries` no longer sets
 `IDEIL_CHROME=on` (it would add the breadcrumbs row), `IDEIL_COMMAND_BAR=on` keeps its bar.
