@@ -12,10 +12,13 @@ The Lean-only node is taken from another file than the first, so each jump shows
 Lean-only node the template's `#LEAN` lines are dropped; `#AXIOMS` lines stay only when the
 chosen node's view has an Axioms row (a site built before the fork listed axioms has none);
 `#PICK` lines stay only when the chosen node has several declarations (a node with one is preferred, and one whose name only one
-file of the project declares). Prints "both <label>" and "lean <label>"
-or "lean none"; exit 2 when the site has no node views or no node with both columns. With a
+file of the project declares). `#SBS` lines stay when a chapter page has a side-by-side node with
+both a prose proof and a Lean proof (@SBSPAGE@ its page, @SBSNODE@ its label as a JavaScript
+string). Prints "both <label>", "lean <label>" or "lean none", and "sbs <label>" or "sbs none";
+exit 2 when the site has no node views or no node with both columns. With a
 name, the shots are `nodeview_<name>_…png`, so two sites' shots do not overwrite each other.
 """
+import html as htmllib
 import json
 import os
 import re
@@ -57,6 +60,27 @@ def layout(html):
     return m.group(1) if m else ""
 
 
+def linked_proof_node(site):
+    """(page folder, label) of the first side-by-side node, in a run, with both a prose proof and a
+    Lean proof (the node whose "Proof [show]" opens both), or None."""
+    for d in sorted(os.listdir(site)):
+        page = os.path.join(site, d, "index.html")
+        if d.startswith("-") or not os.path.isfile(page):
+            continue
+        with open(page, encoding="utf-8") as f:
+            text = f.read()
+        if 'class="bp_sbs_run"' not in text:
+            continue
+        # each node up to the next node or run: its informal column, then its Lean column
+        starts = re.compile(r'<div class="bp_sbs(?: bp_sbs_single)?" data-bp-node="|<div class="bp_sbs_run">')
+        for chunk in starts.split(text)[1:]:
+            label, _, rest = chunk.partition('"')
+            informal, _, formal = rest.partition('class="bp_sbs_formal"')
+            if 'data-bp-facet="proof"' in informal and "bp_decl_source_proof" in formal:
+                return d + "/", htmllib.unescape(label)
+    return None
+
+
 def main(site, template, out, name=""):
     """Pick the nodes, fill the template, write the script."""
     try:
@@ -86,6 +110,9 @@ def main(site, template, out, name=""):
     }
     if lean:
         subst.update({"@LEAN@": lean[0], "@LEANFILE@": lean[1][0], "@LEANNAME@": lean[1][1]})
+    sbs = linked_proof_node(site)
+    if sbs:
+        subst.update({"@SBSPAGE@": sbs[0], "@SBSNODE@": json.dumps(sbs[1])})
     with open(template, encoding="utf-8") as f:
         lines = f.read().splitlines()
     kept = []
@@ -98,6 +125,10 @@ def main(site, template, out, name=""):
             if not axioms:
                 continue
             line = line[len("#AXIOMS "):]
+        if line.startswith("#SBS"):
+            if not sbs:
+                continue
+            line = line[len("#SBS "):]
         if line.startswith("#PICK"):
             if not several:
                 continue
@@ -112,6 +143,7 @@ def main(site, template, out, name=""):
     print("both " + both[0])
     print("lean " + (lean[0] if lean else "none"))
     print("axioms " + ("yes" if axioms else "none"))
+    print("sbs " + (sbs[1] if sbs else "none"))
     return 0
 
 
