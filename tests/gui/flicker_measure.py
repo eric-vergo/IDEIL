@@ -43,7 +43,10 @@ are refused together unless --mixed-displays is given (their figures are not com
     is cropped or has a strip at the far edges: the corner symptom.
 (e) content lost: fewer than half of the anchors inside the frame's window are found (an empty or
     half-drawn frame).
-Every frame with at least one of these is affected; `affected` in the summary counts them.
+Every frame with at least one of these is affected; `affected` in the summary counts them. In the
+`web` scenario the horizontal edges inside the page (below the tab row) are WebKit's: its own process
+paints the page after the view took its new size, so their symptoms are counted apart (`web_paint`),
+and the status bar there is judged by the corner patches.
 
 Writes <rec>/flicker.json (the summary and every frame's figures) and with --sheet <rec>/sheet.png (a
 timeline of the three measures and the worst frames, each with its neighbours); prints one summary
@@ -263,10 +266,10 @@ def edge_profile(g, box, axis, lo, hi):
 
 
 def run_start(p, i, lo=0):
-    """The first position of the run of strong edge-profile values that holds i: a one-point line has
-    two edges side by side of nearly equal strength, and which of the two is the larger varies with
-    the rows the profile is taken over, so an edge is always named by the run's first position."""
-    while i - 1 >= lo and p[i - 1] > 0.5 and p[i - 1] >= p[i] - 0.05:
+    """The first position of the run of edge-profile values over 0.5 that holds i: a one-point line
+    has two edges side by side of nearly equal strength, and which of the two is the larger varies
+    with the rows the profile is taken over, so an edge is always named by its run's first position."""
+    while i - 1 >= lo and p[i - 1] > 0.5:
         i -= 1
     return i
 
@@ -284,15 +287,20 @@ def find_edges(g, box, axis):
 
 
 def edge_at(g, box, axis, near):
-    """The edge's position in a frame: the strongest edge-profile position within 40 px of near (the
-    edge's place in the frame before), never on the window's border."""
+    """The edge's position in a frame, within 40 px of near (the edge's place in the frame before),
+    never on the window's border: the long straight edge (profile 0.75 or more, as the reference edges
+    are) nearest to near, else the strongest position; a page's text lines, weaker and many, are not
+    taken for the edge when it moves past them."""
     lo, hi = (0.15, 0.85) if axis == 0 else (0.3, 0.9)
     p = edge_profile(g, box, axis, lo, hi)
     a, b = max(6, near - 41), min(len(p) - 6, near + 40)
     if a >= b:
         return None
+    strong = sorted({run_start(p, j, max(6, a - 8)) for j in range(a, b) if p[j] >= 0.75})
+    if strong:
+        return min(strong, key=lambda j: abs(j + 1 - near)) + 1
     i = a + int(p[a:b].argmax())
-    return run_start(p, i, a) + 1 if p[i] > 0.5 else None
+    return run_start(p, i, max(6, a - 8)) + 1 if p[i] > 0.5 else None
 
 
 def measure(rec, sheet=False):
@@ -430,7 +438,7 @@ def measure(rec, sheet=False):
         r["sharp"] = round(r["sharp_raw"] / sharp_ref, 3) if sharp_ref and "sharp_raw" in r else None
         r.pop("sharp_raw", None)
     annotate(rows, idx, rec)
-    summary = summarise(rows, frames, sizes, first, last)
+    summary = summarise(rows, frames, sizes, first, last, scen)
     summary.update({"corner_patches": len(corners), "rec": rec, "display": disp, "units": "points", "frames": len(frames), "anchors": len(anchors), "scenario": scen,
                     "anchor_fields": {n: [a for a in anchors if field_of[a] == n].__len__() for n, _ in fields},
                     "edges_ref": edges, "reference_frame": frames[ri]["i"], "trace_sizes": len(trace)})
@@ -505,9 +513,12 @@ def annotate(rows, idx, rec):
         r["turn"] = any(sign(x) != sign(near[0]) for x in near)
 
 
-def summarise(rows, frames, sizes, first, last):
-    """The three symptoms over the drag's frames: jumps and reversals of the text, stretched frames and
-    blur-then-sharpen, pane-edge deviations and reversals; each with its worst frames."""
+def summarise(rows, frames, sizes, first, last, scen=None):
+    """The symptoms over the drag's frames: jumps and reversals of the text, stretched frames and
+    blur-then-sharpen, pane-edge deviations and reversals, corner chrome off its corner, content lost;
+    each with its worst frames. In the `web` scenario a horizontal edge below the tab row is inside the
+    page, which WebKit's own process paints after the view has its new size: its symptoms are counted
+    apart (`web_paint`), not as affected frames; the status bar there is judged by the corner patches."""
     t_by_i = {f["i"]: f["t"] for f in frames}
     # the drag's phase per frame: growing (+1) or shrinking (-1), from the window's area
     area = {r["i"]: r["size"][0] * r["size"][1] for r in rows}
@@ -573,6 +584,10 @@ def summarise(rows, frames, sizes, first, last):
         by_i[j[0]]["affected"].append("jump")
     for st_ in stretched:
         by_i[st_[0]]["affected"].append("stretch")
+    in_page = (lambda e: scen == "web" and e[1] == "h" and e[2] > 90)
+    web_paint = sorted({e[0] for e in edge_dev + edge_revs if in_page(e)})
+    edge_dev = [e for e in edge_dev if not in_page(e)]
+    edge_revs = [e for e in edge_revs if not in_page(e)]
     for e in edge_dev + edge_revs:
         if "pane" not in by_i[e[0]]["affected"]:
             by_i[e[0]]["affected"].append("pane")
@@ -610,6 +625,7 @@ def summarise(rows, frames, sizes, first, last):
         "corners": {"off_frames": len({c[0] for c in corner_off}), "off": corner_off[:12],
                     "reproduced": bool(corner_off)},
         "lost": {"frames": len(lost), "list": lost[:12], "reproduced": bool(lost)},
+        "web_paint": {"frames": len(web_paint), "list": web_paint[:12]},
         "affected_frames": sum(1 for r in rows if r["affected"]),
     }
 
@@ -684,6 +700,7 @@ def headline(s):
             f"{c['blur_then_sharpen']}; pane edges off {p['deviating_frames']} frames (max {p['max_dev_pt']} pt), "
             f"{p['reversals']} reversals; corners off {s['corners']['off_frames']} frames "
             f"({s.get('corner_patches', 0)} patches); content lost {s['lost']['frames']} frames; "
+            f"web page painting {s.get('web_paint', {}).get('frames', 0)} frames (apart); "
             f"affected {s['affected_frames']}")
 
 
