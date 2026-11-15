@@ -82,6 +82,9 @@ def product (check : Check) : IO Unit := withTable none do
     (m == .store (some "/h/trust")) ""
   let m ← Ideil.Project.Trust.mode
   check "product: Trust.mode is never off" (m != .off) ""
+  -- the status bar: hidden at launch unless the settings file says, whatever the environment
+  check "product: the status bar is hidden at launch (IDEIL_STATUS_BAR not honoured)"
+    (!Ideil.UI.State.statusBarAtLaunch none (← get .statusBar)) ""
 
 /-! ## 2. The test build -/
 

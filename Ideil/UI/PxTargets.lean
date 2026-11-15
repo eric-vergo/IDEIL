@@ -105,8 +105,10 @@ def frameHits (s : State) (l : Layout) (p : PxLayout) : VM.Hits FrameTarget := I
     out := out.push (.splitSash, ⟨p.splitX - min p.splitX 2, p.editor.y, 4, p.editor.h⟩)
   return out
 
-/-- The status items (the status text and the items' ranges computed once for all of them). -/
+/-- The status items (the status text and the items' ranges computed once for all of them); none
+while the status bar is hidden. -/
 def statusHits (s : State) (p : PxLayout) : VM.Hits FrameTarget := Id.run do
+  if p.statusItems.h == 0 then return #[]
   let text := statusText s
   let ranges := RunChrome.statusRanges s text
   let segs := PxChrome.segments s.uiMetrics text p.statusItems p.geom.cellW PxChrome.placement

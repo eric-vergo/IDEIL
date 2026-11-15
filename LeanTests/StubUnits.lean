@@ -116,6 +116,7 @@ import LeanTests.SiteGenerator
 import LeanTests.SmartCase
 import LeanTests.SmoothScroll
 import LeanTests.SplitView
+import LeanTests.StatusBarHidden
 import LeanTests.StayRestricted
 import LeanTests.StringSequences
 import LeanTests.SubPoint
@@ -406,6 +407,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   -- theme files and terminal input end; the pointer over the Library page
   LeanTests.LibraryPointer.run ck
   LeanTests.VisibleDefects.run ck  -- small visible defects: presses, outlines, scroll bars, marks
+  LeanTests.StatusBarHidden.run ck  -- the status bar hidden by default; the tabs' check state
   LeanTests.MathEdges.noDrops ck  -- no frame of the run dropped an op from the op store
   LeanTests.JsonNesting.run ck  -- IDEiL's nesting cap on the JSON it reads from a project
   LeanTests.FolderArg.run ck  -- the folder argument as DIR/, DIR/., ./DIR: the same keys
