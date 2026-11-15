@@ -25,10 +25,11 @@ from the data of the site generated from the project's compiled code (`CodeSite`
   own dependencies from where the project keeps them (path entries into its `.lake/packages`), so
   building it reuses the project's build and writes nothing into the project's folders;
 * `BlueprintMain.lean`, which `lake exe vbp build` runs, so the folder is a Verso blueprint that
-  IDEiL builds and opens (`Workspace.blueprint?` in the folder). It names the project's root
-  (`set_option verso.blueprint.projectRoot ".."`), so the new site's Project Stats page reports
-  on the project (its README, licence, sources and Comparator challenge with its headline), not
-  on the blueprint folder.
+  IDEiL builds and opens (`Workspace.blueprint?` in the folder). The lakefile names the project's
+  root (the weak option `verso.blueprint.projectRoot`, `projectRootOption`), so the new site's
+  Project Stats page reports on the project (its README, licence, sources and Comparator
+  challenge with its headline), not on the blueprint folder; a project whose own VersoBlueprint
+  does not know the option builds as before.
 
 Nothing outside the new folder is written; the folder is filled under a temporary name and renamed
 into place, so a failure leaves nothing behind, and deleting the folder undoes the command.
@@ -306,6 +307,12 @@ def nodeOf (labels : Std.HashMap String String) (label : String) (d : Decl) : Ar
     let proof := if proof.isEmpty then #[textOf "Proof to be written."] else proof
     node ++ #["", s!":::proof {litOf label}{usesOpt d.proofUses}"] ++ proof ++ #[":::"]
 
+/-- The lakefile's lines that name the project the blueprint describes: the folder above, so the
+new site's Project Stats page reports on the project. A weak option: a project whose own
+VersoBlueprint is older than the option ignores it and builds as before. -/
+def projectRootOption : String :=
+  "[leanOptions]\nweak.verso.blueprint.projectRoot = \"..\"\n"
+
 /-- The header of a generated document file importing `imports`. -/
 def headerOf (imports : Array String) : String :=
   String.intercalate "\n" ((#["import VersoManual", "import VersoBlueprint"] ++
@@ -360,9 +367,6 @@ import {lib}
 open Verso Doc
 open Verso.Genre Manual
 
--- The project this blueprint describes is the folder above: the Project Stats page reports on it.
-set_option verso.blueprint.projectRoot \"..\"
-
 def main (args : List String) : IO UInt32 :=
   Informal.PreviewManifest.blueprintMainWithPreviewData (%doc {lib}) args
     (extensionImpls := by exact extension_impls%) (sideBySide := true)
@@ -393,7 +397,7 @@ where
       let some e := pkgs.find? (strField? · "name" == some n) | throw s!"no pin for {n}"
       return s!"\n[[require]]\nname = {q n}\ngit = {q ((strField? e "url").getD "")}\n\
         rev = {q ((strField? e "inputRev").getD ((strField? e "rev").getD ""))}\n"
-    return s!"name = {q lib}\ndefaultTargets = [{q lib}]\n\n[[require]]\nname = {q p.package}\n\
+    return s!"name = {q lib}\ndefaultTargets = [{q lib}]\n\n{projectRootOption}\n[[require]]\nname = {q p.package}\n\
       path = \"..\"\n" ++ (← req "subverso") ++ (← req "verso") ++ (← req "VersoBlueprint") ++
       s!"\n[[lean_lib]]\nname = {q lib}\n\n[lean_lib.leanOptions]\nexperimental.module = true\n"
   /-- The blueprint package's `lake-manifest.json`: the project by path, the project's own

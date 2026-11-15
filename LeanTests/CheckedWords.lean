@@ -20,8 +20,8 @@ The wording of the displays that say something was checked, pinned to the state 
    other decline keeps its reason; an accept names the checker and its count. The bar cuts the
    label to its verdict, and the full text replaces "Saved …" once.
 2. **Create from Code.** A declaration without a statement or a docstring gets an empty statement,
-   not a placeholder sentence that a site would count as an informal statement; the generator file
-   names the project's root, so the new site reports on the project.
+   not a placeholder sentence that a site would count as an informal statement; the lakefile names
+   the project's root, so the new site reports on the project.
 3. **The link from a site to the manual.** `lean:help/marks` is a help jump to the guide's page on
    the marks, wherever the manual is served; another topic or a malformed one is not.
 4. **The Comparator audit and the declaration marks.** The audit's verdict says what it compared
@@ -97,13 +97,14 @@ def scaffoldChecks (check : Check) : IO Unit := do
     ch
   check "create from code: every theorem still gets a proof block"
     (ch.contains ":::proof \"Proj_bare\"\nProof to be written\\.\n:::") ch
-  let main := file "BlueprintMain.lean"
-  check "create from code: the generator file names the project's root for the stats page"
-    (main.contains "set_option verso.blueprint.projectRoot \"..\"\n" &&
-      -- before the generator's definition, where the render model is captured
-      (main.splitOn "set_option verso.blueprint.projectRoot").head!.contains "open Verso" &&
-      ((main.splitOn "set_option verso.blueprint.projectRoot").getD 1 "").contains "def main")
-    main
+  let lf := file "lakefile.toml"
+  check "create from code: the lakefile names the project's root for the stats page"
+    (lf.contains "[leanOptions]\nweak.verso.blueprint.projectRoot = \"..\"\n" &&
+      -- a weak option, before the requires: an older VersoBlueprint ignores it
+      (lf.splitOn "[leanOptions]").head!.contains "defaultTargets" &&
+      ((lf.splitOn "[leanOptions]").getD 1 "").contains "[[require]]" &&
+      !(file "BlueprintMain.lean").contains "set_option")
+    lf
 
 /-- Section 3: the help jump of a generated site's link to the manual. -/
 def helpChecks (check : Check) : IO Unit := do

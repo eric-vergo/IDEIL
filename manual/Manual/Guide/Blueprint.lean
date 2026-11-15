@@ -529,9 +529,11 @@ that exists is ever replaced):
   {file}`lake-manifest.json`
   takes the project's own dependencies (Mathlib and the rest) from where the project keeps them, so
   building the blueprint reuses the project's build; `BlueprintMain.lean`, which `lake exe vbp
-  build` runs. That file names the project's folder as the project the site reports on
-  (`set_option verso.blueprint.projectRoot ".."`), so the new site's Project Stats page shows the
-  project's licence, sources and Comparator headline, not the blueprint folder's.
+  build` runs. The lakefile names the project's folder as the project the site reports on
+  (`weak.verso.blueprint.projectRoot = ".."`), so the new site's Project Stats page shows the
+  project's licence, sources and Comparator headline, not the blueprint folder's (when the
+  project brings its own, older VersoBlueprint, the option is ignored and the page reports on the
+  blueprint folder).
 
 The project's own text (names, docstrings, statements, TeX) is written as text: it cannot change
 the structure of the generated files. When the folder is written, its `BlueprintMain.lean` opens.

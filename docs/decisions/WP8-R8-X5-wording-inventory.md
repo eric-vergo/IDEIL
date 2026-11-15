@@ -78,7 +78,7 @@ query interface's JSON.
 | E17 | Library, trust prompt | "trusted", "Trusted: …" | workspace trust records | – (permission, not proof) | exact | |
 | E18 | blueprint freshness | "fresh", "stale", "The blueprint is up to date: nothing to build" | the inputs' fingerprint | – (about the build, not proofs) | exact | |
 | E19 | Blueprint: Open, message | "Blueprint generated from the code: 51 declarations in 2 modules; no informal statements, 51 without; …" | the extraction's counts | – | exact | |
-| E20 | Blueprint: Create from Code, what it wrote | "Statement to be written." as the statement of a theorem without one | – | – | wrong by consequence: a site counted the sentence as an informal statement (R8-X2-04) | an empty statement; the generator file names the project root, so the new site shows the project's headline (R8-X2-05) |
+| E20 | Blueprint: Create from Code, what it wrote | "Statement to be written." as the statement of a theorem without one | – | – | wrong by consequence: a site counted the sentence as an informal statement (R8-X2-04) | an empty statement; the lakefile names the project root, so the new site shows the project's headline (R8-X2-05) |
 | E21 | Build panel | "exit 0 … 0 errors" | Lake's exit code and output | 1, 2 for what Lake built | exact | |
 | E22 | `ideil-engine --check`, `--audit` output | "con-leche: accepted 26 declarations", "declined: …" | the checker's own words | 3 | exact (a command-line report quotes the checker) | |
 

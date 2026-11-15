@@ -165,8 +165,8 @@ toolchain or revision was checked."
    (Name)".
 5. **R8-X2-05, Create from Code and the headline.** The created blueprint is a Lake package of its own in
    `blueprint/`, and its site reported on that folder: no licence, three declarations, "No headline result".
-   The fork gained the option `verso.blueprint.projectRoot`; the `BlueprintMain.lean` IDEiL writes sets it to
-   `..`, so the new site's Project Stats page reports on the project (README, licence, sources, the Comparator
+   The fork gained the option `verso.blueprint.projectRoot`; the `lakefile.toml` IDEiL writes sets it to
+   `..` as a weak option (a project whose own VersoBlueprint is older ignores it and builds as before), so the new site's Project Stats page reports on the project (README, licence, sources, the Comparator
    challenge with its statement and docstring), and the blueprint folder's own files are left out of the
    project's counts. Where the challenge's compiled module is missing the page says "Not compared" with the
    reason, never "No headline result". Alternative rejected: copying `comparator.json` into the new folder
