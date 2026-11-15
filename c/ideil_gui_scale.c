@@ -1,6 +1,6 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * A test hook, the 2x offscreen frame: with IDEIL_GUI_SCALE=2 on a 1x window, the canvas is made at 2
+ * A test hook, the 2x offscreen frame: with IDEIL_GUI_SCALE=2, on a 1x or a 2x window, the canvas is made at 2
  * pixels per point and the frame is composed into a 2x render texture, then drawn onto the window at half
  * size; shots read that texture, so scripted runs give a Retina display's image on any display. Otherwise
  * nothing changes. Main thread. C: render textures, rlgl's matrix stack and the scissor are raylib state. */
@@ -9,9 +9,9 @@
 #include <rlgl.h>
 #include <string.h>
 static RenderTexture2D g_big; static int g_bw = 0, g_bh = 0, g_on = -1, g_active = 0;
-int ideil_gui_offscreen(void) {  /* 1 when IDEIL_GUI_SCALE=2 and the backing is 1x */
+int ideil_gui_offscreen(void) {  /* 1 when IDEIL_GUI_SCALE=2, whatever the backing (a hidden window's is stale) */
   if (g_on < 0) { const char *e = getenv("IDEIL_GUI_SCALE"); g_on = e && !strcmp(e, "2"); }
-  return g_on && GetWindowScaleDPI().x < 1.5f;
+  return g_on;
 }
 /* _render_w / _render_h: the canvas size in pixels, the window's framebuffer, or 2x its points offscreen. */
 int ideil_gui_render_w(void) { return ideil_gui_offscreen() ? 2 * GetScreenWidth() : GetRenderWidth(); }
