@@ -35,9 +35,12 @@ open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check)
 open LargeFileKeys (median Phases)
 
-/-- A comment line of `n` characters made of generated words (the same words for every `n`). -/
-def longText (n : Nat) : String := Id.run do
-  let words := #["alpha", "beta", "gamma", "omega", "lemma", "simp", "ring", "norm", "exact",
+/-- A comment line of `n` characters made of generated words (the same words for every `n`);
+with `utf8` some of the words are Greek or mathematical (`α`, `ω`, `∀`, `→`), so the line is not
+ASCII. -/
+def longText (n : Nat) (utf8 : Bool := false) : String := Id.run do
+  let words := if utf8 then #["αlpha", "beta", "γ", "ωmega", "lemma", "∀x", "ring", "→", "exact",
+    "apply"] else #["alpha", "beta", "gamma", "omega", "lemma", "simp", "ring", "norm", "exact",
     "apply"]
   let mut out := "--"
   let mut i := 0
@@ -47,15 +50,15 @@ def longText (n : Nat) : String := Id.run do
   return String.ofList (out.toList.take n)
 
 /-- The tab's lines: the long line, then 200 short ones. -/
-def longLines (n : Nat) : Array String :=
-  #[longText n] ++ (Array.range 200).map fun i => s!"-- line {i + 2}"
+def longLines (n : Nat) (utf8 : Bool := false) : Array String :=
+  #[longText n utf8] ++ (Array.range 200).map fun i => s!"-- line {i + 2}"
 
 /-- The pixel GUI state (1500 × 900 pt, chrome and math preview on) on one Lean tab whose first
 line has `n` characters, the caret at `p`, drawn once. -/
-def longState (n : Nat) (p : Pos := ⟨0, 0⟩) : State :=
+def longState (n : Nat) (p : Pos := ⟨0, 0⟩) (utf8 : Bool := false) : State :=
   let s := V1Pixel.guiPx 1500 900 (m := { icons := true })
   let d : EditorDoc :=
-    ({ buf := (Buffer.ofLines (longLines n)).setCursor p, doc := { path := "/w/long.lean" } } :
+    ({ buf := (Buffer.ofLines (longLines n utf8)).setCursor p, doc := { path := "/w/long.lean" } } :
       EditorDoc).withLang
   let s := { s with docs := #[d], active := 0, mathPreview := State.mathPreviewDefault }
   let s := s.withChrome (some "on")
@@ -195,10 +198,13 @@ def bench : IO Unit := do
     IO.println (LargeFileKeys.report s!"{n}: a hover quoting it (a frame)"
       (← framesOn (hoverState n) 10 fun _ _ => #[]))
 
-/-- One frame kind (`down`, `type`, `typeOn`, `hwheel`, `resize`, `search`, `quote`, `hover`) at
+/-- One frame kind (`down`, `type`, `typeOn`, `typeMid`, `typeEnd` (on a non-ASCII line with
+`utf8`), `hwheel`, `resize`, `search`, `quote`, `hover`) at
 `n` characters, `k` frames (a sampler attached from outside reads where the time goes). -/
-def profile (kind : String) (n k : Nat) : IO Unit := do
+def profile (kind : String) (n k : Nat) (utf8 : Bool := false) : IO Unit := do
   let ps ← match kind with
+    | "typeMid" => framesOn (longState n ⟨0, n / 2⟩ utf8) k fun _ _ => #[key (.char 'x')]
+    | "typeEnd" => framesOn (longState n ⟨0, n⟩ utf8) k fun _ _ => #[key (.char 'x')]
     | "type" => framesOn (longState n ⟨10, 3⟩) k fun _ _ => #[key (.char 'x')]
     | "typeOn" => framesOn (longState n ⟨0, 5⟩) k fun _ _ => #[key (.char 'x')]
     | "hwheel" => framesOn (longState n) k hwheel
@@ -437,7 +443,7 @@ def budgetUs : Nat := 8000
 characters: a cursor move, a typed character elsewhere, a horizontal wheel step, a live-resize
 step (the four the keystroke budget bounds), a Search list frame (40 rows from the line), the
 infoview and Problems quoting the line, a hover quoting it, and a typed character on the line
-itself (its buffer edit is proportional to the line: bounded by `typeOnUs`). -/
+itself (the ASCII line is cut by bytes: `Ideil.Core.Text.splitAtCol`). -/
 def frameKinds : List (String × (Nat → IO (Array Phases))) := [
   ("a cursor move", fun n => framesOn (longState n) 12 fun i _ =>
     #[key (if i % 12 < 6 then .down else .up)]),
@@ -461,15 +467,10 @@ def frameKinds : List (String × (Nat → IO (Array Phases))) := [
     framesOn ((longState n).modifyDoc fun d => { d with renderAll := true, scrollCol := n / 2 })
       12 hwheel)]
 
-/-- The most a typed character on a line of 2,000,000 characters may cost (µs): the buffer's edit
-copies the line (`Ideil.Core.Buffer.insertInline`), the rest of the frame is bounded. -/
-def typeOnUs : Nat := 60000
-
 /-- Each frame kind (`frameKinds`) at 2,000, 200,000 and 2,000,000 characters, compiled: the
 median frame with the 2,000,000-character line within the keystroke budget (`budgetUs`) and at
 most 4 times the 2,000-character median plus 1 ms (8 times for the infoview's layout of the
-message, which scans its bytes for line breaks), for every kind but the typed character on the
-line, which is within `typeOnUs`. -/
+message, which scans its bytes for line breaks), for every kind. -/
 def timing (check : Check) : IO Unit := do
   for (name, frames) in frameKinds do
     let med (n : Nat) : IO Nat := do
@@ -480,26 +481,43 @@ def timing (check : Check) : IO Unit := do
     IO.println s!"long line timing, {name}: {small} / {mid} / {big} µs at 2,000 / 200,000 / \
       2,000,000 characters"
     let detail := s!"{small} / {mid} / {big} µs"
-    if name == "a typed character on the long line" then
-      check s!"long line: {name} at 2,000,000 characters within {typeOnUs / 1000} ms"
-        (big ≤ typeOnUs) detail
-    else
-      check s!"long line: {name} with 2,000,000 characters on screen within the keystroke budget"
-        (big ≤ budgetUs) detail
-      -- the infoview's layout of a message finds its line breaks by a byte scan of the whole
-      -- message (a few ms at 2 MB), so that one may cost more against a short message
-      let k := if name == "the infoview and Problems quoting it" then 8 else 4
-      check s!"long line: {name} with 2,000,000 characters at most {k} × the 2,000-character frame"
-        (big ≤ k * small + 1000 && mid ≤ k * small + 1000) detail
+    check s!"long line: {name} with 2,000,000 characters on screen within the keystroke budget"
+      (big ≤ budgetUs) detail
+    -- the infoview's layout of a message finds its line breaks by a byte scan of the whole
+    -- message (a few ms at 2 MB), so that one may cost more against a short message
+    let k := if name == "the infoview and Problems quoting it" then 8 else 4
+    check s!"long line: {name} with 2,000,000 characters at most {k} × the 2,000-character frame"
+      (big ≤ k * small + 1000 && mid ≤ k * small + 1000) detail
+
+/-- The median frame of 10 characters typed on the long line of `n` characters (not ASCII with
+`utf8`) from column `col` on, in µs. -/
+def typeOnMedian (n col : Nat) (utf8 : Bool) : IO Nat := do
+  let ps ← framesOn (longState n ⟨0, col⟩ utf8) 10 fun _ _ => #[key (.char 'x')]
+  return LargeFileKeys.median (ps.map Phases.total) / 1000
+
+/-- Prints the median frame of a character typed on the long line at its start, middle and end,
+ASCII and not, at 20,000 to 20,000,000 characters (`IDEIL_LONG_LINE_TYPE=1`; the sizes from
+`IDEIL_LONG_LINE_SIZES`, comma-separated, when set). -/
+def typeTable : IO Unit := do
+  let sizes := ((← IO.getEnv "IDEIL_LONG_LINE_SIZES").map fun v =>
+      (v.splitOn ",").filterMap (·.toNat?)).getD [20000, 200000, 2000000, 20000000]
+  for n in sizes do
+    for utf8 in [false, true] do
+      let mut row := s!"type on the line, {n} characters, {if utf8 then "non-ASCII" else "ASCII"}:"
+      for (nm, col) in [("start", 5), ("middle", n / 2), ("end", n)] do
+        row := row ++ s!" {nm} {← typeOnMedian n col utf8} µs"
+      IO.println row
 
 /-- With `IDEIL_LONG_LINE_BENCH=1`, prints the table and answers true (the test binary then stops);
+with `IDEIL_LONG_LINE_TYPE=1` prints `typeTable` likewise;
 with `IDEIL_LONG_LINE_PROFILE=<kind>` runs `profile` (`IDEIL_LONG_LINE_N` characters, default
-2,000,000, 200 frames); false otherwise. -/
+2,000,000, 200 frames; a non-ASCII line with `IDEIL_LONG_LINE_UTF8=1`); false otherwise. -/
 def benchAsked : IO Bool := do
   if (← IO.getEnv "IDEIL_LONG_LINE_BENCH") == some "1" then bench; return true
+  if (← IO.getEnv "IDEIL_LONG_LINE_TYPE") == some "1" then typeTable; return true
   if let some k ← IO.getEnv "IDEIL_LONG_LINE_PROFILE" then
     let n := ((← IO.getEnv "IDEIL_LONG_LINE_N").bind (·.toNat?)).getD 2000000
-    profile k n 200
+    profile k n 200 ((← IO.getEnv "IDEIL_LONG_LINE_UTF8") == some "1")
     return true
   return false
 

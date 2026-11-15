@@ -31,3 +31,7 @@ tag := "api-Ideil.Rt.Proc-defs"
 {apiDecl Ideil.Rt.Proc.parseCpuTime}
 
 {apiDecl Ideil.Rt.Proc.psSample}
+
+{apiDecl Ideil.Rt.Proc.sampleRaw}
+
+{apiDecl Ideil.Rt.Proc.sample}

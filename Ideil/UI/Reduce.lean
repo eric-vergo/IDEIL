@@ -121,8 +121,9 @@ def dirtyAfter (d : EditorDoc) (b : Buffer) (diff? : Option LineDiff := none) :
     | _, _ => saved != some b.lines
   (differs, saved)
 
-/-- Apply an edit, recording an undo snapshot (grouped with the previous edit of the same
-`kind`, `Undo.recordGrouped`) and marking the document dirty; the selection is dropped.
+/-- Apply an edit, recording an undo step (the lines it replaced, found by the `LineDiff` the edit
+computes anyway; grouped with the previous edit of the same `kind`, `Undo.recordGrouped`) and
+marking the document dirty; the selection is dropped.
 An edit that leaves the text unchanged (e.g. Delete at end of file) only moves the
 cursor. The comparison is cheap: unchanged lines share pointers. Read-only tabs refuse. -/
 def edit (s : State) (f : Buffer → Buffer) (kind : EditKind := .other) : State × Array Cmd :=
@@ -144,7 +145,7 @@ def edit (s : State) (f : Buffer → Buffer) (kind : EditKind := .other) : State
     let (dirty, savedLines) := dirtyAfter d b diff
     -- the lexer cache (`diff` is its change too when it describes the text before the edit)
     let hlDiff := if sameLines d.hl.snap d.buf.lines then some diff else none
-    { d with buf := b, undo := d.undo.recordGrouped d.buf b.cur kind now,
+    { d with buf := b, undo := d.undo.recordGrouped d.buf diff b.cur kind now,
              doc := { d.doc with dirty }, savedLines, diagnostics, anchor := none,
              hl := d.hl.invalidateFrom b.lines hlDiff },
    #[.docChanged])

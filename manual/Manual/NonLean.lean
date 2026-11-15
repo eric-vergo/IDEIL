@@ -881,9 +881,12 @@ file := "Build-bundle-and-gate-scripts"
 : `scripts/batch-gate.sh` (code)
 
   The one gate a batch runs before it lands: the build with warnings as errors, the batch's own
-  tests, the fast static checks, the digests' guards and the manual build when asked; a summary and
-  one PASS or FAIL line; a self-test. Why not Lean: Shell, not Lean: it runs the build and the
-  other gates as commands. Licence: Apache-2.0. Defines `step`, `summary`.
+  tests with the units that pin recorded values, every fast static and documentation check of
+  `qa.sh --quick`, the proofs when the branch changed them, the digests' guards and the manual
+  build when asked; a summary naming the `qa.sh --quick` stages not run and one PASS or FAIL line;
+  a self-test that every `qa.sh` stage is named. Why not Lean: Shell, not Lean: it runs the build
+  and the other gates as commands. Licence: Apache-2.0. Defines `step`, `cover`, `qa_stages`,
+  `not_run`, `summary`, `main_branch`, `proofs_touched`.
 
 : `scripts/walk-check.py` (code)
 

@@ -13,7 +13,9 @@ open $TMP/te.lean 140x40
 type <F1>Import VS Code Color Theme<Enter>
 expect Import VS Code Color Theme \(a click or Tab descends
 type $TMP/sample-color-theme.json<Enter>
-expect \[Accept\] \[Cancel\] +Import "Sample Night" \(sample-color-theme\.json\): 12 keys read · 4 ignored · 17 slots set · 171 at default
+# the slots at default are every slot but the 17 set (`ThemeSlot.all.size - 17`, checked in
+# LeanTests/ThImport.lean), so the number follows the slot table
+expect \[Accept\] \[Cancel\] +Import "Sample Night" \(sample-color-theme\.json\): 12 keys read · 4 ignored · 17 slots set · [0-9]+ at default
 expect Previewing "Sample Night" from sample-color-theme\.json: Enter accepts, Esc cancels
 shot theme_import_preview
 key Esc

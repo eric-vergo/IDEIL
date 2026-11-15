@@ -96,6 +96,8 @@ def ticksPaired (s : String) : Bool := Id.run do
     else if c == '`' then inSpan := true
   return !inSpan && !esc
 
+/-- Section 1: generated strings, seeded, with the hostile pieces mixed in, cannot leave their
+place in the generated source (literals, text, spans, labels, imports read back). -/
 def textChecks (check : Check) : IO Unit := do
   let samples := (List.range 2000).toArray.map sample ++ hostile
   let lit := samples.filter fun s => Syntax.decodeStrLit (litOf s) != some s
@@ -165,6 +167,8 @@ def project (manifest : Json := Json.mkObj [("name", "proj-x"), ("packagesDir", 
   { package := "proj-x", manifest, toolchain := "leanprover/lean4:v4.35.0\n",
     title := "Proj \"x\" {y}" }
 
+/-- Section 2: the plan of a project with hostile names and docstrings (modules left out and
+named, private declarations dropped, links, labels, the lakefile, the manifest and its pins). -/
 def planChecks (check : Check) : IO Unit := do
   let .ok (mods, privates) := modulesOf siteData | check "create from code: data read" false ""
   let .ok (files, skipped) := plan project mods privates
@@ -228,6 +232,8 @@ partial def snapshot (d : System.FilePath) (skip : List String := []) :
     else out := out.push (e.path.toString, ← IO.FS.readBinFile e.path)
   return out.qsort (·.1 < ·.1)
 
+/-- Section 3: `create` on a scratch project writes `blueprint/`, refuses an existing folder or
+missing site data, and leaves the project's own files byte for byte unchanged. -/
 def folderChecks (check : Check) : IO Unit := withTempDir fun tmp => do
   let tmp ← IO.FS.realPath tmp
   let proj := tmp / "proj"
@@ -266,6 +272,8 @@ def folderChecks (check : Check) : IO Unit := withTempDir fun tmp => do
 
 /-! ## 4. The command -/
 
+/-- Section 4: the command sends the scaffold job when trusted, opens the trust prompt when
+restricted, asks before a second folder and opens the new `BlueprintMain.lean` when done. -/
 def commandChecks (check : Check) : IO Unit := do
   let plain := base false
   let (_, c1) := cmd plain .blueprintScaffold

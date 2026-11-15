@@ -5,33 +5,40 @@
 # merged in:
 #
 #   bash scripts/batch-gate.sh --id <ID> [--targets "<exe> ..."] [--units <a,b,...>]
-#        [--test "<command>"]... [--manual] [--frames] [--no-build]
+#        [--test "<command>"]... [--manual] [--frames] [--proofs] [--no-build]
 #   bash scripts/batch-gate.sh --selftest
 #
 # 1. The build with warnings as errors: `lake build --wfail` and the executables of --targets
 #    (`ideil-gui-test ideil-test ideil-engine-test ideil-fuzz`, the product executables when the
-#    batch changed what they contain), LEAN_NUM_THREADS=8.
+#    batch changed what they contain), LEAN_NUM_THREADS=8. `ideil-gui-test` is always built (the
+#    pinned units below need it).
 # 2. The batch's own tests: --units runs those stub-suite units by name (IDEIL_TEST_UNITS, under a
-#    scratch home); each --test is one shell command run from the checkout (a unit-suite selector, a
+#    scratch home), with the units that pin recorded values across themes (PINNED_UNITS) always
+#    added; each --test is one shell command run from the checkout (a unit-suite selector, a
 #    terminal scenario, a hidden GUI flow, an engine-suite flag), in order, with pipefail (a command
 #    piped into `tail` still fails when the command fails).
-# 3. The fast static checks, every time: style, brand, purity, layers, local headers, walk-check,
-#    gui-flow-check, the shared lists (scripts/gen-registry.py --check) and docs-coverage.
+# 3. Every fast static and documentation check of `qa.sh --quick`, every time (STATIC_STAGES: the
+#    checks and their self-tests, the syncs, doc-check with the builds it reads, feature-coverage,
+#    the API pages, docs-coverage). The proofs (scripts/proofs-check.sh: the build, the kernel replay
+#    and the generated manual page) run when the branch changed `proofs/` or a module the proofs
+#    import, or with --proofs.
 # 4. --frames (the batch changed what a frame draws): the stub units that guard the recorded digests
 #    (tests/b5/hit-digests.txt, tests/th/frame-digests.txt, tests/th/screen-digests.txt) must pass on
 #    the merged head; re-record a file whose guard fails (docs/AGENT-RULES.md "Gates", item 4).
 # 5. --manual (the batch touched the manual): the full manual build, scripts/docs-build.sh, which
 #    takes a gate place first (scripts/gate-slot.py, at most two heavy runs at once).
 #
-# Every step runs; the summary lists each with ok or FAIL and the log under /tmp/<ID>-gate/, and the
+# Every step runs; the summary lists each with ok or FAIL and the log under /tmp/<ID>-gate/, then the
+# `qa.sh --quick` stages this run did not cover (`not run: ...`, for the batch's status file), and the
 # last line is `BATCH GATE PASS` (exit 0) or `BATCH GATE FAIL` (exit 1). Start it as an ordinary
 # command of your shell (in the background if it is long), never under nohup or a detached `&`.
-# --selftest checks the argument parsing, the summary and the exit status on stand-in steps.
+# --selftest checks the argument parsing, the summary, the exit status on stand-in steps, and that
+# every stage of scripts/qa.sh is named here as run or as left to the sentinel.
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
 
-id=""; targets=""; units=""; tests=(); manual=0; frames=0; build=1; selftest=0
+id=""; targets=""; units=""; tests=(); manual=0; frames=0; build=1; selftest=0; proofs=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --id) id="${2:-}"; shift ;;
@@ -40,6 +47,7 @@ while [ $# -gt 0 ]; do
     --test) tests+=("${2:-}"); shift ;;
     --manual) manual=1 ;;
     --frames) frames=1 ;;
+    --proofs) proofs=1 ;;
     --no-build) build=0 ;;
     --selftest) selftest=1 ;;
     *) echo "batch-gate: unknown argument $1" >&2; exit 2 ;;
@@ -49,8 +57,23 @@ done
 
 # the digests' guard units (`IDEIL_TEST_UNITS` names)
 FRAME_UNITS="R6B5aHit.run,ThCompose.runAll,ThProv.runAll"
+# stub units that pin a recorded value another batch's change can move (the Normal themes' digests)
+PINNED_UNITS="ThFixes.run"
+# the stages of `qa.sh --quick` this gate runs every time (step 3), by their qa.sh names
+STATIC_STAGES="purity local-headers layer trust-suites toolchain-suites walk gui-flows registry
+batch-gate-selftest brand-selftest brand crashdump-selftest home-guard-selftest qa-retry-selftest
+par-selftest docs-selftest accept-selftest style doc-check abbrev-sync theme-sync icon-sync
+dmg-art-sync dmg-layout menu-check-guard feature-coverage api"
+# the stages it runs when asked or when the branch needs them (the builds by --targets, proofs, docs)
+COND_STAGES="build unit-build gui-test-build engine-unit-build fuzz-build proofs docs"
+# the stages left to the sentinel's `qa.sh --quick` (whole suites, slow or machine-wide checks)
+LEFT_STAGES="unit unit-timing gui-<k> gui-timing engine-unit auto-blueprint fuzz pty provenance
+dmg-build crashdump"
+# the test executables doc-check reads the modules of (their build output must be current)
+DOC_TARGETS="ideil-test ideil-gui-test ideil-engine-test ideil-fuzz ideil-doc-check ideil-features
+ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-product"
 
-names=(); results=(); logs=""
+names=(); results=(); logs=""; covered=""
 
 # step <name> <command…>: run one step, its output in $logs/<name>.log; record ok or FAIL
 step() {
@@ -61,7 +84,26 @@ step() {
   names+=("$name")
 }
 
-# summary: the table and the last line; the exit status
+# cover <stage>…: record qa.sh stages this run covered
+cover() { covered="$covered $*"; }
+
+# qa_stages: the stage names of scripts/qa.sh (a shard stage `gui-$k` as `gui-<k>`; the helper's
+# own `stage "$@"` left out), one per line
+qa_stages() {
+  grep -v '^[[:space:]]*#' "${QA_SH:-scripts/qa.sh}" | grep -oE '(^|[^a-z_])t?stage [a-z0-9"$-]+' |
+    sed -E 's/.*stage //; s/"//g; s/\$k/<k>/' | grep -v '^\$' | sort -u
+}
+
+# not_run: the qa.sh stages not in $covered, space-separated
+not_run() {
+  local s out=""
+  for s in $(qa_stages); do
+    case " $covered " in *" $s "*) ;; *) out="$out $s" ;; esac
+  done
+  echo "${out# }"
+}
+
+# summary: the table, the stages not run and the last line; the exit status
 summary() {
   local fail=0 i
   echo "batch-gate summary ($id):"
@@ -70,8 +112,29 @@ summary() {
     [ "${results[$i]}" = ok ] || fail=1
   done
   echo "  logs: $logs"
+  echo "  not run (qa.sh --quick stages): $(not_run)"
   if [ "$fail" = 0 ] && [ "${#names[@]}" -gt 0 ]; then echo "BATCH GATE PASS"; return 0; fi
   echo "BATCH GATE FAIL"; return 1
+}
+
+# main_branch: the branch of the main checkout (the first worktree)
+main_branch() {
+  git worktree list --porcelain | sed -n 's|^branch refs/heads/||p' | head -1
+}
+
+# proofs_touched: exit 0 when the branch (commits since main and the working tree) changed
+# `proofs/` or an IDEiL module a proofs module imports
+proofs_touched() {
+  local base changed imp
+  base="$(git merge-base HEAD "$(main_branch)" 2>/dev/null)" || return 0
+  changed="$( { git diff --name-only "$base"; git ls-files --others --exclude-standard; } | sort -u)"
+  echo "$changed" | grep -q '^proofs/' && return 0
+  # every module the proofs import, as a path (a module outside the checkout matches no change)
+  for imp in $(grep -rhoE '^import [A-Za-z0-9.]+' proofs/IdeilProofs --include='*.lean' |
+      sed 's/^import //' | sort -u); do
+    echo "$changed" | grep -qx "${imp//.//}.lean" && return 0
+  done
+  return 1
 }
 
 if [ "$selftest" = 1 ]; then
@@ -87,6 +150,20 @@ if [ "$selftest" = 1 ]; then
   [ "$st" = 1 ] || { echo "selftest: a gate that ran nothing must not pass"; bad=1; }
   bash "$0" --bogus >/dev/null 2>&1; [ $? = 2 ] || { echo "selftest: an unknown argument must exit 2"; bad=1; }
   bash "$0" >/dev/null 2>&1; [ $? = 2 ] || { echo "selftest: --id is required"; bad=1; }
+  # every qa.sh stage is named here, as run every time, run when needed or left to the sentinel
+  known=" $(echo $STATIC_STAGES $COND_STAGES $LEFT_STAGES) "
+  for s in $(qa_stages); do
+    case "$known" in *" $s "*) ;; *) echo "selftest: qa.sh stage $s is not named in batch-gate.sh"; bad=1 ;; esac
+  done
+  [ "$(qa_stages | wc -l)" -ge 30 ] || { echo "selftest: qa.sh's stages were not read"; bad=1; }
+  # a planted stage in a copy of qa.sh is found
+  QA_SH="$logs/qa.sh"; { cat scripts/qa.sh; echo '  tstage planted-check 60 true'; } >"$QA_SH"
+  qa_stages | grep -qx planted-check || { echo "selftest: a new qa.sh stage is not found"; bad=1; }
+  unset QA_SH
+  # the summary names what it did not cover
+  names=(); results=(); covered="$STATIC_STAGES"; step only true; out="$(summary)"
+  echo "$out" | grep -q "^  not run (qa.sh --quick stages): .*pty" || { echo "selftest: the summary must name the stages not run"; bad=1; }
+  echo "$out" | grep "^  not run" | grep -q " feature-coverage" && { echo "selftest: a covered stage is named as not run"; bad=1; }
   rm -rf "$logs"
   if [ "$bad" = 0 ]; then echo "batch-gate selftest: PASS"; exit 0; fi
   echo "batch-gate selftest: FAIL"; exit 1
@@ -98,35 +175,58 @@ logs="/tmp/$id-gate"; rm -rf "$logs"; mkdir -p "$logs"
 source scripts/env.sh >/dev/null || { echo "batch-gate: scripts/env.sh failed" >&2; exit 2; }
 export LEAN_NUM_THREADS=8
 
-if [ -n "$units" ] || [ "$frames" = 1 ]; then
-  case " $targets " in *" ideil-gui-test "*) ;; *) targets="$targets ideil-gui-test" ;; esac
-fi
+case " $targets " in *" ideil-gui-test "*) ;; *) targets="$targets ideil-gui-test" ;; esac
 if [ "$build" = 1 ]; then
   # shellcheck disable=SC2086
   step build lake build --wfail $targets
+  cover build
+  for t in $targets; do
+    case "$t" in
+      ideil-test) cover unit-build ;; ideil-gui-test) cover gui-test-build ;;
+      ideil-engine-test) cover engine-unit-build ;; ideil-fuzz) cover fuzz-build ;;
+    esac
+  done
 fi
-if [ -n "$units" ] || [ "$frames" = 1 ]; then
-  sel="$units"; [ "$frames" = 1 ] && sel="${sel:+$sel,}$FRAME_UNITS"
-  step stub-units bash -c 'source scripts/home-isolate.sh >/dev/null && IDEIL_TEST_UNITS="$1" .lake/build/bin/ideil-gui-test' _ "$sel"
-fi
+sel="${units:+$units,}$PINNED_UNITS"; [ "$frames" = 1 ] && sel="$sel,$FRAME_UNITS"
+step stub-units bash -c 'source scripts/home-isolate.sh >/dev/null && IDEIL_TEST_UNITS="$1" .lake/build/bin/ideil-gui-test' _ "$sel"
 n=0
 for t in "${tests[@]+"${tests[@]}"}"; do
   n=$((n + 1)); step "test-$n" bash -o pipefail -c "$t"
 done
-step style bash scripts/style-check.sh
-step brand bash scripts/brand-check.sh
+step style bash -c 'bash scripts/style-check.sh --selftest && bash scripts/style-check.sh'
+step brand bash -c 'bash scripts/brand-check.sh --selftest && bash scripts/brand-check.sh'
 step purity bash scripts/purity-check.sh
 step layers bash scripts/layer-check.sh
 step headers bash tests/build/local_headers.sh
-step walk python3 -I scripts/walk-check.py
-step gui-flows python3 -I scripts/gui-flow-check.py
-step registry python3 -I scripts/gen-registry.py --check
+step walk bash -c 'python3 -I scripts/walk-check.py --selftest && python3 -I scripts/walk-check.py'
+step gui-flows bash -c 'python3 -I scripts/gui-flow-check.py --selftest && python3 -I scripts/gui-flow-check.py'
+step registry bash -c 'python3 -I scripts/gen-registry.py --selftest && python3 -I scripts/gen-registry.py --check'
+step trust-suites bash -c 'python3 -I scripts/trust-suites-check.py --selftest && python3 -I scripts/trust-suites-check.py'
+step toolchain bash -c 'python3 -I scripts/toolchain-suites-check.py --selftest && python3 -I scripts/toolchain-suites-check.py'
+step selftests bash -c 'bash scripts/batch-gate.sh --selftest && bash scripts/crashdump-check.sh selftest &&
+  python3 -I scripts/home_guard.py selftest && bash tests/build/qa_first_failures.sh &&
+  bash tests/build/par_groups.sh && bash scripts/docs-build.sh --selftest && bash scripts/accept.sh --selftest &&
+  bash tests/gui/menu_check_guard.sh'
+step syncs bash -c 'python3 -I scripts/gen-abbrev.py --check vendor/vscode-lean4-abbreviations.json Ideil/Lang/AbbrevTable.lean &&
+  python3 -I scripts/gen-theme-vscode.py --check --self-test && python3 -I scripts/mac-icon.py --check &&
+  python3 -I -B scripts/dmg-art.py --check && python3 -I tests/build/dmg_layout_test.py'
+# shellcheck disable=SC2086
+step doc-check bash -c 'lake build --wfail $1 && lake exe ideil-doc-check --selftest && lake exe ideil-doc-check' _ "$(echo $DOC_TARGETS)"
+step features bash scripts/feature-coverage.sh
+step api bash scripts/api-coverage.sh
 step docs-coverage bash scripts/docs-coverage.sh
+# shellcheck disable=SC2086
+cover $STATIC_STAGES
+if [ "$proofs" = 1 ] || proofs_touched; then
+  step proofs bash scripts/proofs-check.sh
+  cover proofs
+fi
 if [ "$manual" = 1 ]; then
   for _ in $(seq 1 40); do
     python3 -I scripts/gate-slot.py take "$id" && break
   done
   step manual bash scripts/docs-build.sh
   python3 -I scripts/gate-slot.py free "$id"
+  cover docs
 fi
 summary

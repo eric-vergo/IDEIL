@@ -4304,12 +4304,15 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
     { checkLabel := some "check: declined: use of sorryAx" }
   check r "declined verdict replaces Saved" (sv.message == "check: declined: use of sorryAx" &&
     (s0.applyEngineUpdate { checkLabel := some "check: declined: x" }).message == s0.message)
-  -- undo keeps snapshots within a line budget, the newest always
+  -- undo keeps steps within a line budget (the lines each step's change holds), the newest always
   let big : Buffer := { lines := Array.replicate 10 "x" }
-  let ub := (List.range 50).foldl (fun (u : Undo) _ => u.record big) { lineBudget := 100 }
-  let u1 := ({ lineBudget := 5 } : Undo).record big
+  let whole : LineDiff := ⟨0, 0⟩  -- a change of all 10 lines
+  let ub := (List.range 50).foldl (fun (u : Undo) _ => u.record big whole big.cur)
+    { lineBudget := 100 }
+  let u1 := ({ lineBudget := 5 } : Undo).record big whole big.cur
   check r "undo line budget" (ub.past.length == 10 && u1.past.length == 1 &&
-    ((List.range 1200).foldl (fun (u : Undo) _ => u.record s0.buf) {}).past.length == 1000)
+    ((List.range 1200).foldl (fun (u : Undo) _ => u.record s0.buf whole s0.buf.cur) {}).past.length
+      == 1000)
   let su := (feed (typeStr s0 "abc") [.home, .ctrl 'z', .ctrl 'y']).1
   check r "redo cursor after edit" (su.buf.lines == #["abc"] && su.buf.cur == ⟨0, 3⟩)
   let sg := (feed { s0 with cols := 50, rows := 20 } [.fn 9]).1

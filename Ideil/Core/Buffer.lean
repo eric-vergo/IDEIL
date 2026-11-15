@@ -156,14 +156,13 @@ def moveDocEnd (b : Buffer) : Buffer :=
 
 /-! ## Editing -/
 
-private def splitAt (s : String) (col : Nat) : String × String :=
-  let cs := s.toList
-  (String.ofList (cs.take col), String.ofList (cs.drop col))
+/-! The edits cut a line with `Text.splitAtCol`: the cut found in constant time on an ASCII line
+and by a walk from the nearer end otherwise, the parts copied at memory speed. -/
 
 /-- Insert a string that contains no newline at the cursor. -/
 def insertInline (b : Buffer) (t : String) : Buffer :=
   let p := b.cur
-  let (l, r) := splitAt (b.getLine p.line) p.col
+  let (l, r) := Text.splitAtCol (b.getLine p.line) p.col
   let b := { b with lines := b.lines.set! p.line (l ++ t ++ r) }
   b.setCursor ⟨p.line, p.col + lineLen t⟩
 
@@ -177,7 +176,7 @@ drops the spaces after the cursor, and equals this split when there is nothing t
 The tests and the proofs use it as that reference split. -/
 def insertNewline (b : Buffer) : Buffer :=
   let p := b.cur
-  let (l, r) := splitAt (b.getLine p.line) p.col
+  let (l, r) := Text.splitAtCol (b.getLine p.line) p.col
   let before := b.lines.extract 0 p.line
   let after := b.lines.extract (p.line + 1) b.lines.size
   let b := { b with lines := before ++ #[l, r] ++ after }
@@ -191,7 +190,7 @@ def insertText (b : Buffer) (t : String) : Buffer :=
   | [one] => b.insertInline one
   | first :: rest =>
     let p := b.cur
-    let (l, r) := splitAt (b.getLine p.line) p.col
+    let (l, r) := Text.splitAtCol (b.getLine p.line) p.col
     let last := rest.getLast?.getD ""
     let mid := rest.dropLast.toArray
     let before := b.lines.extract 0 p.line
@@ -203,8 +202,8 @@ def insertText (b : Buffer) (t : String) : Buffer :=
 def backspace (b : Buffer) : Buffer :=
   let p := b.cur
   if p.col > 0 then
-    let cs := (b.getLine p.line).toList
-    let s := String.ofList (cs.take (p.col - 1) ++ cs.drop p.col)
+    let (l, r) := Text.splitAtCol (b.getLine p.line) p.col
+    let s := (Text.splitAtCol l (p.col - 1)).1 ++ r
     ({ b with lines := b.lines.set! p.line s }).setCursor ⟨p.line, p.col - 1⟩
   else if p.line > 0 then
     let prev := b.getLine (p.line - 1)
@@ -219,8 +218,8 @@ def delete (b : Buffer) : Buffer :=
   let p := b.cur
   let line := b.getLine p.line
   if p.col < lineLen line then
-    let cs := line.toList
-    let s := String.ofList (cs.take p.col ++ cs.drop (p.col + 1))
+    let (l, r) := Text.splitAtCol line p.col
+    let s := l ++ (Text.splitAtCol r 1).2
     ({ b with lines := b.lines.set! p.line s }).setCursor p
   else if p.line + 1 < b.lineCount then
     let joined := line ++ b.getLine (p.line + 1)
@@ -251,8 +250,8 @@ def textRange (b : Buffer) (a c : Pos) : String :=
 def deleteRange (b : Buffer) (a c : Pos) : Buffer :=
   let (a, c) := b.ordered a c
   if a == c then b.setCursor a else
-  let l := String.ofList ((b.getLine a.line).toList.take a.col)
-  let r := String.ofList ((b.getLine c.line).toList.drop c.col)
+  let l := (Text.splitAtCol (b.getLine a.line) a.col).1
+  let r := (Text.splitAtCol (b.getLine c.line) c.col).2
   let before := b.lines.extract 0 a.line
   let after := b.lines.extract (c.line + 1) b.lines.size
   ({ b with lines := before ++ #[l ++ r] ++ after }).setCursor a

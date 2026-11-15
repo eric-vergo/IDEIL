@@ -89,6 +89,10 @@ tag := "api-IdeilGui.Loop-defs"
 
 {apiDecl IdeilGui.tickPlan}
 
+{apiDecl IdeilGui.traceFlags}
+
+{apiDecl IdeilGui.sameShown}
+
 {apiDecl IdeilGui.screenOf}
 
 {apiDecl IdeilGui.liveShown}

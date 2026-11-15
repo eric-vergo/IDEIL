@@ -208,8 +208,10 @@ U+034F; `D8 9C` U+061C; `E1 85 9F`, `E1 85 A0`, `E1 9E B4`, `E1 9E B5`, `E1 A0 8
 U+FEFF, `EF BE A0` U+FFA0, `EF B8 80`–`8F` the variation selectors; `F3 A0 80`, `F3 A0 81` the
 tags, `F3 A0 84`–`87` the supplementary variation selectors): a loop over the bytes with no
 allocation, so a line
-without any (nearly every line, Unicode notation included) costs one pass over its bytes. -/
-def mayHold (line : String) : Bool := holdsFrom line 0
+without any (nearly every line, Unicode notation included) costs one pass over its bytes. Every
+flagged character is outside ASCII, so an ASCII line (its codepoint count, a stored number, equals
+its byte count) holds none and is not read at all. -/
+def mayHold (line : String) : Bool := line.length != line.utf8ByteSize && holdsFrom line 0
 
 /-- How many flagged characters `line` holds. -/
 def lineCount (line : String) : Nat :=
