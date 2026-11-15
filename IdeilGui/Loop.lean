@@ -55,7 +55,8 @@ scripted runs' named targets.
 
 **Threads.** The loop runs on one Lean thread. While a window resize runs inside the event poll
 at the start of a step (`Backend.gatherInput`: AppKit's live-resize loop, the zoom animation,
-full screen), that same thread draws live frames (`liveResize`, installed with
+full screen) or inside the idle wait (`Backend.idle`, where AppKit performs a menu item chosen
+through Accessibility), that same thread draws live frames (`liveResize`, installed with
 `Backend.setLiveHook`): they lay out the state last drawn (`liveShown`) at the new size and keep
 nothing but the web views' positions (`liveAfter`); the same step then handles the real resize
 event and draws its frame at the new size, repainting everything.
@@ -555,7 +556,8 @@ pixel chrome the composed window with the theme designer's preview embedded, and
 the pointer rested). -/
 def screenOf (st : State) (l : Layout := layout st) : Screen := Draw.frame st l
 
-/-- The shell last drawn, while the step's event poll runs (a live frame lays it out again). -/
+/-- The shell last drawn, while the step's event poll or the idle wait runs (a live frame lays it out
+again). -/
 initialize liveShown : IO.Ref (Option Shell) ← IO.mkRef none
 /-- Whether the next step polls the window system's events: after a drawn frame, a held background
 frame or an idle wait that an event ended. An idle wait that timed out saw an empty queue, so the
@@ -591,9 +593,13 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
     -- or an open web tab, does not keep the loop at 60 wakeups a second (the wait itself serves
     -- WebKit's run loop, and a page's events wake it). A held background frame (the engine's
     -- progress at 2 Hz; its messages are still applied as they come) stays wanted.
+    -- The wait runs the run loop, where AppKit performs a menu item chosen through
+    -- Accessibility and animates a zoom: a resize there draws the shown state live, as in the poll.
+    if sh.prev.isSome then liveShown.set (some sh)
     let woke ← b.idle ms
+    liveShown.set none
     FrameTrace.noteWake woke ms  -- the frame trace's wake time
-    pollDue.set (woke || plan matches .hold _)
+    pollDue.set (woke || (← liveAfter.get).isSome || plan matches .hold _)
     return sh
   | .draw => pollDue.set true
   let mut sh := { sh with activeUntil := now + 500, frameAt := now, answerFrame := false }

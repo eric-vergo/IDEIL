@@ -6,7 +6,8 @@
  * `anim <dw> <dh> <steps> <ms>`, `zoom`, `fullscreen`: run inside AppKit's event dispatch (an
  * application-defined event taken by a local monitor, inside raylib's poll, as AppKit's own resize loop is):
  * the window grows by (dw, dh) points in `steps` setFrame:display: calls, its top-left fixed; the green
- * button's zoom; full screen on / off. `blur` / `unblur`: c/ideil_gui_inject2.m. And the size probe
+ * button's zoom; full screen on / off. `zoomq`: the zoom from the main run loop instead (a block on the main
+ * queue: where AppKit performs a menu item chosen through Accessibility, mostly the idle wait). `blur` / `unblur`: c/ideil_gui_inject2.m. And the size probe
  * (IDEIL_GUI_LIVE_MARK=1): at the bottom left, 2-point cells white, black, the canvas width and height in
  * pixels (14 bits each, most significant first, white = 1), white; read back from captures by
  * tests/gui/a4_probe.py. Objective-C (ARC): NSEvent and NSWindow are AppKit API. */
@@ -55,6 +56,7 @@ static void ask(long op, long a) {
 /* One line of the inject file; 0 when it is not one of these (a tap). Not on the main thread. */
 int ideil_gui_inject_more(const char *line) {
   if (!strncmp(line, "blur", 4) || !strncmp(line, "unblur", 6)) { ideil_gui_inject_blur(line[0] == 'b'); return 1; }
+  if (!strncmp(line, "zoomq", 5)) { dispatch_async(dispatch_get_main_queue(), ^{ [win() zoom:nil]; }); return 1; }
   if (!strncmp(line, "zoom", 4)) { ask(2, 0); return 1; }
   if (!strncmp(line, "fullscreen", 10)) { ask(3, 0); return 1; }
   int dw, dh, n, ms; double x, y, dx, dy;

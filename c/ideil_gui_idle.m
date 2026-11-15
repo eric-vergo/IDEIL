@@ -2,20 +2,24 @@
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The GUI's idle wait: when nothing changed, IdeilGui.Loop skips the frame (no BeginDrawing / EndDrawing,
  * nothing swapped) and waits here, on the main thread, up to `ms` for a Cocoa event. The
- * event is only peeked (dequeue:NO), so the next step's PollInputEvents (c/ideil_gui_pace.c) takes it with its edges intact. Also
+ * event is only peeked (dequeue:NO), so the next step's PollInputEvents (c/ideil_gui_pace.c) takes it with its edges intact.
+ * The peek runs the run loop, where AppKit also performs a menu item chosen through Accessibility or a
+ * window zoom it animates; a resize there draws live frames as in the poll (c/ideil_gui_live.m). Also
  * the wake-up and the window appearance. Objective-C (ARC): the AppKit event queue has no C or Lean API. */
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"
 #include <lean/lean.h>
+extern int ideil_gui_in_poll;  /* c/ideil_gui_live.m: a size change draws a live frame */
 /* 1 when an event is waiting (the caller runs a full frame next), 0 after the timeout. */
 LEAN_EXPORT lean_obj_res ideil_gui_idle(uint32_t ms, lean_obj_arg w) {
   __block int woke = 0;
   ideil_gui_on_main(^{
+    ideil_gui_in_poll = 1;
     NSEvent *e = [NSApp nextEventMatchingMask:NSEventMaskAny
                                     untilDate:[NSDate dateWithTimeIntervalSinceNow:ms / 1000.0]
                                        inMode:NSDefaultRunLoopMode
                                       dequeue:NO];
-    woke = e != nil;
+    ideil_gui_in_poll = 0; woke = e != nil;
   });
   return lean_io_result_mk_ok(lean_box(woke));
 }

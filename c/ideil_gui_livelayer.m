@@ -60,6 +60,11 @@ int ideil_gui_livelayer_present(void) {
   if (!make_one(i, fw, fh)) return 0;
   glBindFramebuffer(GL_READ_FRAMEBUFFER, 0); glBindFramebuffer(GL_DRAW_FRAMEBUFFER, g_fbo[i]);
   glBlitFramebuffer(0, 0, fw, fh, 0, fh, fw, 0, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+  /* alpha 1 throughout: blending leaves it below 1 at anti-aliased edges, which the window server would
+   * composite as premultiplied over what lies below the layer (text drawn bolder); the GL surface is opaque */
+  GLfloat cc[4]; glGetFloatv(GL_COLOR_CLEAR_VALUE, cc); glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_TRUE);
+  glClearColor(0, 0, 0, 1); glClear(GL_COLOR_BUFFER_BIT);
+  glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE); glClearColor(cc[0], cc[1], cc[2], cc[3]);
   glBindFramebuffer(GL_FRAMEBUFFER, 0);
   glFinish();  /* the surface is complete before the window server can show it */
   if (!g_layer) {
