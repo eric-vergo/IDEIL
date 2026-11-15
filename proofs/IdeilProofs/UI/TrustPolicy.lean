@@ -97,7 +97,7 @@ exactly when `p` without its trailing `/`s is one of the records: unlike a trust
 reaches a path below its own. -/
 theorem remembers_iff (es : Array String) (p : String) :
     TrustStore.remembers es p = true ↔ TrustStore.dropSlashes p ∈ es := by
-  sorry
+  simp [TrustStore.remembers]
 
 /-- The remembered `/a/b` matches `/a/b` and `/a/b/`, not the folder `/a/b/c` inside it, which a
 trust record `/a/b` would cover. -/
@@ -105,7 +105,7 @@ example : TrustStore.remembers #["/a/b"] "/a/b" = true ∧
     TrustStore.remembers #["/a/b"] "/a/b/" = true ∧
     TrustStore.remembers #["/a/b"] "/a/b/c" = false ∧
     TrustStore.coversOne "/a/b" "/a/b/c" = true := by
-  sorry
+  simp [TrustStore.remembers, TrustStore.dropSlashes, TrustStore.coversOne]
 
 /-- `IDEIL_TRUST` = `env?` switches trust off exactly when it is `off` in a build that honours it
 (`offAllowed`), or when it is unset or empty and trust is off by default. Any other value,
