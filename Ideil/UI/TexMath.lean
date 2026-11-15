@@ -360,6 +360,7 @@ def Laid.at (l : Laid) (em dpi : Nat) : Sized := Id.run do
           if !seen.contains m.key then
             masks := masks.push m
             seen := seen.insert m.key
+      | .image .. => continue
   let width := (scale em dl.width).toNat
   let (up, down) := stackExtent dl
   let ascent := (scale em up).toNat
