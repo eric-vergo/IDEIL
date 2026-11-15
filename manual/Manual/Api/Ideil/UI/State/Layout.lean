@@ -64,6 +64,8 @@ tag := "api-Ideil.UI.State.Layout-defs"
 
 {apiDecl Ideil.UI.State.outlineClamp}
 
+{apiDecl Ideil.UI.State.outlineAutoPt}
+
 {apiDecl Ideil.UI.State.outlineTopPt?}
 
 {apiDecl Ideil.UI.State.outlineFit?}

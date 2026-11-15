@@ -535,7 +535,7 @@ def measure(rec, sheet=False):
     annotate(rows, idx, rec)
     page_x0 = lay0["edx"] + 12 if (lay0 and scen == "web") else None
     summary = summarise(rows, frames, sizes, first, last, scen, page_x0)
-    weigh_tail(rec, frames, rows, last, summary)
+    weigh_tail(rec, frames, rows, last, summary, page_x0, k)
     summary.update({"transition_frames": transition + len(tail), "corner_patches": len(corners), "rec": rec, "display": disp, "units": "points", "frames": len(frames), "anchors": len(anchors), "scenario": scen,
                     "anchor_fields": {n: [a for a in anchors if field_of[a] == n].__len__() for n, _ in fields},
                     "edges_ref": edges, "reference_frame": frames[ri]["i"], "trace_sizes": len(trace)})
@@ -548,14 +548,17 @@ def measure(rec, sheet=False):
     return summary
 
 
-def weigh_tail(rec, frames, rows, last, summary):
+def weigh_tail(rec, frames, rows, last, summary, page_x0=None, k=1):
     """The weight-shift symptom: every frame from the last size change on that has the final size is
     compared with the recording's last frame, the ordinary frame of that size (the live layer dropped,
     the GL surface presenting): the frame a live resize left on screen must look exactly like it (no
     bolder or brighter text, no shifted colour). One that differs over WEIGHT_SHARE of its pixels,
     spread over WEIGHT_TILES of the detailed tiles, is affected (`weight`); a frame after the measured
     range gets a row of its own. Adds `weight` to the summary (with the worst frame's figures and the
-    largest edge and flat differences of all compared frames) and to `affected_frames`."""
+    largest edge and flat differences of all compared frames) and to `affected_frames`. In the `web`
+    scenario (`page_x0` given) the page, right of `page_x0` and below the tab row, is WebKit's, which
+    may repaint it after the drag: only the window's part left of it (the activity and side bars) is
+    compared."""
     final = []
     load(os.path.join(rec, frames[-1]["file"]), 1, final)
     final = final[0]
@@ -567,7 +570,10 @@ def weigh_tail(rec, frames, rows, last, summary):
             load(os.path.join(rec, frames[j]["file"]), 1, win)
             if win[0] is None or win[0].shape != final.shape:
                 continue
-            wf = weight_of(win[0], final)
+            a, b = win[0], final
+            if page_x0 is not None:  # the page left out: the window's part left of it
+                a, b = a[:, :page_x0 * k], b[:, :page_x0 * k]
+            wf = weight_of(a, b)
             compared.append(wf)
             if wf["share"] > WEIGHT_SHARE and wf["tiles"] >= WEIGHT_TILES:
                 i = frames[j]["i"]

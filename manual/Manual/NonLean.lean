@@ -1508,7 +1508,8 @@ file := "Test-suites-and-harness"
 
   Recorded real resize drags of IDEiL's window, for the resize-flicker measurement
   (`tests/gui/flicker_measure.py`). Why not Lean: Shell, not Lean: it launches the built app and
-  drives and records it from outside. Licence: Apache-2.0. Defines `cleanup`, `drive`.
+  drives and records it from outside. Licence: Apache-2.0. Defines `cleanup`, `drive`, `rested`,
+  `menu_item`.
 
 : `tests/gui/flicker_check.sh` (code)
 
@@ -1535,7 +1536,8 @@ file := "Test-suites-and-harness"
   `parse_pointer`, `subpixel`, `ncc_map`, `track`, `choose_anchors`, `robust_line`, `edge_profile`,
   `run_start`, `find_edges`, `edge_at`, `measure`, `scenario`, `sign`, `annotate`, `summarise`,
   `draw_sheet`, `headline`, `drag_kind`, `wilson_low`, `runs`, `perm_p`, `aggregate`,
-  `print_aggregate`, `synth_frame`, `synth_rec`, `self_test`, `main`.
+  `print_aggregate`, `synth_frame`, `synth_rec`, `self_test`, `main`, `strip_widths`, `weight_of`,
+  `weigh_tail`.
 
 : `tests/gui/contact_sheet.py` (code)
 
