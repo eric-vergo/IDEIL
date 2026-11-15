@@ -93,6 +93,16 @@ cur1=(); while IFS= read -r l; do cur1+=("$l"); done < <(sed -n 's/^probe cursor
 cur0=(); while IFS= read -r l; do cur0+=("$l"); done < <(sed -n 's/^probe cursorpt	//p' "$out/golden_empty.log")
 w="$(python3 -c "import sys; sys.path.insert(0,'tests/gui'); from png_probe import read_png; print(read_png('$out/v3_1_project.png')[0])")"
 if [ "$w" != 2880 ]; then echo "golden: FAIL (the shots are $w pixels wide, not 2880: IDEIL_GUI_SCALE=2 did not take)"; exit 1; fi
+# a window whose backing store was not resized leaves part of the shot black (the chrome never draws pure black)
+blackcorner="$(python3 -I -c "
+import sys; sys.path.insert(0, 'tests/gui')
+from png_probe import read_png
+for f in sys.argv[1:]:
+    w, h, bpp, rows = read_png(f)
+    for x, y in ((w - 1, 0), (w - 1, h - 1), (0, 0)):
+        if tuple(rows[y][x * bpp:x * bpp + 3]) == (0, 0, 0): print(f.rsplit('/', 1)[-1]); break
+" "$out"/*.png 2>/dev/null | grep -v '\.diff\.png' | head -3 | tr '\n' ' ')"
+if [ -n "$blackcorner" ]; then echo "golden: FAIL (black corners in: $blackcorner: the window's backing was not resized for the shot)"; exit 1; fi
 fail=0
 cmp1() {  # cmp1 <name> <log> <cursor "x y" or none>
   local n="$1" log="$2" c="$3" cm=()
