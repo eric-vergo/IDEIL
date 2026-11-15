@@ -95,4 +95,29 @@ read); they are held by type (`--plants`) and by the unit tests of `CodeSite.gen
 
 ## Gate
 
-Pending.
+`bash scripts/batch-gate.sh --id FX-V --targets "ideil-gui-test ideil-test ideil-engine-test ideil ideil-gui
+ideil-engine ideil-product ideil-gui-product" --units <16 units> --test "spawn-check.py --plants" --test
+"unittest tests/pty/test_verdict_currency.py tests/pty/test_trust_restart.py" --test "t1b.sh hostile trust"
+--test "gui-regress.sh --flow golden" --frames --manual --proofs` on the merged head: every step ok except
+five. Four were this batch's and are fixed and re-run singly (`open`: the renamed primitive's entry;
+`gui-flows`: the detector flow had no `expect`; `docs-coverage`: a coverage line; `manual`: the runtime
+chapter named the old primitives; the manual then builds, 533 pages). One came with main and is not this
+batch's: `features` fails on `docs/FEATURES.md:1284`, which cites `docs/qa/round8/art/file-icons-sheet.png`,
+a file the repository ignores and does not hold.
+
+Whole suites: the stub suite and the unit suite (one shard each), the engine suite and its auto-blueprint
+part, the terminal suite (`tests/pty/run_par.py`), each under a gate slot. Not run (`qa.sh --quick` stages
+left to the sentinel): crashdump dmg-build fuzz fuzz-build gui-timing provenance unit-timing; the GUI smoke
+suites other than `t1b.sh hostile trust` and the goldens.
+
+Re-recorded on the merged head, each in its own commit: `tests/b5/hit-digests.txt`,
+`tests/th/frame-digests.txt` and the golden `theme_designer` (the scenes' sample engine item says `idle`;
+every other golden at 0 px).
+
+Evidence: `docs/qa/round8/passes/fx-v/` (`before/`, `after/`: the reviewer's runs; `oracle-mutations.log`:
+the oracle against four planted pre-fix behaviours; `hostile-flow.log`; `spawn-plants.log`).
+
+Noticed, not this batch's: `manual/Manual/Guide/Lean.lean` on main holds the text of an unresolved merge
+(conflict markers in the Comparator audit paragraph); the `features` failure above. During the build after
+merging main, Lake cloned the new PILean package into the worktree once (before the note about copying it
+locally was seen); the three folders were then replaced by local copies from the main checkout.
