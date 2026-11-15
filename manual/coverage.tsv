@@ -680,3 +680,4 @@ pending	The status bar hidden by default	status-bar
 pending	The slim row of IDEiL's own sites	web-tabs
 command	panelTabsMore	panel
 pending	The panel's overflow menu (GUI)	panel
+pending	The restricted-mode banner reads an imported theme	theme-vscode

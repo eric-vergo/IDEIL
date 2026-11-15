@@ -131,7 +131,7 @@ foreground has a surface, the undrawn slots are the documented ones, the front e
 painters. `doc` is `docs/THEMES.md`. -/
 def designerChecks (check : Check) (doc : String) : IO Unit := do
   let sizes := Tab.all.map fun tb => (onTab tb).size
-  check "TH2: the tabs partition all 188 slots (Palette and Check hold none)"
+  check "TH2: the tabs partition all 190 slots (Palette and Check hold none)"
     (sizes.foldl (· + ·) 0 == all.size && all.all (!·.tab.isVirtual) &&
       Tab.all.all fun tb => tb.isVirtual == (onTab tb).isEmpty) s!"{sizes}"
   check "TH2: the designer's examples: panel.progress Editor, chrome.success Info and Panel, \
@@ -183,10 +183,10 @@ def designerChecks (check : Check) (doc : String) : IO Unit := do
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
-  -- 1. slots: 188, `index` = position in `all`, keys at most 24 characters (the editor's list
+  -- 1. slots: 190, `index` = position in `all`, keys at most 24 characters (the editor's list
   -- width)
   let all := ThemeSlot.all
-  check "V2: 188 slots, index = position in all" (all.size == 188 &&
+  check "V2: 190 slots, index = position in all" (all.size == 190 &&
     (List.range all.size).all fun i => all[i]!.index == i) s!"{all.size}"
   check "V2: keys unique, at most 24 characters (the theme editor's list keeps its width)"
     (all.all (·.key.length ≤ 24) && (all.map (·.key)).toList.eraseDups.length == all.size)
@@ -206,7 +206,7 @@ def run (check : Check) : IO Unit := do
     check s!"V2: table {n}: ThemeVsCode.blend = the generated fgOut / bgOut" bad.isEmpty
       s!"{bad.map fun r => (r.slot.key, r.fg, r.bg, r.base, r.fgOut, r.bgOut)}"
     check s!"V2: table {n}: the V2 rows are exactly the V2 slots"
-        ((rows.filter (·.new)).size == 114) ""
+        ((rows.filter (·.new)).size == 116) ""
   check "V2: blend table" (ThemeVsCode.blend "#276782DD" "#121314" == "#245C73" &&
     ThemeVsCode.blend "#FFFFFF22" "#191A1B" == "#383939" &&
     ThemeVsCode.blend "#3994BC55" "#121314" == "#1F3E4C" &&

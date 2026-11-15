@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Ideil.Core.Color
 import Ideil.UI.State
 import Ideil.UI.TrustPolicy
 
@@ -171,6 +172,52 @@ end State
 
 namespace Banner
 
+/-- An explicit colour's 8-bit value (`none` for the default and the ANSI colours). -/
+private def rgb? : Color → Option Core.Color.Rgb
+  | .rgb r g b => some ⟨r, g, b⟩
+  | _ => none
+
+/-- The contrast the banner's text needs on its background: WCAG's 4.5:1 for text. -/
+def minContrast : Float := 4.5
+
+/-- The contrast the banner's icon needs on its background: WCAG's 3:1 for a graphical object. -/
+def minIconContrast : Float := 3.0
+
+/-- The banner's background and foreground in theme `th`: the theme's `banner` slot
+(`banner.background`, `banner.foreground`), each of its colours defaulting to the list's active
+selection as VS Code's banner does (a theme that leaves that background default gets the accent).
+The foreground is kept when it reaches `minContrast` on the background, else white or black,
+whichever contrasts more, so the text stays readable in any theme. -/
+def colors (th : Theme) : Color × Color :=
+  let accent := match th.accent.fg with | .default => th.tabUnderline | c => c
+  let bg := th.bgOr .banner (th.bgOr .listActiveSel accent)
+  let fg := th.fgOr .banner (th.fgOr .listActiveSel th.editor.fg)
+  match rgb? bg with
+  | none => (bg, fg)
+  | some b =>
+    if (rgb? fg).any (Core.Color.contrast · b ≥ minContrast) then (bg, fg)
+    else if Core.Color.contrast Core.Color.Rgb.white b ≥
+        Core.Color.contrast Core.Color.Rgb.black b then
+      (bg, .rgb 255 255 255)
+    else (bg, .rgb 0 0 0)
+
+/-- The shield's colour in theme `th`: the `bannerIcon` slot (`banner.iconForeground`) when it
+is an explicit colour that reaches `minIconContrast` on the banner's background, else the
+banner's text colour. -/
+def iconColor (th : Theme) : Color :=
+  let (bg, fg) := colors th
+  match (th.get .bannerIcon).fg, rgb? bg with
+  | c@(.rgb r g b), some bb =>
+    if Core.Color.contrast ⟨r, g, b⟩ bb ≥ minIconContrast then c else fg
+  | _, _ => fg
+
+/-- The banner's terminal style: the banner slot's colours when the theme sets its background
+(readable by `colors`), else the panel header's style. -/
+def style (th : Theme) : Style :=
+  match (th.get .banner).bg with
+  | .default => th.panelHeader
+  | _ => let (bg, fg) := colors th; { fg, bg, bold := th.panelHeader.bold }
+
 /-- The banner's text for subjects `ts`. -/
 def text (ts : Array TrustSubject) : String :=
   s!"Restricted mode: Lean, Lake, Git and the blueprint site are off for {TrustPrompt.names ts}"
@@ -206,7 +253,7 @@ and `×` at the right, in the panel header's style. -/
 def draw (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   let r := l.banner
   if r.isEmpty then return scr
-  let st := s.theme.panelHeader
+  let st := style s.theme
   let mut scr := scr.fill r.y r.x r.w { ch := ' ', style := st }
   let (tx, tw, cx) := cols r
   scr := scr.putStr r.y (r.x + 1) (ellipsize (text s.trust.bannerSubjects) (tx - min tx (r.x + 2)))

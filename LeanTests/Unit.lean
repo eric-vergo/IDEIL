@@ -2506,7 +2506,7 @@ def run : IO (Nat × Nat) := do
     countPair r name ok fun _ => failIndented name detail
   -- slots: keys unique and parseable
   let keys := ThemeSlot.all.map (·.key)
-  check "theme slot count" (ThemeSlot.all.size == 188) s!"{ThemeSlot.all.size}"
+  check "theme slot count" (ThemeSlot.all.size == 190) s!"{ThemeSlot.all.size}"
   check "theme slot keys unique" (keys.toList.eraseDups.length == keys.size)
   check "theme slot ofKey? inverts key" (ThemeSlot.all.all fun sl => ThemeSlot.ofKey? sl.key ==
     some sl)
@@ -2672,7 +2672,7 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "U10b: theme tab opened" (s.cur.kind == .themeEditor && s.cur.readOnly &&
     s.docs.size == 2 &&
     s.cur.tabName == "Color Theme" && s.cur.buf.lineCount == ThemeSlot.all.size)
-  check r "U10b: every slot is on its page" (ThemeSlot.all.size == 188 &&
+  check r "U10b: every slot is on its page" (ThemeSlot.all.size == 190 &&
     ThemeSlot.all.all (fun k => (ThemeEditor.rows k.tab).contains (.slot k)) &&
     s.cur.buf.lines == ThemeSlot.all.map (·.key))
   -- the Editor page shows its slots; v shows the preview (120 columns with the side bar: narrow)
