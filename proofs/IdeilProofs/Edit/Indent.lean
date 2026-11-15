@@ -136,7 +136,25 @@ theorem sliceOpensBlock_eq (l : String.Slice) :
           (!isWord || match (t.take (t.length - n)).getLast? with
             | some c => !Indent.identChar c
             | none => true) := by
-  sorry
+  have ht := IdeilProofs.Support.toList_copy_dropEndWhile l Char.isWhitespace
+  have hu := IdeilProofs.Support.toList_copy_dropWhile (l.dropEndWhile Char.isWhitespace)
+    Char.isWhitespace
+  have hdot : (((l.dropEndWhile Char.isWhitespace).dropWhile Char.isWhitespace).utf8ByteSize ==
+        "·".utf8ByteSize &&
+      ((l.dropEndWhile Char.isWhitespace).dropWhile Char.isWhitespace).copy == "·") =
+      ((l.copy.toList.reverse.dropWhile (·.isWhitespace)).reverse.dropWhile (·.isWhitespace) ==
+        ['·']) := by
+    rw [← String.Slice.utf8ByteSize_copy]
+    by_cases h : ((l.dropEndWhile Char.isWhitespace).dropWhile Char.isWhitespace).copy = "·"
+    · rw [h, ← ht, ← hu, h]; rfl
+    · have h2 : ¬ (((l.copy.toList.reverse.dropWhile (·.isWhitespace)).reverse.dropWhile
+          (·.isWhitespace)) = ['·']) := by
+        rw [← ht, ← hu]; intro h'; exact h (String.toList_injective h')
+      rw [beq_eq_false_iff_ne.mpr h, beq_eq_false_iff_ne.mpr h2, Bool.and_false]
+  unfold Indent.sliceOpensBlock
+  simp only [hdot, IdeilProofs.Support.endsWith_string_eq, IdeilProofs.Support.not_endsWith_dropEnd,
+    ht, String.length_toList]
+  rfl
 
 /-- The block-opener test on a string is the test on the list of its characters
 (`sliceOpensBlock_eq`). -/
@@ -166,7 +184,8 @@ theorem newlineIndent_def (b : Buffer) (p : Pos) :
       leadingSpaces (b.getLine p.line) +
         (if Indent.opensBlock (String.ofList ((b.getLine p.line).toList.take p.col)) then
           Indent.unit else 0) := by
-  sorry
+  simp only [Indent.newlineIndent, Indent.indentAfter, sliceOpensBlock_copy,
+    (IdeilProofs.Core.Text.posOfCol_splits _ _ _).copy_sliceTo_eq]
 
 /-- Enter as the editor runs it (`Indent.insertNewline`: the line cut through the buffer's hint,
 the parts read and copied from its bytes) is Enter computed on the line's characters: the part
@@ -186,7 +205,15 @@ theorem insertNewline_def (b : Buffer) :
       let r := Ideil.Core.Text.spaces n ++ String.ofList right
       ({ b with lines := (b.lines.insertIdxIfInBounds (p.line + 1) r).set! p.line l }).setCursor
         ⟨p.line + 1, n⟩ := by
-  sorry
+  have hs := IdeilProofs.Core.Text.posOfCol_splits (b.getLine b.cur.line) b.cur.col b.hint
+  have hr : (((b.getLine b.cur.line).sliceFrom
+      (Text.posOfCol (b.getLine b.cur.line) b.cur.col b.hint)).dropWhile (· == ' ')).copy =
+      String.ofList (((b.getLine b.cur.line).toList.drop b.cur.col).dropWhile (· == ' ')) := by
+    apply String.toList_injective
+    rw [IdeilProofs.Support.toList_copy_dropWhile, hs.copy_sliceFrom_eq, String.toList_ofList,
+      String.toList_ofList]
+  simp only [Indent.insertNewline, Indent.indentAfter, String.Slice.all_bool_eq,
+    sliceOpensBlock_copy, hs.copy_sliceTo_eq, hr, String.toList_ofList]
 
 /-- At column 0 the editor's Backspace is the buffer's (which joins the line to the one above). -/
 private theorem backspace_of_col_zero (b : Buffer) (h : b.cur.col = 0) :
