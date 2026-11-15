@@ -161,7 +161,8 @@ height and offset, the drag's and the press's arithmetic and the painter (the th
 `scrollbarSlider.background`, `.hoverBackground` under the pointer, `.activeBackground` while
 dragged, translucent, drawn while the pointer is over the list or the thumb is dragged); each
 surface gives it its content height, view and position in points and takes its position back
-(`setOverlay`), and the point pass above drags it like the others. A press on a row of a list the wheel scrolled selects it without moving the list
+(`setOverlay`), and the point pass above drags it like the others. A press on a row of a list the
+wheel scrolled selects it without moving the list
 (`State.panelSelect` and `PanelState.setSel` keep the wheel's view while the selected row is drawn;
 `PanelState.select` drops it; the theme designer's list keeps it with `State.holdListView`). A press
 on the
@@ -181,7 +182,8 @@ own view: the tree's view runs down to the OUTLINE section, which sits at the si
 gave it (`LayoutPrefs.outlinePt`, {name}`Ideil.UI.State.outlineFit?`: the tree's whole rows above
 it, its whole rows under its header, the cell layout's side bar cut to them), and the panel's lists
 fill the panel's body ({name}`Ideil.UI.PxPanel.listAfter`). Each surface ends where VS Code's does,
-with its last row at the bottom of its view ({name}`Ideil.UI.RowScroll.maxOf`); the editor keeps its last line's top.
+with its last row at the bottom of its view ({name}`Ideil.UI.RowScroll.maxOf`); the editor keeps its
+last line's top.
 A press on a line the editor shows in part scrolls the line whole into view
 ({name}`Ideil.UI.State.revealTextRow`, VS Code's reveal); a press on a list's row acts on it and
 does not scroll, as VS Code's lists. The Welcome page scrolls as one page, its top margin with its

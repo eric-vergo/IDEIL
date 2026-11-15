@@ -91,7 +91,8 @@ def run (check : Check) : IO Unit := do
       ev .press "sash:outline", ev .release "sash:outline"]
     | check "outline sash: shell 5" false ""; return
   check "outline sash: a double click gives back the automatic height"
-    (s3.prefs.outlinePt == 0 && yOf s3 "section:outline" == some top0) s!"{yOf s3 "section:outline"}"
+    (s3.prefs.outlinePt == 0 && yOf s3 "section:outline" == some top0)
+    s!"{yOf s3 "section:outline"}"
   -- the session
   let sess : Session := { root := "/w" }
   let withPt := s1.sessionPanes sess
@@ -105,4 +106,3 @@ def run (check : Check) : IO Unit := do
     (old.outlinePt.isNone && (s1.applySessionPrefs old).prefs.outlinePt == 0) ""
 
 end LeanTests.OutlineSash
-
