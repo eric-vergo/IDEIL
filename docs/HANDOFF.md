@@ -59,7 +59,7 @@ rebuild what is missing. Nothing below is a large download; stop a step that sta
    `docs/PLAN-6.md`, so rebuild that if the folder is gone): point
    `IDEIL_GENERATOR_SOURCES` (colon-separated folders of checkouts) at a copy of that folder for
    `scripts/generator-build.sh` and `bundle-app.sh`; without them the bundle needs `--no-generator`.
-5. **The gate-slot helper** `/tmp/ideil-gate-slot.py` and the light-gate notice: copies in `<session>/keep/`.
+5. **The gate-slot helper** is `scripts/gate-slot.py` in the repository (nothing to restore).
 6. **The VS Code test copy** (`/tmp/ideil-vscode`) is not re-created (decision 103): it is a download the owner
    allows; the parity runner reads VS Code's recorded figures (`docs/qa/round8/parity/VSCODE.md`).
 

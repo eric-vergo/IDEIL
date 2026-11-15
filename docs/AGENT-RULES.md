@@ -50,11 +50,15 @@ A Lean 4 IDE written in Lean 4 (toolchain in `lean-toolchain`), for macOS today.
 
 ## How work is organised
 
-- One overseer session plans, dispatches, merges and reports to the owner. An integrator agent lands a finished
-  branch on main under the merge lock (`/tmp/ideil-merge.lock`): it checks the build on main, pushes, writes the
-  marker `/tmp/ideil-merged/<ID>` and removes the worktree. **Package agents never push and never merge into the
-  main branch** (a fork agent pushes its fork branches to `origin`, see Forks). The number of agents at once is
-  the owner's (the round's plan says it); every agent working in a worktree counts.
+- One overseer session plans, dispatches, checks and reports to the owner; it edits no files itself. The work is
+  done in **batches**: one agent (a *seat*) takes several tasks in one worktree and lands the batch itself under the
+  merge lock (`/tmp/ideil-merge.lock`, a bounded wait, removed on every exit): main merged into the branch, main
+  fast-forwarded to it, the build on main checked, `git push origin`, the marker `/tmp/ideil-merged/<ID>`, the
+  worktree and branch removed. An agent never merges into main by any other way and never pushes anything else
+  (a fork agent pushes its fork branches to `origin`, see Forks). The number of agents at once is the owner's
+  (the round's plan says it; in round 8 three Opus seats, each with at most one Sonnet subagent); **every agent
+  counts**, subagents included.
+- **No token tracking**: agents report what they did and ran, not what it cost.
 - **Never message an agent inside a workflow** (`SendMessage` to a workflow agent's id starts a second copy of
   it): a correction goes into the brief, a file or a follow-up package.
 - **The worktree**, named in the brief: `git worktree add -b wt-<pkg> ../IDEIL-wt-<pkg>` from the main checkout,
@@ -69,43 +73,51 @@ A Lean 4 IDE written in Lean 4 (toolchain in `lean-toolchain`), for macOS today.
   resumed from it. A decision file (`docs/decisions/<pkg>-<topic>.md`) when you chose between real
   alternatives; a product-visible choice the spec leaves open is taken as VS Code does it, recorded under
   "Defaults taken, pending the owner's review" and listed in the result.
-- An agent may run one subagent at a time for mechanical or collection work, reviews what it returns and stays
-  responsible for it. No deeper nesting.
+- An agent may run one subagent at a time (on Sonnet, the model passed explicitly) for mechanical or collection
+  work, gives it these rules, reviews what it returns and stays responsible for it. No deeper nesting.
 - Give logs and scratch files names that carry the package id (`/tmp/<pkg>-build.log`), never a generic name
   in a folder other agents share.
-- **Documentation once, at the end.** When the round's plan says so, a package writes no manual chapters, no
-  FEATURES or coverage rows, no API pages and no stand-alone documents: its status file ends with a section
-  **Docs to write** (what the user sees and does and the chapter it belongs in, the architecture facts that
-  changed, the FEATURES rows with their tests, every manual passage the change made wrong, stale
-  screenshots), and one documentation package at the end of the round writes them all. Two exceptions keep the
-  manual building for the bundles: a package that removes or renames a public declaration or a module runs
-  `bash scripts/api-coverage.sh --update`, commits the pages alone, and replaces that one name in a chapter
-  that cites it in a checked role (the smallest edit; the rewording goes on the list); a package that adds a
-  module names it in one line in the Architecture chapter where it belongs and runs `bash
-  scripts/docs-coverage.sh`. Docstrings, BUGS rows, the ledgers the static checks read and licence notices stay
-  with the package.
-- **Reviews and QA beside the packages.** The independent reviews (`ideil-review`) and QA passes (`ideil-qa`)
-  of a finished track run on main beside the remaining packages; what they confirm becomes fix packages.
-- Merge `main` into your branch before your last checks. Where two branches append to the same list (ledger
-  rows, lakefile rows, BUGS rows), keep your additions together in one block so a union merge works; in a
-  chapter or a FEATURES row another package owns, take main's side.
+- **A batch keeps its own documentation current**: the manual's lines for what it changed (user guide and
+  architecture chapters), its FEATURES rows with their tests and coverage lines, the API pages (`bash
+  scripts/api-coverage.sh --update` when it adds, removes or renames a public declaration), docstrings, BUGS rows,
+  the ledgers and licence notices. A batch that touched the manual runs the full manual build in its gate
+  (`batch-gate.sh --manual`); every sentinel run builds the manual too.
+- **Reviews and QA beside the work.** The independent reviews (`ideil-review`) and QA passes (`ideil-qa`) of
+  a finished batch or track run on main beside the remaining batches, by an agent that is not the author,
+  **against the real artifact** (the product bundle, the published fork site), not only the source; what they
+  confirm goes back to the seat whose batch caused it.
+- Merge `main` into your branch before your gate. **The shared lists** merge without conflicts
+  (`scripts/gen-registry.py`, `.gitattributes`): a new stub-suite module adds one line anywhere in
+  `LeanTests/StubUnits.lean` and runs `python3 -I scripts/gen-registry.py` (it writes the imports); a test module
+  needs no lakefile entry; a new default GUI flow is one line in `tests/gui/smoke-flows.txt` or
+  `tests/gui/t1b-flows.txt` (its arm in the runner goes beside a related flow, not at the end); `manual/coverage.tsv`,
+  the digest files, the ledger of `docs/PURITY.md`, the allow-lists and the tables of `docs/FEATURES.md` and
+  `docs/qa/BUGS.md` are union-merged, and `gen-registry.py --check` (in the batch gate) fails on a line or key kept
+  twice, which is what a union merge of two edits of one line leaves: keep the right one. Add no package
+  `begin`/`end` marker comments and no new `IDEIL_<X>_ONLY` block in a test main: select units with
+  `IDEIL_TEST_UNITS=<name>,…`. In a chapter or a FEATURES row another batch owns, take main's side.
 - Hand-backs lead with the outcome: what works, what does not, what was not verified, then the details; the
   gate line; the checks not run. Report failures plainly, with the output. Never claim a check you did not
   run. **No time estimates** (hours, days, schedules) anywhere; relative size (S/M/L) is fine.
 
 ## Gates
 
-**The light gate** is a package's gate unless its brief names another:
+**The batch gate** is a batch's one gate, run once at the end of the batch on its branch with main merged in
+(none per task, and no second gate after a clean merge; again only after a conflict):
+`bash scripts/batch-gate.sh --id <ID> --targets "<executables>" [--units <names>] [--test "<command>"]…
+[--frames] [--manual]`. It runs the steps below and ends `BATCH GATE PASS` or `BATCH GATE FAIL` with a table of
+steps and their logs in `/tmp/<ID>-gate/`:
 
 1. The build: `LEAN_NUM_THREADS=8 lake build --wfail`, plus every test executable the package touches or adds
    tests to (`ideil-test`, `ideil-gui-test`, `ideil-engine-test`, `ideil-fuzz`; `ideil-product` and
-   `ideil-gui-product` when it changed what they contain).
-2. Its own tests: the test modules, scenarios, flows and fuzz targets it added or changed and the existing
+   `ideil-gui-product` when it changed what they contain) (`--targets`).
+2. Its own tests (`--units` for stub-suite units, `--test` for any other command): the test modules, scenarios, flows and fuzz targets it added or changed and the existing
    tests of the code it changed, through their selectors (a suite's `IDEIL_<X>_ONLY=1` or `IDEIL_TEST_UNITS`),
    its own terminal scenarios with the pty runner, its own GUI flows hidden. When the change alters something
    other tests or the manual pin down (a text shown in the UI, a menu entry or its position, a command name, a
    key, an id), `grep -rn` for it in `tests/`, `LeanTests/` and `manual/` and run those tests too.
-3. The fast static checks: `bash scripts/style-check.sh`, `bash scripts/brand-check.sh`, `bash
+3. The fast static checks (always): `python3 -I scripts/gen-registry.py --check`, `bash scripts/docs-coverage.sh`,
+   `bash scripts/style-check.sh`, `bash scripts/brand-check.sh`, `bash
    scripts/purity-check.sh`, `bash scripts/layer-check.sh`, `bash tests/build/local_headers.sh`, `python3 -I
    scripts/walk-check.py` (every place that lists a directory is named there), `python3 -I
    scripts/gui-flow-check.py` (flows press named targets and check their steps); and when the change touches
@@ -113,7 +125,7 @@ A Lean 4 IDE written in Lean 4 (toolchain in `lean-toolchain`), for macOS today.
    `python3 -I scripts/gen-theme-vscode.py --check --self-test`, `python3 -I scripts/mac-icon.py --check`,
    `bash scripts/proofs-check.sh`. When only the manual's Non-Lean chapter is out of step with a ledger you
    changed, `python3 -I scripts/purity-doc.py chapter` regenerates it.
-4. **Recorded digests are re-recorded by whoever changes what a frame draws** (a colour, an outline, a row, a
+4. **Recorded digests are re-recorded by whoever changes what a frame draws** (`--frames` runs their guards) (a colour, an outline, a row, a
    dialog, a toolbar), on the merged head, each file in its own commit with the reason:
    `tests/b5/hit-digests.txt` (`IDEIL_B5_HIT_UPDATE=1`), `tests/th/frame-digests.txt`,
    `tests/th/screen-digests.txt`; the stub units that guard them must pass. Goldens likewise
@@ -121,23 +133,22 @@ A Lean 4 IDE written in Lean 4 (toolchain in `lean-toolchain`), for macOS today.
 5. No proof on the parent commit: a test that a fix needs is written, and the result says in one line what it
    would catch. Timing runs, repeat runs and planted faults stay where a brief asks for them.
 
-A package does not run `bash scripts/qa.sh` or `bash scripts/accept.sh` unless its brief says so: a sentinel
-agent runs `qa.sh --quick` on main after every few landings, and the full acceptance runs on main at the end of
-the round. `qa.sh` is the whole gate (the build, the unit and stub suites in shards, the pty suite, the engine
-suite, the fuzz stage, the proofs with their kernel replay, the static checks, the documentation checks, the
-theme and icon syncs, the crash-dump check); `accept.sh` adds the bundles of both builds, the GUI suites, the
-menu check, idle CPU, the trust and elan-default rows and the home guard, reports a check it cannot make as a
-`SKIPPED` row, and ends `ACCEPT PASS` only when every check passed (`--selftest` checks its own rows). The
-documentation checks (`docs-coverage.sh`, `feature-coverage.sh`, `api-coverage.sh`, `docs-build.sh`) belong to
-the documentation package in a round that defers the documentation.
+A batch does not run `bash scripts/qa.sh` or `bash scripts/accept.sh` unless its brief says so: the sentinel (in
+round 8 seat S2) runs `qa.sh --quick` and the full manual build on main after every three or four landings, and
+the full acceptance runs on main at the end of the round. `qa.sh` is the whole gate (the build, the unit and stub
+suites in shards, the pty suite, the engine suite, the fuzz stage, the proofs with their kernel replay, the static
+checks, the documentation checks, the theme and icon syncs, the crash-dump check); `accept.sh` adds the bundles of
+both builds, the GUI suites, the menu check, idle CPU, the trust and elan-default rows and the home guard, reports
+a check it cannot make as a `SKIPPED` row, and ends `ACCEPT PASS` only when every check passed (`--selftest`
+checks its own rows).
 
 **Running gates on a shared machine.**
 
 - Builds run as `LEAN_NUM_THREADS=8 lake build …`, except inside a timing measurement.
 - A heavy run (a full manual build with `scripts/docs-build.sh`, a whole suite, `qa.sh`) takes a gate place
-  first: `python3 -I /tmp/ideil-gate-slot.py take <pkg>` (at most two at once; exit status 3 means still
-  waiting: run it again), and `… free <pkg>` when it ends, also when it fails. If the helper is missing, say so
-  and go on without it.
+  first: `python3 -I scripts/gate-slot.py take <ID>` (at most two at once across every checkout; exit status 3
+  means still waiting: run it again), and `… free <ID>` when it ends, also when it fails. `batch-gate.sh
+  --manual` does this itself.
 - **Start a gate as an ordinary command of your shell** (in the background if it is long), never under `nohup`
   and never from a shell detached with `&`: zsh runs such a job at a raised nice level, and the scheduling
   checks (`ideil-engine-test --spawn-class`, the pool bridge, the parity runner's idle row) then fail or refuse
@@ -152,6 +163,11 @@ the documentation package in a round that defers the documentation.
 - **Never kill processes selected by a name pattern** (`pkill`, `killall`, `pgrep -f … | xargs kill`), not even
   by a pattern on your own scratch path: other agents and the owner run their own `lean`, `lake`,
   `ideil-engine` and `ideil-gui`. Kill only process ids you started (record `$!`).
+- **Timing checks are load-proof**: a check that bounds a wall time is a timing unit (the Lean suites: under the
+  timing lock, one retry, *not comparable* above `IDEIL_TIMING_MAX_LOAD`, default the core count), goes through
+  `loadBoundCheck` (a latency between processes), or `harness_py.load_bound` in the terminal suite (skipped as
+  not comparable above that load); otherwise it bounds the work done (CPU time, counts), not the wall time. A new
+  wall-time bound follows one of these.
 - A stage that fails under load, is unrelated to your change and passes when run again alone is reported, not
   chased; one that fails every time in code you did not touch (it came with main) is reported with its failure
   line and does not block you. In `qa.sh`'s summary `ok(retried)` means a check failed once and passed on its
@@ -255,3 +271,7 @@ tools first on `PATH` (coreutils and bash 4 or later; two `SorryImport` tests us
 manual, the generator and the blueprint sites build against the pinned revisions in the lake manifests; a fork
 change is finished when the pins are moved, the manual and the test projects' sites build and the suites that
 read them pass.
+
+A pull request is opened only inside the owner's forks and only when the brief asks: always with the repository
+named (`gh pr create --repo eric-vergo/<fork> --base <trunk> --head <branch>`; `gh` otherwise targets the upstream
+parent), after `gh repo view eric-vergo/<fork> --json nameWithOwner,isFork` has shown the target.

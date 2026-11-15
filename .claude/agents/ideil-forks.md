@@ -25,12 +25,15 @@ What you need to know:
 - The forks have their own test suites; run them before pushing (they need GNU coreutils and bash 4 or later
   first on `PATH`). Keep fork commits small and written for upstream readers (they may be offered upstream one
   day): no IDEiL-internal identifiers, no references to rounds or packages, neutral wording. A pull request is
-  opened only inside the owner's forks, and only when the brief asks for it.
+  opened only inside the owner's forks, and only when the brief asks for it: `gh pr create --repo
+  eric-vergo/<fork> --base <trunk> --head <branch>` with the repository always named (`gh` otherwise targets
+  the upstream parent), after `gh repo view eric-vergo/<fork> --json nameWithOwner,isFork` has shown it.
 - The test projects under `/tmp` are real blueprint projects; work on APFS copies. Never `lake update`; move
   pins deliberately, one package at a time. Mind the connection: no cache or toolchain downloads unless the
   brief says so.
 - The IDEiL-side part of the work (pins, docs, tests) happens in an IDEiL worktree under the usual rules:
-  commit there, never push or merge IDEiL's main.
+  commit there; land it on IDEiL's main only as the batch's seat, under the merge lock (AGENT-RULES), never
+  any other way.
 
 The rest of the "Never" list applies in full: never restart, shut down, log out or sleep the machine; hidden
 instances and guarded tools only; never touch the owner's settings, installed app, editor, other checkouts or

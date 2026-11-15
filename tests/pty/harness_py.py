@@ -40,6 +40,30 @@ crashpad_off.detach()
 _QUIET = []
 
 
+def timing_max_load():
+    """The load above which a failed timing check is not comparable: `IDEIL_TIMING_MAX_LOAD`, else
+    the core count (the rule of the Lean suites' timing units, `LeanTests/Support/Units.lean`)."""
+    try:
+        return float(os.environ["IDEIL_TIMING_MAX_LOAD"])
+    except (KeyError, ValueError):
+        return float(os.cpu_count() or 1)
+
+
+def load_bound(test, ok, msg):
+    """A check that bounds a wall time: it passes when `ok`; when it fails while the 1-minute load
+    average is above `timing_max_load()`, it prints `NOT COMPARABLE: <test> (load <l> > <max>;
+    <msg>)` on stderr and skips the test instead of failing it, as the Lean suites report a timing
+    check measured on a busy machine; at or below that load it fails with `msg`."""
+    if ok:
+        return
+    load, limit = os.getloadavg()[0], timing_max_load()
+    if load > limit:
+        sys.stderr.write("NOT COMPARABLE: %s (load %.1f > %.0f; %s)\n"
+                         % (test.id(), load, limit, msg))
+        test.skipTest("not comparable at load %.1f: %s" % (load, msg))
+    test.fail(msg)
+
+
 def quiet_crashes():
     """The run's `crashpad_off.QuietCrashes`, made on first use."""
     if not _QUIET:
