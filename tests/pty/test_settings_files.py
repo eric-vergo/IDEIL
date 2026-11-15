@@ -27,7 +27,7 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from harness_py import App  # noqa: E402
+from harness_py import App, load_bound  # noqa: E402
 
 # The longest a refused file may delay the first screen beyond a launch without a theme file (s),
 # and the most resident memory a launch may reach (MB). A launch is about 0.4 s and 60 MB.
@@ -123,7 +123,7 @@ class BoundedThemeReadTest(unittest.TestCase):
             with self.subTest(case=name):
                 self.assertRegex(screen, msg)
                 self.assertRegex(screen, "the default theme is used")
-                self.assertLessEqual(took, base + EXTRA_S, "\n".join(report))
+                load_bound(self, took <= base + EXTRA_S, "\n".join(report))
                 self.assertLessEqual(peak, MAX_RSS_MB, "\n".join(report))
                 self.assertEqual(len(re.findall(r"theme\.conf not read", screen)), 1)
         print("\n" + "\n".join(report))

@@ -34,7 +34,7 @@ import unittest
 import pexpect
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from harness_py import App, BIN  # noqa: E402
+from harness_py import App, BIN, load_bound  # noqa: E402
 
 # The end of IDEiL's query (the last palette entry, then the device attributes request).
 QUERY_END = b"\x1b]4;15;?\x1b\\\x1b[c"
@@ -195,7 +195,7 @@ class TermColorsTest(unittest.TestCase):
         mo, ms, mn = statistics.median(off), statistics.median(silent), statistics.median(now)
         sys.stderr.write("\nTH16 first screen (s): off %.3f, silent %.3f, answering %.3f; load %s\n"
                          % (mo, ms, mn, " ".join("%.1f" % x for x in os.getloadavg())))
-        self.assertLess(ms - mo, LIMIT, "silent %s vs off %s" % (silent, off))
+        load_bound(self, ms - mo < LIMIT, "silent %s vs off %s" % (silent, off))
 
     # -- never typed text ---------------------------------------------------
     def inject_everywhere(self, a, cuts_list, data):

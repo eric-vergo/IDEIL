@@ -1,0 +1,34 @@
+# The flows tests/gui/t1b.sh runs when none is named, one per line. Merged with git's union driver;
+# python3 -I scripts/gen-registry.py --check checks that each flow is listed once and has its arm.
+web
+lean
+gesture
+gate
+mailto
+policy
+ownsrc
+noper
+nodeview
+stats
+fresh
+infoview
+chrome
+search
+outline
+v5
+interrupt
+badtc
+guard
+termkeys
+tmpfiles
+holes
+recover
+trust
+recover-off
+recover-nohome
+hotexit
+hotexit-quit
+bidi
+books
+library
+launch-elan

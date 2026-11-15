@@ -852,6 +852,31 @@ file := "Build-bundle-and-gate-scripts"
   Lean: a gate over plain source text that must run without a build. Licence: Apache-2.0. Defines
   `code_lines`, `launchers`, `through`, `test_mains`, `main_ok`, `check`, `selftest`, `main`.
 
+: `scripts/gen-registry.py` (code)
+
+  The shared lists many branches add to: writes the stub suite's imports from its unit lines
+  (`LeanTests/StubUnits.lean`), checks the union-merged lists (no line or key kept twice, every
+  listed GUI flow has its arm, every list has its merge rule in .gitattributes), and a self-test in
+  which two scratch branches append to every list and merge. Why not Lean: Python, not Lean: a gate
+  over plain source text and git that must run without a build. Licence: Apache-2.0. Defines
+  `read`, `decls`, `parse_stub`, `unit_name`, `stub_imports`, `render_stub`, `check_stub`,
+  `write_stub`, `list_lines`, `check_flows`, `keyed`, `ledger_rows`, `table_rows`, `check_all`,
+  `check_attributes`, `git`, `append`, `selftest`, `main`.
+
+: `scripts/gate-slot.py` (code)
+
+  Machine-wide gate places under `/tmp/ideil-gate`: at most two heavy runs (a whole suite, qa.sh,
+  the full manual build) at once across every checkout; take, free, status. Why not Lean: Python,
+  not Lean: a gate helper that must run without a build, from any checkout. Licence: Apache-2.0.
+  Defines `owner`, `drop_stale`, `main`.
+
+: `scripts/batch-gate.sh` (code)
+
+  The one gate a batch runs before it lands: the build with warnings as errors, the batch's own
+  tests, the fast static checks, the digests' guards and the manual build when asked; a summary and
+  one PASS or FAIL line; a self-test. Why not Lean: Shell, not Lean: it runs the build and the
+  other gates as commands. Licence: Apache-2.0. Defines `step`, `summary`.
+
 : `scripts/walk-check.py` (code)
 
   Walk gate: every recursive walk of IDEiL's folders goes through the one tree walk
@@ -1530,14 +1555,6 @@ file := "Test-suites-and-harness"
   instances. Why not Lean: Shell, not Lean: it runs the built app from outside and compares its
   shots with a Python probe. Licence: Apache-2.0. Defines `shot`.
 
-: `tests/gui/nodeview_flow.py` (code)
-
-  Fill in `tests/gui/t1b_web_nodeview.txt` for one built blueprint site (`tests/gui/t1b.sh` flow
-  `nodeview`): picks a node with both columns and a Lean-only node from the site's node views. Why
-  not Lean: Python because it reads the site's JSON and rewrites a text template with the standard
-  library, from the shell runner. Licence: Apache-2.0. Defines `first_source`, `decl_count`,
-  `declaring_files`, `layout`, `main`.
-
 : `tests/gui/site-copy.sh` (code)
 
   Copy a built blueprint project for a GUI flow on a real site (`tests/gui/t1b.sh` flows `nodeview`
@@ -1746,9 +1763,9 @@ file := "Test-suites-and-harness"
   Shared harness for the pseudo-terminal tests: drives the real `ideil` binary and models its
   screen. Why not Lean: Python because the tests are black-box and run outside the process under
   test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository.
-  Licence: Apache-2.0. Defines `quiet_crashes`, `App`, `unescape`, `settings_folder`,
-  `no_settings_folder`, `run_tmpdir`, `user_temp_dir`, `recovery_path`, `read_copy`, `copy_text`,
-  `make_copy`, `ScenarioError`, `Scenario`.
+  Licence: Apache-2.0. Defines `timing_max_load`, `load_bound`, `quiet_crashes`, `App`, `unescape`,
+  `settings_folder`, `no_settings_folder`, `run_tmpdir`, `user_temp_dir`, `recovery_path`,
+  `read_copy`, `copy_text`, `make_copy`, `ScenarioError`, `Scenario`.
 
 : `tests/pty/run_par.py` (code)
 
@@ -1875,6 +1892,13 @@ file := "Test-suites-and-harness"
   Lean: Python because the tests drive the real `ideil` binary through a pseudo-terminal from
   outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
   equivalent in this repository. Licence: Apache-2.0. Defines `F3R4Test`.
+
+: `tests/pty/test_load_bound.py` (code)
+
+  The verdict of a wall-time check in the terminal suite: a pass passes, a failure above the load
+  limit is skipped as not comparable, a failure below it fails. Why not Lean: Python because it
+  tests the terminal suite's own harness, which is Python. Licence: Apache-2.0. Defines
+  `LoadBoundTest`.
 
 : `tests/pty/test_fa.py` (code)
 
@@ -2374,6 +2398,18 @@ file := "Test-only-native-code-Objective-C"
 tag := "non-lean-test-data"
 file := "Test-data"
 %%%
+
+: `tests/gui/smoke-flows.list` (data)
+
+  The flows `scripts/gui-smoke.sh` runs by default, one per line; union-merged, checked by
+  `scripts/gen-registry.py`. Why not Lean: A plain list read by a shell script. Licence:
+  Apache-2.0.
+
+: `tests/gui/t1b-flows.list` (data)
+
+  The flows `tests/gui/t1b.sh` runs when none is named, one per line; union-merged, checked by
+  `scripts/gen-registry.py`. Why not Lean: A plain list read by a shell script. Licence:
+  Apache-2.0.
 
 : `tests/parity/vscode/pins.txt` (data)
 

@@ -23,7 +23,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "t1b: SKIP (not macOS)"; exit 0; }
 out="${1:-/tmp/ideil-t1b}"; shift 2>/dev/null
-flows="${*:-web lean gesture gate mailto policy ownsrc noper nodeview stats fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off recover-nohome hotexit hotexit-quit bidi books library launch-elan}"
+flows="${*:-$(echo $(grep -v '^#' tests/gui/t1b-flows.list))}"
 fail=0; summary=""
 # run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0
 run() {

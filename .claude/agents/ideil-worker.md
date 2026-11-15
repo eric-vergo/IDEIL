@@ -27,14 +27,19 @@ How you work:
 - Every Lean file passes the style and docstring gates (Mathlib style; a docstring states the contract);
   every non-Lean file has its header, per-function comments and ledger row. No per-frame work linear in the
   document or a line's length; a job's work happens inside its task.
-- Documentation: when the round defers it, your status file ends with **Docs to write** (AGENT-RULES says
-  what goes there and the two exceptions that keep the manual building); otherwise update the user guide or
-  architecture chapter, the FEATURES row and its coverage line. Write a decision file (`docs/decisions/`) when
+- Documentation: your batch keeps its own docs current (AGENT-RULES): the user guide or architecture
+  chapter, the FEATURES row and its coverage line, the API pages; a batch that touched the manual builds it
+  in its gate. Write a decision file (`docs/decisions/`) when
   you chose between real alternatives; add rows to `docs/qa/BUGS.md` for defects found or fixed.
-- Finish with the light gate of `docs/AGENT-RULES.md` passing on your branch with `main` merged in, unless the
-  brief names another gate; list the checks you did not run.
+- A batch is several tasks in one worktree with **one gate at its end**: `bash scripts/batch-gate.sh` (AGENT-RULES
+  "Gates") passing on your branch with `main` merged in, unless the brief names another gate; none per task.
+  List the checks you did not run. When the brief makes you the batch's seat, you land it yourself under the
+  merge lock as AGENT-RULES describes.
+- Shared lists: a new stub-suite module is one line in `LeanTests/StubUnits.lean` plus `python3 -I
+  scripts/gen-registry.py`; no lakefile row, no package marker comments, no new `IDEIL_<X>_ONLY` block.
 
-The rules that are never relaxed: never push or merge to main; never restart, shut down, log out or sleep the
+The rules that are never relaxed: never push or merge to main other than landing your own batch under the
+merge lock; never restart, shut down, log out or sleep the
 machine; real GUI input only through the guarded tools and the lock, hidden instances otherwise; never touch
 the owner's settings, installed app, editor, other checkouts or processes you did not start; never kill by a
 name pattern; never describe a third-party security vulnerability anywhere but your hand-back (one line); no

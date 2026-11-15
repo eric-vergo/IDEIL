@@ -369,6 +369,20 @@ tag := "arch-testing-gates"
   copies. Both have allow-lists with a reason per entry and a
   self-test.
 
+: `registry`, `batch-gate-selftest`
+
+  The lists that many branches add to are generated or merged with git's `union` driver
+  (`.gitattributes`): the stub suite's units, the default GUI flows (`tests/gui/smoke-flows.list`,
+  `tests/gui/t1b-flows.list`), `manual/coverage.tsv`, the recorded digests, the ledger of
+  `docs/PURITY.md`, the allow-lists and the tables of `docs/FEATURES.md` and `docs/qa/BUGS.md`.
+  `scripts/gen-registry.py --check` fails on a line or a key kept twice (what a union merge of two
+  edits of one line leaves), on a listed flow without its arm in the runner and on a list without
+  its merge rule; its self-test makes two scratch branches that each add to every list and merges
+  them. Test modules need no entry in the lakefile: one library covers every module under
+  `LeanTests/`. `scripts/batch-gate.sh` is the one gate a batch runs before it lands (the build
+  with warnings as errors, the batch's own tests, these fast static checks, the digests' guards
+  and the manual build when asked); the second stage checks its summary on stand-in steps.
+
 : `par-selftest`, `fuzz`, `trust-suites`, `auto-blueprint`, `provenance`, `th-provenance`
 
   `par.py` ends each job's process group with the job (below); the fuzz targets (above); every
@@ -408,12 +422,15 @@ finished or timed-out stage runs on; the stage `par-selftest` (`tests/build/par_
 that. A terminal scenario's alarm is the larger of 90 s and three times its longest `timeout`
 step.
 
-The stub suite's `main` is written `units% do`
+The stub suite's units are the lines of `LeanTests.StubUnits.all`, written `units% do`
 ({ref "arch-testing-layers"}[The Test Layers]; `LeanTests/Support/Units.lean`): each of its lines
-that calls a test module with the check callback is a *unit*, numbered in order, so a new module is
-a unit without being listed anywhere. The gate runs the suite as four shards that share the units
-out as they go: each unit runs in the shard that claims it first (a folder entry per unit), the
-costliest first by the previous run's unit times, so the shards end close together whatever a
+that calls a test module with the check callback is a *unit*, numbered in order. A new module adds
+one line there, anywhere in the list, and `scripts/gen-registry.py` writes the file's imports from
+the lines; the file is merged with git's `union` driver, so two branches that each add a unit merge
+without a conflict, and the stage `registry` fails on a unit listed twice or imports out of step.
+The gate runs the suite as four shards that share the units out as they go: each unit runs in the
+shard that claims it first (a folder entry per unit), the costliest first by the previous run's
+unit times, so the shards end close together whatever a
 module costs, and together they run every unit once; the gate checks that the claims cover every
 unit. Each shard runs under a throwaway home directory that must stay empty, so the home-leak
 guard covers every check while the suite runs once. The unit suite is written in units the same

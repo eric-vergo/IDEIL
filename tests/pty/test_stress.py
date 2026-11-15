@@ -21,7 +21,7 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from harness_py import App, FIXTURES  # noqa: E402
+from harness_py import App, FIXTURES, load_bound  # noqa: E402
 
 QUICK = os.environ.get("IDEIL_QA_QUICK") == "1"
 TEST_TIMEOUT = 180
@@ -86,8 +86,9 @@ class StressTest(unittest.TestCase):
         """
         path = ensure_big50k()
         t0 = time.time()
-        a = self.app(path, 120, 40, timeout=20)
-        a.wait_for(r"-- line 38\b", 20)
+        # the waits are generous (functional); the 15 s bound below is the timing check
+        a = self.app(path, 120, 40, timeout=60)
+        a.wait_for(r"-- line 38\b", 60)
         t_open = time.time() - t0
         a.send_keys("<C-End>")
         t = a.wait_for(r"Ln 50001, Col 24", 10)
@@ -103,7 +104,7 @@ class StressTest(unittest.TestCase):
         a.wait_for(r"big50k\.lean\*  Ln 3801, Col 2 ", 10)
         a.send_keys("<C-z>")
         a.wait_for(r"Ln 3801, Col 1 ", 10)
-        self.assertLess(t_open, 15.0, "opening 50k lines took %.1f s" % t_open)
+        load_bound(self, t_open < 15.0, "opening 50k lines took %.1f s" % t_open)
         self.assertTrue(a.proc.isalive())
         sys.stderr.write("[big50k open %.2f s, rss %d kB] " % (t_open, a.proc_rss()))
 

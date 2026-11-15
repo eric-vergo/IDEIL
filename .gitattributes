@@ -10,3 +10,20 @@ scripts/**      linguist-vendored
 # Hand-written, never regenerated, but binary: keep diffs quiet.
 mac/IDEiL.icns  binary
 mac/logo.png    binary
+# Lists that many branches add to, merged with git's union driver (both sides' lines are kept, no
+# conflict); `python3 -I scripts/gen-registry.py --check` finds a line kept twice or two versions
+# of one key. The manual's Non-Lean chapter is generated from the ledger in docs/PURITY.md and
+# checked against it by scripts/purity-check.sh (`python3 -I scripts/purity-doc.py chapter`).
+LeanTests/StubUnits.lean      merge=union
+tests/gui/smoke-flows.list     merge=union
+tests/gui/t1b-flows.list       merge=union
+manual/coverage.tsv           merge=union
+tests/b5/hit-digests.txt      merge=union
+tests/th/frame-digests.txt    merge=union
+tests/th/screen-digests.txt   merge=union
+docs/PURITY.md                merge=union
+manual/Manual/NonLean.lean    merge=union
+scripts/brand-allow.txt       merge=union
+manual/api-allow.txt          merge=union
+docs/FEATURES.md              merge=union
+docs/qa/BUGS.md               merge=union
