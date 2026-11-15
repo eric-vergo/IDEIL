@@ -248,7 +248,7 @@ def shipped_image():
               "not a two-image Retina TIFF")
         icon = os.path.join(m, ".VolumeIcon.icns")
         check(hidden(icon), ".VolumeIcon.icns not hidden")
-        with open(icon, "rb") as a, open(ICNS, "rb") as b:
+        with open(icon, "rb") as a, open(os.path.join(m, "IDEiL.app", "Contents", "Resources", "IDEiL.icns"), "rb") as b:
             check(a.read() == b.read(), "the volume icon is not the app icon")
         check(finder_flags(m) & 0x0400, "the volume's custom-icon bit is not set")
         p = run(sys.executable, "-I", "-B", READER, os.path.join(m, ".DS_Store"), "--volume", m,
