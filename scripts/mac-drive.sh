@@ -63,7 +63,8 @@
 # event goes to the pinned pid only (CGEventPostToPid), only when it is frontmost, pointer events only inside
 # its windows, key codes from an allow-list, no Ctrl+Option+Cmd chord, no Cmd-Q with another modifier, no
 # System Events keystrokes; menus are IDEiL's own (never the Apple menu, never a power / session item).
-# Environment: IDEIL_PID=<pid> picks the process when several run (default: the newest);
+# Environment: IDEIL_PID=<pid> picks the process when several run (default: the newest; edgedrag
+# requires it, and refuses an executable outside a worktree's or the repository's builds and /tmp);
 # IDEIL_GUI_INJECT=<file> for itap.
 # Exit status: 0 on success, 1 on an error (message on stderr), 2 without a verb (this usage is
 # printed); a refused event exits 3 inside mac-drive.js and is reported as an error.
@@ -99,6 +100,22 @@ ideil_pid() {
     ps -E -p "$c" -o command= 2>/dev/null | grep -q 'IDEIL_GUI_BACKGROUND=1' && continue
     echo "$c"; break
   done
+}
+# edge_target: edgedrag's target guard (it drags a real window edge): IDEIL_PID must name the instance
+# under test explicitly (never the newest IDEiL, which can be the owner's frontmost app), and that
+# process's executable must be a build in a worktree or this repository (.lake/build/bin, dist) or under
+# /tmp, never under /Applications; dies with REFUSED otherwise.
+edge_target() {
+  [ -n "${IDEIL_PID:-}" ] || die "REFUSED: edgedrag needs IDEIL_PID (the pid of the instance under test)"
+  [[ "$IDEIL_PID" =~ ^[0-9]+$ ]] || die "REFUSED: IDEIL_PID '$IDEIL_PID' is not a pid"
+  local exe repo; exe="$(ps -o comm= -p "$IDEIL_PID" 2>/dev/null)"; repo="$(cd "$here/.." && pwd)"
+  [ -n "$exe" ] || die "REFUSED: no process $IDEIL_PID"
+  case "$exe" in /Applications/*|*/Applications/*) die "REFUSED: $exe is an installed app";; esac
+  case "$exe" in
+    /tmp/*|/private/tmp/*|"$repo"/.lake/build/bin/*|"$repo"/dist/*) ;;
+    */IDEIL-wt-*/.lake/build/bin/*|*/IDEIL-wt-*/dist/*) ;;
+    *) die "REFUSED: $exe is not a build of a worktree, the repository or /tmp" ;;
+  esac
 }
 # need_pid: set the global `pid` from ideil_pid, or die when no IDEiL process is running.
 need_pid() { pid="$(ideil_pid)"; [ -n "$pid" ] || die "no IDEiL process (start the app first)"; }
@@ -269,6 +286,7 @@ ED_RUNNING=0; ED_X=0; ED_Y=0; ED_OUT=""  # edgedrag's state for its EXIT trap
 edgedrag() {
   [ $# -ge 4 ] && [ $(( ($# - 2) % 2 )) -eq 0 ] || die "usage: edgedrag <zone> <profile> <dx> <dy> [<dx> <dy> ...]"
   under_lock || die "REFUSED: edgedrag runs only under the GUI lock (bash scripts/gui-lock.sh run ...)"
+  edge_target
   local z=$1 speed=$2; shift 2
   need_pid
   local id fx fy fw fh px py
@@ -412,6 +430,20 @@ case "$cmd" in
     export IDEIL_GUI_LOCK_DIR="$lk/lock"
     IDEIL_GUI_LOCK_TOKEN=other want_no bash "$0" edgedrag br 400 -100 -50
     export IDEIL_GUI_LOCK_TOKEN=selftest
+    # the target guard: an explicit pid whose executable is a build under /tmp (a copy of a system
+    # program is killed by the system, so a two-line idle program is compiled there)
+    printf '#include <unistd.h>\nint main(void) { sleep(60); return 0; }\n' >"$lk/idle.c"
+    cc -o "$lk/idle" "$lk/idle.c" || die "selftest: cc failed"
+    "$lk/idle" & tpid=$!
+    echo "== edgedrag's target guard"
+    (unset IDEIL_PID; want_no bash "$0" edgedrag br 400 -100 -50)
+    IDEIL_PID=x12 want_no bash "$0" edgedrag br 400 -100 -50
+    IDEIL_PID=999999 want_no bash "$0" edgedrag br 400 -100 -50
+    IDEIL_PID=$$ want_no bash "$0" edgedrag br 400 -100 -50
+    mkdir -p "$lk/Applications"; cp "$lk/idle" "$lk/Applications/idle"; "$lk/Applications/idle" & apid=$!
+    IDEIL_PID=$apid want_no bash "$0" edgedrag br 400 -100 -50
+    kill "$apid" 2>/dev/null
+    export IDEIL_PID=$tpid
     o="$(bash "$0" edgedrag br 2000 -100 -50 0 0 2>&1)" || { echo "FAIL (refused): edgedrag br: $o"; fails=$((fails+1)); }
     # the press 2 points inside the corner, only mouse events, the release last
     printf '%s\n' "$o" | sed -n '1p;2,3p;$p' | sed 's/^/  /'
@@ -422,7 +454,7 @@ case "$cmd" in
     printf '%s\n' "$o" | grep -A9 'type=6' | grep -q 'type=2' && echo "  stopped after 3 drags: released" \
       || { echo "FAIL: an interrupted edgedrag was not released: $o"; fails=$((fails+1)); }
     # a process with no on-screen window (a minimised window): refused before anything is computed
-    o="$(IDEIL_DRIVE_DRYRUN=0 IDEIL_PID=$$ bash "$0" edgedrag r 400 100 0 2>&1)"
+    o="$(IDEIL_DRIVE_DRYRUN=0 IDEIL_PID=$tpid bash "$0" edgedrag r 400 100 0 2>&1)"
     if printf '%s' "$o" | grep -q 'REFUSED: no on-screen window' && ! printf '%s' "$o" | grep -q 'syntax error'; then
       echo "  refused as wanted: edgedrag without an on-screen window"
     else echo "FAIL: edgedrag without an on-screen window: $o"; fails=$((fails+1)); fi
@@ -434,7 +466,7 @@ case "$cmd" in
     done
     a="$(bash "$0" edgedrag br human/7/800 300 0 2>&1 | md5)"; b="$(bash "$0" edgedrag br human/7/800 300 0 2>&1 | md5)"
     [ "$a" = "$b" ] && echo "  human/7/800 is the same path twice" || { echo "FAIL: a seeded profile differs between runs"; fails=$((fails+1)); }
-    rm -rf "$lk"; unset IDEIL_GUI_LOCK_DIR IDEIL_GUI_LOCK_TOKEN
+    kill "$tpid" 2>/dev/null; rm -rf "$lk"; unset IDEIL_GUI_LOCK_DIR IDEIL_GUI_LOCK_TOKEN
     [ $fails -eq 0 ] && echo "selftest: PASS" || { echo "selftest: FAIL ($fails)"; exit 1; } ;;
   *) die "unknown command $cmd (run without arguments for help)" ;;
 esac

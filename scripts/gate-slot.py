@@ -3,9 +3,11 @@
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 """Machine-wide gate places, so that heavy gates on a shared machine do not time each other out.
 
-At most LIMIT heavy runs (a whole suite, `scripts/qa.sh`, a full manual build with
+At most LIMIT (two) heavy runs (a whole suite, `scripts/qa.sh`, a full manual build with
 `scripts/docs-build.sh`) hold a place at once; the places are folders under /tmp/ideil-gate, shared
-by every checkout and worktree.
+by every checkout and worktree. A place is taken by creating its folder (`mkdir`, atomic), and only
+the first LIMIT names can be taken, so two takers can never hold three places; `free` and `status`
+still read all N names, so a holder of an older place (slot3 to slot5) frees it as before.
 
     python3 -I scripts/gate-slot.py take <id>    wait for a free place and take it (exit 3: still
                                                  waiting after nine minutes, run it again)
@@ -21,7 +23,7 @@ import sys
 import time
 
 ROOT, N, STALE = "/tmp/ideil-gate", 5, 3000
-LIMIT = 2  # heavy runs at once (of the N place names): three side by side timed each other out
+LIMIT = 2  # heavy runs at once: three side by side timed each other out; the first LIMIT names
 
 
 def owner(d):
@@ -46,6 +48,9 @@ def main():
     """Run one command; the exit status is 0, or 3 when `take` is still waiting."""
     cmd = sys.argv[1] if len(sys.argv) > 1 else "status"
     who = sys.argv[2] if len(sys.argv) > 2 else "?"
+    root = os.environ.get("GATE_SLOT_ROOT") if cmd != "selftest" else None
+    if root:
+        globals()["ROOT"] = root
     os.makedirs(ROOT, exist_ok=True)
     places = [f"{ROOT}/slot{i}" for i in range(1, N + 1)]
     if cmd == "free":
@@ -58,6 +63,8 @@ def main():
         for i, d in enumerate(places, 1):
             print(i, owner(d) or "free")
         return 0
+    if cmd == "selftest":
+        return selftest()
     if cmd != "take":
         print(__doc__, file=sys.stderr)
         return 2
@@ -67,7 +74,7 @@ def main():
                 drop_stale(d)
             time.sleep(1)
             continue
-        for i, d in enumerate(places, 1):
+        for i, d in enumerate(places[:LIMIT], 1):
             try:
                 os.mkdir(d)
                 with open(d + "/owner", "w") as f:
@@ -78,6 +85,47 @@ def main():
                 drop_stale(d)
         time.sleep(1)
     return 3
+
+
+def selftest():
+    """Two takes hold the two places; a third waits (it is not given a third place); a free
+    lets it in; a holder of an older name (slot5) is counted and freed. Runs on a scratch root."""
+    global ROOT
+    import subprocess, tempfile
+    keep, ROOT = ROOT, tempfile.mkdtemp(prefix="gate-slot-selftest.")
+    ok = True
+    try:
+        def run(*a, timeout=None):
+            env = dict(os.environ, GATE_SLOT_ROOT=ROOT)
+            return subprocess.run([sys.executable, "-I", __file__, *a], env=env, timeout=timeout,
+                                  capture_output=True, text=True)
+        ok &= run("take", "A").returncode == 0 and run("take", "B").returncode == 0
+        try:
+            run("take", "C", timeout=3)
+            ok = False  # a third place was given
+        except subprocess.TimeoutExpired:
+            pass
+        held = [owner(f"{ROOT}/slot{i}") for i in range(1, N + 1)]
+        ok &= sum(1 for h in held if h) == 2
+        run("free", "A")
+        ok &= run("take", "C").returncode == 0
+        run("free", "B"); run("free", "C")
+        os.mkdir(f"{ROOT}/slot5")
+        with open(f"{ROOT}/slot5/owner", "w") as f:
+            f.write("OLD now")
+        ok &= run("take", "D").returncode == 0
+        try:
+            run("take", "E", timeout=3)
+            ok = False  # the old holder must count
+        except subprocess.TimeoutExpired:
+            pass
+        run("free", "OLD")
+        ok &= not os.path.isdir(f"{ROOT}/slot5")
+    finally:
+        shutil.rmtree(ROOT, ignore_errors=True)
+        ROOT = keep
+    print("gate-slot: selftest " + ("PASS" if ok else "FAIL"))
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

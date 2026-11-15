@@ -149,7 +149,7 @@ checks its own rows).
 - A heavy run (a full manual build with `scripts/docs-build.sh`, a whole suite, `qa.sh`) takes a gate place
   first: `python3 -I scripts/gate-slot.py take <ID>` (at most two at once across every checkout; exit status 3
   means still waiting: run it again), and `… free <ID>` when it ends, also when it fails. `batch-gate.sh
-  --manual` does this itself.
+  --manual` does this itself, and fails rather than build without a place.
 - **Start a gate as an ordinary command of your shell** (in the background if it is long), never under `nohup`
   and never from a shell detached with `&`: zsh runs such a job at a raised nice level, and the scheduling
   checks (`ideil-engine-test --spawn-class`, the pool bridge, the parity runner's idle row) then fail or refuse
