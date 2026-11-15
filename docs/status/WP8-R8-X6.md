@@ -38,7 +38,39 @@ Seat O3, round 8. Worktree `IDEIL-wt-r8-x6`, branch `wt-r8-x6`. Decision record:
 
 Sizes in bytes; "first node view" is the page with the graph plus `blueprint-node-views.json`.
 
-@FIGURES@
+"Before" is the fork at `9f432f0d`, "after" at the merged branch head (which also has pull request #7's
+wording, a few KB per page). Machine load while the sites were built: 9 to 12 (load averages); no
+timings were taken.
+
+| Site | Item | Before | After |
+|---|---|---|---|
+| Rokicki, written blueprint | `blueprint-node-views.json` | 3,468,913 | 1,604,296 |
+| | page with the graph | 365,968 | 919,928 (249 templates, 92 glyph outlines) |
+| | first node view | 3,834,881 | 2,524,224 |
+| | `blueprint-html-cache.json` | 2,978,238 | 2,978,238 |
+| | whole site | 23,972,463 | 22,780,555 |
+| Noperthedron, written blueprint | `blueprint-node-views.json` | 6,527,561 | 4,300,043 |
+| | page with the graph | 375,815 | 1,105,422 (323 templates, 136 glyph outlines) |
+| | first node view | 6,903,376 | 5,405,465 |
+| | whole site | 32,790,828 | 31,382,061 |
+| Rokicki, generated from code | `blueprint-node-views.json` | 1,793,790 | 1,885,297 |
+| | page with the graph | 1,005,796 | 1,569,173 |
+| | `blueprint-html-cache.json` | 1,567,371 | 4,364,963 |
+| | all 13 pages | 8,050,396 | 9,785,035 |
+| | pages that load KaTeX (about 1.4 MB with its fonts) | 13 of 13 | 1 of 13 (a docstring formula) |
+| | formulas typeset at build time | 0 of 538 | 538 of 538 |
+| | whole site | 19,793,189 | 24,456,944 |
+| Noperthedron, generated from code | `blueprint-node-views.json` | 16,747,687 | 16,956,984 |
+| | page with the graph | 5,418,849 | 6,221,654 |
+| | `blueprint-html-cache.json` | 13,766,339 | 18,162,843 |
+| | pages that load KaTeX | 52 of 52 | 0 of 52 |
+| | formulas typeset at build time | 0 of 871 | 871 of 871 |
+| | whole site | 133,078,658 | 141,219,017 |
+| FiniteCongruence, generated from code (no informal statements) | every item | unchanged apart from #7's wording | 12,263,006 to 12,408,453 |
+
+Of the Rokicki code site's cache, 1.84 MB are glyph outlines repeated in each picture (0.9 MB if each
+cached fragment carried an outline once; 52 KB is the site's whole set of 92 outlines). The cache's
+form was not changed in this batch.
 
 ## Display formulas and the slash of `\ne`
 

@@ -104,7 +104,7 @@ require lean4lean from "vendor/lean4lean"
 /-- LeAnTeX, the TeX math renderer in pure Lean (its parser, layout and display list): the math
 preview lays formulas out with it. A git dependency at a pinned revision of its repository;
 Lake clones it into `.lake/packages/leantex` once, and builds with no network after that. -/
-require leantex from git "https://github.com/eric-vergo/LeAnTeX.git" @ "45cae009ea2be14dc9c0fc850005dfcaebd70db4"
+require leantex from git "https://github.com/eric-vergo/LeAnTeX.git" @ "9badbe4cac48c2061f738e114dc6cb0b66c316be"
 
 /-! ## C and Objective-C objects -/
 

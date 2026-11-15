@@ -268,7 +268,7 @@ one checks first and recreates it. Current pins (the same in the manifests of `/
 | verso (`sbs`) | `ea2e2ab3` |
 | subverso (`release/verso-v4.35.0`) | `f53c070f` |
 | VersoBlueprint (verso-blueprint, on `v4.35.0`) | `9f432f0d` |
-| leantex (dependency of VersoBlueprint) | `45cae009` |
+| leantex (dependency of VersoBlueprint) | `9badbe4c` |
 
 **Offline-friendly recipe** (T0, 2026-11-11, on a phone hotspot: 25 MiB received in all, about
 11 min; `docs/status/WP6-T0.md`): no Mathlib clone and no olean download. The package checkouts come from
