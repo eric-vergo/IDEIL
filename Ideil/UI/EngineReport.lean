@@ -25,10 +25,16 @@ inductive EngineRun where
   /-- The file is being elaborated (or its engine starts, or what it shows is from before a
   restart until the worker is idle again). -/
   | busy
-  /-- Idle, the file elaborated. -/
+  /-- The engine that runs stated that it finished checking the text version the report names
+  (`EngineUpdate.gen`), against build products it confirmed are the ones on disk (or does not
+  track: the external engine). Never inferred from an engine that is merely not busy. -/
   | ready
   /-- The worker stopped or failed: the file is not checked until the engine restarts. -/
   | stopped
+  /-- The last check is no longer confirmed (`why`: a build product it imported changed, its
+  worker does not answer, no engine is kept for it while its tab is hidden): the file is checked
+  again when its tab is shown. -/
+  | unconfirmed (why : String)
 deriving Repr, BEq, Inhabited
 
 /-- Who type-checks the document's declarations, and how a replay went. -/
@@ -105,6 +111,14 @@ def isVerdict : CheckRun → Bool
   | .accepted | .declined _ | .rejected _ | .failed _ => true
   | _ => false
 
+/-- Why the re-check gave no acceptance although nothing went wrong (none asked for yet, switched
+off, no checker on this route), if so: the file is then elaborated but not re-checked. -/
+def notRun? : CheckRun → Option String
+  | .none => some "not re-checked yet (the re-check runs on save)"
+  | .off => some "the re-check is switched off"
+  | .unavailable why => some s!"no independent checker on this route ({why})"
+  | _ => Option.none
+
 /-- The reason the re-check qualifies a clean file (declined, failed), if it does. -/
 def qualifier? : CheckRun → Option String
   | .declined why => some s!"the verified re-check declined: {why}"
@@ -128,13 +142,23 @@ deriving Repr, BEq, Inhabited
 
 namespace DocVerdict
 
-/-- `v` with the items of an engine report recorded at text generation `gen`: each item the
-report carries replaces the one kept. -/
-def record (v : DocVerdict) (gen : Nat) (e? : Option EngineRun) (k? : Option KernelRun)
-    (c? : Option CheckRun) : DocVerdict :=
-  { engine := (e?.map (·, gen)).orElse fun _ => v.engine
-    kernel := (k?.map (·, gen)).orElse fun _ => v.kernel
-    check := (c?.map (·, gen)).orElse fun _ => v.check }
+/-- `v` with the items of an engine report recorded: each item the report carries replaces the
+one kept, at the text generation the report names (`gen?`, the generation of the text the engine
+holds). An item that asserts something of one version of the text (`EngineRun.ready`, a replay's
+or re-check's verdict) is recorded only with the generation the report names: without one it is
+dropped, never stamped with whatever the document's text is by now (`fallback`, used for the
+items that assert nothing of a version: busy, stopped, pending, switched off). -/
+def record (v : DocVerdict) (gen? : Option Nat) (fallback : Nat) (e? : Option EngineRun)
+    (k? : Option KernelRun) (c? : Option CheckRun) : DocVerdict :=
+  let at_ {α : Type} (versioned : α → Bool) (x? : Option α) (old : Option (α × Nat)) :
+      Option (α × Nat) :=
+    match x?, gen? with
+    | some x, some g => some (x, g)
+    | some x, none => if versioned x then old else some (x, fallback)
+    | none, _ => old
+  { engine := at_ (· == .ready) e? v.engine
+    kernel := at_ KernelRun.isVerdict k? v.kernel
+    check := at_ CheckRun.isVerdict c? v.check }
 
 end DocVerdict
 

@@ -65,6 +65,7 @@ def groupOps (st : State) (p : PxLayout) (l? : Option Layout := none) : Array Ch
         let cp := Codicon.cp (match k with
           | .proved =>
             if g == "✓✓" && numW ≥ (toString (line + 1)).length + 2 then "check-all" else "check"
+          | .elaborated => "check"
           | .failed => "error" | .sorry => "question" | .warning => "warning" | .pending => "sync")
         let (x, y) := ptAt l.gutter.x (l.gutter.y + r)
         let c := match (Chrome.markStyle st.theme k).fg with | .default => st.theme.dim.fg | c => c

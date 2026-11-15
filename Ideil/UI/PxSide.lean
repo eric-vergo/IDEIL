@@ -93,14 +93,16 @@ def scmCount (s : State) : Nat := s.git.marks.size
 
 /-- The Blueprint badge while the served site is behind its sources, whether or not a site tab is
 shown (the banner is only on the site): the number of stale chapters (`!` when every chapter is),
-in the error colours after a failed rebuild, the warning colours otherwise; `none` while fresh,
-rebuilding or unknown. -/
+in the error colours after a failed rebuild, the warning colours otherwise; `?` while a detected
+blueprint has no freshness verdict (none yet, the check failed, no site built), so "unknown" never
+looks like "fresh"; `none` while fresh or rebuilding, and without a blueprint. -/
 def blueprintBadge? (s : State) : Option (String × Bool) :=
   match s.blueprint.freshness with
   | .stale cs =>
     some (if s.bpAuto.allStale || cs.isEmpty then "!" else toString cs.size,
       s.bpAuto.failedExit?.isSome)
-  | _ => none
+  | .unknown => if s.blueprint.detected then some ("?", false) else none
+  | .fresh | .building => none
 
 /-- The painter of the activity bar in points: each item's icon (the active one on its rounded
 square), the Source Control badge and the Blueprint badge (`blueprintBadge?`); empty without an

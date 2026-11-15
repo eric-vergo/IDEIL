@@ -18,6 +18,7 @@ import Ideil.Engine.SrcPath
 import Ideil.Rt.Interp
 import Ideil.Kernel.Route
 import Ideil.Kernel.Verify
+import Std.Time
 
 /-!
 # Embedded engine
@@ -95,11 +96,12 @@ external engine past `IDEIL_EMBEDDED_MAX_IMPORTS`. -/
 builtin_initialize importCount : IO.Ref Nat ← IO.mkRef 0
 
 /-- Header callback: imports straight from the header, no `lake setup-file`. Counts the import
-in `importCount`. `plugins`: the project's plugin libraries (Lake's `plugins`), loaded by the
+in `importCount` and runs `onImport` (the engine notes when the import started: `inputs`).
+`plugins`: the project's plugin libraries (Lake's `plugins`), loaded by the
 import as the language server's are when this process can host them, each once
 (`Ideil.Engine.Embedded.Plugins`). -/
 def setupImports (mod : Name) (opts : Options) (plugins : Array System.FilePath)
-    (stx : Elab.HeaderSyntax) :
+    (onImport : IO Unit) (stx : Elab.HeaderSyntax) :
     ProcessingT IO (Except Lean.Language.Lean.HeaderProcessedSnapshot
       Lean.Language.Lean.SetupImportsResult) := do
   -- `importModules` (via `withImporting`) resets the initializer flag when it
@@ -107,6 +109,7 @@ def setupImports (mod : Name) (opts : Options) (plugins : Array System.FilePath)
   -- needs it set again; see the same workaround in `Lean.Elab.runFrontend`.
   unsafe Lean.enableInitializersExecution
   importCount.modify (· + 1)
+  onImport
   let plugins ← takePlugins plugins
   return .ok {
     mainModuleName := mod
@@ -117,12 +120,12 @@ def setupImports (mod : Name) (opts : Options) (plugins : Array System.FilePath)
   }
 
 /-- A fresh incremental processor for main module `mod`, with the project's options and
-plugins (`create`). -/
+plugins (`create`); `onImport` runs as each import starts (`setupImports`). -/
 def mkProcessor (mod : Name) (skipKernelTC : Bool := false) (project : LeanOptions := {})
-    (plugins : Array System.FilePath := #[]) :
+    (plugins : Array System.FilePath := #[]) (onImport : IO Unit := pure ()) :
     IO (Parser.InputContext → BaseIO Lean.InitialSnapshot) := do
   let opts ← elabOpts skipKernelTC project
-  Language.mkIncrementalProcessor (Language.Lean.process (setupImports mod opts plugins))
+  Language.mkIncrementalProcessor (Language.Lean.process (setupImports mod opts plugins onImport))
 
 -- `tagOf` and `convertMessages` (visible + tagged silent diagnostics) are in
 -- `Ideil.Engine.Embedded.Status`, which `declStatus` shares.
@@ -284,9 +287,13 @@ def startRun (st : State) (path : System.FilePath) (version : Nat) (text : Strin
             st.report.modify fun r => if r.gen == gen then { r with diags := ds } else r
           catch e =>
             if (← IO.getEnv "IDEIL_INTERP_DEBUG").isSome then IO.eprintln s!"interp hook: {e}"
+        -- the engine's statement that this version is checked: only here, at the end of a
+        -- reporter that walked the whole tree
+        let failed := (← st.lastError.get).isSome
         st.report.modify fun r =>
           if r.gen == gen then
-            { r with done := true, progressLine := none, diags := sortDiagnostics r.diags }
+            { r with done := true, finished := !failed, progressLine := none,
+                     diags := sortDiagnostics r.diags }
           else r
       return snap.result?.map (·.processedSnap.task.map fun _ => ())
     catch e =>
@@ -426,6 +433,60 @@ def evalScratch (st : State) (text : String) : IO (Array Diagnostic) := do
   | some (.error e) => return #[scratchError s!"scratch: {e}"]
   | none => return #[scratchError (scratchTimeoutMsg budget)]
 
+/-- The current time in ns since the Unix epoch (the clock file modification times use). -/
+def nowNs : IO Nat :=
+  return (← Std.Time.Timestamp.now).toNanosecondsSinceUnixEpoch.val.toNat
+
+/-- A file's modification time (ns since the Unix epoch) and size; `none` when it cannot be
+read. -/
+def fileStamp (p : System.FilePath) : IO (Option (Nat × Nat)) := do
+  try
+    let m ← p.metadata
+    return some (m.modified.sec.toNat * 1000000000 + m.modified.nsec.toNat, m.byteSize.toNat)
+  catch _ => return none
+
+/-- The modules whose `.olean` files are the toolchain's own (never rebuilt by a project): not
+tracked by `inputs`. -/
+def toolchainRoots : List Name := [`Init, `Std, `Lean, `Lake, `LeanSearchClient]
+
+/-- The build products the finished header of `d` imported, outside the toolchain's library: each
+module's `.olean` as the search path finds it now, with its modification time and size. A file
+modified at or after `importAt` (the import's start) taints the list: the import may have read
+either version. -/
+def listInputs (d : DocState) (importAt : Nat) : IO InputsBase := do
+  let some parsed := d.snap.result? | return { importAt }
+  let some hps := parsed.processedSnap.get.result? | return { importAt }
+  let sysLib := ((← Ideil.Rt.sysroot) / "lib" / "lean").toString
+  let mut files : Array InputFile := #[]
+  let mut tainted? : Option String := none
+  for m in hps.cmdState.env.header.moduleNames do
+    if toolchainRoots.contains m.getRoot then continue
+    let some path ← (try some <$> Lean.findOLean m catch _ => pure none) | continue
+    if path.toString.startsWith sysLib then continue
+    match ← fileStamp path with
+    | some (mtimeNs, size) =>
+      if mtimeNs ≥ importAt && tainted?.isNone then tainted? := some (toString m)
+      files := files.push { module := toString m, path, mtimeNs, size }
+    | none => if tainted?.isNone then tainted? := some (toString m)
+  return { importAt, files, tainted? }
+
+/-- `Engine.inputs`: whether the `.olean` files the current, finished check imported are still
+the ones on disk (`InputsState`). The list is made once per import (`listInputs`); every later call
+is one `stat` per listed file. `untracked` while elaborating or without a document. -/
+def inputs (st : State) : IO InputsState := do
+  let some d ← st.doc.get | return .untracked
+  let r ← st.report.get
+  unless r.finished && r.gen == d.gen do return .untracked
+  let importAt ← st.importAt.get
+  let base ← match ← st.inputsBase.get with
+    | some b => if b.importAt == importAt then pure b else listInputs d importAt
+    | none => listInputs d importAt
+  st.inputsBase.set (some base)
+  if let some m := base.tainted? then return .changed m
+  for f in base.files do
+    if (← fileStamp f.path) != some (f.mtimeNs, f.size) then return .changed f.module
+  return .unchanged base.files.size
+
 /-- Cancel all outstanding elaboration of `d` (in the background: `cancelRec`
 walks the tree). Cancellation is cooperative: it stops elaboration at its next
 `checkInterrupted`, but not interpreted `#eval` code that never returns to the
@@ -461,8 +522,14 @@ def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
     Lean.initSearchPath (← Ideil.Rt.sysroot) searchPath.toList
   for d in dynlibs do
     try Lean.loadDynlib d catch _ => pure ()
+  let importAt ← IO.mkRef 0
+  let noteImport : IO Unit := do importAt.set (← nowNs)
+  -- set by `shutdown`: a stopped engine never states a finished check
+  let down ← IO.mkRef false
   let st : State := {
     processor := ← IO.mkRef (← mkProcessor `_root_ skipKernelTC options plugins)
+    importAt
+    inputsBase := ← IO.mkRef none
     doc := ← IO.mkRef none
     report := ← IO.mkRef {}
     genCounter := ← IO.mkRef 0
@@ -482,7 +549,7 @@ def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
       -- a fresh processor does not know the old snapshots: cancel them
       if let some d ← st.doc.get then cancelDoc d
       let mod ← moduleFromDocumentUri (← pathToUri path)
-      st.processor.set (← mkProcessor mod skipKernelTC options plugins)
+      st.processor.set (← mkProcessor mod skipKernelTC options plugins noteImport)
     current.set (some (path, version, text))
     startRun st path version text
   return {
@@ -493,8 +560,16 @@ def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
       run path version text (fresh := false)
     status := do
       let r ← st.report.get
-      return { busy := !r.done, progressLine := r.progressLine,
-               lastError := ← st.lastError.get, label := "embedded" }
+      let lastError ← st.lastError.get
+      -- finished: the reporter of the current document's generation said so, and nothing failed
+      let finished ← match ← st.doc.get, ← current.get with
+        | some d, some (_, version, _) =>
+          pure (if r.finished && r.gen == d.gen && lastError.isNone && !(← down.get) then
+            some version else none)
+        | _, _ => pure none
+      return { busy := !r.done, progressLine := r.progressLine, lastError, label := "embedded",
+               finished }
+    inputs := inputs st
     diagnostics := return sortDiagnostics (← st.report.get).diags
     goalsAt := goalsAt st
     waitIdle := waitIdle st
@@ -503,6 +578,7 @@ def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
       if let some (path, version, text) ← current.get then
         run path version text (fresh := true)
     shutdown := do
+      down.set true
       if let some d ← st.doc.get then cancelDoc d
       st.genCounter.modify (· + 1)
       st.report.modify fun r => { r with gen := r.gen + 1000000, done := true }

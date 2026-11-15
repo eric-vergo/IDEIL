@@ -47,7 +47,8 @@ deriving Repr, BEq, Inhabited
 /-- Whether the blueprint site shown is up to date (`BlueprintState.freshness`; the status item,
 the banner on the blueprint tabs). -/
 inductive Freshness where
-  /-- No verdict yet (or the check failed). -/
+  /-- No verdict: none yet, the check failed, or no site is built. Shown as "freshness unknown"
+  (the status item, a `?` badge, the banner), never as `fresh` is. -/
   | unknown
   /-- The site was built from the current inputs. -/
   | fresh

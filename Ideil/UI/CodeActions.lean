@@ -10,8 +10,7 @@ import Ideil.UI.RunPanel
 
 The reducer side of the engine's code actions:
 
-* `State.codeActionsKick` (one hook line in `State.update`): every `Cmd.docChanged` bumps the
-  document's `editGen`; on each tick, once the cursor's (line, generation) has rested for
+* `State.codeActionsKick` (one hook line in `State.update`): on each tick, once the cursor's (line, generation) has rested for
   `debounceMs`, an automatic `NavKind.codeActions line` request goes into `State.navReq?` (only
   when the slot is free: the latest request was answered, is itself a code-action request, or
   is older than `slotTimeoutMs`; never while a completion is pending).
@@ -210,13 +209,10 @@ def applyCodeAction (s : State) (i : Nat) : State × Array Cmd :=
       let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup, codeActions := none }
       (s.withMessage s!"Applied: {ca.title}", cs)
 
-/-- Hook in `State.update` (after the reducer): bump `editGen` on `Cmd.docChanged`, remember
+/-- Hook in `State.update` (after the reducer): remember
 when the latest navigation request was first seen, and on ticks ask for the cursor line's
 code actions once it rested for `debounceMs` and the slot is free. -/
-def codeActionsKick (s : State) (e : Event) (cmds : Array Cmd) : State :=
-  let s :=
-    if cmds.contains .docChanged then s.modifyDoc fun d => { d with editGen := d.editGen + 1 }
-    else s
+def codeActionsKick (s : State) (e : Event) (_cmds : Array Cmd) : State :=
   let rid := (s.navReq?.map (·.id)).getD 0
   let s := if rid != s.navSeenAt.1 then { s with navSeenAt := (rid, s.nowMs) } else s
   match e with

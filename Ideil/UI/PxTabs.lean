@@ -209,8 +209,9 @@ def checkColor? (s : State) : TabCheck → Option Color
   | .readOnly _ => some (s.theme.fgOr .iconFg s.theme.dim.fg)
   | .errors .. | .stopped | .kernelRejected _ => some (s.theme.diag .error).fg
   | .warnings _ | .restricted | .kernelNone _ => some (s.theme.diag .warning).fg
-  | .passed => some s.theme.success.fg
-  | .checking _ | .kernelPending | .outdated => some s.theme.dim.fg
+  | .passed _ => some s.theme.success.fg
+  | .checking _ | .kernelPending | .outdated | .elaborated _ | .unconfirmed _ =>
+    some s.theme.dim.fg
 
 /-- The codicon of a check state without a count: `shield` (restricted, VS Code's Restricted Mode
 item), `lock` (read-only), `circle-slash` (stopped), `sync` (checking), `error` (rejected by a
@@ -224,8 +225,9 @@ def checkIcon? : TabCheck → Option Nat
   | .kernelRejected _ => some (Codicon.cp "error")
   | .kernelPending => some (Codicon.cp "clock")
   | .kernelNone _ => some (Codicon.cp "unverified")
-  | .outdated => some (Codicon.cp "history")
-  | .passed => some (Codicon.cp "check")
+  | .outdated | .unconfirmed _ => some (Codicon.cp "history")
+  | .elaborated _ => some (Codicon.cp "check")
+  | .passed _ => some (Codicon.cp "check-all")
   | _ => none
 
 /-- A tab's check state drawn from `x`: the count (errors, else warnings; 12 points, VS Code's

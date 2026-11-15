@@ -964,10 +964,16 @@ def status (st : State) : IO EngineStatus := do
           else Limits.workerCrashed st.cfg.toolchain st.cfg.label))
   let note? ← st.notes.modifyGet fun ns => (ns[0]?, ns.extract 1 ns.size)
   -- while the engine probes a stopped worker the document is not checked yet
+  let lastError ← st.lastError.get
+  -- finished: the live server said the current document's version is processed (a progress
+  -- without a range for it, or its answer to the wait for its diagnostics: the only places that
+  -- clear `busy` on a running document); never for a server that ended or a stopped document
+  let finished := d?.bind fun d =>
+    if alive && lastError.isNone && !d.busy && d.stop == .running then some d.version else none
   return { busy := alive && (d?.any fun d => d.busy || d.stop == .probing),
            progressLine := d?.bind (·.progressLine),
            stopped := d?.any fun d => d.stop matches .stopped _,
-           lastError := ← st.lastError.get, label := s!"{st.cfg.label}{pid}", note? }
+           lastError, label := s!"{st.cfg.label}{pid}", note?, finished }
 
 /-- The `Engine` over a started state. Further requests are added to this record by the modules
 that implement them (`Ideil.Engine.External.Nav.extend`, `Ideil.Engine.Beam.extend`). -/

@@ -185,6 +185,9 @@ def poolDetail (single : String) (workers : Nat) (totalMb? : Option Nat) : Strin
   | some t => s!"{head} rss={t}M"
   | none => head
 
+/-- The engine item's mark while the engine holds a finished check: a word, not a tick. -/
+def idleMark : String := "idle"
+
 /-- The message when a document's worker stopped and a new one took its place. -/
 def workerRestartedMessage : String :=
   "Engine worker stopped and was restarted: the diagnostics shown are from before, \
@@ -302,6 +305,150 @@ def poolMemory (br : Bridge) (loc : Local) (now : Nat) :
         { file := (u.key.drop 8).toString, mb? := u.mb?, parked := u.parked, server := true }
       else { file := shown u.key, mb? := u.mb?, parked := u.parked }))
 
+/-! ### The inputs of a check
+
+A document is shown as checked only while its engine confirms that the build products its check
+imported are the ones on disk (`Engine.inputs`). The bridge asks the active engine once per op
+epoch before it reports `EngineRun.ready`, then every `inputsPollMs`; one kept engine of a hidden
+tab per round; and every engine at once when a build ends. An answer of `changed` restarts the
+active document's engine and reports a hidden document as no longer confirmed, with a restart for
+when its tab is shown. -/
+
+/-- How often (ms) the engines are asked whether their inputs changed. -/
+def inputsPollMs : Nat := 2000
+
+/-- The message when the active document is checked again because an import was rebuilt. -/
+def inputsChangedMessage (what : String) : String :=
+  s!"Checking again: {what} was rebuilt since this file was checked"
+
+/-- Why a hidden document's check is no longer confirmed after `i`, its engine's answer about its
+inputs (`afterBuild`: the round followed a build; `tracks`: the engine lists its imports), and
+whether its engine restarts when the tab is shown; `none`: still confirmed. -/
+def unconfirmedWhy (i : Engine.InputsState) (afterBuild tracks : Bool) :
+    Option (String × Bool) :=
+  match i with
+  | .changed what => some (s!"{what} was rebuilt since this file was checked", true)
+  | .unchanged _ => none
+  | .untracked =>
+    if afterBuild then some ("the project was built since this file was checked", true)
+    else if tracks then some ("its engine has not reported a finished check", false)
+    else none
+
+/-- Asks engines about their inputs on one background task (single-flight): the active engine
+(`active?`, with the op epoch) and the kept engines `members` (pool key, engine). The answers are
+left in `Shared.inputsAnswers`; an engine that throws answers `untracked`. -/
+def startInputs (br : Bridge) (active? : Option (Engine.Engine × Nat))
+    (members : Array (String × Engine.Engine)) (afterBuild : Bool) : IO Unit := do
+  br.sh.inputsBusy.set true
+  let _ ← IO.asTask (prio := .dedicated) do
+    try
+      if let some (e, epoch) := active? then
+        let i ← try e.inputs catch _ => pure .untracked
+        br.sh.inputsAnswers.modify (·.push ("", epoch, afterBuild, i))
+      for (k, e) in members do
+        let i ← try e.inputs catch _ => pure .untracked
+        br.sh.inputsAnswers.modify (·.push (k, 0, afterBuild, i))
+    finally
+      br.sh.inputsBusy.set false
+
+/-- Takes the answers about the engines' inputs (`startInputs`). The active engine's, of the
+current op epoch: `changed` schedules its restart now and says why; anything else confirms the
+epoch (`Local.inputsEpoch?`). A hidden tab's engine: when its check is no longer confirmed
+(`unconfirmedWhy`), each of its hidden documents is reported so (`EngineRun.unconfirmed`), once,
+with a restart for when its tab is shown. Also reports the document left behind by an engine
+outside the pool (`Local.leftUnkept`). -/
+def takeInputs (br : Bridge) (s : State) (loc : Local) (now : Nat) :
+    IO (Local × Array EngineUpdate) := do
+  let mut loc := loc
+  let mut ups : Array EngineUpdate := #[]
+  if let some p := loc.leftUnkept then
+    loc := { loc with leftUnkept := none }
+    if p != loc.path || loc.noEngine then
+      let run : EngineRun := .unconfirmed "no engine is kept for it while its tab is hidden"
+      ups := ups.push { path := some p, engineRun := some run }
+  let answers ← br.sh.inputsAnswers.swap #[]
+  if answers.isEmpty then return (loc, ups)
+  let epoch ← br.sh.opEpoch.get
+  let activeKey ← br.sh.activeKey.get
+  for (key, ep, afterBuild, i) in answers do
+    if key.isEmpty then
+      if ep != epoch || loc.noEngine then continue
+      match i with
+      | .changed what =>
+        if loc.restartAt.isNone then
+          loc := { loc with restartAt := some now, inputsEpoch? := none }
+          ups := ups.push { path := some loc.path, message := some (inputsChangedMessage what) }
+      | .untracked =>
+        -- an engine that lists no imports: its documents are checked again after a build
+        if afterBuild && loc.kind == .external && loc.restartAt.isNone then
+          loc := { loc with restartAt := some now, inputsEpoch? := none }
+        else loc := { loc with inputsEpoch? := some ep }
+      | .unchanged _ => loc := { loc with inputsEpoch? := some ep }
+    else
+      if activeKey == some key then continue
+      let some m := (← br.sh.pool.get).find? key | continue
+      if m.state.unconfirmed then continue
+      let some (why, restart) := unconfirmedWhy i afterBuild (m.state.kind != .external)
+        | continue
+      br.sh.pool.modify (·.modifyState key fun st =>
+        let snap := if restart then st.snap.map fun sn => { sn with restartAt := some 0 }
+          else st.snap
+        { st with unconfirmed := true, snap })
+      -- the member's documents, by the paths their tabs name them
+      let activeDoc ← if loc.noEngine then pure none
+        else pure (some (← docKey br loc.path).toString)
+      for d in s.allDocs do
+        if !needsEngine d then continue
+        let k := (← docKey br d.doc.path).toString
+        if some k == activeDoc then continue
+        if k == key || m.state.docs.contains k then
+          ups := ups.push { path := some d.doc.path, engineRun := some (.unconfirmed why) }
+  return (loc, ups)
+
+/-- Starts the next round of questions about the engines' inputs when one is due and none is in
+flight: the active engine (`active?`, given only while it states its check finished) at once
+while its epoch is not confirmed, else every `inputsPollMs`; with it one kept engine of a hidden
+tab (in turn), or every one after a build (`Local.inputsSweep`). The external engine's members
+are asked only after a build. -/
+def askInputs (br : Bridge) (loc : Local) (now : Nat) (active? : Option Engine.Engine) :
+    IO Local := do
+  if ← br.sh.inputsBusy.get then return loc
+  let epoch ← br.sh.opEpoch.get
+  let unconfirmed := active?.isSome && loc.inputsEpoch? != some epoch
+  if !unconfirmed && !loc.inputsSweep && now < loc.lastInputsMs + inputsPollMs then return loc
+  let activeKey ← br.sh.activeKey.get
+  let hidden := (← br.sh.pool.get).members.filter fun m =>
+    some m.key != activeKey && !m.state.unconfirmed &&
+      (loc.inputsSweep || m.state.kind != .external)
+  -- an unconfirmed epoch asks the active engine alone, so its answer is not kept waiting
+  let periodic := loc.inputsSweep || now ≥ loc.lastInputsMs + inputsPollMs
+  let members := if loc.inputsSweep then hidden
+    else if periodic then hidden[loc.inputsCursor % max hidden.size 1]?.toArray
+    else #[]
+  if active?.isNone && members.isEmpty then
+    return { loc with inputsSweep := false, lastInputsMs := if periodic then now else
+      loc.lastInputsMs }
+  let (afterBuild, lastInputsMs, inputsCursor) :=
+    (loc.inputsSweep, if periodic then now else loc.lastInputsMs,
+      if periodic then loc.inputsCursor + 1 else loc.inputsCursor)
+  startInputs br (active?.map (·, epoch)) (members.map fun m => (m.key, m.engine)) afterBuild
+  return { loc with inputsSweep := false, lastInputsMs, inputsCursor }
+
+/-- A build of a workspace ended: nothing counts as confirmed until the engines were asked again
+(`askInputs`, every engine at once). -/
+def afterBuild (loc : Local) : Local :=
+  { loc with inputsSweep := true, inputsEpoch? := none }
+
+/-- `loc` with nothing of its engine's kernel and re-check results: the labels are sent afresh
+(`check: -`), the results go, and the check after open runs again. For an engine that starts
+over (a restart, a new engine with the file's own setup): what the run before it found was found
+against the imports of that run. -/
+def forgetCheck (loc : Local) : Local :=
+  { loc with openCheckDone := false, checkWanted := false, routeWanted := false,
+             kernelLabelSent := false, lastKernelLabel := none, lastCheckLabel := none,
+             lastKernelRun := none, lastCheckRun := none, lastVerdict? := none,
+             lastRoute? := none, kernelDiags := #[], lastDecl? := none, kernelRetries := 0 }
+
 /-- How long (ms) a supervised engine may take to start before the status says it
 is not responding. -/
 def stallMs : Nat := 10000
@@ -336,22 +483,29 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   let cfg := br.cfg
   let mut loc ← br.loc.get
   if loc.noEngine then
-    br.loc.set (← poolUpkeep br s loc now)
+    -- the hidden tabs' engines are still asked about their inputs
+    let (locI, inputUps) ← takeInputs br s loc now
+    br.loc.set (← poolUpkeep br s locI now)
     let base ← pollNoEngine br s (← br.loc.get)
     -- the Build panel and the blueprint mirror also for tabs without an engine
     let loc0 ← br.loc.get
     let (loc1, d?, firstDone) ← pollBuild br s loc0
     let (loc2, bp?) ← pollBlueprint br s loc1
-    br.loc.set loc2
+    let loc2 := if firstDone then afterBuild loc2 else loc2
+    br.loc.set (← askInputs br loc2 now none)
     if firstDone then
       if let some r ← br.sh.build.get then
         Project.invalidate r.root
         markRestartAfterBuild br r.root (← docKey br loc1.path).toString
     let msg? := if firstDone then d?.map fun d => s!"Build: {d.summary}" else none
-    return base ++
+    return base ++ inputUps ++
       (if d?.isSome || bp?.isSome then #[{ build := d?, blueprint := bp?, message := msg? }] else
       #[])
   let mut out : EngineUpdate := {}
+  -- the engines' answers about their inputs, first: a changed import restarts the engine in
+  -- this same poll (step 1), so the document is never reported ready in between
+  let (locI, inputUps) ← takeInputs br s loc now
+  loc := locI
   -- too many imports in this process; move this tab to the external engine
   if loc.kind == .embedded && !loc.switchWanted then
     let maxI ← maxImports
@@ -377,12 +531,15 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       let sameText := kept?.any (·.state.text == text)
       loc := { restoreKernel (restoreDoc loc snap) snap (epoch + 1) sameText with
                 switchWanted := false, pending := false, version := snap.version + 1,
-                switchEpoch := epoch + 1, sentLines := s.buf.lines }
+                switchEpoch := epoch + 1, sentLines := s.buf.lines, sentGen := gen }
     | none =>
       loc :=
         { loc with switchWanted := false, pending := false, version := 0, switchEpoch := epoch + 1,
-                        sentLines := s.buf.lines }
+                        sentLines := s.buf.lines, sentGen := gen }
     if !loc.switchMsg.isEmpty then out := { out with message := some loc.switchMsg }
+    -- shown again: its engine is asked about its inputs afresh
+    if let some m := kept? then
+      br.sh.pool.modify (·.modifyState m.key fun st => { st with unconfirmed := false })
     runOp br (switchOp br loc.kind loc.path text (version := loc.version) (gen := gen))
   loc ← poolUpkeep br s loc now
   let switching := loc.switchWanted || (← br.sh.opEpoch.get) < loc.switchEpoch
@@ -411,11 +568,14 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       if died then out := { out with message := some workerRestartedMessage }
       -- `shownError` stays: the old error is still in the refs until the restart
       -- op clears it, and must not be re-announced as a new one
-      loc := { loc with restartAt := none, pending := false, version := v, sentLines := s.buf.lines,
-                        staleUntilIdle := loc.staleUntilIdle || died }
+      let gen := some s.cur.editGen
+      -- a restart imports again: no kernel or re-check verdict of the run before it stays
+      let fresh := forgetCheck loc
+      loc := { fresh with
+                        restartAt := none, pending := false, version := v, sentLines := s.buf.lines,
+                        sentGen := gen, staleUntilIdle := loc.staleUntilIdle || died }
       -- the text made in the op's task (`stateTextLater`)
       let later := stateTextLater s
-      let gen := some s.cur.editGen
       -- after Lake's lookup took longer than its limit, a restart looks the file up again: a new
       -- engine (a pooled one replaces the document's member, which is shut down)
       let relookup := (← br.sh.project.get).any (·.warning?.any Project.isLookupTimeout)
@@ -456,16 +616,9 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
           -- dropped like a switch's
           out := { out with message := some s!"project: {why}" }
           let epoch ← br.sh.opEpoch.get
-          loc := { loc with pending := false, version := 0, switchEpoch := epoch + 1,
-                            sentLines := s.buf.lines,
-                            -- nothing of the old engine's check stays current: the labels are sent
-                            -- afresh (`check: -`), the kernel results go, and the check after open
-                            -- runs again on the new engine
-                            openCheckDone := false, checkWanted := false, routeWanted := false,
-                            kernelLabelSent := false, lastKernelLabel := none,
-                            lastCheckLabel := none, lastKernelRun := none, lastCheckRun := none,
-                            lastVerdict? := none, lastRoute? := none,
-                            kernelDiags := #[], lastDecl? := none, kernelRetries := 0 }
+          let fresh := forgetCheck loc
+          loc := { fresh with pending := false, version := 0, switchEpoch := epoch + 1,
+                              sentLines := s.buf.lines, sentGen := some s.cur.editGen }
           let later := stateTextLater s
           let gen := some s.cur.editGen
           runOp br fun eng? => do
@@ -478,10 +631,11 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     if let some eng := eng? then
       if now - loc.lastEditMs ≥ cfg.debounceMs && !(← br.sh.opBusy.get) && !switching then
         let v := loc.version + 1
-        loc := { loc with pending := false, version := v, sentLines := s.buf.lines }
+        let gen := some s.cur.editGen
+        loc := { loc with pending := false, version := v, sentLines := s.buf.lines,
+                          sentGen := gen }
         -- the text made in the op's task (`stateTextLater`), not in this frame
         let later := stateTextLater s
-        let gen := some s.cur.editGen
         runOp br fun _ => do
           let text ← later
           eng.update v text
@@ -501,7 +655,13 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     -- the watchdog replaced the worker (memory, a loop that did not stop): the same stale rule
     if n.startsWith "worker restarted" then loc := { loc with staleUntilIdle := true }
   let err := (st?.bind (·.lastError)) <|> (← br.sh.opError.get)
-  let busy := opBusy || switching || loc.pending || (st?.map (·.busy)).getD false
+  -- the engine's own statement that it finished the version it holds (`EngineStatus.finished`):
+  -- the only thing that ends `busy`. An engine that is merely silent (its worker ended and the
+  -- exit is not reported yet, a worker just started, a status not read) has not finished.
+  let stated := (st?.any (·.finished.isSome)) && err.isNone
+  let halted := err.isSome || (st?.any (·.stopped))
+  let busy := opBusy || switching || loc.pending || (st?.map (·.busy)).getD false ||
+    (st?.isSome && !stated && !halted)
   if busy && !loc.wasBusy then
     loc := { loc with busySinceMs := now }
     -- the infoview shows `(updating…)` until fresh goals arrive
@@ -554,7 +714,13 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     out := { out with goals := some ({ note? := some stoppedGoalsNote }, s.buf.cur),
                       infoStale := some false }
   loc := { loc with stopped }
-  let mark := if err.isSome || stopped then "✗" else if busy then "⟳" else "✓"
+  -- checked: the engine stated so, and confirmed its inputs at this op epoch (`takeInputs`)
+  let confirmed := loc.inputsEpoch? == some (← br.sh.opEpoch.get)
+  let ready := stated && !busy && !stopped && confirmed
+  -- the idle mark is a word, never a tick: the item says what the engine does, not that the
+  -- file has no problems
+  let mark := if err.isSome || stopped then "✗" else if ready then idleMark
+    else if eng?.isNone && !busy then "-" else "⟳"
   -- `embedded ⟳ L42` while busy with a known progress line (1-based)
   let progress? := if busy && !switching then st?.bind (·.progressLine) else none
   let progressTag := progressTagOf progress? err.isSome
@@ -591,12 +757,18 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     loc := { loc with label }
     -- the same facts as data: the tabs and the status bar's colours read these
     let run : EngineRun := if err.isSome || stopped then .stopped
-      else if busy || stalled || loc.staleUntilIdle then .busy else .ready
+      else if ready && !stalled && !loc.staleUntilIdle then .ready
+      else if eng?.isNone && !busy then .none else .busy
     out := { out with engineLabel := some label, engineRun := some run }
+  -- the next round of questions about the inputs (the active engine only once it finished)
+  loc ← askInputs br loc now
+    (if stated && !busy && !stopped && !switching then eng? else none)
   -- 4. diagnostics: on every idle transition, then on change
   if let some eng := (if switching then none else eng?) then
     let finished := loc.wasBusy && !busy
-    if finished && err.isNone then loc := { loc with armed := true }
+    -- one automatic restart is allowed again only once the engine stated a finished check:
+    -- never by a worker that went silent
+    if finished && stated then loc := { loc with armed := true }
     let due := if busy then now - loc.busySinceMs ≥ cfg.progressiveAfterMs
       else finished || now - loc.lastDiagPollMs ≥ cfg.idlePollMs
     -- a replaced worker's document keeps its last diagnostics until the new worker is idle
@@ -737,6 +909,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       if firstDone then
         if out.message.isNone then out := { out with message := some s!"Build: {d.summary}" }
         Project.invalidate r.root
+        loc := afterBuild loc
         if needsRestartAfterBuild loc && eng?.isSome && loc.restartAt.isNone then
           loc := { loc with projectWarning := false, restartAt := some now }
         markRestartAfterBuild br r.root (← docKey br loc.path).toString
@@ -817,7 +990,9 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     out.declStatus.isNone && out.progressLine.isNone && out.audit.isNone &&
     out.blueprint.isNone
   -- the document these answers are for: the reducer drops doc-level fields for another tab
-  return (if empty then #[] else #[{ out with path := some loc.path }]) ++ navOut
+  -- with the generation of the text the engine holds: what its items are about
+  return (if empty then #[] else #[{ out with path := some loc.path, gen := loc.sentGen }]) ++
+    inputUps ++ navOut
 
 end EngineBridge
 

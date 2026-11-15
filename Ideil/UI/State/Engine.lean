@@ -145,8 +145,8 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
           (fun (p : String) => l.startsWith p) then some l else none
     | none => none
   let s := match verdict with | some l => s.withMessage l | none => s
-  -- "Restarting engine" goes once the engine reports itself idle and fine (`✓`)
-  let s := if s.message == "Restarting engine" && u.engineLabel.any (·.contains '✓') then
+  -- "Restarting engine" goes once the engine states the file checked
+  let s := if s.message == "Restarting engine" && u.engineRun == some .ready then
     s.clearMessage else s
   -- doc-level fields only for the document they were computed for: a late answer for a tab
   -- that is no longer active is dropped
@@ -154,11 +154,13 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
   -- the engine, kernel and re-check items are kept with the document they are for, at its text's
   -- generation (`EditorDoc.verdict`): a tab shows its own last verdict, never another tab's
   let about := u.path.getD s.doc.path
+  -- (a tab of either group; the generation is the one the report names, `EngineUpdate.gen`)
   let s := if u.engineRun.isNone && u.kernelRun.isNone && u.checkRun.isNone then s else
-    { s with docs := s.docs.map fun d =>
-        if d.doc.path == about && d.kind == .text then
-          { d with verdict := d.verdict.record d.editGen u.engineRun u.kernelRun u.checkRun }
-        else d }
+    s.mapAllDocs fun d =>
+      if d.doc.path == about && d.kind == .text then
+        { d with verdict :=
+            d.verdict.record u.gen d.editGen u.engineRun u.kernelRun u.checkRun }
+      else d
   let s := if forActive then
       (s.modifyDoc fun d => { d with diagnostics := u.diagnostics.getD d.diagnostics,
                                      goalsText := u.goalsText.getD d.goalsText,
@@ -181,9 +183,11 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
     engineWorkers := u.workers.getD s.engineWorkers
     kernelLabel := u.kernelLabel.getD s.kernelLabel
     checkLabel := u.checkLabel.getD s.checkLabel
-    engineRun := u.engineRun.getD s.engineRun
-    kernelRun := u.kernelRun.getD s.kernelRun
-    checkRun := u.checkRun.getD s.checkRun
+    -- the status bar's items are the active document's: a report about another tab (a hidden
+    -- one whose check is no longer confirmed) changes that tab only
+    engineRun := if forActive then u.engineRun.getD s.engineRun else s.engineRun
+    kernelRun := if forActive then u.kernelRun.getD s.kernelRun else s.kernelRun
+    checkRun := if forActive then u.checkRun.getD s.checkRun else s.checkRun
     message := u.message.getD s.message
     build := match u.build with
       | some d =>

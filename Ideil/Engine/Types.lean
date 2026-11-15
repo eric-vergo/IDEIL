@@ -151,6 +151,27 @@ structure EngineStatus where
   (the external engine: imports that do not build, or a crash every time it starts): its
   diagnostics are final, and it is not checked. -/
   stopped : Bool := false
+  /-- The document version whose check this engine states as finished: said by the running
+  engine about the version it was last given (for a child process, received from the live child
+  for that version), never inferred from `busy = false`. `none` while it elaborates, before any
+  document, after an engine-level failure, and whenever the engine does not run (its worker
+  ended, was replaced and has not answered yet, or the engine was shut down). A document is
+  shown as checked only on this. -/
+  finished : Option Nat := none
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
+
+/-- Whether the build products an engine's current check was computed against are still the ones
+on disk (`Engine.inputs`): the `.olean` files of every module the document's header imported,
+outside the toolchain's own library, by path, modification time and size as they were when the
+header was imported. -/
+inductive InputsState where
+  /-- The engine does not track its inputs (the external engine), or has no finished header. -/
+  | untracked
+  /-- All `count` tracked files are as they were when the header was imported. -/
+  | unchanged (count : Nat)
+  /-- A tracked file changed, went away, or was written while the header was being imported
+  (`what`: its module's name). The check describes inputs that are no longer the ones on disk. -/
+  | changed (what : String)
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 /-! ### Editor-feature data -/
@@ -465,6 +486,10 @@ inductive KernelState where
   | verified
   /-- The kernel rejected it. -/
   | failed
+  /-- The verified re-check rejected the file without naming a constant of this declaration:
+  whether the declaration depends on what was rejected is not known, so it is not shown as
+  proved. -/
+  | fileRejected
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 /-- The status of one declaration of the document (an entry of `DeclStatuses`). -/
@@ -677,6 +702,11 @@ structure Engine where
   /-- External. Close a document opened before (`openDoc`) that no tab holds any more: the server
   ends its worker. Nothing for the engines that hold one document. Non-blocking. -/
   closeDoc : System.FilePath → IO Unit := fun _ => pure ()
+  /-- Embedded and supervised. Whether the build products the current check imported are still
+  the ones on disk (`InputsState`): one `stat` per imported module outside the toolchain, in the
+  engine's process (the worker when supervised), never on the caller's frame. `untracked` for the
+  external engine, without a finished header, and when a supervised worker gives no answer. -/
+  inputs : IO InputsState := pure .untracked
 
 /-! ### Scratchpad answers -/
 

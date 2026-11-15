@@ -302,7 +302,8 @@ def new (cfg : Config) (path : System.FilePath) : IO Bridge := do
     bpSeq := ← IO.mkRef 0, bpStarting := ← IO.mkRef false, bpRun := ← IO.mkRef none,
     pool := ← IO.mkRef {},
     activeKey := ← IO.mkRef none, keys := ← IO.mkRef {},
-    bannerShown := ← IO.mkRef #[] }
+    bannerShown := ← IO.mkRef #[]
+    inputsBusy := ← IO.mkRef false, inputsAnswers := ← IO.mkRef #[] }
   return { cfg, sh, loc := ← IO.mkRef { path, kind := cfg.kind } }
 
 /-- A tab without an engine: read-only (go-to-definition targets), unreadable, a language without
@@ -337,7 +338,8 @@ def onOpen (br : Bridge) (s : State) : IO Unit := do
   let (kind, _) ← kindFor br.cfg path (some s.buf.lines)
   let kind ← effKind br kind
   br.loc.modify fun l => { l with busySinceMs := 0, label := "", path, kind, noEngine := false,
-                                  restricted := false, sentLines := s.buf.lines }
+                                  restricted := false, sentLines := s.buf.lines,
+                                  sentGen := some s.cur.editGen }
   -- the text made in the op's task (`stateTextLater`)
   let later := stateTextLater s
   let gen := some s.cur.editGen
@@ -364,13 +366,17 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
     let snap := { l0 with lastVerdict? := l0.lastVerdict?.filter (current && ·.1 == ep),
                           lastRoute? := l0.lastRoute?.filter (current && ·.1 == ep) }
     br.sh.pool.modify (·.modifyState key fun m => { m with snap := some snap })
+  -- an engine outside the pool follows the active tab: nothing checks the document left
+  let leftUnkept := if !l0.noEngine && (poolSharing l0.kind).isNone && l0.path != path then
+    some l0.path else l0.leftUnkept
   -- a document now in restricted mode loses the engine it had
   if restricted then closeMember br (← docKey br path).toString
   let (kind, msg) ← if noEngine then pure (l0.kind, "") else
     kindFor br.cfg path (some s.buf.lines)
   let kind ← effKind br kind
   br.loc.set { l0 with
-    path, kind, noEngine, restricted, noToolchain, noEngineShown := false,
+    path, kind, noEngine, restricted, noToolchain, noEngineShown := false, leftUnkept,
+    sentGen := none, inputsEpoch? := none,
     switchWanted := !noEngine,
     switchMsg := msg,
     pending := false, version := 0, lastDiags := #[], goalsKey := none, openCheckDone := false,

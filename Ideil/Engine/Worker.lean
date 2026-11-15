@@ -205,6 +205,7 @@ def query (eng : Engine) : Req → IO Resp
     return .goalHover (← eng.hoverGoalTerm pos g part line col w)
   | .codeActionsAt r => return .codeActions (← eng.codeActionsAt r)
   | .evalScratch t => return .scratch (capMessages (← eng.evalScratch t))
+  | .inputs => return .inputs (← eng.inputs)
   | r => return .error s!"not a query: {repr r}"
 
 /-- The project's options of `a` (`Args.options`, checked by `parseArgs`). -/

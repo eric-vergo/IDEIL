@@ -54,11 +54,13 @@ def jsStr (s : String) : String := Id.run do
 def bannerId : String := "ideil-bp-banner"
 
 /-- The freshness banner: a small fixed pill at the bottom right of the page (`kind`: `stale`,
-`building`, `failed`), replaced when it is there. Clicking it hides it until the next load. -/
+`building`, `failed`, `unknown`), replaced when it is there. Clicking it hides it until the next load. -/
 def bannerJs (kind text : String) : String :=
   "(function(){var d=document,b=d.getElementById('" ++ bannerId ++ "');" ++
   "if(!b){b=d.createElement('div');b.id='" ++ bannerId ++ "';b.setAttribute('role','status');" ++
-  "b.title='IDEiL: the blueprint is older than its sources';" ++
+  "b.title=" ++ jsStr (if kind == "unknown" then
+    "IDEiL: no check has said whether the blueprint is up to date" else
+    "IDEiL: the blueprint is older than its sources") ++ ";" ++
   "b.onclick=function(){b.remove()};d.documentElement.appendChild(b)}" ++
   "b.dataset.kind=" ++ jsStr kind ++ ";b.textContent=" ++ jsStr text ++ ";" ++
   "b.style.cssText='position:fixed;right:14px;bottom:12px;z-index:2147483646;max-width:46ch;" ++
@@ -98,7 +100,16 @@ def pageOf (base url : String) : Option String :=
   let rest := RunWebJump.pctDecode rest
   some (if rest.isEmpty || rest.endsWith "/" then rest ++ "index.html" else rest)
 
-/-- The status item's freshness text. -/
+/-- The freshness text while no check has answered (none yet, the check failed, no site built):
+never shown as up to date. -/
+def unknownLabel : String := "freshness unknown"
+
+/-- The banner while no check has answered. -/
+def unknownBanner : String :=
+  "Whether this page is up to date is not known: no check of its sources has answered"
+
+/-- The status item's freshness text: empty only while the site is known to be built from the
+current inputs. -/
 def label (fr : Freshness) (a : BpAuto) : String :=
   match fr with
   | .stale cs =>
@@ -108,9 +119,12 @@ def label (fr : Freshness) (a : BpAuto) : String :=
   | .building =>
     if a.stale.isEmpty && !a.allStale then
       "rebuilding" else s!"rebuilding: {staleLabel a.stale a.allStale}"
-  | .fresh | .unknown => ""
+  | .fresh => ""
+  -- no verdict is not a verdict of "up to date": said in words
+  | .unknown => unknownLabel
 
-/-- The banner text for a freshness (`none`: no banner). -/
+/-- The banner text for a freshness (`none`: no banner, only while the site is known to be up to
+date). -/
 def bannerText (fr : Freshness) (a : BpAuto) : Option (String × String) :=
   match fr with
   | .stale cs =>
@@ -125,7 +139,8 @@ def bannerText (fr : Freshness) (a : BpAuto) : Option (String × String) :=
         s!"⟳ Rebuilding the blueprint (\
           {if a.stale.isEmpty && !a.allStale then "changes" else staleLabel a.stale a.allStale 3}\
           ): changed pages reload when it is done")
-  | _ => none
+  | .unknown => some ("unknown", unknownBanner)
+  | .fresh => none
 
 end RunBlueprintFresh
 
