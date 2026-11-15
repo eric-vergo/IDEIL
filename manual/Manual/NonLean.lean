@@ -105,7 +105,7 @@ file := "Terminal-and-system-shims-C"
   supervised engine's watchdog, which polls its worker every few seconds without starting a `ps`
   each time; Lean falls back to `ps` where it answers nothing. Why not Lean: C:
   `proc_pidinfo`(`PROC_PIDTASKINFO`) and `mach_timebase_info` are Darwin calls the toolchain does
-  not reach. Licence: Apache-2.0. Defines `ideil_proc_sample`.
+  not reach. Licence: Apache-2.0. Defines `tb_init`, `ideil_proc_sample`.
 
 : `c/ideil_term.c` (code)
 
@@ -774,7 +774,7 @@ file := "Build-bundle-and-gate-scripts"
   work with any build of it, installed or not. Licence: Apache-2.0. Defines `die`, `jxa`, `ev`,
   `ideil_pid`, `need_pid`, `window`, `geometry_file`, `targets_file`, `content_origin`, `target`,
   `cell_tiles`, `cell`, `keycode`, `lettercode`, `shiftcode`, `key`, `under_lock`, `zone_point`,
-  `edgedrag`.
+  `edgedrag`, `edge_target`.
 
 : `scripts/mac-menu-check.sh` (code)
 
@@ -877,7 +877,7 @@ file := "Build-bundle-and-gate-scripts"
   Machine-wide gate places under `/tmp/ideil-gate`: at most two heavy runs (a whole suite, qa.sh,
   the full manual build) at once across every checkout; take, free, status. Why not Lean: Python,
   not Lean: a gate helper that must run without a build, from any checkout. Licence: Apache-2.0.
-  Defines `owner`, `drop_stale`, `main`.
+  Defines `owner`, `drop_stale`, `main`, `selftest`.
 
 : `scripts/batch-gate.sh` (code)
 

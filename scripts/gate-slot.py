@@ -96,6 +96,7 @@ def selftest():
     ok = True
     try:
         def run(*a, timeout=None):
+            """The tool itself on the scratch root, `a` its arguments."""
             env = dict(os.environ, GATE_SLOT_ROOT=ROOT)
             return subprocess.run([sys.executable, "-I", __file__, *a], env=env, timeout=timeout,
                                   capture_output=True, text=True)
