@@ -26,47 +26,54 @@ open Ideil.Core.Text (spaces leadingSpaces)
 def openers : List String := ["by", ":=", "where", "do", "=>", "then", "else", "(", "[", "{", "⟨"]
 
 /-- A character that can continue an identifier (so `standby` does not end with `by`). -/
-private def identChar (c : Char) : Bool := Buffer.isWordChar c || c == '.'
+def identChar (c : Char) : Bool := Buffer.isWordChar c || c == '.'
 
-/-- Trailing whitespace removed. -/
-private def trimRight (l : String) : List Char :=
-  (l.toList.reverse.dropWhile (·.isWhitespace)).reverse
-
-/-- The trimmed line ends with an opener (`by`, `:=`, `where`, `do`, `=>`, `then`, `else`,
-`(`, `[`, `{`, `⟨`), or is exactly `·`. Word openers must not be the tail of a longer
-identifier. -/
-def opensBlock (l : String) : Bool :=
-  let t := trimRight l
-  if t.dropWhile (·.isWhitespace) == ['·'] then true else
+/-- The text `l` with its trailing whitespace removed ends with an opener (`by`, `:=`, `where`,
+`do`, `=>`, `then`, `else`, `(`, `[`, `{`, `⟨`), or is exactly `·` once its leading whitespace is
+removed too. Word openers must not be the tail of a longer identifier. It reads `l` in place (no
+copy and no list of its characters): from its end back over the trailing whitespace and at most an
+opener and one character more, and from its start over the leading whitespace; the comparison with
+`·` copies at most the two bytes of `·`. `IdeilProofs.Edit.Indent.sliceOpensBlock_eq` states it on
+the list of `l`'s characters. -/
+def sliceOpensBlock (l : String.Slice) : Bool :=
+  let t := l.dropEndWhile Char.isWhitespace
+  let u := t.dropWhile Char.isWhitespace
+  if u.utf8ByteSize == "·".utf8ByteSize && u.copy == "·" then true else
   openers.any fun o =>
-    let oc := o.toList
-    let n := oc.length
-    let isWord := match oc.head? with | some c => c.isAlpha | none => false
-    t.length ≥ n && t.drop (t.length - n) == oc &&
-      (!isWord || match (t.take (t.length - n)).getLast? with
-        | some c => !identChar c
-        | none => true)
+    let isWord := match o.toList.head? with | some c => c.isAlpha | none => false
+    t.endsWith o && (!isWord || !(t.dropEnd o.length).endsWith identChar)
+
+/-- `sliceOpensBlock` on the whole of `l`. -/
+def opensBlock (l : String) : Bool := sliceOpensBlock l.toSlice
+
+/-- The indent of a new line split from `line` after its part `left`: the line's indent, plus one
+unit when `left` opens a block. -/
+def indentAfter (line : String) (left : String.Slice) : Nat :=
+  leadingSpaces line + (if sliceOpensBlock left then unit else 0)
 
 /-- Indent of the line Enter creates at `p`: the line's indent, plus one unit when the text
-before `p` opens a block. -/
+before `p` opens a block. The text before `p` is found as the buffer's edits find it
+(`Text.posOfCol` through the buffer's hint). -/
 def newlineIndent (b : Buffer) (p : Pos) : Nat :=
   let line := b.getLine p.line
-  let left := String.ofList (line.toList.take p.col)
-  leadingSpaces line + (if opensBlock left then unit else 0)
+  indentAfter line (line.sliceTo (Text.posOfCol line p.col b.hint))
 
 /-- Enter: split the line at the cursor, indent the new line (`newlineIndent`) and re-indent the
 split-off right part (its leading spaces are replaced). With the cursor inside the leading
-whitespace the left part becomes empty and the right part keeps the line's indent. -/
+whitespace the left part becomes empty and the right part keeps the line's indent. The cursor's
+place in the line is found as the buffer's edits find it (`Text.posOfCol` through the buffer's
+hint) and the two parts are read and copied from the line's bytes, so an Enter on a very long line
+builds no list of its characters. `IdeilProofs.Edit.Indent.insertNewline_def` states it on the
+line's characters. -/
 def insertNewline (b : Buffer) : Buffer :=
   let p := b.cur
   let line := b.getLine p.line
-  let cs := line.toList
-  let left := cs.take p.col
-  let right := (cs.drop p.col).dropWhile (· == ' ')
+  let q := Text.posOfCol line p.col b.hint
+  let left := line.sliceTo q
   let blankLeft := left.all (· == ' ')
-  let n := if blankLeft then leadingSpaces line else newlineIndent b p
-  let l := if blankLeft then "" else String.ofList left
-  let r := spaces n ++ String.ofList right
+  let n := if blankLeft then leadingSpaces line else indentAfter line left
+  let l := if blankLeft then "" else left.copy
+  let r := spaces n ++ ((line.sliceFrom q).dropWhile (· == ' ')).copy
   -- one copy of the line array at most (none when it is not shared), not three
   ({ b with lines := (b.lines.insertIdxIfInBounds (p.line + 1) r).set! p.line l }).setCursor
     ⟨p.line + 1, n⟩

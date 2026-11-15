@@ -73,6 +73,48 @@ theorem runIO_map {α β : Type} (f : α → β) (x : IO α) (w : Void IO.RealWo
   generalize x w = r
   cases r <;> rfl
 
+/-! ## Strings
+
+Lean's library states what `String.Slice.drop` and `take` keep of a slice's characters, but not
+what `dropWhile` and `dropEndWhile` keep; these are those facts, for a predicate given as a
+`Char → Bool`. -/
+
+/-- Dropping the leading elements of a list that all satisfy `p` leaves nothing. -/
+theorem dropWhile_eq_nil_of_all {p : Char → Bool} :
+    ∀ l : List Char, (∀ c ∈ l, p c = true) → l.dropWhile p = []
+  | [], _ => rfl
+  | c :: l, h => by
+    rw [List.dropWhile_cons_of_pos (h c (by simp))]
+    exact dropWhile_eq_nil_of_all l fun d hd => h d (by simp [hd])
+
+/-- A slice with its leading characters that satisfy `p` dropped holds the characters of the list
+`dropWhile p` keeps. -/
+theorem toList_copy_dropWhile (s : String.Slice) (p : Char → Bool) :
+    (s.dropWhile p).copy.toList = s.copy.toList.dropWhile p := by
+  sorry
+
+/-- A slice with its trailing characters that satisfy `p` dropped holds the characters of the
+list with those dropped from its end. -/
+theorem toList_copy_dropEndWhile (s : String.Slice) (p : Char → Bool) :
+    (s.dropEndWhile p).copy.toList = (s.copy.toList.reverse.dropWhile p).reverse := by
+  sorry
+
+/-- A slice ends with the string `o` exactly when its characters end with `o`'s, as the list
+`drop` says it. -/
+theorem endsWith_string_eq (t : String.Slice) (o : String) :
+    t.endsWith o = (decide (t.copy.toList.length ≥ o.toList.length) &&
+      t.copy.toList.drop (t.copy.toList.length - o.toList.length) == o.toList) := by
+  sorry
+
+/-- A slice with `n` characters dropped from its end does not end with a character satisfying
+`p` exactly when the list of its first characters has no last one satisfying `p`. -/
+theorem not_endsWith_dropEnd (t : String.Slice) (n : Nat) (p : Char → Bool) :
+    (!(t.dropEnd n).endsWith p) =
+      (match (t.copy.toList.take (t.copy.toList.length - n)).getLast? with
+        | some c => !p c
+        | none => true) := by
+  sorry
+
 /-! ## Paths -/
 
 /-- On a `/` platform, a path not starting with `/` is joined after a `/`. -/

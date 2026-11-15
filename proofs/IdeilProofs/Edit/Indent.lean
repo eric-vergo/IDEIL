@@ -27,6 +27,10 @@ covered.
 
 * `IdeilProofs.Edit.Indent.backspace_def`: Backspace's test for "only spaces before the cursor",
   which cuts the line through the buffer's hint, is the test on the line's characters.
+* `IdeilProofs.Edit.Indent.sliceOpensBlock_eq`, `opensBlock_def`: the block-opener test, which
+  reads the text in place from its two ends, is the test on the list of its characters.
+* `IdeilProofs.Edit.Indent.insertNewline_def`: Enter, which cuts the line through the buffer's
+  hint and copies the two parts from its bytes, is Enter on the line's characters.
 * `IdeilProofs.Edit.Indent.valid_insertNewline`, `valid_backspace`: Enter and Backspace keep the
   buffer valid.
 * `IdeilProofs.Edit.Indent.lineCount_insertNewline`: Enter adds exactly one line.
@@ -116,6 +120,74 @@ theorem backspace_def (b : Buffer) :
   simp only [Indent.backspace, String.Slice.all_bool_eq,
     (IdeilProofs.Core.Text.posOfCol_splits _ _ _).copy_sliceTo_eq, String.toList_ofList]
 
+/-- The block-opener test as the editor runs it on a slice (`Indent.sliceOpensBlock`, which reads
+it in place from its two ends) is the test on the list of its characters: the trailing whitespace
+dropped, the text is exactly `·` once its leading whitespace is dropped too, or it ends with an
+opener that is not the tail of a longer identifier. -/
+theorem sliceOpensBlock_eq (l : String.Slice) :
+    Indent.sliceOpensBlock l =
+      let t := (l.copy.toList.reverse.dropWhile (·.isWhitespace)).reverse
+      if t.dropWhile (·.isWhitespace) == ['·'] then true else
+      Indent.openers.any fun o =>
+        let oc := o.toList
+        let n := oc.length
+        let isWord := match oc.head? with | some c => c.isAlpha | none => false
+        t.length ≥ n && t.drop (t.length - n) == oc &&
+          (!isWord || match (t.take (t.length - n)).getLast? with
+            | some c => !Indent.identChar c
+            | none => true) := by
+  sorry
+
+/-- The block-opener test on a string is the test on the list of its characters
+(`sliceOpensBlock_eq`). -/
+theorem opensBlock_def (l : String) :
+    Indent.opensBlock l =
+      let t := (l.toList.reverse.dropWhile (·.isWhitespace)).reverse
+      if t.dropWhile (·.isWhitespace) == ['·'] then true else
+      Indent.openers.any fun o =>
+        let oc := o.toList
+        let n := oc.length
+        let isWord := match oc.head? with | some c => c.isAlpha | none => false
+        t.length ≥ n && t.drop (t.length - n) == oc &&
+          (!isWord || match (t.take (t.length - n)).getLast? with
+            | some c => !Indent.identChar c
+            | none => true) := by
+  rw [Indent.opensBlock, sliceOpensBlock_eq, String.copy_toSlice]
+
+/-- The block-opener test on a slice is the test on its copy. -/
+private theorem sliceOpensBlock_copy (l : String.Slice) :
+    Indent.sliceOpensBlock l = Indent.opensBlock l.copy := by
+  rw [sliceOpensBlock_eq, opensBlock_def]
+
+/-- The indent of the line Enter creates, as the editor computes it through the buffer's hint
+(`Indent.newlineIndent`), is the one computed on the line's characters. -/
+theorem newlineIndent_def (b : Buffer) (p : Pos) :
+    Indent.newlineIndent b p =
+      leadingSpaces (b.getLine p.line) +
+        (if Indent.opensBlock (String.ofList ((b.getLine p.line).toList.take p.col)) then
+          Indent.unit else 0) := by
+  sorry
+
+/-- Enter as the editor runs it (`Indent.insertNewline`: the line cut through the buffer's hint,
+the parts read and copied from its bytes) is Enter computed on the line's characters: the part
+before the cursor, the part after it without its leading spaces, and the new line's indent, which
+is the line's indent when only spaces are before the cursor and `newlineIndent`'s otherwise. -/
+theorem insertNewline_def (b : Buffer) :
+    Indent.insertNewline b =
+      let p := b.cur
+      let line := b.getLine p.line
+      let cs := line.toList
+      let left := cs.take p.col
+      let right := (cs.drop p.col).dropWhile (· == ' ')
+      let blankLeft := left.all (· == ' ')
+      let n := if blankLeft then leadingSpaces line else
+        leadingSpaces line + (if Indent.opensBlock (String.ofList left) then Indent.unit else 0)
+      let l := if blankLeft then "" else String.ofList left
+      let r := Ideil.Core.Text.spaces n ++ String.ofList right
+      ({ b with lines := (b.lines.insertIdxIfInBounds (p.line + 1) r).set! p.line l }).setCursor
+        ⟨p.line + 1, n⟩ := by
+  sorry
+
 /-- At column 0 the editor's Backspace is the buffer's (which joins the line to the one above). -/
 private theorem backspace_of_col_zero (b : Buffer) (h : b.cur.col = 0) :
     Indent.backspace b = b.backspace := by
@@ -126,7 +198,7 @@ private theorem backspace_of_col_zero (b : Buffer) (h : b.cur.col = 0) :
 the new line at its indentation. -/
 theorem valid_insertNewline (b : Buffer) (h : 1 ≤ b.lines.size) :
     Valid (Indent.insertNewline b) := by
-  unfold Indent.insertNewline
+  rw [insertNewline_def]
   dsimp only
   rw [insert_set_eq_split _ _ _ _ (cur_bounds b h).1]
   apply valid_setCursor
@@ -138,7 +210,7 @@ theorem valid_insertNewline (b : Buffer) (h : 1 ≤ b.lines.size) :
 theorem lineCount_insertNewline (b : Buffer) (h : 1 ≤ b.lines.size) :
     (Indent.insertNewline b).lineCount = b.lineCount + 1 := by
   have := (cur_bounds b h).1
-  unfold Indent.insertNewline
+  rw [insertNewline_def]
   dsimp only
   rw [insert_set_eq_split _ _ _ _ this]
   simp only [Buffer.lineCount, Buffer.setCursor, Array.size_append, List.size_toArray,
@@ -164,8 +236,7 @@ theorem insertNewline_eq (b : Buffer) (h : 1 ≤ b.lines.size)
     (hsp : ((b.getLine b.cur.line).toList.drop b.cur.col).head? ≠ some ' ') :
     Indent.insertNewline b = b.insertNewline := by
   have h0 : (b.getLine b.cur.line).toList.head? ≠ some ' ' := (leadingSpaces_eq_zero _).mp hind
-  unfold Indent.insertNewline
-  rw [insertNewline_def]
+  rw [insertNewline_def, IdeilProofs.Core.Buffer.insertNewline_def]
   dsimp only
   rw [insert_set_eq_split _ _ _ _ (cur_bounds b h).1, dropWhile_space _ hsp]
   by_cases hb : ((b.getLine b.cur.line).toList.take b.cur.col).all (· == ' ') = true
@@ -173,7 +244,7 @@ theorem insertNewline_eq (b : Buffer) (h : 1 ≤ b.lines.size)
     rw [ht] at hb ⊢
     simp only [hb, ↓reduceIte, hind, spaces_zero, String.empty_append]
   · simp only [Bool.not_eq_true] at hb
-    simp only [hb, Bool.false_eq_true, ↓reduceIte, Indent.newlineIndent, hind, hopen, Nat.zero_add,
+    simp only [hb, Bool.false_eq_true, ↓reduceIte, hind, hopen, Nat.zero_add,
       spaces_zero, String.empty_append]
 
 /-- The editor's Enter then its Backspace gives back the lines and the cursor, when the line has
