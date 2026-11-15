@@ -3,7 +3,12 @@
 # docs-env: IDEIL_TRUST=@EMPTY@
 resize 1440 900 pt
 wait 1500
-expect overlay ~ dialog Trust this folder? [Trust, Stay restricted]
+key C-p
+type Basic.lean
+expect overlay ~ Basic.lean
+key Enter
+expect 30000 tab = Basic.lean
+expect 10000 overlay ~ dialog Trust this folder? [Trust, Stay restricted]
 wait 500
 shot trust.png
 mouse press @dialog.button:Stay_restricted
