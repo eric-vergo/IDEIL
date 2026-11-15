@@ -102,7 +102,7 @@ def AppJob.effect : AppJob → Effect
   -- `codesign --verify` of IDEiL's own app
   | .verifyBuild .. => .tool
   | .serveSite .. => .site
-  | .autoBlueprint .. | .codeSite .. => .blueprint
+  | .autoBlueprint .. | .codeSite .. | .scaffold .. => .blueprint
   | .serveCodeSite .. => .site
   | .listDir .. | .scanWorkspace .. | .setFontSize .. | .readRecovery .. | .saveTheme ..
   | .saveConfig .. | .searchFiles .. | .countMentions .. | .replaceInFiles .. | .readFile ..
@@ -174,6 +174,7 @@ def AppJob.refusedAnswer : AppJob → Option AppMsg
   | .gitRun _ _ what => some (.gitDone what 1 s!"error: {Trust.refusal .git}")
   | .serveSite dir => some (.siteServed dir none (Trust.refusal .site))
   | .autoBlueprint root => some (.autoBlueprintDone root false (Trust.refusal .blueprint))
+  | .scaffold root _ => some (.scaffoldDone root none (Trust.refusal .blueprint))
   | .codeSite root _ => some (.codeSiteDone root false true (Trust.refusal .blueprint) none)
   | .serveCodeSite _ dir => some (.siteServed dir none (Trust.refusal .site))
   | _ => none

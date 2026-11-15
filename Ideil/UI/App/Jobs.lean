@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.AutoBlueprint
+import Ideil.Project.Scaffold
 import Ideil.Project.BlueprintAnchors
 import Ideil.Project.BlueprintCache
 import Ideil.Project.CodeSite
@@ -71,6 +72,7 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     -- a site is the folder's that holds it (its Lake workspace's root, else the directory)
     | .serveSite dir => Ideil.Project.Trust.forWorkspace dir
     | .autoBlueprint root => Ideil.Project.Trust.forWorkspace root
+    | .scaffold root _ => Ideil.Project.Trust.forWorkspace root
     -- the generated site's subject is the project it is generated from, not the cache folder
     | .codeSite root _ | .serveCodeSite root _ => Ideil.Project.Trust.forWorkspace root
     -- a job of another kind that ran the folder's code would need its own subject: until it has
@@ -493,6 +495,13 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
       let (s, _) ← try Ideil.Project.AutoBlueprint.run root
         catch e => pure ({ ok := false, message := s!"Auto-blueprint failed: {e}", root }, #[])
       return Event.app (.autoBlueprintDone root s.ok s.message)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .scaffold root folder? =>  -- Blueprint: Create from Code, the files written in a task
+    let t ← IO.asTask do
+      return match ← Ideil.Project.Scaffold.create root folder? with
+        | .created d m => Event.app (.scaffoldDone root (some d) m)
+        | .ask d free => Event.app (.scaffoldAsk root d free)
+        | .refused m => Event.app (.scaffoldDone root none m)
     sh := { sh with jobs := sh.jobs.push t }
   -- the generated blueprint site: generate (extract, then the generator), check, serve
   | .codeSite root force =>

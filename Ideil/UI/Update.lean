@@ -588,6 +588,8 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.verifyProgress run p) => s.verifyProgressMsg run p
   | .app (.verifyDone run r) => s.verifyDoneMsg run r
   | .app (.autoBlueprintDone r ok m) => s.autoBlueprintDoneMsg r ok m  -- Extract from Code
+  | .app (.scaffoldDone _ d m) => s.scaffoldDoneMsg d m  -- Create from Code
+  | .app (.scaffoldAsk r d f) => (s.scaffoldAskMsg r d f, #[.redraw])  -- Create from Code
   -- the generated blueprint site
   | .app (.codeSiteDone r ok refused m d) => s.codeSiteDoneMsg r ok refused m d
   | .app (.codeSiteChecked r verso d stale) => s.codeSiteCheckedMsg r verso d stale
