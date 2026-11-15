@@ -200,7 +200,9 @@ def replaceConfirmText (s : State) : Except String (String × Nat) :=
     (s!"Replace \"{s.search.query}\" → \"{s.search.replacement}\": \
       {plural n "match" "matches"} in {plural m "file" "files"}?", n)
 
-/-- The buffer part of a replace: tabs `bufs` of the focused group (one undo step each). -/
+/-- The buffer part of a replace: tabs `bufs` of the focused group (one undo step each, the hits
+replaced once per buffer); the state, the active tab's commands, the matches and the files
+replaced. -/
 def replaceInBufs (s : State) (bufs : Array (Nat × Array SearchHit)) (r : String) :
     State × Array Cmd × Nat × Nat := Id.run do
   let active := s.active
@@ -211,11 +213,11 @@ def replaceInBufs (s : State) (bufs : Array (Nat × Array SearchHit)) (r : Strin
   for (i, hs) in bufs do
     s := { s with active := i }
     s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
+    -- the tab's text with the hits replaced, and how many were
+    let (lines, k) := Search.replaceHits s.buf.lines hs r s.search.toQuery
     let (s', cs) := s.edit (fun b =>
-      let (lines, _) := Search.replaceHits b.lines hs r s.search.toQuery
       let b' := { b with lines }
       b'.setCursor (b'.clamp b.cur)) .other
-    let (_, k) := Search.replaceHits s.buf.lines hs r s.search.toQuery
     s := s'.modifyDoc fun d => { d with undo := d.undo.breakGroup }
     if i == active then cmds := cmds ++ cs
     nb := nb + k
@@ -231,24 +233,10 @@ def doReplace (s : State) : State × Array Cmd := Id.run do
   let (s, nb0, fb0) := if other.isEmpty then (s, 0, 0) else
     let (s2, _, n, f) := s.swapped.replaceInBufs other r
     (s2.swapped, n, f)
-  let active := s.active
+  -- then the focused group's
+  let (s, cmds, n1, f1) := s.replaceInBufs bufs r
+  let (nb, fb) := (nb0 + n1, fb0 + f1)
   let mut s := s
-  let mut cmds : Array Cmd := #[]
-  let mut nb := nb0
-  let mut fb := fb0
-  for (i, hs) in bufs do
-    s := { s with active := i }
-    s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
-    let (s', cs) := s.edit (fun b =>
-      let (lines, _) := Search.replaceHits b.lines hs r s.search.toQuery
-      let b' := { b with lines }
-      b'.setCursor (b'.clamp b.cur)) .other
-    let (_, k) := Search.replaceHits s.buf.lines hs r s.search.toQuery
-    s := s'.modifyDoc fun d => { d with undo := d.undo.breakGroup }
-    if i == active then cmds := cmds ++ cs
-    nb := nb + k
-    fb := fb + 1
-  s := { s with active }
   if disk.isEmpty then
     let s1 := s.withMessage s!"Replaced {plural nb "match" "matches"} in {plural fb "file" "files"}"
     let (s2, c) := s1.startSearch s1.search.query

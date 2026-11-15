@@ -27,6 +27,7 @@
 static CALayer *g_layer;
 static IOSurfaceRef g_surf[NBUF];
 static GLuint g_tex[NBUF], g_fbo[NBUF]; static int g_next, g_gen;
+static CGLContextObj g_ctx;  /* the context the textures and framebuffers were made in */
 static void drop_one(int i) {  /* slot i's framebuffer, texture and our reference to its surface go */
   if (g_fbo[i]) glDeleteFramebuffers(1, &g_fbo[i]);
   if (g_tex[i]) glDeleteTextures(1, &g_tex[i]);
@@ -39,7 +40,7 @@ static int make_one(int i, int w, int h) {
   NSDictionary *p = @{(id)kIOSurfaceWidth: @(w), (id)kIOSurfaceHeight: @(h), (id)kIOSurfaceBytesPerElement: @4,
     (id)kIOSurfacePixelFormat: @((unsigned)'BGRA')};
   if (!(g_surf[i] = IOSurfaceCreate((__bridge CFDictionaryRef)p))) return 0;
-  glGenTextures(1, &g_tex[i]); glBindTexture(GL_TEXTURE_RECTANGLE, g_tex[i]);
+  g_ctx = CGLGetCurrentContext(); glGenTextures(1, &g_tex[i]); glBindTexture(GL_TEXTURE_RECTANGLE, g_tex[i]);
   int ok = CGLTexImageIOSurface2D(CGLGetCurrentContext(), GL_TEXTURE_RECTANGLE, GL_RGBA, w, h, GL_BGRA,
     GL_UNSIGNED_INT_8_8_8_8_REV, g_surf[i], 0) == kCGLNoError;
   glGenFramebuffers(1, &g_fbo[i]); glBindFramebuffer(GL_FRAMEBUFFER, g_fbo[i]);
@@ -87,6 +88,8 @@ void ideil_gui_livelayer_swapped(void) {
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, HIDE_MS * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
     if (gen != g_gen || g_layer.hidden || IDEIL_NSWINDOW().inLiveResize) return;
     g_layer.hidden = YES; g_layer.contents = nil;
+    /* the window closed (a quit) or another context is current: the names are not deleted, no GL call */
+    if (CGLGetCurrentContext() != g_ctx) { memset(g_fbo, 0, sizeof g_fbo); memset(g_tex, 0, sizeof g_tex); }
     for (int k = 0; k < NBUF; k++) drop_one(k);
     const char *e = getenv("IDEIL_GUI_LIVE_LOG");
     if (e && e[0] == '1') fprintf(stderr, "live layer dropped t=%.3f\n", CACurrentMediaTime());

@@ -249,7 +249,7 @@ def restoreRecovery (s : State) (p : System.FilePath) (t : Option String) : Stat
       is kept"
   | some text, none =>
     let (nb, _) := Document.parse (Document.toLf s.doc.crlf text)
-    if nb.lines == s.buf.lines then
+    if Ideil.Core.sameLines nb.lines s.buf.lines then
       s.say s!"The recovery copy of {name} matches the buffer"
     else
       let cur := s.buf.cur

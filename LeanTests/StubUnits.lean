@@ -88,6 +88,7 @@ import LeanTests.ParityHarness
 import LeanTests.PendingFrames
 import LeanTests.PixelScroll
 import LeanTests.PointLayout
+import LeanTests.ProcSample
 import LeanTests.ProductBuild
 import LeanTests.PxEmbed
 import LeanTests.QuitFromDialog
@@ -446,6 +447,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.UserFileOpen.run ck  -- opening FIFOs, devices, link loops, huge files
   PendingFrames.run ck  -- a frame pending work asks for is drawn, also when idle
   LeanTests.HiddenBarSignals.run ck  -- a search's end and a stale site, with the bar hidden
+  LeanTests.ProcSample.run ck  -- a gone worker sampled without ps; a session's tree ended
   LeanTests.TabCheckStates.run ck  -- every engine, kernel and check state of a tab
 
 end LeanTests.StubUnits

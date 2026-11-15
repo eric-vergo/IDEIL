@@ -46,16 +46,20 @@ def psSample (pid : Nat) (timeoutMs : Nat := 2000) : IO (Option (Nat × Option N
   return some (kb, ws[1]?.bind parseCpuTime)
 
 /-- `pid`'s resident size in KiB (high 32 bits) and CPU time in ms (low 32 bits) from the
-system's task information (`c/ideil_procinfo.c`), read without starting a process; `2^64 - 1` when
-it cannot be read. -/
+system's task information (`c/ideil_procinfo.c`), read without starting a process; `2^64 - 2`
+when the system cannot read it (the process is gone, or another user's), `2^64 - 1` when the system
+has no such call (not macOS). -/
 @[extern "ideil_proc_sample"] opaque sampleRaw (pid : UInt32) : IO UInt64
 
 /-- `pid`'s resident set size (KB) and CPU time (ms), as `psSample` answers them: read in this
-process (`sampleRaw`), so a watchdog poll starts no `ps`; from `psSample` where the task
-information cannot be read. -/
+process (`sampleRaw`), so a watchdog poll starts no `ps`; `none` for a process the system cannot
+read (a worker that is gone is not sampled again by a `ps` each time); from `psSample` only on a
+system without the task information (not macOS). -/
 def sample (pid : Nat) (timeoutMs : Nat := 2000) : IO (Option (Nat × Option Nat)) := do
+  if pid ≥ 2 ^ 32 then return none
   let r ← sampleRaw pid.toUInt32
-  if r != UInt64.ofNat (2 ^ 64 - 1) && pid < 2 ^ 32 then
+  if r == UInt64.ofNat (2 ^ 64 - 2) then return none
+  if r != UInt64.ofNat (2 ^ 64 - 1) then
     return some ((r >>> 32).toNat, some (r &&& 0xFFFFFFFF).toNat)
   psSample pid timeoutMs
 

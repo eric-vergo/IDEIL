@@ -920,6 +920,18 @@ partial def stopTree (pid : Nat) (depth : Nat := 6) : IO (Array Nat) := do
   for k in kids do out := out ++ (← stopTree k (depth - 1))
   return out
 
+/-- Ask process `pid` and every process under it to end, as a build's cancel does: the tree is
+stopped (`stopTree`: none can start another meanwhile), every member gets SIGTERM, then SIGCONT (a
+stopped process handles its SIGTERM once continued), and after `graceMs` every member still there
+gets SIGKILL. Waits for the grace period: call it in a task. -/
+def termTree (pid : Nat) (graceMs : Nat := 300) (depth : Nat := 6) : IO Unit := do
+  let tree ← stopTree pid depth
+  killAll tree 15
+  -- SIGCONT: 19 on macOS, 18 on Linux
+  killAll tree (if System.Platform.isOSX then 19 else 18)
+  IO.sleep graceMs.toUInt32
+  killAll tree 9
+
 /-- End process `pid` and every process under it, also one it starts while this runs: the tree is
 stopped (`stopTree`), then each member gets SIGKILL, which a stopped process takes. Listing the
 children first and signalling them after (`descendants`, `killAll`) misses a child started in
