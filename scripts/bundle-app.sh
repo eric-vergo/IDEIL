@@ -256,7 +256,6 @@ generator_problems() {
       Expat-MIT.txt=VersoBlueprint/static-web/vendor/d3-graphviz/LICENSE-expat \
       reveal.js-MIT.txt=verso-slides/vendor/reveal.js/LICENSE highlight.js-BSD-3-Clause.txt=verso-slides/vendor/highlight.js/LICENSE \
       Source-Sans-Pro-OFL-1.1.txt=verso-slides/vendor/reveal.js/dist/theme/fonts/source-sans-pro/LICENSE \
-      League-Gothic-OFL.txt=verso-slides/vendor/reveal.js/dist/theme/fonts/league-gothic/LICENSE \
       Verso-Apache-2.0.txt=verso/LICENSE marked-MIT.txt=verso-slides/vendor/marked/LICENSE.md \
       Verso-Blueprint-Apache-2.0.txt=; do
     n="${f%%=*}"
@@ -265,9 +264,53 @@ generator_problems() {
   done
   for n in verso-blueprint SubVerso verso-slides Illuminate MD4Lean md4c "D3 7.9.0" d3-graphviz @hpcc-js/wasm \
       "Graphviz 12.1.0" "Eclipse Public License 1.0" gitlab.com/graphviz/graphviz Expat reveal.js highlight.js \
-      "Source Sans Pro" "League Gothic" Lato Montserrat "Open Sans" "News Cycle" Quicksand Ubuntu; do
+      "Source Sans Pro"; do
     grep -qF -- "$n" "$r/Credits.html" || echo "Credits.html does not name $n"
   done
+  slide_font_problems "$1"
+}
+# slide_font_problems APP: prints each reveal.js theme font that scripts/generator-build.sh leaves out
+# ($slide_fonts there) and that is in bundle APP anyway: a font folder of that name anywhere in the
+# bundle, or the start of one of the font files (verso-slides' own, at its pinned revision) in
+# libideil_vbp.dylib, where verso-slides compiles its fonts in as Z85 text (VersoUtil.BinFiles).
+# Nothing when all is well; a line when the fonts cannot be checked.
+slide_font_problems() {
+  local lib="$1/Contents/Frameworks/libideil_vbp.dylib" d=generator/.lake/packages/verso-slides slide_fonts f
+  eval "$(grep -m1 '^slide_fonts=' scripts/generator-build.sh)"
+  for f in $slide_fonts; do
+    find "$1" -type d -name "$f" -path '*fonts*' | sed 's/$/: a slide theme font folder in the bundle/'
+  done
+  [ -s "$lib" ] || return 0
+  [ -d "$d" ] || { echo "$d missing: the slide theme fonts in libideil_vbp.dylib cannot be checked"; return; }
+  GIT_NO_LAZY_FETCH=1 python3 -I - "$lib" "$d" $slide_fonts <<'PY'
+import subprocess, sys
+lib, pkg, slugs = sys.argv[1], sys.argv[2], sys.argv[3:]
+A = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.-:+=^!/*?&<>()[]{}@%$#"
+def z85(b):
+    out = []
+    for i in range(0, len(b) - len(b) % 4, 4):
+        v, s = int.from_bytes(b[i:i + 4], "big"), ""
+        for _ in range(5):
+            s, v = A[v % 85] + s, v // 85
+        out.append(s)
+    return "".join(out).encode()
+git = lambda *a: subprocess.run(["git", "-C", pkg, *a], capture_output=True, check=True).stdout
+data = open(lib, "rb").read()
+seen = 0
+for slug in slugs:
+    for path in git("ls-tree", "-r", "--name-only", "HEAD", "--",
+                    f"vendor/reveal.js/dist/theme/fonts/{slug}").decode().split():
+        if not path.endswith((".woff", ".woff2", ".ttf", ".otf")):
+            continue
+        blob = git("cat-file", "blob", f"HEAD:{path}")
+        if len(blob) < 40:
+            continue
+        seen += 1
+        if z85(blob[:40]) in data:
+            print(f"libideil_vbp.dylib holds the slide theme font {path} (verso-slides)")
+if seen == 0:
+    print("no slide theme font file found in verso-slides' history: the check has nothing to compare")
+PY
 }
 # BP4c end
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children

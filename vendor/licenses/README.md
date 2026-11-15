@@ -55,7 +55,6 @@ excerpt comes from when the text is a notice taken out of a source file.
 | `reveal.js-MIT.txt` | reveal.js 5.1.0 (in verso-slides) | `libideil_vbp.dylib` | verso-slides `vendor/reveal.js/LICENSE` |
 | `highlight.js-BSD-3-Clause.txt` | highlight.js theme styles (in verso-slides) | `libideil_vbp.dylib` | verso-slides `vendor/highlight.js/LICENSE` |
 | `Source-Sans-Pro-OFL-1.1.txt` | Source Sans Pro (Adobe; a reveal.js theme font in verso-slides): SIL Open Font License 1.1 | `libideil_vbp.dylib` | verso-slides `vendor/reveal.js/dist/theme/fonts/source-sans-pro/LICENSE` |
-| `League-Gothic-OFL.txt` | League Gothic (a reveal.js theme font in verso-slides): the file names the SIL Open Font License and links it, without its text | `libideil_vbp.dylib` | verso-slides `vendor/reveal.js/dist/theme/fonts/league-gothic/LICENSE` |
 
 To update: copy the new text over the file (or re-extract the excerpt), update the date or version
 above and in `docs/THIRD-PARTY.md`, and run `bash scripts/bundle-app.sh --test`.

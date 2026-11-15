@@ -456,7 +456,7 @@ file := "Build-bundle-and-gate-scripts"
   transports and no cache downloads. Why not Lean: Shell, not Lean: it orchestrates git and lake
   over third-party checkouts and must run before any IDEiL binary exists; the manifest is read with
   Python's standard library. Licence: Apache-2.0. Defines `packages`, `candidates`, `at_rev`,
-  `fill`.
+  `fill`, `slim_slides`.
 
 : `scripts/dmg-layout.py` (code)
 
@@ -529,7 +529,7 @@ file := "Build-bundle-and-gate-scripts"
   --test. Why not Lean: Shell, not Lean: it orchestrates lake, `install_name_tool`, codesign,
   hdiutil, open and cp to assemble a bundle, and must work before any IDEiL binary exists. Licence:
   Apache-2.0. Defines `unstamped_pages`, `licence_problems`, `books_problems`, `provenance_check`,
-  `manifest_field`, `generator_problems`.
+  `manifest_field`, `generator_problems`, `slide_font_problems`.
 
 : `scripts/crashdump-check.sh` (code)
 

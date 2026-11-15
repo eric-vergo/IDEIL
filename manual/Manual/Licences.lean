@@ -86,11 +86,10 @@ what IDEiL uses it for.
 * [`reveal.js-MIT.txt`](licenses/reveal.js-MIT.txt),
   [`highlight.js-BSD-3-Clause.txt`](licenses/highlight.js-BSD-3-Clause.txt): reveal.js and
   highlight.js styles, which verso-slides compiles into the generator.
-* [`Source-Sans-Pro-OFL-1.1.txt`](licenses/Source-Sans-Pro-OFL-1.1.txt),
-  [`League-Gothic-OFL.txt`](licenses/League-Gothic-OFL.txt): Source Sans Pro and League Gothic,
-  reveal.js theme fonts in the generator. The other theme fonts verso-slides compiles in (Lato,
-  Montserrat, Open Sans, News Cycle, Quicksand and Ubuntu, from Google Fonts) come without a licence
-  text in its source.
+* [`Source-Sans-Pro-OFL-1.1.txt`](licenses/Source-Sans-Pro-OFL-1.1.txt): Source Sans Pro, the one
+  reveal.js theme font in the generator. verso-slides' other theme fonts (League Gothic, Lato,
+  Montserrat, Open Sans, News Cycle, Quicksand and Ubuntu) are left out of IDEiL's build of the
+  generator; generated sites do not use them.
 
 The Lean toolchain's `LICENSES` file covers what the Lean runtime links in, including the GNU
 Multiple Precision Arithmetic Library (GMP) under the GNU Lesser General Public License version 3,
