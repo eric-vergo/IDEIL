@@ -253,7 +253,9 @@ def press (s : State) (sl : Slider) (y : Nat) : State × Nat :=
 The OUTLINE section, the key reference, the hover and the completion list draw their own sliders
 (`PxSide.outlineThumb?`, `PxHelp.slider?`, `PxHover.hoverSlider?`, `PxHover.suggestSlider?`); the
 GUI shell's point pass drags them by the same rule as the panes' (`overlayEvents`, `posAt`), as VS
-Code's Outline view, hover and suggest widget let their scroll bars be dragged. -/
+Code's Outline view, hover and suggest widget let their scroll bars be dragged. The quick pick, the
+Library page and the theme designer's list draw theirs with `ListSlider` and are dragged here the
+same way (`Overlay.list`). -/
 
 /-- A slider the point pass drags. -/
 inductive Overlay
