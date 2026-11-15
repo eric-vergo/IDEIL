@@ -54,6 +54,8 @@ tag := "api-IdeilGui.Raylib-defs"
 
 {apiDecl IdeilGui.Raylib.rlDynPending}
 
+{apiDecl IdeilGui.Raylib.rlMonoWarm}
+
 {apiDecl IdeilGui.Raylib.rlPoll}
 
 {apiDecl IdeilGui.Raylib.rlShouldClose}

@@ -52,6 +52,7 @@ import LeanTests.FolderArg
 import LeanTests.FollowAppearance
 import LeanTests.FramePace
 import LeanTests.FrameTrace
+import LeanTests.GlyphWarm
 import LeanTests.GoalTiming
 import LeanTests.GoalsWhileChecking
 import LeanTests.GuiFeatures
@@ -343,6 +344,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LongLine.run ck  -- very long lines: what is drawn and done past the render limit
   BufferSplit.run ck  -- the buffer's line cut on ASCII and other lines: the edits, the work
   UndoSteps.run ck  -- the undo history of changes: against the snapshots it replaced, the cost
+  GlyphWarm.run ck  -- the editor's common glyphs rasterised once after the first frame
   LongLine.timing ck  -- very long lines: each frame kind within the budget (a timing unit)
   JobStart.timing ck  -- a job's starting frame does not do its work (a timing unit)
   OutlineHelpScratch.run ck  -- FE18: the outline, the key reference, the scratchpad by points

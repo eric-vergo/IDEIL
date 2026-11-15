@@ -316,9 +316,10 @@ file := "GUI-shims-C-raylib"
 : `c/ideil_gui_monotext.c` (code)
 
   The editor's cell glyphs from the shared CoreText atlas (the editor font with CoreText's
-  cascade), centred in their cells, wide fallback glyphs rasterised at the size that fits. Why not
-  Lean: C: raylib's DrawTexturePro takes structs by value. Licence: Apache-2.0. Defines
-  `ideil_gui_mono_font`, `ideil_gui_mono_base`, `ideil_gui_mono_draw`, `ideil_gui_mono_base_x100`.
+  cascade), centred in their cells, wide fallback glyphs rasterised at the size that fits; a set of
+  code points rasterised ahead of their first draw. Why not Lean: C: raylib's DrawTexturePro takes
+  structs by value. Licence: Apache-2.0. Defines `ideil_gui_mono_font`, `ideil_gui_mono_base`,
+  `ideil_gui_mono_draw`, `ideil_gui_mono_base_x100`, `ideil_gui_mono_warm`.
 
 : `c/ideil_gui_px.c` (code)
 

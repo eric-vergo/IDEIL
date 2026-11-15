@@ -113,6 +113,9 @@ structure Backend where
   /-- `false` lets the loop skip a frame in which nothing changed (raylib, when no fallback glyphs
   are pending); the stub and a running script say `true`, so every tick is a frame. -/
   frameWanted : IO Bool := pure true
+  /-- Rasterise the editor's glyphs for these code points ahead of their first draw (raylib); the
+  stub has no glyphs. -/
+  warmGlyphs : String → IO Unit := fun _ => pure ()
   /-- Wait at most `ms` for input without consuming it; `true` when some arrived (the next
   step's `gatherInput` takes it). -/
   idle : (ms : Nat) → IO Bool := fun _ => pure false

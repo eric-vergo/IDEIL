@@ -29,7 +29,8 @@ line 400,000 and at its end.
 Every bound compares two places of the same file measured in the same run, so a loaded machine slows
 both alike; a check over its bound is measured up to twice more before it fails.
 
-`IDEIL_LARGE_FILE_CHROME_BENCH=1 ideil-gui-test` prints the phase table only (`bench`).
+`IDEIL_LARGE_FILE_CHROME_BENCH=1 ideil-gui-test` prints the phase table only (`bench`;
+`IDEIL_LFC_PROFILE=<line>` types 400 keys on that line instead, for a sampler).
 -/
 
 namespace LargeFileChrome
@@ -219,6 +220,12 @@ mixed edits instead, `memBench`). -/
 def bench : IO Unit := do
   if let some n := (← IO.getEnv "IDEIL_LFC_MEM").bind String.toNat? then
     memBench n
+    return
+  -- `IDEIL_LFC_PROFILE=<line>`: 400 keys typed on that line (1-based), for a sampler attached from
+  -- outside
+  if let some l := (← IO.getEnv "IDEIL_LFC_PROFILE").bind String.toNat? then
+    let s := declState 500000
+    IO.println (report s!"500,001 declarations, line {l}, 400 keys" (← keys s ⟨l - 1, 5⟩ 400))
     return
   let s := declState 500000
   for (w, p) in places s do

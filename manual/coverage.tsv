@@ -658,6 +658,7 @@ pending	The wheel during a drag selection	moving-selecting
 pending	A very long line is drawn	long-lines
 pending	Rows that quote a very long line	long-lines
 pending	Typing on a very long line	long-lines
+pending	The editor's common glyphs	arch-gui-render-draw
 pending	A background job's starting frame	long-lines
 pending	Goals show while the file is checked	infoview-goals
 pending	The find bar in a very large document	find-bar

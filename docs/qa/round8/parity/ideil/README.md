@@ -42,8 +42,9 @@ The `ZetaConj.lean` row was taken before the project's options joined the baseli
 | M6 | keystroke work at its end, p95 (median about 34 ms) | 129–132 ms | — (budget 8 ms) | report; QA10-FE203 |
 | M9 | idle CPU inside an `idle` step / no script, 30 s, pairs | 0.57 / 0.73, 1.13 / 3.50, 3.30 / 2.97 % (load 10–48) | 7.1 % (tree) | report (load) |
 | M9 | the same inside a plain `wait` (before the `idle` step) | 25.3–30.3 % | — | — |
-| M5 | Go to File Enter to the text (`PartialSums.lean`) | 42.5 ms (`rok-2`); 99 ms at load ≈ 50 | 38 ms | report |
-| M5 | Enter to the end of elaboration | 13.0 s (`rok-2`); 112 s at load 48–64 | 7.8 s (warm opens) | report (load) |
+| M5 | Go to File Enter to the text (`PartialSums.lean`) | 42.5 ms (`rok-2`); 99 ms at load ≈ 50; from the Enter: 51.6 ms, 11.0 ms with the glyph warm-up (R8-I5b, load 9–12.5) | 38 ms | report |
+| M5 | Enter to the end of elaboration | 13.0 s (`rok-2`); 112 s at load 48–64; the runner now splits it (below) | 7.8 s (warm opens) | report (load) |
+| M5 | Enter to the end of elaboration, the first open / a later open, the tab closed between (R8-I5b, from the Enter, load 9–12.5) | 16.0 s on a new project copy, 7.2–7.7 s after an app restart / 4.1–4.6 s | 16.0 s / 7.8 s | report |
 | M7 | cursor move to the goals drawn, median (n 10) | 197 ms, p95 198 (`rok-2`); 254 ms at load ≈ 60; since FX3: 39.9, 39.8, 51.7, 39.2, 39.7 ms, p95 64–74 | 91 ms | **failing** (with a project) |
 | M8 | GUI and workers, infoview open | 3,495 MB with `PartialSums.lean` and `Chi4.lean` checked (two kept workers, `rok-2`); 1,891 MB with one file | 5,158 MB (one file) | report |
 | M9 | idle CPU of the tree with the file checked | 0.9 % (`rok-2`), 0.6 % | 1.7 % | report |
