@@ -46,4 +46,6 @@ tag := "api-Ideil.UI.Sorries-defs"
 
 {apiDecl Ideil.UI.Sorries.mergeSorries}
 
+{apiDecl Ideil.UI.Sorries.emptyText}
+
 {apiDecl Ideil.UI.Sorries.statusItem}

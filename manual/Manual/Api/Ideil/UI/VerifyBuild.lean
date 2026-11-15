@@ -75,6 +75,8 @@ tag := "api-Ideil.UI.VerifyBuild-defs"
 
 {apiDecl Ideil.UI.VerifyBuild.Report.ok}
 
+{apiDecl Ideil.UI.VerifyBuild.Report.unchecked}
+
 {apiDecl Ideil.UI.VerifyBuild.Report.headline}
 
 {apiDecl Ideil.UI.VerifyBuild.Report.short}
