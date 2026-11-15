@@ -11,7 +11,7 @@ Seat O1. Worktree `/Users/eric/Github/IDEIL-wt-r8-i7`, branch `wt-r8-i7`, from m
 | 2. Project TeX macros in the editor (R8-I6 row 49) | done | `27e7c938`, `e3f0203f` |
 | 3. Enter mid-line on a very long line (BUGS R8-I6-02) | done, proved | `1c8b57a6` (statements), `940173cd` (proofs), `4227225d` |
 | 4. Real-display scripts require an explicit build binary | done | `5cc02a6e` |
-| 5. Batch gate, landing | running | |
+| 5. Batch gate, landing | gate passed; landing | |
 
 ## Sentinel (main `424976d6`, the Sonnet subagent)
 
@@ -42,4 +42,20 @@ it: 1.7 / 3.5 / 5.9 ms at 2,000 / 200,000 / 2,000,000 characters. The differenti
 6. `mac-menu-check.sh` keeps its default (the test bundle `dist/test/IDEiL.app`, a test path); only
    `flicker_check.sh` lost its default.
 
+## Run
+
+- `batch-gate.sh --id R8-I7 --targets "ideil ideil-gui ideil-test ideil-gui-test ideil-fuzz ideil-product
+  ideil-gui-product" --units TexMacrosTest.run,LongLine.run,LongLine.timing,EditDiff.run,LargeFileChrome.run,
+  LeanTests.WorkspaceTrust.run,LeanTests.TexBackend.run,LeanTests.PaneMath.run,LeanTests.MathEdges.run,
+  LeanTests.MathCost.run,R6M2Math.run --proofs --manual` with the unit suite, fuzz targets `tex-macros` and
+  `tex-statement`, smoke flows `tex_macros`, `m2_markdown`, `m2_error`, `flicker_check.sh --selftest`,
+  `accept.sh --selftest`: every step ok but `purity` (two ledger function lists) and `proofs` (the generated
+  page); after those, `--no-build --proofs --manual`: `api` (pages after main's merge); after
+  `api-coverage.sh --update`, `--no-build --manual`: BATCH GATE PASS. Proofs: 186 theorems, standard axioms only.
+- `mac-drive.sh selftest` (dry run, nothing posted): PASS.
+
 ## Not run
+
+qa.sh --quick stages left to the sentinel: auto-blueprint crashdump dmg-build engine-unit fuzz (whole) gui-<k>
+gui-timing provenance pty unit-timing. `flicker_check.sh` on the display (needs the GUI lock and real drags;
+only its guard was exercised), `mac-menu-check.sh` (real menus), `accept.sh` (only its self-test).
