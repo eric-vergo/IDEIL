@@ -137,3 +137,18 @@ Keys typed while the background lexer runs: the hidden-GUI probe on 500,001 line
 Line then ten steps of keys, the lexer's catch-up and the outline tasks running) gave 4.0-6.5 ms per key, the same
 as the keys after it; nothing further found. M10 (goals beside 24 burners, 1.26x against 1.2x): not re-measured;
 the previous run's load rose during the phase; it needs a quiet machine.
+
+B3/B4 gate (main `043972cf` merged; it had not moved): `batch-gate.sh --id R8-I5b` with every executable,
+`--units GlyphWarm.run,UndoSteps.run,BufferSplit.run,U3Menus.run,IdleFrames.run`, `parity.sh --selftest`, the hidden
+goldens (`tests/gui/golden.sh`: all PASS, `pane_math` 4 px of 1,255,548 within its tolerance) and `--manual`: every
+step ok but `api` (two new public declarations); after `api-coverage.sh --update` the static steps and the manual:
+BATCH GATE PASS. Not run: the GUI smoke suite, the whole stub and terminal suites (run for B1 and B2), provenance,
+the disk-image build.
+
+## Defaults taken, pending the owner's review
+
+- The editor's common glyphs (printable ASCII and about 120 symbols, regular and bold) are rasterised once right
+  after the first frame, a block of about 0.1 s on the main thread while the window has just appeared.
+- No worker is kept after its tab closes (decisions 32/33 unchanged): IDEiL's reopen is already faster than VS
+  Code's.
+- The undo history keeps up to 1000 steps on any file (it kept three on a file of 500,001 lines).
