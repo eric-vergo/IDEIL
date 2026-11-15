@@ -64,7 +64,7 @@ under the machine-wide timing lock, the test build `ideil-gui`.
 | after, run 1 | 5.8–7.4 | 26 ms | 100 ms | 0 | 0 ms | 12 ms |
 | after, run 2 | 5.8–7.4 | 34 ms | 108 ms | 0 | 0 ms | 13 ms |
 
-The search itself: median 14–17 ms, `a` 89–97 ms. To re-measure on a quiet machine in the end batch.
+The search itself: median 14–17 ms, `a` 89–97 ms. To re-measure on a quiet machine in the end batch. These key-to-row figures predate the 200 ms wait after the last key (decision 108): they exclude it, and a key-to-row time now includes it; not measured again.
 
 ## Hidden GUI re-runs on the fixed build (the QA re-checker's scripts)
 

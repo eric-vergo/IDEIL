@@ -15,8 +15,8 @@ product does now, and where it differs from VS Code, what VS Code does (the alte
 
 | # | Package | What IDEiL does now | VS Code (the alternative) |
 |---|---|---|---|
-| 1.1 | FE15, QA-FE1 06 | Find in Files searches when Enter is pressed | searches as you type, 300 ms after the last key (`search.searchOnType`) |
-| 1.2 | FE16 | Go to Symbol in Workspace searches at once on every key, one search at a time | waits 200 ms after the last key |
+| 1.1 | FE15, QA-FE1 06 | decided: changed to VS Code's behaviour (decision 108): Find in Files searches as you type, 300 ms after the last key (was: when Enter is pressed) | searches as you type, 300 ms after the last key (`search.searchOnType`) |
+| 1.2 | FE16 | decided: changed to VS Code's behaviour (decision 108): Go to Symbol in Workspace waits 200 ms after the last key, one search at a time (was: at once on every key) | waits 200 ms after the last key |
 | 1.3 | FE16 | ties between equal names broken by a plain comparison of the lower-cased names | a locale-aware comparison (differs only for punctuation and accents) |
 | 1.4 | FE16 | the Go menu's Go to Symbol in Workspace sits under Go to Symbol…; in the terminal Ctrl-T stays Go to Symbol in File (the workspace search is `#` in the palette) | the entry above Go to Symbol in Editor; Ctrl-T is the workspace search on Linux |
 | 1.5 | FE17 | the smooth-scrolling setting is also a palette command (View: Toggle Smooth Scrolling); keys in lists are never eased | the setting only in the Settings editor |

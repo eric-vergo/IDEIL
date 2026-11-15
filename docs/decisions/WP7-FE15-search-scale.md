@@ -18,6 +18,9 @@ SCALE-PNT-7's failure: `\chapter` → `χapter`); keep them only in rename (a Le
 one rule for every input is the decision. A Unicode character still reaches an input by paste or by
 the selection the prompt starts with.
 
+Find in Files no longer waits for Enter: it searches as you type, 300 ms after the last key (decision
+108, `docs/decisions/WP8-R8-I6a-search-on-type.md`); Enter searches at once.
+
 ## 2. Go to File: Enter before the workspace scan
 
 SCALE-PNT-11 said "the query and Enter in the same frame close the picker without opening anything".

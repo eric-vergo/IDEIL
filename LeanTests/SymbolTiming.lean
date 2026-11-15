@@ -11,8 +11,8 @@ import LeanTests.WorkspaceSymbols
 The workspace symbol search's steps on the shared loop's tick (`Hooks.pollSymbols`,
 `EngineBridge.pollWsTick`), with an engine whose own index answers at once:
 
-1. A typed query starts its search in the tick of its key, on a tick without an engine poll
-   (`afterTick` with the poll not due).
+1. A typed query starts its search in the first tick 200 ms after its key (not before), on a
+   tick without an engine poll (`afterTick` with the poll not due).
 2. The finished search wakes the frame loop (`answerWake`) once, after it is marked finished, so
    the tick that the wake starts can start a newer query.
 3. The answer is applied in the first tick after it came, again without an engine poll, and the
@@ -59,14 +59,26 @@ def run (check : Check) : IO Unit := do
     wakes.modify (·.push !busy)
   try
     let s0 := WorkspaceSymbols.stateAt "/w/sym" path "theorem t : True := trivial\n"
-    let (s, _) := Command.workspaceSymbols.run s0
-    let (s, _) := s.update (.key (.char 'f'))
     let now ← IO.monoMsNow
-    -- 1. the tick of the key: the search starts, with the engine poll not due
-    let sh1 ← afterTick (EngineBridge.hooks br) {} (quietShell s now) (pollMs := 100000)
+    let (s, _) := Command.workspaceSymbols.run { s0 with nowMs := now }
+    let (s, _) := s.update (.key (.char 'f'))
+    -- 0. a tick 100 ms after the key: the query is not asked for yet (it waits 200 ms)
+    let (sw, _) := s.update (.tick (now + 100))
+    let shW ← afterTick (EngineBridge.hooks br) {} (quietShell sw now) (pollMs := 100000)
     settle br
-    check "workspace symbols: a typed query starts in the tick of its key (no engine poll)"
-      ((← asked.get) == #["f"]) s!"{← asked.get}"
+    -- the opening's own request (the empty query) answered and woke the loop; start counting anew
+    for _ in [0:200] do
+      if !(← wakes.get).isEmpty then break
+      IO.sleep 1
+    wakes.set #[]
+    check "workspace symbols: a typed query waits 200 ms after its key before it is searched"
+      (!(← asked.get).contains "f") s!"{← asked.get}"
+    -- 1. the tick 200 ms after the key: the search starts, with the engine poll not due
+    let (s, _) := shW.st.update (.tick (now + 200))
+    let sh1 ← afterTick (EngineBridge.hooks br) {} { shW with st := s } (pollMs := 100000)
+    settle br
+    check "workspace symbols: a typed query starts in the tick 200 ms after its key (no poll)"
+      ((← asked.get).filter (· != "") == #["f"]) s!"{← asked.get}"
     -- 2. the wake, once, with the search already marked finished (it follows the `finally`)
     for _ in [0:5000] do
       if !(← wakes.get).isEmpty then break
@@ -81,12 +93,14 @@ def run (check : Check) : IO Unit := do
     -- 4. a newer query typed while a search runs: started in the first tick after it finished
     gate.set false
     let (sa, _) := sh2.st.update (.key (.char 'o'))
+    let (sa, _) := sa.update (.tick (now + 400))
     let sh3 ← afterTick (EngineBridge.hooks br) {} { sh2 with st := sa } (pollMs := 100000)
     -- the task has reached the engine (it waits there for the gate)
     for _ in [0:5000] do
       if (← asked.get).size ≥ 2 then break
       IO.sleep 1
     let (sb, _) := sh3.st.update (.key (.char 'x'))
+    let (sb, _) := sb.update (.tick (now + 600))
     let sh4 ← afterTick (EngineBridge.hooks br) {} { sh3 with st := sb } (pollMs := 100000)
     let during := (← asked.get)
     gate.set true
@@ -95,7 +109,8 @@ def run (check : Check) : IO Unit := do
     settle br
     let sh6 ← afterTick (EngineBridge.hooks br) {} sh5 (pollMs := 100000)
     check "workspace symbols: a query typed during a search starts in the tick after it finished"
-      (during == #["f", "fo"] && (← asked.get) == #["f", "fo", "fox"] &&
+      (during.filter (· != "") == #["f", "fo"] &&
+        (← asked.get).filter (· != "") == #["f", "fo", "fox"] &&
         names sh6.st == #["W.fox"]) s!"{during} {← asked.get} {names sh6.st}"
   finally
     answerWake.set saved

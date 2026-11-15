@@ -106,6 +106,7 @@ import LeanTests.RepoHardening
 import LeanTests.ResizeScroll
 import LeanTests.Scaffold
 import LeanTests.ScrollbarPoints
+import LeanTests.SearchOnType
 import LeanTests.SearchScale
 import LeanTests.ServeHardening
 import LeanTests.ServePolicy
@@ -333,6 +334,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   CellLayoutTests.run ck  -- the terminal's layout on the split views, in cells
   SessionPoints.run ck  -- sessions in points: the old form, the split's ratio
   SearchScaleTests.run ck  -- search box and pickers at scale
+  SearchOnTypeTests.run ck  -- Find in Files searches 300 ms after the last key
   FramePace.run ck  -- the frame loop's pace decision and its event poll
   ParityHarness.run ck  -- the parity runner's script step and probe
   AttrMath.run ck  -- comments inside attributes: colour and the math preview

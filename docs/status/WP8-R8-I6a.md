@@ -14,9 +14,9 @@ first, then Group 1 (items 1-9).
 | 13 | "Stay restricted" remembered per folder | not started | |
 | 14 | Help > Documentation opens the manual | not started | |
 | 15 | Follow macOS Appearance kept across launches | not started | |
-| 1 | Find in Files as you type | not started | |
+| 1 | Find in Files as you type | done (sub-seat, not yet gated) | `SearchOnType`, scenario 147 |
 | 2 | full Unicode case folding | not started | |
-| 3 | workspace symbols wait 200 ms | not started | |
+| 3 | workspace symbols wait 200 ms | done (sub-seat, not yet gated) | `WorkspaceSymbols`, `SymbolTiming` |
 | 4 | scroll bars in pickers and lists | not started | |
 | 5 | the long-line marker works | not started | |
 | 6 | OUTLINE any height | not started | |

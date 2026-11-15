@@ -87,7 +87,7 @@ def jobTable : List (AppJob × Effect) :=
    -- the theme designer's recipe end
    (.importTheme p, .inProcess), (.exportTheme {} p, .inProcess),
    -- the find bar's search over the buffer's lines and the symbols handed back, in process
-   (.findSearch 1 #["x"] {}, .inProcess), (.findCancel, .inProcess),
+   (.findSearch 1 #["x"] {}, .inProcess), (.findCancel, .inProcess), (.searchCancel, .inProcess),
    (.releaseSymbols #[], .inProcess),
    (.themeDepth #[] (.cells 1 1) {} default {} none 0, .inProcess),
    -- Help: Verify This Build checks IDEiL's own bundle with codesign

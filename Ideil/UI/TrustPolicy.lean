@@ -105,7 +105,8 @@ def AppJob.effect : AppJob → Effect
   | .autoBlueprint .. | .codeSite .. | .scaffold .. => .blueprint
   | .serveCodeSite .. => .site
   | .listDir .. | .scanWorkspace .. | .setFontSize .. | .readRecovery .. | .saveTheme ..
-  | .saveConfig .. | .searchFiles .. | .countMentions .. | .replaceInFiles .. | .readFile ..
+  | .saveConfig .. | .searchFiles .. | .searchCancel | .countMentions .. | .replaceInFiles ..
+  | .readFile ..
   | .saveThemeHome .. | .pickPath .. | .checkPath .. | .recordProject .. | .saveRecent ..
   | .saveProjects .. | .saveCommandMru .. | .loadSession .. | .saveSession .. | .loadBackups ..
   | .saveScratchHistory .. | .loadScratchHistory | .createFile .. | .createDir .. | .renamePath ..

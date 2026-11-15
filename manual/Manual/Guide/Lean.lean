@@ -241,7 +241,8 @@ tag := "workspace-symbols"
 {kbd}[Cmd-T] ({cmd}[Go to Symbol in Workspace…], or `#` typed in {cmd}[Go to File…]) searches the
 declarations of the whole workspace: the project's own, its packages' (Mathlib, Batteries, …) and
 the Lean toolchain's, as VS Code's workspace symbol search does with Lean's language server. Type
-part of a name; the best matches come first, ordered as VS Code orders them, each with its file.
+part of a name; the search starts 200 ms after the last key (as in VS Code), one search at a time,
+and the best matches come first, ordered as VS Code orders them, each with its file.
 Enter opens the declaration at its name (a package's or the toolchain's file read-only); Esc closes
 the list and leaves the cursor where it was; {cmd}[Back] returns.
 

@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.RunNav
+import Ideil.UI.Debounce
 
 /-!
 # Go to Symbol in Workspace
@@ -63,14 +64,26 @@ def wsLive (s : State) : Array WsLive :=
     else some { path := d.doc.path, decls := liveDecls d.symbols }
 
 /-- The open picker lists workspace symbols for a query not asked for yet: ask
-(`State.wsSymReq?`, a new id; the first request of an opening refreshes the index). -/
+(`State.wsSymReq?`, a new id; the first request of an opening refreshes the index). A query is
+asked `QuickPick.wsDelayMs` after the last key that changed it (`QuickPickState.wsPending`); the
+empty query, which only starts the index's refresh, is asked at once. Run after every key and on
+every tick. -/
 def wsSync (s : State) : State :=
   match s.overlay with
   | some (.quickPick q) =>
     if q.effMode != .wsSymbols then s else
     -- the language server is asked for the first word of a query of several (VS Code)
     let query := FuzzyScore.serverQuery q.filterText
-    if q.wsAsked.any (·.2 == query) then s else
+    let isAsked := q.wsAsked.any (·.2 == query)
+    let act :=
+      if query.isEmpty && !isAsked then Debounce.Action.save else
+      Debounce.decide isAsked q.wsPending query s.nowMs QuickPick.wsDelayMs false
+    match act with
+    | .idle => s
+    | .clearPending => { s with overlay := some (.quickPick { q with wsPending := none }) }
+    | .wait p => { s with overlay := some (.quickPick { q with wsPending := some p }) }
+    | .save =>
+    let q := { q with wsPending := none }
     let id := (s.wsSymReq?.map (·.id)).getD 0 + 1
     let edited := (s.allDocs.filter fun d => d.lang == .lean && d.doc.dirty).map (·.doc.path)
     let req : WsRequest :=

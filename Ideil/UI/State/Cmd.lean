@@ -58,6 +58,8 @@ inductive AppJob where
   /-- Search the files under `root` for `q` (answers: `AppMsg.searchBatch id` while it runs, then
   `AppMsg.searchDone id`); a search with a newer `id` stops this one. -/
   | searchFiles (id : Nat) (root : System.FilePath) (q : SearchQuery)
+  /-- Stop the running search in files (no answer): its older answers are dropped as well. -/
+  | searchCancel
   /-- Search `lines` for `q` for the find bar, in a task (answers: `AppMsg.findBatch id`, one
   batch every `Find.batchLines` lines, the last with `done`); a newer search or `findCancel` stops
   it. -/

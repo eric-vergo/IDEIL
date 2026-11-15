@@ -46,6 +46,10 @@ tag := "api-Ideil.UI.RunSearch-defs"
 
 {apiDecl Ideil.UI.State.openSearchQuery}
 
+{apiDecl Ideil.UI.State.findQueryBox?}
+
+{apiDecl Ideil.UI.State.searchTypeTick}
+
 {apiDecl Ideil.UI.State.findInFilesCmd}
 
 {apiDecl Ideil.UI.State.replacePlan}

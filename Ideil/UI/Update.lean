@@ -288,8 +288,9 @@ def dispatchKey (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
     let (s', c) := s.quickPickKey q k m
     -- the `@` outline asks for symbols, `#` for the workspace's; a directory typed in the path
     -- prompt is listed
-    let (s', c2) := s'.kickSymbols.wsSync.pathKick
-    (s', c ++ c2)
+    let (s', c2) := s'.kickSymbols.wsSync.searchTypeTick
+    let (s', c3) := s'.pathKick
+    (s', c ++ c2 ++ c3)
   | some (.prompt d) => s.dialogKey Command.run d k m  -- (normally taken in `keyEvent` first)
   -- the context menu; a key it does not take closes it and acts as usual
   | some (.contextMenu cm) =>
@@ -446,7 +447,10 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .resize cols rows => (s.closeMenu.resize cols rows, #[.redraw])  -- the menu closes
   | .tick now =>
     let s := s.dragAutoScroll  -- a selection drag held past the text's edge keeps scrolling
-    { s with nowMs := now }.navTick  -- engine answers, mouse-rest hover
+    -- engine answers, mouse-rest hover; the quick pick's typed-search delays
+    let (s, c) := { s with nowMs := now }.navTick
+    let (s, c2) := s.wsSync.searchTypeTick
+    (s, c ++ c2)
   | .mouse m =>
     -- a dialog takes the mouse (buttons), the key reference ([×], wheel, outside closes), the
     -- completion popup / hover box (rows, wheel, link) before everything else
