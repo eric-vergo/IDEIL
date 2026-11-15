@@ -8,7 +8,8 @@
 # released on every exit path) and records with tests/tools/wincap (ScreenCaptureKit, the display's
 # region around the window with only IDEiL's windows drawn, at the display's refresh rate).
 #   bash tests/gui/flicker_run.sh <binary> <out> <scenario> [<drag>...]
-#     <binary>    IDEiL's executable (dist/IDEiL.app/Contents/MacOS/IDEiL, .lake/build/bin/ideil-gui)
+#     <binary>    IDEiL's executable: a build (.lake/build/bin/ideil-gui), the test bundle's or a copy under
+#                 /tmp (`mac-drive.sh buildpath`; the owner's dist/ product bundle is refused)
 #     <scenario>  lean (one Lean file, the side bar), split (two editor groups), panel (the panel
 #                 open), web (a web tab: Help > Documentation), full (split, panel and the side bar)
 #     <drag>      name:zone:profile:dx,dy[,dx,dy...] (zone l r t b tl tr bl br; profile as
@@ -43,7 +44,10 @@ set -u
 source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/crashpad-off.sh"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; root="$(cd "$here/../.." && pwd)"
 [ $# -ge 3 ] || { sed -n '4,40p' "$0"; exit 2; }
-bin="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; out="$2"; scen="$3"; shift 3
+# the binary must be a build, the test bundle's or a /tmp copy (`mac-drive.sh buildpath`), never the
+# owner's dist/ product bundle
+bin="$(bash "$root/scripts/mac-drive.sh" buildpath "$1" 2>&1)" || { echo "flicker-run: $bin" >&2; exit 2; }
+out="$2"; scen="$3"; shift 3
 case "$scen" in lean|split|panel|web|full) ;; *) echo "flicker-run: unknown scenario $scen" >&2; exit 2 ;; esac
 if [ -z "${IDEIL_GUI_LOCK_TOKEN:-}" ]; then
   exec bash "$root/scripts/gui-lock.sh" run --why "flicker recording ($scen)" bash "$0" "$bin" "$out" "$scen" "$@"

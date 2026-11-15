@@ -22,8 +22,9 @@ shortTitle := "Edit.Indent"
 *Layer:* {ref "api-layer-edit"}[Edit] · *Architecture:* {ref "arch-edit"}[Editing Operations]
 
 *Proved properties:* {ref "proved-IdeilProofs.Edit.Indent"}[The editor's Enter and Backspace]:
-`backspace_def`, `insertChar_backspace`, `insertNewline_backspace`, `insertNewline_eq`,
-`lineCount_insertNewline`, `valid_backspace`, `valid_insertNewline`
+`backspace_def`, `insertChar_backspace`, `insertNewline_backspace`, `insertNewline_def`,
+`insertNewline_eq`, `lineCount_insertNewline`, `newlineIndent_def`, `opensBlock_def`,
+`sliceOpensBlock_eq`, `valid_backspace`, `valid_insertNewline`
 
 {apiModule Ideil.Edit.Indent}
 
@@ -36,7 +37,13 @@ tag := "api-Ideil.Edit.Indent-defs"
 
 {apiDecl Ideil.Edit.Indent.openers}
 
+{apiDecl Ideil.Edit.Indent.identChar}
+
+{apiDecl Ideil.Edit.Indent.sliceOpensBlock}
+
 {apiDecl Ideil.Edit.Indent.opensBlock}
+
+{apiDecl Ideil.Edit.Indent.indentAfter}
 
 {apiDecl Ideil.Edit.Indent.newlineIndent}
 

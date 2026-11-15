@@ -80,9 +80,10 @@ def mathEm (s : State) : Nat := (s.pxGeom.map (·.fontPt)).getD 12 * 121
 def mathDpi (s : State) : Nat := (s.pxGeom.map (·.dpi)).getD 100
 
 /-- Formula `tex` as LeAnTeX lays it out: from `texCache`, else laid out now (with the measured
-advances, `texAdv`). -/
+advances, `texAdv`, and the project's macros, `texMacros`). -/
 def texLook (s : State) (tex : String) (display : Bool) : TexMath.Entry :=
-  (s.texCache[TexMath.key tex display]?).getD (TexMath.layout tex display s.texAdv)
+  (s.texCache[TexMath.key tex display]?).getD
+    (TexMath.layout tex display s.texAdv s.texMacros.defs)
 
 /-- The layout of formula `tex` in the GUI, when LeAnTeX lays it out (a glyph its faces lack at
 the advance of the font that draws it). -/

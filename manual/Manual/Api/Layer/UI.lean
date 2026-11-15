@@ -136,6 +136,7 @@ import Manual.Api.Ideil.UI.RunSorries
 import Manual.Api.Ideil.UI.RunSplit
 import Manual.Api.Ideil.UI.RunSymbols
 import Manual.Api.Ideil.UI.RunTerminal
+import Manual.Api.Ideil.UI.RunTexMacros
 import Manual.Api.Ideil.UI.RunTheme
 import Manual.Api.Ideil.UI.RunTree
 import Manual.Api.Ideil.UI.RunTreeOps
@@ -402,6 +403,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.RunSplit"}[`Ideil.UI.RunSplit`] — Split editor
 * {ref "api-Ideil.UI.RunSymbols"}[`Ideil.UI.RunSymbols`] — Go to Symbol in Workspace
 * {ref "api-Ideil.UI.RunTerminal"}[`Ideil.UI.RunTerminal`] — Integrated terminal: reducer
+* {ref "api-Ideil.UI.RunTexMacros"}[`Ideil.UI.RunTexMacros`] — A project's TeX macros: the reducer
+  side
 * {ref "api-Ideil.UI.RunTheme"}[`Ideil.UI.RunTheme`] — Theme commands
 * {ref "api-Ideil.UI.RunTree"}[`Ideil.UI.RunTree`] — Sidebar file tree and quick open: the reducer
   side
@@ -784,6 +787,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.RunSymbols}
 
 {include 1 Manual.Api.Ideil.UI.RunTerminal}
+
+{include 1 Manual.Api.Ideil.UI.RunTexMacros}
 
 {include 1 Manual.Api.Ideil.UI.RunTheme}
 

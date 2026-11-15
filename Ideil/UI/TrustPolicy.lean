@@ -111,6 +111,9 @@ def AppJob.effect : AppJob → Effect
   | .saveProjects .. | .saveCommandMru .. | .loadSession .. | .saveSession .. | .loadBackups ..
   | .saveScratchHistory .. | .loadScratchHistory | .createFile .. | .createDir .. | .renamePath ..
   | .findDecl .. | .scanSorries .. | .webTabGo .. | .findNode .. | .viewerNext
+  -- a project's TeX macros: text read and handed to LeAnTeX, nothing of it is run (the job itself
+  -- reads nothing in a restricted folder)
+  | .readTexMacros ..
   | .findSource .. | .stopSite | .findReadyPage .. | .blueprintCheck .. | .webTabEval ..
   | .readThemeFile | .serveDocs | .pageDecls .. | .findOwnSource .. | .checkTrust ..
   | .grantTrust .. | .revokeTrust .. | .rememberRestricted .. | .forgetRestricted ..

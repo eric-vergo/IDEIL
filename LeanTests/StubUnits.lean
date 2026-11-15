@@ -141,6 +141,7 @@ import LeanTests.TargetsFile
 import LeanTests.TermToolchain
 import LeanTests.TestEntryPoints
 import LeanTests.TexBackend
+import LeanTests.TexMacros
 import LeanTests.ThBudget
 import LeanTests.ThCheck
 import LeanTests.ThColor
@@ -450,6 +451,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.HiddenBarSignals.run ck  -- a search's end and a stale site, with the bar hidden
   LeanTests.ProcSample.run ck  -- a gone worker sampled without ps; a session's tree ended
   EditDiff.run ck  -- the editor against a model of its text (differential)
+  TexMacrosTest.run ck  -- a project's TeX macros in the editor's formulas
   LeanTests.TabCheckStates.run ck  -- every engine, kernel and check state of a tab
 
 end LeanTests.StubUnits

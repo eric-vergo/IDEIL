@@ -155,6 +155,21 @@ a terminating definition). A hover draws formulas until
 {name Ideil.UI.PxHover.opsMax}`PxHover.opsMax` (32,768) operations
 (`formulasShown`, `withinBudget`, `Mark`); the formulas after that show their source.
 
+Every formula is laid out with the project's own TeX macros
+({name}`Ideil.UI.State.texMacros`, LeAnTeX's `Settings.macros`). A background job
+({name}`Ideil.UI.AppJob.readTexMacros`, {name}`Ideil.Project.TexMacros.load`) reads them where the
+generated sites read them: the `tex_prelude` literals of a Verso blueprint's Lean files
+({name}`Ideil.Project.TexMacros.preludeChunks`) and a leanblueprint folder's TeX files
+({name}`Ideil.Project.CodeSiteStatements.texFilesRead`), each definition read by the sites' own
+reader ({name}`Ideil.Project.CodeSiteTex.prelude`) and turned into a name and a body
+({name}`Ideil.Project.TexMacros.macrosOf`). The text is untrusted: only files inside the project,
+through the bounded reader, with caps on the files, the bytes, the definitions and each body; the
+job answers "unchanged" when the files' stamp (paths, sizes and times) is the one it was asked with.
+The reducer ({name}`Ideil.UI.State.texMacrosKick`) asks when the root or its trust changes, after a
+save and when the window gains the focus, one read at a time, and never for a folder in restricted
+mode (the job checks again); new definitions drop the laid-out formulas and bump `mathGen`, so the
+panes lay theirs out again.
+
 A formula on screen is either laid out ({name}`Ideil.UI.State.texDrawn?`) or rejected
 ({name}`Ideil.UI.State.texError?`, with KaTeX's message: LeAnTeX rejects exactly the formulas
 KaTeX rejects). A laid-out formula takes `⌈width / cell width⌉` cells and a display block
@@ -316,6 +331,10 @@ refuses); {file}`LeanTests/TexBackend.lean` checks the fill, the operations, rec
 cost of
 a frame, and {file}`LeanTests/MathEdges.lean` the wide formulas in the panes, the rejected ones, the
 fallback advances and the operation store (`IDEIL_MATH_EDGES_ONLY=1` runs only it).
+{file}`LeanTests/TexMacros.lean` checks the project-macro reader and the reducer side (a fixture
+project, links out of it, a FIFO, a changed file, restricted mode), the fuzz target `tex-macros`
+the reader on any text, and the smoke flow `tex_macros` a project's formulas drawn in a window and
+a macro added and saved taking effect.
 {file}`LeanTests/MathCost.lean` (`IDEIL_MATH_COST_ONLY=1`) checks that a formula costs a bounded
 amount
 in the editor, the preview, a hover and the infoview and that one too large to draw shows its
@@ -340,6 +359,10 @@ tag := "arch-ui-math-modules"
 : {api}`Ideil.UI.TexMath`, {api}`Ideil.Core.PathFill`, {api}`Ideil.Core.CssColor`
 
   LeAnTeX's display lists as drawing operations; the path fill; CSS colours.
+
+: {api}`Ideil.Project.TexMacros`, {api}`Ideil.UI.RunTexMacros`
+
+  A project's own TeX macros: the reader and the reducer side.
 
 : {api}`Ideil.UI.HoverItems`, {api}`Ideil.UI.HoverFlow`
 

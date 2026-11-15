@@ -58,6 +58,10 @@
 #   fullshot <png>            screencapture of the whole screen
 #   pid                       the IDEiL process id
 #   display                   the displays now, one per line: "x y w h (points) scale hz"
+#   buildpath <path>          the real path of an IDEiL binary or bundle a real-display check may run:
+#                             a build (.lake/build/bin of this checkout or a worktree, a worktree's
+#                             dist/), the test bundle (dist/test/) or under /tmp; REFUSED for anything
+#                             else (the owner's dist/ product bundle, /Applications, the home folder)
 #   selftest                  print the events the helpers would post (nothing posted) and check the refusals
 # SAFETY (docs/QA-GUI.md "Safety"): every pointer and key
 # event goes to the pinned pid only (CGEventPostToPid), only when it is frontmost, pointer events only inside
@@ -101,21 +105,36 @@ ideil_pid() {
     echo "$c"; break
   done
 }
+# build_path: the real path of $1 when it is an IDEiL build a real-display check may run (a build of this
+# checkout or a worktree under .lake/build/bin, a worktree's dist/, the test bundle dist/test/ of this
+# checkout, or anything under /tmp), printed; dies with REFUSED otherwise: never the owner's product bundle
+# in the main checkout's dist/, an installed app, or anything else in the home folder.
+build_path() {
+  local p="$1" real repo
+  [ -n "$p" ] || die "REFUSED: no binary or bundle named (pass a build, a test bundle or a /tmp path)"
+  [ -e "$p" ] || die "REFUSED: $p does not exist"
+  real="$(cd "$(dirname "$p")" 2>/dev/null && pwd -P)/$(basename "$p")"
+  repo="$(cd "$here/.." && pwd -P)"
+  case "$real" in /Applications/*|*/Applications/*) die "REFUSED: $real is an installed app";; esac
+  case "$real" in
+    /tmp/*|/private/tmp/*|"$repo"/.lake/build/bin/*|"$repo"/dist/test/*) ;;
+    */IDEIL-wt-*/.lake/build/bin/*|*/IDEIL-wt-*/dist/*) ;;
+    *) die "REFUSED: $real is not a build, the test bundle or under /tmp (copy a product bundle to /tmp first)" ;;
+  esac
+  echo "$real"
+}
+
 # edge_target: edgedrag's target guard (it drags a real window edge): IDEIL_PID must name the instance
 # under test explicitly (never the newest IDEiL, which can be the owner's frontmost app), and that
-# process's executable must be a build in a worktree or this repository (.lake/build/bin, dist) or under
-# /tmp, never under /Applications; dies with REFUSED otherwise.
+# process's executable must be a build `build_path` accepts (a build in a worktree or this repository, the
+# test bundle, or under /tmp), never under /Applications or the owner's dist/ product; dies with REFUSED
+# otherwise.
 edge_target() {
   [ -n "${IDEIL_PID:-}" ] || die "REFUSED: edgedrag needs IDEIL_PID (the pid of the instance under test)"
   [[ "$IDEIL_PID" =~ ^[0-9]+$ ]] || die "REFUSED: IDEIL_PID '$IDEIL_PID' is not a pid"
-  local exe repo; exe="$(ps -o comm= -p "$IDEIL_PID" 2>/dev/null)"; repo="$(cd "$here/.." && pwd)"
+  local exe; exe="$(ps -o comm= -p "$IDEIL_PID" 2>/dev/null)"
   [ -n "$exe" ] || die "REFUSED: no process $IDEIL_PID"
-  case "$exe" in /Applications/*|*/Applications/*) die "REFUSED: $exe is an installed app";; esac
-  case "$exe" in
-    /tmp/*|/private/tmp/*|"$repo"/.lake/build/bin/*|"$repo"/dist/*) ;;
-    */IDEIL-wt-*/.lake/build/bin/*|*/IDEIL-wt-*/dist/*) ;;
-    *) die "REFUSED: $exe is not a build of a worktree, the repository or /tmp" ;;
-  esac
+  build_path "$exe" >/dev/null
 }
 # need_pid: set the global `pid` from ideil_pid, or die when no IDEiL process is running.
 need_pid() { pid="$(ideil_pid)"; [ -n "$pid" ] || die "no IDEiL process (start the app first)"; }
@@ -330,6 +349,7 @@ shift
 case "$cmd" in
   pid) need_pid; echo "$pid" ;;
   display) jxa display ;;
+  buildpath) [ $# -eq 1 ] || die "usage: buildpath <path>"; build_path "$1" ;;
   activate)
     # F-3: by pid only (the bundle id is shared with a user-launched /Applications/IDEiL.app)
     need_pid

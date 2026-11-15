@@ -602,6 +602,9 @@ structure State where
   /-- The advances of characters KaTeX's faces do not have, measured by the shell in the font
   that draws them (`State.texMeasured`); the formulas are laid out with them. -/
   texAdv : TexMath.Advances := {}
+  /-- The project's TeX macros the formulas are laid out with, and the job that reads them
+  (`Ideil.UI.RunTexMacros`). -/
+  texMacros : TexMath.ProjectMacros := {}
   /-- Bumped when the formulas are laid out again (advances measured, `State.texMeasured`): the
   Markdown preview, the infoview and the hover lay their rows out again. -/
   mathGen : Nat := 0

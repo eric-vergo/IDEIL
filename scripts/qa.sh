@@ -138,7 +138,7 @@ if [ $FAILED -eq 0 ]; then
   # FX13 end
   # the shared lists (generated imports, union-merged lists): two scratch branches append and merge, then the check
   tstage registry 60 bash -c 'python3 -I scripts/gen-registry.py --selftest && python3 -I scripts/gen-registry.py --check'
-  tstage batch-gate-selftest 60 bash -c 'bash scripts/batch-gate.sh --selftest && python3 -I scripts/gate-slot.py selftest && bash scripts/fresh-binary.sh --selftest'
+  tstage batch-gate-selftest 60 bash -c 'bash scripts/batch-gate.sh --selftest && python3 -I scripts/gate-slot.py selftest && bash scripts/fresh-binary.sh --selftest && bash tests/gui/flicker_check.sh --selftest'
   # PV3 begin: a bundle's provenance without building one (tests/build/provenance.sh): the manifests' self-test,
   # the raylib pin on fake prefixes, the identity and the manual's Source links in a scratch clone, no home path
   # in the built binaries

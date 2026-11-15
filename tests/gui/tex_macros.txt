@@ -1,0 +1,33 @@
+# A project's own TeX macros in the editor's formulas (scripts/gui-smoke.sh `tex_macros`, the math preview on, on a
+# copy of tests/fixtures/texmacros opened as the folder): the formulas of Notes.md that use the Verso prelude's and
+# the leanblueprint folder's macros are drawn, the one that uses an undefined macro shows its source as rejected;
+# a definition of it added to the blueprint's macro file and saved draws it too, without a restart.
+resize 140 40
+wait 1500
+key C-p
+type Notes.md
+expect overlay ~ Notes.md
+key Enter
+expect 30000 tab = Notes.md
+expect 15000 math ~ ready 5 failed 1
+expect screen ~ $\nosuchmacro$
+shot tex_macros_project.png
+key C-p
+type common.tex
+expect overlay ~ common.tex
+key Enter
+expect 30000 tab = common.tex
+key C-End
+key Enter
+type \newcommand{\nosuchmacro}{\mathrm{now}}
+key s-s
+wait 500
+key C-p
+type Notes.md
+expect overlay ~ Notes.md
+key Enter
+expect 30000 tab = Notes.md
+expect 15000 math ~ ready 6 failed 0
+expect screen !~ $\nosuchmacro$
+shot tex_macros_saved.png
+quit

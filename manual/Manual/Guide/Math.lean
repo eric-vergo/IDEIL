@@ -130,6 +130,35 @@ something (`\href`, `\includegraphics`) are not allowed. A character KaTeX's fon
 (`‖`, `•`, another script inside `\text{…}`, an emoji) is drawn from the font macOS picks for it,
 as a browser would.
 
+# A Project's Own Macros
+%%%
+tag := "math-macros"
+%%%
+
+A blueprint usually defines TeX macros its formulas use, such as `\RR` for `\mathbb{R}`. In the app,
+IDEiL reads the project's own definitions and typesets every formula with them, in the editor, the
+Markdown preview, hovers and the infoview, as the blueprint's site does. It reads them where the
+generated sites do:
+
+- in a Verso blueprint, the `tex_prelude` commands of its Lean files (for example
+  `tex_prelude r#"\newcommand{\Q}{\mathbb{Q}}"#` in `Contents/TeXPrelude.lean`);
+- in a leanblueprint folder, the TeX files of `blueprint/src` and the files they `\input` from
+  there, such as `macros/common.tex`.
+
+`\newcommand`, `\renewcommand`, `\providecommand`, `\DeclareMathOperator`, `\def` and `\let` are
+understood; a definition with an optional argument's default is left out, as on the site. A later
+definition of a name replaces an earlier one. When you save a file, or come back to IDEiL from
+another app, the definitions are read again, so a macro you add or change takes effect without a
+restart. A formula that uses a macro nobody defines still shows its source in red
+({ref "math-errors"}[Errors]).
+
+The definitions are the project's text and are read with limits: only files inside the project
+(a link that leads out of it is not followed), at most 2,000 definitions of at most 4,096
+characters each, and at most 4 MiB of macro text in all. A macro whose expansion explodes is
+rejected by the limits above, not laid out. In a folder in restricted mode
+({ref "workspace-trust"}[Workspace Trust]) nothing is read: its formulas use only KaTeX's own macros
+until you trust it.
+
 # The Markdown Preview
 %%%
 tag := "markdown-math"

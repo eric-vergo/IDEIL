@@ -39,6 +39,7 @@ import Manual.Api.Ideil.Project.Serve
 import Manual.Api.Ideil.Project.Session
 import Manual.Api.Ideil.Project.Setup
 import Manual.Api.Ideil.Project.SiteGenerator
+import Manual.Api.Ideil.Project.TexMacros
 import Manual.Api.Ideil.Project.ThemeFile
 import Manual.Api.Ideil.Project.ThemeImport
 import Manual.Api.Ideil.Project.Tree
@@ -115,6 +116,8 @@ modules, with the title of each module's docstring:
   record
 * {ref "api-Ideil.Project.SiteGenerator"}[`Ideil.Project.SiteGenerator`] — The blueprint site
   generator: which one runs, and how it laid the graph out
+* {ref "api-Ideil.Project.TexMacros"}[`Ideil.Project.TexMacros`] — A project's own TeX macros, for
+  the editor's formulas
 * {ref "api-Ideil.Project.ThemeFile"}[`Ideil.Project.ThemeFile`] — Theme file
 * {ref "api-Ideil.Project.ThemeImport"}[`Ideil.Project.ThemeImport`] — VS Code colour themes: import
   and export
@@ -196,6 +199,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.Project.Setup}
 
 {include 1 Manual.Api.Ideil.Project.SiteGenerator}
+
+{include 1 Manual.Api.Ideil.Project.TexMacros}
 
 {include 1 Manual.Api.Ideil.Project.ThemeFile}
 

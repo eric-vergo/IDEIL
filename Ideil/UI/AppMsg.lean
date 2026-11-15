@@ -152,6 +152,10 @@ inductive AppMsg where
   /-- `AppJob.scanSorries root`: every `sorry` on disk under `root` (an answer for
   another root is stale and dropped). -/
   | sorriesScanned (root : System.FilePath) (hits : Array SorryHit)
+  /-- `AppJob.readTexMacros root stamp`: the project's TeX macros (name and body) and the stamp of
+  the files they were read from; `none`: the files are unchanged since the stamp asked with. An
+  answer for another root is stale and dropped. -/
+  | texMacrosRead (root : String) (stamp : UInt64) (defs? : Option (Array (String × String)))
   /-- `AppJob.blueprintCheck root why`: the site against its sources. -/
   | blueprintChecked (why : CheckWhy) (v : BlueprintVerdict)
   /-- `AppJob.readThemeFile`: the theme file's spec (`none`: no file, or

@@ -81,6 +81,13 @@ The owner's hard rule, built into the tools and inherited by every agent (the in
    15 s), and the pointer is put back where it was. `mac-drive.sh selftest` checks the dry run, the
    refusals and the release after an interrupted drag
    (`docs/decisions/WP8-R8-I1-real-edge-drag.md`).
+8. A check that drives IDEiL on the display runs only a binary or bundle named on its command line
+   that is a build (`.lake/build/bin` of the checkout or a worktree, a worktree's `dist/`), the test
+   bundle (`dist/test/`) or a copy under `/tmp`: `mac-drive.sh buildpath` decides, and
+   `tests/gui/flicker_check.sh`, `tests/gui/flicker_run.sh`, `scripts/mac-menu-check.sh` and
+   `edgedrag`'s target guard refuse anything else, notably the owner's product bundle in the main
+   checkout's `dist/` (the acceptance clones it to `/tmp` first). `flicker_check.sh --selftest`
+   (in `qa.sh`'s `batch-gate-selftest` stage) checks the refusals.
 
 ## Parallel suites, background instances and the GUI lock
 

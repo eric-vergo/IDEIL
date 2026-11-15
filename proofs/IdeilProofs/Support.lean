@@ -73,6 +73,86 @@ theorem runIO_map {α β : Type} (f : α → β) (x : IO α) (w : Void IO.RealWo
   generalize x w = r
   cases r <;> rfl
 
+/-! ## Strings
+
+Lean's library states what `String.Slice.drop` and `take` keep of a slice's characters, but not
+what `dropWhile` and `dropEndWhile` keep; these are those facts, for a predicate given as a
+`Char → Bool`. -/
+
+/-- Dropping the leading elements of a list that all satisfy `p` leaves nothing. -/
+theorem dropWhile_eq_nil_of_all {p : Char → Bool} :
+    ∀ l : List Char, (∀ c ∈ l, p c = true) → l.dropWhile p = []
+  | [], _ => rfl
+  | c :: l, h => by
+    rw [List.dropWhile_cons_of_pos (h c (by simp))]
+    exact dropWhile_eq_nil_of_all l fun d hd => h d (by simp [hd])
+
+/-- A slice with its leading characters that satisfy `p` dropped holds the characters of the list
+`dropWhile p` keeps. -/
+theorem toList_copy_dropWhile (s : String.Slice) (p : Char → Bool) :
+    (s.dropWhile p).copy.toList = s.copy.toList.dropWhile p := by
+  have hs := (s.skipPrefixWhile p).splits
+  have hd : s.dropWhile p = s.sliceFrom (s.skipPrefixWhile p) := rfl
+  rw [hd, hs.eq_append, String.toList_append, List.dropWhile_append]
+  have hall : ∀ c ∈ (s.sliceTo (s.skipPrefixWhile p)).copy.toList, p c = true := by
+    intro c hc
+    obtain ⟨pos', hlt, rfl⟩ := (hs.mem_toList_left_iff).mp hc
+    exact String.Slice.apply_eq_true_of_lt_skipPrefixWhile_bool hlt
+  rw [dropWhile_eq_nil_of_all _ hall]
+  simp only [List.isEmpty_nil, ↓reduceIte]
+  by_cases he : s.skipPrefixWhile p = s.endPos
+  · simp [he]
+  · have hn := (s.skipPrefixWhile p).splits_next_right he
+    rw [hs.eq_right hn, String.toList_append, String.toList_singleton, List.singleton_append,
+      List.dropWhile_cons_of_neg]
+    simp [String.Slice.apply_skipPrefixWhile_bool_eq_false]
+
+/-- A slice with its trailing characters that satisfy `p` dropped holds the characters of the
+list with those dropped from its end. -/
+theorem toList_copy_dropEndWhile (s : String.Slice) (p : Char → Bool) :
+    (s.dropEndWhile p).copy.toList = (s.copy.toList.reverse.dropWhile p).reverse := by
+  have hs := (s.skipSuffixWhile p).splits
+  have hd : s.dropEndWhile p = s.sliceTo (s.skipSuffixWhile p) := rfl
+  rw [hd, hs.eq_append, String.toList_append, List.reverse_append, List.dropWhile_append]
+  have hall : ∀ c ∈ (s.sliceFrom (s.skipSuffixWhile p)).copy.toList.reverse, p c = true := by
+    intro c hc
+    rw [List.mem_reverse] at hc
+    obtain ⟨pos', hle, hne, rfl⟩ := (hs.mem_toList_right_iff).mp hc
+    exact String.Slice.apply_eq_true_of_skipSuffixWhile_le_bool hle
+      ((String.Slice.Pos.lt_endPos_iff _).mpr hne)
+  rw [dropWhile_eq_nil_of_all _ hall]
+  simp only [List.isEmpty_nil, ↓reduceIte]
+  by_cases he : s.skipSuffixWhile p = s.startPos
+  · simp [he]
+  · have hn := (s.skipSuffixWhile p).splits_prev_right he
+    rw [hs.eq_left hn, String.toList_append, String.toList_singleton, List.reverse_append]
+    simp [String.Slice.apply_skipSuffixWhile_bool_eq_false]
+
+/-- A slice ends with the string `o` exactly when its characters end with `o`'s, as the list
+`drop` says it. -/
+theorem endsWith_string_eq (t : String.Slice) (o : String) :
+    t.endsWith o = (decide (t.copy.toList.length ≥ o.toList.length) &&
+      t.copy.toList.drop (t.copy.toList.length - o.toList.length) == o.toList) := by
+  rw [Bool.eq_iff_iff, String.Slice.endsWith_string_iff, List.suffix_iff_eq_drop]
+  simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq]
+  constructor
+  · intro h
+    refine ⟨?_, h.symm⟩
+    have := congrArg List.length h
+    simp only [List.length_drop] at this
+    omega
+  · intro h; exact h.2.symm
+
+/-- A slice with `n` characters dropped from its end does not end with a character satisfying
+`p` exactly when the list of its first characters has no last one satisfying `p`. -/
+theorem not_endsWith_dropEnd (t : String.Slice) (n : Nat) (p : Char → Bool) :
+    (!(t.dropEnd n).endsWith p) =
+      (match (t.copy.toList.take (t.copy.toList.length - n)).getLast? with
+        | some c => !p c
+        | none => true) := by
+  rw [String.Slice.endsWith_bool_eq_getLast?, String.Slice.toList_copy_dropEnd]
+  cases (t.copy.toList.take (t.copy.toList.length - n)).getLast? <;> rfl
+
 /-! ## Paths -/
 
 /-- On a `/` platform, a path not starting with `/` is joined after a `/`. -/
