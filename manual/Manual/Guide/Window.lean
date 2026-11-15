@@ -218,8 +218,8 @@ While the bar is hidden, nothing it showed is lost:
   would have qualified. Resting the pointer on the tab shows the
   state in words with the engine, kernel and checker items and the engine's workers and their
   memory. In the terminal UI the tab bar shows the same marks (`⊗2`, `K✗`, `⚠1`, `K⟳`, `K-`, `✓`,
-  `✓✓`, `⟳`, `?`, `✗`, `⊘`, `RO`), and with one file the message line shows the mark beside the {kbd}[F1]
-  hint.
+  `✓✓`, `⟳`, `?`, `✗`, `⊘`, `RO`), and with one file the message line shows the mark beside the
+  {kbd}[F1] hint.
 * Messages appear as notifications at the lower right (on the message line in the terminal UI). A
   build says when it starts and ends; a search in files that ends while its results are not shown
   says so ("Search finished: 12 results").

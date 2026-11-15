@@ -154,7 +154,7 @@ def run (check : Check) : IO Unit := do
     let labels := texts.map fun t => (t.splitOn "Defs.lean").headD ""
     check s!"QA7-505 {cols} cols: one file label spelling for the three engine texts"
       (labels.all (· == labels.headD "")) s!"{texts}"
-    check s!"QA7-505 {cols} cols: a click on `external idle` lands on the engine item in every frame"
+    check s!"QA7-505 {cols} cols: a click on `external idle` lands on the engine item in each frame"
       (rows.all fun r => (List.range "| external idle |".length).all fun j =>
         r.toList[engAt + j]? == some 'E') s!"{rows}"
   check "QA7-505 120 cols: the short spelling, 160 cols: the whole path"

@@ -108,7 +108,8 @@ def expected (eng : EngineRun) (k : KernelRun) (c : CheckRun) (ds : Array Diag)
   let noKernel := (match k with | .skipped => true | _ => false) ||
     (match c with | .declined _ | .failed _ => true | _ => false)
   let kernelOk := match k with | .inline | .replayPassed _ => true | _ => false
-  -- an independent acceptance of this generation (the text is saved): the re-check's, or the replay's
+  -- an independent acceptance of this generation (the text is saved): the re-check's or the
+  -- replay's
   let accepted := (match c with | .accepted => true | _ => false) ||
     (match k with | .replayPassed _ => true | _ => false)
   match eng with
@@ -205,7 +206,7 @@ def active (check : Check) : IO Unit := do
   check "tab states: passed is never shown for something the status bar would qualify"
     (badPassed.isEmpty && table.any (fun (_, _, _, _, _, a, _) => isPassed a))
     s!"{badPassed.length} violations"
-  -- the weaker positive state: Lean's own kernel inline, nothing independent, never the success colour
+  -- the weaker positive state: Lean's own kernel inline and nothing independent
   let weakOnly := table.filter fun (_, k, c, _, _, a, _) =>
     (match a with | some (.elaborated _) => true | _ => false) &&
       (independent k c || (match k with | .inline => false | _ => true))

@@ -122,7 +122,8 @@ def staleCases (check : Check) : IO Unit := do
     (u.docs[0]!.verdict.engine.isNone && u.docs[0]!.verdict.kernel.isNone &&
       u.docs[0]!.verdict.check.isNone) s!"{repr u.docs[0]!.verdict.engine}"
   -- an unsaved buffer is never passed, whatever was accepted of its text
-  let dirty := { s with docs := s.docs.modify 0 fun d => { d with doc := { d.doc with dirty := true } } }
+  let dirty := { s with docs := s.docs.modify 0 fun d =>
+    { d with doc := { d.doc with dirty := true } } }
   check "verdicts: an unsaved buffer is elaborated, never passed"
     (isElaborated (dirty.tabCheck? 0)) s!"{repr (dirty.tabCheck? 0)}"
   -- the active tab edited: the report is of the text before

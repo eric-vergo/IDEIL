@@ -94,8 +94,8 @@ There is no memory limit: each worker keeps its file's imports in memory (severa
 file that imports Mathlib), so memory grows with the open tabs, and closing a tab frees its
 worker's. With more than one worker the engine's status item shows how many there are and their
 memory together, for example `supervised idle (pid 4711, 3 workers) rss=9312M`. Resting the
-pointer on it shows `3 engine workers, 9312 MB resident in total` and then each worker's file and size (a
-project's own Lean server as `Lean server: <folder>`); with two or more workers it adds that the
+pointer on it shows `3 engine workers, 9312 MB resident in total` and then each worker's file and
+size (a project's own Lean server as `Lean server: <folder>`); with two or more workers it adds that the
 pages the workers share, the imported `.olean` files, count in each worker's size, so the total is
 more than the memory they use together. {cmd}[Lean: Show Engine Workers] shows the same list on the
 message line (in both the window and the terminal).
@@ -616,8 +616,8 @@ Which engine checks a project depends on the Lean version the project uses:
 On the last two, the status bar's engine item (with the bar hidden, the hover of the file's tab)
 names the version and the server
 (`external idle [v4.34.1 · Lean server]`, `external idle [v4.36.0 · lean-beam]`), the kernel and
-check items name the version (`kernel: cpp (Lean v4.34.1)`: the project's Lean checks the declarations
-itself), and the first time a project opens IDEiL says once what works and what does not. What
+check items name the version (`kernel: cpp (Lean v4.34.1)`: the project's Lean checks the
+declarations itself), and the first time a project opens IDEiL says once what works and what does not. What
 works where:
 
 :::table +header

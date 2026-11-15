@@ -43,8 +43,8 @@ def idleBridge (st : Stub) (path : System.FilePath) : IO Bridge := do
 
 /-- The Lean tab `lean` active with the bridge's first poll done (the stub engine idle, so its item
 reads `supervised idle`), `other` open beside it; then Next Tab, through the shared loop, in the
-tick the poll last ran (`busy`: with an op of the engine in flight meanwhile, so no engine starts for
-`other`): the engine item before and after, and the active path after. -/
+tick the poll last ran (`busy`: with an op of the engine in flight meanwhile, so no engine starts
+for `other`): the engine item before and after, and the active path after. -/
 def switchFrom (br : Bridge) (lean other : EditorDoc) (busy := false) :
     IO (String × String × System.FilePath) := do
   let s := (State.ofDoc other 160 40).openDoc lean
