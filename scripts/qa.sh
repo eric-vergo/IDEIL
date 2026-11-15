@@ -130,6 +130,7 @@ if [ $FAILED -eq 0 ]; then
   # FX-TR2b begin: every recursive walk of the product goes through Tree.walkWith (link cycles end, nothing
   # outside the root, no .git, bounded): the self-test on a planted walk, then every listing site named
   tstage walk 60 bash -c 'python3 -I scripts/walk-check.py --selftest && python3 -I scripts/walk-check.py'
+  tstage open 60 bash -c 'python3 -I scripts/open-check.py --selftest && python3 -I scripts/open-check.py'
   # FX-TR2b end
   # FX13 begin: every scripted GUI flow aims at named targets and checks what it does (no window positions, an
   # expect in every flow that acts, mouse-only names honest): the self-test on planted flows, then the scan

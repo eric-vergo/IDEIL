@@ -32,6 +32,10 @@ structure ImageInfo where
   /-- The source record of an image PILean generated, with the verdict of a manifest beside it
   (`Ideil.UI.ImageSource`; read by the shell, `App.Files.probeImage`). -/
   source : Option ImageSource := none
+  /-- While the shell reads the file in a task (`App.Files.probeImage`), the probe's number: the
+  tab then shows "checking…" and no picture, and only that probe's answer fills it in
+  (`State.imageProbedMsg`). `none` once the header was read. -/
+  checking : Option Nat := none
 deriving Repr, BEq, Inhabited
 
 /-- An image tab's zoom. -/

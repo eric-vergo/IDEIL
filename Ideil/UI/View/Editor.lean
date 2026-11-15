@@ -566,7 +566,8 @@ def drawDiffRow (scr : Screen) (s : State) (l : Layout) (d : DiffData) (r : Nat)
 /-- An image tab. The gutter is blank; the toolbar `[Fit] [1:1] [+] [−]` and the
 `fit`/`150%` indicator on the first row, `a.png 2×3 PNG 75 B` on the last; the rows between are
 the editor background, which the GUI covers with the texture (`images`), and the terminal shows
-a centred `[image 2×3 PNG]` box there. -/
+a centred `[image 2×3 PNG]` box there. While the file is being read (`ImageInfo.checking`) the
+last row says `a.png checking…` and nothing else is drawn. -/
 def drawImage (scr : Screen) (s : State) (l : Layout) (info : ImageInfo) : Screen := Id.run do
   let th := s.theme
   let a := RunImage.area l
@@ -584,13 +585,17 @@ def drawImage (scr : Screen) (s : State) (l : Layout) (info : ImageInfo) : Scree
     scr := scr.putStr a.y (x0 + RunImage.indicatorCol) ind { th.dim with bg := th.editor.bg }
   if a.h ≥ 2 then
     scr :=
-      match info.source with
-      | some src => scr.putStr (a.y + a.h - 1) x0 src.row { th.accent with bg := th.editor.bg } w
-      | none =>
+      match info.checking, info.source with
+      | some _, _ =>
+        scr.putStr (a.y + a.h - 1) x0 s!"{s.doc.path.fileName.getD s.doc.path.toString} checking…"
+          { th.dim with bg := th.editor.bg } w
+      | none, some src =>
+        scr.putStr (a.y + a.h - 1) x0 src.row { th.accent with bg := th.editor.bg } w
+      | none, none =>
         scr.putStr (a.y + a.h - 1) x0 (State.imageMessage s.doc.path info)
           { th.dim with bg := th.editor.bg } w
   let r := RunImage.imageRect l
-  if s.isGui || r.isEmpty then return scr
+  if s.isGui || r.isEmpty || info.checking.isSome then return scr
   let label := s!"[image {info.dimText}]"
   let bw := label.length + 4
   if bw > r.w || r.h < 3 then
@@ -605,11 +610,13 @@ def drawImage (scr : Screen) (s : State) (l : Layout) (info : ImageInfo) : Scree
   return scr
 
 /-- The GUI's texture over an image tab's picture rows (`RunImage.imageRect`);
-nothing in the terminal, nor while an overlay or the key reference covers the editor. -/
+nothing in the terminal, nor while an overlay or the key reference covers the editor, nor while
+the tab's file is being read (`ImageInfo.checking`: the file may not be a picture at all). -/
 def images (s : State) (l : Layout) : Array ImageDraw :=
   if !s.isGui || l.tooSmall || s.overlay.isSome || s.mode != .normal then #[] else
   let r := RunImage.imageRect l
-  if !s.cur.kind.isImage || r.isEmpty then #[] else
+  let checking := match s.cur.kind with | .image i => i.checking.isSome | _ => false
+  if !s.cur.kind.isImage || r.isEmpty || checking then #[] else
   #[{ path := s.doc.path.toString, x := r.x, y := r.y, w := r.w, h := r.h,
       scalePct := s.cur.img.scalePct }]
 

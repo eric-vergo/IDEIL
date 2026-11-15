@@ -244,8 +244,8 @@ file := "GUI-shims-C-raylib"
   Image tabs: Lean (View.images) says which file goes in which rectangle at what scale; this keeps
   the frame's list, an 8-entry LRU texture cache, and draws inside `ideil_gui_end`'s MAIN. Why not
   Lean: C: raylib's Texture2D and Rectangle pass by value, drawn in the same frame as the canvas.
-  Licence: Apache-2.0. Defines `ideil_gui_image_clear`, `ideil_gui_image`, `texture`,
-  `ideil_gui_replay_images`, `ideil_gui_image_px`, `ideil_gui_images_unload`.
+  Licence: Apache-2.0. Defines `ideil_gui_image_clear`, `ideil_gui_image`, `load_regular`,
+  `texture`, `ideil_gui_replay_images`, `ideil_gui_image_px`, `ideil_gui_images_unload`.
 
 : `c/ideil_gui_imgmem.c` (code)
 
@@ -888,6 +888,15 @@ file := "Build-bundle-and-gate-scripts"
   a self-test that every `qa.sh` stage is named. Why not Lean: Shell, not Lean: it runs the build
   and the other gates as commands. Licence: Apache-2.0. Defines `step`, `cover`, `qa_stages`,
   `not_run`, `summary`, `main_branch`, `proofs_touched`.
+
+: `scripts/open-check.py` (code)
+
+  Open gate: every read of a file by path goes through the bounded readers (Ideil.Rt.IO.readUser,
+  readBytes, readFile, readControl: opened without blocking, a regular file only, a size cap);
+  every other place in the product's sources that opens a file for reading is named with its
+  reason, and a named site that no longer opens fails. Why not Lean: Python, not Lean: a gate over
+  plain source text that must run without a build; it reuses walk-check.py's parsers. Licence:
+  Apache-2.0. Defines `lean_sites`, `c_sites`, `scan`, `check`, `selftest`, `main`.
 
 : `scripts/walk-check.py` (code)
 

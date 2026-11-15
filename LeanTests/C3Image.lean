@@ -7,6 +7,7 @@ import IdeilGui.Loop
 import IdeilGui.Render
 import IdeilGui.Script
 import LeanTests.Support
+import LeanTests.UserFileOpen
 
 /-!
 # Image viewer tests
@@ -143,6 +144,10 @@ def run (check : Check) : IO Unit := do
     ((render (g.openQuickPick .commands) 80 24).images.isEmpty) ""
   -- 5. stub: initialState with the PNG, GUI
   let st0 ← initialState #[img / "a.png"] "" 100 30
+  check "initialState: an image tab waits for its probe, nothing read at the start"
+    ((checkingImages st0).size == 1) s!"{(checkingImages st0).map (·.2)}"
+  -- the loop's first ticks start the probe and take its answer
+  let st0 := (← LeanTests.UserFileOpen.settle { st := st0 }).st
   let st := { st0 with isGui := true, theme := Theme.gui }.ensureVisible
   check "initialState: an image tab (C3)"
     (st.cur.kind.isImage && st.message == "a.png 2×3 PNG 80 B") st.message

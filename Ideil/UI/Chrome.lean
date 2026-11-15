@@ -303,6 +303,7 @@ def statusRightParts (s : State) : Array String :=
   -- file size: `mediaPreviewStatusBar`)
   match s.cur.kind, s.pxGeom with
   | .image info, some _ =>
+    if info.checking.isSome then #["checking…"] else
     #[if s.cur.img.scalePct == 0 then "Whole Image" else s!"{s.cur.img.scalePct}%",
       s!"{info.w}x{info.h}", vsFileSize info.bytes]
   | _, _ =>

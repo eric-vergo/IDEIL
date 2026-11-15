@@ -82,10 +82,9 @@ def machOLinksSharedLean (b : ByteArray) : Bool := Id.run do
 /-- Whether the executable `exe` links the shared Lean runtime (`machOLinksSharedLean` of its
 first 64 KiB; `false` when it cannot be read). -/
 def linksSharedLean (exe : System.FilePath) : IO Bool := do
-  try
-    let b ← Ideil.Rt.IO.withFd (Ideil.Rt.IO.Fd.openRead exe) (·.readSome 65536)
-    return machOLinksSharedLean b
-  catch _ => return false
+  match ← Ideil.Rt.IO.readUser exe 65536 (truncate := true) with
+  | .ok b _ => return machOLinksSharedLean b
+  | _ => return false
 
 private builtin_initialize hostsRef : IO.Ref (Option Bool) ← IO.mkRef none
 

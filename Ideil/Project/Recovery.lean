@@ -219,17 +219,13 @@ def isCopyName (n : String) : Bool :=
   !n.startsWith "." && !n.endsWith ".tmp" && !n.endsWith ".bad"
 
 /-- The first bytes of the file `p`, up to a copy's header and the blank line after it
-(`Backup.maxHeaderBytes` and two more). -/
-def readHead (p : System.FilePath) : IO ByteArray :=
-  Ideil.Rt.IO.withFd (Ideil.Rt.IO.Fd.openRead p) fun f => do
-    let want := Ideil.UI.Backup.maxHeaderBytes + 2
-    let mut acc := ByteArray.empty
-    for _ in [0:64] do
-      if acc.size ≥ want then break
-      let chunk ← f.readSome (want - acc.size)
-      if chunk.isEmpty then break
-      acc := acc ++ chunk
-    return acc
+(`Backup.maxHeaderBytes` and two more), read by `Ideil.Rt.IO.readUser` (a regular file only,
+opened without blocking); fails for anything else. -/
+def readHead (p : System.FilePath) : IO ByteArray := do
+  match ← Ideil.Rt.IO.readUser p (Ideil.UI.Backup.maxHeaderBytes + 2) (truncate := true) with
+  | .ok b _ => return b
+  | .absent => throw <| IO.userError s!"{p}: no such file or directory"
+  | .refused r => throw <| IO.userError s!"{p} {r.text}"
 
 /-- The copy `p` read back, or the reason it is refused: a link, something that is not a regular
 file, a file larger than a copy can be, a read error, a header (`Backup.headerRoot`) or a text

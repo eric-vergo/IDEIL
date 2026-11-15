@@ -161,6 +161,7 @@ import LeanTests.U3Menus
 import LeanTests.U9Bounds
 import LeanTests.UndoSteps
 import LeanTests.UnsavedWork
+import LeanTests.UserFileOpen
 import LeanTests.V1Pixel
 import LeanTests.V2Theme
 import LeanTests.V3Chrome
@@ -439,5 +440,6 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.BannerSlots.run ck  -- the restricted-mode banner reads an imported theme's banner keys
   LeanTests.TestEntryPoints.run ck  -- every test module's run / timing is run by a gate
   LeanTests.ImageSource.run ck  -- the source line of images PILean generated
+  LeanTests.UserFileOpen.run ck  -- opening FIFOs, devices, link loops, huge files
 
 end LeanTests.StubUnits

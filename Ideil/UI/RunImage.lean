@@ -8,9 +8,12 @@ import Ideil.UI.Image
 /-!
 # Image tabs: open, zoom, keys and mouse
 
-* `openImageDoc` opens a read-only tab of kind `DocKind.image info` (buffer: one empty line, no
-  engine, no git marks); the shells probe the header first (`Image.probe?` over
-  `Ideil.Rt.IO`, `App.lean` `.openFile` and `initialState`). An unknown header opens nothing.
+* `openImageChecking` opens a read-only tab of kind `DocKind.image info` (buffer: one empty line,
+  no engine, no git marks) that shows "checking…" while the shell reads the file's header in a
+  task (`App.Files.syncImageProbes`, for a command, the command line and the session alike);
+  `imageProbedMsg` takes the answer: the picture, or the tab closes and the message line says why
+  (an unknown header, a FIFO, a device, a directory, a link loop). `openImageDoc` opens a tab from
+  a header already read (the tests).
 * The editor area (gutter and text, `area`) has a toolbar on its first row (`buttons`:
   `[Fit] [1:1] [+] [−]` and the `fit`/`150%` indicator), the status line `a.png 2×3 PNG 75 B`
   on its last row, and the image in between (`imageRect`; the GUI draws the texture there,
@@ -107,6 +110,63 @@ def openImageDoc (s : State) (path : System.FilePath) (info? : Option ImageInfo)
                   message }, #[.docSwitched]) else
       ({ s with docs := s.docs.push (imageDoc path info displayName), active := s.docs.size,
                 focus := .editor, message }, #[.docSwitched])
+
+/-- A read-only image tab for `path` whose file is still being read by the probe `id`
+(`ImageInfo.checking`): it shows "checking…" and no picture until the probe's answer. -/
+def checkingImageDoc (path : System.FilePath) (id : Nat) (displayName : String := path.toString) :
+    EditorDoc :=
+  imageDoc path { w := 0, h := 0, format := "", checking := some id } displayName
+
+/-- Open the image `path` in a read-only tab that waits for the probe `id` (`checkingImageDoc`;
+the shell starts the probe, `App.Files.syncImageProbes`), or focus the tab that has it. Nothing is
+read here: the file may be anything (a FIFO, a device, a huge file), and its answer comes back as
+`AppMsg.imageProbed` (`imageProbedMsg`). -/
+def openImageChecking (s : State) (path : System.FilePath) (id : Nat)
+    (displayName : String := path.toString) : State × Array Cmd :=
+  let name := path.fileName.getD path.toString
+  let message := s!"{name}: checking…"
+  let s := s.modifyDoc fun x => { x with undo := x.undo.breakGroup }
+  let s := (s.toGroupWith (·.doc.path == path)).1
+  match s.docs.findIdx? (·.doc.path == path) with
+  | some i => ({ s with active := i, focus := .editor }, #[.docSwitched])
+  | none =>
+    let d := checkingImageDoc path id displayName
+    if s.isSplit && s.docs.size == 1 && s.cur.isBlank then
+      ({ s with docs := #[d], active := 0, focus := .editor, message }, #[.docSwitched]) else
+    ({ s with docs := s.docs.push d, active := s.docs.size, focus := .editor, message },
+      #[.docSwitched])
+
+/-- The index in `docs` of the image tab that waits for the probe `id`. -/
+def checkingIndex (docs : Array EditorDoc) (id : Nat) : Option Nat :=
+  docs.findIdx? fun d => match d.kind with
+    | .image i => i.checking == some id
+    | _ => false
+
+/-- The answer of the image probe `id` of `path` (`AppMsg.imageProbed`). Only the tab that waits
+for that probe takes it (in either editor group); an answer for a tab that was closed, or for an
+older probe of a reopened one, is dropped. With the header's information the tab shows the picture
+(and, when it is the active tab, the message line says its size); without, the tab closes and the
+message line says why (`why`: "x.png is not a readable image", "x.png is not a regular file …"). -/
+def imageProbedMsg (s : State) (id : Nat) (path : System.FilePath) (info? : Option ImageInfo)
+    (why : String) : State × Array Cmd :=
+  let inOther := (checkingIndex s.docs id).isNone &&
+    (s.other?.any fun g => (checkingIndex g.docs id).isSome)
+  let s := if inOther then s.swapped else s
+  match checkingIndex s.docs id with
+  | none => (if inOther then s.swapped else s, #[])
+  | some i =>
+    let wasActive := i == s.active
+    let (s, cs) := match info? with
+      | some info =>
+        let d := s.docs[i]!
+        let d := { d with kind := .image { info with checking := none } }
+        let s := { s with docs := s.docs.set! i d }
+        if wasActive && !inOther then ({ s with message := imageMessage path info }, #[Cmd.redraw])
+        else (s, #[Cmd.redraw])
+      | none =>
+        let (s, cs) := s.closeTabNow i
+        (s.withMessage s!"Not opened: {why}", cs ++ #[Cmd.redraw])
+    (if inOther then s.swapped else s, cs)
 
 /-- Set the active image tab's zoom. -/
 def imageAct (s : State) (a : RunImage.Action) : State × Array Cmd :=

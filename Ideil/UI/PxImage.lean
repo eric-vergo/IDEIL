@@ -12,7 +12,8 @@ VS Code's image preview has no toolbar of its own
 actions: `screen-full` (Fit), `1:1` as a small text action (no codicon names it), `zoom-in`,
 `zoom-out`, each a 22 point action on the first row standing for its `[…]` cells (the cell rules,
 the hand pointer and the scripts' cells keep working); the scale (`fit`, `150%`) and the info row
-(`a.png 2×3 PNG 75 B`) in the UI font, dim. The picture itself is the texture (`View.images`).
+(`a.png 2×3 PNG 75 B`) in the UI font, dim; while the file is being read, `a.png checking…` in
+that row. The picture itself is the texture (`View.images`).
 
 ## References
 
@@ -74,6 +75,11 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
     out := out.push (.rect x0 yb (x1 - min x1 x0) ch bg)
     -- the source line of an image PILean generated, in the row the info row had
     if let .image info := s.cur.kind then
+      -- the file still being read: the row says so (no picture is drawn meanwhile)
+      if info.checking.isSome then
+        let t := s!"{s.doc.path.fileName.getD s.doc.path.toString} checking…"
+        out := out.push
+          (.text (x0 + 4) (yb + (ch - min ch (m.lineBox 12 400)) / 2) t 12 th.dim.fg 400)
       if let some src := info.source then
         let t := src.row
         let tw := m.widthPt 12 400 t

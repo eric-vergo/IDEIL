@@ -94,18 +94,18 @@ def run (check : Check) : IO Unit := do
   IO.FS.createDirAll (site / "Example" / "Figures")
   IO.FS.writeFile (site / "manifest.json") manifest
   IO.FS.writeBinFile (site / rel) png
-  let (info?, _) ← probeImage (site / rel)
+  let info? := (← probeImage (site / rel)).toOption
   ck "shell: a listed image is verified"
     ((info?.bind (·.source)).map (·.verdict) == some ManifestVerdict.verified) s!"{repr info?}"
   IO.FS.writeBinFile (site / rel) (setByte png (png.size - 20) 1)
-  let (info?, _) ← probeImage (site / rel)
+  let info? := (← probeImage (site / rel)).toOption
   ck "shell: a changed image is stale"
     ((info?.bind (·.source)).map (·.verdict) == some ManifestVerdict.stale)
   IO.FS.writeBinFile (tmp / "alone.png") png
-  let (info?, _) ← probeImage (tmp / "alone.png")
+  let info? := (← probeImage (tmp / "alone.png")).toOption
   ck "shell: an image without a manifest above says so"
     ((info?.bind (·.source)).map (·.verdict) == some ManifestVerdict.noManifest)
-  let (info?, _) ← probeImage "tests/fixtures/img/a.png"
+  let info? := (← probeImage "tests/fixtures/img/a.png").toOption
   ck "shell: an ordinary PNG has no record" (info?.isSome && (info?.bind (·.source)).isNone)
   IO.FS.removeDirAll tmp
   -- 3. hostile files
