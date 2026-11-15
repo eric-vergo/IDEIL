@@ -37,7 +37,8 @@ are refused together unless --mixed-displays is given (their figures are not com
     within a phase of the drag (growing or shrinking): a reversal. An edge drawn as a one-point line
     has two profile peaks side by side; it is named by the first of the run, so which of the two is
     the larger does not move it.
-(d) corners: patches of chrome pinned to the window's bottom-left (the status bar's start) and top-right
+(d) corners: patches of chrome pinned to the window's bottom-left (the activity bar's last control
+    and, when it is shown, the status bar's start, within 46 points of the left edge) and top-right
     (the title row's last controls), found again in every frame at the same distance from their corner;
     one more than 1 point away (or not found) means the content shown was drawn for another size and
     is cropped or has a strip at the far edges: the corner symptom.
@@ -51,6 +52,9 @@ are refused together unless --mixed-displays is given (their figures are not com
     than WEIGHT_SHARE of the pixels differ by over WEIGHT_DIFF levels, spread over the window (text
     drawn bolder or brighter, a colour converted differently); a caret's blink or a hover is one spot
     and does not count. The summary keeps the largest difference over edge and over flat pixels.
+A frame in which the window server lists no window of the app is the system's own transition (entering or
+leaving full screen animates a snapshot of the window before and one after): it is counted apart
+(`transition_frames`) and not measured; the frames on either side are.
 Every frame with at least one of these is affected; `affected` in the summary counts them. In the
 `web` scenario the edges inside the page (horizontal ones below the tab row, vertical ones right of
 the page's left edge) are WebKit's: its own process paints the page after the view took its new size,
@@ -376,7 +380,10 @@ def measure(rec, sheet=False):
     idx = json.load(open(os.path.join(rec, "frames.json")))
     disp = display_of(rec)
     k = int(round((disp or {}).get("scale") or idx.get("scale") or 1)) or 1
-    frames = [f for f in idx["frames"] if f.get("written", True)]
+    # a frame in which the window server lists no window of the app (wincap's `win` null) is the system's
+    # own transition, full screen's animation of two snapshots: counted apart, not measured
+    frames = [f for f in idx["frames"] if f.get("written", True) and not ("win" in f and f["win"] is None)]
+    transition = sum(1 for f in idx["frames"] if "win" in f and f["win"] is None)
     trace = parse_trace(os.path.join(rec, "trace.txt"))
     boxes = []
     for f in frames:
@@ -420,11 +427,12 @@ def measure(rec, sheet=False):
             field_of[a] = name
     if len(anchors) < 6:
         raise ValueError(f"only {len(anchors)} anchors in {fields}")
-    # the corner patches: chrome pinned to the window's bottom-left (the status bar's start) and
-    # top-right (the title row's last controls), which a frame drawn for another size, cropped or with
-    # a strip, shows away from its corner
+    # the corner patches: chrome pinned to the window's bottom-left (the activity bar's last control
+    # and the status bar's start, when it is shown; the side bar's and the editor's rows beside them
+    # are laid out from the top) and top-right (the title row's last controls), which a frame drawn
+    # for another size, cropped or with a strip, shows away from its corner
     corners = []
-    for name, region in (("bottom-left", (8, rh - 28, min(360, rw // 3), rh - 2)),
+    for name, region in (("bottom-left", (4, rh - 60, 46, rh - 4)),
                          ("top-right", (rw - 160, 4, rw - 8, 30))):
         corners += [(name, x, y) for x, y in choose_anchors(ref, rbox, region, n=4)]
     vedges = find_edges(ref, rbox, 0)
@@ -520,7 +528,7 @@ def measure(rec, sheet=False):
     page_x0 = lay0["edx"] + 12 if (lay0 and scen == "web") else None
     summary = summarise(rows, frames, sizes, first, last, scen, page_x0)
     weigh_tail(rec, frames, rows, last, summary)
-    summary.update({"corner_patches": len(corners), "rec": rec, "display": disp, "units": "points", "frames": len(frames), "anchors": len(anchors), "scenario": scen,
+    summary.update({"transition_frames": transition, "corner_patches": len(corners), "rec": rec, "display": disp, "units": "points", "frames": len(frames), "anchors": len(anchors), "scenario": scen,
                     "anchor_fields": {n: [a for a in anchors if field_of[a] == n].__len__() for n, _ in fields},
                     "edges_ref": edges, "reference_frame": frames[ri]["i"], "trace_sizes": len(trace)})
     if os.path.exists(os.path.join(rec, "drag.txt")):

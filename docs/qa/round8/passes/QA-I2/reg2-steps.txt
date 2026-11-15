@@ -1,0 +1,26 @@
+04:19:09 start
+04:19:09 fullscreen
+  -> fs: command exit 0
+13773 0 0 2560 1440
+04:19:18 fullscreen exit
+  -> fsx: command exit 0
+13773 40 40 1100 750
+ok 50 drags in 400 ms
+  -> d-after-fs: command exit 0
+04:19:31 minimise
+04:19:33 restore
+  -> restore: command exit 0
+13773 40 40 1100 750
+ok 50 drags in 400 ms
+  -> d-restored: command exit 0
+04:19:46 hide
+04:19:48 unhide
+  -> unhide: command exit 0
+ok 50 drags in 400 ms
+  -> d-unhidden: command exit 0
+04:20:02 move window
+ok 50 drags in 400 ms
+  -> d-moved: command exit 0
+04:20:08 end
+96
+       4

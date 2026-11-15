@@ -18,6 +18,7 @@ of what was found at the head named.
 | QA-TH | `91db8396` | pass with defects | QATH-01 (P2); QATH-02 (P2); QATH-03 (P2); QATH-04 (P3); QATH-05 (P3); QATH-06 (P3); QATH-07 (P3); QATH-08 (P3); QATH-09 (P3) | FX-THa, FX-THb | [PASS-QA-TH.md](PASS-QA-TH.md), [QA-TH/](QA-TH/) |
 | QA-TX | `4f24d848` | pass with defects | QATX-01 (P2); QATX-02 (P2); QATX-03 (P2); QATX-04 (P2); QATX-05 (P3); QATX-06 (P3); QATX-07 (P3) | FX-TX | [PASS-QA-TX.md](PASS-QA-TX.md), [QA-TX/](QA-TX/) |
 | QA-BN | `91db8396` | pass with defects | QABN-01 (P2); QABN-02 (P2); QABN-03 (P3); QABN-04 (P3); QABN-05 (P3); QABN-06 (P3) | FX-ACC, FX-BN | [PASS-QA-BN.md](PASS-QA-BN.md), [QA-BN/](QA-BN/) |
+| QA-I2 | `2b533d39` | pass with defects | R8-QAI2-01 (P2); R8-QAI2-02 (P2); R8-QAI2-03 (P3); R8-QAI2-04 (P3); R8-QAI2-05 (P3); R8-QAI2-06 (P3); R8-QAI2-07 (P3); R8-QAI2-08 (P3); R8-QAI2-09 (P2); R8-QAI2-10 (P2); R8-QAI2-11 (P3) | R8-I2b (01-08, 11), FX-S2 (09), R8-I3 (10) | [PASS-QA-I2.md](PASS-QA-I2.md), [QA-I2/](QA-I2/) |
 
 ## The defects
 
@@ -92,6 +93,20 @@ of what was found at the head named.
 - QA10-QABN-04 (P3): The disk-image build mounts its new volume under /Volumes (here '/Volumes/IDEiL 1'), contrary to dmg-build.sh's 'nothing is mounted under /Volumes'. Fixed by FX-BN.
 - QA10-QABN-05 (P3): Dialog body lines are cut with '…' instead of wrapped: Update's 'goes to the Trash', the identity's inputs hash, the toolchain line. Fixed by FX-BN.
 - QA10-QABN-06 (P3): A Library catalogue that is not valid UTF-8 shows an empty Library page with no error. Fixed by FX-BN.
+
+**QA-I2** (the window-resize flicker fix: real drags of every kind, profile and scenario against controls, the measure's blind spots, the hand-over, memory over a long run, regressions around the change, golden images, the quick gate):
+
+- R8-QAI2-01 (P2): While the live layer is shown, anti-aliased text and icons are drawn brighter (mid-tones +12.4 of 255), so text thickens during a drag and thins again at the hand-over. Fixed by R8-I2b.
+- R8-QAI2-02 (P2): The zoom animation (Window ▸ Zoom) shows the previous frame scaled up for about 20 frames: no live frame is drawn during it. Fixed by R8-I2b.
+- R8-QAI2-03 (P3): One slow-start drag of 244: the window snapped to its minimum width at the press and the window frame moved against the content for 11 frames. Fixed by R8-I2b.
+- R8-QAI2-04 (P3): The measure's `--aggregate` drops frames with no anchor fit, so an empty or black frame is never counted there. Fixed by R8-I2b.
+- R8-QAI2-05 (P3): The measure does not see a black or missing strip at the growing right edge below the title row. Fixed by R8-I2b.
+- R8-QAI2-06 (P3): In the `web` scenario WebKit's reflow of the page counts as `pane`, because only the page's horizontal edges are excluded. Fixed by R8-I2b.
+- R8-QAI2-07 (P3): `flicker_run.sh` plans each drag against a fixed fake frame, so left, top and top-left drags of more than about 100 pt are refused. Fixed by R8-I2b.
+- R8-QAI2-08 (P3): `mac-drive.sh edgedrag` with no on-screen window prints a shell arithmetic error before refusing the zone. Fixed by R8-I2b.
+- R8-QAI2-09 (P2): `qa.sh --quick` on main fails `doc-check` (undocumented public definitions in `LeanTests/Scaffold.lean`) and `feature-coverage` (FEATURES rows naming tests that do not exist). Fixed by FX-S2.
+- R8-QAI2-10 (P2): Golden capture on the 2x display: hidden instances that grow their window after it settled read back a framebuffer of the initial size, the rest black. Fixed by R8-I3.
+- R8-QAI2-11 (P3): The side bar's Outline section header jumps back by one row every 45 pt of height during a vertical resize (app layout, the same with the control). Fixed by R8-I2b.
 
 ## The acceptance runs
 

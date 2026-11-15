@@ -1,0 +1,5 @@
+      layer _NSOpenGLViewBackingLayer bounds={{0, 0}, {1100, 750}} gravity=resize needsDisplayOnBoundsChange=0 contents=NSCGLSurface scale=2.0 opaque=1 async=0
+        layer CALayer bounds={{0, 0}, {1100, 750}} gravity=topLeft needsDisplayOnBoundsChange=0 contents=none scale=2.0 opaque=1 async=0
+    view GLFWContentView frame={{0, 0}, {1100, 750}} autoresizing=0x0 subviewsResize=1 wantsLayer=0 layer=_NSOpenGLViewBackingLayer placement=0 redrawPolicy=2 wantsUpdateLayer=1 opaque=1 preservesContent=0 inLiveResize=0 bestResGL=1
+      layer _NSOpenGLViewBackingLayer bounds={{0, 0}, {1100, 750}} gravity=resize needsDisplayOnBoundsChange=0 contents=NSCGLSurface scale=2.0 opaque=1 async=0
+        layer CALayer bounds={{0, 0}, {1100, 750}} gravity=topLeft needsDisplayOnBoundsChange=0 contents=none scale=2.0 opaque=1 async=0

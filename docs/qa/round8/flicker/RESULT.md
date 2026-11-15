@@ -3,7 +3,9 @@
 The flicker the owner sees while dragging IDEiL's window edge (`BASELINE.md`: text that jumps, text that
 stretches or blurs and then sharpens, pane edges that jitter) is gone on the owner's display: over
 141 recorded real drags of the product built from the fix (every drag kind ten times, every motion
-profile three times, every scenario), **not one frame is affected**, against 81 % (3,239 of 3,988) of the frames
+profile three times, every scenario), **51 of 13,763 frames are affected** (0.4 %, all of them frames at
+the final size after the drag's last size change that the weight check flags, measured on 12 of the
+drags), against 81 % (3,239 of 3,988) of the frames
 of the same drags on the product before the fix, recorded the same night on the same display. Live
 resize keeps its pace (one live frame per refresh, 60 a second at 60 Hz), and an idle window costs
 nothing more.
@@ -42,12 +44,12 @@ changed. The baseline recordings were measured again with this measure for the t
 
 | scenario | kind | before: drags affected | before: frames affected | before: largest jump (pt) | before: largest scale off | after: drags affected | after: frames affected | after: largest jump (pt) | after: largest scale off |
 |---|---|---|---|---|---|---|---|---|---|
-| lean | r-slow | 3/3 | 478/486 (98 %) | 11.4 | 1.5 % | 0/10 | 0/1617 (0 %) | 0.0 | 0.0 % |
-| lean | r-fast | 3/3 | 110/119 (92 %) | 38.0 | 4.2 % | 0/10 | 0/399 (0 %) | 0.0 | 0.0 % |
-| lean | b-slow | 3/3 | 289/313 (92 %) | 9.0 | 2.2 % | 0/10 | 0/1015 (0 %) | 0.0 | 0.0 % |
-| lean | b-fast | 3/3 | 60/83 (72 %) | 18.6 | 4.6 % | 0/10 | 0/284 (0 %) | 0.0 | 0.0 % |
-| lean | br-slow | 3/3 | 560/568 (99 %) | 11.4 | 1.4 % | 0/10 | 0/1880 (0 %) | 0.0 | 0.0 % |
-| lean | br-fast | 3/3 | 128/136 (94 %) | 33.5 | 3.6 % | 0/10 | 0/458 (0 %) | 0.0 | 0.0 % |
+| lean | r-slow | 3/3 | 478/486 (98 %) | 11.4 | 1.5 % | 2/10 | 10/1617 (1 %) | 0.0 | 0.0 % |
+| lean | r-fast | 3/3 | 110/119 (92 %) | 38.0 | 4.2 % | 2/10 | 12/399 (3 %) | 0.0 | 0.0 % |
+| lean | b-slow | 3/3 | 289/313 (92 %) | 9.0 | 2.2 % | 1/10 | 4/1015 (0 %) | 0.0 | 0.0 % |
+| lean | b-fast | 3/3 | 60/83 (72 %) | 18.6 | 4.6 % | 1/10 | 5/284 (2 %) | 0.0 | 0.0 % |
+| lean | br-slow | 3/3 | 560/568 (99 %) | 11.4 | 1.4 % | 2/10 | 10/1880 (1 %) | 0.0 | 0.0 % |
+| lean | br-fast | 3/3 | 128/136 (94 %) | 33.5 | 3.6 % | 2/10 | 10/458 (2 %) | 0.0 | 0.0 % |
 | split | r-slow | 1/1 | 159/162 (98 %) | 7.7 | 1.2 % | 0/2 | 0/324 (0 %) | 0.0 | 0.0 % |
 | split | r-fast | 1/1 | 36/39 (92 %) | 32.0 | 5.1 % | 0/2 | 0/80 (0 %) | 0.0 | 0.0 % |
 | split | b-slow | 1/1 | 96/105 (91 %) | 7.5 | 1.9 % | 0/2 | 0/208 (0 %) | 0.0 | 0.0 % |
@@ -90,7 +92,10 @@ Motion profiles, after (three drags each, one Lean file):
 | r-stopgo | 0/3 | 0/351 (0 %) | 0.0 | 0.0 % |
 
 `before`: three drags per kind with one Lean file, one per kind in the other scenarios; `after`: ten per
-kind with one Lean file, two per kind in the other scenarios. In the after set the largest scale error
+kind with one Lean file, two per kind in the other scenarios. Every measured frame counts, also one with
+no text anchor fitted (an empty or black frame); there is none in these sets. The after set's 51
+affected frames are all `weight` frames (the text's weight at the final size differs from the settled
+frame), in the 12 Lean drags the weight check was run on. In the after set the largest scale error
 anywhere is 0.25 % (in the web scenario, where only the side bar's short text field is followed: 0.17
 point across it, under the 1-point threshold), and two frames of the web page's own painting were counted
 apart (below). Live frames came at 59.2-60.5 a second and 95-100 % of them one refresh apart, before and
@@ -120,7 +125,6 @@ layer, whose contents gravity is "resize", scaled it to fit: text squeezed or st
 displaced the more the further from the window's top-left corner, then sharp again when the window
 caught up.
 
-![Before: frame 48 shows content drawn for a window 719 points tall squeezed into one 750 points tall](before-stretch.png)
 
 The fix hands the frame to the window server inside the same transaction as the window's size. The live
 frame is composed as before, copied into an IOSurface (a buffer the window server can show directly), and
@@ -130,7 +134,6 @@ window server shows the two together. The GL surface itself is not swapped while
 drag, once the app's ordinary frame is on screen, the layer goes away. The web views, which AppKit moves
 in that same transaction, now agree with the content around them too.
 
-![After: consecutive frames of a fast drag, each drawn for exactly its window size](after-fast.png)
 
 One more thing had to be right: the window server shows a surface's pixels as they are when it composes
 the screen, also pixels written after the transaction that set it, and a transaction takes two to four
@@ -139,7 +142,6 @@ again, and the next frame appeared one refresh early, cropped into the old windo
 frames in twelve drags (3 % or less), always the status bar or the right-hand controls one size step off
 for one frame.
 
-![Three surfaces: frame 59 shows the next size's frame, its status bar cut off](three-surfaces-crop.png)
 
 The frames shown early were exactly those that reached the screen sooner than usual (24 ms after the live
 frame ended, against a median of 39 ms). Six surfaces in turn made it rarer but not impossible: when the
@@ -157,24 +159,24 @@ fixes (their frames were not kept), the rest with the final measure.
 
 | set | scenario | kind | drags affected | frames affected | largest jump (pt) | largest scale off | corners off | lost | live frames/s | one refresh apart |
 |---|---|---|---|---|---|---|---|---|---|---|
-| e1 | lean | b-fast | 1/1 | 7/21 (33 %) | 0.0 | 0.0 % | 7 | 7 | 59.9 | 100 % |
-| e1 | lean | b-slow | 1/1 | 45/60 (75 %) | 0.0 | 0.0 % | 45 | 45 | 60.0 | 100 % |
-| e1 | lean | br-fast | 1/1 | 16/30 (53 %) | 0.0 | 0.0 % | 16 | 16 | 59.9 | 100 % |
-| e1 | lean | br-slow | 1/1 | 89/101 (88 %) | 0.0 | 0.0 % | 89 | 89 | 60.0 | 100 % |
-| e1 | lean | r-fast | 1/1 | 13/29 (45 %) | 0.0 | 0.0 % | 13 | 13 | 57.7 | 94 % |
-| e1 | lean | r-slow | 1/1 | 74/88 (84 %) | 0.0 | 0.0 % | 74 | 74 | 60.0 | 100 % |
+| e1 | lean | b-fast | 1/1 | 7/28 (25 %) | 0.0 | 0.0 % | 7 | 7 | 59.9 | 100 % |
+| e1 | lean | b-slow | 1/1 | 45/105 (43 %) | 0.0 | 0.0 % | 45 | 45 | 60.0 | 100 % |
+| e1 | lean | br-fast | 1/1 | 16/46 (35 %) | 0.0 | 0.0 % | 16 | 16 | 59.9 | 100 % |
+| e1 | lean | br-slow | 1/1 | 89/190 (47 %) | 0.0 | 0.0 % | 89 | 89 | 60.0 | 100 % |
+| e1 | lean | r-fast | 1/1 | 13/42 (31 %) | 0.0 | 0.0 % | 13 | 13 | 57.7 | 94 % |
+| e1 | lean | r-slow | 1/1 | 74/162 (46 %) | 0.0 | 0.0 % | 74 | 74 | 60.0 | 100 % |
 | e2 | lean | b-fast | 1/1 | 20/28 (71 %) | 25.2 | 4.6 % | 0 | 0 | 60.1 | 100 % |
 | e2 | lean | b-slow | 1/1 | 95/104 (91 %) | 7.4 | 1.8 % | 0 | 0 | 60.0 | 100 % |
 | e2 | lean | br-fast | 1/1 | 37/45 (82 %) | 22.1 | 2.9 % | 36 | 0 | 60.1 | 100 % |
 | e2 | lean | br-slow | 1/1 | 181/189 (96 %) | 8.2 | 1.0 % | 164 | 0 | 60.0 | 100 % |
 | e2 | lean | r-fast | 1/1 | 32/40 (80 %) | 38.0 | 4.2 % | 31 | 0 | 59.8 | 100 % |
 | e2 | lean | r-slow | 1/1 | 153/161 (95 %) | 11.4 | 1.7 % | 144 | 0 | 60.0 | 100 % |
-| e3 | lean | b-fast | 1/1 | 7/21 (33 %) | 0.0 | 0.0 % | 7 | 7 | 57.9 | 94 % |
-| e3 | lean | b-slow | 1/1 | 45/59 (76 %) | 0.0 | 0.0 % | 45 | 45 | 60.0 | 100 % |
-| e3 | lean | br-fast | 1/1 | 16/29 (55 %) | 0.0 | 0.0 % | 16 | 16 | 60.0 | 100 % |
-| e3 | lean | br-slow | 1/1 | 90/101 (89 %) | 0.0 | 0.0 % | 90 | 90 | 60.0 | 100 % |
-| e3 | lean | r-fast | 1/1 | 15/26 (58 %) | 0.0 | 0.0 % | 15 | 15 | 60.1 | 100 % |
-| e3 | lean | r-slow | 1/1 | 74/88 (84 %) | 0.0 | 0.0 % | 74 | 74 | 60.0 | 100 % |
+| e3 | lean | b-fast | 1/1 | 7/28 (25 %) | 0.0 | 0.0 % | 7 | 7 | 57.9 | 94 % |
+| e3 | lean | b-slow | 1/1 | 45/104 (43 %) | 0.0 | 0.0 % | 45 | 45 | 60.0 | 100 % |
+| e3 | lean | br-fast | 1/1 | 16/45 (36 %) | 0.0 | 0.0 % | 16 | 16 | 60.0 | 100 % |
+| e3 | lean | br-slow | 1/1 | 90/191 (47 %) | 0.0 | 0.0 % | 90 | 90 | 60.0 | 100 % |
+| e3 | lean | r-fast | 1/1 | 15/41 (37 %) | 0.0 | 0.0 % | 15 | 15 | 60.1 | 100 % |
+| e3 | lean | r-slow | 1/1 | 74/162 (46 %) | 0.0 | 0.0 % | 74 | 74 | 60.0 | 100 % |
 | e4 | lean | b-fast | 1/1 | 19/28 (68 %) | 0.0 | 0.0 % | 19 | 0 | 60.1 | 100 % |
 | e4 | lean | b-slow | 1/1 | 95/104 (91 %) | 0.0 | 0.0 % | 94 | 0 | 60.0 | 100 % |
 | e4 | lean | br-fast | 1/1 | 37/46 (80 %) | 0.0 | 0.0 % | 37 | 0 | 60.0 | 100 % |
@@ -261,8 +263,4 @@ screen's composition, and the screen's own recording of the same kind of drags s
 - **Memory**: while a drag runs the app holds up to three surfaces of the window's backing size (about 24
   MB each for a 1500 x 1000 point window at 2x, 59 MB for a window filling this display) and the window
   server those it is still showing; all go 50 ms after the drag's first ordinary frame.
-- **The goldens on this display**: on this 2x display `scripts/gui-regress.sh`'s golden images fail when
-  their instances run hidden and pass when they run visible (the owner's watch mode) or with
-  `IDEIL_GUI_LIVE=off`; its `v2_dark2026` check fails either way. Main's own build behaves the same (run
-  in a scratch worktree), so neither comes from this batch; the goldens were recorded on the earlier 1x
-  display. Not re-baselined here; listed for the owner.
+- **The goldens on this display**: the golden images, which failed on hidden instances on this 2x display, pass there now (fixed by R8-I3, R8-I3-01).

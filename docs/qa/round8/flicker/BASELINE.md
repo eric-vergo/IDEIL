@@ -38,10 +38,10 @@ slow corner drag's frames on the 5K display.
 **Text stretches or blurs, then sharpens.** In the affected frames the whole content is a scaled copy:
 the frame drawn for one window size is shown in a window frame of another, so the text is squeezed or
 stretched (by 1-30 %) and resampled (its sharpness drops to 0.73-0.95 of the frame at rest), then the next
-frame that matches is sharp again. The sheets show it:
-[`sheet-b-fast.png`](sheet-b-fast.png) (frames 57-58: the frame drawn for a window 988 pt tall shown in
-one 810 pt tall, the text lines 16 % closer; frame 59 back), [`sheet-br-slow.png`](sheet-br-slow.png),
-[`sheet-r-fast.png`](sheet-r-fast.png). Each sheet is a timeline (text movement at the far end of the
+frame that matches is sharp again. The contact sheets (kept with the recordings, not in the repository: images under `docs/qa` stay out of it) show it:
+the contact sheet of sheet-b-fast (frames 57-58: the frame drawn for a window 988 pt tall shown in
+one 810 pt tall, the text lines 16 % closer; frame 59 back), the contact sheet of sheet-br-slow,
+the contact sheet of sheet-r-fast. Each sheet is a timeline (text movement at the far end of the
 anchor field, scale deviation x 1000, sharpness) and the worst frames between their neighbours, the
 anchor's place at rest marked in red.
 

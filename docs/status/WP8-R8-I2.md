@@ -45,8 +45,8 @@ main merged), figures `/tmp/r8-i2-figs`.
 - The feel set's `wheel-stream` and `resize-c5` at 60 Hz (hidden): 60.2 frames/s scrolling, all one
   refresh apart.
 - The batch gate (`/tmp/R8-I2-gate`, main `05aec955` merged): every step ok except test-9
-  (`gui-regress.sh`): `v2_dark2026` fails, as on main's own build on this display; the goldens passed
-  (watched). `BATCH GATE FAIL` for that row only.
+  (`gui-regress.sh`): `v2_dark2026` failed, as on main's own build on this display, since fixed by R8-I3
+  (R8-I3-01): it passes hidden; the goldens passed (watched). `BATCH GATE FAIL` for that row only.
 
 ## Not run
 
@@ -54,9 +54,8 @@ main merged), figures `/tmp/r8-i2-figs`.
   scale; moving between spaces (needs a system key); the title-bar double-click by real input (a
   pid-posted double click does not reach the title row; the in-process check covers the title press).
 - Parity's full run (`scripts/parity.sh`); only the feel set's `wheel-stream` and `resize-c5`.
-- On this 2x display the goldens fail on hidden instances and pass visible (watch mode) or with
-  `IDEIL_GUI_LIVE=off`, and `v2_dark2026` fails either way, with main's own build too (checked in a
-  scratch worktree): not re-baselined, listed for the owner.
+- On this 2x display the goldens failed on hidden instances, and `v2_dark2026` failed either way, with
+  main's own build too; fixed since by R8-I3 (R8-I3-01): the goldens pass hidden on this display.
 
 ## Defaults taken, with their alternatives
 
