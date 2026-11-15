@@ -34,6 +34,8 @@ tag := "api-Ideil.UI.TexMath-types"
 
 {apiDecl Ideil.UI.TexMath.Entry}
 
+{apiDecl Ideil.UI.TexMath.ProjectMacros}
+
 # Definitions
 %%%
 tag := "api-Ideil.UI.TexMath-defs"

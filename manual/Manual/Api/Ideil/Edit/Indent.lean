@@ -36,7 +36,13 @@ tag := "api-Ideil.Edit.Indent-defs"
 
 {apiDecl Ideil.Edit.Indent.openers}
 
+{apiDecl Ideil.Edit.Indent.identChar}
+
+{apiDecl Ideil.Edit.Indent.sliceOpensBlock}
+
 {apiDecl Ideil.Edit.Indent.opensBlock}
+
+{apiDecl Ideil.Edit.Indent.indentAfter}
 
 {apiDecl Ideil.Edit.Indent.newlineIndent}
 
