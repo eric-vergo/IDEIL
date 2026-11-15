@@ -1,0 +1,22 @@
+gui-smoke: t1b_holes                ok          7.4 s  /tmp/qa8-smoke/logs/t1b_holes.log
+gui-smoke: t1b_recover              ok          4.2 s  /tmp/qa8-smoke/logs/t1b_recover.log
+gui-smoke: t1b_trust                ok         20.5 s  /tmp/qa8-smoke/logs/t1b_trust.log
+gui-smoke: t1b_recover-off          ok          4.2 s  /tmp/qa8-smoke/logs/t1b_recover-off.log
+gui-smoke: t1b_recover-nohome       ok          4.3 s  /tmp/qa8-smoke/logs/t1b_recover-nohome.log
+gui-smoke: t1b_hotexit              ok          4.3 s  /tmp/qa8-smoke/logs/t1b_hotexit.log
+gui-smoke: t1b_hotexit-quit         ok          7.2 s  /tmp/qa8-smoke/logs/t1b_hotexit-quit.log
+gui-smoke: t1b_bidi                 ok          1.5 s  /tmp/qa8-smoke/logs/t1b_bidi.log
+gui-smoke: t1b_books                ok          7.7 s  /tmp/qa8-smoke/logs/t1b_books.log
+gui-smoke: t1b_library              ok          8.1 s  /tmp/qa8-smoke/logs/t1b_library.log
+gui-smoke: t1b_launch-elan          ok         51.8 s  /tmp/qa8-smoke/logs/t1b_launch-elan.log
+gui-smoke: t1b_scaffold             ok        204.8 s  /tmp/qa8-smoke/logs/t1b_scaffold.log
+gui-smoke: 98 jobs, 0 failed, 294.0 s on 8 worker(s)
+gui-smoke: no WebKit data under ~/Library (QA8-109); t1b: flow:expects/seconds t1b_web_flow:36/10s f2_web_lean_mouse:10/4s f2_web_gesture:15/4s t1b_web_gate:11/7s gate:opens=3 t1b_web_mailto:7/4s t1b_
+gui-smoke: PASS (exit 0; window shots /tmp/qa8-smoke/qa_smoke_palette.png /tmp/qa8-smoke/qa_smoke.png /tmp/qa8-smoke/quickpick_mouse_open.png /tmp/qa8-smoke/quickpick_mouse_palette.png /tmp/qa8-smoke/
+smoke exit 0
+
+t1b: PASS (flow:expects/seconds t1b_web_figures:47/9s)
+t1b exit 0
+t1b docs (T1B_BOOKS=/tmp/lb2-books/site): PASS (t1b_docs_sites:23/9s)
+tests/gui/live_present_check.sh (hidden): layer OK, swap OK, zoom OK, PASS
+pty: 145_smart_case_greek, 147_search_on_type, 148_status_bar_hidden, 149_panel_header_menu, blueprint_create_from_code: OK

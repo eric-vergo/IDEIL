@@ -1,0 +1,18 @@
+# QA-R8 temporary: a kernel-rejected file's mark once another tab is active (terminal UI)
+write $TMP/proj/lean-toolchain leanprover/lean4:v4.35.0\n
+write $TMP/proj/C.lean theorem c : 1 = 1 := rfl\n
+write $TMP/proj/K.lean import Lean\nopen Lean Elab Command in\nset_option debug.skipKernelTC true in\nrun_cmd liftCoreM do\n  addDecl <| .thmDecl { name := `sneaky, levelParams := [], type := mkConst ``False, value := mkConst ``True.intro }\ntheorem false_holds : False := sneaky\n
+env IDEIL_ENGINE=supervised
+timeout 120
+open $TMP/proj/C.lean 140x30
+expect supervised ✓
+type <F1>View: Toggle Status Bar Visibility<Enter>
+type <C-p>K.lean
+expect K.lean
+type <Enter>
+expect K✗
+type <C-p>C.lean
+expect C.lean
+type <Enter>
+expect C\.lean.*✓
+expect K\.lean *K✗

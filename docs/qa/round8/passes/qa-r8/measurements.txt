@@ -1,0 +1,20 @@
+# Measurements (hidden instances of the test bundle, built from a97c7dce; display: the owner's 2560x1440 pt at 2x, not used except the real-input window)
+## idle CPU, a restored session of 42 tabs (40 small Lean files, a 2,000,011-character line, one unsaved buffer), 50 s inside an 'idle' step
+app CPU time 2.49 s -> 2.69 s (0.20 s in 50 s, 0.4 %), engine 0.42 -> 0.47 s; RSS 271-272 MB; load average during: 7.8-9.7
+9   0:02.46 271840  24.6 0:00.42 ideil-engine-rt 
+10   0:02.48 271920   0.6 0:00.42 ideil-engine-rt 
+11   0:02.49 271920   0.1 0:00.42 ideil-engine-rt 
+12   0:02.49 271920   0.2 0:00.42 ideil-engine-rt 
+13   0:02.50 271936   0.2 0:00.42 ideil-engine-rt 
+41   0:02.61 271648   0.1 0:00.45 ideil-engine-rt 
+42   0:02.62 271648   0.1 0:00.45 ideil-engine-rt 
+43   0:02.62 271648   0.2 0:00.45 ideil-engine-rt 
+61   0:02.69 271680   0.1 0:00.47 ideil-engine-rt 
+62   0:02.70 271680   0.2 0:00.47 ideil-engine-rt 
+63   0:02.70 271680   0.3 0:00.47 ideil-engine-rt 
+## frame times while Find in Files searches PNT (/tmp/pnt7-qa8) as you type, IDEIL_GUI_TRACE=1
+310 frames after the first three: median 16.4 ms, p95 16.5 ms, max 16.6 ms (te - t0, vsync-paced); load average 4.2-5.2
+## search-as-you-type debounce: query typed at once, probes at +50/+150/+250/+350/+550 ms: idle, idle, idle, running, running (starts between 250 and 350 ms)
+## search: 'ZetaInvBound' 8 matches, 'riemannZeta_ne_zero' 54 matches; grep -r over the same tree (excluding .lake, .git): 8 and 54
+## priority of a build started by hand (Lean > Build Project), ps -o pri,nice every second, 14 samples: lake 31/0, lean 31/0, ideil-engine-rt 37/0
+## memory: undo sessions on the 500,001-line file 489-546 MB peak per run; 900-op session 327 -> 550 MB; 2,000,011-character line 358-363 MB
