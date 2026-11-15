@@ -64,6 +64,10 @@ tag := "api-Ideil.UI.PxScroll-defs"
 
 {apiDecl Ideil.UI.PxScroll.Overlay.ofCode?}
 
+{apiDecl Ideil.UI.PxScroll.OverlaySlider.ofList}
+
+{apiDecl Ideil.UI.PxScroll.OverlaySlider.model}
+
 {apiDecl Ideil.UI.PxScroll.overlaySliders}
 
 {apiDecl Ideil.UI.PxScroll.setOverlay}

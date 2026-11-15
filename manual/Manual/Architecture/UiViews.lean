@@ -394,7 +394,9 @@ by the visible fraction. A press on the thumb starts a drag; a press above or be
 that the thumb is centred on it and starts a drag there ({name}`Ideil.UI.Scrollbar.jump`, VS Code's
 default). The pixel chrome draws VS Code's overlay sliders over these cells and moves them by points
 ({ref "arch-ui-pane-scroll"}[Pixel Scrolling in the Panes and Lists]); the terminal's cell events
-keep these cell rules.
+keep these cell rules. The quick pick, the Library page and the theme designer's list draw their
+slider in points with one shared model ({name}`Ideil.UI.ListSlider`), which VS Code's lists have
+too, and which the pointer drags like the panes' sliders.
 
 # Testing
 %%%

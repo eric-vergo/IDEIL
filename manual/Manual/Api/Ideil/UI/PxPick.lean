@@ -42,6 +42,8 @@ tag := "api-Ideil.UI.PxPick-defs"
 
 {apiDecl Ideil.UI.PxPick.inputH}
 
+{apiDecl Ideil.UI.PxPick.Geo.slider?}
+
 {apiDecl Ideil.UI.PxPick.ownTitle}
 
 {apiDecl Ideil.UI.PxPick.geo?}

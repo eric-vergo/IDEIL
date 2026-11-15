@@ -79,6 +79,8 @@ tag := "api-Ideil.UI.PxIcons-defs"
 
 {apiDecl Ideil.UI.PxIcons.sliderFadeMs}
 
+{apiDecl Ideil.UI.PxIcons.sliderAlpha}
+
 {apiDecl Ideil.UI.PxIcons.sliderUnblend}
 
 {apiDecl Ideil.UI.PxIcons.cpPaint}
