@@ -24,6 +24,11 @@ require ideil from ".."
 -- the theorems about IDEiL's code, for the chapter "Proved Properties" (built by the docs, never
 -- by the app)
 require «ideil-proofs» from "../proofs"
+-- the figures: PILean's adapter for Verso's Manual genre (the directive `figure`, the figures
+-- page, the generator wrapper), in the folder `verso/manual` of PILean at the revision the root
+-- pins PILean at
+require «pilean-verso-manual» from git "https://github.com/eric-vergo/PILean.git" @
+  "165bf564d0239b4c139f512bcc60c4c0023261b0" / "verso/manual"
 
 lean_lib Manual where
   roots := #[`Manual]
