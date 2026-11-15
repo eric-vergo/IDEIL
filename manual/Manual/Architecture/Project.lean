@@ -216,7 +216,8 @@ its reason ({name}`Ideil.Rt.IO.UserRefusal`), which {name}`Ideil.Core.Document.l
 tab's load error. An image tab reads its file in a task: {name}`Ideil.UI.syncImageProbes` (once a
 tick) starts {name}`Ideil.UI.probeImage` for each tab that waits ({name}`Ideil.UI.ImageInfo` with
 `checking`) and stops the task of a tab that closed, and {name}`Ideil.UI.State.imageProbedMsg`
-takes only the answer of the probe its tab waits for. `scripts/open-check.py` (the `open` stage)
+takes only the answer of the probe its tab waits for. {file}`scripts/open-check.py` (the `open`
+stage)
 names every other open of a file for reading and fails on a new one.
 
 {api}`Ideil.Project.Tree` lists directories for the sidebar, walks the workspace for quick open
