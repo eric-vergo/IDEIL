@@ -667,3 +667,5 @@ pending	Library Remove names the book's open tabs	library
 # CL2 begin
 pending	The engine item after a tab switch	engine-status
 # CL2 end
+pending	Find in Files searches as you type	find-in-files
+pending	Go to Symbol in Workspace asks 200 ms	workspace-symbols
