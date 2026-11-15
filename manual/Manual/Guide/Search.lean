@@ -179,8 +179,8 @@ the list. {kbd}[Enter] searches at once and closes the box; Replace in Files nev
 itself. The search covers every text file of the folder and shows the results in the panel's
 *Search* tab, one group per file with the number of matches, each match with its line (on a very
 long line, about 30 characters before the match and 250 after it). A click on a match (or
-{kbd}[Enter] on it) opens the file there; a click on a row of a list you scrolled with the wheel selects it without
-moving the list.
+{kbd}[Enter] on it) opens the file there; a click on a row of a list you scrolled with the wheel
+selects it without moving the list.
 
 :::shot "search-files" "The Search tab of the panel listing two matches of omega in Lemmas.lean"
 Find in Files: the matches of `omega`, grouped by file.
