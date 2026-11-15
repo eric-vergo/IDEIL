@@ -106,6 +106,16 @@ private def manifest (check : Check) : IO Unit := do
     (has md "$a < b$" && has md "*so*" && has md "$$x^2$$" && has md "[here](https://x.org/a)" &&
       has md "there" && !has md "javascript" && !has md "alert(2)" && has md "`Nat`" &&
       has md "\\& λ" && has md "- one") md
+  let static := "<p>Hence <span class=\"bp_math inline bp_math_static\" \
+    data-bp-math-rendered=\"1\"><svg aria-hidden=\"true\"><title>q_k \\equiv 1</title>\
+    <path d=\"M0 0\"/></svg><math class=\"bp_math_mathml\"><mi>q</mi><annotation>q_k\
+    </annotation></math><span class=\"bp_math_source\" aria-hidden=\"true\">$q_k \\equiv 1$\
+    </span></span> and <span class=\"bp_math display bp_math_static\"><svg></svg>\
+    <span class=\"bp_math_source\" aria-hidden=\"true\">\\[a &lt; b\\]</span></span>.</p>"
+  let smd := CodeSiteStatements.htmlToMarkdown static
+  check "statements manifest: formulas typeset when the site was built, by their source"
+    (has smd "$q_k \\equiv 1$" && has smd "$$a < b$$" && !has smd "M0 0" && !has smd "<mi>" &&
+      !has smd "\\$" && !has smd "q_k\n") smd
   let m := "{\"previews\":[{\"facet\":\"statement\",\"kind\":\"lemma\",\"key\":\"n--statement\",\
     \"label\":\"n\",\"codeOnlyPreview\":false,\"codeData\":{\"externalDecls\":[{\"canonical\":\
     \"A.b\"}]}},{\"facet\":\"proof\",\"kind\":\"lemma\",\"key\":\"n--proof\",\"label\":\"n\"},\
