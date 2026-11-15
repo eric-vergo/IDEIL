@@ -25,7 +25,7 @@ def run (check : Check) : IO Unit := do
   let r ← Ideil.Rt.Proc.sample me
   check "sample: this process's memory and CPU time are read" (r.any (·.1 > 0)) s!"{r}"
   -- a child that ended and was reaped: its pid names no process
-  let c ← Ideil.Rt.IO.spawn { cmd := "/usr/bin/true" }
+  let c ← Ideil.Rt.IO.spawnUngated { cmd := "/usr/bin/true" }
   let pid := c.pid.toNat
   discard <| c.wait
   if System.Platform.isOSX then
@@ -34,7 +34,7 @@ def run (check : Check) : IO Unit := do
       (raw == UInt64.ofNat (2 ^ 64 - 2)) s!"{raw}"
   check "sample: a process that is gone has no sample" ((← Ideil.Rt.Proc.sample pid).isNone) ""
   -- a child with two grandchildren, ended as a replaced session is
-  let p ← Ideil.Rt.IO.spawn
+  let p ← Ideil.Rt.IO.spawnUngated
     { cmd := "/bin/sh", args := #["-c", "/bin/sleep 60 & /bin/sleep 60 & wait"] }
   let mut kids : Array Nat := #[]
   for _ in [0:100] do

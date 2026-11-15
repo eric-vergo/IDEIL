@@ -8,10 +8,10 @@ import LeanTests.Support.Check
 /-!
 # What a spawned child gets, and what a failed spawn leaves behind
 
-Checks of `Ideil.Rt.IO.spawn` that need a process of their own: the unit suite runs itself again
-as a *probe* (`IDEIL_SPAWN_PROBE` set; `probe?` runs it and the suite's `main` returns its exit
-code), started through `/bin/sh` so that the probe begins with a descriptor or a limit the check
-chose:
+Checks of `Ideil.Rt.IO.spawnUngated` that need a process of their own: the unit suite runs itself
+again as a *probe* (`IDEIL_SPAWN_PROBE` set; `probe?` runs it and the suite's `main` returns
+its exit code), started through `/bin/sh` so that the probe begins with a descriptor or a limit
+the check chose:
 
 * **inherited descriptor**: the probe holds descriptor 9 without close-on-exec (the shell's
   `exec 9<`), as a process does for a system library's files (Metal's shader cache in the GUI) or a
@@ -40,7 +40,7 @@ private def check (r : IO.Ref Result) (name : String) (ok : Bool) (detail : Stri
 
 /-- The pids, as text, of the processes in process group `g` (`ps`; empty when none is left). -/
 def groupPids (g : Nat) : IO (Array String) := do
-  let some o ← run { cmd := "/bin/ps", args := #["-A", "-o", "pid=,pgid="] } (some 5000)
+  let some o ← runUngated { cmd := "/bin/ps", args := #["-A", "-o", "pid=,pgid="] } (some 5000)
     | return #[]
   return (o.stdout.splitOn "\n").toArray.filterMap fun l =>
     match (l.splitOn " ").filter (!·.isEmpty) with
@@ -49,7 +49,7 @@ def groupPids (g : Nat) : IO (Array String) := do
 
 /-- `ps -o <field>= -p <pid>`, trimmed (empty when the process is gone). -/
 def psField (field : String) (pid : Nat) : IO String := do
-  let some o ← run { cmd := "/bin/ps", args := #["-o", s!"{field}=", "-p", toString pid] }
+  let some o ← runUngated { cmd := "/bin/ps", args := #["-o", s!"{field}=", "-p", toString pid] }
       (some 5000) | return ""
   return o.stdout.trimAscii.toString
 
@@ -65,15 +65,18 @@ def probe (what : String) : IO UInt32 := do
   | "inherited" =>
     -- descriptor 9 is open here without close-on-exec; the child must not have it
     let open9 ← try discard <| sysFstat 9; pure true catch _ => pure false
-    let o ← run { cmd := "/bin/sh", args := #["-c", "[ -e /dev/fd/9 ] && echo leak || echo none"] }
+    let o ← runUngated
+      { cmd := "/bin/sh", args := #["-c", "[ -e /dev/fd/9 ] && echo leak || echo none"] }
     let child := (o.map (·.stdout.trimAscii.toString)).getD "?"
     IO.println s!"fd9 {if open9 then "open" else "closed"} child {child}"
   | "streams" =>
-    let c ← spawn { cmd := "/bin/sh", args := #["-c", "read x; echo \"out $x\"; echo err >&2"],
+    let c ← spawnUngated
+      { cmd := "/bin/sh", args := #["-c", "read x; echo \"out $x\"; echo err >&2"],
                     stdin := .inherit, stdout := .inherit, stderr := .inherit }
     discard c.wait
   | "group" =>
-    let c ← spawn { cmd := "/bin/sh", args := #["-c", "/bin/sleep 30 & /bin/sleep 31 & wait"],
+    let c ← spawnUngated
+      { cmd := "/bin/sh", args := #["-c", "/bin/sleep 30 & /bin/sleep 31 & wait"],
                     stdout := .null, stderr := .null, ownGroup := true }
     IO.println s!"guard {c.guard?.getD 0} child {c.pid}"
     (← IO.getStdout).flush
@@ -84,7 +87,8 @@ def probe (what : String) : IO UInt32 := do
     let held ← fill
     for f in held.extract 0 k do f.close
     let err ← try
-        discard <| spawn { cmd := "/bin/true", stdin := .piped, stdout := .piped, stderr := .piped }
+        discard <| spawnUngated
+          { cmd := "/bin/true", stdin := .piped, stdout := .piped, stderr := .piped }
         pure "spawned"
       catch e => pure (toString e)
     let after ← fill
@@ -101,7 +105,8 @@ def probe? : IO (Option UInt32) := do
 `input` on its standard input; what it printed on stdout and stderr. -/
 private def runProbe (what pre : String) (input : String := "") : IO (String × String) := do
   let self ← IO.appPath
-  let c ← spawn { cmd := "/bin/sh", args := #["-c", s!"{pre}; exec \"$0\"", self.toString],
+  let c ← spawnUngated
+    { cmd := "/bin/sh", args := #["-c", s!"{pre}; exec \"$0\"", self.toString],
                   env := #[("IDEIL_SPAWN_PROBE", some what), ("IDEIL_TEST_SHARD", none),
                            ("IDEIL_TEST_UNITS", none)],
                   stdin := .piped }
@@ -137,7 +142,8 @@ def run (r : IO.Ref Result) : IO Unit := do
       (o.startsWith s!"free {k} of {k}: " && !o.contains "spawned") s!"{repr o} {repr e}"
   -- own group: the placeholder leads it, and the group ends with the process that spawned it
   let self ← IO.appPath
-  let p ← spawn { cmd := self.toString, env := #[("IDEIL_SPAWN_PROBE", some "group"),
+  let p ← spawnUngated
+    { cmd := self.toString, env := #[("IDEIL_SPAWN_PROBE", some "group"),
                     ("IDEIL_TEST_SHARD", none), ("IDEIL_TEST_UNITS", none)], stderr := .null }
   let lr ← LineReader.new p.stdout?.get!
   let line ← lr.next
@@ -170,13 +176,15 @@ def run (r : IO.Ref Result) : IO Unit := do
     discard p.wait
   p.stdout?.get!.close
   -- in this process: the placeholder goes when the child is reaped
-  let c ← spawn { cmd := "/bin/sh", args := #["-c", "exit 3"], stdout := .null, stderr := .null,
+  let c ← spawnUngated
+    { cmd := "/bin/sh", args := #["-c", "exit 3"], stdout := .null, stderr := .null,
                   ownGroup := true }
   let code ← c.wait
   let g := (c.guard?.getD 0).toNat
   check r "spawn ownGroup: an exited child's placeholder is gone"
     (code == 3 && g != 0 && (← psField "pid" g).isEmpty) s!"code {code} guard {g}"
-  let c ← spawn { cmd := "/bin/sleep", args := #["30"], stdout := .null, stderr := .null,
+  let c ← spawnUngated
+    { cmd := "/bin/sleep", args := #["30"], stdout := .null, stderr := .null,
                   ownGroup := true }
   c.kill
   let code ← c.wait

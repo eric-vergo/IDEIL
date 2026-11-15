@@ -292,7 +292,7 @@ c_objects leanInc
 c_objects leanDepr
   | ideil_sys_o "ideil_sys.c"  -- POSIX file, process and clock wrappers (`Ideil.Rt.IO`)
   -- FE7 begin
-  -- posix_spawnp with the child's class and crash ports (`Ideil.Rt.IO.spawn`)
+  -- posix_spawnp with the child's class and crash ports (`Ideil.Rt.IO.spawnUngated`)
   | ideil_spawn_o "ideil_spawn.c"
   -- FE7 end
 

@@ -141,7 +141,8 @@ def pidIn (label : String) : Option Nat :=
 
 /-- Whether process `pid` is alive. -/
 def alive (pid : Nat) : IO Bool := do
-  let some o ← Ideil.Rt.IO.run { cmd := "/bin/ps", args := #["-o", "pid=", "-p", toString pid] }
+  let some o ← Ideil.Rt.IO.runUngated
+    { cmd := "/bin/ps", args := #["-o", "pid=", "-p", toString pid] }
     | return false
   return !o.stdout.trimAscii.isEmpty
 

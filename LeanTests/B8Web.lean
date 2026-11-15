@@ -53,7 +53,7 @@ def fixture : String := "tests/fixtures/web-site"
 
 /-- `curl` against the test server: (status line code, body). -/
 def curl (args : Array String) : IO (String × String) := do
-  let c ← Ideil.Rt.IO.spawn
+  let c ← Ideil.Rt.IO.spawnUngated
     { cmd := "/usr/bin/curl", args := #["-s", "-i", "--path-as-is", "--max-time", "5"] ++ args,
       stderr := .null }
   let out ← match c.stdout? with | some f => f.readToEnd | none => pure .empty

@@ -129,7 +129,8 @@ def nestedWorkspace (check : Check) : IO Unit := do
     let mb ← Ideil.Project.missingDeps b
     check "QA8-112 missingDeps: Other's never-downloaded `ghost`; none for the root (Sub/ is there)"
       (mo == #["ghost"] && mb.isEmpty) s!"{mo} {mb}"
-    let r ← Ideil.Project.computeSearchPath o (fx / "Other" / "Other.lean")
+    let r ← Ideil.Project.computeSearchPath (← LeanTests.Support.permit .engine) o
+      (fx / "Other" / "Other.lean")
     check "QA8-112 computeSearchPath with missing dependencies: no Lake, the not-downloaded warning"
       (r.source == "none" && r.warning? ==
         some "dependencies not downloaded in Other (ghost): Build (F7) fetches them")

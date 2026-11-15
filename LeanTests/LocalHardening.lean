@@ -48,7 +48,7 @@ open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 the reader did not finish in time (the shell and its children are killed then). Also the time it
 took. -/
 private def readLines (script : String) (ms : Nat) : IO (Option (Array String) × Nat) := do
-  let c ← Ideil.Rt.IO.spawn { cmd := "sh", args := #["-c", script], stderr := .null }
+  let c ← Ideil.Rt.IO.spawnUngated { cmd := "sh", args := #["-c", script], stderr := .null }
   let some out := c.stdout? | return (none, 0)
   let t0 ← IO.monoMsNow
   let task ← IO.asTask (prio := .dedicated) do
@@ -236,7 +236,7 @@ def lineChecks (check : Check) : IO Unit := do
   check "marker: in MiB and in bytes"
     (Ideil.Rt.IO.truncationMarker (16 * 1024 * 1024) == " [line truncated at 16 MiB]" &&
       Ideil.Rt.IO.truncationMarker 4 == " [line truncated at 4 bytes]") ""
-  let c ← Ideil.Rt.IO.spawn
+  let c ← Ideil.Rt.IO.spawnUngated
     { cmd := "printf", args := #["abcd\\nabcdefgh\\nij\\nklmnopq"], stderr := .null }
   let r ← Ideil.Rt.IO.LineReader.new c.stdout?.get! (maxLine := 4)
   let mut ls := #[]
@@ -269,7 +269,8 @@ def charChecks (check : Check) : IO Unit := do
 
 /-- The mode bits of `p` (`stat -f %Lp`), e.g. `600`. -/
 private def modeOf (p : System.FilePath) : IO String := do
-  let some o ← Ideil.Rt.IO.run { cmd := "stat", args := #["-f", "%Lp", p.toString] } | return "?"
+  let some o ← Ideil.Rt.IO.runUngated
+    { cmd := "stat", args := #["-f", "%Lp", p.toString] } | return "?"
   return o.stdout.trimAscii.toString
 
 /-- The copy's name, its folder and modes, and a link planted at its name. -/
@@ -305,7 +306,7 @@ def recoveryChecks (check : Check) : IO Unit := withTempDir fun tmp => do
     -- a link planted at the copy's name: the write fails and its target is not created
     IO.FS.removeFile rp
     let target := tmp / "target"
-    discard <| Ideil.Rt.IO.run { cmd := "ln", args := #["-s", target.toString, rp.toString] }
+    discard <| Ideil.Rt.IO.runUngated { cmd := "ln", args := #["-s", target.toString, rp.toString] }
     -- the copy is written under a temporary name and renamed over the link, which goes
     let r ← try Ideil.Project.Recovery.write rp "secret\n"; pure "written" catch _ => pure "refused"
     check "Recovery: a link at the copy's name is not followed (replaced, its target not made)"
@@ -341,11 +342,11 @@ def tempChecks (check : Check) : IO Unit := withTempDir fun tmp => do
   check "privateDir: a missing directory is not one" (!(← PD pd)) ""
   check "privateDir: created with mode 0700" ((← PD pd true) && (← modeOf pd) == "700")
     (← modeOf pd)
-  discard <| Ideil.Rt.IO.run { cmd := "chmod", args := #["755", pd.toString] }
+  discard <| Ideil.Rt.IO.runUngated { cmd := "chmod", args := #["755", pd.toString] }
   check "privateDir: a wider mode is set back to 0700" ((← PD pd) && (← modeOf pd) == "700")
     (← modeOf pd)
   let link := tmp / "link"
-  discard <| Ideil.Rt.IO.run { cmd := "ln", args := #["-s", pd.toString, link.toString] }
+  discard <| Ideil.Rt.IO.runUngated { cmd := "ln", args := #["-s", pd.toString, link.toString] }
   check "privateDir: a link to a directory is refused" (!(← PD link) && !(← PD link true)) ""
   IO.FS.writeFile (tmp / "file") ""
   check "privateDir: a file is refused" (!(← PD (tmp / "file") true)) ""
@@ -359,7 +360,7 @@ def tempChecks (check : Check) : IO Unit := withTempDir fun tmp => do
     check "Recovery: in the temporary folder, folder 0700, copy 0600"
       ((← modeOf d) == "700" && (← modeOf rp) == "600") s!"{← modeOf d} {← modeOf rp}"
     IO.FS.removeFile rp
-    discard <| Ideil.Rt.IO.run
+    discard <| Ideil.Rt.IO.runUngated
       { cmd := "ln", args := #["-s", (tmp / "target").toString, rp.toString] }
     let r ← try Ideil.Project.Recovery.write rp "secret\n"; pure "written" catch _ => pure "refused"
     check "Recovery: in the temporary folder, a link at the copy's name is not followed"

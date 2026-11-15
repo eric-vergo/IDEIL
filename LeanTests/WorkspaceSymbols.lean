@@ -387,7 +387,8 @@ index's spelling would (no row twice); the index's rows of a file edited since i
 disk or unsaved in its tab, say so. -/
 def freshTests (ck : Check) (root : System.FilePath) : IO Unit := do
   let link : System.FilePath := s!"{root}-link"
-  discard <| Ideil.Rt.IO.run { cmd := "/bin/ln", args := #["-s", root.toString, link.toString] }
+  discard <| Ideil.Rt.IO.runUngated
+    { cmd := "/bin/ln", args := #["-s", root.toString, link.toString] }
   try
     let br ← EngineBridge.new {} (root / "W" / "B.lean")
     WorkspaceSymbols.current.set none

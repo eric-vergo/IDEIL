@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Engine.External.Nav
 import Ideil.Project.Engines
 import LeanTests.Support.Check
+import LeanTests.Support.Permits
 import LeanTests.R6B3Client
 
 /-!
@@ -142,8 +143,10 @@ def fake (check : Check) : IO Unit := do
     let py ← LeanTests.R6B3Client.writePy dir "fake-stop" fakeStopPy
     let log := dir / "lsp.log"
     let start : IO (State × Engine) := do
-      let st ← External.start { cwd := some dir, serverArgs := #[log.toString],
-                                goalTimeoutMs := 1500, leanCmd := py, toolchain := "v4.8.0" }
+      let st ← External.start
+        { gate := LeanTests.Support.permit .engine,
+          cwd := some dir, serverArgs := #[log.toString],
+          goalTimeoutMs := 1500, leanCmd := py, toolchain := "v4.8.0" }
       return (st, External.Nav.extend st (External.engineOf st))
     let file (n text : String) : IO (System.FilePath × String) := do
       IO.FS.writeFile (dir / n) text
@@ -244,7 +247,8 @@ def realMissingRoute (check : Check) : IO Unit := do
     let f := proj / "P" / "A.lean"
     let text := "import Does.Not.Exist\n\ntheorem t : True := trivial\n"
     IO.FS.writeFile f text
-    let (eng, info) ← Ideil.Project.createExternal f (goalTimeoutMs := 5000)
+    let (eng, info) ← Ideil.Project.createExternal (← LeanTests.Support.permit .engine)
+      f (goalTimeoutMs := 5000)
     eng.openDoc f text
     let idle ← eng.waitIdle 60000
     let s ← eng.status
@@ -281,8 +285,10 @@ def deafServer (check : Check) : IO Unit := do
   let dir ← Ideil.Rt.IO.createTempDir
   try
     let py ← LeanTests.R6B3Client.writePy dir "deaf" deafPy
-    let st ← External.start { cwd := some dir, goalTimeoutMs := 1000, leanCmd := py,
-                              writeDeadlineMs := 1500 }
+    let st ← External.start
+      { gate := LeanTests.Support.permit .engine,
+        cwd := some dir, goalTimeoutMs := 1000, leanCmd := py,
+        writeDeadlineMs := 1500 }
     let eng := External.Nav.extend st (External.engineOf st)
     let big := String.join (List.replicate 20000 "def x := 1 -- padding padding padding\n")
     let f := dir / "Big.lean"
@@ -320,7 +326,8 @@ def treeRss (check : Check) : IO Unit := do
     (External.treeRssKb 50 table == 7300 && External.treeRssKb 52 table == 300 &&
      External.treeRssKb 77 table == 0) s!"{External.treeRssKb 50 table}"
   -- this process: its own line at least
-  let some o ← Ideil.Rt.IO.run { cmd := "/bin/ps", args := #["-ax", "-o", "pid=,ppid=,rss="] }
+  let some o ← Ideil.Rt.IO.runUngated
+    { cmd := "/bin/ps", args := #["-ax", "-o", "pid=,ppid=,rss="] }
       (some 2000) | check "memory: /bin/ps runs" false ""; return
   check "memory: this process's own resident memory is read"
     (External.treeRssKb (← IO.Process.getPID).toNat o.stdout > 0) ""

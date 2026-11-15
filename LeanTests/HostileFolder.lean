@@ -30,7 +30,8 @@ open LeanTests.Support (Check withRtTempDir)
 
 /-- `ln -s target link`. -/
 def link (target link : System.FilePath) : IO Unit :=
-  discard <| Ideil.Rt.IO.run { cmd := "/bin/ln", args := #["-s", target.toString, link.toString] }
+  discard <| Ideil.Rt.IO.runUngated
+    { cmd := "/bin/ln", args := #["-s", target.toString, link.toString] }
 
 /-- The checks of the module. -/
 def run (check : Check) : IO Unit := withRtTempDir fun tmp => do

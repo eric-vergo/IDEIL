@@ -139,7 +139,7 @@ private def wireChecks (check : Check) : IO Unit := withTempDir fun t => do
   IO.FS.writeFile (site / "index.html") page
   let srv ← listen site
   try
-    let c ← Ideil.Rt.IO.spawn
+    let c ← Ideil.Rt.IO.spawnUngated
       { cmd := "/usr/bin/curl", args := #["-s", "--max-time", "5", "-D", "-", "-o", "/dev/null",
           srv.url], stderr := .null }
     let out ← match c.stdout? with | some f => f.readToEnd | none => pure .empty

@@ -44,7 +44,7 @@ open Ideil.Project
 /-- Run `git args` in `dir` for building the fixture, with the user's own git configuration
 shut out (so the fixture is the same on every machine); the command's output. -/
 private def fixtureGit (dir : System.FilePath) (args : Array String) : IO String := do
-  let some o ← Ideil.Rt.IO.run
+  let some o ← Ideil.Rt.IO.runUngated
       { cmd := "git", cwd := some dir,
         args := #["-c", "user.name=t", "-c", "user.email=t@example.invalid",
                   "-c", "init.defaultBranch=main", "-c", "protocol.file.allow=always"] ++ args,
@@ -84,7 +84,7 @@ def gitFixture (tmp : System.FilePath) : IO (System.FilePath × System.FilePath)
   -- the programs, named only now (the commits above ran none of them)
   let hook := tmp / "fsmonitor.sh"
   IO.FS.writeFile hook s!"#!/bin/sh\necho fsmonitor >> \"{marks / "fsmonitor"}\"\nexit 1\n"
-  discard <| Ideil.Rt.IO.run { cmd := "chmod", args := #["+x", hook.toString] }
+  discard <| Ideil.Rt.IO.runUngated { cmd := "chmod", args := #["+x", hook.toString] }
   discard <| fixtureGit repo #["config", "core.fsmonitor", hook.toString]
   discard <| fixtureGit repo #["config", "filter.mark.clean", markCmd marks "clean"]
   discard <| fixtureGit repo #["config", "diff.mark.textconv",
@@ -104,10 +104,10 @@ def markers (marks : System.FilePath) : IO (Array String) := do
 /-- What IDEiL runs on its own in the fixture leaves no marker, and still answers. -/
 def gitConfig (check : Check) : IO Unit := withTempDir fun tmp => do
   let (repo, marks) ← gitFixture tmp
-  let st ← Git.status repo
+  let st ← Git.status (← LeanTests.Support.permit .git) repo
   let a := repo / "a.txt"
-  let hunks ← Git.diffU0 repo a
-  let shown ← Git.«show» repo a
+  let hunks ← Git.diffU0 (← LeanTests.Support.permit .git) repo a
+  let shown ← Git.«show» (← LeanTests.Support.permit .git) repo a
   let ms ← markers marks
   check "TR2 git: status, diff and show run no program the repository's configuration names"
     ms.isEmpty s!"markers written: {ms}"
@@ -119,7 +119,7 @@ def gitConfig (check : Check) : IO Unit := withTempDir fun tmp => do
   check "TR2 git: the gutter's diff and the committed text still arrive"
     (hunks.map (·.size) == some 1 && shown == some "one\n") s!"{hunks.map (·.size)} {shown}"
   -- the same repository through plain git, as before the fix: the fixture does mark
-  let plain ← Ideil.Rt.IO.run
+  let plain ← Ideil.Rt.IO.runUngated
     { cmd := "git", args := #["status", "--porcelain=v1"], cwd := some repo,
       env := #[("GIT_OPTIONAL_LOCKS", some "0")] } (timeoutMs? := some 20000)
   let ms ← markers marks
@@ -310,14 +310,14 @@ def pathspecsAndEnv (check : Check) : IO Unit := withTempDir fun tmp => do
   discard <| fixtureGit repo #["commit", "-qm", "one"]
   IO.FS.writeFile (repo / "ab.lean") "def a := 10\ndef b := 20\n"
   for n in ["*.lean", ":(glob)*.lean"] do
-    let hs ← Git.diffU0 repo (repo / n)
+    let hs ← Git.diffU0 (← LeanTests.Support.permit .git) repo (repo / n)
     check s!"A5 the gutter of the unchanged `{n}` shows no other file's changes"
       (hs == some #[]) s!"{repr hs}"
-    let r ← Git.run repo #["add", "--", n]
+    let r ← Git.run (← LeanTests.Support.permit .git) repo #["add", "--", n]
     let staged ← fixtureGit repo #["diff", "--cached", "--name-only"]
     check s!"A5 adding `{n}` stages no other file"
       ((r.map (·.1)) == some 0 && staged.trimAscii.isEmpty) s!"{staged} {repr r}"
-  let hs ← Git.diffU0 repo (repo / "ab.lean")
+  let hs ← Git.diffU0 (← LeanTests.Support.permit .git) repo (repo / "ab.lean")
   check "A5 the changed file's own gutter still shows its change"
     ((hs.map (·.size)) == some 1) s!"{repr hs}"
   let cleared := Git.callEnv.filterMap fun (k, v) => if v.isNone then some k else none

@@ -6,6 +6,7 @@ import Ideil.Engine.SharedRuntime
 import Ideil.Project.Engines
 import LeanTests.Support.Check
 import LeanTests.Support.TempDir
+import LeanTests.Support.Permits
 
 /-!
 # The shared-runtime worker, its check and its fallback
@@ -118,7 +119,7 @@ def checks (check : Check) : IO Unit := do
 def place (src dst : System.FilePath) (clone : Bool := false) : IO Unit := do
   let args := if clone then #["-c", src.toString, dst.toString]
     else #["-s", src.toString, dst.toString]
-  discard <| Ideil.Rt.IO.run { cmd := if clone then "cp" else "ln", args }
+  discard <| Ideil.Rt.IO.runUngated { cmd := if clone then "cp" else "ln", args }
 
 /-- A stand-in runtime folder in `dir`: every library of `libDir`, as clones, except `skip`
 (left out) and `swap` (another library of the same folder in its place). -/
@@ -134,7 +135,8 @@ def standInLibs (dir : System.FilePath) (skip swap : Option String := none) : IO
 its label. -/
 def runWith (file : System.FilePath) (cmd : WorkerCmd) :
     IO (Array Ideil.Engine.Diagnostic × Option String × String) := do
-  let (eng, _) ← Ideil.Project.createSupervised file (interp := false) (worker? := some cmd)
+  let (eng, _) ← Ideil.Project.createSupervised (← LeanTests.Support.permit .engine)
+    file (interp := false) (worker? := some cmd)
   try
     eng.openDoc file (← IO.FS.readFile file)
     let idle ← eng.waitIdle 120000

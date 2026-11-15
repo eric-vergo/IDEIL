@@ -212,7 +212,7 @@ def storeDisk (check : Check) : IO Unit := withTempDir fun tmp => do
   IO.FS.writeFile (proj / "sub" / "deeper" / "A.lean") "def a := 1\n"
   IO.FS.createDirAll (proj / ".git")
   let link := tmp / "link"
-  discard <| Ideil.Rt.IO.run { cmd := "ln", args := #["-s", proj.toString, link.toString] }
+  discard <| Ideil.Rt.IO.runUngated { cmd := "ln", args := #["-s", proj.toString, link.toString] }
   let lvl (p : System.FilePath) := withMode (.store (some f)) (Ideil.Project.Trust.levelOf p)
   check "TR6 store: nothing recorded: restricted (no file yet)" ((← lvl proj) == .restricted) ""
   let ok ← withMode (.store (some f)) (Ideil.Project.Trust.grant link)

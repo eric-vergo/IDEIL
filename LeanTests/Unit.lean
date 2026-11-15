@@ -7,6 +7,7 @@ import LeanTests.Support.Check
 import LeanTests.Support.TempDir
 import LeanTests.Support.Timing
 import LeanTests.Support.Units
+import LeanTests.Support.Permits
 import Ideil.Project.Config
 import Ideil.Project.Session
 import Ideil.UI.View
@@ -2358,7 +2359,8 @@ private partial def waitExit (p : Pty) (ms : Nat) : IO (Option UInt32) := do
 private def withPty (prog : String) (args : Array String) (cols rows : Nat) (k : Pty → IO Unit) : IO
   Unit := do
   -- HISTFILE empty, so the interactive `/bin/sh -i` below writes no ~/.bash_history
-  let p ← Pty.spawn prog args (((← environ).filter (·.1 != "HISTFILE")).push ("HISTFILE", "")) ""
+  let p ← Pty.spawnUngated prog args
+    (((← environ).filter (·.1 != "HISTFILE")).push ("HISTFILE", "")) ""
     cols rows
   try k p finally discard <| p.close 100
 
@@ -2386,7 +2388,7 @@ def run (r : IO.Ref Result) : IO Unit := do
       ((out.splitOn "leak").length == 1 && (out.splitOn "end").length == 2)
   for f in fs do Ideil.Rt.IO.Fd.close f
   -- window size, echo through the line discipline, close reaps
-  let p ← Pty.spawn "/bin/sh" #["-c", "stty size; cat"] (← environ) "" 80 25
+  let p ← Pty.spawnUngated "/bin/sh" #["-c", "stty size; cat"] (← environ) "" 80 25
   try
     let (out, _) ← collect p 3000 (·.contains '\n')
     p.write "abc\n".toUTF8
@@ -3448,26 +3450,26 @@ def run (r : IO.Ref Result) : IO Unit := do
     ((Command.run .gitRefresh { sg with git := {} }).1.message.startsWith "Git is off")
   -- IO: a real repository (skipped when git is not installed)
   withTempDir fun tmp => do
-    let ok ← Ideil.Project.Git.git tmp #["init", "-q"]
+    let ok ← Ideil.Project.Git.git (← LeanTests.Support.permit .git) tmp #["init", "-q"]
     if ok.any (·.exitCode == 0) then
       Ideil.Rt.IO.writeFile (tmp / "a.lean") "a\nb\nc\n"
-      discard <| Ideil.Project.Git.git tmp #["add", "-A"]
-      discard <| Ideil.Project.Git.git tmp
+      discard <| Ideil.Project.Git.git (← LeanTests.Support.permit .git) tmp #["add", "-A"]
+      discard <| Ideil.Project.Git.git (← LeanTests.Support.permit .git) tmp
         #["-c", "user.email=a@b", "-c", "user.name=t", "commit", "-q", "-m", "i"]
       Ideil.Rt.IO.writeFile (tmp / "a.lean") "a\nB\nc\n"
       Ideil.Rt.IO.writeFile (tmp / "u.lean") "u\n"
-      let st ← Ideil.Project.Git.status tmp
+      let st ← Ideil.Project.Git.status (← LeanTests.Support.permit .git) tmp
       check r s!"U6: status on a temp repo {repr st}" (match st with
         | some (_, es) => es.contains (tmp / "a.lean", .modified) && es.contains
                            (tmp / "u.lean", .untracked)
         | none => false)
-      let d ← Ideil.Project.Git.diffU0 tmp (tmp / "a.lean")
+      let d ← Ideil.Project.Git.diffU0 (← LeanTests.Support.permit .git) tmp (tmp / "a.lean")
       check r s!"U6: diffU0 on a temp repo {repr d}"
         (d == some #[{ newStart := 2, newCount := 1, oldCount := 1 }])
-      let sh ← Ideil.Project.Git.«show» tmp (tmp / "a.lean")
+      let sh ← Ideil.Project.Git.«show» (← LeanTests.Support.permit .git) tmp (tmp / "a.lean")
       check r "U6: show HEAD" (sh == some "a\nb\nc\n")
   withTempDir fun d => do
-    let nr ← Ideil.Project.Git.status d
+    let nr ← Ideil.Project.Git.status (← LeanTests.Support.permit .git) d
     check r "U6: not a repository -> none" (nr.isNone)
 
 end GitT

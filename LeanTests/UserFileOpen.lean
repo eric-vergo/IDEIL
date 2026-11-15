@@ -44,7 +44,7 @@ def verdict (p : System.FilePath) : IO String := do
 
 /-- Make a FIFO at `p` (`/usr/bin/mkfifo`). -/
 def mkfifo (p : System.FilePath) : IO Unit := do
-  discard <| Ideil.Rt.IO.run { cmd := "/usr/bin/mkfifo", args := #[p.toString] }
+  discard <| Ideil.Rt.IO.runUngated { cmd := "/usr/bin/mkfifo", args := #[p.toString] }
 
 /-- A sparse file of `n` bytes at `p`: one byte written at offset `n - 1`. -/
 def sparse (p : System.FilePath) (n : Nat) : IO Unit := do
@@ -72,8 +72,10 @@ def run (check : Check) : IO Unit := withRtTempDir fun dir => do
   mkfifo fifoText
   let loopA := dir / "loop-a.png"
   let loopB := dir / "loop-b.png"
-  discard <| Ideil.Rt.IO.run { cmd := "/bin/ln", args := #["-s", loopB.toString, loopA.toString] }
-  discard <| Ideil.Rt.IO.run { cmd := "/bin/ln", args := #["-s", loopA.toString, loopB.toString] }
+  discard <| Ideil.Rt.IO.runUngated
+    { cmd := "/bin/ln", args := #["-s", loopB.toString, loopA.toString] }
+  discard <| Ideil.Rt.IO.runUngated
+    { cmd := "/bin/ln", args := #["-s", loopA.toString, loopB.toString] }
   let dirPng := dir / "folder.png"
   Ideil.Rt.IO.mkdir dirPng
   let huge := dir / "huge.png"

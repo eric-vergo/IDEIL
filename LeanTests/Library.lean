@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Project.Library
 import Ideil.UI.App.Commands
 import LeanTests.TrustPrompt
+import LeanTests.Support.Permits
 
 /-!
 # The Library: the catalogue, the page, Get, Update and Remove
@@ -692,7 +693,7 @@ def filterRead (check : Check) : IO Unit := withTempDir fun tmp => do
   discard <| git repo #["init", "-q"]
   -- a configuration git cannot read: the filter read fails (exit 3)
   IO.FS.writeFile (repo / ".git" / "config") "[core\n\tbare = false\n[[[\n"
-  let g ← Ideil.Project.Git.git repo #["status", "--porcelain=v1"]
+  let g ← Ideil.Project.Git.git (← LeanTests.Support.permit .git) repo #["status", "--porcelain=v1"]
   let l ← Ideil.Project.Library.guardedGit repo "file:///x" #["status"] "filters"
   check "git filters: a failed read refuses IDEiL's own git call"
     g.isNone s!"{(g.map (·.exitCode))}"

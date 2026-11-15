@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Engine.Embedded
 import LeanTests.Support.Check
+import LeanTests.Support.Permits
 
 /-!
 # The header's diagnostics across edits
@@ -28,7 +29,7 @@ def headerWarnings (ds : Array Diagnostic) : Array Diagnostic :=
 
 /-- The checks (see the module docstring). -/
 def run (check : Check) : IO Unit := do
-  let eng ← Embedded.create 60000
+  let eng ← Embedded.create (← LeanTests.Support.permit .engine) 60000
   let path : System.FilePath := "/tmp/ideil-header-diags.lean"
   let withImport (n : Nat) := s!"import Lean.Data.RBMap\n\ndef x : Nat := {n}\n"
   eng.openDoc path (withImport 1)

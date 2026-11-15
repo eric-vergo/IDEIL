@@ -6,6 +6,7 @@ import Ideil.Project.CodeSite
 import LeanTests.CodeSiteUi
 import LeanTests.Support.Check
 import LeanTests.Support.TempDir
+import LeanTests.Support.Permits
 
 /-!
 # The blueprint site generator IDEiL runs
@@ -156,19 +157,22 @@ private def runs (check : Check) : IO Unit := withTempDir fun tmp => do
   let data := tmp / "data.json"
   put data "{}"
   let g : Generator := { cmd := gen, origin := .variable }
-  let r ← Ideil.Project.CodeSite.runGenerator g proj data (tmp / "out")
+  let r ← Ideil.Project.CodeSite.runGenerator (← LeanTests.Support.permit .blueprint)
+    g proj data (tmp / "out")
     (path? := some s!"/usr/bin:/bin:{tmp / "standin"}")
   let lines := (← IO.FS.readFile log).splitOn "\n"
   check "run: a PATH with a stand-in dot: Graphviz, and the generator gets that PATH"
     (shown r == "ok: " ++ s!"the graph was laid out with Graphviz ({tmp / "standin" / "dot"})" &&
       lines.contains s!"PATH=/usr/bin:/bin:{tmp / "standin"}" && lines[0]? == some "code-site")
     s!"{shown r} {lines}"
-  let r ← Ideil.Project.CodeSite.runGenerator g proj data (tmp / "out")
+  let r ← Ideil.Project.CodeSite.runGenerator (← LeanTests.Support.permit .blueprint)
+    g proj data (tmp / "out")
     (path? := some "/usr/bin:/bin")
   check "run: a PATH without dot: the page lays the graph out"
     (shown r == "ok: the graph is laid out in the page (no Graphviz `dot` on the PATH)")
     (shown r)
-  let r ← Ideil.Project.CodeSite.runGenerator g proj data (tmp / "out")
+  let r ← Ideil.Project.CodeSite.runGenerator (← LeanTests.Support.permit .blueprint)
+    g proj data (tmp / "out")
     (path? := some s!"/usr/bin:/bin:{tmp / "noexec"}")
   check "run: a dot the generator cannot run: the page, after its warning"
     (shown r == "ok: " ++ s!"the graph is laid out in the page (Graphviz at \
@@ -176,13 +180,15 @@ private def runs (check : Check) : IO Unit := withTempDir fun tmp => do
       not run)") (shown r)
   -- the launcher's two paths come before the generator's own arguments
   let launched : Generator := { cmd := "/bin/sh", pre := #[gen.toString], origin := .app }
-  let r ← Ideil.Project.CodeSite.runGenerator launched proj data (tmp / "out")
+  let r ← Ideil.Project.CodeSite.runGenerator (← LeanTests.Support.permit .blueprint)
+    launched proj data (tmp / "out")
     (path? := some "/usr/bin:/bin")
   let lines := (← IO.FS.readFile log).splitOn "\n"
   check "run: the launcher's arguments before code-site"
     (r.toOption.isSome && lines.take 3 == ["code-site", "--data", data.toString]) s!"{lines}"
   put gen "#!/bin/sh\necho 'the last line' >&2\nexit 3\n" (exec := true)
-  let r ← Ideil.Project.CodeSite.runGenerator g proj data (tmp / "out") (path? := some "/usr/bin")
+  let r ← Ideil.Project.CodeSite.runGenerator (← LeanTests.Support.permit .blueprint)
+    g proj data (tmp / "out") (path? := some "/usr/bin")
   check "run: a failing generator: its exit code and last line"
     (shown r == "error: the generator exited with code 3: the last line") (shown r)
 

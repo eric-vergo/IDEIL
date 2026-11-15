@@ -7,6 +7,7 @@ import Ideil.Project.Document
 import Ideil.Project.Trust
 import Ideil.Rt.IO
 import Ideil.UI.EngineBridge
+import LeanTests.Support.Permits
 
 /-!
 # External engine against a real server
@@ -85,7 +86,8 @@ def pidOf (label : String) : Option Nat :=
 
 /-- The command line of process `pid` (`""` when it is gone). -/
 def commandOf (pid : Nat) : IO String := do
-  let some o ← Ideil.Rt.IO.run { cmd := "ps", args := #["-o", "command=", "-p", toString pid] }
+  let some o ← Ideil.Rt.IO.runUngated
+    { cmd := "ps", args := #["-o", "command=", "-p", toString pid] }
       (some 2000) | return ""
   return o.stdout.trimAscii.toString
 
@@ -98,7 +100,7 @@ def workersOf (pid : Nat) : IO (Array Nat) := do
 
 /-- Whether process `pid` still runs. -/
 def running (pid : Nat) : IO Bool := do
-  let some o ← Ideil.Rt.IO.run { cmd := "kill", args := #["-0", toString pid] } (some 2000)
+  let some o ← Ideil.Rt.IO.runUngated { cmd := "kill", args := #["-0", toString pid] } (some 2000)
     | return false
   return o.exitCode == 0
 
@@ -130,7 +132,8 @@ def run (args : List String) : IO UInt32 := do
       failed.modify (· + 1); IO.println s!"FAIL {name}: {detail}"
   let tag := s!"[{o.file.fileName.getD ""}]"
   let text ← IO.FS.readFile o.file
-  let (eng, info) ← Ideil.Project.createExternal o.file (goalTimeoutMs := o.goalMs)
+  let (eng, info) ← Ideil.Project.createExternal (← LeanTests.Support.permit .engine)
+    o.file (goalTimeoutMs := o.goalMs)
   let route := (info.route?.map (·.name)).getD "none"
   check s!"{tag} route {route}" (o.route.isEmpty || route == o.route) s!"want {o.route}"
   let st0 ← eng.status
@@ -161,7 +164,7 @@ def run (args : List String) : IO UInt32 := do
   let ws ← workersOf pid
   check s!"{tag} a file worker runs" (!ws.isEmpty) ""
   for w in ws do
-    discard <| Ideil.Rt.IO.run { cmd := "kill", args := #["-9", toString w] } (some 2000)
+    discard <| Ideil.Rt.IO.runUngated { cmd := "kill", args := #["-9", toString w] } (some 2000)
   discard <| waitFor 3000 (return !(← ws.anyM running))
   let t0 ← IO.monoMsNow
   let hung? ← goalText
@@ -174,7 +177,7 @@ def run (args : List String) : IO UInt32 := do
   let back := idle2 && g2?.any fun g => (g.splitOn o.want).length > 1
   check s!"{tag} recovered: checked again, the goal is back" back s!"idle {idle2} {g2?}"
   -- 5. restart after a kill of the server
-  discard <| Ideil.Rt.IO.run { cmd := "kill", args := #["-9", toString pid] } (some 2000)
+  discard <| Ideil.Rt.IO.runUngated { cmd := "kill", args := #["-9", toString pid] } (some 2000)
   let reported ← waitFor 10000 (return (← eng.status).lastError.isSome)
   check s!"{tag} the server's exit is reported" reported s!"{(← eng.status).lastError}"
   eng.restart

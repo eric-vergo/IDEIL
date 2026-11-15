@@ -237,7 +237,8 @@ def pidIn (label : String) : Option Nat :=
 
 /-- Whether process `pid` is alive. -/
 def alive (pid : Nat) : IO Bool := do
-  let some o ← Ideil.Rt.IO.run { cmd := "/bin/ps", args := #["-o", "pid=", "-p", toString pid] }
+  let some o ← Ideil.Rt.IO.runUngated
+    { cmd := "/bin/ps", args := #["-o", "pid=", "-p", toString pid] }
     | return false
   return !o.stdout.trimAscii.isEmpty
 
@@ -412,7 +413,7 @@ def revoke (check : Check) : IO Unit := withTempDir fun tmp => do
       br.sh.pool.modify fun p =>
         (p.insert { key, engine := textEngine log held s!"{tag} ", state := st }).1
     -- a running build of one of the workspaces
-    let child ← Ideil.Rt.IO.spawn { cmd := "/bin/sleep", args := #["30"], stdin := .null }
+    let child ← Ideil.Rt.IO.spawnUngated { cmd := "/bin/sleep", args := #["30"], stdin := .null }
     let waiter ← IO.asTask (prio := .dedicated) child.wait
     let run : Ideil.Project.Run :=
       { root := dir / "p", lines := ← IO.mkRef #[], exitCode := ← IO.mkRef none, startMs := 0,

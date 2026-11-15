@@ -66,8 +66,9 @@ def run (check : Check) : IO Unit := do
     IO.FS.createDirAll outside
     let link := tmp / "link"
     let escape := proj / "escape"
-    discard <| Ideil.Rt.IO.run { cmd := "ln", args := #["-s", proj.toString, link.toString] }
-    discard <| Ideil.Rt.IO.run { cmd := "ln", args := #["-s", outside.toString, escape.toString] }
+    discard <| Ideil.Rt.IO.runUngated { cmd := "ln", args := #["-s", proj.toString, link.toString] }
+    discard <| Ideil.Rt.IO.runUngated
+      { cmd := "ln", args := #["-s", outside.toString, escape.toString] }
     IO.FS.writeFile f s!"{proj}\n"
     let old ← Ideil.Project.Trust.override.get
     Ideil.Project.Trust.override.set (some (.store (some f)))

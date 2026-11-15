@@ -107,7 +107,7 @@ def disk (check : Check) : IO Unit := withTempDir fun tmp => do
   IO.FS.writeFile (proj / "lakefile.toml") "name = \"proj\"\n"
   IO.FS.createDirAll (tmp / "projX")
   let link := tmp / "link"
-  discard <| Ideil.Rt.IO.run { cmd := "ln", args := #["-s", proj.toString, link.toString] }
+  discard <| Ideil.Rt.IO.runUngated { cmd := "ln", args := #["-s", proj.toString, link.toString] }
   let m : TrustMode := .store (some f)
   let kept (p : System.FilePath) := withMode m (Ideil.Project.Trust.remembered p)
   let lvl (p : System.FilePath) := withMode m (Ideil.Project.Trust.levelOf p)
@@ -139,7 +139,7 @@ def disk (check : Check) : IO Unit := withTempDir fun tmp => do
   -- the remembered file a link to the trust file: never read or written as such
   IO.FS.writeFile f ""
   try IO.FS.removeFile rf catch _ => pure ()
-  discard <| Ideil.Rt.IO.run { cmd := "ln", args := #["-s", f.toString, rf.toString] }
+  discard <| Ideil.Rt.IO.runUngated { cmd := "ln", args := #["-s", f.toString, rf.toString] }
   let g ← withMode m (Ideil.Project.Trust.grant proj)
   check "stay restricted, a link to the trust file: a grant keeps its record, nothing remembered"
     (g && (← lvl proj) == .trusted && !(← kept proj) &&
@@ -174,11 +174,11 @@ def disk (check : Check) : IO Unit := withTempDir fun tmp => do
   let target := tmp / "elsewhere"
   IO.FS.writeFile target s!"{proj}\n"
   try IO.FS.removeFile rf catch _ => pure ()
-  discard <| Ideil.Rt.IO.run { cmd := "ln", args := #["-s", target.toString, rf.toString] }
+  discard <| Ideil.Rt.IO.runUngated { cmd := "ln", args := #["-s", target.toString, rf.toString] }
   check "stay restricted, a link: read through as the trust file is; still restricted"
     ((← kept proj) && (← lvl proj) == .restricted) ""
   refusedCase "a FIFO" do
-    discard <| Ideil.Rt.IO.run { cmd := "mkfifo", args := #[rf.toString] }
+    discard <| Ideil.Rt.IO.runUngated { cmd := "mkfifo", args := #[rf.toString] }
   refusedCase "past the cap" do
     IO.FS.writeFile rf (s!"{proj}\n" ++ String.ofList (List.replicate
       (Ideil.Project.ConfigDir.smallCap + 1) '#'))

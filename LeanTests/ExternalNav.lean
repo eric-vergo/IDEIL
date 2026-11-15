@@ -6,6 +6,7 @@ import Ideil.Engine.Beam
 import Ideil.Engine.External.Nav
 import Ideil.Project.Engines
 import LeanTests.Support.Check
+import LeanTests.Support.Permits
 import LeanTests.R6B3Client
 
 /-!
@@ -225,8 +226,10 @@ def switchedOff (check : Check) : IO Unit := do
     let log := dir / "lsp.log"
     let a := dir / "A.lean"
     IO.FS.writeFile a "def a := 1\n"
-    let st ← External.start { cwd := some dir, serverArgs := #[log.toString], goalTimeoutMs := 2000,
-                              leanCmd := fake, toolchain := "v4.0.0" }
+    let st ← External.start
+      { gate := LeanTests.Support.permit .engine,
+        cwd := some dir, serverArgs := #[log.toString], goalTimeoutMs := 2000,
+        leanCmd := fake, toolchain := "v4.0.0" }
     let eng := External.Nav.extend st (External.engineOf st)
     eng.openDoc a "def a := 1\n"
     let attempt : IO String := do
@@ -280,7 +283,8 @@ partial def probe (args : List String) : IO UInt32 := do
     else failed.modify (· + 1); IO.println s!"FAIL {name}: {detail}"
   let tag := s!"[{file.fileName.getD ""}]"
   let text ← IO.FS.readFile file
-  let (eng, info) ← Ideil.Project.createExternal file (goalTimeoutMs := 20000)
+  let (eng, info) ← Ideil.Project.createExternal (← LeanTests.Support.permit .engine)
+    file (goalTimeoutMs := 20000)
   let route := (info.route?.map (·.name)).getD "none"
   IO.println s!"route {route}"
   eng.openDoc file text

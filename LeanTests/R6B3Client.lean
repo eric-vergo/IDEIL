@@ -8,6 +8,7 @@ import Ideil.Engine.External
 import Ideil.Engine.Supervised
 import LeanTests.Support.Check
 import LeanTests.Support.TempDir
+import LeanTests.Support.Permits
 
 /-!
 # Engine client tests
@@ -426,7 +427,8 @@ private def externalTests (check : Check) (dir : System.FilePath) : IO Unit := d
   let log := dir / "lsp.log"
   let doc := dir / "A.lean"
   IO.FS.writeFile doc "theorem t : True := trivial\n"
-  let eng ← External.create (cwd := some dir) (serverArgs := #[log.toString, "normal"])
+  let eng ← External.create (LeanTests.Support.permit .engine)
+    (cwd := some dir) (serverArgs := #[log.toString, "normal"])
     (goalTimeoutMs := 300) (leanCmd := fake)
   eng.openDoc doc "theorem t : True := trivial\n"
   let idle ← eng.waitIdle 5000
@@ -453,7 +455,8 @@ private def externalTests (check : Check) (dir : System.FilePath) : IO Unit := d
   check "engine client: external orderly shutdown needs no kill" (ms < 1500) s!"{ms} ms"
   -- a server that ignores `exit`: killed once the exit wait is over
   let log2 := dir / "lsp2.log"
-  let eng2 ← External.create (cwd := some dir) (serverArgs := #[log2.toString, "noexit"])
+  let eng2 ← External.create (LeanTests.Support.permit .engine)
+    (cwd := some dir) (serverArgs := #[log2.toString, "noexit"])
     (goalTimeoutMs := 300) (leanCmd := fake)
   let pid? := pidOf (← eng2.status).label
   let (_, ms) ← timed eng2.shutdown
@@ -465,7 +468,8 @@ private def externalTests (check : Check) (dir : System.FilePath) : IO Unit := d
     s!"{ms} ms gone={gone} {← logLines log2}"
   -- a server that dies at once
   let dead ← writeSh dir "dead-lean" "echo boom >&2\nsleep 0.2\nexit 3"
-  let eng3 ← External.create (cwd := some dir) (goalTimeoutMs := 300) (leanCmd := dead)
+  let eng3 ← External.create (LeanTests.Support.permit .engine)
+    (cwd := some dir) (goalTimeoutMs := 300) (leanCmd := dead)
   let st ← eng3.status
   check "engine client: external dead server reported with its exit code and stderr"
     (st.lastError == some "initialize failed: lean --server exited (exit code 3): boom" &&
@@ -482,6 +486,7 @@ private def supervisedTests (check : Check) (dir : System.FilePath) : IO Unit :=
   let fake ← writePy dir "fake-worker" fakeWorkerPy
   let log := dir / "worker.log"
   let eng ← Supervised.create fake #[log.toString, "normal"] 300
+    (gate := LeanTests.Support.permit .engine)
   eng.openDoc (dir / "B.lean") "def x := 1\n"
   let idle ← eng.waitIdle 5000
   check "engine client: supervised waitIdle answered" idle ""
@@ -501,6 +506,7 @@ private def supervisedTests (check : Check) (dir : System.FilePath) : IO Unit :=
   -- a worker that answers `shutdown` but does not exit: killed after the wait
   let log2 := dir / "worker2.log"
   let eng2 ← Supervised.create fake #[log2.toString, "noexit"] 300
+    (gate := LeanTests.Support.permit .engine)
   let pid? := pidOf (← eng2.status).label
   let (_, ms) ← timed eng2.shutdown
   let gone ← match pid? with
@@ -511,6 +517,7 @@ private def supervisedTests (check : Check) (dir : System.FilePath) : IO Unit :=
   -- a worker that dies at once
   let dead ← writeSh dir "dead-worker" "echo boom >&2\nexit 3"
   let eng3 ← Supervised.create dead #[] 300
+    (gate := LeanTests.Support.permit .engine)
   let _ ← waitFor 5000 (return (← eng3.status).lastError.isSome)
   let st ← eng3.status
   check "engine client: supervised dead worker reported with its exit code and stderr"
@@ -524,6 +531,7 @@ private def supervisedTests (check : Check) (dir : System.FilePath) : IO Unit :=
   let ovf ← writeSh dir "ovf-worker"
     "echo 'Stack overflow detected. Aborting.' >&2\necho 'frame 1' >&2\nexit 134"
   let eng4 ← Supervised.create ovf #[] 300
+    (gate := LeanTests.Support.permit .engine)
   let _ ← waitFor 5000 (return (← eng4.status).lastError.isSome)
   let st ← eng4.status
   check "engine client: supervised stack overflow reported as such"
