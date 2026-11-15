@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import VersoManual
 import Manual.Meta
 import Manual.Api.Ideil.Core.Buffer
+import Manual.Api.Ideil.Core.CaseFold
 import Manual.Api.Ideil.Core.Color
 import Manual.Api.Ideil.Core.CssColor
 import Manual.Api.Ideil.Core.Document
@@ -39,6 +40,8 @@ The Core layer: text, buffers, undo, regex, small pure helpers. Its modules, wit
 module's docstring:
 
 * {ref "api-Ideil.Core.Buffer"}[`Ideil.Core.Buffer`] — Text buffer
+* {ref "api-Ideil.Core.CaseFold"}[`Ideil.Core.CaseFold`] — Unicode simple case folding
+  (generated; do not edit)
 * {ref "api-Ideil.Core.Color"}[`Ideil.Core.Color`] — Colour science
 * {ref "api-Ideil.Core.CssColor"}[`Ideil.Core.CssColor`] — CSS colours
 * {ref "api-Ideil.Core.Document"}[`Ideil.Core.Document`] — Documents
@@ -59,6 +62,8 @@ module's docstring:
 * {ref "api-Ideil.Core.Version"}[`Ideil.Core.Version`] — Version
 
 {include 1 Manual.Api.Ideil.Core.Buffer}
+
+{include 1 Manual.Api.Ideil.Core.CaseFold}
 
 {include 1 Manual.Api.Ideil.Core.Color}
 

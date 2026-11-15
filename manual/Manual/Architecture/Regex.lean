@@ -71,7 +71,7 @@ a short message meant for the find bar's count area (`missing )`, `nothing to re
 
 Matching is case-sensitive or not by a flag; case-insensitive matching compares Unicode simple case
 folds ({name}`Ideil.Core.foldCase`, from a table `scripts/gen-casefold.py` generates into
-`Ideil/Core/CaseFold.lean` from the Unicode data of the interpreter that ran it: one character to
+`Ideil.Core.CaseFold` from the Unicode data of the interpreter that ran it: one character to
 one, no `ß` to `ss`, no Turkic folding), and a class compares every case variant of the character
 ({name}`Ideil.Core.CaseFold.anyCaseVariant`). {name}`Ideil.Core.Regex.hasUpperLiteral` implements
 *smart case*: a pattern is case-sensitive when it names a capital outside an escape, and a capital

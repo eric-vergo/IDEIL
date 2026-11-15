@@ -154,12 +154,12 @@ Not supported, and reported as an error: back-references (`\1`), look-ahead and 
 and the reason in place of the count, and matches nothing.
 
 Ignoring case uses Unicode's simple case folding (`α` matches `Α`, `д` matches `Д`, `ａ` matches
-`Ａ`; the Kelvin sign `K` matches `k`), and only characters it changes have case: only their
+`Ａ`; the Kelvin sign `K` matches `k`), and only characters it changes have case: only their
 capitals make a smart-case query exact, in the find bar, Find in Files and Replace in Files, with
 or without `.*`. Folding keeps one character for one, as VS Code's does: `ß` and `ẞ` match each
 other but `ss` does not match `ß`; `I` folds to `i` and the Turkish `İ` and `ı` match only
-themselves; the mathematical letters (`𝔸`, `ℝ`) have no case and always match exactly. Whole Word with a
-regular expression applies the identifier rule to both ends of the match.
+themselves; the mathematical letters (`𝔸`, `ℝ`) have no case and always match exactly. Whole
+Word with a regular expression applies the identifier rule to both ends of the match.
 
 In the replacement, `$1` to `$99` insert what the groups captured (two digits when the pattern
 has that many groups, else one digit and the second is text), `$&` (or `$0`) the whole match,

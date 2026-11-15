@@ -35,10 +35,11 @@ named groups, `\p{…}` and other letter escapes. A `{` that does not start a va
 literal, as in JavaScript.
 
 Case-insensitive matching compares simple case folds (`foldCase`, generated in `CaseFold`: every
-character Unicode folds to one other character, in every script; no `ß` to `ss`, no Turkic `İ`). Whole-word
-search wraps the pattern in two edge tests (`wordEdgeL`, `wordEdgeR`) built on `isIdentChar`, the
-one Lean-identifier test of the code base: a match must not continue an identifier on either
-side, unless the match itself begins (ends) with a non-identifier character, as VS Code does.
+character Unicode folds to one other character, in every script; no `ß` to `ss`, no Turkic `İ`).
+Whole-word search wraps the pattern in two edge tests (`wordEdgeL`, `wordEdgeR`) built on
+`isIdentChar`, the one Lean-identifier test of the code base: a match must not continue an
+identifier on either side, unless the match itself begins (ends) with a non-identifier
+character, as VS Code does.
 
 Each line's search is time-boxed (`stepBudget` VM steps): a pattern such as `a*x|a` on a very long
 line of `a`s would otherwise rescan quadratically between its many short matches; past the budget
