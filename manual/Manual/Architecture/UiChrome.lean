@@ -108,7 +108,14 @@ build's {env}`IDEIL_STATUS_BAR` hook does
 ({name Ideil.UI.State.withStatusBar}`State.withStatusBar`).
 
 While it is hidden each Lean tab carries its file's check state ({api}`Ideil.UI.State.TabCheck`):
-the active tab's from the engine item and its diagnostics, another tab's from what it kept. The
+the active tab's from what the engine reports as data ({api}`Ideil.UI.EngineReport`:
+{name}`Ideil.UI.EngineRun`, {name}`Ideil.UI.KernelRun`, {name}`Ideil.UI.CheckRun`, which the
+engine bridge sends with each label, never parsed from the label's text), its diagnostics and its
+declarations' kernel verdicts; another tab's from what it kept (its diagnostics, progress line and
+declarations' verdicts). `passed` needs a kernel's acceptance (Lean's own, inline, or a lean4lean
+replay that passed); a rejection, a verdict still to come and no kernel verdict are their own
+states, so a tab never shows all good for something the bar would have qualified. The bar's error,
+warning and prominent item colours ({name}`Ideil.UI.statusItemSlot?`) read the same data. The
 pixel tab draws it after the label in a room every Lean tab reserves
 ({name Ideil.UI.State.pxTabW}`State.pxTabW`, so a tab
 keeps its width as its check goes on); the terminal's tab bar appends its mark to the label, and

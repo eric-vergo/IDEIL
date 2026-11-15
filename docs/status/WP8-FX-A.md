@@ -7,12 +7,42 @@ Seat O2, worktree `/Users/eric/Github/IDEIL-wt-r8-fxa`, branch `wt-r8-fxa`. The 
 
 | Item | State |
 |---|---|
-| F1 image tab on a FIFO; the file-open class | landed (first landing) |
-| F3 tab check from structured state | to do |
-| F2 frames asked for by pending work never skipped | to do |
-| Status-item gaps (toasts, Blueprint badge) | to do |
-| P3 notes (doReplace, RunTree `==`, procinfo, scaffold, stopResident, mac-drive guard, gate-slot, batch-gate --manual, stale binaries, Proved Properties wording, differential test) | to do |
-| livelayer.m GL context check | to do (verify first) |
+| F1 image tab on a FIFO; the file-open class | landed (first landing, `464c1244`) |
+| F3 tab check from structured state | done on the branch (second landing) |
+| F2 frames asked for by pending work never skipped | done on the branch; reproduced first by `LeanTests/PendingFrames.lean` |
+| Status-item gaps | search end message and Blueprint badge built; the rest listed below |
+| P3 notes | done on the branch, except the three left to other seats (below) |
+| livelayer.m GL context check | it can happen (quit within 50 ms of a swap after a resize); context check added; `live_present_check.sh` hidden PASS |
+
+## F3 and F2
+
+- `Ideil/UI/EngineReport.lean`: `EngineRun`, `KernelRun`, `CheckRun`, sent by the bridge with each label
+  (`EngineUpdate.engineRun`, `kernelRun`, `checkRun`; producers in `EngineBridge/Poll.lean`, `Ops.lean`,
+  `Kernel.lean`, `Types.lean`). `TabCheck` reads them, the diagnostics and the declarations' kernel verdicts,
+  never label text; new states `kernelRejected`, `kernelPending`, `kernelNone`. The bar's item colours
+  (`statusItemSlot?`) read the same data. Tests: `LeanTests/TabCheckStates.lean` (3240 combinations, the
+  reviewer's case, the principle, colours at 3:1 in eight presets), `LeanTests/StatusBarHidden.lean`.
+- F2: `Shell.framePending` / `TickIn.pending`: a frame asked for by a background mask fill is never skipped.
+  Producers of later frames audited (all `needFrame := true` sites in `Ideil/UI/App/*.lean` and
+  `IdeilGui/Loop.lean`): each changes the state the screen is built from, or clears `Shell.prev` (resize, zoom,
+  native dialog, web view change), or is exempt in `sameShown` already (due toasts and the tooltip, the
+  backend's `frameWanted`, fades and smooth scrolls, an engine answer's frame); the only frame whose effect is
+  outside the screen comparison is the mask fill's `later`, now `pending`. No cursor blink exists. The theme
+  designer's marks and image textures change the screen. The idle test still passes.
+
+## Status-item walk: what was built, what is a default
+
+- Built: a search in files that ends while its results are not shown says so on the message line (a toast
+  with the bar hidden); the Blueprint activity button carries a badge while the site is stale (count, `!` for
+  every chapter, error colour after a failed rebuild) and its hover says the freshness. Builds already say
+  when they start and end on the message line.
+- Left as they are (defaults for the owner): the other-toolchain note stays in the tab's hover (VS Code has
+  no equivalent outside its status bar); a background blueprint rebuild says so on the message line already.
+
+## Left to other seats (as the brief says)
+
+`Indent.backspace`, `insertNewline`, `newlineIndent` (R8-I6); TH18 and `SymbolTiming` (R8-I6); the real-display
+`flicker_check.sh` after R8-I6's own change (the live layer's drop block changed here).
 
 ## F1: what was done
 
@@ -59,3 +89,19 @@ scenario F1b; the hidden flows v7_image and image_source; the manual): every ste
 manual, both one line in the Testing chapter, fixed and re-run alone (style PASS, docs-build PASS, 525 pages).
 Beside it, because every whole-file read changed: the whole unit suite (1085/0), the engine unit modes (683/0)
 and the whole terminal suite (OK, 5 skipped). Not run: the whole stub suite (before the F2/F3 landing), fuzz.
+
+## Second landing: what ran
+
+- `batch-gate.sh --id FX-A` with targets ideil, ideil-gui, ideil-test, ideil-gui-test, ideil-engine-test,
+  ideil-fuzz, ideil-product, ideil-gui-product, ideil-engine; units TabCheckStates, StatusBarHidden,
+  PendingFrames, IdleFrames, FramePace, MathCost, HiddenBarSignals, ProcSample, EditDiff, Scaffold, SmartCase,
+  UserFileOpen, C3Image, R6F6Fixes, UnsavedWork; the whole unit suite; `tests/gui/live_present_check.sh`
+  hidden; `mac-drive.sh selftest`; the hidden flow v7_image; `tests/build/scaffold_build.sh` (the real Verso
+  build); `--frames --proofs --manual`: every step passed but style, trust-suites and doc-check (three static
+  findings), fixed; the gate again (static steps, EditDiff, TabCheckStates, frames, the manual): BATCH GATE PASS.
+- Before it, on the branch with F2 and F3: the whole stub suite (6229 passed; the one failure was a module
+  added while it ran) and the whole terminal suite (334 tests OK, 5 skipped); a long differential run
+  (160 runs of 300 steps, 0 failures).
+- Not run: the fuzz stage, provenance, the disk image, the GUI smoke and t1b suites as a whole (one flow ran
+  hidden), the real-display `flicker_check.sh` (it needs the display and the lock; R8-I6 re-runs it after its
+  own change), the timing units.

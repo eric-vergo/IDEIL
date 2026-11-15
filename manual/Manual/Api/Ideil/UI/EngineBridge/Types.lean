@@ -38,3 +38,14 @@ tag := "api-Ideil.UI.EngineBridge.Types-types"
 {apiDecl Ideil.UI.EngineBridge.Shared}
 
 {apiDecl Ideil.UI.EngineBridge.Bridge}
+
+# Definitions
+%%%
+tag := "api-Ideil.UI.EngineBridge.Types-defs"
+%%%
+
+{apiDecl Ideil.UI.EngineBridge.externalCheckRun}
+
+{apiDecl Ideil.UI.EngineBridge.checkRunOf}
+
+{apiDecl Ideil.UI.EngineBridge.routeRun}

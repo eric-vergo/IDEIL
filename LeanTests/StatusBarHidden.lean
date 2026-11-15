@@ -32,7 +32,8 @@ def gui (paths : Array String) (bar : Bool) : State :=
 /-- The terminal at 80 × 24 on one Lean document, the status bar hidden or shown. -/
 def tui (bar : Bool) (engine : String := "supervised ✓") : State :=
   let d : EditorDoc := { doc := { path := "/w/A.lean" }, buf := Buffer.ofString "def a := 1\n" }
-  let s : State := { docs := #[d], cols := 80, rows := 24, engineLabel := engine }
+  let s : State := { docs := #[d], cols := 80, rows := 24, engineLabel := engine,
+                     engineRun := .ready, kernelRun := .inline }
   let s := { s with prefs := { s.prefs with statusBar := bar } }
   ((s.withBar none).withChrome none).ensureVisible
 
@@ -83,8 +84,14 @@ def tabStates (check : Check) : IO Unit := do
   let base := gui #["/w/a.lean", "/w/b.lean", "/w/c.md"] false
   let err : Diag := { start := ⟨0, 0⟩, stop := ⟨0, 3⟩, severity := .error, message := "e" }
   let warn : Diag := { start := ⟨1, 0⟩, stop := ⟨1, 3⟩, severity := .warning, message := "w" }
+  -- the engine's report as the bridge sends it with each label (`EngineUpdate.engineRun`)
+  let runOf (l : String) : EngineRun :=
+    if l.startsWith "engine: - (restricted" then .restricted
+    else if l.startsWith "engine:" then .none
+    else if (l.splitOn "✗").length > 1 then .stopped
+    else if (l.splitOn "⟳").length > 1 then .busy else .ready
   let withLabel (l : String) (ds : Array Diag := #[]) : State :=
-    ({ base with engineLabel := l }.setDiagnostics ds)
+    ({ base with engineLabel := l, engineRun := runOf l, kernelRun := .inline }.setDiagnostics ds)
   let st (s : State) (i : Nat := 0) : Option TabCheck := s.tabCheck? i
   check "tab check: the active tab from the engine item and its diagnostics"
     (st (withLabel "engine: - (restricted)") == some .restricted &&

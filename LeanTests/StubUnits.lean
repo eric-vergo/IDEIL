@@ -27,6 +27,7 @@ import LeanTests.CodeSiteUi
 import LeanTests.DialogLayout
 import LeanTests.DocsBooks
 import LeanTests.DocsButton
+import LeanTests.EditDiff
 import LeanTests.EngineItemSwitch
 import LeanTests.EngineStartMessages
 import LeanTests.F12Round5
@@ -57,6 +58,7 @@ import LeanTests.GoalTiming
 import LeanTests.GoalsWhileChecking
 import LeanTests.GuiFeatures
 import LeanTests.GuiFlowHarness
+import LeanTests.HiddenBarSignals
 import LeanTests.HotExit
 import LeanTests.IdleFrames
 import LeanTests.ImageSource
@@ -84,8 +86,10 @@ import LeanTests.PaneMath
 import LeanTests.PaneScroll
 import LeanTests.PanelOverflow
 import LeanTests.ParityHarness
+import LeanTests.PendingFrames
 import LeanTests.PixelScroll
 import LeanTests.PointLayout
+import LeanTests.ProcSample
 import LeanTests.ProductBuild
 import LeanTests.PxEmbed
 import LeanTests.QuitFromDialog
@@ -132,6 +136,7 @@ import LeanTests.SubPoint
 import LeanTests.SymbolTiming
 import LeanTests.T1Coverage
 import LeanTests.T1bHarness
+import LeanTests.TabCheckStates
 import LeanTests.TargetsFile
 import LeanTests.TermToolchain
 import LeanTests.TestEntryPoints
@@ -441,5 +446,10 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.TestEntryPoints.run ck  -- every test module's run / timing is run by a gate
   LeanTests.ImageSource.run ck  -- the source line of images PILean generated
   LeanTests.UserFileOpen.run ck  -- opening FIFOs, devices, link loops, huge files
+  PendingFrames.run ck  -- a frame pending work asks for is drawn, also when idle
+  LeanTests.HiddenBarSignals.run ck  -- a search's end and a stale site, with the bar hidden
+  LeanTests.ProcSample.run ck  -- a gone worker sampled without ps; a session's tree ended
+  EditDiff.run ck  -- the editor against a model of its text (differential)
+  LeanTests.TabCheckStates.run ck  -- every engine, kernel and check state of a tab
 
 end LeanTests.StubUnits

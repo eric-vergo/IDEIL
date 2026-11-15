@@ -26,6 +26,7 @@ import Manual.Api.Ideil.UI.DisplayMap
 import Manual.Api.Ideil.UI.DocsUrl
 import Manual.Api.Ideil.UI.Draw.Embed
 import Manual.Api.Ideil.UI.Draw.Frame
+import Manual.Api.Ideil.UI.EngineReport
 import Manual.Api.Ideil.UI.EngineWorkers
 import Manual.Api.Ideil.UI.Event
 import Manual.Api.Ideil.UI.FileTree
@@ -271,6 +272,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.Draw.Embed"}[`Ideil.UI.Draw.Embed`] — The theme designer's preview as an
   embedded frame
 * {ref "api-Ideil.UI.Draw.Frame"}[`Ideil.UI.Draw.Frame`] — The window's frame
+* {ref "api-Ideil.UI.EngineReport"}[`Ideil.UI.EngineReport`] — What the engine reports about the
+  active document
 * {ref "api-Ideil.UI.EngineWorkers"}[`Ideil.UI.EngineWorkers`] — Engine workers, as the user sees
   them
 * {ref "api-Ideil.UI.Event"}[`Ideil.UI.Event`] — Events
@@ -561,6 +564,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.Draw.Embed}
 
 {include 1 Manual.Api.Ideil.UI.Draw.Frame}
+
+{include 1 Manual.Api.Ideil.UI.EngineReport}
 
 {include 1 Manual.Api.Ideil.UI.EngineWorkers}
 

@@ -26,7 +26,8 @@
 #    (tests/b5/hit-digests.txt, tests/th/frame-digests.txt, tests/th/screen-digests.txt) must pass on
 #    the merged head; re-record a file whose guard fails (docs/AGENT-RULES.md "Gates", item 4).
 # 5. --manual (the batch touched the manual): the full manual build, scripts/docs-build.sh, which
-#    takes a gate place first (scripts/gate-slot.py, at most two heavy runs at once).
+#    takes a gate place first (scripts/gate-slot.py, at most two heavy runs at once) and fails
+#    without building when none is free after 40 waits.
 #
 # Every step runs; the summary lists each with ok or FAIL and the log under /tmp/<ID>-gate/, then the
 # `qa.sh --quick` stages this run did not cover (`not run: ...`, for the batch's status file), and the
@@ -204,7 +205,9 @@ step gui-flows bash -c 'python3 -I scripts/gui-flow-check.py --selftest && pytho
 step registry bash -c 'python3 -I scripts/gen-registry.py --selftest && python3 -I scripts/gen-registry.py --check'
 step trust-suites bash -c 'python3 -I scripts/trust-suites-check.py --selftest && python3 -I scripts/trust-suites-check.py'
 step toolchain bash -c 'python3 -I scripts/toolchain-suites-check.py --selftest && python3 -I scripts/toolchain-suites-check.py'
-step selftests bash -c 'bash scripts/batch-gate.sh --selftest && bash scripts/crashdump-check.sh selftest &&
+step selftests bash -c 'bash scripts/batch-gate.sh --selftest && python3 -I scripts/gate-slot.py selftest &&
+  bash scripts/fresh-binary.sh --selftest &&
+  bash scripts/crashdump-check.sh selftest &&
   python3 -I scripts/home_guard.py selftest && bash tests/build/qa_first_failures.sh &&
   bash tests/build/par_groups.sh && bash scripts/docs-build.sh --selftest && bash scripts/accept.sh --selftest &&
   bash tests/gui/menu_check_guard.sh'
@@ -223,11 +226,17 @@ if [ "$proofs" = 1 ] || proofs_touched; then
   cover proofs
 fi
 if [ "$manual" = 1 ]; then
+  # the full manual build is a heavy run: it starts only with a gate place, and fails without one
+  slot=0
   for _ in $(seq 1 40); do
-    python3 -I scripts/gate-slot.py take "$id" && break
+    if python3 -I scripts/gate-slot.py take "$id"; then slot=1; break; fi
   done
-  step manual bash scripts/docs-build.sh
-  python3 -I scripts/gate-slot.py free "$id"
+  if [ "$slot" = 1 ]; then
+    step manual bash scripts/docs-build.sh
+    python3 -I scripts/gate-slot.py free "$id"
+  else
+    step manual bash -c 'echo "batch-gate: no gate place after 40 waits (scripts/gate-slot.py status); the manual was not built" >&2; exit 1'
+  fi
   cover docs
 fi
 summary

@@ -202,22 +202,28 @@ def activeShape (r : PxRect) (t : Tab) (barBg edBg line : Color) (first last : B
   out := out.push .unclip
   return out
 
-/-- The colour of a tab's check state: errors and a stopped worker in the error colour, warnings
-and restricted mode in the warning colour, checked in the success colour, checking dimmed. -/
+/-- The colour of a tab's check state: errors, a kernel's rejection and a stopped worker in the
+error colour; warnings, restricted mode and no kernel verdict in the warning colour; checked in the
+success colour; checking and a pending kernel dimmed. -/
 def checkColor? (s : State) : TabCheck → Option Color
   | .readOnly _ => some (s.theme.fgOr .iconFg s.theme.dim.fg)
-  | .errors .. | .stopped => some (s.theme.diag .error).fg
-  | .warnings _ | .restricted => some (s.theme.diag .warning).fg
+  | .errors .. | .stopped | .kernelRejected _ => some (s.theme.diag .error).fg
+  | .warnings _ | .restricted | .kernelNone _ => some (s.theme.diag .warning).fg
   | .passed => some s.theme.success.fg
-  | .checking _ => some s.theme.dim.fg
+  | .checking _ | .kernelPending => some s.theme.dim.fg
 
 /-- The codicon of a check state without a count: `shield` (restricted, VS Code's Restricted Mode
-item), `lock` (read-only), `circle-slash` (stopped), `sync` (checking), `check` (checked). -/
+item), `lock` (read-only), `circle-slash` (stopped), `sync` (checking), `error` (rejected by a
+kernel), `clock` (the kernel's verdict pending), `unverified` (not checked by a kernel), `check`
+(checked). -/
 def checkIcon? : TabCheck → Option Nat
   | .readOnly _ => some (Codicon.cp "lock")
   | .restricted => some (Codicon.cp "shield")
   | .stopped => some (Codicon.cp "circle-slash")
   | .checking _ => some (Codicon.cp "sync")
+  | .kernelRejected _ => some (Codicon.cp "error")
+  | .kernelPending => some (Codicon.cp "clock")
+  | .kernelNone _ => some (Codicon.cp "unverified")
   | .passed => some (Codicon.cp "check")
   | _ => none
 

@@ -27,6 +27,8 @@
 #   GUI_DRIVE_NOBUILD=1: skip `lake build ideil-gui` (the suite runners build once first).
 #   GUI_DRIVE_BIN=<path>: run this executable instead of .lake/build/bin/ideil-gui (the bundled app's
 #     Contents/MacOS/IDEiL, which finds its manual and source in the bundle; implies no build).
+#   Either way the binary must be built from the checkout's sources (scripts/fresh-binary.sh);
+#     GUI_DRIVE_STALE_OK=1 runs an older one on purpose.
 # Exit code: the app's (124 when the timeout killed it); 2 on a usage error; 1 when the build fails.
 # Shell, not Lean: it builds and launches the app, bounds it with a timeout and collects its shots,
 # driving it from outside as a black box.
@@ -42,6 +44,9 @@ cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "gui-drive: SKIP (not macOS)"; exit 0; }
 bin="${GUI_DRIVE_BIN:-$root/.lake/build/bin/ideil-gui}"
 [ "${GUI_DRIVE_NOBUILD:-0}" = 1 ] || [ -n "${GUI_DRIVE_BIN:-}" ] || lake build ideil-gui >/dev/null || { echo "gui-drive: FAIL (build)"; exit 1; }
+# a binary that was not just built is checked against the checkout's sources (GUI_DRIVE_STALE_OK=1 runs a
+# stale one on purpose)
+bash "$root/scripts/fresh-binary.sh" "$bin" || { echo "gui-drive: FAIL (stale binary)"; exit 1; }
 out="${GUI_DRIVE_OUT:-/tmp/ideil-gui-drive.$(basename "$root")}"
 case "$out" in /*) ;; *) out="$root/$out" ;; esac
 mkdir -p "$out"

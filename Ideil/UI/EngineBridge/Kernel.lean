@@ -42,15 +42,16 @@ def startCheck (br : Bridge) (eng : Engine.Engine) (epoch : Nat := 0) : IO Unit 
       let label ← match ← eng.verify br.cfg.checker br.cfg.checkTimeoutMs with
         | some v =>
           br.sh.verdictAnswer.set (some (epoch, v))
-          pure (some v.label)
+          pure (some (v.label, checkRunOf v))
         -- no answer from a supervised worker means it was replaced: `poll` re-runs it
         | none =>
-          if kind == .supervised then pure none else pure (some s!"check: n/a ({kindName})")
+          if kind == .supervised then pure none
+          else pure (some (s!"check: n/a ({kindName})", CheckRun.unavailable kindName))
       match label with
-      | some l => br.sh.checkAnswer.set (some (path, l))
+      | some (l, run) => br.sh.checkAnswer.set (some (path, l, run))
       | none => br.sh.checkLost.set true
     catch _ =>
-      br.sh.checkAnswer.set (some (path, "check: error"))
+      br.sh.checkAnswer.set (some (path, "check: error", .failed "error"))
     finally
       br.sh.checkBusy.set false
 

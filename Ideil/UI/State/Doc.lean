@@ -7,6 +7,7 @@ import Ideil.Core.Invisible
 import Ideil.Core.Undo
 import Ideil.Edit.Abbrev
 import Ideil.UI.ColorPicker
+import Ideil.UI.EngineReport
 import Ideil.UI.Git
 import Ideil.UI.MarkdownState
 import Ideil.UI.State.Blueprint
@@ -62,6 +63,12 @@ structure EngineUpdate where
   kernelLabel : Option String := none
   /-- The status bar's item for the on-save verified re-check (`check: pending`, …). -/
   checkLabel : Option String := none
+  /-- What `engineLabel` says, as data (sent with it). -/
+  engineRun : Option EngineRun := none
+  /-- What `kernelLabel` says, as data (sent with it). -/
+  kernelRun : Option KernelRun := none
+  /-- What `checkLabel` says, as data (sent with it). -/
+  checkRun : Option CheckRun := none
   /-- The document's diagnostics (doc-level). -/
   diagnostics : Option (Array Diag) := none
   /-- The goals pane's lines (doc-level). -/

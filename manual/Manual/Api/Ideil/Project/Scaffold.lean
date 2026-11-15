@@ -66,6 +66,10 @@ tag := "api-Ideil.Project.Scaffold-defs"
 
 {apiDecl Ideil.Project.Scaffold.findDelim}
 
+{apiDecl Ideil.Project.Scaffold.spanJoiner}
+
+{apiDecl Ideil.Project.Scaffold.appendSpan}
+
 {apiDecl Ideil.Project.Scaffold.paragraphOf}
 
 {apiDecl Ideil.Project.Scaffold.paragraphsOf}

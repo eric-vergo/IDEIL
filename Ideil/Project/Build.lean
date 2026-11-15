@@ -549,12 +549,16 @@ partial def spawnResident (root lake : System.FilePath) (args : Array String) (r
         finishRun p (if code == 0 then 1 else code) "the resident blueprint build ended"
   return some s
 
-/-- End the session (if any). -/
+/-- End the session (if any) and everything it started, as a build's cancel does
+(`Ideil.Rt.IO.termTree`: the tree stopped, SIGTERM to each member, SIGKILL 300 ms later), in a task:
+the caller never waits. A replaced session's children (a `lake build`, its `lean` processes) do not
+run on. -/
 def stopResident : IO Unit := do
   let some s ← residentSession.get | return
   residentSession.set none
   closeIn s
-  try s.child.kill 15 catch _ => pure ()
+  let pid := s.child.pid.toNat
+  discard <| IO.asTask (prio := .dedicated) (Ideil.Rt.IO.termTree pid)
 
 /-- A request to the session of `root` started as `lake <args>` (a new one when there is none,
 it ended, or it is another workspace's). A build the user started (`byHand`) needs a session at the

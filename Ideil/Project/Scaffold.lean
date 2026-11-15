@@ -108,23 +108,36 @@ def codeOf (code : String) : String :=
   if t.isEmpty || t.contains '`' then escapeText ("`" ++ code ++ "`") else "`" ++ t ++ "`"
 
 /-- The position of the first `pat` in `cs` at or after `i` not preceded by a backslash. -/
-partial def findDelim (cs : Array Char) (pat : List Char) (i : Nat) : Option Nat :=
-  if i + pat.length > cs.size then none
-  else if (cs.extract i (i + pat.length)).toList == pat && (i == 0 || cs[i - 1]! != '\\') then
-    some i
-  else findDelim cs pat (i + 1)
+def findDelim (cs : Array Char) (pat : List Char) (i : Nat) : Option Nat :=
+  (List.range' i (cs.size + 1 - min (cs.size + 1) (i + pat.length))).find? fun j =>
+    (cs.extract j (j + pat.length)).toList == pat && (j == 0 || cs[j - 1]! != '\\')
+
+/-- The separator put between two spans that would touch (a formula or code span right after one
+that ends with a backtick): Verso reads a run of backticks as one delimiter, so `` $`a``b` `` is
+refused; U+2060 WORD JOINER is text that shows nothing. -/
+def spanJoiner : String := "\u2060"
+
+/-- `acc` followed by the formula or code span `piece`, with `spanJoiner` between them when they
+would touch (`acc` ends with a backtick). -/
+def appendSpan (acc piece : String) : String :=
+  if acc.endsWith "`" then acc ++ spanJoiner ++ piece else acc ++ piece
 
 /-- One paragraph of Markdown with TeX math (the generator's statement form) as one line of Verso
 inline text: `$$…$$` and `$…$` become formulas (`mathOf`), inline code a code span (`codeOf`), a
-Markdown backslash escape the character it escapes, everything else text (`escapeText`). -/
-partial def paragraphOf (md : String) : String :=
+Markdown backslash escape the character it escapes, everything else text (`escapeText`); two spans
+that would touch are kept apart (`appendSpan`). -/
+def paragraphOf (md : String) : String :=
   let cs := md.toList.toArray
-  let rec go (i : Nat) (acc text : String) : String :=
+  -- every step moves `i` on by at least one character, so `cs.size + 1` steps reach the end
+  let rec go (fuel i : Nat) (acc text : String) : String :=
     let flush := acc ++ escapeText text
+    match fuel with
+    | 0 => flush
+    | fuel + 1 =>
     if h : i < cs.size then
       let c := cs[i]
       if c == '\\' && i + 1 < cs.size && punctuation.contains cs[i + 1]! then
-        go (i + 2) acc (text.push cs[i + 1]!)
+        go fuel (i + 2) acc (text.push cs[i + 1]!)
       else if c == '$' then
         let display := i + 1 < cs.size && cs[i + 1]! == '$'
         let open_ := if display then 2 else 1
@@ -132,16 +145,17 @@ partial def paragraphOf (md : String) : String :=
         match findDelim cs close (i + open_) with
         | some j =>
           let tex := String.ofList (cs.extract (i + open_) j).toList
-          go (j + close.length) (flush ++ mathOf tex display) ""
-        | none => go (i + 1) acc (text.push c)
+          go fuel (j + close.length) (appendSpan flush (mathOf tex display)) ""
+        | none => go fuel (i + 1) acc (text.push c)
       else if c == '`' then
         match findDelim cs ['`'] (i + 1) with
         | some j =>
-          go (j + 1) (flush ++ codeOf (String.ofList (cs.extract (i + 1) j).toList)) ""
-        | none => go (i + 1) acc (text.push c)
-      else go (i + 1) acc (text.push c)
+          go fuel (j + 1) (appendSpan flush (codeOf (String.ofList (cs.extract (i + 1) j).toList)))
+            ""
+        | none => go fuel (i + 1) acc (text.push c)
+      else go fuel (i + 1) acc (text.push c)
     else flush
-  (go 0 "" "").trimAscii.toString
+  (go (cs.size + 1) 0 "" "").trimAscii.toString
 
 /-- The paragraphs of Markdown `md` (separated by blank lines), each as one line of Verso text
 (`paragraphOf`); empty ones left out. -/
@@ -416,9 +430,12 @@ def validFolder (name : String) : Bool :=
   name == folderBase || (name.startsWith (folderBase ++ "-") && !n.isEmpty && n.all Char.isDigit)
 
 /-- The first of `blueprint-2`, `blueprint-3` … that is not taken in `root`. -/
-partial def freeFolder (root : FilePath) (k : Nat := 2) : IO String := do
-  let n := s!"{folderBase}-{k}"
-  if ← Ideil.Rt.IO.fileExists (root / n) then freeFolder root (k + 1) else return n
+def freeFolder (root : FilePath) (k : Nat := 2) : IO String := do
+  -- a thousand names tried, then one no folder can have taken (the clock's nanoseconds)
+  for j in [k:k + 1000] do
+    let n := s!"{folderBase}-{j}"
+    unless (← Ideil.Rt.IO.fileExists (root / n)) || (← Ideil.Rt.IO.isLink (root / n)) do return n
+  return s!"{folderBase}-{← IO.monoNanosNow}"
 
 /-- The project at `root` (`Project`): `none` with the reason when it has no Lake manifest with a
 package name. -/
@@ -471,10 +488,15 @@ def create (root : FilePath) (folder? : Option String := none) (site? : Option F
       let f := tmp / rel
       if let some d := f.parent then Ideil.Rt.IO.mkdirAll d
       Ideil.Rt.IO.writeFile f body
-    if ← Ideil.Rt.IO.fileExists dir then
+    -- moved into place only when nothing is at `dir` (not even an empty folder or a dangling link
+    -- made meanwhile), in one step
+    if (← Ideil.Rt.IO.isLink dir) || (← Ideil.Rt.IO.fileExists dir) then
       Ideil.Rt.IO.removeAll tmp
       return .refused s!"{name} appeared while it was being written: nothing was written"
-    Ideil.Rt.IO.rename tmp dir
+    let moved ← (do Ideil.Rt.IO.renameExclusive tmp dir; pure true) <|> pure false
+    unless moved do
+      Ideil.Rt.IO.removeAll tmp
+      return .refused s!"{name} appeared while it was being written: nothing was written"
   catch e =>
     try Ideil.Rt.IO.removeAll tmp catch _ => pure ()
     return .refused s!"the blueprint could not be written: {e}"

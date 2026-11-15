@@ -240,6 +240,9 @@ where
     -- the branch, which the hidden status bar showed
     else if n == "activity:scm" && !s.git.branch.isEmpty then
       some s!"Source Control\n⑂ {s.git.branch}"
+    -- the site's freshness, which the hidden status bar showed
+    else if n == "activity:blueprint" && !s.blueprint.freshLabel.isEmpty then
+      some s!"Blueprint\n{s.blueprint.freshLabel}"
     else tooltipText n
 
 /-- The tooltip's box and ops. -/

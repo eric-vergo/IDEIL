@@ -119,6 +119,10 @@ structure Shell where
   symbol search answered: the next frame is drawn at once, as for input, not paced as background
   work. -/
   answerFrame : Bool := false
+  /-- GUI: the last frame left work that only a drawn frame finishes (a formula's mask filled in the
+  background is stored by the frame that draws it, `IdeilGui.fillMasks`): the next frame is drawn
+  even when its screen equals the one shown (`IdeilGui.sameShown`). -/
+  framePending : Bool := false
   /-- GUI: when Alt-` (the grave dead key) was last pressed (ms). -/
   deadGraveAt : Option Nat := none
   /-- When `Hooks.poll` last ran (ms). -/

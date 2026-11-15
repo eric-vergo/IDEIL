@@ -495,6 +495,16 @@ def removeAll (p : System.FilePath) : IO Unit := sysRemoveTree p.toString
 def rename (src dst : System.FilePath) : IO Unit :=
   discard <| sysRename src.toString dst.toString
 
+/-- The C binding of an exclusive rename (`renamex_np` with `RENAME_EXCL` on macOS,
+`renameat2` with `RENAME_NOREPLACE` on Linux). -/
+@[extern "ideil_sys_rename_excl"] opaque sysRenameExcl (src dst : @& String) : IO UInt64
+
+/-- Move `src` to `dst` only when `dst` names nothing, in one step: it fails when `dst` is
+anything, also an empty directory or a dangling symbolic link, which a plain rename would replace or
+follow. -/
+def renameExclusive (src dst : System.FilePath) : IO Unit :=
+  discard <| sysRenameExcl src.toString dst.toString
+
 /-- `c/ideil_flush.c`: flush the file of descriptor `fd` to the disk itself (`fcntl(F_FULLFSYNC)` on
 macOS, where `fsync` alone leaves the data in the drive's cache; `fsync` on a file system without
 it). On a folder's descriptor this flushes its entries (a rename into it). -/
@@ -922,6 +932,18 @@ partial def stopTree (pid : Nat) (depth : Nat := 6) : IO (Array Nat) := do
   let mut out := #[pid]
   for k in kids do out := out ++ (← stopTree k (depth - 1))
   return out
+
+/-- Ask process `pid` and every process under it to end, as a build's cancel does: the tree is
+stopped (`stopTree`: none can start another meanwhile), every member gets SIGTERM, then SIGCONT (a
+stopped process handles its SIGTERM once continued), and after `graceMs` every member still there
+gets SIGKILL. Waits for the grace period: call it in a task. -/
+def termTree (pid : Nat) (graceMs : Nat := 300) (depth : Nat := 6) : IO Unit := do
+  let tree ← stopTree pid depth
+  killAll tree 15
+  -- SIGCONT: 19 on macOS, 18 on Linux
+  killAll tree (if System.Platform.isOSX then 19 else 18)
+  IO.sleep graceMs.toUInt32
+  killAll tree 9
 
 /-- End process `pid` and every process under it, also one it starts while this runs: the tree is
 stopped (`stopTree`), then each member gets SIGKILL, which a stopped process takes. Listing the

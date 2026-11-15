@@ -67,6 +67,14 @@ code replaces (`implemented_by`, `extern`, `csimp`), and the gate refuses one th
 is stated as a Lean model of the C expression, and code that reads the disk or serves requests
 over a model of the disk or of the server's state, as each group says.
 
+In plain words: where IDEiL's code calls Lean's own string and array operations, a theorem is
+about Lean's definitions of them, and the running app uses the runtime's C implementations of the
+same operations instead. The theorems about cutting a line at a column (`Text.splitAtCol`) and
+about `String.extract`, for example, are about Lean's model of those operations, not the C code
+that runs. That the two agree is Lean's promise, not a theorem here; the check on the real path is
+the differential editor test (`LeanTests/EditDiff.lean`), which drives the editor through the
+compiled operations and compares every step with a list-of-characters model.
+
 The `proofs` stage of IDEiL's test gate (`scripts/proofs-check.sh`) checks them on every run. The
 package is built with warnings as errors, and every declaration of the built modules is replayed
 through Lean's kernel (`leanchecker`), so no proof stands that the kernel has not checked. The

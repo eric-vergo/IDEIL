@@ -1,0 +1,56 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import LeanTests.Support
+import Ideil.Rt.Proc
+
+/-!
+# Sampling and ending a process
+
+The supervised engine's watchdog samples its worker's memory and CPU time
+(`Ideil.Rt.Proc.sample`). It reads them in this process; a worker that is gone is answered as gone,
+so a watchdog that samples it again starts no `ps` each time. A blueprint session that is replaced
+is ended with everything it started (`Ideil.Rt.IO.termTree`, what `Project.Build.stopResident`
+runs): no grandchild survives.
+-/
+
+namespace LeanTests.ProcSample
+
+open LeanTests.Support (Check)
+
+/-- The checks. -/
+def run (check : Check) : IO Unit := do
+  let me := (← IO.Process.getPID).toNat
+  let r ← Ideil.Rt.Proc.sample me
+  check "sample: this process's memory and CPU time are read" (r.any (·.1 > 0)) s!"{r}"
+  -- a child that ended and was reaped: its pid names no process
+  let c ← Ideil.Rt.IO.spawn { cmd := "/usr/bin/true" }
+  let pid := c.pid.toNat
+  discard <| c.wait
+  if System.Platform.isOSX then
+    let raw ← Ideil.Rt.Proc.sampleRaw pid.toUInt32
+    check "sample: a process that is gone is answered as gone (no ps is started)"
+      (raw == UInt64.ofNat (2 ^ 64 - 2)) s!"{raw}"
+  check "sample: a process that is gone has no sample" ((← Ideil.Rt.Proc.sample pid).isNone) ""
+  -- a child with two grandchildren, ended as a replaced session is
+  let p ← Ideil.Rt.IO.spawn
+    { cmd := "/bin/sh", args := #["-c", "/bin/sleep 60 & /bin/sleep 60 & wait"] }
+  let mut kids : Array Nat := #[]
+  for _ in [0:100] do
+    kids ← Ideil.Rt.IO.descendants p.pid.toNat
+    if kids.size ≥ 2 then break
+    IO.sleep 20
+  let _ ← IO.asTask (do discard <| p.wait)
+  Ideil.Rt.IO.termTree p.pid.toNat
+  -- (an ended orphan is reaped by the system shortly after)
+  let mut alive := kids
+  for _ in [0:50] do
+    alive ← kids.filterM fun k => do
+      try discard <| Ideil.Rt.IO.sysKill k.toUInt64 0; return true catch _ => return false
+    if alive.isEmpty then break
+    IO.sleep 20
+  check "end: a replaced session's tree ends, no grandchild survives (termTree)"
+    (kids.size ≥ 2 && alive.isEmpty) s!"{kids} alive {alive}"
+
+end LeanTests.ProcSample

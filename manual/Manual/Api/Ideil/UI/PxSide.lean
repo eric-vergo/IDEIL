@@ -60,6 +60,8 @@ tag := "api-Ideil.UI.PxSide-defs"
 
 {apiDecl Ideil.UI.PxSide.scmCount}
 
+{apiDecl Ideil.UI.PxSide.blueprintBadge?}
+
 {apiDecl Ideil.UI.PxSide.activityOps}
 
 {apiDecl Ideil.UI.PxSide.titleRect}

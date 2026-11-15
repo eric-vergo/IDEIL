@@ -84,7 +84,8 @@ one = decl("Hostile.one", "def", doc=(
     'tab\there\u0007bell\u001b[2Jesc\u007fdel\u0085nel «guil» é∀𝔸'))
 eq = decl("Hostile.one_eq", "theorem", uses=[{"name": "Hostile.one", "kind": "statement"}], statement={
     "text": 'Math $a_1 < b \\le c$ and $$\\sum_{i} x^{2} = "q"$$ and code `x := {y} "z"` and $5 ` $ stuff'
-            '\n\n::: *emph* _u_ [l](u) ![i](j) # h',
+            '\n\n::: *emph* _u_ [l](u) ![i](j) # h'
+            '\n\nadjacent $pp$`qq` and `rr``ss` and `tt`$uu$ end',
     "proof": 'By `rfl` with "quotes" \\ and ::: %%% -/ {x}\n\n$$ \\int f $$'})
 pair = decl("Hostile.Pair", "structure",
             doc='1. one\n- two\n> three\n  multi\n    line   text «x» $$ y $$')
@@ -137,7 +138,7 @@ PY
   { echo "scaffold_build: SKIP (a pinned package is on no source on this machine)"; exit 0; }
 
 (cd "$bp" && lake build >"$tmp/lake-build.log" 2>&1); code=$?
-[ "$code" = 0 ] || why "lake build in blueprint/ exit $code; $(tail -3 "$tmp/lake-build.log" | tr '\n' ' ')"
+[ "$code" = 0 ] || why "lake build in blueprint/ exit $code; $(grep -A3 'error:' "$tmp/lake-build.log" | head -8 | tr '\n' ' ')"
 (cd "$bp" && lake exe vbp build --output _out/site --reproducible >"$tmp/vbp.log" 2>&1); code=$?
 [ "$code" = 0 ] || why "vbp build exit $code; $(tail -3 "$tmp/vbp.log" | tr '\n' ' ')"
 site="$bp/_out/site/html-multi"
@@ -170,7 +171,10 @@ want = [
 ]
 bad = [w for w in want if w not in whole]
 maths = {html.unescape(m) for m in re.findall(r'<code class="bp_math (?:inline|display)">(.*?)</code>', raw)}
-bad += ["formula " + t for t in ('a_1 < b \\le c', '\\sum_{i} x^{2} = "q"', '\\int f', 'y') if t not in maths]
+bad += ["formula " + t for t in ('a_1 < b \\le c', '\\sum_{i} x^{2} = "q"', '\\int f', 'y', 'pp', 'uu')
+        if t not in maths]
+# adjacent spans (a formula then code, two codes, code then a formula): each its own element
+bad += ["code span " + t for t in ("qq", "rr", "ss", "tt") if f"<code>{t}</code>" not in raw]
 if "<code>rfl</code>" not in raw:
     bad.append("code span rfl")
 for kind in ("note", "include"):

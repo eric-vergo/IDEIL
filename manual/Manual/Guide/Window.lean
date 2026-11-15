@@ -202,12 +202,23 @@ While the bar is hidden, nothing it showed is lost:
 
 * Each Lean file's tab shows its check state after its name: a count in the error colour (and the
   name in that colour) when it has errors, in the warning colour when it has only warnings, `✓`
-  when it checked clean, `⟳` while it is checked, a slashed circle when its engine stopped, a shield
-  in restricted mode, and a lock on a read-only file. Resting the pointer on the tab shows the state
-  in words with the engine, kernel and checker items and the engine's workers and their memory. In
-  the terminal UI the tab bar shows the same marks (`⊗2`, `⚠1`, `✓`, `⟳`, `✗`, `⊘`, `RO`), and with
-  one file the message line shows the mark beside the {kbd}[F1] hint.
-* Messages appear as notifications at the lower right (on the message line in the terminal UI).
+  only when it checked clean and the kernel accepted every declaration, `⟳` while it is checked,
+  a clock while the kernel's check (a lean4lean replay, the verified re-check after a save) is
+  still running, an error mark (and the name in the error colour) when a kernel or the re-check
+  rejected it, an unverified mark in the warning colour when it was not checked by a kernel (the
+  kernel check switched off, the re-check declined or ended without a verdict), a slashed circle
+  when its engine stopped, a shield in restricted mode, and a lock on a read-only file. A tab never
+  shows `✓` for something the bar would have qualified. Resting the pointer on the tab shows the
+  state in words with the engine, kernel and checker items and the engine's workers and their
+  memory. In the terminal UI the tab bar shows the same marks (`⊗2`, `K✗`, `⚠1`, `K⟳`, `K-`, `✓`,
+  `⟳`, `✗`, `⊘`, `RO`), and with one file the message line shows the mark beside the {kbd}[F1]
+  hint.
+* Messages appear as notifications at the lower right (on the message line in the terminal UI). A
+  build says when it starts and ends; a search in files that ends while its results are not shown
+  says so ("Search finished: 12 results").
+* A blueprint site that is behind its sources puts a badge on the Blueprint button of the activity
+  bar, whether or not the site is open: the number of stale chapters (`!` when every chapter is), in
+  the error colour after a failed rebuild; its hover says the site's state.
 * The problems of every file are in {menu}[View ▸ Problems]; the branch is in the Source Control
   button's hover and the {menu}[Git] menu; the sorry count in {menu}[Blueprint ▸ Sorry Tracker]; the
   language in {cmd}[Change Language Mode]; the engine's workers in
