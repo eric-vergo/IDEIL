@@ -84,7 +84,7 @@ def ruleChecks (check : Check) : IO Unit := do
   check "smart case: the lowercase letters that fold are no capitals (final sigma, long s, micro, \
       the Greek symbol variants, small Cherokee, Cyrillic variants); the capitals, the Kelvin \
       sign, ⅰ's capital, Ⓐ and the title case ǅ are"
-    (lowers.all (!isCapital ·) && lowers.all (foldCase · != ·) && caps.all isCapital &&
+    (lowers.all (!isCapital ·) && lowers.all (fun c => foldCase c != c) && caps.all isCapital &&
       lowerCount == 108)
     s!"{lowers.filter isCapital} {caps.filter (!isCapital ·)} {lowerCount}"
   check "smart case: Ω, É, Γ (pattern) are capitals; ω, é are not"
@@ -290,7 +290,7 @@ no query may touch. -/
 def lowerFiles : List (String × String) :=
   [("greek.txt", "ΣΊΣΥΦΟΣ A\nσίσυφος B\nΣίσυφος C\n"),
    ("longs.txt", "ſ A\ns B\nS C\n"),
-   ("phi.txt", "ϕ A\nφ B\nΦ C\n"),
+   ("kappa.txt", "ϰ A\nκ B\nΚ C\n"),
    ("other.txt", "plain\nno match here: ΣΙ\n"),
    ("kelvin.txt", "\u212A K k\n")]
 
@@ -317,7 +317,7 @@ def lowerChecks (check : Check) : IO Unit := do
   for (q, n, r, file, want) in
       [("σίσυφος", 3, "Y", "greek.txt", "Y A\nY B\nY C\n"),
        ("ſ", 3, "z", "longs.txt", "z A\nz B\nz C\n"),
-       ("ϕ", 3, "f", "phi.txt", "f A\nf B\nf C\n")] do
+       ("ϰ", 3, "k", "kappa.txt", "k A\nk B\nk C\n")] do
     withRtTempDir fun root => do
       for (f, t) in lowerFiles do IO.FS.writeFile (root / f) t
       let d : Document := { path := root / "o.lean" }

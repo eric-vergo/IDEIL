@@ -25,8 +25,13 @@ ripgrep, both simple and locale independent.
 
 Consequences: `ß` and `ẞ` match each other, and `ss` matches neither. The Turkish letters are not
 folded as Turkish: `I` folds to `i`; `İ` (U+0130) and `ı` (U+0131) have no fold and match only
-themselves, so a query `i` finds `I` and `i` but not `İ` or `ı`. Smart case counts every character
-the fold changes as a capital, among them the small Cherokee letters (their fold is the capital).
+themselves, so a query `i` finds `I` and `i` but not `İ` or `ı`. Smart case counts a character as
+a capital when the fold changes it and it is not a lowercase letter (Unicode's `Lowercase`
+property, emitted by the generator beside the fold table): the 108 lowercase letters the fold
+changes (final sigma `ς`, long s `ſ`, micro `µ`, the Greek symbol variants `ϐ ϑ ϕ ϖ ϰ ϱ ϵ`, `ẛ`,
+`ι`, the combining ypogegrammeni, the Cyrillic small variants U+1C80–U+1C88 and the small Cherokee
+letters, whose fold is the capital) make no query case-sensitive, as in ripgrep's smart case. So
+`σίσυφος` finds `ΣΊΣΥΦΟΣ`, `Σίσυφος` and itself, and `ſ` finds `s` and `S`.
 
 ## Missing
 
