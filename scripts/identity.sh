@@ -32,8 +32,8 @@
 #   Lean       the version in lean-toolchain (`leanprover/lean4:v4.35.0` → `4.35.0`)
 #   date       the build date, UTC, from SOURCE_DATE_EPOCH when set, else today (date only)
 # The shipped source (`source`): the tracked and the untracked, not ignored files among the Lean
-# sources of Ideil/, IdeilGui/ and IdeilArt/ (the drawing of the app's pictures), the roots (Ideil.lean, IdeilGui.lean, Main.lean, ProductMain.lean,
-# EngineMain.lean), lakefile.lean, lean-toolchain, lake-manifest.json, LICENSE, the C and
+# sources of Ideil/, IdeilGui/ and IdeilArt/ (the drawing of the app's pictures), the roots
+# (Ideil.lean, IdeilGui.lean, Main.lean, ProductMain.lean, EngineMain.lean), lakefile.lean, lean-toolchain, lake-manifest.json, LICENSE, the C and
 # Objective-C under c/ and mac/ (*.c, *.m, *.h), and the proofs package (proofs/: its Lean files,
 # lakefile, toolchain and manifest, which the manual's "Proved Properties" chapter links into); not
 # the tests, the docs or the manual. MANIFEST is
