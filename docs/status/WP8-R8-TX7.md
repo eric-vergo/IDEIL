@@ -30,3 +30,16 @@ Worktree `/Users/eric/Github/IDEIL-wt-r8-tx7`, branch `wt-r8-tx7`, from main `42
 "bash tests/gui/math_parity.sh" --manual`: `BATCH GATE PASS` (proofs and the full manual build ran and passed).
 
 not run (qa.sh --quick stages): auto-blueprint crashdump dmg-build engine-unit engine-unit-build fuzz fuzz-build gui-<k> gui-timing provenance pty unit unit-timing
+
+## The batch (seat O3)
+
+- LeAnTeX `0b90627a` (pushed to its `main`): without TeX metric files `lake test` passes (the
+  baselined documents with formulas are reported as not compared); `leantex-render` warns that
+  `--tfm` needs `--document`.
+- PILean `678c204` (pushed to its `main`): the package `pilean-leantex` in `leantex/` (LaTeX labels
+  through LeAnTeX), text engines with an identity covered by the fingerprint, SVG path data with
+  smooth curves.
+- verso-blueprint: branch `feat/build-time-math` (head `61633124`, pushed to `origin`), pull
+  request eric-vergo/verso-blueprint#4 into `v4.35.0`, unmerged; IDEiL's VersoBlueprint pin is
+  unchanged.
+- The lakefile's comment no longer calls LeAnTeX's repository private.
