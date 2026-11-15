@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Core.Buffer
+import IdeilProofs.Core.Text
 
 /-!
 # The text buffer
@@ -96,7 +97,8 @@ theorem clamp_of_le (b : Buffer) (p : Pos) (hl : p.line < b.lines.size)
   simp only [Pos.mk.injEq, true_and]
   omega
 
-/-- The split at the cursor, as the definition computes it (the private `splitAt` unfolded). -/
+/-- The split at the cursor, as the character lists compute it (the definition cuts the line with
+`Text.splitAtCol`, `IdeilProofs.Core.Text.splitAtCol_eq`). -/
 theorem insertNewline_def (b : Buffer) :
     b.insertNewline =
       ({ b with
@@ -104,16 +106,73 @@ theorem insertNewline_def (b : Buffer) :
             #[String.ofList ((b.getLine b.cur.line).toList.take b.cur.col),
               String.ofList ((b.getLine b.cur.line).toList.drop b.cur.col)] ++
             b.lines.extract (b.cur.line + 1) b.lines.size) } : Buffer).setCursor
-        ⟨b.cur.line + 1, 0⟩ := rfl
+        ⟨b.cur.line + 1, 0⟩ := by
+  simp only [Buffer.insertNewline, IdeilProofs.Core.Text.splitAtCol_eq]
 
-/-- An insertion without a line break, as the definition computes it. -/
+/-- An insertion without a line break, as the character lists compute it (the definition cuts
+the line with `Text.splitAtCol`). -/
 theorem insertInline_def (b : Buffer) (t : String) :
     b.insertInline t =
       ({ b with
           lines := (b.lines.set! b.cur.line
             (String.ofList ((b.getLine b.cur.line).toList.take b.cur.col) ++ t ++
               String.ofList ((b.getLine b.cur.line).toList.drop b.cur.col))) } : Buffer).setCursor
-        ⟨b.cur.line, b.cur.col + t.length⟩ := rfl
+        ⟨b.cur.line, b.cur.col + t.length⟩ := by
+  simp only [Buffer.insertInline, IdeilProofs.Core.Text.splitAtCol_eq, Buffer.lineLen]
+
+/-- Backspace, as the character lists compute it (the definition cuts the line with
+`Text.splitAtCol`, `IdeilProofs.Core.Text.splitAtCol_eq`). -/
+theorem backspace_def (b : Buffer) :
+    b.backspace =
+      let p := b.cur
+      if p.col > 0 then
+        let cs := (b.getLine p.line).toList
+        let s := String.ofList (cs.take (p.col - 1) ++ cs.drop p.col)
+        ({ b with lines := b.lines.set! p.line s }).setCursor ⟨p.line, p.col - 1⟩
+      else if p.line > 0 then
+        let prev := b.getLine (p.line - 1)
+        let joined := prev ++ b.getLine p.line
+        ({ b with lines := (b.lines.eraseIdxIfInBounds p.line).set! (p.line - 1) joined }).setCursor
+          ⟨p.line - 1, Buffer.lineLen prev⟩
+      else b.setCursor p := by
+  simp only [Buffer.backspace, IdeilProofs.Core.Text.splitAtCol_eq, String.toList_ofList,
+    List.take_take, String.ofList_append]
+  split
+  · rename_i h
+    congr 3
+    rw [Nat.min_eq_left (by omega)]
+  · rfl
+
+/-- Delete, as the character lists compute it (the definition cuts the line with
+`Text.splitAtCol`). -/
+theorem delete_def (b : Buffer) :
+    b.delete =
+      let p := b.cur
+      let line := b.getLine p.line
+      if p.col < Buffer.lineLen line then
+        let cs := line.toList
+        let s := String.ofList (cs.take p.col ++ cs.drop (p.col + 1))
+        ({ b with lines := b.lines.set! p.line s }).setCursor p
+      else if p.line + 1 < b.lineCount then
+        let joined := line ++ b.getLine (p.line + 1)
+        ({ b with lines := (b.lines.eraseIdxIfInBounds (p.line + 1)).set! p.line joined }).setCursor
+          p
+      else b.setCursor p := by
+  simp only [Buffer.delete, IdeilProofs.Core.Text.splitAtCol_eq, String.toList_ofList,
+    List.drop_drop, String.ofList_append]
+
+/-- Deleting a range, as the character lists compute it (the definition cuts the two lines with
+`Text.splitAtCol`). -/
+theorem deleteRange_def (b : Buffer) (a c : Pos) :
+    b.deleteRange a c =
+      let (a, c) := b.ordered a c
+      if a == c then b.setCursor a else
+      let l := String.ofList ((b.getLine a.line).toList.take a.col)
+      let r := String.ofList ((b.getLine c.line).toList.drop c.col)
+      let before := b.lines.extract 0 a.line
+      let after := b.lines.extract (c.line + 1) b.lines.size
+      ({ b with lines := before ++ #[l ++ r] ++ after }).setCursor a := by
+  simp only [Buffer.deleteRange, IdeilProofs.Core.Text.splitAtCol_eq]
 
 /-- After the split at the cursor the cursor is at the start of the new line. -/
 theorem cur_insertNewline (b : Buffer) (h : 1 ≤ b.lines.size) :
@@ -272,7 +331,7 @@ theorem valid_insertText (b : Buffer) (t : String) (h : Valid b) :
 /-- Backspace keeps the buffer valid, also when it joins two lines. -/
 theorem valid_backspace (b : Buffer) (h : 1 ≤ b.lines.size) : Valid b.backspace := by
   have hl := (cur_bounds b h).1
-  unfold Buffer.backspace
+  rw [backspace_def]
   dsimp only
   split
   · apply valid_setCursor
@@ -285,7 +344,7 @@ theorem valid_backspace (b : Buffer) (h : 1 ≤ b.lines.size) : Valid b.backspac
 
 /-- Delete keeps the buffer valid, also when it joins two lines. -/
 theorem valid_delete (b : Buffer) (h : 1 ≤ b.lines.size) : Valid b.delete := by
-  unfold Buffer.delete
+  rw [delete_def]
   dsimp only
   split
   · apply valid_setCursor
@@ -301,7 +360,7 @@ theorem valid_delete (b : Buffer) (h : 1 ≤ b.lines.size) : Valid b.delete := b
 /-- Deleting any range, whatever its ends (they are clamped first), keeps the buffer valid. -/
 theorem valid_deleteRange (b : Buffer) (a c : Pos) (h : 1 ≤ b.lines.size) :
     Valid (b.deleteRange a c) := by
-  unfold Buffer.deleteRange
+  rw [deleteRange_def]
   dsimp only
   split
   · exact valid_setCursor b _ h
@@ -442,7 +501,7 @@ theorem insertChar_backspace (b : Buffer) (c : Char) (h : 1 ≤ b.lines.size) :
       rw [List.drop_append, hlt, List.drop_of_length_le (by omega)]
       simp
     rw [hcs1, List.take_left' hlt, hd, List.take_append_drop, String.ofList_toList]
-  unfold Buffer.backspace
+  rw [backspace_def]
   dsimp only
   rw [hcur1]
   simp only [Nat.add_sub_cancel, show p.col + 1 > 0 from Nat.succ_pos _, ↓reduceIte, hBg, hs]
@@ -498,7 +557,7 @@ theorem insertNewline_backspace (b : Buffer) (h : 1 ≤ b.lines.size) :
     show B0.clamp (B0.clamp _) = _
     rw [e, e]
   have hBl : b.insertNewline.lines = L1 := by rw [hB]; rfl
-  unfold Buffer.backspace
+  rw [backspace_def]
   dsimp only
   rw [hBcur]
   simp only [Nat.lt_irrefl, ↓reduceIte, show p.line + 1 > 0 from Nat.succ_pos _,
@@ -557,7 +616,8 @@ theorem insertInline_deleteRange (b : Buffer) (t : String) (h : 1 ≤ b.lines.si
       · simp only [Array.set!_eq_setIfInBounds]; rw [Array.getElem_setIfInBounds_ne _ hi]
   rw [hBcur]
   show (B.deleteRange p ⟨p.line, p.col + t.length⟩).lines = b.lines
-  unfold Buffer.deleteRange Buffer.ordered
+  rw [deleteRange_def]
+  unfold Buffer.ordered
   simp only [ea, ec, pos_le, ↓reduceIte]
   split
   · rename_i heq
