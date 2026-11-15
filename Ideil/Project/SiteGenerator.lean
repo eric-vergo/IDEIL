@@ -27,6 +27,15 @@ and sha256 compiled into IDEiL). `locate` chooses, in this order:
 When none is found the answer says why, naming what kept the app's generator from running (a
 runtime that is not the one IDEiL was built with, or no generator in this build).
 
+## The fonts of build-time math
+
+The generator typesets the formulas of statements while it builds the site, with the New Computer
+Modern font files it reads at run time. A project's own generator finds them in the project's
+packages; the app's has none there, so the bundle carries them
+(`Contents/Resources/fonts/newcomputermodern`, `scripts/bundle-app.sh`) and `mathFontsDir?` names
+that folder for the generator's environment (`mathFontsVar`). Without them the generator leaves
+every formula to KaTeX in the page, with a warning.
+
 ## The graph's layout
 
 The generator lays the dependency graph out while it builds the site when Graphviz's `dot` is on
@@ -38,6 +47,7 @@ with, so the message says once which of the two happened.
 ## Main definitions
 
 * `Generator`, `locateWith`, `locate`: the generator a generation runs.
+* `mathFontsDir?`, `mathFontsVar`: the font folder the app's generator is given.
 * `dotOnPath?`, `layoutNote`, `Output`, `drain`: the Graphviz clause of the build message.
 
 ## References
@@ -82,6 +92,21 @@ def findShared (dir : FilePath) : IO (Option (FilePath × FilePath)) := do
   for p in #[up / "Frameworks" / libName, up / "lib" / libName] do
     if ← fileExists p then return some (launcher, p)
   return none
+
+/-- The environment variable that names the folder of the math fonts to the generator. -/
+def mathFontsVar : String := "VERSO_BLUEPRINT_MATH_FONTS"
+
+/-- The folder of the math fonts in the app, relative to the folder above the program's. -/
+def mathFontsFolder : FilePath := "Resources" / "fonts" / "newcomputermodern"
+
+/-- The folder of the math fonts for the generator `g`: for the app's generator, the folder the
+bundle carries beside it (`mathFontsFolder` above the program's folder) when it has the math
+font; `none` for any other generator, which finds the fonts itself, and when the app has none. -/
+def mathFontsDir? (g : Generator) : IO (Option FilePath) := do
+  unless g.origin == .app do return none
+  let some dir := g.cmd.parent | return none
+  let fonts := (dir.parent.getD dir) / mathFontsFolder
+  return if ← fileExists (fonts / "NewCMMath-Book.otf") then some fonts else none
 
 /-- The project's own generator: VersoBlueprint's `vbp` in the project's Lake packages. -/
 def projectGenerator (root : FilePath) : FilePath :=

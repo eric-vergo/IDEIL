@@ -34,6 +34,10 @@
 #                           shared runtime and run by ideil-engine-rt after the same runtime check
 #                           (Ideil.Project.SiteGenerator; docs/decisions/WP7-BP4c-bundled-generator.md);
 #                           its third-party notices are in licenses/ and Credits.html
+# Contents/Resources/fonts/newcomputermodern/  the five New Computer Modern font files the generator
+#                           typesets formulas with (GUST Font License), unmodified from the
+#                           generator's leantex package, with the package's License.txt and README
+#                           (Ideil.Project.SiteGenerator.mathFontsDir?); not with --no-generator;
 # Contents/Resources/       IDEiL.icns (ideil-art iconset, packed by iconutil), logo.png (the
 #                           Welcome page's mark, found by IdeilGui.Raylib.logoPath) and
 #                           file-icons.bin (the drawn file icons, IdeilGui.FileIconStore); all
@@ -235,6 +239,8 @@ print(v)' "$1/Contents/Resources/BUILD-INPUTS.json" "$2" 2>/dev/null || true
 }
 # PV3 end
 # BP4c begin
+# The font files the generator typesets formulas with (verso-blueprint's `Informal.StaticMath.fontFiles`).
+math_fonts="NewCMMath-Book.otf NewCMMath-Bold.otf NewCM10-Book.otf NewCM10-BookItalic.otf NewCM10-BoldItalic.otf"
 # generator_problems APP: prints what is wrong with the blueprint site generator in bundle APP (nothing
 # when all is well): the library missing, different from the build's (normalised hashes), not runnable
 # by the launcher on the installed toolchain's runtime, without code-site; a licence text of its
@@ -269,6 +275,23 @@ generator_problems() {
       "Source Sans Pro"; do
     grep -qF -- "$n" "$r/Credits.html" || echo "Credits.html does not name $n"
   done
+  # the math fonts: each file there and, when the generator's leantex package is, identical to it;
+  # nothing else in the folder; the licence texts those of the package
+  for f in $math_fonts License.txt README; do
+    [ -s "$r/fonts/newcomputermodern/$f" ] || { echo "Contents/Resources/fonts/newcomputermodern/$f missing"; continue; }
+    if [ -f "$p/leantex/fonts/newcomputermodern/$f" ]; then
+      cmp -s "$p/leantex/fonts/newcomputermodern/$f" "$r/fonts/newcomputermodern/$f" || echo "fonts/newcomputermodern/$f differs from generator/.lake/packages/leantex"
+    fi
+  done
+  for f in "$r/fonts/newcomputermodern"/*; do
+    case " $math_fonts License.txt README " in *" $(basename "$f") "*) ;; *) echo "Contents/Resources/fonts/newcomputermodern/$(basename "$f"): not one of the generator's font files" ;; esac
+  done
+  for f in New-Computer-Modern-License.txt=leantex/fonts/newcomputermodern/License.txt LPPL-1.3c.txt=leantex/fonts/LPPL-1.3c.txt; do
+    n="${f%%=*}"
+    [ -s "$r/licenses/$n" ] || { echo "licenses/$n missing"; continue; }
+    if [ -f "$p/${f#*=}" ]; then cmp -s "$p/${f#*=}" "$r/licenses/$n" || echo "licenses/$n differs from generator/.lake/packages/${f#*=}"; fi
+  done
+  grep -qF -- "New Computer Modern 8.1.1" "$r/Credits.html" || echo "Credits.html does not name New Computer Modern 8.1.1"
   slide_font_problems "$1"
 }
 # slide_font_problems APP: prints each reveal.js theme font that scripts/generator-build.sh leaves out
@@ -463,6 +486,15 @@ if [ "$gen" = 1 ]; then
   if otool -l "$fw/libideil_vbp.dylib" | grep -q LC_RPATH; then echo "bundle-app: libideil_vbp.dylib has an rpath" >&2; exit 1; fi
   codesign --force --sign "$sign" "$fw/libideil_vbp.dylib"
   echo "   Contents/Frameworks/libideil_vbp.dylib: $(stat -f %z "$fw/libideil_vbp.dylib") bytes"
+  # the fonts the generator typesets formulas with (New Computer Modern, GUST Font License): the
+  # files of the generator's leantex package, unmodified, with the package's licence and README
+  ncm=generator/.lake/packages/leantex/fonts/newcomputermodern
+  rm -rf "$app/Contents/Resources/fonts/newcomputermodern"; mkdir -p "$app/Contents/Resources/fonts/newcomputermodern"
+  for f in $math_fonts License.txt README; do
+    cp "$ncm/$f" "$app/Contents/Resources/fonts/newcomputermodern/$f" \
+      || { echo "bundle-app: $ncm/$f missing (the generator's math fonts)" >&2; exit 1; }
+  done
+  echo "   Contents/Resources/fonts/newcomputermodern: $(du -sk "$app/Contents/Resources/fonts/newcomputermodern" | cut -f1) KiB"
 fi
 # BP4c end
 

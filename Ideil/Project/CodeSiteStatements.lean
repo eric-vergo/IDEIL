@@ -21,7 +21,8 @@ places, in this order of trust, and takes the first that has a statement for a d
    `blueprint-manifest.json` names each node's Lean declarations, `blueprint-html-cache.json`
    holds its rendered statement and proof). The HTML is read back to Markdown with math
    (`htmlToMarkdown`): paragraphs, lists, emphasis, code, web links and formulas (those left to
-   KaTeX, and those typeset when the site was built, by their copyable source); scripts, styles,
+   KaTeX, those typeset when the site was built, by their copyable source, and references to
+   formulas kept in a page's templates, by the source they carry); scripts, styles,
    pictures and every attribute but a web link's target are dropped. The written blueprint's TeX
    prelude is read from its front page.
 2. **A leanblueprint folder** (`latexBlueprintAt?`): the statement environments of its TeX files

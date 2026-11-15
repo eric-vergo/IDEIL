@@ -29,6 +29,12 @@ expect 30000 page 1 js document.querySelectorAll('.bp_graph_canvas svg g.node').
 web 1 eval (()=>{const d=JSON.parse(document.querySelector('script.bp-graph-data').textContent);const n=d.nodes.find(n=>n.label==='@BOTH@');const p=d.variants[0].previewKeyByNodeId.find(p=>p[1]===n.previewKey);document.getElementById(p[0]).dispatchEvent(new MouseEvent('click',{bubbles:true}));return p[0]})()
 expect 20000 page 1 attr data-bp-node-view-layout .bp_graph_preview .bp_node_view = both
 expect page 1 js (()=>{const v=document.querySelector('.bp_graph_preview .bp_node_view');const a=v.querySelector('.bp_sbs_informal').getBoundingClientRect(),b=v.querySelector('.bp_sbs_formal').getBoundingClientRect();return b.left>=a.right-1&&a.width>100&&b.width>100})() = true
+# the statement's formulas typeset when the site was built: no reference to a stored formula is left in the view,
+# every stored formula the page holds is an inert template, and each picture is drawn from the page's glyph set
+expect page 1 count .bp_graph_preview .bp_node_view code[data-bp-math-key] = 0
+expect page 1 js [...document.querySelectorAll('.bp_graph_preview .bp_node_view .bp_math_static > svg')].every(s=>{const r=s.getBoundingClientRect();return r.width>0&&r.height>0&&[...s.querySelectorAll('use')].every(u=>{const t=document.getElementById(u.getAttribute('xlink:href').slice(1));return t&&t.closest('svg.bp_math_glyphs')})}) = true
+expect page 1 js [...document.querySelectorAll('template.bp_math_stored')].every(t=>t.content.querySelectorAll('script,iframe,object,embed,img,a,style,link').length===0) = true
+expect page 1 js (()=>{const i=[...document.querySelectorAll('[id^="bpg-"]')].map(e=>e.id);return new Set(i).size===i.length})() = true
 expect page 1 js document.querySelectorAll('.bp_graph_preview .bp_sbs_formal .hl.lean [data-verso-hover]').length>0 = true
 expect page 1 attr data-theme html = light
 expect page 1 js (()=>{const c=getComputedStyle(document.querySelector('.bp_graph_preview .bp_sbs_grid')).backgroundColor.match(/\d+/g).slice(0,3).map(Number);return c[0]+c[1]+c[2]>600?'light':'dark'})() = light

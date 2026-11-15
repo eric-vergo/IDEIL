@@ -116,6 +116,16 @@ private def manifest (check : Check) : IO Unit := do
   check "statements manifest: formulas typeset when the site was built, by their source"
     (has smd "$q_k \\equiv 1$" && has smd "$$a < b$$" && !has smd "M0 0" && !has smd "<mi>" &&
       !has smd "\\$" && !has smd "q_k\n") smd
+  -- a formula kept in the page's templates leaves a reference with its source in the fragment
+  let stored := "<p>Hence <code class=\"bp_math_ref bp_math inline\" data-bp-math-key=\"bpm-1f\" \
+    data-bp-tex-prelude-id=\"default\">q_k \\equiv 1</code> and <code class=\"bp_math_ref bp_math \
+    display\" data-bp-math-key=\"bpm-2e-3b\" data-bp-tex-prelude-id=\"default\">a &lt; b</code>, \
+    beside <span class=\"bp_math inline bp_math_static\"><svg></svg><span \
+    class=\"bp_math_source\" aria-hidden=\"true\">$c$</span></span>.</p>"
+  let rmd := CodeSiteStatements.htmlToMarkdown stored
+  check "statements manifest: references to stored formulas, by their source (none dropped)"
+    (has rmd "$q_k \\equiv 1$" && has rmd "$$a < b$$" && has rmd "$c$" && !has rmd "bpm-" &&
+      !has rmd "`q_k") rmd
   let m := "{\"previews\":[{\"facet\":\"statement\",\"kind\":\"lemma\",\"key\":\"n--statement\",\
     \"label\":\"n\",\"codeOnlyPreview\":false,\"codeData\":{\"externalDecls\":[{\"canonical\":\
     \"A.b\"}]}},{\"facet\":\"proof\",\"kind\":\"lemma\",\"key\":\"n--proof\",\"label\":\"n\"},\
