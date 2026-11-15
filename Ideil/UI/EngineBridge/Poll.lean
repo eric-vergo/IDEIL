@@ -452,7 +452,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
                             -- runs again on the new engine
                             openCheckDone := false, checkWanted := false, routeWanted := false,
                             kernelLabelSent := false, lastKernelLabel := none,
-                            lastCheckLabel := none, lastKernelRun := none, lastCheckRun := none, lastVerdict? := none, lastRoute? := none,
+                            lastCheckLabel := none, lastKernelRun := none, lastCheckRun := none,
+                            lastVerdict? := none, lastRoute? := none,
                             kernelDiags := #[], lastDecl? := none, kernelRetries := 0 }
           let later := stateTextLater s
           let gen := some s.cur.editGen
@@ -499,22 +500,26 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       loc := { loc with kernelDiags := #[] }
       out := { out with diagnostics := some (loc.lastDiags.map convertDiag) }
     if loc.kind != .external && cfg.kernel == .lean4lean then
-      out := { out with kernelLabel := some "kernel: lean4lean ⟳", kernelRun := some .replayRunning }
+      out := { out with kernelLabel := some "kernel: lean4lean ⟳",
+                        kernelRun := some .replayRunning }
   if !loc.kernelLabelSent then
     loc := { loc with kernelLabelSent := true }
     out := { out with kernelLabel := some (initialKernelLabel cfg loc.kind loc.toolchain),
                       kernelRun := some (initialKernelRun cfg loc.kind),
                       engineRefusals := some (refusalsFor loc.kind loc.toolchain) }
-    if cfg.checker == .off then out := { out with checkLabel := some "check: off", checkRun := some .off }
+    if cfg.checker == .off then
+      out := { out with checkLabel := some "check: off", checkRun := some .off }
     else if loc.kind == .external then
       out := { out with checkLabel := some (Engine.External.Limits.checkLabel loc.toolchain),
                         checkRun := some (externalCheckRun loc.toolchain) }
     else out := { out with checkLabel := some "check: -", checkRun := some .none }
     -- a document back on its kept engine shows its labels as they were
     if let some k := loc.lastKernelLabel then
-      out := { out with kernelLabel := some k, kernelRun := loc.lastKernelRun.orElse (fun _ => out.kernelRun) }
+      out := { out with kernelLabel := some k,
+                        kernelRun := loc.lastKernelRun.orElse (fun _ => out.kernelRun) }
     if let some c := loc.lastCheckLabel then
-      out := { out with checkLabel := some c, checkRun := loc.lastCheckRun.orElse (fun _ => out.checkRun) }
+      out := { out with checkLabel := some c,
+                        checkRun := loc.lastCheckRun.orElse (fun _ => out.checkRun) }
   if err != loc.shownError then
     -- recovered: drop the stale "engine error" message
     if err.isNone && s.message.startsWith "engine error" then

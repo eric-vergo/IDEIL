@@ -57,6 +57,7 @@ import LeanTests.GoalTiming
 import LeanTests.GoalsWhileChecking
 import LeanTests.GuiFeatures
 import LeanTests.GuiFlowHarness
+import LeanTests.HiddenBarSignals
 import LeanTests.HotExit
 import LeanTests.IdleFrames
 import LeanTests.ImageSource
@@ -444,6 +445,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.ImageSource.run ck  -- the source line of images PILean generated
   LeanTests.UserFileOpen.run ck  -- opening FIFOs, devices, link loops, huge files
   PendingFrames.run ck  -- a frame pending work asks for is drawn, also when idle
+  LeanTests.HiddenBarSignals.run ck  -- a search's end and a stale site, with the bar hidden
   LeanTests.TabCheckStates.run ck  -- every engine, kernel and check state of a tab
 
 end LeanTests.StubUnits

@@ -416,7 +416,8 @@ def initialKernelRun (cfg : Config) (kind : EngineKind := cfg.kind) : KernelRun 
 /-- Called after every successful Ctrl-S: the check starts on the next idle
 `poll` (the saved text may still be waiting for the debounce). -/
 def onSaved (br : Bridge) (_s : State) : IO (Array EngineUpdate) := do
-  if br.cfg.checker == .off then return #[{ checkLabel := some "check: off", checkRun := some .off }]
+  if br.cfg.checker == .off then
+    return #[{ checkLabel := some "check: off", checkRun := some .off }]
   if (← br.loc.get).noEngine then return #[]
   if (← br.loc.get).kind == .external then
     let tc := (← br.loc.get).toolchain

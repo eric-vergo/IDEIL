@@ -307,8 +307,13 @@ def searchMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
       { st with hits := hs, truncated := st.truncated || truncated || cut, running := none,
                 pendingOpen := #[], openPaths := #[] }
     let n := s.panel.search.hits.size
-    some
-      ({ s with panel := { s.panel with searchSel := min s.panel.searchSel (n - min n 1) } }, #[])
+    let s := { s with panel := { s.panel with searchSel := min s.panel.searchSel (n - min n 1) } }
+    -- a search that ends while its results are not on screen (the panel closed or on another
+    -- tab) says so on the message line, a toast while the status bar is hidden
+    let shown := s.build.visible && s.panel.tab == .search
+    some (if shown then s else
+      s.withMessage s!"Search finished: {plural n "result" "results"}{if s.search.truncated then
+        " (cut short)" else ""}", #[])
   | .replacedOnDisk id files hits =>
     match s.search.pendingReplace with
     | some (pid, nb, fb) =>

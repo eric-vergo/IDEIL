@@ -170,7 +170,8 @@ def activeKernel (s : State) (decl? : Option UIDeclStatuses) : KernelSays :=
   let (failed, declPending) := declKernel decl?
   let rejected? :=
     match s.kernelRun, s.checkRun with
-    | .replayRejected n, _ => some s!"lean4lean rejected {n} declaration{if n == 1 then "" else "s"}"
+    | .replayRejected n, _ =>
+      some s!"lean4lean rejected {n} declaration{if n == 1 then "" else "s"}"
     | _, .rejected why => some s!"the verified re-check: {why}"
     | _, _ =>
       if failed > 0 then some s!"{failed} declaration{if failed == 1 then "" else "s"} failed"

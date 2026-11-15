@@ -91,8 +91,20 @@ def items (p : PxLayout) : Array (Item × PxRect) :=
 /-- The Source Control badge: the changed files. -/
 def scmCount (s : State) : Nat := s.git.marks.size
 
+/-- The Blueprint badge while the served site is behind its sources, whether or not a site tab is
+shown (the banner is only on the site): the number of stale chapters (`!` when every chapter is),
+in the error colours after a failed rebuild, the warning colours otherwise; `none` while fresh,
+rebuilding or unknown. -/
+def blueprintBadge? (s : State) : Option (String × Bool) :=
+  match s.blueprint.freshness with
+  | .stale cs =>
+    some (if s.bpAuto.allStale || cs.isEmpty then "!" else toString cs.size,
+      s.bpAuto.failedExit?.isSome)
+  | _ => none
+
 /-- The painter of the activity bar in points: each item's icon (the active one on its rounded
-square) and the Source Control badge; empty without an activity bar. -/
+square), the Source Control badge and the Blueprint badge (`blueprintBadge?`); empty without an
+activity bar. -/
 def activityOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   let m := s.uiMetrics
   if !m.icons then return #[]
@@ -116,13 +128,20 @@ def activityOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
       (.icon it.icon ix iy 24
         (if active then
           s.theme.fgOr .listInactiveSel fgA else if hov then s.theme.fgOr .listHover fgA else fgI))
-    if it == .scm && scmCount s > 0 then
-      let t := toString (scmCount s)
+    let badge? : Option (String × Color × Color) :=
+      if it == .scm && scmCount s > 0 then
+        let bbg := s.theme.bgOr .badge s.theme.accent.fg
+        some (toString (scmCount s), bbg, ThemePalette.controlText s.theme .badge bbg)
+      else if it == .blueprint then
+        -- VS Code's error and warning badges: the diagnostic colour, text that reads on it
+        (blueprintBadge? s).map fun (t, failed) =>
+          let bbg := (s.theme.diag (if failed then .error else .warning)).fg
+          (t, bbg, ThemePalette.readableOn s.theme bbg)
+      else none
+    if let some (t, bbg, bfg) := badge? then
       let tw := m.widthPt 9 600 t
       let bw := max 16 (tw + 8)
       let (bx, by0) := (ix + 24 - 10, iy + 24 - 12)
-      let bbg := s.theme.bgOr .badge s.theme.accent.fg
-      let bfg := ThemePalette.controlText s.theme .badge bbg
       out := out.push (.rect bx by0 bw 16 bbg 8)
       out := out.push
         (.text (bx + (bw - tw) / 2) (by0 + (16 - min 16 (m.lineBox 9)) / 2) t 9 bfg 600)
