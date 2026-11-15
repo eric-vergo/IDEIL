@@ -1,6 +1,7 @@
-# QA2-01 (P2): a long check verdict ("check: declined: not implemented yet: use of the
-# sorryAx axiom") overflowed the 80-column status bar ("check: declined: n"). The bar now
-# shows only the verdict, and the full text goes to the message line when it arrives.
+# QA2-01 (P2): a long check verdict overflowed the 80-column status bar ("check: declined: n").
+# The bar now shows only the verdict, and the full text goes to the message line when it
+# arrives. For a file with a sorry the verdict says that nothing was re-checked and why, not the
+# checker's own reason.
 env IDEIL_ENGINE=embedded
 env IDEIL_EVAL_GUARD=off
 timeout 30
@@ -8,5 +9,5 @@ write $TMP/Basic.lean theorem t : 1 = 1 := sorry\n
 open $TMP/Basic.lean 80x24
 expect_row -1 embedded ✓
 key C-s
-expect_row -1 \| check: declined\s*$
-expect check: declined: .*sorryAx
+expect_row -1 \| check: skipped\s*$
+expect check: skipped: the file uses sorry

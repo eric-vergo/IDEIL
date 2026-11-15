@@ -160,7 +160,7 @@ def declStatusText (d : UIDeclStatus) : String :=
     | .accomplished => "goals accomplished" | .ok => "ok"
   let k := match d.kernel with
     | .verified =>
-      ", kernel verified"
+      ", accepted by a second checker"
         | .failed => ", kernel check failed" | .pending => ", kernel check pending" | .notRun => ""
   s!"{d.kind} {d.name}: {st}{k}"
 

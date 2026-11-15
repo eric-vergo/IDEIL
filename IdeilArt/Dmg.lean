@@ -245,7 +245,8 @@ def background (s : Nat) (version : String) (arch : String := defaultArch) : Ima
       if t ≥ len then break
       let (n, on) := pat[i % 4]!
       let e := min len (t + n)
-      if on then out := out.ln (xa + ux * t) (ya + uy * t) (xa + ux * e) (ya + uy * e) (ink 120) hair
+      if on then
+        out := out.ln (xa + ux * t) (ya + uy * t) (xa + ux * e) (ya + uy * e) (ink 120) hair
       t := e
       i := i + 1
     return out
@@ -270,7 +271,8 @@ def background (s : Nat) (version : String) (arch : String := defaultArch) : Ima
   let d := sh.d.fill shaft
     (.linear ⟨sh.px ax0, 0⟩ ⟨sh.px (ax1 - 10), 0⟩ #[⟨0, goldDeep⟩, ⟨1, goldLight⟩])
   let d := d.polygon #[⟨sh.px ax1 + 0.5, sh.px ay + 0.5⟩,
-    ⟨sh.px (ax1 - 14) + 0.5, sh.px (ay - 5) + 0.5⟩, ⟨sh.px (ax1 - 14) + 0.5, sh.px (ay + 5) + 0.5⟩]
+    ⟨sh.px (ax1 - 14) + 0.5, sh.px (ay - 5) + 0.5⟩,
+    ⟨sh.px (ax1 - 14) + 0.5, sh.px (ay + 5) + 0.5⟩]
     (some (solid goldLight))
   sh := { sh with d }
   for (xx, gc) in [(ax0, goldDeep), (ax1, goldLight)] do

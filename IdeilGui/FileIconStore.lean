@@ -19,10 +19,10 @@ Codicon glyph. The store evicts its least recently used masks past its budget, s
 asks for each icon and stores the missing ones again. A frame's own work is one count comparison.
 
 The file is the build's own, but it is read as untrusted input: it is read as a control file (a
-regular file, not a link, at most `maxFileBytes`: `Ideil.Rt.IO.readControl`), and `parse` checks every length
-against the bytes that remain and caps the number of entries (`maxEntries`), a key's length
-(`maxKey`, under the C store's 64-byte keys) and a bitmap's side (`maxSide`); a file that breaks a
-rule stores nothing and the glyphs stay.
+regular file, not a link, at most `maxFileBytes`: `Ideil.Rt.IO.readControl`), and `parse` checks
+every length against the bytes that remain and caps the number of entries (`maxEntries`), a key's
+length (`maxKey`, under the C store's 64-byte keys) and a bitmap's side (`maxSide`); a file that
+breaks a rule stores nothing and the glyphs stay.
 -/
 
 namespace IdeilGui.FileIconStore

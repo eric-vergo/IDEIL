@@ -41,10 +41,12 @@ inductive ManifestVerdict where
   | notListed
 deriving Repr, BEq, Inhabited
 
-/-- The words the tab shows for a verdict. -/
+/-- The words the tab shows for a verdict. They say what was compared: the file's SHA-256 with
+the one a manifest beside it lists. That manifest comes with the image, so a match says the two
+agree, not who made them. -/
 def ManifestVerdict.text : ManifestVerdict → String
   | .noManifest => "no manifest"
-  | .verified => "verified"
+  | .verified => "matches its manifest"
   | .stale => "stale"
   | .notListed => "not in manifest"
 

@@ -96,7 +96,8 @@ def check (record : Bool) : IO UInt32 := do
   let ps := pictures
   let b1 := Dmg.background 1 Ideil.version
   if record then
-    let head := "# SHA-256 of the pictures `ideil-art` draws (`ideil-art check --record` writes it)."
+    let head := "# SHA-256 of the pictures `ideil-art` draws " ++
+      "(`ideil-art check --record` writes it)."
     IO.FS.writeFile hashFile ("\n".intercalate (head :: (hashLines ps).toList) ++ "\n")
     IO.println s!"art-sync: recorded {ps.size} pictures in {hashFile}"
     return 0

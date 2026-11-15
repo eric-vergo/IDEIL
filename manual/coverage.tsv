@@ -698,6 +698,8 @@ pending	Mathematics in Lean is pinned to one commit	library
 pending	A project's own TeX macros in the formulas	math-macros
 setting	fileIcons	file-icons
 pending	Drawn file icons	file-icons
+pending	Every display that says something was checked says what was checked and no more	marks
+pending	Informal text beside a Lean statement is shown with its source	marks-informal
 pending	Each Lean tab shows exactly what the engine reported of that file	status-bar
 pending	Smart case: a lowercase letter that folds	find-bar
 pending	Project TeX macros read as TeX reads them	math-macros

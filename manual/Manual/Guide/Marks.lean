@@ -1,0 +1,271 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import VersoManual
+import Manual.Meta
+
+open Verso.Genre Manual
+open IdeilManual
+
+#doc (Manual) "What IDEiL's Marks Mean and Do Not Mean" =>
+%%%
+tag := "marks"
+htmlSplit := .never
+%%%
+
+A check mark in the editor, a green node on a blueprint site and the word *proved* on a project's
+front page each report something a program looked at. None of them says that a theorem of a paper
+has been proved. This page says what each mark reports, what it takes on trust, and what no tool
+in IDEiL checks. The generated sites link here from *What this means*.
+
+The short version:
+
+* A Lean check establishes a *Lean statement*: a term in Lean's language.
+* Whether that statement says what a paper, a docstring or a blueprint says is a judgement a
+  person makes by reading both. No tool compares them, and no mark in IDEiL depends on it.
+* Every mark is about one build: one Lean version and one set of dependency revisions.
+
+# Seven Things That Are Not the Same
+%%%
+tag := "marks-kinds"
+%%%
+
+:::table +header
+* * What
+  * Established by
+  * Takes on trust
+* * No errors
+  * Lean's elaborator reported no error for the text as it is
+  * the elaborator and every program the file runs while it is elaborated; a `sorry` is a warning,
+    not an error
+* * Accepted by Lean's kernel
+  * the kernel type-checked the declaration when it was elaborated (the default,
+    `kernel: cpp`)
+  * the kernel, the process it runs in, and the compiled files of every import, which are loaded
+    and not checked again
+* * Accepted by a second checker
+  * the file's declarations, with everything they use, exported and checked by another program
+    after a save (`check: con-leche ✓`), or replayed by lean4lean (`kernel: lean4lean ✓`)
+  * the exporter, which runs inside the engine, and the second checker
+* * No `sorry`
+  * `sorryAx` is not among the axioms the declaration depends on
+  * the compiled files, as above
+* * Which axioms
+  * the list Lean reports (`#print axioms`)
+  * the compiled files, as above
+* * Same Lean statement as a challenge
+  * the solution's theorem and the definitions it uses are the same terms as the challenge's
+  * for a site's headline: the compiled files of the build the site was generated from
+* * The Lean statement says what the paper says
+  * nobody but a reader
+  * nothing here
+:::
+
+Each row is weaker than it sounds in one way. A declaration without errors may use `sorry`. A
+kernel only checks what it is given: a file can switch it off for a declaration
+(`set_option debug.skipKernelTC true`), which the second checker catches and the kernel does not.
+The second checker trusts the export it is given. An axiom list is read from compiled files. And
+a statement that is proved may not be the statement you think it is.
+
+# Axioms
+%%%
+tag := "marks-axioms"
+%%%
+
+IDEiL and the sites sort the axioms a declaration depends on into four kinds:
+
+: The standard three
+
+  `propext`, `Classical.choice` and `Quot.sound`: what ordinary mathematics in Lean uses.
+
+: `sorryAx`
+
+  A `sorry` somewhere in the declaration or in something it uses: the proof is not finished.
+
+: The result of compiled code
+
+  `native_decide` and `bv_decide` compile a computation, run it, and add an axiom that states its
+  result, named `<declaration>._native.<tactic>.ax_<n>`. The proof then also trusts Lean's compiler
+  and the code that ran. (Lean 4.34 and earlier used the axioms `Lean.ofReduceBool` and
+  `Lean.trustCompiler` for this; Lean 4.35 and 4.36 do not have them.)
+
+: Any other axiom
+
+  For example one the project declares. Everything proved from it holds only if it does.
+
+An axiom outside the standard three is never hidden behind a check mark: on a site the node gets
+a warning mark that names it, and the headline does not say *proved*.
+
+# In the Editor
+%%%
+tag := "marks-editor"
+%%%
+
+:::table +header
+* * You see
+  * It means
+  * It does not mean
+* * `✓` after the engine's name
+  * Lean has finished the file and the engine is running
+  * that the file has no errors
+* * `✓` beside a theorem
+  * Lean elaborated its proof without errors or `sorry`
+  * that a second checker has seen it
+* * `✓✓` beside a theorem
+  * as `✓`, and a second checker accepted it (lean4lean's replay, or the re-check after a save)
+  * anything about what its statement means
+* * `✓` beside a definition
+  * a second checker accepted it; a definition without problems that no second checker has seen
+    has no mark
+  * anything about what it defines
+* * `?` beside a declaration
+  * it uses `sorry`, itself or through something it uses
+  * that it is wrong
+* * `check: con-leche ✓ 3066`
+  * the checker accepted the file's declarations and what they use: 3066 declarations
+  * that the imports it did not need were checked
+* * `check: skipped: the file uses sorry`
+  * the checker gives no verdict on a file with a `sorry`, so nothing was re-checked
+  * that the proofs without `sorry` in the file are wrong
+* * `kernel: NONE`
+  * the kernel is switched off (`--kernel skip`): nothing checks the declarations, and the tab
+    says *not checked by a kernel*
+  * a `✓` beside a theorem then still means only *no errors and no sorry*
+* * *Goals accomplished*
+  * no goals remain at this point of the proof, as Lean's elaborator sees it
+  * that the theorem's declaration is finished
+* * A tab's check mark
+  * the tab's file, as it is now, has no problems and a kernel accepted it
+    ({ref "files"}[Files, Tabs and Editor Groups] lists the tab's states)
+  * anything about another tab or an earlier text
+* * *Printed statements match* in the Comparator audit
+  * the two open files declare the same names with the same printed types, without `sorry` or an
+    extra axiom ({ref "comparator"}[The Comparator Audit])
+  * that the terms are the same: two different terms can print alike. It is a drafting aid
+* * *matches* in Verify This Build
+  * the files of this copy of IDEiL are the ones its build manifests list
+  * anything about a Lean project
+:::
+
+A re-check is about the saved file: with unsaved edits the label reads `check: - (unsaved)`.
+
+# On a Generated Site
+%%%
+tag := "marks-site"
+%%%
+
+The site of a blueprint, and the site IDEiL generates for a project without one
+({ref "blueprint-generated-site"}[A Site for Any Project]), show a status for every node. The
+generator reads it from the compiled files of the build; it runs no kernel.
+
+: `✓` on a node, and *Lean complete* on the Project Stats page
+
+  The node's Lean declarations, with everything they use, contain no `sorry`. A theorem's tooltip
+  says *Lean proof complete*, a definition's *Lean definition complete*; a definition is never
+  called proved.
+
+: `⚠` on a node without a `sorry`
+
+  The Lean code rests on an axiom outside the standard three, or on the result of compiled code.
+  The tooltip names it.
+
+: *Lean statement proved* in the headline
+
+  The solution states the same Lean terms as the project's Comparator challenge, without `sorry`
+  and without an axiom the challenge does not permit ({ref "blueprint-stats-headline"}[The
+  Headline and the Comparator Challenge]). The comparison is made by the site's generator from
+  compiled files. `lake comparator` does more: it builds the project from its sources in a
+  sandbox and replays the proofs in Lean's kernel, and with `--paranoid` in four more checkers.
+  Run it, on Linux, before you rely on a result.
+
+: *Informal statements: 20 of 52 nodes have one*
+
+  A count of nodes with prose. It is followed by *No tool has checked any of them against the
+  Lean statements*, which is always true.
+
+: Numbers
+
+  A written blueprint numbers its statements as its author chose. A site generated from code
+  numbers nothing: its nodes are named by their declarations, so that no number there can be
+  taken for the number of a result in a paper.
+
+: *This page reports on one build*
+
+  The Project Stats page names the Lean version and the dependency revisions under the project's
+  name. A port to another Lean version, or the same project with other revisions, is another
+  build; a site made from a port says nothing about the original release.
+
+# Informal Text Beside a Lean Statement
+%%%
+tag := "marks-informal"
+%%%
+
+Informal text is shown with its source, wherever it stands beside Lean code:
+
+:::table +header
+* * Label
+  * Where the text comes from
+* * *Informal statement from the blueprint*
+  * a statement written in a Verso blueprint
+* * *… from the project's TeX blueprint*
+  * a `leanblueprint` folder's TeX
+* * *… from a blueprint attribute*
+  * the docstring inside a `@[blueprint]` attribute
+* * *… from the docstring*
+  * the declaration's docstring
+* * *Docstring in the challenge*
+  * the docstring of a theorem in the Comparator challenge
+* * *Author's claim*
+  * the project's `informal-claims.json`
+:::
+
+Beside each stands the sentence *No tool has checked that this text says the same as the Lean
+statement.* On chapter pages it is shortened to *not checked against the Lean statement*.
+
+## Saying Which Result a Declaration Is Meant to State
+%%%
+tag := "marks-claims"
+%%%
+
+A project can name the result of a paper that a declaration is meant to state, with the paper's
+own number, in a file `informal-claims.json` at its root:
+
+```
+{
+  "source": { "title": "…", "authors": "…", "version": "v2", "url": "https://…" },
+  "claims": [
+    { "declaration": "Project.main_theorem",
+      "reference": "Theorem 2.2",
+      "statement": "The informal statement, as plain text.",
+      "attestations": [
+        { "by": "A. Reader", "date": "2026-01-31", "note": "compared with v2" } ] }
+  ]
+}
+```
+
+Only `declaration` is required. The site shows the claim under the caption *Author's claim* on the
+headline card, in the node's view and on its chapter page: the reference, the statement, and the
+unchecked sentence. The file is separate from `comparator.json` on purpose: that file configures a
+judgement a tool makes, and nothing in a claim is judged.
+
+An *attestation* records that a named person says they compared the claim with the Lean
+statement. It is shown as *Attested by A. Reader, 2026-01-31: compared with v2*, followed by *An
+attestation is a person's statement, not a check.* IDEiL does not verify who wrote it, and no
+mark, colour or count changes because of it. Without one the site says *Nobody has recorded
+comparing it with the Lean statement.*
+
+# Before You Rely on a Result
+%%%
+tag := "marks-rely"
+%%%
+
+1. Read the Lean statement, and every definition it uses, yourself. The headline card lists the
+   challenge's definitions for this.
+2. Look at the axioms.
+3. On Linux, run `lake comparator` in the project (or `lake check` for a project without a
+   challenge). They build from source in a sandbox and replay the proofs in a kernel.
+4. Compare the Lean statement with the paper's. This is the step no program does.
+
+Opening a project you did not write runs its code when it is built:
+{ref "workspace-trust"}[Workspace Trust] is about that.

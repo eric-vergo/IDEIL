@@ -42,6 +42,8 @@ tag := "api-IdeilGui.FileIconStore-defs"
 
 {apiDecl IdeilGui.FileIconStore.maxSide}
 
+{apiDecl IdeilGui.FileIconStore.maxFileBytes}
+
 {apiDecl IdeilGui.FileIconStore.be16?}
 
 {apiDecl IdeilGui.FileIconStore.parse}
