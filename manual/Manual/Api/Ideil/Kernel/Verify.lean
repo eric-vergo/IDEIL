@@ -52,6 +52,10 @@ tag := "api-Ideil.Kernel.Verify-defs"
 
 {apiDecl Ideil.Kernel.Verify.check}
 
+{apiDecl Ideil.Kernel.Verify.declinedForSorry}
+
+{apiDecl Ideil.Kernel.Verify.sorryLabel}
+
 {apiDecl Ideil.Kernel.Verify.Verdict.label}
 
 {apiDecl Ideil.Kernel.Verify.Verdict.line}
