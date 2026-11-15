@@ -243,7 +243,7 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (fr : EditorF
     | some (hl, a, b) => if hl == line then (a, b) else (0, 0)
     | none => (0, 0)
   let occ : Array Nat := match fr.selText? with
-    | some cs => occurrences m.chars cs
+    | some cs => (occurrences m.chars cs).map (· + m.base)
     | none => #[]
   let occN := (fr.selText?.map (·.size)).getD 0
   -- layer 8: find matches touching this line
@@ -298,7 +298,7 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (fr : EditorF
     | .text a b =>
       col := a
       for i in [a:b] do
-        let ch := m.chars[i]!
+        let ch := m.chars[i - m.base]!
         if x ≥ right then break
         let mut style : Style := base
         -- whether a layer before the diagnostics set the foreground (a token colour, the

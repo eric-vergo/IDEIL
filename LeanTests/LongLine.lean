@@ -17,7 +17,9 @@ state of `LargeFileKeys` (1500 × 900 pt, the VS Code chrome, the math preview o
 * `run`: what a user sees and does with a line longer than the editor draws
   (`Ideil.Core.Text.renderLimit`, VS Code's `editor.stopRenderingLineAfter`): the drawn part and
   VS Code's marker, the caret and a selection past the limit, a click after the marker, find,
-  the bracket pair, typing, copy and the save round trip on the whole line; the lexers' limit
+  the bracket pair, typing, copy and the save round trip on the whole line; a press on the marker
+  turning the limit off for the editor (the rest of the line drawn as the scroll reaches it); the
+  lexers' limit
   (`tokenLimit`); the scroll clamp against the whole-line rule it replaced; the rows that quote a
   long line (Search, Problems, the infoview, a hover).
 * `timing` (a timing unit): each frame kind's cost with a line of 2,000, 200,000 and 2,000,000
@@ -295,6 +297,26 @@ def drawn (check : Check) : IO Unit := do
     | none => ""
   check "long line: a selection past the render limit holds the whole rest of the line"
     (copied.length == n - 5 && copied == (long.drop 5).toString) s!"{copied.length}"
+  -- a press on the marker: the render limit off for this editor, the rest of the line drawn
+  let l := layout sEnd
+  let mx := l.text.x + (sEnd.lineMap 0).toDisplay (renderLimit + 1) - 2
+  let (p, _) := LeanTests.Support.evs sEnd [LeanTests.Support.Mouse.press mx l.text.y,
+    LeanTests.Support.Mouse.release mx l.text.y]
+  check "long line: a press on the marker turns the render limit off for the editor; the caret \
+      stays"
+    ((sEnd.lineMap 0).onMark (mx - l.text.x) && p.cur.renderAll &&
+      p.buf.cur == sEnd.buf.cur && !(p.lineMap 0).isCut && !(textRow p 0).contains mark)
+    s!"{textRow p 0}"
+  let far := p.setScroll 0 (1500000 - 10)
+  check "long line: with the limit off the part at 1,500,000 is drawn (its `zzz`)"
+    ((textRow far 0).contains "aaaaazzzaaa" && (far.lineMap 0).base == 1500000 - 10 -
+      (1500000 - 10) % renderLimit) (textRow far 0)
+  let (pe, _) := LeanTests.Support.keys p [.endKey]
+  check "long line: with the limit off End scrolls to the line's end, drawn"
+    (pe.buf.cur.col == n && pe.scrollCol > n - 200 && pe.maxScrollCol > renderLimit)
+    s!"{pe.scrollCol} {pe.maxScrollCol}"
+  check "long line: another tab keeps the limit (it is the editor's)"
+    (!(termState #[long, "short"]).cur.renderAll) ""
 
 /-- Find, the bracket pair, typing and the save round trip past the limit. -/
 def edits (check : Check) : IO Unit := do
@@ -434,7 +456,10 @@ def frameKinds : List (String × (Nat → IO (Array Phases))) := [
   ("the infoview and Problems quoting it", fun n => framesOn (quoteState n) 10 quoteKey),
   ("a hover quoting it", fun n => framesOn (hoverState n) 10 fun _ _ => #[]),
   ("a typed character on the long line", fun n => framesOn (longState n ⟨0, 5⟩) 10 fun _ _ =>
-    #[key (.char 'x')])]
+    #[key (.char 'x')]),
+  ("a horizontal wheel step with the render limit off, mid-line", fun n =>
+    framesOn ((longState n).modifyDoc fun d => { d with renderAll := true, scrollCol := n / 2 })
+      12 hwheel)]
 
 /-- The most a typed character on a line of 2,000,000 characters may cost (µs): the buffer's edit
 copies the line (`Ideil.Core.Buffer.insertInline`), the rest of the frame is bounded. -/

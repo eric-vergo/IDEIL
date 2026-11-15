@@ -98,7 +98,10 @@ A line longer than 10,000 characters is drawn up to there and ends with a `Show 
 marker that gives the size of the rest, as VS Code's `editor.stopRenderingLineAfter` does. The
 cursor past that point is drawn after the marker, a click after the marker puts the cursor at the
 line's end, and sideways scrolling stops where the marker fits. Everything else works on the whole
-line: typing, selection, find, brackets, copy and save. A line of 20,000 characters or more is
+line: typing, selection, find, brackets, copy and save. A click on the marker draws the rest of
+the line, as in VS Code: from then on that editor tab draws its long lines whole as you scroll
+along them (each frame draws the 20,000 characters around the scroll position, so even a line of
+2,000,000 characters scrolls as fast as a short one). A line of 20,000 characters or more is
 drawn in the text colour, without syntax or semantic colours (VS Code's
 `editor.maxTokenizationLineLength`). Neither limit is a setting in IDEiL.
 

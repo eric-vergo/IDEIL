@@ -280,7 +280,13 @@ Code's `editor.stopRenderingLineAfter`: the line's `LineMap` holds the drawn par
 it (`DisplayMap.overflowMark`, `overflowCells`, `LineMap.markCells`, `LineMap.isCut`). `toDisplay`
 of a column past the drawn part is the end of the drawn line (the caret is drawn after the marker),
 and `toBuffer` of a cell past the text is the line's end, so a click after the marker puts the caret
-there. A line of {name}`Ideil.Core.Text.tokenLimit` (20,000) codepoints or more is not tokenised at
+there. A press on the marker (`State.onLongLineMark`, `State.showWholeLines`) sets
+{name}`Ideil.UI.EditorDoc.renderAll` for the tab, VS Code's `stopRenderingLineAfter` of -1 for that
+editor: its long lines are then mapped by {name}`Ideil.UI.LineMap.identityAll`, a window of
+`2 * renderLimit` codepoints from `LineMap.base`, the multiple of `renderLimit` at or before the
+scroll, with no marker, and `fitFrom` measures the whole line from its end; a frame costs what the
+window costs at any line length (measured at 2,000,000 characters: a horizontal wheel step mid-line
+as fast as on a 2,000-character line, `LongLine.timing`). A line of {name}`Ideil.Core.Text.tokenLimit` (20,000) codepoints or more is not tokenised at
 all (`Text.tooLongToLex`: every `scanLine` returns no spans and the state unchanged on it,
 `MathScan.scanLine` and `inMathAt` likewise, and `SemLines.forLine` gives it no tokens), as VS
 Code's `editor.maxTokenizationLineLength`. The horizontal clamp reads each line from its drawn end
