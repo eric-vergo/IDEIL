@@ -911,13 +911,16 @@ file := "Build-bundle-and-gate-scripts"
 
 : `scripts/spawn-check.py` (code)
 
-  Spawn gate: every place in the product's sources that starts a process is named with its kind (a
-  primitive, IDEiL's own program on its own files, the user's own action, or behind a trust check),
-  and for each one behind a trust check the declarations that hold the check must still hold it; a
-  start in an unnamed declaration, a named site that starts nothing and a check that is gone fail.
-  Why not Lean: Python, not Lean: a gate over plain source text that must run without a build; it
-  reuses walk-check.py's parsers. Licence: Apache-2.0. Defines `lean_files`, `lean_bodies`, `scan`,
-  `check`, `selftest`, `main`.
+  Spawn gate, the listing half of the trust gate (the compiler holds the rule: a start of a
+  folder's code takes an `Ideil.Rt.Permit`): every use of what goes around a permit is held to a
+  named declaration, in any spelling: the ungated start primitives, Lean's own process starts, raw
+  code loading, the makers of a permit beside the trust decision, the test build's one-gate-open
+  switch, and in C every mention of a start or load function, counted per function. `--selftest`
+  plants what is caught as text; `--plants` removes the trust check of each start site and requires
+  the module to fail to compile. Why not Lean: Python, not Lean: a gate over plain source text that
+  must run without a build (its `--plants` compiles single modules with the toolchain's
+  `lake env lean`); it reuses walk-check.py's parsers. Licence: Apache-2.0. Defines `lean_files`,
+  `strip_c`, `scan`, `check`, `copy_tree`, `selftest`, `plants`, `main`.
 
 : `scripts/walk-check.py` (code)
 
@@ -1931,6 +1934,17 @@ file := "Test-suites-and-harness"
   Why not Lean: Python because the tests drive the real `ideil` binary through a pseudo-terminal
   from outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
   equivalent in this repository. Licence: Apache-2.0. Defines `make_project`, `TrustAtRestartTest`.
+
+: `tests/pty/test_verdict_currency.py` (code)
+
+  Terminal tests that a tab's check mark is current: an import rebuilt outside the editor with the
+  toolchain's `lake` ends the mark and shows the errors; a worker that dies while a child holds its
+  output open never reads as checked and is restarted once; an unsaved forgery gets only the weaker
+  mark and, saved, is rejected with no tick left in the gutter; with the re-check switched off the
+  stronger mark never shows. Why not Lean: Python because the tests drive the real `ideil` binary
+  through a pseudo-terminal from outside the process under test (and run the toolchain's `lake`
+  beside it), and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this
+  repository. Licence: Apache-2.0. Defines `tab_mark`, `watch_marks`, `VerdictCurrencyTest`.
 
 : `tests/pty/test_spawn_attrs.py` (code)
 

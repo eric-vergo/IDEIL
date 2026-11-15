@@ -349,6 +349,13 @@ def startInputs (br : Bridge) (active? : Option (Engine.Engine × Nat))
     finally
       br.sh.inputsBusy.set false
 
+/-- The pool key of the engine whose document is the shown tab's: the active engine's
+(`Shared.activeKey`), and none while the shown tab has no engine (a Markdown tab, a restricted
+one): the engine that was active before it is then a hidden tab's, asked as the others are. -/
+def shownKey (br : Bridge) (loc : Local) : IO (Option String) := do
+  if loc.noEngine then return none
+  br.sh.activeKey.get
+
 /-- Takes the answers about the engines' inputs (`startInputs`). The active engine's, of the
 current op epoch: `changed` schedules its restart now and says why; anything else confirms the
 epoch (`Local.inputsEpoch?`). A hidden tab's engine: when its check is no longer confirmed
@@ -367,7 +374,7 @@ def takeInputs (br : Bridge) (s : State) (loc : Local) (now : Nat) :
   let answers ← br.sh.inputsAnswers.swap #[]
   if answers.isEmpty then return (loc, ups)
   let epoch ← br.sh.opEpoch.get
-  let activeKey ← br.sh.activeKey.get
+  let activeKey ← shownKey br loc
   for (key, ep, afterBuild, i) in answers do
     if key.isEmpty then
       if ep != epoch || loc.noEngine then continue
@@ -416,7 +423,7 @@ def askInputs (br : Bridge) (loc : Local) (now : Nat) (active? : Option Engine.E
   let unconfirmed := active?.isSome && loc.inputsEpoch? != some epoch
   if !unconfirmed && !loc.inputsSweep && now < loc.lastInputsMs + br.cfg.inputsPollMs then
     return loc
-  let activeKey ← br.sh.activeKey.get
+  let activeKey ← shownKey br loc
   let hidden := (← br.sh.pool.get).members.filter fun m =>
     some m.key != activeKey && !m.state.unconfirmed &&
       (loc.inputsSweep || m.state.kind != .external)
