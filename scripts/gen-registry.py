@@ -20,7 +20,7 @@ The lists:
   is not a contract: the shards of `scripts/qa.sh` run the units in the order of their cost) and
   its imports, generated: one per module that declares a unit's function, sorted. The rest of the
   file is the fixed frame below.
-* `tests/gui/smoke-flows.txt`, `tests/gui/t1b-flows.txt`: the flows `scripts/gui-smoke.sh` and
+* `tests/gui/smoke-flows.list`, `tests/gui/t1b-flows.list`: the flows `scripts/gui-smoke.sh` and
   `tests/gui/t1b.sh` run by default (union-merged); each named flow has its arm in the script.
 * Keyed tables, union-merged, each key at most once: `manual/coverage.tsv` (kind and id), the
   recorded digests (`tests/b5/hit-digests.txt`, `tests/th/frame-digests.txt`,
@@ -237,8 +237,8 @@ def list_lines(text):
 def check_flows(root):
     """Errors of the two default flow lists."""
     errs = []
-    for lst, script, arm in [("tests/gui/smoke-flows.txt", "scripts/gui-smoke.sh", r"^{}\)"),
-                             ("tests/gui/t1b-flows.txt", "tests/gui/t1b.sh",
+    for lst, script, arm in [("tests/gui/smoke-flows.list", "scripts/gui-smoke.sh", r"^{}\)"),
+                             ("tests/gui/t1b-flows.list", "tests/gui/t1b.sh",
                               r"^    (?:[a-z0-9_-]+\|)*{}(?:\|[a-z0-9_-]+)*\)")]:
         text, src = read(root, lst), read(root, script)
         if text is None or src is None:
@@ -313,7 +313,7 @@ def check_all(root):
 FLOW_ARM_ANCHORS = {"A": ("*) echo \"gui-smoke: no flow $1 (--list names them)\"; exit 2 ;;", 0),
                     "B": ("case \"$1\" in", 1)}
 
-UNION_FILES = [STUB, "tests/gui/smoke-flows.txt", "tests/gui/t1b-flows.txt",
+UNION_FILES = [STUB, "tests/gui/smoke-flows.list", "tests/gui/t1b-flows.list",
                "manual/coverage.tsv", "tests/b5/hit-digests.txt", "tests/th/frame-digests.txt",
                "tests/th/screen-digests.txt", "docs/PURITY.md", "scripts/brand-allow.txt",
                "manual/api-allow.txt", "docs/FEATURES.md", "docs/qa/BUGS.md"]
@@ -382,7 +382,7 @@ def selftest():
                 f.write(text)
             assert write_stub(tmp) == 0
             # a flow and its arm in the script copy
-            append(os.path.join(tmp, "tests/gui/smoke-flows.txt"), f"self_{side}")
+            append(os.path.join(tmp, "tests/gui/smoke-flows.list"), f"self_{side}")
             # (the arms are code: a new flow's arm goes beside a related flow, not at one end)
             append(os.path.join(tmp, "scripts/gui-smoke.sh"), f"self_{side}) ;;",
                    before=FLOW_ARM_ANCHORS[side])

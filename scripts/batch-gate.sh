@@ -13,7 +13,8 @@
 #    batch changed what they contain), LEAN_NUM_THREADS=8.
 # 2. The batch's own tests: --units runs those stub-suite units by name (IDEIL_TEST_UNITS, under a
 #    scratch home); each --test is one shell command run from the checkout (a unit-suite selector, a
-#    terminal scenario, a hidden GUI flow, an engine-suite flag), in order.
+#    terminal scenario, a hidden GUI flow, an engine-suite flag), in order, with pipefail (a command
+#    piped into `tail` still fails when the command fails).
 # 3. The fast static checks, every time: style, brand, purity, layers, local headers, walk-check,
 #    gui-flow-check, the shared lists (scripts/gen-registry.py --check) and docs-coverage.
 # 4. --frames (the batch changed what a frame draws): the stub units that guard the recorded digests
@@ -110,7 +111,7 @@ if [ -n "$units" ] || [ "$frames" = 1 ]; then
 fi
 n=0
 for t in "${tests[@]+"${tests[@]}"}"; do
-  n=$((n + 1)); step "test-$n" bash -c "$t"
+  n=$((n + 1)); step "test-$n" bash -o pipefail -c "$t"
 done
 step style bash scripts/style-check.sh
 step brand bash scripts/brand-check.sh

@@ -89,8 +89,8 @@ A Lean 4 IDE written in Lean 4 (toolchain in `lean-toolchain`), for macOS today.
 - Merge `main` into your branch before your gate. **The shared lists** merge without conflicts
   (`scripts/gen-registry.py`, `.gitattributes`): a new stub-suite module adds one line anywhere in
   `LeanTests/StubUnits.lean` and runs `python3 -I scripts/gen-registry.py` (it writes the imports); a test module
-  needs no lakefile entry; a new default GUI flow is one line in `tests/gui/smoke-flows.txt` or
-  `tests/gui/t1b-flows.txt` (its arm in the runner goes beside a related flow, not at the end); `manual/coverage.tsv`,
+  needs no lakefile entry; a new default GUI flow is one line in `tests/gui/smoke-flows.list` or
+  `tests/gui/t1b-flows.list` (its arm in the runner goes beside a related flow, not at the end); `manual/coverage.tsv`,
   the digest files, the ledger of `docs/PURITY.md`, the allow-lists and the tables of `docs/FEATURES.md` and
   `docs/qa/BUGS.md` are union-merged, and `gen-registry.py --check` (in the batch gate) fails on a line or key kept
   twice, which is what a union merge of two edits of one line leaves: keep the right one. Add no package

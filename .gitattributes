@@ -15,8 +15,8 @@ mac/logo.png    binary
 # of one key. The manual's Non-Lean chapter is generated from the ledger in docs/PURITY.md and
 # checked against it by scripts/purity-check.sh (`python3 -I scripts/purity-doc.py chapter`).
 LeanTests/StubUnits.lean      merge=union
-tests/gui/smoke-flows.txt     merge=union
-tests/gui/t1b-flows.txt       merge=union
+tests/gui/smoke-flows.list     merge=union
+tests/gui/t1b-flows.list       merge=union
 manual/coverage.tsv           merge=union
 tests/b5/hit-digests.txt      merge=union
 tests/th/frame-digests.txt    merge=union

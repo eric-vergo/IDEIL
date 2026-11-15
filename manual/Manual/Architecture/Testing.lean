@@ -372,8 +372,8 @@ tag := "arch-testing-gates"
 : `registry`, `batch-gate-selftest`
 
   The lists that many branches add to are generated or merged with git's `union` driver
-  (`.gitattributes`): the stub suite's units, the default GUI flows (`tests/gui/smoke-flows.txt`,
-  `tests/gui/t1b-flows.txt`), `manual/coverage.tsv`, the recorded digests, the ledger of
+  (`.gitattributes`): the stub suite's units, the default GUI flows (`tests/gui/smoke-flows.list`,
+  `tests/gui/t1b-flows.list`), `manual/coverage.tsv`, the recorded digests, the ledger of
   `docs/PURITY.md`, the allow-lists and the tables of `docs/FEATURES.md` and `docs/qa/BUGS.md`.
   `scripts/gen-registry.py --check` fails on a line or a key kept twice (what a union merge of two
   edits of one line leaves), on a listed flow without its arm in the runner and on a list without
@@ -427,9 +427,10 @@ The stub suite's units are the lines of `LeanTests.StubUnits.all`, written `unit
 that calls a test module with the check callback is a *unit*, numbered in order. A new module adds
 one line there, anywhere in the list, and `scripts/gen-registry.py` writes the file's imports from
 the lines; the file is merged with git's `union` driver, so two branches that each add a unit merge
-without a conflict, and the stage `registry` fails on a unit listed twice or imports out of step. The gate runs the suite as four shards that share the units
-out as they go: each unit runs in the shard that claims it first (a folder entry per unit), the
-costliest first by the previous run's unit times, so the shards end close together whatever a
+without a conflict, and the stage `registry` fails on a unit listed twice or imports out of step.
+The gate runs the suite as four shards that share the units out as they go: each unit runs in the
+shard that claims it first (a folder entry per unit), the costliest first by the previous run's
+unit times, so the shards end close together whatever a
 module costs, and together they run every unit once; the gate checks that the claims cover every
 unit. Each shard runs under a throwaway home directory that must stay empty, so the home-leak
 guard covers every check while the suite runs once. The unit suite is written in units the same

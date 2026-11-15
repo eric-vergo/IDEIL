@@ -49,10 +49,10 @@ while [ $# -gt 0 ]; do
 done
 out="${out:-/tmp/ideil-gui-smoke.$(basename "$root")}"
 mkdir -p "$out"
-# the flows in report order (the serial run's order; tests/gui/smoke-flows.txt, one per line) and
-# t1b.sh's default flows (tests/gui/t1b-flows.txt); FIRST: the longest, started first
-FLOWS="$(echo $(grep -v '^#' tests/gui/smoke-flows.txt))"
-T1B="$(echo $(grep -v '^#' tests/gui/t1b-flows.txt))"
+# the flows in report order (the serial run's order; tests/gui/smoke-flows.list, one per line) and
+# t1b.sh's default flows (tests/gui/t1b-flows.list); FIRST: the longest, started first
+FLOWS="$(echo $(grep -v '^#' tests/gui/smoke-flows.list))"
+T1B="$(echo $(grep -v '^#' tests/gui/t1b-flows.list))"
 FIRST="t1b_web t1b_fresh t1b_infoview t1b_chrome t1b_noper blueprint_fresh t1b_outline web_tab d1_help"
 
 # flow <name>: run one flow in this process; prints its lines (shot paths, results), exits 1 on a failed check.
