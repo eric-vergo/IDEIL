@@ -156,10 +156,17 @@ press that comes through the window server; the recorder is `tests/tools/wincap`
 ScreenCaptureKit tool that records the display's region around the window with only the app's
 windows drawn, at the display's refresh rate, with the window's bounds and the pointer per frame.
 `tests/gui/flicker_measure.py` reads a recording against the app's frame trace of the same drag and
-reports the three things a user notices: text that jumps (patches of editor text followed to a tenth
-of a pixel, against the movement the layout expects), frames whose content is a scaled copy drawn for
-another size (the scale the text patches imply, and their sharpness), and pane edges that move
-against the drag or away from where the layout puts them. `tests/tools/layerdump` is a test-only
+reports, in points on any display, the three things a user notices: text that jumps (patches of
+side bar and editor text followed to a tenth of a point, against the movement the layout expects),
+frames whose content is a scaled copy drawn for another size (the scale the text patches imply, and
+their sharpness), and pane edges that move against the drag or away from where the layout puts
+them; each frame is lined up with the live frame the app had last drawn, so a frame whose window
+size is not the size the app drew for shows as such. Over many drags (`--aggregate`) it gives per
+drag kind the share of drags, frames and display time affected, the longest burst, the factors the
+affected frames cluster with, and the number of clean drags a fix must show. The drag follows a
+motion profile (constant, ramps, steps, stop-and-go, sine, a seeded random walk), and the display's
+configuration is recorded with every recording; recordings from different displays are not
+compared. `tests/tools/layerdump` is a test-only
 probe, loaded into a test run with `DYLD_INSERT_LIBRARIES`, that writes the window's view and layer
 tree with the properties that decide how it resizes. The baseline and its reading are in
 `docs/qa/round8/flicker/BASELINE.md`.

@@ -657,6 +657,7 @@ def perm_p(flags, factor, rnd, n=2000):
     """How often a random relabelling of the factor gives an affected-rate difference at least as large
     as the observed one (two-sided permutation test)."""
     def diff(fac):
+        """The affected rate with the factor less the rate without it."""
         a = [f for f, x in zip(flags, fac) if x]
         b = [f for f, x in zip(flags, fac) if not x]
         return (sum(a) / len(a) if a else 0) - (sum(b) / len(b) if b else 0)
@@ -718,6 +719,7 @@ def aggregate(recs):
     allrows = [r for _, _, rows in data for r in rows]
     flags = [bool(r["affected"]) for r in allrows]
     def quart(vals):
+        """The upper quartile of the values."""
         v = sorted(vals)
         return v[int(0.75 * (len(v) - 1))] if v else 0
     acc = [abs(r.get("dsize2", 0)) for r in allrows]

@@ -755,8 +755,8 @@ file := "Build-bundle-and-gate-scripts"
   `keystroke ... using {control down}` (all in a few microseconds) reaches the app without its
   modifier type \<text\> -\> the text as Unicode key events (no System Events) Coordinates are
   screen points. Licence: Apache-2.0. Defines `env`, `sleepMs`, `refuse`, `allWindows`, `frames`,
-  `guardFront`, `guardPt`, `emit`, `post`, `scroll`, `keyEv`, `chordOk`, `run`, `main`, `postDrag`,
-  `passive`, `guardTop`, `release`, `edgeDrag`.
+  `guardFront`, `guardPt`, `emit`, `post`, `displaySig`, `postDrag`, `passive`, `guardTop`,
+  `release`, `speedFn`, `edgeDrag`, `scroll`, `keyEv`, `chordOk`, `run`, `main`.
 
 : `scripts/mac-drive.sh` (code)
 
@@ -1450,9 +1450,11 @@ file := "Test-suites-and-harness"
   text jumps, stretched frames and sharpness, pane-edge jitter, with a self-test on synthetic
   drags. Why not Lean: Python because it reads images and needs no build; numpy for the
   cross-correlation and Pillow, which the GUI checks already use. Licence: Apache-2.0. Defines
-  `window_box`, `load`, `parse_trace`, `subpixel`, `ncc_map`, `track`, `choose_anchors`,
-  `robust_line`, `edge_profile`, `find_edges`, `edge_at`, `measure`, `sign`, `summarise`,
-  `draw_sheet`, `headline`, `synth_frame`, `synth_rec`, `self_test`, `main`.
+  `window_box`, `load`, `display_of`, `parse_trace`, `parse_live`, `parse_pointer`, `subpixel`,
+  `ncc_map`, `track`, `choose_anchors`, `robust_line`, `edge_profile`, `find_edges`, `edge_at`,
+  `measure`, `scenario`, `sign`, `annotate`, `summarise`, `draw_sheet`, `headline`, `drag_kind`,
+  `wilson_low`, `runs`, `perm_p`, `aggregate`, `print_aggregate`, `synth_frame`, `synth_rec`,
+  `self_test`, `main`.
 
 : `tests/gui/contact_sheet.py` (code)
 
@@ -2338,7 +2340,7 @@ file := "Test-only-native-code-Swift"
   (`tests/gui/flicker_measure.py`, `tests/gui/flicker_run.sh`). Why not Lean: Swift, not Lean:
   ScreenCaptureKit is a Swift / Objective-C framework with no C interface. Licence: Apache-2.0.
   Defines `fail`, `Options`, `parseOptions`, `Frame`, `windowBounds`, `Recorder`, `writePNG`,
-  `rectJSON`, `machSeconds`, `WinCap`.
+  `rectJSON`, `displayConfig`, `sameConfig`, `machSeconds`, `WinCap`.
 
 : `tests/tools/wincap/build.sh` (code)
 
