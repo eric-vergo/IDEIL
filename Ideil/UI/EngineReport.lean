@@ -78,6 +78,12 @@ def isPending : KernelRun → Bool
   | .replayRunning => true
   | _ => false
 
+/-- Whether it is a replay's verdict, which describes one version of the text (a mode such as
+`inline` or `skipped` holds for every version). -/
+def isVerdict : KernelRun → Bool
+  | .replayPassed _ | .replayRejected _ => true
+  | _ => false
+
 /-- Whether the kernel rejected something of the current version. -/
 def isRejected : KernelRun → Bool
   | .replayRejected _ => true
@@ -92,6 +98,13 @@ def isPending : CheckRun → Bool
   | .pending | .running => true
   | _ => false
 
+/-- Whether it is the re-check's verdict on one version of the text (accepted, declined, rejected,
+failed), as against a state of the item (none asked for, switched off, waiting, running, no
+checker). -/
+def isVerdict : CheckRun → Bool
+  | .accepted | .declined _ | .rejected _ | .failed _ => true
+  | _ => false
+
 /-- The reason the re-check qualifies a clean file (declined, failed), if it does. -/
 def qualifier? : CheckRun → Option String
   | .declined why => some s!"the verified re-check declined: {why}"
@@ -99,5 +112,30 @@ def qualifier? : CheckRun → Option String
   | _ => Option.none
 
 end CheckRun
+
+/-- What the engine last reported of one document's check, kept with the document
+(`EditorDoc.verdict`) as its diagnostics are, so that a tab that is not shown says exactly its own
+last verdict. Each item carries the `EditorDoc.editGen` of the text it was reported for: an item
+whose generation is not the document's current one describes an older version of its text. -/
+structure DocVerdict where
+  /-- The engine item (`EngineRun`) and the text generation it was reported at. -/
+  engine : Option (EngineRun × Nat) := none
+  /-- The kernel item (`KernelRun`) and the text generation it was reported at. -/
+  kernel : Option (KernelRun × Nat) := none
+  /-- The re-check item (`CheckRun`) and the text generation it was reported at. -/
+  check : Option (CheckRun × Nat) := none
+deriving Repr, BEq, Inhabited
+
+namespace DocVerdict
+
+/-- `v` with the items of an engine report recorded at text generation `gen`: each item the
+report carries replaces the one kept. -/
+def record (v : DocVerdict) (gen : Nat) (e? : Option EngineRun) (k? : Option KernelRun)
+    (c? : Option CheckRun) : DocVerdict :=
+  { engine := (e?.map (·, gen)).orElse fun _ => v.engine
+    kernel := (k?.map (·, gen)).orElse fun _ => v.kernel
+    check := (c?.map (·, gen)).orElse fun _ => v.check }
+
+end DocVerdict
 
 end Ideil.UI

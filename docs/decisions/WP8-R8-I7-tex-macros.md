@@ -20,8 +20,19 @@
   from the `#n` in the body). One hash map per layout, no extra source text.
 - Rejected: prepending the `\def` lines to every formula, as the sites do. It is exact for a
   definition that declares more arguments than its body uses, but every formula would then parse up to
-  2,000 definitions and could pass `maxSourceChars`. The difference (a `\newcommand{\f}[2]{#1}` takes one
-  argument in the editor, two on the site) is recorded here as a known limit.
+  2,000 definitions and could pass `maxSourceChars`.
+- The declared argument count is kept with `Settings.macros` as it is: a body that uses fewer arguments
+  than it declares is given as `\@firstoftwo{body}{#k…#n}` (`TexMacros.bodyFor`), so LeAnTeX counts the
+  declared number and drops the unused ones, as TeX does (`\newcommand{\f}[2]{#1}` takes two arguments
+  in the editor, as on the site).
+- `\let` is read in order as TeX reads it (`TexMacros.meaningsOf`): `\let\A\B` copies the project's body of
+  `\B` at that point, or refers to LeAnTeX's built-in `\B` (a built-in string macro is copied by its body);
+  a definition that is its own name is dropped, so the leanblueprint template's
+  `\let\oldmathbb\mathbb` / `\let\mathbb\oldmathbb` leaves `\mathbb` as it is. The one case `Settings.macros`
+  cannot express: a name let to a built-in command that the project then redefines (`\let\oldbb\mathbb`,
+  then `\renewcommand{\mathbb}…`); the alias is left out, and a formula using it is rejected rather than
+  drawn with the project's `\mathbb`. Expressing it would need LeAnTeX to accept `\let` aliases of its
+  built-ins among its settings.
 
 ## When they are read
 

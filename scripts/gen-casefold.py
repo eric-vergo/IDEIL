@@ -12,7 +12,9 @@ generated file's docstring): the full fold `c.casefold()` when it is one charact
 character whose full fold is longer, the one-character lower case when there is one (status S,
 for example U+1E9E and U+1F88). No locale-dependent (Turkic) folding: U+0130 and U+0131 stay as
 they are. The folding is stored as runs `(first, last, stride, delta)`; the inverse (every source
-of a folded character) as two parallel sorted arrays. `--check` exits 1 when the committed file
+of a folded character) as two parallel sorted arrays; the characters the fold changes although they
+are lowercase (Unicode's `Lowercase` property, which smart case does not count as capitals) as
+ranges. `--check` exits 1 when the committed file
 differs from what this script would write; the generator's own self-check runs on every call. A
 developer tool, never shipped in the app. Python because it reads the interpreter's Unicode data
 and writes text, and the standard library does that without a build step.
@@ -48,6 +50,22 @@ def mappings():
         if f != v:
             rows.append((v, f))
     return rows
+
+
+def lower_ranges(rows):
+    """The ranges `(first, last)` of consecutive code points that the fold changes although they
+    are lowercase (Unicode's `Lowercase` property, Python's `str.islower` of one character): final
+    sigma, long s, the Greek symbol variants, the small Cherokee letters and the like.
+    """
+    out = []
+    for c, _ in rows:
+        if not chr(c).islower():
+            continue
+        if out and out[-1][1] == c - 1:
+            out[-1] = (out[-1][0], c)
+        else:
+            out.append((c, c))
+    return out
 
 
 def runs(rows):
@@ -90,6 +108,17 @@ def self_check(rows):
     for c, f in rows:
         if f in fold:
             raise SystemExit("gen-casefold: U+%04X folds to U+%04X, itself folded" % (c, f))
+    lowers = set()
+    for first, last in lower_ranges(rows):
+        lowers.update(range(first, last + 1))
+    for c in (0x3C2, 0x17F, 0xB5, 0x3D0, 0x3D1, 0x3D5, 0x3D6, 0x3F0, 0x3F1, 0x3F5, 0x1E9B,
+              0x1FBE, 0x345, 0xAB70, 0x13F8, 0x1C80):
+        if c not in lowers:
+            raise SystemExit("gen-casefold: U+%04X is lowercase and must not count as a capital"
+                             % c)
+    for c in (0x41, 0x3A3, 0x212A, 0x1E9E, 0x1F88, 0x1FBC, 0x13A0, 0x2160, 0x24B6, 0x1C5):
+        if c in lowers:
+            raise SystemExit("gen-casefold: U+%04X must count as a capital" % c)
     for first, last, stride, delta in runs(rows):
         for c in range(first, last + 1, stride):
             if fold.get(c) != c + delta:
@@ -130,7 +159,10 @@ Turkic ones (`İ`, `ı`) are not part of it.
 The table holds %d mappings in %d runs `(first, last, stride, delta)`: every `stride`-th code
 point from `first` to `last` folds to its own value plus `delta`. `simpleFold` finds the run by a
 binary search; ASCII takes a fast path. `caseVariants` and `anyCaseVariant` read the inverse
-table, sorted by folded character.
+table, sorted by folded character. `foldsLowercase` reads the %d ranges of the %d characters the
+fold changes although they are lowercase (Unicode's `Lowercase` property: final sigma, long s,
+the Greek symbol variants, the small Cherokee letters), which smart case does not count as
+capitals.
 -/
 
 namespace Ideil.Core.CaseFold
@@ -145,7 +177,9 @@ def generate():
     if len(rs) >= 1 << 15 or len(rows) >= 1 << 16:
         raise SystemExit("gen-casefold: the table outgrew the search fuel in CaseFold.lean")
     inv = sorted((f, c) for c, f in rows)
-    out = [HEADER % (unicodedata.unidata_version, len(rows), len(rs))]
+    lows = lower_ranges(rows)
+    out = [HEADER % (unicodedata.unidata_version, len(rows), len(rs), len(lows),
+                     sum(b - a + 1 for a, b in lows))]
     out.append("/-- The first code point of each run, ascending. -/")
     out.append("private def runFirst : Array Nat := #[\n%s]\n" % hexes([r[0] for r in rs]))
     out.append("/-- The last code point of each run. -/")
@@ -158,9 +192,23 @@ def generate():
     out.append("private def invTarget : Array Nat := #[\n%s]\n" % hexes([t for t, _ in inv], 10))
     out.append("/-- The source of each inverse entry, ascending within one folded character. -/")
     out.append("private def invSource : Array Nat := #[\n%s]\n" % hexes([s for _, s in inv], 10))
+    out.append("/-- The first code point of each lowercase range the fold changes, ascending. -/")
+    out.append("private def lowerFirst : Array Nat := #[\n%s]\n" % hexes([a for a, _ in lows]))
+    out.append("/-- The last code point of each lowercase range the fold changes. -/")
+    out.append("private def lowerLast : Array Nat := #[\n%s]\n" % hexes([b for _, b in lows]))
     out.append("""\
-/-- The number of characters the folding changes (the capitals, as smart case counts them). -/
+/-- The number of characters the folding changes. -/
 def mappingCount : Nat := %d
+
+/-- Whether the fold changes `c` although `c` is a lowercase letter (Unicode's `Lowercase`
+property: `ς`, `ſ`, `ϐ`, `ϑ`, `ϕ`, `ϖ`, `ϰ`, `ϱ`, `ϵ`, `µ`, the small Cherokee letters and the
+like). A linear scan of a few ranges, without allocation; ASCII takes a fast path. -/
+def foldsLowercase (c : Char) : Bool := Id.run do
+  let v := c.val.toNat
+  if v < 0x80 then return false
+  for i in [0:lowerFirst.size] do
+    if lowerFirst[i]! ≤ v && v ≤ lowerLast[i]! then return true
+  return false
 
 /-- The number of runs of the folding table. -/
 def runCount : Nat := runFirst.size

@@ -26,6 +26,7 @@ tmpfiles
 holes
 recover
 trust
+hostile
 recover-off
 recover-nohome
 hotexit

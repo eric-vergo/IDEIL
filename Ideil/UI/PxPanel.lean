@@ -188,7 +188,7 @@ def emptyOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
     | .audit => pn.auditRows.isEmpty | .sorries => pn.sorryRows.isEmpty | _ => false
   if !empty || pn.tab == .sorries then return #[]  -- Sorries has a button row above its list
   let msg := match pn.tab with
-    | .problems => "No problems in the open files or the last build"
+    | .problems => s.problemsEmptyText
     | .audit => "No audit yet (Comparator: Audit Challenge vs Solution)"
     | _ => s!"No references ({KeyMap.keyName s.isGui .references} on an identifier lists them here)"
   let h := header p

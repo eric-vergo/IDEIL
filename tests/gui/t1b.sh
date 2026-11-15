@@ -5,7 +5,7 @@
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances, round 6 X3).
 # Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate policy staticmath ownsrc noper nodeview figures stats fresh
-#        mailto infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off
+#        mailto infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust hostile recover-off
 #        recover-nohome hotexit hotexit-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
 #        the built manual and books, T1B_DOCS and T1B_BOOKS); trust-fsmonitor (not in the default: its
 #        row in scripts/accept.sh); codesite (not in the default: it clones real built projects; its row in
@@ -675,6 +675,79 @@ PY
       # TR7 end
       ;;
     # TR6 end
+    hostile)  # the trust audit: the hostile project of tests/gui/hostile-project.sh (a lakefile, a Lean file, git's
+      # configuration and hooks, a blueprint and a figure that reach outside, links out of the tree, files named like
+      # options). Restricted (an empty trust file, Stay restricted): every path that builds, elaborates, extracts,
+      # generates, serves or reads (tr_hostile_restricted), then the next start's session restore, recovery copy and
+      # Open Recent (tr_hostile_restore): no marker, no FIFO opened, no outside file read (access times), no git, lake,
+      # lean or elan call, no such process, and the terminal's PATH holds nothing of the folder. Trusted
+      # (tr_hostile_trusted): what the prompt named runs (the lakefile, the file), nothing else (git's monitor,
+      # filters, text converter and hooks; the lakefile's script; the file's `initialize`).
+      w="$(mktemp -d /tmp/ideil-t1b-hostile.XXXXXX)"; w="$(cd "$w" && pwd -P)"
+      if ! bash tests/gui/hostile-project.sh "$w"; then echo "t1b: FAIL (hostile: fixture)"; fail=1; else
+      mkdir -p "$w/shim" "$w/home"
+      for t in git lake lean elan; do
+        if [ "$t" = git ]; then printf '#!/bin/sh\necho "git $*" >> "%s/calls.log"\nexec %s "$@"\n' "$w" "$(command -v git)" > "$w/shim/git"
+        else printf '#!/bin/sh\necho "%s $*" >> "%s/calls.log"\nexit 1\n' "$t" "$w" > "$w/shim/$t"; fi
+        chmod +x "$w/shim/$t"
+      done
+      printf '#!/bin/sh\nprintf "%%s\\n" "$PATH" > "%s/termpath"\nexit 0\n' "$w" > "$w/termshell.sh"; chmod +x "$w/termshell.sh"
+      : > "$w/trust-empty"; printf '%s\n' "$w/proj" > "$w/trust"
+      # hostile_stop: end the fixture's FIFO writers that still wait (pids this run started, each checked to be the
+      # fixture's own shell before it is signalled)
+      hostile_stop() { local q; for q in $(cat "$w/watch.pids" 2>/dev/null); do
+        ps -o command= -p "$q" 2>/dev/null | grep -q 'hostile-project.sh' && kill "$q" 2>/dev/null; done; }
+      # the outside files a read would touch, with their access times now
+      outside_files="$w/outside/secret.tex $w/outside/Secret.lean $w/outside/lib/Far.ilean $w/outside/pkg/.lake/build/lib/lean/Evil.ilean $w/outside/rules $w/outside/dir/inside-a-linked-folder.md $w/manifest.json"
+      # atimes: the outside files' access times, in one line
+      atimes() { for f in $outside_files; do stat -f '%a' "$f"; done | tr '\n' ' '; }
+      a0="$(atimes)"; for f in $outside_files; do stat -f '%a' "$f" > "$f.atime0"; done 2>/dev/null
+      # read_out: the outside files whose access time moved (a read)
+      read_out() { local f; for f in $outside_files; do [ "$(stat -f '%a' "$f")" = "$(cat "$f.atime0" 2>/dev/null)" ] || printf '%s ' "${f#$w/}"; done; }
+      # hostile_sample <out>: the app's descendants' names every 50 ms while it runs
+      hostile_sample() {
+        local pid="" i
+        for i in $(seq 1 600); do pid="$(pgrep -f "ideil-gui .*$w/proj" | head -1)"; [ -n "$pid" ] && break; sleep 0.05; done
+        [ -n "$pid" ] || { echo "no-app" >> "$1"; return; }
+        while kill -0 "$pid" 2>/dev/null; do
+          ps -A -o pid=,ppid=,comm= | awk -v root="$pid" '{ par[$1]=$2; name[$1]=$3 } END { for (p in par) { q=p; while (q in par && q != root && q > 1) q=par[q]; if (q == root && p != root) { n=name[p]; sub(/.*\//, "", n); print n } } }' >> "$1"
+          sleep 0.05
+        done
+      }
+      henv="IDEIL_ENGINE=supervised IDEIL_GIT=on IDEIL_RECOVERY=on IDEIL_HOME=$w/home IDEIL_SESSION=$w/home/sessions IDEIL_RECENT=$w/home/recent IDEIL_SHELL=$w/termshell.sh PATH=$w/shim:${IDEIL_SUITE_TOOLCHAIN_DIR:-}/bin:/usr/bin:/bin:/usr/sbin:/sbin"  # no spaces
+      # hostile_clean <label>: FAIL unless nothing of the folder ran and nothing outside it was opened or read
+      hostile_clean() {
+        local kids left; kids="$(sort -u "$w/children-$1.txt" 2>/dev/null | grep -E '^(lake|git|lean|elan|ideil-engine|ideil-engine-rt)$' | tr '\n' ' ')"
+        left="$(ls -A "$w/marks" "$w/opened" | grep -v ':$' | grep . | tr '\n' ' ')"
+        if [ -n "$left" ] || [ -s "$w/calls.log" ] || [ -n "$kids" ] || [ "$(atimes)" != "$a0" ] || [ -e "$w/proj/lake-manifest.json" ] \
+            || grep -q no-app "$w/children-$1.txt" 2>/dev/null || { [ -f "$w/termpath" ] && tr ':' '\n' < "$w/termpath" | grep -q "^$w/proj"; }; then
+          echo "t1b: FAIL (hostile $1: markers or opens '$left', calls '$(cat "$w/calls.log" 2>/dev/null | tr '\n' ';')', processes '$kids', outside files read '$(read_out)', terminal PATH '$(cat "$w/termpath" 2>/dev/null)')"; fail=1; return 1
+        fi
+        return 0
+      }
+      hostile_sample "$w/children-restricted.txt" & sp=$!
+      run tr_hostile_restricted "$w/proj" "$henv IDEIL_TRUST=$w/trust-empty" "$w/proj" "$w/src/Marker.lean" "$w/src/README.md"; rr=$?
+      wait "$sp"
+      if [ "$rr" = 0 ] && hostile_clean restricted; then
+        [ -f "$w/termpath" ] || { echo "t1b: FAIL (hostile: the terminal panel's shell did not start)"; fail=1; }
+        hostile_sample "$w/children-restore.txt" & sp=$!
+        run tr_hostile_restore "$w/proj" "$henv IDEIL_TRUST=$w/trust-empty" "$w/proj"; rr=$?
+        wait "$sp"
+        if [ "$rr" = 0 ] && hostile_clean restore; then
+          if ls "$w/proj" | grep -q 'ideil-recover'; then echo "t1b: FAIL (hostile: a recovery copy inside the folder)"; fail=1; fi
+          hostile_sample "$w/children-trusted.txt" & sp=$!
+          if run tr_hostile_trusted "$w/proj" "$henv IDEIL_TRUST=$w/trust" "$w/proj" "$w/src/Marker.lean"; then
+            wait "$sp"; kids="$(sort -u "$w/children-trusted.txt" | grep -E '^(lake|git|ideil-engine|ideil-engine-rt)$' | tr '\n' ' ')"
+            ran="$(ls -A "$w/marks" | tr '\n' ' ')"
+            bad="$(ls -A "$w/marks" | grep -E '^(fsmonitor|clean|smudge|process|textconv|hook|script|initialize)$' | tr '\n' ' ')"
+            if [ -f "$w/marks/lakefile" ] && [ -f "$w/marks/engine" ] && [ -z "$bad" ] && echo "$kids" | grep -q ideil-engine; then
+              summary="$summary hostile:restricted-clean,restore-clean,trusted-ran($ran)"; [ "$fail" = 0 ] && { hostile_stop; rm -rf "$w"; }
+            else echo "t1b: FAIL (hostile trusted: markers '$ran', not allowed '$bad', processes '$kids')"; fail=1; fi
+          else wait "$sp"; fi
+        fi
+      fi
+      [ -d "$w" ] && hostile_stop
+      fi ;;
     # TR8 begin
     trust-fsmonitor)  # workspace trust and a repository's own configuration: a repository whose core.fsmonitor names a
       # program that writes a marker (a plain `git status` there writes it: the fixture is live). Restricted (an empty

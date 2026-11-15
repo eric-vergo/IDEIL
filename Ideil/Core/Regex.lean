@@ -53,12 +53,14 @@ namespace Ideil.Core
 independent folding); a character without a fold is returned unchanged. -/
 def foldCase (c : Char) : Char := CaseFold.simpleFold c
 
-/-- A capital as smart case counts it: a character that `foldCase` changes. Smart case and the
-case-insensitive matcher then agree: a query that holds a character the matcher would have
-matched with another case is searched case-sensitively, and only such a query. A character
-without a fold (the mathematical alphabets `𝔸`, `ℝ`, `İ`, `ı`, `ß`) has no case here: it never
-makes a query case-sensitive and is always matched exactly. -/
-def isCapital (c : Char) : Bool := foldCase c != c
+/-- A capital as smart case counts it: a character that `foldCase` changes and that is not a
+lowercase letter (`CaseFold.foldsLowercase`: final sigma `ς`, long s `ſ`, the Greek symbol
+variants `ϐ`, `ϑ`, `ϕ`, …, the small Cherokee letters, which fold to another lowercase letter or to
+a capital). A query of lowercase letters is so always searched case-insensitively, as ripgrep's
+smart case does (VS Code's Find in Files). A character without a fold (the mathematical alphabets
+`𝔸`, `ℝ`, `İ`, `ı`, `ß`) has no case here: it never makes a query case-sensitive and is always
+matched exactly. -/
+def isCapital (c : Char) : Bool := foldCase c != c && !CaseFold.foldsLowercase c
 
 namespace Regex
 

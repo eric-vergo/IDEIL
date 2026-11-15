@@ -118,7 +118,8 @@ def checkingImageDoc (path : System.FilePath) (id : Nat) (displayName : String :
   imageDoc path { w := 0, h := 0, format := "", checking := some id } displayName
 
 /-- Open the image `path` in a read-only tab that waits for the probe `id` (`checkingImageDoc`;
-the shell starts the probe, `App.Files.syncImageProbes`), or focus the tab that has it. Nothing is
+the shell starts the probe, `App.Files.syncImageProbes`), or focus the tab that has it and read
+its file again with that probe. Nothing is
 read here: the file may be anything (a FIFO, a device, a huge file), and its answer comes back as
 `AppMsg.imageProbed` (`imageProbedMsg`). -/
 def openImageChecking (s : State) (path : System.FilePath) (id : Nat)
@@ -128,7 +129,14 @@ def openImageChecking (s : State) (path : System.FilePath) (id : Nat)
   let s := s.modifyDoc fun x => { x with undo := x.undo.breakGroup }
   let s := (s.toGroupWith (·.doc.path == path)).1
   match s.docs.findIdx? (·.doc.path == path) with
-  | some i => ({ s with active := i, focus := .editor }, #[.docSwitched])
+  | some i =>
+    -- the tab that has it is focused and its file read again (probe `id`): its source row's
+    -- verdict ("verified", "stale") is of the file and manifest as they are now, not at the
+    -- first open
+    let docs := s.docs.modify i fun d => match d.kind with
+      | .image info => { d with kind := .image { info with checking := some id } }
+      | _ => d
+    ({ s with docs, active := i, focus := .editor, message }, #[.docSwitched])
   | none =>
     let d := checkingImageDoc path id displayName
     if s.isSplit && s.docs.size == 1 && s.cur.isBlank then

@@ -67,8 +67,9 @@
 # event goes to the pinned pid only (CGEventPostToPid), only when it is frontmost, pointer events only inside
 # its windows, key codes from an allow-list, no Ctrl+Option+Cmd chord, no Cmd-Q with another modifier, no
 # System Events keystrokes; menus are IDEiL's own (never the Apple menu, never a power / session item).
-# Environment: IDEIL_PID=<pid> picks the process when several run (default: the newest; edgedrag
-# requires it, and refuses an executable outside a worktree's or the repository's builds and /tmp);
+# Environment: IDEIL_PID=<pid>, required by every verb that looks at or drives the app (there is no
+# default), names the instance under test; refused when it is not a running process whose executable
+# is a worktree's or the repository's build, the test bundle or under /tmp;
 # IDEIL_GUI_INJECT=<file> for itap.
 # Exit status: 0 on success, 1 on an error (message on stderr), 2 without a verb (this usage is
 # printed); a refused event exits 3 inside mac-drive.js and is reported as an error.
@@ -87,23 +88,17 @@ jxa() { osascript -l JavaScript "$here/mac-drive.js" "$@"; }
 # F-3 SAFETY: every event-posting helper is pinned to the IDEiL pid (docs/QA-GUI.md "Safety")
 ev() { need_pid; IDEIL_DRIVE_PID="$pid" osascript -l JavaScript "$here/mac-drive.js" "$@"; }
 
-# ideil_pid: print the pid to drive: $IDEIL_PID when set, else the newest ideil-gui / IDEiL.app
-# process found with ps (smallest elapsed time) that is not a background test instance; prints nothing
-# when there is none.
+# ideil_pid: print the pid to drive: $IDEIL_PID, which must be set, be a number, name a running
+# process and that process's executable must be a build `build_path` accepts (a build in a worktree or
+# this repository, the test bundle, or under /tmp). There is no default: never "the newest IDEiL",
+# which can be the owner's own app. Dies with REFUSED otherwise.
 ideil_pid() {
-  if [ -n "${IDEIL_PID:-}" ]; then echo "$IDEIL_PID"; return; fi
-  # `ps` (pgrep is unreliable in sandboxed shells); the bundle runs Contents/MacOS/IDEiL (the GUI; WP3-U3b),
-  # matched case-insensitively so a bundle built before the rename (all-caps app and executable) is found too
-  # newest = smallest elapsed time (not the highest pid: pids wrap around 99999)
-  ps -axo pid=,etime=,comm= | awk 'tolower($3) ~ /(\/ideil-gui|ideil\.app\/contents\/macos\/ideil)$/ {
-      t = $2; d = 0; if (t ~ /-/) { split(t, a, "-"); d = a[1]; t = a[2] }
-      n = split(t, f, ":"); s = 0; for (i = 1; i <= n; i++) s = s * 60 + f[i]; s += d * 86400
-      print s, $1 }' | sort -n | awk '{ print $2 }' | while read -r c; do
-    # round 6 X3: never a background test instance (IDEIL_GUI_BACKGROUND=1, c/ideil_gui_bg.m: other worktrees'
-    # scripted runs, never frontmost); `ps -E` shows a process's environment
-    ps -E -p "$c" -o command= 2>/dev/null | grep -q 'IDEIL_GUI_BACKGROUND=1' && continue
-    echo "$c"; break
-  done
+  [ -n "${IDEIL_PID:-}" ] || die "REFUSED: no IDEIL_PID (name the pid of the instance under test)"
+  [[ "$IDEIL_PID" =~ ^[0-9]+$ ]] || die "REFUSED: IDEIL_PID '$IDEIL_PID' is not a pid"
+  local exe; exe="$(ps -o comm= -p "$IDEIL_PID" 2>/dev/null)"
+  [ -n "$exe" ] || die "REFUSED: no process $IDEIL_PID"
+  build_path "$exe" >/dev/null
+  echo "$IDEIL_PID"
 }
 # build_path: the real path of $1 when it is an IDEiL build a real-display check may run (a build of this
 # checkout or a worktree under .lake/build/bin, a worktree's dist/, the test bundle dist/test/ of this
@@ -124,20 +119,12 @@ build_path() {
   echo "$real"
 }
 
-# edge_target: edgedrag's target guard (it drags a real window edge): IDEIL_PID must name the instance
-# under test explicitly (never the newest IDEiL, which can be the owner's frontmost app), and that
-# process's executable must be a build `build_path` accepts (a build in a worktree or this repository, the
-# test bundle, or under /tmp), never under /Applications or the owner's dist/ product; dies with REFUSED
-# otherwise.
-edge_target() {
-  [ -n "${IDEIL_PID:-}" ] || die "REFUSED: edgedrag needs IDEIL_PID (the pid of the instance under test)"
-  [[ "$IDEIL_PID" =~ ^[0-9]+$ ]] || die "REFUSED: IDEIL_PID '$IDEIL_PID' is not a pid"
-  local exe; exe="$(ps -o comm= -p "$IDEIL_PID" 2>/dev/null)"
-  [ -n "$exe" ] || die "REFUSED: no process $IDEIL_PID"
-  build_path "$exe" >/dev/null
-}
-# need_pid: set the global `pid` from ideil_pid, or die when no IDEiL process is running.
-need_pid() { pid="$(ideil_pid)"; [ -n "$pid" ] || die "no IDEiL process (start the app first)"; }
+# edge_target: edgedrag's target guard (it drags a real window edge): the pid every verb takes
+# (`ideil_pid`: IDEIL_PID set, a running process whose executable `build_path` accepts).
+edge_target() { ideil_pid >/dev/null; }
+# need_pid: set the global `pid` from ideil_pid (which dies with REFUSED when IDEIL_PID is missing or
+# names anything but a build under test). `$(...)` runs it in a subshell, so its exit is passed on.
+need_pid() { pid="$(ideil_pid)" || exit 1; }
 
 # window: print `id x y w h` of the pinned IDEiL window (window id, then screen points, title bar
 # included) from mac-drive.js; dies when the process has no on-screen window.
@@ -427,7 +414,7 @@ case "$cmd" in
     [ $# -eq 1 ] || die "usage: fullshot <png>"
     screencapture -x "$1" || die "screencapture failed"; echo "$1" ;;
   selftest)  # F-3 SAFETY: the events the helpers WOULD post (nothing is posted), and the refusals
-    export IDEIL_DRIVE_DRYRUN=1 IDEIL_DRIVE_DRYFRAME="100 100 800 600"; pid=${IDEIL_PID:-1}; export IDEIL_PID=$pid
+    export IDEIL_DRIVE_DRYRUN=1 IDEIL_DRIVE_DRYFRAME="100 100 800 600"
     fails=0
     # want_ok <cmd...>: selftest check that the command is allowed (it succeeds in the dry run):
     # prints its output indented, else `FAIL (refused)` and counts a failure in `fails`.
@@ -437,6 +424,19 @@ case "$cmd" in
     want_no() { local o; if o="$("$@" 2>&1)"; then echo "FAIL (posted): $*"; fails=$((fails+1))
       elif printf '%s' "$o" | grep -q 'REFUSED\|refused'; then echo "  refused as wanted: $* -> ${o##*: }"
       else echo "FAIL (error, not a refusal): $*: $o"; fails=$((fails+1)); fi; }
+    # the target: an explicit pid whose executable is a build under /tmp (a copy of a system program
+    # is killed by the system, so a two-line idle program is compiled there)
+    lk="$(mktemp -d /tmp/ideil-drive-lock.XXXXXX)"
+    printf '#include <unistd.h>\nint main(void) { sleep(60); return 0; }\n' >"$lk/idle.c"
+    cc -o "$lk/idle" "$lk/idle.c" || die "selftest: cc failed"
+    "$lk/idle" & tpid=$!
+    export IDEIL_PID=$tpid
+    echo "== no pid, or a pid that is not a build under test: every verb refused"
+    (unset IDEIL_PID; want_no ev tap 400 300 8; want_no bash "$0" type ab; want_no bash "$0" pid)
+    IDEIL_PID=x12 want_no ev tap 400 300 8
+    IDEIL_PID=999999 want_no ev click 400 300 left 1
+    IDEIL_PID=$$ want_no ev key 12 cmd
+    IDEIL_PID=1 want_no bash "$0" menu IDEiL "About IDEiL"
     echo "== allowed (dry run)"
     want_ok ev tap 400 300 8; want_ok ev click 400 300 left 1; want_ok ev key 12 cmd; want_ok ev key 1 ctrl
     want_ok ev wheel 400 300 2; want_ok ev type "ab"
@@ -446,15 +446,10 @@ case "$cmd" in
     want_no ev key 49 cmd; want_no ev key 126 ctrl; want_no ev key 63; want_no ev key 57; want_no ev key 145
     want_no bash "$0" menu Apple "About This Mac"; want_no bash "$0" menu IDEiL "Shut Down…"
     echo "== edgedrag (dry run, under a private lock)"
-    lk="$(mktemp -d /tmp/ideil-drive-lock.XXXXXX)"; mkdir "$lk/lock"; printf 'token=selftest\n' >"$lk/lock/owner"
+    mkdir "$lk/lock"; printf 'token=selftest\n' >"$lk/lock/owner"
     export IDEIL_GUI_LOCK_DIR="$lk/lock"
     IDEIL_GUI_LOCK_TOKEN=other want_no bash "$0" edgedrag br 400 -100 -50
     export IDEIL_GUI_LOCK_TOKEN=selftest
-    # the target guard: an explicit pid whose executable is a build under /tmp (a copy of a system
-    # program is killed by the system, so a two-line idle program is compiled there)
-    printf '#include <unistd.h>\nint main(void) { sleep(60); return 0; }\n' >"$lk/idle.c"
-    cc -o "$lk/idle" "$lk/idle.c" || die "selftest: cc failed"
-    "$lk/idle" & tpid=$!
     echo "== edgedrag's target guard"
     (unset IDEIL_PID; want_no bash "$0" edgedrag br 400 -100 -50)
     IDEIL_PID=x12 want_no bash "$0" edgedrag br 400 -100 -50

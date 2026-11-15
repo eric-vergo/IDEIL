@@ -155,17 +155,24 @@ def diskText (s : State) : String :=
 def manifestLevels : Nat := 8
 
 /-- The source record `src` of the image `path` with the verdict of the first `manifest.json` in
-its folder or the `manifestLevels` folders above: the image's SHA-256 against the manifest's line
+its folder or the `manifestLevels` folders above, never above the workspace folder `root` when the
+image is inside it (a folder's image never reads a file outside that folder): the image's SHA-256
+against the manifest's line
 for its path relative to that folder (`ImageSource.manifestVerdict`). The image and the manifest
 are read only as regular files (no symbolic link) of at most `ImageSource.maxInput` and 16 MiB.
 `live` is asked before each folder and before the hash: once it says `false` (the tab closed) the
 lookup stops and `src` comes back as it is. `Ideil.Rt.IO` only; run in a task (`probeImage`). -/
-def imageVerdict (path : System.FilePath) (src : ImageSource) (live : IO Bool := pure true) :
-    IO ImageSource := do
+def imageVerdict (path : System.FilePath) (src : ImageSource) (live : IO Bool := pure true)
+    (root : String := "") : IO ImageSource := do
   let cwd ← IO.currentDir
   let abs := if path.isAbsolute then path else cwd / path
   let comps := abs.components.filter (!·.isEmpty)
-  for up in [1:manifestLevels + 2] do
+  -- the folders of the workspace's own path: inside it the lookup stops at its top
+  let rootComps := (System.FilePath.mk root).components.filter (!·.isEmpty)
+  let inside := !rootComps.isEmpty && rootComps.length < comps.length &&
+    comps.take rootComps.length == rootComps
+  let most := if inside then comps.length - rootComps.length else manifestLevels + 1
+  for up in [1:(min most (manifestLevels + 1)) + 1] do
     if up > comps.length then break
     unless ← live do return src
     let dirComps := comps.take (comps.length - up)
@@ -188,7 +195,7 @@ no image tab opens ("x.png is not a readable image", "x.png is not a regular fil
 read by `Ideil.Rt.IO.readUser`, so a FIFO, a device, a directory, a link loop or a huge file
 answers at once; `live` stops the manifest lookup when the tab is gone. Run in a task
 (`startImageProbe`), never on the main loop. `Ideil.Rt.IO` only. -/
-def probeImage (path : System.FilePath) (live : IO Bool := pure true) :
+def probeImage (path : System.FilePath) (live : IO Bool := pure true) (root : String := "") :
     IO (Except String ImageInfo) := do
   let name := path.fileName.getD path.toString
   match ← Ideil.Rt.IO.readUser path Image.probeBytes (truncate := true) with
@@ -202,7 +209,7 @@ def probeImage (path : System.FilePath) (live : IO Bool := pure true) :
     let some (w, h, format) := Image.probe? head
       | return .error s!"{name} is not a readable image"
     let source ← match ImageSource.read? head with
-      | some src => some <$> imageVerdict path src live
+      | some src => some <$> imageVerdict path src live root
       | none => pure none
     return .ok { w, h, format, bytes := st.size, source }
 
@@ -228,7 +235,7 @@ def startImageProbe (sh : Shell) (id : Nat) (path : System.FilePath) : IO Shell 
   let flag ← IO.mkRef true
   imageProbes.modify (·.push (id, flag))
   let t ← IO.asTask (prio := .dedicated) do
-    let r ← probeImage path flag.get
+    let r ← probeImage path flag.get sh.st.tree.root.toString
     return Event.app (match r with
       | .ok info => .imageProbed id path (some info) ""
       | .error why => .imageProbed id path none why)

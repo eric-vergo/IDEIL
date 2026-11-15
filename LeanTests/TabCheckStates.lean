@@ -113,11 +113,18 @@ def expected (eng : EngineRun) (k : KernelRun) (c : CheckRun) (ds : Array Diag)
     else if noKernel then "kernelNone"
     else if kernelOk then "passed" else "none"
 
+/-- `s` with document `i`'s kept engine report: the engine `e`, kernel `k` and re-check `c` items
+reported at its current text. -/
+def withVerdict (s : State) (i : Nat) (e : EngineRun) (k : KernelRun) (c : CheckRun) : State :=
+  { s with docs := s.docs.modify i fun d =>
+      { d with verdict := { engine := some (e, d.editGen), kernel := some (k, d.editGen),
+                            check := some (c, d.editGen) } } }
+
 /-- The active tab's state in the table's combination, as a tag. -/
 def actual (eng : EngineRun) (k : KernelRun) (c : CheckRun) (ds : Array Diag)
     (d? : Option UIDeclStatuses) : Option TabCheck :=
   let s := withDoc { base with engineRun := eng, kernelRun := k, checkRun := c } 0 ds d?
-  s.tabCheck? 0
+  (withVerdict s 0 eng k c).tabCheck? 0
 
 /-- The table's tag of a state, in the notation of `expected`. -/
 def tagOf : Option TabCheck → String
@@ -133,6 +140,7 @@ def tagOf : Option TabCheck → String
   | some (.kernelNone _) => "kernelNone"
   | some .passed => "passed"
   | some (.readOnly o) => s!"readOnly {o}"
+  | some .outdated => "outdated"
 
 /-- Every combination of the table: engine, kernel, re-check, diagnostics, declarations, with the
 state computed and the expected tag. -/
@@ -152,7 +160,8 @@ def active (check : Check) : IO Unit := do
     { base with
       engineLabel := "supervised ✓", engineRun := .ready, kernelRun := .skipped,
       checkRun := .rejected "x", kernelLabel := "kernel: NONE", checkLabel := "check: rejected: x" }
-  let s := withDoc s0 0 #[] (some (declsOf [.failed]))
+  let s := withVerdict (withDoc s0 0 #[] (some (declsOf [.failed]))) 0 .ready .skipped
+    (.rejected "x")
   let r := s.tabCheck? 0
   check "tab states: kernel off, re-check rejected and a failed declaration is rejected"
     ((match r with | some (.kernelRejected _) => true | _ => false) && r != some .passed)
@@ -183,7 +192,8 @@ def active (check : Check) : IO Unit := do
 
 /-- Another tab's state from what it kept, the read-only and non-Lean cases. -/
 def others (check : Check) : IO Unit := do
-  let s0 := { base with engineRun := .ready, kernelRun := .inline, checkRun := .none }
+  let s1 : State := { base with engineRun := .ready, kernelRun := .inline, checkRun := .none }
+  let s0 := withVerdict s1 1 .ready .inline .none
   let other (st : State) (ds : Array Diag) (d? : Option UIDeclStatuses) : Option TabCheck :=
     (withDoc st 1 ds d?).tabCheck? 1
   let failed := other s0 #[] (some (declsOf [.verified, .failed]))
@@ -195,7 +205,7 @@ def others (check : Check) : IO Unit := do
   let ok := other s0 #[] (some (declsOf [.verified]))
   check "tab states: another tab with every declaration verified passed" (ok == some .passed)
     s!"{repr ok}"
-  let off := other { s0 with kernelRun := .skipped } #[] (some (declsOf [.verified]))
+  let off := other (withVerdict s0 1 .ready .skipped .none) #[] (some (declsOf [.verified]))
   check "tab states: another tab with the kernel check switched off is not kernel-checked"
     (tag off == "kernelNone") s!"{repr off}"
   let line := { s0 with docs := s0.docs.modify 1 fun d => { d with progressLine := some 4 } }
@@ -213,8 +223,8 @@ def others (check : Check) : IO Unit := do
 
 /-- Every state with its name, one of each constructor. -/
 def allStates : List TabCheck :=
-  [.readOnly false, .restricted, .stopped, .checking none, .errors 1 0, .kernelRejected "x",
-    .warnings 1, .kernelPending, .kernelNone "y", .passed]
+  [.readOnly false, .restricted, .stopped, .checking none, .outdated, .errors 1 0,
+    .kernelRejected "x", .warnings 1, .kernelPending, .kernelNone "y", .passed]
 
 /-- Whether the list `l` has no repeated element. -/
 def distinct (l : List String) : Bool :=
@@ -263,7 +273,7 @@ def colours (check : Check) : IO Unit := do
   let mut weak : Array String := #[]
   for (nm, sp) in presets do
     let s := base.setTheme sp
-    for c in [TabCheck.kernelRejected "x", .kernelNone "y", .kernelPending] do
+    for c in [TabCheck.kernelRejected "x", .kernelNone "y", .kernelPending, .outdated] do
       if (PxTabs.checkColor? s c).isNone then undefined := undefined.push s!"{nm} {c.mark}"
     let bg := s.theme.editor.bg
     for (what, col) in [("error", (s.theme.diag .error).fg),

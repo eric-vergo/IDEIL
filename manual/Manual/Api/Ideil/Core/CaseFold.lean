@@ -30,6 +30,8 @@ tag := "api-Ideil.Core.CaseFold-defs"
 
 {apiDecl Ideil.Core.CaseFold.mappingCount}
 
+{apiDecl Ideil.Core.CaseFold.foldsLowercase}
+
 {apiDecl Ideil.Core.CaseFold.runCount}
 
 {apiDecl Ideil.Core.CaseFold.simpleFold}
