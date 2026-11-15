@@ -13,7 +13,7 @@ Seat O1, worktree `/Users/eric/Github/IDEIL-wt-r8-fxqa8`, branch `wt-r8-fxqa8`, 
 | A4 R8-QAR8-04 the guide with the status bar hidden | done |
 | A5 `mac-drive.sh` explicit pid | done; selftest PASS |
 | B trust audit: fixture, spawn gate, fixes, guide page | done; table below |
-| Gate, merge, landing | main `c1165bb1` merged; gate running |
+| Gate, merge, landing | main `1d5d3744` merged (LeAnTeX `45cae00`); gate second run |
 
 ## A1: every place that shows a positive verdict
 
