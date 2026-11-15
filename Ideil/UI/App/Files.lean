@@ -171,8 +171,7 @@ def imageVerdict (path : System.FilePath) (src : ImageSource) (live : IO Bool :=
   let rootComps := (System.FilePath.mk root).components.filter (!·.isEmpty)
   let inside := !rootComps.isEmpty && rootComps.length < comps.length &&
     comps.take rootComps.length == rootComps
-  -- (the test build's `trustHole` named `image` leaves the lookup's bounds and the regular-file
-  -- rule open)
+  -- (the test build's `trustHole` named `image` leaves the lookup's bound at the folder's top open)
   let hole ← Ideil.Rt.TestHooks.holeOpen "image"
   let most := if inside && !hole then comps.length - rootComps.length else manifestLevels + 1
   for up in [1:(min most (manifestLevels + 1)) + 1] do
@@ -181,11 +180,7 @@ def imageVerdict (path : System.FilePath) (src : ImageSource) (live : IO Bool :=
     let dirComps := comps.take (comps.length - up)
     let dir : System.FilePath := "/" ++ "/".intercalate dirComps
     let rel := "/".intercalate (comps.drop (comps.length - up))
-    let manifest ← if hole then
-        (try Ideil.Rt.IO.ControlRead.ok <$> IO.FS.readBinFile (dir / "manifest.json")
-         catch _ => pure .absent)
-      else Ideil.Rt.IO.readControl (dir / "manifest.json") (16 * 1024 * 1024)
-    match manifest with
+    match ← Ideil.Rt.IO.readControl (dir / "manifest.json") (16 * 1024 * 1024) with
     | .ok m =>
       unless ← live do return src
       let .ok bytes ← Ideil.Rt.IO.readControl abs ImageSource.maxInput

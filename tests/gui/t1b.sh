@@ -762,7 +762,7 @@ PY
           lake) [ -f "$d/marks/lakefile" ] && echo "$started" | grep -q lake && ! echo "$started" | grep -q ideil-engine \
               && echo "build: marker lakefile, started lake, no engine" ;;
           git) [ -s "$d/calls.log" ] && echo "$started" | grep -q git && echo "git: $(wc -l < "$d/calls.log" | tr -d ' ') calls through the shim, started git" ;;
-          image) { [ -f "$d/opened/manifest" ] || read_out "$d" | grep -q 'manifest.json'; } && echo "image: $([ -f "$d/opened/manifest" ] && echo 'the FIFO manifest opened ')$(read_out "$d" | tr ' ' '\n' | grep manifest.json)" ;;
+          image) read_out "$d" | grep -q 'manifest.json' && echo "image: read the manifest.json above the folder" ;;
           symbols) read_out "$d" | grep -Eq 'Far.ilean|Evil.ilean' && echo "symbols: read $(read_out "$d" | tr ' ' '\n' | grep ilean | tr '\n' ' ')" ;;
           *) return 1 ;;
         esac

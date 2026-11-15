@@ -706,7 +706,10 @@ def spawnUngated (a : SpawnArgs) : IO Child := do
     let keep : UInt32 := if ← TestHooks.flag .keepCrashPorts then 0x100 else 0
     -- the test build's record of every start (`spawnLog`): the program as started and where
     if let some log := (← TestHooks.get .spawnLog).filter (!·.isEmpty) then
-      try (← IO.FS.Handle.mk log .append).putStrLn s!"{a.cmd}\t{cwd}" catch _ => pure ()
+      try
+        let f ← Fd.openWrite log (append := true)
+        try f.writeAll s!"{a.cmd}\t{cwd}\n".toUTF8 finally f.close
+      catch _ => pure ()
     let pid ← sysSpawn (#[a.cmd] ++ a.args) env cwd childFds[0]! childFds[1]! childFds[2]!
       (a.qos.code ||| keep) pg
     -- the child has its copies: only the parent's ends stay open here
