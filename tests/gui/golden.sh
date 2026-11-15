@@ -11,7 +11,8 @@
 # every canvas tile drawn half a point off, IDEIL_GUI_TILE_SHIFT=50,50, and IdeilGui.Render's sample of the sub-point
 # ops, IDEIL_GUI_SUBPT_SAMPLE=1: the sub-point placement) and tests/gui/golden_theme_mouse.txt (the theme designer with
 # its composed preview) and tests/gui/golden_pane_math.txt (formulas in the hover and the infoview, on
-# tests/fixtures/math/Panes.lean with the embedded engine); then compares each shot with tests/gui/golden/<name>.png
+# tests/fixtures/math/Panes.lean with the embedded engine) and tests/gui/golden_status_mouse.txt (the status bar
+# hidden, the product's default, and shown again); then compares each shot with tests/gui/golden/<name>.png
 # (tests/gui/golden_cmp.py: per channel ±8, ≤ 0.5 % of the unmasked pixels at point resolution). Masked: the text
 # cursor (blink), the status bar card (`@card:status`: the check's timing). The math scripts run
 # with the preview on.
@@ -61,6 +62,9 @@ b3="$(base 3)"; cp tests/fixtures/math/Doc.lean tests/fixtures/math/Notes.md "$b
 b4="$(base 4)"; cp -R tests/fixtures/v3review "$b4/review"
 b5="$(base 5)"; cp -R tests/fixtures/v3review "$b5/review"
 b6="$(base 6)"; cp tests/fixtures/math/Panes.lean "$b6/"
+b7="$(base 7)"; cp -R tests/fixtures/v3review "$b7/review"
+# status: the status bar hidden (the product's default) and shown again by View > Status Bar
+status() { GOLDEN_ENV="IDEIL_STATUS_BAR=off ${GOLDEN_ENV:-}" run golden_status_mouse.txt "$out/golden_status.log" "$b7" "$b7/review" "$b7/review/Review/Basic.lean"; }
 # theme: the theme designer, its preview the composed scene embedded in the window
 theme() { run golden_theme_mouse.txt "$out/golden_theme.log" "$b5" "$b5/review" "$b5/review/Review/Basic.lean"; }
 # half: the tiles half a point off and the sub-point sample (the sub-point golden), on its own copy of the project
@@ -80,12 +84,13 @@ if [ "$bg" = 1 ]; then
   half & p4=$!
   theme & p5=$!
   panes & p6=$!
-  for p in $p1 $p2 $p3 $p4 $p5 $p6; do wait "$p" || bad=1; done
+  status & p7=$!
+  for p in $p1 $p2 $p3 $p4 $p5 $p6 $p7; do wait "$p" || bad=1; done
 else
   run golden_mouse.txt "$out/golden.log" "$b1" "$b1/review" "$b1/review/Review/Basic.lean" &&
-    run golden_empty_mouse.txt "$out/golden_empty.log" "$b2" && math && half && theme && panes || bad=1
+    run golden_empty_mouse.txt "$out/golden_empty.log" "$b2" && math && half && theme && panes && status || bad=1
 fi
-rm -rf "$(dirname "$b1")" "$(dirname "$b2")" "$(dirname "$b3")" "$(dirname "$b4")" "$(dirname "$b5")" "$(dirname "$b6")"
+rm -rf "$(dirname "$b1")" "$(dirname "$b2")" "$(dirname "$b3")" "$(dirname "$b4")" "$(dirname "$b5")" "$(dirname "$b6")" "$(dirname "$b7")"
 [ "$bad" = 0 ] || exit 1
 # the cursor points, in shot order, per log
 shots=(v3_1_project v3_2_split_tabs v3_3_problems v3_4_palette v3_5_tab_menu v3_6_find)
@@ -114,6 +119,9 @@ cmp1() {  # cmp1 <name> <log> <cursor "x y" or none>
 mkdir -p "$gold"
 cmp1 v3_0_empty "$out/golden_empty.log" "${cur0[0]:-none}"
 for i in "${!shots[@]}"; do cmp1 "${shots[$i]}" "$out/golden.log" "${cur1[$i]:-none}"; done
+curS=(); while IFS= read -r l; do curS+=("$l"); done < <(sed -n 's/^probe cursorpt	//p' "$out/golden_status.log")
+cmp1 v3_7_status_hidden "$out/golden_status.log" "${curS[0]:-none}"  # the status bar hidden
+cmp1 v3_8_status_shown "$out/golden_status.log" "${curS[1]:-none}"  # and shown again
 for m in "m2_golden_doc golden_math" "m2_golden_preview golden_math_md" "half_tile golden_half" "theme_designer golden_theme" "pane_math golden_pane_math"; do  # round 6 M2; the sub-point golden
   set -- $m; cmp1 "$1" "$out/$2.log" "$(sed -n 's/^probe cursorpt	//p' "$out/$2.log" | head -1)"
 done

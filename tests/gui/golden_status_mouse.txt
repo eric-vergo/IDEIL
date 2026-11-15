@@ -1,0 +1,20 @@
+# The golden states of the status bar (tests/gui/golden.sh, IDEIL_STATUS_BAR=off: the product's default,
+# which the harness otherwise keeps on): golden_mouse.txt's first state with the bar hidden (the cards down
+# to the window's margin), then View > Status Bar (the bar back, the cards over its area).
+resize 1440 900 pt
+wait 2500
+expect 10000 targets ~ tree:Basic.lean
+expect target status:gotoLine = none
+wait 300
+probe cursorpt
+probe targetrects
+shot v3_7_status_hidden.png
+menu View Status Bar
+expect message ~ Status bar shown
+key Esc
+wait 600
+expect target status:gotoLine !~ none
+probe cursorpt
+probe targetrects
+shot v3_8_status_shown.png
+quit
