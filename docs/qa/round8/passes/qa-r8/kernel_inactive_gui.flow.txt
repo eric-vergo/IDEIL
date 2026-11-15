@@ -1,0 +1,25 @@
+# QA-R8 repro: a kernel-rejected file shows a green check once another tab is active (bar hidden)
+resize 1700 900 pt
+wait 2500
+key C-p
+type KernelBad.lean
+expect overlay ~ KernelBad.lean
+key Enter
+expect 30000 tab = KernelBad.lean
+expect 120000 progress = idle
+wait 8000
+move @tab:KernelBad.lean
+wait 1500
+probe chrome
+key C-p
+type Clean.lean
+expect overlay ~ Clean.lean
+key Enter
+expect 30000 tab = Clean.lean
+expect 120000 progress = idle
+wait 4000
+move @tab:KernelBad.lean
+wait 1500
+probe chrome
+shot kb_inactive.png
+quit

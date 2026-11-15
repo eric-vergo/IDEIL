@@ -1,0 +1,41 @@
+# Editor core: undo to the beginning and redo to the end (test bundle a97c7dce, hidden, engine off)
+Generator: seeded mixed edits (typing incl. αβγ ß 日本 🙂 ∀, Enter, Backspace, Delete, selections typed over, cut/paste, moves); then 1500 x Cmd-Z, then 1500 x Cmd-Shift-Z; saved and compared by md5.
+small.lean (60 lines): edited c8ea1b2f..., after undo-all a8755a46... = original, after redo-all c8ea1b2f... = edited (250 ops)
+big500k edit 7s: probe lines	500010 probe cursor	2:1  md5=629a67dd148a2ee3d41645d8255a1e7f rssmax=6 503136  20.9
+big500k undo 10s: probe lines	500010 probe cursor	2:1 probe dirty	false probe lines	500001  md5=7579ad53e6674977d2cfadec05ab5e02 rssmax=7 488704 134.8
+big500k redo 11s: probe lines	500010 probe cursor	2:1 probe dirty	false probe lines	500001 probe dirty	true probe lines	500010  md5=629a67dd148a2ee3d41645d8255a1e7f rssmax=9 545856  22.3
+longline edit 9s: probe lines	13 probe cursor	2:1  md5=067639d22a8e021341b9e8e04f0b08d1 rssmax=7 362944  28.1
+longline undo 10s: probe lines	13 probe cursor	2:1 probe dirty	false probe lines	3  md5=9eb49a7770714eb8fc2618d02dcf3695 rssmax=4 357856  96.1
+longline redo 13s: probe lines	13 probe cursor	2:1 probe dirty	false probe lines	3 probe dirty	true probe lines	13  md5=067639d22a8e021341b9e8e04f0b08d1 rssmax=8 359904  39.1
+originals: big500k 7579ad53e6674977d2cfadec05ab5e02, longline 9eb49a7770714eb8fc2618d02dcf3695
+
+## longer session, big500k, 900 ops, seed 11
+exit 0  gui-drive: exit 0
+probe lines	500027
+probe cursor	500027:1
+probe dirty	false
+probe lines	500001
+probe dirty	true
+probe lines	500027
+RSS min/max over the run (KB): 326512 549712 
+
+## editing at the long-line cut (2,000,011-character non-ASCII line, cut at 10,000)
+probe cursor	2:10000
+probe cursor	2:10001
+probe cursor	3:1
+probe lines	4
+probe cursor	2:10000
+probe lines	3
+probe cursor	2:10002
+probe cursor	2:10003
+probe cursor	3:1
+probe cursor	2:10003
+verified by python: line 2 == L[:10000]+'ab', line 3 == L[10002:]  -> True True
+
+## hot-exit restore (CRLF and LF files edited, quit, relaunch, save)
+00000000: 6c69 6e65 206f 6e65 0d0a 6c69 6e65 2074  line one..line t
+00000010: 776f 0d0a 6c69 6e65 2074 6872 6565 6164  wo..line threead
+00000020: 6465 6420 c3a9 0d0a 6d6f 7265 0d0a       ded ....more..
+00000000: 6c69 6e65 206f 6e65 0a6c 696e 6520 7477  line one.line tw
+00000010: 6f0a 6c69 6e65 2074 6872 6565 6164 6465  o.line threeadde
+00000020: 6420 c3a9 0a6d 6f72 650a                 d ...more.

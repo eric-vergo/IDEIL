@@ -1,0 +1,22 @@
+# Project TeX macros
+## PNT copy (/tmp/pnt7-qa8, PerronFormula.lean around line 301, math preview on, engine off)
+trusted: probe math	ready 12 failed 3 drawn 5
+restricted: probe math	ready 14 failed 1 drawn 5
+## minimal fixture /tmp/qa8-texlet: blueprint/src/web.tex = \input{print}; print.tex:
+% leanblueprint print.tex pattern
+\let\oldmathbb\mathbb
+\let\mathbb\oldmathbb
+\newcommand{\R}{\mathbb{R}}
+Notes.md:
+# Notes
+
+The reals $\R$ here.
+
+The integers $\mathbb{Z}$ here.
+
+Plain $x^2$ here.
+trusted: probe math	ready 1 failed 2 drawn 1
+ 3 The reals $\R$ here. 
+ 5 The integers $\mathbb{Z}$ here. 
+ 7 Plain here. 
+## unused argument: \newcommand{\first}[2]{#1} in blueprint/src/web.tex, $\first{a}{b}$ in Notes.md: the editor draws 'ab' (TeX and the site's \def prelude: 'a'); probe math ready 1 failed 0 drawn 1

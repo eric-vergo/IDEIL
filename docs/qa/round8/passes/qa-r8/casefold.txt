@@ -1,0 +1,29 @@
+# Find in Files: Unicode case folding (/tmp/qa8-fold, flow fold1)
+probe search	σίσυφος 1 case=smart word=false regex=false
+probe search	Σίσυφος 1 case=smart word=false regex=false
+probe search	strasse 2 case=smart word=false regex=false
+probe search	straße 2 case=smart word=false regex=false
+probe search	STRAẞE 1 case=smart word=false regex=false
+probe search	istanbul 2 case=smart word=false regex=false
+probe search	İstanbul 1 case=smart word=false regex=false
+probe search	ıstanbul 1 case=smart word=false regex=false
+probe search	привет 2 case=smart word=false regex=false
+probe search	ПРИВЕТ 1 case=smart word=false regex=false
+probe search	kelvin 1 case=smart word=false regex=false
+probe search	k 4 case=smart word=false regex=false
+probe search	ſ 1 case=smart word=false regex=false
+
+# Replace in Files (flow fold2c): files after
+## german.txt
+X small sharp s
+STRASSE capitals
+X capital sharp s
+strasse plain
+## cyr.txt
+hi мир
+hi МИР
+## greek.txt
+ΣΊΣΥΦΟΣ capital
+Y small with final sigma
+Σίσυφος title
+kelvin.txt, turk.txt unchanged (cmp)
