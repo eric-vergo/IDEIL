@@ -147,6 +147,15 @@ def plan (prev : Option Screen) (scr : Screen) : Array Op := Id.run do
       out := out.push (.cursor c r)
   return out
 
+/-- Whether `scr` would draw what `p` drew: the same cells, cells outside the grid, decorations,
+images, chrome, tiles, caret and web views, and as many formulas (a formula's masks follow its
+cells). Not a per-frame cost: the loop asks only for a frame background work alone asked for. -/
+def sameScreen (p scr : Screen) : Bool :=
+  (Screen.diff p scr).isEmpty && p.extra == scr.extra && p.decos == scr.decos &&
+    p.images == scr.images && p.chrome == scr.chrome && p.tiles == scr.tiles &&
+    p.cursor == scr.cursor && p.cursorPt == scr.cursorPt && p.webs == scr.webs &&
+    p.formulas.size == scr.formulas.size
+
 /-- One chrome op that is not a `shift` as backend calls, its colour resolved by the backend. -/
 def drawOp (b : Backend) : ChromeOp → IO Unit
   | .rect x y w h col r a => do

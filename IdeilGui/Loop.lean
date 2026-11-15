@@ -539,6 +539,17 @@ def tickPlan (i : TickIn) : Tick :=
     .hold (i.frameAt + bgFrameMs - i.now)
   else .draw
 
+/-- The pacing flags of `i` that ask for a frame, for the frame trace's `why` field. -/
+def traceFlags (i : TickIn) : Array String :=
+  #[("first", !i.drawn), ("due", i.due), ("fade", i.fading), ("want", i.wanted),
+    ("answer", i.answer)].filterMap fun (n, b) => if b then some n else none
+
+/-- Whether a frame `i` asked for comes from background work alone, so that it may be left
+undrawn when its screen is the one shown: a frame was drawn before, nothing is due, fading,
+wanted by the backend or answering a move, and no input came for `bgQuietMs`. -/
+def sameShown (i : TickIn) : Bool :=
+  i.drawn && !i.due && !i.wanted && !i.fading && !i.answer && i.now ≥ i.inputAt + bgQuietMs
+
 /-- The frame of `st` as `present` draws it: the window's frame (`Draw.frame`: the cells, with
 pixel chrome the composed window with the theme designer's preview embedded, and the tooltip once
 the pointer rested). -/
@@ -568,11 +579,12 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   -- The pointer rested for the tooltip delay: one frame (the tooltip, if a control is there).
   let expired := expired || (sh.st.pxGeom.isSome && sh.st.hoverPt.isSome && !sh.st.tooltipShown &&
     sh.st.nowMs ≥ sh.st.hoverSince + PxTargets.tooltipDelay)
-  let plan := tickPlan
+  let plan0 : TickIn :=
     { needFrame := sh.needFrame, due := expired, drawn := sh.prev.isSome,
       wanted := ← b.frameWanted, fading := !sh.st.sliderFades.isEmpty || sh.st.tabBarFade?.isSome ||
         sh.st.smooth.active, answer := sh.answerFrame,
       now, activeUntil := sh.activeUntil, inputAt := sh.inputAt, frameAt := sh.frameAt }
+  let plan := tickPlan plan0
   match plan with
   | .idle ms | .hold ms =>
     -- The short idle waits only while input is recent: a frame drawn for background work alone,
@@ -580,7 +592,7 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
     -- WebKit's run loop, and a page's events wake it). A held background frame (the engine's
     -- progress at 2 Hz; its messages are still applied as they come) stays wanted.
     let woke ← b.idle ms
-    FrameTrace.noteWake woke  -- the frame trace's wake time
+    FrameTrace.noteWake woke ms  -- the frame trace's wake time
     pollDue.set (woke || plan matches .hold _)
     return sh
   | .draw => pollDue.set true
@@ -633,9 +645,12 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
     b.setGrid fc fr (g.winW - min g.winW (fc * g.cellW / 100))
       (g.winH - min g.winH (fr * g.cellH / 100))
   let tl ← FrameTrace.stamp  -- (the frame trace: the Lean side's end)
+  -- a frame that background work alone asked for and that would show what is shown already (an
+  -- engine update the hidden status bar would have shown) is not drawn: no swap, no frame
+  let same := sameShown plan0 && sh.prev.any (sameScreen · scr)
   -- a mask not filled yet (a large one fills in the background) asks for another frame
-  let later ← frame b sh.prev scr
-  FrameTrace.emitMain sh.st h.l tl
+  let later ← if same then pure false else frame b sh.prev scr
+  unless same do FrameTrace.emitMain sh.st h.l tl (traceFlags plan0)
   -- what a script's `expect` / `probe` steps read (the test build only: `Probe.wanted`)
   if ← Probe.wanted then Probe.record sh.st scr
   -- The native web views follow the frame, with holes where the pixel overlays are.
