@@ -164,6 +164,7 @@ def backend (r : Rec) : Backend where
   shouldClose := r.closeRef.modifyGet fun c => (c, false)
   size := r.sizeRef.get
   shutdown := r.log.modify (·.push "shutdown")
+  warmGlyphs cps := r.log.modify (·.push s!"warm {cps.length}")
   pollInput := do
     let ks ← r.keys.modifyGet fun ks => (ks, #[])
     let es ← r.events.modifyGet fun es => (es, #[])
