@@ -1,0 +1,42 @@
+# The drawn file icons in the real app (tests/gui/t1b.sh fileicons): a folder holding a file of every
+# type the mapping knows, its folders closed, then the blueprint folder open; each row's icon is the
+# drawn bitmap of its type (the `fileicons` probe lists the keys the frame drew),
+# and the store holds every icon.
+resize 1280 900 pt
+wait 1500
+expect 15000 targets ~ tree:a.lean
+expect fileicons ~ stored 140
+expect fileicons ~ fi.lean.
+expect fileicons ~ fi.lakefile.
+expect fileicons ~ fi.manifest.
+expect fileicons ~ fi.toolchain.
+expect fileicons ~ fi.markdown.
+expect fileicons ~ fi.tex.
+expect fileicons ~ fi.bibtex.
+expect fileicons ~ fi.json.
+expect fileicons ~ fi.toml.
+expect fileicons ~ fi.yaml.
+expect fileicons ~ fi.image.
+expect fileicons ~ fi.text.
+expect fileicons ~ fi.shell.
+expect fileicons ~ fi.python.
+expect fileicons ~ fi.c.
+expect fileicons ~ fi.header.
+expect fileicons ~ fi.objc.
+expect fileicons ~ fi.html.
+expect fileicons ~ fi.css.
+expect fileicons ~ fi.js.
+expect fileicons ~ fi.pdf.
+expect fileicons ~ fi.archive.
+expect fileicons ~ fi.git.
+expect fileicons ~ fi.license.
+expect fileicons ~ fi.folder-blueprint.
+expect fileicons ~ fi.folder-tests.
+expect fileicons ~ fi.folder.
+shot fileicons_tree.png
+mouse press @tree:blueprint
+mouse release @tree:blueprint
+expect 5000 fileicons ~ fi.folder-blueprint-open.
+expect 5000 fileicons ~ fi.verso.
+shot fileicons_open.png
+quit

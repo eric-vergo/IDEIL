@@ -72,6 +72,8 @@ the text on screen, the named targets) instead of on pixels.
   chrome (its entries, its pool bytes, the ops it dropped for want of room: always 0 unless memory
   ran out) and the formulas that frame left out so that its chrome fits (0 unless it held hundreds
   of thousands of formula ops).
+* `fileicons`: `stored N` (the drawn file icons the shell stored, `IdeilGui.FileIconStore`) and the
+  keys of the drawn file icons the last frame drew (`fi.<name>.<l|d>.<pixels>`), in op order.
 * `masks`: `masks N bytes B evicted E refused R within caps` (or `over caps`): the GUI's mask
   store as last read (`IdeilGui.MaskStore.last`): its masks and their bytes, the masks it evicted
   and refused since the start, and whether it holds at most `MaskStore.entries` masks and
@@ -383,6 +385,12 @@ def probe (ask : Nat → String → String → IO Unit) (key : String) : IO Stri
     let (n, b, e, r) ← MaskStore.last.get
     let ok := n ≤ MaskStore.entries && b ≤ MaskStore.capBytes
     return s!"masks {n} bytes {b} evicted {e} refused {r} {if ok then "within" else "over"} caps"
+  | ["fileicons"] =>
+    let keys := ((← lastScreen.get).map fun scr => scr.chrome.toList.filterMap fun op =>
+      match (ChromeOp.unshift op).2.2 with
+      | .bitmap k .. => if k.startsWith "fi." then some k else none
+      | _ => none).getD []
+    return s!"stored {(← FileIconStore.stored.get).1.size} {" ".intercalate keys}"
   | ["appearance"] =>
     return match ← lastAppearance.get with
       | some l => if l then "light" else "dark"

@@ -426,6 +426,13 @@ PY
     chrome)  # every chrome target by name with its effect
       w="$(mktemp -d /tmp/ideil-t1b-chrome.XXXXXX)"
       run t1b_chrome "$w" "IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off" tests/fixtures/split/a.lean tests/fixtures/split/b.lean tests/fixtures/split/c.lean tests/fixtures/type_error.lean && rm -rf "$w" ;;
+    fileicons)  # IDEiL's drawn file icons in the explorer: a folder with a file of every type
+      w="$(mktemp -d /tmp/ideil-t1b-fileicons.XXXXXX)"; mkdir -p "$w/blueprint" "$w/tests" "$w/src"
+      for f in lakefile.lean lake-manifest.json lean-toolchain README.md paper.tex refs.bib data.json cfg.toml \
+          ci.yml pic.png notes.txt run.sh tool.py main.c main.h app.m index.html style.css app.js doc.pdf \
+          pack.zip .gitignore LICENSE Makefile blueprint/Chapter.lean; do : > "$w/$f"; done
+      mkdir -p "$w/in"; echo 'def a := 1' > "$w/in/a.lean"
+      run t1b_fileicons "$w" "IDEIL_ENGINE=off" "$w/in/a.lean" && rm -rf "$w" ;;
     search)  # Find in Files, a press on a result row, Replace in Files
       w="$(mktemp -d /tmp/ideil-t1b-search.XXXXXX)"
       run t1b_search "$w" "IDEIL_ENGINE=off" tests/fixtures/split/a.lean tests/fixtures/split/b.lean && rm -rf "$w" ;;
