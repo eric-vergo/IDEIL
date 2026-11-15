@@ -475,11 +475,10 @@ file := "Build-bundle-and-gate-scripts"
   B-tree leaf; icon positions, window bounds with every bar off, icon-view options) with the
   background picture's classic alias record made from the mounted image, never a home path. Why not
   Lean: Python, not Lean: byte packing with struct and plistlib from the standard library, run by
-  the bundle step with no build, like `scripts/mac-icon.py`. Licence: Apache-2.0. Defines
-  `LayoutError`, `AliasTarget`, `Layout`, `alias_target`, `hfs_local_seconds`, `hfs_hires`,
-  `mac_roman`, `pascal`, `tag`, `utf16_counted`, `alias_record`, `bplist`, `window_records`,
-  `check_layout`, `records`, `encode_record`, `free_blocks`, `ds_store`, `write_file`, `pair`,
-  `item`, `main`.
+  the bundle step with no build. Licence: Apache-2.0. Defines `LayoutError`, `AliasTarget`,
+  `Layout`, `alias_target`, `hfs_local_seconds`, `hfs_hires`, `mac_roman`, `pascal`, `tag`,
+  `utf16_counted`, `alias_record`, `bplist`, `window_records`, `check_layout`, `records`,
+  `encode_record`, `free_blocks`, `ds_store`, `write_file`, `pair`, `item`, `main`.
 
 : `scripts/dmg-layout-read.py` (code)
 
@@ -494,9 +493,9 @@ file := "Build-bundle-and-gate-scripts"
 : `scripts/dmg-build.sh` (code)
 
   Build IDEiL's disk image without Finder (`bundle-app.sh --dmg`): the art for the build's version
-  (`scripts/dmg-art.py`) as a Retina TIFF, a read-write HFS+ image of volume IDEiL attached under
-  `/tmp` with -nobrowse -noautoopen, the hidden picture and volume icon, the custom-icon bit, the
-  layout (`scripts/dmg-layout.py`), then the compressed image and its .sha256; `check` attaches the
+  (`ideil-art dmg`) as a Retina TIFF, a read-write HFS+ image of volume IDEiL attached under `/tmp`
+  with -nobrowse -noautoopen, the hidden picture and volume icon, the custom-icon bit, the layout
+  (`scripts/dmg-layout.py`), then the compressed image and its .sha256; `check` attaches the
   shipped image read-only and checks the items, the link, the picture, the volume icon, the app's
   signature and the layout read back (`scripts/dmg-layout-read.py`); a trap detaches every image on
   every exit. Why not Lean: Shell, not Lean: it orchestrates hdiutil, tiffutil, chflags, xattr,
@@ -1253,26 +1252,6 @@ file := "macOS-app-shell"
   `.lean` document type. Why not Lean: An XML property list because macOS reads only this format
   from `Contents/Info.plist`; it holds no logic. Licence: Apache-2.0.
 
-: `mac/logo.png` (data)
-
-  The Welcome page's mark (256 px), bundled as `Contents/Resources/logo.png`; drawn by
-  `scripts/mac-icon.py`. Why not Lean: An image. Licence: Apache-2.0.
-
-: `mac/IDEiL.icns` (data)
-
-  The app icon, bundled as `Contents/Resources/IDEiL.icns`; drawn by `scripts/mac-icon.py`. Why not
-  Lean: An image in Apple's icon format. Licence: Apache-2.0.
-
-: `mac/dmg-background.png` (data)
-
-  The disk-image window's background at 1 px per point (640 x 400), the default render for the
-  current version; drawn by `scripts/dmg-art.py`, which the build runs for the version it ships.
-  Why not Lean: An image. Licence: Apache-2.0.
-
-: `mac/dmg-background@2x.png` (data)
-
-  The same background at 2 px per point (1280 x 800). Why not Lean: An image. Licence: Apache-2.0.
-
 : `mac/library/catalogue.txt` (data)
 
   The Library's catalogue (Help ▸ Library): the Lean books and games with their authors, licences
@@ -1333,25 +1312,6 @@ file := "Generators"
   screens come from the pyte terminal model, neither of which exists in Lean here. Licence:
   Apache-2.0. Defines `write`, `write_txt`, `pyte_rows`, `psp`, `hand`, `record`, `do_record`,
   `recorded_txt`, `main`.
-
-: `scripts/mac-icon.py` (code)
-
-  Draw the IDEiL app icon (`mac/IDEiL.icns`) and its welcome-page mark (`mac/logo.png`). Why not
-  Lean: Python because it is image drawing with Pillow and a few standard-library calls, with no
-  build needed. Licence: Apache-2.0. Defines `flipped`, `gradient_image`, `shadow_and_tile`,
-  `turnstile_boxes`, `turnstile_layer`, `render`, `write_icns`, `same_pixels`, `check`,
-  `sizes_sheet`, `describe`, `contact_sheet`, `main`.
-
-: `scripts/dmg-art.py` (code)
-
-  Draw the background of the mounted disk-image window (`mac/dmg-background.png` and @2x, the
-  Blueprint design) in the app icon's colours, with the version and architecture as arguments. Why
-  not Lean: Python because it is image drawing with Pillow and a few standard-library calls, with
-  no build needed, and it imports the icon's settings from `scripts/mac-icon.py`. Licence:
-  Apache-2.0. Defines `load_icon_module`, `lerp`, `at`, `lum`, `contrast`, `with_lum`, `arc`,
-  `stadium`, `build_glyphs`, `glyph_extent`, `missing_glyphs`, `layout`, `Lettering`, `field`,
-  `background`, `default_version`, `write_pair`, `plate_report`, `plates_at_rows`, `check`,
-  `icns_image`, `window`, `main`.
 
 
 # Test suites and harness
