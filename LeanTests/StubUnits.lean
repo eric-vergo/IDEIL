@@ -47,6 +47,7 @@ import LeanTests.FVRound4
 import LeanTests.FX5Links
 import LeanTests.FX8
 import LeanTests.FarJump
+import LeanTests.FileIconsDrawn
 import LeanTests.FindLarge
 import LeanTests.FindReferences
 import LeanTests.FolderArg
@@ -453,5 +454,6 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   EditDiff.run ck  -- the editor against a model of its text (differential)
   TexMacrosTest.run ck  -- a project's TeX macros in the editor's formulas
   LeanTests.TabCheckStates.run ck  -- every engine, kernel and check state of a tab
+  LeanTests.FileIconsDrawn.run ck  -- drawn file icons: the mapping, the op, the setting, the store
 
 end LeanTests.StubUnits
