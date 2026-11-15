@@ -97,6 +97,14 @@ def run (check : Check) : IO Unit := do
   let info? := (← probeImage (site / rel)).toOption
   ck "shell: a listed image is verified"
     ((info?.bind (·.source)).map (·.verdict) == some ManifestVerdict.verified) s!"{repr info?}"
+  -- inside a workspace below the manifest's folder: nothing above the workspace is read
+  let inner := (← probeImage (site / rel) (root := (site / "Example").toString)).toOption
+  ck "shell: the manifest lookup stops at the workspace folder (one above it is not read)"
+    ((inner.bind (·.source)).map (·.verdict) == some ManifestVerdict.noManifest)
+    s!"{repr (inner.bind (·.source))}"
+  let atTop := (← probeImage (site / rel) (root := site.toString)).toOption
+  ck "shell: a manifest at the workspace's top is read"
+    ((atTop.bind (·.source)).map (·.verdict) == some ManifestVerdict.verified)
   IO.FS.writeBinFile (site / rel) (setByte png (png.size - 20) 1)
   let info? := (← probeImage (site / rel)).toOption
   ck "shell: a changed image is stale"
