@@ -253,9 +253,12 @@ def mainOf (chal : Array UIAuditDecl) : Option UIAuditDecl :=
 
 /-- An audit's result. -/
 structure Report where
-  /-- The Solution matches the Challenge. -/
+  /-- Every declaration of the Challenge is in the Solution under the same name with the same
+  printed type, without `sorry` and without an axiom beyond the standard three. Printed types
+  can be equal for different terms: the audit is a drafting aid, not `lake comparator`. -/
   ok : Bool
-  /-- The verdict line (`✓ Solution matches: …` / `✗ Solution differs: …`). -/
+  /-- The verdict line (`✓ Printed statements match: …` / `✗ Solution differs: …`): it says what
+  was compared. -/
   verdict : String
   /-- The verdict row first, then one row per declaration. -/
   rows : Array AuditRow
@@ -337,7 +340,8 @@ def compare (chal sol : Array UIAuditDecl) (solPath : System.FilePath := "") : R
         | some m => if m.axioms.isEmpty then "none" else ", ".intercalate m.axioms.toList
         | none => "none"
       let mainName := (main?.map (·.name)).getD "-"
-      s!"✓ Solution matches: {chal.size} declarations, 0 sorry, axioms of {mainName}: {axs}"
+      s!"✓ Printed statements match: {chal.size} declarations, 0 sorry, axioms of {mainName}: \
+        {axs}"
     else
       let parts :=
         (if missing.isEmpty then #[] else #[s!"missing: {", ".intercalate missing.toList}"]) ++

@@ -332,7 +332,7 @@ private def part2 (check : Check) : IO Unit := do
     s!"{repr (gm.gutterCell? lgm.gutter.x lgm.gutter.y)} {repr (Chrome.declMark gm 0)}"
   let (gm1, _) := evs gm (click lgm.gutter.x lgm.gutter.y)
   check "M2 gutter: ✓✓ → the status in the message line"
-      (gm1.message == "theorem t: goals accomplished, kernel verified" && !gm1.build.visible)
+      (gm1.message == "theorem t: goals accomplished, accepted by a second checker" && !gm1.build.visible)
       gm1.message
   let (gm2, _) := evs gm (click lgm.gutter.x (lgm.gutter.y + 3))
   check "M2 gutter: ✗ → the Problems tab on the declaration's row"

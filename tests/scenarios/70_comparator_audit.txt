@@ -25,7 +25,7 @@ key F1
 type comparator audit
 expect Comparator: Audit Challenge vs Solution
 key Enter
-expect ✓ Solution matches: 3 declarations, 0 sorry, axioms of double_even: Quot\.sound, propext
+expect ✓ Printed statements match: 3 declarations, 0 sorry, axioms of double_even: Quot\.sound, propext
 expect Challenge\.lean ⇄ Solution\.lean
 shot comparator_audit_ok
 # F-3 (QA6-301): the Challenge opened first (a fresh app, one tab) and audited at once: the audit
@@ -35,7 +35,7 @@ key F1
 type comparator audit
 expect Comparator: Audit Challenge vs Solution
 key Enter
-expect ✓ Solution matches: 3 declarations, 0 sorry, axioms of double_even: Quot\.sound, propext
+expect ✓ Printed statements match: 3 declarations, 0 sorry, axioms of double_even: Quot\.sound, propext
 expect double_even +theorem +\d+ +✓
 expect Challenge\.lean ⇄ Solution\.lean
 # F-3 (QA6-303): with the Challenge deleted, no pair (no diff of an empty file, no verdict)
@@ -47,6 +47,6 @@ type comparator audit
 expect Comparator: Audit Challenge vs Solution
 key Enter
 expect Comparator: no Challenge\.lean next to Solution\.lean
-expect_not Solution matches
+expect_not statements match
 expect_not Challenge\.lean ⇄
 shot comparator_audit_nopair

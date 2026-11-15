@@ -14,6 +14,7 @@ import Manual.Guide.Lean
 import Manual.Guide.Infoview
 import Manual.Guide.Math
 import Manual.Guide.Blueprint
+import Manual.Guide.Marks
 import Manual.Guide.Markdown
 import Manual.Guide.Git
 import Manual.Guide.TerminalPanel
@@ -60,6 +61,9 @@ while you edit.
 *{ref "blueprint"}[Blueprints and Web Tabs]* Build, open and navigate a Verso blueprint beside
 your code, kept fresh as you save.
 
+*{ref "marks"}[What the Marks Mean]* What a check mark, a green node and the word *proved*
+report, and the one thing no tool checks.
+
 *{ref "key-reference"}[Key Reference]* Every key of the app and of the terminal editor,
 generated from the code.
 
@@ -86,6 +90,8 @@ terminal does not behave.
 {include 1 Manual.Guide.Math}
 
 {include 1 Manual.Guide.Blueprint}
+
+{include 1 Manual.Guide.Marks}
 
 {include 1 Manual.Guide.Markdown}
 

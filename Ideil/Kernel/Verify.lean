@@ -178,11 +178,23 @@ def check (checker : Checker) (env : Environment) (timeoutMs : Nat := 30000) :
     return { outcome := .error, reason := clip (toString e), checker,
              ms := (← Ideil.Rt.IO.monoMs) - t0 }
 
-/-- The status-bar badge. -/
+/-- Whether a checker's reason for declining is that the file uses `sorry`: the checker names
+the axiom a `sorry` elaborates to. -/
+def declinedForSorry (reason : String) : Bool :=
+  (reason.splitOn "sorryAx").length > 1
+
+/-- The badge of a file the checker declined because it uses `sorry`. The checker's own words
+("not implemented yet: use of the sorryAx axiom") read as a limit of the checker; what the user
+needs to know is that nothing was re-checked, and why. -/
+def sorryLabel : String := "check: not re-checked: the file uses sorry"
+
+/-- The status-bar badge. It says what the checker did: `✓` with a count when it accepted that
+many declarations, and for a decline that nothing was re-checked. -/
 def Verdict.label (v : Verdict) : String :=
   match v.outcome with
   | .accepted => s!"check: {v.checker.name} ✓ {v.accepted} ({v.ms} ms)"
-  | .declined => s!"check: declined: {v.reason}"
+  | .declined =>
+    if declinedForSorry v.reason then sorryLabel else s!"check: declined: {v.reason}"
   | .rejected => s!"check: rejected: {v.reason}"
   | .error => "check: error"
   | .timeout => "check: timeout"

@@ -1,0 +1,172 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import LeanTests.TrustPrompt
+import Ideil.Kernel.Verify
+import Ideil.Project.Scaffold
+import Ideil.UI.RunWebJump
+import Ideil.UI.Diff
+import Ideil.UI.RunMouse
+
+/-!
+# What a mark says was checked
+
+The wording of the displays that say something was checked, pinned to the state behind each
+(`docs/decisions/WP8-R8-X5-what-proved-means.md`):
+
+1. **The re-check's label.** A checker that declines a file because it uses `sorry` is shown as
+   "not re-checked: the file uses sorry", never as the checker's own "not implemented yet"; any
+   other decline keeps its reason; an accept names the checker and its count. The bar cuts the
+   label to its verdict, and the full text replaces "Saved …" once.
+2. **Create from Code.** A declaration without a statement or a docstring gets an empty statement,
+   not a placeholder sentence that a site would count as an informal statement; the generator file
+   names the project's root, so the new site reports on the project.
+3. **The link from a site to the manual.** `lean:help/marks` is a help jump to the guide's page on
+   the marks, wherever the manual is served; another topic or a malformed one is not.
+4. **The Comparator audit and the declaration marks.** The audit's verdict says what it compared
+   (printed statements), and a declaration's status says "accepted by a second checker", not
+   "verified".
+-/
+
+namespace LeanTests.CheckedWords
+
+open LeanTests.Support (Check evs cmd hasJob)
+open LeanTests.TrustPrompt (base)
+open Ideil.UI Ideil.Project.Scaffold
+open Lean
+
+/-- Section 1: the re-check's label and what the bar and the message line make of it. -/
+def labelChecks (check : Check) : IO Unit := do
+  let v (outcome : Ideil.Kernel.Verify.Outcome) (reason : String := "") :
+      Ideil.Kernel.Verify.Verdict := { outcome, reason, accepted := 26, ms := 70 }
+  let sorryReason := "not implemented yet: use of the sorryAx axiom in value of bad"
+  check "check label: a file with sorry says nothing was re-checked, and why"
+    ((v .declined sorryReason).label == "check: not re-checked: the file uses sorry" &&
+      ((v .declined sorryReason).label.splitOn "not implemented").length == 1)
+    (v .declined sorryReason).label
+  check "check label: another decline keeps the checker's reason"
+    ((v .declined "use of an axiom").label == "check: declined: use of an axiom")
+    (v .declined "use of an axiom").label
+  check "check label: an accept names the checker and how many declarations it accepted"
+    ((v .accepted).label == "check: con-leche ✓ 26 (70 ms)") (v .accepted).label
+  check "check label: a rejection, an error, a timeout and no checker are not passes"
+    ((v .rejected "type mismatch").label == "check: rejected: type mismatch" &&
+      (v .error).label == "check: error" && (v .timeout).label == "check: timeout" &&
+      ({ outcome := .unavailable, checker := .off } : Ideil.Kernel.Verify.Verdict).label ==
+        "check: off")
+    ""
+  check "check label: the bar keeps the verdict of the sorry label"
+    (compactCheck Ideil.Kernel.Verify.sorryLabel == "check: not re-checked")
+    (compactCheck Ideil.Kernel.Verify.sorryLabel)
+  let s0 := base
+  let saved := { s0 with message := "Saved a.lean (1 line)" }.applyEngineUpdate
+    { checkLabel := some Ideil.Kernel.Verify.sorryLabel }
+  check "check label: the sorry verdict replaces Saved with its full text"
+    (saved.message == Ideil.Kernel.Verify.sorryLabel) saved.message
+
+/-- Site data of one module: a theorem with nothing written about it, a definition with a
+docstring and a theorem with a statement. -/
+def siteData : Json :=
+  let decl (n kind : String) (extra : List (String × Json) := []) : Json :=
+    Json.mkObj ([("name", Json.str n), ("kind", Json.str kind)] ++ extra)
+  Json.mkObj [("format", "verso-blueprint-code-1"), ("modules", Json.arr #[
+    Json.mkObj [("module", "Proj.Basic"), ("declarations", Json.arr #[
+      decl "Proj.bare" "theorem",
+      decl "Proj.double" "def" [("doc", Json.str "Twice n.")],
+      decl "Proj.stated" "theorem"
+        [("statement", Json.mkObj [("text", Json.str "It holds.")])]])]])]
+
+/-- Section 2: what Create from Code writes for a declaration nothing is written about, and the
+project root in the generator file. -/
+def scaffoldChecks (check : Check) : IO Unit := do
+  let project : Project := { package := "proj", manifest := Json.mkObj [("name", "proj")],
+                             toolchain := "leanprover/lean4:v4.35.0\n", title := "Proj" }
+  let .ok (mods, privates) := modulesOf siteData | check "create from code: data read" false ""
+  let .ok (files, _) := plan project mods privates
+    | check "create from code: the plan" false ""
+  let file (p : String) := (files.find? (·.1 == p)).map (·.2) |>.getD ""
+  let ch := file "ProjBlueprint/Chapter1.lean"
+  check "create from code: a theorem nothing is written about gets an empty statement"
+    (ch.contains ":::theorem \"Proj_bare\" (lean := \"Proj.bare\")\n:::" &&
+      (ch.splitOn "Statement to be written").length == 1)
+    ch
+  check "create from code: a docstring and a found statement become the node's text"
+    (ch.contains ":::definition \"Proj_double\" (lean := \"Proj.double\")\nTwice n\\.\n:::" &&
+      ch.contains ":::theorem \"Proj_stated\" (lean := \"Proj.stated\")\nIt holds\\.\n:::")
+    ch
+  check "create from code: every theorem still gets a proof block"
+    (ch.contains ":::proof \"Proj_bare\"\nProof to be written\\.\n:::") ch
+  let main := file "BlueprintMain.lean"
+  check "create from code: the generator file names the project's root for the stats page"
+    (main.contains "set_option verso.blueprint.projectRoot \"..\"\n" &&
+      -- before the generator's definition, where the render model is captured
+      (main.splitOn "set_option verso.blueprint.projectRoot").head!.contains "open Verso" &&
+      ((main.splitOn "set_option verso.blueprint.projectRoot").getD 1 "").contains "def main")
+    main
+
+/-- Section 3: the help jump of a generated site's link to the manual. -/
+def helpChecks (check : Check) : IO Unit := do
+  check "help link: lean:help/marks is a help jump, a malformed topic is not"
+    (RunWebJump.parse? "lean:help/marks" == some (.help "marks") &&
+      RunWebJump.parse? "LEAN:help/marks" == some (.help "marks") &&
+      RunWebJump.parse? "lean:help/" == none &&
+      RunWebJump.parse? "lean:help/../x" == none && RunWebJump.parse? "lean:help/a b" == none &&
+      -- the other schemes are read as before
+      RunWebJump.parse? "lean:decl/Foo.bar" == some (.decl "Foo.bar"))
+    s!"{repr (RunWebJump.parse? "lean:help/marks")}"
+  check "help link: the topic's page is the guide page on the marks, in the manual"
+    (RunHelp.topicPage? "marks" == some RunHelp.marksPage &&
+      RunHelp.topicPage? "other" == none &&
+      RunHelp.marksPage == "User-Guide/What-IDEiLs-Marks-Mean-and-Do-Not-Mean/" &&
+      RunHelp.resolvePage (RunHelp.inManual ++ RunHelp.marksPage) [] == RunHelp.marksPage &&
+      RunHelp.resolvePage (RunHelp.inManual ++ RunHelp.marksPage) ["reference"] ==
+        RunHelp.manualPage ++ RunHelp.marksPage &&
+      RunHelp.resolvePage "reference/" ["reference"] == "reference/")
+    ""
+  let s := base
+  let (s1, c1) := s.webJump "lean:help/marks"
+  check "help link: the jump asks for the manual's server and remembers the page"
+    (hasJob c1 (· matches .serveDocs) &&
+      s1.site.docsPage == RunHelp.inManual ++ RunHelp.marksPage)
+    s!"{repr c1} {s1.site.docsPage}"
+  let (s2, c2) := s.webJump "lean:help/nothing"
+  check "help link: an unknown topic says so and opens nothing"
+    (!hasJob c2 (· matches .serveDocs) && s2.message == "The manual has no page for: nothing")
+    s2.message
+
+/-- Section 4: the Comparator audit's verdict and a declaration's status say what was done. -/
+def auditChecks (check : Check) : IO Unit := do
+  let decl (name kind typeText : String) (axioms : Array String := #[]) (hasSorry := false) :
+      UIAuditDecl := { name, kind, line := 0, typeText, hasSorry, axioms }
+  let chal := #[decl "t" "theorem" "1 = 1" (hasSorry := true)]
+  let ok := Comparator.compare chal #[decl "t" "theorem" "1 = 1" #["propext"]]
+  let extra := Comparator.compare chal #[decl "t" "theorem" "1 = 1" #["my_axiom"]]
+  let differs := Comparator.compare chal #[decl "t" "theorem" "1 = 2"]
+  check "audit: a pass says that printed statements match, not that the solution is proved"
+    (ok.ok && ok.verdict ==
+        "✓ Printed statements match: 1 declarations, 0 sorry, axioms of t: propext" &&
+      (ok.verdict.splitOn "Solution matches").length == 1) ok.verdict
+  check "audit: an extra axiom or another printed type is not a pass"
+    (!extra.ok && extra.verdict.startsWith "✗ Solution differs: extra axioms: my_axiom" &&
+      !differs.ok && differs.verdict.startsWith "✗ Solution differs: type mismatch: t")
+    s!"{extra.verdict} | {differs.verdict}"
+  let d (kernel : UIKernelState) : UIDeclStatus :=
+    { name := "t", kind := "theorem", status := .accomplished, kernel
+      start := ⟨0, 0⟩, stop := ⟨0, 0⟩, sel := ⟨0, 0⟩ }
+  let text (k : UIKernelState) := State.declStatusText (d k)
+  check "declaration status: a second checker's accept is named as that, never as verified"
+    (text .verified == "theorem t: goals accomplished, accepted by a second checker" &&
+      text .notRun == "theorem t: goals accomplished" &&
+      text .pending == "theorem t: goals accomplished, kernel check pending" &&
+      text .failed == "theorem t: goals accomplished, kernel check failed")
+    (text .verified)
+
+/-- The checks (see the module docstring). -/
+def run (check : Check) : IO Unit := do
+  labelChecks check
+  scaffoldChecks check
+  helpChecks check
+  auditChecks check
+
+end LeanTests.CheckedWords

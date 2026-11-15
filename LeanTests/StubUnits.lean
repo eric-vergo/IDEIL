@@ -22,6 +22,7 @@ import LeanTests.C2Markdown
 import LeanTests.C3Image
 import LeanTests.C4Split
 import LeanTests.CellLayout
+import LeanTests.CheckedWords
 import LeanTests.CodeSiteStatements
 import LeanTests.CodeSiteUi
 import LeanTests.DialogLayout
@@ -372,6 +373,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.AutoBlueprintUi.run ck  -- Blueprint: Extract from Code
   LeanTests.CodeSiteUi.run ck  -- the generated blueprint site
   LeanTests.Scaffold.run ck  -- Blueprint: Create from Code
+  LeanTests.CheckedWords.run ck  -- what each mark says was checked: labels, audit, help link
   LeanTests.SiteGenerator.run ck  -- the generator IDEiL runs and the Graphviz clause
   LeanTests.Library.run ck  -- the Library: catalogue, page, Get / Update / Remove, trust on Get
   LeanTests.Library.cancelTiming ck  -- a timing unit: Cancel's latency

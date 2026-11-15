@@ -93,12 +93,12 @@ class KernelUI(unittest.TestCase):
         log("save -> badge %.2f s: %s" % (time.time() - t0, bar.strip()))
 
     def test_save_sorry_declined(self):
-        """Saving a file that uses `sorry` shows `check: declined` mentioning sorryAx."""
+        """Saving a file that uses `sorry` says that nothing was re-checked, and why."""
         app = self.open("sorry.lean")
         self.wait_status(app, self.ENGINE + " ✓", 30)
         app.send_keys("<C-s>")
-        bar = self.wait_status(app, "check: declined", 15)
-        self.assertIn("sorryAx", bar)
+        bar = self.wait_status(app, "check: not re-checked", 15)
+        self.assertNotIn("not implemented yet", bar)
 
     def test_kernel_lean4lean(self):
         """IDEIL_KERNEL=lean4lean selects that kernel and the bar shows `kernel: lean4lean ✓`."""

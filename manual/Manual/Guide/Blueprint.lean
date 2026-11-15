@@ -168,8 +168,9 @@ tag := "blueprint-stats"
 %%%
 
 *Project Stats* is the page to read first in a project you do not know: what the project is, its
-headline result, how far along and how big it is, whether it builds and what its proofs rest on,
-all on one page. Every site that the project's VersoBlueprint generates has it when that
+headline result, how far along and how big it is, whether it builds and what its Lean code rests
+on, all on one page. Each sentence on it says what was looked at and no more;
+{ref "marks"}[What IDEiL's Marks Mean and Do Not Mean] explains the words. Every site that the project's VersoBlueprint generates has it when that
 VersoBlueprint is IDEiL's fork; an upstream VersoBlueprint has no such page. It is the last entry
 of the site's own table of contents, the bar on the left of the page, after the dependency graph
 and the summary. There is no IDEiL menu entry for it: it is part of the site. It ends with a link
@@ -187,13 +188,15 @@ tag := "blueprint-stats-sections"
 : Identity
 
   The project's name and description: the first heading and the first paragraph of prose of its
-  `README.md` (the blueprint's title when the README has no heading). Its licence: the licence
+  `README.md` (the blueprint's title, else the Lake package's name, when the README has no heading
+  or one that names no project, such as "Readme"). Its licence: the licence
   file at the project's root, named by its SPDX identifier when the text is one the generator
   knows (`Apache-2.0` for Rokicki's constant), or *No license file*. The Lean version from
   {file}`lean-toolchain`. The packages the project requires directly, each with the revision its
   lakefile asks for and the commit {file}`lake-manifest.json` locks (`mathlib v4.35.0 · 56a0058`).
-  The
-  links of the site's sidebar, such as the repository.
+  Then the sentence "This page reports on one build, made with Lean v4.35.0 and the package
+  revisions above. No other toolchain or revision was checked.": a site made from a port of a
+  project reports on the port. The links of the site's sidebar, such as the repository.
 
 : Headline result
 
@@ -203,11 +206,17 @@ tag := "blueprint-stats-sections"
 
 : How far along
 
-  The blueprint's nodes by the status the dependency graph fills them with (*fully proved*,
-  *proved, open ancestors*, *Lean code incomplete*, *ready to formalize*, *not ready*): one bar
-  with the count of each, the share fully proved (`58 nodes · 100% fully proved`), a link to
-  *Ready to Prove* with its count when the site has that page, and a table with one row per
-  chapter, in the chapters' order.
+  Three sentences, then a bar. How many nodes are theorems and how many definitions (`58 nodes:
+  46 theorems, 12 definitions`). How many of each are *Lean complete*, which means that the
+  node's Lean declarations, with everything they use, contain no `sorry` (`46 of 46 theorems, 12
+  of 12 definitions`); a definition is never called proved, and the count says nothing about
+  axioms or about any second checker. How many nodes have an informal statement, followed by "No
+  tool has checked any of them against the Lean statements"; a site without statements says
+  "Informal statements: none. Every node shows its Lean code alone." The bar shows the nodes by
+  the status the dependency graph fills them with (*Lean complete, dependencies too*, *Lean
+  complete, a dependency is not*, *Lean code incomplete*, *ready to formalize*, *not ready*) with
+  the count of each; then a link to *Ready to Prove* with its count when the site has that page,
+  and a table with one row per chapter, in the chapters' order.
 
 : How big
 
@@ -223,19 +232,27 @@ tag := "blueprint-stats-sections"
 
   How many of the Lean files are compiled, either imported by the site (their modules are in the
   environment the blueprint is generated from) or built by another target of the project (Lake
-  has written their `.olean` into the project's build folder); the declarations with a `sorry` of
-  their own; and, by name, the Lean files on disk that are in no build, often files the lakefile
+  has written their `.olean` into the project's build folder); the nodes' Lean declarations with
+  a `sorry` of their own; and, by name, the Lean files on disk that are in no build, often files the lakefile
   forgot. *Compiled* means that the build output is there, not that it is current.
 
-: Trust
+: What the Lean code rests on
 
-  The nodes whose Lean declarations rest on more than Lean's logic: a `sorry` in the proof, a
-  `sorry` through a declaration it uses, an axiom other than Lean's standard three (`propext`,
-  `Classical.choice`, `Quot.sound`), or a proof that trusts compiled code (`native_decide`); then
+  The nodes whose Lean declarations rest on more than Lean's standard three axioms: a `sorry` of
+  their own, a `sorry` through a declaration they use, an axiom other than `propext`,
+  `Classical.choice` and `Quot.sound`, or the result of compiled code (`native_decide`); then
   the Lean names that nodes refer to but that do not exist, and the references to labels that no
   node has. Each row gives its count and links its nodes. The axioms are the ones `#print axioms`
   reports for each declaration, classified as in the node view
   ({ref "blueprint-navigation"}[From the dependency graph]).
+
+: What this page reports, and what it does not
+
+  Five short entries: what *Lean complete* and the check mark on a node mean, the axioms, the
+  headline's *Lean statement proved*, the one build the page is about, and what no tool checks:
+  that a Lean statement says what an informal statement, a docstring or a manuscript says. The
+  notes elsewhere on the site link here (*What this means*), and in IDEiL the entry *More in the
+  viewer's guide* opens {ref "marks"}[the manual's page on the marks].
 
 The bars use the dependency graph's status colours, and each status also has its own pattern and
 its count written out, so colour is never the only signal. The page follows the site's light or
@@ -250,20 +267,30 @@ The headline card shows the theorems of the project's *Comparator challenge*. A 
 convention `lake comparator` checks: a *challenge module* states each main theorem with `sorry`,
 together with every definition its statement needs, and a *solution module* declares the same
 theorems with the same statements and proves them. A reader then has to read only the
-challenge's few lines to know what was proved. For each theorem the card shows its node, its
-statement and docstring as the challenge writes them, the axioms of the solution's proof, and one
-of these verdicts:
+challenge's few lines to know which Lean statement was proved. For each theorem the card shows,
+in this order: the verdict; the Lean statement as the challenge writes it; the axioms of the
+solution's proof; the challenge's docstring, under the caption "Docstring in the challenge (not
+checked against the Lean statement)"; and the author's claim about a paper, when the project has
+one ({ref "marks-claims"}[Saying Which Result a Declaration Is Meant to State]). On a written
+blueprint a link "This site's Theorem 6.1" leads to the theorem's node: the number is the
+blueprint's own. The verdicts:
 
-: Proved
+: Lean statement proved
 
-  The solution has the same statement, and its proof uses no `sorry`, directly or through what it
-  uses.
+  The solution has the same Lean statement; its proof uses no `sorry`, directly or through what
+  it uses; and it uses no axiom the challenge does not permit (`permitted_axioms`; Lean's
+  standard three when the challenge names none).
 
-: Same statement; the proof uses sorry
+: Same Lean statement as the challenge; the proof uses sorry
 
   The statement matches; the proof is not finished.
 
-: Statement differs
+: Same Lean statement as the challenge; the proof rests on an axiom …
+
+  The statement matches and there is no `sorry`, but the proof uses an axiom that is not
+  permitted; the verdict names it.
+
+: Lean statement differs from the challenge
 
   The solution's theorem, or a definition of the challenge that its type uses, is not declared
   the same way; the card names the first declaration that differs.
@@ -275,9 +302,14 @@ of these verdicts:
 The definitions the challenge introduces are listed under the theorems, each marked as the same
 or not. When no comparison can be made, the card says why and lists the theorems without a
 verdict: the challenge has not been compiled or was compiled from another source, the site's
-environment lacks the solution, or `comparator.json` is not valid. The card is a summary for
-readers; `lake comparator`, which also rechecks the proof with Lean's kernel, stays the
-authority.
+environment lacks the solution, or `comparator.json` is not valid.
+
+Under the cards the page says what the comparison is: "Compared by this site's generator from the
+compiled modules of this build: not rebuilt in a sandbox and not replayed in a kernel, as lake
+comparator does." It is a summary for readers. `lake comparator` builds the project from its
+sources in a sandbox and replays the proofs in Lean's kernel; run it before you rely on a result.
+And neither compares the Lean statement with a paper's theorem: that is for a reader
+({ref "marks"}[What IDEiL's Marks Mean and Do Not Mean]).
 
 A project gets the card when it has three things:
 
@@ -295,7 +327,7 @@ A project gets the card when it has three things:
 
 The Rokicki project, for example, has `Comparator/Challenge.lean` and `Comparator/Solution.lean`,
 no `comparator.json`, and these libraries in its `lakefile.toml`; its card shows `rho_irrational`,
-*Proved*, on the standard three axioms:
+*Lean statement proved*, on the standard three axioms:
 
 ```
 [[lean_lib]]
@@ -380,11 +412,14 @@ with a Verso blueprint too.
 - *Home* says what the site covers and lists the modules that are not built yet.
 - One chapter per module, starting with the module's docstrings (HTML-like text in them is shown
   as written; `$…$`, `$$…$$` and Verso's `` $`…` `` and `` $$`…` `` are typeset), one node per
-  declaration:
-  theorems are numbered as theorems, everything else as definitions. Each node shows its Lean side:
+  declaration: theorems are theorems, everything else is a definition. Nothing is numbered: a
+  node is titled by its kind and its declaration's name (`Theorem Project.main_theorem`), because
+  a number such as "Theorem 2.28" would be read as the number of a result in the project's paper.
+  Each node shows its Lean side:
   the signature, the docstring (as Markdown), the source (folded) highlighted with a hover on each
   constant (its signature and docstring), where it is defined (a link to GitHub when the project is
-  a GitHub checkout), a *Neighbourhood* link and whether it is proved. Local variables have no
+  a GitHub checkout), a *Neighbourhood* link and its status mark, which says whether its Lean code
+  is free of `sorry` ({ref "marks-site"}[On a Generated Site]). Local variables have no
   hover and there are no tactic states: those need the file elaborated again.
 - A declaration's *informal statement*, when the project has one, is shown beside its Lean side,
   in its card and in the graph's node view, as on a written blueprint: its formulas typeset, its
@@ -392,7 +427,9 @@ with a Verso blueprint too.
   Verso blueprint of the project, a leanblueprint folder's TeX (the environment whose `\lean{…}`
   names the declaration; the folder's `\newcommand` macros are used in every formula), a
   LeanArchitect `@[blueprint (statement := /-- … -/)]` attribute on the declaration, or a docstring
-  with math (`$…$`). A declaration without one shows Lean at full width. The message line after
+  with math (`$…$`). Under the statement a line names that source and says that nothing compared
+  it with the Lean statement ("Informal statement from the docstring · not checked against the
+  Lean statement"). A declaration without one shows Lean at full width. The message line after
   generating counts the statements per source. The project's text is shown as text: HTML in it is
   not run, and links go only to web and mail addresses.
 - *Dependency Graph*: the nodes in a box per module, coloured as on any blueprint, laid out when the
@@ -480,16 +517,20 @@ that exists is ever replaced):
 
 - one chapter per module and one node per declaration, its Lean side linked
   (`(lean := …)`) and the declarations its statement and proof use (`(uses := …)`); the node's text
-  is the informal statement the generated site found, else the docstring, else "Statement to be
-  written."; each theorem gets a proof block, with the proof the site found or "Proof to be
-  written."; the dependency graph and the summary pages. Private declarations are left out, and so
+  is the informal statement the generated site found, else the docstring, else nothing: a node
+  without one is left empty for you to write, and until then the new site counts it as having no
+  informal statement ("Informal statements: 19 of 51 nodes have one"); each theorem gets a proof
+  block, with the proof the site found or "Proof to be written."; the dependency graph and the
+  summary pages. Private declarations are left out, and so
   is a module whose name cannot be written in an `import` line (the folder's `README.md` lists it);
 - its own Lake package: `lakefile.toml` requires the project by path and the verso-blueprint,
   verso and subverso forks at the revisions IDEiL's generator is built from;
   {file}`lake-manifest.json`
   takes the project's own dependencies (Mathlib and the rest) from where the project keeps them, so
   building the blueprint reuses the project's build; `BlueprintMain.lean`, which `lake exe vbp
-  build` runs.
+  build` runs. That file names the project's folder as the project the site reports on
+  (`set_option verso.blueprint.projectRoot ".."`), so the new site's Project Stats page shows the
+  project's licence, sources and Comparator headline, not the blueprint folder's.
 
 The project's own text (names, docstrings, statements, TeX) is written as text: it cannot change
 the structure of the generated files. When the folder is written, its `BlueprintMain.lean` opens.
