@@ -7,12 +7,42 @@ Seat O2, worktree `/Users/eric/Github/IDEIL-wt-r8-fxa`, branch `wt-r8-fxa`. The 
 
 | Item | State |
 |---|---|
-| F1 image tab on a FIFO; the file-open class | landed (first landing) |
-| F3 tab check from structured state | to do |
-| F2 frames asked for by pending work never skipped | to do |
-| Status-item gaps (toasts, Blueprint badge) | to do |
-| P3 notes (doReplace, RunTree `==`, procinfo, scaffold, stopResident, mac-drive guard, gate-slot, batch-gate --manual, stale binaries, Proved Properties wording, differential test) | to do |
-| livelayer.m GL context check | to do (verify first) |
+| F1 image tab on a FIFO; the file-open class | landed (first landing, `464c1244`) |
+| F3 tab check from structured state | done on the branch (second landing) |
+| F2 frames asked for by pending work never skipped | done on the branch; reproduced first by `LeanTests/PendingFrames.lean` |
+| Status-item gaps | search end message and Blueprint badge built; the rest listed below |
+| P3 notes | done on the branch, except the three left to other seats (below) |
+| livelayer.m GL context check | it can happen (quit within 50 ms of a swap after a resize); context check added; `live_present_check.sh` hidden PASS |
+
+## F3 and F2
+
+- `Ideil/UI/EngineReport.lean`: `EngineRun`, `KernelRun`, `CheckRun`, sent by the bridge with each label
+  (`EngineUpdate.engineRun`, `kernelRun`, `checkRun`; producers in `EngineBridge/Poll.lean`, `Ops.lean`,
+  `Kernel.lean`, `Types.lean`). `TabCheck` reads them, the diagnostics and the declarations' kernel verdicts,
+  never label text; new states `kernelRejected`, `kernelPending`, `kernelNone`. The bar's item colours
+  (`statusItemSlot?`) read the same data. Tests: `LeanTests/TabCheckStates.lean` (3240 combinations, the
+  reviewer's case, the principle, colours at 3:1 in eight presets), `LeanTests/StatusBarHidden.lean`.
+- F2: `Shell.framePending` / `TickIn.pending`: a frame asked for by a background mask fill is never skipped.
+  Producers of later frames audited (all `needFrame := true` sites in `Ideil/UI/App/*.lean` and
+  `IdeilGui/Loop.lean`): each changes the state the screen is built from, or clears `Shell.prev` (resize, zoom,
+  native dialog, web view change), or is exempt in `sameShown` already (due toasts and the tooltip, the
+  backend's `frameWanted`, fades and smooth scrolls, an engine answer's frame); the only frame whose effect is
+  outside the screen comparison is the mask fill's `later`, now `pending`. No cursor blink exists. The theme
+  designer's marks and image textures change the screen. The idle test still passes.
+
+## Status-item walk: what was built, what is a default
+
+- Built: a search in files that ends while its results are not shown says so on the message line (a toast
+  with the bar hidden); the Blueprint activity button carries a badge while the site is stale (count, `!` for
+  every chapter, error colour after a failed rebuild) and its hover says the freshness. Builds already say
+  when they start and end on the message line.
+- Left as they are (defaults for the owner): the other-toolchain note stays in the tab's hover (VS Code has
+  no equivalent outside its status bar); a background blueprint rebuild says so on the message line already.
+
+## Left to other seats (as the brief says)
+
+`Indent.backspace`, `insertNewline`, `newlineIndent` (R8-I6); TH18 and `SymbolTiming` (R8-I6); the real-display
+`flicker_check.sh` after R8-I6's own change (the live layer's drop block changed here).
 
 ## F1: what was done
 
