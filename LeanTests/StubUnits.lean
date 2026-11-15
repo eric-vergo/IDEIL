@@ -177,6 +177,7 @@ import LeanTests.V5Polish
 import LeanTests.V6Pages
 import LeanTests.V7Polish
 import LeanTests.VerdictCurrency
+import LeanTests.VerdictOracle
 import LeanTests.ViewConsistency
 import LeanTests.VisibleDefects
 import LeanTests.W1Welcome
@@ -456,6 +457,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   TexMacrosTest.run ck  -- a project's TeX macros in the editor's formulas
   LeanTests.TabCheckStates.run ck  -- every engine, kernel and check state of a tab
   LeanTests.VerdictCurrency.run ck  -- a positive mark only for a current verdict
+  LeanTests.VerdictOracle.run ck  -- a positive mark against ground truth, through the real loop
   LeanTests.HostileFolder.run ck  -- links in a hostile folder never lead its readers out
 
 end LeanTests.StubUnits
