@@ -129,7 +129,8 @@ proofs_touched() {
   base="$(git merge-base HEAD "$(main_branch)" 2>/dev/null)" || return 0
   changed="$( { git diff --name-only "$base"; git ls-files --others --exclude-standard; } | sort -u)"
   echo "$changed" | grep -q '^proofs/' && return 0
-  for imp in $(grep -rhoE '^import Ideil[A-Za-z0-9.]*' proofs --include='*.lean' |
+  # every module the proofs import, as a path (a module outside the checkout matches no change)
+  for imp in $(grep -rhoE '^import [A-Za-z0-9.]+' proofs/IdeilProofs --include='*.lean' |
       sed 's/^import //' | sort -u); do
     echo "$changed" | grep -qx "${imp//.//}.lean" && return 0
   done
