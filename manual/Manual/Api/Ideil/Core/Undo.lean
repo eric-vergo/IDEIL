@@ -23,7 +23,7 @@ shortTitle := "Core.Undo"
 {ref "arch-ui-state"}[State and Events]
 
 *Proved properties:* {ref "proved-IdeilProofs.Core.Undo"}[The undo history]: `applyAll_invertAll`,
-`apply_back`, `apply_congr`, `apply_inverse`, `bounded_record`, `bounded_recordGrouped`,
+`apply_back`, `apply_congr`, `apply_eq`, `apply_inverse`, `bounded_record`, `bounded_recordGrouped`,
 `bounded_redo`, `bounded_undo`, `keepWithin_cons`, `keepWithin_go_length_le`,
 `keepWithin_length_le`, `keepWithin_prefix`, `redo_record`, `redo_undo`, `restore_reverse`,
 `undo_eq_none_iff`, `undo_record`, `undo_recordGrouped`, `undo_redo`

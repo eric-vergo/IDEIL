@@ -64,3 +64,28 @@ the new proofs file, fixed after) and TH18 `not comparable` (load 27). `batch-ga
 executable in `--targets`, `--units BufferSplit.run,LongLine.run,ThImport.run`, the `edit-caches` fuzz target
 (2,000 inputs) and `--manual`: BATCH GATE PASS after the proofs page was regenerated (the gate's proofs step
 caught it). Not run there: the suites (run in `qa.sh --quick` above), provenance, the disk-image build.
+
+## Part B2: the undo step
+
+The history keeps the change each step replaced (`Ideil.Core.LineChange`, from the `LineDiff` the edit computes
+anyway), not a whole-buffer snapshot; a one-line change is made with one `set!`. `LineDiff.of` is structurally
+recursive (same comparisons). Decision: `docs/decisions/WP8-R8-I5b-undo-changes.md`. Proofs restated:
+`undo_record`, `undo_recordGrouped` (the group's start), `redo_undo`, `undo_redo`, `redo_record`,
+`undo_eq_none_iff`, the trimming and `bounded_*` theorems; new `apply_eq`, `apply_inverse`, `apply_back`,
+`applyAll_invertAll`, `IdeilProofs.Core.LineDiff.of_valid`; 175 theorems. Tests: `UndoSteps.run` (300 random
+sequences against the snapshot history kept in `LeanTests/Support/SnapshotUndo.lean`; a planted fault caught; the
+held-lines count on 500,001 lines).
+
+| Figure | Before (main `9032b40f`) | After | Load |
+|---|---|---|---|
+| First key of a step / other keys, 500,001 lines, compiled stub frame | 4.4 / 4.4 ms | 3.8 / 3.8 ms | 10.7-12.5 / 8.6-9 |
+| The same, a 2,000,000-character line | 2.6 / 2.6 ms | 2.6 / 2.5 ms | same |
+| First key of a step / other keys, hidden test-build GUI, 500,001 lines (Lean side, 10 steps) | about 5.3 / 4.8 ms | about 5.3 / 5.0 ms | 8.7-10.6 |
+| Undo / redo of a one-line step, 500,001 lines | constant (a snapshot swapped) | 2.5 / 3.3 ms | 8.6 |
+| Steps kept on 500,001 lines (200 one-line steps) | 3 (1,500,003 lines held) | 200 (200 lines) | - |
+| Long session, 3,000 frames of mixed edits (`IDEIL_LFC_MEM=3000`) | 828 MB, 3 steps | 794 MB, 524 steps | 9-11 / 6-9 |
+
+The 11-13 ms first key of a step was not reproduced on main before the change: the key's cost is the edit's own
+copy of the line array (the state holds the old buffer while the edit builds the new one) and the `LineDiff`
+pass, with or without a snapshot. Raw lines: before `undo step, 500,001 lines: first key median 4432 µs (max 4507), other keys median 4376 µs (max 5622)`; after `undo step, 500,001 lines: first key median 4227 µs (max 4413), other keys median 4232 µs (max 4658)`; memory
+before `mem: 3000 frames, 828 MB; undo 3 snapshots (1538713 lines), redo 0 (0 lines), lexer log 8, lexer states 0, shown spans 4`, after `mem: 3000 frames, 794 MB; undo 524 steps (525 lines), redo 0 (0 lines), lexer log 8, lexer states 0, shown spans 44, sym`.

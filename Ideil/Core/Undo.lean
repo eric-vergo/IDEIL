@@ -50,10 +50,13 @@ def kept (c : LineChange) (ls : Array String) : Nat × Nat :=
   let p := min c.pre ls.size
   (p, min c.suf (ls.size - p))
 
-/-- `ls` with the change made: its kept lines at both ends, `mid` between. -/
+/-- `ls` with the change made: its kept lines at both ends, `mid` between. A change of one line
+by one line (a typed character's step) is one `set!` of the array (one copy when the array is
+shared, none when not), not a rebuild. -/
 def apply (c : LineChange) (ls : Array String) : Array String :=
   let (p, s) := c.kept ls
-  ls.extract 0 p ++ c.mid ++ ls.extract (ls.size - s) ls.size
+  if c.mid.size == 1 && ls.size - s == p + 1 then ls.set! p c.mid[0]!
+  else ls.extract 0 p ++ c.mid ++ ls.extract (ls.size - s) ls.size
 
 /-- The change that takes `c.apply ls` back to `ls`: the same kept lines, the lines of `ls` that
 `c` replaced between them. -/

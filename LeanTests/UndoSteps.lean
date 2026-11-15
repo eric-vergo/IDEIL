@@ -49,6 +49,22 @@ def stepFrames (s : State) (rounds : Nat) : IO (Array Nat × Array Nat) := do
       if i == 0 then first := first.push (ph.total / 1000) else rest := rest.push (ph.total / 1000)
   return (first, rest)
 
+/-- An undo and a redo of a one-line step on a document of `n` lines, through the history only:
+the time of each, in µs, and whether the redo gave the edited lines back. -/
+def undoRedoUs (n : Nat) : IO (Nat × Nat × Bool) := do
+  let lines := (Array.range n).map fun i => s!"def f{i} : Nat := {i}"
+  let b0 := (Buffer.ofLines lines).setCursor ⟨n / 2, 3⟩
+  let b1 := b0.insertChar 'x'
+  let u := ({} : Undo).recordGrouped b0 (LineDiff.of b0.lines b1.lines) b1.cur .typing 0
+  let t0 ← IO.monoNanosNow
+  let some (u, b) ← IO.lazyPure fun _ => u.undo b1 | return (0, 0, false)
+  let _ := b.lines.size
+  let t1 ← IO.monoNanosNow
+  let some (_, b2) ← IO.lazyPure fun _ => u.redo b | return (0, 0, false)
+  let _ := b2.lines.size
+  let t2 ← IO.monoNanosNow
+  return ((t1 - t0) / 1000, (t2 - t1) / 1000, sameLines b2.lines b1.lines)
+
 /-- Prints the median and largest frame of a step's first key and of the other keys, on the
 declarations file (line 250,000) and on the long line (its middle). -/
 def bench : IO Unit := do
@@ -59,6 +75,8 @@ def bench : IO Unit := do
   let n := 2000000
   let long := LongLine.longState n ⟨0, n / 2⟩
   let (f, r) ← stepFrames long 12
+  let (ud, rd, ok) ← undoRedoUs 500001
+  IO.println s!"undo of a one-line step on 500,001 lines {ud} µs, redo {rd} µs (redone: {ok})"
   IO.println s!"undo step, a 2,000,000-character line: first key median {median f} µs (max \
     {LargeFileKeys.maxOf f}), other keys median {median r} µs (max {LargeFileKeys.maxOf r})"
 

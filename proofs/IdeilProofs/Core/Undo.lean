@@ -55,10 +55,44 @@ theorem extract_three (a : Array String) (p s : Nat) (h : p + s ≤ a.size) :
     repeat' split
     all_goals (congr 1; omega)
 
+/-- A change made: the kept lines at both ends of `ls`, `mid` between, also when the definition
+sets the one line in place. -/
+theorem apply_eq (c : LineChange) (ls : Array String) :
+    c.apply ls = ls.extract 0 (c.kept ls).1 ++ c.mid ++
+      ls.extract (ls.size - (c.kept ls).2) ls.size := by
+  simp only [LineChange.apply]
+  split
+  · rename_i h
+    simp only [Bool.and_eq_true, beq_iff_eq] at h
+    obtain ⟨h1, h2⟩ := h
+    generalize (c.kept ls).1 = p at h2 ⊢
+    generalize (c.kept ls).2 = s at h2 ⊢
+    have hm : c.mid = #[c.mid[0]!] := by
+      apply Array.ext
+      · simp [h1]
+      · intro i hi _
+        have : i = 0 := by simp at *; omega
+        subst this
+        simp [getElem!_pos c.mid 0 (by omega)]
+    rw [hm, show ls.size - s = p + 1 by omega]
+    apply Array.ext
+    · simp; omega
+    · intro i h3 h4
+      simp only [Array.set!_eq_setIfInBounds, Array.size_setIfInBounds] at h3
+      simp only [Array.set!_eq_setIfInBounds, Array.getElem_append,
+        Array.size_append, Array.size_extract, Array.getElem_extract, List.size_toArray,
+        List.length_cons, List.length_nil] at h3 ⊢
+      repeat' split
+      all_goals
+        rw [Array.getElem_setIfInBounds]
+        split
+        all_goals first | omega | (simp; done) | (congr 1; omega) | (simp at *; omega)
+  · rfl
+
 /-- A change's inverse, made on the lines the change gave, gives back the lines it was made on. -/
 theorem apply_inverse (c : LineChange) (ls : Array String) :
     (c.inverse ls).apply (c.apply ls) = ls := by
-  simp only [LineChange.inverse, LineChange.apply, LineChange.kept]
+  simp only [LineChange.inverse, apply_eq, LineChange.kept]
   generalize hp : min c.pre ls.size = p
   generalize hs : min c.suf (ls.size - p) = s
   have hps : p + s ≤ ls.size := by omega
@@ -85,7 +119,7 @@ the lines before it, when `d` describes the edit. -/
 theorem apply_back (old new : Array String) (d : Ideil.Core.LineDiff) (h : Valid d old new) :
     (LineChange.back old d).apply new = old := by
   obtain ⟨h1, h2, h3, h4⟩ := h
-  simp only [LineChange.back, LineChange.apply, LineChange.kept,
+  simp only [LineChange.back, apply_eq, LineChange.kept,
     show min d.pre new.size = d.pre by omega, show min d.suf (new.size - d.pre) = d.suf by omega]
   rw [← h3, ← h4]
   exact extract_three old d.pre d.suf h1
@@ -95,7 +129,7 @@ theorem apply_congr (c : LineChange) (a b : Array String) (hpa : c.pre + c.suf �
     (hpb : c.pre + c.suf ≤ b.size) (h3 : a.extract 0 c.pre = b.extract 0 c.pre)
     (h4 : a.extract (a.size - c.suf) a.size = b.extract (b.size - c.suf) b.size) :
     c.apply a = c.apply b := by
-  simp only [LineChange.apply, LineChange.kept, show min c.pre a.size = c.pre by omega,
+  simp only [apply_eq, LineChange.kept, show min c.pre a.size = c.pre by omega,
     show min c.suf (a.size - c.pre) = c.suf by omega, show min c.pre b.size = c.pre by omega,
     show min c.suf (b.size - c.pre) = c.suf by omega, h3, h4]
 

@@ -56,6 +56,7 @@ Ideil.Core.Text	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	insertN
 Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	applyAll_invertAll
 Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	apply_back
 Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	apply_congr
+Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	apply_eq
 Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	apply_inverse
 Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	bounded_record
 Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	bounded_recordGrouped
