@@ -55,7 +55,7 @@ bpenv() { echo "IDEIL_ENGINE=embedded ELAN_HOME=$1/elan IDEIL_OPEN_URL=$1/open.s
 books_page() {
   local w; w="$(mktemp -d "/tmp/ideil-t1b-books-$1.XXXXXX")"
   mkdir -p "$w/docs" "$w/books"; cp -c -R "$2" "$w/books/reference"
-  printf '<!doctype html><title>Manual stand-in</title><p>Manual stand-in.</p>\n' > "$w/docs/index.html"
+  printf '<!doctype html><title>Manual stand-in</title><p><a href="../reference/">Reference</a> <a href="../">All</a></p>\n' > "$w/docs/index.html"
   local html="$w/books/reference/${3}index.html"
   python3 -I - tests/gui/t1b_books.txt "$html" "$3" "$4" "$1" >"$w/t1b_books.txt" <<'PY' || { echo "t1b: FAIL (books $1: no link on $html)"; fail=1; return 1; }
 import re, sys, urllib.parse

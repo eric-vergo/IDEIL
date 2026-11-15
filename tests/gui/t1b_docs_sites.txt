@@ -1,13 +1,17 @@
 # The manual and the bundled books served by IDEiL's site server under its content policy (tests/gui/t1b.sh flow
 # `docs`: IDEIL_DOCS a built manual, IDEIL_BOOKS a folder of built books with the Reference): the listing, the
 # manual's search page and a hover on an API page, the Reference's pages with their formulas and its search, no
-# request leaving the server, the Library's Open of the Reference. Each page's scripts, styles, fonts, search index
+# request leaving the server, the Library's Open of the Reference (Help ▸ Documentation opens the manual, whose top
+# links the listing). Each page's scripts, styles, fonts, search index
 # and hovers work as the policy allows them.
 resize 140 40
 wait 1500
 menu Help Documentation
-expect 20000 page 1 title = IDEiL Documentation
+expect 20000 page 1 url ~ /manual/
 expect kind = web 1
+expect page 1 count a[href="../reference/"] = 1
+web 1 click a[href="../"]
+expect 20000 page 1 title = IDEiL Documentation
 expect page 1 count a[href="manual/"] = 1
 expect page 1 count a[href="reference/"] = 1
 web 1 click a[href="manual/"]

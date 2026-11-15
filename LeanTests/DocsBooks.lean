@@ -204,11 +204,18 @@ def reducer (check : Check) : IO Unit := do
   check "LB2 Open: with the documentation's tab open, its page is loaded there"
     (!hasJob c4 (· == .serveDocs) && s4.webTabs.size == s2.webTabs.size && s4.cur.kind.isWeb &&
       (s4.webTab? w.id).any (·.url == url ++ "reference/")) s!"{s4.webTabs.map (·.url)}"
-  -- Help: Documentation still opens the root (the listing)
+  -- Help: Documentation opens the manual itself; the listing stays at the root
   let (h1, _) := cmd (V3Chrome.guiDocs 1440 900 #["/w/a.lean"]) .helpDocs
-  let (h2, _) := evs h1 [.app (.docsServed (some url) "")]
-  check "LB2 Help: Documentation opens the documentation's root"
-    (h2.webTabs.any (·.url == url)) s!"{h2.webTabs.map (·.url)}"
+  let (h2, _) := evs h1 [.app (.docsServed (some url) "" ["reference"])]
+  check "LB2 Help: Documentation opens the manual directly when books are served with it"
+    (h2.webTabs.any (·.url == url ++ "manual/") && (h2.docsTab?.any (·.site == url)))
+    s!"{h2.webTabs.map (·.url)}"
+  let (h3, _) := evs h1 [.app (.docsServed (some url) "")]
+  check "LB2 Help: Documentation, the manual served alone: its root is the manual"
+    (h3.webTabs.any (·.url == url)) s!"{h3.webTabs.map (·.url)}"
+  let (h4, _) := cmd (h2.switchTab 0).1 .helpDocs
+  check "LB2 Help: Documentation again brings the documentation's tab forward"
+    (h4.cur.kind.isWeb && h4.webTabs.size == h2.webTabs.size) s!"{h4.webTabs.map (·.url)}"
 
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do

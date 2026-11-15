@@ -646,7 +646,9 @@ serves the manual and the books from one server, {api}`Ideil.Project.Docs`'s
 put the manual at `manual/` and each book at its id below the one path token, and the token's root
 is a page listing them ({name}`Ideil.Project.Docs.indexPage`: the manual, then under "Lean books
 (community)" each book with its authors, its licence as its files state it, the licence text and
-its source). Each mounted site is answered from its own root with every check of the server (the
+its source). Help: Documentation opens the manual itself ({name}`Ideil.UI.RunHelp.manualPage`);
+the manual's front page links the Reference (`../reference/`) and the listing (`../`). Each
+mounted site is answered from its own root with every check of the server (the
 token, `Host` and `Origin`, `..` refused, a link out of the site refused), and a first segment
 that names no site is 404. One origin for all of them keeps the links between the listing, the
 manual and the books inside the web tab, while a link to any other site (the Reference's links

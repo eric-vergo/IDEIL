@@ -4,7 +4,8 @@
 # shots' tag). The book is served by IDEiL's documentation server as a bundled book (IDEIL_DOCS a stand-in manual,
 # IDEIL_BOOKS a folder whose `reference` is the book: tests/fixtures/web/book-page.html, or the built Theorem
 # Proving in Lean when scripts/books-build.sh has built it). The supervised engine on a copy of
-# tests/fixtures/ok.lean. The book opens from the documentation's listing in a web tab and moves to the other group
+# tests/fixtures/ok.lean. Help ▸ Documentation opens the manual itself; its link at the top leads to the
+# documentation's listing, and the book opens from there in a web tab and moves to the other group
 # (the Lean file stays beside it); the link after the block is shown (IDEiL's web view sets data-lean-links); a press
 # on it puts the code into the Scratchpad, newlines kept, shown from its start, with the focus left on the book and
 # nothing run; Enter does not run it, the Scratchpad's Run button does, after the Lean file's last command; from
@@ -14,8 +15,11 @@ wait 1500
 # the Lean file's engine is up (the Scratchpad runs in it)
 expect 90000 chrome ~ supervised ✓
 menu Help Documentation
-expect 20000 page 1 title = IDEiL Documentation
+expect 20000 page 1 title = Manual stand-in
+expect page 1 url ~ /manual/
 expect kind = web 1
+web 1 click a[href="../"]
+expect 20000 page 1 title = IDEiL Documentation
 web 1 click a[href="reference/"]
 expect 20000 page 1 url ~ /reference/
 web 1 eval (location.href = location.href.split('/reference/')[0] + '/reference/@PAGE@', 'go')
