@@ -19,7 +19,9 @@ short and long) and columns (inside, at both ends, past the end):
   list-based edits the buffer used before (`ref*`).
 * The work: 50 characters typed on a 2,000,000-character line, and as many deleted, cost the copies
   of the line's bytes in CPU time on an ASCII line (anywhere) and near either end of a non-ASCII
-  one, a fraction of what the character lists cost (a list of the line per key).
+  one, a fraction of what the character lists cost (a list of the line per key); after an edit in
+  the middle of a non-ASCII line, the reads at the caret walk from the edit's cut (the buffer's
+  hint), not half the line each.
 -/
 
 namespace LeanTests.BufferSplit
@@ -126,6 +128,17 @@ def typeAndErase (l : String) (c k : Nat) : Nat := Id.run do
   for _ in [0:k] do b := b.backspace
   return b.lines[0]!.utf8ByteSize
 
+/-- After a character typed at column `c` of line `l`, `k` reads of the three codepoints before
+the caret through the buffer's hint (what the completion prefix and the bracket match read): the
+total length read. -/
+def readsAtCaret (l : String) (c k : Nat) : Nat := Id.run do
+  let b := ((Buffer.ofLines #[l]).setCursor ⟨0, c⟩).insertChar 'x'
+  let p := b.cur
+  let mut n := 0
+  for i in [0:k] do
+    n := n + (Text.window (b.getLine 0) (p.col - 3 - i % 2) 3 b.hint).length
+  return n
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   let bad := splitBad Text.splitAtCol
@@ -157,5 +170,11 @@ def run (check : Check) : IO Unit := do
   check "line cut: 100 edits on a 2,000,000-character line cost at most 400 ms of CPU time on \
     an ASCII line (anywhere) and 3 s on a non-ASCII one (near an end), not a list each"
     ok s!"{rows}"
+  -- the reads at the caret walk from the edit's cut (`Text.ColHint`), not from an end of the line
+  let (nr, msr, _) ← LeanTests.Support.timedPure fun _ => readsAtCaret lm (n / 2) 1000
+  IO.println s!"line cut: 1,000 reads at the caret in the middle of the non-ASCII line, CPU: {msr} ms"
+  check "line cut: 1,000 reads at the caret after an edit in the middle of a 2,000,000-character \
+    non-ASCII line cost at most 200 ms of CPU time (a walk from the edit's cut, not from an end)"
+    (nr == 3000 && msr ≤ 200) s!"{nr} codepoints, {msr} ms"
 
 end LeanTests.BufferSplit

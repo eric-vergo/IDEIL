@@ -2,18 +2,32 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Ideil.Core.Buffer
 
 /-!
 # Lemmas the proofs share
 
 The lemmas several modules of theorems use: running an `IO` action from a world and splitting a
 bind, a `pure`, a `tryCatch` and a map (the statements about `IO` definitions are made with them);
-joining a relative path; and the bit arithmetic of the GUI's packed event words. They are checked
+joining a relative path; two buffers equal by their lines, cursor and goal column (the remembered
+cut is equal for every two, a `Squash`); and the bit arithmetic of the GUI's packed event words. They are checked
 like every module here (the kernel replay, the axioms, the source scan) and are not about IDEiL's
 code, so the chapter "Proved Properties" does not list them.
 -/
 
 namespace IdeilProofs.Support
+
+/-! ## Buffers -/
+
+/-- Two buffers with the same lines, cursor and goal column are equal: the cut each remembers
+(`Ideil.Core.Buffer.hint`) is a `Squash`, equal for every two. -/
+theorem buffer_ext (a b : Ideil.Core.Buffer) (h₁ : a.lines = b.lines) (h₂ : a.cursor = b.cursor)
+    (h₃ : a.goalCol = b.goalCol) : a = b := by
+  cases a; cases b
+  simp only at h₁ h₂ h₃
+  subst h₁ h₂ h₃
+  congr
+  exact Subsingleton.elim _ _
 
 /-! ## Running `IO` from a world -/
 

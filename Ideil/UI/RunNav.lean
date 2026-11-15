@@ -94,14 +94,14 @@ def autoTrigger (s : State) (ch : Char) : State :=
   if s.completion?.isSome || s.completionPending?.isSome || !s.autoCompleteOk then s else
   let p := s.buf.cur
   -- the two codepoints before the cursor only
-  let before := Text.window (s.buf.getLine p.line) (p.col - min p.col 2) (min p.col 2)
+  let before := Text.window (s.buf.getLine p.line) (p.col - min p.col 2) (min p.col 2) s.buf.hint
   if ch == '.' then
     match (before.dropEnd 1).back? with
     | some prev => if Completion.isIdChar prev then s.requestCompletion true else s
     | none => s
   else if Completion.isIdChar ch then
     let st := Completion.prefixStartAt s.buf p
-    let word := (Text.window (s.buf.getLine p.line) st.col (p.col - st.col)).toList
+    let word := (Text.window (s.buf.getLine p.line) st.col (p.col - st.col) s.buf.hint).toList
     if word.length == 2 && !(word.headD ' ').isDigit then s.requestCompletion true else s
   else s
 

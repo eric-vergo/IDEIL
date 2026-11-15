@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Core.Undo
 import IdeilProofs.Core.LineDiff
+import IdeilProofs.Support
 
 /-!
 # The undo history
@@ -221,6 +222,7 @@ theorem undo_record (u : Undo) (before cur : Buffer) (d : Ideil.Core.LineDiff) (
   simp only [Undo.record, Undo.undo, hk]
   apply exists_some
   simp only [UndoStep.restore, LineChange.applyAll, apply_back _ _ _ h]
+  exact IdeilProofs.Support.buffer_ext _ _ rfl rfl rfl
 
 /-- An edit that continues the open group joins the group's step: an undo right after it gives
 back the buffer the group's step gave back before it (the buffer before the group's first edit),
@@ -274,6 +276,7 @@ theorem redo_undo (u u' : Undo) (cur b : Buffer) (h : u.undo cur = some (u', b))
         st.after).restore (st.restore cur) = cur.setCursor st.after := by
       simp only [UndoStep.restore, UndoStep.reverse] at this ⊢
       simp only [this, Buffer.setCursor]
+      exact IdeilProofs.Support.buffer_ext _ _ rfl rfl rfl
     exact ⟨_, st.after, by rw [hb]⟩
 
 /-- Undo right after a redo gives back the buffer that was current before the redo. -/
@@ -290,6 +293,7 @@ theorem undo_redo (u u' : Undo) (cur b : Buffer) (h : u.redo cur = some (u', b))
     have := restore_reverse st cur cur.cursor cur.goalCol (st.restore cur).cur
     simp only [UndoStep.restore, UndoStep.reverse] at this ⊢
     simp only [this]
+    exact IdeilProofs.Support.buffer_ext _ _ rfl rfl rfl
 
 /-- After an edit is recorded there is nothing to redo: the steps undone before it are dropped. -/
 theorem redo_record (u : Undo) (before : Buffer) (d : Ideil.Core.LineDiff) (after : Pos)

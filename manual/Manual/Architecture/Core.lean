@@ -91,8 +91,17 @@ The operations come in three groups:
   the edited line with {name}`Ideil.Core.Text.splitAtCol`: on an ASCII line (its codepoint count,
   a stored number, equals its byte count) the column is the byte offset, so an edit on a line of
   millions of characters costs the copies of its bytes; on another line the cut is found by a walk
-  from the nearer end of the line. The theorems state the edits as the character lists compute
-  them (`IdeilProofs.Core.Text.splitAtCol_eq` shows the cut equals them on every path).
+  from the last edit's cut on that line, or from the nearer end of the line.
+  The buffer keeps that cut (`hint`, a {name}`Ideil.Core.Text.ColHint` made by the edit at the
+  caret): its line, the position and the column, with a proof that the position is that cut. The
+  reads at the caret (the completion prefix, the bracket match, the word) walk from it too, so a
+  key in the middle of a long line walks as far as the caret moved. Whether the hint is about the
+  line asked about is string equality, which the runtime answers by a pointer comparison first.
+  The hint is held as a `Squash` (every two are equal in the logic), so no statement about a
+  buffer sees it, and {name}`Ideil.Core.Text.posOfCol` reads it only through the proof that its
+  answer does not depend on it. The theorems state the edits as the character lists compute them
+  (`IdeilProofs.Core.Text.splitAtCol_eq` shows the cut equals them on every path and with every
+  hint; `posOfCol_eq` and `window_hint` that a hint changes no position and no window).
 
 : Ranges and words
 

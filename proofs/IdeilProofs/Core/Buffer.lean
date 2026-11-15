@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Core.Buffer
 import IdeilProofs.Core.Text
+import IdeilProofs.Support
 
 /-!
 # The text buffer
@@ -119,6 +120,7 @@ theorem insertInline_def (b : Buffer) (t : String) :
               String.ofList ((b.getLine b.cur.line).toList.drop b.cur.col))) } : Buffer).setCursor
         ⟨b.cur.line, b.cur.col + t.length⟩ := by
   simp only [Buffer.insertInline, IdeilProofs.Core.Text.splitAtCol_eq, Buffer.lineLen]
+  exact congrArg (Buffer.setCursor · _) (IdeilProofs.Support.buffer_ext _ _ rfl rfl rfl)
 
 /-- Backspace, as the character lists compute it (the definition cuts the line with
 `Text.splitAtCol`, `IdeilProofs.Core.Text.splitAtCol_eq`). -/
@@ -140,7 +142,9 @@ theorem backspace_def (b : Buffer) :
   split
   · rename_i h
     congr 3
-    rw [Nat.min_eq_left (by omega)]
+    · simp only [Text.ColHint.at]
+      rw [Nat.min_eq_left (by omega)]
+    · exact Subsingleton.elim _ _
   · rfl
 
 /-- Delete, as the character lists compute it (the definition cuts the line with
@@ -160,6 +164,9 @@ theorem delete_def (b : Buffer) :
       else b.setCursor p := by
   simp only [Buffer.delete, IdeilProofs.Core.Text.splitAtCol_eq, String.toList_ofList,
     List.drop_drop, String.ofList_append]
+  split
+  · exact congrArg (Buffer.setCursor · _) (IdeilProofs.Support.buffer_ext _ _ rfl rfl rfl)
+  · rfl
 
 /-- Deleting a range, as the character lists compute it (the definition cuts the two lines with
 `Text.splitAtCol`). -/
@@ -173,6 +180,9 @@ theorem deleteRange_def (b : Buffer) (a c : Pos) :
       let after := b.lines.extract (c.line + 1) b.lines.size
       ({ b with lines := before ++ #[l ++ r] ++ after }).setCursor a := by
   simp only [Buffer.deleteRange, IdeilProofs.Core.Text.splitAtCol_eq]
+  split
+  · rfl
+  · exact congrArg (Buffer.setCursor · _) (IdeilProofs.Support.buffer_ext _ _ rfl rfl rfl)
 
 /-- After the split at the cursor the cursor is at the start of the new line. -/
 theorem cur_insertNewline (b : Buffer) (h : 1 ≤ b.lines.size) :

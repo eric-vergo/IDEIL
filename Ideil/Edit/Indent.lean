@@ -72,11 +72,14 @@ def insertNewline (b : Buffer) : Buffer :=
     ⟨p.line + 1, n⟩
 
 /-- Backspace: inside the leading whitespace (only spaces left of the cursor, not at column 0)
-delete back to the previous 2-column stop; otherwise a plain backspace. -/
+delete back to the previous 2-column stop; otherwise a plain backspace. The part before the cursor
+is found as the buffer's edits find it (`Text.posOfCol` through the buffer's hint) and read, without
+a copy, only up to its first character that is not a space, so a Backspace on a very long line
+builds no list of its characters. -/
 def backspace (b : Buffer) : Buffer :=
   let p := b.cur
-  let cs := (b.getLine p.line).toList
-  if p.col > 0 && (cs.take p.col).all (· == ' ') then
+  let line := b.getLine p.line
+  if p.col > 0 && (line.sliceTo (Text.posOfCol line p.col b.hint)).all (· == ' ') then
     let stop := (p.col - 1) / unit * unit
     b.deleteRange ⟨p.line, stop⟩ p
   else b.backspace

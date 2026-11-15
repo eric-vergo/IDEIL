@@ -106,15 +106,16 @@ private def scanBackward (lines : Array String) (startOf : Nat → Lex.State) (o
 
 /-- The bracket pair at `p`: the bracket just before the cursor first, then the one under it.
 Returns the two positions in document order. `startOf l` is the lexer state at the start of
-line `l` (it must be exact for every line up to `p.line`). -/
-def matchAt (lines : Array String) (startOf : Nat → Lex.State) (p : Pos) :
-    Option (Pos × Pos) := Id.run do
+line `l` (it must be exact for every line up to `p.line`). The two codepoints around the cursor are
+read through `hint` (`Ideil.Core.Text.window`; the same answer whatever the hint). -/
+def matchAt (lines : Array String) (startOf : Nat → Lex.State) (p : Pos)
+    (hint : Text.Hint := .none) : Option (Pos × Pos) := Id.run do
   if p.line ≥ lines.size then return none
   let text := lines[p.line]!
   let (sp, _) := Lex.scanLine (startOf p.line) text
   -- the two codepoints around the cursor only
   let a := p.col - min p.col 1
-  let cs := (Text.window text a (p.col + 1 - a)).toList.toArray
+  let cs := (Text.window text a (p.col + 1 - a) hint).toList.toArray
   let cands := (if p.col > 0 then #[p.col - 1] else #[]) ++ #[p.col]
   for c in cands do
     if h : c - a < cs.size then

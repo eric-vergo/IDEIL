@@ -36,7 +36,8 @@ instance : Ord Pos where
 instance : LT Pos := ltOfOrd
 instance : LE Pos := leOfOrd
 
-/-- A text buffer: its lines (never empty), the cursor and the goal column. -/
+/-- A text buffer: its lines (never empty), the cursor, the goal column, and the cut the last edit
+made (an optimisation only: see `hint`). -/
 structure Buffer where
   /-- Lines without their terminating newline. Invariant: `lines.size ≥ 1`. -/
   lines : Array String := #[""]
@@ -44,6 +45,10 @@ structure Buffer where
   cursor : Pos := ⟨0, 0⟩
   /-- Column the cursor tries to return to on vertical movement. -/
   goalCol : Nat := 0
+  /-- The cut the last edit made in the line it built (`Text.Hint`): the cuts and reads at the
+  caret on that line walk from it. Equal for every two buffers in the logic (a `Squash`), so no
+  statement about a buffer depends on it. -/
+  hint : Text.Hint := .none
 deriving Repr, Inhabited
 
 namespace Buffer
@@ -157,13 +162,17 @@ def moveDocEnd (b : Buffer) : Buffer :=
 /-! ## Editing -/
 
 /-! The edits cut a line with `Text.splitAtCol`: the cut found in constant time on an ASCII line
-and by a walk from the nearer end otherwise, the parts copied at memory speed. -/
+and otherwise by a walk from the last edit's cut on that line (`hint`) or from the nearer end, the
+parts copied at memory speed. An edit within a line records its new cut at the caret
+(`Text.ColHint.at`), so typing in the middle of a very long line walks only as far as the caret
+moved. -/
 
 /-- Insert a string that contains no newline at the cursor. -/
 def insertInline (b : Buffer) (t : String) : Buffer :=
   let p := b.cur
-  let (l, r) := Text.splitAtCol (b.getLine p.line) p.col
-  let b := { b with lines := b.lines.set! p.line (l ++ t ++ r) }
+  let (l, r) := Text.splitAtCol (b.getLine p.line) p.col b.hint
+  let h := Text.ColHint.at (l ++ t) r
+  let b := { b with lines := b.lines.set! p.line h.line, hint := Squash.mk h }
   b.setCursor ⟨p.line, p.col + lineLen t⟩
 
 /-- Insert the character `c` at the cursor; `c` must not be a newline (use `insertNewline`). -/
@@ -190,21 +199,22 @@ def insertText (b : Buffer) (t : String) : Buffer :=
   | [one] => b.insertInline one
   | first :: rest =>
     let p := b.cur
-    let (l, r) := Text.splitAtCol (b.getLine p.line) p.col
+    let (l, r) := Text.splitAtCol (b.getLine p.line) p.col b.hint
     let last := rest.getLast?.getD ""
     let mid := rest.dropLast.toArray
     let before := b.lines.extract 0 p.line
     let after := b.lines.extract (p.line + 1) b.lines.size
-    let b := { b with lines := before ++ #[l ++ first] ++ mid ++ #[last ++ r] ++ after }
+    let h := Text.ColHint.at last r
+    let b := { b with lines := before ++ #[l ++ first] ++ mid ++ #[h.line] ++ after, hint := Squash.mk h }
     b.setCursor ⟨p.line + rest.length, lineLen last⟩
 
 /-- Delete the character before the cursor, joining lines at column 0. -/
 def backspace (b : Buffer) : Buffer :=
   let p := b.cur
   if p.col > 0 then
-    let (l, r) := Text.splitAtCol (b.getLine p.line) p.col
-    let s := (Text.splitAtCol l (p.col - 1)).1 ++ r
-    ({ b with lines := b.lines.set! p.line s }).setCursor ⟨p.line, p.col - 1⟩
+    let (l, r) := Text.splitAtCol (b.getLine p.line) p.col b.hint
+    let h := Text.ColHint.at (Text.splitAtCol l (p.col - 1)).1 r
+    ({ b with lines := b.lines.set! p.line h.line, hint := Squash.mk h }).setCursor ⟨p.line, p.col - 1⟩
   else if p.line > 0 then
     let prev := b.getLine (p.line - 1)
     let joined := prev ++ b.getLine p.line
@@ -218,9 +228,9 @@ def delete (b : Buffer) : Buffer :=
   let p := b.cur
   let line := b.getLine p.line
   if p.col < lineLen line then
-    let (l, r) := Text.splitAtCol line p.col
-    let s := l ++ (Text.splitAtCol r 1).2
-    ({ b with lines := b.lines.set! p.line s }).setCursor p
+    let (l, r) := Text.splitAtCol line p.col b.hint
+    let h := Text.ColHint.at l (Text.splitAtCol r 1).2
+    ({ b with lines := b.lines.set! p.line h.line, hint := Squash.mk h }).setCursor p
   else if p.line + 1 < b.lineCount then
     let joined := line ++ b.getLine (p.line + 1)
     ({ b with lines := (b.lines.eraseIdxIfInBounds (p.line + 1)).set! p.line joined }).setCursor p
@@ -250,11 +260,12 @@ def textRange (b : Buffer) (a c : Pos) : String :=
 def deleteRange (b : Buffer) (a c : Pos) : Buffer :=
   let (a, c) := b.ordered a c
   if a == c then b.setCursor a else
-  let l := (Text.splitAtCol (b.getLine a.line) a.col).1
-  let r := (Text.splitAtCol (b.getLine c.line) c.col).2
+  let l := (Text.splitAtCol (b.getLine a.line) a.col b.hint).1
+  let r := (Text.splitAtCol (b.getLine c.line) c.col b.hint).2
   let before := b.lines.extract 0 a.line
   let after := b.lines.extract (c.line + 1) b.lines.size
-  ({ b with lines := before ++ #[l ++ r] ++ after }).setCursor a
+  let h := Text.ColHint.at l r
+  ({ b with lines := before ++ #[h.line] ++ after, hint := Squash.mk h }).setCursor a
 
 /-- Identifier characters for word motions: Unicode letters, digits, `_`, `'`, `!`, `?`. -/
 def isWordChar (c : Char) : Bool :=
@@ -271,7 +282,7 @@ def wordLeft (b : Buffer) : Buffer :=
   if p.col == 0 then b.moveLeft else
   -- read back from the cursor over the blanks and the run only (the line up to the cursor is
   -- taken by its bytes on an ASCII line: `Text.window`)
-  let before := (Text.window (b.getLine p.line) 0 p.col).toSlice
+  let before := (Text.window (b.getLine p.line) 0 p.col b.hint).toSlice
   let blanks := (before.takeEndWhile (charClass · == 0)).copy.length
   let rest := before.dropEnd blanks
   let n := match rest.back? with
@@ -285,7 +296,7 @@ def wordRight (b : Buffer) : Buffer :=
   let line := b.getLine p.line
   if p.col ≥ lineLen line then b.moveRight else
   -- read on from the cursor over the blanks and the run only
-  let after := (Text.window line p.col (lineLen line - p.col)).toSlice
+  let after := (Text.window line p.col (lineLen line - p.col) b.hint).toSlice
   let blanks := (after.takeWhile (charClass · == 0)).copy.length
   let rest := after.drop blanks
   let n := match rest.front? with
@@ -307,8 +318,8 @@ def wordAt (b : Buffer) (p : Pos) : Nat × Nat :=
   let p := b.clamp p
   let line := b.getLine p.line
   let a := p.col - min p.col wordWindow
-  let before := (Text.window line a (p.col - a)).toSlice
-  let after := (Text.window line p.col wordWindow).toSlice
+  let before := (Text.window line a (p.col - a) b.hint).toSlice
+  let after := (Text.window line p.col wordWindow b.hint).toSlice
   let k := match after.front? with
     | some c => charClass c
     | none => match before.back? with | some c => charClass c | none => 0
