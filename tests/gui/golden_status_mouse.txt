@@ -11,6 +11,9 @@ probe targetrects
 shot v3_7_status_hidden.png
 menu View Status Bar
 expect message ~ Status bar shown
+# the toast closed by its button, so the shot shows the bar alone
+mouse press @toast.close
+mouse release @toast.close
 wait 600
 expect target status:gotoLine !~ none
 probe cursorpt
