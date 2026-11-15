@@ -137,7 +137,8 @@ and SIGCONT, which ends the child and everything it started; the placeholder is 
 child is reaped.
 
 {name}`Ideil.Rt.IO.runUngated` is the common case — run to completion, capture both streams —
-with an optional timeout after which the child is killed and reaped. Its readers are dedicated threads, so
+with an optional timeout after which the child is killed and reaped. Its readers are dedicated
+threads, so
 a child that fills one pipe while the parent reads the other cannot deadlock.
 {name}`Ideil.Rt.IO.LineReader` splits a pipe into lines as they arrive (the build panel follows
 `lake build` with it). A child's output is the project's to choose, so the reader is bounded: a
