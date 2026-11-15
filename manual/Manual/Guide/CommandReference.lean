@@ -120,16 +120,16 @@ tag := "commands-window"
   * —
   * app only
   * {ref "scrollbars"}[Scrollbars]
-* * {cmd}[View: Toggle Status Bar Visibility]
-  * {menu}[View ▸ Status Bar]
-  * —
-  * —
-  * {ref "status-bar"}[The Status Bar]
 * * {cmd}[View: Toggle Smooth Scrolling]
   * —
   * —
   * app only
   * {ref "smooth-scrolling"}[Smooth Scrolling]
+* * {cmd}[View: Toggle Status Bar Visibility]
+  * {menu}[View ▸ Status Bar]
+  * —
+  * —
+  * {ref "status-bar"}[The Status Bar]
 :::
 
 # Files, Tabs and Editor Groups
@@ -756,11 +756,6 @@ tag := "commands-blueprint"
   * —
   * —
   * {ref "blueprint-ready"}[Ready to Prove]
-* * {cmd}[View: Open Web Page in Browser]
-  * {menu}[View ▸ Open Web Page in Browser]
-  * —
-  * app only
-  * {ref "web-tabs"}[Web Tabs]
 * * {cmd}[View: Move Web Page to New Window]
   * {menu}[View ▸ Move Web Page to New Window]
   * —
@@ -801,6 +796,11 @@ tag := "commands-blueprint"
   * —
   * —
   * {ref "blueprint-create-from-code"}[Creating a Blueprint from Code]
+* * {cmd}[View: Open Web Page in Browser]
+  * {menu}[View ▸ Open Web Page in Browser]
+  * —
+  * app only
+  * {ref "web-tabs"}[Web Tabs]
 :::
 
 # Markdown

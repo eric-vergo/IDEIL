@@ -672,3 +672,9 @@ pending	Go to Symbol in Workspace asks 200 ms	workspace-symbols
 pending	Stay restricted remembered per folder	workspace-trust
 pending	The terminal panel's `lean` and `lake`	workspace-trust
 pending	The cursor line's outline on the text's left edge	arch-ui-chrome-ops
+command	toggleStatusBar	status-bar
+command	webOpenBrowser	web-tabs
+setting	statusBarVisible	status-bar
+setting	IDEIL_STATUS_BAR	status-bar
+pending	The status bar hidden by default	status-bar
+pending	The slim row of IDEiL's own sites	web-tabs

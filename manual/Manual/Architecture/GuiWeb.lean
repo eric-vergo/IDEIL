@@ -113,7 +113,12 @@ there, so an overlay drawn by the editor is never hidden behind a native view. D
 same view, with its page state, into a window of its own, and docking moves it back. Each call is
 one line in the stub's log, so the order above is what the tests pin.
 
-The toolbar shows a page of IDEiL's own sites by its path in the site (`WebLocation.shown`: the
+On IDEiL's own sites (`State.webSlim`: the documentation server with the manual and the bundled
+books, a blueprint or a generated site, by `WebSource.of`, or the site the tab was opened on) the
+toolbar is the slim row: `◀ ▶ ⟳` and `Lean`, no address, and the tab has no breadcrumbs; Open in
+Browser and Detach are commands of the View menu, the palette and the tab's menu. An external page,
+and an own page whose load failed, have the full toolbar. The full toolbar shows a page of IDEiL's
+own sites by its path in the site (`WebLocation.shown`: the
 tab remembers the base of the site it was opened on, `http://127.0.0.1:<port>/<token>/`), so the
 server's token never appears there; the tab keeps the real address for history, reload and Open in
 Browser, and any other page shows its whole address. The path and the fragment are shown

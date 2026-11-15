@@ -315,7 +315,7 @@ sub-point drawing tests (`IDEIL_GUI_TILE_SHIFT`, `IDEIL_GUI_SUBPT_SAMPLE`), the 
 catalogue (`IDEIL_LIBRARY_CATALOGUE`), and from other tables `IDEIL_OPEN_URL`, `IDEIL_SHELL`,
 `IDEIL_SHELL_ARGS`, `IDEIL_WORKER_EXE`, `IDEIL_BLUEPRINT_GENERATOR`, `IDEIL_GUI_BIN`, `IDEIL_TRUST`,
 `IDEIL_TOOLCHAIN`, `IDEIL_GUI_NO_DIALOGS`, `IDEIL_WEB_TEST_URL`, `IDEIL_WEB_EXTERNAL`,
-`IDEIL_DOCS_BASE` and `IDEIL_GOALS_DELAY_MS` — are *test hooks*:
+`IDEIL_DOCS_BASE`, `IDEIL_GOALS_DELAY_MS` and `IDEIL_STATUS_BAR` — are *test hooks*:
 only the test build honours them (`lake build ideil ideil-gui`, `scripts/bundle-app.sh --flavour
 test`), and its window and terminal titles then end with "test mode". The app as shipped (`dist/`,
 `lake build ideil-product ideil-gui-product`) ignores them, so a program that can change your
@@ -409,6 +409,10 @@ window's state matches, else fail), `probe`, `web <tab> <action>` and `quit`. Th
 * * `IDEIL_GOALS_DELAY_MS`
   * Test build only: holds the infoview's goals answer back by that many milliseconds (for timing
     runs; default 0).
+* * `IDEIL_STATUS_BAR`
+  * Test build only: `on` or `off`, whether the status bar shows when the settings file does not
+    say (the app hides it; the test suites set `on`, and this one does not make the title say "test
+    mode").
 * * `IDEIL_BUILD_TRACE`
   * Set: log the processes a build cancellation stops.
 * * `IDEIL_INTERP_DEBUG`

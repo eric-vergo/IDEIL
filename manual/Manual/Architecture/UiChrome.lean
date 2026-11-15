@@ -54,7 +54,7 @@ inside the editor card, with gaps and headers between them that no cell occupies
   │e  │ text …       │  ──▶   │ti│ │bar │ │ text tile     │
   │   │              │ tiles  │vi│ │tile│ │               │
   ├───┴──────────────┤        └──┘ └────┘ └───────────────┘
-  │ status row       │        status bar (22 pt band)
+  │ status row       │        status bar (22 pt band; none while hidden)
   └──────────────────┘
 ```
 
@@ -88,6 +88,26 @@ into the canvas row under the text area, which the window never shows from the g
 `extra` cells). What is drawn on the scrolled rows is cut at the text area
 ({name}`Ideil.UI.PxFrame.clipToScrolled`); the caret on a row shown only in part is a clipped bar
 ({name}`Ideil.UI.PxFrame.partCaret?`). At offset 0 the frame is the one it always was.
+
+# The Status Bar and the Tabs' Check State
+%%%
+tag := "arch-ui-status-hidden"
+%%%
+
+The status bar is a layout preference (`LayoutPrefs.statusBar`, the `statusBarVisible` setting).
+Hidden, {name}`Ideil.UI.Layout.place` gives the grid no status row (the message line is the last
+row), and {name}`Ideil.UI.Layout.compose` gives the window no status area: the cards reach the
+window's bottom margin (`Layout.cardsBottom`), the status card is an empty band at the bottom that
+the toasts stand on, and no status target is named. The record's default is on, as every test
+builds its state from it; a launch hides it unless the settings file says otherwise or the test
+build's `IDEIL_STATUS_BAR` hook does (`State.withStatusBar`).
+
+While it is hidden each Lean tab carries its file's check state ({api}`Ideil.UI.State.TabCheck`):
+the active tab's from the engine item and its diagnostics, another tab's from what it kept. The
+pixel tab draws it after the label in a room every Lean tab reserves (`State.pxTabW`, so a tab
+keeps its width as its check goes on); the terminal's tab bar appends its mark to the label, and
+with one file the message line shows it beside the {kbd}[F1] hint. The tab's hover target
+(`tab.check:<index>`) carries the engine, kernel and check items the bar showed.
 
 # Pixel Scrolling
 %%%
