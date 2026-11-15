@@ -529,8 +529,8 @@ def rule : ThemeSlot → SlotRule
   | .sashHover => sd .accent .mark
   | .pickerGroup => tx .text
   | .pickerGroupBorder => mk
-  | .banner => {}
-  | .bannerIcon => {}
+  | .banner => { fg := .link .listActiveSel .fg, bg := .link .listActiveSel .bg }
+  | .bannerIcon => fgOf .banner
   -- Infoview
   | .infoGoal => fgOf .editor
   | .infoHyp => sd .warning .syntax

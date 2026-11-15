@@ -36,8 +36,6 @@ tag := "api-Ideil.UI.PxTrust-defs"
 
 {apiDecl Ideil.UI.PxTrust.cellOf}
 
-{apiDecl Ideil.UI.PxTrust.minContrast}
-
 {apiDecl Ideil.UI.PxTrust.colors}
 
 {apiDecl Ideil.UI.PxTrust.trustW}

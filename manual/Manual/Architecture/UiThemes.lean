@@ -257,10 +257,11 @@ exponent, as 0 before the JSON parser sees it. A colour with alpha is blended wi
 `tokenColors` rule for its scope stack under VS Code's TextMate ordering, then its fallbacks; a key
 the file leaves unset leaves the slot `.default`. The restricted-mode banner's keys
 (`banner.background`, `banner.foreground`, `banner.iconForeground`) map to the slots `banner` and
-`bannerIcon`, which the presets leave default: {name}`Ideil.UI.Banner.colors` then follows the list's
-active selection, as VS Code's registry defaults do, and in every case keeps the notice readable
-(4.5:1, white or black otherwise); {name}`Ideil.UI.Banner.iconColor` and
-{name}`Ideil.UI.Banner.style` give the shield's colour (3:1) and the terminal UI's style. The counts it reports are
+`bannerIcon`, which VS Code's presets leave default (IDEiL's two themes link them to the list
+selection): {name}`Ideil.UI.Banner.colors` then follows the list's active selection, as VS Code's
+registry defaults do, and in every case keeps the notice readable (4.5:1, white or black
+otherwise); {name}`Ideil.UI.Banner.iconColor` and {name}`Ideil.UI.Banner.style` give the shield's
+colour (3:1) and the terminal UI's style. The counts it reports are
 {name}`Ideil.UI.ThemeImportReport`.
 
 The import runs as a job (`AppJob.importTheme`); its answer starts the theme designer's preview

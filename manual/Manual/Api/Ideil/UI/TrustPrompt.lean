@@ -73,6 +73,16 @@ tag := "api-Ideil.UI.TrustPrompt-defs"
 
 {apiDecl Ideil.UI.State.trustSiteRefused}
 
+{apiDecl Ideil.UI.Banner.minContrast}
+
+{apiDecl Ideil.UI.Banner.minIconContrast}
+
+{apiDecl Ideil.UI.Banner.colors}
+
+{apiDecl Ideil.UI.Banner.iconColor}
+
+{apiDecl Ideil.UI.Banner.style}
+
 {apiDecl Ideil.UI.Banner.text}
 
 {apiDecl Ideil.UI.Banner.trustLabel}

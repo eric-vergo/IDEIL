@@ -20,8 +20,9 @@ Run from the stub suite (`LeanTests/StubUnits.lean`). VS Code's `banner.backgrou
 2. a pair that fails the contrast rule falls back to a readable foreground (white or black), an
    icon colour below 3:1 on the banner to the text's colour;
 3. exporting a theme with the slots writes the three keys and importing the export gives them back;
-4. every shipped preset leaves the slots default, so the banner is the list selection's colours
-   as before and its text stays readable (6.1 to 12.0 : 1);
+4. every shipped preset's banner is the list selection's colours as before (VS Code's presets leave
+   the slots default, IDEiL's two themes link them to the list selection) and its text stays
+   readable (6.1 to 12.0 : 1);
 5. the designer lists both slots on the Workbench page and the Check page counts the banner's
    pair like the others.
 -/
@@ -79,7 +80,8 @@ private def hasShield (ops : Array ChromeOp) (c : Color) : Bool :=
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   -- 1. an imported theme's keys
-  let some sp := imported (themeText "#0B3D6B" "#F2F2F2" "#FFD866") | check "banner: import" false ""
+  let some sp := imported (themeText "#0B3D6B" "#F2F2F2" "#FFD866")
+    | check "banner: import" false ""
   check "banner: the importer reads the three keys into the two slots"
     ((sp.get .banner).bg == .rgb 0x0B 0x3D 0x6B && (sp.get .banner).fg == .rgb 0xF2 0xF2 0xF2 &&
       (sp.get .bannerIcon).fg == .rgb 0xFF 0xD8 0x66) s!"{repr (sp.get .banner)}"
@@ -120,8 +122,12 @@ def run (check : Check) : IO Unit := do
     let r := ratio fg bg
     lo := min lo r
     hi := max hi r
-    check s!"banner: {p.name} leaves the banner slots default and reads at 4.5:1 or more"
-      ((p.get .banner).bg == .default && (p.get .bannerIcon).fg == .default && r ≥ 4.5)
+    let own := p.name.startsWith "IDEiL"
+    check s!"banner: {p.name} {if own then "links the banner slots to the list selection" else
+        "leaves the banner slots default"} and reads at 4.5:1 or more"
+      ((if own then (p.get .banner).bg == (p.get .listActiveSel).bg &&
+          (p.get .banner).fg == (p.get .listActiveSel).fg
+        else (p.get .banner).bg == .default && (p.get .bannerIcon).fg == .default) && r ≥ 4.5)
       s!"{r}"
     let (lbg, lfg) := (th.bgOr .listActiveSel bg, th.fgOr .listActiveSel fg)
     check s!"banner: {p.name}'s banner is the list selection's pair or its readable fallback"

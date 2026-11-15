@@ -315,8 +315,8 @@ outside the original 74, which older `theme.conf` files do not list:
 | `chrome.sashHover` (extra) | `sash.hoverBorder` / — | `#3994BCB3` → `#2F708C` | — | — | reg / — |
 | `chrome.pickerGroup` (extra) | `pickerGroup.foreground` / — | `#BFBFBF` | — | — | 2026-dark / — |
 | `chrome.pickerGroupBorder` (extra) | `pickerGroup.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
-| `chrome.banner` (extra) | `banner.foreground` / `banner.background` | — | — | — | — / — |
-| `chrome.bannerIcon` (extra) | `banner.iconForeground` / — | — | — | — | — / — |
+| `chrome.banner` (extra) | `banner.foreground` / `banner.background` | — | — | — | — |
+| `chrome.bannerIcon` (extra) | `banner.iconForeground` / — | — | — | — | — |
 | `infoview.goal` | `editor.foreground` / — | `#BBBEBF` | — | — | 2026-dark / — |
 | `infoview.hyp` | `lean4:lean4.infoView.hypothesisName` / — | `#FFCC00` | — | — | lean4 lean4.infoView.hypothesisName / — |
 | `infoview.turnstile` | `lean4:lean4.infoView.turnstile` / — | `#569CD6` | — | — | lean4 lean4.infoView.turnstile / — |
