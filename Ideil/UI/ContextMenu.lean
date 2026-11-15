@@ -324,7 +324,8 @@ def forCrumbFile (p : System.FilePath) (siblings : Array System.FilePath) (isGui
 
 /-- A right press on the status bar: the panel's tabs (Problems / Build / Terminal /
 Search / Audit / Sorries / Scratchpad) and the key reference (both shells; the
-terminal's mouse path to the panel without the command bar). -/
+terminal's mouse path to the panel without the command bar). A right press on the panel's header
+lists the same after its own rows (`RunMenu`), for when the status bar is hidden. -/
 def forStatusPanel (isGui : Bool := false) (menuAt? : Option (Nat × Nat) := none) :
     Array MenuItem :=
   -- without the command bar (and its `≡`) a first row opens the menu tree

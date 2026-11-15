@@ -132,12 +132,13 @@ def openContextMenu (s : State) (col row : Nat) (textRow : Option Nat := none) :
         ContextMenu.forTerminal s.isGui (Terminal.selRange s.term).isSome else
           ContextMenu.forPanel row?)
       col row .panel  -- Kill Shell on the terminal tab
+  -- the panel header: its own rows, then the panel's tabs as the status bar's menu lists them (the
+  -- mouse path to the other tabs while the status bar is hidden)
   | some .panelHeader =>
-    s.showMenu
-      (if s.panel.tab ==
-        .terminal then
-        ContextMenu.forTerminal s.isGui (Terminal.selRange s.term).isSome else
-          ContextMenu.forPanel none)
+    let own := if s.panel.tab == .terminal then
+        ContextMenu.forTerminal s.isGui (Terminal.selRange s.term).isSome
+      else ContextMenu.forPanel none
+    s.showMenu (MenuItem.group own (ContextMenu.forStatusPanel s.isGui))
       col row .panelHeader
   | some .infoview => s.showMenu (ContextMenu.forInfoview s.isGui) col row .infoview
   -- the command bar's centre box: Command Palette… / Go to File… / Symbol… / Line…

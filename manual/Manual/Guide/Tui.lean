@@ -84,7 +84,9 @@ tag := "tui-differences"
   shows one) is `IDEiL - Basic.lean`, with a `*` while the file has unsaved changes. The title
   row is shown when the terminal is at least 100 columns wide (`IDEIL_COMMAND_BAR=on` shows it
   always); without it, a right click on the status bar opens a menu whose first row leads to the
-  menus.
+  menus. The same menu lists the panel's tabs (Problems, Build, Terminal, Search, Audit, Sorries,
+  Scratchpad); a right click on the panel's header lists them too, after the header's own rows, so
+  the tabs are reachable by the mouse while the status bar is hidden.
 
 : Layout
 
