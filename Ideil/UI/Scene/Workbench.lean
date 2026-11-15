@@ -72,7 +72,7 @@ def build (m : UiMetrics) (sz : Size) : State :=
   let s := Build.atSize s m sz
   let s := s.applyEngineUpdate
     { path := some sample.doc.path, goals := some (goals, ⟨1, 26⟩),
-      engineLabel := some "engine: embedded ✓", kernelLabel := some "kernel: lean4lean ✓",
+      engineLabel := some "engine: embedded idle", kernelLabel := some "kernel: lean4lean ✓",
       checkLabel := some "check: ✓", engineRun := some .ready, kernelRun := some (.replayPassed 3),
       checkRun := some .accepted }
   let s := s.setShowGoals true
