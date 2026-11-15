@@ -82,6 +82,14 @@ def escapeText (s : String) : String := Id.run do
   if space then out := out.push ' '
   return out
 
+/-- `s` with each run of white space one space and its control characters dropped, without white
+space at either end (the text of a formula or a code span). -/
+def folded (s : String) : String :=
+  let t := String.ofList (s.toList.filterMap fun c =>
+    if c == ' ' || c == '\t' || c == '\n' || c == '\r' then some ' '
+    else if dropped c then none else some c)
+  String.intercalate " " ((t.splitOn " ").filter (!·.isEmpty))
+
 /-- `s` as Verso inline text (`escapeText`), with no white space at either end. -/
 def textOf (s : String) : String := (escapeText s).trimAscii.toString
 
@@ -89,16 +97,14 @@ def textOf (s : String) : String := (escapeText s).trimAscii.toString
 its white space folded and its control characters dropped; as text (`escapeText` of the formula
 with its dollars) when it is empty or holds a backtick, which no code span can hold. -/
 def mathOf (tex : String) (display : Bool) : String :=
-  let t := String.intercalate " " ((tex.toList.filter (!dropped ·) |> String.ofList).splitToList
-    (fun c => c == ' ' || c == '\t' || c == '\n' || c == '\r') |>.filter (!·.isEmpty))
+  let t := folded tex
   let d := if display then "$$" else "$"
   if t.isEmpty || t.contains '`' then escapeText (d ++ tex ++ d) else d ++ "`" ++ t ++ "`"
 
 /-- Markdown inline code `code` (between single backticks, so it holds none) as a Verso code span,
 its white space folded and its control characters dropped; as text when that leaves it empty. -/
 def codeOf (code : String) : String :=
-  let t := String.intercalate " " ((code.toList.filter (!dropped ·) |> String.ofList).splitToList
-    (fun c => c == ' ' || c == '\t' || c == '\n' || c == '\r') |>.filter (!·.isEmpty))
+  let t := folded code
   if t.isEmpty || t.contains '`' then escapeText ("`" ++ code ++ "`") else "`" ++ t ++ "`"
 
 /-- The position of the first `pat` in `cs` at or after `i` not preceded by a backslash. -/
@@ -426,15 +432,17 @@ def projectOf (root : FilePath) : IO (Except String Project) := do
 
 /-- Write the blueprint of the project at `root` into `root / folder` (`folderBase` when `none`),
 from the data of its generated site (see the module docstring). A folder that exists is never
-written to: without `folder` the answer is `ask` with a free name, with it `refused`. -/
-def create (root : FilePath) (folder? : Option String := none) : IO Outcome := do
+written to: without `folder` the answer is `ask` with a free name, with it `refused`. The data is
+read from `site?`, the generated site's folder (`CodeSite.folder? root` when `none`). -/
+def create (root : FilePath) (folder? : Option String := none) (site? : Option FilePath := none) :
+    IO Outcome := do
   let name := folder?.getD folderBase
   unless validFolder name do return .refused s!"{name} is not a folder name for a blueprint"
   let dir := root / name
   if ← Ideil.Rt.IO.fileExists dir then
     if folder?.isSome then return .refused s!"{name} exists already: nothing was written"
     return .ask dir (← freeFolder root)
-  let some site ← CodeSite.folder? root
+  let some site ← (match site? with | some s => pure (some s) | none => CodeSite.folder? root)
     | return .refused "no site was generated from this project's code yet: run Blueprint: Open \
         Site Generated from Code first"
   let some text ← ConfigDir.readText? (site / "code-site.json") dataCap
