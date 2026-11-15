@@ -108,3 +108,13 @@ routed to the overseer. Both test projects: `lake build` and
 3. Lakefiles name the long-lived branches (`release/verso-v4.35.0`, `v4.35.0`); the manifests pin
    the commits.
 4. Part C item 1 changes no colours: the cause is a fade that hidden views do not run.
+
+## Gate
+
+`bash scripts/batch-gate.sh --id R8-D2 --targets "ideil ideil-gui ideil-gui-test ideil-test"
+--units LeanTests.Library.run,LeanTests.LibraryPointer.run,LeanTests.DocsBooks.run,LeanTests.CodeSiteUi.run,LeanTests.SiteGenerator.run,LeanTests.AutoBlueprintUi.run
+--test <terminal scenarios 141_library, 96/97_blueprint, blueprint_create> --test <t1b.sh nodeview stats codesite
+policy staticmath books library figures> --frames --manual` on the merged head: **BATCH GATE PASS** (every
+step ok, the manual built). Not run (left to the sentinel): auto-blueprint crashdump dmg-build engine-unit
+engine-unit-build fuzz fuzz-build gui-<k> gui-timing provenance pty unit unit-timing. The `docs` flow
+skips without built books (`.lake/books/site`).
