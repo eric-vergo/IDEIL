@@ -412,6 +412,21 @@ def dark2026Term : ThemeSpec :=
 def get (sp : ThemeSpec) (sl : ThemeSlot) : Style :=
   (sp.get? sl).getD ((darkPlus.get? sl).getD {})
 
+/-- `darkPlus`'s style of each slot, at the slot's `ThemeSlot.index` (computed once). -/
+def darkPlusTable : Array Style :=
+  let n := ThemeSlot.all.foldl (fun m sl => max m (sl.index + 1)) 0
+  ThemeSlot.all.foldl (init := Array.replicate n {}) fun t sl =>
+    t.set! sl.index ((darkPlus.get? sl).getD {})
+
+/-- Every slot's style at its `ThemeSlot.index` (`table sp` at `sl.index` is `sp.get sl`): built in
+one pass over the spec's styles, so that a pass asking many slots costs one lookup each instead of
+a scan of the styles each. The first style a slot has wins, as `get?` finds it. -/
+def table (sp : ThemeSpec) : Array Style :=
+  sp.styles.foldr (init := darkPlusTable) fun (sl, st) t => t.set! sl.index st
+
+/-- Slot `sl`'s style from a `table` (the default style past its end, which no slot reaches). -/
+@[inline] def Table.get (t : Array Style) (sl : ThemeSlot) : Style := t.getD sl.index {}
+
 /-- Every slot, in `ThemeSlot.all` order (missing ones from `darkPlus`). -/
 def complete (sp : ThemeSpec) : ThemeSpec :=
   { sp with styles := ThemeSlot.all.map fun sl => (sl, sp.get sl) }

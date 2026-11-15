@@ -304,9 +304,11 @@ embedded preview adds to a pointer move's frame 0.5 ms (the median of paired dif
 failure and Fix in a scene shown before 4 ms, a move to a scene not shown yet 10 ms (its probes);
 the keys whose work the recipe and map jobs do (`m` making the other mode, `z` after it, `o`, `C`,
 `M`, `s` to a scene not shown yet): the key's step and the step of each job's answer 4 ms.
-Every p95 within its budget is a check; the timing stage reports a failure above its load limit as
-not comparable. -/
+Every p95 within its budget is a check; the timing stage reports a failure above load 8 as not
+comparable (`capTimingLoad`: these steps of 2-4 ms move by a millisecond at loads well below the
+core count, when work lands on the efficiency cores). -/
 def timing (ck : Check) : IO Unit := do
+  LeanTests.Support.capTimingLoad 8
   let mut rows : Array (Nat × Nat × Row) := #[]
   let mut load := 0.0
   for (w, h) in #[(1440, 900), (2560, 1440)] do
