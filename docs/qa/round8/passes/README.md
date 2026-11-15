@@ -19,6 +19,7 @@ of what was found at the head named.
 | QA-TX | `4f24d848` | pass with defects | QATX-01 (P2); QATX-02 (P2); QATX-03 (P2); QATX-04 (P2); QATX-05 (P3); QATX-06 (P3); QATX-07 (P3) | FX-TX | [PASS-QA-TX.md](PASS-QA-TX.md), [QA-TX/](QA-TX/) |
 | QA-BN | `91db8396` | pass with defects | QABN-01 (P2); QABN-02 (P2); QABN-03 (P3); QABN-04 (P3); QABN-05 (P3); QABN-06 (P3) | FX-ACC, FX-BN | [PASS-QA-BN.md](PASS-QA-BN.md), [QA-BN/](QA-BN/) |
 | QA-I2 | `2b533d39` | pass with defects | R8-QAI2-01 (P2); R8-QAI2-02 (P2); R8-QAI2-03 (P3); R8-QAI2-04 (P3); R8-QAI2-05 (P3); R8-QAI2-06 (P3); R8-QAI2-07 (P3); R8-QAI2-08 (P3); R8-QAI2-09 (P2); R8-QAI2-10 (P2); R8-QAI2-11 (P3) | R8-I2b (01-08, 11), FX-S2 (09), R8-I3 (10) | [PASS-QA-I2.md](PASS-QA-I2.md), [QA-I2/](QA-I2/) |
+| X2 | `46a098a3` (test build, worktree) | pass with defects | R8-X2-01 (P1); R8-X2-02 (P1); R8-X2-03 (P2); R8-X2-04 (P2); R8-X2-05 (P2); R8-X2-06 (P3); R8-X2-07 (P3) | R8-X2 (01); open: 02-04 fork-side, 05-07 | [PASS-X2-EXAMPLE.md](PASS-X2-EXAMPLE.md), [x2/](x2/) |
 
 ## The defects
 

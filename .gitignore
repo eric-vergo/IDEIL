@@ -58,3 +58,5 @@ vendor/lean4lean
 manual/_out/
 # BP1: before / after crops of the black box on a blueprint page (round 7)
 !docs/qa/round8/bp1/*.png
+# the real-world pass on a released formalization: downscaled shots of the generated site and editor
+!docs/qa/round8/passes/x2/*.png
