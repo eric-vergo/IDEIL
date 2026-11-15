@@ -103,12 +103,16 @@ asks the same question.
 
 : {menu}[Stay restricted]
 
-  (or {kbd}[Esc]) Nothing is recorded. You can read, search and edit; Lean, Lake, Git and the
-  folder's blueprint site stay off, and a banner under the title bar says so. Its
-  {menu}[Trust…] asks again, its {kbd}[×] hides it for this session. IDEiL asks again the next
-  time you start it.
+  No trust is recorded. You can read, search and edit; Lean, Lake, Git and the folder's
+  blueprint site stay off, and a banner under the title bar says so. Its {menu}[Trust…] asks
+  again, its {kbd}[×] hides it for this session. IDEiL remembers the choice for exactly those
+  folders (not for the folders inside them) and does not show the prompt for them again, also
+  after a restart; the banner still shows. {kbd}[Esc] instead closes the prompt for this session
+  only, and IDEiL asks again the next time you start it.
 
-{cmd}[Workspace: Manage Trust…] on a restricted folder asks again. On a trusted one it opens the
+{cmd}[Workspace: Manage Trust…] on a restricted folder asks again; for a folder whose
+{menu}[Stay restricted] was remembered the dialog says so and adds {menu}[Forget Choice], after
+which IDEiL asks about the folder again when it is opened. {menu}[Trust] also forgets the choice. On a trusted one it opens the
 *Workspace Trust* dialog: what is on for the folder, the trusted folders that cover it (a parent
 folder's record included; each folder once, also when the folder and the active file are in the
 same Lake project), and {menu}[Stop Trusting] and {menu}[Close] (Close is selected).
@@ -127,10 +131,15 @@ list selection's), readable in every theme. In restricted mode IDEiL serves and 
 no blueprint site built inside the folder: {menu}[Blueprint ▸ Open], Reveal in Blueprint and the
 other ways to the site lead to the trust dialog, and the site opens once you trust the folder.
 IDEiL's own manual is not the folder's and opens in any mode. Deleting to the Trash, opening a link
-in the browser and the terminal panel keep working.
+in the browser and the terminal panel keep working. In a restricted folder `lean` and `lake` typed
+in the terminal panel are IDEiL's own toolchain's; a shell opened in a trusted folder finds them
+through elan, as an ordinary terminal does, so they follow the project's `lean-toolchain`. A shell
+keeps the toolchain it started with: open a new one ({menu}[Terminal ▸ New Shell]) after trusting
+or after {menu}[Stop Trusting].
 
 Folders you opened before trust existed are not trusted automatically: each asks on its next
-open. The trusted folders are listed, one per line, in the `trust` file of the settings folder.
+open. The trusted folders are listed, one per line, in the `trust` file of the settings folder,
+and the folders remembered as restricted in `trust.restricted` beside it.
 In the test build `IDEIL_TRUST` names another file or switches trust off
 ({ref "env-files"}[Files, State and Tools]); {cmd}[Workspace: Manage Trust…] then says "Workspace
 trust is off (a test run): everything runs". The app as shipped ignores the variable.

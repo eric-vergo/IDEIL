@@ -423,8 +423,20 @@ asks the shell for the subjects of every new workspace root and every new active
 repository's top, else the loose file), and opens the prompt for the restricted ones it has not
 asked about in this session. *Trust* records exactly those subjects
 ({name}`Ideil.UI.AppJob.grantTrust`); its answer sends `docSwitched`, so the engine bridge's start
-path runs again for the active tab, and with it a git status. *Stay restricted* writes nothing, so
-a project of the recent list, which has no record, asks on its next open (there is no migration).
+path runs again for the active tab, and with it a git status. *Stay restricted* writes the
+subjects to `trust.restricted` beside the trust file ({name}`Ideil.UI.AppJob.rememberRestricted`,
+{name}`Ideil.Project.Trust.rememberRestricted`), by the trust file's rules (canonical real paths,
+`TrustStore.recordable`, the bounded reader); a subject whose exact path is there
+({name}`Ideil.UI.TrustStore.remembers`, never a folder below it) is marked
+{name}`Ideil.UI.TrustSubject.remembered` and left out of the prompt's automatic opening
+({name}`Ideil.UI.TrustView.toAsk`); no trust decision reads that file. *Forget Choice* and
+*Trust* remove it. A project of the recent list, which has no record, asks on its next open
+(there is no migration).
+
+The terminal panel's shell (`Ideil.UI.spawnTermPty`) reads the trust of its working folder when it
+starts ({name}`Ideil.UI.termTrusted`): trusted, its `PATH` is the app's without IDEiL's own
+toolchain directory ({name}`Ideil.UI.trustedPath`), so elan's shims lead; restricted, it is the
+app's `PATH` unchanged. Nothing is run or read in the folder for it.
 While a subject is restricted a banner row sits under the title bar (`Layout.banner`; in pixels
 {api}`Ideil.UI.PxTrust`, VS Code's 26 point banner part), with *Trust…* and a close button. The
 blueprint's entry points (`openSite`, `buildAndServe`) refuse before anything is served and open
