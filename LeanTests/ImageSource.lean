@@ -190,6 +190,13 @@ def run (check : Check) : IO Unit := do
   ck "shown: long text is cut" (long.length ≤ 120)
   -- 5. the tab
   let some src := ImageSource.read? png | check "tab: the fixture has a record" false ""
+  -- the verdict says only what was compared, and the row ends with it
+  let verifiedRow := ImageSource.row { src with verdict := .verified }
+  ck "verdict: a verified source's words are `matches its manifest`"
+    (ManifestVerdict.text .verified == "matches its manifest") (ManifestVerdict.text .verified)
+  ck "row: a verified source's row ends with `matches its manifest` and does not say verified"
+    (verifiedRow.endsWith "matches its manifest" && (verifiedRow.splitOn "verified").length == 1)
+    verifiedRow
   let info : ImageInfo := { w := 10, h := 10, format := "PNG", source := some src }
   let st0 : State := { cols := 100, rows := 32 }
   let (st, _) := st0.openImageDoc (fig / "Example.divisorGraph.png") (some info) png.size

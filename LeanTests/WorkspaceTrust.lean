@@ -30,7 +30,10 @@ Run from `LeanTests/Gui.lean`'s `main`:
    trusted folder;
 5. **the default and the suites' trust**: trust is on when `IDEIL_TRUST` is unset, and the test
    mains' own store (`trustFixtureRoots`) trusts `/tmp`, the temporary folder and the checkout and
-   nothing else.
+   nothing else;
+6. **the permit** (`Ideil.Rt.Permit`): the process's one trust decision gives a permit of each of
+   the four kinds for a recorded folder and throws the refusal for any other, agrees with
+   `Trust.decide`, cannot be replaced, and is what `createEngine` asks.
 
 The same marker project in the real app, restricted and then trusted, is the `trust` flow of
 `tests/gui/t1b.sh`.
@@ -332,6 +335,8 @@ def bridge (check : Check) : IO Unit := withTempDir fun tmp => do
       catch e => pure (toString e)
     check "TR6 createEngine, restricted: refused before anything runs"
       (thrown.contains "Restricted mode") thrown
+    check "TR6 createEngine, restricted: the refusal is the engine's, and no engine was made"
+      (thrown == Trust.refusal .engine && (← br.sh.engine.get).isNone) thrown
     hk.onBuild s
     let lines ← match ← br.sh.build.get with
       | some r => pure (← r.snapshot).lines
@@ -391,6 +396,65 @@ def suites (check : Check) : IO Unit := do
     check "TR8 canonical: a new file through a symbolic link is under its folder's real path"
       (lv == .trusted && c == (real / "proj" / "sub" / "new.lean").toString) s!"{repr lv} {c}"
 
+/-! ## 6. The permit -/
+
+/-- The four kinds of permit, each with the effect the trust decision asks about. -/
+def permitKinds : List (Ideil.Rt.Permit.For × Effect) :=
+  [(.engine, .engine), (.lake, .lake), (.git, .git), (.blueprint, .blueprint)]
+
+/-- The refusal `Permit.ask` throws for kind `e` at `path`, `none` when it gives a permit. -/
+def askRefusal (e : Ideil.Rt.Permit.For) (path : System.FilePath) : IO (Option String) := do
+  try discard <| Ideil.Rt.Permit.ask e path; return none
+  catch ex => return some (toString ex)
+
+/-- A folder with a lakefile, a `.git` and a file `x.lean`, made under `dir`. -/
+def permitFolder (dir : System.FilePath) : IO System.FilePath := do
+  IO.FS.createDirAll (dir / ".git")
+  IO.FS.writeFile (dir / "lakefile.toml") "name = \"p\"\n"
+  IO.FS.writeFile (dir / "x.lean") "def x := 1\n"
+  return dir / "x.lean"
+
+/-- The process's trust decision: a permit of each kind for the recorded folder, the refusal of the
+effect for an unrecorded one, a permit for it with trust off, no second decision installed, and
+`Trust.decide` giving the same answers. -/
+def permits (check : Check) : IO Unit := withTempDir fun tmp => do
+  let tmp ← IO.FS.realPath tmp
+  let tFile ← permitFolder (tmp / "T")
+  let uFile ← permitFolder (tmp / "U")
+  let store := tmp / "trust"
+  IO.FS.writeFile store s!"{tmp / "T"}\n"
+  withMode (.store (some store)) do
+    let mut allowed := true
+    let mut refused := true
+    let mut said := ""
+    for (e, eff) in permitKinds do
+      allowed := allowed && (← askRefusal e tFile).isNone
+      let r ← askRefusal e uFile
+      refused := refused && r == some (Trust.refusal eff)
+      said := said ++ s!"{repr e}: {r}; "
+    check "TR9 Permit.ask: each of the four kinds is given for the recorded folder" allowed ""
+    check "TR9 Permit.ask: each kind throws its effect's refusal for an unrecorded folder"
+      refused said
+    let mut agrees := true
+    for (e, eff) in permitKinds do
+      let t ← Ideil.Project.Trust.decide e tFile
+      let u ← Ideil.Project.Trust.decide e uFile
+      agrees := agrees && (match t with | .ok s => s == tFile.toString | .error _ => false) &&
+        (match u with | .error why => why == Trust.refusal eff | .ok _ => false)
+    check "TR9 Trust.decide: ok for the recorded folder, the refusal for the other" agrees ""
+    let again ← try
+        Ideil.Rt.Permit.installTrustDecision fun _ p => pure (.ok p.toString)
+        pure ""
+      catch ex => pure (toString ex)
+    check "TR9 installTrustDecision: a second decision is refused" (again.contains "already") again
+    check "TR9 Permit.ask after the refused second decision: the unrecorded folder is still refused"
+      ((← askRefusal .engine uFile) == some (Trust.refusal .engine)) ""
+  withMode .off do
+    let mut allowed := true
+    for (e, _) in permitKinds do
+      allowed := allowed && (← askRefusal e uFile).isNone
+    check "TR9 Permit.ask with trust off: each kind is given for any folder" allowed ""
+
 /-- Every check of the module. -/
 def run (check : Check) : IO Unit := do
   predicate check
@@ -399,5 +463,6 @@ def run (check : Check) : IO Unit := do
   gitJobs check
   bridge check
   suites check
+  permits check
 
 end LeanTests.WorkspaceTrust

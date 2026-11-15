@@ -316,9 +316,27 @@ def store (check : Check) : IO Unit := withTempDir fun tmp => do
     s!"{repr ok}"
   discard <| runJobs f #[.io .stopSite]
 
+/-- The body names what runs after **Trust**: the three `afterTrust` lines follow the line about
+the authors, in order, for a folder subject and for a file subject, and no line but a subject's
+is longer than the dialog fits (58 characters). -/
+def afterTrustLines (check : Check) : IO Unit := do
+  let authors := "Trust it only if you trust the authors."
+  let folder := lakeSubject "/w/proj"
+  let file : TrustSubject := { path := "/w/proj/A.lean", kind := .file, level := .restricted }
+  for (what, ts) in [("a folder", #[folder]), ("a file", #[file])] do
+    let b := TrustPrompt.body ts
+    let i := (b.findIdx? (· == authors)).getD b.size
+    check s!"TR7 the prompt's body for {what}: the three lines of what runs after Trust, in order"
+      (TrustPrompt.afterTrust.size == 3 && b.extract (i + 1) (i + 4) == TrustPrompt.afterTrust &&
+        TrustPrompt.afterTrust[0]!.startsWith "After Trust") s!"{b}"
+    let long := b.filter fun l => !l.startsWith "  " && l.length > 58
+    check s!"TR7 the prompt's body for {what}: no line but a subject's is over 58 characters"
+      long.isEmpty s!"{long}"
+
 /-- Every check of the module. -/
 def run (check : Check) : IO Unit := do
   model check
+  afterTrustLines check
   reducer check
   pixels check
   site check
