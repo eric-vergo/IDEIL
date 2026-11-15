@@ -267,3 +267,41 @@ batch's.
 | 127 | M6 "Go to File Enter to its text" timed from the picker's opening | the brief | fixed in this batch | from a `probe file` step right before Enter: 92.6 ms against VS Code's 113 ms (hidden, load 3.5) |
 | 128 | The terminal UI's mouse path to the panel's tabs with the status bar hidden | the brief | fixed in this batch | a right press on the panel header lists the tabs (scenario 149) |
 | 129 | `Indent.backspace`, `insertNewline`, `newlineIndent` build the line's character list | overseer (review) | fixed in this batch (in part) | Backspace reads a slice through the hint (`backspace_def`); Enter open (see Open) |
+
+## Run
+
+- `bash scripts/qa.sh --quick` on the branch with main `464c1244` merged (load 4-9): every suite ok (unit 1,085;
+  the stub suite's four shards 2,269 + 2,060 + 1,545 + 329, timing 81; terminal suite; engine 683; fuzz;
+  auto-blueprint 54); the generated pages and two documentation lines failed (the proofs chapter, the API
+  pages, the Non-Lean chapter, a role check that names the buffer's fields, a FEATURES row committed during the
+  run). All regenerated or fixed, then the batch gate.
+- `bash scripts/batch-gate.sh --id R8-I6 --targets "ideil ideil-gui ideil-test ideil-gui-test ideil-engine-test
+  ideil-fuzz ideil-product ideil-gui-product" --units BufferSplit.run,LongLine.run,LongLine.timing,UndoSteps.run,
+  SymbolTiming.run,ThCheck.run,ThBudget.timing,GlyphWarm.run --proofs --frames --manual --test
+  live_present_check --test gui-regress --test "parity.sh --selftest" --test` (scenarios 149, 148, QA1-01,
+  QA1-05): every step ok but `api` and `docs-coverage`; after `api-coverage.sh --update` and the coverage line,
+  `batch-gate.sh --id R8-I6 --no-build`: BATCH GATE PASS. Not run there (qa.sh --quick stages, run above):
+  auto-blueprint crashdump dmg-build engine-unit fuzz gui-<k> gui-timing provenance pty unit unit-timing.
+- The review's differential editor test (`/tmp/r8-rva-report/RvaDiff.lean`) on the final buffer code: 160 runs of
+  500 steps, 0 failures (and 480 runs of 500 on the first version of the hint).
+- `tests/gui/flicker_check.sh .lake/build/bin/ideil-gui` on the display under the GUI lock, after main was merged:
+  `flicker: PASS (25 drags, 2180 frames, 0 affected; control 2 of 2 drags affected)`.
+- `tests/gui/live_present_check.sh` hidden: PASS (layer, swap, zoom).
+- `scripts/parity.sh --only feel,launch` hidden (load 4.5-7.6; indicative until a quiet machine): every row passes;
+  M1 121.8 / 120.8 live frames a second, 100 % one refresh apart; M3 keys p95 6.06 ms, median 4.83 ms; M4 launch
+  316.5 ms. `--only big` (load 3.5): M6 open 92.6 ms against VS Code's 113; key work p95 5.55 ms; the
+  declarations row at the file's start p95 8.58 ms (median 5.82), a miss reported as before.
+- A 120 Hz display (8.3 ms a frame): a live frame's whole time with the theme designer is 7.2 ms median / 8.2 ms
+  p95 at 2540 x 1374 points (at the edge), inside at 1500 x 894 (5.3 / 6.0 ms); a Lean file 4.3 / 4.9 ms at
+  2540 x 1374.
+
+## Not run
+
+`bash scripts/qa.sh` (full), `accept.sh`, the GUI smoke suite, `parity.sh --rok` (no project run), a quiet-machine
+run of the timing rows, the real app by hand.
+
+## Defaults taken, pending the owner's review
+
+- Project TeX macros were not built (see Open).
+- The test switch for crash ports covers IDEiL's own children only (question 6).
+- TH18's failures above load 8 are reported not comparable.
