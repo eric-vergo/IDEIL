@@ -106,6 +106,12 @@ preview lays formulas out with it. A git dependency at a pinned revision of its 
 Lake clones it into `.lake/packages/leantex` once, and builds with no network after that. -/
 require leantex from git "https://github.com/eric-vergo/LeAnTeX.git" @ "45cae009ea2be14dc9c0fc850005dfcaebd70db4"
 
+/-- PILean, the image library in pure Lean (Pillow's role): `ideil-art` draws IDEiL's own pictures
+with it at build time (the app icon, the Welcome mark, the disk-image background, the file icons);
+no IDEiL executable links it. A git dependency at a pinned revision of its repository; Lake clones
+it into `.lake/packages/pilean` once, and builds with no network after that. -/
+require pilean from git "https://github.com/eric-vergo/PILean.git" @ "372f5dee5aecc68ab9ae2c70d7618a33dc0a5a42"
+
 /-! ## C and Objective-C objects -/
 
 /-- The raylib installation the GUI compiles and links against: `$RAYLIB_PREFIX`, else Homebrew's
@@ -708,6 +714,43 @@ a docstring, per module, read from the built environment. Not a default target. 
 lean_exe «ideil-doc-check» where
   root := `LeanTests.DocCheck
   supportInterpreter := true
+
+/-! ## Build-time art
+
+IDEiL's pictures are Lean values drawn by PILean when the app is built
+(`docs/decisions/R8-X8-art.md`): `ideil-art` writes the macOS iconset, the disk-image background
+and the comparison sheets on request (`scripts/bundle-app.sh`, `scripts/dmg-build.sh`), and the two
+targets below draw what a build from source shows into `.lake/build/art/`. -/
+
+/-- The drawing of IDEiL's pictures (`IdeilArt/`): a build tool over PILean, never linked into the
+app. -/
+lean_lib IdeilArt where
+  globs := #[.submodules `IdeilArt]
+  leanOptions := #[⟨`linter.missingDocs, true⟩]
+
+/-- Draws IDEiL's pictures (`ideil-art --help`). -/
+lean_exe «ideil-art» where
+  root := `IdeilArt.Main
+  leanOptions := #[⟨`linter.missingDocs, true⟩]
+
+/-- `.lake/build/art/<file>`, drawn by `ideil-art <cmd> <path>` and drawn again when the program
+changes. -/
+def artFile (pkg : Package) (file cmd : String) : FetchM (Job System.FilePath) := do
+  let some exe := pkg.findLeanExe? `«ideil-art» | error "no `ideil-art` executable"
+  let bin ← exe.exe.fetch
+  let out := pkg.buildDir / "art" / file
+  buildFileAfterDep out bin fun bin => do
+    IO.FS.createDirAll (pkg.buildDir / "art")
+    proc { cmd := bin.toString, args := #[cmd, out.toString] }
+
+/-- The Welcome page's mark (`.lake/build/art/logo.png`, `IdeilGui.Raylib.logoPath`), also the
+manual's logo. -/
+@[default_target]
+target «ideil-art-logo» pkg : System.FilePath := artFile pkg "logo.png" "logo"
+
+/-- The drawn file icons (`.lake/build/art/file-icons.bin`, `IdeilGui.FileIconStore`). -/
+@[default_target]
+target «ideil-art-icons» pkg : System.FilePath := artFile pkg "file-icons.bin" "icons"
 
 /-! ## Test modules
 
