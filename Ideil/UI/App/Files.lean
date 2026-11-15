@@ -156,7 +156,8 @@ def manifestLevels : Nat := 8
 
 /-- The source record `src` of the image `path` with the verdict of the first `manifest.json` in
 its folder or the `manifestLevels` folders above, never above the workspace folder `root` when the
-image is inside it (a folder's image never reads a file outside that folder): the image's SHA-256 against the manifest's line
+image is inside it (a folder's image never reads a file outside that folder): the image's SHA-256
+against the manifest's line
 for its path relative to that folder (`ImageSource.manifestVerdict`). The image and the manifest
 are read only as regular files (no symbolic link) of at most `ImageSource.maxInput` and 16 MiB.
 `live` is asked before each folder and before the hash: once it says `false` (the tab closed) the

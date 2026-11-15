@@ -150,7 +150,8 @@ understood, in the order the files are read; a definition with an optional argum
 left out, as on the site. A later definition of a name replaces an earlier one. A macro takes the
 arguments it declares, also those its body does not use (`\newcommand{\first}[2]{#1}` draws
 `\first{a}{b}` as `a`). `\let\A\B` gives `\A` the meaning `\B` has at that point, so the
-leanblueprint template's pair `\let\oldmathbb\mathbb` and `\let\mathbb\oldmathbb` leaves `\mathbb` as
+leanblueprint template's pair `\let\oldmathbb\mathbb` and `\let\mathbb\oldmathbb` leaves `\mathbb`
+as
 it was; a definition whose body is only its own name is ignored. One case differs from the site:
 when a project lets a name stand for a KaTeX command and then redefines that command
 (`\let\oldbb\mathbb` followed by `\renewcommand{\mathbb}…`), the editor cannot reach KaTeX's own

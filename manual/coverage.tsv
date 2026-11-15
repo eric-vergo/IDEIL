@@ -696,3 +696,9 @@ pending	A right press on the terminal editor's panel header	tui-differences
 pending	With the status bar hidden a Lean tab never shows all good for what the bar would qualify	status-bar
 pending	Mathematics in Lean is pinned to one commit	library
 pending	A project's own TeX macros in the formulas	math-macros
+pending	Each Lean tab shows exactly what the engine reported of that file	status-bar
+pending	Smart case: a lowercase letter that folds	find-bar
+pending	Project TeX macros read as TeX reads them	math-macros
+pending	Restricted mode on a hostile project	guide-hostile-projects
+pending	Verify This Build names the groups it could not check	verify-this-build
+pending	The Comparator's match needs a Challenge without errors	comparator

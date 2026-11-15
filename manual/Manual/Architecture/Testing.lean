@@ -392,8 +392,9 @@ tag := "arch-testing-gates"
   {name}`Ideil.Rt.IO.readControl`), with its reason, and fails on a new one.
   {file}`scripts/spawn-check.py` names every place that starts a process with its kind (a primitive,
   IDEiL's own program on its own files, the user's own action, or one behind a trust check) and, for
-  each one behind a trust check, the declarations that hold the check and a word they must still hold
-  ({name}`Ideil.UI.EngineBridge.engineGate`, `allowed`, `permits`); a new start, or a check that is
+  each one behind a trust check, the declarations that hold the check and a word they must still
+  hold
+  (`engineGate`, `allowed`, `permits`); a new start, or a check that is
   gone, fails it ({ref "guide-hostile-projects"}[Opening Projects You Did Not Write]).
   {file}`scripts/gui-flow-check.py` keeps the scripted GUI flows honest from their text:
   no step aims at a window position (a named target, with an offset if needed), a flow that acts has

@@ -35,7 +35,8 @@ tag := "blueprint-open"
 %%%
 
 {cmd}[Blueprint: Open] ({menu}[Blueprint ▸ Open], or the Blueprint button of the activity bar, or a
-click on the status bar's `▤ blueprint` when the bar is shown) shows the project's blueprint in a web tab:
+click on the status bar's `▤ blueprint` when the bar is shown) shows the project's blueprint in a
+web tab:
 
 * if the site has been built and is up to date, it opens at once, without running Lake or
   `vbp` at all;

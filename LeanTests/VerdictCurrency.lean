@@ -82,7 +82,8 @@ def qaCase (check : Check) : IO Unit := do
 /-- 2. Out-of-date reports. -/
 def staleCases (check : Check) : IO Unit := do
   let a := base.docs[0]!.doc.path
-  let s := base.applyEngineUpdate (report a (some .ready) (some .inline) (some .accepted) (some #[]))
+  let s := base.applyEngineUpdate
+    (report a (some .ready) (some .inline) (some .accepted) (some #[]))
   check "verdicts: a clean, accepted file passes" (s.tabCheck? 0 == some .passed) ""
   -- the active tab edited: the report is of the text before
   let e := s.modifyDoc fun d => { d with editGen := d.editGen + 1 }

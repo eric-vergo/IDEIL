@@ -323,7 +323,8 @@ def run (check : Check) : IO Unit := do
     (((render { e1 with sorries := { e1.sorries with scanned := true, pending := false } } 140
       40).rowText
       (l1.panel.y + 2)).splitOn "No sorry in the project").length > 1) ""
-  check "B5 drawn: before a scan answered, or while one runs, it says it is scanning, not \"No sorry\""
+  check "B5 drawn: before a scan answered, or while one runs, it says it is scanning, \
+      not \"No sorry\""
     ((((render { e1 with sorries := { e1.sorries with scanned := false } } 140 40).rowText
       (l1.panel.y + 2)).splitOn "Scanning the project").length > 1 &&
      (((render { e1 with sorries := { e1.sorries with scanned := true, pending := true } } 140

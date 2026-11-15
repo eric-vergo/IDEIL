@@ -10,10 +10,10 @@ Seat O1, worktree `/Users/eric/Github/IDEIL-wt-r8-fxqa8`, branch `wt-r8-fxqa8`, 
 | A1 R8-QAR8-01 verdicts per document, every positive display | done on the branch; table below |
 | A2 R8-QAR8-02 project TeX macros (`\let`, own name, argument count) | done; PNT copy: 6,899 formulas, 6 rejected with the macros, 107 without |
 | A3 R8-QAR8-03 smart case and lowercase letters that fold | done |
-| A4 R8-QAR8-04 the guide with the status bar hidden | pending |
+| A4 R8-QAR8-04 the guide with the status bar hidden | done |
 | A5 `mac-drive.sh` explicit pid | done; selftest PASS |
-| B trust audit: fixture, spawn gate, fixes, guide page | in progress |
-| Gate, merge, landing | pending |
+| B trust audit: fixture, spawn gate, fixes, guide page | done; table below |
+| Gate, merge, landing | main `c1165bb1` merged; gate running |
 
 ## A1: every place that shows a positive verdict
 
@@ -50,3 +50,43 @@ generated engine states, the bridge's restore, the gutter), `LeanTests/TabCheckS
    given; a file that turns the kernel check off for some declarations (`debug.skipKernelTC`) is caught only by
    the verified re-check, which is on by default.
 3. Gutter marks of declarations below an edit disappear until the next statuses arrive, rather than stay.
+
+## B: the trust audit
+
+The fixture `tests/gui/hostile-project.sh`; the flow `tests/gui/t1b.sh hostile` (flows `tr_hostile_restricted`,
+`tr_hostile_restore`, `tr_hostile_trusted`). Detectors: markers under the fixture's `marks/`; FIFOs outside whose
+waiting writers record any open; outside regular files whose access time is set to 2020 (a read moves it); logging
+stubs for `git`, `lake`, `lean`, `elan` first on `PATH`; the app's descendants sampled every 50 ms; the terminal
+shell's `PATH`. On the binary built before this batch's reader fixes the flow fails, naming
+`outside/lib/Far.ilean`, `outside/pkg/…/Evil.ilean`, `outside/rules` and the `manifest.json` above the project as
+read; on the branch it passes.
+
+| Path | Restricted result | How shown |
+|---|---|---|
+| Lakefile (open, `setup-file`, `lake env`) | not elaborated | no `lakefile` marker, no lake process, no stub call; `spawn-check` (`createEngine` holds `engineGate`) |
+| The engine (`#eval`, `run_cmd`, `initialize`), Restart Engine | nothing elaborated | no marker, no worker process; tab "Restricted mode" |
+| `lean-toolchain` naming another toolchain (`sub/`) | never run, elan not asked | no `lean`/`lake`/`elan` stub call |
+| git (status, monitor, filters, text converter, hooks), Git Refresh | git never runs | no `git` stub call, no marker |
+| Lake plugins, `--plugin` / `--dynlib`, the shared-runtime worker | behind the engine gate | no worker process; `spawn-check`; a compiled plugin not exercised end to end |
+| Hand build (Build Project) | refused, "Lake builds are off" | flow expect; no lake process |
+| Automatic builds (blueprint rebuild on save) | need a served site, which restricted mode refuses | `spawn-check` (`onBlueprint` holds `allowed`) |
+| Blueprint Build, the bundled generator, auto-blueprint extraction | refused with the prompt | flow; no process; `spawn-check` (`CodeSite.generate`, `AutoBlueprint.run` hold `permits`) |
+| Create from Code | refused with the prompt | flow |
+| Project TeX macros (`\input` of outside paths, links to a file and a FIFO) | not read | Markdown preview opened; FIFO not opened; outside files' access times unchanged |
+| Image source reader and manifest hash; figures | the image read; its manifest link to a FIFO refused unopened; the manifest above the folder not read (fixed) | FIFO detector; access time; `ImageSource` units |
+| Find in Files | links out not followed | access times of `Secret.lean`, the linked folder's file unchanged; FIFO in the linked folder not opened |
+| Go to Symbol in Workspace | linked packages and library folder skipped (fixed) | access times of the `.ilean` files; `HostileFolder` |
+| Quick Open's ignore rules | a linked `.gitignore` not followed (fixed) | access time of `outside/rules`; `HostileFolder` |
+| Terminal panel | the user's shell starts; its `PATH` holds nothing of the folder; trusted `PATH` needs the Lake workspace trusted (hardened) | the shell hook's recorded `PATH`; `TermToolchain` |
+| Session restore, crash recovery (hot exit) | the unsaved change restored from IDEiL's recovery folder; no copy in the folder; nothing runs | `tr_hostile_restore`; no `*ideil-recover*` in the project |
+| Open Recent | restricted, nothing runs | `tr_hostile_restore` |
+| Files named like options | nothing runs (restricted); trusted: no marker from git | flow |
+| Library Get/Update | IDEiL's catalogue into its own Library folder; not reachable from the folder | `spawn-check` (`own`); not exercised end to end |
+| After Trust | ran: the lakefile, Lake's `post_update` (its first resolve of the project), the file's `run_cmd` and `#eval`; not run: git's monitor, filters, text converter and hooks, the lakefile's `script`, the file's `initialize` | `tr_hostile_trusted` |
+
+Hardening with it: the engine is asked about the document it is handed; `ps`, `pgrep`, `sysctl` by full path;
+`scripts/spawn-check.py` (stage `spawn` in the batch gate and `qa.sh --quick`).
+
+Left as they are, noted: the bounded reads of ancestors' lakefiles, manifests and `lean-toolchain` that the trust
+decision itself makes; `Supervised.findWorker`'s fallback to `PATH` when no worker is beside the app; Lake runs
+between `createEngine`'s gate and the worker's own gate (a trust change in that window).

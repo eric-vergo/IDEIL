@@ -28,7 +28,8 @@ declarations' kernel verdicts (`UIDeclStatus.kernel`). A tab whose text changed 
 report is `checking` while it is the active one (its engine has the new text) and `outdated`
 otherwise; a tab nothing was reported for shows only the errors or warnings its diagnostics name,
 else nothing. The engine-wide items (`State.engineRun`,
-`kernelRun`, `checkRun`) are the status bar's, never a tab's. `TabCheck.mark` is the terminal's text for it, `State.tabChecksShown` whether tabs show it.
+`kernelRun`, `checkRun`) are the status bar's, never a tab's. `TabCheck.mark` is the terminal's text
+for it, `State.tabChecksShown` whether tabs show it.
 -/
 
 namespace Ideil.UI
@@ -106,7 +107,8 @@ def describe : TabCheck → String
   | .stopped => "Not checked: its engine stopped (Lean: Restart Engine)"
   | .checking (some l) => s!"Checking… (line {l})"
   | .checking none => "Checking…"
-  | .outdated => "Changed since its last check: not checked yet (it is checked when its tab is shown)"
+  | .outdated =>
+    "Changed since its last check: not checked yet (it is checked when its tab is shown)"
   | .errors e w =>
     s!"{e} error{if e == 1 then "" else "s"}, {w} warning{if w == 1 then "" else "s"}"
   | .kernelRejected why => s!"Rejected by the kernel: {why}"
@@ -207,8 +209,10 @@ def kernelOf (gen : Nat) (k? : Option (KernelRun × Nat)) (c? : Option (CheckRun
       | _ => false }
 
 /-- The check state of the tab of document `i` (`none`: not a Lean file the engine checks, or
-nothing known yet, when its diagnostics name no problem; a read-only text file of any language is `readOnly`), from what the engine
-reported of that document (`EditorDoc.verdict`): its engine item (none, restricted, stopped, busy, ready), its progress
+nothing known yet, when its diagnostics name no problem; a read-only text file of any language is
+`readOnly`), from what the engine
+reported of that document (`EditorDoc.verdict`): its engine item (none, restricted, stopped, busy,
+ready), its progress
 line, its diagnostics and what the kernel says (`kernelOf`). The engine's `ready` counts only for
 the text generation it was reported at: a changed text is `checking` on the active tab, whose
 engine has it, and `outdated` on another. -/

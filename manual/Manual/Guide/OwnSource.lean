@@ -36,7 +36,8 @@ tag := "own-source-links"
 
 The file opens *read-only*: it is the code this copy of IDEiL was built from, not a project of
 yours, so it cannot be changed by accident: its tab shows a lock, whose hover says "Read-only:
-IDEiL source", and the status bar, when it is shown, says `[read-only: IDEiL source]`. Copy from it, search it ({kbd}[Cmd-F]) and follow its outline as in
+IDEiL source", and the status bar, when it is shown, says `[read-only: IDEiL source]`. Copy from it,
+search it ({kbd}[Cmd-F]) and follow its outline as in
 any other tab. The Lean engine does not run on these tabs (as on every read-only tab), so they
 show no goals or hovers.
 

@@ -95,8 +95,8 @@ def tabStates (check : Check) : IO Unit := do
   let withLabel (l : String) (ds : Array Diag := #[]) : State :=
     -- through the reducer, which keeps the items with the active document (`EditorDoc.verdict`)
     ((base.applyEngineUpdate
-      { engineLabel := some l, engineRun := some (runOf l), kernelRun := some .inline }).setDiagnostics
-        ds)
+      { engineLabel := some l, engineRun := some (runOf l), kernelRun := some .inline }
+      ).setDiagnostics ds)
   let st (s : State) (i : Nat := 0) : Option TabCheck := s.tabCheck? i
   check "tab check: the active tab from the engine item and its diagnostics"
     (st (withLabel "engine: - (restricted)") == some .restricted &&

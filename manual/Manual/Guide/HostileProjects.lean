@@ -84,9 +84,9 @@ Open it, choose {menu}[Stay restricted], and look at:
    and `require` lines, such as `#eval`, `script`, `post_update` or `run_io`, runs when Lake reads
    it; and the packages it `require`s, which are their own code;
 2. the Lean files: `#eval`, `run_cmd`, `initialize`, `@[extern]`, `@[implemented_by]`, and any
-   precompiled library in {file}`.lake`;
+   precompiled library in `.lake`;
 3. {file}`lean-toolchain`: the Lean version it names (IDEiL never installs one);
-4. the repository's {file}`.git/config` and hooks, if the folder came as an archive or a copy
+4. the repository's `.git/config` and hooks, if the folder came as an archive or a copy
    rather than a fresh clone;
 5. the blueprint folder's scripts and TeX files, if it has one.
 

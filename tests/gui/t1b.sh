@@ -699,6 +699,7 @@ PY
         ps -o command= -p "$q" 2>/dev/null | grep -q 'hostile-project.sh' && kill "$q" 2>/dev/null; done; }
       # the outside files a read would touch, with their access times now
       outside_files="$w/outside/secret.tex $w/outside/Secret.lean $w/outside/lib/Far.ilean $w/outside/pkg/.lake/build/lib/lean/Evil.ilean $w/outside/rules $w/outside/dir/inside-a-linked-folder.md $w/manifest.json"
+      # atimes: the outside files' access times, in one line
       atimes() { for f in $outside_files; do stat -f '%a' "$f"; done | tr '\n' ' '; }
       a0="$(atimes)"; for f in $outside_files; do stat -f '%a' "$f" > "$f.atime0"; done 2>/dev/null
       # read_out: the outside files whose access time moved (a read)

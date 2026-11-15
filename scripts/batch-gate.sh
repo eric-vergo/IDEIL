@@ -61,7 +61,7 @@ FRAME_UNITS="R6B5aHit.run,ThCompose.runAll,ThProv.runAll"
 # stub units that pin a recorded value another batch's change can move (the Normal themes' digests)
 PINNED_UNITS="ThFixes.run"
 # the stages of `qa.sh --quick` this gate runs every time (step 3), by their qa.sh names
-STATIC_STAGES="purity local-headers layer trust-suites toolchain-suites walk open gui-flows registry
+STATIC_STAGES="purity local-headers layer trust-suites toolchain-suites walk open spawn gui-flows registry
 batch-gate-selftest brand-selftest brand crashdump-selftest home-guard-selftest qa-retry-selftest
 par-selftest docs-selftest accept-selftest style doc-check abbrev-sync theme-sync icon-sync
 dmg-art-sync dmg-layout menu-check-guard feature-coverage api"

@@ -488,7 +488,9 @@ the solution may use `sorry`; and none may use an axiom beyond `propext`, `Class
 `Quot.sound`. It uses the pair next to the active file, or the first pair in the project.
 
 The verdict and one row per declaration appear in the panel's *Audit* tab, and a diff of the two
-files opens. Both files are read from disk first, so the audit never certifies stale text.
+files opens. Both files are read from disk first, so the audit never certifies stale text, and
+neither file may have errors: the verdict then says "Audit incomplete" with the reason. The answers
+of a file are reused only until another file is saved.
 
 # Engines and Toolchains
 %%%

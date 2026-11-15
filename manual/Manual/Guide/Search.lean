@@ -81,9 +81,10 @@ and a command in the {menu}[Edit] menu:
   * {kbd}[Alt-C]
   * three states: *smart* (the default: a query with a capital letter matches case exactly, one
     without ignores case), *on* (always exact), *off* (always ignore case). A capital is a letter
-    that has case for the search: any character Unicode's simple case folding changes (ASCII, Latin,
-    Greek, Cyrillic, Armenian, Georgian and fullwidth capitals, and more); see below for the
-    letters that have no case
+    that has case for the search: a character Unicode's simple case folding changes that is not a
+    lowercase letter (ASCII, Latin, Greek, Cyrillic, Armenian, Georgian and fullwidth capitals, and
+    more; final sigma `ς`, long s `ſ` and the Greek symbol variants such as `ϕ` are lowercase); see
+    below for the letters that have no case
 * * `ab` Whole Word
   * {kbd}[Cmd-Option-W]
   * {kbd}[Alt-W]
@@ -156,7 +157,8 @@ and the reason in place of the count, and matches nothing.
 
 Ignoring case uses Unicode's simple case folding (`α` matches `Α`, `д` matches `Д`, `ａ` matches
 `Ａ`; the Kelvin sign `K` matches `k`), and only characters it changes have case: only their
-capitals make a smart-case query exact, in the find bar, Find in Files and Replace in Files, with
+capitals make a smart-case query exact (a lowercase letter that folds, such as `ς` or `ſ`, does
+not: `σίσυφος` finds `ΣΊΣΥΦΟΣ` and `Σίσυφος`, as in VS Code's search), in the find bar, Find in Files and Replace in Files, with
 or without `.*`. Folding keeps one character for one, as VS Code's does: `ß` and `ẞ` match each
 other but `ss` does not match `ß`; `I` folds to `i` and the Turkish `İ` and `ı` match only
 themselves; the mathematical letters (`𝔸`, `ℝ`) have no case and always match exactly. Whole

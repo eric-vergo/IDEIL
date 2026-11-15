@@ -132,7 +132,8 @@ the checker's verdict, the lean4lean replay and its errors, each kept only when 
 text of that moment), moved to op epoch `epoch`, the epoch of the switch that showed the document
 again, when its kept engine still holds that text (`sameText`: nothing was sent on the return);
 else `cur` without the replay's and re-check's verdict labels (`KernelRun.isVerdict`,
-`CheckRun.isVerdict`), which then describe another version. The declaration statuses asked for after the return then merge them, so a
+`CheckRun.isVerdict`), which then describe another version. The declaration statuses asked for after
+the return then merge them, so a
 return shows the kernel marks the document had, without a new check. -/
 def restoreKernel (cur snap : Local) (epoch : Nat) (sameText : Bool) : Local :=
   -- a replay's or re-check's verdict label comes back only with the result it names (kept by

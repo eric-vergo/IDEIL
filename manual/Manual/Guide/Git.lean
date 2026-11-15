@@ -15,7 +15,8 @@ htmlSplit := .never
 %%%
 
 When the folder is a git repository, IDEiL shows what changed since the last commit: in the
-Explorer, in the editor's gutter and in the status bar when it is shown, and it offers the everyday git commands
+Explorer, in the editor's gutter and in the status bar when it is shown, and it offers the everyday
+git commands
 and side-by-side diffs. It runs your `git` in the background, never while you type, and without
 taking git's index lock, so a `git` command of your own in the terminal is never blocked. Without
 git, or outside a repository, these features stay out of the way.
