@@ -264,6 +264,19 @@ def gutter (check : Check) : IO Unit := do
     ((Chrome.declMark e 0).isSome && (Chrome.declMark e 2).isNone)
     s!"{e.cur.declFresh} {(Chrome.declMark e 2).isSome}"
 
+/-- 6. The empty Problems tab never reads as "checked and clean" while open Lean files are not. -/
+def problemsText (check : Check) : IO Unit := do
+  -- the Markdown file as opening it makes it (its language from its name)
+  let b := { base with docs := base.docs.modify 2 (·.withLang) }
+  check "verdicts: the empty Problems tab counts the open Lean files without a finished check"
+    (b.problemsEmptyText ==
+      "No problems found in the open files or the last build; 2 open Lean files are not checked")
+    b.problemsEmptyText
+  let s := b.applyEngineUpdate (report base.docs[0]!.doc.path (some .ready) (some .inline))
+  let s := s.applyEngineUpdate (report base.docs[1]!.doc.path (some .ready) (some .inline))
+  check "verdicts: with every open Lean file checked it says no problems, plainly"
+    (s.problemsEmptyText == "No problems in the open files or the last build") s.problemsEmptyText
+
 /-- All checks of the unit. -/
 def run (check : Check) : IO Unit := do
   qaCase check
@@ -271,5 +284,6 @@ def run (check : Check) : IO Unit := do
   property check
   bridge check
   gutter check
+  problemsText check
 
 end LeanTests.VerdictCurrency

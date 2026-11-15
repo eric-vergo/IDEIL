@@ -240,21 +240,16 @@ def tabCheck? (s : State) (i : Nat) : Option TabCheck := do
     if eg != gen then return (if active then .checking none else .outdated)
     checkOf d.diagnostics (kernelOf gen v.kernel v.check d.declStatus)
 
-/-- How many open Lean files of the focused group have no current report of a finished check
-(`tabCheck?` neither `passed`, `warnings`, `errors` nor a kernel's state): restricted, stopped,
-checking, changed since, or never reported. Linear in the number of tabs. -/
+/-- How many open Lean files (both editor groups) have no report of a finished check of their
+current text: their kept engine item is not `ready` at their `EditorDoc.editGen` (restricted,
+stopped, checking, the engine off, changed since, or never reported), or they are still being
+checked. Linear in the number of tabs. -/
 def uncheckedOpen (s : State) : Nat :=
-  (List.range s.docs.size).foldl (init := 0) fun n i =>
-    match s.docs[i]? with
-    | some d =>
-      if d.kind != .text || d.readOnly || !d.lang.hasEngine then n else
-      match s.tabCheck? i with
-      | some .passed | some (.warnings _) | some (.errors ..) | some (.kernelRejected _)
-      | some .kernelPending | some (.kernelNone _) =>
-        -- errors or warnings from diagnostics without a report are no finished check
-        if d.verdict.engine.isNone then n + 1 else n
+  s.allDocs.foldl (init := 0) fun n d =>
+    if d.kind != .text || d.readOnly || !d.lang.hasEngine then n
+    else match d.verdict.engine with
+      | some (.ready, g) => if g == d.editGen && d.progressLine.isNone then n else n + 1
       | _ => n + 1
-    | none => n
 
 /-- What the Problems tab says while it has no row: none were found, and, when some open Lean
 files have no finished check of their current text (`uncheckedOpen`), how many, so an empty list
@@ -263,7 +258,7 @@ def problemsEmptyText (s : State) : String :=
   let n := s.uncheckedOpen
   if n == 0 then "No problems in the open files or the last build"
   else s!"No problems found in the open files or the last build; {n} open Lean \
-    file{if n == 1 then " is" else "s are"} not checked (yet)"
+    file{if n == 1 then " is" else "s are"} not checked"
 
 /-- The check state the tab of document `i` shows: `tabCheck?` while `tabChecksShown`. -/
 def tabCheckShown? (s : State) (i : Nat) : Option TabCheck :=
