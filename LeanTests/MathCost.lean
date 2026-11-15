@@ -20,7 +20,8 @@ every place a formula is drawn and check the bounds:
    returns, the store stays within its caps, and the counts are the ones the C store's own
    `put` gave on the same scenarios. The real C store runs the same scenarios in the GUI flow
    `math_masks` (`scripts/gui-smoke.sh`). A frame after an eviction fills the masks it draws
-   again (`Render.masksShown`).
+   again, and so does the first frame on a backend made after another one drew the same masks
+   (`Render.masksShown`).
 2. **masks**: `\sqrt{\hspace{100000em}}` and `\left(\rule{1pt}{100000em}\right)` give masks within
    `TexMath.maskMaxPx` (LeAnTeX's `maxSize`); a formula wider, higher or with more items than the
    limits is rejected with a reason; a mask larger than `maskClipPx` is cut to what is shown
@@ -153,6 +154,14 @@ private def shownChecks (check : Check) : IO Unit := do
   check "shown: after an eviction, the next frame fills the mask it draws again"
     (key.isSome && gone && log2.any fun l => l.startsWith "mem put" && has l (key.getD "?"))
     s!"{key} {gone} {log2.filter (·.startsWith "mem")}"
+  -- a backend made afterwards in the same process holds none of those masks: its first frame of
+  -- the same file stores them, whatever the last backend drew
+  let (r2, b2) ← V3Chrome.pxShell 1200 800
+  let some _ ← step b2 {} { st } | check "shown: shell step 3" false ""; return
+  let log3 ← Stub.take r2
+  check "shown: the first frame on a new backend fills the masks the last backend drew"
+    (log3.any fun l => l.startsWith "mem put" && has l (key.getD "?"))
+    s!"{key} {log3.filter (·.startsWith "mem")}"
 
 /-! ## 2. Masks bounded -/
 
