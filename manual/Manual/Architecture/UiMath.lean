@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import VersoManual
 import Manual.Meta
+import IdeilGui.Backend
 import Ideil.UI.App
 
 open Verso.Genre Manual
@@ -146,9 +147,9 @@ longer than {name}`Ideil.UI.TexMath.maxSourceChars` (10,000 characters) or macro
 {name}`Ideil.UI.TexMath.maxTokens` (20,000 tokens, `Settings.maxTokens`) is rejected; so is a layout
 wider or higher than {name}`Ideil.UI.TexMath.maxExtentEm` (1,000 em, the lines stacked as
 `stackExtent` stacks them) or with more than {name}`Ideil.UI.TexMath.maxItems` (10,000) items. A
-display formula taller than `State.mathRowsMax` (200) rows is cut there (`cutRows`) in the editor's
-block rows, the Markdown preview and the infoview (`Infoview.Lay.refresh?`; `Infoview.wrapItems` is
-a terminating definition). A hover draws formulas until `PxHover.opsMax` (32,768) operations
+display formula taller than {name Ideil.UI.State.mathRowsMax}`State.mathRowsMax` (200) rows is cut there (`cutRows`) in the editor's
+block rows, the Markdown preview and the infoview ({name Ideil.UI.Infoview.Lay.refresh?}`Infoview.Lay.refresh?`; `Infoview.wrapItems` is
+a terminating definition). A hover draws formulas until {name Ideil.UI.PxHover.opsMax}`PxHover.opsMax` (32,768) operations
 (`formulasShown`, `withinBudget`, `Mark`); the formulas after that show their source.
 
 A formula on screen is either laid out ({name}`Ideil.UI.State.texDrawn?`) or rejected
@@ -205,7 +206,7 @@ hundredths of a point at an em of the editor font's size × 1.21:
   all, each at most `fillSyncPx` (65,536) pixels; a larger one is filled by a background task (at
   most `fillTasksMax` at once) and drawn from the first frame after it; a mask over
   {name}`Ideil.UI.TexMath.maskClipPx` pixels is cut to the part shown
-  ({name}`Ideil.UI.TexMath.fitShown`, called from `PxFrame.formulaOps`, which returns the masks
+  ({name}`Ideil.UI.TexMath.fitShown`, called from {name Ideil.UI.PxFrame.formulaOps}`PxFrame.formulaOps`, which returns the masks
   too), and `Render.frame` says when another frame is wanted because masks are not filled yet.
 
 An item without a colour of its own takes the ink when the frame is placed
@@ -219,7 +220,7 @@ KaTeX has metrics only for its own fonts. A browser lays a character they lack o
 of the fallback font that draws it, and IDEiL does the same
 ({name}`Ideil.UI.TexMath.Advances`): a formula is first laid out with the characters whose advance
 is still unknown, the frame lists them ({name}`Ideil.UI.State.texWants`), the GUI shell measures
-each once in the font that draws it (`Backend.glyphAdvance`, in hundred-thousandths of an em) and
+each once in the font that draws it ({name IdeilGui.Backend.glyphAdvance}`Backend.glyphAdvance`, in hundred-thousandths of an em) and
 {name}`Ideil.UI.State.texMeasured` lays those formulas out again before the frame is drawn. The
 measured advances are kept for the run; the terminal never needs them.
 
@@ -254,7 +255,7 @@ from there: {name}`Ideil.UI.State.mathOverAbove` looks back at most
 block ({name}`Ideil.Term.FormulaDraw.above`, the rows above the first shown one, honoured by
 {name}`Ideil.UI.PxFrame.formulaOrigin`) and cut at the pane, so a block scrolls out row by row and
 a formula taller than the view keeps the pane drawn. The smoke flow `math_scrolled`
-(`tests/gui/math_scrolled_mouse.txt` on `tests/fixtures/math/Scrolled.md`) checks the ink in the
+({file}`tests/gui/math_scrolled_mouse.txt` on {file}`tests/fixtures/math/Scrolled.md`) checks the ink in the
 formula's column after zero to three wheel notches.
 
 The three panes keep their layout across frames, keyed by what it depends on and laid out again only
@@ -301,16 +302,16 @@ The display map is unit-tested on its conversions, the identity property (every 
 runs with the preview on and off), the reveal rule and the rows; the reducer side on laid-out and
 rejected formulas and the caret's vertical moves; the GUI scripts render real formulas and compare
 them with golden images; the probe `math` prints `ready R failed F drawn D` (the formulas laid out
-and rejected, and the ones drawn in the frame). `tests/gui/math_parity.sh` draws formulas of every
+and rejected, and the ones drawn in the frame). {file}`tests/gui/math_parity.sh` draws formulas of every
 path kind at 1x and 2x and compares their pixels with stored shots of KaTeX in a browser
-(`tests/fixtures/math/katex-ref/`; new references need KaTeX 0.19.1 in a browser, so `--regen`
-refuses); `LeanTests/TexBackend.lean` checks the fill, the operations, recolouring and the cost of
-a frame, and `LeanTests/MathEdges.lean` the wide formulas in the panes, the rejected ones, the
+({file}`tests/fixtures/math/katex-ref/`; new references need KaTeX 0.19.1 in a browser, so `--regen`
+refuses); {file}`LeanTests/TexBackend.lean` checks the fill, the operations, recolouring and the cost of
+a frame, and {file}`LeanTests/MathEdges.lean` the wide formulas in the panes, the rejected ones, the
 fallback advances and the operation store (`IDEIL_MATH_EDGES_ONLY=1` runs only it).
-`LeanTests/MathCost.lean` (`IDEIL_MATH_COST_ONLY=1`) checks that a formula costs a bounded amount
+{file}`LeanTests/MathCost.lean` (`IDEIL_MATH_COST_ONLY=1`) checks that a formula costs a bounded amount
 in the editor, the preview, a hover and the infoview and that one too large to draw shows its
 source with the reason, and the smoke flow `math_masks` fills masks in a real window.
-`tests/gui/math_parity.sh` refuses an output folder it did not make (it marks its own with
+{file}`tests/gui/math_parity.sh` refuses an output folder it did not make (it marks its own with
 `.math-parity-out`).
 
 # Modules

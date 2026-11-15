@@ -448,7 +448,7 @@ Buttons, the lit segment of the {menu}[Mode] switch, badges and the quick pick's
 draw their text white or black, whichever reads better, when the theme gives no text colour for
 them.
 
-`IDEIL_THEME` chooses the theme at start: unset, the theme file if there is one; `light` for
+{env}`IDEIL_THEME` chooses the theme at start: unset, the theme file if there is one; `light` for
 Light+; `dark` for the default dark theme; a path for another theme file (read at start, written
 by Save); `off` for the default with no file read or written. In a terminal with fewer colours,
 24-bit colours are mapped to the nearest the terminal has.

@@ -36,7 +36,7 @@ application menu (About, Hide, Quit) and Window menu around them. Once the windo
 sends the C side one line per entry ({name}`IdeilGui.Menu.encode`): the menu, the title, a *key
 spec* and an id — the entry's index, or for a native item the selector AppKit sends to the
 responder chain. A choice is queued by the native side, read by the frame loop and delivered as
-`AppMsg.command`, which the reducer runs as a menu command (closing whatever modal state is open
+{name Ideil.UI.AppMsg.command}`AppMsg.command`, which the reducer runs as a menu command (closing whatever modal state is open
 first).
 
 ```lean (name := guiMenuEx)
@@ -76,12 +76,12 @@ tag := "arch-gui-native-dialogs"
 %%%
 
 *Open Folder* and *Open File* show the native open panel. The reducer asks with a synchronous job,
-`AppJob.pickPath` (the panel blocks on the user anyway), the native side runs it on the main thread,
+{name Ideil.UI.AppJob.pickPath}`AppJob.pickPath` (the panel blocks on the user anyway), the native side runs it on the main thread,
 and the answer — a path, a cancel, or `unsupported` for a backend without dialogs — comes back as
-`AppMsg.pathPicked`; with `unsupported` the reducer shows its own path prompt
+{name Ideil.UI.AppMsg.pathPicked}`AppMsg.pathPicked`; with `unsupported` the reducer shows its own path prompt
 ({ref "arch-ui-workspace-root"}[The Workspace]). Documents sent to the running app (an `open`
 command, a drop on the Dock icon, *Open With*) arrive through the same queue discipline, as
-`AppMsg.openPaths`.
+{name Ideil.UI.AppMsg.openPaths}`AppMsg.openPaths`.
 
 # Web Tabs
 %%%
@@ -89,7 +89,7 @@ tag := "arch-gui-web"
 %%%
 
 A web tab is a `WKWebView` that covers the tab's page rectangle. The reducer keeps the tabs as data
-and lists, in each frame's `Screen.webs`, the rectangle each visible page covers
+and lists, in each frame's {name Ideil.Term.Screen.webs}`Screen.webs`, the rectangle each visible page covers
 ({ref "arch-ui-workspace-tabs"}[Special Tabs]); the views themselves belong to the backend, one per
 tab id, each in a host view placed above the window's GL view. After each presented frame,
 {name}`IdeilGui.webSync` compares the state with what it told the native side last time (a
@@ -113,30 +113,30 @@ there, so an overlay drawn by the editor is never hidden behind a native view. D
 same view, with its page state, into a window of its own, and docking moves it back. Each call is
 one line in the stub's log, so the order above is what the tests pin.
 
-On IDEiL's own sites (`State.webSlim`: the documentation server with the manual and the bundled
-books, a blueprint or a generated site, by `WebSource.of`, or the site the tab was opened on) the
+On IDEiL's own sites ({name Ideil.UI.State.webSlim}`State.webSlim`: the documentation server with the manual and the bundled
+books, a blueprint or a generated site, by {name Ideil.UI.WebSource.of}`WebSource.of`, or the site the tab was opened on) the
 toolbar is the slim row: `◀ ▶ ⟳` and `Lean`, no address, and the tab has no breadcrumbs; Open in
 Browser and Detach are commands of the View menu, the palette and the tab's menu. An external page,
 and an own page whose load failed, have the full toolbar. The full toolbar shows a page of IDEiL's
-own sites by its path in the site (`WebLocation.shown`: the
+own sites by its path in the site ({name Ideil.UI.WebLocation.shown}`WebLocation.shown`: the
 tab remembers the base of the site it was opened on, `http://127.0.0.1:<port>/<token>/`), so the
 server's token never appears there; the tab keeps the real address for history, reload and Open in
 Browser, and any other page shows its whole address. The path and the fragment are shown
-percent-decoded (`WebLocation.forDisplay`), each part raw when its escapes are malformed, are not
+percent-decoded ({name Ideil.UI.WebLocation.forDisplay}`WebLocation.forDisplay`), each part raw when its escapes are malformed, are not
 UTF-8 or would show a control, direction-changing or invisible formatting character (the
 zero-width space and joiners, the word joiner and U+2061 to U+2064, the byte-order mark, the soft
 hyphen); the escapes of `/`, `?`, `#` and `%` stay, so the text names the same page. The status
 messages about these pages (opening, failed loads, the served blueprint, the terminal's viewer)
 go through the same function
-(`State.siteShown`, which knows the served blueprint and every tab's site).
+({name Ideil.UI.State.siteShown}`State.siteShown`, which knows the served blueprint and every tab's site).
 
 The native side reports back as web events — a load finished (with the URL actually shown), the
 page's title, its history (whether back and forward are possible), a load that failed (shown as a
-local error page), a link to another site — which the reducer receives as `AppMsg.webEvent` and
+local error page), a link to another site — which the reducer receives as {name Ideil.UI.AppMsg.webEvent}`AppMsg.webEvent` and
 applies to the tab's data. The host view keeps what the page receives (keys, clicks, scrolls) from
 reaching the editor's view, and routes Cmd keys between the page, the menu bar and IDEiL. Find in a
 page uses WebKit's own find, and scripts that IDEiL writes (the blueprint's stale banner, a reload
-that keeps the scroll position) are run in the page by `AppJob.webTabEval`.
+that keeps the scroll position) are run in the page by {name Ideil.UI.AppJob.webTabEval}`AppJob.webTabEval`.
 
 # Links in the Pages
 %%%
@@ -148,7 +148,7 @@ position) and `ideil:` (a file of the app's own source, from the manual's API pa
 navigation delegate cancels every such navigation and reports it: as a jump when WebKit marks it a
 *link activation* that the *user* initiated (a WebKit that does not answer that question counts
 as "no"), as `blocked` otherwise — a location change, a synthetic click on a link the script made,
-a new window. The decision is Lean's (`WebGate` in `Ideil.UI.WebPolicy`, pure): a jump acts only
+a new window. The decision is Lean's (`WebGate` in {api}`Ideil.UI.WebPolicy`, pure): a jump acts only
 when IDEiL itself recorded a pointer press in that page within the last two seconds, and the press
 is used up by the jump. The press comes from the page's host view, which reports every left press
 that lands in the page (the `focus` event), so WebKit's own judgement is a second check, not the
@@ -158,7 +158,7 @@ GUI's `web <id> click` step sends a press of its own before its click, as a user
 `eval` step is a page script and sends none. The terminal's viewer applies the same gate to the
 jumps it passes on.
 
-The events wait in a queue of 64 in plain C (`c/ideil_gui_webq.c`) until the next frame; what a
+The events wait in a queue of 64 in plain C ({file}`c/ideil_gui_webq.c`) until the next frame; what a
 page can cause in bulk (navigations, links to other sites, refused jumps) takes at most 48 places,
 so a page that floods the queue cannot push out the loads, titles, presses and jumps that keep the
 tab's state true.
@@ -186,7 +186,7 @@ The menu bar's lines, key specs and their round trip through the key map, and `w
 every change of the tabs (opened, switched, covered by an overlay, detached, docked, closed) are
 pinned by the stub suite. The GUI scripts drive web tabs with page actions and queries, including a
 page whose own script tries to follow `lean:` links (every attempt must be reported and none
-followed), and `scripts/mac-menu-check.sh` reads the real menu bar of the bundled app.
+followed), and {file}`scripts/mac-menu-check.sh` reads the real menu bar of the bundled app.
 
 # Modules
 %%%

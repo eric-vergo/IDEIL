@@ -4,6 +4,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import VersoManual
 import Manual.Meta
+import IdeilGui.Loop
+import IdeilGui.Backend
 import Ideil.UI.App
 import Ideil.UI.Scene
 import Ideil.UI.Paint.Pairs
@@ -35,9 +37,9 @@ tag := "arch-ui-themes-record"
 the diagnostics by severity, the tab bar, the status bar, the panel, the pop-ups, the find matches,
 the chrome's backgrounds and borders, …) and a few functions (the style of a token, of a
 diagnostic, of a message). The state holds one theme for every tab and pane
-(`State.theme`), and switching themes replaces it and asks both shells to repaint everything.
+({name Ideil.UI.State.theme}`State.theme`), and switching themes replaces it and asks both shells to repaint everything.
 
-The terminal's default, `Theme.dark`, keeps the terminal's own colours for the editor's text and
+The terminal's default, {name Ideil.UI.Theme.dark}`Theme.dark`, keeps the terminal's own colours for the editor's text and
 background, so IDEiL looks at home in any terminal, and uses the sixteen ANSI colours for the
 diagnostics, which the terminal tests read back as colour names. Colours are written in 24-bit RGB
 where they come from VS Code, and the terminal layer quantises them to what the terminal can show
@@ -95,14 +97,14 @@ token.keyword = #FF0000 bold
 true
 ```
 
-The presets are specs: Dark+ (the terminal's default, *projected* from `Theme.dark`, so that
+The presets are specs: Dark+ (the terminal's default, *projected* from {name Ideil.UI.Theme.dark}`Theme.dark`, so that
 building the record from the preset gives the hand-written record back field for field), its GUI
 variant, a 16-colour theme, Light+, and three built from VS Code's tables — Dark 2026 (the GUI's
 default), Dark Modern and Light 2026 — plus a terminal variant of Dark 2026 that keeps the
 terminal's own editor colours, and IDEiL's own IDEiL Dark and IDEiL Light, derived from a recipe
 ({ref "arch-ui-themes-recipes"}[Rules and Recipes]). Which preset a shell starts with depends on
 what it can show ({name}`Ideil.UI.State.darkPreset`): Dark 2026 in the GUI and on a truecolour
-terminal, Dark+ on 256 colours, the 16-colour theme on 16. A `theme.conf` file, or `IDEIL_THEME`,
+terminal, Dark+ on 256 colours, the 16-colour theme on 16. A `theme.conf` file, or {env}`IDEIL_THEME`,
 names another.
 
 # Rules and Recipes
@@ -178,8 +180,8 @@ outside ({name}`Ideil.Project.ThemeFile.reconcile`), unless the file's last `#@`
 line `#@ digest = <slots> <recipe>` ({name}`Ideil.Project.ThemeFile.digestLine`: a 64-bit FNV-1a
 digest of the slot colours and one of the recipe lines as Save wrote them), shows that only the
 recipe lines were edited by hand: then the recipe wins, the theme is derived from it and nothing
-becomes an override (`Contents.recipeEdited`); when both sides changed the slot lines win and the
-launch message says both were edited (`Contents.bothEdited`). A file without the line, or with one
+becomes an override ({name Ideil.Project.ThemeFile.Contents.recipeEdited}`Contents.recipeEdited`); when both sides changed the slot lines win and the
+launch message says both were edited ({name Ideil.Project.ThemeFile.Contents.bothEdited}`Contents.bothEdited`). A file without the line, or with one
 that is not understood, loads as if a slot line had been edited. A `#@` line that is too long, holds
 a control,
 direction-changing or invisible character ({name}`Ideil.Project.ThemeFile.hostileChar`), comes past
@@ -189,7 +191,7 @@ What is saved: the designer's Save ({name}`Ideil.Project.ThemeFile.saveHome` wit
 recipe) writes the slot lines and the whole recipe (seeds of both modes, controls, the overrides of
 both modes, pins, links, both names, the radius) and the digest line; *Preferences: Save Theme*
 outside the designer writes the same: the designer's recipe when a designer tab holds one
-(`State.designerRecipe?`), else the recipe the designer would open with and save
+({name Ideil.UI.State.designerRecipe?}`State.designerRecipe?`), else the recipe the designer would open with and save
 ({name}`Ideil.Project.ThemeFile.saveRecipeFor`, through {name}`Ideil.Project.ThemeFile.save`: the
 file's own recipe when its slot lines are the theme's, else a fit, off the main thread). Start-up
 reads the theme file once, through the bounded reader ({name}`Ideil.Project.ThemeFile.atLaunch`:
@@ -210,7 +212,7 @@ page.
 tag := "arch-ui-themes-vscode"
 %%%
 
-The colours of the VS Code presets are not typed in. `scripts/gen-theme-vscode.py` reads a vendored
+The colours of the VS Code presets are not typed in. {file}`scripts/gen-theme-vscode.py` reads a vendored
 snapshot of VS Code's built-in themes, its colour registry (the defaults of keys a theme does not
 set) and the Lean 4 extension's grammar, and writes {api}`Ideil.UI.ThemeVsCode`: per preset, one
 {name}`Ideil.UI.ThemeVsCode.Row` per slot with the VS Code key behind it (or a TextMate scope for a
@@ -234,7 +236,7 @@ editor.selection: editor.selectionBackground = #276782DD
 
 The QA suite's `theme-sync` stage regenerates the file from the snapshot and fails on any
 difference, so the tables cannot be edited by hand and drift from their source; the colour table
-of `docs/THEMES.md` is generated from the same rows.
+of {file}`docs/THEMES.md` is generated from the same rows.
 
 # VS Code Theme Files
 %%%
@@ -253,7 +255,7 @@ the cap, `include` only to `.json` files below the theme's own folder, no `..`, 
 link followed, at most four files deep, no cycle), and the text reader takes out comments and
 trailing commas, refuses nesting deeper than 64 levels and reads a long number, or one with an
 exponent, as 0 before the JSON parser sees it. A colour with alpha is blended with
-`ThemeVsCode.blend` over the slot's surface, as the presets are; a token slot takes the best
+{name Ideil.UI.ThemeVsCode.blend}`ThemeVsCode.blend` over the slot's surface, as the presets are; a token slot takes the best
 `tokenColors` rule for its scope stack under VS Code's TextMate ordering, then its fallbacks; a key
 the file leaves unset leaves the slot `.default`. The restricted-mode banner's keys
 (`banner.background`, `banner.foreground`, `banner.iconForeground`) map to the slots `banner` and
@@ -264,9 +266,9 @@ otherwise); {name}`Ideil.UI.Banner.iconColor` and {name}`Ideil.UI.Banner.style` 
 colour (3:1) and the terminal UI's style. The counts it reports are
 {name}`Ideil.UI.ThemeImportReport`.
 
-The import runs as a job (`AppJob.importTheme`); its answer starts the theme designer's preview
+The import runs as a job ({name Ideil.UI.AppJob.importTheme}`AppJob.importTheme`); its answer starts the theme designer's preview
 ({api}`Ideil.UI.ThemeEditor.Import`): the imported spec becomes the theme in use and
-`ThemeEditorState.importing?` remembers the theme it replaced. Meanwhile `ThemePreview.kick` issues
+{name Ideil.UI.ThemeEditorState.importing?}`ThemeEditorState.importing?` remembers the theme it replaced. Meanwhile {name Ideil.UI.ThemePreview.kick}`ThemePreview.kick` issues
 no recipe job and keeps the designer's recipe, so Cancel (or closing the tab, or a theme set from
 elsewhere) is a `setTheme` of the remembered spec and nothing else; Accept drops the recipe, so the
 next step's recipe job fits the imported theme off the main thread, as for any theme set from
@@ -302,14 +304,14 @@ note and the name go. In the GUI each part is measured in the UI font and given 
 cells, so no text is ellipsised or runs into the next. An imported theme's line loses whole items
 of its summary from the end, then the file, then the name.
 
-The filter (`/`, the field at the start of the pills row; `ThemeEditorState.filter`) keeps, on every
+The filter (`/`, the field at the start of the pills row; {name Ideil.UI.ThemeEditorState.filter}`ThemeEditorState.filter`) keeps, on every
 page, the rows whose slot key, heading, group or VS Code key, whose seed's name or group, or on the
 Check page whose failure's ink, surface or place contains the typed text
 ({name}`Ideil.UI.ThemeEditor.pageRows`); the pills count what it keeps, while the toolbar's total
 stays the theme's. While it takes typing, text goes to it; Enter or an arrow ends the typing and
 Esc or the field's `×` clears it. The Contrast control (`C`, {name}`Ideil.UI.State.stepContrast`)
 is the recipe's level: the rules solve for its targets and the counts, the Check page, `f`, `a` and
-the card judge against them; Fit keeps it (`ThemeRecipe.fit`'s `keepContrast`).
+the card judge against them; Fit keeps it ({name Ideil.UI.ThemeRecipe.fit}`ThemeRecipe.fit`'s `keepContrast`).
 
 The preview is never drawn by the designer. {name}`Ideil.UI.ThemePreview.kick` runs at the end of
 the reducer's step (it does nothing unless the designer is the active tab): it builds the visible
@@ -322,10 +324,10 @@ palette-relative colours kept, and underlines the selection's reach: the element
 it alone is nudged, which are those of the selection's channels and of the values that follow them
 through links ({name}`Ideil.UI.ThemePreview.reachChannels`, from
 {name}`Ideil.UI.ThemeRecipe.readsCh` and {name}`Ideil.UI.ThemeRecipe.followers`; the reach's key
-records them, `ReachKey.follow`). Two pure jobs run off the main thread: `AppJob.themeOwner` decodes
+records them, {name Ideil.UI.ThemePreview.ReachKey.follow}`ReachKey.follow`). Two pure jobs run off the main thread: {name Ideil.UI.AppJob.themeOwner}`AppJob.themeOwner` decodes
 the visible
 scene's owner column, merged only into a map of the same shape while its owner key is current, and
-`AppJob.themeProbe` measures the pairs of every scene at the reference size of the front end in
+{name Ideil.UI.AppJob.themeProbe}`AppJob.themeProbe` measures the pairs of every scene at the reference size of the front end in
 use, kept while their probe keys are current. A colour edit that changes neither key re-scores every
 pair from its provenance without drawing anything.
 
@@ -333,31 +335,31 @@ Three things keep a designer step inside its budget (4 ms for an edit, 10 ms for
 value key, at 2560 × 1440 points as at 1440 × 900). The selection's reach is drawn in place when
 only the selection changed; when the same step already drew the frame again (another scene, a map
 decoded again, a colour edit with a new value key) it is asked of a fourth job,
-`AppJob.themeReach` ({name}`Ideil.UI.ThemePreview.runReach`), and the outlines stay pending until
+{name Ideil.UI.AppJob.themeReach}`AppJob.themeReach` ({name}`Ideil.UI.ThemePreview.runReach`), and the outlines stay pending until
 the answer comes back ({name}`Ideil.UI.ThemePreview.reachMsg` keeps it only for the selection,
 scene and key it was made for). The scenes shown before at the visible size are *parked* with their
 port and cache ({name}`Ideil.UI.ThemePreview.park`, at most the ten scenes), so showing one again,
 as the Check page does when it moves between failures, draws it under the theme of the moment and
 keeps its map while the keys hold. The failing pairs are computed once per step and kept with the
-digest of their inputs (`ThemeEditorState.failsMemo`, {name}`Ideil.UI.ThemeEditor.failuresKey`).
+digest of their inputs ({name Ideil.UI.ThemeEditorState.failsMemo}`ThemeEditorState.failsMemo`, {name}`Ideil.UI.ThemeEditor.failuresKey`).
 A derive solves each distinct rule and surface once ({name}`Ideil.UI.ThemeRecipe.memoOf`) and
 shares the solves out over {name}`Ideil.UI.ThemeRecipe.memoTasks` tasks; the result is the same as
 solving them one by one.
 
 In the GUI with pixel chrome the preview is the scene composed by the app's own pipeline: `kick`
 lays the scene out at the preview's size in points with the window's cell metrics and UI metrics
-({name}`Ideil.UI.ThemePreview.previewSize`), draws it with `render` and `PxFrame.screen`, decodes
-it in scene points, and keeps it resolved with the scene's own palette (`Cache.shown`).
+({name}`Ideil.UI.ThemePreview.previewSize`), draws it with `render` and {name Ideil.UI.PxFrame.screen}`PxFrame.screen`, decodes
+it in scene points, and keeps it resolved with the scene's own palette ({name Ideil.UI.ThemePreview.Cache.shown}`Cache.shown`).
 {name}`Ideil.UI.Draw.frame`, the window as one pure function (the GUI shell's `screenOf`, in its
-loop and in a live resize), embeds it through `PxFrame.screen`'s `embeds`
+loop and in a live resize), embeds it through {name Ideil.UI.PxFrame.screen}`PxFrame.screen`'s `embeds`
 ({name}`Ideil.UI.Draw.designerEmbed`: the preview rectangle in points and the host cell rectangle
 from the preview's first cell, so the two corners agree); the scene's ops are moved with
-`ChromeOp.translate`, its cells written with `PxFrame.blitCells`, the designer's cells under it
+{name Ideil.Term.ChromeOp.translate}`ChromeOp.translate`, its cells written with {name Ideil.UI.PxFrame.blitCells}`PxFrame.blitCells`, the designer's cells under it
 left empty. Resolving with the scene's palette keeps the backend's one palette per frame: a scene
 in other colours than the window is drawn in its own while every host pixel keeps the window's. A
 live resize runs `kick`'s live step: the scene is composed again at the new size, and its probes,
 reach and jobs wait for the reducer's next step. Pointing subtracts the preview's origin from the
-event's point and asks `SlotMap.at?`. A designer frame stays far below the GUI's stores (the op
+event's point and asks {name Ideil.UI.Paint.SlotMap.at?}`SlotMap.at?`. A designer frame stays far below the GUI's stores (the op
 store and its text pool start at {name}`Ideil.UI.Draw.opStore` ops and
 {name}`Ideil.UI.Draw.textPool` bytes and grow to {name}`Ideil.UI.PxFrame.opMax` and
 {name}`Ideil.UI.PxFrame.poolMax`; the tiles are {name}`Ideil.UI.Draw.tileStore`): a test keeps
@@ -369,22 +371,22 @@ answers, the slot whose value is drawn); `g` selects the value it follows. Edits
 recipe ({ref "arch-ui-themes-recipes"}[Recipes]) and re-derive only the slots they can reach
 ({name}`Ideil.UI.ThemeEditor.rederive`).
 Two more jobs keep the slow designer keys off the main thread, and every theme job's work runs
-inside its task (`IO.lazyPure`), never in the step that starts it. `AppJob.themeWork` runs
+inside its task (`IO.lazyPure`), never in the step that starts it. {name Ideil.UI.AppJob.themeWork}`AppJob.themeWork` runs
 {name}`Ideil.UI.ThemeRecipe.work`: `pairUp` and a whole derive for the edits
 {name}`Ideil.UI.ThemeRecipe.heavy` names (the Mode switch, generating the other mode, Follow macOS,
-the contrast level); `ThemeEditorState.work?` holds the edit being prepared, `State.startWork`
+the contrast level); {name Ideil.UI.ThemeEditorState.work?}`ThemeEditorState.work?` holds the edit being prepared, {name Ideil.UI.State.startWork}`State.startWork`
 starts it, `drainPending` applies the keys pressed meanwhile in order after its answer, and
-`workMsg` drops a stale answer by `workKey`. `AppJob.themeMap`
+`workMsg` drops a stale answer by `workKey`. {name Ideil.UI.AppJob.themeMap}`AppJob.themeMap`
 ({name}`Ideil.UI.ThemePreview.runMap`) decodes the value probe off the main thread for a scene not
-shown yet or after a value-key change: the preview is drawn at once (`Cache.mapPending`), the
-answer is taken by `mapDigest` (`ThemeEditorState.mapWant?`, `mapMsg`), and a press made meanwhile
-is kept (`pickWant?`, made by `State.pickPending`) and selects when the map arrives.
+shown yet or after a value-key change: the preview is drawn at once ({name Ideil.UI.ThemePreview.Cache.mapPending}`Cache.mapPending`), the
+answer is taken by `mapDigest` ({name Ideil.UI.ThemeEditorState.mapWant?}`ThemeEditorState.mapWant?`, `mapMsg`), and a press made meanwhile
+is kept (`pickWant?`, made by {name Ideil.UI.State.pickPending}`State.pickPending`) and selects when the map arrives.
 
-The recipe comes from a third job, `AppJob.themeRecipe`, which `kick` issues when the designer
+The recipe comes from a third job, {name Ideil.UI.AppJob.themeRecipe}`AppJob.themeRecipe`, which `kick` issues when the designer
 shows a theme without a current recipe: the runner reads the theme file's recipe when the theme in
 use is the file's ({name}`Ideil.Project.ThemeFile.designerRecipe`, one derive to reconcile it with
 the slot lines), else takes a recipe-native preset's own or fits the theme
-({name}`Ideil.UI.ThemeSpec.designRecipe`, about 150 ms). Its answer, `AppMsg.themeRecipe`, is kept
+({name}`Ideil.UI.ThemeSpec.designRecipe`, about 150 ms). Its answer, {name Ideil.UI.AppMsg.themeRecipe}`AppMsg.themeRecipe`, is kept
 only while the theme it was made for is still the one in use ({name}`Ideil.UI.State.recipeMsg`).
 Until then the list's source column says `preset`, and an edit is kept as data
 ({name}`Ideil.UI.ThemeRecipe.Edit`, a picker drag's colours as one) and applied, in order, when the
@@ -398,10 +400,10 @@ The designer raises no toast: its messages go to its hint row.
 The Mode switch (`m`, the toolbar's `Dark|Light`, {name}`Ideil.UI.State.showMode`) is an edit:
 the recipe shown in the other mode, derived whole and applied live, generated first
 (`pairUp`) when the recipe is not a pair yet; `o` generates the other mode again
-(`ThemeRecipe.Edit.generate`). The Pair view (`P`, the tray's control) splits the preview region in
+({name Ideil.UI.ThemeRecipe.Edit.generate}`ThemeRecipe.Edit.generate`). The Pair view (`P`, the tray's control) splits the preview region in
 two of the same size ({name}`Ideil.UI.ThemeEditor.pairRects`: the dark mode's on the left), the
-shown mode's keeping `Regions.preview` (pointing, the probe line and the reach) and the other's in
-`Regions.other`. `kick`'s {name}`Ideil.UI.ThemePreview.otherStep` draws the same port's scene themed
+shown mode's keeping {name Ideil.UI.ThemeEditor.Regions.preview}`Regions.preview` (pointing, the probe line and the reach) and the other's in
+{name Ideil.UI.ThemeEditor.Regions.other}`Regions.other`. `kick`'s {name}`Ideil.UI.ThemePreview.otherStep` draws the same port's scene themed
 with the other mode: {name}`Ideil.UI.ThemeEditor.otherSpec` keeps that mode's spec with the
 recipe's inputs for it ({name}`Ideil.UI.ThemeEditor.inputsFor`) and derives it again only where
 they changed ({name}`Ideil.UI.ThemeEditor.changedIn`, {name}`Ideil.UI.ThemeEditor.rederiveSet`).
@@ -413,18 +415,18 @@ is composed at, and a tile of the left scene would otherwise run over the right 
 
 Following the macOS appearance is state of the app, not of the designer:
 {name}`Ideil.UI.ThemeFollow` (on, and a {name}`Ideil.UI.ThemeChoice` per appearance: a theme, or a
-recipe shown in that appearance's mode) and `State.sysLight?`, the appearance last read. The GUI
+recipe shown in that appearance's mode) and {name Ideil.UI.State.sysLight?}`State.sysLight?`, the appearance last read. The GUI
 loop reads the system's appearance while following is on, at most twice a second
-(`IdeilGui.appearanceEvents`, `Backend.systemLight`, `c/ideil_gui_appear.c`: the global
+({name}`IdeilGui.appearanceEvents`, {name IdeilGui.Backend.systemLight}`Backend.systemLight`, {file}`c/ideil_gui_appear.c`: the global
 preferences' `AppleInterfaceStyle`, read only), and a change joins the step's events as
-`AppMsg.appearance`; {name}`Ideil.UI.State.followSystem` applies the matching theme: on the
+{name Ideil.UI.AppMsg.appearance}`AppMsg.appearance`; {name}`Ideil.UI.State.followSystem` applies the matching theme: on the
 designer's tab holding the pair through its Mode switch, else the choice's theme, with any designer
 tab that held the pair keeping it in the new mode. The window's appearance (title bar, web views)
 follows the theme. As in VS Code, a theme picked by hand while following becomes the
 choice for the present appearance ({name}`Ideil.UI.State.applyTheme`); following turned on from the
 command takes the pair in use (IDEiL Dark or Light, or a designer's pair) and otherwise keeps the
 choices, Dark 2026 and Light 2026 until one is picked. A test script simulates the appearance with
-the step `appearance light|dark` (`IdeilGui.Script`), which answers the loop's read; the system's
+the step `appearance light|dark` ({api}`IdeilGui.Script`), which answers the loop's read; the system's
 setting is never touched.
 
 The colour picker ({name}`Ideil.UI.Picker`) holds a colour as hue, saturation and lightness, so that
@@ -444,25 +446,25 @@ instead of one per row). {api}`Ideil.UI.PxPicker` draws the colour picker and th
 strips (lightness, chroma and hue, each a band of the colours the component reaches with the
 others kept; a press on a strip sets the component, `◂ ▸` nudge it, in the mouse arm of
 `ThemeEditor/Keys.lean`). {api}`Ideil.UI.PxThemeSample` draws the preview's pixel layer: the probe
-line, which follows `s.hoverPt` (being inside `PxChrome.ops`, a pointer move over the preview
+line, which follows `s.hoverPt` (being inside {name Ideil.UI.PxChrome.ops}`PxChrome.ops`, a pointer move over the preview
 draws a frame), a 1 point frame around the element under the pointer, and 1 point outlines around
 every box of the selection's reach, in scene points over the embedded scene. The page pills
 measure their row
-with the counts (`pills.form`: full labels, short ones, or the current page alone between `◂`
+with the counts ({name Ideil.UI.ThemeEditor.pills.form}`pills.form`: full labels, short ones, or the current page alone between `◂`
 and `▸`). The designer's tab has no editor scrollbar: its list scrolls itself, in the GUI by
 points as every list of the app ({api}`Ideil.UI.RowScroll`: the first row and the points of it
-scrolled out, `ThemeEditorState.wheelSub`; the rows and the card drawn moved up by them; a press
+scrolled out, {name Ideil.UI.ThemeEditorState.wheelSub}`ThemeEditorState.wheelSub`; the rows and the card drawn moved up by them; a press
 stands for the drawn row under its point, the row shown in part at the foot included, and the
 pointing hand reads the same row from the pointer's point), in the terminal by rows.
 
-The designer's named targets (`PxThemeEd.targets`) are `theme.button:<label>`, `theme.tab:<n>`,
+The designer's named targets ({name Ideil.UI.PxThemeEd.targets}`PxThemeEd.targets`) are `theme.button:<label>`, `theme.tab:<n>`,
 `theme.slot:<key>`, `theme.row:seed:<key>`, `theme.card`, `theme.card.close`,
 `theme.card.button:<label>`, `theme.strip:<L|C|h>` (with `.minus`, `.plus`), `theme.seed:<key>`,
 `theme.ladder:<step>`, `theme.probe`, `theme.hint`, on the Check page `theme.check:<i>`,
 `theme.check.fix:<i>` and `theme.check.button:<depth|fixall|fit>`, the Mode switch's
 `theme.mode:dark` and `theme.mode:light`, `theme.follow`, the tray's `theme.pair`, the Pair view's
 `theme.preview.other`, and `theme.preview:<region>`, taken from the
-visible scene's region table (`Scene.regionsOf`, never from the decode; `status bar` is
+visible scene's region table ({name Ideil.UI.Scene.regionsOf}`Scene.regionsOf`, never from the decode; `status bar` is
 `theme.preview:status`). The probe key `themeslot` names the selection as the probe line does.
 
 The GUI backend takes its own palette from the theme — the default text and background, the clear
@@ -475,35 +477,35 @@ tag := "arch-ui-themes-check"
 
 The designer's page 9 is built on the measured pairs ({ref "arch-ui-themes-provenance"}[Paint
 Provenance]) by {api}`Ideil.UI.ThemeCheck`, a pure module below the designer's state. A measured
-pair is *judged* against its WCAG 2 target (`Paint.Role.target`; a mark slot's ink in cells, a
-border or a guide, is a line at 3:1, `Paint.cellRole`) unless the theme does not decide it
-(`ThemeCheck.kindOf`): a side the terminal's program chose (its output's colours, and a surface in
+pair is *judged* against its WCAG 2 target ({name Ideil.UI.Paint.Role.target}`Paint.Role.target`; a mark slot's ink in cells, a
+border or a guide, is a line at 3:1, {name Ideil.UI.Paint.cellRole}`Paint.cellRole`) unless the theme does not decide it
+({name Ideil.UI.ThemeCheck.kindOf}`ThemeCheck.kindOf`): a side the terminal's program chose (its output's colours, and a surface in
 an ANSI colour, the background swatches it writes), ink drawn in its own surface's colour, a colour
 the drawing code computes, a fixed colour outside the theme, or the terminal's own colours, which
-IDEiL knows only when the terminal answered its start-up query (`ThemeCheck.termColours?` holds the
-answer, and `Pair.ratio` and `ThemeCheck.colours?` take it as `term?`). The Check list
-(`ThemeCheck.failuresOf`) is the judged pairs below their target, distinct by paints and role,
-worst first, then the declared pairs (`ThemeRules.failures`) of the slots no front end draws,
+IDEiL knows only when the terminal answered its start-up query ({name Ideil.UI.ThemeCheck.termColours?}`ThemeCheck.termColours?` holds the
+answer, and `Pair.ratio` and {name Ideil.UI.ThemeCheck.colours?}`ThemeCheck.colours?` take it as `term?`). The Check list
+({name Ideil.UI.ThemeCheck.failuresOf}`ThemeCheck.failuresOf`) is the judged pairs below their target, distinct by paints and role,
+worst first, then the declared pairs ({name Ideil.UI.ThemeRules.failures}`ThemeRules.failures`) of the slots no front end draws,
 shadows apart. The page pills' `✗N` count the list's failures whose ink belongs to a slot of the
 page, so the counts, the list and Fix agree.
 
-Fix (`ThemeCheck.preview`, `ThemeRecipe.fixOn`) starts from the colours measured and moves the
+Fix ({name Ideil.UI.ThemeCheck.preview}`ThemeCheck.preview`, {name Ideil.UI.ThemeRecipe.fixOn}`ThemeRecipe.fixOn`) starts from the colours measured and moves the
 channel the element actually draws: a reversed cell's ink is its slot's background, so Fix moves
-that (`ThemeRecipe.inkIn`, `setInk`); the owner of the ink is the slot changed, which turns a
+that ({name Ideil.UI.ThemeRecipe.inkIn}`ThemeRecipe.inkIn`, `setInk`); the owner of the ink is the slot changed, which turns a
 `.default` owner into an override, said on the row before it is applied. Fix all
-(`ThemeCheck.joint`, `ThemeRecipe.fixJointOn`) takes each failing ink once, with every judged pair
+({name Ideil.UI.ThemeCheck.joint}`ThemeCheck.joint`, {name Ideil.UI.ThemeRecipe.fixJointOn}`ThemeRecipe.fixJointOn`) takes each failing ink once, with every judged pair
 it draws (failing or not) and its declared failures, and solves one lightness for all of them; an
-ink no single lightness can fix is left, and the page says why (`ThemeCheck.Report.apart`,
-`reason?`). The report (`ThemeCheck.Report`: the list, each failure's Fix and the notes on what is
-not judged) is built by `ThemeCheck.kick`, which runs after `ThemePreview.kick` at the end of the
+ink no single lightness can fix is left, and the page says why ({name Ideil.UI.ThemeCheck.Report.apart}`ThemeCheck.Report.apart`,
+`reason?`). The report ({name Ideil.UI.ThemeCheck.Report}`ThemeCheck.Report`: the list, each failure's Fix and the notes on what is
+not judged) is built by {name Ideil.UI.ThemeCheck.kick}`ThemeCheck.kick`, which runs after {name Ideil.UI.ThemePreview.kick}`ThemePreview.kick` at the end of the
 reducer's step, only while the page is shown and when the spec, the probe keys, the recipe or the
 depth changed.
 
 Depth (`q`) is the terminal rendition in every front end ({api}`Ideil.UI.ThemeCheck.Depth`): the
-job `AppJob.themeDepth` builds every scene for the terminal at its reference size, decodes the
+job {name Ideil.UI.AppJob.themeDepth}`AppJob.themeDepth` builds every scene for the terminal at its reference size, decodes the
 truecolour real frame with both probes into its map, draws the real spec at 256 or 16 colours,
 attributes each element by position through the map and measures it with the colour that depth
-draws (`Ansi.quantize`; the first sixteen entries the theme's `terminal.ansi*` colours). An
+draws ({name Ideil.Term.Ansi.quantize}`Ansi.quantize`; the first sixteen entries the theme's `terminal.ansi*` colours). An
 element whose colour is not the quantised value of the slot the map names is the 16-colour border
 swap, labelled "16-colour fallback". The preview shows the visible scene's rendition at that depth
 (drawn on the step, one render), captioned "as a 256-colour terminal shows it". No GUI frame is
@@ -528,7 +530,7 @@ fading scrollbars and the tooltip frozen ({name}`Ideil.UI.Scene.Build.settle`). 
 file or a clock, so a scene built twice draws the same frame, and a scene is independent of the
 theme: {name}`Ideil.UI.Scene.themed` re-themes a built scene with `setTheme` alone, which gives the
 frame preparing it again would. The scene library sits below the reducer's top step
-(`update`): commands go through `Command.run`, so the step that will refresh the
+(`update`): commands go through {name Ideil.UI.Command.run}`Command.run`, so the step that will refresh the
 designer's preview can import it.
 
 The scenes' identities and sizes live in {name}`Ideil.UI.Scene.Id`'s module, which imports no
@@ -592,7 +594,7 @@ that slot alone nudged ({name}`Ideil.UI.Paint.nudge`) and diffed ({name}`Ideil.U
 
 A side the terminal draws in its own colours (`termDefault`, `termAnsi`, and in the terminal a
 slot whose value is the default or one of the 16 entries) has a colour only when the terminal
-answered the start-up query ({ref "arch-term-input"}[Input Decoding]): `State.termColors?` holds
+answered the start-up query ({ref "arch-term-input"}[Input Decoding]): {name Ideil.UI.State.termColors?}`State.termColors?` holds
 its default foreground and background and 16 entries as palette words, an unanswered entry 0, and
 the designer passes it to {name}`Ideil.UI.Paint.Pair.ratio` as `term?` in the terminal only
 ({name}`Ideil.UI.ThemeEditor.renditionTerm`). The pair scoring in `kick` folds it into the key the
@@ -614,7 +616,7 @@ tag := "arch-ui-themes-drawn"
 The theme file, the designer and the VS Code mapping know every VS Code colour role IDEiL maps, also
 those of elements IDEiL does not have. A slot is drawn where the element exists, with VS Code's
 default behaviour as the reference for when it shows (the decision record on the undrawn slots in
-`docs/decisions/`): the current line's outline (in the GUI, while nothing is selected, in the line's
+{file}`docs/decisions/`): the current line's outline (in the GUI, while nothing is selected, in the line's
 own colour where the theme gives the line a background, as VS Code's presets do), the active indent
 guide, the bracket pair's outline, the other occurrences of the selected text, the selection of an
 editor without the focus, the selection's blanks shown as `·` in the GUI, the hovered word, the
@@ -641,9 +643,9 @@ tag := "arch-ui-themes-tests"
 
 The unit suite checks the round trip of every preset through the text format, that the projected
 Dark+ equals the hand-written record, the quantisation for small terminals, the blending, the
-picker's colour conversions and its keys, and the generated Markdown table against `docs/THEMES.md`;
+picker's colour conversions and its keys, and the generated Markdown table against {file}`docs/THEMES.md`;
 the GUI suite checks that the designer's tabs partition the slots, that every foreground has a
-surface, that the undrawn slots are the ones `docs/THEMES.md` lists, and that every slot a pixel
+surface, that the undrawn slots are the ones {file}`docs/THEMES.md` lists, and that every slot a pixel
 painter reads counts as drawn by the GUI. For recipes it checks that every slot has a rule and the
 links make no cycle, that Fit then derive reproduces every preset exactly and derive then Fit
 returns the recipe, that the `#@` lines round-trip, that every declared pair of IDEiL Dark and IDEiL
@@ -666,8 +668,8 @@ reads as one mode, that the Pair view's previews are one scene themed with each 
 of what one mode has leaves the other preview alone and a shared seed changes it as a whole derive
 would, that the second embed changes no host cell or tile and no embedded tile runs past its embed,
 that the loop's read applies the matching mode and reads nothing while following is off, and a hand
-pick while following (VS Code's rule); `tests/scenarios/TH9_theme_pair.txt` and the hidden
-`tests/gui/th9_pair_follow.txt` (a web page's `prefers-color-scheme` included) drive the same. For
+pick while following (VS Code's rule); {file}`tests/scenarios/TH9_theme_pair.txt` and the hidden
+{file}`tests/gui/th9_pair_follow.txt` (a web page's `prefers-color-scheme` included) drive the same. For
 VS Code theme files it checks the comment and trailing-comma reader, a synthetic fixture's counts
 and colours worked out by hand (an include in a subfolder, alpha blending, token rules by prefix and
 through the fallbacks, `.default` where unset), that every preset survives export and import slot
@@ -675,7 +677,7 @@ for slot and a second export is the same bytes, that hostile includes, links, bi
 nesting are refused, the export's refusals, the commands and their path picks, and the preview:
 shown before it is accepted, no recipe job meanwhile, Cancel, closing the tab and a theme picked
 elsewhere leaving everything as it was, Accept with the fitted recipe exact;
-`tests/scenarios/TH8_theme_import.txt` and the hidden `tests/gui/th8_import.txt` (with
+{file}`tests/scenarios/TH8_theme_import.txt` and the hidden {file}`tests/gui/th8_import.txt` (with
 `th8_import_restart.txt`) drive the same, and the fuzz target `theme-import` checks the import on
 hostile files (no panic, nothing asked for outside the folder, export then import the identity). The
 fuzz stage reads random and hostile `#@` lines and whole theme files. The `theme-sync` gate
@@ -690,17 +692,17 @@ the terminal: that the probe frames keep the real frame's shape, that every attr
 passes substitution and everything else is a known site, that every element drawn in a kept default
 or ANSI colour has an owner, that an element a slot owns changes when that slot alone is nudged,
 that the elements a nudge changes are exactly those the value map gives that slot, that the slots
-measured as drawn are `ThemeSlot.drawnIn`'s (apart from a table of states no scene shows), that the
+measured as drawn are {name Ideil.UI.ThemeSlot.drawnIn}`ThemeSlot.drawnIn`'s (apart from a table of states no scene shows), that the
 terminal at 256 and 16 colours shows the quantised slot colours, that a pair's ratio from provenance
 equals a fresh render's, and that every preset's frames are unchanged by the information recolour
-(`tests/th/frame-digests.txt`). The stub suite runs the guards and, as units of its shards, the
+({file}`tests/th/frame-digests.txt`). The stub suite runs the guards and, as units of its shards, the
 provenance checks on each test's quick-gate presets (`ThProv.runAll` and the designer's suites in
-`LeanTests/Gui.lean`; `IDEIL_TH_ONLY=1` runs them alone); the `th-provenance` row of
-`scripts/accept.sh` runs them on every preset. For the header it checks that from 80 to 200 columns,
+{file}`LeanTests/Gui.lean`; `IDEIL_TH_ONLY=1` runs them alone); the `th-provenance` row of
+{file}`scripts/accept.sh` runs them on every preset. For the header it checks that from 80 to 200 columns,
 and in the GUI from 640 to 2560 points, every toolbar item is drawn whole and a wider window never
-shows less; the filter and the Contrast control by keys and presses (`LeanTests/ThHeader.lean`,
-`tests/scenarios/TH18_theme_header.txt`, the hidden `tests/gui/th18_header.txt`); and every budget
-at both sizes under the timing lock (`LeanTests/ThBudget.lean`).
+shows less; the filter and the Contrast control by keys and presses ({file}`LeanTests/ThHeader.lean`,
+{file}`tests/scenarios/TH18_theme_header.txt`, the hidden {file}`tests/gui/th18_header.txt`); and every budget
+at both sizes under the timing lock ({file}`LeanTests/ThBudget.lean`).
 
 # Modules
 %%%
