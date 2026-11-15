@@ -18,6 +18,7 @@ import Ideil.UI.ThemeCheck
 import Ideil.UI.LibraryState
 import Ideil.UI.Nav
 import Ideil.UI.LexAhead
+import Ideil.UI.Image
 import Ideil.UI.VerifyBuild
 
 /-!
@@ -98,6 +99,9 @@ inductive AppMsg where
   | gitDone (what : String) (code : Nat) (output : String)
   /-- The text of `path` (`AppJob.readFile`), `none` when it could not be read. -/
   | fileRead (path : System.FilePath) (text? : Option String)
+  /-- The image probe `id` of `path` ended (`App.Files.probeImage`): the header's information, or
+  `none` and the sentence that says why no image tab opens. -/
+  | imageProbed (id : Nat) (path : System.FilePath) (info? : Option ImageInfo) (why : String)
   /-- The answer of `AppJob.pickPath` (a native dialog, or `.unsupported`). -/
   | pathPicked (kind : PickKind) (r : PickResult)
   /-- `AppJob.recordProject` wrote the recent-projects file (`ok`). -/

@@ -72,6 +72,18 @@ tag := "api-Ideil.UI.App.Files-defs"
 
 {apiDecl Ideil.UI.probeImage}
 
+{apiDecl Ideil.UI.imageProbes}
+
+{apiDecl Ideil.UI.imageProbeLast}
+
+{apiDecl Ideil.UI.nextImageProbe}
+
+{apiDecl Ideil.UI.checkingImages}
+
+{apiDecl Ideil.UI.startImageProbe}
+
+{apiDecl Ideil.UI.syncImageProbes}
+
 {apiDecl Ideil.UI.openUrl}
 
 {apiDecl Ideil.UI.openMessage}

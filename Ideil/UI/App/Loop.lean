@@ -214,6 +214,8 @@ def afterTick (hooks : Hooks) (pf : Platform) (sh : Shell) (pollMs : Nat := 0) :
   if key != sh.recoverKey then
     sh := scheduleRecovery { sh with recoverKey := key } now
   sh ← crashTextDone pf sh
+  -- image tabs waiting for their file's probe get one; a closed tab's probe stops
+  sh ← syncImageProbes sh
   -- the copy writes that ended: `backupsOn` follows them, a failure is said once
   sh ← noteCopyResults sh
   sh ← syncRecovery sh now

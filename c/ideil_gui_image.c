@@ -8,6 +8,10 @@
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
+#include <fcntl.h>
+#include <stdlib.h>
+#include <sys/stat.h>
+#include <unistd.h>
 typedef struct { char path[1024]; Texture2D tex; int ok; unsigned used; } Tex;
 typedef struct { char path[1024]; uint16_t x, y, w, h, scale; } Img;
 static Tex g_tex[8];
@@ -25,7 +29,19 @@ LEAN_EXPORT lean_obj_res ideil_gui_image(b_lean_obj_arg path, uint32_t x, uint32
       m->x = x; m->y = y; m->w = w; m->h = h; m->scale = scale; });
   return lean_io_result_mk_ok(lean_box(0));
 }
-/* The texture of `path`: LoadTexture on first use (a failure is remembered: ok = 0), the least
+/* The picture at `path` decoded from memory: opened without blocking (a FIFO opens at once) and read only
+ * when the opened descriptor is a regular file of at most 64 MiB (ImageSource.maxInput in Lean); else no image. */
+static Image load_regular(const char *path) {
+  Image im = {0}; struct stat st; int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+  if (fd < 0) return im;
+  unsigned char *b = NULL; ssize_t n = 0, r = 0;
+  if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && st.st_size <= 67108864 && (b = malloc(st.st_size + 1)))
+    while (n <= st.st_size && (r = read(fd, b + n, st.st_size + 1 - n)) > 0) n += r;
+  close(fd);
+  if (b && n > 0 && n <= st.st_size) im = LoadImageFromMemory(GetFileExtension(path), b, (int)n);
+  free(b); return im;
+}
+/* The texture of `path`: load_regular on first use (a failure is remembered: ok = 0), the least
  * recently used entry evicted with UnloadTexture. */
 static Tex *texture(const char *path) {
   Tex *lru = &g_tex[0];
@@ -35,7 +51,9 @@ static Tex *texture(const char *path) {
   }
   if (lru->ok) UnloadTexture(lru->tex);
   snprintf(lru->path, sizeof lru->path, "%s", path);
-  lru->tex = LoadTexture(path); lru->ok = lru->tex.id != 0; lru->used = ++g_tick;
+  Image im = load_regular(path); lru->tex = im.data ? LoadTextureFromImage(im) : (Texture2D){0};
+  if (im.data) UnloadImage(im);
+  lru->ok = lru->tex.id != 0; lru->used = ++g_tick;
   if (lru->ok) { SetTextureFilter(lru->tex, TEXTURE_FILTER_BILINEAR); SetTextureWrap(lru->tex, TEXTURE_WRAP_CLAMP); }
   return lru;
 }

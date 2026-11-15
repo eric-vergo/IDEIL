@@ -32,22 +32,26 @@ def loadErrorText (path : System.FilePath) (e : IO.Error) : IO String := do
   return s
 
 /-- Load `path`; a missing file yields an empty buffer, an unreadable one an
-empty buffer with `loadError`. -/
+empty buffer with `loadError`. The file is read by `Ideil.Rt.IO.readUser`, so no path stalls the
+caller: a directory, a FIFO, a device, a socket, a symbolic link loop or a file over
+`Ideil.Rt.IO.userFileMax` bytes is answered at once with its reason as the load error. -/
 def load (path : System.FilePath) : IO (Document × Buffer) := do
   let displayName := relativeName (← IO.currentDir) path
-  if ← Ideil.Rt.IO.fileExists path then
+  match ← Ideil.Rt.IO.readUser path with
+  | .absent => return ({ path, displayName }, {})
+  | .refused r =>
+    let loadError := some (match r with | .dir => "is a directory" | r => r.text)
+    return ({ path, displayName, existed := true, loadError }, {})
+  | .ok bytes st =>
     try
-      if ← Ideil.Rt.IO.isDir path then throw (IO.userError "is a directory")
-      let raw ← Ideil.Rt.IO.readFile path
+      let raw ← Ideil.Rt.IO.decodeUtf8 path.toString bytes
       let crlf := detectCrlf raw
       let (b, nl) := parse (toLf crlf raw)
       return ({ path, displayName, finalNewline := nl, existed := true, crlf,
-                mtime := ← mtimeOf path }, b)
+                mtime := some (st.mtimeSec, st.mtimeNsec) }, b)
     catch e =>
       let loadError := some (← loadErrorText path e)
       return ({ path, displayName, existed := true, loadError }, {})
-  else
-    return ({ path, displayName }, {})
 
 /-- The outcome of `save` when it did not throw. -/
 inductive SaveResult where

@@ -604,6 +604,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.codeSiteChecked r verso d stale) => s.codeSiteCheckedMsg r verso d stale
   | .app (.codeSiteBusy r who) => s.codeSiteBusyMsg r who
   | .app (.treeScanned ps) => s.scanArrived ps  -- the workspace scan; a pending Go to File Enter
+  | .app (.imageProbed id p info? why) => s.imageProbedMsg id p info? why  -- an image tab's file
   | .app m =>
     -- a large file's syntactic outline, from its task
     match m with

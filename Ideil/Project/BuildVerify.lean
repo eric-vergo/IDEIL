@@ -431,11 +431,18 @@ def editorProblems (b : ByteArray) (identity : String) : Array String := Id.run 
 
 /-! ## Reading the app -/
 
+/-- The largest program file a check reads whole (2 GiB): the app's executables are read into
+memory to be normalised and hashed. -/
+def programMax : Nat := 2 * 1024 * 1024 * 1024
+
 /-- A file's entry as it is now: its normalised hash and size, whether it is a program. -/
 def entryOf (p : System.FilePath) : IO Entry := do
-  let head ← withFd (Fd.openRead p) (·.readSome 32)
+  let head ← match ← readUser p 32 (truncate := true) with
+    | .ok b _ => pure b
+    | .absent => throw (IO.userError s!"{p}: no such file or directory")
+    | .refused r => throw (IO.userError s!"{p} {r.text}")
   if isMacho head then
-    match normalise (← readBytes p) with
+    match normalise (← readBytes p programMax) with
     | .ok n => return { sha256 := Ideil.Rt.sha256Bytes n, bytes := n.size, macho := true }
     | .error e => throw (IO.userError e)
   else
@@ -723,7 +730,7 @@ def checkReal (app : System.FilePath) (onProgress : OnProgress) (cancelled : IO 
         if e != r then term := term.add s!"{n} (beside the app): changed"
         -- outside the app's seal: the slot, the end of the file and its own signature too
         if e.macho then
-          let b ← readBytes p
+          let b ← readBytes p programMax
           for m in editorProblems b identity do term := term.add s!"{n} (beside the app): {m}"
           match ← verifySignature p cancelled (deep := false) with
           | none =>

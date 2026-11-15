@@ -609,27 +609,18 @@ def ofTexts (main : String) (incs : Array (String × String) := #[]) (file : Str
 
 /-! ### Reading the files -/
 
-/-- The text of the file `p`: an error when it is not a plain file, is larger than `maxFileBytes`
-(nothing past the limit is read) or is not UTF-8. -/
+/-- The text of the file `p` (`Ideil.Rt.IO.readUser`: opened without blocking, read only when it
+is a regular file): an error when it is not a plain file, is larger than `maxFileBytes` (nothing
+past the limit is read) or is not UTF-8. -/
 def readCapped (p : System.FilePath) : IO (Except String String) := do
-  let st ← try pure (some (← Ideil.Rt.IO.stat p)) catch _ => pure none
-  let some st := st | return .error "it cannot be read"
-  if st.kind != .file then return .error "it is not a file"
-  if st.size > maxFileBytes then return .error s!"it is larger than {maxFileBytes / 1048576} MiB"
-  try
-    let b ← Ideil.Rt.IO.withFd (Ideil.Rt.IO.Fd.openRead p) fun f => do
-      let mut acc := ByteArray.empty
-      let mut more := true
-      while more && acc.size ≤ maxFileBytes do
-        let c ← f.readSome
-        if c.isEmpty then more := false else acc := acc ++ c
-      return acc
-    if b.size > maxFileBytes then
-      return .error s!"it is larger than {maxFileBytes / 1048576} MiB"
+  match ← Ideil.Rt.IO.readUser p maxFileBytes with
+  | .absent | .refused (.failed _) | .refused .badLink => return .error "it cannot be read"
+  | .refused (.tooLarge ..) => return .error s!"it is larger than {maxFileBytes / 1048576} MiB"
+  | .refused _ => return .error "it is not a file"
+  | .ok b _ =>
     match String.fromUTF8? b with
     | some t => return .ok t
     | none => return .error "it is not UTF-8 text"
-  catch _ => return .error "it cannot be read"
 
 /-- The text of the included file `rel` (relative to the theme's directory `dir`): refused when a
 component of its path is a link (none is followed) or it cannot be read (`readCapped`). -/

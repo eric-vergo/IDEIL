@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import VersoManual
 import Manual.Meta
 import Ideil.Project.Tree
+import Ideil.Rt.IO
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
@@ -381,15 +382,15 @@ tag := "arch-testing-gates"
   `qa.sh --quick` and the engine suite under a scratch `ELAN_HOME` whose default is the 4.36
   toolchain, with the installed toolchains linked in read-only folders.
 
-: `walk`, `gui-flows`
+: `walk`, `open`, `gui-flows`
 
-  Two static checks of the code's shape. {file}`scripts/walk-check.py` names every place in the code
-  that
-  lists a directory and fails on one it does not know, so every tree walk goes through
+  Three static checks of the code's shape. {file}`scripts/walk-check.py` names every place in the
+  code that lists a directory and fails on one it does not know, so every tree walk goes through
   {name}`Ideil.Project.Tree.walkWith` and its link rules ({ref "arch-project-files"}[Files, Quick
-  Open and Search]). {file}`scripts/gui-flow-check.py` keeps the scripted GUI flows honest from
-  their
-  text:
+  Open and Search]). {file}`scripts/open-check.py` names every place that opens a file for reading
+  outside the bounded readers ({name}`Ideil.Rt.IO.readUser` and the functions built on it,
+  {name}`Ideil.Rt.IO.readControl`), with its reason, and fails on a new one.
+  {file}`scripts/gui-flow-check.py` keeps the scripted GUI flows honest from their text:
   no step aims at a window position (a named target, with an offset if needed), a flow that acts has
   at least one `expect`, an `expect` pattern has no run of spaces (the parser joins a step's words
   with one space), a `*_mouse.txt` flow is mouse-only, a flow that puts a page's code into the

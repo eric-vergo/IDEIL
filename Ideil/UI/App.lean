@@ -117,17 +117,12 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
   let mut docs : Array EditorDoc := #[]
   let mut message := ""
   for p in paths do
-    if Image.isImagePath p then  -- an image tab (an unreadable header: no tab)
-      let (info?, bytes) ← probeImage p
-      let name := p.fileName.getD p.toString
-      if docs.isEmpty then
-        message := match info? with
-          | some i => State.imageMessage p { i with bytes }
-          | none => s!"Not opened: {name} is not a readable image"
-      if let some i := info? then
-        unless docs.any (·.doc.path == p) do
-          docs := docs.push
-            (State.imageDoc p { i with bytes } (Document.relativeName (← IO.currentDir) p))
+    -- an image tab that waits for its probe, a task the loop starts (`syncImageProbes`): an
+    -- unreadable header closes it and says why
+    if Image.isImagePath p then
+      unless docs.any (·.doc.path == p) do
+        docs := docs.push (State.checkingImageDoc p (← nextImageProbe)
+          (Document.relativeName (← IO.currentDir) p))
       continue
     let (doc, buf) ← Document.load p
     if docs.isEmpty then message ← openMessage doc startMsg restoring

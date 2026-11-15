@@ -119,12 +119,15 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     let st ← match st.docs.findIdx? same with
       | some i => pure (st.switchTab i (record := goto.isNone)).1
       | none => do
-        -- an image opens as an image tab (header probe, no text load)
+        -- an image opens as an image tab that waits for its probe (a task reads the header:
+        -- `syncImageProbes`; nothing is read here, the file may be a FIFO or a device)
         if Image.isImagePath path then
-          let (info?, bytes) ← probeImage path
-          let st0 := if goto.isNone && info?.isSome then st.recordNav else st
-          let st := (st0.openImageDoc path info? bytes (Document.relativeName cwd path)).1
-          let recent ← if info?.isSome && sh.recentOn then
+          let st0 := if goto.isNone then st.recordNav else st
+          let id ← nextImageProbe
+          let st := (st0.openImageChecking path id (Document.relativeName cwd path)).1
+          -- (a `stat` does not block on a FIFO; only an existing regular file is recorded)
+          let regular ← try pure ((← Ideil.Rt.IO.stat path).kind == .file) catch _ => pure false
+          let recent ← if regular && sh.recentOn then
             Ideil.Project.Tree.addRecent st.recent (Path.absOf path cwd) else pure st.recent
           pure { st with recent }
         else

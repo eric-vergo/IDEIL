@@ -60,7 +60,7 @@ FRAME_UNITS="R6B5aHit.run,ThCompose.runAll,ThProv.runAll"
 # stub units that pin a recorded value another batch's change can move (the Normal themes' digests)
 PINNED_UNITS="ThFixes.run"
 # the stages of `qa.sh --quick` this gate runs every time (step 3), by their qa.sh names
-STATIC_STAGES="purity local-headers layer trust-suites toolchain-suites walk gui-flows registry
+STATIC_STAGES="purity local-headers layer trust-suites toolchain-suites walk open gui-flows registry
 batch-gate-selftest brand-selftest brand crashdump-selftest home-guard-selftest qa-retry-selftest
 par-selftest docs-selftest accept-selftest style doc-check abbrev-sync theme-sync icon-sync
 dmg-art-sync dmg-layout menu-check-guard feature-coverage api"
@@ -199,6 +199,7 @@ step purity bash scripts/purity-check.sh
 step layers bash scripts/layer-check.sh
 step headers bash tests/build/local_headers.sh
 step walk bash -c 'python3 -I scripts/walk-check.py --selftest && python3 -I scripts/walk-check.py'
+step open bash -c 'python3 -I scripts/open-check.py --selftest && python3 -I scripts/open-check.py'
 step gui-flows bash -c 'python3 -I scripts/gui-flow-check.py --selftest && python3 -I scripts/gui-flow-check.py'
 step registry bash -c 'python3 -I scripts/gen-registry.py --selftest && python3 -I scripts/gen-registry.py --check'
 step trust-suites bash -c 'python3 -I scripts/trust-suites-check.py --selftest && python3 -I scripts/trust-suites-check.py'

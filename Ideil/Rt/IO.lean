@@ -73,7 +73,8 @@ namespace Ideil.Rt.IO
 
 /-- The C binding of `open(2)` (close-on-exec): `kind` 0 opens for reading, 1 for writing (create,
 truncate), 2 for appending (create), 3 as 1 but private (created with mode 0600, and never through
-a symbolic link: the call fails on one); the descriptor. -/
+a symbolic link: the call fails on one), 4 for reading without blocking and never through a
+symbolic link, 5 for reading without blocking through links; the descriptor. -/
 @[extern "ideil_sys_open"] opaque sysOpen (path : @& String) (kind : UInt32) : IO UInt64
 /-- The C binding of `close(2)`. -/
 @[extern "ideil_sys_close"] opaque sysClose (fd : UInt64) : IO UInt64
@@ -158,6 +159,10 @@ def openPrivate (p : System.FilePath) : IO Fd := return ⟨← sysOpen p.toStrin
 /-- Open the file at `p` for reading without blocking (a FIFO opens at once, with no writer) and
 never through a symbolic link (fails when `p` is one). -/
 def openNoFollow (p : System.FilePath) : IO Fd := return ⟨← sysOpen p.toString 4⟩
+/-- Open the file at `p` for reading without blocking (a FIFO opens at once, with no writer),
+following symbolic links (a loop fails at once). The caller decides on what was opened
+(`Fd.stat`): `readUser`. -/
+def openUser (p : System.FilePath) : IO Fd := return ⟨← sysOpen p.toString 5⟩
 /-- Close the descriptor (an error from `close(2)` is ignored). -/
 def close (f : Fd) : IO Unit := discard <| sysClose f.fd
 
@@ -251,13 +256,6 @@ def withFd {α} (open_ : IO Fd) (k : Fd → IO α) : IO α := do
   let f ← open_
   try k f finally f.close
 
-/-- All bytes of the file at `p`. -/
-def readBytes (p : System.FilePath) : IO ByteArray :=
-  withFd (Fd.openRead p) fun f => do
-    -- one read of the right size for regular files, then the EOF read
-    let sz := (← f.stat).size
-    f.readToEnd (max 65536 (sz + 1))
-
 /-- Byte offset of the first byte that breaks UTF-8 well-formedness (for the
 error message; validation itself is `String.fromUTF8?`). -/
 def firstInvalidUtf8 (b : ByteArray) : Nat := Id.run do
@@ -306,13 +304,22 @@ def decodeLossy (b : ByteArray) : String :=
         i := i + 1
     return out
 
-/-- The text of the file at `p`; fails when it is not valid UTF-8. -/
-def readFile (p : System.FilePath) : IO String := do
-  decodeUtf8 p.toString (← readBytes p)
-
 /-- The size limit of `readControl` by default, in bytes: a one-line file such as `lean-toolchain`
 is far below it. -/
 def controlFileMax : Nat := 4096
+
+/-- At most `cap + 1` bytes of the regular file open as `f`, whose size was `size` when it was
+opened: the first read asks for `min cap size + 1` bytes (one read of the right size, then the end
+of file), and the loop is bounded by the limit, since a regular file answers each read at once. -/
+def readCapped (f : Fd) (cap size : Nat) : IO ByteArray := do
+  let mut acc ← f.readSome (min cap size + 1)
+  if acc.isEmpty then return acc
+  for _ in [0:cap + 2] do
+    if acc.size > cap then break
+    let b ← f.readSome (min 65536 (cap + 1 - acc.size))
+    if b.isEmpty then break
+    acc := acc ++ b
+  return acc
 
 /-- What `readControl` found at a path. -/
 inductive ControlRead where
@@ -342,14 +349,9 @@ def readControl (p : System.FilePath) (cap : Nat := controlFileMax) (truncate : 
   let f ← try Fd.openNoFollow p catch e => return .refused s!"{p}: {e}"
   try
     -- the path may name something else since the `lstat`: decide again on what was opened
-    if let some why := notRegular (← f.stat).kind then return .refused why
-    let mut acc := ByteArray.empty
-    -- a regular file answers each read at once; the limit bounds the loop
-    for _ in [0:cap + 2] do
-      if acc.size > cap then break
-      let b ← f.readSome (cap + 1 - acc.size)
-      if b.isEmpty then break
-      acc := acc ++ b
+    let fs ← f.stat
+    if let some why := notRegular fs.kind then return .refused why
+    let acc ← readCapped f cap fs.size
     if acc.size ≤ cap then return .ok acc
     if truncate then return .ok (acc.extract 0 cap)
     return .refused s!"{p} is larger than {cap} bytes"
@@ -362,6 +364,90 @@ def readControlText (p : System.FilePath) (cap : Nat := controlFileMax) (truncat
   match ← readControl p cap truncate with
   | .ok b => return decodeLossy b
   | _ => return ""
+
+/-- The size limit of `readUser` by default, in bytes (256 MiB): above it a file is not opened
+in a tab. -/
+def userFileMax : Nat := 256 * 1024 * 1024
+
+/-- Why `readUser` read nothing from a path that names something. -/
+inductive UserRefusal where
+  /-- A directory. -/
+  | dir
+  /-- Not a regular file: a FIFO, a device or a socket. -/
+  | special
+  /-- A regular file of `size` bytes, over the limit `cap`. -/
+  | tooLarge (size cap : Nat)
+  /-- A symbolic link that leads nowhere: a loop, or a target that does not exist. -/
+  | badLink
+  /-- The open or the read failed, for the reason given. -/
+  | failed (why : String)
+  deriving Inhabited, BEq, Repr
+
+/-- `n` bytes as a message says them: whole MiB, or bytes below one. -/
+def mibText (n : Nat) : String :=
+  if n < 1048576 then s!"{n} bytes" else s!"{n / 1048576} MiB"
+
+/-- The refusal as the end of a sentence about the file ("x.png is not a regular file"). -/
+def UserRefusal.text : UserRefusal → String
+  | .dir => "is a directory"
+  | .special => "is not a regular file (a pipe, a device or a socket)"
+  | .tooLarge size cap => s!"is too large to open ({mibText size}; the limit is {mibText cap})"
+  | .badLink => "is a symbolic link that leads nowhere (a loop or a missing target)"
+  | .failed why => s!"cannot be read: {why}"
+
+/-- What `readUser` found at a path. -/
+inductive UserRead where
+  /-- Nothing is there. -/
+  | absent
+  /-- Something is there that is not read (`UserRefusal`). -/
+  | refused (r : UserRefusal)
+  /-- The file's bytes (with `truncate`, at most the limit), and its metadata at the open. -/
+  | ok (bytes : ByteArray) (st : Stat)
+  deriving Inhabited
+
+/-- A file the user opens for viewing or editing (a tab's text, an image's header, a session's
+tab, a recent file, an argument), read so that no path can stall the caller: symbolic links are
+followed (a loop fails at once), the file is opened without blocking (a FIFO with no writer opens
+at once) and read only when the opened descriptor is a regular file, of at most `cap` bytes. A
+larger file is refused before it is opened, or with `truncate` read up to `cap` bytes. Every
+path returns promptly: a FIFO, a device, a socket, a directory, a link loop, a file over the
+limit. -/
+def readUser (p : System.FilePath) (cap : Nat := userFileMax) (truncate : Bool := false) :
+    IO UserRead := do
+  let some st ← (try some <$> stat p catch _ => pure none)
+    | return if ← isLink p then .refused .badLink else .absent
+  let kindRefusal (k : Kind) : Option UserRefusal := match k with
+    | .file => none
+    | .dir => some .dir
+    | _ => some .special
+  if let some r := kindRefusal st.kind then return .refused r
+  if st.size > cap && !truncate then return .refused (.tooLarge st.size cap)
+  let f ← try Fd.openUser p catch e => return .refused (.failed (toString e))
+  try
+    -- the path may name something else since the `stat`: decide again on what was opened
+    let fs ← f.stat
+    if let some r := kindRefusal fs.kind then return .refused r
+    if fs.size > cap && !truncate then return .refused (.tooLarge fs.size cap)
+    let acc ← readCapped f cap fs.size
+    if acc.size ≤ cap then return .ok acc fs
+    if truncate then return .ok (acc.extract 0 cap) fs
+    return .refused (.tooLarge acc.size cap)
+  catch e => return .refused (.failed (toString e))
+  finally f.close
+
+/-- All bytes of the file at `p`, read by `readUser` (so no path stalls the caller): fails with
+the reason for anything that is not a regular file of at most `cap` bytes (a directory, a FIFO,
+a device, a socket, a symbolic link loop, a larger file) and for a missing file. Every whole-file
+read in IDEiL goes through here or `readUser` (`scripts/open-check.py`). -/
+def readBytes (p : System.FilePath) (cap : Nat := userFileMax) : IO ByteArray := do
+  match ← readUser p cap with
+  | .ok b _ => return b
+  | .absent => throw <| IO.userError s!"{p}: no such file or directory"
+  | .refused r => throw <| IO.userError s!"{p} {r.text}"
+
+/-- The text of the file at `p` (`readBytes`); fails when it is not valid UTF-8. -/
+def readFile (p : System.FilePath) (cap : Nat := userFileMax) : IO String := do
+  decodeUtf8 p.toString (← readBytes p cap)
 
 /-- Write `b` to `p`, creating or truncating it. -/
 def writeBytes (p : System.FilePath) (b : ByteArray) : IO Unit :=
