@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Manual.Figures.Legend
 import VersoManual
 import Manual.Meta
 
@@ -21,7 +22,7 @@ for it ({menu}[View ▸ Status Bar]). This chapter names the
 parts, shows how to arrange them, and describes the tools that work everywhere: the command
 palette, the context menus, the dialogs and the notifications.
 
-:::shot "window" "The window: Explorer, a Lean file, the infoview with a goal, Problems"
+:::annotated IdeilManual.Figures.Shots.windowTour
 The window on a small project: the cursor is inside a proof, so the infoview shows its goal; the
 Problems tab lists the file's warning and error, which the editor also shows inline.
 :::
@@ -342,7 +343,7 @@ not necessarily next to each other (`tgsb` finds {cmd}[View: Toggle Sidebar]); m
 start of words count most. {kbd}[Up] and {kbd}[Down] move the selection and {kbd}[Enter] runs the
 command.
 
-:::shot "palette" "The command palette filtering commands on the word toggle"
+:::annotated IdeilManual.Figures.Shots.palette
 The command palette: typing `toggle` keeps the commands whose names contain those letters, each
 with its key.
 :::

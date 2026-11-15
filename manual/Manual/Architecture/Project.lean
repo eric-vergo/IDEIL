@@ -2,6 +2,8 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Manual.Figures.Arch
+import Manual.Figures.Legend
 import VersoManual
 import Manual.Meta
 import Ideil.Project.Workspace
@@ -411,6 +413,11 @@ the five effects that run the folder's code: git, Lake, the engine, blueprint bu
 site built inside the folder (its pages' scripts would run in IDEiL's web view; IDEiL's own manual
 is not the folder's and is served in any mode). The tree, the editor, highlighting, search,
 Markdown, images, the text outline and the terminal stay.
+
+:::drawn IdeilManual.Figures.Arch.trustPicture
+The decision, drawn by calling it: {name}`Ideil.UI.TrustStore.decide` on three cases, and
+{name}`Ideil.UI.Trust.permits` for every constructor of {name}`Ideil.UI.Effect`.
+:::
 
 {api}`Ideil.Project.Trust` is the store: one canonical real path per line in the settings folder's
 `trust` file. In the test build {env}`IDEIL_TRUST` names another file or, with `off`, switches trust

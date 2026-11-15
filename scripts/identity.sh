@@ -35,8 +35,9 @@
 # sources of Ideil/, IdeilGui/ and IdeilArt/ (the drawing of the app's pictures), the roots
 # (Ideil.lean, IdeilGui.lean, Main.lean, ProductMain.lean, EngineMain.lean), lakefile.lean, lean-toolchain, lake-manifest.json, LICENSE, the C and
 # Objective-C under c/ and mac/ (*.c, *.m, *.h), and the proofs package (proofs/: its Lean files,
-# lakefile, toolchain and manifest, which the manual's "Proved Properties" chapter links into); not
-# the tests, the docs or the manual. MANIFEST is
+# lakefile, toolchain and manifest, which the manual's "Proved Properties" chapter links into), and
+# the manual's figure modules (manual/Manual/Figures/, which the figures' source lines open); not
+# the tests, the docs or the rest of the manual. MANIFEST is
 # `# identity: <ID>`, then one `<sha256>  <bytes>  <path>` line per file, sorted by path.
 # The slot (`stamp`, `read`): Ideil.identitySlot, the marker `@ideil-identity@` and 240 bytes of
 # `#`, compiled into every IDEiL executable exactly once; `stamp` overwrites those bytes in place
@@ -65,6 +66,7 @@ shipped_files() {
     EngineMain.lean lakefile.lean lean-toolchain lake-manifest.json LICENSE 'Ideil/**.lean' 'IdeilGui/**.lean' \
     'IdeilArt/**.lean' 'c/*.c' 'c/*.m' 'c/*.h' 'mac/*.c' 'mac/*.m' 'mac/*.h' \
     'proofs/*.lean' 'proofs/**.lean' proofs/lean-toolchain proofs/lake-manifest.json \
+    'manual/Manual/Figures/*.lean' \
     | while read -r f; do [ -f "$f" ] && printf '%s\n' "$f"; done | LC_ALL=C sort -u
 }
 

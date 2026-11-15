@@ -45,6 +45,11 @@ already builds against IDEiL's library; not a default target. -/
 lean_exe «ideil-book-links» where
   root := `BookLinks
 
+/-- `ideil-figures-sheet OUT.png [light|dark]`: every figure of the manual drawn by PILean on one
+contact sheet (`FiguresSheet`), for review; not a default target. -/
+lean_exe «ideil-figures-sheet» where
+  root := `FiguresSheet
+
 /-- Link stubs for the C symbols that only an executable of IDEiL links (its `moreLinkObjs`), not
 the libraries' `extern_lib`: the `@[extern]` functions of `IdeilGui.Raylib` (`ideil-gui`'s objects).
 The manual imports those modules only for their docstrings and never calls them. Generated from

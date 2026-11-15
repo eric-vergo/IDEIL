@@ -4,6 +4,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import VersoManual
 import Manual.Meta
+import Manual.Figures.Arch
+import Manual.Figures.Legend
 import Ideil.UI.App
 
 open Verso.Genre Manual
@@ -53,18 +55,15 @@ the terminal panel's shell, shots and background instances. The product reads no
 does not contain their names ({ref "arch-gui-launch"}[Launch and the Bundle]).
 
 Around them, the editor starts and supervises other programs, each only through IDEiL's own
-process layer ({ref "arch-rt-proc"}[Processes]) and never on the UI thread:
+process layer ({ref "arch-rt-proc"}[Processes]) and never on the UI thread. The picture is drawn
+from the list of every place IDEiL starts a process ({file}`scripts/spawn-check.py`, the gate that
+fails on a start it does not name), each start site under the process it starts:
 
-```
-  ideil / ideil-gui ─┬─ ideil-engine --serve  engine worker
-  (one process,      ├─ lean --server         external engine
-   one UI thread)    ├─ lake …                setup, builds, vbp
-                     ├─ git …                 status, diff, commit
-                     ├─ $SHELL on a pty       terminal panel
-                     ├─ con-leche, …          re-check on save
-                     ├─ ps, sysctl, pgrep     watchdog, trees
-                     └─ ideil-gui --viewer    sites (terminal)
-```
+:::drawn IdeilManual.Figures.Arch.processPicture
+The app and what it starts, in the three kinds of the start gate. Every start goes through the
+runtime layer's primitives; a gated start is refused in restricted mode.
+:::
+
 
 and serves sites over loopback HTTP from inside its own process
 ({ref "arch-project-serve"}[Serving Sites]).
@@ -74,25 +73,16 @@ and serves sites over loopback HTTP from inside its own process
 tag := "arch-overview-layers"
 %%%
 
-The code is a stack of layers, one directory each (the user interface's directory holds two):
+The code is a stack of layers, one directory each (the user interface's directory holds two). The
+picture is drawn from the layer table ({file}`scripts/layers.txt`) and the modules' real imports:
+each edge is an import the table allows directly, labelled with the number of module imports
+between its two layers, and the manual's build fails if a module has no layer or imports above
+its own.
 
-```
-                Main · EngineMain · IdeilGui.Main        the executables
-                              │
-                          IdeilGui                       the macOS shell
-                              │
-     Ideil.UI.App · Ideil.UI.EngineBridge · …Launch      the shell loop
-                              │
-                        Ideil.Project                    project services
-                ┌─────────────┴────────────┐
-          Ideil.UI (core)             Ideil.Engine
-                │                          │
-           Ideil.Edit                 Ideil.Kernel
-           ┌────┴────┐                     │
-      Ideil.Lang  Ideil.Term           Ideil.Rt
-           └────┬────┘                     │
-           Ideil.Core ◀────────────────────┘
-```
+:::drawn IdeilManual.Figures.Arch.layerGraph
+The layers, with the number of modules in each and of imports along each allowed edge.
+:::
+
 
 : `Ideil.Core`
 

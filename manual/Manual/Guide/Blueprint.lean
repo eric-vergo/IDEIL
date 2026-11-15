@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Manual.Figures.Legend
 import VersoManual
 import Manual.Meta
 
@@ -51,7 +52,7 @@ it), by IDEiL itself, so no other program needs to run; the blueprint and this m
 at the same time.
 Opening again reuses the blueprint's tab.
 
-:::shot "blueprint" "A built Verso blueprint open in a web tab, the project's files in the Explorer"
+:::annotated IdeilManual.Figures.Shots.blueprintTab
 A blueprint open in a web tab: the site's own navigation on the left of the page, the slim row
 with the history buttons and Lean above it.
 :::

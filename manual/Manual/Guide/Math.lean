@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Manual.Figures.Legend
 import VersoManual
 import Manual.Meta
 
@@ -63,7 +64,7 @@ $$\sum_{n=0}^\infty x^n = \frac{1}{1-x}.$$ -/
 theorem geom_series (x : ℝ) (h : |x| < 1) : …
 ```
 
-:::shot "math" "A Lean file whose module doc and docstrings show their formulas typeset"
+:::annotated IdeilManual.Figures.Shots.mathPreview
 A module doc and two docstrings with the math preview: the display formula is typeset on its own
 rows below its line.
 :::

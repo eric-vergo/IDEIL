@@ -11,9 +11,11 @@ import Manual.ProvedProperties
 import Manual.NonLean
 import Manual.ThisBuild
 import Manual.Licences
+import PILeanVersoManual
 
 open Verso.Genre Manual
 open IdeilManual
+open PILeanVerso.Manual
 
 #doc (Manual) "The IDEiL Manual" =>
 %%%
@@ -88,6 +90,8 @@ declarations by name.
 {include 1 Manual.ProvedProperties}
 
 {include 1 Manual.NonLean}
+
+{figure_list}
 
 {include 1 Manual.ThisBuild}
 

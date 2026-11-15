@@ -2,6 +2,8 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Manual.Figures.Arch
+import Manual.Figures.Legend
 import VersoManual
 import Manual.Meta
 import IdeilGui.Loop
@@ -127,6 +129,11 @@ pixel tab draws it after the label in a room every Lean tab reserves
 keeps its width as its check goes on); the terminal's tab bar appends its mark to the label, and
 with one file the message line shows it beside the {kbd}[F1] hint. The tab's hover target
 (`tab.check:<index>`) carries the engine, kernel and check items the bar showed.
+
+:::drawn IdeilManual.Figures.Arch.verdictPicture
+The states of {name}`Ideil.UI.TabCheck`, one per constructor in the type's order, with the mark
+{name}`Ideil.UI.TabCheck.mark` gives and the start of the constructor's doc string.
+:::
 
 # Pixel Scrolling
 %%%

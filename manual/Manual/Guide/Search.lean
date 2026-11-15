@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Manual.Figures.Legend
 import VersoManual
 import Manual.Meta
 
@@ -64,7 +65,7 @@ editor scrolls to the nearest match after the cursor.
   work). In an editor group narrower than that, the bar runs past the group's left edge and is cut
   there, as VS Code's.
 
-:::shot "find" "The find bar with a regular expression, seven matches highlighted"
+:::annotated IdeilManual.Figures.Shots.findWidget
 The find bar with `.*` on: `oddSum\w*` finds `oddSum` and `oddSum_eq`, seven matches in all.
 :::
 
@@ -186,7 +187,7 @@ long line, about 30 characters before the match and 250 after it). A click on a 
 {kbd}[Enter] on it) opens the file there; a click on a row of a list you scrolled with the wheel
 selects it without moving the list.
 
-:::shot "search-files" "The Search tab of the panel listing two matches of omega in Lemmas.lean"
+:::annotated IdeilManual.Figures.Shots.searchFiles
 Find in Files: the matches of `omega`, grouped by file.
 :::
 

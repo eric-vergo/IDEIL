@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Manual.Figures.Legend
 import VersoManual
 import Manual.Meta
 
@@ -24,7 +25,7 @@ in a tab of its own, `Preview: README.md`; {kbd}[Cmd-K V]
 preview are side by side. Both are also in the Markdown file's context menu and in its tab's
 menu.
 
-:::shot "markdown" "A README and its rendered preview side by side"
+:::annotated IdeilManual.Figures.Shots.markdownPreview
 A README and its preview side by side; the formula is typeset in both.
 :::
 

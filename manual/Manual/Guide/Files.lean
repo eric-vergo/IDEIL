@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Manual.Figures.Legend
 import VersoManual
 import Manual.Meta
 
@@ -96,6 +97,10 @@ and the *Git repository* (the folder with `.git`), or the *Lean file* itself; fo
 "Trusting a folder also trusts every folder inside it." In the terminal editor the message line
 asks the same question.
 
+:::annotated IdeilManual.Figures.Shots.trustPrompt
+The trust prompt on opening a Lean file of a folder IDEiL has no trust for.
+:::
+
 : {menu}[Trust]
 
   IDEiL records those folders as trusted and starts Lean, Lake and git at once. A trusted folder
@@ -113,6 +118,10 @@ asks the same question.
   folders (not for the folders inside them) and does not show the prompt for them again, also
   after a restart; the banner still shows. {kbd}[Esc] instead closes the prompt for this session
   only, and IDEiL asks again the next time you start it.
+
+:::annotated IdeilManual.Figures.Shots.restrictedBanner
+Restricted mode: the banner under the title bar.
+:::
 
 {cmd}[Workspace: Manage Trust…] on a restricted folder asks again; for a folder whose
 {menu}[Stay restricted] was remembered the dialog says so and adds {menu}[Forget Choice], after

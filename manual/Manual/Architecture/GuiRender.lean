@@ -2,6 +2,8 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Manual.Figures.Arch
+import Manual.Figures.Legend
 import VersoManual
 import Manual.Meta
 import IdeilGui.Keys
@@ -38,6 +40,11 @@ continuation's background is painted before the glyph that overhangs it. The sto
 decorations, images, pixel chrome, tiles — are sent whole (a clear, then every item), and only
 when they differ from the previous frame's. {name}`IdeilGui.frame` makes the calls; the plan is
 pure, so the stub suite pins exactly what each frame sends.
+
+:::drawn IdeilManual.Figures.Arch.framePicture
+A frame from the reducer's state to the window; the calls are the constructors of
+{name}`IdeilGui.Op`.
+:::
 
 ```lean (name := guiPlanEx)
 open Ideil.Term IdeilGui in
