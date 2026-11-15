@@ -47,24 +47,36 @@ merged. Nothing was pushed to an `upstream` remote; verso and subverso were not 
 ## Run
 
 - Fork (GNU bash and coreutils first on `PATH`, Lake through `scripts/lean-low-priority`): `lake build`
-  exit 0 (1,179 jobs), `lake test` exit 0. Browser suite (`tests/browser`, Chromium, the root
-  checkout's venv copied; `uv` could not resolve offline, so the same pytest command ran with the
-  venv directly), at `4054ee50`'s parent: 7 failed, 123 passed, 126 skipped before the graph-test fix; the fix's test then
-  passes alone. The remaining six are the known baseline: slides static shell
-  (`test_generated_slides_render_static_shell_and_rewrite_links`), two graph layout
-  (`test_single_page_custom_graph_clients_use_generated_api_urls`,
-  `test_graph_remains_interactive_after_variant_switch`), docstring Markdown
-  (`test_external_declaration_docstrings_render_markdown`), proof-uses panel
-  (`test_proof_uses_multiple_dependencies_loads_panel_previews`), grouped uses alignment
-  (`test_grouped_statement_and_proof_uses_columns_align`). The two graph ones also fail on a site
-  built without the new fixture chapter.
-- IDEiL: the flows below, and the batch gate (see the end).
+  exit 0 (1,179 jobs) and `lake test` exit 0, at the branch head `fe026013`. Browser suite
+  (`tests/browser`, Chromium, the root checkout's venv copied; `uv` could not resolve offline, so the
+  same pytest command ran with the venv directly) at `0ebf02c2`: 7 failed, 123 passed, 126 skipped.
+  One was new, `test_narrow_graph_starts_readable_and_nodes_take_clicks` (the new fixture chapter
+  made the graph taller; fixed in `4054ee50`, then passes). The other six are the known baseline:
+  slides static shell (`test_generated_slides_render_static_shell_and_rewrite_links`), two graph
+  layout (`test_single_page_custom_graph_clients_use_generated_api_urls`,
+  `test_graph_remains_interactive_after_variant_switch`, both also failing on a site built without
+  the new chapter), docstring Markdown (`test_external_declaration_docstrings_render_markdown`),
+  proof-uses panel (`test_proof_uses_multiple_dependencies_loads_panel_previews`), grouped uses
+  alignment (`test_grouped_statement_and_proof_uses_columns_align`). At `fe026013` the side-by-side
+  file alone: 26 passed (Chromium).
+- IDEiL flows, hidden (`tests/gui/t1b.sh nodeview stats codesite policy`), all PASS. The node-view
+  flow now also opens a chapter page in the web view (WebKit) on Rokicki: runs present, no card, the
+  divider drawn and its segments meeting, the page script active under the viewer's content policy,
+  one toggle opening and closing the prose and Lean proofs. Noperthedron has no node with both proofs,
+  so those steps drop there.
+- Batch gate: `bash scripts/batch-gate.sh --id R8-C1 --targets "ideil ideil-gui" --test "bash
+  tests/gui/t1b.sh /tmp/R8-C1-t1b nodeview stats codesite policy" --manual`: **BATCH GATE PASS**
+  (build, the four flows, style, brand, purity, layers, headers, walk, gui-flows, registry,
+  docs-coverage, the full manual build).
 
 ## Not run, not verified
 
 - The fork's browser suite in WebKit or Firefox (no Playwright WebKit or Firefox here; no download).
   WebKit is covered by IDEiL's node-view flow on the real sites (chapter-page section), not by the
-  fork's own browser tests.
+  fork's own browser tests. The animation itself was not seen running in WebKit: a hidden instance's
+  page is not visible, so the script opens proofs at once there (by design).
+- The manual's blueprint picture shows the home page and was not retaken (no node on it); its
+  VersoBlueprint pin text is the old one.
 - The feel of the animation on real hardware; screen-reader output (only the attributes are checked).
 - verso-blueprint's reference blueprints (`validate-reference-blueprints.sh`): they clone external
   projects.
