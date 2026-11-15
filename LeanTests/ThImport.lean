@@ -77,9 +77,10 @@ def fixtureChecks (ck : Check) : IO Unit := do
   match r with
   | .error e => ck "TH8: the fixture imports" false e
   | .ok (sp, mode, rep) =>
-    ck "TH8: the fixture's counts: 12 keys read, 4 ignored, 17 slots set, 173 at default"
+    ck "TH8: the fixture's counts: 12 keys read, 4 ignored, 17 slots set, the rest at default"
       (rep.keysRead == 12 && rep.keysIgnored == 4 && rep.slotsSet == 17 &&
-        rep.slotsDefault == 173 && rep.included == 1 && rep.name == "Sample Night" &&
+        rep.slotsDefault == ThemeSlot.all.size - 17 && rep.included == 1 &&
+        rep.name == "Sample Night" &&
         rep.file == "sample-color-theme.json" && mode == .dark)
       s!"{repr rep}"
     ck "TH8: the fixture's contrast problems are the theme's declared pairs below their target"

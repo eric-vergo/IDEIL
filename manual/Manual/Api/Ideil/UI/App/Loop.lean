@@ -33,6 +33,18 @@ tag := "api-Ideil.UI.App.Loop-defs"
 
 {apiDecl Ideil.UI.eventWhat}
 
+{apiDecl Ideil.UI.causesOn}
+
+{apiDecl Ideil.UI.causes}
+
+{apiDecl Ideil.UI.noteCause}
+
+{apiDecl Ideil.UI.takeCauses}
+
+{apiDecl Ideil.UI.eventTag}
+
+{apiDecl Ideil.UI.EngineUpdate.tag}
+
 {apiDecl Ideil.UI.reportFault}
 
 {apiDecl Ideil.UI.isWheel}

@@ -40,6 +40,8 @@ tag := "api-IdeilGui.Render-defs"
 
 {apiDecl IdeilGui.plan}
 
+{apiDecl IdeilGui.sameScreen}
+
 {apiDecl IdeilGui.drawOp}
 
 {apiDecl IdeilGui.drawChrome}

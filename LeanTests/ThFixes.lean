@@ -257,10 +257,13 @@ def highChecks (ck : Check) : IO Unit := do
 where
   /-- A key. -/
   k' (c : Char) : Event := .key (.char c)
-  /-- `ThemePreview.specHash .ideilDark` as recorded before chrome.accent was solved as text. -/
-  normalDark : UInt64 := 12745164017942923044
-  /-- `ThemePreview.specHash .ideilLight` as recorded before chrome.accent was solved as text. -/
-  normalLight : UInt64 := 12909883661200814675
+  /-- `ThemePreview.specHash .ideilDark` as recorded before chrome.accent was solved as text, with
+  the banner slots added (`chrome.banner`, `chrome.bannerIcon`: the list's active selection
+  colours); without those two slots the digest is the earlier 12745164017942923044. -/
+  normalDark : UInt64 := 2948274748729492284
+  /-- `ThemePreview.specHash .ideilLight` as recorded before chrome.accent was solved as text, with
+  the banner slots added; without them the digest is the earlier 12909883661200814675. -/
+  normalLight : UInt64 := 9079551245861970325
 
 /-! ## The import's count -/
 
