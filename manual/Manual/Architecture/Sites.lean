@@ -475,7 +475,9 @@ IDEiL's own library depends on no Verso): it requires verso-blueprint, verso and
 owner's forks at the revisions its manifest pins, and links `vbp`'s objects, as Lake would link a
 plugin, into `libideil_vbp.dylib` against the toolchain's shared runtime.
 `scripts/generator-build.sh` fills its packages from checkouts already on the machine, offline,
-and `scripts/bundle-app.sh` puts the library in `Contents/Frameworks`. It runs as the engine
+leaving out of verso-slides' copy the reveal.js theme fonts that only slide decks use (Source Sans
+Pro stays), and `scripts/bundle-app.sh` puts the library in `Contents/Frameworks` and fails a
+bundle in which one of those fonts appears. It runs as the engine
 worker does ({ref "arch-engine"}[the shared-runtime worker]):
 `ideil-engine-rt <toolchain>/lib/lean …/libideil_vbp.dylib code-site …`, after IDEiL's own
 toolchain's runtime libraries passed the same check against the hashes compiled into the app;

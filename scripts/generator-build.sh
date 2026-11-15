@@ -21,6 +21,7 @@
 # fetch missing objects on demand. Nothing is fetched from the network unless --fetch is given
 # (then a missing package is cloned from its manifest URL). Lake then builds `ideil-vbp-lib` with git limited to local transports and
 # no build cache downloads, so a package Lake would fetch stops the build instead.
+# verso-slides' copy leaves out the reveal.js theme fonts generated sites do not use (slim_slides).
 # Output: generator/.lake/build/lib/libideil_vbp.dylib (printed with its size on the last line).
 # --pins prints "<name> <rev>" for each pinned package and exits.
 # Exit status: 0 when the library is built, 1 when a pinned package is not on this machine or the
@@ -38,7 +39,7 @@ for a in "$@"; do
   case "$a" in
     --fetch) fetch=1 ;;
     --pins) pins=1 ;;
-    -h|--help) sed -n '4,28p' "$0"; exit 0 ;;
+    -h|--help) sed -n '4,29p' "$0"; exit 0 ;;
     *) echo "usage: $0 [--fetch] [--pins]" >&2; exit 2 ;;
   esac
 done
@@ -104,9 +105,28 @@ fill() {
   return 1
 }
 
+# The reveal.js theme fonts that verso-slides compiles into the generator and that generated sites do
+# not use (they style slide decks; no generated page loads them): left out of the generator's copy of
+# verso-slides by a sparse checkout, each folder kept empty so the font list compiles to nothing.
+# The bundle's check (scripts/bundle-app.sh, slide_font_problems) fails if any of their files is in
+# the library. Source Sans Pro, whose licence text the bundle ships, stays.
+slide_fonts="lato montserrat open-sans news-cycle quicksand ubuntu league-gothic"
+# slim_slides: the generator's verso-slides without the fonts of $slide_fonts (no change to the
+# checkout's revision; `git status` stays clean).
+slim_slides() {
+  local d="$gen/.lake/packages/verso-slides" f pats=('/*')
+  [ -d "$d/.git" ] || [ -f "$d/.git" ] || return 0
+  for f in $slide_fonts; do pats+=("!/vendor/reveal.js/dist/theme/fonts/$f/"); done
+  GIT_NO_LAZY_FETCH=1 git -C "$d" sparse-checkout set --no-cone "${pats[@]}" >/dev/null 2>&1 || {
+    echo "generator-build: FAIL (could not leave the slide fonts out of $d)" >&2; return 1; }
+  for f in $slide_fonts; do mkdir -p "$d/vendor/reveal.js/dist/theme/fonts/$f"; done
+  echo "   verso-slides: theme fonts left out ($slide_fonts)"
+}
+
 fail=0
 while read -r name d rev url; do fill "$name" "$d" "$rev" "$url" || fail=1; done < <(packages)
 [ "$fail" = 0 ] || exit 1
+slim_slides || exit 1
 echo "== lake build ideil-vbp-lib (generator/, offline)"
 log="$(mktemp /tmp/ideil-generator-build.XXXXXX)"
 if ! (cd "$gen" && GIT_ALLOW_PROTOCOL=file "$lake" build --no-cache ideil-vbp-lib >"$log" 2>&1); then

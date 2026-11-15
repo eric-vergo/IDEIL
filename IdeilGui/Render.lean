@@ -231,9 +231,11 @@ def frameMaskBytes : Nat := MaskStore.capBytes / 2
 /-- The most masks one frame draws: half the mask store's entries (as `frameMaskBytes`). -/
 def frameMasks : Nat := MaskStore.entries / 2
 
-/-- The masks the last frame drew and the store's evictions after it: those masks are still stored
-while the store has evicted nothing since (`Backend.memStats`). -/
-initialize masksShown : IO.Ref (Std.HashSet String × Nat) ← IO.mkRef ({}, 0)
+/-- The masks the last frame drew and the store's counts after it (`Backend.memStats`: entries,
+bytes, evictions, refusals): those masks are still stored while the counts are unchanged (no
+eviction, and the same store: a backend made later in the process starts with other counts). -/
+initialize masksShown : IO.Ref (Std.HashSet String × (Nat × Nat × Nat × Nat)) ←
+  IO.mkRef ({}, (0, 0, 0, 0))
 
 /-- The masks being filled in the background: key ↦ the mask's width, height and backing scale,
 and the task filling it (`none` when its path does not parse). -/
@@ -252,13 +254,13 @@ def fillMask (m : MaskSpec) : Option ByteArray := do
 /-- The masks of `scr`'s formulas (`MaskSpec`) that the backend may not hold, filled and stored
 (`Backend.memPut`): the first `frameMasks` of them within `frameMaskBytes`, each at most
 `Ideil.UI.TexMath.maskMaxPx` (`TexMath.fillable`; a larger one is not filled). A mask the last
-frame drew is taken as stored unless the store evicted since; one the backend does not have is
-filled in the frame when it is at most `fillSyncPx` pixels and the frame has filled under
-`fillFramePx`, else by a background task, stored in the first frame after the task ends (a path
-that does not parse stores nothing; its op draws nothing). `true` when a mask of the frame is not
-stored yet: another frame is wanted. -/
+frame drew is taken as stored while the store's counts are as that frame left them
+(`masksShown`); one the backend does not have is filled in the frame when it is at most
+`fillSyncPx` pixels and the frame has filled under `fillFramePx`, else by a background task,
+stored in the first frame after the task ends (a path that does not parse stores nothing; its op
+draws nothing). `true` when a mask of the frame is not stored yet: another frame is wanted. -/
 def fillMasks (b : Backend) (scr : Screen) : IO Bool := do
-  let (shown, ev0) ← masksShown.get
+  let (shown, st0) ← masksShown.get
   let tasks ← maskTasks.get
   -- the frame's masks, each once, within its share of the store
   let mut want : Array MaskSpec := #[]
@@ -273,7 +275,7 @@ def fillMasks (b : Backend) (scr : Screen) : IO Bool := do
       want := want.push m
       bytes := bytes + n
   if want.isEmpty && tasks.isEmpty then
-    if !shown.isEmpty then masksShown.set ({}, ev0)
+    if !shown.isEmpty then masksShown.set ({}, st0)
     return false
   -- the background fills that ended: stored when the frame draws them
   let mut tasks := tasks
@@ -285,11 +287,10 @@ def fillMasks (b : Backend) (scr : Screen) : IO Bool := do
         if let some px := t.get then
           b.memPut k px w h dpi
           put := true
-  -- the last frame's masks are still stored unless the store evicted since
+  -- the last frame's masks are still stored while the store's counts are as that frame left them
   let st ← b.memStats
   MaskStore.last.set st
-  let ev := st.2.2.1
-  let shown := if ev == ev0 then shown else {}
+  let shown := if st == st0 then shown else {}
   let mut spent := 0
   let mut later : Std.HashSet String := {}
   for m in want do
@@ -313,12 +314,12 @@ def fillMasks (b : Backend) (scr : Screen) : IO Bool := do
           (m.w, m.h, m.dpi, Task.spawn (prio := .dedicated) fun _ => fillMask m)
       later := later.insert m.key
   maskTasks.set tasks
-  let ev ← if put then do
+  let st ← if put then do
       let st ← b.memStats
       MaskStore.last.set st
-      pure st.2.2.1
-    else pure ev
-  masksShown.set (keys.filter (!later.contains ·), ev)
+      pure st
+    else pure st
+  masksShown.set (keys.filter (!later.contains ·), st)
   return !later.isEmpty
 
 /-- Waits for every background mask fill to end (a test's next frame then stores them). -/

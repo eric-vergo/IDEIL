@@ -193,15 +193,41 @@ def guardUnit (name : String) (act : IO Unit) (report : String → IO Unit := IO
     unitErrors.modify (· + 1)
     report s!"FAIL: unit {name} ended with an error\n  {e}"
 
+/-- Process-wide settings that a unit may change only for its own duration, each with a reading of
+its value (`kept`): a test main registers them as it sets them up (`LeanTests.Support.Check`). -/
+initialize keptState : IO.Ref (Array (String × IO String)) ← IO.mkRef #[]
+
+/-- Register a process-wide setting `name`, read by `read`, that every unit must leave as it found
+it (`runUnitNow`); a name registered already is kept once. -/
+def kept (name : String) (read : IO String) : IO Unit :=
+  keptState.modify fun ps => if ps.any (·.1 == name) then ps else ps.push (name, read)
+
+/-- Run `act`, then report each setting of `keptState` that it left changed as one failed check
+(counted in `unitErrors`, printed `FAIL: unit <name> left <setting> changed`). Such a unit makes
+the units after it depend on running after it, which a run of one unit alone or a shard would not
+show. -/
+def keepState (name : String) (act : IO Unit) (report : String → IO Unit := IO.eprintln) :
+    IO Unit := do
+  let probes ← keptState.get
+  let before ← probes.mapM (·.2)
+  act
+  for ((setting, read), old) in probes.zip before do
+    let now ← read
+    if now != old then
+      unitErrors.modify (· + 1)
+      report s!"FAIL: unit {name} left {setting} changed\n  {old} → {now}"
+
 /-- Run unit `i` now, with its time when `IDEIL_TEST_UNIT_TIMES` is set. A timing unit runs under
 the timing stage's rule (`runTimingUnit`) however it was picked: in the timing stage, by name, or
 in a run of every unit (the test binary run directly), so a failure above the load limit is
 reported not comparable there too. A unit that throws is one failed check (`guardUnit`) and the
-units after it run: one failing unit never ends a shard. -/
+units after it run: one failing unit never ends a shard. A unit that leaves a setting of
+`keptState` changed is one failed check too (`keepState`). -/
 def runUnitNow (p : UnitPick) (name : String) (i : Nat) (act : IO Unit) : IO Unit := do
   let c0 ← checksSeen.get
   let t0 ← IO.monoMsNow
-  guardUnit name (if p == .timing || isTimingUnit name then runTimingUnit name act else act)
+  keepState name <|
+    guardUnit name (if p == .timing || isTimingUnit name then runTimingUnit name act else act)
   if (← IO.getEnv "IDEIL_TEST_UNIT_TIMES").isSome then
     IO.println s!"unit\t{i}\t{name}\t{(← IO.monoMsNow) - t0}\t{(← checksSeen.get) - c0}"
 

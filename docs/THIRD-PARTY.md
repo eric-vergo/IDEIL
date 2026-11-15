@@ -523,11 +523,12 @@ here.
 - Also compiled into the library (verso-slides' slide decks, which the generated sites do not use):
   reveal.js 5.1.0 (Hakim El Hattab; MIT, `reveal.js-MIT.txt`), highlight.js theme styles (Ivan Sagalaev;
   BSD 3-Clause, `highlight.js-BSD-3-Clause.txt`), marked 11.1.1 (MIT, the same text as `marked-MIT.txt`),
-  and the reveal.js theme fonts: Source Sans Pro (Adobe; SIL OFL 1.1, `Source-Sans-Pro-OFL-1.1.txt`),
-  League Gothic (its `LICENSE` names the SIL Open Font License and links it, without the text;
-  `League-Gothic-OFL.txt`), and Lato, Montserrat, Open Sans, News Cycle, Quicksand and Ubuntu, which
-  verso-slides fetched from Google Fonts (`scripts/vendor-fonts.sh`) and ships **without any licence
-  text**. **Flagged for the owner**: their licences are not stated in the source and are not guessed here.
+  and one reveal.js theme font, Source Sans Pro (Adobe; SIL OFL 1.1, `Source-Sans-Pro-OFL-1.1.txt`).
+  verso-slides' other theme fonts (League Gothic, whose `LICENSE` names the SIL Open Font License without
+  its text, and Lato, Montserrat, Open Sans, News Cycle, Quicksand and Ubuntu, fetched from Google Fonts
+  without a licence text) are **not shipped**: `scripts/generator-build.sh` leaves them out of the
+  generator's copy of verso-slides (a sparse checkout; generated sites do not use them), and
+  `scripts/bundle-app.sh` (`slide_font_problems`) fails a bundle in which any of their files appears.
 - Not shipped: the Lean runtime (the library binds to the user's installed toolchain, checked against the
   hashes compiled into IDEiL, as the engine worker does), Graphviz's native `dot`.
 <!-- BP4c end -->
