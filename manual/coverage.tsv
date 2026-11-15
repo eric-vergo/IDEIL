@@ -686,3 +686,4 @@ mouse	3 Pages | Library page slider (`library.slider`, `library.slider.track`)	l
 pending	The restricted-mode banner reads an imported theme	theme-vscode
 pending	An idle window draws no frames	arch-gui-loop
 pending	The named-targets file is written only while a script runs	arch-ui-chrome-targets
+pending	PILean figures on a blueprint site	blueprint-navigation
