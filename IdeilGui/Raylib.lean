@@ -777,9 +777,24 @@ def geometryLine : IO String := do
   let rows := if band > 0 then (h.toNat - min h.toNat bandPx) / max ch 1 + 1 else h.toNat / max ch 1
   return s!"{cw} {ch} {w.toNat / max cw 1} {rows} {(← rlDpiScale).toNat} {w} {h} {band}"
 
+/-- The named targets of the frame a shot `png` shows, written beside it as
+`<png without .png>.targets.txt`: a first line `#window <w> <h>` (the picture's size in points),
+then the targets file's lines (`name x y w h` in points). The manual's annotated screenshots place
+their callouts from it. Nothing is written when the frame recorded no targets. -/
+def writeShotTargets (png : String) : IO Unit := do
+  let ls ← targetsRef.get
+  if ls.isEmpty then return
+  let (w, h) ← rlRenderSize
+  let dpi := max 1 (← rlDpiScale).toNat
+  let stem := if png.endsWith ".png" then (png.dropEnd 4).toString else png
+  let head := s!"#window {w.toNat * 100 / dpi} {h.toNat * 100 / dpi}"
+  try IO.FS.writeFile (stem ++ ".targets.txt") ("\n".intercalate (head :: ls.toList) ++ "\n")
+  catch _ => pure ()
+
 /-- The `IdeilGui.Script` driver of the real window: full-window PNGs with the shown web pages
 drawn in (or the canvas with the test build's `guiShotCanvas` hook; a relative path is taken in
-the `guiShotDir` hook's folder when set), `resize` in cells or points, the geometry file
+the `guiShotDir` hook's folder when set), each with its named targets beside it
+(`writeShotTargets`), `resize` in cells or points, the geometry file
 `$TMPDIR/ideil-gui-geometry-<pid>.txt` (`geometryLine`), and the page queries of `expect` and
 `web` steps. A failed `expect` exits the process. -/
 def driver : IO Script.Driver := do
@@ -789,6 +804,7 @@ def driver : IO Script.Driver := do
     if shotDir.isEmpty || p.startsWith "/" then p else (System.FilePath.mk shotDir / p).toString
   let shot (p : String) : IO Unit := do
     rlShot p canvas
+    writeShotTargets p
     unless canvas do shotPending.set (some p)  -- the web pages are drawn in after `endFrame`
   return { shot := fun p => shot (place p), shotBeforeEnd := !canvas,
            resize := fun c r => do scriptGrid.set (some (c, r, 0)); resizeCells c r,

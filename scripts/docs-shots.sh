@@ -17,7 +17,9 @@
 # files with Go to File); IDEIL_GUI_SCALE=2 (gui-drive.sh's default) makes 2× pictures. Every
 # `shot x.png` of the script becomes manual/static/shots/x-dark.png and x-light.png, scaled to at
 # most 1600 pixels wide (`sips`), so the manual's `:::shot "x"` shows the one that matches the
-# page's theme.
+# page's theme, and the shot's named targets (IdeilGui.Raylib.writeShotTargets) become
+# x-dark.targets.txt and x-light.targets.txt beside them: the annotated figures of the manual
+# (manual/Manual/Figures/Shots.lean) place their callouts from these.
 #
 # docs_blueprint needs a project with a built Verso blueprint: DOCS_SHOTS_BLUEPRINT=<dir> (an APFS
 # clone is made under /tmp and removed afterwards); without it that script is skipped.
@@ -98,6 +100,9 @@ for n in "${names[@]}"; do
       [ -e "$png" ] || continue
       b="$(basename "$png" .png)"
       sips -Z 1600 "$png" --out "$dest/$b-$theme.png" >/dev/null 2>&1 || cp "$png" "$dest/$b-$theme.png"
+      # the named targets of the shot's frame (points, `#window w h` first), for the annotated figures
+      if [ -s "$out/$b.targets.txt" ]; then cp "$out/$b.targets.txt" "$dest/$b-$theme.targets.txt"
+      else rm -f "$dest/$b-$theme.targets.txt"; fi
       made=$((made + 1))
     done
   done
