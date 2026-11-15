@@ -356,8 +356,8 @@ def main (args : List String) : IO UInt32 :=
 
 IDEiL wrote this Verso blueprint (Blueprint: Create from Code) from the site it generated from the
 project's compiled code: a chapter per module, a node per declaration linked to its Lean code.
-Build it with `lake exe vbp build` in this folder (or Blueprint: Build in IDEiL with a file of this
-folder open). Nothing outside this folder was changed; to undo, delete the folder.
+Build it with `lake exe vbp build` in this folder (or open this folder in IDEiL and run Blueprint:
+Build). Nothing outside this folder was changed; to undo, delete the folder.
 {privateNote}{skippedNote}")
   return (files, skipped)
 where
@@ -482,6 +482,6 @@ def create (root : FilePath) (folder? : Option String := none) (site? : Option F
   let chapters := files.size - 7
   let left := if skipped.isEmpty then "" else s!"; {skipped.size} modules left out (README.md)"
   return .created dir s!"Blueprint created in {name}/: {chapters} chapters, {nodes} nodes{left}. \
-    Open {name}/BlueprintMain.lean and run Blueprint: Build."
+    Open the folder {name}/ to build it with Blueprint: Build."
 
 end Ideil.Project.Scaffold

@@ -12,8 +12,8 @@ The reducer side of `Ideil.Project.Scaffold`: **Blueprint: Create from Code**
 a new folder beside its library, from the site generated from its code (`AppJob.scaffold`).
 
 * The answer `AppMsg.scaffoldDone` puts what was written, or why nothing was, on the message line;
-  after a write it opens the new folder's `BlueprintMain.lean`, whose workspace is the new
-  blueprint (Blueprint: Build there builds it, Blueprint: Open opens it).
+  after a write it opens the new folder's `BlueprintMain.lean`. The Blueprint commands act on the
+  open folder (`State.bpRoot`), so the new blueprint is built and opened with the new folder open.
 * When `blueprint/` exists the shell writes nothing and answers `AppMsg.scaffoldAsk` with the first
   free name: a dialog asks whether to create the blueprint there (`[Create in blueprint-2]
   [Cancel]`, Cancel selected, as every question that writes into the folder starts). Nothing that

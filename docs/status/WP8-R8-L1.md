@@ -33,8 +33,29 @@ Code: `Ideil/Project/Scaffold.lean`, `Ideil/UI/RunScaffold.lean`, `AppJob.scaffo
   blueprint-2` (Rokicki has `blueprint/`): 7 chapters, 83 nodes; `lake build` in the new folder offline
   (9,930 jobs, the forks taken from the project's packages) and `lake exe vbp build` both exit 0; the
   site has the chapters, graph, summary and stats pages.
+- `bash tests/build/scaffold_build.sh`: a scratch project with a hostile module name and site data
+  full of hostile text (quotes, backslashes, `:::` lines, fences, braces, `%%%`, `-/`, formulas, a
+  formula around a backtick, control characters, guillemets, non-ASCII, list and quote markers)
+  through `--create-blueprint`, `lake build` and `lake exe vbp build` offline: every text shown
+  literally, formulas as formulas, no block made from the text, the project's files unchanged. With
+  `{` taken out of the escaped set it fails (the build breaks).
+- Terminal scenario `tests/scenarios/blueprint_create_from_code.txt` (pty): created in `blueprint/`,
+  the tab opened; again: the dialog, Create, `blueprint-2/`; again: Esc writes nothing.
+- Hidden GUI flow `scaffold` (`tests/gui/t1b.sh`, flows `t1b_web_scaffold` and
+  `t1b_web_scaffold_build`) on an APFS clone of `/tmp/rok5`: the dialog, `Create in blueprint-2`,
+  the message and tab; then with `blueprint-2/` as the open folder Blueprint: Build and Blueprint:
+  Open show the new blueprint's chapters and a node of the project's code in the web view; the
+  project's files unchanged.
 - A scratch prototype of the escaping against the real Verso parser: 51 hostile strings in titles,
   node texts and formulas compile and render literally.
+
+## Behaviour found by the GUI flow
+
+The Blueprint commands act on the open folder (`State.bpRoot` is the tree's root), not on the active
+tab's workspace: with the project open and the new `BlueprintMain.lean` tab active, Blueprint: Build
+builds the project's own blueprint (or its generated site). The message, the folder's README and the
+manual now say to open the new folder to build it. Making the Blueprint commands follow the active
+tab's Lake workspace is a separate change (it touches every Blueprint command), left for the owner.
 
 ## Not verified
 
