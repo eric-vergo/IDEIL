@@ -10,6 +10,7 @@ import Ideil.UI.State.Record
 import Ideil.UI.State.Access
 import Ideil.UI.State.Math
 import Ideil.UI.State.Groups
+import Ideil.UI.State.TabCheck
 import Ideil.UI.State.TabStrip
 import Ideil.UI.State.Layout
 import Ideil.UI.State.Engine
@@ -34,6 +35,7 @@ The parts, bottom first:
 * `State/Access.lean`: the active document's accessors and setters, the message line.
 * `State/Math.lean`: the math preview's spans, the formulas LeAnTeX lays out, the display map.
 * `State/Groups.lean`: the split editor's groups, tab names, the window title.
+* `State/TabCheck.lean`: a Lean tab's check state while the status bar is hidden.
 * `State/TabStrip.lean`: tab labels and widths, cells and points.
 * `State/Layout.lean`: `layout`, hit-testing, scrolling, `resize`.
 * `State/Engine.lean`: `applyEngineUpdate`, the infoview state, diagnostics alignment.

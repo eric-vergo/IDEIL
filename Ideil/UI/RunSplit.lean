@@ -85,7 +85,7 @@ def revealTabTarget (s : State) (target : String) : State := Id.run do
   let l := layout (if other then s.inactiveLook else s)
   if l.tabBar.isEmpty then return s
   let room := State.pxTabRoom g l.tabBar.w
-  let ws := st.docs.map (State.pxTabWidth st.uiMetrics)
+  let ws := st.pxTabWs
   let off := st.pxTabScroll room
   let x := (ws.extract 0 i).foldl (· + ·) 0
   let w := ws.getD i 0

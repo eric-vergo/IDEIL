@@ -13,7 +13,9 @@ split and web window geometry, four switches (blueprint rebuild on save, the mat
 smooth scrolling: `smoothScrolling`, off by default as VS Code's `editor.smoothScrolling`, whether
 a quit asks to save unsaved buffers: `askToSaveOnQuit`, off by default), and following the macOS
 appearance with the theme for each appearance (`autoDetectColorScheme`,
-`preferredDarkColorTheme`, `preferredLightColorTheme`, VS Code's settings of those names).
+`preferredDarkColorTheme`, `preferredLightColorTheme`, VS Code's settings of those names), and
+whether the status bar is shown (`statusBarVisible`, VS Code's `workbench.statusBar.visible`; off
+when the file does not say, so a file written before the key existed hides it too).
 One `key = value` per line; unknown keys and bad values are skipped, so an old or hand-edited
 file never stops the editor from starting.
 
@@ -121,6 +123,9 @@ structure UIConfig where
   preferredDarkColorTheme : Option String := none
   /-- The theme for a light appearance, by name (`preferredLightColorTheme`). -/
   preferredLightColorTheme : Option String := none
+  /-- The status bar is shown (`statusBarVisible`, VS Code's `workbench.statusBar.visible`;
+  `none`: hidden, IDEiL's default; written once toggled away from the file's value). -/
+  statusBarVisible : Option Bool := none
 deriving Repr, BEq, Inhabited
 
 namespace UIConfig
@@ -143,6 +148,7 @@ def toLines (c : UIConfig) : Array String :=
   (c.autoDetectColorScheme.map fun b => #[s!"autoDetectColorScheme = {boolStr b}"]).getD #[] ++
   (c.preferredDarkColorTheme.map fun n => #[s!"preferredDarkColorTheme = {n}"]).getD #[] ++
   (c.preferredLightColorTheme.map fun n => #[s!"preferredLightColorTheme = {n}"]).getD #[] ++
+  (c.statusBarVisible.map fun b => #[s!"statusBarVisible = {boolStr b}"]).getD #[] ++
   c.panePts.toLines
 
 /-- The file's text. -/
@@ -174,6 +180,8 @@ def ofLines (ls : Array String) (base : UIConfig := {}) : UIConfig :=
         { c with smoothScrolling := (parseBool? v).orElse fun _ => c.smoothScrolling }
       | "askToSaveOnQuit" =>
         { c with askToSaveOnQuit := (parseBool? v).orElse fun _ => c.askToSaveOnQuit }
+      | "statusBarVisible" =>
+        { c with statusBarVisible := (parseBool? v).orElse fun _ => c.statusBarVisible }
       | "autoDetectColorScheme" =>
         { c with autoDetectColorScheme := (parseBool? v).orElse fun _ => c.autoDetectColorScheme }
       -- a theme's name: one line, at most 200 characters (an unknown name is ignored on use)

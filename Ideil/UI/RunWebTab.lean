@@ -440,11 +440,15 @@ def draw (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
     scr := scr.putStr (a.y + 2) (a.x + 2) msg { th.dim with bg := th.editor.bg } (a.w - min a.w 4)
   return scr
 
-/-- The web tab commands (the toolbar's actions, Detach, Dock); `none` for the rest. -/
+/-- The web tab commands (the toolbar's actions, Detach, Open in Browser, Dock); `none` for the
+rest. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c, s with
   | .webDetach, s => some (match s.curWeb? with
     | some w => s.detachWebTab w.id
+    | none => s.say "The active tab is not a web page")
+  | .webOpenBrowser, s => some (match s.curWeb? with
+    | some w => s.webAction w .browser
     | none => s.say "The active tab is not a web page")
   | .webDock, s => some (match (s.webTabs.filter (·.detached)).back? with
     | some w => s.dockWebTab w.id

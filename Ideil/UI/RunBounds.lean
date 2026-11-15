@@ -55,6 +55,10 @@ def uiConfig (s : State) : UIConfig :=
     -- smooth scrolling: written once toggled away from what the file said (default off)
     smoothScrolling := if s.smoothScroll == s.configSaved.smoothScrolling.getD false
       then s.configSaved.smoothScrolling else some s.smoothScroll
+    -- the status bar: written once toggled away from what the launch began with (the file's
+    -- value, else the default)
+    statusBarVisible := if s.prefs.statusBar == s.statusBarStart
+      then s.configSaved.statusBarVisible else some s.prefs.statusBar
     -- following the macOS appearance: written once switched away from the file's value (default
     -- off), with the theme for each appearance once known by a name (`ThemeFollow.choiceName?`)
     autoDetectColorScheme :=
@@ -103,6 +107,18 @@ def withConfig (s : State) (cfg? : Option (Option UIConfig)) : State :=
              smoothScroll := raw.smoothScrolling.getD false,
              themeFollow := s.followOfConfig raw }
 
+/-- Whether the status bar shows at launch: the settings file's `statusBarVisible`, else the
+default `dflt` (`none`, the product: hidden; the test build's `IDEIL_STATUS_BAR=on|off` hook, which
+the suites set to `on`). -/
+def statusBarAtLaunch (cfg : Option Bool) (dflt : Option String) : Bool :=
+  cfg.getD (dflt == some "on")
+
+/-- `s` with the status bar as it shows at launch (`statusBarAtLaunch`), remembered as the value
+`uiConfig` compares with. -/
+def withStatusBar (s : State) (dflt : Option String) : State :=
+  let on := statusBarAtLaunch s.configSaved.statusBarVisible dflt
+  { s with prefs := { s.prefs with statusBar := on }, statusBarStart := on }
+
 /-- `(commandBar, commandBarMinCols)` for `IDEIL_COMMAND_BAR` (`on`/`off` override) and the
 shell: on in the GUI; in the terminal on in windows of 100 columns or more (whatever
 `IDEIL_CHROME` says). -/
@@ -132,11 +148,12 @@ def withChrome (s : State) (env : Option String) : State :=
                               (chromeOn env s.configSaved.chrome s.isGui) } }
 
 /-- The settings of `c` a user switches (the side bar, the infoview, the blueprint's automatic
-rebuild, the math preview, smooth scrolling, following the macOS appearance), without the pane
+rebuild, the math preview, smooth scrolling, following the macOS appearance, the status bar),
+without the pane
 sizes, which follow the window. -/
 def switched (c : UIConfig) : List (Option Bool) :=
   [c.sidebar, c.infoview, c.blueprintAutoRebuild, c.mathPreview, c.smoothScrolling,
-    c.autoDetectColorScheme]
+    c.autoDetectColorScheme, c.statusBarVisible]
 
 /-- Milliseconds between the last change and the save. -/
 def configDebounceMs : Nat := 2000

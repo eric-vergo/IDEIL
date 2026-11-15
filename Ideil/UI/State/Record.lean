@@ -617,6 +617,9 @@ structure State where
   row's height, `Welcome.advancePt`), while `welcomeTop?` is the page's first row
   (`Welcome.subShown`). -/
   welcomeSub : Nat := 0
+  /-- The status bar's visibility the launch began with (`State.withStatusBar`): the UI config
+  writes `statusBarVisible` once the bar is toggled away from it. -/
+  statusBarStart : Bool := true
   -- Smooth scrolling (`Ideil/UI/SmoothScroll.lean`, `RunSmooth.lean`)
   /-- The `smoothScrolling` setting (VS Code's `editor.smoothScrolling`; Preferences: Toggle
   Smooth Scrolling): with pixel chrome a wheel notch, and in the editor a key or a jump that

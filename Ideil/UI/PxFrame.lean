@@ -69,10 +69,11 @@ def rectPt (p : PxLayout) (ts : Array PxTile) (r : Rect) : PxRect :=
   ⟨x, y, r.w * p.geom.cellW / 100, r.h * p.geom.cellH / 100⟩
 
 /-- The grid (cols, rows) of the state's layout in the window `g`: the cells the point layout
-derives from the window's points (`Layout.Points.cells`). -/
+derives from the window's points (`Layout.Points.cells`): to the status row, or to the message
+row when the status bar is hidden. -/
 def gridFor (s : State) (g : PxGeom) : Nat × Nat :=
   let l := layout { s with pxGeom := some g }
-  (l.status.w, l.status.y + 1)
+  if l.status.isEmpty then (l.message.w, l.message.y + 1) else (l.status.w, l.status.y + 1)
 
 /-- `s` laid out in a window of `w × h` points (its cell size and the rest of its geometry kept;
 `s` unchanged without one): the geometry and the grid of that window, so `layout`, `View.render`

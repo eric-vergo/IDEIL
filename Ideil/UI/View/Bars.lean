@@ -19,7 +19,8 @@ open Ideil.Core Ideil.Term
 open Ideil.Core.Text (padLeft oneLine)
 
 /-- Tab bar (shown from 2 open documents): one label per document (` name* ` when
-dirty, `EditorDoc.tabLabel`), the active one in `tabActive`. -/
+dirty, `EditorDoc.tabLabel`; with the status bar hidden a Lean file's check mark after it, in its
+colour), the active one in `tabActive`. -/
 def drawTabBar (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   let r := l.tabBar
   if r.isEmpty then return scr
@@ -33,6 +34,17 @@ def drawTabBar (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
     if x ≥ r.x + r.w then break
     let st := if i == active then s.theme.tabActive else s.theme.tabBar
     scr := scr.putStr r.y x label st (r.x + r.w - x)
+    -- the check state's mark (status bar hidden) in its colour, on the tab's background
+    if let some c := s.tabCheckShown? i then
+      if let some cs := c.style? s.theme then
+        let m := c.mark
+        let mw := Ideil.Term.listWidth m.toList
+        let lw := Ideil.Term.listWidth label.toList
+        -- the label ends ` <mark> ` (` <mark> × ` with the close button)
+        let back := mw + 1 + (if label.endsWith "× " then 2 else 0)
+        if lw ≥ back && (label.splitOn m).length > 1 then
+          scr := scr.putStr r.y (x + lw - back) m { st with fg := cs.fg, bold := cs.bold }
+            (r.x + r.w - min (r.x + r.w) (x + lw - back))
   let mark : Style := { s.theme.tabBar with bold := true }
   if left then scr := scr.set r.y r.x { ch := '‹', style := mark }
   if more && r.w > 0 then scr := scr.set r.y (r.x + r.w - 1) { ch := '›', style := mark }

@@ -132,6 +132,11 @@ structure LayoutPrefs where
   panelPt : Nat := 0
   /-- The workspace-trust banner row is shown (under the command bar; `State.trust`). -/
   banner : Bool := false
+  /-- The status bar is shown (the `statusBarVisible` setting, VS Code's
+  `workbench.statusBar.visible`). The record's default is on, as the test harnesses keep it; a
+  launch without the setting hides it (`State.statusBarAtLaunch`). Hidden, its row goes to the
+  panes above (the message line takes the last row). -/
+  statusBar : Bool := true
   /-- The split's right group width in points (its border column included), as last laid out;
   the session stores it. 0: none (even when `splitWidth` is 0). -/
   splitPt : Nat := 0
@@ -329,11 +334,13 @@ def panelHeight (p : LayoutPrefs) (b : BuildPanel) (rows : Nat) : Nat :=
 /-- Every rectangle of a `cols × rows` grid whose pane sizes are decided: the side bar `sideW`
 columns (0: hidden), the infoview `infoW`, the split's right group `(rw, activeRight)` (its width
 with the border column), the tab bar, breadcrumbs, panel and find rows; the gutters are
-`gutterCols` and `gutterCols2` wide. The editor takes the columns between the side bar and the
-infoview, and the rows the others leave. -/
+`gutterCols` and `gutterCols2` wide; the status bar `statusH` rows (1, or 0 when hidden: the
+message line is then the last row and the status rectangle empty). The editor takes the columns
+between the side bar and the infoview, and the rows the others leave. -/
 def place (cols rows sideW infoW : Nat) (split : Option (Nat × Bool))
-    (tabH bcH panelH findH gutterCols gutterCols2 : Nat) : Layout :=
-  let paneH := rows - 2 - findH - panelH
+    (tabH bcH panelH findH gutterCols gutterCols2 : Nat) (statusH : Nat := 1) : Layout :=
+  let bottom := 1 + min statusH 1
+  let paneH := rows - bottom - findH - panelH
   let ex := sideW
   let ew := cols - sideW - infoW
   let edRows := paneH - tabH - bcH
@@ -344,10 +351,10 @@ def place (cols rows sideW infoW : Nat) (split : Option (Nat × Bool))
     gutter := ⟨ex, tabH + bcH, gutterCols, edRows⟩
     text := ⟨ex + gutterCols, tabH + bcH, ew - gutterCols, edRows⟩
     infoview := if infoW == 0 then {} else ⟨cols - infoW, 0, infoW, paneH⟩
-    panel := if panelH == 0 then {} else ⟨ex, rows - 2 - findH - panelH, cols - ex, panelH⟩
-    find := if findH == 0 then {} else ⟨0, rows - 2 - findH, cols, findH⟩
-    message := ⟨0, rows - 2, cols, 1⟩
-    status := ⟨0, rows - 1, cols, 1⟩ }
+    panel := if panelH == 0 then {} else ⟨ex, rows - bottom - findH - panelH, cols - ex, panelH⟩
+    find := if findH == 0 then {} else ⟨0, rows - bottom - findH, cols, findH⟩
+    message := ⟨0, rows - bottom, cols, 1⟩
+    status := if statusH == 0 then {} else ⟨0, rows - 1, cols, 1⟩ }
   match split with
   | none => base
   | some (rw, activeRight) =>
@@ -429,16 +436,17 @@ def computeBase (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (f
   -- a split shows both tab bars (dropped below `splitMinCols` editor columns)
   let split := split.filter fun _ => ew ≥ splitMinCols
   let tabH := if docCount > 1 || split.isSome || p.tabsAlways then 1 else 0
+  let bottom := if p.statusBar then 2 else 1
   let panelH0 := panelHeight p b rows
-  let findH := if rows ≥ 2 + panelH0 + findRows + tabH + 2 then findRows else 0
+  let findH := if rows ≥ bottom + panelH0 + findRows + tabH + 2 then findRows else 0
   -- a panel taller than the room left (the tab bar and 3 editor rows; `⤢` with 2+ tabs) is cut
   -- to that room instead of hidden; hidden only when under 2 rows remain
-  let panelH := cellColumn (rows - min rows (2 + findH)) (tabH + 3) panelH0
-  let paneH := rows - 2 - findH - panelH
+  let panelH := cellColumn (rows - min rows (bottom + findH)) (tabH + 3) panelH0
+  let paneH := rows - bottom - findH - panelH
   -- the breadcrumbs row under the tab bar, when the editor keeps 3 rows
   let bcH := if p.chrome.breadcrumbs && paneH ≥ tabH + 4 then 1 else 0
   place cols rows sideW infoW (split.map fun (want, r) => (cellGroups want ew, r))
-    tabH bcH panelH findH gutterCols (gutterColsFor lineCount2)
+    tabH bcH panelH findH gutterCols (gutterColsFor lineCount2) (if p.statusBar then 1 else 0)
 
 /-- `r` one row lower. -/
 def _root_.Ideil.UI.Rect.down (r : Rect) : Rect := { r with y := r.y + 1 }
@@ -467,7 +475,7 @@ def downBy (l : Layout) (n : Nat) : Layout :=
     panel := l.panel.downBy n
     find := l.find.downBy n
     message := l.message.downBy n
-    status := l.status.downBy n
+    status := opt l.status
     gutter2 := opt l.gutter2
     text2 := opt l.text2
     tabBar2 := opt l.tabBar2
@@ -545,9 +553,15 @@ trust banner when `banner`. -/
 def cardsTop (titled banner : Bool) : Nat :=
   (if titled then VsM.titleH else VsM.gap) + (if banner then VsM.bannerH else 0)
 
-/-- The cards' bottom edge in points in a window `winH` high: the margin over the status area. -/
-def cardsBottom (winH : Nat) : Nat :=
-  let statusTop := winH - min winH VsM.statusAreaH
+/-- The top of the status area in a window `winH` high: `VsM.statusAreaH` over the bottom, or
+the bottom itself when the status bar is hidden (`status = false`). -/
+def statusTopOf (winH : Nat) (status : Bool := true) : Nat :=
+  if status then winH - min winH VsM.statusAreaH else winH
+
+/-- The cards' bottom edge in points in a window `winH` high: the margin over the status area
+(over the window's bottom when the status bar is hidden, VS Code's floating card margin). -/
+def cardsBottom (winH : Nat) (status : Bool := true) : Nat :=
+  let statusTop := statusTopOf winH status
   statusTop - min statusTop VsM.gap
 
 /-- The composed layout of `l` in the window `g` (`PxLayout`; the composition is described in
@@ -566,8 +580,9 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
   let banY := if titled then VsM.titleH else 0
   let banH := if l.banner.isEmpty then 0 else VsM.bannerH
   let top := cardsTop titled (!l.banner.isEmpty)
-  let statusTop := H - min H VsM.statusAreaH
-  let bottom := cardsBottom H
+  let shown := !l.status.isEmpty
+  let statusTop := statusTopOf H shown
+  let bottom := cardsBottom H shown
   let sideW := l.sidebar.w
   let sw := if sideW > 0 then l.sidePt else 0
   let actRight := VsM.actX + VsM.actW
@@ -577,7 +592,7 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
   -- the editor card: the editor part and the infoview beside it
   let ix := ex + l.editorPt
   let right := ix + (if inf.isEmpty then 0 else l.infoPt)
-  let rows := l.status.y + 1
+  let rows := if shown then l.status.y + 1 else l.message.y + 1
   let mut rowY : Array (Nat × Nat) := Array.replicate rows (0, 0)
   if cmd then rowY := rowY.set! l.commandBar.y (0, VsM.titleH)
   if banH > 0 then rowY := rowY.set! l.banner.y (banY, banH)
@@ -617,7 +632,7 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
     let rp := min l.splitPt room
     { p00 with
       splitCol := l.splitBorder.x, splitX := gr - rp, splitRoom := room, splitRightPt := rp,
-      splitEnd := if inf.isEmpty then l.status.w else inf.x }
+      splitEnd := if inf.isEmpty then l.message.w else inf.x }
   let x (c : Nat) := p0.colX c
   let mut tiles : Array PxTile := #[]
   -- the side bar has no tile: it is drawn in pixels (`PxSide`)
@@ -656,8 +671,9 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
     sidebar := if sideW > 0 then ⟨actRight, top, sw, bottom - min bottom top⟩ else {}
     editor := ⟨ex, top, right - min right ex, l.editorHPt⟩
     panel := if pH > 0 then ⟨ex, pTop, right - min right ex, l.panelPt⟩ else {}
+    -- a hidden status bar: an empty band at the window's bottom (the toasts stand on it)
     status := ⟨0, statusTop, W, H - statusTop⟩
-    statusItems := ⟨0, statusTop + 2, W, VsM.statusItemH⟩
+    statusItems := if shown then ⟨0, statusTop + 2, W, VsM.statusItemH⟩ else ⟨0, H, W, 0⟩
     tiles }
 
 /-- The region under a window point (the GUI's pixel chrome): the status area is the
@@ -677,7 +693,7 @@ point rows (VS Code's list rows) as its card holds; the reducer's sidebar rectan
 them. -/
 def sidebarRowsPx (l : Layout) (g : PxGeom) : Nat :=
   let top := cardsTop (!l.commandBar.isEmpty || g.titleInset > 0) (!l.banner.isEmpty)
-  let bottom := cardsBottom g.winH
+  let bottom := cardsBottom g.winH (!l.status.isEmpty)
   -- room for two 28 point section headers (the folder's, OUTLINE's; `PxSide.headerH`)
   (bottom - min bottom (top + 2 + VsM.paneTitleH + 12)) / VsM.rowH
 

@@ -39,6 +39,15 @@ namespace State
 
 -- `identAt` lives in `RunNav.lean` (`renameCmd` uses it too)
 
+/-- View: Toggle Status Bar Visibility: the status bar shown or hidden (`LayoutPrefs.statusBar`;
+the UI config saves the choice as `statusBarVisible`), the editor kept in view in the rows it
+gains or loses. While it is hidden each Lean tab shows its check state (`TabCheck`). -/
+def toggleStatusBar (s : State) : State :=
+  let on := !s.prefs.statusBar
+  let s := { s with prefs := { s.prefs with statusBar := on } }.ensureVisible
+  s.withMessage (if on then "Status bar shown" else
+    "Status bar hidden: each Lean tab shows its check state (View > Status Bar shows the bar)")
+
 /-- Open `items` as a menu hanging from screen cell (col, row) (below the row when there is
 room, else above; moved left to stay on the screen; rows that do not fit are dropped). The
 hover and completion popups close. -/
@@ -474,6 +483,8 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
     let on := !s.prefs.chrome.scrollbars
     some ({ s with prefs := { s.prefs with chrome := { s.prefs.chrome with scrollbars := on } },
                    message := if on then "Scrollbars on" else "Scrollbars off" }, #[.redraw])
+  -- View: Toggle Status Bar Visibility (both front ends; the setting is saved)
+  | .toggleStatusBar => some (s.toggleStatusBar, #[.redraw])
   | _ => none
 
 end RunMenu

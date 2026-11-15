@@ -244,15 +244,16 @@ def forManage (isGui : Bool) : Array MenuItem :=
     { title := "Color Theme…", keys := keyOf isGui .colorTheme, action := .command .colorTheme },
     { title := "Color Theme Editor", action := .command .openThemeEditor }]
 
-/-- A web tab's menu: the tab rows and Move Web Page to New Window, none of the
-file rows (Save, Revert, Diff with HEAD, Compare With…: a page has no file; Open in Browser is
-on its toolbar). -/
+/-- A web tab's menu: the tab rows, Open in Browser and Move to New Window (the slim row of
+IDEiL's own sites has neither on it), none of the file rows (Save, Revert, Diff with HEAD,
+Compare With…: a page has no file). -/
 def forWebTab (i : Nat) (active : Bool) (isGui : Bool := false) : Array MenuItem :=
   #[{ title := "Close", keys := if active then keyOf isGui .closeTab else "",
       action := .closeTab i },
     { title := "Close Others", action := .closeOthers i },
     { title := "Open to the Side", action := .openToSide i },
     { title := "Move to Other Group", action := .moveTabToOther i },
+    { title := "Open in Browser", action := .tabThen i .webOpenBrowser },
     { title := "Move to New Window", action := .tabThen i .webDetach }]
 
 /-- A panel row `i` (`none`: the header, the Build tab or below the last row). -/

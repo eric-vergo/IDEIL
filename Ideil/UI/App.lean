@@ -190,6 +190,8 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
     ({ docs, cols, rows, message, tree, recent, themeStart?, themeCustom?, themeFollow, errorLens,
        git, recentProjects, mathPreview := State.mathPreviewDefault } : State).withConfig
       (← Ideil.Project.Config.load)
+  -- the status bar: the setting, else hidden (the test build's suites keep it on by a hook)
+  let st := st.withStatusBar (← Ideil.Rt.TestHooks.get .statusBar)
   -- math preview: `IDEIL_MATH_PREVIEW=on|off` overrides the setting for this run
   let st := match (← IO.getEnv "IDEIL_MATH_PREVIEW") with
     | some "on" => { st with mathPreview := true, mathOverride := true }  -- not saved

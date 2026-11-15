@@ -414,6 +414,12 @@ inductive Command where
   /-- Go to Symbol in Workspace…: quick open with `#`, the declarations of the whole workspace
   (`RunSymbols`). -/
   | workspaceSymbols
+  /-- View: Toggle Status Bar Visibility (the `statusBarVisible` setting, VS Code's
+  `workbench.statusBar.visible`; View > Status Bar). -/
+  | toggleStatusBar
+  /-- View: Open Web Page in Browser: the active web tab's page in the system browser (the full
+  toolbar's Open in Browser; the slim row of IDEiL's own sites has it in the menus only). -/
+  | webOpenBrowser
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -474,7 +480,8 @@ def all : Array Command := #[
   libraryOpen, libraryAccept,
   blueprintCodeSite,
   blueprintScaffold,
-  workspaceSymbols]
+  workspaceSymbols,
+  toggleStatusBar, webOpenBrowser]
 
 /-- Commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -484,7 +491,7 @@ def guiOnly : Command → Bool
   | blueprintOpenWeb => true
   | toggleScrollbars => true  -- the terminal draws no scrollbars
   | toggleSmoothScrolling => true  -- the terminal scrolls by rows
-  | webDetach | webDock => true  -- web tabs are GUI only
+  | webDetach | webDock | webOpenBrowser => true  -- web tabs are GUI only
   | manageMenu => true  -- the activity bar's gear
   | _ => false
 
@@ -621,6 +628,8 @@ def title : Command → String
   | libraryOpen => "Help: Library"
   | libraryAccept => "Library: Accept"
   | workspaceSymbols => "Go to Symbol in Workspace…"
+  | toggleStatusBar => "View: Toggle Status Bar Visibility"
+  | webOpenBrowser => "View: Open Web Page in Browser"
   | blueprintOpenBrowser => "Blueprint: Open in Browser"
   | buildCancel => "Build: Cancel"
   | openDocs => "Go: Open Documentation"

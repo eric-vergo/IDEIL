@@ -292,10 +292,21 @@ def drawMessage (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
         -- the rows shown never take more than this much of a long message
         (s!"{d.severity.word}: {oneLine (prefixOf d.message (cols * (maxMessageRows + 2)))}",
           ({ fg := th.messageFg d.severity } : Style))
-  -- nothing to say and no room for `| F1 commands` in the status bar: a dim hint on the right of
-  -- the message line, so the palette is discoverable at 80 columns
-  if msg?.isNone && s.mode == .normal && !(statusText s).endsWith f1Hint && cols ≥ 20 then
-    scr := scr.putStr msgRow (cols - (f1Hint.length + 1)) f1Hint th.dim
+  -- nothing to say and no room for `| F1 commands` in the status bar (or no status bar): a dim
+  -- hint on the right of the message line, so the palette is discoverable at 80 columns; with
+  -- the status bar hidden and no tab bar, the file's check state (`TabCheck.mark`) before it
+  let hidden := l.status.isEmpty
+  if msg?.isNone && s.mode == .normal && (hidden || !(statusText s).endsWith f1Hint) &&
+      cols ≥ 20 then
+    let mark := if hidden && l.tabBar.isEmpty then
+      ((s.tabCheckShown? s.active).map (·.mark ++ "  ")).getD "" else ""
+    let hint := mark ++ f1Hint
+    let w := Ideil.Term.listWidth hint.toList
+    scr := scr.putStr msgRow (cols - min cols (w + 1)) hint th.dim
+    if !mark.isEmpty then
+      if let some c := s.tabCheckShown? s.active then
+        if let some st := c.style? th then
+          scr := scr.putStr msgRow (cols - min cols (w + 1)) c.mark st
   if let some (text, st) := msg? then
     let pieces := wrapLine cols text
     let curRow := s.buf.cur.line - s.scrollLine

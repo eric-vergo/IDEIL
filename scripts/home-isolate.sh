@@ -62,6 +62,11 @@ fi
 # (a test of the Library names a scratch one), so no suite writes a Library folder. The Python
 # twin is in home_isolate.isolate().
 export IDEIL_LIBRARY="${IDEIL_LIBRARY:-off}"
+# The status bar (docs/decisions/WP8-R8-I3-chrome.md): the product hides it unless the settings file
+# says; the suites keep it shown (the test build's IDEIL_STATUS_BAR hook) unless the caller names
+# another value (a test of the hidden default sets off). The Python twin is in home_isolate.isolate().
+export IDEIL_STATUS_BAR="${IDEIL_STATUS_BAR:-on}"
 IDEIL_OPEN_ISOLATE=(--env "HOME=$HOME" --env "CFFIXED_USER_HOME=$CFFIXED_USER_HOME"
   --env "ELAN_HOME=$ELAN_HOME" --env "IDEIL_REAL_HOME=$IDEIL_REAL_HOME" --env "PATH=$PATH"
-  --env "IDEIL_TRUST=$IDEIL_TRUST" --env "IDEIL_LIBRARY=$IDEIL_LIBRARY")
+  --env "IDEIL_TRUST=$IDEIL_TRUST" --env "IDEIL_LIBRARY=$IDEIL_LIBRARY"
+  --env "IDEIL_STATUS_BAR=$IDEIL_STATUS_BAR")

@@ -100,6 +100,9 @@ inductive Hook where
   /-- Milliseconds the infoview's goals answer is held back after the engine gave it (a slow
   answer, for the frame loop's pacing tests). -/
   | goalsDelayMs
+  /-- `on` or `off`: whether the status bar shows when the settings file does not say (the
+  product hides it; the suites keep it on, so their frames keep the bar). -/
+  | statusBar
 deriving BEq, Inhabited
 
 /-- Every hook, in declaration order. -/
@@ -108,7 +111,7 @@ def Hook.all : Array Hook :=
     .guiUnfocused, .guiInject, .guiBackground, .openUrl, .shell, .shellArgs, .guiTileShift,
     .guiSubptSample, .libraryCatalogue, .workerExe, .guiBin, .blueprintGenerator, .trust,
     .toolchain, .guiNoDialogs, .webTestUrl, .webExternal, .docsBase,
-    .goalsDelayMs]
+    .goalsDelayMs, .statusBar]
 
 /-- What a build reads its hooks through: the value of each hook and the variable names to keep
 out of the terminal panel's environment. -/
@@ -152,11 +155,13 @@ none of them). -/
 def names : IO (Array String) := return ((← table.get).map (·.names)).getD #[]
 
 /-- Whether a test build has a hook set, or trust switched off: the run is a test, not a user's.
-The trust hook counts only when it is `off` (every suite names a trust file). -/
+The trust hook counts only when it is `off` (every suite names a trust file); the status bar's
+does not count (every suite sets it). -/
 def active : IO Bool := do
   unless ← isTestBuild do return false
   if (← get .trust) == some "off" then return true
-  Hook.all.anyM fun h => if h == .trust then pure false else return (← get h).isSome
+  Hook.all.anyM fun h => if h == .trust || h == .statusBar then pure false else
+    return (← get h).isSome
 
 /-- What a test build's window and terminal titles end with while `active`: ` — test mode`
 (else nothing). -/

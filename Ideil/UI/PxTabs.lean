@@ -91,7 +91,7 @@ def strips (s : State) (l : Layout := layout s) : Array Strip := Id.run do
     -- cells added up to 7 points to each); a point over a tab maps to its cells (`cellAt?`)
     -- placed by points from the strip's scroll (`State.pxTabScroll`); a tab partly left
     -- of the strip keeps its right end
-    let ws := st.docs.map (State.pxTabWidth st.uiMetrics)
+    let ws := st.pxTabWs
     let off := st.pxTabScroll (State.pxTabRoom p.geom r.w)
     let tabs := items.map fun (i, dx, lab) =>
       let d := st.docs.getD i default
@@ -117,7 +117,7 @@ def roomOf (st : Strip) : Nat := st.rect.w - min st.rect.w State.pxGroupActionsW
 
 /-- The overlay scrollbar's thumb `(x, w)` of an overflowing strip. -/
 def scrollThumb (st : Strip) : Option (Nat × Nat) := do
-  let ws := st.st.docs.map (State.pxTabWidth st.st.uiMetrics)
+  let ws := st.st.pxTabWs
   let total := ws.foldl (· + ·) 0
   let room := roomOf st
   if total ≤ room || room == 0 then none
@@ -202,6 +202,35 @@ def activeShape (r : PxRect) (t : Tab) (barBg edBg line : Color) (first last : B
   out := out.push .unclip
   return out
 
+/-- The colour of a tab's check state: errors and a stopped worker in the error colour, warnings
+and restricted mode in the warning colour, checked in the success colour, checking dimmed. -/
+def checkColor? (s : State) : TabCheck → Option Color
+  | .errors .. | .stopped => some (s.theme.diag .error).fg
+  | .warnings _ | .restricted => some (s.theme.diag .warning).fg
+  | .passed => some s.theme.success.fg
+  | .checking _ => some s.theme.dim.fg
+
+/-- The codicon of a check state without a count: `shield` (restricted, VS Code's Restricted Mode
+item), `circle-slash` (stopped), `sync` (checking), `check` (checked). -/
+def checkIcon? : TabCheck → Option Nat
+  | .restricted => some (Codicon.cp "shield")
+  | .stopped => some (Codicon.cp "circle-slash")
+  | .checking _ => some (Codicon.cp "sync")
+  | .passed => some (Codicon.cp "check")
+  | _ => none
+
+/-- A tab's check state drawn from `x`: the count (errors, else warnings; 12 points, VS Code's
+decoration badge) or the state's codicon (14 points), in `checkColor?`; `ty`, `iy`: the label's
+text top and the 16 point icon row's top. Without icons a codicon state is its terminal mark. -/
+def checkOps (s : State) (c : TabCheck) (x ty iy : Nat) : Array ChromeOp :=
+  let col := (checkColor? s c).getD s.theme.dim.fg
+  match c, checkIcon? c with
+  | .errors e _, _ => #[.text x (ty + 1) (TabCheck.countText e) 12 col 600]
+  | .warnings w, _ => #[.text x (ty + 1) (TabCheck.countText w) 12 col 600]
+  | _, some cp =>
+    if s.uiMetrics.icons then #[.icon cp x (iy + 1) 14 col] else #[.text x ty c.mark 12 col]
+  | _, none => #[]
+
 /-- The ops of one strip. -/
 def stripOps (s : State) (st : Strip) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let th := s.theme
@@ -270,10 +299,21 @@ def stripOps (s : State) (st : Strip) (l : Layout := layout s) : Array ChromeOp 
     let x0 := t.x + State.pxTabPadL
     if m.icons then out := out.push (.icon cp x0 iy 16 ic)
     let lx := x0 + State.pxTabIcon + State.pxTabIconGap
-    let room := t.w - min t.w (lx - t.x + State.pxTabActions)
+    -- the check state while the status bar is hidden (`TabCheck`), in the room `pxTabW` added
+    let chk? : Option TabCheck := st.st.tabCheckShown? t.i
+    let decoW := if st.st.pxTabW t.i > State.pxTabWidth m (st.st.docs.getD t.i default) then
+      State.pxTabCheckW else 0
+    let room := t.w - min t.w (lx - t.x + State.pxTabActions + decoW)
     let fg := if t.active then
       fgA else if hov then s.theme.fgOr .listHover (s.theme.fgOr .tabHover fgA) else fgI
-    out := out.push (.text lx ty (m.ellipsize font 400 t.label room) font fg)
+    -- errors and warnings colour the label, as VS Code's problem decorations
+    let fg := match chk?.bind (checkColor? s) with
+      | some c => if (chk?.map TabCheck.isProblem).getD false then c else fg
+      | none => fg
+    let shown := m.ellipsize font 400 t.label room
+    out := out.push (.text lx ty shown font fg)
+    if let some c := chk? then
+      out := out ++ checkOps s c (lx + m.widthPt font 400 shown + 6) ty iy
     -- the actions slot: × on the active / hovered tab, ● on a dirty one (× while hovered)
     let cb := closeBox t r
     let overClose := PxIcons.hovered s cb && s.prefs.chrome.tabClose
@@ -331,7 +371,7 @@ with the pointer; the offset is stored for the active tab, so it is not revealed
 def thumbDragTo (s : State) (x : Nat) : State := Id.run do
   let some (k, x0, off0) := s.tabThumbDrag? | return s
   let some st := (strips s).find? (fun st => (if st.focused then 0 else 1) == k) | return s
-  let ws := st.st.docs.map (State.pxTabWidth st.st.uiMetrics)
+  let ws := st.st.pxTabWs
   let total := ws.foldl (· + ·) 0
   let room := roomOf st
   if total ≤ room then return s

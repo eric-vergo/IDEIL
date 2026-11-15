@@ -267,7 +267,7 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   -- with pixel chrome the message is a toast (`PxDialog.toastOps`) and its row an overlay without
   -- a band: the rows a long message would wrap onto are the editor's, shown under the toast
   scr := if px then scr else drawMessage scr s l
-  scr := drawStatus scr s l
+  scr := if l.status.isEmpty then scr else drawStatus scr s l
   scr := drawDragHighlight (Banner.draw (drawCommandBar scr s l) s l) s l
   if let some vm := VM.Help.compute s then
     scr := (CellHelp.cells scr vm (CellHelp.rect vm cols rows) s.theme s.isGui).1

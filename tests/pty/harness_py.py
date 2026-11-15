@@ -233,6 +233,9 @@ class App:
         # Nor the VS Code chrome (WP3-U8; off in the terminal anyway, but a user's config may
         # say `chrome = on`); scenario 73 turns it on. The declaration marks are not gated.
         e.setdefault("IDEIL_CHROME", "off")
+        # The status bar stays shown (the product hides it unless the settings file says; the
+        # scenarios pin its row); a test of the hidden default sets IDEIL_STATUS_BAR=off.
+        e.setdefault("IDEIL_STATUS_BAR", "on")
         # pyte reports 256/truecolour SGR as hex; the tests compare colour names (WP2-B)
         e["IDEIL_COLORS"] = "16"
         removed = set()

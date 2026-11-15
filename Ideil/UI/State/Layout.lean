@@ -66,7 +66,7 @@ def State.pointInput (s : State) (p : LayoutPrefs) (g : PxGeom) : Layout.Points.
     | some (l, r) => .ratio l r
     | none => if p.splitWidth == 0 then .even
       else .right (if p.splitPt > 0 then p.splitPt else Layout.splitPtOf p.splitWidth cw)
-  { winW := g.winW, top, bottom := Layout.cardsBottom g.winH,
+  { winW := g.winW, top, bottom := Layout.cardsBottom g.winH p.statusBar,
     side := if p.sidebarPt > 0 then p.sidebarPt else p.sidebarWidth * cw / 100,
     sideShown := p.sidebar,
     info := if p.infoPt > 0 then p.infoPt else (p.infoWidth * cw + 99) / 100,
