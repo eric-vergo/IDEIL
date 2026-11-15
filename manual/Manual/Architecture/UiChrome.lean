@@ -108,13 +108,19 @@ build's {env}`IDEIL_STATUS_BAR` hook does
 ({name Ideil.UI.State.withStatusBar}`State.withStatusBar`).
 
 While it is hidden each Lean tab carries its file's check state ({api}`Ideil.UI.State.TabCheck`):
-the active tab's from what the engine reports as data ({api}`Ideil.UI.EngineReport`:
-{name}`Ideil.UI.EngineRun`, {name}`Ideil.UI.KernelRun`, {name}`Ideil.UI.CheckRun`, which the
-engine bridge sends with each label, never parsed from the label's text), its diagnostics and its
-declarations' kernel verdicts; another tab's from what it kept (its diagnostics, progress line and
-declarations' verdicts). `passed` needs a kernel's acceptance (Lean's own, inline, or a lean4lean
-replay that passed); a rejection, a verdict still to come and no kernel verdict are their own
-states, so a tab never shows all good for something the bar would have qualified. The bar's error,
+every tab's from what the engine reported of that document, kept with it
+({name}`Ideil.UI.EditorDoc.verdict`, a {name}`Ideil.UI.DocVerdict`: the items of
+{api}`Ideil.UI.EngineReport`, {name}`Ideil.UI.EngineRun`, {name}`Ideil.UI.KernelRun`,
+{name}`Ideil.UI.CheckRun`, which the engine bridge sends with each label for the document it names,
+never parsed from the label's text, each with the {name Ideil.UI.EditorDoc.editGen}`editGen` of the
+text it was for), its diagnostics and its declarations' kernel verdicts. `passed` needs a report of
+the document's current text: ready, a kernel's acceptance (Lean's own, inline, or a lean4lean replay
+of that same text that passed) and no re-check that rejected, declined or failed; a rejection, a
+verdict still to come, no kernel verdict and a text changed since the report (`outdated`, or
+`checking` on the active tab) are their own states, so a tab never shows all good for another
+document, an earlier version, or something the bar would have qualified. The bridge drops a
+re-check answer of an older op epoch and brings back a replay's or re-check's verdict label on a
+return only with the result it names. The bar's error,
 warning and prominent item colours ({name}`Ideil.UI.statusItemSlot?`) read the same data. The
 pixel tab draws it after the label in a room every Lean tab reserves
 ({name Ideil.UI.State.pxTabW}`State.pxTabW`, so a tab

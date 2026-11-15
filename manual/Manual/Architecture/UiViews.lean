@@ -319,7 +319,8 @@ that
 record from the file's first bytes (bounded: PNG `iTXt` chunks before the image data with their
 CRCs, a GIF comment, an SVG element) and decides what a `manifest.json` beside the file says
 ({name Ideil.UI.ImageSource.manifestVerdict}`ImageSource.manifestVerdict`, given the file's SHA-256
-by the shell's `imageVerdict`); the image
+by the shell's `imageVerdict`, which looks only up to the workspace folder for an image inside it,
+and reads the file again when it is opened again); the image
 tab draws {name Ideil.UI.ImageSource.row}`ImageSource.row` on its bottom row, and
 {api}`Ideil.UI.RunImageSource` turns a press on that
 row, or `g`, into the declaration lookup a `lean:decl/` link takes.

@@ -76,8 +76,10 @@ folds ({name}`Ideil.Core.foldCase`, from a table {file}`scripts/gen-casefold.py`
 one, no `ß` to `ss`, no Turkic folding), and a class compares every case variant of the character
 ({name}`Ideil.Core.CaseFold.anyCaseVariant`). {name}`Ideil.Core.Regex.hasUpperLiteral` implements
 *smart case*: a pattern is case-sensitive when it names a capital outside an escape, and a capital
-is exactly what {name}`Ideil.Core.foldCase` changes ({name}`Ideil.Core.isCapital`: any character
-with a simple fold), so smart case and folding agree; `\W` does not count, and a
+is what {name}`Ideil.Core.foldCase` changes and is not a lowercase letter
+({name}`Ideil.Core.isCapital`; {name}`Ideil.Core.CaseFold.foldsLowercase` names the 108 lowercase
+letters with a fold, such as final sigma and long s), so a query the folding would match
+case-insensitively is searched so unless it holds a real capital; `\W` does not count, and a
 character folding does not change (a mathematical capital, `İ`, `ß`) is matched exactly.
 
 *Whole word* is a compile flag too. It wraps the pattern in two edge tests built on

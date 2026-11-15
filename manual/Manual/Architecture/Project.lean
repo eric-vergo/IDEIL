@@ -468,7 +468,7 @@ exact path is there
 
 The terminal panel's shell ({name}`Ideil.UI.spawnTermPty`) reads the trust of its working folder
 when it
-starts ({name}`Ideil.UI.termTrusted`): trusted, its `PATH` is the app's without IDEiL's own
+starts ({name}`Ideil.UI.termTrusted`: the folder and its Lake workspace): trusted, its `PATH` is the app's without IDEiL's own
 toolchain directory ({name}`Ideil.UI.trustedPath`), so elan's shims lead; restricted, it is the
 app's `PATH` unchanged. Nothing is run or read in the folder for it.
 While a subject is restricted a banner row sits under the title bar
