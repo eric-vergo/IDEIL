@@ -211,7 +211,7 @@ the state unchanged when they are there already. -/
 def texEnsure (s : State) (tex : String) (display : Bool) : State :=
   let k := TexMath.key tex display
   let old := s.texCache[k]?
-  match old.getD (TexMath.layout tex display s.texAdv) with
+  match old.getD (TexMath.layout tex display s.texAdv s.texMacros.defs) with
   | .error m => if old.isSome then s else { s with texCache := s.texCache.insert k (.error m) }
   | .ok l =>
     let em := s.texEmFor l display

@@ -16,6 +16,7 @@ import Ideil.Project.Library
 import Ideil.Project.BuildVerify
 import Ideil.Project.ScratchFile
 import Ideil.Project.Search
+import Ideil.Project.TexMacros
 import Ideil.Project.Serve
 import Ideil.Project.ThemeFile
 import Ideil.Project.ThemeImport
@@ -305,6 +306,17 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     let t ← IO.asTask (prio := .dedicated) do
       let hits ← try Ideil.Project.Search.sorryHits root catch _ => pure #[]
       return Event.app (.sorriesScanned root hits)
+    sh := { sh with jobs := sh.jobs.push t }
+  -- the project's TeX macros (a job thread): nothing is read in a folder in restricted mode
+  | .readTexMacros root stamp =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let key := root.toString
+      let trust ← try Ideil.Project.Trust.forWorkspace root catch _ => pure .restricted
+      if trust == .restricted then return Event.app (.texMacrosRead key 0 (some #[]))
+      let found? ← try Ideil.Project.TexMacros.load root stamp catch _ => pure (some {})
+      return Event.app <| match found? with
+        | some f => .texMacrosRead key f.stamp (some f.macros)
+        | none => .texMacrosRead key stamp none
     sh := { sh with jobs := sh.jobs.push t }
   -- a jump's declaration
   | .findDecl root name =>

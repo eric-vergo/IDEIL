@@ -140,6 +140,10 @@ inductive AppJob where
   /-- Scan the `.lean` files under `root` for `sorry` (`Project.Search.sorryHits`;
   answer: `AppMsg.sorriesScanned root`). -/
   | scanSorries (root : System.FilePath)
+  /-- The TeX macros of the project at `root` (`Project.TexMacros.load`; nothing is read when the
+  folder is in restricted mode, nor when the files' stamp is still `stamp`; answer:
+  `AppMsg.texMacrosRead`). -/
+  | readTexMacros (root : System.FilePath) (stamp : UInt64)
   /-- Web tab `id`: `back`, `forward`, `reload`, `front` (raise its window), `focus`
   (no answer; nothing in the terminal). -/
   | webTabGo (id : Nat) (verb : String)

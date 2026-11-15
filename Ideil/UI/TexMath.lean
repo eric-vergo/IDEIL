@@ -112,6 +112,23 @@ inductive Entry where
   | error (msg : String)
 deriving Inhabited
 
+/-- A project's own TeX macros as the reducer holds them (`State.texMacros`, filled by
+`AppJob.readTexMacros`): the definitions every formula is laid out with, the root they are read
+for and the job's progress. -/
+structure ProjectMacros where
+  /-- The workspace root the macros are read for (`""`: none: no root, or one in restricted mode,
+  whose files are not read). -/
+  root : String := ""
+  /-- The definitions: name (`\R`) and body (`\mathbb{R}`), LeAnTeX's user macros. -/
+  defs : Array (String × String) := #[]
+  /-- The stamp of the files they were read from (`0`: none read yet). -/
+  stamp : UInt64 := 0
+  /-- A read is running. -/
+  pending : Bool := false
+  /-- Another read was asked for while one ran: it starts when the running one answers. -/
+  again : Bool := false
+  deriving Inhabited
+
 /-- The key of formula `tex` (`display`: display mode): `tD` or `tI` followed by the TeX, so the
 Markdown preview's spans carry the formula itself. -/
 def key (tex : String) (display : Bool) : String := (if display then "tD" else "tI") ++ tex
@@ -218,17 +235,20 @@ def overLimits? (dl : LeAnTeX.DisplayList) : Option String :=
     some s!"{commas (em (up + down))} em high; at most {commas maxExtentEm}"
   else none
 
-/-- Lay out `tex` as KaTeX does (its default settings: errors raised, `strict` warnings, no
-macros, not trusted; every size it writes cut to `maxSizeEm`), a character KaTeX's faces do not
-have at its advance in `adv` (the font that draws it), as a browser lays it out. A source longer
-than `maxSourceChars`, macros expanding past `maxTokens` and a formula over the limits
+/-- Lay out `tex` as KaTeX does (its default settings: errors raised, `strict` warnings, not
+trusted; every size it writes cut to `maxSizeEm`) with the user macros `macros` (name and body,
+KaTeX's `macros` setting: the project's own, `Ideil.Project.TexMacros`), a character KaTeX's faces
+do not have at its advance in `adv` (the font that draws it), as a browser lays it out. A source
+longer than `maxSourceChars`, macros expanding past `maxTokens` and a formula over the limits
 (`overLimits?`) are rejected with `tooLarge`'s message. -/
-def layout (tex : String) (display : Bool) (adv : Advances := {}) : Entry :=
+def layout (tex : String) (display : Bool) (adv : Advances := {})
+    (macros : Array (String × String) := #[]) : Entry :=
   if tex.length > maxSourceChars then
     .error (tooLarge s!"{commas tex.length} characters; at most {commas maxSourceChars}")
   else
   let settings : LeAnTeX.Settings :=
-    { displayMode := display, maxSize := some maxSizeEm.toFloat, maxTokens := some maxTokens }
+    { displayMode := display, maxSize := some maxSizeEm.toFloat, maxTokens := some maxTokens,
+      macros }
   match (LeAnTeX.layout tex settings).result with
   | .ok b =>
     let fallbackAdvance (face : String) (c : Char) : Option LeAnTeX.Em :=

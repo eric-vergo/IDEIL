@@ -120,6 +120,10 @@ rm2c="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DR
 m2_error)  # round 6 M2: a formula that does not typeset
 rm2d="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_MATH_PREVIEW=on" bash scripts/gui-drive.sh tests/gui/m2_error_mouse.txt tests/fixtures/math/Bad.lean)" && ! echo "$rm2d" | grep -q "^shot missing" && res="$res"$'\n'"$rm2d" || { echo "$rm2d"; echo "gui-smoke: FAIL (tests/gui/m2_error_mouse.txt)"; exit 1; }  # round 6 M2: KaTeX bitmaps
 ;;
+tex_macros)  # a project's own TeX macros (a Verso prelude, a leanblueprint folder) in the editor's formulas
+wtm="$(mktemp -d /tmp/ideil-texmacros.XXXXXX)"; mkdir -p "$wtm/proj" && cp -R tests/fixtures/texmacros/. "$wtm/proj/"
+rtm="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_NOFILE=1 GUI_DRIVE_WORK="$wtm/work" GUI_DRIVE_CWD="$wtm/proj" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_MATH_PREVIEW=on" bash scripts/gui-drive.sh tests/gui/tex_macros.txt)" && ! echo "$rtm" | grep -q "^shot missing" && res="$res"$'\n'"$rtm" && rm -rf "$wtm" || { echo "$rtm"; echo "gui-smoke: FAIL (tests/gui/tex_macros.txt)"; rm -rf "$wtm"; exit 1; }
+;;
 a4_resize)  # round 6 A4: the layout follows the window
 rA4="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off" bash scripts/gui-drive.sh tests/gui/a4_resize_mouse.txt tests/fixtures/ok.lean)" && ! echo "$rA4" | grep -q "^shot missing" && res="$res"$'\n'"$rA4" || { echo "$rA4"; echo "gui-smoke: FAIL (tests/gui/a4_resize_mouse.txt)"; exit 1; }  # round 6 A4: the layout follows the window
 ;;

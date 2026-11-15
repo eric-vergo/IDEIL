@@ -579,6 +579,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.themeExportAsk p link) => (s.themeExportAskMsg p link, #[])
   -- the sorry scan's answer
   | .app (.sorriesScanned root hits) => s.sorriesMsg root hits
+  | .app (.texMacrosRead root stamp defs?) => s.texMacrosMsg root stamp defs?
   | .app (.declFound n l) => s.declFoundMsg n l  -- a jump's declaration
   | .app (.symbolTarget p pos ro) => s.symbolTargetMsg p pos ro  -- a workspace symbol's column
   -- workspace trust: a check's answer, the prompt's Trust recorded
@@ -671,6 +672,8 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   let (s', cmds) := let (s'', c) := s'.codeSiteKick e cmds; (s'', cmds ++ c)
   -- workspace trust: a new root or Lean file is checked; the prompt when nothing else is up
   let (s', cmds) := let (s'', c) := s'.trustKick; (s'', cmds ++ c)
+  -- the project's TeX macros: a new root, its trust known, a save, the focus back
+  let (s', cmds) := let (s'', c) := s'.texMacrosKick e cmds; (s'', cmds ++ c)
   -- build end, rebuild on save, page loads
   let (s', cmds) := let (s'', c) := s'.bpKick e cmds; (s'', cmds ++ c)
   let (s', cmds) := let (s'', c) := s'.configKick (cmds.any (· matches .quit)); (s'', c ++ cmds)

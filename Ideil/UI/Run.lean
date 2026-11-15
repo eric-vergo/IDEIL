@@ -35,6 +35,7 @@ import Ideil.UI.RunScratch
 import Ideil.UI.RunDialog
 import Ideil.UI.RunMouse
 import Ideil.UI.RunSorries
+import Ideil.UI.RunTexMacros
 import Ideil.UI.RunHelp
 import Ideil.UI.RunLibrary
 import Ideil.UI.RunVerify

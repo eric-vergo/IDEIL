@@ -3,6 +3,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.CodeSiteStatements
+import Ideil.Project.TexMacros
+import Ideil.UI.TexMath
 import LeanTests.Fuzz.Harness
 
 /-!
@@ -12,7 +14,9 @@ The readers of `Ideil.Project.CodeSiteTex` and `Ideil.Project.CodeSiteStatements
 project's own text (a leanblueprint folder's TeX, the docstrings inside `@[blueprint …]`, a built
 Verso blueprint's HTML) and write Markdown for the site generator. Each target checks that a
 reader ends on any input, stays within its length bound, and writes no character a Markdown
-reader would take as HTML (`<` outside a formula is always escaped).
+reader would take as HTML (`<` outside a formula is always escaped). The editor's reader of a
+project's TeX macros (`Ideil.Project.TexMacros`) is checked likewise: it ends on any Lean or TeX
+text, keeps within its caps, and a formula laid out with what it found ends.
 -/
 
 namespace LeanTests.Fuzz.Statements
@@ -79,6 +83,33 @@ private def texStatement : Target := .pure "tex-statement"
         fun _ => "a node's statement has a raw <",
       fun _ => expect (pre.size ≤ CodeSiteTex.maxMacros) fun _ => s!"{pre.size} macros"]
 
+/-- The Lean and TeX tokens of a project's macro files. -/
+def macroToks : Array String :=
+  texToks ++ #["tex_prelude ", "tex_prelude r#\"", "\"#", "r##\"", "\"##", "\"", "\\\"",
+    "\n", "\ntex_prelude \"", "\\newcommand{\\Q}{\\mathbb{Q}}", "\\def\\a{\\a\\a}",
+    "\\def\\b{\\a}", "\\x", "#1", "#2", "[2]", "[x]", "\\renewcommand", "\\providecommand*"]
+
+/-- The project's TeX macros: `preludeChunks` and `macrosOf` end on any text and keep their caps
+(chunks, definitions, names, bodies, each name once), and a formula using the macros found is laid
+out or rejected (it ends). -/
+private def texMacros : Target := .pure "tex-macros"
+  "TexMacros.preludeChunks / macrosOf: total, within the caps; a formula with them ends"
+  (Gen.tokens macroToks 120) fun b =>
+    let t := text b
+    let chunks := TexMacros.preludeChunks t
+    let ms := TexMacros.macrosOf (#[t] ++ chunks)
+    let names := ms.map (·.1)
+    let laid := match Ideil.UI.TexMath.layout "\\Q\\a\\b\\x{1}{2}" false {} ms with
+      | .ok _ => true
+      | .error m => !m.isEmpty
+    firstFail [
+      fun _ => expect (chunks.size ≤ TexMacros.maxChunks) fun _ => s!"{chunks.size} chunks",
+      fun _ => expect (ms.size ≤ TexMacros.maxMacros) fun _ => s!"{ms.size} macros",
+      fun _ => expect (ms.all fun (n, body) => TexMacros.nameOk n && body.length ≤ TexMacros.maxBody)
+        fun _ => s!"a name or body over the caps in {ms}",
+      fun _ => expect (names.toList.eraseDups.length == names.size) fun _ => s!"a name twice: {names}",
+      fun _ => expect laid fun _ => "a rejected formula without its message"]
+
 /-- The Lean tokens of an attribute. -/
 def attrToks : Array String :=
   chars "@[]()\" ,:=-/\n\\$<" ++
@@ -118,6 +149,6 @@ private def htmlStatement : Target := .pure "html-statement"
       fun _ => expect (noRawTag md) fun _ => s!"raw < in {md.quote}"]
 
 /-- The targets of this module. -/
-def targets : List Target := [texStatement, attrStatement, htmlStatement]
+def targets : List Target := [texStatement, texMacros, attrStatement, htmlStatement]
 
 end LeanTests.Fuzz.Statements
