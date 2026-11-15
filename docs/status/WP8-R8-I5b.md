@@ -95,3 +95,45 @@ the Core chapter over the manual's 60-column code width, fixed after); gui-1 and
 workspace-symbols wait and TH18, load 6-9). `batch-gate.sh --id R8-I5b` with every executable, `--units
 UndoSteps.run,BufferSplit.run,LargeFileChrome.run`, the unit suite (`IDEIL_TEST_SHARD=1/1 ideil-test`), the undo
 terminal scenarios, `--manual`: BATCH GATE PASS (the proofs ran: 175 theorems).
+
+## Part B3: reopening a file, and B4: the small rows
+
+The parity runner (`scripts/parity.sh --rok`, `tests/parity/ideil/parity.py`) now times M5 from Go to File's Enter
+(a `probe file` step right before it), as VS Code's figures start, and records two elaboration rows: the first open
+against VS Code's first open (16.0 s) and a later open (PartialSums.lean's tab closed, its worker ended, the file
+opened again in the same session) against VS Code's later opens (7.8 s; VS Code's runs closed the tab between,
+which ended the file's worker, so its 7.8 s is not a kept worker).
+
+| Figure | IDEiL | VS Code | Load | Verdict |
+|---|---|---|---|---|
+| M5 elaboration, first open, new project copy (`/tmp/r8-i5b-par1`) | 16.0 s | 16.0 s first open | 9.0 | parity |
+| M5 elaboration, first open after an app restart (`par2`, `par3`) | 7.2 s, 7.7 s | - | 9-12.5 | - |
+| M5 elaboration, a later open in the session, the tab closed between (`par2`, `par3`) | 4.1 s, 4.6 s | 7.8 s | 9-12.5 | pass |
+| M5 text, Enter to the text drawn, before (`par2`) | 51.6 ms | 38 ms | 9 | missed |
+| M5 text after the glyph warm-up (`par3`) | 11.0 ms | 38 ms | 12.5 | pass |
+| M7 goals after a move (`par3`) | 49.2 ms | 91 ms | 12.5 | pass |
+| M8 memory (`par3`) | 3,523 MB | 5,158 MB | 12.5 | pass |
+| M6 declarations, a key at line 1 (compiled stub frame, `IDEIL_LFC_PROFILE=1`) | 4.8 ms median | gate 8 ms | 11-14 | inside the budget; see below |
+
+What makes a later open fast is outside the worker: the first open after a reboot or on a new copy pays the
+operating system's file cache for Mathlib's `.olean` files and Lake's first set-up of the workspace; IDEiL's
+engine process keeps its loaded imports across tabs, so a reopen in the same session (4.1-4.6 s) is faster than
+VS Code's (7.8 s, a new worker process). No worker is kept after its tab closes (the owner's decisions 32/33
+stand); nothing was built for it. What is inherent in Lean's server: the file's own elaboration.
+
+M5 text: the 40 ms of the first frame of the first file were the editor's glyphs rasterised one by one at their
+first draw (the hidden GUI's frame trace: Lean 4.5 ms, drawing 40 ms, swap 7 ms; a second open of the same file
+drew in 2.5 ms; 30 files with the same symbols: only the first paid). The loop now has the backend rasterise
+printable ASCII and the symbols Lean source uses most once, right after the first frame (`IdeilGui.warmGlyphSet`,
+`ideil_gui_mono_warm`, about 0.1 s once; `GlyphWarm.run`): the first file's frame drew in 1.5-3.6 ms after.
+
+M6 at line 1 of 500,001 declarations: the key's cost is three passes over the line array (sampled): the
+`LineDiff` walk from the end (about a third), the copy of the array the edit makes because the state still holds
+the old buffer, and the free of the old array. All three are linear in the line count and only a different line
+storage (a persistent array or a rope behind `lines`: 371 read sites) removes them; not started. Indexing without
+`!` in the walk gained nothing measurable (reverted).
+
+Keys typed while the background lexer runs: the hidden-GUI probe on 500,001 lines (`/tmp/r8-i5b-probe`, a Go to
+Line then ten steps of keys, the lexer's catch-up and the outline tasks running) gave 4.0-6.5 ms per key, the same
+as the keys after it; nothing further found. M10 (goals beside 24 burners, 1.26x against 1.2x): not re-measured;
+the previous run's load rose during the phase; it needs a quiet machine.
