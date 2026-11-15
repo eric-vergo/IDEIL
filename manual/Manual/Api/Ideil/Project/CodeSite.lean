@@ -82,7 +82,11 @@ tag := "api-Ideil.Project.CodeSite-defs"
 
 {apiDecl Ideil.Project.CodeSite.runGenerator}
 
+{apiDecl Ideil.Project.CodeSite.challengeWithSource?}
+
 {apiDecl Ideil.Project.CodeSite.challengeModule?}
+
+{apiDecl Ideil.Project.CodeSite.challengeSource?}
 
 {apiDecl Ideil.Project.CodeSite.buildChallenge}
 

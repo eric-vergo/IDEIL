@@ -28,7 +28,8 @@ workspace takes these commands, and they say first that IDEiL does not build it
   for the generation (`AppJob.codeSite`).
 * **Freshness**: the site follows the build. When a Lake build ends while the site is shown, the
   shell checks it (`codeSiteKick`), and so does a save of the project's Comparator challenge (no
-  build of the default targets rebuilds it, and the headline's verdict comes from it); out of date → the pages get the blueprint banner
+  build of the default targets rebuilds it, and the headline's verdict comes from it); out of date →
+  the pages get the blueprint banner
   (`RunBlueprintFresh.bannerJs`, also on a page of it that loads while it is generated again) and
   the site is generated again; when that ends the site's tabs reload where they were
   (`RunBlueprintFresh.keepReloadJs`). A check's answer regenerates in the background only while the

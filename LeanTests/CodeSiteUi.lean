@@ -28,7 +28,8 @@ Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`):
    again when stale (only while shown), its pages get the banner meanwhile, and the tabs reload
    when that ends; a Rebuild (force) during a generation runs forced after it, also after a
    failure; a Lake build's end asks for a check, and so does a saved file of the project that is
-   not a Lean file or is the Comparator challenge's source (debounced); a generation that waits for another one says for whom, is asked
+   not a Lean file or is the Comparator challenge's source (debounced); a generation that waits for another one says
+   for whom, is asked
    again, and Build: Cancel stops the wait;
    Build and Rebuild (force) generate; Reveal finds the node; a Verso blueprint keeps its own
    path; a detected folder that is not a Verso blueprint gets the generated site; restricted mode
