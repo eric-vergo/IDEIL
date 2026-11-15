@@ -686,3 +686,6 @@ mouse	3 Pages | Library page slider (`library.slider`, `library.slider.track`)	l
 pending	The restricted-mode banner reads an imported theme	theme-vscode
 pending	An idle window draws no frames	arch-gui-loop
 pending	The named-targets file is written only while a script runs	arch-ui-chrome-targets
+pending	Window > Zoom (the menu item, the title row's double click, the green button) and View > Enter / Exit Full Screen redraw the window at each step	arch-gui-resize
+pending	The frame a live resize leaves on screen looks exactly like the ordinary frame of that size	arch-gui-resize
+pending	Pane edges stay or follow the window's bottom by points while the window is resized	outline

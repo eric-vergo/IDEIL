@@ -228,6 +228,9 @@ Outline view with *Follow Cursor* off, its default): it starts at the first symb
 the wheel leaves it, while the symbol the cursor is in stays highlighted.
 {kbd}[Cmd-Shift-O] ({cmd}[Go to Symbol in File…];
 {kbd}[Ctrl-T] in the terminal) shows the same list in a quick pick, filtered as you type.
+In the GUI, until its sash is dragged, the section takes a row per symbol and at most half the side
+bar, measured in points: while the window is resized its header moves with the window by points,
+and a row that no longer fits is cut off at the bottom rather than the section jumping a row.
 
 The outline is there as soon as the file opens: IDEiL reads the declarations from the text itself,
 and replaces that list with Lean's own once the file is checked. Markdown files list their
