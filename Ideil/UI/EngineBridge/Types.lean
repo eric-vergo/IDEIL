@@ -216,6 +216,10 @@ structure Local where
   lastKernelLabel : Option String := none
   /-- The check label last sent for this document (restored with it on a return). -/
   lastCheckLabel : Option String := none
+  /-- `lastKernelLabel` as data. -/
+  lastKernelRun : Option KernelRun := none
+  /-- `lastCheckLabel` as data. -/
+  lastCheckRun : Option CheckRun := none
   /-- When the pool's memory was last read (ms). -/
   lastMemMs : Nat := 0
   /-- The pool's memory as last sent (`EngineUpdate.workers`). -/
@@ -276,7 +280,7 @@ structure Shared where
   checkBusy : IO.Ref Bool
   /-- Label of the last finished check, taken by `poll`, with the path of the document it
   checked (a check finishing after a tab switch is dropped). -/
-  checkAnswer : IO.Ref (Option (System.FilePath × String))
+  checkAnswer : IO.Ref (Option (System.FilePath × String × CheckRun))
   /-- A lean4lean replay is in flight. -/
   routeBusy : IO.Ref Bool
   /-- Set when the supervised worker was replaced while a check ran (the request failed):
@@ -350,6 +354,24 @@ structure Bridge where
   sh : Shared
   /-- The state only the UI thread touches. -/
   loc : IO.Ref Local
+
+/-- What `Engine.External.Limits.checkLabel` says, as data: no re-check for the external engine. -/
+def externalCheckRun (toolchain : String) : CheckRun :=
+  .unavailable (if toolchain.isEmpty then "external" else toolchain)
+
+/-- What a checker's verdict (`Kernel.Verify.Verdict.label`) says, as data. -/
+def checkRunOf (v : Kernel.Verify.Verdict) : CheckRun :=
+  match v.outcome with
+  | .accepted => .accepted
+  | .declined => .declined v.reason
+  | .rejected => .rejected v.reason
+  | .error => .failed "error"
+  | .timeout => .failed "timeout"
+  | .unavailable => if v.checker == .off then .off else .unavailable v.reason
+
+/-- What a lean4lean replay's outcome (`Kernel.Route.Outcome.label`) says, as data. -/
+def routeRun (o : Kernel.Route.Outcome) : KernelRun :=
+  if o.errors.isEmpty then .replayPassed o.checked else .replayRejected o.errors.size
 
 end EngineBridge
 

@@ -353,15 +353,26 @@ def statusPieces (t : String) : Array (Nat × Nat × String) := Id.run do
   if !t.isEmpty then out := out.push (start, listWidth t.toList, t)
   return out
 
-/-- The slot a status bar item is drawn in when it is not an ordinary one (VS Code's
-`statusBarItem.error*`, `warning*` and `prominent*` items): an engine, kernel or check label
-reporting a failure (`✗`) is an error, a check that declined a warning, and the engine label of a
-restricted folder prominent (VS Code's Restricted Mode item). -/
-def statusItemSlot? (t : String) : Option ThemeSlot :=
-  if t.startsWith "engine: - (restricted" then some .statusItemProminent
-  else if (t.startsWith "engine:" || t.startsWith "kernel:" || t.startsWith "check:") &&
-      (t.splitOn "✗").length > 1 then some .statusItemError
-  else if t.startsWith "check: declined" then some .statusItemWarning
+/-- The slot a status bar item `t` is drawn in when it is not an ordinary one (VS Code's
+`statusBarItem.error*`, `warning*` and `prominent*` items), decided from what the engine reports
+as data (`State.engineRun`, `kernelRun`, `checkRun`: the same facts the tabs' check state reads),
+the item told by its first word: the engine item of a restricted folder is prominent (VS Code's
+Restricted Mode item) and a stopped engine's an error; a kernel replay that rejected is an error;
+a re-check that rejected is an error, one that declined or ended without a verdict a warning. -/
+def statusItemSlot? (s : State) (t : String) : Option ThemeSlot :=
+  let word := (s.engineLabel.takeWhile (· != ' ')).toString
+  if t.startsWith "engine:" || (!word.isEmpty && (t == word || t.startsWith s!"{word} ")) then
+    match s.engineRun with
+    | .restricted => some .statusItemProminent
+    | .stopped => some .statusItemError
+    | _ => none
+  else if t.startsWith "kernel:" then
+    if s.kernelRun.isRejected then some .statusItemError else none
+  else if t.startsWith "check:" then
+    match s.checkRun with
+    | .rejected _ => some .statusItemError
+    | .declined _ | .failed _ => some .statusItemWarning
+    | _ => none
   else none
 
 /-- Status bar: `statusText` on the status row in the `status` style, the error, warning and
@@ -372,7 +383,7 @@ def drawStatus (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   let mut scr := (scr.fill l.status.y 0 l.status.w { ch := ' ', style := bar }).putStr l.status.y 0
     t bar
   for (col, w, piece) in statusPieces t do
-    if let some k := statusItemSlot? piece then
+    if let some k := statusItemSlot? s piece then
       -- the slot's colours, unreversed; a theme without them keeps the bar's look
       let ks := s.theme.get k
       let st : Style := if ks.fg == .default && ks.bg == .default then bar else

@@ -28,8 +28,9 @@ def build (m : UiMetrics) (sz : Size) : State :=
   -- the focus back on the left group
   let (s, _) := s.focusGroup 0
   -- a restricted folder's engine label and a check that declined
-  let s := { s with engineLabel := "engine: - (restricted)",
-                    checkLabel := "check: declined: use of sorryAx" }
+  let s := { s with engineLabel := "engine: - (restricted)", engineRun := .restricted,
+                    checkLabel := "check: declined: use of sorryAx",
+                    checkRun := .declined "use of sorryAx" }
   Build.settle s
 
 end Ideil.UI.Scene.Split

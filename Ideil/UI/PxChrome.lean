@@ -234,7 +234,7 @@ def statusOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   for g in segments s.uiMetrics (statusText s) p.statusItems p.geom.cellW placement do
     let over := s.hoverPt.any fun (x, y) => p.statusItems.contains x y && g.x ≤ x && x < g.x + g.w
     -- an error, warning or prominent item on its own background, in its own colour
-    match statusItemSlot? g.text with
+    match statusItemSlot? s g.text with
     | some k =>
       out := out ++ segOps s.uiMetrics g p.statusItems (s.theme.fgOr k fg) placement
         (some (s.theme.bgOr k hov))

@@ -91,6 +91,8 @@ def pollNoEngine (br : Bridge) (s : State) (loc : Local) : IO (Array EngineUpdat
              engineRefusals := some #[],
              kernelLabel := some "kernel: -", checkLabel := some "check: -", diagnostics :=
                some #[],
+             engineRun := some (if loc.restricted then .restricted else .none),
+             kernelRun := some .unknown, checkRun := some .none,
              goalsText := some #[note],
              goals := some ({ note? := some note }, s.buf.cur) }] ++ nav
 
@@ -122,7 +124,8 @@ def restoreDoc (cur snap : Local) : Local :=
     projectShown := snap.projectShown, toolchainTag := snap.toolchainTag,
     toolchain := snap.toolchain,
     projectWarning := snap.projectWarning, lastKernelLabel := snap.lastKernelLabel,
-    lastCheckLabel := snap.lastCheckLabel, restartAt := snap.restartAt }
+    lastCheckLabel := snap.lastCheckLabel, lastKernelRun := snap.lastKernelRun,
+    lastCheckRun := snap.lastCheckRun, restartAt := snap.restartAt }
 
 /-- `cur` with the kernel results of `snap` (the same document's `Local` when its tab was left:
 the checker's verdict, the lean4lean replay and its errors, each kept only when it described the
@@ -449,7 +452,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
                             -- runs again on the new engine
                             openCheckDone := false, checkWanted := false, routeWanted := false,
                             kernelLabelSent := false, lastKernelLabel := none,
-                            lastCheckLabel := none, lastVerdict? := none, lastRoute? := none,
+                            lastCheckLabel := none, lastKernelRun := none, lastCheckRun := none, lastVerdict? := none, lastRoute? := none,
                             kernelDiags := #[], lastDecl? := none, kernelRetries := 0 }
           let later := stateTextLater s
           let gen := some s.cur.editGen
@@ -496,18 +499,22 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       loc := { loc with kernelDiags := #[] }
       out := { out with diagnostics := some (loc.lastDiags.map convertDiag) }
     if loc.kind != .external && cfg.kernel == .lean4lean then
-      out := { out with kernelLabel := some "kernel: lean4lean ⟳" }
+      out := { out with kernelLabel := some "kernel: lean4lean ⟳", kernelRun := some .replayRunning }
   if !loc.kernelLabelSent then
     loc := { loc with kernelLabelSent := true }
     out := { out with kernelLabel := some (initialKernelLabel cfg loc.kind loc.toolchain),
+                      kernelRun := some (initialKernelRun cfg loc.kind),
                       engineRefusals := some (refusalsFor loc.kind loc.toolchain) }
-    if cfg.checker == .off then out := { out with checkLabel := some "check: off" }
+    if cfg.checker == .off then out := { out with checkLabel := some "check: off", checkRun := some .off }
     else if loc.kind == .external then
-      out := { out with checkLabel := some (Engine.External.Limits.checkLabel loc.toolchain) }
-    else out := { out with checkLabel := some "check: -" }
+      out := { out with checkLabel := some (Engine.External.Limits.checkLabel loc.toolchain),
+                        checkRun := some (externalCheckRun loc.toolchain) }
+    else out := { out with checkLabel := some "check: -", checkRun := some .none }
     -- a document back on its kept engine shows its labels as they were
-    if let some k := loc.lastKernelLabel then out := { out with kernelLabel := some k }
-    if let some c := loc.lastCheckLabel then out := { out with checkLabel := some c }
+    if let some k := loc.lastKernelLabel then
+      out := { out with kernelLabel := some k, kernelRun := loc.lastKernelRun.orElse (fun _ => out.kernelRun) }
+    if let some c := loc.lastCheckLabel then
+      out := { out with checkLabel := some c, checkRun := loc.lastCheckRun.orElse (fun _ => out.checkRun) }
   if err != loc.shownError then
     -- recovered: drop the stale "engine error" message
     if err.isNone && s.message.startsWith "engine error" then
@@ -566,7 +573,10 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   let label := s!"{loc.kind.name} {mark}{progressTag}{staleTag}{loc.toolchainTag}{detail}"
   if label != loc.label then
     loc := { loc with label }
-    out := { out with engineLabel := some label }
+    -- the same facts as data: the tabs and the status bar's colours read these
+    let run : EngineRun := if err.isSome || stopped then .stopped
+      else if busy || stalled || loc.staleUntilIdle then .busy else .ready
+    out := { out with engineLabel := some label, engineRun := some run }
   -- 4. diagnostics: on every idle transition, then on change
   if let some eng := (if switching then none else eng?) then
     let finished := loc.wasBusy && !busy
@@ -606,15 +616,16 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     if ← br.sh.checkLost.swap false then
       if loc.kernelRetries < 2 then
         loc := { loc with checkWanted := true, kernelRetries := loc.kernelRetries + 1 }
-        out := { out with checkLabel := some "check: pending" }
-      else out := { out with checkLabel := some s!"check: n/a ({loc.kind.name})" }
+        out := { out with checkLabel := some "check: pending", checkRun := some .pending }
+      else out := { out with checkLabel := some s!"check: n/a ({loc.kind.name})",
+                             checkRun := some (.unavailable loc.kind.name) }
     if ← br.sh.routeLost.swap false then
       if loc.kernelRetries < 2 then
         loc := { loc with routeWanted := true, kernelRetries := loc.kernelRetries + 1 }
     let quiet := !busy && err.isNone && !loc.pending
     if quiet && loc.checkWanted && !(← br.sh.checkBusy.get) then
       loc := { loc with checkWanted := false }
-      out := { out with checkLabel := some "check: running" }
+      out := { out with checkLabel := some "check: running", checkRun := some .running }
       let ep ← br.sh.opEpoch.get
       loc := { loc with checkRunEpoch? := some ep }
       startCheck br eng ep
@@ -627,9 +638,9 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     if epoch == (← br.sh.opEpoch.get) && !switching then
       if let some toks := toks? then
         out := { out with semTokens := some (semLinesOf toks lines) }
-  if let some (p, label) ← br.sh.checkAnswer.swap none then
+  if let some (p, label, run) ← br.sh.checkAnswer.swap none then
     -- a check of the previous tab's document finishing after a switch is dropped
-    if p == loc.path then out := { out with checkLabel := some label }
+    if p == loc.path then out := { out with checkLabel := some label, checkRun := some run }
   -- declaration statuses and kernel results, merged and re-sent when either changes
   let mut declChanged := false
   if let some v ← br.sh.verdictAnswer.swap none then
@@ -640,7 +651,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     declChanged := true
     if epoch == (← br.sh.opEpoch.get) && !busy then
       loc := { loc with kernelDiags := o.errors.map kernelDiag }
-      out := { out with kernelLabel := some o.label,
+      out := { out with kernelLabel := some o.label, kernelRun := some (routeRun o),
                         diagnostics := some ((loc.lastDiags ++ loc.kernelDiags).map convertDiag) }
   let curEpoch ← br.sh.opEpoch.get
   if let some (epoch, lines, ds?) ← br.sh.declAnswer.swap none then
@@ -677,9 +688,11 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       -- (the external engine's kernel and check items never change after this)
       if loc.kind == .external then
         out := { out with engineRefusals := some (refusalsFor loc.kind tc),
-                          kernelLabel := some (Engine.External.Limits.kernelLabel tc) }
+                          kernelLabel := some (Engine.External.Limits.kernelLabel tc),
+                          kernelRun := some .inline }
         if cfg.checker != .off then
-          out := { out with checkLabel := some (Engine.External.Limits.checkLabel tc) }
+          out := { out with checkLabel := some (Engine.External.Limits.checkLabel tc),
+                            checkRun := some (externalCheckRun tc) }
       if let some w := info.warning? then
         if out.message.isNone then
           out := { out with
@@ -768,8 +781,10 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       navOut := navOut.push { path := u.path, message := some "Rename cancelled: the file changed" }
     else navOut := navOut.push u
   -- the labels this document shows, kept with it for a return (`restoreDoc`)
-  if let some k := out.kernelLabel then loc := { loc with lastKernelLabel := some k }
-  if let some c := out.checkLabel then loc := { loc with lastCheckLabel := some c }
+  if let some k := out.kernelLabel then
+    loc := { loc with lastKernelLabel := some k, lastKernelRun := out.kernelRun }
+  if let some c := out.checkLabel then
+    loc := { loc with lastCheckLabel := some c, lastCheckRun := out.checkRun }
   br.loc.set loc
   let empty := out.engineLabel.isNone && out.workers.isNone && out.diagnostics.isNone &&
     out.goalsText.isNone && out.goals.isNone && out.infoStale.isNone &&

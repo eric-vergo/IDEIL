@@ -384,7 +384,8 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
     lastDecl? := none, lastRoute? := none, lastVerdict? := none, lastProgress := none,
     -- the labels and the stale mark are the previous document's (`restoreDoc` brings a kept
     -- document's back)
-    lastKernelLabel := none, lastCheckLabel := none, staleUntilIdle := false, stopped := false }
+    lastKernelLabel := none, lastCheckLabel := none, lastKernelRun := none, lastCheckRun := none,
+    staleUntilIdle := false, stopped := false }
 
 /-- `Hooks.onDocChanged`: mark the text as edited and remember the time; `poll` sends the
 state's text after the debounce. The buffer itself is not kept here: a record shared with the
@@ -403,15 +404,26 @@ def initialKernelLabel (cfg : Config) (kind : EngineKind := cfg.kind) (toolchain
   | .skip => "kernel: NONE"
   | .lean4lean => "kernel: lean4lean ⟳"
 
+/-- What `initialKernelLabel` says, as data: Lean's own kernel inline (`cpp`, the external
+engine's too), switched off, or a lean4lean replay that starts. -/
+def initialKernelRun (cfg : Config) (kind : EngineKind := cfg.kind) : KernelRun :=
+  if kind == .external then .inline else
+  match cfg.kernel with
+  | .cpp => .inline
+  | .skip => .skipped
+  | .lean4lean => .replayRunning
+
 /-- Called after every successful Ctrl-S: the check starts on the next idle
 `poll` (the saved text may still be waiting for the debounce). -/
 def onSaved (br : Bridge) (_s : State) : IO (Array EngineUpdate) := do
-  if br.cfg.checker == .off then return #[{ checkLabel := some "check: off" }]
+  if br.cfg.checker == .off then return #[{ checkLabel := some "check: off", checkRun := some .off }]
   if (← br.loc.get).noEngine then return #[]
   if (← br.loc.get).kind == .external then
-    return #[{ checkLabel := some (Engine.External.Limits.checkLabel (← br.loc.get).toolchain) }]
+    let tc := (← br.loc.get).toolchain
+    return #[{ checkLabel := some (Engine.External.Limits.checkLabel tc),
+               checkRun := some (externalCheckRun tc) }]
   br.loc.modify fun l => { l with checkWanted := true }
-  return #[{ checkLabel := some "check: pending" }]
+  return #[{ checkLabel := some "check: pending", checkRun := some .pending }]
 
 /-- Every engine, build and served site whose folder workspace trust now refuses
 (`engineAllowed`) stops, whatever tab is shown: each kept engine (per document or per project,
