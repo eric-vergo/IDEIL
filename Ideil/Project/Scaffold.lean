@@ -398,7 +398,8 @@ where
       return s!"\n[[require]]\nname = {q n}\ngit = {q ((strField? e "url").getD "")}\n\
         rev = {q ((strField? e "inputRev").getD ((strField? e "rev").getD ""))}\n"
     return s!"name = {q lib}\ndefaultTargets = [{q lib}]\n\n{projectRootOption}\n\
-      [[require]]\nname = {q p.package}\npath = \"..\"\n" ++ (← req "subverso") ++ (← req "verso") ++ (← req "VersoBlueprint") ++
+      [[require]]\nname = {q p.package}\npath = \"..\"\n" ++
+      (← req "subverso") ++ (← req "verso") ++ (← req "VersoBlueprint") ++
       s!"\n[[lean_lib]]\nname = {q lib}\n\n[lean_lib.leanOptions]\nexperimental.module = true\n"
   /-- The blueprint package's `lake-manifest.json`: the project by path, the project's own
   packages where the project keeps them, then the generator's pinned packages it lacks. -/
