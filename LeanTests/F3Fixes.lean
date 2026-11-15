@@ -69,7 +69,17 @@ def auditTests (check : Check) : IO Unit := do
   check "QA6-301: Solution with errors is incomplete"
     (Comparator.incomplete? (e chal) (e chal (errors := 2)) == some "Solution.lean has errors: 2")
       ""
+  check "Comparator: a Challenge with errors gives no match verdict"
+    (Comparator.incomplete? (e chal (errors := 1)) (e chal) == some "Challenge.lean has errors: 1")
+      ""
   check "QA6-301: complete answers compare" (Comparator.incomplete? (e chal) (e chal) == none) ""
+  -- a save drops the kept answers of the other files (they may name what it defined)
+  let kept : State := { (pairState (chalBusy := false)) with
+    auditCache := #[{ e chal with path := "/w/Challenge.lean" },
+                    { e chal (ready := false) with path := "/w/Other.lean" }] }
+  let saved := kept.markSaved { path := "/w/Lib.lean" }
+  check "Comparator: a save drops the kept answers of other files, not one still awaited"
+    (saved.auditCache.map (·.path.toString) == #["/w/Other.lean"]) s!"{saved.auditCache.size}"
   -- the flow: Challenge opened first and still elaborating, audited at once
   let s0 := pairState (chalBusy := true)
   let (s1, _) := Command.comparatorAudit.run s0

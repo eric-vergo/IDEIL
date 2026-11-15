@@ -149,6 +149,14 @@ private def fakeMacho (code : ByteArray) (sig : Nat) : ByteArray := Id.run do
 open Ideil.Project.BuildVerify in
 /-- The checks of the pure parts. -/
 private def pure_ (check : Check) : IO Unit := do
+  -- a match with a group that could not be checked here (no `codesign`) names it
+  let sig : Group :=
+    { name := "Signature", verdict := .notChecked, detail := "no codesign on this system" }
+  let nc : Report := { okReport with groups := okReport.groups.push sig }
+  check "Verify: a match with a group not checked names it; never a plain \"matches\""
+    (nc.ok && nc.headline == "This build matches its build manifests in what was checked; \
+      not checked here: Signature." && nc.short == "Verify This Build: matches, 1 not checked" &&
+      okReport.short == "Verify This Build: matches") s!"{nc.headline} | {nc.short}"
   let slot := marker ++ ByteArray.mk (List.replicate slotBytes 35).toArray
   let code := "code".toUTF8 ++ slot ++ "tail".toUTF8
   let n (b : ByteArray) := (normalise b).toOption.map (·.toList)

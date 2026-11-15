@@ -26,7 +26,7 @@ nothing; a macro whose expansion explodes is rejected, not laid out.
 namespace TexMacrosTest
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-open Ideil.Project.TexMacros (preludeChunks macroOf? macrosOf load)
+open Ideil.Project.TexMacros (preludeChunks defOf? macrosOf load)
 open LeanTests.Support (Check evs hasJob withRtTempDir)
 
 /-- The macros of `tests/fixtures/texmacros`, as `load` reads them. -/
@@ -58,9 +58,9 @@ def pureChecks (check : Check) : IO Unit := do
     (ms == #[("\\hull", "\\mathsf{Co}(#1)"), ("\\Span", "\\operatorname{span}"),
       ("\\pair", "(#1,#2)"), ("\\phi", "\\varphi"), ("\\R", "\\mathbb{R}")]) s!"{ms}"
   check "tex macros: a name that is not one, a body over the limit are left out"
-    ((macroOf? "\\def\\a b{c}").isNone && (macroOf? "\\def\\x y{z}").isNone &&
-      (macroOf? s!"\\def\\big\{{String.ofList (List.replicate 5000 'x')}}").isNone &&
-      (macroOf? "\\def\\ok{x}") == some ("\\ok", "x")) ""
+    ((defOf? "\\def\\a b{c}").isNone && (defOf? "\\def\\x y{z}").isNone &&
+      (defOf? s!"\\def\\big\{{String.ofList (List.replicate 5000 'x')}}").isNone &&
+      (defOf? "\\def\\ok{x}") == some (.define "\\ok" "x" 0)) ""
   let many := String.intercalate "\n"
     ((List.range 2500).map fun i => s!"\\newcommand\{\\m{String.ofList ((toString i).toList.map
       fun c => Char.ofNat (c.toNat - '0'.toNat + 'a'.toNat))}}\{{i}}")
@@ -79,6 +79,89 @@ def pureChecks (check : Check) : IO Unit := do
   check "tex macros: an exploding macro is rejected, in bounded work"
     (match e with | .error _ => dt < 5000 | .ok _ => false)
     s!"{dt} ms: {match e with | .error m => m | .ok _ => "laid out"}"
+
+/-- The text of formula `tex` (inline) as drawn with `defs`: the characters of its glyphs, in
+order; `none` when it is rejected. -/
+def glyphs (tex : String) (defs : Array (String × String)) : Option String :=
+  match TexMath.layout tex false {} defs with
+  | .ok l => some (String.ofList (l.dl.items.toList.filterMap fun
+      | .glyph _ c .. => some c
+      | _ => none))
+  | .error _ => none
+
+/-- The (font, character) pairs of formula `tex` as drawn with `defs`; `none` when rejected. -/
+def faced (tex : String) (defs : Array (String × String)) : Option (List (String × Char)) :=
+  match TexMath.layout tex false {} defs with
+  | .ok l => some (l.dl.items.toList.filterMap fun
+      | .glyph f c .. => some (f.name, c)
+      | _ => none)
+  | .error _ => none
+
+/-- `\let` copies a meaning at the point it is read; a definition that is its own name is
+dropped; a macro takes the arguments it declares. -/
+def letChecks (check : Check) : IO Unit := do
+  -- the leanblueprint template's pair (`print.tex`), then a macro built on `\mathbb`
+  let tpl := "\\let\\oldmathbb\\mathbb\n\\let\\mathbb\\oldmathbb\n" ++
+    "\\newcommand{\\R}{\\mathbb{R}}\n"
+  let ms := macrosOf #[tpl]
+  check "tex macros: let: the template's \\let pair leaves \\mathbb its own meaning"
+    (ms == #[("\\oldmathbb", "\\mathbb"), ("\\R", "\\mathbb{R}")]) s!"{ms}"
+  check "tex macros: let: with the pair, $\\R$, $\\mathbb{Z}$, $\\oldmathbb{Q}$ and $x^2$ draw"
+    (laysOut "\\R" ms && laysOut "\\mathbb{Z}" ms && laysOut "\\oldmathbb{Q}" ms &&
+      laysOut "x^2" ms &&
+      faced "\\mathbb{Z}" ms == faced "\\mathbb{Z}" #[] &&
+      faced "\\oldmathbb{Z}" ms == faced "\\mathbb{Z}" #[] &&
+      faced "\\mathbb{Z}" #[] != faced "Z" #[]) ""
+  -- a copy of the project's own body at that point: a later change of the target does not follow
+  let ms := macrosOf #["\\def\\A{a}\n\\let\\B\\A\n\\def\\A{z}\n"]
+  check "tex macros: let: \\let copies the project's body as it is then"
+    (ms == #[("\\A", "z"), ("\\B", "a")]) s!"{ms}"
+  -- a built-in redefined after the \let: the alias cannot name the built-in and is left out
+  let ms := macrosOf #["\\let\\oldbb\\mathbb\n\\renewcommand{\\mathbb}[1]{\\oldbb{#1}}\n"]
+  check "tex macros: let: an alias of a built-in the project then redefines is left out (no loop)"
+    (ms == #[("\\mathbb", "\\oldbb{#1}")]) s!"{ms}"
+  -- an alias of a built-in string macro takes a copy of its body
+  let b? := LeAnTeX.Tables.builtinStringMacros["\\neq"]?
+  let ms := macrosOf #["\\let\\ne\\neq\n"]
+  check "tex macros: let: an alias of a built-in string macro is a copy of its body"
+    (b?.isSome && ms == #[("\\ne", b?.getD "")]) s!"{ms} {b?}"
+  -- a definition that is its own name
+  let ms := macrosOf #["\\def\\X{\\X}\n\\newcommand{\\Y}{ \\Y }\n\\def\\Z{z}\n"]
+  check "tex macros: let: a definition whose body is its own name is dropped"
+    (ms == #[("\\Z", "z")]) s!"{ms}"
+  -- unused arguments: the declared count, as on the site
+  let ms := macrosOf #["\\newcommand{\\first}[2]{#1}\n\\newcommand{\\second}[2]{#2}\n" ++
+    "\\newcommand{\\none}[1]{n}\n"]
+  check "tex macros: args: \\first{a}{b} draws a, \\second{a}{b} b, \\none{a}c nc"
+    (glyphs "\\first{a}{b}" ms == some "a" && glyphs "\\second{a}{b}" ms == some "b" &&
+      glyphs "\\none{a}c" ms == some "nc") s!"{ms} {glyphs "\\first{a}{b}" ms}"
+
+/-- With `IDEIL_TEXMACROS_PROJECT=<folder>` (an APFS copy of a real blueprint project, such as
+PrimeNumberTheoremAnd): every formula of the folder's Lean files (at most 400 files) is laid out
+without the project's macros, as in restricted mode, and with them, as in a trusted folder; with
+them no more are rejected. Nothing when the variable is unset. -/
+def projectChecks (check : Check) : IO Unit := do
+  let some root ← IO.getEnv "IDEIL_TEXMACROS_PROJECT" | return
+  let some f ← load root | check "tex macros: project: its macros are read" false root
+  let (files, _) ← Ideil.Project.Tree.walkWith root
+    { skipName := fun n => n == ".lake" || n.startsWith ".", keepFile := (·.endsWith ".lean"),
+      cap := 400 }
+  let mut total := 0
+  let mut without := 0
+  let mut withM := 0
+  for rel in files do
+    let text ← IO.FS.readFile (System.FilePath.mk root / rel)
+    let lines := (text.splitOn "\n").toArray
+    for sps in Ideil.Lang.MathScan.scanLines .lean lines do
+      for sp in sps do
+        total := total + 1
+        if !laysOut sp.tex #[] then without := without + 1
+        if !laysOut sp.tex f.macros then withM := withM + 1
+  check s!"tex macros: project: with its macros no more formulas are rejected than without \
+      ({total} formulas, {f.macros.size} macros)" (total > 0 && withM ≤ without)
+    s!"rejected: {withM} with the macros, {without} without"
+  IO.println s!"  tex macros: project {root}: {total} formulas, {f.macros.size} macros, \
+    rejected {withM} with them, {without} without"
 
 /-- `load` on the fixture and on a project with what must not be read. -/
 def loadChecks (check : Check) : IO Unit := do
@@ -180,6 +263,8 @@ def reducerChecks (check : Check) : IO Unit := do
 /-- All of the above. -/
 def run (check : Check) : IO Unit := do
   pureChecks check
+  letChecks check
+  projectChecks check
   loadChecks check
   reducerChecks check
 

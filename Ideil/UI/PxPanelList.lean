@@ -220,8 +220,8 @@ def messageOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run d
             s!"No results found for '{pn.search.query}'")
       else ""
     | .sorries =>
-      if pn.sorryRows.isEmpty then
-        "No sorry in the project's .lean files (Refresh or F5 scans again)" else ""
+      if pn.sorryRows.isEmpty then Sorries.emptyText s.sorries.scanned s.sorries.pending
+      else ""
     | _ => ""
   if msg.isEmpty then return #[]
   let b := bodyRect p

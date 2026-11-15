@@ -11,12 +11,15 @@ Run from `LeanTests/Gui.lean`'s `main`. Smart case (a capital in the query makes
 case-sensitive) and the case-insensitive matcher must agree on what a capital is, or a query
 whose only capitals are Greek, Cyrillic or Latin-1 is searched folded and Replace in Files
 rewrites the lowercase letters too. The rule is `Ideil.Core.isCapital`: a character that the
-matcher's folding (`Ideil.Core.foldCase`, Unicode simple case folding) changes.
+matcher's folding (`Ideil.Core.foldCase`, Unicode simple case folding) changes and that is not a
+lowercase letter (`CaseFold.foldsLowercase`).
 
-1. The rule over every character: each one `foldCase` changes makes a one-character query
-   case-sensitive, literal and as a pattern; its folded form and every character `foldCase` leaves
-   alone (`𝔸`, `ℝ`, `İ`, `ı`, `ß`) do not; the count is the generated table's and above 1000; a
-   capital inside an escape (`Γ`) does not count.
+1. The rule over every character: each one `foldCase` changes and that is not lowercase makes a
+   one-character query case-sensitive, literal and as a pattern; its folded form, every lowercase
+   letter the fold changes (`ς`, `ſ`, `µ`, `ϐ`, `ϑ`, `ϕ`, `ϖ`, `ϰ`, `ϱ`, `ϵ`, `ẛ`, `ι`, the small
+   Cherokee letters) and every character `foldCase` leaves alone (`𝔸`, `ℝ`, `İ`, `ı`, `ß`) do not;
+   the count is the generated table's less the lowercase ones and above 1000; a capital inside an
+   escape (`Γ`) does not count.
 2. Characters without case here are matched exactly: `ℝ`, `𝔸`; Cyrillic `Д` is exact and `д`
    finds both.
 3. The find bar (`Find.searchCut`, with and without `.*`) and the project search
@@ -30,6 +33,9 @@ matcher's folding (`Ideil.Core.foldCase`, Unicode simple case folding) changes.
    replaced files have only the capitals changed; a lowercase query replaces both cases.
 6. Per script (`fold:` checks): Greek, Cyrillic, Armenian, Georgian, fullwidth, Turkish, sharp s,
    Kelvin sign and final sigma, a character class `[а-я]`, and the pickers' fuzzy scorer.
+7. Lowercase letters that fold (`lower:` checks): a query ending in final sigma, long s and a
+   Greek symbol variant finds every case in the find bar, in Find in Files and in Replace in Files,
+   which rewrites exactly those lines and leaves the other files byte-identical.
 -/
 
 namespace LeanTests.SmartCase
@@ -42,6 +48,15 @@ def caseOf (c : Char) : Bool × Bool :=
   (({ text := c.toString } : SearchQuery).caseOn,
    ({ text := c.toString, regex := true } : SearchQuery).caseOn)
 
+/-- The number of characters the fold changes that are lowercase (`CaseFold.foldsLowercase`). -/
+def lowerCount : Nat := Id.run do
+  let mut n := 0
+  for v in [0:0x110000] do
+    if v ≥ 0xD800 && v ≤ 0xDFFF then continue
+    let c := Char.ofNat v
+    if foldCase c != c && CaseFold.foldsLowercase c then n := n + 1
+  return n
+
 /-- 1. The rule over every character. -/
 def ruleChecks (check : Check) : IO Unit := do
   let mut capitals := 0
@@ -49,17 +64,29 @@ def ruleChecks (check : Check) : IO Unit := do
   for v in [0:0x110000] do
     if v ≥ 0xD800 && v ≤ 0xDFFF then continue
     let c := Char.ofNat v
-    let cap := foldCase c != c
-    if cap then
+    let cap := foldCase c != c && !CaseFold.foldsLowercase c
+    if foldCase c != c && !cap then
+      -- a lowercase letter the fold changes: no capital, and its fold is none either
+      if caseOf c != (false, false) || isCapital (foldCase c) then bad := bad.push v
+    else if cap then
       capitals := capitals + 1
       -- the capital makes it case-sensitive; its folded form does not, and is no capital
       let low := foldCase c
       if caseOf c != (true, true) || caseOf low != (false, false) || isCapital low ||
           foldCase low != low then bad := bad.push v
     else if caseOf c != (false, false) then bad := bad.push v
-  check "smart case: every character the folding changes is a capital, and only those"
-    (bad.isEmpty && capitals == CaseFold.mappingCount && capitals > 1000)
+  check "smart case: every character the folding changes that is not lowercase is a capital, \
+      and only those"
+    (bad.isEmpty && capitals + lowerCount == CaseFold.mappingCount && capitals > 1000)
     s!"{capitals} capitals (table {CaseFold.mappingCount}); wrong: {bad.toList.take 20}"
+  let lowers := "ςſµϐϑϕϖϰϱϵ\u1E9B\u1FBE\u0345ᏸᏹᏺᏻᏼᏽᲀᲁᲈꭰꭱꮿ".toList
+  let caps := "ΣẞΚΩΆ\u212A\u2160\u24B6\u01C5Ꙋ".toList
+  check "smart case: the lowercase letters that fold are no capitals (final sigma, long s, micro, \
+      the Greek symbol variants, small Cherokee, Cyrillic variants); the capitals, the Kelvin \
+      sign, ⅰ's capital, Ⓐ and the title case ǅ are"
+    (lowers.all (!isCapital ·) && lowers.all (fun c => foldCase c != c) && caps.all isCapital &&
+      lowerCount == 108)
+    s!"{lowers.filter isCapital} {caps.filter (!isCapital ·)} {lowerCount}"
   check "smart case: Ω, É, Γ (pattern) are capitals; ω, é are not"
     (caseOf 'Ω' == (true, true) && caseOf 'É' == (true, true) && caseOf 'ω' == (false, false) &&
       caseOf 'é' == (false, false)) ""
@@ -223,8 +250,9 @@ def foldChecks (check : Check) : IO Unit := do
     (ka "k" == #["K", "k", "\u212A"] && ka "\u212A" == #["\u212A"] && ka "K" == #["K"]) s!"{ka "k"}"
   let sg := "Σ σ ς"
   let sga := fun (t : String) => foundIn sg { text := t }
-  check "smart case: fold: final sigma: σ finds all three, ς and Σ only themselves"
-    (sga "σ" == #["Σ", "σ", "ς"] && sga "ς" == #["ς"] && sga "Σ" == #["Σ"]) s!"{sga "σ"}"
+  check "smart case: fold: final sigma: σ and ς find all three, Σ only itself"
+    (sga "σ" == #["Σ", "σ", "ς"] && sga "ς" == #["Σ", "σ", "ς"] && sga "Σ" == #["Σ"])
+    s!"{sga "σ"} {sga "ς"}"
   let cls := foundIn "Д д x ж Ж" { text := "[а-я]", regex := true }
   check "smart case: fold: the class [а-я] matches Д case-insensitively"
     (cls == #["Д", "д", "ж", "Ж"]) s!"{cls}"
@@ -257,6 +285,63 @@ def cyrillicFlowChecks (check : Check) : IO Unit := do
       check s!"smart case: fold: Replace in Files {q} → {r} rewrites only what the case matched"
         (t == want) s!"{t.quote}"
 
+/-- The QA pass's fixture: Greek with final sigma, long s, a Greek symbol variant, and two files
+no query may touch. -/
+def lowerFiles : List (String × String) :=
+  [("greek.txt", "ΣΊΣΥΦΟΣ A\nσίσυφος B\nΣίσυφος C\n"),
+   ("longs.txt", "ſ A\ns B\nS C\n"),
+   ("kappa.txt", "ϰ A\nκ B\nΚ C\n"),
+   ("other.txt", "plain\nno match here: ΣΙ\n"),
+   ("kelvin.txt", "\u212A K k\n")]
+
+/-- 7. Lowercase letters that fold: the find bar, Find in Files and Replace in Files on the QA
+pass's cases. -/
+def lowerChecks (check : Check) : IO Unit := do
+  -- the find bar, literal and as a pattern
+  for rx in [false, true] do
+    let tag := if rx then "pattern" else "literal"
+    let g := "ΣΊΣΥΦΟΣ σίσυφος Σίσυφος"
+    let a := foundIn g { text := "σίσυφος", regex := rx }
+    check s!"smart case: lower: find bar ({tag}): σίσυφος finds all three cases"
+      (a == #["ΣΊΣΥΦΟΣ", "σίσυφος", "Σίσυφος"]) s!"{a}"
+    let b := foundIn "ſ s S" { text := "ſ", regex := rx }
+    check s!"smart case: lower: find bar ({tag}): ſ finds ſ, s and S" (b == #["ſ", "s", "S"])
+      s!"{b}"
+    let c := foundIn "ϕ φ Φ" { text := "ϕ", regex := rx }
+    check s!"smart case: lower: find bar ({tag}): ϕ finds ϕ, φ and Φ" (c == #["ϕ", "φ", "Φ"])
+      s!"{c}"
+    let d := foundIn g { text := "Σίσυφος", regex := rx }
+    check s!"smart case: lower: find bar ({tag}): Σίσυφος (a capital) finds itself only"
+      (d == #["Σίσυφος"]) s!"{d}"
+  -- Find in Files, then Replace in Files, on the files of `lowerFiles`
+  for (q, n, r, file, want) in
+      [("σίσυφος", 3, "Y", "greek.txt", "Y A\nY B\nY C\n"),
+       ("ſ", 3, "z", "longs.txt", "z A\nz B\nz C\n"),
+       ("ϰ", 3, "k", "kappa.txt", "k A\nk B\nk C\n")] do
+    withRtTempDir fun root => do
+      for (f, t) in lowerFiles do IO.FS.writeFile (root / f) t
+      let d : Document := { path := root / "o.lean" }
+      let s : State := { docs := #[{ buf := Buffer.ofString "", doc := d }], cols := 120,
+                         rows := 30, tree := FileTree.ofRoot root.toString "/" }
+      let sh ← drive { st := s } #[.app (.command .findInFiles)]
+      let sh ← drive sh (typing q ++ #[.key .enter {}])
+      let got := sh.st.panel.search.hits.size
+      check s!"smart case: lower: Find in Files for {q} finds every case ({n})" (got == n)
+        s!"{got} {sh.st.panel.search.hits.map (·.text)}"
+      let sh ← drive { st := s } #[.app (.command .replaceInFiles)]
+      let sh ← drive sh (typing q ++ #[.key .enter {}])
+      let sh ← drive sh (typing r ++ #[.key .enter {}])
+      let _ ← drive sh #[.key .enter {}]
+      let mut same := true
+      let mut changed := ""
+      for (f, t) in lowerFiles do
+        let now ← IO.FS.readFile (root / f)
+        if f == file then changed := now
+        -- every file of the fixture but the replaced one stays byte-identical
+        else if now != t then same := false
+      check s!"smart case: lower: Replace in Files {q} → {r} rewrites every case in {file}, the \
+          other files byte-identical" (changed == want && same) s!"{changed.quote} {same}"
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   ruleChecks check
@@ -265,5 +350,6 @@ def run (check : Check) : IO Unit := do
   flowChecks check
   foldChecks check
   cyrillicFlowChecks check
+  lowerChecks check
 
 end LeanTests.SmartCase

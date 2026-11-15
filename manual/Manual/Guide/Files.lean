@@ -80,7 +80,9 @@ You can also open a folder or files from the command line or the Finder; see
 tag := "workspace-trust"
 %%%
 
-Opening a Lean project can run its code: Lake runs the project's {file}`lakefile.lean` before it
+Opening a Lean project can run its code (what restricted mode stops, and what it does not:
+{ref "guide-hostile-projects"}[Opening Projects You Did Not Write]): Lake runs the project's
+{file}`lakefile.lean` before it
 checks a
 file, the file's own `#eval` and `initialize` run when Lean checks it, git reads the repository's
 own settings, and a blueprint site built inside the folder runs its pages' scripts. So, when
@@ -327,7 +329,8 @@ tag := "saving"
 {kbd}[Cmd-S] saves the active file, {cmd}[File: Save All] every modified one.
 {cmd}[File: New File] opens an empty tab, `untitled-1.lean`, `untitled-2.lean` and so on; the
 first save asks where to put it. IDEiL keeps a file's line endings (LF or CRLF, shown in the
-status bar) and whether it ends with a newline. Lean files are indented with spaces, two at a
+status bar when it is shown) and whether it ends with a newline. Lean files are indented with
+spaces, two at a
 time.
 
 # Quitting
@@ -471,5 +474,6 @@ it at its actual size, and zoom in and out; the keys {kbd}[+] or {kbd}[=], {kbd}
 (actual size) and {kbd}[f] (fit), the wheel over the image and {kbd}[Cmd-=] / {kbd}[Cmd--] /
 {menu}[View ▸ Reset Zoom] do the same. {cmd}[Image: Fit to Window] and {cmd}[Image: Actual Size] are
 in the
-{menu}[View] menu. The status bar shows the zoom, the picture's size in pixels and the file's
-size; {kbd}[Esc] closes the tab.
+{menu}[View] menu. The notification when the tab opens gives the picture's size in pixels and the
+file's size, and the status bar, when it is shown, the zoom and the same sizes; {kbd}[Esc] closes
+the tab.

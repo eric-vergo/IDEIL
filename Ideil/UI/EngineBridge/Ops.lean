@@ -423,7 +423,10 @@ def onSaved (br : Bridge) (_s : State) : IO (Array EngineUpdate) := do
     let tc := (← br.loc.get).toolchain
     return #[{ checkLabel := some (Engine.External.Limits.checkLabel tc),
                checkRun := some (externalCheckRun tc) }]
-  br.loc.modify fun l => { l with checkWanted := true }
+  -- kept with the document too, so a return before the check ran shows it pending, not the
+  -- verdict of the version before the save
+  br.loc.modify fun l => { l with checkWanted := true, lastCheckLabel := some "check: pending",
+                                  lastCheckRun := some .pending }
   return #[{ checkLabel := some "check: pending", checkRun := some .pending }]
 
 /-- Every engine, build and served site whose folder workspace trust now refuses

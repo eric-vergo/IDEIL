@@ -35,6 +35,8 @@ tag := "api-Ideil.UI.EngineReport-types"
 
 {apiDecl Ideil.UI.CheckRun}
 
+{apiDecl Ideil.UI.DocVerdict}
+
 # Definitions
 %%%
 tag := "api-Ideil.UI.EngineReport-defs"
@@ -42,8 +44,14 @@ tag := "api-Ideil.UI.EngineReport-defs"
 
 {apiDecl Ideil.UI.KernelRun.isPending}
 
+{apiDecl Ideil.UI.KernelRun.isVerdict}
+
 {apiDecl Ideil.UI.KernelRun.isRejected}
 
 {apiDecl Ideil.UI.CheckRun.isPending}
 
+{apiDecl Ideil.UI.CheckRun.isVerdict}
+
 {apiDecl Ideil.UI.CheckRun.qualifier?}
+
+{apiDecl Ideil.UI.DocVerdict.record}

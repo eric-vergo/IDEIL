@@ -908,6 +908,16 @@ file := "Build-bundle-and-gate-scripts"
   plain source text that must run without a build; it reuses walk-check.py's parsers. Licence:
   Apache-2.0. Defines `lean_sites`, `c_sites`, `scan`, `check`, `selftest`, `main`.
 
+: `scripts/spawn-check.py` (code)
+
+  Spawn gate: every place in the product's sources that starts a process is named with its kind (a
+  primitive, IDEiL's own program on its own files, the user's own action, or behind a trust check),
+  and for each one behind a trust check the declarations that hold the check must still hold it; a
+  start in an unnamed declaration, a named site that starts nothing and a check that is gone fail.
+  Why not Lean: Python, not Lean: a gate over plain source text that must run without a build; it
+  reuses walk-check.py's parsers. Licence: Apache-2.0. Defines `lean_files`, `lean_bodies`, `scan`,
+  `check`, `selftest`, `main`.
+
 : `scripts/walk-check.py` (code)
 
   Walk gate: every recursive walk of IDEiL's folders goes through the one tree walk
@@ -1278,8 +1288,8 @@ file := "Generators"
   Build-time generator for `Ideil/Core/CaseFold.lean`: Unicode simple case folding from the
   interpreter's Unicode data. Why not Lean: Python because it reads the interpreter's Unicode data
   and writes text, and the standard library does that without a build step; the Lean toolchain
-  ships no Unicode case data. Licence: Apache-2.0. Defines `simple_fold`, `mappings`, `runs`,
-  `self_check`, `numbers`, `hexes`, `generate`, `main`.
+  ships no Unicode case data. Licence: Apache-2.0. Defines `simple_fold`, `lower_ranges`,
+  `mappings`, `runs`, `self_check`, `numbers`, `hexes`, `generate`, `main`.
 
 : `scripts/gen-codicons.py` (code)
 
@@ -1462,6 +1472,15 @@ file := "Test-suites-and-harness"
   The first press on an IDEiL window that is not the key window acts. Why not Lean: Shell, not
   Lean: it launches the built app and drives it from outside as a black-box test (mac-drive.sh).
   Licence: Apache-2.0. Defines `D`, `rows`, `side`, `waitfor`, `nblur`, `blur`.
+
+: `tests/gui/hostile-project.sh` (code)
+
+  A hostile project for the trust audit (`t1b.sh` flow `hostile`): a lakefile, a Lean file and a
+  git configuration that write markers when they run, a blueprint and a figure that reach outside
+  through inputs, links and FIFOs, links out of the tree, files named like options, and outside
+  files whose access times show a read. Why not Lean: Shell, not Lean: it lays out files, links,
+  FIFOs and a git repository for a GUI flow, before any build. Licence: Apache-2.0. Defines `fifo`,
+  `g`.
 
 : `tests/gui/a4_live_check.sh` (code)
 

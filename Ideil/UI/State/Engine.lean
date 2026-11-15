@@ -151,11 +151,25 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
   -- doc-level fields only for the document they were computed for: a late answer for a tab
   -- that is no longer active is dropped
   let forActive := match u.path with | some p => p == s.doc.path | none => true
+  -- the engine, kernel and re-check items are kept with the document they are for, at its text's
+  -- generation (`EditorDoc.verdict`): a tab shows its own last verdict, never another tab's
+  let about := u.path.getD s.doc.path
+  let s := if u.engineRun.isNone && u.kernelRun.isNone && u.checkRun.isNone then s else
+    { s with docs := s.docs.map fun d =>
+        if d.doc.path == about && d.kind == .text then
+          { d with verdict := d.verdict.record d.editGen u.engineRun u.kernelRun u.checkRun }
+        else d }
   let s := if forActive then
       (s.modifyDoc fun d => { d with diagnostics := u.diagnostics.getD d.diagnostics,
                                      goalsText := u.goalsText.getD d.goalsText,
                                      semTokens := u.semTokens.orElse fun _ => d.semTokens,
                                      declStatus := u.declStatus.orElse fun _ => d.declStatus,
+                                     -- the leading lines the statuses still describe
+                                     declFresh := match u.declStatus with
+                                       | some ds =>
+                                         let m := min ds.text.size d.buf.lines.size
+                                         some (LineDiff.preFrom ds.text d.buf.lines m 0)
+                                       | none => d.declFresh,
                                      progressLine := u.progressLine.getD d.progressLine,
                                      audit := u.audit.orElse fun _ => d.audit,
                                      auditReady := u.auditReady.getD d.auditReady })

@@ -71,14 +71,23 @@ structure ModuleFile where
   package : String
 deriving Repr, Inhabited, BEq
 
-/-- The workspace's own package (`""`) and each directory of `<root>/.lake/packages`, as
-(name, directory), the root first, the packages sorted by name. -/
+/-- Whether the real path of `p` lies inside the real path of `root` (both resolved now; `false`
+when either cannot be). -/
+def insideRoot (root p : FilePath) : IO Bool := do
+  let some r ← Ideil.Project.ConfigDir.realPath? root.toString | return false
+  let some q ← Ideil.Project.ConfigDir.realPath? p.toString | return false
+  return q == r || Ideil.Project.Tree.insideReal r q
+
+/-- The workspace's own package (`""`) and each directory of `<root>/.lake/packages` whose real
+path lies inside the workspace's (`insideRoot`: a package that is a link out of the folder is left
+out, so the index reads nothing outside it), as (name, directory), the root first, the packages
+sorted by name. -/
 def packages (root : FilePath) : IO (Array (String × FilePath)) := do
   let dir := root / ".lake" / "packages"
   let mut out : Array (String × FilePath) := #[]
-  if ← dir.isDir then
+  if (← dir.isDir) && (← insideRoot root dir) then
     for e in ← dir.readDir do
-      if ← e.path.isDir then out := out.push (e.fileName, e.path)
+      if (← e.path.isDir) && (← insideRoot root e.path) then out := out.push (e.fileName, e.path)
   return #[("", root)] ++ out.qsort (·.1 < ·.1)
 
 /-- The module named by the path components below a library directory (`["A", "B.ilean"]` is
@@ -109,9 +118,11 @@ def walk (dir : FilePath) : IO (Array (List String × FilePath)) := do
     { keepFile := (·.endsWith ".ilean"), links := .files, cap := 200000, depthCap := 64 }
   return fs.map fun (r : String) => (r.splitOn "/", dir / r)
 
-/-- The built modules of package directory `pkg` (named `name`), sorted by module name. -/
+/-- The built modules of package directory `pkg` (named `name`), sorted by module name; none when
+its library folder is a link out of the package (`insideRoot`). -/
 def packageModules (name : String) (pkg : FilePath) : IO (Array ModuleFile) := do
   let mut out := #[]
+  unless ← insideRoot pkg (libDir pkg) do return out
   for (rel, f) in ← walk (libDir pkg) do
     let m := moduleOfRel rel
     out := out.push

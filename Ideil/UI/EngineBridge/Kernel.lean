@@ -48,10 +48,10 @@ def startCheck (br : Bridge) (eng : Engine.Engine) (epoch : Nat := 0) : IO Unit 
           if kind == .supervised then pure none
           else pure (some (s!"check: n/a ({kindName})", CheckRun.unavailable kindName))
       match label with
-      | some (l, run) => br.sh.checkAnswer.set (some (path, l, run))
+      | some (l, run) => br.sh.checkAnswer.set (some (path, epoch, l, run))
       | none => br.sh.checkLost.set true
     catch _ =>
-      br.sh.checkAnswer.set (some (path, "check: error", .failed "error"))
+      br.sh.checkAnswer.set (some (path, epoch, "check: error", .failed "error"))
     finally
       br.sh.checkBusy.set false
 

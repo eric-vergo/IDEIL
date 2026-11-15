@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.CodeSiteStatements
 import Ideil.Project.Tree
+import LeAnTeX.Parse.Tables
 
 /-!
 # A project's own TeX macros, for the editor's formulas
@@ -17,8 +18,10 @@ formula; the editor hands the same definitions to LeAnTeX (`LeAnTeX.Settings.mac
 preview, hovers and the infoview as it does on the site.
 
 * `preludeChunks`: the `tex_prelude` string literals of a Lean source.
-* `macroOf?`, `macrosOf`: the definitions of TeX texts (`CodeSiteTex.prelude`, the site's own
-  reading) as names and bodies, within the limits below.
+* `defOf?`, `meaningsOf`, `macrosFor`, `macrosOf`: the definitions of TeX texts
+  (`CodeSiteTex.prelude`, the site's own reading), read in order as TeX reads them (`\let` copies
+  the meaning a name has at that point), as names and bodies for LeAnTeX, within the limits below;
+  a macro takes the arguments it declares, also those its body does not use (`bodyFor`).
 * `load`: the project's definitions, read by a background job (`AppJob.readTexMacros`).
 
 Everything read here is the project's text and therefore untrusted. Only files inside the
@@ -126,10 +129,18 @@ def nameOk (n : String) : Bool :=
   | '\\' :: rest => !rest.isEmpty && rest.all CodeSiteTex.isLetter && n.length ≤ maxName
   | _ => false
 
-/-- One definition of `CodeSiteTex.prelude` (`\def\X#1…#n{body}` or `\let\A\B`) as LeAnTeX's
-user macro: the name and the body, whose `#1`… are its arguments; `none` for anything else, a
-name that is not `nameOk` and a body longer than `maxBody`. -/
-def macroOf? (d : String) : Option (String × String) := Id.run do
+/-- One definition of `CodeSiteTex.prelude`, as read: `\def\X#1…#n{body}` (the name, the body
+and the number `n` of arguments it declares) or `\let\A\B` (the two names). -/
+inductive Def where
+  /-- `\def\X#1…#n{body}`: `\X` takes `args` arguments and expands to `body`. -/
+  | define (name body : String) (args : Nat)
+  /-- `\let\A\B`: `\A` takes the meaning `\B` has at this point. -/
+  | alias (name target : String)
+  deriving BEq, Repr, Inhabited
+
+/-- One definition of `CodeSiteTex.prelude` (`\def\X#1…#n{body}` or `\let\A\B`); `none` for
+anything else, a name that is not `nameOk` and a body longer than `maxBody`. -/
+def defOf? (d : String) : Option Def := Id.run do
   if d.length > maxBody + maxName + 32 then return none
   let cs := d.toList.toArray
   if hasAt cs 0 "\\let\\" then
@@ -137,7 +148,7 @@ def macroOf? (d : String) : Option (String × String) := Id.run do
     let (b, k) := CodeSiteTex.cmdAt cs j
     if chAt cs j != '\\' || k != cs.size then return none
     let n := "\\" ++ a
-    return if nameOk n && nameOk ("\\" ++ b) then some (n, "\\" ++ b) else none
+    return if nameOk n && nameOk ("\\" ++ b) then some (.alias n ("\\" ++ b)) else none
   if !hasAt cs 0 "\\def\\" then return none
   let (a, j) := CodeSiteTex.cmdAt cs 4
   let n := "\\" ++ a
@@ -146,24 +157,100 @@ def macroOf? (d : String) : Option (String × String) := Id.run do
   while k + 1 < cs.size && chAt cs k == '#' && (chAt cs (k + 1)).isDigit do k := k + 2
   if chAt cs k != '{' || chAt cs (cs.size - 1) != '}' || k + 1 > cs.size - 1 then return none
   let body := CodeSiteTex.slice cs (k + 1) (cs.size - 1)
-  return if nameOk n && body.length ≤ maxBody then some (n, body) else none
+  return if nameOk n && body.length ≤ maxBody then some (.define n body ((k - j) / 2)) else none
+
+/-- The number of arguments LeAnTeX gives a macro whose body is `body`
+(`LeAnTeX.Settings.macros`; its `countParams`, KaTeX's rule): the largest `n` such that `#1`…`#n`
+all occur in `body` once every `##` is removed. -/
+def usedArgs (body : String) : Nat := Id.run do
+  if !body.contains '#' then return 0
+  let stripped := body.replace "##" ""
+  let mut n := 0
+  while n < 9 && (stripped.splitOn s!"#{n + 1}").length > 1 do
+    n := n + 1
+  return n
+
+/-- The body LeAnTeX is given for a macro of `args` declared arguments whose body is `body`:
+`body` itself when LeAnTeX's count of its arguments (`usedArgs`) is the declared one, else `body`
+wrapped so that the count is the declared one and the arguments it does not use are read and
+dropped, as TeX does: `\@firstoftwo{body}{#k…#args}` (LeAnTeX's built-in). -/
+def bodyFor (body : String) (args : Nat) : String :=
+  let used := usedArgs body
+  if args ≤ used || args > 9 then body
+  else
+    let rest := String.join ((List.range (args - used)).map fun a => s!"#{used + a + 1}")
+    s!"\\@firstoftwo\{{body}}\{{rest}}"
+
+/-- What a name means after the definitions read so far: a body of the project's (as LeAnTeX is
+given it, `bodyFor`) or LeAnTeX's built-in meaning of a name (`\let` to a name the project has not
+defined: a reference to the built-in, never its text). -/
+inductive Meaning where
+  /-- The project's body. -/
+  | text (body : String)
+  /-- LeAnTeX's own meaning of `name` (a built-in command, symbol or macro, or none). -/
+  | builtin (name : String)
+  deriving BEq, Repr, Inhabited
+
+/-- The meanings of the definitions `ds`, read in order as TeX reads them: a `\def` gives its name
+its body; a `\let\A\B` gives `\A` the meaning `\B` has at that point (a copy of the project's body
+when the project defined `\B` before, else a reference to the built-in `\B`; a later definition
+of `\B` does not change `\A`). Names in order of first definition, at most `maxMacros`. -/
+def meaningsOf (ds : Array Def) : Array (String × Meaning) := Id.run do
+  let mut out : Array (String × Meaning) := #[]
+  let mut at_ : Std.HashMap String Nat := {}
+  for d in ds do
+    let (n, m) := match d with
+      | .define n b k => (n, Meaning.text (bodyFor b k))
+      | .alias n t =>
+        (n, match at_[t]? with
+          | some i => out[i]!.2
+          | none => .builtin t)
+    match at_[n]? with
+    | some i => out := out.set! i (n, m)
+    | none =>
+      if out.size ≥ maxMacros then continue
+      at_ := at_.insert n out.size
+      out := out.push (n, m)
+  return out
+
+/-- The user macros LeAnTeX is given for the meanings `ms` (`meaningsOf`):
+
+* a body that is the name itself (`\def\X{\X}`, or the identity a `\let` pair leaves) is dropped,
+  so the name keeps LeAnTeX's own meaning;
+* a reference to the built-in of the same name is dropped likewise (the template's
+  `\let\oldmathbb\mathbb` ... `\let\mathbb\oldmathbb` gives `\mathbb` its own meaning back);
+* a reference to a built-in string macro is its body (a copy of the meaning, as `\let` copies a
+  macro);
+* a reference to any other built-in `\B` is the body `\B`, when the project leaves `\B` its
+  built-in meaning; when the project redefines `\B`, LeAnTeX's macros cannot name the built-in, and
+  the alias is left out (a formula using it is rejected rather than drawn with the project's
+  `\B`). -/
+def macrosFor (ms : Array (String × Meaning)) : Array (String × String) := Id.run do
+  let own (n : String) (m : Meaning) : Bool := match m with
+    | .text b => b.trimAscii.toString == n
+    | .builtin t => t == n
+  let defined : Std.HashSet String :=
+    ms.foldl (init := {}) fun acc (n, m) => if own n m then acc else acc.insert n
+  let mut out : Array (String × String) := #[]
+  for (n, m) in ms do
+    if own n m then continue
+    match m with
+    | .text b => out := out.push (n, b)
+    | .builtin t =>
+      match LeAnTeX.Tables.builtinStringMacros[t]? with
+      | some b => out := out.push (n, b)
+      | none => if !defined.contains t then out := out.push (n, t)
+  return out
 
 /-- The definitions of TeX texts `texts` (each read as the site reads it, `CodeSiteTex.prelude`)
-as LeAnTeX's user macros, in order of first definition; a later definition of a name replaces the
-earlier one, as it does on the site. At most `maxMacros` names. -/
-def macrosOf (texts : Array String) : Array (String × String) := Id.run do
-  let mut out : Array (String × String) := #[]
-  let mut at_ : Std.HashMap String Nat := {}
-  for t in texts do
-    for d in CodeSiteTex.prelude t do
-      let some (n, b) := macroOf? d | continue
-      match at_[n]? with
-      | some i => out := out.set! i (n, b)
-      | none =>
-        if out.size ≥ maxMacros then continue
-        at_ := at_.insert n out.size
-        out := out.push (n, b)
-  return out
+as LeAnTeX's user macros (`meaningsOf`, then `macrosFor`), in order of first definition; a later
+definition of a name replaces the earlier one, as it does on the site. At most `maxMacros` names. -/
+def macrosOf (texts : Array String) : Array (String × String) :=
+  macrosFor (meaningsOf (texts.foldl (init := #[]) fun acc t =>
+    (CodeSiteTex.prelude t).foldl (init := acc) fun acc d =>
+      match defOf? d with
+      | some x => acc.push x
+      | none => acc))
 
 /-! ### The project's files -/
 

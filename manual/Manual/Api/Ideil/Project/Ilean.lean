@@ -41,6 +41,8 @@ tag := "api-Ideil.Project.Ilean-defs"
 
 {apiDecl Ideil.Project.Ilean.libDir}
 
+{apiDecl Ideil.Project.Ilean.insideRoot}
+
 {apiDecl Ideil.Project.Ilean.packages}
 
 {apiDecl Ideil.Project.Ilean.moduleOfRel}
