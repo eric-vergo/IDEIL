@@ -422,8 +422,9 @@ window's state matches, else fail), `probe`, `web <tab> <action>` and `quit`. Th
     say (the app hides it; the test suites set `on`, and this one does not make the title say "test
     mode").
 * * {env}`IDEIL_KEEP_CRASH_PORTS`
-  * Test build only: `1` lets the programs IDEiL starts (workers, Lean's server, builds) keep a crash
-    handler they inherit, instead of having it reset as under a terminal's crash reporter: a test
+  * Test build only: `1` lets the programs IDEiL starts (workers, Lean's server, builds) keep a
+    crash handler they inherit, instead of having it reset as under a terminal's crash reporter: a
+    test
     that makes one of them crash on purpose answers the crash itself, so no crash report is
     written and no dialog shows.
 * * {env}`IDEIL_BUILD_TRACE`
