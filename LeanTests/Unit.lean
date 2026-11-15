@@ -3584,7 +3584,8 @@ def run (r : IO.Ref Result) : IO Unit := do
   let ok := Comparator.compare chal solOk "/p/Solution.lean"
   check r s!"U7: audit match: {ok.verdict}" (ok.ok &&
     ok.verdict ==
-      "✓ Solution matches: 3 declarations, 0 sorry, axioms of double_even: Quot.sound, propext" &&
+      "✓ Printed statements match: 3 declarations, 0 sorry, axioms of double_even: \
+        Quot.sound, propext" &&
     ok.rows.size == 4 && ok.rows.all (·.ok) && ok.rows[1]!.pos == some ⟨3, 0⟩)
   let tyBad := solOk.set! 1 (decl "double_eq" "theorem" 5 "∀ (n : Nat), double n = n + n")
   let tb := Comparator.compare chal tyBad
@@ -3639,7 +3640,7 @@ def run (r : IO.Ref Result) : IO Unit := do
   let (sa8, _) := sa7.update (.tick 5)
   check r s!"U7: verdict in the Audit tab, diff opened: {sa8.message}" (sa8.comparator?.isNone &&
     sa8.panel.tab == .audit && sa8.panel.auditRows.size == 4 && sa8.message.startsWith
-      "✓ Solution matches" &&
+      "✓ Printed statements match" &&
     sa8.cur.tabName == "Challenge.lean ⇄ Solution.lean" && sa8.build.visible)
   let (sa9, c9) := { sa8 with focus := .panel, panel := sa8.panel.select 3 4 5 }.updateKey .enter
   check r s!"U7: Enter on a row jumps into the Solution {sa9.doc.path} {repr c9}"

@@ -15,15 +15,21 @@ from the data of the site generated from the project's compiled code (`CodeSite`
 * one chapter per module of the generated site, a node per declaration (private ones left out)
   with its Lean side linked (`(lean := …)`) and its statement uses (`(uses := …)`), the informal
   statement the generator found (a blueprint's, a TeX blueprint's, a docstring), else the
-  docstring, else a line saying it is to be written; a proof block for each theorem, with the
-  proof the generator found or a stub; the dependency graph and the summary pages;
+  docstring, else nothing: a node without a statement is left empty, so the new site counts it
+  as having no informal statement, which is true, instead of counting a placeholder sentence as
+  one; a proof block for each theorem, with the proof the generator found or a stub; the
+  dependency graph and the summary pages;
 * its own Lake package (`lakefile.toml`, `lake-manifest.json`, `lean-toolchain`): it requires the
   project by path, the forks of verso-blueprint, verso and subverso at the revisions IDEiL's
   generator is built from (`generator/lake-manifest.json`, compiled in), and takes the project's
   own dependencies from where the project keeps them (path entries into its `.lake/packages`), so
   building it reuses the project's build and writes nothing into the project's folders;
 * `BlueprintMain.lean`, which `lake exe vbp build` runs, so the folder is a Verso blueprint that
-  IDEiL builds and opens (`Workspace.blueprint?` in the folder).
+  IDEiL builds and opens (`Workspace.blueprint?` in the folder). The lakefile names the project's
+  root (the weak option `verso.blueprint.projectRoot`, `projectRootOption`), so the new site's
+  Project Stats page reports on the project (its README, licence, sources and Comparator
+  challenge with its headline), not on the blueprint folder; a project whose own VersoBlueprint
+  does not know the option builds as before.
 
 Nothing outside the new folder is written; the folder is filled under a temporary name and renamed
 into place, so a failure leaves nothing behind, and deleting the folder undoes the command.
@@ -281,7 +287,9 @@ def libraryOf (package : String) : String :=
   base ++ "Blueprint"
 
 /-- The node of declaration `d` labelled `label` (`labels`: the label of each declaration the
-blueprint shows), with its proof block for a theorem. -/
+blueprint shows), with its proof block for a theorem. A declaration without a statement or a
+docstring gets an empty statement: the author writes it, and until then the site says the node
+has none. -/
 def nodeOf (labels : Std.HashMap String String) (label : String) (d : Decl) : Array String :=
   let usesOpt (names : Array String) : String :=
     let ls := names.filterMap labels.get?
@@ -290,7 +298,6 @@ def nodeOf (labels : Std.HashMap String String) (label : String) (d : Decl) : Ar
   let body := match d.statement?.orElse fun _ => d.doc? with
     | some md => (paragraphsOf md).toList.intersperse "" |>.toArray
     | none => #[]
-  let body := if body.isEmpty then #[textOf "Statement to be written."] else body
   let opener := s!":::{directive} {litOf label} (lean := {litOf d.name}){usesOpt d.statementUses}"
   let node := #[opener] ++
     body ++ #[":::"]
@@ -299,6 +306,12 @@ def nodeOf (labels : Std.HashMap String String) (label : String) (d : Decl) : Ar
     let proof := (d.proof?.map fun p => (paragraphsOf p).toList.intersperse "" |>.toArray).getD #[]
     let proof := if proof.isEmpty then #[textOf "Proof to be written."] else proof
     node ++ #["", s!":::proof {litOf label}{usesOpt d.proofUses}"] ++ proof ++ #[":::"]
+
+/-- The lakefile's lines that name the project the blueprint describes: the folder above, so the
+new site's Project Stats page reports on the project. A weak option: a project whose own
+VersoBlueprint is older than the option ignores it and builds as before. -/
+def projectRootOption : String :=
+  "[leanOptions]\nweak.verso.blueprint.projectRoot = \"..\"\n"
 
 /-- The header of a generated document file importing `imports`. -/
 def headerOf (imports : Array String) : String :=
@@ -384,8 +397,9 @@ where
       let some e := pkgs.find? (strField? · "name" == some n) | throw s!"no pin for {n}"
       return s!"\n[[require]]\nname = {q n}\ngit = {q ((strField? e "url").getD "")}\n\
         rev = {q ((strField? e "inputRev").getD ((strField? e "rev").getD ""))}\n"
-    return s!"name = {q lib}\ndefaultTargets = [{q lib}]\n\n[[require]]\nname = {q p.package}\n\
-      path = \"..\"\n" ++ (← req "subverso") ++ (← req "verso") ++ (← req "VersoBlueprint") ++
+    return s!"name = {q lib}\ndefaultTargets = [{q lib}]\n\n{projectRootOption}\n\
+      [[require]]\nname = {q p.package}\npath = \"..\"\n" ++
+      (← req "subverso") ++ (← req "verso") ++ (← req "VersoBlueprint") ++
       s!"\n[[lean_lib]]\nname = {q lib}\n\n[lean_lib.leanOptions]\nexperimental.module = true\n"
   /-- The blueprint package's `lake-manifest.json`: the project by path, the project's own
   packages where the project keeps them, then the generator's pinned packages it lacks. -/

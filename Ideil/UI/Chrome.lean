@@ -49,8 +49,9 @@ inductive MarkKind
 deriving Repr, BEq, Inhabited
 
 /-- The mark of a declaration, most severe first: `✗` an error or a kernel failure, `?` sorry,
-`!` a warning, `⟳` still elaborating, `✓✓` accomplished and kernel verified, `✓` accomplished
-(or `ok` and verified); nothing for a plain `ok` declaration the kernel did not check. -/
+`!` a warning, `⟳` still elaborating, `✓✓` accomplished and accepted by a second checker, `✓`
+accomplished (or `ok` and accepted by one); nothing for a plain `ok` declaration that no second
+checker has seen. -/
 def declGlyph (d : UIDeclStatus) : Option (String × MarkKind) :=
   if d.status == .error || d.kernel == .failed then some ("✗", .failed)
   else if d.status == .sorry then some ("?", .sorry)

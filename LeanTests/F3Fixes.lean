@@ -126,7 +126,8 @@ def auditTests (check : Check) : IO Unit := do
       sr.message
   let sk := run (pairState) chal chal
   check "QA6-301: complete answers still give the ✓ and the diff"
-    (sk.message.startsWith "✓ Solution matches: 2 declarations" && sk.cur.kind.isDiff) sk.message
+    (sk.message.startsWith "✓ Printed statements match: 2 declarations" && sk.cur.kind.isDiff)
+    sk.message
   -- the Challenge is missing (scan) / opened but not on disk
   let sol := docAt "/w/C/Solution.lean" "theorem t : True := trivial\n"
   let sp0 := { (State.ofDoc sol 120 40) with engineLabel := "supervised ✓" }

@@ -141,7 +141,7 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
   -- also shows the diagnostic under the cursor, which a late verdict must not hide.
   let verdict := match u.checkLabel with
     | some l => if l != s.checkLabel && u.message.isNone && s.message.startsWith "Saved " &&
-        ["check: declined", "check: rejected", "check: invalid"].any
+        ["check: declined", "check: skipped", "check: rejected", "check: invalid"].any
           (fun (p : String) => l.startsWith p) then some l else none
     | none => none
   let s := match verdict with | some l => s.withMessage l | none => s
