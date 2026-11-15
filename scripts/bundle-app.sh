@@ -34,9 +34,11 @@
 #                           shared runtime and run by ideil-engine-rt after the same runtime check
 #                           (Ideil.Project.SiteGenerator; docs/decisions/WP7-BP4c-bundled-generator.md);
 #                           its third-party notices are in licenses/ and Credits.html
-# Contents/Resources/       IDEiL.icns (mac/IDEiL.icns) and logo.png (mac/logo.png, the Welcome
-#                           page's mark, found by IdeilGui.Raylib.logoPath); both drawn by
-#                           scripts/mac-icon.py, regenerated when missing;
+# Contents/Resources/       IDEiL.icns (ideil-art iconset, packed by iconutil), logo.png (the
+#                           Welcome page's mark, found by IdeilGui.Raylib.logoPath) and
+#                           file-icons.bin (the drawn file icons, IdeilGui.FileIconStore); all
+#                           drawn by PILean at build time (IdeilArt, lake targets ideil-art-logo
+#                           and ideil-art-icons);
 #                           codicon.ttf (vendor/codicons, CC BY 4.0; the pixel chrome's icons,
 #                           found by IdeilGui.Raylib.codiconPath) and Credits.html (mac/, the About
 #                           panel's credits with the Codicons attribution);
@@ -370,10 +372,17 @@ if [ -n "$dylib" ]; then
 fi
 sed "s/@VERSION@/$version/g" mac/Info.plist >"$app/Contents/Info.plist"
 printf 'APPL????' >"$app/Contents/PkgInfo"
-[ -f mac/IDEiL.icns ] || python3 scripts/mac-icon.py mac/IDEiL.icns
-cp mac/IDEiL.icns "$app/Contents/Resources/IDEiL.icns"
-[ -f mac/logo.png ] || python3 scripts/mac-icon.py --logo mac/logo.png  # round 6 A1b
-cp mac/logo.png "$app/Contents/Resources/logo.png"
+# IDEiL's pictures, drawn by PILean at build time (ideil-art): the iconset packed by iconutil, the
+# Welcome mark and the drawn file icons from the build folder (lake targets ideil-art-logo, -icons)
+echo "== lake build ideil-art ideil-art-logo ideil-art-icons (the pictures, drawn by PILean)"
+lake build ideil-art ideil-art-logo ideil-art-icons || { echo "FAIL: ideil-art"; exit 1; }
+art_tmp="$(mktemp -d /tmp/ideil-bundle-art.XXXXXX)"
+.lake/build/bin/ideil-art iconset "$art_tmp/IDEiL.iconset" || { echo "FAIL: ideil-art iconset"; exit 1; }
+iconutil -c icns "$art_tmp/IDEiL.iconset" -o "$app/Contents/Resources/IDEiL.icns" \
+  || { echo "FAIL: iconutil"; exit 1; }
+rm -rf "$art_tmp"
+cp .lake/build/art/logo.png "$app/Contents/Resources/logo.png"
+cp .lake/build/art/file-icons.bin "$app/Contents/Resources/file-icons.bin"
 cp vendor/codicons/codicon.ttf "$app/Contents/Resources/codicon.ttf"  # round 5 V1
 cp mac/Credits.html "$app/Contents/Resources/Credits.html"
 echo "== source, input manifest and identity (scripts/identity.sh, scripts/build-manifest.py)"
@@ -533,14 +542,14 @@ if [ "$test" = 1 ]; then
   [ "$fl" = test ] || { echo "   FAIL: BUILD-INPUTS.json says the '$fl' build, not the test build"; exit 1; }
   provenance_check "$app" "$out" "$docs" "$gui_exe" "$tui_exe" || exit 1
   # round 5 V1: the icon font and its attribution ship in the bundle
-  for f in codicon.ttf Credits.html IDEiL.icns logo.png; do  # round 6 A1b: the icon and the Welcome mark
+  for f in codicon.ttf Credits.html IDEiL.icns logo.png file-icons.bin; do  # the icon, the Welcome mark, the file icons
     [ -s "$app/Contents/Resources/$f" ] || { echo "   FAIL: Contents/Resources/$f missing"; exit 1; }
   done
   grep -q "Codicons © Microsoft Corporation, CC BY 4.0" "$app/Contents/Resources/Credits.html" || grep -q "Codicons &copy; Microsoft Corporation, CC BY 4.0" "$app/Contents/Resources/Credits.html" \
     || { echo "   FAIL: Credits.html lacks the Codicons attribution"; exit 1; }
   icon="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$app/Contents/Info.plist")"
   [ "$icon" = IDEiL.icns ] || { echo "   FAIL: CFBundleIconFile is '$icon', not IDEiL.icns"; exit 1; }
-  echo "   resources: PASS (codicon.ttf, Credits.html with the Codicons attribution, IDEiL.icns = CFBundleIconFile, logo.png)"
+  echo "   resources: PASS (codicon.ttf, Credits.html with the Codicons attribution, IDEiL.icns = CFBundleIconFile, logo.png, file-icons.bin)"
   # KaTeX's fonts (LeAnTeX draws the formulas in them), its licence and its attribution; no
   # web-view renderer (LeAnTeX is the only math engine)
   for f in katex/LICENSE katex/fonts/KaTeX_Main-Regular.woff2; do

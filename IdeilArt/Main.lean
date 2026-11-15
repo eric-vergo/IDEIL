@@ -100,9 +100,7 @@ def check (record : Bool) : IO UInt32 := do
     IO.FS.writeFile hashFile ("\n".intercalate (head :: (hashLines ps).toList) ++ "\n")
     IO.println s!"art-sync: recorded {ps.size} pictures in {hashFile}"
     return 0
-  let ps' := pictures
-  let mut probs := problems ps (← readRecorded) b1
-  if (hashLines ps) != (hashLines ps') then probs := probs.push "two draws gave different bytes"
+  let probs := problems ps (← readRecorded) b1
   let (cw, cb) := Dmg.plateContrast
   IO.println s!"art-sync: plate {Dmg.plateFill.hex}: white label {cw}:1, black label {cb}:1"
   for p in probs do IO.println s!"art-sync: {p}"

@@ -63,8 +63,8 @@ PINNED_UNITS="ThFixes.run"
 # the stages of `qa.sh --quick` this gate runs every time (step 3), by their qa.sh names
 STATIC_STAGES="purity local-headers layer trust-suites toolchain-suites walk open gui-flows registry
 batch-gate-selftest brand-selftest brand crashdump-selftest home-guard-selftest qa-retry-selftest
-par-selftest docs-selftest accept-selftest style doc-check abbrev-sync theme-sync icon-sync
-dmg-art-sync dmg-layout menu-check-guard feature-coverage api"
+par-selftest docs-selftest accept-selftest style doc-check abbrev-sync theme-sync art-sync
+dmg-layout menu-check-guard feature-coverage api"
 # the stages it runs when asked or when the branch needs them (the builds by --targets, proofs, docs)
 COND_STAGES="build unit-build gui-test-build engine-unit-build fuzz-build proofs docs"
 # the stages left to the sentinel's `qa.sh --quick` (whole suites, slow or machine-wide checks)
@@ -212,8 +212,9 @@ step selftests bash -c 'bash scripts/batch-gate.sh --selftest && python3 -I scri
   bash tests/build/par_groups.sh && bash scripts/docs-build.sh --selftest && bash scripts/accept.sh --selftest &&
   bash tests/gui/menu_check_guard.sh'
 step syncs bash -c 'python3 -I scripts/gen-abbrev.py --check vendor/vscode-lean4-abbreviations.json Ideil/Lang/AbbrevTable.lean &&
-  python3 -I scripts/gen-theme-vscode.py --check --self-test && python3 -I scripts/mac-icon.py --check &&
-  python3 -I -B scripts/dmg-art.py --check && python3 -I tests/build/dmg_layout_test.py'
+  python3 -I scripts/gen-theme-vscode.py --check --self-test && lake build ideil-art &&
+  .lake/build/bin/ideil-art check --selftest && .lake/build/bin/ideil-art check &&
+  python3 -I tests/build/dmg_layout_test.py'
 # shellcheck disable=SC2086
 step doc-check bash -c 'lake build --wfail $1 && lake exe ideil-doc-check --selftest && lake exe ideil-doc-check' _ "$(echo $DOC_TARGETS)"
 step features bash scripts/feature-coverage.sh

@@ -10,7 +10,7 @@ from arguments, so the build makes the designed window without scripting Finder 
 scripted by IDEiL's tools). A developer and build tool; nothing of it ships inside the app.
 
 Python because it is byte packing with `struct` and `plistlib` from the standard library, with no
-build step, like `scripts/mac-icon.py`. The format is the one the MIT-licensed `ds_store` and
+build step. The format is the one the MIT-licensed `ds_store` and
 `mac_alias` projects read and write; no code of theirs is copied or ported. The independent reader
 `scripts/dmg-layout-read.py` is what the test (`tests/build/dmg_layout_test.py`) checks this writer
 with.

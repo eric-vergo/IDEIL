@@ -1,0 +1,14 @@
+logo.png over the light panel: mean 0.580000 levels, max 81, 0.660000 % of pixels over 16 levels
+logo.png over the dark panel: mean 0.190000 levels, max 26, 0.100000 % of pixels over 16 levels
+icon_16x16.png (16 px) over the light panel: mean 7.700000 levels, max 72, 17.190000 % of pixels over 16 levels
+icon_16x16@2x.png (32 px) over the light panel: mean 1.470000 levels, max 44, 0.200000 % of pixels over 16 levels
+icon_32x32.png (32 px) over the light panel: mean 2.210000 levels, max 55, 4.790000 % of pixels over 16 levels
+icon_32x32@2x.png (64 px) over the light panel: mean 0.950000 levels, max 25, 0.290000 % of pixels over 16 levels
+icon_128x128.png (128 px) over the light panel: mean 0.880000 levels, max 106, 1.210000 % of pixels over 16 levels
+icon_128x128@2x.png (256 px) over the light panel: mean 0.580000 levels, max 81, 0.660000 % of pixels over 16 levels
+icon_256x256.png (256 px) over the light panel: mean 0.580000 levels, max 81, 0.660000 % of pixels over 16 levels
+icon_256x256@2x.png (512 px) over the light panel: mean 0.470000 levels, max 130, 0.390000 % of pixels over 16 levels
+icon_512x512.png (512 px) over the light panel: mean 0.470000 levels, max 130, 0.390000 % of pixels over 16 levels
+icon_512x512@2x.png (1024 px) over the light panel: mean 0.380000 levels, max 194, 0.210000 % of pixels over 16 levels
+dmg-background.png: mean 2.110000 levels, max 239, 2.670000 % of pixels over 16 levels
+dmg-background@2x.png: mean 1.710000 levels, max 241, 1.770000 % of pixels over 16 levels

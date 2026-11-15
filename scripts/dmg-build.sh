@@ -7,8 +7,8 @@
 #   bash scripts/dmg-build.sh build APP IMG [--version V] [--arch A]
 #   bash scripts/dmg-build.sh check IMG [--tiff FILE]
 #
-# build: draws the background for this version and architecture (scripts/dmg-art.py, the 1x and 2x
-#   PNGs joined into one Retina TIFF by `tiffutil -cathidpicheck`), stages APP as IDEiL.app beside an
+# build: draws the background for this version and architecture (ideil-art dmg, drawn by PILean;
+#   the 1x and 2x PNGs joined into one Retina TIFF by `tiffutil -cathidpicheck`), stages APP as IDEiL.app beside an
 #   `Applications` link, the picture as .background/background.tiff and APP's own icon
 #   (Contents/Resources/IDEiL.icns) as .VolumeIcon.icns, creates a blank read-write HFS+ image of
 #   volume IDEiL of the stage's size (`hdiutil create -size`, which attaches nothing; `-srcfolder`
@@ -29,7 +29,7 @@
 #   custom-icon bit set; the layout reads back with the design's arguments (dmg-layout-read.py exit
 #   0, the alias's CNIDs against the mounted files). Every problem found is printed as `FAIL: ...`.
 #
-# The design's geometry (LAYOUT) is the contract shared with dmg-art.py: window 640 x 400 points,
+# The design's geometry (LAYOUT) is the contract shared with IdeilArt.Dmg: window 640 x 400 points,
 # icons 128, labels 14, IDEiL.app centred at (170,168), Applications at (470,168); the volume name,
 # the item names and the picture's path are recorded in the layout's alias and must not change alone.
 # Finder is never scripted and the image is never opened: no osascript, no `open`; every attach uses
@@ -38,7 +38,7 @@
 # removes the scratch on every exit, a failed step included. Not byte-reproducible: the image's HFS+
 # dates (the volume header's and every file's creation and change times are the build's clock) and
 # what follows from them in the catalogue and the compressed chunks; the layout file and the picture
-# are the same for the same sources and folder ids (dmg_layout_test.py, dmg-art.py --check).
+# are the same for the same sources and folder ids (dmg_layout_test.py, ideil-art check).
 # Exit status: 0 success, 1 a failed step or check, 2 bad usage or off macOS.
 # Shell, not Lean: it orchestrates hdiutil, tiffutil, chflags, xattr and the two Python tools, and
 # runs in the bundle step before any IDEiL binary is involved.
@@ -170,9 +170,10 @@ build_image() {  # build_image APP IMG VERSION ARCH: build the image (see the he
   [ -s "$app/Contents/Resources/IDEiL.icns" ] || die "$app has no Contents/Resources/IDEiL.icns"
   mkdir -p "$(dirname "$img")"; img="$(cd "$(dirname "$img")" && pwd)/$(basename "$img")"
   scratch; s="$work/stage"; mkdir -p "$s/.background" "$work/art"
-  echo "   art: scripts/dmg-art.py --version $version --arch $arch"
-  python3 -I -B "$root/scripts/dmg-art.py" "$work/art" --version "$version" --arch "$arch" | sed 's/^/     /'
-  [ "${PIPESTATUS[0]}" = 0 ] || die "dmg-art.py failed"
+  echo "   art: ideil-art dmg --version $version --arch $arch (drawn by PILean)"
+  [ -x "$root/.lake/build/bin/ideil-art" ] || die "no .lake/build/bin/ideil-art (lake build ideil-art)"
+  "$root/.lake/build/bin/ideil-art" dmg "$work/art" --version "$version" --arch "$arch" | sed 's/^/     /'
+  [ "${PIPESTATUS[0]}" = 0 ] || die "ideil-art dmg failed"
   out="$(tiffutil -cathidpicheck "$work/art/dmg-background.png" "$work/art/dmg-background@2x.png" \
     -out "$work/background.tiff" 2>&1)" || die "tiffutil -cathidpicheck failed: $out"
   cp -c -R "$app" "$s/IDEiL.app" 2>/dev/null || { rm -rf "$s/IDEiL.app"; cp -R "$app" "$s/IDEiL.app"; }

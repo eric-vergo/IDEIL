@@ -414,12 +414,12 @@ def codiconPath : IO String := do
   return ""
 
 /-- The Welcome page's logo mark: `IDEIL_LOGO` (`off`: none), else next to the app
-(`IDEiL.app/Contents/Resources/logo.png`) or in the source tree (`mac/logo.png` from
-`.lake/build/bin`), as `codiconPath`. -/
+(`IDEiL.app/Contents/Resources/logo.png`) or in the build folder (`.lake/build/art/logo.png`, drawn
+by the Lake target `ideil-art-logo`, from `.lake/build/bin`), as `codiconPath`. -/
 def logoPath : IO String := do
   if let some p ← IO.getEnv "IDEIL_LOGO" then return if p == "off" then "" else p
   let dir := (← IO.appPath).parent.getD "."
-  for c in [dir / ".." / "Resources" / "logo.png", dir / ".." / ".." / ".." / "mac" / "logo.png"] do
+  for c in [dir / ".." / "Resources" / "logo.png", dir / ".." / "art" / "logo.png"] do
     if ← c.pathExists then return c.toString
   return ""
 
