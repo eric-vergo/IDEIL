@@ -273,6 +273,14 @@ it with the same contents (verified, stale, not in manifest, no manifest). A cli
 `g`, goes to the declaration in the open workspace; the file, repository and commit recorded in
 the image are only shown.
 
+An image tab opens at once and reads its file in the background: until then its bottom row says
+`a.png checking…` and no picture is drawn. When the file is not a picture IDEiL can show, the tab
+closes and the message line says why: "Not opened: x.png is not a readable image", "… is not a
+regular file (a pipe, a device or a socket)", "… is a directory", "… is a symbolic link that leads
+nowhere", "… is too large to open" (above 64 MiB). A text file is read the same careful way: a
+pipe, a device, a directory, a link loop or a file above 256 MiB opens as an empty tab that cannot
+be saved, with the reason on the message line, and never makes the window wait.
+
 # Notifications and Dialogs
 %%%
 tag := "notifications"

@@ -200,6 +200,18 @@ the group is orphaned and the system sends it `SIGHUP` and `SIGCONT`, which ends
 tag := "arch-project-files"
 %%%
 
+Every file the editor reads whole is read by {name}`Ideil.Rt.IO.readUser` (and
+{name}`Ideil.Rt.IO.readBytes`, {name}`Ideil.Rt.IO.readFile` on top of it): symbolic links are
+followed (a loop fails at once), the file is opened without blocking, it is read only when the
+opened descriptor is a regular file, and at most {name}`Ideil.Rt.IO.userFileMax` bytes (256 MiB)
+are read. A FIFO, a device, a socket, a directory, a link loop or a larger file is refused with
+its reason ({name}`Ideil.Rt.IO.UserRefusal`), which {name}`Ideil.Core.Document.load` shows as the
+tab's load error. An image tab reads its file in a task: {name}`Ideil.UI.syncImageProbes` (once a
+tick) starts {name}`Ideil.UI.probeImage` for each tab that waits ({name}`Ideil.UI.ImageInfo` with
+`checking`) and stops the task of a tab that closed, and {name}`Ideil.UI.State.imageProbedMsg`
+takes only the answer of the probe its tab waits for. `scripts/open-check.py` (the `open` stage)
+names every other open of a file for reading and fails on a new one.
+
 {api}`Ideil.Project.Tree` lists directories for the sidebar, walks the workspace for quick open
 (skipping `.lake`, `.git`, `node_modules` and hidden suffixes, with a cap on the number of files),
 finds the tree root for a file, keeps the recent-files and recent-projects lists, and moves files to
