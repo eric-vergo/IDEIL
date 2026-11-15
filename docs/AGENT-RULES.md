@@ -116,15 +116,16 @@ steps and their logs in `/tmp/<ID>-gate/`:
    its own terminal scenarios with the pty runner, its own GUI flows hidden. When the change alters something
    other tests or the manual pin down (a text shown in the UI, a menu entry or its position, a command name, a
    key, an id), `grep -rn` for it in `tests/`, `LeanTests/` and `manual/` and run those tests too.
-3. The fast static checks (always): `python3 -I scripts/gen-registry.py --check`, `bash scripts/docs-coverage.sh`,
-   `bash scripts/style-check.sh`, `bash scripts/brand-check.sh`, `bash
-   scripts/purity-check.sh`, `bash scripts/layer-check.sh`, `bash tests/build/local_headers.sh`, `python3 -I
-   scripts/walk-check.py` (every place that lists a directory is named there), `python3 -I
-   scripts/gui-flow-check.py` (flows press named targets and check their steps); and when the change touches
-   what they cover, `python3 -I scripts/trust-suites-check.py`, `python3 -I scripts/toolchain-suites-check.py`,
-   `python3 -I scripts/gen-theme-vscode.py --check --self-test`, `python3 -I scripts/mac-icon.py --check`,
-   `bash scripts/proofs-check.sh`. When only the manual's Non-Lean chapter is out of step with a ledger you
-   changed, `python3 -I scripts/purity-doc.py chapter` regenerates it.
+3. Every fast static and documentation check of `qa.sh --quick` (always): the style, brand, purity, layer,
+   local-header, walk, GUI-flow, shared-list (`gen-registry.py --check`), trust-suite and toolchain-suite
+   checks with their self-tests, the other gate self-tests, the theme, abbreviation, icon and disk-image syncs,
+   `doc-check` (with the builds it reads), `feature-coverage`, the API pages (`api-coverage.sh`) and
+   `docs-coverage`; the stub units that pin recorded values across themes (`ThFixes.run`); and the proofs
+   (`proofs-check.sh`, with the generated page) when the branch changed `proofs/` or a module they import
+   (`--proofs` forces them). The summary's `not run` line names the `qa.sh --quick` stages the gate left to the
+   sentinel (the whole suites, the fuzz stage, provenance, the disk-image build); a status file copies it. When
+   only the manual's Non-Lean chapter is out of step with a ledger you changed, `python3 -I scripts/purity-doc.py
+   chapter` regenerates it.
 4. **Recorded digests are re-recorded by whoever changes what a frame draws** (`--frames` runs their guards) (a colour, an outline, a row, a
    dialog, a toolbar), on the merged head, each file in its own commit with the reason:
    `tests/b5/hit-digests.txt` (`IDEIL_B5_HIT_UPDATE=1`), `tests/th/frame-digests.txt`,

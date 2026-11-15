@@ -380,8 +380,13 @@ tag := "arch-testing-gates"
   its merge rule; its self-test makes two scratch branches that each add to every list and merges
   them. Test modules need no entry in the lakefile: one library covers every module under
   `LeanTests/`. `scripts/batch-gate.sh` is the one gate a batch runs before it lands (the build
-  with warnings as errors, the batch's own tests, these fast static checks, the digests' guards
-  and the manual build when asked); the second stage checks its summary on stand-in steps.
+  with warnings as errors, the batch's own tests with the stub units that pin recorded values
+  across themes, every fast static and documentation check `qa.sh --quick` runs: these checks and
+  their self-tests, the syncs, `doc-check`, `feature-coverage`, the API pages; the proofs when the
+  branch changed `proofs/` or a module they import; the digests' guards and the manual build when
+  asked). Its summary names the `qa.sh --quick` stages it did not run, the whole suites left to the
+  sentinel; the second stage checks the summary on stand-in steps and that every stage of `qa.sh`
+  is named in the gate as run or as left out.
 
 : `par-selftest`, `fuzz`, `trust-suites`, `auto-blueprint`, `provenance`, `th-provenance`
 
