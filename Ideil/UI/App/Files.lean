@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Project.Document
 import Ideil.Project.Recovery
 import Ideil.Rt.TestHooks
+import Ideil.Rt.SharedRuntime
 import Ideil.UI.App.Shell
 import Ideil.UI.RunDisk
 
@@ -150,6 +151,33 @@ def dropRecoveryOf (p : System.FilePath) : IO Unit := do
 def diskText (s : State) : String :=
   Document.fromLf s.doc.crlf (Document.serialize s.buf s.doc.finalNewline)
 
+/-- How many folders up from an image `imageVerdict` looks for a `manifest.json`. -/
+def manifestLevels : Nat := 8
+
+/-- The source record `src` of the image `path` with the verdict of the first `manifest.json` in
+its folder or the `manifestLevels` folders above: the image's SHA-256 against the manifest's line
+for its path relative to that folder (`ImageSource.manifestVerdict`). The image and the manifest
+are read only as regular files (no symbolic link) of at most `ImageSource.maxInput` and 16 MiB.
+`Ideil.Rt.IO` only. -/
+def imageVerdict (path : System.FilePath) (src : ImageSource) : IO ImageSource := do
+  let cwd ← IO.currentDir
+  let abs := if path.isAbsolute then path else cwd / path
+  let comps := abs.components.filter (!·.isEmpty)
+  for up in [1:manifestLevels + 2] do
+    if up > comps.length then break
+    let dirComps := comps.take (comps.length - up)
+    let dir : System.FilePath := "/" ++ "/".intercalate dirComps
+    let rel := "/".intercalate (comps.drop (comps.length - up))
+    match ← Ideil.Rt.IO.readControl (dir / "manifest.json") (16 * 1024 * 1024) with
+    | .ok m =>
+      let .ok bytes ← Ideil.Rt.IO.readControl abs ImageSource.maxInput
+        | return { src with verdict := .notListed }
+      let sha := Ideil.Rt.sha256Bytes bytes
+      let text := String.fromUTF8? m |>.getD ""
+      return { src with verdict := ImageSource.manifestVerdict text rel sha }
+    | _ => pure ()
+  return src
+
 /-- An image file's header (`Image.probe?` over its first `Image.probeBytes`) and its
 size on disk; `(none, 0)` when it cannot be read. `Ideil.Rt.IO` only. -/
 def probeImage (path : System.FilePath) : IO (Option ImageInfo × Nat) := do
@@ -163,7 +191,11 @@ def probeImage (path : System.FilePath) : IO (Option ImageInfo × Nat) := do
         if chunk.isEmpty then break
         acc := acc ++ chunk
       return acc
-    return ((Image.probe? head).map fun (w, h, format) => { w, h, format, bytes := size }, size)
+    let source ← match ImageSource.read? head with
+      | some src => some <$> imageVerdict path src
+      | none => pure none
+    return ((Image.probe? head).map fun (w, h, format) => { w, h, format, bytes := size, source },
+      size)
   catch _ => return (none, 0)
 
 /-- Open `url` with the system's handler (`/usr/bin/open` on macOS, `xdg-open`

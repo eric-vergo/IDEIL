@@ -302,6 +302,13 @@ and box, the Markdown preview's laid-out rows, the theme editor, the Welcome pag
 toolbar. Display formulas take rows of their own below their line, so a screen row is a pair of a
 buffer line and a sub-row (`State.viewRows`).
 
+An image PILean generated carries the declaration that made it. `Ideil.UI.ImageSource` reads that
+record from the file's first bytes (bounded: PNG `iTXt` chunks before the image data with their
+CRCs, a GIF comment, an SVG element) and decides what a `manifest.json` beside the file says
+(`ImageSource.manifestVerdict`, given the file's SHA-256 by the shell's `imageVerdict`); the image
+tab draws `ImageSource.row` on its bottom row, and `Ideil.UI.RunImageSource` turns a press on that
+row, or `g`, into the declaration lookup a `lean:decl/` link takes.
+
 # Frame Caches
 %%%
 tag := "arch-ui-views-caches"

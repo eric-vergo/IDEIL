@@ -376,6 +376,9 @@ rV7i="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DR
 nV7i="$(python3 tests/gui/png_probe.py nearpt "$out/v7_image_fit.png" 1440 760 100 1140 700 20 20 20 0)"
 [ "${nV7i:-0}" -ge 5 ] || { echo "gui-smoke: FAIL (v7_image: no transparency grid, $nV7i per mille near rgb 20)"; exit 1; }
 ;;
+image_source)  # the source line of an image PILean generated, by its named target
+rIS="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_INFOVIEW_AUTO=off IDEIL_ENGINE=off" bash scripts/gui-drive.sh tests/gui/image_source.txt tests/fixtures/ok.lean tests/fixtures/pilean/Example/Figures/Example.divisorGraph.png)" && ! echo "$rIS" | grep -q "^shot missing" && res="$res"$'\n'"$rIS" || { echo "$rIS"; echo "gui-smoke: FAIL (tests/gui/image_source.txt)"; exit 1; }
+;;
 v7_theme)  # round 5 V7: the theme editor by named targets
 rV7m="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_INFOVIEW_AUTO=off" bash scripts/gui-drive.sh tests/gui/v7_theme.txt tests/fixtures/ok.lean)" && ! echo "$rV7m" | grep -q "^shot missing" && res="$res"$'\n'"$rV7m" || { echo "$rV7m"; echo "gui-smoke: FAIL (tests/gui/v7_theme.txt)"; exit 1; }
 ;;

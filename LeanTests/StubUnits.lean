@@ -56,6 +56,7 @@ import LeanTests.GoalsWhileChecking
 import LeanTests.GuiFeatures
 import LeanTests.GuiFlowHarness
 import LeanTests.HotExit
+import LeanTests.ImageSource
 import LeanTests.IdleFrames
 import LeanTests.InvisibleChars
 import LeanTests.JobStart
@@ -429,5 +430,6 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.EngineItemSwitch.run ck  -- the engine item in the tick of a tab switch
   LeanTests.BannerSlots.run ck  -- the restricted-mode banner reads an imported theme's banner keys
   LeanTests.TestEntryPoints.run ck  -- every test module's run / timing is run by a gate
+  LeanTests.ImageSource.run ck  -- the source line of images PILean generated
 
 end LeanTests.StubUnits

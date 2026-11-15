@@ -66,6 +66,10 @@ tag := "api-Ideil.UI.App.Files-defs"
 
 {apiDecl Ideil.UI.diskText}
 
+{apiDecl Ideil.UI.manifestLevels}
+
+{apiDecl Ideil.UI.imageVerdict}
+
 {apiDecl Ideil.UI.probeImage}
 
 {apiDecl Ideil.UI.openUrl}

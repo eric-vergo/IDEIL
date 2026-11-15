@@ -35,4 +35,6 @@ tag := "api-Ideil.UI.PxImage-defs"
 
 {apiDecl Ideil.UI.PxImage.cellAt?}
 
+{apiDecl Ideil.UI.PxImage.sourceBox?}
+
 {apiDecl Ideil.UI.PxImage.targets}

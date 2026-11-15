@@ -39,6 +39,7 @@ import Manual.Api.Ideil.UI.HoverFlow
 import Manual.Api.Ideil.UI.HoverItems
 import Manual.Api.Ideil.UI.IconGap
 import Manual.Api.Ideil.UI.Image
+import Manual.Api.Ideil.UI.ImageSource
 import Manual.Api.Ideil.UI.Infoview
 import Manual.Api.Ideil.UI.KeyMap
 import Manual.Api.Ideil.UI.Layout
@@ -114,6 +115,7 @@ import Manual.Api.Ideil.UI.RunEdit
 import Manual.Api.Ideil.UI.RunGit
 import Manual.Api.Ideil.UI.RunHelp
 import Manual.Api.Ideil.UI.RunImage
+import Manual.Api.Ideil.UI.RunImageSource
 import Manual.Api.Ideil.UI.RunInfoview
 import Manual.Api.Ideil.UI.RunLang
 import Manual.Api.Ideil.UI.RunLexAhead
@@ -284,6 +286,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.HoverItems"}[`Ideil.UI.HoverItems`] — The pixel hover's laid-out contents
 * {ref "api-Ideil.UI.IconGap"}[`Ideil.UI.IconGap`] — Icon–label gaps
 * {ref "api-Ideil.UI.Image"}[`Ideil.UI.Image`] — Images: header probing and the zoom state
+* {ref "api-Ideil.UI.ImageSource"}[`Ideil.UI.ImageSource`] — The source record of a generated image
 * {ref "api-Ideil.UI.Infoview"}[`Ideil.UI.Infoview`] — Infoview
 * {ref "api-Ideil.UI.KeyMap"}[`Ideil.UI.KeyMap`] — Key map
 * {ref "api-Ideil.UI.Layout"}[`Ideil.UI.Layout`] — Layout (re-export)
@@ -371,6 +374,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.RunHelp"}[`Ideil.UI.RunHelp`] — The Help menu: the manual, the key reference,
   About
 * {ref "api-Ideil.UI.RunImage"}[`Ideil.UI.RunImage`] — Image tabs: open, zoom, keys and mouse
+* {ref "api-Ideil.UI.RunImageSource"}[`Ideil.UI.RunImageSource`] — The image tab's source line
 * {ref "api-Ideil.UI.RunInfoview"}[`Ideil.UI.RunInfoview`] — Infoview commands, mouse and keys
 * {ref "api-Ideil.UI.RunLang"}[`Ideil.UI.RunLang`] — Change Language Mode
 * {ref "api-Ideil.UI.RunLexAhead"}[`Ideil.UI.RunLexAhead`] — Asking for the lexer's catch-up and
@@ -584,6 +588,8 @@ modules, with the title of each module's docstring:
 
 {include 1 Manual.Api.Ideil.UI.Image}
 
+{include 1 Manual.Api.Ideil.UI.ImageSource}
+
 {include 1 Manual.Api.Ideil.UI.Infoview}
 
 {include 1 Manual.Api.Ideil.UI.KeyMap}
@@ -733,6 +739,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.RunHelp}
 
 {include 1 Manual.Api.Ideil.UI.RunImage}
+
+{include 1 Manual.Api.Ideil.UI.RunImageSource}
 
 {include 1 Manual.Api.Ideil.UI.RunInfoview}
 
