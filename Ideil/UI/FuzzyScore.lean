@@ -28,8 +28,8 @@ module ports that scorer, so Go to Symbol in Workspace orders its rows as VS Cod
 ## Implementation notes
 
 Positions are codepoints (VS Code's are UTF-16 code units: they differ only after characters
-outside the BMP); lower case is `Ideil.Core.foldCase` (ASCII, Latin-1 and Greek letters; VS
-Code's `toLowerCase` lowers every letter); an emoji is not a separator here (VS Code treats one as
+outside the BMP); lower case is `Ideil.Core.foldCase` (Unicode simple case folding; VS
+Code's `toLowerCase` is the full lower case); an emoji is not a separator here (VS Code treats one as
 a separator). The tables are
 allocated per call (VS Code reuses module-level tables; it reads only the cells the call wrote).
 

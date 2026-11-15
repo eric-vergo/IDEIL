@@ -1224,7 +1224,7 @@ row into the sections above; these rows cover the behaviours that are not regist
 | Scroll bar thumbs are dragged and pressed in points on every surface | FX-FE2b | none | `ScrollbarPoints: scroll bar ` | none | `scrollbar_editor_mouse`; `scrollbar_tree_mouse` | none |
 | A press on a list the wheel scrolled selects the row drawn and keeps the view | FX-FE2b | none | `ScrollbarPoints: list press`; `ScrollbarPoints: designer press: `; `ScrollbarPoints: library press: ` | none | none | none |
 | A press in a batch with wheel events acts on the row drawn | FX-FE2b | none | `ScrollbarPoints: batch order: ` | none | none | none |
-| Smart case counts the capitals the search folds (ASCII, Latin-1, basic Greek), and only those | FX-FE1b | none | `SmartCase: smart case: ` | `145_smart_case_greek` | none | none |
+| Smart case counts the capitals the search folds (Unicode simple case folding: Latin, Greek, Cyrillic, Armenian, Georgian, fullwidth, …), and only those; Replace in Files rewrites only what the case rules matched | FX-FE1b | none | `SmartCase: smart case`; `SmartCase: fold: ` | `145_smart_case_greek` | none | none |
 | Commands that leave the caret keep the editor's scroll | FX-FE1b | none | `ResizeScroll: scroll kept (` | `146_scroll_kept_by_commands` | none | none |
 | The wheel during a drag selection extends it | FX-FE1b | none | `Wheel: wheel during a drag (` | none | none | none |
 | A very long line is drawn up to 10,000 characters with VS Code's marker; caret, selection, find, brackets, typing and save work on the whole line | FX-FE1c | none | `LongLine: long line: ` | none | none | none |

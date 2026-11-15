@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Ideil.Core.CaseFold
 import Ideil.Core.Hex
 import Ideil.Core.Ident
 /-!
@@ -33,7 +34,8 @@ Not supported (reported as errors): backreferences `\1`, lookaround `(?=` `(?!` 
 named groups, `\p{…}` and other letter escapes. A `{` that does not start a valid repetition is a
 literal, as in JavaScript.
 
-Case-insensitive matching folds ASCII, Latin-1 and basic Greek letters (`foldCase`). Whole-word
+Case-insensitive matching compares simple case folds (`foldCase`, generated in `CaseFold`: every
+character Unicode folds to one other character, in every script; no `ß` to `ss`, no Turkic `İ`). Whole-word
 search wraps the pattern in two edge tests (`wordEdgeL`, `wordEdgeR`) built on `isIdentChar`, the
 one Lean-identifier test of the code base: a match must not continue an identifier on either
 side, unless the match itself begins (ends) with a non-identifier character, as VS Code does.
@@ -46,31 +48,16 @@ caller can tell the user that matches may be missing.
 
 namespace Ideil.Core
 
-/-- Lower case for ASCII, Latin-1 (`À`–`Þ` but `×`) and basic Greek (`Α`–`Ω`); other characters
-are returned unchanged. -/
-def foldCase (c : Char) : Char :=
-  let v := c.val.toNat
-  if 0x41 ≤ v && v ≤ 0x5A then Char.ofNat (v + 32)
-  else if v < 0xC0 then c
-  else if v ≤ 0xDE && v != 0xD7 then Char.ofNat (v + 32)
-  else if 0x391 ≤ v && v ≤ 0x3A9 && v != 0x3A2 then Char.ofNat (v + 32)
-  else c
+/-- The simple case fold (`Ideil.Core.CaseFold.simpleFold`: Unicode's one-to-one, locale
+independent folding); a character without a fold is returned unchanged. -/
+def foldCase (c : Char) : Char := CaseFold.simpleFold c
 
 /-- A capital as smart case counts it: a character that `foldCase` changes. Smart case and the
 case-insensitive matcher then agree: a query that holds a character the matcher would have
-matched with another case is searched case-sensitively, and only such a query. Characters outside
-the folded ranges (Cyrillic, accented Greek capitals, the mathematical alphabets `𝔸`, `ℝ`) have
-no case here: they never make a query case-sensitive and are always matched exactly. -/
+matched with another case is searched case-sensitively, and only such a query. A character
+without a fold (the mathematical alphabets `𝔸`, `ℝ`, `İ`, `ı`, `ß`) has no case here: it never
+makes a query case-sensitive and is always matched exactly. -/
 def isCapital (c : Char) : Bool := foldCase c != c
-
-/-- Upper case, the inverse of `foldCase` on the letters it folds. -/
-def upperCase (c : Char) : Char :=
-  let v := c.val.toNat
-  if 0x61 ≤ v && v ≤ 0x7A then Char.ofNat (v - 32)
-  else if v < 0xE0 then c
-  else if v ≤ 0xFE && v != 0xF7 then Char.ofNat (v - 32)
-  else if 0x3B1 ≤ v && v ≤ 0x3C9 && v != 0x3C2 then Char.ofNat (v - 32)
-  else c
 
 namespace Regex
 
@@ -216,7 +203,7 @@ private def itemHas (it : ClassItem) (c : Char) : Bool :=
 /-- Whether class `items` (negated when `neg`) contains `c`; case-insensitively unless `cs`. -/
 def classHas (items : Array ClassItem) (neg : Bool) (cs : Bool) (c : Char) : Bool :=
   let has (x : Char) := items.any (itemHas · x)
-  let r := has c || (!cs && (has (foldCase c) || has (upperCase c)))
+  let r := if cs then has c else CaseFold.anyCaseVariant has c
   r != neg
 
 private def holds (a : Assert) (cs : Array Char) (i : Nat) : Bool :=

@@ -69,13 +69,15 @@ What is not supported is reported as an error rather than silently misread: back
 a short message meant for the find bar's count area (`missing )`, `nothing to repeat`,
 `backreferences are not supported`, `repeat count over 1000`, `pattern too large`, …).
 
-Matching is case-sensitive or not by a flag; case-insensitive matching folds ASCII, Latin-1 and
-basic Greek letters ({name}`Ideil.Core.foldCase`), which covers the identifiers of Lean source
-without pulling in Unicode's case tables. {name}`Ideil.Core.Regex.hasUpperLiteral` implements
+Matching is case-sensitive or not by a flag; case-insensitive matching compares Unicode simple case
+folds ({name}`Ideil.Core.foldCase`, from a table `scripts/gen-casefold.py` generates into
+`Ideil/Core/CaseFold.lean` from the Unicode data of the interpreter that ran it: one character to
+one, no `ß` to `ss`, no Turkic folding), and a class compares every case variant of the character
+({name}`Ideil.Core.CaseFold.anyCaseVariant`). {name}`Ideil.Core.Regex.hasUpperLiteral` implements
 *smart case*: a pattern is case-sensitive when it names a capital outside an escape, and a capital
-is exactly what {name}`Ideil.Core.foldCase` changes ({name}`Ideil.Core.isCapital`: an ASCII,
-Latin-1 or basic Greek capital), so smart case and folding agree; `\W` does not count, and a
-letter folding does not change (a Cyrillic or mathematical capital) is matched exactly.
+is exactly what {name}`Ideil.Core.foldCase` changes ({name}`Ideil.Core.isCapital`: any character
+with a simple fold), so smart case and folding agree; `\W` does not count, and a
+character folding does not change (a mathematical capital, `İ`, `ß`) is matched exactly.
 
 *Whole word* is a compile flag too. It wraps the pattern in two edge tests built on
 {name}`Ideil.Core.isIdentChar` — Lean identifier characters, so `_`, `'`, subscripts and Greek
@@ -258,5 +260,5 @@ tag := "arch-regex-modules"
 
 : {api}`Ideil.Core.Regex`
 
-  Parser, compiler and Pike VM; {name}`Ideil.Core.foldCase` and `upperCase`; the whole-word edge
+  Parser, compiler and Pike VM; {name}`Ideil.Core.foldCase`; the whole-word edge
   tests; replacement expansion. Callers: the find bar and project search ({api}`Ideil.UI.Find`).

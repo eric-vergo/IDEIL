@@ -80,8 +80,9 @@ and a command in the {menu}[Edit] menu:
   * {kbd}[Alt-C]
   * three states: *smart* (the default: a query with a capital letter matches case exactly, one
     without ignores case), *on* (always exact), *off* (always ignore case). A capital is a letter
-    that has case for the search: an ASCII, Latin-1 (`À`–`Þ`) or basic Greek (`Α`–`Ω`) capital;
-    see below for the letters that have no case
+    that has case for the search: any character Unicode's simple case folding changes (ASCII, Latin,
+    Greek, Cyrillic, Armenian, Georgian and fullwidth capitals, and more); see below for the
+    letters that have no case
 * * `ab` Whole Word
   * {kbd}[Cmd-Option-W]
   * {kbd}[Alt-W]
@@ -152,10 +153,12 @@ Not supported, and reported as an error: back-references (`\1`), look-ahead and 
 (`(?=`, `(?!`, `(?<=`, `(?<!`), named groups and `\p{…}`. A pattern with an error shows `Error:`
 and the reason in place of the count, and matches nothing.
 
-Ignoring case folds ASCII, Latin-1 and basic Greek letters (`α` matches `Α`), and only those
-letters have case: only their capitals make a smart-case query exact, in the find bar, Find in
-Files and Replace in Files, with or without `.*`. Cyrillic letters, accented Greek capitals and
-the mathematical letters (`𝔸`, `ℝ`) have no case and always match exactly. Whole Word with a
+Ignoring case uses Unicode's simple case folding (`α` matches `Α`, `д` matches `Д`, `ａ` matches
+`Ａ`; the Kelvin sign `K` matches `k`), and only characters it changes have case: only their
+capitals make a smart-case query exact, in the find bar, Find in Files and Replace in Files, with
+or without `.*`. Folding keeps one character for one, as VS Code's does: `ß` and `ẞ` match each
+other but `ss` does not match `ß`; `I` folds to `i` and the Turkish `İ` and `ı` match only
+themselves; the mathematical letters (`𝔸`, `ℝ`) have no case and always match exactly. Whole Word with a
 regular expression applies the identifier rule to both ends of the match.
 
 In the replacement, `$1` to `$99` insert what the groups captured (two digits when the pattern
