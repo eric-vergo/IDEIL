@@ -20,9 +20,11 @@
 //                                   System Events `keystroke ... using {control down}` (all in a
 //                                   few microseconds) reaches the app without its modifier
 //   type <text>                  -> the text as Unicode key events (no System Events)
-//   edgedrag <x0> <y0> <pt/s> <step ms> <x1> <y1> [<x2> <y2> ...]
+//   edgedrag <x0> <y0> <profile> <step ms> <x1> <y1> [<x2> <y2> ...]
 //                                -> a left press at (x0, y0) (the topmost window there is the pid's:
-//                                   its resize margin), drags along the waypoints at the speed, one
+//                                   its resize margin), drags along the waypoints at the profile's
+//                                   speed (speedFn: constant, ramps, steps, stop-and-go, sine, a
+//                                   seeded random walk), one
 //                                   event every step, and the release at the last one, through the
 //                                   HID event stream (the one verb that does: AppKit resizes only for
 //                                   a press from the window server), the pointer put back after;
@@ -52,6 +54,7 @@ ObjC.import('CoreGraphics');
 ObjC.import('Foundation');
 ObjC.import('AppKit');
 ObjC.import('stdlib');
+ObjC.import('QuartzCore');
 
 // env(k): the value of the environment variable k as a JS string, '' when unset.
 function env(k) { var v = $.NSProcessInfo.processInfo.environment.objectForKey(k); return v.isNil() ? '' : v.js; }
@@ -191,17 +194,50 @@ function release(x, y) {
   if (DRY) { OUT.push('mouse type=' + $.kCGEventLeftMouseUp + ' x=' + Math.round(x) + ' y=' + Math.round(y) + ' button=0 clicks=1 hid'); return; }
   $.CGEventPost($.kCGHIDEventTap, e);
 }
-// edgeDrag(a): the edgedrag verb (a: x0 y0 speed step x1 y1 ...): refuses before posting anything
-// when a waypoint is more than 1500 points from the press, the path takes more than 10 s, the speed
-// is outside 10..10000 points a second or the step outside 1..100 ms; then the press, the drags on
-// a fixed schedule (each event at its planned time, so a slow post does not stretch the path) and
-// the release, which a finally block posts when anything stops the drag on the way.
-function edgeDrag(a) {
-  var x0 = a[0], y0 = a[1], speed = a[2], step = a[3], pts = [], len = 0;
-  if (!(speed >= 10 && speed <= 10000)) refuse('speed ' + speed + ' (10..10000 points a second)');
+// speedFn(spec, len): the pointer's speed (points a second) as a function of the time since the motion
+// started (t, s) and the distance already covered (s, points), from a profile: `N` (constant),
+// `ramp/A/B` (from A to B linearly over the path), `step/A/B` (A for the first half, then B),
+// `stopgo/V/MS` (V for MS ms, still for MS ms, and again), `sine/M/A/HZ` (M + A sin(2 pi HZ t), at
+// least 20), `human/SEED/M` (a seeded random walk of the speed around M: a new acceleration of up to
+// 8000 points/s^2 every 40 ms, the speed kept within 30 .. 3 M). Refuses anything else.
+function speedFn(spec, len) {
+  var p = String(spec).split('/'), v = p.slice(1).map(Number);
+  var ok = function (x) { return isFinite(x) && x >= 10 && x <= 10000; };
+  if (p.length === 1 && ok(Number(p[0]))) { var c = Number(p[0]); return function () { return c; }; }
+  if (p[0] === 'ramp' && ok(v[0]) && ok(v[1])) return function (t, s) { return v[0] + (v[1] - v[0]) * Math.min(1, s / len); };
+  if (p[0] === 'step' && ok(v[0]) && ok(v[1])) return function (t, s) { return s < len / 2 ? v[0] : v[1]; };
+  if (p[0] === 'stopgo' && ok(v[0]) && v[1] >= 20 && v[1] <= 2000)
+    return function (t) { return Math.floor(t * 1000 / v[1]) % 2 === 0 ? v[0] : 0; };
+  if (p[0] === 'sine' && ok(v[0]) && v[1] >= 0 && v[1] <= 10000 && v[2] > 0 && v[2] <= 20)
+    return function (t) { return Math.max(20, v[0] + v[1] * Math.sin(2 * Math.PI * v[2] * t)); };
+  if (p[0] === 'human' && isFinite(v[0]) && ok(v[1])) {
+    var seed = v[0] >>> 0, speed = v[1], acc = 0, next = 0;
+    var rnd = function () {  // mulberry32: the same seed, the same profile
+      seed = (seed + 0x6D2B79F5) >>> 0; var x = seed;
+      x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+      return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+    var last = 0;
+    return function (t) {
+      while (next <= t) { acc = (rnd() * 2 - 1) * 8000; next += 0.04; }
+      speed = Math.min(3 * v[1], Math.max(30, speed + acc * (t - last))); last = t;
+      return speed; };
+  }
+  refuse('speed profile ' + spec + ' (N, ramp/A/B, step/A/B, stopgo/V/MS, sine/M/A/HZ, human/SEED/M)');
+}
+// edgeDrag(argv): the edgedrag verb (x0 y0 profile step x1 y1 ...): plans the whole path first, one
+// point every step along the waypoints at the profile's speed, and refuses before posting anything
+// when a waypoint is more than 1500 points from the press, the path takes more than 10 s, the profile
+// is unknown or the step is outside 1..100 ms; then the press, the drags on a fixed schedule (each
+// event at its planned time, so a slow post does not stretch the path) and the release, which a
+// finally block posts when anything stops the drag on the way. With IDEIL_DRIVE_LOG=<file> every
+// posted event is written there afterwards: `<seconds on the CACurrentMediaTime clock> <type> <x>
+// <y>`, the same clock wincap's frame times and the app's live-frame log use.
+function edgeDrag(argv) {
+  var x0 = Number(argv[0]), y0 = Number(argv[1]), spec = argv[2], step = Number(argv[3]), a = argv.slice(4).map(Number);
   if (!(step >= 1 && step <= 100)) refuse('step ' + step + ' (1..100 ms)');
-  if (a.length < 6 || a.length % 2) refuse('edgedrag needs waypoints');
-  for (var i = 4; i < a.length; i += 2) {
+  if (a.length < 2 || a.length % 2) refuse('edgedrag needs waypoints');
+  var pts = [], len = 0;
+  for (var i = 0; i < a.length; i += 2) {
     if (!(isFinite(a[i]) && isFinite(a[i + 1]))) refuse('bad waypoint');
     if (Math.abs(a[i] - x0) > 1500 || Math.abs(a[i + 1] - y0) > 1500) refuse('waypoint more than 1500 points from the press');
     pts.push([a[i], a[i + 1]]);
@@ -210,33 +246,42 @@ function edgeDrag(a) {
   for (var j = 1; j < path.length; j++) {
     var d = Math.hypot(path[j][0] - path[j - 1][0], path[j][1] - path[j - 1][1]); seg.push(d); len += d;
   }
-  var total = len / speed * 1000;
-  if (total > 10000) refuse('the path takes ' + Math.round(total) + ' ms (at most 10000)');
+  // the plan: the distance covered at each step, by the profile, until the path's end
+  var v = speedFn(spec, len), plan = [], s = 0, t = 0, dt = step / 1000;
+  while (s < len) {
+    s = Math.min(len, s + v(t, s) * dt); t += dt; plan.push(s);
+    if (t > 10) refuse('the path takes more than 10000 ms');
+  }
+  var at = function (s) {  // the point at arc length s along the path
+    var q = 1;
+    while (q < path.length - 1 && s > seg[q - 1]) { s -= seg[q - 1]; q++; }
+    var f = seg[q - 1] > 0 ? Math.min(1, s / seg[q - 1]) : 1;
+    return [path[q - 1][0] + (path[q][0] - path[q - 1][0]) * f, path[q - 1][1] + (path[q][1] - path[q - 1][1]) * f];
+  };
   guardFront(); guardTop(x0, y0);
   DRAG_SIG = displaySig();  // a monitor change mid-drag stops it (released in the finally)
   var home = DRY ? null : $.CGEventGetLocation($.CGEventCreate($()));  // the pointer, put back after
-  var last = [x0, y0], down = false, posted = 0;
+  var last = [x0, y0], down = false, posted = 0, log = [], logf = env('IDEIL_DRIVE_LOG');
+  var note = function (type, p) { if (logf) log.push(($.CACurrentMediaTime()).toFixed(6) + ' ' + type + ' ' + p[0].toFixed(2) + ' ' + p[1].toFixed(2)); };
   try {
     postDrag($.kCGEventMouseMoved, x0, y0, 0); sleepMs(50);
     guardTop(x0, y0);
-    postDrag($.kCGEventLeftMouseDown, x0, y0, 1); down = true; sleepMs(60);
-    var n = Math.max(1, Math.ceil(total / step)), t0 = Date.now();
-    for (var k = 1; k <= n; k++) {
-      var s = len * k / n, q = 1;  // the point at arc length s along the path
-      while (q < path.length - 1 && s > seg[q - 1]) { s -= seg[q - 1]; q++; }
-      var f = seg[q - 1] > 0 ? Math.min(1, s / seg[q - 1]) : 1;
-      last = [path[q - 1][0] + (path[q][0] - path[q - 1][0]) * f, path[q - 1][1] + (path[q][1] - path[q - 1][1]) * f];
-      if (!DRY) { var wait = t0 + k * step - Date.now(); if (wait > 0) sleepMs(wait); }
-      postDrag($.kCGEventLeftMouseDragged, last[0], last[1], 1); posted++;
+    postDrag($.kCGEventLeftMouseDown, x0, y0, 1); down = true; note('down', last); sleepMs(60);
+    var t0 = Date.now();
+    for (var k = 0; k < plan.length; k++) {
+      last = at(plan[k]);
+      if (!DRY) { var wait = t0 + (k + 1) * step - Date.now(); if (wait > 0) sleepMs(wait); }
+      postDrag($.kCGEventLeftMouseDragged, last[0], last[1], 1); posted++; note('drag', last);
       if (DRY && posted === Number(env('IDEIL_DRIVE_DRYSTOP'))) refuse('dry run stopped after ' + posted + ' drags');
     }
     sleepMs(30);
-    postDrag($.kCGEventLeftMouseUp, last[0], last[1], 1); down = false;
+    postDrag($.kCGEventLeftMouseUp, last[0], last[1], 1); down = false; note('up', last);
   } finally {
-    if (down) release(last[0], last[1]);
+    if (down) { release(last[0], last[1]); note('release', last); }
     if (home) { var mv = $.CGEventCreateMouseEvent($(), $.kCGEventMouseMoved, home, $.kCGMouseButtonLeft); $.CGEventPost($.kCGHIDEventTap, mv); }
+    if (logf) $(log.join('\n') + '\n').writeToFileAtomicallyEncodingError(logf, true, $.NSUTF8StringEncoding, null);
   }
-  return 'ok ' + posted + ' drags in ' + Math.round(total) + ' ms';
+  return 'ok ' + posted + ' drags in ' + Math.round(plan.length * step) + ' ms';
 }
 
 // scroll(x, y, dir, shift): post one line-unit scroll wheel event at (x, y) (points) with the
@@ -379,7 +424,7 @@ function main(argv) {
     }
     return 'ok';
   }
-  if (cmd === 'edgedrag') return edgeDrag(n.slice(1));
+  if (cmd === 'edgedrag') return edgeDrag(argv.slice(1));
   if (cmd === 'release') { release(n[1], n[2]); return 'ok'; }
   if (cmd === 'move') { post($.kCGEventMouseMoved, n[1], n[2], $.kCGMouseButtonLeft, 0); return 'ok'; }
   if (cmd === 'wheel') {

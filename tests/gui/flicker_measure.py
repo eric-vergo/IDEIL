@@ -3,6 +3,7 @@
 """Measure resize flicker in a recording of a real window drag (tests/gui/flicker_run.sh, wincap).
 
     python3 -I tests/gui/flicker_measure.py <rec>... [--sheet] [--json] [--mixed-displays]
+    python3 -I tests/gui/flicker_measure.py --aggregate <rec>... [--json] [--mixed-displays]
     python3 -I tests/gui/flicker_measure.py --self-test
 
 <rec> is a folder written by tests/tools/wincap (f00001.png ..., frames.json; display mode, what the
@@ -45,6 +46,7 @@ numpy for the cross-correlation (pure Python is orders of magnitude too slow) an
 GUI checks already use.
 """
 import json
+import math
 import os
 import sys
 import tempfile
@@ -125,6 +127,37 @@ def parse_trace(path):
         except (KeyError, ValueError):
             continue
     return out
+
+
+def parse_live(path):
+    """The app's live frames from its log (`live <w> <h> <drawn> <lean ms> <ms> <in live resize>
+    t=<s> ...`, IDEIL_GUI_LIVE_LOG=1): (start s, end s, w, h) sorted by start, on the
+    CACurrentMediaTime clock that wincap's frame times use."""
+    out = []
+    if not path or not os.path.exists(path):
+        return out
+    for line in open(path, encoding="utf-8", errors="replace"):
+        f = line.split()
+        if len(f) >= 8 and f[0] == "live" and f[7].startswith("t="):
+            try:
+                t = float(f[7][2:])
+                out.append((t, t + float(f[5]) / 1000, int(float(f[1])), int(float(f[2]))))
+            except ValueError:
+                continue
+    return sorted(out)
+
+
+def parse_pointer(path):
+    """The commanded pointer of an edgedrag (IDEIL_DRIVE_LOG: `<s> <type> <x> <y>` per event): (s, x,
+    y) sorted by time."""
+    out = []
+    if not path or not os.path.exists(path):
+        return out
+    for line in open(path):
+        f = line.split()
+        if len(f) == 4:
+            out.append((float(f[0]), float(f[2]), float(f[3])))
+    return sorted(out)
 
 
 def subpixel(c, i):
@@ -359,6 +392,7 @@ def measure(rec, sheet=False):
     for r in rows:
         r["sharp"] = round(r["sharp_raw"] / sharp_ref, 3) if sharp_ref and "sharp_raw" in r else None
         r.pop("sharp_raw", None)
+    annotate(rows, idx, rec)
     summary = summarise(rows, frames, sizes, first, last)
     summary.update({"rec": rec, "display": disp, "units": "points", "frames": len(frames), "anchors": len(anchors), "scenario": scen,
                     "anchor_fields": {n: [a for a in anchors if field_of[a] == n].__len__() for n, _ in fields},
@@ -386,6 +420,40 @@ def scenario(rec):
 def sign(v):
     """The sign of a number as -1, 0 or 1."""
     return int(v > 0) - int(v < 0)
+
+
+def annotate(rows, idx, rec):
+    """Line each measured frame up with what drove it: its display time on the shared clock (`t_abs`);
+    the last live frame the app had finished before it (`app_drew`: the size it drew for, against the
+    window's size in the frame; `live_ms`, `live_gap_ms` since the live frame before); the commanded
+    pointer then (`pointer`); and the window size's change per frame (`dsize`, points, width plus
+    height), its first difference (`dsize2`, the change of speed) and whether the drag turned within
+    two frames (`turn`)."""
+    t0 = idx.get("t0", 0)
+    live = parse_live(os.path.join(rec, "trace.txt"))
+    ptr = parse_pointer(os.path.join(rec, "pointer.txt"))
+    ends = [lv[1] for lv in live]
+    pts = [p[0] for p in ptr]
+    import bisect
+    for r in rows:
+        ta = t0 + r["t"]
+        r["t_abs"] = round(ta, 6)
+        j = bisect.bisect_right(ends, ta) - 1
+        if j >= 0:
+            lv = live[j]
+            r["app_drew"] = [lv[2], lv[3]]
+            r["live_ms"] = round((lv[1] - lv[0]) * 1000, 2)
+            r["live_gap_ms"] = round((lv[0] - live[j - 1][0]) * 1000, 2) if j > 0 else None
+        q = bisect.bisect_right(pts, ta) - 1
+        if q >= 0:
+            r["pointer"] = [round(ptr[q][1], 1), round(ptr[q][2], 1)]
+    for k, r in enumerate(rows):
+        a = rows[k - 1]["size"] if k else r["size"]
+        r["dsize"] = (r["size"][0] - a[0]) + (r["size"][1] - a[1])
+    for k, r in enumerate(rows):
+        r["dsize2"] = r["dsize"] - (rows[k - 1]["dsize"] if k else 0)
+        near = [x["dsize"] for x in rows[max(0, k - 2):k + 3] if x["dsize"]]
+        r["turn"] = any(sign(x) != sign(near[0]) for x in near)
 
 
 def summarise(rows, frames, sizes, first, last):
@@ -448,6 +516,20 @@ def summarise(rows, frames, sizes, first, last):
                         edge_revs.append((r["i"], ed["kind"], ed["ref"], d))
                     last_d = d
             prevpos = ed["pos"]
+    by_i = {r["i"]: r for r in rows}
+    for r in rows:
+        r["affected"] = []
+    for j in jumps:
+        by_i[j[0]]["affected"].append("jump")
+    for st_ in stretched:
+        by_i[st_[0]]["affected"].append("stretch")
+    for e in edge_dev + edge_revs:
+        if "pane" not in by_i[e[0]]["affected"]:
+            by_i[e[0]]["affected"].append("pane")
+    for r in rows:
+        r["affected"] = sorted(set(r["affected"]))
+        if r.get("app_drew") and r["app_drew"] != r["size"]:
+            r["drawn_vs_window"] = [r["app_drew"][0] - r["size"][0], r["app_drew"][1] - r["size"][1]]
     drag_rows = [r for r in rows if "dx" in r]
     maxj = {ax: max([abs(j[2]) for j in jumps if j[1] == ax] or [0]) for ax in ("x", "y")}
     scales = [max(abs(r["scale"][0] - 1), abs(r["scale"][1] - 1)) for r in drag_rows]
@@ -471,7 +553,7 @@ def summarise(rows, frames, sizes, first, last):
     }
 
 
-def draw_sheet(rec, frames, rows, s, anchors, k=1):
+def draw_sheet(rec, frames, rows, s, anchors, ks=1):
     """sheet.png: a timeline (text movement at the field's far end, scale deviation x 1000, sharpness,
     pane-edge deviation) and the worst frames, each between its neighbours, cropped around the
     rightmost anchor (170 x 60 points, drawn 340 x 120) with its place before the drag marked in red."""
@@ -514,7 +596,7 @@ def draw_sheet(rec, frames, rows, s, anchors, k=1):
             im = Image.open(os.path.join(rec, frames[kk]["file"])).convert("RGBA")
             b = window_box(np.asarray(im))
             im = im.convert("RGB")
-            box = (b[0] + (ax - 60) * k, b[1] + (ay - 22) * k, b[0] + (ax + 110) * k, b[1] + (ay + 38) * k)
+            box = (b[0] + (ax - 60) * ks, b[1] + (ay - 22) * ks, b[0] + (ax + 110) * ks, b[1] + (ay + 38) * ks)
             crop = im.crop(box).resize((cw, ch), Image.NEAREST)
             cd = ImageDraw.Draw(crop)
             cd.line([(120, 0), (120, ch)], fill=(255, 60, 60))  # the anchor's place before the drag
@@ -540,6 +622,155 @@ def headline(s):
             f"max scale dev {c['max_scale_dev']}), sharpness min {c['min_sharpness']}, blur-then-sharpen "
             f"{c['blur_then_sharpen']}; pane edges off {p['deviating_frames']} frames (max {p['max_dev_px']} px), "
             f"{p['reversals']} reversals")
+
+
+# ---------------------------------------------------------------- many drags
+
+SYMPTOMS = ("jump", "stretch", "pane")
+
+
+def drag_kind(rec):
+    """A recording's drag kind: its folder name without a repetition suffix (`br-fast-07` -> `br-fast`)."""
+    n = os.path.basename(os.path.abspath(rec))
+    return n.rsplit("-", 1)[0] if n.rsplit("-", 1)[-1].isdigit() else n
+
+
+def wilson_low(k, n, z=1.96):
+    """The lower end of the 95 % Wilson interval of k successes in n trials."""
+    if n == 0:
+        return 0.0
+    p = k / n
+    d = 1 + z * z / n
+    return max(0.0, (p + z * z / (2 * n) - z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))) / d)
+
+
+def runs(flags):
+    """The longest run of true values."""
+    best = cur = 0
+    for f in flags:
+        cur = cur + 1 if f else 0
+        best = max(best, cur)
+    return best
+
+
+def perm_p(flags, factor, rnd, n=2000):
+    """How often a random relabelling of the factor gives an affected-rate difference at least as large
+    as the observed one (two-sided permutation test)."""
+    def diff(fac):
+        a = [f for f, x in zip(flags, fac) if x]
+        b = [f for f, x in zip(flags, fac) if not x]
+        return (sum(a) / len(a) if a else 0) - (sum(b) / len(b) if b else 0)
+    obs = abs(diff(factor))
+    fac = list(factor)
+    hits = 0
+    for _ in range(n):
+        rnd.shuffle(fac)
+        hits += abs(diff(fac)) >= obs - 1e-12
+    return (hits + 1) / (n + 1)
+
+
+def aggregate(recs):
+    """Rates over many drags (each recording's flicker.json): per drag kind and symptom the share of drags
+    affected, the share of frames and of display time affected and the longest burst; whether affected
+    frames cluster with a factor (the window size's acceleration and speed, a turn of the drag, the
+    drag's first frames, a slow or late live frame, the pointer's acceleration, a frame whose size
+    differs from the size the app last drew for), each with a permutation test; and the number of drags
+    N of a kind that a fix must show without an affected frame, so that the baseline's rate would have
+    shown in them with 99 % probability (from the lower 95 % bound of the baseline's per-drag share)."""
+    import random
+    data = []
+    for rec in recs:
+        f = os.path.join(rec, "flicker.json")
+        if os.path.exists(f):
+            d = json.load(open(f))
+            data.append((drag_kind(rec), d["summary"], [r for r in d["rows"] if "dx" in r]))
+    out = {"drags": len(data), "kinds": {}, "factors": {}}
+    hz = next((s["display"]["refresh_hz"] for _, s, _ in data if s.get("display")), 60) or 60
+    for kind in sorted({k for k, _, _ in data}):
+        ds = [(s, rows) for k, s, rows in data if k == kind]
+        row = {"drags": len(ds)}
+        for sym in SYMPTOMS + ("any",):
+            hit = lambda r: (sym in r["affected"]) if sym != "any" else bool(r["affected"])
+            nd = sum(any(hit(r) for r in rows) for _, rows in ds)
+            nf = sum(len(rows) for _, rows in ds)
+            af = sum(hit(r) for _, rows in ds for r in rows)
+            tot = aff = 0.0
+            burst_ms = 0.0
+            for _, rows in ds:
+                cur = 0.0
+                for a, b in zip(rows, rows[1:] + [None]):
+                    dt = (b["t"] - a["t"]) if b else 1 / hz
+                    tot += dt
+                    if hit(a):
+                        aff += dt
+                        cur += dt
+                        burst_ms = max(burst_ms, cur * 1000)
+                    else:
+                        cur = 0.0
+            low = wilson_low(nd, len(ds))
+            n_pass = math.ceil(math.log(0.01) / math.log(1 - low)) if 0 < low < 1 else (1 if low >= 1 else None)
+            row[sym] = {"drags_affected": nd, "drag_share": round(nd / len(ds), 3),
+                        "frame_share": round(af / max(1, nf), 3), "time_share": round(aff / max(1e-9, tot), 3),
+                        "longest_burst_frames": max(runs([hit(r) for r in rows]) for _, rows in ds),
+                        "longest_burst_ms": round(burst_ms, 1), "pass_bar_drags": n_pass}
+        out["kinds"][kind] = row
+    # the factors, over every frame of every drag
+    allrows = [r for _, _, rows in data for r in rows]
+    flags = [bool(r["affected"]) for r in allrows]
+    def quart(vals):
+        v = sorted(vals)
+        return v[int(0.75 * (len(v) - 1))] if v else 0
+    acc = [abs(r.get("dsize2", 0)) for r in allrows]
+    spd = [abs(r.get("dsize", 0)) for r in allrows]
+    pacc = []
+    for _, _, rows in data:
+        prev = None
+        for k, r in enumerate(rows):
+            p0 = rows[k - 1].get("pointer") if k else None
+            p1 = r.get("pointer")
+            v = math.dist(p0, p1) / max(1e-6, r["t"] - rows[k - 1]["t"]) if (p0 and p1 and k) else 0
+            pacc.append(abs(v - prev) if prev is not None else 0)
+            prev = v
+    qa, qs, qp = quart(acc), quart(spd), quart(pacc)
+    starts = []
+    for _, _, rows in data:
+        moving = [k for k, r in enumerate(rows) if r.get("dsize")]
+        k0 = moving[0] if moving else 0
+        starts += [k0 <= k < k0 + 10 for k in range(len(rows))]
+    refresh = 1000 / hz
+    factors = {
+        "size acceleration in the top quarter": [a > qa and a > 0 for a in acc],
+        "size speed in the top quarter": [x > qs and x > 0 for x in spd],
+        "the drag turns within 2 frames": [bool(r.get("turn")) for r in allrows],
+        "the drag's first 10 moving frames": starts,
+        "the live frame took over one refresh": [(r.get("live_ms") or 0) > refresh for r in allrows],
+        "the live frame came over 1.5 refreshes after the one before": [(r.get("live_gap_ms") or 0) > 1.5 * refresh for r in allrows],
+        "pointer acceleration in the top quarter": [x > qp and x > 0 for x in pacc],
+        "the window's size is not the size the app last drew for": ["drawn_vs_window" in r for r in allrows],
+    }
+    rnd = random.Random(7)
+    for name, fac in factors.items():
+        a = [f for f, x in zip(flags, fac) if x]
+        b = [f for f, x in zip(flags, fac) if not x]
+        out["factors"][name] = {"frames_with": len(a), "affected_with": round(sum(a) / len(a), 3) if a else None,
+                                "affected_without": round(sum(b) / len(b), 3) if b else None,
+                                "p": round(perm_p(flags, fac, rnd), 4) if a and b else None}
+    return out
+
+
+def print_aggregate(a):
+    """The aggregate as text tables."""
+    print(f"{a['drags']} drags")
+    print("kind        symptom  drags affected  frame share  time share  longest burst  pass bar N")
+    for kind, row in a["kinds"].items():
+        for sym in SYMPTOMS + ("any",):
+            x = row[sym]
+            print(f"{kind:11} {sym:8} {x['drags_affected']:>3}/{row['drags']:<3} ({100 * x['drag_share']:3.0f} %)"
+                  f"  {100 * x['frame_share']:9.0f} %  {100 * x['time_share']:8.0f} %"
+                  f"  {x['longest_burst_frames']:4} fr {x['longest_burst_ms']:6.0f} ms  {x['pass_bar_drags']}")
+    print("factor                                                        frames  affected with / without  p")
+    for name, f in a["factors"].items():
+        print(f"{name:61} {f['frames_with']:6}  {f['affected_with']} / {f['affected_without']}  {f['p']}")
 
 
 # ---------------------------------------------------------------- the self-test
@@ -637,6 +868,18 @@ def main(argv):
     """The command line (see the module docstring)."""
     if argv[:1] == ["--self-test"]:
         return self_test()
+    if argv[:1] == ["--aggregate"]:
+        recs = [a for a in argv[1:] if not a.startswith("--")]
+        configs = {json.dumps(display_of(r.rstrip("/")), sort_keys=True) for r in recs}
+        if len(configs) > 1 and "--mixed-displays" not in argv:
+            print("flicker_measure: these recordings were taken on different display configurations; "
+                  "aggregate them apart, or pass --mixed-displays")
+            return 2
+        a = aggregate([r.rstrip("/") for r in recs])
+        print(json.dumps(a, indent=1) if "--json" in argv else "", end="")
+        if "--json" not in argv:
+            print_aggregate(a)
+        return 0
     sheet = "--sheet" in argv
     as_json = "--json" in argv
     recs = [a for a in argv if not a.startswith("--")]

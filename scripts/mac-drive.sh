@@ -38,11 +38,14 @@
 #   menus                     the IDEiL process's menu bar item names, one per line
 #   axsize <w> <h>            set the IDEiL window's size (points) through Accessibility
 #   axmove <x> <y>            set the IDEiL window's top-left corner (screen points) through Accessibility
-#   edgedrag <zone> <pt/s> <dx> <dy> [<dx> <dy> ...]
+#   edgedrag <zone> <profile> <dx> <dy> [<dx> <dy> ...]
 #                             a real resize drag: a left press 2 points inside the window's zone
 #                             (l r t b tl tr bl br: an edge or a corner, AppKit's resize margin),
 #                             dragged through the waypoints (offsets from the press, points) at the
-#                             speed, one event every IDEIL_DRIVE_STEP_MS (default 8) ms, released at
+#                             profile's speed (N points a second, ramp/A/B, step/A/B, stopgo/V/MS,
+#                             sine/M/A/HZ, human/SEED/M: scripts/mac-drive.js speedFn), one event
+#                             every IDEIL_DRIVE_STEP_MS (default 8) ms (IDEIL_DRIVE_LOG=<file>: each
+#                             event's time and commanded point written there), released at
 #                             the last one; only under the GUI lock (scripts/gui-lock.sh run), after
 #                             2 s without any mouse or keyboard use, only while the pinned pid is
 #                             frontmost and its window is the topmost one at the press, at most 10 s,
@@ -264,7 +267,7 @@ ED_RUNNING=0; ED_X=0; ED_Y=0; ED_OUT=""  # edgedrag's state for its EXIT trap
 # 15 s) and posts the release at the press when the helper was killed or this shell interrupted while
 # it ran (ED_RUNNING; globals, since the EXIT trap runs after the function returned).
 edgedrag() {
-  [ $# -ge 4 ] && [ $(( ($# - 2) % 2 )) -eq 0 ] || die "usage: edgedrag <zone> <pt/s> <dx> <dy> [<dx> <dy> ...]"
+  [ $# -ge 4 ] && [ $(( ($# - 2) % 2 )) -eq 0 ] || die "usage: edgedrag <zone> <profile> <dx> <dy> [<dx> <dy> ...]"
   under_lock || die "REFUSED: edgedrag runs only under the GUI lock (bash scripts/gui-lock.sh run ...)"
   local z=$1 speed=$2; shift 2
   need_pid
@@ -272,7 +275,7 @@ edgedrag() {
   if [ "${IDEIL_DRIVE_DRYRUN:-}" = 1 ]; then read -r fx fy fw fh <<<"${IDEIL_DRIVE_DRYFRAME:-100 100 800 600}"
   else read -r id fx fy fw fh < <(window); fi
   read -r px py < <(zone_point "$z" "${fx%.*}" "${fy%.*}" "${fw%.*}" "${fh%.*}") || die "REFUSED: zone '$z' (l r t b tl tr bl br)"
-  [[ "$speed" =~ ^[0-9]+$ ]] || die "REFUSED: speed '$speed' is not whole points a second"
+  [[ "$speed" =~ ^[a-z]*(/?[0-9]+)+$ ]] || die "REFUSED: speed profile '$speed' (N, ramp/A/B, step/A/B, stopgo/V/MS, sine/M/A/HZ, human/SEED/M)"
   local pts=()
   while [ $# -ge 2 ]; do
     [[ "$1" =~ ^-?[0-9]+$ && "$2" =~ ^-?[0-9]+$ ]] || die "REFUSED: waypoint '$1 $2' is not whole points"
@@ -302,7 +305,7 @@ edgedrag() {
   [ "$rc" = 0 ] || exit "$rc"
 }
 
-cmd="${1:-}"; [ -n "$cmd" ] || { sed -n '4,58p' "$0"; exit 2; }
+cmd="${1:-}"; [ -n "$cmd" ] || { sed -n '4,61p' "$0"; exit 2; }
 shift
 case "$cmd" in
   pid) need_pid; echo "$pid" ;;
@@ -418,7 +421,12 @@ case "$cmd" in
       || { echo "FAIL: an interrupted edgedrag was not released: $o"; fails=$((fails+1)); }
     want_no bash "$0" edgedrag xx 400 10 10; want_no bash "$0" edgedrag br 400 2000 0
     want_no bash "$0" edgedrag br 10 -300 0; want_no bash "$0" edgedrag br 0 -30 0
-    want_no bash "$0" edgedrag br 400 1.5x 0
+    want_no bash "$0" edgedrag br 400 1.5x 0; want_no bash "$0" edgedrag br warp/9 100 0
+    for prof in ramp/100/1500 step/300/1500 stopgo/600/100 sine/800/600/2 human/7/800; do
+      want_ok bash -c "bash '$0' edgedrag br $prof 300 200 0 0 | tail -1"
+    done
+    a="$(bash "$0" edgedrag br human/7/800 300 0 2>&1 | md5)"; b="$(bash "$0" edgedrag br human/7/800 300 0 2>&1 | md5)"
+    [ "$a" = "$b" ] && echo "  human/7/800 is the same path twice" || { echo "FAIL: a seeded profile differs between runs"; fails=$((fails+1)); }
     rm -rf "$lk"; unset IDEIL_GUI_LOCK_DIR IDEIL_GUI_LOCK_TOKEN
     [ $fails -eq 0 ] && echo "selftest: PASS" || { echo "selftest: FAIL ($fails)"; exit 1; } ;;
   *) die "unknown command $cmd (run without arguments for help)" ;;

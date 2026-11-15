@@ -11,14 +11,18 @@
 #     <binary>    IDEiL's executable (dist/IDEiL.app/Contents/MacOS/IDEiL, .lake/build/bin/ideil-gui)
 #     <scenario>  lean (one Lean file, the side bar), split (two editor groups), panel (the panel
 #                 open), web (a web tab: Help > Documentation), full (split, panel and the side bar)
-#     <drag>      name:zone:speed:dx,dy[,dx,dy...] (zone l r t b tl tr bl br; speed in points a
-#                 second; offsets from the press); default: right, bottom and bottom-right corner,
-#                 each slow (300) and fast (1500), out and back
+#     <drag>      name:zone:profile:dx,dy[,dx,dy...] (zone l r t b tl tr bl br; profile as
+#                 mac-drive.sh edgedrag takes it: N points a second, ramp/A/B, step/A/B, stopgo/V/MS,
+#                 sine/M/A/HZ, human/SEED/M; offsets from the press); default: right, bottom and
+#                 bottom-right corner, each slow (300) and fast (1500), out and back. Each attempt
+#                 records afresh: a drag refused (the owner's hand, another app in front) is retried
+#                 after 3 s with a new recording, up to six times.
 # Per drag <out>/<scenario>/<name>/: wincap's frames and frames.json, drag.txt (the drag and the
-# driver's answer) and trace.txt (what the app wrote during the drag: its frame trace, IDEIL_GUI_TRACE=1
-# and IDEIL_GUI_LIVE_LOG=1, each live frame's window size, pane layout and timing on the clock wincap's
-# frame times use; and any other line); <out>/<scenario>/app.log. FLICKER_REPEAT=n runs every drag n
-# times (named <name>-01 ...), the kinds interleaved.
+# driver's answer), pointer.txt (each posted event's time and commanded point) and trace.txt (what
+# the app wrote during the drag: its frame trace, IDEIL_GUI_TRACE=1 and IDEIL_GUI_LIVE_LOG=1, each
+# live frame's window size, pane layout and timing on the clock wincap's frame times use; and any
+# other line); <out>/<scenario>/app.log. FLICKER_REPEAT=n runs every drag n times (named <name>-01
+# ...), the kinds interleaved.
 # The window is placed at FLICKER_AT="x y" (screen points, default 40 40) and sized to FLICKER_SIZE
 # before every drag; the displays (mac-drive.sh display) are kept in <out>/<scenario>/display.txt and
 # read again before every drag: a change stops the scenario, as do wincap's exit 5 (the display changed
@@ -32,7 +36,7 @@
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/crashpad-off.sh"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; root="$(cd "$here/../.." && pwd)"
-[ $# -ge 3 ] || { sed -n '4,30p' "$0"; exit 2; }
+[ $# -ge 3 ] || { sed -n '4,34p' "$0"; exit 2; }
 bin="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; out="$2"; scen="$3"; shift 3
 case "$scen" in lean|split|panel|web|full) ;; *) echo "flicker-run: unknown scenario $scen" >&2; exit 2 ;; esac
 if [ -z "${IDEIL_GUI_LOCK_TOKEN:-}" ]; then
@@ -101,22 +105,27 @@ for d in "${drags[@]}"; do
     [ "${o[i]}" -gt "$mr" ] && mr=${o[i]}; [ $((-o[i])) -gt "$ml" ] && ml=$((-o[i]))
     [ "${o[i+1]}" -gt "$mb" ] && mb=${o[i+1]}; [ $((-o[i+1])) -gt "$mt" ] && mt=$((-o[i+1]))
   done
-  len=$(python3 -I -c "import sys, math; o = list(map(int, sys.argv[1].split(','))); p = [(0, 0)] + list(zip(o[::2], o[1::2]))
-print(sum(math.dist(a, b) for a, b in zip(p, p[1:])))" "$offs")
-  dur=$(python3 -I -c "import sys; print(round(float(sys.argv[1]) / float(sys.argv[2]) + 1.4, 2))" "$len" "$speed")
+  # the drag's planned time, from the helper's own plan (a dry run posts nothing)
+  plan=$(IDEIL_DRIVE_DRYRUN=1 drive edgedrag "$zone" "$speed" "${o[@]}" 2>/dev/null | sed -n 's/^ok [0-9]* drags in \([0-9]*\) ms$/\1/p')
+  if [ -z "$plan" ]; then echo "flicker-run: $scen $name: the drag is refused ($speed)" >&2; res=1; continue; fi
+  dur=$(python3 -I -c "import sys; print(round(int(sys.argv[1]) / 1000 + 1.4, 2))" "$plan")
   l0=$(wc -l <"$dir/app.log")
-  "$cap" --pid "$pid" --out "$rec" --duration "$dur" --mode "${FLICKER_MODE:-display}" \
-    --margin "$((ml + 40)),$((mt + 40)),$((mr + 40)),$((mb + 40))" --ready "$tmp/ready" >"$rec/wincap.txt" 2>&1 &
-  cpid=$!
-  for _ in $(seq 1 100); do [ -f "$tmp/ready" ] && break; sleep 0.05; done; rm -f "$tmp/ready"
-  sleep 0.3
-  ok=0
+  ok=0; crc=0; tries=0
   for _ in 1 2 3 4 5 6; do  # the owner's input or another app in front: wait and retry, never fight
-    if drive edgedrag "$zone" "$speed" "${o[@]}" >"$rec/drag.out" 2>&1; then ok=1; break; fi
+    tries=$((tries + 1)); rm -f "$rec"/f*.png "$rec/frames.json" "$rec/pointer.txt"
+    "$cap" --pid "$pid" --out "$rec" --duration "$dur" --mode "${FLICKER_MODE:-display}" \
+      --margin "$((ml + 40)),$((mt + 40)),$((mr + 40)),$((mb + 40))" --ready "$tmp/ready" >"$rec/wincap.txt" 2>&1 &
+    cpid=$!
+    for _ in $(seq 1 100); do [ -f "$tmp/ready" ] && break; sleep 0.05; done; rm -f "$tmp/ready"
+    sleep 0.3
+    if IDEIL_DRIVE_LOG="$rec/pointer.txt" drive edgedrag "$zone" "$speed" "${o[@]}" >"$rec/drag.out" 2>&1; then
+      ok=1; wait "$cpid"; crc=$?; break
+    fi
+    kill "$cpid" 2>/dev/null; wait "$cpid" 2>/dev/null  # a refused drag: this recording is void
     grep -q REFUSED "$rec/drag.out" || break; sleep 3
   done
-  wait "$cpid"; crc=$?
-  { echo "drag $name scenario=$scen zone=$zone speed=$speed offsets=$offs size=${W}x$H ok=$ok"; cat "$rec/drag.out"; } >"$rec/drag.txt"
+  { echo "drag $name scenario=$scen zone=$zone speed=$speed offsets=$offs size=${W}x$H ok=$ok tries=$tries"
+    cat "$rec/drag.out"; } >"$rec/drag.txt"
   rm -f "$rec/drag.out"
   tail -n +$((l0 + 1)) "$dir/app.log" >"$rec/trace.txt"  # the frame trace and all else the app said
   echo "flicker-run: $scen $name: $(tail -1 "$rec/wincap.txt"); drag ok=$ok; live frames $(grep -c '^live ' "$rec/trace.txt")"
