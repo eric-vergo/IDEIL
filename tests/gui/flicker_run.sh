@@ -14,7 +14,13 @@
 #     <drag>      name:zone:profile:dx,dy[,dx,dy...] (zone l r t b tl tr bl br; profile as
 #                 mac-drive.sh edgedrag takes it: N points a second, ramp/A/B, step/A/B, stopgo/V/MS,
 #                 sine/M/A/HZ, human/SEED/M; offsets from the press); default: right, bottom and
-#                 bottom-right corner, each slow (300) and fast (1500), out and back. Each attempt
+#                 bottom-right corner, each slow (300) and fast (1500), out and back; with
+#                 FLICKER_EDGES=all also the left and top edges and the other three corners (the
+#                 window then placed at 600 400 unless FLICKER_AT says otherwise, so it can grow
+#                 there). name:zoom:in|out and name:fullscreen:in|out record Window > Zoom and View >
+#                 Enter / Exit Full Screen chosen in IDEiL's menu bar (`mac-drive.sh menu`, after the
+#                 same 2 s of rest edgedrag waits for): `in` from the placed window, `out` back to it
+#                 (the first, unrecorded, choice takes the window there). Each attempt
 #                 records afresh: a drag refused (the owner's hand, another app in front) is retried
 #                 after 3 s with a new recording, up to six times.
 # Per drag <out>/<scenario>/<name>/: wincap's frames and frames.json, drag.txt (the drag and the
@@ -36,7 +42,7 @@
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/crashpad-off.sh"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; root="$(cd "$here/../.." && pwd)"
-[ $# -ge 3 ] || { sed -n '4,34p' "$0"; exit 2; }
+[ $# -ge 3 ] || { sed -n '4,40p' "$0"; exit 2; }
 bin="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; out="$2"; scen="$3"; shift 3
 case "$scen" in lean|split|panel|web|full) ;; *) echo "flicker-run: unknown scenario $scen" >&2; exit 2 ;; esac
 if [ -z "${IDEIL_GUI_LOCK_TOKEN:-}" ]; then
@@ -47,6 +53,12 @@ cd "$root" || exit 2
 drags=("$@")
 [ ${#drags[@]} -gt 0 ] || drags=(r-slow:r:300:400,0,0,0 r-fast:r:1500:400,0,0,0 b-slow:b:300:0,250,0,0
   b-fast:b:1500:0,250,0,0 br-slow:br:300:400,250,0,0 br-fast:br:1500:400,250,0,0)
+if [ "${FLICKER_EDGES:-}" = all ] && [ $# = 0 ]; then
+  drags+=(l-slow:l:300:-400,0,0,0 l-fast:l:1500:-400,0,0,0 t-slow:t:300:0,-250,0,0 t-fast:t:1500:0,-250,0,0
+    tl-slow:tl:300:-400,-250,0,0 tl-fast:tl:1500:-400,-250,0,0 tr-slow:tr:300:400,-250,0,0
+    tr-fast:tr:1500:400,-250,0,0 bl-slow:bl:300:-400,250,0,0 bl-fast:bl:1500:-400,250,0,0)
+  : "${FLICKER_AT:=600 400}"
+fi
 # FLICKER_REPEAT=n: every drag n times (name-01 ... name-n), the kinds interleaved
 rep_n="${FLICKER_REPEAT:-1}"; all=()
 for ((k = 1; k <= rep_n; k++)); do
@@ -77,6 +89,15 @@ cleanup() { kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; rm -rf "$tmp"; }
 trap cleanup EXIT
 export IDEIL_PID=$pid
 drive() { bash scripts/mac-drive.sh "$@"; }  # the guarded driver, pinned to this instance
+# rested: succeed after 2 s without mouse or keyboard use (the owner's hands), as edgedrag requires
+rested() { [ "$(ioreg -c IOHIDSystem -d 4 | awk '/HIDIdleTime/ { print int($NF / 1000000); exit }')" -ge 2000 ]; }
+# menu_item <kind> <in|out>: the menu and item that zoom or toggle full screen, as `Menu<TAB>Item`
+menu_item() {
+  case "$1:$2" in
+    zoom:*) printf 'Window\tZoom' ;; fullscreen:in) printf 'View\tEnter Full Screen' ;;
+    fullscreen:out) printf 'View\tExit Full Screen' ;;
+  esac
+}
 for _ in $(seq 1 60); do drive window >/dev/null 2>&1 && break; sleep 0.5; done
 drive window >/dev/null || { echo "flicker-run: no window" >&2; exit 1; }
 read -r X Y <<<"${FLICKER_AT:-40 40}"
@@ -96,6 +117,38 @@ for d in "${drags[@]}"; do
   IFS=, read -r -a o <<<"$offs"
   rec="$dir/$name"; rm -rf "$rec"; mkdir -p "$rec"
   drive activate; drive axmove "$X" "$Y"; drive axsize "$W" "$H"; sleep 0.8
+  if [ "$zone" = zoom ] || [ "$zone" = fullscreen ]; then  # a menu choice, not a drag
+    IFS=$'\t' read -r mm mi <<<"$(menu_item "$zone" "$speed")"
+    [ -n "$mm" ] || { echo "flicker-run: $name: unknown $zone direction '$speed'" >&2; res=1; continue; }
+    if [ "$speed" = out ]; then  # to the zoomed (full-screen) window first, unrecorded
+      IFS=$'\t' read -r m0 i0 <<<"$(menu_item "$zone" in)"
+      drive menu "$m0" "$i0"; sleep 2.5
+    fi
+    l0=$(wc -l <"$dir/app.log"); ok=0; tries=0
+    for _ in 1 2 3 4 5 6; do
+      tries=$((tries + 1)); rm -f "$rec"/f*.png "$rec/frames.json"
+      rested || { sleep 3; continue; }
+      if [ "$speed" = in ]; then mg="$((X + 40)),$((Y + 40)),3000,2000"; else mg=40,40,40,40; fi
+      "$cap" --pid "$pid" --out "$rec" --duration 3 --mode "${FLICKER_MODE:-display}" --margin "$mg" \
+        --ready "$tmp/ready" >"$rec/wincap.txt" 2>&1 &
+      cpid=$!
+      for _ in $(seq 1 100); do [ -f "$tmp/ready" ] && break; sleep 0.05; done; rm -f "$tmp/ready"
+      sleep 0.3
+      drive menu "$mm" "$mi" >"$rec/drag.out" 2>&1 && ok=1
+      wait "$cpid"; crc=$?; break
+    done
+    { echo "drag $name scenario=$scen zone=$zone speed=$speed offsets= size=${W}x$H ok=$ok tries=$tries"
+      cat "$rec/drag.out" 2>/dev/null; } >"$rec/drag.txt"
+    rm -f "$rec/drag.out"
+    tail -n +$((l0 + 1)) "$dir/app.log" >"$rec/trace.txt"
+    echo "flicker-run: $scen $name: $(tail -1 "$rec/wincap.txt"); $mm > $mi ok=$ok; live frames $(grep -c '^live [0-9]' "$rec/trace.txt")"
+    [ "$ok" = 1 ] || res=1
+    if [ "$zone" = fullscreen ] && [ "$speed" = in ]; then
+      IFS=$'\t' read -r m0 i0 <<<"$(menu_item fullscreen out)"; drive menu "$m0" "$i0"; sleep 2.5
+    fi
+    [ "$zone" = zoom ] && [ "$speed" = in ] && { drive menu Window Zoom; sleep 1.5; }
+    sleep 2.2; continue
+  fi
   if [ "$(drive display)" != "$(cat "$dir/display.txt")" ]; then
     echo "flicker-run: the display configuration changed since the scenario started; stopping" >&2; res=1; break
   fi
@@ -106,7 +159,10 @@ for d in "${drags[@]}"; do
     [ "${o[i+1]}" -gt "$mb" ] && mb=${o[i+1]}; [ $((-o[i+1])) -gt "$mt" ] && mt=$((-o[i+1]))
   done
   # the drag's planned time, from the helper's own plan (a dry run posts nothing)
-  plan=$(IDEIL_DRIVE_DRYRUN=1 drive edgedrag "$zone" "$speed" "${o[@]}" 2>/dev/null | sed -n 's/^ok [0-9]* drags in \([0-9]*\) ms$/\1/p')
+  # (the dry run plans against the window's real frame: a left or top drag is bounded by the screen)
+  read -r _ wfx wfy wfw wfh < <(drive window)
+  plan=$(IDEIL_DRIVE_DRYFRAME="${wfx%.*} ${wfy%.*} ${wfw%.*} ${wfh%.*}" IDEIL_DRIVE_DRYRUN=1 \
+    drive edgedrag "$zone" "$speed" "${o[@]}" 2>/dev/null | sed -n 's/^ok [0-9]* drags in \([0-9]*\) ms$/\1/p')
   if [ -z "$plan" ]; then echo "flicker-run: $scen $name: the drag is refused ($speed)" >&2; res=1; continue; fi
   dur=$(python3 -I -c "import sys; print(round(int(sys.argv[1]) / 1000 + 1.4, 2))" "$plan")
   l0=$(wc -l <"$dir/app.log")

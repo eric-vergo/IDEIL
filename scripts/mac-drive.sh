@@ -273,7 +273,9 @@ edgedrag() {
   need_pid
   local id fx fy fw fh px py
   if [ "${IDEIL_DRIVE_DRYRUN:-}" = 1 ]; then read -r fx fy fw fh <<<"${IDEIL_DRIVE_DRYFRAME:-100 100 800 600}"
-  else read -r id fx fy fw fh < <(window); fi
+  else  # no on-screen window (minimised, hidden): refused before any arithmetic on its frame
+    local wl; wl="$(window 2>/dev/null)" || die "REFUSED: no on-screen window for pid $pid"
+    read -r id fx fy fw fh <<<"$wl"; fi
   read -r px py < <(zone_point "$z" "${fx%.*}" "${fy%.*}" "${fw%.*}" "${fh%.*}") || die "REFUSED: zone '$z' (l r t b tl tr bl br)"
   [[ "$speed" =~ ^[a-z]*(/?[0-9]+)+$ ]] || die "REFUSED: speed profile '$speed' (N, ramp/A/B, step/A/B, stopgo/V/MS, sine/M/A/HZ, human/SEED/M)"
   local pts=()
@@ -419,6 +421,11 @@ case "$cmd" in
     o="$(IDEIL_DRIVE_DRYSTOP=3 bash "$0" edgedrag r 400 200 0 2>&1)"
     printf '%s\n' "$o" | grep -A9 'type=6' | grep -q 'type=2' && echo "  stopped after 3 drags: released" \
       || { echo "FAIL: an interrupted edgedrag was not released: $o"; fails=$((fails+1)); }
+    # a process with no on-screen window (a minimised window): refused before anything is computed
+    o="$(IDEIL_DRIVE_DRYRUN=0 IDEIL_PID=$$ bash "$0" edgedrag r 400 100 0 2>&1)"
+    if printf '%s' "$o" | grep -q 'REFUSED: no on-screen window' && ! printf '%s' "$o" | grep -q 'syntax error'; then
+      echo "  refused as wanted: edgedrag without an on-screen window"
+    else echo "FAIL: edgedrag without an on-screen window: $o"; fails=$((fails+1)); fi
     want_no bash "$0" edgedrag xx 400 10 10; want_no bash "$0" edgedrag br 400 2000 0
     want_no bash "$0" edgedrag br 10 -300 0; want_no bash "$0" edgedrag br 0 -30 0
     want_no bash "$0" edgedrag br 400 1.5x 0; want_no bash "$0" edgedrag br warp/9 100 0

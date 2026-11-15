@@ -43,10 +43,19 @@ are refused together unless --mixed-displays is given (their figures are not com
     is cropped or has a strip at the far edges: the corner symptom.
 (e) content lost: fewer than half of the anchors inside the frame's window are found (an empty or
     half-drawn frame).
+(f) strip: a band at least STRIP_PT wide of near-black pixels along one of the window's edges (the
+    columns taken below the title row and above the status bar), wider than in the reference frame: a
+    part of the window that the frame on screen does not cover.
+(g) weight shift: every frame from the last size change on that has the final size, against the
+    recording's last frame (the ordinary frame of that size after the live layer was dropped): more
+    than WEIGHT_SHARE of the pixels differ by over WEIGHT_DIFF levels, spread over the window (text
+    drawn bolder or brighter, a colour converted differently); a caret's blink or a hover is one spot
+    and does not count. The summary keeps the largest difference over edge and over flat pixels.
 Every frame with at least one of these is affected; `affected` in the summary counts them. In the
-`web` scenario the horizontal edges inside the page (below the tab row) are WebKit's: its own process
-paints the page after the view took its new size, so their symptoms are counted apart (`web_paint`),
-and the status bar there is judged by the corner patches.
+`web` scenario the edges inside the page (horizontal ones below the tab row, vertical ones right of
+the page's left edge) are WebKit's: its own process paints the page after the view took its new size,
+so their symptoms are counted apart (`web_paint`); the web view's outer frame counts as any pane
+edge, and the status bar there is judged by the corner patches.
 
 Writes <rec>/flicker.json (the summary and every frame's figures) and with --sheet <rec>/sheet.png (a
 timeline of the three measures and the worst frames, each with its neighbours); prints one summary
@@ -76,6 +85,11 @@ RX, RY = 36, 24          # search radius
 JUMP_PX = 1.0            # the pass bar: no text movement over 1 point between frames
 STRETCH_PX = 1.0         # a scale that moves a field's ends apart by 1 point or more is a stretch
 BLUR, SHARP = 0.92, 0.97
+STRIP_PT = 2             # a band of near-black pixels at least this wide along a window edge is a strip
+DARK = 8                 # near-black: every channel below this (the dark themes' darkest colour is ~17)
+WEIGHT_DIFF = 4          # a pixel differs when a channel moved by more than this many levels of 255
+WEIGHT_SHARE = 0.003     # weight shift: more than this share of the window's pixels differ ...
+WEIGHT_TILES = 0.5       # ... spread over at least this share of the tiles that hold any detail
 
 
 def window_box(rgb):
@@ -91,13 +105,16 @@ def window_box(rgb):
     return int(cols[0]), int(rows[0]), int(cols[-1]) + 1, int(rows[-1]) + 1
 
 
-def load(path, k=1):
+def load(path, k=1, rgb=None):
     """A frame in points: (grey levels as float32, the window's rectangle). With a backing scale k > 1
     the window and a margin of whole points around it are cut out at the window's exact pixel
     rectangle and reduced by k (box filter), so the rectangle's corner stays exact and every length
-    the measure uses is in points on any display."""
+    the measure uses is in points on any display. Given a list `rgb`, the window's own pixels at full
+    resolution (RGB, int16; None without a window) are appended to it."""
     rgba = np.asarray(Image.open(path).convert("RGBA"))
     b = window_box(rgba)
+    if rgb is not None:
+        rgb.append(rgba[b[1]:b[3], b[0]:b[2], :3].astype(np.int16) if b else None)
     if k == 1 or b is None:
         return rgba[..., :3].astype(np.float32).mean(2), b
     H, W = rgba.shape[:2]
@@ -109,6 +126,56 @@ def load(path, k=1):
     w, h = (x1 - x0) // k, (y1 - y0) // k
     g = np.asarray(crop.resize((w, h), Image.BOX)).astype(np.float32)
     return g, (ml, mt, ml + (b[2] - b[0]) // k, mt + (b[3] - b[1]) // k)
+
+
+def strip_widths(win, k):
+    """The near-black bands along the window's edges, in points per side (`left`, `right`, `top`,
+    `bottom`): the run of columns (rows) from that edge in which nine pixels in ten are near-black, the
+    columns taken below the title row and above the status bar. A part of the window the frame on
+    screen does not cover (content drawn for a smaller size, a surface not yet drawn) shows as such a
+    band; no theme draws one."""
+    dark = win.max(2) < DARK
+    H, W = dark.shape
+    cols = dark[min(40 * k, H // 3):max(H - 30 * k, H // 2), :].mean(0) >= 0.9
+    rows = dark.mean(1) >= 0.9
+
+    def run(flags):
+        """The length of the run of true values at the start."""
+        n = 0
+        for f in flags:
+            if not f:
+                break
+            n += 1
+        return n
+    return {"left": run(cols) // k, "right": run(cols[::-1]) // k,
+            "top": run(rows) // k, "bottom": run(rows[::-1]) // k}
+
+
+def weight_of(win, final, tiles=6):
+    """How a frame differs from the ordinary frame of the same size shown after the drag: the share of
+    the window's pixels with a channel more than WEIGHT_DIFF levels away, the share of the detailed
+    tiles (a tiles x tiles grid; a tile holds detail when an edge, a step of over 24 levels between
+    neighbours, lies in it) with more than 0.5 % such pixels, the mean difference over edge pixels and
+    over flat ones, and the mean shift of the mid-tones (48..127). Text drawn bolder or a colour
+    conversion moves pixels everywhere; a caret's blink or a hover changes one spot."""
+    d = np.abs(win - final).max(2)
+    g = final.max(2)
+    edge = np.zeros(g.shape, bool)
+    edge[:, 1:] |= np.abs(np.diff(g, axis=1)) > 24
+    edge[1:, :] |= np.abs(np.diff(g, axis=0)) > 24
+    H, W = d.shape
+    hot = detailed = 0
+    for ty in range(tiles):
+        for tx in range(tiles):
+            sl = (slice(ty * H // tiles, (ty + 1) * H // tiles), slice(tx * W // tiles, (tx + 1) * W // tiles))
+            if edge[sl].any():
+                detailed += 1
+                hot += (d[sl] > WEIGHT_DIFF).mean() > 0.005
+    mid = (g >= 48) & (g < 128)
+    return {"share": round(float((d > WEIGHT_DIFF).mean()), 5), "tiles": round(hot / max(1, detailed), 3),
+            "edge_diff": round(float(d[edge].mean()) if edge.any() else 0.0, 2),
+            "flat_diff": round(float(d[~edge].mean()) if (~edge).any() else 0.0, 2),
+            "midtone_shift": round(float((win.max(2)[mid] - g[mid]).mean()) if mid.any() else 0.0, 2)}
 
 
 def display_of(rec):
@@ -322,7 +389,9 @@ def measure(rec, sheet=False):
     # the reference: the recording's first frame, at rest (the frames just before the first size change
     # may already show the next size's surface: it changes at the press)
     ri = 0
-    ref, rbox = load(os.path.join(rec, frames[ri]["file"]), k)
+    refrgb = []
+    ref, rbox = load(os.path.join(rec, frames[ri]["file"]), k, refrgb)
+    strip_ref = strip_widths(refrgb[0], k) if refrgb[0] is not None else {}
     rw, rh = rbox[2] - rbox[0], rbox[3] - rbox[1]
     lay0 = trace.get((rw, rh))
     # the anchor field: the first editor group's text, below the tab row, above the panel
@@ -382,7 +451,8 @@ def measure(rec, sheet=False):
     rows = []
     lo, hi = max(0, first - 4), min(len(frames), last + 6)
     for i in range(lo, hi):
-        g, box = load(os.path.join(rec, frames[i]["file"]), k)
+        rgbl = []
+        g, box = load(os.path.join(rec, frames[i]["file"]), k, rgbl)
         w, h = box[2] - box[0], box[3] - box[1]
         lay = trace.get((w, h))
         pts = []
@@ -400,6 +470,9 @@ def measure(rec, sheet=False):
         # content lost: fewer than half of the anchors that lie inside this frame's window are found
         inside = sum(1 for x, y in anchors if x + PW < w - 2 and y + PH < h - 2)
         row["lost"] = bool(inside >= 6 and len(pts) < 0.5 * inside)
+        # a strip: a near-black band along an edge, wider than in the reference frame
+        sw = strip_widths(rgbl[0], k)
+        row["strip"] = {side: v for side, v in sw.items() if v >= STRIP_PT and v > strip_ref.get(side, 0) + 1}
         row["corners"] = []
         for name, x, y in corners:
             at = (x, h - (rh - y)) if name == "bottom-left" else (w - (rw - x), y)
@@ -444,7 +517,9 @@ def measure(rec, sheet=False):
         r["sharp"] = round(r["sharp_raw"] / sharp_ref, 3) if sharp_ref and "sharp_raw" in r else None
         r.pop("sharp_raw", None)
     annotate(rows, idx, rec)
-    summary = summarise(rows, frames, sizes, first, last, scen)
+    page_x0 = lay0["edx"] + 12 if (lay0 and scen == "web") else None
+    summary = summarise(rows, frames, sizes, first, last, scen, page_x0)
+    weigh_tail(rec, frames, rows, last, summary)
     summary.update({"corner_patches": len(corners), "rec": rec, "display": disp, "units": "points", "frames": len(frames), "anchors": len(anchors), "scenario": scen,
                     "anchor_fields": {n: [a for a in anchors if field_of[a] == n].__len__() for n, _ in fields},
                     "edges_ref": edges, "reference_frame": frames[ri]["i"], "trace_sizes": len(trace)})
@@ -455,6 +530,48 @@ def measure(rec, sheet=False):
     if sheet:
         draw_sheet(rec, frames, rows, summary, anchors, k)
     return summary
+
+
+def weigh_tail(rec, frames, rows, last, summary):
+    """The weight-shift symptom: every frame from the last size change on that has the final size is
+    compared with the recording's last frame, the ordinary frame of that size (the live layer dropped,
+    the GL surface presenting): the frame a live resize left on screen must look exactly like it (no
+    bolder or brighter text, no shifted colour). One that differs over WEIGHT_SHARE of its pixels,
+    spread over WEIGHT_TILES of the detailed tiles, is affected (`weight`); a frame after the measured
+    range gets a row of its own. Adds `weight` to the summary (with the worst frame's figures and the
+    largest edge and flat differences of all compared frames) and to `affected_frames`."""
+    final = []
+    load(os.path.join(rec, frames[-1]["file"]), 1, final)
+    final = final[0]
+    by_i = {r["i"]: r for r in rows}
+    hits, worst, compared = [], None, []
+    if final is not None:
+        for j in range(last, len(frames) - 1):
+            win = []
+            load(os.path.join(rec, frames[j]["file"]), 1, win)
+            if win[0] is None or win[0].shape != final.shape:
+                continue
+            wf = weight_of(win[0], final)
+            compared.append(wf)
+            if wf["share"] > WEIGHT_SHARE and wf["tiles"] >= WEIGHT_TILES:
+                i = frames[j]["i"]
+                hits.append(i)
+                worst = wf if worst is None or wf["share"] > worst["share"] else worst
+                r = by_i.get(i)
+                if r is None:
+                    r = {"i": i, "t": round(frames[j]["t"], 4), "size": summary.get("final_size"),
+                         "tail": True, "affected": []}
+                    rows.append(r)
+                    by_i[i] = r
+                    summary["affected_frames"] += 1
+                elif not r["affected"]:
+                    summary["affected_frames"] += 1
+                r["weight"] = wf
+                r["affected"] = sorted(set(r["affected"]) | {"weight"})
+    summary["weight"] = {"frames": len(hits), "list": hits[:12], "worst": worst, "compared": len(compared),
+                         "max_edge_diff": max([c["edge_diff"] for c in compared] or [0]),
+                         "max_flat_diff": max([c["flat_diff"] for c in compared] or [0]),
+                         "reproduced": bool(hits)}
 
 
 def scenario(rec):
@@ -519,12 +636,15 @@ def annotate(rows, idx, rec):
         r["turn"] = any(sign(x) != sign(near[0]) for x in near)
 
 
-def summarise(rows, frames, sizes, first, last, scen=None):
+def summarise(rows, frames, sizes, first, last, scen=None, page_x0=None):
     """The symptoms over the drag's frames: jumps and reversals of the text, stretched frames and
-    blur-then-sharpen, pane-edge deviations and reversals, corner chrome off its corner, content lost;
-    each with its worst frames. In the `web` scenario a horizontal edge below the tab row is inside the
-    page, which WebKit's own process paints after the view has its new size: its symptoms are counted
-    apart (`web_paint`), not as affected frames; the status bar there is judged by the corner patches."""
+    blur-then-sharpen, pane-edge deviations and reversals, corner chrome off its corner, content lost,
+    a near-black strip along an edge; each with its worst frames. In the `web` scenario an edge inside
+    the page (a horizontal one below the tab row, a vertical one right of `page_x0`, the page's left
+    edge less 12 points) is WebKit's, whose own process paints the page after the view has its new
+    size: its symptoms are counted apart (`web_paint`), not as affected frames; the web view's outer
+    frame (the side bar's edge at its left, the tab row above it) is counted as any pane edge, and the
+    status bar there is judged by the corner patches."""
     t_by_i = {f["i"]: f["t"] for f in frames}
     # the drag's phase per frame: growing (+1) or shrinking (-1), from the window's area
     area = {r["i"]: r["size"][0] * r["size"][1] for r in rows}
@@ -590,7 +710,8 @@ def summarise(rows, frames, sizes, first, last, scen=None):
         by_i[j[0]]["affected"].append("jump")
     for st_ in stretched:
         by_i[st_[0]]["affected"].append("stretch")
-    in_page = (lambda e: scen == "web" and e[1] == "h" and e[2] > 90)
+    in_page = (lambda e: scen == "web" and ((e[1] == "h" and e[2] > 90) or
+                                            (e[1] == "v" and page_x0 is not None and e[2] > page_x0)))
     web_paint = sorted({e[0] for e in edge_dev + edge_revs if in_page(e)})
     edge_dev = [e for e in edge_dev if not in_page(e)]
     edge_revs = [e for e in edge_revs if not in_page(e)]
@@ -600,10 +721,13 @@ def summarise(rows, frames, sizes, first, last, scen=None):
     corner_off = [(r["i"], c["at"], c["dx"], c["dy"], c["score"]) for r in rows for c in r.get("corners", [])
                   if c["off"]]
     lost = [r["i"] for r in rows if r.get("lost")]
+    strips = [(r["i"], r["strip"]) for r in rows if r.get("strip")]
     for c in corner_off:
         by_i[c[0]]["affected"].append("corner")
     for i in lost:
         by_i[i]["affected"].append("lost")
+    for i, _ in strips:
+        by_i[i]["affected"].append("strip")
     for r in rows:
         r["affected"] = sorted(set(r["affected"]))
         if r.get("app_drew") and r["app_drew"] != r["size"]:
@@ -631,6 +755,8 @@ def summarise(rows, frames, sizes, first, last, scen=None):
         "corners": {"off_frames": len({c[0] for c in corner_off}), "off": corner_off[:12],
                     "reproduced": bool(corner_off)},
         "lost": {"frames": len(lost), "list": lost[:12], "reproduced": bool(lost)},
+        "strip": {"frames": len(strips), "list": strips[:12], "reproduced": bool(strips)},
+        "final_size": rows[-1]["size"] if rows else None,
         "web_paint": {"frames": len(web_paint), "list": web_paint[:12]},
         "affected_frames": sum(1 for r in rows if r["affected"]),
     }
@@ -706,13 +832,16 @@ def headline(s):
             f"{c['blur_then_sharpen']}; pane edges off {p['deviating_frames']} frames (max {p['max_dev_pt']} pt), "
             f"{p['reversals']} reversals; corners off {s['corners']['off_frames']} frames "
             f"({s.get('corner_patches', 0)} patches); content lost {s['lost']['frames']} frames; "
+            f"strip {s.get('strip', {}).get('frames', 0)} frames; weight shift {s.get('weight', {}).get('frames', 0)} "
+            f"frames (edge diff max {s.get('weight', {}).get('max_edge_diff', 0)}, flat "
+            f"{s.get('weight', {}).get('max_flat_diff', 0)}); "
             f"web page painting {s.get('web_paint', {}).get('frames', 0)} frames (apart); "
             f"affected {s['affected_frames']}")
 
 
 # ---------------------------------------------------------------- many drags
 
-SYMPTOMS = ("jump", "stretch", "pane", "corner", "lost")
+SYMPTOMS = ("jump", "stretch", "pane", "corner", "lost", "strip", "weight")
 
 
 def drag_kind(rec):
@@ -770,7 +899,9 @@ def aggregate(recs):
         f = os.path.join(rec, "flicker.json")
         if os.path.exists(f):
             d = json.load(open(f))
-            data.append((drag_kind(rec), d["summary"], [r for r in d["rows"] if "dx" in r]))
+            # every measured frame, also one with no anchor fit (an empty or black frame) and a frame
+            # after the drag that the weight check flagged
+            data.append((drag_kind(rec), d["summary"], sorted(d["rows"], key=lambda r: r["i"])))
     out = {"drags": len(data), "kinds": {}, "factors": {}, "lags": {}}
     hz = next((s["display"]["refresh_hz"] for _, s, _ in data if s.get("display")), 60) or 60
     for kind in sorted({k for k, _, _ in data}):
@@ -786,7 +917,7 @@ def aggregate(recs):
             for _, rows in ds:
                 cur = 0.0
                 for a, b in zip(rows, rows[1:] + [None]):
-                    dt = (b["t"] - a["t"]) if b else 1 / hz
+                    dt = min(b["t"] - a["t"], 2 / hz) if b else 1 / hz
                     tot += dt
                     if hit(a):
                         aff += dt
@@ -796,7 +927,8 @@ def aggregate(recs):
                         cur = 0.0
             low = wilson_low(nd, len(ds))
             n_pass = math.ceil(math.log(0.01) / math.log(1 - low)) if 0 < low < 1 else (1 if low >= 1 else None)
-            row[sym] = {"drags_affected": nd, "drag_share": round(nd / len(ds), 3),
+            row[sym] = {"drags_affected": nd, "drag_share": round(nd / len(ds), 3), "frames_affected": af,
+                        "frames": nf,
                         "frame_share": round(af / max(1, nf), 3), "time_share": round(aff / max(1e-9, tot), 3),
                         "longest_burst_frames": max(runs([hit(r) for r in rows]) for _, rows in ds),
                         "longest_burst_ms": round(burst_ms, 1), "pass_bar_drags": n_pass}
@@ -872,9 +1004,10 @@ def print_aggregate(a):
 
 # ---------------------------------------------------------------- the self-test
 
-def synth_frame(w, h, text_dx=0, text_dy=0, side=200):
+def synth_frame(w, h, text_dx=0, text_dy=0, side=200, page_line=None):
     """A synthetic window w x h on a magenta canvas: a side bar of the given width with its edge, a
-    tab row, lines of code-like text (at a fixed x, as the editor's text) and a status bar."""
+    tab row, lines of code-like text (at a fixed x, as the editor's text) and a status bar; with
+    `page_line` a vertical rule at that x, as a web page draws inside itself."""
     rnd = __import__("random").Random(7)
     font = ImageFont.load_default()
     win = Image.new("RGB", (w, h), (30, 30, 32))
@@ -887,6 +1020,8 @@ def synth_frame(w, h, text_dx=0, text_dy=0, side=200):
         s = "".join(rnd.choice("abcdefghijklmnop qrstuvw:=()[]{}") for _ in range(rnd.randint(20, 60)))
         d.text((240 + text_dx, 44 + 18 * k + text_dy), s, fill=(210, 210, 200), font=font)
         d.text((14, 44 + 18 * k), s[:14], fill=(190, 190, 190), font=font)
+    if page_line is not None:
+        d.line([(page_line, 40), (page_line, h - 30)], fill=(150, 150, 150), width=1)
     d.text((w - 76, 8), "[=] [|] [x]", fill=(220, 220, 220), font=font)
     d.rectangle([0, h - 22, w, h], fill=(0, 110, 190))
     d.text((10, h - 17), "IDEiL  (x) 0  /!\\ 0  Demo", fill=(240, 240, 240), font=font)
@@ -900,15 +1035,33 @@ def synth_rec(folder, fault=None, k=None, scale=1):
     planted fault at frame number k: 'jump' (the text 3 points right and 2 down), 'stretch' (the next
     size's frame shown at this size), 'pane' (the side bar edge 4 points out), 'crop' (the next size's
     frame shown at this size pinned to the top-left, its right part cut off) or 'lost' (an empty
-    window); a trace.txt with the
-    honest layout of every size; with scale 2 the frames are stored at twice the size, as a Retina
-    display records them, with a display_config saying so."""
+    window), 'black' (a black window), 'strip' (the right 30 % of the window below the title row and
+    above the status bar black), 'weight' (frame k, at the final size after the drag, with its
+    mid-tones 14 levels brighter) or 'webline' (a web page's vertical rule inside the page 4 points
+    off at frame k; the recording's scenario is `web`); a trace.txt with the honest layout of every
+    size; with scale 2 the frames are stored at twice the size, as a Retina display records them, with
+    a display_config saying so."""
     widths = [600] * 3 + list(range(608, 768, 8)) + list(range(752, 592, -8)) + [600] * 3
     h = 420
     os.makedirs(folder, exist_ok=True)
     rows, tr = [], []
+    line = 500 if fault == "webline" else None
     for n, w in enumerate(widths, 1):
-        if fault == "jump" and n == k:
+        if fault == "webline":
+            im = synth_frame(w, h, page_line=line + (4 if n == k else 0))
+        elif fault == "black" and n == k:
+            im = Image.new("RGB", (w + 240, h + 120), (255, 0, 255))
+            im.paste(Image.new("RGB", (w, h), (0, 0, 0)), (40, 40))
+        elif fault == "strip" and n == k:
+            im = synth_frame(w, h)
+            ImageDraw.Draw(im).rectangle([40 + int(0.7 * w), 40 + 30, 40 + w - 1, 40 + h - 23], fill=(0, 0, 0))
+        elif fault == "weight" and n == k:
+            a = np.asarray(synth_frame(w, h)).astype(np.int16)
+            g = a.max(2)
+            mid = (g >= 48) & (g < 128)
+            a[mid] = np.minimum(a[mid] + 14, 255)
+            im = Image.fromarray(a.astype(np.uint8))
+        elif fault == "jump" and n == k:
             im = synth_frame(w, h, text_dx=3, text_dy=2)
         elif fault == "stretch" and n == k:
             nxt = widths[n] if n < len(widths) else w
@@ -938,6 +1091,8 @@ def synth_rec(folder, fault=None, k=None, scale=1):
     json.dump({"mode": "display", "scale": scale, "display_config": cfg, "frames": rows},
               open(os.path.join(folder, "frames.json"), "w"))
     open(os.path.join(folder, "trace.txt"), "w").write("\n".join(tr) + "\n")
+    if fault == "webline":
+        open(os.path.join(folder, "drag.txt"), "w").write("drag synth scenario=web\n")
 
 
 def self_test():
@@ -946,7 +1101,9 @@ def self_test():
     with tempfile.TemporaryDirectory(prefix="ideil-flicker-selftest.") as tmp:
         cases = [("clean", None, None, 1), ("jump", "jump", 12, 1), ("stretch", "stretch", 15, 1),
                  ("pane", "pane", 18, 1), ("crop", "corner", 9, 1), ("lost", "lost", 14, 1),
-                 ("jump at a backing scale of 2", "jump", 12, 2)]
+                 ("black", "black", 16, 1), ("strip", "strip", 11, 1), ("weight", "weight", 45, 1),
+                 ("webline", "webline", 20, 1), ("jump at a backing scale of 2", "jump", 12, 2),
+                 ("strip at a backing scale of 2", "strip", 11, 2)]
         for name, fault, k, scale in cases:
             folder = os.path.join(tmp, name.replace(" ", "-"))
             synth_rec(folder, {"corner": "crop"}.get(fault, fault), k, scale)
@@ -955,22 +1112,35 @@ def self_test():
             got = {"jump": t["reproduced"] and t["reversals"] > 0,
                    "stretch": c["reproduced"] and c["blur_then_sharpen"] > 0,
                    "pane": p["reproduced"] and p["reversals"] > 0,
-                   "corner": s["corners"]["reproduced"], "lost": s["lost"]["reproduced"]}
+                   "corner": s["corners"]["reproduced"], "lost": s["lost"]["reproduced"],
+                   "strip": s["strip"]["reproduced"], "weight": s["weight"]["reproduced"]}
             at = {"jump": [j[0] for j in t["worst"]], "stretch": [w[0] for w in c["worst"]],
                   "pane": [d[0] for d in p["deviations"]] + [r[0] for r in p["reversal_list"]],
-                  "corner": [c[0] for c in s["corners"]["off"]], "lost": s["lost"]["list"]}
+                  "corner": [c[0] for c in s["corners"]["off"]], "lost": s["lost"]["list"],
+                  "strip": [x[0] for x in s["strip"]["list"]], "weight": s["weight"]["list"]}
+            # the aggregate counts every affected frame the summary counts, also one with no anchor fit
+            agg = aggregate([folder])["kinds"]
+            agg_hit = {sym: sum(v[sym]["drags_affected"] for v in agg.values()) for sym in SYMPTOMS}
+            agg_ok = sum(v["any"]["frames_affected"] for v in agg.values()) == s["affected_frames"]
             # a stretched frame also moves the text and the edges (that is what the user sees); a text
             # jump or a pane jitter alone must not be taken for anything else
             if fault is None:
                 ok = not any(got.values()) and s["corner_patches"] >= 2
             elif fault == "lost":  # an empty frame: nothing to follow, so only the loss is judged
                 ok = got[fault] and k in at[fault]
+            elif fault == "black":  # a black window: lost and a strip at every edge, both counted
+                ok = got["lost"] and got["strip"] and k in at["lost"] and agg_hit["lost"] and agg_hit["strip"]
+            elif fault == "webline":  # the page's own rule: painting apart, never a pane edge
+                ok = not any(got.values()) and bool({k, k + 1} & set(s["web_paint"]["list"]))
             elif fault == "stretch":
                 ok = got[fault] and k in at[fault]
             else:
                 ok = got[fault] and k in at[fault] and not any(v for f, v in got.items() if f != fault)
-            if scale != 1:  # the planted 3 points must read as 3 points, not 6 pixels
+            if scale != 1 and fault == "jump":  # the planted 3 points must read as 3 points, not 6 pixels
                 ok = ok and abs(t["max_jump_x_pt"] - 3) < 0.5 and s["display"]["scale"] == 2
+            if scale != 1 and fault == "strip":  # the planted band is measured in points
+                ok = ok and s["display"]["scale"] == 2
+            ok = ok and agg_ok
             print(f"self-test {name}: {'PASS' if ok else 'FAIL'}  {headline(s)}")
             bad += not ok
     print("flicker_measure self-test: " + ("PASS" if bad == 0 else f"FAIL ({bad})"))
