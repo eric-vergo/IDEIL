@@ -15,17 +15,24 @@
 #                 second; offsets from the press); default: right, bottom and bottom-right corner,
 #                 each slow (300) and fast (1500), out and back
 # Per drag <out>/<scenario>/<name>/: wincap's frames and frames.json, drag.txt (the drag and the
-# driver's answer) and trace.txt (the app's frame-trace lines of the drag, IDEIL_GUI_TRACE=1 and
-# IDEIL_GUI_LIVE_LOG=1: each live frame's window size and pane layout); <out>/<scenario>/app.log.
-# FLICKER_SIZE="w h" (default 1100 750), FLICKER_ENGINE=on (default off), FLICKER_MODE=window (default
-# display), FLICKER_LAYERDUMP=1 (the instance loads tests/tools/layerdump's probe, which writes
+# driver's answer) and trace.txt (what the app wrote during the drag: its frame trace, IDEIL_GUI_TRACE=1
+# and IDEIL_GUI_LIVE_LOG=1, each live frame's window size, pane layout and timing on the clock wincap's
+# frame times use; and any other line); <out>/<scenario>/app.log. FLICKER_REPEAT=n runs every drag n
+# times (named <name>-01 ...), the kinds interleaved.
+# The window is placed at FLICKER_AT="x y" (screen points, default 40 40) and sized to FLICKER_SIZE
+# before every drag; the displays (mac-drive.sh display) are kept in <out>/<scenario>/display.txt and
+# read again before every drag: a change stops the scenario, as do wincap's exit 5 (the display changed
+# while it recorded) and edgedrag's own check (it releases the button). FLICKER_SIZE="w h" (points,
+# default 1100 750), FLICKER_ENGINE=on (default off), FLICKER_MODE=window (default display),
+# FLICKER_LAYERDUMP=1 (the instance loads tests/tools/layerdump's probe, which writes
 # <out>/<scenario>/layers.txt: the window's view and layer tree at the start, after the scenario's
-# set-up and inside the first live resize). Exit status: 0 when every drag was recorded; 1 otherwise; 2 on a usage error.
+# set-up and inside the first live resize). Exit status: 0 when every drag was recorded; 1 otherwise;
+# 2 on a usage error.
 # Shell, not Lean: it launches the built app and drives and records it from outside.
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/crashpad-off.sh"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; root="$(cd "$here/../.." && pwd)"
-[ $# -ge 3 ] || { sed -n '4,23p' "$0"; exit 2; }
+[ $# -ge 3 ] || { sed -n '4,30p' "$0"; exit 2; }
 bin="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; out="$2"; scen="$3"; shift 3
 case "$scen" in lean|split|panel|web|full) ;; *) echo "flicker-run: unknown scenario $scen" >&2; exit 2 ;; esac
 if [ -z "${IDEIL_GUI_LOCK_TOKEN:-}" ]; then
@@ -36,6 +43,14 @@ cd "$root" || exit 2
 drags=("$@")
 [ ${#drags[@]} -gt 0 ] || drags=(r-slow:r:300:400,0,0,0 r-fast:r:1500:400,0,0,0 b-slow:b:300:0,250,0,0
   b-fast:b:1500:0,250,0,0 br-slow:br:300:400,250,0,0 br-fast:br:1500:400,250,0,0)
+# FLICKER_REPEAT=n: every drag n times (name-01 ... name-n), the kinds interleaved
+rep_n="${FLICKER_REPEAT:-1}"; all=()
+for ((k = 1; k <= rep_n; k++)); do
+  for d in "${drags[@]}"; do
+    if [ "$rep_n" = 1 ]; then all+=("$d"); else all+=("${d%%:*}-$(printf %02d "$k"):${d#*:}"); fi
+  done
+done
+drags=("${all[@]}")
 cap="$(bash tests/tools/wincap/build.sh)" || exit 1
 read -r W H <<<"${FLICKER_SIZE:-1100 750}"
 dir="$out/$scen"; mkdir -p "$dir"
@@ -60,7 +75,9 @@ export IDEIL_PID=$pid
 drive() { bash scripts/mac-drive.sh "$@"; }  # the guarded driver, pinned to this instance
 for _ in $(seq 1 60); do drive window >/dev/null 2>&1 && break; sleep 0.5; done
 drive window >/dev/null || { echo "flicker-run: no window" >&2; exit 1; }
-sleep 1.5; drive activate; drive axsize "$W" "$H"; sleep 1
+read -r X Y <<<"${FLICKER_AT:-40 40}"
+sleep 1.5; drive activate; drive axmove "$X" "$Y"; drive axsize "$W" "$H"; sleep 1
+drive display >"$dir/display.txt"  # the displays at the start; every drag checks them again
 case "$scen" in
   split) drive menu View "Split Editor Right" ;;
   panel) drive menu View "Toggle Panel" ;;
@@ -74,7 +91,10 @@ for d in "${drags[@]}"; do
   IFS=: read -r name zone speed offs <<<"$d"
   IFS=, read -r -a o <<<"$offs"
   rec="$dir/$name"; rm -rf "$rec"; mkdir -p "$rec"
-  drive activate; drive axsize "$W" "$H"; sleep 0.8
+  drive activate; drive axmove "$X" "$Y"; drive axsize "$W" "$H"; sleep 0.8
+  if [ "$(drive display)" != "$(cat "$dir/display.txt")" ]; then
+    echo "flicker-run: the display configuration changed since the scenario started; stopping" >&2; res=1; break
+  fi
   # the recorded region: the window widened by the drag's largest outward offsets
   mr=8; mb=8; ml=8; mt=8
   for ((i = 0; i < ${#o[@]}; i += 2)); do
@@ -95,12 +115,13 @@ print(sum(math.dist(a, b) for a, b in zip(p, p[1:])))" "$offs")
     if drive edgedrag "$zone" "$speed" "${o[@]}" >"$rec/drag.out" 2>&1; then ok=1; break; fi
     grep -q REFUSED "$rec/drag.out" || break; sleep 3
   done
-  wait "$cpid"
+  wait "$cpid"; crc=$?
   { echo "drag $name scenario=$scen zone=$zone speed=$speed offsets=$offs size=${W}x$H ok=$ok"; cat "$rec/drag.out"; } >"$rec/drag.txt"
   rm -f "$rec/drag.out"
-  tail -n +$((l0 + 1)) "$dir/app.log" | grep -E '^(ft |live )' >"$rec/trace.txt"
-  echo "flicker-run: $scen $name: $(cat "$rec/wincap.txt" | tail -1); drag ok=$ok; live frames $(grep -c '^live ' "$rec/trace.txt")"
+  tail -n +$((l0 + 1)) "$dir/app.log" >"$rec/trace.txt"  # the frame trace and all else the app said
+  echo "flicker-run: $scen $name: $(tail -1 "$rec/wincap.txt"); drag ok=$ok; live frames $(grep -c '^live ' "$rec/trace.txt")"
   [ "$ok" = 1 ] || res=1
+  if [ "$crc" = 5 ]; then echo "flicker-run: the display changed during $name; stopping" >&2; res=1; break; fi
   sleep 2.2
 done
 exit $res

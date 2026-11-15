@@ -2,7 +2,7 @@
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 """Measure resize flicker in a recording of a real window drag (tests/gui/flicker_run.sh, wincap).
 
-    python3 -I tests/gui/flicker_measure.py <rec>... [--sheet] [--json]
+    python3 -I tests/gui/flicker_measure.py <rec>... [--sheet] [--json] [--mixed-displays]
     python3 -I tests/gui/flicker_measure.py --self-test
 
 <rec> is a folder written by tests/tools/wincap (f00001.png ..., frames.json; display mode, what the
@@ -10,7 +10,10 @@ screen shows: every pixel that is not one of the app's windows is pure magenta; 
 window's own surface: the rest is transparent), optionally with trace.txt (the app's
 frame-trace lines, IDEIL_GUI_TRACE=1: the layout it drew for each window size) and drag.txt. For each
 frame the window's rectangle is found in the image and everything is measured relative to its
-top-left corner:
+top-left corner, in points: a frame of a display with a backing scale above 1 is reduced by it first,
+so every length and threshold below is in points on any display. The summary keeps the display the
+recording was taken on (wincap's `display_config`); recordings from different display configurations
+are refused together unless --mixed-displays is given (their figures are not comparable):
 
 (a) text anchors: patches of text chosen in the last frame before the drag (textured, unique in their
     neighbourhood, above the panel) in the side bar and in the first editor group (only the side bar
@@ -53,10 +56,11 @@ except ImportError:  # pragma: no cover
     sys.exit("flicker_measure: needs numpy (installed with the system's python3 here)")
 from PIL import Image, ImageDraw, ImageFont
 
-PW, PH = 36, 16          # anchor patch (pixels)
+# Every length below is in points (load reduces a frame by its display's backing scale).
+PW, PH = 36, 16          # anchor patch
 RX, RY = 36, 24          # search radius
-JUMP_PX = 1.0            # the pass bar: no text movement over 1 px between frames
-STRETCH_PX = 1.0         # a scale that moves the field's ends apart by this much is a stretch
+JUMP_PX = 1.0            # the pass bar: no text movement over 1 point between frames
+STRETCH_PX = 1.0         # a scale that moves a field's ends apart by 1 point or more is a stretch
 BLUR, SHARP = 0.92, 0.97
 
 
@@ -73,10 +77,34 @@ def window_box(rgb):
     return int(cols[0]), int(rows[0]), int(cols[-1]) + 1, int(rows[-1]) + 1
 
 
-def load(path):
-    """A frame as (grey levels as float32, window rectangle)."""
+def load(path, k=1):
+    """A frame in points: (grey levels as float32, the window's rectangle). With a backing scale k > 1
+    the window and a margin of whole points around it are cut out at the window's exact pixel
+    rectangle and reduced by k (box filter), so the rectangle's corner stays exact and every length
+    the measure uses is in points on any display."""
     rgba = np.asarray(Image.open(path).convert("RGBA"))
-    return rgba[..., :3].astype(np.float32).mean(2), window_box(rgba)
+    b = window_box(rgba)
+    if k == 1 or b is None:
+        return rgba[..., :3].astype(np.float32).mean(2), b
+    H, W = rgba.shape[:2]
+    m = RX + 4
+    ml, mt = min(m, b[0] // k), min(m, b[1] // k)
+    mr, mb = min(m, (W - b[2]) // k), min(m, (H - b[3]) // k)
+    x0, y0, x1, y1 = b[0] - ml * k, b[1] - mt * k, b[2] + mr * k, b[3] + mb * k
+    crop = Image.fromarray(rgba[y0:y1, x0:x1, :3]).convert("L")
+    w, h = (x1 - x0) // k, (y1 - y0) // k
+    g = np.asarray(crop.resize((w, h), Image.BOX)).astype(np.float32)
+    return g, (ml, mt, ml + (b[2] - b[0]) // k, mt + (b[3] - b[1]) // k)
+
+
+def display_of(rec):
+    """The display configuration a recording was taken on (wincap's `display_config`: pixel and point
+    size, backing scale, refresh rate), or None for a recording without one."""
+    try:
+        c = json.load(open(os.path.join(rec, "frames.json"))).get("display_config")
+    except (OSError, ValueError):
+        return None
+    return {key: c[key] for key in ("pixels", "points", "scale", "refresh_hz") if key in c} if c else None
 
 
 def parse_trace(path):
@@ -219,18 +247,22 @@ def measure(rec, sheet=False):
     """Measure one recording folder (see the module docstring); returns the summary dict and writes
     flicker.json (and sheet.png)."""
     idx = json.load(open(os.path.join(rec, "frames.json")))
+    disp = display_of(rec)
+    k = int(round((disp or {}).get("scale") or idx.get("scale") or 1)) or 1
     frames = [f for f in idx["frames"] if f.get("written", True)]
     trace = parse_trace(os.path.join(rec, "trace.txt"))
     boxes = []
     for f in frames:
         boxes.append(window_box(np.asarray(Image.open(os.path.join(rec, f["file"])).convert("RGBA"))))
-    sizes = [(b[2] - b[0], b[3] - b[1]) if b else None for b in boxes]
+    sizes = [((b[2] - b[0]) // k, (b[3] - b[1]) // k) if b else None for b in boxes]
     changed = [i for i in range(1, len(sizes)) if sizes[i] != sizes[i - 1]]
     if not changed:
         raise ValueError("the window never changed size")
     first, last = changed[0], changed[-1]
-    ri = max(0, first - 2)
-    ref, rbox = load(os.path.join(rec, frames[ri]["file"]))
+    # the reference: the recording's first frame, at rest (the frames just before the first size change
+    # may already show the next size's surface: it changes at the press)
+    ri = 0
+    ref, rbox = load(os.path.join(rec, frames[ri]["file"]), k)
     rw, rh = rbox[2] - rbox[0], rbox[3] - rbox[1]
     lay0 = trace.get((rw, rh))
     # the anchor field: the first editor group's text, below the tab row, above the panel
@@ -273,12 +305,13 @@ def measure(rec, sheet=False):
             return e0 + (lay["edx"] + lay["gw"]) - (lay0["edx"] + lay0["gw"])
         return None
 
-    sharp_ref = None
+    sharp_ref = float(np.median([np.abs(np.diff(ref[rbox[1] + y:rbox[1] + y + PH, rbox[0] + x:rbox[0] + x + PW],
+                                                axis=1)).mean() for x, y in anchors]))
     last_pos = [e for _, e in edges]
     rows = []
     lo, hi = max(0, first - 4), min(len(frames), last + 6)
     for i in range(lo, hi):
-        g, box = load(os.path.join(rec, frames[i]["file"]))
+        g, box = load(os.path.join(rec, frames[i]["file"]), k)
         w, h = box[2] - box[0], box[3] - box[1]
         lay = trace.get((w, h))
         pts = []
@@ -318,18 +351,16 @@ def measure(rec, sheet=False):
         if sharp:
             row["sharp_raw"] = float(np.median(sharp))
         row["edges"] = []
-        for k, (kind, e0) in enumerate(edges):
-            pos = edge_at(g, box, 0 if kind == "v" else 1, last_pos[k])
-            last_pos[k] = pos if pos is not None else last_pos[k]
+        for ei, (kind, e0) in enumerate(edges):
+            pos = edge_at(g, box, 0 if kind == "v" else 1, last_pos[ei])
+            last_pos[ei] = pos if pos is not None else last_pos[ei]
             row["edges"].append({"kind": kind, "ref": e0, "pos": pos, "expected": expect(kind, e0, lay)})
-        if i == ri or sharp_ref is None and i >= ri:
-            sharp_ref = row.get("sharp_raw") or sharp_ref
         rows.append(row)
     for r in rows:
         r["sharp"] = round(r["sharp_raw"] / sharp_ref, 3) if sharp_ref and "sharp_raw" in r else None
         r.pop("sharp_raw", None)
     summary = summarise(rows, frames, sizes, first, last)
-    summary.update({"rec": rec, "frames": len(frames), "anchors": len(anchors), "scenario": scen,
+    summary.update({"rec": rec, "display": disp, "units": "points", "frames": len(frames), "anchors": len(anchors), "scenario": scen,
                     "anchor_fields": {n: [a for a in anchors if field_of[a] == n].__len__() for n, _ in fields},
                     "edges_ref": edges, "reference_frame": frames[ri]["i"], "trace_sizes": len(trace)})
     if os.path.exists(os.path.join(rec, "drag.txt")):
@@ -337,7 +368,7 @@ def measure(rec, sheet=False):
     out = {"summary": summary, "rows": rows}
     json.dump(out, open(os.path.join(rec, "flicker.json"), "w"), indent=1)
     if sheet:
-        draw_sheet(rec, frames, rows, summary, anchors)
+        draw_sheet(rec, frames, rows, summary, anchors, k)
     return summary
 
 
@@ -440,10 +471,10 @@ def summarise(rows, frames, sizes, first, last):
     }
 
 
-def draw_sheet(rec, frames, rows, s, anchors):
+def draw_sheet(rec, frames, rows, s, anchors, k=1):
     """sheet.png: a timeline (text movement at the field's far end, scale deviation x 1000, sharpness,
     pane-edge deviation) and the worst frames, each between its neighbours, cropped around the
-    rightmost anchor at 2x with its place before the drag marked in red."""
+    rightmost anchor (170 x 60 points, drawn 340 x 120) with its place before the drag marked in red."""
     font = ImageFont.load_default()
     W, TH = 1100, 220
     worst = []
@@ -483,7 +514,7 @@ def draw_sheet(rec, frames, rows, s, anchors):
             im = Image.open(os.path.join(rec, frames[kk]["file"])).convert("RGBA")
             b = window_box(np.asarray(im))
             im = im.convert("RGB")
-            box = (b[0] + ax - 60, b[1] + ay - 22, b[0] + ax + 110, b[1] + ay + 38)
+            box = (b[0] + (ax - 60) * k, b[1] + (ay - 22) * k, b[0] + (ax + 110) * k, b[1] + (ay + 38) * k)
             crop = im.crop(box).resize((cw, ch), Image.NEAREST)
             cd = ImageDraw.Draw(crop)
             cd.line([(120, 0), (120, ch)], fill=(255, 60, 60))  # the anchor's place before the drag
@@ -500,7 +531,10 @@ def draw_sheet(rec, frames, rows, s, anchors):
 def headline(s):
     """One line for a recording: drag frames and the three symptoms' figures."""
     t, c, p = s["text"], s["scale"], s["panes"]
-    return (f"{'/'.join(os.path.abspath(s['rec']).split(os.sep)[-3:])}: "
+    d = s.get("display") or {}
+    disp = (f"{d['points'][0]}x{d['points'][1]} pt @{d['scale']:g}x {d['refresh_hz']:g} Hz"
+            if d.get("points") else "display unknown")
+    return (f"{'/'.join(os.path.abspath(s['rec']).split(os.sep)[-3:])} [{disp}]: "
             f"{s['drag_frames']} frames; text jumps {t['jumps']} (max x {t['max_jump_x_px']} y {t['max_jump_y_px']} px, "
             f"{t['reversals']} reversals); stretched {c['stretched_frames']} ({100 * c['stretched_share']:.0f} %, "
             f"max scale dev {c['max_scale_dev']}), sharpness min {c['min_sharpness']}, blur-then-sharpen "
@@ -531,11 +565,12 @@ def synth_frame(w, h, text_dx=0, text_dy=0, side=200):
     return canvas
 
 
-def synth_rec(folder, fault=None, k=None):
+def synth_rec(folder, fault=None, k=None, scale=1):
     """A synthetic right-edge drag (600 -> 760 -> 600 points wide, 8 a frame) in folder, with one
-    planted fault at frame number k: 'jump' (the text 3 px right and 2 px down), 'stretch' (the next
-    size's frame shown at this size) or 'pane' (the side bar edge 4 px out); a trace.txt with the
-    honest layout of every size."""
+    planted fault at frame number k: 'jump' (the text 3 points right and 2 down), 'stretch' (the next
+    size's frame shown at this size) or 'pane' (the side bar edge 4 points out); a trace.txt with the
+    honest layout of every size; with scale 2 the frames are stored at twice the size, as a Retina
+    display records them, with a display_config saying so."""
     widths = [600] * 3 + list(range(608, 768, 8)) + list(range(752, 592, -8)) + [600] * 3
     h = 420
     os.makedirs(folder, exist_ok=True)
@@ -555,10 +590,14 @@ def synth_rec(folder, fault=None, k=None):
         full = Image.new("RGB", (1000, h + 120), (255, 0, 255))
         full.paste(im, (0, 0))
         name = f"f{n:05d}.png"
+        if scale != 1:
+            full = full.resize((full.size[0] * scale, full.size[1] * scale), Image.NEAREST)
         full.save(os.path.join(folder, name))
         rows.append({"i": n, "file": name, "t": n / 120, "written": True})
         tr.append(f"ft v=1 n={n} k=live win={w}x{h} tx=240 ed=200:{w - 200} side=200 gw={w - 202}")
-    json.dump({"mode": "display", "frames": rows}, open(os.path.join(folder, "frames.json"), "w"))
+    cfg = {"pixels": [1000 * scale, 540 * scale], "points": [1000, 540], "scale": scale, "refresh_hz": 120}
+    json.dump({"mode": "display", "scale": scale, "display_config": cfg, "frames": rows},
+              open(os.path.join(folder, "frames.json"), "w"))
     open(os.path.join(folder, "trace.txt"), "w").write("\n".join(tr) + "\n")
 
 
@@ -566,10 +605,11 @@ def self_test():
     """Planted faults of each kind are caught at their frame; the clean drag shows none."""
     bad = 0
     with tempfile.TemporaryDirectory(prefix="ideil-flicker-selftest.") as tmp:
-        cases = [("clean", None, None), ("jump", "jump", 12), ("stretch", "stretch", 15), ("pane", "pane", 18)]
-        for name, fault, k in cases:
-            folder = os.path.join(tmp, name)
-            synth_rec(folder, fault, k)
+        cases = [("clean", None, None, 1), ("jump", "jump", 12, 1), ("stretch", "stretch", 15, 1),
+                 ("pane", "pane", 18, 1), ("jump at a backing scale of 2", "jump", 12, 2)]
+        for name, fault, k, scale in cases:
+            folder = os.path.join(tmp, name.replace(" ", "-"))
+            synth_rec(folder, fault, k, scale)
             s = measure(folder)
             t, c, p = s["text"], s["scale"], s["panes"]
             got = {"jump": t["reproduced"] and t["reversals"] > 0,
@@ -585,6 +625,8 @@ def self_test():
                 ok = got[fault] and k in at[fault]
             else:
                 ok = got[fault] and k in at[fault] and not any(v for f, v in got.items() if f != fault)
+            if scale != 1:  # the planted 3 points must read as 3 points, not 6 pixels
+                ok = ok and abs(t["max_jump_x_px"] - 3) < 0.5 and s["display"]["scale"] == 2
             print(f"self-test {name}: {'PASS' if ok else 'FAIL'}  {headline(s)}")
             bad += not ok
     print("flicker_measure self-test: " + ("PASS" if bad == 0 else f"FAIL ({bad})"))
@@ -600,6 +642,11 @@ def main(argv):
     recs = [a for a in argv if not a.startswith("--")]
     if not recs:
         print(__doc__.split("\n\n")[1])
+        return 2
+    configs = {json.dumps(display_of(r.rstrip("/")), sort_keys=True) for r in recs}
+    if len(configs) > 1 and "--mixed-displays" not in argv:
+        print("flicker_measure: these recordings were taken on different display configurations "
+              f"({' / '.join(sorted(configs))}); measure them apart, or pass --mixed-displays")
         return 2
     rc = 0
     for rec in recs:

@@ -5,7 +5,7 @@
 // (tests/gui/flicker_measure.py, tests/gui/flicker_run.sh). Never linked into IDEiL: built by
 // tests/tools/wincap/build.sh with the installed swiftc, outside `lake build`.
 //
-//   wincap --pid <pid> [--window <id>] --out <dir> [--duration <s>] [--fps <n>]
+//   wincap --pid <pid> [--window <id>] --out <dir> [--duration <s>] [--fps <n, default the display's>]
 //          [--mode display|window] [--margin <l,t,r,b>] [--ready <file>] [--stop <file>]
 //   wincap --pid <pid> --list          the pid's on-screen windows: `id x y w h layer title`
 //
@@ -14,13 +14,16 @@
 // windows drawn and every other pixel pure magenta: what the user sees of the app, including a
 // surface the window server stretches to a new window size. Mode `window` records the window alone
 // (ScreenCaptureKit's single-window filter; the frame's content rectangle per frame).
-// Frames are kept in memory while recording (at most 3000, the duration at most 15 s) and written
+// Frames are kept in memory while recording (at most 3000 and 16 GiB, the duration at most 15 s) and written
 // afterwards as <dir>/f00001.png ... with <dir>/frames.json: per frame its display time (seconds
 // from the first frame), the window's bounds from the window list at that moment (screen points,
 // top-left origin), the pointer's location and ScreenCaptureKit's content rectangle and scales.
 // --ready <file> is written once the stream runs; --stop <file> ends the recording early when it
-// appears. Exit status: 0; 2 on a usage error; 3 when the pid has no on-screen window; 4 when
-// macOS refuses screen capture (the Screen Recording permission of the app this runs under).
+// appears. frames.json also keeps the display's configuration read when recording starts (pixel and
+// point size, backing scale, refresh rate); when it changes during the recording (another monitor, a
+// new mode) the recording stops, is written, and marked `display_changed`. Exit status: 0; 2 on a
+// usage error; 3 when the pid has no on-screen window; 4 when macOS refuses screen capture (the Screen
+// Recording permission of the app this runs under); 5 when the display changed.
 // Swift, not Lean: ScreenCaptureKit is a Swift / Objective-C framework with no C interface.
 
 import AppKit
@@ -43,7 +46,7 @@ struct Options {
   var window: CGWindowID = 0
   var out = ""
   var duration = 3.0
-  var fps = 120
+  var fps = 0  // 0: the display's refresh rate (120 when the mode does not say)
   var mode = "display"
   var margin: [CGFloat] = [8, 8, 8, 8]
   var ready = ""
@@ -111,7 +114,7 @@ func windowBounds(_ id: CGWindowID) -> CGRect {
 }
 
 // Recorder: the stream's output: copies each complete frame into memory with its window bounds,
-// pointer location and frame information, until the frame cap.
+// pointer location and frame information, until the frame or memory cap.
 final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
   let windowID: CGWindowID
   let lock = NSLock()
@@ -119,7 +122,9 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
   var dropped = 0
   var idle = 0
   var stopped: Error?
+  var bytes = 0
   static let cap = 3000
+  static let byteCap = 16 << 30  // 16 GiB of frames in memory at most
 
   // init(windowID): a recorder for the window whose bounds are looked up per frame.
   init(windowID: CGWindowID) { self.windowID = windowID }
@@ -157,7 +162,9 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
       win: win, mouse: mouse, contentRect: cr, contentScale: a[.contentScale] as? Double ?? 0,
       scaleFactor: a[.scaleFactor] as? Double ?? 0)
     lock.lock()
-    if frames.count < Recorder.cap { frames.append(f) } else { dropped += 1 }
+    if frames.count < Recorder.cap && bytes + f.data.count <= Recorder.byteCap {
+      frames.append(f); bytes += f.data.count
+    } else { dropped += 1 }
     lock.unlock()
   }
 }
@@ -180,6 +187,20 @@ func writePNG(_ f: Frame, _ path: String) -> Bool {
 // rectJSON(r): `[x, y, w, h]` of a rectangle (null for a null one).
 func rectJSON(_ r: CGRect) -> Any {
   r.isNull ? NSNull() : [r.origin.x, r.origin.y, r.size.width, r.size.height]
+}
+
+// displayConfig(id): the display's configuration now: pixel and point size of its mode, backing scale
+// and refresh rate (Hz; 0 when the mode does not say), or nil when the display is gone.
+func displayConfig(_ id: CGDirectDisplayID) -> [String: Any]? {
+  guard let m = CGDisplayCopyDisplayMode(id) else { return nil }
+  return ["id": Int(id), "pixels": [m.pixelWidth, m.pixelHeight], "points": [m.width, m.height],
+          "scale": m.width > 0 ? Double(m.pixelWidth) / Double(m.width) : 0, "refresh_hz": m.refreshRate]
+}
+
+// sameConfig(a, b): whether two display configurations are the same.
+func sameConfig(_ a: [String: Any]?, _ b: [String: Any]?) -> Bool {
+  guard let a = a, let b = b else { return false }
+  return NSDictionary(dictionary: a).isEqual(to: b)
 }
 
 // machSeconds(t): a mach absolute time in seconds.
@@ -242,7 +263,9 @@ struct WinCap {
       cfg.scalesToFit = false
       cfg.ignoreShadowsSingleWindow = true
     }
-    cfg.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(o.fps))
+    let hz = (displayConfig(display.displayID)?["refresh_hz"] as? Double) ?? 0
+    let fps = o.fps > 0 ? o.fps : (hz > 1 ? Int(hz.rounded()) : 120)
+    cfg.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(fps))
     cfg.pixelFormat = kCVPixelFormatType_32BGRA
     cfg.colorSpaceName = CGColorSpace.sRGB
     cfg.showsCursor = false
@@ -255,11 +278,18 @@ struct WinCap {
     } catch {
       fail(4, "capture did not start (\(error.localizedDescription)); grant Screen Recording to the app this runs under: System Settings > Privacy & Security > Screen & System Audio Recording")
     }
+    let config0 = displayConfig(display.displayID)
+    var displayChanged = false
+    var lastCheck = Date()
     if !o.ready.isEmpty { FileManager.default.createFile(atPath: o.ready, contents: Data("ready\n".utf8)) }
     let end = Date().addingTimeInterval(o.duration)
     while Date() < end {
       if !o.stop.isEmpty && FileManager.default.fileExists(atPath: o.stop) { break }
       if rec.isStopped() { break }
+      if Date().timeIntervalSince(lastCheck) > 0.05 {  // the display reconfigured or gone: stop
+        lastCheck = Date()
+        if !sameConfig(config0, displayConfig(display.displayID)) { displayChanged = true; break }
+      }
       try? await Task.sleep(nanoseconds: 2_000_000)
     }
     try? await stream.stopCapture()
@@ -279,12 +309,14 @@ struct WinCap {
        "content_scale": f.contentScale, "scale_factor": f.scaleFactor, "written": ok[i]]
     }
     let index: [String: Any] = [
-      "version": 1, "mode": o.mode, "pid": Int(o.pid), "window_id": Int(win.windowID), "fps": o.fps,
+      "version": 1, "mode": o.mode, "pid": Int(o.pid), "window_id": Int(win.windowID), "fps": fps,
       "scale": Double(filter.pointPixelScale), "region": rectJSON(region), "window_at_start": rectJSON(win.frame),
-      "display": rectJSON(display.frame), "dropped": dropped, "idle": idle, "t0": t0, "frames": rows,
+      "display": rectJSON(display.frame), "display_config": config0 ?? NSNull(),
+      "display_changed": displayChanged, "dropped": dropped, "idle": idle, "t0": t0, "frames": rows,
     ]
     let json = try! JSONSerialization.data(withJSONObject: index, options: [.prettyPrinted, .sortedKeys])
     FileManager.default.createFile(atPath: "\(o.out)/frames.json", contents: json)
     print("wincap: \(frames.count) frames (\(idle) idle, \(dropped) over the cap) in \(o.out)")
+    if displayChanged { fail(5, "the display's configuration changed during the recording (stopped)") }
   }
 }

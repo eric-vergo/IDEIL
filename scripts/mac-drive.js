@@ -8,6 +8,7 @@
 //   webwindow <pid>,<pid>...     -> the same for the web window: the window titled
 //                                   Web View / Blueprint / Documentation, else the smallest other one
 //   frontpid                     -> the frontmost application's pid
+//   display                      -> the displays now, one per line: "x y w h (points) scale hz"
 //   click <x> <y> [right] [n]    -> mouse down/up at screen point (n = click count, default 1)
 //   tap <x> <y> [ms]             -> left down/up `ms` apart (default 8), no motion first
 //   drag <x1> <y1> <x2> <y2>     -> left down at 1, moves in 10 steps, up at 2
@@ -26,7 +27,8 @@
 //                                   HID event stream (the one verb that does: AppKit resizes only for
 //                                   a press from the window server), the pointer put back after;
 //                                   mouse events only, the release posted on every exit path; at
-//                                   most 10 s and 1500 points from the press (mac-drive.sh edgedrag)
+//                                   most 10 s and 1500 points from the press; stopped (released)
+//                                   when the displays' configuration changes (mac-drive.sh edgedrag)
 //   release <x> <y>              -> a left release at (x, y) into the HID event stream, without the
 //                                   frontmost check (the exit path of an interrupted edgedrag)
 // Coordinates are screen points. Environment: IDEIL_DRIVE_PID (the pinned pid, required for
@@ -133,6 +135,19 @@ function post(type, x, y, button, clicks) {
   $.CGEventSetFlags(e, 0);
   emit(e, 'mouse type=' + type + ' x=' + x + ' y=' + y + ' button=' + button + ' clicks=' + (clicks || 0));
 }
+// displaySig(): the displays' configuration as text (each screen's frame in points, backing scale and
+// refresh rate), read fresh each time.
+function displaySig() {
+  var out = [], ss = $.NSScreen.screens;
+  for (var i = 0; i < ss.count; i++) {
+    var sc = ss.objectAtIndex(i), f = sc.frame;
+    out.push([f.origin.x, f.origin.y, f.size.width, f.size.height, sc.backingScaleFactor,
+      sc.respondsToSelector('maximumFramesPerSecond') ? sc.maximumFramesPerSecond : 0].join(' '));
+  }
+  return out.join('\n');
+}
+var DRAG_SIG = null;  // edgeDrag's display configuration at its start
+
 // postDrag(type, x, y, clicks): post one event of an edge drag into the HID event stream after
 // guardFront: AppKit starts a window resize only for a press that comes through the window server
 // (a pid-posted press on the frame does nothing), so this verb, unlike the others, moves the real
@@ -140,6 +155,7 @@ function post(type, x, y, button, clicks) {
 function postDrag(type, x, y, clicks) {
   if (!MOUSE[type]) refuse('mouse event type ' + type);
   guardFront();
+  if (DRAG_SIG !== null && !DRY && displaySig() !== DRAG_SIG) refuse('the display configuration changed during the drag');
   var e = $.CGEventCreateMouseEvent($(), type, $.CGPointMake(x, y), $.kCGMouseButtonLeft);
   $.CGEventSetIntegerValueField(e, $.kCGMouseEventClickState, clicks);
   $.CGEventSetFlags(e, 0);
@@ -197,6 +213,7 @@ function edgeDrag(a) {
   var total = len / speed * 1000;
   if (total > 10000) refuse('the path takes ' + Math.round(total) + ' ms (at most 10000)');
   guardFront(); guardTop(x0, y0);
+  DRAG_SIG = displaySig();  // a monitor change mid-drag stops it (released in the finally)
   var home = DRY ? null : $.CGEventGetLocation($.CGEventCreate($()));  // the pointer, put back after
   var last = [x0, y0], down = false, posted = 0;
   try {
@@ -297,6 +314,7 @@ function main(argv) {
     var wb = pick.kCGWindowBounds;
     return [pick.kCGWindowNumber, wb.X, wb.Y, wb.Width, wb.Height].join(' ');
   }
+  if (cmd === 'display') return displaySig();
   if (cmd === 'frontpid') {
     var fa = $.NSWorkspace.sharedWorkspace.frontmostApplication;
     return fa.isNil() ? '0' : String(fa.processIdentifier);

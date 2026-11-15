@@ -37,6 +37,7 @@
 #   menu <Menu> <Item>        click a menu-bar item of the IDEiL process
 #   menus                     the IDEiL process's menu bar item names, one per line
 #   axsize <w> <h>            set the IDEiL window's size (points) through Accessibility
+#   axmove <x> <y>            set the IDEiL window's top-left corner (screen points) through Accessibility
 #   edgedrag <zone> <pt/s> <dx> <dy> [<dx> <dy> ...]
 #                             a real resize drag: a left press 2 points inside the window's zone
 #                             (l r t b tl tr bl br: an edge or a corner, AppKit's resize margin),
@@ -48,10 +49,12 @@
 #                             no key ever; the button is released on every exit path and the pointer
 #                             put back. The one verb that posts through the HID event stream (it moves
 #                             the real pointer): AppKit starts a resize only for a press that comes
-#                             through the window server
+#                             through the window server; it reads the window's frame afresh and stops
+#                             (button released) when the displays' configuration changes mid-drag
 #   shot <png>                screencapture of the IDEiL window only (-l <window id>)
 #   fullshot <png>            screencapture of the whole screen
 #   pid                       the IDEiL process id
+#   display                   the displays now, one per line: "x y w h (points) scale hz"
 #   selftest                  print the events the helpers would post (nothing posted) and check the refusals
 # SAFETY (docs/QA-GUI.md "Safety"): every pointer and key
 # event goes to the pinned pid only (CGEventPostToPid), only when it is frontmost, pointer events only inside
@@ -299,10 +302,11 @@ edgedrag() {
   [ "$rc" = 0 ] || exit "$rc"
 }
 
-cmd="${1:-}"; [ -n "$cmd" ] || { sed -n '4,55p' "$0"; exit 2; }
+cmd="${1:-}"; [ -n "$cmd" ] || { sed -n '4,58p' "$0"; exit 2; }
 shift
 case "$cmd" in
   pid) need_pid; echo "$pid" ;;
+  display) jxa display ;;
   activate)
     # F-3: by pid only (the bundle id is shared with a user-launched /Applications/IDEiL.app)
     need_pid
@@ -359,6 +363,10 @@ case "$cmd" in
     need_pid
     osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to set size of window 1 to {$1, $2}" >/dev/null ;;
   edgedrag) edgedrag "$@" ;;
+  axmove)  # the main window's place by AX (pinned pid; no event is posted), on a screen
+    [ $# -eq 2 ] && [[ "$1" =~ ^[0-9]+$ && "$2" =~ ^[0-9]+$ ]] && [ "$1" -le 6000 ] && [ "$2" -le 4000 ] || die "usage: axmove <x> <y> (points, 0..6000 x 0..4000)"
+    need_pid
+    osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to set position of window 1 to {$1, $2}" >/dev/null ;;
   menus)
     need_pid
     # before U3 the bundled app (launcher exec'ing ideil-gui) had no menu bar at all
