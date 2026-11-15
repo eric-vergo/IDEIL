@@ -166,8 +166,10 @@ elaboration does not keep the app drawing at the display's rate; and such a fram
 the one shown ({name}`IdeilGui.sameShown`, {name}`IdeilGui.sameScreen`: an engine update that only
 the hidden status bar would show) is not drawn at all, so an idle window with a checked file draws
 no frames. A frame that work outside the screen comparison asked for is always drawn: a formula's
-mask filled in the background is stored by the frame that draws it (`Shell.framePending`,
-`TickIn.pending`); every other producer of a later frame either changes the state the screen is
+mask filled in the background is stored by the frame that draws it
+({name Ideil.UI.Shell.framePending}`Shell.framePending`,
+{name IdeilGui.TickIn.pending}`TickIn.pending`); every other producer of a later frame either
+changes the state the screen is
 made from or forgets the shown frame. An engine answer that brings new
 goals or workspace symbols is never held by that pacing: the bridge wakes the loop when it marks
 the answer finished ({name Ideil.UI.EngineBridge.answerWake}`EngineBridge.answerWake`, `answerWoke`;
