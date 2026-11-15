@@ -285,7 +285,8 @@ TOML (`.toml`, `lakefile.toml`), JSON (`.json`, {file}`lake-manifest.json`), YAM
 colours; a Lean file's colours are refined by Lean itself (semantic highlighting) once it is
 checked. Only Lean files have an engine.
 
-The status bar shows the language at the right; a click on it, or {cmd}[Change Language Mode]
+The status bar, when it is shown, has the language at the right; a click on it, or
+{cmd}[Change Language Mode]
 ({menu}[View ▸ Change Language Mode…]), switches the tab to another one. Markdown, TOML, Python,
 shell and YAML files have an outline too (their headings, tables, functions and keys; see
 {ref "outline"}[The Outline and Breadcrumbs]).

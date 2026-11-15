@@ -27,7 +27,10 @@ scratchpad and the Comparator audit. The goal view has a chapter of its own,
 tag := "engine-status"
 %%%
 
-The status bar shows the file's engine and its state, for example `supervised ✓`:
+The status bar shows the file's engine and its state, for example `supervised ✓`. The bar is
+hidden until you show it ({menu}[View ▸ Status Bar]); while it is hidden, the file's tab shows the
+state as a mark after its name, and resting the pointer on the tab shows the engine, kernel and
+check items in words ({ref "status-bar"}[The Status Bar]):
 
 : `✓`
 
@@ -128,7 +131,8 @@ Errors, warnings and information messages are shown in four places:
 previous one; both wrap around the file. The infoview's *Messages* section shows the full text of
 the messages at the cursor; see {ref "infoview"}[The Infoview].
 
-The status bar counts the errors and warnings of the open files (`⊗ 1 ⚠ 2`).
+The status bar counts the errors and warnings of the open files (`⊗ 1 ⚠ 2`). With the bar hidden,
+each file's tab shows its own count, and {menu}[View ▸ Problems] lists them all.
 
 # Hovers
 %%%
@@ -210,7 +214,7 @@ tag := "code-actions"
 
 Lean offers *code actions* for some messages: the replacement a `Try this:` suggestion proposes
 (from `exact?`, `simp?`, `decide`, …), a missing case, and others. When the cursor's line has any,
-a light bulb appears in the gutter and the status bar says `2 fixes`.
+a light bulb appears in the gutter and the status bar, when it is shown, says `2 fixes`.
 
 {kbd}[Cmd-.] (or {kbd}[Option-Enter], or a click on the light bulb or on the status item) opens
 {cmd}[Quick Fix…]: the actions, the preferred one first; those that cannot be applied say why.
@@ -298,7 +302,8 @@ A click on a mark says the same in a notification; for `✗`, `?` and `!` it als
 Problems tab on that declaration. An edit inside a declaration clears its mark until Lean has
 checked it again.
 
-The status bar's *kernel* and *check* labels say who checks the finished declarations. The kernel
+The status bar's *kernel* and *check* labels say who checks the finished declarations; with the
+bar hidden they are in the hover of the file's tab, and the tab's mark says the verdict. The kernel
 is Lean's own (`kernel: cpp`), or the Lean-written kernel lean4lean, which replays the file's
 declarations in the background (`IDEIL_KERNEL=lean4lean`). After each save, and once after a
 file opens without errors, an independent checker re-verifies the file's declarations in the
@@ -423,9 +428,9 @@ tag := "sorries"
 project in the panel's *Sorries* tab: the declaration it is in and its place. It counts the word
 `sorry` in the project's `.lean` files outside comments and strings, and uses the text of the
 open tabs, including unsaved changes. {kbd}[Enter] or a click jumps to one. The list follows every
-save, {menu}[Refresh] (or {kbd}[F5] in the tab, in the terminal) scans again, and the status bar
-shows the count
-(`? 3 sorries`), which opens the tracker when clicked.
+save, {menu}[Refresh] (or {kbd}[F5] in the tab, in the terminal) scans again, and the status bar,
+when it is shown, gives the count (`? 3 sorries`), which opens the tracker when clicked. Until the
+first scan has answered the tab says it is scanning, never that there is no `sorry`.
 
 # The Scratchpad
 %%%
@@ -603,7 +608,8 @@ Which engine checks a project depends on the Lean version the project uses:
 
   The project's own Lean language server, plain `lean --server`.
 
-On the last two, the status bar's engine item names the version and the server
+On the last two, the status bar's engine item (with the bar hidden, the hover of the file's tab)
+names the version and the server
 (`external ✓ [v4.34.1 · Lean server]`, `external ✓ [v4.36.0 · lean-beam]`), the kernel and check
 items name the version (`kernel: cpp (Lean v4.34.1)`: the project's Lean checks the declarations
 itself), and the first time a project opens IDEiL says once what works and what does not. What
