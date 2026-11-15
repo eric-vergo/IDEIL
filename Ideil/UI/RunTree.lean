@@ -237,8 +237,9 @@ def quickOpenRescan (s : State) (q : QuickPickState) : State × Array Cmd :=
 /-! ### Shell answers -/
 
 /-- "File: Restore from Recovery Copy" got its answer: the buffer of `p`'s tab (when it
-is the active one) becomes the recovery copy's text, as one undoable edit (dirty). Never into a
-tab that failed to load its file: that tab cannot be saved, so the copy stays where it is. -/
+is the active one) becomes the recovery copy's text (its line breaks of any kind end lines), as
+one undoable edit (dirty). Never into a tab that failed to load its file: that tab cannot be
+saved, so the copy stays where it is. -/
 def restoreRecovery (s : State) (p : System.FilePath) (t : Option String) : State × Array Cmd :=
   let name := p.fileName.getD p.toString
   if s.doc.path != p then (s, #[]) else
@@ -248,7 +249,9 @@ def restoreRecovery (s : State) (p : System.FilePath) (t : Option String) : Stat
     s.say s!"{name} could not be read ({e}), so its tab cannot be saved; its recovery copy \
       is kept"
   | some text, none =>
-    let (nb, _) := Document.parse (Document.toLf s.doc.crlf text)
+    -- the copy is a file (anyone can write it): its line breaks, whatever they are, end lines,
+    -- as a paste's do; no line keeps a carriage return
+    let (nb, _) := Document.parse ((text.replace "\r\n" "\n").replace "\r" "\n")
     if Ideil.Core.sameLines nb.lines s.buf.lines then
       s.say s!"The recovery copy of {name} matches the buffer"
     else
