@@ -143,6 +143,14 @@ tag := "blueprint-navigation"
   *Proof \[show\]* opens the prose proof and the Lean proof together; a node with only a Lean
   proof keeps its own *Lean proof \[show\]*. The node a link brought you to is tinted.
 
+: Figures
+
+  A site that shows PILean's pictures (PILean's `pilean-verso` package) draws each figure in the
+  page's light or dark style, which follows IDEiL's theme while the page's theme control is on
+  *Auto*. The *Source* and *Proved by* names under a figure open the declaration that made the
+  picture and the theorem about it; an image tab on one of the site's generated pictures shows the
+  same declaration on its bottom row (see the status bar section of the window chapter).
+
 These links need the project's VersoBlueprint to write them into its pages; with a site from a
 VersoBlueprint that does not, Reveal still finds nodes through the site's manifest.
 
