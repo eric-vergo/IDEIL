@@ -506,7 +506,7 @@ here.
   `docs/decisions/WP7-BP4c-bundled-generator.md`). IDEiL runs it as a child process to write the
   generated blueprint site of a project without a Verso blueprint; it is not linked into IDEiL.
 - Source: the `eric-vergo` forks at the revisions `generator/lake-manifest.json` pins (recorded in
-  `BUILD-INPUTS.json`, key `generator`): verso-blueprint `9f432f0d`, verso `ea2e2ab3`, subverso
+  `BUILD-INPUTS.json`, key `generator`): verso-blueprint `10e889c1`, verso `ea2e2ab3`, subverso
   `f53c070f`, and their dependencies LeAnTeX `9badbe4c` (the same library IDEiL links, section above),
   verso-slides `b43d452d`, Illuminate `f77493ba`, MD4Lean `31907cc1`
   (plus ProofWidgets, lean-vir, plausible and Cli, which the workspace needs and the library does not

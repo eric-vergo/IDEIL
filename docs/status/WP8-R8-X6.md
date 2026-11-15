@@ -7,8 +7,8 @@ Seat O3, round 8. Worktree `IDEIL-wt-r8-x6`, branch `wt-r8-x6`. Decision record:
 
 | Package | Pin | Where |
 |---|---|---|
-| VersoBlueprint | `@VB@` (trunk `v4.35.0`, with pull request #8 of `eric-vergo/verso-blueprint` merged) | `generator/lake-manifest.json`; `/tmp/rok5`, `/tmp/noper5` (manifests; packages checked out from the local clone; sites rebuilt offline) |
-| LeAnTeX | `45cae009`, unchanged | as before |
+| VersoBlueprint | `10e889c1` (trunk `v4.35.0`, with pull requests #7 and #8 of `eric-vergo/verso-blueprint` merged) | `generator/lake-manifest.json`; `/tmp/rok5`, `/tmp/noper5` (manifests; packages checked out from the local clone; sites rebuilt offline) |
+| LeAnTeX | `9badbe4c` (origin `main`: the SVG writer writes no empty `preserveAspectRatio`) | root `lakefile.lean` and manifest, `manual/`, `proofs/` and `generator/` manifests; the three package folders checked out from the local worktree (nothing fetched); the fork's lakefile and manifests |
 
 ## What was built
 
@@ -71,6 +71,19 @@ timings were taken.
 Of the Rokicki code site's cache, 1.84 MB are glyph outlines repeated in each picture (0.9 MB if each
 cached fragment carried an outline once; 52 KB is the site's whole set of 92 outlines). The cache's
 form was not changed in this batch.
+
+## The bundle
+
+Test bundle without the manual (`bundle-app.sh --flavour test --no-docs`, in scratch): 499,184 KiB, of
+which the font folder is 4,620 KiB and the two licence texts 56 KiB; without them 494,508 KiB. The
+product bundle assembled the same way passes the product check (`product-check.sh static`) and the
+provenance check. `t1b.sh bundle-codesite` on the test bundle passes (three runs, 13 expects each: the
+docstring formulas typeset when the site was built, 2 templates or more, no KaTeX in the page). On a
+scratch copy of the bundle with the font folder removed the same flow fails at the first formula check
+and the page loads KaTeX: without the fonts the generator leaves every formula to KaTeX, as expected.
+`bundle-app.sh --test` (which opens the app) was not run; its new font checks were made by hand: the
+seven files equal the generator's `leantex` package's, nothing else is in the folder, both licence
+texts equal the package's.
 
 ## Display formulas and the slash of `\ne`
 
