@@ -5,8 +5,9 @@
     python3 -I tests/gui/flicker_measure.py <rec>... [--sheet] [--json]
     python3 -I tests/gui/flicker_measure.py --self-test
 
-<rec> is a folder written by tests/tools/wincap in display mode (f00001.png ..., frames.json: every
-pixel that is not one of the app's windows is pure magenta), optionally with trace.txt (the app's
+<rec> is a folder written by tests/tools/wincap (f00001.png ..., frames.json; display mode, what the
+screen shows: every pixel that is not one of the app's windows is pure magenta; window mode, the
+window's own surface: the rest is transparent), optionally with trace.txt (the app's
 frame-trace lines, IDEIL_GUI_TRACE=1: the layout it drew for each window size) and drag.txt. For each
 frame the window's rectangle is found in the image and everything is measured relative to its
 top-left corner:
@@ -59,9 +60,12 @@ BLUR, SHARP = 0.92, 0.97
 
 
 def window_box(rgb):
-    """The window's rectangle (x0, y0, x1, y1) in a display-mode frame: the bounding box of the pixels
-    that are not pure magenta; None when there are none."""
+    """The window's rectangle (x0, y0, x1, y1) in a frame: the bounding box of the pixels that are not
+    pure magenta (display mode) and, given an alpha channel, not transparent (window mode); None when
+    there are none."""
     m = ~((rgb[..., 0] > 240) & (rgb[..., 1] < 16) & (rgb[..., 2] > 240))
+    if rgb.shape[2] == 4:
+        m &= rgb[..., 3] > 0
     rows, cols = np.where(m.any(1))[0], np.where(m.any(0))[0]
     if len(rows) == 0:
         return None
@@ -70,8 +74,8 @@ def window_box(rgb):
 
 def load(path):
     """A frame as (grey levels as float32, window rectangle)."""
-    rgb = np.asarray(Image.open(path).convert("RGB"))
-    return rgb.astype(np.float32).mean(2), window_box(rgb)
+    rgba = np.asarray(Image.open(path).convert("RGBA"))
+    return rgba[..., :3].astype(np.float32).mean(2), window_box(rgba)
 
 
 def parse_trace(path):
@@ -214,13 +218,10 @@ def measure(rec, sheet=False):
     flicker.json (and sheet.png)."""
     idx = json.load(open(os.path.join(rec, "frames.json")))
     frames = [f for f in idx["frames"] if f.get("written", True)]
-    if idx.get("mode") != "display":
-        raise ValueError("the measure needs a display-mode recording")
     trace = parse_trace(os.path.join(rec, "trace.txt"))
     boxes = []
     for f in frames:
-        rgb = np.asarray(Image.open(os.path.join(rec, f["file"])).convert("RGB"))
-        boxes.append(window_box(rgb))
+        boxes.append(window_box(np.asarray(Image.open(os.path.join(rec, f["file"])).convert("RGBA"))))
     sizes = [(b[2] - b[0], b[3] - b[1]) if b else None for b in boxes]
     changed = [i for i in range(1, len(sizes)) if sizes[i] != sizes[i - 1]]
     if not changed:
@@ -317,7 +318,7 @@ def measure(rec, sheet=False):
 
 
 def sign(v):
-    """-1, 0 or 1."""
+    """The sign of a number as -1, 0 or 1."""
     return int(v > 0) - int(v < 0)
 
 
@@ -442,8 +443,9 @@ def draw_sheet(rec, frames, rows, s, anchors):
         for j, kk in enumerate((k - 1, k, k + 1)):
             if not 0 <= kk < len(frames):
                 continue
-            im = Image.open(os.path.join(rec, frames[kk]["file"])).convert("RGB")
+            im = Image.open(os.path.join(rec, frames[kk]["file"])).convert("RGBA")
             b = window_box(np.asarray(im))
+            im = im.convert("RGB")
             box = (b[0] + ax - 60, b[1] + ay - 22, b[0] + ax + 110, b[1] + ay + 38)
             crop = im.crop(box).resize((cw, ch), Image.NEAREST)
             cd = ImageDraw.Draw(crop)

@@ -755,7 +755,8 @@ file := "Build-bundle-and-gate-scripts"
   `keystroke ... using {control down}` (all in a few microseconds) reaches the app without its
   modifier type \<text\> -\> the text as Unicode key events (no System Events) Coordinates are
   screen points. Licence: Apache-2.0. Defines `env`, `sleepMs`, `refuse`, `allWindows`, `frames`,
-  `guardFront`, `guardPt`, `emit`, `post`, `scroll`, `keyEv`, `chordOk`, `run`, `main`.
+  `guardFront`, `guardPt`, `emit`, `post`, `scroll`, `keyEv`, `chordOk`, `run`, `main`, `postDrag`,
+  `passive`, `guardTop`, `release`, `edgeDrag`.
 
 : `scripts/mac-drive.sh` (code)
 
@@ -763,7 +764,8 @@ file := "Build-bundle-and-gate-scripts"
   orchestrates osascript, screencapture and ps to observe and drive the app from outside, and must
   work with any build of it, installed or not. Licence: Apache-2.0. Defines `die`, `jxa`, `ev`,
   `ideil_pid`, `need_pid`, `window`, `geometry_file`, `targets_file`, `content_origin`, `target`,
-  `cell_tiles`, `cell`, `keycode`, `lettercode`, `shiftcode`, `key`.
+  `cell_tiles`, `cell`, `keycode`, `lettercode`, `shiftcode`, `key`, `under_lock`, `zone_point`,
+  `edgedrag`.
 
 : `scripts/mac-menu-check.sh` (code)
 
@@ -915,7 +917,7 @@ file := "Build-bundle-and-gate-scripts"
   `js_definitions`, `py_problems`, `file_problems`, `count_functions`, `top_level_names`,
   `listed_names`, `ledger_rows`, `matches`, `tracked_non_lean`, `code_files`, `ledger_problems`,
   `esc`, `wrap`, `chapter_text`, `chapter`, `totals`, `selftest`, `main`, `header_text`,
-  `cut_short`.
+  `cut_short`, `swift_definitions`.
 
 : `scripts/style-check.py` (code)
 
@@ -1435,6 +1437,22 @@ file := "Test-suites-and-harness"
 
   Decoder of IDEiL's window-size probe in window captures, for the live-resize check. Why not Lean:
   Python because it is pixel reading with Pillow and needs no build. Licence: Apache-2.0.
+
+: `tests/gui/flicker_run.sh` (code)
+
+  Recorded real resize drags of IDEiL's window, for the resize-flicker measurement
+  (`tests/gui/flicker_measure.py`). Why not Lean: Shell, not Lean: it launches the built app and
+  drives and records it from outside. Licence: Apache-2.0. Defines `cleanup`, `drive`.
+
+: `tests/gui/flicker_measure.py` (code)
+
+  Measure resize flicker in a recording of a real window drag (`tests/gui/flicker_run.sh`, wincap):
+  text jumps, stretched frames and sharpness, pane-edge jitter, with a self-test on synthetic
+  drags. Why not Lean: Python because it reads images and needs no build; numpy for the
+  cross-correlation and Pillow, which the GUI checks already use. Licence: Apache-2.0. Defines
+  `window_box`, `load`, `parse_trace`, `subpixel`, `ncc_map`, `track`, `choose_anchors`,
+  `robust_line`, `edge_profile`, `find_edges`, `edge_at`, `measure`, `sign`, `summarise`,
+  `draw_sheet`, `headline`, `synth_frame`, `synth_rec`, `self_test`, `main`.
 
 : `tests/gui/contact_sheet.py` (code)
 
@@ -2305,6 +2323,48 @@ file := "QA-and-review-tools"
   experiment's view of the same modules and sorts every difference by its cause. Why not Lean:
   Python, not Lean: an analysis of the extractor's JSON from outside the app. Licence: Apache-2.0.
   Defines `cause`, `edge_cause`, `main`.
+
+
+# Test-only native code (Swift)
+%%%
+tag := "non-lean-test-only-native-code-swift"
+file := "Test-only-native-code-Swift"
+%%%
+
+: `tests/tools/wincap/wincap.swift` (code)
+
+  wincap: a test-only recorder of one application's window as the window server shows it, frame by
+  frame at the display's refresh rate (ScreenCaptureKit), for the resize-flicker measurement
+  (`tests/gui/flicker_measure.py`, `tests/gui/flicker_run.sh`). Why not Lean: Swift, not Lean:
+  ScreenCaptureKit is a Swift / Objective-C framework with no C interface. Licence: Apache-2.0.
+  Defines `fail`, `Options`, `parseOptions`, `Frame`, `windowBounds`, `Recorder`, `writePNG`,
+  `rectJSON`, `machSeconds`, `WinCap`.
+
+: `tests/tools/wincap/build.sh` (code)
+
+  Build the test-only window recorder `tests/tools/wincap/wincap.swift` with the installed swiftc,
+  outside `lake build` and never linked into IDEiL. Why not Lean: Shell, not Lean: it runs the
+  Swift compiler, which Lake does not drive. Licence: Apache-2.0.
+
+
+# Test-only native code (Objective-C)
+%%%
+tag := "non-lean-test-only-native-code-objective-c"
+file := "Test-only-native-code-Objective-C"
+%%%
+
+: `tests/tools/layerdump/layerdump.m` (code)
+
+  A test-only probe of IDEiL's windows, linked into no product: the tree of every window's views
+  and layers with what decides how a window resizes, loaded by `DYLD_INSERT_LIBRARIES` into a test
+  run. Why not Lean: Objective-C (ARC): AppKit and Core Animation have no C interface. Licence:
+  Apache-2.0. Defines `emit`, `contentsKind`, `dumpLayer`, `dumpView`, `dump`, `start`.
+
+: `tests/tools/layerdump/build.sh` (code)
+
+  Build the test-only window and layer probe `tests/tools/layerdump/layerdump.m` into a dylib,
+  outside `lake build` and never linked into IDEiL. Why not Lean: Shell, not Lean: it runs the
+  system's clang, which Lake does not drive for test-only tools. Licence: Apache-2.0.
 
 
 # Test data

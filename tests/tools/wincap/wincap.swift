@@ -192,8 +192,8 @@ func machSeconds(_ t: UInt64) -> Double {
 // The background of display mode: every pixel that is not one of the app's windows.
 let magenta = CGColor(srgbRed: 1, green: 0, blue: 1, alpha: 1)
 
-// Main: find the window, record it, write the frames and the index.
 @main
+// WinCap: the program: find the window, record it, write the frames and the index.
 struct WinCap {
   // main(): the program (see the header).
   static func main() async {

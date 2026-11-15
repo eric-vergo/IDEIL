@@ -18,7 +18,9 @@
 # driver's answer) and trace.txt (the app's frame-trace lines of the drag, IDEIL_GUI_TRACE=1 and
 # IDEIL_GUI_LIVE_LOG=1: each live frame's window size and pane layout); <out>/<scenario>/app.log.
 # FLICKER_SIZE="w h" (default 1100 750), FLICKER_ENGINE=on (default off), FLICKER_MODE=window (default
-# display). Exit status: 0 when every drag was recorded; 1 otherwise; 2 on a usage error.
+# display), FLICKER_LAYERDUMP=1 (the instance loads tests/tools/layerdump's probe, which writes
+# <out>/<scenario>/layers.txt: the window's view and layer tree at the start, after the scenario's
+# set-up and inside the first live resize). Exit status: 0 when every drag was recorded; 1 otherwise; 2 on a usage error.
 # Shell, not Lean: it launches the built app and drives and records it from outside.
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/crashpad-off.sh"
@@ -44,7 +46,12 @@ eng=off; [ "${FLICKER_ENGINE:-off}" = on ] && eng=on
 env_args=(IDEIL_CONFIG="$tmp/config" IDEIL_RECENT=off IDEIL_THEME=off IDEIL_SESSION=off IDEIL_RECOVERY=off
   IDEIL_BLUEPRINT_CACHE="$tmp/bp" IDEIL_TRASH="$tmp/trash" IDEIL_GUI_TRACE=1 IDEIL_GUI_LIVE_LOG=1)
 [ "$eng" = off ] && env_args+=(IDEIL_ENGINE=off)
-env "${env_args[@]}" "$bin" "$work/Demo.lean" "$work/Loop.lean" >"$dir/app.log" 2>&1 &
+if [ "${FLICKER_LAYERDUMP:-0}" = 1 ]; then
+  dl="$(bash tests/tools/layerdump/build.sh)" || exit 1
+  env_args+=(DYLD_INSERT_LIBRARIES="$dl" IDEIL_LAYERDUMP="$dir/layers.txt"); rm -f "$dir/layers.txt"
+fi
+# a subshell with exports, not /usr/bin/env: a protected system binary drops DYLD_* variables
+( export "${env_args[@]}"; exec "$bin" "$work/Demo.lean" "$work/Loop.lean" ) >"$dir/app.log" 2>&1 &
 pid=$!
 # cleanup: stop the instance this script started (by its pid) and remove the scratch folder.
 cleanup() { kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; rm -rf "$tmp"; }
@@ -61,6 +68,7 @@ case "$scen" in
   full) drive menu View "Split Editor Right"; sleep 0.5; drive menu View "Toggle Panel" ;;
 esac
 sleep 2
+if [ "${FLICKER_LAYERDUMP:-0}" = 1 ]; then touch "$dir/layers.txt.req"; sleep 1; fi
 res=0
 for d in "${drags[@]}"; do
   IFS=: read -r name zone speed offs <<<"$d"

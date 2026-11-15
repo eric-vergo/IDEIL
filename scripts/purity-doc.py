@@ -9,7 +9,7 @@
     python3 -I scripts/purity-doc.py chapter [--check] # the manual's Non-Lean Surface chapter from the ledger
     python3 -I scripts/purity-doc.py totals            # non-Lean lines by group, and the Lean share
 
-A file written for IDEiL (C, Objective-C, shell, Python, JavaScript, HTML, plist) starts with the Apache
+A file written for IDEiL (C, Objective-C, shell, Python, JavaScript, Swift, HTML, plist) starts with the Apache
 header (the two lines of HEADER: licence and authors, no copyright line) followed by a comment saying what it is for, and every function in
 it has a comment: on the line(s) directly above, at the end of its first line, or (for a run of short
 definitions with no blank line between them) a comment above the run that names it. Python docstrings
@@ -36,12 +36,14 @@ HEADER = (
 )
 OLD_COPYRIGHT = "Copyright (c) 2026 Eric Vergo. All rights reserved."  # the former first line
 LANG = {".c": "c", ".h": "c", ".m": "c", ".sh": "sh", ".py": "py", ".js": "js", ".mjs": "js",
-        ".html": "markup", ".plist": "markup"}
+        ".swift": "swift", ".html": "markup", ".plist": "markup"}
 
 C_DEF = re.compile(r"^(?:LEAN_EXPORT\s+|static\s+|inline\s+|extern\s+)*[A-Za-z_][\w \*]*?[\s\*]\*?([A-Za-z_]\w*)\s*\(")
 C_METHOD = re.compile(r"^[-+]\s*\([^)]*\)\s*(\w+)")
 SH_DEF = re.compile(r"^\s*(?:function\s+)?([A-Za-z_][\w:-]*)\s*\(\)\s*(?:\{|\(|$)|^\s*function\s+([A-Za-z_][\w:-]*)\s*\{")
 JS_FUN = re.compile(r"^\s*(?:export\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(")
+SWIFT_DEF = re.compile(r"^\s*(?:@\w+\s+)*(?:(?:public|private|fileprivate|internal|static|final|override|"
+                       r"mutating|nonisolated)\s+)*(?:func|struct|class|enum|protocol|actor)\s+(\w+)")
 JS_ARROW = re.compile(r"^(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s+)?"
                       r"(?:function\b|\([^)]*\)\s*=>|[A-Za-z_$][\w$]*\s*=>)")
 
@@ -72,7 +74,7 @@ def leading_comment(lang, lines):
             if s.startswith("<!--"):
                 out.append(s); in_block = "-->" not in s; continue
             break
-        if lang == "c":
+        if lang in ("c", "swift"):
             if in_block:
                 out.append(s); in_block = "*/" not in s; continue
             if s.startswith("/*"):
@@ -115,7 +117,7 @@ def header_problems(lang, lines):
 
 def trailing_comment(lang, line):
     """The text of a comment at the end of a definition's first line, or ''."""
-    if lang == "c" or lang == "js":
+    if lang in ("c", "js", "swift"):
         m = re.search(r"(/\*.*?\*/|//.*)\s*$", line)
         return m.group(1) if m else ""
     if lang == "sh":
@@ -159,7 +161,7 @@ def run_comment(lang, lines, i):
             break
         l = lines[j]
         is_def = {"c": lambda: C_DEF.match(l) or C_METHOD.match(l), "sh": lambda: SH_DEF.match(l),
-                  "js": lambda: JS_FUN.match(l) or JS_ARROW.match(l)}[lang]()
+                  "js": lambda: JS_FUN.match(l) or JS_ARROW.match(l), "swift": lambda: SWIFT_DEF.match(l)}[lang]()
         if not (l[:1] in (" ", "\t") or s.startswith(("}", ")")) or is_def):
             return None
         j -= 1
@@ -242,6 +244,17 @@ def js_definitions(lines):
     return out
 
 
+def swift_definitions(lines):
+    """(line index, name) of each Swift function, method and type declaration (types are documented
+    like functions; the ledger lists the top-level ones, as it lists Python's classes)."""
+    out = []
+    for i, l in enumerate(lines):
+        m = SWIFT_DEF.match(l)
+        if m and not l.lstrip().startswith(("//", "*")):
+            out.append((i, m.group(1)))
+    return out
+
+
 def py_problems(path, src):
     """Python functions (any depth) with neither a docstring nor a comment directly above."""
     lines, out = src.split("\n"), []
@@ -286,6 +299,10 @@ def file_problems(path):
         for i, name in js_definitions(lines):
             if not documented(lang, lines, i, name):
                 out.append(f"{i + 1}: function `{name}` has no comment")
+    elif lang == "swift":
+        for i, name in swift_definitions(lines):
+            if not documented(lang, lines, i, name):
+                out.append(f"{i + 1}: function `{name}` has no comment")
     return out
 
 
@@ -302,7 +319,8 @@ def count_functions(path):
         return n, n - len([p for p in py_problems(path, src) if "function" in p])
     defs = {"c": lambda: [(i, n, s) for i, n, s in c_definitions(lines)],
             "sh": lambda: [(i, n, None) for i, n in sh_definitions(lines)],
-            "js": lambda: [(i, n, None) for i, n in js_definitions(lines)]}.get(lang)
+            "js": lambda: [(i, n, None) for i, n in js_definitions(lines)],
+            "swift": lambda: [(i, n, None) for i, n in swift_definitions(lines)]}.get(lang)
     if defs is None:
         return 0, 0
     ds = defs()
@@ -323,6 +341,8 @@ def top_level_names(path):
         names = [n for i, n in sh_definitions(lines) if not lines[i][:1].isspace()]
     elif lang == "js":
         names = [n for i, n in js_definitions(lines) if not lines[i][:1].isspace()]
+    elif lang == "swift":
+        names = [n for i, n in swift_definitions(lines) if not lines[i][:1].isspace()]
     elif lang == "py":
         try:
             body = ast.parse(src).body
@@ -409,7 +429,7 @@ def ledger_problems(files=None):
         hit = [k for p, k, _ in rows if matches(p, f)]
         if not hit:
             out.append(f"{f}: not in the ledger (docs/PURITY.md)")
-        elif LANG.get(os.path.splitext(f)[1]) in ("c", "sh", "py", "js") and not set(hit) & {"fixture", "third-party"}:
+        elif LANG.get(os.path.splitext(f)[1]) in ("c", "sh", "py", "js", "swift") and not set(hit) & {"fixture", "third-party"}:
             out.append(f"{f}: code covered only by a glob row; give it its own row")
     for p, k, cells in rows:
         if not any(matches(p, f) for f in files):
@@ -578,9 +598,12 @@ SELFTEST = {
            "set -u\n{DOC}f() {{ echo; }}\n"),
     "py": ("t.py", "# {H}\n\"\"\"What this file is for, in a few words here.\"\"\"\n\n\n{DOC}def f():\n    return 1\n"),
     "js": ("t.mjs", "// {H}\n// What this file is for, in a few words here.\nconst x = 1;\n{DOC}export function f() {{ return 1; }}\n"),
+    "swift": ("t.swift", "// {H}\n// What this file is for, in a few words here.\nimport Foundation\n"
+              "{DOC}func f() -> Int {{ 1 }}\n"),
 }
 DOCS = {"c": "/* Returns its argument unchanged. */\n", "m": "/* Fires the menu item's action. */\n",
-        "sh": "# Prints an empty line.\n", "py": "# Returns the number one.\n", "js": "// Returns the number one.\n"}
+        "sh": "# Prints an empty line.\n", "py": "# Returns the number one.\n", "js": "// Returns the number one.\n",
+        "swift": "// Returns the number one.\n"}
 
 
 def selftest():

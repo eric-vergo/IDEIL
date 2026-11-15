@@ -254,12 +254,12 @@ zone_point() {
   echo "$x $y"
 }
 
+ED_RUNNING=0; ED_X=0; ED_Y=0; ED_OUT=""  # edgedrag's state for its EXIT trap
 # edgedrag <zone> <speed> <dx> <dy> [...]: the verb (see the header). The JXA helper does the drag,
 # its own refusals (before posting anything) and the release when the drag stops on the way; this side
 # checks the lock, computes the press and the waypoints, bounds the helper's run (it is killed after
 # 15 s) and posts the release at the press when the helper was killed or this shell interrupted while
 # it ran (ED_RUNNING; globals, since the EXIT trap runs after the function returned).
-ED_RUNNING=0; ED_X=0; ED_Y=0; ED_OUT=""
 edgedrag() {
   [ $# -ge 4 ] && [ $(( ($# - 2) % 2 )) -eq 0 ] || die "usage: edgedrag <zone> <pt/s> <dx> <dy> [<dx> <dy> ...]"
   under_lock || die "REFUSED: edgedrag runs only under the GUI lock (bash scripts/gui-lock.sh run ...)"
