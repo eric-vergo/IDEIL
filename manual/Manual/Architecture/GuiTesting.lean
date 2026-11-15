@@ -150,27 +150,27 @@ the app's GL surface into the window's frame; neither the app's own frame trace 
 window's surface shows it. `tests/gui/flicker_run.sh` therefore drags the edge for real and records
 the screen: the drag is `mac-drive.sh edgedrag` (under the GUI lock, only while the instance is
 frontmost and its window is the topmost one at the press, after two seconds without mouse or
-keyboard use, bounded in time and distance, the button released on every exit path, no key), the
-one action that posts through the system's input stream, because AppKit starts a resize only for a
-press that comes through the window server; the recorder is `tests/tools/wincap`, a test-only
+keyboard use, bounded in time and distance, the button released on every exit path, no key), the one
+action that posts through the system's input stream, because AppKit starts a resize only for a press
+that comes through the window server; the recorder is `tests/tools/wincap`, a test-only
 ScreenCaptureKit tool that records the display's region around the window with only the app's
 windows drawn, at the display's refresh rate, with the window's bounds and the pointer per frame.
 `tests/gui/flicker_measure.py` reads a recording against the app's frame trace of the same drag and
-reports, in points on any display, the three things a user notices: text that jumps (patches of
-side bar and editor text followed to a tenth of a point, against the movement the layout expects),
-frames whose content is a scaled copy drawn for another size (the scale the text patches imply, and
-their sharpness), and pane edges that move against the drag or away from where the layout puts
-them; and two more that a crop instead of a scale would show: chrome pinned to the window's
-bottom-left and top-right corners found away from its corner (a frame drawn for another size), and
-content lost (an empty or half-drawn frame); each frame is lined up with the live frame the app had last drawn, so a frame whose window
-size is not the size the app drew for shows as such. Over many drags (`--aggregate`) it gives per
-drag kind the share of drags, frames and display time affected, the longest burst, the factors the
-affected frames cluster with, and the number of clean drags a fix must show. The drag follows a
-motion profile (constant, ramps, steps, stop-and-go, sine, a seeded random walk), and the display's
-configuration is recorded with every recording; recordings from different displays are not
-compared. `tests/tools/layerdump` is a test-only
-probe, loaded into a test run with `DYLD_INSERT_LIBRARIES`, that writes the window's view and layer
-tree with the properties that decide how it resizes. The baseline and its reading are in
+reports, in points on any display, the three things a user notices: text that jumps (patches of side
+bar and editor text followed to a tenth of a point, against the movement the layout expects), frames
+whose content is a scaled copy drawn for another size (the scale the text patches imply, and their
+sharpness), and pane edges that move against the drag or away from where the layout puts them; and
+two more that a crop instead of a scale would show: chrome pinned to the window's bottom-left and
+top-right corners found away from its corner (a frame drawn for another size), and content lost (an
+empty or half-drawn frame); each frame is lined up with the live frame the app had last drawn, so a
+frame whose window size is not the size the app drew for shows as such. Over many drags
+(`--aggregate`) it gives per drag kind the share of drags, frames and display time affected, the
+longest burst, the factors the affected frames cluster with, and the number of clean drags a fix
+must show. The drag follows a motion profile (constant, ramps, steps, stop-and-go, sine, a seeded
+random walk), and the display's configuration is recorded with every recording; recordings from
+different displays are not compared. `tests/tools/layerdump` is a test-only probe, loaded into a
+test run with `DYLD_INSERT_LIBRARIES`, that writes the window's view and layer tree with the
+properties that decide how it resizes. The baseline and its reading are in
 `docs/qa/round8/flicker/BASELINE.md`, the fix and its measurement in
 `docs/qa/round8/flicker/RESULT.md`. Two checks keep it: `tests/gui/flicker_check.sh`, in the
 acceptance's locked tail, drags the product's window edge eighteen times and requires not one
