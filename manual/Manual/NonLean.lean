@@ -1251,6 +1251,14 @@ file := "Generators"
   library does that without a build step. Licence: Apache-2.0. Defines `lean_str`, `entries`,
   `generate`, `main`.
 
+: `scripts/gen-casefold.py` (code)
+
+  Build-time generator for `Ideil/Core/CaseFold.lean`: Unicode simple case folding from the
+  interpreter's Unicode data. Why not Lean: Python because it reads the interpreter's Unicode data
+  and writes text, and the standard library does that without a build step; the Lean toolchain
+  ships no Unicode case data. Licence: Apache-2.0. Defines `simple_fold`, `mappings`, `runs`,
+  `self_check`, `numbers`, `hexes`, `generate`, `main`.
+
 : `scripts/gen-codicons.py` (code)
 
   Build-time generator for `Ideil/UI/Codicon.lean` (codicon name to code point) from codicon.css.
