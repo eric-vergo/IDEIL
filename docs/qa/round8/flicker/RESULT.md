@@ -1,12 +1,12 @@
 # Resize flicker: the fix and its measurement
 
 The flicker the owner sees while dragging IDEiL's window edge (`BASELINE.md`: text that jumps, text that
-stretches or blurs and then sharpens, pane edges that jitter) is gone on the owner's display: over
-141 recorded real drags of the product built from the fix (every drag kind ten times, every motion
-profile three times, every scenario), **51 of 13,763 frames are affected** (0.4 %, all of them frames at
-the final size after the drag's last size change that the weight check flags, measured on 12 of the
-drags), against 81 % (3,239 of 3,988) of the frames
-of the same drags on the product before the fix, recorded the same night on the same display. Live
+stretches or blurs and then sharpens, pane edges that jitter) is gone on the owner's display: over 217
+recorded real drags, zooms and full-screen changes of the product as it stands (every drag kind, edge and
+corner, every motion profile, every scenario), **not one frame is affected** by any of the seven symptoms
+the measure counts, against 81 % (3,239 of 3,988) of the frames of the same drags on the product before
+the fix. The first fix (R8-I2) left a residue that an independent check found (text drawn bolder while
+the live layer was shown, the zoom animation still stretched); R8-I2b removed it (next section). Live
 resize keeps its pace (one live frame per refresh, 60 a second at 60 Hz), and an idle window costs
 nothing more.
 
@@ -17,6 +17,73 @@ Display: the owner's, 5120 x 2880 pixels shown as 2560 x 1440 points at 2x, 60 H
 batch's branch with main merged, the final fix), both built in the batch's worktree by
 `scripts/bundle-app.sh`. Recorded 14 and 15 November 2026 between 22:45 and 03:00, the machine shared
 with two other seats' work and the batch's own measuring (load average 4 to 22 during the recordings).
+
+## The independent check's residue, and the final series
+
+An independent QA pass (`docs/qa/round8/passes/PASS-QA-I2.md`) confirmed the fix over 307 recorded drags
+and found what remained; the batch R8-I2b removed it and extended the measure so each of these is a
+counted symptom with a planted fault in its self-test:
+
+- **Text drawn bolder while the layer was shown.** The composed frame's alpha is below 1 at anti-aliased
+  edges (raylib blends the alpha channel too), and the window server composites a layer's contents as
+  premultiplied over what lies below, so edge pixels came out brighter: text thickened for the length of
+  a drag and thinned about 90 ms after it. The surface's alpha is now set to 1 after the copy. The
+  measure's **weight shift** compares every frame at the final size, shown before the layer goes, with
+  the ordinary frame of that size after it: before, 10 of 12 drags with 4-6 such frames (mean
+  difference over edge pixels 6.3 levels of 255, over flat pixels 0.02); after, none in 12 drags (edge
+  and flat differences 0.0, within capture noise).
+- **Window > Zoom and full screen showed the old frame stretched.** A menu item chosen through
+  Accessibility is performed in the loop's idle wait, which drew no live frames; it now does. Zoom
+  through the menu: 20 frames of the old frame scaled before (4 of 4 recorded zooms affected), none in
+  20 zooms after. Entering full screen: five stretched frames after the system's animation before, none
+  after; the animation itself (the system's crossfade of a snapshot before and one after, as in every
+  app) is counted apart and now ends on the frame drawn for the full-screen size.
+- **A strip** (a near-black band along an edge) and **frames without an anchor fit** were not counted
+  by the measure or its aggregate; they are now (the tables above count every measured frame).
+- **The OUTLINE section's header jumped back a row** every 45 points of a vertical resize (its
+  automatic height was in whole rows); its automatic height is now in points (`ResizeMonotonic`).
+- **The web page's vertical edges** are counted apart as the page's own painting, like its horizontal
+  ones; the web view's outer frame still counts.
+
+The final series, on the product built from the batch's branch with main merged (`fe9d56b5`,
+`scripts/bundle-app.sh`, provenance PASS), the same display, 15 November 2026 07:01-07:59, load
+average 5-12; every measured frame counted:
+
+| set | drags affected | frames affected | page painting (apart) | system transition (apart) |
+|---|---|---|---|---|
+| lean, six kinds x 10 | 0/60 | 0/5,697 | 0 | 0 |
+| split, panel, web, full, six kinds x 2 each | 0/48 | 0/4,557 | 10 (web) | 0 |
+| eleven motion profiles x 3 | 0/33 | 0/3,555 | 0 | 0 |
+| left, top and the other three corners, slow and fast x 2 | 0/20 | 0/2,080 | 0 | 0 |
+| the slow-start ramp of R8-QAI2-03 x 30 | 0/30 | 0/2,879 | 0 | 0 |
+| Window > Zoom, out and back x 10 | 0/20 | 0/594 | 0 | 0 |
+| View > Enter / Exit Full Screen x 3 | 0/6 | 0/60 | 0 | 189 |
+| **all** | **0/217** | **0/19,422** | | |
+| control `IDEIL_GUI_LIVE=swap`, six kinds | 6/6 | 535/571 | | |
+| control `IDEIL_GUI_LIVE=swap`, zoom | 2/2 | 36/59 | | |
+
+Not one jump, stretch, pane, corner, lost, strip or weight-shift frame in the fix's sets; the control
+still flickers (the instrument is not blind). `tests/gui/flicker_check.sh` on the same bundle:
+`flicker: PASS (25 drags, 2187 frames, 0 affected; control 2 of 2 drags affected)`. Over 100 drags back
+to back (9,080 live frames as layer contents, 101 layer drops): resident memory 253 MB at launch, 227 MB
+after drag 50 and after drag 100 and 60 s later; the process's IOSurface regions 51-64 MB (78 MB at
+launch); the system's IOSurface count 3671-3678; open files 58 throughout; at rest 0.07 s of CPU in 20 s.
+The layer is dropped after every drag (the trace's `live layer dropped`), so it holds no image at rest.
+The ramp of R8-QAI2-03 (the window moved and narrowed at the press, once in 307 drags) did not recur in
+33 repetitions; in that one occurrence the window's origin moved, which a resize never does.
+
+**Stalls of the window's size on screen.** In some stretches the window's size on screen does not
+change for a refresh. Lined up with the app's trace and the driver's log, every refresh slot of every
+drag had a live frame begun and a pointer event posted, no live frame took over a refresh, and the
+refreshes without a change are commits that never reached the screen: two of AppKit's resize commits
+landed within one composition and the first was superseded (the commits' latency is otherwise one
+refresh). It comes and goes between sessions with the same code and the control alike: 20 % of the
+refreshes inside the drags at 06:21 (load 4), 2.0 % in the final series at 07:01 (control 3.1 %), 32-43
+% on the round-7 evening. It is not the app's frame arriving late, so nothing was changed for it.
+Where a live frame itself is costly the resize slows: in the theme designer (18 ms frames, 45-48 a
+second) and in a window near the display's size (15-16 ms, 53-59 a second) the frame's composition of
+the stored drawing operations takes 11-12 and 9-10 ms of it (the Lean side 3-5 ms, the present 1-2 ms);
+cutting that is work in the composition (`c/ideil_gui.c`, the replayed operations), not done here.
 
 ## What the measure counts
 
