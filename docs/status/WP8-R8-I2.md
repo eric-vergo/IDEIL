@@ -40,17 +40,23 @@ main merged), figures `/tmp/r8-i2-figs`.
   drag), `tests/gui/a4_live_check.sh` (PASS, 59.9 live frames/s, all one refresh apart),
   `tests/gui/idle_cpu.sh` (PASS: 30 ms of CPU in 10 s idle, 40 ms with a web tab), `flicker_check.sh` on
   the merged head (it found the residue that led to fresh surfaces; see RESULT).
-- The batch gate: see the hand-back (the final run's line).
+- `tests/gui/flicker_check.sh` on the final product bundle: `flicker: PASS (18 drags, 1700 frames, 0
+  affected; control 2 of 2 drags affected)`.
+- The feel set's `wheel-stream` and `resize-c5` at 60 Hz (hidden): 60.2 frames/s scrolling, all one
+  refresh apart.
+- The batch gate (`/tmp/R8-I2-gate`, main `05aec955` merged): every step ok except test-9
+  (`gui-regress.sh`): `v2_dark2026` fails, as on main's own build on this display; the goldens passed
+  (watched). `BATCH GATE FAIL` for that row only.
 
 ## Not run
 
 - A physical mouse or trackpad drag; the earlier 1x 120 Hz display (not connected); a display of another
   scale; moving between spaces (needs a system key); the title-bar double-click by real input (a
   pid-posted double click does not reach the title row; the in-process check covers the title press).
-- Parity's full feel set at 60 Hz (the live-resize rate comes from the app's own trace of the recorded
-  drags and from the a4 check).
-- The goldens and `v2_dark2026` fail on this 2x display on main's own build too (they were recorded at
-  1x; with `IDEIL_GUI_LIVE=off` the goldens pass): not re-baselined, listed for the owner.
+- Parity's full run (`scripts/parity.sh`); only the feel set's `wheel-stream` and `resize-c5`.
+- On this 2x display the goldens fail on hidden instances and pass visible (watch mode) or with
+  `IDEIL_GUI_LIVE=off`, and `v2_dark2026` fails either way, with main's own build too (checked in a
+  scratch worktree): not re-baselined, listed for the owner.
 
 ## Defaults taken, with their alternatives
 

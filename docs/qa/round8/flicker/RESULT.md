@@ -261,6 +261,8 @@ screen's composition, and the screen's own recording of the same kind of drags s
 - **Memory**: while a drag runs the app holds up to three surfaces of the window's backing size (about 24
   MB each for a 1500 x 1000 point window at 2x, 59 MB for a window filling this display) and the window
   server those it is still showing; all go 50 ms after the drag's first ordinary frame.
-- **The goldens on this display**: `scripts/gui-regress.sh`'s golden images and its `v2_dark2026` check fail
-  on this 2x display with main's own build as well (the goldens were recorded on the earlier 1x display;
-  with `IDEIL_GUI_LIVE=off` they pass): not re-baselined here, listed for the owner.
+- **The goldens on this display**: on this 2x display `scripts/gui-regress.sh`'s golden images fail when
+  their instances run hidden and pass when they run visible (the owner's watch mode) or with
+  `IDEIL_GUI_LIVE=off`; its `v2_dark2026` check fails either way. Main's own build behaves the same (run
+  in a scratch worktree), so neither comes from this batch; the goldens were recorded on the earlier 1x
+  display. Not re-baselined here; listed for the owner.
