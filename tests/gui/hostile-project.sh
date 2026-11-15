@@ -6,7 +6,7 @@
 # acts. Usage: bash tests/gui/hostile-project.sh <dir> (an empty folder under /tmp). It writes:
 #   <dir>/proj       the project: a lakefile whose elaboration, `script` and `post_update` write markers; a Lean
 #                    file whose `#eval`, `run_cmd` and `initialize` write markers; a nested `lean-toolchain` naming a
-#                    toolchain that does not exist; a git repository whose configuration names a monitor, filter
+#                    toolchain that does not exist, with a Lean file beside it whose `#eval` writes a marker; a git repository whose configuration names a monitor, filter
 #                    drivers, a text converter and a hooks folder, each writing a marker; a leanblueprint folder whose
 #                    TeX files `\input` paths outside it and link out of it; a Markdown file whose formulas use those
 #                    macros; a PILean figure whose `manifest.json` links to a FIFO outside; links out of the tree (a
@@ -48,6 +48,8 @@ script hostile do
 EOF
 printf 'leanprover/lean4:v4.35.0\n' > "$p/lean-toolchain"
 mkdir -p "$p/sub" && printf 'leanprover/lean4:v4.34.9-hostile\n' > "$p/sub/lean-toolchain"
+# a file under the nested toolchain: opening it takes the other-toolchain path (the toolchain named does not exist)
+printf '#eval (IO.FS.writeFile "%s/sub" "x" : IO Unit)\ndef inSub : Nat := 1\n' "$m" > "$p/sub/Sub.lean"
 cat > "$w/src/Marker.lean" <<EOF
 import Lean
 open Lean Elab Command

@@ -87,7 +87,7 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     | _ =>
       if !job.effect.runsFolderCode then pure .unchecked
       else do pure (if (← Ideil.Project.Trust.mode) == .off then .unchecked else .restricted)
-  if !allowed trust (.io job) then
+  if !(← Ideil.Project.Trust.lets trust (Cmd.io job).effect) then
     if let some m := job.refusedAnswer then sh := pushEvent sh (.app m)
     return sh
   -- the proof that git may run with the repository's configuration: every git job takes it to
@@ -330,8 +330,7 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     let t ← IO.asTask (prio := .dedicated) do
       let key := root.toString
       let trust ← try Ideil.Project.Trust.forWorkspace root catch _ => pure .restricted
-      if trust == .restricted && !(← Ideil.Rt.TestHooks.holeOpen "tex") then
-        return Event.app (.texMacrosRead key 0 (some #[]))
+      if trust == .restricted then return Event.app (.texMacrosRead key 0 (some #[]))
       let found? ← try Ideil.Project.TexMacros.load root stamp catch _ => pure (some {})
       return Event.app <| match found? with
         | some f => .texMacrosRead key f.stamp (some f.macros)

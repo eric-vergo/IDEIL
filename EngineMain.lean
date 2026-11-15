@@ -642,7 +642,8 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
       Ideil.Project.createExternal (← cliPermit file) file (goalTimeoutMs := a.timeoutMs)
     else if a.engine == "supervised" then
       -- same as embedded, in a worker; the tool's embedded engine has no `#eval` display
-      Ideil.Project.createSupervised (← cliPermit file) file (goalTimeoutMs := a.timeoutMs) (interp := false)
+      Ideil.Project.createSupervised (← cliPermit file) file (goalTimeoutMs := a.timeoutMs)
+        (interp := false)
     else
       Ideil.Project.createEmbedded (← cliPermit file) file (goalTimeoutMs := a.timeoutMs)
   if a.verbose then

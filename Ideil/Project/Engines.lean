@@ -180,7 +180,8 @@ def fileDir (file : System.FilePath) : IO System.FilePath := do
 
 /-- Lake's search paths for the server of `ws` (`LEAN_PATH`, `LEAN_SRC_PATH`), from one
 `lake env printenv` of the workspace toolchain's `lake`; none when Lake fails or times out. -/
-def lakeServerEnv {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (ws : Workspace) (timeoutMs : Nat := 30000) :
+def lakeServerEnv {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
+    (ws : Workspace) (timeoutMs : Nat := 30000) :
     IO (Array (String × Option String)) := do
   let join (ps : Array System.FilePath) : String :=
     System.SearchPath.separator.toString.intercalate (ps.map (·.toString)).toList
@@ -268,7 +269,8 @@ def createExternal (permit : Ideil.Rt.Permit .engine) (file : System.FilePath)
 
 /-- `info` with `file`'s own check started behind its engine (`checkFile` on a dedicated task)
 when `fast` (the engine started from the project record). -/
-def withCheck {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (info : ProjectInfo) (ws : Workspace)
+def withCheck {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
+    (info : ProjectInfo) (ws : Workspace)
     (file : System.FilePath) (fast : Bool) : IO ProjectInfo := do
   if !fast then return info
   let file ← absolutize file

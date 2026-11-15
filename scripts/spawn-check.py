@@ -122,10 +122,10 @@ MINTS = {
 # hook): the gates the trust suites open one at a time.
 HOLES = {
     "Ideil/Rt/TestHooks.lean:holeOpen": "its definition",
-    "Ideil/Project/Trust.lean:decide": "engine, lake, git, blueprint: the trust decision",
+    "Ideil/Project/Trust.lean:lets":
+        "engine, lake, git, blueprint: the one function every start-deciding check asks",
     "Ideil/Project/Ilean.lean:insideRoot": "symbols: the symbol index stays inside the folder",
     "Ideil/Project/CodeSiteStatements.lean:texFilesRead": "tex: TeX files inside the blueprint",
-    "Ideil/UI/App/Jobs.lean:runJob": "tex: nothing read in a restricted folder",
     "Ideil/UI/App/Files.lean:imageVerdict": "image: the manifest, a regular file in the folder",
 }
 

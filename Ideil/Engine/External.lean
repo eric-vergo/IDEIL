@@ -926,7 +926,8 @@ def treeRssKb (pid : Nat) (table : String) : Nat := Id.run do
 `/bin/ps` over the whole process table per sample, its tree taken from the parent ids
 (`treeRssKb`). -/
 def sampleRss (pid : Nat) : IO (Option Nat) := do
-  let some o ← Ideil.Rt.IO.runUngated { cmd := "/bin/ps", args := #["-ax", "-o", "pid=,ppid=,rss="] }
+  let ps : Ideil.Rt.IO.SpawnArgs := { cmd := "/bin/ps", args := #["-ax", "-o", "pid=,ppid=,rss="] }
+  let some o ← Ideil.Rt.IO.runUngated ps
       (some 2000)
     | return none
   let kb := treeRssKb pid o.stdout

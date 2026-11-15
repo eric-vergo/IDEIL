@@ -26,7 +26,8 @@ Nothing is run or read in the folder to do this: elan resolves the toolchain whe
 a command, and no directory the folder chooses is ever put on `PATH`. The level is read when the
 shell starts (`termTrusted`), so the change applies to shells opened after the folder was trusted,
 and a shell opened after Stop Trusting has the restricted `PATH` again, and starts in the user's
-home folder with a line that says why and how to go to the folder (`termStart`); a running shell keeps the
+home folder with a line that says why and how to go to the folder (`termStart`); a running shell
+keeps the
 environment it started with, also after a `cd` into another folder (where elan's shims then read
 that folder's `lean-toolchain` when the user runs `lean` or `lake`, as in any terminal).
 -/

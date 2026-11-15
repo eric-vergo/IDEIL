@@ -54,7 +54,8 @@ def jsStr (s : String) : String := Id.run do
 def bannerId : String := "ideil-bp-banner"
 
 /-- The freshness banner: a small fixed pill at the bottom right of the page (`kind`: `stale`,
-`building`, `failed`, `unknown`), replaced when it is there. Clicking it hides it until the next load. -/
+`building`, `failed`, `unknown`), replaced when it is there. Clicking it hides it until the next
+load. -/
 def bannerJs (kind text : String) : String :=
   "(function(){var d=document,b=d.getElementById('" ++ bannerId ++ "');" ++
   "if(!b){b=d.createElement('div');b.id='" ++ bannerId ++ "';b.setAttribute('role','status');" ++

@@ -334,7 +334,8 @@ structure WorkerRun where
 /-- One extraction in `exe pre… <worker arguments>`: `Req.autoBlueprint` to the worker serving
 with `args`, started with the environment overrides `env` (`WorkerCmd.env`); the worker is shut
 down after the answer (killed on a timeout). -/
-def runWorker {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (exe : System.FilePath) (pre : Array String) (args : Ideil.Engine.Worker.Args)
+def runWorker {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
+    (exe : System.FilePath) (pre : Array String) (args : Ideil.Engine.Worker.Args)
     (req : Request) (env : Array (String × Option String) := #[]) : IO WorkerRun := do
   let child ← permit.spawn { cmd := exe.toString, args := pre ++ args.toList, stdin := .piped,
                              stdout := .piped, stderr := .piped, env }
@@ -374,7 +375,8 @@ def runWorker {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (exe : Syst
 give them to a file importing them: what `lake --no-build setup-file` lists under `plugins` for a
 header in `work` that imports them. Asked only when a lakefile of the project precompiles
 (`workspacePrecompiles`); `#[]` otherwise and when Lake answers nothing usable. -/
-def pluginsFor {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (ws : Workspace) (modules : Array Name) (work : FilePath) :
+def pluginsFor {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
+    (ws : Workspace) (modules : Array Name) (work : FilePath) :
     IO (Array FilePath) := do
   unless ← workspacePrecompiles ws do return #[]
   let header := work / "AutoBlueprintPlugins.lean"
@@ -387,7 +389,8 @@ def pluginsFor {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (ws : Work
 /-- The extraction in a worker started for it (see the module docstring, point 4), with the
 project's `.olean` directories as its search path and `plugins` for the shared-runtime worker.
 Returns the error text on failure, the route, and the fallback message to show once. -/
-def viaWorker {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (searchPath : Array FilePath) (req : Request)
+def viaWorker {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
+    (searchPath : Array FilePath) (req : Request)
     (plugins : Array FilePath := #[]) :
     IO (Except String Unit × String × Option String) := do
   let cmd ← Ideil.Engine.SharedRuntime.workerCommand
@@ -407,7 +410,8 @@ def viaWorker {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (searchPath
 /-- The extraction under another toolchain: `scriptText` under `bin/lean --run` with `LEAN_PATH`
 the project's `.olean` directories, at utility class. `work` holds the script and the request.
 Returns the error text on failure. -/
-def viaScript {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (bin : FilePath) (searchPath : Array FilePath) (req : Request) (work : FilePath) :
+def viaScript {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
+    (bin : FilePath) (searchPath : Array FilePath) (req : Request) (work : FilePath) :
     IO (Except String Unit) := do
   let script := work / "AutoBlueprintScript.lean"
   let reqFile := work / "request.json"

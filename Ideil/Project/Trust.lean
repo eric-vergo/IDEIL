@@ -165,12 +165,23 @@ def effectOf : Ideil.Rt.Permit.For → Effect
   | .git => .git
   | .blueprint => .blueprint
 
-/-- The name of each permit kind as the test build's `trustHole` hook spells it. -/
-def holeName : Ideil.Rt.Permit.For → String
+/-- The name of each effect's gate as the test build's `trustHole` hook spells it (`""`: an
+effect that runs none of a folder's code has no gate). -/
+def gateName : Effect → String
   | .engine => "engine"
   | .lake => "lake"
   | .git => "git"
-  | .blueprint => "blueprint"
+  | .blueprint | .site => "blueprint"
+  | .inProcess | .tool | .terminal => ""
+
+/-- Whether trust `t` lets effect `e` run, as every check that decides about a start asks it:
+`Trust.permits`, or, in the test build only, the `trustHole` hook naming `e`'s gate (the trust
+suites open one gate at a time to show that their detectors fire; the product reads no hook). -/
+def lets (t : Trust) (e : Effect) : IO Bool := do
+  if t.permits e then return true
+  let g := gateName e
+  if g.isEmpty then return false
+  Ideil.Rt.TestHooks.holeOpen g
 
 /-- The process's trust decision (`Ideil.Rt.Permit.Decider`): `e` at `path` is allowed when the
 trust of its subject permits the effect (`forGit` for git, `forWorkspace` for the rest); the
@@ -180,9 +191,7 @@ def decide (e : Ideil.Rt.Permit.For) (path : System.FilePath) : IO (Except Strin
   let t ← match e with
     | .git => forGit path
     | _ => forWorkspace path
-  -- (the test build's `trustHole` leaves one gate open; the product reads no hook)
-  if t.permits (effectOf e) || (← Ideil.Rt.TestHooks.holeOpen (holeName e)) then
-    return .ok path.toString
+  if ← lets t (effectOf e) then return .ok path.toString
   return .error (Trust.refusal (effectOf e))
 
 /-- The one installation of the process's trust decision, as the program starts

@@ -44,7 +44,8 @@ that file can name programs for git to run. What IDEiL starts on its own — `st
 Filters defined in the user's own (global or system) configuration, such as a large-file
 extension's, are left alone. The user's own commands (`run`: commit, stash, add, reset) get the
 first item only, run the repository's hooks, and are refused in a repository whose own
-configuration defines a filter driver (`filtersRefusal`). `guardedArgs` and `localFilters` are pure, so the tests (and proofs) state these
+configuration defines a filter driver (`filtersRefusal`). `guardedArgs` and `localFilters` are
+pure, so the tests (and proofs) state these
 properties directly. The real gate for an untrusted folder is workspace trust; this is defence in
 depth beneath it.
 -/

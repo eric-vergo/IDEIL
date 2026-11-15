@@ -217,7 +217,8 @@ def lakeRunEnv (lake : System.FilePath) : IO (Array (String × Option String)) :
 /-- Lake's view of the whole workspace, from one `lake env printenv`: `LEAN_PATH` (every package's
 library directory, built or not, minus the toolchain's own `lib/lean`) and `LEAN_SRC_PATH` (the
 package and dependency source directories, for go-to-definition). `none` when Lake fails. -/
-def lakeEnv {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e) (ws : Workspace) (lake : System.FilePath) (timeoutMs : Nat) :
+def lakeEnv {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
+    (ws : Workspace) (lake : System.FilePath) (timeoutMs : Nat) :
     IO (Option (Array System.FilePath × Array System.FilePath)) := do
   let some (0, out, _) ← runWithTimeout p
       { cmd := lake.toString, args := #["env", "printenv"], cwd := some ws.root,
@@ -462,7 +463,8 @@ def isLookupTimeout (w : String) : Bool := w.startsWith lookupTimeoutLead
 /-- `lake --no-build setup-file <file>` alone: the `.olean` roots of the file's imports and the
 shared libraries they need, or a result holding only a warning (not built, failed, timed out, bad
 output). `qos`: the scheduling class Lake runs at (`.utility` for the check behind a fast start). -/
-def runSetupFile {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e) (ws : Workspace) (lake file : System.FilePath) (timeoutMs : Nat)
+def runSetupFile {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
+    (ws : Workspace) (lake file : System.FilePath) (timeoutMs : Nat)
     (qos : Ideil.Rt.IO.SpawnQos := .inherit) : IO SetupResult := do
   let r? ← runWithTimeout p
     { cmd := lake.toString, args := #["--no-build", "setup-file", file.toString],
@@ -614,7 +616,8 @@ private def putCache (root file : System.FilePath) (stamp : Array FileStamp)
 roots followed by the project's library directories (`projectLibDirs`), Lake's `LEAN_SRC_PATH`;
 `LEAN_PATH` stands in for the roots when `setup-file` fails. No Lake runs while dependencies are
 missing (`setup-file` and `lake env` would clone them) or the toolchain cannot be used. -/
-def computeFull {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e) (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000) :
+def computeFull {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
+    (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000) :
     IO (SetupResult × Option ProjectRecord) := do
   let miss ← missingDeps ws
   if !miss.isEmpty then return ({ warning? := some (missingDepsMessage ws miss) }, none)
@@ -640,7 +643,8 @@ def computeFull {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e) (ws : Workspac
   return ({ r with searchPath := appendNew r.searchPath libs, srcPath }, rec?)
 
 /-- The uncached full lookup's result (`computeFull`). -/
-def computeSearchPath {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e) (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000) :
+def computeSearchPath {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
+    (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000) :
     IO SetupResult :=
   (·.1) <$> computeFull p ws file timeoutMs
 
@@ -648,7 +652,8 @@ def computeSearchPath {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e) (ws : Wo
 root, file) while the `watchedFiles` keep their stamps; the lookup also fills the project record.
 A result with a warning (e.g. not built yet) is not cached. Runs Lake: call it from a background
 task, never the UI thread. -/
-def searchPath {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e) (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000) :
+def searchPath {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
+    (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000) :
     IO SetupResult := do
   let file ← absolutize file
   if let some r ← cached? ws file then return r
@@ -663,7 +668,8 @@ def searchPath {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e) (ws : Workspace
 file's own cached answer when there is one; else the record when it serves the file
 (`ProjectRecord.serves`, with `servePrecompiled` for an engine that cannot load plugins) and no
 dependency is missing; else the full lookup (`searchPath`), which fills the record. -/
-def startSetup {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e) (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000)
+def startSetup {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
+    (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000)
     (servePrecompiled : Bool := false) : IO (SetupResult × Bool) := do
   let file ← absolutize file
   if let some r ← cached? ws file then return (r, false)
@@ -676,7 +682,8 @@ def startSetup {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e) (ws : Workspace
 class. An answer without a warning is cached for the file (with the project's library directories
 and the record's source path, as a full lookup gives) and merged into the record
 (`ProjectRecord.merge`). -/
-def checkFile {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e) (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000) :
+def checkFile {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
+    (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000) :
     IO SetupResult := do
   let file ← absolutize file
   let stamp ← stampOf ws.root

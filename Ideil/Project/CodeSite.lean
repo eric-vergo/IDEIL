@@ -244,7 +244,8 @@ def generatorArgs (root data out : FilePath) (c : Comparison) : Array String :=
 `--challenge-not-built` is run again with `--no-comparator`. `path?` replaces the `PATH` the
 generator gets (the tests; default IDEiL's own). The generator starts without the dynamic loader's
 `DYLD_` variables (`Ideil.Engine.SharedRuntime.loaderEnv`). -/
-partial def runGenerator {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (g : SiteGenerator.Generator) (root data out : FilePath)
+partial def runGenerator {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
+    (g : SiteGenerator.Generator) (root data out : FilePath)
     (path? : Option String := none) (comparison : Comparison := .compare) :
     IO (Except String String) := do
   let exe := g.cmd
@@ -388,7 +389,8 @@ structure Owner where
 /-- The start time of the process `pid` as `ps` reports it (`lstart`); `none` when there is no
 such process. -/
 def startOf? (pid : Nat) : IO (Option String) := do
-  let o? ← try runUngated { cmd := "/bin/ps", args := #["-o", "lstart=", "-p", toString pid] } (some 5000)
+  let ps : SpawnArgs := { cmd := "/bin/ps", args := #["-o", "lstart=", "-p", toString pid] }
+  let o? ← try runUngated ps (some 5000)
     catch _ => pure none
   let some o := o? | return none
   let t := o.stdout.trimAscii.toString

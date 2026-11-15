@@ -56,7 +56,7 @@ def onBuild (br : Bridge) (s : State) : IO Unit := do
       #[s!"{s.doc.displayName} is not in a Lake project (no lakefile.lean/lakefile.toml above it)"]
     br.sh.build.set (some r)
   | some ws =>
-    unless allowed (← Project.Trust.levelOf ws.root) .build do
+    unless ← Project.Trust.lets (← Project.Trust.levelOf ws.root) Cmd.build.effect do
       return ← refuse br ws.root .build .lake
     -- the proof that Lake may run this workspace's lakefile: no build starts without it
     let some permit ← (try some <$> Ideil.Rt.Permit.ask .lake ws.root catch _ => pure none)
@@ -162,7 +162,7 @@ def onBlueprint (br : Bridge) (s : State) (op : BlueprintOp) : IO Unit := do
   -- workspace trust: a build, a serve run or a file sent to a build session runs the folder's code
   if (Cmd.blueprint op).effect.runsFolderCode then
     if let some ws ← blueprintWs s then
-      unless allowed (← Project.Trust.levelOf ws.root) (.blueprint op) do
+      unless ← Project.Trust.lets (← Project.Trust.levelOf ws.root) (Cmd.blueprint op).effect do
         -- a file for a build session is sent on every switch: refused without a word
         if op matches .prepare _ then return
         return ← refuse br ws.root (.blueprint op)

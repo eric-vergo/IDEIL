@@ -10,7 +10,8 @@ import Ideil.UI.RunPanel
 
 The reducer side of the engine's code actions:
 
-* `State.codeActionsKick` (one hook line in `State.update`): on each tick, once the cursor's (line, generation) has rested for
+* `State.codeActionsKick` (one hook line in `State.update`): on each tick, once the cursor's
+  (line, generation) has rested for
   `debounceMs`, an automatic `NavKind.codeActions line` request goes into `State.navReq?` (only
   when the slot is free: the latest request was answered, is itself a code-action request, or
   is older than `slotTimeoutMs`; never while a completion is pending).

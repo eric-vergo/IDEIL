@@ -185,7 +185,7 @@ def kindFor (cfg : Config) (path : System.FilePath) (lines? : Option (Array Stri
 /-- Workspace trust at the engine's start path: an engine may elaborate `path` (its Lake
 workspace's root, else the loose file, is not in restricted mode: `Project.Trust.forWorkspace`). -/
 def engineAllowed (path : System.FilePath) : IO Bool := do
-  return (← Project.Trust.forWorkspace path).permits .engine
+  Project.Trust.lets (← Project.Trust.forWorkspace path) .engine
 
 /-- The trust gate of an engine for `path`: the proof that workspace trust allows an engine there
 now (`Ideil.Rt.Permit.ask .engine`, the process's trust decision), or the throw of

@@ -298,7 +298,8 @@ def buildQos (byHand : Bool) : Ideil.Rt.IO.SpawnQos := if byHand then .inherit e
 
 /-- Start `<binDir>/lake <sub>` in the workspace root as a run of `kind`, at `buildQos byHand`, in
 a process group that ends with the editor (`Ideil.Rt.IO.SpawnArgs.ownGroup`). -/
-def startWith {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (ws : Workspace) (kind : BuildKind) (sub : Array String) (byHand : Bool := true) :
+def startWith {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
+    (ws : Workspace) (kind : BuildKind) (sub : Array String) (byHand : Bool := true) :
     IO Run := do
   -- a malformed or missing toolchain: the reason, and no build with another toolchain
   if let some why ← ws.toolchainProblem? then
@@ -339,7 +340,8 @@ def startWith {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (ws : Works
 
 /-- Start `lake build` (extra `args` appended) in the workspace root, at the normal priority
 (`byHand`, the default: F7) or clamped at utility. -/
-def start {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (ws : Workspace) (args : Array String := #[]) (byHand : Bool := true) : IO Run :=
+def start {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
+    (ws : Workspace) (args : Array String := #[]) (byHand : Bool := true) : IO Run :=
   startWith permit ws .lake (vbpArgs .lake ++ args) byHand
 
 /-! ## Resident blueprint builds
@@ -506,7 +508,8 @@ private partial def residentWatch (s : ResidentSession) (idle : Nat) : IO Unit :
 
 /-- Start a session whose first build is `r`'s, at `qos`, in a process group that ends with the
 editor (`Ideil.Rt.IO.SpawnArgs.ownGroup`). -/
-partial def spawnResident {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (root lake : System.FilePath) (args : Array String) (r : Run)
+partial def spawnResident {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
+    (root lake : System.FilePath) (args : Array String) (r : Run)
     (qos : Ideil.Rt.IO.SpawnQos := buildQos false) : IO (Option ResidentSession) := do
   let child ← try
       some <$> permit.spawn {
@@ -565,7 +568,8 @@ def stopResident : IO Unit := do
 it ended, or it is another workspace's). A build the user started (`byHand`) needs a session at the
 normal priority: one that an automatic build started at utility is replaced (a session cannot be
 raised once spawned, `Ideil.Rt.Qos`); an automatic build uses whichever session is live. -/
-def startResidentBuild {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (root lake : System.FilePath) (args : Array String) (full : Bool)
+def startResidentBuild {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
+    (root lake : System.FilePath) (args : Array String) (full : Bool)
     (byHand : Bool := true) : IO (Run × String) := do
   let qos := buildQos byHand
   let live ← match ← residentSession.get with
@@ -618,7 +622,8 @@ otherwise (or when it cannot be used) `lake exe vbp build --verbose <flags>` run
 `full` asks the session for a Lake build first (Rebuild (force)); `byHand` is a build the user
 started (`buildQos`). The mode is returned for the trace: `one-shot`, `resident (new session)` or
 `resident`. -/
-def startBlueprint {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (ws : Workspace) (flags : Array String) (resident full : Bool)
+def startBlueprint {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
+    (ws : Workspace) (flags : Array String) (resident full : Bool)
     (byHand : Bool := true) : IO (Run × String) := do
   if !resident || (← ws.toolchainProblem?).isSome then
     return (← startWith permit ws .blueprint (vbpArgs .blueprint ++ flags) byHand, "one-shot")
