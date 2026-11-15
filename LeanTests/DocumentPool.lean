@@ -46,7 +46,8 @@ open Ideil.UI Ideil.Engine
 def nullEngine : Engine where
   openDoc _ _ := pure ()
   update _ _ := pure ()
-  status := pure { busy := false, progressLine := none, lastError := none, label := "" }
+  status := pure { busy := false, progressLine := none, lastError := none, label := "",
+                   finished := some 0 }
   diagnostics := pure #[]
   goalsAt _ := pure none
   waitIdle _ := pure true

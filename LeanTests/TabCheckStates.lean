@@ -278,8 +278,11 @@ def distinct (l : List String) : Bool :=
 def texts (check : Check) : IO Unit := do
   let news : List TabCheck := [.kernelRejected "x", .kernelPending, .kernelNone "y", .passed "r"]
   let ds := news.map TabCheck.describe
-  check "tab states: the hover text of each new state is its own and mentions the kernel"
-    (distinct ds && ds.all (has · "kernel")) s!"{ds}"
+  check "tab states: the hover text of each new state is its own; the kernel's states name it"
+    (distinct ds && (ds.take 3).all (has · "kernel")) s!"{ds}"
+  check "tab states: the hover text of passed names the independent check of this saved version"
+    (has (TabCheck.passed "the lean4lean replay").describe
+      "re-checked and accepted by the lean4lean replay") ""
   let ms := allStates.map TabCheck.mark
   check "tab states: the marks are distinct across all states" (distinct ms) s!"{ms}"
   -- a check no longer confirmed shares the changed-since mark `?` and has its own hover text

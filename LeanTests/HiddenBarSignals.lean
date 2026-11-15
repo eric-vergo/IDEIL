@@ -13,7 +13,8 @@ page was open: a search in files that ends while its results are not shown, and 
 behind its sources while no site tab is open. A search that ends with its results off screen says
 so on the message line (a toast while the bar is hidden); the activity bar's Blueprint item carries
 a badge while the site is stale (the stale chapters' count, `!` for every chapter, the error colour
-after a failed rebuild), and its hover says the freshness.
+after a failed rebuild, `?` while a detected blueprint has no freshness verdict), and its hover
+says the freshness.
 -/
 
 namespace LeanTests.HiddenBarSignals
@@ -49,10 +50,21 @@ def run (check : Check) : IO Unit := do
   let failed := { stale with bpAuto := { stale.bpAuto with failedExit? := some 1 } }
   check "hidden bar: after a failed rebuild the badge is the error one"
     (PxSide.blueprintBadge? failed == some ("2", true)) ""
-  check "hidden bar: a fresh, rebuilding or unknown site has no badge"
+  check "hidden bar: a fresh or rebuilding site, and a folder without a blueprint, has no badge"
     ((PxSide.blueprintBadge? (s.setFreshness .fresh)).isNone &&
       (PxSide.blueprintBadge? (s.setFreshness .building)).isNone &&
       (PxSide.blueprintBadge? s).isNone) ""
+  -- no verdict is not "up to date": a detected blueprint with unknown freshness says so
+  let unknown := { s with blueprint := { s.blueprint with detected := true } }
+  check "hidden bar: a detected blueprint whose freshness is unknown carries a `?` badge"
+    (unknown.blueprint.freshness == .unknown &&
+      PxSide.blueprintBadge? unknown == some ("?", false)) s!"{PxSide.blueprintBadge? unknown}"
+  check "hidden bar: unknown freshness is worded, never an empty status text"
+    (RunBlueprintFresh.label .unknown unknown.bpAuto == "freshness unknown" &&
+      RunBlueprintFresh.label .fresh unknown.bpAuto == "") ""
+  check "hidden bar: unknown freshness has an `unknown` banner, a fresh site none"
+    ((RunBlueprintFresh.bannerText .unknown unknown.bpAuto).map (·.1) == some "unknown" &&
+      (RunBlueprintFresh.bannerText .fresh unknown.bpAuto).isNone) ""
   let some p := (layout stale).px | check "hidden bar: a pixel layout" false ""; return
   let ops := PxSide.activityOps stale p
   check "hidden bar: the badge is drawn on the activity bar"

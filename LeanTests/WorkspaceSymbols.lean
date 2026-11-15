@@ -298,7 +298,8 @@ def fakeEngine (ws : String → IO (Option (Array Ideil.Engine.WorkspaceSymbol))
     Ideil.Engine.Engine :=
   { openDoc := fun _ _ => pure (), update := fun _ _ => pure (),
     status := pure
-      { busy := false, label := "embedded", progressLine := none, lastError := none },
+      { busy := false, label := "embedded", progressLine := none, lastError := none,
+        finished := some 0 },
     diagnostics := pure #[], goalsAt := fun _ => pure none, waitIdle := fun _ => pure true,
     restart := pure (), shutdown := pure (), workspaceSymbols := ws }
 

@@ -136,7 +136,7 @@ def run (check : Check) : IO Unit := do
   -- the engines without an index of their own leave the search to the `.ilean` files
   let none? ← ({ openDoc := fun _ _ => pure (), update := fun _ _ => pure (),
                  status := return { busy := false, label := "", progressLine := none,
-                                    lastError := none },
+                                    lastError := none, finished := some 0 },
                  diagnostics := pure #[], goalsAt := fun _ => pure none,
                  waitIdle := fun _ => pure true, restart := pure (), shutdown := pure () } :
                 Engine).workspaceSymbols "foo"

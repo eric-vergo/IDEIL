@@ -40,8 +40,9 @@ structure Progress where
 def progressEngine (st : Stub) (pr : Progress) : Ideil.Engine.Engine :=
   { stubEngine st with
     status := do
-      return { busy := ← pr.busy.get, progressLine := ← pr.line.get, lastError := none,
-               label := "stub" } }
+      let b ← pr.busy.get
+      return { busy := b, progressLine := ← pr.line.get, lastError := none, label := "stub",
+               finished := if b then none else some 0 } }
 
 /-- A bridge of `kind` on `GoalTiming.path` with the progress engine, after its first poll. -/
 def progressBridge (st : Stub) (pr : Progress) (kind : EngineKind := .supervised) : IO Bridge := do

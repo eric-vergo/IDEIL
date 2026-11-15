@@ -51,7 +51,8 @@ def textEngine (log : IO.Ref (Array String)) (held : IO.Ref String) (tag : Strin
     Engine where
   openDoc _ t := do log.modify (·.push s!"{tag}openDoc"); held.set t
   update v _ := do log.modify (·.push s!"{tag}update v{v}")
-  status := pure { busy := false, progressLine := none, lastError := none, label := "" }
+  status := pure { busy := false, progressLine := none, lastError := none, label := "",
+                   finished := some 0 }
   diagnostics := do
     return if ((← held.get).splitOn "1 = 2").length > 1 then #[oneError] else #[]
   goalsAt _ := pure none

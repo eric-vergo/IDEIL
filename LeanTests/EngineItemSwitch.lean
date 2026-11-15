@@ -49,7 +49,14 @@ def switchFrom (br : Bridge) (lean other : EditorDoc) (busy := false) :
     IO (String × String × System.FilePath) := do
   let s := (State.ofDoc other 160 40).openDoc lean
   let hooks := EngineBridge.hooks br
-  let sh ← afterTick hooks {} (freshShell s 0) (pollMs := 100)
+  let mut sh0 ← afterTick hooks {} (freshShell s 0) (pollMs := 100)
+  -- the document is reported checked once the engine has stated it and confirmed its inputs
+  -- (asked in a task of the first polls): a bounded number of further polls
+  for _ in [0:200] do
+    if sh0.st.engineLabel.startsWith "supervised idle" then break
+    IO.sleep 20
+    sh0 ← afterTick hooks {} (freshShell sh0.st 0) (pollMs := 100)
+  let sh := sh0
   let before := sh.st.engineLabel
   if busy then br.sh.opBusy.set true
   let sh ← applyEvents hooks {} (freshShell sh.st (← IO.monoMsNow)) #[.app (.command .nextTab)]
