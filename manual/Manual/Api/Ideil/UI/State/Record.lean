@@ -13,6 +13,8 @@ import Ideil.UI.State.Record
 open Verso.Genre Manual
 open IdeilManual
 
+set_option maxRecDepth 32768
+
 #doc (Manual) "Ideil.UI.State.Record" =>
 %%%
 tag := "api-Ideil.UI.State.Record"

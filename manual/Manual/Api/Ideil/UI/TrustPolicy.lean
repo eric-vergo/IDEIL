@@ -23,7 +23,7 @@ shortTitle := "UI.TrustPolicy"
 
 *Proved properties:* {ref "proved-IdeilProofs.UI.TrustPolicy"}[Workspace trust]:
 `allowed_restricted_iff`, `allowed_restricted_serveSite`, `coversOne_iff`, `decide_store`,
-`mode_off_iff`, `mode_product_ne_off`, `permits_unchecked`, `runsFolderCode_iff`
+`mode_off_iff`, `mode_product_ne_off`, `permits_unchecked`, `remembers_iff`, `runsFolderCode_iff`
 
 {apiModule Ideil.UI.TrustPolicy}
 

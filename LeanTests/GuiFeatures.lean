@@ -426,8 +426,8 @@ def run (check : Check) : IO Unit := do
       ThemeSpec.darkPlus.overlay ThemeSpec.guiOverlay == .darkPlusGui) ""
     let fr (s : State) := render s.prepareFrame 100 30
     -- the cursor line's outline takes `editor.currentLineBorder` (Dark+'s `#282828`), and the
-    -- hand-built `Theme.gui`, which has no slots, the line's own colour, the same `#282828`; its left
-    -- edge is on the text's edge in that colour too, so the two frames are the same
+    -- hand-built `Theme.gui`, which has no slots, the line's own colour, the same `#282828`; its
+    -- left edge is on the text's edge in that colour too, so the two frames are the same
     check "theme: GUI frame identical to Theme.gui's (U10a), the outline's edges included"
       ((fr gNew).cells == (fr gOld).cells && (fr gNew).decos == (fr gOld).decos)
       s!"{repr ((fr gNew).decos.zip (fr gOld).decos |>.filter fun (x, y) => x != y)}"
