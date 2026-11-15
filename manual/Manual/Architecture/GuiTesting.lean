@@ -173,12 +173,13 @@ test run with `DYLD_INSERT_LIBRARIES`, that writes the window's view and layer t
 properties that decide how it resizes. The baseline and its reading are in
 `docs/qa/round8/flicker/BASELINE.md`, the fix and its measurement in
 `docs/qa/round8/flicker/RESULT.md`. Two checks keep it: `tests/gui/flicker_check.sh`, in the
-acceptance's locked tail, drags the product's window edge eighteen times (one Lean file, then two editor groups) and requires not one
-affected frame, with two drags of the old swapped present (`IDEIL_GUI_LIVE=swap`) that must show the
-flicker, so a blind instrument cannot pass; without a display or the Screen Recording permission its
-row is `SKIPPED` with the reason. `tests/gui/live_present_check.sh` (the `live_present` flow of
-gui-smoke, hidden) checks in the app's log that every live frame of an in-process live resize is
-presented in the window's transaction and that the layer goes after the drag.
+acceptance's locked tail, drags the product's window edge eighteen times (one Lean file, then two
+editor groups) and requires not one affected frame, with two drags of the old swapped present
+(`IDEIL_GUI_LIVE=swap`) that must show the flicker, so a blind instrument cannot pass; without a
+display or the Screen Recording permission its row is `SKIPPED` with the reason.
+`tests/gui/live_present_check.sh` (the `live_present` flow of gui-smoke, hidden) checks in the app's
+log that every live frame of an in-process live resize is presented in the window's transaction and
+that the layer goes after the drag.
 
 # Measuring Against VS Code
 %%%
