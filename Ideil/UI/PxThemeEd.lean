@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.View
 import Ideil.UI.Codicon
+import Ideil.UI.ListSlider
 
 /-!
 # The theme designer on the pixel layer
@@ -69,6 +70,16 @@ def Geo.pt (G : Geo) (r : Rect) : PxRect := ThemeEditor.rectPt G.px r
 def Geo.ptL (G : Geo) (r : Rect) : PxRect :=
   let q := G.pt r
   { q with y := q.y - min q.y G.up }
+
+/-- The list's slider (`ListSlider`) while its page has more rows than the list shows: the list's
+rows are `listRowPt` points high, the position is its first row and the points of it scrolled out
+(`listTop`, `listSub`), the view the list's cells in points; `none` when every row fits. -/
+def slider? (s : State) (G : Geo) : Option ListSlider := do
+  let lr := G.rg.list
+  if lr.isEmpty then none
+  let rp := listRowPt s
+  let n := (pageRows s.cur.themeEd s.cur.themeEd.page).size
+  ListSlider.of? { G.pt lr with h := lr.h * rp } (n * rp) (listTop s G.rg * rp + G.up)
 
 /-- The ops of a button in `r` labelled `t` in points: `primary` the primary style, else
 secondary; `dim` greys it, `on` marks a set flag, `size` is the text size. A primary button's text
@@ -511,7 +522,12 @@ the designer. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
   match geo? s l with
   | none => #[]
-  | some G => headerOps s G ++ listOps s G ++ cardOps s G ++ trayOps s G ++ hintOps s G
+  | some G =>
+    let sl := match slider? s G with
+      | some sl =>
+        ListSlider.ops s sl .designer (G.pt G.rg.list) (s.theme.bgOr .sidebar s.theme.editor.bg)
+      | none => #[]
+    headerOps s G ++ listOps s G ++ cardOps s G ++ sl ++ trayOps s G ++ hintOps s G
 
 /-- The cell a point on the designer stands for: none (its parts are drawn over their cells,
 which take the presses). -/
@@ -658,6 +674,8 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
   if !rg.probe.isEmpty then out := out.push ("theme.probe", G.pt rg.probe)
   if !rg.other.isEmpty then out := out.push ("theme.preview.other", G.pt rg.other)
   if !rg.hint.isEmpty then out := out.push ("theme.hint", G.pt rg.hint)
+  if let some sl := slider? s G then
+    out := out ++ #[("theme.slider", sl.thumb), ("theme.slider.track", sl.band)]
   return out ++ previewTargets s G
 
 end Ideil.UI.PxThemeEd

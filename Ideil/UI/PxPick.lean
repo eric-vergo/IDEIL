@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.RunPick
 import Ideil.UI.View
 import Ideil.UI.Codicon
+import Ideil.UI.ListSlider
 
 /-!
 # The quick pick in pixels
@@ -56,6 +57,12 @@ structure Geo where
   /-- The points of the first row scrolled out above the list (`QuickPickState.scrollSub`). -/
   sub : Nat := 0
 deriving Inhabited
+
+/-- The list's slider (`ListSlider`) while the pick has more rows than the list shows: the rows are
+`rowH` points high and the position is the first row shown and the points of it scrolled out;
+`none` when every row fits. -/
+def Geo.slider? (G : Geo) : Option ListSlider :=
+  ListSlider.of? G.list (G.q.filtered.size * rowH) (G.q.scroll * rowH + G.sub)
 
 /-- Whether the mode's title goes on its own row (input prompts, an override title). -/
 def ownTitle (q : QuickPickState) : Bool :=
@@ -327,6 +334,8 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
         (.text (x + 6) ly (m.ellipsize font 400 dir (rx - (x + 6))) font
           (if isSel then rfg else dim))
   if G.sub > 0 then out := out.push .unclip
+  -- the list's slider over the rows' right edge, while the pointer is over the list
+  if let some sl := G.slider? then out := out ++ ListSlider.ops s sl .pick G.list bg
   return out
 
 /-- The input's text cursor (its point), the pick open. -/
@@ -367,8 +376,9 @@ def nextRow? (s : State) (x y : Nat) (l : Layout := layout s) (G? : Option Geo :
   | none => false
 
 /-- The named targets in points: `pick`, `pick.input`, and `pick.row:<k>` and `pick.item:<label>`
-per visible row, and `pick.close:<k>` for the close button `×` of a row that has one (drawn on the
-focused or hovered row, pressed anywhere in its last 22 points, `cellAt?`). -/
+per visible row, `pick.close:<k>` for the close button `×` of a row that has one (drawn on the
+focused or hovered row, pressed anywhere in its last 22 points, `cellAt?`), and `pick.slider` (the
+thumb) and `pick.slider.track` (the band) while the list scrolls. -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let some G := geo? s l | return #[]
   let mut out := #[("pick", G.box), ("pick.input", G.input)]
@@ -382,6 +392,8 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
         let r := G.rows[k]!
         out := out.push (s!"pick.close:{k}", ⟨r.x + r.w - min (r.x + r.w) 20, r.y + 3, 16, 16⟩)
     | none => pure ()
+  if let some sl := G.slider? then
+    out := out ++ #[("pick.slider", sl.thumb), ("pick.slider.track", sl.band)]
   return out
 
 end Ideil.UI.PxPick

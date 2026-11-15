@@ -78,6 +78,9 @@ def hovered (s : State) (r : PxRect) : Bool := s.hoverPt.any fun (x, y) => r.con
 /-- The scroll sliders' fade-out after the last scroll (ms). -/
 def sliderFadeMs : Nat := 800
 
+/-- The alpha the sliders are drawn at (VS Code's `#A8A9AA85`: 133 of 255). -/
+def sliderAlpha : Nat := 133
+
 /-- A slider colour V2 blended onto the editor background at VS Code's alpha (`#A8A9AA85`: 133)
 back to its raw colour, so it is drawn translucent over the text (alpha 133). -/
 def sliderUnblend (c bg : Color) : Color :=

@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.View
 import Ideil.UI.PxIcons
+import Ideil.UI.ListSlider
 import Ideil.UI.VM.Types
 
 /-!
@@ -60,6 +61,21 @@ def area? (s : State) (l : Layout := layout s) : Option PxRect := do
 20 point top margin above it (the page scrolls as one, as the Welcome page). -/
 def scrollH (rs : Array Library.Row) (j : Nat) : Nat :=
   rowH (rs.getD j .blank) + (if j == 0 then 20 else 0)
+
+/-- The page's slider (`ListSlider`) while its rows are taller than the page: the content is the
+rows' heights (`scrollH`), the position the heights of the rows above the first shown row and the
+points of it scrolled out (`Library.top`, `Library.subShown`); `none` when the page fits. -/
+def slider? (s : State) (l : Layout := layout s) : Option ListSlider := do
+  let r ← area? s l
+  let rs := Library.rows s.library
+  let t0 := Library.top s (Library.area l).h
+  let mut content := 0
+  let mut above := 0
+  for j in [0:rs.size] do
+    let h := max (scrollH rs j) 1
+    if j < t0 then above := above + h
+    content := content + h
+  ListSlider.of? r content (above + Library.subShown s (Library.area l).h)
 
 /-- The rows from the cell page's first shown row, within the cell page's height (so every drawn
 row has its cell row), placed while their top is on the page: the last one in part, the first
@@ -157,6 +173,8 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
           (bx.y + (bx.h - min bx.h (m.lineBox 12)) / 2) lbl 12 tfg)
     | .detail _ t => out := out.push (.text b.x (ty 12) (m.ellipsize 12 400 t b.w) 12 dim)
   out := out.push .unclip
+  -- the page's slider over its right edge, while the pointer is over the page
+  if let some sl := slider? s l then out := out ++ ListSlider.ops s sl .library r th.editor.bg
   return out
 
 /-- The cell a point on the page stands for: a button's cell over the button, an item's row's
@@ -182,7 +200,8 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (r? : Option PxRect
     | _ => return (s.cols, s.rows)
   | none => return (s.cols, s.rows)
 
-/-- The named targets in points: every shown button, `library:<id>:<label>`. -/
+/-- The named targets in points: every shown button, `library:<id>:<label>`, and `library.slider`
+(the thumb) and `library.slider.track` (the band) while the page scrolls. -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let some r := area? s l | return #[]
   let mut out := #[]
@@ -191,6 +210,8 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
       if let some it := s.library.scan.items[i]? then
         for (a, bx) in buttons s it pl.box do
           out := out.push (s!"library:{it.id}:{(a.label it.kind).replace " " "_"}", bx)
+  if let some sl := slider? s l then
+    out := out ++ #[("library.slider", sl.thumb), ("library.slider.track", sl.band)]
   return out
 
 end Ideil.UI.PxLibrary
