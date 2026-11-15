@@ -602,7 +602,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.scaffoldAsk r d f) => (s.scaffoldAskMsg r d f, #[.redraw])  -- Create from Code
   -- the generated blueprint site
   | .app (.codeSiteDone r ok refused m d) => s.codeSiteDoneMsg r ok refused m d
-  | .app (.codeSiteChecked r verso d stale) => s.codeSiteCheckedMsg r verso d stale
+  | .app (.codeSiteChecked r verso d stale ch) => s.codeSiteCheckedMsg r verso d stale ch
   | .app (.codeSiteBusy r who) => s.codeSiteBusyMsg r who
   | .app (.treeScanned ps) => s.scanArrived ps  -- the workspace scan; a pending Go to File Enter
   | .app (.imageProbed id p info? why) => s.imageProbedMsg id p info? why  -- an image tab's file

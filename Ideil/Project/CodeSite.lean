@@ -303,17 +303,28 @@ inductive Challenge where
   deriving Inhabited, Repr, BEq
 
 /-- The Comparator challenge module of the project at `root`, the module `comparator.json` names
-or `Comparator.Challenge` (`AutoBlueprint.challengeModuleOf`), when its source exists under the
-root or one of the lakefile's `srcDir`s. -/
-def challengeModule? (root : FilePath) : IO (Option Name) := do
+or `Comparator.Challenge` (`AutoBlueprint.challengeModuleOf`), with its source file, when that
+exists under the root or one of the lakefile's `srcDir`s. -/
+def challengeWithSource? (root : FilePath) : IO (Option (Name × FilePath)) := do
   let some m := AutoBlueprint.challengeModuleOf (← ConfigDir.readText? (root / "comparator.json"))
     | return none
   let lakefile ← match ← (try find? root catch _ => pure none) with
     | some ws => pure ((← ConfigDir.readText? ws.lakefile).getD "")
     | none => pure ""
   for dir in #["."] ++ BlueprintCache.srcDirs lakefile do
-    if ← fileExists (modToFilePath (root / dir) m "lean") then return some m
+    let p := modToFilePath (if dir == "." then root else root / dir) m "lean"
+    if ← fileExists p then return some (m, p)
   return none
+
+/-- The Comparator challenge module of the project at `root` (`challengeWithSource?`). -/
+def challengeModule? (root : FilePath) : IO (Option Name) :=
+  return (← challengeWithSource? root).map (·.1)
+
+/-- The source file of the Comparator challenge of the project at `root`
+(`challengeWithSource?`). No build of the default targets rebuilds it, so the editor asks for a
+check of the generated site when that file is saved. -/
+def challengeSource? (root : FilePath) : IO (Option FilePath) :=
+  return (← challengeWithSource? root).map (·.2)
 
 /-- Build the Comparator challenge of the project at `root` (`challengeModule?`) with the
 project's own Lake, `lake build <module>`, within `timeoutMs`. Only in a trusted folder (Lake
