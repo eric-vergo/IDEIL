@@ -729,7 +729,50 @@ PY
           echo "t1b: FAIL (launch-elan term: PATH entries '$(echo $bad)', lean --version '$tver')"; fail=1; ok=0
         fi
       else ok=0; fi
-      [ "$ok" = 1 ] && { summary="$summary(no elan call before trust: folder, parent, terminal)"; rm -rf "$w"; }
+      # Once trusted, `lean` and `lake` in the terminal panel follow the project's toolchain (elan's shims lead PATH;
+      # IDEiL's own toolchain is not on it); restricted, and again after Stop Trusting, they are IDEiL's own. Three
+      # runs, each with the stubs' log emptied first: trusted at launch; trusted mid-session (a shell before the trust
+      # keeps the restricted PATH, a new one after it has the trusted one); Stop Trusting, then a new shell.
+      # term_case <label> <1: the folder trusted at launch | 0: an empty trust file> <script>
+      term_case() {
+        local c="$w/$1"; mkdir -p "$c/top/proj" "$c/work"; : > "$w/calls.log"
+        echo 'leanprover/lean4:v4.0.0-ideil-not-installed' > "$c/top/proj/lean-toolchain"
+        printf 'def a := 1\n' > "$c/top/proj/A.lean"; printf 'import Lake\nopen Lake DSL\npackage proj\n' > "$c/top/proj/lakefile.lean"
+        if [ "$2" = 1 ]; then printf '%s\n' "$c/top/proj" > "$c/trust"; else : > "$c/trust"; fi
+        sed "s|@OUT@|$c|g" "tests/gui/$3.txt" > "$c/work/$3.txt"
+        run "$3" "$c/work" "ELAN_HOME=$w/elan IDEIL_TRUST=$c/trust PATH=/usr/bin:/bin:/usr/sbin:/sbin" "$c/top/proj"
+      }
+      # path_bad <path file>: PATH entries that are a folder of the project or a toolchain other than IDEiL's own
+      path_bad() { sed -n 's/^PATH=//p' "$1" | tr ':' '\n' | grep -E "^$w/[a-z]*/top|/toolchains/" | grep -vF "/toolchains/$own/bin"; }
+      # path_own <path file>: whether IDEiL's own toolchain's bin is on PATH
+      path_own() { sed -n 's/^PATH=//p' "$1" | tr ':' '\n' | grep -qxF "$w/elan/toolchains/$own/bin"; }
+      own_ver="Lean (version $(sed 's/.*:v//' lean-toolchain),"
+      if term_case trusted 1 t1b_launch_elan_trusted; then
+        c="$w/trusted"
+        if [ ! -s "$c/path.txt" ] || [ -n "$(path_bad "$c/path.txt")" ] || path_own "$c/path.txt" \
+            || ! grep -qxF "lean $c/top/proj --version" "$w/calls.log"; then
+          echo "t1b: FAIL (launch-elan trusted: PATH '$(cat "$c/path.txt" 2>/dev/null)', elan's shims saw:"; sed 's/^/    /' "$w/calls.log"; echo ")"
+          fail=1; ok=0
+        fi
+      else ok=0; fi
+      if term_case midtrust 0 t1b_launch_elan_midtrust; then
+        c="$w/midtrust"
+        if [ ! -s "$c/path1.txt" ] || ! path_own "$c/path1.txt" || ! grep -qF "$own_ver" "$c/leanver1.txt" \
+            || [ ! -s "$c/path2.txt" ] || [ -n "$(path_bad "$c/path2.txt")" ] || path_own "$c/path2.txt" \
+            || ! grep -qxF "lean $c/top/proj --version" "$w/calls.log" || [ "$(grep -c '^lean ' "$w/calls.log")" != 1 ]; then
+          echo "t1b: FAIL (launch-elan midtrust: before '$(cat "$c/path1.txt" "$c/leanver1.txt" 2>/dev/null)', after '$(cat "$c/path2.txt" 2>/dev/null)', elan's shims saw:"; sed 's/^/    /' "$w/calls.log"; echo ")"
+          fail=1; ok=0
+        fi
+      else ok=0; fi
+      if term_case stop 1 t1b_launch_elan_stop; then
+        c="$w/stop"
+        if [ ! -s "$c/path.txt" ] || [ -n "$(path_bad "$c/path.txt")" ] || ! path_own "$c/path.txt" \
+            || ! grep -qF "$own_ver" "$c/leanver.txt" || grep -q '^lean ' "$w/calls.log" || [ -s "$c/trust" ]; then
+          echo "t1b: FAIL (launch-elan stop: PATH '$(cat "$c/path.txt" 2>/dev/null)', lean --version '$(cat "$c/leanver.txt" 2>/dev/null)', trust '$(cat "$c/trust")', elan's shims saw:"; sed 's/^/    /' "$w/calls.log"; echo ")"
+          fail=1; ok=0
+        fi
+      else ok=0; fi
+      [ "$ok" = 1 ] && { summary="$summary(no elan call before trust: folder, parent, terminal; the project's toolchain once trusted: at launch, mid-session; IDEiL's own after Stop Trusting)"; rm -rf "$w"; }
       # FX-TR2c end
       unset GUI_DRIVE_BIN ;;
     # FX-TR2b end

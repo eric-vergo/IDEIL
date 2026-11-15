@@ -112,7 +112,8 @@ def AppJob.effect : AppJob → Effect
   | .findDecl .. | .scanSorries .. | .webTabGo .. | .findNode .. | .viewerNext
   | .findSource .. | .stopSite | .findReadyPage .. | .blueprintCheck .. | .webTabEval ..
   | .readThemeFile | .serveDocs | .pageDecls .. | .findOwnSource .. | .checkTrust ..
-  | .grantTrust .. | .revokeTrust .. | .libraryScan | .libraryCancel .. | .themeOwner ..
+  | .grantTrust .. | .revokeTrust .. | .rememberRestricted .. | .forgetRestricted ..
+  | .libraryScan | .libraryCancel .. | .themeOwner ..
   | .themeProbe ..
   | .themeReach ..
   | .leanOutline .. | .themeRecipe .. | .themeDepth .. => .inProcess
@@ -260,6 +261,12 @@ def add (text p : String) : String :=
   else
     let base := if text.isEmpty || text.endsWith "\n" then text else text ++ "\n"
     base ++ line ++ "\n"
+
+/-- Some record of a remembered **Stay restricted** (the same lines, read by `parse`) is exactly
+the canonical path `p`. Unlike `covers`, a record never reaches the paths below it: a folder
+remembered as restricted says nothing about the folders inside it, and nothing about trust
+(`decide` never reads these records). -/
+def remembers (entries : Array String) (p : String) : Bool := entries.contains (dropSlashes p)
 
 /-- The file's text without the record lines that are exactly `p`; other lines are kept. -/
 def remove (text p : String) : String :=

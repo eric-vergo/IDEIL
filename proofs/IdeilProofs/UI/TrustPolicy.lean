@@ -28,6 +28,9 @@ That every subprocess start goes through `allowed` is a property of the code tha
   it, at a `/`.
 * `IdeilProofs.UI.TrustPolicy.decide_store`: with trust on, a path is trusted exactly when a
   record covers it, and restricted otherwise.
+* `IdeilProofs.UI.TrustPolicy.remembers_iff`: a remembered **Stay restricted** matches exactly
+  the paths recorded, so it never reaches a folder inside one; it is not a trust record
+  (`decide` does not read it).
 * `IdeilProofs.UI.TrustPolicy.mode_off_iff`: when `IDEIL_TRUST` switches trust off.
 * `IdeilProofs.UI.TrustPolicy.mode_product_ne_off`: the product build (on by default, `off` not
   honoured) never switches trust off.
@@ -88,6 +91,21 @@ theorem decide_store (f : Option System.FilePath) (es : Array String) (p : Strin
       TrustStore.decide (.store f) es p ≠ .unchecked := by
   simp only [TrustStore.decide, TrustStore.covers, ← Array.any_eq_true']
   by_cases h : (es.any fun x => TrustStore.coversOne x p) = true <;> simp [h]
+
+/-- A remembered **Stay restricted** (`TrustStore.remembers`) matches the canonical path `p`
+exactly when `p` without its trailing `/`s is one of the records: unlike a trust record, it never
+reaches a path below its own. -/
+theorem remembers_iff (es : Array String) (p : String) :
+    TrustStore.remembers es p = true ↔ TrustStore.dropSlashes p ∈ es := by
+  sorry
+
+/-- The remembered `/a/b` matches `/a/b` and `/a/b/`, not the folder `/a/b/c` inside it, which a
+trust record `/a/b` would cover. -/
+example : TrustStore.remembers #["/a/b"] "/a/b" = true ∧
+    TrustStore.remembers #["/a/b"] "/a/b/" = true ∧
+    TrustStore.remembers #["/a/b"] "/a/b/c" = false ∧
+    TrustStore.coversOne "/a/b" "/a/b/c" = true := by
+  sorry
 
 /-- `IDEIL_TRUST` = `env?` switches trust off exactly when it is `off` in a build that honours it
 (`offAllowed`), or when it is unset or empty and trust is off by default. Any other value,

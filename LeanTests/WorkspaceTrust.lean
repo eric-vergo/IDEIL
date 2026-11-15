@@ -68,8 +68,9 @@ def jobTable : List (AppJob × Effect) :=
    (.webTabEval 1 "t" "1", .inProcess), (.readThemeFile, .inProcess), (.serveDocs, .inProcess),
    (.pageDecls 1 p "a.html" "a", .inProcess), (.findOwnSource "a.lean" 1, .inProcess),
    (.checkTrust p true, .inProcess), (.grantTrust #["/w"], .inProcess),
-   (.revokeTrust #["/w"], .inProcess),
-   (.autoBlueprint p, .blueprint),
+   (.revokeTrust #["/w"], .inProcess), (.rememberRestricted #["/w"], .inProcess),
+   (.forgetRestricted #["/w"], .inProcess),
+   (.autoBlueprint p, .blueprint), (.scaffold p none, .blueprint),
    -- BP4 begin
    (.codeSite p false, .blueprint), (.codeSiteCheck p, .inProcess), (.serveCodeSite p p, .site),
    -- BP4 end
@@ -100,7 +101,7 @@ def jobTable : List (AppJob × Effect) :=
 /-- A blueprint operation of every `BlueprintOp` constructor with its effect. -/
 def blueprintTable : List (BlueprintOp × Effect) :=
   [(.build, .blueprint), (.serve, .blueprint), (.stop, .inProcess), (.cancelBuild, .inProcess),
-   (.buildForce, .blueprint), (.prepare "/w/a.lean", .blueprint)]
+   (.buildForce, .blueprint), (.buildAuto, .blueprint), (.prepare "/w/a.lean", .blueprint)]
 
 /-- A command of every `Cmd` constructor (every job and blueprint operation under `io` and
 `blueprint`) with its effect. -/
@@ -136,10 +137,10 @@ def predicate (check : Check) : IO Unit := do
   check "TR6 allowed: trusted and unchecked allow every command"
     (cmdTable.all fun (c, _) => allowed .trusted c && allowed .unchecked c) ""
   let refused := cmdTable.filter fun (c, _) => !allowed .restricted c
-  check "TR6 allowed: restricted refuses 14 of the table's commands (4 git jobs, build, restart, \
-    4 blueprint operations, serving the folder's site, reading its declarations, generating and \
-    serving its generated site)"
-    (refused.length == 14)
+  check "TR6 allowed: restricted refuses 16 of the table's commands (4 git jobs, build, restart, \
+    5 blueprint operations, serving the folder's site, reading its declarations, creating a \
+    blueprint, generating and serving its generated site)"
+    (refused.length == 16)
     s!"{refused.map (repr ·.1)}"
   check "TR6 refusedAnswer: every refused job answers (the reducer never waits for it)"
     (jobTable.all fun (j, _) => allowed .restricted (.io j) || j.refusedAnswer.isSome) ""

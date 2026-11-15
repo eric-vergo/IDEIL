@@ -21,8 +21,9 @@ records exactly these (`Ideil.Project.Trust.subjectsOf`, `grant`).
 
 **The view** (`TrustView`): whether trust is on in this process, the subjects of the workspace
 root and of the active Lean file as last checked, the subjects already put to the user in this
-session (they are not asked again until the next session: an answer of **Stay restricted** is not
-written anywhere) and the subjects whose banner the user closed. The banner shows while a
+session (they are not asked again in it; Esc closes the prompt for this session only, while
+**Stay restricted** is remembered on disk per folder, `TrustSubject.remembered`, and the prompt is
+not shown for that folder again) and the subjects whose banner the user closed. The banner shows while a
 subject of the root or the active file is restricted and its banner is not closed
 (`TrustView.bannerShown`).
 
@@ -75,6 +76,10 @@ structure TrustSubject where
   /-- The trust records that cover it when it is trusted (its own path, or a folder above it), as
   `Workspace: Manage Trust…` lists them and **Stop Trusting** removes them. -/
   records : Array String := #[]
+  /-- The user chose **Stay restricted** for exactly this path and it was remembered
+  (`Ideil.Project.Trust.remembered`; only for a restricted subject): the prompt is not shown for it
+  by itself, the banner still is, and `Workspace: Manage Trust…` can forget the choice. -/
+  remembered : Bool := false
 deriving Repr, BEq, Inhabited
 
 namespace TrustSubject
@@ -144,9 +149,10 @@ first): what `Workspace: Manage Trust…` lists. -/
 def subjects (v : TrustView) : Array TrustSubject :=
   onePerPath ((v.root?.map (·.subjects)).getD #[] ++ (v.doc?.map (·.subjects)).getD #[])
 
-/-- The restricted subjects not yet put to the user: the prompt's. -/
+/-- The restricted subjects not yet put to the user, in this session or by a remembered **Stay
+restricted**: the prompt's. -/
 def toAsk (v : TrustView) : Array TrustSubject :=
-  if !v.enabled then #[] else v.restricted.filter (!v.asked.contains ·.path)
+  if !v.enabled then #[] else v.restricted.filter fun t => !v.asked.contains t.path && !t.remembered
 
 /-- The restricted subjects whose banner is not closed. -/
 def bannerSubjects (v : TrustView) : Array TrustSubject :=

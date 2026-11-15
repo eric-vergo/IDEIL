@@ -3,6 +3,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Rt.TestHooks
+import Ideil.Rt.Sysroot
+import Ideil.Project.Trust
 import Ideil.UI.App.Shell
 
 /-!
@@ -11,6 +13,20 @@ import Ideil.UI.App.Shell
 The process behind the terminal panel: the child's environment and command (`termEnv`,
 `termCommand`), spawning it on a pty (`spawnTermPty`), closing it (`closeTerminal`) and the
 per-tick read of its output (`drainTerminal`), which both shells call from `tickOnce`.
+
+## The toolchain `lean` and `lake` find
+
+IDEiL.app starts with its own toolchain's `bin` at the head of `PATH`, ahead of elan's shim
+directory (`c/ideil_gui_cocoa.m`), so that nothing it starts before a folder is trusted can run a
+toolchain the folder names. A shell opened while its folder is restricted keeps that `PATH`:
+`lean` and `lake` typed there are IDEiL's own. A shell opened in a trusted folder gets the same
+`PATH` without IDEiL's own toolchain directory (`trustedPath`), so elan's shims lead and `lean`
+and `lake` follow the project's `lean-toolchain`, as in an ordinary terminal and in VS Code's.
+Nothing is run or read in the folder to do this: elan resolves the toolchain when the user runs
+a command, and no directory the folder chooses is ever put on `PATH`. The level is read when the
+shell starts (`termTrusted`), so the change applies to shells opened after the folder was trusted,
+and a shell opened after Stop Trusting has the restricted `PATH` again; a running shell keeps the
+environment it started with.
 -/
 
 namespace Ideil.UI
@@ -25,12 +41,42 @@ def termEnvDropped (k : String) (hooks : Array String := #[]) : Bool :=
   k == "TERM_PROGRAM" || k == "TERM_PROGRAM_VERSION" || k == "TERM_SESSION_ID" ||
     hooks.contains k || k == "TERM" || k == "COLORTERM" || k == "IDEIL"
 
+/-- `path` (a `PATH` value) without the entries in `own` (IDEiL's own toolchain's `bin`, however
+it is spelled there: with or without trailing `/`s), in its order otherwise: the `PATH` of a shell
+opened in a trusted folder. Nothing is added. -/
+def trustedPath (path : String) (own : Array String) : String :=
+  let own := own.map Ideil.UI.TrustStore.dropSlashes
+  ":".intercalate ((path.splitOn ":").filter fun e =>
+    !own.contains (Ideil.UI.TrustStore.dropSlashes e))
+
 /-- The shell's environment: ours minus `termEnvDropped` (with `hooks`), plus
-`TERM=xterm-256color`, `COLORTERM=truecolor`, `IDEIL=1`. -/
-def termEnv (env : Array (String × String)) (hooks : Array String := #[]) :
-    Array (String × String) :=
+`TERM=xterm-256color`, `COLORTERM=truecolor`, `IDEIL=1`; with `own` given (the shell's folder is
+trusted), `PATH` without those directories (`trustedPath`). -/
+def termEnv (env : Array (String × String)) (hooks : Array String := #[])
+    (own : Option (Array String) := none) : Array (String × String) :=
+  let env := match own with
+    | some o => env.map fun (k, v) => if k == "PATH" then (k, trustedPath v o) else (k, v)
+    | none => env
   env.filter (!termEnvDropped ·.1 hooks) ++
     #[("TERM", "xterm-256color"), ("COLORTERM", "truecolor"), ("IDEIL", "1")]
+
+/-- The directories IDEiL.app puts at the head of `PATH` for its own toolchain: the `bin` of elan's
+folder for this exact toolchain, and of `LEAN_SYSROOT` when it is set. Read from the environment
+only; nothing is run. -/
+def ownToolchainBins : IO (Array String) := do
+  let mut out := #[]
+  if let some h ← Ideil.Rt.elanHome? then
+    out := out.push (h / "toolchains" / Ideil.Rt.elanDirName Ideil.Rt.ownToolchain / "bin").toString
+  if let some r ← Ideil.Rt.IO.getEnv "LEAN_SYSROOT" then
+    if !r.isEmpty then out := out.push ((r : System.FilePath) / "bin").toString
+  return out
+
+/-- Whether a shell started in `cwd` gets the trusted `PATH`: its folder is trusted (or trust is
+switched off, a test run). A shell with no folder (`cwd` empty) keeps the restricted one. -/
+def termTrusted (cwd : System.FilePath) : IO Bool := do
+  if cwd.toString.isEmpty then return false
+  let t ← try Ideil.Project.Trust.levelOf cwd catch _ => pure .restricted
+  return t != .restricted
 
 /-- Program and arguments: `SHELL`, else `/bin/zsh`, as a login shell (`-l`). In the test build
 the `shell` hook names another program and the `shellArgs` hook its arguments, split on spaces
@@ -44,13 +90,15 @@ def termCommand : IO (String × Array String) := do
     | none => #["-l"]
   return (prog, args)
 
-/-- Start the shell on a `cols × rows` pty in `cwd` (synchronously: a fork and an exec). -/
+/-- Start the shell on a `cols × rows` pty in `cwd` (synchronously: a fork and an exec), with the
+trusted `PATH` when its folder is trusted (`termTrusted`, `trustedPath`). -/
 def spawnTermPty (cwd : System.FilePath) (cols rows : Nat) : IO Ideil.Rt.Pty := do
   let (prog, args) ← termCommand
   let some exe ← Ideil.Rt.Pty.resolveProgram prog | throw (IO.userError s!"{prog}: not found")
   let cwd : System.FilePath ← if cwd.toString.isEmpty then pure cwd
     else if (← cwd.isDir) then pure cwd else pure ""
-  let env := termEnv (← Ideil.Rt.IO.environ) (← Ideil.Rt.TestHooks.names)
+  let own ← if ← termTrusted cwd then some <$> ownToolchainBins else pure none
+  let env := termEnv (← Ideil.Rt.IO.environ) (← Ideil.Rt.TestHooks.names) own
   Ideil.Rt.Pty.spawn exe args env cwd cols rows
 
 /-- Close the running shell (SIGHUP, 100 ms grace, SIGKILL); its id and exit status. -/

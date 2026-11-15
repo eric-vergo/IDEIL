@@ -581,6 +581,8 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
     | none => s.trustCheckedMsg i
   | .app (.trustGranted ps ok) => State.libraryAfterGrant ps (s.trustGrantedMsg ps ok)
   | .app (.trustRevoked rs ok) => s.trustRevokedMsg rs ok
+  | .app (.restrictedRemembered ps ok) => s.restrictedRememberedMsg ps ok
+  | .app (.restrictedForgotten ps ok) => s.restrictedForgottenMsg ps ok
   -- the Library: the catalogue and downloads, a download's progress and end
   | .app (.libraryScanned sc) => s.libraryScannedMsg sc
   | .app (.libraryProgress id ph p) => s.libraryProgressMsg id ph p

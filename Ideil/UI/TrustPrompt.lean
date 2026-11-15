@@ -14,9 +14,13 @@ The surfaces of workspace trust, drawn by IDEiL in both front ends (no native di
   "Trust this folder?" whose body says that the folder can run code when IDEiL checks it and names
   each subject (`TrustSubject`: the Lake project, the Git repository, or the Lean file, by path),
   with **Trust** (`Command.trustGrant`: the shell records exactly those subjects) and **Stay
-  restricted** (the dialog's cancel button; Esc too). The message line says the same in one line,
-  so the terminal UI's message line asks as well. Stay restricted writes nothing; the subjects
-  are not asked again in this session (`TrustView.asked`), and the next session asks again.
+  restricted**. The message line says the same in one line, so the terminal UI's message line asks
+  as well. **Stay restricted** is remembered on disk for exactly those subjects
+  (`AppJob.rememberRestricted`, `Ideil.Project.Trust.rememberRestricted`): the prompt is not shown
+  for them again, in this session or the next, while the banner still is. Esc closes the prompt for
+  this session only (`TrustView.asked`). When a subject's choice is remembered, the prompt (opened
+  by `Workspace: Manage Trust…`, the banner's **Trust…** or a refused action) says so and offers
+  **Forget Choice** (`AppJob.forgetRestricted`).
 * **The banner** (`Banner`): a row under the command bar, across the window, while a subject of
   the workspace root or of the active Lean file is in restricted mode (`TrustView.bannerShown`):
   the restricted-mode notice, a **Trust…** button that opens the prompt, and a `×` that closes
@@ -48,6 +52,12 @@ def trustLabel : String := "Trust"
 /-- The **Stay restricted** button's label. -/
 def stayLabel : String := "Stay restricted"
 
+/-- The **Forget Choice** button's label: forget a remembered **Stay restricted**. -/
+def forgetLabel : String := "Forget Choice"
+
+/-- The subjects among `ts` whose **Stay restricted** is remembered. -/
+def remembered (ts : Array TrustSubject) : Array TrustSubject := ts.filter (·.remembered)
+
 /-- What `ts` are called in one line: the names, joined (`proj`, `proj, notes.lean`). -/
 def names (ts : Array TrustSubject) : String := ", ".intercalate (ts.map (·.name)).toList
 
@@ -66,13 +76,22 @@ def body (ts : Array TrustSubject) (why : Array String := #[]) : Array String :=
     (if ts.all (·.kind == .file) then #[]
      else #["Trusting a folder also trusts every folder inside it."]) ++
     #["Restricted mode: you can read, search and edit;",
-      "Lean, Lake, Git and the blueprint site stay off."]
+      "Lean, Lake, Git and the blueprint site stay off."] ++
+    (if (remembered ts).isEmpty then #[]
+     else #["", s!"You chose {stayLabel} for {names (remembered ts)}:",
+       "IDEiL does not ask again until you forget the choice."])
 
-/-- The prompt for subjects `ts` (`why`: see `body`). The selection starts on **Stay
-restricted**, so Enter alone never trusts. -/
+/-- The prompt for subjects `ts` (`why`: see `body`): **Trust**, **Forget Choice** when a
+subject's **Stay restricted** is remembered, and **Stay restricted**, which remembers the choice
+for every subject named. The selection starts on **Stay restricted**, so Enter alone never trusts;
+Esc closes the prompt for this session only. -/
 def trustDialog (ts : Array TrustSubject) (why : Array String := #[]) : Dialog :=
-  { title, body := body ts why, sel := 1,
-    buttons := #[(trustLabel, .run .trustGrant), (stayLabel, .cancel)] }
+  let ps := ts.map (·.path)
+  let forget := (remembered ts).map (·.path)
+  let buttons := #[(trustLabel, DialogAction.run .trustGrant)] ++
+    (if forget.isEmpty then #[] else #[(forgetLabel, .forgetRestricted forget)]) ++
+    #[(stayLabel, .stayRestricted ps)]
+  { title, body := body ts why, sel := buttons.size - 1, buttons }
 
 /-- The title of `Workspace: Manage Trust…`'s dialog for a trusted folder. -/
 def manageTitle : String := "Workspace Trust"

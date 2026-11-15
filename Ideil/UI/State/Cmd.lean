@@ -193,6 +193,12 @@ inductive AppJob where
   /-- Remove the trust `records` (`Project.Trust.revoke` each), the answer to **Stop Trusting** in
   `Workspace: Manage Trust…` (synchronous; answer: `AppMsg.trustRevoked`). -/
   | revokeTrust (records : Array String)
+  /-- Remember **Stay restricted** for `paths` (`Project.Trust.rememberRestricted` each), so the
+  prompt is not shown for them again (synchronous; answer: `AppMsg.restrictedRemembered`). -/
+  | rememberRestricted (paths : Array String)
+  /-- Forget the remembered **Stay restricted** of `paths` (`Project.Trust.forgetRestricted`
+  each), from `Workspace: Manage Trust…` (synchronous; answer: `AppMsg.restrictedForgotten`). -/
+  | forgetRestricted (paths : Array String)
   -- the auto-blueprint (`Ideil/UI/RunAutoBlueprint.lean`)
   /-- Read the declarations of the Lake project at `root` from its build
   (`Project.AutoBlueprint.run`: a worker started for it, which imports the project's modules and

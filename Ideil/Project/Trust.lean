@@ -37,6 +37,17 @@ window counts at once.
 name the directories above, the Lake root and the repository's top of an opened folder (when it
 has them) and the Lake root (else the file) of an active Lean file, and **Trust** records exactly
 those (`grant`).
+
+**A remembered Stay restricted** (`rememberRestricted`, `remembered`): the prompt's **Stay
+restricted** writes the subjects it named to a second file beside the trust file (`restrictedFile?`:
+the trust file's path with `.restricted` appended), in the trust file's form and under the same
+rules: canonical real paths only, a path that is not `TrustStore.recordable` never written, the file
+read with the same bounded reader (`ConfigDir.read`, `ConfigDir.smallCap`, a regular file and never
+through a link). Its records only stop the prompt from opening by itself: one matches exactly its
+own path (`TrustStore.remembers`), never a folder inside it, and no trust decision reads the file
+(`levelOf` reads the trust file alone), so a tampered file can at most make IDEiL ask again or not
+ask, never run anything. **Trust** forgets the choice for what it records. With no settings folder
+the choice is kept in memory for this run (`sessionRestricted`), as trust is.
 -/
 
 namespace Ideil.Project.Trust
@@ -67,6 +78,10 @@ of `IDEIL_TRUST` that names no file fails closed, with no records. -/
 def sessionOnly (m : TrustMode) : IO Bool := do
   if m != .store none || (← override.get).isSome then return false
   return ((← Ideil.Rt.TestHooks.get .trust).getD "").isEmpty && (← ConfigDir.dir).isNone
+
+/-- The remembered **Stay restricted** records made in this run while there is no settings
+directory (`sessionOnly`); gone when the process ends. -/
+initialize sessionRestricted : IO.Ref (Array String) ← IO.mkRef #[]
 
 /-- What is used in place of a trust store that cannot be read (`ConfigDir.readText?`'s note). -/
 def unreadNote : String := "no folder is trusted until it can be read"
@@ -156,12 +171,100 @@ def recordsFor (p : System.FilePath) : IO (Array String) := do
   let c ← canonical p
   return (← entries m).filter (TrustStore.coversOne · c)
 
+/-- The trust store file in use; `none` when trust is off or there is no file. -/
+def file? : IO (Option System.FilePath) := do
+  match ← mode with
+  | .store (some f) => return some f
+  | _ => return none
+
+/-- The file of the remembered **Stay restricted** records: the trust file's path with
+`.restricted` appended; `none` when trust is off or there is no trust file. -/
+def restrictedFile? : IO (Option System.FilePath) := do
+  return (← file?).map fun f => System.FilePath.mk (f.toString ++ ".restricted")
+
+/-- The remembered **Stay restricted** records (none when trust is off or there is no file, or it
+cannot be read; this run's `sessionRestricted` when `sessionOnly`). -/
+def restrictedEntries : IO (Array String) := do
+  match ← restrictedFile? with
+  | some f =>
+    return ((← ConfigDir.readText? f ConfigDir.smallCap
+      "IDEiL asks again about the folders it was told to keep restricted").map
+      TrustStore.parse).getD #[]
+  | none => if ← sessionOnly (← mode) then sessionRestricted.get else return #[]
+
+/-- Whether **Stay restricted** is remembered for exactly `p` (by its canonical path:
+`TrustStore.remembers`, never a folder above it). -/
+def remembered (p : System.FilePath) : IO Bool := do
+  if (← mode) == .off then return false
+  return TrustStore.remembers (← restrictedEntries) (← canonical p)
+
+/-- Edit the remembered records' text with `f` (the canonical path of `p` given); `false` when there
+is no file for them, it cannot be read (kept as it is) or written, or `p` is not recordable. -/
+private def editRestricted (p : System.FilePath) (f : String → String → String)
+    (session : Array String → String → Array String) : IO Bool := do
+  let c ← canonical p
+  unless TrustStore.recordable c do return false
+  let some file ← restrictedFile? | do
+    if !(← sessionOnly (← mode)) then return false
+    sessionRestricted.modify (session · (TrustStore.dropSlashes c))
+    return true
+  let text ← match ← ConfigDir.read file ConfigDir.smallCap with
+    | .ok t => pure t
+    | .absent => pure ""
+    | .refused _ | .notText _ => return false
+  ConfigDir.writeText file (f text c)
+
+/-- Remember **Stay restricted** for `p`, by its canonical path (`editRestricted`). -/
+def rememberRestricted (p : System.FilePath) : IO Bool :=
+  editRestricted p TrustStore.add fun rs c => if rs.contains c then rs else rs.push c
+
+/-- Forget the remembered **Stay restricted** of exactly `p`; `true` when there was none. -/
+def forgetRestricted (p : System.FilePath) : IO Bool := do
+  if !(← remembered p) then return true
+  editRestricted p TrustStore.remove fun rs c => rs.filter (· != c)
+
+/-- Record `p` (a folder or a loose file) as trusted, by its canonical path (in `sessionGrants`
+when `sessionOnly`); `false` when there is no store file, it cannot be read (it is kept as it is),
+it could not be written, or the path cannot be recorded as itself (`TrustStore.recordable`: a line
+break, a control character or a blank at an edge in it). -/
+def grant (p : System.FilePath) : IO Bool := do
+  unless TrustStore.recordable (← canonical p) do return false
+  let some f ← file? | do
+    if !(← sessionOnly (← mode)) then return false
+    let c := TrustStore.dropSlashes (← canonical p)
+    sessionGrants.modify fun gs => if gs.contains c then gs else gs.push c
+    discard <| forgetRestricted p
+    return true
+  let text ← match ← ConfigDir.read f ConfigDir.smallCap with
+    | .ok t => pure t
+    | .absent => pure ""
+    | .refused _ | .notText _ => return false
+  let ok ← ConfigDir.writeText f (TrustStore.add text (← canonical p))
+  -- trusting a folder forgets a remembered Stay restricted for it
+  if ok then discard <| forgetRestricted p
+  return ok
+
+/-- Remove the record of exactly `p` (records above or below it stay); `false` when there is no
+store file, it cannot be read (it is kept as it is) or it could not be written. -/
+def revoke (p : System.FilePath) : IO Bool := do
+  let some f ← file? | do
+    if !(← sessionOnly (← mode)) then return false
+    let c := TrustStore.dropSlashes (← canonical p)
+    sessionGrants.modify (·.filter (· != c))
+    return true
+  let text ← match ← ConfigDir.read f ConfigDir.smallCap with
+    | .ok t => pure t
+    | .absent => return true
+    | .refused _ | .notText _ => return false
+  ConfigDir.writeText f (TrustStore.remove text (← canonical p))
+
 /-- The subjects of a trust check of `path` (`AppJob.checkTrust`): for a workspace root
 (`file = false`) its Lake workspace's root and its repository's top, each when there is one; for
 a file its Lake workspace's root, else the file itself; none for a toolchain's own source
 (`toolchainSource`). One subject per canonical path (a Lake
 root that is also the repository's top is named once, as the Lake project), each with its level
-(`levelOf`) and the records that cover it (`recordsFor`). -/
+(`levelOf`), the records that cover it (`recordsFor`) and, when restricted, whether **Stay
+restricted** is remembered for it (`remembered`). -/
 def subjectsOf (path : System.FilePath) (file : Bool) : IO (Array TrustSubject) := do
   -- an installed toolchain's own sources (Go to Definition into `Init`, `Lean`, `Std`, `Lake`)
   -- open read-only with no engine: nothing of theirs runs, so nothing is asked
@@ -178,44 +281,9 @@ def subjectsOf (path : System.FilePath) (file : Bool) : IO (Array TrustSubject) 
   for (p, kind) in cands do
     let c ← canonical p
     unless out.any (·.path == c) do
-      out := out.push { path := c, kind, level := ← levelOf p, records := ← recordsFor p }
+      let level ← levelOf p
+      let kept ← if level == .restricted then remembered p else pure false
+      out := out.push { path := c, kind, level, records := ← recordsFor p, remembered := kept }
   return out
-
-/-- The trust store file in use; `none` when trust is off or there is no file. -/
-def file? : IO (Option System.FilePath) := do
-  match ← mode with
-  | .store (some f) => return some f
-  | _ => return none
-
-/-- Record `p` (a folder or a loose file) as trusted, by its canonical path (in `sessionGrants`
-when `sessionOnly`); `false` when there is no store file, it cannot be read (it is kept as it is),
-it could not be written, or the path cannot be recorded as itself (`TrustStore.recordable`: a line
-break, a control character or a blank at an edge in it). -/
-def grant (p : System.FilePath) : IO Bool := do
-  unless TrustStore.recordable (← canonical p) do return false
-  let some f ← file? | do
-    if !(← sessionOnly (← mode)) then return false
-    let c := TrustStore.dropSlashes (← canonical p)
-    sessionGrants.modify fun gs => if gs.contains c then gs else gs.push c
-    return true
-  let text ← match ← ConfigDir.read f ConfigDir.smallCap with
-    | .ok t => pure t
-    | .absent => pure ""
-    | .refused _ | .notText _ => return false
-  ConfigDir.writeText f (TrustStore.add text (← canonical p))
-
-/-- Remove the record of exactly `p` (records above or below it stay); `false` when there is no
-store file, it cannot be read (it is kept as it is) or it could not be written. -/
-def revoke (p : System.FilePath) : IO Bool := do
-  let some f ← file? | do
-    if !(← sessionOnly (← mode)) then return false
-    let c := TrustStore.dropSlashes (← canonical p)
-    sessionGrants.modify (·.filter (· != c))
-    return true
-  let text ← match ← ConfigDir.read f ConfigDir.smallCap with
-    | .ok t => pure t
-    | .absent => return true
-    | .refused _ | .notText _ => return false
-  ConfigDir.writeText f (TrustStore.remove text (← canonical p))
 
 end Ideil.Project.Trust
