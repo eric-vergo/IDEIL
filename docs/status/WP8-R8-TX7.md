@@ -18,7 +18,15 @@ Worktree `/Users/eric/Github/IDEIL-wt-r8-tx7`, branch `wt-r8-tx7`, from main `42
   `TexBackend.run`, `R6M2Math.run`, `SubPoint.run`, `R6B2Helpers.run`: 388 passed, 0 failed.
 - `bash tests/gui/math_parity.sh`: PASS, every band inside its tolerance (worst unmatched share 0.20 % of 1.5 %
   PathsOnly 2x, 2.08 % of 3 % Paths 2x, 4.84 % of 5 % PathsB 1x, 14.27 % of 18 % Unicode 2x).
-- Goldens (`bash tests/gui/golden.sh`, hidden): `m2_golden_doc` 0 px, `m2_golden_preview` 0 px, `pane_math` 4 px of
-  1,255,548 (the same 1 to 4 px the non-math goldens show at the status bar's neighbourhood; the full-size shots of
-  `pane_math` and `m2_golden_doc` equal an earlier run on the old pin in every row above the status bar).
+- Goldens (`bash tests/gui/golden.sh`, hidden): PASS; `m2_golden_doc` 0 px, `m2_golden_preview` 0 px, `pane_math`
+  4 px of 1,255,548 (inside the comparison's tolerance; the non-math shots show 0 to 1 px as well). The full-size
+  `pane_math` and `m2_golden_doc` shots equal an earlier run on the old pin in every row except the status bar's
+  (rows 1760 to 1783 of 1800), which is masked in the comparison.
 - Smoke flows `m1_math`, `math_store`, `math_masks`, `math_scrolled`, `m2_math`: pass.
+
+## Gate
+
+`bash scripts/batch-gate.sh --id R8-TX7 --targets "ideil-test ideil-gui-test" --units <the stub units above> --test
+"bash tests/gui/math_parity.sh" --manual`: `BATCH GATE PASS` (proofs and the full manual build ran and passed).
+
+not run (qa.sh --quick stages): auto-blueprint crashdump dmg-build engine-unit engine-unit-build fuzz fuzz-build gui-<k> gui-timing provenance pty unit unit-timing
