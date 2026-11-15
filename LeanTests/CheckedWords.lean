@@ -119,7 +119,7 @@ def helpChecks (check : Check) : IO Unit := do
   check "help link: the topic's page is the guide page on the marks, in the manual"
     (RunHelp.topicPage? "marks" == some RunHelp.marksPage &&
       RunHelp.topicPage? "other" == none &&
-      RunHelp.marksPage == "User-Guide/What-IDEiLs-Marks-Mean-and-Do-Not-Mean/" &&
+      RunHelp.marksPage == "User-Guide/What-IDEiL___s-Marks-Mean-and-Do-Not-Mean/" &&
       RunHelp.resolvePage (RunHelp.inManual ++ RunHelp.marksPage) [] == RunHelp.marksPage &&
       RunHelp.resolvePage (RunHelp.inManual ++ RunHelp.marksPage) ["reference"] ==
         RunHelp.manualPage ++ RunHelp.marksPage &&

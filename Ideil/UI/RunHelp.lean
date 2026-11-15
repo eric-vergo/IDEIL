@@ -40,7 +40,7 @@ is the root then); the manual alone is served at the root. -/
 def manualPage : String := "manual/"
 
 /-- The guide page "What IDEiL's Marks Mean and Do Not Mean", below the manual's root. -/
-def marksPage : String := "User-Guide/What-IDEiLs-Marks-Mean-and-Do-Not-Mean/"
+def marksPage : String := "User-Guide/What-IDEiL___s-Marks-Mean-and-Do-Not-Mean/"
 
 /-- The start of a `SiteState.docsPage` that names a page of the manual itself, wherever the
 manual is served (at the root, or under `manualPage` beside the books). -/
