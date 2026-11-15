@@ -129,7 +129,8 @@ report (`outdated`, or `checking` on the active tab) are their own states, so a 
 positive mark for another document, an earlier version, other imports, or something the bar would
 have qualified. The generation moves inside the one function that changes a tab's lines
 ({name}`Ideil.UI.EditorDoc.withText`). {file}`LeanTests/VerdictOracle.lean` checks the rule
-against stand-in engines that keep the ground truth, through the real loop and bridge. The bridge drops a
+against stand-in engines that keep the ground truth, through the real loop and bridge. The bridge
+drops a
 re-check answer of an older op epoch and brings back a replay's or re-check's verdict label on a
 return only with the result it names. The bar's error,
 warning and prominent item colours ({name}`Ideil.UI.statusItemSlot?`) read the same data. The

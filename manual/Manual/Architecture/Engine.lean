@@ -100,7 +100,8 @@ the fly (Restart, a change of engine), and wrap it in tests. Its contract, state
   elaboration got, the last error, a label for the status bar, a one-shot note) and
   {name}`Ideil.Engine.Engine.diagnostics` (the latest diagnostics, possibly partial while busy)
   only read state and never wait.
-* *Finished is said, never inferred.* {name Ideil.Engine.EngineStatus.finished}`EngineStatus.finished`
+* *Finished is said, never inferred.*
+  {name Ideil.Engine.EngineStatus.finished}`EngineStatus.finished`
   is the version whose check the running engine states as finished: the embedded engine at the
   end of a reporter that walked that version's whole tree, the supervised engine from what its
   live worker pushed for the version it was last given (cleared by every mutation, start, kill and

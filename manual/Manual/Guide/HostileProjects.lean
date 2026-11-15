@@ -18,7 +18,8 @@ htmlSplit := .never
 A Lean project is a program. Checking it runs its code: Lake runs the project's
 {file}`lakefile.lean` to learn how to build it, and Lean runs every `#eval`, `run_cmd` and
 elaborator of a file while it checks the file, the `initialize` blocks of the modules the file
-imports, and the native libraries and plugins the project was built with. On macOS nothing confines that
+imports, and the native libraries and plugins the project was built with. On macOS nothing
+confines that
 code: it runs as you, with access to your files and the network. So a project you download, are
 sent, or check out from someone else's repository should be opened in *restricted mode* first,
 and trusted only once you have looked at it. IDEiL asks the first time you open such a folder
