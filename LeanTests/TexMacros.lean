@@ -42,14 +42,17 @@ def laysOut (tex : String) (defs : Array (String × String)) : Bool :=
 
 /-- The pure readers. -/
 def pureChecks (check : Check) : IO Unit := do
-  let src := "import Verso\n\ntex_prelude r#\"\\newcommand{\\A}{a}\"#\n  tex_prelude \"\\\\def\\\\B{b}\"\n" ++
+  let src := "import Verso\n\ntex_prelude r#\"\\newcommand{\\A}{a}\"#\n" ++
+    "  tex_prelude \"\\\\def\\\\B{b}\"\n" ++
     "def x := 1 -- tex_prelude \"\\\\def\\\\C{c}\"\ntex_prelude r##\"\\def\\D{\"#}\"##\n"
   let cs := preludeChunks src
   check "tex macros: tex_prelude literals, raw and ordinary, indented; none mid-line"
     (cs == #["\\newcommand{\\A}{a}", "\\def\\B{b}", "\\def\\D{\"#}"]) s!"{cs}"
   check "tex macros: a source without tex_prelude gives nothing"
     (preludeChunks "def x := \"\\\\def\"\n").isEmpty ""
-  let ms := macrosOf #["\\newcommand{\\hull}[1]{\\mathsf{Co}(#1)}\n\\DeclareMathOperator{\\Span}{span}\n\\def\\pair#1#2{(#1,#2)}\n\\let\\phi\\varphi\n\\newcommand{\\R}{\\mathbf{R}}",
+  let ms := macrosOf #["\\newcommand{\\hull}[1]{\\mathsf{Co}(#1)}\n" ++
+    "\\DeclareMathOperator{\\Span}{span}\n\\def\\pair#1#2{(#1,#2)}\n\\let\\phi\\varphi\n" ++
+    "\\newcommand{\\R}{\\mathbf{R}}",
     "\\renewcommand{\\R}{\\mathbb{R}}\n\\newcommand{\\opt}[1][x]{#1}"]
   check "tex macros: newcommand, DeclareMathOperator, def, let; a later definition replaces one"
     (ms == #[("\\hull", "\\mathsf{Co}(#1)"), ("\\Span", "\\operatorname{span}"),
@@ -68,14 +71,14 @@ def pureChecks (check : Check) : IO Unit := do
     (!laysOut "\\RR \\times \\hull{A}" #[] && laysOut "\\RR \\times \\hull{A}" fixtureDefs &&
       !laysOut "\\nosuchmacro" fixtureDefs) ""
   -- a macro whose expansion doubles at each level is bounded by LeAnTeX's token limit
-  let bomb := (List.range 40).toArray.map fun i =>
-    (s!"\\b{String.ofList (List.replicate (i + 1) 'a')}",
-     s!"\\b{String.ofList (List.replicate (i + 2) 'a')}\\b{String.ofList (List.replicate (i + 2) 'a')}")
+  let name (k : Nat) : String := s!"\\b{String.ofList (List.replicate k 'a')}"
+  let bomb := (List.range 40).toArray.map fun i => (name (i + 1), name (i + 2) ++ name (i + 2))
   let t0 ← IO.monoMsNow
   let e := TexMath.layout "\\ba" false {} bomb
   let dt := (← IO.monoMsNow) - t0
   check "tex macros: an exploding macro is rejected, in bounded work"
-    (match e with | .error _ => dt < 5000 | .ok _ => false) s!"{dt} ms: {match e with | .error m => m | .ok _ => "laid out"}"
+    (match e with | .error _ => dt < 5000 | .ok _ => false)
+    s!"{dt} ms: {match e with | .error m => m | .ok _ => "laid out"}"
 
 /-- `load` on the fixture and on a project with what must not be read. -/
 def loadChecks (check : Check) : IO Unit := do
@@ -138,7 +141,8 @@ def drawn (s : State) : Bool :=
 /-- The reducer: asking, the answer, saves and the focus, restricted mode. -/
 def reducerChecks (check : Check) : IO Unit := do
   let (s1, c1) := evs gui [.focus false]
-  check "tex macros: the GUI asks for the root's macros" (asks c1 && s1.texMacros.pending) s!"{c1.size}"
+  check "tex macros: the GUI asks for the root's macros" (asks c1 && s1.texMacros.pending)
+    s!"{c1.size}"
   check "tex macros: before they arrive the formula shows its source as rejected" (!drawn s1) ""
   let gen := s1.prepareFrame.mathGen
   let (s2, c2) := evs s1.prepareFrame [.app (.texMacrosRead "/w" 9 (some fixtureDefs))]

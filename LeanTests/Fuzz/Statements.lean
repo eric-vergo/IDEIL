@@ -105,9 +105,11 @@ private def texMacros : Target := .pure "tex-macros"
     firstFail [
       fun _ => expect (chunks.size ≤ TexMacros.maxChunks) fun _ => s!"{chunks.size} chunks",
       fun _ => expect (ms.size ≤ TexMacros.maxMacros) fun _ => s!"{ms.size} macros",
-      fun _ => expect (ms.all fun (n, body) => TexMacros.nameOk n && body.length ≤ TexMacros.maxBody)
+      fun _ => expect
+        (ms.all fun (n, body) => TexMacros.nameOk n && body.length ≤ TexMacros.maxBody)
         fun _ => s!"a name or body over the caps in {ms}",
-      fun _ => expect (names.toList.eraseDups.length == names.size) fun _ => s!"a name twice: {names}",
+      fun _ => expect (names.toList.eraseDups.length == names.size)
+        fun _ => s!"a name twice: {names}",
       fun _ => expect laid fun _ => "a rejected formula without its message"]
 
 /-- The Lean tokens of an attribute. -/
