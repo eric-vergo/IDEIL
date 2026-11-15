@@ -161,18 +161,27 @@ def State.outlineClamp (top bottom pt : Nat) : Nat :=
   let room := bottom - min bottom top
   max outlineMinPt (min pt (room - min room treeMinPt))
 
-/-- The y of the OUTLINE section's header while its height is set in points
-(`LayoutPrefs.outlinePt`, the section expanded and the side bar tall enough for both minimums):
-the card's bottom less the clamped height; `none` for the automatic height. -/
+/-- The OUTLINE section's automatic height in points (its sash set none), its header included: a
+row per symbol (at least one), at most half the side bar's rows `room` points. It follows the
+window by points, so the section's header moves with the window's bottom without jumping back a
+row. -/
+def State.outlineAutoPt (s : State) (room : Nat) : Nat :=
+  min (FileTree.headerPt + max 1 s.cur.symbols.size * VsM.rowH) (room / 2)
+
+/-- The y of the OUTLINE section's header with pixel chrome (the section expanded and the side bar
+tall enough for both minimums): the card's bottom less the section's height in points, the one its
+sash set (`LayoutPrefs.outlinePt`) or else the automatic one (`outlineAutoPt`), clamped; `none`
+otherwise (the section in rows, as in the terminal). -/
 def State.outlineTopPt? (s : State) (l : Layout) : Option Nat := do
-  if s.prefs.outlinePt == 0 || !s.outlineOpen then none
+  if !s.outlineOpen then none
   let (top, bottom) ← s.sideRowsPt? l
   if bottom < top + outlineMinPt + treeMinPt then none
-  return bottom - outlineClamp top bottom s.prefs.outlinePt
+  let pt := if s.prefs.outlinePt == 0 then s.outlineAutoPt (bottom - top) else s.prefs.outlinePt
+  return bottom - outlineClamp top bottom pt
 
 /-- With the OUTLINE section's height in points (`outlineTopPt?`): the tree's whole rows above
 the section (from its first row shown, its folder headers 28 points) and the section's whole
-symbol rows under its header; `none` for the automatic height. -/
+symbol rows under its header; `none` without pixel chrome. -/
 def State.outlineFit? (s : State) (l : Layout) : Option (Nat × Nat) := do
   let t ← s.outlineTopPt? l
   let (top, bottom) ← s.sideRowsPt? l

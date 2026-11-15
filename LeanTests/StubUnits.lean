@@ -56,8 +56,8 @@ import LeanTests.GoalsWhileChecking
 import LeanTests.GuiFeatures
 import LeanTests.GuiFlowHarness
 import LeanTests.HotExit
-import LeanTests.ImageSource
 import LeanTests.IdleFrames
+import LeanTests.ImageSource
 import LeanTests.InvisibleChars
 import LeanTests.JobStart
 import LeanTests.JsonNesting
@@ -109,6 +109,7 @@ import LeanTests.R6M2Math
 import LeanTests.R6RFixes
 import LeanTests.R6S5Resident
 import LeanTests.RepoHardening
+import LeanTests.ResizeMonotonic
 import LeanTests.ResizeScroll
 import LeanTests.Scaffold
 import LeanTests.ScrollbarPoints
@@ -419,6 +420,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.VisibleDefects.run ck  -- small visible defects: presses, outlines, scroll bars, marks
   LeanTests.StatusBarHidden.run ck  -- the status bar hidden by default; the tabs' check state
   LeanTests.OutlineSash.run ck  -- the OUTLINE section at any height: its sash in points
+  LeanTests.ResizeMonotonic.run ck  -- pane edges stay or follow the window's bottom by points
   LeanTests.PanelOverflow.run ck  -- the panel's overflow menu for the tabs that do not fit
   LeanTests.WebSlimRow.run ck  -- the slim row of IDEiL's own sites; external pages keep the address
   LeanTests.MathEdges.noDrops ck  -- no frame of the run dropped an op from the op store

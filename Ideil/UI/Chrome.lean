@@ -160,9 +160,9 @@ def crumbAt (s : State) (dx : Nat) : Option Crumb :=
 /-! ### Outline section -/
 
 /-- Rows the sidebar's OUTLINE section takes (header included; 0 when off or the sidebar is
-too short): folded 1; with its height set in points by its sash (`State.outlineFit?`) the header
-and the symbol rows that height holds; else the header and one row per symbol, at most half the
-sidebar. -/
+too short): folded 1; with pixel chrome (`State.outlineFit?`: its height in points, set by its
+sash or automatic) the header and the symbol rows that height holds; else (the terminal) the
+header and one row per symbol, at most half the sidebar. -/
 def outlineRows (s : State) (l : Layout) : Nat :=
   let h := l.sidebar.h
   if !s.prefs.chrome.outlineSection || l.sidebar.isEmpty || h < 8 then 0
