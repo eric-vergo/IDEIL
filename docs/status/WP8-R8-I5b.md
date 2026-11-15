@@ -57,3 +57,10 @@ recorded figure for a line this long (its piece tree makes an edit independent o
 Non-ASCII, the middle of a long line: four walks of half the line per key remain (the cut, the completion
 prefix twice, the bracket window). A cursor byte hint behind `samePtr` (no change to the logic) would remove
 them; not built. 20,000,000 characters: the copies of the line's bytes alone are 8-13 ms.
+
+B1 gate (branch with main `bb58dde3` merged): `qa.sh --quick` (the whole stub suite in four shards, the unit
+suite, the terminal suite, the fuzz stage, the manual): every stage ok but `style` (one double blank line in
+the new proofs file, fixed after) and TH18 `not comparable` (load 27). `batch-gate.sh --id R8-I5b` with every
+executable in `--targets`, `--units BufferSplit.run,LongLine.run,ThImport.run`, the `edit-caches` fuzz target
+(2,000 inputs) and `--manual`: BATCH GATE PASS after the proofs page was regenerated (the gate's proofs step
+caught it). Not run there: the suites (run in `qa.sh --quick` above), provenance, the disk-image build.
