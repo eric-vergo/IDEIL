@@ -100,6 +100,8 @@ tag := "api-Ideil.UI.PxSide-defs"
 
 {apiDecl Ideil.UI.PxSide.outlineBody}
 
+{apiDecl Ideil.UI.PxSide.outlineSash?}
+
 {apiDecl Ideil.UI.PxSide.outlineRowAt?}
 
 {apiDecl Ideil.UI.PxSide.outlineThumb?}
@@ -121,6 +123,10 @@ tag := "api-Ideil.UI.PxSide-defs"
 {apiDecl Ideil.UI.PxSide.messageOps}
 
 {apiDecl Ideil.UI.PxSide.sidebarOps}
+
+{apiDecl Ideil.UI.PxSide.outlineDragging}
+
+{apiDecl Ideil.UI.PxSide.sashOps}
 
 {apiDecl Ideil.UI.PxSide.ops}
 

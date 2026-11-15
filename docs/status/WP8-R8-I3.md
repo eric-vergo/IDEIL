@@ -1,8 +1,8 @@
 # R8-I3 + R8-I6b: less chrome; scroll bars, Outline height, banner colours, panel overflow
 
 Seat O2, round 8. Worktree `/Users/eric/Github/IDEIL-wt-r8-i3`, branch `wt-r8-i3`. Scratch `/tmp/r8-i3-*`.
-Choices: `docs/decisions/WP8-R8-I3-chrome.md`. First landing: Part A, B1 (1.7), B3(ii) (panel overflow) and the
-hidden-capture fix; B2 (1.6) and B3(i) (banner keys) follow.
+Choices: `docs/decisions/WP8-R8-I3-chrome.md`. First landing: Part A, B1 (1.7), B2 (1.6), B3(ii) (panel overflow) and
+the hidden-capture fix; B3(i) (banner keys) follows.
 
 ## Steps
 
@@ -15,7 +15,7 @@ hidden-capture fix; B2 (1.6) and B3(i) (banner keys) follow.
 | Golden capture on the 2x display | done (Sonnet subagent, reviewed): `c/ideil_gui_scale.c` uses the 2x offscreen frame on any backing under `IDEIL_GUI_SCALE=2`; `golden.sh` fails a black corner | `tests/gui/golden.sh` PASS hidden; `gui-regress --flow v2_dark2026` PASS |
 | B1 (1.7) shared list slider: quick pick, Library, designer list | done (Sonnet subagent, reviewed) | `ListSliders` (planted faults caught) |
 | B3(ii) (1.15b) panel overflow menu | done | `PanelOverflow` |
-| B2 (1.6) Outline any height | not started | |
+| B2 (1.6) Outline any height: a sash in points, kept folded and in the session | done | `OutlineSash` |
 | B3(i) (1.15b) `banner.*` theme keys | not started | |
 
 ## Every status item with the bar hidden

@@ -56,6 +56,20 @@ tag := "api-Ideil.UI.State.Layout-defs"
 
 {apiDecl Ideil.UI.EditorDoc.fixedRows}
 
+{apiDecl Ideil.UI.State.sideRowsPt?}
+
+{apiDecl Ideil.UI.State.outlineMinPt}
+
+{apiDecl Ideil.UI.State.treeMinPt}
+
+{apiDecl Ideil.UI.State.outlineClamp}
+
+{apiDecl Ideil.UI.State.outlineTopPt?}
+
+{apiDecl Ideil.UI.State.outlineFit?}
+
+{apiDecl Ideil.UI.Layout.withOutlineFit}
+
 {apiDecl Ideil.UI.layout}
 
 {apiDecl Ideil.UI.State.syncPanePts}
