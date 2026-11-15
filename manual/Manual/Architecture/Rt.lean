@@ -111,7 +111,12 @@ not change on disk ({ref "arch-core-document"}[Files on Disk]).
 tag := "arch-rt-proc"
 %%%
 
-{name}`Ideil.Rt.IO.spawn` starts a program from {name}`Ideil.Rt.IO.SpawnArgs`: the command
+Both primitives are *ungated*: they ask no workspace trust, and are used directly only for
+IDEiL's own tools and the user's own programs. A program that runs a folder's code starts through
+{name}`Ideil.Rt.Permit.spawn` and {name}`Ideil.Rt.Permit.run`, which take the proof that workspace
+trust allowed it ({api}`Ideil.Rt.Permit`; {ref "arch-project-trust"}[Workspace Trust]).
+
+{name}`Ideil.Rt.IO.spawnUngated` starts a program from {name}`Ideil.Rt.IO.SpawnArgs`: the command
 (looked up on `PATH` when it has no `/`), arguments, working directory, environment overrides
 (`(k, some v)` sets a variable, `(k, none)` removes it) and, per standard stream, `null`,
 `inherit` or `piped`. The {name}`Ideil.Rt.IO.Child` holds the parent's ends of the pipes and a
@@ -131,8 +136,8 @@ editor ends in any way, the group is orphaned with a stopped member, and the sys
 and SIGCONT, which ends the child and everything it started; the placeholder is killed when the
 child is reaped.
 
-{name}`Ideil.Rt.IO.run` is the common case — run to completion, capture both streams — with an
-optional timeout after which the child is killed and reaped. Its readers are dedicated threads, so
+{name}`Ideil.Rt.IO.runUngated` is the common case — run to completion, capture both streams —
+with an optional timeout after which the child is killed and reaped. Its readers are dedicated threads, so
 a child that fills one pipe while the parent reads the other cannot deadlock.
 {name}`Ideil.Rt.IO.LineReader` splits a pipe into lines as they arrive (the build panel follows
 `lake build` with it). A child's output is the project's to choose, so the reader is bounded: a
@@ -152,13 +157,13 @@ SIGKILL; listing first and signalling after would miss a child started in betwee
 ```lean
 open Ideil.Rt.IO in
 /-- The current commit of the repository at `root`. -/
-def ArchRt.gitHead (root : System.FilePath) :
-    IO (Option String) := do
+def ArchRt.gitHead (permit : Ideil.Rt.Permit .git)
+    (root : System.FilePath) : IO (Option String) := do
   let args : SpawnArgs :=
     { cmd := "git", args := #["rev-parse", "HEAD"],
       cwd := some root,
       env := #[("GIT_OPTIONAL_LOCKS", some "0")] }
-  let o? ← run args (timeoutMs? := some 5000)
+  let o? ← permit.run args (timeoutMs? := some 5000)
   return o?.bind fun o =>
     if o.exitCode == 0 then
       some o.stdout.trimAscii.toString
@@ -169,7 +174,7 @@ This is how IDEiL's git integration calls `git` (see {ref "arch-project-git"}[Gi
 is compiled with the manual, but, like every example on this page that touches the system, not run
 while the manual is built.
 
-{api}`Ideil.Rt.Signal`: every child {name}`Ideil.Rt.IO.spawn` starts is registered with
+{api}`Ideil.Rt.Signal`: every child {name}`Ideil.Rt.IO.spawnUngated` starts is registered with
 {name}`Ideil.Rt.Signal.track`
 (and forgotten when reaped): at an exit, and when a quit signal is not handled in time, each one
 still running is ended, so no child outlives the app. {name}`Ideil.Rt.Signal.install` turns
@@ -239,7 +244,7 @@ do; the system's rules decide how:
 Every child is also started clear of a terminal's crash reporter. A process inside VS Code's
 terminal has a task-level `EXC_CRASH` handler (Crashpad), which children inherit across fork and
 exec, so a child that aborts — a worker on a runaway recursion — would leave a memory dump of up
-to 2 GiB. When {name}`Ideil.Rt.IO.spawn` finds such a handler on its own task
+to 2 GiB. When {name}`Ideil.Rt.IO.spawnUngated` finds such a handler on its own task
 ({file}`c/ideil_spawn.c`),
 it resets the child's crash, resource and guard exception ports, and the crash falls through to
 the system's small report; started from Finder or the Dock there is no such handler and nothing

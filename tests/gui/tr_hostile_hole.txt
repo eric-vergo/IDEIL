@@ -5,6 +5,7 @@
 # requires the detector of that gate to have fired: a detector that stays silent here could not have failed there.
 resize 1280 800 pt
 wait 1500
+expect tab = Marker.lean
 mouse press @dialog.button:Stay_restricted
 mouse release @dialog.button:Stay_restricted
 wait 9000

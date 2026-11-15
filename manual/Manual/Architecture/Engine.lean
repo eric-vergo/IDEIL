@@ -613,7 +613,7 @@ the project names itself; the build commands run its `lake` too.
 On the `beam` and `plain` routes the server starts by full path in the project root with Lake's
 search paths (`LEAN_PATH`, `LEAN_SRC_PATH` from one `lake env printenv`), as `lake serve` gives them
 to the server under VS Code; its file workers run `lake setup-file` themselves. Every start goes
-through {name}`Ideil.Rt.IO.spawn` (the crash-port reset of IDEiL's children) and through the engine
+through {name}`Ideil.Rt.IO.spawnUngated` (the crash-port reset of IDEiL's children) and through the engine
 bridge's single start path, so a folder in restricted mode starts no server: the server runs the
 project's code, and Beam's `$/lean/runAt` runs any Lean, IO included.
 
