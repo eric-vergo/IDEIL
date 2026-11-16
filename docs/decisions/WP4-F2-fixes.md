@@ -4,7 +4,7 @@ Fix agent F-2, solo in the main checkout, on `b176f74` (QA-2's `docs/qa/round5/P
 `docs/qa/BUGS.md` section "Round 4: QA pass 2"). Fixes + tests: `6d3a0cf`; `ab07cc9` adds a shutdown guard to the scratch restart and the
 `docs/PURITY.md` rows for the two new `IO.FS.realPath` sites (`Ideil/UI/App.lean` 1 → 2,
 `Ideil/Project/Blueprint.lean` 1; `realpath(3)` has no shim, as the EngineBridge row says). Rule: no behaviour
-change beyond the filed rows; every fix has a regression check (`LeanTests/F2Round4.lean`, lib
+change beyond the filed rows; every fix has a regression check (`LeanTests/SameFileRegressions.lean`, lib
 `F2R4Tests`, run by `ideil-gui-test`; `scratchRunawayTests` in `LeanTests/Engine.lean`;
 `tests/pty/test_f2r4.py`; scenario 88 updated). Real re-checks ran through the TUI pty harness
 (`tests/harness`) on `/tmp/rok4` (external engine, Lean 4.34.1) and `/tmp/ideil-preflight-mathlib`

@@ -3,7 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.Support
-import LeanTests.V3Chrome
+import LeanTests.PixelChrome
 
 /-!
 # What the hidden status bar said, said elsewhere
@@ -28,7 +28,7 @@ def searching (s : State) (id : Nat) : State :=
 
 /-- The checks. -/
 def run (check : Check) : IO Unit := do
-  let s := V3Chrome.guiDocs 1280 800 #["/w/a.lean"]
+  let s := PixelChrome.guiDocs 1280 800 #["/w/a.lean"]
   -- the search's end: a message while its results are not shown, none while they are
   let hidden := { (searching s 4) with build := { s.build with visible := false } }
   let (h, _) := (hidden.searchMsg (.searchDone 4 #[] false)).getD (hidden, #[])

@@ -62,7 +62,7 @@ Lean's `FilePath`), any file type was accepted, and links were followed.
 
 ## Tests
 
-- `LeanTests/R6F2Web.lean` (QA9-204, `ideil-gui-test`): module paths under the root, a top-level
+- `LeanTests/WebTabLinks.lean` (QA9-204, `ideil-gui-test`): module paths under the root, a top-level
   folder and a package; `..` at any depth; absolute paths and `~`; a link inside the project to a
   folder outside; a package that is a link; non-`.lean` files, backslash, NUL; an encoded absolute path.
 - `tests/gui/f2_web_gesture.txt` (`tests/gui/t1b.sh` flow `gesture`, run by `gui-smoke`): the page

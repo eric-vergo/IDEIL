@@ -83,7 +83,7 @@ that moved; checked with `IDEIL_B5_HIT_DUMP` diffs) and for QA9-505 (2 scenes, `
 ## Check names
 
 `ideil-test`: 1073 = 1073 (one renamed by the hint text). `ideil-gui-test` (against this branch's
-start): +23 new `F-5 …` checks in `LeanTests/R6F5Fixes.lean` (three run only on macOS), +1 `D1 docs` check; renamed: `D1
+start): +23 new `F-5 …` checks in `LeanTests/WebToolbarKeyRegressions.lean` (three run only on macOS), +1 `D1 docs` check; renamed: `D1
 docs: the bundle's resources first…` (+ `then the installed app`), `D1 docs: the messages name…`,
 `M2 status: F1 help opens the key reference` → `…F1 commands opens the command palette, as F1
 does`, `GUI: Cmd-K Cmd-P pins…` → `…is a chord…`, `B4 the key makes the request` → `B4 the command

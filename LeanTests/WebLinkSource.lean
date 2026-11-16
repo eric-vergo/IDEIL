@@ -4,7 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Script
 import LeanTests.Support
-import LeanTests.B6Scratch
+import LeanTests.ScratchpadPanel
 
 /-!
 # Where a web page comes from, and what its links and addresses may do
@@ -60,7 +60,7 @@ def scratchLink : String := Scratch.linkPrefix ++ Url.percentEncode code
 /-- A GUI state on a Lean file with the documentation and a blueprint served, and a web tab on
 `url` (tab 1; beside the file when `side`). -/
 def withTab (url : String) (side : Bool := false) : State :=
-  let s := B6Scratch.gui "def a := 1\n"
+  let s := ScratchpadPanel.gui "def a := 1\n"
   let s := { s with site := { s.site with docsUrl? := some docs, docsBooks := ["reference"],
                                           url? := some bp } }
   let (s, _) := s.openWebTab url "Page" (side := side)
@@ -289,7 +289,7 @@ def addresses (check : Check) : IO Unit := do
   check "B5 a local file the user opened may follow a link to another local file"
     ((r.webTab? 1).any (·.url == "file:///tmp/b.html")) ""
   -- redirects and navigations to another origin
-  let (o, _) := (B6Scratch.gui "x\n").openWebTab "http://example.org/" "Web"
+  let (o, _) := (ScratchpadPanel.gui "x\n").openWebTab "http://example.org/" "Web"
   let (o, c) := evs o [ev "open" "https://example.org/"]
   check "A8 a redirect of IDEiL's own load of an internet page is followed in the tab"
     ((o.webTab? 1).any (·.url == "https://example.org/") &&
@@ -303,8 +303,8 @@ def addresses (check : Check) : IO Unit := do
   check "A8 a page of IDEiL's own site never redirects the tab elsewhere"
     ((b2.webTab? 1).any (·.url == bp ++ "Chapter-One/") && c3.isEmpty) ""
   -- the terminal viewer
-  let t := { B6Scratch.tui "x\n" with
-              site := { docsUrl? := some docs, docsBooks := ["reference"], url? := some bp } }
+  let t := { ScratchpadPanel.tui "x\n" with
+                    site := { docsUrl? := some docs, docsBooks := ["reference"], url? := some bp } }
   let (_, tc) := evs t [ev "viewer-jump" s!"lean:decl/B.alpha\t{bp}Chapter-One/\t"]
   check "A1 the terminal viewer's link from a blueprint page jumps" (finds tc "B.alpha") ""
   let (tr, tc2) := evs t [ev "viewer-jump" s!"lean:decl/B.alpha\t{bp}Chapter-One/\thttps://x/"]

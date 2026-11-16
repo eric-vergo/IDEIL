@@ -56,7 +56,7 @@ Decision file: `docs/decisions/WP4-M2-mouse-targets.md`.
   `RunChrome.lean`, `RunPanel.lean`, `RunSplit.lean`, `Chrome.lean`, `Panel.lean`, `Git.lean`,
   `Layout.lean`, `App.lean` (four job arms). No new C, `docs/PURITY.md` unchanged (the jobs use
   `Ideil.Rt.IO`); `docs/QA-GUI.md` unchanged (no new script step).
-- Tests: `LeanTests/M2Mouse.lean` (`M2Tests`, 165 checks (140 check sites, the pinned script cells counted once each): scrollbar geometry at 80×24 / 140×40 /
+- Tests: `LeanTests/ScrollbarsTabsMouse.lean` (`M2Tests`, 165 checks (140 check sites, the pinned script cells counted once each): scrollbar geometry at 80×24 / 140×40 /
   5000-in-10 and the inverse, thumb drag and paging through the reducer (editor, tree, Build output),
   stub `deco fill` once per change + hand pointer, the gutter hit table and every mark (diagnostic →
   message / Quick Fix list, lightbulb, git bar menu → Show diff / Revert hunk via a fake HEAD text /
@@ -67,7 +67,7 @@ Decision file: `docs/decisions/WP4-M2-mouse-targets.md`.
   bad names, `[Create]` by mouse, created file opened, rename re-points both groups, Delete dialog
   buttons, deleted tabs closed), the GUI script replayed through `update` with its cells pinned, the
   pty scenario's cells); `LeanTests/Unit.lean` U2 tab / tree menu expectations extended;
-  `LeanTests/M1Dialogs.lean` the `deletePath` arm check; `tests/scenarios/93_mouse_targets.txt`
+  `LeanTests/DialogsMouse.lean` the `deletePath` arm check; `tests/scenarios/93_mouse_targets.txt`
   (SGR: the status file item → Copy Path, a middle press closes a tab, tree New File… by the mouse +
   the prompt, Delete → `[Cancel]` / `[Delete]`); `tests/gui/targets_mouse.txt` (r19 in
   `scripts/gui-smoke.sh`, 15 shots: thumb drag + paging, the E mark, the status file menu →
@@ -108,7 +108,7 @@ Decision file: `docs/decisions/WP4-M2-mouse-targets.md`.
 |---|---|
 | `lake build --wfail` | Build completed successfully (366 jobs) |
 | `lake exe ideil-test` | unit: 1073 passed, 0 failed |
-| `lake exe ideil-gui-test` | gui stub: 1495 passed, 0 failed (M2: 165 checks in `LeanTests/M2Mouse.lean`) |
+| `lake exe ideil-gui-test` | gui stub: 1495 passed, 0 failed (M2: 165 checks in `LeanTests/ScrollbarsTabsMouse.lean`) |
 | `lake exe ideil-engine-test` | engine-unit: 283 passed, 0 failed |
 | `bash scripts/purity-check.sh` | purity-check: PASS (no new C; the jobs use `Ideil.Rt.IO`) |
 | `home-leak-check.sh` ideil-test / ideil-gui-test / ideil-engine-test | nothing written under HOME (exit 0) ×3 |

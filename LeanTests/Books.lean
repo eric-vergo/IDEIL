@@ -6,7 +6,7 @@ import Ideil.Project.BookLinks
 import Ideil.Project.ScratchFile
 import Ideil.UI.RunWebJump
 import LeanTests.Support
-import LeanTests.B6Scratch
+import LeanTests.ScratchpadPanel
 
 /-!
 # Open in Scratchpad: the bundled books' code-block links
@@ -134,7 +134,7 @@ def run (check : Check) : IO Unit := do
       RunWebJump.parse? (Scratch.linkPrefix ++ big) == none) ""
   -- 4. the reducer: a page of the bundled Reference, served by the documentation server
   let docs := "http://127.0.0.1:41234/0123456789abcdef0123456789abcdef/"
-  let g0 := B6Scratch.gui "def a := 1\n"
+  let g0 := ScratchpadPanel.gui "def a := 1\n"
   let g := { g0 with site := { g0.site with docsUrl? := some docs, docsBooks := ["reference"] } }
   let book := docs ++ "reference/Terms/"
   let (g1, _) := g.openWebTab book "Book"

@@ -22,7 +22,7 @@ fork changed; no pins moved.
    - Rokicki, the toast / tab switch / Esc / back sequence: the box (screen-before-box.png).
    - after the fix, the same sequence: no box (screen-after.png); Noperthedron, the 8 states: no box
      (noper-states-after.png).
-2. Fix (`WebSync`), the stub test (`LeanTests/B8Web.lean` `holesPart`: 3 checks fail without the fix),
+2. Fix (`WebSync`), the stub test (`LeanTests/WebTabs.lean` `holesPart`: 3 checks fail without the fix),
    the hole-aware shot composite (`IdeilGui/Raylib.lean`, `c/ideil_gui_win.c`), the scripted flow
    `tests/gui/t1b_web_holes.txt` (`t1b.sh holes`: 0 ‰ page colour without the fix, 1000 ‰ with it),
    `png_probe.py samept`. Commit `27e567d0`.

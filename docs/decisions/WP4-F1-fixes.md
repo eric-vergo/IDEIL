@@ -2,7 +2,7 @@
 
 Fix agent F-1, on `69c4596` (QA-1's `docs/qa/round5/PASS-1.md`, `docs/qa/BUGS.md` section
 "Round 4: QA pass 1"). Rule: no behaviour change beyond the filed rows; every fix has a
-regression check (`LeanTests/F1Round4.lean`, run by `ideil-gui-test`; `tests/pty/test_f1r4.py`).
+regression check (`LeanTests/PathPromptRegressions.lean`, run by `ideil-gui-test`; `tests/pty/test_f1r4.py`).
 
 ## QA7-101 (P1): `open -a` into a running instance, and the freeze
 

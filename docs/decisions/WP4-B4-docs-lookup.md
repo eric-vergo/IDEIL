@@ -18,7 +18,7 @@ Round 4, package B4 (`docs/PLAN-4.md` "B4 docs lookup", design in
 * `Command.openDocs` ("Go: Open Documentation"), `Ctrl-Shift-D` (GUI, shown `Cmd-Shift-D`), Go menu
   `Open Documentation` (after Go to Definition), `ContextMenu.forText` row `Open Documentation` over
   an identifier (after Rename), `RunDocs.handle` before `RunCore.handle`.
-* Tests `LeanTests/B4Docs.lean` (27 checks, `ideil-gui-test`), `tests/gui/open_docs_mouse.txt`
+* Tests `LeanTests/MathlibDocs.lean` (27 checks, `ideil-gui-test`), `tests/gui/open_docs_mouse.txt`
   (gui-smoke r12), `IDEIL_DOCS_BASE`.
 
 ## Deviations from the brief
@@ -40,7 +40,7 @@ Round 4, package B4 (`docs/PLAN-4.md` "B4 docs lookup", design in
   cursor answers with a message instead of a request (as `renameCmd` does).
 * **No TUI key**: `Ctrl-Shift-D` is GUI only (a terminal sends plain Ctrl-D); the terminal has the
   palette and the context menu.
-* **Unit tests live in `ideil-gui-test`** (`LeanTests/B4Docs.lean`), as every round-4 package did;
+* **Unit tests live in `ideil-gui-test`** (`LeanTests/MathlibDocs.lean`), as every round-4 package did;
   `U3Menus` is unchanged (it pins no Go list); the Go menu entry is checked in `B4Docs`.
 * The menu item was inserted after `Go to Definition` (not appended at the end of the Go menu) so it
   sits next to the command it belongs with and stays clear of B1's Blueprint menu insertion point.

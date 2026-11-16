@@ -1,7 +1,7 @@
 # WP3-FV: fix pass for the end-of-round verification (QA6-519..523)
 
 The bugs are in `docs/qa/BUGS.md` ("Round 3: verification"); the found-by pass is
-`docs/qa/round4/VERIFY.md` (V). Tests: `LeanTests/FVFixes.lean` (run by `ideil-gui-test`),
+`docs/qa/round4/VERIFY.md` (V). Tests: `LeanTests/KeySequenceRegressions.lean` (run by `ideil-gui-test`),
 `LeanTests/Engine.lean` (`watchdogTests` F-V rows, `sorryActionTests`, run by
 `ideil-engine-test`), `tests/engine/watchdog.sh` case 1b (sourced by `tests/engine/run.sh`), the
 fixtures `tests/engine/fixtures/sorryaction.lean` and `sorryterm.lean` (`--code-actions`,

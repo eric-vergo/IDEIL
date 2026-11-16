@@ -41,7 +41,7 @@
 2. **`mruOn := commandsPath.isSome`** rather than `configOn` (the same condition, "config files in
    use"; `configOn` is set by `withConfig` and tracks the config file).
 3. **Palette menu order**: `Clear recently used`, `Forget "…"`, `Close`. P1's test
-   (`LeanTests/P1PickMouse.lean` §6) now expects `#["Clear recently used", "Close"]` and clicks
+   (`LeanTests/QuickPickMouse.lean` §6) now expects `#["Clear recently used", "Close"]` and clicks
    `Close` on the second row: the only change to an existing test.
 4. **IO round trip** in the unit test uses `saveCommandsTo/loadCommandsFrom` on a temp file: the test
    main sets `Config.disabled` and Lean has no `setenv`. The `IDEIL_CONFIG=<tmp>` integration is

@@ -17,7 +17,7 @@ and `pytest` called directly (`uv run` wanted to download playwright 1.65.1; sto
 2. Fork baseline (`sbs` `01221494`): `lake build`, `lake test` exit 0; browser suite 6 failed, 93
    passed, 95 skipped (the same six as WP6-F3).
 3. IDEiL: `pageDecls` on a graph page adds the graph's node views (`node=<label>`), `leanTargets`
-   counts them only when the fragment names one; stub checks in `LeanTests/B8Web.lean` (`4f8ab1d6`).
+   counts them only when the fragment names one; stub checks in `LeanTests/WebTabs.lean` (`4f8ab1d6`).
 4. Fork: `Informal.NodeView`, the generated `blueprint-node-views.json`, the graph panel (wide, URL
    fragment, hovers, relation links), folded informal proof; Lean test `BlueprintNodeView`, browser
    class `TestGraphNodeView` (5 checks), MANUAL section.

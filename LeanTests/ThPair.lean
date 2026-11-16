@@ -7,7 +7,7 @@ import LeanTests.Support
 import LeanTests.ThDesigner
 import LeanTests.ThPixel
 import LeanTests.ThProv
-import LeanTests.V3Chrome
+import LeanTests.PixelChrome
 import IdeilGui.Loop
 
 /-!
@@ -466,7 +466,7 @@ reads applies the matching mode in the next step; while not following nothing is
 def loopChecks (ck : Check) : IO Unit := do
   let s := ThPixel.feedG (ThDesigner.withRecipe (ThPixel.openAt 1440 900 .ideilDark))
     [.focus true, .app (.appearance false), k 'M']
-  let (_, b) ← V3Chrome.pxShell 1440 900
+  let (_, b) ← PixelChrome.pxShell 1440 900
   let light ← IO.mkRef false
   let reads ← IO.mkRef 0
   let b := { b with systemLight := do reads.modify (· + 1); return some (← light.get) }

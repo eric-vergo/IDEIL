@@ -62,14 +62,14 @@ def fe17Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UIn
   FrameTraceTests.run ck
   SmoothScrollTests.run ck
   -- the code those touch: the hit path and frame digests, resizes, menus, sessions, pane sizes
-  R6B5aHit.run ck
+  PixelHitPath.run ck
   ResizeScroll.run ck
   PxEmbed.run ck
-  M3Menus.run ck
-  W2Session.run ck
+  MenusMouse.run ck
+  SessionRestore.run ck
   SessionPoints.run ck
-  V5Polish.run ck
-  V7Polish.run ck
+  ChromePolish.run ck
+  InteractionLeftovers.run ck
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
@@ -87,21 +87,21 @@ def fe18Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UIn
   PaneScroll.run ck
   SmoothScrollTests.run ck
   FrameTraceTests.run ck
-  R6B5aHit.run ck
-  R6B5bVM.run ck
-  M1Dialogs.run ck
-  M2Mouse.run ck
+  PixelHitPath.run ck
+  FindHelpViewModels.run ck
+  DialogsMouse.run ck
+  ScrollbarsTabsMouse.run ck
   -- the scratchpad, the outline, the side bar's and the panel's frames, the shell's loop step
-  B6Scratch.run ck
+  ScratchpadPanel.run ck
   Books.run ck
-  O1Outline.run ck
-  T1Coverage.run ck
+  LeanOutline.run ck
+  FeatureGaps.run ck
   PxEmbed.run ck
-  V5Polish.run ck
-  V7Polish.run ck
-  F1Round4.run ck
-  W2Session.run ck
-  U3Menus.run ck
+  ChromePolish.run ck
+  InteractionLeftovers.run ck
+  PathPromptRegressions.run ck
+  SessionRestore.run ck
+  MacMenuBar.run ck
   LeanTests.WebJumpTrust.run ck
   LeanTests.HotExit.run ck
   let res ← r.get
@@ -125,10 +125,10 @@ def fxFe2Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UI
   SmoothScrollTests.run ck
   FarJump.run ck
   OutlineHelpScratch.run ck
-  R6B5aHit.run ck
+  PixelHitPath.run ck
   PxEmbed.run ck
   SessionPoints.run ck
-  O1Outline.run ck
+  LeanOutline.run ck
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
@@ -142,7 +142,7 @@ def fxFe2cOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option U
   if (← IO.getEnv "IDEIL_FXFE2C_ONLY").isNone then return none
   LargeFileChrome.run ck
   FindLarge.run ck
-  R6A3Find.run ck
+  FindAndSearch.run ck
   LeanTests.GoalTiming.run ck
   LeanTests.GoalsWhileChecking.runAll ck
   if (← IO.getEnv "IDEIL_FXFE2C_NO_TIMING").isNone then
@@ -166,10 +166,10 @@ def fxFe2bOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option U
   OutlineHelpScratch.run ck
   LeanTests.PaneMath.run ck
   LeanTests.VisibleDefects.run ck
-  V5Polish.run ck
-  V6Pages.run ck
-  M2Mouse.run ck
-  R6B5aHit.run ck
+  ChromePolish.run ck
+  CellPagesPixel.run ck
+  ScrollbarsTabsMouse.run ck
+  PixelHitPath.run ck
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
@@ -188,20 +188,20 @@ def fxFe1bOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option U
   LeanTests.GoalTiming.run ck
   ResizeScroll.run ck
   WheelTests.run ck
-  R6A3Regex.run ck
-  R6A3Find.run ck
-  M1Dialogs.run ck
-  M2Mouse.run ck
+  RegexEngine.run ck
+  FindAndSearch.run ck
+  DialogsMouse.run ck
+  ScrollbarsTabsMouse.run ck
   -- the modules that check the editor's scroll after keys, commands, drags and panes
-  M3Menus.run ck
-  U3Menus.run ck
-  C4Split.run ck
-  B4Docs.run ck
-  F5Fixes.run ck
-  R6F5Fixes.run ck
-  F1Round4.run ck
-  F3Round4.run ck
-  R6F1Fixes.run ck
+  MenusMouse.run ck
+  MacMenuBar.run ck
+  SplitEditor.run ck
+  MathlibDocs.run ck
+  EditorFileRegressions.run ck
+  WebToolbarKeyRegressions.run ck
+  PathPromptRegressions.run ck
+  PlaceholderMenuRegressions.run ck
+  MathTypingRegressions.run ck
   FarJump.run ck
   PixelScroll.run ck
   PointLayout.run ck
@@ -209,9 +209,9 @@ def fxFe1bOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option U
   SmoothScrollTests.run ck
   ViewConsistency.run ck
   OutlineHelpScratch.run ck
-  W2Session.run ck
+  SessionRestore.run ck
   ThDraw.runAll ck
-  R6M1Math.run ck
+  MathPreviewModel.run ck
   LeanTests.MathCost.run ck
   LeanTests.MathEdges.run ck
   LeanTests.PaneMath.run ck
@@ -234,40 +234,40 @@ def fxFe1cOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option U
   LongLine.run ck
   ViewConsistency.run ck
   ResizeScroll.run ck
-  R6A4Resize.run ck
-  R6F7Resize.run ck
+  LiveResize.run ck
+  WindowResizeDrag.run ck
   PixelScroll.run ck
   PaneScroll.run ck
   WheelTests.run ck
   SmoothScrollTests.run ck
   FarJump.run ck
   OutlineHelpScratch.run ck
-  R6M1Math.run ck
-  R6M2Math.run ck
+  MathPreviewModel.run ck
+  MathRendered.run ck
   LeanTests.MathEdges.run ck
   LeanTests.PaneMath.run ck
-  R6A3Find.run ck
-  R6A3Regex.run ck
+  FindAndSearch.run ck
+  RegexEngine.run ck
   LeanTests.SmartCase.run ck
   FindReferences.run ck
   WorkspaceSymbols.run ck
   LeanTests.GoalTiming.run ck
-  R6B5aHit.run ck
+  PixelHitPath.run ck
   PxEmbed.run ck
   LeanTests.SubPoint.run ck
   LeanTests.InvisibleChars.run ck
   LeanTests.VisibleDefects.run ck
   LeanTests.MessageCaret.run ck
-  M1Dialogs.run ck
-  M2Mouse.run ck
-  C2Markdown.run ck
-  C4Split.run ck
-  B6Scratch.run ck
+  DialogsMouse.run ck
+  ScrollbarsTabsMouse.run ck
+  MarkdownPreview.run ck
+  SplitEditor.run ck
+  ScratchpadPanel.run ck
   PointLayout.run ck
   SessionPoints.run ck
   LeanTests.DialogLayout.run ck
   ThDraw.runAll ck
-  -- the recorded frame digests (TH14, TH15) and the hit digests (`R6B5aHit` above)
+  -- the recorded frame digests (TH14, TH15) and the hit digests (`PixelHitPath` above)
   ThCompose.runAll ck
   ThProv.run ck
   let res ← r.get
@@ -332,7 +332,7 @@ private def thFixOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) :
   ThRecipe.run ck
   ThRecipeJobs.run ck
   ThRecipeJobs.runScenes ck
-  V2Theme.run ck
+  Dark2026Theme.run ck
   ThDesigner.run ck
   ThCheck.run ck
   ThImport.run ck
@@ -787,7 +787,7 @@ def main : IO UInt32 := do
   -- FX5 begin
   -- `IDEIL_FX5_ONLY=1`: the symbolic-link checks alone
   if (← IO.getEnv "IDEIL_FX5_ONLY").isSome then
-    LeanTests.FX5Links.run ck
+    LeanTests.SymlinkOperations.run ck
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
@@ -795,7 +795,7 @@ def main : IO UInt32 := do
   -- FX8 begin
   -- `IDEIL_FX8_ONLY=1`: the links in the workspace scan, shown names and delete dialogs alone
   if (← IO.getEnv "IDEIL_FX8_ONLY").isSome then
-    LeanTests.FX8.run ck
+    LeanTests.SymlinkScanDeleteDialogs.run ck
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
@@ -810,11 +810,11 @@ def main : IO UInt32 := do
     LeanTests.ProductBuild.run ck
     LeanTests.InvisibleChars.run ck
     LeanTests.HotExit.run ck
-    LeanTests.FX8.run ck
+    LeanTests.SymlinkScanDeleteDialogs.run ck
     LeanTests.TrustRecords.run ck
     LocalHardening.run ck
-    R6B5aHit.run ck
-    V3Chrome.run ck
+    PixelHitPath.run ck
+    PixelChrome.run ck
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
@@ -827,10 +827,10 @@ def main : IO UInt32 := do
     LeanTests.WorkspaceTrust.run ck
     LeanTests.TrustPrompt.run ck
     LeanTests.TrustRecords.run ck
-    F12Round5.run ck
-    B1Blueprint.run ck
-    B9Fresh.run ck
-    W1Welcome.run ck
+    WebPageRegressions.run ck
+    BlueprintBuild.run ck
+    BlueprintFreshness.run ck
+    WelcomeTab.run ck
     LeanTests.AutoBlueprintUi.run ck
     LeanTests.CodeSiteUi.run ck
     LeanTests.SiteGenerator.run ck
@@ -866,12 +866,12 @@ def main : IO UInt32 := do
       LeanTests.ProductBuild.run ck
       LeanTests.WorkspaceTrust.run ck
       LeanTests.TrustPrompt.run ck
-      LeanTests.FX8.run ck
-      LeanTests.FX5Links.run ck
-      B1Blueprint.run ck
-      B7Ready.run ck
-      B9Fresh.run ck
-      R6S5Resident.run ck
+      LeanTests.SymlinkScanDeleteDialogs.run ck
+      LeanTests.SymlinkOperations.run ck
+      BlueprintBuild.run ck
+      ReadyToProve.run ck
+      BlueprintFreshness.run ck
+      ResidentBuilds.run ck
       LeanTests.CodeSiteUi.run ck
       LeanTests.SiteGenerator.run ck
     let res ← r.get

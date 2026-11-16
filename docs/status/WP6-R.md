@@ -195,7 +195,7 @@ the GUI lock. Result tables: `docs/qa/round7/r/keys_run1.tsv`, `keys_run2_before
 
 | row | fix | commit | test |
 |---|---|---|---|
-| QA9-701 (P3) Cmd-0 / Cmd-3…9 / Control-0 typed the digit | the reducer's last step types a character only without Ctrl / Cmd (VS Code types nothing on an unbound chord) | `d00c878` | `LeanTests/R6RFixes.lean` chordCharChecks (fails on the old code); real input after the fix (run 3) |
+| QA9-701 (P3) Cmd-0 / Cmd-3…9 / Control-0 typed the digit | the reducer's last step types a character only without Ctrl / Cmd (VS Code types nothing on an unbound chord) | `d00c878` | `LeanTests/KeyChordRegressions.lean` chordCharChecks (fails on the old code); real input after the fix (run 3) |
 | QA9-702 (P4) `Cmd-K Ctrl-P is not bound` | `State.chordKeyName`: Cmd keys as `Cmd-`, a letter in upper case | `d00c878` | R6RFixes chordMessageChecks (2 of 2 fail on the old code); real input (run 3) |
 
 Gates after the fix: gui stub 3,057 / 0 (3,052 + 5), `style-check --enforce` 0 violations in 714 files, doc-check 0

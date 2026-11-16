@@ -5,50 +5,36 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import LeanTests.Support.Units
 import LeanTests.AttrMath
 import LeanTests.AutoBlueprintUi
-import LeanTests.B1Blueprint
-import LeanTests.B3Web
-import LeanTests.B4Docs
-import LeanTests.B5Sorries
-import LeanTests.B6Scratch
-import LeanTests.B7Ready
-import LeanTests.B8Web
-import LeanTests.B9Fresh
 import LeanTests.BannerSlots
+import LeanTests.BlueprintBuild
+import LeanTests.BlueprintFreshness
 import LeanTests.Books
+import LeanTests.BoundsCommandBar
 import LeanTests.BufferSplit
 import LeanTests.BuildVerify
-import LeanTests.C1Lang
-import LeanTests.C2Markdown
-import LeanTests.C3Image
-import LeanTests.C4Split
 import LeanTests.CellLayout
+import LeanTests.CellPagesPixel
 import LeanTests.CheckedWords
+import LeanTests.ChromePolish
 import LeanTests.CodeSiteStatements
 import LeanTests.CodeSiteUi
+import LeanTests.CommandMru
+import LeanTests.ComparatorSearchRegressions
+import LeanTests.ConfigDirectory
+import LeanTests.Dark2026Theme
 import LeanTests.DialogLayout
+import LeanTests.DialogsMouse
 import LeanTests.DocsBooks
 import LeanTests.DocsButton
 import LeanTests.EditDiff
+import LeanTests.EditorFileRegressions
 import LeanTests.EngineItemSwitch
 import LeanTests.EngineStartMessages
-import LeanTests.F12Round5
-import LeanTests.F1Fixes
-import LeanTests.F1Round4
-import LeanTests.F2Fixes
-import LeanTests.F2Round4
-import LeanTests.F3Fixes
-import LeanTests.F3Round4
-import LeanTests.F3Round5
-import LeanTests.F4Fixes
-import LeanTests.F5Fixes
-import LeanTests.FAFixes
-import LeanTests.FRound4
-import LeanTests.FVFixes
-import LeanTests.FVRound4
-import LeanTests.FX5Links
-import LeanTests.FX8
 import LeanTests.FarJump
+import LeanTests.FeatureGaps
 import LeanTests.FileIconsDrawn
+import LeanTests.FindAndSearch
+import LeanTests.FindHelpViewModels
 import LeanTests.FindLarge
 import LeanTests.FindReferences
 import LeanTests.FolderArg
@@ -60,86 +46,100 @@ import LeanTests.GoalTiming
 import LeanTests.GoalsWhileChecking
 import LeanTests.GuiFeatures
 import LeanTests.GuiFlowHarness
+import LeanTests.GuiScriptHarness
+import LeanTests.HelpMenuDocsServer
 import LeanTests.HiddenBarSignals
 import LeanTests.HostileFolder
 import LeanTests.HotExit
 import LeanTests.IdleFrames
 import LeanTests.ImageSource
+import LeanTests.ImageViewer
+import LeanTests.InteractionLeftovers
 import LeanTests.InvisibleChars
 import LeanTests.JobStart
 import LeanTests.JsonNesting
+import LeanTests.KeyChordRegressions
+import LeanTests.KeySequenceRegressions
 import LeanTests.LargeFileChrome
+import LeanTests.LeanOutline
 import LeanTests.Library
 import LeanTests.LibraryPointer
 import LeanTests.ListSliders
+import LeanTests.LiveResize
 import LeanTests.LocalHardening
 import LeanTests.LongLine
-import LeanTests.M1Dialogs
-import LeanTests.M2Mouse
-import LeanTests.M3Menus
+import LeanTests.MacAppKeys
+import LeanTests.MacKeysRegressions
+import LeanTests.MacMenuBar
+import LeanTests.MarkdownPreview
 import LeanTests.MathCost
 import LeanTests.MathEdges
+import LeanTests.MathPreviewModel
+import LeanTests.MathRendered
+import LeanTests.MathTypingRegressions
+import LeanTests.MathlibDocs
+import LeanTests.MenuTerminalRegressions
+import LeanTests.MenusMouse
 import LeanTests.MessageCaret
 import LeanTests.NoSettingsFolder
-import LeanTests.O1Outline
 import LeanTests.OutlineHelpScratch
 import LeanTests.OutlineSash
-import LeanTests.P1PickMouse
+import LeanTests.OwnSourceLinks
+import LeanTests.PaletteEngineRegressions
 import LeanTests.PaneMath
 import LeanTests.PaneScroll
 import LeanTests.PanelOverflow
 import LeanTests.ParityHarness
+import LeanTests.PathPromptRegressions
 import LeanTests.PendingFrames
+import LeanTests.PerTypeLanguages
+import LeanTests.PixelChrome
+import LeanTests.PixelChromeBase
+import LeanTests.PixelHitPath
 import LeanTests.PixelScroll
+import LeanTests.PlaceholderMenuRegressions
 import LeanTests.PointLayout
 import LeanTests.ProcSample
 import LeanTests.ProductBuild
 import LeanTests.PxEmbed
+import LeanTests.QuickOpenChromeRegressions
+import LeanTests.QuickPickMouse
 import LeanTests.QuitFromDialog
-import LeanTests.R6A1bLogo
-import LeanTests.R6A3Find
-import LeanTests.R6A3Regex
-import LeanTests.R6A4Resize
-import LeanTests.R6B2Helpers
-import LeanTests.R6B5aHit
-import LeanTests.R6B5bVM
-import LeanTests.R6D1Help
-import LeanTests.R6D4Source
-import LeanTests.R6F1Fixes
-import LeanTests.R6F2Keys
-import LeanTests.R6F2Misc
-import LeanTests.R6F2Web
-import LeanTests.R6F5Fixes
-import LeanTests.R6F6Fixes
-import LeanTests.R6F6Home
-import LeanTests.R6F7Resize
-import LeanTests.R6M1Math
-import LeanTests.R6M2Math
-import LeanTests.R6RFixes
-import LeanTests.R6S5Resident
+import LeanTests.ReadyToProve
+import LeanTests.RegexEngine
 import LeanTests.RepoHardening
+import LeanTests.ResidentBuilds
 import LeanTests.ResizeMonotonic
 import LeanTests.ResizeScroll
+import LeanTests.SameFileRegressions
 import LeanTests.Scaffold
+import LeanTests.ScratchpadPanel
 import LeanTests.ScrollbarPoints
+import LeanTests.ScrollbarsTabsMouse
 import LeanTests.SearchOnType
 import LeanTests.SearchScale
 import LeanTests.ServeHardening
 import LeanTests.ServePolicy
+import LeanTests.SessionFolderRegressions
 import LeanTests.SessionPoints
+import LeanTests.SessionRestore
 import LeanTests.SettingsFiles
+import LeanTests.SharedHelpers
 import LeanTests.SiteGenerator
 import LeanTests.SmartCase
 import LeanTests.SmoothScroll
+import LeanTests.SorryTracker
+import LeanTests.SplitEditor
 import LeanTests.SplitView
 import LeanTests.StatusBarHidden
 import LeanTests.StayRestricted
 import LeanTests.StringSequences
 import LeanTests.SubPoint
 import LeanTests.SymbolTiming
-import LeanTests.T1Coverage
-import LeanTests.T1bHarness
+import LeanTests.SymlinkOperations
+import LeanTests.SymlinkScanDeleteDialogs
 import LeanTests.TabCheckStates
+import LeanTests.TabStripRegressions
 import LeanTests.TargetsFile
 import LeanTests.TermToolchain
 import LeanTests.TestEntryPoints
@@ -162,35 +162,35 @@ import LeanTests.ThRecipe
 import LeanTests.ThRecipeJobs
 import LeanTests.ThScenes
 import LeanTests.ThTermColors
+import LeanTests.ThemeDesignerMouse
+import LeanTests.ThemeDesignerRegressions
+import LeanTests.ThemeSampleMarks
+import LeanTests.ToolchainCommitRegressions
 import LeanTests.TreeWalks
 import LeanTests.TrustFixes
 import LeanTests.TrustPrompt
 import LeanTests.TrustRecords
-import LeanTests.U3Menus
-import LeanTests.U9Bounds
 import LeanTests.UndoSteps
 import LeanTests.UnsavedWork
 import LeanTests.UserFileOpen
-import LeanTests.V1Pixel
-import LeanTests.V2Theme
-import LeanTests.V3Chrome
-import LeanTests.V4Polish
-import LeanTests.V5Polish
-import LeanTests.V6Pages
-import LeanTests.V7Polish
 import LeanTests.VerdictCurrency
 import LeanTests.VerdictOracle
 import LeanTests.ViewConsistency
 import LeanTests.VisibleDefects
-import LeanTests.W1Welcome
-import LeanTests.W2Session
-import LeanTests.W3Mru
-import LeanTests.W5ThemeMouse
+import LeanTests.VisualPolish
+import LeanTests.WebCommands
 import LeanTests.WebGate
 import LeanTests.WebJumpTrust
 import LeanTests.WebLinkSource
+import LeanTests.WebPageRegressions
 import LeanTests.WebSlimRow
+import LeanTests.WebTabLinks
+import LeanTests.WebTabs
+import LeanTests.WebToolbarKeyRegressions
+import LeanTests.WelcomeLogo
+import LeanTests.WelcomeTab
 import LeanTests.Wheel
+import LeanTests.WindowResizeDrag
 import LeanTests.WorkspaceSymbols
 import LeanTests.WorkspaceTrust
 
@@ -218,72 +218,72 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
     IO Unit := units% do
   coreChecks r  -- the checks of `LeanTests/Gui.lean`
   GuiFeatures.run ck  -- GUI layer checks (LeanTests/GuiFeatures.lean)
-  FAFixes.run ck  -- fix pass (LeanTests/FAFixes.lean)
-  U3Menus.run ck  -- macOS menu bar (LeanTests/U3Menus.lean)
-  F1Fixes.run ck  -- fix pass (LeanTests/F1Fixes.lean)
-  U9Bounds.run ck  -- boundaries, command bar, UI config (LeanTests/U9Bounds.lean)
-  F2Fixes.run ck  -- fix pass (LeanTests/F2Fixes.lean)
-  F3Fixes.run ck  -- fix pass (LeanTests/F3Fixes.lean)
-  F4Fixes.run ck  -- fix pass (LeanTests/F4Fixes.lean)
-  F5Fixes.run ck  -- final fix round (LeanTests/F5Fixes.lean)
-  FVFixes.run ck  -- fix pass for the end-of-round verification (LeanTests/FVFixes.lean)
-  P1PickMouse.run ck  -- the quick pick and the mouse (LeanTests/P1PickMouse.lean)
-  W1Welcome.run ck  -- the Welcome tab, Open Folder / File / Recent, the workspace switch
-  C3Image.run ck  -- the image viewer (LeanTests/C3Image.lean)
-  C1Lang.run ck  -- per-type languages (LeanTests/C1Lang.lean)
-  W3Mru.run ck  -- recently used commands in the palette (LeanTests/W3Mru.lean)
-  C2Markdown.run ck  -- the Markdown preview and hover markdown (LeanTests/C2Markdown.lean)
-  C4Split.run ck  -- the split editor (LeanTests/C4Split.lean)
-  W2Session.run ck  -- session restore per project (LeanTests/W2Session.lean)
-  W5ThemeMouse.run ck  -- mouse control on the colour theme page (LeanTests/W5ThemeMouse.lean)
-  F1Round4.run ck  -- the QA fixes (LeanTests/F1Round4.lean)
-  F2Round4.run ck  -- the QA fixes (LeanTests/F2Round4.lean)
-  F3Round4.run ck  -- the QA fixes (LeanTests/F3Round4.lean)
-  FRound4.run ck  -- the Q fixes (LeanTests/FRound4.lean)
-  FVRound4.run ck  -- the V fixes (LeanTests/FVRound4.lean)
-  B3Web.run ck  -- the web window (LeanTests/B3Web.lean)
-  B8Web.run ck  -- web tabs, jumps, Reveal, the site server (LeanTests/B8Web.lean)
-  V1Pixel.run ck  -- pixel chrome foundation (LeanTests/V1Pixel.lean)
-  V1Pixel.timing ck
-  V3Chrome.run ck  -- the chrome rebuild (LeanTests/V3Chrome.lean)
-  V4Polish.run ck
-  V3Chrome.tabs ck
-  V3Chrome.side ck
-  V3Chrome.crumbs ck
-  V3Chrome.panel ck
-  V3Chrome.scroll ck
-  V3Chrome.pick ck
-  V3Chrome.menus ck
-  V3Chrome.find ck
-  V3Chrome.overlays ck
-  V5Polish.run ck
-  V6Pages.run ck
-  V6Pages.infoTiming ck  -- a timing unit
-  V7Polish.run ck
-  R6A1bLogo.run ck
-  V2Theme.run ck  -- Dark 2026 (LeanTests/V2Theme.lean)
-  -- blueprint build / serve / cancel, the panel button row (LeanTests/B1Blueprint.lean)
-  B1Blueprint.run ck
-  B4Docs.run ck  -- Mathlib docs lookup (LeanTests/B4Docs.lean)
-  B6Scratch.run ck  -- the scratchpad (LeanTests/B6Scratch.lean)
+  MacKeysRegressions.run ck  -- fix pass (LeanTests/MacKeysRegressions.lean)
+  MacMenuBar.run ck  -- macOS menu bar (LeanTests/MacMenuBar.lean)
+  MenuTerminalRegressions.run ck  -- fix pass (LeanTests/MenuTerminalRegressions.lean)
+  BoundsCommandBar.run ck  -- boundaries, command bar, UI config (LeanTests/BoundsCommandBar.lean)
+  QuickOpenChromeRegressions.run ck  -- fix pass (LeanTests/QuickOpenChromeRegressions.lean)
+  ComparatorSearchRegressions.run ck  -- fix pass (LeanTests/ComparatorSearchRegressions.lean)
+  ThemeDesignerRegressions.run ck  -- fix pass (LeanTests/ThemeDesignerRegressions.lean)
+  EditorFileRegressions.run ck  -- final fix round (LeanTests/EditorFileRegressions.lean)
+  KeySequenceRegressions.run ck  -- fix pass for the end-of-round verification
+  QuickPickMouse.run ck  -- the quick pick and the mouse (LeanTests/QuickPickMouse.lean)
+  WelcomeTab.run ck  -- the Welcome tab, Open Folder / File / Recent, the workspace switch
+  ImageViewer.run ck  -- the image viewer (LeanTests/ImageViewer.lean)
+  PerTypeLanguages.run ck  -- per-type languages (LeanTests/PerTypeLanguages.lean)
+  CommandMru.run ck  -- recently used commands in the palette (LeanTests/CommandMru.lean)
+  MarkdownPreview.run ck  -- the Markdown preview and hover markdown
+  SplitEditor.run ck  -- the split editor (LeanTests/SplitEditor.lean)
+  SessionRestore.run ck  -- session restore per project (LeanTests/SessionRestore.lean)
+  ThemeDesignerMouse.run ck  -- mouse control on the colour theme page
+  PathPromptRegressions.run ck  -- the QA fixes (LeanTests/PathPromptRegressions.lean)
+  SameFileRegressions.run ck  -- the QA fixes (LeanTests/SameFileRegressions.lean)
+  PlaceholderMenuRegressions.run ck  -- the QA fixes (LeanTests/PlaceholderMenuRegressions.lean)
+  PaletteEngineRegressions.run ck  -- the Q fixes (LeanTests/PaletteEngineRegressions.lean)
+  SessionFolderRegressions.run ck  -- the V fixes (LeanTests/SessionFolderRegressions.lean)
+  WebCommands.run ck  -- the web window (LeanTests/WebCommands.lean)
+  WebTabs.run ck  -- web tabs, jumps, Reveal, the site server (LeanTests/WebTabs.lean)
+  PixelChromeBase.run ck  -- pixel chrome foundation (LeanTests/PixelChromeBase.lean)
+  PixelChromeBase.timing ck
+  PixelChrome.run ck  -- the chrome rebuild (LeanTests/PixelChrome.lean)
+  VisualPolish.run ck
+  PixelChrome.tabs ck
+  PixelChrome.side ck
+  PixelChrome.crumbs ck
+  PixelChrome.panel ck
+  PixelChrome.scroll ck
+  PixelChrome.pick ck
+  PixelChrome.menus ck
+  PixelChrome.find ck
+  PixelChrome.overlays ck
+  ChromePolish.run ck
+  CellPagesPixel.run ck
+  CellPagesPixel.infoTiming ck  -- a timing unit
+  InteractionLeftovers.run ck
+  WelcomeLogo.run ck
+  Dark2026Theme.run ck  -- Dark 2026 (LeanTests/Dark2026Theme.lean)
+  -- blueprint build / serve / cancel, the panel button row (LeanTests/BlueprintBuild.lean)
+  BlueprintBuild.run ck
+  MathlibDocs.run ck  -- Mathlib docs lookup (LeanTests/MathlibDocs.lean)
+  ScratchpadPanel.run ck  -- the scratchpad (LeanTests/ScratchpadPanel.lean)
   Books.run ck  -- Open in Scratchpad from a book's code block (LeanTests/Books.lean)
-  M1Dialogs.run ck  -- dialogs, popups, find bar (LeanTests/M1Dialogs.lean)
-  M2Mouse.run ck  -- scrollbars, gutter, status, tabs, panel, tree (LeanTests/M2Mouse.lean)
-  M3Menus.run ck  -- menus everywhere (LeanTests/M3Menus.lean)
-  B5Sorries.run ck  -- the sorry tracker (LeanTests/B5Sorries.lean; the work queue went with B7)
-  -- Ready to Prove, the manifest fallback, nothing left of the reader (LeanTests/B7Ready.lean)
-  B7Ready.run ck
-  B9Fresh.run ck  -- blueprint freshness (LeanTests/B9Fresh.lean)
-  B9Fresh.realTiming ck  -- a timing unit: the real projects, when there
-  O1Outline.run ck  -- the Lean outline everywhere (LeanTests/O1Outline.lean)
-  O1Outline.timing ck  -- a timing unit
-  T1Coverage.run ck  -- the feature matrix's gap tests (LeanTests/T1Coverage.lean)
-  F12Round5.run ck  -- the QA fixes (LeanTests/F12Round5.lean)
-  F3Round5.run ck  -- the QA fixes (LeanTests/F3Round5.lean)
-  R6M1Math.run ck  -- the inline math preview's model (LeanTests/R6M1Math.lean)
-  R6M1Math.timing ck  -- a timing unit: the timing stage runs it
-  R6M2Math.run ck  -- rendered math (LeanTests/R6M2Math.lean)
-  R6M2Math.timing ck  -- a timing unit
+  DialogsMouse.run ck  -- dialogs, popups, find bar (LeanTests/DialogsMouse.lean)
+  ScrollbarsTabsMouse.run ck  -- scrollbars, gutter, status, tabs, panel, tree
+  MenusMouse.run ck  -- menus everywhere (LeanTests/MenusMouse.lean)
+  SorryTracker.run ck  -- the sorry tracker (LeanTests/SorryTracker.lean)
+  -- Ready to Prove, the manifest fallback, nothing left of the reader (LeanTests/ReadyToProve.lean)
+  ReadyToProve.run ck
+  BlueprintFreshness.run ck  -- blueprint freshness (LeanTests/BlueprintFreshness.lean)
+  BlueprintFreshness.realTiming ck  -- a timing unit: the real projects, when there
+  LeanOutline.run ck  -- the Lean outline everywhere (LeanTests/LeanOutline.lean)
+  LeanOutline.timing ck  -- a timing unit
+  FeatureGaps.run ck  -- the feature matrix's gap tests (LeanTests/FeatureGaps.lean)
+  WebPageRegressions.run ck  -- the QA fixes (LeanTests/WebPageRegressions.lean)
+  TabStripRegressions.run ck  -- the QA fixes (LeanTests/TabStripRegressions.lean)
+  MathPreviewModel.run ck  -- the inline math preview's model (LeanTests/MathPreviewModel.lean)
+  MathPreviewModel.timing ck  -- a timing unit: the timing stage runs it
+  MathRendered.run ck  -- rendered math (LeanTests/MathRendered.lean)
+  MathRendered.timing ck  -- a timing unit
   -- a timing unit: a 500,001-line file against a 5,001-line one, its keystrokes and far jumps
   FarJump.timingWithKeys ck
   -- a timing unit: a 500,001-line file of declarations with the chrome on, by the caret's line
@@ -291,29 +291,29 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LargeFileChrome.timing ck
   FindLarge.run ck
   FindLarge.timing ck  -- a timing unit: keys into the find bar over 500,001 lines
-  R6S5Resident.run ck  -- resident blueprint builds (LeanTests/R6S5Resident.lean)
-  T1bHarness.run ck  -- the scripted-GUI assertion harness (LeanTests/T1bHarness.lean)
-  T1bHarness.statusProblems ck
-  T1bHarness.sessionWeb ck
-  T1bHarness.statusLang ck
-  T1bHarness.statusLang ck 1280 800
-  T1bHarness.statusLang ck 1280 800 true
-  T1bHarness.panelPills ck
-  T1bHarness.panelPills ck 1440 900
-  T1bHarness.findClose ck
+  ResidentBuilds.run ck  -- resident blueprint builds (LeanTests/ResidentBuilds.lean)
+  GuiScriptHarness.run ck  -- the scripted-GUI assertion harness (LeanTests/GuiScriptHarness.lean)
+  GuiScriptHarness.statusProblems ck
+  GuiScriptHarness.sessionWeb ck
+  GuiScriptHarness.statusLang ck
+  GuiScriptHarness.statusLang ck 1280 800
+  GuiScriptHarness.statusLang ck 1280 800 true
+  GuiScriptHarness.panelPills ck
+  GuiScriptHarness.panelPills ck 1440 900
+  GuiScriptHarness.findClose ck
   -- regex engine, find toggles, web targets, external links (LeanTests/R6A3*.lean)
-  R6A3Regex.run ck
-  R6A3Regex.timing ck  -- a timing unit
-  R6A3Find.run ck
-  R6A3Find.scanTiming ck  -- a timing unit
-  R6A4Resize.run ck  -- live resize
-  R6F1Fixes.run ck  -- the QA fixes
-  R6F5Fixes.run ck  -- the third QA pass's findings
-  R6F2Keys.run ck  -- the macOS app's keys
-  R6F2Web.run ck  -- the web tab's links
-  R6D4Source.run ck  -- links into IDEiL's own source, the build identity
-  R6F2Misc.run ck  -- the small rows
-  R6D1Help.run ck  -- keyed servers, the Help menu
+  RegexEngine.run ck
+  RegexEngine.timing ck  -- a timing unit
+  FindAndSearch.run ck
+  FindAndSearch.scanTiming ck  -- a timing unit
+  LiveResize.run ck  -- live resize
+  MathTypingRegressions.run ck  -- the QA fixes
+  WebToolbarKeyRegressions.run ck  -- the third QA pass's findings
+  MacAppKeys.run ck  -- the macOS app's keys
+  WebTabLinks.run ck  -- the web tab's links
+  OwnSourceLinks.run ck  -- links into IDEiL's own source, the build identity
+  ThemeSampleMarks.run ck  -- the small rows
+  HelpMenuDocsServer.run ck  -- keyed servers, the Help menu
   ServeHardening.run ck  -- who may read through the site server (LeanTests/ServeHardening.lean)
   ServePolicy.run ck  -- the content policy of every response of the site server
   RepoHardening.run ck  -- an opened folder's git config, toolchain name, .gitignore
@@ -332,14 +332,14 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.TrustFixes.run ck  -- the banner's colours, the close request, Stop Trusting, names
   QuitFromDialog.run ck  -- the quit key while a dialog is open quits
   GuiFlowHarness.run ck  -- the flows' harness: target offsets, a quit step with a dialog open
-  R6B2Helpers.run ck  -- the shared production helpers
-  R6F6Home.run ck  -- one settings directory for every per-user file
-  R6F6Fixes.run ck  -- the second QA pass's fixes
-  R6F7Resize.run ck  -- window resizing
-  R6F7Resize.fillTiming ck  -- a timing unit
-  R6RFixes.run ck  -- the final regression's fixes
-  R6B5aHit.run ck  -- the hit path and the frame, pinned over a matrix of states
-  R6B5bVM.run ck  -- the find bar's and the key reference's view models
+  SharedHelpers.run ck  -- the shared production helpers
+  ConfigDirectory.run ck  -- one settings directory for every per-user file
+  ToolchainCommitRegressions.run ck  -- the second QA pass's fixes
+  WindowResizeDrag.run ck  -- window resizing
+  WindowResizeDrag.fillTiming ck  -- a timing unit
+  KeyChordRegressions.run ck  -- the final regression's fixes
+  PixelHitPath.run ck  -- the hit path and the frame, pinned over a matrix of states
+  FindHelpViewModels.run ck  -- the find bar's and the key reference's view models
   FrameTraceTests.run ck  -- the frame trace's lines
   ResizeScroll.run ck  -- the editor's scroll kept on a resize
   FindReferences.run ck  -- references wait for the checked file; the other built modules
@@ -382,8 +382,8 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.Library.run ck  -- the Library: catalogue, page, Get / Update / Remove, trust on Get
   LeanTests.Library.cancelTiming ck  -- a timing unit: Cancel's latency
   LeanTests.DocsBooks.run ck  -- the bundled books in Help: Documentation and the Library
-  LeanTests.FX5Links.run ck  -- symbolic links in removal, the Trash fallback and the tree walks
-  LeanTests.FX8.run ck  -- links in the workspace scan, shown names, delete dialogs
+  LeanTests.SymlinkOperations.run ck  -- symbolic links in removal, the Trash fallback, tree walks
+  LeanTests.SymlinkScanDeleteDialogs.run ck  -- links in the scan, shown names, delete dialogs
   LeanTests.GoalTiming.run ck  -- when the infoview asks for the goals after cursor moves
   LeanTests.GoalsWhileChecking.runAll ck  -- goals while the file is checked
   LeanTests.TermToolchain.run ck  -- the toolchain the terminal panel's lean and lake find

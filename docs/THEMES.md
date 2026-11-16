@@ -175,7 +175,7 @@ deviations: `docs/decisions/WP5-V2-dark-2026.md`.
   undecorated line from `chrome.borderLine`, `std:N` / `bright:N` from `terminal.*` (VS Code's
   `terminal.ansi*`).
 
-The Dark 2026 table (generated; `LeanTests/V2Theme.lean` checks that this block equals
+The Dark 2026 table (generated; `LeanTests/Dark2026Theme.lean` checks that this block equals
 `ThemeVsCode.markdown ThemeVsCode.dark2026Rows`). `tm:<scope>` is a Lean grammar scope; `reg`
 the colour-registry default; an arrow the blended value the preset uses; `(extra)` marks a slot
 outside the original 74, which older `theme.conf` files do not list:

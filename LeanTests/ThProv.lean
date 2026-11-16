@@ -7,7 +7,7 @@ import Ideil.UI.Paint.Pairs
 import IdeilGui.Palette
 import LeanTests.Support
 import LeanTests.ThScenes
-import LeanTests.R6B5aHit
+import LeanTests.PixelHitPath
 
 /-!
 # Paint provenance
@@ -32,7 +32,7 @@ sample scenes:
 The stub suite runs the guards and the codes (`run`). The rest runs alone (`runAll`, with
 `IDEIL_TH_ONLY=1`): the quick run, a unit of the stub suite's shards (`runAll`), takes each test's
 quick-gate presets and the ten scenes; `IDEIL_TH_FULL=1` runs every preset of `Paint.presetMatrix`
-on the ten scenes and on the pure whole-window states of `LeanTests/R6B5aHit.lean` (the
+on the ten scenes and on the pure whole-window states of `LeanTests/PixelHitPath.lean` (the
 `th-provenance` row of `scripts/accept.sh`).
 -/
 
@@ -273,7 +273,7 @@ def windowScenes : Array (ThemeSlot.FrontEnd × String × State) := Id.run do
   -- ten scenes' Markdown scene is themed as it is built)
   let skip := #["web", "web-side", "image", "math", "theme-editor", "markdown"]
   let mut out : Array (ThemeSlot.FrontEnd × String × State) := #[]
-  for (n, s) in R6B5aHit.scenes do
+  for (n, s) in PixelHitPath.scenes do
     if skip.contains n then continue
     out := out.push (.gui, n, s)
     let cellsOf (gui : Bool) : State :=

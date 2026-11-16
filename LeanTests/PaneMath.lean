@@ -45,7 +45,7 @@ def infoState (msgs : Array String) : State :=
   let s := LeanTests.TexBackend.lean "def a := 1\ndef b := 2"
   let diags := msgs.map fun m =>
     ({ start := ⟨0, 0⟩, stop := ⟨0, 3⟩, severity := .info, message := m } : Diag)
-  R6B5aHit.run1 (s.setDiagnostics diags) .toggleInfoview
+  PixelHitPath.run1 (s.setDiagnostics diags) .toggleInfoview
 
 /-- The rows of the infoview as text. -/
 def rowText (s : State) : Array String :=
@@ -82,7 +82,7 @@ private def infoChecks (check : Check) : IO Unit := do
   check "terminal: the infoview's message text as it is (no formulas)"
     ((rowText st).any (has · "$x^2$") && st.infoState.look?.isNone && plain == 3) ""
   -- a theme change recolours them in the same frame
-  let light := R6B5aHit.settle (s.setTheme ThemeSpec.light2026)
+  let light := PixelHitPath.settle (s.setTheme ThemeSpec.light2026)
   check "infoview: a theme change recolours the formulas in the same frame"
     (light.theme.editor.fg != s.theme.editor.fg && (infoFormulas light).size == 2 &&
       (infoFormulas light).all (·.color == light.theme.editor.fg)) ""
@@ -109,7 +109,7 @@ def mathDoc : String :=
 def hoverScene (doc : String) (link : Bool := true) (s0 : State := PaneScroll.base) : State :=
   let s0 := { s0 with mathPreview := true }
   let h := Hover.ofAnswer { signature := "oddSum (n : Nat) : Nat", doc } ⟨0, 4⟩ (byMouse := true)
-  R6B5aHit.settle { s0 with hover? := some { h with gotoAnchor := link } }
+  PixelHitPath.settle { s0 with hover? := some { h with gotoAnchor := link } }
 
 /-- The formula items of a flow. -/
 def formulaItems (f : PxHover.Flow) : Array (Nat × Nat × TexMath.Sized × Bool) :=
@@ -159,7 +159,7 @@ private def hoverChecks (check : Check) : IO Unit := do
   check "hover: the surd's mask goes to the shell with the frame"
     ((PxFrame.screen s (render s s.cols s.rows)).formulas.any (!·.masks.isEmpty)) ""
   -- recoloured in the same frame
-  let light := R6B5aHit.settle (s.setTheme ThemeSpec.light2026)
+  let light := PixelHitPath.settle (s.setTheme ThemeSpec.light2026)
   let fgL := light.theme.fgOr .hover light.theme.popup.fg
   let gl := (PxHover.hoverOps light).filter fun | .glyph .. => true | _ => false
   check "hover: a theme change recolours its formulas in the same frame"
@@ -172,7 +172,7 @@ private def hoverChecks (check : Check) : IO Unit := do
     ((formulaItems hb.flow).isEmpty && hb.flow.items.any fun
       | .text _ _ t .. => has t "\\frac{a}" | _ => false) ""
   -- the math preview off: the docstring as before (no formula)
-  let so := R6B5aHit.settle { hoverScene mathDoc with mathPreview := false }
+  let so := PixelHitPath.settle { hoverScene mathDoc with mathPreview := false }
   check "hover: with the math preview off its text is as written"
     ((PxHover.hoverGeo? so).any fun g => (formulaItems g.flow).isEmpty) ""
 
@@ -188,7 +188,7 @@ private def linkChecks (check : Check) : IO Unit := do
   let mut off := 0
   while off ≤ mx do
     let h := (s0.hover?.get!)
-    let s := R6B5aHit.settle { s0 with hover? := some { h with scrollPt := off, maxPt := mx } }
+    let s := PixelHitPath.settle { s0 with hover? := some { h with scrollPt := off, maxPt := mx } }
     let some g := PxHover.hoverGeo? s | bad := bad.push s!"{off}: no geometry"; off := off + 7
                                         continue
     -- the link where it is drawn
@@ -289,7 +289,7 @@ private def cacheChecks (check : Check) : IO Unit := do
   let md := "\n".intercalate ((List.range 300).map fun i => s!"- item {i} with $x_{i}$ in it")
   let sp := LeanTests.TexBackend.lean md "/w/n.md"
   let (sp, _) := sp.openPreview false
-  let sp := R6B5aHit.settle sp
+  let sp := PixelHitPath.settle sp
   let d := sp.cur
   let wsOk := (List.range 12).all fun k =>
     let w := 20 + k * 9
@@ -307,7 +307,8 @@ private def cacheChecks (check : Check) : IO Unit := do
 def evalScene (n : Nat) : State :=
   let msg := "[" ++ ", ".intercalate ((List.range n).map toString) ++ "]"
   let diags := #[({ start := ⟨0, 0⟩, stop := ⟨0, 3⟩, severity := .info, message := msg } : Diag)]
-  R6B5aHit.run1 (PaneScroll.base.modifyDoc fun d => { d with diagnostics := diags }) .toggleInfoview
+  PixelHitPath.run1 (PaneScroll.base.modifyDoc fun d => { d with diagnostics := diags })
+    .toggleInfoview
 
 /-- The composed frame of `s` (the work a frame does in Lean). -/
 private def frameOf (s : State) : Screen := PxFrame.screen s (render s s.cols s.rows)
@@ -329,7 +330,7 @@ private def scrollChecks (check : Check) : IO Unit := do
       samePtr (Infoview.buildAll s.infoState s.theme s.infoWidth) lay0.get!.built) ""
   -- the preview
   let md := "\n".intercalate ((List.range 900).map fun i => s!"- item {i} of the list")
-  let sp := R6B5aHit.settle ((PaneScroll.base.modifyDoc fun d =>
+  let sp := PixelHitPath.settle ((PaneScroll.base.modifyDoc fun d =>
     ({ d with buf := Buffer.ofString md, doc := { path := "/w/l.md" } } : EditorDoc).withLang)
     |>.openPreview false).1
   let b0 := sp.cur.md.built
@@ -394,7 +395,7 @@ def offsetsFailing (rows cellH top : Nat)
 private def scrolledBlockChecks (check : Check) : IO Unit := do
   -- the preview: the re-check's fixture, a 10 em formula
   let sp := LeanTests.TexBackend.lean (blockDoc 10 60) "/w/t2.md"
-  let sp := R6B5aHit.settle (sp.openPreview false).1
+  let sp := PixelHitPath.settle (sp.openPreview false).1
   let l := layout sp
   let a := RunMarkdown.area l
   let tx := l.text
@@ -411,7 +412,7 @@ private def scrolledBlockChecks (check : Check) : IO Unit := do
     (rows ≥ 3 && bad.isEmpty) s!"failing offsets {bad} of {rows} rows (head {head})"
   -- taller than the view: some of it is drawn at every offset while its rows fill the pane
   let tall := LeanTests.TexBackend.lean (blockDoc 100 60) "/w/t3.md"
-  let tall := R6B5aHit.settle (tall.openPreview false).1
+  let tall := PixelHitPath.settle (tall.openPreview false).1
   let bt := RunMarkdown.layoutAt tall.cur tx.w
   let some (th, tr) := blockHead? bt.spans
     | check "scrolled block: the tall formula's preview" false ""; return

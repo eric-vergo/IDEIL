@@ -5,7 +5,7 @@
 # beside it at x 17 from row 5 (Build Project … Scratchpad on row 13); Scratchpad shows the scratch panel.
 # The keyboard works too: `≡`, Down Down, Right opens View, Enter runs Toggle Sidebar. A right press on the
 # status bar opens the panel menu above it (x 9, rows 30..38: Problems … Scratchpad, Key Reference); Problems
-# shows the Problems tab. Geometry pinned by LeanTests/M3Menus.lean (part 8).
+# shows the Problems tab. Geometry pinned by LeanTests/MenusMouse.lean (part 8).
 env IDEIL_ENGINE=off
 unenv IDEIL_COMMAND_BAR
 write $TMP/p/lakefile.lean import Lake\nopen Lake DSL\npackage p\n

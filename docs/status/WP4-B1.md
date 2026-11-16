@@ -28,7 +28,7 @@ Mouse-only proof: `tests/gui/blueprint_build_mouse.txt` (gui-smoke r12 on the fa
 `nav`/`fail` for `http://127.0.0.1:8123/`, nothing listens in the fake), View ▸ Close Web View, the status
 item click → Blueprint: Open → `blueprint built: …/_out/site/html-multi` (`…_open.png`), Blueprint ▸ Stop
 Server (`…_stopped.png`), View ▸ Cancel Build with nothing running; after `quit` no tagged fake server is
-left (gui-smoke `pgrep`). Cells pinned by `LeanTests/B1Blueprint.lean` (`cancelCell` = (30, 29),
+left (gui-smoke `pgrep`). Cells pinned by `LeanTests/BlueprintBuild.lean` (`cancelCell` = (30, 29),
 `statusCell` = (22, 39) at 140×40).
 
 ## Real input (dist/IDEIL.app on the Rokicki copy `/tmp/rok4`)

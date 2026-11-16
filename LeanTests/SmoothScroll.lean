@@ -89,7 +89,7 @@ def edPt (s : State) : Nat × Nat :=
 /-- `s` after a tick at `now` (the shell's clock) and the step after the batch
 (`State.afterEvents`, which advances the eases). -/
 def tick (s : State) (now : Nat) : State :=
-  R6B5aHit.settle (update s (.tick now)).1.afterEvents.1
+  PixelHitPath.settle (update s (.tick now)).1.afterEvents.1
 
 /-- `s` after ticks at `ts`, with the editor's position after each. -/
 def ticks (s : State) (ts : List Nat) (pos : State → Nat) : State × List Nat :=
@@ -124,16 +124,16 @@ def editor (check : Check) : IO Unit := do
     (edPos s4 == at60 && ps2.all (· ≥ at60) && ps2.getLast? == some 100 && !s5.smooth.active)
     s!"{at60} {ps2}"
   -- Page Down eases; the caret moves at once
-  let k := R6B5aHit.runE s0 [.key .pageDown {}]
+  let k := PixelHitPath.runE s0 [.key .pageDown {}]
   let (_, kp) := ticks k (frames 1000 16) edPos
-  let off2 := R6B5aHit.runE (tick (scene false) 1000) [.key .pageDown {}]
+  let off2 := PixelHitPath.runE (tick (scene false) 1000) [.key .pageDown {}]
   check "smooth on: Page Down eases to the position it scrolls to with the setting off"
     (edPos k == 0 && k.buf.cur.line == off2.buf.cur.line && kp.getLast? == some (edPos off2) &&
       edPos off2 > 0 && (kp.filter (· != edPos off2)).length ≥ 10) s!"{kp} {edPos off2}"
   -- a key that does not scroll leaves the ease running; one that does aims it again
-  let k3 := R6B5aHit.runE (tick k 1040) [.key .pageDown {}]
+  let k3 := PixelHitPath.runE (tick k 1040) [.key .pageDown {}]
   let (_, kp3) := ticks k3 (frames 1040 16) edPos
-  let off3 := R6B5aHit.runE off2 [.key .pageDown {}]
+  let off3 := PixelHitPath.runE off2 [.key .pageDown {}]
   check "smooth on: a second Page Down during the ease goes on to the second page"
     (kp3.getLast? == some (edPos off3) && kp3.all (· ≥ edPos (tick k 1040))) s!"{kp3}"
   -- a trackpad's precise deltas are not eased
@@ -142,24 +142,24 @@ def editor (check : Check) : IO Unit := do
     (edPos tp > 0 && !tp.smooth.active) s!"{edPos tp}"
   -- the setting off during an ease: at the target at once
   -- (a command shows the caret's line, as without the setting: the same command after a notch)
-  let sw := R6B5aHit.settle (update s1 (.app (.command .toggleSmoothScrolling))).1
-  let ow := R6B5aHit.settle (update off (.app (.command .toggleSmoothScrolling))).1
+  let sw := PixelHitPath.settle (update s1 (.app (.command .toggleSmoothScrolling))).1
+  let ow := PixelHitPath.settle (update off (.app (.command .toggleSmoothScrolling))).1
   check "smooth: switched off during an ease, nothing eases and the editor is where the command \
       leaves it after a notch without the ease"
     (!sw.smoothScroll && edPos sw == edPos ow && !sw.smooth.active)
     s!"{edPos sw} {edPos ow}"
   -- a key that does not move the caret (Escape) during the ease leaves it running to 50
   -- (the caret on line 20 first, so it stays in view)
-  let q0 := R6B5aHit.runE s0 ((List.range 20).map fun _ => .key .down {})
+  let q0 := PixelHitPath.runE s0 ((List.range 20).map fun _ => .key .down {})
   let q1 := tick (PaneScroll.wheel q0 x y) 1030
-  let kq := R6B5aHit.settle (update q1 (.key .esc {})).1
+  let kq := PixelHitPath.settle (update q1 (.key .esc {})).1
   let (_, kqp) := ticks kq (frames 1030 16) edPos
   check "smooth on: a key that scrolls nothing leaves the ease running to its target"
     (edPos q0 == 0 && kqp.getLast? == some 50 && kqp.all (· ≥ edPos q1)) s!"{kqp}"
 
 /-- A list (the command palette's rows): notches at uneven frame times travel exactly. -/
 def list (check : Check) : IO Unit := do
-  let s0 := R6B5aHit.run1 (tick (scene true) 1000) .palette
+  let s0 := PixelHitPath.run1 (tick (scene true) 1000) .palette
   let some G := PxPick.geo? s0 | check "smooth list: geometry" false ""; return
   let (x, y) := (G.list.x + 40, G.list.y + 30)
   let pos (s : State) : Nat :=
@@ -182,7 +182,7 @@ def list (check : Check) : IO Unit := do
     (pos s == 150 && !s.smooth.active && (ps.toList.zip ps.toList.tail).all fun (a, b) => a ≤ b)
     s!"{ps}"
   -- off: as before
-  let off := PaneScroll.wheel (R6B5aHit.run1 (tick (scene false) 1000) .palette) x y
+  let off := PaneScroll.wheel (PixelHitPath.run1 (tick (scene false) 1000) .palette) x y
   check "smooth off: a notch moves the list 50 points at once" (pos off == 50) s!"{pos off}"
 
 /-- The setting: default, config, palette. -/
@@ -219,12 +219,12 @@ def setting (check : Check) : IO Unit := do
 settled (`amount`: hundredths of a step, 0 a notch). -/
 def wheelAt (s : State) (x y : Nat) (up : Bool) (amount : Nat := 0) : State :=
   let (s, ms, _) := pxPass s #[PaneScroll.at_ s (if up then .wheelUp else .wheelDown) x y amount]
-  R6B5aHit.settle (ms.foldl (fun s m => (update s (.mouse m)).1) s)
+  PixelHitPath.settle (ms.foldl (fun s m => (update s (.mouse m)).1) s)
 
 /-- The build output by points (VS Code's Output view scrolls by pixels). -/
 def buildOutput (check : Check) : IO Unit := do
   let lines := (List.range 300).map fun i => s!"line {i} of the build"
-  let s0 := R6B5aHit.settle { PaneScroll.base with
+  let s0 := PixelHitPath.settle { PaneScroll.base with
     build := { data := { lines := lines.toArray, summary := "exit 0" }, visible := true },
     panel := { PaneScroll.base.panel with tab := .build } }
   let some p := (layout s0).px | check "points build: layout" false ""; return
@@ -250,7 +250,7 @@ def buildOutput (check : Check) : IO Unit := do
   let s3 := wheelAt s1 x y false
   check "points build: a notch back down follows the tail again"
     (s3.build.scroll.isNone && s3.build.subShown body == 0) s!"{repr s3.build.scroll}"
-  let k := R6B5aHit.settle (update { s1 with focus := .panel } (.key .up {})).1
+  let k := PixelHitPath.settle (update { s1 with focus := .panel } (.key .up {})).1
   check "points build: a key shows whole lines" (k.build.subShown body == 0) ""
 
 /-- The Library page by points, as the Welcome page: the page scrolls as one, its top margin too. -/
@@ -258,8 +258,8 @@ def libraryPage (check : Check) : IO Unit := do
   let (items, _) ← LeanTests.Library.shipped
   let many := (List.range 6).foldl (fun a k => a ++ items.map fun it =>
     { it with id := s!"{it.id}{k}" }) #[]
-  let s := R6B5aHit.run1 (R6B5aHit.scene 1440 700 #["/w/a.lean"]) .libraryOpen
-  let s0 := R6B5aHit.runE s
+  let s := PixelHitPath.run1 (PixelHitPath.scene 1440 700 #["/w/a.lean"]) .libraryOpen
+  let s0 := PixelHitPath.runE s
     [.app (.libraryScanned { items := many, dir := "/lib", lean := "4.35.0" })]
   let some r := PxLibrary.area? s0 | check "points library: the page" false ""; return
   let (x, y) := (r.x + 200, r.y + r.h / 2)

@@ -6,7 +6,7 @@
 # split's sash is dragged 70 points left; tab a.lean is dragged into the right group; the right group's `×`
 # on a.lean, then on its last tab b.lean, closes the group (join). Only wait/move/mouse/menu/resize/shot/quit
 # steps on named targets, each checked by an `expect`. The same presses on the cell GUI's cells are replayed
-# through the reducer by LeanTests/C4Split.lean ("script").
+# through the reducer by LeanTests/SplitEditor.lean ("script").
 resize 140 36
 wait 1500
 menu View Split Editor Right

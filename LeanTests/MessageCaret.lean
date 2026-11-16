@@ -2,7 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import LeanTests.V3Chrome
+import LeanTests.PixelChrome
 import LeanTests.Support
 
 /-!
@@ -38,7 +38,7 @@ private def term (line : Nat) : State :=
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   -- the caret: the find widget's input has it, as a chrome op
-  let s := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
+  let s := PixelChrome.guiDocs 1440 900 #["/w/a.lean"]
   let sc0 := PxFrame.screen s (render s s.cols s.rows)
   check "caret: the editor's caret has its point and its cell"
     (sc0.cursorPt.isSome && sc0.cursor.isSome) s!"{sc0.cursorPt} {sc0.cursor}"

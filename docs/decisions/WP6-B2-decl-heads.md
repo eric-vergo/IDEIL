@@ -20,7 +20,7 @@ B2's helper work (besides the fixes in `WP6-B2-fixes.md`).
 
 ## What each of the three gains / loses
 
-Measured with `LeanTests/R6B2Helpers.lean` "decl: …" on the old code (the three checks failed with the values in the
+Measured with `LeanTests/SharedHelpers.lean` "decl: …" on the old code (the three checks failed with the values in the
 "before" columns) and the new code (pass):
 
 | Line | Search before → after | Sorries before → after | Outline before → after |

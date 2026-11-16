@@ -6,7 +6,7 @@
 # close (`find.close`); Help ▸ Key Reference: the wheel scrolls it, its × (`help.close`) closes it; the pointer
 # resting on `hp` shows the hover box (embedded engine) and a click on its `Go to Definition` link jumps to the
 # binder. Mouse-only: wait/move/mouse/menu/resize/shot/quit steps on named and text targets, each checked by an
-# `expect`; the same presses on the cell GUI's cells are replayed by LeanTests/M1Dialogs.lean. The final `quit`
+# `expect`; the same presses on the cell GUI's cells are replayed by LeanTests/DialogsMouse.lean. The final `quit`
 # presses the close button: the quit dialog comes up and the driver confirms it with Ctrl-Q, as a user would.
 resize 140 40
 wait 1500

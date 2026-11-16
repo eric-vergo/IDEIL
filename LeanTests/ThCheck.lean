@@ -78,7 +78,7 @@ def go (s : State) (es : List Event) : State :=
   let (s, cs) := feed s es
   let s := jobs s cs
   if s.pxGeom.isNone then s else
-  let s := R6B5aHit.settle s
+  let s := PixelHitPath.settle s
   let (s, cs) := kick s
   let (s, cs2) := ThemeCheck.kick s
   jobs s (cs ++ cs2)

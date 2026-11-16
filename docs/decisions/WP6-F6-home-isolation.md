@@ -80,7 +80,7 @@ it (the row names the path).
 
 ## Tests
 
-* `LeanTests/R6F6Home.lean`: the directory rule, every file's `pathIn`, the cache, the editor's
+* `LeanTests/ConfigDirectory.lean`: the directory rule, every file's `pathIn`, the cache, the editor's
   Save while the theme file is off.
 * `tests/pty/test_f6.py`: real runs with `HOME` and `IDEIL_CONFIG` in two folders — theme editor
   Save, palette history, config and session at quit all land beside `IDEIL_CONFIG`; `IDEIL_HOME`

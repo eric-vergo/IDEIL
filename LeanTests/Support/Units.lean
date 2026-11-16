@@ -26,16 +26,16 @@ unit without anyone listing it. What runs is picked by the environment:
 * `IDEIL_TEST_SHARD=timing`: the timing units alone, one after the other, each under the
   machine-wide timing lock (`acquireTimingLock`; when other runs keep it more than
   `IDEIL_TIMING_LOCK_WAIT` seconds in all, default 120, the rest measure without it). A timing
-  unit is one whose function's last name component contains `timing` (`V1Pixel.timing`,
+  unit is one whose function's last name component contains `timing` (`PixelChromeBase.timing`,
   `ThDesigner.runTiming`): its checks bound a measured time. When one of its checks fails while
   the 1-minute load average is above `IDEIL_TIMING_MAX_LOAD` (default: the core count), or
   without the lock, the unit runs once more; when it then still fails so, each failed check prints
   `NOT COMPARABLE: <name> (<why>)` on stderr and counts as not comparable instead of failed
   (`notComparable`); a failure at or below that load under the lock is a failure.
 * `IDEIL_TEST_UNITS=a,b,…`: the units whose function is named `a`, `b`, … (the whole name or its
-  last two components, `V1Pixel.timing`), timing units included. A name that matches no unit is a
-  failed check (`FAIL: IDEIL_TEST_UNITS names no unit: <name>`), so a selector naming a function
-  that is not a unit cannot pass with no checks.
+  last two components, `PixelChromeBase.timing`), timing units included. A name that matches no
+  unit is a failed check (`FAIL: IDEIL_TEST_UNITS names no unit: <name>`), so a selector
+  naming a function that is not a unit cannot pass with no checks.
 
 A timing unit runs under the timing stage's rule (the lock, the retry, the not-comparable verdict
 above the load limit) whatever picked it: the timing stage, `IDEIL_TEST_UNITS`, or a run of every

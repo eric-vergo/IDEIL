@@ -2,7 +2,7 @@
 
 Branch `wt-v7` (worktree `/Users/eric/Github/IDEIL-wt-v7`, cut from main `39a9e0a`). Rows:
 `docs/qa/round6/VISUAL.md` VIS-080…; before (left) / after (right) images `docs/qa/round6/v7/`.
-Decisions: `docs/decisions/WP5-V7-*.md`. Stub checks: `LeanTests/V7Polish.lean`. GUI scripts:
+Decisions: `docs/decisions/WP5-V7-*.md`. Stub checks: `LeanTests/InteractionLeftovers.lean`. GUI scripts:
 `tests/gui/v7_*.txt` (gui-smoke, V7 section, with expects). Not merged, not pushed.
 
 ## Items of the brief
@@ -19,7 +19,7 @@ Decisions: `docs/decisions/WP5-V7-*.md`. Stub checks: `LeanTests/V7Polish.lean`.
 | 8 | Consistency pass | done: `tests/gui/v7_sweep.sh` (29 surfaces: V6's list, each after an `expect`) at 1440 × 900 and 1024 × 700 at 2x and 1440 × 900 at 1x, Dark 2026 and Light 2026: 174 shots; one fix (VIS-087: two focus rings while the inline input is open); the rest consistent (22 point rows in the tree / lists / picks / menus, the 1 point borders, UI font 13 / 12, 16 point icons, focus outlines on the focused list only). Sheets `v7/contact-dark.png`, `contact-light.png` (+ `-1024`, `-1x`), shots `v7/sweep-dark/`, `v7/sweep-light/` (1440 wide, each ≤ 144 KB) |
 
 ## Tests changed
-- `LeanTests/V6Pages.lean` "V6 image": the scale and the info row are status items now (item 3); the check reads `Chrome.statusRightParts`.
+- `LeanTests/CellPagesPixel.lean` "V6 image": the scale and the info row are status items now (item 3); the check reads `Chrome.statusRightParts`.
 - `scripts/gui-smoke.sh`: the V7 section (v7_tree, v7_split, v7_image with a grid probe, v7_theme).
 
 - `tests/gui/targets_mouse.txt`: comment only (its press after New Folder… now commits the inline input by blur; the steps are unchanged and pass).

@@ -30,7 +30,7 @@ rows re-checked by hand). Decision: `docs/decisions/WP5-T1b-harness.md`. Resume:
 
 | Layer | Before (`c366083`) | After | What |
 |---|---|---|---|
-| stub (`ideil-gui-test`) | 2078 | 2158 (incl. V4's and V5's; T1b's own: 31) | `LeanTests/T1bHarness.lean` (26): parsing, `holds`, the page scripts, `expect` on a fake clock, probes on a stub shell frame, page answers; the status bar's problems and language items by their targets (1440 × 900 and 1280 × 800, with the panel open); session restore around web tabs |
+| stub (`ideil-gui-test`) | 2078 | 2158 (incl. V4's and V5's; T1b's own: 31) | `LeanTests/GuiScriptHarness.lean` (26): parsing, `holds`, the page scripts, `expect` on a fake clock, probes on a stub shell frame, page answers; the status bar's problems and language items by their targets (1440 × 900 and 1280 × 800, with the panel open); session restore around web tabs |
 | pty scenarios | 111 | 113 | `99_t1b_search_press` (a single press on a Search row), `100_t1b_infoview_buttons` (⌖ ‖ and `[ Restart File ]` by mouse) |
 | pty Python | 216 tests | 222 | `test_t1b.py`: `IDEIL_NO_ALT_SCREEN`, `IDEIL_NO_MOUSE` on the raw output stream, `IDEIL_CHECKER=off` |
 | gui flows asserting with `expect` | 0 | 9 flows, 209 expects, 56 s (`tests/gui/t1b.sh`, in gui-smoke) | below |

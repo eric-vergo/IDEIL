@@ -2,7 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import LeanTests.V3Chrome
+import LeanTests.PixelChrome
 import IdeilGui.FileIconStore
 import IdeilGui.Stub
 import LeanTests.Support
@@ -77,15 +77,16 @@ def run (check : Check) : IO Unit := do
       FileIcon.key .lean false 200 == "fi.lean.d.32" && FileIcon.key .json true 100 ==
         "fi.json.l.16" && FileIcon.key? .lean false 150 == none) ""
   -- the op
-  let s0 := V3Chrome.guiDocs 1200 800 #[] (m := { icons := true, fileIcons := true })
+  let s0 := PixelChrome.guiDocs 1200 800 #[] (m := { icons := true, fileIcons := true })
   let glyphOp : ChromeOp := .icon 1 10 20 16 (.rgb 1 2 3)
   check "file icons: stored, allowed, at 200 %: a bitmap of the key, 16 points at the place"
     (PxIcons.iconOp s0 (some .lean) 1 (.rgb 1 2 3) 10 20 ==
       .bitmap (FileIcon.key .lean (PxIcons.drawnLight s0) 200) 1000 2000 1600 1600
         (.rgb 255 255 255)) ""
-  let sOff := V3Chrome.guiDocs 1200 800 #[] (m := { icons := true })
+  let sOff := PixelChrome.guiDocs 1200 800 #[] (m := { icons := true })
   let sGlyph := { s0 with configSaved := { s0.configSaved with fileIcons := some "glyph" } }
-  let s150 := V3Chrome.guiDocs 1200 800 #[] (dpi := 150) (m := { icons := true, fileIcons := true })
+  let s150 := PixelChrome.guiDocs 1200 800 #[] (dpi := 150)
+    (m := { icons := true, fileIcons := true })
   check "file icons: the glyph when not stored, when fileIcons = glyph, at 150 %, or unknown"
     (PxIcons.iconOp sOff (some .lean) 1 (.rgb 1 2 3) 10 20 == glyphOp &&
       PxIcons.iconOp sGlyph (some .lean) 1 (.rgb 1 2 3) 10 20 == glyphOp &&
@@ -121,7 +122,7 @@ def run (check : Check) : IO Unit := do
   for (why, b) in bad do
     check s!"file icons: a store file with {why} stores nothing" (FileIconStore.parse b).isNone ""
   -- loading through the stub backend, and an evicted icon put back
-  let (r, b) ← (V3Chrome.pxShell 800 600)
+  let (r, b) ← (PixelChrome.pxShell 800 600)
   let path := "/tmp/ideil-test-file-icons.bin"
   IO.FS.writeBinFile path (storeOf #[("fi.lean.d.32", 32, 32, bytes (32 * 32 * 4))])
   let ok ← FileIconStore.load b path

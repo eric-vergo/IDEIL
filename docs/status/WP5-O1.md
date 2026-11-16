@@ -24,7 +24,7 @@ Branch `wt-o1`. Code commit `c5a129a`; docs commit after it. Design:
    goals, symbols, an import of the package via `lake setup-file`) in `…/ideil o1's proj/`:
    works, no fix needed (`pathToUri` escapes to `%20` / `%27`). Now covered by `run.sh` and
    `gui-smoke.sh`.
-4. **Tests.** `LeanTests/O1Outline.lean` (28 checks, in `ideil-gui-test`; lib `O1Tests` appended
+4. **Tests.** `LeanTests/LeanOutline.lean` (28 checks, in `ideil-gui-test`; lib `O1Tests` appended
    to the lakefile, call appended to `LeanTests/Gui.lean`); `C1Lang` and `F2Fixes` assertions
    updated; `tests/fixtures/oldtc` (no dependencies, `lean-toolchain` 4.34.1, installed here: a
    true toolchain mismatch); `tests/engine/run.sh`: `features.symbols [external]`, the oldtc

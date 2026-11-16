@@ -4,7 +4,7 @@ Lens: behaviour and safety. Reviewed: the code of FE8, FE9, FE9b, FE10, FE11, FE
 FX2, FX3 and FX7 as it stands at main `62907642`. I changed nothing in any checkout. To run things I used the
 built copy `/Users/eric/Github/IDEIL-wt-qa` at `1e100b1b`. That head is behind `62907642`, but the files this
 track depends on are the same at both heads; the only differences are one line of `prepareInfoLay` in
-`Ideil/UI/State/Frame.lean` and one test scene in `LeanTests/R6B5aHit.lean`, and neither affects the
+`Ideil/UI/State/Frame.lean` and one test scene in `LeanTests/PixelHitPath.lean`, and neither affects the
 results below. I used a scratch home from `scripts/home-isolate.sh`, sourced under bash. Scratch files are in
 `/tmp/rev-rv-fe2-*`. Lean scratch files ran on the pinned toolchain called by full path, with `LEAN_PATH` set by
 hand (no `lake`, no elan proxy). Nothing was downloaded, and every process I started has ended.

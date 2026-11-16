@@ -49,7 +49,7 @@ parallel; the docs fingerprint cache (`docs-build.sh`) still skips an unchanged 
 | `bash scripts/api-coverage.sh` / `--strict` | PASS / PASS (allow-list empty) |
 | mutation: an undocumented public `def` in `Ideil/Project/OwnSource.lean` (enforced) | the gate FAILs (`undocumented public def … (enforced)`), and a page with its `{apiDecl}` fails the manual build (`'…zzScratch' is not documented`) |
 | mutation: a documented new public `def` | the gate FAILs (`…/OwnSource.lean differ … --update`) |
-| `ideil-gui-test` | 2996 passed, 0 failed (16 new: `LeanTests/R6D4Source.lean`) |
+| `ideil-gui-test` | 2996 passed, 0 failed (16 new: `LeanTests/OwnSourceLinks.lean`) |
 | `tests/gui/t1b.sh ownsrc` (`tests/gui/d4_source.txt`) | PASS, 13 expects |
 | `bundle-app.sh --test` | identity PASS (manifest, IDEiL, ideil-engine, ideil, manual, Info.plist, Credits.html), resources, document, argv, **source link PASS** (`tests/gui/d4_bundle_source.txt` on the bundled executable, 8 expects), worker |
 | `bash scripts/accept.sh` | see "Final run" |

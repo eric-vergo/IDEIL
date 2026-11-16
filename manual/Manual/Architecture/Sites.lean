@@ -589,17 +589,20 @@ tag := "arch-sites-tests"
 
 The server is tested on its pure parts (request heads, paths, ranges, content types) and by running
 a real server against a temporary directory, including two keys at once and a second key that must
-not stop the first ({file}`LeanTests/R6D1Help.lean`). {file}`LeanTests/ServeHardening.lean` tests
+not stop the first ({file}`LeanTests/HelpMenuDocsServer.lean`).
+{file}`LeanTests/ServeHardening.lean` tests
 who may read
 through it: the checks of `Host`, `Origin` and the token, {name}`Ideil.Project.Serve.respond` over a
 model file system (a link out of the root refused and never read), and a real server with links to
 a file and to a directory outside its root, foreign headers, missing and wrong tokens, 32 idle
-connections and a silent one. The freshness logic ({file}`LeanTests/B9Fresh.lean`) is
+connections and a silent one. The freshness logic ({file}`LeanTests/BlueprintFreshness.lean`) is
 tested on its pure parts — every case of the verdict, the stale chapters, the changed pages — and
 on projects written to a temporary directory: the fingerprint is stable and reads nothing the second
 time, each class of input changes it while unrelated files do not, only the chapter that was edited
-is stale, a site built outside IDEiL is adopted, and records survive into a new process.
-{file}`LeanTests/R6S5Resident.lean` drives a resident session through a fake `lake` that speaks its
+is stale, a site built outside IDEiL is adopted, and records survive into a new
+process.
+{file}`LeanTests/ResidentBuilds.lean` drives a resident session through a fake `lake` that speaks
+its
 protocol: requests and their `done` lines, the `prepare` hint, a failing build, a session that
 restarts itself, Cancel, and a request for another workspace. The pty suite runs the
 blueprint flows end to end on a fixture project with a fake `lake`

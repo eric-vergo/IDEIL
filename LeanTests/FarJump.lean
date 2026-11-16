@@ -212,7 +212,7 @@ def staleChecks (check : Check) : IO Unit := do
   let d : EditorDoc :=
     ({ buf := Buffer.ofLines (openedComment 3000), doc := { path := "/w/stale.lean" } } :
       EditorDoc).withLang
-  let s := V1Pixel.guiPx 1440 900 (m := { icons := true })
+  let s := PixelChromeBase.guiPx 1440 900 (m := { icons := true })
   let s := { s with docs := #[{ d with hl := { d.hl with far } }], active := 0,
                     mathPreview := State.mathPreviewDefault }
   let s := s.withChrome (some "on")

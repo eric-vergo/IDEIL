@@ -233,7 +233,7 @@ r20="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRI
 ;;
 input_picks)  # round 4 F-3: the .input prompts by mouse
 # round 4 F-3 (QA7-304): the `.input` prompts' accept rows by mouse (Lean ▸ Rename Symbol → `[Rename]`, Edit ▸ Find in
-# Files… → `[Search]`; embedded engine for the rename request; the cells are pinned by LeanTests/F3Round4.lean part 7)
+# Files… → `[Search]`; embedded engine for the rename request; the cells are pinned by LeanTests/PlaceholderMenuRegressions.lean part 7)
 r21="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off" bash scripts/gui-drive.sh tests/gui/input_picks_mouse.txt tests/fixtures/ok.lean)" && ! echo "$r21" | grep -q "^shot missing" && res="$res"$'\n'"$r21" || { echo "$r21"; echo "gui-smoke: FAIL (tests/gui/input_picks_mouse.txt)"; exit 1; }  # round 4 F-3
 ;;
 sorry_tracker)  # round 4 B5: the sorry tracker by mouse

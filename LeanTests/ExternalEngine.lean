@@ -7,7 +7,7 @@ import Ideil.Project.Engines
 import Ideil.UI.EngineBridge
 import LeanTests.Support.Check
 import LeanTests.Support.Permits
-import LeanTests.R6B3Client
+import LeanTests.EngineClient
 import LeanTests.DocumentPool
 
 /-!
@@ -186,7 +186,7 @@ while True:
 def wire (check : Check) : IO Unit := do
   let dir ← Ideil.Rt.IO.createTempDir
   try
-    let fake ← R6B3Client.writePy dir "fake-old-lean" fakeOldServerPy
+    let fake ← EngineClient.writePy dir "fake-old-lean" fakeOldServerPy
     let log := dir / "lsp.log"
     let a := dir / "A.lean"
     let b := dir / "B.lean"
@@ -200,11 +200,11 @@ def wire (check : Check) : IO Unit := do
     eng.openDoc a "def a := 1\n"
     eng.openDoc b "def b := 3\n"
     eng.closeDoc a
-    let _ ← R6B3Client.waitFor 2000 do
-      return (← R6B3Client.logLines log).contains "textDocument/didClose A.lean"
+    let _ ← EngineClient.waitFor 2000 do
+      return (← EngineClient.logLines log).contains "textDocument/didClose A.lean"
     let st ← eng.status
     eng.shutdown
-    let lines ← R6B3Client.logLines log
+    let lines ← EngineClient.logLines log
     check "external wire: a server request before `initialized` is answered after it"
       (lines.take 3 == ["initialize", "initialized", "response reg"] && st.lastError.isNone)
       s!"{lines} {st.lastError}"

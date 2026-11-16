@@ -36,7 +36,7 @@ Entry points: `Lean: Scratchpad` (palette, Blueprint menu's last group), the pan
   `disabled` set by `ideil-test` and `ideil-gui-test`, harness and `gui-drive.sh` default `off`;
   `AppJob.loadScratchHistory` on the first open, `AppJob.saveScratchHistory` after every run;
   `AppMsg.scratchHistoryLoaded/Saved`); `docs/MAC-APP.md` config-files row.
-* **Tests**: `LeanTests/B6Scratch.lean` (gui stub, 78 checks), `LeanTests/Engine.lean` (JSON round trips
+* **Tests**: `LeanTests/ScratchpadPanel.lean` (gui stub, 78 checks), `LeanTests/Engine.lean` (JSON round trips
   of `Req.evalScratch` / `Resp.scratch`, a live `evalScratch` on `Embedded.create`), `tests/pty/test_b6.py`
   (3 tests: eval / check / the file's `double` / an unknown identifier, Up, Ctrl-L, Esc, the history file
   and its re-read by a second instance; a runaway `#eval` reported after 10 s and Ctrl-R; `IDEIL_ENGINE=off`
@@ -101,7 +101,7 @@ history across a relaunch (without the `off`).
   `App.lean` (import, two job arms, `scratch.on`), `EngineBridge.lean` (tag 10, `unavailableAnswer`,
   `startNav` arms, the external branch line, the error path), `RunNav.lean` (import, answer arm),
   `IdeilGui/Menu.lean`, `IdeilGui/Loop.lean` (`shapeAt`), `lakefile.lean` (`B6Tests`), `LeanTests/Gui.lean`,
-  `LeanTests/Unit.lean` (`disabled`), `LeanTests/B1Blueprint.lean` (Blueprint menu titles),
+  `LeanTests/Unit.lean` (`disabled`), `LeanTests/BlueprintBuild.lean` (Blueprint menu titles),
   `scripts/gui-smoke.sh` (r14 before the PASS line), `scripts/gui-drive.sh` env line,
   `tests/pty/harness_py.py`. `docs/PURITY.md` unchanged (no C, no new runtime-IO hits:
   `ScratchFile` uses `Ideil.Rt.IO`).

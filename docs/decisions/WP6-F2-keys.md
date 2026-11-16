@@ -57,7 +57,7 @@ Cmd-End, the infoview's Cmd-Option-Left / Right.
 
 ## Tests
 
-`LeanTests/R6F2Keys.lean` (QA9-201, run by `ideil-gui-test`): every row the macOS app shows is typed
+`LeanTests/MacAppKeys.lean` (QA9-201, run by `ideil-gui-test`): every row the macOS app shows is typed
 as the app receives it and must reach its command without `macTextKey` taking it first; every
 terminal row still looks up; the shown labels per command; the menu key specs (Control bit) and the
 key-equivalent round trip; the legend; the behaviours in the editor, the Explorer and the find bar;

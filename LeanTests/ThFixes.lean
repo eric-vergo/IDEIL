@@ -293,7 +293,7 @@ def importCountChecks (ck : Check) : IO Unit := do
 900 it shows both modes. The picker opened on the Background seed (80 × 24) names the seed. -/
 def smallChecks (ck : Check) : IO Unit := do
   -- 640 × 420 points as the designer opens there: the list only, the preview hidden
-  let s640 := R6B5aHit.settle ((R6B5aHit.scene 640 420 #["/w/a.lean"]).setTheme .ideilDark)
+  let s640 := PixelHitPath.settle ((PixelHitPath.scene 640 420 #["/w/a.lean"]).setTheme .ideilDark)
   let (s640, cs) := ThDesigner.openD s640
   let narrow := ThPixel.feedG (ThPixel.settled s640 cs) [k 'P']
   let wide := ThPixel.feedG (ThPixel.openAt 1440 900 .ideilDark) [k 'P']
@@ -472,7 +472,7 @@ def breakdown (_ck : Check) : IO Unit := do
     -- the GUI shell's whole steps on the stub backend: the key's, then the next ones while the
     -- jobs answer (2 ms apart)
     for c in ['m', 'C', 'M', 's'] do
-      let (r, b) ← V3Chrome.pxShell w h
+      let (r, b) ← PixelChrome.pxShell w h
       let some sh ← IdeilGui.step b {} { st := s0 } | IO.println "THFIX frames: no shell"
       let mut sh := sh
       for _ in [0:3] do sh := (← IdeilGui.step b {} sh).getD sh
@@ -500,7 +500,7 @@ def shellTiming (ck : Check) : IO Unit := do
     for (c, st) in [('m', s0), ('o', afterM), ('C', s0), ('s', s0)] do
       let mut diffs : Array Float := #[]
       for _ in [0:9] do
-        let (r, b) ← V3Chrome.pxShell 2560 1440
+        let (r, b) ← PixelChrome.pxShell 2560 1440
         let some sh ← IdeilGui.step b {} { st } | continue
         let mut sh := sh
         for _ in [0:2] do sh := (← IdeilGui.step b {} sh).getD sh

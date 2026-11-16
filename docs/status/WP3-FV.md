@@ -16,7 +16,7 @@ rows updated in place in `docs/qa/BUGS.md`; real-input addendum at the end of
 
 - `lake build --wfail`: `Build completed successfully (276 jobs).`
 - `lake exe ideil-test`: `unit: 1071 passed, 0 failed`
-- `lake exe ideil-gui-test`: `gui stub: 409 passed, 0 failed` (+29: `LeanTests/FVFixes.lean`)
+- `lake exe ideil-gui-test`: `gui stub: 409 passed, 0 failed` (+29: `LeanTests/KeySequenceRegressions.lean`)
 - `lake exe ideil-engine-test`: `engine-unit: 269 passed, 0 failed` (+12: watchdog F-V rows, `sorryActionTests`)
 - `bash scripts/purity-check.sh`: `purity-check: PASS`
 - `bash scripts/home-leak-check.sh` ideil-test / ideil-gui-test: `nothing written under HOME by ./.lake/build/bin/ideil-test (exit 0)`, `… ideil-gui-test (exit 0)`

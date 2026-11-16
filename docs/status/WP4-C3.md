@@ -9,7 +9,7 @@ Branch `worktree-agent-a8e9f7c36bb4ba930` (from `7b587e8`). Decisions: `docs/dec
 | `lake build --wfail` | Build completed successfully (280 jobs). |
 | `lake build --wfail ideil-test ideil-gui-test ideil-engine-test ideil-gui` | Build completed successfully (336 jobs). |
 | `lake exe ideil-test` | unit: 1071 passed, 0 failed |
-| `lake exe ideil-gui-test` | gui stub: 452 passed, 0 failed (C3 checks in `LeanTests/C3Image.lean`) |
+| `lake exe ideil-gui-test` | gui stub: 452 passed, 0 failed (C3 checks in `LeanTests/ImageViewer.lean`) |
 | `lake exe ideil-engine-test` | engine-unit: 269 passed, 0 failed |
 | `scripts/purity-check.sh` | purity-check: PASS (`c/ideil_gui_image.c` 58, `c/ideil_gui.c` 94, `c/ideil_gui.h` 39) |
 | `home-leak-check.sh` ideil-test / ideil-gui-test / ideil-engine-test | nothing written under HOME (exit 0), all three |

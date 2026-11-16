@@ -20,7 +20,7 @@ docs in the following commit). Decision file: `docs/decisions/WP4-F3-fixes.md`. 
 | QA7-310 (P3) | not reproduced: the prompt starts at the root (folder and file arguments, menu and palette routes, pty harness); the cwd is only reached with no root and a non-text tab, or the placeholder (now untitled for `pickStartDir`); pinned |
 | QA7-311 (P3) | fixed (decision): `Supervised.evalScratch` polls the worker's RSS every 500 ms and replaces it when it grew by more than `IDEIL_SCRATCH_RSS_MB` (8192; `off`) over its RSS at the start, row `✗ scratch evaluation stopped: the worker exceeded N MB of growth (RSS M MB) and was restarted`; follow-up done: the split's other group has its own scrollbar (`ScrollPane.editor2`) |
 
-Tests: `LeanTests/F3Round4.lean` (lib `F3R4Tests`, run by `ideil-gui-test`, 7 parts, 86 checks incl.
+Tests: `LeanTests/PlaceholderMenuRegressions.lean` (lib `F3R4Tests`, run by `ideil-gui-test`, 7 parts, 86 checks incl.
 the script pins), `scratchRssCapTests` in `LeanTests/Engine.lean` (9), `tests/pty/test_f3r4.py` (4,
 real SGR mouse input), `tests/gui/input_picks_mouse.txt` (gui-smoke r21). M3's "120×12 clip" and
 "80×24 status menu" checks updated to the new behaviour; the three E3 Alt-Enter unit checks set an

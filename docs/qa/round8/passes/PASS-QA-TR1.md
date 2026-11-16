@@ -182,8 +182,8 @@ is there to prevent. Marking it or drawing it as a full blank is the owner's cal
 
 ### Fix notes and the tests that should come with them
 
-- **01**: `LeanTests/F12Round5.lean` `gui` (line 34) serves no site, so its pages (lines 47, 247:
-  `http://127.0.0.1:9/`; line 185: `https://127.0.0.1:9/nothing`) are `elsewhere`; `LeanTests/R6D4Source.lean`
+- **01**: `LeanTests/WebPageRegressions.lean` `gui` (line 34) serves no site, so its pages (lines 47, 247:
+  `http://127.0.0.1:9/`; line 185: `https://127.0.0.1:9/nothing`) are `elsewhere`; `LeanTests/OwnSourceLinks.lean`
   `state` (line 32) the same for line 47. Register the page's server (`site.url?`, `site.docsUrl?`) as the probe did.
   Test: the whole `ideil-gui-test` green; the refusal from an unregistered page stays covered by `WebLinkSource`.
 - **03**: `c/ideil_gui_webview5.m:52`: only another http(s) origin is pushed as `open`; any main-frame `mailto:`

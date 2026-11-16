@@ -5,7 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import IdeilGui.Stub
 import IdeilGui.Loop
 import LeanTests.Support
-import LeanTests.V3Chrome
+import LeanTests.PixelChrome
 
 /-!
 # Bidirectional and invisible characters are shown
@@ -92,7 +92,7 @@ def gui (check : Check) : IO Unit := do
 editor's frame carries a one-cell box decoration per marker, which the GUI strokes. -/
 def guiBoxes (check : Check) : IO Unit := do
   let text ← IO.FS.readFile fixture
-  let st := V3Chrome.guiDocs 1440 900 #[fixture.toString]
+  let st := PixelChrome.guiDocs 1440 900 #[fixture.toString]
   let st := { st with docs := st.docs.modify 0 fun d => { d with buf := Buffer.ofString text } }
   let scr := render st.prepareFrame st.cols st.rows
   let warn := (st.theme.diag .warning).fg

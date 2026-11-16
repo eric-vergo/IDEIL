@@ -28,7 +28,7 @@ the design.
   hover/completion popups, then runs `c.run`. Afterwards it does `keyEvent`'s clean-up
   (`normalizeFocus.findRefresh.ensureVisible.dropStaleAbbrev`). The find bar stays open.
 - Stub: `menuRef` feeds `pollMenu`; `buildMenu` logs `menu build N`.
-- Tests: `LeanTests/U3Menus.lean`, run by `ideil-gui-test`. Every entry has a title and an
+- Tests: `LeanTests/MacMenuBar.lean`, run by `ideil-gui-test`. Every entry has a title and an
   action and every key resolves. Also: the menu order, Quit maps to `Command.quit`, a `keySpec`
   table, the `encode` format, `.command .save` emits `Cmd.save`, a menu command closes an open
   palette (and the key reference) first, `menu build N` is logged once by `run`, a polled id

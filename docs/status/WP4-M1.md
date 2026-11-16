@@ -31,7 +31,7 @@ Decision file: `docs/decisions/WP4-M1-dialogs.md`. User doc: `docs/QA-GUI.md` (`
 - Horizontal wheel: `MouseKind.wheelLeft/wheelRight` (SGR 66/67; GUI kinds 6/7 from GLFW's x-offset,
   `c/ideil_gui_input.c` 63 lines, PURITY row updated), `State.hscrollBy` (4 columns), Shift-wheel over
   the text in the TUI; script step `mouse hwheel`.
-- Tests: `LeanTests/M1Dialogs.lean` (`M1Tests`, 93 checks: dialog geometry, every button and key of
+- Tests: `LeanTests/DialogsMouse.lean` (`M1Tests`, 93 checks: dialog geometry, every button and key of
   the four flows, `run`/`deletePath` arms, TUI frame / GUI deco box, key reference, completion, hover,
   find bar buttons incl. a narrow bar, drag auto-scroll, horizontal wheel decoders + reducer + script,
   stub pointer/deco, the script's pinned cells); `LeanTests/Unit.lean` prompt block → dialog checks,
@@ -68,7 +68,7 @@ Decision file: `docs/decisions/WP4-M1-dialogs.md`. User doc: `docs/QA-GUI.md` (`
 
 - `lake build --wfail`: Build completed successfully (344 jobs)
 - `lake exe ideil-test`: unit: 1073 passed, 0 failed
-- `lake exe ideil-gui-test`: gui stub: 1154 passed, 0 failed (M1: 93 checks in `LeanTests/M1Dialogs.lean`)
+- `lake exe ideil-gui-test`: gui stub: 1154 passed, 0 failed (M1: 93 checks in `LeanTests/DialogsMouse.lean`)
 - `lake exe ideil-engine-test`: engine-unit: 283 passed, 0 failed
 - `bash scripts/purity-check.sh`: purity-check: PASS (`c/ideil_gui_input.c` 63 lines)
 - `home-leak-check.sh` ideil-test / ideil-gui-test / ideil-engine-test: nothing written under HOME (exit 0) ×3

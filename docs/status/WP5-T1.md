@@ -13,7 +13,7 @@ Opus agent, 2026-11-09/10, worktree `/Users/eric/Github/IDEIL-wt-t1` (branch `wt
   nonexistent tests, cell format); `--suggest` (heuristic bootstrap), `--missing`. Stage
   `feature-coverage` in `scripts/qa.sh`.
 - `docs/FEATURES.md`: the matrix (see the counts below).
-- Gap tests (`LeanTests/T1Coverage.lean`, run by `ideil-gui-test`; `tests/scenarios/T1_*.txt`).
+- Gap tests (`LeanTests/FeatureGaps.lean`, run by `ideil-gui-test`; `tests/scenarios/T1_*.txt`).
 - Bug filed: T5-01 (theme.conf with a UTF-8 BOM loses line 1; pinned as an expected failure).
 
 ## Counts

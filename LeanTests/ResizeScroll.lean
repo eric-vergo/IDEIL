@@ -3,7 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.FrameTrace
-import LeanTests.V3Chrome
+import LeanTests.PixelChrome
 import LeanTests.Support
 
 /-!
@@ -52,7 +52,7 @@ def wideText : String :=
 /-- The pixel-chrome state at `w × h` points (1 pixel a point) with `text`, the caret at
 (`line`, `col`) and scrolled to it. -/
 def wide (w h : Nat) (line col : Nat) (text : String := wideText) : State :=
-  let s := V3Chrome.guiDocs w h #["/w/wide.lean"] (dpi := 100)
+  let s := PixelChrome.guiDocs w h #["/w/wide.lean"] (dpi := 100)
   let s := s.setBuf ((Buffer.ofString text).setCursor ⟨line, col⟩)
   s.ensureVisible
 
@@ -155,7 +155,7 @@ def runOne (check : Check) : IO Unit := do
 def runMore (check : Check) : IO Unit := do
   let short := String.intercalate "\n" ((List.range 50).map fun i => s!"short line {i}") ++ "\n"
   -- 4. both groups
-  let g := V3Chrome.guiDocs 1500 900 #["/w/a.lean", "/w/b.lean"] (dpi := 100)
+  let g := PixelChrome.guiDocs 1500 900 #["/w/a.lean", "/w/b.lean"] (dpi := 100)
   let g := (g.setBuf ((Buffer.ofString wideText).setCursor ⟨0, 120⟩)).ensureVisible
   let g := (g.splitEditor).1
   let g := (g.setBuf ((Buffer.ofString wideText).setCursor ⟨0, 120⟩)).ensureVisible
@@ -215,7 +215,7 @@ def bigText : String :=
 /-- A 5000-line tab at `w × h` points with pixel chrome (`px`) or in cells (100 × 30), the caret
 at `line`, the view scrolled to it, then `n` wheel notches down over the text. -/
 def wheeled (px : Bool) (line n : Nat) : State := Id.run do
-  let s := V3Chrome.guiDocs 1440 900 #["/w/big.lean"] (dpi := 100)
+  let s := PixelChrome.guiDocs 1440 900 #["/w/big.lean"] (dpi := 100)
   let s := if px then s else { s with pxGeom := none, cols := 100, rows := 30 }
   let mut s := (s.setBuf ((Buffer.ofString bigText).setCursor ⟨line, 0⟩)).ensureVisible
   let t := (layout s).text

@@ -14,7 +14,7 @@ Decision file: `docs/decisions/WP4-W5-theme-mouse.md`. User doc: `docs/THEMES.md
   `infoSlotAt`, `slotAtSample` (re-derivation); sample press / double press; `clickable` for rows,
   sample cells and controls (`shapeAt` uses it: no Loop change).
 - `Ideil/UI/ThemeSpec.lean`: `ThemeSlot.ofToken` (exhaustive, no wildcard).
-- Tests: `LeanTests/W5ThemeMouse.lean` (`W5Tests`), `tests/scenarios/86_theme_mouse.txt`,
+- Tests: `LeanTests/ThemeDesignerMouse.lean` (`W5Tests`), `tests/scenarios/86_theme_mouse.txt`,
   `tests/gui/theme_mouse.txt` (+ `r9` in `scripts/gui-smoke.sh`).
 - `scripts/mac-drive.sh wheel` (JXA scroll events) for real-input QA.
 - Hot spots: `lakefile.lean` (one lib), `LeanTests/Gui.lean` (import + run line), `gui-smoke.sh`
@@ -24,7 +24,7 @@ Decision file: `docs/decisions/WP4-W5-theme-mouse.md`. User doc: `docs/THEMES.md
 
 - `lake build --wfail`: Build completed successfully (326 jobs)
 - `lake exe ideil-test`: unit: 1071 passed, 0 failed
-- `lake exe ideil-gui-test`: gui stub: 843 passed, 0 failed (W5: about 60 checks in `LeanTests/W5ThemeMouse.lean`)
+- `lake exe ideil-gui-test`: gui stub: 843 passed, 0 failed (W5: about 60 checks in `LeanTests/ThemeDesignerMouse.lean`)
 - `lake exe ideil-engine-test`: engine-unit: 269 passed, 0 failed
 - `bash scripts/purity-check.sh`: PASS
 - `home-leak-check.sh` ideil-test / ideil-gui-test / ideil-engine-test: nothing written under HOME (exit 0)

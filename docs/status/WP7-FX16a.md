@@ -105,5 +105,5 @@ Decision: `docs/decisions/WP7-FX16a-small-trust-web.md`.
   (B5 mailto checks), `tests/gui/t1b.sh mailto`; "the quit names the Scratchpad's input when no copy keeps
   it" — `LeanTests/UnsavedWork.lean` (quit checks), `tests/gui/tr15_hotexit_nocopy.txt`; "the web queue's
   flood cannot push out a press and a jump" — `tests/gui/t1b_web_gate.txt` (flood step),
-  `LeanTests/T1bHarness.lean`.
+  `LeanTests/GuiScriptHarness.lean`.
 - Screenshots: none stale (the golden `v3_6_find` is a test reference, re-baselined).

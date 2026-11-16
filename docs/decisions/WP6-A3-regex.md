@@ -10,7 +10,7 @@ limits in the UI core, and shelling out per keystroke is not an option), so one 
 - **Pike VM over a Thompson NFA, no backtracking.** Every line is scanned once per live NFA state:
   `O(line length × pattern size)` for any pattern, so the patterns that hang backtracking engines
   (`(a*)*b`, `(a|aa)*b`, `(a+)+b` on 10 000 `a`s) finish in a few milliseconds
-  (`LeanTests/R6A3Regex.lean` checks each < 50 ms). Threads are kept in priority order, which gives
+  (`LeanTests/RegexEngine.lean` checks each < 50 ms). Threads are kept in priority order, which gives
   leftmost-first (JavaScript / Perl) results, greedy and lazy quantifiers, and capture groups for
   `$1`. Backreferences and lookaround need backtracking or more machinery, so they are refused with
   an error rather than half supported.

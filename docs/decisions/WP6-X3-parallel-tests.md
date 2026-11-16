@@ -66,7 +66,7 @@ no shot name repeats across `tests/gui/*.txt`). What was shared, and how it is s
 | golden.sh's fixed folder `/tmp/ideil-golden` (its name is on screen) | `/tmp/ideil-golden.<checkout>.<n>/ideil-golden`: the visible names unchanged (all 9 goldens 0 px) |
 | the system pasteboard | private per background instance |
 | the frontmost app / key window | never taken |
-| `/tmp/ideil-c4-saveall` (`LeanTests/C4Split.lean`) and `/tmp/ideil-fv-embedded-guard.lean` (`LeanTests/Engine.lean`) | per-run names (two concurrent `ideil-gui-test` / `ideil-engine-test` processes failed each other: `FAIL: Save All writes both groups' tabs (C4)`, `uncaught exception: no such file …`) — also true of two agents' `qa.sh` before X3 |
+| `/tmp/ideil-c4-saveall` (`LeanTests/SplitEditor.lean`) and `/tmp/ideil-fv-embedded-guard.lean` (`LeanTests/Engine.lean`) | per-run names (two concurrent `ideil-gui-test` / `ideil-engine-test` processes failed each other: `FAIL: Save All writes both groups' tabs (C4)`, `uncaught exception: no such file …`) — also true of two agents' `qa.sh` before X3 |
 | `.lake/engine-test-out/diff.tmp` | one per lane |
 | `/tmp/ideil-preflight-mathlib` (mathlib-check adds files and builds) | mathlib-check under `/tmp/ideil-mathlib.lock` |
 | the in-process blueprint / docs servers | already per root (`Serve.preferredPort` hashes the root, a taken port falls back to a free one); every flow's root is a fresh temp dir |

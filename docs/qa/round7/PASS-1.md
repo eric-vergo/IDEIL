@@ -154,7 +154,7 @@ Decides `mathPreview` default: not yet — blocked by QA9-101 (P2)
 ## Fixes (F-1)
 
 Package F-1 (branch `wt-f1`, `docs/status/WP6-F1.md`) fixed every row; the tests are in
-`LeanTests/R6F1Fixes.lean` (run by `ideil-gui-test`) unless named otherwise; real-input checks under the
+`LeanTests/MathTypingRegressions.lean` (run by `ideil-gui-test`) unless named otherwise; real-input checks under the
 guards, captures in `docs/qa/round7/f1/`. With QA9-101 fixed, `mathPreview` is **on by default** (GUI
 and TUI; `docs/decisions/WP6-F1-math-default.md`).
 

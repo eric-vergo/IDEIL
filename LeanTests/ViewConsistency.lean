@@ -60,7 +60,7 @@ def panelShrink (check : Check) : IO Unit := do
   let s1 := PaneScroll.wheel s0 x (b.y + 30)
   check "view consistency problems: a notch leaves a view part of a row down"
     ((PxPanelList.view? s1).any fun (_, sub) => sub > 0) s!"{PxPanelList.view? s1}"
-  let s2 := R6B5aHit.settle (s1.modifyDoc fun d => { d with diagnostics := diagsOf 3 })
+  let s2 := PixelHitPath.settle (s1.modifyDoc fun d => { d with diagnostics := diagsOf 3 })
   let ops := PxPanel.problemOps s2 p
   check "view consistency problems: shrunk to 3, the first row is drawn whole at the body's top"
     (PxPanelList.viewSub s2 == 0 && PxPanelList.problemStart s2 (b.h / VsM.rowH) == 0 &&
@@ -75,7 +75,7 @@ def panelShrink (check : Check) : IO Unit := do
     bad.isEmpty s!"{bad}"
   -- scrolled to the end, the list shrinks by ten: drawn at the deepest position, no empty strip
   let s4 := PaneScroll.wheels s0 x (b.y + 30) 40
-  let s5 := R6B5aHit.settle (s4.modifyDoc fun d => { d with diagnostics := diagsOf 70 })
+  let s5 := PixelHitPath.settle (s4.modifyDoc fun d => { d with diagnostics := diagsOf 70 })
   let (mx, mxSub) := RowScroll.maxOf (fun _ => VsM.rowH) 70 b.h
   check "view consistency problems: at the end, 80 shrunk to 70: the last row at the bottom"
     (PxPanelList.view? s5 == some (mx, mxSub) && s5.panel.probScroll == mx)
@@ -86,7 +86,7 @@ def panelShrink (check : Check) : IO Unit := do
   for q in ["v299 ", "v1"] do
     let id := t1.search.nextId
     let (t2, _) := t1.startSearch q
-    let t3 := R6B5aHit.settle (update t2 (.app (.searchDone id #[] false))).1
+    let t3 := PixelHitPath.settle (update t2 (.app (.searchDone id #[] false))).1
     let ds := PxPanelList.drows t3
     let ops := PxPanelList.ops t3
     check s!"view consistency search: a new search ({q}) is drawn from its first row, whole"
@@ -95,9 +95,9 @@ def panelShrink (check : Check) : IO Unit := do
       s!"{ds.size} rows, view {PxPanelList.view? t3}, first text {firstText ops}"
   -- References: a scrolled list answered again is shown from its top
   let refs := (Array.range 40).map fun i => ((System.FilePath.mk "/w/a.lean"), (⟨i, 0⟩ : Pos), "r")
-  let r0 := R6B5aHit.settle { t0 with panel := t0.panel.setReferences refs }
+  let r0 := PixelHitPath.settle { t0 with panel := t0.panel.setReferences refs }
   let r1 := PaneScroll.wheels r0 x (b.y + 30) 2
-  let r2 := R6B5aHit.settle { r1 with panel := r1.panel.setReferences (refs.extract 0 30) }
+  let r2 := PixelHitPath.settle { r1 with panel := r1.panel.setReferences (refs.extract 0 30) }
   check "view consistency references: answered again, the list is shown from its top"
     ((PxPanelList.view? r1).isSome && PxPanelList.viewSub r2 == 0 &&
       PxPanelList.windowStart r2 (b.h / VsM.rowH) (PxPanelList.drows r2) == 0)
@@ -234,7 +234,7 @@ where
 def batch (s : State) (now : Nat) (es : List Event) : State :=
   let s := (update s (.tick now)).1
   let s := es.foldl (fun s e => (update s e).1) s
-  R6B5aHit.settle s.afterEvents.1
+  PixelHitPath.settle s.afterEvents.1
 
 /-- The editor tile's rectangle in points. -/
 def edRect (s : State) : Option PxRect :=
@@ -248,7 +248,7 @@ def complOpen (smooth : Bool) : State :=
   let items : Array UICompletionItem := (Array.range 60).map fun i =>
     { label := s!"w{if i < 10 then "0" else ""}{i}", kind := "function" }
   let s := match CompletionState.make items ⟨5, 0⟩ s.buf with
-    | some c => R6B5aHit.settle { s with completion? := some c }
+    | some c => PixelHitPath.settle { s with completion? := some c }
     | none => s
   SmoothScrollTests.tick { s with smoothScroll := smooth } 1000
 
@@ -296,7 +296,7 @@ def easeOwnership (check : Check) : IO Unit := do
     cbad.isEmpty s!"{cbad}"
   -- a notch over the completion list, one frame, Escape: the editor under it does not move
   let e1 := SmoothScrollTests.tick (PaneScroll.wheel c0 (sg.box.x + 60) (sg.box.y + 40)) 1008
-  let e2 := R6B5aHit.settle (update e1 (.key .esc {})).1
+  let e2 := PixelHitPath.settle (update e1 (.key .esc {})).1
   let (e3, ps) := SmoothScrollTests.ticks e2 (SmoothScrollTests.frames 1010 16)
     SmoothScrollTests.edPos
   check "view consistency ease: a list closed during its ease scrolls nothing under it"
@@ -305,10 +305,10 @@ def easeOwnership (check : Check) : IO Unit := do
     s!"editor {SmoothScrollTests.edPos e2} pt, then {ps}"
   -- Page Down on tab a, a press on tab b 40 ms in: tab a is left at the ease's target
   let txt := "\n".intercalate ((List.range 300).map fun i => s!"def v{i} : Nat := {i}")
-  let t0 := R6B5aHit.scene 1440 900 #["/w/a.lean", "/w/b.lean"] (text := txt)
+  let t0 := PixelHitPath.scene 1440 900 #["/w/a.lean", "/w/b.lean"] (text := txt)
   let t0 := SmoothScrollTests.tick { t0 with smoothScroll := true, active := 0 } 1000
   let off := posOf (update { t0 with smoothScroll := false } (.key .pageDown {})).1 "/w/a.lean"
-  let k := R6B5aHit.runE t0 [.key .pageDown {}]
+  let k := PixelHitPath.runE t0 [.key .pageDown {}]
   let k := SmoothScrollTests.tick (SmoothScrollTests.tick k 1020) 1040
   let mid := posOf k "/w/a.lean"
   match (PxTargets.find? k "tab:b.lean").map (·.centre) with
@@ -324,10 +324,10 @@ def easeOwnership (check : Check) : IO Unit := do
         posOf k3 "/w/a.lean" == off && !k3.smooth.active)
       s!"mid-ease {mid}, after the switch {posOf k3 "/w/a.lean"}, target {off}"
   -- a middle-click closing a tab before the active one: the ease goes on on its document
-  let m0 := R6B5aHit.scene 1440 900 #["/w/z.lean", "/w/a.lean"] (text := txt)
+  let m0 := PixelHitPath.scene 1440 900 #["/w/z.lean", "/w/a.lean"] (text := txt)
   let m0 := SmoothScrollTests.tick { m0 with smoothScroll := true, active := 1 } 1000
   let offM := posOf (update { m0 with smoothScroll := false } (.key .pageDown {})).1 "/w/a.lean"
-  let m1 := SmoothScrollTests.tick (R6B5aHit.runE m0 [.key .pageDown {}]) 1030
+  let m1 := SmoothScrollTests.tick (PixelHitPath.runE m0 [.key .pageDown {}]) 1030
   match (PxTargets.find? m1 "tab:z.lean").map (·.centre) with
   | none => check "view consistency ease: tab z's target" false ""
   | some (zx, zy) =>
@@ -354,7 +354,7 @@ def zoomOut (check : Check) : IO Unit := do
                       completion? := c1 }
   -- the shell's new cell, then the resize it posts, then the frame
   let s2 := { s1 with pxGeom := some { g with cellH := 1500 } }
-  let s3 := R6B5aHit.settle (update s2 (.resize s2.cols s2.rows)).1
+  let s3 := PixelHitPath.settle (update s2 (.resize s2.cols s2.rows)).1
   let rh := s3.rowHund
   let i := s3.cur.info
   let dy := ((layout s3).px.bind fun p => (p.tiles.find? (·.name == "editor")).map (·.dy)).getD 0
@@ -432,9 +432,9 @@ def codeText (n : Nat) (last : String) : String :=
 /-- A background tab reloaded from the disk: compared once. -/
 def reloadedBackground (check : Check) : IO Unit := do
   for n in [2000, 200000] do
-    let s := R6B5aHit.scene 1440 900 #["/w/a.lean", "/w/b.lean"] (text := codeText n "-- end")
+    let s := PixelHitPath.scene 1440 900 #["/w/a.lean", "/w/b.lean"] (text := codeText n "-- end")
     -- b shown once (its caches made), then a shown again
-    let s := R6B5aHit.settle { (R6B5aHit.settle { s with active := 1 }) with active := 0 }
+    let s := PixelHitPath.settle { (PixelHitPath.settle { s with active := 1 }) with active := 0 }
     -- b reloaded: the same number of lines as new strings, the last changed to hold U+200B
     let buf := Buffer.ofString (codeText n "-- \u200B changed")
     let s1 := { s with docs := s.docs.modify 1 fun d => RunDisk.reloadDoc d d.doc buf }
@@ -480,7 +480,7 @@ def pointPass (check : Check) : IO Unit := do
     (t1.listCollapsed.size == 1 && t0.listCollapsed.isEmpty) s!"{t1.listCollapsed}"
   -- the tab strip's thumb (30 tabs overflow the strip): pressed and dragged right
   let many := (Array.range 30).map fun i => s!"/w/file{i}.lean"
-  let d0 := R6B5aHit.scene 1440 900 many
+  let d0 := PixelHitPath.scene 1440 900 many
   match (PxTabs.strips d0).findSome? fun st => (PxTabs.scrollThumb st).map (st, ·) with
   | none => check "view consistency point pass: the strip overflows" false ""
   | some (st, tx, w) =>
@@ -495,7 +495,7 @@ def pointPass (check : Check) : IO Unit := do
       ((d1.tabScrollPx?.map (·.1)).any (· > 0) && d1.tabThumbDrag?.isNone)
       s!"{d1.tabScrollPx?} {d0.tabScrollPx?}"
   -- a toast's close button
-  let m0 := R6B5aHit.settle { PaneScroll.base with message := "Saved a.lean" }
+  let m0 := PixelHitPath.settle { PaneScroll.base with message := "Saved a.lean" }
   match (PxDialog.toasts m0).find? (·.2.2.2.isNone) with
   | none => check "view consistency point pass: the toast is shown" false ""
   | some (box, _, _, _) =>

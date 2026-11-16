@@ -2,8 +2,8 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import LeanTests.R6B5aHit
-import LeanTests.V5Polish
+import LeanTests.PixelHitPath
+import LeanTests.ChromePolish
 import LeanTests.Support
 import IdeilGui.FrameTrace
 
@@ -36,7 +36,7 @@ open LeanTests.Support (Check)
 
 /-- The scene: one Lean tab of three hundred lines, 1440 × 900 points, 18 point cells. -/
 def base : State :=
-  R6B5aHit.scene 1440 900 #["/w/a.lean"]
+  PixelHitPath.scene 1440 900 #["/w/a.lean"]
     (text := "\n".intercalate ((List.range 300).map fun i => s!"def v{i} : Nat := {i}"))
 
 /-- A mouse event of `kind` at window point (`x`, `y`), as the GUI shell hands it to the reducer
@@ -50,7 +50,7 @@ def at_ (s : State) (kind : MouseKind) (x y : Nat) (amount : Nat := 0) : Mouse :
 the shell's point pass (`pxPass`, the step the shell runs) and the reducer, settled. -/
 def wheel (s : State) (x y : Nat) (amount : Nat := 0) : State :=
   let (s, ms, _) := pxPass s #[at_ s .wheelDown x y amount]
-  R6B5aHit.settle (ms.foldl (fun s m => (update s (.mouse m)).1) s)
+  PixelHitPath.settle (ms.foldl (fun s m => (update s (.mouse m)).1) s)
 
 /-- `s` after `n` wheel events. -/
 def wheels (s : State) (x y n : Nat) (amount : Nat := 0) : State :=
@@ -58,7 +58,7 @@ def wheels (s : State) (x y n : Nat) (amount : Nat := 0) : State :=
 
 /-- `s` after a left press at (`x`, `y`), settled. -/
 def press (s : State) (x y : Nat) : State :=
-  R6B5aHit.settle (update s (.mouse (at_ s .press x y))).1
+  PixelHitPath.settle (update s (.mouse (at_ s .press x y))).1
 
 /-- The drawn rows a press is tried on at offset `k` of rows `h` high, of `n` whole rows and the
 two after them (shown in part where the view reaches them: `heights` gives none elsewhere): all at
@@ -90,7 +90,7 @@ def pickOf (s : State) : Option QuickPickState :=
 
 /-- The quick pick (the command palette's rows). -/
 def pick (check : Check) : IO Unit := do
-  let s0 := R6B5aHit.run1 base .palette
+  let s0 := PixelHitPath.run1 base .palette
   let some G := PxPick.geo? s0 | check "pane scroll pick: geometry" false ""; return
   let (x, y) := (G.list.x + 40, G.list.y + 30)
   let pos (s : State) : Nat := ((pickOf s).map fun q => q.scroll * 22 + q.scrollSub).getD 0
@@ -100,13 +100,13 @@ def pick (check : Check) : IO Unit := do
   check "pane scroll pick: a hundred 0.1-step precise deltas are 125 points"
     (pos (wheels s0 x y 100 10) == 125) s!"{pos (wheels s0 x y 100 10)}"
   -- a key brings whole rows back
-  let s2 := R6B5aHit.runE s1 [.key .down {}]
+  let s2 := PixelHitPath.runE s1 [.key .down {}]
   check "pane scroll pick: a key shows whole rows" ((pickOf s2).any (·.scrollSub == 0)) ""
   let mut bad : Array String := #[]
   let mut presses := 0
   for k in [0:22] do
     let q := { G.q with scroll := 3, scrollSub := k }
-    let s := R6B5aHit.settle { s0 with overlay := some (.quickPick q) }
+    let s := PixelHitPath.settle { s0 with overlay := some (.quickPick q) }
     let some G := PxPick.geo? s | bad := bad.push s!"{k}: no geometry"; continue
     for r in rowsAt k 22 G.g.nRows do
       for yy in heights G.list.y G.list.h 22 k r do
@@ -126,7 +126,7 @@ def treeScene : State :=
     root := "/w", cwd := "/w", scroll := 0,
     rootNode := { name := "w", path := "/w", isDir := true, expanded := true,
                   children := some files } }
-  R6B5aHit.settle { base with tree := t }
+  PixelHitPath.settle { base with tree := t }
 
 /-- The Explorer tree. -/
 def tree (check : Check) : IO Unit := do
@@ -155,7 +155,7 @@ def tree (check : Check) : IO Unit := do
     (tail > 0 && tail < 22) s!"{tail}"
   let mut atRest := 0
   for k in [0:22] do
-    let s := R6B5aHit.settle { s0 with tree := { s0.tree with scroll := 3, scrollSub := k } }
+    let s := PixelHitPath.settle { s0 with tree := { s0.tree with scroll := 3, scrollSub := k } }
     let tc := PxSide.treeRect p (PxSide.headerFlags s l) n tail
     for r in rowsAt k 22 n do
       for yy in heights tc.y tc.h 22 k r do
@@ -179,7 +179,7 @@ def tree (check : Check) : IO Unit := do
     (pos sEnd + view == total) s!"{pos sEnd} + {view} vs {total}"
   -- the slider follows the part of a row
   let at3 (k : Nat) : State :=
-    R6B5aHit.settle { s0 with tree := { s0.tree with scroll := 3, scrollSub := k } }
+    PixelHitPath.settle { s0 with tree := { s0.tree with scroll := 3, scrollSub := k } }
   let thumb (k : Nat) : Option Nat :=
     ((PxScroll.sliders (at3 k)).find? (·.pane == .tree)).map (·.thumb.y)
   let ts := (List.range 22).map thumb
@@ -198,7 +198,7 @@ def panelScene (tab : PanelTab) : State :=
   let s := base.modifyDoc fun d => { d with diagnostics := diags }
   let s := { s with build := { s.build with visible := true },
                     panel := { s.panel with tab, search := { s.panel.search with hits } } }
-  R6B5aHit.settle s
+  PixelHitPath.settle s
 
 /-- The panel's Problems and Search lists. -/
 def panel (check : Check) : IO Unit := do
@@ -219,7 +219,7 @@ def panel (check : Check) : IO Unit := do
     let mut bad : Array String := #[]
     let mut presses := 0
     for k in [0:22] do
-      let s := R6B5aHit.settle { s0 with panel := s0.panelWheelPt (Int.ofNat (5 * 22 + k)) n }
+      let s := PixelHitPath.settle { s0 with panel := s0.panelWheelPt (Int.ofNat (5 * 22 + k)) n }
       for r in rowsAt k 22 n do
         let want := if tab == .problems then some (5 + r) else ds[5 + r]?.bind (·.item?)
         for yy in heights b.y b.h 22 k r do
@@ -242,7 +242,7 @@ def infoScene : State :=
   let diags := (Array.range 60).map fun i =>
     ({ start := ⟨0, 0⟩, stop := ⟨0, 3⟩, severity := .warning, message := s!"message {i}" } :
       Diag)
-  R6B5aHit.run1 (base.modifyDoc fun d => { d with diagnostics := diags }) .toggleInfoview
+  PixelHitPath.run1 (base.modifyDoc fun d => { d with diagnostics := diags }) .toggleInfoview
 
 /-- The infoview. -/
 def infoview (check : Check) : IO Unit := do
@@ -268,7 +268,7 @@ def infoview (check : Check) : IO Unit := do
   for k in [0:18] do
     let s := s0.setInfo (s0.infoState.scrollByPt s0.infoWidth s0.infoBodyRows 1800
       (Int.ofNat (2 * 18 + k)))
-    let s := R6B5aHit.settle s
+    let s := PixelHitPath.settle s
     for row in rowsAt k 18 h do
       for yy in heights r.y r.h 18 k row do
         let s' := press s x yy
@@ -290,7 +290,7 @@ def infoview (check : Check) : IO Unit := do
   check "pane scroll infoview: a goals update keeps the position in points, the part of a row too"
     (pos sMid % 1800 > 0 && pos sUp == pos sMid) s!"{pos sMid} → {pos sUp}"
   let thumb (k : Nat) : Option Nat :=
-    ((PxScroll.sliders (R6B5aHit.settle (s0.setInfo
+    ((PxScroll.sliders (PixelHitPath.settle (s0.setInfo
       (s0.infoState.scrollByPt s0.infoWidth s0.infoBodyRows 1800 (Int.ofNat (36 + k))))))).find?
         (·.pane == .infoview) |>.map (·.thumb.y)
   let ts := (List.range 18).map thumb
@@ -302,7 +302,7 @@ def hover (check : Check) : IO Unit := do
   let doc := "\n\n".intercalate ((List.range 30).map fun i =>
     s!"Paragraph {i} of the docstring, long enough to take a row of the box.")
   let h := Hover.ofAnswer { signature := "double (n : Nat) : Nat", doc } ⟨0, 4⟩
-  let s0 := R6B5aHit.settle { base with hover? := some h }
+  let s0 := PixelHitPath.settle { base with hover? := some h }
   let some hg := PxHover.hoverGeo? s0 | check "pane scroll hover: geometry" false ""; return
   let (x, y) := hg.box.centre
   let s1 := wheel s0 x y
@@ -313,20 +313,20 @@ def hover (check : Check) : IO Unit := do
   let mx := hg.flow.y - min hg.flow.y hg.view.h
   check "pane scroll hover: the contents stop at their end"
     (s2.hover?.any (·.scrollPt == mx) && off s2 == mx) s!"{off s2} {mx}"
-  let s3 := R6B5aHit.settle (update s2 (.mouse (at_ s2 .wheelUp x y))).1
+  let s3 := PixelHitPath.settle (update s2 (.mouse (at_ s2 .wheelUp x y))).1
   check "pane scroll hover: back up from the end at once" (off s3 == mx - 50) s!"{off s3}"
 
 /-- A diff tab of two hundred rows. -/
 def diffScene : State :=
   let ls := (Array.range 200).map fun i => s!"line {i}"
   let dd := DiffData.make "a" "b" ls (ls.set! 7 "changed")
-  R6B5aHit.settle (base.modifyDoc fun d =>
-    { d with kind := .diff dd, buf := Buffer.ofString ("\n".intercalate ls.toList) })
+  PixelHitPath.settle (base.modifyDoc fun d =>
+        { d with kind := .diff dd, buf := Buffer.ofString ("\n".intercalate ls.toList) })
 
 /-- A Markdown preview of a list of two hundred items (a row each). -/
 def mdScene : State :=
   let txt := "\n".intercalate ((List.range 200).map fun i => s!"- plain line {i}")
-  R6B5aHit.run1 (R6B5aHit.scene 1440 900 #["/w/b.md"] (text := txt)) .mdPreview
+  PixelHitPath.run1 (PixelHitPath.scene 1440 900 #["/w/b.md"] (text := txt)) .mdPreview
 
 /-- The diff and Markdown preview tabs. -/
 def tabs (check : Check) : IO Unit := do
@@ -351,7 +351,7 @@ def tabs (check : Check) : IO Unit := do
     let mut bad : Array String := #[]
     let mut presses := 0
     for k in [0:18] do
-      let s := R6B5aHit.settle (s0.scrollByPt (Int.ofNat (18 * 3 + k)))
+      let s := PixelHitPath.settle (s0.scrollByPt (Int.ofNat (18 * 3 + k)))
       for c in rowsAt k 18 (h - fixed) do
         let row := c + fixed
         let top := r.y + fixed * 18
@@ -366,7 +366,7 @@ def tabs (check : Check) : IO Unit := do
 /-- The Welcome page with thirty recent files. -/
 def welcomeScene : State :=
   let s := { base with recent := (Array.range 30).map fun i => s!"/w/r{i}.lean" }
-  R6B5aHit.run1 s .showWelcome
+  PixelHitPath.run1 s .showWelcome
 
 /-- The Welcome page. -/
 def welcome (check : Check) : IO Unit := do
@@ -432,7 +432,7 @@ def complScene : State :=
   let items : Array UICompletionItem := (Array.range 60).map fun i =>
     { label := s!"w{if i < 10 then "0" else ""}{i}", kind := "function" }
   match CompletionState.make items ⟨0, 0⟩ s.buf with
-  | some c => R6B5aHit.settle { s with completion? := some c }
+  | some c => PixelHitPath.settle { s with completion? := some c }
   | none => s
 
 /-- `s` after the wheel events of `amounts` (hundredths of a step), `per` of them in each pass of
@@ -444,7 +444,7 @@ def swipe (s : State) (x y : Nat) (amounts : List Nat) (per : Nat) : State := Id
     let now := rest.take per
     rest := rest.drop per
     let (s', ms, _) := pxPass s (now.toArray.map fun a => at_ s .wheelDown x y a)
-    s := R6B5aHit.settle (ms.foldl (fun s m => (update s (.mouse m)).1) s')
+    s := PixelHitPath.settle (ms.foldl (fun s m => (update s (.mouse m)).1) s')
   return s
 
 /-- A recorded trackpad swipe with its momentum tail (hundredths of a step), as FE12's. -/
@@ -482,7 +482,7 @@ def completion (check : Check) : IO Unit := do
   let mut bad : Array String := #[]
   let mut presses := 0
   for k in [0:ih] do
-    let s := R6B5aHit.settle { s0 with completion? := s0.completion?.map fun c =>
+    let s := PixelHitPath.settle { s0 with completion? := s0.completion?.map fun c =>
       { c with scroll := 3, scrollSub := k } }
     for r in rowsAt k ih sg.rows do
       for yy in heights (sg.box.y + 1) (sg.rows * ih) ih k r do

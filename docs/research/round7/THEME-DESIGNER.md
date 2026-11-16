@@ -928,7 +928,7 @@ On the Check page the preview shows the scene of the selected failure.
 - **Rules.** Built from the `State` record defaults (`State/Record.lean:161-449`), plain fields,
   `Buffer.ofString`, `FileTree.setChildren`, `Vt.feed`, and the pure reducer for find and menus. `nowMs := 0`,
   `hoverPt := none`, no fades, a steady caret, a fixed sidebar width and panel height, no images, maths or web
-  views. The builders come from `LeanTests/Support/Fixtures.lean:22-30` and `LeanTests/R6B5aHit.lean:45-60`
+  views. The builders come from `LeanTests/Support/Fixtures.lean:22-30` and `LeanTests/PixelHitPath.lean:45-60`
   (as FE9 leaves them: `PxFrame.gridFor` in place of `fitGrid`) into the product; the tests keep their own
   copies until a later cleanup.
 - **Minimum sizes** are measured by TH13 under the app's own layout rules (FE9's) and written into each
@@ -1022,7 +1022,7 @@ keystroke frame measured the same way (1440 × 900, typing in the editor) is 1.1
   (`IdeilGui/Loop.lean:428`), so the painters only read.
 - A hover over the preview changes only the probe line and outline ops, but the op store is re-sent whenever the
   op array differs (`Render.lean:116`), so both views' ops are re-sent; measured by TH15.
-- **Gates.** A compiled unit timing test (style of `LeanTests/R6M1Math.lean:390`) for the colour-edit row
+- **Gates.** A compiled unit timing test (style of `LeanTests/MathPreviewModel.lean:390`) for the colour-edit row
   (visible scene and the all-scene re-score from provenance), the reach row and the visible-probe row. It holds
   `/tmp/ideil-timing.lock` around each measured stretch and records the 1-minute load beside each figure. Above
   load 33 (the highest load at which every p95 held) it retries once; if the load is still above 33 the check
@@ -1070,7 +1070,7 @@ test that does fail before.
   temporary `Box` until TH14 moves it), `Ideil/UI/Scene.lean` (`Scene`, `all`, `refSize`, `themed`, region
   tables) and one module per scene under `Ideil/UI/Scene/` (section 4.1).
 - Build every scene from the `State` record defaults, never from the user's state. Move the pure builders in
-  `LeanTests/Support/Fixtures.lean:22-30` and `LeanTests/R6B5aHit.lean:45-60` (settle, `scene`), as FE9 leaves
+  `LeanTests/Support/Fixtures.lean:22-30` and `LeanTests/PixelHitPath.lean:45-60` (settle, `scene`), as FE9 leaves
   them, into `Ideil/UI/Scene/Build.lean`; leave the test copies alone.
 - Freeze `nowMs`, `hoverPt`, `hoverSince`, fades and the caret; run `prepareFrame`.
 - Fill the contents of section 8.1; take the UI metrics as an argument.
@@ -1143,7 +1143,7 @@ test that does fail before.
 - `themeEditorMouse`'s wheel arm (`ThemeEditor.lean:732-760`) is in FE13's scope: TH5 and FE13 never run at the
   same time; whoever lands second keeps the other's wheel test.
 - Re-baseline digest row 25 of `tests/b5/hit-digests.txt` (`theme-editor`) at merge with the reason stated.
-- Rewrite, keeping their intent: `LeanTests/W5ThemeMouse.lean` (`:202-210`),
+- Rewrite, keeping their intent: `LeanTests/ThemeDesignerMouse.lean` (`:202-210`),
   `tests/scenarios/72_theme_editor.txt`, `86_theme_mouse.txt`, `62_theme_light.txt`, `tests/pty/test_f6.py`, and
   the theme parts of `F4Fixes`, `F5Fixes`, `V6Pages`, `V7Polish`, `Wheel`, `GuiFeatures` and `Unit.lean`.
 - Acceptance: a pty scenario clicks the preview cell the perturbation oracle says only `token.keyword` paints

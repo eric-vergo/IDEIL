@@ -16,7 +16,7 @@ docs in the following commit). Decision file: `docs/decisions/WP4-F-fixes.md`. R
 | QA7-406 (P2) | fixed (decision): untitled tabs (New File, the split placeholder, the Close Tab placeholder) get no engine until Save As (`engine: - (untitled)`); `anyEngineTab` ignores them |
 | QA7-407 (P3) | fixed: `renameCmd` requires `identAt` (`Nothing to rename here` on keywords, tactics, numbers, comments, strings); `input_picks_mouse.txt` presses `t` first |
 
-Tests: `LeanTests/FRound4.lean` (lib `FR4Tests`, run by `ideil-gui-test`, 4 parts, incl.
+Tests: `LeanTests/PaletteEngineRegressions.lean` (lib `FR4Tests`, run by `ideil-gui-test`, 4 parts, incl.
 the script pin), `tests/pty/test_fr4.py` (5: 401 MRU after `≡` pick, 404 `../sB/` + Enter, 405
 worker pid unchanged over two Lean → Markdown → Lean trips on a plain file and on
 `/tmp/ideil-preflight-mathlib/PreflightMathlib.lean` (the plain-file test fails with

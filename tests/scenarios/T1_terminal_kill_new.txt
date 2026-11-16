@@ -1,5 +1,5 @@
 # WP5-T1: Terminal: Kill Shell and Terminal: New Shell from the palette (the panel header's
-# [+] is pinned by LeanTests/M2Mouse.lean). Alt-` opens the shell, F6 takes the focus back to the
+# [+] is pinned by LeanTests/ScrollbarsTabsMouse.lean). Alt-` opens the shell, F6 takes the focus back to the
 # editor, the palette's Kill Shell ends it (`Shell killed`, the exit line), New Shell starts a
 # fresh one (empty screen, the prompt, a command runs). The panel rows are the terminal's
 # (80x24: header row 14, body 15..21).

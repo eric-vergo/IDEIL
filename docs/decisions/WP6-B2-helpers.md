@@ -3,7 +3,7 @@
 Package B2 of round 6 (`docs/PLAN-6.md`), following the review `docs/review/ROUND6-REVIEW.md` (B1).
 Behaviour-preserving except the three owner-decided changes in `WP6-B2-decl-heads.md` (Q2) and
 `WP6-B2-fixes.md` (Q5, Q6, Q8). Every edge case where two copies differed is pinned in
-`LeanTests/R6B2Helpers.lean` (`lake exe ideil-b2-test`), written and committed **before** the copies
+`LeanTests/SharedHelpers.lean` (`lake exe ideil-b2-test`), written and committed **before** the copies
 were merged (each "pins …" commit precedes its merge commit).
 
 ## New modules and what they replaced

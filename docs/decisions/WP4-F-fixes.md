@@ -2,7 +2,7 @@
 
 Fix agent F, solo in the main checkout, on `c72c158` (fixes + tests `b30ded6`, docs in the following commit; Q's `docs/qa/round5/FINDINGS.md`,
 `docs/qa/BUGS.md` section "Round 4: final QA round (Q)"). Rule: no behaviour change beyond the
-filed rows; every fix has a regression check (`LeanTests/FRound4.lean`, lib `FR4Tests`, run by
+filed rows; every fix has a regression check (`LeanTests/PaletteEngineRegressions.lean`, lib `FR4Tests`, run by
 `ideil-gui-test`; `tests/pty/test_fr4.py`; `tests/gui/qa7_403_modifiers.txt` run by
 `gui-regress`; `tests/gui/input_picks_mouse.txt` run by `gui-smoke`).
 

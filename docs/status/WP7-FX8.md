@@ -2,7 +2,7 @@
 
 Branch `wt-fx8` in `/Users/eric/Github/IDEIL-wt-fx8`, from `ccfc7b80`. Model: Opus. Spec: the task
 brief (no PLAN-7 block). Preconditions FX5, TR14, FU1, FX1, PV3 merged (`/tmp/ideil-merged/`).
-Scratch `/tmp/fx8-*`. Tests: `LeanTests/FX8.lean`, run alone by `IDEIL_FX8_ONLY=1 ideil-gui-test`.
+Scratch `/tmp/fx8-*`. Tests: `LeanTests/SymlinkScanDeleteDialogs.lean`, run alone by `IDEIL_FX8_ONLY=1 ideil-gui-test`.
 
 ## Plan (one commit per item)
 

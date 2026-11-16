@@ -12,7 +12,7 @@ present). Documentation is this package's own (the documentation pass has landed
       `Buffer.lean` and writes it for `@LINE@` into the page and the flow (`$work/d4_source.txt`, as
       `nodeview` does). Other pinned lines: `grep -rn 'ideil:source/\|\.lean:[0-9]' tests/` finds only
       fixture files of the tests themselves (scenario projects, fake toolchains) and line 1 of
-      `c/ideil_sys.c` (the header; C files are outside the rule); `LeanTests/R6D4Source.lean` and
+      `c/ideil_sys.c` (the header; C files are outside the rule); `LeanTests/OwnSourceLinks.lean` and
       `WebGate.lean` parse `ideil:source/Ideil/Core/Buffer.lean:23:1` against files they write
       themselves, not the product's. `scripts/gui-flow-check.py` refuses a pinned line of a file under
       `Ideil/` or `IdeilGui/` in a flow, a served page under `tests/fixtures/` or a runner source under

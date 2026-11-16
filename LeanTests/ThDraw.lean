@@ -3,7 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.ThProv
-import LeanTests.V2Theme
+import LeanTests.Dark2026Theme
 
 /-!
 # The slots the views started drawing
@@ -188,15 +188,15 @@ def runGroups (ck : Check) : IO Unit := do
   let undrawn := ThemeSlot.all.filter (!·.drawn)
   let doc ← IO.FS.readFile "docs/THEMES.md"
   ck s!"TH12: the undrawn slots are group (b), {groupB.size}, the count of docs/THEMES.md"
-    (undrawn == groupB && V2Theme.undrawnCount == groupB.size &&
-      V2Theme.documentedCount doc == some groupB.size &&
+    (undrawn == groupB && Dark2026Theme.undrawnCount == groupB.size &&
+      Dark2026Theme.documentedCount doc == some groupB.size &&
       newSlots.all (·.drawn) && newSlots.size + groupB.size == 41)
     s!"{undrawn.map (·.key)}"
 
-/-- Every check of this module, with the slot metadata's checks (`V2Theme.designerChecks`: the
+/-- Every check of this module, with the slot metadata's checks (`Dark2026Theme.designerChecks`: the
 undrawn list of `docs/THEMES.md`, the docstrings, the pixel painters' reads). -/
 def runAll (ck : Check) : IO Unit := do
-  V2Theme.designerChecks ck (← IO.FS.readFile "docs/THEMES.md")
+  Dark2026Theme.designerChecks ck (← IO.FS.readFile "docs/THEMES.md")
   runGroups ck
   runClicks ck
   runLook ck

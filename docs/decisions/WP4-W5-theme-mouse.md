@@ -92,7 +92,7 @@ buttons, whole slot rows, the live action controls and every sample cell with a 
 
 ## Tests
 
-- `LeanTests/W5ThemeMouse.lean` (`W5Tests` lean_lib, run by `ideil-gui-test`): list wheel and
+- `LeanTests/ThemeDesignerMouse.lean` (`W5Tests` lean_lib, run by `ideil-gui-test`): list wheel and
   Down clearing; picker wheel (hue, grid, G, Shift), nudges, `[Cancel]`/`[OK]`/`[Default]`, title
   `✓`; compact box (13 rows, flags, no buttons, `✗`, a flag); each action control; `slotAtSample`
   table; `ofToken`; `clickable`; `ScriptCells` replaying `tests/gui/theme_mouse.txt` at 140×40;

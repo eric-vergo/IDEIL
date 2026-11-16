@@ -22,7 +22,7 @@ the panel's `[Work Queue (N)]` / `[Sorries (N)]` tabs with their `[Refresh]` row
 | `bash scripts/bundle-app.sh --test` | document: PASS, argv: PASS, worker: PASS, bundle-app: OK |
 | `bash scripts/mac-menu-check.sh` / real input | blocked: macOS Automation permission pending (deferred to QA-2); `timeout 8 osascript … System Events` timed out (exit 124). The menu change (Work Queue, Sorry Tracker before Scratchpad) is pinned by `B1Blueprint`, `B6Scratch` and `B5Sorries`. |
 
-Mouse-only proofs (gui-smoke r17 / r18, 140×40, chrome on; cells pinned by `LeanTests/B5Sorries.lean`
+Mouse-only proofs (gui-smoke r17 / r18, 140×40, chrome on; cells pinned by `LeanTests/SorryTracker.lean`
 `ScriptCells`):
 
 * `tests/gui/work_queue_mouse.txt` on the fake toolchain of `tests/fixtures/blueprint/mkproj.sh` with the
@@ -61,7 +61,7 @@ Through the pty harness (`.lake/build/bin/ideil /tmp/rok4/blueprint/README.md`, 
 * New modules: `Ideil/UI/Sorries.lean` (scanner `scanLines`, `declBefore`, `mergeSorries`, `sorryCount`,
   `statusItem`), `Ideil/UI/WorkQueue.lean` (`items`, `rows`, `labels`; `Blueprint.workQueueRows`),
   `Ideil/UI/RunSorries.lean` (the reducer: `openSorryTracker`, `sorriesMsg`, `openWorkQueue`,
-  `refreshWorkQueue`, `blueprintReadMsgB5`, `b5Kick`, `RunSorries.handle`), `LeanTests/B5Sorries.lean`.
+  `refreshWorkQueue`, `blueprintReadMsgB5`, `b5Kick`, `RunSorries.handle`), `LeanTests/SorryTracker.lean`.
 * Hot spots touched (one `B5` block each): `State.lean` (`AppJob.scanSorries`, `SorryState` /
   `WorkQueueState`, the two `State` fields), `AppMsg.lean` (`sorriesScanned`), `Commands.lean`
   (`blueprintWorkQueue | workQueueRefresh | sorryTracker`, `all`, `title`, `noMru`), `Run.lean` (import +

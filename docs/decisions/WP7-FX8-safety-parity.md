@@ -1,7 +1,7 @@
 # WP7-FX8: links in the workspace scan, shown names, delete dialogs, bootstrap, the raylib pin
 
 The owner's decisions 84, 87, 90, 92 and 93 (2026-11-13). Five items that share no code; each has
-its own commit and its tests (`LeanTests/FX8.lean`, run alone by `IDEIL_FX8_ONLY=1 ideil-gui-test`).
+its own commit and its tests (`LeanTests/SymlinkScanDeleteDialogs.lean`, run alone by `IDEIL_FX8_ONLY=1 ideil-gui-test`).
 
 ## 1. The workspace scan and symbolic links (decision 84: "Inside the workspace only")
 

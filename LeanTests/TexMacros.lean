@@ -5,7 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import IdeilGui.Loop
 import Ideil.Project.TexMacros
 import Ideil.UI.MathView
-import LeanTests.V1Pixel
+import LeanTests.PixelChromeBase
 import LeanTests.Support
 
 /-!
@@ -206,7 +206,7 @@ def loadChecks (check : Check) : IO Unit := do
 
 /-- A GUI state on a Markdown file with the project's macros in a formula, at root `/w`. -/
 def gui : State :=
-  let s := V1Pixel.guiPx 1200 800
+  let s := PixelChromeBase.guiPx 1200 800
   let d : EditorDoc :=
     ({ buf := Buffer.ofString "Reals $\\RR$ here.\n", doc := { path := "/w/Notes.md" } } :
       EditorDoc).withLang

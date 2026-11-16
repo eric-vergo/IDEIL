@@ -2,7 +2,7 @@
 
 Branch `wt-a4` (worktree `/Users/eric/Github/IDEIL-wt-a4`), cut from main `0305ce8` (main had not moved at
 acceptance). Model: Opus (no Sonnet subagent used). Brief: `docs/PLAN-6.md` "A4". Decision:
-`docs/decisions/WP6-A4-resize.md`. Stub checks: `LeanTests/R6A4Resize.lean` (library `R6A4Tests`, run by
+`docs/decisions/WP6-A4-resize.md`. Stub checks: `LeanTests/LiveResize.lean` (library `R6A4Tests`, run by
 `ideil-gui-test`, 13 checks).
 
 ## Outcome
@@ -21,7 +21,7 @@ the old stretched frame is gone.
 | `IdeilGui/Probe.lean` | probe key `window` (the size the frame was laid out for) |
 | `c/ideil_gui_inject3.m` (new, 96 lines) | test hooks `drag`, `anim`, `zoom`, `fullscreen` (in-process) and the size probe `IDEIL_GUI_LIVE_MARK=1` |
 | `scripts/mac-drive.sh` | `axsize <w> <h>` (AX on the pinned pid's window) |
-| tests | `LeanTests/R6A4Resize.lean`; `tests/gui/a4_resize_mouse.txt` (in `gui-smoke`); `tests/gui/a4_live_check.sh` + `tests/gui/a4_probe.py` (real AppKit live resize, by hand under the GUI lock) |
+| tests | `LeanTests/LiveResize.lean`; `tests/gui/a4_resize_mouse.txt` (in `gui-smoke`); `tests/gui/a4_live_check.sh` + `tests/gui/a4_probe.py` (real AppKit live resize, by hand under the GUI lock) |
 
 ## Real input (in-process, guarded)
 

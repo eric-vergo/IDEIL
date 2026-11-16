@@ -64,8 +64,8 @@ the chrome's ops change.
 - The existing `*_mouse.txt` scripts keep their cell steps (scripted cells are grid cells; the scripts'
   `resize <cols> <rows>` gives exactly that grid; before the first composed frame it waits for the
   layout's extras).
-- Unit / stub: `LeanTests/V3Chrome.lean` (blocks `run tabs side crumbs panel scroll pick menus find
-  overlays`), `LeanTests/V1Pixel.lean` §2 / §5 / §6 / §9 rewritten for the composed layout.
+- Unit / stub: `LeanTests/PixelChrome.lean` (blocks `run tabs side crumbs panel scroll pick menus find
+  overlays`), `LeanTests/PixelChromeBase.lean` §2 / §5 / §6 / §9 rewritten for the composed layout.
 
 ## Probe changes (`scripts/gui-regress.sh`, `tests/gui/png_probe.py`)
 

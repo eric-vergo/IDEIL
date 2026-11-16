@@ -23,7 +23,7 @@ and its self-test now expects that form to be flagged.
 **Welcome mark: left of the title, not above it.** The brief said "above the title". The plan
 (`PLAN-6` A1b) says "left of the title". I followed the plan, for this reason: the page's rows stand
 for cell rows, and `PxWelcome.cellAt?` maps a point to the cell under the row. The GUI scripts
-(`tests/gui/welcome_mouse.txt`) and `LeanTests/W1Welcome.lean` (`ScriptCells`) press fixed cells,
+(`tests/gui/welcome_mouse.txt`) and `LeanTests/WelcomeTab.lean` (`ScriptCells`) press fixed cells,
 such as New File at (40, 7). A 64-point mark above the title would push every row down by about
 80 points, so those cells would land on other rows. That would mean re-pinning the scripts and the
 W1 tests, which are outside this package. Left of the title, no row moves (checked by

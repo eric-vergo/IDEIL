@@ -33,7 +33,7 @@ reducer on a 1440 × 900 point scene, on the drawn sliders (`PxScroll.sliders`):
    pointer (the editor, the Problems and Search lists, the Explorer, the quick pick), and the wheel
    still applies; a wheel after the press applies too.
 
-The terminal UI keeps rows (its scroll bars are cells; `M2Mouse`).
+The terminal UI keeps rows (its scroll bars are cells; `ScrollbarsTabsMouse`).
 -/
 
 namespace ScrollbarPoints
@@ -49,7 +49,7 @@ def at_ (s : State) (kind : MouseKind) (x y : Nat) : Mouse :=
 
 /-- `s` after a left-button event of `kind` at (`x`, `y`), settled (the next frame). -/
 def ev (s : State) (kind : MouseKind) (x y : Nat) : State :=
-  R6B5aHit.settle (update s (.mouse (at_ s kind x y))).1
+  PixelHitPath.settle (update s (.mouse (at_ s kind x y))).1
 
 /-- The drawn slider of `pane`. -/
 def slider? (s : State) (pane : Layout.ScrollPane) : Option PxScroll.Slider :=
@@ -146,7 +146,7 @@ def approach (s : State) (pane : Layout.ScrollPane) : State :=
   | some sl =>
     let b := sl.band
     let s := (update { s with hoverPt := some (b.x + b.w / 2, b.y + b.h / 2) } (.tick 1000)).1
-    R6B5aHit.settle s
+    PixelHitPath.settle s
   | none => s
 
 /-- One scroll bar's checks: the drag and the track presses. -/
@@ -167,7 +167,7 @@ def slider (check : Check) (name : String) (s : State) (pane : Layout.ScrollPane
 
 /-- The editor on a file of 5,001 lines (the pass's `big5k.lean`). -/
 def editorScene : State :=
-  R6B5aHit.scene 1440 900 #["/w/big5k.lean"]
+  PixelHitPath.scene 1440 900 #["/w/big5k.lean"]
     (text := "\n".intercalate ((List.range 5001).map fun i => s!"def v{i} : Nat := {i}"))
 
 /-- The Explorer on a folder of two hundred files. -/
@@ -179,22 +179,22 @@ def treeScene : State :=
     root := "/w", cwd := "/w", scroll := 0,
     rootNode := { name := "w", path := "/w", isDir := true, expanded := true,
                   children := some files } }
-  R6B5aHit.settle { base with tree := t }
+  PixelHitPath.settle { base with tree := t }
 
 /-- The editor split in two groups, the right one on the 5,001-line file, the left one focused. -/
 def splitScene : State :=
-  let s := (R6B5aHit.run1 editorScene .splitEditor).focusGroup 0 |>.1
+  let s := (PixelHitPath.run1 editorScene .splitEditor).focusGroup 0 |>.1
   let buf := editorScene.buf
-  R6B5aHit.settle { s with other? := s.other?.map fun g =>
-    { g with docs := g.docs.modify g.active fun d => { d with buf } } }
+  PixelHitPath.settle { s with other? := s.other?.map fun g =>
+        { g with docs := g.docs.modify g.active fun d => { d with buf } } }
 
 /-- The panel's Build tab on six hundred lines of output, scrolled to its top. -/
 def buildScene : State :=
   let lines := (Array.range 600).map fun i => s!"build line {i}"
   let s := PaneScroll.base
-  R6B5aHit.settle { s with build := { s.build with visible := true, scroll := some 0,
-                                                   data := { lines } },
-                           panel := { s.panel with tab := .build } }
+  PixelHitPath.settle { s with build := { s.build with visible := true, scroll := some 0,
+                                                       data := { lines } },
+                               panel := { s.panel with tab := .build } }
 
 /-- Every scroll bar's drag and track checks. -/
 def sliders (check : Check) : IO Unit := do
@@ -242,7 +242,7 @@ def listPress (check : Check) : IO Unit := do
     for y in [b.y + 2, b.y + 4 * VsM.rowH, b.y + b.h - 3] do
       let want := itemAt s1 y
       let s2 := ev s1 .press x y
-      let s2 := R6B5aHit.settle (update s2 (.mouse (at_ s2 .release x y))).1
+      let s2 := PixelHitPath.settle (update s2 (.mouse (at_ s2 .release x y))).1
       if some (selOf s2) != want || listPos s2 != pos1 ||
           IdeilGui.FrameTrace.paneField s2 != toString (pos1.getD 0 * 100) then
         bad := bad.push s!"y {y}: item {selOf s2} want {want}, at {listPos s2} want {pos1} \
@@ -254,9 +254,9 @@ def listPress (check : Check) : IO Unit := do
     let s2 := ev s1 .press x (b.y + VsM.rowH + 10)
     let s2 := { s2 with focus := .panel }
     let (s3, _) := LeanTests.Support.keys s2 [.down]
-    let s3 := R6B5aHit.settle s3
+    let s3 := PixelHitPath.settle s3
     let (s4, _) := LeanTests.Support.keys s3 [.endKey]
-    let s4 := R6B5aHit.settle s4
+    let s4 := PixelHitPath.settle s4
     let last := if tab == .problems then 79 else 59
     -- the last item's row drawn whole
     let shown := match listPos s4 with
@@ -309,8 +309,8 @@ under it and leaves the page where it is drawn (its first row and the part of it
 the page draws, the one shown in part at the bottom too. -/
 def libraryPress (check : Check) : IO Unit := do
   let (items, _) ← LeanTests.Library.shipped
-  let s := R6B5aHit.run1 (R6B5aHit.scene 1440 900 #["/w/a.lean"]) .libraryOpen
-  let s := R6B5aHit.runE s [.app (.libraryScanned
+  let s := PixelHitPath.run1 (PixelHitPath.scene 1440 900 #["/w/a.lean"]) .libraryOpen
+  let s := PixelHitPath.runE s [.app (.libraryScanned
     { items, dir := "/lib", lean := "4.35.0", books := #["reference"] })]
   let some r := PxLibrary.area? s | check "library press: the page in points" false ""
   let view (s : State) : Nat × Nat :=
@@ -319,7 +319,7 @@ def libraryPress (check : Check) : IO Unit := do
   -- notches until the page is scrolled by part of a row
   let mut s1 := s
   for _ in [0:4] do
-    s1 := R6B5aHit.settle (update s1 (.mouse (at_ s1 .wheelDown (r.x + 100) (r.y + 100)))).1
+    s1 := PixelHitPath.settle (update s1 (.mouse (at_ s1 .wheelDown (r.x + 100) (r.y + 100)))).1
     if (view s1).2 > 0 then break
   let mut bad : Array String := #[]
   let mut n := 0
@@ -330,7 +330,7 @@ def libraryPress (check : Check) : IO Unit := do
     if y ≥ r.y + r.h then continue
     n := n + 1
     let s2 := ev s1 .press (pl.box.x + 4) y
-    let s2 := R6B5aHit.settle (update s2 (.mouse (at_ s2 .release (pl.box.x + 4) y))).1
+    let s2 := PixelHitPath.settle (update s2 (.mouse (at_ s2 .release (pl.box.x + 4) y))).1
     if Library.selected? s2 != some i || view s2 != view s1 then
       bad := bad.push
         s!"y {y}: item {Library.selected? s2} want {i}, at {view s2} want {view s1}"
@@ -371,13 +371,13 @@ def batchSurface (check : Check) (name : String) (s0 : State) (x y : Nat)
 
 /-- The quick pick of the editor's lines: sixty rows that each move the caret to their line. -/
 def pickScene : State :=
-  let s := R6B5aHit.run1 PaneScroll.base .palette
+  let s := PixelHitPath.run1 PaneScroll.base .palette
   match PaneScroll.pickOf s with
   | some q =>
     let items : Array PickItem := (Array.range 60).map fun i =>
       { label := s!"line {i}", action := .jump ⟨i, 0⟩ }
-    R6B5aHit.settle { s with overlay := some (.quickPick
-      { q with items, filtered := (Array.range 60).map (·, 0), sel := 0, scroll := 0 }) }
+    PixelHitPath.settle { s with overlay := some (.quickPick
+          { q with items, filtered := (Array.range 60).map (·, 0), sel := 0, scroll := 0 }) }
   | none => s
 
 /-- A press in the same batch as a wheel event lands on the row drawn under the pointer, on the
@@ -452,7 +452,7 @@ def pickAfterNotch (check : Check) : IO Unit := do
 section), the events it leaves applied by the reducer, settled. -/
 def ovEv (s : State) (kind : MouseKind) (x y : Nat) : State :=
   let (s, rest) := pxEvents s #[raw kind x y]
-  R6B5aHit.settle (rest.foldl (fun s m => (update s (.mouse m)).1) s)
+  PixelHitPath.settle (rest.foldl (fun s m => (update s (.mouse m)).1) s)
 
 /-- The drawn slider of kind `k` as a `Look`. -/
 def overlayLook (k : PxScroll.Overlay) : Look := fun s =>
@@ -483,16 +483,16 @@ def hoverScene : State :=
   let doc := "\n\n".intercalate ((List.range 30).map fun i =>
     s!"Paragraph {i} of the docstring, long enough to take a row of the box.")
   let h := Hover.ofAnswer { signature := "double (n : Nat) : Nat", doc } ⟨0, 4⟩
-  let s := R6B5aHit.settle { PaneScroll.base with hover? := some h }
+  let s := PixelHitPath.settle { PaneScroll.base with hover? := some h }
   match PxHover.hoverGeo? s with
-  | some hg => R6B5aHit.settle { s with hoverPt := some hg.box.centre }
+  | some hg => PixelHitPath.settle { s with hoverPt := some hg.box.centre }
   | none => s
 
 /-- The Markdown preview of a file of four hundred paragraphs (its slider is the editor's). -/
 def markdownScene : State :=
-  let s := R6B5aHit.scene 1440 900 #["/w/R.md"]
+  let s := PixelHitPath.scene 1440 900 #["/w/R.md"]
     (text := "\n\n".intercalate ((List.range 400).map fun i => s!"Paragraph {i} of the file."))
-  R6B5aHit.settle (Command.run .mdPreview s).1
+  PixelHitPath.settle (Command.run .mdPreview s).1
 
 /-- The sliders drawn over a section, a page or a popup, and the Markdown preview's (the editor's):
 dragged and pressed in points as the panes' are. -/
@@ -501,7 +501,7 @@ def overlays (check : Check) : IO Unit := do
     s!"{markdownScene.message}"
   slider check "Markdown preview" markdownScene .editor
   overlay check "OUTLINE section" OutlineHelpScratch.outlineScene .outline
-  overlay check "key reference" (R6B5aHit.run1 PaneScroll.base .help) .help
+  overlay check "key reference" (PixelHitPath.run1 PaneScroll.base .help) .help
   overlay check "hover" hoverScene .hover
   overlay check "completion list" PaneScroll.complScene .suggest
 

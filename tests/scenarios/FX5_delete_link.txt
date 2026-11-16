@@ -1,7 +1,7 @@
 # The Explorer's Delete with no Trash (the harness's IDEIL_TRASH=off) of a folder that holds
 # symbolic links: to a folder outside the project, to a file outside it, to the project itself
 # (a cycle) and a dangling one. The folder and its links go; nothing a link names is touched
-# (the unit and property checks: LeanTests/FX5Links.lean).
+# (the unit and property checks: LeanTests/SymlinkOperations.lean).
 env IDEIL_ENGINE=off
 write $TMP/proj/lakefile.lean import Lake\nopen Lake DSL\npackage proj\n
 write $TMP/proj/Main.lean def main : IO Unit := pure ()\n

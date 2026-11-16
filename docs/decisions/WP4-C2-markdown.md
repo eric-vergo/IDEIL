@@ -42,7 +42,7 @@ Round 4, package C2 (`docs/PLAN-4.md` "Markdown (C2)", design
   blocks) inside the same `maxRows` / `…` budget; `View.drawHover` styles every docstring row
   whose rich text equals the plain row with `Markdown.render`'s cells (code in `mdCode`, bold,
   links), the plain row otherwise.
-- Tests: `LeanTests/C2Markdown.lean` (lean_lib `C2Tests`, run by `ideil-gui-test`), fixtures
+- Tests: `LeanTests/MarkdownPreview.lean` (lean_lib `C2Tests`, run by `ideil-gui-test`), fixtures
   `tests/fixtures/md/{basic,lists,code,table,links}.md` with `*.expected.txt` (width 60) and
   `basic.30.expected.txt`, pty `tests/scenarios/83_markdown_preview.txt`, GUI
   `tests/gui/markdown_mouse.txt` (+ the `r6` line in `scripts/gui-smoke.sh`).

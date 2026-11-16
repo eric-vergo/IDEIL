@@ -56,7 +56,7 @@ def longLines (n : Nat) (utf8 : Bool := false) : Array String :=
 /-- The pixel GUI state (1500 × 900 pt, chrome and math preview on) on one Lean tab whose first
 line has `n` characters, the caret at `p`, drawn once. -/
 def longState (n : Nat) (p : Pos := ⟨0, 0⟩) (utf8 : Bool := false) : State :=
-  let s := V1Pixel.guiPx 1500 900 (m := { icons := true })
+  let s := PixelChromeBase.guiPx 1500 900 (m := { icons := true })
   let d : EditorDoc :=
     ({ buf := (Buffer.ofLines (longLines n utf8)).setCursor p, doc := { path := "/w/long.lean" } } :
       EditorDoc).withLang
@@ -140,7 +140,7 @@ def searchState (n : Nat) (needle : String := "omega") (most : Nat := n) : State
   let s := { s with build := { s.build with visible := true },
                     panel := { s.panel with tab := .search,
                                             search := { s.panel.search with hits } } }
-  R6B5aHit.settle s
+  PixelHitPath.settle s
 
 /-- A wheel notch over the Search panel's list. -/
 def searchWheel (_ : Nat) (s : State) : Array Event :=
@@ -159,12 +159,12 @@ def quoteState (n : Nat) : State :=
   let s := PaneScroll.base.modifyDoc fun d => { d with diagnostics := diags }
   let s := { s with build := { s.build with visible := true },
                     panel := { s.panel with tab := .problems } }
-  R6B5aHit.run1 s .toggleInfoview
+  PixelHitPath.run1 s .toggleInfoview
 
 /-- A hover over line 1 whose signature is the long line of `n` characters, drawn once. -/
 def hoverState (n : Nat) : State :=
   let h : UIHover := { signature := longText n, doc := "" }
-  R6B5aHit.settle { PaneScroll.base with hover? := some (Hover.ofAnswer h ⟨0, 0⟩) }
+  PixelHitPath.settle { PaneScroll.base with hover? := some (Hover.ofAnswer h ⟨0, 0⟩) }
 
 /-- A key over the quoting surfaces: Down and Up between lines 1 and 2 (the infoview's message
 shown and gone). -/

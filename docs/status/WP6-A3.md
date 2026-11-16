@@ -2,8 +2,8 @@
 
 Branch `wt-a3` (worktree `/Users/eric/Github/IDEIL-wt-a3`), cut from main `7ce13d1`, main merged in three times
 (M1 at `f80be3f`, A1b at `d1cef57`, M2 at `5b5f4ae`; the last merge put the round-6 GUI objects in one archive,
-`lakefile.lean` `ideil_gui_r6_a`, because `moreLinkObjs`' `#[…]` literal stops elaborating past 32 targets). Brief: `docs/PLAN-6.md` "A3". Stub checks: `LeanTests/R6A3Regex.lean`,
-`LeanTests/R6A3Find.lean` (library `R6A3Tests`, run by `ideil-gui-test`). Decisions:
+`lakefile.lean` `ideil_gui_r6_a`, because `moreLinkObjs`' `#[…]` literal stops elaborating past 32 targets). Brief: `docs/PLAN-6.md` "A3". Stub checks: `LeanTests/RegexEngine.lean`,
+`LeanTests/FindAndSearch.lean` (library `R6A3Tests`, run by `ideil-gui-test`). Decisions:
 `docs/decisions/WP6-A3-regex.md`, `WP6-A3-external-links.md`, `WP6-A3-first-click.md`.
 
 ## Items

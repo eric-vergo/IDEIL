@@ -3,7 +3,7 @@
 Branch `wt-b3` (worktree `/Users/eric/Github/IDEIL-wt-b3`), cut from main `1027aa5`; main `fb10f61` (E, purity) merged at `65e4dba`
 (no production Lean in it; `docs/PURITY.md`'s External row updated after it, `26ffea0`). Briefs: `docs/PLAN-6.md` "B3", `docs/review/ROUND6-REVIEW.md` §1.22 / §7 "B3".
 Decision: `docs/decisions/WP6-B3-client.md` (the core's API, what each adapter keeps and why). New checks:
-`LeanTests/R6B3Client.lean` (library `R6B3Tests`, run by `ideil-engine-test`).
+`LeanTests/EngineClient.lean` (library `R6B3Tests`, run by `ideil-engine-test`).
 
 ## Outcome
 
@@ -60,7 +60,7 @@ an `IO.FS` type (purity gate) → `65e4dba` merge of main `fb10f61` → `26ffea0
 
 Production in all: +3 files, +186 lines, +9 code lines. External + Supervised: −116 lines, −138 code lines; the core adds 137 code lines and its documentation (module
 docstring, a docstring per public definition). B1 estimated −150 to −180: the duplication was structure (the same
-steps in the same order) more than lines. `LeanTests/R6B3Client.lean`: 528 lines.
+steps in the same order) more than lines. `LeanTests/EngineClient.lean`: 528 lines.
 
 ## CPU (50k-line file, A3's method)
 

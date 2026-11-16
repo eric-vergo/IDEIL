@@ -3,7 +3,7 @@
 Fix agent F-3, solo in the main checkout, on `8f6f476` (QA-3's `docs/qa/round5/PASS-3.md`,
 `docs/qa/BUGS.md` section "Round 4: QA pass 3"). Fixes + tests: `fbdaaa2`; docs in the following
 commit. Rule: no behaviour change beyond the filed rows; every fix has a regression check
-(`LeanTests/F3Round4.lean`, lib `F3R4Tests`, run by `ideil-gui-test`; `scratchRssCapTests` in
+(`LeanTests/PlaceholderMenuRegressions.lean`, lib `F3R4Tests`, run by `ideil-gui-test`; `scratchRssCapTests` in
 `LeanTests/Engine.lean`; `tests/pty/test_f3r4.py` with real SGR mouse input;
 `tests/gui/input_picks_mouse.txt` run by `gui-smoke`). Real re-checks ran through the TUI pty
 harness and `gui-drive.sh`; macOS Automation is still not granted (`osascript … System Events`

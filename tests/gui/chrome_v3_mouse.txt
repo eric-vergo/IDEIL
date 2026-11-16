@@ -2,7 +2,7 @@
 # tests/fixtures/split/{a,b,c}.lean, IDEIL_CHROME=on). Mouse-only: wait move mouse menu resize shot
 # quit; every chrome item by its named target (Ideil/UI/PxTargets.lean), so the presses are real
 # point events through the composed layout's point -> cell mapping. Checked by its shots' existence
-# and by LeanTests/V3Chrome.lean (the same targets through the stub shell).
+# and by LeanTests/PixelChrome.lean (the same targets through the stub shell).
 resize 1280 800 pt
 wait 1500
 move @tab:b.lean

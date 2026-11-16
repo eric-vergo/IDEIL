@@ -6,7 +6,7 @@ import Ideil.Engine.External.Nav
 import Ideil.Project.Engines
 import LeanTests.Support.Check
 import LeanTests.Support.Permits
-import LeanTests.R6B3Client
+import LeanTests.EngineClient
 
 /-!
 # A worker that stops, against a fake server
@@ -124,7 +124,7 @@ while True:
 
 /-- How many `didChange`s the fake server got. -/
 def changes (log : System.FilePath) : IO Nat := do
-  return ((← LeanTests.R6B3Client.logLines log).filter (·.startsWith "didChange")).length
+  return ((← LeanTests.EngineClient.logLines log).filter (·.startsWith "didChange")).length
 
 /-- The notes `status` hands out over `n` reads. -/
 def notesOf (eng : Engine) (n : Nat := 4) : IO (List String) := do
@@ -140,7 +140,7 @@ def timed {α : Type} (act : IO α) : IO (α × Nat) := do
 def fake (check : Check) : IO Unit := do
   let dir ← Ideil.Rt.IO.createTempDir
   try
-    let py ← LeanTests.R6B3Client.writePy dir "fake-stop" fakeStopPy
+    let py ← LeanTests.EngineClient.writePy dir "fake-stop" fakeStopPy
     let log := dir / "lsp.log"
     let start : IO (State × Engine) := do
       let st ← External.start
@@ -223,7 +223,7 @@ def fake (check : Check) : IO Unit := do
     eng2.openDoc pF tF
     -- every status read hands out a note: the ones read while waiting are kept
     let seen ← IO.mkRef ([] : List String)
-    let stopped ← LeanTests.R6B3Client.waitFor 2500 do
+    let stopped ← LeanTests.EngineClient.waitFor 2500 do
       let s ← eng2.status
       seen.modify (· ++ s.note?.toList)
       return s.stopped
@@ -284,7 +284,7 @@ in bounded time, the stop is reported, and a restart starts a new server. -/
 def deafServer (check : Check) : IO Unit := do
   let dir ← Ideil.Rt.IO.createTempDir
   try
-    let py ← LeanTests.R6B3Client.writePy dir "deaf" deafPy
+    let py ← LeanTests.EngineClient.writePy dir "deaf" deafPy
     let st ← External.start
       { gate := LeanTests.Support.permit .engine,
         cwd := some dir, goalTimeoutMs := 1000, leanCmd := py,

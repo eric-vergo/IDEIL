@@ -3,7 +3,7 @@
 Branch `wt-v6` (worktree `/Users/eric/Github/IDEIL-wt-v6`, cut from main `f8e67fd`, main `c72a60b` merged
 at `87facff`). Rows: `docs/qa/round6/VISUAL.md` VIS-060…079; before (left) / after (right) images
 `docs/qa/round6/v6/`. Decisions: `docs/decisions/WP5-V6-{infoview,panel,theme,popups,1x}.md`. Stub
-checks: `LeanTests/V6Pages.lean`. GUI scripts: `tests/gui/v6_infoview.txt`, `v6_pages.txt` (expect
+checks: `LeanTests/CellPagesPixel.lean`. GUI scripts: `tests/gui/v6_infoview.txt`, `v6_pages.txt` (expect
 steps), `v6_1x.txt` (gui-smoke, V6 section, with probes). Not merged, not pushed.
 
 ## Items of the brief

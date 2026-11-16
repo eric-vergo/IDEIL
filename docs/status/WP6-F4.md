@@ -50,7 +50,7 @@ no golden changed.
 the theme tables' `(V2)` marker → `(extra)`. Proof: every renamed file reduces
 (`docs/review/tools/leantok.py`) to its HEAD text after the inverse renaming. History documents
 (plans, decisions, status files) keep the old names. Too risky to rename here: the test modules and
-libraries (`LeanTests/M2Mouse.lean`, `R6B5aHit`, …; decision `WP6-F3-names.md`), and
+libraries (`LeanTests/ScrollbarsTabsMouse.lean`, `R6B5aHit`, …; decision `WP6-F3-names.md`), and
 `FindState.caseTag`, which tags all three find options (a name narrower than what it does).
 
 ## Row B: the style gate

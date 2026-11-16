@@ -2,7 +2,7 @@
 
 Branch `wt-f3` (worktree `/Users/eric/Github/IDEIL-wt-f3`), cut from main `46b955f`. Input:
 `docs/qa/round6/FINDINGS-3.md`, the `QA8-3xx` rows of `docs/qa/BUGS.md` (each fixed row says
-`fixed (F-3 <commit>, <test>)`). Stub checks: `LeanTests/F3Round5.lean` (library `F3R5Tests`, run by
+`fixed (F-3 <commit>, <test>)`). Stub checks: `LeanTests/TabStripRegressions.lean` (library `F3R5Tests`, run by
 `ideil-gui-test`). Order: QA8-301 → 309 → 302 → 311 → P3s → P4s → visual list; each fix committed with
 this file updated, so an interrupted run resumes from the table below.
 

@@ -135,7 +135,7 @@ default `off` + home-leak coverage.
 **Hot spots** (append-only, one marked block per package): `State.lean` (`AppJob`, `State`, `EditorDoc`,
 `EngineUpdate` fields at the end), `AppMsg.lean`, `Commands.lean` (constructors + `all` + `title`),
 `KeyMap.lean`, `Run.lean` handler list, `Update.lean` hook lines, `App.lean` job arms,
-`IdeilGui/Menu.lean` (+ `LeanTests/U3Menus.lean` expected list), `IdeilGui/Loop.lean`, `lakefile.lean`
+`IdeilGui/Menu.lean` (+ `LeanTests/MacMenuBar.lean` expected list), `IdeilGui/Loop.lean`, `lakefile.lean`
 targets, `scripts/gui-smoke.sh` list, `docs/PURITY.md` rows, `docs/THIRD-PARTY.md`. **`View.lean`,
 `Layout.lean`, `Chrome.lean`, `Theme*.lean`, `c/ideil_gui*.c` belong to track V while V1–V4 run: no other
 package edits them at the same time** (B8 adds one dispatch line to `View.drawEditor` and must land
@@ -278,9 +278,9 @@ cloned and built Noperthedron (as-is and on the forks); this plan; HANDOFF point
   6. Check `pathToUri` (`Engine/Types.lean:640`) with apostrophe and space paths (`/tmp/o1/Rokicki's
      Constant/A.lean`): the URI must match what `lean --server` echoes (percent-encoding of `'`); fix if
      not, with a unit check.
-- Tests to add/update: `LeanTests/C1Lang.lean:189` (`Outline.symbols .lean md` is no longer empty: use a
-  non-Lean text there or assert the scan); `LeanTests/F2Fixes.lean:151-152` (external now shows symbols;
-  read-only shows the scan); new `LeanTests/O1Outline.lean` (scanner table: comments/strings with
+- Tests to add/update: `LeanTests/PerTypeLanguages.lean:189` (`Outline.symbols .lean md` is no longer empty: use a
+  non-Lean text there or assert the scan); `LeanTests/QuickOpenChromeRegressions.lean:151-152` (external now shows symbols;
+  read-only shows the scan); new `LeanTests/LeanOutline.lean` (scanner table: comments/strings with
   `def` inside, doc comments, attributes, `instance` naming, nested namespaces, `mutual`, `where`
   helpers excluded; display rule: scan then engine answer, `symbolsGot` untouched by the scan);
   `tests/engine/run.sh`: drop `--symbols` from the external-unavailable loop at :288 and add an external

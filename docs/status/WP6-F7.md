@@ -15,7 +15,7 @@ a second with two groups, a web tab and the panel at 2240 × 1115. Decision: `do
 | `899d0352` | `c/ideil_gui_titlebar.m`: a press where the frame view's own hit test returns the frame view (AppKit's resize margin) goes on to AppKit; `IDEIL_GUI_LIVE_LOG=1` logs each title-row decision |
 | `3819aeed` | `c/ideil_gui_shape.c`: rlgl gets a batch of 16 vertex buffers (`IDEIL_GUI_BATCH`); the live log splits Lean side / compose / swap |
 | `5ab5eaa6` | `Ideil/Term/Screen.lean` `Screen.set` in place; `c/ideil_gui_runq.c` (new): text runs queued, drawn by the main thread before its next job; `c/ideil_gui_px.c` stores chrome ops without a hand-off |
-| `9ca57678`, `ee74f4f5` | `tests/gui/a4_live_check.sh` (zones, minimum size, title drag, pacing, captures; in mac-smoke's locked part), `tests/gui/a4_probe.py` (`--animated`, `--transition`), `LeanTests/R6F7Resize.lean` (library `R6F7Tests`, 9 checks) |
+| `9ca57678`, `ee74f4f5` | `tests/gui/a4_live_check.sh` (zones, minimum size, title drag, pacing, captures; in mac-smoke's locked part), `tests/gui/a4_probe.py` (`--animated`, `--transition`), `LeanTests/WindowResizeDrag.lean` (library `R6F7Tests`, 9 checks) |
 | `9ff187fe`, `ae75ee14` | decision file, BUGS QA9-801 / 802, the User Guide's window (`Guide/MacApp.lean`), `IDEIL_GUI_LIVE_LOG` / `IDEIL_GUI_BATCH` in `Guide/Environment.lean`, the architecture chapters (`Gui.lean` threads and live resize, `GuiRender.lean` shapes and the title row), FEATURES row, PURITY ledger |
 
 Main merged: `10dbfd03` (W1's watch mode, F-8) at `e5a5bc99` (one conflict, the `ideil_gui_extra_a` member list: both kept).

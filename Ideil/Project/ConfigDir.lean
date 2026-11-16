@@ -67,7 +67,7 @@ replaced, the link stays).
 
 ## References
 
-* `LeanTests/R6B2Helpers.lean`: the tests that pin the per-file rules.
+* `LeanTests/SharedHelpers.lean`: the tests that pin the per-file rules.
 -/
 
 namespace Ideil.Project.ConfigDir

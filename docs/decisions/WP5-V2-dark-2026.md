@@ -100,7 +100,7 @@ here are the installed ones.
   ANSI colours). Twelve of them are in the *Editor* group, before *Tokens*: in the theme editor
   `token.keyword` moved from line 13 to line 25. The pinned tests and scripts follow
   (`tests/gui/theme_mouse.txt`: the wheel 3 → 7 notches and the title `✗` row 19 → 16;
-  scenarios 72 and 86; `LeanTests/W5ThemeMouse.lean`, `F4Fixes`, `GuiFeatures`, `Unit`).
+  scenarios 72 and 86; `LeanTests/ThemeDesignerMouse.lean`, `F4Fixes`, `GuiFeatures`, `Unit`).
 - **Alpha**: a cell `Color` has no alpha, so every `#RRGGBBAA` is blended onto its role's base
   (`ThemeVsCode.blend`: `(c·a + b·(255 − a) + 127) / 255` per channel; the base is the editor
   background for editor overlays, the sidebar for list rows / focus borders, the status bar for its
@@ -161,7 +161,7 @@ View ▸ Light 2026 Theme, the Color Theme list. The window gets the light title
 
 ## Contrast
 
-`LeanTests/V2Theme.lean` checks every text role (91 slots whose foreground is text) at ≥ 4.5:1 on
+`LeanTests/Dark2026Theme.lean` checks every text role (91 slots whose foreground is text) at ≥ 4.5:1 on
 its background (its own, else its base) for Dark 2026, Dark Modern and Light 2026, with VS Code's
 own exceptions listed and pinned: Dark 2026 `statusBarItem.prominent*` (white on `#3994BC`, 3.4),
 `input.placeholderForeground` and `disabledForeground` `#555555` (2.3 / 2.5); Dark Modern's line

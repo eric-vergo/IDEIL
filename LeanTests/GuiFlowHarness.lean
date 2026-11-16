@@ -2,9 +2,9 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import LeanTests.V3Chrome
+import LeanTests.PixelChrome
 import LeanTests.TrustPrompt
-import LeanTests.R6B5aHit
+import LeanTests.PixelHitPath
 import IdeilGui.Script
 import IdeilGui.Loop
 import IdeilGui.Probe
@@ -26,7 +26,7 @@ flows under `tests/gui/` lean on (`scripts/gui-flow-check.py` keeps the flows on
 3. **Every clip of a frame ends**: the backend replays a frame's ops with a clip stack, so a clip
    left open cuts everything drawn after it (the side bar's tree left one open when nothing came
    after its rows: with the VS Code chrome off the tab strip, the status bar and every dialog were
-   missing from the window and its shots). In every scene of `R6B5aHit.scenes`, with the chrome
+   missing from the window and its shots). In every scene of `PixelHitPath.scenes`, with the chrome
    on and off, and with the quit question open, the frame's clips nest and all end, and the
    dialog's ops are in the frame.
 4. **A stub step keeps its frame for the probes**: one `IdeilGui.step` on the stub backend leaves
@@ -60,7 +60,7 @@ def offsets (check : Check) : IO Unit := do
       targetOffset "title.centre by -4 12" == ("title.centre", -4, 12) &&
       targetOffset "tab:a.lean" == ("tab:a.lean", 0, 0)) ""
   -- the shell resolves it to the target's centre moved by the offset
-  let s := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
+  let s := PixelChrome.guiDocs 1440 900 #["/w/a.lean"]
   let some r := PxTargets.find? s "sash:sidebar"
     | check "flow harness: the side bar's sash is a target" false ""; return
   let (cx, cy) := r.centre
@@ -125,19 +125,19 @@ def clipDepth (ops : Array ChromeOp) : Int × Int := Id.run do
 /-- Part 3: a frame's clips all end. -/
 def clips (check : Check) : IO Unit := do
   let mut bad : Array String := #[]
-  for (name, s) in R6B5aHit.scenes do
+  for (name, s) in PixelHitPath.scenes do
     for on in [true, false] do
-      let s := R6B5aHit.settle { s with prefs := { s.prefs with chrome := ChromePrefs.all on } }
+      let s := PixelHitPath.settle { s with prefs := { s.prefs with chrome := ChromePrefs.all on } }
       let d := clipDepth (Draw.frame s).chrome
       if d != (0, 0) then bad := bad.push s!"{name} chrome {on}: {d}"
   check "flow harness: in every scene, chrome on and off, the frame's clips nest and all end"
     bad.isEmpty s!"{bad}"
   -- the quit question over an unsaved buffer, the chrome off (as the harness runs by default)
-  let s0 := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
+  let s0 := PixelChrome.guiDocs 1440 900 #["/w/a.lean"]
   let s := { s0 with prefs := { s0.prefs with chrome := ChromePrefs.all false },
                      backupsOn := false }
   let (s, _) := evs s [.key (.char 'x') {}, .key (.ctrl 'q') {}]
-  let s := R6B5aHit.settle s
+  let s := PixelHitPath.settle s
   let ops := (Draw.frame s).chrome
   let titled := ops.any fun o => match (ChromeOp.unshift o).2.2 with
     | .text _ _ t .. => t == "Quit" | _ => false
@@ -149,8 +149,8 @@ def clips (check : Check) : IO Unit := do
 def frameKept (check : Check) : IO Unit := do
   Probe.lastState.set none
   Probe.lastScreen.set none
-  let (_, b) ← V3Chrome.pxShell 1440 900
-  let st := { (V3Chrome.guiDocs 1440 900 #["/w/a.lean"]) with pxGeom := none }
+  let (_, b) ← PixelChrome.pxShell 1440 900
+  let st := { (PixelChrome.guiDocs 1440 900 #["/w/a.lean"]) with pxGeom := none }
   let some _ ← IdeilGui.step b {} { st }
     | check "flow harness: one stub step leaves a frame the probes read" false "no step"
   let v ← Probe.probe (fun _ _ _ => pure ()) "tab"

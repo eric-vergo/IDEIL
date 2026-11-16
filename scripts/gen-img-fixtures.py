@@ -8,7 +8,7 @@
 Standard library only. Every image is 2 x 3 pixels (width 2, height 3). a.png, a.gif and a.bmp carry
 six colours (red green / blue white / black yellow); the JPEGs are a minimal baseline JPEG (one grey
 8x8 block, DC only); b.jpg has a 4 KB APP1 (Exif) segment before the SOF, which Image.probe? has to
-walk over. The bytes are committed (LeanTests/C3Image.lean reads them); rerun only to change them. A
+walk over. The bytes are committed (LeanTests/ImageViewer.lean reads them); rerun only to change them. A
 developer tool, never shipped in the app. Python because the encoders are a few lines of struct and
 zlib byte packing in the standard library, with no build step.
 """

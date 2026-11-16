@@ -5,7 +5,7 @@
 # resize shot quit steps on named and text targets (the Welcome page's links `@text:`, the path
 # prompt's rows `pick.item:`, the tree's rows `tree:`, the tree menu's `menu.item:`, a recent
 # project's `×` `@text:×@tile:editor`), each checked by an `expect`. The same presses on the cell
-# GUI's cells are replayed by LeanTests/W1Welcome.lean.
+# GUI's cells are replayed by LeanTests/WelcomeTab.lean.
 resize 140 40
 wait 1500
 expect tab = Welcome

@@ -7,7 +7,7 @@ Decision file: `docs/decisions/WP4-W2-session.md`.
 
 - `lake build --wfail`: Build completed successfully (324 jobs)
 - `lake exe ideil-test`: unit: 1071 passed, 0 failed
-- `lake exe ideil-gui-test`: gui stub: 730 passed, 0 failed (W2: 39 checks in `LeanTests/W2Session.lean`)
+- `lake exe ideil-gui-test`: gui stub: 730 passed, 0 failed (W2: 39 checks in `LeanTests/SessionRestore.lean`)
 - `lake exe ideil-engine-test`: engine-unit: 269 passed, 0 failed
 - `bash scripts/purity-check.sh`: PASS
 - `home-leak-check.sh` ideil-test / ideil-gui-test / ideil-engine-test: nothing written under HOME (exit 0)

@@ -9,7 +9,7 @@ Branch `worktree-agent-af73aba8b9396488a` (from `911a180`; main merged at `5e257
 |---|---|
 | `lake build --wfail` | Build completed successfully |
 | `lake exe ideil-test` | unit: 1071 passed, 0 failed (U2 tab-menu expectations gain the two C4 items) |
-| `lake exe ideil-gui-test` | gui stub: 783 passed, 0 failed (C4 checks in `LeanTests/C4Split.lean`) |
+| `lake exe ideil-gui-test` | gui stub: 783 passed, 0 failed (C4 checks in `LeanTests/SplitEditor.lean`) |
 | `lake exe ideil-engine-test` | engine-unit: 269 passed, 0 failed |
 | `scripts/purity-check.sh` | purity-check: PASS |
 | `home-leak-check.sh` ideil-test / ideil-gui-test / ideil-engine-test | nothing written under HOME (exit 0), all three |

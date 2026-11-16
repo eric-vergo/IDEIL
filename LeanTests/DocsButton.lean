@@ -2,7 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import LeanTests.V3Chrome
+import LeanTests.PixelChrome
 import IdeilGui.Loop
 import LeanTests.Support
 
@@ -41,7 +41,7 @@ private def docsBox? (s : State) : Option PxRect := do
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
-  let s := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
+  let s := PixelChrome.guiDocs 1440 900 #["/w/a.lean"]
   let p := (layout s).px.get!
   let its := PxSide.items p
   -- 1. the item, its icon, its target and tooltip

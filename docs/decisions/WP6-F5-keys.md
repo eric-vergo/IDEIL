@@ -165,7 +165,7 @@ terminal's row), so the Key Reference shows the terminal's `Ctrl-G` again.
 
 ## Tests
 
-`LeanTests/R6F5Fixes.lean` "the macOS app's keys": each key typed as the app receives it (Cmd sets
+`LeanTests/WebToolbarKeyRegressions.lean` "the macOS app's keys": each key typed as the app receives it (Cmd sets
 Ctrl and Cmd; Control alone sets Ctrl) reaches its command or nothing (59 keys); the terminal's
 keys; the labels and the menu key specs (`⌘O`, `⌃G`, `⌘G`, `⌃R`); Copy Line Up, Indent, Outdent on
 buffers; `Option-Shift-Down` and `Cmd-]` through the reducer (not taken by the text keys); the

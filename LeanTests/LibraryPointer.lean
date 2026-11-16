@@ -4,7 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Loop
 import LeanTests.Library
-import LeanTests.V3Chrome
+import LeanTests.PixelChrome
 
 /-!
 # The pointer over the Library page
@@ -40,7 +40,7 @@ def run (check : Check) : IO Unit := do
       s!"{repr (IdeilGui.shapeAt s x y)}"
   | none => check "library pointer: Get is on screen" false ""
   -- with pixel chrome: the button's drawn rectangle (its named target) maps to its cells
-  let g := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
+  let g := PixelChrome.guiDocs 1440 900 #["/w/a.lean"]
   let (gp, _) := LeanTests.Library.page items
   let g : State := { g with docs := gp.docs, active := gp.active, library := gp.library }
   let tgt := (PxTargets.targets g).find? (·.1 == "library:mil:Get")

@@ -2,7 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import LeanTests.R6B5aHit
+import LeanTests.PixelHitPath
 import LeanTests.Support
 
 /-!
@@ -43,10 +43,10 @@ open LeanTests.Support (Check)
 def text : String := "\n".intercalate ((List.range 300).map fun i => s!"def v{i} : Nat := {i}")
 
 /-- The scene: one Lean tab, 1440 × 900 points, rows of 18 points, the caret at the start. -/
-def base : State := R6B5aHit.scene 1440 900 #["/w/a.lean"] (text := text)
+def base : State := PixelHitPath.scene 1440 900 #["/w/a.lean"] (text := text)
 
 /-- `s` scrolled by `pt` points from where it is, then settled. -/
-def by_ (s : State) (pt : Int) : State := R6B5aHit.settle (s.scrollByPt pt)
+def by_ (s : State) (pt : Int) : State := PixelHitPath.settle (s.scrollByPt pt)
 
 /-- A wheel event over the text, down, of `amount` hundredths of a step (0: a notch). -/
 def wheel (s : State) (amount : Nat := 0) (alt := false) : Event :=
@@ -55,7 +55,7 @@ def wheel (s : State) (amount : Nat := 0) (alt := false) : Event :=
 
 /-- Events through the reducer, settled after each (one frame each). -/
 def frames (s : State) (fs : List (List Event)) : State :=
-  fs.foldl (fun s es => R6B5aHit.runE s es) s
+  fs.foldl (fun s es => PixelHitPath.runE s es) s
 
 /-- The editor tile of the layout. -/
 def editorTile (s : State) : Option (PxLayout × PxTile) := do
@@ -69,7 +69,7 @@ def frameOf (s : State) : Screen := PxFrame.screen s (render s s.cols s.rows)
 /-- Part 1: distances. -/
 def distance (check : Check) : IO Unit := do
   let d (s : State) (es : List Event) : Int :=
-    Int.ofNat (R6B5aHit.runE s es).scrollPos - Int.ofNat s.scrollPos
+    Int.ofNat (PixelHitPath.runE s es).scrollPos - Int.ofNat s.scrollPos
   check "pixel scroll: one notch is 50 points" (d base [wheel base] == 5000)
     s!"{d base [wheel base]}"
   check "pixel scroll: five notches in one frame are 250 points"
@@ -81,7 +81,7 @@ def distance (check : Check) : IO Unit := do
     (d base [wheel base (alt := true)] == 25000) ""
   -- a stream: monotone, and always rows of the cell height and the part of a row below them
   let (_, ok, mono) := (List.range 240).foldl (init := (base, true, true)) fun (s, ok, mono) _ =>
-    let s' := R6B5aHit.runE s [wheel s]
+    let s' := PixelHitPath.runE s [wheel s]
     let rh := s'.rowHund
     (s', ok && s'.scrollSub < rh && s'.scrollPos == s'.scrollLine * rh + s'.scrollSub,
       mono && s'.scrollPos ≥ s.scrollPos)
@@ -214,7 +214,7 @@ def follow (check : Check) : IO Unit := do
   let l := layout s0
   let first := s0.scrollLine
   let place (s : State) (line : Nat) : State :=
-    R6B5aHit.settle (s.setBuf (s.buf.setCursor ⟨line, 2⟩))
+    PixelHitPath.settle (s.setBuf (s.buf.setCursor ⟨line, 2⟩))
   -- the caret on a middle row: the cursor, moved up by the offset
   let s := by_ (place s0 (first + 4)) 7
   let f := frameOf s
@@ -239,11 +239,11 @@ def follow (check : Check) : IO Unit := do
     s!"{p7.cellPt p7.tiles (l.text.x + 1) (l.text.y + 3)}"
   -- a key reveals the caret on the first row; one on a whole row keeps the offset
   let s := by_ (place s0 first) 7
-  let s' := R6B5aHit.runE s [.key .right {}]
+  let s' := PixelHitPath.runE s [.key .right {}]
   check "pixel scroll: a key reveals a caret on the row moved up under the top"
     (s.scrollSub == 700 && s'.scrollSub == 0 && s'.scrollLine == first) s!"{s'.scrollSub}"
   let s := by_ (place s0 (first + 4)) 7
-  let s' := R6B5aHit.runE s [.key .right {}]
+  let s' := PixelHitPath.runE s [.key .right {}]
   check "pixel scroll: a key with the caret on a whole row keeps the offset"
     (s'.scrollSub == 700 && s'.scrollLine == first) s!"{s'.scrollSub}"
   -- the sliders keep the text area's track; the editor's thumb follows the part of a row (its
@@ -258,7 +258,7 @@ def follow (check : Check) : IO Unit := do
     (sl0.map (·.band) == sl7.map (·.band) && mono &&
       (ys.head?.join.map (·.y)) != (ys.getLast?.join.map (·.y))) s!"{ys.map (·.map (·.y))}"
   -- the formulas follow, their clip stays the text area
-  let m0 := R6B5aHit.mathScene 1440 900
+  let m0 := PixelHitPath.mathScene 1440 900
   let m7 := by_ m0 7
   let glyphs (s : State) : Array (Int × Int × Char) :=
     (frameOf s).chrome.filterMap fun | .glyph x y c .. => some (x, y, c) | _ => none

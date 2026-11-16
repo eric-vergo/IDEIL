@@ -46,7 +46,7 @@ def declLines (n : Nat) : Array String :=
 on) on one Lean tab of `n` declarations whose outline is its syntactic one, drawn once. -/
 def declState (n : Nat) : State :=
   let lines := declLines n
-  let s := V1Pixel.guiPx 1440 900 (m := { icons := true })
+  let s := PixelChromeBase.guiPx 1440 900 (m := { icons := true })
   let d : EditorDoc :=
     ({ buf := Buffer.ofLines lines, doc := { path := "/w/decls.lean" } } : EditorDoc).withLang
   let d := { d with symbols := Outline.symbols .lean lines, symbolsSyn := true,

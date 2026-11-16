@@ -121,13 +121,13 @@ Lean's server answers these per snapshot (no whole-file wait), so they would fol
 
 ## Consequences
 
-- Updated checks: `LeanTests/C1Lang.lean` (`.lean` has an outline), `LeanTests/F2Fixes.lean`
+- Updated checks: `LeanTests/PerTypeLanguages.lean` (`.lean` has an outline), `LeanTests/QuickOpenChromeRegressions.lean`
   (external tab: `(no symbols yet)`), scenario `45_nav_external` (Ctrl-T lists symbols),
   `tests/engine/run.sh` (`--symbols` out of the external-unavailable loop).
-- New: `LeanTests/O1Outline.lean` (`ideil-gui-test`), `tests/fixtures/oldtc` (pinned to
+- New: `LeanTests/LeanOutline.lean` (`ideil-gui-test`), `tests/fixtures/oldtc` (pinned to
   4.34.1; `run.sh` and `gui-smoke.sh` skip it when that toolchain is not installed), scenario
   `95_outline_external`, GUI script `tests/gui/outline_external_mouse.txt` in `gui-smoke.sh`.
 - WP5-O1b: `Outline.mergeLean` (`Ideil/UI/OutlineLean.lean`), `RunNav.engineOutline`; checks
-  `O1b *` in `LeanTests/O1Outline.lean` (merge, state, Ctrl-T); scenario `95_outline_external`
+  `O1b *` in `LeanTests/LeanOutline.lean` (merge, state, Ctrl-T); scenario `95_outline_external`
   and `tests/gui/outline_external_mouse.txt` now expect `even`/`odd` to stay after the answer.
   Status: `docs/status/WP5-O1b.md`.

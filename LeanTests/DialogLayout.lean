@@ -2,7 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import LeanTests.V3Chrome
+import LeanTests.PixelChrome
 import LeanTests.TrustPrompt
 import Ideil.UI.Run
 
@@ -137,10 +137,10 @@ def wheel (s : State) (n : Nat) : State :=
 /-- Every check of the module. -/
 def run (check : Check) : IO Unit := do
   for (size, w, h) in [("640 × 420", 640, 420), ("1440 × 900", 1440, 900)] do
-    let s := V3Chrome.guiDocs w h #["/w/a.lean"]
+    let s := PixelChrome.guiDocs w h #["/w/a.lean"]
     for (name, sd) in ← dialogs s do one check size name sd
   -- a body taller than the smallest window's box: the wheel reaches its last line and stops
-  let s := V3Chrome.guiDocs 640 420 #["/w/a.lean"]
+  let s := PixelChrome.guiDocs 640 420 #["/w/a.lean"]
   let sv := s.openDialog (s.verifyResultDialog (report true))
   let mx := PxDialog.scrollMax sv
   let down := wheel sv 200
@@ -149,13 +149,13 @@ def run (check : Check) : IO Unit := do
     (mx > 0 && (down.dialog?.map (·.scroll)) == some mx &&
       ((PxDialog.geo? down).map fun G => G.top + G.shown == G.lines.size) == some true &&
       ((back.dialog?.map (·.scroll)).getD mx) < mx) s!"{mx}"
-  let big := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
+  let big := PixelChrome.guiDocs 1440 900 #["/w/a.lean"]
   check "Dialog scroll: a body that fits does not scroll"
     (PxDialog.scrollMax (big.openDialog (big.verifyResultDialog (report false))) == 0 &&
       ((wheel (big.openDialog (big.verifyResultDialog (report false))) 5).dialog?.map
         (·.scroll)) == some 0) ""
   -- the bundle QA pass's cases at 1280 × 800
-  let s := V3Chrome.guiDocs 1280 800 #["/w/a.lean"]
+  let s := PixelChrome.guiDocs 1280 800 #["/w/a.lean"]
   let ds ← dialogs s
   let texts (n : String) : String :=
     match ds.find? (·.1 == n) with

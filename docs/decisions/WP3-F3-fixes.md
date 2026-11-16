@@ -1,6 +1,6 @@
 # WP3-F3: fix pass for QA-3 (QA6-301..310, QA6-214)
 
-Solo, on `7a96cbc`. Tests: `LeanTests/F3Fixes.lean` (run by `ideil-gui-test`), updated rows in
+Solo, on `7a96cbc`. Tests: `LeanTests/ComparatorSearchRegressions.lean` (run by `ideil-gui-test`), updated rows in
 `LeanTests/Unit.lean`, `tests/engine/run.sh` (F-3 block), scenarios `70_comparator_audit`
 (two new parts), `75_comparator_lake_search_path` (new), `66_find_in_files` (replace flow),
 `tests/gui/qa6_214_nhds.txt` (in `scripts/gui-regress.sh`).

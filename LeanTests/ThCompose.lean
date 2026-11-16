@@ -4,9 +4,9 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Loop
 import IdeilGui.Stub
-import LeanTests.R6B5aHit
+import LeanTests.PixelHitPath
 import LeanTests.ThPixel
-import LeanTests.V3Chrome
+import LeanTests.PixelChrome
 
 /-!
 # The theme designer's preview composed into the window
@@ -16,7 +16,7 @@ the designer's other suites, `IDEIL_TH15_ONLY=1` these alone). In the GUI with p
 designer's preview is the scene composed by the app's own pipeline at the preview's size, resolved
 with the scene's palette and embedded in the window frame (`Draw.frame`, `Draw.designerEmbed`):
 
-1. (**guard**) the frame the GUI shell draws (`IdeilGui.screenOf`) of every `R6B5aHit` scene but
+1. (**guard**) the frame the GUI shell draws (`IdeilGui.screenOf`) of every `PixelHitPath` scene but
    the theme designer's is the frame recorded in `tests/th/screen-digests.txt` before the
    designer's preview was composed into the window (`IDEIL_TH15_DIGEST_UPDATE=1` rewrites the
    file);
@@ -59,15 +59,15 @@ def recorded : IO (Array (String × String)) := do
     | [n, d] => some (n, d)
     | _ => none).toArray
 
-/-- The scenes whose window frame the designer's preview leaves as it was: every `R6B5aHit` scene
-but the designer's own. -/
+/-- The scenes whose window frame the designer's preview leaves as it was: every `PixelHitPath`
+scene but the designer's own. -/
 def guardScenes : Array (String × State) :=
-  R6B5aHit.scenes.filter (·.1 != "theme-editor")
+  PixelHitPath.scenes.filter (·.1 != "theme-editor")
 
 /-- The guard: the shell's frame of every scene without the designer equals the recorded one. -/
 def runGuard (ck : Check) : IO Unit := do
   if (← IO.getEnv "IDEIL_TH15_DIGEST_UPDATE").isSome then
-    let rows := R6B5aHit.scenes.map fun (n, s) => s!"{n} {hex (IdeilGui.screenOf s)}"
+    let rows := PixelHitPath.scenes.map fun (n, s) => s!"{n} {hex (IdeilGui.screenOf s)}"
     IO.FS.createDirAll "tests/th"
     IO.FS.writeFile digestPath ("\n".intercalate rows.toList ++ "\n")
     IO.println s!"TH15: wrote {digestPath} ({rows.size} scenes)"
@@ -77,7 +77,7 @@ def runGuard (ck : Check) : IO Unit := do
     let d := hex (IdeilGui.screenOf s)
     if (gold.find? (·.1 == n)).map (·.2) == some d then none else some n
   ck "TH15: the window frame of every scene without the designer is the recorded one (guard)"
-    (gold.size == R6B5aHit.scenes.size && differ.isEmpty) s!"{differ} ({gold.size} recorded)"
+    (gold.size == PixelHitPath.scenes.size && differ.isEmpty) s!"{differ} ({gold.size} recorded)"
 
 /-! ## The embed -/
 
@@ -289,7 +289,7 @@ def runCaps (ck : Check) : IO Unit := do
 issues nothing; the next reducer step decodes it. -/
 def runLive (ck : Check) : IO Unit := do
   let s := openAt 1440 900 .dark2026
-  let (r, b) ← V3Chrome.pxShell 1440 900
+  let (r, b) ← PixelChrome.pxShell 1440 900
   let some sh ← IdeilGui.step b {} { st := s } | ck "TH15 live: a shell" false ""; return
   discard <| IdeilGui.Stub.take r
   r.pixRef.set (1360 * 2, 860 * 2)

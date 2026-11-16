@@ -2,7 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import LeanTests.B8Web
+import LeanTests.WebTabs
 import IdeilGui.Menu
 import LeanTests.Support
 import Ideil.Project.BuildVerify
@@ -385,7 +385,7 @@ private def onApps (check : Check) : IO Unit := do
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   command check
-  reducer check "app" (B8Web.gui)
+  reducer check "app" (WebTabs.gui)
   reducer check "terminal" tui
   pure_ check
   onApps check

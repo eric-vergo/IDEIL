@@ -45,7 +45,7 @@ def wheelK (s : State) (kind : MouseKind) (x y : Nat) (amount : Nat := 0) (mods 
     State :=
   let m := { at_ s kind x y amount with mods }
   let (s, ms, _) := pxPass s #[m]
-  R6B5aHit.settle (ms.foldl (fun s m => (update s (.mouse m)).1) s)
+  PixelHitPath.settle (ms.foldl (fun s m => (update s (.mouse m)).1) s)
 
 /-- `s` after the wheel events of `amounts` (hundredths of a step) of `kind`, `per` of them in each
 pass of the shell's point events (one a frame at 120 Hz, two at 60 Hz). -/
@@ -57,7 +57,7 @@ def swipeK (s : State) (kind : MouseKind) (x y : Nat) (amounts : List Nat) (per 
     let now := rest.take per
     rest := rest.drop per
     let (s', ms, _) := pxPass s (now.toArray.map fun a => at_ s kind x y a)
-    s := R6B5aHit.settle (ms.foldl (fun s m => (update s (.mouse m)).1) s')
+    s := PixelHitPath.settle (ms.foldl (fun s m => (update s (.mouse m)).1) s')
   return s
 
 /-- The editor's travel in points for the recorded swipe (FE12's measured path): the reference
@@ -104,8 +104,8 @@ def outlineScene : State :=
   let syms := (Array.range 300).map fun i =>
     ({ name := s!"v{i}", kind := "def", depth := 0, range := (⟨i, 0⟩, ⟨i, 9⟩),
        selection := (⟨i, 4⟩, ⟨i, 4 + (toString i).length + 1⟩) } : UISymbol)
-  R6B5aHit.settle (PaneScroll.base.modifyDoc fun d =>
-    { d with symbols := syms, symbolsGot := some d.editGen })
+  PixelHitPath.settle (PaneScroll.base.modifyDoc fun d =>
+        { d with symbols := syms, symbolsGot := some d.editGen })
 
 /-- The OUTLINE section's checks. -/
 def outline (check : Check) : IO Unit := do
@@ -150,7 +150,7 @@ def outline (check : Check) : IO Unit := do
   let mut bad : Array String := #[]
   let mut presses := 0
   for k in [0:22] do
-    let s := R6B5aHit.settle { s0 with outlineScroll? := some 3, outlineSub := k }
+    let s := PixelHitPath.settle { s0 with outlineScroll? := some 3, outlineSub := k }
     for r in rowsAt k 22 G.body do
       for yy in heights G.view.y G.view.h 22 k r do
         let s' := press s x yy
@@ -161,7 +161,8 @@ def outline (check : Check) : IO Unit := do
       ({presses} presses)" (bad.isEmpty && presses > G.body + 20 * 4) s!"{bad.extract 0 6}"
   -- the slider follows the part of a row (shown while the pointer is over the section)
   let at3 (k : Nat) : State :=
-    R6B5aHit.settle { s0 with outlineScroll? := some 3, outlineSub := k, hoverPt := some (x, y) }
+    PixelHitPath.settle
+      { s0 with outlineScroll? := some 3, outlineSub := k, hoverPt := some (x, y) }
   let thumb (k : Nat) : Option Nat := do
     let s := at3 k
     let l := layout s
@@ -175,11 +176,11 @@ def outline (check : Check) : IO Unit := do
   check "points outline: the slider is drawn and its thumb follows the part of a row"
     (monotone ts && thumb 0 != thumb 21) s!"{ts}"
   check "points outline: no slider while the pointer is elsewhere"
-    (!(PxSide.ops (R6B5aHit.settle { s0 with outlineScroll? := some 3, hoverPt := none })).any
+    (!(PxSide.ops (PixelHitPath.settle { s0 with outlineScroll? := some 3, hoverPt := none })).any
       fun | .rect _ _ 8 _ _ _ 133 => true | _ => false) ""
   -- following the cursor: whole rows
   check "points outline: following the cursor shows whole rows"
-    (PxSide.outlineSub (R6B5aHit.settle { s1 with outlineScroll? := none }) (layout s1) == 0) ""
+    (PxSide.outlineSub (PixelHitPath.settle { s1 with outlineScroll? := none }) (layout s1) == 0) ""
   -- smooth scrolling eases the notch
   let e0 := SmoothScrollTests.tick { s0 with smoothScroll := true } 1000
   let e1 := wheel e0 x y
@@ -188,7 +189,7 @@ def outline (check : Check) : IO Unit := do
     (outlinePos e1 == 0 && ps.getLast? == some 50 && (ps.filter (· < 50)).length ≥ 10 &&
       !e2.smooth.active) s!"{ps}"
   -- the terminal UI: rows
-  let t0 := R6B5aHit.settle { s0 with pxGeom := none }
+  let t0 := PixelHitPath.settle { s0 with pxGeom := none }
   let orc := Chrome.outlineRect t0 (layout t0)
   let t1 := (update t0 (.mouse { kind := .wheelDown, col := orc.x + 3, row := orc.y + 2 })).1
   check "points outline: the terminal UI scrolls the section by rows, no part of a row"
@@ -201,7 +202,7 @@ def helpPos (s : State) : Nat := s.helpScroll * VM.Help.pxRowH + s.helpSub
 
 /-- The key reference's checks. -/
 def keyReference (check : Check) : IO Unit := do
-  let s0 := R6B5aHit.run1 PaneScroll.base .help
+  let s0 := PixelHitPath.run1 PaneScroll.base .help
   let some (vm0, hs) := PxHelp.frame? s0 | check "points help: the page" false ""; return
   let some box := hs.get? .box | check "points help: the box" false ""; return
   let v := VM.Help.pxView box
@@ -231,10 +232,10 @@ def keyReference (check : Check) : IO Unit := do
     (helpPos deep == maxOff && lastBottom deep == some (v.y + v.h))
     s!"{helpPos deep} {maxOff} {lastBottom deep} {v.y + v.h}"
   -- keys move by whole rows
-  let k1 := R6B5aHit.runE s1 [.key .down {}]
+  let k1 := PixelHitPath.runE s1 [.key .down {}]
   check "points help: Down moves a whole row and shows whole rows"
     (k1.helpScroll == s1.helpScroll + 1 && k1.helpSub == 0) s!"{k1.helpScroll} {k1.helpSub}"
-  let kEnd := (List.range 400).foldl (fun s _ => R6B5aHit.runE s [.key .down {}]) s0
+  let kEnd := (List.range 400).foldl (fun s _ => PixelHitPath.runE s [.key .down {}]) s0
   check "points help: Down at the end stops at the list's end" (helpPos kEnd == maxOff)
     s!"{helpPos kEnd} {maxOff}"
   -- the row under the pointer at every offset is the one drawn there (the painter's hover); a
@@ -243,7 +244,7 @@ def keyReference (check : Check) : IO Unit := do
   let mut points := 0
   let shown := (v.h - VM.Help.pxPad) / VM.Help.pxRowH
   for k in [0:22] do
-    let s := R6B5aHit.settle { s0 with helpScroll := 3, helpSub := k }
+    let s := PixelHitPath.settle { s0 with helpScroll := 3, helpSub := k }
     let some (vm, _) := PxHelp.frame? s | bad := bad.push s!"{k}: no page"; continue
     for r in rowsAt k 22 shown do
       for yy in heights (v.y + VM.Help.pxPad) (v.h - VM.Help.pxPad) 22 k r do
@@ -269,7 +270,7 @@ def keyReference (check : Check) : IO Unit := do
       inside ({points} points)" (bad.isEmpty && points > shown + 20 * 4) s!"{bad.extract 0 4}"
   -- the slider follows the part of a row
   let thumb (k : Nat) : Option Nat := do
-    let s := R6B5aHit.settle { s0 with helpScroll := 3, helpSub := k }
+    let s := PixelHitPath.settle { s0 with helpScroll := 3, helpSub := k }
     let (vm, hs) ← PxHelp.frame? s
     let b ← hs.get? .box
     (PxHelp.ops vm s hs).findSome? fun
@@ -285,7 +286,7 @@ def keyReference (check : Check) : IO Unit := do
     (helpPos e1 == 0 && ps.getLast? == some 50 && (ps.filter (· < 50)).length ≥ 10 &&
       !e2.smooth.active) s!"{ps}"
   -- the terminal UI: rows
-  let t0 := R6B5aHit.settle { s0 with pxGeom := none }
+  let t0 := PixelHitPath.settle { s0 with pxGeom := none }
   let some vmT := VM.Help.compute t0 | check "points help: terminal" false ""; return
   let hr := CellHelp.rect vmT t0.cols t0.rows
   let t1 := (update t0 (.mouse { kind := .wheelDown, col := hr.x + 5, row := hr.y + 5 })).1
@@ -296,9 +297,9 @@ def keyReference (check : Check) : IO Unit := do
 
 /-- The scene with the scratchpad shown, holding `rows` commands (`#eval 0` …). -/
 def scratchScene (rows : Nat := 80) : State :=
-  let s := R6B5aHit.run1 PaneScroll.base .scratchpad
-  R6B5aHit.settle { s with scratch := { s.scratch with
-    rows := (Array.range rows).map fun i => { text := s!"#eval {i}", kind := .cmd } } }
+  let s := PixelHitPath.run1 PaneScroll.base .scratchpad
+  PixelHitPath.settle { s with scratch := { s.scratch with
+        rows := (Array.range rows).map fun i => { text := s!"#eval {i}", kind := .cmd } } }
 
 /-- The scratchpad's position in hundredths of a point, counted up from the newest rows. -/
 def scratchPos (s : State) : Nat :=
@@ -360,7 +361,7 @@ def scratchpad (check : Check) : IO Unit := do
   let rh := ch / 100
   for k in [0:rh] do
     let st := { s0.scratch with scroll := 3, scrollSub := k * 100 }
-    let s := R6B5aHit.settle { s0 with scratch := st }
+    let s := PixelHitPath.settle { s0 with scratch := st }
     -- the rows drawn: moved up by `u` points, the first one row earlier while moved
     let u := if k == 0 then 0 else rh - k
     let first := total - n - 3 - (if k == 0 then 0 else 1)
@@ -377,7 +378,7 @@ def scratchpad (check : Check) : IO Unit := do
       line focuses ({presses} presses)" (bad.isEmpty && presses > n + 16 * 4)
     s!"{bad.extract 0 6}"
   -- keys move by whole rows
-  let k1 := R6B5aHit.settle (update { s1 with focus := .panel } (.key .pageUp {})).1
+  let k1 := PixelHitPath.settle (update { s1 with focus := .panel } (.key .pageUp {})).1
   check "points scratch: Page Up moves whole rows" (k1.scratch.scrollSub == 0 &&
     k1.scratch.scroll == s1.scratch.scroll + 3) s!"{k1.scratch.scroll}"
   -- smooth scrolling eases the notch
@@ -388,7 +389,7 @@ def scratchpad (check : Check) : IO Unit := do
     (scratchPos e1 == 0 && ps.getLast? == some 5000 && (ps.filter (· < 5000)).length ≥ 10 &&
       !e2.smooth.active) s!"{ps}"
   -- the terminal UI: rows
-  let t0 := R6B5aHit.settle { s0 with pxGeom := none }
+  let t0 := PixelHitPath.settle { s0 with pxGeom := none }
   let tb := RunScratch.bodyRect t0
   let t1 := (update t0 (.mouse { kind := .wheelUp, col := tb.x + 3, row := tb.y + 1 })).1
   check "points scratch: the terminal UI scrolls the rows by rows, no part of a row"
@@ -403,7 +404,7 @@ def hoverShell (check : Check) : IO Unit := do
   let doc := "\n\n".intercalate ((List.range 30).map fun i =>
     s!"Paragraph {i} of the docstring, long enough to take a row of the box.")
   let h := Hover.ofAnswer { signature := "double (n : Nat) : Nat", doc } ⟨0, 4⟩
-  let s0 := R6B5aHit.settle { PaneScroll.base with hover? := some h }
+  let s0 := PixelHitPath.settle { PaneScroll.base with hover? := some h }
   let some hg := PxHover.hoverGeo? s0 | check "points hover: geometry" false ""; return
   let (x, y) := hg.box.centre
   let r ← Stub.new 140 40

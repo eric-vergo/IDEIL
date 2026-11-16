@@ -34,7 +34,7 @@ By hand:
 - `CFBundleIconFile` is now `IDEIL.icns` (with the extension, so it names the unchanged file explicitly).
 - Script-local shell variables `IDEIL=…` in `rt-test/run.sh` and `scripts/mathlib-check.sh` → `ideil_bin` (they
   were not environment variables); both scripts ran green inside `mac-smoke`.
-- `LeanTests/F2Round4.lean`: the breadcrumb test's path `/Users/eric/Github/IDEIL/…` → `/Users/eric/Github/proj/…`
+- `LeanTests/SameFileRegressions.lean`: the breadcrumb test's path `/Users/eric/Github/IDEIL/…` → `/Users/eric/Github/proj/…`
   (the folder name is test data, not the brand).
 - `docs/PLAN-6.md`: two lines put the old name in code spans; one line reflowed. `docs/HANDOFF.md`: clone line uses
   `~/Github/IDEIL` (the directory); a "Brand (A2)" paragraph in the round-6 section. `docs/QA-GUI.md`: the
@@ -118,7 +118,7 @@ both gui runs, and the golden runs were consistent.
 ## Open
 
 - A1b: rename `mac/IDEIL.icns` (then `CFBundleIconFile`, `bundle-app.sh` :13/:66-67, `.gitattributes`, `PURITY.md`,
-  `MAC-APP.md`, `LeanTests/C3Image.lean`'s `IDEiL.ICNS` test name is data only) and drop `scripts/mac-icon.py`
+  `MAC-APP.md`, `LeanTests/ImageViewer.lean`'s `IDEiL.ICNS` test name is data only) and drop `scripts/mac-icon.py`
   and the `.icns` exceptions from the gate / allow list.
 - Every package merged after A2 must pass `brand-check.sh` (it runs in `qa.sh`); a branch cut before A2 that adds
   "IDEIL" prose will fail it after the merge.

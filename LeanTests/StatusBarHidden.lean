@@ -2,8 +2,8 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import LeanTests.V3Chrome
-import LeanTests.R6B5aHit
+import LeanTests.PixelChrome
+import LeanTests.PixelHitPath
 
 /-!
 # The status bar hidden by default
@@ -24,7 +24,7 @@ open LeanTests.Support (Check)
 /-- A GUI state on a `1280 × 800` point window with Lean documents `paths`, the status bar hidden
 (`bar = false`) or shown. -/
 def gui (paths : Array String) (bar : Bool) : State :=
-  let s := V3Chrome.guiDocs 1280 800 paths
+  let s := PixelChrome.guiDocs 1280 800 paths
   let s := { s with prefs := { s.prefs with statusBar := bar } }
   let (cols, rows) := PxFrame.gridFor s s.pxGeom.get!
   { s with cols, rows }
@@ -54,7 +54,7 @@ def toggle (check : Check) : IO Unit := do
     (l.status.isEmpty && p.statusItems.h == 0 && p.editor.y + p.editor.h == 800 - VsM.gap &&
       !(PxTargets.targets s).any (·.1.startsWith "status:") && (PxChrome.statusOps s).isEmpty)
     s!"{repr l.status} {repr p.editor}"
-  let s2 := R6B5aHit.run1 s .toggleStatusBar
+  let s2 := PixelHitPath.run1 s .toggleStatusBar
   let l2 := layout s2
   let p2 := l2.px.get!
   check "status bar (GUI): the toggle shows it: the 28 point area, its items, the cards above it"
@@ -63,14 +63,14 @@ def toggle (check : Check) : IO Unit := do
       (PxTargets.targets s2).any (·.1 == "status:gotoLine")) s!"{repr p2.editor}"
   check "status bar (GUI): hidden, the editor has more rows than shown"
     (l.text.h > l2.text.h) s!"{l.text.h} {l2.text.h}"
-  let s3 := R6B5aHit.run1 s2 .toggleStatusBar
+  let s3 := PixelHitPath.run1 s2 .toggleStatusBar
   check "status bar (GUI): a second toggle hides it again, and says how to show it"
     (!s3.prefs.statusBar && (layout s3).status.isEmpty &&
       (s3.message.splitOn "View > Status Bar").length > 1) s3.message
   -- the terminal: the row it frees
   let t := tui false
   let lt := layout t
-  let t2 := R6B5aHit.run1 t .toggleStatusBar
+  let t2 := PixelHitPath.run1 t .toggleStatusBar
   let lt2 := layout t2
   check "status bar (terminal): hidden, the message line is the last row and the editor gains it"
     (lt.status.isEmpty && lt.message.y == 23 && lt.text.h == 23 && lt2.status.y == 23 &&

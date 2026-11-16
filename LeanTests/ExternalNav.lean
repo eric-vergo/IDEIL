@@ -7,7 +7,7 @@ import Ideil.Engine.External.Nav
 import Ideil.Project.Engines
 import LeanTests.Support.Check
 import LeanTests.Support.Permits
-import LeanTests.R6B3Client
+import LeanTests.EngineClient
 
 /-!
 # Navigation over the external engine
@@ -222,7 +222,7 @@ while True:
 def switchedOff (check : Check) : IO Unit := do
   let dir ← Ideil.Rt.IO.createTempDir
   try
-    let fake ← LeanTests.R6B3Client.writePy dir "fake-no-hover" fakeNoHoverPy
+    let fake ← LeanTests.EngineClient.writePy dir "fake-no-hover" fakeNoHoverPy
     let log := dir / "lsp.log"
     let a := dir / "A.lean"
     IO.FS.writeFile a "def a := 1\n"
@@ -241,7 +241,7 @@ def switchedOff (check : Check) : IO Unit := do
     let second ← attempt
     let defs ← eng.definitionAt ⟨0, 4⟩
     eng.shutdown
-    let hovers := (← LeanTests.R6B3Client.logLines log).filter (· == "textDocument/hover")
+    let hovers := (← LeanTests.EngineClient.logLines log).filter (· == "textDocument/hover")
     let want :=
       "Hover is not available on Lean v4.0.0: its server does not answer textDocument/hover"
     check "external nav: a request the server lacks switches its feature off, with its message"

@@ -48,7 +48,7 @@ the exit), the kill last. The engines send no SIGTERM; the SIGTERM first pass on
   `Supervised.sample`, `EngineMain.rssMb?` (timeout 5 s kept) and `--watch` (the CPU column);
   `Supervised` re-exports `parseCpuTime` (the tests call it there).
 - `SymbolKind.name`, `CompletionKind.name`, `TokenKind.name` in `Engine/Types`; EngineBridge's two
-  copies go (its `symbolKindName` stays as a one-line wrapper: `LeanTests/O1Outline` calls it);
+  copies go (its `symbolKindName` stays as a one-line wrapper: `LeanTests/LeanOutline` calls it);
   `EngineMain.completionKindName` still prints `theorem` / `constant` as `other` (the
   `tests/engine` goldens).
 - `Ideil/Kernel/Types.lean`: the `Kernel.Route` / `Kernel.Verify` data types, same names,

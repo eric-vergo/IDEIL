@@ -54,7 +54,7 @@
 ## Deviations
 
 - Scenario number **64** (`tests/scenarios/64_boundaries.txt`; 57 was the design's, 62/63 are taken).
-- The U9 unit checks live in `LeanTests/U9Bounds.lean`, run by `ideil-gui-test` (one file for the
+- The U9 unit checks live in `LeanTests/BoundsCommandBar.lean`, run by `ideil-gui-test` (one file for the
   pure and the stub checks, to keep `LeanTests/Unit.lean` free of edits other packages also make).
 - The panel and side panes got no outer rounded frame: the panes fill the window edge to edge,
   and a rounded frame there showed square cell backgrounds in its corners; the lifted tab, the

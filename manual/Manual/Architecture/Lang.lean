@@ -327,13 +327,16 @@ spans,
 the state over lines, the math scanner and the stub GUI's rendered formulas on them) and the
 lexer's properties over random lines from every start state (spans in bounds, non-empty, ordered
 and disjoint; an edit re-lexed through the cache gives the states of a fresh build).
-{file}`LeanTests/C1Lang.lean` covers the language table and the six other scanners.
-{file}`LeanTests/R6M1Math.lean` holds a table of math cases for Lean, Markdown and Verso text
+{file}`LeanTests/PerTypeLanguages.lean` covers the language table and the six other scanners.
+{file}`LeanTests/MathPreviewModel.lean` holds a table of math cases for Lean, Markdown and Verso
+text
 (each delimiter, escapes, `$` in strings and code, code spans, fences, multi-line display blocks,
 typing into a formula), runs the scanner over the fixture files in {file}`tests/fixtures/math/`, and
 a
-table of TeX approximations. The declaration heads are pinned by the shared-helpers suite
-({file}`LeanTests/R6B2Helpers.lean`, which runs Go to Symbol, the sorry tracker and the outline over
+table of TeX approximations. The declaration heads are pinned by the shared-helpers
+suite
+({file}`LeanTests/SharedHelpers.lean`, which runs Go to Symbol, the sorry tracker and the outline
+over
 the
 same lines) and by the sorry tracker's own tests.
 

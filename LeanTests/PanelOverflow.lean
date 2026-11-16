@@ -2,8 +2,8 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import LeanTests.V3Chrome
-import LeanTests.R6B5aHit
+import LeanTests.PixelChrome
+import LeanTests.PixelHitPath
 
 /-!
 # The panel's overflow menu
@@ -21,8 +21,8 @@ open LeanTests.Support (Check)
 
 /-- The panel shown on Problems in a window `w` points wide. -/
 def panelState (w : Nat) : State :=
-  let s := V3Chrome.guiDocs w 700 #["/w/a.lean"]
-  R6B5aHit.run1 s .problems
+  let s := PixelChrome.guiDocs w 700 #["/w/a.lean"]
+  PixelHitPath.run1 s .problems
 
 /-- The overflow menu's rows, when one is open. -/
 def menuTitles (s : State) : Array String :=
@@ -45,7 +45,7 @@ def run (check : Check) : IO Unit := do
   let h := VM.Hit.Map.of s
   check "panel overflow: a press on the button is the overflow command"
     (h.actionAt? (b.x + 5) (b.y + 5) == some (.cmd .panelTabsMore)) ""
-  let s1 := R6B5aHit.run1 s .panelTabsMore
+  let s1 := PixelHitPath.run1 s .panelTabsMore
   let rows := menuTitles s1
   check "panel overflow: the menu lists the hidden tabs and none that is shown"
     (!rows.isEmpty && rows.size + tabs.size == 4 && !rows.any (·.startsWith "Problems"))
@@ -54,11 +54,11 @@ def run (check : Check) : IO Unit := do
   let some k := m.items.findIdx? (·.title.startsWith "Terminal")
     | check "panel overflow: Terminal is hidden at 460 points" false s!"{rows}"; return
   let (s2, _) := State.runMenuItem Command.run { s1 with overlay := none } m m.items[k]!.action
-  let s2 := R6B5aHit.settle s2
+  let s2 := PixelHitPath.settle s2
   check "panel overflow: a row shows its tab, which then has a pill"
     (s2.panel.tab == .terminal &&
       (PxTargets.targets s2).any (·.1 == "panel.tab:Terminal")) s!"{repr s2.panel.tab}"
-  let s3 := R6B5aHit.run1 s2 .panelTabsMore
+  let s3 := PixelHitPath.run1 s2 .panelTabsMore
   check "panel overflow: Problems now hidden is listed; the active tab is marked only if hidden"
     ((menuTitles s3).any (·.startsWith "Problems") && !(menuTitles s3).any (·.startsWith "✓"))
     s!"{menuTitles s3}"

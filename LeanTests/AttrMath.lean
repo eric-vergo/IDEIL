@@ -2,7 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import LeanTests.R6M2Math
+import LeanTests.MathRendered
 import LeanTests.Support
 
 /-!
@@ -130,12 +130,12 @@ private def mathChecks (check : Check) : IO Unit := do
     ((sa.getD 1 #[]).toList.map (·.tex) == ["p"]) s!"{sa.toList.map fun a => a.toList.map (·.tex)}"
 
 private def guiChecks (check : Check) : IO Unit := do
-  let s := R6M2Math.gui repro
+  let s := MathRendered.gui repro
   let texs := s.texCache.toList.filterMap fun (k, _) => (TexMath.ofKey? k).map (·.1)
   check "attribute math in the GUI: each of the four docstrings' formulas laid out"
     (texs.length == 4 && texs.contains "f : \\mathbb{C} \\to \\mathbb{C}" &&
       texs.contains "z \\in \\mathbb{C}") s!"{texs}"
-  let ims := (R6M2Math.frame s).formulas
+  let ims := (MathRendered.frame s).formulas
   check "attribute math in the GUI: the four formulas are drawn" (ims.size == 4) s!"{ims.size}"
 
 /-! ## Properties over random lines -/

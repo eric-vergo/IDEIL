@@ -2,8 +2,8 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import LeanTests.V3Chrome
-import LeanTests.R6B5aHit
+import LeanTests.PixelChrome
+import LeanTests.PixelHitPath
 
 /-!
 # The OUTLINE section at any height
@@ -24,7 +24,7 @@ open LeanTests.Support (Check)
 /-- A GUI state on a `1280 × h` point window: the side bar shown, a Lean document with `n`
 outline symbols. -/
 def state (h n : Nat) : State :=
-  let s := V3Chrome.guiDocs 1280 h #["/w/a.lean"]
+  let s := PixelChrome.guiDocs 1280 h #["/w/a.lean"]
   let syms : Array UISymbol := (List.range n).toArray.map fun i =>
     { name := s!"sym{i}", kind := "theorem", selection := (⟨i, 0⟩, ⟨i, 4⟩), depth := 0 }
   let s := s.modifyDoc fun d => { d with symbols := syms, symbolsGot := some d.editGen }
@@ -36,7 +36,7 @@ def ev (k : MouseKind) (t : String) (clicks : Nat := 1) : Event :=
 
 /-- Run events through the stub shell (pixel chrome, `1280 × h` points), one frame each. -/
 def drive (h : Nat) (st : State) (evs : List Event) : IO (Option State) := do
-  let (r, b) ← V3Chrome.pxShell 1280 h
+  let (r, b) ← PixelChrome.pxShell 1280 h
   let some sh ← IdeilGui.step b {} { st := st } | return none
   let mut sh := sh
   for e in evs do
@@ -81,8 +81,8 @@ def run (check : Check) : IO Unit := do
       (yOf sHigh "section:outline").any (· ≥ 32 + VsM.paneTitleH + State.treeMinPt))
     s!"{sLow.prefs.outlinePt} {yOf sHigh "section:outline"}"
   -- folded and expanded again: the same height
-  let f1 := R6B5aHit.settle { s1 with outlineOpen := false }
-  let f2 := R6B5aHit.settle { f1 with outlineOpen := true }
+  let f1 := PixelHitPath.settle { s1 with outlineOpen := false }
+  let f2 := PixelHitPath.settle { f1 with outlineOpen := true }
   check "outline sash: folding and expanding keeps the section's height"
     (f1.prefs.outlinePt == s1.prefs.outlinePt && yOf f2 "section:outline" == some top1 &&
       (PxTargets.find? f1 "sash:outline").isNone) s!"{yOf f2 "section:outline"}"

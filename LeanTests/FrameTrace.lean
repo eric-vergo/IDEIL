@@ -3,7 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.FrameTrace
-import LeanTests.V3Chrome
+import LeanTests.PixelChrome
 import LeanTests.Support
 
 /-!
@@ -56,7 +56,7 @@ def run (check : Check) : IO Unit := do
   check "frame trace: a live frame, no wheel events" ((line 1 true {} 0 0 "").startsWith
     "ft v=1 n=1 k=live" && field? (line 1 true {} 0 0 "") "wv" == some "-") (line 1 true {} 0 0 "")
   -- 3. the layout fields
-  let s := V3Chrome.guiDocs 1440 900 #["/w/a.lean"] (dpi := 100)
+  let s := PixelChrome.guiDocs 1440 900 #["/w/a.lean"] (dpi := 100)
   let s := s.setBuf { s.buf with cursor := ⟨1, 3⟩ }
   let g := geom s (layout s)
   let n (k : String) : Nat := ((field? g k).bind String.toNat?).getD 0
@@ -71,7 +71,7 @@ def run (check : Check) : IO Unit := do
   let ed := ((field? g "ed").bind fun e => ((e.splitOn ":").getD 1 "").toNat?).getD 0
   check "frame trace: the groups' width is the editor card's less its two border points"
     (groupsField s == toString (ed - 2) && ed > 2) s!"{groupsField s} {g}"
-  let narrow := V3Chrome.guiDocs 480 900 #["/w/a.lean"] (dpi := 100)
+  let narrow := PixelChrome.guiDocs 480 900 #["/w/a.lean"] (dpi := 100)
   check "frame trace: in a narrow window the groups keep their 220 points (Code-OSS's minimum)"
     (groupsField narrow == "220") (groupsField narrow)
   check "frame trace: no groups' width without pixel chrome" (groupsField ({} : State) == "-") ""

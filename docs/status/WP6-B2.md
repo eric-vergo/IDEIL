@@ -3,7 +3,7 @@
 Branch `wt-b2` (worktree `/Users/eric/Github/IDEIL-wt-b2`), cut from main `163c946`. Briefs: `docs/PLAN-6.md` "B2" and
 `docs/review/ROUND6-REVIEW.md` (B1) §1, §3, §6, §7 with the overseer's decisions on Q2–Q9. Decisions:
 `docs/decisions/WP6-B2-helpers.md` (homes, kept variants, dead code), `WP6-B2-decl-heads.md` (Q2),
-`WP6-B2-fixes.md` (Q5, Q6, Q8). New checks: `LeanTests/R6B2Helpers.lean`, run by `ideil-gui-test` since B2b (it had
+`WP6-B2-fixes.md` (Q5, Q6, Q8). New checks: `LeanTests/SharedHelpers.lean`, run by `ideil-gui-test` since B2b (it had
 its own executable `ideil-b2-test` until then). Integration with B4 and X2: section "Integration (B2b)" below.
 
 ## Outcome
@@ -41,7 +41,7 @@ message sweep (272 sites) shortens lines rather than removing them, and most mer
 Plain `abbrev`/`def` with a "Deprecated alias (round 6 B2)" docstring, not `@[deprecated]` (its warning would fail
 `--wfail` on the test executables).
 
-New test file: `LeanTests/R6B2Helpers.lean` (341 lines, 77 checks).
+New test file: `LeanTests/SharedHelpers.lean` (341 lines, 77 checks).
 
 ## Integration (B2b, 2026-11-11)
 

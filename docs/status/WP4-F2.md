@@ -17,7 +17,7 @@ scratch restart's shutdown guard + PURITY rows `ab07cc9`, docs in the following 
 | QA7-207 (P3) | fixed: an untitled tab's breadcrumb is its bare name (`Chrome.breadcrumbParts`) |
 | QA7-208 (P3) | fixed: `Html.isAtomTag` separates form controls (`View Full Graph`) |
 
-Tests: `LeanTests/F2Round4.lean` (lib `F2R4Tests`, run by `ideil-gui-test`, 30 checks),
+Tests: `LeanTests/SameFileRegressions.lean` (lib `F2R4Tests`, run by `ideil-gui-test`, 30 checks),
 `scratchRunawayTests` in `LeanTests/Engine.lean` (6), `tests/pty/test_f2r4.py` (2), scenario 88
 updated (`expect_not Open in Web View`). Ledger: `docs/PURITY.md` rows for `Ideil/UI/App.lean`
 (1 → 2: `IO.FS.realPath`) and `Ideil/Project/Blueprint.lean` (new, 1). No C change.

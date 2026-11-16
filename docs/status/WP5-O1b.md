@@ -26,7 +26,7 @@ and the `mutual` defs `even` and `odd` are not. The probe ran in the Mathlib wor
   is for the current `editGen`, otherwise from a fresh scan. An answer for an older `editGen` adds
   only the names the answer lacks.
 - Tests:
-  - `LeanTests/O1Outline.lean`: 11 new `O1b` checks covering `mutual`, `lemma` (in a
+  - `LeanTests/LeanOutline.lean`: 11 new `O1b` checks covering `mutual`, `lemma` (in a
     namespace, a section and at the top level), depth from the engine rows, no duplicates
     (an identical answer, an instance name, a range starting at `open … in`), stale answers,
     the state (no flicker, an older answer) and Ctrl-T. The existing "different answer"

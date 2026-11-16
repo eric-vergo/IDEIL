@@ -2,7 +2,7 @@
 
 Branch `wt-b5a` (worktree `/Users/eric/Github/IDEIL-wt-b5a`), cut from main `1027aa5`; main `fb10f61` (E, purity)
 merged before the acceptance run. Briefs: `docs/PLAN-6.md` "B5" and `docs/review/ROUND6-REVIEW.md` §5 (governing). Decision for all of
-B5: `docs/decisions/WP6-B5-view-models.md`. New checks: `LeanTests/R6B5aHit.lean` (run by `ideil-gui-test`),
+B5: `docs/decisions/WP6-B5-view-models.md`. New checks: `LeanTests/PixelHitPath.lean` (run by `ideil-gui-test`),
 digests `tests/b5/hit-digests.txt`.
 
 ## Outcome

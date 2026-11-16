@@ -2,7 +2,7 @@
 
 Branch `wt-m2` (worktree `/Users/eric/Github/IDEIL-wt-m2`), cut from main `f80be3f` (with M1 and A2); main
 merged before the acceptance run (see the table). Decision: `docs/decisions/WP6-M2-renderer.md` (spike, design,
-the overseer's four answers, deviations). Stub checks: `LeanTests/R6M2Math.lean` (library `R6M2Tests`, run by
+the overseer's four answers, deviations). Stub checks: `LeanTests/MathRendered.lean` (library `R6M2Tests`, run by
 `ideil-gui-test`).
 
 ## Outcome

@@ -239,7 +239,8 @@ tag := "arch-edit-tests"
 The unit suite ({file}`LeanTests/Unit.lean`) tests the abbreviation machine on bare buffers, the
 indentation rules, and bracket matching (with brackets in strings and comments skipped) through
 the editor's highlighting; the scripted-GUI suite types `\alpha` through the whole event loop; the
-dialog suite ({file}`LeanTests/M1Dialogs.lean`) runs Toggle Line Comment as a command. The diff has
+dialog suite ({file}`LeanTests/DialogsMouse.lean`) runs Toggle Line Comment as a command. The diff
+has
 direct tests of empty sides, insertions, the pairing into `changed` rows and the positional
 fallback past the cap.
 {file}`scripts/qa.sh`'s stage `abbrev-sync` regenerates the abbreviation table from the vendored

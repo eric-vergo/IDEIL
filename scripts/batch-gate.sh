@@ -57,7 +57,7 @@ while [ $# -gt 0 ]; do
 done
 
 # the digests' guard units (`IDEIL_TEST_UNITS` names)
-FRAME_UNITS="R6B5aHit.run,ThCompose.runAll,ThProv.runAll"
+FRAME_UNITS="PixelHitPath.run,ThCompose.runAll,ThProv.runAll"
 # stub units that pin a recorded value another batch's change can move (the Normal themes' digests)
 PINNED_UNITS="ThFixes.run"
 # the stages of `qa.sh --quick` this gate runs every time (step 3), by their qa.sh names

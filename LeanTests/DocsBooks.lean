@@ -6,7 +6,7 @@ import Ideil.Project.Docs
 import Ideil.Project.Library
 import LeanTests.Library
 import LeanTests.ServeHardening
-import LeanTests.V3Chrome
+import LeanTests.PixelChrome
 
 /-!
 # The bundled books in Help: Documentation and the Library
@@ -184,7 +184,7 @@ def reducer (check : Check) : IO Unit := do
     (Library.actions v₀ ref == #[.openPage] &&
       Library.status v₀ ref == "Included with IDEiL, but not in this build") ""
   -- Open in the GUI: the server asked for, then the Reference's page in the documentation's tab
-  let s := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
+  let s := PixelChrome.guiDocs 1440 900 #["/w/a.lean"]
   let (s, _) := cmd s .libraryOpen
   let (s, _) := evs s [.app (.libraryScanned scan)]
   let (s1, c1) := keys (s.librarySelect refIdx 0) [.enter]
@@ -205,7 +205,7 @@ def reducer (check : Check) : IO Unit := do
     (!hasJob c4 (· == .serveDocs) && s4.webTabs.size == s2.webTabs.size && s4.cur.kind.isWeb &&
       (s4.webTab? w.id).any (·.url == url ++ "reference/")) s!"{s4.webTabs.map (·.url)}"
   -- Help: Documentation opens the manual itself; the listing stays at the root
-  let (h1, _) := cmd (V3Chrome.guiDocs 1440 900 #["/w/a.lean"]) .helpDocs
+  let (h1, _) := cmd (PixelChrome.guiDocs 1440 900 #["/w/a.lean"]) .helpDocs
   let (h2, _) := evs h1 [.app (.docsServed (some url) "" ["reference"])]
   check "LB2 Help: Documentation opens the manual directly when books are served with it"
     (h2.webTabs.any (·.url == url ++ "manual/") && (h2.docsTab?.any (·.site == url)))

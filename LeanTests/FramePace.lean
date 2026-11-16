@@ -4,7 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Stub
 import IdeilGui.Loop
-import LeanTests.V3Chrome
+import LeanTests.PixelChrome
 import LeanTests.Support
 
 /-!
@@ -75,10 +75,10 @@ def run (check : Check) : IO Unit := do
   check "pace: an engine answer that changed the goals, long after input: drawn now, not held"
     (tickPlan { bg with answer := true } == .draw) s!"{repr (tickPlan { bg with answer := true })}"
   -- 2. the poll first; what it delivers is drawn in the same step
-  let (r, b) ← V3Chrome.pxShell 1440 900
+  let (r, b) ← PixelChrome.pxShell 1440 900
   let log ← IO.mkRef #[]
   let idles ← IO.mkRef 0
-  let st := { (V3Chrome.guiDocs 1440 900 #["/w/a.lean"]) with pxGeom := none }
+  let st := { (PixelChrome.guiDocs 1440 900 #["/w/a.lean"]) with pxGeom := none }
   let some sh ← IdeilGui.step (paced b log false idles (pure ())) {} { st }
     | check "pace shell" false ""; return
   discard <| Stub.take r

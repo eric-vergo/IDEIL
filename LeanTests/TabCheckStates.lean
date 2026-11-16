@@ -2,8 +2,8 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import LeanTests.V3Chrome
-import LeanTests.R6B5aHit
+import LeanTests.PixelChrome
+import LeanTests.PixelHitPath
 
 /-!
 # Every engine, kernel and check state of a tab
@@ -29,7 +29,7 @@ open LeanTests.Support (Check)
 /-- A GUI state on a `1280 × 800` point window with Lean documents `a.lean` and `b.lean` and a
 Markdown file, the status bar hidden, the first tab active. -/
 def base : State :=
-  let s := V3Chrome.guiDocs 1280 800 #["/w/a.lean", "/w/b.lean", "/w/c.md"]
+  let s := PixelChrome.guiDocs 1280 800 #["/w/a.lean", "/w/b.lean", "/w/c.md"]
   let s := { s with prefs := { s.prefs with statusBar := false } }
   let (cols, rows) := PxFrame.gridFor s s.pxGeom.get!
   { s with cols, rows }

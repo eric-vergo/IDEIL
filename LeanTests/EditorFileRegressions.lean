@@ -1,0 +1,238 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import IdeilGui.Stub
+import IdeilGui.Keys
+import IdeilGui.Loop
+import IdeilGui.Render
+import Ideil.UI.EngineBridge
+import Ideil.Project.Search
+import LeanTests.Support
+
+/-!
+# QA fixes: final fix round of the third round
+
+Regression checks for the final fix round of the third round (the rows of `docs/qa/BUGS.md`), run
+from `LeanTests/Gui.lean`'s `main` on pure state and the stub backend.
+
+## References
+
+* `docs/decisions/WP3-F5-fixes.md`
+-/
+
+namespace EditorFileRegressions
+
+open Ideil.Core Ideil.Term Ideil.UI IdeilGui
+open LeanTests.Support (Check frame withTempDir)
+
+private def docAt (path text : String) : EditorDoc :=
+  { buf := Buffer.ofString text, doc := { path := path } }
+private def rows (scr : Screen) : List String := (List.range scr.rows).map scr.rowText
+
+/-- The regression checks of the final fix round of the third round. -/
+def run (check : Check) : IO Unit := do
+  -- documented / attributed / private declarations get their mark on the keyword line
+  -- (the ranges and selections are those of `tests/engine/fixtures/docdecl.status.expected`)
+  let src :=
+    "/-- A documented theorem. -/\ntheorem a1 : 1 = 1 := rfl\n\ntheorem a2 : 2 = 2 := rfl\n\n/-- \
+    Documented, attributed and private:\nthe keyword is on line 9. -/\n@[simp]\nprivate theorem a3 \
+    : 3 = 3 := by\n  rfl\n\n/-- doc -/ protected def B.b4 : Nat := 4"
+  let b := Buffer.ofString src
+  let lines := (List.range b.lineCount).toArray.map b.getLine
+  let dd (n : String) (s e sl : Nat) (sc : Nat) (st : UIDeclState) : UIDeclStatus :=
+    { name := n, kind := "theorem", start := ⟨s, 0⟩, stop := ⟨e, 5⟩, sel := ⟨sl, sc⟩, status := st,
+      constants := #[n] }
+  let decls := #[dd "a1" 0 1 1 8 .accomplished, dd "a2" 3 3 3 8 .accomplished,
+    dd "a3" 5 9 8 16 .accomplished, dd "B.b4" 11 11 11 25 .ok]
+  let ds : UIDeclStatuses :=
+    { decls, text := lines, version := 1, coveredThroughLine := 12, complete := true }
+  let ds := ds.mergeKernel { okLines := #[0, 3, 5, 11] }
+  let marks := (List.range b.lineCount).map fun l => (Chrome.declAt ds b l).map (·.name)
+  check "decl marks on the keyword lines of documented/attributed/private decls (QA6-501)"
+    (marks == [none, some "a1", none, some "a2", none, none, none, none, some "a3", none, none,
+      some "B.b4"])
+    s!"{marks}"
+  -- an edit inside the documented multi-line declaration still clears its mark
+  let b2 := Buffer.ofString (src.replace "  rfl" "  rfl -- x")
+  check "edit inside a documented decl clears its mark (QA6-501)"
+    ((Chrome.declAt ds b2 8).isNone && (Chrome.declAt ds b2 1).isSome) ""
+  let st : State := { State.ofDoc { buf := b } 100 30 with }
+  let st := { st with docs := st.docs.modify 0 fun d => { d with declStatus := some ds } }
+  check "declMark ✓✓ on a1 (QA6-501)" ((Chrome.declMark st 1).map (·.1) == some "✓✓")
+    s!"{repr ((Chrome.declMark st 1).map (·.1))}"
+  -- input prompts in the command bar show their title (both shells)
+  for gui in [false, true] do
+    let r0 :=
+      { State.ofDoc (docAt "/w/a.lean" "theorem t : True := trivial") 120 40 with isGui := gui }
+    let r0 := (r0.withBar (some "on")).withChrome (some "on")
+    let (r1, _) := Command.run .replaceInFiles r0
+    let txt := String.intercalate "\n" (rows (frame r1))
+    check s!"Replace in Files title drawn under the command bar (gui {gui}) (QA6-504)"
+      ((txt.splitOn "Replace in Files: find").length == 2 && !(barAnchor (layout r1)).isNone) txt
+    let long :=
+      "Replace \"double\" → \"twice\": 8 matches in 2 files? (Enter confirms, Esc cancels)"
+    let r2 := r0.openQuickPick (.input long fun _ => none)
+    let txt2 := String.intercalate "\n" (rows (frame r2))
+    check s!"replace confirmation shows its match count (gui {gui}) (QA6-504)"
+      ((txt2.splitOn "8 matches in 2 files?").length == 2 && (txt2.splitOn "Esc cancels)").length ==
+        2) txt2
+  -- a declined check naming a `sorry` theorem is not a kernel failure (`?`, not `✗`)
+  let vd (o : Ideil.Kernel.Verify.Outcome) : Ideil.Kernel.Verify.Verdict :=
+    { outcome := o, failingDecl? := some `todo }
+  let fd := EngineBridge.kernelFacts none (some (1, vd .declined)) 1
+  let fr := EngineBridge.kernelFacts none (some (1, vd .rejected)) 1
+  let todo : UIDeclStatus :=
+    { name := "todo", kind := "theorem", start := ⟨9, 0⟩, stop := ⟨9, 30⟩, sel := ⟨9, 8⟩,
+      status := .sorry, constants := #["todo"] }
+  let gl (f : KernelFacts) :=
+    (Chrome.declGlyph { todo with kernel := kernelStateOf f 9 9 todo.constants }).map (·.1)
+  check "declined check: sorry theorem keeps `?` (QA6-505)" (gl fd == some "?") s!"{gl fd}"
+  check "rejected check: the named theorem is `✗` (QA6-505)" (gl fr == some "✗") s!"{gl fr}"
+  -- the reload rule (pure part)
+  let clean : EditorDoc :=
+    { buf := Buffer.ofString "a\nb\nc",
+      doc := { path := "/w/x.lean", existed := true, mtime := some (10, 5) } }
+  let dirty := { clean with doc := { clean.doc with dirty := true } }
+  check "disk: same mtime keeps (QA6-502)" (RunDisk.decide clean (some (10, 5)) == .keep) ""
+  check "disk: clean tab, new mtime reloads (QA6-502)" (RunDisk.decide clean (some (11, 0)) ==
+    .reload) ""
+  check "disk: modified tab gets the notice, once (QA6-502)"
+    (RunDisk.decide dirty (some (11, 0)) == .notice &&
+     RunDisk.decide { dirty with diskNoticed := some (11, 0) } (some (11, 0)) == .keep) ""
+  check "disk: Revert File reloads a modified tab (QA6-502)"
+    (RunDisk.decide dirty (some (10, 5)) (force := true) == .reload) ""
+  check "disk: deleted file / diff tab / never-saved file keep (QA6-502)"
+    (RunDisk.decide clean none == .keep &&
+     RunDisk.decide { clean with kind := .themeEditor } (some (11, 0)) == .keep &&
+     RunDisk.decide { clean with doc := { clean.doc with existed := false } } (some (11, 0)) ==
+       .keep) ""
+  let moved := { clean with buf := clean.buf.setCursor ⟨2, 1⟩, scrollLine := 2 }
+  let r := RunDisk.reloadDoc moved { path := "/w/x.lean", existed := true, mtime := some (11, 0) }
+    (Buffer.ofString "new\nlonger line")
+  check "disk: reload keeps the cursor where the new text allows, drops dirty (QA6-502)"
+    (r.buf.lines == #["new", "longer line"] && r.buf.cur == ⟨1, 1⟩ && !r.doc.dirty &&
+      r.scrollLine == 1 &&
+     r.doc.mtime == some (11, 0)) s!"{repr r.buf.cur} {r.scrollLine}"
+  let (_, rc) := Command.run .comparatorAudit (State.ofDoc clean 100 30)
+  let (_, fc) := Command.run .refreshTree (State.ofDoc clean 100 30)
+  check "disk: audit and F5 re-read the tabs first (QA6-502)"
+    (rc[0]? == some (.checkDisk true) && fc[0]? == some (.checkDisk true)) s!"{repr rc} {repr fc}"
+  -- File > New File: an untitled tab, Save asks for the path
+  let nf0 :=
+    { State.ofDoc (docAt "/w/a.lean" "def a := 1") 100 30 with tree := FileTree.ofRoot "/w" "/w" }
+  let (nf1, nc1) := Command.run .newFile nf0
+  check "New File: untitled-1.lean, modified, active (QA6-507)"
+    (nf1.docs.size == 2 && nf1.active == 1 && nf1.cur.untitled && nf1.cur.doc.dirty &&
+     nf1.cur.doc.path.toString == "untitled-1.lean" && nc1.contains .docSwitched)
+       s!"{nf1.cur.doc.path}"
+  let (nf2, _) := Command.run .newFile nf1
+  check "New File twice: untitled-2.lean (QA6-507)" (nf2.cur.doc.path.toString == "untitled-2.lean")
+    s!"{nf2.cur.doc.path}"
+  let (ns1, sc1) := Command.run .save nf1
+  let askTitle := match ns1.overlay with | some (.quickPick q) => q.title | _ => ""
+  check "Save of an untitled tab asks for a path (QA6-507)"
+    (sc1.isEmpty && askTitle.startsWith "Save untitled-1.lean as") askTitle
+  let (ns2, sc2) := Command.run .save { nf1 with pickAccepted? := some "sub/new" }
+  check "Save As names the tab and saves it (QA6-507)"
+    (ns2.cur.doc.path.toString == "/w/sub/new.lean" && !ns2.cur.untitled && sc2 ==
+      #[.save, .docSwitched])
+    s!"{ns2.cur.doc.path} {repr sc2}"
+  -- rename / references are file-local and say so; other files are counted textually
+  check "mentionsWord: whole identifiers only (QA6-503)"
+    (Search.mentionsWord "exact chi4_natCast x" "chi4_natCast" && Search.mentionsWord
+      "(Foo.chi4_natCast)" "chi4_natCast" &&
+     !Search.mentionsWord "chi4_natCast₂ chi4_natCast'" "chi4_natCast" && !Search.mentionsWord
+       "mychi4_natCast" "chi4_natCast")
+    ""
+  check "mentions message completed (QA6-503)"
+    (State.mentionsText s!"3 references in this file (Enter jumps); {State.mentionsPending}"
+      "chi4" 2 ==
+      "3 references in this file (Enter jumps); 2 other files mention chi4: Find in Files") ""
+  withTempDir fun mt => do
+    Ideil.Rt.IO.writeFile (mt / "A.lean") "theorem chi4 : True := trivial\n"
+    Ideil.Rt.IO.writeFile (mt / "B.lean") "example : True := chi4\n"
+    Ideil.Rt.IO.writeFile (mt / "C.lean") "example : True := chi4'\n"
+    let nm ← Ideil.Project.Search.filesMentioning mt "chi4" (mt / "A.lean")
+    check "filesMentioning counts the other .lean files (QA6-503)" (nm == 1) s!"{nm}"
+  -- an axiom the Solution declares is listed once, where it is used, and not as a helper
+  let ad (n k : String) (l : Nat) (ax : Array String := #[]) : UIAuditDecl :=
+    { name := n, kind := k, line := l, typeText := "T", hasSorry := false, axioms := ax }
+  let rep := Comparator.compare #[ad "rho_irrational" "theorem" 0]
+    #[ad "qa_ax" "axiom" 0 #["qa_ax"], ad "rho_irrational" "theorem" 1 #["qa_ax"]]
+  let axRow := (rep.rows.find? (·.text.startsWith "qa_ax")).map (·.text)
+  check "audit: extra axiom once, the axiom row is not a helper (QA6-516)"
+    (rep.verdict == "✗ Solution differs: extra axioms: qa_ax (in rho_irrational)" &&
+     (axRow.any fun t => (t.splitOn "axiom (not in Challenge)").length == 2 &&
+       (t.splitOn "helper").length == 1))
+    s!"{rep.verdict} / {axRow}"
+  let rep2 := Comparator.compare #[ad "t" "theorem" 0]
+    #[ad "qa_ax" "axiom" 0 #["qa_ax"], ad "t" "theorem" 1]
+  check "audit: an unused declared axiom still fails the audit (QA6-516)"
+    (rep2.verdict == "✗ Solution differs: extra axioms: qa_ax (declared, unused)") rep2.verdict
+  -- a diff tab drops the infoview (the preference is kept)
+  let dv0 := { State.ofDoc (docAt "/w/a.lean" "def a := 1") 120 40 with }
+  let dv0 := dv0.setShowGoals true
+  let dd := DiffData.make "a.lean" "HEAD" #["def a := 1"] #["def a := 2"]
+  let (dv, _) := dv0.openDiffDoc dd "/w/a.lean ⇄ HEAD" "a.lean ⇄ HEAD"
+  check "diff tab: no infoview, preference kept (QA6-511)"
+    (dv.cur.kind.isDiff && (layout dv).infoview.isEmpty && !(layout dv0).infoview.isEmpty &&
+      dv.prefs.infoview) ""
+  -- the GUI status bar starts one cell in
+  let g := { State.ofDoc (docAt "/w/a.lean" "def a := 1") 120 40 with isGui := true }
+  check "GUI status bar: one cell of padding (QA6-513)" ((statusText g).startsWith " IDEiL" &&
+    (statusText { g with isGui := false }).startsWith "IDEiL") (statusText g)
+  -- undo of an edit while the Search tab lists hits searches again
+  let su0 :=
+    { State.ofDoc (docAt "/w/a.lean" "def foo := 1") 100 30 with tree := FileTree.ofRoot "/w" "/w" }
+  let (su1, _) := su0.startSearch "foo"
+  let (su2, _) := Command.run .selectAll { su1 with focus := .editor }
+  let (su3, _) := su2.update (.key (.char 'x') {})
+  let su3 := su3.setSearch fun st => { st with running := none }
+  let (su4, cu4) := Command.run .undo su3
+  check "undo with the Search tab open searches again (QA6-515)"
+    (su4.search.running.isSome && cu4.any (fun | .io (.searchFiles ..) => true | _ => false))
+      s!"{repr cu4}"
+  -- the title bar follows the theme (light for Light+)
+  let tg := { State.ofDoc (docAt "/w/a.lean" "def a := 1") 100 30 with isGui := true }
+  let (tl, _) := Command.run .themeLight tg
+  let (td, _) := Command.run .resetThemeDark tl
+  check "theme lightness for the title bar (QA6-112)"
+    (themeIsLight tl.theme && !themeIsLight td.theme && !themeIsLight tg.theme) ""
+  -- the quit finds the app's descendants (grandchildren too) and kills them
+  let sh ← Ideil.Rt.IO.spawnUngated
+    { cmd := "sh", args := #["-c", "sleep 30 & wait"], stdout := .null, stderr := .null }
+  IO.sleep 300
+  let ds ← Ideil.Rt.IO.descendants (← IO.Process.getPID).toNat
+  let grand ← Ideil.Rt.IO.descendants sh.pid.toNat
+  check "descendants: the child and its child are found (QA6-509)"
+    (ds.contains sh.pid.toNat && grand.size == 1 && grand.all ds.contains) s!"{ds} {grand}"
+  Ideil.Rt.IO.killAll (grand ++ #[sh.pid.toNat])
+  IO.sleep 200
+  let after ← Ideil.Rt.IO.descendants sh.pid.toNat
+  discard <| sh.wait
+  check "killAll: no child left (QA6-509)" after.isEmpty s!"{after}"
+  -- the GUI key reference has the rounded outline, no `+--+` frame
+  let gh := { g with mode := .help }
+  let hr := (helpRect? gh).getD {}
+  let hasBox := (decorations gh (layout gh)).any fun
+    | .box x y w h .. => x == hr.x && y == hr.y && w == hr.w && h == hr.h | _ => false
+  let hrows := rows (frame gh)
+  check "GUI Key Reference: rounded box, no ASCII frame (QA6-111)"
+    (hasBox && !hrows.any (fun r => (r.splitOn "+---").length > 1)) ""
+  let th := rows (frame { gh with isGui := false })
+  check "TUI Key Reference keeps its frame (QA6-111)"
+    (th.any fun r => (r.splitOn "+---").length > 1) ""
+  -- `ƒ` (U+0192) is in the GUI font's fixed glyph ranges
+  if ← System.FilePath.pathExists "c/ideil_gui_font.c" then
+    let src ← IO.FS.readFile "c/ideil_gui_font.c"
+    check "GUI font ranges include U+0192 ƒ (QA6-510)" ((src.splitOn "{0x192, 0x192}").length == 2)
+      ""
+  -- the test executables never touch the user's ~/.config/ideil (main sets the flags)
+  let rf ← Ideil.Project.Tree.recentFile
+  let tf ← Ideil.Project.ThemeFile.path
+  let (saved, _) ← Ideil.Project.ThemeFile.saveHome Ideil.UI.ThemeSpec.darkPlus
+  check "tests: no recent file, no theme file, theme Save writes nothing (QA6-506)"
+    (rf.isNone && tf.isNone && !saved) s!"{rf} {tf} {saved}"
+
+end EditorFileRegressions

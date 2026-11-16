@@ -49,14 +49,14 @@ def fixture (name : String) : IO String :=
 /-- A pixel-chrome GUI state on `txt` (`path`) in a `w × h` point window at 2x, the editor font
 at `fontPt` points (12, the default; each zoom step one point), the math preview on, chrome on. -/
 def gui (txt : String) (path : String) (w h : Nat) (fontPt : Nat := 12) : State :=
-  let s := V1Pixel.guiPx w h (m := { icons := true })
+  let s := PixelChromeBase.guiPx w h (m := { icons := true })
   let g : PxGeom :=
     { s.pxGeom.get! with cellW := 722 * fontPt / 12, cellH := 150 * fontPt, fontPt := fontPt }
   let d : EditorDoc :=
       ({ buf := Buffer.ofString txt, doc := { path := path } } : EditorDoc).withLang
   let s := { s with docs := #[d], active := 0, mathPreview := true, pxGeom := some g }
   let (cols, rows) := PxFrame.gridFor s g
-  R6B5aHit.settle { s with cols, rows }
+  PixelHitPath.settle { s with cols, rows }
 
 /-! ## 1. The op store -/
 
@@ -89,7 +89,7 @@ private def storeChecks (check : Check) : IO Unit := do
   -- formula ops than the store's first size, and every chrome and overlay op after them
   let dense ← fixture "Dense.lean"
   let s := gui dense "/w/Dense.lean" 2560 1440 (fontPt := 9)
-  let s := R6B5aHit.run1 s .palette
+  let s := PixelHitPath.run1 s .palette
   let f := Draw.frame s
   let labels := #["Ln 1, Col 1", "Dense.lean", "IDEiL commands", "Lean: Restart Engine"]
   check s!"store: Dense.lean zoomed out, palette open: more than 500 formulas, \
@@ -110,7 +110,7 @@ private def storeChecks (check : Check) : IO Unit := do
       {(texts f).filter (·.1 > lastFormulaOp f) |>.map (·.2) |>.filter (· != "")}"
   -- through the stub shell: the store holds the frame's every op, nothing dropped (comments of
   -- sixteen formulas a line at 2560 × 1440 points: more than the store's first size)
-  let (r, b) ← V3Chrome.pxShell 2560 1440
+  let (r, b) ← PixelChrome.pxShell 2560 1440
   let many := "\n".intercalate ((List.range 140).map fun i =>
     "-- " ++ " ".intercalate ((List.range 16).map fun j => s!"$\\alpha_\{{i * 16 + j}}$"))
   let sd := gui many "/w/Many.lean" 2560 1440 (fontPt := 9)
@@ -192,7 +192,7 @@ private def editorChecks (check : Check) : IO Unit := do
     for sub in [0, 700] do
       let s := gui dense "/w/Dense.lean" 1440 hgt
       let s := if sub == 0 then s else
-        R6B5aHit.settle (s.modifyDoc fun d => { d with scrollLine := 3, scrollSub := sub })
+        PixelHitPath.settle (s.modifyDoc fun d => { d with scrollLine := 3, scrollSub := sub })
       let l := layout s
       if s.textRowsAfter l == 0 then continue
       tried := tried + 1
@@ -249,7 +249,7 @@ private def paneChecks (check : Check) : IO Unit := do
   for (w, h) in [(1440, 900), (760, 700)] do
     let s := gui notes "/w/Notes2.md" w h
     let (s, _) := s.openPreview false
-    let s := R6B5aHit.settle s
+    let s := PixelHitPath.settle s
     let scr := render s s.cols s.rows
     let (fs, bad) := paneFaults scr 0 s.cols
     -- the long sum: its pieces' glyphs, in row order, are the whole formula's, each once
@@ -362,7 +362,7 @@ private def advanceChecks (check : Check) : IO Unit := do
   check "advances: the editor measures the characters once and draws them without overlap"
     (!w0.isEmpty && (s.texWants (Draw.frame s)).isEmpty && ok) s!"{w0}"
   -- the shell: the stub measures each character once, before the frame
-  let (r, b) ← V3Chrome.pxShell 1440 900
+  let (r, b) ← PixelChrome.pxShell 1440 900
   let st := gui uni "/w/Uni.lean" 1440 900
   let some sh ← step b {} { st } | check "advances: shell step" false ""; return
   let log ← Stub.take r

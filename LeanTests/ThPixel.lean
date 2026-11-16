@@ -5,7 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import IdeilGui.Loop
 import IdeilGui.Probe
 import LeanTests.ThDesigner
-import LeanTests.R6B5aHit
+import LeanTests.PixelHitPath
 
 /-!
 # The theme designer on the pixel layer
@@ -37,7 +37,7 @@ open ThDesigner (runJobs ted cacheOf)
 /-- The jobs among `cs` answered, the state settled as the shell settles it, and the jobs the
 settled state's refresh issues answered too. -/
 def settled (s : State) (cs : Array Cmd) : State :=
-  let s := R6B5aHit.settle (runJobs s cs)
+  let s := PixelHitPath.settle (runJobs s cs)
   let (s, cs) := kick s
   runJobs s cs
 
@@ -45,8 +45,8 @@ def settled (s : State) (cs : Array Cmd) : State :=
 open, the side bar shown), its jobs answered; `v` pressed when the window is too narrow for the
 preview beside the list. -/
 def openAt (w h : Nat) (sp : ThemeSpec) : State :=
-  let s := R6B5aHit.scene w h #["/w/a.lean"]
-  let s := R6B5aHit.settle (s.setTheme sp)
+  let s := PixelHitPath.scene w h #["/w/a.lean"]
+  let s := PixelHitPath.settle (s.setTheme sp)
   let (s, cs) := ThDesigner.openD s
   let s := settled s cs
   if s.themeRegions.wide then s else
@@ -197,9 +197,9 @@ def runPointing (ck : Check) : IO Unit := do
 /-- The pixel elements, their targets, and the pages, rows, card and strips by mouse. -/
 def runElements (ck : Check) : IO Unit := do
   -- before the pair job: the waiting mark on the pills
-  let s0 := R6B5aHit.settle ((R6B5aHit.scene 1440 900 #["/w/a.lean"]).setTheme .dark2026)
+  let s0 := PixelHitPath.settle ((PixelHitPath.scene 1440 900 #["/w/a.lean"]).setTheme .dark2026)
   let (o, _) := ThDesigner.openD s0
-  let o := R6B5aHit.settle o
+  let o := PixelHitPath.settle o
   ck "TH6: the pills show ✗… while the scenes are measured"
     ((texts (PxThemeEd.ops o)).contains "✗…") ""
   let s := openAt 1440 900 .dark2026

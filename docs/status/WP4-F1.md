@@ -25,7 +25,7 @@ Done (worktree branch `worktree-agent-ab9e276ec867b0dd9`, on `69c4596`). Decisio
 | QA7-116 | fixed: `pollNoEngine` shuts the engine when no tab needs it |
 | W1 open issue | `[Open Folder…]` in the empty sidebar (press → folder dialog / prompt) |
 
-Tests: `LeanTests/F1Round4.lean` (lib `F1R4Tests`, run by `ideil-gui-test`, 26 checks),
+Tests: `LeanTests/PathPromptRegressions.lean` (lib `F1R4Tests`, run by `ideil-gui-test`, 26 checks),
 `tests/pty/test_f1r4.py` (2), W1 / W5 checks adjusted to the new behaviour. Shim ledger:
 `docs/PURITY.md` rows for `c/ideil_gui_main.c` (73), `c/ideil_gui_idle.m` (35),
 `c/ideil_gui_open.m` (82). `docs/MAC-APP.md`: the open-into-running flow.

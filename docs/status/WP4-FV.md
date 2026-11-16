@@ -14,7 +14,7 @@ real-input verification (V)" and the consolidated QA7 table, all 5 updated.
 | QA7-504 (P3, tooling) | fixed: a missing or empty shot is `sidebar: SKIP (… <files> missing or empty …)`, never PASS |
 | QA7-505 (P3) | fixed (decision): the chrome bar's file label and tab counter take a slot fixed per layout (`View.chromeNameSlot`, engine label reserved at 36 cells); the label, counter, `Ln …` and the engine item's start no longer move with the engine text |
 
-Tests: `LeanTests/FVRound4.lean` (lib `FVR4Tests`, run by `ideil-gui-test`: 501 keys / save-load across
+Tests: `LeanTests/SessionFolderRegressions.lean` (lib `FVR4Tests`, run by `ideil-gui-test`: 501 keys / save-load across
 spellings, 502 guard, 503 three-tab and one-tab-per-group cases, 505 at 120/140/160 × three engine texts);
 `embeddedScratchGuardTests` in `LeanTests/Engine.lean` (5); `tests/pty/test_fvr4.py` (501: `/tmp/…` →
 `/private/tmp/…` relaunch restores the tabs, one session file); `tests/pty/test_b6.py` (embedded runaway

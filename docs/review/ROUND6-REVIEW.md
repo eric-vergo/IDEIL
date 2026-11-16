@@ -110,7 +110,7 @@ signature), **pkg**, **risk**, **pinning tests** (what must stay green unchanged
 | Differences | **`normPath` differs**: FileTree keeps a leading `..` of a relative path and maps `""` to `"."`; Setup drops a leading `..` and maps `""` to `"/"`. Both agree on absolute paths (checked by hand on `/a/../..`, `/a/./b/`, `/`). `relTo`: FileTree drops `r.length + 1` and returns `""` for `p == root`; Git returns `none` for `p == root`. `isAncestor` is strict, `isUnder` is not. |
 | Home | `Ideil/Core/Path.lean` (pure, no IO): `normPath (p : FilePath) : FilePath` (FileTree semantics; B2 checks every `Setup.normPath` caller passes an absolute path, else keeps a `normPathAbs` alias with Setup semantics), `isUnder (p dir : FilePath) : Bool` (normalised, inclusive), `isStrictlyUnder`, `relTo? (p root : FilePath) : Option String` (`none` outside or equal), `relToOr (p root) : String` (FileTree's), `withSlash (s : String) : String`, `absolutize (p cwd)`. IO variant `Ideil/Rt/Path.lean`: `realOr`, `isUnderReal (p root) : IO Bool` (EngineBridge's). |
 | Pkg / risk | B2 / low (medium for `normPath`) |
-| Tests | `LeanTests/F12Round5.lean:84` (normPath/isUnder), `W1`/`Unit` tree tests, suite; new unit tests for every difference above |
+| Tests | `LeanTests/WebPageRegressions.lean:84` (normPath/isUnder), `W1`/`Unit` tree tests, suite; new unit tests for every difference above |
 
 ### 1.3 Text: ellipsize, padding, small string helpers — plan item
 
@@ -690,7 +690,7 @@ Order (each step its own commit; suite after each):
 9. `State.say/withMessage/clearMessage` (§1.8): 299 sites in 40 files (≈ −20 lines, many lines shorter);
    uniform `handle` signatures, move `RunM2` (§1.21). Hot: every `Run*` file — do this **last** in B2.
 10. Compile-once regex in `SearchQuery` (§1.27), if the owner agrees it is in scope (output unchanged).
-Unit tests for each new Core module in **one** new file `LeanTests/R6B2Helpers.lean` (+1 `lean_lib` line) — the
+Unit tests for each new Core module in **one** new file `LeanTests/SharedHelpers.lean` (+1 `lean_lib` line) — the
 only `LeanTests`/lakefile edit B2 makes, so B4 rebases trivially.
 
 ### B3 — engine client core (≈ −180)
@@ -698,7 +698,7 @@ only `LeanTests`/lakefile edit B2 makes, so B4 rebases trivially.
 1. `Engine/Client.lean` (§1.22) and port `Supervised` first (Nat ids, fewer quirks), then `External`.
 2. `watchLimit` (§1.19), `Rt/Proc.psSample` (§1.18), kind names to `Engine/Types` (§1.12), `Kernel/Types` (§1.30),
    `EngineMain/Format`.
-3. New `LeanTests/R6B3Client.lean` (framing split across reads, out-of-order replies, timeout, dead process).
+3. New `LeanTests/EngineClient.lean` (framing split across reads, out-of-order replies, timeout, dead process).
 Hot: `Engine/*`, `EngineMain.lean`, a few `EngineBridge` call sites.
 
 ### B4 — tests + lakefile (≈ −850)

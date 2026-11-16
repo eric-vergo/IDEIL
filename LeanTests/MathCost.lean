@@ -138,8 +138,8 @@ private def storeChecks (check : Check) : IO Unit := do
 /-- A frame after the store evicted the masks of the last frame fills them again (they are not
 taken as stored because the last frame drew them). -/
 private def shownChecks (check : Check) : IO Unit := do
-  let (r, b) ← V3Chrome.pxShell 1200 800
-  let st := R6M2Math.gui "-- a root $\\sqrt{x}$ here\ndef a := 1"
+  let (r, b) ← PixelChrome.pxShell 1200 800
+  let st := MathRendered.gui "-- a root $\\sqrt{x}$ here\ndef a := 1"
   let some sh ← step b {} { st } | check "shown: shell step" false ""; return
   let log ← Stub.take r
   let key := ((log.filter (·.startsWith "mem put")).map fun l => (l.splitOn " ")[2]!)[0]?
@@ -156,10 +156,10 @@ private def shownChecks (check : Check) : IO Unit := do
     s!"{key} {gone} {log2.filter (·.startsWith "mem")}"
   -- a backend made afterwards in the same process holds none of the masks the last one drew, even
   -- when that one evicted nothing (its counts are a fresh store's): its first frame stores them
-  let (r2, b2) ← V3Chrome.pxShell 1200 800
+  let (r2, b2) ← PixelChrome.pxShell 1200 800
   let some _ ← step b2 {} { st } | check "shown: shell step 3" false ""; return
   let _ ← Stub.take r2
-  let (r3, b3) ← V3Chrome.pxShell 1200 800
+  let (r3, b3) ← PixelChrome.pxShell 1200 800
   let some _ ← step b3 {} { st } | check "shown: shell step 4" false ""; return
   let log3 ← Stub.take r3
   check "shown: the first frame on a new backend fills the masks the last backend drew"
@@ -264,7 +264,7 @@ private def rssKiB : IO Nat := do
 keystroke frames: a key typed, the frame drawn and its masks filled), and the growth of the
 resident set over them in MiB. -/
 private def shellCost (st : State) (w h : Nat) : IO (Nat × Nat × Nat) := do
-  let (r, b) ← V3Chrome.pxShell w h
+  let (r, b) ← PixelChrome.pxShell w h
   let m0 ← rssKiB
   let t0 ← IO.monoMsNow
   let some sh ← step b {} { st } | return (999999, 999999, 0)
@@ -303,7 +303,7 @@ private def placeChecks (check : Check) : IO Unit := do
   -- the Markdown preview
   let sp := LeanTests.TexBackend.lean mdDoc "/w/W.md"
   let (sp, _) := sp.openPreview false
-  let sp := R6B5aHit.settle sp
+  let sp := PixelHitPath.settle sp
   let rows := sp.cur.md.built.rows.size
   let look := sp.mathLook?
   let failed (tex : String) : Bool := match look with
@@ -408,7 +408,7 @@ private def manyDoc (n : Nat) : String :=
 
 private def frameChecks (check : Check) : IO Unit := do
   -- the preview's formulas on screen after the cache started over
-  let md := R6M2Math.gui (manyDoc 100) (path := "/w/n.md")
+  let md := MathRendered.gui (manyDoc 100) (path := "/w/n.md")
   let (md, _) := md.openPreview false
   let md := md.prepareFrame
   let junk := (List.range (State.texKeep + 1)).foldl
@@ -418,7 +418,7 @@ private def frameChecks (check : Check) : IO Unit := do
   check "per frame: after the formula cache starts over, the preview's formulas on screen are laid \
       out before the frame" (ok2 && n2 > 10) s!"{n2}"
   -- a preview of more than half of `texKeep` formulas, scrolled to its middle
-  let big := R6M2Math.gui (manyDoc 700) (path := "/w/b.md")
+  let big := MathRendered.gui (manyDoc 700) (path := "/w/b.md")
   let (big, _) := big.openPreview false
   let big := (big.prepareFrame.modifyDoc fun d => { d with scrollLine := 700 }).prepareFrame
   let (ok3, n3) := previewCached big
@@ -551,7 +551,7 @@ step does) and the backing scale `dpi`, settled. -/
 private def regeom (s : State) (pt dpi : Nat) : State :=
   match s.pxGeom with
   | some g =>
-    R6B5aHit.settle
+    PixelHitPath.settle
       { s with pxGeom := some { g with fontPt := pt, cellW := 722 * pt / 12, cellH := 150 * pt,
                                        dpi } }
   | none => s
@@ -583,7 +583,7 @@ private def zoomChecks (check : Check) : IO Unit := do
     ("Some $x^2$ and $\\begin{pmatrix}a\\\\b\\\\c\\\\d\\end{pmatrix}$\n\n" ++
       "$$\\frac{a}{b}$$\n\nend") "/w/z.md"
   let (sp, _) := sp.openPreview false
-  let sp := R6B5aHit.settle sp
+  let sp := PixelHitPath.settle sp
   for (pt, dpi) in [(16, 200), (12, 100)] do
     let zp := regeom sp pt dpi
     let fresh :=

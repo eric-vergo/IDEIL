@@ -11,7 +11,7 @@ overseer's brief: Eric's requirement, the fork-side fix list). Decision: `docs/d
 |---|---|---|---|
 | 1 | fingerprint, records, verdict (`BlueprintCache`), freshness types, `ideil --blueprint-status` | `fc272bb` | done |
 | 2 | reducer + bridge: Open checks, background rebuild, reload keeping the scroll, rebuild on save, Rebuild (force), status item and menu, page scripts (`c/ideil_gui_webeval.m`) | `855c45f` | done |
-| 3 | tests: `LeanTests/B9Fresh.lean`, pty `97_blueprint_fresh`, fake lake logs its runs; redraw when a build ends on a tick | `9865ab2` | done |
+| 3 | tests: `LeanTests/BlueprintFreshness.lean`, pty `97_blueprint_fresh`, fake lake logs its runs; redraw when a build ends on a tick | `9865ab2` | done |
 | 4 | FEATURES rows, gui script `blueprint_fresh_mouse` + gui-smoke block; night log (Sonnet) | `73f0939` | done |
 | 5 | decision, MAC-APP / HANDOFF; quiet background panel; banner wording | `e82872d`, `686d369`, `3a704b8` | done |
 | 6 | fork fixes (verso-blueprint), real-project checks, acceptance | this file | done (below) |

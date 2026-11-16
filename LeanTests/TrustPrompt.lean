@@ -3,7 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.App
-import LeanTests.R6B5aHit
+import LeanTests.PixelHitPath
 import LeanTests.WorkspaceTrust
 import LeanTests.Support
 import LeanTests.Support.Mouse
@@ -178,11 +178,11 @@ def reducer (check : Check) : IO Unit := do
 
 /-- The banner in pixels: the band under the title bar, its controls through the hit map. -/
 def pixels (check : Check) : IO Unit := do
-  let s0 := R6B5aHit.scene 1280 800 #["/w/proj/A.lean"]
+  let s0 := PixelHitPath.scene 1280 800 #["/w/proj/A.lean"]
   let s0 := { s0 with tree := FileTree.ofRoot "/w/proj" "/", trust := { enabled := true } }
-  let (s, _) := answered (R6B5aHit.settle (evs s0 [.focus false]).1)
+  let (s, _) := answered (PixelHitPath.settle (evs s0 [.focus false]).1)
   let (s, _) := pressButton s "Stay restricted"
-  let s := R6B5aHit.settle s
+  let s := PixelHitPath.settle s
   let l := layout s
   let ok := match l.px with
     | some p => p.banner == ⟨0, VsM.titleH, p.window.w, VsM.bannerH⟩ &&

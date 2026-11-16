@@ -49,7 +49,7 @@ empty mask first (the host takes its mask into its own window otherwise). No Obj
 
 ## The test
 
-- `LeanTests/B8Web.lean` `holesPart` (the stub backend's call log): show, a toast's hole, a tab switch,
+- `LeanTests/WebTabs.lean` `holesPart` (the stub backend's call log): show, a toast's hole, a tab switch,
   shown again → `webview holes 1 #[] false`; detached with a hole → holes cleared before the detach.
   Three of its checks fail without the fix.
 - `tests/gui/t1b_web_holes.txt` (`tests/gui/t1b.sh holes`, part of `gui-smoke.sh`): the same sequence in

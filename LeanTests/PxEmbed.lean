@@ -2,7 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import LeanTests.R6B5aHit
+import LeanTests.PixelHitPath
 import LeanTests.Support
 
 /-!
@@ -10,7 +10,7 @@ import LeanTests.Support
 
 Run from `LeanTests/Gui.lean`'s `main` (`docs/decisions/WP7-FE9b-embeds.md`). A composed frame
 can carry other composed frames (`Ideil.UI.Embed`, `PxFrame.screen`'s `embeds`): the theme
-designer's preview of the app is one. Checked on a host of `R6B5aHit`'s scenes and a trivial
+designer's preview of the app is one. Checked on a host of `PixelHitPath`'s scenes and a trivial
 embed (one cell, one rectangle under its tiles, one text op over them, one tile):
 
 1. **cells**: the embed's cell is written into the host grid at the host cell rectangle's corner,
@@ -24,7 +24,7 @@ embed (one cell, one rectangle under its tiles, one text op over them, one tile)
 4. **edges**: an embed without a `.tiles` marker has every op over the tiles; one without tiles
    is one tile of its grid; a grid larger than the host cell rectangle is cut to it.
 
-Without embeds every frame is as it was: `R6B5aHit` pins the composed frames of its scenes by
+Without embeds every frame is as it was: `PixelHitPath` pins the composed frames of its scenes by
 digest, and the GUI goldens pin the drawn window.
 -/
 
@@ -34,7 +34,7 @@ open Ideil.Core Ideil.Term Ideil.UI
 open LeanTests.Support (Check)
 
 /-- The host: a one-document GUI scene, 1440 × 900 points. -/
-def host : State := R6B5aHit.scene 1440 900 #["/w/a.lean"]
+def host : State := PixelHitPath.scene 1440 900 #["/w/a.lean"]
 
 /-- The embedded frame: one cell `Z`, a rectangle under its tiles, a text op over them, one tile
 showing its cell 3 points right and 4 down. -/

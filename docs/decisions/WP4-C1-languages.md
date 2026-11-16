@@ -56,12 +56,12 @@
   part). A Lean tab's plain bar is unchanged, so the dozens of pty scenarios pinning it stay valid.
   The chrome bar always shows `{} <name>`.
 - `{} lean4` became `{} Lean 4` (`Lang.name`): three strings in `LeanTests/Unit.lean` (U8 status) and
-  one in `LeanTests/F2Fixes.lean` (QA6-213 item list) were updated. The one extra character broke
+  one in `LeanTests/QuickOpenChromeRegressions.lean` (QA6-213 item list) were updated. The one extra character broke
   QA6-305 (`1 fix` kept at 140 columns) because the bar only fitted with one cell to spare;
   `statusChrome` now also tries each candidate without the supervised ` (pid N) rss=NM` tail (which
   `fitStatus` drops first anyway) before giving up the `fix` part.
 - `Unit.lean` `cacheExact` compares against `Scan.Cache.build .lean` (type change of `hl.lex`).
-- Tests live in `LeanTests/C1Lang.lean` (unit + stub + script cells), registered like `C3Image`
+- Tests live in `LeanTests/PerTypeLanguages.lean` (unit + stub + script cells), registered like `C3Image`
   (lakefile `lean_lib C1Tests`, one import + one run line in `LeanTests/Gui.lean`), not in `Unit.lean`.
 - `U3Menus` pins only the menu titles and the entry count derived from `Menu.flat`, so no list
   changed there; `C1Lang` checks the View entry.

@@ -3,8 +3,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.Serve
-import LeanTests.B8Web
-import LeanTests.R6F2Web
+import LeanTests.WebTabs
+import LeanTests.WebTabLinks
 import LeanTests.Support
 
 /-!
@@ -151,9 +151,9 @@ def mkSite (t : System.FilePath) : IO System.FilePath := do
   IO.FS.writeFile (site / "index.html") "SITE INDEX"
   IO.FS.writeFile (out / "key.txt") "OUTSIDE SECRET"
   IO.FS.writeFile (out / "index.html") "OUTSIDE INDEX"
-  R6F2Web.symlink "index.html" (site / "in.html")
-  R6F2Web.symlink (out / "key.txt") (site / "out.txt")
-  R6F2Web.symlink out (site / "od")
+  WebTabLinks.symlink "index.html" (site / "in.html")
+  WebTabLinks.symlink (out / "key.txt") (site / "out.txt")
+  WebTabLinks.symlink out (site / "od")
   return site
 
 /-- Remove the links of `mkSite` (so the temporary directory's removal never follows them). -/

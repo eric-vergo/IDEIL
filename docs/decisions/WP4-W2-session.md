@@ -29,7 +29,7 @@
   `.io (.loadSession root)`; `pickPath` with a file picked and no root: the shell pushes
   `pathPicked .folder (rootOfDir file.parent)` before the file's answer; `closeWorkspace` saves
   first. Saves: debounced after every event, immediately on quit / switch / close.
-- **Tests**: `LeanTests/W2Session.lean` (39 checks, own `lean_lib W2Tests`, run by
+- **Tests**: `LeanTests/SessionRestore.lean` (39 checks, own `lean_lib W2Tests`, run by
   `ideil-gui-test`), `tests/scenarios/84_session_restore.txt`, `tests/gui/session_mouse_1.txt` +
   `session_mouse_2.txt` via `scripts/gui-session-check.sh` (run by `gui-smoke.sh` as `r7`; also
   asserts the session file: two tabs, `infoview = on`, `sidebarWidth = 36`, before and after run 2).

@@ -12,7 +12,7 @@ import Ideil.Engine.Embedded.CodeActions
 import Ideil.UI.EngineBridge
 import LeanTests.Support.Check
 import LeanTests.Support.Permits
-import LeanTests.R6B3Client
+import LeanTests.EngineClient
 import LeanTests.SpawnClass
 import LeanTests.LakeReuse
 import LeanTests.DocumentPool
@@ -1110,7 +1110,7 @@ answered while the rest of the file is checked (`LeanTests.GoalsSlowTail`); `--e
 only the embedded engine's refusal of precompiled code (`LeanTests.EmbeddedRefusal`);
 `--shared-runtime` only the shared-runtime worker's (`LeanTests.SharedRuntime`); `--lake-setup` only
 the checks of what Lake's file setup gives the engines (`LeanTests.LakeServerSetup`); `--external`
-only the external engine's and the client's (`LeanTests.ExternalEngine`, `LeanTests.R6B3Client`);
+only the external engine's and the client's (`LeanTests.ExternalEngine`, `LeanTests.EngineClient`);
 `--external-suite FILE …` the external engine against a real server and `--external-pool DIR` its
 pool membership through the bridge and `--external-routes DIR DIR` two projects on different
 routes in one window (`LeanTests.ExternalProbe`); `--external-nav FILE …` its
@@ -1265,7 +1265,7 @@ def main (args : List String) : IO UInt32 := do
     let r ← IO.mkRef ({} : Result)
     LeanTests.Support.trustFixtureRoots
     LeanTests.ExternalEngine.run (fun n ok d => check r n ok d)
-    LeanTests.R6B3Client.run (fun n ok d => check r n ok d)
+    LeanTests.EngineClient.run (fun n ok d => check r n ok d)
     LeanTests.ExternalNav.run (fun n ok d => check r n ok d)
     LeanTests.WorkspaceSymbolsEngine.run (fun n ok d => check r n ok d)
     LeanTests.OtherToolchains.run (fun n ok d => check r n ok d)
@@ -1302,7 +1302,7 @@ def main (args : List String) : IO UInt32 := do
   embeddedScratchGuardTests r
   importSerialTests r
   goalWidthTests r
-  LeanTests.R6B3Client.run (fun n ok d => check r n ok d)  -- the engine client
+  LeanTests.EngineClient.run (fun n ok d => check r n ok d)  -- the engine client
   LeanTests.SpawnClass.run (fun n ok d => check r n ok d)  -- the classes of builds and workers
   LeanTests.LakeReuse.run (fun n ok d => check r n ok d)  -- the Lake lookup reused in a project
   LeanTests.LakeServerSetup.run (fun n ok d => check r n ok d)  -- Lake's options, plugins

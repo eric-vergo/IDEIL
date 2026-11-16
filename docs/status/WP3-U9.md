@@ -20,7 +20,7 @@ hook, `configSaved`, `configKick`), `Ideil/UI/App.lean` (config read, save job, 
 `Ideil/UI/QuickPick.lean` (`drawAnchored`, blank GUI border), `Ideil/UI/Theme.lean` +
 `ThemeSpec.lean` (`borderActive commandBar accent`), `IdeilGui/Backend.lean` (`resizeNS`),
 `IdeilGui/Loop.lean` (`shapeAt`, bar and config at start), `c/ideil_gui_input.c` (+1 shape),
-`LeanTests/U9Bounds.lean` (new, 17 checks), `LeanTests/Gui.lean`, `LeanTests/Unit.lean` (config
+`LeanTests/BoundsCommandBar.lean` (new, 17 checks), `LeanTests/Gui.lean`, `LeanTests/Unit.lean` (config
 off), `lakefile.lean` (test root), `tests/scenarios/64_boundaries.txt`, `tests/pty/harness_py.py`
 (`IDEIL_CONFIG=off`), GUI scripts (`IDEIL_CONFIG=off`, rows shifted by the bar), docs
 (`MAC-APP.md`, `THEMES.md`, `PURITY.md`, scenarios README).

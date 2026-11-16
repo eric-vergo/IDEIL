@@ -7,7 +7,7 @@ Done (worktree branch `worktree-agent-aae6e80eea3acd7d5`). Decision file:
 
 - `lake build --wfail`: Build completed successfully (278 jobs)
 - `lake exe ideil-test`: unit: 1071 passed, 0 failed
-- `lake exe ideil-gui-test`: gui stub: 462 passed, 0 failed (409 before; +53 P1 checks in `LeanTests/P1PickMouse.lean`)
+- `lake exe ideil-gui-test`: gui stub: 462 passed, 0 failed (409 before; +53 P1 checks in `LeanTests/QuickPickMouse.lean`)
 - `lake exe ideil-engine-test`: engine-unit: 269 passed, 0 failed
 - `bash scripts/purity-check.sh`: purity-check: PASS
 - `home-leak-check.sh` ideil-test / ideil-gui-test / ideil-engine-test: nothing written under HOME (exit 0)

@@ -139,7 +139,7 @@ def model (check : Check) : IO Unit := do
 
 /-- `s` with the pointer at `(x, y)` (the frame that shows the slider), settled. -/
 def hoverAt (s : State) (x y : Nat) : State :=
-  R6B5aHit.settle (update { s with hoverPt := some (x, y) } (.tick 1000)).1
+  PixelHitPath.settle (update { s with hoverPt := some (x, y) } (.tick 1000)).1
 
 /-- Whether `ops` draw a translucent rect exactly at `r`. -/
 def drawsThumb (ops : Array ChromeOp) (r : PxRect) : Bool :=
@@ -206,7 +206,7 @@ def pickSurface (check : Check) : IO Unit := do
     match PaneScroll.pickOf s0 with
     | some q =>
       let few := { q with filtered := q.filtered.extract 0 3 }
-      let s := R6B5aHit.settle { s0 with overlay := some (.quickPick few) }
+      let s := PixelHitPath.settle { s0 with overlay := some (.quickPick few) }
       let none' := ((PxPick.geo? s).bind (·.slider?)).isNone
       none' && !(PxPick.targets s).any (·.1.startsWith "pick.slider")
     | none => false) s!"{(PaneScroll.pickOf wheel).isSome}"
@@ -214,9 +214,9 @@ def pickSurface (check : Check) : IO Unit := do
 /-- The Library page on the shipped catalogue. -/
 def librarySurface (check : Check) : IO Unit := do
   let (items, _) ← LeanTests.Library.shipped
-  let s := R6B5aHit.run1 (R6B5aHit.scene 1440 900 #["/w/a.lean"]) .libraryOpen
+  let s := PixelHitPath.run1 (PixelHitPath.scene 1440 900 #["/w/a.lean"]) .libraryOpen
   let scan : LibraryScan := { items, dir := "/lib", lean := "4.35.0", books := #["reference"] }
-  let s0 := R6B5aHit.settle (R6B5aHit.runE s [.app (.libraryScanned scan)])
+  let s0 := PixelHitPath.settle (PixelHitPath.runE s [.app (.libraryScanned scan)])
   let posOf (s : State) : Nat := match PxLibrary.slider? s with | some sl => sl.pos | none => 0
   surface check "Library page" s0 .library (fun s => PxLibrary.slider? s)
     (fun s => PxLibrary.area? s) PxLibrary.ops PxLibrary.targets
@@ -237,7 +237,8 @@ def librarySurface (check : Check) : IO Unit := do
         pl.box.y + pl.box.h == r.y + r.h
     | none => false) s!"{posOf end_}"
   -- no scan: the page fits, no slider and no target
-  let e := R6B5aHit.settle (R6B5aHit.run1 (R6B5aHit.scene 1440 900 #["/w/a.lean"]) .libraryOpen)
+  let e := PixelHitPath.settle
+    (PixelHitPath.run1 (PixelHitPath.scene 1440 900 #["/w/a.lean"]) .libraryOpen)
   check "list slider Library page: no slider while the page fits" (
     (PxLibrary.slider? e).isNone && !(PxLibrary.targets e).any (·.1.startsWith "library.slider"))
     s!"{(PxLibrary.slider? e).map (·.mx)}"

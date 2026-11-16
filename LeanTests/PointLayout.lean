@@ -50,7 +50,7 @@ open LeanTests.Support (Check)
 
 /-- The stub shell showing `st` after its first frames in a `w × h` point window (200 %). -/
 def shellAt (w h : Nat) (st : State) : IO (Stub.Rec × Backend × Shell) := do
-  let (r, b) ← V3Chrome.pxShell w h
+  let (r, b) ← PixelChrome.pxShell w h
   let some sh ← IdeilGui.step b {} { st := { st with pxGeom := none } }
     | throw (IO.userError "the shell quit")
   let some sh ← IdeilGui.step b {} sh | throw (IO.userError "the shell quit")
@@ -183,7 +183,7 @@ def sideBarTo (r : Stub.Rec) (b : Backend) (sh : Shell) (pt : Nat) : IO Shell :=
 /-- Two groups and a 300-point side bar: the side bar keeps its width until the editor part is
 at its two groups' minimum, then gives way to 170; then the panes overflow. -/
 def giveWay (check : Check) : IO Unit := do
-  let g := V3Chrome.guiDocs 1500 900 #["/w/a.lean", "/w/b.lean"] (dpi := 100)
+  let g := PixelChrome.guiDocs 1500 900 #["/w/a.lean", "/w/b.lean"] (dpi := 100)
   let (r, b, sh) ← shellAt 1500 900 g
   let sh ← run1 r b sh .splitEditor
   let sh ← sideBarTo r b sh 300
@@ -225,7 +225,7 @@ def giveWay (check : Check) : IO Unit := do
 
 /-- With the infoview: the side bar gives way first, then the infoview, each to its 170. -/
 def giveWayInfo (check : Check) : IO Unit := do
-  let g := V3Chrome.guiDocs 1500 900 #["/w/a.lean"] (dpi := 100)
+  let g := PixelChrome.guiDocs 1500 900 #["/w/a.lean"] (dpi := 100)
   let (r, b, sh) ← shellAt 1500 900 g
   let sh ← run1 r b sh .toggleInfoview
   let s0 := sh.st
@@ -259,7 +259,7 @@ def giveWayInfo (check : Check) : IO Unit := do
 
 /-- The side bar's sash: follows the pointer, stops at 170, snaps shut and comes back. -/
 def sashSide (check : Check) : IO Unit := do
-  let g := V3Chrome.guiDocs 1440 900 #["/w/a.lean"] (dpi := 100)
+  let g := PixelChrome.guiDocs 1440 900 #["/w/a.lean"] (dpi := 100)
   let (r, b, sh) ← shellAt 1440 900 g
   let s0 := sh.st
   let p := px s0
@@ -296,7 +296,7 @@ def sashSide (check : Check) : IO Unit := do
 
 /-- The infoview's sash (no snap), the panel's and the split's. -/
 def sashOthers (check : Check) : IO Unit := do
-  let g := V3Chrome.guiDocs 1440 900 #["/w/a.lean", "/w/b.lean"] (dpi := 100)
+  let g := PixelChrome.guiDocs 1440 900 #["/w/a.lean", "/w/b.lean"] (dpi := 100)
   let (r, b, sh) ← shellAt 1440 900 g
   -- the infoview's border: the first point of its pane
   let sh ← run1 r b sh .toggleInfoview
@@ -393,7 +393,7 @@ editor column's panel edge, the groups' border), each pressed at every point of 
 within 3 points of its line and moved 40 points: the pane gains exactly the pointer's travel, as
 VS Code's sash measures a drag from where the pointer was pressed. -/
 def sashFromPress (check : Check) : IO Unit := do
-  let g := V3Chrome.guiDocs 1440 900 #["/w/a.lean", "/w/b.lean"] (dpi := 100)
+  let g := PixelChrome.guiDocs 1440 900 #["/w/a.lean", "/w/b.lean"] (dpi := 100)
   let (r, b, sh) ← shellAt 1440 900 g
   let ok (gs : List (Int × Int)) (d : Int) : Bool :=
     gs.length ≥ 2 && gs.all (·.2 == d) && gs.any (·.1 != 0)
@@ -422,11 +422,11 @@ def sashFromPress (check : Check) : IO Unit := do
 /-- The panel's automatic height is a third of the window (VS Code's first panel size), at every
 window height; a height the user set is kept, and an old session's `panelRows` still loads. -/
 def panelThird (check : Check) : IO Unit := do
-  let g := V3Chrome.guiDocs 1440 900 #["/w/a.lean"] (dpi := 100)
+  let g := PixelChrome.guiDocs 1440 900 #["/w/a.lean"] (dpi := 100)
   let (r, b, sh) ← shellAt 1440 900 g
   let sh ← run1 r b sh .problems
   let h900 := (px sh.st).panel.h
-  let (r6, b6, sh6) ← shellAt 1440 600 (V3Chrome.guiDocs 1440 600 #["/w/a.lean"] (dpi := 100))
+  let (r6, b6, sh6) ← shellAt 1440 600 (PixelChrome.guiDocs 1440 600 #["/w/a.lean"] (dpi := 100))
   let sh6 ← run1 r6 b6 sh6 .problems
   let h600 := (px sh6.st).panel.h
   check "point layout: the panel's automatic height is a third of the window (300 pt of 900, \
@@ -445,7 +445,7 @@ def panelThird (check : Check) : IO Unit := do
       shG.st.uiConfig.panelRows.isNone && shG.st.uiConfig.panePts.panel.isNone)
     s!"{(px shS.st).panel.h} {(px shG.st).panel.h} {repr shG.st.uiConfig.panelRows}"
   -- opened only after the window changed: the third of the window the layout was first made in
-  let (r7, b7, sh7) ← shellAt 1440 600 (V3Chrome.guiDocs 1440 600 #["/w/a.lean"] (dpi := 100))
+  let (r7, b7, sh7) ← shellAt 1440 600 (PixelChrome.guiDocs 1440 600 #["/w/a.lean"] (dpi := 100))
   let sh7 ← resizeStep r7 b7 sh7 1440 900
   let sh7 ← resizeStep r7 b7 sh7 1440 900
   let sh7 ← run1 r7 b7 sh7 .problems
@@ -500,10 +500,10 @@ def cells (check : Check) : IO Unit := do
   let mut n := 0
   for (cw, ch) in [(722, 1800), (602, 1500), (842, 2100)] do
     for (w, h) in [(1440, 900), (1203, 777), (997, 641), (640, 420)] do
-      let s0 := R6B5aHit.scene w h #["/w/a.lean", "/w/b.lean"] cw ch
-      for s in [s0, R6B5aHit.run1 s0 .toggleInfoview, R6B5aHit.run1 s0 .problems,
-          R6B5aHit.run1 s0 .splitEditor,
-          R6B5aHit.run1 (R6B5aHit.run1 (R6B5aHit.run1 s0 .splitEditor) .problems)
+      let s0 := PixelHitPath.scene w h #["/w/a.lean", "/w/b.lean"] cw ch
+      for s in [s0, PixelHitPath.run1 s0 .toggleInfoview, PixelHitPath.run1 s0 .problems,
+          PixelHitPath.run1 s0 .splitEditor,
+          PixelHitPath.run1 (PixelHitPath.run1 (PixelHitPath.run1 s0 .splitEditor) .problems)
             .toggleInfoview] do
         n := n + 1
         if !cellsFit s then
@@ -513,9 +513,10 @@ def cells (check : Check) : IO Unit := do
       ({n} layouts: three cell sizes, four windows, panes shown and hidden)"
     (n == 60 && bad.isEmpty) s!"{bad.toList.take 4}"
   -- a zoom changes the cell, not the panes' points
-  let s := R6B5aHit.run1 (R6B5aHit.run1 (R6B5aHit.run1
-    (R6B5aHit.scene 1440 900 #["/w/a.lean", "/w/b.lean"]) .splitEditor) .problems) .toggleInfoview
-  let zoomed := R6B5aHit.settle { s with pxGeom := s.pxGeom.map fun g =>
+  let s := PixelHitPath.run1 (PixelHitPath.run1 (PixelHitPath.run1
+    (PixelHitPath.scene 1440 900 #["/w/a.lean", "/w/b.lean"]) .splitEditor) .problems)
+    .toggleInfoview
+  let zoomed := PixelHitPath.settle { s with pxGeom := s.pxGeom.map fun g =>
     { g with cellW := g.cellW * 15 / 12, cellH := g.cellH * 15 / 12, fontPt := 15 } }
   check "point layout: a zoom keeps every pane's points (side bar, editor part, infoview, the \
       split's border, the panel) and derives fewer cells"
@@ -530,7 +531,7 @@ def cells (check : Check) : IO Unit := do
 
 /-- At the smallest window every pane is shown; what does not fit runs past the right edge. -/
 def narrow (check : Check) : IO Unit := do
-  let g := V3Chrome.guiDocs 640 420 #["/w/a.lean", "/w/b.lean"] (dpi := 100)
+  let g := PixelChrome.guiDocs 640 420 #["/w/a.lean", "/w/b.lean"] (dpi := 100)
   let (r, b, sh) ← shellAt 640 420 g
   let s0 := sh.st
   check "point layout: 640 pt: the side bar is shown, the editor part takes the rest"
@@ -561,7 +562,7 @@ def narrow (check : Check) : IO Unit := do
 
 /-- `PxFrame.sized` lays a state out for any rectangle. -/
 def pure_ (check : Check) : IO Unit := do
-  let g := V3Chrome.guiDocs 1440 900 #["/w/a.lean", "/w/b.lean"] (dpi := 100)
+  let g := PixelChrome.guiDocs 1440 900 #["/w/a.lean", "/w/b.lean"] (dpi := 100)
   let (r, b, sh) ← shellAt 1440 900 g
   let sh ← run1 r b sh .splitEditor
   let sh ← run1 r b sh .problems
@@ -589,13 +590,13 @@ def pure_ (check : Check) : IO Unit := do
 
 /-- The cards start under the banner; the side bar's and the editor's rows fit their cards. -/
 def banner (check : Check) : IO Unit := do
-  let s0 := R6B5aHit.scene 1280 800 #["/w/proj/A.lean"]
-  let plain := R6B5aHit.settle s0
+  let s0 := PixelHitPath.scene 1280 800 #["/w/proj/A.lean"]
+  let plain := PixelHitPath.settle s0
   let s0 := { s0 with tree := FileTree.ofRoot "/w/proj" "/", trust := { enabled := true } }
   let (s, _) := LeanTests.TrustPrompt.answered
-    (R6B5aHit.settle (LeanTests.Support.evs s0 [.focus false]).1)
+    (PixelHitPath.settle (LeanTests.Support.evs s0 [.focus false]).1)
   let (s, _) := LeanTests.TrustPrompt.pressButton s "Stay restricted"
-  let s := R6B5aHit.settle s
+  let s := PixelHitPath.settle s
   let l := layout s
   let p := px s
   let q := px plain
@@ -658,14 +659,15 @@ with every pane at the size the last layout gave it, and in a window 500 points 
 the sizes are synced, where the split views hand the difference out. Not a check: the frame's
 budget is measured by the frame traces. -/
 def timing : IO Unit := do
-  let s := R6B5aHit.run1 (R6B5aHit.run1 (R6B5aHit.run1
-    (R6B5aHit.scene 1440 900 #["/w/a.lean", "/w/b.lean"]) .splitEditor) .problems) .toggleInfoview
+  let s := PixelHitPath.run1 (PixelHitPath.run1 (PixelHitPath.run1
+    (PixelHitPath.scene 1440 900 #["/w/a.lean", "/w/b.lean"]) .splitEditor) .problems)
+    .toggleInfoview
   let narrow := { s with pxGeom := s.pxGeom.map fun g => { g with winW := 940 } }
   -- (the argument keeps the work in the loop)
   let v (t : State) (i : Nat) : State :=
     { t with nowMs := t.nowMs + (if i == 1000000000 then 1 else 0) }
-  let fits ← R6B5aHit.perCall 2000 fun i => (layout (v s i)).status.w
-  let gives ← R6B5aHit.perCall 2000 fun i => (layout (v narrow i)).status.w
+  let fits ← PixelHitPath.perCall 2000 fun i => (layout (v s i)).status.w
+  let gives ← PixelHitPath.perCall 2000 fun i => (layout (v narrow i)).status.w
   IO.println s!"point layout: one layout {fits} µs when every pane keeps its size, {gives} µs \
     when panes give way (1440 × 900 pt, split, panel, infoview)"
 

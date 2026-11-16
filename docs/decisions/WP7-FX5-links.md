@@ -5,7 +5,7 @@
 `Ideil.Rt.IO.removeAll` decided whether to descend by `isDir`, which is `stat(2)` and follows
 symbolic links. Deleting a folder that held a link to a directory listed and removed the contents
 of the directory the link named, wherever it was, then failed on the link itself with
-`not a directory`. The reproduction (`LeanTests/FX5Links.lean`, run on the parent's code) showed
+`not a directory`. The reproduction (`LeanTests/SymlinkOperations.lean`, run on the parent's code) showed
 worse than the report: a folder holding `a/top → ../..` lost the folder above it as well, because the
 walk went up through the link and removed everything there.
 
@@ -109,6 +109,6 @@ ends on a link cycle and does not report files outside the workspace as inside.
 ## References
 
 * `docs/qa/BUGS.md`: QA10-LB301 (closed), QA10-FX501 to QA10-FX504.
-* `LeanTests/FX5Links.lean`; `tests/scenarios/FX5_delete_link.txt`,
+* `LeanTests/SymlinkOperations.lean`; `tests/scenarios/FX5_delete_link.txt`,
   `tests/scenarios/FX5_delete_link_trash_failed.txt`.
 * `docs/decisions/WP7-LB3-library.md` (the Library's earlier `removeTree`).

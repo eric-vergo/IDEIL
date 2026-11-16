@@ -60,7 +60,7 @@ the pin moved in `lakefile.lean` and the root, `manual/` and `proofs/` manifests
 `mathLook?` still prefer the web view when it is there); the bundle check of `scripts/bundle-app.sh`
 (`katex/page.html`, `katex.min.js`, `katex.min.css`); `IDEIL_KATEX`; the smoke flow `m1_math`
 (`IDEIL_MATH_ENGINE=katex`); `LeanTests/TexBackend.lean` ("katex: every formula on screen is asked of KaTeX",
-the bitmap recolour checks); `LeanTests/R6M2Math.lean` (the KaTeX bitmap checks); the 1x `mathTooTall` rule;
+the bitmap recolour checks); `LeanTests/MathRendered.lean` (the KaTeX bitmap checks); the 1x `mathTooTall` rule;
 `tests/gui/math_parity.sh --regen` (it shoots the references with the web view: after TX8 the stored shots
 stay as they are); `State.mathImgs`, `mathPrev`, `MathImg.cellsFor` in `mathOverRow`'s bitmap branch. The KaTeX
 fonts and their OFL licence stay (LeAnTeX draws with them).

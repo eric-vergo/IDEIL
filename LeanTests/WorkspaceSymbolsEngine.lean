@@ -7,7 +7,7 @@ import Ideil.Project.Engines
 import Ideil.Engine.External.Nav
 import LeanTests.Support.Check
 import LeanTests.Support.Permits
-import LeanTests.R6B3Client
+import LeanTests.EngineClient
 import Ideil.UI.FuzzyScore
 
 /-!
@@ -99,7 +99,7 @@ def withFake (mode : String) (body : Engine → System.FilePath → System.FileP
     IO Unit := do
   let dir ← Ideil.Rt.IO.createTempDir
   try
-    let fake ← LeanTests.R6B3Client.writePy dir "fake-ws" fakePy
+    let fake ← LeanTests.EngineClient.writePy dir "fake-ws" fakePy
     let log := dir / "lsp.log"
     let a := dir / "A.lean"
     IO.FS.writeFile a "def a := 1\n"
@@ -129,7 +129,7 @@ def run (check : Check) : IO Unit := do
     let note1 := (← eng.status).note?
     let note2 := (← eng.status).note?
     let second ← attempt
-    let asked := (← LeanTests.R6B3Client.logLines log).filter (· == "workspace/symbol")
+    let asked := (← LeanTests.EngineClient.logLines log).filter (· == "workspace/symbol")
     let want := "Go to Symbol in Workspace is not available on Lean v4.0.0: its server does \
       not answer workspace/symbol"
     check "workspace symbols, external: a server without the request switches the search off"

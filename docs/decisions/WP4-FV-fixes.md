@@ -3,7 +3,7 @@
 Fix agent F-V, solo in the main checkout, on `8dba8a1` (V's `docs/qa/round5/VERIFY.md`,
 `docs/qa/BUGS.md` section "Round 4: real-input verification (V)"). Fixes + tests: `977bd87`; docs in
 the following commit. Rule: no behaviour change beyond the filed rows; every row has a regression check
-(`LeanTests/FVRound4.lean`, lib `FVR4Tests`, run by `ideil-gui-test`; `embeddedScratchGuardTests` in
+(`LeanTests/SessionFolderRegressions.lean`, lib `FVR4Tests`, run by `ideil-gui-test`; `embeddedScratchGuardTests` in
 `LeanTests/Engine.lean`; `tests/pty/test_fvr4.py`; `tests/pty/test_b6.py`'s embedded runaway test).
 
 ## QA7-502 (P2): the embedded engine's runaway scratch `#eval` — option (a), refuse

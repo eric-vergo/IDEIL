@@ -4,7 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Mouse
 import LeanTests.ResizeScroll
-import LeanTests.W1Welcome
+import LeanTests.WelcomeTab
 import LeanTests.Support
 
 /-!
@@ -253,14 +253,14 @@ def consumers (check : Check) : IO Unit := do
   consumer check "terminal scrollback" tm (tml.panel.x + 3) (tml.panel.y + 3) .terminal
     Wheel.cellRowU (fun s => -(s.term.scroll : Int)) caret (d := -1)
   -- the Welcome page: the page moves (or stays when it fits), the selected item stays
-  let w := W1Welcome.gui
+  let w := WelcomeTab.gui
   let wl := layout w
   let (w', _, took) := travelled w (notches 3 (wl.text.x + 10) (wl.text.y + 4))
     (fun s => Welcome.top s (Welcome.area (layout s)).h) .welcome
   check "wheel consumer Welcome: taken, the selected item stays"
     (took && Welcome.selected w' == Welcome.selected w && w'.buf.cur == w.buf.cur) ""
   -- the theme editor's slot list: the rows move, the selected slot (the caret's line) stays
-  let te := (Command.run .openThemeEditor W1Welcome.gui).1.showPage .workbench
+  let te := (Command.run .openThemeEditor WelcomeTab.gui).1.showPage .workbench
   let ta := ThemeEditor.area (layout te)
   consumer check "theme editor list" te (ta.x + 4) (ta.y + 6) .themeList Wheel.cellRowU
     (fun s => ThemeEditor.listTop s s.themeRegions) caret
@@ -276,7 +276,7 @@ def consumers (check : Check) : IO Unit := do
     .completion Wheel.notchU (fun s => (s.completion?.map (·.scroll)).getD 0)
     (fun s => s!"{s.completion?.map (·.sel)}")
   -- the pixel tab strip: by points
-  let ts := V3Chrome.guiDocs 900 600 ((List.range 12).toArray.map fun i =>
+  let ts := PixelChrome.guiDocs 900 600 ((List.range 12).toArray.map fun i =>
     s!"/w/a_rather_long_file_name_{i}.lean") (dpi := 100)
   let tb := (layout ts).tabBar
   consumer check "tab strip (pixel, by points)" ts (tb.x + 4) tb.y .tabStrip Wheel.unitsPerPt

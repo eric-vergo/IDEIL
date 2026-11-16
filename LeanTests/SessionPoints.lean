@@ -4,7 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.Session
 import LeanTests.Support.Check
-import LeanTests.R6B5aHit
+import LeanTests.PixelHitPath
 import LeanTests.PointLayout
 
 /-!
@@ -103,13 +103,13 @@ def newForm (check : Check) : IO Unit := do
       (Session.ofText "version = 1\nroot = /r\nsplitRatio = 7\n").bind (·.splitRatio) == none) ""
   -- a session file whose split has zero sizes (`0 0`, a zero right group) restored into a split:
   -- the groups are an even split, the same after the window grows
-  let s0 := R6B5aHit.run1 (R6B5aHit.scene 1440 900 #["/w/a.lean", "/w/b.lean"]) .splitEditor
+  let s0 := PixelHitPath.run1 (PixelHitPath.scene 1440 900 #["/w/a.lean", "/w/b.lean"]) .splitEditor
   let even := PointLayout.groups s0
   let mut got : Array (Nat × Nat) := #[]
   for txt in ["splitRatio = 0 0\n", "splitWidthPt = 0\n", "splitWidth = 0\n"] do
     match Session.ofText s!"version = 1\nroot = /w\n{txt}" with
     | some x =>
-      let f := R6B5aHit.settle (s0.applySessionPrefs x)
+      let f := PixelHitPath.settle (s0.applySessionPrefs x)
       got := got.push (PointLayout.groups f)
     | none => got := got.push (0, 0)
   check "session: a session file with zero split sizes restores an even split"
@@ -118,18 +118,18 @@ def newForm (check : Check) : IO Unit := do
 /-- Part 3: the split's ratio. -/
 def ratio (check : Check) : IO Unit := do
   -- the GUI: drag the split's border to give the left group 377 points
-  let s0 := R6B5aHit.run1 (R6B5aHit.scene 1440 900 #["/w/a.lean", "/w/b.lean"]) .splitEditor
+  let s0 := PixelHitPath.run1 (PixelHitPath.scene 1440 900 #["/w/a.lean", "/w/b.lean"]) .splitEditor
   let x0 := (PointLayout.px s0).splitX - (PointLayout.groups s0).1
-  let s1 := R6B5aHit.settle { s0.sashDragTo .splitBorder (x0 + 377) with sash? := none }
+  let s1 := PixelHitPath.settle { s0.sashDragTo .splitBorder (x0 + 377) with sash? := none }
   let (l1, r1) := PointLayout.groups s1
   let sess := Session.ofState s1
   check "session: a GUI split saves its groups' proportions"
     (s1.isSplit && l1 == 377 && (sess.bind (·.splitRatio)) == some (l1, r1) &&
       (sess.bind (·.splitPt)) == none) s!"{l1} {r1} {repr (sess.map (·.splitRatio))}"
   -- restored into a narrower window: the ratio, not the right group's width
-  let f0 := R6B5aHit.run1 (R6B5aHit.scene 1200 800 #["/w/a.lean", "/w/b.lean"]) .splitEditor
+  let f0 := PixelHitPath.run1 (PixelHitPath.scene 1200 800 #["/w/a.lean", "/w/b.lean"]) .splitEditor
   let f1 := match sess.bind fun x => Session.ofText x.toText with
-    | some x => R6B5aHit.settle (f0.applySessionPrefs x)
+    | some x => PixelHitPath.settle (f0.applySessionPrefs x)
     | none => f0
   let (l2, r2) := PointLayout.groups f1
   check "session: … restored into a 1200-point window, the groups keep the ratio 377 : 803 \
@@ -154,8 +154,8 @@ def ratio (check : Check) : IO Unit := do
 def pointsFirst (check : Check) : IO Unit := do
   let sess : Session := { root := "/w", sidebar := some true, sidebarPt := some 223 }
   -- a zoomed editor font: cells half as wide again
-  let z0 := R6B5aHit.scene 1440 900 #["/w/a.lean"] (cw := 1083) (ch := 2700)
-  let z1 := R6B5aHit.settle (z0.applySessionPrefs sess)
+  let z0 := PixelHitPath.scene 1440 900 #["/w/a.lean"] (cw := 1083) (ch := 2700)
+  let z1 := PixelHitPath.settle (z0.applySessionPrefs sess)
   check "session: restored at another cell size, the side bar keeps its 223 points and its cells \
       follow"
     (z1.prefs.sidebarPt == 223 && PointLayout.sideW z1 == 223 &&
@@ -163,9 +163,9 @@ def pointsFirst (check : Check) : IO Unit := do
     s!"{z1.prefs.sidebarPt} {PointLayout.sideW z1} {z1.prefs.sidebarWidth}"
   -- read at start, before the window's geometry: the cells at the terminal's cell (722), then the
   -- first frame at the GUI's 7-point cell (36 cells of 7 points, 35 of 7.22)
-  let w0 := R6B5aHit.scene 1043 760 #["/w/a.lean"] (cw := 700)
+  let w0 := PixelHitPath.scene 1043 760 #["/w/a.lean"] (cw := 700)
   let w1 := { w0 with pxGeom := none }.applySessionPrefs { sess with sidebarPt := some 252 }
-  let w2 := R6B5aHit.settle { w1 with pxGeom := w0.pxGeom }
+  let w2 := PixelHitPath.settle { w1 with pxGeom := w0.pxGeom }
   check "session: restored before the window's geometry is known, the side bar keeps its 252 \
       points (36 cells of 7 points)"
     (w2.prefs.sidebarPt == 252 && PointLayout.sideW w2 == 252 && w2.prefs.sidebarWidth == 36)

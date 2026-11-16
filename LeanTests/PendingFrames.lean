@@ -5,8 +5,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import IdeilGui.Stub
 import IdeilGui.Loop
 import LeanTests.Support
-import LeanTests.R6M2Math
-import LeanTests.V3Chrome
+import LeanTests.MathRendered
+import LeanTests.PixelChrome
 
 /-!
 # A frame that pending work asks for is drawn
@@ -50,10 +50,10 @@ def idleSteps (r : Stub.Rec) (b : Backend) (sh : Shell) (n : Nat) (ends : IO.Ref
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
-  let (r, b0) ← V3Chrome.pxShell 1200 800
+  let (r, b0) ← PixelChrome.pxShell 1200 800
   let ends ← IO.mkRef 0
   let b := { b0 with endFrame := do ends.modify (· + 1); b0.endFrame, frameWanted := pure false }
-  let st := R6M2Math.gui wideDoc
+  let st := MathRendered.gui wideDoc
   -- the first frame: the formula's mask is too large to fill in the frame, a task fills it
   let some sh ← step b {} { st } (pollMs := 0) | check "pending: first step" false ""; return
   let first ← Stub.take r

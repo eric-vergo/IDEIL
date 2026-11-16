@@ -4462,7 +4462,7 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   let (sPn3, _) := feed sPn1 [.pageUp]
   check r "panel scroll" (sPn.build.firstLine 7 == 23 && sPn3.build.scroll == some 17 &&
     (feed sPn3 [.endKey]).1.build.scroll == none)
-  -- overlays (`Overlay.prompt` is the shared dialog; LeanTests/M1Dialogs.lean has the full
+  -- overlays (`Overlay.prompt` is the shared dialog; LeanTests/DialogsMouse.lean has the full
   -- dialog checks)
   let dg : Dialog :=
     { title := "Go", body := #["Body line"],

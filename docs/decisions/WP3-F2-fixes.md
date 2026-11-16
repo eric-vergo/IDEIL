@@ -1,7 +1,7 @@
 # WP3-F2: fix pass for QA pass 2 (QA6-201..222)
 
 The bugs are in `docs/qa/BUGS.md` ("Round 3: QA pass 2"); the found-by pass is
-`docs/qa/round4/PASS-2.md`. Tests: `LeanTests/F2Fixes.lean` (run by `ideil-gui-test`),
+`docs/qa/round4/PASS-2.md`. Tests: `LeanTests/QuickOpenChromeRegressions.lean` (run by `ideil-gui-test`),
 `LeanTests/Engine.lean` (`watchdogTests`, `dependentSorryTests`, run by `ideil-engine-test`),
 `tests/engine/watchdog.sh` (sourced by `tests/engine/run.sh`, also runnable alone), the
 overflow check in `tests/engine/run.sh`, `tests/pty/test_crash.py`

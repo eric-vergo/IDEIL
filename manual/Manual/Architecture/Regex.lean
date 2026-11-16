@@ -250,7 +250,8 @@ module.
 tag := "arch-regex-tests"
 %%%
 
-{file}`LeanTests/R6A3Regex.lean` (run by the scripted-GUI suite, `ideil-gui-test`) holds a table of
+{file}`LeanTests/RegexEngine.lean` (run by the scripted-GUI suite, `ideil-gui-test`) holds a table
+of
 79
 patterns with the match columns JavaScript gives for them, nineteen invalid patterns with their
 messages, the group and replacement rules, whole-word edges with Lean identifiers, and time

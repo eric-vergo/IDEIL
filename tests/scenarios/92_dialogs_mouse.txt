@@ -1,6 +1,6 @@
 # Round 4 M1: the dialogs, the find bar's buttons, the key reference and the horizontal wheel by mouse in
 # the terminal (80x24; `click` is a 1-based SGR press + release, `raw` sends wheel reports). Geometry at
-# 80x24, 0-based (Dialog.rect / buttonCells, pinned by LeanTests/M1Dialogs.lean for the 140x40 GUI): the quit
+# 80x24, 0-based (Dialog.rect / buttonCells, pinned by LeanTests/DialogsMouse.lean for the 140x40 GUI): the quit
 # dialog of q.lean is x 23..55, rows 9..12, buttons on row 11: [Save All] 25..34, [Discard] 36..44, [Cancel]
 # 46..53; the close dialog is x 25..54: [Save] 28..33, [Discard] 35..43, [Cancel] 45..52; the find bar is row
 # 21 with [↑] 63..65, [↓] 67..69, [Aa] 71..74, [×] 76..78; the key reference is x 9..69, rows 0..22, its [×]
@@ -63,7 +63,7 @@ expect_not IDEiL keys
 expect q\.lean\*
 # Shift-wheel over the text (SGR 69 = shift + wheel down) and the horizontal wheel (SGR 66 = left): every
 # line fits the view, so nothing scrolls sideways (the bound is the widest line's end, as in VS Code; the
-# stub checks of LeanTests/Wheel.lean and M1Dialogs scroll a wide file)
+# stub checks of LeanTests/Wheel.lean and DialogsMouse scroll a wide file)
 raw \e[<69;20;3M
 expect_row 0 ^   1  xtheorem t
 raw \e[<66;20;3M

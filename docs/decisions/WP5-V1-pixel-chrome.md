@@ -58,7 +58,7 @@ Colours reach the backend resolved (`0xRRGGBBAA`, alpha blends in raylib). The s
 `ui clear`, `ui text <x> <y> <size> <weight> <rrggbbaa> "…"`, `ui rect …`, `ui round … r<radius>`,
 `ui stroke … r<radius> t<thick>`, `ui line <x0> <y0> <x1> <y1> t<thick> <color>`,
 `ui icon <hex cp> <x> <y> <size> <color>`, `ui clip …`, `ui unclip`, `ui band <pt>`
-(`LeanTests/V1Pixel.lean` §1). Measurement in the stub (and the terminal) is the fixed rule
+(`LeanTests/PixelChromeBase.lean` §1). Measurement in the stub (and the terminal) is the fixed rule
 `UiMetrics.defaultAdvance` (0.55 em, wide characters 1 em, line box 1.2 em), so tests are
 deterministic. The TUI backend is untouched (cells).
 
@@ -161,7 +161,7 @@ and 40, reset 12, line height following. `IDEIL_GUI_FONT` still overrides (a `.t
 ## How to move a chrome element to pixels (recipe for V3)
 
 1. **Region.** Give it a `PxRect` in `PxLayout` (add a field; keep the tiling test in
-   `LeanTests/V1Pixel.lean` §2 green). If it sits at a window edge, shrink the grid (as the band
+   `LeanTests/PixelChromeBase.lean` §2 green). If it sits at a window edge, shrink the grid (as the band
    does at the bottom). If it sits *inside* the grid (tab strip, breadcrumbs, section headers), the
    grid needs an origin offset or row bands first — see "Next steps" below.
 2. **Cells.** Decide what the reducer's `Layout` keeps for it. Cheapest: keep its cell rect as a

@@ -24,7 +24,7 @@ menu, the panel menu), `docs/decisions/WP4-M3-command-bar-default.md` (the produ
   Actual Size, the split group in full (Focus First / Second Group, Move Tab to Other Group, Open to the
   Side); `Go` gains Find All References. Moved: Build / Cancel Build (View → Lean), Quick Fix… (Edit →
   Lean), Diff with HEAD (Go → Git), Scratchpad (Blueprint → Lean). Full table in the decision file.
-- **Coverage test** (`LeanTests/M3Menus.lean`, part 2): every `Command.all` entry is in the tree or in a
+- **Coverage test** (`LeanTests/MenusMouse.lean`, part 2): every `Command.all` entry is in the tree or in a
   `ContextMenu.for*` menu (every variant sampled with its options on), except the exemption list with
   one-word reasons: `wordLeft` / `wordRight` (cursor), `deleteWordLeft` / `deleteWordRight` (editing),
   `focusNext` / `focusPrev` (focus), `sidebarNarrower` / `sidebarWider` / `infoviewWider` /
@@ -58,7 +58,7 @@ menu, the panel menu), `docs/decisions/WP4-M3-command-bar-default.md` (the produ
   Lean Cancel Build`; `scratchpad_mouse`: `menu Lean Scratchpad`; `targets_mouse`: `menu Lean Build
   Project`) with their pins in `B1Blueprint` / `B6Scratch` / `M2Mouse`; `U3Menus` (bar, File) and
   `B5Sorries` (Blueprint's last group) updated.
-- Tests: `LeanTests/M3Menus.lean` (`M3Tests`, 92 checks (80 check sites + 12 pinned script cells): the bar and every menu's titles, tidy
+- Tests: `LeanTests/MenusMouse.lean` (`M3Tests`, 92 checks (80 check sites + 12 pinned script cells): the bar and every menu's titles, tidy
   separators, the TUI / GUI row filters, `encode` ids, the coverage rule and its list, `toggleScrollbars`,
   `barPrefs`, the bar at 120×40 / 99×40 / 80×24, the `≡` hits and glyph, the top level's rows and
   rendering, the Lean submenu's geometry and rows, a row runs its command, parent-row press and motion
@@ -117,7 +117,7 @@ menu, the panel menu), `docs/decisions/WP4-M3-command-bar-default.md` (the produ
 |---|---|
 | `lake build --wfail` | Build completed successfully (368 jobs); `lake build --wfail ideil-test ideil-gui-test ideil-engine-test`: Build completed successfully (438 jobs), no warnings |
 | `lake exe ideil-test` | unit: 1073 passed, 0 failed |
-| `lake exe ideil-gui-test` | gui stub: 1587 passed, 0 failed (M3: 92 checks in `LeanTests/M3Menus.lean`) |
+| `lake exe ideil-gui-test` | gui stub: 1587 passed, 0 failed (M3: 92 checks in `LeanTests/MenusMouse.lean`) |
 | `lake exe ideil-engine-test` | engine-unit: 283 passed, 0 failed |
 | `bash scripts/purity-check.sh` | purity-check: PASS (no new C) |
 | `home-leak-check.sh` ideil-test / ideil-gui-test / ideil-engine-test | nothing written under HOME (exit 0) ×3 |

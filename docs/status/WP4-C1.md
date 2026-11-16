@@ -9,7 +9,7 @@ Branch `worktree-agent-a1b9da7676b0c9723` (from `182a8d2`). Design and deviation
 |---|---|
 | `lake build --wfail` | Build completed successfully |
 | `lake exe ideil-test` | unit: 1071 passed, 0 failed |
-| `lake exe ideil-gui-test` | gui stub: 553 passed, 0 failed (incl. `LeanTests/C1Lang.lean`) |
+| `lake exe ideil-gui-test` | gui stub: 553 passed, 0 failed (incl. `LeanTests/PerTypeLanguages.lean`) |
 | `lake exe ideil-engine-test` | engine-unit: 269 passed, 0 failed |
 | `scripts/purity-check.sh` | purity-check: PASS |
 | `home-leak-check.sh` ideil-test / ideil-gui-test / ideil-engine-test | nothing written under HOME (exit 0), all three |

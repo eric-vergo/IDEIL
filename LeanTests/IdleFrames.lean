@@ -5,7 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import IdeilGui.Stub
 import IdeilGui.Loop
 import LeanTests.Support
-import LeanTests.V1Pixel
+import LeanTests.PixelChromeBase
 
 /-!
 # An idle window draws nothing that is already shown
@@ -36,7 +36,7 @@ def framesOf (b : Backend) (st : State) (change : State → State) (inputAgo : N
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
-  let st := (V1Pixel.guiPx 1500 900).withChrome (some "on")
+  let st := (PixelChromeBase.guiPx 1500 900).withChrome (some "on")
   let r ← Stub.new 140 40
   let same ← framesOf (Stub.backend r) st id 5000
   check "idle: a background frame that shows what is shown is not drawn" (same == 1)

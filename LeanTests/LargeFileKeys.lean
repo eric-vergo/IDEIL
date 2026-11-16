@@ -4,7 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Loop
 import Ideil.UI.EngineBridge
-import LeanTests.V1Pixel
+import LeanTests.PixelChromeBase
 import LeanTests.Support
 
 /-!
@@ -46,7 +46,7 @@ def bigLines (n : Nat) : Array String :=
 /-- The pixel GUI state (1440 × 900 pt, chrome and math preview on) on one Lean tab of `n` lines,
 drawn once. -/
 def bigState (n : Nat) : State :=
-  let s := V1Pixel.guiPx 1440 900 (m := { icons := true })
+  let s := PixelChromeBase.guiPx 1440 900 (m := { icons := true })
   let d : EditorDoc :=
     ({ buf := Buffer.ofLines (bigLines n), doc := { path := "/w/big.lean" } } : EditorDoc).withLang
   let s := { s with docs := #[d], active := 0, mathPreview := State.mathPreviewDefault }

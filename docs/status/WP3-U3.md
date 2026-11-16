@@ -14,7 +14,7 @@ Done. Decision file: `docs/decisions/WP3-U3-mac-menus.md` (U3b was needed and is
 - `scripts/purity-check.sh` globs `c/*.m`; PURITY.md group "Objective-C shims (macOS menu bar)".
 - `scripts/mac-menu-check.sh`: exact menu bar, frontmost, View > Toggle Sidebar (shots), typed
   edit + File > Save (on disk), IDEIL > Quit IDEIL (process ends).
-- Tests: `LeanTests/U3Menus.lean` (in `ideil-gui-test`, 131 checks pass in total).
+- Tests: `LeanTests/MacMenuBar.lean` (in `ideil-gui-test`, 131 checks pass in total).
 
 ## mac-menu-check.sh (dist/IDEIL.app, 2026-10-26)
 

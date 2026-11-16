@@ -2526,8 +2526,8 @@ file := "Test-data"
 : `tests/b5/hit-digests.txt` (fixture)
 
   The GUI hit path's and composed frame's digests per state, written before the view-model refactor
-  and checked by `LeanTests/R6B5aHit.lean`. Why not Lean: A table of digests read by a Lean test.
-  Licence: Apache-2.0.
+  and checked by `LeanTests/PixelHitPath.lean`. Why not Lean: A table of digests read by a Lean
+  test. Licence: Apache-2.0.
 
 : `tests/art/hashes.txt` (fixture)
 
@@ -2545,10 +2545,10 @@ file := "Test-data"
 
 : `tests/th/screen-digests.txt` (fixture)
 
-  The digests of the window frame the GUI shell draws (`IdeilGui.screenOf`) for every `R6B5aHit`
-  state, written before the theme designer's preview was composed into the window and checked by
-  `LeanTests/ThCompose.lean`. Why not Lean: A table of digests read by a Lean test. Licence:
-  Apache-2.0.
+  The digests of the window frame the GUI shell draws (`IdeilGui.screenOf`) for every
+  `PixelHitPath` state, written before the theme designer's preview was composed into the window
+  and checked by `LeanTests/ThCompose.lean`. Why not Lean: A table of digests read by a Lean test.
+  Licence: Apache-2.0.
 
 : `tests/gui/docs_project/**` (fixture)
 

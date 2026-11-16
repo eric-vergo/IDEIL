@@ -250,7 +250,7 @@ menu resize shot quit` steps + T1b assertions) and FEATURES rows (`feature-cover
 the same time unless the table under "Order" says the edits are disjoint): `Ideil/UI/State.lean` (`State`,
 `EditorDoc` fields at the end), `AppMsg.lean`, `Commands.lean` (constructors + `all` + `title`), `KeyMap.lean`,
 `Run.lean` handler list, `Update.lean`, `App.lean` job arms, `View.lean`, `Layout.lean`, `PxTargets.lean`,
-`PxFrame.lean`, `IdeilGui/Menu.lean` + `MenuTree.lean` (+ `LeanTests/U3Menus.lean` expected list,
+`PxFrame.lean`, `IdeilGui/Menu.lean` + `MenuTree.lean` (+ `LeanTests/MacMenuBar.lean` expected list,
 `scripts/mac-menu-check.sh` item list), `IdeilGui/Loop.lean`, `IdeilGui/Backend.lean` + `Raylib.lean` +
 `Stub.lean`, `c/ideil_gui.c`, `c/ideil_gui_image.c`, `lakefile.lean` targets, `scripts/gui-smoke.sh` list,
 `scripts/qa.sh` stages, `docs/PURITY.md` rows, `docs/THIRD-PARTY.md`, `mac/Credits.html`, `docs/FEATURES.md`.

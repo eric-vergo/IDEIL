@@ -1,6 +1,6 @@
 # Round 4 M2: the mouse targets in the terminal (120x40, IDEIL_CHROME=on so the status items and the tab `×`
 # are drawn; `click` is a 1-based SGR press + release, `raw` sends the middle button). Geometry at 120x40,
-# 0-based (pinned by LeanTests/M2Mouse.lean, section 13): the chrome bar reads `IDEiL  ⊗ 0 ⚠ 0  <path>/Main.lean …`,
+# 0-based (pinned by LeanTests/ScrollbarsTabsMouse.lean, section 13): the chrome bar reads `IDEiL  ⊗ 0 ⚠ 0  <path>/Main.lean …`,
 # the file item from col 16 on row 39 (the shown path, whatever its length); its menu hangs above the bar:
 # rows 36..38 at x 16 (Copy Path on row 37); with the sidebar hidden the tabs start at x 0 on row 1
 # (` Main.lean × ` is 0..12); with Ctrl-B the tree rows are root 1, lakefile.lean 2, Main.lean 3,

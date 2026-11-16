@@ -5,7 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import IdeilGui.Script
 import IdeilGui.Stub
 import IdeilGui.Probe
-import LeanTests.V3Chrome
+import LeanTests.PixelChrome
 import LeanTests.Support
 
 /-!
@@ -69,7 +69,7 @@ def run (check : Check) : IO Unit := do
   check "script idle: a script that ends with an idle step asks for no more frames"
     (!(← b2.frameWanted)) ""
   -- the progress probe on a recorded state
-  let st := { (V3Chrome.guiDocs 1440 900 #["/w/a.lean"]) with pxGeom := none }
+  let st := { (PixelChrome.guiDocs 1440 900 #["/w/a.lean"]) with pxGeom := none }
   let ask : Nat → String → String → IO Unit := fun _ _ _ => pure ()
   let some sh ← IdeilGui.step (Stub.backend r) {} { st }
     | check "parity probe shell" false ""

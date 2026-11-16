@@ -9,7 +9,7 @@ import Ideil.UI.RunInfoview
 import Ideil.UI.RunDiff
 import LeanTests.Support.Check
 import LeanTests.Support.Permits
-import LeanTests.R6B3Client
+import LeanTests.EngineClient
 
 /-!
 # Projects on other toolchains: messages, elan's toolchain, a server that misbehaves
@@ -298,7 +298,7 @@ restart. -/
 def misbehaving (check : Check) : IO Unit := do
   let dir ← Ideil.Rt.IO.createTempDir
   try
-    let fake ← LeanTests.R6B3Client.writePy dir "fake-misbehaving" fakeMisbehavingPy
+    let fake ← LeanTests.EngineClient.writePy dir "fake-misbehaving" fakeMisbehavingPy
     let log := dir / "lsp.log"
     let a := dir / "A.lean"
     IO.FS.writeFile a "def a := 1\n"
@@ -315,7 +315,7 @@ def misbehaving (check : Check) : IO Unit := do
       return (r, (← IO.monoMsNow) - t0)
     let hover := discard <| eng.hoverAt ⟨0, 4⟩
     let hovers : IO Nat := do
-      return ((← LeanTests.R6B3Client.logLines log).filter (· == "textDocument/hover")).length
+      return ((← LeanTests.EngineClient.logLines log).filter (· == "textDocument/hover")).length
     -- the first crash: a strike, the worker started again
     let (h1, _) ← attempt hover
     let (s, sms) ← attempt (discard <| eng.referencesAt ⟨0, 4⟩)
@@ -352,7 +352,7 @@ def misbehaving (check : Check) : IO Unit := do
     check "misbehaving server: a request never answered ends at its deadline"
       (r == "answered" && rms ≥ 1400 && rms < 3000) s!"{r} {rms} ms"
     let (d, dms) ← attempt (discard <| eng.definitionAt ⟨0, 4⟩)
-    let exited ← LeanTests.R6B3Client.waitFor 3000 do
+    let exited ← LeanTests.EngineClient.waitFor 3000 do
       return (← eng.status).lastError.any (has · "exited")
     let (d2, d2ms) ← attempt (discard <| eng.definitionAt ⟨0, 4⟩)
     check "misbehaving server: a server that exits on a request: no hang, the exit reported"

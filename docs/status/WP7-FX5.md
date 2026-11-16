@@ -22,7 +22,7 @@ brief (no PLAN-7 block). Precondition LB3 merged (`/tmp/ideil-merged/LB3`). Scra
 ## Steps
 
 - [x] 0. Worktree, symlinks, `.lake` clones.
-- [x] 1. Reproduced: `LeanTests/FX5Links.lean` on the parent's code: 0 passed, 9 failed (the
+- [x] 1. Reproduced: `LeanTests/SymlinkOperations.lean` on the parent's code: 0 passed, 9 failed (the
       outside folder's contents deleted, `not a directory`; the cycle case even deleted the
       scratch folder above it through `../..`; the scan and Find in Files hang on a link cycle and
       list files outside the workspace). Commit `5caaa55f`.

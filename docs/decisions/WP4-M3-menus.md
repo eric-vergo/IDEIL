@@ -30,7 +30,7 @@
 - `Command.toggleScrollbars` (`View: Toggle Scrollbars`, GUI only): the `ChromePrefs.scrollbars` part.
 - `State.barPrefs`: the terminal's default is now the bar at 100+ columns (see
   `WP4-M3-command-bar-default.md`).
-- Tests `LeanTests/M3Menus.lean` (coverage, layout, geometry, keys, the panel menu, the script cells),
+- Tests `LeanTests/MenusMouse.lean` (coverage, layout, geometry, keys, the panel menu, the script cells),
   `tests/gui/menus_mouse.txt` (gui-smoke r20), `tests/scenarios/94_tui_menus.txt`; `U3Menus`,
   `B1Blueprint`, `B5Sorries`, `B6Scratch`, `M2Mouse` expectations updated for the moved items.
 

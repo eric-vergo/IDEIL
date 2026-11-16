@@ -16,7 +16,7 @@ in. Opus agent, no subagent used. Design and decisions: `docs/decisions/WP6-D1-m
 | Bundle: `Contents/Resources/docs/html-multi`, `--no-docs`, `--test` checks it | `scripts/bundle-app.sh` |
 | Docs gate with fingerprint freshness; `qa.sh` stage `docs` (`IDEIL_QA_DOCS=off`) | `scripts/docs-build.sh`, `scripts/qa.sh` |
 | `mac-menu-check.sh`: expects `… Window, Help`; no fallback to `/Applications/IDEiL.app` | `scripts/mac-menu-check.sh` |
-| Tests: `LeanTests/R6D1Help.lean` (lib `R6D1Tests`, run by `ideil-gui-test`); `tests/gui/d1_help_mouse.txt` + gui-smoke block (blueprint and manual on two ports); menu lists updated in `U3Menus`, `M3Menus`, `B1Blueprint`, `M1Dialogs`, four GUI scripts (`menu Help Key Reference`); `B8Web` / `B7Ready` on the new `Serve` API | |
+| Tests: `LeanTests/HelpMenuDocsServer.lean` (lib `R6D1Tests`, run by `ideil-gui-test`); `tests/gui/d1_help_mouse.txt` + gui-smoke block (blueprint and manual on two ports); menu lists updated in `U3Menus`, `M3Menus`, `B1Blueprint`, `M1Dialogs`, four GUI scripts (`menu Help Key Reference`); `B8Web` / `B7Ready` on the new `Serve` API | |
 | FEATURES rows (`helpDocs`, `helpAbout`, Help ▸ ×3, `IDEIL_DOCS`; View ▸ Key Reference removed); PURITY note (generated stubs, Verso's JS) | `docs/FEATURES.md`, `docs/PURITY.md` |
 
 ## Measurements

@@ -27,7 +27,7 @@ the bracket typed as text. In code the abbreviation prefix behaves as before.
 `State.mathActive`). With the preview off, abbreviations behave as before everywhere (the preview off
 means "no math semantics"; QA9-101 is about the preview on, and the default is now on).
 
-**Tests.** `LeanTests/R6F1Fixes.lean`: 46 scanner cases (each delimiter and context, closed / unclosed,
+**Tests.** `LeanTests/MathTypingRegressions.lean`: 46 scanner cases (each delimiter and context, closed / unclosed,
 multi-line inner lines, code spans, fences, strings, escapes, Verso text) and 11 typed scenarios × (TUI,
 GUI) × (a frame after every key, no frames), plus the negative cases (after a closed span, in code,
 preview off, a plain `$` in Verso text, `\((` in code).

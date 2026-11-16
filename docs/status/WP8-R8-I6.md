@@ -253,7 +253,7 @@ batch's.
 | 115 | Split view resize and sash rules | IDEAS, HO, P7 | deferred to the testing round | a proof candidate; behaviour tested |
 | 116 | Every response of the site server carries the content policy | LEFT (FX-BP), HO, P7 | deferred to the testing round | a proof candidate; the content policy is tested on every response kind |
 | 117 | OL 2.3: only the `#@` recipe lines of a designer-written theme file edited by hand: the recipe wins | OL 2.3 | done already | FX-THb (`Ideil/Project/ThemeFile.lean:46`, `#@ digest` with two digests); `LeanTests/ThFile.lean:142`, `Fuzz/Project.lean:526`. Row is stale. |
-| 118 | OL 2.6: freshness fingerprint leaves out the files the stats page reads | OL 2.6 | done already | BP4 `3ec33103` (`BlueprintCache.statsInputs`, `statsChapter`, `Ideil/Project/BlueprintCache.lean:43,305-314`); `LeanTests/B9Fresh.lean:565`, `TreeWalks.lean`. FX-BP kept it. Row is stale. |
+| 118 | OL 2.6: freshness fingerprint leaves out the files the stats page reads | OL 2.6 | done already | BP4 `3ec33103` (`BlueprintCache.statsInputs`, `statsChapter`, `Ideil/Project/BlueprintCache.lean:43,305-314`); `LeanTests/BlueprintFreshness.lean:565`, `TreeWalks.lean`. FX-BP kept it. Row is stale. |
 | 119 | OL 2.4 (fallback server for a missing toolchain) | OL 2.4, D113 | not a defect | Marked stale by decision 113. |
 | 120 | OL 2.5 (long-line key cost) | OL 2.5, D113 | fixed in this batch (in part) | as row 1 |
 | 121 | 17 colour slots wait for features IDEiL lacks (peek view, sticky scroll, code lens, rulers, symbol occurrences, dropdowns, notification header, hint diagnostics, ignored files in the tree) | IDEAS (TH12), HO, P7 | needs the owner's decision | new features (peek view, sticky scroll, ...) |

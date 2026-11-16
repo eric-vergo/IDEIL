@@ -5,7 +5,7 @@ Branch `wt-b5b` (worktree `/Users/eric/Github/IDEIL-wt-b5b`), cut from the local
 acceptance run.
 Briefs: `docs/decisions/WP6-B5-view-models.md` (governing; its §3, §7 and §8 refined here),
 `docs/status/WP6-B5a.md`, `docs/review/ROUND6-REVIEW.md` §5.2 (the twin rows for Find and Key reference).
-New checks: `LeanTests/R6B5bVM.lean` (22, run by `ideil-gui-test`).
+New checks: `LeanTests/FindHelpViewModels.lean` (22, run by `ideil-gui-test`).
 
 ## Outcome
 

@@ -2,9 +2,9 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import LeanTests.V3Chrome
-import LeanTests.R6B5aHit
-import LeanTests.FX8
+import LeanTests.PixelChrome
+import LeanTests.PixelHitPath
+import LeanTests.SymlinkScanDeleteDialogs
 
 /-!
 # Small visible defects
@@ -20,7 +20,7 @@ open LeanTests.Support (Check)
 /-- Press and release at the named target `t` in one frame of the stub shell (pixel chrome,
 `w × h` points); the state after it. -/
 def tap (w h : Nat) (st : State) (t : String) : IO (Option State) := do
-  let (r, b) ← V3Chrome.pxShell w h
+  let (r, b) ← PixelChrome.pxShell w h
   let some sh ← IdeilGui.step b {} { st := st } | return none
   r.events.set #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := t },
     .mouse { kind := .release, button := .left, col := 0, row := 0, target := t }]
@@ -30,7 +30,7 @@ def tap (w h : Nat) (st : State) (t : String) : IO (Option State) := do
 /-- A GUI state on a `1280 × h` point window: one Lean document whose infoview (shown) has two
 goals with hypotheses and one message, as `tests/gui/infoview_click.txt` has on `ok.lean`. -/
 def infoviewState (h : Nat) : State :=
-  let s := V3Chrome.guiDocs 1280 h #["/w/ok.lean"]
+  let s := PixelChrome.guiDocs 1280 h #["/w/ok.lean"]
   let hyps : Array UIHyp := #[{ names := #["p", "q"], type := "Prop" },
     { names := #["hp"], type := "p" }, { names := #["hq"], type := "q" }]
   let g : UIGoals := { goals := #[{ userName? := some "left", hyps, type := "p" },
@@ -38,7 +38,7 @@ def infoviewState (h : Nat) : State :=
   let d : Diag := { start := ⟨7, 0⟩, stop := ⟨7, 5⟩, severity := .info, message := "interp: 42" }
   let s := (s.setDiagnostics #[d]).modifyDoc fun e =>
     { e with info := e.info.apply g ⟨1, 13⟩ #[d] }
-  R6B5aHit.run1 s .toggleInfoview
+  PixelHitPath.run1 s .toggleInfoview
 
 /-- A press on the infoview's `All Messages` heading expands it at every window height where the
 heading is shown (whole, or in part under the last whole row), and a second press collapses it. -/
@@ -68,7 +68,7 @@ again (in VS Code too: the quick input hides, then the item's command shows it).
 item covers the status bar's centre, which is why a press at the bar's centre seemed to leave the
 prompt open. -/
 def promptOutsidePress (check : Check) : IO Unit := do
-  let base := V3Chrome.guiDocs 1280 800 #["/w/a.lean", "/w/b.lean"]
+  let base := PixelChrome.guiDocs 1280 800 #["/w/a.lean", "/w/b.lean"]
   let some s1 ← tap 1280 800 base "status:gotoLine" | check "tap shell" false ""; return
   check "status bar: a press on Ln, Col opens Go to Line"
     ((Probe.overlayText s1).startsWith "pick line")
@@ -80,7 +80,7 @@ def promptOutsidePress (check : Check) : IO Unit := do
   check "status bar: a press on Ln, Col with the prompt open opens it again, empty"
     ((Probe.overlayText s3).startsWith "pick line") (Probe.overlayText s3)
   let some p ← tap 1280 800 base "status:gotoLine" | check "tap shell" false ""; return
-  let some p1 ← tap 1280 800 (R6B5aHit.run1 p .palette) "card:status by -200 0" |
+  let some p1 ← tap 1280 800 (PixelHitPath.run1 p .palette) "card:status by -200 0" |
     check "tap shell" false ""; return
   check "status bar: a press on its empty middle closes the command palette" p1.overlay.isNone
     (Probe.overlayText p1)
@@ -113,14 +113,14 @@ def findNarrow (check : Check) : IO Unit := do
   let mut bad : Array Nat := #[]
   for i in [0:58] do
     let w := 300 + 20 * i
-    let s := V3Chrome.guiDocs w 800 #["/w/a.lean"]
+    let s := PixelChrome.guiDocs w 800 #["/w/a.lean"]
     let (s1, _) := update s (.app (.command .findReplace))
     if !findInside s1 then bad := bad.push w
   check "find: the widget and its buttons inside the editor at every window width (with replace)"
     bad.isEmpty s!"{bad}"
   -- an editor narrower than the collapsed widget (the window's own layout with its editor tile
   -- 150 points wide): the widget runs past the editor's left and is cut there, its hits too
-  let (sn, _) := update (V3Chrome.guiDocs 1280 800 #["/w/a.lean"]) (.app (.command .find))
+  let (sn, _) := update (PixelChrome.guiDocs 1280 800 #["/w/a.lean"]) (.app (.command .find))
   let l0 := layout sn
   let edn : PxRect := ⟨600, 40, 150, 600⟩
   let ln := { l0 with px := l0.px.map fun p => { p with editor := edn, tiles := #[] } }
@@ -134,8 +134,8 @@ def findNarrow (check : Check) : IO Unit := do
       lay.isSome && (PxFind.cutTo edn (box.getD edn)).any (·.x == edn.x))
     s!"editor {(edn.x, edn.w)} box {box.map fun b => (b.x, b.w)}"
   -- the flow's case: two groups and the infoview at 1280 × 800, the right group focused
-  let base := V3Chrome.guiDocs 1280 800 #["/w/a.lean", "/w/b.lean", "/w/c.lean"]
-  let s := R6B5aHit.run1 (R6B5aHit.run1 base .toggleInfoview) .splitEditor
+  let base := PixelChrome.guiDocs 1280 800 #["/w/a.lean", "/w/b.lean", "/w/c.lean"]
+  let s := PixelHitPath.run1 (PixelHitPath.run1 base .toggleInfoview) .splitEditor
   let (s1, _) := update s (.app (.command .find))
   let ed := ((layout s1).px.bind fun p => (p.tiles.find? (·.name == "editor")).map p.tileRect)
   check "find: two groups and the infoview: the widget and its × inside the focused group"
@@ -151,7 +151,7 @@ that point and the line's top and bottom points; with the border unset (Dark 202
 the colour of the cells it lies on, and with Dark Modern's border the edges are in it. -/
 def lineOutline (check : Check) : IO Unit := do
   for (key, sp) in #[("Dark 2026", ThemeSpec.dark2026), ("Dark Modern", ThemeSpec.darkModern)] do
-    let s := V3Chrome.guiDocs 1280 800 #["/w/a.lean"]
+    let s := PixelChrome.guiDocs 1280 800 #["/w/a.lean"]
     let s := s.setTheme sp
     let l := layout s
     let some p := l.px | check s!"outline {key}: pixel layout" false ""; continue
@@ -187,8 +187,8 @@ def lineOutline (check : Check) : IO Unit := do
 /-- The cursor line's outline in the unfocused group of a split, as VS Code: drawn there for a
 theme without a line background (Dark Modern, its border), in both groups. -/
 def otherGroupOutline (check : Check) : IO Unit := do
-  let base := V3Chrome.guiDocs 1280 800 #["/w/a.lean", "/w/b.lean"]
-  let s := R6B5aHit.run1 base .splitEditor
+  let base := PixelChrome.guiDocs 1280 800 #["/w/a.lean", "/w/b.lean"]
+  let s := PixelHitPath.run1 base .splitEditor
   let s := s.setTheme ThemeSpec.darkModern
   let border := (ThemeSpec.darkModern.get .currentLineBorder).fg
   let scr := render s s.cols s.rows
@@ -226,7 +226,7 @@ def outlineStays (check : Check) : IO Unit := do
 /-- Mouse events at named targets through the stub shell (pixel chrome, `w × h` points), one
 frame each; the state after them. -/
 def mouseAt (w h : Nat) (st : State) (evs : List (MouseKind × String)) : IO (Option State) := do
-  let (r, b) ← V3Chrome.pxShell w h
+  let (r, b) ← PixelChrome.pxShell w h
   let some sh ← IdeilGui.step b {} { st := st } | return none
   let mut sh := sh
   for (k, t) in evs do
@@ -239,7 +239,7 @@ def mouseAt (w h : Nat) (st : State) (evs : List (MouseKind × String)) : IO (Op
 (`editor.scrollbar.scrollByPage` off): the thumb centred on the press, not one page on; the pointer
 then holds the thumb, so a drag goes on from there. -/
 def trackJump (check : Check) : IO Unit := do
-  let s := V3Chrome.guiDocs 1280 800 #["/w/long.lean"]
+  let s := PixelChrome.guiDocs 1280 800 #["/w/long.lean"]
   let text := String.intercalate "\n" ((List.range 400).map fun i => s!"def d{i} := {i}")
   let s := s.modifyDoc fun d => { d with buf := Buffer.ofString text }
   let some i := s.scrollInfo .editor | check "track: the editor scrolls" false ""; return
@@ -271,7 +271,7 @@ control would reach the host terminal as a control sequence), and bidirectional 
 marked in both. -/
 def c1InText (check : Check) : IO Unit := do
   let line := "def s_c1 : String := \"a\u0080b\u0085c\u009Bd\u009Fe\""
-  let s := V3Chrome.guiDocs 1280 800 #["/w/c1.lean"]
+  let s := PixelChrome.guiDocs 1280 800 #["/w/c1.lean"]
   let s := s.modifyDoc fun d => { d with buf := Buffer.ofString line }
   let scr := render s s.cols s.rows
   let l := layout s
@@ -305,7 +305,8 @@ def oddSpacesInNames (check : Check) : IO Unit := do
     (Ideil.Term.Screen.safeText "a b\tc\u1680d" == "a b c\u1680d" &&
       Ideil.Term.Screen.safeChar '\u200A' == '\u200A' &&
       Ideil.Term.Screen.safeChar '\u00A0' == '\u00A0') ""
-  let (texts, titles) ← LeanTests.FX8.drawn (LeanTests.FX8.bidiState "hairsp\u200Ax.lean")
+  let (texts, titles) ← LeanTests.SymlinkScanDeleteDialogs.drawn
+    (LeanTests.SymlinkScanDeleteDialogs.bidiState "hairsp\u200Ax.lean")
   let withName := texts.filter fun l => (l.splitOn "hairsp␣x.lean").length > 1
   check "names: the tab, the Explorer, the breadcrumbs and the title show hairsp␣x.lean"
     (withName.size ≥ 3 && !texts.any (fun l => (l.splitOn "hairspx").length > 1 ||

@@ -60,7 +60,7 @@ Each main statement has beside it either a proved `example` (`decide`, `simp`, `
 the kernel cannot reduce the definition (`String.splitOn`, `trimAscii`, `percentDecode`, string
 search), a `#guard` that evaluates it, showing that its hypotheses can be met and that it does
 not hold because a helper is constant. The `IO` statements rely on the tests that exercise the
-same code (`LeanTests/FX5Links.lean`, `LeanTests/R6D4Source.lean`).
+same code (`LeanTests/SymlinkOperations.lean`, `LeanTests/OwnSourceLinks.lean`).
 
 ## Not proved, and why
 

@@ -39,8 +39,8 @@ stale or another document's; what changed.
 
 Tests: `LeanTests/VerdictCurrency.lean` (the QA case through the reducer, out-of-date reports, the property over
 generated engine states, the bridge's restore, the gutter), `LeanTests/TabCheckStates.lean`,
-`LeanTests/StatusBarHidden.lean`, `LeanTests/BuildVerify.lean`, `LeanTests/B5Sorries.lean`,
-`LeanTests/F3Fixes.lean`, `LeanTests/ImageSource.lean`.
+`LeanTests/StatusBarHidden.lean`, `LeanTests/BuildVerify.lean`, `LeanTests/SorryTracker.lean`,
+`LeanTests/ComparatorSearchRegressions.lean`, `LeanTests/ImageSource.lean`.
 
 ## Defaults taken, pending the owner's review
 

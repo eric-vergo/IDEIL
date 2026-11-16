@@ -645,7 +645,7 @@ tag := "arch-project-tests"
 
 The project services are tested at three levels. Their pure parts — build-output parsing, the
 ignore rules, the per-file settings rules, `setup-file` output, manifest and lakefile parsing — are
-unit tests ({file}`LeanTests/Unit.lean`, {file}`LeanTests/R6B2Helpers.lean` for the settings
+unit tests ({file}`LeanTests/Unit.lean`, {file}`LeanTests/SharedHelpers.lean` for the settings
 plumbing). The
 parts that touch the disk run against temporary directories: project search and replace with CRLF
 files and files without a final newline, the tree and its ignore rules, the settings files with

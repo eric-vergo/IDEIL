@@ -65,7 +65,7 @@ number. Not checked here (no display automation): the GUI on the real site, the 
   `RunMenu.lean` (tab menu Close only), `Chrome.lean` (breadcrumbs), `RunCore.lean` (infoview
   message), `RunBlueprint.lean` (`readSite`, `rootOf`), `lakefile.lean` (`B2Tests`),
   `LeanTests/Gui.lean`, `scripts/gui-smoke.sh` (r14), `tests/fixtures/blueprint/{A.lean,
-  fake-lake.sh}`, `LeanTests/B1Blueprint.lean` / `B3Web.lean` (two expectations that named the
+  fake-lake.sh}`, `LeanTests/BlueprintBuild.lean` / `B3Web.lean` (two expectations that named the
   B1 placeholder message / the B3 stub). `docs/PURITY.md` unchanged (no C, no new runtime-IO
   sites: `Project/Blueprint.lean` reads through `Ideil.Rt.IO`; `Lean.Data.Json` is not runtime IO).
 

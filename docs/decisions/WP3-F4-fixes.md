@@ -1,6 +1,6 @@
 # WP3-F4: fix pass for QA-4 (QA6-401..418, QA6-102 hint, Replace in Files title)
 
-Tests: `LeanTests/F4Fixes.lean` (run by `ideil-gui-test`), `helloTests` in `LeanTests/Engine.lean`
+Tests: `LeanTests/ThemeDesignerRegressions.lean` (run by `ideil-gui-test`), `helloTests` in `LeanTests/Engine.lean`
 (`ideil-engine-test`), real GUI script `tests/gui/f4_theme.txt`
 (`GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh tests/gui/f4_theme.txt tests/fixtures/theme_sample.lean`).
 

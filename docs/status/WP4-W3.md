@@ -7,7 +7,7 @@ Decision file: `docs/decisions/WP4-W3-palette-mru.md`.
 
 - `lake build --wfail`: Build completed successfully (312 jobs)
 - `lake exe ideil-test`: unit: 1071 passed, 0 failed
-- `lake exe ideil-gui-test`: gui stub: 637 passed, 0 failed (+30 W3 checks in `LeanTests/W3Mru.lean`)
+- `lake exe ideil-gui-test`: gui stub: 637 passed, 0 failed (+30 W3 checks in `LeanTests/CommandMru.lean`)
 - `lake exe ideil-engine-test`: engine-unit: 269 passed, 0 failed
 - `bash scripts/purity-check.sh`: PASS
 - `home-leak-check.sh` ideil-test / ideil-gui-test / ideil-engine-test: nothing written under HOME

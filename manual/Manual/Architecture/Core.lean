@@ -387,10 +387,13 @@ The core is covered by the unit suite (`ideil-test`, {file}`LeanTests/Unit.lean`
 and
 motions through the reducer, the final-newline and CRLF round trips, an empty file that stays empty,
 and a file that is not text (the editor opens no tab for it); the overwrite dialog that a
-`changedOnDisk` answer opens has stub tests of its own ({file}`LeanTests/M1Dialogs.lean`), and the
+`changedOnDisk` answer opens has stub tests of its own ({file}`LeanTests/DialogsMouse.lean`), and
+the
 runtime
-suite checks the UTF-8 error that names the offending byte. The shared helpers have their own suite
-({file}`LeanTests/R6B2Helpers.lean`), which pins the rules this chapter calls deliberate — both path
+suite checks the UTF-8 error that names the offending byte. The shared helpers have their own
+suite
+({file}`LeanTests/SharedHelpers.lean`), which pins the rules this chapter calls deliberate — both
+path
 normalisations on the same inputs, both `relTo`s, the output case of every hex formatter, the
 `=`-in-value rule of each settings format — so a future clean-up cannot merge them by accident.
 The colour core has its own suite ({file}`LeanTests/ThColor.lean`): published OKLab values of the

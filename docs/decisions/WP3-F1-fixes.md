@@ -1,7 +1,7 @@
 # WP3-F1: fix pass for QA pass 1 (QA6-101..122)
 
 The bugs are in `docs/qa/BUGS.md` ("Round 3: QA pass 1"); the found-by pass is
-`docs/qa/round4/PASS-1.md`. Tests: `LeanTests/F1Fixes.lean` (run by `ideil-gui-test`),
+`docs/qa/round4/PASS-1.md`. Tests: `LeanTests/MenuTerminalRegressions.lean` (run by `ideil-gui-test`),
 `LeanTests/Unit.lean` (Vt resize, throughput, pty fds, pty busy, context menu), scenario
 `62_terminal_resize_scroll`. Verified by hand in the real GUI with `scripts/mac-drive.sh`
 (real Quartz input) on `ideil-gui` and on `dist/IDEIL.app`.

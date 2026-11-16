@@ -24,7 +24,7 @@ spawns), the second `close` could hit the new session's pipe, which had reused t
 the idle test reproduced it as `uncaught exception: bad file descriptor`. stdin is now closed once
 (`closeIn`, a flag per session).
 
-**Tests.** `LeanTests/R6S5Resident.lean`: with a 600 ms timeout (test hook `residentIdleTest`) the fake
+**Tests.** `LeanTests/ResidentBuilds.lean`: with a 600 ms timeout (test hook `residentIdleTest`) the fake
 session ends after 1.5 s without a request (the session ref cleared, the process gone), and three
 following builds each start a new session (no descriptor error over three cycles; three full runs of
 `ideil-gui-test`).

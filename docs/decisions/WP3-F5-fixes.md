@@ -1,6 +1,6 @@
 # WP3-F: final fix round of round 3 (QA6-501..516, QA6-111, QA6-112)
 
-Tests: `LeanTests/F5Fixes.lean` (run by `ideil-gui-test`), unit checks in `LeanTests/Unit.lean`
+Tests: `LeanTests/EditorFileRegressions.lean` (run by `ideil-gui-test`), unit checks in `LeanTests/Unit.lean`
 (`U6: commit …`, `U7: gitDiffHead …`), engine fixture `tests/engine/fixtures/docdecl.lean`
 (`docdecl.status.expected`, embedded and supervised), scenarios `76_reload_on_disk`, `77_new_file`,
 `42_references_rename` (extended), `68_git_marks` (comment), `scripts/home-leak-check.sh` (qa.sh

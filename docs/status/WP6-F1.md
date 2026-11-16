@@ -8,7 +8,7 @@ before the acceptance run (`cadb8e8`; conflicts in `LeanTests/Gui.lean` kept bot
 
 ## Outcome
 
-All 16 rows are fixed. Each fix has a test: `LeanTests/R6F1Fixes.lean` (run by `ideil-gui-test`) unless
+All 16 rows are fixed. Each fix has a test: `LeanTests/MathTypingRegressions.lean` (run by `ideil-gui-test`) unless
 the row says otherwise. Real-input checks went through the guarded `scripts/mac-drive.sh`
 (`docs/qa/round7/tools/q.sh`), with captures in `docs/qa/round7/f1/`. **`mathPreview` is now on by
 default** in the GUI and the TUI (`docs/decisions/WP6-F1-math-default.md`). The setting, Lean: Toggle

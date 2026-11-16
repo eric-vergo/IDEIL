@@ -4,7 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Script
 import LeanTests.Support
-import LeanTests.V3Chrome
+import LeanTests.PixelChrome
 
 /-!
 # What a web tab's page may make IDEiL do, and the location its toolbar shows
@@ -113,7 +113,7 @@ def behaviour (check : Check) : IO Unit := do
   check "S-5 a scripted run's click step (a press event) lets the jump act"
     (finds c9 "T.scripted") s!"{repr c9}"
   -- 2. the location
-  let px := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
+  let px := PixelChrome.guiDocs 1440 900 #["/w/a.lean"]
   let (d, _) := px.docsServedMsg (some base) ""
   let d := d.prepareFrame
   let some w := d.curWeb? | check "location: the manual opens in a web tab" false ""; return
@@ -232,7 +232,7 @@ def model (check : Check) : IO Unit := do
 path in the site, as the toolbar does, never the server's token. -/
 def messages (check : Check) : IO Unit := do
   let noToken (m : String) : Bool := (m.splitOn "0123456789abcdef").length == 1
-  let px := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
+  let px := PixelChrome.guiDocs 1440 900 #["/w/a.lean"]
   let (o, _) := px.openWebTab (base ++ "Chapter-One/") "Blueprint" (site := base)
   check "messages: opening a page of the site says its path"
     (o.message == "Opening /Chapter-One/") o.message

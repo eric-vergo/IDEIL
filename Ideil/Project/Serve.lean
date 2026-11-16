@@ -73,7 +73,7 @@ below applies to each mounted site against its own root.
   is in its body.
 
 `LeanTests/ServeHardening.lean` tests the checks over a model and against a real server (links out
-of the root, `Host`, `Origin`, the token, the connection cap); `LeanTests/B8Web.lean` the rest.
+of the root, `Host`, `Origin`, the token, the connection cap); `LeanTests/WebTabs.lean` the rest.
 
 ## References
 

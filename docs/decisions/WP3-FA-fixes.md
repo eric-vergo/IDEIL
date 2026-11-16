@@ -2,7 +2,7 @@
 
 Round 3, solo, on top of `d410a77`. Every row of `docs/qa/BUGS.md` "Round 3: QA pass A" is now
 **fixed**, each with a regression test; three usability notes from `docs/qa/round4/PASS-A.md`
-are done as well. Tests: `LeanTests/FAFixes.lean` (run by `ideil-gui-test`), unit checks in
+are done as well. Tests: `LeanTests/MacKeysRegressions.lean` (run by `ideil-gui-test`), unit checks in
 `LeanTests/Unit.lean`, `tests/pty/test_fa.py`, scenarios `FA_QA6-A06_*` and `FA_QA6-A13_*`,
 `scripts/gui-regress.sh` (scripted app + pixel checks), `tests/gui/mac_qa6_a04_a08.sh` (real
 input, run by hand: it needs Accessibility).

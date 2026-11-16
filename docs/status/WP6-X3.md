@@ -18,7 +18,7 @@ instance, isolation, runners, slots, timings, findings). From now on agents run 
 | result stamps on the working tree's content; mac-smoke reuses gui-smoke / bundle test | `scripts/tree-stamp.sh`, `scripts/mac-smoke.sh` (`--part free|locked`), `scripts/bundle-app.sh` (`--test-only`; launches under the lock) |
 | one entry point | `scripts/accept.sh` |
 | per-checkout default output dirs; v3-shots watchdog fix | `gui-drive.sh`, `v3-shots.sh`, `golden.sh`, `gui-session-check.sh` |
-| test isolation fixes | `LeanTests/C4Split.lean`, `LeanTests/Engine.lean` (fixed temp paths), `tests/pty/test_crash.py` (respawn test at a 1 s watchdog poll) |
+| test isolation fixes | `LeanTests/SplitEditor.lean`, `LeanTests/Engine.lean` (fixed temp paths), `tests/pty/test_crash.py` (respawn test at a 1 s watchdog poll) |
 | docs | `docs/QA-GUI.md`, `docs/PLAN-6.md`, `docs/PURITY.md` rows, `docs/FEATURES.md` row, `manual/Manual/Guide/Environment.lean`, `manual/Manual/NonLean.lean` (generated) |
 
 ## Classification (decision file has the reasons)

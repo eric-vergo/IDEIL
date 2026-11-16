@@ -2,7 +2,7 @@
 
 Branch `wt-m1` (worktree `/Users/eric/Github/IDEIL-wt-m1`), cut from main `c8d5833`, main (`7ce13d1`, with A2)
 merged before the acceptance run. Spike decision: `docs/decisions/WP6-M1-display-map.md` (true virtual rows for
-display math, no sign-off needed). Stub checks: `LeanTests/R6M1Math.lean` (library `R6M1Tests`, run by
+display math, no sign-off needed). Stub checks: `LeanTests/MathPreviewModel.lean` (library `R6M1Tests`, run by
 `ideil-gui-test`).
 
 ## What is implemented

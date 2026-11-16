@@ -867,7 +867,7 @@ it and none again within the gap; a runaway `#eval` deleted by an update is stop
 the worker. `ideil-engine-test` ({file}`LeanTests/Engine.lean`) covers the pure pieces that need
 `Lean.*`:
 message tags, declaration classification, the protocol's JSON round trips, `WireTokens`,
-`importKey`, goal spans, and the watchdog's decisions. {file}`LeanTests/R6B3Client.lean` tests the
+`importKey`, goal spans, and the watchdog's decisions. {file}`LeanTests/EngineClient.lean` tests the
 client
 core and what each out-of-process engine puts on the wire against scripted fake children.
 {file}`LeanTests/ExternalEngine.lean` checks the external engine's routing table, framing, Beam's

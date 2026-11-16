@@ -6,7 +6,7 @@ import IdeilGui.Stub
 import IdeilGui.Loop
 import IdeilGui.Script
 import LeanTests.Support
-import LeanTests.V1Pixel
+import LeanTests.PixelChromeBase
 
 /-!
 # The named-targets file is a scripted run's only
@@ -35,7 +35,7 @@ def callsOver (b : Backend) (st : State) (k : Nat) : IO Nat := do
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
-  let st := (V1Pixel.guiPx 1500 900).withChrome (some "on")
+  let st := (PixelChromeBase.guiPx 1500 900).withChrome (some "on")
   check "targets: the frames have pixel chrome (the targets' call site is reached)"
     st.pxGeom.isSome ""
   let r ← Stub.new 140 40

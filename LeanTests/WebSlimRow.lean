@@ -2,8 +2,8 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import LeanTests.V3Chrome
-import LeanTests.R6B5aHit
+import LeanTests.PixelChrome
+import LeanTests.PixelHitPath
 
 /-!
 # The slim row of IDEiL's own sites
@@ -27,7 +27,7 @@ def docsBase : String := "http://127.0.0.1:8123/tok/"
 /-- A GUI state with the documentation server at `docsBase` and a web tab on `url` (opened on
 `site`). -/
 def webState (url : String) (site : String := "") : State :=
-  let g := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
+  let g := PixelChrome.guiDocs 1440 900 #["/w/a.lean"]
   let g := { g with site := { g.site with docsUrl? := some docsBase } }
   (g.openWebTab url "Page" (site := site)).1
 

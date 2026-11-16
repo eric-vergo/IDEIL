@@ -6,7 +6,7 @@ import Ideil.UI.App
 import Ideil.UI.PxTrust
 import Ideil.Project.ThemeImport
 import LeanTests.TrustPrompt
-import LeanTests.R6B5aHit
+import LeanTests.PixelHitPath
 import LeanTests.Support
 
 /-!
@@ -59,11 +59,11 @@ private def imported (t : String) : Option ThemeSpec :=
 
 /-- A restricted folder's pixel scene with banner, in theme `sp`. -/
 private def sceneWith (sp : ThemeSpec) : State :=
-  let s0 := R6B5aHit.scene 1280 800 #["/w/proj/A.lean"]
+  let s0 := PixelHitPath.scene 1280 800 #["/w/proj/A.lean"]
   let s0 := { s0 with tree := FileTree.ofRoot "/w/proj" "/", trust := { enabled := true } }
-  let (s, _) := answered (R6B5aHit.settle (LeanTests.Support.evs s0 [.focus false]).1)
+  let (s, _) := answered (PixelHitPath.settle (LeanTests.Support.evs s0 [.focus false]).1)
   let (s, _) := pressButton s "Stay restricted"
-  R6B5aHit.settle (s.setTheme sp)
+  PixelHitPath.settle (s.setTheme sp)
 
 /-- Whether ops `ops` fill a rectangle in `c`. -/
 private def hasRect (ops : Array ChromeOp) (c : Color) : Bool :=

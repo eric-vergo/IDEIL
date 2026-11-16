@@ -30,7 +30,7 @@ Round 4, package C3 (`docs/PLAN-4.md` "Image (C3)", design `docs/plan4/c-languag
 - Tree: `hiddenSuffixes` no longer hides `.png .jpg .jpeg .gif` (`.icns` stays hidden).
 - Fixtures `tests/fixtures/img/{a.png,a.gif,a.bmp,a.jpg,b.jpg,a.svg}` from
   `scripts/gen-img-fixtures.py` (stdlib only; all decode with macOS ImageIO, `sips`).
-- Tests: `LeanTests/C3Image.lean` (run by `ideil-gui-test`: probes, sizes, steps, the tab, keys,
+- Tests: `LeanTests/ImageViewer.lean` (run by `ideil-gui-test`: probes, sizes, steps, the tab, keys,
   mouse, commands, TUI box, `View.images`, stub lines, pointer shapes, the script's cells),
   `tests/scenarios/81_image_tab.txt`, `tests/gui/image_mouse.txt` (one line in `gui-smoke.sh`).
 
@@ -50,7 +50,7 @@ Round 4, package C3 (`docs/PLAN-4.md` "Image (C3)", design `docs/plan4/c-languag
   tree and from the command line). A header that probes but that raylib cannot decode shows the
   toolbar and status line with an empty picture area (C draws nothing for a failed load and
   remembers the failure, so it does not retry every frame).
-- **Tests live in `ideil-gui-test`** (`LeanTests/C3Image.lean`, its own `lean_lib C3Tests` so the
+- **Tests live in `ideil-gui-test`** (`LeanTests/ImageViewer.lean`, its own `lean_lib C3Tests` so the
   `GuiFeatures` roots line, which P1 may also touch, is not edited).
 - **Existing tests changed**: `LeanTests/Gui.lean` "full frame" now expects `image clear` after
   `deco clear` (a full repaint clears images like decorations); `LeanTests/Unit.lean` QA4-01 uses

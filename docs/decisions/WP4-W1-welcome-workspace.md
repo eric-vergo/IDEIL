@@ -51,8 +51,8 @@
   `App.run` / `IdeilGui.run` take `root?`.
 - **Menus**: File `New File, Open File…, Open Folder…, Open Recent…, Close Folder, —, Save, …`
   (`Open…` = Go to File… left File; Go keeps it), View `… Color Theme Editor, Welcome`.
-  `LeanTests/U3Menus.lean` pins the File list.
-- **Tests**: `LeanTests/W1Welcome.lean` (50 checks), `tests/scenarios/80_welcome_tui.txt`,
+  `LeanTests/MacMenuBar.lean` pins the File list.
+- **Tests**: `LeanTests/WelcomeTab.lean` (50 checks), `tests/scenarios/80_welcome_tui.txt`,
   `tests/gui/welcome_mouse.txt` (mouse-only, in `scripts/gui-smoke.sh`), cells pinned by
   `W1Welcome.ScriptCells` (the script replayed on the pure state).
 

@@ -135,7 +135,7 @@ the parser now reads `ideil:source/…` as `Jump.ownSource` — a different root
 
 The answer `AppMsg.ownSourceFound` opens the file with `readOnly := true` at the line (the other
 group when split, as other jumps) and remembers the tree (`State.ownSourceRoot`), so the status
-bar says `[read-only: IDEiL source]` on such a tab. Tests: `LeanTests/R6D4Source.lean` (16
+bar says `[read-only: IDEiL source]` on such a tab. Tests: `LeanTests/OwnSourceLinks.lean` (16
 checks: parsing, the job, the read-only open, the status bar, the messages, and the bounds on a
 temp tree with a link pointing outside) and the scripted flow `tests/gui/d4_source.txt`
 (`t1b.sh ownsrc`); in the bundle `tests/gui/d4_bundle_source.txt` (bundle-app `--test`).

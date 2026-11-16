@@ -11,7 +11,7 @@
 # the text makes `new-folder` (the tree's inline input commits on blur), a right press on it → Delete… → the
 # dialog's Cancel, then again → Delete. Mouse-only: wait/move/mouse/menu/resize/shot/quit steps on named
 # targets, each checked by an `expect`; the same presses on the cell GUI's cells are replayed through the
-# reducer by LeanTests/M2Mouse.lean (section 12).
+# reducer by LeanTests/ScrollbarsTabsMouse.lean (section 12).
 resize 140 40
 wait 2500
 expect tab = scroll.lean

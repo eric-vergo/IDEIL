@@ -5,8 +5,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.App
 import Ideil.UI.PxTrust
 import LeanTests.TrustPrompt
-import LeanTests.R6B5aHit
-import LeanTests.FX8
+import LeanTests.PixelHitPath
+import LeanTests.SymlinkScanDeleteDialogs
 import LeanTests.ProductBuild
 import Ideil.Kernel.Verify
 import Ideil.Project.Recovery
@@ -84,11 +84,11 @@ def banner (check : Check) : IO Unit := do
     check s!"banner: text on background at least 4.5:1 in {sp.name}"
       (r ≥ 4.5) s!"{repr fg} on {repr bg}: {r}"
   -- the painter draws exactly that pair (the band and the notice), in IDEiL Light
-  let s0 := R6B5aHit.scene 1280 800 #["/w/proj/A.lean"]
+  let s0 := PixelHitPath.scene 1280 800 #["/w/proj/A.lean"]
   let s0 := { s0 with tree := FileTree.ofRoot "/w/proj" "/", trust := { enabled := true } }
-  let (s, _) := answered (R6B5aHit.settle (evs s0 [.focus false]).1)
+  let (s, _) := answered (PixelHitPath.settle (evs s0 [.focus false]).1)
   let (s, _) := pressButton s "Stay restricted"
-  let s := R6B5aHit.settle (s.setTheme ThemeSpec.ideilLight)
+  let s := PixelHitPath.settle (s.setTheme ThemeSpec.ideilLight)
   let (bg, fg) := PxTrust.colors s.theme
   let ops := PxTrust.ops s
   let band := ops.any fun | .rect _ _ _ _ c .. => c == bg | _ => false
@@ -158,7 +158,8 @@ def names (check : Check) : IO Unit := do
   for (raw, shown) in oddNames do
     check s!"names: safeText shows {shown.quote} for its name"
       (Ideil.Term.Screen.safeText raw == shown) (Ideil.Term.Screen.safeText raw).quote
-    let (texts, _) ← LeanTests.FX8.drawn (LeanTests.FX8.bidiState raw)
+    let (texts, _) ← LeanTests.SymlinkScanDeleteDialogs.drawn
+      (LeanTests.SymlinkScanDeleteDialogs.bidiState raw)
     let withName := texts.filter fun l => (l.splitOn shown).length > 1
     check s!"names: the tab, the Explorer, Problems and the breadcrumbs show {shown.quote}"
       (withName.size ≥ 4) s!"{withName.size}: {texts.extract 0 8}"
@@ -235,12 +236,12 @@ def hooks (check : Check) : IO Unit := do
 
 /-- `s` with the panel open on tab `t`, settled. -/
 def onTab (s : State) (t : PanelTab) : State :=
-  R6B5aHit.settle { s with build := { s.build with visible := true },
-                           panel := { s.panel with tab := t } }
+  PixelHitPath.settle { s with build := { s.build with visible := true },
+                               panel := { s.panel with tab := t } }
 
 /-- In a small window no drawn tab reaches the toolbar and the active tab is drawn. -/
 def panelTabs (check : Check) : IO Unit := do
-  let small := R6B5aHit.scene 700 450 #["/w/a.lean"]
+  let small := PixelHitPath.scene 700 450 #["/w/a.lean"]
   for t in #[PanelTab.build, .problems, .references, .terminal, .search, .scratch] do
     let s := onTab small t
     let l := layout s
@@ -255,7 +256,7 @@ def panelTabs (check : Check) : IO Unit := do
       if t == .search then
         check "panel at 700 x 450 (Search): the case under test (all tabs would reach the toolbar)"
           ((PxPanel.allPills s p).any fun pl => pl.box.x + pl.box.w > right) ""
-  let wide := onTab (R6B5aHit.scene 1440 900 #["/w/a.lean"]) .search
+  let wide := onTab (PixelHitPath.scene 1440 900 #["/w/a.lean"]) .search
   let l := layout wide
   match l.px with
   | some p =>

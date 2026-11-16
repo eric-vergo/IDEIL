@@ -640,7 +640,7 @@ Moves in M3 (a command appears once in the bar): Build Project and Cancel Build 
 Git: Diff with HEAD Go → Git (as Diff with HEAD), Scratchpad Blueprint → Lean. Open… (= Go to File…) is no longer in
 File; File has Open File… / Open Folder… / Open Recent… (W1) and Go has Go to File….
 
-**Coverage test** (`LeanTests/M3Menus.lean`, part 2): every command in `Command.all` must be in the tree
+**Coverage test** (`LeanTests/MenusMouse.lean`, part 2): every command in `Command.all` must be in the tree
 (`MenuTree.commands`, 112 commands) or in a context menu (`ContextMenu.for*`, every variant with its options on,
 `.command` and `.tabThen` rows), or on the exemption list; it also fails when an exempt command gains an entry, when
 an exemption has no reason, or when a hidden command is not exempt. The one command covered by a context menu only is

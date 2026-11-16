@@ -2,7 +2,7 @@
 
 Branch `wt-f2` (worktree `/Users/eric/Github/IDEIL-wt-f2`), cut from main `fb10f61`, main `0ba0aff` (B3 + B5a)
 merged before the acceptance. Rows filed and fixed in `docs/qa/BUGS.md` "Round 6: F-2". New tests:
-`LeanTests/R6F2Keys.lean`, `R6F2Web.lean`, `R6F2Misc.lean` (library `R6F2Tests`, run by `ideil-gui-test`),
+`LeanTests/MacAppKeys.lean`, `R6F2Web.lean`, `R6F2Misc.lean` (library `R6F2Tests`, run by `ideil-gui-test`),
 `tests/gui/f2_web_lean_mouse.txt` and `f2_web_gesture.txt` (`tests/gui/t1b.sh` flows `lean`, `gesture`).
 
 ## Rows

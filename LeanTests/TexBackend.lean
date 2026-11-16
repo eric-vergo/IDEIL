@@ -8,8 +8,8 @@ import Ideil.UI.MathView
 import Ideil.Core.PathFill
 import Ideil.Core.CssColor
 import Ideil.Lang.TexUnicode
-import LeanTests.R6M2Math
-import LeanTests.V3Chrome
+import LeanTests.MathRendered
+import LeanTests.PixelChrome
 import LeanTests.Support
 
 /-!
@@ -186,7 +186,7 @@ private def opsChecks (check : Check) : IO Unit := do
 
 /-- A pixel-chrome GUI state on `txt` with the math preview on. -/
 def lean (txt : String) (path : String := "/w/M.lean") : State :=
-  R6M2Math.gui txt path
+  MathRendered.gui txt path
 
 private def src : String :=
   "-- the square $x^2$ here\n-- broken $\\frac{a}$ there\n/-- a block\n$$\\sum_i i$$ -/\ndef a := 1"
@@ -216,7 +216,7 @@ private def reducerChecks (check : Check) : IO Unit := do
   let md := lean "a $x^2$ b\n\n$$\\int_0^1 f$$\n" (path := "/w/n.md")
   let (md, _) := md.openPreview false
   let md := md.prepareFrame
-  let fr := R6M2Math.frame md
+  let fr := MathRendered.frame md
   check "preview: its formulas laid out once after the render and drawn"
     (md.cur.md.texWarm && (render md md.cols md.rows).formulas.size == 2 &&
       fr.chrome.any (· matches .glyph ..))
@@ -230,7 +230,7 @@ private def glyphOps (scr : Screen) : Array ChromeOp :=
 
 private def frameChecks (check : Check) : IO Unit := do
   let s := lean src
-  let scr := R6M2Math.frame s
+  let scr := MathRendered.frame s
   let t := (layout s).text
   let gs := glyphOps scr
   check "frame: the formulas are glyph ops in the editor's ink, inside the text area"
@@ -248,7 +248,7 @@ private def frameChecks (check : Check) : IO Unit := do
     (gs.any fun | .glyph _ y 'x' .. => (y - base).natAbs ≤ 50 | _ => false) s!"{base}"
   -- a theme change recolours the formulas in the same frame
   let light := (s.setTheme ThemeSpec.light2026).prepareFrame
-  let gl := glyphOps (R6M2Math.frame light)
+  let gl := glyphOps (MathRendered.frame light)
   check "recolour: a theme change recolours LeAnTeX's formulas in the same frame"
     (gl.size == gs.size && light.theme.editor.fg != s.theme.editor.fg &&
       gl.all (fun | .glyph _ _ _ _ _ c _ _ => c == light.theme.editor.fg | _ => false)) ""
@@ -256,7 +256,7 @@ private def frameChecks (check : Check) : IO Unit := do
 /-! ## 6. The stub shell -/
 
 private def shellChecks (check : Check) : IO Unit := do
-  let (r, b) ← V3Chrome.pxShell 1200 800
+  let (r, b) ← PixelChrome.pxShell 1200 800
   let st := lean "-- a root $\\sqrt{x}$ here\ndef a := 1"
   let some sh ← step b {} { st } | check "shell step" false ""; return
   let log ← Stub.take r
@@ -300,7 +300,7 @@ private def costChecks (check : Check) : IO Unit := do
   let body := (List.range 140).map fun i =>
     s!"-- $\\alpha_\{{i}}$ $x^2$ $\\beta$ $\\sqrt\{z}$ $a+b$ $c_1$ $\\gamma$ $\\frac\{1}\{2}$ \
       $e^x$ $\\pi$ $y$ $k$"
-  let big := R6M2Math.gui ("\n".intercalate body)
+  let big := MathRendered.gui ("\n".intercalate body)
   let big := { big with pxGeom := big.pxGeom.map fun g => { g with winW := 2560, winH := 1400 } }
   let (cols, rows) := PxFrame.gridFor big big.pxGeom.get!
   let big := ({ big with cols, rows }.setBuf (big.buf.setCursor ⟨0, 2⟩)).prepareFrame
