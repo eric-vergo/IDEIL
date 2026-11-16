@@ -73,8 +73,8 @@ the report's figures with the evidence files (they match). It found one gap: whi
 pending the gutter could keep its dash, and nothing tested that state. Fixed after the gate: such a file is
 reported as found without the project's settings (no dash either), with a case in the verdict oracle; then
 run again: the terminal suite (354 OK), the unit suite, the oracle, tab-state and digest units, the engine
-lookup lane, the build with warnings as errors and the static and documentation checks. Not run again after
-that change: the GUI suites and the manual build (its text changed in three sentences).
+lookup lane, the build with warnings as errors, the static and documentation checks and the manual build
+(539 pages). Not run again after that change: the GUI suites.
 
 ## Not run or not verified
 
