@@ -49,7 +49,7 @@ reset or move the owner's checkouts.
 | LeAnTeX | root, `manual/`, `proofs/`, `generator/` manifests | `9badbe4c` |
 | PILean (`pilean`) | root, `manual/`, `proofs/` manifests | `165bf564` |
 | `pilean-verso-manual` (PILean's `verso/manual`) | `manual/` manifest | `165bf564` |
-| VersoBlueprint | `generator/` manifest and the test sites | `b2399ad3` (trunk `v4.35.0` with pull requests #5 to #10: a kernel replay behind every "proved" of a site) |
+| VersoBlueprint | `generator/` manifest and the test sites | `fd59b81e` (trunk `v4.35.0` with pull requests #5 to #13: a kernel replay behind every "proved" of a site, one checker process per module under a memory limit, one divider per side-by-side node) |
 | verso | `manual/`, `generator/` | `ea2e2ab3` (`sbs`) |
 | subverso | `manual/`, `generator/` | `f53c070f` (`release/verso-v4.35.0`) |
 | Mathlib in the test projects | | `v4.35.0` (`56a00585`) |
@@ -79,7 +79,7 @@ the repository and not guaranteed to last).
 1. **`/tmp/rok5`, `/tmp/noper5`, `/tmp/ideil-preflight-mathlib`**: the recipe in `docs/PLAN-6.md` "Test
    projects" (check each fork clone out at its pin before `lake update` and set its remote URL to the
    lakefile's, or Lake clones it again). After the pins of round 8, rebuild their sites offline at
-   VersoBlueprint `b2399ad3` and LeAnTeX `9badbe4c`, or the `codesite` and `staticmath` flows fail on them.
+   VersoBlueprint `fd59b81e` and LeAnTeX `9badbe4c`, or the `codesite` and `staticmath` flows fail on them.
 2. **`/tmp/pnt7`** (PrimeNumberTheoremAnd at `938912b`): `docs/research/round7/SCALE-PNT.md` §1; its three small
    package fetches (about 10 MB) need the owner's word first.
 3. **`/tmp/r8-x2/FiniteCongruence`** (the example from OpenAI's release): an APFS copy of `<session>/keep/r8/x2-example/`,
@@ -92,8 +92,16 @@ the repository and not guaranteed to last).
    `mkdir -p /tmp/lb2-books/site && cp -c -R <session>/keep/lb2-books/site/reference /tmp/lb2-books/site/`, then
    `IDEIL_BOOKS_DIR=/tmp/lb2-books` for `bundle-app.sh` (its default is `.lake/books`). The kept copy was rebuilt
    at verso `ea2e2ab3`, subverso `f53c070f`, VersoBlueprint `10e889c1`, LeAnTeX `9badbe4c`, the Reference at
-   `54e83e8e` and Lean 4.35.0 (fingerprint `29d1a9f5`; 235 pages, 864 files, 163128 KiB), by
+   `54e83e8e` and Lean 4.35.0 (235 pages, 864 files, 163128 KiB), by
    `books-build.sh --fetch reference` with `IDEIL_BOOKS_DIR=/tmp/lb2-books-new`, keeping only `site/reference`.
+   **The kept copy's stamp (`29d1a9f5`) is not the tree's fingerprint (`3fd74c83`)**: an import line of
+   `Ideil/UI/Scratch.lean`, one of the fingerprint's inputs, changed after it was built. The correctly stamped
+   copy is `/tmp/lb2-books-accept8` (source, build tree and site; rebuilt offline from `/tmp/lb2-books-new`,
+   its site identical to the kept one except `.fingerprint`): use `IDEIL_BOOKS_DIR=/tmp/lb2-books-accept8`, and
+   after a restart rebuild it the same way from the kept copy's source or stamp the kept site by hand after
+   comparing. Any edit of the files named below makes the copy stale again; the book itself uses only two
+   constants of `Scratch.lean` (`Scratch.linkPrefix`, `Scratch.linkMaxBytes`), and narrowing the fingerprint to
+   them changes `books-build.sh`, itself an input, so it waits for a batch that rebuilds the book.
    `books-build.sh --fingerprint reference` prints the fingerprint the copy must carry (its
    `site/reference/.fingerprint`). The fingerprint covers the Reference's pin, the manual's verso and subverso
    revisions, `lean-toolchain`, `scripts/books-build.sh`, `manual/BookLinks.lean`, `Ideil/Project/BookLinks.lean`,

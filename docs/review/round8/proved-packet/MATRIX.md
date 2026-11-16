@@ -4,7 +4,9 @@ Each row is one state, with the sentences it must show, the words it must not sh
 `shots/`. Part 1 is the generated site, part 2 the editor.
 
 **How these were made, for this packet.** Sites were generated or built fresh at the revisions IDEiL pins
-(generator VersoBlueprint `b2399ad3`, `generator/lake-manifest.json`; Lean 4.35.0), served on 127.0.0.1 and read
+(generator VersoBlueprint `b2399ad3` when the rows were read; IDEiL's pin, `generator/lake-manifest.json`, is
+now `fd59b81e`, which adds to it the success colours that follow the replay, one checker process per module
+under a memory limit, and one divider per side-by-side node; Lean 4.35.0), served on 127.0.0.1 and read
 in headless Chromium (rendered text, whitespace collapsed; headings that CSS shows in capitals compared without
 case). Editor shots come from the test build of the branch that made the fixes, as hidden background GUI
 instances driven by step scripts, with the real supervised engine and con-leche. The shots and the sentences
