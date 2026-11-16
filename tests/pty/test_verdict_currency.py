@@ -12,6 +12,9 @@ must be a statement of a running engine about the text the tab holds and the bui
   worker's output open for a while, so the exit is reported late), followed by a theorem that is never
   reached. The tab must never show a positive mark, and the automatic restart must stop after one try
   with the stopped mark.
+* **A worker that stops again.** A file that ends the worker on every start: after the one automatic
+  restart the message line says "stopped again after its one automatic restart", the engine item and
+  the tab say stopped, no worker is started again until Restart Engine.
 * **An unsaved forgery.** A theorem of `False` whose proof was put into the environment with the kernel
   switched off is pasted into a clean, re-checked file: unsaved, the tab shows the weaker mark (`✓`,
   elaborated only), never `✓✓`; saved, the independent check rejects it (`K✗`) and no line of the file
@@ -145,6 +148,53 @@ class VerdictCurrencyTest(unittest.TestCase):
         # nothing claims the goals are done while no worker checks the file
         self.assertNotIn("Goals accomplished", app.text())
         self.assertNotIn("No goals", app.text())
+
+    def test_worker_that_stops_again_says_so(self):
+        """A file whose `#eval` ends the worker on every start: the worker is restarted once, the
+        second stop is said in those words on the message line, the engine item and the tab say
+        stopped, nothing restarts again by itself, and Restart Engine does what the message says."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        k = self.write("K.lean", "import Lean\n#eval (IO.Process.exit 0 : IO Unit)\n"
+                       "theorem never : False := by simp\n")
+        c = self.write("C.lean", "theorem c2 : 1 = 1 := rfl\n")
+        app = self.open([k, c], quiet_crash=True)
+
+        def pids(secs):
+            """The worker pids the engine item shows during `secs` seconds, in order."""
+            seen, end = [], time.time() + secs
+            while time.time() < end:
+                app.pump()
+                m = re.search(r"supervised [^|]*\(pid (\d+)\)", app.text())
+                if m and m.group(1) not in seen:
+                    seen.append(m.group(1))
+                time.sleep(0.05)
+            return seen
+
+        app.wait_for(r"engine error: worker exited \(exit code 0\) \(restarting in 1 s\)", timeout=60)
+        first = pids(0.2)
+        again = (r"engine error: worker exited \(exit code 0\) "
+                 r"\(stopped again after its one automatic restart; Ctrl-R restarts\)")
+        app.wait_for(again, timeout=60)
+        app.wait_for(r"supervised ✗", timeout=10)
+        second = pids(0.2)
+        self.assertNotEqual(first, second, "the worker was not restarted once: %r" % (first,))
+        # no further restart: the same stopped worker, the same message, for a while
+        later = pids(8)
+        self.assertEqual(later, second, "a worker was started again by itself: %r" % (later,))
+        self.assertRegex(app.text(), again)
+        self.assertRegex(app.text(), r"supervised ✗")
+        self.assertNotIn("restarting in", app.text())
+        self.assertNotIn("Goals accomplished", app.text())
+        # the tab says stopped, and never anything positive
+        app.send_keys(HIDE_BAR)
+        marks = watch_marks(app, "K.lean", 3)
+        self.assertEqual([m for m in marks if m], ["✗"], "the tab of the stopped worker: %r" % marks)
+        app.send_keys(HIDE_BAR)
+        app.wait_for(r"supervised ✗", timeout=10)
+        # Restart Engine, as the message says, starts a worker again (and allows one more restart)
+        app.send_keys("<C-r>")
+        app.wait_for(r"engine error: worker exited \(exit code 0\) \(restarting in 1 s\)", timeout=60)
+        self.assertNotIn(pids(0.3)[-1], second, "Restart Engine started no new worker")
 
     def test_unsaved_forgery_gets_the_weaker_mark(self):
         """Unsaved: `✓` only. Saved: rejected, and no tick stays in the gutter."""
