@@ -142,8 +142,9 @@ tag := "blueprint-navigation"
 : Chapter pages
 
   On a site built with VersoBlueprint's side-by-side layout, each node shows its statement on the
-  left and its Lean declarations on the right. Consecutive nodes share one thin divider between
-  the two columns; prose between nodes ends it, and a narrow tab stacks the columns instead.
+  left and its Lean declarations on the right. Each node has its own thin divider between
+  the two columns, as tall as the node, with space between one node and the next; a narrow tab
+  stacks the columns instead.
   *Proof \[show\]* opens the prose proof and the Lean proof together; a node with only a Lean
   proof keeps its own *Lean proof \[show\]*. The node a link brought you to is tinted.
 
