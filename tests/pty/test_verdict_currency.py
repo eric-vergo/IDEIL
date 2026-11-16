@@ -311,6 +311,7 @@ class VerdictCurrencyTest(unittest.TestCase):
         ident = ["-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false"]
 
         def run(*args):
+            """`git` with `args` in the project; it must succeed."""
             r = subprocess.run([git, *ident, *args], cwd=self.proj, env=env, capture_output=True,
                                text=True, timeout=60)
             self.assertEqual(r.returncode, 0, "git %s: %s" % (" ".join(args), r.stdout + r.stderr))

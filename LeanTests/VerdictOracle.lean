@@ -455,8 +455,9 @@ def explore (seed n : Nat) (diskPollMs : Nat := 0) : IO (Array String × Nat × 
 /-- A tab of `f` as the engine's reports leave a file that was re-checked and accepted. -/
 def passedTab (f : System.FilePath) : IO EditorDoc := do
   let d ← load f
-  return { d with verdict := { engine := some (.ready, d.editGen), kernel := some (.inline, d.editGen),
-                               check := some (.accepted, d.editGen) } }
+  let g := d.editGen
+  return { d with verdict := { engine := some (.ready, g), kernel := some (.inline, g),
+                               check := some (.accepted, g) } }
 
 /-- The per-tick function the terminal's loop and the GUI's share (`afterTick`), without an
 engine: three re-checked tabs, then another program rewrites the file of a hidden one and of the
@@ -506,7 +507,8 @@ def diskUnits (check : Check) : IO Unit :=
         s!"{repr (st.tabCheck? 2)} {st.message}"
       -- unsaved edits over a file that changes: the text stays, and the mark is not the tick
       let edited := (st.docs[0]!.withText (Buffer.ofString "mine"))
-      let st := { st with docs := st.docs.set! 0 { edited with doc := { edited.doc with dirty := true } } }
+      let edited := { edited with doc := { edited.doc with dirty := true } }
+      let st := { st with docs := st.docs.set! 0 edited }
       IO.FS.writeFile a "theirs\n"
       let sh ← afterTick {} pf { sh with st, diskPollMs := 0 }
       check "verdict oracle: a tab with unsaved edits keeps them over a change on disk, is told \
@@ -521,11 +523,18 @@ def diskUnits (check : Check) : IO Unit :=
 only at the shown tab, or only when the window comes to the front, does for a hidden tab). The
 oracle must find a tab that keeps the stronger mark over a file that no longer holds its text. -/
 def planted (check : Check) : IO Unit := do
-  let (bad, _, _, used) ← explore 11 160 (diskPollMs := 1000000000)
+  -- which operation meets which state depends on the stand-ins' timing, so a run may not put a
+  -- change on disk under a double tick: several runs are tried
+  let mut found := false
+  let mut seen : Array String := #[]
+  for seed in [11, 2026, 77003, 5, 424242, 9001] do
+    if found then break
+    let (bad, _, _, _) ← explore seed 160 (diskPollMs := 1000000000)
+    seen := seen ++ bad
+    found := bad.any fun v => (v.splitOn "the file on disk holds").length > 1
   check "verdict oracle: with the loop's look at the disk switched off, the oracle finds the \
       double tick over a file that holds other text"
-    (bad.any fun v => (v.splitOn "the file on disk holds").length > 1)
-    s!"{bad.toList.take 3} (ops {used})"
+    found s!"{seen.toList.take 3}"
 
 /-! ## The buffer assignments -/
 

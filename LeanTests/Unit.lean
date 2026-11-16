@@ -3990,18 +3990,18 @@ def run (r : IO.Ref Result) : IO Unit := do
     (((frame { sI with prefs := {} }).get 1 (State.textLeft + 2)).ch == ' ')
   -- declaration marks: precedence, first line only, cleared by an edit in the declaration
   check r "U8 decl glyphs: precedence" (
-    (Chrome.declGlyph (decl "a" 0 0 .accomplished)).map (·.1) == some "✓" &&
+    (Chrome.declGlyph (decl "a" 0 0 .accomplished)).map (·.1) == some "–" &&
     (Chrome.declGlyph (decl "a" 0 0 .accomplished .verified)).map (·.1) == some "✓✓" &&
-    (Chrome.declGlyph (decl "a" 0 0 .ok .verified)).map (·.1) == some "✓" &&
+    (Chrome.declGlyph (decl "a" 0 0 .ok .verified)).map (·.1) == some "✓✓" &&
     (Chrome.declGlyph (decl "a" 0 0 .ok)).isNone &&
     (Chrome.declGlyph (decl "a" 0 0 .«sorry» .verified)).map (·.1) == some "?" &&
     (Chrome.declGlyph (decl "a" 0 0 .warning)).map (·.1) == some "!" &&
     (Chrome.declGlyph (decl "a" 0 0 .accomplished .failed)).map (·.1) == some "✗" &&
     (Chrome.declGlyph (decl "a" 0 0 .error)).map (·.1) == some "✗" &&
     (Chrome.declGlyph (decl "a" 0 0 .pending)).map (·.1) == some "⟳")
-  -- the weaker mark is `elaborated` (dim), the independent acceptance `proved`; a rejected file
-  -- proves none of its declarations
-  check r "U8 decl glyphs: ✓ alone is elaborated, ✓✓ is proved, a rejected file has no mark" (
+  -- the dash is `elaborated` (dim, not a tick), the independent acceptance `proved`; a rejected
+  -- file proves none of its declarations
+  check r "U8 decl glyphs: the dash is elaborated, ✓✓ is proved, a rejected file has no mark" (
     (Chrome.declGlyph (decl "a" 0 0 .accomplished)).map (·.2) == some .elaborated &&
     (Chrome.declGlyph (decl "a" 0 0 .accomplished .verified)).map (·.2) == some .proved &&
     (Chrome.declGlyph (decl "a" 0 0 .accomplished .fileRejected)).isNone &&
@@ -4014,15 +4014,17 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "U8 decl marks: the message line says who accepted it, and that the re-check rejected" (
     (State.declStatusText (decl "a" 0 0 .accomplished .verified)).endsWith
       ", accepted by a second checker" &&
-    State.declStatusText (decl "a" 0 0 .accomplished) == "theorem a: goals accomplished" &&
+    State.declStatusText (decl "a" 0 0 .accomplished) ==
+      "theorem a: no errors reported by Lean's elaborator; not checked by a second checker" &&
     (State.declStatusText (decl "a" 0 0 .accomplished .fileRejected)).endsWith
       ", not accepted: the re-check rejected this file" &&
     State.declStatusText (decl "a" 0 0 .warning) == "theorem a: warning")
   let sM := st0 false
   let fM := frame sM
   let gx := (layout sM).gutter.x
-  check r "U8 decl marks: ✓ on the theorem's first line only, ? on the sorry one (chrome off too)"
-    ((fM.get 2 gx).ch == '✓' && (fM.get 3 gx).ch == ' ' && (fM.get 5 gx).ch == '?' &&
+  check r "U8 decl marks: the dash on the theorem's first line only, ? on the sorry one (chrome off \
+      too)"
+    ((fM.get 2 gx).ch == '–' && (fM.get 3 gx).ch == ' ' && (fM.get 5 gx).ch == '?' &&
       (fM.get 0 gx).ch == ' ' &&
       (fM.get 2 gx).style.fg == sM.theme.dim.fg && (fM.get 2 gx).style.fg != sM.theme.success.fg)
   let sE := (st0 false).setBuf

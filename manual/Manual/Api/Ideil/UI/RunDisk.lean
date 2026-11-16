@@ -41,6 +41,10 @@ tag := "api-Ideil.UI.RunDisk-defs"
 
 {apiDecl Ideil.UI.RunDisk.noticeText}
 
+{apiDecl Ideil.UI.RunDisk.goneText}
+
+{apiDecl Ideil.UI.RunDisk.goneDoc}
+
 {apiDecl Ideil.UI.RunDisk.reloadDoc}
 
 {apiDecl Ideil.UI.RunDisk.untitledName}
