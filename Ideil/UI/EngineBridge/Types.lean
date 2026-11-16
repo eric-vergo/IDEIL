@@ -189,6 +189,11 @@ structure Local where
   routeRunEpoch? : Option Nat := none
   /-- Op epoch of the check last started. -/
   checkRunEpoch? : Option Nat := none
+  /-- The text generation the engine held (`sentGen`) when the check last started: its answer is
+  a verdict on that generation only. -/
+  checkRunGen? : Option Nat := none
+  /-- The text generation the engine held (`sentGen`) when the lean4lean replay last started. -/
+  routeRunGen? : Option Nat := none
   /-- A kernel run for the current epoch was in flight at the last poll. -/
   kernelRunning : Bool := false
   /-- Last progress line sent (`none`: nothing sent yet for this document). -/

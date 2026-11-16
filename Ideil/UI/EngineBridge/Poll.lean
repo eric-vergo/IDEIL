@@ -29,6 +29,14 @@ only when the engine holds the current text. `switching` (a switch wanted, or it
 reached yet) holds back every answer, since until then the engine still describes the previous
 tab. The returned updates carry `path`, so the reducer drops doc-level fields meant for a tab
 that is no longer active.
+
+An answer that asserts something of one version of the text (the re-check's verdict, the replay's)
+is reported only while the engine still holds the text the question was asked of. The op epoch
+alone does not say so: it moves when an op ends, while `Local.sentGen`, the generation every
+report names, moves when the op starts. So such an answer also needs no op in flight and the
+generation its question started at (`Local.checkRunGen?`, `Local.routeRunGen?`); otherwise an
+answer about the text before an edit, arriving while the edit is on its way to the engine, would
+be recorded as a verdict on the text after it.
 -/
 
 namespace Ideil.UI
@@ -831,11 +839,12 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       loc := { loc with checkWanted := false }
       out := { out with checkLabel := some "check: running", checkRun := some .running }
       let ep ← br.sh.opEpoch.get
-      loc := { loc with checkRunEpoch? := some ep }
+      loc := { loc with checkRunEpoch? := some ep, checkRunGen? := loc.sentGen }
       startCheck br eng ep
     if quiet && loc.routeWanted && !(← br.sh.routeBusy.get) then
       let ep ← br.sh.opEpoch.get
-      loc := { loc with routeWanted := false, routeRunEpoch? := some ep }
+      loc := { loc with routeWanted := false, routeRunEpoch? := some ep,
+                        routeRunGen? := loc.sentGen }
       startRoute br eng ep
   if let some (epoch, lines, toks?) ← br.sh.semAnswer.swap none then
     -- an answer from before the latest op (edit, restart, switch) is dropped
@@ -846,9 +855,14 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     -- a check of the previous tab's document finishing after a switch is dropped; one of an
     -- older version of this document (an edit, a restart or a return since it started) is not
     -- its verdict: the item says the check is still to come (a save asked for it again) or that
-    -- none was made of this version
+    -- none was made of this version. It is this version's only when the engine still holds the
+    -- text it held when the check started: no op has ended since (the epoch), none is in flight
+    -- (an op in flight has moved `sentGen` to the text on its way, and the epoch moves only at its
+    -- end), no edit waits to be sent, and the generation the report will name (`sentGen`) is the
+    -- one the check started at
     if p == loc.path then
-      if ep == (← br.sh.opEpoch.get) && !loc.pending then
+      if ep == (← br.sh.opEpoch.get) && !loc.pending && !opBusy && !switching &&
+          loc.checkRunGen? == loc.sentGen then
         out := { out with checkLabel := some label, checkRun := some run }
       else if loc.checkWanted then
         out := { out with checkLabel := some "check: pending", checkRun := some .pending }
@@ -861,7 +875,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   if let some (epoch, o) ← br.sh.routeAnswer.swap none then
     loc := { loc with lastRoute? := some (epoch, o) }
     declChanged := true
-    if epoch == (← br.sh.opEpoch.get) && !busy then
+    -- (`busy` holds while an op is in flight; the generation as for the re-check's answer)
+    if epoch == (← br.sh.opEpoch.get) && !busy && loc.routeRunGen? == loc.sentGen then
       loc := { loc with kernelDiags := o.errors.map kernelDiag }
       out := { out with kernelLabel := some o.label, kernelRun := some (routeRun o),
                         diagnostics := some ((loc.lastDiags ++ loc.kernelDiags).map convertDiag) }
