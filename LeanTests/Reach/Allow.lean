@@ -60,7 +60,8 @@ def classes : Array Class := #[
       ⟨`Ideil.Engine.RuntimePins, `Ideil.Engine.SharedRuntime.readPins, .build,
         "shasum of the toolchain's runtime while IDEiL itself compiles; never at run time"⟩,
       ⟨`Ideil.Project.AutoBlueprintCore, `Ideil.Project.AutoBlueprintCore.scriptMain, .worker,
-        "the extraction worker's entry under a project's own toolchain (`lean --run`): Lean's own `findSysroot`, which asks `lean --print-prefix` when `LEAN_SYSROOT` is unset"⟩] },
+        "the extraction worker's entry under a project's own toolchain (`lean --run`): Lean's own \
+        `findSysroot`, which asks `lean --print-prefix` when `LEAN_SYSROOT` is unset"⟩] },
   { name := "load", what := "loads native code into this process", permit := true
     prims := #[`Lean.loadDynlib, `Lean.loadPlugin, `Lean.Dynlib.load, `Lean.Plugin.ofFilePath]
     syms := #["lean_dynlib_load", "lean_dynlib_get", "lean_dynlib_symbol_run_as_init",
@@ -71,9 +72,11 @@ def classes : Array Class := #[
       ⟨`Ideil.Engine.Embedded, `Ideil.Engine.Embedded.mkProcessor, .inner,
         "the built-in engine's processor; only Embedded.create, which takes the permit, makes one"⟩,
       ⟨`Ideil.Project.AutoBlueprintCore, `Ideil.Project.AutoBlueprintCore.extract, .inner,
-        "the extraction's import of a project's modules; in IDEiL only the engine program's handler calls it, which takes the permit"⟩,
+        "the extraction's import of a project's modules; in IDEiL only the engine program's \
+        handler calls it, which takes the permit"⟩,
       ⟨`Ideil.Project.AutoBlueprintCore, `Ideil.Project.AutoBlueprintCore.scriptMain, .worker,
-        "the extraction worker's entry under a project's own toolchain (`lean --run`), started behind a blueprint permit"⟩,
+        "the extraction worker's entry under a project's own toolchain (`lean --run`), started \
+        behind a blueprint permit"⟩,
       ⟨`Lean4Lean.Replay, `Lean4Lean.Replay.replayFromFresh, .inner,
         "lean4lean's replay from a module's file; nothing in IDEiL calls it"⟩] },
   { name := "import", what := "imports compiled modules or runs their initializers", permit := true
@@ -90,9 +93,11 @@ def classes : Array Class := #[
       ⟨`Ideil.Engine.Embedded, `Ideil.Engine.Embedded.mkProcessor, .inner,
         "the built-in engine's processor; only Embedded.create, which takes the permit, makes one"⟩,
       ⟨`Ideil.Project.AutoBlueprintCore, `Ideil.Project.AutoBlueprintCore.extract, .inner,
-        "the extraction's import of a project's modules; in IDEiL only the engine program's handler calls it, which takes the permit"⟩,
+        "the extraction's import of a project's modules; in IDEiL only the engine program's \
+        handler calls it, which takes the permit"⟩,
       ⟨`Ideil.Project.AutoBlueprintCore, `Ideil.Project.AutoBlueprintCore.scriptMain, .worker,
-        "the extraction worker's entry under a project's own toolchain (`lean --run`), started behind a blueprint permit"⟩,
+        "the extraction worker's entry under a project's own toolchain (`lean --run`), started \
+        behind a blueprint permit"⟩,
       ⟨`Lean4Lean.Replay, `Lean4Lean.Replay.replayFromFresh, .inner,
         "lean4lean's replay from a module's file; nothing in IDEiL calls it"⟩,
       ⟨`Lean4Lean.Replay, `Lean4Lean.Replay.replayFromImports, .inner,
@@ -115,7 +120,8 @@ def classes : Array Class := #[
       ⟨`Ideil.Engine.Embedded, `Ideil.Engine.Embedded.mkProcessor, .inner,
         "the built-in engine's processor; only Embedded.create, which takes the permit, makes one"⟩,
       ⟨`Ideil.Engine.Embedded, `Ideil.Engine.Embedded.startRun, .inner,
-        "elaborates the document an engine was given; a field of the engine Embedded.create returns"⟩,
+        "elaborates the document an engine was given; a field of the engine Embedded.create \
+        returns"⟩,
       ⟨`Ideil.Engine.Embedded, `Ideil.Engine.Embedded.elabAux, .inner,
         "the `#eval` display's helper commands, in the state after a command of the document"⟩,
       ⟨`Ideil.Engine.Embedded, `Ideil.Engine.Embedded.interpEval, .inner,
@@ -131,7 +137,8 @@ def classes : Array Class := #[
       ⟨`Ideil.Engine.Embedded.CodeActions, `Ideil.Engine.Embedded.codeActionsAt, .inner,
         "the code actions at a position; a field of the engine"⟩,
       ⟨`Lean4Lean.Primitive,
-        `Lean4Lean.Primitive._aux_Lean4Lean_Primitive___elabRules_Lean4Lean_Primitive_microQq_1, .build,
+        `Lean4Lean.Primitive._aux_Lean4Lean_Primitive___elabRules_Lean4Lean_Primitive_microQq_1,
+        .build,
         "an elaborator of lean4lean's own source, run while lean4lean is compiled"⟩] },
   { name := "eval", what := "evaluates a constant of an environment", permit := true
     prims := #[`Lean.Environment.evalConst, `Lean.Environment.evalConstCheck, `Lean.evalConst,
@@ -145,7 +152,8 @@ def classes : Array Class := #[
       ⟨`Ideil.Engine.Embedded, `Ideil.Engine.Embedded.termGoal, .inner,
         "the term goal at a position, pretty-printed (reads a snapshot of the built-in engine)"⟩,
       ⟨`Ideil.Engine.Embedded.CodeActions, `Ideil.Engine.Embedded.codeActionsAt, .inner,
-        "the code actions of Lean's server for a position (reads a snapshot of the built-in engine)"⟩,
+        "the code actions of Lean's server for a position (reads a snapshot of the built-in \
+        engine)"⟩,
       ⟨`Ideil.Engine.Embedded.CodeActions, `Ideil.Engine.Embedded.exactActionsAt, .inner,
         "the `exact?` code actions at a position (reads a snapshot of the built-in engine)"⟩,
       ⟨`Ideil.Engine.Embedded.CodeActions, `Ideil.Engine.Embedded.runExactAt, .inner,
@@ -163,7 +171,8 @@ def classes : Array Class := #[
       ⟨`Ideil.Engine.Embedded.Goals, `Ideil.Engine.Embedded.goalsStructuredAt, .inner,
         "the goals at a position with their hypotheses (reads a snapshot of the built-in engine)"⟩,
       ⟨`Ideil.Engine.Embedded.Goals, `Ideil.Engine.Embedded.ppAt, .inner,
-        "an expression pretty-printed in a snapshot's context (reads a snapshot of the built-in engine)"⟩,
+        "an expression pretty-printed in a snapshot's context (reads a snapshot of the built-in \
+        engine)"⟩,
       ⟨`Ideil.Engine.Embedded.Goals, `Ideil.Engine.Embedded.ppLetValue, .inner,
         "a `let` value pretty-printed (reads a snapshot of the built-in engine)"⟩,
       ⟨`Ideil.Engine.Embedded.Goals, `Ideil.Engine.Embedded.tacticGoalsStructured, .inner,
@@ -173,9 +182,11 @@ def classes : Array Class := #[
       ⟨`Ideil.Engine.Embedded.Requests, `Ideil.Engine.Embedded.hoverAt, .inner,
         "the hover of Lean's server at a position (reads a snapshot of the built-in engine)"⟩,
       ⟨`Ideil.Engine.Embedded.Spans, `Ideil.Engine.Embedded.ppExprSpans, .inner,
-        "an expression pretty-printed with its coloured spans (reads a snapshot of the built-in engine)"⟩,
+        "an expression pretty-printed with its coloured spans (reads a snapshot of the built-in \
+        engine)"⟩,
       ⟨`Ideil.Engine.Embedded.Status, `Ideil.Engine.Embedded.auditDecls, .inner,
-        "the axioms and types of a finished file's declarations, pretty-printed (reads a snapshot of the built-in engine)"⟩,
+        "the axioms and types of a finished file's declarations, pretty-printed (reads a snapshot \
+        of the built-in engine)"⟩,
       ⟨`Ideil.Project.AutoBlueprintCore, `Ideil.Project.AutoBlueprintCore.signatureOf, .inner,
         "a declaration's signature, pretty-printed in the imported environment of the extraction"⟩,
       ⟨`Ideil.Project.AutoBlueprintCore, `Ideil.Project.AutoBlueprintCore.hoversOf, .inner,
@@ -185,19 +196,25 @@ def classes : Array Class := #[
       ⟨`Ideil.Project.AutoBlueprintCore, `Ideil.Project.AutoBlueprintCore.extractFrom, .inner,
         "the extraction over an imported environment"⟩,
       ⟨`Ideil.Project.AutoBlueprintCore, `Ideil.Project.AutoBlueprintCore.extract, .inner,
-        "the extraction's import of a project's modules; in IDEiL only the engine program's handler calls it, which takes the permit"⟩,
+        "the extraction's import of a project's modules; in IDEiL only the engine program's \
+        handler calls it, which takes the permit"⟩,
       ⟨`Ideil.Project.AutoBlueprintCore, `Ideil.Project.AutoBlueprintCore.scriptMain, .worker,
-        "the extraction worker's entry under a project's own toolchain (`lean --run`), started behind a blueprint permit"⟩,
+        "the extraction worker's entry under a project's own toolchain (`lean --run`), started \
+        behind a blueprint permit"⟩,
       ⟨`Ideil.Engine.Embedded, `Ideil.Engine.Embedded.evalScratch, .inner,
         "the Scratchpad's messages, pretty-printed (reads a snapshot of the built-in engine)"⟩,
       ⟨`Ideil.Engine.Embedded, `Ideil.Engine.Embedded.headerAgain, .inner,
-        "a header's messages for a new text, pretty-printed (reads a snapshot of the built-in engine)"⟩,
+        "a header's messages for a new text, pretty-printed (reads a snapshot of the built-in \
+        engine)"⟩,
       ⟨`Ideil.Engine.Embedded, `Ideil.Engine.Embedded.reportTree, .inner,
-        "a run's messages as they arrive, pretty-printed (reads a snapshot of the built-in engine)"⟩,
+        "a run's messages as they arrive, pretty-printed (reads a snapshot of the built-in \
+        engine)"⟩,
       ⟨`Ideil.Engine.Embedded, `Ideil.Engine.Embedded.startRun, .inner,
-        "the messages of the document an engine was given, pretty-printed (reads a snapshot of the built-in engine)"⟩,
+        "the messages of the document an engine was given, pretty-printed (reads a snapshot of \
+        the built-in engine)"⟩,
       ⟨`Ideil.Engine.Embedded.Status, `Ideil.Engine.Embedded.convertMessages, .inner,
-        "Lean's messages as IDEiL's diagnostics, pretty-printed (reads a snapshot of the built-in engine)"⟩,
+        "Lean's messages as IDEiL's diagnostics, pretty-printed (reads a snapshot of the built-in \
+        engine)"⟩,
       ⟨`Ideil.Engine.Embedded.Status, `Ideil.Engine.Embedded.treeDiags, .inner,
         "the diagnostics of a snapshot tree (reads a snapshot of the built-in engine)"⟩,
       ⟨`Ideil.Engine.Embedded.Status, `Ideil.Engine.Embedded.computeCmd, .inner,
@@ -205,7 +222,8 @@ def classes : Array Class := #[
       ⟨`Ideil.Engine.Embedded.Status, `Ideil.Engine.Embedded.declsOfDoc, .inner,
         "a document's declarations with their state (reads a snapshot of the built-in engine)"⟩,
       ⟨`Ideil.Engine.Embedded.Status, `Ideil.Engine.Embedded.declStatus, .inner,
-        "the state of every declaration of a document (reads a snapshot of the built-in engine)"⟩] },
+        "the state of every declaration of a document (reads a snapshot of the built-in \
+        engine)"⟩] },
   { name := "read", what := "opens a file", permit := false
     prims := #[``IO.FS.Handle.mk]
     syms := #["lean_io_prim_handle_mk", "ideil_sys_open"]
@@ -215,13 +233,16 @@ def classes : Array Class := #[
       ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.Fd.openRead, .primitive, "the wrapper of a blocking read open"⟩,
       ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.Fd.openNoFollow, .inner, "the open readControl reads through"⟩,
       ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.Fd.openUser, .inner, "the open readUser reads through"⟩,
-      ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.Fd.openWrite, .write, "a write open (create, truncate or append)"⟩,
+      ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.Fd.openWrite, .write,
+        "a write open (create, truncate or append)"⟩,
       ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.Fd.openPrivate, .write,
         "a write open (mode 0600, never through a link)"⟩,
       ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.readControl, .bounded,
-        "the bounded reader of small control files: a regular file, never through a link, opened without blocking, a size cap"⟩,
+        "the bounded reader of small control files: a regular file, never through a link, opened \
+        without blocking, a size cap"⟩,
       ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.readUser, .bounded,
-        "the bounded reader of every file the user opens: a regular file, opened without blocking, a size cap"⟩,
+        "the bounded reader of every file the user opens: a regular file, opened without \
+        blocking, a size cap"⟩,
       ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.spawnUngated, .own,
         "/dev/null for a child's standard input; the test build's record of starts (appended)"⟩,
       ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.writeDurable, .write,
@@ -240,16 +261,21 @@ def classes : Array Class := #[
         "the two files named on ideil-engine's command line (a test tool's mode)"⟩,
       ⟨`Ideil.Project.AutoBlueprintCore, `Ideil.Project.AutoBlueprintCore.scriptMain, .worker,
         "the request file IDEiL wrote for its extraction worker, read by that worker"⟩,
-      ⟨`LeAnTeX.Backend.Fonts, `LeAnTeX.Backend.FontSet.load, .inner, "LeAnTeX: a font set read from files; nothing in IDEiL calls it (its fonts are compiled in)"⟩,
-      ⟨`LeAnTeX.TeXMath.Files, `LeAnTeX.TeXMath.readTfmDirs, .inner, "LeAnTeX: font metric files; nothing in IDEiL calls it"⟩,
+      ⟨`LeAnTeX.Backend.Fonts, `LeAnTeX.Backend.FontSet.load, .inner,
+        "LeAnTeX: a font set read from files; nothing in IDEiL calls it (its fonts are compiled \
+        in)"⟩,
+      ⟨`LeAnTeX.TeXMath.Files, `LeAnTeX.TeXMath.readTfmDirs, .inner,
+        "LeAnTeX: font metric files; nothing in IDEiL calls it"⟩,
       ⟨`LeAnTeX.Text.NewComputerModern, `LeAnTeX.Text.loadNewComputerModern, .inner,
         "LeAnTeX: its text font read from a file; nothing in IDEiL calls it"⟩,
       ⟨`LeAnTeX.Backend.Setup, `LeAnTeX.Backend.Fonts.load, .inner,
         "LeAnTeX: the fonts of a backend read from files; nothing in IDEiL calls it"⟩,
       ⟨`Ideil.Project.AutoBlueprintCore, `Ideil.Project.AutoBlueprintCore.occurrencesOf, .ownRules,
-        "the `.ilean` files beside the modules the extraction imported, read by Lean's own loader in the extraction's process (behind the permit)"⟩,
+        "the `.ilean` files beside the modules the extraction imported, read by Lean's own loader \
+        in the extraction's process (behind the permit)"⟩,
       ⟨`Ideil.Project.Recovery, `Ideil.Project.Recovery.stampOf, .own,
-        "the system's time zone rules (Std.Time reads /etc/localtime), for a recovery copy's time stamp"⟩] },
+        "the system's time zone rules (Std.Time reads /etc/localtime), for a recovery copy's time \
+        stamp"⟩] },
   { name := "list", what := "lists a folder", permit := false
     prims := #[``System.FilePath.readDir]
     syms := #["lean_io_read_dir", "ideil_sys_list_dir"]
@@ -258,7 +284,8 @@ def classes : Array Class := #[
         "the binding of opendir and readdir for one folder (c/ideil_sys.c)"⟩,
       ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.listDir, .primitive, "the sorted names of one folder"⟩,
       ⟨`Ideil.Project.Tree, `Ideil.Project.Tree.walkWith, .bounded,
-        "the one tree walk: link cycles end, nothing outside the root, no .git, bounded in files and depth"⟩,
+        "the one tree walk: link cycles end, nothing outside the root, no .git, bounded in files \
+        and depth"⟩,
       ⟨`Ideil.Project.Tree, `Ideil.Project.Tree.listEntries, .flat,
         "the Explorer's listing of one expanded folder"⟩,
       ⟨`Ideil.UI.Launch, `Ideil.UI.Launch.cleanStale, .flat,
@@ -270,7 +297,8 @@ def classes : Array Class := #[
       ⟨`Ideil.Project.BlueprintCache, `Ideil.Project.BlueprintCache.statsInputs, .flat,
         "the README, licence and comparator.json at the root (the walk itself: walkWith)"⟩,
       ⟨`Ideil.Project.Library, `Ideil.Project.Library.sizeOf, .ownRules,
-        "a downloaded book's disk use: by lstat, never follows a link, depth 64, and counts its .git on purpose"⟩,
+        "a downloaded book's disk use: by lstat, never follows a link, depth 64, and counts its \
+        .git on purpose"⟩,
       ⟨`Ideil.Project.Library, `Ideil.Project.Library.sweepPartials, .flat,
         "the Library folder's own partial folders, by their exact name pattern"⟩,
       ⟨`Ideil.Project.Recovery, `Ideil.Project.Recovery.scan, .flat,
@@ -286,7 +314,8 @@ def classes : Array Class := #[
       ⟨`Ideil.Project.ElanToolchain, `Ideil.Project.ElanToolchain.installedIn, .flat,
         "the toolchains installed under elan's home"⟩,
       ⟨`Ideil.Project.BuildVerify, `Ideil.Project.BuildVerify.walk, .ownRules,
-        "the app bundle IDEiL built, by lstat: every link and odd entry is reported (not skipped) for Verify This Build, bounded by maxFiles and maxWalkDepth"⟩,
+        "the app bundle IDEiL built, by lstat: every link and odd entry is reported (not skipped) \
+        for Verify This Build, bounded by maxFiles and maxWalkDepth"⟩,
       ⟨`Ideil.Engine.SrcPath, `Ideil.Engine.SrcPath.workspaceFallback, .flat,
         "the package folders of .lake/packages"⟩,
       ⟨`LeAnTeX.TeXMath.Files, `LeAnTeX.TeXMath.texLiveTfmDirs, .inner,
@@ -299,7 +328,8 @@ def classes : Array Class := #[
     syms := #[]
     allow := #[
       ⟨`Ideil.Rt.Permit, `Ideil.Rt.Permit, .own,
-        "the structure's generated declarations (recursor, projections): they take a permit apart, none makes one"⟩,
+        "the structure's generated declarations (recursor, projections): they take a permit \
+        apart, none makes one"⟩,
       ⟨`Ideil.Rt.Permit, `Ideil.Rt.Permit.ask, .own,
         "the one way to a permit: it asks the installed trust decision"⟩,
       ⟨`Ideil.Rt.Permit, `Ideil.Rt.Permit.installTrustDecision, .primitive, "its definition"⟩,
@@ -331,7 +361,8 @@ def exportAllow : Array (Name × String × String) := #[]
 
 /-- The axioms in modules linked into the product: declaration and why it is there. -/
 def axiomAllow : Array (Name × String) := #[
-  (`Lean4Lean.ptrEqConstantInfo_eq, "lean4lean: pointer equality of two constants implies equality"),
+  (`Lean4Lean.ptrEqConstantInfo_eq,
+    "lean4lean: pointer equality of two constants implies equality"),
   (`Lean4Lean.ptrEqExpr_eq, "lean4lean: pointer equality of two expressions implies equality")]
 
 /-- The sensitive imports of the C objects, each with its reason. -/
@@ -342,7 +373,8 @@ def cSites : Array CEntry := #[
   ⟨"ideil_pty.o", "_execve", "the terminal panel's child on a pseudo-terminal: `ideil_pty_spawn`"⟩,
   ⟨"ideil_pty.o", "_open", "the pseudo-terminal's other end"⟩,
   ⟨"ideil_engine_rt.o", "_dlopen",
-    "the shared-runtime launcher: the toolchain's runtime and IDEiL's engine library, by the absolute paths its supervisor passes; the launcher's own start is behind a permit"⟩,
+    "the shared-runtime launcher: the toolchain's runtime and IDEiL's engine library, by the \
+    absolute paths its supervisor passes; the launcher's own start is behind a permit"⟩,
   ⟨"ideil_engine_rt.o", "_dlsym",
     "the shared-runtime launcher: the engine library's entry, a fixed name"⟩,
   ⟨"ideil_sys.o", "_open", "`ideil_sys_open`, the C side of `sysOpen`"⟩,
@@ -350,12 +382,14 @@ def cSites : Array CEntry := #[
   ⟨"ideil_sys.o", "_readdir", "`ideil_sys_list_dir`: one folder's names"⟩,
   ⟨"ideil_rmtree.o", "_open",
     "the folder to remove, opened as a directory and never through a link"⟩,
-  ⟨"ideil_rmtree.o", "_openat", "a folder below it, opened as a directory and never through a link"⟩,
+  ⟨"ideil_rmtree.o", "_openat",
+    "a folder below it, opened as a directory and never through a link"⟩,
   ⟨"ideil_rmtree.o", "_fdopendir",
     "`removeAll`: the entries to unlink, relative to open folder descriptors, at most 100 levels"⟩,
   ⟨"ideil_rmtree.o", "_readdir", "`removeAll`: the entries to unlink"⟩,
   ⟨"ideil_errlog.o", "_open",
-    "a write open of IDEiL's own error log (new file, mode 0600, no link) and its folder for a flush"⟩,
+    "a write open of IDEiL's own error log (new file, mode 0600, no link) and its folder for a \
+    flush"⟩,
   ⟨"ideil_term.o", "_open", "a write open of the terminal editor's crash text"⟩,
   ⟨"ideil_rtcheck.o", "_open", "the app bundle's and the shared runtime's own files, hashed"⟩,
   ⟨"ideil_gui_image.o", "_open",
@@ -369,17 +403,21 @@ def cSites : Array CEntry := #[
   ⟨"ideil_gui_wheelinj.o", "_fopen",
     "the test build's injection file (a test object, not linked into the product)"⟩,
   ⟨"ideil_gui_bg.o", "_NSSelectorFromString",
-    "the test build's never-active instance: two fixed AppKit selectors it replaces (a test object, not linked into the product)"⟩,
+    "the test build's never-active instance: two fixed AppKit selectors it replaces (a test \
+    object, not linked into the product)"⟩,
   ⟨"ideil_gui_bg.o", "_class_getInstanceMethod",
     "the test build's never-active instance (a test object, not linked into the product)"⟩,
   ⟨"ideil_gui_bg.o", "_class_getClassMethod",
-    "the test build's never-active instance: its private pasteboard (a test object, not linked into the product)"⟩,
+    "the test build's never-active instance: its private pasteboard (a test object, not linked \
+    into the product)"⟩,
   ⟨"ideil_gui_bg.o", "_method_setImplementation",
     "the test build's never-active instance (a test object, not linked into the product)"⟩,
   ⟨"ideil_gui_menu.o", "_NSSelectorFromString",
-    "a menu item's standard action, from IDEiL's own menu table (a name ending in a colon, such as `copy:`)"⟩,
+    "a menu item's standard action, from IDEiL's own menu table (a name ending in a colon, such \
+    as `copy:`)"⟩,
   ⟨"ideil_gui_webview3.o", "_NSSelectorFromString",
-    "the page's edit keys: one of six fixed selectors (`copy:`, `paste:`, `cut:`, `selectAll:`, `undo:`, `redo:`)"⟩,
+    "the page's edit keys: one of six fixed selectors (`copy:`, `paste:`, `cut:`, `selectAll:`, \
+    `undo:`, `redo:`)"⟩,
   ⟨"ideil_gui_webview4.o", "_objc_msgSend$setValue:forKey:",
     "the web host view's own `holes` property, a fixed key"⟩,
   ⟨"ideil_gui_webview5.o", "_NSSelectorFromString",

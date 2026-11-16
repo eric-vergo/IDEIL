@@ -12,7 +12,7 @@
 # A module may import its own layer and the layers its layer lists. The decision behind this table
 # is docs/decisions/WP6-B6-layering.md; the chapter that states it is manual/Manual/Architecture/Overview.lean.
 
-source Ideil.lean Ideil/ IdeilGui.lean IdeilGui/ Main.lean ProductMain.lean EngineMain.lean
+source Ideil.lean Ideil/ IdeilGui.lean IdeilGui/ Main.lean ProductMain.lean EngineMain.lean EngineProductMain.lean EngineTestMain.lean
 
 # The stack, bottom first. The pure layers (Core to UI) do no IO of their own except Term's raw
 # mode; the services (Rt to Project) sit on top of them, and the shell joins the two.
@@ -54,6 +54,8 @@ module Ideil.Cli        App
 module Main             App
 module ProductMain      App
 module EngineMain       App
+module EngineProductMain App
+module EngineTestMain   App
 
 # The UI core: every module of these layers and everything they import, transitively. It may use
 # Lean's core library (`Init`), `Std` and IDEiL's own pure modules; never Lean's elaborator, compiler,

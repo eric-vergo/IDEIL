@@ -237,18 +237,19 @@ def compile : List (String × String × String × String) := [
    "    let some p := gitPermit? | return refusedJob sh job\n", ""),
   ("Lake's trust check removed from the build",
    "Ideil/UI/EngineBridge/Build.lean",
-   "    let some permit ← (try some <$> Ideil.Rt.Permit.ask .lake ws.root catch _ => pure none)\n      \
-    | return ← refuse br ws.root .build .lake\n", ""),
+   "    let some permit ← (try some <$> Ideil.Rt.Permit.ask .lake ws.root catch _ => \
+    pure none)\n      | return ← refuse br ws.root .build .lake\n", ""),
   ("the generator's trust check removed",
    "Ideil/Project/CodeSite.lean",
-   "  let some permit ← (try some <$> Ideil.Rt.Permit.ask .blueprint root catch _ => pure none)\n    \
-    | return { ok := false, refused := true, message := Ideil.UI.Trust.refusal .blueprint }\n",
+   "  let some permit ← (try some <$> Ideil.Rt.Permit.ask .blueprint root catch _ => \
+    pure none)\n    | return { ok := false, refused := true, message := \
+    Ideil.UI.Trust.refusal .blueprint }\n",
    ""),
   ("the extraction's trust check removed",
    "Ideil/Project/AutoBlueprint.lean",
-   "  let some permit ← (try some <$> Ideil.Rt.Permit.ask .blueprint root catch _ => pure none)\n    \
-    | return ({ base with refused := true, message := Ideil.UI.Trust.refusal .blueprint }, \
-    #[])\n",
+   "  let some permit ← (try some <$> Ideil.Rt.Permit.ask .blueprint root catch _ => \
+    pure none)\n    | return ({ base with refused := true, message := \
+    Ideil.UI.Trust.refusal .blueprint }, #[])\n",
    ""),
   ("a permit forged with the constructor",
    "Ideil/Project/Git.lean",

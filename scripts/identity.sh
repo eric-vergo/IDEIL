@@ -33,7 +33,7 @@
 #   date       the build date, UTC, from SOURCE_DATE_EPOCH when set, else today (date only)
 # The shipped source (`source`): the tracked and the untracked, not ignored files among the Lean
 # sources of Ideil/, IdeilGui/ and IdeilArt/ (the drawing of the app's pictures), the roots
-# (Ideil.lean, IdeilGui.lean, Main.lean, ProductMain.lean, EngineMain.lean), lakefile.lean, lean-toolchain, lake-manifest.json, LICENSE, the C and
+# (Ideil.lean, IdeilGui.lean, Main.lean, ProductMain.lean, EngineMain.lean, EngineProductMain.lean), lakefile.lean, lean-toolchain, lake-manifest.json, LICENSE, the C and
 # Objective-C under c/ and mac/ (*.c, *.m, *.h), and the proofs package (proofs/: its Lean files,
 # lakefile, toolchain and manifest, which the manual's "Proved Properties" chapter links into), and
 # the manual's figure modules (manual/Manual/Figures/, which the figures' source lines open); not
@@ -63,7 +63,7 @@ usage() { sed -n '7,19p' "$0" >&2; exit 2; }
 # shipped_files: the shipped source's paths, one per line, sorted (see the header)
 shipped_files() {
   git ls-files --cached --others --exclude-standard -- Ideil.lean IdeilGui.lean Main.lean ProductMain.lean \
-    EngineMain.lean lakefile.lean lean-toolchain lake-manifest.json LICENSE 'Ideil/**.lean' 'IdeilGui/**.lean' \
+    EngineMain.lean EngineProductMain.lean lakefile.lean lean-toolchain lake-manifest.json LICENSE 'Ideil/**.lean' 'IdeilGui/**.lean' \
     'IdeilArt/**.lean' 'c/*.c' 'c/*.m' 'c/*.h' 'mac/*.c' 'mac/*.m' 'mac/*.h' \
     'proofs/*.lean' 'proofs/**.lean' proofs/lean-toolchain proofs/lake-manifest.json \
     'manual/Manual/Figures/*.lean' \

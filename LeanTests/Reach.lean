@@ -181,7 +181,8 @@ def leanProblems (lines : Array String) (cs : Array Class) (cDefined : Std.HashS
         stale: {where_})"
     | ["X", m, d, sym] =>
       externs := externs.insert (d, sym)
-      unless cDefined.contains s!"_{sym}" || externAllow.any (fun e => e.1.toString == d && e.2.1 == sym) do
+      unless cDefined.contains s!"_{sym}" ||
+          externAllow.any (fun e => e.1.toString == d && e.2.1 == sym) do
         out := out.push s!"extern: {m}: {d} binds the C symbol `{sym}`, which no object built \
           from c/ defines and {where_} does not list"
     | ["E", m, d, sym] =>
@@ -252,7 +253,8 @@ def cRecord : IO UInt32 := do
   for p in objs.unread do IO.println p
   unless objs.unread.isEmpty do return 1
   IO.FS.writeFile recordFile (recordHeader ++ "\n".intercalate objs.record.toList ++ "\n")
-  IO.println s!"ideil-reach: wrote {recordFile} ({objs.record.size} lines, {objs.objs.size} objects)"
+  IO.println s!"ideil-reach: wrote {recordFile} ({objs.record.size} lines, \
+    {objs.objs.size} objects)"
   return 0
 
 /-- Compiles `src` (C or Objective-C text) in `dir` as `name` with the tree's flags, and reads
