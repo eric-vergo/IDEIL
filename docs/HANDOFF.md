@@ -9,15 +9,16 @@ hand-offs are in git history and in their night reports.
 
 ## The state of main
 
-- Branch `claude/ideil-research-scope-az6yia` at `0d865a4a` or later. Round 8's last landings: R8-CL1 (narrowed
-  imports and topical test names), then this documents batch. One fix batch, FX-V2 (site marks only after a
-  kernel replay; the weaker editor mark claims no kernel verdict), was running when this was written; the final
-  acceptance and the independent final check had not run (the night report's last two sections).
+- Branch `claude/ideil-research-scope-az6yia`: round 8's fix batches FX-V2, FX-V3, FX-ORACLE and FX-REPLAY
+  landed after the documents batch; the final acceptance ran at `c63d67de` and failed 4 of 25 rows
+  (`docs/qa/round8/accept/ACCEPT-FINAL.md`); FX-ACC8 fixed its findings and three from the two reviews made
+  before the release and ran the four rows again (`docs/status/FX-ACC8.md`). **Not done: a full acceptance on
+  the tree with FX-ACC8, the independent final check against the installed app, the install.**
 - Two builds of one tree: the product (`lake build ideil-product ideil-gui-product`, what `scripts/bundle-app.sh`
   ships, no test hooks) and the test build (`lake build ideil ideil-gui`) the suites run on.
-- Checks at the last full gate (R8-CL1, `0d865a4a`): unit 1,088 + 7; GUI stub 6,497 + 83; engine unit modes 683;
-  terminal suite 339; hidden GUI smoke 101 flows; goldens 0 px; 186 theorems (three standard axioms, replayed by
-  the kernel checker); the manual 539 pages.
+- Counts in FX-ACC8's runs: unit 1,095; GUI stub 6,614 + the timing shard; engine suite 468; terminal suite
+  354; hidden GUI smoke 102 flows; goldens 0 px (one re-recorded); the manual 539 pages; 186 theorems at the
+  final acceptance (not run again).
 - `/Applications/IDEiL.app` is round 6's install until the end-of-round install (the owner's decision 127: the
   final build is installed, with the dogfooding brief [`docs/DOGFOOD.md`](DOGFOOD.md)). Installs happen only on
   the owner's word: `bash scripts/bundle-app.sh --dmg --install`.
@@ -153,8 +154,9 @@ the screen.
 
 ## What round 9 starts with
 
-1. **The end of round 8**: FX-V2's landing; the final acceptance on main on a quiet machine with its figures;
-   an independent final check against the installed artifact; the install to `/Applications/IDEiL.app`; the
+1. **The end of round 8**: a full acceptance on main after FX-ACC8 (`IDEIL_BOOKS_DIR=/tmp/lb2-books-accept8`);
+   an independent final check against the installed artifact; the reviews' findings left for batches of their
+   own (`docs/review/round8/README.md`); the install to `/Applications/IDEiL.app`; the
    Rokicki pin bump to the fork trunk after FX-V2; the owner's confirmations (`OWNER-LIST-8.md`) and hand checks
    (night report section (e)).
 2. **Testing**, starting with the dogfooding session ([`docs/DOGFOOD.md`](DOGFOOD.md); findings in
