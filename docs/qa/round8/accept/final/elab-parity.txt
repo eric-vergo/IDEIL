@@ -1,0 +1,19 @@
+# scripts/elab-parity.sh --gate on an APFS copy of /tmp/pnt7 (c63d67de), 5 runs per file
+# project options: -DautoImplicit=false -Dlinter.flexible=true -Dlinter.mathlibStandardSet=true -Dlinter.style.emptyLine=false -Dlinter.style.header=false -Dlinter.style.longLine=false -Dlinter.style.openClassical=false -Dpp.proofs.withType=false -Dpp.unicode.fun=true -DrelaxedAutoImplicit=false -Dwarn.sorry=false
+median Wiener.lean leansrv wall 11.34 (11.14-12.47) ideil wall 8.99 (8.90-10.45) ratio-server 0.79 (pairs 0.79) | user+sys leansrv 57.45 ideil 44.73 ratio 0.78 | sys leansrv 15.61 ideil 9.21 | rss MB leansrv 3090 ideil 3093 ratio 1.00 | diagnostics same=no errors=0 | plain lean wall 9.43 (9.39-9.59) ratio-plain 0.95 (pairs 0.95) user+sys 49.61 ratio 0.90 sys 11.10 rss 2300 ratio 1.34
+  diag 0a1,2
+  diag > 331:9 warning
+  diag > 350:9 warning
+GATE FAIL PrimeNumberTheoremAnd/Wiener.lean: diagnostics differ
+elab-parity: GATE FAIL
+median Erdos392.lean leansrv wall 22.37 (22.24-27.24) ideil wall 19.30 (18.83-21.29) ratio-server 0.86 (pairs 0.86) | user+sys leansrv 160.19 ideil 129.64 ratio 0.81 | sys leansrv 81.26 ideil 56.23 | rss MB leansrv 4584 ideil 4577 ratio 1.00 | diagnostics same=yes errors=0 | plain lean wall 20.87 (20.82-20.92) ratio-plain 0.92 (pairs 0.93) user+sys 148.06 ratio 0.88 sys 72.07 rss 4093 ratio 1.12
+median ZetaAppendix.lean leansrv wall 24.81 (24.74-24.85) ideil wall 18.71 (18.59-22.89) ratio-server 0.75 (pairs 0.76) | user+sys leansrv 223.11 ideil 168.23 ratio 0.75 | sys leansrv 114.38 ideil 69.32 | rss MB leansrv 4012 ideil 4026 ratio 1.00 | diagnostics same=no errors=16 | plain lean wall 21.36 (17.77-21.49) ratio-plain 0.88 (pairs 0.88) user+sys 198.88 ratio 0.85 sys 96.98 rss 2866 ratio 1.40
+  diag 10a11
+  diag > 2385:7 warning
+GATE FAIL PrimeNumberTheoremAnd/IEANTN/ZetaAppendix.lean: diagnostics differ
+elab-parity: GATE FAIL
+## the differing lines (engine output; Lean with the server's and the project's options reports neither)
+331:9-331:23 warning: declaration uses `sorry`
+350:9-350:23 warning: declaration uses `sorry`
+2385:7-2385:40 warning: declaration uses `sorry`
+## load (1 min) over the runs: -11.09

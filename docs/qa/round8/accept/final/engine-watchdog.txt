@@ -1,0 +1,22 @@
+# engine suite: tests/engine/watchdog.sh 'watchdog RSS rule', c63d67de
+## accept.sh engine row, alone retry (par/engine.log)
+FAIL watchdog RSS rule: 2 worker pids, 1 notes (want 2, 1)
+    project: Lake's lookup of this file (lake setup-file) took longer than its 30 s limit
+    t=268 pid=61300 busy=false cpu=190 note=-
+    t=534 pid=61300 busy=false cpu=190 note=-
+    t=808 pid=61300 busy=false cpu=190 note=-
+    t=1083 pid=61300 busy=false cpu=190 note=-
+## the same line in the first attempt (par/engine.first.log) and under elan-default (elan-default/engine.log)
+FAIL watchdog RSS rule: 2 worker pids, 1 notes (want 2, 1)
+    project: Lake's lookup of this file (lake setup-file) took longer than its 30 s limit
+FAIL watchdog RSS rule: 2 worker pids, 1 notes (want 2, 1)
+    project: Lake's lookup of this file (lake setup-file) took longer than its 30 s limit
+## alone, quiet machine: bash tests/engine/watchdog.sh (2026-11-16 11:54)
+FAIL watchdog RSS rule: 2 worker pids, 1 notes (want 2, 1)
+    project: Lake's lookup of this file (lake setup-file) took longer than its 30 s limit
+watchdog tests: 2 passed, 1 failed
+## lake --no-build setup-file tests/engine/fixtures/ok.lean from a shell: real 0.53 s
+## ideil-engine --watch on a rok5 copy, folder in IDEIL_TRUST (seconds since start, then the line):
+0.43 project: Lake's lookup of this file (lake setup-file) took longer than its 30 s limit
+4.09 t=277 pid=40020 busy=false cpu=4460 note=-
+## same engine, file under /tmp in a small toml project: no such line (the lookup ends inside 250 ms)

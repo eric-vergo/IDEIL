@@ -1,0 +1,8 @@
+accept: /Users/eric/Github/IDEIL-wt-accept8 at c63d67de; IDEIL_TEST_JOBS=8; logs <wt>/.lake/accept/20261116-105055
+accept: lock-free checks at once: qa pty engine docs-bundle gui-smoke gui-regress mac-free trust-marker trust-fsmonitor codesite
+accept: qa failed while the others ran; once more, alone (first log <wt>/.lake/accept/20261116-105055/par/qa.log)
+accept: engine failed while the others ran; once more, alone (first log <wt>/.lake/accept/20261116-105055/par/engine.log)
+accept: locked tail under the GUI lock: bundle-test product-launch menu-check mac-locked idle-cpu flicker (/tmp/ideil-gui.lock: none)
+accept: mac-locked failed in the locked tail; once more (first log <wt>/.lake/accept/20261116-105055/tail/mac-locked.first.log)
+accept: flicker failed in the locked tail; once more (first log <wt>/.lake/accept/20261116-105055/tail/flicker.first.log)
+accept: wall 3738 s; GUI lock held 762 s, waited 0 s for it; IDEIL_TEST_JOBS=8; logs <wt>/.lake/accept/20261116-105055
