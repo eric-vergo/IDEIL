@@ -102,9 +102,25 @@ class VerdictCurrencyTest(unittest.TestCase):
         self.proj = os.path.join(self.tmp, "proj")
         os.makedirs(self.proj)
         self.app = None
+        self.ctl = None
 
     def tearDown(self):
-        """Close the app and remove the folder."""
+        """Let a held checker go, close the app and remove the folder."""
+        if self.ctl is not None:
+            # no further hold, and a checker that waits on the FIFO (or is about to) gets its line,
+            # so none is left behind when the app is closed
+            try:
+                os.remove(os.path.join(self.ctl, "hold"))
+            except OSError:
+                pass
+            for _ in range(6):
+                try:
+                    fd = os.open(os.path.join(self.ctl, "go"), os.O_WRONLY | os.O_NONBLOCK)
+                    os.write(fd, b"go\n")
+                    os.close(fd)
+                except OSError:
+                    pass
+                time.sleep(0.05)
         if self.app is not None:
             self.app.close()
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -393,6 +409,7 @@ class VerdictCurrencyTest(unittest.TestCase):
         with open(exe, "w") as f:
             f.write(HELD_CHECKER % {"real": real, "ctl": ctl})
         os.chmod(exe, 0o755)
+        self.ctl = ctl
         return root, ctl
 
     def held(self, ctl, secs=40):
