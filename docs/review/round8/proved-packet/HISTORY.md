@@ -171,12 +171,25 @@ product code).
   the manual; or keep it only when the file contains no `debug.skipKernelTC` and no `addDecl`; or show no tick
   at all without a second checker.
 
+## J2. Open: with the kernel switched off, the manual and the tab say nothing checked the file
+
+Found by this packet's screenshot run. With `IDEIL_KERNEL=skip` the re-check still runs and accepts; the gutter
+shows green double ticks, the tab `K-` "not checked by the kernel", and the manual says "nothing checks the
+declarations" (`MARKS.md` O-2, shot `shots/p2-11-kernel-skip-hover.png`). An understatement, not an
+overstatement; listed because the displays contradict each other and the manual.
+
 ## K. Other records found inconsistent while preparing this packet
 
 - The nine browser shots that `docs/qa/round8/passes/x5/CHECK.md` lists were never in the repository: the
   ignore rule `docs/qa/**/*.png` swallowed them. This packet regenerates them on fresh sites and un-ignores that
   folder.
 - `docs/research/round7/SECURITY.md` has rows S-26 to S-31 and S-33; there is no S-32.
+- After a worker that kills itself, the message "Engine worker stopped and was restarted: the diagnostics shown
+  are from before, until the file is checked again" stays on screen while the tab and the engine item already
+  say stopped (the one automatic restart did happen; the message does not say that it then stopped too). Seen in
+  `shots/p2-06-stopped-hover.png`.
+- In the GUI gutter the double tick is drawn only when the line-number column is wide enough (in practice a file
+  of 100 lines or more); otherwise an accepted theorem shows a single tick in the success colour (`MARKS.md`).
 - `manual/Manual/Guide/Window.lean` describes the tab's `?` only as "its text changed after its last check while
   it was not shown"; the second meaning (the check is no longer confirmed: an import rebuilt, the engine silent)
   is in `manual/Manual/Guide/Marks.lean` but not there.

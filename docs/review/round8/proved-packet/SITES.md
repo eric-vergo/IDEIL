@@ -59,8 +59,8 @@ against the Lean statement)"; the author's claim, if any.
 | Replays the solution in a kernel | yes (with `--paranoid` in four more checkers) | **no** |
 | Runs on macOS | no | yes |
 
-**What follows from "no replay"** (read from the code; the test row M10 of `MATRIX.md` shows it on a built
-site): a solution whose proof uses a constant added with the kernel switched off (`set_option
+**What follows from "no replay"** (read from the code, and shown on a built site: `MATRIX.md` row M10, where
+the pinned toolchain's `leanchecker` rejects the same solution): a solution whose proof uses a constant added with the kernel switched off (`set_option
 debug.skipKernelTC true` with `Lean.addDecl`) has no `sorry` and no extra axiom, so step 4 accepts it and the
 badge reads "Lean statement proved", with the sentence under the card saying no kernel replayed it. Neither the
 editor nor the fork flags `debug.skipKernelTC` in a source (searched: no occurrence in `fork:src` or in

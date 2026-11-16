@@ -190,5 +190,15 @@ turns off, so `elaborated` claims no kernel verdict" (`docs/decisions/WP8-FX-V-v
 two positive marks"; the same sentence in the module docstring of `Ideil/UI/State/TabCheck.lean`). The hover
 text (`TabCheck.describe`, `.elaborated`) and the manual's marks page ("`✓` (dim) on a tab … and Lean's kernel
 accepted it while it was elaborated", `manual/Manual/Guide/Marks.lean`) state a kernel verdict. For the forged
-buffer of item 1 the statement is false for the forged constant, which no kernel saw. Found while preparing
-this packet; not fixed (this packet changes no product code); `HISTORY.md` lists it as open.
+buffer of item 1 the statement is false for the forged constant, which no kernel saw (shot
+`shots/p2-03-forgery-unsaved-hover.png`). Found while preparing this packet; not fixed (this packet changes no
+product code); `HISTORY.md` lists it as open (J).
+
+**O-2. With the kernel switched off the manual says nothing checks the declarations; the re-check still does.**
+The manual's marks page: "`kernel: NONE` — the kernel is switched off (`--kernel skip`): nothing checks the
+declarations, and the tab says *not checked by a kernel*" (`manual/Manual/Guide/Marks.lean`). In the product
+with `IDEIL_KERNEL=skip` the re-check on save still runs and accepts (`check: con-leche ✓ 1281`), the gutter shows
+green double ticks "accepted by a second checker", and the tab shows `K-` "not checked by the kernel: the kernel
+check is switched off" (`TabCheck.lean` `checkOf` puts `kernelNone` before `passed`; shot
+`shots/p2-11-kernel-skip-hover.png`). The tab and the manual understate, the gutter is right; the two displays
+disagree with each other and the manual is wrong about the product. Open (`HISTORY.md` J2).

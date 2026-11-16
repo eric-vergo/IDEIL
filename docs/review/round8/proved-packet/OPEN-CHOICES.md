@@ -16,7 +16,7 @@ alternatives, and the argument for each side. A reviewer's opinion on any of the
   ("Lean statement") stop it being read as the paper's theorem.
 - **Against.** Nothing on the site's side checks the proof: no kernel replays it. A solution whose proof rests on
   a constant added with the kernel switched off satisfies the computation (`SITES.md`, "What follows from no
-  replay"; `MATRIX.md` row M10 records what the built site says). A badge is read before its footnote. The
+  replay"; on `MATRIX.md` row M10 the built site says "Lean statement proved" for a proof `leanchecker` rejects). A badge is read before its footnote. The
   stricter wording says exactly what was computed.
 
 ## 2. "Lean complete" versus "sorry-free"

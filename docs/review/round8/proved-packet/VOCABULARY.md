@@ -124,7 +124,8 @@ this area have different strength:
   site after a save of the challenge, `docs/qa/round8/passes/PASS-X2-EXAMPLE.md` §4 item 1).
 - **A forged proof.** Because no kernel replays the solution, a solution whose proof rests on a constant added
   with the kernel off has no `sorry` and no extra axiom, and the headline's computation as read gives "Lean
-  statement proved". This packet's test row M10 (`MATRIX.md`) builds such a site to show what it says.
+  statement proved". This packet's test row M10 (`MATRIX.md`) built such a site: it says "Lean statement proved"
+  with "no axioms", and `leanchecker` rejects the solution.
 
 ## 7. The Lean statement says what the informal statement says
 

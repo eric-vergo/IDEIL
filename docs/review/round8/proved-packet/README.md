@@ -38,7 +38,7 @@ again.
 | File | What it holds |
 |---|---|
 | `VOCABULARY.md` | the seven kinds of check, "which build", and which exist on each engine route |
-| `MARKS.md` | every mark and wording in the editor: the exact state condition and the code that decides it; what is not detected; one open contradiction (O-1) |
+| `MARKS.md` | every mark and wording in the editor: the exact state condition and the code that decides it; what is not detected; two open contradictions (O-1, O-2) |
 | `SITES.md` | the generated site: headline, counts, node marks, numbering, informal statements, claims and attestations; before and after; the headline against `lake comparator` |
 | `FIGURES.md` | what a PILean figure's theorem does and does not establish |
 | `HISTORY.md` | what the earlier passes found, how it was shown, what changed, how it is tested; the open finding J |
@@ -71,7 +71,8 @@ shell first; then run the toolchain's binaries by full path, not elan's proxies.
 
 ```
 python3 -m unittest tests/pty/test_verdict_currency.py     # four cases in the terminal UI, real engine
-IDEIL_TEST_UNITS=LeanTests.VerdictOracle.run …             # the oracle (see LeanTests/StubUnits.lean for the runner)
+IDEIL_TEST_UNITS=VerdictOracle.run,TabCheckStates.run,CheckedWords.run .lake/build/bin/ideil-gui-test
+                                                           # after lake build ideil-gui-test: the stub units
 python3 -I scripts/spawn-check.py --selftest               # the trust gate's listing; --plants: the compiler's refusals
 bash tests/gui/t1b.sh /tmp/out hostile trust               # the hostile project, restricted and trusted (hidden GUI instances)
 ```
@@ -128,7 +129,9 @@ Stated as plainly as the rest. Each is also marked where it matters in the other
    `MATRIX.md` were made in headless Chromium against built sites instead.
 7. **Who found what** is recorded only as far as the repository records it; the independent review's own
    report is not in the repository (`HISTORY.md` says where its findings are).
-8. **One display contradicts the documents** and is not fixed: the dim tick's hover (`MARKS.md` O-1,
-   `HISTORY.md` J).
+8. **Two displays contradict the documents** and are not fixed: the dim tick's hover (`MARKS.md` O-1,
+   `HISTORY.md` J) and the kernel-off wording (`MARKS.md` O-2, `HISTORY.md` J2). And one display says more than
+   is true by design choice: the headline's "Lean statement proved" for a proof no kernel replayed
+   (`MATRIX.md` row M10, `OPEN-CHOICES.md` item 1).
 9. Not attempted: a project on another toolchain with a rebuilt import (Q10), a rebuild that keeps modification
    time and size (Q8), two editor groups on one file (Q1).
