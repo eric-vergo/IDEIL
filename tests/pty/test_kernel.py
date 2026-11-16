@@ -101,9 +101,9 @@ class KernelUI(unittest.TestCase):
         self.assertNotIn("not implemented yet", bar)
 
     def test_kernel_lean4lean(self):
-        """IDEIL_KERNEL=lean4lean selects that kernel and the bar shows `kernel: lean4lean ✓`."""
+        """IDEIL_KERNEL=lean4lean selects that kernel and the bar shows `kernel: lean4lean replayed N (imports as given)`."""
         app = self.open("ok.lean", IDEIL_KERNEL="lean4lean")
-        bar = self.wait_status(app, "kernel: lean4lean ✓", 30)
+        bar = self.wait_status(app, "kernel: lean4lean replayed", 30)
         log(bar.strip())
 
     def test_kernel_flag(self):
@@ -119,7 +119,7 @@ class KernelUI(unittest.TestCase):
                   env={"IDEIL_ENGINE": self.ENGINE, "IDEIL_KERNEL": "skip", "IDEIL_DEBOUNCE_MS": "0",
                        "IDEIL_EVAL_GUARD": "off"})
         self.apps.append(app)
-        self.wait_status(app, "kernel: lean4lean ✓", 30)
+        self.wait_status(app, "kernel: lean4lean replayed", 30)
 
     def test_kernel_skip(self):
         """IDEIL_KERNEL=skip shows `kernel: NONE`."""

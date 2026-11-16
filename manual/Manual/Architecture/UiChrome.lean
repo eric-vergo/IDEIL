@@ -134,7 +134,9 @@ found or `L?`, the gutter no dash and no tick ({name}`Ideil.UI.Chrome.declMark`,
 tick only while the engine item is ready for the text's generation), and the kernel and check
 items no tick ({name}`Ideil.UI.kernelShown`, {name}`Ideil.UI.checkShown`). There
 are two positive states. `passed` needs, besides, a saved buffer and an independent acceptance of
-that same text (the verified re-check, or a lean4lean replay); `elaborated` is the same statement
+that same text (the verified re-check; a lean4lean replay, which covers the file's own
+declarations and takes the constants of imported modules as given, is the state `replayed`, a
+ring and never a tick); `elaborated` is the same statement
 with Lean's inline kernel only, drawn dimmed and never in the success colour. A rejection, a
 verdict still to come, no kernel verdict, a check no longer confirmed and a text changed since the
 report (`outdated`, or `checking` on the active tab) are their own states, so a tab never shows a

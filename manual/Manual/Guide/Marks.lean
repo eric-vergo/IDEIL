@@ -47,7 +47,9 @@ tag := "marks-kinds"
     the kernel, and the compiled files of every import, which are loaded and not checked again
 * * Accepted by a second checker
   * the file's declarations, with everything they use, exported and checked by another program
-    after a save (`check: con-leche ✓`), or replayed by lean4lean (`kernel: lean4lean ✓`)
+    after a save (`check: con-leche ✓`). lean4lean's replay (`IDEIL_KERNEL=lean4lean`) is not
+    this: it replays the declarations of the open file alone and takes what they use from
+    imported modules as given, so it has its own words and marks (below)
   * the exporter, which runs inside the engine, and the second checker. On a generated site the
     second checker is the toolchain's `leanchecker`, which replays the project's compiled files
     in Lean's kernel while the site is generated; it takes on trust the compiled files of
@@ -119,10 +121,17 @@ tag := "marks-editor"
   * that any kernel or second checker has accepted it: a file can keep a declaration from the
     kernel. The dash is not a tick
 * * `✓✓` beside a theorem or a definition
-  * a second checker accepted it in this version (lean4lean's replay, or the re-check after a
-    save). It is the only tick; where the gutter is narrow it is drawn as a single tick. A
+  * a second checker accepted it in this version, with everything it uses (the re-check after a
+    save). It is the only tick, shown only while the engine says it has finished this text; where the gutter is narrow it is drawn as a single tick. A
     definition without problems that no second checker has seen has no mark
   * anything about what its statement means, or what it defines
+* * `○` (a dim ring) beside a declaration, `K+` on a tab (a ring in the window),
+    `kernel: lean4lean replayed 12 (imports as given)`
+  * lean4lean, a second implementation of Lean's kernel, replayed the declarations of this file
+    (12 of them) and accepted each
+  * that what they use from imported modules was checked: those constants are taken as given, so
+    a false statement proved from a forged constant of an import is replayed without complaint.
+    It is not a tick; the re-check after a save covers the imports' constants too
 * * `?` beside a declaration
   * it uses `sorry`, itself or through something it uses
   * that it is wrong
@@ -149,7 +158,7 @@ tag := "marks-editor"
     with the re-check switched off, never get more than this. It is not a tick
 * * `✓✓` on a tab
   * no errors or warnings, the file is saved, and a second checker accepted this same version
-    (the re-check after a save, or lean4lean's replay)
+    (the re-check after a save)
   * anything about another tab, an earlier text, or imports that were edited but not built again
     (Lean itself would still use the built ones)
 * * `Δ` on a tab

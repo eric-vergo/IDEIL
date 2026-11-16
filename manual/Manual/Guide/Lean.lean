@@ -291,6 +291,9 @@ Left of a declaration's first line the gutter shows how that declaration stands:
 * * `–` (a dim dash)
   * Lean's elaborator finished the proof without errors or `sorry`; no second checker has
     checked this version. It is not a tick: it reports that nothing bad was reported
+* * `○` (a dim ring)
+  * lean4lean replayed the declaration and accepted it (`IDEIL_KERNEL=lean4lean`); what it uses
+    from imported modules was taken as given. Not a tick
 * * `✓✓` (green; a single tick where the gutter is narrow)
   * a second checker (below) accepted it, in this version: a theorem or a definition. It is the
     only tick, and it is shown only while the engine says it has finished this text: not while

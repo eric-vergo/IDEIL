@@ -204,7 +204,9 @@ While the bar is hidden, nothing it showed is lost:
 * Each Lean file's tab shows its check state after its name: a count in the error colour (and the
   name in that colour) when it has errors, in the warning colour when it has only warnings, `✓✓`
   in the success colour only when it checked clean, is saved, and an independent check of that
-  same text accepted it (the verified re-check, the lean4lean replay), a dim dash (`–`, not a
+  same text accepted it (the verified re-check), a ring (`K+` in the terminal UI, not a tick) when
+  lean4lean replayed the file's own declarations and no re-check accepted the saved text (what
+  they use from imports is taken as given), a dim dash (`–`, not a
   tick) when Lean's elaborator reported no errors or warnings and no second checker has checked
   this text (unsaved changes, the re-check not run yet or switched off),
   `⟳` while it is checked,
@@ -226,7 +228,7 @@ While the bar is hidden, nothing it showed is lost:
   would have qualified. Resting the pointer on the tab shows the
   state in words with the engine, kernel and checker items and the engine's workers and their
   memory. In the terminal UI the tab bar shows the same marks (`⊗2`, `K✗`, `⚠1`, `K⟳`, `K-`, `–`,
-  `✓✓`, `⟳`, `Δ`, `?`, `L?`, `✗`, `⊘`, `RO`), and with one file the message line shows the mark
+  `K+`, `✓✓`, `⟳`, `Δ`, `?`, `L?`, `✗`, `⊘`, `RO`), and with one file the message line shows the mark
   beside the {kbd}[F1] hint.
 * Messages appear as notifications at the lower right (on the message line in the terminal UI). A
   build says when it starts and ends; a search in files that ends while its results are not shown

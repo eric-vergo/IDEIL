@@ -22,8 +22,11 @@ state, and one state that only reports the absence of bad news; they are differe
 * `passed route` (the double tick): the engine that runs stated that it finished this document's
   current text (its `EditorDoc.editGen`) without errors or warnings, against build products it
   confirmed are the ones on disk, the buffer is saved, and an independent check of that same text
-  accepted every declaration (`route`: the verified re-check's checker, or the lean4lean replay).
+  accepted every declaration with everything it uses (`route`: the verified re-check's checker).
   It holds also when Lean's own kernel is switched off: what counts is what was checked.
+* `replayed n weak` (`K+`, a ring, never a tick): the same statement of the engine, and
+  lean4lean replayed the file's own declarations and accepted them. The replay takes the
+  constants of imported modules as given, so it is not `passed`, and its words say so.
 * `elaborated why` (a dash, never a tick): the same statement of the engine, and no independent
   check of this text (`why`: unsaved changes, the re-check switched off, no checker on this
   route, not run yet, the text changed since the re-check). It claims that Lean's elaborator
@@ -89,7 +92,8 @@ inductive TabCheck where
   version (`why`). It reports the absence of bad news: not a positive state, and not a tick. -/
   | elaborated (why : String)
   /-- Accepted by a second checker: no errors or warnings, saved, and this version re-checked
-  and accepted by an independent check (`route`: the checker, or the lean4lean replay). -/
+  and accepted by an independent check of the file with everything it uses (`route`: the
+  re-check's checker). -/
   | passed (route : String)
   /-- No errors or warnings, and lean4lean replayed the file's own declarations and accepted
   them (`checked` of them). The constants the file takes from imported modules were taken as

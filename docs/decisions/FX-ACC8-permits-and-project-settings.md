@@ -96,6 +96,24 @@ its `watchdog` lane failed on this defect from the commit that introduced it, an
 that landing and the round's acceptance. `scripts/elab-parity.sh --gate` fails when the engine says it ran
 without the project's options, instead of reporting only that the diagnostics differ.
 
+## 4. lean4lean's replay is not the re-check
+
+**What was wrong.** With `IDEIL_KERNEL=lean4lean` and the re-check switched off, a theorem proved from a
+forged constant of an imported module showed the double tick, with the hover "a second checker (the lean4lean
+replay), which accepted it". The replay covers the constants the open file's own commands add and starts from
+the imports' compiled modules; the re-check exports the file's constants with their whole dependency closure.
+Two checks of different reach shared one mark.
+
+**The rule.** The double tick, the success colour and the words "accepted by a second checker" are the
+re-check's alone. A passed replay is its own state: `K+` on the tab (a ring in the window), a ring beside the
+declaration, `kernel: lean4lean replayed N (imports as given)` in the status bar, all dimmed, with a hover
+that says the file's own declarations were replayed and that constants from imported modules are taken as
+given. With the re-check's acceptance of the saved text the tick is shown as before, replay or not.
+
+**Alternative weighed.** Extending the replay to the import closure: that is what the re-check does, in a
+separate process and with a second implementation; a replay of Mathlib's closure in the engine's process after
+every change is not the replay's purpose.
+
 ## Defaults taken, pending the owner's review
 
 1. A file Lake gives no answer for is still elaborated, and shown with `L?` and no positive mark (the
@@ -107,3 +125,5 @@ without the project's options, instead of reporting only that the diagnostics di
    the engine finished.
 5. The terminal mark is `L?`; the window uses the question-mark icon it uses for "no longer confirmed", with
    its own hover text.
+6. The replay's marks: `K+` in the terminal, a ring (`circle-large`) in the window and the gutter, the words
+   "replayed N (imports as given)". `ideil-engine --kernel-check` keeps its own line (`kernel: lean4lean ✓ N`).

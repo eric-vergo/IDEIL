@@ -67,9 +67,15 @@ Two routes run inside IDEiL; a third, stronger one is named but not run.
   engine holds then (exported from memory, not read from disk); its answer counts only for the operation epoch
   it ran at (`Ideil/UI/EngineBridge/Poll.lean`, `checkAnswer`). An unsaved buffer can never be "accepted by a
   second checker" (`TabCheck.lean` `kernelOf`: `accepted? := if dirty then none …`).
-- **Words.** `check: con-leche ✓ N`, `kernel: lean4lean ✓ N`; on a tab the double tick `✓✓` in the success
+- **Words.** `check: con-leche ✓ N`; on a tab the double tick `✓✓` in the success
   colour; in a declaration's message "accepted by a second checker" (`Ideil/UI/RunMouse.lean`
-  `declStatusText`). Never "verified" alone. One exception kept on purpose: the feature is still called "the
+  `declStatusText`). These are the re-check's alone. **The lean4lean replay does not share them**: it does not
+  cover imported constants (the table's last column), so a passed replay reads `kernel: lean4lean replayed N
+  (imports as given)`, `K+` or a ring on the tab, a ring beside the declaration, "replayed by lean4lean
+  (constants from imported modules taken as given)" in its message, none in the success colour
+  (`TabCheck.replayed`, `UIKernelState.replayed`, `StatusBar.lean` `replayWords`;
+  `tests/pty/test_verdict_currency.py` `test_replay_of_own_declarations_is_not_the_double_tick`: a theorem
+  proved from a forged constant of an import, with the re-check off). Never "verified" alone. One exception kept on purpose: the feature is still called "the
   verified re-check" in the manual and in the tab's hover lines (`OPEN-CHOICES.md` item 9).
 
 ## 4. Free of `sorry`

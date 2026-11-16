@@ -48,7 +48,8 @@ noticed there. The toolchain's own library is assumed not to change under a runn
 
 | State | Tab | Meaning |
 |---|---|---|
-| `passed route` | `✓✓`, success colour (`check-all`): the only tick | finished for this text and confirmed inputs, no errors or warnings, the buffer saved, and this same text re-checked and accepted by an independent check (the verified re-check, or the lean4lean replay) |
+| `passed route` | `✓✓`, success colour (`check-all`): the only tick | finished for this text and confirmed inputs, no errors or warnings, the buffer saved, and this same text re-checked and accepted by an independent check of the file with everything it uses (the verified re-check) |
+| `replayed n` | `K+`, a ring, dimmed: not a tick | the same statement of the engine, and lean4lean replayed the file's own `n` declarations and accepted them; constants taken from imported modules are taken as given (`FX-ACC8-permits-and-project-settings.md` §4) |
 | `elaborated why` | `–`, dimmed (`dash`): not a tick | the same statement of the engine: Lean's elaborator reported no errors or warnings, and no independent check of this text: unsaved changes, the re-check switched off, no checker on this route, not run yet, the text changed since |
 
 Lean's inline kernel is what `set_option debug.skipKernelTC` in a file turns off, so `elaborated`
