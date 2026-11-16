@@ -216,7 +216,10 @@ def violation (w : World) (sims : Array (IO.Ref Sim)) (s : State) (j : Nat) (lvl
   let inputs ← w.inputs.get
   let shown := j == s.active
   let mark := if strong then "passed" else "elaborated"
-  let fail (why : String) := some s!"tab {j} shows {mark} but {why} (text {repr text})"
+  -- with what the tab holds of its check, for whoever reads a violation
+  let fail (why : String) := some s!"tab {j} shows {mark} but {why} (text {repr text}; the shown \
+    tab is {s.active}; generation {d.editGen}, engine item {repr d.verdict.engine}, re-check item \
+    {repr d.verdict.check}, {d.diagnostics.size} diagnostics)"
   if sim.finished.map (·.1) != some text then
     return fail s!"its engine's finished check is of {repr (sim.finished.map (·.1))}"
   let t := truth text sim.loaded
@@ -563,6 +566,78 @@ def forced (check : Check) : IO Unit := do
         has no double tick from the answer about the text before it"
       (bad.isEmpty && !(mark matches some (.passed _))) s!"{repr mark} {bad.toList.take 2}"
 
+/-! ## A forced order: an edit handed over and finished between two reads of the status -/
+
+/-- Another order that a random run meets only under load: the hand-over of an edit starts and
+ends, and the engine finishes the new text, between two reads of the engine's status, so the
+bridge never reads "busy" for it. The state of that moment is made here as the poll leaves it
+(the edit made by the reducer, then what the poll's hand-over of an edit does: the text marked
+sent at its generation and given to the engine in an op, which has ended), since the race itself
+cannot be forced from outside. A clean, re-checked `alpha` gets an `E` typed into it: the tab
+must not go on to say "no errors or warnings reported" with the diagnostics of `alpha`. Returns
+the violations and the tab's final mark. -/
+def forcedFastOp : IO (Array String × Option TabCheck) :=
+  withTempDir fun dir => do
+    let old ← Ideil.Project.Trust.override.get
+    Ideil.Project.Trust.override.set (some .off)
+    try
+      let a := dir / "A.lean"
+      let n0 := dir / "N.md"
+      IO.FS.writeFile a "alpha\n"
+      IO.FS.writeFile n0 "notes\n"
+      let s0 : State := { docs := #[← load a, ← load n0], active := 1, cols := 100, rows := 30,
+                          tree := { root := dir } }
+      let br ← EngineBridge.new
+        { kind := .supervised, debounceMs := 0, autoRestartDelayMs := 0, inputsPollMs := 0 }
+        s0.doc.path
+      let r ← Stub.new 100 30
+      let w : World := { inputs := ← IO.mkRef 0, seed := ← IO.mkRef 7 }
+      let sim ← IO.mkRef ({} : Sim)
+      keep br w sim a "alpha\n" 0
+      let run : Run := { r, b := Stub.backend r, br, hk := EngineBridge.hooks br, w,
+                         sims := #[(a, sim)], bad := ← IO.mkRef #[], seen := ← IO.mkRef (0, 0) }
+      run.hk.onOpen s0
+      let mut sh : Shell := { st := s0, diskPollMs := 0 }
+      sh ← run.settle sh "the start"
+      sh ← run.step sh #[.app (.command .nextTab)]
+      for _ in [0:400] do
+        if sh.st.tabCheck? 0 matches some (.passed _) then break
+        IO.sleep 2
+        sh ← run.step sh
+      sh ← run.settle sh "switch"
+      -- the edit, by the reducer alone
+      let (st, _) := sh.st.keyEvent (.char 'E')
+      let text := EngineBridge.textOf st.buf st.doc.finalNewline
+      let gen := some st.cur.editGen
+      -- the poll's hand-over of it, begun and ended before the status is read again
+      let v := (← br.loc.get).version + 1
+      br.loc.modify ({ · with pending := false, version := v, sentLines := st.buf.lines,
+                              sentGen := gen })
+      EngineBridge.runOp br fun eng? => do
+        if let some e := eng? then
+          e.update v text
+          EngineBridge.noteActive br text gen
+      for _ in [0:5000] do
+        if !(← br.sh.opBusy.get) then break
+        IO.sleep 1
+      -- and the engine has finished the new text when its status is next read
+      sim.modify ({ · with wait := 0 })
+      sh := { sh with st }
+      for _ in [0:40] do
+        IO.sleep 2
+        sh ← run.step sh
+        discard <| run.assert sh .step "an edit handed over and finished between two polls"
+      run.hk.onQuit
+      return (← run.bad.get, sh.st.tabCheck? 0)
+    finally Ideil.Project.Trust.override.set old
+
+/-- `forcedFastOp`: the tab shows the error of the new text, and at no step a positive mark. -/
+def forcedFast (check : Check) : IO Unit := do
+  let (bad, mark) ← forcedFastOp
+  check "verdict oracle: forced order, an edit handed over and finished between two reads of the \
+      status: no positive mark with the diagnostics of the text before, and the error is shown"
+    (bad.isEmpty && (mark matches some (.errors _ _))) s!"{repr mark} {bad.toList.take 2}"
+
 /-! ## The loop's look at the disk -/
 
 /-- A tab of `f` as the engine's reports leave a file that was re-checked and accepted. -/
@@ -723,6 +798,7 @@ def run (check : Check) : IO Unit := do
   sites check
   diskUnits check
   forced check
+  forcedFast check
   planted check
   -- the version tag moves with the text, in the one function
   let d : EditorDoc := {}
