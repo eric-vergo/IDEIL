@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Manual.Figures.Legend
 import VersoManual
 import Manual.Meta
 
@@ -188,7 +189,7 @@ is a list of the current page; along the bottom the tray shows the theme's seed 
 ladder of surfaces with their contrast against the background. Every change shows at once in the
 preview and in every other tab.
 
-:::shot "theme-editor" "The Color Theme designer: the page's list, the preview, the tray"
+:::annotated IdeilManual.Figures.Shots.themeDesigner
 The theme designer: the current page's values on the left, the preview of the app on the right.
 :::
 

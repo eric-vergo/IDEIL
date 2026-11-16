@@ -123,6 +123,24 @@ where
   max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--ideil-border);
   box-shadow: 0 4px 18px rgb(0 0 0 / 0.18);
 }
+/* PILean's figures: a screenshot under its callouts looks as a plain screenshot does; the legend
+under it numbers its items with discs like the callouts' (Manual.Figures.Legend). */
+.pilean-backdrop-img, .pilean-figure-stack .pilean-figure-over .pilean-figure-img {
+  border-radius: 10px;
+}
+.pilean-backdrop-img { border: 1px solid var(--ideil-border); box-sizing: border-box; }
+.pilean-figure-stack { width: 100%; }
+.ideil-legend ol {
+  counter-reset: legend; list-style: none; padding-left: 0; margin: 0.4rem 0 1.4rem;
+}
+.ideil-legend li {
+  counter-increment: legend; position: relative; padding-left: 2.1em; margin: 0.25rem 0;
+}
+.ideil-legend li::before {
+  content: counter(legend); position: absolute; left: 0; top: 0.05em; width: 1.5em; height: 1.5em;
+  border-radius: 50%; background: var(--ideil-gold); color: #1d1a12; font-weight: 700;
+  font-size: 0.85em; line-height: 1.5em; text-align: center;
+}
 .ideil-shot figcaption { margin-top: 0.5rem; font-size: 0.9em; color: var(--ideil-muted); }
 .ideil-shot figcaption > p { margin: 0; }
 .ideil-shot-dark { display: none; }

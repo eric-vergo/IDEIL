@@ -14,7 +14,8 @@
 #      IdeilArt/ (the logo's sources), IDEiL's Lean sources
 #      (*.lean under Ideil/ IdeilGui/ and the root), whose docstrings the API reference shows and
 #      whose code the excerpts quote, and what the checked roles read (docs/FEATURES.md,
-#      docs/PURITY.md, the C and Objective-C sources, the list of tracked paths); shasum of the
+#      docs/PURITY.md, the C and Objective-C sources, the list of tracked paths, and what the
+#      figures are drawn from: scripts/layers.txt and scripts/spawn-check.py); shasum of the
 #      sorted (path, content hash) list and the hash of the tracked paths;
 #   2. when manual/_out/.fingerprint holds that value and the site is there, says "fresh" and stops
 #      (unless --force);
@@ -111,6 +112,8 @@ fingerprint() {
     ls ./*.lean | sed 's|^\./||'
     # what the checked roles read: the registries ({env}, {cfun}), the C sources ({cfun}'s lines)
     printf '%s\n' docs/FEATURES.md docs/PURITY.md
+    # what the figures are drawn from (manual/Manual/Figures/Data.lean)
+    printf '%s\n' scripts/layers.txt scripts/spawn-check.py
     find c mac -name '*.[cmh]'
   } | LC_ALL=C sort -u | while read -r f; do printf '%s %s\n' "$(shasum -a 256 "$f" | cut -d' ' -f1)" "$f"; done
     git ls-files | shasum -a 256 | cut -d' ' -f1   # the tracked paths {file} accepts
@@ -135,19 +138,28 @@ hl_stamp() {
   find "$hl" -name '*.json' | LC_ALL=C sort | xargs shasum -a 256 2>/dev/null | shasum -a 256 | cut -d' ' -f1
 }
 # checking_pages: the manual's pages that use a checked role or quote code ({file}, {env}, {cfun},
-# {declSource …}, {declSig …}), as Lean files
+# {declSource …}, {declSig …}), and the figure modules that read files, as Lean files
 checking_pages() {
   grep -rlE '(^|[^`])\{(file|env|cfun|declSource|declSig)[ }]' manual/Manual manual/Manual.lean \
     --include='*.lean' 2>/dev/null | grep -v '^manual/Manual/Meta/' || true
+  # the figure modules whose terms read files (manual/Manual/Figures/Data.lean)
+  grep -rlE '(module_imports|layer_table|spawn_sites|shot_targets)%' manual/Manual/Figures \
+    --include='*.lean' 2>/dev/null | grep -v '^manual/Manual/Figures/Data.lean' || true
 }
-# checks_stamp: a hash of what the checked roles read besides the pages themselves: the highlighted
-# JSONs, the two registries, the tracked paths and the C sources
+# checks_stamp: a hash of what the checked roles and the figures read besides the pages
+# themselves: the highlighted JSONs, the two registries, the tracked paths, the C sources, the
+# layer table, the start sites, the shots' targets and the executables' roots
 checks_stamp() {
   {
     hl_stamp
     cat docs/FEATURES.md docs/PURITY.md
     git ls-files
     find c mac -name '*.[cmh]' | LC_ALL=C sort | xargs cat
+    # what the figures read: the layer table, the start sites, the shots' targets, the headers of
+    # the modules the manual cannot import
+    cat scripts/layers.txt scripts/spawn-check.py Main.lean ProductMain.lean EngineMain.lean \
+      IdeilGui/Main.lean IdeilGui/ProductMain.lean
+    find manual/static/shots -name '*.targets.txt' | LC_ALL=C sort | xargs cat
   } | shasum -a 256 | cut -d' ' -f1
 }
 # highlight: builds the highlighted JSON of every module of hl_modules (dropping the JSON of a
@@ -256,7 +268,7 @@ fi
 
 echo "== checks ($site)"
 fail=0
-for f in index.html User-Guide/index.html User-Guide/Getting-Started/index.html Architecture/index.html \
+for f in -verso-data/pilean-figures/manifest.json Figures/index.html index.html User-Guide/index.html User-Guide/Getting-Started/index.html Architecture/index.html \
          API-Reference/index.html Non-Lean-Surface/index.html -verso-data/ideil-logo.png -verso-data/marked.min.js \
          theme-toggle.js book.css Licences/index.html licenses/README.md licenses/IDEiL-Apache-2.0.txt; do
   [ -s "$site/$f" ] || { echo "   FAIL: $f missing"; fail=1; }

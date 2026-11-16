@@ -6,6 +6,8 @@ import VersoManual
 import Manual.Meta
 import Ideil.Core.Buffer
 import Ideil.Project.OwnSource
+import IdeilGui.Raylib
+import Ideil.Rt.Permit
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
@@ -125,6 +127,70 @@ or lowers its counts (`--update`, which never raises one); a chapter that is not
 reported and not gated, so an addition to such a chapter never fails the gate. `--list` prints
 each countable span with its place.
 
+# Figures
+%%%
+tag := "arch-docs-figures"
+%%%
+
+Every picture of the manual other than the screenshots themselves is a Lean value drawn by PILean
+(the owner's image library, pinned like LeAnTeX) when the manual is generated: the architecture
+diagrams, the figures of the proved properties, and the callouts over the user guide's
+screenshots. Each is a declaration with the attribute `@[figure]` in
+{file}`manual/Manual/Figures/`; its look (colours for each theme, the manual's type faces, sizes) is
+set in one place, {file}`manual/Manual/Figures/Style.lean`, from the manual's own colour tokens and
+the brand's teal, navy and gold (`IdeilArt.Brand`).
+
+: The block
+
+  PILean's adapter for Verso's Manual genre (the package `pilean-verso-manual` in PILean's
+  `verso/manual`) gives the block: at elaboration it checks that the declaration has `@[figure]`,
+  that there is a text alternative and, with `proves`, that the theorem is proved on the standard
+  axioms and states something about the figure's own values; on the page it shows the light and
+  the dark picture by the page's theme (stylesheet only, no script), a numbered caption, the
+  declaration with its file and line (a link that IDEiL's web tab opens read-only, like the API
+  reference's source locations; the figure modules ship with the app's source), the fingerprint,
+  and "Proved by" when given. `:::drawn` puts a diagram on a page and `:::annotated` a screenshot
+  with its callouts and legend (`Manual.Figures.Legend`); the *Figures* page lists every figure with
+  its files.
+
+: The generator
+
+  {file}`manual/Main.lean` runs Verso's generator inside `PILeanVerso.Manual.withFigures`, which
+  renders the figures the document uses, writes them below `-verso-data/pilean-figures/` with a
+  manifest (two builds write the same bytes, so the bundle's provenance hashes stay put), refuses
+  an SVG that is not inert (no script, nothing loaded), and checks the folder after the site is
+  written.
+
+: Drawn from the code
+
+  A diagram reads the structure it shows when its module is elaborated
+  (`Manual.Figures.Data`): the layer graph the real imports between IDEiL's modules and the layer
+  table {file}`scripts/layers.txt`; the process picture the starts behind a permit (the callers of
+  {name}`Ideil.Rt.Permit.spawn` and {name}`Ideil.Rt.Permit.run`) and the table of the other
+  starts in {file}`scripts/spawn-check.py`; the trust picture and the states of a tab's mark call
+  the functions and enumerate the constructors they show. Each has a check that stops the build when
+  the drawing and the code disagree (a module without a layer or importing above it, a start site
+  the picture does not place, a callout whose target a shot no longer has). Lake tracks only a
+  module's source and imports, so {file}`scripts/docs-build.sh` elaborates the figure modules
+  again when one of the files they read changes.
+
+: Proved properties
+
+  A figure of the chapter *Proved Properties* draws a concrete instance by calling the function a
+  theorem is about, and comes with a theorem of its own module (`<figure>_spec`) that applies the
+  proofs package's theorem to exactly the values it draws; the block links that theorem.
+
+: Screenshots
+
+  The scripted app writes the named targets of each shot's frame beside it
+  ({name}`IdeilGui.Raylib.writeShotTargets`, kept by {file}`scripts/docs-shots.sh` as
+  `manual/static/shots/<name>-<theme>.targets.txt`); a `Shot` places its callouts, outlines and
+  veil from those rectangles, so a layout change moves the callouts with the next shots.
+
+`lake exe ideil-figures-sheet OUT.png`, run in the manual's package
+({file}`manual/FiguresSheet.lean`), draws every figure on one contact sheet for review, the
+screenshots composed with their callouts in pixels.
+
 # Testing
 %%%
 tag := "arch-docs-testing"
@@ -145,4 +211,6 @@ tag := "arch-docs-modules"
 The manual's own modules are not part of IDEiL and have no API pages; their module docstrings
 explain them: `Manual.Meta` (the markup), `Manual.Meta.Roles` (`{file}`, `{env}`, `{cfun}`),
 `Manual.Meta.Excerpt` (`{declSource}`, `{declSig}`), `Manual.Meta.Checks` (their pure part) and
-`Manual.ApiMeta` (the API reference's blocks).
+`Manual.ApiMeta` (the API reference's blocks), and the figures' modules `Manual.Figures.Style`,
+`Manual.Figures.Pic`, `Manual.Figures.Data`, `Manual.Figures.Arch`, `Manual.Figures.Proofs`,
+`Manual.Figures.Shots` and `Manual.Figures.Legend`.

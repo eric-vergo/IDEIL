@@ -244,4 +244,6 @@ tag := "api-IdeilGui.Raylib-defs"
 
 {apiDecl IdeilGui.Raylib.geometryLine}
 
+{apiDecl IdeilGui.Raylib.writeShotTargets}
+
 {apiDecl IdeilGui.Raylib.driver}

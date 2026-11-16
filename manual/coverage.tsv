@@ -706,5 +706,6 @@ pending	Project TeX macros read as TeX reads them	math-macros
 pending	Restricted mode on a hostile project	guide-hostile-projects
 pending	Verify This Build names the groups it could not check	verify-this-build
 pending	The Comparator's match needs a Challenge without errors	comparator
+pending	Figures in the manual drawn by PILean	arch-docs-figures
 pending	A tab's check mark is a statement of a running engine	marks
 pending	Workspace trust is held by a type	guide-hostile-projects

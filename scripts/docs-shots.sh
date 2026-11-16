@@ -17,7 +17,15 @@
 # files with Go to File); IDEIL_GUI_SCALE=2 (gui-drive.sh's default) makes 2× pictures. Every
 # `shot x.png` of the script becomes manual/static/shots/x-dark.png and x-light.png, scaled to at
 # most 1600 pixels wide (`sips`), so the manual's `:::shot "x"` shows the one that matches the
-# page's theme.
+# page's theme, and the shot's named targets (IdeilGui.Raylib.writeShotTargets) become
+# x-dark.targets.txt and x-light.targets.txt beside them: the annotated figures of the manual
+# (manual/Manual/Figures/Shots.lean) place their callouts from these.
+#
+# A script may ask for more environment with header lines `# docs-env: K=V K=V` (values without
+# spaces; every such line is taken, before the script's first step). Two names expand per run:
+# `@EMPTY@` is an empty file made in the run's folder (IDEIL_TRUST=@EMPTY@ runs the folder
+# untrusted: the trust prompt and restricted mode), `@RUN@` is the run's own folder (a scratch
+# place for IDEIL_LIBRARY=@RUN@/library). The variables follow the common ones, so they win.
 #
 # docs_blueprint needs a project with a built Verso blueprint: DOCS_SHOTS_BLUEPRINT=<dir> (an APFS
 # clone is made under /tmp and removed afterwards); without it that script is skipped.
@@ -52,7 +60,10 @@ cd "$root" || exit 2
 [ -d /tmp/ideil-gui.lock ] || { echo "docs-shots: hold the GUI lock first (mkdir /tmp/ideil-gui.lock)"; exit 2; }
 dest=manual/static/shots
 mkdir -p "$dest"
-tmp="$(cd "$(mktemp -d /tmp/ideil-docs-shots.XXXXXX)" && pwd -P)"  # /private/tmp: the path IDEiL resolves
+# one fixed work folder (the GUI lock admits one run at a time), so the paths a shot shows (the trust
+# prompt's file, the Library's folder) are the same in every regeneration; /private/tmp: the path IDEiL
+# resolves
+rm -rf /tmp/ideil-docs-shots; mkdir -p /tmp/ideil-docs-shots; tmp="$(cd /tmp/ideil-docs-shots && pwd -P)"
 watched=0; total=$(( ${#names[@]} * 2 )); k=0  # round 6 W1: the owner's watch toggle
 if [ -n "$(bash scripts/watch.sh want docs-shots)" ]; then
   if bash scripts/watch.sh claim docs-shots $$; then watched=1; echo "watch: watched docs-shots on this display ($(basename "$root"))"; fi
@@ -66,7 +77,8 @@ for n in "${names[@]}"; do
     # the workspace (its name shows in the window) and gui-drive.sh's own work folder (its log)
     proj="$tmp/$n-$theme/odd-sums"; work="$tmp/$n-$theme/drive"; out="$tmp/$n-$theme/out"
     mkdir -p "$work" "$out"
-    envs="IDEIL_CHROME=on IDEIL_MATH_PREVIEW=on"
+    # the status bar hidden, as the app starts (the suites' default shows it)
+    envs="IDEIL_CHROME=on IDEIL_MATH_PREVIEW=on IDEIL_STATUS_BAR=off"
     # light: VS Code's current light theme, Light 2026, chosen from the View menu as the first
     # step after the script's first line (its `resize`)
     run="$script"
@@ -76,6 +88,11 @@ for n in "${names[@]}"; do
         printf 'menu View Light 2026 Theme\nwait 500\n'
         tail -n +"$(( $(grep -n -m1 '^resize' "$script" | cut -d: -f1) + 1 ))" "$script"; } >"$run"
     fi
+    # the script's own `# docs-env:` lines (see the header)
+    mkdir -p "$tmp/$n-$theme"; : >"$tmp/$n-$theme/empty"
+    extra="$(sed -n 's/^# docs-env: *//p' "$script" | tr '\n' ' ' \
+      | sed -e "s|@EMPTY@|$tmp/$n-$theme/empty|g" -e "s|@RUN@|$tmp/$n-$theme|g")"
+    [ -n "$extra" ] && envs="$envs $extra"
     if [ "$n" = blueprint ]; then
       if [ -z "${DOCS_SHOTS_BLUEPRINT:-}" ]; then echo "docs-shots: docs_blueprint SKIP (DOCS_SHOTS_BLUEPRINT not set)"; continue 2; fi
       proj="$tmp/$n-$theme/$(basename "$DOCS_SHOTS_BLUEPRINT")"
@@ -98,6 +115,9 @@ for n in "${names[@]}"; do
       [ -e "$png" ] || continue
       b="$(basename "$png" .png)"
       sips -Z 1600 "$png" --out "$dest/$b-$theme.png" >/dev/null 2>&1 || cp "$png" "$dest/$b-$theme.png"
+      # the named targets of the shot's frame (points, `#window w h` first), for the annotated figures
+      if [ -s "$out/$b.targets.txt" ]; then cp "$out/$b.targets.txt" "$dest/$b-$theme.targets.txt"
+      else rm -f "$dest/$b-$theme.targets.txt"; fi
       made=$((made + 1))
     done
   done

@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Manual.Figures.Legend
 import VersoManual
 import Manual.Meta
 
@@ -146,7 +147,7 @@ the docstring rendered as Markdown, with a {menu}[Go to Definition] link at the 
 long hover
 scrolls with the wheel; any key, edit or click closes it.
 
-:::shot "hover" "The hover of oddSum: its type, its docstring and a Go to Definition link"
+:::annotated IdeilManual.Figures.Shots.hover
 The hover of a definition: its signature, its docstring, and a link to its definition.
 :::
 
@@ -204,7 +205,7 @@ matches. Each row shows the kind of the name; the selected one shows its type be
 inserts the one clicked, {kbd}[Esc] closes the list. {kbd}[Ctrl-Space] stays {kbd}[Ctrl] on a
 Mac, as in VS Code, because {kbd}[Cmd-Space] belongs to Spotlight.
 
-:::shot "completion" "The completion list after Nat.su, with the type of the selected name"
+:::annotated IdeilManual.Figures.Shots.completion
 Completion after `Nat.su`: Lean's candidates, the selected one's type at the right.
 :::
 
@@ -370,6 +371,10 @@ tag := "library"
 their authors ("Lean books (community)"), each with its authors, its licence as its own files
 state it, where it comes from, its size and what IDEiL has of it. Nothing is downloaded until you
 ask.
+
+:::annotated IdeilManual.Figures.Shots.library
+The Library page.
+:::
 
 - *Mathematics in Lean* can be downloaded: *Get* shows its licence, the source and revision, the
   size and the folder it goes into, and downloads only after *Accept and Get* (*Cancel* is selected,

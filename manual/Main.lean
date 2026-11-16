@@ -6,6 +6,7 @@ import VersoManual
 import Verso.Code.Highlighted.WebAssets
 import Manual
 import Manual.Style
+import PILeanVersoManual
 
 /-!
 # `ideil-manual`: build the IDEiL manual
@@ -38,6 +39,12 @@ configuration:
   `<meta name="ideil-source-url">` tag and a small script turns each source location into a link
   `<url>/<path>#L<line>` when the page is not shown by IDEiL; the table of contents gets a
   "Source Code" link. Set to the empty string, a source location outside IDEiL is plain text;
+* the figures: every `:::figure` and `:::annotated` block's picture is drawn by PILean when the
+  manual is generated (`PILeanVerso.Manual.withFigures` around `manualMain`, with the table of
+  every `@[figure]` declaration the manual imports, `site_figures%`), written below
+  `-verso-data/pilean-figures/` with its manifest, and checked after the site is written; a
+  figure's source line links its declaration's file like the API reference's source locations
+  (`figureDeclStyle`);
 * the footer's "Source" and "Issues" links, which point into the same repository
   (`repositoryUrl`). The repository is private: the links open for people with access to it, and
   the footer says so.
@@ -107,9 +114,26 @@ def config (logo : ByteArray) (sourceUrl? : Option String) : RenderConfig :=
     sectionTocDepth := some 2
     rootTocDepth := some 1 }
 
+/-- A module's file as a path of the repository: the manual's modules are in `manual/`, the
+proofs' in `proofs/`, IDEiL's at the root. -/
+def repoPath (module file : String) : String :=
+  if module.startsWith "Manual." || module == "Manual" then "manual/" ++ file
+  else if module.startsWith "IdeilProofs" then "proofs/" ++ file
+  else file
+
+/-- How the figures' source lines show a declaration: its name as code, and its file and line as
+the API reference shows a source location (`IdeilManual.srcLinkHtml`: in IDEiL a link that opens
+the file read-only, elsewhere a link into the repository). -/
+def figureDeclStyle : PILeanVerso.DeclStyle where
+  decl n := .tag "code" #[("class", "pilean-decl")] (.text true n)
+  place r _ :=
+    let path := repoPath r.module r.file
+    IdeilManual.srcLinkHtml path r.line (.text true s!"{path}:{r.line}")
+
 def main (args : List String) : IO UInt32 := do
   let logo ← IO.FS.readBinFile (← logoPath)
   let url? := match ← IO.getEnv "IDEIL_MANUAL_SOURCE_URL" with
     | none => some defaultSourceUrl
     | some u => if u.isEmpty then none else some u
-  manualMain (%doc Manual) (options := args) (config := config logo url?)
+  PILeanVerso.Manual.withFigures (%doc Manual) site_figures% args (declStyle := figureDeclStyle)
+    fun args => manualMain (%doc Manual) (options := args) (config := config logo url?)
