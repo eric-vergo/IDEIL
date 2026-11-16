@@ -65,6 +65,17 @@ real screens; documents), each checked by the runs below, without a second gate.
 | The terminal tests of the project's settings on the build before the fix | the four slow-lookup cases pass there (the editor could not meet R8-ACC-01); the options case fails there (`check: con-leche ✓ 33`) |
 | The site flows at the new pin | PASS (in the gate) |
 
+## The re-check by an agent that wrote none of it
+
+A Sonnet reviewer ran its own slow-lookup and lost-options projects against the engine program before and
+after the fix (as claimed), the new terminal tests, the three stub units, the tools' self-tests, and compared
+the report's figures with the evidence files (they match). It found one gap: while Lake's own answer was
+pending the gutter could keep its dash, and nothing tested that state. Fixed after the gate: such a file is
+reported as found without the project's settings (no dash either), with a case in the verdict oracle; then
+run again: the terminal suite (354 OK), the unit suite, the oracle, tab-state and digest units, the engine
+lookup lane, the build with warnings as errors and the static and documentation checks. Not run again after
+that change: the GUI suites and the manual build (its text changed in three sentences).
+
 ## Not run or not verified
 
 - The full acceptance (all 25 rows) on the tree with these changes; the independent final check against the
