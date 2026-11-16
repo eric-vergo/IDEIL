@@ -766,7 +766,7 @@ file := "Build-bundle-and-gate-scripts"
   modifier type \<text\> -\> the text as Unicode key events (no System Events) Coordinates are
   screen points. Licence: Apache-2.0. Defines `env`, `sleepMs`, `refuse`, `allWindows`, `frames`,
   `guardFront`, `guardPt`, `emit`, `post`, `displaySig`, `postDrag`, `passive`, `guardTop`,
-  `release`, `speedFn`, `edgeDrag`, `scroll`, `keyEv`, `chordOk`, `run`, `main`.
+  `release`, `speedFn`, `edgeDrag`, `scroll`, `keyEv`, `chordOk`, `run`, `main`, `screenRects`.
 
 : `scripts/mac-drive.sh` (code)
 
@@ -775,7 +775,7 @@ file := "Build-bundle-and-gate-scripts"
   work with any build of it, installed or not. Licence: Apache-2.0. Defines `die`, `build_path`,
   `jxa`, `ev`, `ideil_pid`, `need_pid`, `window`, `geometry_file`, `targets_file`,
   `content_origin`, `target`, `cell_tiles`, `cell`, `keycode`, `lettercode`, `shiftcode`, `key`,
-  `under_lock`, `zone_point`, `edgedrag`, `edge_target`.
+  `under_lock`, `zone_point`, `edgedrag`, `edge_target`, `screens`, `on_a_screen`.
 
 : `scripts/mac-menu-check.sh` (code)
 
@@ -1518,7 +1518,7 @@ file := "Test-suites-and-harness"
   Recorded real resize drags of IDEiL's window, for the resize-flicker measurement
   (`tests/gui/flicker_measure.py`). Why not Lean: Shell, not Lean: it launches the built app and
   drives and records it from outside. Licence: Apache-2.0. Defines `cleanup`, `drive`, `rested`,
-  `menu_item`.
+  `menu_item`, `place`.
 
 : `tests/gui/flicker_check.sh` (code)
 
@@ -1635,7 +1635,8 @@ file := "Test-suites-and-harness"
   app exits 3 with the step and the value it saw when one fails), so this runner only prepares the
   files, runs `scripts/gui-drive.sh` and reports. Why not Lean: Shell, not Lean: it is the suite
   runner that prepares fixture projects and runs the built app from outside through gui-drive.sh.
-  Licence: Apache-2.0. Defines `run`, `bpproj`, `bpenv`, `books_page`, `books_refused`.
+  Licence: Apache-2.0. Defines `run`, `bpproj`, `bpenv`, `books_page`, `books_refused`,
+  `known_flow`, `stop_b1`.
 
 : `tests/gui/nodeview_flow.py` (code)
 
@@ -1901,6 +1902,19 @@ file := "Test-suites-and-harness"
   Why not Lean: Python because the tests drive the real `ideil` binary through a pseudo-terminal
   from outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
   equivalent in this repository. Licence: Apache-2.0. Defines `make_project`, `TrustAtRestartTest`.
+
+: `tests/pty/test_project_settings.py` (code)
+
+  Terminal tests that a file is shown as checked only when it was checked with the options its
+  project sets: in a project with `autoImplicit = false` whose import was edited and not rebuilt,
+  the tab, the gutter and the status items show no dash and no tick, and Lean's error is back after
+  the import is built and the engine restarted; a project whose every Lake run takes over a second
+  is looked up to the end in a trusted folder (both engines) and in one trusted while the editor
+  runs; trust taken back during the lookup ends Lake, claims no timeout and starts no engine. Why
+  not Lean: Python because the tests drive the real `ideil` binary through a pseudo-terminal from
+  outside the process under test (and run the toolchain's `lake` beside it), and Python's
+  `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository. Licence: Apache-2.0.
+  Defines `write`, `lake`, `make_slow`, `ProjectSettingsTest`.
 
 : `tests/pty/test_verdict_currency.py` (code)
 

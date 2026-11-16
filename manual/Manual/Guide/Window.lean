@@ -217,14 +217,16 @@ While the bar is hidden, nothing it showed is lost:
   when its text changed after its last check while it was not shown (Replace in Files, a reload
   from disk; it is checked when you show it), a question mark (`?`) when its last check is no
   longer confirmed (an import was built again, its engine does not answer, or no engine is kept
-  for it while its tab is hidden; it is checked again when you show it), and a lock on a
+  for it while its tab is hidden; it is checked again when you show it), the same question mark
+  (`L?` in the terminal UI) when the file was checked without the project's settings because Lake
+  gave no answer for it (its hover says why), and a lock on a
   read-only file. The double tick is the only tick. Each tab says what
   the engine reported of that file and of its text as it is now: `✓✓` only for a check of its
   current text, never for another file's or an earlier version's, and never for something the bar
   would have qualified. Resting the pointer on the tab shows the
   state in words with the engine, kernel and checker items and the engine's workers and their
   memory. In the terminal UI the tab bar shows the same marks (`⊗2`, `K✗`, `⚠1`, `K⟳`, `K-`, `–`,
-  `✓✓`, `⟳`, `Δ`, `?`, `✗`, `⊘`, `RO`), and with one file the message line shows the mark beside the
+  `✓✓`, `⟳`, `Δ`, `?`, `L?`, `✗`, `⊘`, `RO`), and with one file the message line shows the mark beside the
   {kbd}[F1] hint.
 * Messages appear as notifications at the lower right (on the message line in the terminal UI). A
   build says when it starts and ends; a search in files that ends while its results are not shown

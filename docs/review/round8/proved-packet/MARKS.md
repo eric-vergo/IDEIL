@@ -38,6 +38,14 @@ handed the engine (`EngineUpdate.gen`). `Ideil/UI/EngineBridge/Poll.lean` (the s
 - `stopped` ⇔ an engine error, or the engine says stopped. A dead worker is restarted once automatically;
   the restart is armed again only after a stated finish, so a worker that dies every time is restarted once
   and then stays stopped (`loc.armed`).
+- `noProject why` ⇔ the conditions of `ready` hold, and **the setup is not confirmed as the file's own**:
+  Lake gave no answer for the file (`ProjectInfo.warning?`: an import not built, `lake setup-file` failed, took
+  longer than its 30 s limit, was stopped because trust was taken back, printed bad output, a dependency
+  missing), or the file's own answer is still to come for an engine that started from the project record with
+  another file's options (`ProjectInfo.check?`, `awaitingLakeWhy`). The engine then elaborated without the
+  options the project sets, so its finished check is never reported as `ready` (read before the report in the
+  same poll: no poll states `ready` first). A late answer that is a warning turns a `ready` already reported
+  into `noProject` at the next poll.
 - `unconfirmed why` (a hidden tab only) ⇔ its kept engine answered that an import changed, or (after a build)
   that it cannot say, or no engine is kept for it any more (`unconfirmedWhy`, `takeInputs`).
 - For the shown tab a changed import restarts its engine at once with the message "Checking again: P.A was
@@ -56,6 +64,7 @@ hover text (`TabCheck.describe`).
 | T3 | `⊘` / shield | warning | the engine item is `restricted`: the folder is not trusted | "Restricted mode: not checked until the folder is trusted" |
 | T4 | `✗` / circle-slash | error | the engine item is `stopped` | "Not checked: its engine stopped (Lean: Restart Engine)" |
 | T5 | `?` / question | dim | the engine item is `unconfirmed why` | "Not confirmed any more: WHY (it is checked again when its tab is shown)"; WHY is one of "P.A was rebuilt since this file was checked", "the project was built since this file was checked", "its engine has not reported a finished check", "no engine is kept for it while its tab is hidden" |
+| T5b | `L?` / question | dim | the engine item is `noProject why` for this generation and the diagnostics name no error (with errors: T8, the errors found are shown; with another generation or a progress line: T6, T7) | "Not checked with the project's settings: WHY (Lean: Restart Engine asks Lake again)"; WHY is Lake's message ("imports not built: P.A; run build (F7)", "Lake's lookup of this file (lake setup-file) took longer than its 30 s limit", "… was stopped before it answered: REFUSAL", "lake setup-file failed (N): …") or "Lake has not answered for this file yet; it was started with the settings of another file of the project" |
 | T6 | `⟳` / sync | dim | the engine item is `busy`; or `ready` with a progress line still set; or `ready` for another generation **on the active tab** | "Checking… (line N)" or "Checking…" |
 | T7 | `Δ` / diff-modified | dim | `ready` for another generation on a tab that is **not** active (its text changed while hidden: Replace in Files, a reload) | "Changed since its last check: not checked yet (it is checked when its tab is shown)" |
 | T8 | `⊗N` / the count, name in the error colour | error | `ready` for this generation and N > 0 errors | "N errors, M warnings" |
@@ -71,7 +80,11 @@ The hover also lists the engine, kernel and check items and the engine's workers
 (`manual/Manual/Guide/Window.lean`, the status bar section). A press on the tab's mark shows the same
 sentence as a notification.
 
-Tests: `LeanTests/TabCheckStates.lean` (each state and its words), `LeanTests/VerdictCurrency.lean` (reports of
+Tests: `LeanTests/TabCheckStates.lean` (each state and its words; the table of 4,536 combinations with the
+seven engine items), `tests/pty/test_project_settings.py` (the real terminal UI: an import edited and not
+rebuilt in a project with `autoImplicit = false`, a slow lookup in a trusted folder on both engines, a folder
+trusted while the editor runs, trust taken back during the lookup), `tests/engine/run.sh` lane `lookup` (the
+engine program on the command line), `LeanTests/VerdictCurrency.lean` (reports of
 another generation, another document, the bridge's restore), `LeanTests/VerdictOracle.lean` (the property
 below, against ground truth), `LeanTests/StatusBarHidden.lean`, `LeanTests/CheckedWords.lean`,
 `tests/pty/test_verdict_currency.py` (ten end-to-end cases in the terminal UI: a changed import, a dead
@@ -79,8 +92,9 @@ worker, a worker that stops again, an unsaved forgery, the re-check off, the ker
 on disk while hidden, while shown, deleted or replaced, and by a `git checkout` of several open files).
 
 **The property the tests aim at** (`LeanTests/VerdictOracle.lean` module docstring): the dash and the double tick
-on a tab each imply that a running engine finished exactly the text the tab holds, against the inputs that are
-current, and found it clean; the double tick implies also that the independent check accepted exactly that text
+on a tab, and the double tick in the gutter of the shown tab, each imply that a running engine finished exactly
+the text the tab holds, against the inputs that are current and with the settings its project gives the file
+(the stand-in's `noSetup`, the operation `nosetup`, the case `noSettings`), and found it clean; the double tick implies also that the independent check accepted exactly that text
 and those inputs, that the buffer is saved, and (once the loop had its two seconds to look) that the file on
 disk holds exactly that text. The oracle runs the real application loop and the real bridge,
 with **stand-in engines** that keep the ground truth; it does not exercise the real engines' production of
@@ -105,7 +119,10 @@ the re-check **of the current operation epoch only** (`Ideil/UI/EngineBridge/Ker
 | `–` / dash | **dim** | "goals accomplished", no second checker's acceptance | "no errors reported by Lean's elaborator; not checked by a second checker" |
 | (none) | | no message and no second checker | |
 
-Further rules: a declaration whose lines no longer match the lines the statuses were computed for has no mark
+Further rules: **the tick is shown only while the document's engine item is `ready` for the text's current
+generation** (`declMark`): not while the engine checks again after a restart (an import built again restarts
+it), is stopped or no longer confirmed; and for a file whose engine item is `noProject` neither the tick nor
+the dash is shown (errors, `sorry` and warnings stay). A declaration whose lines no longer match the lines the statuses were computed for has no mark
 (`declAt`); a declaration reaching below the first edited line has no mark until the next statuses
 (`EditorDoc.declFresh`). On the external engine there are no gutter marks (the manual's engine table,
 `manual/Manual/Guide/Lean.lean` "Engines and Toolchains").
@@ -123,8 +140,10 @@ every width.
 | | `⟳`, `⟳ L42` | busy, with the 1-based progress line | `progressTagOf` |
 | | `✗`, ` stopped`, ` stale` | an engine error or stopped; ` stale` while a replaced worker's old diagnostics are shown | |
 | | `○ (…)` | the engine is still being created or its worker never answered (the reason in brackets) | `supervisedStalled`, `lookupWaitNote`, `Supervised.noAnswerNote` |
+| | ` [no project settings]`, ` [awaiting Lake]` after the mark, the item in the warning slot | the engine item is `noProject` (above): Lake gave no answer, or its own answer for the file is still to come | `Poll.lean` `noProjectTag`, `awaitingLakeTag`; `StatusBar.lean` `statusItemSlot?` |
 | Kernel | `kernel: cpp`, `kernel: NONE`, `kernel: lean4lean ⟳`, `kernel: lean4lean ✓ N`, `kernel: lean4lean ✗ N`, `kernel: cpp (v4.34.1)` (external) | the route and, for lean4lean, its last verdict | `Ops.lean` `initialKernelLabel`; `Ideil/Engine/External/Limits.lean` `kernelLabel` |
 | Check | `check: -`, `check: off`, `check: pending`, `check: con-leche ✓ N (T ms)`, `check: skipped: the file uses sorry`, `check: declined: …`, `check: rejected: …`, `check: error`, `check: timeout`, `check: n/a (…)` | the re-check's last answer for this document, of the current epoch | `Ideil/Kernel/Verify.lean` `Verdict.label`, `sorryLabel` |
+| | `kernel: - (no project settings)`, `check: - (no project settings)` | shown instead of a label with a `✓` while the engine item is `noProject` | `StatusBar.lean` `withoutTick`, `kernelShown`, `checkShown` |
 | | `check: - (unsaved)`; `✓` replaced by `partial` | shown instead of a `✓` label while the buffer has unsaved changes; while the file has errors | `Ideil/UI/View/StatusBar.lean` `checkShown` |
 
 The bar's check item is the label text; the tab reads the same facts as data with their generation. They
@@ -176,9 +195,12 @@ product's own documents, but some are only in code comments or decision files, a
    reported no errors or warnings, which is true of that buffer. Saved with the re-check on, the tab shows `K✗`
    and no line keeps a mark (`test_unsaved_forgery_gets_the_weaker_mark`,
    `test_checker_off_never_gets_the_stronger_mark`).
-2. **An imported source edited but not rebuilt** changes no mark: Lean itself would still import the old
-   `.olean`, so the mark keeps saying what Lean would say; it changes once the import is built (on purpose:
-   `docs/decisions/WP8-FX-V-verdicts-and-permits.md` §1; the module docstring of `TabCheck.lean`).
+2. **An imported source edited but not rebuilt** changes no mark of a tab that is already checked: Lean
+   itself would still import the old `.olean`, so the mark keeps saying what Lean would say; it changes once
+   the import is built (on purpose: `docs/decisions/WP8-FX-V-verdicts-and-permits.md` §1; the module docstring
+   of `TabCheck.lean`). A file whose engine starts in that state (opened then, or Restart Engine) asks Lake,
+   gets no answer ("imports not built") and is in the state `noProject` above: no dash and no tick
+   (`docs/decisions/FX-ACC8-permits-and-project-settings.md`).
 3. **Imports are identified by modification time and size** of the `.olean` files Lean loaded, not by
    contents. A rebuilt import whose file keeps both is not noticed. The shown tab's engine is asked every
    2 s (`Config.inputsPollMs`), one hidden tab's kept engine per round in turn, every engine when a build IDEiL

@@ -64,6 +64,11 @@ tab; a text changed since its check on a hidden tab is `Δ`. With Lean's own ker
 (`IDEIL_KERNEL=skip`) the mark follows what was checked: `✓✓` once the re-check accepted the
 saved text, `K-` until then.
 
+A finished check of a file Lake gave no answer for (so that its engine ran without the project's
+options) is neither: `L?`, no dash and no tick anywhere
+(`FX-ACC8-permits-and-project-settings.md` §2). The gutter's tick is shown only while the engine
+item is `ready` for the text's current generation.
+
 Default taken, pending the owner's review: the engine item's idle mark is the word `idle`.
 
 ## 2. The trust gate is a type
@@ -111,5 +116,8 @@ asks for a new one before every start anyway).
   taken, pending the owner's review (the alternative: run the drivers in a trusted folder and say
   so in the prompt).
 - **The worker is found beside IDEiL**; the `PATH` fallback is the test build's only.
-- **A Lake lookup ends when trust is taken back**: it asks the trust decision again every quarter
-  of a second and kills its process tree on a refusal.
+- **A Lake lookup ends when trust is taken back**: every quarter of a second it asks its permit
+  whether it still stands (`Permit.stillHeld`: a permit of the trust decision asks the decision
+  again; one of the engine program's own invocation stands while the process runs) and kills its
+  process tree on a refusal, which it reports as that and never as a timeout
+  (`FX-ACC8-permits-and-project-settings.md` §1).

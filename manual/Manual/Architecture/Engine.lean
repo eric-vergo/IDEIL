@@ -259,7 +259,10 @@ What else `setup-file` reports goes to the engine as Lean's file worker uses it.
 lakefile's `leanOptions` for the file's package and library: `autoImplicit`, `warn.sorry`,
 Mathlib's linter set) become the elaboration's options, under `Elab.async` and `Elab.inServer`
 ({name}`Ideil.Engine.Embedded.elabOpts`); a later file starts with the record's options, and a late
-answer with other options restarts its engine. Its `plugins` — the shared libraries of precompiled
+answer with other options restarts its engine. Until that answer arrives, and whenever Lake gives
+no answer for a file, the editor shows what the engine finds as found without the project's
+settings and no positive mark ({name Ideil.UI.EngineRun.noProject}`EngineRun.noProject`); the
+`ideil-engine` program then exits 3 and gives no verdict in its kernel modes. Its `plugins` — the shared libraries of precompiled
 packages, which a Verso blueprint chapter imports fourteen of — are handed to the import, each once
 per process, when the process can load them ({name}`Ideil.Engine.Embedded.hostsPlugins`, in
 {api}`Ideil.Engine.Embedded.Plugins`). A plugin is linked against the toolchain's shared Lean

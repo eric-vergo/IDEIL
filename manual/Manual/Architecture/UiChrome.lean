@@ -122,7 +122,16 @@ and its inputs: the bridge reports {name Ideil.UI.EngineRun.ready}`EngineRun.rea
 engine stated the version finished and confirmed that the build products it imported are the ones
 on disk (asked once before, then every two seconds for the shown document, one kept engine of a
 hidden tab per round, every engine when a build ends; a changed import restarts the shown
-document's engine and makes a hidden one {name Ideil.UI.EngineRun.unconfirmed}`unconfirmed`). There
+document's engine and makes a hidden one {name Ideil.UI.EngineRun.unconfirmed}`unconfirmed`). The
+setup counts like the inputs: when Lake gave no answer for the file
+({name}`Ideil.Project.ProjectInfo.warning?`: an import not built, a lookup that failed, took too
+long or was stopped) or the file's own answer is still to come for an engine started from the
+project record ({name}`Ideil.Project.ProjectInfo.check?`), the engine ran without the options the
+project sets, and its finished check is reported as
+{name Ideil.UI.EngineRun.noProject}`EngineRun.noProject`, never as ready: the tab shows the errors
+found or `L?`, the gutter no dash and no tick ({name}`Ideil.UI.Chrome.declMark`, which shows the
+tick only while the engine item is ready for the text's generation), and the kernel and check
+items no tick ({name}`Ideil.UI.kernelShown`, {name}`Ideil.UI.checkShown`). There
 are two positive states. `passed` needs, besides, a saved buffer and an independent acceptance of
 that same text (the verified re-check, or a lean4lean replay); `elaborated` is the same statement
 with Lean's inline kernel only, drawn dimmed and never in the success colour. A rejection, a

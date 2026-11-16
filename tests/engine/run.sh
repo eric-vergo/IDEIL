@@ -527,7 +527,6 @@ package slowlookup where
 /-- Keeps every Lake run of this project busy for a while. -/
 target slow : Unit := Job.async do
   IO.sleep 1200
-  return ()
 
 @[default_target]
 lean_lib Slow where

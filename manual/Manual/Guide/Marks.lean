@@ -160,6 +160,22 @@ tag := "marks-editor"
   * its last check is no longer confirmed (an import was built again; its engine does not
     answer; no engine is kept for it); it is checked again when the tab is shown
   * that it has a problem
+* * `[no project settings]` after the engine's name, `L?` on a tab (a question mark in the
+    window)
+  * Lake gave no answer for the file (an import is not built, Lake's lookup failed, took longer
+    than its limit or was stopped), so the engine elaborated it without the options the project
+    sets and against the built files it could find. Errors found that way are shown as errors.
+    Nothing else is: no dash and no tick on the tab or beside a declaration, and the kernel and
+    check items read `- (no project settings)` where they would hold a tick. The tab's hover
+    gives Lake's reason. {cmd}[Lean: Restart Engine] asks Lake again; a build IDEiL ran does so
+    by itself
+  * that the file is wrong, or that it is right: with the project's own options Lean may accept
+    what was refused here and refuse what was accepted
+* * `[awaiting Lake]` after the engine's name
+  * the file's engine started at once with the settings Lake gave another file of the project,
+    and Lake's own answer for this file has not arrived yet. Until it does the file has the same
+    state as above: no dash, no tick. When the answer differs the engine starts again with it
+  * that anything is wrong: it lasts as long as one Lake lookup
 * * *Printed statements match* in the Comparator audit
   * the two open files declare the same names with the same printed types, without `sorry` or an
     extra axiom ({ref "comparator"}[The Comparator Audit])

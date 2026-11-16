@@ -293,7 +293,9 @@ Left of a declaration's first line the gutter shows how that declaration stands:
     checked this version. It is not a tick: it reports that nothing bad was reported
 * * `✓✓` (green; a single tick where the gutter is narrow)
   * a second checker (below) accepted it, in this version: a theorem or a definition. It is the
-    only tick
+    only tick, and it is shown only while the engine says it has finished this text: not while
+    the file is checked again (after a restart, or when an import was built again), and never
+    for a file checked without the project's settings
 * * `?`
   * uses `sorry`
 * * `!`
@@ -341,8 +343,18 @@ A project whose dependencies were never built cannot be checked file by file yet
 message names the first import that is not built and how to build it, `imports not built:
 A.B; run build (F7)` when a plain `lake build` builds it, or `imports not built: A.C is outside
 the default target; run lake build A.C` when it does not (a module that nothing in the project's
-default target imports). When a build finishes and the open file had that problem, IDEiL
-restarts its engine so that Lean picks up the new build.
+default target imports). The same message comes when a built import was edited and not built
+again. In that state Lake gives no options for the file, so what the engine finds is found
+without the project's settings (`autoImplicit`, the linters, any option of the lakefile): the
+engine's name is followed by `[no project settings]`, errors are shown, and neither the tab nor a
+declaration nor the kernel and check items show a dash or a tick, whatever a second checker said
+({ref "marks-editor"}[What the Marks Mean]). When a build finishes and the open file had that
+problem, IDEiL restarts its engine so that Lean picks up the new build; {cmd}[Lean: Restart
+Engine] asks Lake again too.
+
+Lake's lookup of a file has a limit of 30 seconds. A lookup that took longer says so, and one
+that was stopped because the folder's trust was taken back while it ran says that instead; the
+file is in the same state in both cases.
 
 :::callout "tip"
 For a project that depends on Mathlib, download Mathlib's build instead of compiling it: run

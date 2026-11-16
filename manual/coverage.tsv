@@ -711,3 +711,4 @@ pending	A tab's check mark is a statement of a running engine	marks
 pending	Workspace trust is held by a type	guide-hostile-projects
 pending	A generated site says *proved* only after a kernel replay	marks-site
 pending	Generated blueprint site's kernel replay while it runs	blueprint-generated-site
+pending	A file is shown as checked only when it was checked with the options its project sets	marks-editor
