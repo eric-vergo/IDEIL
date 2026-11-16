@@ -9,6 +9,8 @@
 //                                   Web View / Blueprint / Documentation, else the smallest other one
 //   frontpid                     -> the frontmost application's pid
 //   display                      -> the displays now, one per line: "x y w h (points) scale hz"
+//   screens                      -> each screen's frame, one "x y w h" line, in pointer coordinates
+//   visible                      -> the main screen's frame without the menu bar and the Dock, likewise
 //   click <x> <y> [right] [n]    -> mouse down/up at screen point (n = click count, default 1)
 //   tap <x> <y> [ms]             -> left down/up `ms` apart (default 8), no motion first
 //   drag <x1> <y1> <x2> <y2>     -> left down at 1, moves in 10 steps, up at 2
@@ -146,6 +148,20 @@ function displaySig() {
     var sc = ss.objectAtIndex(i), f = sc.frame;
     out.push([f.origin.x, f.origin.y, f.size.width, f.size.height, sc.backingScaleFactor,
       sc.respondsToSelector('maximumFramesPerSecond') ? sc.maximumFramesPerSecond : 0].join(' '));
+  }
+  return out.join('\n');
+}
+// screenRects(visible): one "x y w h" line per screen, in the global coordinates pointer events and
+// window frames use (points, the origin at the main screen's top-left corner, y downwards): each
+// screen's whole frame, or with `visible` the main screen's frame without the menu bar and the Dock.
+function screenRects(visible) {
+  var out = [], ss = $.NSScreen.screens;
+  if (ss.count === 0) return '';
+  var mainH = ss.objectAtIndex(0).frame.size.height;
+  for (var i = 0; i < (visible ? 1 : ss.count); i++) {
+    var sc = ss.objectAtIndex(i), f = visible ? sc.visibleFrame : sc.frame;
+    out.push([Math.round(f.origin.x), Math.round(mainH - (f.origin.y + f.size.height)),
+      Math.round(f.size.width), Math.round(f.size.height)].join(' '));
   }
   return out.join('\n');
 }
@@ -360,6 +376,7 @@ function main(argv) {
     return [pick.kCGWindowNumber, wb.X, wb.Y, wb.Width, wb.Height].join(' ');
   }
   if (cmd === 'display') return displaySig();
+  if (cmd === 'screens' || cmd === 'visible') return screenRects(cmd === 'visible');
   if (cmd === 'frontpid') {
     var fa = $.NSWorkspace.sharedWorkspace.frontmostApplication;
     return fa.isNil() ? '0' : String(fa.processIdentifier);

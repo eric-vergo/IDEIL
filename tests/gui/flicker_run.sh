@@ -31,7 +31,9 @@
 # other line); <out>/<scenario>/app.log. FLICKER_REPEAT=n runs every drag n times (named <name>-01
 # ...), the kinds interleaved.
 # The window is placed at FLICKER_AT="x y" (screen points, default 40 40) and sized to FLICKER_SIZE
-# before every drag; the displays (mac-drive.sh display) are kept in <out>/<scenario>/display.txt and
+# before every drag, moved and made smaller when it must be so that it and the edge the drag moves stay
+# inside the visible frame of the display (`place`; `--selftest-place` checks it on made-up displays);
+# the displays (mac-drive.sh display) are kept in <out>/<scenario>/display.txt and
 # read again before every drag: a change stops the scenario, as do wincap's exit 5 (the display changed
 # while it recorded) and edgedrag's own check (it releases the button). FLICKER_SIZE="w h" (points,
 # default 1100 750), FLICKER_ENGINE=on (default off), FLICKER_MODE=window (default display),
@@ -43,7 +45,54 @@
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/crashpad-off.sh"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; root="$(cd "$here/../.." && pwd)"
-[ $# -ge 3 ] || { sed -n '4,40p' "$0"; exit 2; }
+# place <x> <y> <w> <h> <visible "x y w h"> <zone> <offsets csv>: print `x y w h`, the window's frame for
+# one drag: the wanted frame moved, and made smaller when it must be, so that the window and the edge the
+# drag moves, at the drag's farthest waypoint, stay inside the visible frame of the display (4 points in
+# from it). Exit 1 when less than 500 x 350 points would be left.
+place() {
+  python3 -I - "$@" <<'PY'
+import sys
+X, Y, W, H = (int(v) for v in sys.argv[1:5])
+vx, vy, vw, vh = (int(v) for v in sys.argv[5].split())
+zone = sys.argv[6] if sys.argv[6] in ("l", "r", "t", "b", "tl", "tr", "bl", "br") else ""
+offs = [int(v) for v in sys.argv[7].split(",") if v] if len(sys.argv) > 7 else []
+dxs, dys, m = offs[0::2], offs[1::2], 4
+gl = max([0] + [-d for d in dxs]) if "l" in zone else 0
+gr = max([0] + dxs) if "r" in zone else 0
+gt = max([0] + [-d for d in dys]) if "t" in zone else 0
+gb = max([0] + dys) if "b" in zone else 0
+w, h = min(W, vw - 2 * m - gl - gr), min(H, vh - 2 * m - gt - gb)
+if w < 500 or h < 350:
+    sys.exit("flicker-run: the display's visible frame %dx%d is too small for a %s drag by %s" % (vw, vh, zone, sys.argv[7]))
+x = min(max(X, vx + m + gl), vx + vw - m - gr - w)
+y = min(max(Y, vy + m + gt), vy + vh - m - gb - h)
+print(x, y, w, h)
+PY
+}
+# --selftest-place: `place` on a 1080-point display (the bottom-left drag that once started below it),
+# a 1440-point one (the wanted frame kept) and one too small.
+if [ "${1:-}" = --selftest-place ]; then
+  fails=0
+  # want <expected> <args...>: `place <args>` must print <expected>
+  want() { local e="$1" g; shift; g="$(place "$@" 2>&1)"; if [ "$g" = "$e" ]; then echo "  ok: place $* -> $g"; else echo "FAIL: place $* -> $g (want $e)"; fails=$((fails+1)); fi; }
+  want "600 342 1100 750" 600 400 1100 750 "0 31 2560 1315" bl -400,250,0,0
+  want "600 31 1100 750" 600 400 1100 750 "0 25 1920 1010" bl -400,250,0,0
+  want "416 281 1100 750" 600 400 1100 750 "0 25 1920 1010" tr 400,-250,0,0
+  want "600 281 1100 750" 600 400 1100 750 "0 25 1920 1010" tl -400,-250,0,0
+  want "404 281 1100 750" 100 400 1100 750 "0 25 1920 1010" l -400,0,0,0
+  want "40 31 1100 750" 40 40 1100 750 "0 25 1920 1010" br 400,250,0,0
+  want "40 29 1100 742" 40 40 1100 750 "0 25 1920 1000" br 400,250,0,0
+  want "600 281 1100 750" 600 400 1100 750 "0 25 1920 1010" zoom ""
+  # the drag that once started below a 1080-point display: its press (2 points inside the bottom-left
+  # corner) and its farthest waypoint are now on the display's visible frame
+  read -r px py pw ph < <(place 600 400 1100 750 "0 25 1920 1010" bl -400,250,0,0)
+  if [ $((py + ph - 2)) -lt 1035 ] && [ $((py + ph - 2 + 250)) -lt 1035 ] && [ $((px + 2 - 400)) -ge 0 ]; then echo "  ok: the bottom-left press and its waypoint are on the display"
+  else echo "FAIL: the bottom-left press at $((px + 2)) $((py + ph - 2)) or its waypoint is off the display"; fails=$((fails+1)); fi
+  if place 600 400 1100 750 "0 25 1024 600" bl -400,250,0,0 >/dev/null 2>&1; then echo "FAIL: a display too small was accepted"; fails=$((fails+1)); else echo "  ok: a display too small is refused"; fi
+  [ $fails = 0 ] && echo "flicker-run place selftest: PASS" || echo "flicker-run place selftest: FAIL ($fails)"
+  exit $fails
+fi
+[ $# -ge 3 ] || { sed -n '4,43p' "$0"; exit 2; }
 # the binary must be a build, the test bundle's or a /tmp copy (`mac-drive.sh buildpath`), never the
 # owner's dist/ product bundle
 bin="$(bash "$root/scripts/mac-drive.sh" buildpath "$1" 2>&1)" || { echo "flicker-run: $bin" >&2; exit 2; }
@@ -104,7 +153,10 @@ menu_item() {
 }
 for _ in $(seq 1 60); do drive window >/dev/null 2>&1 && break; sleep 0.5; done
 drive window >/dev/null || { echo "flicker-run: no window" >&2; exit 1; }
-read -r X Y <<<"${FLICKER_AT:-40 40}"
+read -r X0 Y0 <<<"${FLICKER_AT:-40 40}"; W0=$W; H0=$H
+vis="$(drive visible)"; [ -n "$vis" ] || { echo "flicker-run: no display" >&2; exit 1; }
+# the wanted frame inside the display's visible frame; every drag places the window again for itself
+read -r X Y W H < <(place "$X0" "$Y0" "$W0" "$H0" "$vis" "" "") || exit 1
 sleep 1.5; drive activate; drive axmove "$X" "$Y"; drive axsize "$W" "$H"; sleep 1
 drive display >"$dir/display.txt"  # the displays at the start; every drag checks them again
 case "$scen" in
@@ -120,6 +172,11 @@ for d in "${drags[@]}"; do
   IFS=: read -r name zone speed offs <<<"$d"
   IFS=, read -r -a o <<<"$offs"
   rec="$dir/$name"; rm -rf "$rec"; mkdir -p "$rec"
+  # this drag's frame: inside the visible frame with room for the edge it moves (`place`)
+  if ! read -r X Y W H < <(place "$X0" "$Y0" "$W0" "$H0" "$vis" "$zone" "$offs" 2>"$rec/place.err"); then
+    cat "$rec/place.err" >&2; res=1; continue
+  fi
+  rm -f "$rec/place.err"
   drive activate; drive axmove "$X" "$Y"; drive axsize "$W" "$H"; sleep 0.8
   if [ "$zone" = zoom ] || [ "$zone" = fullscreen ]; then  # a menu choice, not a drag
     IFS=$'\t' read -r mm mi <<<"$(menu_item "$zone" "$speed")"

@@ -7,6 +7,9 @@
 # (AXMinimized, AXFullScreen, IDEiL's unsaved-changes dialog); then the same buttons pressed through
 # AX (AXPress on the pinned pid's window buttons). Needs the GUI lock held by the caller.
 #   bash tests/gui/mac_lights_check.sh <file.lean>
+# The dialog is found through the named targets (`mac-drive.sh targets`), which the test build writes
+# for an instance started with IDEIL_GUI_INJECT, as this one is.
+# Environment: MAC_LIGHTS_PLANT=clean plants a run without unsaved changes (the dialog checks fail).
 # Exit status: 0 when every check passed, else the number of failed checks; 2 when the helper
 # library cannot be built.
 # Shell, not Lean: it launches the built app and observes it from outside through System Events.
@@ -73,7 +76,9 @@ tap 40; ok "yellow light minimises" "$(until_ax AXMinimized true)" true
 set_ax AXMinimized false >/dev/null; D activate
 tap 63; ok "green light enters full screen" "$(until_ax AXFullScreen true)" true
 ok "back from full screen" "$(set_ax AXFullScreen false)" false
-D activate; D type x; sleep 0.5
+# MAC_LIGHTS_PLANT=clean leaves the file unchanged: no dialog can come, so the two dialog checks
+# and the Discard check must fail (the proof that they look at the dialog).
+D activate; [ "${MAC_LIGHTS_PLANT:-}" = clean ] || D type x; sleep 0.5
 tap 17; ok "red light with unsaved changes: IDEiL's dialog" "$(until_targets '^dialog.button:Discard')" 1
 D key Esc; sleep 0.5
 ok "the dialog's Cancel / Esc keeps the window" "$(kill -0 $pid 2>/dev/null && echo alive)" alive

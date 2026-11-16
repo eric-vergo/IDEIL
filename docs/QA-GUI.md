@@ -589,7 +589,9 @@ The GUI's chrome is drawn in window points between VS Code's floating cards
   900 pt` sizes the window in points;
 - with real input: `scripts/mac-drive.sh targets` lists the names, `target <name>` prints the screen
   point, `clicktarget <name> [n]` clicks it; `cell <col> <row>` maps through the tile that shows the
-  cell (the targets file `$TMPDIR/ideil-gui-targets-<pid>.txt`);
+  cell (the targets file `$TMPDIR/ideil-gui-targets-<pid>.txt`, which only a driven instance of the test
+  build writes: one running a step script, or one started with `IDEIL_GUI_INJECT=<file>`; the product
+  writes none);
 - the reference state for shots and goldens: `bash scripts/v3-shots.sh` (`tests/fixtures/v3review`,
   1440 × 900 points, Dark 2026, engine off, `tests/gui/v3_reference_mouse.txt`).
 

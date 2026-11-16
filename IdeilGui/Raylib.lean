@@ -355,6 +355,10 @@ window in points. -/
 initialize scriptGrid : IO.Ref (Option (Nat × Nat × Nat)) ← IO.mkRef none
 /-- The targets file's last lines (the file is written only when they change). -/
 initialize targetsRef : IO.Ref (Array String) ← IO.mkRef #[]
+
+/-- Whether this instance takes in-process presses from outside (the test build's `guiInject`
+hook); `none` until it is first asked. -/
+initialize drivenRef : IO.Ref (Option Bool) ← IO.mkRef none
 /-- A scripted `resize <cols> <rows>` that came before the first composed frame, when the layout's
 extras are not known yet; applied once they are. -/
 initialize pendingResize : IO.Ref (Option (Nat × Nat)) ← IO.mkRef none
@@ -749,6 +753,14 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
       else if tries < 4 then
         scriptGrid.set (some (c, r, tries + 1))
         resizeCells c r
+  -- an instance driven in-process from outside (the test build's `guiInject` hook: the guarded
+  -- driver's `itap`, `targets`, `target`) has a reader of the named targets as a scripted run
+  -- has; the hook is read once
+  wantsTargets := do
+    if let some d ← drivenRef.get then return d
+    let d := ((← Ideil.Rt.TestHooks.get .guiInject).filter (!·.isEmpty)).isSome
+    drivenRef.set (some d)
+    return d
   setTargets ls := do
     if ls == (← targetsRef.get) then return
     targetsRef.set ls

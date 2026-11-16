@@ -58,6 +58,9 @@
 #   fullshot <png>            screencapture of the whole screen
 #   pid                       the IDEiL process id
 #   display                   the displays now, one per line: "x y w h (points) scale hz"
+#   screens                   each screen's frame, one "x y w h" line, in pointer coordinates (points,
+#                             the origin at the main screen's top-left corner)
+#   visible                   the main screen's frame without the menu bar and the Dock, likewise
 #   buildpath <path>          the real path of an IDEiL binary or bundle a real-display check may run:
 #                             a build (.lake/build/bin of this checkout or a worktree, a worktree's
 #                             dist/), the test bundle (dist/test/) or under /tmp; REFUSED for anything
@@ -283,6 +286,19 @@ zone_point() {
   echo "$x $y"
 }
 
+# screens: each screen's frame as an `x y w h` line in pointer coordinates (mac-drive.js `screens`); in a
+# dry run $IDEIL_DRIVE_DRYSCREENS (frames separated by `;`, default one 1920 x 1080 screen).
+screens() {
+  if [ "${IDEIL_DRIVE_DRYRUN:-}" = 1 ]; then printf '%s\n' "${IDEIL_DRIVE_DRYSCREENS:-0 0 1920 1080}" | tr ';' '\n'
+  else jxa screens; fi
+}
+# on_a_screen <x> <y>: succeed when the point lies on one of the `screens`. A press outside every
+# screen cannot happen: the window server pins the pointer to a screen's edge, and the press lands
+# somewhere else than the caller computed.
+on_a_screen() {
+  screens | awk -v x="$1" -v y="$2" 'NF >= 4 && x >= $1 && x < $1 + $3 && y >= $2 && y < $2 + $4 { f = 1 } END { exit !f }'
+}
+
 ED_RUNNING=0; ED_X=0; ED_Y=0; ED_OUT=""  # edgedrag's state for its EXIT trap
 # edgedrag <zone> <speed> <dx> <dy> [...]: the verb (see the header). The JXA helper does the drag,
 # its own refusals (before posting anything) and the release when the drag stops on the way; this side
@@ -301,6 +317,7 @@ edgedrag() {
     local wl; wl="$(window 2>/dev/null)" || die "REFUSED: no on-screen window for pid $pid"
     read -r id fx fy fw fh <<<"$wl"; fi
   read -r px py < <(zone_point "$z" "${fx%.*}" "${fy%.*}" "${fw%.*}" "${fh%.*}") || die "REFUSED: zone '$z' (l r t b tl tr bl br)"
+  on_a_screen "$px" "$py" || die "REFUSED: the press at $px $py is on no screen (the window's $z zone is off the display: move or shrink the window)"
   [[ "$speed" =~ ^[a-z]*(/?[0-9]+)+$ ]] || die "REFUSED: speed profile '$speed' (N, ramp/A/B, step/A/B, stopgo/V/MS, sine/M/A/HZ, human/SEED/M)"
   local pts=()
   while [ $# -ge 2 ]; do
@@ -331,11 +348,13 @@ edgedrag() {
   [ "$rc" = 0 ] || exit "$rc"
 }
 
-cmd="${1:-}"; [ -n "$cmd" ] || { sed -n '4,61p' "$0"; exit 2; }
+cmd="${1:-}"; [ -n "$cmd" ] || { sed -n '4,64p' "$0"; exit 2; }
 shift
 case "$cmd" in
   pid) need_pid; echo "$pid" ;;
   display) jxa display ;;
+  screens) screens ;;
+  visible) jxa visible ;;
   buildpath) [ $# -eq 1 ] || die "usage: buildpath <path>"; build_path "$1" ;;
   activate)
     # F-3: by pid only (the bundle id is shared with a user-launched /Applications/IDEiL.app)
@@ -450,6 +469,13 @@ case "$cmd" in
     export IDEIL_GUI_LOCK_DIR="$lk/lock"
     IDEIL_GUI_LOCK_TOKEN=other want_no bash "$0" edgedrag br 400 -100 -50
     export IDEIL_GUI_LOCK_TOKEN=selftest
+    echo "== edgedrag: a press off every screen is refused, the same window on a taller screen accepted"
+    IDEIL_DRIVE_DRYFRAME="600 400 1100 750" IDEIL_DRIVE_DRYSCREENS="0 0 1920 1080" \
+      want_no bash "$0" edgedrag bl 1500 -400 250 0 0
+    IDEIL_DRIVE_DRYFRAME="600 400 1100 750" IDEIL_DRIVE_DRYSCREENS="0 0 2560 1440" \
+      want_ok bash "$0" edgedrag bl 1500 -400 250 0 0
+    IDEIL_DRIVE_DRYFRAME="2000 100 800 600" IDEIL_DRIVE_DRYSCREENS="0 0 1920 1080;1920 0 1920 1080" \
+      want_ok bash "$0" edgedrag l 300 -100 0 0 0
     echo "== edgedrag's target guard"
     (unset IDEIL_PID; want_no bash "$0" edgedrag br 400 -100 -50)
     IDEIL_PID=x12 want_no bash "$0" edgedrag br 400 -100 -50

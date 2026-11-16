@@ -14,10 +14,12 @@
 #                                                are there; else print `flicker: SKIPPED (<why>)`, exit 3
 #   bash tests/gui/flicker_check.sh --selftest   the binary guard: no argument, the main checkout's dist/
 #                                                product, an installed app and a home-folder path refused
-#                                                before anything runs; a build and a /tmp copy accepted
+#                                                before anything runs; a build and a /tmp copy accepted;
+#                                                and the window's placement on made-up displays
 # The set: the six drag kinds (right edge, bottom edge, corner; 300 and 1500 points a second) twice with
 # one Lean file and the side bar, once with a split, the panel and the side bar; the left and top edges
-# and the other three corners once each (the window placed at 600 400); Window > Zoom chosen in the menu
+# and the other three corners once each (the window wanted at 600 400 and placed, for each drag, inside
+# the visible frame of the display with room for the edge that moves); Window > Zoom chosen in the menu
 # bar, out and back (AppKit's animated resize); then the control, two
 # drags with IDEIL_GUI_LIVE=swap (live frames swapped as before the fix), of which at least one must be
 # affected, or the instrument is not seeing what it should. Real input: it runs under the GUI lock
@@ -57,6 +59,8 @@ selftest() {
     else echo "FAIL: $p refused"; fails=$((fails+1)); fi
   done
   rm -rf "$t"
+  # the window's placement inside the display's visible frame (flicker_run.sh `place`)
+  bash tests/gui/flicker_run.sh --selftest-place | sed 's/^/  /'; [ "${PIPESTATUS[0]}" = 0 ] || fails=$((fails+1))
   [ $fails = 0 ] && echo "flicker guard selftest: PASS" || { echo "flicker guard selftest: FAIL ($fails)"; return 1; }
 }
 [ "${1:-}" = --selftest ] && { selftest; exit $?; }
