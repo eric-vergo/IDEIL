@@ -134,6 +134,7 @@ Stated as plainly as the rest. Each is also marked where it matters in the other
    tick's hover (`HISTORY.md` J), the kernel-off wording (J2) and the headline's "Lean statement proved" for a
    proof no kernel replayed (J3; `MATRIX.md` rows M10 and M11). Three more since: a site's success colours
    follow the replay (J4), a code block in a file that is never compiled gets no check mark (J5), and a hidden
-   tab no longer keeps the double tick over a file changed on disk (J6).
+   tab no longer keeps the double tick over a file changed on disk (J6). One more after that: a re-check's
+   answer about the text before an Undo could give the text after it the double tick (J7).
 9. Not attempted: a project on another toolchain with a rebuilt import (Q10), a rebuild that keeps modification
    time and size (Q8), two editor groups on one file (Q1).

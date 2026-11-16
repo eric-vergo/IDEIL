@@ -227,7 +227,12 @@ task of its own, and the hooks only record what is wanted and look at what the t
   The calls that change the engine's view of the document (create and open, update, restart) are
   *operations*, at most one in flight, started from `poll` only when the previous one has finished,
   as the engine interface requires ({ref "arch-engine-interface"}[The Interface]). Every operation
-  ends by advancing an *operation epoch*, also when it failed.
+  ends by advancing an *operation epoch*, also when it failed. Every operation is also followed by
+  at least one poll that counts the engine as busy
+  ({name Ideil.UI.EngineBridge.Local.busySeenEpoch?}`Local.busySeenEpoch?`), whatever its status
+  says by then: the end of "busy" is what reads the diagnostics and starts the checks, so a text
+  that was handed over and finished between two reads of the status is never reported as checked
+  with the diagnostics of the text before it.
 
 : Requests, single-flight
 
@@ -235,7 +240,14 @@ task of its own, and the hooks only record what is wanted and look at what the t
   each kind has a busy flag, so at most one of each is in flight, and leaves its answer in a slot
   with the epoch it was asked at. An answer that describes the text by position (tokens, statuses,
   goals, rename edits) is dropped if the epoch moved on — an edit, a restart or a tab switch
-  happened since — so it is never applied to text it was not computed for. Goals are also tagged
+  happened since — so it is never applied to text it was not computed for. An answer that is a
+  verdict on one version of the text (the re-check's, the replay's) needs more, because the epoch
+  moves when an operation ends while the generation every report names
+  ({name Ideil.UI.EngineBridge.Local.sentGen}`Local.sentGen`) moves when it starts: it counts only
+  with the epoch unchanged, no operation in flight, no edit waiting to be sent, and the generation
+  its question started at ({name Ideil.UI.EngineBridge.Local.checkRunGen?}`Local.checkRunGen?`).
+  Otherwise the answer about the text before an Undo, arriving while the text after it is on its
+  way to the engine, would be recorded as a verdict on that text. Goals are also tagged
   with the caret they were asked for. They are asked for and shown on every tick of the loop, not
   only at the engine poll: a caret that moves from rest is asked for in the frame of its move, and
   the answer is drawn in the first frame after it came. A caret that keeps moving (a held arrow key)

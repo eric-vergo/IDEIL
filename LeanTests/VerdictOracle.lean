@@ -52,6 +52,12 @@ the per-tick function both loops share (`afterTick`, the terminal's and the GUI'
 hidden tab whose file changed is "changed since its last check", a shown one is being checked,
 and a tab whose file is gone has unsaved changes.
 
+`forced` and `forcedFast` are two orders of events that the random runs meet only under load,
+made on purpose with the stand-in's holds (`Sim.holdFinish`, `holdAnswer`, `holdUpdate`): a
+re-check's answer about the text before an Undo that arrives while the text after it is on its
+way to the engine, and an edit that is handed over and finished between two reads of the engine's
+status. In neither may the text the tab holds get a positive mark from what was said of another.
+
 `sites` is the static half of the text rule: every place in the UI that assigns a tab's buffer is
 counted per file against a recorded table, so a new one must be classified, and the places that
 change the text go through `EditorDoc.withText`, which moves the version tag.

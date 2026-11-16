@@ -90,13 +90,9 @@ a third whole `qa.sh` after the last one-line fix.
 
 ## Not closed
 
-- **One oracle violation seen once, not reproduced.** In the first `qa.sh` run (four stub shards beside the
-  other stages) `VerdictOracle` reported, at seed 424242: "after undo: tab 0 shows passed but the last
-  re-check was some ("aabdiskU154\n", 6, true) (text "aadiskU154\n")": a double tick on a text whose
-  stand-in engine last re-checked another text. It passed on the stage's retry and in 38 further runs (32 of
-  them sixteen at a time). Not explained: either a race in the bridge between an undo and a re-check's answer
-  or a kept label, or an artifact of the stand-in under a stalled scheduler. The operation mix changed with
-  this batch (two operations added), so earlier runs did not take this path.
+- **One oracle violation seen once in this batch's runs** (seed 424242: "after undo: tab 0 shows passed but
+  the last re-check was some ("aabdiskU154\n", 6, true) (text "aadiskU154\n")") was a defect of the bridge:
+  explained, reproduced and fixed by batch FX-ORACLE (`docs/status/FX-ORACLE.md`, `BUGS.md` R8-FXO-01).
 - A node whose proof rests on a project axiom or on compiled code is counted, and under an accepted replay
   filled green, as "Lean complete", while its mark is `⚠`.
 - A file replaced by one with the same modification time to the nanosecond is not noticed; a reloaded file

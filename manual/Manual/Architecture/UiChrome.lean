@@ -133,8 +133,10 @@ have qualified. The generation moves inside the one function that changes a tab'
 ({name}`Ideil.UI.EditorDoc.withText`). {file}`LeanTests/VerdictOracle.lean` checks the rule
 against stand-in engines that keep the ground truth, through the real loop and bridge. The bridge
 drops a
-re-check answer of an older op epoch and brings back a replay's or re-check's verdict label on a
-return only with the result it names. The bar's error,
+re-check answer of an older op epoch, of another text generation than the one its question started
+at, or one that arrives while an operation is in flight
+({file}`LeanTests/VerdictOracle.lean` `forced`), and brings back a replay's or re-check's verdict
+label on a return only with the result it names. The bar's error,
 warning and prominent item colours ({name}`Ideil.UI.statusItemSlot?`) read the same data. The
 pixel tab draws it after the label in a room every Lean tab reserves
 ({name Ideil.UI.State.pxTabW}`State.pxTabW`, so a tab

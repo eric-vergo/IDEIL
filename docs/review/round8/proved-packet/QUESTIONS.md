@@ -8,9 +8,13 @@ Questions 22 to 24 are about this packet itself.
 
 **Q1.** Find a sequence of user actions after which a tab shows the double tick `✓✓` for text that the second
 checker never saw. Starting points: an engine report is stamped with the generation the bridge *last handed to
-the engine* (`EngineUpdate.gen` = `Local.sentGen`), not with the generation the re-check was run on; what
-prevents a mis-stamp is the operation-epoch filter on the re-check's answer (`Ideil/UI/EngineBridge/Poll.lean`,
-the `checkAnswer` branch; `runOp` in `Ops.lean` moves the epoch when an operation *ends*). Try: an edit and a
+the engine* (`EngineUpdate.gen` = `Local.sentGen`); a re-check's answer is taken as a verdict only when that
+generation is the one recorded when the re-check started (`Local.checkRunGen?`), the operation epoch is
+unchanged and no operation is in flight (`Ideil/UI/EngineBridge/Poll.lean`, the `checkAnswer` branch; `runOp`
+in `Ops.lean` moves the epoch when an operation *ends*, and one sequence that got through the epoch test alone
+is `HISTORY.md` J7). Is there another answer that is matched by the epoch alone and can lead to a positive
+mark (the inputs' answer, `takeInputs`; the declaration statuses merged with the checker's verdict,
+`mergeKernel`, whose ticks the UI keeps for the lines above the first changed one)? Try: an edit and a
 save landing between the export and the verdict; the same file open in both editor groups
 (`State.mapAllDocs` records a report for every tab whose path matches); Save As; a reload from disk with the
 same bytes; undo back to the saved text; Restart Engine while a re-check runs; a hidden tab returning to its
@@ -21,6 +25,12 @@ stated finish was of a different text, or while its worker is dead. The supervis
 `State.finished` only when the worker's push names the version this side *last gave it*
 (`Ideil/Engine/Supervised.lean` `handleMsg`): is `current` always updated before the mutation is sent, and is a
 push for version `v` that arrives after `update v+1` was queued but before `mutate` ran possible?
+
+**Q2b.** The bridge learns that a text is finished from the end of "busy", and reads the diagnostics then;
+between such moments it reads them every 500 ms. Every operation is followed by one poll that counts as busy
+(`Local.busySeenEpoch?`, `HISTORY.md` J7). Is there another way for the engine item to say `ready` at a
+generation whose diagnostics were not read: a worker replaced by its watchdog, a restart, a return to a kept
+engine whose text was sent while hidden (`sendHidden`)?
 
 **Q3.** Does `Engine.EngineStatus.finished` have any producer other than a live worker for the current version
 (supervised), the reporter of the current generation (embedded) and the live server's answer for the current

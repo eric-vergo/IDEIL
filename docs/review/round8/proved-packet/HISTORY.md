@@ -250,6 +250,30 @@ toolchain's `leanchecker` rejects the module.
   `tests/pty/test_verdict_currency.py`: changed while hidden, while shown and with unsaved edits, deleted or
   replaced by a rename, and a `git checkout` of three open files.
 
+## J7. A re-check's answer about one text could mark another (closed)
+
+- **What was wrong.** The oracle (`LeanTests/VerdictOracle.lean`) once reported, in a run under load, a tab
+  with the double tick after an Undo while its stand-in engine's last re-check was of the text before the
+  Undo. It was a defect of the bridge, not of the test. A report is stamped with the generation of the text
+  last handed to the engine, which moves when the hand-over starts; the re-check's answer was compared with
+  the operation epoch, which moves when the hand-over ends. An answer that arrived in between was recorded as
+  an acceptance of the text on its way. In the terminal UI with the real engine and checker, a saved theorem
+  of `False` showed `✓✓` (save twice while a re-check runs, edit into an accepted text, Undo as the answer
+  about the edited text arrives). The same runs under load showed a second gap: a text handed over and
+  finished between two reads of the engine's status was reported checked with the diagnostics of the text
+  before it for up to half a second.
+- **What changed.** A re-check's or replay's answer is a verdict only at the epoch and the generation its
+  question started at, with no operation in flight (`Ideil/UI/EngineBridge/Poll.lean`, the `checkAnswer`
+  branch; `Local.checkRunGen?`). Every operation is followed by one poll that counts as busy, so the
+  diagnostics of a text are read before it is reported checked (`Local.busySeenEpoch?`). Decision record:
+  `docs/decisions/WP8-FX-ORACLE-answers-and-versions.md`.
+- **Test.** `LeanTests/VerdictOracle.lean` `forced` (the stand-in holds the answer and the hand-over: three
+  orders) and `forcedFast`; `tests/pty/test_verdict_currency.py` `test_recheck_answer_before_an_undo`,
+  `_with_an_undo`, `_after_an_undo` (the real checker with its answer held back by the test). Before the
+  change: the forced orders fail every time, the terminal test in three rounds of five. Under load (16 runs at
+  once beside 24 CPU-bound processes) the oracle failed in 6 and 19 of 64 runs on the second gap before its
+  change and in 0 of 64 after.
+
 ## K. Other records found inconsistent while preparing this packet
 
 - The nine browser shots that `docs/qa/round8/passes/x5/CHECK.md` lists were never in the repository: the
