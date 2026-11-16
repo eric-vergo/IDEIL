@@ -65,10 +65,14 @@ author's claim, if any.
 `fork:src/VersoBlueprint/Stats/RunReplay.lean` `replayBuild`; the words in `fork:src/VersoBlueprint/Replay.lean`.
 
 - **What runs.** The toolchain's own `leanchecker` (in the `bin` of Lean 4.35.0 and 4.36.0-rc2; source
-  `src/lean/LeanChecker.lean` of the toolchain), in a process of its own, at a lower priority, with a time
-  limit (900 s for `vbp build`; 480 s when IDEiL generates a site from code, `Ideil/Project/CodeSite.lean`
-  `replaySeconds`). For each module named, it loads the module's imports and checks every constant the module
-  adds again in Lean's kernel (`Lean.Environment.replay`).
+  `src/lean/LeanChecker.lean` of the toolchain), one process per module, a quarter of the processors at once
+  (one to four), at a lower priority, with a time limit for the whole replay (900 s for `vbp build`; 480 s when
+  IDEiL generates a site from code, `Ideil/Project/CodeSite.lean` `replaySeconds`). For the module it names,
+  it loads the module's imports and checks every constant the module adds again in Lean's kernel
+  (`Lean.Environment.replay`). `leanchecker` itself replays every module whose name starts with an argument,
+  all in one process, each with its own copy of its imports; so a module with children is given a search path
+  on which it is the only module of the project the checker finds by name (`buildShadow`), and the module the
+  checker reports with `-v` is checked against the one named.
 - **Which modules.** The project's modules in the environment the site is generated from, the modules the
   Comparator solution rests on, and every module of the project those import. A module with no compiled file
   among the project's own (a file run as a script) is listed as not replayed. **Modules outside the project
@@ -94,12 +98,23 @@ author's claim, if any.
   are loaded and not replayed; and Lean's elaborator, for the step from the source text to the compiled module.
   It says nothing about what a statement means."
 - **Reasons for no verdict**: "no kernel checker was found"; "leanchecker (Lean V) did not finish within N s";
+  "the replay was stopped: leanchecker (Lean V) went over its memory limit of N MiB while it replayed module M";
   "leanchecker (Lean V) could not run to a verdict"; "the kernel replay was switched off for this build"; "this
   site was generated without a kernel replay" (a generator run directly, without `--kernel-replay`).
-- **Cost, measured** (one run each, whole project, the pinned toolchain's `leanchecker`, load average 12 to 15
-  on 24 cores): the example port, 3 modules, 7 s; Rokicki's constant with its blueprint, 17 modules, 35 s;
-  Noperthedron with its blueprint, 63 modules, 158 s; the Prime Number Theorem project copy, 104 modules, 267 s.
-  A project of Mathlib's size does not finish within the limit and gets the neutral words.
+- **Cost, measured** (the M2 Ultra, 64 GiB, 24 cores; four checker processes at once, load 2 to 6): Rokicki's
+  constant with its blueprint, 15 modules, replay 23 s, the checker processes together at most 1.0 GB of memory
+  footprint; Noperthedron with its blueprint, 62 modules, 66 s, at most 2.3 GB; the example port, 3 modules, 3 s,
+  0.13 GB; the Prime Number Theorem project copy, 104 modules, 99 s, at most 1.1 GB (one at a time: 262 s,
+  0.4 GB). One process for all of a project's modules, as before, went past 40 GB on the three larger projects
+  and was stopped. With every module recorded nothing is replayed.
+- **Limits.** Time: the whole replay has the limit above; a replay stopped there is "did not finish". Memory:
+  each checker process has a cap (`VERSO_BLUEPRINT_KERNEL_REPLAY_MEMORY_MB`; by default the processes run at
+  once share a quarter of the machine's physical memory, so 4 GiB each on a 64 GiB Mac with four at a time); its
+  memory is sampled twice a second (the physical footprint on macOS, anonymous and swapped memory on Linux), and a
+  process over the cap is stopped: no verdict, "the replay was stopped: … went over its memory limit …". A cap
+  sampled this way can be overshot between two samples; what it bounds is a process that keeps growing. IDEiL
+  runs the generator in a process group of its own, so the generator and its checker processes end at its time
+  limit, at Build: Cancel and when IDEiL ends.
 
 **Against `lake comparator`.**
 
