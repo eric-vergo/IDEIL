@@ -129,8 +129,7 @@ instance : PILeanVerso.SiteOutputs Shot where
 @[figure]
 def windowTour : Shot where
   alt := "The IDEiL window with a Lean file open, numbered: 1 the activity bar, 2 the Explorer, \
-    3 the file's tab, 4 the editor, 5 the infoview, 6 the panel's Problems tab, 7 the status \
-    bar."
+    3 the file's tab, 4 the editor, 5 the infoview, 6 the panel's Problems tab."
   name := "window"
   light := shot_targets% "window-light"
   dark := shot_targets% "window-dark"
@@ -143,8 +142,7 @@ def windowTour : Shot where
       mark of its check."⟩,
     ⟨"tile:editor", "The editor, with Lean's messages under the lines they are about."⟩,
     ⟨"tile:infoview", "The infoview: the goals at the cursor and the file's messages."⟩,
-    ⟨"panel.tab:Problems", "The panel: Build, Problems, References, Search and Terminal."⟩,
-    ⟨"card:status", "The status bar: problems, file, position, the engine and the kernel check."⟩]
+    ⟨"panel.tab:Problems", "The panel: Build, Problems, References, Search and Terminal."⟩]
 
 /-- The trust prompt on opening a Lean file of a folder IDEiL has no record for. -/
 @[figure]
@@ -177,7 +175,7 @@ def restrictedBanner : Shot where
 @[figure]
 def library : Shot where
   alt := "The Library page in its tab, numbered: 1 the Library tab, 2 a Get button, 3 an Open in \
-    Browser button, 4 an Open button of a book IDEiL ships."
+    Browser button, 4 a Website button."
   name := "library"
   light := shot_targets% "library-light"
   dark := shot_targets% "library-dark"
@@ -185,7 +183,7 @@ def library : Shot where
     ⟨"tab:Library", "The Library opens in a tab of its own."⟩,
     ⟨"library:mil:Get", "Get downloads a book into IDEiL's own folder, after its licence."⟩,
     ⟨"library:tpil:Open_in_Browser", "Books IDEiL does not download open in the browser."⟩,
-    ⟨"library:reference:Open", "Open shows a book IDEiL ships, beside this manual."⟩]
+    ⟨"library:reference:Website", "Website opens a book's own site in the browser."⟩]
 
 /-- The find widget. -/
 @[figure]

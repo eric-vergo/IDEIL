@@ -128,7 +128,7 @@ under it numbers its items with discs like the callouts' (Manual.Figures.Legend)
 .pilean-backdrop-img, .pilean-figure-stack .pilean-figure-over .pilean-figure-img {
   border-radius: 10px;
 }
-.pilean-backdrop-img { border: 1px solid var(--ideil-border); }
+.pilean-backdrop-img { border: 1px solid var(--ideil-border); box-sizing: border-box; }
 .pilean-figure-stack { width: 100%; }
 .ideil-legend ol {
   counter-reset: legend; list-style: none; padding-left: 0; margin: 0.4rem 0 1.4rem;

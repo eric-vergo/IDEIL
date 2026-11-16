@@ -1,20 +1,19 @@
 #window 1440 900
 #cell 700 1800 197 48
-#tile 28 3 129 43 249 87
-#tile 157 2 40 44 1156 65
+#tile 28 3 129 44 249 87
+#tile 157 2 40 45 1156 65
 card:title 0 0 1440 32
-card:activity 4 32 44 836
-card:sidebar 48 32 196 836
-card:editor 248 32 1188 836
-card:status 0 872 1440 28
-tile:editor 249 87 903 780
-tile:infoview 1156 65 280 802
+card:activity 4 32 44 864
+card:sidebar 48 32 196 864
+card:editor 248 32 1188 864
+tile:editor 249 87 903 808
+tile:infoview 1156 65 280 827
 activity:explorer 4 32 44 44
 activity:search 4 76 44 44
 activity:scm 4 120 44 44
 activity:blueprint 4 164 44 44
 activity:docs 4 208 44 44
-activity:settings 4 824 44 44
+activity:settings 4 852 44 44
 side.title 48 33 196 35
 side.action:newFile 158 39 22 22
 side.action:newFolder 184 39 22 22
@@ -23,14 +22,15 @@ tree:odd-sums 49 68 194 28
 tree:Basic.lean 49 96 194 22
 tree:Lemmas.lean 49 118 194 22
 tree:README.md 49 140 194 22
-section:outline 49 751 194 28
-outline:oddSum 49 779 194 22
-outline:oddSum_eq 49 801 194 22
-outline:example 49 823 194 22
-outline:example 49 845 194 22
-sash:outline 48 749 196 4
-tab:Basic.lean 249 33 120 32
-tab.close:Basic.lean 345 39 20 20
+section:outline 49 779 194 28
+outline:oddSum 49 807 194 22
+outline:oddSum_eq 49 829 194 22
+outline:example 49 851 194 22
+outline:example 49 873 194 22
+sash:outline 48 777 196 4
+tab:Basic.lean 249 33 146 32
+tab.close:Basic.lean 371 39 20 20
+tab.check:0 279 33 88 32
 tabs.split 1098 38 22 22
 tabs.more 1124 38 22 22
 gutter.mark:14 284 357 7 18
@@ -45,7 +45,7 @@ infoview.section:Expected_type 1163 65 272 18
 infoview.goal:1 1163 83 272 18
 infoview.section:All_Messages 1163 119 272 18
 infoview.restart 1167 147 91 26
-sash:sidebar 244 32 4 836
+sash:sidebar 244 32 4 864
 title.menu 88 5 22 22
 title.back 114 5 22 22
 title.forward 138 5 22 22
@@ -55,18 +55,6 @@ title.infoview 1406 5 22 22
 title.centre 446 5 547 22
 hover 367 400 410 83
 hover.link 368 460 408 22
-status:0 15 874 39 22
-status:problems 60 874 64 22
-status:file 130 874 68 22
-status:gotoLine 714 874 83 22
-status:engine 803 874 156 22
-status:kernel 965 874 74 22
-status:check 1045 874 57 22
-status:7 1108 874 66 22
-status:8 1180 874 47 22
-status:9 1233 874 24 22
-status:lang 1263 874 68 22
-status:help 1337 874 88 22
 math:0 361 141 14 18
 math:1 305 177 847 36
 math:2 585 249 140 18

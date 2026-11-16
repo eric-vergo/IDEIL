@@ -1,18 +1,17 @@
 #window 1440 900
-#cell 700 1800 197 48
-#tile 28 2 169 44 249 65
+#cell 700 1800 197 49
+#tile 28 2 169 46 249 65
 card:title 0 0 1440 32
-card:activity 4 32 44 836
-card:sidebar 48 32 196 836
-card:editor 248 32 1188 836
-card:status 0 872 1440 28
-tile:editor 249 65 1183 792
+card:activity 4 32 44 864
+card:sidebar 48 32 196 864
+card:editor 248 32 1188 864
+tile:editor 249 65 1183 828
 activity:explorer 4 32 44 44
 activity:search 4 76 44 44
 activity:scm 4 120 44 44
 activity:blueprint 4 164 44 44
 activity:docs 4 208 44 44
-activity:settings 4 824 44 44
+activity:settings 4 852 44 44
 side.title 48 33 196 35
 side.action:newFile 158 39 22 22
 side.action:newFolder 184 39 22 22
@@ -21,13 +20,13 @@ tree:odd-sums 49 68 194 28
 tree:Basic.lean 49 96 194 22
 tree:Lemmas.lean 49 118 194 22
 tree:README.md 49 140 194 22
-section:outline 49 817 194 28
-sash:outline 48 815 196 4
+section:outline 49 845 194 28
+sash:outline 48 843 196 4
 tab:Welcome 249 33 115 32
 tab.close:Welcome 340 39 20 20
 tabs.split 1378 38 22 22
 tabs.more 1404 38 22 22
-sash:sidebar 244 32 4 836
+sash:sidebar 244 32 4 864
 title.menu 88 5 22 22
 title.back 114 5 22 22
 title.forward 138 5 22 22
@@ -35,11 +34,3 @@ title.sidebar 1354 5 22 22
 title.panel 1380 5 22 22
 title.infoview 1406 5 22 22
 title.centre 446 5 547 22
-status:0 15 874 39 22
-status:problems 60 874 68 22
-status:2 134 874 130 22
-status:gotoLine 1002 874 68 22
-status:engine 1076 874 128 22
-status:kernel 1210 874 58 22
-status:check 1274 874 57 22
-status:help 1337 874 88 22

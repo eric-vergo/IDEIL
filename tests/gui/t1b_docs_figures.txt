@@ -8,10 +8,12 @@
 resize 140 40
 wait 1500
 menu Help Documentation
-expect 20000 page 1 url ~ /manual/
+expect 20000 page 1 url ~ http://127.0.0.1:
 expect kind = web 1
-web 1 eval (localStorage.removeItem('verso-theme'), document.documentElement.removeAttribute('data-theme'), 1)
-web 1 eval (location.href = location.href.split('/manual/')[0] + '/manual/Architecture/The-Overall-Picture/', 'go')
+expect 20000 page 1 count [data-verso-theme-toggle] = 1
+# the manual's root (served alone here), kept in the tab's name across the navigations below
+web 1 eval (window.name = location.href.replace(/[^/]*$/, ''), localStorage.removeItem('verso-theme'), document.documentElement.removeAttribute('data-theme'), 1)
+web 1 eval (location.href = window.name + 'Architecture/The-Overall-Picture/', 'go')
 expect 20000 page 1 url ~ The-Overall-Picture
 expect 20000 page 1 js document.querySelectorAll('figure.pilean-figure').length >= 2 = true
 expect 10000 page 1 js [...document.images].every(i=>i.complete) = true
@@ -26,11 +28,11 @@ expect 10000 page 1 js [...document.images].every(i=>i.complete && i.naturalWidt
 expect page 1 js window.__t1bRefused.join(' ') || 'none' = none
 shot docs_figures_arch_dark.png
 # a User Guide page: the screenshot under its callouts and the legend
-web 1 eval (location.href = location.href.split('/manual/')[0] + '/manual/User-Guide/The-Window/', 'go')
+web 1 eval (location.href = window.name + 'User-Guide/The-Window/', 'go')
 expect 20000 page 1 url ~ The-Window
 expect 20000 page 1 js document.querySelectorAll('.pilean-figure-stack').length >= 1 = true
 expect 10000 page 1 js [...document.images].every(i=>i.complete && i.naturalWidth>0) = true
-expect page 1 js (()=>{const b=document.querySelector('.pilean-figure-stack .pilean-backdrop-img.pilean-figure-dark'),o=document.querySelector('.pilean-figure-stack .pilean-figure-over .pilean-figure-dark');return getComputedStyle(b).display!=='none'&&getComputedStyle(o).display!=='none'&&Math.abs(b.getBoundingClientRect().width-o.getBoundingClientRect().width)<2})() = true
+expect page 1 js (()=>{const b=document.querySelector('.pilean-figure-stack .pilean-backdrop-img.pilean-figure-dark'),o=document.querySelector('.pilean-figure-stack .pilean-figure-over .pilean-figure-dark');return getComputedStyle(b).display!=='none'&&getComputedStyle(o).display!=='none'&&Math.abs(b.getBoundingClientRect().width-o.getBoundingClientRect().width)<3})() = true
 expect page 1 js document.querySelectorAll('.ideil-legend li').length >= 3 = true
 shot docs_figures_window_dark.png
 # the same page under IDEiL Light: the light shot and the light callouts

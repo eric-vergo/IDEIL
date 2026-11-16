@@ -60,7 +60,10 @@ cd "$root" || exit 2
 [ -d /tmp/ideil-gui.lock ] || { echo "docs-shots: hold the GUI lock first (mkdir /tmp/ideil-gui.lock)"; exit 2; }
 dest=manual/static/shots
 mkdir -p "$dest"
-tmp="$(cd "$(mktemp -d /tmp/ideil-docs-shots.XXXXXX)" && pwd -P)"  # /private/tmp: the path IDEiL resolves
+# one fixed work folder (the GUI lock admits one run at a time), so the paths a shot shows (the trust
+# prompt's file, the Library's folder) are the same in every regeneration; /private/tmp: the path IDEiL
+# resolves
+rm -rf /tmp/ideil-docs-shots; mkdir -p /tmp/ideil-docs-shots; tmp="$(cd /tmp/ideil-docs-shots && pwd -P)"
 watched=0; total=$(( ${#names[@]} * 2 )); k=0  # round 6 W1: the owner's watch toggle
 if [ -n "$(bash scripts/watch.sh want docs-shots)" ]; then
   if bash scripts/watch.sh claim docs-shots $$; then watched=1; echo "watch: watched docs-shots on this display ($(basename "$root"))"; fi
@@ -74,7 +77,8 @@ for n in "${names[@]}"; do
     # the workspace (its name shows in the window) and gui-drive.sh's own work folder (its log)
     proj="$tmp/$n-$theme/odd-sums"; work="$tmp/$n-$theme/drive"; out="$tmp/$n-$theme/out"
     mkdir -p "$work" "$out"
-    envs="IDEIL_CHROME=on IDEIL_MATH_PREVIEW=on"
+    # the status bar hidden, as the app starts (the suites' default shows it)
+    envs="IDEIL_CHROME=on IDEIL_MATH_PREVIEW=on IDEIL_STATUS_BAR=off"
     # light: VS Code's current light theme, Light 2026, chosen from the View menu as the first
     # step after the script's first line (its `resize`)
     run="$script"
