@@ -93,6 +93,9 @@ inductive TabCheck where
   | passed (route : String)
   /-- No longer confirmed (`why`): its last check is checked again when the tab is shown. -/
   | unconfirmed (why : String)
+  /-- Elaborated without the project's settings (`why`: Lake gave no answer for the file), with no
+  error found that way: not the project's verdict, and never a positive state. -/
+  | noProject (why : String)
 deriving Repr, BEq, Inhabited
 
 namespace TabCheck
@@ -101,7 +104,8 @@ namespace TabCheck
 def countText (n : Nat) : String := if n > 99 then "99+" else toString n
 
 /-- The terminal's mark after the tab's name: `⊘` restricted, `✗` stopped, `⟳` checking, `Δ`
-changed since its last check, `?` its check no longer confirmed, `⊗N` errors, `K✗` rejected by a
+changed since its last check, `?` its check no longer confirmed, `L?` checked without the
+project's settings (Lake gave no answer for the file), `⊗N` errors, `K✗` rejected by a
 kernel, `⚠N` warnings, `K⟳` the kernel's verdict pending, `K-` not checked by any kernel, `–`
 no errors or warnings reported and no second checker (a dash: not a tick), `✓✓` re-checked and
 accepted (the only tick), `RO` read-only. -/
@@ -119,6 +123,7 @@ def mark : TabCheck → String
   | .elaborated _ => "–"
   | .passed _ => "✓✓"
   | .unconfirmed _ => "?"
+  | .noProject _ => "L?"
 
 /-- Whether the state reports problems (errors, warnings or a kernel's rejection): the label
 takes its colour. -/
@@ -156,6 +161,8 @@ def describe : TabCheck → String
     s!"No errors or warnings; this saved version was re-checked by {route}"
   | .unconfirmed why =>
     s!"Not confirmed any more: {why} (it is checked again when its tab is shown)"
+  | .noProject why =>
+    s!"Not checked with the project's settings: {why} (Lean: Restart Engine asks Lake again)"
 
 /-- The terminal's style of a tab's check mark (`TabCheck.mark`): errors, a kernel's rejection and
 a stopped worker in the error colour; warnings, restricted mode and no kernel verdict in the
@@ -166,7 +173,8 @@ def style? (th : Theme) : TabCheck → Option Style
   | .errors .. | .stopped | .kernelRejected _ => some { fg := (th.diag .error).fg }
   | .warnings _ | .restricted | .kernelNone _ => some { fg := (th.diag .warning).fg }
   | .passed _ => some th.success
-  | .checking _ | .readOnly _ | .kernelPending | .outdated | .elaborated _ | .unconfirmed _ => none
+  | .checking _ | .readOnly _ | .kernelPending | .outdated | .elaborated _ | .unconfirmed _
+  | .noProject _ => none
 
 end TabCheck
 
@@ -284,7 +292,7 @@ def kernelOf (gen : Nat) (dirty : Bool) (k? : Option (KernelRun × Nat))
 nothing known yet, when its diagnostics name no problem; a read-only text file of any language is
 `readOnly`), from what the engine
 reported of that document (`EditorDoc.verdict`): its engine item (none, restricted, stopped, busy,
-ready, no longer confirmed), its progress
+ready, no longer confirmed, finished without the project's settings), its progress
 line, its diagnostics and what the kernel says (`kernelOf`). The engine's `ready` counts only for
 the text generation its report named: a changed text is `checking` on the active tab, whose
 engine has it, and `outdated` on another. -/
@@ -307,6 +315,13 @@ def tabCheck? (s : State) (i : Nat) : Option TabCheck := do
   | .none => none
   | .stopped => return .stopped
   | .unconfirmed why => return .unconfirmed why
+  | .noProject why =>
+    -- what was found without the project's settings: its errors are shown as errors; anything
+    -- else (warnings only, nothing at all, a second checker's acceptance) is no verdict
+    if d.progressLine.isSome then return .checking (d.progressLine.map (· + 1))
+    if eg != gen then return (if active then .checking none else .outdated)
+    let (e, w) := diagCounts d.diagnostics
+    return (if e > 0 then .errors e w else .noProject why)
   | .busy => return .checking (d.progressLine.map (· + 1))
   | .ready =>
     if d.progressLine.isSome then return .checking (d.progressLine.map (· + 1))

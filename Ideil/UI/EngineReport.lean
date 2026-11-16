@@ -35,6 +35,12 @@ inductive EngineRun where
   worker does not answer, no engine is kept for it while its tab is hidden): the file is checked
   again when its tab is shown. -/
   | unconfirmed (why : String)
+  /-- The engine finished the text version the report names, but Lake gave no answer for the file
+  (`why`: its lookup took too long, was stopped, failed, or reported imports that are not built),
+  so the file was elaborated without the options the project sets for it, and possibly against
+  other build products than Lake would name. What the engine found is shown, and none of it is
+  the project's verdict: never a positive state. -/
+  | noProject (why : String)
 deriving Repr, BEq, Inhabited
 
 /-- Who type-checks the document's declarations, and how a replay went. -/

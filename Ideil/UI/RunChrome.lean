@@ -231,7 +231,7 @@ def statusRanges (s : State) (t : String) : Array (StatusHit × Nat × Nat) := I
   let engShort := match s.engineLabel.splitOn " (pid " with | a :: _ :: _ => a | _ => s.engineLabel
   out := out ++ found .engine ("| " ++ s.engineLabel ++ " |") ++
     found .engine ("| " ++ engShort ++ " |") ++
-    found .kernel s.kernelLabel ++ found .check (checkShown s) ++
+    found .kernel (kernelShown s) ++ found .check (checkShown s) ++
       found .check (compactCheck (checkShown s)) ++
     found .fixes s.fixesStatus ++ found .help f1Hint
   -- the file name: the whole shown path (it may be shortened to `…/dir/File.lean`), from the
@@ -342,7 +342,7 @@ def mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mous
     | some .engine => some (run .restartEngine s)
     | some .kernel | some .check =>
       some
-        (s.showMenu (ContextMenu.forStatusKernel s.kernelLabel (checkShown s) s.isGui) m.col m.row
+        (s.showMenu (ContextMenu.forStatusKernel (kernelShown s) (checkShown s) s.isGui) m.col m.row
           .status, #[])
     | some .fixes => some (run .quickFix s)
     | some .help => some (run .palette s)

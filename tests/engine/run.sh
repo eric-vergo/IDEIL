@@ -11,7 +11,7 @@
 #   tests/engine/run.sh --serial   # one process, every section in order (the run before round 6 X3)
 # Round 6 X3 (docs/decisions/WP6-X3-parallel-tests.md): the sections are lanes (`lane <name>` blocks: one
 # per fixture of the first loop, one per editor-feature mode, then rename, hovergoal, symbols, tokens,
-# status, scratch, misc, lakeproj, nested, rok, oldtc, overflow, watchdog, plugins, runtime, lakerule, and the external
+# status, scratch, misc, lakeproj, nested, rok, oldtc, overflow, watchdog, plugins, runtime, lakerule, lookup, and the external
 # engine's beam436, oldtclsp, oldtc48) run at once by scripts/par.py
 # (IDEIL_TEST_JOBS workers), each as `ENGINE_LANE=<name> tests/engine/run.sh` writing its own files into
 # .lake/engine-test-out (logs in its par/); then the lane `post` (checks that read other lanes' outputs).
@@ -58,6 +58,7 @@ if [ -z "${ENGINE_LANE:-}" ] && [ $update = 0 ] && [ $serial = 0 ]; then  # roun
   lanes+=(elandefault oldtcstop)  # EN4: no lean-toolchain (elan's choice); a worker that stops
   lanes+=(plugins runtime)  # EN9: Lake's plugins in the shared-runtime worker; its check and fallback
   lanes+=(lakerule)  # Lake only under the project's toolchain; the environment of servers and workers
+  lanes+=(lookup)  # a command-line run's Lake lookup runs to its end; no verdict without the project's options
   for l in "${lanes[@]}"; do printf '%s\tENGINE_LANE=%s bash %q\n' "${l/:/_}" "$l" "$here/run.sh" >>"$jobs"; done
   python3 -I "$root/scripts/par.py" --logs "$out/par" --title engine --first rok,beam436,oldtclsp,oldtc48,misc,watchdog,lakeproj,status,feat_complete,feat_actions "$jobs" >"$out/par/par.out" 2>&1
   lanes+=(post)  # the checks on other lanes' outputs, after them
@@ -503,6 +504,76 @@ else
   echo "SKIP mathlib --def (IDEIL_MATHLIB_DIR not set)"
 fi
 fi  # lakeproj
+if lane lookup; then
+# A file named on the command line is elaborated with the options its project sets, as `lean` run by
+# Lake elaborates it, in a folder no trust record covers (the suite's scratch home has none: the engine
+# program reads no test hook). Two projects made here:
+#   slow   its lakefile keeps every Lake run busy for 1.2 s (a target that sleeps) and sets
+#          warn.sorry=false; Open.lean has a `sorry`. Lean under Lake reports nothing for it. An engine
+#          whose lookup was cut short elaborated it without the option and reported the warning.
+#   lost   autoImplicit=false; B.lean elaborates only with autoImplicit on. Built, the engine reports
+#          Lean's error. With its import A.lean edited and not rebuilt Lake gives no answer for B: the
+#          engine says so on standard error, exits 3, and --check gives no verdict.
+lk="$(cd "$(mktemp -d /tmp/ideil-lookup.XXXXXX)" && pwd -P)"
+mkdir -p "$lk/slow/Slow" "$lk/lost/Lost"
+cp "$root/lean-toolchain" "$lk/slow/lean-toolchain"; cp "$root/lean-toolchain" "$lk/lost/lean-toolchain"
+cat >"$lk/slow/lakefile.lean" <<'LAKEFILE'
+import Lake
+open Lake DSL
+
+package slowlookup where
+  leanOptions := #[⟨`warn.sorry, false⟩]
+
+/-- Keeps every Lake run of this project busy for a while. -/
+target slow : Unit := Job.async do
+  IO.sleep 1200
+  return ()
+
+@[default_target]
+lean_lib Slow where
+  extraDepTargets := #[`slow]
+LAKEFILE
+printf 'theorem Slow.base : True := trivial\n' >"$lk/slow/Slow/Base.lean"
+printf 'import Slow.Base\n\ntheorem Slow.open : 1 + 1 = 2 := sorry\n' >"$lk/slow/Slow/Open.lean"
+printf 'import Slow.Base\nimport Slow.Open\n' >"$lk/slow/Slow.lean"
+(cd "$lk/slow" && "$lake" build >"$out/lookup-slow-build.log" 2>&1) || { echo "lookup: the slow project did not build"; cat "$out/lookup-slow-build.log"; }
+# the fixture tells the two apart: Lean with the project's options is silent, Lean without them warns
+(cd "$lk/slow" && "$lake" lean Slow/Open.lean >"$out/lookup-slow.lean" 2>&1)
+(cd "$lk/slow" && "$lake" env lean Slow/Open.lean >"$out/lookup-slow.plain" 2>&1)
+expect_proj "lookup: Lean under Lake reports nothing for the slow project's file" "" "$out/lookup-slow.lean"
+expect_line "lookup: Lean without the project's options reports the sorry (the fixture's control)" "warning: declaration uses .sorry." "$out/lookup-slow.plain"
+t0=$(date +%s); (cd "$lk/slow" && "$lake" --no-build setup-file Slow/Open.lean >/dev/null 2>&1); t1=$(date +%s)
+if [ $((t1 - t0)) -ge 1 ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL lookup: the slow project's lookup took under a second (the fixture no longer outlasts a trust re-check)"; fi
+for e in embedded supervised; do
+  o="$out/lookup-slow.diags.$e"
+  "$bin" --engine "$e" --timeout 60000 --diags "$lk/slow/Slow/Open.lean" >"$o" 2>"$o.err"; rc=$?
+  if [ $rc -eq 0 ] && [ ! -s "$o" ] && ! grep -q '^project:' "$o.err"; then pass=$((pass+1))
+  else fail=$((fail+1)); echo "FAIL lookup: a command-line run's diagnostics equal Lean's with the project's options [$e] (exit $rc)"; sed 's/^/    /' "$o" "$o.err"; fi
+done
+printf 'name = "lost"\ndefaultTargets = ["Lost"]\n\n[leanOptions]\nautoImplicit = false\n\n[[lean_lib]]\nname = "Lost"\n' >"$lk/lost/lakefile.toml"
+printf 'def Lost.a : Nat := 1\n' >"$lk/lost/Lost/A.lean"
+printf 'import Lost.A\ntheorem Lost.len_eq (xs : List α) : xs.length = xs.length := rfl\n' >"$lk/lost/Lost/B.lean"
+printf 'import Lost.A\n' >"$lk/lost/Lost.lean"
+(cd "$lk/lost" && "$lake" build >"$out/lookup-lost-build.log" 2>&1) || { echo "lookup: the options project did not build"; cat "$out/lookup-lost-build.log"; }
+for e in embedded supervised; do
+  o="$out/lookup-lost.built.$e"
+  "$bin" --engine "$e" --timeout 60000 --diags "$lk/lost/Lost/B.lean" >"$o" 2>"$o.err"; rc=$?
+  if [ $rc -eq 0 ] && grep -q '^2:[0-9-]*:[0-9]* error' "$o" && ! grep -q '^project:' "$o.err"; then pass=$((pass+1))
+  else fail=$((fail+1)); echo "FAIL lookup: with its import built, the file gets Lean's error under autoImplicit=false [$e] (exit $rc)"; sed 's/^/    /' "$o" "$o.err"; fi
+done
+printf 'def Lost.a : Nat := 1\n-- edited, not rebuilt\n' >"$lk/lost/Lost/A.lean"
+for e in embedded supervised; do
+  o="$out/lookup-lost.stale.$e"
+  "$bin" --engine "$e" --timeout 60000 --diags "$lk/lost/Lost/B.lean" >"$o" 2>"$o.err"; rc=$?
+  if [ $rc -eq 3 ] && grep -q '^project: .*not built' "$o.err" && grep -q "^project: the project's settings" "$o.err"; then pass=$((pass+1))
+  else fail=$((fail+1)); echo "FAIL lookup: an import edited and not rebuilt: the answer says it was made without the project's settings, exit 3 [$e] (exit $rc)"; sed 's/^/    /' "$o" "$o.err"; fi
+  o="$out/lookup-lost.check.$e"
+  "$bin" --engine "$e" --timeout 60000 --check "$lk/lost/Lost/B.lean" >"$o" 2>"$o.err"; rc=$?
+  if [ $rc -eq 3 ] && [ ! -s "$o" ] && grep -q "^project: the project's settings" "$o.err"; then pass=$((pass+1))
+  else fail=$((fail+1)); echo "FAIL lookup: an import edited and not rebuilt: --check gives no verdict, exit 3 [$e] (exit $rc)"; sed 's/^/    /' "$o" "$o.err"; fi
+done
+rm -rf "$lk"
+fi  # lookup
 if lane nested; then  # round 6 X3 lane
 # F-12 (QA8-112): a file of a path package (tests/fixtures/nestedpkg/Sub, its own lakefile, required by the root
 # like Noperthedron's `Noperthedron/`) uses the ROOT workspace: Lake runs in the root, never with the nested cwd

@@ -68,6 +68,7 @@ import LeanTests.ListSliders
 import LeanTests.LiveResize
 import LeanTests.LocalHardening
 import LeanTests.LongLine
+import LeanTests.LookupPermit
 import LeanTests.MacAppKeys
 import LeanTests.MacKeysRegressions
 import LeanTests.MacMenuBar
@@ -430,6 +431,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   BuildVerifyTests.run ck  -- Help: Verify This Build: the command, the dialog, the check
   LeanTests.MessageCaret.run ck  -- the message and the caret drawn once
   LeanTests.EngineStartMessages.run ck  -- what an engine says while it starts
+  LeanTests.LookupPermit.run ck  -- a running Lake lookup asks its own permit
   LeanTests.NoSettingsFolder.run ck  -- a launch without a settings folder
   -- string control sequences in the input are never keys
   LeanTests.StringSequences.run ck

@@ -53,11 +53,28 @@ def compactCheck (l : String) : String :=
     | a :: _ :: _ => (a.splitOn " ").take 3 |> " ".intercalate
     | _ => l
 
+/-- A kernel or re-check item without its tick: `<item>: - (no project settings)` for a label
+that holds a `✓`, any other label as it is. -/
+def withoutTick (l : String) : String :=
+  if (l.splitOn "✓").length ≤ 1 then l
+  else s!"{(l.splitOn ":").headD l}: - (no project settings)"
+
+/-- The kernel label as shown: without its tick for a file checked without the project's
+settings (`EngineRun.noProject`): an acceptance of what was elaborated that way is not one of
+the project's file. -/
+def kernelShown (s : State) : String :=
+  match s.engineRun with
+  | .noProject _ => withoutTick s.kernelLabel
+  | _ => s.kernelLabel
+
 /-- The check label as shown. A pass (`✓`) is about the saved file's
-declarations that elaborated: with unsaved edits it reads `check: - (unsaved)`, and with an
-error in the file `partial` instead of the check mark. -/
+declarations that elaborated: with unsaved edits it reads `check: - (unsaved)`, with an
+error in the file `partial` instead of the check mark, and for a file checked without the
+project's settings (`EngineRun.noProject`) no tick at all (`withoutTick`). -/
 def checkShown (s : State) : String :=
-  let l := s.checkLabel
+  let l := match s.engineRun with
+    | .noProject _ => withoutTick s.checkLabel
+    | _ => s.checkLabel
   if (l.splitOn "✓").length ≤ 1 then l
   else if s.dirty then "check: - (unsaved)"
   else if s.diagnostics.any (·.severity == .error) then l.replace "✓" "partial"
@@ -109,15 +126,15 @@ where
     let engShort := match engFull.splitOn " (pid " with
       | a :: _ :: _ => a
       | _ => engFull
-    let fullRight := s!"| {engFull} | {s.kernelLabel} | {checkShown s}"
+    let fullRight := s!"| {engFull} | {kernelShown s} | {checkShown s}"
     let eng := if "IDEiL  ".length + s.doc.displayName.length + dirty.length + mid.length +
         fullRight.length ≤ s.cols then engFull else engShort
-    let right := s!"| {eng} | {s.kernelLabel} | {checkShown s}"
+    let right := s!"| {eng} | {kernelShown s} | {checkShown s}"
     -- a long check verdict (`check: declined: <reason>`) is cut to its verdict when the bar
     -- would overflow; the full text goes to the message line when it arrives
     let right := if ("IDEiL  ".length + dirty.length + mid.length + right.length + 16 ≤ s.cols) then
       right
-      else s!"| {eng} | {s.kernelLabel} | {compactCheck (checkShown s)}"
+      else s!"| {eng} | {kernelShown s} | {compactCheck (checkShown s)}"
     let fixed := "IDEiL  ".length + dirty.length + mid.length + right.length
     -- keep up to 15 characters of the file name; a too-narrow window cuts the labels instead
     let base := (System.FilePath.mk s.doc.displayName).fileName.getD s.doc.displayName
@@ -133,7 +150,7 @@ where
     -- ` | ⑂ main` only when the whole status fits with it (it is dropped first)
     let gitPart := if s.git.branch.isEmpty then "" else s!" | ⑂ {s.git.branch}"
     let base := if !gitPart.isEmpty && name == s.doc.displayName && eng == engFull &&
-        right == s!"| {eng} | {s.kernelLabel} | {checkShown s}" &&
+        right == s!"| {eng} | {kernelShown s} | {checkShown s}" &&
           base.length + gitPart.length ≤ s.cols
       then base ++ gitPart else base
     -- ` | ? N sorries` after the git part when it fits (dropped before git)
@@ -357,7 +374,8 @@ def statusPieces (t : String) : Array (Nat × Nat × String) := Id.run do
 `statusBarItem.error*`, `warning*` and `prominent*` items), decided from what the engine reports
 as data (`State.engineRun`, `kernelRun`, `checkRun`: the same facts the tabs' check state reads),
 the item told by its first word: the engine item of a restricted folder is prominent (VS Code's
-Restricted Mode item) and a stopped engine's an error; a kernel replay that rejected is an error;
+Restricted Mode item), a stopped engine's an error and one that finished without the project's
+settings a warning; a kernel replay that rejected is an error;
 a re-check that rejected is an error, one that declined or ended without a verdict a warning. -/
 def statusItemSlot? (s : State) (t : String) : Option ThemeSlot :=
   let word := (s.engineLabel.takeWhile (· != ' ')).toString
@@ -365,6 +383,7 @@ def statusItemSlot? (s : State) (t : String) : Option ThemeSlot :=
     match s.engineRun with
     | .restricted => some .statusItemProminent
     | .stopped => some .statusItemError
+    | .noProject _ => some .statusItemWarning
     | _ => none
   else if t.startsWith "kernel:" then
     if s.kernelRun.isRejected then some .statusItemError else none

@@ -99,7 +99,12 @@ def declMark (s : State) (line : Nat) : Option (String × MarkKind) := do
   let d ← declAt ds s.buf line
   if let some n := s.cur.declFresh then
     if d.stop.line - d.sel.line + line ≥ n then none
-  declGlyph d
+  let (g, kind) ← declGlyph d
+  -- elaborated without the project's settings (`EngineRun.noProject`): what was found is
+  -- shown, and nothing positive, a second checker's acceptance included
+  if let some (.noProject _, _) := s.cur.verdict.engine then
+    if kind == .proved || kind == .elaborated then none
+  return (g, kind)
 
 /-- The style of a mark: proved in the success colour, sorry and warning in the warning
 colour, failed in the error colour (all bold), pending and elaborated-only dimmed. -/

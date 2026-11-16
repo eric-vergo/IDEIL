@@ -61,13 +61,15 @@ def tag : Option TabCheck → String
   | some (.elaborated _) => "elaborated"
   | some (.passed _) => "passed"
   | some (.unconfirmed _) => "unconfirmed"
+  | some (.noProject _) => "noProject"
   | some c => s!"{repr c}"
 
 /-- Whether `s` contains `sub`. -/
 def has (s sub : String) : Bool := (s.splitOn sub).length > 1
 
-/-- The six engine reports. -/
-def engines : List EngineRun := [.none, .restricted, .busy, .ready, .stopped, .unconfirmed "u"]
+/-- The seven engine reports. -/
+def engines : List EngineRun :=
+  [.none, .restricted, .busy, .ready, .stopped, .unconfirmed "u", .noProject "p"]
 
 /-- Whether `s` is the positive state of an independent acceptance. -/
 def isPassed : Option TabCheck → Bool
@@ -116,6 +118,9 @@ def expected (eng : EngineRun) (k : KernelRun) (c : CheckRun) (ds : Array Diag)
     (match k with | .replayPassed _ => true | _ => false)
   match eng with
   | .unconfirmed _ => "unconfirmed"
+  -- finished without the project's settings: its errors, else no verdict, whatever a second
+  -- checker said
+  | .noProject _ => if errs > 0 then s!"errors {errs} {warns}" else "noProject"
   | .restricted => "restricted"
   | .none => "none"
   | .stopped => "stopped"
@@ -157,6 +162,7 @@ def tagOf : Option TabCheck → String
   | some (.passed _) => "passed"
   | some (.elaborated _) => "elaborated"
   | some (.unconfirmed _) => "unconfirmed"
+  | some (.noProject _) => "noProject"
   | some (.readOnly o) => s!"readOnly {o}"
   | some .outdated => "outdated"
 
@@ -207,7 +213,7 @@ def active (check : Check) : IO Unit := do
     s!"{repr e} {repr k} {repr c} diags={ds.size} decls={repr (d.map declKernels)} " ++
       s!"got {repr a} expected {x}"
   check "tab states: every combination of the active tab"
-    (bad.isEmpty && table.length == 3888) s!"{table.length} cases, {bad.length} differ: {shown}"
+    (bad.isEmpty && table.length == 4536) s!"{table.length} cases, {bad.length} differ: {shown}"
   -- the principle
   let independent (k : KernelRun) (c : CheckRun) : Bool :=
     (match k with | .replayPassed _ => true | _ => false) ||
@@ -320,6 +326,45 @@ def texts (check : Check) : IO Unit := do
       (allStates.filter fun st => has st.mark "✓") == [TabCheck.passed "r"] &&
       PxTabs.checkIcon? (.elaborated "w") == some (Codicon.cp "dash") &&
       !(allStates.map TabCheck.describe).contains u.describe) s!"{u.describe}"
+  -- finished without the project's settings: a state of its own, and nothing positive
+  let np : TabCheck := .noProject "Lake's lookup of this file was stopped"
+  check "tab states: a file checked without the project's settings is marked L? in no success \
+      colour, and its hover says so and how to ask Lake again"
+    (np.mark == "L?" && !(allStates.map TabCheck.mark).contains np.mark &&
+      !np.isProblem && !np.isError && (TabCheck.style? base.theme np).isNone &&
+      PxTabs.checkColor? base np == some base.theme.dim.fg &&
+      np.describe == "Not checked with the project's settings: Lake's lookup of this file was \
+        stopped (Lean: Restart Engine asks Lake again)") np.describe
+  let npTab (k : KernelRun) (c : CheckRun) (ds : Array Diag) :=
+    (withVerdict (withDoc base 0 ds (some (declsOf [.verified, .verified]))) 0 (.noProject "p") k
+      c).tabCheck? 0
+  check "tab states: without the project's settings no acceptance of a second checker gives a \
+      tick or a dash; errors found are still shown as errors"
+    (tag (npTab (.replayPassed 3) .accepted #[]) == "noProject" &&
+      tag (npTab .inline .accepted #[warnDiag]) == "noProject" &&
+      npTab .inline .accepted #[errDiag] == some (.errors 1 0)) ""
+  -- the gutter: a declaration a second checker accepted shows no tick there either
+  let src := "theorem a1 : 1 = 1 := rfl\n\ntheorem a2 : 2 = 2 := sorry"
+  let b := Buffer.ofString src
+  let dd (n : String) (l : Nat) (st : UIDeclState) : UIDeclStatus :=
+    { name := n, kind := "theorem", start := ⟨l, 0⟩, stop := ⟨l, 5⟩, sel := ⟨l, 8⟩, status := st,
+      constants := #[n] }
+  let dsts : UIDeclStatuses :=
+    { decls := #[dd "a1" 0 .accomplished, dd "a2" 2 .sorry],
+      text := (List.range b.lineCount).toArray.map b.getLine, version := 1,
+      coveredThroughLine := 3, complete := true }
+  let dsts := dsts.mergeKernel { okLines := #[0, 2] }
+  let g0 : State := { State.ofDoc { buf := b } 100 30 with }
+  let g0 := { g0 with docs := g0.docs.modify 0 fun d => { d with declStatus := some dsts } }
+  let withEngine (e : EngineRun) : State :=
+    { g0 with docs := g0.docs.modify 0 fun d =>
+        { d with verdict := { d.verdict with engine := some (e, d.editGen) } } }
+  let glyphs (st : State) := [0, 2].map fun l => (Chrome.declMark st l).map (·.1)
+  check "tab states: the gutter of a file checked without the project's settings shows no tick \
+      and no dash; what was found (a sorry) stays"
+    (glyphs (withEngine .ready) == [some "✓✓", some "?"] &&
+      glyphs (withEngine (.noProject "p")) == [none, some "?"])
+    s!"{glyphs (withEngine .ready)} {glyphs (withEngine (.noProject "p"))}"
 
 /-- The status bar's colours and the active tab's from one source. -/
 def barColours (check : Check) : IO Unit := do

@@ -66,7 +66,8 @@ one, the server runs next to the file and the embedded engine uses the sysroot.
 
 `--check` elaborates FILE, exports the file's own constants and runs the checker on them; it
 prints the verdict line and exits with the checker's code (0 accept, 1 reject, 2 decline,
-3 error, 4 timeout). `--export` prints the NDJSON that `--check` would check (always the
+3 error, 4 timeout). When Lake gave no answer for FILE the kernel modes give no verdict (the
+`project:` lines on standard error say why; `--check` exits 3, the others 2). `--export` prints the NDJSON that `--check` would check (always the
 in-process embedded engine: it needs the environment in this process). `--kernel-check`
 elaborates with `debug.skipKernelTC` and replays every command through lean4lean; it prints the
 outcome and exits 0 (accepted) or 1. These go through `Engine.verify` / `Engine.kernelCheck`, so
@@ -167,7 +168,9 @@ symbols, and the scratchpad on lean-beam), and one its server does not answer pr
 `unavailable: <why>` and exits 0.
 
 Positions are 1-based (line and codepoint column) on the command line and in
-the output. Exit codes: 0 success, 1 usage error, 2 engine failure/timeout.
+the output. Exit codes: 0 success, 1 usage error, 2 engine failure/timeout, 3 answered, but
+without the project's settings: Lake gave no answer for the file (its lookup failed, took too
+long, or named imports that are not built), which two `project:` lines on standard error say.
 -/
 
 open Ideil.Engine
@@ -500,6 +503,15 @@ def scenario (eng : Engine) (a : Args) (text : String) : IO Bool := do
   ok := ok && (← step "restart")
   return ok
 
+/-- The line on standard error when Lake gave no answer for the file (the `project:` line before
+it says why): the answers were made without the project's settings, or, for the kernel modes, no
+verdict is given. -/
+def noProjectNote : String :=
+  "project: the project's settings (Lake's options for this file) were not applied"
+
+/-- The exit code of a query that was answered without the project's settings. -/
+def noProjectCode : UInt32 := 3
+
 /-- The permit of a file named on `ideil-engine`'s command line: the user asked for this file to
 be elaborated, as running `lean` on it would (`Ideil.Rt.Permit.ofInvocation`); no folder the
 editor opened is involved. -/
@@ -512,7 +524,7 @@ environment here and stays embedded). -/
 def runKernel (a : Args) (file : System.FilePath) : IO UInt32 := do
   let text ← IO.FS.readFile file
   let t0 ← IO.monoMsNow
-  let (eng, _) ← if a.engine == "supervised" && !a.exportOnly then
+  let (eng, info) ← if a.engine == "supervised" && !a.exportOnly then
       Ideil.Project.createSupervised (← cliPermit file) file (goalTimeoutMs := a.timeoutMs)
         (skipKernelTC := a.kernelCheck) (interp := false)
     else
@@ -521,6 +533,12 @@ def runKernel (a : Args) (file : System.FilePath) : IO UInt32 := do
   let finish (code : UInt32) : IO UInt32 := do
     eng.shutdown
     return code
+  -- no verdict about a file whose project settings are not known: a checker's acceptance of
+  -- what was elaborated without them would read as the project's
+  if let some w := info.warning? then
+    IO.eprintln s!"project: {w}"
+    IO.eprintln noProjectNote
+    return ← finish (if a.check then 3 else 2)
   eng.openDoc file text
   unless ← eng.waitIdle a.timeoutMs do
     IO.eprintln s!"engine timeout after {a.timeoutMs} ms"
@@ -649,7 +667,9 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
   if a.verbose then
     if let some ws := info.ws? then
       IO.eprintln s!"[project] {ws.name} at {ws.root} toolchain={ws.toolchain?.getD "-"}"
-  if let some w := info.warning? then IO.eprintln s!"project: {w}"
+  if let some w := info.warning? then
+    IO.eprintln s!"project: {w}"
+    IO.eprintln noProjectNote
   try
     eng.openDoc file text
     if let some n := a.watch? then return ← watch eng a n
@@ -796,7 +816,7 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
         eng.shutdown
         return 2
     eng.shutdown
-    return 0
+    return if info.warning?.isSome then noProjectCode else 0
   catch e =>
     -- a feature the project's server does not answer: its message, not a failure
     let some why := Ideil.Engine.External.Limits.unavailableText? e | throw e

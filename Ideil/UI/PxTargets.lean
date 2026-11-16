@@ -217,7 +217,7 @@ def tabCheckTip (s : State) (i : Nat) : Option String := do
   let c ← s.tabCheckShown? i
   if i != s.active || s.drawingOther then return c.describe
   -- the check item as the bar would show it (`checkShown`: unsaved, partial)
-  let items := [s.engineLabel, s.kernelLabel, checkShown s].filter (!·.isEmpty)
+  let items := [s.engineLabel, kernelShown s, checkShown s].filter (!·.isEmpty)
   -- the workers' lines without the status item's own `Click: Restart Engine`
   let ws := ((EngineWorkers.hoverText s).map fun t =>
     (t.splitOn "\n").filter (· != "Click: Restart Engine")).getD []

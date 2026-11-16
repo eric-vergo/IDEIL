@@ -58,6 +58,10 @@ re-check's answer about the text before an Undo that arrives while the text afte
 way to the engine, and an edit that is handed over and finished between two reads of the engine's
 status. In neither may the text the tab holds get a positive mark from what was said of another.
 
+`noSettings` is the rule for the inputs that are not build products: when Lake gave no answer for
+the file (`ProjectInfo.warning?`), the engine's finished check was made without the project's
+settings, and the tab that held the double tick loses it and shows no positive mark again.
+
 `sites` is the static half of the text rule: every place in the UI that assigns a tab's buffer is
 counted per file against a recorded table, so a new one must be classified, and the places that
 change the text go through `EditorDoc.withText`, which moves the version tag.
@@ -659,6 +663,82 @@ def forcedFast (check : Check) : IO Unit := do
       status: no positive mark with the diagnostics of the text before, and the error is shown"
     (bad.isEmpty && (mark matches some (.errors _ _))) s!"{repr mark} {bad.toList.take 2}"
 
+/-! ## Lake gave no answer for the file -/
+
+/-- A clean, saved, re-checked `alpha` holds the double tick. Then Lake's answer for the file
+arrives late and is no answer (its lookup was stopped, took too long, failed), as the bridge
+records it (`ProjectInfo.warning?`): the engine's finished check was made without the project's
+settings. Returns the tab's mark before, the positive marks seen in any step after, the mark it
+settles on, and the mark after an `E` is typed (an error found that way is still an error). -/
+def noSettingsRun : IO (Option TabCheck × Nat × Option TabCheck × Option TabCheck) :=
+  withTempDir fun dir => do
+    let old ← Ideil.Project.Trust.override.get
+    Ideil.Project.Trust.override.set (some .off)
+    try
+      let a := dir / "A.lean"
+      let n0 := dir / "N.md"
+      IO.FS.writeFile a "alpha\n"
+      IO.FS.writeFile n0 "notes\n"
+      let s0 : State := { docs := #[← load a, ← load n0], active := 1, cols := 100, rows := 30,
+                          tree := { root := dir } }
+      let br ← EngineBridge.new
+        { kind := .supervised, debounceMs := 0, autoRestartDelayMs := 0, inputsPollMs := 0 }
+        s0.doc.path
+      let r ← Stub.new 100 30
+      let w : World := { inputs := ← IO.mkRef 0, seed := ← IO.mkRef 7 }
+      let sim ← IO.mkRef ({} : Sim)
+      keep br w sim a "alpha\n" 0
+      let run : Run := { r, b := Stub.backend r, br, hk := EngineBridge.hooks br, w,
+                         sims := #[(a, sim)], bad := ← IO.mkRef #[], seen := ← IO.mkRef (0, 0) }
+      run.hk.onOpen s0
+      let mut sh : Shell := { st := s0, diskPollMs := 0 }
+      sh ← run.settle sh "the start"
+      sh ← run.step sh #[.app (.command .nextTab)]
+      sh ← run.settle sh "switch"
+      for _ in [0:400] do
+        if sh.st.tabCheck? 0 matches some (.passed _) then break
+        IO.sleep 2
+        sh ← run.step sh
+      let before := sh.st.tabCheck? 0
+      -- Lake's late answer: none
+      let info := (← br.sh.project.get).getD {}
+      br.sh.project.set (some { info with warning? := some "Lake's lookup was stopped" })
+      let mut positive := 0
+      for _ in [0:40] do
+        IO.sleep 2
+        sh ← run.step sh
+        -- (the first step after the answer may still show what was reported before it)
+        if sh.st.tabCheck? 0 matches some (.noProject _) then break
+      for _ in [0:40] do
+        IO.sleep 2
+        sh ← run.step sh
+        if sh.st.tabCheck? 0 matches some (.passed _) | some (.elaborated _) then
+          positive := positive + 1
+      let settled := sh.st.tabCheck? 0
+      sh ← run.step sh #[.key (.char 'E') {}]
+      sh ← run.settle sh "typing"
+      for _ in [0:400] do
+        if !(sh.st.tabCheck? 0 matches some (.checking _)) then break
+        IO.sleep 2
+        sh ← run.step sh
+      let typed := sh.st.tabCheck? 0
+      run.hk.onQuit
+      return (before, positive, settled, typed)
+    finally Ideil.Project.Trust.override.set old
+
+/-- The checks of `noSettingsRun`: a finished check that was made without the project's settings
+is never a positive mark, whatever a second checker said of it. -/
+def noSettings (check : Check) : IO Unit := do
+  let (before, positive, settled, typed) ← noSettingsRun
+  check "verdict oracle: without a project warning the clean, saved, re-checked tab holds the \
+      double tick (the control of the next check)" (before matches some (.passed _))
+    s!"{repr before}"
+  check "verdict oracle: once Lake's answer for the file is no answer, the tab says it was \
+      checked without the project's settings and shows no positive mark again"
+    (positive == 0 && settled matches some (.noProject _)) s!"{positive} {repr settled}"
+  check "verdict oracle: an error found without the project's settings is still shown as an \
+      error" (typed matches some (.errors _ _)) s!"{repr typed}"
+
 /-! ## The loop's look at the disk -/
 
 /-- A tab of `f` as the engine's reports leave a file that was re-checked and accepted. -/
@@ -820,6 +900,7 @@ def run (check : Check) : IO Unit := do
   diskUnits check
   forced check
   forcedFast check
+  noSettings check
   planted check
   -- the version tag moves with the text, in the one function
   let d : EditorDoc := {}

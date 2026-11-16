@@ -146,8 +146,10 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
     | none => none
   let s := match verdict with | some l => s.withMessage l | none => s
   -- "Restarting engine" goes once the engine states the file checked
-  let s := if s.message == "Restarting engine" && u.engineRun == some .ready then
-    s.clearMessage else s
+  let finishedRun := match u.engineRun with
+    | some .ready | some (.noProject _) => true
+    | _ => false
+  let s := if s.message == "Restarting engine" && finishedRun then s.clearMessage else s
   -- doc-level fields only for the document they were computed for: a late answer for a tab
   -- that is no longer active is dropped
   let forActive := match u.path with | some p => p == s.doc.path | none => true

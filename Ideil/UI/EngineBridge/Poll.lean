@@ -203,6 +203,20 @@ def poolDetail (single : String) (workers : Nat) (totalMb? : Option Nat) : Strin
 /-- The engine item's mark while the engine holds a finished check: a word, not a tick. -/
 def idleMark : String := "idle"
 
+/-- The tag after the engine item's mark when the engine finished a file Lake gave no answer for
+(`EngineRun.noProject`): the file was elaborated without the project's settings. -/
+def noProjectTag : String := " [no project settings]"
+
+/-- The tag while the file's own answer from Lake is still to come: its engine started with the
+settings another file of the project was given (`Project.startSetup`). -/
+def awaitingLakeTag : String := " [awaiting Lake]"
+
+/-- Why a check that finished before the file's own answer from Lake arrived is no verdict yet
+(`EngineRun.noProject`). -/
+def awaitingLakeWhy : String :=
+  "Lake has not answered for this file yet; it was started with the settings of another file \
+    of the project"
+
 /-- The message when a document's worker stopped and a new one took its place. -/
 def workerRestartedMessage : String :=
   "Engine worker stopped and was restarted: the diagnostics shown are from before, \
@@ -489,7 +503,9 @@ def lookupWaitMessage (ms : Nat) : String :=
     {ms / 1000} s"
 
 /-- The project warning as the message line shows it: after Lake's lookup took longer than its
-limit (`Project.isLookupTimeout`), how to try again (`key`: Restart Engine's key). -/
+limit (`Project.isLookupTimeout`), how to try again (`key`: Restart Engine's key). A lookup that
+was stopped because workspace trust was taken back (`Project.isLookupStopped`) says only that:
+a restart is refused while the folder is restricted. -/
 def projectWarningMessage (w key : String) : String :=
   if Project.isLookupTimeout w then s!"project: {w}; Restart Engine ({key}) looks it up again"
   else s!"project: {w}"
@@ -602,9 +618,10 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
                         sentGen := gen, staleUntilIdle := loc.staleUntilIdle || died }
       -- the text made in the op's task (`stateTextLater`)
       let later := stateTextLater s
-      -- after Lake's lookup took longer than its limit, a restart looks the file up again: a new
-      -- engine (a pooled one replaces the document's member, which is shut down)
-      let relookup := (← br.sh.project.get).any (·.warning?.any Project.isLookupTimeout)
+      -- after a lookup Lake gave no answer to (too long, stopped, failed, imports not built), a
+      -- restart looks the file up again: a new engine (a pooled one replaces the document's
+      -- member, which is shut down)
+      let relookup := (← br.sh.project.get).any (·.warning?.isSome)
       if relookup then loc := { loc with projectShown := false, projectWarning := false }
       runOp br fun eng? => do
         let text ← later
@@ -797,12 +814,30 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     if s.message == workerRestartedMessage && out.message.isNone then
       out := { out with message := some "" }
   let staleTag := if loc.staleUntilIdle then " stale" else if stopped then " stopped" else ""
-  let label := s!"{loc.kind.name} {mark}{progressTag}{staleTag}{loc.toolchainTag}{detail}"
+  -- Lake gave no answer for this file (its lookup took too long, was stopped, failed, or named
+  -- imports that are not built): the engine elaborated it without the project's settings, so its
+  -- finished check is said as that and never as `ready` (read here, before the report, so no
+  -- poll states `ready` first; while a switch runs the record is the previous document's)
+  let project? ← br.sh.project.get
+  -- the same while the file's own answer is still to come (an engine started from the project
+  -- record runs with the options of the file that filled it): no verdict until Lake confirms
+  let awaiting := !switching && project?.any (·.check?.isSome)
+  let projectWhy? := if switching then none
+    else (project?.bind (·.warning?)).orElse fun _ =>
+      if awaiting then some awaitingLakeWhy else none
+  let finished := ready && !stalled && !loc.staleUntilIdle
+  let projectTag := if !finished || projectWhy?.isNone then ""
+    else if project?.any (·.warning?.isSome) then noProjectTag else awaitingLakeTag
+  let label :=
+    s!"{loc.kind.name} {mark}{progressTag}{staleTag}{projectTag}{loc.toolchainTag}{detail}"
   if label != loc.label then
     loc := { loc with label }
     -- the same facts as data: the tabs and the status bar's colours read these
     let run : EngineRun := if err.isSome || stopped then .stopped
-      else if ready && !stalled && !loc.staleUntilIdle then .ready
+      else if finished then
+        match projectWhy? with
+        | some why => .noProject why
+        | none => .ready
       else if eng?.isNone && !busy then .none else .busy
     out := { out with engineLabel := some label, engineRun := some run }
   -- the next round of questions about the inputs (the active engine only once it finished)
