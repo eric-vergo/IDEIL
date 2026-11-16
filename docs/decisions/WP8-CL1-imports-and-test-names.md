@@ -15,7 +15,9 @@ every suite.
 
 * The product libraries, the tests and the manual have **no import that contributes nothing**, apart from
   the umbrella modules (`Ideil.lean`, `Ideil/Engine.lean`, `Ideil/UI/State.lean`, ...), whose job is to
-  import their children. Three imports of `IdeilProofs.Support` in `proofs/` were unused and are gone.
+  import their children. The analysis reported three imports of `IdeilProofs.Support` in `proofs/` as unused;
+  the proofs call its lemmas by name inside tactic blocks, which the olean analysis does not see, and
+  the proofs build failed without them, so `proofs/` is not narrowed: a module of theorems keeps its imports.
 * A file keeps a direct import for every module whose constants it uses. A transitively implied import is
   never dropped (that would make the file depend on another file's imports by accident), and a module is
   never added only because a deeper one is used.
