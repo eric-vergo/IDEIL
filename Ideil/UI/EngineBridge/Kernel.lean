@@ -103,8 +103,8 @@ def engineKernelState : UIKernelState → Engine.KernelState
 
 /-- The statuses with each declaration's kernel state merged in: `failed` if a route error line
 falls in the range (or the checker names one of its constants), `verified` if the verdict is
-`accepted` and it has constants, `replayed` if its command replayed, `pending` while a run of this epoch
-is in flight, else `notRun` (`kernelStateOf`). -/
+`accepted` and it has constants, `replayed` if its command replayed, `pending` while a run of this
+epoch is in flight, else `notRun` (`kernelStateOf`). -/
 def mergeKernel (ds : Engine.DeclStatuses) (route? : Option (Nat × Kernel.Route.Outcome))
     (check? : Option (Nat × Kernel.Verify.Verdict)) (epoch : Nat) (running : Bool := false) :
     Engine.DeclStatuses :=

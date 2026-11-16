@@ -68,9 +68,9 @@ def replayWords (l : String) : String :=
   | [a, b] => s!"{a}lean4lean replayed{b} (imports as given)"
   | _ => l
 
-/-- The kernel label as shown: a passed replay in words (`replayWords`), and without its tick for a file checked without the project's
-settings (`EngineRun.noProject`): an acceptance of what was elaborated that way is not one of
-the project's file. -/
+/-- The kernel label as shown: a passed replay in words (`replayWords`), and without its tick for a
+file checked without the project's settings (`EngineRun.noProject`): an acceptance of what was
+elaborated that way is not one of the project's file. -/
 def kernelShown (s : State) : String :=
   match s.engineRun with
   | .noProject _ => withoutTick s.kernelLabel

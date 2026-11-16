@@ -219,8 +219,8 @@ kernel), `clock` (the second check pending), `unverified` (not checked by any ke
 `diff-modified` (changed since its last check), `question` (its check no longer confirmed, or
 made without the project's settings), `dash`
 (no errors or warnings reported, no second checker: not a tick), `circle-large` (a ring: its own
-declarations replayed by lean4lean, imported constants taken as given: not a tick), `check-all` (accepted by a second
-checker: the only tick). -/
+declarations replayed by lean4lean, imported constants taken as given: not a tick), `check-all`
+(accepted by a second checker: the only tick). -/
 def checkIcon? : TabCheck → Option Nat
   | .readOnly _ => some (Codicon.cp "lock")
   | .restricted => some (Codicon.cp "shield")

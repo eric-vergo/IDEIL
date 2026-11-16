@@ -122,8 +122,9 @@ tag := "marks-editor"
     kernel. The dash is not a tick
 * * `✓✓` beside a theorem or a definition
   * a second checker accepted it in this version, with everything it uses (the re-check after a
-    save). It is the only tick, shown only while the engine says it has finished this text; where the gutter is narrow it is drawn as a single tick. A
-    definition without problems that no second checker has seen has no mark
+    save). It is the only tick, shown only while the engine says it has finished this text; where
+    the gutter is narrow it is drawn as a single tick. A definition without problems that no second
+    checker has seen has no mark
   * anything about what its statement means, or what it defines
 * * `○` (a dim ring) beside a declaration, `K+` on a tab (a ring in the window),
     `kernel: lean4lean replayed 12 (imports as given)`
