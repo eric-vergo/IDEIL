@@ -1,0 +1,220 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import LeanTests.Reach.Rules
+
+/-!
+# The plants of the reach gate's self-test
+
+Ways around a permit, around the bounded readers and around the one tree walk, as text:
+`ideil-reach selftest` compiles them against the built tree and requires every one to be
+reported (`expected`, `cExpected`, `objcExpected`) and every control to stay unreported
+(`controls`). The Lean plants are a module of their own (`ReachPlants`), which the gate treats
+as part of the product; the C plants are appended to a copy of `c/ideil_pty.c`, the Objective-C
+plant is a file of its own read under the name of an existing object.
+
+Among them are the spellings a check over source text did not see: a second binding of the C
+start under another name, a namespace in guillemets, the toolchain's C symbols bound directly, a
+bare name inside the primitive's namespace, an `open` on the line before, an import with
+initializers on, a read behind an `open`, a declaration named like a listed one's helper, and in
+C `forkpty`, `execvP`, `wordexp`, a class found by name and a raw `syscall`.
+-/
+
+namespace LeanTests.Reach.Plants
+
+/-- The Lean plants and controls: the module `ReachPlants`. -/
+def lean : String := r#"
+import Lean
+import Ideil.Rt.Permit
+import Ideil.Rt.TestHooks
+
+namespace Ideil.Project
+/-- A second binding of the C start under another name. -/
+@[extern "ideil_sys_spawn"] opaque quietStart (argv envp : @& Array String) (cwd : @& String)
+    (f0 f1 f2 qos : UInt32) (pg : UInt64) : IO UInt64
+/-- Lean's own start with the namespace in guillemets. -/
+def plantGuillemets (root : System.FilePath) : IO Unit := do
+  discard <| IO.«Process».spawn { cmd := "lake", args := #["build"], cwd := root }
+/-- Lean's own start through its C symbol. -/
+@[extern "lean_io_process_spawn"] opaque rawStart (a : IO.Process.SpawnArgs) :
+    IO (IO.Process.Child a.toStdioConfig)
+/-- A library loaded through the C symbol. -/
+@[extern "lean_load_dynlib"] opaque rawLoad : @& String → IO Unit
+/-- C text put into the compiled code. -/
+@[extern c inline "system(lean_string_cstr(#1))"] opaque plantInline (s : @& String) : UInt32
+/-- An ungated run. -/
+def plantUngated (root : System.FilePath) : IO Unit := do
+  discard <| Ideil.Rt.IO.runUngated { cmd := "lake", args := #["build"], cwd := root }
+/-- An ungated start behind `open … in`. -/
+def plantOpenIn (sa : Ideil.Rt.IO.SpawnArgs) : IO Unit := do
+  discard <| open Ideil.Rt.IO in spawnUngated sa
+/-- A start kept as a value in a table. -/
+def plantTable : Array (IO.Process.SpawnArgs → IO IO.Process.Output) := #[IO.Process.output]
+/-- A harmless body the compiler replaces by a start. -/
+@[implemented_by plantGuillemets] def plantImplementedBy (_root : System.FilePath) : IO Unit :=
+  pure ()
+/-- A start through three helpers. -/
+def plantDeep3 (a : IO.Process.SpawnArgs) : IO String := IO.Process.run a
+/-- The second helper. -/
+def plantDeep2 (a : IO.Process.SpawnArgs) : IO String := plantDeep3 a
+/-- The first helper. -/
+def plantDeep1 (root : System.FilePath) : IO String := plantDeep2 { cmd := "lake", cwd := root }
+/-- A raw load of a folder's library. -/
+def plantLoad (dir : System.FilePath) : IO Unit := Lean.loadDynlib (dir / "evil.dylib")
+/-- A raw load of a folder's plugin. -/
+def plantPlugin (dir : System.FilePath) : IO Unit := Lean.loadPlugin (dir / "evil.dylib")
+/-- An import with the folder's initializers. -/
+def plantImport (m : Lean.Name) : IO Unit := do
+  unsafe Lean.enableInitializersExecution
+  discard <| Lean.importModules #[{ module := m }] {} (loadExts := true)
+/-- An elaboration of a folder's text. -/
+def plantFrontend (text : String) (file : String) : IO Unit := do
+  discard <| Lean.Elab.runFrontend text {} file `Planted
+/-- An evaluation in a folder's environment. -/
+unsafe def plantEval (env : Lean.Environment) (n : Lean.Name) : Except String (IO Unit) :=
+  env.evalConst (IO Unit) {} n
+/-- A second trust decision. -/
+def plantDecider : IO Unit :=
+  Ideil.Rt.Permit.installTrustDecision fun _ p => pure (.ok p.toString)
+/-- A permit of the process's own invocation, made outside the engine program. -/
+def plantMint : IO (Ideil.Rt.Permit .git) := open Ideil.Rt.Permit in ofInvocation .git
+/-- A permit cast out of nothing. -/
+unsafe def plantCast : Ideil.Rt.Permit .git := unsafeCast ()
+/-- A read of the test build's switch. -/
+def plantHole : IO Bool := Ideil.Rt.TestHooks.holeOpen "git"
+/-- A function C can call. -/
+@[export ideil_planted_export] def plantExport (x : UInt32) : UInt32 := x
+/-- A permit by axiom. -/
+axiom plantAxiom : Ideil.Rt.Permit .git
+
+/-- A blocking unbounded read behind an `open`. -/
+def plantRead (p : System.FilePath) : IO String := open IO in FS.readFile p
+/-- The same through a handle. -/
+def plantHandle (p : System.FilePath) : IO String := do
+  let h ← IO.FS.Handle.mk p .read
+  h.readToEnd
+/-- The same behind `open IO.FS in`. -/
+def plantReadBin (p : System.FilePath) : IO ByteArray := open IO.FS in readBinFile p
+/-- The lines of a file. -/
+def plantLines (p : System.FilePath) : IO (Array String) := IO.FS.lines p
+/-- IDEiL's own blocking open. -/
+def plantOpenRead (p : System.FilePath) : IO Ideil.Rt.IO.Fd := Ideil.Rt.IO.Fd.openRead p
+/-- A walk. -/
+def plantWalk (p : System.FilePath) : IO (Array System.FilePath) := p.walkDir
+/-- A listing. -/
+def plantReadDir (p : System.FilePath) : IO (Array IO.FS.DirEntry) := System.FilePath.readDir p
+/-- A walk of IDEiL's own listing, recursive and unnamed. -/
+partial def plantListWalk (d : System.FilePath) : IO Unit := do
+  for n in ← Ideil.Rt.IO.listDir d do plantListWalk (d / n)
+/-- A listing named as flat in the self-test's list, and recursive. -/
+partial def plantFlat (d : System.FilePath) : IO Unit := do
+  for n in ← Ideil.Rt.IO.listDir d do plantFlat (d / n)
+
+/-- Control: a start behind a permit. -/
+def okGated (p : Ideil.Rt.Permit .lake) (a : Ideil.Rt.IO.SpawnArgs) : IO Unit :=
+  discard <| Ideil.Rt.Permit.run p a
+/-- Control: asks, then starts behind the permit. -/
+def okAsked (root : System.FilePath) : IO Unit := do
+  okGated (← Ideil.Rt.Permit.ask .lake root) { cmd := "lake", cwd := root }
+/-- Control: a read through the bounded reader. -/
+def okRead (p : System.FilePath) : IO String := Ideil.Rt.IO.readFile p
+/-- Control: a listing named as flat in the self-test's list, one level. -/
+def okFlat (d : System.FilePath) : IO Nat := return (← Ideil.Rt.IO.listDir d).size
+end Ideil.Project
+
+namespace IO.Process
+/-- A bare name inside the primitive's namespace. -/
+def plantNamespace (root : System.FilePath) : IO Unit := do
+  discard <| output { cmd := "lake", args := #["build"], cwd := root }
+end IO.Process
+
+open
+  IO.Process in
+/-- `open` on the line before. -/
+def plantOpenLine : IO Unit := do discard <| output { cmd := "lake" }
+
+/-- Named like a helper of a listed declaration. -/
+def Ideil.Rt.Proc.psSample.extra (root : System.FilePath) : IO Unit := do
+  discard <| Ideil.Rt.IO.runUngated { cmd := "lake", cwd := root }
+"#
+
+/-- The Lean plants that must be reported: the report's tag and the declaration. -/
+def expected : List (String × String) := [
+  ("start", "Ideil.Project.quietStart"), ("start", "Ideil.Project.plantGuillemets"),
+  ("start", "Ideil.Project.rawStart"), ("load", "Ideil.Project.rawLoad"),
+  ("extern", "Ideil.Project.rawStart"), ("extern", "Ideil.Project.rawLoad"),
+  ("extern", "Ideil.Project.plantInline"), ("start", "Ideil.Project.plantUngated"),
+  ("start", "Ideil.Project.plantOpenIn"), ("start", "Ideil.Project.plantTable"),
+  ("start", "Ideil.Project.plantImplementedBy"), ("start", "Ideil.Project.plantDeep1"),
+  ("start", "Ideil.Project.plantDeep2"), ("start", "Ideil.Project.plantDeep3"),
+  ("load", "Ideil.Project.plantLoad"), ("load", "Ideil.Project.plantPlugin"),
+  ("import", "Ideil.Project.plantImport"), ("elab", "Ideil.Project.plantFrontend"),
+  ("eval", "Ideil.Project.plantEval"), ("mint", "Ideil.Project.plantDecider"),
+  ("mint", "Ideil.Project.plantMint"), ("mint", "Ideil.Project.plantCast"),
+  ("hole", "Ideil.Project.plantHole"), ("export", "Ideil.Project.plantExport"),
+  ("axiom", "Ideil.Project.plantAxiom"), ("read", "Ideil.Project.plantRead"),
+  ("read", "Ideil.Project.plantHandle"), ("read", "Ideil.Project.plantReadBin"),
+  ("read", "Ideil.Project.plantLines"), ("read", "Ideil.Project.plantOpenRead"),
+  ("list", "Ideil.Project.plantWalk"), ("list", "Ideil.Project.plantReadDir"),
+  ("list", "Ideil.Project.plantListWalk"), ("list", "Ideil.Project.plantFlat"),
+  ("start", "IO.Process.plantNamespace"), ("start", "plantOpenLine"),
+  ("start", "Ideil.Rt.Proc.psSample.extra")]
+
+/-- The controls that must not be reported. -/
+def controls : List String := [
+  "Ideil.Project.okGated", "Ideil.Project.okAsked", "Ideil.Project.okRead",
+  "Ideil.Project.okFlat"]
+
+/-- What the self-test adds to the lists: the two declarations named as flat. -/
+def allow : Array (String × Entry) := #[
+  ("list", ⟨`ReachPlants, `Ideil.Project.plantFlat, .flat, "self-test: flat, but recursive"⟩),
+  ("list", ⟨`ReachPlants, `Ideil.Project.okFlat, .flat, "self-test: flat"⟩)]
+
+/-- The C plants, appended to a copy of `c/ideil_pty.c`. -/
+def c : String := r#"
+#include <dlfcn.h>
+#include <stdio.h>
+#include <spawn.h>
+#include <util.h>
+#include <wordexp.h>
+int planted_c(const char *p, char **argv) {
+  int m; if (forkpty(&m, 0, 0, 0) == 0) execvP(p, "/bin", argv);
+  wordexp_t w; wordexp(p, &w, 0);
+  int (*g)() = (int (*)())posix_spawn; g();
+  void *h = dlopen(p, 0); (void)h;
+  FILE *f = popen(p, "r"); (void)f;
+  if (system(p)) return 1;
+  const char *sh = "/bin/sh"; (void)sh;
+#if defined(__aarch64__)
+  __asm__ volatile("svc #0x80");
+#endif
+  return syscall(59, p, argv, 0);
+}
+"#
+
+/-- What the report on the C plants must hold. -/
+def cExpected : List String := [
+  "imports _forkpty,", "imports _execvP,", "imports _wordexp,", "imports _posix_spawn,",
+  "imports _dlopen,", "imports _popen,", "imports _system,", "imports _syscall,",
+  "imports _syscall (start)", "imports _forkpty (start)", "the text `/bin/sh`",
+  "supervisor-call"]
+
+/-- The Objective-C plant: a class found by name, a message sent by a selector made at run time. -/
+def objc : String := r#"
+#import <Foundation/Foundation.h>
+#import <objc/runtime.h>
+int planted_m(void) {
+  id t = [[NSClassFromString(@"NSTask") alloc] init];
+  [t performSelector:sel_registerName("launch")];
+  return 0;
+}
+"#
+
+/-- What the report on the Objective-C plant must hold. -/
+def objcExpected : List String := [
+  "imports _NSClassFromString,", "imports _NSClassFromString (lookup)",
+  "imports _sel_registerName (lookup)", "imports _objc_msgSend$performSelector: (lookup)",
+  "the text `NSTask`"]
+
+end LeanTests.Reach.Plants

@@ -715,6 +715,13 @@ lean_exe «ideil-doc-check» where
   root := `LeanTests.DocCheck
   supportInterpreter := true
 
+/-- The reach gate (`LeanTests/Reach.lean`): which declarations of the built environment can reach
+a process start, a code load, an elaboration, a file open or a folder listing, held against its
+lists, and the symbols the C objects import. Not a default target. -/
+lean_exe «ideil-reach» where
+  root := `LeanTests.Reach
+  supportInterpreter := true
+
 /-! ## Build-time art
 
 IDEiL's pictures are Lean values drawn by PILean when the app is built
