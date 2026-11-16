@@ -28,9 +28,11 @@ alternatives, and the argument for each side. A reviewer's opinion on any of the
 - **Against.** "Complete" suggests "finished, nothing more to check". The count includes nodes whose proof rests
   on a project axiom or on compiled code (`fork:src/VersoBlueprint/Stats/Collect.lean` `leanProgressOf`), which
   the node marks show with `⚠`, not `✓`: the count and the marks disagree in tone for those nodes. "sorry-free"
-  says exactly what is counted. And the count, the bar's green and the graph's green fills do not follow the
-  kernel replay: on a site whose replay rejected the build (row M10) the nodes are `⊘` and the headline says
-  rejected, while the bar is green and the Blueprint Summary says "Fully closed". Not changed in this round.
+  says exactly what is counted. The colours now follow the kernel replay (`SITES.md` "Colour"): the count's
+  words stay "Lean complete" and "Fully closed" in every state, with "as the compiled files report, not
+  replayed by a kernel" or "this build was rejected by the kernel checker" beside them when no accepted replay
+  of every node stands behind them. Still so: under an accepted replay an axiom-resting node is counted and
+  filled green while its mark is `⚠`.
 
 ## 3. The mark of a file no second checker has checked (changed since the first version of this packet)
 

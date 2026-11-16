@@ -74,12 +74,15 @@ sentence as a notification.
 Tests: `LeanTests/TabCheckStates.lean` (each state and its words), `LeanTests/VerdictCurrency.lean` (reports of
 another generation, another document, the bridge's restore), `LeanTests/VerdictOracle.lean` (the property
 below, against ground truth), `LeanTests/StatusBarHidden.lean`, `LeanTests/CheckedWords.lean`,
-`tests/pty/test_verdict_currency.py` (four end-to-end cases in the terminal UI).
+`tests/pty/test_verdict_currency.py` (ten end-to-end cases in the terminal UI: a changed import, a dead
+worker, a worker that stops again, an unsaved forgery, the re-check off, the kernel off, and a file changed
+on disk while hidden, while shown, deleted or replaced, and by a `git checkout` of several open files).
 
 **The property the tests aim at** (`LeanTests/VerdictOracle.lean` module docstring): the dash and the double tick
 on a tab each imply that a running engine finished exactly the text the tab holds, against the inputs that are
 current, and found it clean; the double tick implies also that the independent check accepted exactly that text
-and those inputs, and that the buffer is saved. The oracle runs the real application loop and the real bridge,
+and those inputs, that the buffer is saved, and (once the loop had its two seconds to look) that the file on
+disk holds exactly that text. The oracle runs the real application loop and the real bridge,
 with **stand-in engines** that keep the ground truth; it does not exercise the real engines' production of
 "finished" (the end-to-end pty tests do, for the supervised engine).
 
@@ -146,6 +149,20 @@ the re-check". Not seen to mislead in this packet's runs; listed as a question (
 | Build panel | "exit 0 in 0.9 s, 0 errors", "up to date: nothing to build" | Lake's exit code and output | `manual/Manual/Guide/Lean.lean` "Building the Project" |
 | Command line | `ideil-engine --check`: "con-leche: accepted 26 declarations (… ms, export … bytes in … ms)" | the checker's own words | `Ideil/Kernel/Verify.lean` `Verdict.line` |
 
+## The file behind a tab
+
+Every open tab, shown or not, is compared with its file every two seconds (`Ideil/UI/RunDisk.lean` `decide`,
+`pollMs`; `Ideil/UI/App/Loop.lean` `afterTick`), and at once when the window comes to the front, the active
+tab changes, on Refresh and before a diff or an audit.
+
+| The file | The tab | Its mark |
+|---|---|---|
+| changed, the tab has no unsaved changes, **hidden** | reloaded (a new generation) | `Δ` until it is shown, then checked (T7) |
+| changed, no unsaved changes, **shown** | reloaded, sent to the engine | `⟳`, then what the check finds; the dash `–` when clean (the re-check runs on a save from IDEiL, not on a reload) |
+| changed, the tab has unsaved changes | keeps its text; notice "NAME: file changed on disk (Revert File to reload)" once | whatever an unsaved text has: never `✓✓` |
+| deleted or moved away | keeps its text **as unsaved changes**; notice "NAME: file deleted on disk (Save writes it again)" | the dash (or its problems): never `✓✓` |
+| replaced by another file (a rename over it), a `git checkout` of several open files | as "changed", each tab by itself | as above |
+
 ## What is not detected
 
 Stated as plainly as the positives. Each is either a decision (on purpose) or a limit; none is hidden in the
@@ -180,8 +197,13 @@ product's own documents, but some are only in code comments or decision files, a
    route as a verdict.
 8. **The Sorry Tracker is a text search**; the Comparator audit compares **printed** types and no definition
    bodies; "matches its manifest" is the image shipper's own manifest.
-9. **The oracle uses stand-in engines** (above): the property is tested end to end only for the four pty
-   cases and the reducer tests.
+9. **The oracle uses stand-in engines** (above): the property is tested end to end only for the pty cases and
+   the reducer tests.
+10. **A file is identified by its modification time** (seconds and nanoseconds). One replaced by another file
+   that carries the same time to the nanosecond is not noticed; for up to two seconds after a change on disk
+   a tab shows the mark from before.
+11. **A reloaded file is not re-checked by the second checker**: the re-check runs on a save from IDEiL, so a
+   file changed outside and reloaded ends at the dash until it is saved here.
 
 ## Closed since the first version of this packet
 

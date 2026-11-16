@@ -150,22 +150,19 @@ save) and what the mark then is.
   modules, and a node whose declaration has no known module (declared in the file that captured
   the site's data, which need not be compiled) keeps the neutral mark.
 - The error message of a worker that stops again after its one automatic restart says so
-  ("… (stopped again after its one automatic restart; Cmd-R restarts)"). Not seen in a run.
+  ("… (stopped again after its one automatic restart; Cmd-R restarts)"); tested end to end in the
+  terminal UI (`tests/pty/test_verdict_currency.py`).
 - The manual's page on the window gives both meanings.
 - The figure of the tab's states (`verdictPicture`) reads the first clause of each
   constructor's doc string; the doc strings now start with a clause that reads on its own.
 
 ## Not closed
 
-- The dependency graph's fills, the progress bars of the Project Stats page and the Blueprint
-  Summary ("Lean complete", "Fully closed") are drawn and worded from `sorry`-freedom as the
-  compiled files report it, on every site, also one whose replay rejected the build. They carry
-  no check mark and never say proved, and the page's explanation says that the count is not a
-  check by a kernel; a reader who goes by colour still sees green on a rejected build.
-- A node whose Lean code is written inside the blueprint's own text (a literate code block) has
-  no module recorded with it: it gets the check mark under an accepted replay, which covers the
-  chapter modules; a block in a file that is run as a script and never compiled would not be
-  covered and would still get it.
+- Closed since by `WP8-FX-V3-colour-and-disk.md`: a site's success colours follow the replay, and
+  a code block's declarations record their module, so a block in a file that is never compiled
+  gets the neutral mark.
+- A node whose proof rests on a project axiom or on compiled code is counted, and under an
+  accepted replay filled, as "Lean complete", while its mark is `⚠`.
 - The fork's `ProvedStatus.proved` and the data token `proved` of a declaration's status in
   `code-site.json` keep their names: they are data, not shown.
 
@@ -179,9 +176,9 @@ save) and what the mark then is.
    be unambiguous too).
 5. With the kernel switched off, an accepted re-check gives the double tick (the alternative:
    keep a warning mark as long as the kernel is off, whatever the re-check says).
-6. The site's counts keep the words "Lean complete" and the bar its colours: they count
-   `sorry`-freedom as the compiled files report it, and the page says so; no count is called
-   proved.
+6. The site's counts keep the words "Lean complete": they count `sorry`-freedom as the compiled
+   files report it, and the page says so; no count is called proved. Their colours follow the
+   replay (`WP8-FX-V3-colour-and-disk.md`).
 7. The replay's record is written into the project's build directory by `vbp build`; IDEiL keeps
    it with the generated site instead, so that generating a site writes nothing into the
    project.

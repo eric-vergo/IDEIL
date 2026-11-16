@@ -132,7 +132,8 @@ Stated as plainly as the rest. Each is also marked where it matters in the other
    report is not in the repository (`HISTORY.md` says where its findings are).
 8. **Three defects the first version of this packet reported are fixed** and described as they are now: the dim
    tick's hover (`HISTORY.md` J), the kernel-off wording (J2) and the headline's "Lean statement proved" for a
-   proof no kernel replayed (J3; `MATRIX.md` rows M10 and M11). What is left of the third: a site's green graph
-   fills, progress bars and "Lean complete" counts do not follow the kernel replay (`OPEN-CHOICES.md` item 2).
+   proof no kernel replayed (J3; `MATRIX.md` rows M10 and M11). Three more since: a site's success colours
+   follow the replay (J4), a code block in a file that is never compiled gets no check mark (J5), and a hidden
+   tab no longer keeps the double tick over a file changed on disk (J6).
 9. Not attempted: a project on another toolchain with a rebuilt import (Q10), a rebuild that keeps modification
    time and size (Q8), two editor groups on one file (Q1).

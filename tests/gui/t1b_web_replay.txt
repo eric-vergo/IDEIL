@@ -28,6 +28,18 @@ expect page 1 text .bp_stats_replay_trusted ~ It leaves trusted: the checker and
 #NOTPROVED expect page 1 js getComputedStyle(document.querySelector('.bp_stats_verdict'),'::before').content.includes('✓') = false
 #REJECTED expect page 1 text .bp_stats_replay_message ~ Cmp.sneaky
 #REJECTED expect page 1 js (()=>{const c=getComputedStyle(document.querySelector('.bp_stats_replay_summary')).color.match(/\d+/g).map(Number);return c[0]>c[1]+60&&c[0]>c[2]+60})() = true
+# colour is a statement too: the page says what stands behind its counts, and the bar is in the success colour
+# only under an accepted replay of every node
+expect page 1 attr data-bp-replay-state .bp_project_stats = @REPLAY@
+#PROVED expect page 1 js (s=>{const c=getComputedStyle(document.querySelector(s)).backgroundColor.match(/\d+/g).map(Number);return c[1]>c[0]+25&&c[1]>c[2]+25})('.bp_stats_bar .bp_stats_status_fully-proved') = true
+#PROVED expect page 1 count .bp_stats_replay_counts = 0
+#NOTPROVED expect page 1 js (s=>{const c=getComputedStyle(document.querySelector(s)).backgroundColor.match(/\d+/g).map(Number);return c[1]>c[0]+25&&c[1]>c[2]+25})('.bp_stats_bar .bp_stats_status_fully-proved') = false
+#NOTPROVED expect page 1 js (s=>{const c=getComputedStyle(document.querySelector(s)).backgroundColor.match(/\d+/g).map(Number);return c[1]>c[0]+25&&c[1]>c[2]+25})('.bp_stats_legend .bp_stats_status_fully-proved') = false
+#NOTPROVED expect page 1 text .bp_stats_legend ~ Lean complete, dependencies too (
+#NOTPROVED expect page 1 count .bp_stats_replay_counts = 1
+#REJECTED expect page 1 text .bp_stats_replay_counts ~ This build was rejected by the kernel checker
+#REJECTED expect page 1 js (()=>{const c=getComputedStyle(document.querySelector('.bp_stats_replay_counts')).color.match(/\d+/g).map(Number);return c[0]>c[1]+60&&c[0]>c[2]+60})() = true
+#NOTPROVED expect page 1 js [...document.querySelectorAll('.bp_project_stats *')].some(e=>{if(e.closest('code,pre'))return false;const c=getComputedStyle(e);return [c.backgroundColor,c.borderLeftColor,c.color].some(v=>{const m=v.match(/[\d.]+/g).map(Number);return (m[3]===undefined||m[3]>0)&&m[1]>m[0]+25&&m[1]>m[2]+25})}) = false
 expect page 1 js document.scrollingElement.scrollWidth<=document.scrollingElement.clientWidth = true
 shot replay_@NAME@_stats.png
 # a chapter page: the mark of the Lean link in a node's header
@@ -35,5 +47,17 @@ web 1 click #toc a[href*="Comparator"]
 expect 20000 page 1 url ~ Comparator
 expect 20000 page 1 js [...document.querySelectorAll('.bp_code_status_symbol')].map(e=>e.textContent).join('') ~ @SYMBOL@
 #NOTPROVED expect page 1 js [...document.querySelectorAll('.bp_code_status_symbol')].some(e=>e.textContent.includes('✓')) = false
+# every node block says what stands behind its Lean code
+expect page 1 js [...document.querySelectorAll('[data-bp-replay-scope]')].length>0&&[...document.querySelectorAll('[data-bp-replay-scope]')].every(e=>e.getAttribute('data-bp-replay-scope')==='@REPLAY@') = true
 shot replay_@NAME@_chapter.png
+# the dependency graph: a node's fill is in the success colour only under an accepted replay of its module
+web 1 click #toc a[href*="Dependency-Graph"]
+expect 20000 page 1 url ~ Dependency-Graph
+expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas svg g.node').length>0 = true
+#PROVED expect 20000 page 1 js [...document.querySelectorAll('.bp_graph_canvas svg g.node')].every(g=>g.classList.contains('bp_replay_accepted')) = true
+#PROVED expect page 1 js [...document.querySelectorAll('.bp_graph_canvas svg g.node')].every(g=>{const c=getComputedStyle(g.querySelector('ellipse,polygon,path')).fill.match(/\d+/g).map(Number);return c[1]>c[0]+25&&c[1]>c[2]+25}) = true
+#NOTPROVED expect page 1 js [...document.querySelectorAll('.bp_graph_canvas svg g.node')].some(g=>g.classList.contains('bp_replay_accepted')) = false
+#NOTPROVED expect page 1 js [...document.querySelectorAll('.bp_graph_canvas svg g.node')].some(g=>{const c=getComputedStyle(g.querySelector('ellipse,polygon,path'));return [c.fill,c.stroke].some(v=>{const m=v.match(/\d+/g).map(Number);return m[1]>m[0]+25&&m[1]>m[2]+25})}) = false
+#NOTPROVED expect page 1 text .bp_graph_legend ~ Lean code without sorry (
+shot replay_@NAME@_graph.png
 quit

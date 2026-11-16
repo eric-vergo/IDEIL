@@ -139,7 +139,7 @@ the node's Lean code.
 | Mark | When | Words (tooltip, node view) |
 |---|---|---|
 | `✓` | every Lean declaration of the node, with everything it uses, is free of `sorry` (the inspection could read every body it reached), no axiom outside the standard three, **and the kernel replay accepted the node's module** | "Lean proof complete: no sorry in it or in what it uses; checked again in Lean's kernel by leanchecker (Lean 4.35.0)" (theorem), "Lean definition complete: …" (definition) |
-| `◇` (neutral colour) | the same without an accepted replay that covers it: no replay, no verdict, the declaration's module outside the project or not known | "Lean proof without sorry, as the compiled files report; not replayed by a kernel (REASON)" |
+| `◇` (neutral colour) | the same without an accepted replay that covers it: no replay, no verdict, or the node is not part of a replayed module (a declaration's module is outside the project's replayed modules, or is not known: a code block in a file that is never compiled) | "Lean proof without sorry, as the compiled files report; not replayed by a kernel (REASON)" |
 | `⊘` (error colour) | the same, and the replay rejected the build: every such node, since the checker stops at its first problem | "Lean proof not accepted: leanchecker (Lean 4.35.0) rejected this build (module M)" |
 | `⚠` | free of `sorry` but resting on an axiom outside the standard three, or on compiled code | "Lean proof without sorry, resting on an axiom outside Lean's standard three (NAME)" / "… resting on the result of compiled code (NAME)" |
 | `⚠` | an axiom or opaque constant as the node's declaration | "Declared without a proof or a body (an axiom or an opaque constant): assumed, not proved" |
@@ -152,6 +152,42 @@ The status legend ends "A mark is about the Lean code only. No tool checks that 
 the same as the Lean statement." The graph's legend: border "In Lean, no sorry", fill "Lean code without
 sorry" / "Lean code without sorry, dependencies too", with "A status is about Lean code: no tool checks that a
 Lean statement says what its informal statement says."
+
+## Colour
+
+`fork:src/VersoBlueprint/StatusColors.lean` `successColors`, `replayScopeCss`;
+`fork:src/VersoBlueprint/ReplayView.lean`; `fork:src/VersoBlueprint/Replay.lean` `siteState`.
+
+Green is a statement, so it follows the replay as the check mark does. Every success colour is a custom
+property with two values; the property the stylesheets use carries a neutral grey and takes its green value
+only inside an element marked as accepted (the class `bp_replay_accepted`, or the attribute
+`data-bp-replay-scope="accepted"`). A page or an element that carries no such mark shows no green.
+
+| What | Green when | Otherwise |
+|---|---|---|
+| A node: its fill and border in the dependency graph, its mark, the status chips of its Lean code | its Lean code has no `sorry` **and** the accepted replay covers the module of every Lean declaration of the node (the check mark's rule, without the axiom condition: see below) | grey fill and border; `◇` or `⊘` |
+| The graph's darker fill, "dependencies too" | as above, and the replay covers every node the node depends on, directly or not | the node is drawn as complete on its own (the lighter fill) |
+| Counts, bars, legends: the progress bar and its legend on Project Stats, the cards "Fully closed" and "Lean complete, dependencies open" of the Blueprint Summary, the graph's legend | the replay accepted the build **and** no node with Lean code is left uncovered (`Replay.siteState`: `accepted`) | grey; each entry says "(as the compiled files report, not replayed by a kernel)", the page says once why ("The counts are as the compiled files report, not replayed by a kernel: REASON."); Project Stats lists the uncovered nodes |
+| After a rejected replay | nothing | grey fills, bars and cards; the entries say "(this build was rejected by the kernel checker)"; the sentence "This build was rejected by the kernel checker: the counts say what the compiled files report, and nothing here counts as checked by a kernel." and the headline are in the error colour |
+
+**No per-node green on a partly rejected project.** `leanchecker` stops at its first problem, the result of a
+rejected replay records no module as accepted, and which declarations rest on the rejected one is not known.
+So a rejection stands against every node. Per-node colour exists only under an accepted replay, for the nodes
+it does not cover.
+
+**A code block in a file that is never compiled.** A declaration written in a code block of the blueprint's
+own text records the module the block was elaborated in (`Data.LiterateDef.module`). The node is covered only
+when that module is among the replayed ones; otherwise its mark is `◇` with "not part of a replayed module: M
+is not among the project's modules that were replayed" (or "… the module of D is not known"), its fill is
+grey, and the site's counts are grey with "1 node with Lean code is not part of a replayed module".
+
+The headline's card and the sentence "Accepted: …" of the replay band are marked by their own standing, so
+they stay green on a site whose counts are grey because one node is uncovered. The work queue's "ready"
+stripe is the graph's blue for "ready", not a success colour.
+
+Not changed: a node whose proof rests on a project axiom or on compiled code has the mark `⚠` and is still
+counted, and filled, as "Lean complete" (`OPEN-CHOICES.md` item 2): under an accepted replay its fill is
+green.
 
 ## Counts ("How far along") and the ledger
 
@@ -242,10 +278,9 @@ overstated or ambiguous one reworded, three with a change of what is computed).
    dependencies are loaded, not replayed. And nothing by a kernel at all where the band says "Not replayed".
 2. That the compiled modules are an honest build of the sources (they are the project's own build output; the
    replay checks the compiled modules, not that they came from the sources shown).
-2a. That its colours follow the replay. The dependency graph's fills, the progress bars and the Blueprint
-   Summary ("Lean complete", "Fully closed") report `sorry`-freedom as the compiled files give it, with or
-   without a replay: on a site whose replay rejected the build they are still green (`OPEN-CHOICES.md` item 2).
-   The check mark, the headline and the band are what follow the replay.
+2a. That a green node rests on no axiom: colour follows the replay ("Colour" above), and a kernel accepts a
+   proof from a project axiom. Such a node has the mark `⚠` and a green fill under an accepted replay
+   (`OPEN-CHOICES.md` item 2).
 3. That a Lean statement says what its informal statement, docstring, claim or attestation says.
 4. That the release a site was ported from (another Lean, another Mathlib) checks.
 5. Anything about results of a paper that are not formalized: a site shows the theorems it has.

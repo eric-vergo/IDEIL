@@ -206,9 +206,49 @@ toolchain's `leanchecker` rejects the module.
   forged fixture: accepted, rejected, no checker, stopped at the limit). IDEiL: the flow `replay` of
   `tests/gui/t1b.sh` (the four states on sites generated in the app from `tests/fixtures/replay-states`, built in
   the test).
-- **Left open.** The graph's fills, the progress bars and the Blueprint Summary are green and say "Lean
-  complete" / "Fully closed" on every site, also a rejected one: they report `sorry`-freedom as the compiled
-  files give it (`SITES.md`, "What a site does not establish"; `OPEN-CHOICES.md` item 2).
+- **Left open then, closed since:** the colours (J4) and a code block in a file that is never compiled (J5).
+
+## J4. Success colours did not follow the replay (closed)
+
+- **What was wrong.** On a site whose replay rejected the build, or ran none, the graph's fills, the progress
+  bars and the Blueprint Summary's "Fully closed" were green: they were drawn from `sorry`-freedom alone. Found
+  by the independent check of the replay's states.
+- **What changed** (fork pull request #11; `SITES.md` "Colour"). A success colour is a custom property whose
+  green value applies only inside an element marked as accepted. A node is green by the check mark's rule;
+  counts, bars and legends only when the replay accepted the build and covers every node; after a rejection
+  nothing is green and the sentence beside the counts is in the error colour; without a verdict every entry
+  that would be green says "as the compiled files report, not replayed by a kernel".
+- **Test.** Fork: `tests/VersoBlueprintTests/BlueprintKernelReplay.lean` "Colour follows the replay" (the
+  tokens, the scope rules, the classes and words per state); `tests/browser/test_kernel_replay_colours.py`
+  (computed colours of an accepted, a rejected and an unreplayed site, light and dark: no greenish colour on
+  any page of the last two). IDEiL: the flow `replay` reads the bar's, the page's and the graph nodes' computed
+  colours per state.
+
+## J5. A code block in a file that is never compiled could get the check mark (closed)
+
+- **What was wrong.** A declaration written in a code block of the blueprint's text had no module recorded
+  with it, so an accepted replay counted as covering it whatever file the block was in.
+- **What changed.** The block records the module it was elaborated in; a node is covered only when every
+  declaration's module is known and among the replayed ones. Otherwise the neutral mark with the reason "not
+  part of a replayed module".
+- **Test.** Fork: `BlueprintKernelReplay.lean` "A code block in a module that was not replayed" (a fixture
+  block: its module recorded; the mark, the block's attribute and its link's symbol under a replay that
+  covers the module, one that does not, and none).
+
+## J6. A hidden tab kept the double tick over a file changed on disk (closed)
+
+- **What was wrong.** A re-checked file (`✓✓`) rewritten by another program kept the double tick while its
+  tab was hidden: the two-second look at the disk covered the shown tab only, and the look at every tab ran
+  when the window came to the front, which a terminal never reports. Seen in the terminal UI while this
+  packet's shots were retaken.
+- **What changed.** Every open tab is compared with the disk every two seconds (`Ideil/UI/App/Loop.lean`
+  `afterTick`, `Shell.diskPollMs`). A reloaded hidden tab has a new text generation, so its mark is `Δ`. A
+  file that is gone leaves its tab with unsaved changes (`RunDisk.goneDoc`), which has no positive mark.
+- **Test.** `LeanTests/VerdictOracle.lean`: the operations "disk" and "gone" (nothing tells the editor), the
+  stronger mark requires the file to hold the tab's text, `planted` (a loop that does not look: the oracle
+  finds the stale double tick), `diskUnits` (the tick function both loops share).
+  `tests/pty/test_verdict_currency.py`: changed while hidden, while shown and with unsaved edits, deleted or
+  replaced by a rename, and a `git checkout` of three open files.
 
 ## K. Other records found inconsistent while preparing this packet
 
@@ -219,8 +259,9 @@ toolchain's `leanchecker` rejects the module.
 - After a worker that kills itself, the message "Engine worker stopped and was restarted: …" stayed on screen
   while the tab and the engine item already said stopped. Changed: the error message of a worker that stops
   again after its restart says so ("engine error: … (stopped again after its one automatic restart; Cmd-R
-  restarts)", `Ideil/UI/EngineBridge/Poll.lean` `stoppedAgainNote`). Not seen in a run and not covered by a
-  test: the retake of the shot showed only the engine error's message, without the restart message beside it.
+  restarts)", `Ideil/UI/EngineBridge/Poll.lean` `stoppedAgainNote`). Seen in a run and tested end to end
+  (`tests/pty/test_verdict_currency.py` `test_worker_that_stops_again_says_so`: the message, the stopped item
+  and tab, no further restart, Restart Engine starts a worker again).
 - In the GUI gutter the double tick is drawn only when the line-number column is wide enough; otherwise an
   accepted declaration shows a single tick. Since the state without a second checker is now a dash, a tick of
   either width means "accepted by a second checker", and the two states differ by shape at every width.

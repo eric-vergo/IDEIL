@@ -104,17 +104,19 @@ inside IDEiL's 480 s; a project several times its size would get "did not finish
 
 - `figures`: skipped by its own runner (no built PILean example on this machine). `bundle-codesite`: not run
   (it needs a built test bundle).
-- `gui-regress.sh` (the GUI goldens) was not run: a golden that shows a dimmed tick beside a declaration or on a
-  tab would now show a dash and need re-recording.
+- `gui-regress.sh` (the GUI goldens) was not run in this batch. Run since (batch FX-V3): one golden,
+  `pane_math`, showed a changed mark and was re-recorded.
 - The fork's `check_source_schema` (no `jsonschema`), its browser suite beyond the baseline's six known
   failures, and `lake comparator` (Linux).
-- The engine error's new words for a worker that stops again after its restart were not seen in a run.
+- The engine error's new words for a worker that stops again after its restart were not seen in a run in
+  this batch; seen and tested since (FX-V3).
 - Packet row M7 was not retaken. A tab of a file changed on disk while hidden was seen to keep its mark in the
-  terminal until shown (the helper's observation; the `Δ` mark was seen in the GUI after Replace in Files).
+  terminal until shown (the helper's observation; the `Δ` mark was seen in the GUI after Replace in Files):
+  fixed since (FX-V3).
 - The replay on a project on Lean 4.36: the checker is the same source there; not run.
 - The independent check found, outside the rule under test: the graph's fills, the progress bars and the
-  Blueprint Summary stay green and say "Lean complete" / "Fully closed" on a site whose replay rejected the
-  build (the decision's "Not closed").
+  Blueprint Summary stayed green and said "Lean complete" / "Fully closed" on a site whose replay rejected the
+  build: fixed since (FX-V3, fork pull request #11).
 
 ## Defaults taken, pending the owner's review
 
