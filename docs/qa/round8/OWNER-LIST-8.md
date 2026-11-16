@@ -168,7 +168,7 @@ progress at the time of writing") may change A35 and A39; ask those two after it
 
 - **B1** Blueprint commands act on the open folder, so after Create from Code the new `blueprint/` folder must be
   opened as a folder before Blueprint: Build works. Make Blueprint commands follow the active tab's project
-  instead? (VS Code's commands act on the workspace folder of the active editor.)
+  instead?
 - **B3** Graph layout: PILean's is not yet good enough to replace Graphviz in the generator (crossings
   1.08–1.38×, clustered graphs 1.56–1.72× edge length). Keep Graphviz for now (recommended)?
 - **B14** The carry-over inventory ([`docs/status/WP8-R8-I6.md`](../../status/WP8-R8-I6.md)) has 22 rows "needs
@@ -196,7 +196,7 @@ progress at the time of writing") may change A35 and A39; ask those two after it
 - **B13** Delete the two old capture-tool crash reports in `~/Library/Logs/DiagnosticReports` and about 8 GB of
   old drag recordings in `/tmp/r8-i1-*`. Recommended: yes.
 - **B16** The review packet on what "proved" means, for reviewers that start cold
-  ([`docs/review/round8/proved-packet/`](../review/round8/proved-packet/README.md)): which models review it, and
+  ([`docs/review/round8/proved-packet/`](../../review/round8/proved-packet/README.md)): which models review it, and
   when. Hand it out after the running batch has updated it.
 
 ### Settled by later decisions
