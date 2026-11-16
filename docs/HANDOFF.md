@@ -29,7 +29,7 @@ seen locally when this was written (no fetch was made to check them).
 
 | Repository | Local path | Visibility | Trunk | Head (origin, as known locally) | What it is |
 |---|---|---|---|---|---|
-| IDEiL | `IDEIL` | private | `claude/ideil-research-scope-az6yia` | `0d865a4a` + this batch | the IDE |
+| IDEiL | `/Users/eric/Github/IDEIL` | private | `claude/ideil-research-scope-az6yia` | `0d865a4a` + this batch | the IDE |
 | LeAnTeX | `LeAnTeX` | public | `main` | `9badbe4c` | TeX renderer in Lean |
 | PILean | `PILean` | public | `main` | `165bf564` | image library in Lean, with `verso/`, `verso/manual`, `leantex/`, `mathlib/` packages |
 | verso (fork) | `verso` | public | `sbs` (held) | `ea2e2ab3` | the documentation tool; its 4.36 copy `sbs-main` (`f37e8787`) is local only, held at the owner's decision |

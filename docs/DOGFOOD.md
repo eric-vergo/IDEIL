@@ -48,7 +48,7 @@ The pinned toolchain is Lean `v4.35.0`; call its tools by full path,
 `~/.elan/toolchains/leanprover--lean4---v4.35.0/bin/lake` (and `lean`), never through a bare `lake` under a
 changed home.
 
-1. **IDEiL's own repository** (copy `/Users/eric/Github/IDEIL` to `/tmp/dogfood/IDEIL`, with its `.lake`): open
+1. **IDEiL's own repository** (copy `/Users/eric/Github/IDEIL` to `/tmp/dogfood/ideil`, with its `.lake`): open
    it; navigate (Go to Definition, Go to Symbol in Workspace, Find in Files, the Outline, Back and Forward); edit a
    file under `Ideil/Core/` the way a contributor would (a real refactor of a small function, then undo it with
    the editor's undo); watch the marks on the tab and in the gutter while it checks; read an Architecture chapter
