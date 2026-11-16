@@ -459,13 +459,15 @@ whose every use {file}`scripts/spawn-check.py` holds to a named declaration; the
 Lean's own process starts, raw code loading, the engine program's own permit
 ({name}`Ideil.Rt.Permit.ofInvocation`: a worker started by a supervisor that held the permit, a
 file named on `ideil-engine`'s command line), and every mention of a start or load function in
-the C layer. A process that outlives its start asks its permit whether it still stands
+the C layer. Its `--selftest` plants what the listing catches and `--plants` what the compiler
+refuses.
+
+A process that outlives its start asks its permit whether it still stands
 ({name}`Ideil.Rt.Permit.stillHeld`): a permit of the trust decision asks the decision again about
 the path it was given for, so a Lake lookup ends when trust is taken back
 ({name}`Ideil.Project.runWithTimeout`, which says how the child ended:
 {name}`Ideil.Project.RunEnd`); a permit of the engine program's own invocation stands while the
-process runs, because the trust store was never what allowed it. Its `--selftest` plants what the listing catches and `--plants` what the compiler
-refuses.
+process runs, because the trust store was never what allowed it.
 
 The decision is asked where processes start, in two places. The job interpreter,
 {name}`Ideil.UI.runJob`, checks every job whose effect runs the folder's code before it starts and

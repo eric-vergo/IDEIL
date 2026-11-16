@@ -254,8 +254,9 @@ structure Backend where
   setTargets : Array String → IO Unit := fun _ => pure ()
   /-- Whether a driver reads the named targets: a scripted run of the test build
   (`IdeilGui.Script.wrap` with steps), or an instance of the test build that takes in-process
-  presses from outside (the `guiInject` hook, `scripts/mac-drive.sh`). When false the loop neither forces the hit map's lines nor
-  calls `setTargets`, so the product writes no targets file and spends nothing on it. -/
+  presses from outside (the `guiInject` hook, `scripts/mac-drive.sh`). When false the loop
+  neither forces the hit map's lines nor calls `setTargets`, so the product writes no targets
+  file and spends nothing on it. -/
   wantsTargets : IO Bool := pure false
   -- The title bar and the window.
   /-- The unified title bar's left inset for the traffic lights (points; 0: the native title bar,

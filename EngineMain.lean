@@ -67,8 +67,9 @@ one, the server runs next to the file and the embedded engine uses the sysroot.
 `--check` elaborates FILE, exports the file's own constants and runs the checker on them; it
 prints the verdict line and exits with the checker's code (0 accept, 1 reject, 2 decline,
 3 error, 4 timeout). When Lake gave no answer for FILE the kernel modes give no verdict (the
-`project:` lines on standard error say why; `--check` exits 3, the others 2). `--export` prints the NDJSON that `--check` would check (always the
-in-process embedded engine: it needs the environment in this process). `--kernel-check`
+`project:` lines on standard error say why; `--check` exits 3, the others 2). `--export` prints
+the NDJSON that `--check` would check (always the in-process embedded engine: it needs the
+environment in this process). `--kernel-check`
 elaborates with `debug.skipKernelTC` and replays every command through lean4lean; it prints the
 outcome and exits 0 (accepted) or 1. These go through `Engine.verify` / `Engine.kernelCheck`, so
 `--engine supervised` runs them in the worker; any other engine name uses the in-process embedded
