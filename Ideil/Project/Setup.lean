@@ -90,22 +90,36 @@ structure SetupResult where
   srcPath : Array System.FilePath := #[]
   deriving Repr, Inhabited, BEq
 
-/-- How often (ms) a running Lake lookup asks again whether workspace trust still allows it. -/
+/-- How often (ms) a running Lake lookup asks again whether its permit still stands. -/
 def trustRecheckMs : Nat := 250
 
-/-- Output of a subprocess with a deadline. `none` on timeout, and when workspace trust for the
-folder it runs in (`cfg.cwd`) is taken back while it runs: the child and everything it started
-are then killed (`Ideil.Rt.IO.killTree`), within `trustRecheckMs`. Starts through
-`Ideil.Rt.Permit.spawn`: `p` is the proof that workspace trust allows running the workspace's
-code (Lake elaborates its lakefile), which every Lake lookup of this module takes. -/
+/-- How a subprocess with a deadline ended (`runWithTimeout`). The three are never folded into
+one: a caller says which of them happened. -/
+inductive RunEnd where
+  /-- It exited: the exit code, its standard output and its standard error. -/
+  | exited (code : UInt32) (out err : String)
+  /-- It was still running at the deadline and was killed. -/
+  | timedOut
+  /-- The permit it started under stopped standing while it ran (`why`: the refusal, as
+  `Ideil.Rt.Permit.stillHeld` gives it) and it was killed. -/
+  | stopped (why : String)
+  deriving Repr, Inhabited, BEq
+
+/-- Runs a subprocess with a deadline and says how it ended (`RunEnd`). Starts through
+`Ideil.Rt.Permit.spawn`: `p` is the proof that running the workspace's code is allowed (Lake
+elaborates its lakefile), which every Lake lookup of this module takes. While the child runs, `p`
+is asked every `trustRecheckMs` whether it still stands (`Ideil.Rt.Permit.stillHeld`: a permit of
+the trust decision ends when workspace trust is taken back, one of the engine program's own
+invocation does not); when it does not, and at the deadline, the child and everything it started
+are killed (`Ideil.Rt.IO.killTree`). -/
 def runWithTimeout {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
-    (cfg : Ideil.Rt.IO.SpawnArgs) (timeoutMs : Nat) :
-    IO (Option (UInt32 × String × String)) := do
+    (cfg : Ideil.Rt.IO.SpawnArgs) (timeoutMs : Nat) : IO RunEnd := do
   let c ← p.spawn { cfg with stdin := .null, stdout := .piped, stderr := .piped }
   let outT ← Ideil.Rt.IO.drainTask c.stdout?
   let errT ← Ideil.Rt.IO.drainTask c.stderr?
   let t0 ← Ideil.Rt.IO.monoMs
   let mut code? : Option UInt32 := none
+  let mut cut : RunEnd := .timedOut
   let mut asked := t0
   repeat
     if let some s ← c.tryWait then
@@ -113,22 +127,22 @@ def runWithTimeout {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
       break
     let now ← Ideil.Rt.IO.monoMs
     if now ≥ t0 + timeoutMs then break
-    -- trust taken back since the start (Stop Trusting): the lookup ends now
+    -- the permit no longer stands (Stop Trusting since the start): the lookup ends now
     if now ≥ asked + trustRecheckMs then
       asked := now
-      if let some dir := cfg.cwd then
-        let still ← (try discard <| Ideil.Rt.Permit.ask e dir; pure true catch _ => pure false)
-        if !still then break
+      if let some why ← p.stillHeld then
+        cut := .stopped why
+        break
     IO.sleep 20
   let some code := code?
     | try
         Ideil.Rt.IO.killTree c.pid.toNat
         discard c.wait
       catch _ => pure ()
-      return none
+      return cut
   let out := match ← IO.wait outT with | .ok s => s | .error _ => ""
   let err := match ← IO.wait errT with | .ok s => s | .error _ => ""
-  return some (code, out, err)
+  return .exited code out err
 
 /-- `lib/lean` root of an olean of module `mod`: strip `A/B/C.olean`. -/
 def oleanRoot (mod : Name) (olean : System.FilePath) : System.FilePath := Id.run do
@@ -220,7 +234,7 @@ package and dependency source directories, for go-to-definition). `none` when La
 def lakeEnv {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
     (ws : Workspace) (lake : System.FilePath) (timeoutMs : Nat) :
     IO (Option (Array System.FilePath × Array System.FilePath)) := do
-  let some (0, out, _) ← runWithTimeout p
+  let .exited 0 out _ ← runWithTimeout p
       { cmd := lake.toString, args := #["env", "printenv"], cwd := some ws.root,
         env := ← lakeRunEnv lake }
       timeoutMs
@@ -460,26 +474,39 @@ def lookupTimeoutMessage (timeoutMs : Nat) : String :=
 /-- Whether a project warning is `lookupTimeoutMessage`'s (the editor then offers the retry). -/
 def isLookupTimeout (w : String) : Bool := w.startsWith lookupTimeoutLead
 
+/-- The start of `lookupStoppedMessage`. -/
+def lookupStoppedLead : String :=
+  "Lake's lookup of this file (lake setup-file) was stopped before it answered: "
+
+/-- The warning when `lake setup-file` was ended because its permit stopped standing while it
+ran (`why`: the refusal, workspace trust taken back). Never the timeout's text. -/
+def lookupStoppedMessage (why : String) : String := lookupStoppedLead ++ why
+
+/-- Whether a project warning is `lookupStoppedMessage`'s. -/
+def isLookupStopped (w : String) : Bool := w.startsWith lookupStoppedLead
+
 /-- `lake --no-build setup-file <file>` alone: the `.olean` roots of the file's imports and the
-shared libraries they need, or a result holding only a warning (not built, failed, timed out, bad
-output). `qos`: the scheduling class Lake runs at (`.utility` for the check behind a fast start). -/
+shared libraries they need, or a result holding only a warning (not built, failed, timed out,
+stopped because its permit no longer stood, bad output), each with its own text. `qos`: the
+scheduling class Lake runs at (`.utility` for the check behind a fast start). -/
 def runSetupFile {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
     (ws : Workspace) (lake file : System.FilePath) (timeoutMs : Nat)
     (qos : Ideil.Rt.IO.SpawnQos := .inherit) : IO SetupResult := do
-  let r? ← runWithTimeout p
+  let r ← runWithTimeout p
     { cmd := lake.toString, args := #["--no-build", "setup-file", file.toString],
       cwd := some ws.root, qos, env := ← lakeRunEnv lake }
     timeoutMs
-  match r? with
-  | some (0, out, _) =>
+  match r with
+  | .exited 0 out _ =>
     match parseSetupFile out with
     | .ok r => return r
     | .error e => return { warning? := some s!"lake setup-file: bad output ({e})" }
-  | some (3, out, err) =>
+  | .exited 3 out err =>
     return { warning? := some (← notBuiltFor ws file (out ++ "\n" ++ err)) }
-  | some (c, out, err) =>
+  | .exited c out err =>
     return { warning? := some s!"lake setup-file failed ({c}): {lastLines (out ++ err)}" }
-  | none => return { warning? := some (lookupTimeoutMessage timeoutMs) }
+  | .timedOut => return { warning? := some (lookupTimeoutMessage timeoutMs) }
+  | .stopped why => return { warning? := some (lookupStoppedMessage why) }
 
 /-- Whether `s` contains `sub`. -/
 private def hasSub (s sub : String) : Bool := (s.splitOn sub).length > 1

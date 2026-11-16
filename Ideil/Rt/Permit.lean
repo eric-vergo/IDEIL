@@ -26,6 +26,8 @@ no `Permit` to pass and does not compile.
 * `Permit e`: the proof that the trust decision allowed `e` for a subject.
 * `Permit.installTrustDecision`, `Permit.ask`: the one decision, and the way to a permit.
 * `Permit.ofInvocation`: the engine program's permit (a worker, the command line).
+* `Permit.stillHeld`: whether the authority a permit was made by still stands, for a process
+  that runs long enough for trust to be taken back meanwhile.
 * `Permit.spawn`, `Permit.run`, `Permit.loadDynlib`, `Permit.loadPlugin`: the gated starts.
 
 ## Implementation notes
@@ -37,7 +39,12 @@ holds each to its named declaration; the same script lists the uses of `installT
 `ofInvocation`, of raw `IO.Process` starts and of raw code loading.
 
 A permit is not consumed and carries no time: a start site asks for a new one before every start
-(`Supervised.State.gate`), so a folder whose trust was taken back gets none.
+(`Supervised.State.gate`), so a folder whose trust was taken back gets none. A process that
+outlives its start (a Lake lookup) asks `Permit.stillHeld` while it runs. That question goes to
+the authority that made the permit, never to another one: a permit of the trust decision asks
+the decision again about the path it was given for; a permit of the process's own invocation
+stands while the process runs, because the trust store was never what allowed it (the worker's
+supervisor ends the worker when trust is taken back; a command line is the user's own order).
 -/
 
 namespace Ideil.Rt
@@ -61,6 +68,9 @@ structure Permit (e : Permit.For) where
   private mk ::
   /-- The folder or file the decision was about, as the decision names it. -/
   subject : String
+  /-- The path the trust decision was asked about (`Permit.ask`); `none` for a permit of the
+  process's own invocation (`Permit.ofInvocation`), which no trust decision made. -/
+  private asked? : Option System.FilePath
 
 namespace Permit
 
@@ -86,7 +96,7 @@ def installTrustDecision (d : Decider) : IO Unit := do
 def ask (e : Permit.For) (path : System.FilePath) : IO (Permit e) := do
   let some d ← decider.get | throw (IO.userError notInstalled)
   match ← d e path with
-  | .ok subject => return ⟨subject⟩
+  | .ok subject => return ⟨subject, some path⟩
   | .error why => throw (IO.userError why)
 
 /-- The permit of a process whose own start is the authority: the engine's worker, started by a
@@ -96,7 +106,21 @@ on it would be). Not a trust decision: `scripts/spawn-check.py` allows it in the
 root module and nowhere else in the product. -/
 def ofInvocation (e : Permit.For) (subject : String := "this process's own invocation") :
     IO (Permit e) :=
-  return ⟨subject⟩
+  return ⟨subject, none⟩
+
+/-- Whether the authority that made `p` still stands: `none` when it does, else the refusal to
+show. A permit of the trust decision (`Permit.ask`) asks the decision again about the same path
+and effect, so it ends when trust is taken back; a permit of the process's own invocation
+(`Permit.ofInvocation`) stands while the process runs. A decision that throws counts as a
+refusal with the error's text. -/
+def stillHeld {e : Permit.For} (p : Permit e) : IO (Option String) := do
+  let some path := p.asked? | return none
+  let some d ← decider.get | return some notInstalled
+  try
+    match ← d e path with
+    | .ok _ => return none
+    | .error why => return some why
+  catch err => return some (toString err)
 
 /-- Starts a process that runs a folder's code (`Ideil.Rt.IO.spawnUngated` behind a permit). -/
 def spawn {e : Permit.For} (_p : Permit e) (a : IO.SpawnArgs) : IO IO.Child :=
