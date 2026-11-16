@@ -30,6 +30,8 @@ tag := "api-Ideil.Project.Setup-types"
 
 {apiDecl Ideil.Project.SetupResult}
 
+{apiDecl Ideil.Project.RunEnd}
+
 {apiDecl Ideil.Project.ProjectRecord}
 
 {apiDecl Ideil.Project.LateVerdict}
@@ -102,6 +104,12 @@ tag := "api-Ideil.Project.Setup-defs"
 {apiDecl Ideil.Project.lookupTimeoutMessage}
 
 {apiDecl Ideil.Project.isLookupTimeout}
+
+{apiDecl Ideil.Project.lookupStoppedLead}
+
+{apiDecl Ideil.Project.lookupStoppedMessage}
+
+{apiDecl Ideil.Project.isLookupStopped}
 
 {apiDecl Ideil.Project.runSetupFile}
 

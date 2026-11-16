@@ -36,6 +36,10 @@ tag := "api-Ideil.UI.View.StatusBar-defs"
 
 {apiDecl Ideil.UI.compactCheck}
 
+{apiDecl Ideil.UI.withoutTick}
+
+{apiDecl Ideil.UI.kernelShown}
+
 {apiDecl Ideil.UI.checkShown}
 
 {apiDecl Ideil.UI.statusLangPart}

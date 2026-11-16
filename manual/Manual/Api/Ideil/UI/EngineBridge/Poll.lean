@@ -51,6 +51,12 @@ tag := "api-Ideil.UI.EngineBridge.Poll-defs"
 
 {apiDecl Ideil.UI.EngineBridge.idleMark}
 
+{apiDecl Ideil.UI.EngineBridge.noProjectTag}
+
+{apiDecl Ideil.UI.EngineBridge.awaitingLakeTag}
+
+{apiDecl Ideil.UI.EngineBridge.awaitingLakeWhy}
+
 {apiDecl Ideil.UI.EngineBridge.workerRestartedMessage}
 
 {apiDecl Ideil.UI.EngineBridge.stoppedAgainNote}

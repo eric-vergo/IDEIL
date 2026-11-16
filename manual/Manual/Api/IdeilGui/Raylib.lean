@@ -188,6 +188,8 @@ tag := "api-IdeilGui.Raylib-defs"
 
 {apiDecl IdeilGui.Raylib.targetsRef}
 
+{apiDecl IdeilGui.Raylib.drivenRef}
+
 {apiDecl IdeilGui.Raylib.pendingResize}
 
 {apiDecl IdeilGui.Raylib.targetsPath}
