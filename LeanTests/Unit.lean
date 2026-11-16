@@ -4022,8 +4022,8 @@ def run (r : IO.Ref Result) : IO Unit := do
   let sM := st0 false
   let fM := frame sM
   let gx := (layout sM).gutter.x
-  check r "U8 decl marks: the dash on the theorem's first line only, ? on the sorry one (chrome off \
-      too)"
+  check r "U8 decl marks: the dash on the theorem's first line only, ? on the sorry one (chrome \
+      off too)"
     ((fM.get 2 gx).ch == '–' && (fM.get 3 gx).ch == ' ' && (fM.get 5 gx).ch == '?' &&
       (fM.get 0 gx).ch == ' ' &&
       (fM.get 2 gx).style.fg == sM.theme.dim.fg && (fM.get 2 gx).style.fg != sM.theme.success.fg)
