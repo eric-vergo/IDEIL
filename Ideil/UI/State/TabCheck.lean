@@ -217,7 +217,8 @@ structure KernelSays where
 stated the version finished: errors, else a kernel's rejection, else warnings, else the kernel's
 verdict pending, else not checked by any kernel (`KernelSays.none?`, which a switched-off inline
 kernel sets only while no second checker accepted this version: the mark follows what was
-checked), else `passed` on an independent acceptance of this version, else `elaborated` (no errors or warnings reported, nothing more); `none` when nothing is
+checked), else `passed` on an independent acceptance of this version, else `elaborated` (no
+errors or warnings reported, nothing more); `none` when nothing is
 known. -/
 def checkOf (ds : Array Diag) (k : KernelSays) : Option TabCheck :=
   let (e, w) := diagCounts ds

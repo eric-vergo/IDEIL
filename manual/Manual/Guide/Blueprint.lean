@@ -254,7 +254,8 @@ tag := "blueprint-stats-sections"
 : What this page reports, and what it does not
 
   Six short entries: what *Lean complete* means, the kernel replay and the check mark on a
-  node, the axioms, the headline's *Lean statement proved*, the one build the page is about, and what no tool checks:
+  node, the axioms, the headline's *Lean statement proved*, the one build the page is about, and
+  what no tool checks:
   that a Lean statement says what an informal statement, a docstring or a manuscript says. The
   notes elsewhere on the site link here (*What this means*), and in IDEiL the entry *More in the
   viewer's guide* opens {ref "marks"}[the manual's page on the marks].
@@ -292,9 +293,11 @@ blueprint's own. The verdicts:
   The three conditions hold and the kernel replay rejected a module; the card shows the
   checker's message, in the error colour.
 
-: Same Lean statement as the challenge; no sorry; permitted axioms: as the compiled files report, not replayed by a kernel
+: Same Lean statement as the challenge; no sorry; permitted axioms …
 
-  The three conditions hold and no replay gave a verdict (no checker, the time limit, switched
+  In full: "Same Lean statement as the challenge; no sorry; permitted axioms: as the compiled
+  files report, not replayed by a kernel". The three conditions hold and no replay gave a
+  verdict (no checker, the time limit, switched
   off, a site built without a replay); the line under the verdict says which.
 
 : Same Lean statement as the challenge; the proof uses sorry

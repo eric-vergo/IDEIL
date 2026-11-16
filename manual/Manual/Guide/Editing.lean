@@ -142,7 +142,8 @@ marks. Each mark is also a button:
 
 : Declaration marks
 
-  `✓✓`, `–`, `?`, `!`, `✗` on the first line of a declaration ({ref "decl-status"}[Declaration Marks]).
+  `✓✓`, `–`, `?`, `!`, `✗` on the first line of a declaration
+  ({ref "decl-status"}[Declaration Marks]).
 
 : Git bars
 

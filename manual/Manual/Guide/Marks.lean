@@ -228,9 +228,11 @@ leaves trusted.
   checker's message. This is what a proof that rests on a declaration the kernel never saw
   looks like.
 
-: *Same Lean statement as the challenge; no sorry; permitted axioms: as the compiled files report, not replayed by a kernel*
+: *Same Lean statement as the challenge; no sorry; permitted axioms …* in the headline
 
-  The comparison's conditions are met and no replay gave a verdict; the line under it says why.
+  In full: *Same Lean statement as the challenge; no sorry; permitted axioms: as the compiled
+  files report, not replayed by a kernel*. The comparison's conditions are met and no replay
+  gave a verdict; the line under it says why.
   It is not *proved*.
 
 : *Informal statements: 20 of 52 nodes have one*

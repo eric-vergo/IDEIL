@@ -199,7 +199,8 @@ def active (check : Check) : IO Unit := do
         | some (.kernelNone _), some (.kernelNone _) => true | _, _ => false) &&
       has (offDescribe .off) "Lean's own kernel is switched off (kernel: NONE), and no second \
         checker has checked this text: the re-check is switched off" &&
-      has (offDescribe .none) "not checked by any kernel") s!"{offDescribe .none} | {offDescribe .off}"
+      has (offDescribe .none) "not checked by any kernel")
+    s!"{offDescribe .none} | {offDescribe .off}"
   -- the table
   let bad := table.filter fun (_, _, _, _, _, a, x) => tagOf a != x
   let shown := (bad.take 3).map fun (e, k, c, ds, d, a, x) =>
