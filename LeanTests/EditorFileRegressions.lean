@@ -61,8 +61,13 @@ def run (check : Check) : IO Unit := do
     ((Chrome.declAt ds b2 8).isNone && (Chrome.declAt ds b2 1).isSome) ""
   let st : State := { State.ofDoc { buf := b } 100 30 with }
   let st := { st with docs := st.docs.modify 0 fun d => { d with declStatus := some ds } }
-  check "declMark ✓✓ on a1 (QA6-501)" ((Chrome.declMark st 1).map (·.1) == some "✓✓")
-    s!"{repr ((Chrome.declMark st 1).map (·.1))}"
+  -- (a replayed command is the ring; the re-check's acceptance of the file is the tick)
+  let stAcc := { st with docs := st.docs.modify 0 fun d =>
+    { d with declStatus := some (ds.mergeKernel { accepted := true }) } }
+  check "declMark ✓✓ on a1 (QA6-501)"
+    ((Chrome.declMark stAcc 1).map (·.1) == some "✓✓" &&
+      (Chrome.declMark st 1).map (·.1) == some "○")
+    s!"{repr ((Chrome.declMark stAcc 1).map (·.1))} {repr ((Chrome.declMark st 1).map (·.1))}"
   -- input prompts in the command bar show their title (both shells)
   for gui in [false, true] do
     let r0 :=

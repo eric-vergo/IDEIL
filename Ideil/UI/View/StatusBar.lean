@@ -59,13 +59,22 @@ def withoutTick (l : String) : String :=
   if (l.splitOn "✓").length ≤ 1 then l
   else s!"{(l.splitOn ":").headD l}: - (no project settings)"
 
-/-- The kernel label as shown: without its tick for a file checked without the project's
+/-- A passed lean4lean replay's label in words, without a tick: `kernel: lean4lean ✓ 12` reads
+`kernel: lean4lean replayed 12 (imports as given)`. The replay covers the file's own
+declarations and takes the constants of imported modules as given, so it does not carry the mark
+of the re-check, which covers everything the file uses. Any other label as it is. -/
+def replayWords (l : String) : String :=
+  match l.splitOn "lean4lean ✓" with
+  | [a, b] => s!"{a}lean4lean replayed{b} (imports as given)"
+  | _ => l
+
+/-- The kernel label as shown: a passed replay in words (`replayWords`), and without its tick for a file checked without the project's
 settings (`EngineRun.noProject`): an acceptance of what was elaborated that way is not one of
 the project's file. -/
 def kernelShown (s : State) : String :=
   match s.engineRun with
   | .noProject _ => withoutTick s.kernelLabel
-  | _ => s.kernelLabel
+  | _ => replayWords s.kernelLabel
 
 /-- The check label as shown. A pass (`✓`) is about the saved file's
 declarations that elaborated: with unsaved edits it reads `check: - (unsaved)`, with an

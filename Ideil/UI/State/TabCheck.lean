@@ -91,6 +91,11 @@ inductive TabCheck where
   /-- Accepted by a second checker: no errors or warnings, saved, and this version re-checked
   and accepted by an independent check (`route`: the checker, or the lean4lean replay). -/
   | passed (route : String)
+  /-- No errors or warnings, and lean4lean replayed the file's own declarations and accepted
+  them (`checked` of them). The constants the file takes from imported modules were taken as
+  given, so this is not the acceptance `passed` states, and not a tick (`weak`: why there is no
+  re-check of the saved file). -/
+  | replayed (checked : Nat) (weak : String)
   /-- No longer confirmed (`why`): its last check is checked again when the tab is shown. -/
   | unconfirmed (why : String)
   /-- Elaborated without the project's settings (`why`: Lake gave no answer for the file), with no
@@ -107,8 +112,9 @@ def countText (n : Nat) : String := if n > 99 then "99+" else toString n
 changed since its last check, `?` its check no longer confirmed, `L?` checked without the
 project's settings (Lake gave no answer for the file), `⊗N` errors, `K✗` rejected by a
 kernel, `⚠N` warnings, `K⟳` the kernel's verdict pending, `K-` not checked by any kernel, `–`
-no errors or warnings reported and no second checker (a dash: not a tick), `✓✓` re-checked and
-accepted (the only tick), `RO` read-only. -/
+no errors or warnings reported and no second checker (a dash: not a tick), `K+` its own
+declarations replayed by lean4lean, imported constants taken as given (not a tick), `✓✓`
+re-checked and accepted (the only tick), `RO` read-only. -/
 def mark : TabCheck → String
   | .readOnly _ => "RO"
   | .restricted => "⊘"
@@ -121,6 +127,7 @@ def mark : TabCheck → String
   | .kernelPending => "K⟳"
   | .kernelNone _ => "K-"
   | .elaborated _ => "–"
+  | .replayed .. => "K+"
   | .passed _ => "✓✓"
   | .unconfirmed _ => "?"
   | .noProject _ => "L?"
@@ -157,6 +164,10 @@ def describe : TabCheck → String
   | .elaborated why =>
     s!"Lean's elaborator reported no errors or warnings for this text; not checked by a second \
       checker: {why}"
+  | .replayed n weak =>
+    s!"No errors or warnings; lean4lean replayed this file's own declarations and accepted \
+      them ({n}). Constants taken from imported modules were not replayed: they are taken as \
+      given. Not re-checked with everything it uses: {weak}"
   | .passed route =>
     s!"No errors or warnings; this saved version was re-checked by {route}"
   | .unconfirmed why =>
@@ -174,7 +185,7 @@ def style? (th : Theme) : TabCheck → Option Style
   | .warnings _ | .restricted | .kernelNone _ => some { fg := (th.diag .warning).fg }
   | .passed _ => some th.success
   | .checking _ | .readOnly _ | .kernelPending | .outdated | .elaborated _ | .unconfirmed _
-  | .noProject _ => none
+  | .noProject _ | .replayed .. => none
 
 end TabCheck
 
@@ -220,6 +231,9 @@ structure KernelSays where
   inline : Bool := false
   /-- Why this version has no independent acceptance (with `inline`). -/
   weak : String := ""
+  /-- How many of the file's own declarations lean4lean's replay of this version accepted, when
+  it did: not an acceptance of what the file imports. -/
+  replayed? : Option Nat := none
 
 /-- The check state from the diagnostics `ds` and what the kernel says (`k`), once the engine
 stated the version finished: errors, else a kernel's rejection, else warnings, else the kernel's
@@ -236,6 +250,7 @@ def checkOf (ds : Array Diag) (k : KernelSays) : Option TabCheck :=
   else if k.pending then some .kernelPending
   else if let some why := k.none? then some (.kernelNone why)
   else if let some route := k.accepted? then some (.passed route)
+  else if let some n := k.replayed? then some (.replayed n k.weak)
   else if k.inline then some (.elaborated k.weak) else none
 
 /-- What the kernel says of a document whose text is at generation `gen` (`dirty`: it has unsaved
@@ -278,11 +293,12 @@ def kernelOf (gen : Nat) (dirty : Bool) (k? : Option (KernelRun × Nat))
   let accepted? :=
     if recheckAccepted then
       some s!"a second checker (the re-check on save), which accepted it{kernelOff}"
-    else if dirty then none
-    else match k with
-      | .replayPassed _ => some "a second checker (the lean4lean replay), which accepted it"
-      | _ => none
-  { rejected?, none?, accepted?, weak,
+    else none
+  -- lean4lean's replay covers the declarations of this file alone: it is said as that
+  let replayed? := match k with
+    | .replayPassed n => some n
+    | _ => none
+  { rejected?, none?, accepted?, weak, replayed?,
     pending := k.isPending || c.isPending || declPending,
     inline := match k with
       | .inline | .replayPassed _ => true

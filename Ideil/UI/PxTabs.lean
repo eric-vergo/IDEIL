@@ -210,15 +210,16 @@ def checkColor? (s : State) : TabCheck → Option Color
   | .errors .. | .stopped | .kernelRejected _ => some (s.theme.diag .error).fg
   | .warnings _ | .restricted | .kernelNone _ => some (s.theme.diag .warning).fg
   | .passed _ => some s.theme.success.fg
-  | .checking _ | .kernelPending | .outdated | .elaborated _ | .unconfirmed _ | .noProject _ =>
-    some s.theme.dim.fg
+  | .checking _ | .kernelPending | .outdated | .elaborated _ | .unconfirmed _ | .noProject _
+  | .replayed .. => some s.theme.dim.fg
 
 /-- The codicon of a check state without a count: `shield` (restricted, VS Code's Restricted Mode
 item), `lock` (read-only), `circle-slash` (stopped), `sync` (checking), `error` (rejected by a
 kernel), `clock` (the second check pending), `unverified` (not checked by any kernel),
 `diff-modified` (changed since its last check), `question` (its check no longer confirmed, or
 made without the project's settings), `dash`
-(no errors or warnings reported, no second checker: not a tick), `check-all` (accepted by a second
+(no errors or warnings reported, no second checker: not a tick), `circle-large` (a ring: its own
+declarations replayed by lean4lean, imported constants taken as given: not a tick), `check-all` (accepted by a second
 checker: the only tick). -/
 def checkIcon? : TabCheck → Option Nat
   | .readOnly _ => some (Codicon.cp "lock")
@@ -231,6 +232,7 @@ def checkIcon? : TabCheck → Option Nat
   | .outdated => some (Codicon.cp "diff-modified")
   | .unconfirmed _ | .noProject _ => some (Codicon.cp "question")
   | .elaborated _ => some (Codicon.cp "dash")
+  | .replayed .. => some (Codicon.cp "circle-large")
   | .passed _ => some (Codicon.cp "check-all")
   | _ => none
 

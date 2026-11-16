@@ -49,6 +49,9 @@ inductive MarkKind
   /-- No errors reported by Lean's elaborator, and no independent check of this version: a dash,
   not a tick, and never in the success colour. -/
   | elaborated
+  /-- lean4lean replayed the declaration's command and accepted it; constants from imported
+  modules were taken as given. A ring, not a tick, and never in the success colour. -/
+  | replayed
   /-- Uses `sorry`. -/
   | sorry
   /-- Has a warning. -/
@@ -61,7 +64,9 @@ deriving Repr, BEq, Inhabited
 
 /-- The mark of a declaration, most severe first: `✗` an error or a kernel failure, `?` sorry,
 `!` a warning, `⟳` still elaborating, `✓✓` (`proved`, the only tick) accepted by a second checker
-in this version, a theorem and a definition alike, `–` (`elaborated`, a dash, never the success
+in this version with everything it uses (the re-check after a save), a theorem and a definition
+alike, `○` (`replayed`, a ring, never the success colour) its command replayed and accepted by
+lean4lean, which takes the constants of imported modules as given, `–` (`elaborated`, a dash, never the success
 colour) a proof Lean's elaborator finished without an error that no second checker has checked;
 nothing for a plain `ok` declaration that no second checker has seen, and nothing positive for
 any declaration of a file the re-check rejected. -/
@@ -71,9 +76,9 @@ def declGlyph (d : UIDeclStatus) : Option (String × MarkKind) :=
   else if d.status == .warning then some ("!", .warning)
   else if d.status == .pending then some ("⟳", .pending)
   else if d.kernel == .fileRejected then none
-  else if d.status == .accomplished then
-    some (if d.kernel == .verified then ("✓✓", .proved) else ("–", .elaborated))
   else if d.kernel == .verified then some ("✓✓", .proved)
+  else if d.kernel == .replayed then some ("○", .replayed)
+  else if d.status == .accomplished then some ("–", .elaborated)
   else none
 
 /-- The declaration the mark of buffer line `line` is for: one starting on that line whose
@@ -106,13 +111,15 @@ def declMark (s : State) (line : Nat) : Option (String × MarkKind) := do
   let (g, kind) ← declGlyph d
   match s.cur.verdict.engine with
   -- the engine stated this text finished: its statuses are current
-  | some (.ready, gen) => if kind == .proved && gen != s.cur.editGen then none
+  | some (.ready, gen) =>
+    if (kind == .proved || kind == .replayed) && gen != s.cur.editGen then none
   -- elaborated without the project's settings: what was found is shown, and nothing positive,
   -- a second checker's acceptance included
-  | some (.noProject _, _) => if kind == .proved || kind == .elaborated then none
+  | some (.noProject _, _) =>
+    if kind == .proved || kind == .elaborated || kind == .replayed then none
   -- busy again (a restart imports again), stopped, no longer confirmed, restricted: the tick
   -- of the check before is not a statement about this run
-  | some _ => if kind == .proved then none
+  | some _ => if kind == .proved || kind == .replayed then none
   -- nothing reported of the document: the statuses are all there is
   | none => pure ()
   return (g, kind)
@@ -123,7 +130,7 @@ def markStyle (th : Theme) : MarkKind → Style
   | .proved => { th.success with bold := true }
   | .sorry | .warning => { fg := (th.diag .warning).fg, bold := true }
   | .failed => { fg := (th.diag .error).fg, bold := true }
-  | .pending | .elaborated => th.dim
+  | .pending | .elaborated | .replayed => th.dim
 
 /-! ### Breadcrumbs -/
 

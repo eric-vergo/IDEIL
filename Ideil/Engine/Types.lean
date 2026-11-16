@@ -484,6 +484,9 @@ inductive KernelState where
   | pending
   /-- The kernel accepted the declaration. -/
   | verified
+  /-- lean4lean replayed the command that declared it and accepted it; the constants it takes
+  from imported modules were taken as given, not replayed. -/
+  | replayed
   /-- The kernel rejected it. -/
   | failed
   /-- The verified re-check rejected the file without naming a constant of this declaration:

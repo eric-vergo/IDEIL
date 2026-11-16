@@ -1719,9 +1719,12 @@ def e1bTests (r : IO.Ref Result) : IO Unit := do
     (ks {} == #[.notRun, .notRun, .notRun, .notRun, .notRun])
   check r "mergeKernel: running is pending" (ks { running := true } ==
     #[.pending, .pending, .pending, .pending, .pending])
-  check r "mergeKernel: route ok lines verify (mutual members by their command), error line fails"
+  check r "mergeKernel: route ok lines are replayed (mutual members by their command), not \
+      verified; an error line fails"
     (ks { okLines := #[0, 2], errorLines := #[6] } ==
-      #[.verified, .verified, .verified, .failed, .notRun])
+      #[.replayed, .replayed, .replayed, .failed, .notRun] &&
+     ks { okLines := #[0, 2], accepted := true } ==
+      #[.verified, .verified, .verified, .verified, .notRun])
   check r "mergeKernel: accepted verdict verifies declarations with constants only"
     (ks { accepted := true } == #[.verified, .verified, .verified, .verified, .notRun])
   check r "mergeKernel: a rejected verdict fails the named declaration, others notRun"
@@ -4010,7 +4013,7 @@ def run (r : IO.Ref Result) : IO Unit := do
     Chrome.markStyle {} .elaborated == ({} : Theme).dim)
   check r "U8 decl marks: a file the checker rejected without naming a constant is fileRejected" (
     kernelStateOf { rejected := true, okLines := #[0] } 0 0 #["a"] == .fileRejected &&
-    kernelStateOf { okLines := #[0] } 0 0 #["a"] == .verified)
+    kernelStateOf { okLines := #[0] } 0 0 #["a"] == .replayed)
   check r "U8 decl marks: the message line says who accepted it, and that the re-check rejected" (
     (State.declStatusText (decl "a" 0 0 .accomplished .verified)).endsWith
       ", accepted by a second checker" &&

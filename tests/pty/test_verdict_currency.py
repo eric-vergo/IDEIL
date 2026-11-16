@@ -28,6 +28,11 @@ must be a statement of a running engine about the text the tab holds and the bui
   edits the tab keeps them and never shows the double tick. The same for a file deleted, a file
   replaced by a rename over it, and a `git checkout` that changes several open files at once.
 
+* **lean4lean's replay is not the re-check** (`IDEIL_KERNEL=lean4lean`, `IDEIL_CHECKER=off`): a theorem
+  proved from a forged constant of an imported module. The replay covers the open file's own
+  declarations and takes the import's constants as given: the tab shows `K+`, the gutter a ring, the
+  kernel item "replayed N (imports as given)", and no tick anywhere.
+
 * **A re-check's answer against an Undo.** A saved forgery (`K✗`) is saved again and, while that
   re-check runs, saved once more and edited into a text the checker accepts, so the next re-check is
   of the edited text; Undo brings the saved forgery back while that re-check runs. The checker is the
@@ -264,6 +269,35 @@ class VerdictCurrencyTest(unittest.TestCase):
         marks = watch_marks(app, "K.lean", 8)
         self.assertNotIn("✓✓", marks, "the re-checked mark without a re-check: %r" % marks)
         self.assertEqual(marks[-1], "–", "the file should end elaborated-only, a dash: %r" % marks)
+
+    def test_replay_of_own_declarations_is_not_the_double_tick(self):
+        """lean4lean's replay with the re-check switched off, over a forged constant in an import:
+        the replay covers the open file's own declarations and takes `key` as given, so the tab and
+        the gutter show the replay's own mark and words, never the double tick."""
+        lake = os.path.join(os.environ["IDEIL_SUITE_TOOLCHAIN_DIR"], "bin", "lake")
+        self.write("lean-toolchain", TOOLCHAIN)
+        self.write("lakefile.toml",
+                   'name = "p"\ndefaultTargets = ["P"]\n[[lean_lib]]\nname = "P"\nroots = ["P.A", "P.B"]\n')
+        self.write("P/A.lean",
+                   "import Lean\nopen Lean Elab Command Term Meta\ndef n : Nat := 2\n"
+                   "set_option debug.skipKernelTC true in\nrun_cmd liftTermElabM do\n"
+                   "  let ty ← instantiateMVars (← elabType (← `(n = 1)))\n"
+                   "  addDecl <| .thmDecl { name := `key, levelParams := [], type := ty, "
+                   "value := mkConst ``True.intro }\n")
+        b = self.write("P/B.lean", "import P.A\ntheorem t : n = 1 := key\n")
+        c = self.write("P/C.lean", "theorem c : 1 = 1 := rfl\n")
+        r = subprocess.run([lake, "build"], cwd=self.proj, capture_output=True, text=True, timeout=600)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        app = self.open([b, c], env={"IDEIL_KERNEL": "lean4lean", "IDEIL_CHECKER": "off"})
+        app.wait_for("supervised idle", timeout=180)
+        app.wait_for(r"kernel: lean4lean replayed \d+ \(imports as given\)", timeout=60)
+        self.assertNotIn("✓", app.text(), "a tick for a replay that took the forged import as given")
+        app.send_keys(HIDE_BAR)
+        marks = watch_marks(app, "B.lean", 8)
+        self.assertNotIn("✓✓", marks, "the double tick from a replay of the file's own declarations: %r" % marks)
+        self.assertEqual(marks[-1], "K+", "the replay's own mark: %r" % marks)
+        self.assertNotIn("✓", app.text(), "a tick on the screen: tab or gutter")
+        self.assertRegex(app.text(), r"○ +2  theorem t", "the gutter's ring beside the replayed theorem")
 
     def checked_tabs(self, names, texts=None):
         """The app on one file per name of `names` (each a true theorem, or its text of `texts`),

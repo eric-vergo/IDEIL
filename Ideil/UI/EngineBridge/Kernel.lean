@@ -99,11 +99,11 @@ def kernelFacts (route? : Option (Nat × Kernel.Route.Outcome))
 /-- The engine's kernel state for a UI one. -/
 def engineKernelState : UIKernelState → Engine.KernelState
   | .notRun => .notRun | .pending => .pending | .verified => .verified | .failed => .failed
-  | .fileRejected => .fileRejected
+  | .fileRejected => .fileRejected | .replayed => .replayed
 
 /-- The statuses with each declaration's kernel state merged in: `failed` if a route error line
-falls in the range (or the checker names one of its constants), `verified` if its command
-replayed or the verdict is `accepted` and it has constants, `pending` while a run of this epoch
+falls in the range (or the checker names one of its constants), `verified` if the verdict is
+`accepted` and it has constants, `replayed` if its command replayed, `pending` while a run of this epoch
 is in flight, else `notRun` (`kernelStateOf`). -/
 def mergeKernel (ds : Engine.DeclStatuses) (route? : Option (Nat × Kernel.Route.Outcome))
     (check? : Option (Nat × Kernel.Verify.Verdict)) (epoch : Nat) (running : Bool := false) :
@@ -122,7 +122,7 @@ def uiDeclState : Engine.DeclState → UIDeclState
 /-- The UI's kernel state for an engine one. -/
 def uiKernelState : Engine.KernelState → UIKernelState
   | .notRun => .notRun | .pending => .pending | .verified => .verified | .failed => .failed
-  | .fileRejected => .fileRejected
+  | .fileRejected => .fileRejected | .replayed => .replayed
 
 /-- Declarations whose `sorry` comes from `sorryAx` alone (no `declaration uses 'sorry'` in the
 declaration) while another declaration of the file has an error: the `sorryAx` is most likely

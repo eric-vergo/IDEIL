@@ -62,6 +62,7 @@ def tag : Option TabCheck → String
   | some (.passed _) => "passed"
   | some (.unconfirmed _) => "unconfirmed"
   | some (.noProject _) => "noProject"
+  | some (.replayed ..) => "replayed"
   | some c => s!"{repr c}"
 
 /-- Whether `s` contains `sub`. -/
@@ -112,10 +113,10 @@ def expected (eng : EngineRun) (k : KernelRun) (c : CheckRun) (ds : Array Diag)
       !(match c with | .accepted => true | _ => false)) ||
     (match c with | .declined _ | .failed _ => true | _ => false)
   let kernelOk := match k with | .inline | .replayPassed _ => true | _ => false
-  -- an independent acceptance of this generation (the text is saved): the re-check's or the
-  -- replay's
-  let accepted := (match c with | .accepted => true | _ => false) ||
-    (match k with | .replayPassed _ => true | _ => false)
+  -- an independent acceptance of this generation (the text is saved): the re-check's alone.
+  -- lean4lean's replay covers the file's own declarations and is its own state
+  let accepted := match c with | .accepted => true | _ => false
+  let replayed := match k with | .replayPassed _ => true | _ => false
   match eng with
   | .unconfirmed _ => "unconfirmed"
   -- finished without the project's settings: its errors, else no verdict, whatever a second
@@ -132,6 +133,7 @@ def expected (eng : EngineRun) (k : KernelRun) (c : CheckRun) (ds : Array Diag)
     else if pending then "kernelPending"
     else if noKernel then "kernelNone"
     else if accepted then "passed"
+    else if replayed then "replayed"
     else if kernelOk then "elaborated" else "none"
 
 /-- `s` with document `i`'s kept engine report: the engine `e`, kernel `k` and re-check `c` items
@@ -163,6 +165,7 @@ def tagOf : Option TabCheck → String
   | some (.elaborated _) => "elaborated"
   | some (.unconfirmed _) => "unconfirmed"
   | some (.noProject _) => "noProject"
+  | some (.replayed ..) => "replayed"
   | some (.readOnly o) => s!"readOnly {o}"
   | some .outdated => "outdated"
 
@@ -244,8 +247,9 @@ def active (check : Check) : IO Unit := do
     { st with docs := st.docs.modify 0 fun d => { d with doc := { d.doc with dirty := true } } }
   let acc := (dirtyDoc (withVerdict base 0 .ready .inline .accepted)).tabCheck? 0
   let rep := (dirtyDoc (withVerdict base 0 .ready (.replayPassed 3) .none)).tabCheck? 0
-  check "tab states: an unsaved buffer is elaborated, never passed, though it was accepted"
-    (tag acc == "elaborated" && tag rep == "elaborated") s!"{repr acc} {repr rep}"
+  check "tab states: an unsaved buffer is elaborated, never passed, though it was accepted; a \
+      replay of it is the replay's own state"
+    (tag acc == "elaborated" && tag rep == "replayed") s!"{repr acc} {repr rep}"
   let clean := (withVerdict base 0 .ready .inline .accepted).tabCheck? 0
   check "tab states: a saved text accepted at this generation is passed, inline alone is elaborated"
     (isPassed clean && tag ((withVerdict base 0 .ready .inline .none).tabCheck? 0) == "elaborated")
@@ -312,8 +316,36 @@ def texts (check : Check) : IO Unit := do
       (TabCheck.elaborated "w").describe == "Lean's elaborator reported no errors or warnings \
         for this text; not checked by a second checker: w") s!"{ds}"
   check "tab states: the hover text of passed names the independent check of this saved version"
-    (has (TabCheck.passed "the lean4lean replay").describe
-      "re-checked by the lean4lean replay") ""
+    (has (TabCheck.passed "a second checker (the re-check on save), which accepted it").describe
+      "re-checked by a second checker (the re-check on save)") ""
+  -- lean4lean's replay: its own state, never the tick, and its words say what was not replayed
+  let rp : TabCheck := .replayed 3 "the re-check is switched off"
+  let rpTab := (withVerdict base 0 .ready (.replayPassed 3) .off).tabCheck? 0
+  check "tab states: a passed lean4lean replay without the re-check is marked K+, not the double \
+      tick, in no success colour, and says that imported constants are taken as given"
+    (tag rpTab == "replayed" && !isPassed rpTab && rp.mark == "K+" && !has rp.mark "✓" &&
+      !(allStates.map TabCheck.mark).contains rp.mark && (TabCheck.style? base.theme rp).isNone &&
+      PxTabs.checkColor? base rp == some base.theme.dim.fg &&
+      PxTabs.checkIcon? rp != PxTabs.checkIcon? (.passed "r") &&
+      has rp.describe "lean4lean replayed this file's own declarations" &&
+      has rp.describe "Constants taken from imported modules were not replayed" &&
+      !has rp.describe "second checker") rp.describe
+  check "tab states: with the re-check's acceptance of the saved text the tab is passed, replay \
+      or not" (isPassed ((withVerdict base 0 .ready (.replayPassed 3) .accepted).tabCheck? 0)) ""
+  -- the gutter and the status bar say the same of a replay
+  let rd : UIDeclStatus := { declOf .replayed with status := .accomplished }
+  check "tab states: a replayed declaration's gutter mark is a ring, not a tick; the re-check's \
+      acceptance is the tick"
+    (Chrome.declGlyph rd == some ("○", .replayed) &&
+      Chrome.declGlyph { rd with kernel := .verified } == some ("✓✓", .proved) &&
+      (Chrome.markStyle base.theme .replayed) == base.theme.dim &&
+      kernelStateOf { okLines := #[0] } 0 0 #["a"] == .replayed &&
+      kernelStateOf { okLines := #[0], accepted := true } 0 0 #["a"] == .verified)
+    s!"{repr (Chrome.declGlyph rd)}"
+  check "tab states: the status bar words a passed replay without a tick"
+    (replayWords "kernel: lean4lean ✓ 12" == "kernel: lean4lean replayed 12 (imports as given)" &&
+      replayWords "kernel: cpp" == "kernel: cpp" &&
+      replayWords "kernel: lean4lean ✗ 2" == "kernel: lean4lean ✗ 2") ""
   let ms := allStates.map TabCheck.mark
   check "tab states: the marks are distinct across all states" (distinct ms) s!"{ms}"
   -- a check no longer confirmed and a text changed since its check have marks of their own
@@ -353,7 +385,7 @@ def texts (check : Check) : IO Unit := do
     { decls := #[dd "a1" 0 .accomplished, dd "a2" 2 .sorry],
       text := (List.range b.lineCount).toArray.map b.getLine, version := 1,
       coveredThroughLine := 3, complete := true }
-  let dsts := dsts.mergeKernel { okLines := #[0, 2] }
+  let dsts := dsts.mergeKernel { accepted := true }
   let g0 : State := { State.ofDoc { buf := b } 100 30 with }
   let g0 := { g0 with docs := g0.docs.modify 0 fun d => { d with declStatus := some dsts } }
   let withEngine (e : EngineRun) : State :=

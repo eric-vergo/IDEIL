@@ -50,8 +50,13 @@ inductive UIKernelState where
   | notRun
   /-- A lean4lean route or a checker run is in flight. -/
   | pending
-  /-- The kernel accepted the declaration. -/
+  /-- The verified re-check accepted the file: the declaration and everything it uses, imported
+  constants included, went through a second checker. -/
   | verified
+  /-- lean4lean replayed the command that declared it and accepted it. Only the file's own
+  declarations are replayed: a constant taken from an imported module is taken as given. Not
+  the acceptance `verified` is. -/
+  | replayed
   /-- The kernel rejected it. -/
   | failed
   /-- The verified re-check rejected the file without naming a constant of this declaration: it
@@ -141,10 +146,11 @@ deriving Repr, BEq, Inhabited
 
 /-- Kernel state of a declaration spanning lines `[startLine, stopLine]` with `constants`:
 `failed` when a route error line falls in the range, the route rejected the command it belongs
-to, or the checker named one of its constants; `verified` when it has constants and its
-command replayed (the command is the last recorded one starting at or before `startLine`, so
-`mutual` members count) or the checker accepted the file; `fileRejected` when the checker rejected
-the file without naming it; `pending` while a run is in flight; else `notRun`. -/
+to, or the checker named one of its constants; `fileRejected` when the checker rejected the file
+without naming it; `verified` when it has constants and the checker accepted the file;
+`replayed` when it has constants and its command replayed (the command is the last recorded one
+starting at or before `startLine`, so `mutual` members count); `pending` while a run is in
+flight; else `notRun`. -/
 def kernelStateOf (f : KernelFacts) (startLine stopLine : Nat) (constants : Array String) :
     UIKernelState := Id.run do
   let hasConsts := !constants.isEmpty
@@ -159,7 +165,8 @@ def kernelStateOf (f : KernelFacts) (startLine stopLine : Nat) (constants : Arra
   -- a rejected file proves none of its declarations: the constant it names may be one no
   -- declaration's range holds (added by a command), and others may depend on it
   if f.rejected then return .fileRejected
-  if hasConsts && (cmd?.any (f.okLines.contains ·) || f.accepted) then return .verified
+  if hasConsts && f.accepted then return .verified
+  if hasConsts && cmd?.any (f.okLines.contains ·) then return .replayed
   if f.running then return .pending
   return .notRun
 
