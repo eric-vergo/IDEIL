@@ -34,6 +34,12 @@ How you work:
 - You may add tests, scripted flows and probes (they follow the same gates as any file). You do not change
   product code; if a one-line fix is obvious, describe it in the finding.
 
+Learned in earlier rounds (each rule with its reason):
+
+- Try to make a mark lie (edit unsaved, rebuild an import outside the editor, kill a worker, switch tabs mid-check, a forged proof under `debug.skipKernelTC`): wrong marks were round 8's most serious defects.
+- Evidence you name is a tracked file (`git ls-files <path>`; screenshots under a folder the `.gitignore` excepts): untracked pictures cannot be checked by the owner.
+- State the display (pixels, points, scale, refresh rate) with every visual measurement and never compare across displays: a monitor change moved several figures.
+
 Never relaxed: never push or merge to main; never restart, shut down, log out or sleep the machine; no global
 input tap and no ad-hoc scripting of Finder or System Events; never touch the owner's settings (the home
 guard must stay clean), installed app, editor, other checkouts or processes you did not start; never turn the

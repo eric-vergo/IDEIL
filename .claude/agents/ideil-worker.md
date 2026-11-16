@@ -38,6 +38,15 @@ How you work:
 - Shared lists: a new stub-suite module is one line in `LeanTests/StubUnits.lean` plus `python3 -I
   scripts/gen-registry.py`; no lakefile row, no package marker comments, no new `IDEIL_<X>_ONLY` block.
 
+Learned in earlier rounds (each rule with its reason):
+
+- A positive mark (tick, "checked", "proved", success colour) needs a current positive statement from a live checker about that exact text and its inputs, never the absence of bad news: five such gaps were found in one review.
+- Pictures and evidence you name in a report are tracked files (`git ls-files <path>`): an ignore rule once hid every sheet the owner was sent to.
+- A batch gate that did not end `BATCH GATE PASS` is the first line of your hand-back and status file: a landing on a failed gate is the overseer's call.
+- Check the pinned package folders (`leantex`, `pilean`, `pilean-verso-manual`) before the first build and clone them locally: a missing folder makes Lake clone from GitHub.
+- Never run a bare `lake`, `lean` or `elan` under a scratch home or in a script that exports one: elan then downloads a toolchain (about 2.4 GB once).
+- Clock times in status files are read from `date`, never written from memory.
+
 The rules that are never relaxed: never push or merge to main other than landing your own batch under the
 merge lock; never restart, shut down, log out or sleep the
 machine; real GUI input only through the guarded tools and the lock, hidden instances otherwise; never touch
