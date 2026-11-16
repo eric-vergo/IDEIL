@@ -50,21 +50,27 @@ the hidden GUI smoke suite):
 | 3 | `424976d6` | clean: QA PASS, goldens, terminal suite 335, GUI smoke 97 | nothing | — |
 | 4 | main after `32549277` | every stage ok after its repairs | unresolved merge markers in a guide chapter; pictures the owner was pointed to that were not tracked; a decision file out of step; stale flows | the run itself (`05e9079d`): `scripts/merge-marker-check.py`, exceptions to the `.gitignore` rule, the files committed |
 
-## In progress at the time of writing
+## After the reviews: the fix batches, the final acceptance and two reviews before the release
 
-<!-- FX-V2: replace this section when FX-V2 has landed. -->
+Nothing was in progress when this section was written. FX-V2, FX-V3, FX-ORACLE and FX-REPLAY landed (their
+status files under `docs/status/`). Then:
 
-Fix batch FX-V2 takes the three contradictions the review packet found: generated sites say "proved" and show
-success marks only after an independent kernel replay of the build (`leanchecker`), with neutral wording
-otherwise and a rejection shown as a rejection; the editor's weaker mark (no errors, not re-checked) claims no
-kernel verdict and may get a glyph of its own; the displays with the kernel switched off are made to agree. It
-also updates the review packet, the decision files on marks and the guide pages on marks and the window. It had
-not landed when this index was written.
+| Run | On | Found | Fixed by |
+|---|---|---|---|
+| The final acceptance ([`docs/qa/round8/accept/ACCEPT-FINAL.md`](../../qa/round8/accept/ACCEPT-FINAL.md)) | main `c63d67de` | 4 of 25 rows failed; R8-ACC-01 (P1: the engine program on the command line lost the project's options and reported a timeout), R8-ACC-02 to R8-ACC-05 (a stale test, two tools, the kept Reference's stamp) | FX-ACC8 |
+| The first review before the release | main `87226e6d` | R8-ACC-06 (P1: a file checked without its project's Lake options could show the double tick in the editor) | FX-ACC8 |
+| The second review before the release | main `87226e6d` | R8-ACC-08 (P1: lean4lean's replay of the open file's own declarations shared the double tick) | FX-ACC8 |
+| FX-ACC8's own extension of the verdict oracle | its branch | R8-ACC-07 (P2: the gutter kept its tick while the file was checked again) | FX-ACC8 |
+
+Not taken by FX-ACC8, for batches of their own: the reviews' findings on generated sites (a module of the same
+name in a dependency; a forgery in a dependency), the rewrite of `spawn-check.py`, the environment variables the
+engine program reads directly (`IDEIL_FAULT`, `IDEIL_FAULT_HANG_MS`, `IDEIL_WORKER_RSS_FAKE`), `ideil-engine`
+with `TMPDIR` naming a missing folder, and an import replaced by a file of the same size and modification time.
 
 ## Final acceptance and the independent final check
 
-<!-- Final acceptance: fill in when the run and the check have reported. -->
+The acceptance of record is the run at `c63d67de`: `ACCEPT FAIL (4 of 25 checks not passed)`. FX-ACC8 ran the
+four failed rows again on its branch; the table, what failed and how it was fixed are in
+[`docs/NIGHT-REPORT-8.md`](../../NIGHT-REPORT-8.md), section "Final acceptance". No full acceptance has run on
+the tree with FX-ACC8's changes, and the independent final check against the installed artifact has not run.
 
-Not yet run when this index was written. The full acceptance run on main and the independent final check
-against the installed artifact are recorded in [`docs/NIGHT-REPORT-8.md`](../../NIGHT-REPORT-8.md), section
-"Final acceptance".

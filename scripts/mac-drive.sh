@@ -286,11 +286,14 @@ zone_point() {
   echo "$x $y"
 }
 
-# screens: each screen's frame as an `x y w h` line in pointer coordinates (mac-drive.js `screens`); in a
-# dry run $IDEIL_DRIVE_DRYSCREENS (frames separated by `;`, default one 1920 x 1080 screen).
+# screens: each screen's frame as an `x y w h` line in pointer coordinates (mac-drive.js `screens`, a
+# read-only query); $IDEIL_DRIVE_DRYSCREENS instead when it is set (frames separated by `;`: the
+# selftest's made-up displays), and one 1920 x 1080 screen in a dry run on a machine without a display.
 screens() {
-  if [ "${IDEIL_DRIVE_DRYRUN:-}" = 1 ]; then printf '%s\n' "${IDEIL_DRIVE_DRYSCREENS:-0 0 1920 1080}" | tr ';' '\n'
-  else jxa screens; fi
+  if [ -n "${IDEIL_DRIVE_DRYSCREENS:-}" ]; then printf '%s\n' "$IDEIL_DRIVE_DRYSCREENS" | tr ';' '\n'; return; fi
+  local s; s="$(jxa screens 2>/dev/null)"
+  if [ -z "$s" ] && [ "${IDEIL_DRIVE_DRYRUN:-}" = 1 ]; then s="0 0 1920 1080"; fi
+  printf '%s\n' "$s"
 }
 # on_a_screen <x> <y>: succeed when the point lies on one of the `screens`. A press outside every
 # screen cannot happen: the window server pins the pointer to a screen's edge, and the press lands

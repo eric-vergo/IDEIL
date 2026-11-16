@@ -20,11 +20,12 @@ data). A **mark** is any tick, badge or word in the app or on a generated site t
 ## Verdict
 
 **Round 8 delivered every area it set out to do, plus the four additions and the later items you asked for
-during the round, with one fix batch still running and the final acceptance not yet run when this was written.**
+during the round. The fix batches that followed this report have landed; the final acceptance ran once and
+failed four rows, which a last fix batch took, and it has not run again as a whole (the last two sections).**
 The resize flicker is fixed and you confirmed it by hand. The chrome, editor core, trust, blueprint, forks,
 LeAnTeX and PILean work landed with batch gates and independent reviews beside it; every confirmed review and
-QA finding was fixed by a fix batch, except the three the review packet found last, which are in the batch
-still running (see "In progress at the time of writing"). 409 commits landed on main between round 8's start
+QA finding was fixed by a fix batch, the three the review packet found last by FX-V2 (see "After this report:
+the fix batches and the final acceptance"). 409 commits landed on main between round 8's start
 `e6564ca2` and `0d865a4a`. Nothing was installed into `/Applications` yet: the install, with the dogfooding brief
 [`docs/DOGFOOD.md`](DOGFOOD.md), follows the final acceptance.
 
@@ -148,8 +149,8 @@ and `pilean-mathlib`).
   assembled: **a generated site said "Lean statement proved", "no axioms" and showed a check mark for a forged
   proof** (built with the kernel check switched off) that the toolchain's own checker rejects, because the site
   trusted the compiled files; the dim tick's hover said "accepted by Lean's kernel" where no kernel had seen the
-  text; with the kernel switched off, tab, gutter and manual told three different stories. These are the batch
-  still running.
+  text; with the kernel switched off, tab, gutter and manual told three different stories. FX-V2 fixed
+  these.
 
 ### Blueprint
 
@@ -407,8 +408,8 @@ is from `fe9d56b5` and lacks the later work (marks, permit, artwork). "A test bu
 33. **The new marks**: a saved, re-checked file shows the double tick; type in it — dimmed single tick or `?`;
     change and rebuild a file it imports outside IDEiL — "Checking again: … was rebuilt"; kill its worker in
     Activity Monitor — no tick, one restart, then "stopped"; a forged proof of `False` under
-    `debug.skipKernelTC` unsaved shows only the dim tick, and `K✗` after saving. (The dim tick may change in the
-    batch still running.)
+    `debug.skipKernelTC` unsaved shows only the dim tick, and `K✗` after saving. (Since FX-V2 the dim tick is a
+    dim dash.)
 34. **Manual pictures**: Architecture ▸ Overview (layer graph, process picture), "Proved Properties in
     Pictures", the guide's annotated screenshots; check the theme designer's Contrast and Filter callouts and the
     Blueprint tab's Lean switch against the real controls.
@@ -455,40 +456,83 @@ reasoning: documentation built directly off the code can be trusted to match it.
 Kept ideas (not scheduled): a Lean-native font and all glyphs drawn by PILean; Lean container writers for ICNS
 and TIFF; exact geometry in PILean; `lake comparator` / `lake check` integration and the other research items.
 
-## In progress at the time of writing
+## After this report: the fix batches and the final acceptance
 
-<!-- FX-V2: replace this section with its landing when FX-V2 has landed. -->
+Nothing was in progress when this section was written. Five batches landed after the documents batch, each
+with its batch gate, and one run of the full acceptance was made between the fourth and the fifth:
 
-Fix batch FX-V2 (on the strongest model) takes the three contradictions the review packet found. Generated sites
-say "proved" and show success marks only after an independent kernel replay of the build (`leanchecker`) during
-the site build; otherwise the wording is neutral, and a rejection is shown as a rejection; the replay's cost is
-measured. The editor's weaker mark (no errors, not re-checked) claims no kernel verdict and may get a new glyph
-so it cannot read as success. The displays with the kernel switched off (tab, gutter, manual) are made to agree,
-and the marks are told apart by shape. It also updates the review packet, the decision files on marks and the
-guide pages on marks and the window, and lands a fork pull request with its pins. It had not landed when this
-report was written; its result, its gate line and anything it left open go here.
+| Batch | What it did | Record |
+|---|---|---|
+| FX-V2 | generated sites say "proved" and show success marks only after a kernel replay of the build (`leanchecker`); the editor's weaker mark is a dash that claims no kernel verdict; one story with the kernel switched off | `docs/status/FX-V2.md` |
+| FX-V3 | a site's success colours follow the replay; a tab follows its file on disk | `docs/status/FX-V3.md` |
+| FX-ORACLE | a re-check's answer counts only for the text it was asked about; a text finished between two status reads gets its diagnostics before it is reported checked | `docs/status/FX-ORACLE.md` |
+| FX-REPLAY | the site's kernel replay runs one checker process per module under a memory limit | `docs/status/FX-REPLAY.md` |
+| the final acceptance | `accept.sh` on main at `c63d67de`: 21 of 25 rows passed, 4 failed, 5 findings | [`docs/qa/round8/accept/ACCEPT-FINAL.md`](qa/round8/accept/ACCEPT-FINAL.md) |
+| FX-ACC8 | the acceptance's five findings and three more from the two reviews made before the release (below) | `docs/status/FX-ACC8.md`, `docs/decisions/FX-ACC8-permits-and-project-settings.md` |
 
 ## Final acceptance
 
-<!-- Final acceptance: fill in the table when the run and the independent check have reported. -->
+**The acceptance of record is the run on main at `c63d67de`
+([`ACCEPT-FINAL.md`](qa/round8/accept/ACCEPT-FINAL.md)): `ACCEPT FAIL (4 of 25 checks not passed)`.** FX-ACC8
+fixed what the four rows found and ran those four rows again on its own branch; it did not run the other 21
+rows again, and no full acceptance has run on the tree with its changes. That run, the independent final check
+against the installed artifact and the install are still to do.
 
-Not yet run when this report was written: the full acceptance on main on a quiet machine, then an independent
-final check against the installed artifact, then the install to `/Applications/IDEiL.app`.
+| Check | At `c63d67de` | After FX-ACC8 (its branch, the same display unless said) |
+|---|---|---|
+| `accept.sh`, all 25 rows | FAIL: 21 passed, 4 failed (`engine`, `elan-default`, `mac-locked`, `flicker`) | not run again as a whole |
+| `engine` | FAIL (`watchdog RSS rule`) | PASS: `engine tests: 468 passed, 0 failed` |
+| `elan-default` | FAIL (the same line) | PASS: `qa=ok engine=ok` under a scratch default of 4.36.0-rc2 (the second run; the first failed on three terminal tests whose fixture changed state with the fix, since adjusted) |
+| `mac-locked` | FAIL (the lights check, three checks) | PASS: `MAC SMOKE PASS`, the lights check 9 of 9; planted without unsaved changes it fails |
+| `flicker` | FAIL on the 1080-point display (1 of 25 drags not measured), PASS on the 1440-point one | PASS on the 1440-point display: 25 drags, 2,177 frames, 0 affected, control 2 of 2 (on the retry: the first attempt lost one drag to a fault of the new guard, fixed during the run). The 1080-point display was not available: the placement there is covered by the self-test only |
+| Both builds and bundles | PASS | PASS: `docs-build: PASS (539 pages)`, both bundles (the `docs-bundle` row) |
+| Whole suites | unit, stub, terminal, fuzz PASS; engine FAIL | unit 1,095 / 0; stub 6,614 with only long-line timing checks failing in a run beside other builds (load-bound; they pass in the acceptance's own stub shards); engine 468 / 0; terminal 354 OK (5 skipped); fuzz not run again |
+| GUI suites: smoke, regress with goldens | PASS | smoke PASS (102 flows); regress PASS after one golden was re-recorded (the theme designer's preview shows the lean4lean replay's new words) |
+| Proofs with kernel replay | PASS: 186 theorems | not run again (the batch touched nothing the proofs import) |
+| Full manual build | PASS: 539 pages | PASS in the batch gate |
+| Parity and timing rows | PASS (figures in `ACCEPT-FINAL.md`) | not run again |
+| Elaboration parity, three large files | GATE FAIL: diagnostics differ (the lost options) | GATE PASS: diagnostics the same; wall against Lean with the server's options 0.84 ×, 1.06 ×, 1.00 ×, memory 1.00 × (load 7.5 to 13.6, no display involved; [`fxacc8/elab-parity.txt`](qa/round8/accept/fxacc8/elab-parity.txt)) |
+| Idle CPU, trust rows, home guard | PASS | home guard PASS; the others not run again |
+| Independent final check against the installed app | not run | not run |
+| Install to `/Applications/IDEiL.app` | not done | not done |
 
-| Check | Result |
-|---|---|
-| `accept.sh` on main (head) | |
-| Both builds and bundles | |
-| Whole suites: unit, stub, engine, terminal, fuzz | |
-| GUI suites: smoke, regress with goldens | |
-| Proofs with kernel replay | |
-| Full manual build | |
-| Real-display flicker check (`tests/gui/flicker_check.sh`) | |
-| Parity and timing rows on a quiet machine (load stated) | |
-| Idle CPU | |
-| Trust and elan-default rows, home guard | |
-| Independent final check against the installed app | |
-| Install to `/Applications/IDEiL.app` | |
+**What failed and how it was fixed** (`docs/qa/BUGS.md` R8-ACC-01 to R8-ACC-08):
+
+1. *The engine program cut Lake's lookup short on the command line and reported a timeout (P1).* A running
+   lookup re-asked the trust store every quarter of a second, whoever had allowed it; the command line's
+   permit is the invocation, which the store does not list. A lookup now asks the authority that made its own
+   permit, and a lookup stopped for trust says so. **The editor could not meet this one**: its lookups hold
+   permits of the trust decision, and the new terminal tests of a slow lookup (a trusted folder on both
+   engines, a folder trusted while the editor runs, trust taken back during the lookup) pass on the build
+   before the fix too.
+2. *A file checked without its project's options could show the double tick (P1, found by the first review;
+   the editor could meet this).* When Lake gave no answer for a file (an import edited and not rebuilt, a
+   lookup over its limit, a failed lookup) the engines elaborated it without the lakefile's options and the
+   result counted as checked: with `autoImplicit = false` a file `lake build` rejects reached `✓✓`. Such a
+   check is now its own state: `L?` on the tab, no dash or tick in the gutter, no tick in the status items,
+   `idle [no project settings]`; a file whose own answer from Lake is still to come counts as still being
+   checked; `ideil-engine` exits 3 and gives no verdict.
+3. *The gutter kept its tick while the file was checked again after a restart (P2, found by the extended
+   oracle).* The tick is shown only while the engine says it has finished the text as it is.
+4. *lean4lean's replay shared the double tick (P1, found by the second review).* The replay covers the open
+   file's own declarations and takes imported constants as given; a theorem proved from a forged constant of
+   an import showed `✓✓` with the re-check off. The replay now has its own mark (`K+`, a ring) and words
+   ("replayed N (imports as given)"); the tick is the re-check's alone.
+5. *The lights check no longer found the unsaved-changes dialog (stale test).* It finds it again and fails
+   when planted without a dialog.
+6. *The flicker set did not fit a 1080-point display (tool).* Windows are placed inside the visible frame for
+   each drag, and the drag tool refuses a press on no screen.
+7. *`t1b.sh` took a flow's name as its output folder (tool).* Refused now; the `replay` flow runs in the
+   acceptance's site row.
+8. *The kept Language Reference's stamp is stale.* Recorded in the hand-off with the correctly stamped copy.
+
+Why no gate caught the first: the engine suite failed on it from the commit that introduced it, but a batch
+gate does not run whole suites and no sentinel run fell between that landing and the acceptance. The batch
+gate now runs the engine suite's `lookup` lane every time.
+
+Also in FX-ACC8: the blueprint generator's pin moved to the fork's trunk `fd59b81e` (each side-by-side node its
+own divider), the two test projects' sites rebuilt offline at it and the site flows passed; the fork's two
+rewritten browser tests ran for the first time and passed.
 
 ## How to run and verify
 

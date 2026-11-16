@@ -1,0 +1,26 @@
+# accept.sh --force --only … on branch wt-r8-fxacc8 (FX-ACC8), display 2560 x 1440 points, scale 2, 60 Hz
+## run 1 (16:23, at 902aa98f): --only engine,elan-default,mac-locked,flicker
+| check        | result | seconds | dumps | summary (log)
+| build        | PASS   |       2 |     0 | Build completed successfully (1118 jobs). Build completed successfully (1604 jobs). 
+| engine       | PASS   |     105 |     0 | engine tests: 468 passed, 0 failed 
+| elan-default | FAIL   |     512 |     0 | elan-default: FAIL (default leanprover/lean4:v4.36.0-rc2 in a scratch ELAN_HOME; qa=FAIL engine=ok) 
+| mac-locked   | FAIL   |     437 |     0 | MAC SMOKE FAIL (2 failed) 
+| flicker      | FAIL   |       0 |     0 | 
+| crashdump    | PASS   |       5 |     0 | crashdump-check: OK: 0 new crash dumps from this checkout (0 from elsewhere; 59 before)
+| home-guard   | PASS   |       1 |     0 | home-guard: PASS (no change to 668 paths: ~/.config/ideil and ~/Library/*/*ideil* under /Users/eric)
+ACCEPT FAIL (3 of 7 checks not passed: 3 failed (elan-default mac-locked flicker), 0 skipped)
+# elan-default failed on three terminal tests whose fixture's fake Lake gave no answer for the file (the new state changed their status row); mac-locked and flicker failed for want of the bundles (--only left docs-bundle out; no IDEIL_BOOKS_DIR).
+## run 2 (17:02, at 84942c9b with the report sections uncommitted): IDEIL_BOOKS_DIR=/tmp/lb2-books-accept8, --only docs-bundle,elan-default,mac-locked,flicker
+| check        | result | seconds | dumps | summary (log)
+| build        | PASS   |       2 |     0 | Build completed successfully (1118 jobs). Build completed successfully (1604 jobs). 
+| docs-bundle  | PASS   |     232 |     0 | docs-build: PASS (539 pages, 179M, fingerprint 2b161bec84cce3ba04528c361469f6dba2cd5ab2399c6bae1069a3194b4a2e00) bundle-app: OK /Users/eric/Github/IDE
+| elan-default | PASS   |     523 |     0 | elan-default: PASS (default leanprover/lean4:v4.36.0-rc2 in a scratch ELAN_HOME; qa=ok engine=ok; nothing changed under /Users/eric/.elan) 
+| mac-locked   | PASS   |     526 |     0 | MAC SMOKE PASS 
+| flicker      | PASS   |     682 |     0 | retried (failed once under load: /Users/eric/Github/IDEIL-wt-r8-fxacc8/.lake/accept/20261116-170236/tail/flicker.first.log); flicker: PASS (25 drags, 2177 frames, 0 affected; control 2 of 2 drags affected) 
+| crashdump    | PASS   |       5 |     0 | crashdump-check: OK: 0 new crash dumps from this checkout (0 from elsewhere; 59 before)
+| home-guard   | PASS   |       1 |     0 | home-guard: PASS (no change to 668 paths: ~/.config/ideil and ~/Library/*/*ideil* under /Users/eric)
+accept: wall 2644 s; GUI lock held 1210 s, waited 0 s for it; IDEIL_TEST_JOBS=8; logs /Users/eric/Github/IDEIL-wt-r8-fxa
+ACCEPT PASS (7 checks)
+# flicker's first attempt lost one drag (bl-fast: 'the drag is refused'): the drag tool's new guard used a made-up 1920 x 1080 screen when planning a drag; fixed during the run (scripts/mac-drive.sh screens), and the retry, 25 of 25, ran that drag with the fix.
+## the first attempt's line
+flicker: FAIL (25 drags, 2141 frames, 0 affected; control 2 of 2 drags affected); a recording run failed; 24 of 25 drags measured
