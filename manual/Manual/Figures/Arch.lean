@@ -231,8 +231,9 @@ and `permit` in the table). -/
 def primitives : Array String :=
   (sites.filter fun (_, k, _) => k == "primitive" || k == "permit").map (·.1)
 
-/-- What disagrees between the table of ungated starts and the picture: a site drawn under no process or under two, a
-site drawn that is not in the table, a process in the wrong column. Empty when they agree. -/
+/-- What disagrees between the table of ungated starts and the picture: a site drawn under no
+process or under two, a site drawn that is not in the table, a process in the wrong column. Empty
+when they agree. -/
 def processProblems : Array String := Id.run do
   let mut out := #[]
   for (k, kind, _) in sites do
