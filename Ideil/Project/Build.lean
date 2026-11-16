@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Rt.Permit
 import Ideil.Project.Workspace
 import Ideil.Rt.IO
+import Ideil.Project.BlueprintCache
 
 /-!
 # `lake build` runner
@@ -296,8 +297,21 @@ performance cores while it fills the others (`Ideil.Rt.Qos`); a build the user s
 the Build commands, F7) runs at the normal priority, as a build typed in a terminal does. -/
 def buildQos (byHand : Bool) : Ideil.Rt.IO.SpawnQos := if byHand then .inherit else .utility
 
+/-- The generator's variable for the file that records the exports a kernel replay accepted. -/
+def replayRecordVar : String := "VERSO_BLUEPRINT_KERNEL_REPLAY_RECORD"
+
+/-- The environment a blueprint build adds: the record of the generator's kernel replay is kept
+in IDEiL's blueprint cache (`BlueprintCache.dir`, `kernel-replay.json`), and nowhere when that
+cache is off (an empty value: no record), so a build IDEiL starts writes no file of the
+generator's own into the user's cache folder. A value already in IDEiL's environment stays. -/
+def replayRecordEnv : IO (Array (String × Option String)) := do
+  if (← IO.getEnv replayRecordVar).isSome then return #[]
+  let file := (← BlueprintCache.dir).map (· / "kernel-replay.json")
+  return #[(replayRecordVar, some ((file.map (·.toString)).getD ""))]
+
 /-- Start `<binDir>/lake <sub>` in the workspace root as a run of `kind`, at `buildQos byHand`, in
-a process group that ends with the editor (`Ideil.Rt.IO.SpawnArgs.ownGroup`). -/
+a process group that ends with the editor (`Ideil.Rt.IO.SpawnArgs.ownGroup`). A blueprint build
+gets `replayRecordEnv`. -/
 def startWith {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
     (ws : Workspace) (kind : BuildKind) (sub : Array String) (byHand : Bool := true) :
     IO Run := do
@@ -312,9 +326,10 @@ def startWith {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
   let url ← IO.mkRef none
   let cancelled ← IO.mkRef false
   let startMs ← Ideil.Rt.IO.monoMs
+  let env ← if kind == .lake then pure #[] else replayRecordEnv
   let child? ← try
       some <$> permit.spawn {
-        cmd := lake.toString, args := sub, cwd := some ws.root
+        cmd := lake.toString, args := sub, cwd := some ws.root, env
         stdin := .null, stdout := .piped, stderr := .piped, qos := buildQos byHand,
         ownGroup := true }
     catch e =>
@@ -511,9 +526,10 @@ editor (`Ideil.Rt.IO.SpawnArgs.ownGroup`). -/
 partial def spawnResident {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
     (root lake : System.FilePath) (args : Array String) (r : Run)
     (qos : Ideil.Rt.IO.SpawnQos := buildQos false) : IO (Option ResidentSession) := do
+  let env ← replayRecordEnv
   let child ← try
       some <$> permit.spawn {
-        cmd := lake.toString, args, cwd := some root
+        cmd := lake.toString, args, cwd := some root, env
         stdin := .piped, stdout := .piped, stderr := .piped, qos, ownGroup := true }
     catch e =>
       finishRun r 127 s!"cannot run {lake}: {e}"

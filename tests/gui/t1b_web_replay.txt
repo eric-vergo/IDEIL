@@ -1,9 +1,12 @@
 # The kernel replay behind a generated site's "proved" (tests/gui/t1b.sh flow `replay`; a template: the runner
 # fills in @NAME@ — the state, for the shot — @VERDICT@ — the headline card's verdict token — @WORDS@ — the
 # verdict's words — @NOTE@ — a part of the line under it — @REPLAY@ — the replay band's token — @SUMMARY@ — a part
-# of the band's first sentence — @GLYPH@ — the kind of every node's mark in the graph's node view — and keeps the
-# `#PROVED` lines for the accepted state and the `#NOTPROVED` lines for the others). The project is a copy of
-# tests/fixtures/replay-states built by the runner, trusted, engine off; the site is generated from its code.
+# of the band's first sentence — @SYMBOL@ — the mark of the Lean link in a node's header — @CULPRIT@ — the
+# constant the checker's message names — @WHY@ — why nothing was compared — and keeps the `#PROVED` lines for the accepted state, the `#NOTPROVED`
+# lines for the others, the `#REJECTED` lines for a rejected replay, the `#CARD` lines for a state whose headline
+# has a card, `#NOTPROVEDCARD` for one that has a card and is not proved, and the `#NOCARD` lines for the state
+# whose headline is not compared). The project is a copy of tests/fixtures/replay-states built by the runner,
+# trusted, engine off; the site is generated from its code.
 resize 1440 900 pt
 wait 1500
 menu Blueprint Open
@@ -13,9 +16,14 @@ web 1 click #toc a[href*="Project-Stats"]
 expect 20000 page 1 url ~ Project-Stats
 expect 20000 page 1 count .bp_project_stats = 1
 # the headline card: its verdict follows the replay
-expect page 1 attr data-bp-verdict .bp_stats_theorem = @VERDICT@
-expect page 1 text .bp_stats_verdict = @WORDS@
-expect page 1 text .bp_stats_replay_note ~ @NOTE@
+#CARD expect page 1 attr data-bp-verdict .bp_stats_theorem = @VERDICT@
+#CARD expect page 1 text .bp_stats_verdict = @WORDS@
+#CARD expect page 1 text .bp_stats_replay_note ~ @NOTE@
+# the compiled modules were not loaded (a module name with two compiled files, a replay without time): nothing
+# is compared, and the headline says why
+#NOCARD expect page 1 count .bp_stats_theorem = 0
+#NOCARD expect page 1 text .bp_stats_headline_unavailable ~ Not compared: The compiled modules were not loaded for the comparison.
+#NOCARD expect page 1 text .bp_stats_headline_unavailable ~ @WHY@
 # the band: the result, and what a replay leaves trusted
 expect page 1 count .bp_stats_band.bp_stats_replay = 1
 expect page 1 attr data-bp-replay .bp_stats_replay_summary = @REPLAY@
@@ -25,8 +33,8 @@ expect page 1 text .bp_stats_replay_trusted ~ It leaves trusted: the checker and
 #PROVED expect page 1 js getComputedStyle(document.querySelector('.bp_stats_verdict'),'::before').content.includes('\u2713') = true
 # without an accepted replay the word is not a verdict anywhere, and no check mark is drawn
 #NOTPROVED expect page 1 js [...document.querySelectorAll('.bp_stats_verdict')].some(e=>/proved/i.test(e.textContent)) = false
-#NOTPROVED expect page 1 js getComputedStyle(document.querySelector('.bp_stats_verdict'),'::before').content.includes('✓') = false
-#REJECTED expect page 1 text .bp_stats_replay_message ~ Cmp.sneaky
+#NOTPROVEDCARD expect page 1 js getComputedStyle(document.querySelector('.bp_stats_verdict'),'::before').content.includes('✓') = false
+#REJECTED expect page 1 text .bp_stats_replay_message ~ @CULPRIT@
 #REJECTED expect page 1 js (()=>{const c=getComputedStyle(document.querySelector('.bp_stats_replay_summary')).color.match(/\d+/g).map(Number);return c[0]>c[1]+60&&c[0]>c[2]+60})() = true
 # colour is a statement too: the page says what stands behind its counts, and the bar is in the success colour
 # only under an accepted replay of every node

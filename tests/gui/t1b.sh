@@ -268,43 +268,69 @@ PY
       rm -rf "$w/pilean"; mkdir -p "$w/work"
       run t1b_web_figures "$w/work" "IDEIL_ENGINE=off IDEIL_QUICKOPEN_IGNORED=show ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w" ;;
     # BP13 begin
-    replay)  # the kernel replay behind a generated site's "proved" (WebKit): four copies of
+    replay)  # the kernel replay behind a generated site's "proved" (WebKit): six copies of
       # tests/fixtures/replay-states, built here with IDEiL's toolchain's own Lake, each trusted, its site generated
       # from its code: an honest solution with the replay (proved, the check mark), the forged solution (rejected,
       # with the checker's message), the honest one with no checker (what the compiled files report) and with a
-      # replay that gets no time (the same, with the reason). The generator is IDEIL_BLUEPRINT_GENERATOR (default
-      # the Rokicki copy's VersoBlueprint build); SKIP without one that runs a replay.
+      # replay that gets no time (nothing is loaded, so nothing is compared, with the reason), a solution whose proof rests on a forged constant of
+      # a dependency (forgeddep: rejected, naming the dependency's constant) and the forged solution beside a
+      # harmless compiled file of the same module name in a dependency's build folder (namesake: no verdict, not
+      # compared). The two dependencies are git repositories made here and cloned by Lake from their folders (git
+      # limited to local transports). The generator is IDEIL_BLUEPRINT_GENERATOR (default the Rokicki copy's
+      # VersoBlueprint build); SKIP without one that runs a replay.
       gen="${IDEIL_BLUEPRINT_GENERATOR:-/tmp/rok5/.lake/packages/VersoBlueprint/.lake/build/bin/vbp}"
       if ! { [ -x "$gen" ] && "$gen" code-site --help 2>&1 | grep -q -- --no-kernel-replay; }; then
         echo "t1b: replay SKIP (no vbp whose code-site runs a kernel replay: $gen)"; continue; fi
       tc="$(sed 's|/|--|; s|:|---|' lean-toolchain)"
-      for st in proved forged nochecker timeout; do
+      tcbin="${ELAN_HOME:-$HOME/.elan}/toolchains/$tc/bin"
+      for st in proved forged nochecker timeout forgeddep namesake; do
         w="$(mktemp -d /tmp/ideil-t1b-replay.XXXXXX)"; w="$(cd "$w" && pwd -P)"
         cp -R tests/fixtures/replay-states "$w/proj"; cp lean-toolchain "$w/proj/lean-toolchain"
         [ $st = forged ] && cp "$w/proj/forged/Challenge.lean" "$w/proj/forged/Solution.lean" "$w/proj/Comparator/"
-        rm -rf "$w/proj/forged"
-        ( cd "$w/proj" && "${ELAN_HOME:-$HOME/.elan}/toolchains/$tc/bin/lake" build >"$w/build.log" 2>&1 ) || true
+        dep=""
+        case $st in
+          forgeddep) dep=dependency; cp "$w/proj/forged/Challenge.lean" "$w/proj/dependency/Solution.lean" "$w/proj/Comparator/" ;;
+          namesake) dep=namesake; cp "$w/proj/forged/Challenge.lean" "$w/proj/namesake/Solution.lean" "$w/proj/Comparator/" ;;
+        esac
+        if [ -n "$dep" ]; then  # the dependency: a git repository of its own, required by its folder
+          cp -R "$w/proj/$dep/dep" "$w/depsrc"; cp lean-toolchain "$w/depsrc/lean-toolchain"
+          if [ $st = namesake ]; then  # a harmless compiled file with the solution module's name in its build folder
+            mkdir -p "$w/depsrc/.lake/build/lib/lean/Comparator" "$w/benign/Comparator"
+            cp "$w/proj/namesake/Benign.lean" "$w/benign/Comparator/Solution.lean"
+            ( cd "$w/benign" && "$tcbin/lean" Comparator/Solution.lean -o "$w/depsrc/.lake/build/lib/lean/Comparator/Solution.olean" ) >"$w/benign.log" 2>&1
+          fi
+          ( cd "$w/depsrc" && git init -q -b main . && git add -A -f &&
+            git -c user.name=t1b -c user.email=t1b@example.invalid commit -q -m dependency ) >"$w/dep.log" 2>&1
+          printf '\n[[require]]\nname = "dep"\ngit = "%s"\nrev = "main"\n' "$w/depsrc" >> "$w/proj/lakefile.toml"
+        fi
+        rm -rf "$w/proj/forged" "$w/proj/dependency" "$w/proj/namesake"
+        ( cd "$w/proj" && GIT_ALLOW_PROTOCOL=file "$tcbin/lake" build >"$w/build.log" 2>&1 ) || true
         if [ ! -f "$w/proj/.lake/build/lib/lean/Comparator/Solution.olean" ]; then
           echo "t1b: FAIL (replay $st: the fixture did not build; $w/build.log)"; fail=1; continue; fi
         mkdir -p "$w/work"; printf '%s\n' "$w/proj" > "$w/trust"
-        extra=""; rejected=0
+        extra=""; rejected=0; card=1; culprit="Cmp.sneaky"; why="-"
         case $st in
-          proved) v=proved; words="Lean statement proved"; note="accepted the project module the solution rests on"
+          proved) v=proved; words="Lean statement proved"; note="accepted this theorem and every constant it depends on"
             rp=accepted; sum="Accepted: leanchecker"; sym="✓" ;;
-          forged) v=rejected; words="Proof rejected by the kernel checker"; note="rejected module Comparator.Solution"
+          forged) v=rejected; words="Proof rejected by the kernel checker"; note="rejected this build"
             rp=rejected; sum="Rejected: leanchecker"; sym="⊘"; rejected=1 ;;
+          forgeddep) v=rejected; words="Proof rejected by the kernel checker"; note="rejected this build"
+            rp=rejected; sum="Rejected: leanchecker"; sym="⊘"; rejected=1; culprit="Lemmas.helper" ;;
+          namesake) v=none; words="-"; note="-"; card=0; why="more than one directory of the search path"
+            rp=none; sum="module Comparator.Solution has a compiled file in more than one directory of the search path"; sym="◇" ;;
           nochecker) v=not-replayed; words="Same Lean statement as the challenge; no sorry; permitted axioms: as the compiled files report, not replayed by a kernel"
             note="No kernel replay: no kernel checker was found"; rp=none; sum="Not replayed by a kernel: no kernel checker was found"
             sym="◇"; extra="VERSO_BLUEPRINT_KERNEL_CHECKER=$w/no-such-checker" ;;
-          timeout) v=not-replayed; words="Same Lean statement as the challenge; no sorry; permitted axioms: as the compiled files report, not replayed by a kernel"
-            note="did not finish within 0 s"; rp=none; sum="did not finish within 0 s"
+          timeout) v=none; words="-"; note="-"; card=0; why="did not finish within 0 s"  # no time to load the modules: not compared either
+            rp=none; sum="did not finish within 0 s"
             sym="◇"; extra="VERSO_BLUEPRINT_KERNEL_REPLAY_SECONDS=0" ;;
         esac
-        python3 -I - tests/gui/t1b_web_replay.txt "$w/work/t1b_web_replay.txt" "$st" "$v" "$words" "$note" "$rp" "$sum" "$sym" "$rejected" <<'PY'
+        python3 -I - tests/gui/t1b_web_replay.txt "$w/work/t1b_web_replay.txt" "$st" "$v" "$words" "$note" "$rp" "$sum" "$sym" "$rejected" "$card" "$culprit" "$why" <<'PY'
 import sys
 """Fill in the replay flow's template: the state's name, its verdict, words and marks."""
-tpl, out, name, verdict, words, note, replay, summary, symbol, rejected = sys.argv[1:11]
-keep = {"#PROVED ": verdict == "proved", "#NOTPROVED ": verdict != "proved", "#REJECTED ": rejected == "1"}
+tpl, out, name, verdict, words, note, replay, summary, symbol, rejected, card, culprit, why = sys.argv[1:14]
+keep = {"#PROVED ": verdict == "proved", "#NOTPROVED ": verdict != "proved", "#REJECTED ": rejected == "1",
+        "#CARD ": card == "1", "#NOCARD ": card != "1", "#NOTPROVEDCARD ": verdict != "proved" and card == "1"}
 kept = []
 for line in open(tpl, encoding="utf-8").read().splitlines():
     for tag, on in keep.items():
@@ -314,7 +340,8 @@ for line in open(tpl, encoding="utf-8").read().splitlines():
     if line is None:
         continue
     for k, v in (("@NAME@", name), ("@VERDICT@", verdict), ("@WORDS@", words), ("@NOTE@", note),
-                 ("@REPLAY@", replay), ("@SUMMARY@", summary), ("@SYMBOL@", symbol)):
+                 ("@REPLAY@", replay), ("@SUMMARY@", summary), ("@SYMBOL@", symbol), ("@CULPRIT@", culprit),
+                 ("@WHY@", why)):
         line = line.replace(k, v)
     kept.append(line)
 open(out, "w", encoding="utf-8").write("\n".join(kept) + "\n")
@@ -323,7 +350,7 @@ PY
         ok=1
         GUI_SMOKE_TIMEOUT=${GUI_SMOKE_TIMEOUT:-600} run t1b_web_replay "$w/work" "IDEIL_ENGINE=off IDEIL_TRUST=$w/trust IDEIL_BLUEPRINT_GENERATOR=$gen IDEIL_AUTOBP=$w/autobp $extra" "$w/proj" || ok=0
         # generating a site writes nothing into the project: the replay's record stays with the site
-        if [ -f "$w/proj/.lake/build/blueprint-kernel-replay.json" ]; then
+        if [ -n "$(find "$w/proj" -name '*kernel-replay*.json' -not -path '*/packages/*' 2>/dev/null | head -1)" ]; then
           echo "t1b: FAIL (replay $st: the replay's record was written into the project)"; fail=1; ok=0; fi
         if [ $st = proved ] && ! ls "$w"/autobp/*/kernel-replay.json >/dev/null 2>&1; then
           echo "t1b: FAIL (replay proved: no record of the replay beside the site)"; fail=1; ok=0; fi

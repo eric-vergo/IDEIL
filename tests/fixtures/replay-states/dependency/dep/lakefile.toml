@@ -1,0 +1,5 @@
+name = "dep"
+defaultTargets = ["Lemmas"]
+
+[[lean_lib]]
+name = "Lemmas"

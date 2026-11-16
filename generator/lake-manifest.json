@@ -7,7 +7,7 @@
    "type": "git",
    "subDir": null,
    "scope": "",
-   "rev": "fd59b81e901f30832705cb95aae216fbad6575b6",
+   "rev": "d708d33ebbc48e8ba3b052a7e32442ff1d89bbc8",
    "name": "VersoBlueprint",
    "manifestFile": "lake-manifest.json",
    "inputRev": "v4.35.0",
