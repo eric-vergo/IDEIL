@@ -56,8 +56,11 @@ A Lean 4 IDE written in Lean 4 (toolchain in `lean-toolchain`), for macOS today.
   fast-forwarded to it, the build on main checked, `git push origin`, the marker `/tmp/ideil-merged/<ID>`, the
   worktree and branch removed. An agent never merges into main by any other way and never pushes anything else
   (a fork agent pushes its fork branches to `origin`, see Forks). The number of agents at once is the owner's
-  (the round's plan says it; in round 8 three Opus seats, each with at most one Sonnet subagent); **every agent
-  counts**, subagents included.
+  (the round's plan says it); **every agent counts**, subagents included.
+- **The model is chosen per task and always passed explicitly** (never inherited): Sonnet where it is reliable
+  (collection, mechanical edits, documentation passes, re-running reproductions), Opus for ordinary judgement
+  work, the strongest model for what the tools present as proved, security boundaries, theorem statements and
+  final reviews, because a wrong mark or a weak theorem is the costliest mistake this project can ship.
 - **No token tracking**: agents report what they did and ran, not what it cost.
 - **Never message an agent inside a workflow** (`SendMessage` to a workflow agent's id starts a second copy of
   it): a correction goes into the brief, a file or a follow-up package.
@@ -67,7 +70,11 @@ A Lean 4 IDE written in Lean 4 (toolchain in `lean-toolchain`), for macOS today.
   .lake`, the same for `manual/.lake` and `proofs/.lake`. The three LeAnTeX folders
   (`.lake/packages/leantex`, `manual/.lake/packages/leantex`, `proofs/.lake/packages/leantex`) must exist at the
   pinned revision: when one is missing or empty, clone it from the main checkout (`cp -c -R`) and check its
-  `HEAD`; **never fetch it, never change the pin to make a build pass**. The three PILean folders
+  `HEAD`; **never fetch it, never change the pin to make a build pass**. The pinned packages that come only
+  from local clones: `leantex` (root, `manual/`, `proofs/`, `generator/`), `pilean` (root, `manual/`, `proofs/`)
+  and `pilean-verso-manual` (`manual/`: a PILean clone, which Lake reads at `verso/manual`). When a folder is
+  missing or its `origin` differs from the manifest's URL, Lake clones it from GitHub (a download; it happened
+  twice in round 8): check the folders before the first build, and stop and report if Lake starts cloning. The three PILean folders
   (`.lake/packages/pilean`, `manual/.lake/packages/pilean`, `proofs/.lake/packages/pilean`; PILean is the owner's
   public image library `eric-vergo/PILean`, which `ideil-art` draws IDEiL's pictures with) must exist at the
   revision the manifests pin the same way: when one is missing, `cp -c -R` it from the main checkout's, or clone it
@@ -80,6 +87,8 @@ A Lean 4 IDE written in Lean 4 (toolchain in `lean-toolchain`), for macOS today.
   "Defaults taken, pending the owner's review" and listed in the result.
 - An agent may run one subagent at a time (on Sonnet, the model passed explicitly) for mechanical or collection
   work, gives it these rules, reviews what it returns and stays responsible for it. No deeper nesting.
+- **Never write a clock time from memory** in a log, status file or report: read it (`date`); stamps written
+  from memory ran up to an hour fast.
 - Give logs and scratch files names that carry the package id (`/tmp/<pkg>-build.log`), never a generic name
   in a folder other agents share.
 - **A batch keeps its own documentation current**: the manual's lines for what it changed (user guide and
@@ -101,6 +110,12 @@ A Lean 4 IDE written in Lean 4 (toolchain in `lean-toolchain`), for macOS today.
   twice, which is what a union merge of two edits of one line leaves: keep the right one. Add no package
   `begin`/`end` marker comments and no new `IDEIL_<X>_ONLY` block in a test main: select units with
   `IDEIL_TEST_UNITS=<name>,…`. In a chapter or a FEATURES row another batch owns, take main's side.
+- **Anything a person is pointed to is a tracked file**: before a report names a picture, log or evidence path
+  in the repository, `git ls-files <path>` must list it (`git status` shows an ignored file as nothing); a
+  `docs/qa/**/*.png` ignore rule once hid every sheet the owner was sent to. Add an exception to `.gitignore`
+  for the folder rather than force-adding one file.
+- **A batch gate that did not end `BATCH GATE PASS` is said first** in the hand-back and the status file, with
+  the failed steps, before anything else: landing on a failed gate is the overseer's call, never implied.
 - Hand-backs lead with the outcome: what works, what does not, what was not verified, then the details; the
   gate line; the checks not run. Report failures plainly, with the output. Never claim a check you did not
   run. **No time estimates** (hours, days, schedules) anywhere; relative size (S/M/L) is fine.
@@ -139,8 +154,9 @@ steps and their logs in `/tmp/<ID>-gate/`:
 5. No proof on the parent commit: a test that a fix needs is written, and the result says in one line what it
    would catch. Timing runs, repeat runs and planted faults stay where a brief asks for them.
 
-A batch does not run `bash scripts/qa.sh` or `bash scripts/accept.sh` unless its brief says so: the sentinel (in
-round 8 seat S2) runs `qa.sh --quick` and the full manual build on main after every three or four landings, and
+A batch does not run `bash scripts/qa.sh` or `bash scripts/accept.sh` unless its brief says so: the sentinel (an
+agent the round's plan names) runs `qa.sh --quick`, the whole suites and the full manual build on main after
+every three or four landings, and
 the full acceptance runs on main at the end of the round. `qa.sh` is the whole gate (the build, the unit and stub
 suites in shards, the pty suite, the engine suite, the fuzz stage, the proofs with their kernel replay, the static
 checks, the documentation checks, the theme and icon syncs, the crash-dump check); `accept.sh` adds the bundles of
@@ -221,13 +237,30 @@ checks its own rows).
   often on a metered connection. Stop and report below 100 GiB free disk.
 - Every launch of IDEiL or a test executable by hand runs under a scratch home: `source scripts/home-isolate.sh`
   in that shell, the isolation variables on the command line of that launch. **Never run a bare `lean`, `lake` or
-  `elan` under a scratch home** (elan's proxies would look for, and may fetch, a toolchain there): run the
+  `elan` under a scratch home**, nor in a script that exports one, (elan's proxies would look for, and may fetch, a toolchain there): run the
   toolchain's own binaries by full path (`$ELAN_HOME/toolchains/leanprover--lean4---v4.35.0/bin/lake`).
 - Test projects live under `/tmp` and are wiped by a reboot (recipe: `docs/PLAN-6.md` "Test projects"; the
   scale fixture `/tmp/pnt7`: `docs/research/round7/SCALE-PNT.md` §1). Work on APFS copies named
   `/tmp/<project>-<pkg>` (`cp -c -R`), never on the originals; a flow that copies a built site uses
   `tests/gui/site-copy.sh`; Lake in a test project only as the toolchain's `lake`, never `lake update`; remove
   your copies at the end.
+
+- `lualatex` and other TeX tools write caches under `~/Library/texlive`: run them with `TEXMFVAR` and
+  `TEXMFCACHE` pointing into `/tmp/<pkg>-tex`, never with the defaults.
+
+## Marks, figures and reviews (product rules)
+
+- **A positive mark is never inferred from the absence of bad news.** A tick, "checked", "proved", "verified",
+  a success colour or a full count needs a current positive statement from a live checker about that exact text
+  and its inputs; "not busy and no error" is not one. The checks: `LeanTests/VerdictOracle.lean` (the real loop
+  against stand-in engines, with planted old behaviours), `LeanTests/VerdictCurrency.lean`,
+  `tests/pty/test_verdict_currency.py`, and the vocabulary in `docs/decisions/WP8-R8-X5-what-proved-means.md`; a
+  new mark, or a new route to an existing one, gets a case in them.
+- **A figure presented as proved is tied to its theorem**: the theorem mentions the figure's own data
+  (`figure_proves`), so a change to the figure breaks the build; an independent re-check tries such a mutation.
+- **A review packet is written for a cold reader** (another model, a mathematician): self-contained, each claim
+  with what it rests on and how to reproduce it, the open choices and pointed questions, tracked screenshots
+  regenerated on the build it describes.
 
 ## Testing a GUI without disturbing the owner
 
@@ -256,12 +289,18 @@ checks its own rows).
   editor the owner works in and its data, the owner's other checkouts and playground copies, or any process you
   did not start. The home guard in `accept.sh` checks this. Never install into `/Applications` unless the owner
   asks.
+- **A matter the owner holds private** stays out of every repository, commit message, branch name, pull request
+  description (GitHub keeps a description's edit history), search and outside service until he says it is
+  public; it goes only into the hand-back, in one line.
 - **Never describe a third-party security vulnerability** (in Verso, verso-blueprint upstream, elan, Lean, WebKit
   or anyone's code) in any repository file, commit message, issue, web search or external service. Where a change
   of IDEiL's answers one, describe only what IDEiL does (a content policy for served pages, names without
   tag-like sequences, a nesting cap before parsing, toolchains never run before trust). If you find or suspect
   one, tell the overseer in your hand-back, in one line, and nowhere else.
 - Never open issues, pull requests or comments on any external project; never push to an `upstream` remote.
+- **Public repositories** (LeAnTeX, PILean, the forks, Rokicki's Constant): no line naming a session, no
+  IDEiL-internal ids, rounds or package names, no machine paths, no private names, nothing about a weakness;
+  messages written for outside readers. PILean's core keeps no dependency.
 - Never include the owner's name, email address or the project name in requests to outside services.
 - Never install software (toolchains, Homebrew, pip, npm) or download without the brief saying so.
 - Never create scratch folders or files under the owner's home directory: use `/tmp/<pkg>-...` or the worktree.
@@ -275,13 +314,15 @@ checks its own rows).
 Work on a `feat/<slug>`, `fix/<slug>` or `chore/<slug>` branch off the fork's trunk, pushed to `origin` only:
 subverso: `main` for the Lean 4.36 line, `release/verso-v4.35.0` for what a 4.35 consumer (Verso `v4.35.0`,
 IDEiL) needs; verso-blueprint: `v4.35.0`; verso is held (no pull request, untouched): its `sbs` stays the 4.35
-line IDEiL pins. A pull request inside the fork into that trunk is opened only when the brief asks, and the
-owner merges it. The `sbs` branches of subverso and verso-blueprint are kept as history (IDEiL's records name
+line IDEiL pins. A pull request inside the fork into that trunk is opened only when the brief asks. A gated and
+reviewed pull request **inside the owner's own repositories** (the forks, Rokicki's Constant) may be merged by
+the run, and the owner is told afterwards; never upstream, never with force, never the held one. The `sbs` branches of subverso and verso-blueprint are kept as history (IDEiL's records name
 them); new work does not go there. The
 forks are public: commit messages, branch names and comments are neutral and written for upstream readers (no
 IDEiL-internal identifiers, no rounds or packages, nothing about a weakness). Their own test suites need two GNU
-tools first on `PATH` (coreutils and bash 4 or later; two `SorryImport` tests use `chmod --` and `[[ -v`). The
-manual, the generator and the blueprint sites build against the pinned revisions in the lake manifests; a fork
+tools first on `PATH` (coreutils and bash 4 or later; two `SorryImport` tests use `chmod --` and `[[ -v`). The fork's
+browser suite runs `lake update` in its project template and may clone packages: run it only where they are
+present, and say in the hand-back if it fetched. The manual, the generator and the blueprint sites build against the pinned revisions in the lake manifests; a fork
 change is finished when the pins are moved, the manual and the test projects' sites build and the suites that
 read them pass.
 

@@ -17,7 +17,7 @@ What you need to know:
   `fix/<slug>` or `chore/<slug>` branches off the fork's trunk (subverso: `main`, or `release/verso-v4.35.0`
   for what a 4.35 consumer needs; verso-blueprint: `v4.35.0`; verso is held and its `sbs` stays the 4.35 line
   IDEiL pins), and push **to `origin` only** — the one push an agent makes; a pull request inside the fork
-  only when the brief asks, the owner merges. **Never push to `upstream`; never open an issue, pull request or comment on any upstream project.**
+  only when the brief asks (who merges it: below). **Never push to `upstream`; never open an issue, pull request or comment on any upstream project.**
 - The forks are public. **Nothing about a third-party security vulnerability may appear in a fork: no fix, no
   test, no commit message, no branch name.** If your task or your reading touches one, stop and tell the
   overseer in your hand-back, in one line.
@@ -36,6 +36,13 @@ What you need to know:
 - The IDEiL-side part of the work (pins, docs, tests) happens in an IDEiL worktree under the usual rules:
   commit there; land it on IDEiL's main only as the batch's seat, under the merge lock (AGENT-RULES), never
   any other way.
+
+Learned in earlier rounds (each rule with its reason):
+
+- A gated and reviewed pull request inside the owner's own repositories (the forks, Rokicki's Constant) may be merged by the run, the owner told afterwards; never upstream, never with force, never the held verso one.
+- Public repositories carry no line naming a session, no IDEiL-internal ids or private names, no machine paths; a pull request description's edit history is public too.
+- The fork's browser suite runs `lake update` in its template and may clone packages: run it only where they are present and report any fetch.
+- LeAnTeX and PILean come from local clones (`/Users/eric/Github/LeAnTeX`, `/Users/eric/Github/PILean`), never a fetch; a folder missing or with a different `origin` makes Lake clone from GitHub.
 
 The rest of the "Never" list applies in full: never restart, shut down, log out or sleep the machine; hidden
 instances and guarded tools only; never touch the owner's settings, installed app, editor, other checkouts or

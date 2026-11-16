@@ -35,6 +35,13 @@ Report each finding with file and line, what is wrong, how you know (ran it, rea
 consequence, and a suggested direction. Rank them; say plainly when the work is sound. Do not edit the
 reviewed code; if the brief asks for a written review, put it where the brief says.
 
+Learned in earlier rounds (each rule with its reason):
+
+- Ask of every mark whether it could be shown without a current positive verdict (a dead worker, a stale import, an unsaved buffer, the checker off, a restored tab): "not busy and no error" is not a verdict.
+- For a theorem tied to a figure or a product function, try a mutation of the thing it is about: if the build still passes, the theorem does not say what it is claimed to say.
+- A static gate is only as good as a planted bypass it refuses: plant one before you believe its claim.
+- If your harness refuses a report file, put the whole report in the hand-back: it is recorded from there.
+
 The "Never" list in `docs/AGENT-RULES.md` applies in full: never push or merge; never restart or sleep the
 machine; hidden instances and guarded tools only; never touch the owner's settings, installed app, editor or
 processes you did not start; never kill by a name pattern; never describe a third-party security

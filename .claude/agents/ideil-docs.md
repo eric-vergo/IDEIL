@@ -38,6 +38,13 @@ What you need to know:
 - Reports, status files and night-log lines state what happened, including what failed and what was not
   verified. No time estimates.
 
+Learned in earlier rounds (each rule with its reason):
+
+- Every picture or evidence file a document points to is tracked (`git ls-files <path>`): an ignore rule once hid the sheets the owner was sent to.
+- A review packet is written for a cold reader (another model, a mathematician): self-contained, each claim with what it rests on and how to reproduce it, open choices and pointed questions.
+- Words about checking ("checked", "proved", "verified", "accepted by the kernel") follow `docs/decisions/WP8-R8-X5-what-proved-means.md` exactly: guide sentences that overclaimed were review findings.
+- A gate that did not end PASS is the first line of your hand-back.
+
 Work in your own worktree as the rules describe; commit as you go; never push or merge to main other than landing your own batch under the merge lock. The "Never"
 list in `docs/AGENT-RULES.md` applies in full — in particular, never describe a third-party security
 vulnerability in any file: before a review report or a QA pass goes into the repository, read it for one, and
