@@ -171,10 +171,11 @@ tag := "marks-editor"
     by itself
   * that the file is wrong, or that it is right: with the project's own options Lean may accept
     what was refused here and refuse what was accepted
-* * `[awaiting Lake]` after the engine's name
-  * the file's engine started at once with the settings Lake gave another file of the project,
-    and Lake's own answer for this file has not arrived yet. Until it does the file has the same
-    state as above: no dash, no tick. When the answer differs the engine starts again with it
+* * `⟳ [awaiting Lake]` after the engine's name
+  * the file's engine started at once with the settings Lake gave another file of the project
+    and has finished, and Lake's own answer for this file has not arrived yet. Until it does the
+    file counts as still being checked: no dash, no tick. When the answer differs the engine
+    starts again with it
   * that anything is wrong: it lasts as long as one Lake lookup
 * * *Printed statements match* in the Comparator audit
   * the two open files declare the same names with the same printed types, without `sorry` or an

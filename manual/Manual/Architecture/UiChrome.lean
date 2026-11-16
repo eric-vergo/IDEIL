@@ -123,10 +123,11 @@ engine stated the version finished and confirmed that the build products it impo
 on disk (asked once before, then every two seconds for the shown document, one kept engine of a
 hidden tab per round, every engine when a build ends; a changed import restarts the shown
 document's engine and makes a hidden one {name Ideil.UI.EngineRun.unconfirmed}`unconfirmed`). The
-setup counts like the inputs: when Lake gave no answer for the file
+setup counts like the inputs: while the file's own answer from Lake is still to come for an engine
+started from the project record ({name}`Ideil.Project.ProjectInfo.check?`) the file is still being
+checked, and when Lake gave no answer for it
 ({name}`Ideil.Project.ProjectInfo.warning?`: an import not built, a lookup that failed, took too
-long or was stopped) or the file's own answer is still to come for an engine started from the
-project record ({name}`Ideil.Project.ProjectInfo.check?`), the engine ran without the options the
+long or was stopped), the engine ran without the options the
 project sets, and its finished check is reported as
 {name Ideil.UI.EngineRun.noProject}`EngineRun.noProject`, never as ready: the tab shows the errors
 found or `L?`, the gutter no dash and no tick ({name}`Ideil.UI.Chrome.declMark`, which shows the

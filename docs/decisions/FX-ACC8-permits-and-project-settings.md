@@ -51,14 +51,16 @@ The same held for a file started from the project record (it runs with the optio
 the record) whose own answer then came back as a warning.
 
 **The rule.** "The setup is the file's own" is a fact carried as data beside "the inputs are confirmed":
-`ProjectInfo.warning?` (Lake gave no answer) and `ProjectInfo.check?` (the file's own answer is still to
-come). While either holds, the bridge reports a finished check as `EngineRun.noProject why`, never as `ready`:
+`ProjectInfo.check?` (the file's own answer is still to come) and `ProjectInfo.warning?` (Lake gave no
+answer). While the answer is to come the file is still being checked (`⟳`, the engine item `⟳ [awaiting
+Lake]` once the engine itself has finished): nothing is `ready` before Lake confirmed the options. When Lake
+gave no answer, the bridge reports a finished check as `EngineRun.noProject why`, never as `ready`:
 
 | Place | Shown |
 |---|---|
 | Tab | `L?` (a question mark in the window), dimmed; its errors still as errors (`⊗N`) |
 | Gutter | errors, `sorry` and warnings; no dash and no tick |
-| Engine item | `idle [no project settings]`, or `idle [awaiting Lake]` while the file's own answer is to come; the warning slot |
+| Engine item | `idle [no project settings]`, in the warning slot |
 | Kernel and check items | `- (no project settings)` where the label would hold a tick |
 | Message line | Lake's reason, once (`project: …`) |
 | `ideil-engine` queries | the answer, two `project:` lines on standard error, exit status 3 |
@@ -100,7 +102,8 @@ without the project's options, instead of reporting only that the diagnostics di
    alternative: no elaboration at all, as VS Code's server does).
 2. Errors found without the project's settings are shown as errors.
 3. `ideil-engine` exits 3 for a query answered without the project's settings (it exited 0).
-4. A file started from the project record shows `[awaiting Lake]` and no positive mark until its own answer
-   arrives (a moment in most projects, the length of one Lake lookup).
+4. A file started from the project record counts as still being checked (`⟳ [awaiting Lake]`) until its own
+   answer arrives (a moment in most projects, the length of one Lake lookup); it showed its marks as soon as
+   the engine finished.
 5. The terminal mark is `L?`; the window uses the question-mark icon it uses for "no longer confirmed", with
    its own hover text.

@@ -24,6 +24,15 @@ the batch gate, the acceptance rows, the suites and the landing are still to com
 - VersoBlueprint pin `fd59b81e` (pull request #13 merged on the fork's trunk): the generator rebuilt offline,
   `/tmp/rok5` and `/tmp/noper5` moved and their sites rebuilt offline (replay accepted, 15 and 62 modules).
 
+- The fork's browser suite at `fd59b81e`, offline, by a subagent (a local clone under `/tmp/FX-ACC8-vbp`, the
+  packages seeded by APFS copies, git limited to local transports, the fork checkout's own venv read-only):
+  `test_each_node_has_its_own_divider` and `test_nodes_of_a_run_are_spaced_in_every_style` (five styles) passed
+  in Chromium, their first run ever; the whole file 34 passed, 35 skipped (Firefox); the whole suite 146
+  passed, 5 failed, 145 skipped, 2 errors. The five failures are in the known baseline of six (two graph
+  layout, docstring Markdown, proof-uses panel, grouped uses alignment); the two errors are the slides tests'
+  set-up (`lake update` in `project_template` wanted to fetch LeAnTeX; the transport refused it, nothing was
+  downloaded). Firefox and WebKit not run.
+
 ## To do
 
 - The site flows at the new pin; `elab-parity.sh --gate` on a pnt7 copy; the batch gate (`--manual`,

@@ -207,15 +207,11 @@ def idleMark : String := "idle"
 (`EngineRun.noProject`): the file was elaborated without the project's settings. -/
 def noProjectTag : String := " [no project settings]"
 
-/-- The tag while the file's own answer from Lake is still to come: its engine started with the
-settings another file of the project was given (`Project.startSetup`). -/
+/-- The tag after the busy mark while the engine has finished the text and the file's own answer
+from Lake is still to come: the engine started with the settings another file of the project was
+given (`Project.startSetup`), and the file counts as still being checked until Lake confirms
+them. -/
 def awaitingLakeTag : String := " [awaiting Lake]"
-
-/-- Why a check that finished before the file's own answer from Lake arrived is no verdict yet
-(`EngineRun.noProject`). -/
-def awaitingLakeWhy : String :=
-  "Lake has not answered for this file yet; it was started with the settings of another file \
-    of the project"
 
 /-- The message when a document's worker stopped and a new one took its place. -/
 def workerRestartedMessage : String :=
@@ -778,7 +774,12 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   loc := { loc with stopped }
   -- checked: the engine stated so, and confirmed its inputs at this op epoch (`takeInputs`)
   let confirmed := loc.inputsEpoch? == some (← br.sh.opEpoch.get)
-  let ready := stated && !busy && !stopped && confirmed
+  -- and its setup is the file's own: an engine started from the project record runs with the
+  -- options Lake gave another file until Lake's answer for this one arrives
+  -- (`ProjectInfo.check?`), and is still checking until then
+  let project? ← br.sh.project.get
+  let awaiting := !switching && project?.any (·.check?.isSome)
+  let ready := stated && !busy && !stopped && confirmed && !awaiting
   -- the idle mark is a word, never a tick: the item says what the engine does, not that the
   -- file has no problems
   let mark := if err.isSome || stopped then "✗" else if ready then idleMark
@@ -818,16 +819,10 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   -- imports that are not built): the engine elaborated it without the project's settings, so its
   -- finished check is said as that and never as `ready` (read here, before the report, so no
   -- poll states `ready` first; while a switch runs the record is the previous document's)
-  let project? ← br.sh.project.get
-  -- the same while the file's own answer is still to come (an engine started from the project
-  -- record runs with the options of the file that filled it): no verdict until Lake confirms
-  let awaiting := !switching && project?.any (·.check?.isSome)
-  let projectWhy? := if switching then none
-    else (project?.bind (·.warning?)).orElse fun _ =>
-      if awaiting then some awaitingLakeWhy else none
+  let projectWhy? := if switching then none else project?.bind (·.warning?)
   let finished := ready && !stalled && !loc.staleUntilIdle
-  let projectTag := if !finished || projectWhy?.isNone then ""
-    else if project?.any (·.warning?.isSome) then noProjectTag else awaitingLakeTag
+  let projectTag := if finished && projectWhy?.isSome then noProjectTag
+    else if awaiting && stated && !busy && !stopped && err.isNone then awaitingLakeTag else ""
   let label :=
     s!"{loc.kind.name} {mark}{progressTag}{staleTag}{projectTag}{loc.toolchainTag}{detail}"
   if label != loc.label then
