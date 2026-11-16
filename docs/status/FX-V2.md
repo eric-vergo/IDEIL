@@ -79,11 +79,42 @@ inside IDEiL's 480 s; a project several times its size would get "did not finish
 
 ## What was run
 
-GATE_LINES
+- `bash scripts/batch-gate.sh --id FX-V2 --targets "ideil ideil-gui ideil-engine ideil-test ideil-gui-test
+  ideil-engine-test ideil-product ideil-gui-product" --units
+  "TabCheckStates.run,CheckedWords.run,VerdictCurrency.run,VerdictOracle.run,StatusBarHidden.run" --test
+  "<tests/pty/test_verdict_currency.py>" --frames --manual --proofs`: **BATCH GATE PASS** on the final tree
+  (the third run: the first failed on two long lines, a missing coverage line and a unit name that does not
+  exist; the second passed before the last change of the engine error's message). Not run (left to the
+  sentinel): auto-blueprint crashdump dmg-build engine-unit fuzz fuzz-build gui-<k> gui-timing provenance pty
+  unit unit-timing.
+- The whole stub suite (`ideil-gui-test`): 6,582 passed, 0 failed. The frame and hit digests' guards pass
+  unchanged: no recorded frame draws the mark that changed, so no digest was re-recorded.
+- The pty suite (`tests/pty/run_par.py`): 340 tests, OK, 5 skipped. `tests/pty/test_verdict_currency.py`: 5 of 5.
+- Flows, hidden instances (`tests/gui/t1b.sh`): `replay` (the four states), `nodeview` and `stats` on the
+  rebuilt Rokicki and Noperthedron sites, `staticmath`, `policy`, and `codesite` on clones of Rokicki,
+  Noperthedron, the Prime Number Theorem copy and the statements fixture, with the Rokicki copy's own generator
+  at the new pin: PASS. A first `codesite` run with the fork worktree's generator failed on the missing theme
+  switch: that generator is built against upstream Verso, which has none; it is not what the flow is for.
+- An independent check of the fork's five states on built sites in headless Chromium (a Sonnet agent that wrote
+  none of it): every expected sentence, token and colour found; "proved" as a verdict and a check mark only on
+  the accepted site. A second agent retook the packet's shots and read each row's sentences from the pages and
+  the app.
 
 ## Not verified
 
-NOT_VERIFIED
+- `figures`: skipped by its own runner (no built PILean example on this machine). `bundle-codesite`: not run
+  (it needs a built test bundle).
+- `gui-regress.sh` (the GUI goldens) was not run: a golden that shows a dimmed tick beside a declaration or on a
+  tab would now show a dash and need re-recording.
+- The fork's `check_source_schema` (no `jsonschema`), its browser suite beyond the baseline's six known
+  failures, and `lake comparator` (Linux).
+- The engine error's new words for a worker that stops again after its restart were not seen in a run.
+- Packet row M7 was not retaken. A tab of a file changed on disk while hidden was seen to keep its mark in the
+  terminal until shown (the helper's observation; the `Δ` mark was seen in the GUI after Replace in Files).
+- The replay on a project on Lean 4.36: the checker is the same source there; not run.
+- The independent check found, outside the rule under test: the graph's fills, the progress bars and the
+  Blueprint Summary stay green and say "Lean complete" / "Fully closed" on a site whose replay rejected the
+  build (the decision's "Not closed").
 
 ## Defaults taken, pending the owner's review
 
