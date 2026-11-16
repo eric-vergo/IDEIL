@@ -184,8 +184,9 @@ tag := "marks-editor"
 * * `⟳ [awaiting Lake]` after the engine's name
   * the file's engine started at once with the settings Lake gave another file of the project
     and has finished, and Lake's own answer for this file has not arrived yet. Until it does the
-    file counts as still being checked: no dash, no tick. When the answer differs the engine
-    starts again with it
+    file is shown like one Lake gave no answer for: errors as errors, no dash and no tick on the
+    tab, beside a declaration or in the kernel and check items. When the answer differs the
+    engine starts again with it
   * that anything is wrong: it lasts as long as one Lake lookup
 * * *Printed statements match* in the Comparator audit
   * the two open files declare the same names with the same printed types, without `sorry` or an

@@ -732,7 +732,8 @@ arrives late and is no answer (its lookup was stopped, took too long, failed), a
 records it (`ProjectInfo.warning?`): the engine's finished check was made without the project's
 settings. Returns the tab's mark before, the positive marks seen in any step after, the mark it
 settles on, and the mark after an `E` is typed (an error found that way is still an error). -/
-def noSettingsRun : IO (Option TabCheck × Nat × Option TabCheck × Option TabCheck) :=
+def noSettingsRun :
+    IO (Option TabCheck × Nat × Option TabCheck × Option TabCheck × Option TabCheck × Bool) :=
   withTempDir fun dir => do
     let old ← Ideil.Project.Trust.override.get
     Ideil.Project.Trust.override.set (some .off)
@@ -762,6 +763,27 @@ def noSettingsRun : IO (Option TabCheck × Nat × Option TabCheck × Option TabC
         IO.sleep 2
         sh ← run.step sh
       let before := sh.st.tabCheck? 0
+      -- the file's own answer from Lake still to come (an engine started from the project
+      -- record): no positive mark on the tab or in the gutter until it arrives
+      let pending ← IO.Promise.new (α := Except IO.Error Ideil.Project.SetupResult)
+      let info0 := (← br.sh.project.get).getD {}
+      br.sh.project.set (some { info0 with check? := some pending.result! })
+      let mut awaitingBad := false
+      let mut awaiting : Option TabCheck := none
+      for k in [0:40] do
+        IO.sleep 2
+        sh ← run.step sh
+        awaiting := sh.st.tabCheck? 0
+        let gutter := (Chrome.declMark sh.st 0).map (·.2)
+        if k ≥ 3 && ((awaiting matches some (.passed _) | some (.elaborated _)) ||
+            gutter == some .proved || gutter == some .elaborated) then awaitingBad := true
+      br.sh.project.set (some info0)
+      pending.resolve (.ok {})
+      for _ in [0:400] do
+        if sh.st.tabCheck? 0 matches some (.passed _) then break
+        IO.sleep 2
+        sh ← run.step sh
+      let back := sh.st.tabCheck? 0 matches some (.passed _)
       -- Lake's late answer: none
       let info := (← br.sh.project.get).getD {}
       br.sh.project.set (some { info with warning? := some "Lake's lookup was stopped" })
@@ -785,13 +807,16 @@ def noSettingsRun : IO (Option TabCheck × Nat × Option TabCheck × Option TabC
         sh ← run.step sh
       let typed := sh.st.tabCheck? 0
       run.hk.onQuit
-      return (before, positive, settled, typed)
+      return (before, positive, settled, typed, awaiting, !awaitingBad && back)
     finally Ideil.Project.Trust.override.set old
 
 /-- The checks of `noSettingsRun`: a finished check that was made without the project's settings
 is never a positive mark, whatever a second checker said of it. -/
 def noSettings (check : Check) : IO Unit := do
-  let (before, positive, settled, typed) ← noSettingsRun
+  let (before, positive, settled, typed, awaiting, awaitingOk) ← noSettingsRun
+  check "verdict oracle: while the file's own answer from Lake is still to come, neither the tab \
+      nor the gutter shows a tick or a dash; with the answer the double tick is back"
+    (awaitingOk && awaiting matches some (.noProject _)) s!"{repr awaiting} {awaitingOk}"
   check "verdict oracle: without a project warning the clean, saved, re-checked tab holds the \
       double tick (the control of the next check)" (before matches some (.passed _))
     s!"{repr before}"

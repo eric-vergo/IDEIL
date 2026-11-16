@@ -39,14 +39,16 @@ handed the engine (`EngineUpdate.gen`). `Ideil/UI/EngineBridge/Poll.lean` (the s
   the restart is armed again only after a stated finish, so a worker that dies every time is restarted once
   and then stays stopped (`loc.armed`).
 - **The setup is the file's own** is part of `ready`: an engine that started from the project record runs
-  with another file's options until Lake's own answer for this file arrives (`ProjectInfo.check?`), and is
-  reported `busy` until then (the engine item `⟳ [awaiting Lake]`).
+  with another file's options until Lake's own answer for this file arrives (`ProjectInfo.check?`). Until then
+  nothing is `ready`: the engine item keeps the busy mark (`⟳ [awaiting Lake]`), and once the engine itself
+  has finished, the report is `noProject` with the reason `awaitingLakeWhy`, so the tab, the gutter and the
+  status items show what `noProject` shows (below).
 - `noProject why` ⇔ the conditions of `ready` hold, and Lake gave no answer for the file
   (`ProjectInfo.warning?`: an import not built, `lake setup-file` failed, took longer than its 30 s limit, was
   stopped because trust was taken back, printed bad output, a dependency missing). The engine then elaborated
   without the options the project sets, so its finished check is never reported as `ready` (read before the
   report in the same poll: no poll states `ready` first). A late answer that is a warning arrives while the
-  file is still `busy` (awaiting it), so no `ready` comes before it.
+  file awaits it, so no `ready` comes before it.
 - `unconfirmed why` (a hidden tab only) ⇔ its kept engine answered that an import changed, or (after a build)
   that it cannot say, or no engine is kept for it any more (`unconfirmedWhy`, `takeInputs`).
 - For the shown tab a changed import restarts its engine at once with the message "Checking again: P.A was
@@ -65,7 +67,7 @@ hover text (`TabCheck.describe`).
 | T3 | `⊘` / shield | warning | the engine item is `restricted`: the folder is not trusted | "Restricted mode: not checked until the folder is trusted" |
 | T4 | `✗` / circle-slash | error | the engine item is `stopped` | "Not checked: its engine stopped (Lean: Restart Engine)" |
 | T5 | `?` / question | dim | the engine item is `unconfirmed why` | "Not confirmed any more: WHY (it is checked again when its tab is shown)"; WHY is one of "P.A was rebuilt since this file was checked", "the project was built since this file was checked", "its engine has not reported a finished check", "no engine is kept for it while its tab is hidden" |
-| T5b | `L?` / question | dim | the engine item is `noProject why` for this generation and the diagnostics name no error (with errors: T8, the errors found are shown; with another generation or a progress line: T6, T7) | "Not checked with the project's settings: WHY (Lean: Restart Engine asks Lake again)"; WHY is Lake's message ("imports not built: P.A; run build (F7)", "Lake's lookup of this file (lake setup-file) took longer than its 30 s limit", "… was stopped before it answered: REFUSAL", "lake setup-file failed (N): …") |
+| T5b | `L?` / question | dim | the engine item is `noProject why` for this generation and the diagnostics name no error (with errors: T8, the errors found are shown; with another generation or a progress line: T6, T7) | "Not checked with the project's settings: WHY (Lean: Restart Engine asks Lake again)"; WHY is Lake's message ("imports not built: P.A; run build (F7)", "Lake's lookup of this file (lake setup-file) took longer than its 30 s limit", "… was stopped before it answered: REFUSAL", "lake setup-file failed (N): …"), or, while Lake's own answer is still to come, "Lake has not answered for this file yet; its engine started with the settings of another file of the project" |
 | T6 | `⟳` / sync | dim | the engine item is `busy`; or `ready` with a progress line still set; or `ready` for another generation **on the active tab** | "Checking… (line N)" or "Checking…" |
 | T7 | `Δ` / diff-modified | dim | `ready` for another generation on a tab that is **not** active (its text changed while hidden: Replace in Files, a reload) | "Changed since its last check: not checked yet (it is checked when its tab is shown)" |
 | T8 | `⊗N` / the count, name in the error colour | error | `ready` for this generation and N > 0 errors | "N errors, M warnings" |
@@ -144,7 +146,7 @@ every width.
 | | `✗`, ` stopped`, ` stale` | an engine error or stopped; ` stale` while a replaced worker's old diagnostics are shown | |
 | | `○ (…)` | the engine is still being created or its worker never answered (the reason in brackets) | `supervisedStalled`, `lookupWaitNote`, `Supervised.noAnswerNote` |
 | | `idle [no project settings]`, the item in the warning slot | the engine item is `noProject` (above): Lake gave no answer | `Poll.lean` `noProjectTag`; `StatusBar.lean` `statusItemSlot?` |
-| | `⟳ [awaiting Lake]` | the engine finished and Lake's own answer for the file is still to come: still `busy` | `Poll.lean` `awaitingLakeTag` |
+| | `⟳ [awaiting Lake]` | the engine finished and Lake's own answer for the file is still to come: the engine item is `noProject` with `awaitingLakeWhy` | `Poll.lean` `awaitingLakeTag` |
 | Kernel | `kernel: cpp`, `kernel: NONE`, `kernel: lean4lean ⟳`, `kernel: lean4lean replayed N (imports as given)` (the label `kernel: lean4lean ✓ N` of `ideil-engine --kernel-check`, worded without a tick by `StatusBar.lean` `replayWords`), `kernel: lean4lean ✗ N`, `kernel: cpp (v4.34.1)` (external) | the route and, for lean4lean, its last verdict | `Ops.lean` `initialKernelLabel`; `Ideil/Engine/External/Limits.lean` `kernelLabel` |
 | Check | `check: -`, `check: off`, `check: pending`, `check: con-leche ✓ N (T ms)`, `check: skipped: the file uses sorry`, `check: declined: …`, `check: rejected: …`, `check: error`, `check: timeout`, `check: n/a (…)` | the re-check's last answer for this document, of the current epoch | `Ideil/Kernel/Verify.lean` `Verdict.label`, `sorryLabel` |
 | | `kernel: - (no project settings)`, `check: - (no project settings)` | shown instead of a label with a `✓` while the engine item is `noProject` | `StatusBar.lean` `withoutTick`, `kernelShown`, `checkShown` |

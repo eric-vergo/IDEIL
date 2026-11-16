@@ -52,9 +52,9 @@ the record) whose own answer then came back as a warning.
 
 **The rule.** "The setup is the file's own" is a fact carried as data beside "the inputs are confirmed":
 `ProjectInfo.check?` (the file's own answer is still to come) and `ProjectInfo.warning?` (Lake gave no
-answer). While the answer is to come the file is still being checked (`⟳`, the engine item `⟳ [awaiting
-Lake]` once the engine itself has finished): nothing is `ready` before Lake confirmed the options. When Lake
-gave no answer, the bridge reports a finished check as `EngineRun.noProject why`, never as `ready`:
+answer). While either holds nothing is `ready`. With the answer still to come the engine item keeps its
+busy mark (`⟳ [awaiting Lake]`). In both cases the bridge reports what the engine has finished as
+`EngineRun.noProject why`, never as `ready`:
 
 | Place | Shown |
 |---|---|
@@ -120,9 +120,9 @@ every change is not the replay's purpose.
    alternative: no elaboration at all, as VS Code's server does).
 2. Errors found without the project's settings are shown as errors.
 3. `ideil-engine` exits 3 for a query answered without the project's settings (it exited 0).
-4. A file started from the project record counts as still being checked (`⟳ [awaiting Lake]`) until its own
-   answer arrives (a moment in most projects, the length of one Lake lookup); it showed its marks as soon as
-   the engine finished.
+4. A file started from the project record shows `⟳ [awaiting Lake]` and no dash or tick until its own answer
+   arrives (a moment in most projects, the length of one Lake lookup); it showed its marks as soon as the
+   engine finished.
 5. The terminal mark is `L?`; the window uses the question-mark icon it uses for "no longer confirmed", with
    its own hover text.
 6. The replay's marks: `K+` in the terminal, a ring (`circle-large`) in the window and the gutter, the words

@@ -124,8 +124,8 @@ on disk (asked once before, then every two seconds for the shown document, one k
 hidden tab per round, every engine when a build ends; a changed import restarts the shown
 document's engine and makes a hidden one {name Ideil.UI.EngineRun.unconfirmed}`unconfirmed`). The
 setup counts like the inputs: while the file's own answer from Lake is still to come for an engine
-started from the project record ({name}`Ideil.Project.ProjectInfo.check?`) the file is still being
-checked, and when Lake gave no answer for it
+started from the project record ({name}`Ideil.Project.ProjectInfo.check?`), and when Lake gave
+no answer for it
 ({name}`Ideil.Project.ProjectInfo.warning?`: an import not built, a lookup that failed, took too
 long or was stopped), the engine ran without the options the
 project sets, and its finished check is reported as

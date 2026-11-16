@@ -213,6 +213,12 @@ given (`Project.startSetup`), and the file counts as still being checked until L
 them. -/
 def awaitingLakeTag : String := " [awaiting Lake]"
 
+/-- Why what the engine finished before the file's own answer from Lake arrived is no verdict
+yet (`EngineRun.noProject`, reported while the engine item still shows the busy mark). -/
+def awaitingLakeWhy : String :=
+  "Lake has not answered for this file yet; its engine started with the settings of another \
+    file of the project"
+
 /-- The message when a document's worker stopped and a new one took its place. -/
 def workerRestartedMessage : String :=
   "Engine worker stopped and was restarted: the diagnostics shown are from before, \
@@ -821,8 +827,12 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   -- poll states `ready` first; while a switch runs the record is the previous document's)
   let projectWhy? := if switching then none else project?.bind (·.warning?)
   let finished := ready && !stalled && !loc.staleUntilIdle
+  -- the engine finished and only Lake's own answer is missing: what it found is shown as found
+  -- without the project's settings (no dash, no tick anywhere) until the answer arrives
+  let awaitingOnly := awaiting && stated && !busy && !stopped && confirmed && err.isNone &&
+    !stalled && !loc.staleUntilIdle
   let projectTag := if finished && projectWhy?.isSome then noProjectTag
-    else if awaiting && stated && !busy && !stopped && err.isNone then awaitingLakeTag else ""
+    else if awaitingOnly then awaitingLakeTag else ""
   let label :=
     s!"{loc.kind.name} {mark}{progressTag}{staleTag}{projectTag}{loc.toolchainTag}{detail}"
   if label != loc.label then
@@ -833,6 +843,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
         match projectWhy? with
         | some why => .noProject why
         | none => .ready
+      else if awaitingOnly then .noProject awaitingLakeWhy
       else if eng?.isNone && !busy then .none else .busy
     out := { out with engineLabel := some label, engineRun := some run }
   -- the next round of questions about the inputs (the active engine only once it finished)
