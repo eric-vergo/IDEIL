@@ -1,0 +1,30 @@
+Planted behaviours against LeanTests/VerdictOracle.lean after batch FX-ORACLE (the unit VerdictOracle.run of ideil-gui-test, one run each; the product file restored after each).
+
+== before the change of the re-check's answer (branch commit 2572ea80: the test alone)
+   FAIL: verdict oracle: forced order, a re-check's answer before the Undo, found while the old text is on its way: the text after the Undo has no double tick from the answer about the text before it
+   FAIL: verdict oracle: forced order, a re-check's answer while the old text is on its way: the text after the Undo has no double tick from the answer about the text before it
+   gui stub: 16 passed, 2 failed
+   exit 1
+== before the rule of one busy poll after every op (branch commit before 32558e7c)
+   FAIL: verdict oracle: forced order, an edit handed over and finished between two reads of the status: no positive mark with the diagnostics of the text before, and the error is shown
+   gui stub: 18 passed, 1 failed
+   exit 1
+== mutation 1b changed imports ignored (a rebuilt import confirms the check as an unchanged one does)
+   FAIL: verdict oracle: a positive mark implies the engine's finished check of exactly that text and the current inputs, and the stronger mark an accepted re-check of them and a saved buffer (2374 weak and 2361 strong marks checked)
+     [seed 11: after switch (and 60 more polls): tab 0 shows passed but its check loaded inputs 0, the current ones are 1 (text "alpha\n"; the shown tab is 0; generation 0, engine item some (Ideil.UI.EngineRun.ready, 0), re-check item some (Ideil.UI.CheckRun.accepted, 0), 0 diagnostics), seed 11: after wait (and 60 more polls): 
+   gui stub: 18 passed, 1 failed
+   exit 1
+   restored
+== mutation 2 ready inferred from not busy and no error (a dead worker's silence)
+   FAIL: verdict oracle: a positive mark implies the engine's finished check of exactly that text and the current inputs, and the stronger mark an accepted re-check of them and a saved buffer (870 weak and 1107 strong marks checked)
+     [seed 11: after switch: tab 2 shows passed but its worker is dead (text "beta\n"; the shown tab is 2; generation 4, engine item some (Ideil.UI.EngineRun.ready, 4), re-check item some (Ideil.UI.CheckRun.accepted, 4), 0 diagnostics), seed 11: after death: tab 2 shows passed but its worker is dead (text "cabeta\n"; the shown t
+   gui stub: 18 passed, 1 failed
+   exit 1
+   restored
+== a plant that is not found: the engine item says ready without waiting for the answer about the inputs, while the periodic question still restarts the engine on a changed import
+   gui stub: 19 passed, 0 failed (the mark is corrected within the polls the oracle allows the product to ask in)
+== the loop's look at the disk switched off: part of the unit (planted), found in every run
+== not run again: the inline kernel counted as the acceptance, the version tag moved by the caller only (fx-v/oracle-mutations.log)
+== restored: gui stub: 19 passed, 0 failed
+
+Under load (16 runs at once beside 24 niced CPU-bound processes, load 20 to 29): VerdictOracle.run failed in 6 of 64 and 19 of 64 runs before the second change (a weak mark with the diagnostics of the text before), in 0 of 64 and 0 of 96 after both.

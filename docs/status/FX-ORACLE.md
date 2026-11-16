@@ -37,7 +37,11 @@ The violation `docs/status/FX-V3.md` left open ("after undo: tab 0 shows passed 
 | `forced`, two of its three orders | fail every time (double tick on `Falpha`, which the stand-in's checker rejects) | pass |
 | `test_recheck_answer_with_an_undo` on main's `ideil` (`00881404`) | `✓✓` on a theorem of `False` in 3 of 5 rounds | `–` in 5 of 5 |
 | `forcedFast` | fails (the dash with 0 diagnostics on a text with an error) | pass |
-| `VerdictOracle.run`, 64 runs, 16 at once beside 24 niced CPU-bound processes (load 20 to 29) | random part: 6 of 64 and 19 of 64 runs with a weak-mark violation (two series) | 0 of 64 |
+| `VerdictOracle.run`, 16 runs at once beside 24 niced CPU-bound processes (load 20 to 29) | random part: 6 of 64 and 19 of 64 runs with a weak-mark violation (two series) | 0 of 64, then 0 of 96 on the final tree |
 
 The violation of the double tick in the random part was not met again at this head in these runs (0 of 64
 before the change); the forced order produces the same message.
+
+Planted old behaviours after the change (`docs/qa/round8/passes/fx-oracle/oracle-mutations.log`): a changed
+import ignored and "ready" inferred from a silent worker are found; the loop's look at the disk switched off
+is found in every run of the unit; the two others of `fx-v/oracle-mutations.log` were not run again.
