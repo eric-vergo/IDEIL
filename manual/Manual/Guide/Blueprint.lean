@@ -339,10 +339,10 @@ megabytes for a module that imports Mathlib, where one process for every module 
 gigabytes); the processes run at once share a quarter of the Mac's memory, and one that goes over
 its share is stopped and the site says "the replay was stopped: … went over its memory limit",
 never "proved". While IDEiL generates a site from code, the message line says what the replay is
-doing, and Build: Cancel stops the generation with its replay. For a site IDEiL generates from code the record of
-accepted modules is kept with the generated site, not in the project. `lake comparator` builds
-the project from its sources in a sandbox and replays the imports too; run it before you rely on
-a result.
+doing, and Build: Cancel stops the generation with its replay. For a site IDEiL generates from
+code the record of accepted modules is kept with the generated site, not in the project.
+`lake comparator` builds the project from its sources in a sandbox and replays the imports too;
+run it before you rely on a result.
 And neither compares the Lean statement with a paper's theorem: that is for a reader
 ({ref "marks"}[What IDEiL's Marks Mean and Do Not Mean]).
 
@@ -440,8 +440,11 @@ tag := "blueprint-generated-site"
 
 In a project without a Verso blueprint, {cmd}[Blueprint: Open] opens a blueprint site generated
 from the project's build: the declarations above, drawn by the verso-blueprint generator. The first
-open reads the build and generates the site (the message line says so); later opens show it at
-once. {cmd}[Blueprint: Open Site Generated from Code] opens the generated site in any project, one
+open reads the build and generates the site (the message line says so, and while the generator's
+kernel replay runs it says which module the replay is at); later opens show it at once. The
+message line after generating ends with the replay's outcome, and {cmd}[Build: Cancel] stops a
+running generation together with its replay. {cmd}[Blueprint: Open Site Generated from Code]
+opens the generated site in any project, one
 with a Verso blueprint too.
 
 - *Home* says what the site covers and lists the modules that are not built yet.

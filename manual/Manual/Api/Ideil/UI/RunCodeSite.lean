@@ -62,6 +62,10 @@ tag := "api-Ideil.UI.RunCodeSite-defs"
 
 {apiDecl Ideil.UI.State.codeSiteStopWaiting}
 
+{apiDecl Ideil.UI.State.codeSiteCancelRunning}
+
+{apiDecl Ideil.UI.State.codeSiteProgressMsg}
+
 {apiDecl Ideil.UI.State.codeSiteDoneMsg}
 
 {apiDecl Ideil.UI.State.revealCodeSite}

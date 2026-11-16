@@ -88,6 +88,16 @@ tag := "api-Ideil.Project.CodeSite-defs"
 
 {apiDecl Ideil.Project.CodeSite.generatorArgs}
 
+{apiDecl Ideil.Project.CodeSite.cancelled}
+
+{apiDecl Ideil.Project.CodeSite.cancel}
+
+{apiDecl Ideil.Project.CodeSite.isCancelled}
+
+{apiDecl Ideil.Project.CodeSite.clearCancel}
+
+{apiDecl Ideil.Project.CodeSite.cancelledText}
+
 {apiDecl Ideil.Project.CodeSite.runGenerator}
 
 {apiDecl Ideil.Project.CodeSite.challengeWithSource?}

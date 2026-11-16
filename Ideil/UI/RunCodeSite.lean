@@ -15,8 +15,9 @@ generating it first when there is none; **Blueprint: Build** generates it again 
 whose build changed, **Blueprint: Rebuild (force)** from every module; **Reveal in Blueprint**
 finds the declaration's node in it. While the site is generated the message line says what the
 generator's kernel replay is doing (`AppMsg.codeSiteProgress`), and **Build: Cancel** stops the
-generation with its replay (`AppJob.codeSiteCancel`). The handler comes before `RunWebJump.handle`, and it takes
-these commands only when the workspace has no Verso blueprint: no blueprint was detected, or the
+generation with its replay (`AppJob.codeSiteCancel`). The handler comes before
+`RunWebJump.handle`, and it takes these commands only when the workspace has no Verso blueprint: no
+blueprint was detected, or the
 shell answered that the detected one is not a Verso blueprint (`AppJob.codeSiteCheck`, sent once
 per root while no site of the detected blueprint exists). A LaTeX blueprint (leanblueprint's
 `blueprint/` folder, `Ideil.Project.Workspace.latexBlueprint?`) is not a Verso blueprint: its
