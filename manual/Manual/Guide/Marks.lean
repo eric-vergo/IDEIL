@@ -48,18 +48,16 @@ tag := "marks-kinds"
 * * Accepted by a second checker
   * the file's declarations, with everything they use, exported and checked by another program
     after a save (`check: con-leche ✓`), or replayed by lean4lean (`kernel: lean4lean ✓`)
-  * the exporter, which runs inside the engine, and the second checker
+  * the exporter, which runs inside the engine, and the second checker. On a generated site the
+    second checker is the toolchain's `leanchecker`, which replays the project's compiled files
+    in Lean's kernel while the site is generated; it takes on trust the compiled files of
+    everything outside the project, which are loaded and not replayed
 * * No `sorry`
   * `sorryAx` is not among the axioms the declaration depends on
   * the compiled files, as above
 * * Which axioms
   * the list Lean reports (`#print axioms`)
   * the compiled files, as above
-* * Replayed by a kernel, on a site
-  * the toolchain's `leanchecker` checked every constant of the project's compiled modules again
-    in Lean's kernel, in a process of its own, while the site was generated
-  * the checker and the kernel in it; the compiled files of everything outside the project,
-    which are loaded and not replayed; the elaborator, for the step from source to compiled file
 * * Same Lean statement as a challenge
   * the solution's theorem and the definitions it uses are the same terms as the challenge's
   * for a site's headline: the compiled files of the build the site was generated from
