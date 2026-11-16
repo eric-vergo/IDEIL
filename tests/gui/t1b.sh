@@ -4,7 +4,7 @@
 # Scripted GUI flows that assert on behaviour: every check is an
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances, round 6 X3).
-# Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate policy staticmath ownsrc noper nodeview figures stats replay fresh
+# Usage: bash tests/gui/t1b.sh [out-dir [flow…]]   flows: web lean gesture gate policy staticmath ownsrc noper nodeview figures stats replay fresh
 #        mailto infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust hostile recover-off
 #        recover-nohome hotexit hotexit-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
 #        the built manual and books, T1B_DOCS and T1B_BOOKS); trust-fsmonitor (not in the default: its
@@ -14,7 +14,8 @@
 #        instead of the test build when IDEIL_BUNDLE_APP is set; bundle-codesite (likewise: the generated
 #        blueprint site from the bundle's own generator, with and without a stand-in Graphviz `dot` on the PATH)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 150).
-# Exit status: 0 when every flow passed or was skipped, 1 on a failed flow.
+# The output folder is a path with a slash; a flow's name in its place is refused (exit 2).
+# Exit status: 0 when every flow passed or was skipped, 1 on a failed flow, 2 on a usage error.
 # Shell, not Lean: it is the suite runner that prepares fixture projects and runs the built app
 # from outside through gui-drive.sh.
 set -u
@@ -23,6 +24,15 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "t1b: SKIP (not macOS)"; exit 0; }
 out="${1:-/tmp/ideil-t1b}"; shift 2>/dev/null
+# The first argument is the output folder. A flow's name there is a mistake that once left a flow unrun:
+# refused (a folder is given as a path, with a slash). Every arm of the `case` below is a flow's name.
+known_flow() { grep -Eq "^    ([a-z0-9-]+\|)*$1(\|[a-z0-9-]+)*\)" "$root/tests/gui/t1b.sh"; }
+case "$out" in
+  */*) ;;
+  *) if known_flow "$out"; then
+       echo "t1b: '$out' is a flow's name where the output folder belongs: bash tests/gui/t1b.sh <out-dir> $out $*" >&2; exit 2
+     else echo "t1b: the output folder '$out' must be a path (with a slash): bash tests/gui/t1b.sh <out-dir> [flow…]" >&2; exit 2; fi ;;
+esac
 flows="${*:-$(echo $(grep -v '^#' tests/gui/t1b-flows.list))}"
 fail=0; summary=""
 # run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0
@@ -46,7 +56,18 @@ bpproj() {
 }
 # bpenv <dir>: print the app settings for a fake blueprint project made by mkproj.sh in <dir>: the
 # embedded engine, ELAN_HOME, the URL opener and the tag of the fake server.
-bpenv() { echo "IDEIL_ENGINE=embedded ELAN_HOME=$1/elan IDEIL_OPEN_URL=$1/open.sh IDEIL_B1_TAG=ideil-b1-$(basename "$1")"; }
+bpenv() { echo "IDEIL_ENGINE=embedded ELAN_HOME=$1/elan IDEIL_OPEN_URL=$1/open.sh IDEIL_B1_TAG=ideil-b1-$(basename "$1") IDEIL_B1_PIDFILE=$1.pids"; }
+# stop_b1 <dir>: end the fake servers the project in <dir> started, by the process ids its fake `lake` wrote
+# (<dir>.pids), each only while its command line still carries this project's tag; never by a name pattern.
+stop_b1() {
+  local pid tag; tag="ideil-b1-$(basename "$1")"
+  [ -f "$1.pids" ] || return 0
+  while read -r pid; do
+    case "$pid" in ''|*[!0-9]*) continue ;; esac
+    case "$(ps -o command= -p "$pid" 2>/dev/null)" in *"$tag"*) kill "$pid" 2>/dev/null ;; esac
+  done <"$1.pids"
+  rm -f "$1.pids"
+}
 # books_page <tag> <book> <page> <result>: the flow t1b_books on the book folder <book> served as the bundled
 # Reference by the documentation server (a stand-in manual beside it), on its page <page> (a path in the book, its
 # first Open in Scratchpad link); <result>: text of an output row after Run. The template gets the page's title, its
@@ -86,10 +107,10 @@ for f in $flows; do
   case "$f" in
     web)  # open, navigation, lean:decl, Reveal, history, find bar, detach / dock / close
       w="$(bpproj)"; run t1b_web_flow "$w/proj" "$(bpenv "$w")" tests/fixtures/blueprint/A.lean && rm -rf "$w"
-      pkill -f "ideil-b1-$(basename "$w")" 2>/dev/null ;;
+      stop_b1 "$w" ;;
     lean)  # round 6 F-2: the toolbar's Lean on the fixture site's pages, by mouse (QA9-202)
       w="$(bpproj)"; run f2_web_lean_mouse "$w/proj" "$(bpenv "$w")" tests/fixtures/blueprint/A.lean && rm -rf "$w"
-      pkill -f "ideil-b1-$(basename "$w")" 2>/dev/null ;;
+      stop_b1 "$w" ;;
     # TR3 begin
     gate)  # SECURITY S-5, S-6: a page's lean: links and links to other sites act only after a press in the page
       w="$(mktemp -d /tmp/ideil-t1b-gate.XXXXXX)"; mkdir -p "$w/docs"; cp tests/fixtures/web/web-gate.html "$w/docs/index.html"; : >"$w/inject"
@@ -485,7 +506,7 @@ PY
       printf 'import A\ndef chapter := 9\n' > "$w/proj/blueprint/Chapter.lean"; echo 5 > "$w/proj/.sleep"
       echo Chapter-One/index.html > "$w/proj/.change"; echo index.html > "$w/proj/.change2"
       run t1b_fresh_flow "$w/proj" "$(bpenv "$w") IDEIL_FAKE_LAKE_LOG=$w/lake.log IDEIL_BLUEPRINT_TRACE=$w/trace.txt T1B_LOG=$w/proj/gui.log" tests/fixtures/blueprint/A.lean && rm -rf "$w"
-      pkill -f "ideil-b1-$(basename "$w")" 2>/dev/null ;;
+      stop_b1 "$w" ;;
     infoview)  # the PLAN-3 infoview checklist (embedded engine, ok.lean)
       w="$(mktemp -d /tmp/ideil-t1b-info.XXXXXX)"; run t1b_infoview "$w" "IDEIL_ENGINE=embedded" tests/fixtures/ok.lean && rm -rf "$w" ;;
     chrome)  # every chrome target by name with its effect
@@ -514,11 +535,11 @@ PY
     badtc)  # round 6 F-6: a lean-toolchain that names no toolchain: Build says why, the app goes on (QA9-601)
       w="$(bpproj)"; echo garbage > "$w/proj/lean-toolchain"
       run f6_bad_toolchain "$w/proj" "$(bpenv "$w")" tests/fixtures/blueprint/A.lean && rm -rf "$w"
-      pkill -f "ideil-b1-$(basename "$w")" 2>/dev/null ;;
+      stop_b1 "$w" ;;
     guard)  # round 6 F-6: an exception in one message's handling is reported, the loop goes on (QA9-601)
       w="$(bpproj)"
       run f6_loop_guard "$w/proj" "$(bpenv "$w") IDEIL_FAULT=blueprint-throws" tests/fixtures/blueprint/A.lean && rm -rf "$w"
-      pkill -f "ideil-b1-$(basename "$w")" 2>/dev/null ;;
+      stop_b1 "$w" ;;
     termkeys)  # round 6 F-6: F1 and Cmd chords reach the app while the terminal panel has the focus
       w="$(mktemp -d /tmp/ideil-t1b-term.XXXXXX)"
       run f6_term_keys "$w" "IDEIL_ENGINE=off IDEIL_SHELL=/bin/cat IDEIL_SHELL_ARGS= IDEIL_GUI_NO_DIALOGS=1" tests/fixtures/ok.lean && rm -rf "$w" ;;
@@ -551,7 +572,7 @@ PY
         if [ -n "$tx" ] && [ "$tx" != none ] && [ "${hp%% *}" -ge 950 ] 2>/dev/null; then summary="$summary holes:ok($hp)"; rm -rf "$w"
         else echo "t1b: FAIL (holes: the toast's box ($tx $ty $tw $th) after the toast went: $hp per mille of the page's colour, want >= 950; $out/web_holes_after.png)"; fail=1; fi
       fi
-      pkill -f "ideil-b1-$(basename "$w")" 2>/dev/null ;;
+      stop_b1 "$w" ;;
     # TR4 begin
     recover)  # SECURITY S-11: edit, SIGKILL, open again: the next start restores the copy; it lived only in
       # the scratch settings folder (mode 0700 / 0600), never in the project folder, and a save removed it

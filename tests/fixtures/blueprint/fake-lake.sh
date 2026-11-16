@@ -9,7 +9,8 @@
 #       build to cancel; `pgrep -f $IDEIL_B1_TAG` finds a survivor);
 #     - `--serve`: the site is written, `Preview URL: http://127.0.0.1:8123/` printed and a python3
 #       grandchild (the real preview server is a grandchild of lake too) stays alive, its command line
-#       tagged with $IDEIL_B1_TAG so `pgrep -f` finds an orphan;
+#       tagged with $IDEIL_B1_TAG so `pgrep -f` finds an orphan; its process id (and the slow build's)
+#       is appended to $IDEIL_B1_PIDFILE when that is set, so a runner can stop exactly these;
 #     - else: the site is written and the build exits 0.
 #   lake build                               one line, exit 0.
 #   anything else (`--no-build setup-file`, `env printenv`): exit 1 (the embedded engine runs without a search path).
@@ -58,6 +59,7 @@ case "$1" in
     if [ -e .slow ]; then
       rm -f .slow
       python3 -c "import time; time.sleep(60)  # ${IDEIL_B1_TAG:-ideil-b1}-build" &
+      [ -z "${IDEIL_B1_PIDFILE:-}" ] || echo $! >>"$IDEIL_B1_PIDFILE"
       wait $!
       exit 0
     fi
@@ -75,6 +77,7 @@ case "$1" in
       *--serve*)
         echo "Preview URL: http://127.0.0.1:8123/"
         python3 -c "import time; time.sleep(600)  # ${IDEIL_B1_TAG:-ideil-b1}" &
+        [ -z "${IDEIL_B1_PIDFILE:-}" ] || echo $! >>"$IDEIL_B1_PIDFILE"
         wait $!
         ;;
     esac

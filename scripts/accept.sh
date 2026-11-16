@@ -250,7 +250,8 @@ if [ "$built" = 1 ]; then
   # instances) on APFS clones of the shared test projects (/tmp/rok5, /tmp/noper5, /tmp/pnt7; a missing one is
   # skipped): generated, opened, the graph from its build-time layout, a node view, the ego view, the search box,
   # a hover in a source excerpt, and on Rokicki freshness after an edit and a build
-  job codesite "bash tests/gui/t1b.sh $(printf %q "$L/codesite") codesite"
+  # with it the flow replay: the four states of a site's kernel replay (proved, forged, no checker, timed out)
+  job codesite "bash tests/gui/t1b.sh $(printf %q "$L/codesite") codesite replay"
   # BP4b end
   if [ ${#free[@]} -gt 0 ]; then
     echo "accept: lock-free checks at once: ${free[*]}"

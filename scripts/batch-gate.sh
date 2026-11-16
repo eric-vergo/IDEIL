@@ -17,6 +17,8 @@
 #    added; each --test is one shell command run from the checkout (a unit-suite selector, a
 #    terminal scenario, a hidden GUI flow, an engine-suite flag), in order, with pipefail (a command
 #    piped into `tail` still fails when the command fails).
+#    A flow of tests/gui/t1b.sh takes its output folder first: --test "bash tests/gui/t1b.sh
+#    /tmp/<ID>-t1b replay codesite" (the runner refuses a flow's name in that place).
 # 3. Every fast static and documentation check of `qa.sh --quick`, every time (STATIC_STAGES: the
 #    checks and their self-tests, the syncs, doc-check with the builds it reads, feature-coverage,
 #    the API pages, docs-coverage). The proofs (scripts/proofs-check.sh: the build, the kernel replay

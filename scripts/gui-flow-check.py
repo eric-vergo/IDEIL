@@ -341,8 +341,16 @@ def selftest():
         runner = [e for e in errs if e.startswith("scripts/runner.sh")]
         if len(runner) != 1 or "70 3" not in runner[0]:
             bad.append("the printed step of a runner: %s" % runner)
-        # docs-shots: a stand-in that lists a mouse-only flow, and the real script on the plants
+        # the flow runner refuses a flow's name where its output folder belongs (the flow would
+        # not run, and the run would still pass)
         here = os.path.dirname(os.path.abspath(__file__))
+        t1b = os.path.join(os.path.dirname(here), "tests", "gui", "t1b.sh")
+        for first in ("replay", "codesite", "results"):
+            r = subprocess.run(["bash", t1b, first, "no-such-flow"], capture_output=True, text=True)
+            if r.returncode != 2 or "output folder" not in r.stderr:
+                bad.append("t1b.sh %s as the output folder: exit %d, %r"
+                           % (first, r.returncode, r.stderr[-200:]))
+        # docs-shots: a stand-in that lists a mouse-only flow, and the real script on the plants
         with open(os.path.join(t, "scripts", "docs-shots.sh"), "w") as h:
             h.write('[ "$1" = --list ] && printf "welcome\\nbutton_mouse\\n"\n')
         if not any("docs_button_mouse.txt" in e for e in docs_shots_errors(t)):

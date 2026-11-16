@@ -637,7 +637,8 @@ web event line seen), `page <id> url|title|scrolly|win|findcount`, `page <id> te
 frame without injected events), so most `wait` guesses can go: write `menu Blueprint Open` then `expect
 20000 page 1 title = …`.
 
-The web flows (`tests/gui/t1b.sh [out] [flow…]`, run by `gui-smoke.sh`):
+The web flows (`tests/gui/t1b.sh <out-dir> [flow…]`, run by `gui-smoke.sh`; the output folder comes first and
+is a path with a slash: the runner refuses a flow's name in that place, exit 2):
 
 - `web` (`t1b_web_flow`: the viewer, links, `lean:decl` → file and line, Reveal, history, the find bar,
   detach, dock and close), `noper` (the real Noperthedron site when `/tmp/noper5/_out/site` exists: the
