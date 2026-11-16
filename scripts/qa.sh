@@ -127,13 +127,18 @@ if [ $FAILED -eq 0 ]; then
   # toolchain for every suite): the self-test on planted cases, then the scan and the probe of the set-up
   tstage toolchain-suites 60 bash -c 'python3 -I scripts/toolchain-suites-check.py --selftest && python3 -I scripts/toolchain-suites-check.py'
   # TR5 end
-  # FX-TR2b begin: every recursive walk of the product goes through Tree.walkWith (link cycles end, nothing
-  # outside the root, no .git, bounded): the self-test on a planted walk, then every listing site named
-  tstage walk 60 bash -c 'python3 -I scripts/walk-check.py --selftest && python3 -I scripts/walk-check.py'
-  tstage open 60 bash -c 'python3 -I scripts/open-check.py --selftest && python3 -I scripts/open-check.py'
-  tstage spawn 60 bash -c 'python3 -I scripts/spawn-check.py --selftest && python3 -I scripts/spawn-check.py'
+  # the reach gate (LeanTests/Reach.lean), on the environment and the C objects the build produced: nothing starts
+  # a process, loads or elaborates code, opens a file or lists a folder around a permit, the bounded readers and
+  # the one tree walk, except the declarations its lists name. Every program of both builds first; then its
+  # plants (each must be reported), the trust checks removed one at a time (each must fail to compile), the check
+  tstage reach 900 bash -c 'lake build --wfail && lake build --wfail ideil-reach ideil ideil-gui ideil-product ideil-gui-product ideil-engine ideil-engine-hooks &&
+    lake exe ideil-reach selftest && lake exe ideil-reach plants && lake exe ideil-reach check'
+  # the product honours no test hook, and every IDEIL_ variable it reads is a documented one: on the sources (a
+  # new raw read fails until it is documented or made a hook) and on the three product programs just built
+  tstage product-names 120 bash -c 'bash scripts/product-check.sh names --selftest && bash scripts/product-check.sh names &&
+    bash scripts/product-check.sh static --selftest &&
+    bash scripts/product-check.sh static .lake/build/bin/ideil-product .lake/build/bin/ideil-gui-product .lake/build/bin/ideil-engine'
   tstage merge-markers 60 bash -c 'python3 -I scripts/merge-marker-check.py --selftest && python3 -I scripts/merge-marker-check.py'
-  # FX-TR2b end
   # FX13 begin: every scripted GUI flow aims at named targets and checks what it does (no window positions, an
   # expect in every flow that acts, mouse-only names honest): the self-test on planted flows, then the scan
   tstage gui-flows 60 bash -c 'python3 -I scripts/gui-flow-check.py --selftest && python3 -I scripts/gui-flow-check.py'
@@ -155,7 +160,7 @@ if [ $FAILED -eq 0 ]; then
   tstage par-selftest 60 bash tests/build/par_groups.sh  # par.py ends each job's process group with the job
   tstage docs-selftest 60 bash scripts/docs-build.sh --selftest  # an unresolved {ref}, an example's warning
   tstage accept-selftest 60 bash scripts/accept.sh --selftest  # the acceptance's skip rows and verdict line
-  stage engine-unit-build 600 lake build --wfail ideil-engine-test
+  stage engine-unit-build 600 lake build --wfail ideil-engine-test ideil-engine-hooks
   # proofs stage begin: the theorems about IDEiL's code (proofs/, its own Lake package): built with
   # warnings as errors, the check's self-test on planted faults, every declaration's axioms against
   # the allow-list, the generated chapter and index current (scripts/proofs-check.sh). A stage of

@@ -358,11 +358,23 @@ lean_exe «ideil-product» where
   supportInterpreter := true
 -- TR9 end
 
+/-- The engine program's module (`EngineMain.lean`: `engineMain` and its commands), which the
+program's two roots import: `EngineProductMain.lean` and `EngineTestMain.lean`. -/
+lean_lib EngineMain where
+  roots := #[`EngineMain]
+
 /-- The elaboration engine; also the supervised worker (`--serve`) that the CLI and the editor
 start. -/
 @[default_target]
 lean_exe «ideil-engine» where
-  root := `EngineMain
+  root := `EngineProductMain
+  supportInterpreter := true
+
+/-- The engine program with the test hooks installed (`EngineTestMain.lean`): what the suites run
+when the engine itself must honour a hook (a worker's fault, a worker's memory read from a
+file). Never bundled, not a default target. -/
+lean_exe «ideil-engine-hooks» where
+  root := `EngineTestMain
   supportInterpreter := true
 
 -- EN9 begin

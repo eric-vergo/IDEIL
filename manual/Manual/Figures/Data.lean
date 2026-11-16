@@ -18,8 +18,8 @@ one source into a literal:
 * `layer_table%` — the layers, their allowed imports and the module rules of
   `scripts/layers.txt`, the table `scripts/layer-check.sh` enforces;
 * `spawn_sites%` — every declaration that starts a process without a permit, with its kind and
-  reason, from the table `UNGATED` of `scripts/spawn-check.py`, the gate that fails on an unnamed
-  start;
+  reason, from the `start` class of the reach gate's lists (`LeanTests/Reach/Allow.lean`), the
+  gate that fails on an unnamed start;
 * `callers_of% f g …` — the declarations of IDEiL's modules whose definitions use `f`, `g`, …
   directly (the starts behind a permit: the callers of `Ideil.Rt.Permit.spawn` and `run`);
 * `shot_targets% "name"` — the named targets of a scripted screenshot
@@ -168,39 +168,46 @@ def stringLiterals (s : String) : Array String := Id.run do
       else cur := some (acc.push c)
   return out
 
-/-- The name of the table of `scripts/spawn-check.py` that lists every ungated start. -/
-def sitesTable : String := "UNGATED"
+/-- The file that holds the reach gate's lists. -/
+def sitesFile : System.FilePath := "LeanTests" / "Reach" / "Allow.lean"
 
-/-- The entries of the table `sitesTable` of `scripts/spawn-check.py`: (`file:declaration`, kind,
-reason). An entry may continue on the next line. -/
-def parseSites (text : String) : Array (String × String × String) := Id.run do
-  let some body := (text.splitOn s!"\n{sitesTable} = \{\n")[1]? | return #[]
-  let body := (body.splitOn "\n}\n").headD ""
+/-- The text of the `start` class's list in `sitesFile`: from the class's name to the next
+class. -/
+def startSection (text : String) : String :=
+  (((text.splitOn "{ name := \"start\"")[1]?.getD "").splitOn "{ name := \"").headD ""
+
+/-- The entries of the `start` class of the reach gate's lists that the picture draws:
+(`file:declaration`, kind, reason) for the kinds `primitive`, `own` and `user`, and the number of
+entries of every kind. An entry is `⟨`Module, `Declaration, .kind, "reason"⟩`, over one line or
+more; its file is the module's and its declaration the name's last part. -/
+def parseSites (text : String) : Array (String × String × String) × Nat := Id.run do
+  let chunks := ((startSection text).splitOn "⟨`").drop 1
   let mut out := #[]
-  let mut pending : Array String := #[]
-  for line in body.splitOn "\n" do
-    let code := line.trimAscii.toString
-    if code.startsWith "#" then continue
-    pending := pending ++ stringLiterals code
-    if code.endsWith ")," || code.endsWith ")" then
-      if let #[k, kind, why] := pending then out := out.push (k, kind, why)
-      pending := #[]
-  return out
+  for c in chunks do
+    let entry := (c.splitOn "⟩").headD ""
+    let [m, d, k] := ((entry.splitOn ",").take 3).map (·.trimAscii.toString) | continue
+    let some why := (stringLiterals entry)[0]? | continue
+    let file := "/".intercalate (m.splitOn ".") ++ ".lean"
+    let decl := ((d.drop 1).toString.splitOn ".").getLast?.getD d
+    let kind := (k.drop 1).toString
+    if kind == "primitive" || kind == "own" || kind == "user" then
+      out := out.push (s!"{file}:{decl}", kind, why)
+  return (out, chunks.length)
 
-/-- `spawn_sites%`: `Array (String × String × String)`, the ungated starts of
-`scripts/spawn-check.py` (its table `UNGATED`) in their order. -/
+/-- `spawn_sites%`: `Array (String × String × String)`, the declarations the reach gate's lists
+name as starting a process without a permit (the kinds `primitive`, `own` and `user` of the class
+`start` in `LeanTests/Reach/Allow.lean`), in their order. -/
 syntax (name := spawnSites) "spawn_sites%" : term
 
 /-- The elaborator of `spawn_sites%`. -/
 @[term_elab spawnSites]
 def elabSpawnSites : TermElab := fun _ expected? => do
-  let text ← IO.FS.readFile ((← repoRoot) / "scripts" / "spawn-check.py")
-  let sites := parseSites text
-  let starts := ((text.splitOn s!"\n{sitesTable} = \{\n")[1]?.map fun b =>
-    (((b.splitOn "\n}\n").headD "").splitOn "\": (").length - 1).getD 0
-  if sites.isEmpty || sites.size != starts then
-    throwError "spawn_sites%: read {sites.size} of the {starts} entries of {sitesTable} in \
-      scripts/spawn-check.py; each entry is \"file:declaration\": (\"kind\", \"why\")"
+  let text ← IO.FS.readFile ((← repoRoot) / sitesFile)
+  let (sites, entries) := parseSites text
+  let closed := ((startSection text).splitOn "\"⟩").length - 1
+  if sites.isEmpty || entries != closed then
+    throwError "spawn_sites%: read {entries} entries and {closed} closing brackets in the start \
+      class of {sitesFile}; each entry is ⟨`Module, `Declaration, .kind, \"why\"⟩"
   let stx ← sites.mapM fun (k, kind, why) => `(($(quote k), $(quote kind), $(quote why)))
   elabTerm (← `((#[$stx,*] : Array (String × String × String)))) expected?
 

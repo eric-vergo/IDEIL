@@ -930,7 +930,8 @@ def createBlueprint (args : List String) : IO UInt32 := do
   | .refused m => IO.println s!"message: {m}"; return 2
 
 /-- `ideil-engine --serve …`, the supervised engine's worker. Never returns: it ends
-the process (exit 0 on `shutdown`/EOF, 3 for `IDEIL_FAULT=worker-exit-on-goals`). Its threads run
+the process (exit 0 on `shutdown`/EOF, 3 for the test build's fault `worker-exit-on-goals`). Its
+threads run
 at user-initiated's priority, or utility's once the parent parks it (`Ideil.Rt.Qos`). -/
 def serve (args : List String) : IO UInt32 := do
   match Ideil.Engine.Worker.parseArgs {} args with
@@ -972,8 +973,10 @@ def runtimeCheck (dir? : Option String) : IO UInt32 := do
   if let some why := last.why? then IO.println why
   return if last == .ok then 0 else 1
 
-/-- The entry point: `--serve` runs the worker, anything else one query (`run`). -/
-def main (args : List String) : IO UInt32 := do
+/-- The engine program's entry: `--serve` runs the worker, anything else one query (`run`). The
+roots call it: `EngineProductMain.lean` (the `ideil-engine` that ships) and `EngineTestMain.lean`
+(`ideil-engine-hooks`, with the test hooks installed first). -/
+def engineMain (args : List String) : IO UInt32 := do
   -- the build identity (`Ideil.versionLine`) and the usage text, on stdout
   if args == ["--version"] then IO.println s!"IDEiL {Ideil.versionLine}"; return 0
   if args == ["--help"] then IO.println usage; return 0

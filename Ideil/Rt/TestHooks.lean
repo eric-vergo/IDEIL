@@ -17,11 +17,12 @@ variables would let any process of the user that can set the environment of a la
 (`launchctl setenv`) run a program of its choice whenever IDEiL opens a link or a Lean file, or
 drive the UI from a file. So IDEiL is built in two flavours from one tree:
 
-* the **product** (`ideil-product`, `ideil-gui-product`, and the `ideil-engine` the bundle
-  ships; what `scripts/bundle-app.sh` ships) honours none of them: every `get` below is `none`,
-  `trustOffAllowed` is false, the trust records are the settings folder's own, and the variables'
-  names are not even in the binary;
-* the **test build** (`ideil`, `ideil-gui`: the executables every suite and harness runs) has
+* the **product** (`ideil-product`, `ideil-gui-product`, and `ideil-engine`, the engine
+  program every build starts as its worker; what `scripts/bundle-app.sh` ships) honours none of
+  them: every `get` below is `none`, `trustOffAllowed` is false, the trust records are the
+  settings folder's own, and the variables' names are not even in the binary;
+* the **test build** (`ideil`, `ideil-gui`: the executables every suite and harness runs, and
+  `ideil-engine-hooks`, the engine program for the tests of its own faults) has
   its root module call `Ideil.Rt.TestBuild.install` before anything else, which fills `table`
   with the reads of the real variables. Its window and terminal titles then say "test mode"
   whenever one of them is set (`titleMark`).
@@ -114,6 +115,14 @@ inductive Hook where
   /-- A file that gets one line per process IDEiL starts (the program as started and its working
   directory), whatever `PATH` holds: the trust suites' record of every start. -/
   | spawnLog
+  /-- A fault to inject: `worker-hang-hello` (the engine's worker sleeps before it starts),
+  `worker-exit-on-goals` (it exits on the first goals request), `blueprint-throws` (the blueprint
+  command throws, for the loop's guard). -/
+  | fault
+  /-- How long `worker-hang-hello` sleeps, in milliseconds (default 60000). -/
+  | faultHangMs
+  /-- A file whose number the supervised engine's watchdog reads as its worker's memory in MB. -/
+  | workerRssFake
 deriving BEq, Inhabited
 
 /-- Every hook, in declaration order. -/
@@ -122,7 +131,8 @@ def Hook.all : Array Hook :=
     .guiUnfocused, .guiInject, .guiBackground, .openUrl, .shell, .shellArgs, .guiTileShift,
     .guiSubptSample, .libraryCatalogue, .workerExe, .guiBin, .blueprintGenerator, .trust,
     .toolchain, .guiNoDialogs, .webTestUrl, .webExternal, .docsBase,
-    .goalsDelayMs, .statusBar, .keepCrashPorts, .trustHole, .spawnLog]
+    .goalsDelayMs, .statusBar, .keepCrashPorts, .trustHole, .spawnLog, .fault,
+    .faultHangMs, .workerRssFake]
 
 /-- What a build reads its hooks through: the value of each hook and the variable names to keep
 out of the terminal panel's environment. -/

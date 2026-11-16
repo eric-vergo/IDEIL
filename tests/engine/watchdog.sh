@@ -2,11 +2,12 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # The supervised engine's watchdog, driven through `ideil-engine --watch`.
-#   1. RSS (faked with IDEIL_WORKER_RSS_FAKE): no respawn below baseline + growth, one respawn on
+#   1. RSS (faked with IDEIL_WORKER_RSS_FAKE, which only the engine program's test build reads: the supervisor
+#      here is ideil-engine-hooks, $hbin, its worker the shipped ideil-engine): no respawn below baseline + growth, one respawn on
 #      growth (note `worker restarted at N MB (baseline M MB)`), none again inside the gap.
 #   2. a runaway `#eval` deleted by an update: the worker is replaced
 #      (`worker restarted (previous elaboration did not stop)`) and its CPU goes idle.
-# Sourced by tests/engine/run.sh (needs $bin, $fx, $out, pass/fail counters) or run alone.
+# Sourced by tests/engine/run.sh (needs $bin, $hbin, $fx, $out, pass/fail counters) or run alone.
 # Exit status: sourced, it adds to the caller's pass/fail counters; alone, 0 when every check
 # passed.
 # Shell, not Lean: it runs the built engine as a black box next to ps and kill, timing its worker
@@ -21,8 +22,9 @@ if [ -z "${bin:-}" ]; then
   source scripts/env.sh
   # the suite's toolchain by full path, never elan's proxy (scripts/env.sh)
   [ -n "${IDEIL_SUITE_TOOLCHAIN_DIR:-}" ] || { echo "watchdog: the suite's toolchain is not installed"; exit 1; }
-  "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-engine ideil-engine-lib ideil-engine-rt >/dev/null 2>&1 || exit 1  # the supervised default too
-  bin="$root/.lake/build/bin/ideil-engine"; fx="$here/fixtures"; out="$root/.lake/engine-test-out"
+  "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-engine ideil-engine-hooks ideil-engine-lib ideil-engine-rt >/dev/null 2>&1 || exit 1  # the supervised default too
+  bin="$root/.lake/build/bin/ideil-engine"; hbin="$root/.lake/build/bin/ideil-engine-hooks"
+  fx="$here/fixtures"; out="$root/.lake/engine-test-out"
   mkdir -p "$out"; pass=0; fail=0; standalone=1
 fi
 # wd_ok, wd_fail: wd_ok counts a passed check; wd_fail <name> <file> counts a failure and prints
@@ -34,7 +36,7 @@ wd_fail() { fail=$((fail+1)); echo "FAIL $1"; sed 's/^/    /' "$2"; }
 rss="$out/wd.rss"; echo 500 >"$rss"
 IDEIL_WORKER_RSS_FAKE="$rss" IDEIL_WORKER_RSS_POLL_MS=200 IDEIL_WORKER_GRACE_MS=500 \
 IDEIL_WORKER_RESPAWN_GAP_MS=30000 IDEIL_WORKER_GROWTH_MB=1000 IDEIL_WORKER_MAX_RSS_MB=100000 \
-  "$bin" --engine supervised --timeout 60000 --watch 9 "$fx/ok.lean" >"$out/wd.rss.out" 2>&1 &
+  "$hbin" --engine supervised --timeout 60000 --watch 9 "$fx/ok.lean" >"$out/wd.rss.out" 2>&1 &
 wpid=$!
 # wait until the watch loop runs (the first line), then: below the limit, above it, far above
 for _ in $(seq 1 120); do [ -s "$out/wd.rss.out" ] && break; sleep 0.25; done
@@ -56,7 +58,7 @@ echo 500 >"$rss"
 IDEIL_WORKER_RSS_FAKE="$rss" IDEIL_WORKER_RSS_POLL_MS=200 IDEIL_WORKER_GRACE_MS=500 \
 IDEIL_WORKER_RESPAWN_GAP_MS=30000 IDEIL_WORKER_GROWTH_MB=1000 IDEIL_WORKER_MAX_RSS_MB=100000 \
 IDEIL_WATCH_THEN_MS=1500 \
-  "$bin" --engine supervised --timeout 60000 --watch 10 "$fx/ok.lean" --then "$slow" >"$out/wd.work.out" 2>&1 &
+  "$hbin" --engine supervised --timeout 60000 --watch 10 "$fx/ok.lean" --then "$slow" >"$out/wd.work.out" 2>&1 &
 wpid=$!
 for _ in $(seq 1 200); do grep -q 'busy=true' "$out/wd.work.out" 2>/dev/null && break; sleep 0.1; done
 echo 1600 >"$rss"   # grown by 1100 (> 1000) while elaborating: no respawn after it

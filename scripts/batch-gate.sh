@@ -65,7 +65,7 @@ FRAME_UNITS="PixelHitPath.run,ThCompose.runAll,ThProv.runAll"
 # stub units that pin a recorded value another batch's change can move (the Normal themes' digests)
 PINNED_UNITS="ThFixes.run"
 # the stages of `qa.sh --quick` this gate runs every time (step 3), by their qa.sh names
-STATIC_STAGES="purity local-headers layer trust-suites toolchain-suites walk open spawn merge-markers gui-flows registry
+STATIC_STAGES="purity local-headers layer trust-suites toolchain-suites reach product-names merge-markers gui-flows registry
 batch-gate-selftest brand-selftest brand crashdump-selftest home-guard-selftest qa-retry-selftest
 par-selftest docs-selftest accept-selftest style doc-check abbrev-sync theme-sync art-sync
 dmg-layout menu-check-guard feature-coverage api"
@@ -77,6 +77,9 @@ dmg-build crashdump"
 # the test executables doc-check reads the modules of (their build output must be current)
 DOC_TARGETS="ideil-test ideil-gui-test ideil-engine-test ideil-fuzz ideil-doc-check ideil-features
 ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-product"
+
+# what the reach gate reads: every program of both builds (their modules' environments, every object of c/)
+REACH_TARGETS="ideil-reach ideil ideil-gui ideil-product ideil-gui-product ideil-engine ideil-engine-hooks"
 
 names=(); results=(); logs=""; covered=""
 
@@ -209,9 +212,14 @@ step brand bash -c 'bash scripts/brand-check.sh --selftest && bash scripts/brand
 step purity bash scripts/purity-check.sh
 step layers bash scripts/layer-check.sh
 step headers bash tests/build/local_headers.sh
-step walk bash -c 'python3 -I scripts/walk-check.py --selftest && python3 -I scripts/walk-check.py'
-step open bash -c 'python3 -I scripts/open-check.py --selftest && python3 -I scripts/open-check.py'
-step spawn bash -c 'python3 -I scripts/spawn-check.py --selftest && python3 -I scripts/spawn-check.py'
+# the reach gate on what the build produced (LeanTests/Reach.lean): every program and C object built first, then
+# its plants (each must be reported), the trust checks removed one at a time (each must fail to compile), the check
+# shellcheck disable=SC2086
+step reach bash -c 'lake build --wfail && lake build --wfail $1 && lake exe ideil-reach selftest &&
+  lake exe ideil-reach plants && lake exe ideil-reach check' _ "$(echo $REACH_TARGETS)"
+step product-names bash -c 'bash scripts/product-check.sh names --selftest && bash scripts/product-check.sh names &&
+  bash scripts/product-check.sh static --selftest &&
+  bash scripts/product-check.sh static .lake/build/bin/ideil-product .lake/build/bin/ideil-gui-product .lake/build/bin/ideil-engine'
 step merge-markers bash -c 'python3 -I scripts/merge-marker-check.py --selftest && python3 -I scripts/merge-marker-check.py'
 step gui-flows bash -c 'python3 -I scripts/gui-flow-check.py --selftest && python3 -I scripts/gui-flow-check.py'
 step registry bash -c 'python3 -I scripts/gen-registry.py --selftest && python3 -I scripts/gen-registry.py --check'

@@ -8,8 +8,9 @@ import Ideil.Rt.TestHooks
 # The test build's hook table
 
 The only module that names the test hooks' environment variables (`Ideil.Rt.TestHooks`). The
-test build's roots (`Main.lean`, `IdeilGui/Main.lean`) import it and call `install` first; the
-product's roots (`ProductMain.lean`, `IdeilGui/ProductMain.lean`) do not import it, so the
+test build's roots (`Main.lean`, `IdeilGui/Main.lean`, `EngineTestMain.lean`) import it and call
+`install` first; the product's roots (`ProductMain.lean`, `IdeilGui/ProductMain.lean`,
+`EngineProductMain.lean`) do not import it, so the
 product neither reads these variables nor contains their names (`scripts/product-check.sh
 static` checks the shipped binaries for them).
 -/
@@ -51,6 +52,9 @@ def envName : Hook → String
   | .keepCrashPorts => "IDEIL_KEEP_CRASH_PORTS"
   | .trustHole => "IDEIL_TRUST_HOLE"
   | .spawnLog => "IDEIL_SPAWN_LOG"
+  | .fault => "IDEIL_FAULT"
+  | .faultHangMs => "IDEIL_FAULT_HANG_MS"
+  | .workerRssFake => "IDEIL_WORKER_RSS_FAKE"
 
 /-- The table that reads the real variables. -/
 def table : Table where

@@ -15,7 +15,7 @@
 #      (*.lean under Ideil/ IdeilGui/ and the root), whose docstrings the API reference shows and
 #      whose code the excerpts quote, and what the checked roles read (docs/FEATURES.md,
 #      docs/PURITY.md, the C and Objective-C sources, the list of tracked paths, and what the
-#      figures are drawn from: scripts/layers.txt and scripts/spawn-check.py); shasum of the
+#      figures are drawn from: scripts/layers.txt and LeanTests/Reach/Allow.lean); shasum of the
 #      sorted (path, content hash) list and the hash of the tracked paths;
 #   2. when manual/_out/.fingerprint holds that value and the site is there, says "fresh" and stops
 #      (unless --force);
@@ -113,7 +113,7 @@ fingerprint() {
     # what the checked roles read: the registries ({env}, {cfun}), the C sources ({cfun}'s lines)
     printf '%s\n' docs/FEATURES.md docs/PURITY.md
     # what the figures are drawn from (manual/Manual/Figures/Data.lean)
-    printf '%s\n' scripts/layers.txt scripts/spawn-check.py
+    printf '%s\n' scripts/layers.txt LeanTests/Reach/Allow.lean
     find c mac -name '*.[cmh]'
   } | LC_ALL=C sort -u | while read -r f; do printf '%s %s\n' "$(shasum -a 256 "$f" | cut -d' ' -f1)" "$f"; done
     git ls-files | shasum -a 256 | cut -d' ' -f1   # the tracked paths {file} accepts
@@ -157,7 +157,7 @@ checks_stamp() {
     find c mac -name '*.[cmh]' | LC_ALL=C sort | xargs cat
     # what the figures read: the layer table, the start sites, the shots' targets, the headers of
     # the modules the manual cannot import
-    cat scripts/layers.txt scripts/spawn-check.py Main.lean ProductMain.lean EngineMain.lean \
+    cat scripts/layers.txt LeanTests/Reach/Allow.lean Main.lean ProductMain.lean EngineMain.lean \
       IdeilGui/Main.lean IdeilGui/ProductMain.lean
     find manual/static/shots -name '*.targets.txt' | LC_ALL=C sort | xargs cat
   } | shasum -a 256 | cut -d' ' -f1

@@ -41,8 +41,11 @@ update=0; serial=0
 [ "${1:-}" = "--serial" ] && serial=1
 
 # EN9: the shared-runtime worker too (ideil-engine-lib, ideil-engine-rt: the supervised engine's default)
-[ -n "${ENGINE_LANE:-}" ] || "$lake" build ideil-engine ideil-engine-lib ideil-engine-rt ideil-engine-test >/dev/null 2>&1 || { echo "build failed"; "$lake" build ideil-engine ideil-engine-lib ideil-engine-rt ideil-engine-test; exit 1; }
+[ -n "${ENGINE_LANE:-}" ] || "$lake" build ideil-engine ideil-engine-hooks ideil-engine-lib ideil-engine-rt ideil-engine-test >/dev/null 2>&1 || { echo "build failed"; "$lake" build ideil-engine ideil-engine-hooks ideil-engine-lib ideil-engine-rt ideil-engine-test; exit 1; }
 bin="$root/.lake/build/bin/ideil-engine"
+# the engine program's test build (EngineTestMain.lean): the checks that need a test hook in the engine itself (a
+# worker's fault, a worker's memory read from a file) run it; the shipped engine honours none
+hbin="$root/.lake/build/bin/ideil-engine-hooks"
 tbin="$root/.lake/build/bin/ideil-engine-test"
 fx="$here/fixtures"
 out="$root/.lake/engine-test-out"
@@ -453,13 +456,22 @@ else
 fi
 
 # E4a: a worker that dies mid-request surfaces as exit 2 with its exit code in lastError
-IDEIL_FAULT=worker-exit-on-goals "$bin" --engine supervised --timeout 60000 --goals 3:5 "$fx/ok.lean" \
+IDEIL_FAULT=worker-exit-on-goals IDEIL_WORKER_EXE="$hbin" "$hbin" --engine supervised --timeout 60000 --goals 3:5 "$fx/ok.lean" \
   >"$out/worker-crash.out" 2>"$out/worker-crash.err"
 rc=$?
 if [ $rc -eq 2 ] && grep -q "worker exited (exit code 3)" "$out/worker-crash.err"; then
   pass=$((pass+1))
 else
   fail=$((fail+1)); echo "FAIL worker crash handling: exit $rc"; sed 's/^/    /' "$out/worker-crash.err"
+fi
+# the shipped engine honours no fault: with the same variable set it answers the goals (exit 0)
+IDEIL_FAULT=worker-exit-on-goals "$bin" --engine supervised --timeout 60000 --goals 3:5 "$fx/ok.lean" \
+  >"$out/worker-nofault.out" 2>"$out/worker-nofault.err"
+rc=$?
+if [ $rc -eq 0 ] && ! grep -q "worker exited" "$out/worker-nofault.err"; then
+  pass=$((pass+1))
+else
+  fail=$((fail+1)); echo "FAIL the shipped engine honoured IDEIL_FAULT: exit $rc"; sed 's/^/    /' "$out/worker-nofault.err"
 fi
 # E4a: a missing worker executable is an engine failure (exit 2), not a hang: a copy of ideil-engine alone in a
 # folder, with no worker beside it and none on the PATH (IDEIL_WORKER_EXE is a test-build hook the shipped

@@ -6,6 +6,7 @@ import Std.Sync.Mutex
 import Ideil.Engine.Embedded
 import Ideil.Engine.Protocol
 import Ideil.Rt.IO
+import Ideil.Rt.TestHooks
 
 /-!
 # Engine worker
@@ -29,10 +30,11 @@ under one mutex. A poller pushes `Notify.status` and `Notify.diagnostics` when t
 before each response: a `waitIdle` answer therefore always follows the final diagnostics.
 
 EOF on stdin (the parent died), a failed write to stdout and `shutdown` end the process with
-exit code 0. Two fault hooks let the tests produce failures on demand:
-`IDEIL_FAULT=worker-exit-on-goals` exits with code 3 on the first `goalsAt` (a crash), and
-`IDEIL_FAULT=worker-hang-hello` sleeps `IDEIL_FAULT_HANG_MS` (default 60 000) before it starts
-and says `hello` (a worker frozen, as by a macOS permission prompt).
+exit code 0. Two faults let the tests produce failures on demand, in the engine program's test
+build only (`ideil-engine-hooks`; the `fault` hook of `Ideil.Rt.TestHooks`, which the product
+does not read): `worker-exit-on-goals` exits with code 3 on the first `goalsAt` (a crash), and
+`worker-hang-hello` sleeps the `faultHangMs` hook's time (default 60 000 ms) before it starts and
+says `hello` (a worker frozen, as by a macOS permission prompt).
 
 ## Implementation notes
 
@@ -219,8 +221,8 @@ for the requests that are not `Engine` fields (`Req.autoBlueprint`). -/
 partial def serve (permit : Ideil.Rt.Permit .engine) (a : Args) (pid : Nat)
     (exit : UInt8 → IO Unit)
     (extra : Req → Option (IO Resp) := fun _ => none) : IO Unit := do
-  if (← IO.getEnv "IDEIL_FAULT") == some "worker-hang-hello" then
-    IO.sleep (((← IO.getEnv "IDEIL_FAULT_HANG_MS").bind String.toNat?).getD 60000).toUInt32
+  if (← Ideil.Rt.TestHooks.get .fault) == some "worker-hang-hello" then
+    IO.sleep (← Ideil.Rt.TestHooks.nat .faultHangMs 60000).toUInt32
   let eng ← Embedded.create permit a.goalTimeoutMs a.skipKernelTC (searchPath := a.searchPath)
     (dynlibs := a.dynlibs) (srcRoots := a.srcRoots) (options := a.leanOptions)
     (plugins := a.plugins)
@@ -233,7 +235,7 @@ partial def serve (permit : Ideil.Rt.Permit .engine) (a : Args) (pid : Nat)
     lastDiagMs := ← IO.mkRef 0
     exit
   }
-  let exitOnGoals := (← IO.getEnv "IDEIL_FAULT") == some "worker-exit-on-goals"
+  let exitOnGoals := (← Ideil.Rt.TestHooks.get .fault) == some "worker-exit-on-goals"
   o.lock.atomically (m := IO) (writeMsg o (.notify (.hello pid)))
   let _ ← IO.asTask (prio := .dedicated) do
     repeat
@@ -260,7 +262,7 @@ partial def serve (permit : Ideil.Rt.Permit .engine) (a : Args) (pid : Nat)
         exit 0
       | .goalsAt _ =>
         if exitOnGoals then
-          IO.eprintln "worker: IDEIL_FAULT=worker-exit-on-goals"
+          IO.eprintln "worker: the test fault worker-exit-on-goals"
           exit 3
         let _ ← IO.asTask (prio := .dedicated) do
           let r ← try query eng req catch e => pure (.error (toString e))
