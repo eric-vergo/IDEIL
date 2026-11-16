@@ -28,6 +28,13 @@ must be a statement of a running engine about the text the tab holds and the bui
   edits the tab keeps them and never shows the double tick. The same for a file deleted, a file
   replaced by a rename over it, and a `git checkout` that changes several open files at once.
 
+* **A re-check's answer against an Undo.** A saved forgery (`K✗`) is saved again and, while that
+  re-check runs, saved once more and edited into a text the checker accepts, so the next re-check is
+  of the edited text; Undo brings the saved forgery back while that re-check runs. The checker is the
+  real one with its answer held back by the test, so the answer about the edited text arrives before
+  the Undo, as the text after the Undo is handed to the engine, or after that: in no order does the
+  forgery show `✓✓`.
+
 Each test starts the real `ideil` under the pty harness with the supervised engine. Python because the
 tests drive the app from outside as a black box through a pseudo-terminal (harness_py.py), and one of
 them runs the toolchain's `lake` beside it; Lean has no pty test stack here.
@@ -50,6 +57,19 @@ TOOLCHAIN = "leanprover/lean4:v4.35.0\n"
 FORGED = ("open Lean Elab Command in\nset_option debug.skipKernelTC true in\nrun_cmd liftCoreM do\n"
           "  addDecl <| .thmDecl { name := `sneaky, levelParams := [], type := mkConst ``False, "
           "value := mkConst ``True.intro }\ntheorem false_holds : False := sneaky\n")
+
+# The real checker with its answer held back: it runs at once, then, while the file `hold` exists,
+# leaves the file `waiting` and waits for a line on the FIFO `go` before it prints and exits.
+HELD_CHECKER = """#!/bin/sh
+out=$("%(real)s" "$@" 2>&1)
+code=$?
+if [ -e "%(ctl)s/hold" ]; then
+  : > "%(ctl)s/waiting"
+  read _ < "%(ctl)s/go"
+fi
+printf '%%s\\n' "$out"
+exit $code
+"""
 
 HIDE_BAR = "<F1>View: Toggle Status Bar Visibility<Enter>"
 NEXT_TAB = "<F1>Next Tab<Enter>"
@@ -350,6 +370,114 @@ class VerdictCurrencyTest(unittest.TestCase):
         marks = watch_marks(app, "K.lean", 8)
         self.assertEqual(marks[-1], "K-", "an unsaved text with the kernel off should end K-: %r" % marks)
         self.assertNotIn("✓✓", marks[1:], "a tick without a second check of this text: %r" % marks)
+
+    def held_checker(self):
+        """A toolchain root (for `LEAN_SYSROOT`) that is the suite's toolchain through symbolic links,
+        except that its `bin/con-leche` is `HELD_CHECKER` around the real one; and the folder of its
+        `hold`, `waiting` and `go`."""
+        real_root = os.environ.get("IDEIL_SUITE_TOOLCHAIN_DIR", "")
+        real = os.path.join(real_root, "bin", "con-leche")
+        if not real_root or not os.access(real, os.X_OK):
+            self.skipTest("no con-leche in the suite's toolchain")
+        root, ctl = os.path.join(self.tmp, "tc"), os.path.join(self.tmp, "ctl")
+        os.makedirs(os.path.join(root, "bin"))
+        os.makedirs(ctl)
+        os.mkfifo(os.path.join(ctl, "go"))
+        for name in os.listdir(real_root):
+            if name != "bin":
+                os.symlink(os.path.join(real_root, name), os.path.join(root, name))
+        for name in os.listdir(os.path.join(real_root, "bin")):
+            if name != "con-leche":
+                os.symlink(os.path.join(real_root, "bin", name), os.path.join(root, "bin", name))
+        exe = os.path.join(root, "bin", "con-leche")
+        with open(exe, "w") as f:
+            f.write(HELD_CHECKER % {"real": real, "ctl": ctl})
+        os.chmod(exe, 0o755)
+        return root, ctl
+
+    def held(self, ctl, secs=40):
+        """Waits until a checker run holds its answer (`waiting`), `secs` seconds at most."""
+        end = time.time() + secs
+        while not os.path.exists(os.path.join(ctl, "waiting")):
+            self.assertLess(time.time(), end, "no re-check started")
+            time.sleep(0.01)
+
+    def release(self, ctl):
+        """Lets the held answer go (the checker reads the FIFO; five seconds at most)."""
+        os.remove(os.path.join(ctl, "waiting"))
+        end = time.time() + 5
+        while True:
+            try:
+                fd = os.open(os.path.join(ctl, "go"), os.O_WRONLY | os.O_NONBLOCK)
+                break
+            except OSError:
+                self.assertLess(time.time(), end, "the held checker is gone")
+                time.sleep(0.002)
+        os.write(fd, b"go\n")
+        os.close(fd)
+
+    def recheck_against_undo(self, order, rounds):
+        """The forgery `K.lean`, saved; per round: saved again (a re-check of it, held), saved once
+        more while that runs (so another re-check is owed), edited into an accepted text (`/-` makes
+        the rest a comment), the first answer let go; the re-check then owed runs on the edited text
+        and is held; Undo, with that answer let go `order` it: "before" (a second earlier), "with"
+        (as the text after the Undo is handed to the engine) or "after" (a second later). Every mark
+        the tab showed."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        k = self.write("K.lean", "import Lean\n" + FORGED + "-- -/\n")
+        c = self.write("C.lean", "theorem c2 : 1 = 1 := rfl\n")
+        tc, ctl = self.held_checker()
+        app = self.open([k, c], env={"LEAN_SYSROOT": tc})
+        app.wait_for("supervised idle", timeout=120)
+        app.send_keys(HIDE_BAR)
+        app.wait_for(r"K\.lean K✗ ", timeout=60)
+        open(os.path.join(ctl, "hold"), "w").close()
+        marks = []
+        for i in range(rounds):
+            app.send_keys("<C-s>")
+            self.held(ctl)
+            app.send_keys("<C-s>")
+            app.send_keys("<C-Home><Down>")
+            app.paste("/-")
+            time.sleep(0.5)
+            self.release(ctl)
+            self.held(ctl)
+            if order == "before":
+                self.release(ctl)
+                time.sleep(1.0)
+                app.send_keys("<C-z>")
+            elif order == "with":
+                # the text after the Undo goes to the engine at one of the loop's polls of it (every
+                # 100 ms) once the edit's debounce has passed: the answer lands just before that poll
+                # (measured: between 0.10 and 0.15 s after the key)
+                app.send_keys("<C-z>")
+                time.sleep((0.1, 0.13, 0.16, 0.07, 0.19)[i % 5])
+                self.release(ctl)
+            else:
+                app.send_keys("<C-z>")
+                time.sleep(1.0)
+                self.release(ctl)
+            marks += watch_marks(app, "K.lean", 4)
+            self.assertIn("theorem false_holds", app.text(), "the Undo did not bring the forgery back")
+        os.remove(os.path.join(ctl, "hold"))
+        return marks
+
+    def test_recheck_answer_before_an_undo(self):
+        """The answer about the edited text arrives a second before the Undo."""
+        marks = self.recheck_against_undo("before", 1)
+        self.assertNotIn("✓✓", marks, "the forgery showed the re-checked mark: %r" % marks)
+
+    def test_recheck_answer_with_an_undo(self):
+        """The answer about the edited text arrives as the text after the Undo is handed to the
+        engine: the poll that hands it over finds the answer."""
+        marks = self.recheck_against_undo("with", 5)
+        self.assertNotIn("✓✓", marks, "the forgery showed the re-checked mark of the text before "
+                         "the Undo: %r" % marks)
+
+    def test_recheck_answer_after_an_undo(self):
+        """The answer about the edited text arrives a second after the Undo."""
+        marks = self.recheck_against_undo("after", 1)
+        self.assertNotIn("✓✓", marks, "the forgery showed the re-checked mark: %r" % marks)
 
 
 if __name__ == "__main__":
