@@ -219,6 +219,9 @@ inductive AppMsg where
   /-- `AppJob.codeSite root`: another running generation of the project holds its generation lock
   (`who` names it); this one did not start (`Ideil.Project.CodeSite.withGenerationLock`). -/
   | codeSiteBusy (root : System.FilePath) (who : String)
+  /-- `AppJob.codeSite root`: a line the generator printed about its kernel replay while it runs
+  (`Project.SiteGenerator.replayPrefix`: its start, a module, its end). -/
+  | codeSiteProgress (root : System.FilePath) (line : String)
   -- the theme designer's preview (`Ideil/UI/ThemePreview/Kick.lean`)
   /-- `AppJob.themeOwner`: the owner column of the visible scene `scene`, made for owner key
   `ownerKey`, with the real frame's shape digest `shape` (merged only into a map of that shape). -/

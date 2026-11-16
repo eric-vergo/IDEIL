@@ -22,7 +22,9 @@ Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`; one unit, `SiteGenerat
    path, a folder named `dot` skipped, none on a path without one.
 3. **The build message's clause** (`layoutNote`, `Output`): Graphviz, the page, the page after
    the generator's warning; the output keeps its last 20 lines and the warning.
-4. **The run** (`CodeSite.runGenerator`, a stand-in generator script): the launcher's arguments
+4. **The run** (`CodeSite.runGenerator`, a stand-in generator script): the kernel replay's lines
+   as they come and its last one in the build message (`replayNote`); Build: Cancel ends the
+   generator and a process it started (its process group); the launcher's arguments
    come before `code-site`; the generator gets the `PATH` given, and the message's clause follows
    it: a `PATH` with a stand-in `dot` (Graphviz), one without (the page), and one whose `dot` the
    generator cannot run (the page, after its warning); the app's generator gets the bundle's math
@@ -129,6 +131,12 @@ private def graphviz (check : Check) : IO Unit := withTempDir fun tmp => do
   check "graphviz: no dot on the PATH" none'.isNone s!"{none'}"
   let out := (List.range 25).foldl (fun o i => o.push s!"line {i}") ({} : Output)
   let warned := out.push "Blueprint graph: no Graphviz `dot`; the page lays the graph out"
+  let replayed := (warned.push "Kernel replay: 1 of 3 modules to replay").push
+    "Kernel replay: rejected (A.B)"
+  check "replay: the last kernel replay line, and its clause in the build message"
+    (replayed.replay? == some "rejected (A.B)" && warned.replay?.isNone &&
+      replayNote replayed == "; kernel replay: rejected (A.B)" && replayNote warned == "")
+    s!"{replayed.replay?}"
   check "graphviz: the output keeps 20 lines and the generator's warning"
     (out.tail.size == 20 && out.tail[0]! == "line 5" && !out.pageLayout && warned.pageLayout) ""
   let d : System.FilePath := "/opt/homebrew/bin/dot"
@@ -210,6 +218,42 @@ private def runs (check : Check) : IO Unit := withTempDir fun tmp => do
   let lines := (← IO.FS.readFile log).splitOn "\n"
   check "run: another generator's environment has no font folder from IDEiL"
     (r.toOption.isSome && lines.contains "FONTS=") s!"{shown r} {lines}"
+  -- the kernel replay's lines: each one told as it comes, the last in the build message
+  put gen "#!/bin/sh\necho 'Kernel replay: 2 of 2 modules to replay' >&2\n\
+    echo 'Kernel replay: accepted, 2 modules' >&2\necho 'written'\n" (exec := true)
+  let seen ← IO.mkRef (#[] : Array String)
+  let r ← Ideil.Project.CodeSite.runGenerator (← LeanTests.Support.permit .blueprint)
+    g proj data (tmp / "out") (path? := some "/usr/bin:/bin")
+    (onLine := fun l => seen.modify (·.push l))
+  let seen ← seen.get
+  check "run: the kernel replay's lines as they come, and its outcome in the build message"
+    (shown r == "ok: the graph is laid out in the page (no Graphviz `dot` on the PATH); \
+        kernel replay: accepted, 2 modules" &&
+      seen.contains "Kernel replay: 2 of 2 modules to replay") s!"{shown r} {seen}"
+  -- Build: Cancel ends the generator and what it started (a stand-in for a checker process)
+  let pids := tmp / "pids.txt"
+  put gen s!"#!/bin/sh\nsleep 60 &\necho $! > '{pids}'\necho $$ >> '{pids}'\nwait\n"
+    (exec := true)
+  Ideil.Project.CodeSite.clearCancel proj
+  let start ← IO.monoMsNow
+  let run ← IO.asTask (Ideil.Project.CodeSite.runGenerator (← LeanTests.Support.permit .blueprint)
+    g proj data (tmp / "out") (path? := some "/usr/bin:/bin"))
+  let readPids : IO (List Nat) := do
+    return ((← (try IO.FS.readFile pids catch _ => pure "")).splitOn "\n").filterMap (·.toNat?)
+  for _ in [0:100] do
+    if (← readPids).length ≥ 2 then break
+    IO.sleep 50
+  let started ← readPids
+  Ideil.Project.CodeSite.cancel proj
+  let r ← IO.ofExcept (← IO.wait run)
+  let elapsed := (← IO.monoMsNow) - start
+  IO.sleep 200
+  let alive ← started.filterM fun pid => do
+    return (← (try some <$> Ideil.Rt.IO.sysKill pid.toUInt64 0 catch _ => pure none)).isSome
+  Ideil.Project.CodeSite.clearCancel proj
+  check "run: Build: Cancel ends the generator and the processes it started"
+    (shown r == s!"error: {Ideil.Project.CodeSite.cancelledText}" && started.length == 2 &&
+      alive.isEmpty && elapsed < 30000) s!"{shown r} {started} alive {alive}"
   put gen "#!/bin/sh\necho 'the last line' >&2\nexit 3\n" (exec := true)
   let r ← Ideil.Project.CodeSite.runGenerator (← LeanTests.Support.permit .blueprint)
     g proj data (tmp / "out") (path? := some "/usr/bin")

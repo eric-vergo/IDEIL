@@ -263,9 +263,35 @@ def generatorArgs (root data out : FilePath) (c : Comparison) : Array String :=
   | .notBuilt why => #["--challenge-not-built", why]
   | .off => #["--no-comparator"]
 
+/-- The projects whose running generation Build: Cancel stopped (`cancel`), by their roots. -/
+initialize cancelled : IO.Ref (Array String) ← IO.mkRef #[]
+
+/-- Stop the running generation of the project at `root`: its generator and the kernel replay's
+checker processes it started end within 100 ms (`runGenerator`); a generation still reading the
+project's data stops when its generator would start. -/
+def cancel (root : FilePath) : IO Unit := do
+  let key := (← AutoBlueprint.projectRoot root).toString
+  cancelled.modify fun a => if a.contains key then a else a.push key
+
+/-- Whether a generation of the project at `root` was cancelled since it started. -/
+def isCancelled (root : FilePath) : IO Bool := do
+  return (← cancelled.get).contains (← AutoBlueprint.projectRoot root).toString
+
+/-- Forget an earlier Cancel of the project at `root` (a new generation starts). -/
+def clearCancel (root : FilePath) : IO Unit := do
+  let key := (← AutoBlueprint.projectRoot root).toString
+  cancelled.modify (·.filter (· != key))
+
+/-- The error text of a generation that Build: Cancel stopped. -/
+def cancelledText : String := "cancelled (Build: Cancel)"
+
 /-- Run `g`'s `code-site` for the data `data` of the project at `root` into `out`
-(`generatorArgs` with the comparison `comparison`): the build message's clause on the graph's layout
-(`SiteGenerator.layoutNote`), or the error text. A generator that does not know
+(`generatorArgs` with the comparison `comparison`): the build message's clauses on the graph's
+layout (`SiteGenerator.layoutNote`) and on the kernel replay (`SiteGenerator.replayNote`), or the
+error text. Each line the generator prints goes to `onLine` as it comes. The generator runs in a
+process group of its own (`SpawnArgs.ownGroup`), which also holds the kernel replay's checker
+processes: at the time limit, at Build: Cancel (`cancel`) and when IDEiL ends, the generator and
+everything it started end. A generator that does not know
 `--challenge-not-built` is run again with `--no-comparator`. `path?` replaces the `PATH` the
 generator gets (the tests; default IDEiL's own). The app's generator is told where the bundle's
 math fonts are (`SiteGenerator.mathFontsDir?`), so it typesets the statements' formulas while it
@@ -274,8 +300,10 @@ builds the site. The generator starts without the dynamic loader's `DYLD_` varia
 generator to run in the project. -/
 partial def runGenerator {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
     (g : SiteGenerator.Generator) (root data out : FilePath)
-    (path? : Option String := none) (comparison : Comparison := .compare) :
+    (path? : Option String := none) (comparison : Comparison := .compare)
+    (onLine : String → IO Unit := fun _ => pure ()) :
     IO (Except String String) := do
+  if ← isCancelled root then return .error cancelledText
   let exe := g.cmd
   let sysroot? ← sysrootOf? root
   let path ← match path? with | some p => pure p | none => pure ((← IO.getEnv "PATH").getD "")
@@ -290,16 +318,30 @@ partial def runGenerator {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
       (fonts?.map fun d => #[(SiteGenerator.mathFontsVar, some d.toString)]).getD #[] ++
       (← replayEnv (data.parent.getD out) (← timeoutMs)) ++
       (← Ideil.Engine.SharedRuntime.loaderEnv)
-    qos := .utility }
+    qos := .utility, ownGroup := true }
   let (some stdout, some stderr) := (child.stdout?, child.stderr?)
     | child.kill; return .error "the generator: missing pipe"
   let output ← IO.mkRef ({} : SiteGenerator.Output)
-  let o ← IO.asTask (prio := .dedicated) (SiteGenerator.drain stdout output)
-  let e ← IO.asTask (prio := .dedicated) (SiteGenerator.drain stderr output)
-  match ← AutoBlueprint.waitFor (← IO.asTask child.wait) (← timeoutMs) with
+  let o ← IO.asTask (prio := .dedicated) (SiteGenerator.drain stdout output onLine)
+  let e ← IO.asTask (prio := .dedicated) (SiteGenerator.drain stderr output onLine)
+  let waited ← IO.asTask child.wait
+  let deadline := (← IO.monoMsNow) + (← timeoutMs)
+  let mut ended : Option (Option UInt32) := none
+  while ended.isNone do
+    if ← IO.hasFinished waited then
+      ended := some (some (← IO.ofExcept waited.get))
+    else if ← isCancelled root then
+      killTree child.pid.toNat
+      discard <| IO.wait waited
+      return .error cancelledText
+    else if (← IO.monoMsNow) ≥ deadline then
+      ended := some none
+    else IO.sleep 100
+  match ended.getD none with
   | some 0 =>
     discard <| IO.wait o; discard <| IO.wait e
-    return .ok (SiteGenerator.layoutNote dot? (← output.get))
+    let out ← output.get
+    return .ok (SiteGenerator.layoutNote dot? out ++ SiteGenerator.replayNote out)
   | some c =>
     discard <| IO.wait o; discard <| IO.wait e
     let lines := (← output.get).tail
@@ -307,11 +349,11 @@ partial def runGenerator {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
       return .error s!"{exe} has no code-site command (verso-blueprint is too old)"
     if comparison matches .notBuilt _ &&
         lines.any (·.startsWith "unknown code-site option '--challenge-not-built'") then
-      return ← runGenerator permit g root data out path? .off
+      return ← runGenerator permit g root data out path? .off onLine
     let last := (lines.filter (!·.trimAscii.isEmpty)).back?.getD ""
     return .error s!"the generator exited with code {c}{if last.isEmpty then "" else ": " ++ last}"
   | none =>
-    child.kill
+    killTree child.pid.toNat
     return .error s!"the generator did not finish within {(← timeoutMs) / 1000} s"
 
 /-! ### The Comparator challenge
@@ -502,7 +544,8 @@ module docstring): trust first, then, holding the project's generation lock
 `cache?` the auto-blueprint's cache directory (the tests). -/
 def generate (root : FilePath) (force : Bool := false)
     (gen? : Option SiteGenerator.Generator := none) (cache? : Option FilePath := none)
-    (onBusy : Option Owner → IO Bool := fun _ => pure true) : IO Result := do
+    (onBusy : Option Owner → IO Bool := fun _ => pure true)
+    (onLine : String → IO Unit := fun _ => pure ()) : IO Result := do
   let root ← AutoBlueprint.projectRoot root
   -- the challenge's build runs the folder's lakefile: nothing before the trust check
   let some permit ← (try some <$> Ideil.Rt.Permit.ask .blueprint root catch _ => pure none)
@@ -542,7 +585,8 @@ where
         let what := s!"{m.toString (escape := false)}: {why}"
         (Comparison.notBuilt what, s!"; the headline was not compared ({what})")
       | _ => (.compare, "")
-    match ← runGenerator permit exe root data (folder / "site") (comparison := comparison) with
+    match ← runGenerator permit exe root data (folder / "site") (comparison := comparison)
+        (onLine := onLine) with
     | .error e => return { ok := false, counts := g.counts,
                            message := s!"Blueprint: generating the site failed: {e}" }
     | .ok layout =>

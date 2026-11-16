@@ -222,6 +222,10 @@ inductive AppJob where
   then the verso-blueprint generator; `force`: read every module again; refused in restricted
   mode; answer: `AppMsg.codeSiteDone`). -/
   | codeSite (root : System.FilePath) (force : Bool)
+  /-- Stop the running generation of the site of the project at `root` (Build: Cancel;
+  `Project.CodeSite.cancel`: the generator and its kernel replay end; answer: the generation's
+  `AppMsg.codeSiteDone`, which says it was cancelled). -/
+  | codeSiteCancel (root : System.FilePath)
   /-- Whether the project at `root` has a Verso blueprint, and whether its generated site exists
   and is up to date (`Project.CodeSite.check`: reads the build's hash files only; answer:
   `AppMsg.codeSiteChecked`). -/

@@ -430,6 +430,23 @@ private def reducer (check : Check) : IO Unit := do
       w4.codeSite.waiting?.isNone && !w5.codeSite.generating && w5.codeSite.waiting?.isNone &&
       (w5.message.splitOn "stopped waiting").length == 2 && !hasJob cw5 (· matches .codeSite ..) &&
       !hasJob cw6 (· matches .codeSite ..)) s!"{w2.message} {repr cw4} {w5.message}"
+  -- a running generation: the kernel replay's lines on the message line; Build: Cancel stops it
+  -- (a Build asked for meanwhile does not run), and its answer ends the generation
+  let (k1, _) := cmd shown .blueprintRebuildForce
+  let (k2, _) := evs k1 [.app (.codeSiteProgress "/w/proj"
+    "Kernel replay: accepted M (3 of 17)")]
+  let (kOther, _) := evs k1 [.app (.codeSiteProgress "/w/other" "Kernel replay: x")]
+  let (k3, _) := cmd k2 .blueprintBuild
+  let (k4, ck4) := cmd k3 .buildCancel
+  let (k5, ck5) := evs k4 [.app (.codeSiteDone "/w/proj" false false
+    "Blueprint: generating the site failed: cancelled (Build: Cancel)" none)]
+  let (kIdle, _) := evs shown [.app (.codeSiteProgress "/w/proj" "Kernel replay: x")]
+  check "codesite: the kernel replay on the message line while it runs; Build: Cancel stops it"
+    ((k2.message.splitOn "Kernel replay: accepted M (3 of 17)").length == 2 &&
+      kOther.message == k1.message && kIdle.message == shown.message &&
+      hasJob ck4 (· == .codeSiteCancel "/w/proj") && k4.codeSite.generating &&
+      !k4.codeSite.again && !hasJob ck5 (· matches .codeSite ..) && !k5.codeSite.generating &&
+      (k5.message.splitOn "cancelled").length == 2) s!"{k2.message} {repr ck4} {k5.message}"
   -- a file of the project saved while the site is shown: a non-Lean one asks for a check once the
   -- saves settle (a TeX statement), a Lean one does not (it counts once built)
   let docAt (p : System.FilePath) : State :=

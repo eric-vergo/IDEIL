@@ -13,7 +13,9 @@ A project without a Verso blueprint gets a blueprint site generated from its com
 too; the in-process server then serves the generated site until the blueprint is opened again),
 generating it first when there is none; **Blueprint: Build** generates it again from the modules
 whose build changed, **Blueprint: Rebuild (force)** from every module; **Reveal in Blueprint**
-finds the declaration's node in it. The handler comes before `RunWebJump.handle`, and it takes
+finds the declaration's node in it. While the site is generated the message line says what the
+generator's kernel replay is doing (`AppMsg.codeSiteProgress`), and **Build: Cancel** stops the
+generation with its replay (`AppJob.codeSiteCancel`). The handler comes before `RunWebJump.handle`, and it takes
 these commands only when the workspace has no Verso blueprint: no blueprint was detected, or the
 shell answered that the detected one is not a Verso blueprint (`AppJob.codeSiteCheck`, sent once
 per root while no site of the detected blueprint exists). A LaTeX blueprint (leanblueprint's
@@ -209,6 +211,21 @@ def codeSiteStopWaiting (s : State) : State × Array Cmd :=
       "Blueprint: stopped waiting for the other generation; this site was not generated",
     #[.redraw])
 
+/-- Build: Cancel while the site is generated: the generation is stopped (`AppJob.codeSiteCancel`:
+the generator and its kernel replay end) and its answer says so; a Build or Rebuild (force) asked
+for while it ran does not run. -/
+def codeSiteCancelRunning (s : State) : State × Array Cmd :=
+  ((s.withCode { s.codeView with again := false, againForce := false }).withMessage
+      "Blueprint: cancelling the generation of the site…",
+    #[.io (.codeSiteCancel s.codeRoot), .redraw])
+
+/-- `AppMsg.codeSiteProgress`: while the site is generated, the message line says what the
+generator's kernel replay is doing (its start, each module, its end). -/
+def codeSiteProgressMsg (s : State) (root : System.FilePath) (line : String) :
+    State × Array Cmd :=
+  if root.toString != s.codeRoot.toString || !s.codeView.generating then (s, #[]) else
+  (s.withMessage s!"Blueprint: generating the site from the compiled code; {line}", #[.redraw])
+
 /-- `AppMsg.codeSiteDone`. -/
 def codeSiteDoneMsg (s : State) (root : System.FilePath) (ok refused : Bool) (message : String)
     (dir? : Option System.FilePath) : State × Array Cmd :=
@@ -345,6 +362,9 @@ and Reveal on a project without a Verso blueprint; `none` otherwise (the Verso b
 handlers take them). -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   if c == .buildCancel && s.codeView.waiting?.isSome then some s.codeSiteStopWaiting else
+  -- a running generation is cancelled unless a Lake build runs, which Build: Cancel stops first
+  if c == .buildCancel && s.codeView.generating && !s.build.data.running then
+    some s.codeSiteCancelRunning else
   if c == .blueprintCodeSite then
     some <| if s.tree.root.toString.isEmpty then
         s.say "The generated blueprint needs an open folder"

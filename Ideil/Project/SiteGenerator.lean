@@ -180,27 +180,45 @@ def dotOnPath? (path : String) : IO (Option FilePath) := do
 /-- The warning the generator prints when it leaves the layout to the page. -/
 def pageLayoutWarning : String := "Blueprint graph: no Graphviz"
 
-/-- What the generator printed: the last lines, and whether it said it left the graph's layout
-to the page (`pageLayoutWarning`). -/
+/-- What the generator prints before each line about its kernel replay (the replay's start, each
+module, its end). -/
+def replayPrefix : String := "Kernel replay: "
+
+/-- What the generator printed: the last lines, whether it said it left the graph's layout to the
+page (`pageLayoutWarning`), and its last line about the kernel replay (`replayPrefix`). -/
 structure Output where
   /-- The last 20 lines. -/
   tail : Array String := #[]
   /-- A line said the page lays the graph out. -/
   pageLayout : Bool := false
+  /-- The last line about the kernel replay, without `replayPrefix`. -/
+  replay? : Option String := none
   deriving Inhabited, Repr
 
 /-- `o` after the line `l`. -/
 def Output.push (o : Output) (l : String) : Output :=
   { tail := (if o.tail.size ≥ 20 then o.tail.extract 1 o.tail.size else o.tail).push l
-    pageLayout := o.pageLayout || l.startsWith pageLayoutWarning }
+    pageLayout := o.pageLayout || l.startsWith pageLayoutWarning
+    replay? := if l.startsWith replayPrefix then some (l.drop replayPrefix.length).copy
+      else o.replay? }
 
-/-- Reads `fd` to its end into `out`, then closes it. -/
-def drain (fd : Fd) (out : IO.Ref Output) : IO Unit := do
+/-- Reads `fd` to its end into `out`, then closes it; `onLine` is told each line as it comes. -/
+def drain (fd : Fd) (out : IO.Ref Output) (onLine : String → IO Unit := fun _ => pure ()) :
+    IO Unit := do
   let rd ← LineReader.new fd
   repeat
     let some l ← rd.next | break
     out.modify (·.push l)
+    onLine l
   fd.close
+
+/-- The build message's clause on the kernel replay: what the generator's last line about it said
+(`Output.replay?`), or nothing when it printed none (a generator without the replay, or one that
+was switched off before it printed anything). -/
+def replayNote (out : Output) : String :=
+  match out.replay? with
+  | some r => s!"; kernel replay: {r}"
+  | none => ""
 
 /-- The build message's clause on the graph's layout: laid out with `dot` (`dot?`, found on the
 generator's `PATH`) while the site was built, or left to the page (no `dot`, or the generator

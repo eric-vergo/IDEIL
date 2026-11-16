@@ -125,7 +125,7 @@ def AppJob.effect : AppJob → Effect
   | .lexAhead .. => .inProcess
   | .findSearch .. | .findCancel | .releaseSymbols .. => .inProcess
   | .outlineMerge .. => .inProcess
-  | .codeSiteCheck .. => .inProcess
+  | .codeSiteCheck .. | .codeSiteCancel .. => .inProcess
   -- a VS Code colour theme read or written: data only, nothing in it is run
   | .importTheme .. | .exportTheme .. => .inProcess
   | .symbolAt .. => .inProcess
