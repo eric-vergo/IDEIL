@@ -38,17 +38,17 @@ again.
 | File | What it holds |
 |---|---|
 | `VOCABULARY.md` | the seven kinds of check, "which build", and which exist on each engine route |
-| `MARKS.md` | every mark and wording in the editor: the exact state condition and the code that decides it; what is not detected; two open contradictions (O-1, O-2) |
+| `MARKS.md` | every mark and wording in the editor: the exact state condition and the code that decides it; what is not detected |
 | `SITES.md` | the generated site: headline, counts, node marks, numbering, informal statements, claims and attestations; before and after; the headline against `lake comparator` |
 | `FIGURES.md` | what a PILean figure's theorem does and does not establish |
-| `HISTORY.md` | what the earlier passes found, how it was shown, what changed, how it is tested; the open finding J |
+| `HISTORY.md` | what the earlier passes found, how it was shown, what changed, how it is tested (J, J2 and J3 were found by this packet) |
 | `MATRIX.md` | the test matrix of site states and editor states, with the expected sentences and a screenshot per row |
 | `OPEN-CHOICES.md` | wording and design choices the owner has not confirmed, with the case for each side |
 | `QUESTIONS.md` | questions for you |
 | `shots/` | the screenshots `MATRIX.md` refers to |
 
 Code references are `path` plus a function name; `fork:` paths are in the owner's verso-blueprint fork at the
-revision IDEiL pins (`10e889c1`, `generator/lake-manifest.json`), `pilean:` paths in PILean
+revision IDEiL pins (`b2399ad3`, `generator/lake-manifest.json`), `pilean:` paths in PILean
 (`github.com/eric-vergo/PILean`, `main`). The design records behind the packet are in `docs/decisions/` (the
 file names carry internal ids; the content is self-contained).
 
@@ -81,7 +81,8 @@ bash tests/gui/t1b.sh /tmp/out hostile trust               # the hostile project
 never take focus (`docs/QA-GUI.md`). The flows that touch this packet: `trust`, `hostile` (workspace trust and
 the hostile project of `tests/gui/hostile-project.sh`), `codesite` (a site generated from a project's build,
 needs built test projects), `stats` and `nodeview` (the Project Stats page and the graph's node view), `policy`,
-`staticmath`, `scaffold` (Create from Code), `fileicons`. Single step scripts run with `bash
+`staticmath`, `scaffold` (Create from Code), `fileicons`, and `replay` (the kernel replay's four states on sites
+generated from `tests/fixtures/replay-states`: accepted, a forged proof rejected, no checker, no time). Single step scripts run with `bash
 scripts/gui-drive.sh <script> [files…]`; the step language is in `IdeilGui/Script.lean` and `docs/QA-GUI.md`.
 
 **The example project** (matrix rows M6, M7). It is a port of one problem of OpenAI's public release of
@@ -129,9 +130,9 @@ Stated as plainly as the rest. Each is also marked where it matters in the other
    `MATRIX.md` were made in headless Chromium against built sites instead.
 7. **Who found what** is recorded only as far as the repository records it; the independent review's own
    report is not in the repository (`HISTORY.md` says where its findings are).
-8. **Two displays contradict the documents** and are not fixed: the dim tick's hover (`MARKS.md` O-1,
-   `HISTORY.md` J) and the kernel-off wording (`MARKS.md` O-2, `HISTORY.md` J2). And one display says more than
-   is true by design choice: the headline's "Lean statement proved" for a proof no kernel replayed
-   (`MATRIX.md` row M10, `OPEN-CHOICES.md` item 1).
+8. **Three defects the first version of this packet reported are fixed** and described as they are now: the dim
+   tick's hover (`HISTORY.md` J), the kernel-off wording (J2) and the headline's "Lean statement proved" for a
+   proof no kernel replayed (J3; `MATRIX.md` rows M10 and M11). What is left of the third: a site's green graph
+   fills, progress bars and "Lean complete" counts do not follow the kernel replay (`OPEN-CHOICES.md` item 2).
 9. Not attempted: a project on another toolchain with a rebuilt import (Q10), a rebuild that keeps modification
    time and size (Q8), two editor groups on one file (Q1).

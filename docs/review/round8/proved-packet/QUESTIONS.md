@@ -16,7 +16,7 @@ save landing between the export and the verdict; the same file open in both edit
 same bytes; undo back to the saved text; Restart Engine while a re-check runs; a hidden tab returning to its
 kept engine (`restoreDoc`).
 
-**Q2.** Find a sequence after which a tab shows any positive mark (even the dim `✓`) while the engine's last
+**Q2.** Find a sequence after which a tab shows any positive mark (the double tick, or the dash that says only "no errors or warnings reported") while the engine's last
 stated finish was of a different text, or while its worker is dead. The supervised engine keeps
 `State.finished` only when the worker's push names the version this side *last gave it*
 (`Ideil/Engine/Supervised.lean` `handleMsg`): is `current` always updated before the mutation is sent, and is a
@@ -37,9 +37,10 @@ What would `leanchecker --fresh` say on the same module?
 buffer is not dirty, `Ideil/UI/View/StatusBar.lean` `checkShown`) and the tab's mark (data with its
 generation) disagree. Does either then say more than is true?
 
-**Q6.** The dim `✓`'s hover says "accepted by Lean's kernel while it was elaborated" (`HISTORY.md` J). Write a
-wording that is true in every state that produces `TabCheck.elaborated` on every engine route (`VOCABULARY.md`,
-the route table), including a buffer that uses `debug.skipKernelTC`. Is there one short enough for a hover?
+**Q6.** The state without a second checker now says "Lean's elaborator reported no errors or warnings for this
+text; not checked by a second checker: WHY" and is drawn as a dash (`HISTORY.md` J). Is that true in every state
+that produces `TabCheck.elaborated` on every engine route (`VOCABULARY.md`, the route table), including a buffer
+that uses `debug.skipKernelTC`? Does the dash read as neutral to you, or as "nothing happened"?
 
 **Q7.** With `IDEIL_KERNEL=lean4lean` a passed replay of this generation also gives `✓✓` (`TabCheck.lean`
 `kernelOf`). The replay runs in the engine's process and does not cover imported constants, while the re-check
@@ -55,7 +56,7 @@ at the clock's resolution?
 its old mark after an import it uses was rebuilt in a terminal? Is that bound stated or tested anywhere?
 
 **Q10.** On the external engine (a project on 4.34.1, plain `lean --server`), rebuild an import in a terminal.
-How long does the tab keep the dim `✓`, and does anything on screen tell the user that imports are not watched
+How long does the tab keep its dash (`–`), and does anything on screen tell the user that imports are not watched
 on this route?
 
 ## The trust gate
@@ -78,7 +79,12 @@ default value, anonymous-constructor or structure-instance syntax against the pr
 ## The generated site
 
 **Q14.** Build a project whose site says "Lean statement proved" where `lake comparator` would reject it, other
-than by the kernel-off forgery of `MATRIX.md` row M10. Starting points in `fork:src/VersoBlueprint/Stats/Comparator.lean`:
+than by the kernel-off forgery of `MATRIX.md` row M10, which the site's kernel replay now rejects. The replay
+is `leanchecker` on the project's own compiled modules: it does not replay the modules outside the project, it
+reads the `.olean` files the project's build wrote, and an accepted module is recorded and not replayed again
+while its compiled file, its imports in the project and the checker stay the same (`SITES.md`, "The kernel
+replay"). Can you get "proved" past it: through a dependency, through the record, through a module the replay
+does not cover, through a declaration in the file that generates the site? Other starting points in `fork:src/VersoBlueprint/Stats/Comparator.lean`:
 a compiled challenge older than its source with an edit inside a statement (`matchesSource` compares only name
 ranges); a challenge import compiled against another version of a module; `definition_names` holes; private
 names; `env.header.isModule` choosing `exported` over `complete`; a solution whose module is in the import

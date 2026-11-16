@@ -172,6 +172,24 @@ class VerdictCurrencyTest(unittest.TestCase):
         self.assertNotIn("✓✓", marks, "the re-checked mark without a re-check: %r" % marks)
         self.assertEqual(marks[-1], "–", "the file should end elaborated-only, a dash: %r" % marks)
 
+    def test_kernel_off_marks_follow_what_was_checked(self):
+        """With Lean's own kernel switched off the tab and the gutter tell one story: the saved
+        file the re-check accepted has the double tick on its tab as beside its theorem; an
+        unsaved edit, which no second checker has seen, is `K-` and no line keeps a tick."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        k = self.write("K.lean", "theorem k1 : 1 = 1 := rfl\n")
+        c = self.write("C.lean", "theorem c2 : 1 = 1 := rfl\n")
+        app = self.open([k, c], env={"IDEIL_KERNEL": "skip"})
+        app.wait_for("kernel: NONE", timeout=120)
+        app.send_keys(HIDE_BAR)
+        app.wait_for(r"K\.lean ✓✓ ", timeout=60)
+        app.pump()
+        self.assertRegex(app.text(), r"(?m)^✓✓ +1  theorem k1", "the gutter has no double tick")
+        app.paste("\n")
+        marks = watch_marks(app, "K.lean", 8)
+        self.assertEqual(marks[-1], "K-", "an unsaved text with the kernel off should end K-: %r" % marks)
+        self.assertNotIn("✓✓", marks[1:], "a tick without a second check of this text: %r" % marks)
+
 
 if __name__ == "__main__":
     unittest.main()

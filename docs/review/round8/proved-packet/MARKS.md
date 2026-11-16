@@ -55,16 +55,16 @@ hover text (`TabCheck.describe`).
 | T2 | (count only) / (count only) | error / warning | **nothing has been reported for this document yet**: its diagnostics name errors (`⊗N`) or warnings (`⚠N`); otherwise no mark at all | as T8, T10 |
 | T3 | `⊘` / shield | warning | the engine item is `restricted`: the folder is not trusted | "Restricted mode: not checked until the folder is trusted" |
 | T4 | `✗` / circle-slash | error | the engine item is `stopped` | "Not checked: its engine stopped (Lean: Restart Engine)" |
-| T5 | `?` / history | dim | the engine item is `unconfirmed why` | "Not confirmed any more: WHY (it is checked again when its tab is shown)"; WHY is one of "P.A was rebuilt since this file was checked", "the project was built since this file was checked", "its engine has not reported a finished check", "no engine is kept for it while its tab is hidden" |
+| T5 | `?` / question | dim | the engine item is `unconfirmed why` | "Not confirmed any more: WHY (it is checked again when its tab is shown)"; WHY is one of "P.A was rebuilt since this file was checked", "the project was built since this file was checked", "its engine has not reported a finished check", "no engine is kept for it while its tab is hidden" |
 | T6 | `⟳` / sync | dim | the engine item is `busy`; or `ready` with a progress line still set; or `ready` for another generation **on the active tab** | "Checking… (line N)" or "Checking…" |
-| T7 | `?` / history | dim | `ready` for another generation on a tab that is **not** active (its text changed while hidden: Replace in Files, a reload) | "Changed since its last check: not checked yet (it is checked when its tab is shown)" |
+| T7 | `Δ` / diff-modified | dim | `ready` for another generation on a tab that is **not** active (its text changed while hidden: Replace in Files, a reload) | "Changed since its last check: not checked yet (it is checked when its tab is shown)" |
 | T8 | `⊗N` / the count, name in the error colour | error | `ready` for this generation and N > 0 errors | "N errors, M warnings" |
 | T9 | `K✗` / error | error | `ready` for this generation, no errors, and a kernel rejected it: the lean4lean replay rejected declarations of this generation, or the re-check rejected the file (also one of an earlier generation, said so), or a declaration's kernel verdict is `failed` | "Rejected by the kernel: lean4lean rejected N declarations" / "… the verified re-check: REASON" (+ " (of an earlier version; it runs again on save)") / "… N declarations failed" |
 | T10 | `⚠N` / the count | warning | `ready`, no errors, no rejection, N > 0 warnings (a `sorry` is a warning) | "No errors, N warnings" |
-| T11 | `K⟳` / clock | dim | `ready`, clean, and a replay or re-check of this text is still to come (a replay verdict of another generation counts as still to come) | "No errors or warnings; the kernel's check is still running" |
-| T12 | `K-` / unverified | warning | `ready`, clean, and the kernel check is switched off (`IDEIL_KERNEL=skip`), or the re-check declined or ended without a verdict | "No errors or warnings, but not checked by the kernel: the kernel check is switched off" / "… the verified re-check declined: REASON" / "… ended without a verdict: REASON" |
-| T13 | `✓✓` / check-all | **success** | `ready` for this generation, no errors, no warnings, nothing pending or declined, the buffer **saved**, and either the re-check's verdict for **this generation** is `accepted`, or the lean4lean replay's verdict for this generation passed (`kernelOf`: `accepted?`) | "No errors or warnings; this saved version was re-checked by a second checker (the re-check on save), which accepted it" (or "(the lean4lean replay)") |
-| T14 | `✓` / check | **dim, never the success colour** | as T13 but without that acceptance, with the kernel route `inline` (`cpp`, also the external engine's) or a passed replay: unsaved, re-check off, no checker on this route, not run yet, the text changed since | "No errors or warnings; accepted by Lean's kernel while it was elaborated, not re-checked by a second checker: WHY"; WHY is "it has unsaved changes (the re-check runs on save)", "the re-check is switched off", "no second checker on this route (TOOLCHAIN)", "not re-checked yet (the re-check runs on save)", "the text changed since the re-check (it runs again on save)" |
+| T11 | `K⟳` / clock | dim | `ready`, clean, and a replay or re-check of this text is still to come (a replay verdict of another generation counts as still to come) | "No errors or warnings; the second check is still running" |
+| T12 | `K-` / unverified | warning | `ready`, clean, and either Lean's own kernel is switched off (`IDEIL_KERNEL=skip`) **and the re-check has not accepted this saved text**, or the re-check declined or ended without a verdict | "No errors or warnings from Lean's elaborator, but not checked by any kernel: Lean's own kernel is switched off (kernel: NONE), and no second checker has checked this text: WHY" / "… the verified re-check declined: REASON" / "… ended without a verdict: REASON" |
+| T13 | `✓✓` / check-all (**the only tick**) | **success** | `ready` for this generation, no errors, no warnings, nothing pending or declined, the buffer **saved**, and either the re-check's verdict for **this generation** is `accepted`, or the lean4lean replay's verdict for this generation passed (`kernelOf`: `accepted?`). Also with Lean's own kernel switched off: the mark follows what was checked | "No errors or warnings; this saved version was re-checked by a second checker (the re-check on save), which accepted it" (or "(the lean4lean replay), which accepted it"); with the kernel off it goes on "; Lean's own kernel was switched off while it was elaborated (kernel: NONE)" |
+| T14 | `–` / dash (**a dash, not a tick**) | **dim, never the success colour** | as T13 but without that acceptance, on a route where Lean's own kernel runs inline (`cpp`, also the external engine's) or after a passed replay: unsaved, re-check off, no checker on this route, not run yet, the text changed since | "Lean's elaborator reported no errors or warnings for this text; not checked by a second checker: WHY"; WHY is "it has unsaved changes (the re-check runs on save)", "the re-check is switched off", "no second checker on this route (TOOLCHAIN)", "not re-checked yet (the re-check runs on save)", "the text changed since the re-check (it runs again on save)". No word of it says kernel, accepted, verified or proved |
 | T15 | (none) | | `ready`, clean, but the kernel item was never reported (`KernelRun.unknown`): nothing is known, so nothing is shown | |
 
 The hover also lists the engine, kernel and check items and the engine's workers with their memory
@@ -76,10 +76,10 @@ another generation, another document, the bridge's restore), `LeanTests/VerdictO
 below, against ground truth), `LeanTests/StatusBarHidden.lean`, `LeanTests/CheckedWords.lean`,
 `tests/pty/test_verdict_currency.py` (four end-to-end cases in the terminal UI).
 
-**The property the tests aim at** (`LeanTests/VerdictOracle.lean` module docstring): a positive mark on a tab
-implies that a running engine finished exactly the text the tab holds, against the inputs that are current,
-and found it clean; the double tick implies also that the independent check accepted exactly that text and
-those inputs, and that the buffer is saved. The oracle runs the real application loop and the real bridge,
+**The property the tests aim at** (`LeanTests/VerdictOracle.lean` module docstring): the dash and the double tick
+on a tab each imply that a running engine finished exactly the text the tab holds, against the inputs that are
+current, and found it clean; the double tick implies also that the independent check accepted exactly that text
+and those inputs, and that the buffer is saved. The oracle runs the real application loop and the real bridge,
 with **stand-in engines** that keep the ground truth; it does not exercise the real engines' production of
 "finished" (the end-to-end pty tests do, for the supervised engine).
 
@@ -98,9 +98,8 @@ the re-check **of the current operation epoch only** (`Ideil/UI/EngineBridge/Ker
 | `!` / warning | warning | a warning inside it | "warning" |
 | `⟳` / sync | dim | not elaborated yet | "elaborating" |
 | (none) | | the re-check rejected the file without naming one of this declaration's constants: no positive mark on any declaration of that file | "…, not accepted: the re-check rejected this file" |
-| `✓✓` / check-all | success | Lean's silent "goals accomplished" message inside it **and** a second checker accepted it in this epoch (its command replayed, or the re-check accepted the file and it has constants) | "goals accomplished, accepted by a second checker" |
-| `✓` / check | **dim** | "goals accomplished", no second checker's acceptance | "goals accomplished" |
-| `✓` / check | success | no message at all (a definition, typically) and a second checker accepted it | "ok, accepted by a second checker" |
+| `✓✓` / check-all, or check where the column is narrow | success | a second checker accepted it in this epoch (its command replayed, or the re-check accepted the file and it has constants): a theorem with Lean's silent "goals accomplished" message, or a definition without any message | "no errors reported by Lean's elaborator, accepted by a second checker" / "no errors reported, accepted by a second checker" |
+| `–` / dash | **dim** | "goals accomplished", no second checker's acceptance | "no errors reported by Lean's elaborator; not checked by a second checker" |
 | (none) | | no message and no second checker | |
 
 Further rules: a declaration whose lines no longer match the lines the statuses were computed for has no mark
@@ -108,10 +107,10 @@ Further rules: a declaration whose lines no longer match the lines the statuses 
 (`EditorDoc.declFresh`). On the external engine there are no gutter marks (the manual's engine table,
 `manual/Manual/Guide/Lean.lean` "Engines and Toolchains").
 
-**Two marks share a shape in the GUI gutter.** The dim `✓` (elaborated only) and the success-coloured `✓` (a
-definition accepted by a second checker) are the same codicon `check`; so is a `✓✓` declaration when the line
-number column is too narrow for the double tick (`PxGutter.lean`: `if g == "✓✓" && numW ≥ … then "check-all"
-else "check"`). Only the colour tells them apart there.
+**Shapes in the GUI gutter.** A tick, single (`check`) where the line-number column is narrow and double
+(`check-all`) where it has room (`PxGutter.lean`), always means "accepted by a second checker" and is always in
+the success colour; the state without a second checker is the codicon `dash`. The two states differ by shape at
+every width.
 
 ## Status bar items (when the bar is shown)
 
@@ -127,7 +126,7 @@ else "check"`). Only the colour tells them apart there.
 
 The bar's check item is the label text; the tab reads the same facts as data with their generation. They
 can differ: the bar's `check: … ✓` label stays while the buffer is not dirty, also when the text's generation
-moved (an undo back to the saved text, for example), where the tab shows the dim `✓` "the text changed since
+moved (an undo back to the saved text, for example), where the tab shows the dash `–` "the text changed since
 the re-check". Not seen to mislead in this packet's runs; listed as a question (`QUESTIONS.md` Q5).
 
 ## Other displays
@@ -152,13 +151,14 @@ the re-check". Not seen to mislead in this packet's runs; listed as a question (
 Stated as plainly as the positives. Each is either a decision (on purpose) or a limit; none is hidden in the
 product's own documents, but some are only in code comments or decision files, as marked.
 
-1. **The dim tick claims more than IDEiL knows (open, see below O-1).** A buffer with a theorem whose proof
-   uses a constant added with the kernel switched off (`set_option debug.skipKernelTC true` with
-   `Lean.addDecl`, the text `FORGED` of `tests/pty/test_verdict_currency.py`) shows the dim `✓` while unsaved,
-   and the dim `✓` saved when the re-check is switched off (`IDEIL_CHECKER=off`), and always on the external
-   engine (no second checker there). The gutter shows the dim `✓` beside the false theorem. Saved with the
-   re-check on, the tab shows `K✗` and no line keeps a tick (`test_unsaved_forgery_gets_the_weaker_mark`,
-   `test_checker_off_never_gets_the_stronger_mark`; the reviewer's logs `docs/qa/round8/passes/fx-v/after/`).
+1. **A forged declaration is not detected until the file is saved.** A buffer with a theorem whose proof uses a
+   constant added with the kernel switched off (`set_option debug.skipKernelTC true` with `Lean.addDecl`, the
+   text `FORGED` of `tests/pty/test_verdict_currency.py`) shows the dash while unsaved, the dash when saved with
+   the re-check switched off (`IDEIL_CHECKER=off`), and always the dash on the external engine (no second
+   checker there). The gutter shows the dash beside the false theorem. The dash claims only that the elaborator
+   reported no errors or warnings, which is true of that buffer. Saved with the re-check on, the tab shows `K✗`
+   and no line keeps a mark (`test_unsaved_forgery_gets_the_weaker_mark`,
+   `test_checker_off_never_gets_the_stronger_mark`).
 2. **An imported source edited but not rebuilt** changes no mark: Lean itself would still import the old
    `.olean`, so the mark keeps saying what Lean would say; it changes once the import is built (on purpose:
    `docs/decisions/WP8-FX-V-verdicts-and-permits.md` §1; the module docstring of `TabCheck.lean`).
@@ -171,34 +171,25 @@ product's own documents, but some are only in code comments or decision files, a
    change under a running IDEiL; it is not listed.
 5. **Builds outside IDEiL on the external route.** A project on another toolchain (plain `lean --server`,
    lean-beam) does not list its imports; its documents are checked again when a build IDEiL started ends,
-   and a build made in a terminal is not noticed there. On that route the strongest mark is the dim `✓`.
+   and a build made in a terminal is not noticed there. On that route the strongest mark is the dash `–`.
 6. **The re-check is of the saved file and of what the file uses.** Imported declarations the file does not
    use are not checked; the export is made in the engine's process, which runs the project's metaprograms
    (`VOCABULARY.md` §3).
 7. **Lean's kernel route is a route, not a per-declaration verdict.** `kernel: cpp` is shown for a file that
-   switches the kernel off for one declaration; only the re-check notices (item 1).
+   switches the kernel off for one declaration; only the re-check notices (item 1). No mark or hover words the
+   route as a verdict.
 8. **The Sorry Tracker is a text search**; the Comparator audit compares **printed** types and no definition
    bodies; "matches its manifest" is the image shipper's own manifest.
 9. **The oracle uses stand-in engines** (above): the property is tested end to end only for the four pty
    cases and the reducer tests.
 
-## Open: a display that contradicts the documents
+## Closed since the first version of this packet
 
-**O-1. The dim tick's hover says "accepted by Lean's kernel while it was elaborated".** The decision that
-defines the state says the opposite: "Lean's inline kernel is what `set_option debug.skipKernelTC` in a file
-turns off, so `elaborated` claims no kernel verdict" (`docs/decisions/WP8-FX-V-verdicts-and-permits.md`, "The
-two positive marks"; the same sentence in the module docstring of `Ideil/UI/State/TabCheck.lean`). The hover
-text (`TabCheck.describe`, `.elaborated`) and the manual's marks page ("`✓` (dim) on a tab … and Lean's kernel
-accepted it while it was elaborated", `manual/Manual/Guide/Marks.lean`) state a kernel verdict. For the forged
-buffer of item 1 the statement is false for the forged constant, which no kernel saw (shot
-`shots/p2-03-forgery-unsaved-hover.png`). Found while preparing this packet; not fixed (this packet changes no
-product code); `HISTORY.md` lists it as open (J).
+The first version listed two displays that contradicted the documents. Both are fixed and described above as
+they are now; `HISTORY.md` sections J and J2 say what was wrong and how each is tested.
 
-**O-2. With the kernel switched off the manual says nothing checks the declarations; the re-check still does.**
-The manual's marks page: "`kernel: NONE` — the kernel is switched off (`--kernel skip`): nothing checks the
-declarations, and the tab says *not checked by a kernel*" (`manual/Manual/Guide/Marks.lean`). In the product
-with `IDEIL_KERNEL=skip` the re-check on save still runs and accepts (`check: con-leche ✓ 1281`), the gutter shows
-green double ticks "accepted by a second checker", and the tab shows `K-` "not checked by the kernel: the kernel
-check is switched off" (`TabCheck.lean` `checkOf` puts `kernelNone` before `passed`; shot
-`shots/p2-11-kernel-skip-hover.png`). The tab and the manual understate, the gutter is right; the two displays
-disagree with each other and the manual is wrong about the product. Open (`HISTORY.md` J2).
+- **O-1** (the dim tick's hover said "accepted by Lean's kernel while it was elaborated"): the state claims no
+  kernel verdict in any of its words, and is a dash, not a tick (T14).
+- **O-2** (with the kernel switched off the tab, the gutter and the manual disagreed): the mark follows what was
+  checked (T12, T13), and the manual's row for `kernel: NONE` says what was skipped, what still runs and what
+  the mark is.

@@ -2,14 +2,15 @@
 
 IDEiL can show a project's blueprint site: either the project's own Verso blueprint, or a site IDEiL
 generates from the compiled code of a project that has none ("Blueprint: Open" on such a project). Both are
-built by the owner's fork of verso-blueprint (`fork:` below, at the revision IDEiL pins, `10e889c1`, in
+built by the owner's fork of verso-blueprint (`fork:` below, at the revision IDEiL pins, `b2399ad3`, in
 `generator/lake-manifest.json`; a project with its own blueprint builds with its own pinned VersoBlueprint,
-which `MATRIX.md` names per row). The site reads everything from the compiled modules of one build. **No
-kernel runs while a site is generated.**
+which `MATRIX.md` names per row). The site reads everything from the compiled modules of one build, and
+**while it is generated the generator runs a kernel replay of the project's own compiled modules** ("The kernel
+replay" below). A site says "proved", and draws a check mark, only where that replay accepted.
 
 The pages that carry the words are: the front page; the chapter pages (one card per node: the informal
 statement, if any, beside the Lean code); the dependency graph with its node view; and the Project Stats page
-("How far along", "Does it build", "What the Lean code rests on", the headline card). Shots: `MATRIX.md`.
+("Headline result", "Kernel replay", "How far along", "Does it build", "What the Lean code rests on"). Shots: `MATRIX.md`.
 
 ## The headline (Project Stats)
 
@@ -31,23 +32,74 @@ A project with a Comparator challenge gets a headline card per judged theorem.
    identical term in the solution (a definition hole and another judged theorem only by type)
    (`firstDifference`). The axioms of the solution's theorem (`collectAxioms`) must not contain `sorryAx`, and
    none may be outside the permitted list (`axiomsNotAllowed`).
-5. The verdict (`fork:src/VersoBlueprint/Commands/Stats.lean` `headlineVerdict`).
+5. The conditions of step 4 are `HeadlineTheorem.conditionsMet`; the headline also records the project's modules
+   the solution rests on (`Headline.solutionModules`: the solution module and every module of the project it
+   imports).
+6. The verdict (`fork:src/VersoBlueprint/Commands/Stats.lean` `headlineVerdict`, `headlineStanding`) joins the
+   conditions with the kernel replay's standing for those modules.
 
-| Verdict token | Words |
-|---|---|
-| `proved` | "Lean statement proved" |
-| `sorry` | "Same Lean statement as the challenge; the proof uses sorry" |
-| `axioms` | "Same Lean statement as the challenge; the proof rests on an axiom the challenge does not permit (NAME)" or "… an axiom outside Lean's standard three (NAME)" |
-| `open` | "Same Lean statement as the challenge; not proved" |
-| `differs` | "Lean statement differs from the challenge: WHY (DECLARATION)" |
-| `missing`, `hole`, `not-compared` | "Not in the solution", "Definition hole", "Not compared" |
+| Verdict token | Words | When |
+|---|---|---|
+| `proved` | "Lean statement proved" | the conditions hold **and** the replay accepted the solution's modules (the solution module itself among them) |
+| `rejected` | "Proof rejected by the kernel checker" | the conditions hold and the replay rejected a module of the build |
+| `not-replayed` | "Same Lean statement as the challenge; no sorry; permitted axioms: as the compiled files report, not replayed by a kernel" | the conditions hold and no replay gave a verdict |
+| `sorry` | "Same Lean statement as the challenge; the proof uses sorry" | |
+| `axioms` | "Same Lean statement as the challenge; the proof rests on an axiom the challenge does not permit (NAME)" or "… an axiom outside Lean's standard three (NAME)" | |
+| `open` | "Same Lean statement as the challenge; not proved" | |
+| `differs` | "Lean statement differs from the challenge: WHY (DECLARATION)" | |
+| `missing`, `hole`, `not-compared` | "Not in the solution", "Definition hole", "Not compared" | |
 
-Under the cards: "Comparator challenge X, solution Y. Compared by this site's generator from the compiled
-modules of this build: not rebuilt in a sandbox and not replayed in a kernel, as lake comparator does." (not
-shown when nothing was compared). The card's order: the verdict; "Lean statement, from the challenge" (the
-statement's text from the challenge's **source**); the axioms ("Axioms of the solution's proof"); "Definitions
-of the challenge: X (same in the solution)"; the docstring under "Docstring in the challenge (not checked
-against the Lean statement)"; the author's claim, if any.
+Under a verdict that rests on the conditions stands one line (`replayNoteText`): "Kernel replay: leanchecker
+(Lean 4.35.0) accepted the N project modules the solution rests on." / "Kernel replay: leanchecker (Lean 4.35.0)
+rejected module M: MESSAGE" (error colour) / "No kernel replay: REASON." Under the cards: "Comparator challenge
+X, solution Y. Compared by this site's generator from the compiled modules of this build, which it does not
+rebuild in a sandbox as lake comparator does. The comparison runs no kernel: a verdict says "proved" only when a
+kernel replay of the solution's modules accepted them." (not shown when nothing was compared). The card's order:
+the verdict; the replay line; "Lean statement, from the challenge" (the statement's text from the challenge's
+**source**); the axioms ("Axioms of the solution's proof"); "Definitions of the challenge: X (same in the
+solution)"; the docstring under "Docstring in the challenge (not checked against the Lean statement)"; the
+author's claim, if any.
+
+## The kernel replay
+
+`fork:src/VersoBlueprint/Stats/RunReplay.lean` `replayBuild`; the words in `fork:src/VersoBlueprint/Replay.lean`.
+
+- **What runs.** The toolchain's own `leanchecker` (in the `bin` of Lean 4.35.0 and 4.36.0-rc2; source
+  `src/lean/LeanChecker.lean` of the toolchain), in a process of its own, at a lower priority, with a time
+  limit (900 s for `vbp build`; 480 s when IDEiL generates a site from code, `Ideil/Project/CodeSite.lean`
+  `replaySeconds`). For each module named, it loads the module's imports and checks every constant the module
+  adds again in Lean's kernel (`Lean.Environment.replay`).
+- **Which modules.** The project's modules in the environment the site is generated from, the modules the
+  Comparator solution rests on, and every module of the project those import. A module with no compiled file
+  among the project's own (a file run as a script) is listed as not replayed. **Modules outside the project
+  (Lean's own library, Mathlib, other dependencies) are loaded as imports and not replayed.**
+- **Where the checker comes from.** `LEAN_SYSROOT` (Lake sets it; IDEiL passes the project's Lean installation),
+  or beside the running `lean`; `VERSO_BLUEPRINT_KERNEL_CHECKER` names another, or is `off`. No toolchain is
+  looked up by name. Without one the result is "no kernel checker was found".
+- **The record.** An accepted module is not replayed again while nothing it rests on changed: its key is the
+  SHA-256 of its compiled files' contents, the keys of the project's modules it imports, the checker (path,
+  size, modification time, version) and the sizes and modification times of every compiled module outside the
+  project on the search path. `vbp build` keeps the record in the project's build directory; IDEiL keeps it
+  beside the generated site. So "accepted" can mean "accepted in an earlier build from the identical files";
+  the band says so.
+- **The band "Kernel replay"** on the Project Stats page: "Accepted: leanchecker (Lean 4.35.0) checked every
+  constant of this project's N compiled modules again in Lean's kernel, in a process of its own." / "Rejected:
+  leanchecker (Lean 4.35.0) found a problem in module M. Nothing on this site counts as checked by a kernel."
+  with the checker's message / "Not replayed by a kernel: REASON. The marks on this site say what the compiled
+  files report."; the folded list of modules; then: "A replay checks each constant that a module of this project
+  adds again in Lean's kernel, on top of the module's imports, reading the compiled modules as they were when
+  the site was generated (a module whose compiled file is identical to one a replay accepted before, with
+  identical imports, is not replayed twice). It leaves trusted: the checker and Lean's kernel in it; the
+  compiled modules of everything outside this project (Lean's own library and the project's dependencies), which
+  are loaded and not replayed; and Lean's elaborator, for the step from the source text to the compiled module.
+  It says nothing about what a statement means."
+- **Reasons for no verdict**: "no kernel checker was found"; "leanchecker (Lean V) did not finish within N s";
+  "leanchecker (Lean V) could not run to a verdict"; "the kernel replay was switched off for this build"; "this
+  site was generated without a kernel replay" (a generator run directly, without `--kernel-replay`).
+- **Cost, measured** (one run each, whole project, the pinned toolchain's `leanchecker`, load average 12 to 15
+  on 24 cores): the example port, 3 modules, 7 s; Rokicki's constant with its blueprint, 17 modules, 35 s;
+  Noperthedron with its blueprint, 63 modules, 158 s; the Prime Number Theorem project copy, 104 modules, 267 s.
+  A project of Mathlib's size does not finish within the limit and gets the neutral words.
 
 **Against `lake comparator`.**
 
@@ -56,15 +108,15 @@ against the Lean statement)"; the author's claim, if any.
 | Builds challenge and solution from source | yes, in a `bwrap` sandbox (Linux) | no: reads the `.olean` files the project's own build wrote |
 | Compares the terms | yes, on the two exports | yes, the same rule, on the loaded environment |
 | Checks the axioms | yes, against `permitted_axioms` | yes, the same; standard three when no list is given |
-| Replays the solution in a kernel | yes (with `--paranoid` in four more checkers) | **no** |
+| Replays the solution in a kernel | yes, with its imports (with `--paranoid` in four more checkers) | yes: the project's own modules, by `leanchecker`; the imports outside the project are not replayed |
 | Runs on macOS | no | yes |
 
-**What follows from "no replay"** (read from the code, and shown on a built site: `MATRIX.md` row M10, where
-the pinned toolchain's `leanchecker` rejects the same solution): a solution whose proof uses a constant added with the kernel switched off (`set_option
-debug.skipKernelTC true` with `Lean.addDecl`) has no `sorry` and no extra axiom, so step 4 accepts it and the
-badge reads "Lean statement proved", with the sentence under the card saying no kernel replayed it. Neither the
-editor nor the fork flags `debug.skipKernelTC` in a source (searched: no occurrence in `fork:src` or in
-IDEiL's code outside the kernel route's own switch).
+**The forged proof** (`MATRIX.md` row M10): a solution whose proof uses a constant added with the kernel switched
+off (`set_option debug.skipKernelTC true` with `Lean.addDecl`) has no `sorry` and no extra axiom, so step 4
+accepts it. The kernel replay rejects its module ("(kernel) declaration type mismatch, 'Cmp.sneaky' has type True
+but it is expected to have type False"), and the badge reads "Proof rejected by the kernel checker". Before this
+change the badge read "Lean statement proved". Neither the editor nor the fork flags `debug.skipKernelTC` in a
+source; the replay is what notices.
 
 **What follows from comparing the compiled challenge** while the card shows the *source* statement: an edit
 inside a challenge statement that moves no theorem name, made outside IDEiL and not rebuilt, leaves the
@@ -86,7 +138,9 @@ the node's Lean code.
 
 | Mark | When | Words (tooltip, node view) |
 |---|---|---|
-| `✓` | every Lean declaration of the node, with everything it uses, is free of `sorry` (the inspection could read every body it reached), and no axiom outside the standard three | "Lean proof complete: no sorry in it or in what it uses" (theorem), "Lean definition complete: …" (definition) |
+| `✓` | every Lean declaration of the node, with everything it uses, is free of `sorry` (the inspection could read every body it reached), no axiom outside the standard three, **and the kernel replay accepted the node's module** | "Lean proof complete: no sorry in it or in what it uses; checked again in Lean's kernel by leanchecker (Lean 4.35.0)" (theorem), "Lean definition complete: …" (definition) |
+| `◇` (neutral colour) | the same without an accepted replay that covers it: no replay, no verdict, the declaration's module outside the project or not known | "Lean proof without sorry, as the compiled files report; not replayed by a kernel (REASON)" |
+| `⊘` (error colour) | the same, and the replay rejected the build: every such node, since the checker stops at its first problem | "Lean proof not accepted: leanchecker (Lean 4.35.0) rejected this build (module M)" |
 | `⚠` | free of `sorry` but resting on an axiom outside the standard three, or on compiled code | "Lean proof without sorry, resting on an axiom outside Lean's standard three (NAME)" / "… resting on the result of compiled code (NAME)" |
 | `⚠` | an axiom or opaque constant as the node's declaration | "Declared without a proof or a body (an axiom or an opaque constant): assumed, not proved" |
 | `⚠` | a `sorry` in the statement, or code that could not be inspected | "Lean code needs a look: a sorry in the statement, an axiom (declared, or used beyond Lean's standard three), or code that could not be inspected" |
@@ -169,7 +223,7 @@ overstated or ambiguous one reworded, three with a change of what is computed).
 
 | Where | Said | Says now | Why |
 |---|---|---|---|
-| headline badge | "Proved" | "Lean statement proved" (and **computed**: every axiom must be permitted) | a proof from a project axiom was "Proved" |
+| headline badge | "Proved" | "Lean statement proved" (and **computed**: every axiom must be permitted, and a kernel replay must have accepted the solution's modules) | a proof from a project axiom was "Proved"; then a forged proof was "Lean statement proved" |
 | under the headline cards | "From the Comparator challenge X, proved in Y. A summary for readers; lake comparator is the authority." | "Comparator challenge X, solution Y. Compared by this site's generator from the compiled modules of this build: not rebuilt in a sandbox and not replayed in a kernel, as lake comparator does." | "proved in" whatever the verdict; nothing said what the summary leaves out |
 | headline card | the challenge's docstring directly under "Proved" | after the statement and the axioms, under "Docstring in the challenge (not checked against the Lean statement)" | the prose read as what was proved |
 | headline card, node link | "Theorem 2.28" | "This site's Theorem 6.1" (written blueprint) / "Its node on this site" (generated) | read as the paper's number; the paper's result was Theorem 2.2 |
@@ -184,8 +238,14 @@ overstated or ambiguous one reworded, three with a change of what is computed).
 
 ## What a site does not establish
 
-1. That any proof was replayed by a kernel (above).
-2. That the compiled modules are an honest build of the sources (they are the project's own build output).
+1. Anything by a kernel about the compiled modules outside the project: Mathlib, Lean's own library and other
+   dependencies are loaded, not replayed. And nothing by a kernel at all where the band says "Not replayed".
+2. That the compiled modules are an honest build of the sources (they are the project's own build output; the
+   replay checks the compiled modules, not that they came from the sources shown).
+2a. That its colours follow the replay. The dependency graph's fills, the progress bars and the Blueprint
+   Summary ("Lean complete", "Fully closed") report `sorry`-freedom as the compiled files give it, with or
+   without a replay: on a site whose replay rejected the build they are still green (`OPEN-CHOICES.md` item 2).
+   The check mark, the headline and the band are what follow the replay.
 3. That a Lean statement says what its informal statement, docstring, claim or attestation says.
 4. That the release a site was ported from (another Lean, another Mathlib) checks.
 5. Anything about results of a paper that are not formalized: a site shows the theorems it has.

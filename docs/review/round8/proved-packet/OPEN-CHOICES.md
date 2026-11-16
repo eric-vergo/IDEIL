@@ -5,19 +5,19 @@ review" (`docs/decisions/WP8-R8-X5-what-proved-means.md`, `docs/decisions/WP8-FX
 `docs/status/R8-X5.md`, `docs/status/WP8-FX-V.md`, `docs/status/WP8-FX-QA8.md`). Each: what was chosen, the
 alternatives, and the argument for each side. A reviewer's opinion on any of them is welcome.
 
-## 1. The verb "proved" in "Lean statement proved"
+## 1. The verb "proved" in "Lean statement proved" (changed since the first version of this packet)
 
-- **Chosen.** The headline badge says "Lean statement proved", qualified by the sentence under the card
-  ("Compared by this site's generator from the compiled modules of this build: not rebuilt in a sandbox and not
-  replayed in a kernel, as lake comparator does.").
-- **Alternative.** "Same Lean statement, no sorry, permitted axioms" (the decision's own stricter wording), or
-  "Matches the challenge" plus the axiom list.
-- **For "proved".** It is what a reader looks for; the qualifier is on the same card; the words before it
-  ("Lean statement") stop it being read as the paper's theorem.
-- **Against.** Nothing on the site's side checks the proof: no kernel replays it. A solution whose proof rests on
-  a constant added with the kernel switched off satisfies the computation (`SITES.md`, "What follows from no
-  replay"; on `MATRIX.md` row M10 the built site says "Lean statement proved" for a proof `leanchecker` rejects). A badge is read before its footnote. The
-  stricter wording says exactly what was computed.
+- **Now.** The badge says "Lean statement proved" only when a kernel replay (the toolchain's `leanchecker`, run
+  while the site is generated) accepted the project's modules the solution rests on. Otherwise it says "Proof
+  rejected by the kernel checker", or the stricter wording "Same Lean statement as the challenge; no sorry;
+  permitted axioms: as the compiled files report, not replayed by a kernel" (`SITES.md`; `MATRIX.md` rows M1, M10,
+  M11).
+- **Still a choice.** Whether "proved" is the right verb even after a replay: the replay does not cover the
+  compiled modules outside the project (Mathlib, Lean's library), does not rebuild from source in a sandbox, and
+  shares its kernel with the elaborating `lean`. The band under the headline says so. The alternative is to
+  reserve "proved" for a result of `lake comparator` and say "Same Lean statement; kernel replay accepted".
+- **Also a choice.** Every project module is replayed by default, within a time limit (480 s in IDEiL, 900 s in
+  `vbp build`); a rejected replay takes the positive mark from every node of the site.
 
 ## 2. "Lean complete" versus "sorry-free"
 
@@ -28,21 +28,22 @@ alternatives, and the argument for each side. A reviewer's opinion on any of the
 - **Against.** "Complete" suggests "finished, nothing more to check". The count includes nodes whose proof rests
   on a project axiom or on compiled code (`fork:src/VersoBlueprint/Stats/Collect.lean` `leanProgressOf`), which
   the node marks show with `⚠`, not `✓`: the count and the marks disagree in tone for those nodes. "sorry-free"
-  says exactly what is counted.
+  says exactly what is counted. And the count, the bar's green and the graph's green fills do not follow the
+  kernel replay: on a site whose replay rejected the build (row M10) the nodes are `⊘` and the headline says
+  rejected, while the bar is green and the Blueprint Summary says "Fully closed". Not changed in this round.
 
-## 3. The dimmed tick being a tick at all
+## 3. The mark of a file no second checker has checked (changed since the first version of this packet)
 
-- **Chosen.** Two positive marks on a tab: `✓✓` in the success colour (saved, and an independent check accepted
-  this text) and a single dimmed `✓` (elaborated without errors or warnings, Lean's kernel inline, no second
-  checker). The gutter follows. The engine item's idle mark is the word `idle`.
-- **Alternatives** (from the decision): a ring, a tilde, a word ("elaborated"), or no mark.
-- **For a dim tick.** It is what most users want to see while typing: the file is clean as Lean sees it. It
-  never takes the success colour, and the hover says what is missing.
-- **Against.** It is a tick: on a forged buffer it is the mark shown (`MARKS.md`, "What is not detected", item
-  1), on the external engine it is the strongest mark there is, and in the GUI gutter it has the same shape as
-  the success-coloured tick of an accepted definition (only the colour differs). Its hover also states a kernel
-  verdict the state does not claim (open finding J in `HISTORY.md`); fixing the words is needed under either
-  choice.
+- **Now.** One tick: `✓✓` in the success colour (saved, and an independent check accepted this text). The state
+  "Lean's elaborator reported no errors or warnings; no second checker" is a dimmed dash (`–`), on the tab and
+  in the gutter, and its words claim no kernel verdict. The engine item's idle mark is the word `idle`.
+- **For the dash.** A tick is read as "right" whatever its colour; the state establishes only that one program
+  reported nothing bad, and a forged theorem is in exactly this state until it is saved. The dash also differs
+  from the tick by shape, at every gutter width and without colour.
+- **Against.** Most of the time a user is in this state (typing; the re-check runs on save), and some will miss
+  the tick beside a theorem Lean has just finished. A ring, a dot or no mark at all were the other candidates
+  (`docs/decisions/WP8-FX-V2-replay-and-marks.md` §2).
+- **Also a choice.** The accepted mark stays a double tick, though a single green tick would now be unambiguous.
 
 ## 4. Refusing the user's git commands in repositories with filter drivers
 
@@ -108,4 +109,4 @@ alternatives, and the argument for each side. A reviewer's opinion on any of the
 | Gutter marks of declarations below an edit disappear until the next statuses | keep them | |
 | The claims file is `informal-claims.json` | fields in `comparator.json`; a blueprint option | the judge's file would make a claim read as judged |
 | The line under chapter-card statements on every card with both columns | only on cards without a claim | |
-| With the kernel inline (`cpp`), "accepted by the kernel" means Lean's kernel accepted what it was given; a file that turns the kernel off is caught only by the re-check | — | see item 3 and `HISTORY.md` J |
+| With Lean's own kernel switched off (`IDEIL_KERNEL=skip`) a saved file the re-check accepted gets `✓✓`; its hover names what was skipped | keep a warning mark as long as the kernel is off | the mark follows what was checked; `HISTORY.md` J2 |

@@ -96,7 +96,7 @@ Commit hashes are on the main branch of the repository.
   `✓` for elaborated only. No tick on any declaration of a file the re-check rejected.
 - **Tested now by.** `test_unsaved_forgery_gets_the_weaker_mark`, `test_checker_off_never_gets_the_stronger_mark`,
   `LeanTests/TabCheckStates.lean`, the oracle (mutation 3: counting the inline kernel as the acceptance).
-- **Not fully closed: see J.**
+- **Closed by section J.**
 
 ## F. The version tag (R8-RVV-04, P2)
 
@@ -153,30 +153,62 @@ Commit hashes are on the main branch of the repository.
 - **Not recorded**: the review's items numbered 12 and 13 appear in no repository file; this packet could not
   say what they were.
 
-## J. Open: the dim tick's hover states a kernel verdict
+## J. The dim tick's hover stated a kernel verdict (closed)
 
-Found while preparing this packet, by reading the code against the decision; not fixed (this packet changes no
-product code).
+Found while preparing this packet, by reading the code against the decision.
 
-- **What is wrong.** The hover of the dim `✓` (`Ideil/UI/State/TabCheck.lean` `describe`, `.elaborated`) says
-  "No errors or warnings; accepted by Lean's kernel while it was elaborated, not re-checked by a second checker:
-  …", and the manual's marks page says the same ("Lean's kernel accepted it while it was elaborated",
-  `manual/Manual/Guide/Marks.lean`). The decision that defines the state, and the module docstring of the same
-  file, say "`elaborated` claims no kernel verdict", because a file can switch the kernel off. In the forged
-  buffer of section E, which still shows the dim `✓` while unsaved (and saved with the re-check off, and on the
-  external engine), the forged constant was never seen by any kernel.
-- **How to show it.** `tests/pty/test_verdict_currency.py` `test_checker_off_never_gets_the_stronger_mark`
-  produces the state; the packet's shot of it with its hover is listed in `MATRIX.md`.
-- **Possible directions, for the owner** (`OPEN-CHOICES.md` item 3): drop the kernel clause from the hover and
-  the manual; or keep it only when the file contains no `debug.skipKernelTC` and no `addDecl`; or show no tick
-  at all without a second checker.
+- **What was wrong.** The hover of the dim `✓` said "No errors or warnings; accepted by Lean's kernel while it
+  was elaborated, not re-checked by a second checker: …", and the manual's marks page said the same. The decision
+  that defines the state, and the module docstring of the same file, say "`elaborated` claims no kernel verdict",
+  because a file can switch the kernel off. In the forged buffer of section E, which showed the dim `✓` while
+  unsaved (and saved with the re-check off, and on the external engine), no kernel ever saw the forged constant.
+- **How it was shown.** `tests/pty/test_verdict_currency.py` `test_checker_off_never_gets_the_stronger_mark`
+  produces the state; the hover's text was read from the app.
+- **What changed** (`docs/decisions/WP8-FX-V2-replay-and-marks.md` §2). The state now claims exactly "Lean's
+  elaborator reported no errors or warnings for this text; not checked by a second checker: WHY"; none of its
+  words say kernel, accepted, verified or proved (hover, toast, the gutter's message, the manual). And it is no
+  longer a tick: a dimmed dash (`–`, the codicon `dash`) on the tab and in the gutter. The double tick is the
+  only tick.
+- **Test.** `LeanTests/TabCheckStates.lean` ("the hover text of each new state is its own": the four words are
+  absent from the state's text; "an unconfirmed check is marked ?": the only mark with a tick is the accepted
+  state's, and the state's codicon is `dash`); `LeanTests/CheckedWords.lean` (the gutter's message); the two pty
+  tests named above now end on `–`.
 
-## J2. Open: with the kernel switched off, the manual and the tab say nothing checked the file
+## J2. With the kernel switched off, the displays disagreed (closed)
 
-Found by this packet's screenshot run. With `IDEIL_KERNEL=skip` the re-check still runs and accepts; the gutter
-shows green double ticks, the tab `K-` "not checked by the kernel", and the manual says "nothing checks the
-declarations" (`MARKS.md` O-2, shot `shots/p2-11-kernel-skip-hover.png`). An understatement, not an
-overstatement; listed because the displays contradict each other and the manual.
+Found by this packet's screenshot run. With `IDEIL_KERNEL=skip` the re-check still ran and accepted; the gutter
+showed green double ticks, the tab `K-` "not checked by the kernel", and the manual said "nothing checks the
+declarations".
+
+- **What changed** (`WP8-FX-V2-replay-and-marks.md` §3). The mark follows what was checked. A saved file the
+  re-check accepted has `✓✓` on its tab as in its gutter, and the hover names what was skipped: "… re-checked by
+  a second checker (the re-check on save), which accepted it; Lean's own kernel was switched off while it was
+  elaborated (kernel: NONE)". Until the re-check accepts, the tab is `K-`: "No errors or warnings from Lean's
+  elaborator, but not checked by any kernel: Lean's own kernel is switched off (kernel: NONE), and no second
+  checker has checked this text: WHY". The manual's row for `kernel: NONE` says the same.
+- **Test.** `LeanTests/TabCheckStates.lean` ("kernel off and the re-check accepted is passed, and says what was
+  skipped", "kernel off without an accepted re-check is not checked by any kernel", and the table of every
+  combination); `LeanTests/VerdictCurrency.lean` (the property's model);
+  `tests/pty/test_verdict_currency.py` `test_kernel_off_marks_follow_what_was_checked` (the real engine: tab and
+  gutter both `✓✓` after the save, `K-` after an edit).
+
+## J3. The site said "Lean statement proved" for a forged proof (closed)
+
+`MATRIX.md` row M10, built for this packet: a solution that proves its theorem from a constant added with the
+kernel switched off got "Lean statement proved", "no axioms" and a check mark on its node, while the pinned
+toolchain's `leanchecker` rejects the module.
+
+- **What changed** (`WP8-FX-V2-replay-and-marks.md` §1; fork pull request #10). The generator runs `leanchecker`
+  on the project's own compiled modules while the site is generated. "Proved" and a node's check mark need an
+  accepted replay of the modules concerned; a rejected replay gives "Proof rejected by the kernel checker" with
+  the checker's message; no verdict of a replay gives the neutral words with the reason (`SITES.md`).
+- **Test.** Fork: `tests/VersoBlueprintTests/BlueprintKernelReplay.lean` (the real checker on an honest and a
+  forged fixture: accepted, rejected, no checker, stopped at the limit). IDEiL: the flow `replay` of
+  `tests/gui/t1b.sh` (the four states on sites generated in the app from `tests/fixtures/replay-states`, built in
+  the test).
+- **Left open.** The graph's fills, the progress bars and the Blueprint Summary are green and say "Lean
+  complete" / "Fully closed" on every site, also a rejected one: they report `sorry`-freedom as the compiled
+  files give it (`SITES.md`, "What a site does not establish"; `OPEN-CHOICES.md` item 2).
 
 ## K. Other records found inconsistent while preparing this packet
 
@@ -184,12 +216,12 @@ overstatement; listed because the displays contradict each other and the manual.
   ignore rule `docs/qa/**/*.png` swallowed them. This packet regenerates them on fresh sites and un-ignores that
   folder.
 - `docs/research/round7/SECURITY.md` has rows S-26 to S-31 and S-33; there is no S-32.
-- After a worker that kills itself, the message "Engine worker stopped and was restarted: the diagnostics shown
-  are from before, until the file is checked again" stays on screen while the tab and the engine item already
-  say stopped (the one automatic restart did happen; the message does not say that it then stopped too). Seen in
-  `shots/p2-06-stopped-hover.png`.
-- In the GUI gutter the double tick is drawn only when the line-number column is wide enough (in practice a file
-  of 100 lines or more); otherwise an accepted theorem shows a single tick in the success colour (`MARKS.md`).
-- `manual/Manual/Guide/Window.lean` describes the tab's `?` only as "its text changed after its last check while
-  it was not shown"; the second meaning (the check is no longer confirmed: an import rebuilt, the engine silent)
-  is in `manual/Manual/Guide/Marks.lean` but not there.
+- After a worker that kills itself, the message "Engine worker stopped and was restarted: …" stayed on screen
+  while the tab and the engine item already said stopped. Fixed: when the restarted worker stops too the message
+  becomes "Engine worker stopped again after its one automatic restart: this file is not checked (Lean: Restart
+  Engine)" (`Ideil/UI/EngineBridge/Poll.lean` `workerStoppedAgainMessage`). Not covered by a test of its own.
+- In the GUI gutter the double tick is drawn only when the line-number column is wide enough; otherwise an
+  accepted declaration shows a single tick. Since the state without a second checker is now a dash, a tick of
+  either width means "accepted by a second checker", and the two states differ by shape at every width.
+- `manual/Manual/Guide/Window.lean` now gives both of the former meanings of `?`, which have marks of their own
+  (`Δ` changed since its last check, `?` no longer confirmed).

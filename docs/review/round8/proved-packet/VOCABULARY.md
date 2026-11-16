@@ -11,7 +11,7 @@ below was re-read against the code named in it for this packet; where a row coul
 so.
 
 Paths are relative to the repository root unless they start with `fork:` (the owner's fork of
-verso-blueprint, the site generator, at the revision IDEiL pins: `10e889c1`, see `generator/lake-manifest.json`)
+verso-blueprint, the site generator, at the revision IDEiL pins: `b2399ad3`, see `generator/lake-manifest.json`)
 or `pilean:` (the PILean image library, see `FIGURES.md`).
 
 ## 1. Elaborated without errors
@@ -24,8 +24,10 @@ or `pilean:` (the PILean image library, see `FIGURES.md`).
   warning, not an error. A file can turn the kernel off for a declaration (`set_option debug.skipKernelTC
   true`) and can add a declaration without any check (`Lean.addDecl` under that option; the test
   `tests/pty/test_verdict_currency.py` uses exactly this, its constant `FORGED`).
-- **Words.** "No errors"; the engine item's word `idle` (`Ideil/UI/EngineBridge/Poll.lean` `idleMark`);
-  never "proved" or "checked".
+- **Words.** "No errors"; the engine item's word `idle` (`Ideil/UI/EngineBridge/Poll.lean` `idleMark`); on a tab
+  and in the gutter a dimmed dash `–`, with "Lean's elaborator reported no errors or warnings for this text; not
+  checked by a second checker: WHY" (`Ideil/UI/State/TabCheck.lean` `describe`); never "proved", "checked",
+  "accepted" or a tick.
 
 ## 2. Accepted by Lean's kernel while it was elaborated (`kernel: cpp`)
 
@@ -40,10 +42,10 @@ or `pilean:` (the PILean image library, see `FIGURES.md`).
   `.olean` that is not the honest build of its source.
 - **Important limit of the word.** IDEiL does not know, per declaration, whether the kernel actually saw it:
   "kernel: cpp" names the *route*, not a per-declaration fact. A file that uses `debug.skipKernelTC` for one
-  declaration still shows `kernel: cpp`. See `MARKS.md`, finding O-1, for a display that words this as a
-  fact.
-- **Words.** `kernel: cpp`; with `IDEIL_KERNEL=skip` the bar says `kernel: NONE` and the tab shows `K-`, no
-  positive mark (`Ideil/UI/State/TabCheck.lean` `kernelOf`, `none?`).
+  declaration still shows `kernel: cpp`. No mark and no hover words it as a fact (`HISTORY.md` J).
+- **Words.** `kernel: cpp`; with `IDEIL_KERNEL=skip` the bar says `kernel: NONE`, and the tab shows `K-` until
+  the re-check accepted the saved text, then `✓✓` with a hover that names what was skipped
+  (`Ideil/UI/State/TabCheck.lean` `kernelOf`, `none?`).
 
 ## 3. Accepted by a second checker
 
@@ -114,7 +116,7 @@ this area have different strength:
 | Who | What it compares | What it does not do | Words |
 |---|---|---|---|
 | `lake comparator` (not run by IDEiL; needs Linux) | builds both from source in a `bwrap` sandbox, exports both, compares the exports, checks the solution's axioms against `permitted_axioms`, replays the solution in Lean's kernel (with `--paranoid` in four more checkers) | — | — |
-| The site's headline (`fork:src/VersoBlueprint/Stats/Comparator.lean` `Headline.compute`, `firstDifference`, `axiomsNotAllowed`) | the same comparison of terms (same kind, universe parameters and type for the judged theorem; every declaration of the challenge module that this type reaches identical in the solution, a definition hole by type only), no `sorryAx`, no axiom outside `permitted_axioms` (Lean's standard three when no list is given) | builds nothing; replays no proof in any kernel; reads the challenge from its compiled module and the solution from the environment the site is generated from, so it trusts the `.olean` files the project's own build wrote | "Lean statement proved", "Same Lean statement as the challenge; the proof uses sorry", "…; the proof rests on an axiom outside …", "Lean statement differs from the challenge: …", and under the card "Compared by this site's generator from the compiled modules of this build: not rebuilt in a sandbox and not replayed in a kernel, as lake comparator does." |
+| The site's headline (`fork:src/VersoBlueprint/Stats/Comparator.lean` `Headline.compute`, `firstDifference`, `axiomsNotAllowed`; `fork:src/VersoBlueprint/Stats/RunReplay.lean` `replayBuild`) | the same comparison of terms (same kind, universe parameters and type for the judged theorem; every declaration of the challenge module that this type reaches identical in the solution, a definition hole by type only), no `sorryAx`, no axiom outside `permitted_axioms` (Lean's standard three when no list is given); **and a kernel replay**: the toolchain's `leanchecker` checks every constant of the project's own compiled modules again in Lean's kernel, in a process of its own | builds nothing from source; does not replay the compiled modules outside the project (Lean's library, Mathlib, other dependencies); reads the challenge from its compiled module and the solution from the environment the site is generated from, so the comparison trusts the `.olean` files the project's own build wrote, which are the files the replay checks | "Lean statement proved" (only with an accepted replay of the solution's modules), "Proof rejected by the kernel checker", "Same Lean statement as the challenge; no sorry; permitted axioms: as the compiled files report, not replayed by a kernel", "Same Lean statement as the challenge; the proof uses sorry", "…; the proof rests on an axiom outside …", "Lean statement differs from the challenge: …", and the band "Kernel replay" |
 | The editor's Comparator audit (`Ideil/UI/Diff.lean` `compare`) | the declarations of two open files matched by name, with equal **printed** types, no `sorry` and no axiom outside the standard three | compares no term and no definition body; two different terms can print alike | "✓ Printed statements match: …" (a drafting aid) |
 
 - **Trust.** For the headline: everything of items 2, 4 and 5, plus the compiled challenge being the build of
@@ -122,10 +124,11 @@ this area have different strength:
   `matchesSource` compares the text at each theorem's *name* range with the name, so an edit inside a
   statement that moves no name is not detected there (the code comment says so; the editor regenerates the
   site after a save of the challenge, `docs/qa/round8/passes/PASS-X2-EXAMPLE.md` §4 item 1).
-- **A forged proof.** Because no kernel replays the solution, a solution whose proof rests on a constant added
-  with the kernel off has no `sorry` and no extra axiom, and the headline's computation as read gives "Lean
-  statement proved". This packet's test row M10 (`MATRIX.md`) built such a site: it says "Lean statement proved"
-  with "no axioms", and `leanchecker` rejects the solution.
+- **A forged proof.** A solution whose proof rests on a constant added with the kernel off has no `sorry` and no
+  extra axiom, so the comparison's conditions are met. The kernel replay rejects its module, and the headline
+  says "Proof rejected by the kernel checker" with the checker's message (`MATRIX.md` row M10). Where no replay
+  gives a verdict (no checker, the time limit, a site built without one) the headline does not say "proved"
+  (row M11).
 
 ## 7. The Lean statement says what the informal statement says
 
@@ -157,9 +160,9 @@ uses IDEiL's engines; any other installed toolchain uses that toolchain's Lean s
 | Supervised engine, shared-runtime worker (`ideil-engine-rt`; the default) | project on 4.35.0, the toolchain's runtime libraries match the ones IDEiL was built with (`Ideil/Engine/SharedRuntime.lean` `verify`) | yes | `cpp` (or `skip`) | re-check on save; lean4lean replay if chosen | yes | yes: the worker lists the `.olean` files it imported (`Engine.inputs`) | `✓✓` |
 | Supervised engine, built-in worker (`ideil-engine` as the worker process) | the same, when the runtime libraries differ (an automatic fallback, with a message) or `IDEIL_WORKER_RUNTIME=builtin` | yes | as above | as above | yes | yes | `✓✓` |
 | Embedded engine (Lean inside IDEiL's own process; `IDEIL_ENGINE=embedded`) | on request; refuses a project with precompiled libraries or plugins | yes | as above | as above | yes | yes (`Ideil/Engine/Embedded.lean` `inputs`) | `✓✓` |
-| External engine, plain `lean --server` | project on another installed toolchain (for example 4.34.1) | yes | the project toolchain's own kernel, inline (`KernelRun.inline`) | none: `check: n/a (v4.34.1)` (`Ideil/Engine/External/Limits.lean` `checkLabel`; `CheckRun.unavailable`) | no (the manual: "The declaration marks, the kernel check, the lean4lean replay … need IDEiL's own engines") | **no** (`InputsState.untracked`): its files are checked again only when a build IDEiL started ends | dimmed `✓` |
-| External engine, lean-beam (`lean --server` with Beam's plugin) | project on Lean 4.36.0 or later whose toolchain carries the plugin (`Ideil/Engine/Beam.lean` `beamFrom`) | yes | as the plain server | none | no | no | dimmed `✓` |
-| External engine on IDEiL's own `lean` (route `missing`) | the project names a toolchain that is not installed | yes, **with IDEiL's 4.35 Lean, not the one the project names**, and a warning | inline | none | no | no | dimmed `✓` |
+| External engine, plain `lean --server` | project on another installed toolchain (for example 4.34.1) | yes | the project toolchain's own kernel, inline (`KernelRun.inline`) | none: `check: n/a (v4.34.1)` (`Ideil/Engine/External/Limits.lean` `checkLabel`; `CheckRun.unavailable`) | no (the manual: "The declaration marks, the kernel check, the lean4lean replay … need IDEiL's own engines") | **no** (`InputsState.untracked`): its files are checked again only when a build IDEiL started ends | the dash `–` |
+| External engine, lean-beam (`lean --server` with Beam's plugin) | project on Lean 4.36.0 or later whose toolchain carries the plugin (`Ideil/Engine/Beam.lean` `beamFrom`) | yes | as the plain server | none | no | no | the dash `–` |
+| External engine on IDEiL's own `lean` (route `missing`) | the project names a toolchain that is not installed | yes, **with IDEiL's 4.35 Lean, not the one the project names**, and a warning | inline | none | no | no | the dash `–` |
 
 Not confirmed for this packet by running: the lean-beam row (no 4.36 project was opened here) and the
 `missing` route's tab mark; both rows are read from the code named.
