@@ -485,8 +485,13 @@ def frameKinds : List (String × (Nat → IO (Array Phases))) := [
 /-- Each frame kind (`frameKinds`) at 2,000, 200,000 and 2,000,000 characters, compiled: the
 median frame with the 2,000,000-character line within the keystroke budget (`budgetUs`) and at
 most 4 times the 2,000-character median plus 1 ms (8 times for the infoview's layout of the
-message, which scans its bytes for line breaks), for every kind. -/
+message, which scans its bytes for line breaks), for every kind. The timing stage reports a
+failure above load 8 as not comparable (`capTimingLoad`): the bound compares two medians of a few
+milliseconds, and the larger one moves by a millisecond at loads well below the core count, when
+frames land on the efficiency cores (a Backspace in a non-ASCII line measured 4.6 to 4.7 times
+beside other suites, and within the bound alone). -/
 def timing (check : Check) : IO Unit := do
+  LeanTests.Support.capTimingLoad 8
   for (name, frames) in frameKinds do
     let med (n : Nat) : IO Nat := do
       return (LargeFileKeys.median ((← frames n).map Phases.total)) / 1000
