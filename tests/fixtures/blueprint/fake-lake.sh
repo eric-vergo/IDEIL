@@ -13,7 +13,8 @@
 #       is appended to $IDEIL_B1_PIDFILE when that is set, so a runner can stop exactly these;
 #     - else: the site is written and the build exits 0.
 #   lake build                               one line, exit 0.
-#   anything else (`--no-build setup-file`, `env printenv`): exit 1 (the embedded engine runs without a search path).
+#   lake --no-build setup-file <file>        Lake's answer for a file without imports of the project or options.
+#   anything else (`env printenv`): exit 1.
 # Every invocation is appended to $IDEIL_FAKE_LAKE_LOG when set (`lake <args>`: "no vbp ran" is
 # asserted on it); a `.sleep` file in the project root makes `vbp build` sleep that many seconds first (a build
 # long enough to see `rebuilding`); a `.change` file names a site page (`Two/index.html`) the build rewrites with
@@ -83,5 +84,13 @@ case "$1" in
     esac
     exit 0 ;;
   build) echo "Build completed successfully."; exit 0 ;;
+  --no-build)
+    # `lake --no-build setup-file <file>`: Lake's answer for a file that imports nothing of the project
+    # and sets no options, so the editor checks the fixture's files as a project's (a failed lookup
+    # leaves a file "checked without the project's settings", which is not what these tests are about)
+    case "${2:-}" in
+      setup-file) echo '{"dynlibs":[],"importArts":{},"isModule":false,"name":"A","options":{},"package":"p","plugins":[]}'; exit 0 ;;
+      *) exit 1 ;;
+    esac ;;
   *) exit 1 ;;
 esac
