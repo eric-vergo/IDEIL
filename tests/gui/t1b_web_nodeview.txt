@@ -10,8 +10,8 @@
 # opened as a folder, no file), so C-1 goes back to it. `#PICK` lines stay when the node has several declarations
 # (Lean then offers a pick; its first row is the first declaration); `#AXIOMS` lines when its view has an Axioms
 # row (each axiom with its class). Last, a rebuild that changes only the manifest: the toolbar's Lean reads the
-# page's declarations again. `#SBS` lines: a chapter page with a run of side-by-side nodes (no card, one divider
-# through the run, the page script active under the viewer's content policy) and a node whose "Proof [show]" opens
+# page's declarations again. `#SBS` lines: a chapter page with a run of side-by-side nodes (no card, a divider
+# of its own beside each node, the page script active under the viewer's content policy) and a node whose "Proof [show]" opens
 # its prose proof and its Lean proof together.
 resize 1440 900 pt
 wait 1500
@@ -84,11 +84,11 @@ menu Blueprint Rebuild (force)
 expect 60000 freshness = fresh
 mouse click @web:lean
 expect 20000 message ~ No Lean declaration on this page
-#SBS # a chapter page: its nodes form runs without cards, one divider through each run
+#SBS # a chapter page: its nodes form runs without cards, each node with its own divider, the nodes apart
 #SBS web 1 eval (location.href=new URL('../@SBSPAGE@',location.href).href,1)
 #SBS expect 20000 page 1 js document.querySelectorAll('.bp_sbs_run').length>0 = true
 #SBS expect page 1 js (()=>{const g=document.querySelector('.bp_sbs_run > .bp_sbs:not(.bp_sbs_single) > .bp_sbs_grid');const b=getComputedStyle(g,'::before');return getComputedStyle(g).borderTopWidth+' '+(b.content!=='none'&&b.display!=='none'&&parseFloat(b.width)>0)})() = 0px true
-#SBS expect page 1 js [...document.querySelectorAll('.bp_sbs_run')].every(r=>{const g=[...r.querySelectorAll(':scope > .bp_sbs > .bp_sbs_grid')].map(e=>e.getBoundingClientRect());return g.every((b,i)=>i===0||Math.abs(b.top-g[i-1].bottom)<0.5)}) = true
+#SBS expect page 1 js [...document.querySelectorAll('.bp_sbs_run')].every(r=>{const g=[...r.querySelectorAll(':scope > .bp_sbs > .bp_sbs_grid')].map(e=>e.getBoundingClientRect());return g.every((b,i)=>i===0||b.top-g[i-1].bottom>=40)}) = true
 #SBS # the node's prose toggle drives its Lean proof too (set up by the page script from the page head)
 #SBS expect page 1 js [...document.querySelectorAll('.bp_sbs')].find(n=>n.dataset.bpNode===@SBSNODE@).hasAttribute('data-bp-proofs-linked') = true
 #SBS web 1 eval (()=>{const n=[...document.querySelectorAll('.bp_sbs')].find(n=>n.dataset.bpNode===@SBSNODE@);n.scrollIntoView();n.querySelector('.bp_sbs_informal > details.bp_kind_proof_wrapper > summary').click();return 1})()
