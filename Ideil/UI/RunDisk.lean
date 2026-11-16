@@ -13,14 +13,21 @@ import Ideil.UI.FileTree
 An edit made outside IDEiL (another editor, `git checkout`, the integrated terminal) reaches the
 open tabs, so the Comparator audit and the diff view never certify stale text. The rule:
 
-* when the window regains the focus, the active tab changes, on F5 / "Sidebar: Refresh", and
-  before a diff or an audit (`Cmd.checkDisk`, run by the shell, which stats the files), plus
-  every `pollMs` for the active tab;
+* every `pollMs`, for every open tab, shown or not (a tab that is not shown must not keep a mark
+  for text that is no longer the file's, and a terminal gets no focus events), and at once when
+  the window regains the focus, the active tab changes, on F5 / "Sidebar: Refresh", and before a
+  diff or an audit (`Cmd.checkDisk`, run by the shell, which stats the files);
 * a text tab whose file's mtime differs from the one recorded at load / last save
   (`Document.mtime`, seconds and nanoseconds) is **reloaded** when unmodified (cursor and scroll
   kept where the new text allows, undo history dropped, the engine re-runs);
 * a **modified** one gets the one-line notice `<name>: file changed on disk (Revert File to
-  reload)` once per disk change; `File: Revert File` reloads it (dropping the changes).
+  reload)` once per disk change; `File: Revert File` reloads it (dropping the changes);
+* a tab whose file is **gone** (deleted, or moved away) keeps its text, which is now the only
+  copy: the tab counts as modified, with the notice `<name>: file deleted on disk (Save writes it
+  again)`, so nothing says of it that a saved version was checked.
+
+A file is taken as changed by its modification time alone (seconds and nanoseconds): one
+replaced by another file that carries the same time to the nanosecond is not noticed.
 
 `decide` and `reloadDoc` are pure; `App.checkDisk` does the stat / read.
 
@@ -39,19 +46,25 @@ inductive DiskAction where
   | reload
   /-- Show the "file changed on disk" notice (the tab has unsaved changes). -/
   | notice
+  /-- The file is gone: the tab keeps its text as unsaved changes and says so. -/
+  | gone
 deriving Repr, BEq, Inhabited
 
 namespace RunDisk
 
-/-- The active tab is re-checked at least this often (ms) while the app runs. -/
+/-- Every open tab is compared with the disk this often (ms) while the app runs (the default of
+`Shell.diskPollMs`). -/
 def pollMs : Nat := 2000
 
 /-- What to do with tab `d` when its file's mtime is now `now` (`none`: no such file).
-`force` (Revert File) reloads a modified tab too. -/
+`force` (Revert File) reloads a modified tab too. A file that is gone is `gone` once, whether
+the tab was modified or not. -/
 def decide (d : EditorDoc) (now : Option (Nat × Nat)) (force : Bool := false) : DiskAction :=
   if d.kind != .text || !d.doc.existed || d.doc.loadError.isSome then .keep else
   match now with
-  | none => .keep
+  | none =>
+    -- gone since it was loaded or saved (said once: the tab then records no file time)
+    if d.doc.mtime.isNone then .keep else .gone
   | some t =>
     if force then .reload
     else if d.doc.mtime == some t then .keep
@@ -61,6 +74,16 @@ def decide (d : EditorDoc) (now : Option (Nat × Nat)) (force : Bool := false) :
 /-- The status notice for a modified tab `d` whose file changed on disk. -/
 def noticeText (d : EditorDoc) : String :=
   s!"{d.tabName}: file changed on disk (Revert File to reload)"
+
+/-- The status notice for tab `d` whose file is gone. -/
+def goneText (d : EditorDoc) : String :=
+  s!"{d.tabName}: file deleted on disk (Save writes it again)"
+
+/-- Tab `d` after its file went away: its text is the only copy, so it has unsaved changes
+(until a save writes the file again), and no file time is recorded for it. -/
+def goneDoc (d : EditorDoc) : EditorDoc :=
+  { d with doc := { d.doc with dirty := true, mtime := none }, savedLines := none,
+           diskNoticed := none, overwriteArmed := false }
 
 /-- Tab `d` with the text just read from disk (`doc`, `buf`): the cursor and the first shown
 line stay where the new text allows; the undo history (of the old text) is dropped; git hunks

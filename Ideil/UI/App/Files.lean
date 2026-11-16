@@ -533,8 +533,10 @@ def scheduleRecovery (sh : Shell) (now : Nat) : Shell :=
 
 /-- Compare the open tabs (`all`) or the active one with their files on disk
 (`RunDisk.decide`): reload unmodified tabs whose file changed, show the notice once for a
-modified one; `force` reloads the active tab even when modified (Revert File). A reloaded
-active tab is sent to the engine at once (so an audit that follows sees the new text). -/
+modified one, keep the text of a tab whose file is gone as unsaved changes; `force` reloads the
+active tab even when modified (Revert File). A reloaded active tab is sent to the engine at
+once (so an audit that follows sees the new text); a reloaded tab that is not shown has a new
+text generation, so its check mark says "changed since its last check" until it is shown. -/
 def checkDisk (hooks : Hooks) (sh : Shell) (all force : Bool) : IO Shell := do
   let mut st := sh.st
   let mut changedActive := false
@@ -552,6 +554,9 @@ def checkDisk (hooks : Hooks) (sh : Shell) (all force : Bool) : IO Shell := do
     | .notice =>
       notices := notices.push (RunDisk.noticeText d)
       st := { st with docs := st.docs.set! i { d with diskNoticed := now } }
+    | .gone =>
+      notices := notices.push (RunDisk.goneText d)
+      st := { st with docs := st.docs.set! i (RunDisk.goneDoc d) }
     | .reload =>
       try
         let (doc, buf) ← Document.load d.doc.path

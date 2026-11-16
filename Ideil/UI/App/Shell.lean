@@ -181,8 +181,10 @@ structure Shell where
   wakeFds : Array Ideil.Rt.IO.Fd := #[]
   /-- The terminal panel's shell, while it runs. -/
   term? : Option TermConn := none
-  /-- When the active tab was last compared with the disk (ms). -/
+  /-- When the open tabs were last compared with the disk (ms). -/
   diskCheckAt : Nat := 0
+  /-- Every open tab is compared with the disk this often (ms): `RunDisk.pollMs`. -/
+  diskPollMs : Nat := 2000
   /-- Which tab (index, path) was last compared with the disk. -/
   diskCheckFor : Nat × String := (0, "")
   /-- GUI: what the native web views were last told (`IdeilGui.WebSync`). -/

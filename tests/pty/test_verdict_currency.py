@@ -19,6 +19,12 @@ must be a statement of a running engine about the text the tab holds and the bui
 * **The re-check switched off** (`IDEIL_CHECKER=off`): the same forgery, opened from disk, never gets
   more than the weaker mark.
 
+* **A file changed on disk by another program.** A re-checked file (`✓✓`) is rewritten from outside
+  the editor: while its tab is hidden the mark must leave the double tick for `Δ` (changed since its
+  last check) without the tab being shown; while it is shown the new text is checked; with unsaved
+  edits the tab keeps them and never shows the double tick. The same for a file deleted, a file
+  replaced by a rename over it, and a `git checkout` that changes several open files at once.
+
 Each test starts the real `ideil` under the pty harness with the supervised engine. Python because the
 tests drive the app from outside as a black box through a pseudo-terminal (harness_py.py), and one of
 them runs the toolchain's `lake` beside it; Lean has no pty test stack here.
@@ -43,6 +49,7 @@ FORGED = ("open Lean Elab Command in\nset_option debug.skipKernelTC true in\nrun
           "value := mkConst ``True.intro }\ntheorem false_holds : False := sneaky\n")
 
 HIDE_BAR = "<F1>View: Toggle Status Bar Visibility<Enter>"
+NEXT_TAB = "<F1>Next Tab<Enter>"
 
 
 def tab_mark(app, name):
@@ -171,6 +178,109 @@ class VerdictCurrencyTest(unittest.TestCase):
         marks = watch_marks(app, "K.lean", 8)
         self.assertNotIn("✓✓", marks, "the re-checked mark without a re-check: %r" % marks)
         self.assertEqual(marks[-1], "–", "the file should end elaborated-only, a dash: %r" % marks)
+
+    def checked_tabs(self, names, texts=None):
+        """The app on one file per name of `names` (each a true theorem, or its text of `texts`),
+        every tab shown once so that each is re-checked (`✓✓`), the last one left shown."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        paths = [self.write(n, (texts or {}).get(n, "theorem t%d : 1 = 1 := rfl\n" % i))
+                 for i, n in enumerate(names)]
+        app = self.open(paths)
+        app.wait_for("supervised idle", timeout=120)
+        app.wait_for("check: con-leche ✓", timeout=60)
+        app.send_keys(HIDE_BAR)
+        for i, n in enumerate(names):
+            app.wait_for(re.escape(n) + r" ✓✓ ", timeout=60)
+            if i + 1 < len(names):
+                app.send_keys(NEXT_TAB)
+        for n in names:
+            self.assertEqual(tab_mark(app, n), "✓✓", "tab %s is not re-checked: %r" % (n, app.row(0)))
+        return app, paths
+
+    def test_file_changed_on_disk_while_hidden(self):
+        """A hidden tab whose file another program rewrites leaves the double tick without being
+        shown, and shows the new text's errors once it is shown."""
+        app, (a, _c) = self.checked_tabs(["A.lean", "C.lean"])
+        with open(a, "w") as f:
+            f.write("theorem t0 : 1 = 2 := rfl\n")
+        app.wait_for(r"A\.lean Δ ", timeout=10)
+        marks = watch_marks(app, "A.lean", 4)
+        self.assertEqual(marks, ["Δ"], "the hidden tab's mark after the change on disk: %r" % marks)
+        self.assertRegex(app.row(0), r"C\.lean ✓✓ ", "the shown tab lost its own mark")
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"A\.lean ⊗\d ", timeout=40)
+        self.assertIn("1 = 2", app.text())
+
+    def test_file_changed_on_disk_while_shown(self):
+        """The shown tab's file is rewritten: the new text is checked; then, with unsaved edits,
+        another change on disk is told and the tab never shows the double tick."""
+        app, (_c, a) = self.checked_tabs(["C.lean", "A.lean"])
+        with open(a, "w") as f:
+            f.write("theorem t1 : 1 = 2 := rfl\n")
+        app.wait_for(r"A\.lean ⊗\d ", timeout=40)
+        self.assertNotRegex(app.row(0), r"A\.lean\*? ✓")
+        with open(a, "w") as f:
+            f.write("theorem t1 : 2 = 2 := rfl\n")
+        marks = watch_marks(app, "A.lean", 8)
+        self.assertNotIn("✓✓", marks, "a reloaded file read as re-checked without a save: %r" % marks)
+        self.assertEqual(marks[-1], "–", "the reloaded clean text should end elaborated-only: %r" % marks)
+        # unsaved edits, then the file changes again: the tab keeps its text and says so
+        app.send_keys("<C-End>")
+        app.paste("\n")
+        app.wait_for(r"A\.lean\* ", timeout=10)
+        with open(a, "w") as f:
+            f.write("theorem t1 : 3 = 3 := rfl\n")
+        app.wait_for("file changed on disk", timeout=10)
+        marks = watch_marks(app, "A.lean", 5)
+        self.assertNotIn("✓✓", marks, "a tab with unsaved edits over a changed file: %r" % marks)
+        self.assertIn("2 = 2", app.text())
+
+    def test_file_deleted_or_replaced_while_hidden(self):
+        """A hidden tab whose file is deleted keeps its text as unsaved changes (a dash, never the
+        double tick); one whose file is replaced by a rename over it is `Δ`."""
+        app, (a, b, _c) = self.checked_tabs(["A.lean", "B.lean", "C.lean"])
+        os.remove(a)
+        other = self.write("B.new", "theorem t1 : 5 = 5 := rfl\n")
+        os.replace(other, b)
+        app.wait_for(r"A\.lean\* – ", timeout=10)
+        app.wait_for(r"B\.lean Δ ", timeout=10)
+        self.assertIn("file deleted on disk", app.text())
+        for name in ("A.lean", "B.lean"):
+            marks = watch_marks(app, name, 3)
+            self.assertNotIn("✓✓", marks, "%s kept the double tick: %r" % (name, marks))
+        self.assertFalse(os.path.exists(a), "the deleted file was written again without a save")
+
+    def test_git_checkout_changes_many_open_files(self):
+        """A `git checkout` that changes three open files at once: the two hidden tabs leave the
+        double tick for `Δ`, the shown one is checked again."""
+        git = shutil.which("git")
+        if git is None:
+            self.skipTest("no git")
+        names = ["A.lean", "B.lean", "C.lean"]
+        env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+        ident = ["-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false"]
+
+        def run(*args):
+            r = subprocess.run([git, *ident, *args], cwd=self.proj, env=env, capture_output=True,
+                               text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, "git %s: %s" % (" ".join(args), r.stdout + r.stderr))
+
+        run("init", "-q", "-b", "one")
+        for i, n in enumerate(names):
+            self.write(n, "theorem t%d : 1 = 2 := rfl\n" % i)
+        self.write("lean-toolchain", TOOLCHAIN)
+        run("add", "-A")
+        run("commit", "-q", "-m", "one")
+        run("checkout", "-q", "-b", "two")
+        for i, n in enumerate(names):
+            self.write(n, "theorem t%d : 1 = 1 := rfl\n" % i)
+        run("commit", "-q", "-a", "-m", "two")
+        app, _paths = self.checked_tabs(names)
+        run("checkout", "-q", "one")
+        app.wait_for(r"A\.lean Δ ", timeout=10)
+        app.wait_for(r"B\.lean Δ ", timeout=10)
+        app.wait_for(r"C\.lean ⊗\d ", timeout=40)
+        self.assertNotRegex(app.row(0), r"\.lean\*? ✓", "a tab kept a tick after the checkout")
 
     def test_kernel_off_marks_follow_what_was_checked(self):
         """With Lean's own kernel switched off the tab and the gutter tell one story: the saved

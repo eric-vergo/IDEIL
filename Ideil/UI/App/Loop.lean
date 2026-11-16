@@ -223,9 +223,11 @@ def afterTick (hooks : Hooks) (pf : Platform) (sh : Shell) (pollMs : Nat := 0) :
   let notes ← Ideil.Project.ConfigDir.takeNotes
   unless notes.isEmpty do
     sh := { sh with st := sh.st.withMessage ("  ".intercalate notes.toList), needFrame := true }
-  -- the active tab changed, or `RunDisk.pollMs` passed: compare it with the disk
-  if sh.diskCheckFor != (sh.st.active, sh.st.doc.path.toString) ||
-    now ≥ sh.diskCheckAt + RunDisk.pollMs then
+  -- `diskPollMs` passed: every open tab is compared with the disk, shown or not (a hidden tab
+  -- must not keep a mark for text that is no longer its file's); the active tab changed: it is
+  if now ≥ sh.diskCheckAt + sh.diskPollMs then
+    sh ← checkDisk hooks sh true false
+  else if sh.diskCheckFor != (sh.st.active, sh.st.doc.path.toString) then
     sh ← checkDisk hooks sh false false
   if pollMs == 0 || now ≥ sh.lastPoll + pollMs then
     sh := { sh with lastPoll := now }

@@ -386,11 +386,17 @@ tag := "changed-on-disk"
 %%%
 
 IDEiL notices when another program changes an open file — another editor, `git checkout`, a
-command in the terminal panel. It looks when the window comes to the front, when you switch tabs,
-on {cmd}[Sidebar: Refresh], before a diff or an audit, and every few seconds for the active tab.
+command in the terminal panel. It looks at every open tab every two seconds, and at once when the
+window comes to the front, when you switch tabs, on {cmd}[Sidebar: Refresh] and before a diff or an
+audit.
 
 * A tab without unsaved changes is reloaded: the new text appears, the cursor stays where it can,
-  and Lean checks the file again. The undo history of the old text is dropped.
+  and Lean checks the file again. The undo history of the old text is dropped. A tab that is not
+  shown is reloaded too; its mark then says `Δ`, changed since its last check, and Lean checks it
+  when you show it. A reloaded file gets the double tick again only after you save it from IDEiL:
+  the re-check runs on save.
+* A tab whose file was deleted keeps its text, now as unsaved changes, and IDEiL says `file
+  deleted on disk (Save writes it again)` once.
 * A tab with unsaved changes keeps them, and IDEiL says `file changed on disk (Revert File to
   reload)` once. {cmd}[File: Revert File] reloads it, dropping your changes; saving instead asks
   whether to {menu}[Overwrite] the new version, {menu}[Revert] to it, or {menu}[Cancel].

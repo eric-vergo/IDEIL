@@ -104,8 +104,15 @@ def run (check : Check) : IO Unit := do
      RunDisk.decide { dirty with diskNoticed := some (11, 0) } (some (11, 0)) == .keep) ""
   check "disk: Revert File reloads a modified tab (QA6-502)"
     (RunDisk.decide dirty (some (10, 5)) (force := true) == .reload) ""
-  check "disk: deleted file / diff tab / never-saved file keep (QA6-502)"
-    (RunDisk.decide clean none == .keep &&
+  check "disk: a file that is gone is said once, for a clean and for a modified tab; the tab then \
+      has unsaved changes and no file time"
+    (RunDisk.decide clean none == .gone && RunDisk.decide dirty none == .gone &&
+     (RunDisk.goneDoc clean).doc.dirty && (RunDisk.goneDoc clean).doc.mtime == none &&
+     RunDisk.decide (RunDisk.goneDoc clean) none == .keep &&
+     RunDisk.decide (RunDisk.goneDoc clean) (some (12, 0)) == .notice &&
+     RunDisk.goneText clean == "x.lean: file deleted on disk (Save writes it again)") ""
+  check "disk: diff tab / never-saved file keep (QA6-502)"
+    (RunDisk.decide { clean with kind := .themeEditor } none == .keep &&
      RunDisk.decide { clean with kind := .themeEditor } (some (11, 0)) == .keep &&
      RunDisk.decide { clean with doc := { clean.doc with existed := false } } (some (11, 0)) ==
        .keep) ""

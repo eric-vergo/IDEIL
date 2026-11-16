@@ -279,14 +279,18 @@ Ctrl chord the input does not use, so Ctrl-R still restarts the engine.
 tag := "arch-ui-editing-disk"
 %%%
 
-An open tab is compared with its file when the window regains the focus, when the active tab
-changes, on Refresh, before a diff or an audit, and every few seconds for the active tab: the shell
-stats the files ({name Ideil.UI.Cmd.checkDisk}`Cmd.checkDisk`) and the reducer decides
+Every open tab, shown or not, is compared with its file every two seconds, and at once when the
+window regains the focus, when the active tab changes, on Refresh and before a diff or an audit: the
+shell stats the files ({name Ideil.UI.Cmd.checkDisk}`Cmd.checkDisk`) and the reducer decides
 ({name}`Ideil.UI.RunDisk.decide`). A tab
 whose file's modification time differs from the one recorded at load or save is reloaded when it is
 unmodified (the caret and scroll kept where the new text allows, the undo history dropped), and
-gets a one-line notice when it is modified; *Revert File* then reloads it. A diff or an audit
-therefore never certifies text that is no longer on disk.
+gets a one-line notice when it is modified; *Revert File* then reloads it. A tab whose file is gone
+keeps its text as unsaved changes and says so. A diff or an audit therefore never certifies text
+that is no longer on disk, and neither does a tab's check mark: a reloaded tab that is not shown has
+a new text generation, so its mark is "changed since its last check" until it is shown, and a tab
+with unsaved changes has no positive mark. A file replaced by one with the same modification time to
+the nanosecond is not noticed.
 
 # The Split Editor
 %%%

@@ -32,15 +32,25 @@ that the independent check rejects, a `U` a use of the import that fails while t
 version is odd.
 
 The operations, chosen at random (`ops`): typing, Backspace, Undo, Redo, Save, a tab switch, a
-file changed on disk and reloaded, Replace in Files on a hidden tab, a recovery copy restored into
-a tab, a tab closed and opened again, Restart Engine, a worker that dies (silently at first: its
-status is "not busy, no error" until the exit is reported, as a real worker's is), an import that
-changes, a build that ends, and plain waiting (late answers).
+file changed on disk and reloaded, a file changed on disk by another program while its tab is
+shown or hidden (nothing tells the editor: the loop's own look at the disk must notice), a file
+deleted, Replace in Files on a hidden tab, a recovery copy restored into a tab, a tab closed and
+opened again, Restart Engine, a worker that dies (silently at first: its status is "not busy, no
+error" until the exit is reported, as a real worker's is), an import that changes, a build that
+ends, and plain waiting (late answers).
 
 After every step of the loop the marks are compared with the oracle at the level that must hold
 at once: the exact text, and for the shown tab a live engine. After every operation the loop runs
-until the marks agree with the oracle in full (current inputs, and a live engine for hidden tabs
-too), within a bound: what the product notices by asking is allowed that long, never longer.
+until the marks agree with the oracle in full (current inputs, a live engine for hidden tabs
+too, and for the stronger mark the file on disk holding exactly the tab's text), within a bound:
+what the product notices by asking is allowed that long, never longer.
+
+`planted` runs the same exploration with the loop's look at the disk switched off, the behaviour
+of a loop that looks only at the shown tab or only on a focus event: the oracle must then find a
+tab that keeps the stronger mark over a file that no longer holds its text. `diskUnits` checks
+the per-tick function both loops share (`afterTick`, the terminal's and the GUI's) directly: a
+hidden tab whose file changed is "changed since its last check", a shown one is being checked,
+and a tab whose file is gone has unsaved changes.
 
 `sites` is the static half of the text rule: every place in the UI that assigns a tab's buffer is
 counted per file against a recorded table, so a new one must be classified, and the places that
@@ -201,6 +211,11 @@ def violation (w : World) (sims : Array (IO.Ref Sim)) (s : State) (j : Nat) (lvl
     if d.doc.dirty then return fail "the buffer is not saved"
     if sim.recheck != some (text, sim.loaded, true) then
       return fail s!"the last re-check was {repr sim.recheck}"
+    -- "saved" is about the file: once the product had its time to look, it holds this text
+    if lvl == .settled then
+      let onDisk ← try some <$> IO.FS.readFile d.doc.path catch _ => pure none
+      if onDisk != some text then
+        return fail s!"the file on disk holds {repr onDisk}"
   return none
 
 /-! ## The loop -/
@@ -295,7 +310,7 @@ def load (f : System.FilePath) : IO EditorDoc := do
 /-- The names of the operations (`op`). -/
 def ops : Array String :=
   #["type", "backspace", "undo", "redo", "save", "switch", "reload", "replace", "restore",
-    "reopen", "restart", "death", "import", "build", "wait"]
+    "reopen", "restart", "death", "import", "build", "wait", "disk", "gone"]
 
 /-- The index of a Lean tab of `s` other than the shown one, if any. -/
 def hiddenLean (s : State) : Option Nat :=
@@ -323,6 +338,20 @@ def Run.op (run : Run) (sh : Shell) (k : Nat) : IO Shell := do
     let c := #["a", "b", "c", "E", "U", "W"][← run.w.rand 6]!
     IO.FS.writeFile p s!"disk{c}{← run.w.rand 1000}\n"
     runCmds run.hk pf sh #[.checkDisk true false]
+  | "disk" =>
+    -- another program rewrites a Lean file, of the shown tab or of a hidden one, and nothing
+    -- tells the editor: the loop's own look at the disk has to notice
+    let i ← run.w.rand 2
+    if !s.docs[i]!.lang.hasEngine then return sh
+    let c := #["a", "b", "c", "E", "W", "F"][← run.w.rand 6]!
+    IO.FS.writeFile s.docs[i]!.doc.path s!"other{c}{← run.w.rand 1000}\n"
+    return sh
+  | "gone" =>
+    -- another program deletes a Lean file
+    let i ← run.w.rand 2
+    if !s.docs[i]!.lang.hasEngine then return sh
+    try IO.FS.removeFile s.docs[i]!.doc.path catch _ => pure ()
+    return sh
   | "replace" =>
     -- Replace in Files reaches a tab that is not shown
     let some i := hiddenLean s | return sh
@@ -374,9 +403,10 @@ def Run.op (run : Run) (sh : Shell) (k : Nat) : IO Shell := do
     return sh
   | _ => return sh
 
-/-- The run: `n` random operations from `seed` over two Lean tabs and a Markdown tab. The
-violations (at most eight), and the weak and strong positive marks seen. -/
-def explore (seed n : Nat) : IO (Array String × Nat × Nat × Array Nat) :=
+/-- The run: `n` random operations from `seed` over two Lean tabs and a Markdown tab; the loop
+looks at the disk on every step (`diskPollMs`: 0), or never when a run plants the old behaviour.
+The violations (at most eight), and the weak and strong positive marks seen. -/
+def explore (seed n : Nat) (diskPollMs : Nat := 0) : IO (Array String × Nat × Nat × Array Nat) :=
   withTempDir fun dir => do
     let old ← Ideil.Project.Trust.override.get
     Ideil.Project.Trust.override.set (some .off)
@@ -402,7 +432,7 @@ def explore (seed n : Nat) : IO (Array String × Nat × Nat × Array Nat) :=
       keep br w simB b "beta\n" 0
       let run := { run0 with sims := #[(a, simA), (b, simB)] }
       run.hk.onOpen s0
-      let mut sh : Shell := { st := s0 }
+      let mut sh : Shell := { st := s0, diskPollMs }
       sh ← run.settle sh "the start"
       let mut used : Array Nat := Array.replicate ops.size 0
       for _ in [0:n] do
@@ -419,6 +449,83 @@ def explore (seed n : Nat) : IO (Array String × Nat × Nat × Array Nat) :=
       let (weak, strong) ← run.seen.get
       return (← run.bad.get, weak, strong, used)
     finally Ideil.Project.Trust.override.set old
+
+/-! ## The loop's look at the disk -/
+
+/-- A tab of `f` as the engine's reports leave a file that was re-checked and accepted. -/
+def passedTab (f : System.FilePath) : IO EditorDoc := do
+  let d ← load f
+  return { d with verdict := { engine := some (.ready, d.editGen), kernel := some (.inline, d.editGen),
+                               check := some (.accepted, d.editGen) } }
+
+/-- The per-tick function the terminal's loop and the GUI's share (`afterTick`), without an
+engine: three re-checked tabs, then another program rewrites the file of a hidden one and of the
+shown one and deletes that of a third. After one tick the hidden tab is "changed since its last
+check", the shown one is being checked, and the tab whose file is gone has unsaved changes; none
+keeps the double tick. -/
+def diskUnits (check : Check) : IO Unit :=
+  withTempDir fun dir => do
+    let old ← Ideil.Project.Trust.override.get
+    Ideil.Project.Trust.override.set (some .off)
+    try
+      let a := dir / "A.lean"
+      let b := dir / "B.lean"
+      let c := dir / "C.lean"
+      for f in [a, b, c] do IO.FS.writeFile f "alpha\n"
+      let s0 : State := { docs := #[← passedTab a, ← passedTab b, ← passedTab c], active := 1,
+                          cols := 100, rows := 30, tree := { root := dir },
+                          prefs := { statusBar := false } }
+      let r ← Stub.new 100 30
+      let pf := platformOf (Stub.backend r)
+      check "verdict oracle: three saved, re-checked tabs show the double tick"
+        ((List.range 3).all fun i => s0.tabCheck? i matches some (.passed _)) ""
+      let now ← IO.monoMsNow
+      -- a loop that has just looked: nothing is due
+      let quiet : Shell := { st := s0, diskCheckAt := now, diskCheckFor := (1, b.toString) }
+      IO.FS.writeFile a "hidden\n"
+      IO.FS.writeFile b "shown\n"
+      IO.FS.removeFile c
+      let sh ← afterTick {} pf quiet
+      check "verdict oracle: before the loop looks at the disk again nothing has changed"
+        (sh.st.docs[0]!.buf.lines == #["alpha"]) ""
+      let sh ← afterTick {} pf { quiet with diskPollMs := 0 }
+      let st := sh.st
+      check "verdict oracle: a hidden tab whose file changed on disk is reloaded and marked \
+          changed since its last check, without being shown"
+        (st.docs[0]!.buf.lines == #["hidden"] && st.tabCheck? 0 == some .outdated &&
+          (TabCheck.mark .outdated) == "Δ") s!"{repr (st.tabCheck? 0)}"
+      check "verdict oracle: the shown tab whose file changed on disk is reloaded and is being \
+          checked"
+        (st.docs[1]!.buf.lines == #["shown"] && st.tabCheck? 1 == some (.checking none))
+        s!"{repr (st.tabCheck? 1)}"
+      check "verdict oracle: a tab whose file is gone keeps its text as unsaved changes and has \
+          no double tick"
+        (st.docs[2]!.buf.lines == #["alpha"] && st.docs[2]!.doc.dirty &&
+          (st.tabCheck? 2 matches some (.elaborated _)) &&
+          (st.message.splitOn "C.lean: file deleted on disk").length == 2)
+        s!"{repr (st.tabCheck? 2)} {st.message}"
+      -- unsaved edits over a file that changes: the text stays, and the mark is not the tick
+      let edited := (st.docs[0]!.withText (Buffer.ofString "mine"))
+      let st := { st with docs := st.docs.set! 0 { edited with doc := { edited.doc with dirty := true } } }
+      IO.FS.writeFile a "theirs\n"
+      let sh ← afterTick {} pf { sh with st, diskPollMs := 0 }
+      check "verdict oracle: a tab with unsaved edits keeps them over a change on disk, is told \
+          once, and has no double tick"
+        (sh.st.docs[0]!.buf.lines == #["mine"] &&
+          !(sh.st.tabCheck? 0 matches some (.passed _)) &&
+          (sh.st.message.splitOn "A.lean: file changed on disk").length == 2)
+        s!"{repr (sh.st.tabCheck? 0)} {sh.st.message}"
+    finally Ideil.Project.Trust.override.set old
+
+/-- The old behaviour planted: a loop that never looks at the disk on its own (as one that looks
+only at the shown tab, or only when the window comes to the front, does for a hidden tab). The
+oracle must find a tab that keeps the stronger mark over a file that no longer holds its text. -/
+def planted (check : Check) : IO Unit := do
+  let (bad, _, _, used) ← explore 11 160 (diskPollMs := 1000000000)
+  check "verdict oracle: with the loop's look at the disk switched off, the oracle finds the \
+      double tick over a file that holds other text"
+    (bad.any fun v => (v.splitOn "the file on disk holds").length > 1)
+    s!"{bad.toList.take 3} (ops {used})"
 
 /-! ## The buffer assignments -/
 
@@ -492,6 +599,8 @@ def sites (check : Check) : IO Unit := do
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   sites check
+  diskUnits check
+  planted check
   -- the version tag moves with the text, in the one function
   let d : EditorDoc := {}
   let d' := d.withText (Buffer.ofString "x")
