@@ -79,8 +79,8 @@ inductive TabCheck where
   | kernelRejected (why : String)
   /-- Elaborated with warnings and no errors: `warnings` of them (`warnings > 0`). -/
   | warnings (warnings : Nat)
-  /-- Elaborated without errors or warnings; the kernel's verdict (a lean4lean replay, the
-  verified re-check) is still to come. -/
+  /-- The second check is still running: elaborated without errors or warnings, and the verdict
+  of a lean4lean replay or of the verified re-check is still to come. -/
   | kernelPending
   /-- No errors or warnings, and no check by any kernel: Lean's own kernel is switched off and no
   second checker has accepted this text, or the re-check did not give its verdict (`why`). -/

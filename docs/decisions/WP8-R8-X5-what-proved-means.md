@@ -27,7 +27,7 @@ verso-blueprint fork, not from memory.
   warning, not an error. A file can switch the kernel off (`set_option debug.skipKernelTC true`,
   `Lean.addDecl` then adds without checking).
 - **Words.** "no errors"; the engine item's word `idle` (the engine states it finished the text it holds, with its
-  imports confirmed); on a tab a single dimmed `✓` (no errors or warnings, Lean's kernel inline, no second checker).
+  imports confirmed); on a tab a dimmed dash `–` (no errors or warnings reported, no second checker; not a tick).
   Never "proved" or "checked".
 
 ### 2. Accepted by Lean's kernel at elaboration ("kernel: cpp")
@@ -40,9 +40,10 @@ verso-blueprint fork, not from memory.
   options in force (item 1).
 - **How it can be wrong.** A kernel bug; the kernel switched off for a declaration; an imported compiled module
   that does not come from an honest build of its source.
-- **Words.** "kernel: cpp"; in the hover of a tab's dimmed `✓` "accepted by Lean's kernel while it was
-  elaborated". With
-  `--kernel skip` the bar says "kernel: NONE" and no positive mark is shown.
+- **Words.** "kernel: cpp", which names the route and is never a verdict on a declaration: IDEiL does not know
+  which declarations the kernel saw, so no mark and no hover says "accepted by Lean's kernel". With
+  `--kernel skip` the bar says "kernel: NONE"; a saved file the re-check accepted still gets `✓✓` (the mark
+  follows what was checked), and until then the tab says "not checked by any kernel".
 
 ### 3. Replayed by a second checker ("re-checked")
 
@@ -101,21 +102,27 @@ Three routes exist; they differ in what is replayed and by what.
 - **Established by `lake comparator`.** It builds challenge and solution from their sources inside a `bwrap`
   sandbox, exports both, compares the exports, checks the axioms in the solution's export, and replays the
   solution through Lean's kernel (with `--paranoid` through four more checkers). It needs Linux.
-- **Established by IDEiL's headline** (the fork's `Informal.Stats.Headline.compute`): the same comparison of
-  terms and the same axiom rule, made by the site's generator on **the compiled modules of the build the site is
-  generated from**: the challenge read from its `.olean` without importing it, the solution from the generator's
-  environment, the axioms from `collectAxioms`. It is a summary. It does **not** build anything in a sandbox,
-  does **not** replay any proof in a kernel, and trusts the compiled modules on disk, which the project's own
-  build wrote. Without `comparator.json` (the `Comparator/Challenge.lean` layout) it judges every theorem of the
-  challenge and takes Lean's standard three as the permitted axioms.
+- **Established by IDEiL's headline** (the fork's `Informal.Stats.Headline.compute`, `Informal.Stats.replayBuild`):
+  the same comparison of terms and the same axiom rule, made by the site's generator on **the compiled modules of
+  the build the site is generated from** (the challenge read from its `.olean` without importing it, the solution
+  from the generator's environment, the axioms from `collectAxioms`), **and a kernel replay**: the toolchain's
+  `leanchecker` checks every constant of the project's own compiled modules again in Lean's kernel, in a process
+  of its own, while the site is generated. It does **not** build anything in a sandbox and does **not** replay
+  the modules outside the project (Lean's library, Mathlib, other dependencies). Without `comparator.json` (the
+  `Comparator/Challenge.lean` layout) it judges every theorem of the challenge and takes Lean's standard three as
+  the permitted axioms. `WP8-FX-V2-replay-and-marks.md` has the replay.
 - **Established by the editor's Comparator view** (`Ideil.UI.Diff.compare`): the declarations of two open files
   matched by name, with equal **printed** types, no `sorry` and no axiom outside the standard three. Printed
   text can be equal for different terms, so this is weaker again: a drafting aid.
 - **Words.** Headline: "Lean statement proved" (same statement, no `sorry`, no axiom the verdict does not
-  allow), "Same Lean statement as the challenge; the proof uses sorry", "…; the proof rests on an axiom …",
-  "Lean statement differs from the challenge: …", and under the card "Compared by this site's generator from
-  the compiled modules of this build: not rebuilt in a sandbox and not replayed in a kernel, as lake comparator
-  does." Editor view: "Printed statements match".
+  allow, **and** the kernel replay accepted the modules the solution rests on), "Proof rejected by the kernel
+  checker" (the replay rejected the build), "Same Lean statement as the challenge; no sorry; permitted axioms: as
+  the compiled files report, not replayed by a kernel" (no verdict of a replay), "Same Lean statement as the
+  challenge; the proof uses sorry", "…; the proof rests on an axiom …", "Lean statement differs from the
+  challenge: …"; under the cards "Compared by this site's generator from the compiled modules of this build,
+  which it does not rebuild in a sandbox as lake comparator does. The comparison runs no kernel: a verdict says
+  "proved" only when a kernel replay of the solution's modules accepted them."; and the band "Kernel replay".
+  Editor view: "Printed statements match".
 
 ### 7. That the Lean statement says what the informal statement says
 
@@ -201,8 +208,8 @@ toolchain or revision was checked."
 
 1. "Lean complete" is the site's word for "no sorry in the node's Lean code or in what it uses". An expert may
    prefer "sorry-free"; "complete" was kept because the bar's other states are about completeness.
-2. "Lean statement proved" keeps the verb "proved" for the headline, qualified by the sentence under the card.
-   The stricter alternative is "Same Lean statement, no sorry, permitted axioms".
+2. "Lean statement proved" is said only after an accepted kernel replay of the solution's modules; without one
+   the headline uses the stricter wording (`WP8-FX-V2-replay-and-marks.md`).
 3. A site generated from code has no numbers at all, also no chapter numbers.
 4. Without `comparator.json` the permitted axioms are the standard three (before: any axiom).
 5. An extra axiom or compiled code takes the check mark away from a node (warning mark instead).

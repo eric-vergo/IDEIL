@@ -76,6 +76,14 @@ tag := "api-Ideil.Project.CodeSite-defs"
 
 {apiDecl Ideil.Project.CodeSite.timeoutMs}
 
+{apiDecl Ideil.Project.CodeSite.replaySecondsVar}
+
+{apiDecl Ideil.Project.CodeSite.replayRecordVar}
+
+{apiDecl Ideil.Project.CodeSite.replaySeconds}
+
+{apiDecl Ideil.Project.CodeSite.replayEnv}
+
 {apiDecl Ideil.Project.CodeSite.sysrootOf?}
 
 {apiDecl Ideil.Project.CodeSite.generatorArgs}

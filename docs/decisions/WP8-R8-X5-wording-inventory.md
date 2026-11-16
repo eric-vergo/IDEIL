@@ -109,3 +109,25 @@ query interface's JSON.
    sorryAx"). They are sample text for colours, not a state; changing them moves recorded frame digests.
 3. **`kernel check failed` / `pending`** for the second checker's states in a declaration's message: "kernel"
    there covers lean4lean and the re-check; exact enough beside "accepted by a second checker".
+
+## The strings as batch FX-V2 left them
+
+Where a row above and a row here name the same display, this one is the current text
+(`docs/decisions/WP8-FX-V2-replay-and-marks.md`).
+
+| Id | Where | Says now | Established by | Kind |
+|---|---|---|---|---|
+| S15a | headline badge | "Lean statement proved" | same statement, no `sorry`, permitted axioms, **and** an accepted kernel replay (`leanchecker`) of the project's modules the solution rests on | 6 with 3 |
+| S15b | headline badge | "Proof rejected by the kernel checker" + the checker's message | the conditions hold; the replay rejected a module | 3 |
+| S15c | headline badge | "Same Lean statement as the challenge; no sorry; permitted axioms: as the compiled files report, not replayed by a kernel" + the reason | the conditions hold; no verdict of a replay | 6 |
+| S19a | under the headline cards | "Compared by this site's generator from the compiled modules of this build, which it does not rebuild in a sandbox as lake comparator does. The comparison runs no kernel: a verdict says "proved" only when a kernel replay of the solution's modules accepted them." | – | – |
+| S20 | Project Stats, band "Kernel replay" | "Accepted: leanchecker (Lean V) checked every constant of this project's N compiled modules again in Lean's kernel, in a process of its own." / "Rejected: … found a problem in module M. Nothing on this site counts as checked by a kernel." / "Not replayed by a kernel: REASON. The marks on this site say what the compiled files report."; then what a replay leaves trusted | the replay's result | 3 |
+| S1a | node mark `✓` | "Lean proof complete: no sorry in it or in what it uses; checked again in Lean's kernel by leanchecker (Lean V)" | no `sorry`, no extra axiom, and the replay accepted the node's module | 4 with 3 |
+| S1b | node mark `◇` | "Lean proof without sorry, as the compiled files report; not replayed by a kernel (REASON)" | no `sorry`; no accepted replay covers it | 4 |
+| S1c | node mark `⊘` | "Lean proof not accepted: leanchecker (Lean V) rejected this build (module M)" | the replay rejected the build | 3 |
+| E10a | tab mark `–` (dimmed dash) and hover | "Lean's elaborator reported no errors or warnings for this text; not checked by a second checker: WHY" | the engine's finished statement, clean diagnostics | 1 |
+| E10b | tab mark `✓✓` and hover | "No errors or warnings; this saved version was re-checked by a second checker (the re-check on save), which accepted it" (+ "; Lean's own kernel was switched off while it was elaborated (kernel: NONE)") | as before | 3 |
+| E10c | tab mark `K-` and hover | "No errors or warnings from Lean's elaborator, but not checked by any kernel: Lean's own kernel is switched off (kernel: NONE), and no second checker has checked this text: WHY" | kernel route `skip`, no accepted re-check | 1 |
+| E10d | tab marks `Δ` and `?` | "Changed since its last check: …" / "Not confirmed any more: WHY …" | as before, two marks | – |
+| E6a | gutter `–` (dimmed dash) and message | "theorem T: no errors reported by Lean's elaborator; not checked by a second checker" | Lean's "goals accomplished" message, no second checker | 1 and 4 |
+| E7 | gutter `✓✓` and message | "theorem T: no errors reported by Lean's elaborator, accepted by a second checker" | the replay or the re-check accepted its constants | 3 |

@@ -44,22 +44,27 @@ limit:** on the external engine (a project on another toolchain) the imports are
 documents are checked again when a build IDEiL started ends, and a build made outside IDEiL is not
 noticed there. The toolchain's own library is assumed not to change under a running IDEiL.
 
-### The two positive marks
+### The positive mark, and the mark that is not one
 
 | State | Tab | Meaning |
 |---|---|---|
-| `passed route` | `✓✓`, success colour (`check-all`) | finished for this text and confirmed inputs, no errors or warnings, the buffer saved, and this same text re-checked and accepted by an independent check (the verified re-check, or the lean4lean replay) |
-| `elaborated why` | `✓`, dimmed (`check`) | the same statement of the engine with Lean's own kernel inline, but no independent check of this text: unsaved changes, the re-check switched off, no checker on this route, not run yet, the text changed since |
+| `passed route` | `✓✓`, success colour (`check-all`): the only tick | finished for this text and confirmed inputs, no errors or warnings, the buffer saved, and this same text re-checked and accepted by an independent check (the verified re-check, or the lean4lean replay) |
+| `elaborated why` | `–`, dimmed (`dash`): not a tick | the same statement of the engine: Lean's elaborator reported no errors or warnings, and no independent check of this text: unsaved changes, the re-check switched off, no checker on this route, not run yet, the text changed since |
 
 Lean's inline kernel is what `set_option debug.skipKernelTC` in a file turns off, so `elaborated`
-claims no kernel verdict. The gutter follows: `✓✓` in the success colour only for a declaration an
-independent check accepted in this version, `✓` dimmed for one that only elaborated, and no
+claims no kernel verdict, and none of its words say kernel, accepted, verified or proved. It
+reports the absence of bad news from the elaborator, which the rule above gives no positive
+mark: it is a dash (`WP8-FX-V2-replay-and-marks.md` §2 has the argument). The gutter follows:
+`✓✓` in the success colour only for a declaration an independent check accepted in this version
+(a single tick where the gutter is narrow), a dimmed dash for one that only elaborated, and no
 positive mark at all on any declaration of a file the re-check rejected (which declaration
 depends on the rejected constant is not known). `unconfirmed why` (`?`) is a check that is no
-longer confirmed: an import rebuilt, a hidden tab's worker silent, no engine kept for a hidden tab.
+longer confirmed: an import rebuilt, a hidden tab's worker silent, no engine kept for a hidden
+tab; a text changed since its check on a hidden tab is `Δ`. With Lean's own kernel switched off
+(`IDEIL_KERNEL=skip`) the mark follows what was checked: `✓✓` once the re-check accepted the
+saved text, `K-` until then.
 
-Defaults taken, pending the owner's review: the weaker mark is a single dimmed tick (alternatives:
-a ring, a tilde, a word); the engine item's idle mark is the word `idle`.
+Default taken, pending the owner's review: the engine item's idle mark is the word `idle`.
 
 ## 2. The trust gate is a type
 
