@@ -333,7 +333,13 @@ kernel in it, the compiled modules outside the project (Lean's own library, Math
 dependencies are loaded, not replayed), and Lean's elaborator for the step from the source to
 the compiled module. The replay runs while the site is generated, at a low priority and with a
 time limit; a module it accepted is not replayed again while its compiled file, its imports in
-the project and the checker stay the same. For a site IDEiL generates from code the record of
+the project and the checker stay the same. Each module is replayed by a checker process of its
+own, a few at a time, so the memory of each stays at what one module needs (a few hundred
+megabytes for a module that imports Mathlib, where one process for every module took tens of
+gigabytes); the processes run at once share a quarter of the Mac's memory, and one that goes over
+its share is stopped and the site says "the replay was stopped: … went over its memory limit",
+never "proved". While IDEiL generates a site from code, the message line says what the replay is
+doing, and Build: Cancel stops the generation with its replay. For a site IDEiL generates from code the record of
 accepted modules is kept with the generated site, not in the project. `lake comparator` builds
 the project from its sources in a sandbox and replays the imports too; run it before you rely on
 a result.
