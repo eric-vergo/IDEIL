@@ -89,12 +89,14 @@ default value, anonymous-constructor or structure-instance syntax against the pr
 ## The generated site
 
 **Q14.** Build a project whose site says "Lean statement proved" where `lake comparator` would reject it, other
-than by the kernel-off forgery of `MATRIX.md` row M10, which the site's kernel replay now rejects. The replay
-is `leanchecker` on the project's own compiled modules: it does not replay the modules outside the project, it
-reads the `.olean` files the project's build wrote, and an accepted module is recorded and not replayed again
-while its compiled file, its imports in the project and the checker stay the same (`SITES.md`, "The kernel
-replay"). Can you get "proved" past it: through a dependency, through the record, through a module the replay
-does not cover, through a declaration in the file that generates the site? Other starting points in `fork:src/VersoBlueprint/Stats/Comparator.lean`:
+than by the kernel-off forgery of `MATRIX.md` rows M10, M12 and M13 (in the solution, in a dependency, behind
+a second file of the solution module's name), which the site's kernel replay now rejects or refuses. The
+replay loads the `.olean` files the project's build wrote, in a worker process, exports the judged theorem
+and the nodes' declarations with every constant they depend on, and has `leanchecker --from-export` check the
+export from an empty environment; an export identical, byte for byte, to one a checker accepted is not checked
+again (`SITES.md`, "The kernel replay"). Can you get "proved" past it: through the export (the generator
+writes it and nothing reads it back), through the record, through a constant the theorem does not depend on
+but its meaning does, through the worker, through a declaration in the file that generates the site? Other starting points in `fork:src/VersoBlueprint/Stats/Comparator.lean`:
 a compiled challenge older than its source with an edit inside a statement (`matchesSource` compares only name
 ranges); a challenge import compiled against another version of a module; `definition_names` holes; private
 names; `env.header.isModule` choosing `exported` over `complete`; a solution whose module is in the import

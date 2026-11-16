@@ -11,7 +11,7 @@ below was re-read against the code named in it for this packet; where a row coul
 so.
 
 Paths are relative to the repository root unless they start with `fork:` (the owner's fork of
-verso-blueprint, the site generator, at the revision IDEiL pins: `d708d33e`, see `generator/lake-manifest.json`)
+verso-blueprint, the site generator, at the revision IDEiL pins: `9f7cabb5`, see `generator/lake-manifest.json`)
 or `pilean:` (the PILean image library, see `FIGURES.md`).
 
 ## 1. Elaborated without errors

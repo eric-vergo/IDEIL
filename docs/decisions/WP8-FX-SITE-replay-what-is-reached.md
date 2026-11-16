@@ -27,7 +27,7 @@ memory limit, the neutral wording with the reason.
 
 ## What runs now
 
-Fork pull requests `eric-vergo/verso-blueprint` #14 and #15 (`Informal.Stats.ProjectStats.withKernelReplayAt`,
+Fork pull requests `eric-vergo/verso-blueprint` #14, #15 and #16 (`Informal.Stats.ProjectStats.withKernelReplayAt`,
 `ReplayRequest.run`, `prepareExport`, `checkExport`).
 
 - **What "reaches" means.** The roots are the Lean declarations of the site's nodes and the theorems the

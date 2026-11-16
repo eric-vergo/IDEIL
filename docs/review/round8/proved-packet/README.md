@@ -48,7 +48,7 @@ again.
 | `shots/` | the screenshots `MATRIX.md` refers to |
 
 Code references are `path` plus a function name; `fork:` paths are in the owner's verso-blueprint fork at the
-revision IDEiL pins (`d708d33e`, `generator/lake-manifest.json`), `pilean:` paths in PILean
+revision IDEiL pins (`9f7cabb5`, `generator/lake-manifest.json`), `pilean:` paths in PILean
 (`github.com/eric-vergo/PILean`, `main`). The design records behind the packet are in `docs/decisions/` (the
 file names carry internal ids; the content is self-contained).
 
@@ -81,8 +81,9 @@ bash tests/gui/t1b.sh /tmp/out hostile trust               # the hostile project
 never take focus (`docs/QA-GUI.md`). The flows that touch this packet: `trust`, `hostile` (workspace trust and
 the hostile project of `tests/gui/hostile-project.sh`), `codesite` (a site generated from a project's build,
 needs built test projects), `stats` and `nodeview` (the Project Stats page and the graph's node view), `policy`,
-`staticmath`, `scaffold` (Create from Code), `fileicons`, and `replay` (the kernel replay's four states on sites
-generated from `tests/fixtures/replay-states`: accepted, a forged proof rejected, no checker, no time). Single step scripts run with `bash
+`staticmath`, `scaffold` (Create from Code), `fileicons`, and `replay` (the kernel replay's six states on sites
+generated from `tests/fixtures/replay-states`: accepted, a forged proof rejected, no checker, no time, a forged
+constant in a dependency rejected, one module name with two compiled files not compared). Single step scripts run with `bash
 scripts/gui-drive.sh <script> [files…]`; the step language is in `IdeilGui/Script.lean` and `docs/QA-GUI.md`.
 
 **The example project** (matrix rows M6, M7). It is a port of one problem of OpenAI's public release of
@@ -126,8 +127,9 @@ Stated as plainly as the rest. Each is also marked where it matters in the other
    is tested end to end only by the four cases of `tests/pty/test_verdict_currency.py` and the GUI flows.
 5. **PILean and its Mathlib package were not built** for this packet; `FIGURES.md` quotes their sources and
    documentation.
-6. **The fork's browser suite** (`tests/browser` in the fork) was not run in this round; the site checks of
-   `MATRIX.md` were made in headless Chromium against built sites instead.
+6. **The fork's browser suite** (`tests/browser` in the fork) was run offline for the change of J8 (146 passed,
+   6 failed, 146 skipped; the six fail on the fork's trunk as well); the site checks of `MATRIX.md` were made
+   in headless Chromium against built sites.
 7. **Who found what** is recorded only as far as the repository records it; the independent review's own
    report is not in the repository (`HISTORY.md` says where its findings are).
 8. **Three defects the first version of this packet reported are fixed** and described as they are now: the dim
@@ -135,6 +137,9 @@ Stated as plainly as the rest. Each is also marked where it matters in the other
    proof no kernel replayed (J3; `MATRIX.md` rows M10 and M11). Three more since: a site's success colours
    follow the replay (J4), a code block in a file that is never compiled gets no check mark (J5), and a hidden
    tab no longer keeps the double tick over a file changed on disk (J6). One more after that: a re-check's
-   answer about the text before an Undo could give the text after it the double tick (J7).
+   answer about the text before an Undo could give the text after it the double tick (J7). And two ways to a
+   false "Lean statement proved" on a site, found by an independent review of the released build: the replay
+   could check another file than the one the site reports on, and it never checked a dependency (J8;
+   `MATRIX.md` rows M12 and M13).
 9. Not attempted: a project on another toolchain with a rebuilt import (Q10), a rebuild that keeps modification
    time and size (Q8), two editor groups on one file (Q1).

@@ -2,7 +2,7 @@
 
 IDEiL can show a project's blueprint site: either the project's own Verso blueprint, or a site IDEiL
 generates from the compiled code of a project that has none ("Blueprint: Open" on such a project). Both are
-built by the owner's fork of verso-blueprint (`fork:` below, at the revision IDEiL pins, `d708d33e`, in
+built by the owner's fork of verso-blueprint (`fork:` below, at the revision IDEiL pins, `9f7cabb5`, in
 `generator/lake-manifest.json`; a project with its own blueprint builds with its own pinned VersoBlueprint,
 which `MATRIX.md` names per row). The site reads everything from the compiled modules of one build, and
 **while it is generated the generator runs a kernel replay of what the site's declarations depend on**: the
@@ -172,8 +172,8 @@ generator was compiled, with the neutral verdict.
 
 **The forged proof** (`MATRIX.md` row M10): a solution whose proof uses a constant added with the kernel switched
 off (`set_option debug.skipKernelTC true` with `Lean.addDecl`) has no `sorry` and no extra axiom, so step 4
-accepts it. The kernel replay rejects the export ("while replaying declaration 'Cmp.sneaky': (kernel) declaration
-type mismatch, 'Cmp.sneaky' has type True but it is expected to have type False"), and the badge reads "Proof
+accepts it. The kernel replay rejects the export ("while replaying declaration 'sneaky': (kernel) declaration
+type mismatch, 'sneaky' has type True but it is expected to have type False"), and the badge reads "Proof
 rejected by the kernel checker". Before the replay existed the badge read "Lean statement proved". Neither the
 editor nor the fork flags `debug.skipKernelTC` in a source; the replay is what notices.
 
