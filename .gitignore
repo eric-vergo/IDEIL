@@ -12,6 +12,8 @@ docs/qa/**/*.png
 # the round-8 art comparison sheets and the QA pass's evidence shots are read by the owner
 !docs/qa/round8/art/*.png
 !docs/qa/round8/passes/qa-r8/*.png
+# the browser shots of the site matrix that docs/qa/round8/passes/x5/CHECK.md lists
+!docs/qa/round8/passes/x5/*.png
 # curated, downscaled blueprint review shots (WP5-S4) are committed
 !docs/qa/round6/blueprint/*.png
 !docs/qa/round6/viewer/*.png
