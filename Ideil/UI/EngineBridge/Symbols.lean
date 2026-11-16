@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.EngineBridge.Requests
 import Ideil.Project.WorkspaceSymbols
 import Ideil.UI.State.Engine
+import Ideil.UI.Panel
 
 /-!
 # Workspace symbols

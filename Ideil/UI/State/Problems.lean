@@ -3,6 +3,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.State.Groups
+import Ideil.UI.FileTree
+import Ideil.UI.Panel
 
 /-!
 # Problems rows and the outline's empty text

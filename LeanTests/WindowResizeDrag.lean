@@ -4,7 +4,9 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Stub
 import LeanTests.PixelChrome
-import LeanTests.Support
+import LeanTests.Support.Events
+import LeanTests.Support.Check
+import LeanTests.Support.Timing
 
 /-!
 # Window resizing: the title row's drag area and the frame's cell writes

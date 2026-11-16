@@ -4,6 +4,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.PxPanel
 import Ideil.UI.PanelRows
+import Ideil.UI.Panel
+import Ideil.UI.Search
 
 /-!
 # The panel's list tabs in pixels

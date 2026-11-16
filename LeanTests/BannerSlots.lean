@@ -7,7 +7,8 @@ import Ideil.UI.PxTrust
 import Ideil.Project.ThemeImport
 import LeanTests.TrustPrompt
 import LeanTests.PixelHitPath
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
 
 /-!
 # The restricted-mode banner's theme slots

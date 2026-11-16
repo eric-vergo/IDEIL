@@ -3,7 +3,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.App.Terminal
-import LeanTests.Support
+import LeanTests.Support.TempDir
+import LeanTests.Support.Events
+import LeanTests.Support.Check
 
 /-!
 # The toolchain the terminal panel's `lean` and `lake` find

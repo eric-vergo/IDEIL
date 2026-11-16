@@ -5,7 +5,10 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import IdeilGui.Mouse
 import LeanTests.ResizeScroll
 import LeanTests.WelcomeTab
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import Ideil.UI.Panel
+import Ideil.UI.WebPolicy
 
 /-!
 # The wheel: one size-aware path for every surface

@@ -6,6 +6,7 @@ import Ideil.UI.TrustPrompt
 import Ideil.UI.Codicon
 import Ideil.UI.VM.Types
 import Ideil.Core.Color
+import Ideil.UI.State.Layout
 
 /-!
 # The restricted-mode banner in pixels

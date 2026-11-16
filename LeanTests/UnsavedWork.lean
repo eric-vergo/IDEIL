@@ -5,7 +5,10 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import IdeilGui.Stub
 import IdeilGui.Loop
 import Ideil.Project.Recovery
-import LeanTests.Support
+import LeanTests.Support.TempDir
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import Ideil.UI.Panel
 
 /-!
 # Unsaved work is never lost without a word

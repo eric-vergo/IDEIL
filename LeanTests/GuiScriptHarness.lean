@@ -7,7 +7,10 @@ import LeanTests.SessionRestore
 import IdeilGui.Script
 import IdeilGui.Probe
 import IdeilGui.WebTest
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import Ideil.UI.Panel
+import Ideil.UI.WebPolicy
 
 /-!
 # Scripted-GUI assertion harness tests

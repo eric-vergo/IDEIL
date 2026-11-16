@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import LeanTests.PixelChrome
 import LeanTests.PixelHitPath
 import LeanTests.SymlinkScanDeleteDialogs
+import Ideil.UI.Panel
 
 /-!
 # Small visible defects

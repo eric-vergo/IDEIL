@@ -8,7 +8,10 @@ import IdeilGui.Keys
 import IdeilGui.Menu
 import Ideil.Project.Session
 import Ideil.UI.EngineBridge
-import LeanTests.Support
+import LeanTests.Support.TempDir
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import LeanTests.Support.Fixtures
 import LeanTests.Support.Mouse
 
 /-!

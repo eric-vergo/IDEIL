@@ -5,8 +5,11 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.App
 import Ideil.Project.OwnSource
 import Ideil.Core.Version
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.TempDir
+import LeanTests.Support.Events
 import LeanTests.WebTabLinks
+import Ideil.UI.Panel
 
 /-!
 # Links into IDEiL's own source, and the build identity

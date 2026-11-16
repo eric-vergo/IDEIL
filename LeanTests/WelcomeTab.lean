@@ -8,7 +8,9 @@ import IdeilGui.Render
 import IdeilGui.Script
 import IdeilGui.Menu
 import Ideil.UI.Launch
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.TempDir
+import LeanTests.Support.Events
 import LeanTests.Support.Mouse
 
 /-!

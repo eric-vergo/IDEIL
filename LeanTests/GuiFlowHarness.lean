@@ -8,7 +8,9 @@ import LeanTests.PixelHitPath
 import IdeilGui.Script
 import IdeilGui.Loop
 import IdeilGui.Probe
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import LeanTests.Support.Units
 
 /-!
 # The scripted GUI flows' harness

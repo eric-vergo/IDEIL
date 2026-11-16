@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.State.Record
+import Ideil.UI.FileTree
 
 /-!
 # Engine workers, as the user sees them

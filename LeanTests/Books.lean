@@ -5,8 +5,10 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Project.BookLinks
 import Ideil.Project.ScratchFile
 import Ideil.UI.RunWebJump
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
 import LeanTests.ScratchpadPanel
+import Ideil.UI.Panel
 
 /-!
 # Open in Scratchpad: the bundled books' code-block links

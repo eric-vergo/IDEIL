@@ -4,7 +4,9 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.Trust
 import Ideil.Term.Ansi
-import LeanTests.Support
+import LeanTests.Support.TempDir
+import LeanTests.Support.Check
+import LeanTests.Support.Events
 
 /-!
 # Trust records say what the user agreed to; git's trust subject is the folder git reads; titles

@@ -4,6 +4,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.RunCore
 import Ideil.UI.Chrome  -- the OUTLINE section under the tree (the wheel's deepest position)
+import Ideil.UI.Chrome
+import Ideil.UI.FileTree
 
 /-!
 # Sidebar file tree and quick open: the reducer side

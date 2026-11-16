@@ -4,7 +4,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.ThemeRecipe
 import Ideil.UI.App
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
 
 /-!
 # Theme rule and recipe tests

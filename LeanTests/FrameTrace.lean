@@ -4,7 +4,9 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.FrameTrace
 import LeanTests.PixelChrome
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import Ideil.UI.Panel
 
 /-!
 # The frame trace's lines

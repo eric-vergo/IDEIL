@@ -3,7 +3,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.PixelChrome
-import LeanTests.Support
+import LeanTests.Support.Events
+import LeanTests.Support.Check
+import Ideil.UI.Panel
 
 /-!
 # Visual polish tests

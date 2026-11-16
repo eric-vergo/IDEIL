@@ -10,6 +10,7 @@ import Ideil.UI.EngineBridge
 import Ideil.UI.RunDisk
 import LeanTests.Support.Check
 import LeanTests.Support.TempDir
+import Ideil.UI.Panel
 
 /-!
 # Kept engines: what a kept tab shows, its key, its kind and its trust

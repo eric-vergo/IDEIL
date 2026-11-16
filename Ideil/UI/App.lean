@@ -10,6 +10,7 @@ import Ideil.UI.App.Terminal
 import Ideil.UI.App.Jobs
 import Ideil.UI.App.Commands
 import Ideil.UI.App.Loop
+import Ideil.UI.Panel
 
 /-!
 # Main loop

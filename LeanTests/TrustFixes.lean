@@ -10,7 +10,11 @@ import LeanTests.SymlinkScanDeleteDialogs
 import LeanTests.ProductBuild
 import Ideil.Kernel.Verify
 import Ideil.Project.Recovery
-import LeanTests.Support
+import LeanTests.Support.TempDir
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import LeanTests.Support.Mouse
+import Ideil.UI.Panel
 
 /-!
 # Workspace trust as a user meets it: the banner, the close request, the prompt after a menu

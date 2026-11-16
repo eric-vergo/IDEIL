@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.RunCore
 import Ideil.UI.RunTree
+import Ideil.UI.FileTree
 
 /-!
 # Git marks and commands: the reducer

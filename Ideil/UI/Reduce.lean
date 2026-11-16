@@ -6,6 +6,9 @@ import Ideil.UI.State
 import Ideil.Term.Input
 import Ideil.Edit.Indent
 import Ideil.Edit.LineOps
+import Ideil.UI.FileTree
+import Ideil.UI.Panel
+import Ideil.UI.Search
 
 /-!
 # Reducer building blocks

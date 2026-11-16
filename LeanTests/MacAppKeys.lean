@@ -6,7 +6,9 @@ import IdeilGui.Stub
 import IdeilGui.Loop
 import IdeilGui.Menu
 import IdeilGui.Keys
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import LeanTests.Support.Fixtures
 
 /-!
 # Keys the macOS app advertises

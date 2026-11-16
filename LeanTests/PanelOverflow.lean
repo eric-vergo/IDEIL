@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.PixelChrome
 import LeanTests.PixelHitPath
+import Ideil.UI.Panel
 
 /-!
 # The panel's overflow menu

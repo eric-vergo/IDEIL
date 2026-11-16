@@ -8,6 +8,7 @@ import LeanTests.ViewConsistency
 import LeanTests.VisibleDefects
 import LeanTests.ThPixel
 import LeanTests.Library
+import Ideil.UI.Panel
 
 /-!
 # Scroll bars by points, and presses against what is drawn

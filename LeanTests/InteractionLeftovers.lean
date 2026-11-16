@@ -3,8 +3,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.CellPagesPixel
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import LeanTests.Support.Fixtures
 import Ideil.UI.Draw.Frame
+import Ideil.UI.Panel
 
 /-!
 # Visual and interaction leftovers

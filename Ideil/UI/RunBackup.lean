@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.Session
 import Ideil.UI.BackupText
+import Ideil.UI.FileTree
 
 /-!
 # Restoring unsaved buffers, and quitting without the save prompt

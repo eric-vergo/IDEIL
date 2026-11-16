@@ -4,7 +4,10 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.Tree
 import Ideil.Project.Search
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.TempDir
+import LeanTests.Support.Events
+import LeanTests.Support.Fixtures
 
 /-!
 # Symbolic links in recursive file operations

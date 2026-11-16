@@ -6,6 +6,9 @@ import Ideil.UI.Reduce
 import Ideil.UI.KeyMap
 import Ideil.UI.VM.CellHit
 import Ideil.UI.PanelRows
+import Ideil.UI.FileTree
+import Ideil.UI.Panel
+import Ideil.UI.Search
 
 /-!
 # Find bar, panel tabs, diagnostics navigation, back / forward

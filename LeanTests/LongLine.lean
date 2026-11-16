@@ -5,7 +5,11 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import IdeilGui.Loop
 import LeanTests.LargeFileKeys
 import LeanTests.PaneScroll
-import LeanTests.Support
+import LeanTests.Support.TempDir
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import LeanTests.Support.Mouse
+import Ideil.UI.Panel
 
 /-!
 # Very long lines

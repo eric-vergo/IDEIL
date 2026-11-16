@@ -2,7 +2,11 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import Ideil.UI.State
+import Ideil.UI.State.Doc
+import Ideil.UI.State.Access
+import Ideil.UI.State.Cmd
+import Ideil.UI.State.Groups
+import Ideil.UI.State.Record
 
 /-!
 # Asking for the lexer's catch-up and adopting it

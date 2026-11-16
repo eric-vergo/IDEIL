@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.View.Bars
 import Ideil.UI.View.Editor
+import Ideil.UI.Panel
 
 /-!
 # Side panes and the split editor

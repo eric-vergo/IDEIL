@@ -8,6 +8,7 @@ import Ideil.UI.RunDiff
 import Ideil.UI.RunDialog
 import Ideil.UI.RunTreeOps
 import Ideil.UI.Scrollbar
+import Ideil.UI.Panel
 
 /-!
 # Mouse on scrollbars, gutter, tab strip, breadcrumbs, panel and outline

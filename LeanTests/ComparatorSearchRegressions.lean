@@ -8,7 +8,9 @@ import IdeilGui.Loop
 import IdeilGui.Menu
 import IdeilGui.Render
 import Ideil.Project.Setup
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import Ideil.UI.Panel
 
 /-!
 # QA fixes: third pass of the third round

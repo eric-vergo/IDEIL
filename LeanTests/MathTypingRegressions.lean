@@ -8,7 +8,9 @@ import Ideil.UI.MathView
 import LeanTests.PixelChromeBase
 import LeanTests.PixelChrome
 import LeanTests.MathRendered
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import Ideil.UI.Panel
 
 /-!
 # Regression tests for the findings of one QA pass

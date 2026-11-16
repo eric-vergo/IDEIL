@@ -6,7 +6,9 @@ import IdeilGui.Loop
 import Ideil.Project.TexMacros
 import Ideil.UI.MathView
 import LeanTests.PixelChromeBase
-import LeanTests.Support
+import LeanTests.Support.TempDir
+import LeanTests.Support.Check
+import LeanTests.Support.Events
 
 /-!
 # A project's TeX macros in the editor's formulas

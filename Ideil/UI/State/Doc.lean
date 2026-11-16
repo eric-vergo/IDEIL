@@ -13,6 +13,7 @@ import Ideil.UI.MarkdownState
 import Ideil.UI.State.Blueprint
 import Ideil.UI.WorkspaceSymbols
 import Ideil.UI.State.Nav
+import Ideil.UI.Nav
 
 /-!
 # Documents and engine updates

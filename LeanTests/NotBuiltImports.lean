@@ -9,6 +9,7 @@ import LeanTests.LakeReuse
 import LeanTests.Support.Check
 import LeanTests.Support.TempDir
 import LeanTests.Support.Permits
+import Ideil.UI.Panel
 
 /-!
 # The "imports not built" warning names the module and the command that builds it

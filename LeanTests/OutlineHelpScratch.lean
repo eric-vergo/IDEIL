@@ -4,7 +4,9 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.PaneScroll
 import LeanTests.SmoothScroll
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import Ideil.UI.Panel
 
 /-!
 # The OUTLINE section, the key reference and the scratchpad by points

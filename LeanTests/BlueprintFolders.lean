@@ -6,6 +6,8 @@ import LeanTests.TrustPrompt
 import Ideil.UI.EngineBridge
 import Ideil.Project.Build
 import LeanTests.Support.Permits
+import Ideil.Engine.Pool
+import Ideil.UI.Panel
 
 /-!
 # Verso and LaTeX blueprint folders, and honest build messages

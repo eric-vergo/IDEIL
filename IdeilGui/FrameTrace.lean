@@ -3,6 +3,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.App
+import Ideil.UI.Layout.Points
+import Ideil.UI.Panel
 
 /-!
 # The frame trace

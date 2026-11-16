@@ -18,6 +18,7 @@ import Ideil.Project.BlueprintCache
 import Ideil.Project.Tree
 import LeanTests.Support.Check
 import LeanTests.Support.TempDir
+import Ideil.UI.Panel
 
 /-!
 # Shared helper tests

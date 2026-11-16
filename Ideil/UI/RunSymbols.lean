@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.RunNav
 import Ideil.UI.Debounce
+import Ideil.UI.FileTree
 
 /-!
 # Go to Symbol in Workspace

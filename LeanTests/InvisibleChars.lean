@@ -4,8 +4,11 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Stub
 import IdeilGui.Loop
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import LeanTests.Support.Timing
 import LeanTests.PixelChrome
+import Ideil.UI.Panel
 
 /-!
 # Bidirectional and invisible characters are shown

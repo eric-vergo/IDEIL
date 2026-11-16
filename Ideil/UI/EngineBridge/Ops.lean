@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.EngineBridge.Types
 import Ideil.UI.State.Access
+import Ideil.Engine.Pool
 
 /-!
 # Engine operations

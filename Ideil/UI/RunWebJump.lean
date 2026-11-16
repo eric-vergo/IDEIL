@@ -12,6 +12,8 @@ import Ideil.Core.Path
 import Ideil.Core.Url
 import Ideil.UI.RunScratch
 import Ideil.UI.TrustPrompt
+import Ideil.UI.Search
+import Ideil.UI.WebPolicy
 
 /-!
 # Web tab jumps, the blueprint in a web tab, Reveal in Blueprint

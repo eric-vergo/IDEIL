@@ -4,8 +4,10 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.App
 import Ideil.Project.CodeSiteStatements
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
 import LeanTests.CodeSiteUi
+import Ideil.UI.Panel
 
 /-!
 # Informal statements of generated sites, and page declarations after a rebuild

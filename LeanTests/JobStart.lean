@@ -4,7 +4,9 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.EngineBridge
 import LeanTests.LargeFileKeys
-import LeanTests.Support
+import LeanTests.Support.TempDir
+import LeanTests.Support.Check
+import LeanTests.Support.Events
 
 /-!
 # The frame that starts a background job

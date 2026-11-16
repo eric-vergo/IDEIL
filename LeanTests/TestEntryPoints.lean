@@ -4,7 +4,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Std.Data.HashMap
 import Std.Data.HashSet
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Units
 
 /-!
 # Every test entry point is run by a gate

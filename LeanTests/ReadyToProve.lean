@@ -9,7 +9,9 @@ import IdeilGui.Script
 import Ideil.UI.EngineBridge
 import Ideil.Project.BlueprintAnchors
 import Ideil.Project.Serve
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import Ideil.UI.Panel
 
 /-!
 # Blueprint "Ready to Prove" tests

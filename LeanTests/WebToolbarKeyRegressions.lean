@@ -5,7 +5,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import IdeilGui.Stub
 import IdeilGui.Loop
 import LeanTests.PixelChrome
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
 
 /-!
 # Regression tests for the findings of a QA pass of the manual, the Help menu and the bundle

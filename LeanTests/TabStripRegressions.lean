@@ -10,7 +10,10 @@ import Ideil.UI.EngineBridge
 import Ideil.Project.Setup
 import LeanTests.PixelChrome
 import Ideil.Project.Tree
-import LeanTests.Support
+import LeanTests.Support.TempDir
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import Ideil.UI.Panel
 
 /-!
 # QA fixes: third pass of the fifth round

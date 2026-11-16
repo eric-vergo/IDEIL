@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.View
 import Ideil.UI.PxIcons
 import Ideil.UI.PanelRows
+import Ideil.UI.Panel
 
 /-!
 # The panel header and the Problems list in pixels

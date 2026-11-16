@@ -6,7 +6,9 @@ import IdeilGui.Stub
 import IdeilGui.Loop
 import Ideil.Engine.Client
 import Ideil.Project.Recovery
-import LeanTests.Support
+import LeanTests.Support.TempDir
+import LeanTests.Support.Check
+import LeanTests.Support.Events
 
 /-!
 # What a child's output, a crash and a build may not do

@@ -6,6 +6,8 @@ import Ideil.UI.Welcome
 import Ideil.UI.PxWelcome  -- the page's heights in points (the wheel's range)
 import Ideil.UI.Session
 import Ideil.Core.Path
+import Ideil.UI.FileTree
+import Ideil.UI.PxWelcome
 
 /-!
 # Open Folder / Open File / Open Recent and the workspace switch

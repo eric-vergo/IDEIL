@@ -4,6 +4,10 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.State.Math
 import Ideil.UI.State.TabStrip
+import Ideil.UI.FileTree
+import Ideil.UI.Layout.Points
+import Ideil.UI.Panel
+import Ideil.UI.WebPolicy
 
 /-!
 # State layout and scrolling

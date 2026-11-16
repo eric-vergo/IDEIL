@@ -5,6 +5,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.Update
 import Ideil.UI.Library
 import LeanTests.Support.Check
+import Ideil.UI.Panel
+import Ideil.UI.Search
 
 /-!
 # Without a settings folder, each feature that keeps something there says so once

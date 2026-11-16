@@ -26,6 +26,7 @@ import Ideil.Project.ScratchFile
 import Ideil.Project.BlueprintCache
 import Ideil.Project.Search
 import Ideil.Project.Git
+import Ideil.UI.Panel
 
 /-!
 # Unit tests

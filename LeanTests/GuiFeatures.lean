@@ -8,7 +8,10 @@ import IdeilGui.Mouse
 import IdeilGui.Loop
 import IdeilGui.Script
 import Ideil.UI.EngineBridge
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.TempDir
+import LeanTests.Support.Events
+import Ideil.UI.Panel
 
 /-!
 # GUI layer tests

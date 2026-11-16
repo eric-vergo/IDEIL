@@ -9,6 +9,7 @@ import IdeilGui.Loop
 import IdeilGui.Raylib
 import IdeilGui.Script
 import Ideil.Rt.TestHooks
+import Ideil.UI.WebPolicy
 
 /-!
 # The `ideil-gui` executable

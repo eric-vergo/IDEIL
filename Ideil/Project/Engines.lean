@@ -2,7 +2,12 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import Ideil.Engine
+import Ideil.Engine.Types
+import Ideil.Engine.Worker
+import Ideil.Engine.Client
+import Ideil.Engine.Supervised
+import Ideil.Engine.Embedded
+import Ideil.Engine.External
 import Ideil.Project.Setup
 import Ideil.Engine.SrcPath
 import Ideil.Engine.Beam

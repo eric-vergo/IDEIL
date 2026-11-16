@@ -8,7 +8,9 @@ import IdeilGui.Loop
 import IdeilGui.Render
 import Ideil.UI.EngineBridge
 import Ideil.Project.Search
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.TempDir
+import LeanTests.Support.Events
 
 /-!
 # QA fixes: final fix round of the third round

@@ -6,7 +6,8 @@ import IdeilGui.Script
 import IdeilGui.Stub
 import IdeilGui.Probe
 import LeanTests.PixelChrome
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
 
 /-!
 # What the parity runner needs from scripted runs

@@ -4,6 +4,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.RunSearch
 import Ideil.UI.PxDialog  -- `scrollMax`: how far a tall dialog's body scrolls
+import Ideil.UI.PxDialog
+import Ideil.UI.Search
 
 /-!
 # Dialogs, the key reference and the popups by mouse

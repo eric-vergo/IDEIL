@@ -7,7 +7,10 @@ import IdeilGui.Loop
 import IdeilGui.Render
 import IdeilGui.WebSync
 import Ideil.UI.PxFrame
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import LeanTests.Support.Timing
+import LeanTests.Support.Fixtures
 
 /-!
 # Pixel chrome foundation tests

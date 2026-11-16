@@ -5,7 +5,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import LeanTests.PixelChrome
 import IdeilGui.FileIconStore
 import IdeilGui.Stub
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
 
 /-!
 # Drawn file icons

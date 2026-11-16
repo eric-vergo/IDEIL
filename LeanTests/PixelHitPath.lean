@@ -7,7 +7,9 @@ import Ideil.UI.PxTargets
 import LeanTests.ChromePolish
 import LeanTests.CellPagesPixel
 import LeanTests.MathRendered
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import LeanTests.Support.Fixtures
 
 /-!
 # Pixel hit path and composed frame

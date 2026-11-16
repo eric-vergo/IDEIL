@@ -4,6 +4,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.RunCore
 import Ideil.UI.Sorries
+import Ideil.UI.FileTree
+import Ideil.UI.Panel
 
 /-!
 # Sorry tracker: the reducer side

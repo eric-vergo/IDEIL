@@ -17,6 +17,10 @@ import Ideil.UI.RowScroll
 import Ideil.UI.TrustState
 import Ideil.UI.LibraryState
 import Ideil.UI.VerifyBuild
+import Ideil.UI.FileTree
+import Ideil.UI.Find
+import Ideil.UI.Panel
+import Ideil.UI.Search
 
 /-!
 # Editor state record

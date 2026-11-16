@@ -5,7 +5,9 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import LeanTests.PixelChromeBase
 import Ideil.UI.PxTargets
 import IdeilGui.Script
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import Ideil.UI.Panel
 
 /-!
 # Pixel chrome tests

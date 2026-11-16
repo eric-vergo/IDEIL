@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.Completion
 import Ideil.UI.Hover
+import Ideil.UI.Nav
 
 /-!
 # Navigation requests

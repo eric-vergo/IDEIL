@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.TrustPrompt
+import Ideil.UI.Panel
 
 /-!
 # Blueprint: Extract from Code, in the reducer and the shell

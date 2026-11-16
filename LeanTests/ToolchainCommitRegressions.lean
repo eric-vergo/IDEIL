@@ -10,6 +10,7 @@ import Ideil.Rt.Sysroot
 import Ideil.Project.Document
 import LeanTests.Support.Check
 import LeanTests.Support.TempDir
+import Ideil.UI.Panel
 
 /-!
 # Fixes of the second regression pass

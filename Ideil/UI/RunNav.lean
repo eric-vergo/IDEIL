@@ -10,6 +10,8 @@ import Ideil.UI.RunDocs
 import Ideil.UI.RunScratch
 import Ideil.UI.Outline
 import Ideil.UI.MathView
+import Ideil.UI.FileTree
+import Ideil.UI.Panel
 
 /-!
 # Engine-backed navigation

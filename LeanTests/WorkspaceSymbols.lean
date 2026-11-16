@@ -6,6 +6,8 @@ import Ideil.Project.WorkspaceSymbols
 import Ideil.UI.EngineBridge
 import Ideil.UI.Update
 import LeanTests.FindReferences
+import Ideil.UI.MenuTree
+import Ideil.UI.Panel
 
 /-!
 # Go to Symbol in Workspace

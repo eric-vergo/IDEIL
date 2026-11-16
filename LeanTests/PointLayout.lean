@@ -6,7 +6,10 @@ import IdeilGui.Stub
 import IdeilGui.Loop
 import LeanTests.ResizeScroll
 import LeanTests.TrustPrompt
-import LeanTests.Support
+import LeanTests.Support.Events
+import LeanTests.Support.Check
+import LeanTests.Support.Fixtures
+import Ideil.UI.Layout.Points
 
 /-!
 # The GUI's point-first layout

@@ -8,8 +8,11 @@ import IdeilGui.Menu
 import IdeilGui.Script
 import IdeilGui.Mouse
 import Ideil.UI.MenuTree
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import LeanTests.Support.Fixtures
 import LeanTests.Support.Mouse
+import Ideil.UI.Panel
 
 /-!
 # Menus by mouse and key

@@ -3,9 +3,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.Commands
-import Ideil.UI.Layout
+import Ideil.UI.Layout.Cells
 import Ideil.UI.KeyMap
 import Ideil.UI.Panel  -- `MenuAction.panelTab`
+import Ideil.UI.Panel
 
 /-!
 # Context menus

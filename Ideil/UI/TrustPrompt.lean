@@ -3,7 +3,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Core.Color
-import Ideil.UI.State
+import Ideil.UI.State.Nav
+import Ideil.UI.State.Cmd
+import Ideil.UI.State.Access
+import Ideil.UI.State.Blueprint
+import Ideil.UI.State.Record
 import Ideil.UI.TrustPolicy
 
 /-!

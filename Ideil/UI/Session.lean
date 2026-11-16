@@ -6,6 +6,8 @@ import Ideil.UI.RunTree
 import Ideil.UI.RunSplit
 import Ideil.Core.Num
 import Ideil.UI.Debounce
+import Ideil.UI.FileTree
+import Ideil.UI.Panel
 
 /-!
 # Session restore per project, the reducer side

@@ -7,6 +7,7 @@ import Ideil.UI.EngineBridge.Ops
 import Ideil.UI.EngineBridge.Goals
 import Ideil.UI.EngineBridge.Symbols
 import Ideil.UI.State.Engine
+import Ideil.Engine.Pool
 
 /-!
 # Engine poll

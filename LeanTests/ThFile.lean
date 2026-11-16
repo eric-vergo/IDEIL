@@ -3,7 +3,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.ThemeFile
-import LeanTests.Support
+import LeanTests.Support.TempDir
+import LeanTests.Support.Check
 
 /-!
 # Theme file tests: the recipe in `theme.conf`

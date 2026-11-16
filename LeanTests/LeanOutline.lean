@@ -6,7 +6,9 @@ import IdeilGui.Stub
 import IdeilGui.Loop
 import Ideil.UI.EngineBridge
 import Ideil.Engine.External
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import LeanTests.Support.Timing
 
 /-!
 # Lean outline

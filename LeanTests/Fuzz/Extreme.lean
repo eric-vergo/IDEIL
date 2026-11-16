@@ -20,6 +20,8 @@ import Ideil.Core.PathFill
 import Ideil.UI.View
 import Ideil.UI.Update
 import LeanTests.Fuzz.Harness
+import Ideil.UI.Panel
+import Ideil.UI.Search
 
 /-!
 # Extreme inputs

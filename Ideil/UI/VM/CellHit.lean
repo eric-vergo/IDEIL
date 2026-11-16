@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.CellFind
 import Ideil.UI.CellHelp
+import Ideil.UI.State.Layout
 
 /-!
 # The cell front end's hit map

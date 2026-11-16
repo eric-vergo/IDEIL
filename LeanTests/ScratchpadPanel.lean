@@ -8,8 +8,11 @@ import IdeilGui.Menu
 import IdeilGui.Script
 import Ideil.UI.EngineBridge
 import Ideil.Project.ScratchFile
-import LeanTests.Support
+import LeanTests.Support.TempDir
+import LeanTests.Support.Check
+import LeanTests.Support.Events
 import LeanTests.Support.Mouse
+import Ideil.UI.Panel
 
 /-!
 # Scratchpad tests

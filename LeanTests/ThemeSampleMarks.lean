@@ -6,7 +6,8 @@ import LeanTests.PixelChrome
 import Ideil.UI.PxThemeSample
 import Ideil.UI.Launch
 import Ideil.UI.Draw.Frame
-import LeanTests.Support
+import LeanTests.Support.Events
+import LeanTests.Support.Check
 
 /-!
 # Small rows: theme sample marks and the GUI font

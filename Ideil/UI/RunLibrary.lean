@@ -8,6 +8,7 @@ import Ideil.UI.RunHelp
 import Ideil.UI.RunTreeOps  -- `State.dirtyUnder`: the tabs with unsaved changes in a folder
 import Ideil.UI.RunWorkspace
 import Ideil.UI.TrustPrompt
+import Ideil.UI.RunTreeOps
 
 /-!
 # The Library tab: opening it, its buttons, the dialogs and the shell's answers

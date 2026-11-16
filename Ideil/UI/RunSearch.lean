@@ -7,6 +7,9 @@ import Ideil.UI.RunPanel
 import Ideil.UI.RunNav
 import Ideil.Core.Text
 import Ideil.UI.Debounce
+import Ideil.UI.FileTree
+import Ideil.UI.Panel
+import Ideil.UI.Search
 
 /-!
 # Find / Replace in Files: reducer

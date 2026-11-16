@@ -9,6 +9,7 @@ import Ideil.UI.View.Bars
 import Ideil.UI.View.Panes
 import Ideil.UI.View.Overlays
 import Ideil.UI.TrustPrompt
+import Ideil.UI.Panel
 
 /-!
 # View

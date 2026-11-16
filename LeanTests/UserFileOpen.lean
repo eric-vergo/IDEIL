@@ -2,8 +2,11 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.TempDir
+import LeanTests.Support.Events
 import Ideil.UI.App
+import Ideil.UI.Panel
 
 /-!
 # Opening files that are not ordinary files

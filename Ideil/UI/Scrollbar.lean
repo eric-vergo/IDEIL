@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.RunPanel
 import Ideil.UI.Chrome
 import Ideil.UI.RunTerminal
+import Ideil.UI.Panel
 
 /-!
 # Scrollbars

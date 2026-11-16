@@ -7,7 +7,7 @@ import Ideil.UI.ThemeImportReport
 import Ideil.UI.ThemePreview.Cache
 import Ideil.UI.ThemeCheck
 import Ideil.Term.Input
-import Ideil.UI.Layout
+import Ideil.UI.Layout.Cells
 import Ideil.Core.Hex
 import Ideil.Core.Text
 

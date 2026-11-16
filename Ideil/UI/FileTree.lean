@@ -5,7 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Term.Screen
 import Ideil.Term.Width
 import Ideil.UI.Theme
-import Ideil.UI.Layout
+import Ideil.UI.Layout.Cells
 import Ideil.Lang.Lang
 import Ideil.Core.Path
 

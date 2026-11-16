@@ -5,7 +5,9 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Project.Serve
 import LeanTests.WebTabs
 import LeanTests.WebTabLinks
-import LeanTests.Support
+import LeanTests.Support.TempDir
+import LeanTests.Support.Check
+import LeanTests.Support.Events
 
 /-!
 # Site server hardening

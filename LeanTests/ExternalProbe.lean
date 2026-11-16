@@ -8,6 +8,8 @@ import Ideil.Project.Trust
 import Ideil.Rt.IO
 import Ideil.UI.EngineBridge
 import LeanTests.Support.Permits
+import Ideil.Engine.Pool
+import Ideil.UI.Panel
 
 /-!
 # External engine against a real server

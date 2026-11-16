@@ -6,7 +6,8 @@ import Ideil.Core.Color
 import IdeilGui.Stub
 import IdeilGui.Loop
 import IdeilGui.Palette
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
 
 /-!
 # Dark 2026 theme tests

@@ -9,7 +9,11 @@ import IdeilGui.Script
 import Ideil.UI.EngineBridge
 import Ideil.Project.Setup
 import Ideil.Project.ThemeFile
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.TempDir
+import LeanTests.Support.Events
+import LeanTests.Support.Permits
+import Ideil.UI.Panel
 
 /-!
 # QA fixes: first two real-input passes of the fifth round

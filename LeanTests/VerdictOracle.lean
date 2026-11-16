@@ -8,6 +8,8 @@ import IdeilGui.Loop
 import IdeilGui.Stub
 import LeanTests.Support.Check
 import LeanTests.Support.TempDir
+import Ideil.Engine.Pool
+import Ideil.UI.Panel
 
 /-!
 # A positive mark against ground truth

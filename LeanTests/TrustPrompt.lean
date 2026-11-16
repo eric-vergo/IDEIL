@@ -5,8 +5,12 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.App
 import LeanTests.PixelHitPath
 import LeanTests.WorkspaceTrust
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.TempDir
+import LeanTests.Support.Events
+import LeanTests.Support.Fixtures
 import LeanTests.Support.Mouse
+import Ideil.UI.Panel
 
 /-!
 # The trust prompt and the restricted-mode banner

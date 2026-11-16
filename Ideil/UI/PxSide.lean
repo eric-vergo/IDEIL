@@ -6,6 +6,7 @@ import Ideil.UI.View
 import Ideil.UI.IconGap
 import Ideil.UI.PxIcons
 import Ideil.UI.RunTreeOps  -- the inline name input
+import Ideil.UI.RunTreeOps
 
 /-!
 # The activity bar and the side bar in pixels

@@ -6,7 +6,10 @@ import IdeilGui.Stub
 import IdeilGui.Loop
 import Ideil.UI.EngineBridge
 import Ideil.Project.BlueprintCache
-import LeanTests.Support
+import LeanTests.Support.TempDir
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import Ideil.UI.Panel
 
 /-!
 # Blueprint freshness tests

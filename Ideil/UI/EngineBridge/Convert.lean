@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Engine.Types
 import Ideil.UI.Highlight
 import Ideil.UI.State.Nav
+import Ideil.UI.Nav
 
 /-!
 # Engine data to UI data

@@ -5,7 +5,9 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import IdeilGui.Loop
 import Ideil.UI.EngineBridge
 import LeanTests.PixelChromeBase
-import LeanTests.Support
+import LeanTests.Support.TempDir
+import LeanTests.Support.Check
+import LeanTests.Support.Events
 
 /-!
 # Keystrokes in a very large file

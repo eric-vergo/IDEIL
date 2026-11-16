@@ -10,6 +10,7 @@ import Ideil.Project.BlueprintCache
 import Ideil.Project.Session
 import Ideil.Project.Tree
 import LeanTests.Support.Check
+import Ideil.UI.Panel
 
 /-!
 # One settings directory for every per-user file

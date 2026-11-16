@@ -4,6 +4,9 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.State.Cmd
 import Ideil.UI.State.Record
+import Ideil.UI.FileTree
+import Ideil.UI.Panel
+import Ideil.UI.Search
 
 /-!
 # State accessors

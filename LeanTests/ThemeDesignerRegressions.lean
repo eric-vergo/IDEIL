@@ -6,7 +6,8 @@ import IdeilGui.Stub
 import IdeilGui.Keys
 import IdeilGui.Loop
 import IdeilGui.Render
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
 
 /-!
 # QA fixes: fourth pass of the third round

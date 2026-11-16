@@ -10,6 +10,7 @@ import Ideil.UI.EngineWorkers
 import LeanTests.SpawnClass
 import LeanTests.Support.Check
 import LeanTests.Support.TempDir
+import Ideil.UI.Panel
 
 /-!
 # The document pool: a worker per open tab

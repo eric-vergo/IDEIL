@@ -10,7 +10,8 @@ import Ideil.Core.CssColor
 import Ideil.Lang.TexUnicode
 import LeanTests.MathRendered
 import LeanTests.PixelChrome
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
 
 /-!
 # The math preview's LeAnTeX back end

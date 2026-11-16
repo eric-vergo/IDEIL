@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.Scene
 import Ideil.UI.Paint.Pairs
+import Ideil.UI.Panel
 
 /-!
 # Filling the theme designer's preview cache

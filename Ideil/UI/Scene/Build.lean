@@ -5,6 +5,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.Scene.Id
 import Ideil.UI.PxFrame
 import Ideil.UI.Run
+import Ideil.UI.Panel
+import Ideil.UI.Search
 
 /-!
 # Building sample scenes

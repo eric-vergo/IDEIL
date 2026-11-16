@@ -5,6 +5,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.RunNav
 import Ideil.UI.RunTree
 import Ideil.UI.RunGit
+import Ideil.UI.FileTree
+import Ideil.UI.Panel
 
 /-!
 # Diff tabs and the Comparator audit: the reducer

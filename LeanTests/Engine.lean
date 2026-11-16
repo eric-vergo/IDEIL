@@ -32,6 +32,7 @@ import LeanTests.ProjectToolchain
 import LeanTests.AutoBlueprint
 import LeanTests.WorkspaceSymbolsEngine
 import LeanTests.GoalsSlowTail  -- FX-FE2c
+import LeanTests.GoalsSlowTail
 
 /-!
 # Engine unit tests

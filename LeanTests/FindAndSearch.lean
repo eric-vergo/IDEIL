@@ -8,8 +8,11 @@ import IdeilGui.Script
 import Ideil.Project.Search
 import LeanTests.PixelChrome
 import Ideil.Engine.External
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import LeanTests.Support.Timing
 import LeanTests.Support.Mouse
+import Ideil.UI.Panel
 
 /-!
 # Find, regular expressions, project search and web tabs

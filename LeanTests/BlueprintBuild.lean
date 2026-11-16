@@ -8,8 +8,13 @@ import IdeilGui.Menu
 import IdeilGui.Script
 import Ideil.UI.EngineBridge
 import Ideil.Project.Build
-import LeanTests.Support
+import LeanTests.Support.TempDir
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import LeanTests.Support.Fixtures
+import LeanTests.Support.Flow
 import LeanTests.Support.Mouse
+import Ideil.UI.Panel
 
 /-!
 # Blueprint build, serve and cancel tests

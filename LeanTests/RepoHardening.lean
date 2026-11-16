@@ -7,7 +7,9 @@ import Ideil.Project.Library
 import Ideil.Project.Ignore
 import Ideil.Project.Tree
 import Ideil.Project.Workspace
-import LeanTests.Support
+import LeanTests.Support.TempDir
+import LeanTests.Support.Check
+import LeanTests.Support.Permits
 
 /-!
 # What an opened folder's own files may not make IDEiL do

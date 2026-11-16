@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.RunCore
 import Ideil.UI.RunTree
 import Ideil.UI.RunGit
+import Ideil.UI.FileTree
 
 /-!
 # Files changed on disk, New File, Save As

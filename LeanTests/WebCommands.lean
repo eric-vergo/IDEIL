@@ -7,7 +7,10 @@ import IdeilGui.Loop
 import IdeilGui.Menu
 import IdeilGui.Script
 import Ideil.UI.EngineBridge
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import LeanTests.Support.Flow
+import LeanTests.Support.Fixtures
 
 /-!
 # Web view command tests

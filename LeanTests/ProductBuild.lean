@@ -9,7 +9,9 @@ import Ideil.Project.SiteGenerator
 import Ideil.Engine.SharedRuntime
 import Ideil.Rt.TestBuild
 import Ideil.UI.App
-import LeanTests.Support
+import LeanTests.Support.TempDir
+import LeanTests.Support.Events
+import LeanTests.Support.Check
 
 /-!
 # The product honours no test hook; the test build does

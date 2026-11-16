@@ -42,6 +42,8 @@ import Ideil.UI.RunVerify
 import Ideil.UI.RunCodeSite
 import Ideil.UI.RunLexAhead
 import Ideil.UI.RunSymbols
+import Ideil.UI.Panel
+import Ideil.UI.Search
 
 /-!
 # Running a command

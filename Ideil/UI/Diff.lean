@@ -8,6 +8,8 @@ import Ideil.UI.Image
 import Ideil.Core.Text
 import Ideil.Core.Url  -- a web page's fragment
 import Ideil.UI.WebPolicy  -- what a page may make IDEiL do
+import Ideil.Core.Url
+import Ideil.UI.WebPolicy
 
 /-!
 # Tab kinds, diff documents and the Comparator audit: pure data

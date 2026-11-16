@@ -4,8 +4,11 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.PixelHitPath
 import LeanTests.ChromePolish
-import LeanTests.Support
+import LeanTests.Support.Events
+import LeanTests.Support.Check
+import LeanTests.Support.Fixtures
 import IdeilGui.FrameTrace
+import Ideil.UI.Panel
 
 /-!
 # Pixel scrolling in the panes, the lists and the other tab kinds

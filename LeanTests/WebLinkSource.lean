@@ -3,8 +3,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Script
-import LeanTests.Support
+import LeanTests.Support.TempDir
+import LeanTests.Support.Check
+import LeanTests.Support.Events
 import LeanTests.ScratchpadPanel
+import Ideil.UI.Panel
+import Ideil.UI.WebPolicy
 
 /-!
 # Where a web page comes from, and what its links and addresses may do

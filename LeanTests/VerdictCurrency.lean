@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.TabCheckStates
 import Ideil.UI.EngineBridge
+import Ideil.Engine.Pool
 
 /-!
 # A positive mark only for a current verdict of that same document

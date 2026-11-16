@@ -7,7 +7,10 @@ import IdeilGui.Keys
 import IdeilGui.Loop
 import IdeilGui.Render
 import Ideil.UI.EngineBridge
-import LeanTests.Support
+import LeanTests.Support.TempDir
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import Ideil.UI.Panel
 
 /-!
 # QA fixes: pass A of the third round

@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Project.ThemeFile
 import LeanTests.ThDesigner
 import LeanTests.ThRecipe
+import LeanTests.Support.TempDir
 
 /-!
 # The theme designer's recipe: its job, the theme file, Fix

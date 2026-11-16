@@ -11,6 +11,7 @@ import Ideil.UI.View
 import Ideil.UI.PxChrome
 import Ideil.UI.Outline
 import Ideil.UI.RunBlueprintFresh
+import Ideil.UI.Panel
 
 /-!
 # VS Code chrome: presses and the symbols request

@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.View
 import Ideil.UI.Codicon
 import Ideil.UI.PxPick
+import Ideil.UI.Panel
 
 /-!
 # Context menus in pixels

@@ -5,7 +5,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import LeanTests.PaneMath
 import LeanTests.ThCompose
 import IdeilGui.Probe
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
 
 /-!
 # The math preview at its edges

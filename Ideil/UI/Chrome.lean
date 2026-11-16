@@ -2,10 +2,18 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import Ideil.UI.State
+import Ideil.UI.State.Groups
+import Ideil.UI.State.Problems
+import Ideil.UI.State.Layout
+import Ideil.UI.State.Frame
+import Ideil.UI.State.Access
+import Ideil.UI.State.Blueprint
+import Ideil.UI.State.Doc
+import Ideil.UI.State.Record
 import Ideil.UI.DeclStatus
 import Ideil.UI.FileTree
 import Ideil.UI.Sorries
+import Ideil.UI.Panel
 
 /-!
 # VS Code chrome: the pure parts

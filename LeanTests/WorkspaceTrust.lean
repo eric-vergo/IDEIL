@@ -7,8 +7,11 @@ import Ideil.Project.Trust
 import Ideil.UI.App.Commands
 import Ideil.UI.EngineBridge
 import LeanTests.RepoHardening
-import LeanTests.Support
+import LeanTests.Support.TempDir
+import LeanTests.Support.Check
+import LeanTests.Support.Events
 import LeanTests.Support.Ctors
+import Ideil.UI.Panel
 
 /-!
 # Workspace trust

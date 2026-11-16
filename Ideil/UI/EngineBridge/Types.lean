@@ -8,6 +8,7 @@ import Ideil.UI.EngineBridge.Config
 import Ideil.UI.EngineBridge.GoalsPace
 import Ideil.UI.State.Doc
 import Std.Data.HashMap
+import Ideil.Engine.Pool
 
 /-!
 # Bridge state

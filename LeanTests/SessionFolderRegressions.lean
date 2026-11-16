@@ -7,8 +7,11 @@ import IdeilGui.Loop
 import Ideil.UI.EngineBridge
 import Ideil.Project.Session
 import LeanTests.SplitEditor
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.TempDir
+import LeanTests.Support.Events
 import LeanTests.Support.Mouse
+import Ideil.UI.Panel
 
 /-!
 # QA fixes: real-input verification of the fourth round

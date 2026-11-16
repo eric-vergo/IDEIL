@@ -7,8 +7,12 @@ import IdeilGui.Loop
 import IdeilGui.Menu
 import IdeilGui.Script
 import Ideil.UI.EngineBridge
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import LeanTests.Support.Fixtures
+import LeanTests.Support.Flow
 import LeanTests.Support.Mouse
+import Ideil.UI.Panel
 
 /-!
 # Mathlib documentation lookup tests

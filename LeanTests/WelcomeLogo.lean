@@ -4,7 +4,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.PixelChrome
 import IdeilGui.Loop
-import LeanTests.Support
+import LeanTests.Support.Events
+import LeanTests.Support.Check
 
 /-!
 # Welcome page logo mark

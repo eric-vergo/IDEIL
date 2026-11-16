@@ -8,6 +8,7 @@ import Ideil.Rt.TestHooks
 import Ideil.Rt.SharedRuntime
 import Ideil.UI.App.Shell
 import Ideil.UI.RunDisk
+import Ideil.UI.FileTree
 
 /-!
 # Shell file work

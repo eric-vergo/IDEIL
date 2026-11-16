@@ -9,8 +9,12 @@ import IdeilGui.Script
 import Ideil.UI.EngineBridge
 import Ideil.Project.Serve
 import Ideil.Project.BlueprintAnchors
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import LeanTests.Support.Flow
+import LeanTests.Support.Fixtures
 import LeanTests.Support.Mouse
+import Ideil.UI.WebPolicy
 
 /-!
 # Web tab tests

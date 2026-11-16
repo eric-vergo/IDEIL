@@ -4,7 +4,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.PaneScroll
 import LeanTests.TexBackend
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
 
 /-!
 # Formulas in hovers and the infoview, and the panes' layout cache

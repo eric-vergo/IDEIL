@@ -6,6 +6,7 @@ import Ideil.Project.Library
 import Ideil.UI.App.Commands
 import LeanTests.TrustPrompt
 import LeanTests.Support.Permits
+import Ideil.UI.Panel
 
 /-!
 # The Library: the catalogue, the page, Get, Update and Remove

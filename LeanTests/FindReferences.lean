@@ -5,7 +5,10 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Project.IleanRefs
 import Ideil.UI.EngineBridge
 import Ideil.UI.Run
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.TempDir
+import LeanTests.Support.Events
+import Ideil.UI.Panel
 
 /-!
 # Find All References: waiting for the checked file, and the other built modules

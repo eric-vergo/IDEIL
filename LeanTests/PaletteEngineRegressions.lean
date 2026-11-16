@@ -6,8 +6,11 @@ import IdeilGui.Stub
 import IdeilGui.Loop
 import IdeilGui.Menu
 import Ideil.UI.EngineBridge
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import LeanTests.Support.Fixtures
 import LeanTests.Support.Mouse
+import Ideil.UI.Panel
 
 /-!
 # QA fixes: final fix round of the fourth round

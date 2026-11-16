@@ -11,6 +11,9 @@ import Ideil.UI.RunWorkspace
 import Ideil.UI.RunTreeOps
 import Ideil.UI.RunGit  -- the gutter's Revert hunk
 import Ideil.UI.MenuTree  -- the `≡` menu
+import Ideil.UI.MenuTree
+import Ideil.UI.Panel
+import Ideil.UI.RunGit
 
 /-!
 # Context menus: the reducer side

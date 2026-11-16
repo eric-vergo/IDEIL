@@ -4,8 +4,10 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.WebTabs
 import IdeilGui.Menu
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
 import Ideil.Project.BuildVerify
+import Ideil.UI.Panel
 
 /-!
 # Help: Verify This Build

@@ -6,6 +6,7 @@ import Ideil.UI.RunWebTab
 import Ideil.UI.Completion
 import Ideil.UI.DocsUrl
 import Ideil.Core.Ident
+import Ideil.UI.FileTree
 
 /-!
 # Mathlib docs lookup

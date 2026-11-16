@@ -7,7 +7,11 @@ import Ideil.Project.Search
 import Ideil.UI.WebPolicy
 import IdeilGui.Stub
 import IdeilGui.Loop
-import LeanTests.Support
+import LeanTests.Support.TempDir
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import LeanTests.Support.Fixtures
+import Ideil.UI.Panel
 
 /-!
 # Symbolic links in the workspace scan, invisible characters in shown names, delete dialogs

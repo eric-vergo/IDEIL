@@ -4,6 +4,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.State.Layout
 import Ideil.UI.State.Problems
+import Ideil.UI.Panel
+import Ideil.UI.Search
 
 /-!
 # The panel lists' display rows

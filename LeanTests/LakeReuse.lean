@@ -9,6 +9,7 @@ import Ideil.UI.EngineBridge
 import LeanTests.Support.Check
 import LeanTests.Support.TempDir
 import LeanTests.Support.Permits
+import Ideil.UI.Panel
 
 /-!
 # The Lake lookup reused across the files of a project

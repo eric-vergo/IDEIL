@@ -8,6 +8,7 @@ import Ideil.UI.PxHelp
 import Ideil.UI.PxLibrary
 import Ideil.UI.PxThemeEd
 import Ideil.UI.ListSlider
+import Ideil.UI.Panel
 
 /-!
 # Overlay scrollbars and sashes in pixels

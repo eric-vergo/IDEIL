@@ -2,12 +2,20 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import Ideil.UI.State
+import Ideil.UI.State.Groups
+import Ideil.UI.State.Layout
+import Ideil.UI.State.Access
+import Ideil.UI.State.Blueprint
+import Ideil.UI.State.Doc
+import Ideil.UI.State.Engine
+import Ideil.UI.State.Record
 import Ideil.UI.PxTargets
 import IdeilGui.WebTest
 import IdeilGui.Render
 import Ideil.UI.MathView
 import Ideil.Rt.TestHooks
+import Ideil.UI.Panel
+import Ideil.UI.Search
 
 /-!
 # Scripted GUI assertions: what `expect` and `probe` read

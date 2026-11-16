@@ -8,7 +8,9 @@ import Ideil.Project.BlueprintCache
 import Ideil.Project.BlueprintAnchors
 import Ideil.Project.Ilean
 import Ideil.Project.DefaultTarget
-import LeanTests.Support
+import LeanTests.Support.TempDir
+import LeanTests.Support.Events
+import LeanTests.Support.Check
 
 /-!
 # Tree walks: one set of rules for every walk, the repository's `.git` never reached

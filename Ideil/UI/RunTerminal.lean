@@ -4,6 +4,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.Reduce
 import Ideil.UI.KeyMap
+import Ideil.UI.FileTree
+import Ideil.UI.Panel
 
 /-!
 # Integrated terminal: reducer

@@ -4,7 +4,9 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.Codicon
 import Ideil.Term.Screen
-import Ideil.UI.State
+import Ideil.UI.State.Nav
+import Ideil.UI.State.Cmd
+import Ideil.UI.State.Record
 import Ideil.UI.FileIcons
 
 /-!

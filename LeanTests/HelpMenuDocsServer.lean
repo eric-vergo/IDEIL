@@ -8,7 +8,9 @@ import IdeilGui.Script
 import Ideil.Project.Serve
 import Ideil.Project.Docs
 import LeanTests.WebTabs
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import Ideil.UI.Panel
 
 /-!
 # Help menu and the documentation server

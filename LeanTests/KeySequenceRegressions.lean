@@ -6,7 +6,9 @@ import IdeilGui.Stub
 import IdeilGui.Keys
 import IdeilGui.Loop
 import Ideil.UI.EngineBridge
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import Ideil.UI.Panel
 
 /-!
 # QA fixes: end-of-round verification of the third round

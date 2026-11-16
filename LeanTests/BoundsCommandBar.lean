@@ -5,8 +5,10 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import IdeilGui.Stub
 import IdeilGui.Loop
 import IdeilGui.Render
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
 import LeanTests.Support.Mouse
+import Ideil.UI.Panel
 
 /-!
 # Boundaries, command bar and rounded decorations

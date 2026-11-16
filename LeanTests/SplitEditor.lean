@@ -7,7 +7,10 @@ import IdeilGui.Loop
 import IdeilGui.Render
 import IdeilGui.Script
 import IdeilGui.Menu
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import LeanTests.Support.Flow
+import Ideil.UI.Panel
 
 /-!
 # Split editor tests

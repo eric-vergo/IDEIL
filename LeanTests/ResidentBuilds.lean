@@ -5,7 +5,10 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Project.Build
 import Ideil.Project.BlueprintCache
 import Ideil.UI.EngineBridge
-import LeanTests.Support
+import LeanTests.Support.Check
+import LeanTests.Support.Events
+import LeanTests.Support.Permits
+import Ideil.UI.Panel
 
 /-!
 # Resident blueprint builds
