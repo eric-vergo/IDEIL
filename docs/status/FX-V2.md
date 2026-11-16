@@ -45,7 +45,8 @@ page for `padding-left: 1.1rem`, which the claims stylesheet has had since pull 
 - `Ideil/UI/State/TabCheck.lean`: `elaborated` is a dash and claims no kernel verdict; with Lean's own kernel
   switched off the mark follows what was checked; `outdated` is `Δ`; the doc strings the manual's figure reads.
   `Chrome.declGlyph`, `PxGutter`, `PxTabs`, `RunMouse.declStatusText` follow.
-- `Ideil/UI/EngineBridge/Poll.lean`: `workerStoppedAgainMessage`.
+- `Ideil/UI/EngineBridge/Poll.lean`: `stoppedAgainNote` (the error message of a worker that stops again
+  after its one automatic restart says so).
 - `Ideil/Project/CodeSite.lean`: `replayEnv` (the replay's record beside the generated site, its limit inside
   the generator's).
 - Manual: Guide/Marks, Window, Lean, Editing, Blueprint; the API pages.
@@ -65,7 +66,16 @@ page for `padding-left: 1.1rem`, which the claims stylesheet has had since pull 
 | Noperthedron, written blueprint | 63 | 158 s | `vbp build` 38 s / 77 s / 20 s, load 6 to 11 |
 | the Prime Number Theorem copy | 104 | 267 s | see the generation times below |
 
-REPLAY_COST_GENERATION
+Generation of a site from code in IDEiL (`ideil-engine --code-site`, extraction included), on copies:
+
+| Project | Without a replay | With a first replay | With every module recorded | Load |
+|---|---|---|---|---|
+| the example port | 5 to 10 s | 13 s | 7 s | 5 to 8 |
+| the Prime Number Theorem copy | 93 to 127 s | 387 s | 130 s | 3 to 12 |
+
+So a first replay costs about 5 s (2 modules), 23 s (17), 40 s (63) and 260 s (104) on this machine, and a
+recorded one the time to hash the project's compiled files and to list the search path. The largest stays
+inside IDEiL's 480 s; a project several times its size would get "did not finish within 480 s".
 
 ## What was run
 

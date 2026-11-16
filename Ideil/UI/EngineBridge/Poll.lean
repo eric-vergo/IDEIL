@@ -194,11 +194,9 @@ def workerRestartedMessage : String :=
   "Engine worker stopped and was restarted: the diagnostics shown are from before, \
     until the file is checked again"
 
-/-- The message that replaces `workerRestartedMessage` when the restarted worker stops too: the
-one automatic restart happened, and the file is not checked. -/
-def workerStoppedAgainMessage : String :=
-  "Engine worker stopped again after its one automatic restart: this file is not checked \
-    (Lean: Restart Engine)"
+/-- What an engine error's message says when the worker stopped again after its one automatic
+restart (the restart is armed again only by a finished check): the file is not checked. -/
+def stoppedAgainNote : String := "stopped again after its one automatic restart; "
 
 /-- The infoview's note while the document's worker is stopped (`Engine.EngineStatus.stopped`). -/
 def stoppedGoalsNote : String :=
@@ -717,8 +715,12 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
         loc := { loc with armed := false, restartAt := some (now + cfg.autoRestartDelayMs) }
         -- what the document showed before the worker stopped stays until its replacement is idle
         if loc.kind == .supervised then loc := { loc with staleUntilIdle := true }
+      -- a worker that stops again after its restart says so: the restart message before it
+      -- must not read as if a worker were running
+      let again := if loc.kind != .embedded && !loc.armed && loc.restartAt.isNone then
+        stoppedAgainNote else ""
       let hint := if auto then " (restarting in 1 s)"
-        else s!" ({KeyMap.keyName cfg.gui .restartEngine} restarts)"
+        else s!" ({again}{KeyMap.keyName cfg.gui .restartEngine} restarts)"
       -- the goals will not be updated by this engine: no `(updating…)`
       out :=
         { out with message := some s!"engine error: {firstLine e}{hint}", infoStale := some false }
@@ -727,10 +729,6 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   if stopped && !loc.stopped then
     out := { out with goals := some ({ note? := some stoppedGoalsNote }, s.buf.cur),
                       infoStale := some false }
-  -- the restart message must not outlive the restart: the replacement stopped too
-  if (stopped || (err.isSome && loc.restartAt.isNone)) && s.message == workerRestartedMessage
-      && out.message.isNone then
-    out := { out with message := some workerStoppedAgainMessage }
   loc := { loc with stopped }
   -- checked: the engine stated so, and confirmed its inputs at this op epoch (`takeInputs`)
   let confirmed := loc.inputsEpoch? == some (← br.sh.opEpoch.get)

@@ -217,9 +217,10 @@ toolchain's `leanchecker` rejects the module.
   folder.
 - `docs/research/round7/SECURITY.md` has rows S-26 to S-31 and S-33; there is no S-32.
 - After a worker that kills itself, the message "Engine worker stopped and was restarted: …" stayed on screen
-  while the tab and the engine item already said stopped. Fixed: when the restarted worker stops too the message
-  becomes "Engine worker stopped again after its one automatic restart: this file is not checked (Lean: Restart
-  Engine)" (`Ideil/UI/EngineBridge/Poll.lean` `workerStoppedAgainMessage`). Not covered by a test of its own.
+  while the tab and the engine item already said stopped. Changed: the error message of a worker that stops
+  again after its restart says so ("engine error: … (stopped again after its one automatic restart; Cmd-R
+  restarts)", `Ideil/UI/EngineBridge/Poll.lean` `stoppedAgainNote`). Not seen in a run and not covered by a
+  test: the retake of the shot showed only the engine error's message, without the restart message beside it.
 - In the GUI gutter the double tick is drawn only when the line-number column is wide enough; otherwise an
   accepted declaration shows a single tick. Since the state without a second checker is now a dash, a tick of
   either width means "accepted by a second checker", and the two states differ by shape at every width.

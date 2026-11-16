@@ -149,8 +149,8 @@ save) and what the mark then is.
 - A headline is called proved only when the solution module itself is among the replayed
   modules, and a node whose declaration has no known module (declared in the file that captured
   the site's data, which need not be compiled) keeps the neutral mark.
-- After the one automatic restart, a worker that stops again replaces the message "Engine
-  worker stopped and was restarted…" by one that says it stopped again.
+- The error message of a worker that stops again after its one automatic restart says so
+  ("… (stopped again after its one automatic restart; Cmd-R restarts)"). Not seen in a run.
 - The manual's page on the window gives both meanings.
 - The figure of the tab's states (`verdictPicture`) reads the first clause of each
   constructor's doc string; the doc strings now start with a clause that reads on its own.
