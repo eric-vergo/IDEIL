@@ -83,6 +83,45 @@ Every replay was accepted; swap stayed at 0 MB. The "before" module counts are w
 under the old runner's prefixes, not the set it covered (the same set: the asked-for modules and the project's
 modules they import); they are not comparable with "after".
 
+## Pins
+
+| Package | Pin | Where |
+|---|---|---|
+| VersoBlueprint | `ad8f5d029a92605a80500363344637dc9320a941` (trunk `v4.35.0` of `eric-vergo/verso-blueprint` with pull request #12 merged) | `generator/lake-manifest.json` (the generator rebuilt offline, `scripts/generator-build.sh`; the Scaffold module's build products removed); `/tmp/rok5`, `/tmp/noper5` (package checkout and manifest moved from the local clone, `lake build`, `lake exe vbp build --output _out/site --reproducible`, nothing fetched; both sites' replay accepted, 15 and 62 modules); `docs/PLAN-6.md` |
+| verso, subverso, LeAnTeX, PILean | unchanged | |
+
+The Rokicki repository's pin moved to `ad8f5d02` (its pull request #6, merged, `cce8221b`), and its workflow's
+32 GB swap step is gone: a dispatched run of the branch without swap passed (24 modules, one checker at a time on
+the runner's four cores, at most 3,995 MiB each, "Kernel replay: accepted, 24 modules"), then the deploy run on
+`main` passed. The live site says "Lean statement proved" with "Kernel replay: leanchecker (Lean 4.35.0) accepted
+the 7 project modules the solution rests on" and the band "Accepted: … 24 compiled modules …"; a crawl of its 60
+page loads (light and dark) found no console error (a graph-worker warning and requests aborted by the search
+page's redirect only).
+
+## What was run
+
+- An independent check (a Sonnet agent that wrote none of it) of three built sites in headless Chromium, light
+  and dark: accepted (Rokicki, 58 nodes ✓, green), over the memory limit (`VERSO_BLUEPRINT_KERNEL_REPLAY_MEMORY_MB=1`:
+  58 nodes ◇, no green computed colour, the reason in the band, the counts line and the headline's note) and
+  rejected (the fork's forged fixture: 5 nodes ⊘, the headline in the error colour, no green); no console errors.
+  "Lean statement proved" appears on the two other sites only as a glossary term.
+- `bash scripts/batch-gate.sh --id FX-REPLAY --targets "ideil ideil-gui ideil-engine ideil-test ideil-gui-test
+  ideil-product ideil-gui-product" --units "CodeSiteUi.run,SiteGenerator.run,WorkspaceTrust.run,Scaffold.run"
+  --test "bash tests/gui/t1b.sh replay codesite stats nodeview policy staticmath" --manual`: **BATCH GATE PASS**
+  (the second run; the first failed on two long lines, the API pages and a missing coverage line). Not run (left
+  to the sentinel): auto-blueprint crashdump dmg-build engine-unit engine-unit-build fuzz fuzz-build gui-<k>
+  gui-timing provenance pty unit unit-timing. In that combined flow run the `replay` flow printed no line; run
+  alone (`tests/gui/t1b.sh replay`) it passed its four states with the generator at the new pin.
+
+## Not verified
+
+- The memory figures are samples once a second: a short peak between two samples is not seen.
+- The replay on Linux was seen only through the Rokicki CI log; its memory there was not measured.
+- A site generated from code in the app (the bundle) with Build: Cancel pressed by hand; Cancel is covered by
+  the stub unit with a stand-in generator and its child.
+- The fork's `check_source_schema` (no `jsonschema`), WebKit and Firefox in its browser suite, Lean 4.36.
+- The compiled generator's time on the Prime Number Theorem copy (measured through an interpreted driver).
+
 ## Defaults taken, pending the owner's review
 
 The six of `docs/decisions/WP8-FX-REPLAY-bounded-replay.md`.
