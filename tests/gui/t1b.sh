@@ -163,9 +163,13 @@ PY
     docs)  # the manual and the books under the site server's policy (not in the default: it needs the built manual,
       # T1B_DOCS, default manual/_out/html-multi, and built books with the Reference, T1B_BOOKS, default
       # .lake/books/site): search pages, a hover, formulas, nothing fetched from elsewhere, the Library's Open
+      # and, with the manual alone, its PILean figures in both themes under the policy (t1b_docs_figures)
       d="${T1B_DOCS:-$root/manual/_out/html-multi}"; b="${T1B_BOOKS:-$root/.lake/books/site}"
-      if [ ! -f "$d/search/index.html" ] || [ ! -f "$b/reference/index.html" ]; then
-        echo "t1b: docs SKIP (no built manual at $d or no Reference at $b)"
+      if [ ! -f "$d/search/index.html" ]; then echo "t1b: docs SKIP (no built manual at $d)"; continue; fi
+      w="$(mktemp -d /tmp/ideil-t1b-docs-figures.XXXXXX)"
+      run t1b_docs_figures "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$d IDEIL_BOOKS=off" tests/fixtures/ok.lean && rm -rf "$w"
+      if [ ! -f "$b/reference/index.html" ]; then
+        echo "t1b: docs (books) SKIP (no Reference at $b)"
       else
         w="$(mktemp -d /tmp/ideil-t1b-docs.XXXXXX)"
         run t1b_docs_sites "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$d IDEIL_BOOKS=$b" tests/fixtures/ok.lean && rm -rf "$w"

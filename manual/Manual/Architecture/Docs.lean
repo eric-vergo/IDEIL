@@ -6,6 +6,7 @@ import VersoManual
 import Manual.Meta
 import Ideil.Core.Buffer
 import Ideil.Project.OwnSource
+import IdeilGui.Raylib
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
@@ -180,12 +181,13 @@ the brand's teal, navy and gold (`IdeilArt.Brand`).
 : Screenshots
 
   The scripted app writes the named targets of each shot's frame beside it
-  (`IdeilGui.Raylib.writeShotTargets`, kept by {file}`scripts/docs-shots.sh` as
+  ({name}`IdeilGui.Raylib.writeShotTargets`, kept by {file}`scripts/docs-shots.sh` as
   `manual/static/shots/<name>-<theme>.targets.txt`); a `Shot` places its callouts, outlines and
   veil from those rectangles, so a layout change moves the callouts with the next shots.
 
-`lake exe ideil-figures-sheet OUT.png` (in `manual/`) draws every figure on one contact sheet for
-review, the screenshots composed with their callouts in pixels.
+`lake exe ideil-figures-sheet OUT.png`, run in the manual's package
+({file}`manual/FiguresSheet.lean`), draws every figure on one contact sheet for review, the
+screenshots composed with their callouts in pixels.
 
 # Testing
 %%%
