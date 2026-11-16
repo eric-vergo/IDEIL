@@ -157,10 +157,13 @@ def auditChecks (check : Check) : IO Unit := do
       start := ⟨0, 0⟩, stop := ⟨0, 0⟩, sel := ⟨0, 0⟩ }
   let text (k : UIKernelState) := State.declStatusText (d k)
   check "declaration status: a second checker's accept is named as that, never as verified"
-    (text .verified == "theorem t: goals accomplished, accepted by a second checker" &&
-      text .notRun == "theorem t: goals accomplished" &&
-      text .pending == "theorem t: goals accomplished, kernel check pending" &&
-      text .failed == "theorem t: goals accomplished, kernel check failed")
+    (text .verified == "theorem t: no errors reported by Lean's elaborator, accepted by a second \
+        checker" &&
+      -- without a second checker the words claim no kernel verdict
+      text .notRun == "theorem t: no errors reported by Lean's elaborator; not checked by a \
+        second checker" &&
+      text .pending == "theorem t: no errors reported by Lean's elaborator, second check pending" &&
+      text .failed == "theorem t: no errors reported by Lean's elaborator, kernel check failed")
     (text .verified)
 
 /-- The checks (see the module docstring). -/

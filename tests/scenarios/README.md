@@ -124,13 +124,13 @@ in `$TMP/proj` with a `B.lean`): row 0 is the command bar, row 1 the breadcrumbs
 the symbols arrived, the status bar has `⊗ 0 ⚠ 0`; quick open of `B.lean` gives ` ok.lean ×  B.lean ×`
 on row 1, `click 20 2` on B's `×` closes it; F9 shows ` ok.lean:1:1  ⌖ ‖`, F10 a panel header ending
 in ` ⤢ ×`, Ctrl-B the sidebar's `▾ OUTLINE` with `ƒ t` / `ƒ double`. `74_decl_marks`
-(`env IDEIL_CHROME=off`, embedded engine, E1a's `status.lean`): the gutter's leading cell has `✓`
-(`fg=brightblack`: dim, an accomplished declaration without an independent check; `✓✓` in the
-success colour only when the kernel re-checked it) on `fine`, `?` (`fg=brown`) on `holed`, `!` on `dropsArg`, `✗` (`fg=red`) on `broken`;
+(`env IDEIL_CHROME=off`, embedded engine, E1a's `status.lean`): the gutter's leading cell has `–`
+(`fg=brightblack`: a dim dash, an accomplished declaration without an independent check; `✓✓` in
+the success colour only when a second checker accepted it) on `fine`, `?` (`fg=brown`) on `holed`, `!` on `dropsArg`, `✗` (`fg=red`) on `broken`;
 a space typed at the end of line 1 clears its mark until the next status brings it back. The
 harness starts every app with `IDEIL_CHROME=off`; `64_boundaries` no longer sets
 `IDEIL_CHROME=on` (it would add the breadcrumbs row), `IDEIL_COMMAND_BAR=on` keeps its bar.
-The declaration marks are not gated: scenarios with an engine see `✓`/`?`/`!`/`✗`/`⟳` in column 0
+The declaration marks are not gated: scenarios with an engine see `✓✓`/`–`/`?`/`!`/`✗`/`⟳` in column 0
 of the gutter (`^.  1  …` rather than `^   1  …`).
 
 Blueprint build / serve / cancel (round 4 B1): `tests/pty/test_b1.py` (a Python test, not a scenario: it

@@ -16,18 +16,21 @@ has no item for (checking, the kernel's verdict pending, rejected or not given, 
 restricted) as one codicon in the same place.
 
 A tab never shows a positive mark for something the status bar would have qualified, nor for a
-version of its text or a set of imports the engine has not reported on. The positive states are
-two, and they are different marks:
+version of its text or a set of imports the engine has not reported on. There is one positive
+state, and one state that only reports the absence of bad news; they are different shapes:
 
-* `passed route`: the engine that runs stated that it finished this document's current text (its
-  `EditorDoc.editGen`) without errors or warnings, against build products it confirmed are the ones
-  on disk, the buffer is saved, and an independent check of that same text accepted every
-  declaration (`route`: the verified re-check's checker, or the lean4lean replay).
-* `elaborated why`: the same statement of the engine, with Lean's own kernel checking each
-  declaration as it was elaborated, but no independent check of this text (`why`: unsaved changes,
-  the re-check switched off, no checker on this route, not run yet, the text changed since the
-  re-check). Lean's inline kernel is what a `set_option debug.skipKernelTC` in the file turns off,
-  so this state claims no kernel verdict.
+* `passed route` (the double tick): the engine that runs stated that it finished this document's
+  current text (its `EditorDoc.editGen`) without errors or warnings, against build products it
+  confirmed are the ones on disk, the buffer is saved, and an independent check of that same text
+  accepted every declaration (`route`: the verified re-check's checker, or the lean4lean replay).
+  It holds also when Lean's own kernel is switched off: what counts is what was checked.
+* `elaborated why` (a dash, never a tick): the same statement of the engine, and no independent
+  check of this text (`why`: unsaved changes, the re-check switched off, no checker on this
+  route, not run yet, the text changed since the re-check). It claims that Lean's elaborator
+  reported no errors or warnings, and nothing else: no kernel verdict, since a
+  `set_option debug.skipKernelTC` in the file keeps a declaration from the kernel and IDEiL does
+  not know, per declaration, whether the kernel saw it. Its words never say kernel, accepted,
+  verified or proved.
 
 `State.tabCheck?` reads every tab's state from what the engine reported of that document, kept
 with it (`EditorDoc.verdict`: the engine, kernel and re-check items as data, never the labels'
@@ -65,30 +68,30 @@ inductive TabCheck where
   | restricted
   /-- The file's worker stopped (or failed): it is not checked until the engine restarts. -/
   | stopped
-  /-- The check is running (`line?`: the 1-based line it has reached, when known). -/
+  /-- Being checked now (`line?`: the 1-based line the check has reached, when known). -/
   | checking (line? : Option Nat)
-  /-- The text changed since the engine last reported on it (another tab, edited by Replace in
-  Files or reloaded from disk): not checked in this version until its tab is shown. -/
+  /-- Changed since its last check (another tab, edited by Replace in Files or reloaded from
+  disk): not checked in this version until its tab is shown. -/
   | outdated
-  /-- Checked, with `errors` errors and `warnings` warnings (`errors > 0`). -/
+  /-- Elaborated with errors: `errors` of them (`errors > 0`), and `warnings` warnings. -/
   | errors (errors warnings : Nat)
   /-- Elaborated without errors, but a kernel rejected it (`why`: the replay, the re-check). -/
   | kernelRejected (why : String)
-  /-- Checked without errors, with `warnings` warnings (`warnings > 0`). -/
+  /-- Elaborated with warnings and no errors: `warnings` of them (`warnings > 0`). -/
   | warnings (warnings : Nat)
   /-- Elaborated without errors or warnings; the kernel's verdict (a lean4lean replay, the
   verified re-check) is still to come. -/
   | kernelPending
-  /-- Elaborated without errors or warnings, but not checked by a kernel or the re-check did not
-  give its verdict (`why`: the kernel check switched off, the re-check declined or failed). -/
+  /-- No errors or warnings, and no check by any kernel: Lean's own kernel is switched off and no
+  second checker has accepted this text, or the re-check did not give its verdict (`why`). -/
   | kernelNone (why : String)
-  /-- Elaborated without errors or warnings with Lean's own kernel inline, and not checked
-  independently in this version (`why`). The weaker of the two positive states. -/
+  /-- No errors or warnings reported by Lean's elaborator, and no second checker has checked this
+  version (`why`). It reports the absence of bad news: not a positive state, and not a tick. -/
   | elaborated (why : String)
-  /-- Elaborated without errors or warnings, saved, and this version re-checked and accepted by
-  an independent check (`route`: the checker, or the lean4lean replay). -/
+  /-- Accepted by a second checker: no errors or warnings, saved, and this version re-checked
+  and accepted by an independent check (`route`: the checker, or the lean4lean replay). -/
   | passed (route : String)
-  /-- The last check is no longer confirmed (`why`): checked again when the tab is shown. -/
+  /-- No longer confirmed (`why`): its last check is checked again when the tab is shown. -/
   | unconfirmed (why : String)
 deriving Repr, BEq, Inhabited
 
@@ -97,22 +100,23 @@ namespace TabCheck
 /-- A count as a tab shows it: up to 99, then `99+`. -/
 def countText (n : Nat) : String := if n > 99 then "99+" else toString n
 
-/-- The terminal's mark after the tab's name: `⊘` restricted, `✗` stopped, `⟳` checking, `?`
-changed since its last check or its check no longer confirmed, `⊗N` errors, `K✗` rejected by a
-kernel, `⚠N` warnings, `K⟳` the kernel's verdict pending, `K-` not checked by a kernel, `✓`
-elaborated without an independent check, `✓✓` re-checked and accepted, `RO` read-only. -/
+/-- The terminal's mark after the tab's name: `⊘` restricted, `✗` stopped, `⟳` checking, `Δ`
+changed since its last check, `?` its check no longer confirmed, `⊗N` errors, `K✗` rejected by a
+kernel, `⚠N` warnings, `K⟳` the kernel's verdict pending, `K-` not checked by any kernel, `–`
+no errors or warnings reported and no second checker (a dash: not a tick), `✓✓` re-checked and
+accepted (the only tick), `RO` read-only. -/
 def mark : TabCheck → String
   | .readOnly _ => "RO"
   | .restricted => "⊘"
   | .stopped => "✗"
   | .checking _ => "⟳"
-  | .outdated => "?"
+  | .outdated => "Δ"
   | .errors e _ => "⊗" ++ countText e
   | .kernelRejected _ => "K✗"
   | .warnings w => "⚠" ++ countText w
   | .kernelPending => "K⟳"
   | .kernelNone _ => "K-"
-  | .elaborated _ => "✓"
+  | .elaborated _ => "–"
   | .passed _ => "✓✓"
   | .unconfirmed _ => "?"
 
@@ -142,20 +146,22 @@ def describe : TabCheck → String
     s!"{e} error{if e == 1 then "" else "s"}, {w} warning{if w == 1 then "" else "s"}"
   | .kernelRejected why => s!"Rejected by the kernel: {why}"
   | .warnings w => s!"No errors, {w} warning{if w == 1 then "" else "s"}"
-  | .kernelPending => "No errors or warnings; the kernel's check is still running"
-  | .kernelNone why => s!"No errors or warnings, but not checked by the kernel: {why}"
+  | .kernelPending => "No errors or warnings; the second check is still running"
+  | .kernelNone why =>
+    s!"No errors or warnings from Lean's elaborator, but not checked by any kernel: {why}"
   | .elaborated why =>
-    s!"No errors or warnings; accepted by Lean's kernel while it was elaborated, not re-checked \
-      by a second checker: {why}"
+    s!"Lean's elaborator reported no errors or warnings for this text; not checked by a second \
+      checker: {why}"
   | .passed route =>
-    s!"No errors or warnings; this saved version was re-checked by {route}, which accepted it"
+    s!"No errors or warnings; this saved version was re-checked by {route}"
   | .unconfirmed why =>
     s!"Not confirmed any more: {why} (it is checked again when its tab is shown)"
 
 /-- The terminal's style of a tab's check mark (`TabCheck.mark`): errors, a kernel's rejection and
 a stopped worker in the error colour; warnings, restricted mode and no kernel verdict in the
 warning colour; re-checked and accepted in the success colour; everything else stays dim (`none`),
-also elaborated without an independent check, which is never drawn in the success colour. -/
+also the dash of a text no second checker has checked, which is never drawn in the success
+colour. -/
 def style? (th : Theme) : TabCheck → Option Style
   | .errors .. | .stopped | .kernelRejected _ => some { fg := (th.diag .error).fg }
   | .warnings _ | .restricted | .kernelNone _ => some { fg := (th.diag .warning).fg }
@@ -200,16 +206,19 @@ structure KernelSays where
   /-- The independent check that accepted this version of the text (the verified re-check's
   checker, the lean4lean replay), when one did and the buffer is saved. -/
   accepted? : Option String := none
-  /-- Whether Lean's own kernel checked the declarations as they were elaborated (`inline`, or a
-  replay's mode): without it and without `accepted?` nothing is known. -/
+  /-- Whether the kernel item names a route on which Lean's own kernel runs while the file is
+  elaborated (`inline`, or a replay's mode): the route, not a verdict on any declaration. Without
+  it and without `accepted?` nothing is shown. -/
   inline : Bool := false
   /-- Why this version has no independent acceptance (with `inline`). -/
   weak : String := ""
 
 /-- The check state from the diagnostics `ds` and what the kernel says (`k`), once the engine
 stated the version finished: errors, else a kernel's rejection, else warnings, else the kernel's
-verdict pending, else not checked by a kernel, else `passed` on an independent acceptance of this
-version, else `elaborated` (Lean's inline kernel only); `none` when nothing is known. -/
+verdict pending, else not checked by any kernel (`KernelSays.none?`, which a switched-off inline
+kernel sets only while no second checker accepted this version: the mark follows what was
+checked), else `passed` on an independent acceptance of this version, else `elaborated` (no errors or warnings reported, nothing more); `none` when nothing is
+known. -/
 def checkOf (ds : Array Diag) (k : KernelSays) : Option TabCheck :=
   let (e, w) := diagCounts ds
   if e > 0 then some (.errors e w)
@@ -245,18 +254,25 @@ def kernelOf (gen : Nat) (dirty : Bool) (k? : Option (KernelRun × Nat))
     | _, _ =>
       if failed > 0 then some s!"{failed} declaration{if failed == 1 then "" else "s"} failed"
       else none
-  let none? := if k == .skipped then some "the kernel check is switched off"
-    else c.qualifier?.map (· ++ earlier)
-  let accepted? :=
-    if dirty then none
-    else if c == .accepted && cur then some "a second checker (the re-check on save)"
-    else match k with
-      | .replayPassed _ => some "a second checker (the lean4lean replay)"
-      | _ => none
   let weak :=
     if dirty then "it has unsaved changes (the re-check runs on save)"
     else if c == .accepted then "the text changed since the re-check (it runs again on save)"
     else c.notRun?.getD "not re-checked yet"
+  -- what was skipped (Lean's kernel inside the elaborating process) and what did not run either
+  let recheckAccepted := !dirty && c == .accepted && cur
+  let none? := if k == .skipped && !recheckAccepted then
+      some s!"Lean's own kernel is switched off (kernel: NONE), and no second checker has \
+        checked this text: {(c.qualifier?.map (· ++ earlier)).getD weak}"
+    else c.qualifier?.map (· ++ earlier)
+  let kernelOff := if k == .skipped then
+      "; Lean's own kernel was switched off while it was elaborated (kernel: NONE)" else ""
+  let accepted? :=
+    if recheckAccepted then
+      some s!"a second checker (the re-check on save), which accepted it{kernelOff}"
+    else if dirty then none
+    else match k with
+      | .replayPassed _ => some "a second checker (the lean4lean replay), which accepted it"
+      | _ => none
   { rejected?, none?, accepted?, weak,
     pending := k.isPending || c.isPending || declPending,
     inline := match k with

@@ -39,11 +39,12 @@ tag := "marks-kinds"
   * Lean's elaborator reported no error for the text as it is
   * the elaborator and every program the file runs while it is elaborated; a `sorry` is a warning,
     not an error
-* * Accepted by Lean's kernel
-  * the kernel type-checked the declaration when it was elaborated (the default,
-    `kernel: cpp`)
-  * the kernel, the process it runs in, and the compiled files of every import, which are loaded
-    and not checked again
+* * Lean's kernel while the file is elaborated
+  * the kernel type-checks each declaration it is given as the file is elaborated (the default,
+    `kernel: cpp`). IDEiL shows this as a route, never as a verdict on a declaration: it does
+    not know which declarations the kernel saw
+  * the kernel, the process it runs in, the file's own code, which can keep a declaration from
+    the kernel, and the compiled files of every import, which are loaded and not checked again
 * * Accepted by a second checker
   * the file's declarations, with everything they use, exported and checked by another program
     after a save (`check: con-leche ✓`), or replayed by lean4lean (`kernel: lean4lean ✓`)
@@ -54,6 +55,11 @@ tag := "marks-kinds"
 * * Which axioms
   * the list Lean reports (`#print axioms`)
   * the compiled files, as above
+* * Replayed by a kernel, on a site
+  * the toolchain's `leanchecker` checked every constant of the project's compiled modules again
+    in Lean's kernel, in a process of its own, while the site was generated
+  * the checker and the kernel in it; the compiled files of everything outside the project,
+    which are loaded and not replayed; the elaborator, for the step from source to compiled file
 * * Same Lean statement as a challenge
   * the solution's theorem and the definitions it uses are the same terms as the challenge's
   * for a site's headline: the compiled files of the build the site was generated from
@@ -110,16 +116,15 @@ tag := "marks-editor"
   * the running engine says it has finished the file as it is now, with the imports as they are
     built now
   * that the file has no errors
-* * `✓` (dim) beside a theorem
-  * Lean elaborated its proof without errors or `sorry`
-  * that a second checker has seen it
-* * `✓✓` beside a theorem
-  * as `✓`, and a second checker accepted it (lean4lean's replay, or the re-check after a save)
-  * anything about what its statement means
-* * `✓` beside a definition
-  * a second checker accepted it; a definition without problems that no second checker has seen
-    has no mark
-  * anything about what it defines
+* * `–` (a dim dash) beside a theorem
+  * Lean's elaborator finished its proof without errors or `sorry`
+  * that any kernel or second checker has accepted it: a file can keep a declaration from the
+    kernel. The dash is not a tick
+* * `✓✓` beside a theorem or a definition
+  * a second checker accepted it in this version (lean4lean's replay, or the re-check after a
+    save). It is the only tick; where the gutter is narrow it is drawn as a single tick. A
+    definition without problems that no second checker has seen has no mark
+  * anything about what its statement means, or what it defines
 * * `?` beside a declaration
   * it uses `sorry`, itself or through something it uses
   * that it is wrong
@@ -130,26 +135,32 @@ tag := "marks-editor"
   * the checker gives no verdict on a file with a `sorry`, so nothing was re-checked
   * that the proofs without `sorry` in the file are wrong
 * * `kernel: NONE`
-  * the kernel is switched off (`--kernel skip`): nothing checks the declarations, and the tab
-    says *not checked by a kernel*
-  * a `✓` beside a theorem then still means only *no errors and no sorry*
+  * Lean's own kernel, inside the process that elaborates the file, is switched off
+    (`--kernel skip`). The re-check after a save still runs: a saved file it accepted has `✓✓`
+    on its tab and beside its declarations, and the tab's hover says both. Until then the tab
+    says *not checked by any kernel*
+  * that nothing checked a file with `✓✓`: the second checker did
 * * *Goals accomplished*
   * no goals remain at this point of the proof, as Lean's elaborator sees it
   * that the theorem's declaration is finished
-* * `✓` (dim) on a tab
-  * the tab's file, as it is now and with its imports as they are built now, has no errors or
-    warnings, and Lean's kernel accepted it while it was elaborated
+* * `–` (a dim dash) on a tab
+  * Lean's elaborator reported no errors or warnings for the tab's file, as it is now and with
+    its imports as they are built now
     ({ref "files"}[Files, Tabs and Editor Groups] lists the tab's states)
-  * that a second checker has seen this version: an unsaved file, and a file checked with the
-    re-check switched off, never get more than this
+  * that a kernel or a second checker accepted this version: an unsaved file, and a file checked
+    with the re-check switched off, never get more than this. It is not a tick
 * * `✓✓` on a tab
-  * as the dim `✓`, the file is saved, and a second checker accepted this same version (the
-    re-check after a save, or lean4lean's replay)
+  * no errors or warnings, the file is saved, and a second checker accepted this same version
+    (the re-check after a save, or lean4lean's replay)
   * anything about another tab, an earlier text, or imports that were edited but not built again
     (Lean itself would still use the built ones)
+* * `Δ` on a tab
+  * its text changed since its last check, while it was not shown; it is checked when the tab is
+    shown
+  * that it has a problem
 * * `?` on a tab
-  * its text changed since its last check, or the check is no longer confirmed (an import was
-    built again; its engine does not answer); it is checked again when the tab is shown
+  * its last check is no longer confirmed (an import was built again; its engine does not
+    answer; no engine is kept for it); it is checked again when the tab is shown
   * that it has a problem
 * * *Printed statements match* in the Comparator audit
   * the two open files declare the same names with the same printed types, without `sorry` or an
@@ -169,13 +180,35 @@ tag := "marks-site"
 
 The site of a blueprint, and the site IDEiL generates for a project without one
 ({ref "blueprint-generated-site"}[A Site for Any Project]), show a status for every node. The
-generator reads it from the compiled files of the build; it runs no kernel.
+generator reads it from the compiled files of the build, and it runs a *kernel replay*: the
+toolchain's `leanchecker` checks every constant of the project's own compiled modules again in
+Lean's kernel, in a process of its own. A site says *proved*, and draws a check mark, only where
+that replay accepted the modules concerned. The Project Stats page has a band *Kernel replay*
+with its result, the checker and its Lean version, the modules replayed, and what a replay
+leaves trusted.
 
-: `✓` on a node, and *Lean complete* on the Project Stats page
+: `✓` on a node
 
-  The node's Lean declarations, with everything they use, contain no `sorry`. A theorem's tooltip
-  says *Lean proof complete*, a definition's *Lean definition complete*; a definition is never
+  The node's Lean declarations, with everything they use, contain no `sorry`, and the kernel
+  replay accepted their module. A theorem's tooltip says *Lean proof complete … checked again in
+  Lean's kernel by leanchecker*, a definition's *Lean definition complete*; a definition is never
   called proved.
+
+: `◇` on a node
+
+  No `sorry`, as the compiled files report, and no accepted replay behind it. The tooltip says
+  why: no checker was found, the replay did not finish within its time limit, it was switched
+  off, the site was built without one, or the declaration's module is outside the project.
+
+: `⊘` on a node
+
+  The kernel checker rejected the build. No node keeps a check mark then: the checker stops at
+  its first problem, so which other modules are sound is not known.
+
+: *Lean complete* on the Project Stats page
+
+  A count of nodes whose Lean code has no `sorry`, as the compiled files report it, with or
+  without a replay. No count is called proved.
 
 : `⚠` on a node without a `sorry`
 
@@ -186,10 +219,21 @@ generator reads it from the compiled files of the build; it runs no kernel.
 
   The solution states the same Lean terms as the project's Comparator challenge, without `sorry`
   and without an axiom the challenge does not permit ({ref "blueprint-stats-headline"}[The
-  Headline and the Comparator Challenge]). The comparison is made by the site's generator from
-  compiled files. `lake comparator` does more: it builds the project from its sources in a
-  sandbox and replays the proofs in Lean's kernel, and with `--paranoid` in four more checkers.
-  Run it, on Linux, before you rely on a result.
+  Headline and the Comparator Challenge]), and the kernel replay accepted the project's modules
+  the solution rests on. `lake comparator` does more: it builds the project from its sources in
+  a sandbox, replays the imports too, and with `--paranoid` uses four more checkers. Run it, on
+  Linux, before you rely on a result.
+
+: *Proof rejected by the kernel checker* in the headline
+
+  The comparison's conditions are met, and the replay rejected a module: the card shows the
+  checker's message. This is what a proof that rests on a declaration the kernel never saw
+  looks like.
+
+: *Same Lean statement as the challenge; no sorry; permitted axioms: as the compiled files report, not replayed by a kernel*
+
+  The comparison's conditions are met and no replay gave a verdict; the line under it says why.
+  It is not *proved*.
 
 : *Informal statements: 20 of 52 nodes have one*
 
@@ -275,8 +319,9 @@ tag := "marks-rely"
 1. Read the Lean statement, and every definition it uses, yourself. The headline card lists the
    challenge's definitions for this.
 2. Look at the axioms.
-3. On Linux, run `lake comparator` in the project (or `lake check` for a project without a
-   challenge). They build from source in a sandbox and replay the proofs in a kernel.
+3. Look at the *Kernel replay* band: accepted, by which checker, for which modules. Then, on
+   Linux, run `lake comparator` in the project (or `lake check` for a project without a
+   challenge). They build from source in a sandbox and replay the imports too.
 4. Compare the Lean statement with the paper's. This is the step no program does.
 
 Opening a project you did not write runs its code when it is built:

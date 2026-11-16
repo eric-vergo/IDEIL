@@ -44,7 +44,10 @@ folder for the project, `<AutoBlueprint.dir>/<projectDir>/`.
   class, then the record (`site.json`): the module keys the data was read with and the
   fingerprint of the files the stats page reads (`BlueprintCache.statsInputs`). The generator gets
   the project's Lean installation as `LEAN_SYSROOT`: for a project with a Comparator challenge it
-  imports the solution from the project's build to compare it, as a Verso blueprint site does;
+  imports the solution from the project's build to compare it, as a Verso blueprint site does,
+  and it runs that installation's `leanchecker` on the project's compiled modules (the kernel
+  replay behind the site's "proved" and its check marks; `replayEnv`: the record of accepted
+  modules stays in the cache folder, the time limit inside the generator's);
   when the challenge did not build, it is told why (`--challenge-not-built`, `Comparison`), leaves
   the comparison out and the page says why.
 * **Freshness** (`check`): the current module keys (the `.hash` files Lake writes, no import), the
@@ -209,6 +212,28 @@ structure Result where
 def timeoutMs : IO Nat := do
   return ((← IO.getEnv "IDEIL_CODE_SITE_TIMEOUT_MS").bind String.toNat?).getD 600000
 
+/-- The generator's variable for the time limit of its kernel replay, in seconds. -/
+def replaySecondsVar : String := "VERSO_BLUEPRINT_KERNEL_REPLAY_SECONDS"
+
+/-- The generator's variable for the file that records the modules a kernel replay accepted. -/
+def replayRecordVar : String := "VERSO_BLUEPRINT_KERNEL_REPLAY_RECORD"
+
+/-- The time the generator's kernel replay gets (seconds) inside a generator limit of
+`timeoutMs`: two minutes less, so that a replay that does not finish leaves the generator time to
+write the site, which then says that the replay did not finish. -/
+def replaySeconds (timeoutMs : Nat) : Nat := timeoutMs / 1000 - 120
+
+/-- The environment of the generator's kernel replay (the generator checks the project's
+compiled modules again in Lean's kernel with the toolchain's `leanchecker`, which it finds in
+`LEAN_SYSROOT`, and only then calls anything proved): its record of accepted modules is kept in
+`folder`, beside the generated site, so that generating a site writes nothing into the project;
+its time limit fits inside the generator's (`replaySeconds`) unless the environment already
+names one. -/
+def replayEnv (folder : FilePath) (timeoutMs : Nat) : IO (Array (String × Option String)) := do
+  let limit := if (← IO.getEnv replaySecondsVar).isSome then #[] else
+    #[(replaySecondsVar, some (toString (replaySeconds timeoutMs)))]
+  return #[(replayRecordVar, some (folder / "kernel-replay.json").toString)] ++ limit
+
 /-- The Lean installation of the project at `root` (its toolchain under elan), when installed. -/
 def sysrootOf? (root : FilePath) : IO (Option FilePath) := do
   let ws? : Option Workspace ← (try find? root catch _ => pure none)
@@ -263,6 +288,7 @@ partial def runGenerator {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
     env := (sysroot?.map fun d => #[("LEAN_SYSROOT", some d.toString)]).getD #[] ++
       (path?.map fun p => #[("PATH", some p)]).getD #[] ++
       (fonts?.map fun d => #[(SiteGenerator.mathFontsVar, some d.toString)]).getD #[] ++
+      (← replayEnv (data.parent.getD out) (← timeoutMs)) ++
       (← Ideil.Engine.SharedRuntime.loaderEnv)
     qos := .utility }
   let (some stdout, some stderr) := (child.stdout?, child.stderr?)

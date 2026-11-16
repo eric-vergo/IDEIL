@@ -105,7 +105,9 @@ def expected (eng : EngineRun) (k : KernelRun) (c : CheckRun) (ds : Array Diag)
     (match c with | .rejected _ => true | _ => false) || declAny (· == .failed)
   let pending := (match k with | .replayRunning => true | _ => false) ||
     (match c with | .pending | .running => true | _ => false) || declAny (· == .pending)
-  let noKernel := (match k with | .skipped => true | _ => false) ||
+  -- the inline kernel switched off counts only while the re-check has not accepted the text
+  let noKernel := ((match k with | .skipped => true | _ => false) &&
+      !(match c with | .accepted => true | _ => false)) ||
     (match c with | .declined _ | .failed _ => true | _ => false)
   let kernelOk := match k with | .inline | .replayPassed _ => true | _ => false
   -- an independent acceptance of this generation (the text is saved): the re-check's or the
@@ -182,6 +184,22 @@ def active (check : Check) : IO Unit := do
   check "tab states: kernel off, re-check rejected and a failed declaration is rejected"
     ((match r with | some (.kernelRejected _) => true | _ => false) && !isPassed r)
     s!"{repr r}"
+  -- the inline kernel switched off: the mark follows what was checked. A saved text the
+  -- re-check accepted is passed, and its words name what was skipped; without that acceptance
+  -- the tab says that no kernel checked the text and why
+  let off (c : CheckRun) := (withVerdict base 0 .ready .skipped c).tabCheck? 0
+  let offDescribe (c : CheckRun) := ((off c).map TabCheck.describe).getD ""
+  check "tab states: kernel off and the re-check accepted is passed, and says what was skipped"
+    (isPassed (off .accepted) &&
+      offDescribe .accepted == "No errors or warnings; this saved version was re-checked by a \
+        second checker (the re-check on save), which accepted it; Lean's own kernel was switched \
+        off while it was elaborated (kernel: NONE)") (offDescribe .accepted)
+  check "tab states: kernel off without an accepted re-check is not checked by any kernel"
+    ((match off .none, off .off with
+        | some (.kernelNone _), some (.kernelNone _) => true | _, _ => false) &&
+      has (offDescribe .off) "Lean's own kernel is switched off (kernel: NONE), and no second \
+        checker has checked this text: the re-check is switched off" &&
+      has (offDescribe .none) "not checked by any kernel") s!"{offDescribe .none} | {offDescribe .off}"
   -- the table
   let bad := table.filter fun (_, _, _, _, _, a, x) => tagOf a != x
   let shown := (bad.take 3).map fun (e, k, c, ds, d, a, x) =>
@@ -280,16 +298,26 @@ def texts (check : Check) : IO Unit := do
   let news : List TabCheck := [.kernelRejected "x", .kernelPending, .kernelNone "y", .passed "r"]
   let ds := news.map TabCheck.describe
   check "tab states: the hover text of each new state is its own; the kernel's states name it"
-    (distinct ds && (ds.take 3).all (has · "kernel")) s!"{ds}"
+    (distinct ds && has ds[0]! "kernel" && has ds[1]! "second check" && has ds[2]! "kernel" &&
+      -- the state without a second checker claims no kernel verdict, in none of these words
+      (["kernel", "accepted", "verified", "proved"].all fun w =>
+        !has (TabCheck.elaborated "it has unsaved changes").describe w) &&
+      (TabCheck.elaborated "w").describe == "Lean's elaborator reported no errors or warnings \
+        for this text; not checked by a second checker: w") s!"{ds}"
   check "tab states: the hover text of passed names the independent check of this saved version"
     (has (TabCheck.passed "the lean4lean replay").describe
-      "re-checked by the lean4lean replay, which accepted it") ""
+      "re-checked by the lean4lean replay") ""
   let ms := allStates.map TabCheck.mark
   check "tab states: the marks are distinct across all states" (distinct ms) s!"{ms}"
-  -- a check no longer confirmed shares the changed-since mark `?` and has its own hover text
+  -- a check no longer confirmed and a text changed since its check have marks of their own
   let u : TabCheck := .unconfirmed "u"
   check "tab states: an unconfirmed check is marked ? with a hover text of its own"
-    (u.mark == "?" && u.mark == TabCheck.outdated.mark &&
+    (u.mark == "?" && TabCheck.outdated.mark == "Δ" &&
+      PxTabs.checkIcon? u != PxTabs.checkIcon? .outdated &&
+      -- the only tick is the accepted state's; the state without a second checker is a dash
+      (TabCheck.passed "r").mark == "✓✓" && (TabCheck.elaborated "w").mark == "–" &&
+      (allStates.filter fun st => has st.mark "✓") == [TabCheck.passed "r"] &&
+      PxTabs.checkIcon? (.elaborated "w") == some (Codicon.cp "dash") &&
       !(allStates.map TabCheck.describe).contains u.describe) s!"{u.describe}"
 
 /-- The status bar's colours and the active tab's from one source. -/

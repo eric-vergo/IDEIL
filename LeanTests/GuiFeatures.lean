@@ -601,12 +601,12 @@ def run (check : Check) : IO Unit := do
     check "U8: ⤢ × in the panel header"
         ((ufr.rowText ul.panel.y).trimAsciiEnd.toString.endsWith " ⤢ ×")
         s!"{ufr.rowText ul.panel.y}"
-    check "U8: ✓ on the proved declaration's first line"
-        ((ufr.get ul.text.y ul.gutter.x).ch == '✓' && (ufr.get (ul.text.y + 1) ul.gutter.x).ch ==
+    check "U8: – on the first line of a declaration no second checker has checked"
+        ((ufr.get ul.text.y ul.gutter.x).ch == '–' && (ufr.get (ul.text.y + 1) ul.gutter.x).ch ==
           ' ') s!"{ufr.rowText ul.text.y}"
     let ulog ← logOf u8s
-    check "U8: the stub draws the ✓ mark"
-        (ulog.any fun l => l.startsWith "run" && (l.splitOn "✓").length > 1) ""
+    check "U8: the stub draws the – mark"
+        (ulog.any fun l => l.startsWith "run" && (l.splitOn "–").length > 1) ""
     check "U8: a hand over the breadcrumbs"
         (shapeAt u8s (ul.breadcrumbs.x + 2) ul.breadcrumbs.y == .pointingHand) ""
     -- 22. the theme editor's picker on the stub: a hand over the hue strip, a press on

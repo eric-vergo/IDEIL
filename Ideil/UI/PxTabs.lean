@@ -215,8 +215,10 @@ def checkColor? (s : State) : TabCheck → Option Color
 
 /-- The codicon of a check state without a count: `shield` (restricted, VS Code's Restricted Mode
 item), `lock` (read-only), `circle-slash` (stopped), `sync` (checking), `error` (rejected by a
-kernel), `clock` (the kernel's verdict pending), `unverified` (not checked by a kernel), `history`
-(changed since its last check), `check` (checked). -/
+kernel), `clock` (the second check pending), `unverified` (not checked by any kernel),
+`diff-modified` (changed since its last check), `question` (its check no longer confirmed), `dash`
+(no errors or warnings reported, no second checker: not a tick), `check-all` (accepted by a second
+checker: the only tick). -/
 def checkIcon? : TabCheck → Option Nat
   | .readOnly _ => some (Codicon.cp "lock")
   | .restricted => some (Codicon.cp "shield")
@@ -225,8 +227,9 @@ def checkIcon? : TabCheck → Option Nat
   | .kernelRejected _ => some (Codicon.cp "error")
   | .kernelPending => some (Codicon.cp "clock")
   | .kernelNone _ => some (Codicon.cp "unverified")
-  | .outdated | .unconfirmed _ => some (Codicon.cp "history")
-  | .elaborated _ => some (Codicon.cp "check")
+  | .outdated => some (Codicon.cp "diff-modified")
+  | .unconfirmed _ => some (Codicon.cp "question")
+  | .elaborated _ => some (Codicon.cp "dash")
   | .passed _ => some (Codicon.cp "check-all")
   | _ => none
 

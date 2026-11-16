@@ -194,6 +194,12 @@ def workerRestartedMessage : String :=
   "Engine worker stopped and was restarted: the diagnostics shown are from before, \
     until the file is checked again"
 
+/-- The message that replaces `workerRestartedMessage` when the restarted worker stops too: the
+one automatic restart happened, and the file is not checked. -/
+def workerStoppedAgainMessage : String :=
+  "Engine worker stopped again after its one automatic restart: this file is not checked \
+    (Lean: Restart Engine)"
+
 /-- The infoview's note while the document's worker is stopped (`Engine.EngineStatus.stopped`). -/
 def stoppedGoalsNote : String :=
   "The worker for this file stopped: no goals until the file is edited or the engine restarts"
@@ -721,6 +727,10 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   if stopped && !loc.stopped then
     out := { out with goals := some ({ note? := some stoppedGoalsNote }, s.buf.cur),
                       infoStale := some false }
+  -- the restart message must not outlive the restart: the replacement stopped too
+  if (stopped || (err.isSome && loc.restartAt.isNone)) && s.message == workerRestartedMessage
+      && out.message.isNone then
+    out := { out with message := some workerStoppedAgainMessage }
   loc := { loc with stopped }
   -- checked: the engine stated so, and confirmed its inputs at this op epoch (`takeInputs`)
   let confirmed := loc.inputsEpoch? == some (← br.sh.opEpoch.get)

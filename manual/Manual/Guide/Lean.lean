@@ -288,11 +288,12 @@ Left of a declaration's first line the gutter shows how that declaration stands:
 :::table +header
 * * Mark
   * Meaning
-* * `✓` (dim)
-  * a proof elaborated without errors or `sorry`, as Lean elaborated it; no second checker has
-    seen this version
-* * `✓✓` (green)
-  * a second checker (below) accepted it too, in this version
+* * `–` (a dim dash)
+  * Lean's elaborator finished the proof without errors or `sorry`; no second checker has
+    checked this version. It is not a tick: it reports that nothing bad was reported
+* * `✓✓` (green; a single tick where the gutter is narrow)
+  * a second checker (below) accepted it, in this version: a theorem or a definition. It is the
+    only tick
 * * `?`
   * uses `sorry`
 * * `!`

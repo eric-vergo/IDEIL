@@ -158,12 +158,14 @@ def declStatusText (d : UIDeclStatus) : String :=
   let st := match d.status with
     | .pending =>
       "elaborating" | .error => "error" | .sorry => "contains sorry" | .warning => "warning"
-    | .accomplished => "goals accomplished" | .ok => "ok"
+    | .accomplished => "no errors reported by Lean's elaborator" | .ok => "no errors reported"
   let k := match d.kernel with
     | .verified => ", accepted by a second checker"
-    | .failed => ", kernel check failed" | .pending => ", kernel check pending"
+    | .failed => ", kernel check failed" | .pending => ", second check pending"
     | .fileRejected => ", not accepted: the re-check rejected this file"
-    | .notRun => ""
+    | .notRun => match d.status with
+      | .accomplished | .ok => "; not checked by a second checker"
+      | _ => ""
   s!"{d.kind} {d.name}: {st}{k}"
 
 /-- A press on a declaration mark: its status; for `✗ ? !` also the Problems tab on its row. -/

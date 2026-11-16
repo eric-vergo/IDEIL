@@ -253,8 +253,8 @@ tag := "blueprint-stats-sections"
 
 : What this page reports, and what it does not
 
-  Five short entries: what *Lean complete* and the check mark on a node mean, the axioms, the
-  headline's *Lean statement proved*, the one build the page is about, and what no tool checks:
+  Six short entries: what *Lean complete* means, the kernel replay and the check mark on a
+  node, the axioms, the headline's *Lean statement proved*, the one build the page is about, and what no tool checks:
   that a Lean statement says what an informal statement, a docstring or a manuscript says. The
   notes elsewhere on the site link here (*What this means*), and in IDEiL the entry *More in the
   viewer's guide* opens {ref "marks"}[the manual's page on the marks].
@@ -283,8 +283,19 @@ blueprint's own. The verdicts:
 : Lean statement proved
 
   The solution has the same Lean statement; its proof uses no `sorry`, directly or through what
-  it uses; and it uses no axiom the challenge does not permit (`permitted_axioms`; Lean's
-  standard three when the challenge names none).
+  it uses; it uses no axiom the challenge does not permit (`permitted_axioms`; Lean's standard
+  three when the challenge names none); and the kernel replay accepted the project's modules the
+  solution rests on. A line under the verdict names the checker.
+
+: Proof rejected by the kernel checker
+
+  The three conditions hold and the kernel replay rejected a module; the card shows the
+  checker's message, in the error colour.
+
+: Same Lean statement as the challenge; no sorry; permitted axioms: as the compiled files report, not replayed by a kernel
+
+  The three conditions hold and no replay gave a verdict (no checker, the time limit, switched
+  off, a site built without a replay); the line under the verdict says which.
 
 : Same Lean statement as the challenge; the proof uses sorry
 
@@ -310,9 +321,19 @@ verdict: the challenge has not been compiled or was compiled from another source
 environment lacks the solution, or `comparator.json` is not valid.
 
 Under the cards the page says what the comparison is: "Compared by this site's generator from the
-compiled modules of this build: not rebuilt in a sandbox and not replayed in a kernel, as lake
-comparator does." It is a summary for readers. `lake comparator` builds the project from its
-sources in a sandbox and replays the proofs in Lean's kernel; run it before you rely on a result.
+compiled modules of this build, which it does not rebuild in a sandbox as lake comparator does.
+The comparison runs no kernel: a verdict says "proved" only when a kernel replay of the
+solution's modules accepted them." The band *Kernel replay* below the headline gives the
+replay's result, the checker (`leanchecker`, with its Lean version), its message when it
+rejected the build, the modules replayed, and what a replay leaves trusted: the checker and the
+kernel in it, the compiled modules outside the project (Lean's own library, Mathlib and other
+dependencies are loaded, not replayed), and Lean's elaborator for the step from the source to
+the compiled module. The replay runs while the site is generated, at a low priority and with a
+time limit; a module it accepted is not replayed again while its compiled file, its imports in
+the project and the checker stay the same. For a site IDEiL generates from code the record of
+accepted modules is kept with the generated site, not in the project. `lake comparator` builds
+the project from its sources in a sandbox and replays the imports too; run it before you rely on
+a result.
 And neither compares the Lean statement with a paper's theorem: that is for a reader
 ({ref "marks"}[What IDEiL's Marks Mean and Do Not Mean]).
 

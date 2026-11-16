@@ -46,8 +46,8 @@ namespace Chrome
 inductive MarkKind
   /-- Accepted by an independent check of this version (the re-check, the lean4lean replay). -/
   | proved
-  /-- Accomplished as Lean elaborated it, with no independent check of this version: the weaker
-  mark, never in the success colour. -/
+  /-- No errors reported by Lean's elaborator, and no independent check of this version: a dash,
+  not a tick, and never in the success colour. -/
   | elaborated
   /-- Uses `sorry`. -/
   | sorry
@@ -60,11 +60,11 @@ inductive MarkKind
 deriving Repr, BEq, Inhabited
 
 /-- The mark of a declaration, most severe first: `✗` an error or a kernel failure, `?` sorry,
-`!` a warning, `⟳` still elaborating, `✓✓` (`proved`) accomplished and accepted by a second
-checker in this version, `✓` (`elaborated`, never the success colour) accomplished as Lean
-elaborated it only, `✓` (`proved`) `ok` and accepted by one; nothing for a plain `ok` declaration
-that no second checker has seen, and nothing positive for any declaration of a file the re-check
-rejected. -/
+`!` a warning, `⟳` still elaborating, `✓✓` (`proved`, the only tick) accepted by a second checker
+in this version, a theorem and a definition alike, `–` (`elaborated`, a dash, never the success
+colour) a proof Lean's elaborator finished without an error that no second checker has checked;
+nothing for a plain `ok` declaration that no second checker has seen, and nothing positive for
+any declaration of a file the re-check rejected. -/
 def declGlyph (d : UIDeclStatus) : Option (String × MarkKind) :=
   if d.status == .error || d.kernel == .failed then some ("✗", .failed)
   else if d.status == .sorry then some ("?", .sorry)
@@ -72,8 +72,8 @@ def declGlyph (d : UIDeclStatus) : Option (String × MarkKind) :=
   else if d.status == .pending then some ("⟳", .pending)
   else if d.kernel == .fileRejected then none
   else if d.status == .accomplished then
-    some (if d.kernel == .verified then ("✓✓", .proved) else ("✓", .elaborated))
-  else if d.kernel == .verified then some ("✓", .proved)
+    some (if d.kernel == .verified then ("✓✓", .proved) else ("–", .elaborated))
+  else if d.kernel == .verified then some ("✓✓", .proved)
   else none
 
 /-- The declaration the mark of buffer line `line` is for: one starting on that line whose

@@ -153,7 +153,7 @@ class VerdictCurrencyTest(unittest.TestCase):
         app.paste("\n" + FORGED)
         marks = watch_marks(app, "K.lean", 10)
         self.assertNotIn("✓✓", marks, "an unsaved buffer showed the re-checked mark: %r" % marks)
-        self.assertEqual(marks[-1], "✓", "the unsaved forgery should end elaborated-only: %r" % marks)
+        self.assertEqual(marks[-1], "–", "the unsaved forgery should end elaborated-only, a dash: %r" % marks)
         app.send_keys("<C-s>")
         app.wait_for(r"K\.lean K✗ ", timeout=40)
         time.sleep(1.5)
@@ -170,7 +170,7 @@ class VerdictCurrencyTest(unittest.TestCase):
         app.send_keys(HIDE_BAR)
         marks = watch_marks(app, "K.lean", 8)
         self.assertNotIn("✓✓", marks, "the re-checked mark without a re-check: %r" % marks)
-        self.assertEqual(marks[-1], "✓", "the file should end elaborated-only: %r" % marks)
+        self.assertEqual(marks[-1], "–", "the file should end elaborated-only, a dash: %r" % marks)
 
 
 if __name__ == "__main__":

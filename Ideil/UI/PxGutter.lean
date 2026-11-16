@@ -58,14 +58,16 @@ def groupOps (st : State) (p : PxLayout) (l? : Option Layout := none) : Array Ch
       let (x, y) := ptAt col (l.gutter.y + r)
       out := out.push
         (.icon cp (x - min x 3) (y + (p.geom.cellH / 100 - min (p.geom.cellH / 100) 9) / 2) 9 c)
-    -- the declaration's mark (`Chrome.declGlyph`: `✓` `✓✓` `✗` `?` `!` `⟳`) as a
-    -- codicon in its leading cell: `check` / `check-all`, `error`, `question`, `warning`, `sync`
+    -- the declaration's mark (`Chrome.declGlyph`: `✓✓` `–` `✗` `?` `!` `⟳`) as a codicon in its
+    -- leading cell: a tick for accepted by a second checker (`check-all` where the column has
+    -- room, else `check`), `dash` for elaborated only, so the two differ by shape at every
+    -- width; `error`, `question`, `warning`, `sync`
     if let some (g, k) := Chrome.declMark st line then
       if numW > (toString (line + 1)).length then
         let cp := Codicon.cp (match k with
           | .proved =>
             if g == "✓✓" && numW ≥ (toString (line + 1)).length + 2 then "check-all" else "check"
-          | .elaborated => "check"
+          | .elaborated => "dash"
           | .failed => "error" | .sorry => "question" | .warning => "warning" | .pending => "sync")
         let (x, y) := ptAt l.gutter.x (l.gutter.y + r)
         let c := match (Chrome.markStyle st.theme k).fg with | .default => st.theme.dim.fg | c => c

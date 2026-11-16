@@ -137,7 +137,7 @@ def staleCases (check : Check) : IO Unit := do
   check "verdicts: another tab whose text changed after its report is outdated"
     (o.tabCheck? 0 == some .outdated) s!"{repr (o.tabCheck? 0)}"
   check "verdicts: outdated has its own mark, hover and icon"
-    (TabCheck.outdated.mark == "?" &&
+    (TabCheck.outdated.mark == "Δ" &&
       (TabCheck.outdated.describe.splitOn "not checked").length > 1 &&
       (PxTabs.checkIcon? .outdated).isSome) ""
   -- Replace in Files on a tab that is not shown moves its text generation on
@@ -215,7 +215,10 @@ def Known.qualified (k : Known) (gen : Nat) : Bool :=
     | some (.pending, _) | some (.running, _) => true
     | _ => false) ||
   (match k.kernel with
-    | some (.skipped, _) | some (.replayRunning, _) | some (.replayRejected _, _) => true
+    | some (.skipped, _) =>
+      -- the inline kernel switched off qualifies only what the re-check has not accepted
+      !(match k.check with | some (.accepted, g) => g == gen | _ => false)
+    | some (.replayRunning, _) | some (.replayRejected _, _) => true
     | some (.replayPassed _, g) => g != gen
     | _ => false)
 

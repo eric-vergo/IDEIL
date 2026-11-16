@@ -78,7 +78,7 @@ def toggle (check : Check) : IO Unit := do
       lt2.message.y == 22 && lt2.text.h == 22) s!"{repr lt.message} {repr lt.text}"
   let scr := render t 80 24
   check "status bar (terminal): hidden, the last row shows the file's check mark and the F1 hint"
-    ((scr.rowText 23).trimAscii.toString == "✓  F1 commands") (scr.rowText 23)
+    ((scr.rowText 23).trimAscii.toString == "–  F1 commands") (scr.rowText 23)
   let scr2 := render t2 80 24
   check "status bar (terminal): shown, the last row is the bar"
     ((scr2.rowText 23).startsWith "IDEiL  ") (scr2.rowText 23)
