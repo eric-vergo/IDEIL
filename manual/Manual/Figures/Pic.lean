@@ -108,6 +108,50 @@ def callout (n : Nat) (c : Point) (pal : Palette) : Shape :=
     .path (circle c r) (some (.solid pal.gold)),
     label (toString n) c.x (c.y + sizes.callout * 0.36) pal.onGold sizes.callout .middle 1.5]
 
+/-- The status marks IDEiL draws as glyphs that PILean's lettering has no letter for (`✓`, `✗`,
+`⊘`, `⟳`, `⚠`), drawn as shapes centred at `c` in a square of side `size`, so a figure can show
+them in every output. -/
+def glyphIcon (ch : Char) (c : Point) (size : Float) (ink : Rgba) : Option Shape :=
+  let k := size / 2
+  let p (x y : Float) : Point := ⟨c.x + x * k, c.y + y * k⟩
+  let line : Line := { ink, width := max 1.4 (size / 8), cap := "round", join := "round" }
+  let stroke (ps : Array Point) : Shape := .path (Path.polyline ps) none (some line)
+  match ch with
+  | '✓' => some (stroke #[p (-0.62) 0.02, p (-0.18) 0.48, p 0.66 (-0.5)])
+  | '✗' =>
+    some (.group #[stroke #[p (-0.5) (-0.5), p 0.5 0.5], stroke #[p 0.5 (-0.5), p (-0.5) 0.5]])
+  | '⊘' => some (.group #[.path (circle c (0.62 * k)) none (some line),
+      stroke #[p (-0.44) 0.44, p 0.44 (-0.44)]])
+  | '⟳' =>
+    let arc := (List.range 13).toArray.map fun i =>
+      let a := -1.2 + i.toFloat * 0.42
+      p (0.6 * Float.cos a) (0.6 * Float.sin a)
+    let tip := arc[arc.size - 1]!
+    some (.group #[stroke arc, arrowHead arc[arc.size - 2]! tip ink (size / 3) (size / 5)])
+  | '⚠' => some (.group #[
+      .path ((((Path.empty.moveTo (p 0 (-0.66))).lineTo (p 0.7 0.56)).lineTo (p (-0.7) 0.56)).close)
+        none (some line),
+      stroke #[p 0 (-0.2), p 0 0.18], .path (circle (p 0 0.38) (size / 14)) (some (.solid ink))])
+  | _ => none
+
+/-- A mark such as `K✗` or `⚠N`, centred on `cx` with its baseline at `y`: letters as text, the
+glyphs of `glyphIcon` as shapes. -/
+def markShape (mark : String) (cx y : Float) (ink : Rgba) (size : Float := sizes.text)
+    (weight : Float := 1.4) : Shape := Id.run do
+  let parts := mark.toList.toArray
+  let widthOf (ch : Char) : Float :=
+    if (glyphIcon ch ⟨0, 0⟩ size ink).isSome then size * 0.95 else textWidth ch.toString size
+  let total := parts.foldl (fun w ch => w + widthOf ch) 0
+  let mut x := cx - total / 2
+  let mut out : Array Shape := #[]
+  for ch in parts do
+    let w := widthOf ch
+    match glyphIcon ch ⟨x + w / 2, y - size * 0.36⟩ (size * 0.8) ink with
+    | some icon => out := out.push icon
+    | none => out := out.push (label ch.toString x y ink size .start weight)
+    x := x + w
+  return .group out
+
 /-- The rectangle `(x, y, w, h)` with every hole of `holes` cut out (each hole drawn the other way
 round, so the non-zero rule leaves it empty). -/
 def veilPath (x y w h : Float) (holes : Array (Float × Float × Float × Float)) : Path :=

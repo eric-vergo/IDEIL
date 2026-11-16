@@ -8,6 +8,7 @@ import Manual.Guide
 import Manual.Architecture
 import Manual.Api
 import Manual.ProvedProperties
+import Manual.ProvedPictures
 import Manual.NonLean
 import Manual.ThisBuild
 import Manual.Licences
@@ -88,6 +89,8 @@ declarations by name.
 {include 1 Manual.Api}
 
 {include 1 Manual.ProvedProperties}
+
+{include 1 Manual.ProvedPictures}
 
 {include 1 Manual.NonLean}
 

@@ -80,7 +80,8 @@ def registered : Array String :=
 def fit (im : Image) (w h : Nat) : Image :=
   let k := min (w.toFloat / im.width.toFloat) (h.toFloat / im.height.toFloat)
   let k := min k 1
-  im.resize (max 1 (im.width.toFloat * k).toUInt64.toNat) (max 1 (im.height.toFloat * k).toUInt64.toNat)
+  im.resize (max 1 (im.width.toFloat * k).toUInt64.toNat)
+    (max 1 (im.height.toFloat * k).toUInt64.toNat)
 
 /-- Draws the sheet into `out` in the theme `dark`. -/
 def main (args : List String) : IO UInt32 := do
@@ -126,6 +127,8 @@ def main (args : List String) : IO UInt32 := do
     let th := fit im cellW (cellH - 24)
     sheet := sheet.alphaComposite th x ty
   match sheet.writePng with
-  | .ok b => IO.FS.writeBinFile out b; IO.println s!"{out}: {tiles.size} figures, {width} × {height}"
+  | .ok b =>
+    IO.FS.writeBinFile out b
+    IO.println s!"{out}: {tiles.size} figures, {width} × {height}"
   | .error e => IO.eprintln s!"ideil-figures-sheet: {e}"; return 1
   return 0

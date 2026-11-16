@@ -52,7 +52,8 @@ deriving Inhabited
 
 /-- The rectangle of target `n` in `t`, in points. -/
 def rectOf? (t : ShotTargets) (n : String) : Option (Float × Float × Float × Float) :=
-  (t.targets.find? (·.1 == n)).map fun (_, x, y, w, h) => (x.toFloat, y.toFloat, w.toFloat, h.toFloat)
+  (t.targets.find? (·.1 == n)).map fun (_, x, y, w, h) =>
+    (x.toFloat, y.toFloat, w.toFloat, h.toFloat)
 
 /-- What disagrees between a shot's marks and its targets: a mark whose target one of the two
 shots does not have. Empty when every callout has its place. -/
@@ -106,8 +107,8 @@ def overlay (s : Shot) (t : ShotTargets) (pal : Palette) : Shape :=
 /-- The SVG of a shot's overlay in a theme. -/
 def Shot.svg (s : Shot) (dark : Bool) : String :=
   let t := if dark then s.dark else s.light
-  (overlay s t (if dark then IdeilManual.Figures.dark else IdeilManual.Figures.light)).toSvg t.width.toFloat
-    t.height.toFloat fontFamily
+  let pal := if dark then IdeilManual.Figures.dark else IdeilManual.Figures.light
+  (overlay s t pal).toSvg t.width.toFloat t.height.toFloat fontFamily
 
 /-- The overlay's SVG output in a theme. -/
 def Shot.output (s : Shot) (dark : Bool) : Output :=

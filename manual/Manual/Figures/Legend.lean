@@ -10,9 +10,9 @@ import PILeanVersoManual
 # The manual's figures on a page, and the legends of annotated screenshots
 
 `:::annotated IdeilManual.Figures.Shots.windowTour` … `:::` puts a `Shot` on the page, with its
-own text alternative (`Shot.alt`): PILean's figure block (`PILeanVerso.Manual.figure`) with the shot of the page's theme as
-its backdrop (`shots/<name>-{theme}.png`), the body as the caption, and the legend under it. A
-missing screenshot fails the build, as `:::shot` does.
+own text alternative (`Shot.alt`): PILean's figure block (`PILeanVerso.Manual.figure`) with the
+shot of the page's theme as its backdrop (`shots/<name>-{theme}.png`), the body as the caption,
+and the legend under it. A missing screenshot fails the build, as `:::shot` does.
 
 `:::drawn IdeilManual.Figures.Arch.layerGraph` … `:::` puts a `Pic` on the page the same way, with
 `(proves := T)` for a figure of a proved property.

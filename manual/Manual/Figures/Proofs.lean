@@ -69,11 +69,13 @@ def splitFigure : Pic :=
   let k : Float := 0.62
   let rowH : Float := 34
   let names := #["side bar", "editor", "panel"]
-  { width := 2 * m + 92 + 960 * k + 64, height := 2 * m + 24 + splitSizes.length.toFloat * (rowH + 18)
+  { width := 2 * m + 92 + 960 * k + 64
+    height := 2 * m + 24 + splitSizes.length.toFloat * (rowH + 18)
     alt := "A split view of a side bar, an editor and a panel laid out to three sizes: " ++
       "; ".intercalate (splitSizes.map fun n =>
         s!"at {n} the views get " ++ ", ".intercalate
-          ((splitStart.layout n).sizes.map toString) ++ s!", together {(splitStart.layout n).contentSize}") ++ "."
+          ((splitStart.layout n).sizes.map toString) ++
+          s!", together {(splitStart.layout n).contentSize}") ++ "."
     draw := fun pal =>
       let inks := #[pal.accent, pal.accent2, pal.gold]
       let rows := splitSizes.toArray.zipIdx.map fun (size, r) =>
@@ -127,7 +129,8 @@ def cellsFigure : Pic :=
   let m := sizes.margin
   let c : Float := 5.5
   { width := 2 * m + 120 * c, height := 2 * m + 40 * c + 26
-    alt := s!"A 120 by 40 cell window with the side bar, the infoview and the panel, and the editor \
+    alt := s!"A 120 by 40 cell window with the side bar, the infoview and the panel, and the \
+      editor \
       split in two groups: the left text area from column {cells.text.x}, {cells.text.w} wide, the \
       border at column {cells.splitBorder.x}, the right text area from column {cells.text2.x}, \
       {cells.text2.w} wide."
@@ -172,15 +175,16 @@ def wheelEvents : Array (String × Ideil.Term.Mouse) :=
   #[("notch", ev 0), ("notch", ev 0), ("notch", ev 0), ("trackpad 0.4", ev 40),
     ("trackpad 1.2", ev 120), ("trackpad 3", ev 300), ("notch, Option", ev 0 true)]
 
-/-- The distance of each event of `wheelEvents` in points, by `WheelState.distance`. -/
-def wheelPoints : Array (String × Float) :=
-  wheelEvents.map fun (n, e) =>
+/-- The distance of each event of `es` in points, by `WheelState.distance`. -/
+def pointsOf (es : Array (String × Ideil.Term.Mouse)) : Array (String × Float) :=
+  es.map fun (n, e) =>
     (n, ((({} : WheelState).distance e).natAbs.toFloat / Wheel.unitsPerPt.toFloat))
 
 /-- The distance of mouse-wheel events by `WheelState.distance`, in points: a notch is 50
 points; trackpad deltas scroll by their size; with Option a notch goes further. -/
 @[figure]
 def wheelFigure : Pic :=
+  let wheelPoints := pointsOf wheelEvents
   let m := sizes.margin
   let barW : Float := 64
   let gap : Float := 18
@@ -199,12 +203,15 @@ def wheelFigure : Pic :=
         let ink := if n == "notch" then pal.gold else pal.accent
         Shape.group #[
           box x (base - h) barW h (some (alpha ink 90)) (some ink) 3,
-          label s!"{p.round.toUInt64}" (x + barW / 2) (base - h - 5) pal.ink sizes.small .middle 1.3,
+          label s!"{p.round.toUInt64}" (x + barW / 2) (base - h - 5) pal.ink sizes.small .middle
+            1.3,
           label n (x + barW / 2) (base + 16) pal.muted sizes.small .middle]
       .group (#[
-        .path (Path.polyline #[⟨m + 34, base⟩, ⟨m + 40 + wheelPoints.size.toFloat * (barW + gap), base⟩])
+        .path (Path.polyline #[⟨m + 34, base⟩,
+            ⟨m + 40 + wheelPoints.size.toFloat * (barW + gap), base⟩])
           none (some { ink := pal.rule }),
-        .path (Path.polyline #[⟨m + 34, y50⟩, ⟨m + 40 + wheelPoints.size.toFloat * (barW + gap), y50⟩])
+        .path (Path.polyline #[⟨m + 34, y50⟩,
+            ⟨m + 40 + wheelPoints.size.toFloat * (barW + gap), y50⟩])
           none (some { ink := pal.gold, dash := #[4, 3] }),
         label "50 pt" m (y50 + 4) pal.gold sizes.small] ++ bars) }
 
@@ -295,9 +302,11 @@ def permitsFigure : Pic :=
   let colW : Float := 150
   let trusts : Array (String × Trust) :=
     #[("restricted", .restricted), ("trusted", .trusted), ("unchecked", .unchecked)]
-  { width := 2 * m + trusts.size.toFloat * (colW + 16), height := 2 * m + 30 + effects.size.toFloat * 24
+  { width := 2 * m + trusts.size.toFloat * (colW + 16)
+    height := 2 * m + 30 + effects.size.toFloat * 24
     alt := "What each trust permits: " ++ "; ".intercalate (trusts.toList.map fun (n, t) =>
-      s!"{n} permits " ++ ", ".intercalate ((effects.filter (t.permits ·.2.2)).toList.map (·.1))) ++ "."
+      s!"{n} permits " ++
+        ", ".intercalate ((effects.filter (t.permits ·.2.2)).toList.map (·.1))) ++ "."
     draw := fun pal =>
       .group <| trusts.zipIdx.map fun ((n, t), i) =>
         let x := m + i.toFloat * (colW + 16)
@@ -305,11 +314,15 @@ def permitsFigure : Pic :=
         Shape.group (#[
           box x m colW (30 + effects.size.toFloat * 24) (some pal.surface)
             (some (if t == .restricted then pal.warn else pal.good)) sizes.radius 1.5,
-          label s!"{n}: {allowed.size} of {effects.size}" (x + 10) (m + 20) pal.ink sizes.text .start 1.3] ++
+          label s!"{n}: {allowed.size} of {effects.size}" (x + 10) (m + 20) pal.ink sizes.text
+            .start 1.3] ++
           effects.zipIdx.map fun ((name, _, e), j) =>
             let ok := t.permits e
-            label s!"{if ok then "✓" else "–"} {name}" (x + 14) (m + 46 + j.toFloat * 24)
-              (if ok then pal.ink else pal.muted) sizes.small) }
+            Shape.group #[
+              markShape (if ok then "✓" else "–") (x + 20) (m + 46 + j.toFloat * 24)
+                (if ok then pal.good else pal.muted) sizes.small,
+              label name (x + 34) (m + 46 + j.toFloat * 24) (if ok then pal.ink else pal.muted)
+                sizes.small]) }
 
 open IdeilProofs.UI.TrustPolicy in
 /-- For every effect of the figure, unchecked permits it exactly when trusted does

@@ -199,7 +199,8 @@ def processes : Array Proc := #[
   { name := "blueprint generator", kind := "gated", sites := #[
       "Ideil/Project/CodeSite.lean:runGenerator", "Ideil/Project/AutoBlueprint.lean:runWorker",
       "Ideil/Project/AutoBlueprint.lean:viaScript"] },
-  { name := "kernel checker", kind := "own", sites := #["Ideil/Kernel/Verify.lean:runWithTimeout"] },
+  { name := "kernel checker", kind := "own",
+    sites := #["Ideil/Kernel/Verify.lean:runWithTimeout"] },
   { name := "Library git", kind := "own", sites := #["Ideil/Project/Library.lean:runGit"] },
   { name := "site viewer", kind := "own", sites := #["Ideil/Project/Viewer.lean:launch",
       "Ideil/Project/Viewer.lean:available"] },
@@ -209,7 +210,8 @@ def processes : Array Proc := #[
       "Ideil/Engine/External.lean:sampleRss", "Ideil/Engine/Supervised.lean:defaultHardMb",
       "Ideil/Engine/RuntimePins.lean:readPins", "Ideil/Project/CodeSite.lean:startOf?",
       "Ideil/Project/BuildVerify.lean:verifySignature"] },
-  { name := "the user's shell", kind := "user", sites := #["Ideil/UI/App/Terminal.lean:spawnTermPty"] },
+  { name := "the user's shell", kind := "user",
+    sites := #["Ideil/UI/App/Terminal.lean:spawnTermPty"] },
   { name := "open (a URL)", kind := "user", sites := #["Ideil/UI/App/Files.lean:openUrl"] },
   { name := "trash", kind := "user", sites := #["Ideil/Project/Tree.lean:trashWith"] }]
 
@@ -373,7 +375,8 @@ def trustPicture : Pic :=
             centred (if ok then "runs" else "refused") cx (y + 3) (rowH - 6)
               (if ok then pal.good else pal.bad) sizes.small 1.3]
         Shape.group (#[
-          .path (Path.polyline #[⟨tx, y⟩, ⟨width - m, y⟩]) none (some { ink := pal.rule, width := 0.75 }),
+          .path (Path.polyline #[⟨tx, y⟩, ⟨width - m, y⟩]) none
+            (some { ink := pal.rule, width := 0.75 }),
           label n (tx + 8) (y + 16) (if e.runsFolderCode then pal.ink else pal.muted) sizes.small
             .start (if e.runsFolderCode then 1.3 else 1)] ++ cells)
       .group (#[header] ++ decisionsShape ++ rows) }
@@ -411,7 +414,7 @@ def verdictPicture : Pic :=
           if s matches .passed then pal.good else pal.muted
         Shape.group #[
           box m y 54 (rowH - 6) (some pal.surface) (some ink) 5 1.5,
-          centred (markShown s.mark) (m + 27) y (rowH - 6) ink sizes.text 1.4,
+          markShape (markShown s.mark) (m + 27) (y + (rowH - 6) / 2 + sizes.text * 0.34) ink,
           label n (m + 68) (y + 17) pal.ink sizes.text .start 1.3,
           label (clause doc) (m + 196) (y + 17) pal.muted sizes.small]
       .group (#[label "most urgent first" m (m + 2) pal.muted sizes.small,

@@ -2,8 +2,6 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import Manual.Figures.Proofs
-import Manual.Figures.Legend
 import VersoManual
 import Manual.Meta
 import Manual.ApiMeta
@@ -119,16 +117,6 @@ Insertion of text with line breaks (`insertText`) is covered for the invariant a
 its round trip with `deleteRange` is proved for text without a line break (`insertInline`, which is
 what `insertText` runs for it). That `ofString` and `toString` are inverse is not proved: it needs
 facts about `String.splitOn` and the byte scan of `splitLines` that core Lean does not provide.
-
-:::drawn IdeilManual.Figures.Proofs.backspaceFigure (proves := IdeilManual.Figures.Proofs.backspaceFigure_spec)
-A character typed and taken back with Backspace: the lines and the cursor are as before
-(`insertChar_backspace`, applied to the buffer drawn).
-:::
-
-:::drawn IdeilManual.Figures.Proofs.deleteRangeFigure (proves := IdeilManual.Figures.Proofs.deleteRangeFigure_spec)
-Text inserted and the range it filled deleted: the lines are as before
-(`insertInline_deleteRange`, applied to the buffer drawn).
-:::
 
 ## Main statements
 
@@ -1706,15 +1694,6 @@ the ways the module documents.
 That every subprocess start goes through `allowed` is a property of the code that calls it
 (`Ideil.UI.App.Jobs`, `Ideil.UI.EngineBridge`), which runs in `IO`; it is not proved here.
 
-:::drawn IdeilManual.Figures.Proofs.permitsFigure (proves := IdeilManual.Figures.Proofs.permitsFigure_spec)
-What each trust permits, by {name}`Ideil.UI.Trust.permits`: unchecked exactly what trusted does
-(`permits_unchecked`).
-:::
-
-:::drawn IdeilManual.Figures.Proofs.coversFigure (proves := IdeilManual.Figures.Proofs.coversFigure_spec)
-The paths a record covers, by {name}`Ideil.UI.TrustStore.coversOne` (`coversOne_iff`).
-:::
-
 ## Main statements
 
 * `IdeilProofs.UI.TrustPolicy.allowed_restricted_iff`: in restricted mode a command may run
@@ -1910,11 +1889,6 @@ The run is modelled as the reducer calls the wheel (`wheelRun`): for each event 
 first (`WheelState.accept`), then the surface takes it (`WheelState.take`). Which surface gets an
 event and the row heights the surfaces pass are not covered here.
 
-:::drawn IdeilManual.Figures.Proofs.wheelFigure (proves := IdeilManual.Figures.Proofs.wheelFigure_spec)
-Wheel events and the points each scrolls, by {name}`Ideil.UI.WheelState.distance`: every notch is
-50 points (`distance_notch`).
-:::
-
 ## Main statements
 
 * `IdeilProofs.UI.Wheel.advance_total`: one step's rows and remainder account for its distance.
@@ -1970,11 +1944,6 @@ areas, or in a text area and the border.
 
 The sizes `place` is given (the right group's width `rw`, from `cellGroups`) are taken as
 hypotheses: at least the border column and at most the editor's width.
-
-:::drawn IdeilManual.Figures.Proofs.cellsFigure (proves := IdeilManual.Figures.Proofs.cellsFigure_spec)
-A split editor's cells, by {name}`Ideil.UI.Layout.place`: the two text areas and the border share
-no cell (`place_split_text_disjoint`).
-:::
 
 ## Main statements
 
@@ -2078,11 +2047,6 @@ view within its limits; those two are Code-OSS's API, ported with the rest, whic
 call (the app does not show, hide or resize a view this way). Sash drags, and the rule that a
 window resize changes only the High view while it stays within its limits, are checked by the
 property tests (`LeanTests/SplitView.lean`) and not proved here.
-
-:::drawn IdeilManual.Figures.Proofs.splitFigure (proves := IdeilManual.Figures.Proofs.splitFigure_spec)
-A split view laid out to three sizes by {name}`Ideil.UI.SplitView.layout`: the views within their
-limits, filling the container (`layout_contentSize`, `layout_inLimits`).
-:::
 
 ## Main statements
 
