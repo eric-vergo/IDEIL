@@ -227,12 +227,12 @@ task of its own, and the hooks only record what is wanted and look at what the t
   The calls that change the engine's view of the document (create and open, update, restart) are
   *operations*, at most one in flight, started from `poll` only when the previous one has finished,
   as the engine interface requires ({ref "arch-engine-interface"}[The Interface]). Every operation
-  ends by advancing an *operation epoch*, also when it failed. Every operation is also followed by
-  at least one poll that counts the engine as busy
-  ({name Ideil.UI.EngineBridge.Local.busySeenEpoch?}`Local.busySeenEpoch?`), whatever its status
-  says by then: the end of "busy" is what reads the diagnostics and starts the checks, so a text
-  that was handed over and finished between two reads of the status is never reported as checked
-  with the diagnostics of the text before it.
+  ends by advancing an *operation epoch*, also when it failed. The end of "busy" is what reads
+  the diagnostics and starts the checks, and a poll that finds the engine not busy at another
+  epoch than the last such poll did counts as such an end even when no poll in between saw it busy
+  ({name Ideil.UI.EngineBridge.Local.idleEpoch?}`Local.idleEpoch?`): a text that was handed over
+  and finished between two reads of the status is never reported as checked with the diagnostics
+  of the text before it.
 
 : Requests, single-flight
 

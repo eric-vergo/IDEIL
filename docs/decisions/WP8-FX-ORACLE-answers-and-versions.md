@@ -38,7 +38,7 @@ saved theorem of `False` showed `✓✓`.
 tab shows the dash (no errors or warnings reported; not re-checked) until the next save. No
 re-check starts by itself.
 
-## 2. Every op is followed by one poll that counts as busy
+## 2. The end of an op ends a "busy" even when no poll saw it busy
 
 **What was wrong.** The end of "busy" is the bridge's one signal that the engine finished a text:
 it reads the diagnostics, asks for tokens and statuses, and starts the checks. When the hand-over
@@ -50,14 +50,26 @@ needs the UI thread to stall for as long as the elaboration takes; the stand-in 
 oracle finish at once, and under load (16 runs at once beside 24 CPU-bound processes) the
 oracle met it in 6 and in 19 of 64 runs (two series).
 
-**The rule.** After every op the first poll without an op in flight counts as busy, whatever the
-engine's status says (`Local.busySeenEpoch?`). The next poll takes the ordinary end of busy. The
-cost is one poll (100 ms) of the busy mark after an op whose text the engine had already
-finished.
+**The rule.** The bridge keeps the op epoch of the last poll that found the engine not busy
+(`Local.idleEpoch?`). A poll that is not busy at another epoch, with no busy poll in between, is
+taken as the end of a busy stretch like any other: it reads the diagnostics in that same poll,
+before any report of `ready` for the new generation.
 
-The alternative, reading the diagnostics in every poll, was not taken: for the supervised and
-external engines a read is a round trip per poll, and the tokens, statuses and checks hang on
-the same signal.
+**The alternatives.** (a) Counting one poll after every op as busy, whatever the status says: it
+was tried and withdrawn. It moves every answer that waits for "not busy" by one poll (100 ms),
+and the smoke flow `nav_external` then failed: Find All References, asked 100 ms later after a
+return from another file, got the language server's answer without that file's uses (see
+"Noticed"). (b) Reading the diagnostics in every poll: for the supervised and external engines
+that is a round trip per poll, and the tokens, statuses and checks hang on the same signal.
+
+## Noticed, not changed
+
+On the external engine, Find All References asked a moment after returning from a file that
+Go to Definition had just opened can come back without that file's uses: with the request 100 ms
+later than today the flows `nav_external_beam` and `nav_external_plain` failed three times of
+three, with it 300 ms or more later they passed, as they do with today's timing. The answer is
+the language server's; IDEiL asks once. A user who presses the keys at that moment gets the
+shorter list.
 
 ## 3. What was checked while reading the code
 
@@ -78,4 +90,3 @@ the same signal.
 1. After a re-check's answer is dropped as "of an earlier version", no re-check starts by itself:
    the tab shows the dash until the next save (VS Code has no counterpart; the existing rule for
    an answer that arrives after an edit).
-2. One poll of the busy mark after every op (section 2).

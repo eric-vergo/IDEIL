@@ -39,10 +39,10 @@ answer about the text before an edit, arriving while the edit is on its way to t
 be recorded as a verdict on the text after it.
 
 The end of "busy" is the bridge's one signal that a text was finished (it reads the diagnostics,
-asks for the tokens and statuses, starts the checks). So every op is followed by at least one
-poll that counts as busy (`Local.busySeenEpoch?`), whatever the engine's status says by then: an
-edit handed over and finished between two reads of the status is not reported as checked with
-the diagnostics of the text before it.
+asks for the tokens and statuses, starts the checks). A poll that finds the engine not busy at
+another op epoch than the last such poll did, with no busy poll in between, is such an end too
+(`Local.idleEpoch?`): an edit handed over and finished between two reads of the status is not
+reported as checked with the diagnostics of the text before it.
 -/
 
 namespace Ideil.UI
@@ -686,17 +686,23 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   -- exit is not reported yet, a worker just started, a status not read) has not finished.
   let stated := (st?.any (·.finished.isSome)) && err.isNone
   let halted := err.isSome || (st?.any (·.stopped))
-  -- every op is followed by one poll that counts as busy: the end of "busy" is what reads the
-  -- diagnostics, asks for the tokens and statuses and starts the checks, and an op that started
-  -- and ended, with the engine finishing its text, between two reads of the status would
-  -- otherwise never be seen busy, and its text be reported checked with the diagnostics of the
-  -- text before
-  let epochNow ← br.sh.opEpoch.get
-  let unseen := st?.isSome && !opBusy && loc.busySeenEpoch? != some epochNow
   let busy := opBusy || switching || loc.pending || (st?.map (·.busy)).getD false ||
-    (st?.isSome && !stated && !halted) || unseen
-  -- (no op in flight: the epoch is this poll's, ops start on this thread only)
-  if busy && !opBusy then loc := { loc with busySeenEpoch? := some epochNow }
+    (st?.isSome && !stated && !halted)
+  -- an op started and ended, and the engine finished its text, between two reads of the status:
+  -- no poll saw it busy, yet this poll ends a "busy" as any other does (step 4: the diagnostics,
+  -- the tokens and statuses, the checks); otherwise the new text would be reported checked with
+  -- the diagnostics of the text before. (Not busy means no op in flight, so the epoch read here
+  -- is stable: ops start on this thread only.)
+  let epochNow ← br.sh.opEpoch.get
+  let missed := st?.isSome && !busy && !loc.wasBusy && loc.idleEpoch? != some epochNow
+  if st?.isSome && !busy then loc := { loc with idleEpoch? := some epochNow }
+  -- what the start of a busy stretch does about the replay (below) is done here for it: the
+  -- lean4lean errors and the replay's label belong to the version before
+  if missed then
+    if !loc.kernelDiags.isEmpty then loc := { loc with kernelDiags := #[] }
+    if loc.kind != .external && cfg.kernel == .lean4lean then
+      out := { out with kernelLabel := some "kernel: lean4lean ⟳",
+                        kernelRun := some .replayRunning }
   if busy && !loc.wasBusy then
     loc := { loc with busySinceMs := now }
     -- the infoview shows `(updating…)` until fresh goals arrive
@@ -804,7 +810,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     (if stated && !busy && !stopped && !switching then eng? else none)
   -- 4. diagnostics: on every idle transition, then on change
   if let some eng := (if switching then none else eng?) then
-    let finished := loc.wasBusy && !busy
+    let finished := (loc.wasBusy || missed) && !busy
     -- one automatic restart is allowed again only once the engine stated a finished check:
     -- never by a worker that went silent
     if finished && stated then loc := { loc with armed := true }

@@ -27,8 +27,8 @@ stated finish was of a different text, or while its worker is dead. The supervis
 push for version `v` that arrives after `update v+1` was queued but before `mutate` ran possible?
 
 **Q2b.** The bridge learns that a text is finished from the end of "busy", and reads the diagnostics then;
-between such moments it reads them every 500 ms. Every operation is followed by one poll that counts as busy
-(`Local.busySeenEpoch?`, `HISTORY.md` J7). Is there another way for the engine item to say `ready` at a
+between such moments it reads them every 500 ms. A poll that is not busy at another operation epoch than the last
+such poll counts as an end of "busy" too (`Local.idleEpoch?`, `HISTORY.md` J7). Is there another way for the engine item to say `ready` at a
 generation whose diagnostics were not read: a worker replaced by its watchdog, a restart, a return to a kept
 engine whose text was sent while hidden (`sendHidden`)?
 

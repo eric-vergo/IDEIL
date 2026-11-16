@@ -18,8 +18,9 @@ The violation `docs/status/FX-V3.md` left open ("after undo: tab 0 shows passed 
    `Local.checkRunGen?`, `Local.routeRunGen?`).
 2. **A text reported checked with the diagnostics of the text before it (R8-FXO-02)**, found in the same runs
    under load: an edit handed over and finished between two reads of the engine's status was never seen busy,
-   so its diagnostics were not read until the idle reading (500 ms). Now: every op is followed by one poll
-   that counts as busy (`Local.busySeenEpoch?`).
+   so its diagnostics were not read until the idle reading (500 ms). Now: a poll that finds the engine
+   not busy at another op epoch than the last such poll did ends a "busy" even when none was seen
+   (`Local.idleEpoch?`).
 
 ## Tests
 

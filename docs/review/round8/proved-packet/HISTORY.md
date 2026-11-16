@@ -264,8 +264,9 @@ toolchain's `leanchecker` rejects the module.
   before it for up to half a second.
 - **What changed.** A re-check's or replay's answer is a verdict only at the epoch and the generation its
   question started at, with no operation in flight (`Ideil/UI/EngineBridge/Poll.lean`, the `checkAnswer`
-  branch; `Local.checkRunGen?`). Every operation is followed by one poll that counts as busy, so the
-  diagnostics of a text are read before it is reported checked (`Local.busySeenEpoch?`). Decision record:
+  branch; `Local.checkRunGen?`). A poll that finds the engine not busy at another operation epoch than the
+  last such poll did ends a "busy" even when none was seen, so the diagnostics of a text are read before it is
+  reported checked (`Local.idleEpoch?`). Decision record:
   `docs/decisions/WP8-FX-ORACLE-answers-and-versions.md`.
 - **Test.** `LeanTests/VerdictOracle.lean` `forced` (the stand-in holds the answer and the hand-over: three
   orders) and `forcedFast`; `tests/pty/test_verdict_currency.py` `test_recheck_answer_before_an_undo`,

@@ -5,7 +5,7 @@ Planted behaviours against LeanTests/VerdictOracle.lean after batch FX-ORACLE (t
    FAIL: verdict oracle: forced order, a re-check's answer while the old text is on its way: the text after the Undo has no double tick from the answer about the text before it
    gui stub: 16 passed, 2 failed
    exit 1
-== before the rule of one busy poll after every op (branch commit before 32558e7c)
+== before the second change (the missed end of busy; the test alone)
    FAIL: verdict oracle: forced order, an edit handed over and finished between two reads of the status: no positive mark with the diagnostics of the text before, and the error is shown
    gui stub: 18 passed, 1 failed
    exit 1
