@@ -135,7 +135,11 @@ steps and their logs in `/tmp/<ID>-gate/`:
    tests of the code it changed, through their selectors (a suite's `IDEIL_<X>_ONLY=1` or `IDEIL_TEST_UNITS`),
    its own terminal scenarios with the pty runner, its own GUI flows hidden. When the change alters something
    other tests or the manual pin down (a text shown in the UI, a menu entry or its position, a command name, a
-   key, an id), `grep -rn` for it in `tests/`, `LeanTests/` and `manual/` and run those tests too.
+   key, an id), `grep -rn` for it in `tests/`, `LeanTests/` and `manual/` and run those tests too. The gate
+   itself always adds the engine suite's `lookup` lane (the engine program on the command line applies a
+   project's options; a file Lake gives no answer for gets no verdict). A flow of `tests/gui/t1b.sh` is named
+   after its output folder (`bash tests/gui/t1b.sh /tmp/<ID>-t1b replay`): a flow's name in the folder's place
+   is refused.
 3. Every fast static and documentation check of `qa.sh --quick` (always): the style, brand, purity, layer,
    local-header, walk, GUI-flow, shared-list (`gen-registry.py --check`), trust-suite and toolchain-suite
    checks with their self-tests, the other gate self-tests, the theme, abbreviation, icon and disk-image syncs,

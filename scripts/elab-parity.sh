@@ -30,7 +30,8 @@
 # gone is removed. --no-lock skips this (for runs outside any shared machine).
 # --gate: exit 1 unless, against leansrv, the large files (Wiener, Erdos392, ZetaAppendix) are within
 # 1.1x of its median wall time and of its median peak RSS, the other files within 1.2x of its wall
-# time, ZetaAppendix's user + sys within 1.3x, and every file's diagnostics match. Output of each run
+# time, ZetaAppendix's user + sys within 1.3x, every file's diagnostics match, and the engine never said
+# (a `project:` line on its standard error) that Lake gave it no answer for the file. Output of each run
 # is kept under $ELAB_PARITY_OUT (default /tmp/elab-parity-out). Exit status: 0 done (gate passed),
 # 1 gate failed, 2 usage or setup error.
 # Shell, not Lean: it times other programs from outside with /usr/bin/time, as the probe it grew
@@ -48,11 +49,11 @@ while [ $# -gt 0 ]; do
     --gate) gate=1; shift ;;
     --server) shift ;;
     --no-lock) lock=0; shift ;;
-    -h|--help) sed -n '4,38p' "$0"; exit 0 ;;
+    -h|--help) sed -n '4,39p' "$0"; exit 0 ;;
     *) break ;;
   esac
 done
-[ $# -ge 1 ] || { sed -n '4,38p' "$0"; exit 2; }
+[ $# -ge 1 ] || { sed -n '4,39p' "$0"; exit 2; }
 proj="$1"; shift
 [ -x "$eng" ] || { echo "elab-parity: no engine at $eng" >&2; exit 2; }
 cd "$proj" || exit 2
@@ -170,6 +171,10 @@ for f in "$@"; do
     "| plain lean wall $wl ($(spread plain)) ratio-plain $(div "$wi" "$wl") (pairs $(printf '%.2f' "$(pairs plain)"))" \
     "user+sys $cl ratio $(div "$ci" "$cl") sys $sl rss $rl ratio $(div "$ri" "$rl")"
   [ $same = yes ] || diff "$b.leansrv.pos" "$b.ideil.pos" | head -10 | sed 's/^/  diag /'
+  # the engine's own word that Lake gave it no answer for the file (its standard error, kept with the
+  # times): its diagnostics were then made without the project's options and compare with nothing
+  noproj="$(grep -h '^project: ' "$b".ideil.*.time 2>/dev/null | sort -u | head -3)"
+  [ -z "$noproj" ] || printf '%s\n' "$noproj" | sed 's/^/  engine /'
   if [ $gate = 1 ]; then
     case "$f" in
       *Wiener.lean|*Erdos392.lean|*ZetaAppendix.lean) lim=1.10 ;;
@@ -183,6 +188,7 @@ for f in "$@"; do
       awk -v r="$cratio" 'BEGIN{exit !(r > 1.30)}' && { echo "GATE FAIL $f: user+sys ratio $cratio > 1.30"; fail=1; } ;;
     esac
     [ $same = yes ] || { echo "GATE FAIL $f: diagnostics differ"; fail=1; }
+    [ -z "$noproj" ] || { echo "GATE FAIL $f: the engine ran without the project's options (its project: lines above)"; fail=1; }
   fi
 done
 [ $gate = 1 ] && { [ $fail = 0 ] && echo "elab-parity: GATE PASS" || echo "elab-parity: GATE FAIL"; }

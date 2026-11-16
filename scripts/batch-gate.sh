@@ -19,6 +19,8 @@
 #    piped into `tail` still fails when the command fails).
 #    A flow of tests/gui/t1b.sh takes its output folder first: --test "bash tests/gui/t1b.sh
 #    /tmp/<ID>-t1b replay codesite" (the runner refuses a flow's name in that place).
+#    Every time, also the engine suite's `lookup` lane (step engine-lookup): `ideil-engine` on the
+#    command line looks a file up to the end and applies its project's options.
 # 3. Every fast static and documentation check of `qa.sh --quick`, every time (STATIC_STAGES: the
 #    checks and their self-tests, the syncs, doc-check with the builds it reads, feature-coverage,
 #    the API pages, docs-coverage). The proofs (scripts/proofs-check.sh: the build, the kernel replay
@@ -192,6 +194,12 @@ if [ "$build" = 1 ]; then
 fi
 sel="${units:+$units,}$PINNED_UNITS"; [ "$frames" = 1 ] && sel="$sel,$FRAME_UNITS"
 step stub-units bash -c 'source scripts/home-isolate.sh >/dev/null && IDEIL_TEST_UNITS="$1" .lake/build/bin/ideil-gui-test' _ "$sel"
+# the engine program on the command line, every time: a file's Lake lookup runs to its end in a folder no
+# trust record covers and the project's options apply; a file Lake gives no answer for gets no verdict
+# (the engine suite's `lookup` lane, well under a minute: the whole engine suite is the sentinel's, and a
+# change that broke every command-line lookup once landed between two of its runs)
+step engine-lookup bash -c 'lake build ideil-engine ideil-engine-lib ideil-engine-rt >/dev/null &&
+  ENGINE_LANE=lookup bash tests/engine/run.sh'
 n=0
 for t in "${tests[@]+"${tests[@]}"}"; do
   n=$((n + 1)); step "test-$n" bash -o pipefail -c "$t"
