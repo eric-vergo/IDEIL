@@ -560,17 +560,32 @@ def forcedOrder (order : Nat) : IO (Array String × Option TabCheck × Bool) :=
       return (← run.bad.get, sh.st.tabCheck? 0, of.recheck == some ("alpha\n", 0, true))
     finally Ideil.Project.Trust.override.set old
 
+/-- The checks of one order of `forcedOrder` (`orderOk`: the re-check that answered was of the
+text before the Undo; `markOk`: the names of the two checks). -/
+def forcedCheck (check : Check) (order : Nat) (orderOk markOk : String) : IO Unit := do
+  let (bad, mark, of) ← forcedOrder order
+  check orderOk of ""
+  check markOk (bad.isEmpty && !(mark matches some (.passed _))) s!"{repr mark} {bad.toList.take 2}"
+
 /-- The three orders of `forcedOrder`: the answer about the text before the Undo never gives the
 text after it the stronger mark. -/
 def forced (check : Check) : IO Unit := do
-  for (order, name) in [(0, "before the Undo, found while the old text is on its way"),
-      (1, "while the old text is on its way"), (2, "after the old text arrived")] do
-    let (bad, mark, of) ← forcedOrder order
-    check s!"verdict oracle: forced order, a re-check's answer {name}: the stand-in's re-check \
-        was of the text before the Undo" of ""
-    check s!"verdict oracle: forced order, a re-check's answer {name}: the text after the Undo \
-        has no double tick from the answer about the text before it"
-      (bad.isEmpty && !(mark matches some (.passed _))) s!"{repr mark} {bad.toList.take 2}"
+  forcedCheck check 0
+    "verdict oracle: forced order, a re-check's answer before the Undo, found while the old text \
+      is on its way: the stand-in's re-check was of the text before the Undo"
+    "verdict oracle: forced order, a re-check's answer before the Undo, found while the old text \
+      is on its way: the text after the Undo has no double tick from the answer about the text \
+      before it"
+  forcedCheck check 1
+    "verdict oracle: forced order, a re-check's answer while the old text is on its way: the \
+      stand-in's re-check was of the text before the Undo"
+    "verdict oracle: forced order, a re-check's answer while the old text is on its way: the text \
+      after the Undo has no double tick from the answer about the text before it"
+  forcedCheck check 2
+    "verdict oracle: forced order, a re-check's answer after the old text arrived: the stand-in's \
+      re-check was of the text before the Undo"
+    "verdict oracle: forced order, a re-check's answer after the old text arrived: the text after \
+      the Undo has no double tick from the answer about the text before it"
 
 /-! ## A forced order: an edit handed over and finished between two reads of the status -/
 
