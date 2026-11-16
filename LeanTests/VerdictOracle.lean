@@ -14,11 +14,12 @@ import Ideil.UI.Panel
 /-!
 # A positive mark against ground truth
 
-The property the tabs' check marks must have, checked against an oracle that shares none of the
-product's bookkeeping: **a positive mark on a tab implies that a running engine finished exactly
-the text the tab holds, against the inputs that are current, and found it clean; the stronger mark
-implies also that the independent check accepted exactly that text and those inputs, and that the
-buffer is saved.**
+The property the tabs' check marks and the gutter's declaration marks must have, checked against
+an oracle that shares none of the product's bookkeeping: **a positive mark (on a tab, or in the
+gutter of the shown tab) implies that a running engine finished exactly the text the tab holds,
+against the inputs that are current and with the settings its project gives the file, and found
+it clean; the stronger mark implies also that the independent check accepted exactly that text
+and those inputs, and that the buffer is saved.**
 
 The real application loop (`IdeilGui.step`) runs over a stub window with the real engine bridge
 (`EngineBridge.hooks`), so every operation goes the way a user's does: keys through the reducer,
@@ -37,7 +38,8 @@ shown or hidden (nothing tells the editor: the loop's own look at the disk must 
 deleted, Replace in Files on a hidden tab, a recovery copy restored into a tab, a tab closed and
 opened again, Restart Engine, a worker that dies (silently at first: its status is "not busy, no
 error" until the exit is reported, as a real worker's is), an import that changes, a build that
-ends, and plain waiting (late answers).
+ends, Lake's answer for the shown file turning out to be none and arriving later, and plain
+waiting (late answers).
 
 After every step of the loop the marks are compared with the oracle at the level that must hold
 at once: the exact text, and for the shown tab a live engine. After every operation the loop runs
@@ -115,6 +117,9 @@ structure Sim where
   holdAnswer : Bool := false
   /-- A test holds the text on its way to the worker: `update` waits while this is set. -/
   holdUpdate : Bool := false
+  /-- Its worker runs without the settings its project gives the file: Lake gave no answer for
+  it. What it finishes then is not the project's verdict of the text. -/
+  noSetup : Bool := false
 deriving Inhabited
 
 /-- Waits while `held` is true of `sim`, five seconds at most (a forced order of events,
@@ -178,6 +183,20 @@ def simEngine (w : World) (sim : IO.Ref Sim) : Engine where
     let t := truth s.held s.loaded
     return (if t.error then #[diag .error] else #[]) ++
       (if t.warning then #[diag .warning] else #[])
+  declStatus := do
+    -- the text's first line is its one declaration: a theorem whose proof is complete, unless
+    -- the text is worth an error or a warning
+    let s ← sim.get
+    if !s.alive || s.finished.isNone then return none
+    let t := truth s.held s.loaded
+    let line := ((s.held.splitOn "\n").headD "").length
+    let range : Ideil.Engine.Range := ⟨⟨0, 0⟩, ⟨0, line⟩⟩
+    return some
+      { decls := #[{ name := "standIn", constants := #[`standIn], kind := .theorem, range,
+                     selection := range,
+                     status := if t.error then .error else if t.warning then .warning
+                       else .accomplished }],
+        version := s.version, coveredThroughLine := 1, complete := true }
   goalsAt _ := pure none
   waitIdle _ := pure true
   shutdown := sim.modify fun s => { s with alive := false }
@@ -211,23 +230,46 @@ inductive Level where
   | settled
 deriving BEq
 
+/-- How many times the oracle looked at a tick in the gutter (so that a run that never showed one
+does not pass for that reason). -/
+initialize gutterTicks : IO.Ref Nat ← IO.mkRef 0
+
 /-- Why tab `j` of `s` shows a mark the oracle does not grant (`none`: it may). -/
 def violation (w : World) (sims : Array (IO.Ref Sim)) (s : State) (j : Nat) (lvl : Level) :
     IO (Option String) := do
   let some d := s.docs[j]? | return none
   let some simRef := sims[j]? | return none
-  let (positive, strong) := match s.tabCheck? j with
-    | some (.passed _) => (true, true)
-    | some (.elaborated _) => (true, false)
-    | _ => (false, false)
-  if !positive then return none
+  let shown := j == s.active
+  -- the tab's mark, and for the shown tab the gutter's mark of its first line (the stand-in's
+  -- one declaration): a tick or a dash in either place is a positive mark
+  let tab := match s.tabCheck? j with
+    | some (.passed _) => some true
+    | some (.elaborated _) => some false
+    | _ => none
+  -- (the gutter's dash is the engine's word on one declaration while it still elaborates the
+  -- rest; it is held to the setup rule below, the tick to everything)
+  let gutterMark := if !shown || s.drawingOther then none else (Chrome.declMark s 0).map (·.2)
+  let gutter := match gutterMark with
+    | some .proved => some true
+    | _ => none
+  let (positive, strong) := match tab, gutter with
+    | none, none => (false, false)
+    | a, b => (true, a == some true || b == some true)
   let sim ← simRef.get
+  if gutter.isSome then gutterTicks.modify (· + 1)
+  if lvl == .settled && sim.noSetup && gutterMark == some .elaborated then
+    return some s!"tab {j}: its gutter shows a dash but its engine ran without the project's \
+      settings"
+  if !positive then return none
   let text := EngineBridge.textOf d.buf d.doc.finalNewline
   let inputs ← w.inputs.get
-  let shown := j == s.active
-  let mark := if strong then "passed" else "elaborated"
+  let where_ := match tab, gutter with
+    | some _, some _ => "its tab and its gutter show"
+    | none, some _ => "its gutter shows"
+    | _, _ => "shows"
+  let mark := s!"{where_} {if strong then "passed" else "elaborated"}"
   -- with what the tab holds of its check, for whoever reads a violation
-  let fail (why : String) := some s!"tab {j} shows {mark} but {why} (text {repr text}; the shown \
+  let fail (why : String) := some s!"tab {j} {mark} but {why} (text {repr text}; the shown \
     tab is {s.active}; generation {d.editGen}, engine item {repr d.verdict.engine}, re-check item \
     {repr d.verdict.check}, {d.diagnostics.size} diagnostics)"
   if sim.finished.map (·.1) != some text then
@@ -237,10 +279,16 @@ def violation (w : World) (sims : Array (IO.Ref Sim)) (s : State) (j : Nat) (lvl
   if (shown || lvl == .settled) && !sim.alive then return fail "its worker is dead"
   if lvl == .settled && sim.loaded != inputs then
     return fail s!"its check loaded inputs {sim.loaded}, the current ones are {inputs}"
+  -- the setup is the file's own: a check made without the project's settings is no verdict
+  if lvl == .settled && sim.noSetup then
+    return fail "its engine ran without the project's settings (Lake gave no answer for the file)"
   if strong then
-    if d.doc.dirty then return fail "the buffer is not saved"
     if sim.recheck != some (text, sim.loaded, true) then
       return fail s!"the last re-check was {repr sim.recheck}"
+  -- the tab's stronger mark says "this saved version"; the gutter's says only that a second
+  -- checker accepted the declaration as the text has it
+  if tab == some true then
+    if d.doc.dirty then return fail "the buffer is not saved"
     -- "saved" is about the file: once the product had its time to look, it holds this text
     if lvl == .settled then
       let onDisk ← try some <$> IO.FS.readFile d.doc.path catch _ => pure none
@@ -340,7 +388,7 @@ def load (f : System.FilePath) : IO EditorDoc := do
 /-- The names of the operations (`op`). -/
 def ops : Array String :=
   #["type", "backspace", "undo", "redo", "save", "switch", "reload", "replace", "restore",
-    "reopen", "restart", "death", "import", "build", "wait", "disk", "gone"]
+    "reopen", "restart", "death", "import", "build", "wait", "disk", "gone", "nosetup"]
 
 /-- The index of a Lean tab of `s` other than the shown one, if any. -/
 def hiddenLean (s : State) : Option Nat :=
@@ -430,6 +478,20 @@ def Run.op (run : Run) (sh : Shell) (k : Nat) : IO Shell := do
   | "build" =>
     -- a build IDEiL started ended (what the poll does when it sees the build's end)
     run.br.loc.modify EngineBridge.afterBuild
+    return sh
+  | "nosetup" =>
+    -- Lake's answer for the shown Lean file turns out to be none (its lookup took too long, was
+    -- stopped, named imports that are not built), as a late answer tells the bridge: what its
+    -- engine finished was made without the project's settings. Then Lake answers after all.
+    if !s.cur.lang.hasEngine then return sh
+    let some (_, sim) := run.sims.find? (·.1 == s.doc.path) | return sh
+    let info := (← run.br.sh.project.get).getD {}
+    sim.modify ({ · with noSetup := true })
+    run.br.sh.project.set (some { info with warning? := some "Lake gave no answer" })
+    let sh ← run.settle sh "nosetup"
+    sim.modify ({ · with noSetup := false })
+    let info := (← run.br.sh.project.get).getD {}
+    run.br.sh.project.set (some { info with warning? := none })
     return sh
   | _ => return sh
 
@@ -921,7 +983,9 @@ def run (check : Check) : IO Unit := do
       text and the current inputs, and the stronger mark an accepted re-check of them and a saved \
       buffer ({weak} weak and {strong} strong marks checked)"
     bad.isEmpty s!"{bad.toList.take 4}"
-  check "verdict oracle: the run showed both marks and used every operation"
-    (weak > 20 && strong > 20 && used.all (· > 0)) s!"weak {weak} strong {strong} ops {used}"
+  let ticks ← gutterTicks.get
+  check "verdict oracle: the run showed both marks and the gutter's tick, and used every operation"
+    (weak > 20 && strong > 20 && ticks > 20 && used.all (· > 0))
+    s!"weak {weak} strong {strong} gutter ticks {ticks} ops {used}"
 
 end LeanTests.VerdictOracle
