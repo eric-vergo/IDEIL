@@ -20,6 +20,8 @@ lake exe ideil-reach check       the gate: exit 0 when nothing is unlisted or st
 lake exe ideil-reach list        every finding with its state and one chain of references, the
                                  `@[extern]`, `@[export]` and `@[implemented_by]` declarations
 lake exe ideil-reach selftest    the plants: each must be reported, each control must not
+lake exe ideil-reach plants      a trust check removed from each start site in turn: each
+                                 planted module must fail to compile
 lake exe ideil-reach c-record    rewrite scripts/c-symbols.txt from the built objects
 ```
 
@@ -89,8 +91,8 @@ def attrsOf (w : World) : Array Attr := Id.run do
     let m := w.moduleOf n
     let u := (privateToUserName n).eraseMacroScopes
     if let some s := w.externOf n then out := out.push ⟨"X", m, u, s⟩
-    if let some s := getExportNameFor? w.env n then out := out.push ⟨"E", m, u, s.toString⟩
-    if let some s := Compiler.getImplementedBy? w.env n then
+    if let some s := w.exports[n]? then out := out.push ⟨"E", m, u, s.toString⟩
+    if let some s := w.implBy[n]? then
       out := out.push ⟨"I", m, u, (privateToUserName s).toString⟩
     if ci matches .axiomInfo _ then out := out.push ⟨"A", m, u, ""⟩
   return out
@@ -188,7 +190,9 @@ def leanProblems (lines : Array String) (cs : Array Class) (cDefined : Std.HashS
         out := out.push s!"export: {m}: {d} is exported to C as `{sym}` and {where_} does not \
           list it"
     | ["A", m, d, _] =>
-      out := out.push s!"axiom: {m}: {d} is an axiom in a module of the product"
+      unless axiomAllow.any (·.1.toString == d) do
+        out := out.push s!"axiom: {m}: {d} is an axiom in a module of the product and {where_} \
+          does not list it"
     | _ => pure ()
   for c in cs do
     for e in c.allow do
@@ -275,7 +279,8 @@ def selftest : IO UInt32 := do
     let path := ":".intercalate ((← searchPathRef.get).map (·.toString))
     let out ← IO.Process.output {
       cmd := (sysroot / "bin" / "lean").toString
-      args := #["-o", (dir / "ReachPlants.olean").toString, (dir / "ReachPlants.lean").toString]
+      args := #[s!"--root={dir}", "-o", (dir / "ReachPlants.olean").toString,
+        (dir / "ReachPlants.lean").toString]
       env := #[("LEAN_PATH", some path)] }
     if out.exitCode != 0 then
       IO.println s!"  selftest: the plants do not compile:\n{out.stdout}{out.stderr}"
@@ -298,7 +303,8 @@ def selftest : IO UInt32 := do
     let pty ← IO.FS.readFile ("c" / "ideil_pty.c")
     for (name, src, as, objc, wants) in
         [("plant_pty.c", pty ++ Plants.c, "ideil_pty.o", false, Plants.cExpected),
-         ("plant_objc.m", Plants.objc, "ideil_gui_open.o", true, Plants.objcExpected)] do
+         ("plant_objc.m", Plants.objc, "ideil_gui_open.o", true, Plants.objcExpected),
+         ("plant_image.c", Plants.image, "ideil_gui_image.o", false, Plants.imageExpected)] do
       match ← compilePlant sysroot dir name src as objc with
       | .error e =>
         IO.println s!"  selftest: {name} does not compile: {e}"
@@ -313,7 +319,61 @@ def selftest : IO UInt32 := do
     IO.FS.removeDirAll dir
   IO.println s!"ideil-reach: selftest {if ok then "PASS" else "FAIL"} \
     ({Plants.expected.length} Lean plants, {Plants.controls.length} controls, \
-    {Plants.cExpected.length + Plants.objcExpected.length} C plants)"
+    {Plants.cExpected.length + Plants.objcExpected.length + Plants.imageExpected.length} C plants)"
+  return if ok then 0 else 1
+
+/-- Whether the Lean file `file` compiles against the built tree, and the compiler's output. -/
+def compiles (sysroot : System.FilePath) (file : System.FilePath) : IO (Bool × String) := do
+  let path := ":".intercalate ((← searchPathRef.get).map (·.toString))
+  let out ← IO.Process.output {
+    cmd := (sysroot / "bin" / "lean").toString, args := #[file.toString]
+    env := #[("LEAN_PATH", some path)] }
+  return (out.exitCode == 0, out.stdout ++ out.stderr)
+
+/-- `plants`: each plant of `Plants.compile` must fail to compile, and its module must compile
+unplanted. A file a module includes by name (`include_str`) is copied beside it. -/
+def plants : IO UInt32 := do
+  let sysroot ← findSysroot
+  let mut ok := true
+  let dir ← IO.FS.createTempDir
+  try
+    let mut i := 0
+    for (name, rel, old, new) in Plants.compile do
+      i := i + 1
+      let src ← IO.FS.readFile rel
+      let count := (src.splitOn old).length - 1
+      if count != 1 then
+        IO.println s!"  plants: {name}: the text to replace occurs {count} time(s) in {rel}"
+        ok := false
+        continue
+      for part in (src.splitOn "include_str \"").drop 1 do
+        let inc := (part.splitOn "\"").headD ""
+        let from_ := (System.FilePath.mk rel).parent.getD "." / inc
+        if !inc.contains '/' && (← from_.pathExists) then
+          IO.FS.writeBinFile (dir / inc) (← IO.FS.readBinFile from_)
+      let clean := dir / s!"Clean{i}.lean"
+      let planted := dir / s!"Plant{i}.lean"
+      IO.FS.writeFile clean src
+      IO.FS.writeFile planted (src.replace old new)
+      let cleanTask ← IO.asTask (compiles sysroot clean)
+      let (bad, out) ← compiles sysroot planted
+      match cleanTask.get with
+      | .ok (true, _) => pure ()
+      | .ok (false, o) =>
+        IO.println s!"  plants: {rel} does not compile unplanted:\n{o.takeEnd 600}"
+        ok := false
+        continue
+      | .error e =>
+        IO.println s!"  plants: {rel}: {e}"
+        ok := false
+        continue
+      let first := ((out.splitOn "\n").find? fun l => (l.splitOn "error").length > 1).getD ""
+      let why := (((first.splitOn "error").getLast?.getD "").trimAscii.toString.take 110).toString
+      IO.println s!"  plants: {name}: {if bad then "COMPILES (not caught)" else s!"refused{why}"}"
+      if bad then ok := false
+  finally
+    IO.FS.removeDirAll dir
+  IO.println s!"ideil-reach: plants {if ok then "PASS" else "FAIL"}"
   return if ok then 0 else 1
 
 /-- The command line. -/
@@ -328,9 +388,11 @@ def run (args : List String) : IO UInt32 := do
   | ["check"] => check
   | ["list"] => list
   | ["selftest"] => selftest
+  | ["plants"] => plants
   | ["c-record"] => cRecord
   | _ =>
-    IO.eprintln "usage: ideil-reach check | list | selftest | c-record (from the repository root)"
+    IO.eprintln "usage: ideil-reach check | list | selftest | plants | c-record (from the \
+      repository root)"
     return 2
 
 end LeanTests.Reach

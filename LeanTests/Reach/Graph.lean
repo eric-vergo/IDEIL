@@ -25,8 +25,9 @@ given set of primitives through the references the compiler follows.
 ## Implementation notes
 
 The environment is imported without running any initializer and without loading the extensions'
-states (`loadExts := false`): attribute values are read from the modules' entries, which is what
-`getExternAttrData?` and its relatives do for an imported constant. Theorems are no nodes of the
+states (`loadExts := false`): attribute values are read from the modules' entries, at every level
+a module keeps them (`World.paramsOf`), so the `@[implemented_by]` of a private function of the
+toolchain is seen too. Theorems are no nodes of the
 graph: a proof is never run.
 
 A constant written in the source always has a declaration range, so the fold by name prefix,
@@ -44,8 +45,26 @@ structure World where
   env : Environment
   /-- Per module index: whether the module's `.olean` lies outside the toolchain's library. -/
   subject : Array Bool
+  /-- The function each `@[implemented_by]` constant is compiled as. -/
+  implBy : Std.HashMap Name Name
+  /-- The `@[extern]` data of each constant that has one. -/
+  externs : Std.HashMap Name ExternAttrData
+  /-- The C name of each `@[export]` constant. -/
+  exports : Std.HashMap Name Name
 
 namespace World
+
+/-- Every value a parametric attribute holds in the imported modules: the entries a module
+exports, those it keeps for the language server and those it keeps for the interpreter (where a
+private declaration's are). -/
+def paramsOf {α : Type} [Inhabited α] (env : Environment) (attr : ParametricAttribute α) :
+    Std.HashMap Name α := Id.run do
+  let mut out : Std.HashMap Name α := {}
+  for i in [0:env.header.moduleNames.size] do
+    for (n, v) in attr.ext.getModuleEntries env i ++
+        attr.ext.getModuleEntries (level := .server) env i ++ attr.ext.getModuleIREntries env i do
+      out := out.insert n v
+  return out
 
 /-- Imports `mods` (their `.olean` files, found on the search path) as one environment, and marks
 each module whose file lies outside `sysroot`'s library. Runs no initializer. -/
@@ -54,7 +73,8 @@ def load (sysroot : System.FilePath) (mods : Array Name) : IO World := do
   let lib := (← IO.FS.realPath (sysroot / "lib" / "lean")).toString ++ "/"
   let subject ← env.header.moduleNames.mapM fun m => do
     return !(← IO.FS.realPath (← findOLean m)).toString.startsWith lib
-  return { env, subject }
+  return { env, subject, implBy := paramsOf env Compiler.implementedByAttr,
+           externs := paramsOf env externAttr, exports := paramsOf env exportAttr }
 
 /-- The module that declares `n` (anonymous for a name the environment does not hold). -/
 def moduleOf (w : World) (n : Name) : Name :=
@@ -70,7 +90,7 @@ def isSubject (w : World) (n : Name) : Bool :=
 
 /-- The C side of an `@[extern]` constant: the symbol it binds, or the inline C text. -/
 def externOf (w : World) (n : Name) : Option String :=
-  (getExternAttrData? w.env n).bind fun d => d.entries.findSome? fun
+  w.externs[n]?.bind fun d => d.entries.findSome? fun
     | .standard _ fn => some fn
     | .inline _ pattern => some s!"inline:{pattern}"
     | .adhoc _ => some "adhoc"
@@ -86,9 +106,11 @@ def csimpPairs (w : World) : Array (Name × Name) := Id.run do
   return out
 
 /-- The constants `ci` refers to when it runs: none for a theorem; else those of its value and
-type and the function an `@[implemented_by]` names. -/
+type, the function an `@[implemented_by]` names, and its unsafe twin (`_unsafe_rec`), which the
+compiler takes in its place (a `partial def`, a recursion by well-founded order). -/
 def uses (w : World) (ci : ConstantInfo) : Array Name :=
-  let impl := (Compiler.getImplementedBy? w.env ci.name).toArray
+  let twin := Compiler.mkUnsafeRecName ci.name
+  let impl := w.implBy[ci.name]?.toArray ++ (if w.env.contains twin then #[twin] else #[])
   match ci with
   | .thmInfo _ => #[]
   | .defnInfo v => v.value.getUsedConstants ++ v.type.getUsedConstants ++ impl

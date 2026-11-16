@@ -12,7 +12,9 @@ Ways around a permit, around the bounded readers and around the one tree walk, a
 reported (`expected`, `cExpected`, `objcExpected`) and every control to stay unreported
 (`controls`). The Lean plants are a module of their own (`ReachPlants`), which the gate treats
 as part of the product; the C plants are appended to a copy of `c/ideil_pty.c`, the Objective-C
-plant is a file of its own read under the name of an existing object.
+plants are files of their own read under the name of an existing object. `compile` holds
+the plants of another kind: a trust check removed from a start site, which the compiler must
+refuse.
 
 Among them are the spellings a check over source text did not see: a second binding of the C
 start under another name, a namespace in guillemets, the toolchain's C symbols bound directly, a
@@ -184,8 +186,7 @@ int planted_c(const char *p, char **argv) {
   int (*g)() = (int (*)())posix_spawn; g();
   void *h = dlopen(p, 0); (void)h;
   FILE *f = popen(p, "r"); (void)f;
-  if (system(p)) return 1;
-  const char *sh = "/bin/sh"; (void)sh;
+  if (system("/bin/sh -c true")) return 1;
 #if defined(__aarch64__)
   __asm__ volatile("svc #0x80");
 #endif
@@ -216,5 +217,52 @@ def objcExpected : List String := [
   "imports _NSClassFromString,", "imports _NSClassFromString (lookup)",
   "imports _sel_registerName (lookup)", "imports _objc_msgSend$performSelector: (lookup)",
   "the text `NSTask`"]
+
+/-- The plants the compiler refuses: what is removed, the file, the text to replace and its
+replacement. Each takes the trust check out of a start site and keeps the start; the module must
+then fail to compile, since no permit is left to pass (`ideil-reach plants`). -/
+def compile : List (String × String × String × String) := [
+  ("the engine's trust check removed before it is created",
+   "Ideil/UI/EngineBridge/Config.lean",
+   "  let permit ← engineGate path\n  let (eng, info) ← createUngated permit cfg kind path",
+   "  let (eng, info) ← createUngated permit cfg kind path"),
+  ("the worker's gate removed from its start, a local named gate left",
+   "Ideil/Engine/Supervised.lean",
+   "  kill st\n  let permit ← st.gate\n", "  kill st\n  let gate := st.gate\n"),
+  ("the server's gate removed from its start",
+   "Ideil/Engine/External.lean",
+   "  kill st\n  let permit ← st.cfg.gate\n", "  kill st\n"),
+  ("git's trust check discarded in the job runner",
+   "Ideil/UI/App/Jobs.lean",
+   "    let some p := gitPermit? | return refusedJob sh job\n", ""),
+  ("Lake's trust check removed from the build",
+   "Ideil/UI/EngineBridge/Build.lean",
+   "    let some permit ← (try some <$> Ideil.Rt.Permit.ask .lake ws.root catch _ => pure none)\n      \
+    | return ← refuse br ws.root .build .lake\n", ""),
+  ("the generator's trust check removed",
+   "Ideil/Project/CodeSite.lean",
+   "  let some permit ← (try some <$> Ideil.Rt.Permit.ask .blueprint root catch _ => pure none)\n    \
+    | return { ok := false, refused := true, message := Ideil.UI.Trust.refusal .blueprint }\n",
+   ""),
+  ("the extraction's trust check removed",
+   "Ideil/Project/AutoBlueprint.lean",
+   "  let some permit ← (try some <$> Ideil.Rt.Permit.ask .blueprint root catch _ => pure none)\n    \
+    | return ({ base with refused := true, message := Ideil.UI.Trust.refusal .blueprint }, \
+    #[])\n",
+   ""),
+  ("a permit forged with the constructor",
+   "Ideil/Project/Git.lean",
+   "end Ideil.Project.Git",
+   "/-- planted -/\ndef forged : Ideil.Rt.Permit .git := ⟨\"x\", none⟩\n\nend Ideil.Project.Git")]
+
+/-- A picture file opened by raylib in the image tab's object, as a file of its own. -/
+def image : String := r#"
+typedef struct { void *data; int width, height, mipmaps, format; } Image;
+Image LoadImage(const char *path);
+int planted_image(const char *p) { return LoadImage(p).width; }
+"#
+
+/-- What the report on the image plant must hold. -/
+def imageExpected : List String := ["ideil_gui_image.o imports _LoadImage (read)"]
 
 end LeanTests.Reach.Plants

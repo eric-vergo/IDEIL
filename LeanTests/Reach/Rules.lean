@@ -190,7 +190,7 @@ def findings (w : World) (users : Std.HashMap Name (Array Name)) (own : Std.Hash
   let mut marked : Std.HashSet (Name × Name) := {}
   for (n, ci) in w.env.constants.map₁ do
     if w.isSubject n then
-      let partialDef := ci matches .opaqueInfo _ && (Compiler.getImplementedBy? w.env n).isSome
+      let partialDef := ci matches .opaqueInfo _ && w.implBy.contains n
       if partialDef || (w.uses ci).any recursionMark then marked := marked.insert (key n)
   let mut seen : Std.HashMap (Name × Name) Finding := {}
   for (n, _) in via do
