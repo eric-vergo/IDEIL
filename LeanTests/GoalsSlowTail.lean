@@ -6,6 +6,7 @@ import Ideil.Engine.Embedded
 import Ideil.Engine.Supervised
 import Ideil.Engine.Worker
 import LeanTests.Support.Check
+import LeanTests.Support.Permits
 
 /-!
 # Goals while the rest of the file is checked
@@ -61,7 +62,7 @@ def probe (eng : Engine) (path : System.FilePath) :
 
 /-- The checks (see the module docstring). -/
 def run (check : Check) : IO Unit := do
-  let emb ← Embedded.create 60000
+  let emb ← Embedded.create (← LeanTests.Support.permit .engine) 60000
   let (busy, prog, goals, took) ← probe emb "/tmp/ideil-goals-slow-tail.lean"
   IO.println s!"goals while checking (embedded): busy {busy}, progress {prog}, {took} ms, {goals}"
   check "goals while checking (embedded): the goals at line 5 arrive while line 200 is checked"
@@ -71,6 +72,7 @@ def run (check : Check) : IO Unit := do
   let exe? ← try some <$> Supervised.findWorker catch _ => pure none
   let some exe := exe? | check "goals while checking: ideil-engine worker found" false ""; return
   let sup ← Supervised.create exe ({} : Worker.Args).toList 60000
+    (gate := LeanTests.Support.permit .engine)
   let (busy, prog, goals, took) ← probe sup "/tmp/ideil-goals-slow-tail-sup.lean"
   IO.println s!"goals while checking (supervised): busy {busy}, progress {prog}, {took} ms, {goals}"
   check "goals while checking (supervised worker): the goals at line 5 arrive while line 200 is \

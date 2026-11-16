@@ -190,7 +190,7 @@ private def part3 (check : Check) : IO Unit := do
   let okText :=
     "theorem t (p q : Prop) (hp : p) (hq : q) : p ∧ q := by\n  constructor\n  · exact hp\n  · \
     exact hq\n\ndef double (n : Nat) : Nat := 2 * n\n"
-  let r := { tui #[tdoc "/w/ok.lean" okText] "/w" with engineLabel := "embedded ✓" }
+  let r := { tui #[tdoc "/w/ok.lean" okText] "/w" with engineLabel := "embedded idle" }
   let (r1, _) := Command.rename.run r
   check "F QA7-407 on `theorem`: `Nothing to rename here`, no prompt"
     (r1.message == "Nothing to rename here" && r1.overlay.isNone && r1.navReq?.isNone) r1.message

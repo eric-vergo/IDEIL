@@ -5,7 +5,7 @@
 # Find All References (the uses in Basic.lean too), the completion list, the quick fixes on the `sorry` (Beam's
 # `Try exact? here`), and the infoview's goals at a tactic (Beam's structured goals).
 resize 120 36
-expect 180000 engine ~ external ✓
+expect 180000 engine ~ external idle
 key C-g
 type 12:35
 key Enter

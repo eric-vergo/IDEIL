@@ -3,7 +3,7 @@
 # `Nat` opens that toolchain's Init/Prelude.lean read-only; nothing of it runs, so no trust question opens, and Go Back
 # answers at once.
 resize 140 36
-expect 180000 engine ~ external ✓
+expect 180000 engine ~ external idle
 key C-g
 type 1:9
 key Enter

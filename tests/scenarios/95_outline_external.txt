@@ -21,7 +21,7 @@ expect ƒ even
 expect ƒ odd
 expect ƒ after
 expect_not symbols unavailable
-expect_row -1 external ✓
+expect_row -1 external idle
 expect ƒ even
 expect ƒ odd
 expect ƒ after

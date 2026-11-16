@@ -59,8 +59,8 @@ expect overlay ~ pick
 expect chrome !~ recently used
 wait 300
 shot palette_mru_cleared.png
-# a press outside closes the palette
-mouse press @card:status
-mouse release @card:status
+# a press outside closes the palette (on the status bar, left of its middle, which is on an item)
+mouse press @card:status by -200 0
+mouse release @card:status by -200 0
 expect overlay = none
 quit

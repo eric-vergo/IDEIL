@@ -1,16 +1,18 @@
 # WP3-U8: declaration marks in the gutter's leading cell (not gated: `IDEIL_CHROME=off` here, the
-# terminal's default look). With the embedded engine on E1a's `status.lean`: `✓` (green) on the
-# proved `fine` (line 1), `?` (yellow) on the sorry `holed` (line 2), `!` on `dropsArg` (line 4,
-# unused variable), `✗` on `broken` (line 5); a body line never has one. Typing on `fine`'s line
-# clears its mark until the next status, which brings it back.
+# terminal's default look). With the embedded engine on E1a's `status.lean`: `✓` (dim, as the
+# embedded engine gives no independent check; `✓✓` in the success colour is for a declaration the
+# kernel re-checked) on the accomplished `fine` (line 1), `?` (yellow) on the sorry `holed`
+# (line 2), `!` on `dropsArg` (line 4, unused variable), `✗` on `broken` (line 5); a body line
+# never has one. Typing on `fine`'s line clears its mark until the next status, which brings it
+# back.
 env IDEIL_ENGINE=embedded
 env IDEIL_CHROME=off
 env IDEIL_INFOVIEW_AUTO=off
 timeout 60
 copy $ROOT/tests/engine/fixtures/status.lean $TMP/status.lean
 open $TMP/status.lean 100x30
-expect_row -1 embedded ✓
-expect_cell 0 0 data=✓ fg=green
+expect_row -1 embedded idle
+expect_cell 0 0 data=✓ fg=brightblack
 expect_cell 1 0 data=? fg=brown
 expect_cell 3 0 data=!
 expect_cell 4 0 data=✗ fg=red

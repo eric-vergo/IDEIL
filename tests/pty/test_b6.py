@@ -63,10 +63,10 @@ class B6ScratchTest(unittest.TestCase):
         return a
 
     def idle(self, a, timeout=30, engine="embedded"):
-        """Wait until the status bar shows the engine `engine` idle (`<engine> ✓`), up to `timeout`
+        """Wait until the status bar shows the engine `engine` idle (`<engine> idle`), up to `timeout`
         seconds.
         """
-        a.wait_until(lambda x: (engine + " ✓") in x.row(STATUS_ROW), "engine idle", timeout)
+        a.wait_until(lambda x: (engine + " idle") in x.row(STATUS_ROW), "engine idle", timeout)
 
     def palette(self, a, title):
         """Run the command-palette entry `title`: open the palette (F1), type the title, wait for it

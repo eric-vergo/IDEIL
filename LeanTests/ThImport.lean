@@ -218,7 +218,7 @@ def diskChecks (ck : Check) : IO Unit := withRtTempDir fun dir => do
   let target := dir / "theirs-color-theme.json"
   let _ ← ThemeImport.save .dark2026 target
   let before ← IO.FS.readFile target
-  let _ ← Ideil.Rt.IO.run
+  let _ ← Ideil.Rt.IO.runUngated
     { cmd := "ln", args := #["-s", target.toString, (dir / "link.json").toString] }
   let r6 ← ThemeImport.save .light (dir / "link.json")
   let r7 ← ThemeImport.save .light (dir / "link.json") (replace := true)

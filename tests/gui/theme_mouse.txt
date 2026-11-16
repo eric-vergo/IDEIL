@@ -3,8 +3,9 @@
 # tests/fixtures/theme_sample.lean. Every target is the designer's (`PxThemeEd.targets`); the preview's
 # come from the visible scene's region table. LeanTests/ThPixel.lean checks the first `expect themeslot`
 # line against the perturbation oracle. The preview is the scene composed by the app's own pipeline: the
-# status bar's centre falls between its items, on the status band, which is the window shell, drawn and
-# owned by chrome.titleBar's background (the items' text is chrome.status's).
+# status bar, 90 points left of its centre (which falls on an item), is between its items: on the status
+# band, which is the window shell, drawn and owned by chrome.titleBar's background (the items' text is
+# chrome.status's).
 resize 1440 900 pt
 wait 1500
 menu View Dark+ Theme
@@ -14,10 +15,10 @@ expect kind = themeEditor
 expect 20000 chrome !~ ✗…
 shot tm_open.png
 # pointing: the probe line follows the pointer; a press selects what paints the element
-move @theme.preview:status
+move @theme.preview:status by -90 0
 expect chrome ~ chrome.titleBar bg
-mouse press @theme.preview:status
-mouse release @theme.preview:status
+mouse press @theme.preview:status by -90 0
+mouse release @theme.preview:status by -90 0
 expect themeslot = chrome.titleBar bg
 shot tm_point.png
 # the pages by their pills

@@ -8,7 +8,7 @@ env IDEIL_ENGINE=external
 timeout 90
 copy $FIXTURES/nav.lean $TMP/nav.lean
 open $TMP/nav.lean 100x30
-expect_row -1 external ✓
+expect_row -1 external idle
 key C-g
 type 4:29
 key Enter

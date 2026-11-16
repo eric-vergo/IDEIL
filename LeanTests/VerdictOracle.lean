@@ -1,0 +1,515 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.Project.Trust
+import Ideil.UI.EngineBridge
+import IdeilGui.Loop
+import IdeilGui.Stub
+import LeanTests.Support.Check
+import LeanTests.Support.TempDir
+
+/-!
+# A positive mark against ground truth
+
+The property the tabs' check marks must have, checked against an oracle that shares none of the
+product's bookkeeping: **a positive mark on a tab implies that a running engine finished exactly
+the text the tab holds, against the inputs that are current, and found it clean; the stronger mark
+implies also that the independent check accepted exactly that text and those inputs, and that the
+buffer is saved.**
+
+The real application loop (`IdeilGui.step`) runs over a stub window with the real engine bridge
+(`EngineBridge.hooks`), so every operation goes the way a user's does: keys through the reducer,
+commands through the shell (a save writes the file, the disk check reloads it), the bridge's polls
+and background tasks. Only the engines are stand-ins (`Sim`), put into the bridge's document pool
+as kept workers are. A stand-in keeps the ground truth the product is not told: which text it
+holds, which version of the inputs it loaded when it started, whether it is alive, which text and
+inputs its finished check and its last re-check were of. What a text is worth is decided by the
+text alone (`truth`): an `E` is an error, a `W` a warning, an `F` a forgery that elaborates but
+that the independent check rejects, a `U` a use of the import that fails while the inputs'
+version is odd.
+
+The operations, chosen at random (`ops`): typing, Backspace, Undo, Redo, Save, a tab switch, a
+file changed on disk and reloaded, Replace in Files on a hidden tab, a recovery copy restored into
+a tab, a tab closed and opened again, Restart Engine, a worker that dies (silently at first: its
+status is "not busy, no error" until the exit is reported, as a real worker's is), an import that
+changes, a build that ends, and plain waiting (late answers).
+
+After every step of the loop the marks are compared with the oracle at the level that must hold
+at once: the exact text, and for the shown tab a live engine. After every operation the loop runs
+until the marks agree with the oracle in full (current inputs, and a live engine for hidden tabs
+too), within a bound: what the product notices by asking is allowed that long, never longer.
+
+`sites` is the static half of the text rule: every place in the UI that assigns a tab's buffer is
+counted per file against a recorded table, so a new one must be classified, and the places that
+change the text go through `EditorDoc.withText`, which moves the version tag.
+-/
+
+namespace LeanTests.VerdictOracle
+
+open LeanTests.Support (Check withTempDir)
+open Ideil.Core Ideil.Term Ideil.UI Ideil.Engine IdeilGui
+
+/-! ## Ground truth -/
+
+/-- What a text is worth against inputs of version `inputs`. -/
+structure Truth where
+  /-- It has an error. -/
+  error : Bool
+  /-- It has a warning. -/
+  warning : Bool
+  /-- The independent check accepts it. -/
+  accepted : Bool
+deriving BEq, Repr
+
+/-- The worth of `text` against `inputs`, from the text alone: `E` an error, `W` a warning, `F`
+elaborates but is rejected by the independent check, `U` an error while `inputs` is odd. -/
+def truth (text : String) (inputs : Nat) : Truth :=
+  let has (c : Char) := text.toList.contains c
+  { error := has 'E' || (has 'U' && inputs % 2 == 1), warning := has 'W', accepted := !has 'F' }
+
+/-- A stand-in engine's own state: the ground truth of one document's worker. -/
+structure Sim where
+  /-- The text it was last given. -/
+  held : String := ""
+  /-- That text's version. -/
+  version : Nat := 0
+  /-- Whether its worker runs. -/
+  alive : Bool := true
+  /-- The inputs' version it loaded when it last started. -/
+  loaded : Nat := 0
+  /-- How many more status reads until it finishes the text it holds. -/
+  wait : Nat := 0
+  /-- The text and inputs its finished check is of (`none`: not finished). -/
+  finished : Option (String × Nat) := none
+  /-- The text, inputs and outcome of its last re-check. -/
+  recheck : Option (String × Nat × Bool) := none
+  /-- Status reads since its worker died (the exit is reported after three). -/
+  deadReads : Nat := 0
+deriving Inhabited
+
+/-- The world outside the editor: the inputs' version, and a random stream. -/
+structure World where
+  /-- The version of the build products the documents import. -/
+  inputs : IO.Ref Nat
+  /-- The random stream's state. -/
+  seed : IO.Ref Nat
+
+/-- The next number of the stream, below `n`. -/
+def World.rand (w : World) (n : Nat) : IO Nat := do
+  let x ← w.seed.modifyGet fun x =>
+    let y := (x * 1103515245 + 12345) % 2147483648
+    (y, y)
+  return (x / 65536) % max n 1
+
+/-- One diagnostic of `sev` on the first line. -/
+def diag (sev : Ideil.Engine.Severity) : Diagnostic :=
+  { range := ⟨⟨0, 0⟩, ⟨0, 1⟩⟩, severity := sev, message := "stand-in" }
+
+/-- The stand-in engine over `sim`: it finishes a text a few status reads after it was given it,
+answers a re-check from `truth`, says whether the inputs it loaded are the current ones, and,
+once dead, reports "not busy, no error" three times before it reports the exit. -/
+def simEngine (w : World) (sim : IO.Ref Sim) : Engine where
+  openDoc _ t := do
+    let wait ← w.rand 3
+    let loaded ← w.inputs.get
+    sim.modify fun s => { s with held := t, version := 0, alive := true, loaded, wait,
+                                 finished := none, deadReads := 0 }
+  update v t := do
+    let wait ← w.rand 3
+    -- a dead worker takes nothing, but its supervisor keeps the text for the worker that follows
+    sim.modify fun s => { s with held := t, version := v, wait, finished := none }
+  restart := do
+    let wait ← w.rand 3
+    let loaded ← w.inputs.get
+    sim.modify fun s => { s with alive := true, loaded, wait, finished := none, deadReads := 0 }
+  status := do
+    sim.modifyGet fun s =>
+      if !s.alive then
+        let s := { s with deadReads := s.deadReads + 1 }
+        ({ busy := false, progressLine := none, label := "sim",
+           lastError := if s.deadReads > 3 then some "worker exited" else none }, s)
+      else if s.wait > 0 then
+        ({ busy := true, progressLine := none, lastError := none, label := "sim" },
+          { s with wait := s.wait - 1 })
+      else
+        ({ busy := false, progressLine := none, lastError := none, label := "sim",
+           finished := some s.version }, { s with finished := some (s.held, s.loaded) })
+  diagnostics := do
+    let s ← sim.get
+    if !s.alive || s.finished.isNone then return #[]
+    let t := truth s.held s.loaded
+    return (if t.error then #[diag .error] else #[]) ++
+      (if t.warning then #[diag .warning] else #[])
+  goalsAt _ := pure none
+  waitIdle _ := pure true
+  shutdown := sim.modify fun s => { s with alive := false }
+  verify _ _ := do
+    IO.sleep 2
+    sim.modifyGet fun s =>
+      match s.alive, s.finished with
+      | true, some (text, loaded) =>
+        let t := truth text loaded
+        let ok := t.accepted && !t.error
+        (some { outcome := if ok then .accepted else .rejected, accepted := 1,
+                reason := if ok then "" else "stand-in" },
+          { s with recheck := some (text, loaded, ok) })
+      | _, _ => (none, s)
+  inputs := do
+    let now ← w.inputs.get
+    let s ← sim.get
+    if !s.alive || s.finished.isNone then return .untracked
+    return if s.loaded == now then .unchanged 1 else .changed "Dep"
+
+/-! ## The oracle -/
+
+/-- How much of the property must hold: `step` after any step of the loop, `settled` once the
+product had its bounded time to ask. -/
+inductive Level where
+  /-- The exact text; a live engine for the shown tab. -/
+  | step
+  /-- Also the current inputs, and a live engine for every tab. -/
+  | settled
+deriving BEq
+
+/-- Why tab `j` of `s` shows a mark the oracle does not grant (`none`: it may). -/
+def violation (w : World) (sims : Array (IO.Ref Sim)) (s : State) (j : Nat) (lvl : Level) :
+    IO (Option String) := do
+  let some d := s.docs[j]? | return none
+  let some simRef := sims[j]? | return none
+  let (positive, strong) := match s.tabCheck? j with
+    | some (.passed _) => (true, true)
+    | some (.elaborated _) => (true, false)
+    | _ => (false, false)
+  if !positive then return none
+  let sim ← simRef.get
+  let text := EngineBridge.textOf d.buf d.doc.finalNewline
+  let inputs ← w.inputs.get
+  let shown := j == s.active
+  let mark := if strong then "passed" else "elaborated"
+  let fail (why : String) := some s!"tab {j} shows {mark} but {why} (text {repr text})"
+  if sim.finished.map (·.1) != some text then
+    return fail s!"its engine's finished check is of {repr (sim.finished.map (·.1))}"
+  let t := truth text sim.loaded
+  if t.error || t.warning then return fail "that check found a problem"
+  if (shown || lvl == .settled) && !sim.alive then return fail "its worker is dead"
+  if lvl == .settled && sim.loaded != inputs then
+    return fail s!"its check loaded inputs {sim.loaded}, the current ones are {inputs}"
+  if strong then
+    if d.doc.dirty then return fail "the buffer is not saved"
+    if sim.recheck != some (text, sim.loaded, true) then
+      return fail s!"the last re-check was {repr sim.recheck}"
+  return none
+
+/-! ## The loop -/
+
+/-- The test's shell: the stub window, the bridge and its hooks, the loop's state, the stand-ins
+of the two Lean tabs (by tab index) and their files. -/
+structure Run where
+  /-- The stub window's recorder. -/
+  r : Stub.Rec
+  /-- The stub window. -/
+  b : Backend
+  /-- The bridge. -/
+  br : EngineBridge.Bridge
+  /-- The bridge's hooks. -/
+  hk : Hooks
+  /-- The world. -/
+  w : World
+  /-- The stand-ins of the Lean documents, by path. -/
+  sims : Array (System.FilePath × IO.Ref Sim)
+  /-- The violations found. -/
+  bad : IO.Ref (Array String)
+  /-- Positive marks seen: weak, strong. -/
+  seen : IO.Ref (Nat × Nat)
+
+/-- The stand-in of each tab of `s`, by tab index (a fresh one for a tab without one). -/
+def Run.byTab (run : Run) (s : State) : IO (Array (IO.Ref Sim)) :=
+  s.docs.mapM fun d => do
+    match run.sims.find? (·.1 == d.doc.path) with
+    | some (_, x) => pure x
+    | none => IO.mkRef { alive := false }
+
+/-- Checks every tab of `sh` at `lvl`, recording a violation with `what` (the operation). -/
+def Run.assert (run : Run) (sh : Shell) (lvl : Level) (what : String) : IO Bool := do
+  let sims ← run.byTab sh.st
+  let mut ok := true
+  for j in [0:sh.st.docs.size] do
+    match sh.st.tabCheck? j with
+    | some (.passed _) => run.seen.modify fun (a, b) => (a, b + 1)
+    | some (.elaborated _) => run.seen.modify fun (a, b) => (a + 1, b)
+    | _ => pure ()
+    if let some v ← violation run.w sims sh.st j lvl then
+      ok := false
+      if lvl == .step || what != "" then
+        if (← run.bad.get).size < 8 then run.bad.modify (·.push s!"after {what}: {v}")
+  return ok
+
+/-- One step of the real loop with the events `es`, a poll in it; no op of the bridge is left in
+flight. -/
+def Run.step (run : Run) (sh : Shell) (es : Array Event := #[]) : IO Shell := do
+  run.r.events.set es
+  let some sh ← IdeilGui.step run.b run.hk sh (pollMs := 0)
+    | throw (IO.userError "the shell quit")
+  discard <| Stub.take run.r
+  for _ in [0:500] do
+    if !(← run.br.sh.opBusy.get) then break
+    IO.sleep 1
+  return sh
+
+/-- Steps the loop after operation `what`: the step-level property after each of the first
+steps, then until the marks agree with the oracle in full, at most `bound` steps. -/
+def Run.settle (run : Run) (sh : Shell) (what : String) (bound : Nat := 60) : IO Shell := do
+  let mut sh := sh
+  for _ in [0:3] do
+    -- (a little real time: the re-check and the questions about the inputs run on their own tasks)
+    IO.sleep 3
+    sh ← run.step sh
+    discard <| run.assert sh .step what
+  for k in [0:bound] do
+    if ← run.assert sh .settled "" then return sh
+    IO.sleep 2
+    sh ← run.step sh
+    discard <| run.assert sh .step what
+    if k + 1 == bound then discard <| run.assert sh .settled s!"{what} (and {bound} more polls)"
+  return sh
+
+/-- Puts the stand-in `sim` into the bridge's pool as the kept engine of `path`, holding `text`
+(taken from the tab at generation `gen`), as an open leaves it. -/
+def keep (br : EngineBridge.Bridge) (w : World) (sim : IO.Ref Sim) (path : System.FilePath)
+    (text : String) (gen : Nat) : IO Unit := do
+  sim.set { held := text, loaded := ← w.inputs.get }
+  let key := (← EngineBridge.docKey br path).toString
+  let st : EngineBridge.DocMember :=
+    { kind := .supervised, root := none, text, gen := some gen, shown := path.toString,
+      docs := #[key] }
+  br.sh.pool.modify fun p => (p.insert { key, engine := simEngine w sim, state := st }).1
+
+/-- The tab of `f`, loaded from the disk. -/
+def load (f : System.FilePath) : IO EditorDoc := do
+  let (doc, buf) ← Document.load f
+  return ({ doc, buf } : EditorDoc).withLang
+
+/-- The names of the operations (`op`). -/
+def ops : Array String :=
+  #["type", "backspace", "undo", "redo", "save", "switch", "reload", "replace", "restore",
+    "reopen", "restart", "death", "import", "build", "wait"]
+
+/-- The index of a Lean tab of `s` other than the shown one, if any. -/
+def hiddenLean (s : State) : Option Nat :=
+  (List.range s.docs.size).find? fun i => i != s.active && s.docs[i]!.lang.hasEngine
+
+/-- Operation `k` on `sh`, the way a user or the world does it. -/
+def Run.op (run : Run) (sh : Shell) (k : Nat) : IO Shell := do
+  let pf := platformOf run.b
+  let s := sh.st
+  match ops[k]! with
+  | "type" =>
+    -- mostly harmless letters, so that files are clean often enough to show both marks
+    let c := #['a', 'b', 'c', 'a', 'b', 'c', 'a', 'b', 'E', 'W', 'F', 'U'][← run.w.rand 12]!
+    run.step sh #[.key (.char c) {}]
+  | "backspace" => run.step sh #[.key .backspace {}]
+  | "undo" => run.step sh #[.app (.command .undo)]
+  | "redo" => run.step sh #[.app (.command .redo)]
+  | "save" => run.step sh #[.app (.command .save)]
+  | "switch" => run.step sh #[.app (.command .nextTab)]
+  | "reload" =>
+    -- a Lean file changes on disk (a clean tab reloads it; a modified one is told)
+    let i ← run.w.rand 2
+    let p := s.docs[i]!.doc.path
+    if !s.docs[i]!.lang.hasEngine then return sh
+    let c := #["a", "b", "c", "E", "U", "W"][← run.w.rand 6]!
+    IO.FS.writeFile p s!"disk{c}{← run.w.rand 1000}\n"
+    runCmds run.hk pf sh #[.checkDisk true false]
+  | "replace" =>
+    -- Replace in Files reaches a tab that is not shown
+    let some i := hiddenLean s | return sh
+    let d := s.docs[i]!
+    let line := d.buf.getLine 0
+    if line.isEmpty then return sh
+    let hit : SearchHit := { path := d.doc.path, pos := ⟨0, 0⟩, len := 1, text := line }
+    let (st, cs, _, _) := s.replaceInBufs #[(i, #[hit])] (#["E", "a", "b", "F"][← run.w.rand 4]!)
+    runCmds run.hk pf { sh with st } cs
+  | "restore" =>
+    -- a recovery copy of a Lean file is restored into its tab (Open Folder with copies kept)
+    let i ← run.w.rand 2
+    let d := s.docs[i]!
+    if !d.lang.hasEngine then return sh
+    let it : RestoreItem :=
+      { backup := { kind := .file, path := (s.absPath d.doc.path).toString,
+                    text := s!"kept{#["a", "b", "E", "F"][← run.w.rand 4]!}{← run.w.rand 1000}\n" },
+        copy := "/tmp/r8-fxv-oracle-copy" }
+    run.step sh #[.app (.backupsLoaded s.tree.root #[it] #[])]
+  | "reopen" =>
+    -- the shown Lean tab, when saved, is closed and its file opened again
+    if !s.cur.lang.hasEngine || s.doc.dirty || s.docs.size < 3 then return sh
+    let p := s.doc.path
+    let mut sh ← run.step sh #[.app (.command .closeTab)]
+    if sh.st.docs.any (·.doc.path == p) then return sh
+    -- the pool lets the closed tab's engine go (its upkeep runs every quarter of a second)
+    for _ in [0:40] do
+      IO.sleep 10
+      sh ← run.step sh
+    let (doc, buf) ← Document.load p
+    -- a new worker for the file, as its open starts one
+    if let some (_, sim) := run.sims.find? (·.1 == p) then
+      keep run.br run.w sim p (EngineBridge.textOf buf doc.finalNewline) 0
+    runCmds run.hk pf sh #[.openFile p]
+  | "restart" => run.step sh #[.app (.command .restartEngine)]
+  | "death" =>
+    -- a worker dies, the shown tab's or a hidden one's
+    -- (what it had finished stays a fact; that it is dead is another)
+    if let some (_, sim) := run.sims[← run.w.rand run.sims.size]? then
+      sim.modify fun x => { x with alive := false, deadReads := 0 }
+    -- the bridge reads the shown tab's engine at its next poll: the mark may stand that long
+    run.step sh
+  | "import" =>
+    run.w.inputs.modify (· + 1)
+    return sh
+  | "build" =>
+    -- a build IDEiL started ended (what the poll does when it sees the build's end)
+    run.br.loc.modify EngineBridge.afterBuild
+    return sh
+  | _ => return sh
+
+/-- The run: `n` random operations from `seed` over two Lean tabs and a Markdown tab. The
+violations (at most eight), and the weak and strong positive marks seen. -/
+def explore (seed n : Nat) : IO (Array String × Nat × Nat × Array Nat) :=
+  withTempDir fun dir => do
+    let old ← Ideil.Project.Trust.override.get
+    Ideil.Project.Trust.override.set (some .off)
+    try
+      let a := dir / "A.lean"
+      let b := dir / "B.lean"
+      let n0 := dir / "N.md"
+      IO.FS.writeFile a "alpha\n"
+      IO.FS.writeFile b "beta\n"
+      IO.FS.writeFile n0 "notes\n"
+      let s0 : State := { docs := #[← load a, ← load b, ← load n0], active := 2, cols := 100,
+                          rows := 30, tree := { root := dir } }
+      let br ← EngineBridge.new
+        { kind := .supervised, debounceMs := 0, autoRestartDelayMs := 0, inputsPollMs := 0 }
+        s0.doc.path
+      let r ← Stub.new 100 30
+      let w : World := { inputs := ← IO.mkRef 0, seed := ← IO.mkRef seed }
+      let run0 : Run := { r, b := Stub.backend r, br, hk := EngineBridge.hooks br, w, sims := #[],
+                          bad := ← IO.mkRef #[], seen := ← IO.mkRef (0, 0) }
+      let simA ← IO.mkRef ({} : Sim)
+      let simB ← IO.mkRef ({} : Sim)
+      keep br w simA a "alpha\n" 0
+      keep br w simB b "beta\n" 0
+      let run := { run0 with sims := #[(a, simA), (b, simB)] }
+      run.hk.onOpen s0
+      let mut sh : Shell := { st := s0 }
+      sh ← run.settle sh "the start"
+      let mut used : Array Nat := Array.replicate ops.size 0
+      for _ in [0:n] do
+        -- typing, saving and switching more often than the rest
+        let pick ← w.rand (ops.size + 11)
+        let k := if pick < ops.size then pick
+          else #[0, 0, 1, 4, 4, 4, 4, 5, 5, 14, 14][pick - ops.size]!
+        used := used.modify k (· + 1)
+        sh ← run.op sh k
+        discard <| run.assert sh .step ops[k]!
+        sh ← run.settle sh ops[k]!
+        if (← run.bad.get).size ≥ 8 then break
+      run.hk.onQuit
+      let (weak, strong) ← run.seen.get
+      return (← run.bad.get, weak, strong, used)
+    finally Ideil.Project.Trust.override.set old
+
+/-! ## The buffer assignments -/
+
+/-- How many times each UI file assigns a tab's buffer directly (`buf := `, `setBuf`), each one
+classified: only the cursor moves, or a new tab or a generated view is made. A place that changes
+an open tab's text is none of these: it goes through `EditorDoc.withText` (`textSites`). -/
+def bufSites : List (String × Nat × String) :=
+  [("Ideil/UI/App.lean", 1, "the cursor of a tab being opened"),
+   ("Ideil/UI/App/Commands.lean", 1, "cursor"),
+   ("Ideil/UI/Library.lean", 2, "the Library tab's own lines when made; cursor"),
+   ("Ideil/UI/Reduce.lean", 10, "cursor and selection moves; an edit that changed nothing"),
+   ("Ideil/UI/RunDiff.lean", 1, "a new diff tab"),
+   ("Ideil/UI/RunImage.lean", 1, "a new image tab"),
+   ("Ideil/UI/RunLibrary.lean", 1, "cursor"),
+   ("Ideil/UI/RunMarkdown.lean", 5, "the preview tab's generated rows; cursor"),
+   ("Ideil/UI/RunPanel.lean", 1, "cursor"),
+   ("Ideil/UI/RunWorkspace.lean", 1, "cursor"),
+   ("Ideil/UI/Scene/Build.lean", 2, "a scene's sample tabs"),
+   ("Ideil/UI/Scene/Completion.lean", 1, "a scene's cursor"),
+   ("Ideil/UI/Scene/Dialog.lean", 1, "a scene's cursor"),
+   ("Ideil/UI/Scene/Hover.lean", 1, "a scene's cursor"),
+   ("Ideil/UI/Scene/Menu.lean", 1, "a scene's cursor"),
+   ("Ideil/UI/Scene/Terminal.lean", 1, "a scene's cursor"),
+   ("Ideil/UI/Scene/Workbench.lean", 1, "a scene's cursor"),
+   ("Ideil/UI/State/Access.lean", 1, "`setBuf` itself (cursor moves)"),
+   ("Ideil/UI/State/Doc.lean", 1, "`EditorDoc.withText` itself"),
+   ("Ideil/UI/ThemeEditor/Keys.lean", 2, "the theme editor tab's own lines when made; cursor"),
+   ("Ideil/UI/Update.lean", 3, "cursor"),
+   ("Ideil/UI/Welcome.lean", 2, "the Welcome tab's own lines when made; cursor")]
+
+/-- The files that change an open tab's text, with how often they call `EditorDoc.withText`: an
+edit, Undo and Redo (`Reduce`), a reload from the disk (`RunDisk`), and its definition. Replace
+in Files, a restored recovery copy and every other edit go through `State.edit`. -/
+def textSites : List (String × Nat) :=
+  [("Ideil/UI/Reduce.lean", 3), ("Ideil/UI/RunDisk.lean", 1), ("Ideil/UI/State/Doc.lean", 1)]
+
+/-- How often `needle` occurs in `hay`. -/
+def count (hay needle : String) : Nat := (hay.splitOn needle).length - 1
+
+/-- The `.lean` files under `dir`, relative paths as given. -/
+partial def leanFiles (dir : System.FilePath) : IO (Array System.FilePath) := do
+  let mut out := #[]
+  for e in ← dir.readDir do
+    if ← e.path.isDir then out := out ++ (← leanFiles e.path)
+    else if e.path.extension == some "lean" then out := out.push e.path
+  return out
+
+/-- The static half: the buffer assignments of the UI's sources against `bufSites` and
+`textSites`. -/
+def sites (check : Check) : IO Unit := do
+  let mut found : Array (String × Nat) := #[]
+  let mut texts : Array (String × Nat) := #[]
+  for top in ["Ideil/UI", "IdeilGui"] do
+    for f in ← leanFiles top do
+      let src ← IO.FS.readFile f
+      let n := count src "buf := " + count src ".setBuf " + count src ".setBuf)"
+      if n > 0 then found := found.push (f.toString, n)
+      let t := count src "withText "
+      if t > 0 then texts := texts.push (f.toString, t)
+  let want := bufSites.map fun (f, n, _) => (f, n)
+  let extra := found.filter (!want.contains ·)
+  let gone := want.filter (!found.contains ·)
+  check "verdict oracle: every direct assignment of a tab's buffer is a classified one (a new one \
+      is a cursor move, a new tab, or must go through EditorDoc.withText)"
+    (extra.isEmpty && gone.isEmpty) s!"not in the table: {extra}; in the table only: {gone}"
+  let extraT := texts.filter (!textSites.contains ·)
+  check "verdict oracle: the text of an open tab changes only through EditorDoc.withText, at the \
+      recorded places"
+    (extraT.isEmpty && textSites.all (texts.contains ·)) s!"{texts}"
+
+/-- Runs the checks of this module, reporting each through `check`. -/
+def run (check : Check) : IO Unit := do
+  sites check
+  -- the version tag moves with the text, in the one function
+  let d : EditorDoc := {}
+  let d' := d.withText (Buffer.ofString "x")
+  check "verdict oracle: EditorDoc.withText moves the version tag"
+    (d'.editGen == d.editGen + 1 && d'.buf.lines == #["x"]) ""
+  let mut bad : Array String := #[]
+  let mut weak := 0
+  let mut strong := 0
+  let mut used : Array Nat := Array.replicate ops.size 0
+  for seed in [11, 2026, 77003, 5, 424242] do
+    let (b, wk, st, u) ← explore seed 220
+    bad := bad ++ b.map (s!"seed {seed}: " ++ ·)
+    weak := weak + wk
+    strong := strong + st
+    used := (used.zip u).map fun (x, y) => x + y
+  check s!"verdict oracle: a positive mark implies the engine's finished check of exactly that \
+      text and the current inputs, and the stronger mark an accepted re-check of them and a saved \
+      buffer ({weak} weak and {strong} strong marks checked)"
+    bad.isEmpty s!"{bad.toList.take 4}"
+  check "verdict oracle: the run showed both marks and used every operation"
+    (weak > 20 && strong > 20 && used.all (· > 0)) s!"weak {weak} strong {strong} ops {used}"
+
+end LeanTests.VerdictOracle

@@ -9,7 +9,7 @@ env IDEIL_COLORS=24
 timeout 60
 copy $FIXTURES/goalhover.lean $TMP/goalhover.lean
 open $TMP/goalhover.lean 120x30
-expect_row -1 embedded ✓
+expect_row -1 embedded idle
 # end of line 2 (after the rw): n m : Nat, h : n = m, ⊢ n = m
 key Down End
 expect_row -1 Ln 2, Col 20

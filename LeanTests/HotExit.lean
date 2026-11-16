@@ -88,7 +88,8 @@ def textChecks (check : Check) : IO Unit := do
 
 /-- The file mode of `p` (`stat -f %Lp`). -/
 def modeOf (p : System.FilePath) : IO String := do
-  let some o ← Ideil.Rt.IO.run { cmd := "stat", args := #["-f", "%Lp", p.toString] } | return "?"
+  let some o ← Ideil.Rt.IO.runUngated
+    { cmd := "stat", args := #["-f", "%Lp", p.toString] } | return "?"
   return o.stdout.trimAscii.toString
 
 /-- `writeDurable` with a stand-in that throws at `step`; whether it threw. -/

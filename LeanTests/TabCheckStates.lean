@@ -58,13 +58,21 @@ def tag : Option TabCheck → String
   | none => "none"
   | some (.kernelRejected _) => "kernelRejected"
   | some (.kernelNone _) => "kernelNone"
+  | some (.elaborated _) => "elaborated"
+  | some (.passed _) => "passed"
+  | some (.unconfirmed _) => "unconfirmed"
   | some c => s!"{repr c}"
 
 /-- Whether `s` contains `sub`. -/
 def has (s sub : String) : Bool := (s.splitOn sub).length > 1
 
-/-- The five engine reports. -/
-def engines : List EngineRun := [.none, .restricted, .busy, .ready, .stopped]
+/-- The six engine reports. -/
+def engines : List EngineRun := [.none, .restricted, .busy, .ready, .stopped, .unconfirmed "u"]
+
+/-- Whether `s` is the positive state of an independent acceptance. -/
+def isPassed : Option TabCheck → Bool
+  | some (.passed _) => true
+  | _ => false
 
 /-- The kernel items the table runs over. -/
 def kernels : List KernelRun :=
@@ -100,7 +108,12 @@ def expected (eng : EngineRun) (k : KernelRun) (c : CheckRun) (ds : Array Diag)
   let noKernel := (match k with | .skipped => true | _ => false) ||
     (match c with | .declined _ | .failed _ => true | _ => false)
   let kernelOk := match k with | .inline | .replayPassed _ => true | _ => false
+  -- an independent acceptance of this generation (the text is saved): the re-check's or the
+  -- replay's
+  let accepted := (match c with | .accepted => true | _ => false) ||
+    (match k with | .replayPassed _ => true | _ => false)
   match eng with
+  | .unconfirmed _ => "unconfirmed"
   | .restricted => "restricted"
   | .none => "none"
   | .stopped => "stopped"
@@ -111,7 +124,8 @@ def expected (eng : EngineRun) (k : KernelRun) (c : CheckRun) (ds : Array Diag)
     else if warns > 0 then s!"warnings {warns}"
     else if pending then "kernelPending"
     else if noKernel then "kernelNone"
-    else if kernelOk then "passed" else "none"
+    else if accepted then "passed"
+    else if kernelOk then "elaborated" else "none"
 
 /-- `s` with document `i`'s kept engine report: the engine `e`, kernel `k` and re-check `c` items
 reported at its current text. -/
@@ -138,7 +152,9 @@ def tagOf : Option TabCheck → String
   | some (.warnings w) => s!"warnings {w}"
   | some .kernelPending => "kernelPending"
   | some (.kernelNone _) => "kernelNone"
-  | some .passed => "passed"
+  | some (.passed _) => "passed"
+  | some (.elaborated _) => "elaborated"
+  | some (.unconfirmed _) => "unconfirmed"
   | some (.readOnly o) => s!"readOnly {o}"
   | some .outdated => "outdated"
 
@@ -158,13 +174,13 @@ def active (check : Check) : IO Unit := do
   -- the reviewer's case
   let s0 : State :=
     { base with
-      engineLabel := "supervised ✓", engineRun := .ready, kernelRun := .skipped,
+      engineLabel := "supervised idle", engineRun := .ready, kernelRun := .skipped,
       checkRun := .rejected "x", kernelLabel := "kernel: NONE", checkLabel := "check: rejected: x" }
   let s := withVerdict (withDoc s0 0 #[] (some (declsOf [.failed]))) 0 .ready .skipped
     (.rejected "x")
   let r := s.tabCheck? 0
   check "tab states: kernel off, re-check rejected and a failed declaration is rejected"
-    ((match r with | some (.kernelRejected _) => true | _ => false) && r != some .passed)
+    ((match r with | some (.kernelRejected _) => true | _ => false) && !isPassed r)
     s!"{repr r}"
   -- the table
   let bad := table.filter fun (_, _, _, _, _, a, x) => tagOf a != x
@@ -172,13 +188,14 @@ def active (check : Check) : IO Unit := do
     s!"{repr e} {repr k} {repr c} diags={ds.size} decls={repr (d.map declKernels)} " ++
       s!"got {repr a} expected {x}"
   check "tab states: every combination of the active tab"
-    (bad.isEmpty && table.length == 3240) s!"{table.length} cases, {bad.length} differ: {shown}"
+    (bad.isEmpty && table.length == 3888) s!"{table.length} cases, {bad.length} differ: {shown}"
   -- the principle
-  let noKernelVerdict (k : KernelRun) : Bool :=
-    match k with | .inline | .replayPassed _ => true | _ => false
+  let independent (k : KernelRun) (c : CheckRun) : Bool :=
+    (match k with | .replayPassed _ => true | _ => false) ||
+      (match c with | .accepted => true | _ => false)
   let badPassed := table.filter fun (_, k, c, ds, d, a, _) =>
-    a == some .passed &&
-      !(noKernelVerdict k &&
+    isPassed a &&
+      !(independent k c &&
         (match c with
           | .rejected _ | .declined _ | .failed _ | .pending | .running => false
           | _ => true) &&
@@ -187,8 +204,33 @@ def active (check : Check) : IO Unit := do
           | some d => !d.decls.any fun x => x.kernel == .failed || x.kernel == .pending) &&
         ds.isEmpty)
   check "tab states: passed is never shown for something the status bar would qualify"
-    (badPassed.isEmpty && table.any (fun (_, _, _, _, _, a, _) => a == some .passed))
+    (badPassed.isEmpty && table.any (fun (_, _, _, _, _, a, _) => isPassed a))
     s!"{badPassed.length} violations"
+  -- the weaker positive state: Lean's own kernel inline and nothing independent
+  let weakOnly := table.filter fun (_, k, c, _, _, a, _) =>
+    (match a with | some (.elaborated _) => true | _ => false) &&
+      (independent k c || (match k with | .inline => false | _ => true))
+  check "tab states: elaborated is only Lean's inline kernel without an independent acceptance"
+    (weakOnly.isEmpty && table.any (fun (_, _, _, _, _, a, _) =>
+      match a with | some (.elaborated _) => true | _ => false))
+    s!"{weakOnly.length} violations"
+  -- an unsaved buffer has no acceptance, whatever was accepted of its text before
+  let dirtyDoc := fun (st : State) =>
+    { st with docs := st.docs.modify 0 fun d => { d with doc := { d.doc with dirty := true } } }
+  let acc := (dirtyDoc (withVerdict base 0 .ready .inline .accepted)).tabCheck? 0
+  let rep := (dirtyDoc (withVerdict base 0 .ready (.replayPassed 3) .none)).tabCheck? 0
+  check "tab states: an unsaved buffer is elaborated, never passed, though it was accepted"
+    (tag acc == "elaborated" && tag rep == "elaborated") s!"{repr acc} {repr rep}"
+  let clean := (withVerdict base 0 .ready .inline .accepted).tabCheck? 0
+  check "tab states: a saved text accepted at this generation is passed, inline alone is elaborated"
+    (isPassed clean && tag ((withVerdict base 0 .ready .inline .none).tabCheck? 0) == "elaborated")
+    s!"{repr clean}"
+  -- an acceptance of another generation is no acceptance
+  let stale := { base with docs := base.docs.modify 0 fun d =>
+    { d with verdict := { engine := some (.ready, d.editGen), kernel := some (.inline, d.editGen),
+                          check := some (.accepted, d.editGen + 1) } } }
+  check "tab states: a re-check accepted at another generation is not an acceptance of this one"
+    (tag (stale.tabCheck? 0) != "passed") s!"{repr (stale.tabCheck? 0)}"
 
 /-- Another tab's state from what it kept, the read-only and non-Lean cases. -/
 def others (check : Check) : IO Unit := do
@@ -203,8 +245,11 @@ def others (check : Check) : IO Unit := do
   check "tab states: another tab with a pending declaration waits for the kernel"
     (pend == some .kernelPending) s!"{repr pend}"
   let ok := other s0 #[] (some (declsOf [.verified]))
-  check "tab states: another tab with every declaration verified passed" (ok == some .passed)
-    s!"{repr ok}"
+  check "tab states: another tab with every declaration verified by Lean's kernel is elaborated"
+    (tag ok == "elaborated") s!"{repr ok}"
+  let acc1 := other (withVerdict s0 1 .ready .inline .accepted) #[] (some (declsOf [.verified]))
+  check "tab states: another tab whose text the re-check accepted passed" (isPassed acc1)
+    s!"{repr acc1}"
   let off := other (withVerdict s0 1 .ready .skipped .none) #[] (some (declsOf [.verified]))
   check "tab states: another tab with the kernel check switched off is not kernel-checked"
     (tag off == "kernelNone") s!"{repr off}"
@@ -224,7 +269,7 @@ def others (check : Check) : IO Unit := do
 /-- Every state with its name, one of each constructor. -/
 def allStates : List TabCheck :=
   [.readOnly false, .restricted, .stopped, .checking none, .outdated, .errors 1 0,
-    .kernelRejected "x", .warnings 1, .kernelPending, .kernelNone "y", .passed]
+    .kernelRejected "x", .warnings 1, .kernelPending, .kernelNone "y", .elaborated "w", .passed "r"]
 
 /-- Whether the list `l` has no repeated element. -/
 def distinct (l : List String) : Bool :=
@@ -232,16 +277,24 @@ def distinct (l : List String) : Bool :=
 
 /-- The hover texts and marks of the states. -/
 def texts (check : Check) : IO Unit := do
-  let news : List TabCheck := [.kernelRejected "x", .kernelPending, .kernelNone "y", .passed]
+  let news : List TabCheck := [.kernelRejected "x", .kernelPending, .kernelNone "y", .passed "r"]
   let ds := news.map TabCheck.describe
-  check "tab states: the hover text of each new state is its own and mentions the kernel"
-    (distinct ds && ds.all (has · "kernel")) s!"{ds}"
+  check "tab states: the hover text of each new state is its own; the kernel's states name it"
+    (distinct ds && (ds.take 3).all (has · "kernel")) s!"{ds}"
+  check "tab states: the hover text of passed names the independent check of this saved version"
+    (has (TabCheck.passed "the lean4lean replay").describe
+      "re-checked by the lean4lean replay, which accepted it") ""
   let ms := allStates.map TabCheck.mark
   check "tab states: the marks are distinct across all states" (distinct ms) s!"{ms}"
+  -- a check no longer confirmed shares the changed-since mark `?` and has its own hover text
+  let u : TabCheck := .unconfirmed "u"
+  check "tab states: an unconfirmed check is marked ? with a hover text of its own"
+    (u.mark == "?" && u.mark == TabCheck.outdated.mark &&
+      !(allStates.map TabCheck.describe).contains u.describe) s!"{u.describe}"
 
 /-- The status bar's colours and the active tab's from one source. -/
 def barColours (check : Check) : IO Unit := do
-  let s := { base with engineRun := .ready, engineLabel := "supervised ✓" }
+  let s := { base with engineRun := .ready, engineLabel := "supervised idle" }
   let k1 := { s with kernelRun := .replayRejected 2 }
   let k2 := { s with kernelRun := .replayPassed 3 }
   let kt := "kernel: lean4lean ✗ 2"

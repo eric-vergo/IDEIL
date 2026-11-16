@@ -129,7 +129,8 @@ def nestedWorkspace (check : Check) : IO Unit := do
     let mb ← Ideil.Project.missingDeps b
     check "QA8-112 missingDeps: Other's never-downloaded `ghost`; none for the root (Sub/ is there)"
       (mo == #["ghost"] && mb.isEmpty) s!"{mo} {mb}"
-    let r ← Ideil.Project.computeSearchPath o (fx / "Other" / "Other.lean")
+    let r ← Ideil.Project.computeSearchPath (← LeanTests.Support.permit .engine) o
+      (fx / "Other" / "Other.lean")
     check "QA8-112 computeSearchPath with missing dependencies: no Lake, the not-downloaded warning"
       (r.source == "none" && r.warning? ==
         some "dependencies not downloaded in Other (ghost): Build (F7) fetches them")
@@ -300,8 +301,9 @@ def smallOnes (check : Check) : IO Unit := do
     j2.message
   let (r, _) := Command.run .restartEngine (gui)
   let r2 := r.applyEngineUpdate { path := some r.doc.path, engineLabel := some "embedded ◐" }
-  let r3 := r2.applyEngineUpdate { path := some r.doc.path, engineLabel := some "embedded ✓" }
-  check "F-12 stale: `Restarting engine` stays while busy, goes once the engine is idle (✓)"
+  let r3 := r2.applyEngineUpdate { path := some r.doc.path, engineLabel := some "embedded idle",
+                                   engineRun := some .ready }
+  check "F-12 stale: `Restarting engine` stays while busy, goes once the engine says it is idle"
     (r.message == "Restarting engine" && r2.message == "Restarting engine" && r3.message.isEmpty)
       r3.message
 

@@ -115,12 +115,24 @@ every tab's from what the engine reported of that document, kept with it
 {api}`Ideil.UI.EngineReport`, {name}`Ideil.UI.EngineRun`, {name}`Ideil.UI.KernelRun`,
 {name}`Ideil.UI.CheckRun`, which the engine bridge sends with each label for the document it names,
 never parsed from the label's text, each with the {name Ideil.UI.EditorDoc.editGen}`editGen` of the
-text it was for), its diagnostics and its declarations' kernel verdicts. `passed` needs a report of
-the document's current text: ready, a kernel's acceptance (Lean's own, inline, or a lean4lean replay
-of that same text that passed) and no re-check that rejected, declined or failed; a rejection, a
-verdict still to come, no kernel verdict and a text changed since the report (`outdated`, or
-`checking` on the active tab) are their own states, so a tab never shows all good for another
-document, an earlier version, or something the bar would have qualified. The bridge drops a
+text the report named, {name Ideil.UI.EngineUpdate.gen}`EngineUpdate.gen`: the generation the bridge
+last handed to the engine, never the document's when the report arrives), its diagnostics and its
+declarations' kernel verdicts. A positive state is a statement of a running engine about that text
+and its inputs: the bridge reports {name Ideil.UI.EngineRun.ready}`EngineRun.ready` only when the
+engine stated the version finished and confirmed that the build products it imported are the ones
+on disk (asked once before, then every two seconds for the shown document, one kept engine of a
+hidden tab per round, every engine when a build ends; a changed import restarts the shown
+document's engine and makes a hidden one {name Ideil.UI.EngineRun.unconfirmed}`unconfirmed`). There
+are two positive states. `passed` needs, besides, a saved buffer and an independent acceptance of
+that same text (the verified re-check, or a lean4lean replay); `elaborated` is the same statement
+with Lean's inline kernel only, drawn dimmed and never in the success colour. A rejection, a
+verdict still to come, no kernel verdict, a check no longer confirmed and a text changed since the
+report (`outdated`, or `checking` on the active tab) are their own states, so a tab never shows a
+positive mark for another document, an earlier version, other imports, or something the bar would
+have qualified. The generation moves inside the one function that changes a tab's lines
+({name}`Ideil.UI.EditorDoc.withText`). {file}`LeanTests/VerdictOracle.lean` checks the rule
+against stand-in engines that keep the ground truth, through the real loop and bridge. The bridge
+drops a
 re-check answer of an older op epoch and brings back a replay's or re-check's verdict label on a
 return only with the result it names. The bar's error,
 warning and prominent item colours ({name}`Ideil.UI.statusItemSlot?`) read the same data. The

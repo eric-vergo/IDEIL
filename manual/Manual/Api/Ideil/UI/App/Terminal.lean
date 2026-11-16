@@ -43,6 +43,12 @@ tag := "api-Ideil.UI.App.Terminal-defs"
 
 {apiDecl Ideil.UI.termCommand}
 
+{apiDecl Ideil.UI.shellWord}
+
+{apiDecl Ideil.UI.restrictedShellNotice}
+
+{apiDecl Ideil.UI.termStart}
+
 {apiDecl Ideil.UI.spawnTermPty}
 
 {apiDecl Ideil.UI.closeTerminal}

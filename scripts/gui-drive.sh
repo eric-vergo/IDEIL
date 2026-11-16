@@ -24,6 +24,8 @@
 #   Round 6 W1: IDEIL_GUI_WATCH=1 (set by scripts/watch.sh drive for a watched flow, under the GUI lock): the
 #     background instance shown on the display (IDEIL_GUI_BACKGROUND=watch, c/ideil_gui_watch.m) on a paced
 #     copy of the script (scripts/watch.sh pace: idle time after shot / expect, before quit).
+#   GUI_DRIVE_PIDFILE=<file>: the app's process id is written there once it is started (a caller that samples
+#     the instance's children reads it; no search of the process table by name).
 #   GUI_DRIVE_NOBUILD=1: skip `lake build ideil-gui` (the suite runners build once first).
 #   GUI_DRIVE_BIN=<path>: run this executable instead of .lake/build/bin/ideil-gui (the bundled app's
 #     Contents/MacOS/IDEiL, which finds its manual and source in the bundle; implies no build).
@@ -82,6 +84,7 @@ unset_args=(); for k in ${GUI_DRIVE_UNSET:-}; do unset_args+=(-u "$k"); done
 env ${unset_args[@]+"${unset_args[@]}"} IDEIL_GUI_BACKGROUND=$bg IDEIL_TRASH=off IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG=off IDEIL_THEME=off IDEIL_GIT=off IDEIL_CHROME=off IDEIL_GUI_NO_DIALOGS=1 IDEIL_SESSION=off IDEIL_SCRATCH_HISTORY=off IDEIL_BLUEPRINT_CACHE=off IDEIL_GUI_STDERR=1 IDEIL_GUI_SCRIPT="$script" \
   IDEIL_GUI_SCALE=2 IDEIL_GUI_SHOT_DIR="$out" $tmpenv ${GUI_DRIVE_ENV:-} "$bin" ${files[@]+"${files[@]}"} >"$log" 2>&1 &
 pid=$!
+[ -n "${GUI_DRIVE_PIDFILE:-}" ] && echo "$pid" > "$GUI_DRIVE_PIDFILE"  # the instance, for a caller's sampling
 # WP5-T1b: the watchdog's output away from ours (a caller's `$(…)` would wait for its `sleep` to end: every run
 # took GUI_DRIVE_TIMEOUT seconds), and its sleep killed with it
 ( sleep "${GUI_DRIVE_TIMEOUT:-120}"; kill "$pid" 2>/dev/null && touch "$work/timeout" ) </dev/null >/dev/null 2>&1 &

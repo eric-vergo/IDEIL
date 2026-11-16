@@ -14,7 +14,7 @@ tab's state for a frame: the engine poll runs in the tick of the switch (`App.ru
 `afterTick`) with the engine bridge on the stub engine of `GoalTiming`, no engine is started:
 
 1. **To a tab without an engine** (a Markdown file): the item says `engine: -` in the tick of the
-   switch, not the Lean tab's `supervised ✓`.
+   switch, not the Lean tab's `supervised idle`.
 2. **To a Lean file that has no worker yet**, while the left file's engine is busy with an op:
    `supervised ⟳` in the tick of the switch.
 -/
@@ -42,14 +42,21 @@ def idleBridge (st : Stub) (path : System.FilePath) : IO Bridge := do
   return br
 
 /-- The Lean tab `lean` active with the bridge's first poll done (the stub engine idle, so its item
-reads `supervised ✓`), `other` open beside it; then Next Tab, through the shared loop, in the tick
-the poll last ran (`busy`: with an op of the engine in flight meanwhile, so no engine starts for
-`other`): the engine item before and after, and the active path after. -/
+reads `supervised idle`), `other` open beside it; then Next Tab, through the shared loop, in the
+tick the poll last ran (`busy`: with an op of the engine in flight meanwhile, so no engine starts
+for `other`): the engine item before and after, and the active path after. -/
 def switchFrom (br : Bridge) (lean other : EditorDoc) (busy := false) :
     IO (String × String × System.FilePath) := do
   let s := (State.ofDoc other 160 40).openDoc lean
   let hooks := EngineBridge.hooks br
-  let sh ← afterTick hooks {} (freshShell s 0) (pollMs := 100)
+  let mut sh0 ← afterTick hooks {} (freshShell s 0) (pollMs := 100)
+  -- the document is reported checked once the engine has stated it and confirmed its inputs
+  -- (asked in a task of the first polls): a bounded number of further polls
+  for _ in [0:200] do
+    if sh0.st.engineLabel.startsWith "supervised idle" then break
+    IO.sleep 20
+    sh0 ← afterTick hooks {} (freshShell sh0.st 0) (pollMs := 100)
+  let sh := sh0
   let before := sh.st.engineLabel
   if busy then br.sh.opBusy.set true
   let sh ← applyEvents hooks {} (freshShell sh.st (← IO.monoMsNow)) #[.app (.command .nextTab)]
@@ -67,7 +74,7 @@ def run (check : Check) : IO Unit := withRtTempDir fun dir => do
   -- 1. to a Markdown tab
   let (b1, a1, _) ← switchFrom (← idleBridge st a) (tab a "-- a\n") (tab (dir / "B.md") "# b\n")
   check "engine item: the Lean tab's item is the checked one before the switch"
-    (b1.startsWith "supervised ✓") b1
+    (b1.startsWith "supervised idle") b1
   check "engine item: a switch to a tab without an engine says so in the tick of the switch"
     (a1 == "engine: -") a1
   -- 2. to a Lean file without a worker, the left file's op still in flight
@@ -75,7 +82,7 @@ def run (check : Check) : IO Unit := withRtTempDir fun dir => do
     switchFrom (← idleBridge st a) (tab a "-- a\n") (tab c "-- c\n") (busy := true)
   check "engine item: a switch to a Lean file without a worker shows it starting in the tick of \
     the switch, not the left file's check mark"
-    (b2.startsWith "supervised ✓" && p2 == c && a2.startsWith "supervised ⟳")
+    (b2.startsWith "supervised idle" && p2 == c && a2.startsWith "supervised ⟳")
     s!"{b2} → {a2} ({p2})"
 
 end LeanTests.EngineItemSwitch

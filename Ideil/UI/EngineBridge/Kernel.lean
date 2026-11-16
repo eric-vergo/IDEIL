@@ -93,11 +93,13 @@ def kernelFacts (route? : Option (Nat × Kernel.Route.Outcome))
     -- only a rejection is a kernel failure; a declined check (a `sorry`, an axiom
     -- the checker will not take) leaves the declaration's own status (`?`) in charge
     failing? := verdict.bind fun v =>
-      if v.outcome == .rejected then v.failingDecl?.map toString else none }
+      if v.outcome == .rejected then v.failingDecl?.map toString else none
+    rejected := (verdict.map (·.outcome == .rejected)).getD false }
 
 /-- The engine's kernel state for a UI one. -/
 def engineKernelState : UIKernelState → Engine.KernelState
   | .notRun => .notRun | .pending => .pending | .verified => .verified | .failed => .failed
+  | .fileRejected => .fileRejected
 
 /-- The statuses with each declaration's kernel state merged in: `failed` if a route error line
 falls in the range (or the checker names one of its constants), `verified` if its command
@@ -120,6 +122,7 @@ def uiDeclState : Engine.DeclState → UIDeclState
 /-- The UI's kernel state for an engine one. -/
 def uiKernelState : Engine.KernelState → UIKernelState
   | .notRun => .notRun | .pending => .pending | .verified => .verified | .failed => .failed
+  | .fileRejected => .fileRejected
 
 /-- Declarations whose `sorry` comes from `sorryAx` alone (no `declaration uses 'sorry'` in the
 declaration) while another declaration of the file has an error: the `sorryAx` is most likely

@@ -500,6 +500,12 @@ def scenario (eng : Engine) (a : Args) (text : String) : IO Bool := do
   ok := ok && (← step "restart")
   return ok
 
+/-- The permit of a file named on `ideil-engine`'s command line: the user asked for this file to
+be elaborated, as running `lean` on it would (`Ideil.Rt.Permit.ofInvocation`); no folder the
+editor opened is involved. -/
+def cliPermit (file : System.FilePath) : IO (Ideil.Rt.Permit .engine) :=
+  Ideil.Rt.Permit.ofInvocation .engine s!"{file}, named on the command line"
+
 /-- `--check`, `--kernel-check` and `--export`. The in-process embedded engine unless
 `--engine supervised` (then `verify`/`kernelCheck` run in the worker; `--export` needs the
 environment here and stays embedded). -/
@@ -507,10 +513,10 @@ def runKernel (a : Args) (file : System.FilePath) : IO UInt32 := do
   let text ← IO.FS.readFile file
   let t0 ← IO.monoMsNow
   let (eng, _) ← if a.engine == "supervised" && !a.exportOnly then
-      Ideil.Project.createSupervised file (goalTimeoutMs := a.timeoutMs)
+      Ideil.Project.createSupervised (← cliPermit file) file (goalTimeoutMs := a.timeoutMs)
         (skipKernelTC := a.kernelCheck) (interp := false)
     else
-      Ideil.Project.createEmbedded file (goalTimeoutMs := a.timeoutMs)
+      Ideil.Project.createEmbedded (← cliPermit file) file (goalTimeoutMs := a.timeoutMs)
         (skipKernelTC := a.kernelCheck)
   let finish (code : UInt32) : IO UInt32 := do
     eng.shutdown
@@ -633,12 +639,13 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
   -- and the embedded engine gets Lake's search path; outside one, the server runs next to the
   -- file and embedded uses the sysroot
   let (eng, info) ← if a.engine == "external" then
-      Ideil.Project.createExternal file (goalTimeoutMs := a.timeoutMs)
+      Ideil.Project.createExternal (← cliPermit file) file (goalTimeoutMs := a.timeoutMs)
     else if a.engine == "supervised" then
       -- same as embedded, in a worker; the tool's embedded engine has no `#eval` display
-      Ideil.Project.createSupervised file (goalTimeoutMs := a.timeoutMs) (interp := false)
+      Ideil.Project.createSupervised (← cliPermit file) file (goalTimeoutMs := a.timeoutMs)
+        (interp := false)
     else
-      Ideil.Project.createEmbedded file (goalTimeoutMs := a.timeoutMs)
+      Ideil.Project.createEmbedded (← cliPermit file) file (goalTimeoutMs := a.timeoutMs)
   if a.verbose then
     if let some ws := info.ws? then
       IO.eprintln s!"[project] {ws.name} at {ws.root} toolchain={ws.toolchain?.getD "-"}"
@@ -802,14 +809,14 @@ request `Worker.serve` hands to its caller; `none` for every other request. `plu
 worker's `--plugin` arguments) are loaded first, as the import of Lean's server loads them, when
 this process can host them (`Embedded.takePlugins`: the shared-runtime worker), so the
 precompiled packages' initialisers and elaborators run natively. -/
-def autoBlueprintHandler (plugins : Array System.FilePath := #[]) :
-    Protocol.Req → Option (IO Protocol.Resp)
+def autoBlueprintHandler (permit : Ideil.Rt.Permit .engine)
+    (plugins : Array System.FilePath := #[]) : Protocol.Req → Option (IO Protocol.Resp)
   | .autoBlueprint modules own out compat => some do
     let ps ← Ideil.Engine.Embedded.takePlugins plugins
     unless ps.isEmpty do
       unsafe Lean.enableInitializersExecution
       Lean.withImporting do
-        for p in ps do Lean.loadPlugin p
+        for p in ps do permit.loadPlugin p
     let req : Ideil.Project.AutoBlueprintCore.Request :=
       { modules, own, out := out.toString, compat }
     let r ← unsafe Ideil.Project.AutoBlueprintCore.extract req
@@ -912,8 +919,11 @@ def serve (args : List String) : IO UInt32 := do
   | .ok wa =>
     -- before `hello`: the parent sends the park signals only after it
     Ideil.Rt.Qos.keepWorkerClass
-    Ideil.Engine.Worker.serve wa (← IO.Process.getPID).toNat (fun c => IO.Process.exit c)
-      (extra := autoBlueprintHandler wa.plugins)
+    -- a worker's permit is its start: the supervisor that started it held the folder's permit
+    -- (`Supervised.State.gate`); the worker reads no trust store of its own
+    let permit ← Ideil.Rt.Permit.ofInvocation .engine "a worker started by its supervisor"
+    Ideil.Engine.Worker.serve permit wa (← IO.Process.getPID).toNat
+      (fun c => IO.Process.exit c) (extra := autoBlueprintHandler permit wa.plugins)
     return 0
 
 /-- `--runtime-pins`: the runtime libraries IDEiL was built against, one `<name> <bytes>

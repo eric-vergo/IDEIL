@@ -51,7 +51,8 @@ SITES = {
     "Ideil/Rt/IO.lean:readControl": "the bounded reader of small control files",
     "Ideil/Rt/IO.lean:readUser": "the bounded reader of every file the user opens",
     "Ideil/Rt/IO.lean:writeDurable": "the folder opened to flush its entries to the disk; no read",
-    "Ideil/Rt/IO.lean:spawn": "/dev/null for a child's standard input",
+    "Ideil/Rt/IO.lean:spawnUngated":
+        "/dev/null for a child's standard input; the test build's record of starts (appended)",
     "Ideil/Project/CodeSite.lean:withGenerationLock": "an append open of IDEiL's own lock file",
     "Ideil/Project/AutoBlueprintCore.lean:scriptMain":
         "the request file IDEiL wrote for its worker process, read by that process",

@@ -30,12 +30,13 @@ def gui (paths : Array String) (bar : Bool) : State :=
   { s with cols, rows }
 
 /-- The terminal at 80 × 24 on one Lean document, the status bar hidden or shown. -/
-def tui (bar : Bool) (engine : String := "supervised ✓") : State :=
+def tui (bar : Bool) (engine : String := "supervised idle") : State :=
   let d : EditorDoc := { doc := { path := "/w/A.lean" }, buf := Buffer.ofString "def a := 1\n" }
   let s : State := { docs := #[d], cols := 80, rows := 24 }
   -- the engine's report as the bridge sends it, kept with the document by the reducer
   let s := s.applyEngineUpdate
-    { engineLabel := some engine, engineRun := some .ready, kernelRun := some .inline }
+    { engineLabel := some engine, engineRun := some .ready, kernelRun := some .inline,
+      gen := some d.editGen }
   let s := { s with prefs := { s.prefs with statusBar := bar } }
   ((s.withBar none).withChrome none).ensureVisible
 
@@ -95,17 +96,29 @@ def tabStates (check : Check) : IO Unit := do
   let withLabel (l : String) (ds : Array Diag := #[]) : State :=
     -- through the reducer, which keeps the items with the active document (`EditorDoc.verdict`)
     ((base.applyEngineUpdate
-      { engineLabel := some l, engineRun := some (runOf l), kernelRun := some .inline }
+      { engineLabel := some l, engineRun := some (runOf l), kernelRun := some .inline,
+        gen := some base.docs[0]!.editGen }
       ).setDiagnostics ds)
   let st (s : State) (i : Nat := 0) : Option TabCheck := s.tabCheck? i
+  -- Lean's inline kernel alone is the weaker positive state, never `passed`
+  let isElaborated : Option TabCheck → Bool
+    | some (.elaborated _) => true
+    | _ => false
+  let isPassed : Option TabCheck → Bool
+    | some (.passed _) => true
+    | _ => false
   check "tab check: the active tab from the engine item and its diagnostics"
     (st (withLabel "engine: - (restricted)") == some .restricted &&
       st (withLabel "supervised ✗ stopped") == some .stopped &&
       st (withLabel "supervised ⟳ L4") == some (.checking none) &&
-      st (withLabel "supervised ✓" #[err, warn]) == some (.errors 1 1) &&
-      st (withLabel "supervised ✓" #[warn]) == some (.warnings 1) &&
-      st (withLabel "supervised ✓") == some .passed &&
+      st (withLabel "supervised idle" #[err, warn]) == some (.errors 1 1) &&
+      st (withLabel "supervised idle" #[warn]) == some (.warnings 1) &&
+      isElaborated (st (withLabel "supervised idle")) &&
       st (withLabel "engine: off") == none) ""
+  let accepted := (withLabel "supervised idle").applyEngineUpdate
+    { checkRun := some .accepted, gen := some base.docs[0]!.editGen }
+  check "tab check: a saved text the re-check accepted is passed, not merely elaborated"
+    (isPassed (st accepted) && !isElaborated (st accepted)) s!"{repr (st accepted)}"
   let b := base.docs[1]!
   let other := { base with docs := base.docs.set! 1 { b with diagnostics := #[err, err] } }
   check "tab check: another tab from what it kept; a Markdown file has none"
@@ -113,11 +126,11 @@ def tabStates (check : Check) : IO Unit := do
   let ro := { base with docs := base.docs.set! 1 { b with readOnly := true } }
   check "tab check: a read-only file shows its lock" (st ro 1 == some (.readOnly false)) ""
   check "tab check: shown only while the status bar is hidden"
-    ((withLabel "supervised ✓").tabCheckShown? 0 == some .passed &&
-      ({ withLabel "supervised ✓" with prefs := { base.prefs with statusBar := true } } :
+    (isElaborated ((withLabel "supervised idle").tabCheckShown? 0) &&
+      ({ withLabel "supervised idle" with prefs := { base.prefs with statusBar := true } } :
         State).tabCheckShown? 0 == none) ""
   -- the pixel tab: the count after the label in the error colour, the label too; the width kept
-  let s := withLabel "supervised ✓" #[err, err, warn]
+  let s := withLabel "supervised idle" #[err, err, warn]
   let ops := PxTabs.ops s
   let red := (s.theme.diag .error).fg
   check "tab check (GUI): the error count after the label, label and count in the error colour"
@@ -126,12 +139,12 @@ def tabStates (check : Check) : IO Unit := do
     ""
   let w (s : State) := (List.range s.docs.size).map s.pxTabW
   check "tab check (GUI): a Lean tab keeps its width as its check goes on"
-    (w (withLabel "supervised ⟳ L4") == w s && w s == w (withLabel "supervised ✓")) ""
+    (w (withLabel "supervised ⟳ L4") == w s && w s == w (withLabel "supervised idle")) ""
   -- the hover of the active tab: the state and the engine, kernel and check items
   let tip := PxTargets.tabCheckTip { s with kernelLabel := "kernel: cpp" } 0
   check "tab check (GUI): the hover says the state and what the hidden bar said"
     (tip.any fun t => (t.splitOn "2 errors, 1 warning").length > 1 &&
-      (t.splitOn "supervised ✓").length > 1 && (t.splitOn "kernel: cpp").length > 1)
+      (t.splitOn "supervised idle").length > 1 && (t.splitOn "kernel: cpp").length > 1)
     s!"{tip}"
   check "tab check (GUI): the hover is the tab's named target"
     ((PxTargets.targets s).any (·.1 == "tab.check:0")) ""

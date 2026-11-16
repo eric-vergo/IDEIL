@@ -322,8 +322,9 @@ catalogue ({env}`IDEIL_LIBRARY_CATALOGUE`), and from other tables {env}`IDEIL_OP
 {env}`IDEIL_GUI_BIN`, {env}`IDEIL_TRUST`,
 {env}`IDEIL_TOOLCHAIN`, {env}`IDEIL_GUI_NO_DIALOGS`, {env}`IDEIL_WEB_TEST_URL`,
 {env}`IDEIL_WEB_EXTERNAL`,
-{env}`IDEIL_DOCS_BASE`, {env}`IDEIL_GOALS_DELAY_MS`, {env}`IDEIL_STATUS_BAR` and
-{env}`IDEIL_KEEP_CRASH_PORTS` — are *test hooks*:
+{env}`IDEIL_DOCS_BASE`, {env}`IDEIL_GOALS_DELAY_MS`, {env}`IDEIL_STATUS_BAR`,
+{env}`IDEIL_KEEP_CRASH_PORTS`, {env}`IDEIL_TRUST_HOLE` and {env}`IDEIL_SPAWN_LOG` — are
+*test hooks*:
 only the test build honours them (`lake build ideil ideil-gui`, `scripts/bundle-app.sh --flavour
 test`), and its window and terminal titles then end with "test mode". The app as shipped (`dist/`,
 `lake build ideil-product ideil-gui-product`) ignores them, so a program that can change your
@@ -429,6 +430,14 @@ window's state matches, else fail), `probe`, `web <tab> <action>` and `quit`. Th
     test
     that makes one of them crash on purpose answers the crash itself, so no crash report is
     written and no dialog shows.
+* * {env}`IDEIL_TRUST_HOLE`
+  * Test build only: the name of one workspace-trust gate to leave open (`engine`, `lake`, `git`,
+    `blueprint`, `tex`, `image`, `symbols`). The trust suites open a deliberately hostile project
+    once per gate with that gate alone open and require their detectors to fire, so a detector
+    that could never fire is found. The app as shipped has no such switch.
+* * {env}`IDEIL_SPAWN_LOG`
+  * Test build only: a file that gets one line per program IDEiL starts (the program as started,
+    a tab, its working folder), whatever `PATH` holds: the trust suites' record of every start.
 * * {env}`IDEIL_BUILD_TRACE`
   * Set: log the processes a build cancellation stops.
 * * {env}`IDEIL_INTERP_DEBUG`

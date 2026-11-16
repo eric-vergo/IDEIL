@@ -442,7 +442,27 @@ itself name an empty file. {file}`scripts/trust-suites-check.py` (a `qa.sh` stag
 script
 starts IDEiL without going through that set-up.
 
-The decision is applied where processes start, in two places. The job interpreter,
+The decision is held by a type. A process that runs a folder's code and code loaded into a
+process of IDEiL start only through {api}`Ideil.Rt.Permit`
+({name}`Ideil.Rt.Permit.spawn`, {name}`Ideil.Rt.Permit.run`, {name}`Ideil.Rt.Permit.loadDynlib`,
+{name}`Ideil.Rt.Permit.loadPlugin`), and each takes a {name}`Ideil.Rt.Permit`: a value whose
+constructor is private to that module and that only {name}`Ideil.Rt.Permit.ask` makes, by asking
+the process's one trust decision ({name}`Ideil.Project.Trust.decide`, installed once as the
+program starts; a second installation throws). The engine's worker and server ask for a new permit
+before every start ({name Ideil.Engine.Supervised.State.gate}`Supervised.State.gate`,
+{name Ideil.Engine.External.Config.gate}`External.Config.gate`); the built-in engine, Lake's
+lookups and builds, git ({api}`Ideil.Project.Git`), the site generator and the extraction take
+theirs as an argument. A start site whose trust check was removed has no permit to pass and does
+not compile. What runs none of a folder's code (IDEiL's own tools by full path, the user's shell)
+uses the ungated primitives ({name}`Ideil.Rt.IO.spawnUngated`, {name}`Ideil.Rt.IO.runUngated`),
+whose every use {file}`scripts/spawn-check.py` holds to a named declaration; the same script lists
+Lean's own process starts, raw code loading, the engine program's own permit
+({name}`Ideil.Rt.Permit.ofInvocation`: a worker started by a supervisor that held the permit, a
+file named on `ideil-engine`'s command line), and every mention of a start or load function in
+the C layer. Its `--selftest` plants what the listing catches and `--plants` what the compiler
+refuses.
+
+The decision is asked where processes start, in two places. The job interpreter,
 {name}`Ideil.UI.runJob`, checks every job whose effect runs the folder's code before it starts and
 answers a refused one at once ({name}`Ideil.UI.AppJob.refusedAnswer`). The engine bridge's start
 path checks before an engine exists: {name}`Ideil.UI.EngineBridge.createEngine` throws
@@ -478,7 +498,10 @@ when it
 starts ({name}`Ideil.UI.termTrusted`: the folder and its Lake workspace): trusted, its `PATH` is the
 app's without IDEiL's own
 toolchain directory ({name}`Ideil.UI.trustedPath`), so elan's shims lead; restricted, it is the
-app's `PATH` unchanged. Nothing is run or read in the folder for it.
+app's `PATH` unchanged, and the shell starts in the user's home folder with a line above its
+prompt that says why and gives the `cd` ({name}`Ideil.UI.termStart`): a prompt that shows the git
+branch runs git with the repository's settings in the folder it starts in. Nothing is run or
+read in the folder for it.
 While a subject is restricted a banner row sits under the title bar
 ({name Ideil.UI.Layout.banner}`Layout.banner`; in pixels
 {api}`Ideil.UI.PxTrust`, VS Code's 26 point banner part), with *Trust…* and a close button. The

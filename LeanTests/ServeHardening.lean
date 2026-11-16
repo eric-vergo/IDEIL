@@ -134,7 +134,7 @@ private def modelChecks (check : Check) : IO Unit := do
 
 /-- `curl` with a status code only (`-o /dev/null -w %{http_code}`), extra headers first. -/
 def status (url : String) (extra : Array String := #[]) : IO String := do
-  let c ← Ideil.Rt.IO.spawn
+  let c ← Ideil.Rt.IO.spawnUngated
     { cmd := "/usr/bin/curl", args := #["-s", "--path-as-is", "--max-time", "5", "-o",
         "/dev/null", "-w", "%{http_code}"] ++ extra ++ #[url], stderr := .null }
   let out ← match c.stdout? with | some f => f.readToEnd | none => pure .empty
@@ -202,7 +202,7 @@ private def serverChecks (check : Check) : IO Unit := withTempDir fun t => do
 
 /-- `n` idle connections to `port` (`nc` with its input held open: it sends nothing). -/
 def idleConns (port n : Nat) : IO (Array Ideil.Rt.IO.Child) :=
-  (Array.range n).mapM fun _ => Ideil.Rt.IO.spawn
+  (Array.range n).mapM fun _ => Ideil.Rt.IO.spawnUngated
     { cmd := "/usr/bin/nc", args := #["127.0.0.1", toString port], stdin := .piped,
       stdout := .null, stderr := .null }
 
@@ -264,7 +264,7 @@ private def capChecks (check : Check) : IO Unit := withTempDir fun t => do
 and how long it took (ms). -/
 def rawAnswer (port : Nat) (req : ByteArray) : IO (String × Nat) := do
   let t0 ← Ideil.Rt.IO.monoMs
-  let c ← Ideil.Rt.IO.spawn
+  let c ← Ideil.Rt.IO.spawnUngated
     { cmd := "/usr/bin/nc", args := #["127.0.0.1", toString port], stdin := .piped,
       stderr := .null }
   if let some i := c.stdin? then
@@ -307,7 +307,7 @@ private def headChecks (check : Check) : IO Unit := withTempDir fun t => do
       s!"GET /{tok}/ HTTP/1.1\r\nHost: 127.0.0.1:{srv.port}\r\n\r\n".toUTF8
     check "B11 serve: a good head is still answered" (l3.startsWith "HTTP/1.1 200") l3
     -- nosniff on every kind of answer
-    let hdr ← Ideil.Rt.IO.spawn
+    let hdr ← Ideil.Rt.IO.spawnUngated
       { cmd := "/usr/bin/curl", args := #["-s", "-D", "-", "-o", "/dev/null", "--max-time", "5",
           srv.url], stderr := .null }
     let hs ← match hdr.stdout? with | some f => f.readToEnd | none => pure .empty
@@ -322,7 +322,7 @@ private def headChecks (check : Check) : IO Unit := withTempDir fun t => do
     -- a client that sends a byte every 100 ms: dropped at the whole head's deadline (300 ms),
     -- which a timeout per read would never reach
     let srv2 ← listen site (deadline := 300)
-    let c ← Ideil.Rt.IO.spawn
+    let c ← Ideil.Rt.IO.spawnUngated
       { cmd := "/usr/bin/nc", args := #["127.0.0.1", toString srv2.port], stdin := .piped,
         stdout := .null, stderr := .null }
     let stopTrickle ← IO.mkRef false

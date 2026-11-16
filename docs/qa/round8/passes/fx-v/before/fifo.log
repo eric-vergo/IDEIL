@@ -1,0 +1,50 @@
+=== toolchain-fifo: answers; FIFOs opened: none; 3.8s
+ Restricted mode: Lean, Lake, Git and the blueprint site are off for proj                                   Trust…   ×  
+   1  theorem c : 1 = 1 := rfl                                                                                          
+                                                                                                            F1 commands 
+IDEiL  /tmp/r8-fxv-fifo-5xfz0his/proj/sub/K.lean  Ln 1, Col 1  | engine: - (restricted) | kernel: - | check: -          
+=== lakefile-lean-fifo: answers; FIFOs opened: none; 3.8s
+ Restricted mode: Lean, Lake, Git and the blueprint site are off for proj                                   Trust…   ×  
+   1  theorem c : 1 = 1 := rfl                                                                                          
+                                                                                                            F1 commands 
+IDEiL  /tmp/r8-fxv-fifo-1gxo_07u/proj/sub/K.lean  Ln 1, Col 1  | engine: - (restricted) | kernel: - | check: -          
+=== lakefile-toml-fifo: answers; FIFOs opened: none; 3.8s
+ Restricted mode: Lean, Lake, Git and the blueprint site are off for proj                                   Trust…   ×  
+   1  theorem c : 1 = 1 := rfl                                                                                          
+                                                                                                            F1 commands 
+IDEiL  /tmp/r8-fxv-fifo-zwak8b7t/proj/sub/K.lean  Ln 1, Col 1  | engine: - (restricted) | kernel: - | check: -          
+=== manifest-fifo: answers; FIFOs opened: none; 3.7s
+ Restricted mode: Lean, Lake, Git and the blueprint site are off for sub2                                   Trust…   ×  
+   1  theorem c : 1 = 1 := rfl                                                                                          
+                                                                                                            F1 commands 
+IDEiL  /tmp/r8-fxv-fifo-9mum17sc/proj/sub2/K.lean  Ln 1, Col 1  | engine: - (restricted) | kernel: - | check: -         
+=== toolchain-devzero: answers; FIFOs opened: none; 3.8s
+ Restricted mode: Lean, Lake, Git and the blueprint site are off for proj                                   Trust…   ×  
+   1  theorem c : 1 = 1 := rfl                                                                                          
+                                                                                                            F1 commands 
+IDEiL  /tmp/r8-fxv-fifo-b_zfijbm/proj/sub/K.lean  Ln 1, Col 1  | engine: - (restricted) | kernel: - | check: -          
+=== lakefile-devzero: answers; FIFOs opened: none; 3.8s
+ Restricted mode: Lean, Lake, Git and the blueprint site are off for proj                                   Trust…   ×  
+   1  theorem c : 1 = 1 := rfl                                                                                          
+                                                                                                            F1 commands 
+IDEiL  /tmp/r8-fxv-fifo-rusuzk93/proj/sub/K.lean  Ln 1, Col 1  | engine: - (restricted) | kernel: - | check: -          
+=== git-fifo: answers; FIFOs opened: none; 3.8s
+ Restricted mode: Lean, Lake, Git and the blueprint site are off for proj                                   Trust…   ×  
+   1  theorem c : 1 = 1 := rfl                                                                                          
+                                                                                                            F1 commands 
+IDEiL  /tmp/r8-fxv-fifo-nx3ihs2u/proj/sub/K.lean  Ln 1, Col 1  | engine: - (restricted) | kernel: - | check: -          
+=== git-file: answers; FIFOs opened: none; 3.8s
+ Restricted mode: Lean, Lake, Git and the blueprint site are off for proj                                   Trust…   ×  
+   1  theorem c : 1 = 1 := rfl                                                                                          
+                                                                                                            F1 commands 
+IDEiL  /tmp/r8-fxv-fifo-n4jcz1i6/proj/sub/K.lean  Ln 1, Col 1  | engine: - (restricted) | kernel: - | check: -          
+=== gitignore-fifo: answers; FIFOs opened: none; 3.8s
+ Restricted mode: Lean, Lake, Git and the blueprint site are off for proj                                   Trust…   ×  
+   1  theorem c : 1 = 1 := rfl                                                                                          
+                                                                                                            F1 commands 
+IDEiL  /tmp/r8-fxv-fifo-iz3hfxu7/proj/sub/K.lean  Ln 1, Col 1  | engine: - (restricted) | kernel: - | check: -          
+=== sub-toolchain-fifo: answers; FIFOs opened: none; 3.8s
+ Restricted mode: Lean, Lake, Git and the blueprint site are off for proj                                   Trust…   ×  
+   1  theorem c : 1 = 1 := rfl                                                                                          
+                                                                                                            F1 commands 
+IDEiL  /tmp/r8-fxv-fifo-rqi1r4ji/proj/sub/K.lean  Ln 1, Col 1  | engine: - (restricted) | kernel: - | check: -          

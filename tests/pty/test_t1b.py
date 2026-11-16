@@ -97,7 +97,7 @@ class T1bCheckerTest(unittest.TestCase):
         """IDEIL_CHECKER=off shows `check: off` in the status bar."""
         a = App(OK, 120, 30, env={"IDEIL_ENGINE": "embedded", "IDEIL_CHECKER": "off"})
         try:
-            a.wait_for(r"embedded ✓", timeout=60)
+            a.wait_for(r"embedded idle", timeout=60)
             a.wait_for(r"check: off", timeout=30)
         finally:
             a.close()

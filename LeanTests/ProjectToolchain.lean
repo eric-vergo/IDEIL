@@ -41,7 +41,7 @@ def has (s t : String) : Bool := (s.splitOn t).length > 1
 
 /-- Run `cmd args` (a system tool: `mkfifo`, `ln`), ignoring its output. -/
 def sh (cmd : String) (args : Array String) : IO Unit :=
-  discard <| Ideil.Rt.IO.run { cmd, args } (some 10000)
+  discard <| Ideil.Rt.IO.runUngated { cmd, args } (some 10000)
 
 /-- `act`'s result and how long it took, in milliseconds. -/
 def timed {α : Type} (act : IO α) : IO (α × Nat) := do
@@ -236,7 +236,7 @@ def realPath (check : Check) : IO Unit := do
 /-- The value `var` has in the environment a child gets with the overrides `env` (`/usr/bin/env`
 run with them); `none` when it is unset there. -/
 def childSees (env : Array (String × Option String)) (var : String) : IO (Option String) := do
-  let some o ← Ideil.Rt.IO.run { cmd := "/usr/bin/env", env } (some 10000) | return none
+  let some o ← Ideil.Rt.IO.runUngated { cmd := "/usr/bin/env", env } (some 10000) | return none
   return (o.stdout.splitOn "\n").findSome? fun l => (l.dropPrefix? s!"{var}=").map (·.toString)
 
 /-- Working directories, environments, `lakeFor`, IDEiL's `lean`, the warning. -/

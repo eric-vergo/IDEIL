@@ -1,0 +1,8 @@
+Build completed successfully (1036 jobs).
+t1b: hostile detector engine fired (lookup: marker lakefile, started lake; worker: started ideil-engine-rt, marker engine)
+t1b: hostile detector lake fired (build: marker lakefile, started lake, no engine)
+t1b: hostile detector git fired (git: 20 calls through the shim, started git)
+t1b: hostile detector image fired (image: the FIFO manifest opened )
+t1b: hostile detector symbols fired (symbols: read outside/lib/Far.ilean outside/pkg/.lake/build/lib/lean/Evil.ilean )
+t1b: PASS (flow:expects/seconds tr_hostile_restricted:20/28s tr_hostile_restore:7/8s tr_hostile_trusted:5/11s hostile:restricted-clean,restore-clean,trusted-ran(engine lakefile post_update run_cmd ) hostile-detectors:engine,lake,git,image,symbols)
+exit 0

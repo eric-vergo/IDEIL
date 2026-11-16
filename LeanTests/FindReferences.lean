@@ -242,7 +242,9 @@ only the finished prefix then (nothing at the asked position), the two ranges on
 def slowEngine (busy : IO.Ref Bool) (asked : IO.Ref Nat) : Ideil.Engine.Engine :=
   { openDoc := fun _ _ => pure (), update := fun _ _ => pure (),
     status := do
-      return { busy := ← busy.get, label := "embedded", progressLine := none, lastError := none },
+      let b ← busy.get
+      return { busy := b, label := "embedded", progressLine := none, lastError := none,
+               finished := if b then none else some 0 },
     diagnostics := pure #[], goalsAt := fun _ => pure none, waitIdle := fun _ => pure true,
     restart := pure (), shutdown := pure (),
     referencesAt := fun _ => do

@@ -5,7 +5,7 @@ env IDEIL_ENGINE=embedded
 timeout 60
 copy $FIXTURES/type_error.lean $TMP/t.lean
 open $TMP/t.lean
-expect_row -1 embedded ✓
+expect_row -1 embedded idle
 expect_row 0 ^.  1 E
 expect_row 2 ^.  3 E
 key F10

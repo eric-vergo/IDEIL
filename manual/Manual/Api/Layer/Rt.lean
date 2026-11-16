@@ -11,6 +11,7 @@ import Manual.Api.Ideil.Rt.Interp.Eval
 import Manual.Api.Ideil.Rt.Interp.Prim
 import Manual.Api.Ideil.Rt.Interp.Value
 import Manual.Api.Ideil.Rt.Net
+import Manual.Api.Ideil.Rt.Permit
 import Manual.Api.Ideil.Rt.Proc
 import Manual.Api.Ideil.Rt.Pty
 import Manual.Api.Ideil.Rt.Qos
@@ -47,6 +48,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.Rt.Interp.Value"}[`Ideil.Rt.Interp.Value`] — `Ideil.Rt.Interp.Value`: run-time
   values of the IR interpreter
 * {ref "api-Ideil.Rt.Net"}[`Ideil.Rt.Net`] — `Ideil.Rt.Net`: loopback TCP listen / accept
+* {ref "api-Ideil.Rt.Permit"}[`Ideil.Rt.Permit`] — Permits: the proof that workspace trust allowed a
+  start
 * {ref "api-Ideil.Rt.Proc"}[`Ideil.Rt.Proc`] — Process sampling
 * {ref "api-Ideil.Rt.Pty"}[`Ideil.Rt.Pty`] — `Ideil.Rt.Pty`: pseudo-terminals and `poll(2)`
 * {ref "api-Ideil.Rt.Qos"}[`Ideil.Rt.Qos`] — Scheduling classes of IDEiL's threads and processes
@@ -70,6 +73,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.Rt.Interp.Value}
 
 {include 1 Manual.Api.Ideil.Rt.Net}
+
+{include 1 Manual.Api.Ideil.Rt.Permit}
 
 {include 1 Manual.Api.Ideil.Rt.Proc}
 

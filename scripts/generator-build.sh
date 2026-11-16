@@ -117,9 +117,22 @@ slim_slides() {
   local d="$gen/.lake/packages/verso-slides" f pats=('/*')
   [ -d "$d/.git" ] || [ -f "$d/.git" ] || return 0
   for f in $slide_fonts; do pats+=("!/vendor/reveal.js/dist/theme/fonts/$f/"); done
+  # an APFS clone has fresh file times, so git sees every file as possibly changed and refuses to drop
+  # one: refresh the index first (its status is of no interest)
+  git -C "$d" update-index --refresh >/dev/null 2>&1 || true
+  local before after
+  before="$(git -C "$d" sparse-checkout list 2>/dev/null | cksum)"
   GIT_NO_LAZY_FETCH=1 git -C "$d" sparse-checkout set --no-cone "${pats[@]}" >/dev/null 2>&1 || {
     echo "generator-build: FAIL (could not leave the slide fonts out of $d)" >&2; return 1; }
+  after="$(git -C "$d" sparse-checkout list 2>/dev/null | cksum)"
+  # a build made before the fonts were dropped holds them: forget it when the sparse set changed
+  [ "$before" = "$after" ] || rm -rf "$d/.lake/build"
   for f in $slide_fonts; do mkdir -p "$d/vendor/reveal.js/dist/theme/fonts/$f"; done
+  # self-check: none of the left-out fonts' files is in the folder
+  for f in $slide_fonts; do
+    if [ -n "$(find "$d/vendor/reveal.js/dist/theme/fonts/$f" -type f 2>/dev/null | head -1)" ]; then
+      echo "generator-build: FAIL (slide font $f still in $d)" >&2; return 1; fi
+  done
   echo "   verso-slides: theme fonts left out ($slide_fonts)"
 }
 

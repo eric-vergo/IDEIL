@@ -661,6 +661,16 @@ Edit / header change / restart sequence, printing engine-independent lines.
 {apiSource "EngineMain.lean" 506}
 
 ```apiMarkdown
+**`cliPermit`** (def)
+
+The permit of a file named on `ideil-engine`'s command line: the user asked for this file to
+be elaborated, as running `lean` on it would (`Ideil.Rt.Permit.ofInvocation`); no folder the
+editor opened is involved.
+```
+
+{apiSource "EngineMain.lean" 512}
+
+```apiMarkdown
 **`runKernel`** (def)
 
 `--check`, `--kernel-check` and `--export`. The in-process embedded engine unless
@@ -668,7 +678,7 @@ Edit / header change / restart sequence, printing engine-independent lines.
 environment here and stays embedded).
 ```
 
-{apiSource "EngineMain.lean" 545}
+{apiSource "EngineMain.lean" 551}
 
 ```apiMarkdown
 **`rssMb?`** (def)
@@ -676,7 +686,7 @@ environment here and stays embedded).
 RSS of `pid` in MB (`ps -o rss=`); `none` when `ps` fails or the process is gone.
 ```
 
-{apiSource "EngineMain.lean" 549}
+{apiSource "EngineMain.lean" 555}
 
 ```apiMarkdown
 **`labelPid?`** (def)
@@ -684,7 +694,7 @@ RSS of `pid` in MB (`ps -o rss=`); `none` when `ps` fails or the process is gone
 The worker pid in a supervised label (`supervised (pid 123) rss=80M`).
 ```
 
-{apiSource "EngineMain.lean" 555}
+{apiSource "EngineMain.lean" 561}
 
 ```apiMarkdown
 **`toggleImport`** (def)
@@ -692,7 +702,7 @@ The worker pid in a supervised label (`supervised (pid 123) rss=80M`).
 `text` with its first `import` line commented out (`-- `), or restored when it already is.
 ```
 
-{apiSource "EngineMain.lean" 564}
+{apiSource "EngineMain.lean" 570}
 
 ```apiMarkdown
 **`watch`** (def)
@@ -700,7 +710,7 @@ The worker pid in a supervised label (`supervised (pid 123) rss=80M`).
 `--watch N FILE [--then FILE2]`, the watchdog test of `tests/engine/run.sh`.
 ```
 
-{apiSource "EngineMain.lean" 600}
+{apiSource "EngineMain.lean" 606}
 
 ```apiMarkdown
 **`headerCycles`** (def)
@@ -710,7 +720,7 @@ change imports again; the supervised engine does it in a new worker, so the pare
 stays flat. Exit 2 when a cycle does not reach idle.
 ```
 
-{apiSource "EngineMain.lean" 619}
+{apiSource "EngineMain.lean" 625}
 
 ```apiMarkdown
 **`run`** (def)
@@ -718,7 +728,7 @@ stays flat. Exit 2 when a cycle does not reach idle.
 Runs the query `a` against `file` and prints the answer; the exit code.
 ```
 
-{apiSource "EngineMain.lean" 805}
+{apiSource "EngineMain.lean" 812}
 
 ```apiMarkdown
 **`autoBlueprintHandler`** (def)
@@ -730,7 +740,7 @@ this process can host them (`Embedded.takePlugins`: the shared-runtime worker), 
 precompiled packages' initialisers and elaborators run natively.
 ```
 
-{apiSource "EngineMain.lean" 821}
+{apiSource "EngineMain.lean" 828}
 
 ```apiMarkdown
 **`autoBlueprint`** (def)
@@ -738,7 +748,7 @@ precompiled packages' initialisers and elaborators run natively.
 `--auto-blueprint DIR [--force] [--compat] [--dump FILE]` (see the module docstring).
 ```
 
-{apiSource "EngineMain.lean" 868}
+{apiSource "EngineMain.lean" 875}
 
 ```apiMarkdown
 **`codeSite`** (def)
@@ -750,7 +760,7 @@ project runs, a line on standard error says for whom it waits. Exit 0 when the s
 generated, 3 when workspace trust refused it, 2 otherwise.
 ```
 
-{apiSource "EngineMain.lean" 888}
+{apiSource "EngineMain.lean" 895}
 
 ```apiMarkdown
 **`createBlueprint`** (def)
@@ -760,7 +770,7 @@ site (`Ideil.Project.Scaffold.create`); see the module docstring for the output 
 Workspace trust is checked first, as for the command.
 ```
 
-{apiSource "EngineMain.lean" 907}
+{apiSource "EngineMain.lean" 914}
 
 ```apiMarkdown
 **`serve`** (def)
@@ -770,7 +780,7 @@ the process (exit 0 on `shutdown`/EOF, 3 for `IDEIL_FAULT=worker-exit-on-goals`)
 at user-initiated's priority, or utility's once the parent parks it (`Ideil.Rt.Qos`).
 ```
 
-{apiSource "EngineMain.lean" 921}
+{apiSource "EngineMain.lean" 931}
 
 ```apiMarkdown
 **`runtimePins`** (def)
@@ -779,7 +789,7 @@ at user-initiated's priority, or utility's once the parent parks it (`Ideil.Rt.Q
 <sha256>` line each (`SharedRuntime.buildPins`).
 ```
 
-{apiSource "EngineMain.lean" 929}
+{apiSource "EngineMain.lean" 939}
 
 ```apiMarkdown
 **`runtimeCheck`** (def)
@@ -790,7 +800,7 @@ it (the second answered from the kept verdict): `verdict=<ok|missing|mismatch> h
 ms=<elapsed>` per check, then the reason. Exit 0 when the libraries match, 1 otherwise.
 ```
 
-{apiSource "EngineMain.lean" 945}
+{apiSource "EngineMain.lean" 955}
 
 ```apiMarkdown
 **`main`** (def)

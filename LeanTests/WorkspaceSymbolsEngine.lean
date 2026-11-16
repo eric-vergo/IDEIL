@@ -6,6 +6,7 @@ import Ideil.Project.WorkspaceSymbols
 import Ideil.Project.Engines
 import Ideil.Engine.External.Nav
 import LeanTests.Support.Check
+import LeanTests.Support.Permits
 import LeanTests.R6B3Client
 import Ideil.UI.FuzzyScore
 
@@ -102,8 +103,10 @@ def withFake (mode : String) (body : Engine → System.FilePath → System.FileP
     let log := dir / "lsp.log"
     let a := dir / "A.lean"
     IO.FS.writeFile a "def a := 1\n"
-    let st ← External.start { cwd := some dir, serverArgs := #[mode, log.toString],
-                              goalTimeoutMs := 2000, leanCmd := fake, toolchain := "v4.0.0" }
+    let st ← External.start
+      { gate := LeanTests.Support.permit .engine,
+        cwd := some dir, serverArgs := #[mode, log.toString],
+        goalTimeoutMs := 2000, leanCmd := fake, toolchain := "v4.0.0" }
     let eng := External.Nav.extend st (External.engineOf st)
     eng.openDoc a "def a := 1\n"
     try body eng a log finally eng.shutdown
@@ -136,7 +139,7 @@ def run (check : Check) : IO Unit := do
   -- the engines without an index of their own leave the search to the `.ilean` files
   let none? ← ({ openDoc := fun _ _ => pure (), update := fun _ _ => pure (),
                  status := return { busy := false, label := "", progressLine := none,
-                                    lastError := none },
+                                    lastError := none, finished := some 0 },
                  diagnostics := pure #[], goalsAt := fun _ => pure none,
                  waitIdle := fun _ => pure true, restart := pure (), shutdown := pure () } :
                 Engine).workspaceSymbols "foo"
@@ -185,7 +188,8 @@ def serverProbe (args : List String) : IO UInt32 := do
   let [file, query, name, file2] := args
     | IO.eprintln "workspace-symbols-server: FILE QUERY NAME FILE2"; return 2
   let file : System.FilePath := file
-  let (eng, info) ← Ideil.Project.createExternal file (goalTimeoutMs := 20000)
+  let (eng, info) ← Ideil.Project.createExternal (← LeanTests.Support.permit .engine)
+    file (goalTimeoutMs := 20000)
   IO.println s!"route {(info.route?.map (·.name)).getD "none"}"
   eng.openDoc file (← IO.FS.readFile file)
   let idle ← eng.waitIdle 300000

@@ -50,7 +50,7 @@ def available : IO Bool := do
   if v == some "force" then return true
   if ((← getEnv "SSH_CONNECTION").getD "") != "" then return false
   let out ← try
-      let c ← spawn { cmd := "/bin/launchctl", args := #["managername"], stderr := .null }
+      let c ← spawnUngated { cmd := "/bin/launchctl", args := #["managername"], stderr := .null }
       let b ← match c.stdout? with | some f => f.readToEnd | none => pure .empty
       if let some f := c.stdout? then f.close
       discard <| c.wait
@@ -67,8 +67,8 @@ def launch (url : String) : IO Bool := do
   let some bin ← binary? | return false
   if let some (c, _) ← current.get then c.kill 15
   try
-    let c ← spawn { cmd := bin.toString, args := #["--viewer", "-"], stdin := .piped,
-                    stderr := .null, env := #[("IDEIL_GUI_STDERR", none)] }
+    let c ← spawnUngated { cmd := bin.toString, args := #["--viewer", "-"], stdin := .piped,
+                           stderr := .null, env := #[("IDEIL_GUI_STDERR", none)] }
     if let some i := c.stdin? then
       i.writeAll (url ++ "\n").toUTF8
       i.close

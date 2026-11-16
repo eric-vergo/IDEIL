@@ -9,6 +9,7 @@ import LeanTests.LakeReuse
 import LeanTests.NotBuiltImports
 import LeanTests.Support.Check
 import LeanTests.Support.TempDir
+import LeanTests.Support.Permits
 
 /-!
 # What Lake's file setup gives the engines
@@ -40,7 +41,7 @@ open Ideil.Project
 
 /-- The diagnostics of `file` from a supervised engine created as the editor creates it. -/
 def diagsOf (file : System.FilePath) : IO (Array Ideil.Engine.Diagnostic) := do
-  let (eng, _) ← createSupervised file (interp := false)
+  let (eng, _) ← createSupervised (← LeanTests.Support.permit .engine) file (interp := false)
   try
     eng.openDoc file (← IO.FS.readFile file)
     discard <| eng.waitIdle 120000
@@ -165,7 +166,8 @@ def plugins (check : Check) : IO Unit := do
       -- the built-in engine, whatever `workerCommand` would choose
       let static : Ideil.Engine.SharedRuntime.WorkerCmd :=
         { exe := ← Ideil.Engine.Supervised.findWorker }
-      let (eng, info) ← createSupervised (root / "A.lean") (interp := false) (worker? := static)
+      let (eng, info) ← createSupervised (← LeanTests.Support.permit .engine)
+        (root / "A.lean") (interp := false) (worker? := static)
       try
         eng.openDoc (root / "A.lean") (← IO.FS.readFile (root / "A.lean"))
         let idle ← eng.waitIdle 120000
@@ -196,9 +198,9 @@ case \"$1 $2\" in
   *) echo '\{\"importArts\": \{}, \"dynlibs\": []}' ;;
 esac
 "
-  discard <| Ideil.Rt.IO.run { cmd := "chmod", args := #["+x", lake.toString] }
+  discard <| Ideil.Rt.IO.runUngated { cmd := "chmod", args := #["+x", lake.toString] }
   withLake lake do
-    discard <| computeFull (wsAt root) (root / "A.lean")
+    discard <| computeFull (← LeanTests.Support.permit .engine) (wsAt root) (root / "A.lean")
   let ls := ((← IO.FS.readFile log).splitOn "\n").filter (!·.isEmpty)
   check s!"EN7 lookup: setup-file and lake env run with {want} threads"
     (ls.length == 2 && ls.all (·.endsWith s!"threads={want}")) s!"{ls}"

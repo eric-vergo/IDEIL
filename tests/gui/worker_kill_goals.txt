@@ -3,7 +3,7 @@
 # at 10:3 are shown the flow writes `probe goals`; the runner then kills the server's `lean --worker`. At a new
 # position the infoview shows that position's goals (the worker is started again), never the old position's.
 resize 140 36
-expect 180000 engine ~ external ✓
+expect 180000 engine ~ external idle
 key C-g
 type 10:3
 key Enter

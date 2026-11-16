@@ -131,7 +131,7 @@ class FR4Test(unittest.TestCase):
         """
         a = self.open([lean, md], engine=None, extra={"IDEIL_DEBOUNCE_MS": "0"})
         status = lambda: a.text().split("\n")[-1]
-        a.wait_until(lambda x: "supervised ✓" in status(), "engine idle", timeout)
+        a.wait_until(lambda x: "supervised idle" in status(), "engine idle", timeout)
         workers = lambda: sorted(a.engine_workers())
         first = workers()
         self.assertEqual(len(first), 1, first)
@@ -142,7 +142,7 @@ class FR4Test(unittest.TestCase):
             time.sleep(1.0)
             seen |= set(workers())
             a.proc.send(CTRL_PGUP.encode())
-            a.wait_until(lambda x: "supervised ✓" in status(), "engine idle again", timeout)
+            a.wait_until(lambda x: "supervised idle" in status(), "engine idle again", timeout)
             t0 = time.time()
             while time.time() - t0 < 3:
                 seen |= set(workers())

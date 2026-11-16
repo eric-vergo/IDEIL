@@ -51,7 +51,8 @@ def textEngine (log : IO.Ref (Array String)) (held : IO.Ref String) (tag : Strin
     Engine where
   openDoc _ t := do log.modify (·.push s!"{tag}openDoc"); held.set t
   update v _ := do log.modify (·.push s!"{tag}update v{v}")
-  status := pure { busy := false, progressLine := none, lastError := none, label := "" }
+  status := pure { busy := false, progressLine := none, lastError := none, label := "",
+                   finished := some 0 }
   diagnostics := do
     return if ((← held.get).splitOn "1 = 2").length > 1 then #[oneError] else #[]
   goalsAt _ := pure none
@@ -143,7 +144,7 @@ def shownIsBuffer (s : State) (held : IO.Ref String) (seen : IO.Ref Shown) :
   let text := EngineBridge.stateText s
   let v ← seen.get
   let want := if (text.splitOn "1 = 2").length > 1 then 1 else 0
-  let ok := (← held.get) == text && v.diags == some want && v.label.startsWith "supervised ✓"
+  let ok := (← held.get) == text && v.diags == some want && v.label.startsWith "supervised idle"
   return (ok, s!"buffer {repr text}, engine {repr (← held.get)}, diags {v.diags}, {v.label}")
 
 /-- The four returns of the module docstring, part 1. -/
@@ -236,7 +237,8 @@ def pidIn (label : String) : Option Nat :=
 
 /-- Whether process `pid` is alive. -/
 def alive (pid : Nat) : IO Bool := do
-  let some o ← Ideil.Rt.IO.run { cmd := "/bin/ps", args := #["-o", "pid=", "-p", toString pid] }
+  let some o ← Ideil.Rt.IO.runUngated
+    { cmd := "/bin/ps", args := #["-o", "pid=", "-p", toString pid] }
     | return false
   return !o.stdout.trimAscii.isEmpty
 
@@ -273,7 +275,7 @@ def stableKey (check : Check) : IO Unit := do
   let seen ← IO.mkRef ({} : Shown)
   let pids ← IO.mkRef (#[] : Array Nat)
   let finished (n : Nat) (v : Shown) : Bool :=
-    v.label.startsWith "supervised ✓" && v.diags == some n && (pidIn v.label).isSome
+    v.label.startsWith "supervised idle" && v.diags == some n && (pidIn v.label).isSome
   try
     hk.onOpen sA
     let ok ← pollUntil hk sA seen (finished 1)
@@ -411,7 +413,7 @@ def revoke (check : Check) : IO Unit := withTempDir fun tmp => do
       br.sh.pool.modify fun p =>
         (p.insert { key, engine := textEngine log held s!"{tag} ", state := st }).1
     -- a running build of one of the workspaces
-    let child ← Ideil.Rt.IO.spawn { cmd := "/bin/sleep", args := #["30"], stdin := .null }
+    let child ← Ideil.Rt.IO.spawnUngated { cmd := "/bin/sleep", args := #["30"], stdin := .null }
     let waiter ← IO.asTask (prio := .dedicated) child.wait
     let run : Ideil.Project.Run :=
       { root := dir / "p", lines := ← IO.mkRef #[], exitCode := ← IO.mkRef none, startMs := 0,

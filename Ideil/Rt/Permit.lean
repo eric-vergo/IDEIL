@@ -1,0 +1,121 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Lean.LoadDynlib
+import Ideil.Rt.IO
+
+/-!
+# Permits: the proof that workspace trust allowed a start
+
+macOS gives Lean no sandbox, so a folder the user did not write is hostile code: in restricted mode
+IDEiL starts nothing the folder chooses and loads none of its code. That rule is held by a type.
+A process that runs a folder's code (the engine's worker, `lean --server`, Lake, git with the
+folder's configuration, the site generator, the extraction worker) and code loaded into a process
+of IDEiL (a project's precompiled library, its plugins) start only through the functions of this
+module (`Permit.spawn`, `Permit.run`, `Permit.loadDynlib`, `Permit.loadPlugin`),
+and each takes a `Permit`: a value whose constructor is private to this module and that only
+`Permit.ask` makes, by asking the one trust decision of the process
+(`Permit.installTrustDecision`, called once by `Ideil.Project.Trust`), apart from the engine
+program's own invocation (`Permit.ofInvocation`). A start site whose trust check was removed has
+no `Permit` to pass and does not compile.
+
+## Main definitions
+
+* `Permit.For`: what a permit is for (the effects that run a folder's code).
+* `Permit e`: the proof that the trust decision allowed `e` for a subject.
+* `Permit.installTrustDecision`, `Permit.ask`: the one decision, and the way to a permit.
+* `Permit.ofInvocation`: the engine program's permit (a worker, the command line).
+* `Permit.spawn`, `Permit.run`, `Permit.loadDynlib`, `Permit.loadPlugin`: the gated starts.
+
+## Implementation notes
+
+The ungated primitives stay for what runs none of a folder's code (IDEiL's own tools by full
+path, the user's shell): `Ideil.Rt.IO.spawnUngated`, `runUngated` and `Ideil.Rt.Pty.spawnUngated`.
+Their names are their own, so `scripts/spawn-check.py` finds every use, also behind an `open`, and
+holds each to its named declaration; the same script lists the uses of `installTrustDecision` and
+`ofInvocation`, of raw `IO.Process` starts and of raw code loading.
+
+A permit is not consumed and carries no time: a start site asks for a new one before every start
+(`Supervised.State.gate`), so a folder whose trust was taken back gets none.
+-/
+
+namespace Ideil.Rt
+
+/-- What a `Permit` is for: the effects that run a folder's code. -/
+inductive Permit.For where
+  /-- An elaboration: Lake's lookup of the file, the worker or server that elaborates it, and
+  the project's native code loaded for it. -/
+  | engine
+  /-- `lake build` and the other Lake commands that elaborate the folder's lakefile. -/
+  | lake
+  /-- `git` with the folder's own configuration. -/
+  | git
+  /-- The blueprint and site generators and the extraction that reads a build. -/
+  | blueprint
+deriving Repr, BEq, DecidableEq, Inhabited
+
+/-- The proof that the process's trust decision allowed `e` for `subject`. Only `Permit.ask`
+makes one: the constructor is private to this module. -/
+structure Permit (e : Permit.For) where
+  private mk ::
+  /-- The folder or file the decision was about, as the decision names it. -/
+  subject : String
+
+namespace Permit
+
+/-- A trust decision: for an effect and the path it would run for, the subject it allows, or the
+refusal to show. -/
+abbrev Decider := Permit.For → System.FilePath → IO (Except String String)
+
+/-- The process's trust decision (`none` until `installTrustDecision`). -/
+private initialize decider : IO.Ref (Option Decider) ← IO.mkRef none
+
+/-- The refusal when no trust decision is installed: nothing of any folder runs. -/
+def notInstalled : String :=
+  "no workspace-trust decision is installed in this process: nothing of a folder runs"
+
+/-- Installs the process's trust decision. Called once, by `Ideil.Project.Trust` as the program
+starts; a second call throws and changes nothing, so no later code can replace the decision. -/
+def installTrustDecision (d : Decider) : IO Unit := do
+  let had ← decider.modifyGet fun old => (old.isSome, old.orElse fun _ => some d)
+  if had then throw (IO.userError "a workspace-trust decision is already installed")
+
+/-- The permit for `e` at `path`: asks the installed decision; throws its refusal (or
+`notInstalled`) when it does not allow it. The one way to a `Permit`. -/
+def ask (e : Permit.For) (path : System.FilePath) : IO (Permit e) := do
+  let some d ← decider.get | throw (IO.userError notInstalled)
+  match ← d e path with
+  | .ok subject => return ⟨subject⟩
+  | .error why => throw (IO.userError why)
+
+/-- The permit of a process whose own start is the authority: the engine's worker, started by a
+supervisor that held a permit for the folder (the worker reads no trust store of its own), and the
+`ideil-engine` command line, where the user named the file or folder themselves (as running `lean`
+on it would be). Not a trust decision: `scripts/spawn-check.py` allows it in the engine program's
+root module and nowhere else in the product. -/
+def ofInvocation (e : Permit.For) (subject : String := "this process's own invocation") :
+    IO (Permit e) :=
+  return ⟨subject⟩
+
+/-- Starts a process that runs a folder's code (`Ideil.Rt.IO.spawnUngated` behind a permit). -/
+def spawn {e : Permit.For} (_p : Permit e) (a : IO.SpawnArgs) : IO IO.Child :=
+  IO.spawnUngated a
+
+/-- Runs a process that runs a folder's code to its end (`Ideil.Rt.IO.runUngated` behind a
+permit). -/
+def run {e : Permit.For} (_p : Permit e) (a : IO.SpawnArgs) (timeoutMs? : Option Nat := none)
+    (pollMs : Nat := 10) : IO (Option IO.Output) :=
+  IO.runUngated a timeoutMs? pollMs
+
+/-- Loads a project's precompiled library into this process (`Lean.loadDynlib`). -/
+def loadDynlib (_p : Permit .engine) (path : System.FilePath) : IO Unit :=
+  Lean.loadDynlib path
+
+/-- Loads a project's plugin into this process (`Lean.loadPlugin`). -/
+def loadPlugin (_p : Permit .engine) (path : System.FilePath) : IO Unit :=
+  Lean.loadPlugin path
+
+end Permit
+
+end Ideil.Rt

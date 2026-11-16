@@ -10,7 +10,7 @@
 # documentation's tab.
 resize 140 40
 wait 1500
-expect 90000 chrome ~ supervised ✓
+expect 90000 chrome ~ supervised idle
 menu Help Documentation
 expect 20000 page 1 url ~ /manual/
 expect kind = web 1
@@ -27,14 +27,15 @@ expect kind = web 1
 web 1 click a[href="reference/"]
 expect 20000 page 1 title = The Lean Language Reference
 expect page 1 url ~ /reference/
-# the toolbar shows the page's path (cut short in the narrow group), never the server's address
-expect chrome ~ Detach | /ref
+# the slim toolbar of IDEiL's own sites shows the book's name, never the server's address (Detach is
+# in the View menu and the palette, as in t1b_books)
+expect chrome ~ Lean | The Lean Language Reference
 expect chrome !~ 127.0.0.1
 web 1 click a[href="Basic-Types/#basic-types"]
 expect 20000 page 1 url ~ /reference/Basic-Types/
 web 1 click a[href="Basic-Types/Characters/#Char"]
 expect 20000 page 1 title = Characters
-expect chrome ~ Detach | /ref
+expect chrome ~ Lean | Characters
 expect chrome !~ 127.0.0.1
 expect page 1 js performance.getEntriesByType('resource').filter(e => !e.name.startsWith(location.origin)).map(e => e.name).join(' ') || 'none' = none
 expect page 1 js document.querySelectorAll('link[rel=stylesheet],script[src]').length > 3 = true

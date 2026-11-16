@@ -68,6 +68,16 @@ tag := "api-Ideil.Engine.Embedded-defs"
 
 {apiDecl Ideil.Engine.Embedded.evalScratch}
 
+{apiDecl Ideil.Engine.Embedded.nowNs}
+
+{apiDecl Ideil.Engine.Embedded.fileStamp}
+
+{apiDecl Ideil.Engine.Embedded.toolchainRoots}
+
+{apiDecl Ideil.Engine.Embedded.listInputs}
+
+{apiDecl Ideil.Engine.Embedded.inputs}
+
 {apiDecl Ideil.Engine.Embedded.cancelDoc}
 
 {apiDecl Ideil.Engine.Embedded.initProcess}

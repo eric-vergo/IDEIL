@@ -385,7 +385,7 @@ private def part5 (check : Check) : IO Unit := do
   let sL := { tui #[tdoc "/w/Main.lean"] "/w" with engineLabel := "engine: off" }
   check "F3 QA7-308 a Lean tab with the engine off: still `engine off`"
     (sL.scratchBlocked? == some RunScratch.engineOffMsg) ""
-  let sOk := { tui #[tdoc "/w/Main.lean"] "/w" with engineLabel := "supervised ✓" }
+  let sOk := { tui #[tdoc "/w/Main.lean"] "/w" with engineLabel := "supervised idle" }
   check "F3 QA7-308 a Lean tab with a worker: allowed" (sOk.scratchBlocked? == none) ""
   let (sp, _) := Command.splitEditor.run (tui #[tdoc "/w/Main.lean"] "/w")
   check "F3 QA7-308 the split placeholder is Lean 4 (`untitled-1.lean`)"
@@ -447,7 +447,7 @@ private def part6 (check : Check) : IO Unit := do
   check "F3 QA7-309 a tab without an engine: `No code actions (no engine for this tab)`"
     (q2.message == CodeActions.noEngineTabMessage && q2.navReq?.isNone) q2.message
   let (q3, _) := Command.quickFix.run
-    { tui #[tdoc "/w/Main.lean"] "/w" with engineLabel := "embedded ✓" }
+    { tui #[tdoc "/w/Main.lean"] "/w" with engineLabel := "embedded idle" }
   check "F3 QA7-309 with an engine the request goes out as before"
     (q3.message == CodeActions.lookingMessage && q3.navReq?.isSome) q3.message
 

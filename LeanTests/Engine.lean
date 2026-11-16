@@ -11,6 +11,7 @@ import Ideil.Engine.Embedded.GoalHover
 import Ideil.Engine.Embedded.CodeActions
 import Ideil.UI.EngineBridge
 import LeanTests.Support.Check
+import LeanTests.Support.Permits
 import LeanTests.R6B3Client
 import LeanTests.SpawnClass
 import LeanTests.LakeReuse
@@ -678,7 +679,7 @@ def sorryActionTests (r : IO.Ref Result) : IO Unit := do
     (((toJson ({ title := "x" } : CodeAction)).getObjVal? "runAt?" |>.toOption).isNone &&
       ((fromJson? (toJson ({ title := "x" } : CodeAction)) : Except String CodeAction).toOption ==
       some { title := "x" }))
-  let eng ← Embedded.create 5000
+  let eng ← Embedded.create (← LeanTests.Support.permit .engine) 5000
   let text := "theorem t (a b : Nat) : a + b = b + a := by sorry\n"
   eng.openDoc "/tmp/ideil-fv-sorry.lean" text
   let _ ← eng.waitIdle 60000
@@ -710,7 +711,7 @@ open Ideil.Engine in
 and every target line, after `     ⊢ `, fits the width asked for, so the infoview never wraps a
 printed line again. -/
 def goalWidthTests (r : IO.Ref Result) : IO Unit := do
-  let eng ← Embedded.create 5000
+  let eng ← Embedded.create (← LeanTests.Support.permit .engine) 5000
   -- a list literal: Lean's formatter breaks it at the commas within the width
   let l := s!"[{", ".intercalate ((List.range 30).map toString)}]"
   let text := s!"theorem t (this : {l}.length = 30) (h2 : {l}.length = 30) : {l}.length = 30 := \
@@ -737,7 +738,7 @@ document still imports starts its own import only after that one ended. Lean's i
 is process-global and `importModules` clears it when it ends, so an overlapping import failed
 with "`enableInitializersExecution` must be run before calling `importModules`". -/
 def importSerialTests (r : IO.Ref Result) : IO Unit := do
-  let eng ← Embedded.create 60000
+  let eng ← Embedded.create (← LeanTests.Support.permit .engine) 60000
   let a := "/tmp/ideil-f3-import-a.lean"
   let b := "/tmp/ideil-f3-import-b.lean"
   let mut bad : Array String := #[]
@@ -763,7 +764,7 @@ elaborating (`evalScratch` waits up to two goal timeouts before it answers `scra
 The goal timeout is a minute, not the app's 5 s: the first elaboration of a fresh engine took more
 than two 5 s timeouts when other gates loaded the machine, and the check then measured the load. -/
 def scratchTests (r : IO.Ref Result) : IO Unit := do
-  let eng ← Embedded.create 60000
+  let eng ← Embedded.create (← LeanTests.Support.permit .engine) 60000
   eng.openDoc "/tmp/ideil-b6-scratch.lean" "def two := 2\n"
   let ds ← eng.evalScratch "#eval two + two\n#check Nat.add_comm\n#eval foo"
   check r "B6 evalScratch: #eval two + two is 4 at 0:0" (ds.any fun d => d.severity == .info &&
@@ -818,6 +819,7 @@ def bigMessageTests (r : IO.Ref Result) : IO Unit := do
   let exe? ← try some <$> Supervised.findWorker catch _ => pure none
   let some exe := exe? | check r "A3: ideil-engine worker found" false ""; return
   let eng ← Supervised.create exe ({} : Worker.Args).toList 60000
+    (gate := LeanTests.Support.permit .engine)
   let text := "#eval \"\".pushn 'a' 17500000\n"
   eng.openDoc "/tmp/ideil-fx-tr1-big.lean" text
   let _ ← eng.waitIdle 120000
@@ -840,6 +842,7 @@ def bigMessageTests (r : IO.Ref Result) : IO Unit := do
   -- a child of the `#eval` writing 20 MB into the worker's output (no line break): the report that
   -- line swallowed is lost, the file says so, and the status is not left busy
   let eng2 ← Supervised.create exe ({} : Worker.Args).toList 60000
+    (gate := LeanTests.Support.permit .engine)
   eng2.openDoc "/tmp/ideil-fx16a-flood.lean"
     "def flood : IO Unit := do\n  let c ← IO.Process.spawn { cmd := \"/bin/sh\", args := #[\"-c\", \
       \"head -c 20000000 /dev/zero | tr '\\\\000' a\"], stdout := .inherit }\n  discard c.wait\n\n\
@@ -880,7 +883,9 @@ def helloTests (r : IO.Ref Result) : IO Unit := do
   -- creation, then poll for the report (no fixed sleep); the normal worker proves its hello by
   -- answering a document before its status is read
   let ok ← Supervised.create exe args 5000 (helloMs? := some 400)
+    (gate := LeanTests.Support.permit .engine)
   let hung ← Supervised.create exe args 5000
+    (gate := LeanTests.Support.permit .engine)
     (env := #[("IDEIL_FAULT", some "worker-hang-hello"), ("IDEIL_FAULT_HANG_MS", some "6000")])
       (helloMs? := some 400)
   let h0 ← hung.status
@@ -910,6 +915,7 @@ def helloTests (r : IO.Ref Result) : IO Unit := do
   IO.FS.writeFile wrap s!"#!/bin/sh\n'{exe}' \"$@\"\n"
   let _ ← IO.Process.output { cmd := "chmod", args := #["+x", wrap] }
   let w ← Supervised.create wrap args 5000
+    (gate := LeanTests.Support.permit .engine)
   w.openDoc "/tmp/ideil-f3-wrapper.lean" "def one := 1\n"
   let _ ← w.waitIdle 60000
   let pidOf (label : String) : Option String :=
@@ -938,6 +944,7 @@ def scratchRunawayTests (r : IO.Ref Result) : IO Unit := do
     | _ => none
   let gt := 1500
   let eng ← Supervised.create exe ({ goalTimeoutMs := gt } : Worker.Args).toList gt
+    (gate := LeanTests.Support.permit .engine)
   eng.openDoc "/tmp/ideil-f2-runaway.lean" "def two := 2\n"
   let _ ← eng.waitIdle 60000
   let st0 ← eng.status
@@ -996,6 +1003,7 @@ def scratchRssCapTests (r : IO.Ref Result) : IO Unit := do
       "exceeded 64 MB of growth (RSS 900 MB) and was restarted" &&
     !isScratchRssRestart (scratchError (scratchTimeoutRestartedMsg 3000))) ""
   let eng ← Supervised.create exe ({ goalTimeoutMs := gt } : Worker.Args).toList gt
+    (gate := LeanTests.Support.permit .engine)
     (scratchRssCapMb? := some (some 64))
   eng.openDoc "/tmp/ideil-f3-rss.lean" "def two := 2\n"
   let _ ← eng.waitIdle 60000
@@ -1033,6 +1041,7 @@ def scratchRssCapTests (r : IO.Ref Result) : IO Unit := do
   eng.shutdown
   -- the cap off: a modest allocation (tens of MB) passes
   let eng2 ← Supervised.create exe ({ goalTimeoutMs := gt } : Worker.Args).toList gt
+    (gate := LeanTests.Support.permit .engine)
     (scratchRssCapMb? := some none)
   eng2.openDoc "/tmp/ideil-f3-rss2.lean" "def two := 2\n"
   let _ ← eng2.waitIdle 60000
@@ -1081,7 +1090,7 @@ def embeddedScratchGuardTests (r : IO.Ref Result) : IO Unit := do
     (ds2.any (fun d => d.message.startsWith "two : Nat") &&
       ds2.any (fun d => d.message.trimAscii == "4")) s!"{repr ds2}"
   eng.shutdown
-  let (cli, _) ← Ideil.Project.createEmbedded f
+  let (cli, _) ← Ideil.Project.createEmbedded (← LeanTests.Support.permit .engine) f
   cli.openDoc f "def two := 2\n"
   let _ ← cli.waitIdle 60000
   let ds3 ← cli.evalScratch "#eval two + two"

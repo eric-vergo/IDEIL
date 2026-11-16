@@ -236,7 +236,7 @@ def run (check : Check) : IO Unit := do
                         Buffer.ofString txt } 140 40 with isGui := true }
   let base := (base.withBar none).withChrome none
   let base := { base with prefs := { base.prefs with sidebar := true }, engineLabel :=
-                            "external ✓" }
+                            "external idle" }
   let scrText (s : State) : String :=
       "\n".intercalate ((List.range 40).map (render s 140 40).rowText)
   let has (s : State) (t : String) : Bool := ((scrText s).splitOn t).length > 1

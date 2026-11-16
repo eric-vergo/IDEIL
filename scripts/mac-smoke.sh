@@ -119,7 +119,7 @@ if [ -x .lake/build/bin/ideil ]; then
   rm -rf "$work"
   echo "   status bar: $bar"
   if [ -n "$bar" ] && [ "$alive" = 1 ]; then
-    case "$bar" in *"✓"*) record "TUI 3 s (harness)" PASS "$(elapsed "$t0")" "engine idle (✓)" ;;
+    case "$bar" in *"idle"*) record "TUI 3 s (harness)" PASS "$(elapsed "$t0")" "engine idle" ;;
                    *) record "TUI 3 s (harness)" PASS "$(elapsed "$t0")" "status bar drawn, engine not idle yet" ;; esac
   else
     cat "$LOG/tui-screen.txt" 2>/dev/null | tail -5

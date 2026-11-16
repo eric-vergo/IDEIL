@@ -52,6 +52,8 @@ tag := "api-Ideil.UI.EngineReport-defs"
 
 {apiDecl Ideil.UI.CheckRun.isVerdict}
 
+{apiDecl Ideil.UI.CheckRun.notRun?}
+
 {apiDecl Ideil.UI.CheckRun.qualifier?}
 
 {apiDecl Ideil.UI.DocVerdict.record}

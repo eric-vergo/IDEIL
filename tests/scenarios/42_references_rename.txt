@@ -8,7 +8,7 @@ copy $FIXTURES/nav.lean $TMP/nav.lean
 # F (QA6-503): another file uses the name; references and rename say so
 write $TMP/other.lean -- uses double 2\n
 open $TMP/nav.lean 100x30
-expect_row -1 embedded ✓
+expect_row -1 embedded idle
 key C-g
 type 2:6
 key Enter

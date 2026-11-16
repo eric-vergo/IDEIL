@@ -25,7 +25,9 @@ and `lake` follow the project's `lean-toolchain`, as in an ordinary terminal and
 Nothing is run or read in the folder to do this: elan resolves the toolchain when the user runs
 a command, and no directory the folder chooses is ever put on `PATH`. The level is read when the
 shell starts (`termTrusted`), so the change applies to shells opened after the folder was trusted,
-and a shell opened after Stop Trusting has the restricted `PATH` again; a running shell keeps the
+and a shell opened after Stop Trusting has the restricted `PATH` again, and starts in the user's
+home folder with a line that says why and how to go to the folder (`termStart`); a running shell
+keeps the
 environment it started with, also after a `cd` into another folder (where elan's shims then read
 that folder's `lean-toolchain` when the user runs `lean` or `lake`, as in any terminal).
 -/
@@ -99,16 +101,41 @@ def termCommand : IO (String × Array String) := do
     | none => #["-l"]
   return (prog, args)
 
-/-- Start the shell on a `cols × rows` pty in `cwd` (synchronously: a fork and an exec), with the
+/-- `p` as one word of a POSIX shell command line (single quotes, a quote inside as `'\''`). -/
+def shellWord (p : String) : String := "'" ++ p.replace "'" "'\\''" ++ "'"
+
+/-- The line the terminal panel shows above a shell that was started outside its restricted
+folder `cwd`: why, and how to go there. -/
+def restrictedShellNotice (cwd : System.FilePath) : String :=
+  s!"IDEiL: {cwd} is in restricted mode, so this shell starts in your home folder (a prompt \
+    there could run the folder's git settings). To go there: cd {shellWord cwd.toString}\r\n"
+
+/-- Where a shell asked for in `cwd` starts, and the notice to show above it: `cwd` itself when
+it is trusted (`termTrusted`: the folder and its Lake workspace) and so is its git repository
+(`Trust.forGit`); else the user's home folder (`/` without one) with `restrictedShellNotice`. A
+shell prompt runs programs in the folder it starts in before the user types anything (a prompt
+that shows the git branch runs `git` with the repository's own settings), so a restricted folder
+is entered only by the user's own `cd`. No folder (`cwd` empty): as it is. -/
+def termStart (cwd : System.FilePath) : IO (System.FilePath × Option String) := do
+  if cwd.toString.isEmpty then return (cwd, none)
+  let git ← try Ideil.Project.Trust.forGit cwd catch _ => pure .restricted
+  if (← termTrusted cwd) && git != .restricted then return (cwd, none)
+  let home := ((← Ideil.Rt.IO.getEnv "HOME").filter (·.startsWith "/")).getD "/"
+  return (home, some (restrictedShellNotice cwd))
+
+/-- Start the shell on a `cols × rows` pty (synchronously: a fork and an exec) in `cwd`, or, when
+`cwd` is restricted, in the user's home folder with a notice to show (`termStart`); with the
 trusted `PATH` when its folder is trusted (`termTrusted`, `trustedPath`). -/
-def spawnTermPty (cwd : System.FilePath) (cols rows : Nat) : IO Ideil.Rt.Pty := do
+def spawnTermPty (cwd : System.FilePath) (cols rows : Nat) :
+    IO (Ideil.Rt.Pty × Option String) := do
   let (prog, args) ← termCommand
   let some exe ← Ideil.Rt.Pty.resolveProgram prog | throw (IO.userError s!"{prog}: not found")
   let cwd : System.FilePath ← if cwd.toString.isEmpty then pure cwd
     else if (← cwd.isDir) then pure cwd else pure ""
   let own ← if ← termTrusted cwd then some <$> ownToolchainBins else pure none
   let env := termEnv (← Ideil.Rt.IO.environ) (← Ideil.Rt.TestHooks.names) own
-  Ideil.Rt.Pty.spawn exe args env cwd cols rows
+  let (start, notice?) ← termStart cwd
+  return (← Ideil.Rt.Pty.spawnUngated exe args env start cols rows, notice?)
 
 /-- Close the running shell (SIGHUP, 100 ms grace, SIGKILL); its id and exit status. -/
 def closeTerminal (sh : Shell) : IO (Shell × Option (Nat × UInt32)) := do

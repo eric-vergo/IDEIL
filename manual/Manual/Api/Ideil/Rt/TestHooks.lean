@@ -45,6 +45,8 @@ tag := "api-Ideil.Rt.TestHooks-defs"
 
 {apiDecl Ideil.Rt.TestHooks.get}
 
+{apiDecl Ideil.Rt.TestHooks.holeOpen}
+
 {apiDecl Ideil.Rt.TestHooks.flag}
 
 {apiDecl Ideil.Rt.TestHooks.nat}

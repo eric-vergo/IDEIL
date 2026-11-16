@@ -56,9 +56,12 @@ def onBuild (br : Bridge) (s : State) : IO Unit := do
       #[s!"{s.doc.displayName} is not in a Lake project (no lakefile.lean/lakefile.toml above it)"]
     br.sh.build.set (some r)
   | some ws =>
-    unless allowed (← Project.Trust.levelOf ws.root) .build do
+    unless ← Project.Trust.lets (← Project.Trust.levelOf ws.root) Cmd.build.effect do
       return ← refuse br ws.root .build .lake
-    let r ← Project.start ws
+    -- the proof that Lake may run this workspace's lakefile: no build starts without it
+    let some permit ← (try some <$> Ideil.Rt.Permit.ask .lake ws.root catch _ => pure none)
+      | return ← refuse br ws.root .build .lake
+    let r ← Project.start permit ws
     if s.dirty then
       let save := KeyMap.keyName br.cfg.gui .save
       r.lines.modify (·.push s!"(unsaved changes in the editor are not built; {save} first)")
@@ -81,7 +84,8 @@ Build panel says so (a finished run, exit 0, `skipped`). Otherwise `lake exe vbp
 (+ the generic `--reproducible` when the project's VersoBlueprint has it) runs; the fingerprint
 and the site's page hashes are kept in `bpRun` for `pollBlueprint`. `byHand`: the user started it
 (the normal priority, `Project.buildQos`). -/
-def startBlueprintBuild (br : Bridge) (ws : Project.Workspace) (force : Bool)
+def startBlueprintBuild (br : Bridge) (permit : Ideil.Rt.Permit .blueprint)
+    (ws : Project.Workspace) (force : Bool)
     (byHand : Bool := true) : IO Unit := do
   let t0 ← Ideil.Rt.IO.monoMs
   let info? ← try ws.blueprint? catch _ => pure none
@@ -116,7 +120,7 @@ def startBlueprintBuild (br : Bridge) (ws : Project.Workspace) (force : Bool)
       | some info => try Project.BlueprintCache.pageHashes info.outDir catch _ => pure #[]
       | none => pure #[]
     let resident ← try Project.BlueprintCache.residentAvailable ws catch _ => pure false
-    let (r, mode) ← Project.startBlueprint ws flags resident (full := force) byHand
+    let (r, mode) ← Project.startBlueprint permit ws flags resident (full := force) byHand
     br.sh.build.set (some r)
     br.sh.bpRun.set (some { seq, run? := some r, ws, info?, fp?, flags, pages })
     Project.BlueprintCache.trace
@@ -158,7 +162,7 @@ def onBlueprint (br : Bridge) (s : State) (op : BlueprintOp) : IO Unit := do
   -- workspace trust: a build, a serve run or a file sent to a build session runs the folder's code
   if (Cmd.blueprint op).effect.runsFolderCode then
     if let some ws ← blueprintWs s then
-      unless allowed (← Project.Trust.levelOf ws.root) (.blueprint op) do
+      unless ← Project.Trust.lets (← Project.Trust.levelOf ws.root) (Cmd.blueprint op).effect do
         -- a file for a build session is sent on every switch: refused without a word
         if op matches .prepare _ then return
         return ← refuse br ws.root (.blueprint op)
@@ -193,7 +197,11 @@ def onBlueprint (br : Bridge) (s : State) (op : BlueprintOp) : IO Unit := do
       -- the poll that sees the start finished sends the new run (`Local.bpWasStarting`)
       br.loc.modify fun l => { l with bpWasStarting := true }
       discard <| IO.asTask (prio := .dedicated) do
-        try startBlueprintBuild br ws (force := op == .buildForce) (byHand := op != .buildAuto)
+        try
+          -- the proof that the generator may run in this workspace, asked as the build starts
+          let permit ← Ideil.Rt.Permit.ask .blueprint ws.root
+          startBlueprintBuild br permit ws (force := op == .buildForce)
+            (byHand := op != .buildAuto)
         catch e => Project.BlueprintCache.trace s!"build start failed: {e}"
         finally br.sh.bpStarting.set false
   | .serve =>
@@ -203,7 +211,10 @@ def onBlueprint (br : Bridge) (s : State) (op : BlueprintOp) : IO Unit := do
     | none => noProject .blueprintServe
     | some ws =>
       if ← noVerso ws .blueprintServe then return
-      let r ← Project.startWith ws .blueprintServe (Project.vbpArgs .blueprintServe)
+      let some permit ←
+          (try some <$> Ideil.Rt.Permit.ask .blueprint ws.root catch _ => pure none)
+        | return ← refuse br ws.root (.blueprint op) .blueprintServe
+      let r ← Project.startWith permit ws .blueprintServe (Project.vbpArgs .blueprintServe)
       br.sh.serve.set (some r)
       let free ← match ← br.sh.build.get with
         | some b => do pure !(← b.running)

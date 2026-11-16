@@ -671,8 +671,13 @@ reporter, its crash exception ports reset (module docstring). For each `.piped` 
 end is in the `Child`; reading it incrementally (`Fd.readSome`, `LineReader`) is how a streaming
 consumer such as the build panel follows the output. When any step fails (a pipe that cannot be
 made, the spawn itself), every descriptor the set-up opened is closed and the placeholder of
-`a.ownGroup` ended before the error is thrown. -/
-def spawn (a : SpawnArgs) : IO Child := do
+`a.ownGroup` ended before the error is thrown.
+
+Ungated: this primitive asks no workspace trust. A child that runs a folder's code starts through
+`Ideil.Rt.Permit.spawn`, which takes the proof that trust allowed it; this name is used directly
+only for IDEiL's own tools and the user's own programs, each use named in
+`scripts/spawn-check.py`. -/
+def spawnUngated (a : SpawnArgs) : IO Child := do
   let opened ← IO.mkRef (#[] : Array Fd)  -- every descriptor opened here: closed on any failure
   let guard ← IO.mkRef (none : Option UInt64)
   try
@@ -699,6 +704,12 @@ def spawn (a : SpawnArgs) : IO Child := do
       else pure 0
     -- the test build's `keepCrashPorts`: an inherited crash handler stays (bit 8 of the class)
     let keep : UInt32 := if ← TestHooks.flag .keepCrashPorts then 0x100 else 0
+    -- the test build's record of every start (`spawnLog`): the program as started and where
+    if let some log := (← TestHooks.get .spawnLog).filter (!·.isEmpty) then
+      try
+        let f ← Fd.openWrite log (append := true)
+        try f.writeAll s!"{a.cmd}\t{cwd}\n".toUTF8 finally f.close
+      catch _ => pure ()
     let pid ← sysSpawn (#[a.cmd] ++ a.args) env cwd childFds[0]! childFds[1]! childFds[2]!
       (a.qos.code ||| keep) pg
     -- the child has its copies: only the parent's ends stay open here
@@ -865,10 +876,11 @@ def drainTask (f? : Option Fd) : IO (Task (Except IO.Error String)) :=
 
 /-- Run to completion, capturing stdout and stderr. `none` on timeout (the
 child is killed with SIGKILL and reaped; its pipes are closed by the reader
-threads once any grandchildren holding them exit). -/
-def run (a : SpawnArgs) (timeoutMs? : Option Nat := none) (pollMs : Nat := 10) :
+threads once any grandchildren holding them exit). Ungated, as `spawnUngated` is: a run of a
+folder's code goes through `Ideil.Rt.Permit.run`. -/
+def runUngated (a : SpawnArgs) (timeoutMs? : Option Nat := none) (pollMs : Nat := 10) :
     IO (Option Output) := do
-  let c ← spawn { a with stdout := .piped, stderr := .piped }
+  let c ← spawnUngated { a with stdout := .piped, stderr := .piped }
   if let some f := c.stdin? then f.close
   let outT ← drainTask c.stdout?
   let errT ← drainTask c.stderr?
@@ -902,7 +914,7 @@ def pgrepCmd : String := if System.Platform.isOSX then "/usr/bin/pgrep" else "pg
 children, at most `depth` levels); empty when `pgrep` is missing or fails. -/
 partial def descendants (pid : Nat) (depth : Nat := 6) : IO (Array Nat) := do
   if depth == 0 then return #[]
-  let o? ← try run { cmd := pgrepCmd, args := #["-P", toString pid] } (some 2000)
+  let o? ← try runUngated { cmd := pgrepCmd, args := #["-P", toString pid] } (some 2000)
     catch _ => pure none
   let some o := o? | return #[]
   let kids := ((o.stdout.splitOn "\n").filterMap (·.trimAscii.toString.toNat?)).toArray
@@ -926,7 +938,8 @@ partial def stopTree (pid : Nat) (depth : Nat := 6) : IO (Array Nat) := do
   -- the process is stopped, so its children stay as they are: `pgrep` may take its time (a
   -- loaded machine took more than 2 s), and one that did not answer is asked once more
   let ask : IO (Option Output) :=
-    try run { cmd := pgrepCmd, args := #["-P", toString pid] } (some 30000) catch _ => pure none
+    try runUngated { cmd := pgrepCmd, args := #["-P", toString pid] } (some 30000)
+    catch _ => pure none
   let o? ← match ← ask with
     | some o => pure (some o)
     | none => ask

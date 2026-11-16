@@ -74,6 +74,8 @@ deriving Repr, Inhabited, BEq
 /-- Whether the real path of `p` lies inside the real path of `root` (both resolved now; `false`
 when either cannot be). -/
 def insideRoot (root p : FilePath) : IO Bool := do
+  -- (the test build's `trustHole` named `symbols` leaves this gate open)
+  if ← Ideil.Rt.TestHooks.holeOpen "symbols" then return true
   let some r ← Ideil.Project.ConfigDir.realPath? root.toString | return false
   let some q ← Ideil.Project.ConfigDir.realPath? p.toString | return false
   return q == r || Ideil.Project.Tree.insideReal r q

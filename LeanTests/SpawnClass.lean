@@ -7,6 +7,7 @@ import Ideil.Engine.Worker
 import Ideil.Project.Build
 import LeanTests.Support.Check
 import LeanTests.Support.TempDir
+import LeanTests.Support.Permits
 
 /-!
 # The scheduling classes of IDEiL's children and threads
@@ -44,7 +45,7 @@ open LeanTests.Support (Check withTempDir)
 
 /-- The current priority of every thread of `pid`, from `ps -M` (`#[]` when it is gone). -/
 def priorities (pid : Nat) : IO (Array Nat) := do
-  let some o ← Ideil.Rt.IO.run { cmd := "/bin/ps", args := #["-M", "-p", toString pid] }
+  let some o ← Ideil.Rt.IO.runUngated { cmd := "/bin/ps", args := #["-M", "-p", toString pid] }
     | return #[]
   let rows := (o.stdout.splitOn "\n").drop 1
   return rows.toArray.filterMap fun l =>
@@ -59,7 +60,8 @@ runs at 5 under zsh's `BG_NICE`, and a raised level lowers the readings of some 
 others (user-initiated's 37 reads 32 at nice 5, the default class's 31 stays), so no offset
 corrects it. -/
 def niceLevel : IO Nat := do
-  let some o ← Ideil.Rt.IO.run { cmd := "/bin/ps", args := #["-o", "nice=", "-p",
+  let some o ← Ideil.Rt.IO.runUngated
+    { cmd := "/bin/ps", args := #["-o", "nice=", "-p",
       toString (← IO.Process.getPID)] } | return 0
   return o.stdout.trimAscii.toString.toNat?.getD 0
 
@@ -92,10 +94,12 @@ def buildChecks (check : Check) : IO Unit := withTempDir fun tmp => do
   let done := "echo 'vbp resident: done exit=0 mode=chapters ms=1'"
   IO.FS.writeFile lake
     s!"#!/bin/sh\n{done}\nwhile read l; do {done}; done\nexec /bin/sleep 30\n"
-  discard <| Ideil.Rt.IO.run { cmd := "chmod", args := #["+x", lake.toString] }
+  discard <| Ideil.Rt.IO.runUngated { cmd := "chmod", args := #["+x", lake.toString] }
   check "SpawnClass: builds by hand inherit, automatic builds are clamped at utility"
     (Ideil.Project.buildQos true == .inherit && Ideil.Project.buildQos false == .utility) ""
-  let (run, _) ← Ideil.Project.startResidentBuild tmp lake #["exe", "vbp"] false (byHand := false)
+  let lakePermit ← LeanTests.Support.permit .lake
+  let (run, _) ← Ideil.Project.startResidentBuild lakePermit tmp lake #["exe", "vbp"] false
+    (byHand := false)
   let some c := run.child?
     | check "SpawnClass: the stand-in build started" false ""; return
   let p ← waitFor c.pid.toNat (fun p => p.all (· ≤ 22))
@@ -103,7 +107,7 @@ def buildChecks (check : Check) : IO Unit := withTempDir fun tmp => do
     s!"{p}"
   -- the first request ends (the stand-in's `done`), so the session is idle for the next one
   let _ ← waitExit run
-  let (run2, mode2) ← Ideil.Project.startResidentBuild tmp lake #["exe", "vbp"] false
+  let (run2, mode2) ← Ideil.Project.startResidentBuild lakePermit tmp lake #["exe", "vbp"] false
   let some c2 := run2.child?
     | check "SpawnClass: the build by hand started" false mode2; return
   let p2 ← waitFor c2.pid.toNat (fun p => p.all (· ≥ 24))
@@ -111,7 +115,7 @@ def buildChecks (check : Check) : IO Unit := withTempDir fun tmp => do
     the normal priority" (c2.pid != c.pid && !p2.isEmpty && p2.all (· ≥ 24))
     s!"{mode2} {c.pid} → {c2.pid}: {p2}"
   let _ ← waitExit run2
-  let (run3, mode3) ← Ideil.Project.startResidentBuild tmp lake #["exe", "vbp"] false
+  let (run3, mode3) ← Ideil.Project.startResidentBuild lakePermit tmp lake #["exe", "vbp"] false
     (byHand := false)
   check "SpawnClass: a later automatic build reuses the session at the normal priority"
     (mode3 == "resident" && (run3.child?.map (·.pid)) == some c2.pid) mode3
@@ -131,6 +135,7 @@ def workerChecks (check : Check) : IO Unit := do
   let some exe := exe? | check "SpawnClass: the worker executable found" false ""; return
   let eng ← Ideil.Engine.Supervised.create exe
     ({ goalTimeoutMs := 5000 } : Ideil.Engine.Worker.Args).toList 5000
+    (gate := LeanTests.Support.permit .engine)
   try
     eng.openDoc "/tmp/ideil-spawn-class.lean" "def two := 2\n"
     let _ ← eng.waitIdle 60000
@@ -164,7 +169,8 @@ def afterFix (check : Check) : IO Unit := do
     [(.utility, (decide <| · ≤ 22), "utility"), (.background, (decide <| · ≤ 6), "background"),
      (.inherit, (decide <| · ≥ 24), "inherited")]
   for (q, ok, what) in cases do
-    let c ← Ideil.Rt.IO.spawn { cmd := "/bin/sleep", args := #["30"], stdout := .null,
+    let c ← Ideil.Rt.IO.spawnUngated
+      { cmd := "/bin/sleep", args := #["30"], stdout := .null,
                                 stderr := .null, qos := q }
     let p ← waitFor c.pid.toNat (·.all ok)
     check s!"SpawnClass: a child spawned {what}" (!p.isEmpty && p.all ok) s!"{p}"

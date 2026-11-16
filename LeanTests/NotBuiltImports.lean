@@ -8,6 +8,7 @@ import Ideil.UI.EngineBridge
 import LeanTests.LakeReuse
 import LeanTests.Support.Check
 import LeanTests.Support.TempDir
+import LeanTests.Support.Permits
 
 /-!
 # The "imports not built" warning names the module and the command that builds it
@@ -156,17 +157,17 @@ def paths (check : Check) : IO Unit := withTempDir fun tmp => do
     -- early: the file's own lookup
     IO.FS.writeFile (tmp / "release-F.lean") ""
     IO.FS.writeFile (tmp / "unbuilt-F.lean") lakeErr
-    let r ← computeSearchPath ws (root / "F.lean")
+    let r ← computeSearchPath (← LeanTests.Support.permit .engine) ws (root / "F.lean")
     check "BP7 early: the first file's own lookup names the module and the command"
       (r.warning? == some outside) s!"{r.warning?}"
     invalidate root
     -- the record from a clean first file
     IO.FS.writeFile (tmp / "release-A.lean") ""
-    let (ea, _) ← createSupervised (root / "A.lean")
+    let (ea, _) ← createSupervised (← LeanTests.Support.permit .engine) (root / "A.lean")
     ea.shutdown
     -- late: F starts from the record, its setup-file behind it answers "not built"
     try IO.FS.removeFile (tmp / "release-F.lean") catch _ => pure ()
-    let (ef, inf) ← createSupervised (root / "F.lean")
+    let (ef, inf) ← createSupervised (← LeanTests.Support.permit .engine) (root / "F.lean")
     let fromRecord := (inf.setup?.map (·.source)) == some "project"
     IO.FS.writeFile (tmp / "release-F.lean") ""
     let done ← match inf.check? with

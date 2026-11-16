@@ -6,6 +6,7 @@ import Ideil.Engine.Beam
 import Ideil.Project.Engines
 import Ideil.UI.EngineBridge
 import LeanTests.Support.Check
+import LeanTests.Support.Permits
 import LeanTests.R6B3Client
 import LeanTests.DocumentPool
 
@@ -191,7 +192,8 @@ def wire (check : Check) : IO Unit := do
     let b := dir / "B.lean"
     IO.FS.writeFile a "def a := 1\n"
     IO.FS.writeFile b "def b := 2\n"
-    let eng ← External.create (cwd := some dir) (serverArgs := #[log.toString])
+    let eng ← External.create (LeanTests.Support.permit .engine)
+      (cwd := some dir) (serverArgs := #[log.toString])
       (goalTimeoutMs := 300) (leanCmd := fake)
     eng.openDoc a "def a := 1\n"
     eng.openDoc b "def b := 2\n"
@@ -216,7 +218,8 @@ def wire (check : Check) : IO Unit := do
 private def leanChildren (pid : Nat) : IO (Array String) := do
   let mut out := #[]
   for p in ← Ideil.Rt.IO.descendants pid do
-    if let some o ← Ideil.Rt.IO.run { cmd := "ps", args := #["-o", "command=", "-p", toString p] }
+    if let some o ← Ideil.Rt.IO.runUngated
+      { cmd := "ps", args := #["-o", "command=", "-p", toString p] }
         (some 2000) then
       let c := o.stdout.trimAscii.toString
       if (c.splitOn "lean --server").length > 1 then out := out.push c

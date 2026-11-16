@@ -54,6 +54,9 @@ inductive UIKernelState where
   | verified
   /-- The kernel rejected it. -/
   | failed
+  /-- The verified re-check rejected the file without naming a constant of this declaration: it
+  is not shown as proved. -/
+  | fileRejected
 deriving Repr, BEq, Inhabited
 
 /-- The status of one declaration of the document. -/
@@ -132,14 +135,16 @@ structure KernelFacts where
   accepted : Bool := false
   /-- The checker rejected/declined, naming this constant (fully qualified). -/
   failing? : Option String := none
+  /-- The checker rejected the file (whatever it named). -/
+  rejected : Bool := false
 deriving Repr, BEq, Inhabited
 
 /-- Kernel state of a declaration spanning lines `[startLine, stopLine]` with `constants`:
 `failed` when a route error line falls in the range, the route rejected the command it belongs
 to, or the checker named one of its constants; `verified` when it has constants and its
 command replayed (the command is the last recorded one starting at or before `startLine`, so
-`mutual` members count) or the checker accepted the file; `pending` while a run is in flight;
-else `notRun`. -/
+`mutual` members count) or the checker accepted the file; `fileRejected` when the checker rejected
+the file without naming it; `pending` while a run is in flight; else `notRun`. -/
 def kernelStateOf (f : KernelFacts) (startLine stopLine : Nat) (constants : Array String) :
     UIKernelState := Id.run do
   let hasConsts := !constants.isEmpty
@@ -151,6 +156,9 @@ def kernelStateOf (f : KernelFacts) (startLine stopLine : Nat) (constants : Arra
     | some n => constants.contains n
     | none => false
   if inRange || cmdFailed || named then return .failed
+  -- a rejected file proves none of its declarations: the constant it names may be one no
+  -- declaration's range holds (added by a command), and others may depend on it
+  if f.rejected then return .fileRejected
   if hasConsts && (cmd?.any (f.okLines.contains ·) || f.accepted) then return .verified
   if f.running then return .pending
   return .notRun
