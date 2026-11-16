@@ -35,7 +35,7 @@ web 1 click a[href="Basic-Types/#basic-types"]
 expect 20000 page 1 url ~ /reference/Basic-Types/
 web 1 click a[href="Basic-Types/Characters/#Char"]
 expect 20000 page 1 title = Characters
-expect chrome ~ The Lean Language Reference
+expect chrome ~ Lean | Characters
 expect chrome !~ 127.0.0.1
 expect page 1 js performance.getEntriesByType('resource').filter(e => !e.name.startsWith(location.origin)).map(e => e.name).join(' ') || 'none' = none
 expect page 1 js document.querySelectorAll('link[rel=stylesheet],script[src]').length > 3 = true
