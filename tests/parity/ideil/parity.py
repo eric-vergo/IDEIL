@@ -295,17 +295,29 @@ def m3(rows, d):
 def m4(rows, d):
     """M4: the process's exec to the first frame's swap (hidden instance, the launch's stamp)."""
     xs = []
+    logs = stamped = 0
     for k in range(1, 10):
         items = read_log(os.path.join(d, "launch", "launch-%d.log" % k))
         if items is None:
             break
+        logs += 1
         t = next((kv(x[1].split()[1:]).get("t") for x in items if x[0] == "line" and x[1].startswith("parity-launch ")), None)
         f = next((x for x in items if x[0] == "ft" and x[1].get("k") == "main"), None)
+        stamped += 1 if t else 0
         if t and f:
             xs.append((f[2] - int(t)) / 1e6)
     s = stats(xs)
+    # a row without a figure says why: the launches were not run (no log), or ran without the stamp or a frame
+    if xs:
+        note = "n %d; hidden instance; VS Code: process start to first contentful paint" % len(xs)
+    elif logs == 0:
+        note = "probe missing: no launch/launch-1.log (the launch part did not run in this run directory)"
+    elif stamped == 0:
+        note = "probe missing: %d launch log(s) without a `parity-launch` stamp line" % logs
+    else:
+        note = "probe missing: %d launch log(s) stamped, none with a main frame trace line" % logs
     row(rows, "M4", "launch: exec to the first frame's swap, median", get(s, "median"), VSCODE["m4"], VSCODE["m4"],
-        "<=", "ms", ("n %d; " % len(xs) if xs else "") + "hidden instance; VS Code: process start to first contentful paint")
+        "<=", "ms", note)
 
 
 def m6(rows, d):
@@ -798,6 +810,19 @@ def selftest():
         put(bad)
         if MODES.get("M3 p95") != "fail" and gate(collect(t)):
             errs.append("a report row failed the gate")
+        # M4: no launch log says so in the row's note; a stamped log with a main frame gives the exec-to-swap median
+        m4row = lambda: next(r for r in collect(t)["rows"] if r["metric"] == "M4")
+        if m4row()["ideil"] is not None or "no launch/launch-1.log" not in m4row()["note"]:
+            errs.append("M4 without a launch log: %s" % m4row())
+        os.makedirs(os.path.join(t, "launch"))
+        with open(os.path.join(t, "launch", "launch-1.log"), "w") as f:
+            f.write("parity-launch t=1000000000\nft k=main te=1\nftc s=1300000000\nft k=main te=1\n")
+        if m4row()["ideil"] is None or "without" in m4row()["note"]:
+            errs.append("M4 from a stamped launch log: %s" % m4row())
+        with open(os.path.join(t, "launch", "launch-1.log"), "w") as f:
+            f.write("ft k=main te=1\n")
+        if m4row()["ideil"] is not None or "stamp" not in m4row()["note"]:
+            errs.append("M4 from a log without the stamp: %s" % m4row())
     for e in errs:
         print("selftest:", e)
     print("parity selftest: %s" % ("FAIL" if errs else "PASS"))
