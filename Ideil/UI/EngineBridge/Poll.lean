@@ -37,6 +37,12 @@ report names, moves when the op starts. So such an answer also needs no op in fl
 generation its question started at (`Local.checkRunGen?`, `Local.routeRunGen?`); otherwise an
 answer about the text before an edit, arriving while the edit is on its way to the engine, would
 be recorded as a verdict on the text after it.
+
+The end of "busy" is the bridge's one signal that a text was finished (it reads the diagnostics,
+asks for the tokens and statuses, starts the checks). So every op is followed by at least one
+poll that counts as busy (`Local.busySeenEpoch?`), whatever the engine's status says by then: an
+edit handed over and finished between two reads of the status is not reported as checked with
+the diagnostics of the text before it.
 -/
 
 namespace Ideil.UI
@@ -680,8 +686,17 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   -- exit is not reported yet, a worker just started, a status not read) has not finished.
   let stated := (st?.any (·.finished.isSome)) && err.isNone
   let halted := err.isSome || (st?.any (·.stopped))
+  -- every op is followed by one poll that counts as busy: the end of "busy" is what reads the
+  -- diagnostics, asks for the tokens and statuses and starts the checks, and an op that started
+  -- and ended, with the engine finishing its text, between two reads of the status would
+  -- otherwise never be seen busy, and its text be reported checked with the diagnostics of the
+  -- text before
+  let epochNow ← br.sh.opEpoch.get
+  let unseen := st?.isSome && !opBusy && loc.busySeenEpoch? != some epochNow
   let busy := opBusy || switching || loc.pending || (st?.map (·.busy)).getD false ||
-    (st?.isSome && !stated && !halted)
+    (st?.isSome && !stated && !halted) || unseen
+  -- (no op in flight: the epoch is this poll's, ops start on this thread only)
+  if busy && !opBusy then loc := { loc with busySeenEpoch? := some epochNow }
   if busy && !loc.wasBusy then
     loc := { loc with busySinceMs := now }
     -- the infoview shows `(updating…)` until fresh goals arrive

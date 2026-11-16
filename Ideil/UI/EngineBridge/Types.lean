@@ -96,6 +96,9 @@ structure Local where
   lastDiagPollMs : Nat := 0
   /-- The engine was busy at the last poll (a busy-to-idle transition reads the diagnostics). -/
   wasBusy : Bool := true
+  /-- The op epoch at which a poll last reported the engine busy with no op in flight: every op
+  is followed by at least one such poll before the engine counts as finished (`poll`, step 3). -/
+  busySeenEpoch? : Option Nat := none
   /-- When the engine last went busy (ms). -/
   busySinceMs : Nat := 0
   /-- The engine label last sent (`supervised idle`, …). -/
