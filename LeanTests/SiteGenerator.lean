@@ -22,8 +22,9 @@ Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`; one unit, `SiteGenerat
    path, a folder named `dot` skipped, none on a path without one.
 3. **The build message's clause** (`layoutNote`, `Output`): Graphviz, the page, the page after
    the generator's warning; the output keeps its last 20 lines and the warning.
-4. **The run** (`CodeSite.runGenerator`, a stand-in generator script): the kernel replay's lines
-   as they come and its last one in the build message (`replayNote`); Build: Cancel ends the
+4. **The run** (`CodeSite.runGenerator`, a stand-in generator script): the kernel replay's
+   environment (`replayEnv`: the record, the worker; `replayRecordEnv` for a blueprint build),
+   its lines as they come and its last one in the build message (`replayNote`); Build: Cancel ends the
    generator and a process it started (its process group); the launcher's arguments
    come before `code-site`; the generator gets the `PATH` given, and the message's clause follows
    it: a `PATH` with a stand-in `dot` (Graphviz), one without (the page), and one whose `dot` the
@@ -218,6 +219,22 @@ private def runs (check : Check) : IO Unit := withTempDir fun tmp => do
   let lines := (← IO.FS.readFile log).splitOn "\n"
   check "run: another generator's environment has no font folder from IDEiL"
     (r.toOption.isSome && lines.contains "FONTS=") s!"{shown r} {lines}"
+  -- the kernel replay's environment: its record beside the site, its worker the generator as
+  -- IDEiL starts it (the launcher's two paths first), its time inside the generator's
+  let env ← Ideil.Project.CodeSite.replayEnv
+    { cmd := "/app/rt", pre := #["/tc/lib/lean", "/app/gen.dylib"], origin := .app } "/cache/x" 600000
+  check "replay: the record beside the site, the worker with the launcher's paths"
+    (env.contains (Ideil.Project.CodeSite.replayRecordVar, some "/cache/x/kernel-replay.json") &&
+      env.contains (Ideil.Project.CodeSite.replayWorkerVar,
+        some "/app/rt\n/tc/lib/lean\n/app/gen.dylib") &&
+      (env.contains (Ideil.Project.CodeSite.replaySecondsVar, some "480") ||
+        (← IO.getEnv Ideil.Project.CodeSite.replaySecondsVar).isSome)) s!"{env}"
+  -- a blueprint build's record: in IDEiL's blueprint cache, and none when that cache is off (the
+  -- test build's), never the generator's own place in the user's cache folder
+  let env ← Ideil.Project.replayRecordEnv
+  check "replay: a blueprint build's record is IDEiL's, or none"
+    (env == #[(Ideil.Project.replayRecordVar, some "")] ||
+      (← IO.getEnv Ideil.Project.replayRecordVar).isSome) s!"{env}"
   -- the kernel replay's lines: each one told as it comes, the last in the build message
   put gen "#!/bin/sh\necho 'Kernel replay: 2 of 2 modules to replay' >&2\n\
     echo 'Kernel replay: accepted, 2 modules' >&2\necho 'written'\n" (exec := true)

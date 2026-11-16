@@ -48,7 +48,7 @@ again.
 | `shots/` | the screenshots `MATRIX.md` refers to |
 
 Code references are `path` plus a function name; `fork:` paths are in the owner's verso-blueprint fork at the
-revision IDEiL pins (`fd59b81e`, `generator/lake-manifest.json`), `pilean:` paths in PILean
+revision IDEiL pins (`d708d33e`, `generator/lake-manifest.json`), `pilean:` paths in PILean
 (`github.com/eric-vergo/PILean`, `main`). The design records behind the packet are in `docs/decisions/` (the
 file names carry internal ids; the content is self-contained).
 

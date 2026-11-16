@@ -50,7 +50,7 @@ reset or move the owner's checkouts.
 | LeAnTeX | root, `manual/`, `proofs/`, `generator/` manifests | `9badbe4c` |
 | PILean (`pilean`) | root, `manual/`, `proofs/` manifests | `165bf564` |
 | `pilean-verso-manual` (PILean's `verso/manual`) | `manual/` manifest | `165bf564` |
-| VersoBlueprint | `generator/` manifest and the test sites | `fd59b81e` (trunk `v4.35.0` with pull requests #5 to #13: a kernel replay behind every "proved" of a site, one checker process per module under a memory limit, one divider per side-by-side node) |
+| VersoBlueprint | `generator/` manifest and the test sites | `d708d33e` (trunk `v4.35.0` with pull requests #5 to #15: a kernel replay behind every "proved" of a site, which checks what a site's declarations depend on, in dependencies too, from an export in a worker process; one divider per side-by-side node) |
 | verso | `manual/`, `generator/` | `ea2e2ab3` (`sbs`) |
 | subverso | `manual/`, `generator/` | `f53c070f` (`release/verso-v4.35.0`) |
 | Mathlib in the test projects | | `v4.35.0` (`56a00585`) |
@@ -80,7 +80,7 @@ the repository and not guaranteed to last).
 1. **`/tmp/rok5`, `/tmp/noper5`, `/tmp/ideil-preflight-mathlib`**: the recipe in `docs/PLAN-6.md` "Test
    projects" (check each fork clone out at its pin before `lake update` and set its remote URL to the
    lakefile's, or Lake clones it again). After the pins of round 8, rebuild their sites offline at
-   VersoBlueprint `fd59b81e` and LeAnTeX `9badbe4c`, or the `codesite` and `staticmath` flows fail on them.
+   VersoBlueprint `d708d33e` and LeAnTeX `9badbe4c`, or the `codesite` and `staticmath` flows fail on them.
 2. **`/tmp/pnt7`** (PrimeNumberTheoremAnd at `938912b`): `docs/research/round7/SCALE-PNT.md` §1; its three small
    package fetches (about 10 MB) need the owner's word first.
 3. **`/tmp/r8-x2/FiniteCongruence`** (the example from OpenAI's release): an APFS copy of `<session>/keep/r8/x2-example/`,
