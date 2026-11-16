@@ -98,7 +98,21 @@ structure Sim where
   recheck : Option (String × Nat × Bool) := none
   /-- Status reads since its worker died (the exit is reported after three). -/
   deadReads : Nat := 0
+  /-- A test holds the elaboration: the text it holds is not finished while this is set. -/
+  holdFinish : Bool := false
+  /-- A test holds the re-check's answer: `verify` decides (and records what of) at once, and
+  returns its answer only once this is cleared. -/
+  holdAnswer : Bool := false
+  /-- A test holds the text on its way to the worker: `update` waits while this is set. -/
+  holdUpdate : Bool := false
 deriving Inhabited
+
+/-- Waits while `held` is true of `sim`, five seconds at most (a forced order of events,
+`forced`). -/
+def waitWhile (sim : IO.Ref Sim) (held : Sim → Bool) : IO Unit := do
+  for _ in [0:5000] do
+    if !held (← sim.get) then return
+    IO.sleep 1
 
 /-- The world outside the editor: the inputs' version, and a random stream. -/
 structure World where
@@ -128,6 +142,7 @@ def simEngine (w : World) (sim : IO.Ref Sim) : Engine where
     sim.modify fun s => { s with held := t, version := 0, alive := true, loaded, wait,
                                  finished := none, deadReads := 0 }
   update v t := do
+    waitWhile sim (·.holdUpdate)
     let wait ← w.rand 3
     -- a dead worker takes nothing, but its supervisor keeps the text for the worker that follows
     sim.modify fun s => { s with held := t, version := v, wait, finished := none }
@@ -141,7 +156,7 @@ def simEngine (w : World) (sim : IO.Ref Sim) : Engine where
         let s := { s with deadReads := s.deadReads + 1 }
         ({ busy := false, progressLine := none, label := "sim",
            lastError := if s.deadReads > 3 then some "worker exited" else none }, s)
-      else if s.wait > 0 then
+      else if s.wait > 0 || s.holdFinish then
         ({ busy := true, progressLine := none, lastError := none, label := "sim" },
           { s with wait := s.wait - 1 })
       else
@@ -158,7 +173,7 @@ def simEngine (w : World) (sim : IO.Ref Sim) : Engine where
   shutdown := sim.modify fun s => { s with alive := false }
   verify _ _ := do
     IO.sleep 2
-    sim.modifyGet fun s =>
+    let answer ← sim.modifyGet fun s =>
       match s.alive, s.finished with
       | true, some (text, loaded) =>
         let t := truth text loaded
@@ -167,6 +182,8 @@ def simEngine (w : World) (sim : IO.Ref Sim) : Engine where
                 reason := if ok then "" else "stand-in" },
           { s with recheck := some (text, loaded, ok) })
       | _, _ => (none, s)
+    waitWhile sim (·.holdAnswer)
+    return answer
   inputs := do
     let now ← w.inputs.get
     let s ← sim.get
@@ -450,6 +467,102 @@ def explore (seed n : Nat) (diskPollMs : Nat := 0) : IO (Array String × Nat × 
       return (← run.bad.get, weak, strong, used)
     finally Ideil.Project.Trust.override.set old
 
+/-! ## A forced order: a re-check's answer against an Undo -/
+
+/-- One order of events that a random run meets only under load, forced with the stand-in's
+holds. The file holds `Falpha` (a forgery: it elaborates, and the independent check rejects it).
+Its tab is shown and the `F` deleted before the first check finishes, so the check after open is
+of `alpha`, which the independent check accepts. Then Undo brings the saved text back, and the
+re-check's answer about `alpha` reaches the bridge:
+
+* `0`: before the Undo, so the poll that hands the old text to the engine finds the answer while
+  that hand-over is still in flight;
+* `1`: while the hand-over is in flight, found by the poll after the one that started it;
+* `2`: after the hand-over ended.
+
+In no order is the answer about `alpha` one about `Falpha`. Returns the violations the oracle
+found, the tab's final mark, and whether the re-check that answered was of `alpha` (the order
+was the forced one). -/
+def forcedOrder (order : Nat) : IO (Array String × Option TabCheck × Bool) :=
+  withTempDir fun dir => do
+    let old ← Ideil.Project.Trust.override.get
+    Ideil.Project.Trust.override.set (some .off)
+    try
+      let a := dir / "A.lean"
+      let n0 := dir / "N.md"
+      IO.FS.writeFile a "Falpha\n"
+      IO.FS.writeFile n0 "notes\n"
+      let s0 : State := { docs := #[← load a, ← load n0], active := 1, cols := 100, rows := 30,
+                          tree := { root := dir } }
+      let br ← EngineBridge.new
+        { kind := .supervised, debounceMs := 0, autoRestartDelayMs := 0, inputsPollMs := 0 }
+        s0.doc.path
+      let r ← Stub.new 100 30
+      let w : World := { inputs := ← IO.mkRef 0, seed := ← IO.mkRef 7 }
+      let sim ← IO.mkRef ({} : Sim)
+      keep br w sim a "Falpha\n" 0
+      let run : Run := { r, b := Stub.backend r, br, hk := EngineBridge.hooks br, w,
+                         sims := #[(a, sim)], bad := ← IO.mkRef #[], seen := ← IO.mkRef (0, 0) }
+      run.hk.onOpen s0
+      let mut sh : Shell := { st := s0, diskPollMs := 0 }
+      sh ← run.settle sh "the start"
+      -- the tab is shown and edited before its first check finishes
+      sim.modify ({ · with holdFinish := true, holdAnswer := true })
+      sh ← run.step sh #[.app (.command .nextTab)]
+      sh ← run.settle sh "switch"
+      sh ← run.step sh #[.key .delete {}]
+      sh ← run.settle sh "delete"
+      -- the engine finishes `alpha`; the check after open is made of it, and its answer held
+      sim.modify ({ · with holdFinish := false })
+      sh ← run.settle sh "finish"
+      let answered : IO Unit := do
+        sim.modify ({ · with holdAnswer := false })
+        for _ in [0:5000] do
+          if (← br.sh.checkAnswer.get).isSome then break
+          IO.sleep 1
+      let raw (sh : Shell) (es : Array Event) : IO Shell := do
+        r.events.set es
+        let some sh ← IdeilGui.step run.b run.hk sh (pollMs := 0)
+          | throw (IO.userError "the shell quit")
+        discard <| Stub.take r
+        discard <| run.assert sh .step "undo"
+        return sh
+      sim.modify ({ · with holdUpdate := true })
+      if order == 0 then answered
+      -- Undo: the saved text again; the poll starts its hand-over, which the stand-in holds
+      sh ← raw sh #[.app (.command .undo)]
+      if order == 1 then
+        answered
+        sh ← raw sh #[]
+      sim.modify ({ · with holdUpdate := false })
+      if order == 2 then
+        sh ← run.step sh
+        answered
+      sh ← run.settle sh "undo"
+      -- until the engine has finished the text after the Undo and the bridge said so
+      for _ in [0:400] do
+        if !(sh.st.tabCheck? 0 matches some (.checking _)) then break
+        IO.sleep 2
+        sh ← run.step sh
+        discard <| run.assert sh .step "undo"
+      sh ← run.settle sh "undo"
+      let of ← sim.get
+      run.hk.onQuit
+      return (← run.bad.get, sh.st.tabCheck? 0, of.recheck == some ("alpha\n", 0, true))
+    finally Ideil.Project.Trust.override.set old
+
+/-- The three orders of `forcedOrder`: the answer about the text before the Undo never gives the
+text after it the stronger mark. -/
+def forced (check : Check) : IO Unit := do
+  for (order, name) in [(0, "before the Undo, found while the old text is on its way"),
+      (1, "while the old text is on its way"), (2, "after the old text arrived")] do
+    let (bad, mark, of) ← forcedOrder order
+    check s!"verdict oracle: forced order, a re-check's answer {name}: the stand-in's re-check \
+        was of the text before the Undo" of ""
+    check s!"verdict oracle: forced order, a re-check's answer {name}: the text after the Undo \
+        has no double tick from the answer about the text before it"
+      (bad.isEmpty && !(mark matches some (.passed _))) s!"{repr mark} {bad.toList.take 2}"
+
 /-! ## The loop's look at the disk -/
 
 /-- A tab of `f` as the engine's reports leave a file that was re-checked and accepted. -/
@@ -609,6 +722,7 @@ def sites (check : Check) : IO Unit := do
 def run (check : Check) : IO Unit := do
   sites check
   diskUnits check
+  forced check
   planted check
   -- the version tag moves with the text, in the one function
   let d : EditorDoc := {}
