@@ -17,8 +17,11 @@ one source into a literal:
   when a module file of `Ideil/` or `IdeilGui/` has neither, so the graph is never partial;
 * `layer_table%` — the layers, their allowed imports and the module rules of
   `scripts/layers.txt`, the table `scripts/layer-check.sh` enforces;
-* `spawn_sites%` — every declaration that starts a process, with its kind and reason, from the
-  table `SITES` of `scripts/spawn-check.py`, the gate that fails on an unnamed start;
+* `spawn_sites%` — every declaration that starts a process without a permit, with its kind and
+  reason, from the table `UNGATED` of `scripts/spawn-check.py`, the gate that fails on an unnamed
+  start;
+* `callers_of% f g …` — the declarations of IDEiL's modules whose definitions use `f`, `g`, …
+  directly (the starts behind a permit: the callers of `Ideil.Rt.Permit.spawn` and `run`);
 * `shot_targets% "name"` — the named targets of a scripted screenshot
   (`manual/static/shots/<name>.targets.txt`, written beside the shot by `scripts/docs-shots.sh`);
 * `ctor_names% T` — every constructor of the inductive type `T` with its doc string;
@@ -165,10 +168,13 @@ def stringLiterals (s : String) : Array String := Id.run do
       else cur := some (acc.push c)
   return out
 
-/-- The entries of the `SITES` table of `scripts/spawn-check.py`: (`file:declaration`, kind,
+/-- The name of the table of `scripts/spawn-check.py` that lists every ungated start. -/
+def sitesTable : String := "UNGATED"
+
+/-- The entries of the table `sitesTable` of `scripts/spawn-check.py`: (`file:declaration`, kind,
 reason). An entry may continue on the next line. -/
 def parseSites (text : String) : Array (String × String × String) := Id.run do
-  let some body := (text.splitOn "\nSITES = {\n")[1]? | return #[]
+  let some body := (text.splitOn s!"\n{sitesTable} = \{\n")[1]? | return #[]
   let body := (body.splitOn "\n}\n").headD ""
   let mut out := #[]
   let mut pending : Array String := #[]
@@ -181,8 +187,8 @@ def parseSites (text : String) : Array (String × String × String) := Id.run do
       pending := #[]
   return out
 
-/-- `spawn_sites%`: `Array (String × String × String)`, the `SITES` of `scripts/spawn-check.py`
-in their order. -/
+/-- `spawn_sites%`: `Array (String × String × String)`, the ungated starts of
+`scripts/spawn-check.py` (its table `UNGATED`) in their order. -/
 syntax (name := spawnSites) "spawn_sites%" : term
 
 /-- The elaborator of `spawn_sites%`. -/
@@ -190,13 +196,33 @@ syntax (name := spawnSites) "spawn_sites%" : term
 def elabSpawnSites : TermElab := fun _ expected? => do
   let text ← IO.FS.readFile ((← repoRoot) / "scripts" / "spawn-check.py")
   let sites := parseSites text
-  let starts := ((text.splitOn "\nSITES = {\n")[1]?.map fun b =>
+  let starts := ((text.splitOn s!"\n{sitesTable} = \{\n")[1]?.map fun b =>
     (((b.splitOn "\n}\n").headD "").splitOn "\": (").length - 1).getD 0
   if sites.isEmpty || sites.size != starts then
-    throwError "spawn_sites%: read {sites.size} of the {starts} entries of SITES in \
+    throwError "spawn_sites%: read {sites.size} of the {starts} entries of {sitesTable} in \
       scripts/spawn-check.py; each entry is \"file:declaration\": (\"kind\", \"why\")"
   let stx ← sites.mapM fun (k, kind, why) => `(($(quote k), $(quote kind), $(quote why)))
   elabTerm (← `((#[$stx,*] : Array (String × String × String)))) expected?
+
+/-- `callers_of% f g …`: `Array String`, the declarations of IDEiL's modules (no internal names)
+whose definitions use one of the constants `f`, `g`, … directly, sorted. -/
+syntax (name := callersOf) "callers_of% " ident+ : term
+
+/-- The elaborator of `callers_of%`. -/
+@[term_elab callersOf]
+def elabCallersOf : TermElab := fun stx expected? => do
+  let `(callers_of% $fs:ident*) := stx | throwUnsupportedSyntax
+  let targets ← fs.mapM fun f => realizeGlobalConstNoOverloadWithInfo f
+  let env ← getEnv
+  let mut out : Array String := #[]
+  for (n, info) in env.constants.toList do
+    if n.isInternal || targets.contains n then continue
+    let some i := env.getModuleIdxFor? n | continue
+    unless ownModule env.header.moduleNames[i.toNat]! do continue
+    let some v := info.value? | continue
+    if targets.any v.getUsedConstants.contains then out := out.push n.toString
+  if out.isEmpty then throwError "callers_of%: nothing uses {targets}"
+  elabTerm (← `(($(quote (out.qsort (· < ·))) : Array String))) expected?
 
 /-- A shot's named targets: the picture's size in points and each target's rectangle. -/
 structure ShotTargets where

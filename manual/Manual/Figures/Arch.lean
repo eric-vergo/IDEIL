@@ -176,6 +176,13 @@ def layerGraph : Pic :=
         label s!"Not drawn: {skipImports} imports that skip to a lower layer (allowed)." m
           (legendY + 20) pal.muted sizes.small]) }
 
+/-- The first clause of a doc string, for a row of a picture: up to the first `: `, ` (`, `; ` or
+`.`, without backticks. -/
+def clause (doc : String) : String :=
+  let d := (doc.replace "`" "").replace "\n" " "
+  let cut := [": ", " (", "; ", ". "].foldl (fun acc sep => (acc.splitOn sep).headD acc) d
+  if cut.endsWith "." then (cut.dropEnd 1).toString else cut
+
 /-! ### The processes -/
 
 /-- A kind of process the app starts, drawn as one box: its name, the column of its
@@ -185,55 +192,58 @@ structure Proc where
   name : String
   /-- `gated`, `own` or `user`. -/
   kind : String
-  /-- The sites of `SITES` that start it. -/
+  /-- The sites that start it. -/
   sites : Array String
+  /-- A line under the name. -/
+  note : String := ""
 
-/-- The processes IDEiL starts and the sites that start each, grouped as the picture shows them. -/
+/-- The processes IDEiL starts without a permit and the sites that start each, as the picture
+groups them (the starts behind a permit are read from the code: `gatedCallers`). -/
 def processes : Array Proc := #[
-  { name := "engine worker, one per tab", kind := "gated",
-    sites := #["Ideil/Engine/Supervised.lean:spawn"] },
-  { name := "lean --server", kind := "gated", sites := #["Ideil/Engine/External.lean:spawn"] },
-  { name := "lake", kind := "gated", sites := #["Ideil/Project/Build.lean:startWith",
-      "Ideil/Project/Build.lean:spawnResident", "Ideil/Project/Setup.lean:runWithTimeout"] },
-  { name := "git", kind := "gated", sites := #["Ideil/Project/Git.lean:spawn"] },
-  { name := "blueprint generator", kind := "gated", sites := #[
-      "Ideil/Project/CodeSite.lean:runGenerator", "Ideil/Project/AutoBlueprint.lean:runWorker",
-      "Ideil/Project/AutoBlueprint.lean:viaScript"] },
   { name := "kernel checker", kind := "own",
     sites := #["Ideil/Kernel/Verify.lean:runWithTimeout"] },
-  { name := "Library git", kind := "own", sites := #["Ideil/Project/Library.lean:runGit"] },
+  { name := "Library git", kind := "own", sites := #["Ideil/Project/Library.lean:runGit",
+      "Ideil/Project/Library.lean:ownGit"] },
   { name := "site viewer", kind := "own", sites := #["Ideil/Project/Viewer.lean:launch",
       "Ideil/Project/Viewer.lean:available"] },
   { name := "lean --print-prefix", kind := "own", sites := #["Ideil/Rt/Sysroot.lean:askPrefix"] },
   { name := "system tools", kind := "own", sites := #["Ideil/Rt/IO.lean:startGuard",
       "Ideil/Rt/IO.lean:descendants", "Ideil/Rt/IO.lean:stopTree", "Ideil/Rt/Proc.lean:psSample",
       "Ideil/Engine/External.lean:sampleRss", "Ideil/Engine/Supervised.lean:defaultHardMb",
-      "Ideil/Engine/RuntimePins.lean:readPins", "Ideil/Project/CodeSite.lean:startOf?",
-      "Ideil/Project/BuildVerify.lean:verifySignature"] },
+      "Ideil/Project/CodeSite.lean:startOf?", "Ideil/Project/BuildVerify.lean:verifySignature"] },
   { name := "the user's shell", kind := "user",
     sites := #["Ideil/UI/App/Terminal.lean:spawnTermPty"] },
   { name := "open (a URL)", kind := "user", sites := #["Ideil/UI/App/Files.lean:openUrl"] },
   { name := "trash", kind := "user", sites := #["Ideil/Project/Tree.lean:trashWith"] }]
 
-/-- The start sites of `scripts/spawn-check.py`. -/
+/-- What a permit can be for: the effects that run a folder's code (`Ideil.Rt.Permit.For`). -/
+def permitKinds : Array (String × String) := ctor_names% Ideil.Rt.Permit.For
+
+/-- The declarations that start a process behind a permit (they call `Ideil.Rt.Permit.spawn` or
+`Ideil.Rt.Permit.run`), read from the code. -/
+def gatedCallers : Array String := callers_of% Ideil.Rt.Permit.spawn Ideil.Rt.Permit.run
+
+/-- The ungated start sites of `scripts/spawn-check.py`. -/
 def sites : Array (String × String × String) := spawn_sites%
 
-/-- The primitives every start goes through (`primitive` in `SITES`). -/
-def primitives : Array String := (sites.filter (·.2.1 == "primitive")).map (·.1)
+/-- The primitives every start goes through, and the permit's own starts over them (`primitive`
+and `permit` in the table). -/
+def primitives : Array String :=
+  (sites.filter fun (_, k, _) => k == "primitive" || k == "permit").map (·.1)
 
-/-- What disagrees between `SITES` and the picture: a site drawn under no process or under two, a
+/-- What disagrees between the table of ungated starts and the picture: a site drawn under no process or under two, a
 site drawn that is not in the table, a process in the wrong column. Empty when they agree. -/
 def processProblems : Array String := Id.run do
   let mut out := #[]
   for (k, kind, _) in sites do
-    if kind == "primitive" then continue
+    if kind == "primitive" || kind == "permit" then continue
     let under := processes.filter (·.sites.contains k)
     if under.size != 1 then out := out.push s!"{k} is drawn under {under.size} processes"
     for p in under do
       if p.kind != kind then out := out.push s!"{k} is {kind} but drawn in {p.kind}"
   for p in processes do
     for s in p.sites do
-      unless sites.any (·.1 == s) do out := out.push s!"{s} is not a site of SITES"
+      unless sites.any (·.1 == s) do out := out.push s!"{s} is not a site of the table"
   return out
 
 #guard processProblems.isEmpty
@@ -241,6 +251,11 @@ def processProblems : Array String := Id.run do
 /-- `file:declaration` as the picture names it: the file's last part without `.lean`, a dot, the
 declaration (`Supervised.spawn`). -/
 def shortSite (s : String) : String :=
+  if !s.contains ':' then
+    -- a declaration's name: its last two components
+    let cs := s.splitOn "."
+    ".".intercalate (cs.drop (cs.length - min cs.length 2))
+  else
   match s.splitOn ":" with
   | [f, d] =>
     if f.endsWith ".c" then s!"{d} (C)" else
@@ -249,8 +264,18 @@ def shortSite (s : String) : String :=
     s!"{base}.{d}"
   | _ => s
 
-/-- The height of a process's box: its name and one line per site. -/
-def procHeight (p : Proc) : Float := 26 + p.sites.size.toFloat * 14 + 6
+/-- The height of a process's box: its name, its note and one line per site. -/
+def procHeight (p : Proc) : Float :=
+  26 + (if p.note.isEmpty then 0 else 14) + p.sites.size.toFloat * 14 + 6
+
+/-- `s` cut with `…` to fit `width` at `size`. -/
+def fitText (s : String) (size width : Float) : String := Id.run do
+  if textWidth s size ≤ width then return s
+  let mut t := s
+  for _ in [0:s.length] do
+    t := (t.dropEnd 1).toString
+    if textWidth (t ++ "…") size ≤ width then return t.trimAsciiEnd.toString ++ "…"
+  return "…"
 
 /-- The app and the processes it starts, in three columns by `scripts/spawn-check.py`'s kinds:
 the folder's code behind a trust check, IDEiL's own programs and system tools, and what the user
@@ -262,16 +287,22 @@ def processPicture : Pic :=
   let gap : Float := 16
   let appH : Float := 92
   let top := m + appH + 46
-  let cols := #[("gated", "the folder's code, behind trust"), ("own", "IDEiL's own programs"),
+  let cols := #[("gated", "the folder's code, behind a permit"), ("own", "IDEiL's own programs"),
     ("user", "the user's own actions")]
   let colX (i : Nat) : Float := m + i.toFloat * (colW + gap)
+  let gated : Array Proc := (permitKinds.map fun (n, doc) =>
+      { name := n, kind := "gated", sites := #[], note := clause doc }) ++
+    #[{ name := "started behind a permit by", kind := "gated", sites := gatedCallers }]
+  let procs := gated ++ processes
   let colHeight (k : String) : Float :=
-    (processes.filter (·.kind == k)).foldl (fun h p => h + procHeight p + 10) 0
+    (procs.filter (·.kind == k)).foldl (fun h p => h + procHeight p + 10) 0
   let height := top + 24 + (cols.foldl (fun h (k, _) => max h (colHeight k)) 0) + m + 10
   let width := 2 * m + 3 * colW + 2 * gap
   { width, height
-    alt := "The IDEiL process and the processes it starts, in three groups. " ++
-      " ".intercalate (cols.toList.map fun (k, title) =>
+    alt := "The IDEiL process and the processes it starts, in three groups. The folder's code, \
+      behind a permit: " ++ ", ".intercalate (permitKinds.toList.map (·.1)) ++
+      ", started by " ++ ", ".intercalate (gatedCallers.toList.map shortSite) ++ ". " ++
+      " ".intercalate ((cols.toList.drop 1).map fun (k, title) =>
         s!"{title.capitalize}: " ++ ", ".intercalate
           ((processes.filter (·.kind == k)).toList.map (·.name)) ++ ".")
     draw := fun pal =>
@@ -292,19 +323,23 @@ def processPicture : Pic :=
         let head := Shape.group #[
           label title (x + colW / 2) (top + 4) ink sizes.text .middle 1.3,
           arrow #[⟨x + colW / 2, m + appH + 2⟩, ⟨x + colW / 2, top - 14⟩] ink 1.5]
-        let (_, boxes) := (processes.filter (·.kind == k)).foldl (init := (top + 16, #[]))
+        let (_, boxes) := (procs.filter (·.kind == k)).foldl (init := (top + 16, #[]))
           fun (y, acc) p =>
             let h := procHeight p
+            let off := if p.note.isEmpty then 0 else 14
+            let note := if p.note.isEmpty then #[] else
+              #[label (fitText p.note sizes.small (colW - 24)) (x + 12) (y + 36) pal.muted
+                sizes.small]
             let lines := p.sites.zipIdx.map fun (s, j) =>
-              label (shortSite s) (x + 12) (y + 38 + j.toFloat * 14) pal.muted sizes.small
+              label (shortSite s) (x + 12) (y + 38 + off + j.toFloat * 14) pal.muted sizes.small
             let b := Shape.group (#[
               box x y colW h (some pal.surface) (some ink) sizes.radius
                 (if k == "gated" then 1.75 else sizes.stroke),
-              label p.name (x + 12) (y + 19) pal.ink sizes.text .start 1.25] ++ lines)
+              label p.name (x + 12) (y + 19) pal.ink sizes.text .start 1.25] ++ note ++ lines)
             (y + h + 10, acc.push b)
         Shape.group (#[head] ++ boxes)
-      let gateNote := label "gated: refused in restricted mode (Ideil.UI.Trust.permits)"
-        m (height - m) pal.warn sizes.small
+      let gateNote := label "behind a permit: only the trust decision makes one \
+        (Ideil.Rt.Permit.ask); restricted mode makes none" m (height - m) pal.warn sizes.small
       .group (#[app] ++ columns ++ #[gateNote]) }
 
 /-! ### Workspace trust -/
@@ -383,13 +418,6 @@ def trustPicture : Pic :=
 
 /-! ### The verdict of a document -/
 
-/-- The first clause of a doc string, for a row of a picture: up to the first `: `, ` (`, `; ` or
-`.`, without backticks. -/
-def clause (doc : String) : String :=
-  let d := (doc.replace "`" "").replace "\n" " "
-  let cut := [": ", " (", "; ", ". "].foldl (fun acc sep => (acc.splitOn sep).headD acc) d
-  if cut.endsWith "." then (cut.dropEnd 1).toString else cut
-
 /-- A mark as the picture shows it: a count written `N`. -/
 def markShown (m : String) : String := m.replace "0" "N"
 
@@ -411,7 +439,7 @@ def verdictPicture : Pic :=
       let rows := tabStates.zipIdx.map fun ((n, doc, s), i) =>
         let y := m + 14 + i.toFloat * rowH
         let ink := if s.isError then pal.bad else if s.isProblem then pal.warn else
-          if s matches .passed then pal.good else pal.muted
+          if s matches .passed _ then pal.good else pal.muted
         Shape.group #[
           box m y 54 (rowH - 6) (some pal.surface) (some ink) 5 1.5,
           markShape (markShown s.mark) (m + 27) (y + (rowH - 6) / 2 + sizes.text * 0.34) ink,

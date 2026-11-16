@@ -56,12 +56,14 @@ does not contain their names ({ref "arch-gui-launch"}[Launch and the Bundle]).
 
 Around them, the editor starts and supervises other programs, each only through IDEiL's own
 process layer ({ref "arch-rt-proc"}[Processes]) and never on the UI thread. The picture is drawn
-from the list of every place IDEiL starts a process ({file}`scripts/spawn-check.py`, the gate that
-fails on a start it does not name), each start site under the process it starts:
+from the code: the starts that may run a folder's code go through a permit only the trust decision
+makes ({api}`Ideil.Rt.Permit`), and the picture lists the declarations that call it; every other
+start is named in the start gate's table ({file}`scripts/spawn-check.py`), and the picture puts each
+under the process it starts:
 
 :::drawn IdeilManual.Figures.Arch.processPicture
-The app and what it starts, in the three kinds of the start gate. Every start goes through the
-runtime layer's primitives; a gated start is refused in restricted mode.
+The app and what it starts. Every start goes through the runtime layer's primitives; a start of
+the folder's code needs a permit, which restricted mode never gives.
 :::
 
 
