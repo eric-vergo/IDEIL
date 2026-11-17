@@ -31,15 +31,16 @@ seen locally when this was written (no fetch was made to check them).
 | Repository | Local path | Visibility | Trunk | Head (origin, as known locally) | What it is |
 |---|---|---|---|---|---|
 | IDEiL | `/Users/eric/Github/IDEIL` | private | `claude/ideil-research-scope-az6yia` | `0d865a4a` + this batch | the IDE |
-| LeAnTeX | `LeAnTeX` | public | `main` | `9badbe4c` | TeX renderer in Lean |
-| PILean | `PILean` | public | `main` | `165bf564` | image library in Lean, with `verso/`, `verso/manual`, `leantex/`, `mathlib/` packages |
+| LeAnTeX | `LeAnTeX` | public | `main` | `1a4a3d93` | TeX renderer in Lean |
+| PILean | `PILean` | public | `main` | `3b6ae17c` | image library in Lean, with `verso/`, `verso/manual`, `leantex/`, `mathlib/` packages |
 | verso (fork) | `verso` | public | `sbs` (held) | `ea2e2ab3` | the documentation tool; its 4.36 copy `sbs-main` (`f37e8787`) is local only, held at the owner's decision |
 | subverso (fork) | `subverso` | public | `main` (4.36 line); `release/verso-v4.35.0` (4.35 line) | `a7c17e56` / `f53c070f` | Verso's code highlighting |
 | verso-blueprint (fork) | `verso-blueprint` | public | `v4.35.0` | trunk moved past IDEiL's pin by FX-V2 (pull request #10) | the blueprint genre and generator |
 | Rokicki's Constant | `Rokicki-s-Constant` | public | `main` | `12aced5` | the owner's project; its site at <https://eric-vergo.github.io/Rokicki-s-Constant/> |
 
 The local checkouts' own branches may lag their `origin` (agents work in worktrees and push from there): the
-LeAnTeX checkout's `main` is at `0b90627`, PILean's at `df5efb3`, both ancestors of their `origin/main`. Never
+LeAnTeX checkout's `main` is at `1a4a3d93` (its `origin/main`), PILean's at `6fa972f`, the parent of its
+`origin/main` `3b6ae17c`. Never
 reset or move the owner's checkouts.
 
 ## Pins and how each package folder is obtained
@@ -47,9 +48,9 @@ reset or move the owner's checkouts.
 | Pin | Where | Revision |
 |---|---|---|
 | Lean | `lean-toolchain` | `v4.35.0` |
-| LeAnTeX | root, `manual/`, `proofs/`, `generator/` manifests | `9badbe4c` |
-| PILean (`pilean`) | root, `manual/`, `proofs/` manifests | `165bf564` |
-| `pilean-verso-manual` (PILean's `verso/manual`) | `manual/` manifest | `165bf564` |
+| LeAnTeX | root, `manual/`, `proofs/`, `generator/` manifests | `1a4a3d93` |
+| PILean (`pilean`) | root, `manual/`, `proofs/` manifests | `3b6ae17c` |
+| `pilean-verso-manual` (PILean's `verso/manual`) | `manual/` manifest | `3b6ae17c` |
 | VersoBlueprint | `generator/` manifest and the test sites | `9f7cabb5` (trunk `v4.35.0` with pull requests #5 to #16: a kernel replay behind every "proved" of a site, which checks what a site's declarations depend on, in dependencies too, from an export in a worker process; one divider per side-by-side node) |
 | verso | `manual/`, `generator/` | `ea2e2ab3` (`sbs`) |
 | subverso | `manual/`, `generator/` | `f53c070f` (`release/verso-v4.35.0`) |
