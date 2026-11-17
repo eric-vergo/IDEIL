@@ -80,7 +80,7 @@ bash scripts/release-build.sh <empty folder> --name NAME --email EMAIL --date DA
 The script pushes nothing, adds no remote, installs nothing and never opens the app. Publishing is then
 two steps by hand: push that one commit (the folder's `main`) to the public repository, and attach the
 image and its `.sha256`. The bundle is signed ad hoc; a signature with a Developer ID and notarization
-are not part of this script (they need the owner's certificate, and re-signing changes the image's
+are not part of this script (they need a Developer ID certificate, and re-signing changes the image's
 hash, so they come before the image is published). The package folders are copied as they are, their
 built files included, so the script proves that the product builds from the commit with the pinned
 packages, not that the packages build from nothing.

@@ -35,7 +35,7 @@
 #      where it would have been fetched;
 #   5. scripts/bundle-app.sh --dmg in the release checkout: the product bundle and the disk image,
 #      signed ad hoc (CODESIGN_IDENTITY and IDEIL_SIGN_IDENTITY are cleared; a named identity and
-#      notarization are a separate step, with the owner's certificate);
+#      notarization are a separate step, with a Developer ID certificate);
 #   6. checks on what was built: the release checkout is still clean at the commit, the bundled
 #      manual's Source links name that commit (scripts/identity.sh links), the signature is ad hoc,
 #      `ideil --verify-build` (the terminal editor beside the bundle, under a scratch home) and
