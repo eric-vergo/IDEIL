@@ -33,7 +33,9 @@ That every subprocess start goes through `allowed` is a property of the code tha
   (`decide` does not read it).
 * `IdeilProofs.UI.TrustPolicy.mode_off_iff`: when `IDEIL_TRUST` switches trust off.
 * `IdeilProofs.UI.TrustPolicy.mode_product_ne_off`: the product build (on by default, `off` not
-  honoured) never switches trust off.
+  honoured) never switches trust off. It is about the mode only: which records the store holds
+  is the settings folder's `trust` file, and a variable that moves the whole settings folder
+  (`IDEIL_HOME`) moves that file with it.
 -/
 
 namespace IdeilProofs.UI.TrustPolicy
@@ -131,7 +133,10 @@ theorem mode_off_iff (env? : Option String) (dir? : Option System.FilePath)
           split <;> simp
 
 /-- The product build (trust on by default, `off` not honoured) never switches trust off, whatever
-the environment says. -/
+the value `env?` of the trust variable and the settings folder `dir?` are: its mode is the
+store of the settings folder, or the records of this run when there is no settings folder. The
+statement does not say which folders that store trusts: a variable that moves the whole settings
+folder (`IDEIL_HOME`) moves its `trust` file with it. -/
 theorem mode_product_ne_off (env? : Option String) (dir? : Option System.FilePath) :
     TrustMode.of env? dir? true false ≠ .off := by
   intro h

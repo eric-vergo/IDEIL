@@ -33,6 +33,15 @@ tag := "env-lean"
 
 How Lean is run. `--engine`, `--kernel` and `--checker` on the command line win over the variables.
 
+IDEiL's own Lean toolchain (its library, its `lean` for a file no project governs, its checker
+programs) is the folder `LEAN_SYSROOT` names when that variable is set, else elan's folder for the
+Lean version IDEiL was built with (`ELAN_HOME`, default `~/.elan`). Whatever folder that is, the
+second checker's verdict is taken only from the checker program this IDEiL was built with: the
+build records the size and SHA-256 of `con-leche` and `leanchecker`, and a program of that name
+that differs gives `check: n/a` with the reason (`unavailable:` on the command line), never a
+tick. The same holds for the runtime libraries the supervised engine's worker loads from that
+folder: they must be the build's, or the worker that carries its own runtime is used.
+
 :::table +header
 * * Variable
   * Effect
@@ -181,7 +190,10 @@ programs it uses. A path moves the file; `off` neither reads nor writes it.
   * Effect
 * * {env}`IDEIL_HOME`
   * The folder of every settings file (default `~/.config/ideil`): config, theme, recent files and
-    folders, sessions, command and scratchpad history, and the blueprint cache; `off` keeps none.
+    folders, sessions, command and scratchpad history, the workspace trust records (the file
+    `trust`) and the blueprint cache; `off` keeps none. Moving the folder moves the trust records
+    with it: IDEiL trusts what the `trust` file of the folder it is given lists, so set this
+    variable only to a folder of your own.
     The web views then keep no website data. Each file's own variable below still wins. A `HOME`
     that is unset, empty or not an absolute path also means no settings folder
     ({ref "no-settings-folder"}[Without a Settings Folder]).

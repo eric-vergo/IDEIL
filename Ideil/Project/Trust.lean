@@ -16,10 +16,13 @@ everything below it) live in `IDEIL_HOME/trust`, the settings directory's `trust
 test build the variable `IDEIL_TRUST` (the `trust` hook, `Ideil.Rt.TestHooks`) overrides it: `off`
 switches trust off, an absolute path names another file (the test suites' fixture roots, or an
 empty file for the tests of trust itself); see `Ideil.UI.TrustMode.of`. The product reads no such
-variable: its records are the settings folder's own, so no setting of the environment can name a
-file that trusts every folder. Trust is on by default (`onByDefault`): an unset `IDEIL_TRUST` means
-the
-settings directory's `trust` file. When there is no settings directory (`IDEIL_HOME=off`, no
+variable: no variable names a trust file by itself and none switches trust off. Its records are
+the `trust` file of the settings folder, wherever that folder is: the variables that move the
+whole settings folder (`IDEIL_HOME`, `IDEIL_CONFIG`, `HOME`; `Ideil.Project.ConfigDir`) move the
+trust file with it. So a process that sets the environment of a launch can hand IDEiL a settings
+folder whose trust file trusts every folder; that process runs as the same user, which is not a
+boundary IDEiL defends (`SECURITY.md`, the threat model). Trust is on by default (`onByDefault`):
+an unset `IDEIL_TRUST` means the settings directory's `trust` file. When there is no settings directory (`IDEIL_HOME=off`, no
 `HOME` or not an absolute one) and `IDEIL_TRUST` is unset, **Trust** records in memory for this run
 (`sessionGrants`), and the editor says once that the trust is kept until it quits. The test suites
 name their own file (`scripts/home-isolate.sh`).

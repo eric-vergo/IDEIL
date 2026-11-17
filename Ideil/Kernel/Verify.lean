@@ -5,7 +5,9 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Lean
 import LeanExport.Basic
 import Ideil.Kernel.Types
+import Ideil.Kernel.CheckerPins
 import Ideil.Rt.IO
+import Ideil.Rt.SharedRuntime
 import Ideil.Rt.Sysroot
 import Ideil.Rt.TestHooks
 
@@ -22,6 +24,12 @@ under dependencies; never the whole import closure, see
 * `leanchecker --from-export FILE`: the official C++ kernel on the same file.
 
 `check` never throws; every outcome is a `Verdict`.
+
+A verdict is taken only from the checker program IDEiL was built with (`checkerPins`: its size
+and sha256, recorded at build time). The folder the program is run from is IDEiL's toolchain as
+found at run time (`Ideil.Rt.sysroot`, which `LEAN_SYSROOT` can point elsewhere); a program
+there that differs gives `unavailable` with the reason, which the editor shows as "no second
+checker" and never as a tick (`pinProblem?`).
 -/
 
 namespace Ideil.Kernel.Verify
@@ -83,6 +91,33 @@ def checkerPath (exe : String) : IO System.FilePath := do
     return (tc : System.FilePath) / "bin" / exe
   return (← Ideil.Rt.sysroot) / "bin" / exe
 
+/-- The checker programs already compared with their pins: path, size and modification time
+(seconds, nanoseconds) of the file, and what `pinProblem?` found. -/
+builtin_initialize pinChecks :
+    IO.Ref (Array ((String × Nat × Int × Nat) × Option String)) ← IO.mkRef #[]
+
+/-- Why no verdict may be taken from the program at `path` as the checker `exe`: `none` when it
+is the program IDEiL was built with (the size and sha256 of `pins`, default `checkerPins`), else
+the reason. The comparison is made once per file state (path, size, modification time). In the
+test build with the toolchain hook set the program is the hook's stand-in and is not compared. -/
+def pinProblem? (exe : String) (path : System.FilePath)
+    (pins : Array CheckerPin := checkerPins) : IO (Option String) := do
+  if (← Ideil.Rt.TestHooks.get .toolchain).isSome then return none
+  let some pin := pins.find? (·.name == exe)
+    | return some s!"this build of IDEiL recorded no {exe} to compare {path} with"
+  let m ← try some <$> path.metadata catch _ => pure none
+  let some m := m | return some s!"{path} cannot be read"
+  let key := (path.toString, m.byteSize.toNat, m.modified.sec, m.modified.nsec.toNat)
+  if let some (_, r) := (← pinChecks.get).find? (·.1 == key) then return r
+  let differs := s!"{path} is not the {exe} this IDEiL was built with"
+  let r ← if m.byteSize.toNat != pin.bytes then
+      pure (some s!"{differs} ({m.byteSize} bytes, the build's has {pin.bytes})")
+    else
+      let h ← try Ideil.Rt.sha256File path.toString catch _ => pure ""
+      pure (if h == pin.sha256 then none else some s!"{differs} (its sha256 differs)")
+  pinChecks.modify fun a => (a.filter (·.1.1 != key.1)).push (key, r)
+  return r
+
 private def clip (s : String) (n : Nat := 120) : String :=
   if s.length ≤ n then s else (s.take n).toString ++ "…"
 
@@ -133,7 +168,8 @@ def runWithTimeout (cmd : String) (args : Array String) (timeoutMs : Nat) :
   let some o ← Ideil.Rt.IO.runUngated { cmd, args } (timeoutMs? := some timeoutMs) | return none
   return some (o.exitCode, o.stdout ++ o.stderr)
 
-/-- Runs `checker` on an NDJSON file. -/
+/-- Runs `checker` on an NDJSON file. No verdict is taken from a program that is not the one
+IDEiL was built with (`pinProblem?`): the outcome is then `unavailable` with the reason. -/
 def runChecker (checker : Checker) (file : System.FilePath) (timeoutMs : Nat := 30000) :
     IO Verdict := do
   let (exe, args) := match checker with
@@ -142,6 +178,8 @@ def runChecker (checker : Checker) (file : System.FilePath) (timeoutMs : Nat := 
   let path ← checkerPath exe
   unless ← Ideil.Rt.IO.fileExists path do
     return { outcome := .unavailable, reason := s!"{exe} not found", checker }
+  if let some why ← pinProblem? exe path then
+    return { outcome := .unavailable, reason := why, checker }
   let some (code, out) ← runWithTimeout path.toString args timeoutMs
     | return { outcome := .timeout, checker }
   let outcome := match code with

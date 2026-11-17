@@ -476,6 +476,27 @@ if [ $rc -eq 2 ] && grep -q "^engine failure: cannot make a temporary folder in 
 else
   fail=$((fail+1)); echo "FAIL a missing TMPDIR: exit $rc"; sed 's/^/    /' "$out/tmpdir.err"
 fi
+# the second checker's verdict comes only from the checker program this build was made with: under a LEAN_SYSROOT
+# whose bin/con-leche is another program that prints an acceptance (a stand-in of another size, then a copy of the
+# real one with one byte changed), --check gives no verdict (`unavailable`, with the reason) and never `accepted`
+fsr="$out/fake-sysroot"; rm -rf "$fsr"; mkdir -p "$fsr/bin"
+for d in lib include src; do ln -s "$IDEIL_SUITE_TOOLCHAIN_DIR/$d" "$fsr/$d"; done
+for b in "$IDEIL_SUITE_TOOLCHAIN_DIR"/bin/*; do [ "$(basename "$b")" = con-leche ] || ln -s "$b" "$fsr/bin/$(basename "$b")"; done
+printf '#!/bin/sh\necho "con-leche: accepted 99 declarations"\n' >"$fsr/bin/con-leche"; chmod +x "$fsr/bin/con-leche"
+LEAN_SYSROOT="$fsr" "$bin" --check "$fx/ok.lean" >"$out/fake-checker.out" 2>&1; rc1=$?
+cp "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/con-leche" "$fsr/bin/con-leche"
+printf 'X' | dd of="$fsr/bin/con-leche" bs=1 seek=4096 conv=notrunc 2>/dev/null
+LEAN_SYSROOT="$fsr" "$bin" --check "$fx/ok.lean" >"$out/fake-checker2.out" 2>&1; rc2=$?
+"$bin" --check "$fx/ok.lean" >"$out/real-checker.out" 2>&1; rc3=$?
+if [ $rc1 -ne 0 ] && [ $rc2 -ne 0 ] && [ $rc3 -eq 0 ] \
+    && grep -q "unavailable: .*is not the con-leche this IDEiL was built with (.* bytes" "$out/fake-checker.out" \
+    && grep -q "unavailable: .*is not the con-leche this IDEiL was built with (its sha256 differs)" "$out/fake-checker2.out" \
+    && ! grep -q "accepted" "$out/fake-checker.out" "$out/fake-checker2.out" && grep -q "accepted" "$out/real-checker.out"; then
+  pass=$((pass+1))
+else
+  fail=$((fail+1)); echo "FAIL a checker that is not the build's gave a verdict: exits $rc1 $rc2 $rc3"
+  sed 's/^/    /' "$out/fake-checker.out" "$out/fake-checker2.out" "$out/real-checker.out"
+fi
 # the shipped engine honours no fault: with the same variable set it answers the goals (exit 0)
 IDEIL_FAULT=worker-exit-on-goals "$bin" --engine supervised --timeout 60000 --goals 3:5 "$fx/ok.lean" \
   >"$out/worker-nofault.out" 2>"$out/worker-nofault.err"
