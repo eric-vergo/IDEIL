@@ -50,7 +50,8 @@ after the imports (`headerEnv`) and the environment after each command, with the
 engine reads it from its snapshot chain; the supervised engine runs both checks inside its worker process, so
 the environments never cross a process boundary (`Engine.kernelCheck`, `Engine.verify`). The external engine
 (`lean --server` of another toolchain) has no in-process environment and offers neither:
-`check: n/a (v4.34.1)` and `kernel: cpp (v4.34.1)` (`Ideil/Engine/External/Limits.lean`).
+`check: n/a (Lean v4.34.1)` and `kernel: cpp (Lean v4.34.1)` for a project on that toolchain, `check: n/a
+(external)` and `kernel: cpp (external)` on IDEiL's own (`Ideil/Engine/External/Limits.lean`).
 
 ### The re-check on save
 

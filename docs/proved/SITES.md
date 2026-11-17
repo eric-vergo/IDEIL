@@ -264,6 +264,19 @@ only inside an element marked as accepted (the class `bp_replay_accepted`, or th
 against every node. Per-node grey exists only under an accepted replay, for the nodes it does not cover or
 that rest on an axiom.
 
+**Two wordings of the site that say less than, or other than, what happened.** (1) On a site whose replay ran
+and accepted the build while a node rests on an axiom outside the standard three (`MATRIX.md` row M5), the
+counts are grey for that reason, and the site still words it with the sentence of the state without a replay:
+"The counts are as the compiled files report, not replayed by a kernel: 3 nodes with Lean code rest on an axiom
+…", and each legend entry "(as the compiled files report, not replayed by a kernel)"
+(`fork:src/VersoBlueprint/Replay.lean` `SiteState.none`, `reportedNote`, `SiteState.sentence`). In that state a
+kernel did replay the build; what holds is that the counts are not presented as checked, because they include
+those nodes (`m5-axiom-progress.png`; `OPEN-CHOICES.md` 2). (2) The Blueprint Summary's card "Missing informal
+coverage N" counts the entries with Lean code that lack an informal statement **or** an informal proof block
+(`fork:src/VersoBlueprint/Commands/Summary/Sections.lean`), while Project Stats' "Informal statements: 1 of 5
+nodes has one" counts statements only; so a site can show "Missing informal coverage 5" beside "1 of 5 nodes
+has one" (`m1-proved-summary.png`): the one node with a statement has no proof block.
+
 **A code block in a file that is never compiled.** A declaration written in a code block of the blueprint's
 own text records the module the block was elaborated in (`Data.LiterateDef`). The node is covered only when
 the replay checked that declaration in that module; otherwise its mark is `◇` with "not part of the replay: D
